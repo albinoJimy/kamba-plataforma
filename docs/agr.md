@@ -1375,6 +1375,22 @@ toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pela
 um nome raro que chegue depois dela segue como uma mensagem qualquer; e uma nota de voz transcrita não passa pelo `separar` (a
 transcrição ainda não está ligada).
 
+**O menu de entrada e a retoma (KAM-383, atrás de `KAMBA_MENU_DE_ENTRADA`, desligada; só vale com a jornada e o tradutor de
+escolhas).** Uma saudação sozinha recebe o que ficou a meio, ou uma lista de cinco opções. É o `vendedor/menu.py`, chamado pelo
+`safe_reply`, sem nó nem aresta novos. **Uma frase com um produto nunca passa por ele**, seja a primeira da conversa ou a décima.
+
+- **A retoma** lê ao mesmo tempo os pedidos por pagar e o carrinho guardado, com 1,5 s para cada leitura. O pedido vem primeiro, depois
+  o carrinho, e «Ver o menu». Os botões são os que já existiam: quem os serve volta a ler tudo.
+- **Uma leitura que falha ou se atrasa** tira só a parte dela, fica no registo e tenta-se no «olá» seguinte. Se tudo faltar, sai o menu.
+- **Só se pede que pague** quando a situação da cobrança (KAM-403) diz que falta pagar, e o prazo não passou. A leitura do KAM-416 não
+  chega: uma pesquisa depois do «já paguei» apaga-a. Por isso **conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`**; sem ela só se oferece o carrinho.
+- **A resposta escrita vale pelo toque**: «quero pagar», «sim», «não quero» (larga o carrinho guardado) e «menu». Com um pedido e um
+  carrinho, um «sim» pergunta qual dos dois.
+- **O texto livre escrito com o menu no ecrã** não vai ao modelo que lê escolhas: «arroz» é uma pesquisa, e não uma das cinco.
+
+**Limites:** cada «olá» separado tem a sua resposta, e só os que chegam no mesmo turno dão uma; com o modelo em baixo fica o menu de
+três botões; e «Falar com um colega» sai da retoma quando há pedido e carrinho, e continua no menu.
+
 **Em que ponto está a venda (KAM-416, atrás de `KAMBA_ESTADO_DA_VENDA`, desligada).** No fim de cada turno do cliente, ainda com a
 tranca da conversa, o `turno.py` entrega o estado com que o grafo acabou ao `tls/estado_da_venda.py`, que guarda o passo na conversa. Que
 passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenhuma resposta. **Lê-se só pela função
@@ -1456,7 +1472,30 @@ sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por conclui
 - **As concluídas não aparecem**; perguntar por uma pela referência responde como antes.
 
 **Limites:** lêem-se vinte, e uma encomenda paga conta como por concluir até a loja a dar por entregue. O ponto de
-levantamento entra com o KAM-406, e o cancelamento com o KAM-399.
+levantamento entra com o KAM-406. Cancelar uma pede-se por «cancelar» (KAM-399, mais abaixo).
+
+**O comprovativo da venda (KAM-407, atrás de `KAMBA_COMPROVATIVO_DA_VENDA`, desligada).** Quando a encomenda fica paga, a
+confirmação ao cliente leva na mesma mensagem o que ele comprou, a entrega, o total, o valor recebido, o meio e a hora de Luanda
+(`tls/comprovativo.py`; dicionário §3.123):
+
+- **Não é um documento fiscal, e di-lo** (a confirmar por parecer). «Recibo» é um documento com regras próprias no Decreto Presidencial
+  n.º 71/25: a palavra só aparece na ressalva, e não há numeração nem imposto. A loja continua obrigada a emitir o que a lei lhe pede.
+- **Sai do que a encomenda guardou quando nasceu**, e não do catálogo: um produto apagado mantém o nome. Uma linha sem nome diz «Artigo».
+- **As contas têm de bater.** Se a soma das linhas com a taxa não for o total, ou um valor não se ler, o comprovativo não sai e a
+  confirmação sai como antes. O motivo fica no registo (`outcome=comprovativo`), sem valores.
+- **Vai com o aviso, e não à parte**: herda a chave, as repetições, a fila de mortos e os avisos guardados (KAM-475). Uma encomenda só
+  passa a `paga` uma vez, e por isso há um `order.paid` e um comprovativo.
+- **Guardado, não se perde.** Se a conversa estava com um colega, o aviso de pago com comprovativo sai na volta antes de um «pronto para
+  levantar», e são duas mensagens em vez de uma. Com o pedido já adiantado ou entregue, diz «O pedido está pago.», e não que se vai preparar.
+- **O valor recebido é o que a loja confirmou.** Numa conta manual paga em partes ou acima do total (KAM-403), pode passar o total.
+- **«Quero o comprovativo» leva à consulta do pedido**, que o oferece no botão «Ver comprovativo». Sem nenhum pedido por concluir, mostra
+  o pago mais recente. Um colega, uma compra ou uma pergunta sobre a loja na mesma mensagem vêm primeiro. Sem a
+  `KAMBA_CONSULTA_DA_ENCOMENDA`, a conversa pede primeiro o número. O pedido de outra pessoa responde como um que não existe.
+
+**Limites:** fora da janela de 24 horas sai só o *template* `order_paid`, sem valores, ou nada enquanto ele não estiver aprovado. Um artigo
+em falta que se resolveu depois do pagamento continua na lista: o comprovativo prova o que se pagou nesse dia. Com o reembolso pedido ou
+feito, deixa de se mostrar. A nota ao colega corta aos 4 000 caracteres, e com vários comprovativos longos o fim pode ficar de fora. Um
+aviso de pago que ficou por avisar cala-se quando outro do mesmo pedido chega ao cliente: o comprovativo pede-se na conversa.
 
 **O ponto de levantamento (KAM-397, atrás de `KAMBA_PONTOS_DE_LEVANTAMENTO`, desligada).** Quem decide é o COM, na
 mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
@@ -1624,6 +1663,40 @@ leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tl
 **Um limite.** Se o Chatwoot estiver em baixo quando a passagem se abre, a que se recupera leva a mensagem genérica, sem dizer
 que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o aviso guarda-se: ver a seguir.
 
+**Cancelar uma encomenda (KAM-399).** Sem flag no AGR: a leitura das encomendas traz o campo `cancelamento` só com a
+`COM_CANCELAMENTO` ligada no COM, e sem ele ficam as respostas do KAM-460.
+
+- **«Cancelar» pergunta antes.** Com uma encomenda, a pergunta leva a referência, o total, «Sim, cancelar» e «Manter encomenda». Com
+  várias, escolhe-se numa lista e a pergunta vem a seguir. Uma já paga pergunta se quer pedir à loja.
+- **Só o «Sim, cancelar» cancela**, tocado ou respondido por escrito («sim», «quero», «confirmo»). O escrito só vale se a pergunta
+  ainda for a última mensagem que o cliente recebeu, lida da `agent_replies` (`opcoes_abertas.leitor_da_ultima_resposta`). Se
+  entretanto saiu um aviso, ou escreveu alguém da loja, o «sim» volta a abrir a pergunta. O modelo não recebe estes ids, e um
+  «cancelar» repetido volta a perguntar.
+- **Quem só diz «não quero mais nada» não é perguntado.** Ouve que o pedido continua, e que para o cancelar escreve «cancelar».
+- **Quem larga um carrinho não é logo perguntado pela encomenda antiga.** Ouve que ela continua registada, com «Cancelar pedido».
+- **Quem decide é o COM**, com a encomenda trancada (`cancelamento_da_encomenda.py`). Sem resposta, repete-se uma vez, e depois diz-se
+  que não se conseguiu confirmar, com o mesmo botão e o colega. Repetir não cancela duas vezes.
+- **A loja é avisada** (`eventos/ao_dono.py`) da encomenda cancelada e do ponto em que estava, ou do pedido de cancelar uma paga.
+  **Pelo WhatsApp só com a `KAMBA_AVISOS_AO_DONO` ligada.** O pedido vê-se sempre no painel, no topo das «Encomendas».
+- **O cliente ouve a decisão** (`eventos/handlers.py`), se ela ainda for verdade. Fora da janela de 24 horas não sai, por não haver
+  *template*: o pedido fica com «Cliente por avisar» no painel.
+
+**A saída e a entrega (KAM-408).** Sem flag no AGR: a leitura da encomenda traz o campo `saida` só com a `COM_SAIDA_E_ENTREGA` ligada
+no COM (`tls/saida_da_encomenda.py`).
+
+- **Cada aviso relê a encomenda e compara a versão da entrega.** O `order.delivery_changed` cala-se se a loja já registou outro passo:
+  esse traz o aviso dele.
+- **Uma encomenda em numerário sai por pagar.** O aviso leva o valor a ter pronto.
+- **Uma falha pergunta outro dia**, numa lista dos três dias seguintes em que a loja abre, com as partes do dia que ela declarou. A
+  última linha é «Outra altura», que passa a um colega.
+- **Sem dias a oferecer, a conversa passa a um colega** pelo HND, com o motivo `entrega_falhada`: a loja não declarou partes do dia, é a
+  segunda falha, o cliente não quis receber ou a morada não se encontrou. Quem decide isto é o COM.
+- **Só um toque escolhe** (`dia:{numero}:{dia}:{periodo}`), e uma vez por falha. Quem escreve um dia («amanhã de manhã») vê a lista
+  outra vez. O segundo toque ouve o dia que já ficou.
+- **A consulta do pedido diz onde está a entrega**, e repete a pergunta por responder a quem estava fora da janela de 24 h: estes avisos
+  não têm *template*. Depende da `KAMBA_CONSULTA_DA_ENCOMENDA`.
+- **«Cancelar» com o pedido a caminho** responde que já saiu e oferece um colega, mesmo por pagar.
+
 **Os avisos guardados (KAM-475).** Fora do modo `bot`, ou com uma passagem à espera, o assistente não escreve ao cliente. O aviso
 de um evento fica na `platform.held_notices`, na transacção que marca o evento como consumido (`eventos/guardados.py`), e o
 desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `registry/`, sem lista à mão:
@@ -1660,6 +1733,18 @@ seguinte não a muda. Um aviso anterior do mesmo pedido espera com o expirado, q
 noutro: esses continuam a levantar.
 
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
+
+**Confirmar um pagamento no painel (KAM-410, atrás de `KAMBA_CONFIRMAR_NO_PAINEL`, desligada; a mesma no `onboarding-web`).** O
+painel pede ao AGR por `POST /internal/painel/confirmar-pagamento` (`tls/pagamento_no_painel.py`), com a credencial dele e o tenant da
+sessão:
+
+- **A regra é a do WhatsApp**: a mesma porta, o mesmo leitor do valor e as mesmas funções da base, com os limites, a segunda pessoa e
+  a auditoria delas. A `manual_confirmations` guarda o canal no prefixo `painel.pagamento.` do `canal_msg_id`.
+- **O total nunca se diz**, nem na resposta nem na página do pagamento (KAM-403). A resposta leva códigos, e as frases são do painel.
+- **O mesmo pedido repetido não confirma duas vezes**: a chave é a mesma, e a resposta é o que ficou decidido.
+
+**Limites:** «não recebi» continua só no WhatsApp. Por pagar, o painel não mostra o valor, mas o
+aviso de encomenda nova no WhatsApp leva-o (KAM-434).
 
 **Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
 pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o assistente (`eventos/ao_dono.py`):
@@ -2845,3 +2930,8 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
 | 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
 | 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
+| 1.62 | 2026-12-25 | KAM-399 | §7-F: o cliente cancela uma encomenda, com pergunta antes, e a loja decide a que já está paga |
+| 1.63 | 2026-12-25 | KAM-407 | §7-F: o comprovativo da venda no aviso de pago e na consulta, atrás de flag desligada |
+| 1.64 | 2026-12-25 | KAM-408 | §7-F: o cliente sabe que a encomenda saiu, chegou ou não se conseguiu entregar, e escolhe outro dia num toque |
+| 1.65 | 2026-12-25 | KAM-410 | §7-F: confirmar um pagamento no painel, com a regra do WhatsApp, atrás de flag desligada |
+| 1.66 | 2026-12-25 | KAM-383 | O menu de entrada e a retoma do pedido por pagar ou do carrinho, atrás de `KAMBA_MENU_DE_ENTRADA` |

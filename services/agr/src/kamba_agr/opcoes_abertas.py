@@ -32,6 +32,48 @@ SQL_OPCOES_ABERTAS: Final = (
 )
 
 
+#: KAM-399. A ultima resposta que saiu nesta conversa, **com ou sem opcoes**, e se ninguem da loja
+#: escreveu depois dela. O «sim» escrito so confirma um cancelamento em resposta a essa.
+SQL_ULTIMA_RESPOSTA: Final = (
+    "SELECT r.botoes, r.entregue_at IS NOT NULL "
+    "AND coalesce(c.last_human_activity_at < r.criado_at, true) "
+    "FROM platform.agent_replies r JOIN platform.conversations c "
+    "ON c.tenant_id = r.tenant_id AND c.id = r.conversation_id "
+    "WHERE r.tenant_id = %s AND r.conversation_id = %s "
+    "AND r.criado_at > now() - make_interval(secs => %s) "
+    "AND NOT starts_with(r.chave, %s) "
+    "ORDER BY r.criado_at DESC LIMIT 1"
+)
+
+
+def _ler(abrir_ligacao: Callable[[], Any], sql: str, estado: Mapping[str, Any], prazo_s: float) -> Any:
+    ligacao = abrir_ligacao()
+    try:
+        with tenant_guard.tx(ligacao, estado["tenant_id"]) as cursor:
+            cursor.execute(
+                sql,
+                (estado["tenant_id"], estado["conversation_id"], prazo_s, f"{estado['turn_id']}:"),
+            )
+            return cursor.fetchone()
+    finally:
+        ligacao.close()
+
+
+def leitor_da_ultima_resposta(
+    abrir_ligacao: Callable[[], Any], *, prazo_s: float
+) -> Callable[[Mapping[str, Any]], tuple[str, ...]]:
+    """A porta `ultima_resposta`: os ids dos botoes da ultima resposta, ou nenhum se ja nao e «essa».
+
+    Uma falha sobe: quem chama volta a perguntar.
+    """
+
+    def ler(estado: Mapping[str, Any]) -> tuple[str, ...]:
+        linha = _ler(abrir_ligacao, SQL_ULTIMA_RESPOSTA, estado, prazo_s)
+        return () if linha is None or not linha[1] else tuple(str(b["id"]) for b in linha[0] or ())
+
+    return ler
+
+
 def leitor_de_opcoes(
     abrir_ligacao: Callable[[], Any],
     *,
@@ -45,21 +87,7 @@ def leitor_de_opcoes(
 
     def ler(estado: Mapping[str, Any]) -> Aberta | None:
         try:
-            ligacao = abrir_ligacao()
-            try:
-                with tenant_guard.tx(ligacao, estado["tenant_id"]) as cursor:
-                    cursor.execute(
-                        SQL_OPCOES_ABERTAS,
-                        (
-                            estado["tenant_id"],
-                            estado["conversation_id"],
-                            prazo_s,
-                            f"{estado['turn_id']}:",
-                        ),
-                    )
-                    linha = cursor.fetchone()
-            finally:
-                ligacao.close()
+            linha = _ler(abrir_ligacao, SQL_OPCOES_ABERTAS, estado, prazo_s)
         except Exception:
             if aviso is not None:
                 aviso()
@@ -69,4 +97,9 @@ def leitor_de_opcoes(
     return ler
 
 
-__all__ = ["SQL_OPCOES_ABERTAS", "leitor_de_opcoes"]
+__all__ = [
+    "SQL_OPCOES_ABERTAS",
+    "SQL_ULTIMA_RESPOSTA",
+    "leitor_da_ultima_resposta",
+    "leitor_de_opcoes",
+]

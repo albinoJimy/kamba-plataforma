@@ -290,6 +290,22 @@ describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400)", () 
     assert.ok(cena.alertas.includes("pay_pagamento_em_cobranca_anulada"));
   });
 
+  it("se foi a encomenda que se cancelou, a confirmacao segue e o COM abre a devolucao (KAM-399)", async () => {
+    cena = await preparar();
+    const cobranca = [...cena.m.base.estado.cobrancas.values()][0];
+    const encomenda = cobranca === undefined ? undefined : cena.m.base.estado.encomendas.get(cobranca.order_id);
+    assert.ok(cobranca !== undefined && encomenda !== undefined);
+    cobranca.estado = "cancelada";
+    encomenda.estado = "cancelada";
+    const fim = cena.proximo();
+    await cena.enviar(pagar(cena, "700000019"));
+    const r = await fim;
+    assert.ok(!(r instanceof Error));
+    assert.deepEqual(r.escritos, ["pagamento_recebido", "pagamento_duplicado"]);
+    assert.equal(cobranca.estado, "cancelada");
+    assert.ok(cena.alertas.includes("pay_pagamento_em_cobranca_anulada"));
+  });
+
   it("tambem quando so a fila do facilitador o traz", async () => {
     cena = await preparar({ workerMorto: true });
     const cobranca = [...cena.m.base.estado.cobrancas.values()][0];

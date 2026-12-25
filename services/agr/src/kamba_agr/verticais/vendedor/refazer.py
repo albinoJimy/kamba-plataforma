@@ -60,14 +60,14 @@ async def pedido_a_refazer(
 
 async def refazer(deps: Dependencias, estado: Mapping[str, Any], numero: str) -> dict[str, Any]:
     """O delta do `cart_build` de um toque em `refazer:{numero}`."""
-    from .guardado import _por_verificar
+    from .guardado import por_verificar
     from .linhas import _deste_turno, carrinho_vivo, mostrar_outra_vez
 
     if not deps.varias_linhas or deps.encomendas_expiradas is None:
         return {"avisos": _avisos_com(estado, PEDIDO_POR_REFAZER)}
     no_estado = estado.get("cart") or {}
     do_pedido = no_estado.get("refeito_de") == numero
-    if _por_verificar(deps, estado):
+    if por_verificar(deps, estado):
         return {"avisos": _avisos_com(estado, PEDIDO_POR_VERIFICAR)}
     if do_pedido and no_estado.get("draft_gasto"):
         return {"avisos": _avisos_com(estado, PEDIDO_JA_REFEITO)}

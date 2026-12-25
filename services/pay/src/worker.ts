@@ -116,6 +116,7 @@ async function _cobranca(
     amountMinor: BigInt(String(linha.amount_minor)),
     currency: String(linha.currency).trim() as pagamentos.Moeda,
     estado: String(linha.estado),
+    encomendaCancelada: linha.encomenda_cancelada === true,
   };
 }
 

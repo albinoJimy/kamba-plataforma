@@ -18,6 +18,7 @@ import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
 import {
   MSG_ALTERNATIVAS,
   MSG_FIM_DO_ATENDIMENTO,
+  METRICAS_DO_HND,
   MSG_HUMANO_A_CAMINHO,
   MSG_PAUSADA_POR_ABUSO,
   NOTA_DO_PARAR,
@@ -697,15 +698,33 @@ for (const motivo of ["parou", "saiu", "passou"] as const) {
 }
 
 test("uma linha sem wamid nao se diz que saiu, e uma recusa nao volta a fila (KAM-487)", async () => {
+  METRICAS_DO_HND.repor();
   const semProva = await repetida({}, async () => ({ ok: true, id: "o", wamid: null, repetido: true }) as never);
   assert.deepEqual(semProva.linhas, [{ nivel: "warn", outcome: "mensagem_repetida_por_confirmar" }]);
   const recusada = await repetida({}, async () => ({ ok: false, motivo: "WINDOW_CLOSED", codigo: null }) as never);
   assert.deepEqual(recusada.linhas, [{ nivel: "warn", outcome: "mensagem_repetida_recusada" }]);
+  // KAM-488: a janela fechada ja tem o seu alerta; o tecto de debito nao tinha nenhum.
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:por_confirmar": 1 });
+  await repetida({}, async () => ({ ok: false, motivo: "RATE_LIMITED", codigo: null }) as never);
+  assert.equal(METRICAS_DO_HND.ler()["hnd_mensagem_perdida_total:recusada"], 1);
+});
+
+test("um job que o processo deixou a meio vezes demais conta como perdido, com o tenant (KAM-488)", () => {
+  const linhas: unknown[] = [];
+  const anotar = (c: unknown) => linhas.push(c);
+  METRICAS_DO_HND.repor();
+  // O que o BullMQ 6 da: `attemptsMade` 1 e um erro sem volta.
+  const erro = Object.assign(new Error("job stalled more than allowable limit"), { name: "UnrecoverableError" });
+  aoFalharNaFila({ warn: anotar, error: anotar } as never)("mensagem/hnd/h-1/msg", 1, erro, T);
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:esgotada": 1 });
+  assert.deepEqual(linhas.at(-1), { outcome: "mensagem_esgotada", tenant_id: T });
 });
 
 test("uma repeticao que levanta volta a fila, e um canal sem credencial nao (KAM-487)", async () => {
   await assert.rejects(repetida({}, async () => Promise.reject(new Error("base em baixo"))), /base em baixo/);
+  METRICAS_DO_HND.repor();
   const r = await repetida({}, async () => Promise.reject(new CanalSemCredencialError("sem_segredo")));
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:sem_credencial": 1 });
   assert.deepEqual(r.linhas, [{ nivel: "warn", outcome: "mensagem_repetida_recusada" }]);
 });
 
@@ -713,6 +732,7 @@ test("a ultima tentativa de uma mensagem deixa um erro no registo (KAM-487)", ()
   const linhas: unknown[] = [];
   const anotar = (nivel: string) => (c: { outcome: string; error_code?: string }) => linhas.push([nivel, c.outcome, c.error_code]);
   const aoFalhar = aoFalharNaFila({ warn: anotar("warn"), error: anotar("error") } as never);
+  METRICAS_DO_HND.repor();
   aoFalhar("mensagem/hnd/h-1/msg", TENTATIVAS - 1, new Error("timeout exceeded when trying to connect"));
   // O `pg-pool` da-o a uma ligacao nova que nao abre a tempo.
   aoFalhar("mensagem/hnd/h-1/msg", 1, new Error("Connection terminated due to connection timeout"));
@@ -725,6 +745,8 @@ test("a ultima tentativa de uma mensagem deixa um erro no registo (KAM-487)", ()
     ["error", "mensagem_esgotada", undefined],
     ["warn", "espelho_tentativa_falhou", "espelho:Error"],
   ]);
+  // KAM-488: so a que se perdeu conta, e uma vez.
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:esgotada": 1 });
 });
 
 test("a repeticao larga a ligacao antes de enviar (KAM-487)", async () => {

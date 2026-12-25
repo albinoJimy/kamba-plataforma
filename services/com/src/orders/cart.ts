@@ -414,14 +414,12 @@ export async function resolverLinha(
  * vezes o preço de dez.
  */
 export function totalDaProposta(linhas: readonly LinhaResolvida[]): bigint {
-  let total = 0n;
-  for (const linha of linhas) {
-    total +=
-      linha.origemPreco === "cotacao_dono"
-        ? linha.precoMinor
-        : linha.precoMinor * BigInt(linha.qty);
-  }
-  return total;
+  return linhas.reduce((total, linha) => total + totalDaLinha(linha), 0n);
+}
+
+/** O que uma linha custa ao cliente. A mesma conta no total e no comprovativo (KAM-407). */
+export function totalDaLinha(linha: Pick<LinhaDaEncomenda, "origemPreco" | "precoMinor" | "qty">): bigint {
+  return linha.origemPreco === "cotacao_dono" ? linha.precoMinor : linha.precoMinor * BigInt(linha.qty);
 }
 
 /**

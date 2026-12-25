@@ -1,5 +1,5 @@
 /**
- * A referência pagável cancela-se com a encomenda (KAM-297): o `order.cancelled`
+ * A cobrança fecha com a encomenda (KAM-297 e KAM-399): o `order.cancelled`
  * e o `order.expired`, com a forma dos contratos, contra o servidor ProxyPay
  * falso e a base falsa.
  *
@@ -13,12 +13,15 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, it } from "node:test";
 
 import {
+  ALERTA_CANCELADA_COM_RECEBIDO,
   CobrancaAMeio,
+  type DependenciasDoFecho,
   type FechoDaEncomenda,
   cancelarReferenciaDaEncomenda,
   consumirFechoDaEncomenda,
 } from "../src/cancelamento.ts";
 import { VALIDADE_DA_REFERENCIA_MS, emitirReferencia } from "../src/emissao.ts";
+import { reconciliadorNaBase, reconciliarLimpa } from "../src/reconciliacao.ts";
 import { AGORA, CHAVE, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
 
 const CONTRATOS = new URL("../../../contratos/eventos/", import.meta.url);
@@ -35,6 +38,18 @@ afterEach(async () => {
   m = undefined;
 });
 
+/** O fecho com a volta da fila a sério, e o que ele alertou. */
+function fecho(x: Montagem, outras: Partial<DependenciasDoFecho> = {}): DependenciasDoFecho & { alertas: string[] } {
+  const alertas: string[] = [];
+  const reconciliador = reconciliadorNaBase({
+    lojas: async () => [TENANT],
+    transaccao: x.base.transaccao,
+    fila: x.rps,
+    alertar: () => undefined,
+  });
+  return { ...x.emissao, reconciliar: reconciliarLimpa(reconciliador), alertar: (a) => alertas.push(a), alertas, ...outras };
+}
+
 /** Uma loja com a referência da encomenda emitida e pagável. */
 async function comReferencia(): Promise<{ m: Montagem; referencia: string; chargeId: string }> {
   const montagem = await montar();
@@ -50,13 +65,14 @@ describe("cancelamento: a referencia pagavel cancela-se com a encomenda", () => 
     it(`${tipo}: DELETE /references/{id}, e a referencia deixa de existir no facilitador`, async () => {
       const c = await comReferencia();
       m = c.m;
-      const r = await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento(tipo), m.emissao);
+      const r = await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento(tipo), fecho(m));
       assert.deepEqual(r, { tipo: "cancelada", chargeId: c.chargeId });
-      assert.deepEqual(m.servidor.registo, [`DELETE /references/${c.referencia}`]);
+      assert.equal(m.servidor.registo[0], `DELETE /references/${c.referencia}`);
       assert.equal(m.servidor.conta(CHAVE).referencias.has(c.referencia), false);
-      // Nada se escreve na base: o ledger nao tem facto de cancelamento.
-      assert.deepEqual(m.base.estado.factos.map((f) => f.tipo), ["referencia_emitida"]);
-      assert.equal(m.base.estado.cobrancas.get(c.chargeId)?.estado, "emitida");
+      // KAM-399: a que o cliente cancelou anula-se no ledger; a que expira, fecha-a a volta do KAM-289.
+      const cancelada = tipo === "order.cancelled";
+      assert.deepEqual(m.base.estado.factos.map((f) => f.tipo), ["referencia_emitida", ...(cancelada ? ["cobranca_cancelada"] : [])]);
+      assert.equal(m.base.estado.cobrancas.get(c.chargeId)?.estado, cancelada ? "cancelada" : "emitida");
     });
   }
 
@@ -64,7 +80,7 @@ describe("cancelamento: a referencia pagavel cancela-se com a encomenda", () => 
     const c = await comReferencia();
     m = c.m;
     const mau = { ...evento("order.expired"), payload: { order_id: ENCOMENDA } };
-    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), mau, m.emissao));
+    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), mau, fecho(m)));
     assert.deepEqual(m.servidor.registo, []);
   });
 
@@ -72,7 +88,7 @@ describe("cancelamento: a referencia pagavel cancela-se com a encomenda", () => 
     const c = await comReferencia();
     m = c.m;
     const outro = { ...evento("order.cancelled"), tipo: "order.paid" };
-    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), outro, m.emissao), /nao consome order\.paid/);
+    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), outro, fecho(m)), /nao consome order\.paid/);
     assert.deepEqual(m.servidor.registo, []);
   });
 });
@@ -132,11 +148,11 @@ describe("cancelamento: a falha do facilitador nao bloqueia a encomenda e fica p
     m.servidor.programar("rate_limit");
     // O consumo reverte e o BullMQ entrega outra vez. A encomenda ja esta
     // cancelada no COM, numa transaccao que nao e esta: nada aqui a bloqueia.
-    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), m.emissao));
+    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), fecho(m)));
     assert.equal(m.servidor.conta(CHAVE).referencias.has(c.referencia), true, "ainda pagavel");
     assert.deepEqual([...m.base.estado.cobrancas.values()], antes);
     assert.deepEqual(m.base.estado.factos.map((f) => f.tipo), ["referencia_emitida"]);
-    const r = await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), m.emissao);
+    const r = await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), fecho(m));
     assert.equal(r.tipo, "cancelada");
     assert.equal(m.servidor.conta(CHAVE).referencias.has(c.referencia), false);
   });
@@ -145,14 +161,86 @@ describe("cancelamento: a falha do facilitador nao bloqueia a encomenda e fica p
     const c = await comReferencia();
     m = c.m;
     await m.servidor.fechar();
-    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.expired"), m.emissao));
+    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.expired"), fecho(m)));
     assert.equal(m.base.estado.cobrancas.get(c.chargeId)?.estado, "emitida");
   });
 
-  it("a regra do 404 nao mudou: uma referencia que o facilitador nao conhece e erro, e repete-se", async () => {
+  it("order.expired: uma referencia que o facilitador nao conhece e erro, e repete-se", async () => {
     const c = await comReferencia();
     m = c.m;
     m.servidor.conta(CHAVE).referencias.delete(c.referencia);
-    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), m.emissao), /404/);
+    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.expired"), fecho(m)), /404/);
+  });
+
+  it("order.cancelled: a repeticao encontra a referencia ja apagada, anula na mesma e alerta (KAM-399)", async () => {
+    const c = await comReferencia();
+    m = c.m;
+    m.servidor.conta(CHAVE).referencias.delete(c.referencia);
+    const deps = fecho(m);
+    const r = await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), deps);
+    assert.equal(r.tipo, "cancelada");
+    assert.equal(m.base.estado.cobrancas.get(c.chargeId)?.estado, "cancelada");
+    assert.deepEqual(deps.alertas, ["pay_referencia_a_anular_nao_existe"]);
+  });
+});
+
+describe("cancelamento: a cobranca que o cliente cancelou anula-se (KAM-399)", () => {
+  for (const [meio, metodo] of [["transferencia", "manual"], ["numerario_loja", "cod"]] as const) {
+    it(`${meio}: sem referencia, anula-se so no ledger, e o evento repetido nao faz nada`, async () => {
+      m = await montar({ manual: {}, meio });
+      await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+      const anular = async (x: Montagem) => consumirFechoDaEncomenda(x.base.ligacao(TENANT), evento("order.cancelled"), fecho(x));
+      assert.equal((await anular(m)).tipo, "cancelada");
+      assert.deepEqual([...m.base.estado.cobrancas.values()].map((c) => [c.metodo, c.estado]), [[metodo, "cancelada"]]);
+      assert.deepEqual(m.servidor.registo, []);
+      assert.deepEqual(await anular(m), { tipo: "nada", motivo: "nao_pagavel" });
+      assert.equal(m.base.estado.factos.filter((f) => f.tipo === "cobranca_cancelada").length, 1);
+    });
+  }
+
+  it("de que a loja ja recebeu uma parte: nao se anula, e alguem e avisado", async () => {
+    m = await montar({ manual: {}, meio: "transferencia" });
+    await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    const [cobranca] = [...m.base.estado.cobrancas.values()];
+    assert.ok(cobranca !== undefined);
+    m.base.comRecebido.add(cobranca.id);
+    const deps = fecho(m);
+    const r = await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), deps);
+    assert.deepEqual(r, { tipo: "nada", motivo: "com_recebido" });
+    assert.equal(cobranca.estado, "emitida");
+    assert.deepEqual(deps.alertas, [ALERTA_CANCELADA_COM_RECEBIDO]);
+  });
+
+  it("depois do prazo quem a fecha e a expiracao", async () => {
+    const c = await comReferencia();
+    m = c.m;
+    const depois = fecho(m, { agora: () => AGORA + VALIDADE_DA_REFERENCIA_MS });
+    const r = await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), depois);
+    assert.deepEqual(r, { tipo: "nada", motivo: "vencida" });
+    assert.deepEqual(m.servidor.registo, []);
+  });
+
+  it("a meio da emissao levanta: o PUT seguinte tornava-a pagavel", async () => {
+    const c = await comReferencia();
+    m = c.m;
+    const cobranca = m.base.estado.cobrancas.get(c.chargeId);
+    assert.ok(cobranca !== undefined);
+    cobranca.estado = "iniciada";
+    await assert.rejects(
+      consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), fecho(m)),
+      (erro: unknown) => erro instanceof CobrancaAMeio,
+    );
+    assert.deepEqual(m.servidor.registo, []);
+  });
+
+  it("o cliente pagou antes do DELETE: a volta da fila le o pagamento, e a cobranca fica paga", async () => {
+    const c = await comReferencia();
+    m = c.m;
+    const cobranca = m.base.estado.cobrancas.get(c.chargeId);
+    assert.ok(cobranca !== undefined);
+    const deps = fecho(m, { reconciliar: async () => void (cobranca.estado = "paga") });
+    await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), deps);
+    assert.equal(cobranca.estado, "paga");
+    assert.equal(m.base.estado.factos.some((f) => f.tipo === "cobranca_cancelada"), false);
   });
 });

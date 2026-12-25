@@ -18,6 +18,7 @@ O que **nao** e de `staging`, e porque:
 
 from __future__ import annotations
 
+import base64
 import fcntl
 import json
 import os
@@ -297,6 +298,14 @@ class PilhaDaLoja(Pilha):
         }, "COM_PAGAMENTOS_PORT")
         # O painel nao corre: as medicoes so usam o ambiente dele, para chamar o COM como ele o chama.
         self._ambiente_de("onboarding-web", {"ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{self.porta_do_com}"})
+        # O lote tambem nao: a `avisos-por-sms` corre a volta dele num processo seu (KAM-483).
+        self._ambiente_de("onboarding-lote", {
+            "KAMBA_AMBIENTE": "dev", "KAMBA_LOTE_DB_URL": url_da_base("batch"),
+            "KAMBA_LOTE_APP_DB_URL": url_da_base("app"),
+            "KAMBA_QUEUE_URL": node.url_da_fila(),
+            "KAMBA_SECRET_KEK_CONTACTO_DONO": self.ambiente["KAMBA_SECRET_KEK_CONTACT_DEK"].replace("kek-", "dono-", 1),
+            "KAMBA_SECRET_PEPPER_SMS_DESTINO": base64.b64encode(secrets.token_bytes(32)).decode(),
+        })
         self._semear_o_catalogo()
         self._lembretes = threading.Thread(target=self._varrer_os_lembretes, daemon=True)
         self._lembretes.start()

@@ -207,7 +207,7 @@ class TestCriterio1Subscricoes(unittest.TestCase):
         for consumidor in self.tabela:
             self.assertEqual(consumidor.nome, f"agr_{consumidor.vertical}")
 
-    def test_os_quatro_pares_que_avisam_o_dono_sao_os_do_registo(self) -> None:
+    def test_os_pares_que_avisam_o_dono_sao_os_do_registo(self) -> None:
         """**A extraccao do KAM-039 nao mudou o comportamento, e isto mede-o.**
 
         Eram as tres entradas do `AO_DONO` do `eventos/handlers.py` — todas do
@@ -226,6 +226,9 @@ class TestCriterio1Subscricoes(unittest.TestCase):
                 ("vendedor", "payment.manual_confirmed"),
                 ("vendedor", "stock.low"),
                 ("vendedor", "order.created"),
+                # KAM-399: a que o cliente cancelou, ou pediu para cancelar.
+                ("vendedor", "order.cancelled"),
+                ("vendedor", "order.exception"),
             },
         )
 

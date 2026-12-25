@@ -283,6 +283,20 @@ export interface PayloadOrderDeliveredV2 {
   readonly entrega_confirmada_por: "cliente" | "dono" | "estafeta";
 }
 
+/** Payload de `order.delivery_changed` v1. */
+export interface PayloadOrderDeliveryChanged {
+  readonly order_id: string;
+  readonly entrega: "em_transito" | "falhada" | "entregue";
+  readonly entrega_version: number;
+}
+
+/** Payload de `order.delivery_changed` v2. */
+export interface PayloadOrderDeliveryChangedV2 {
+  readonly order_id: string;
+  readonly entrega: "em_transito" | "falhada" | "entregue";
+  readonly entrega_version: number;
+}
+
 /** Payload de `order.exception` v1. */
 export interface PayloadOrderException {
   readonly order_id: string;
@@ -303,6 +317,15 @@ export interface PayloadOrderExceptionV3 {
   readonly excepcao: "pagamento_tardio_sem_stock" | "pagamento_duplicado" | "valor_divergente" | "pagamento_apos_cancelamento" | "artigo_em_falta";
   readonly evento_pagamento_id?: string;
   readonly falta_id?: string;
+}
+
+/** Payload de `order.exception` v4. */
+export interface PayloadOrderExceptionV4 {
+  readonly order_id: string;
+  readonly excepcao: "pagamento_tardio_sem_stock" | "pagamento_duplicado" | "valor_divergente" | "pagamento_apos_cancelamento" | "artigo_em_falta" | "cancelamento_pedido" | "cancelamento_pela_regra" | "cancelamento_aceite" | "cancelamento_recusado";
+  readonly evento_pagamento_id?: string;
+  readonly falta_id?: string;
+  readonly cancelamento_id?: string;
 }
 
 /** Payload de `order.expired` v1. */
@@ -1051,8 +1074,21 @@ export const CATALOGO = {
       },
     },
   },
+  "order.delivery_changed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["entrega", "entrega_version", "order_id"],
+        permitidos: ["entrega", "entrega_version", "order_id"],
+      },
+      2: {
+        obrigatorios: ["entrega", "entrega_version", "order_id"],
+        permitidos: ["entrega", "entrega_version", "order_id"],
+      },
+    },
+  },
   "order.exception": {
-    versoes: [1, 2, 3],
+    versoes: [1, 2, 3, 4],
     formas: {
       1: {
         obrigatorios: ["evento_pagamento_id", "excepcao", "order_id"],
@@ -1065,6 +1101,10 @@ export const CATALOGO = {
       3: {
         obrigatorios: ["excepcao", "order_id"],
         permitidos: ["evento_pagamento_id", "excepcao", "falta_id", "order_id"],
+      },
+      4: {
+        obrigatorios: ["excepcao", "order_id"],
+        permitidos: ["cancelamento_id", "evento_pagamento_id", "excepcao", "falta_id", "order_id"],
       },
     },
   },

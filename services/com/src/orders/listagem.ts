@@ -224,10 +224,6 @@ export function lerCursor(
 export function comoVista(
   linha: Readonly<Record<string, unknown>>,
 ): OrderView {
-  const bruto = linha["lines_snapshot"];
-  const snapshot = (
-    typeof bruto === "string" ? JSON.parse(bruto) : (bruto ?? [])
-  ) as readonly Record<string, unknown>[];
   return {
     orderId: String(linha["id"]),
     numeroPublico: String(linha["numero_publico"]),
@@ -239,7 +235,7 @@ export function comoVista(
     // cêntimos sem avisar.
     totalMinor: BigInt(String(linha["total_minor"])),
     currency: String(linha["currency"]),
-    linhas: snapshot.map(comoLinha),
+    linhas: linhasDoSnapshot(linha["lines_snapshot"]).map((l) => ({ ...l })),
     criadoAt: instante(linha["criado_at"]),
     ...((linha["levantamento_ponto_nome"] ?? null) === null
       ? {}
@@ -255,7 +251,10 @@ export function comoVista(
     ...(linha["contacto_antes_de_paga"] === true ? { contactoAntesDePaga: true as const } : {}),
     ...(linha["cobranca_vencida"] === true ? { cobrancaVencida: true as const } : {}),
     ...((linha["preparacao"] ?? null) === null ? {} : { preparacao: String(linha["preparacao"]) }),
+    ...((linha["entrega_estado"] ?? null) === null ? {} : { entregaEstado: String(linha["entrega_estado"]) }),
     ...(linha["cliente_por_avisar"] === true ? { clientePorAvisar: true as const } : {}),
+    ...((linha["cancelamento_pedido"] ?? null) === null ? {} : { cancelamentoPedido: String(linha["cancelamento_pedido"]) }),
+    ...(BigInt(String(linha["devolvido_minor"] ?? 0)) === 0n ? {} : { devolvidoMinor: BigInt(String(linha["devolvido_minor"])) }),
     ...pagamentoPorConcluir(linha),
   };
 }
@@ -286,8 +285,8 @@ export function pagamentoPorConcluir(
  */
 function comoLinha(
   item: Readonly<Record<string, unknown>>,
-): Readonly<Record<string, unknown>> {
-  const linha: LinhaDaEncomenda = {
+): LinhaDaEncomenda {
+  return {
     sku: String(item["sku"]),
     nome: String(item["nome"] ?? ""),
     qty: Number(item["qty"]),
@@ -295,7 +294,14 @@ function comoLinha(
     precoTipo: String(item["preco_tipo"]),
     origemPreco: String(item["origem_preco"]),
   };
-  return { ...linha };
+}
+
+/** As linhas que a encomenda guardou quando nasceu. */
+export function linhasDoSnapshot(bruto: unknown): readonly LinhaDaEncomenda[] {
+  const snapshot = (
+    typeof bruto === "string" ? JSON.parse(bruto) : (bruto ?? [])
+  ) as readonly Record<string, unknown>[];
+  return snapshot.map(comoLinha);
 }
 
 function instante(valor: unknown): string {

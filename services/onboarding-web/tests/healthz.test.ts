@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { HealthzResponseV1 } from "@kamba/contracts";
+import { SmsError } from "@kamba/core-ts/sms";
 import { Logger } from "@kamba/core-ts/logger";
 
 import { createApp } from "../src/app.ts";
@@ -104,6 +105,18 @@ test("um erro num tratador sai pelo logger, sem mensagem nem pilha", async (t) =
     assert.ok(!texto.includes("923"));
     assert.ok(!texto.includes("pizzas"));
   }
+});
+
+test("um fornecedor de SMS que recusa é um 503, e não um defeito nosso", async () => {
+  const ditos: unknown[] = [];
+  const app = createApp({ info: (c: object) => void ditos.push(c) } as never);
+  app.post("/rebenta", () => {
+    throw new SmsError("RATE_LIMITED", "sms_sem_saldo");
+  });
+  const response = await app.request("/rebenta", { method: "POST" });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { erro: "indisponivel" });
+  assert.deepEqual(ditos, [{ outcome: "sms_indisponivel", error_code: "rate_limited" }]);
 });
 
 test("sem logger, o erro de um tratador continua a não ir para a consola", async (t) => {

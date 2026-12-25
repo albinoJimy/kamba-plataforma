@@ -45,6 +45,7 @@ from .arestas import (
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
 )
+from .cancelar_encomenda import numero_do_toque
 from .entrega import em_falta
 from .leitura import e_saudacao
 
@@ -126,6 +127,10 @@ def passo_do_turno(fim: Any, agora: float) -> PassoDaVenda | None:
             return PassoDaVenda(PAGAMENTO_EM_VERIFICACAO, encomenda=botao.removeprefix(PREFIXO_DE_PAGO))
         return PassoDaVenda(PAGAMENTO_EM_VERIFICACAO, declarada=True)
     ha_carrinho = _ha_carrinho(fim, agora)
+    desistir = numero_do_toque(_botao_do_turno(fim))
+    if desistir is not None:
+        # KAM-399. Ligada a encomenda, o passo e o que ela disser: cancelada, ou como estava.
+        return None if ha_carrinho else PassoDaVenda(CANCELAMENTO, encomenda=desistir)
     a_pagar = _encomenda_a_pagar(fim)
     if a_pagar is not None:
         # Um pedido antigo, com outro carrinho por confirmar: a venda em curso e a do carrinho.
@@ -135,6 +140,10 @@ def passo_do_turno(fim: Any, agora: float) -> PassoDaVenda | None:
         # Largou o carrinho, e pode ter ficado uma encomenda por pagar: a conversa volta a falar dela.
         abertas = tuple(cancelar.get("pedidos") or ())
         return PassoDaVenda(CANCELAMENTO, encomenda=abertas[0] if abertas else None)
+    a_perguntar = tuple(cancelar.get("por_cancelar") or ())
+    if cancelar.get("turn_id") == fim.get("turn_id") and len(a_perguntar) == 1 and not ha_carrinho:
+        # Perguntou-se se quer cancelar esta: e dela que a conversa fala agora.
+        return PassoDaVenda(CANCELAMENTO, encomenda=a_perguntar[0]["numero"])
     for aviso, passo in PASSO_DO_AVISO.items():
         if aviso in avisos:
             if aviso == QUAL_DAS_OPCOES and ha_carrinho and _mostrou_o_resumo(fim):

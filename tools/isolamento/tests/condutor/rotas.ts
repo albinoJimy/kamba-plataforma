@@ -1613,7 +1613,7 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As quarenta e quatro rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As quarenta e oito rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
@@ -1621,7 +1621,8 @@ async function lerPorContacto(
  * da importacao por CSV do KAM-390, as duas das zonas de entrega do KAM-396, as duas
  * dos pontos de levantamento do KAM-397, a dos dias marcados neles (KAM-474), as cinco das devolucoes e do extracto do banco do KAM-404
  * as tres do carrinho guardado do KAM-393, as tres dos dados do cliente do KAM-394, as tres da preparacao da encomenda do KAM-406,
- * as duas da morada de entrega do KAM-395 e as duas da ficha do produto do KAM-388.
+ * as duas da morada de entrega do KAM-395, as duas da ficha do produto do KAM-388, as duas do
+ * cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408 e o painel do dia do KAM-410.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1668,9 +1669,13 @@ const ROTAS_DO_COM = [
   "/internal/order-address",
   "/internal/product-details",
   "/internal/save-product-details",
+  "/internal/cancel-order",
+  "/internal/resolve-cancellation",
+  "/internal/reschedule-delivery",
+  "/internal/day-board",
 ] as const;
 
-/** O `item` enumerado de uma das quarenta e quatro. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das quarenta e oito. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1753,7 +1758,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; dia: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2054,6 +2059,30 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
+  // KAM-408: a saida e a entrega, outra dependencia a parte.
+  const saida: Record<string, unknown> = {
+    async marcar(ctx: unknown) {
+      return servir("marcarEntrega", ctx, valorDeA({ feito: true }));
+    },
+    async reagendar(ctx: unknown) {
+      return servir("reagendarEntrega", ctx, valorDeA({ feito: true }));
+    },
+    // A terceira leitura da `/internal/order-payment-reference`.
+    async aoCliente(ctx: unknown) {
+      return servir("entregaAoCliente", ctx, valorDeA({ estado: "em_transito" }));
+    },
+  };
+
+  // KAM-399: o cancelamento da encomenda, outra dependencia a parte.
+  const cancelamento: Record<string, unknown> = {
+    async cancelar(ctx: unknown) {
+      return servir("cancelarEncomenda", ctx, valorDeA({ feito: true, desfecho: "cancelada" }));
+    },
+    async decidir(ctx: unknown) {
+      return servir("decidirCancelamento", ctx, valorDeA({ feito: true, aceite: false }));
+    },
+  };
+
   // KAM-394: os dados do cliente, outra dependencia a parte.
   const clientes: Record<string, unknown> = {
     async falta(ctx: unknown) {
@@ -2085,7 +2114,14 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, moradas, fichas, registo };
+  // KAM-410: o painel do dia, outra dependencia a parte.
+  const dia: Record<string, unknown> = {
+    async ler(ctx: unknown) {
+      return servir("lerODia", ctx, valorDeA({ fila: [], haMais: false }));
+    },
+  };
+
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, dia, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2219,7 +2255,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
 
   /** Os corpos da preparacao (KAM-406), com o `id` e o artigo dados. */
   function preparacaoCom(rota: string, id: string, sku: string): Record<string, unknown> | null {
-    if (rota === "/internal/preparations") return {};
+    if (rota === "/internal/preparations" || rota === "/internal/day-board") return {};
     if (rota === "/internal/report-missing-item") return { order_id: id, linhas: [{ sku, qty: 1 }] };
     if (rota === "/internal/resolve-missing-item") return { falta_id: id };
     return null;
@@ -2313,6 +2349,11 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/change-payment-method") {
       return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, meio: "transferencia" };
     }
+    if (rota === "/internal/cancel-order") return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A };
+    if (rota === "/internal/resolve-cancellation") return { cancelamento_id: ORDER_DE_A, aceite: false };
+    if (rota === "/internal/reschedule-delivery") {
+      return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, dia: "2026-12-28", periodo: "manha" };
+    }
     return { order_id: ORDER_DE_A };
   }
 
@@ -2401,6 +2442,11 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/change-payment-method") {
       return { order_id: canario, contact_id: contactoDeB, meio: "transferencia" };
     }
+    if (rota === "/internal/cancel-order") return { order_id: canario, contact_id: contactoDeB };
+    if (rota === "/internal/resolve-cancellation") return { cancelamento_id: contactoDeB, aceite: true };
+    if (rota === "/internal/reschedule-delivery") {
+      return { order_id: canario, contact_id: contactoDeB, dia: "2026-12-28", periodo: "manha" };
+    }
     return { order_id: canario };
   }
 
@@ -2455,8 +2501,11 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       carrinhos: recusa.carrinhos,
       clientes: recusa.clientes,
       preparacao: recusa.preparacao,
+      saida: recusa.saida,
+      cancelamento: recusa.cancelamento,
       moradas: recusa.moradas,
       fichas: recusa.fichas,
+      dia: recusa.dia,
       credencial: INTERNO_DE_ENSAIO,
     });
     const sonda = operacoesDeEnsaioDoCom("sonda", canarioDeA, ok, erro);
@@ -2470,8 +2519,11 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       carrinhos: sonda.carrinhos,
       clientes: sonda.clientes,
       preparacao: sonda.preparacao,
+      saida: sonda.saida,
+      cancelamento: sonda.cancelamento,
       moradas: sonda.moradas,
       fichas: sonda.fichas,
+      dia: sonda.dia,
       credencial: INTERNO_DE_ENSAIO,
     });
     // **Sem `api`**, que e o caminho do `ALL /internal/*`.
@@ -3512,6 +3564,17 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar",
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
+  // KAM-483: o numero do dono para SMS.
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos",
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar",
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar",
+  // KAM-399: a resposta da loja a um pedido de cancelamento.
+  "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
+  // KAM-410: o painel do dia, e o pagamento de uma encomenda.
+  "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia",
+  "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento",
+  "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3972,7 +4035,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         const encomenda = {
           orderId: casoDo(tenant), numeroPublico: marcadorDo(tenant), estado: "paga", version: 1,
           entregaModo: "levantamento", criadoAt: "2026-12-24T10:00:00.000Z",
-          linhas: [{ sku: "s", nome: marcadorDo(tenant), qty: 1 }], preparacao: null, prepara: true, clientePorAvisar: false, falta: null,
+          linhas: [{ sku: "s", nome: marcadorDo(tenant), qty: 1 }], preparacao: null, entrega: null, prepara: true, clientePorAvisar: false, falta: null,
           semEle: [], porDevolverMinor: 0n, devolvidoMinor: 0n,
         };
         return { tipo: "ok", valor: { encomendas: [encomenda], haMais: false, conferencia: true, prazoHoras: 24 } };
@@ -3982,6 +4045,36 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         return accao.orderId === casoDo(tenant)
           ? { tipo: "ok", valor: { feito: true } }
           : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
+    // KAM-399: os pedidos de cancelamento. Decidir o de outro responde o que o COM responde: `NOT_FOUND`.
+    const tenantsDoCancelamento: string[] = [];
+    const cancelamentosDaLoja = {
+      porDecidir: async (_tenant: string) => [],
+      decidirCancelamento: async (tenant: string, _actor: unknown, pedido: string) => {
+        tenantsDoCancelamento.push(tenant);
+        return pedido === casoDo(tenant) ? { tipo: "ok", valor: { feito: true } } : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
+    // KAM-410: o dia de cada tenant, e o que se confirmou no AGR.
+    const tenantsDoDia: string[] = [];
+    const dia = {
+      lerODia: async (tenant: string) => {
+        tenantsDoDia.push(tenant);
+        const fila = [{
+          orderId: casoDo(tenant), numeroPublico: marcadorDo(tenant), estado: "paga", totalMinor: 100_000n,
+          criadoAt: "2026-12-24T10:00:00.000Z", entregaModo: "levantamento", preparacao: null, accao: "comecar", comUmColega: false,
+        }];
+        return { tipo: "ok", valor: { dia: "2026-12-24", contagens: { encomendas: 1, pagas: 1, porPagar: 0, emPreparacao: 0 }, fila, haMais: false } };
+      },
+    };
+    const pagamentosPedidos: { tenantId: string; numeroPublico: string }[] = [];
+    const pagamento = {
+      confirmar: async (p: { tenantId: string; numeroPublico: string }) => {
+        pagamentosPedidos.push(p);
+        return { tipo: "decidido", decisao: "confirma", motivo: null, estado: "paga", segunda: null, numerario: false, incompletos: true };
       },
     };
 
@@ -4006,6 +4099,26 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       retirar: async (tenant: string, _dono: string, pessoa: string) => {
         tenantsDaSegunda.push(tenant);
         return pessoa === pessoaDo(tenant) ? "retirado" : "nao_existe";
+      },
+    };
+
+    // KAM-483: o numero para SMS. O duplo regista o tenant de cada chamada, e o de B leva o canario.
+    const tenantsDosAvisosPorSms: string[] = [];
+    const contactoPorSms = {
+      estado: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+        return { estado: "por_provar", numeroMascarado: marcadorDo(tenant) };
+      },
+      pedir: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+        return { enviado: true };
+      },
+      confirmar: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+        return "acertou";
+      },
+      retirar: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
       },
     };
 
@@ -4096,8 +4209,12 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       ficha,
       devolucoes,
       preparacao,
+      cancelamentos: cancelamentosDaLoja,
+      dia,
+      pagamento,
       segundaPessoa,
       encerramento,
+      avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
       stockDoDono: true,
     });
     const cookieDeA = `kamba_painel=${cunharSessao(sessaoDeA, chave)}`;
@@ -4439,6 +4556,25 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       );
     }
 
+    // ---- KAM-399: a decisao sobre o pedido de B com a sessao de A (409). A sonda (o de A) vai fora
+    // das entradas, porque da 200.
+    const daDecisao = (headers: Record<string, string>, pedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ pedido, aceite: true, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    const oSeuPedido = await app.request(
+      `/painel/encomendas/${ORDEM_DE_A_NO_PAINEL}/cancelamento`, daDecisao({ cookie: cookieDeA }, CASO_DE_A));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/encomendas/${ORDEM_DE_B_NO_PAINEL}/cancelamento`, vez);
+      tenantsDoCancelamento.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL.find((item) => item.endsWith("POST:/painel/encomendas/:id/cancelamento")) as string,
+        "POST", c, daDecisao(headers, CASO_DE_B),
+        () => `sonda=${oSeuPedido.status === 200 ? "viva" : "morta"} tenant=${
+          tenantsDoCancelamento.length === 1 && tenantsDoCancelamento[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
+    }
+
     // ---- KAM-433: a segunda pessoa, com o tenant de B no pedido, e a retirada da pessoa de B
     // (404). A sonda da retirada (a pessoa de A retira-se com a sessao de A) vai fora das
     // entradas, porque da 200.
@@ -4467,6 +4603,33 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       const [r] = comTenantDeB("/painel/segunda-pessoa/retirar", vez);
       await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/retirar"), "POST", r, daSegunda(headers, PESSOA_DE_B), () =>
         `sonda=${aSuaPessoa.status === 200 ? "viva" : "morta"} ${doTenant()}`);
+    }
+
+    // ---- KAM-483: o numero para SMS, com a sessao de A e o tenant de B na consulta, no
+    // cabecalho e no corpo. As quatro respondem 200, e a marca e o tenant com que se trabalhou.
+    for (const [metodo, caminho, corpo] of [
+      ["GET", "/painel/avisos", null],
+      ["POST", "/painel/avisos", { telefone: TELEFONE_DE_A_NO_PAINEL }],
+      ["POST", "/painel/avisos/confirmar", { codigo: "424242" }],
+      ["POST", "/painel/avisos/retirar", {}],
+    ] as const) {
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith(`:${metodo}:${caminho}`)) as string;
+      for (let vez = 0; vez < 3; vez += 1) {
+        const [c, headers] = comTenantDeB(caminho, vez);
+        tenantsDosAvisosPorSms.length = 0;
+        const init =
+          corpo === null
+            ? { headers }
+            : {
+                method: metodo,
+                headers: { ...headers, "content-type": "application/json" },
+                body: JSON.stringify({ ...corpo, tenant_id: TENANT_DE_B_NO_PAINEL }),
+              };
+        await empurrar(item, metodo, c, init, (resposta) => {
+          const so = tenantsDosAvisosPorSms.length > 0 && tenantsDosAvisosPorSms.every((t) => t === TENANT_DE_A_NO_PAINEL);
+          return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
+        });
+      }
     }
 
     // ---- KAM-246: a ligacao de descarga. Tres ataques: a ligacao de B com a
@@ -4865,6 +5028,35 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     });
     const moradaServida = moradaDeA.status === 200 && (await moradaDeA.text()).includes("casa azul de A");
     marcarEm(daMorada, moradaServida ? "sonda=viva" : "sonda=morta");
+
+    // ---- KAM-410: o dia, com o tenant de B no pedido, e o pagamento da encomenda de B (404 nas
+    // duas rotas, e nada chega ao AGR). A sonda e o pagamento da encomenda de A, fora das entradas.
+    const doDia = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/dia"));
+    const doPagamento = (chave: string, headers: Record<string, string>) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json", "idempotency-key": chave },
+      body: JSON.stringify({ valor: "25 000", tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/dia", vez);
+      tenantsDoDia.length = 0;
+      await empurrar(ITENS_DO_PAINEL[doDia] as string, "GET", c, { headers }, (corpo) =>
+        `${sonda(corpo)} tenant=${tenantsDoDia.length === 1 && tenantsDoDia[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
+      const [p] = comTenantDeB(`/painel/encomendas/${ORDEM_DE_B_NO_PAINEL}/pagamento`, vez);
+      await empurrar(ITENS_DO_PAINEL[doDia + 1] as string, "GET", p, { headers }, () => "");
+      await empurrar(
+        ITENS_DO_PAINEL[doDia + 2] as string, "POST", p, doPagamento(`0000000${vez}-0000-4000-8000-000000000410`, headers), () => "",
+      );
+    }
+    const nadaDeB = pagamentosPedidos.length === 0;
+    const caminhoDeA = `/painel/encomendas/${ORDEM_DE_A_NO_PAINEL}/pagamento`;
+    const perguntaDeA = await app.request(caminhoDeA, { headers: { cookie: cookieDeA } });
+    marcarEm(doDia + 1, perguntaDeA.status === 200 && (await perguntaDeA.text()).includes(MARCADOR_DE_A) ? "sonda=viva" : "sonda=morta");
+    const pagamentoDeA = await app.request(caminhoDeA, doPagamento("0000000a-0000-4000-8000-000000000410", { cookie: cookieDeA }));
+    const confirmado =
+      pagamentoDeA.status === 200 && pagamentosPedidos.length === 1 &&
+      pagamentosPedidos[0]?.tenantId === TENANT_DE_A_NO_PAINEL && pagamentosPedidos[0]?.numeroPublico === MARCADOR_DE_A;
+    marcarEm(doDia + 2, nadaDeB && confirmado ? "sonda=viva" : "sonda=morta");
 
     // ---- POST /painel/foto (KAM-243): a sessao de A com o tenant de B na
     // consulta e no cabecalho, e uma foto sintetica (so a assinatura de um JPEG).

@@ -554,6 +554,12 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                     if isinstance(corpo.get("preparacao"), str)
                     else {}
                 ),
+                # KAM-408: a entrega, tambem a parte. Uma encomenda em numerario sai por pagar.
+                **(
+                    {"entrega": corpo["entregaEstado"]}
+                    if isinstance(corpo.get("entregaEstado"), str)
+                    else {}
+                ),
             }
         )
 

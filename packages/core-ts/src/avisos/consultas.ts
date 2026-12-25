@@ -33,6 +33,10 @@
  * com relógio acelerado, e um intervalo literal na consulta não se acelera sem
  * mexer no servidor. É a mesma escolha que a `0018` fez ao pôr o `prazo_em` numa
  * coluna.
+ *
+ * O `sms` fica de fora aqui, na varredura dos lembretes e na dos contactos: é a
+ * regra do `./sms.ts` (KAM-483), com tectos próprios, e nenhum aviso de avaria
+ * sai por ele.
  */
 export const SQL_HISTORICO = `
   SELECT id, tenant_id, gatilho, episodio, lembrete, canal, estado,
@@ -40,6 +44,7 @@ export const SQL_HISTORICO = `
     FROM platform.owner_notices
    WHERE tenant_id = $1
      AND criado_at > $2
+     AND canal <> 'sms'
    ORDER BY criado_at DESC
 `;
 
@@ -241,6 +246,7 @@ export const SQL_EPISODIOS_PARA_LEMBRETE = `
          max(lembrete)    AS ultimo_lembrete
     FROM platform.owner_notices
    WHERE criado_at > $1
+     AND canal <> 'sms'
    GROUP BY tenant_id, chave, gatilho, episodio
   HAVING max(lembrete) <= $2
    ORDER BY min(criado_at)
@@ -264,6 +270,7 @@ export const SQL_TENANTS_SEM_CONTACTO = `
            ON c.tenant_id = t.id
           AND c.verificado_at IS NOT NULL
           AND c.invalido_at IS NULL
+          AND c.canal <> 'sms'
    WHERE t.estado = 'ativo'
      AND c.id IS NULL
    ORDER BY t.id

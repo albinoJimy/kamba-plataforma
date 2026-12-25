@@ -224,11 +224,13 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
         s = self._semear(entidade="09999", referencia="999000124", valor=1_000)
         _consultar("UPDATE platform.payment_charges SET estado = 'paga' WHERE id = %s", (s["cobranca"],))
         [linha] = self._ler(s["tenant"], s["encomenda"])
-        self.assertEqual(linha[18:], (None, None, None, None), "paga: nada falta (KAM-403)")
+        self.assertEqual(linha[18:22], (None, None, None, None), "paga: nada falta (KAM-403)")
         self.assertEqual(str(linha[2]), s["contacto"])
         self.assertEqual(linha[3:9], (None, None, None, None, None, None))
         # KAM-400: o que se recebeu, para o texto da confirmacao.
         self.assertEqual(linha[14:16], (1_000, "AOA"))
+        # KAM-407: o metodo da cobranca paga e o total, para o comprovativo.
+        self.assertEqual((linha[22], linha[24]), ("manual", 1_000))
 
     def test_a_cobranca_manual_sai_sem_referencia_com_as_instrucoes_da_conta(self) -> None:
         # KAM-318: a cobranca manual emitida nao tem referencia, e e a mesma que

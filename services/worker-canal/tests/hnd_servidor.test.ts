@@ -23,6 +23,7 @@ import {
   MSG_HUMANO_A_CAMINHO,
   avisoDaDegradacao,
   type Portas,
+  METRICAS_DO_HND,
   mensagemDaPassagem,
   montagem,
 } from "../src/hnd_servidor.ts";
@@ -256,7 +257,7 @@ test("sem conversa, o aviso da degradacao nao se envia (KAM-333)", async () => {
 });
 
 // KAM-487: em staging, a 2026-12-25, a mensagem levantou uma vez e o cliente ficou sem nada.
-async function comAMensagemAFalhar(erro: Error, filaEmBaixo = false, motivo = "handoff_degradado") {
+async function comAMensagemAFalhar(erro: Error, filaEmBaixo = false, motivo = "handoff_degradado", depois?: unknown) {
   const { cliente } = ligacao();
   const original = cliente.query.bind(cliente) as (t: string) => Promise<unknown>;
   (cliente as unknown as { query: (t: string) => Promise<unknown> }).query = (t: string) =>
@@ -280,6 +281,8 @@ async function comAMensagemAFalhar(erro: Error, filaEmBaixo = false, motivo = "h
     log: { info: anotar, warn: anotar, error: anotar } as never,
     enviar: async (pedido) => {
       chaves.push(pedido.idempotencyKey);
+      // `depois`: o que a segunda tentativa recebe, em vez de levantar outra vez.
+      if (depois !== undefined && chaves.length > 1) return depois as never;
       throw erro;
     },
   };
@@ -289,7 +292,9 @@ async function comAMensagemAFalhar(erro: Error, filaEmBaixo = false, motivo = "h
 }
 
 test("um aviso que levanta fica na fila com a chave da primeira tentativa, os botoes e a classe do erro (KAM-487)", async () => {
+  METRICAS_DO_HND.repor();
   const r = await comAMensagemAFalhar(new Error("timeout exceeded when trying to connect"));
+  assert.deepEqual(METRICAS_DO_HND.ler(), {}, "na fila ainda nao se perdeu");
   assert.equal(r.chaves.length, 1);
   assert.equal(r.jobs.length, 1);
   assert.equal(r.jobs[0]?.id, `mensagem:${r.chaves[0]}`);
@@ -307,7 +312,9 @@ test("um aviso que levanta fica na fila com a chave da primeira tentativa, os bo
 });
 
 test("com a fila em baixo tenta outra vez aqui, com a mesma chave, e a falha fica como erro (KAM-487)", async () => {
+  METRICAS_DO_HND.repor();
   const r = await comAMensagemAFalhar(new Error("rede"), true);
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:esgotada": 1 });
   assert.equal(r.chaves.length, 2);
   assert.equal(new Set(r.chaves).size, 1);
   assert.deepEqual(r.linhas.map((l) => l.outcome), [
@@ -318,8 +325,24 @@ test("com a fila em baixo tenta outra vez aqui, com a mesma chave, e a falha fic
   ]);
 });
 
+test("a segunda tentativa sem prova de envio, ou recusada pelo tecto de debito, conta (KAM-488)", async () => {
+  for (const [depois, motivo] of [
+    [{ ok: true, id: "o", wamid: null, repetido: true }, "por_confirmar"],
+    [{ ok: false, motivo: "RATE_LIMITED", codigo: null }, "recusada"],
+  ] as const) {
+    METRICAS_DO_HND.repor();
+    await comAMensagemAFalhar(new Error("rede"), true, "handoff_degradado", depois);
+    assert.deepEqual(METRICAS_DO_HND.ler(), { [`hnd_mensagem_perdida_total:${motivo}`]: 1 });
+  }
+  METRICAS_DO_HND.repor();
+  await comAMensagemAFalhar(new Error("rede"), true, "handoff_degradado", { ok: false, motivo: "WINDOW_CLOSED", codigo: null });
+  assert.deepEqual(METRICAS_DO_HND.ler(), {});
+});
+
 test("um canal sem credencial nao se repete (KAM-487)", async () => {
+  METRICAS_DO_HND.repor();
   const r = await comAMensagemAFalhar(new CanalSemCredencialError("sem_segredo"));
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:sem_credencial": 1 });
   assert.equal(r.chaves.length, 1);
   assert.deepEqual(r.jobs, []);
 });

@@ -319,6 +319,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
         },
         meioPagamento: null,
         pago: null,
+        comprovativo: null,
         pagamento: null,
         lidoEm: "2026-12-02T10:00:00.000Z",
       });
@@ -378,7 +379,7 @@ const BONS = {
 // ------------------------------------------------------------------- a credencial
 
 test("criterio 2: todas as rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 44);
+  assert.equal(ROTAS.length, 48);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(

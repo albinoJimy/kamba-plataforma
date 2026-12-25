@@ -92,7 +92,11 @@ class TestDowngradeDa0046(unittest.TestCase):
     def estado(self) -> dict[str, object]:
         """As cinco coisas que a revisao muda, lidas do catalogo e da tabela."""
         return {
-            "arestas": self._um("SELECT count(*) FROM platform.order_state_graph"),
+            # Sem a do KAM-399, que e de uma revisao de cima: numa descida que recusa aqui, ja saiu.
+            "arestas": self._um(
+                "SELECT count(*) FROM platform.order_state_graph "
+                " WHERE (de, para) <> ('aguarda_pagamento', 'cancelada')"
+            ),
             "excepcao": "pagamento_apos_cancelamento"
             in str(
                 self._um(

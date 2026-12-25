@@ -63,7 +63,7 @@ describe("consumo: o efeito encaminha cada evento do pay", () => {
       m.servidor.registo.length = 0;
       const { efeito, outcomes } = efeitoDe(m);
       await efeito(bd(m), envelope(tipo));
-      assert.deepEqual(outcomes, ["referencia_cancelada"]);
+      assert.deepEqual(outcomes, [tipo === "order.cancelled" ? "cobranca_cancelada" : "referencia_cancelada"]);
       assert.deepEqual(m.servidor.registo, [`DELETE /references/${r.referencia}`]);
       assert.equal(m.servidor.conta(CHAVE).referencias.has(r.referencia), false);
     });
@@ -91,12 +91,12 @@ describe("consumo: o efeito encaminha cada evento do pay", () => {
     assert.deepEqual(m.servidor.registo, []);
   });
 
-  it("sem o adaptador activo, a conta manual emite e o fecho nao tem nada a cancelar (KAM-318)", async () => {
+  it("sem o adaptador activo, a conta manual emite, e a cobranca dela anula-se na mesma (KAM-318, KAM-399)", async () => {
     m = await montar({ semProxyPay: true, manual: {} });
     const { efeito, outcomes } = efeitoDe(m, false);
     await efeito(bd(m), envelope("order.created"));
     await efeito(bd(m), envelope("order.cancelled"));
-    assert.deepEqual(outcomes, ["referencia_emitida_manual", "cancelamento_sem_referencia"]);
+    assert.deepEqual(outcomes, ["referencia_emitida_manual", "cobranca_cancelada"]);
     assert.deepEqual(m.servidor.registo, []);
   });
 });

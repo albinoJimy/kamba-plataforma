@@ -210,6 +210,7 @@ def texto_do_passo(encomenda: Any, preparacao: str) -> str | None:
     lida: LeituraDaPreparacao | None = encomenda.preparacao
     if (
         lida is None
+        or encomenda.saida is not None  # KAM-408: ja saiu, e o aviso da entrega diz o resto
         or (EM_PREPARACAO if lida.estado == EM_CONFERENCIA else lida.estado) != preparacao
         or not ainda_prepara(encomenda.estado)
         or not encomenda.numero_publico

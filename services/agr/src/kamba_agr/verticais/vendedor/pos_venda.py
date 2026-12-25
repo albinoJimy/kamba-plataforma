@@ -25,8 +25,8 @@ from .arestas import (
     REFERENCIA_EM_FALTA,
     SEM_PEDIDOS_POR_CONCLUIR,
 )
-from .encomendas import POR_PAGAR, ler_abertas, lista, toque_da_encomenda, uma
-from .leitura import _separar_o_cancelamento, _separar_o_pedido_da_compra, _texto_a_tratar
+from .encomendas import POR_PAGAR, ler_abertas, lista, toque_da_encomenda, ultima_com_comprovativo, uma
+from .leitura import _separar_o_cancelamento, _separar_o_pedido_da_compra, _texto_a_tratar, pede_o_comprovativo
 from .pagamento import _declarar_pagamento, _pedido_por_escolher, declarou_pagamento
 from .textos import FRASE_DO_AVISO, TEXTOS_DA_CONSULTA
 
@@ -108,6 +108,10 @@ def order_status(deps: Dependencias):
             referencia = achado.group(1) if achado is not None else None
         if referencia is None and abertas is not None:
             if not abertas:
+                if deps.comprovativo and pede_o_comprovativo(texto):
+                    paga = await ultima_com_comprovativo(deps, estado)
+                    if paga is not None:
+                        return await uma(deps, estado, paga)
                 return {"avisos": _avisos_com(estado, SEM_PEDIDOS_POR_CONCLUIR)}
             if len(abertas) == 1:
                 return await uma(deps, estado, abertas[0], pagou=declarou)

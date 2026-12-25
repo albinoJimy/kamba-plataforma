@@ -142,6 +142,7 @@ import {
   SQL_DESFAZER_CRIACAO,
   SQL_FECHAR_CRIACAO,
   SQL_GRAFO,
+  SQL_LIGAR_ENTREGA,
 } from "../../orders/consultas.ts";
 import type { ClienteSql as ClienteSqlDoModulo } from "../../orders/contrato.ts";
 import type { MontagemDaCriacao } from "../../orders/index.ts";
@@ -248,12 +249,16 @@ import {
  *
  * **KAM-400: a tranca da cobrança da encomenda**, a mesma que a emissão do PAY pede. É uma
  * chamada de função e não lê tabela.
+ *
+ * **KAM-408: a bandeira da entrega na transacção** (`set_config`, com o nome e o valor fixos). Sem
+ * ela nenhuma transição da entrega passava por aqui: a base recusa-as.
  */
 const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_EMITIR,
   SQL_AUDITAR,
   SQL_TECTO,
   SQL_GRAFO,
+  SQL_LIGAR_ENTREGA,
   SQL_ABRIR_CRIACAO,
   SQL_DESFAZER_CRIACAO,
   SQL_FECHAR_CRIACAO,

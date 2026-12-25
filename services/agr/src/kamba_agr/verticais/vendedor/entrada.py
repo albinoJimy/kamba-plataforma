@@ -30,6 +30,7 @@ from .apoio import (
 )
 from .arestas import RECUSAS
 from .cancelamento import diz_qual_cancelar
+from .cancelar_encomenda import larga_a_lista, resposta_escrita
 from .escolha import (
     escolheu_por_escrito,
     quantidade_do_artigo_mostrado,
@@ -365,6 +366,8 @@ def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -
         cancela_na_loja(texto)
         or fala_dos_dados(deps, estado, texto)
         or diz_qual_cancelar(estado)
+        or resposta_escrita(estado) is not None
+        or larga_a_lista(estado)
         or (deps.varias_linhas and pedido_escrito(deps, estado) is not None)
         or (
             deps.carrinhos_guardados is not None

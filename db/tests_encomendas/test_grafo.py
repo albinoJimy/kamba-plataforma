@@ -42,6 +42,7 @@ from tests_encomendas.base import (
     GRAFO,
     NUCLEO,
     KAM_050,
+    KAM_399,
     REEMBOLSO_SEM_ACTOR,
     TRANSICAO_INVALIDA,
     ComEncomendas,
@@ -58,9 +59,9 @@ ATRAS_DA_BANDEIRA = [
 
 
 class TestATabelaDoGrafo(ComEncomendas):
-    """A tabela tem as vinte e uma e **so** essas, nos dois sentidos."""
+    """A tabela tem as vinte e duas e **so** essas, nos dois sentidos."""
 
-    def test_a_tabela_tem_exactamente_as_vinte_e_uma(self) -> None:
+    def test_a_tabela_tem_exactamente_as_vinte_e_duas(self) -> None:
         linhas = self.consultar(
             "SELECT de, para, flag FROM platform.order_state_graph ORDER BY de, para"
         )
@@ -73,6 +74,7 @@ class TestATabelaDoGrafo(ComEncomendas):
         )
         self.assertEqual(len(NUCLEO), 12)
         self.assertEqual(len(KAM_050), 9)
+        self.assertEqual(len(KAM_399), 1)
 
     def test_as_cinco_atras_da_bandeira(self) -> None:
         """Criterio 6 do KAM-050: `em_entrega`/`entrega_falhada` atras da bandeira."""
@@ -107,6 +109,18 @@ class TestATabelaDoGrafo(ComEncomendas):
                     vistos.add(destino)
                     fila.append(destino)
         self.assertEqual(vistos, set(ESTADOS))
+
+    def test_de_paga_nao_se_volta_a_paga(self) -> None:
+        """KAM-407: dai haver um `order.paid` por encomenda, e a chave do aviso ao cliente, que e do evento, chegar."""
+        arestas = self.consultar("SELECT de, para FROM platform.order_state_graph")
+        vistos, fila = set(), ["paga"]
+        while fila:
+            de = fila.pop()
+            for destino in {para for origem, para in arestas if origem == de} - vistos:
+                vistos.add(destino)
+                fila.append(destino)
+        self.assertIn("reembolso_pendente", vistos)
+        self.assertNotIn("paga", vistos)
 
     def test_so_cancelada_e_reembolsada_sao_terminais(self) -> None:
         origens = {de for (de,) in self.consultar(

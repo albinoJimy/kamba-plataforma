@@ -136,7 +136,7 @@ class TestOsTextosEOsNumeros(unittest.TestCase):
         tabela = [
             dataclasses.replace(c, notifica=("dono",))
             for c in tabela_do_registo()
-            if (c.vertical, c.tipo) == ("vendedor", "order.cancelled")
+            if (c.vertical, c.tipo) == ("vendedor", "order.expired")
         ]
         with self.assertRaisesRegex(handlers.SemHandlerError, "TIPOS_PARA_O_DONO"):
             handlers.exigir_handlers(tabela)

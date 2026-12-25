@@ -33,9 +33,16 @@ from .arestas import (
     PERGUNTAS_DO_IDX,
     PESQUISA_EXPIRADA,
 )
-from .cancelamento import com_o_aviso_do_cancelar, diz_qual_cancelar, resposta_ao_cancelar
+from .cancelamento import (
+    com_o_aviso_do_cancelar,
+    diz_qual_cancelar,
+    pergunta_do_turno,
+    resposta_ao_cancelar,
+)
+from .cancelar_encomenda import larga_a_lista
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
+from .menu import responder as responder_a_entrada
 from .perguntas import contar, pergunta_dos_ids
 from .textos import (
     BOTAO_CANCELAR,
@@ -379,6 +386,9 @@ def safe_reply(deps: Dependencias):
         pede_a_opcao = TEXTOS_DAS_ESCOLHAS[escolha.get("frase") or "qual_das_opcoes"]
         if a_repetir and estado.get("intent") == "outro":
             fora = pede_a_opcao
+        entrada = await responder_a_entrada(deps, estado, primeiro_turno=_primeiro_turno(estado))
+        if entrada is not None:
+            fora = entrada.texto
         dos_dados = resposta_ao_apagar(estado)
         if dos_dados is not None:
             fora = dos_dados[0]
@@ -391,6 +401,13 @@ def safe_reply(deps: Dependencias):
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(
                 Pergunta("repetida", efeito=True), tuple(Opcao(**o) for o in a_repetir)
             )
+        a_cancelar = pergunta_do_turno(estado)
+        if a_cancelar is not None and texto == a_cancelar["texto"]:
+            # KAM-399. A guarda que decidiu outra coisa ficou com o texto dela, e sem estes botoes.
+            resposta["draft"]["botoes"] = a_cancelar["botoes"]
+            resposta["draft"]["lista"] = a_cancelar["lista"]
+        if entrada is not None and texto == entrada.texto:
+            resposta["draft"]["botoes"], resposta["draft"]["lista"] = entrada.botoes, entrada.lista
         if dos_dados is not None and texto == dos_dados[0]:
             resposta["draft"]["botoes"] = dos_dados[1]
         return resposta
@@ -420,6 +437,7 @@ def _fora_de_ambito_do_turno(estado: Mapping[str, Any]) -> str:
             or pediu_cancelamento(_texto_do_turno(estado))
             or nao_quer_cancelar(_texto_do_turno(estado))
             or diz_qual_cancelar(estado)
+            or larga_a_lista(estado)
         ):
             return resposta_ao_cancelar(estado)
         # Um «Aceito» cuja proposta nao se leu e nosso e nao e desconhecido:

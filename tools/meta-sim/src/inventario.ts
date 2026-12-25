@@ -663,6 +663,31 @@ export const INVENTARIO: readonly Entrada[] = [
       "um numero por mascarar na resposta da ficha, que o painel tem de recusar, e os que o dono pede por inteiro. " +
       "Ficticio, do intervalo +244 999 (KAM-394)",
   },
+  // --- KAM-483: o numero do dono para SMS ---
+  {
+    ficheiro: "packages/core-ts/tests/sms.kassala.test.ts",
+    ocorrencias: 8,
+    razao:
+      "os numeros autorizados e os de fora da lista nos ensaios da Kassala (KAM-483), contra um servidor falso: a escolha normaliza e compara numeros angolanos, e so um de forma real passa por ela. Inventados, todos do bloco 900000001 a 900000003",
+  },
+  {
+    ficheiro: "packages/core-ts/tests_bd/avisos_sms.bd.test.ts",
+    ocorrencias: 12,
+    razao:
+      "o numero que o dono da para SMS e o que o troca (KAM-483): a base guarda-os cifrados, e o ensaio procura-os em claro e exige zero. Sequenciais ou repetidos, e nao pertencem a ninguem que o repositorio conheca",
+  },
+  {
+    ficheiro: "services/onboarding-web/tests/painel_avisos_sms.test.ts",
+    ocorrencias: 3,
+    razao:
+      "o numero que o dono escreve no painel (KAM-483): a pagina normaliza-o e so o devolve mascarado, e o ensaio exige que o inteiro nao apareca. Sequencial",
+  },
+  {
+    ficheiro: "tools/k3s_staging/avisos_por_sms.py",
+    ocorrencias: 2,
+    razao:
+      "o numero inventado da medicao `avisos-por-sms` (KAM-483), que termina no numero do ticket. Nunca recebe um SMS: nao esta na lista dos autorizados, e o envio vai ao fornecedor falso",
+  },
 ];
 
 /** O que o *scan* mediu num ficheiro. */

@@ -855,6 +855,22 @@ metricas:
       - nome: motivo
         cardinalidade_maxima: 11
 
+  - nome: hnd_mensagem_perdida_total
+    tipo: counter
+    fonte: packages/core-ts/src/hnd/metricas.ts
+    exposta_por:
+      - worker-canal-hnd
+    ajuda: >-
+      Mensagens do HND ao cliente que nao saem mais, ou de que nao se sabe se sairam (KAM-488): o aviso de que um
+      colega vai responder, o da pausa e o do fim do atendimento.
+    etiquetas:
+      - nome: motivo
+        dominio:
+          - esgotada
+          - sem_credencial
+          - recusada
+          - por_confirmar
+
   # ------------------------------------------------- a fila de mortos (KAM-465)
   #
   # Lidas da `platform.events_dlq` pelo lider do `consumidor`, de 5 em 5 min. O

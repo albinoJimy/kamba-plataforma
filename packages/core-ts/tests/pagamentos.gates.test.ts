@@ -138,6 +138,7 @@ describe("gates do worker: a ordem do G7 antes do G6", () => {
       tipo: "duplo",
       gate: "G6",
       estadoDaCobranca: "paga",
+      encomendaCancelada: false,
     });
     assert.deepEqual(
       escritasDoVeredicto(veredicto).map((e) => e.tipo),
@@ -365,7 +366,7 @@ describe("gates do worker: o pagamento tardio", () => {
       );
       assert.deepEqual(
         veredicto,
-        { tipo: "duplo", gate: "G6", estadoDaCobranca: estado },
+        { tipo: "duplo", gate: "G6", estadoDaCobranca: estado, encomendaCancelada: false },
         `o estado ${estado} nao e um pagamento tardio`,
       );
     }
@@ -385,6 +386,15 @@ describe("gates do worker: o pagamento tardio", () => {
         ["pagamento_recebido", "pagamento_duplicado"],
         estado,
       );
+    }
+    // KAM-399: a excepcao, e so ela.
+    for (const [estado, tipos] of [
+      ["cancelada", ["pagamento_recebido", "pagamento_duplicado"]],
+      ["falhada", ["pagamento_recebido"]],
+      ["iniciada", ["pagamento_recebido"]],
+    ] as const) {
+      const veredicto = avaliarGates(entrada({ cobranca: { ...COBRANCA, estado, encomendaCancelada: true } }));
+      assert.deepEqual(escritasDoVeredicto(veredicto).map((e) => e.tipo), tipos, estado);
     }
     for (const estado of ["falhada", "cancelada", "iniciada"]) {
       const veredicto = avaliarGates(

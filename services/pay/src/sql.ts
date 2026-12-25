@@ -106,7 +106,9 @@ export const SQL_INSERIR_COBRANCA = `
 
 /** G3: a cobrança nossa para `(conta, referência)`. */
 export const SQL_COBRANCA_POR_REFERENCIA = `
-  SELECT id, account_id, referencia, amount_minor, currency, estado
+  SELECT id, account_id, referencia, amount_minor, currency, estado,
+         EXISTS (SELECT 1 FROM platform.orders_mirror o
+                  WHERE o.id = payment_charges.order_id AND o.estado = 'cancelada') AS encomenda_cancelada
     FROM platform.payment_charges
    WHERE account_id = $1 AND referencia = $2
 `;

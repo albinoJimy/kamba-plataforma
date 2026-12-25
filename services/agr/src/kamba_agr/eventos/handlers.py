@@ -132,7 +132,13 @@ from kamba_core.eventos.falha import (
 )
 
 from ..registo.esquema import DESTINATARIO_CLIENTE, DESTINATARIO_DONO, DESTINATARIOS
+from ..tls.saida_da_encomenda import (
+    MOTIVO_DA_PASSAGEM as MOTIVO_DA_ENTREGA,
+    TIPO_DA_ENTREGA,
+    aviso_da_entrega,
+)
 from ..tls.preparacao import (
+    COLEGA,
     MOTIVO_DA_FALTA,
     PRONTA,
     TIPO_DA_FALTA,
@@ -147,11 +153,11 @@ from ..tls.preparacao import (
 from .envelope import Envelope
 from ..encomenda_expirada import EXPIRADA
 from .. import pagamento_por_concluir
-from ..saida import PREFIXO_DE_REFAZER
+from ..escolhas import Opcao
+from ..saida import PREFIXO_DE_REFAZER, titulo_do_botao
 from .notificacao import Notificacao
 
 if TYPE_CHECKING:  # o `encomenda.py` importa este modulo
-    from ..escolhas import Opcao
     from .encomenda import Cobranca, LeituraDaEncomenda
 
 
@@ -372,7 +378,41 @@ TEXTOS: Final[Mapping[tuple[str, str], str]] = {
 AO_CLIENTE: Final = tuple(TEXTOS)
 
 #: Os tipos que o `ao_dono.py` sabe dizer ao dono (KAM-434).
-TIPOS_PARA_O_DONO: Final = ("order.created", "payment.confirmed", "payment.manual_confirmed", "stock.low")
+TIPOS_PARA_O_DONO: Final = (
+    "order.created",
+    "payment.confirmed",
+    "payment.manual_confirmed",
+    "stock.low",
+    "order.cancelled",
+    "order.exception",
+)
+
+#: KAM-399. Dos dois ultimos, so o que o cliente cancelou ou pediu para cancelar: as recusas e os
+#: prazos sao da propria loja, e as outras excepcoes veem-se no painel. `(campo, valores)`.
+MOTIVOS_AO_DONO: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
+    "order.cancelled": ("motivo", ("cliente_desiste",)),
+    "order.exception": ("excepcao", ("cancelamento_pedido", "cancelamento_pela_regra")),
+}
+
+#: KAM-399, *proposta*. O que a loja decidiu do pedido de cancelar uma encomenda paga.
+CANCELAMENTO_ACEITE: Final = "cancelamento_aceite"
+CANCELAMENTO_RECUSADO: Final = "cancelamento_recusado"
+TEXTOS_DA_DECISAO: Final[Mapping[str, str]] = {
+    "cancelamento_aceite": (
+        "A loja aceitou cancelar o seu pedido, e vai devolver-lhe o dinheiro.\nPedido: {pedido}\n"
+        "Para saber quando, pode falar com um colega da loja."
+    ),
+    "cancelamento_recusado": (
+        "A loja não aceitou cancelar o seu pedido.\nPedido: {pedido}\n"
+        "Prefere falar com um colega da loja?"
+    ),
+}
+#: Em que estados da encomenda cada decisao ainda e verdade.
+_AINDA_DECIDIDO: Final[Mapping[str, tuple[str, ...]]] = {
+    CANCELAMENTO_ACEITE: ("reembolso_pendente", "reembolsada"),
+    # A loja pode responder ja com a encomenda a caminho, ou entregue: a recusa continua a valer.
+    CANCELAMENTO_RECUSADO: ("paga", "em_entrega", "entrega_falhada", "entregue"),
+}
 
 #: Os pares em que a vertical **subscreve** o tipo e a accao dela **nao esta
 #: escrita**. Lista fechada, com o credor na linha.
@@ -527,6 +567,7 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
             and par not in AO_CLIENTE
             and not e_de_referencia(subscricao.tipo)
             and not e_da_preparacao(subscricao.tipo)
+            and subscricao.tipo != TIPO_DA_ENTREGA
         ):
             sem_texto.append(par)
     problemas: list[str] = []
@@ -670,14 +711,21 @@ MOTIVOS_AO_CLIENTE: Final[Mapping[str, tuple[str, ...]]] = {
 }
 
 
+def interessa_ao_dono(envelope: Envelope) -> bool:
+    """`False` num tipo com `MOTIVOS_AO_DONO` cujo motivo nao e para ele."""
+    campo, motivos = MOTIVOS_AO_DONO.get(envelope.tipo, (None, ()))
+    return campo is None or envelope.payload.get(campo) in motivos
+
+
 def motivo_calado(envelope: Envelope) -> bool:
     """`True` num tipo com `MOTIVOS_AO_CLIENTE` cujo motivo nao fala com ninguem.
 
     KAM-406: a preparacao que o pagamento comecou di-la o aviso do pagamento, e a conferencia e
-    da loja. Das excepcoes de uma encomenda, so o artigo em falta e do cliente.
+    da loja. Das excepcoes de uma encomenda, so o artigo em falta e a resposta a um pedido de
+    cancelamento (KAM-399) sao do cliente.
     """
     if envelope.tipo == TIPO_DA_FALTA:
-        return envelope.payload.get("excepcao") != MOTIVO_DA_FALTA
+        return envelope.payload.get("excepcao") not in (MOTIVO_DA_FALTA, *TEXTOS_DA_DECISAO)
     if envelope.tipo == TIPO_DA_PREPARACAO:
         passo, causa = envelope.payload.get("preparacao"), envelope.payload.get("causa")
         return passo != PRONTA and (passo, causa) != ("em_preparacao", "loja")
@@ -716,7 +764,8 @@ def accoes_de(
             f"a subscricao e de {subscricao.tipo!r} e o envelope de {envelope.tipo!r}"
         )
     par = (subscricao.vertical, envelope.tipo)
-    dono_por = envelope.tipo if DESTINATARIO_DONO in subscricao.notifica else None
+    ao_dono = DESTINATARIO_DONO in subscricao.notifica and interessa_ao_dono(envelope)
+    dono_por = envelope.tipo if ao_dono else None
     if not fala_com_o_cliente(subscricao):
         return AccoesDoEvento(cliente=None, dono_por=dono_por)
     if motivo_calado(envelope):
@@ -738,6 +787,14 @@ def accoes_de(
         )
     if e_da_preparacao(envelope.tipo):
         return _accoes_da_preparacao(
+            envelope,
+            encomenda,
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            dono_por=dono_por,
+        )
+    if envelope.tipo == TIPO_DA_ENTREGA:
+        return _accoes_da_entrega(
             envelope,
             encomenda,
             contact_id=contact_id,
@@ -903,7 +960,8 @@ def _accoes_da_preparacao(
     conversation_id: str,
     dono_por: str | None,
 ) -> AccoesDoEvento:
-    """O aviso de um passo, a pergunta do artigo em falta, ou a passagem a um colega (KAM-406).
+    """O aviso de um passo, a pergunta do artigo em falta, ou a passagem a um colega (KAM-406); e a
+    resposta da loja a quem pediu para cancelar (KAM-399).
 
     O que a leitura ja nao confirma cala-se: a loja deu outro passo, ou resolveu a falta. Com
     saidas activas o cliente escolhe; sem nenhuma, a conversa vai para um colega, e e o HND que
@@ -917,6 +975,11 @@ def _accoes_da_preparacao(
         texto = texto_do_passo(encomenda, str(envelope.payload.get("preparacao")))
         if texto is None:
             return calado
+    elif (decisao := envelope.payload.get("excepcao")) in TEXTOS_DA_DECISAO:
+        if encomenda.estado not in _AINDA_DECIDIDO[decisao] or not encomenda.numero_publico:
+            return calado
+        texto = TEXTOS_DA_DECISAO[decisao].format(pedido=encomenda.numero_publico)
+        opcoes = (Opcao(COLEGA, titulo_do_botao(COLEGA)),)
     else:
         falta = None if encomenda.preparacao is None else encomenda.preparacao.falta
         if (
@@ -949,6 +1012,48 @@ def _accoes_da_preparacao(
             efeito=bool(opcoes),
             # Nao ha *template* aprovado para isto: com a janela fechada nao sai, fica na fila
             # de mortos, e a consulta da encomenda di-lo quando o cliente escrever.
+            so_na_janela=True,
+        ),
+        dono_por=dono_por,
+    )
+
+
+def _accoes_da_entrega(
+    envelope: Envelope,
+    encomenda: LeituraDaEncomenda | None,
+    *,
+    contact_id: str,
+    conversation_id: str,
+    dono_por: str | None,
+) -> AccoesDoEvento:
+    """A caminho, entregue, ou a falha: com dias a oferecer o cliente escolhe, e sem eles fala um
+    colega (KAM-408). O que a leitura ja nao confirma cala-se, porque outro passo traz o aviso dele.
+    """
+    if encomenda is None:
+        raise ContactoPorResolver("entrega_sem_leitura")
+    aviso = aviso_da_entrega(encomenda, envelope.payload.get("entrega_version"))
+    if aviso is None:
+        return AccoesDoEvento(cliente=None, dono_por=dono_por)
+    if aviso.passa:
+        return AccoesDoEvento(
+            dono_por=dono_por,
+            passagem=Passagem(
+                contact_id=contact_id,
+                conversation_id=conversation_id,
+                motivo=MOTIVO_DA_ENTREGA,
+                resumo=f"motivo={MOTIVO_DA_ENTREGA}; pedido={encomenda.numero_publico}",
+                mensagem=aviso.texto,
+            ),
+        )
+    return AccoesDoEvento(
+        cliente=Notificacao(
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            texto=aviso.texto,
+            template=template_do_evento(envelope.tipo),
+            opcoes=aviso.opcoes,
+            efeito=bool(aviso.opcoes),
+            # Como na preparacao: nao ha *template* aprovado, e com a janela fechada nao sai.
             so_na_janela=True,
         ),
         dono_por=dono_por,
@@ -1098,6 +1203,7 @@ def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
 
     `None` sem um dos dois (um COM anterior, um pedido lido sem cobranca paga): sai o texto de
     sempre, que nao cita numero nenhum. O que o cliente pagou nao se perde por falta de um numero.
+    Com o comprovativo da venda (KAM-407), a confirmacao leva-o na mesma mensagem.
     """
     from ..tls.erros import Fact
     from ..validador.normalizacao import kz_display
@@ -1112,9 +1218,19 @@ def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
     )
     em_numerario = encomenda.meio_pagamento in TEXTOS_DO_NUMERARIO
     modelo = TEXTO_DO_PAGO_EM_NUMERARIO if em_numerario else TEXTO_DO_PAGO
-    if encomenda.preparacao is not None:
+    if encomenda.saida is not None:
+        # KAM-408. Ja saiu ou ja se entregou: «vamos prepará-lo» e «já está pronto» eram falsos.
+        modelo = TEXTO_DO_PAGO_EM_NUMERARIO
+    elif encomenda.preparacao is not None:
         pronta = encomenda.preparacao.estado == PRONTA
         modelo = TEXTO_DO_PAGO_PRONTO if pronta else TEXTO_DO_PAGO_A_PREPARAR
+    if encomenda.comprovativo is not None:
+        # KAM-407. O pedido e o valor vem no comprovativo, ja conferido: da frase fica o que ele nao diz.
+        # Guardado, pode sair com o pedido ja a caminho ou entregue: ai so se diz que esta pago.
+        if encomenda.estado != "paga":
+            modelo = TEXTO_DO_PAGO_EM_NUMERARIO
+        abertura, *_, estado = modelo.split("\n")
+        return f"{abertura} {estado}\n\n{encomenda.comprovativo}"
     texto = modelo.format(
         numero_publico=encomenda.numero_publico, valor=kz_display(encomenda.pago_minor)
     )

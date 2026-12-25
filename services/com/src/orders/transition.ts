@@ -80,7 +80,7 @@ import {
   type EstadoDaEncomenda,
   type OrderState,
 } from "./contrato.ts";
-import { SQL_LER, SQL_TRANSITAR } from "./consultas.ts";
+import { SQL_LER, SQL_LIGAR_ENTREGA, SQL_TRANSITAR } from "./consultas.ts";
 import {
   EMISSOES,
   emitir,
@@ -148,6 +148,12 @@ export interface Encomendas {
    * se não concordarem é a base que ganha.
    */
   readonly bandeiras?: readonly string[];
+  /**
+   * A loja já declarou que aceita este cancelamento (KAM-399): `paga -> reembolso_pendente` dispensa
+   * o actor humano, porque foi o dono que decidiu, antes e para todas. Só o `cancelamento/` a põe,
+   * depois de ler a definição da loja; nenhum pedido da API lhe chega.
+   */
+  readonly reembolsoPelaRegra?: boolean;
   /** O relógio. Injectável para que os ensaios não dependam do de agora. */
   readonly agora?: () => Date;
 }
@@ -276,6 +282,7 @@ export async function transition(
   // de uma disputa são de dono ou ops identificado. Ver o `exigeHumano`.
   if (
     exigeHumano(de, pedido.para) &&
+    !(e.reembolsoPelaRegra === true && de === "paga" && pedido.para === "reembolso_pendente") &&
     !actorDoReembolso(e.ctx.actor.kind, e.ctx.actor.id)
   ) {
     return recusar("VALIDATION_ERROR");
@@ -321,6 +328,10 @@ export async function transition(
   const grafo = await lerGrafo(e.emitir);
   if (!transicaoPermitida(grafo, de, pedido.para, e.bandeiras ?? [])) {
     return recusar("VALIDATION_ERROR");
+  }
+  // KAM-408: a base confirma a bandeira por si, e até aqui ninguém lha dizia.
+  if ((grafo.find((t) => t.de === de && t.para === pedido.para)?.flag ?? null) !== null) {
+    await e.emitir.query(SQL_LIGAR_ENTREGA);
   }
 
   const agora = (e.agora ?? (() => new Date()))();

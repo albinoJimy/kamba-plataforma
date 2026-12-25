@@ -35,6 +35,7 @@
 
 import { validarPayload } from "@kamba/core-ts/eventos";
 
+import type { ExcepcaoDoCancelamento } from "../cancelamento/contrato.ts";
 import {
   AGREGADO_ORDER,
   CLASSE_PII_ENCOMENDA,
@@ -42,6 +43,7 @@ import {
   TIPO_CANCELLED,
   TIPO_CREATED,
   TIPO_DELIVERED,
+  TIPO_DELIVERY_CHANGED,
   TIPO_EXPIRED,
   TIPO_EXCEPTION,
   TIPO_PAID,
@@ -52,8 +54,10 @@ import {
   VERSAO_CANCELLED,
   VERSAO_CREATED,
   VERSAO_DELIVERED,
+  VERSAO_DELIVERY_CHANGED,
   VERSAO_EXCEPTION,
   VERSAO_EXCEPTION_DA_FALTA,
+  VERSAO_EXCEPTION_DO_CANCELAMENTO,
   VERSAO_EXPIRED,
   VERSAO_PAID,
   VERSAO_PAYMENT_METHOD_CHANGED,
@@ -248,9 +252,23 @@ export function payloadDeArtigoEmFalta(orderId: string, faltaId: string): Record
   return { order_id: orderId, excepcao: "artigo_em_falta", falta_id: faltaId };
 }
 
+/** O `payload` do `order.exception` de um cancelamento pedido ou decidido (KAM-399). */
+export function payloadDeCancelamento(
+  orderId: string,
+  excepcao: ExcepcaoDoCancelamento,
+  cancelamentoId: string,
+): Record<string, unknown> {
+  return { order_id: orderId, excepcao, cancelamento_id: cancelamentoId };
+}
+
 /** O `payload` do `order.preparation_changed` (KAM-406). */
 export function payloadDePreparacao(orderId: string, preparacao: string, causa: string): Record<string, unknown> {
   return { order_id: orderId, preparacao, causa };
+}
+
+/** O `payload` do `order.delivery_changed` (KAM-408). A versão diz a quem o consome se ainda é a última. */
+export function payloadDeEntrega(orderId: string, entrega: string, version: number): Record<string, unknown> {
+  return { order_id: orderId, entrega, entrega_version: version };
 }
 
 /**
@@ -312,6 +330,8 @@ export const EMISSOES = {
   reembolso: { tipo: TIPO_REFUND_REQUESTED, versao: VERSAO_REFUND_REQUESTED },
   reembolsoResolvido: { tipo: TIPO_REFUND_RESOLVED, versao: VERSAO_REFUND_RESOLVED },
   artigoEmFalta: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION_DA_FALTA },
+  cancelamento: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION_DO_CANCELAMENTO },
   preparacao: { tipo: TIPO_PREPARATION_CHANGED, versao: VERSAO_PREPARATION_CHANGED },
+  entrega: { tipo: TIPO_DELIVERY_CHANGED, versao: VERSAO_DELIVERY_CHANGED },
   meioMudado: { tipo: TIPO_PAYMENT_METHOD_CHANGED, versao: VERSAO_PAYMENT_METHOD_CHANGED },
 } as const;

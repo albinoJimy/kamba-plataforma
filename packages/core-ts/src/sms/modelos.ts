@@ -87,6 +87,7 @@ export const NOMES_DE_MODELO = [
   "ts_encerramento",
   "ts_recurso_aceite",
   "ts_recurso_mantido",
+  "avisos_por_dar",
 ] as const;
 
 export type NomeDeModelo = (typeof NOMES_DE_MODELO)[number];
@@ -106,7 +107,7 @@ export const CARACTERES_POR_SEGMENTO = 160;
  * `motivo` e `causa` recebem o **código** de um motivo público da fila de
  * revisão e rendem o texto fixo dele — o inteiro, ou só a primeira frase.
  */
-export const PARAMETROS = ["codigo", "validade_min", "motivo", "causa"] as const;
+export const PARAMETROS = ["codigo", "validade_min", "motivo", "causa", "por_ver"] as const;
 
 export type Parametro = (typeof PARAMETROS)[number];
 
@@ -131,6 +132,25 @@ export interface Parametros {
   readonly validade_min?: number;
   readonly motivo?: MotivoPublico;
   readonly causa?: MotivoPublico;
+  readonly por_ver?: PorVer;
+}
+
+/** Quantos pedidos e pagamentos esperam pelo dono (KAM-483). Só números: nunca de quem, nem o quê. */
+export interface PorVer {
+  readonly pedidos: number;
+  readonly pagamentos: number;
+}
+
+/** Acima disto diz-se «mais de 99»: o texto não cresce com a fila. */
+export const POR_VER_MAXIMO = 99;
+
+function porVer({ pedidos, pagamentos }: PorVer): string {
+  const quantos = (n: number, um: string, varios: string): string[] =>
+    n === 0 ? [] : [n === 1 ? `1 ${um}` : `${n > POR_VER_MAXIMO ? `mais de ${POR_VER_MAXIMO}` : n} ${varios}`];
+  return [
+    ...quantos(pedidos, "pedido por ver", "pedidos por ver"),
+    ...quantos(pagamentos, "pagamento por confirmar", "pagamentos por confirmar"),
+  ].join(" e ");
 }
 
 /** O que um modelo declara. */
@@ -236,6 +256,14 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     corpo: "KAMBA: O seu recurso foi analisado e a medida mantem-se. Esta decisao e final.",
     parametros: [],
   },
+  // O que o WhatsApp não deixou entregar ao dono (KAM-483). *Proposta*, por aprovar antes de
+  // ligar em produção. Sem nome, valor nem artigo: um SMS lê-se no ecrã bloqueado.
+  avisos_por_dar: {
+    nome: "avisos_por_dar",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a sua loja tem {por_ver}. Escreva ola ao assistente no WhatsApp, ou veja no painel.",
+    parametros: ["por_ver"],
+  },
 };
 
 /** Levantado quando o nome do modelo não está no registo. */
@@ -321,6 +349,14 @@ function valorDe(parametro: Parametro, valor: unknown): string {
         );
       }
       return String(valor);
+    case "por_ver": {
+      const { pedidos, pagamentos } = (valor ?? {}) as Partial<PorVer>;
+      const conta = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+      if (!conta(pedidos) || !conta(pagamentos) || pedidos + pagamentos === 0) {
+        throw new ParametroInvalidoError("por_ver", "esperava duas contagens, e pelo menos uma acima de zero");
+      }
+      return porVer({ pedidos, pagamentos });
+    }
     case "motivo":
     case "causa":
       if (typeof valor !== "string" || !(MOTIVOS_PUBLICOS as readonly string[]).includes(valor)) {
@@ -392,6 +428,7 @@ export function comprimentoNoPiorCaso(nome: string): number {
     validade_min: String(VALIDADE_MAXIMA_MIN),
     motivo: maisLongo(TEXTO_DO_MOTIVO_PUBLICO),
     causa: maisLongo(CAUSA_DO_MOTIVO_PUBLICO),
+    por_ver: porVer({ pedidos: POR_VER_MAXIMO + 1, pagamentos: POR_VER_MAXIMO + 1 }),
   };
   return modelo.corpo.replace(MARCADOR, (inteiro, marcador: string) => {
     const valor = (piores as Readonly<Record<string, string | undefined>>)[marcador];

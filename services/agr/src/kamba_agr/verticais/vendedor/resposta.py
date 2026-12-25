@@ -22,6 +22,7 @@ from ...saida import (
     PREFIXO_DE_RETOMAR,
     PREFIXO_DE_REVER,
     PREFIXO_DE_TIRAR,
+    PREFIXO_DO_COMPROVATIVO,
     PREFIXO_DA_FORMA,
     PREFIXO_DO_MEIO,
     ZONA_MAIS,
@@ -56,7 +57,7 @@ from .arestas import (
     TIRAR_OU_MANTER,
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
-from .encomendas import frase_do_estado
+from .encomendas import frase_da_entrega, frase_do_estado, tem_comprovativo
 from .ficha import linhas_da_ficha, perguntar_pelo_artigo, tocou_em, ver_detalhes
 from .identificacao import blocos_da_pergunta, notas_do_turno
 from .entrega import (
@@ -344,6 +345,14 @@ def compose(deps: Dependencias):
         if isinstance(dados, Mapping) and dados.get("estado") == EXPIRADA and _pode_refazer(deps, dados):
             refazer = f"{PREFIXO_DE_REFAZER}{dados['numero_publico']}"
             blocos.append(perguntar("refazer_pedido", saidas=(refazer, BOTAO_HUMANO)))
+        if (
+            isinstance(dados, Mapping)
+            and not dados.get("consulta")
+            and dados.get("numero_publico")
+            and tem_comprovativo(deps, str(dados.get("estado") or ""))
+        ):
+            # Um pedido ja entregue nao esta entre os por concluir: chega-se a ele pelo numero.
+            blocos.append(_ver_o_comprovativo(dados["numero_publico"]))
         if (
             da_loja
             and not tem_o_total
@@ -695,6 +704,8 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
     por_concluir = bool(consulta.get("botoes"))
     if terminado:
         frase = None
+    elif consulta.get("entregue"):  # KAM-408
+        frase = frase_do_estado("entregue")
     elif por_concluir:
         frase = TEXTOS_NA_CONSULTA[situacao]
     else:
@@ -715,9 +726,9 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
     if preparacao.get("depois"):
         blocos.append({"type": "text", "text": preparacao["depois"]})
     if preparacao.get("ids"):
-        # O artigo em falta decide-se primeiro (KAM-406), e uma mensagem leva uma so pergunta.
+        # O artigo em falta (KAM-406) e o novo dia (KAM-408) decidem-se primeiro, e uma mensagem leva uma so pergunta.
         *ids, colega = preparacao["ids"]
-        blocos.append(perguntar("artigo_em_falta", ids=tuple(ids), saidas=(colega,)))
+        blocos.append(perguntar(preparacao.get("pergunta") or "artigo_em_falta", ids=tuple(ids), saidas=(colega,)))
     elif por_concluir:
         blocos.append(
             perguntar("pagamento_por_concluir", ids=consulta["botoes"], saidas=(BOTAO_HUMANO,))
@@ -727,9 +738,18 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
         if consulta.get("muda_de_meio"):
             ids.append(f"{PREFIXO_DA_FORMA}{consulta['numero']}")
         blocos.append(perguntar("pedido_accoes", ids=tuple(ids), saidas=(BOTAO_HUMANO,)))
+    elif consulta.get("comprovativo"):
+        blocos.append(_ver_o_comprovativo(consulta["numero"]))
     else:
         blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
     return blocos
+
+
+def _ver_o_comprovativo(numero: str) -> dict[str, Any]:
+    """KAM-407: o botao que volta a mostrar o comprovativo de um pedido pago."""
+    return perguntar(
+        "comprovativo", ids=(f"{PREFIXO_DO_COMPROVATIVO}{numero}",), saidas=(BOTAO_HUMANO,)
+    )
 
 
 def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -757,7 +777,10 @@ def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     frase = FRASE_DO_ESTADO.get(str(dados.get("estado") or ""))
     if frase is not None and PAGAMENTO_JA_PAGO not in (estado.get("avisos") or ()):
         blocos.append({"type": "text", "text": frase})
-    preparacao = dados.get("preparacao")
+    entrega = dados.get("entrega")
+    preparacao = None if entrega else dados.get("preparacao")
+    if entrega and (da_entrega := frase_da_entrega(str(entrega))) not in (None, frase):
+        blocos.append({"type": "text", "text": da_entrega})
     if preparacao and ainda_prepara(str(dados.get("estado") or "")):
         # KAM-406. Aqui nao se leu onde se levanta: a de pronta manda perguntar a um colega.
         passo = "pronto" if preparacao == PRONTA else "em_preparacao"
