@@ -435,7 +435,7 @@ textos:
   # KAM-397: o ponto de levantamento. Aprovados pelo fundador a 2026-12-24, antes de ligar a
   # `KAMBA_PONTOS_DE_LEVANTAMENTO`. As linhas «Levantar em:», «Morada:», «Horário:», «Contacto da
   # loja:» e «Previsão para levantar:» sao *facts* da loja (dicionario §3.97), e nao textos daqui.
-  # Tambem a «Fechado a 25 de Dezembro» dos dias marcados (KAM-474, §3.108), por aprovar pelo fundador.
+  # Tambem a «Fechado a 25 de Dezembro» dos dias marcados (KAM-474, §3.108), aprovada pelo fundador a 2026-12-25.
   - id: vendedor_qual_ponto
     texto: "Onde quer levantar o pedido? Escolha o ponto na lista."
     accao_seguinte: "escolher um ponto na lista da mesma mensagem"
