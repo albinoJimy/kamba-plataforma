@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import unittest
+from pathlib import Path
 from typing import Any
 
 import test_com
@@ -36,6 +37,7 @@ from kamba_agr.verticais.vendedor.textos import (
 )
 from test_carrinho_de_varias_linhas import ARROZ, CAMISA, O_MESMO, PERFUME, _loja
 from test_carrinho_guardado import ComCarrinhoGuardado, ComGuardados, _ClienteDaConversa
+from test_dados_do_cliente import GUARDAR, ComDados, ComDosDados
 from test_eventos import CONTACTO, CONVERSA, TENANT, envelope_cru
 from test_meio_de_pagamento import ComDosMeios
 from test_ponto_de_levantamento import TALATONA, VIANA, ComDosPontos
@@ -448,6 +450,122 @@ class TestAlterar(ComRevisao):
         self.assertNotEqual(self.texto, TEXTOS_DA_REVISAO["alterar_o_que"])
         self.toca(f"cart:rever:{cart_id}")
         self.assertEqual(self.texto, TEXTOS_DA_REVISAO["alterar_o_que"])
+
+
+class ComDaRevisaoEDosDados(ComDosDados, ComDaRevisao):
+    pass
+
+
+class TestNome(ComDados, ComRevisao):
+    """O nome (KAM-394) no resumo e no «Alterar». O valor nunca chega ao AGR: vai a marca dele."""
+
+    COM = ComDaRevisaoEDosDados
+    LINHA = f"Nome: {saida.MARCA_DO_NOME}"
+    DADOS = {"nome": ("dado", "Zuleica Ndembo"), "numero": ("whatsapp", None)}
+
+    def test_o_resumo_leva_a_marca_e_nunca_o_nome(self) -> None:
+        self.com.ficha = dict(self.DADOS)
+        self.compra()
+        self.assertEqual(self.texto.count(self.LINHA), 1)
+        self.assertLess(self.texto.index(self.LINHA), self.texto.index("Camisa Azul"))
+        self.assertNotIn("Zuleica", repr(self.conversa.saida.enviadas))
+
+    def test_sem_a_identificacao_nao_ha_nome_nem_linha_dele(self) -> None:
+        self.nova_conversa(_loja(), dados_do_cliente=None)
+        self.compra()
+        self.assertNotIn(saida.MARCA_DO_NOME, self.texto)
+        cart = self.opcao("Confirmar").removeprefix("confirm:")
+        self.toca(self.opcao("Alterar"))
+        self.assertNotIn("Nome", self.lista.values())
+        # Uma lista enviada antes de a flag se desligar.
+        self.toca(f"cart:nome:{cart}")
+        self.assertEqual(self.resumo(), ["Confirmar", "Alterar", "Cancelar"])
+
+    def _abre(self) -> dict[str, Any]:
+        self.com.ficha = dict(self.DADOS)
+        antes = self.linhas(self.compra())
+        self.toca(self.opcao("Alterar"))
+        self.assertEqual(
+            list(self.lista.values()), ["Nome", "Ponto de levantamento", "Carrinho", "Falar com um colega"]
+        )
+        self.toca(self.opcao("Nome"))
+        self.assertEqual(self.texto, TEXTOS_DA_REVISAO["nome_mudar"])
+        self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Ver o carrinho"])
+        return antes
+
+    def test_mudar_o_nome_volta_ao_resumo_com_o_mesmo_carrinho(self) -> None:
+        antes = self._abre()
+        final = self.escreve("Domingos Kiala")
+        self.assertEqual(self.com.ficha["nome"], ("dado", "Domingos Kiala"))
+        self.assertEqual(self.linhas(final), antes)
+        self.assertEqual(self.resumo(), ["Confirmar", "Alterar", "Cancelar"])
+        self.assertIn(self.LINHA, self.texto)
+        self.assertNotIn("Kiala", repr(final) + repr(self.conversa.saida.enviadas))
+        self.assertNadaEncomendado()
+        self.toca(self.opcao("Confirmar"))
+        self.assertEqual(self.com.quantas(CRIAR), 1)
+
+    def test_quem_afinal_nao_muda_o_nome_volta_ao_resumo(self) -> None:
+        for dito in ("não", "voltar", "deixa estar", "não quero mudar", None):
+            with self.subTest(dito=dito):
+                self.nova_conversa(_loja())
+                antes = self._abre()
+                final = self.toca(self.opcao("Ver o carrinho")) if dito is None else self.escreve(dito)
+                self.assertEqual(self.linhas(final), antes)
+                self.assertEqual(self.resumo(), ["Confirmar", "Alterar", "Cancelar"])
+                self.assertEqual(self.com.quantas(GUARDAR), 0)
+                self.assertNadaEncomendado()
+
+    def test_um_nome_que_nao_serve_pede_se_outra_vez_e_o_resto_fica(self) -> None:
+        antes = self._abre()
+        for mau in ("12345", "Nome Que Nao Serve"):
+            final = self.escreve(mau)
+            self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Ver o carrinho"], mau)
+            self.assertEqual(self.linhas(final), antes)
+        self.com.caidas = {GUARDAR}
+        self.escreve("Domingos Kiala")
+        self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Ver o carrinho"])
+        self.com.caidas = set()
+        self.escreve("Domingos Kiala")
+        self.assertEqual(self.com.ficha["nome"], ("dado", "Domingos Kiala"))
+        self.assertEqual(self.resumo(), ["Confirmar", "Alterar", "Cancelar"])
+
+    def test_cancelar_a_meio_larga_o_carrinho(self) -> None:
+        self._abre()
+        final = self.escreve("cancelar")
+        self.assertIsNone(final["cart"])
+
+    def test_escrito_abre_a_mesma_pergunta(self) -> None:
+        for dito in ("mudar o nome", "quero trocar o nome do pedido", "o nome está errado", "corrigir o meu nome"):
+            with self.subTest(dito=dito):
+                self.nova_conversa(_loja())
+                self.com.ficha = dict(self.DADOS)
+                self.compra()
+                self.escreve(dito)
+                self.assertEqual(self.texto, TEXTOS_DA_REVISAO["nome_mudar"])
+
+    def test_quem_ainda_nao_deu_os_dados_responde_ao_que_falta(self) -> None:
+        self.compra()
+        self.toca(self.opcao("Alterar"))
+        self.toca(self.opcao("Nome"))
+        self.escreve("Domingos Kiala")
+        self.assertIn(saida.BOTAO_ESTE_NUMERO, self.botoes)
+        self.toca(saida.BOTAO_ESTE_NUMERO)
+        self.assertEqual(self.resumo(), ["Confirmar", "Alterar", "Cancelar"])
+        self.assertNadaEncomendado()
+
+    def test_a_marca_e_o_tecto_sao_os_do_envio(self) -> None:
+        raiz = Path(__file__).resolve().parents[3]
+        fonte = (raiz / "packages/core-ts/src/resposta/nome.ts").read_text(encoding="utf-8")
+        self.assertIn(f'MARCA_DO_NOME = "{saida.MARCA_DO_NOME}"', fonte)
+        self.assertIn(f"MAXIMO_DO_NOME_ENVIADO = {saida.MAXIMO_DO_NOME_ENVIADO};", fonte)
+
+    def test_o_nome_conta_para_o_tecto_dos_botoes(self) -> None:
+        botoes = ("cancelar",)
+        folga = saida.MAXIMO_DO_NOME_ENVIADO - len(saida.MARCA_DO_NOME)
+        justo = self.LINHA + "x" * (saida.MAXIMO_DO_TEXTO_COM_BOTOES - len(self.LINHA) - folga)
+        self.assertEqual(saida.accao_que_cabe(justo, botoes, ())[1], ())
+        self.assertEqual(len(saida.accao_que_cabe(justo + "x", botoes, ())[1]), 1)
 
 
 class TestRefazer(ComRevisao):

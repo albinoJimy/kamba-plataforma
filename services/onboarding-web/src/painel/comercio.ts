@@ -54,6 +54,7 @@ import type {
   Resolucao,
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
+import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
 import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
 import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
 
@@ -174,8 +175,17 @@ export interface Encomenda {
   readonly contactId: string;
   /** O ponto onde o cliente levanta (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
+  /** A zona e a taxa da entrega, já dentro do `totalMinor` (KAM-395). Ausente sem entrega. */
+  readonly entrega?: { readonly zona: string; readonly taxaMinor: bigint };
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
   readonly clientePorAvisar?: true;
+}
+
+/** A morada de uma encomenda, em claro (KAM-395). **Só** pelo botão, com a leitura auditada no COM. */
+export interface MoradaDaEncomenda {
+  readonly bairro: string | null;
+  readonly referencia: string | null;
+  readonly pin: { readonly latitude: number; readonly longitude: number } | null;
 }
 
 /** O pedido de gravação, já validado pelo painel. */
@@ -256,6 +266,8 @@ export interface Comercio {
   obterEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<Encomenda>>;
   /** O contacto mascarado de uma encomenda (KAM-206). Auditado no COM. */
   contactoDaEncomenda(tenantId: string, a: Actor, orderId: string, ver?: NumeroDeixado | null): Promise<Resposta<ContactoDaEncomenda>>;
+  /** A morada de uma encomenda para entregar (KAM-395). Auditada no COM. */
+  moradaDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>>;
   /** Entrega um CSV ao COM, que o aplica em fundo (KAM-390). */
   importarCatalogo(tenantId: string, a: Actor, p: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>>;
   /** A última importação, ou `null` (KAM-390). */
@@ -273,6 +285,8 @@ export const LIMITE_DA_PAGINA_DE_ENCOMENDAS = 100;
 
 /** O tecto de uma chamada ao COM, em milissegundos. ***Proposta***: 5 s. */
 export const TECTO_DO_COM_MS = 5_000;
+/** O da gravação da ficha (KAM-388): o COM manda o texto ao classificador, com 6 s para isso. */
+export const TECTO_DA_FICHA_MS = 8_000;
 
 type Buscar = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -299,6 +313,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
 }
 
 function encomenda(bruto: Record<string, unknown>): Encomenda {
+  const entrega = bruto["entrega"] as Record<string, unknown> | null | undefined;
   return {
     orderId: String(bruto["orderId"]),
     numeroPublico: String(bruto["numeroPublico"]),
@@ -308,6 +323,9 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     criadoAt: String(bruto["criadoAt"]),
     contactId: String(bruto["contactId"]),
     ...(typeof bruto["levantamentoPonto"] === "string" ? { levantamentoPonto: bruto["levantamentoPonto"] } : {}),
+    ...(typeof entrega === "object" && entrega !== null
+      ? { entrega: { zona: String(entrega["zona"]), taxaMinor: minor(entrega["taxaMinor"]) ?? 0n } }
+      : {}),
     ...(bruto["clientePorAvisar"] === true ? { clientePorAvisar: true as const } : {}),
   };
 }
@@ -383,7 +401,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * era dizer-lhe que acertou num identificador alheio.
  */
 export class ComercioPorHttp
-  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel
 {
   readonly #base: string;
   readonly #credencial: string;
@@ -395,7 +413,9 @@ export class ComercioPorHttp
     this.#buscar = buscar;
   }
 
-  async #chamar(rota: string, tenantId: string, a: Actor, corpo: Record<string, unknown>): Promise<Resposta<unknown>> {
+  async #chamar(
+    rota: string, tenantId: string, a: Actor, corpo: Record<string, unknown>, tectoMs = TECTO_DO_COM_MS,
+  ): Promise<Resposta<unknown>> {
     let r: Response;
     try {
       r = await this.#buscar(`${this.#base}${rota}`, {
@@ -406,7 +426,7 @@ export class ComercioPorHttp
           [CABECALHO_TENANT]: tenantId,
         },
         body: JSON.stringify({ ...corpo, actor: { kind: "dono", id: a.id }, trace_id: a.traceId }),
-        signal: AbortSignal.timeout(TECTO_DO_COM_MS),
+        signal: AbortSignal.timeout(tectoMs),
       });
     } catch {
       return { tipo: "erro", erro: "UPSTREAM_DOWN" };
@@ -496,6 +516,16 @@ export class ComercioPorHttp
       currency: "AOA",
     });
     return r.tipo === "erro" ? r : { tipo: r.tipo, valor: zona(r.valor as Record<string, unknown>) };
+  }
+
+  /** A ficha de um produto (KAM-388). Ver o `./ficha.ts`. */
+  async lerFicha(tenantId: string, a: Actor, sku: string): Promise<Resposta<Ficha>> {
+    return (await this.#chamar("/internal/product-details", tenantId, a, { sku })) as Resposta<Ficha>;
+  }
+
+  async gravarFicha(tenantId: string, a: Actor, sku: string, g: GravacaoDaFicha): Promise<Resposta<DesfechoDaFicha>> {
+    const r = await this.#chamar("/internal/save-product-details", tenantId, a, { sku, ...g }, TECTO_DA_FICHA_MS);
+    return r as Resposta<DesfechoDaFicha>;
   }
 
   /** Os pontos de levantamento, com os desligados (KAM-397). Ver o `./pontos.ts`. */
@@ -642,6 +672,24 @@ export class ComercioPorHttp
     if (v["dados"] === undefined) return { tipo: "ok", valor: contacto };
     const dados = dadosDoCliente(v["dados"], ver);
     return dados === undefined ? { tipo: "erro", erro: "UPSTREAM_DOWN" } : { tipo: "ok", valor: { ...contacto, dados } };
+  }
+
+  async moradaDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>> {
+    const r = await this.#chamar("/internal/order-address", tenantId, a, { order_id: orderId });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Record<string, unknown>;
+    const texto = (campo: string): string | null => (typeof v[campo] === "string" ? v[campo] : null);
+    const pin = v["pin"] as Record<string, unknown> | null | undefined;
+    const [latitude, longitude] = [pin?.["latitude"], pin?.["longitude"]];
+    return {
+      tipo: "ok",
+      valor: {
+        bairro: texto("bairro"),
+        referencia: texto("referencia"),
+        // Só números entram na ligação do mapa.
+        pin: typeof latitude === "number" && typeof longitude === "number" ? { latitude, longitude } : null,
+      },
+    };
   }
 
   async importarCatalogo(tenantId: string, a: Actor, p: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>> {
@@ -796,6 +844,20 @@ export class ComercioEmMemoria implements Comercio {
       return { tipo: "ok", valor: { ...contacto, dados: { ...dados, numeroInteiro: { campo: ver, numero } } } };
     }
     return { tipo: "ok", valor: dados === undefined ? contacto : { ...contacto, dados } };
+  }
+
+  /** As moradas do duplo, por `orderId`, e os pedidos delas (KAM-395). */
+  readonly moradas = new Map<string, MoradaDaEncomenda>();
+  readonly moradasPedidas: { tenantId: string; orderId: string }[] = [];
+
+  async moradaDaEncomenda(tenantId: string, _a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>> {
+    this.moradasPedidas.push({ tenantId, orderId });
+    const e = (this.encomendas.get(tenantId) ?? []).find((x) => x.orderId === orderId);
+    const morada = this.moradas.get(orderId);
+    if (e === undefined || morada === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) {
+      return { tipo: "erro", erro: "NOT_FOUND" };
+    }
+    return { tipo: "ok", valor: morada };
   }
 
   /** Os ficheiros que o duplo recebeu, e o que responde (KAM-390). Não os aplica: isso é do COM. */

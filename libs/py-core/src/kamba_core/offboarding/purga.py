@@ -238,6 +238,7 @@ UNIDADE_DO_STO_FORA_DA_FORMA: Final = "sto.objectos_fora_da_forma"
 TABELAS_DOS_CONTACTOS: Final = (
     "platform.contact_endpoints",
     "platform.contact_details",
+    "platform.delivery_addresses",
     "platform.contact_deks",
     "platform.contacts",
 )

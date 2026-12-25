@@ -1301,13 +1301,34 @@ stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o
 - **«Quer pedir?»** (KAM-471) responde-se com a mesma palavra: «pedir», «sim, quero pedir 2» ou «quero pedir a camisa azul», no
   princípio da mensagem, são uma compra. «Pedir ajuda», «a factura» e «10% de desconto» não são, nem «acabei de pedir 2».
 
+**O artigo escolhido e a ficha dele (KAM-388, atrás de `KAMBA_FICHA_DO_PRODUTO`, desligada; só vale com a jornada e o tradutor de
+escolhas).** Mostrado um artigo só, a resposta acaba em «O que quer fazer?» com até três botões (`vendedor/ficha.py`), e a lista das
+quantidades só sai depois de «Comprar».
+
+- **«Comprar»** sai salvo com o stock a zero. Num stock que a loja confirma à mão não há número para a lista, e a quantidade
+  escreve-se. Com o preço sob consulta, o lugar dele é o do colega. Com o preço por ler não se pergunta nada, e fica o colega.
+- **«Ver detalhes»** só quando a loja tem uma ficha: a descrição, as características e a garantia, lidas no COM nesse turno
+  (`ficha_do_produto.py`). Uma leitura que falha tira a opção e não atrasa a venda mais de 1,5 s. Tocado, volta com os outros dois.
+  Num artigo sob consulta não gasta o orçamento que já estava oferecido.
+- **Escrito vale pelo toque**: «quero ver os detalhes», «mais detalhes», «quero outro produto», «outro», com os botões à vista.
+- **«Outro produto»** larga o artigo de que se falava e pergunta o que procura. O carrinho fica.
+- **O texto é da loja, e cada linha passa pela guarda de saída com as que já entraram**, para que uma linha com um contacto, ou duas
+  que só juntas ela recusa, não calem a resposta inteira.
+  Uma linha com o código do produto também não sai. O modelo nunca escreve nem lê a ficha.
+- **Publicar pelo Catálogo AI leva a ficha ao COM**: a marca, a cor, o tamanho, o material e a garantia. Falhar não desfaz a
+  publicação, e a importação nunca escreve por cima do dono.
+
+**Limites:** com o modelo em baixo, «Outro produto» mostra o menu. Uma pesquisa com mais páginas em que só um artigo passa o limiar mostra
+os botões dele e não o «Ver mais», como já fazia com a lista das quantidades. Um tamanho escrito «EUR 42» é recusado como moeda, e
+um preço sem moeda nem «preço» («só 5000») passa. Mudar a política de conteúdos relê o nome dos produtos, e não a ficha. A fotografia no cabeçalho destes botões espera pelo KAM-362.
+
 **A revisão final e o pedido refeito (KAM-398, atrás de `KAMBA_REVISAO_DA_ENCOMENDA`, desligada; só vale com o de várias linhas).** O
 resumo passa a dizer o subtotal e a taxa, onde se levanta ou entrega, o prazo para pagar de cada meio e que se pode desistir sem
 custos enquanto não se paga. O prazo e os valores são *facts* do COM (`tls/condicoes.py`); com a confirmação do dono por fazer, o prazo
 não se diz.
 
-- **«Alterar»** substitui «Mudar carrinho» neste resumo e abre uma lista: o ponto de levantamento, o carrinho e o colega. Só
-  «Cancelar» larga o carrinho. O nome entra com o KAM-394, e a modalidade e a morada com o KAM-395.
+- **«Alterar»** substitui «Mudar carrinho» neste resumo e abre uma lista: a entrega (KAM-395), o ponto de levantamento, o carrinho e o colega. Só
+  «Cancelar» larga o carrinho. O nome do KAM-394 entra com a segunda parte deste ticket.
 - **«Refazer pedido»** vai no aviso de que a encomenda expirou e na consulta dela (`vendedor/refazer.py`, `encomenda_expirada.py`). Traz o
   mesmo carrinho com o preço, o stock e as condições de agora, e **não cria encomenda**. A de outro cliente, a que já foi paga e a que
   não tem nada à venda não se refazem.
@@ -1343,8 +1364,52 @@ toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pela
 **Limites:** a pergunta vence ao fim de uma hora, e até lá «camisa azul», escrito a seguir a «como se chama?», é lido como um nome;
 um nome raro que chegue depois dela segue como uma mensagem qualquer; e uma nota de voz transcrita não passa pelo `separar` (a
 transcrição ainda não está ligada).
+
+**Em que ponto está a venda (KAM-416, atrás de `KAMBA_ESTADO_DA_VENDA`, desligada).** No fim de cada turno do cliente, ainda com a
+tranca da conversa, o `turno.py` entrega o estado com que o grafo acabou ao `tls/estado_da_venda.py`, que guarda o passo na conversa. Que
+passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenhuma resposta. **Lê-se só pela função
+`platform.estado_da_venda`**, que junta a encomenda e quem tem a palavra: o pagamento, a expiração e o colega acontecem sem turno.
+
+- **Um turno que não mexe na venda não escreve**: o horário da loja, um «olá» a meio, o carrinho que expirou. Uma saudação só volta
+  ao início antes de haver artigo escolhido, ou com a venda acabada.
+- **Depois da encomenda, só um artigo mostrado ou escolhido começa outra venda.** «Quero pagar» e «tem garantia?» não.
+- **Uma falha a gravar não chega ao cliente**: a resposta já saiu, fica o passo anterior e regista-se `estado_da_venda`. A escrita tem
+  dois segundos, e a que perde o prazo não se grava por cima do turno seguinte.
+- **Um passo novo** é uma linha no `PASSO_DO_AVISO`, ou um ramo na função se é a encomenda que o diz.
+
+**Limites:** quem pesquisa com o carrinho aberto lê-se como quem pesquisa, e o carrinho continua no estado do grafo; dois contactos que
+se fundem ficam com o passo da conversa que sobra, até ao turno seguinte; a vertical de Serviços e o dono não escrevem.
 Um nome errado corrige-se escrevendo-o a seguir, enquanto se pergunta o número, ou apagando os dados. O resto da eliminação (conversas,
 encomendas) faz-se pelo pedido registado, dentro do prazo interno.
+
+**A entrega ao domicílio (KAM-395, atrás de `KAMBA_ENTREGA_AO_DOMICILIO`, desligada).** Com o carrinho feito, o `cart_build` pede ao
+COM o que a loja oferece e pergunta uma coisa de cada vez (`vendedor/entrega.py`): levantar ou receber, a zona com o preço dela, o
+bairro se a zona tiver mais de um, e a rua com um ponto de referência, ou a localização do WhatsApp. O que só tem uma resposta não se
+pergunta, diz-se. Só com a entrega completa sai o resumo com o «Confirmar»; os dados do cliente (KAM-394) vêm a seguir a esse toque.
+
+- **O modelo nunca vê a morada, nem ela fica na conversa gravada.** O `turno.py` tira-a da janela antes de o grafo gravar a entrada, com
+  o `separar_a_morada`, e deixa `[MORADA]`. O texto vive só nesse turno (`MORADAS_POR_GUARDAR`). O destino escrito («Viana») tem o
+  mesmo tratamento, e não se guarda. Se afinal era outra conversa, o `guard_in` repõe o texto na janela.
+- **O pin completa a morada e não decide a zona.** Quem o guarda é a entrada do canal; o turno só pergunta ao COM se já lá está. Um pin
+  antes da zona não se guarda, e diz-se.
+- **Cada mensagem lê-se por si** (`vendedor/leitura_da_entrega.py`), e não o lote inteiro. Uma pergunta, «cancelar», «ver carrinho» ou
+  outro artigo seguem o caminho deles; se o lote traz também uma morada, ela guarda-se e o resto pede-se outra vez.
+- **Um nome solto só responde à pergunta que está aberta**, durante uma hora. O que se diz sem dúvida de um sítio («Rua…, perto de…»)
+  completa a morada durante um dia, e a referência acrescenta-se à anterior.
+- **«Outra zona»**, ou um sítio que não casa com nenhuma: diz-se que a loja não entrega lá, e oferece-se o levantamento, se houver, e
+  um colega.
+- **Um bairro de outra zona** muda a zona, porque o preço é o dela, e diz-se antes do «Confirmar».
+- **A taxa que mudou, a zona desligada ou a morada que passou do prazo** entre o resumo e o «Confirmar»: não nasce encomenda, e volta o
+  resumo com o preço certo, ou a pergunta que falta.
+- **O COM em baixo** não avança: diz-se que a resposta não se guardou, e ela pede-se outra vez.
+
+- **O subtotal e a taxa** são as linhas do resumo do KAM-398, também com a flag dele desligada. Tocar num ponto da loja muda para
+  levantamento.
+
+**Limites:** «perto da sede do MPLA» é tratado como assunto sensível antes de ser morada; numa frase só, a compra e a morada não se
+separam, salvo «…, e quero mais…»; uma correcção escrita depois de a encomenda existir vai em claro ao modelo, e a resposta oferece um
+colega; uma nota de voz transcrita não passa pelo `separar_a_morada` (a transcrição ainda não está ligada); e uma morada escrita
+sem nenhuma palavra de sítio, vários turnos depois da pergunta, segue como uma mensagem qualquer.
 
 **«Cancelar» com uma encomenda registada (KAM-460).** O «cancelar», escrito ou tocado, larga o carrinho e lê no COM as encomendas
 por concluir do contacto (`Dependencias.encomendas_abertas`, uma porta e não uma *tool*: o modelo não entra). Se houver alguma, o
@@ -2686,5 +2751,8 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.48 | 2026-12-24 | KAM-398 | §7-F: a revisão final da encomenda, o «Alterar» e o «Refazer pedido», atrás de flag desligada |
 | 1.49 | 2026-12-24 | KAM-433 | §7-F: a segunda pessoa confirma o pagamento pelo número do pedido e o valor, atrás de flag desligada |
 | 1.50 | 2026-12-24 | KAM-406 | §7-F: a preparação da encomenda nos avisos e na consulta, e o artigo em falta com as saídas da loja ou a passagem a um colega |
-| 1.51 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |
-| 1.52 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
+| 1.51 | 2026-12-24 | KAM-395 | §7-F: levantar ou receber, a zona, o bairro e a morada, perguntados antes da encomenda e fora do alcance do modelo, atrás de flag desligada |
+| 1.52 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |
+| 1.53 | 2026-12-24 | KAM-416 | §7-F: em que ponto está a venda, guardado no fim de cada turno e lido por uma função, atrás de flag desligada |
+| 1.54 | 2026-12-24 | KAM-388 | §7-F: os botões do artigo escolhido e a ficha do produto, atrás de flag desligada |
+| 1.55 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |

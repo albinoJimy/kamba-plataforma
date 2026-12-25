@@ -10,6 +10,7 @@ mesmo `ClienteDoCom` das tools de comercio (o `com_internal_token` e o
 |---|---|---|
 | `rascunho` | `POST /internal/upsert-product-draft` | `upsertProductDraft` da porta — **nunca publica** |
 | `publicar` | `POST /internal/publish-product` | `assertPublishable` do KAM-088 sobre a categoria do tenant e o `nome`, e so depois `publishProduct` |
+| `ficha` | `POST /internal/save-product-details` | a marca, a cor, o tamanho, o material e a garantia, nunca por cima do dono (KAM-388) |
 | `oferta` | `POST /internal/get-offer` | `obterOferta`: o nome, o estado e os termos de agora (KAM-303) |
 
 ## Preco e stock sao do dono, e chegam aqui ja lidos
@@ -58,6 +59,16 @@ ROTA_DO_RASCUNHO: Final = "/internal/upsert-product-draft"
 ROTA_DA_PUBLICACAO: Final = "/internal/publish-product"
 #: KAM-303: a leitura da oferta, a mesma rota que o painel usa (`obterOferta`).
 ROTA_DA_OFERTA: Final = "/internal/get-offer"
+#: KAM-388.
+ROTA_DA_FICHA: Final = "/internal/save-product-details"
+#: O que a ingestao extrai e entra na ficha como caracteristica, com o nome que o cliente le.
+#: As `variantes` ficam de fora: dizem o que a loja costuma ter, e nao este produto.
+CARACTERISTICAS_DA_FICHA: Final = (
+    ("marca", "Marca"),
+    ("cor", "Cor"),
+    ("tamanho", "Tamanho"),
+    ("material", "Material"),
+)
 
 #: O tecto de uma chamada. *Proposta*: as duas sao escritas curtas na base.
 TEMPO_MAXIMO_MS: Final = 5_000
@@ -110,6 +121,19 @@ def corpo_do_rascunho(sku: str, campos: Mapping[str, Campo]) -> dict[str, object
     if categoria is not None:
         corpo["categoria"] = categoria
     return corpo
+
+
+def corpo_da_ficha(sku: str, campos: Mapping[str, Campo]) -> dict[str, object] | None:
+    """O corpo do `save-product-details` (KAM-388), ou `None` se a ingestao nada tem para ela."""
+    caracteristicas = [
+        {"nome": rotulo, "valor": valor}
+        for campo, rotulo in CARACTERISTICAS_DA_FICHA
+        if (valor := _texto(campos, campo))
+    ]
+    garantia = _texto(campos, "garantia") or None
+    if not caracteristicas and garantia is None:
+        return None
+    return {"sku": sku, "caracteristicas": caracteristicas, "garantia": garantia}
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +197,13 @@ class RegistoPeloCom:
             raise
         return oferta_do_corpo(valor)
 
+    def ficha(
+        self, tenant_id: str, sku: str, campos: Mapping[str, Campo], *, tecto_s: float | None = None
+    ) -> None:
+        corpo = corpo_da_ficha(sku, campos)
+        if corpo is not None:
+            self.cliente.chamar(ROTA_DA_FICHA, self._ctx(tenant_id), corpo, self._tecto_ms(tecto_s))
+
 
 def oferta_do_corpo(valor: Mapping[str, object]) -> OfertaNoRegisto:
     """A `OfertaDoPainel` do COM na forma do pipeline, ou `ErroDeBackend(UPSTREAM_DOWN)`.
@@ -219,13 +250,20 @@ class RegistoPorLigar:
     def oferta(self, tenant_id: str, sku: str, *, tecto_s: float | None = None) -> OfertaNoRegisto | None:
         raise ErroDeBackend("UPSTREAM_DOWN", "registo_por_ligar")
 
+    def ficha(
+        self, tenant_id: str, sku: str, campos: Mapping[str, Campo], *, tecto_s: float | None = None
+    ) -> None:
+        raise ErroDeBackend("UPSTREAM_DOWN", "registo_por_ligar")
+
 
 __all__ = [
+    "ROTA_DA_FICHA",
     "ROTA_DA_OFERTA",
     "ROTA_DA_PUBLICACAO",
     "ROTA_DO_RASCUNHO",
     "RegistoPeloCom",
     "RegistoPorLigar",
+    "corpo_da_ficha",
     "corpo_do_rascunho",
     "oferta_do_corpo",
 ]

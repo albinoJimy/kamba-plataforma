@@ -23,8 +23,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0124"
-down_revision = "0123"
+revision = "0126"
+down_revision = "0125"
 branch_labels = None
 depends_on = None
 # So acrescenta e alarga: a versao anterior da aplicacao continua a escrever o que escrevia.

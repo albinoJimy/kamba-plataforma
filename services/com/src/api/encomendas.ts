@@ -105,12 +105,12 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
   }
   // KAM-392: quem sabe ler as `recusadas` pede-as; os outros têm a recusa inteira.
   const porLinha = corpo["recusa_por_linha"] === true;
-  const resultado = await deps.operacoes.proposeCart(ctx, rascunho, porLinha, corpo["com_ponto"] === true, corpo["com_meios"] === true, corpo["com_prazos"] === true);
+  const resultado = await deps.operacoes.proposeCart(ctx, rascunho, porLinha, corpo["com_ponto"] === true, corpo["com_meios"] === true, corpo["com_prazos"] === true, corpo["com_opcoes_de_entrega"] === true);
   if (resultado.tipo === "erro") return resultado;
   // O `draftHash` é um `Buffer` e **não sai**: é estado interno da saga, e um
   // *hash* de rascunho na resposta de uma tool `read` era um valor que o
   // modelo podia citar sem o entender.
-  const { cartId, subtotalMinor, entrega, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono, levantamento, meios, prazos } =
+  const { cartId, subtotalMinor, entrega, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono, levantamento, meios, prazos, opcoesDeEntrega: opcoes } =
     resultado.valor;
   if (levantamento !== null && semPonto(levantamento)) {
     const linha = { outcome: "levantamento_por_escolher", error_code: levantamento.motivo };
@@ -139,6 +139,7 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
       ...(porLinha ? { recusadas } : {}),
       ...(levantamento === null ? {} : { levantamento }),
       ...(meios === undefined ? {} : { meios }),
+      ...(opcoes === undefined ? {} : { opcoes_de_entrega: opcoes }),
       ...(prazos === undefined ? {} : { prazos }),
     },
   };
@@ -151,6 +152,7 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
   const taxa = emMinor(corpo["entrega_esperada_minor"]);
   const cartId = corpo["cart_id"];
   const meio = corpo["meio_pagamento"] ?? undefined;
+  const moradaId = corpo["morada_id"] ?? undefined;
   // **O `cart_id` é obrigatório nesta rota, e a primeira versão deixava-o
   // opcional.** O `cartIdValido` do `create_order.ts` — a comparação em tempo
   // constante que liga o botão `confirm:{cart_id}` ao rascunho, e que a
@@ -170,7 +172,9 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
     (rascunho.entregaZonaId !== undefined && taxa === null) ||
     typeof cartId !== "string" ||
     cartId.length === 0 ||
-    (meio !== undefined && !eMeio(meio))
+    (meio !== undefined && !eMeio(meio)) ||
+    // KAM-395: a morada é de uma entrega com zona, e de mais nada.
+    (moradaId !== undefined && (!eUuid(moradaId) || rascunho.entregaZonaId === undefined))
   ) {
     return CORPO_INVALIDO;
   }
@@ -180,6 +184,7 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
     ...(taxa === null ? {} : { entregaEsperadaMinor: taxa }),
     cartId,
     ...(meio === undefined ? {} : { meioPagamento: meio }),
+    ...(moradaId === undefined ? {} : { moradaId: moradaId.toLowerCase() }),
   };
   return await deps.operacoes.createOrder(ctx, pedido);
 };

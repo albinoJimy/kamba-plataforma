@@ -663,6 +663,8 @@ class TestConvencoes(ComBase):
                 # `agent_invocation` deste, e uma chave de tres colunas
                 # obrigava cada um a carregar as tres.
                 ("conversations", "id", "uuid", "gen_random_uuid()"),
+                # KAM-395: a morada de entrega («delivery_a» < «delivery_z»).
+                ("delivery_addresses", "address_id", "uuid", "gen_random_uuid()"),
                 # KAM-396: a zona de entrega («dea» < «del» < «dr»).
                 ("delivery_zones", "id", "uuid", "gen_random_uuid()"),
                 # KAM-114: o `draft_id` e `sha256(thread_id:turn_seq)`, com
@@ -1681,6 +1683,9 @@ class TestConvencoes(ComBase):
              # KAM-406 (revisao da preparacao da encomenda). Pela chave primaria das duas
              # primeiras e pelo `order_missing_items_order_idx`. **Com** FK.
              "order_preparations", "order_preparation_log", "order_missing_items",
+             # KAM-395 (revisao das moradas de entrega). Pelo indice parcial
+             # `delivery_addresses_por_usar_uq (tenant_id, contact_id)`. **Com** FK.
+             "delivery_addresses",
              # KAM-475 (revisao dos avisos guardados). Pela chave primaria. **Com** FK.
              "held_notices"},
         )
@@ -2462,11 +2467,14 @@ class TestConvencoes(ComBase):
         # **153** desde a revisao da preparacao da encomenda (KAM-406): tres para `tenants`, e
         # as compostas da preparacao e do registo para a encomenda, e do artigo em falta para
         # a preparacao.
+        # **158** desde a revisao das moradas de entrega (KAM-395): a
+        # `delivery_addresses_tenant_fk` e as quatro compostas (contacto, chave, zona e
+        # encomenda): nenhuma e de outra loja.
         #
-        # **156** desde a revisao dos avisos guardados (KAM-475): a
+        # **161** desde a revisao dos avisos guardados (KAM-475): a
         # `held_notices_tenant_fk` e as compostas `held_notices_contact_fk` e
         # `held_notices_conversation_fk`: um aviso nao vai para o cliente de outra loja.
-        self.assertEqual(len(linhas), 156)
+        self.assertEqual(len(linhas), 161)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

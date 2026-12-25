@@ -160,6 +160,9 @@ RESERVA_DO_SCREENING_MS: Final = 6_000
 RESERVA_DEPOIS_DA_VISAO_MS: Final = RESERVA_DO_SCREENING_MS + RESERVA_DO_REGISTO_MS + RESERVA_DAS_ESCRITAS_MS
 #: O que o screening deixa ao resto: o Registo e as escritas (3 s).
 RESERVA_DEPOIS_DO_SCREENING_MS: Final = RESERVA_DO_REGISTO_MS + RESERVA_DAS_ESCRITAS_MS
+#: KAM-388: quanto se espera pela ficha, com o produto ja publicado (*proposta*). Curto porque a
+#: `publish_product` e cortada aos 8,5 s; o COM acaba de a gravar, e regista o que aconteceu.
+TECTO_DA_FICHA_S: Final = 2.0
 
 #: As regras de uma `bloqueada_categoria` que **nao** sao uma decisao sobre o
 #: produto, e sim o screening que nao chegou a decidir: a porta em baixo ou sem
@@ -271,6 +274,12 @@ class PortaDoRegisto(Protocol):
         Levanta quando o Registo nao responde: quem chama nao pode ler «nao ha»
         de uma falha.
         """
+        ...
+
+    def ficha(
+        self, tenant_id: str, sku: str, campos: Mapping[str, Campo], *, tecto_s: float | None = None
+    ) -> None:
+        """O que o cliente le do produto alem do nome e do preco (KAM-388). Nunca por cima do dono."""
         ...
 
 
@@ -535,6 +544,8 @@ class ServicoDeIngestao:
     #: Corre um trabalho de rede sem segurar a ligacao da base (KAM-244): o
     #: `Pedido.sem_tomada` da ToolLayer. A omissao corre-o com ela.
     fora_da_ligacao: Callable[[Callable[[], Any]], Any] = field(default=lambda trabalho: trabalho())
+    #: KAM-388: publicar leva ao Registo a ficha, com o que a ingestao ja sabe do produto.
+    ficha: bool = False
 
     # ------------------------------------------------------------ entradas
 
@@ -1051,6 +1062,23 @@ class ServicoDeIngestao:
             self.registo.publicar(
                 linha.tenant_id, linha.sku, confirmacao, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS)
             )
+        if self.ficha:
+            self._fora(lambda: self._ficha_no_registo(linha.tenant_id, linha.sku or "", produto))
+
+    def _ficha_no_registo(self, tenant_id: str, sku: str, produto: Mapping[str, Campo]) -> None:
+        """A ficha e um extra de um produto ja publicado: sem ela ele vende-se na mesma.
+
+        Uma falha (o texto recusado, o COM em baixo, sem tempo) nao desfaz a publicacao nem
+        se diz ao dono, que a escreve no painel. Fora da ligacao: o COM chama o classificador.
+        O rasto fica no registo do COM (`ficha_da_importacao`).
+        """
+        resta = self._tecto_s(RESERVA_DAS_ESCRITAS_MS)
+        try:
+            self.registo.ficha(
+                tenant_id, sku, produto, tecto_s=TECTO_DA_FICHA_S if resta is None else min(resta, TECTO_DA_FICHA_S)
+            )
+        except Exception:  # noqa: BLE001 — ver acima
+            return
 
     def _tecto_s(self, reserva_ms: int) -> float | None:
         """O que sobra do prazo a uma etapa, menos o que as seguintes precisam (KAM-244).

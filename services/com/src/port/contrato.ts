@@ -432,6 +432,8 @@ export interface OrderView extends OrderRef {
   readonly criadoAt: string;
   /** O ponto onde se levanta, pelo nome que tinha nesse dia (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
+  /** A zona da entrega, pelo nome que tinha nesse dia, e a taxa, já dentro do `totalMinor` (KAM-395). */
+  readonly entrega?: { readonly zona: string; readonly taxaMinor: bigint };
   /**
    * `true` quando a encomenda está por pagar e o prazo da última cobrança dela já passou
    * (KAM-471). Ausente no resto, em numerário (que não tem prazo) e no `getOrder`, que não o lê.

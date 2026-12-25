@@ -1839,6 +1839,24 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: As moradas de entrega (KAM-395). Escreve-as e apaga-as a identidade; a aplicacao le so o
+#: que nao e cifra, por coluna, e o lote apaga as vencidas.
+ESPERADO_POR_TABELA.update(
+    {
+        "delivery_addresses": {
+            "kamba_app": set(),
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": {"SELECT", "DELETE"},
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: As devolucoes e o extracto (KAM-404). O COM le e escreve como `kamba_app`, por
 #: coluna; a auditoria e o lote leem, como nas dos pagamentos. **Ninguem apaga**.
 ESPERADO_POR_TABELA.update(
@@ -2526,6 +2544,9 @@ COLUNAS_POR_PAPEL = {
         "window_expires_at",
         # KAM-202: o sinal do teste, que o CHR grava.
         "teste_recebido_at",
+        # KAM-416: o passo da venda, que o AGR grava no fim do turno.
+        "estado_da_venda",
+        "venda_order_id",
     },
     # KAM-202: a `v_draft_metrics` e `security_invoker` e passou a excluir a
     # conversa de teste; quem a le como auditoria precisa destas tres, e so
@@ -2892,6 +2913,20 @@ COLUNAS_POR_PAPEL = {
         "resolucao", "resolvida_at", "resolvida_por", "escolha", "escolhida_at", "devolvida_at",
         "devolvida_por",
     },
+    # KAM-395 (revisao das moradas de entrega). O COM nao ve as cifras, e so liga a morada a
+    # encomenda; quem a escreve e a identidade.
+    ("kamba_app", "delivery_addresses", "SELECT"): {
+        "address_id", "tenant_id", "contact_id", "zona_id", "tem_bairro", "tem_referencia", "tem_pin",
+        "order_id", "criado_at", "mexido_at", "expira_at",
+    },
+    ("kamba_app", "delivery_addresses", "UPDATE"): {"order_id", "expira_at"},
+    ("kamba_identity", "delivery_addresses", "INSERT"): {
+        "tenant_id", "contact_id", "zona_id", "bairro_enc", "referencia_enc", "pin_enc", "dek_id", "expira_at",
+    },
+    ("kamba_identity", "delivery_addresses", "UPDATE"): {
+        "contact_id", "zona_id", "bairro_enc", "referencia_enc", "pin_enc", "dek_id", "mexido_at", "expira_at",
+    },
+    ("kamba_batch", "delivery_addresses", "SELECT"): {"tenant_id", "expira_at"},
     # KAM-425 (revisao das definicoes da loja). O instante nao se escolhe: o
     # `criado_at` e do servidor. O lote le so o `tenant_id` do `DELETE` da purga.
     ("kamba_app", "tenant_settings", "INSERT"): {
@@ -3166,7 +3201,7 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "agent_replies", "INSERT"): {
         "tenant_id", "chave", "contact_id", "conversation_id", "canal", "texto",
         "botoes", "turno_iniciado_em", "template_nome", "template_parametros",
-        "media_ref", "lista", "lista_titulo", "validade_ate",
+        "media_ref", "lista", "lista_titulo", "validade_ate", "pede_localizacao",
     },
     ("kamba_app", "agent_replies", "UPDATE"): {"entregue_at", "validade_ate"},
     # KAM-223 (revisao do canal do dono pelo painel): a mensagem insere-se
@@ -3603,6 +3638,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "order_preparations",
     "order_preparation_log",
     "order_missing_items",
+    # KAM-395: um `GRANT UPDATE (contact_id)` a mais dava a morada de um cliente a outro.
+    "delivery_addresses",
     # KAM-475: um `GRANT UPDATE (contact_id)` a mais mandava o aviso de um cliente a outro.
     "held_notices",
 )
@@ -4258,6 +4295,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.delivery_zones_guardar": set(),
     "platform.deny_mutation": set(),
     "platform.dpa_em_falta": {"kamba_batch"},
+    # KAM-416.
+    "platform.estado_da_venda": {"kamba_app"},
     "platform.evento_emitido": {"kamba_batch"},
     "platform.evt_emitir": {"kamba_app", "kamba_batch", "kamba_pay_encomendas"},
     "platform.evt_limpar_consumidos": {"kamba_batch"},

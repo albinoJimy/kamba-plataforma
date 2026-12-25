@@ -86,6 +86,8 @@ export interface RespostaParaEnviar {
   readonly mediaRef: string | null;
   /** A lista do P13 (KAM-375), ou `null`. Nunca com botões, *template* nem imagem. */
   readonly lista: ListaDaResposta | null;
+  /** Se o texto sai como pedido de localização (KAM-395). Nunca com outro corpo. */
+  readonly pedeLocalizacao: boolean;
   readonly turnoIniciadoEm: Date | null;
   readonly entregueEm: Date | null;
   /** A partir daqui já não se envia (KAM-438). `null` numa resposta de um turno, que não caduca. */

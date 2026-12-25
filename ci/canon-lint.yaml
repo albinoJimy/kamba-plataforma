@@ -832,6 +832,19 @@ dominios_historicos:
       recusa-se se houver linhas da accao nova, porque o audit_log e append-only
       e nenhum papel tem DELETE. Renumerar a revisao e mudar tambem o caminho
       desta entrada.
+  - revisao: "db/migrations/versions/0122_moradas_de_entrega.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-395"
+    data: "2026-12-24"
+    razao: >-
+      A 0122 (KAM-395) acrescenta ao dominio order.address_view, o dono viu a
+      morada de uma encomenda, em claro, e o dicionario §3.2 passa a declarar
+      vinte e oito (emenda deste ticket). O upgrade escreve as vinte e oito; o
+      downgrade repoe as vinte e sete da 0121, e e essa declaracao que esta
+      entrada cobre. O passo de descida recusa-se se houver linhas com ela,
+      porque o audit_log e append-only e nenhum papel tem DELETE. Renumerar a
+      revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0070_canal_do_dono.py"
     tabela: "owner_actions"
     coluna: "tipo"
@@ -884,18 +897,18 @@ dominios_historicos:
     ticket: "KAM-477"
     data: "2026-12-25"
     razao: >-
-      A 0123 (KAM-475) criou o dominio com doze motivos. A 0124 (KAM-477 e
+      A 0123 (KAM-475) criou o dominio com doze motivos. A 0126 (KAM-477 e
       KAM-478) acrescenta-lhe a_juntar, horas_de_silencio e sem_conversa, por
       DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo nome, e o dicionario
-      §3.112 passou a declarar os quinze (emenda 1.231). A declaracao da 0123
+      §3.112 passou a declarar os quinze (emenda 1.235). A declaracao da 0123
       fica a dizer doze, que e o que a base tinha naquela revisao.
-  - revisao: "db/migrations/versions/0124_avisos_com_hora.py"
+  - revisao: "db/migrations/versions/0126_avisos_com_hora.py"
     tabela: "held_notices"
     coluna: "motivo"
     ticket: "KAM-477"
     data: "2026-12-25"
     razao: >-
-      O downgrade da 0124 repoe os doze da 0123, que e o que a base passa a ter
+      O downgrade da 0126 repoe os doze da 0123, que e o que a base passa a ter
       quando se desce. Recusa-se se houver linhas com um dos tres novos.
 
 # ------------------------------------------------ unicidades que o §3 proibe

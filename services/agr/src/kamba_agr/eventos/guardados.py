@@ -63,7 +63,7 @@ MOTIVO_SEM_ARQUIVO: Final = "sem_arquivo"
 #: O pedido nunca se conseguiu ler, ou o envio foi recusado por outra razao.
 MOTIVO_NAO_SAIU: Final = "nao_saiu"
 
-#: KAM-477 e KAM-478, dicionario §3.113.
+#: KAM-477 e KAM-478, dicionario §3.115.
 MOTIVO_A_JUNTAR: Final = "a_juntar"
 MOTIVO_DE_NOITE: Final = "horas_de_silencio"
 MOTIVO_SEM_CONVERSA: Final = "sem_conversa"
