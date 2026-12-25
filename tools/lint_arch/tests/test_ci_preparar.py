@@ -80,7 +80,8 @@ CONSUMIDORES: dict[str, dict[str, int]] = {
         "gate-11-supply-chain": 1,
         "gate-13-pesquisa": 1,
         # KAM-346: as jornadas levantam a pilha inteira, como o gate 5.
-        "gate-g1-jornadas": 1,
+        # KAM-473: em duas partes ao mesmo tempo.
+        "gate-g1-jornadas": 2,
     },
     ".github/workflows/mutacoes.yaml": {"fatias": 16},
 }

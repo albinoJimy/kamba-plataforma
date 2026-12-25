@@ -20,9 +20,11 @@ import time
 import unittest
 
 from tests_jornadas.agr_apressado import PERIODO_AQUI
+from tests_jornadas.partes import COM_AS_JORNADAS, NAS_DUAS, corre_aqui, parte
 from tests_jornadas.pilha import RAIZ
 from tests_jornadas.pilha_da_loja import PilhaDaLoja
 
+import gate_bd
 import k3s_staging  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
 from k3s_staging import valores
 
@@ -49,19 +51,19 @@ SOSSEGO_AQUI = 2
 #: A volta dos lembretes corre de segundos em segundos, e nao de cinco em cinco minutos.
 ESPERA_DO_JOB_AQUI = 60
 TEMPO_DE_UM_GUIAO = 300
-#: Para todos juntos. Um servico partido esgotava o limite da suite, e com ela o que as jornadas tinham dito.
-ORCAMENTO_S = 1900
+#: Para a parte toda, jornadas incluidas, a contar de quando a suite carrega: contado so daqui, somava-se ao tempo
+#: das jornadas e passava o limite do `gate_bd`, que corta a suite a meio. O que sobra e para arrumar a pilha.
+ORCAMENTO_S = gate_bd.TEMPO_MAXIMO_DOS_EVENTOS - 150
 
 FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
 _PILHA: PilhaDaLoja | None = None
-_FIM = 0.0
+_FIM = time.monotonic() + ORCAMENTO_S
 
 
 def setUpModule() -> None:  # noqa: N802
-    global _PILHA, _FIM
+    global _PILHA
     _PILHA = PilhaDaLoja()
-    _FIM = time.monotonic() + ORCAMENTO_S
 
 
 def tearDownModule() -> None:  # noqa: N802
@@ -102,6 +104,12 @@ class Medicoes(unittest.TestCase):
         medicoes = {nome for nome, m in modulos.items() if hasattr(m, "comando") and hasattr(m, "guiao")}
         self.assertEqual(medicoes, {*GUIOES, *SO_EM_STAGING})
 
+    def test_00_as_duas_partes_juntas_correm_todos_os_guioes(self) -> None:
+        partes = {p: {g for g in GUIOES if corre_aqui(g, p)} for p in ("1", "2")}
+        self.assertEqual(partes["1"] | partes["2"], set(GUIOES))
+        self.assertEqual(partes["1"] & partes["2"], set(NAS_DUAS))
+        self.assertEqual({*COM_AS_JORNADAS, *NAS_DUAS} - set(GUIOES), set(), "um nome que ja nao existe")
+
     def test_00_um_pedido_desconhecido_ao_kubectl_falha(self) -> None:
         feito = subprocess.run(
             [sys.executable, str(FALSO), "-n", "kamba-staging", "scale", "deployment/agr"],
@@ -113,7 +121,7 @@ class Medicoes(unittest.TestCase):
     def correr(self, nome: str) -> None:
         prazo = min(TEMPO_DE_UM_GUIAO, _FIM - time.monotonic())
         if prazo <= 0:
-            self.fail(f"{nome} nao correu: os guioes anteriores gastaram os {ORCAMENTO_S} s de todos")
+            self.fail(f"{nome} nao correu: o que veio antes gastou os {ORCAMENTO_S} s da parte")
         _PILHA.repor_o_stock()
         with subprocess.Popen(
             [sys.executable, "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -127,11 +135,8 @@ class Medicoes(unittest.TestCase):
                 saida, erros = processo.communicate()
                 fim = f"nao acabou em {prazo:.0f} s"
         if processo.returncode != 0:
-            dito = (f"{nome} {fim}\n{saida[-3000:]}\n{erros[-2000:]}"
-                    f"{_PILHA.diagnostico() if os.environ.get('DIAG') else ''}")
-            # Diz-se ja: se a suite passar do limite dela, o resumo das falhas nunca se escreve.
-            print(dito, file=sys.stderr, flush=True)
-            self.fail(dito)
+            self.fail(f"{nome} {fim}\n{saida[-3000:]}\n{erros[-2000:]}"
+                      f"{_PILHA.diagnostico() if os.environ.get('DIAG') else ''}")
 
 
 def _ensaio(nome: str):
@@ -143,7 +148,8 @@ def _ensaio(nome: str):
 
 
 for _i, _nome in enumerate(GUIOES, 1):
-    setattr(Medicoes, f"test_{_i:02d}_{_nome}", _ensaio(_nome))
+    if corre_aqui(_nome, parte()):
+        setattr(Medicoes, f"test_{_i:02d}_{_nome}", _ensaio(_nome))
 
 
 def _o_modelo_foi_consultado(self) -> None:

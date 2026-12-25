@@ -100,8 +100,6 @@ TEMPO_MAXIMO_DA_SUITE = 900
 #: As suites com fila levam mais: o criterio 4 para a fila 60 s de proposito e
 #: o criterio 8 mede 5 minutos de carga. Sao tempos do **criterio**, nao folga.
 TEMPO_MAXIMO_DOS_EVENTOS = 1500
-#: As jornadas do cliente (G1, em aviso): 25 medicoes de um a dois minutos. O job do GitHub acaba aos 45 min.
-TEMPO_MAXIMO_DAS_JORNADAS = 2280
 #: As suites que este ficheiro sabe correr. Lista fechada.
 SUITES = (
     "tests",
@@ -388,8 +386,6 @@ def _correr_suite(ambiente: dict[str, str], suite: str) -> int:
     limite = (
         TEMPO_MAXIMO_DOS_EVENTOS if suite in SUITES_COM_FILA else TEMPO_MAXIMO_DA_SUITE
     )
-    if suite == "tests_jornadas":
-        limite = TEMPO_MAXIMO_DAS_JORNADAS
     try:
         return subprocess.run(
             [sys.executable, "correr_suite.py", suite],
