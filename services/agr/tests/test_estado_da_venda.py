@@ -26,6 +26,8 @@ from test_consulta_da_encomenda import Conversa as ConversaDaConsulta
 from test_consulta_da_encomenda import aberta
 from test_dados_do_cliente import NOME, ComDados
 from test_entrega_ao_domicilio import MAIANGA, MORADA, RECEBER, VIANA, ComEntrega
+from test_ficha_do_produto import COMPRAR, DETALHES, FICHA, SEM_STOCK, Fichas
+from test_ficha_do_produto import conversa as conversa_da_ficha
 from test_ponto_de_levantamento import TALATONA
 from test_revisao_da_encomenda import ComRevisao
 
@@ -280,6 +282,21 @@ class TestS09AoDomicilio(_Passos, ComEntrega):
     def test_com_a_entrega_desligada_no_com_nao_ha_o_que_escolher(self) -> None:
         self.com.desligado = True
         self.assertPasso(self.comprar(), ev.REVISAO_DA_ENCOMENDA)
+
+
+class TestComAFicha(unittest.TestCase):
+    """KAM-388: os botoes do artigo escolhido."""
+
+    def test_s05_e_s06_ver_detalhes_e_comprar(self) -> None:
+        for toque, estado in (
+            (COMPRAR, ev.CONFIGURACAO_DE_PRODUTO),
+            (DETALHES, ev.SELECCAO_DE_PRODUTO),
+            (f"art:comprar:{SEM_STOCK.sku}", ev.SELECCAO_DE_PRODUTO),
+        ):
+            with self.subTest(toque):
+                c = conversa_da_ficha(Fichas(*FICHA))
+                c.turno("quanto custa a camisa polo?")
+                self.assertEqual(ev.passo_do_turno(c.toca(toque), 0), PassoDaVenda(estado))
 
 
 class TestDepoisDaEncomenda(unittest.TestCase):

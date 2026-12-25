@@ -19,7 +19,14 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from ...escolhas import PREFIXO_DE_PAGO
-from ...saida import PREFIXO_DA_FORMA, PREFIXO_DE_RETOMAR, PREFIXO_DO_MEIO, meio_e_referencia
+from ...saida import (
+    PREFIXO_DA_FORMA,
+    PREFIXO_DE_COMPRAR,
+    PREFIXO_DE_DETALHES,
+    PREFIXO_DE_RETOMAR,
+    PREFIXO_DO_MEIO,
+    meio_e_referencia,
+)
 from ...tls.estado_da_venda import PassoDaVenda
 from ...validador.render import PREFIXO_DE_RESULTADO, PREFIXO_DE_VARIANTE
 from .apoio import _botao_do_turno, _mensagens_deste_turno, _opcao_do_turno
@@ -203,6 +210,12 @@ def _da_pesquisa(fim: Mapping[str, Any], avisos: tuple[str, ...]) -> str | None:
     if intencao not in ("produto", "preco_stock", "comprar") or PESQUISA_EXPIRADA in avisos:
         return None
     ofertas = tuple(fim.get("ofertas") or ())
+    botao = _botao_do_turno(fim)
+    if ofertas and botao.startswith((PREFIXO_DE_COMPRAR, PREFIXO_DE_DETALHES)):
+        # «Comprar» pergunta a quantidade (KAM-388), se o artigo nao esgotou entretanto.
+        esgotado = any(getattr(f, "kind", None) == "stock" and not f.value for f in fim.get("facts") or ())
+        compra = botao.startswith(PREFIXO_DE_COMPRAR) and not esgotado
+        return CONFIGURACAO_DE_PRODUTO if compra else SELECCAO_DE_PRODUTO
     tocada = _opcao_do_turno(fim)
     if tocada is not None and tocada[0] in (PREFIXO_DE_RESULTADO, PREFIXO_DE_VARIANTE) and ofertas:
         return SELECCAO_DE_PRODUTO
