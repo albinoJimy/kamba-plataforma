@@ -874,8 +874,12 @@ const app = createApp(log, {
   proxiesDeConfianca: proxiesDeConfianca(),
 }, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia));
 
-serve({ fetch: app.fetch, hostname, port: listenPort }, () => {
+const servidor = serve({ fetch: app.fetch, hostname, port: listenPort }, () => {
   // O anfitrião e a porta não estão na *allowlist* de `docs/tecnica/08` §7.3,
   // e por isso não saem: quem os quer saber lê a configuração do contentor.
   log.info({ outcome: "service_started" });
 });
+
+// KAM-469. O Node é o processo 1 do contentor e, sem isto, ignora o `SIGTERM`: uma instalação
+// esperava 30 s até o matar, com o painel em baixo. Os pedidos a meio acabam, e o processo sai.
+process.once("SIGTERM", () => servidor.close(() => process.exit(0)));
