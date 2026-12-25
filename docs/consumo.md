@@ -523,7 +523,7 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 6 | **Quem recolhe as métricas.** Existem em memória e em `/metrics`; não há Prometheus | Sem ticket, como em `docs/eventos.md` §11 |
 | 7 | **Onde corre um efeito externo no laço do consumidor.** O `once()` existe e recusa-se a correr dentro da transacção do consumo (§8, ponto 3), mas o laço não tem um gancho depois do `COMMIT` e o esqueleto não tem efeitos externos | Sem ticket; nasce com a primeira vertical que mande uma mensagem (KAM-038) ou com o *core* de comércio (KAM-041) |
 | 8 | **A versão acima de `versao_max` sem conversor.** O ticket pede «evento `bloqueado` com alerta Sev2, nunca descartado», e o consumidor **não o vê**: quem converte é o publicador, à saída (`docs/eventos.md` §4), com a `versao_max` da subscrição. O estado `bloqueado` no `events_outbox` é a ressalva 3 do KAM-005, e é lá que vive | Devolvida, no KAM-005. Aqui fica a nota de que o caminho não passa pelo consumidor |
-| 9 | **Quantas ligações à base um consumidor abre.** Eram dezasseis por réplica, sem nunca se largarem, e a base esgotou-se. Desde o KAM-494 são quatro no máximo, ou duas, contra um `max_connections` de 420 com a soma feita no `infra/ligacoes.yaml` | Decidida, em *proposta*: falta medir em `staging` se quatro chegam |
+| 9 | **Quantas ligações à base um consumidor abre.** Eram dezasseis por réplica, sem nunca se largarem, e a base esgotou-se. Desde o KAM-494 são quatro no máximo, ou duas, contra um `max_connections` de 420 com a soma feita no `infra/ligacoes.yaml` | Decidida, em *proposta*. Medida em `staging` a 2026-12-25: treze medições sem recusas, no máximo 40 ligações ao todo e quatro num consumidor (`docs/evidencia/KAM-494.md`) |
 
 ## 10. Controlo de versões
 
@@ -539,3 +539,4 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.7 | Dezembro 2026 | **KAM-462: uma espera pela base tem fim.** O §3 ganha os limites de tempo das ligações do `outbound` e do `painel`, o que acontece quando se esgotam, e porque o HND fica de fora | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | **KAM-485: uma subscrição nova não traz o passado.** O §6 ganha a coluna `desde` e o que acontece a um tipo que o consumidor ainda não conhece | Equipa KAMBÁ (redigido por agente) |
 | 1.9 | Dezembro 2026 | **KAM-494: poucas ligações por consumidor.** O §3 deixa de dizer uma ligação por fila, e a linha 9 do §9 passa a dizer o número | Equipa KAMBÁ (redigido por agente) |
+| 1.10 | Dezembro 2026 | **KAM-494: medido em `staging`.** A linha 9 do §9 passa a dizer o máximo visto | Equipa KAMBÁ (redigido por agente) |
