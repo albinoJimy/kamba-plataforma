@@ -13,12 +13,15 @@ import json
 import os
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 VARIAVEL = "KAMBA_PILHA_DA_LOJA"
 #: O que o lancador dos segredos ocupa num `exec` do cluster; aqui o ambiente ja vem completo.
 LANCADOR = ("/bin/sh", "/run/kamba/lancador.sh")
+#: A marca do guiao em Ruby da medicao `avisos-guardados`.
+AVISOS_GUARDADOS = "# medicao avisos-guardados"
 SEM_RESPOSTA = 64
 
 
@@ -31,7 +34,13 @@ def executar(estado: dict, alvo: str, comando: list[str]) -> int:
     if alvo == "deployment/postgres":
         return subprocess.run(["docker", "exec", "-i", estado["contentor"], *comando]).returncode
     if alvo == "deployment/chatwoot":
-        # So a limpeza lhe pede alguma coisa, e o Chatwoot falso morre com a pilha.
+        if AVISOS_GUARDADOS in comando[-1]:
+            # As notas e o «resolvido» de uma passagem: responde o Chatwoot falso da pilha (`PilhaDaLoja`).
+            pedido = urllib.request.Request(estado["chatwoot"] + "/ensaio", data=sys.stdin.buffer.read(), method="POST")
+            with urllib.request.urlopen(pedido, timeout=30) as resposta:  # noqa: S310 - e o 127.0.0.1 da pilha
+                print(resposta.read().decode())
+            return 0
+        # So a limpeza lhe pede mais alguma coisa, e o Chatwoot falso morre com a pilha.
         print(json.dumps({"conversas": 0, "mensagens_do_cliente": 0, "contactos": 0}))
         return 0
     nome = servico(alvo)

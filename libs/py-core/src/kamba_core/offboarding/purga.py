@@ -207,6 +207,8 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     ),
     # KAM-438: a fila de lembretes. Um `pendente` de uma loja encerrada nao sai.
     Caminho("platform.reminders"),
+    # KAM-475: os avisos por dar. Apontam a conversa e o contacto, que saem a seguir.
+    Caminho("platform.held_notices"),
     # KAM-393: os carrinhos que os clientes deixaram a meio.
     Caminho("platform.saved_carts"),
     Caminho(
@@ -237,6 +239,7 @@ UNIDADE_DO_STO_FORA_DA_FORMA: Final = "sto.objectos_fora_da_forma"
 TABELAS_DOS_CONTACTOS: Final = (
     "platform.contact_endpoints",
     "platform.contact_details",
+    "platform.delivery_addresses",
     "platform.contact_deks",
     "platform.contacts",
 )

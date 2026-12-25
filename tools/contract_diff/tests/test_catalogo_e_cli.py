@@ -18,17 +18,17 @@ from contract_diff import catalogo, cli, exemplos, gerar, pii, subscricoes
 
 RAIZ = Path(__file__).resolve().parents[3]
 
-#: Os cinquenta **tipos** do dicionario §3.5: os trinta e oito da emenda
+#: Os cinquenta e um **tipos** do dicionario §3.5: os trinta e oito da emenda
 #: 1.11, os dois do KAM-050 (1.83), o `screening.violation_detected` da 1.84
 #: (KAM-191), o `billing.cycle_paid` do KAM-059, os dois `quote.*` do KAM-123, o
 #: `agent.replied` do KAM-224, o `content.approved` do KAM-122 (1.137) e o
 #: `payment.reference_failed` do KAM-343 (1.180), o `order.refund_resolved` do
 #: KAM-404, o `order.payment_method_changed` do KAM-400 e o
-#: `order.preparation_changed` do KAM-406.
+#: `order.preparation_changed` do KAM-406 e o `conversation.notice_held` do KAM-475.
 #: Escritos aqui a
 #: mao e nao lidos do dicionario: se alguem apagar um contrato **e** a linha do
 #: dicionario, uma contagem derivada dos dois continuava a bater.
-ESPERADOS = 50
+ESPERADOS = 51
 
 #: As versoes publicadas de cada tipo. Sao **duas** desde o KAM-159, que
 #: acrescentou a `v2` a todos: a uniao das finalidades de consentimento alarga
@@ -57,6 +57,7 @@ FORA_DO_CINCO = {
     "channel.inactivity_warning": "dicionario §3.5 «Tipos do Piloto»",
     "contact.merged": "dicionario §3.5; o KAM-008 funde contactos",
     "conversation.mode_changed": "dicionario §3.5; o HND troca o modo do canal",
+    "conversation.notice_held": "dicionario §3.112; o AGR trata os avisos que guardou",
     "booking.created": "specs/EPIC-04, vertical de servicos",
     "booking.reminder_due": "specs/EPIC-04, por extenso: «registar no catalogo (KAM-007)»",
     "booking.cancelled": "specs/EPIC-04, vertical de servicos",
@@ -571,8 +572,9 @@ class TestSubscricoesDoRegisto(unittest.TestCase):
         # `dono` (KAM-215), cujo ficheiro e o `dono_provisionamento.yaml`, e as
         # duas do Vendedor do KAM-284 (a referencia emitida e a encomenda paga), e
         # as duas do KAM-343 (o cancelamento e a referencia recusada) e as duas do
-        # KAM-406 (o passo da preparacao e o artigo em falta).
-        self.assertEqual(len(lidas), 32, [(s.consumer, s.tipo) for s in lidas])
+        # KAM-406 (o passo da preparacao e o artigo em falta), e as duas de cada vertical do
+        # KAM-475 (a mudanca de modo e o aviso guardado).
+        self.assertEqual(len(lidas), 36, [(s.consumer, s.tipo) for s in lidas])
         # O `consumer` vem do `id` da vertical, e do `consumidor` da quarta
         # forma, e nao do nome do ficheiro.
         self.assertEqual({s.consumer for s in lidas}, {"vendedor", "servicos", "idx", "chr", "trust", "outbound", "painel", "dono"})
@@ -706,12 +708,12 @@ class TestCli(unittest.TestCase):
         KAM-098 as duas do `chr` da suspensao e do encerramento, e o KAM-224 a do
         `outbound` e a do `painel`, e o KAM-215 a do `dono`, e o KAM-284 as duas
         do Vendedor (a referencia emitida e a encomenda paga), e o KAM-343 as duas
-        do cancelamento e da referencia recusada, e o KAM-406 as duas da preparacao:
-        sao trinta e duas.
+        do cancelamento e da referencia recusada, e o KAM-406 as duas da preparacao,
+        e o KAM-475 as quatro dos avisos guardados: sao trinta e seis.
         """
         codigo, texto = self.correr("subscricoes")
         self.assertEqual(codigo, cli.SAIDA_OK, texto)
-        self.assertIn("32 subscricao(oes) lida(s)", texto)
+        self.assertIn("36 subscricao(oes) lida(s)", texto)
 
     def test_sem_base_diz_que_nao_correu(self) -> None:
         """Uma verificacao que se desliga tem de o dizer na saida."""

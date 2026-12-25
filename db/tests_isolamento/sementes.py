@@ -1304,12 +1304,42 @@ def _lembrete(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _aviso_guardado(cursor, tenant_id: str, canario: str) -> None:
+    """Um aviso guardado (KAM-475). O canario vai no `consumer`, que e texto livre."""
+    cursor.execute(
+        "INSERT INTO platform.held_notices "
+        "(tenant_id, consumer, event_id, destinatario, tipo, contact_id, conversation_id, estado, motivo) "
+        f"VALUES (%s, %s, gen_random_uuid(), 'cliente', 'order.paid', {_UM_CONTACTO}, {_UMA_CONVERSA}, "
+        "'guardado', 'modo_humano')",
+        (tenant_id, canario, tenant_id, tenant_id),
+    )
+
+
 def _carrinho_guardado(cursor, tenant_id: str, canario: str) -> None:
     """Um carrinho guardado (KAM-393). O canario vai no `draft_id`, o unico texto livre."""
     cursor.execute(
         "INSERT INTO platform.saved_carts (tenant_id, contact_id, draft_id, linhas, total_minor, expira_at) "
         f"VALUES (%s, {_UM_CONTACTO}, %s, '[{{\"sku\": \"a\", \"qty\": 1}}]', 1, now() + interval '7 days')",
         (tenant_id, tenant_id, canario),
+    )
+
+
+def _morada_de_entrega(cursor, tenant_id: str, canario: str) -> None:
+    """Uma morada por usar (KAM-395). O canario vai no `referencia_enc`, em octetos.
+
+    A zona so se procura com quem a pode ler. O `kamba_identity` nao le a `delivery_zones`, e
+    com o subselect a escrita cruzada morria por privilegio e nao pela politica.
+    """
+    cursor.execute("SELECT has_table_privilege('platform.delivery_zones', 'SELECT')")
+    zona = None
+    if cursor.fetchone()[0]:
+        cursor.execute("SELECT id FROM platform.delivery_zones WHERE tenant_id = %s LIMIT 1", (tenant_id,))
+        zona = (cursor.fetchone() or [None])[0]
+    cursor.execute(
+        "INSERT INTO platform.delivery_addresses "
+        "(tenant_id, contact_id, zona_id, referencia_enc, dek_id, expira_at) "
+        f"VALUES (%s, {_UM_CONTACTO}, COALESCE(%s::uuid, gen_random_uuid()), %s, {_UMA_DEK}, now() + interval '1 day')",
+        (tenant_id, tenant_id, zona, _octetos(canario), tenant_id),
     )
 
 
@@ -2173,9 +2203,17 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "reminders"): Receita(
         _lembrete, "chave", "proxima_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
+    # KAM-475: o aviso guardado, com `UPDATE` por coluna.
+    ("platform", "held_notices"): Receita(
+        _aviso_guardado, "consumer", "motivo", "modo_pausada", semeador="admin",
+    ),
     # KAM-393: o carrinho guardado, com `UPDATE` por coluna.
     ("platform", "saved_carts"): Receita(
         _carrinho_guardado, "draft_id", "expira_at", "2099-01-01T00:00:00+00:00", semeador="admin",
+    ),
+    # KAM-395: a morada de entrega. So a identidade ve a cifra.
+    ("platform", "delivery_addresses"): _identidade(
+        _morada_de_entrega, "referencia_enc", "expira_at", "2099-01-01T00:00:00+00:00", _octetos
     ),
     # KAM-433: o pedido da segunda pessoa. O painel le-o como `kamba_identity` e so escreve por
     # funcao, que o `segunda_pessoa.bd.test.ts` mede entre lojas.
@@ -2832,6 +2870,8 @@ ORDEM = (
     ("platform", "agent_replies"),
     # KAM-438: o lembrete aponta o contacto; ninguem o aponta.
     ("platform", "reminders"),
+    # KAM-475: o aviso aponta o contacto e a conversa; ninguem o aponta.
+    ("platform", "held_notices"),
     # KAM-393: o carrinho aponta o contacto; ninguem o aponta.
     ("platform", "saved_carts"),
     # KAM-433: o pedido aponta o contacto; ninguem o aponta.
@@ -2855,6 +2895,8 @@ ORDEM = (
     ("platform", "tenant_settings"),
     # KAM-396: aponta `tenants`. A encomenda aponta-lhe, e a semente dela nao leva zona.
     ("platform", "delivery_zones"),
+    # KAM-395: a morada aponta a zona, o contacto e a chave dele; ninguem a aponta.
+    ("platform", "delivery_addresses"),
     # KAM-397: idem, com o ponto de levantamento.
     ("platform", "pickup_points"),
     # KAM-009: as duas so tem FK para `tenants`, e por isso ficam no fim.

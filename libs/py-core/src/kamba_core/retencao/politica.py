@@ -357,6 +357,18 @@ POLITICA: Final[tuple[Classe, ...]] = (
         fonte="services/onboarding-web/src/painel/idempotencia.ts (VALIDADE_DA_CHAVE_MS)",
     ),
     Classe(
+        "moradas_de_entrega",
+        APAGAR,
+        "delivery_addresses.expira_at (o prazo do KAM-395, posto pelo COM)",
+        # KAM-395: a morada cifrada, com o bairro, a referencia e o pin. O prazo ja vem
+        # na linha: curto na que nunca deu encomenda, o da entrega na usada. O *job* so
+        # soma uma hora, para nao correr contra quem ainda a esta a usar.
+        (_t("platform.delivery_addresses", ligada=True),),
+        prazo=Prazo(horas=1),
+        fonte="docs/tecnica/07 §14.3; packages/core-ts/src/identity/moradas.ts",
+        nota="proposta, a confirmar por parecer (KAM-104)",
+    ),
+    Classe(
         "lg_checkpoints",
         DELEGADO,
         "ultima escrita da thread",
@@ -619,6 +631,9 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # KAM-393 (revisao dos carrinhos guardados). Os fechados ficam para as
             # contagens (KAM-411 e KAM-412). Sem texto e sem telefone.
             _t("platform.saved_carts", pendencia=_RELACAO),
+            # KAM-475 (revisao dos avisos guardados). Vivem com o pedido de que avisam.
+            # Sem texto e sem telefone.
+            _t("platform.held_notices", pendencia=_RELACAO),
         ),
         fonte="docs/tecnica/08 §7.1 e §11 (PME: relacao + fiscal)",
     ),

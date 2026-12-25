@@ -275,6 +275,7 @@ class TestDowngradeDoContacto(unittest.TestCase):
                     "order.contact_view", "privacy.telefones_exportados", "breakglass.close",
                     "breakglass.action", "settings.update", "refund.decide", "bank_entry.settle",
                     "order.contact_number_view",
+                    "order.address_view",
                 }
             ]
             for accao in esperadas:

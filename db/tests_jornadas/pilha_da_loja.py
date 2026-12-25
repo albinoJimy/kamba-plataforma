@@ -305,4 +305,6 @@ class PilhaDaLoja(Pilha):
         # `kamba-<rotulo>-<acaso>.log`
         rotulos = {p.registo.stem.removeprefix("kamba-").rsplit("-", 1)[0]: str(p.registo) for p in self.processos}
         registos = {SERVICOS.get(rotulo, rotulo): registo for rotulo, registo in rotulos.items()}
-        return json.dumps({"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "servicos": nomes, "registos": registos})
+        self.chatwoot.hnd = (self.porta_do_hnd, self.LOJA.TENANT, self.segredo_do_bot)
+        return json.dumps({"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "servicos": nomes, "registos": registos,
+                           "chatwoot": self.chatwoot.base})

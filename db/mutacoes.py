@@ -423,15 +423,26 @@ CARRINHOS = "services/com/src/carrinhos"
 GUARDADO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/guardado.py"
 CLIENTES = "services/com/src/clientes"
 DADOS_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py"
+#: KAM-395: a morada de entrega, com o numero provisorio como as de cima.
+REV_MORADAS = _revisao_por_glob("*_moradas_de_entrega.py")
+MORADAS = "services/com/src/moradas"
+ENTREGA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/entrega.py"
 #: KAM-401: o numerario recebido. O numero da revisao e provisorio, como o da fila.
 REV_NUMERARIO = _revisao_por_glob("*_numerario_recebido.py")
 #: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
 REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
+#: KAM-416: em que ponto esta a venda. O numero da revisao tambem e provisorio.
+REV_ESTADO_DA_VENDA = _revisao_por_glob("*_estado_da_venda.py")
+ESTADO_DA_VENDA_NO_TLS = "services/agr/src/kamba_agr/tls/estado_da_venda.py"
+ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
+#: KAM-475: os avisos ao cliente que ficam por dar.
+GUARDADOS_NO_AGR = "services/agr/src/kamba_agr/eventos/guardados.py"
+CONSUMO_NO_AGR = "services/agr/src/kamba_agr/eventos/consumo.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -5657,7 +5668,9 @@ MUTACOES = [
     # Sem o `ON CONFLICT`, o turno repetido insere e emite outra vez:
     # `test_um_turno_repetido_nao_insere_nem_emite`.
     ('saida: o turno repetido emite outra vez', AG_SAIDA,
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "ON CONFLICT (tenant_id, chave) DO NOTHING RETURNING reply_id"',
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "RETURNING reply_id"',
      AGR_UNIT),
     # Sem o inicio do turno, a guarda do KAM-018 recusa todos os envios do bot
@@ -5671,7 +5684,9 @@ MUTACOES = [
     # Contra a base, o mesmo `ON CONFLICT` a menos parte o turno repetido com
     # `23505`: `test_o_turno_repetido_tres_vezes_continua_a_dar_uma`.
     ('saida: a base recebe o turno repetido', AG_SAIDA,
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "ON CONFLICT (tenant_id, chave) DO NOTHING RETURNING reply_id"',
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "RETURNING reply_id"',
      "tests_agr"),
     # A resposta do painel sai pelo WhatsApp:
@@ -5922,8 +5937,8 @@ MUTACOES = [
     # (achado 4); o ensaio que a mata chama o `create_order` com um botao que
     # nao cita o carrinho do estado.
     ('grafo: a apresentacao volta a sair so pelo compose', AG_VEN_ENVIO,
-     "            com_apresentacao(deps, estado, texto),",
-     "            texto,",
+     "        final = com_apresentacao(deps, estado, texto)",
+     "        final = texto",
      AGR_UNIT),
     # As arestas da linha 34 e o ramo `degraded` da 37 passam ao lado do
     # `compose`, pelo que uma conversa que comece por um texto estatico nunca
@@ -6260,9 +6275,10 @@ MUTACOES = [
     # `test_uma_base_lenta_nao_para_os_outros_turnos`.
     ('saida: o enfileirar volta a correr na event loop', AG_SAIDA,
      '        reply_id = await asyncio.to_thread(\n'
-     '            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista)\n'
+     '            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista),\n'
+     '            pede_localizacao,\n'
      '        )',
-     '        reply_id = self._gravar(estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista))',
+     '        reply_id = self._gravar(estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista), pede_localizacao)',
      AGR_UNIT),
     ('grafos: o resolve volta a correr na event loop', AG_GRAFOS,
      '        resolucao = await asyncio.to_thread(self._registo.resolve, invocacao)',
@@ -9504,6 +9520,43 @@ MUTACOES = [
      "    if not cobranca.numerario_com_prazo:\n        return texto\n",
      "    if cobranca.numerario_com_prazo is not None:\n        return texto\n",
      AGR_UNIT),
+    # ------------------------------ KAM-416 (em que ponto esta a venda)
+    #
+    # `test_com_um_humano_le_se_humano_e_a_devolucao_repoe_o_passo`.
+    ("estado da venda: um humano na conversa nao se ve", REV_ESTADO_DA_VENDA,
+     "c.mode IN ('dono', 'humano') OR EXISTS", "c.mode IN ('dono') OR EXISTS", "tests_agr"),
+    # `test_o_cliente_disse_que_pagou`.
+    ("estado da venda: a declaracao de pagamento nao se ve", REV_ESTADO_DA_VENDA,
+     "AND p.estado = 'pendente_confirmacao')", "AND p.estado = 'confirmada')", "tests_agr"),
+    # `test_o_numero_do_pedido_serve_e_o_de_outro_contacto_nao_escreve`.
+    ("estado da venda: a encomenda de outro contacto entra", ESTADO_DA_VENDA_NO_TLS,
+     '"AND o.contact_id = c.contact_id AND %s IN (o.id::text, o.numero_publico) "',
+     '"AND %s IN (o.id::text, o.numero_publico) "', "tests_agr"),
+    # `test_depois_da_encomenda_so_um_artigo_comeca_outra_venda`.
+    ("estado da venda: quero pagar apaga a encomenda", ESTADO_DA_VENDA_NO_AGR,
+     "so_a_partir_de=_SEM_ENCOMENDA if passo == PESQUISA_DE_PRODUTOS else None)",
+     "so_a_partir_de=None)", AGR_UNIT),
+    # `test_uma_ligacao_lenta_ja_nao_escreve`.
+    ("estado da venda: uma ligacao lenta escreve depois do turno seguinte", ESTADO_DA_VENDA_NO_TLS,
+     "            if time.monotonic() > limite:\n                raise TimeoutError\n", "", AGR_UNIT),
+    # `test_uma_saudacao_nao_apaga_a_encomenda_e_uma_pesquisa_comeca_outra_venda`.
+    ("estado da venda: uma saudacao apaga a encomenda", ESTADO_DA_VENDA_NO_TLS,
+     "lista = None if partida is None else", "lista = None if partida else", "tests_agr"),
+    # `test_uma_linha_presa_nao_prende_o_turno_nem_se_escreve_depois`.
+    ("estado da venda: a escrita atrasada chega depois", ESTADO_DA_VENDA_NO_TLS,
+     "        cursor.execute(PRAZO_NA_BASE)\n", "", "tests_agr"),
+    # `test_a_base_em_baixo_ou_um_erro_nosso_nao_falham_o_turno`.
+    ("estado da venda: uma falha da base falha o turno", ESTADO_DA_VENDA_NO_TLS,
+     "        except Exception as erro:  # noqa: BLE001 — ver a docstring do modulo\n",
+     "        except TimeoutError as erro:\n", AGR_UNIT),
+    # `test_recebe_o_estado_final_com_a_tranca_tomada`.
+    ("estado da venda: o turno nao entrega o estado", AG_TURNO,
+     "                            await self._ao_acabar(base, fim)\n",
+     "                            await self._ao_acabar(base, estado)\n", AGR_UNIT),
+    # Os do prazo do carrinho, em `test_estado_da_venda.py`.
+    ("estado da venda: um carrinho vencido volta ao inicio", ESTADO_DA_VENDA_NO_AGR,
+     "    if CARRINHO_VAZIO in avisos and CARRINHO_VENCIDO not in avisos:\n",
+     "    if CARRINHO_VAZIO in avisos:\n", AGR_UNIT),
     # ------------------------------ KAM-398 (revisao final, prazo e pedido refeito)
     #
     # `test_de_trinta_minutos_a_setenta_e_duas_horas_ou_nulo`.
@@ -9585,6 +9638,63 @@ MUTACOES = [
      "        or encomenda.estado != EXPIRADA\n",
      "",
      AGR_UNIT),
+    # ------------------------------ KAM-475 (avisos ao cliente por dar)
+    #
+    # `test_nenhum_aviso_sai_fora_do_bot_e_cada_um_fica_guardado`: o defeito que o ticket fecha.
+    ("avisos guardados: fora do bot o aviso da se por entregue", CONSUMO_NO_AGR,
+     "                guardados.guardar(\n                    _bd,",
+     "                (lambda *_a, **_k: None)(\n                    _bd,",
+     AGR_UNIT),
+    # `test_o_que_ja_nao_e_verdade_cala_se_com_o_motivo`.
+    ("avisos guardados: na volta nao se rele o pedido", GUARDADOS_NO_AGR,
+     "    if encomenda is not None and estados is not None and encomenda.estado not in estados:\n",
+     "    if encomenda is None and estados is not None and encomenda.estado not in estados:\n",
+     AGR_UNIT),
+    # `test_pago_a_preparar_e_pronto_dao_uma_mensagem_so_a_de_pronto`.
+    ("avisos guardados: um pedido da uma mensagem por passo", GUARDADOS_NO_AGR,
+     "            escolhidos.add(da_referencia)\n",
+     "",
+     AGR_UNIT),
+    # `test_um_pedido_que_nao_se_le_nao_prende_os_outros`.
+    ("avisos guardados: um pedido por ler prende os outros", CONSUMO_NO_AGR,
+     "            if plano.erro is not None and plano.vazio and not ultima:\n",
+     "            if plano.erro is not None and not ultima:\n",
+     AGR_UNIT),
+    # `test_em_bot_com_a_janela_fechada_tambem_se_ve_no_painel`.
+    ("avisos guardados: o pago apaga o pronto por avisar", GUARDADOS_NO_AGR,
+     "    if tipo != TIPO_DA_PREPARACAO:\n        ficam.append(TIPO_DA_PREPARACAO)\n",
+     "",
+     AGR_UNIT),
+    # `test_um_evento_da_volta_atrasado_ve_a_conversa_de_agora`.
+    ("avisos guardados: a volta escreve por cima do colega", CONSUMO_NO_AGR,
+     "        if com_colega:\n            return guardados.planear_nota(",
+     "        if com_colega and envelope.payload.get(\"modo\") != \"bot\":\n            return guardados.planear_nota(",
+     AGR_UNIT),
+    # `test_a_resposta_a_mensagem_do_cliente_sai_primeiro`.
+    ("avisos guardados: o aviso passa a frente da resposta", CONSUMO_NO_AGR,
+     "        if (por_responder or conversa.resposta_por_entregar) and ",
+     "        if False and ",
+     AGR_UNIT),
+    # `test_a_nota_da_referencia_nao_leva_os_numeros`.
+    ("avisos guardados: a nota leva a referencia", GUARDADOS_NO_AGR,
+     "    if handlers.e_de_referencia(aviso.tipo):\n",
+     "    if aviso.tipo == \"nunca\":\n",
+     AGR_UNIT),
+    # `test_sem_conversa_aberta_com_um_colega_a_nota_nao_conta`.
+    ("avisos guardados: conta a nota que nao saiu", CONSUMO_NO_AGR,
+     "                if saiu:\n",
+     "                if saiu is not None:\n",
+     AGR_UNIT),
+    # `calado porque um colega entrou entretanto, volta a guardado` (resposta.bd.test.ts).
+    ("avisos guardados: o que o guarda do envio cala perde-se", "packages/core-ts/src/resposta/efeito.ts",
+     "      await ficarPorDar(bd, tenantId, resposta, texto.motivo);\n",
+     "",
+     "tests_outbound"),
+    # `test_o_cliente_por_avisar_ve_se_no_painel_ate_o_aviso_deixar_de_fazer_falta`.
+    ("avisos guardados: o painel nao mostra o guardado", "services/com/src/orders/consultas.ts",
+     "AND (h.estado = 'guardado'\n",
+     "AND (h.estado = 'nunca'\n",
+     "tests_entrada"),
     # ------------------------------ KAM-433 (segunda pessoa)
     #
     # `test_quem_nao_esta_registado_ou_nao_pode_e_um_cliente`: a desactivada volta a contar.
@@ -9899,6 +10009,78 @@ MUTACOES = [
      "return numero === undefined ? null : mascarar(numero);",
      "return numero ?? null;",
      "tests_entrada"),
+    # ------------------------------ KAM-395 (morada de entrega)
+    #
+    # Duas por usar do mesmo cliente: o pin nao saberia a qual se juntar.
+    ("morada: um contacto fica com duas por usar", REV_MORADAS,
+     "CREATE UNIQUE INDEX delivery_addresses_por_usar_uq",
+     "CREATE INDEX delivery_addresses_por_usar_uq",
+     "tests"),
+    # `test_validacao_sem_morada_que_sirva_nao_ha_encomenda`.
+    ("morada: a encomenda nasce sem ela", "services/com/src/orders/create_order.ts",
+     'if (moradaId === undefined) return !(exigida && entregaModo === "entrega");',
+     "if (moradaId === undefined) return true;",
+     "tests_entrada"),
+    # O mesmo ensaio, com a de outra zona e a de outro contacto.
+    ("morada: serve a de outra pessoa", f"{MORADAS}/encomenda.ts",
+     "AND m.contact_id = $3 AND m.zona_id = $4",
+     "AND ($3::uuid IS NOT NULL OR $4::uuid IS NOT NULL)",
+     "tests_entrada"),
+    # `test_timeout_uma_morada_vencida_nao_serve_e_pede_se_outra`.
+    ("morada: uma vencida ainda serve", f"{MORADAS}/encomenda.ts",
+     "AND m.order_id IS NULL AND m.expira_at > now() AND",
+     "AND m.order_id IS NULL AND",
+     "tests_entrada"),
+    # `test_caminho_feliz_a_encomenda_leva_a_morada_cifrada_e_o_dono_le_a`.
+    ("morada: nao fica presa a encomenda", "services/com/src/orders/create_order.ts",
+     "    if (!(await ligarMorada(e, pedida, estado.orderId))) {",
+     "    if (pedida.moradaId === \"\") {",
+     "tests_entrada"),
+    # `test_concorrente_a_morada_larga_se_com_a_encomenda_a_nascer`: nascia sem saber para onde vai.
+    ("morada: larga-se a meio e a encomenda fica", "services/com/src/orders/create_order.ts",
+     "    if (!(await ligarMorada(e, pedida, estado.orderId))) {",
+     "    if ((await ligarMorada(e, pedida, estado.orderId)) === null) {",
+     "tests_entrada"),
+    # `test_concorrente_confirmar_e_escrever_mais_nao_esperam_um_pelo_outro`.
+    ("morada: tranca-se antes do contacto", f"{MORADAS}/encomenda.ts",
+     "FROM platform.delivery_addresses m, platform.delivery_zones z\n   WHERE ${PRONTA}",
+     "FROM platform.delivery_addresses m, platform.delivery_zones z\n   WHERE ${PRONTA} FOR UPDATE OF m",
+     "tests_entrada"),
+    # `test_validacao_sem_o_bairro_que_a_zona_pede_nao_nasce`.
+    ("morada: nasce sem o bairro que a zona pede", f"{MORADAS}/encomenda.ts",
+     "\n     AND (m.tem_bairro OR cardinality(z.bairros) <= 1)",
+     "",
+     "tests_entrada"),
+    ("morada: o Assistente le-a em claro", f"{MORADAS}/moradas.ts",
+     'if (actor.kind !== "dono" || !eUuid(orderId))',
+     "if (!eUuid(orderId))",
+     "tests_entrada"),
+    # `test_validacao_um_bairro_de_outra_zona_diz_qual_e`: cobrava a taxa errada.
+    ("morada: o bairro de outra zona passa calado", f"{MORADAS}/moradas.ts",
+     'if (lido.resultado === "uma" && lido.zona.id !== zona.id) {',
+     'if (lido.resultado === "uma" && lido.zona.id === "") {',
+     "tests_entrada"),
+    # `test_da_modalidade_a_encomenda`: o que o cliente escreveu ia a janela do modelo.
+    ("morada: o texto dela fica na janela", ENTREGA_NO_AGR,
+     '        **({"messages": _mascarar(consumidas)} if consumidas else {}),',
+     "",
+     AGR_UNIT),
+    # `test_fora_das_zonas` e `test_uma_so_zona_e_o_cliente_diz_que_e_noutro_sitio`.
+    ("morada: fora das zonas nao se diz", ENTREGA_NO_AGR,
+     "    if zona is None:\n        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)",
+     "    if zona is None:\n        return _sem_zona(recusou=True), ()",
+     AGR_UNIT),
+    # `test_o_pin_e_o_texto_a_seguir_sao_a_mesma_morada`, com o pin primeiro.
+    ("morada: o texto depois do pin perde-se", ENTREGA_NO_AGR,
+     '    if escolha.get("modo") == tls.LEVANTAMENTO or (falta == MODALIDADE and not logo_a_seguir):',
+     '    if escolha.get("modo") == tls.LEVANTAMENTO or falta is None or (falta == MODALIDADE and not logo_a_seguir):',
+     AGR_UNIT),
+    # `test_tocar_num_ponto_antigo_muda_para_levantamento`: o resumo voltava igual, com a taxa.
+    ("morada: tocar num ponto nao muda para levantamento",
+     "services/agr/src/kamba_agr/verticais/vendedor/linhas.py",
+     '    if deps.entrega and escolha_de(estado).get("modo") == ENTREGA:',
+     '    if deps.entrega and escolha_de(estado).get("modo") == "":',
+     AGR_UNIT),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
@@ -11326,12 +11508,18 @@ MODULOS_DO_AGR_UNIT = (
     "test_consulta_da_encomenda",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
     "test_carrinho_guardado",
+    # KAM-395: idem, para as mutacoes `morada:` do AGR.
+    "test_entrega_ao_domicilio",
     # KAM-398: idem, para as mutacoes `revisao:` e `refazer:`.
     "test_revisao_da_encomenda",
+    # KAM-416: idem, para as mutacoes `estado da venda:` do AGR.
+    "test_estado_da_venda",
     # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
     "test_ponto_de_levantamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",
+    # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
+    "test_avisos_guardados",
 )
 
 

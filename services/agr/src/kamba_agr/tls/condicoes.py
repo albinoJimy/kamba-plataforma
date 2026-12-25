@@ -71,11 +71,16 @@ def linhas_do_prazo(prazos: Any) -> tuple[str, ...]:
 
 
 def linhas_dos_valores(corpo: Mapping[str, Any]) -> tuple[str, ...]:
-    """O subtotal e a taxa, so quando ha taxa: sem ela o subtotal e o total."""
+    """O subtotal e a taxa, so quando ha entrega: sem ela o subtotal e o total.
+
+    Uma zona de graca diz-se na mesma (KAM-395): o cliente ve para onde vai e que nao paga por isso.
+    """
     subtotal, taxa = corpo.get("subtotal_minor"), corpo.get("entrega_minor")
-    if not all(isinstance(v, str) and v.isascii() and v.isdigit() for v in (subtotal, taxa)) or not int(taxa):  # type: ignore[arg-type]
-        return ()
     zona = corpo.get("entrega_zona")
+    if not all(isinstance(v, str) and v.isascii() and v.isdigit() for v in (subtotal, taxa)) or not (
+        int(taxa) or isinstance(zona, Mapping)  # type: ignore[arg-type]
+    ):
+        return ()
     nome = " ".join(str(zona.get("nome") or "").split()) if isinstance(zona, Mapping) else ""
     onde = f" ({nome})" if nome else ""
     return (f"Subtotal: {kz_display(int(subtotal))}", f"Taxa de entrega{onde}: {kz_display(int(taxa))}")  # type: ignore[arg-type]

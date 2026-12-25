@@ -41,6 +41,7 @@ import {
   ESTADOS_DA_ENCOMENDA,
   type ContactoDaEncomenda,
   type DadosDoCliente,
+  type MoradaDaEncomenda,
   type NumeroDeixado,
   type Encomenda,
   type Oferta,
@@ -364,6 +365,29 @@ function parteDosDados(dados: DadosDoCliente | null | undefined, orderId: string
   return `<div class="cartao">${linhas.length === 0 ? "<p>O cliente ainda não deu o nome nem outros dados.</p>" : linhas.join("\n")}</div>`;
 }
 
+/** A morada, ou o botão que a pede (KAM-395): como o contacto, nunca vem por omissão. */
+function parteDaMorada(e: Encomenda, morada: MoradaDaEncomenda | null): string {
+  if (e.entrega === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) return "";
+  if (morada === null) {
+    return `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/morada" class="cartao">
+<p>Vai preparar a entrega? A consulta da morada fica registada.</p><button type="submit">Ver a morada de entrega</button></form>`;
+  }
+  const { bairro, referencia, pin } = morada;
+  const linhas = [
+    bairro === null ? "" : `<p>Bairro: ${escapar(bairro)}</p>`,
+    referencia === null ? "" : `<p>Referência: ${escapar(referencia)}</p>`,
+    // Os números vão escritos e a ligação é do sistema: nada sai do painel sem o dono tocar.
+    pin === null
+      ? ""
+      : `<p>Localização: <a href="geo:${pin.latitude},${pin.longitude}">${pin.latitude}, ${pin.longitude}</a></p>`,
+  ].join("");
+  return `<div class="cartao" data-morada><p>Entrega em ${escapar(e.entrega.zona)}</p>${linhas}</div>`;
+}
+
+/** O cliente ainda não sabe o que mudou nesta encomenda (KAM-475). */
+export const AVISO_POR_DAR =
+  '<p class="aviso"><strong>Cliente por avisar.</strong> O que mudou nesta encomenda ainda não lhe foi dito. Se for urgente, fale com ele.</p>';
+
 /**
  * Uma encomenda. **O contacto não vem por omissão** (KAM-206): nos estados em
  * que o dono age, a página tem o botão que o pede, e só a resposta a esse pedido
@@ -373,9 +397,17 @@ export function paginaDaEncomenda(
   nonce: string,
   e: Encomenda,
   contacto: ContactoDaEncomenda | null = null,
+  morada: MoradaDaEncomenda | null = null,
 ): string {
+  // A taxa já está no total: mostra-se em separado para o dono não a tomar por venda (KAM-395).
+  const valores =
+    e.entrega === undefined
+      ? `<p>Valor: ${escapar(kz(e.totalMinor))}</p>`
+      : `<p>Artigos: ${escapar(kz(e.totalMinor - e.entrega.taxaMinor))}</p>
+<p>Entrega em ${escapar(e.entrega.zona)}: ${escapar(kz(e.entrega.taxaMinor))}</p>
+<p>Total: ${escapar(kz(e.totalMinor))}</p>`;
   const dados = `<div class="cartao"><p>Estado: ${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</p>
-<p>Valor: ${escapar(kz(e.totalMinor))}</p><p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${
+${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
     e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
   }</div>`;
   let parteDoContacto = "";
@@ -390,7 +422,7 @@ export function paginaDaEncomenda(
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
   }
-  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDoContacto}`);
+  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDaMorada(e, morada)}${parteDoContacto}`);
 }
 
 /** A página das definições da loja (KAM-425). O corpo e o guião vêm do `./definicoes.ts`. */
