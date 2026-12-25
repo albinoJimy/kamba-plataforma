@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.234"
+versao_dicionario: "1.235"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -16247,6 +16247,21 @@ entradas:
       - "em_entrega"
       - "entrega_falhada"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.76"
+    conceito: "O contacto antes de paga"
+    canonico: "OrderView.contactoAntesDePaga; na linha do SQL_VISTA, contacto_antes_de_paga"
+    literais:
+      - "OrderView.contactoAntesDePaga"
+      - "SQL_VISTA"
+      - "contacto_antes_de_paga"
+    nomes:
+      - "OrderView.contactoAntesDePaga"
+      - "SQL_VISTA"
+      - "contacto_antes_de_paga"
+    nomes_nota:
+      - "numerario_entrega"
+      - "aguarda_pagamento"
     variantes_literais: []
   - seccao: "3.76"
     conceito: "A máscara do telefone"
