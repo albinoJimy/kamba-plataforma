@@ -1227,6 +1227,13 @@ encomenda criada não se propõe outra. Só com a flag da jornada, que é quem g
 pode ser o tamanho; as verticais Serviços e Dono continuam a ler só a última
 mensagem do lote, e um carrinho leva um artigo: «2 camisas e 3 calças» pergunta.
 
+**Uma mensagem sem texto não repete a frase anterior (KAM-481).** Só uma `text` traz `message_id`, e por isso uma imagem, um
+documento ou uma localização do cliente entravam com a janela vazia: os nós liam nela a última frase escrita e cumpriam-na outra
+vez. Uma imagem com «quero comprar uma camisa azul» no carrinho juntava outra camisa. Agora o `turno.py` diz ao grafo que não há
+nada que ler (`input_kind` `sem_texto`), e ele pede que se escreva. Com uma encomenda por pagar, a imagem pode ser o comprovativo:
+o texto diz para escrever «já paguei». Uma reacção ou um autocolante não têm resposta, e contam-se em
+`agr_turns_total{outcome="ignorado"}` (`tecnica/01` §5.4). Num lote com uma mensagem escrita, decide a escrita. Vale nas três verticais.
+
 **Uma queda curta do COM ou do IDX não entrega o cliente a uma pessoa (KAM-459).** Se o `propose_cart` ou a
 pesquisa do `cart_build` der `UPSTREAM_*` também na repetição, o cliente lê que o sistema não respondeu e que
 pode escrever daqui a pouco, com o botão para falar com um colega; a conversa fica em `bot`. O que decide é o
@@ -2744,3 +2751,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.52 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |
 | 1.53 | 2026-12-24 | KAM-416 | §7-F: em que ponto está a venda, guardado no fim de cada turno e lido por uma função, atrás de flag desligada |
 | 1.54 | 2026-12-24 | KAM-388 | §7-F: os botões do artigo escolhido e a ficha do produto, atrás de flag desligada |
+| 1.55 | 2026-12-25 | KAM-481 | §7-F: uma mensagem do cliente sem texto pede que se escreva, em vez de repetir a frase do turno anterior |

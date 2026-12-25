@@ -5594,6 +5594,22 @@ MUTACOES = [
      '                    resto, janela, textos =',
      '                    resto, janela, textos =',
      AGR_UNIT),
+    # Uma imagem volta a correr sobre a frase do turno anterior, e soma outra vez no carrinho:
+    # `test_pede_se_por_escrito_e_o_carrinho_fica_como_estava` (KAM-481).
+    ('agr: uma mensagem sem texto volta a repetir a frase anterior', AG_TURNO,
+     '                            estado["input_kind"] = ENTRADA_SEM_TEXTO\n',
+     '                            pass\n',
+     AGR_UNIT),
+    # `test_uma_reaccao_e_um_autocolante_contam_se_e_nao_se_respondem`.
+    ('agr: um autocolante passa a ter resposta', AG_TURNO,
+     'TIPOS_IGNORADOS = ("reaction", "sticker")',
+     'TIPOS_IGNORADOS = ("reaction",)',
+     AGR_UNIT),
+    # `test_um_texto_no_mesmo_lote_decide_ele`.
+    ('agr: a imagem que vem antes do texto volta a decidir o turno', AG_TURNO,
+     '                        base = por_responder[0]',
+     '                        base = resto[0]',
+     AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
     ('orc: a libertacao perde o prazo', AG_TURNO,
