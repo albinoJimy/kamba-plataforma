@@ -9494,9 +9494,9 @@ MUTACOES = [
      "ELSIF v_mesma_parte AND false THEN",
      "tests_pagamentos"),
     # O dono escreve um zero a mais, duas vezes.
-    ("incompletos: acima do dobro paga", REV_INCOMPLETOS,
-     "AND v_recebido + p_valor_declarado_minor <= 2 * v_charge.amount_minor);",
-     "AND v_recebido + p_valor_declarado_minor > 0);",
+    ("incompletos: acima do dobro le-se como um engano", REV_INCOMPLETOS,
+     "AND v_recebido + p_valor_declarado_minor > 2 * v_charge.amount_minor\n",
+     "AND v_recebido + p_valor_declarado_minor > 200 * v_charge.amount_minor\n",
      "tests_pagamentos"),
     # M-5: acima do limiar, um so conclui.
     ("incompletos: um so conclui acima do limiar", REV_INCOMPLETOS,
@@ -11585,6 +11585,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_preparacao_da_encomenda",
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_guardados",
+    # KAM-403: a recusa, a parte e o aviso ao cliente.
+    "test_pagamentos_incompletos",
 )
 
 

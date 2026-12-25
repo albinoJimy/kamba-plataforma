@@ -344,6 +344,9 @@ class TestARecusa(ComIncompletos):
             (self.tenant, cobranca, self.dono),
         )
         self.assertEqual(self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)[1], "exige_segunda")
+        # E a ronda nova conclui-se: por concluir, prendia a descida da 0117 nas outras baterias.
+        self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[:2], ("paga", "confirma"))
+        self.confirmar(self.cursor, self.tenant)
 
 
 class TestOSilencio(ComIncompletos):
