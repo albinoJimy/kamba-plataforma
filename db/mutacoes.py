@@ -441,6 +441,7 @@ ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_d
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
+REV_RETIDOS = "db/migrations/versions/0129_pagamentos_retidos.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-475: os avisos ao cliente que ficam por dar.
@@ -9822,6 +9823,31 @@ MUTACOES = [
      "  if (m.segundaPessoa === true) {\n",
      "  if (m.segundaPessoa === undefined) {\n",
      "tests_entrada"),
+    # `test_duas_pessoas_e_o_caminho_da_confirmacao_de_sempre`.
+    ("retidos: uma so pessoa liberta", REV_RETIDOS,
+     "AND d.decisao = 'liberta') < 2 THEN",
+     "AND d.decisao = 'liberta') < 1 THEN",
+     "tests_pagamentos"),
+    # `test_quem_ja_nao_confirma_na_loja_nao_paga_por_esta_via`.
+    ("retidos: paga quem ja saiu da loja", REV_RETIDOS,
+     "IF v_conf.ativo IS NOT TRUE\n",
+     "IF false\n",
+     "tests_pagamentos"),
+    # `test_falta_a_segunda_pessoa_e_a_dela_tambem_se_retem_e_liberta`.
+    ("retidos: libertar dispensa a segunda pessoa da loja", REV_RETIDOS,
+     "                THEN 'exige_segunda'\n",
+     "                THEN 'confirma'\n",
+     "tests_pagamentos"),
+    # `test_repetir_a_mesma_confirmacao_nao_recomeca_a_conta_nem_perde_a_aprovacao`.
+    ("retidos: repetir a confirmacao recomeca a conta", REV_RETIDOS,
+     "           ORDER BY m.charge_id, m.criado_at, m.id\n",
+     "           ORDER BY m.charge_id, m.criado_at DESC, m.id\n",
+     "tests_pagamentos"),
+    # `test_um_valor_errado_que_a_devolveu_nao_volta_a_lista_quando_expira`.
+    ("retidos: um valor devolvido a loja volta a lista", REV_RETIDOS,
+     "AND e.tipo_evento = 'cobranca_expirada' AND e.recebido_at > m.criado_at",
+     "AND e.tipo_evento = 'cobranca_expirada' AND e.ocorrido_at > m.criado_at",
+     "tests_pagamentos"),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
     # `test_so_se_da_um_passo_de_cada_vez_e_para_a_frente`.
