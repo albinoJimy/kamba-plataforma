@@ -110,8 +110,8 @@ class ScreeningPorLigar:
 #: `REGRA_CLASSIFICADOR*` de la; o ensaio compara-as.
 REGRAS_DO_CLASSIFICADOR: Final = (
     "classificador_indisponivel",
-    "classificador_desistiu",
     "classificador_parcial",
+    "classificador_desistiu",
     "classificador",
 )
 
