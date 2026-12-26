@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.267"
+versao_dicionario: "1.268"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -29890,6 +29890,8 @@ entradas:
     nomes_nota:
       - "localizacao"
       - "location_request_message"
+      - "localizacao_enviada"
+      - "localizacao_nao_enviada"
     variantes_literais: []
   - seccao: "3.111"
     conceito: "A escolha do cliente"

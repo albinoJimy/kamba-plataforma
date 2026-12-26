@@ -135,6 +135,8 @@ class No:
         if "q:moradas" in texto:
             presa = ENCOMENDA if self.encomenda and self.falha != "solta" else ""
             return [[m["zona"], "t" if m["referencia"] else "f", "t" if m["pin"] else "f", presa] for m in self.moradas]
+        if "q:botao" in texto:
+            return [["f", "sent"]] if self.falha == "botao" else [["t", "sent"], ["f", "sent"]]
         if "q:entrega" in texto:
             return [[ENCOMENDA, "entrega", str(self.encomenda["taxa"]), "750000", "ES1"]] if self.encomenda else []
         if "q:confirmar" in texto:
@@ -199,7 +201,8 @@ class TestMedicao(unittest.TestCase):
 
     def test_cada_defeito_reprova_e_as_zonas_desligam_se(self) -> None:
         for falha, passo in (
-            ("modalidade", "pergunta levantar ou receber"), ("fora", "fora das zonas"), ("pin", "a localizacao guarda-se"),
+            ("modalidade", "pergunta levantar ou receber"), ("fora", "fora das zonas"),
+            ("botao", "a pergunta em texto, e o botao a seguir"), ("pin", "a localizacao guarda-se"),
             ("outra_morada", "a rua junta-se ao pin"), ("conversa", "a rua nao fica na conversa"),
             ("registos", "a rua nao sai nos registos"), ("taxa", "uma encomenda de entrega com a taxa"),
             ("sem_marca", "a morada no resumo, so a marca"), ("alterar", "o Alterar tem a entrega"),

@@ -3050,3 +3050,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.75 | 2026-12-26 | KAM-387 | §7-F: sem resultados ou com tudo esgotado, o cliente recebe categorias ou alternativas, com o colega no fim; e a pesquisa pela referência |
 | 1.76 | 2026-12-26 | KAM-391 | §7-F: o ponto de levantamento que não tem o carrinho inteiro, e o que se oferece quando nenhum o tem |
 | 1.77 | 2026-12-26 | KAM-385 | §7-F: a pesquisa e a compra pelo código de barras, e a referência sem os hífenes, atrás de flag desligada |
+| 1.78 | 2026-12-26 | KAM-505 | §7-F: a pergunta da morada sai em texto, com o botão da localização à parte, e «não consigo ver a mensagem» não é uma morada |

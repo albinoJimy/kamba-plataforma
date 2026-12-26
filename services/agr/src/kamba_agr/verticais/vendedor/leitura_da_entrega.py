@@ -132,6 +132,11 @@ _PEDE_EM_CASA: Final = re.compile(r"^\W*(?:posso|podem?|podemos) (?:me )?(?:rece
 _OUTRA_CONVERSA: Final = re.compile(
     r"\b(?:preciso|ajud\w+|gostava|gostaria|queria|problema\w*|reclam\w+|fotos?|cor|cores|tamanhos?|desconto)\b"
 )
+#: «não consigo ver a mensagem», «estou no computador»: fala do ecra e nao de um sitio (KAM-505).
+_DO_ECRA: Final = re.compile(
+    r"\bnao (?:se )?(?:consigo|vejo|aparece\w*|abre|abriu|carreg\w+|da|deu|foi possivel)\b"
+    r"|\b(?:mensagem|botao|telemovel|computador|pc|portatil|whatsapp|erro)\b"
+)
 _SO_ALGARISMOS: Final = re.compile(r"^\W*\d+\W*$")
 
 #: O que se diz antes do nome de um sitio, e a cortesia depois dele.
@@ -265,7 +270,7 @@ def ler(texto: str) -> Dito:
         or diz_uma_posicao(frase_limpa(texto))
     ):
         return Dito(FORA)
-    if len(re.sub(r"\W", "", dito)) < 4:
+    if _DO_ECRA.search(dito) or len(re.sub(r"\W", "", dito)) < 4:
         return Dito(ESPERA)
     return Dito(FRACO, texto.strip())
 

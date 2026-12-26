@@ -7,7 +7,7 @@ seis minutos, a qualquer hora.
 2. o cliente compra: pergunta-se levantar ou receber, sem «Confirmar»;
 3. «Entrega ao domicílio»: a lista das zonas, com «Outra zona»;
 4. um sitio que a loja nao serve: diz-se, e oferece-se levantar ou um colega;
-5. a zona escolhida: diz-se a taxa e pede-se a morada;
+5. a zona escolhida: diz-se a taxa e pede-se a morada em texto, com o botao da localizacao noutra mensagem (KAM-505);
 6. a localizacao do WhatsApp e a rua escrita ficam na **mesma** morada, cifradas;
 7. a rua nao esta na conversa guardada do AGR nem nos registos;
 8. o resumo leva a marca da morada, que so o envio troca (KAM-398); «Alterar» muda para levantar, sem marca, e volta a
@@ -56,6 +56,14 @@ def da_escolha_a_morada(cliente, norte):
     r = tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
     exigir("a taxa, e pede a morada", kz(int(norte["precoMinor"])) in r["texto"] and "ponto de refer" in r["texto"] and
            not ids_de(r, "confirm:"), "nao disse a taxa, ou nao pediu a morada", reply_id=r["id"])
+    # O WhatsApp do computador nao mostra o botao: a pergunta tem de sair antes dele, e sozinha.
+    saidas = esperar(lambda: (lambda l: l if len(l) == 2 else None)(sql(
+        "/*q:botao*/ SELECT o.idempotency_key = a.chave, o.state FROM platform.agent_replies a "
+        "JOIN platform.outbound_messages o ON o.tenant_id = a.tenant_id "
+        "AND o.idempotency_key IN (a.chave, a.chave || ':localizacao') "
+        "WHERE a.reply_id = '%s' ORDER BY o.created_at;" % r["id"])), 30) or []
+    exigir("a pergunta em texto, e o botao a seguir", [l[0] for l in saidas] == ["t", "f"],
+           "nao sairam as duas mensagens, por esta ordem", reply_id=r["id"], estados=[l[1] for l in saidas])
     r = dizer(cliente, "a localizacao", {"type": "location", "location": PIN})
     exigir("a localizacao guarda-se", [m[2] for m in moradas(cliente)] == ["t"] and len(ids_de(r, "confirm:")) == 1,
            "nao guardou o pin, ou o carrinho nao voltou", reply_id=r["id"], moradas=len(moradas(cliente)))

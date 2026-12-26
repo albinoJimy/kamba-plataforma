@@ -95,6 +95,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-500](tickets/KAM-500.md) | Um produto novo que o classificador não conseguiu ler fica por ler, e não recusado para sempre | fix | M | P1 | KAM-499 |
 | [KAM-491](tickets/KAM-491.md) | O número de um pedido novo deixa de poder ser lido como parte de um cartão | fix | S | P1 | — |
 | [KAM-501](tickets/KAM-501.md) | Encomendas simultâneas dos mesmos artigos deixam de se bloquear umas às outras | fix | S | P1 | KAM-279 |
+| [KAM-505](tickets/KAM-505.md) | Quem compra pelo WhatsApp do computador vê a pergunta da morada e acaba a compra só a escrever | fix | S | P1 | KAM-395 |
 
 ---
 
