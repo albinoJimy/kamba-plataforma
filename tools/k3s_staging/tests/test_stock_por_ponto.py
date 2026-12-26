@@ -83,13 +83,13 @@ class No:
         if rota.endswith("split-stock"):
             if self.defeito == "nao junta" and not corpo["pontos"]:
                 return {"desfecho": "outra_versao", "artigo": self.artigo()}
-            presas = self.reservada
-            self.partes = {}
-            for p in corpo["pontos"]:
-                self.partes[p["id"]] = [p["quantidade"], min(presas, p["quantidade"])]
-                presas -= self.partes[p["id"]][1]
+            presas = {i: r for i, (_, r) in self.partes.items()}
+            self.partes = {p["id"]: [p["quantidade"], presas.get(p["id"], 0)] for p in corpo["pontos"]}
+            if self.partes and not presas:  # como a base: as que nao tinham ponto vao para onde ha mais
+                max(self.partes.values())[1] = self.reservada
+            self.total = sum(q for q, _ in self.partes.values()) or self.total
             self.versao += 1
-            if self.defeito == "outro total" and corpo["pontos"]:
+            if self.defeito == "outro total" and presas and corpo["pontos"]:
                 self.total += 1
             return {"desfecho": "gravada", "artigo": self.artigo()}
         return {"pontos": [dict(p) for p in self.pontos.values()], "artigo": self.artigo()}

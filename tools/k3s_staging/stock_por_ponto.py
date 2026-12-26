@@ -92,8 +92,10 @@ def declarar_e_repartir(loja):
     livres = (antes["quantidade"] or 0) - antes["reservada"]
     exigir("ha stock para repartir", livres >= 3 and not antes["pontos"], "o artigo ja esta repartido, ou tem menos de tres",
            livres=livres)
-    # As reservas das encomendas de ensaio de antes sao todas da loja de sempre.
-    depois = repartir((aqui["id"], antes["reservada"] + 1), (la["id"], livres - 1))
+    # As reservas das encomendas de ensaio de antes ganham ponto na primeira vez, com espaco para todas: so depois se sabe
+    # com quanto fica cada um para sobrar uma unidade na loja de sempre.
+    presas = {n["id"]: n["reservada"] for n in repartir((aqui["id"], antes["quantidade"]), (la["id"], antes["reservada"]))["pontos"]}
+    depois = repartir((aqui["id"], presas[aqui["id"]] + 1), (la["id"], presas[la["id"]] + livres - 1))
     exigir("o total e a soma", (depois["quantidade"], depois["reservada"]) == (antes["quantidade"], antes["reservada"]) and
            {n["id"]: n["quantidade"] - n["reservada"] for n in depois["pontos"]} == {aqui["id"]: 1, la["id"]: livres - 1},
            "o total mudou, ou os pontos nao tem o que se disse", quantidade=depois["quantidade"],
