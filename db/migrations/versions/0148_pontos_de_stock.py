@@ -150,8 +150,11 @@ def _pontos() -> None:
             NEW.versao := OLD.versao + 1;
             NEW.atualizado_at := now();
             IF OLD.activo AND NOT NEW.activo AND EXISTS (
+              -- Um artigo arquivado ja nao se vende nem se reparte, e prendia o ponto para sempre.
               SELECT 1 FROM platform.stock_levels n
+                JOIN platform.offer_terms o ON o.tenant_id = n.tenant_id AND o.sku = n.sku
                WHERE n.tenant_id = NEW.tenant_id AND n.ponto_id = NEW.id AND n.quantidade > 0
+                 AND o.deleted_at IS NULL AND o.estado <> 'arquivado'
             ) THEN
               RAISE EXCEPTION 'stock_points: o ponto ainda tem stock'
                 USING ERRCODE = 'check_violation', CONSTRAINT = 'stock_points_com_stock';
@@ -363,6 +366,15 @@ def _repartir() -> None:
               USING ERRCODE = 'check_violation', CONSTRAINT = 'stock_levels_ponto_activo';
           END IF;
 
+          -- Sem isto a soma so falhava no fim da transaccao, e o dono nao sabia porque.
+          IF (SELECT coalesce(sum(r.qty), 0) FROM platform.stock_reservations r
+               WHERE r.tenant_id = v_tenant AND r.sku = p_sku AND r.estado = 'ativa')
+             IS DISTINCT FROM (SELECT o.stock_reservada FROM platform.offer_terms o
+                                WHERE o.tenant_id = v_tenant AND o.sku = p_sku)::numeric THEN
+            RAISE EXCEPTION 'stock_repartir: o reservado do artigo nao e o das encomendas dele'
+              USING ERRCODE = 'check_violation', CONSTRAINT = 'stock_levels_reservas_divergem';
+          END IF;
+
           UPDATE platform.stock_levels SET quantidade = 0, atualizado_at = clock_timestamp()
            WHERE tenant_id = v_tenant AND sku = p_sku AND ponto_id <> ALL (p_pontos) AND quantidade > 0;
           INSERT INTO platform.stock_levels (tenant_id, sku, ponto_id, quantidade)
@@ -372,7 +384,9 @@ def _repartir() -> None:
             DO UPDATE SET quantidade = EXCLUDED.quantidade, atualizado_at = clock_timestamp();
 
           -- As que se reservaram antes de haver pontos. Uma que se levanta num ponto com stock proprio
-          -- so pode sair dele.
+          -- so pode sair dele. As outras, das maiores para as menores, vao para o ponto onde sobra menos.
+          -- shortcut: nao se tentam todas as combinacoes nem se parte uma reserva; reve-se se um dono
+          -- ouvir `encomenda_por_caber` com unidades que chegavam.
           FOR v_reserva IN
             SELECT r.id, r.qty, p.id AS so_deste
               FROM platform.stock_reservations r
@@ -389,7 +403,7 @@ def _repartir() -> None:
                       WHERE m.tenant_id = v_tenant AND m.sku = p_sku
                         AND m.quantidade - m.reservada >= v_reserva.qty
                         AND (v_reserva.so_deste IS NULL OR m.ponto_id = v_reserva.so_deste)
-                      ORDER BY m.quantidade - m.reservada DESC, m.ponto_id
+                      ORDER BY m.quantidade - m.reservada, m.ponto_id
                       LIMIT 1)
             RETURNING n.ponto_id INTO v_ponto;
             IF NOT FOUND THEN

@@ -519,6 +519,12 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.nenhum_com_tudo"
 
+  - id: vendedor_nenhum_ponto_com_o_artigo
+    texto: "Nenhum ponto de levantamento tem agora este artigo nessa quantidade. Pode mudar o carrinho ou falar com um colega da loja."
+    accao_seguinte: "mudar o carrinho ou falar com um colega, na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.nenhum_com_o_artigo"
+
   - id: vendedor_sem_pontos
     texto: "A loja ainda não indicou onde se levantam os pedidos, e por isso não consigo registar o seu por aqui. Prefere falar com um colega da loja?"
     accao_seguinte: "falar com um colega, no botão da mesma mensagem"

@@ -60,7 +60,7 @@ export interface Reparticao {
 }
 
 export interface DesfechoDaReparticao {
-  readonly desfecho: "gravada" | "mudou" | "abaixo_do_reservado" | "encomenda_por_caber" | "ponto_desligado";
+  readonly desfecho: "gravada" | "mudou" | "abaixo_do_reservado" | "encomenda_por_caber" | "reservas_por_acertar" | "ponto_desligado";
   readonly artigo?: ArtigoPorPontos;
 }
 
@@ -169,7 +169,8 @@ const TEXTOS_DO_ARTIGO: Readonly<Record<string, string>> = {
   corpo: "Não foi possível ler o que escreveu. Recarregue a página.",
   quantidade: "Escreva a quantidade em todos os pontos, só com algarismos e até 1 000 000. Se num deles não há, escreva 0.",
   abaixo_do_reservado: "Há encomendas por pagar à espera de unidades de um destes pontos. A quantidade não pode ficar abaixo das reservadas.",
-  encomenda_por_caber: "Há uma encomenda por pagar que não cabe em nenhum ponto, ou naquele onde o cliente a vai levantar. Ponha lá as unidades dela.",
+  encomenda_por_caber: "Há uma encomenda por pagar que não cabe em nenhum ponto, ou naquele onde o cliente a vai levantar. Junte num só ponto as unidades dela, ou espere que se pague ou expire.",
+  reservas_por_acertar: "As unidades reservadas deste produto não batem certo com as encomendas por pagar. Fale com a KAMBÁ para as acertar antes de o repartir.",
   ponto_desligado: "Um destes pontos já não está activo. Recarregue a página.",
   conflito: "Este produto mudou entretanto, talvez por uma venda. Recarregue a página para ver o que há agora.",
   nao_encontrado: "Este produto já não existe.",

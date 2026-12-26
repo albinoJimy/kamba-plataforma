@@ -78,6 +78,7 @@ export interface Reparticao {
  * ```text
  * gravada              ficou assim (ou já estava)
  * abaixo_do_reservado  num ponto, menos do que o que as encomendas por pagar lá prendem
+ * reservas_por_acertar o artigo diz mais, ou menos, reservado do que as encomendas dele
  * encomenda_por_caber  uma encomenda por pagar não cabe em nenhum ponto, ou naquele onde se levanta
  * ponto_desligado      um ponto que já não está activo, ou menos de dois activos na loja
  * mudou                vem num conflito: o artigo já não é o que o dono leu
@@ -85,7 +86,7 @@ export interface Reparticao {
  */
 export type DesfechoDaReparticao =
   | { readonly desfecho: "gravada" | "mudou"; readonly artigo: ArtigoPorPontos }
-  | { readonly desfecho: "abaixo_do_reservado" | "encomenda_por_caber" | "ponto_desligado" };
+  | { readonly desfecho: "abaixo_do_reservado" | "encomenda_por_caber" | "reservas_por_acertar" | "ponto_desligado" };
 
 export interface OperacoesDoStockPorPonto {
   listar(ctx: Ctx, sku: string | null): Promise<Resultado<PontosDaLoja>>;
@@ -106,7 +107,9 @@ const FORMA_DA_VERSAO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 export const SQL_PONTOS_DE_STOCK = `
   SELECT p.id, p.nome, p.levantamento_ponto_id, p.activo, p.versao,
          (SELECT count(*)::int FROM platform.stock_levels n
-           WHERE n.tenant_id = p.tenant_id AND n.ponto_id = p.id AND n.quantidade > 0) AS artigos
+            JOIN platform.offer_terms o ON o.tenant_id = n.tenant_id AND o.sku = n.sku
+           WHERE n.tenant_id = p.tenant_id AND n.ponto_id = p.id AND n.quantidade > 0
+             AND o.deleted_at IS NULL AND o.estado <> 'arquivado') AS artigos
     FROM platform.stock_points p
    WHERE p.tenant_id = $1
    ORDER BY p.activo DESC, lower(p.nome), p.id
@@ -330,6 +333,7 @@ function restricaoDe(excepcao: unknown): string | null {
 const DESFECHO_DA_RESTRICAO: Readonly<Record<string, Exclude<DesfechoDaReparticao["desfecho"], "gravada" | "mudou">>> = {
   stock_levels_nao_sobrevende_ck: "abaixo_do_reservado",
   stock_levels_reservas_por_caber: "encomenda_por_caber",
+  stock_levels_reservas_divergem: "reservas_por_acertar",
   stock_levels_ponto_activo: "ponto_desligado",
 };
 

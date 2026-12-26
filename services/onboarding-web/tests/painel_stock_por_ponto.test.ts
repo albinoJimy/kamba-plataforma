@@ -202,6 +202,7 @@ test("um campo em branco não é zero, e um corpo sem forma não chega ao COM", 
 for (const [resposta, estado, texto] of [
   [{ tipo: "ok", valor: { desfecho: "abaixo_do_reservado" } }, 409, /abaixo das reservadas/],
   [{ tipo: "ok", valor: { desfecho: "encomenda_por_caber" } }, 409, /não cabe em nenhum ponto/],
+  [{ tipo: "ok", valor: { desfecho: "reservas_por_acertar" } }, 409, /não batem certo/],
   [{ tipo: "ok", valor: { desfecho: "ponto_desligado" } }, 409, /já não está activo/],
   [{ tipo: "conflito", valor: { desfecho: "mudou", artigo: ARTIGO } }, 409, /talvez por uma venda/],
   [{ tipo: "erro", erro: "NOT_FOUND" }, 404, /já não existe/],

@@ -158,7 +158,7 @@ import {
 } from "../../entregas/index.ts";
 import { lerComPrazo, SQL_ZONAS_ACTIVAS, type LeituraDaTaxa, type ZonaDeEntrega } from "../../entregas/index.ts";
 import { comoZona } from "../../entregas/zonas.ts";
-import { comOCarrinho, lerPontosDoCarrinho, pontoDoRascunho, type PontosLidos } from "../../levantamento/index.ts";
+import { lerPontosDoCarrinho, pontoDoRascunho, type PontosLidos } from "../../levantamento/index.ts";
 import {
   moradaDaEncomenda as moradaDaEncomendaDoModulo,
   type CofreDasMoradas,
@@ -1317,7 +1317,7 @@ export function operacoesDoCom(
           // Só com zonas é que os pontos decidem a modalidade. Sem os conseguir ler, a loja levanta:
           // é o que quem propõe já trata a seguir.
           if (lidas.length > 0 && deps.pontosDeLevantamento === true) pontos = await lerPontosDoCarrinho(r, rascunho);
-          opcoes = { opcoesDeEntrega: opcoesDeEntrega(lidas, pontos == null || comOCarrinho(pontos).length > 0, porEscolher) };
+          opcoes = { opcoesDeEntrega: opcoesDeEntrega(lidas, pontos?.length !== 0, porEscolher) };
         }
         const oferecidos = deps.meiosOferecidos ?? [];
         // KAM-400. Com a escolha desligada o campo não vem, e o Vendedor não pergunta.
