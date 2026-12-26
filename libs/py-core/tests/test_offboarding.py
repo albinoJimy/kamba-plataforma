@@ -168,7 +168,7 @@ class Cursor:
             self.description = [("contact_id",), ("criado_at",)]
             self._linhas = list(b.linhas["clientes"]) if parametros[0] == A else []
         elif any(f"FROM platform.{t}" in sql for t in ("orders_mirror", "conversations", "consent_actual",
-                                                         "offer_terms", "delivery_zones", "pickup_points", "refund_cases", "bank_entries",
+                                                         "offer_terms", "stock_points", "stock_levels", "delivery_zones", "pickup_points", "refund_cases", "bank_entries",
                                                          "order_preparation_log", "order_missing_items", "order_cancel_requests",
                                                          "order_delivery_log",
                                                          "contract_acceptance")):
@@ -576,6 +576,8 @@ class TestExportacao(unittest.TestCase):
         self.assertIn("artigos_em_falta", r["manifesto"]["coleccoes"])
         self.assertIn("pedidos_de_cancelamento", r["manifesto"]["coleccoes"])
         self.assertIn("entregas", r["manifesto"]["coleccoes"])
+        self.assertIn("pontos_de_stock", r["manifesto"]["coleccoes"])
+        self.assertIn("stock_por_ponto", r["manifesto"]["coleccoes"])
         self.assertIn("aceites", r["manifesto"]["coleccoes"])
         lidas = [s for s, p in base.instrucoes if "offer_terms" in s or "contract_acceptance" in s]
         self.assertEqual(len(lidas), 2)
