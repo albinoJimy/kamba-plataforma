@@ -493,6 +493,7 @@ REV_QUEM_DECIDE = _revisao_por_glob("*_quem_decide_pagamentos.py")
 PORTAO = "infra/modules/host-base/kamba_breakglass.py"
 #: KAM-391: o stock por ponto da loja.
 REV_PONTOS_DE_STOCK = _revisao_por_glob("*_pontos_de_stock.py")
+REV_ORDEM_DAS_TRANCAS = _revisao_por_glob("*_ordem_das_trancas_do_stock.py")
 STOCK_POR_PONTO = "services/com/src/stock/pontos.ts"
 #: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
 REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
@@ -9679,8 +9680,29 @@ MUTACOES = [
      "  if (linhas.length === 0) {",
      "tests_entrada"),
     ("stock por ponto: libertar tranca as ofertas pela ordem da tabela", "services/com/src/reservations/consultas.ts",
-     '   ORDER BY sku COLLATE "C" FOR UPDATE\n',
-     '   ORDER BY sku COLLATE "C" DESC FOR UPDATE\n',
+     'IN (SELECT sku FROM activas)\n   ORDER BY sku COLLATE "C" FOR UPDATE\n',
+     'IN (SELECT sku FROM activas)\n   ORDER BY sku FOR UPDATE\n',
+     "tests_encomendas"),
+    # KAM-501: a ordem das trancas. Com a da lingua da base, duas vias dos mesmos artigos matam-se.
+    ("ordem das trancas: o consumo segue a da lingua da base", REV_ORDEM_DAS_TRANCAS,
+     """DEPOIS = 'ORDER BY o.sku COLLATE "C"\\n'""",
+     """DEPOIS = 'ORDER BY o.sku COLLATE "en_US"\\n'""",
+     "tests_encomendas"),
+    ("ordem das trancas: a reserva segue a do carrinho", "services/com/src/reservations/reserve.ts",
+     "of pelaOrdemDasTrancas(pedido.linhas)) {",
+     "of pedido.linhas) {",
+     "tests_entrada"),
+    ("ordem das trancas: a reserva compara o texto e nao os bytes", "services/com/src/reservations/reserve.ts",
+     "Buffer.compare(Buffer.from(a.sku), Buffer.from(b.sku)) ||",
+     "(a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0) ||",
+     "tests_entrada"),
+    ("ordem das trancas: a do tardio e a da lingua da base", "services/com/src/reservations/consultas.ts",
+     'AND order_id = $2)\n   ORDER BY sku COLLATE "C" FOR UPDATE\n',
+     'AND order_id = $2)\n   ORDER BY sku FOR UPDATE\n',
+     "tests_encomendas"),
+    ("ordem das trancas: juntar todos segue a da lingua da base", "services/com/src/stock/pontos.ts",
+     'GROUP BY sku ORDER BY sku COLLATE "C") s',
+     "GROUP BY sku ORDER BY sku) s",
      "tests_encomendas"),
     ("stock por ponto: sem ponto com tudo a loja so entrega", "services/com/src/adapters/registo_proprio/index.ts",
      "opcoesDeEntrega(lidas, pontos?.length !== 0, porEscolher)",

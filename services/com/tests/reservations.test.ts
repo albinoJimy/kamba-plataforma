@@ -396,6 +396,22 @@ test("KAM-045: o SQL_RESERVAR leva o predicado aritmético no texto", () => {
   );
 });
 
+test("KAM-501: as ofertas reservam-se pela ordem dos bytes do SKU, venham as linhas como vierem", async () => {
+  const { r, vistas } = ofertaQueHonraOPredicado(8);
+  const skus = ["abacate", "\u{1F34E}", "Zebra", "\uFF21gua"];
+  const reservada = await reserveStock(r, {
+    orderId: ENCOMENDA,
+    ttlMs: TTL_OMISSAO_MS,
+    linhas: skus.map((sku, lineNo) => ({ lineNo, sku, qty: 1 })),
+  });
+  assert.equal(reservada.tipo, "ok");
+  // Escrita à mão, e é a do `COLLATE "C"`: a maçã tem quatro bytes, e o `<` do JavaScript punha-a antes do `A` largo.
+  assert.deepEqual(
+    vistas.filter((v) => v.sql === SQL_RESERVAR).map((v) => v.valores[0]),
+    ["Zebra", "abacate", "\uFF21gua", "\u{1F34E}"],
+  );
+});
+
 test("KAM-434: a venda diz o stock baixo quando desce do limiar e quando esgota, e só então", async () => {
   const { r } = ofertaQueHonraOPredicado(8);
   const ditos: [string, number][] = [];

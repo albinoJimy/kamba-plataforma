@@ -195,6 +195,16 @@ async function partesDaLinha(r: Reservas, orderId: string, sku: string, qty: num
   return null;
 }
 
+/**
+ * As linhas pela ordem em que se trancam as ofertas: a dos *bytes* do SKU, que é a do
+ * `COLLATE "C"` das consultas (KAM-501). Quem prende várias ofertas segue-a, ou duas encomendas
+ * com os mesmos artigos ficam à espera uma da outra e a base mata uma. O `<` do JavaScript não
+ * serve: compara UTF-16, e um *emoji* fica antes de letras que nos *bytes* vêm primeiro.
+ */
+export function pelaOrdemDasTrancas(linhas: readonly LinhaAReservar[]): readonly LinhaAReservar[] {
+  return [...linhas].sort((a, b) => Buffer.compare(Buffer.from(a.sku), Buffer.from(b.sku)) || a.lineNo - b.lineNo);
+}
+
 /** As reservas de uma encomenda, pela ordem das linhas. */
 export async function lerReservas(
   r: Reservas,
@@ -214,6 +224,8 @@ export async function lerReservas(
  * de tentar todas: continuar a reservar depois de saber que a encomenda vai ser
  * recusada é prometer stock que o `rollback` vai devolver, e entre as duas
  * coisas há uma janela em que outro cliente vê menos stock do que há.
+ *
+ * A ordem das linhas é daqui, e não de quem chama: ver `pelaOrdemDasTrancas`.
  */
 export async function reserveStock(
   r: Reservas,
@@ -250,7 +262,7 @@ export async function reserveStock(
     : prazoDaReserva(agora, pedido.ttlMs);
 
   const criadas: Reserva[] = [];
-  for (const linha of pedido.linhas) {
+  for (const linha of pelaOrdemDasTrancas(pedido.linhas)) {
     // **O predicado aritmético é a barreira.** Zero linhas devolvidas quer
     // dizer «não há stock», e não «o SKU não existe»: por isso o `NOT_FOUND`
     // distingue-se por uma leitura própria, e só no caminho da recusa — fazê-la

@@ -13,8 +13,6 @@ O que so uma base prova:
 from __future__ import annotations
 
 import concurrent.futures
-import threading
-import time
 import uuid
 
 import ligacao
@@ -32,7 +30,6 @@ from tests_encomendas.consultas import (
     SQL_LIBERTAR,
     SQL_LIVRES_POR_PONTO,
     SQL_RESERVAR,
-    SQL_TRANCAR_PARA_LIBERTAR,
 )
 from tests_encomendas.test_expiracao import ComUmaReserva
 from tests_encomendas.test_reservas import STOCK
@@ -191,35 +188,6 @@ class TestAReparticao(ComPontos):
         self.semente.execute(
             "UPDATE platform.offer_terms SET stock_reservada = 1 WHERE tenant_id = %s AND sku = %s", (self.tenant, self.sku))
         self.recusa_repartir("stock_levels_reservas_divergem", (self.armazem, 9), (self.loja, 1))
-
-    def test_libertar_tranca_as_ofertas_pela_ordem_da_criacao(self) -> None:
-        """Repartir muda as reservas de sitio na tabela, e a libertacao trancava-as por essa ordem."""
-        outro = self.criar_oferta(self.tenant, sku="acucar-1kg", quantidade=5)
-        antes, depois = sorted((self.sku, outro))
-        for linha, sku in enumerate((depois, antes)):
-            self.semente.execute(INSERIR_RESERVA, (self.tenant, self.encomenda, linha, sku, 1, None, 0))
-        self.ensaio.execute(
-            "SELECT 1 FROM platform.offer_terms WHERE tenant_id = %s AND sku = %s FOR UPDATE", (self.tenant, antes))
-        conexao, cursor = self.ligar_app(self.tenant)
-        cursor.execute("SELECT pg_backend_pid()")
-        quem = cursor.fetchone()[0]
-        trancar = threading.Thread(target=cursor.execute, args=(
-            SQL_TRANCAR_PARA_LIBERTAR.sql, SQL_TRANCAR_PARA_LIBERTAR.args(self.tenant, self.encomenda)))
-        trancar.start()
-        try:
-            limite = time.monotonic() + 10
-            while time.monotonic() < limite:
-                self.semente.execute("SELECT cardinality(pg_blocking_pids(%s))", (quem,))
-                if self.semente.fetchone()[0]:
-                    break
-                time.sleep(0.02)
-            self.ensaio.execute(
-                "SELECT 1 FROM platform.offer_terms WHERE tenant_id = %s AND sku = %s FOR UPDATE SKIP LOCKED", (self.tenant, depois))
-            self.assertEqual(len(self.ensaio.fetchall()), 1, "trancou a segunda antes da primeira")
-        finally:
-            self._ensaio.rollback()
-            trancar.join(10)
-            conexao.rollback()
 
     def test_nao_desce_abaixo_do_reservado_num_ponto(self) -> None:
         self.repartir((self.armazem, 7), (self.loja, 5))
