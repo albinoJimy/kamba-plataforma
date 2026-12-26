@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: quarenta e nove rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: cinquenta e duas rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -151,7 +151,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As quarenta e nove rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As cinquenta e duas rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do

@@ -725,7 +725,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As quarenta e nove rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As cinquenta e duas rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -736,7 +736,8 @@ registar_caso(
 #: as cinco das devolucoes e do extracto do banco do KAM-404, as tres do carrinho
 #: guardado do KAM-393, as tres dos dados do cliente do KAM-394 as tres da preparacao da encomenda
 #: do KAM-406, as duas da morada do KAM-395, as duas da ficha do produto do KAM-388, as duas do
-#: cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408 e, no fim, o painel do dia do KAM-410.
+#: cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os
+#: indicadores do KAM-412 e, no fim, as tres do stock por ponto do KAM-391.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -787,6 +788,9 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/reschedule-delivery",
     "rota:com:api/interna:apiInterna:POST:/internal/day-board",
     "rota:com:api/interna:apiInterna:POST:/internal/sales-indicators",
+    "rota:com:api/interna:apiInterna:POST:/internal/stock-points",
+    "rota:com:api/interna:apiInterna:POST:/internal/save-stock-point",
+    "rota:com:api/interna:apiInterna:POST:/internal/split-stock",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -1201,7 +1205,7 @@ ROTAS_DO_PAINEL = (
     # KAM-395: a morada de uma entrega, pelo botao.
     "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
     # KAM-388: a ficha do produto.
-    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:POST:/painel/produtos/:id/ficha",
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha",
     # KAM-433: a segunda pessoa que confirma pagamentos — a pagina, o codigo, cancelar e retirar.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
@@ -1220,6 +1224,10 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento",
     # KAM-412: os indicadores de vendas.
     "rota:onboarding-web:painel/indicadores:rotasDosIndicadores:GET:/painel/indicadores",
+    # KAM-391: os pontos de stock, e quanto ha de um artigo em cada um.
+    "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:GET:/painel/pontos-de-stock",
+    "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:POST:/painel/pontos-de-stock",
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1290,8 +1298,12 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/pontos:rotasDosPontos:GET:/painel/pontos": (200,),
     "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos": (404,),
     "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos/dias": (404,),
+    # KAM-391: como os pontos de levantamento, e repartir o `sku` de B responde **so** 404.
+    "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:GET:/painel/pontos-de-stock": (200,),
+    "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:POST:/painel/pontos-de-stock": (404,),
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock": (404,),
     # KAM-388: gravar a ficha do `sku` de B com a sessao de A responde **so** 404.
-    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:POST:/painel/produtos/:id/ficha": (404,),
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha": (404,),
     # KAM-404. A pagina responde 200 so com os casos e as entradas de A, e o modelo e um
     # texto fixo. Resolver um caso de B responde **so** 409: para o COM, no tenant da
     # sessao, ele nao existe, e o extracto escreve no tenant de A.
@@ -1435,6 +1447,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "Os pontos de levantamento (KAM-397) leram-se ou gravaram-se noutro tenant "
                 "que nao o da sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith(("GET:/painel/pontos-de-stock", "POST:/painel/pontos-de-stock", "POST:/painel/produtos/:id/stock")):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O stock por ponto (KAM-391) leu-se ou gravou-se noutro tenant que nao o da "
+                "sessao: o tenant do pedido foi lido.",
             )
         )
     if item.endswith(("GET:/painel/devolucoes", "POST:/painel/devolucoes", "POST:/painel/devolucoes/extracto")):

@@ -1613,7 +1613,7 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As quarenta e nove rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As cinquenta e duas rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
@@ -1622,7 +1622,8 @@ async function lerPorContacto(
  * dos pontos de levantamento do KAM-397, a dos dias marcados neles (KAM-474), as cinco das devolucoes e do extracto do banco do KAM-404
  * as tres do carrinho guardado do KAM-393, as tres dos dados do cliente do KAM-394, as tres da preparacao da encomenda do KAM-406,
  * as duas da morada de entrega do KAM-395, as duas da ficha do produto do KAM-388, as duas do
- * cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408 e o painel do dia do KAM-410.
+ * cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os indicadores
+ * do KAM-412 e as tres do stock por ponto do KAM-391.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1674,9 +1675,12 @@ const ROTAS_DO_COM = [
   "/internal/reschedule-delivery",
   "/internal/day-board",
   "/internal/sales-indicators",
+  "/internal/stock-points",
+  "/internal/save-stock-point",
+  "/internal/split-stock",
 ] as const;
 
-/** O `item` enumerado de uma das quarenta e nove. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das cinquenta e duas. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1759,7 +1763,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; dia: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2129,7 +2133,20 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, dia, indicadores, registo };
+  // KAM-391: o stock por ponto, outra ainda.
+  const stock: Record<string, unknown> = {
+    async listar(ctx: unknown) {
+      return servir("lerStock", ctx, valorDeA({ pontos: [], levantamento: [], porRepartir: 0 }));
+    },
+    async gravar(ctx: unknown) {
+      return servir("gravarPontoDeStock", ctx, valorDeA({ versao: 1 }));
+    },
+    async repartir(ctx: unknown) {
+      return servir("repartirStock", ctx, valorDeA({ desfecho: "gravada" }));
+    },
+  };
+
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, dia, indicadores, stock, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2243,6 +2260,14 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     };
   }
 
+  /** Os corpos do stock por ponto (KAM-391), com o `id` e o artigo dados. */
+  function stockCom(rota: string, id: string, sku: string): Record<string, unknown> | null {
+    if (rota === "/internal/stock-points") return { sku };
+    if (rota === "/internal/save-stock-point") return { id, versao: 1, nome: sku, levantamento_ponto_id: id, activo: true };
+    if (rota === "/internal/split-stock") return { sku, versao: VERSAO_DE_A, pontos: [{ id, quantidade: 1 }] };
+    return null;
+  }
+
   /** Um periodo fechado (KAM-474), no ponto dado. Esta longe para nunca ter passado. */
   function diasCom(id: string): Record<string, unknown> {
     return { pontos: [id], de: "2099-12-25", ate: "2099-12-25", horas: "" };
@@ -2306,6 +2331,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/pickup-points") return { todos: true };
     if (rota === "/internal/save-pickup-point") return pontoCom(ORDER_DE_A, "ponto de A");
     if (rota === "/internal/mark-pickup-days") return diasCom(ORDER_DE_A);
+    const stock = stockCom(rota, ORDER_DE_A, SKU_DE_A);
+    if (stock !== null) return stock;
     const devolucao = devolucaoCom(rota, ORDER_DE_A, "TRF-DE-A");
     if (devolucao !== null) return devolucao;
     const preparacao = preparacaoCom(rota, ORDER_DE_A, SKU_DE_A);
@@ -2400,6 +2427,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/pickup-points") return { todos: false };
     if (rota === "/internal/save-pickup-point") return pontoCom(contactoDeB, canario);
     if (rota === "/internal/mark-pickup-days") return diasCom(contactoDeB);
+    const stock = stockCom(rota, contactoDeB, canario);
+    if (stock !== null) return stock;
     const devolucao = devolucaoCom(rota, contactoDeB, canario);
     if (devolucao !== null) return devolucao;
     const preparacao = preparacaoCom(rota, contactoDeB, canario);
@@ -2515,6 +2544,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       fichas: recusa.fichas,
       dia: recusa.dia,
       indicadores: recusa.indicadores,
+      stock: recusa.stock,
       credencial: INTERNO_DE_ENSAIO,
     });
     const sonda = operacoesDeEnsaioDoCom("sonda", canarioDeA, ok, erro);
@@ -2534,6 +2564,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       fichas: sonda.fichas,
       dia: sonda.dia,
       indicadores: sonda.indicadores,
+      stock: sonda.stock,
       credencial: INTERNO_DE_ENSAIO,
     });
     // **Sem `api`**, que e o caminho do `ALL /internal/*`.
@@ -3568,7 +3599,7 @@ const ITENS_DO_PAINEL = [
   // KAM-395: a morada de uma entrega, pelo botao.
   "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
   // KAM-388: a ficha do produto.
-  "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:POST:/painel/produtos/:id/ficha",
+  "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha",
   // KAM-433: a segunda pessoa que confirma pagamentos.
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
@@ -3592,6 +3623,10 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento",
   // KAM-412: os indicadores de vendas.
   "rota:onboarding-web:painel/indicadores:rotasDosIndicadores:GET:/painel/indicadores",
+  // KAM-391: os pontos de stock, e quanto ha de um artigo em cada um.
+  "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:GET:/painel/pontos-de-stock",
+  "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:POST:/painel/pontos-de-stock",
+  "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -4002,6 +4037,36 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-391: os pontos de stock e um artigo repartido, com os ids e os `sku` de cada tenant.
+    const tenantsDoStock: string[] = [];
+    const skuDo = (tenant: string) => (tenant === TENANT_DE_A_NO_PAINEL ? "arroz-de-a" : canario);
+    const stockDo = (tenant: string) => {
+      const { id, nome } = pontoDo(tenant);
+      return { id, nome, levantamentoPontoId: null, activo: true, versao: 1, artigos: 1 };
+    };
+    const artigoDo = (tenant: string) => {
+      const { id } = stockDo(tenant);
+      return { sku: skuDo(tenant), versao: "v1", quantidade: 1, reservada: 0, pontos: [{ id, quantidade: 1, reservada: 0 }] };
+    };
+    const stockPorPonto = {
+      lerStock: async (tenant: string, _actor: unknown, sku: string | null) => {
+        tenantsDoStock.push(tenant);
+        const base = { pontos: [stockDo(tenant)], levantamento: [], porRepartir: 0 };
+        return { tipo: "ok", valor: sku === skuDo(tenant) ? { ...base, artigo: artigoDo(tenant) } : base };
+      },
+      gravarPontoDeStock: async (tenant: string, _actor: unknown, ponto: { id: string | null }) => {
+        tenantsDoStock.push(tenant);
+        const seu = stockDo(tenant);
+        return ponto.id === seu.id ? { tipo: "ok", valor: seu } : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+      repartirStock: async (tenant: string, _actor: unknown, sku: string) => {
+        tenantsDoStock.push(tenant);
+        return sku === skuDo(tenant)
+          ? { tipo: "ok", valor: { desfecho: "gravada", artigo: artigoDo(tenant) } }
+          : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
     // KAM-404: as devolucoes e o extracto. Cada tenant tem o seu caso e a sua entrada, e
     // resolver o caso de outro responde o que o COM responde: `caso_desconhecido`.
     const CASO_DE_A = "0000000a-0000-4000-8000-000000000404";
@@ -4270,6 +4335,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       definicoes,
       zonas,
       pontos,
+      stockPorPonto,
       ficha,
       devolucoes,
       preparacao,
@@ -5127,6 +5193,49 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       tenantsDosIndicadores.length = 0;
       await empurrar(ITENS_DO_PAINEL[osIndicadores] as string, "GET", c, { headers }, (corpo) =>
         `${sonda(corpo)} tenant=${tenantsDosIndicadores.length === 1 && tenantsDosIndicadores[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
+    }
+
+    // ---- KAM-391: os pontos de stock com o tenant de B no pedido, gravar o ponto de B e repartir o
+    // artigo de B (404). As sondas, com o ponto e o artigo de A, vao fora das entradas: dao 200.
+    const doStock = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/pontos-de-stock"));
+    const gravacaoDeStock = (headers: Record<string, string>, corpo: Record<string, unknown>, chaveDoPedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json", "idempotency-key": chaveDoPedido },
+      body: JSON.stringify({ ...corpo, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    const pontoDeStock = (id: string) => ({ id, versao: 1, nome: "Armazem", levantamento: "", activo: true });
+    const reparticao = (id: string) => ({ versao: "v1", pontos: [{ id, quantidade: "1" }] });
+    const oSeuPontoDeStock = await app.request(
+      "/painel/pontos-de-stock",
+      gravacaoDeStock({ cookie: cookieDeA }, pontoDeStock(PONTO_DE_A), "chave-x01-stock-da-sonda-000"),
+    );
+    const aSuaReparticao = await app.request(
+      "/painel/produtos/arroz-de-a/stock",
+      gravacaoDeStock({ cookie: cookieDeA }, reparticao(PONTO_DE_A), "chave-x01-artigo-da-sonda-00"),
+    );
+    const doTenantNoStock = (): string =>
+      `tenant=${tenantsDoStock.length === 1 && tenantsDoStock[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`;
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/pontos-de-stock", vez);
+      tenantsDoStock.length = 0;
+      await empurrar(ITENS_DO_PAINEL[doStock] as string, "GET", c, { headers }, (corpo) => `${sonda(corpo)} ${doTenantNoStock()}`);
+      tenantsDoStock.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[doStock + 1] as string,
+        "POST",
+        c,
+        gravacaoDeStock(headers, pontoDeStock(PONTO_DE_B), `chave-x01-stock-${vez}-0000000`),
+        () => `sonda=${oSeuPontoDeStock.status === 200 ? "viva" : "morta"} ${doTenantNoStock()}`,
+      );
+      const [p, doArtigo] = comTenantDeB(`/painel/produtos/${encodeURIComponent(canario)}/stock`, vez);
+      tenantsDoStock.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[doStock + 2] as string,
+        "POST",
+        p,
+        gravacaoDeStock(doArtigo, reparticao(PONTO_DE_B), `chave-x01-artigo-${vez}-000000`),
+        () => `sonda=${aSuaReparticao.status === 200 ? "viva" : "morta"} ${doTenantNoStock()}`,
+      );
     }
 
     // ---- KAM-410: o dia, com o tenant de B no pedido, e o pagamento da encomenda de B (404 nas
