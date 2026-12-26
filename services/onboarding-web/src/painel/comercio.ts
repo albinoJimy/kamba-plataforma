@@ -162,6 +162,9 @@ function dadosDoCliente(bruto: unknown, ver: NumeroDeixado | null): DadosDoClien
   return { ...dados, numeroInteiro: { campo: ver, numero: inteiro.numero } };
 }
 
+const NOMES_POR_APROVAR = ["por_ler", "por_rever", "bloqueada"] as const;
+export type NomePorAprovar = (typeof NOMES_POR_APROVAR)[number];
+
 /** Uma oferta, como a lista do painel a mostra. */
 export interface Oferta {
   readonly sku: string;
@@ -178,6 +181,8 @@ export interface Oferta {
   readonly versao: string;
   /** Só na lista: os detalhes deixaram de sair ao cliente (KAM-479). */
   readonly fichaPorCorrigir?: boolean;
+  /** Fora da venda por causa do nome: por ler, por rever por uma pessoa, ou recusado (KAM-500). */
+  readonly nomePorAprovar?: NomePorAprovar;
 }
 
 /** Uma linha da encomenda, com o preço que o cliente aceitou. */
@@ -337,6 +342,7 @@ function minor(valor: unknown): bigint | null {
 }
 
 function oferta(bruto: Record<string, unknown>): Oferta {
+  const porAprovar = NOMES_POR_APROVAR.find((m) => m === bruto["nomePorAprovar"]);
   return {
     sku: String(bruto["sku"]),
     nome: String(bruto["nome"]),
@@ -350,6 +356,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
     estado: String(bruto["estado"]),
     versao: String(bruto["versao"]),
     ...(bruto["fichaPorCorrigir"] === true ? { fichaPorCorrigir: true } : {}),
+    ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
   };
 }
 

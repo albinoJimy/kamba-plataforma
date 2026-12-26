@@ -744,11 +744,26 @@ class TestOsAchadosDaRevisao(unittest.TestCase):
     def test_8_a_condicional_do_classificador_diz_que_fica_para_revisao(self) -> None:
         _ingestao, rascunho = self._ate_ao_resumo()
         self.m.screening.decisao_forcada = ResultadoDoScreen(
-            "condicional", ("moda", "classificador_indisponivel"), "1.0.0+m.2", 0.0
+            "condicional", ("moda", "classificador_parcial"), "1.0.0+m.2", 0.0
         )
         _f, texto, _ = self.m.turno(botao=f"confirm:{rascunho.data['action_id']}")
         self.assertIn(conversa.MSG_EM_REVISAO, texto)
         self.assertEqual(self.m.registo.publicados, [])
+
+    def test_sem_resposta_do_classificador_o_mesmo_botao_publica_depois(self) -> None:
+        """KAM-500: o dono nao le recusa nem revisao, e o botao que tem no telefone continua a servir."""
+        _ingestao, rascunho = self._ate_ao_resumo()
+        botao = f"confirm:{rascunho.data['action_id']}"
+        self.m.screening.decisao_forcada = ResultadoDoScreen(
+            "condicional", ("moda", "classificador_indisponivel"), "1.0.0+m.2", 0.0
+        )
+        _f, texto, _ = self.m.turno(botao=botao)
+        self.assertNotIn(conversa.MSG_EM_REVISAO, texto)
+        self.assertIn("Toque outra vez no mesmo botão", texto)
+        self.assertEqual(self.m.registo.publicados, [])
+        self.m.screening.decisao_forcada = None
+        self.m.turno(botao=botao)
+        self.assertEqual(len(self.m.registo.publicados), 1)
 
 
 class TestAMontagem(unittest.TestCase):

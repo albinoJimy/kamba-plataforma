@@ -115,6 +115,10 @@ REGRAS_DO_CLASSIFICADOR: Final = (
     "classificador",
 )
 
+#: O classificador nao respondeu: ninguem leu o texto, e nao e uma recusa (KAM-500). A
+#: `REGRA_CLASSIFICADOR_INDISPONIVEL` do `motor.ts`.
+SEM_LEITURA: Final = REGRAS_DO_CLASSIFICADOR[0]
+
 #: A regra que a ponte do COM acrescenta quando a decisao nova e `permitida` mas
 #: o `assertPublishable` do mesmo conteudo recusa (uma `condicional` anterior a
 #: espera de humano, achado F03 do KAM-088). E a razao, e vai no fim (KAM-119).

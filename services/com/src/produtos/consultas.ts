@@ -281,6 +281,7 @@ export const SQL_LISTAR_OFERTAS = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
          ficha_recusada_at IS NOT NULL AS ficha_por_corrigir,
+         CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND deleted_at IS NULL AND estado <> 'arquivado'
@@ -292,6 +293,7 @@ export const SQL_LISTAR_OFERTAS = `
 export const SQL_OFERTA_DO_PAINEL = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
+         CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
@@ -531,6 +533,10 @@ export const SQL_ULTIMA_IMPORTACAO_DO_FICHEIRO = SQL_ULTIMA_IMPORTACAO.replace(
   "WHERE tenant_id = $1",
   "WHERE tenant_id = $1 AND ficheiro_sha256 = $2",
 );
+
+/** Os produtos que não estão à venda, para o mesmo ficheiro só tratar desses (KAM-500). */
+export const SQL_SKUS_EM_RASCUNHO = `
+  SELECT sku FROM platform.offer_terms WHERE tenant_id = $1 AND estado = 'rascunho' AND deleted_at IS NULL`;
 
 /**
  * O que falta aplicar de uma importação em curso. Lê-se uma vez por retoma.

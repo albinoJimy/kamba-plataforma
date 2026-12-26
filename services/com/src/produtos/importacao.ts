@@ -60,6 +60,7 @@ import {
   SQL_RECUSAR_LINHA_DA_IMPORTACAO,
   SQL_TRANCAR_IMPORTACAO,
   SQL_ULTIMA_IMPORTACAO,
+  SQL_SKUS_EM_RASCUNHO,
   SQL_ULTIMA_IMPORTACAO_DO_FICHEIRO,
 } from "./consultas.ts";
 import type { EstadoDaOferta } from "./contrato.ts";
@@ -238,11 +239,18 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
       if (igual !== null) {
         const outrasOpcoes =
           igual["publicar"] !== pedido.publicar || igual["confirmar_variacao"] !== pedido.confirmarVariacao;
-        if (igual["id"] !== anterior?.["id"] || !outrasOpcoes) {
-          return ok({ resultado: "repetida", importacao: lerEstado(igual) });
+        const repetida = { resultado: "repetida" as const, importacao: lerEstado(igual) };
+        if (igual["id"] !== anterior?.["id"]) return ok(repetida);
+        const porEntrar = new Set(repetida.importacao.recusadas.map((l) => l.numero));
+        if (!outrasOpcoes) {
+          // KAM-500: o mesmo pedido outra vez só serve ao que ficou por publicar, e não toca no resto.
+          if (!pedido.publicar || repetida.importacao.porPublicar === 0) return ok(repetida);
+          const fora = await deps.abrir(ctx, (r) => r.repo.noTenant(SQL_SKUS_EM_RASCUNHO));
+          const emRascunho = new Set(fora.map((o) => String(o["sku"])));
+          linhasPorAplicar = folha.linhas.filter((l) => emRascunho.has(l.sku) && !porEntrar.has(l.numero));
+          if (linhasPorAplicar.length === 0) return ok(repetida);
         }
-        const porEntrar = new Set(lerEstado(igual).recusadas.map((l) => l.numero));
-        linhasPorAplicar = folha.linhas.map((l) => (porEntrar.has(l.numero) ? l : semStock(l)));
+        linhasPorAplicar = linhasPorAplicar.map((l) => (porEntrar.has(l.numero) ? l : semStock(l)));
       }
     }
 
@@ -254,7 +262,7 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
           publicar: pedido.publicar,
           confirmar_variacao: pedido.confirmarVariacao,
           linhas: JSON.stringify(linhasPorAplicar, (_chave, valor) => (typeof valor === "bigint" ? valor.toString() : valor)),
-          total: folha.linhas.length,
+          total: linhasPorAplicar.length,
           relatorio: JSON.stringify(folha.recusadas),
           criado_por: ctx.actor.id,
         },

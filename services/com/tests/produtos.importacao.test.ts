@@ -28,6 +28,7 @@ import {
   SQL_TRANCAR_IMPORTACAO,
   SQL_MUDOU_DEPOIS_DA_IMPORTACAO,
   SQL_ULTIMA_IMPORTACAO,
+  SQL_SKUS_EM_RASCUNHO,
   SQL_ULTIMA_IMPORTACAO_DO_FICHEIRO,
 } from "../src/produtos/consultas.ts";
 import {
@@ -102,6 +103,7 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
       const igual = base.importacoes.findLast((i) => i["ficheiro_sha256"] === p[1]);
       return igual === undefined ? [] : [{ ...igual }];
     }
+    if (sql === SQL_SKUS_EM_RASCUNHO) return [...base.ofertas.values()].filter((o) => o["estado"] === "rascunho").map((o) => ({ sku: o["sku"] }));
     if (sql === SQL_MUDOU_DEPOIS_DA_IMPORTACAO) {
       const o = base.ofertas.get(String(p[1]));
       return o !== undefined && String(o["atualizado_at"]) > String(actual!["criado_at"]) ? [{ sku: p[1] }] : [];
@@ -469,6 +471,25 @@ test("KAM-390: com outras opcoes o ficheiro aplica-se, e so repoe o stock das li
   const [arroz, caro] = [m.base.ofertas.get("A-1")!, m.base.ofertas.get("CARO")!];
   assert.deepEqual([arroz["estado"], arroz["stock_quantidade"]], ["publicado", "2"], "o que se vendeu fica vendido");
   assert.deepEqual([String(caro["preco_minor"]), caro["stock_quantidade"]], ["900000", "8"]);
+});
+
+test("KAM-500: o mesmo pedido outra vez poe a venda o que ficou por ler, e nao toca no resto", async () => {
+  const opcoes = { publicavel: false };
+  const m = montar([oferta("A-1", { nome: "Arroz", preco_minor: "100000" })], opcoes);
+  const mesmo = pedido(CSV, { publicar: true });
+  await carregar(m, mesmo);
+  assert.equal((await acabada(m)).porPublicar, 1);
+  // Entretanto vendeu-se dos dois, e o preco do que esta a venda mudou no painel.
+  Object.assign(m.base.ofertas.get("A-1")!, { stock_quantidade: "1", preco_minor: "110000" });
+  m.base.ofertas.get("B-2")!["stock_quantidade"] = "7";
+  opcoes.publicavel = true;
+  assert.equal((await carregar(m, mesmo)).resultado, "aceite");
+  const fim = await acabada(m);
+  assert.deepEqual([fim.linhas, fim.porPublicar], [1, 0]);
+  const [a, b] = [m.base.ofertas.get("A-1")!, m.base.ofertas.get("B-2")!];
+  assert.deepEqual([a["stock_quantidade"], a["preco_minor"]], ["1", "110000"]);
+  assert.deepEqual([b["estado"], b["stock_quantidade"]], ["publicado", "7"]);
+  assert.equal((await carregar(m, mesmo)).resultado, "repetida", "sem nada por publicar nao se repete");
 });
 
 test("KAM-390: um ficheiro antigo carregado depois de outro tambem pede confirmacao", async () => {

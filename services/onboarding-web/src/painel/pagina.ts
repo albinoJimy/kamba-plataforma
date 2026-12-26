@@ -46,6 +46,7 @@ import {
   type MoradaDaEncomenda,
   type NumeroDeixado,
   type Encomenda,
+  type NomePorAprovar,
   type Oferta,
   type LinhaDaEncomenda,
 } from "./comercio.ts";
@@ -261,6 +262,16 @@ function stockLegivel(o: Oferta): string {
 }
 
 /**
+ * Porque o nome não deixa o produto estar à venda (KAM-500). *Proposta*. «Por verificar» não é uma recusa, e di-lo:
+ * o dono não fez nada de errado, e mudar o nome não ajuda.
+ */
+const NOME_POR_APROVAR: Record<NomePorAprovar, readonly [string, string]> = {
+  por_ler: ["Nome por verificar", "Ainda não está à venda, porque falta verificar o nome. Não foi recusado, e não precisa de o mudar."],
+  por_rever: ["Nome por rever", "Ainda não está à venda, porque o nome tem de ser visto por uma pessoa. Fale com a KAMBÁ."],
+  bloqueada: ["Nome recusado", "Não está à venda, porque as regras de conteúdos não aceitam este nome. Se achar que é engano, fale com a KAMBÁ."],
+};
+
+/**
  * A lista de produtos (critério 2 do KAM-099), **sem formulários e sem guião**
  * (KAM-206).
  *
@@ -274,7 +285,7 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
   const linhas = ofertas
     .map(
       (o) =>
-        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
+        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}${o.nomePorAprovar === undefined ? "" : `<br><strong>${NOME_POR_APROVAR[o.nomePorAprovar][0]}</strong>`}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
     )
     .join("\n");
   const tabela =
@@ -305,7 +316,8 @@ export function paginaDoProduto(nonce: string, o: Oferta, campos: CamposDoProdut
   // cortar os cêntimos sem o dono ver. Fica vazio, e o preço exacto está no
   // texto ao lado. Achado da revisão adversarial.
   const kzActual = o.precoMinor === null || o.precoMinor % 100n !== 0n ? "" : (o.precoMinor / 100n).toString();
-  const formulario = `<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}${codigoDeBarras ? ` data-codigo="${escapar(o.codigoBarras ?? "")}"` : ""}>
+  const aviso = o.nomePorAprovar === undefined ? "" : `<p class="aviso">${NOME_POR_APROVAR[o.nomePorAprovar][1]}</p>\n`;
+  const formulario = `${aviso}<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}${codigoDeBarras ? ` data-codigo="${escapar(o.codigoBarras ?? "")}"` : ""}>
 <p>${escapar(precoLegivel(o))} · ${stockLegivel(o)}</p>
 <label>Modo do preço <select name="preco_tipo">${opcoesDoModo(o.precoTipo)}</select></label>
 <label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}${codigoDeBarras ? campoDoCodigo(o) : ""}

@@ -208,6 +208,8 @@ TESTES_OBRIGATORIOS = (
     "KAM-235: ponta a ponta com o simulador e sem o ConsentGate, o lote fecha falhou com sem_consentimento",
     # KAM-499: o ponto de entrada do *job*, com as ligacoes e o adaptador de producao.
     "a tarefa inteira, como o CronJob a corre: le, decide e sai com 0; sem o AGR, sai com 1",
+    # KAM-500: a mesma tarefa, com o que uma importacao deixou por publicar.
+    "a tarefa poe a venda o que o ficheiro do dono mandou, com a confirmacao dele, e so isso",
     # KAM-236: o registo sobrevive a um reinicio do processo, as buscas que
     # atravessam tenants so devolvem o caso e o tenant, e os contadores e as
     # revogacoes sao partilhados entre processos.

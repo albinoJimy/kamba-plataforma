@@ -202,7 +202,7 @@ class TestDominios(ComBase):
         cursor.execute(q.sql, q.args(tenant, "produto", "sku-1", VERSAO, _sha("camisola")))
         self.assertEqual(
             [tuple(l) for l in cursor.fetchall()],
-            [("condicional", "regra"), ("bloqueada", "regra"), ("permitida", "regra")],
+            [("condicional", "regra", ["moda"]), ("bloqueada", "regra", ["moda"]), ("permitida", "regra", ["moda"])],
         )
 
 
@@ -276,7 +276,7 @@ class TestAplicacao(ComBase):
         gravar(app, a)
         q = ConsultaDoTypeScript("SQL_DECISOES", SQL_TS)
         app.execute(q.sql, q.args(a, "produto", "sku-1", VERSAO, _sha("camisola")))
-        self.assertEqual([tuple(l) for l in app.fetchall()], [("permitida", "regra")])
+        self.assertEqual([tuple(l) for l in app.fetchall()], [("permitida", "regra", ["moda"])])
         factories.contexto(app, b)
         app.execute(q.sql, q.args(a, "produto", "sku-1", VERSAO, _sha("camisola")))
         self.assertEqual(list(app.fetchall()), [])
@@ -606,7 +606,7 @@ class TestRetiradaDaReanalise(ComBase):
         self.assertEqual([tuple(l) for l in admin.fetchall()], [("moda",)])
         decisoes = ConsultaDoTypeScript("SQL_DECISOES", SQL_TS)
         admin.execute(decisoes.sql, decisoes.args(a, "produto", self.SKU, self.VERSAO_NOVA, sha))
-        self.assertEqual([tuple(l) for l in admin.fetchall()], [("bloqueada", "regra")])
+        self.assertEqual([tuple(l) for l in admin.fetchall()], [("bloqueada", "regra", ["alcool"])])
         saida = ConsultaDoTypeScript("SQL_DESPUBLICAR", RETIRADA_TS)
         admin.execute(saida.sql, saida.args(a, self.SKU))
         self.assertEqual([tuple(l) for l in admin.fetchall()], [(self.SKU,)])

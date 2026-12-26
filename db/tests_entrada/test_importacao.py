@@ -20,16 +20,18 @@ import unittest
 import urllib.error
 import urllib.request
 import uuid
+from pathlib import Path
 
 import ligacao
 from tests import factories
-from tests.base import ComBase
+from tests.base import ComBase, ConsultaDoTypeScript
 from tests_entrada import node
 from tests_entrada.test_entrada import ARRANQUE, _sonda, esperar_por, porta_livre
 
 CREDENCIAL_DO_COM = f"ensaio-com-{secrets.token_hex(8)}"
 SEGREDO_DE_INTENTS = f"v1:{base64.b64encode(secrets.token_bytes(32)).decode()}"
 ACABAR = 90.0
+PUBLICAR_TS = Path(__file__).resolve().parents[2] / "services" / "com" / "src" / "releitura" / "publicar.ts"
 
 CSV = (
     "sku;nome;categoria;preco_tipo;preco_kz;stock\r\n"
@@ -104,13 +106,15 @@ class TestImportacao(ComBase):
         except urllib.error.HTTPError as erro:
             return erro.code, json.loads(erro.read() or b"{}")
 
-    def importar(self, csv: str, *, repetir: bool = False, confirmar: bool = False, tenant=None, com=None) -> dict:
+    def importar(
+        self, csv: str, *, repetir: bool = False, confirmar: bool = False, publicar: bool = False, tenant=None, com=None
+    ) -> dict:
         codigo, resposta = self.chamar(
             "import-catalog",
             {
                 "conteudo_base64": base64.b64encode(csv.encode()).decode(),
                 "preco_maximo_minor": "10000000000",
-                "publicar": False,
+                "publicar": publicar,
                 "confirmar_variacao": confirmar,
                 "repetir": repetir,
             },
@@ -218,6 +222,47 @@ class TestImportacao(ComBase):
         self.assertEqual(vista["disponibilidade"], "sem stock", vista)
         codigo, recusada = self.vender("ARR-5", 1)
         self.assertEqual((codigo, recusada["erro"]), (409, "OUT_OF_STOCK"))
+
+    def test_sem_classificador_o_produto_fica_por_ler_e_a_releitura_sabe_que_o_dono_o_mandou_por_a_venda(self) -> None:
+        """KAM-500. Este COM nao tem `KAMBA_AGR_URL`: as regras deixam passar, e ninguem le o nome."""
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "  versao_politica, origem, conteudo_sha256) "
+            "VALUES (%s, 'categoria', 'moda', 'permitida', '{}', '1.0.0+m.2', 'regra', sha256('moda'))",
+            (self.tenant,),
+        )
+        csv = (
+            "sku;nome;categoria;preco_tipo;preco_kz;stock\n"
+            "CAM-1;Camisola de malha;moda;fixo;9000;4\nVIN-1;Vinho tinto;moda;fixo;9000;4\n"
+        )
+        self.importar(csv, publicar=True)
+        self.assertEqual(self.acabada()["porPublicar"], 2)
+
+        def do_painel() -> dict:
+            codigo, lista = self.chamar("list-offers", {})
+            self.assertEqual(codigo, 200, lista)
+            for o in lista["valor"]["itens"]:
+                uma = self.chamar("get-offer", {"sku": o["sku"]})[1]["valor"]
+                self.assertEqual(uma.get("nomePorAprovar"), o.get("nomePorAprovar"))
+            return {o["sku"]: (o["estado"], o.get("nomePorAprovar")) for o in lista["valor"]["itens"]}
+
+        self.assertEqual(do_painel(), {"CAM-1": ("rascunho", "por_ler"), "VIN-1": ("rascunho", "bloqueada")})
+
+        # A releitura le o nome e aprova-o: a partir dai o pedido do dono encontra-se, com quem o fez.
+        def pedidos() -> list[tuple]:
+            q = ConsultaDoTypeScript("SQL_PEDIDOS_JA_LIDOS", PUBLICAR_TS)
+            self.cursor.execute(q.sql, q.args(self.tenant))
+            return [tuple(linha)[:2] for linha in self.cursor.fetchall()]
+
+        self.assertEqual(pedidos(), [])
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "  versao_politica, origem, conteudo_sha256) "
+            "SELECT tenant_id, sujeito_tipo, sujeito_ref, 'permitida', '{moda}', versao_politica, 'llm', conteudo_sha256 "
+            "  FROM platform.screening_decision WHERE tenant_id = %s AND sujeito_ref = 'CAM-1' LIMIT 1",
+            (self.tenant,),
+        )
+        self.assertEqual(pedidos(), [("CAM-1", "dono-390")])
 
     def test_duas_ao_mesmo_tempo_entra_uma(self) -> None:
         linhas = "".join(f"P-{i};Produto {i};fixo;100;1\n" for i in range(300))
