@@ -368,7 +368,7 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-407: o comprovativo da venda no aviso de pago e na consulta. Falta medir em `staging`, aprovar
+      KAM-407: o comprovativo da venda no aviso de pago e na consulta. Medido em `staging`; falta aprovar
       os textos, o parecer sobre a ressalva e a ordem do fundador para produção.
     credor: KAM-407
   - eixo: variavel
