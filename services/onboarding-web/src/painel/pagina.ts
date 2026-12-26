@@ -148,6 +148,8 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const zonas = process.env["COM_ZONAS_DE_ENTREGA"]?.trim() === "1" ? '<a href="/painel/zonas">Entregas</a>' : "";
   // KAM-397: e com a dos pontos de levantamento.
   const pontos = process.env["COM_PONTOS_DE_LEVANTAMENTO"]?.trim() === "1" ? '<a href="/painel/pontos">Levantamento</a>' : "";
+  // KAM-391: e com a dos pontos de stock.
+  const stock = process.env["COM_PONTOS_DE_STOCK"]?.trim() === "1" ? '<a href="/painel/pontos-de-stock">Pontos de stock</a>' : "";
   // KAM-404: o mesmo, com a página das devoluções.
   const devolucoes =
     process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? '<a href="/painel/devolucoes">Devoluções</a>' : "";
@@ -168,7 +170,7 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${conta}${segunda}${avisos}${definicoes}
+<body><nav>${dia}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -282,9 +284,10 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
  * o pago já saiu dela. A frase ao lado do campo di-lo, porque o dono conta caixas
  * na prateleira e as pagas por levantar ainda lá estão.
  *
- * `ficha` e o guião dela vêm do `./ficha.ts`, vazios com a `COM_FICHA_DO_PRODUTO` desligada.
+ * `seccoes` são as que se gravam à parte (`./ficha.ts` e `./stock_por_ponto.ts`), e `guioes` os guiões delas.
+ * Vazios com as flags desligadas.
  */
-export function paginaDoProduto(nonce: string, o: Oferta, stockDoDono = false, ficha = "", guiaoDaFicha = ""): string {
+export function paginaDoProduto(nonce: string, o: Oferta, stockDoDono = false, seccoes = "", guioes = ""): string {
   // **Um preço com cêntimos não se pré-preenche.** O campo é em Kz inteiros
   // (critério 5), e pôr lá o valor arredondado fazia uma gravação qualquer
   // cortar os cêntimos sem o dono ver. Fica vazio, e o preço exacto está no
@@ -295,9 +298,9 @@ export function paginaDoProduto(nonce: string, o: Oferta, stockDoDono = false, f
 <label>Modo do preço <select name="preco_tipo">${opcoesDoModo(o.precoTipo)}</select></label>
 <label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}
 <button type="submit">Gravar</button> <span class="saida" role="status"></span></form>
-${ficha}
+${seccoes}
 <p><a href="/painel/produtos">Voltar aos produtos</a></p>`;
-  return moldura(nonce, o.nome, formulario, `<script nonce="${escapar(nonce)}">${GUIAO_DOS_PRODUTOS}\n${guiaoDaFicha}</script>`);
+  return moldura(nonce, o.nome, formulario, `<script nonce="${escapar(nonce)}">${GUIAO_DOS_PRODUTOS}\n${guioes}</script>`);
 }
 
 function campoDoStock(o: Oferta): string {

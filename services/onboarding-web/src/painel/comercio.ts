@@ -43,6 +43,14 @@ import type { VistaDoCanal } from "./canal.ts";
 import type { AlteracaoDeDefinicao, DefinicoesDoPainel } from "./definicoes.ts";
 import type { GravacaoDePonto, MarcacaoDeDias, Ponto, PontosDoPainel } from "./pontos.ts";
 import type {
+  DesfechoDaReparticao,
+  GravacaoDePontoDeStock,
+  PontoDeStock,
+  Reparticao,
+  StockDaLoja,
+  StockPorPontoDoPainel,
+} from "./stock_por_ponto.ts";
+import type {
   Associacao,
   Caso,
   DevolucoesDoPainel,
@@ -438,7 +446,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * era dizer-lhe que acertou num identificador alheio.
  */
 export class ComercioPorHttp
-  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LeitorDoDia, LeitorDosIndicadores
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, StockPorPontoDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LeitorDoDia, LeitorDosIndicadores
 {
   readonly #base: string;
   readonly #credencial: string;
@@ -563,6 +571,21 @@ export class ComercioPorHttp
   async gravarFicha(tenantId: string, a: Actor, sku: string, g: GravacaoDaFicha): Promise<Resposta<DesfechoDaFicha>> {
     const r = await this.#chamar("/internal/save-product-details", tenantId, a, { sku, ...g }, TECTO_DA_FICHA_MS);
     return r as Resposta<DesfechoDaFicha>;
+  }
+
+  /** O stock por ponto da loja (KAM-391). Ver o `./stock_por_ponto.ts`. */
+  async lerStock(tenantId: string, a: Actor, sku: string | null): Promise<Resposta<StockDaLoja>> {
+    return (await this.#chamar("/internal/stock-points", tenantId, a, { sku })) as Resposta<StockDaLoja>;
+  }
+
+  async gravarPontoDeStock(tenantId: string, a: Actor, p: GravacaoDePontoDeStock): Promise<Resposta<PontoDeStock>> {
+    const { levantamentoPontoId, ...resto } = p;
+    const corpo = { ...resto, levantamento_ponto_id: levantamentoPontoId };
+    return (await this.#chamar("/internal/save-stock-point", tenantId, a, corpo)) as Resposta<PontoDeStock>;
+  }
+
+  async repartirStock(tenantId: string, a: Actor, sku: string, r: Reparticao): Promise<Resposta<DesfechoDaReparticao>> {
+    return (await this.#chamar("/internal/split-stock", tenantId, a, { sku, ...r })) as Resposta<DesfechoDaReparticao>;
   }
 
   /** Os pontos de levantamento, com os desligados (KAM-397). Ver o `./pontos.ts`. */
