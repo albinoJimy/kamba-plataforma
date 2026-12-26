@@ -695,14 +695,63 @@ class TestPipeline(unittest.TestCase):
         m = montar()
         r = _ate_ao_rascunho(m, m.servico.receber(A, "m1").ingestao.id)
         m.screening.decisao_forcada = screening.ResultadoDoScreen(
-            "condicional", ("moda", "classificador_indisponivel"), "1.0.0+m.2", 0.0
+            "condicional", ("moda", "classificador_parcial"), "1.0.0+m.2", 0.0
         )
         with self.assertRaises(PublicacaoRecusada):
             m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
         lida = m.repo.ler(A, r.ingestao.id)
         assert lida is not None
-        self.assertEqual(lida.categoria_restrita, "classificador_indisponivel")
+        self.assertEqual(lida.categoria_restrita, "classificador_parcial")
         self.assertEqual(m.registo.publicados, [])
+
+    def test_sem_leitura_na_publicacao_o_rascunho_fica_e_a_mesma_confirmacao_serve(self) -> None:
+        """KAM-500: ninguem leu o nome. Nao e recusa, e o mesmo botao publica depois."""
+        m = montar()
+        r = _ate_ao_rascunho(m, m.servico.receber(A, "m1").ingestao.id)
+        m.screening.decisao_forcada = screening.ResultadoDoScreen(
+            "condicional", ("moda", screening.SEM_LEITURA), "1.0.0+m.2", 0.0
+        )
+        with self.assertRaises(PublicacaoRecusada) as recusa:
+            m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+        self.assertEqual(recusa.exception.motivo, "screening_indisponivel")
+        lida = m.repo.ler(A, r.ingestao.id)
+        assert lida is not None
+        self.assertEqual((lida.estado, lida.categoria_restrita), (estados.RASCUNHO, None))
+        self.assertEqual(m.registo.publicados, [])
+        m.screening.decisao_forcada = None
+        final = m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+        self.assertEqual(final.estado, estados.PUBLICADA)
+
+    def test_a_duvida_deixa_no_registo_o_nome_que_uma_pessoa_vai_ver(self) -> None:
+        """KAM-503: sem o rascunho no Registo nenhum caso se abria, e o dono esperava por uma resposta."""
+        m = montar()
+        r = _ate_ao_rascunho(m, m.servico.receber(A, "m1").ingestao.id)
+        m.registo.ofertas.clear()
+        m.screening.decisao_forcada = screening.ResultadoDoScreen("condicional", ("moda", "classificador"), "1", 0.5)
+        m.registo.falhar_rascunho = True
+        with self.assertRaises(PublicacaoRecusada) as recusa:
+            m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+        self.assertEqual(recusa.exception.motivo, "screening_indisponivel")
+        self.assertEqual(m.repo.ler(A, r.ingestao.id).estado, estados.RASCUNHO)  # type: ignore[union-attr]
+        m.registo.falhar_rascunho = False
+        with self.assertRaises(PublicacaoRecusada) as recusa:
+            m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+        self.assertEqual(recusa.exception.motivo, "categoria")
+        self.assertEqual([o.nome for o in m.registo.ofertas.values()], [r.ingestao.campos["nome"].valor])
+
+    def test_com_o_nome_aprovado_uma_duvida_nao_prende_e_uma_proibicao_prende(self) -> None:
+        """KAM-503: o dono leu que o nome foi aprovado, e ninguem ia ver esta duvida."""
+        m = montar()
+        r = _ate_ao_rascunho(m, m.servico.receber(A, "m1").ingestao.id)
+        duvida = screening.ResultadoDoScreen("condicional", ("moda", "classificador"), "1", 0.5)
+        m.screening.decisao_forcada = duvida
+        with self.assertRaises(PublicacaoRecusada):
+            m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+        m.screening.decisao_forcada = screening.ResultadoDoScreen("bloqueada", ("alcool",), "1", 1.0)
+        self.assertEqual(m.servico.retomar(A, r.ingestao.id, nome_aprovado=True).estado, estados.BLOQUEADA_CATEGORIA)
+        m.screening.decisao_forcada = duvida
+        self.assertEqual(m.servico.retomar(A, r.ingestao.id).estado, estados.BLOQUEADA_CATEGORIA)
+        self.assertEqual(m.servico.retomar(A, r.ingestao.id, nome_aprovado=True).estado, estados.RASCUNHO)
 
     def test_o_screening_da_publicacao_em_baixo_recusa_sem_mudar_nada_e_repete_se(self) -> None:
         m = montar()

@@ -10,7 +10,7 @@
  *     publicar    `screen` (se ainda não há decisão para este conteúdo) e depois
  *                 `assertPublishable`; só então a escrita. `bloqueada` recusa com
  *                 motivo; `condicional` recusa e fica na fila (`review_case`
- *                 `catalogo`, aberto pelo `escritorComFila` do KAM-089)
+ *                 `catalogo`, aberto pelo processo de lote, `revisao/nomes.ts`)
  *     renomear    a re-análise do critério 3: o nome novo é avaliado **antes** de
  *                 ficar visível; se não passar, o produto sai de `publicado`
  *                 primeiro e só depois muda de nome
@@ -82,7 +82,7 @@ export interface DependenciasDoCatalogo {
   readonly categoria: CategoriaDoTenant;
   readonly politica: PoliticaCompilada;
   readonly classificador: ClassificadorDeCategorias | null;
-  /** Em produção, o `escritorComFila` do KAM-089: a `condicional` abre o `review_case` `catalogo`. */
+  /** Só grava. O `review_case` de uma `condicional` abre-o o processo de lote (KAM-503). */
   readonly escritor: EscritorDeDecisoes;
   readonly leitor: LeitorDeDecisoes;
   /** `CATALOGO_MINIMO` por omissão. */
@@ -134,7 +134,7 @@ export class CatalogoMinimo {
   /** O `assertPublishable`, depois de um `screen` se ainda não houver decisão para este conteúdo. */
   async #avaliar(tenantId: string, sku: string, entrada: EntradaDoScreen): Promise<NaoPublicavelError["motivo"] | null> {
     const antes = await this.#veredicto(tenantId, sku, entrada);
-    if (antes !== "sem_decisao") return antes;
+    if (antes !== "sem_decisao" && antes !== "por_ler") return antes;
     await screen(
       { tenantId, sujeitoTipo: "produto", sujeitoRef: sku },
       entrada,

@@ -158,7 +158,7 @@ import {
 } from "../../entregas/index.ts";
 import { lerComPrazo, SQL_ZONAS_ACTIVAS, type LeituraDaTaxa, type ZonaDeEntrega } from "../../entregas/index.ts";
 import { comoZona } from "../../entregas/zonas.ts";
-import { pontoDoRascunho, type PontosLidos, SQL_PONTOS_ACTIVOS } from "../../levantamento/index.ts";
+import { lerPontosDoCarrinho, pontoDoRascunho, type PontosLidos } from "../../levantamento/index.ts";
 import {
   moradaDaEncomenda as moradaDaEncomendaDoModulo,
   type CofreDasMoradas,
@@ -465,6 +465,11 @@ export interface Dependencias {
    */
   readonly stockDoDono?: boolean;
   /**
+   * KAM-385 (`COM_CODIGO_DE_BARRAS`): o dono escreve o código de barras, no painel e por CSV.
+   * Desligado por omissão: o código não se grava, e a coluna do CSV é desconhecida.
+   */
+  readonly codigoDeBarras?: boolean;
+  /**
    * KAM-396 (`COM_ZONAS_DE_ENTREGA`): uma entrega pede uma zona activa da loja e soma a
    * taxa dela. Desligado por omissão. Ver o `zonasDeEntrega` do `create_order.ts`.
    */
@@ -552,6 +557,8 @@ export interface Registo {
   readonly ctx: ReturnType<typeof exigirCtx>;
   /** A `COM_STOCK_DO_DONO`. Ver o `stockDoDono` das `Dependencias`. */
   readonly stockDoDono?: boolean;
+  /** A `COM_CODIGO_DE_BARRAS`. Ver o `codigoDeBarras` das `Dependencias`. */
+  readonly codigoDeBarras?: boolean;
   /**
    * A porta estreita para as **chamadas de função** da transacção.
    *
@@ -623,7 +630,7 @@ class StockDaPublicacaoRecusado extends Error {
 }
 
 export async function comRegisto<T>(
-  deps: Dependencias,
+  deps: Pick<Dependencias, "comTenant" | "stockDoDono" | "codigoDeBarras">,
   ctx: Ctx,
   trabalho: (r: Registo) => Promise<T>,
 ): Promise<T> {
@@ -634,6 +641,7 @@ export async function comRegisto<T>(
       ids,
       ctx: validado,
       stockDoDono: deps.stockDoDono === true,
+      codigoDeBarras: deps.codigoDeBarras === true,
       repo: repoBase(cliente, validado.tenantId, ids.merchantId),
       emitir: chamadasDeFuncao(cliente),
     });
@@ -1272,6 +1280,7 @@ export function operacoesDoCom(
   });
   const porta = adaptadorRegisto(deps, agora);
   const importacao = importacoes({
+    codigoDeBarras: deps.codigoDeBarras === true,
     abrir: (ctx, trabalho) => comRegisto(deps, ctx, trabalho),
     async publicavel(ctx, sku, nome) {
       const decidido = await screenDoCom(ctx, {
@@ -1316,7 +1325,7 @@ export function operacoesDoCom(
           const lidas = porEscolher?.entrega.zonas ?? (rascunho.entregaModo === "entrega" && taxa.tipo === "ok" ? taxa.zonas : await zonasActivas(r));
           // Só com zonas é que os pontos decidem a modalidade. Sem os conseguir ler, a loja levanta:
           // é o que quem propõe já trata a seguir.
-          if (lidas.length > 0 && deps.pontosDeLevantamento === true) pontos = await lerComPrazo(r, SQL_PONTOS_ACTIVOS);
+          if (lidas.length > 0 && deps.pontosDeLevantamento === true) pontos = await lerPontosDoCarrinho(r, rascunho);
           opcoes = { opcoesDeEntrega: opcoesDeEntrega(lidas, pontos?.length !== 0, porEscolher) };
         }
         const oferecidos = deps.meiosOferecidos ?? [];
@@ -1339,7 +1348,7 @@ export function operacoesDoCom(
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
         if (deps.pontosDeLevantamento !== true || !comPonto || rascunho.entregaModo !== "levantamento") return ok(comTaxa);
-        return ok({ ...comTaxa, levantamento: await pontoDoRascunho(r, rascunho.levantamentoPontoId, agora(), pontos) });
+        return ok({ ...comTaxa, levantamento: await pontoDoRascunho(r, rascunho, agora(), pontos) });
       });
     },
 

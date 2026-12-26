@@ -14,6 +14,7 @@ import importlib
 import os
 import pkgutil
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -34,9 +35,9 @@ GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
     "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos",
     "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "segunda_pessoa", "revisao", "pontos_na_conversa", "ficha",
-    "menu", "filtros",
+    "menu", "filtros", "ajuda_na_pesquisa",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
-    "cancelar_encomenda", "saida_e_entrega",
+    "cancelar_encomenda", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto",
 )
 #: Os guioes que so `staging` responde, e porque.
 SO_EM_STAGING = {
@@ -48,6 +49,7 @@ SO_EM_STAGING = {
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",
+    "releitura": "espera pela tarefa de quinze em quinze minutos e pelo classificador real",
 }
 #: O sossego antes da limpeza: em `staging` cobre um consumidor atrasado; aqui a base deita-se fora.
 SOSSEGO_AQUI = 2
@@ -105,6 +107,9 @@ def guiao_de(nome: str) -> str:
         texto = trocar(texto, r"^    chegou_a_hora\(cliente\)\n(?=    feito = kubectl)",
                        f"    import fcntl; trinco = open({_PILHA.trinco!r}, 'w'); fcntl.flock(trinco, fcntl.LOCK_EX)\n"
                        "    chegou_a_hora(cliente)\n")
+    if nome == "expirados_juntos":
+        for hora in ("07", "19"):
+            texto = trocar(texto, f"'{hora}:50'", f"'{hora}:58'")
     return texto
 
 
@@ -146,8 +151,13 @@ class Medicoes(unittest.TestCase):
                 saida, erros = processo.communicate(guiao_de(nome), timeout=prazo)
                 fim = f"saiu com {processo.returncode}"
             except subprocess.TimeoutExpired:
-                processo.kill()
-                saida, erros = processo.communicate()
+                # Interrompido, o guiao ainda repoe a loja: morto, deixava a definicao dele aos que vem a seguir.
+                processo.send_signal(signal.SIGINT)
+                try:
+                    saida, erros = processo.communicate(timeout=60)
+                except subprocess.TimeoutExpired:
+                    processo.kill()
+                    saida, erros = processo.communicate()
                 fim = f"nao acabou em {prazo:.0f} s"
         if processo.returncode != 0:
             self.fail(f"{nome} {fim}\n{saida[-3000:]}\n{erros[-2000:]}"

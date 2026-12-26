@@ -20,16 +20,18 @@ import unittest
 import urllib.error
 import urllib.request
 import uuid
+from pathlib import Path
 
 import ligacao
 from tests import factories
-from tests.base import ComBase
+from tests.base import ComBase, ConsultaDoTypeScript
 from tests_entrada import node
 from tests_entrada.test_entrada import ARRANQUE, _sonda, esperar_por, porta_livre
 
 CREDENCIAL_DO_COM = f"ensaio-com-{secrets.token_hex(8)}"
 SEGREDO_DE_INTENTS = f"v1:{base64.b64encode(secrets.token_bytes(32)).decode()}"
 ACABAR = 90.0
+PUBLICAR_TS = Path(__file__).resolve().parents[2] / "services" / "com" / "src" / "releitura" / "publicar.ts"
 
 CSV = (
     "sku;nome;categoria;preco_tipo;preco_kz;stock\r\n"
@@ -62,6 +64,7 @@ class TestImportacao(ComBase):
                 "KAMBA_SECRET_COM_INTERNAL_TOKEN": CREDENCIAL_DO_COM,
                 "COM_RESERVA_NA_CRIACAO": "1",
                 "COM_STOCK_DO_DONO": "1",
+                "COM_CODIGO_DE_BARRAS": "1",
                 "KAMBA_ENV": "dev",
                 "PORT": str(porta),
                 "HOST": "127.0.0.1",
@@ -103,13 +106,15 @@ class TestImportacao(ComBase):
         except urllib.error.HTTPError as erro:
             return erro.code, json.loads(erro.read() or b"{}")
 
-    def importar(self, csv: str, *, repetir: bool = False, confirmar: bool = False, tenant=None, com=None) -> dict:
+    def importar(
+        self, csv: str, *, repetir: bool = False, confirmar: bool = False, publicar: bool = False, tenant=None, com=None
+    ) -> dict:
         codigo, resposta = self.chamar(
             "import-catalog",
             {
                 "conteudo_base64": base64.b64encode(csv.encode()).decode(),
                 "preco_maximo_minor": "10000000000",
-                "publicar": False,
+                "publicar": publicar,
                 "confirmar_variacao": confirmar,
                 "repetir": repetir,
             },
@@ -218,6 +223,47 @@ class TestImportacao(ComBase):
         codigo, recusada = self.vender("ARR-5", 1)
         self.assertEqual((codigo, recusada["erro"]), (409, "OUT_OF_STOCK"))
 
+    def test_sem_classificador_o_produto_fica_por_ler_e_a_releitura_sabe_que_o_dono_o_mandou_por_a_venda(self) -> None:
+        """KAM-500. Este COM nao tem `KAMBA_AGR_URL`: as regras deixam passar, e ninguem le o nome."""
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "  versao_politica, origem, conteudo_sha256) "
+            "VALUES (%s, 'categoria', 'moda', 'permitida', '{}', '1.0.0+m.2', 'regra', sha256('moda'))",
+            (self.tenant,),
+        )
+        csv = (
+            "sku;nome;categoria;preco_tipo;preco_kz;stock\n"
+            "CAM-1;Camisola de malha;moda;fixo;9000;4\nVIN-1;Vinho tinto;moda;fixo;9000;4\n"
+        )
+        self.importar(csv, publicar=True)
+        self.assertEqual(self.acabada()["porPublicar"], 2)
+
+        def do_painel() -> dict:
+            codigo, lista = self.chamar("list-offers", {})
+            self.assertEqual(codigo, 200, lista)
+            for o in lista["valor"]["itens"]:
+                uma = self.chamar("get-offer", {"sku": o["sku"]})[1]["valor"]
+                self.assertEqual(uma.get("nomePorAprovar"), o.get("nomePorAprovar"))
+            return {o["sku"]: (o["estado"], o.get("nomePorAprovar")) for o in lista["valor"]["itens"]}
+
+        self.assertEqual(do_painel(), {"CAM-1": ("rascunho", "por_ler"), "VIN-1": ("rascunho", "bloqueada")})
+
+        # A releitura le o nome e aprova-o: a partir dai o pedido do dono encontra-se, com quem o fez.
+        def pedidos() -> list[tuple]:
+            q = ConsultaDoTypeScript("SQL_PEDIDOS_JA_LIDOS", PUBLICAR_TS)
+            self.cursor.execute(q.sql, q.args(self.tenant))
+            return [tuple(linha)[:2] for linha in self.cursor.fetchall()]
+
+        self.assertEqual(pedidos(), [])
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "  versao_politica, origem, conteudo_sha256) "
+            "SELECT tenant_id, sujeito_tipo, sujeito_ref, 'permitida', '{moda}', versao_politica, 'llm', conteudo_sha256 "
+            "  FROM platform.screening_decision WHERE tenant_id = %s AND sujeito_ref = 'CAM-1' LIMIT 1",
+            (self.tenant,),
+        )
+        self.assertEqual(pedidos(), [("CAM-1", "dono-390")])
+
     def test_duas_ao_mesmo_tempo_entra_uma(self) -> None:
         linhas = "".join(f"P-{i};Produto {i};fixo;100;1\n" for i in range(300))
         ficheiros = [f"sku;nome;preco_tipo;preco_kz;stock\n{linhas}F-{n};Fim;fixo;1;1\n" for n in range(4)]
@@ -294,6 +340,44 @@ class TestImportacao(ComBase):
         fim = self.acabada()
         self.assertEqual(fim["recusadas"], [{"numero": 2, "sku": "ARR-5", "motivo": "mudou_entretanto"}])
         self.assertEqual({linha[0]: linha[5] for linha in self.catalogo()}, {"ARR-5": 40, "OLE-1": 7})
+
+    def codigos(self, tenant: str | None = None) -> dict[str, str | None]:
+        self.cursor.execute(
+            "SELECT sku, codigo_barras FROM platform.offer_terms WHERE tenant_id = %s", (tenant or self.tenant,)
+        )
+        return dict(self.cursor.fetchall())
+
+    def test_o_codigo_de_barras_pelo_ficheiro_e_pelo_painel(self) -> None:
+        """KAM-385: um codigo por loja, contra a base, e cada mudanca com a sua auditoria."""
+        self.importar(
+            "sku;nome;preco_tipo;preco_kz;codigo_barras\n"
+            "ARR-5;Arroz 5 kg;fixo;12500;4006381333931\n"
+            "OLE-1;Oleo 1 L;fixo;2300;0036000291452\n"
+            "SAL-1;Sal;fixo;300;4006381333930\n"
+        )
+        fim = self.acabada()
+        self.assertEqual(fim["recusadas"], [{"numero": 4, "sku": "SAL-1", "motivo": "codigo_barras_invalido"}])
+        self.assertEqual(self.codigos(), {"ARR-5": "4006381333931", "OLE-1": "0036000291452"})
+        self.assertEqual(self.contar("audit_log", "action = 'settings.update'"), 2)
+
+        # O de outro produto, com menos um zero a frente, recusa-se pelos dois caminhos.
+        self.importar("sku;codigo_barras\nARR-5;036000291452\n")
+        self.assertEqual(
+            self.acabada()["recusadas"], [{"numero": 2, "sku": "ARR-5", "motivo": "codigo_barras_de_outro_produto"}]
+        )
+        oferta = self.chamar("get-offer", {"sku": "ARR-5"})[1]["valor"]
+        self.assertEqual(oferta["codigoBarras"], "4006381333931")
+        pedido = {"sku": "ARR-5", "versao": oferta["versao"]}
+        self.assertEqual(self.chamar("update-offer", {**pedido, "codigo_barras": "036000291452"})[0], 400)
+        codigo, gravada = self.chamar("update-offer", {**pedido, "codigo_barras": None})
+        self.assertEqual((codigo, gravada["valor"]["codigoBarras"]), (200, None), gravada)
+        self.assertEqual(self.codigos()["ARR-5"], None)
+        self.assertEqual(self.contar("audit_log", "action = 'settings.update'"), 3)
+        # Noutra loja, o mesmo codigo e livre.
+        outra = self.loja()
+        self.importar("sku;nome;preco_tipo;preco_kz;codigo_barras\nX-1;Outro;fixo;100;036000291452\n", tenant=outra)
+        self.acabada(tenant=outra)
+        self.assertEqual(self.codigos(outra), {"X-1": "036000291452"})
 
     def test_a_importacao_de_uma_loja_nao_se_ve_da_outra(self) -> None:
         outra = self.loja()

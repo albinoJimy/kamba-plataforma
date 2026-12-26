@@ -472,6 +472,83 @@ groups:
           resumo: Ninguem esta a ler as suspensoes de confirmacoes; uma esquecida nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
 
+      # ---------------------------------- reler os conteudos quando a politica muda (KAM-499)
+      #
+      # As series leem-se da base, e por isso tambem veem a tarefa avariada. **Parada de proposito**
+      # (`RELEITURA_PARADA_EM`), a espera e o esperado e nao da alerta. As horas sao *proposta*: uma
+      # releitura com muitas lojas leva horas, e nao e avaria (KAM-499, «Quanto demora»). O
+      # `for` cala o arranque de uma politica nova, que a primeira volta resolve em minutos.
+      - alert: conteudos_por_ler
+        expr: 'max(screening_por_ler_age_seconds) > 43200 and max(screening_releitura_ligada) == 1'
+        for: 30m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha nomes ou fichas de produtos por ler ha mais de 12 h na politica de conteudos em vigor.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
+
+      # O 3 e o `GASTO_MAXIMO_DA_RELEITURA_USD`: a releitura parou, e o que sobra do mes e para os produtos novos.
+      - alert: screening_gasto_alto
+        expr: 'max(screening_gasto_usd) >= 3'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: O classificador de conteudos gastou 3 USD em 30 dias. A releitura parou, e sobra pouco para os produtos novos.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
+
+      - alert: conteudo_ilegivel
+        expr: 'max(screening_ilegiveis) > 0'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: O classificador nunca conseguiu ler um texto de um produto, e a releitura desistiu dele.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
+
+      # As series faltam quando a leitura falha ou o `onboarding-lote` esta em baixo.
+      - alert: conteudos_por_medir
+        expr: 'absent(screening_por_ler_age_seconds) or absent(screening_gasto_usd) or absent(screening_ilegiveis) or absent(screening_releitura_ligada)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ninguem esta a medir a releitura dos conteudos; uma parada ou cara nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
+
+      # ---------------------------------- os nomes que esperam por uma pessoa (KAM-503)
+      #
+      # Parado (a `v_nomes_por_rever` da `0151`): um nome sem caso ha uma hora, um caso que passou 80 % do prazo
+      # sem decisao, ou uma decisao que nao chegou ao produto numa hora. Os prazos sao *proposta*.
+      - alert: nomes_por_rever_parados
+        expr: 'max(review_nomes_parados) > 0'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha nomes de produtos a espera de uma pessoa ha tempo a mais. O dono foi avisado de que teria resposta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
+
+      # A serie sai quando a leitura falha, e falta com o `onboarding-lote` em baixo.
+      - alert: nomes_por_rever_por_medir
+        expr: 'absent(review_nomes_parados)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ninguem esta a medir os nomes de produtos por rever; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
+
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
       # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o

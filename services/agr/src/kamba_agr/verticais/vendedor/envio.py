@@ -13,11 +13,12 @@ from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO_COM_BOTOES
-from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
+from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO_COM_BOTOES, titulo_do_botao
+from ...tls.erros import NOT_FOUND, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
 from ...validador.veredicto import Policy, medir_validacao, validar
+from .ajuda import ajuda_do_turno, frase_das_categorias, lista_da_ajuda
 from .apoio import (
     Dependencias,
     MOTIVO_CITACAO,
@@ -43,7 +44,7 @@ from .cancelar_encomenda import larga_a_lista
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .menu import responder as responder_a_entrada
-from .perguntas import contar, pergunta_dos_ids
+from .perguntas import PERGUNTAS, contar, pergunta_dos_ids
 from .textos import (
     BOTAO_CANCELAR,
     BOTAO_HUMANO,
@@ -64,6 +65,7 @@ from .textos import (
     MSG_SO_TEXTO,
     MSG_SO_TEXTO_POR_PAGAR,
     TEXTOS_DAS_ESCOLHAS,
+    TEXTOS_DA_AJUDA,
     TEXTOS_DA_JORNADA,
 )
 
@@ -308,9 +310,20 @@ def unknown_reply(deps: Dependencias):
                 if pergunta in avisos:
                     texto = FRASE_DO_AVISO[pergunta]
                     break
+        ajuda = ajuda_do_turno(estado)
+        if ajuda:
+            # KAM-387. So sem outra pergunta por fazer: o `retrieve` nao a deixa com nenhuma.
+            texto = f"{FRASE_DO_AVISO[NOT_FOUND]} {frase_das_categorias(())}"
         texto = com_o_aviso_do_cancelar(estado, texto)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
+        if ajuda:
+            opcoes = lista_da_ajuda(ajuda)
+            resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(
+                PERGUNTAS["categorias"],
+                tuple(Opcao(i, titulo_do_botao(i)) for i in opcoes["ids"]),
+                tuple(Opcao(i, titulo_do_botao(i)) for i in opcoes["saidas"]),
+            )
         return resposta
 
     return no
@@ -403,6 +416,8 @@ def safe_reply(deps: Dependencias):
             # KAM-358: «ola» recebia o fora de ambito com o botao de colega. So
             # na aresta 17 (o `intent` e do turno), e as guardas decidem primeiro.
             fora = TEXTOS_DA_JORNADA["boas_vindas"]
+            if deps.ajuda_na_pesquisa:
+                fora = f"{fora} {TEXTOS_DA_AJUDA['dica']}"
         # KAM-384: uma legenda que nao pede nada («segue o comprovativo») fala da imagem.
         da_imagem = _resposta_a_imagem(estado) if fora == MSG_FORA_DE_AMBITO else None
         if da_imagem is not None:
@@ -540,8 +555,7 @@ def send(deps: Dependencias):
         # A lista seleccionavel (KAM-375), pela mesma razao: so vai quando existe.
         lista = tuple(rascunho.get("lista") or ())
         final = com_apresentacao(deps, estado, texto)
-        # KAM-395: a Meta corta o texto deste pedido nos 1024 caracteres. Um maior sai como texto, que
-        # tambem pede a morada escrita.
+        # KAM-395: a base recusa o botao com um texto de mais de 1024 caracteres, e a pergunta sai so.
         pede = bool(rascunho.get("pede_localizacao")) and len(final) <= MAXIMO_DO_TEXTO_COM_BOTOES
         await deps.saida.enfileirar(
             estado,

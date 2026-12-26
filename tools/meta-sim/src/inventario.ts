@@ -209,15 +209,18 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "packages/core-ts/tests/fixtures/eventos_pii.json",
-    ocorrencias: 9,
+    ocorrencias: 48,
     razao:
-      "as nove formas que o detector de PII tem de apanhar, incluindo as que " +
-      "casam por pouco; e JSON e nao leva comentario",
+      "as formas que o detector de PII tem de apanhar, incluindo as que casam por " +
+      "pouco, e os UUID que se parecem com um telefone, com e sem um ao lado " +
+      "(KAM-450); e JSON e nao leva comentario",
   },
   {
     ficheiro: "db/tests/test_eventos_schema.py",
-    ocorrencias: 9,
-    razao: "o guarda de platform.evt_emitir recusa no lado da base (KAM-007)",
+    ocorrencias: 17,
+    razao:
+      "o guarda de platform.evt_emitir recusa no lado da base (KAM-007), e deixa " +
+      "passar um UUID que se parece com um telefone (KAM-450)",
   },
   {
     ficheiro: "db/tests_eventos/test_publicador.py",
@@ -226,11 +229,12 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "db/tests_pagamentos/test_porta.py",
-    ocorrencias: 5,
+    ocorrencias: 8,
     razao:
       "a guarda de PII da platform.append_payment_event, que e a caixa de " +
       "privacidade do KAM-053 e tem de morder no payload **e** no motivo — o " +
-      "motivo viaja para o outbox. Cinco: tres formas no payload (o +244 com " +
+      "motivo viaja para o outbox. Oito: tres do KAM-450 (um UUID que se parece " +
+      "com um telefone, e o telefone ao lado dele, no motivo e no payload), tres formas no payload (o +244 com " +
       "prefixo, o 244 sem ele e um internacional que casa pelo segundo padrao), " +
       "uma no motivo, e a sonda positiva de um payload redigido ao lado, sem a " +
       "qual uma guarda que recusasse tudo deixava as outras quatro verdes. Num " +
@@ -687,6 +691,26 @@ export const INVENTARIO: readonly Entrada[] = [
     ocorrencias: 2,
     razao:
       "o numero inventado da medicao `avisos-por-sms` (KAM-483), que termina no numero do ticket. Nunca recebe um SMS: nao esta na lista dos autorizados, e o envio vai ao fornecedor falso",
+  },
+  {
+    ficheiro: "libs/py-core/tests/test_idx_ajuda.py",
+    ocorrencias: 3,
+    razao: "telefones que a leitura do codigo de barras nao pode tomar por um codigo (KAM-385)",
+  },
+  {
+    ficheiro: "packages/core-ts/tests/trust.codigo_de_barras.test.ts",
+    ocorrencias: 1,
+    razao: "um codigo de barras com o sinal de mais, que se parece com um telefone (KAM-385)",
+  },
+  {
+    ficheiro: "services/agr/tests/test_ajuda_na_pesquisa.py",
+    ocorrencias: 2,
+    razao: "telefones que a pesquisa pelo codigo nao pode tomar por um artigo (KAM-385)",
+  },
+  {
+    ficheiro: "packages/core-ts/tests_bd/nomes.bd.test.ts",
+    ocorrencias: 5,
+    razao: "um codigo de artigo que se parece com um telefone, para a decisao do nome o aceitar (KAM-503)",
   },
 ];
 

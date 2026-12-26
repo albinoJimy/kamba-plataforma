@@ -295,6 +295,8 @@ VISTAS = (
     "v_h12",
     "v_h12_pagantes",
     "v_module_cost_month",
+    # KAM-503: os nomes de produtos a espera de uma pessoa, so do `kamba_batch`.
+    "v_nomes_por_rever",
     "v_oferta_viva",
     "v_onboarding_kpis",
     "v_onboarding_kpis_agregado",
@@ -928,6 +930,13 @@ TABELAS_CONFIRMACOES_PARADAS = ("payment_confirmation_suspensions",)
 #: par, para `contacts`; so tres funcoes a escrevem, e o `kamba_batch` apaga na purga).
 TABELAS_COMPROVATIVO_DE_TRANSFERENCIA = ("payment_account_changes",)
 
+#: O que a revisao dos pontos de stock (KAM-391) acrescenta, pelo nome.
+#:
+#: Duas tabelas de tenant, com RLS `FORCE` pela `tenant_iso`: os pontos onde a loja tem stock
+#: (`stock_points`, que o `kamba_app` escreve por coluna) e quanto ha em cada um (`stock_levels`, cuja
+#: quantidade so as funcoes escrevem). **Ninguem apaga** um ponto: a reserva aponta-lhe.
+TABELAS_PONTOS_DE_STOCK = ("stock_levels", "stock_points")
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -971,12 +980,16 @@ TABELAS = tuple(
         + TABELAS_SAIDA_E_ENTREGA
         + TABELAS_CONFIRMACOES_PARADAS
         + TABELAS_COMPROVATIVO_DE_TRANSFERENCIA
+        + TABELAS_PONTOS_DE_STOCK
     )
 )
 
-#: O que existe em `platform` antes da revisao das confirmacoes paradas (KAM-495), que e o topo
-#: da cadeia desde ela.
-TABELAS_ANTES_DO_COMPROVATIVO = tuple(sorted(set(TABELAS) - set(TABELAS_COMPROVATIVO_DE_TRANSFERENCIA)))
+#: O que existe em `platform` antes da revisao dos pontos de stock (KAM-391), que e o topo da cadeia
+#: desde ela.
+TABELAS_ANTES_DOS_PONTOS_DE_STOCK = tuple(sorted(set(TABELAS) - set(TABELAS_PONTOS_DE_STOCK)))
+TABELAS_ANTES_DO_COMPROVATIVO = tuple(
+    sorted(set(TABELAS_ANTES_DOS_PONTOS_DE_STOCK) - set(TABELAS_COMPROVATIVO_DE_TRANSFERENCIA))
+)
 TABELAS_ANTES_DAS_CONFIRMACOES_PARADAS = tuple(
     sorted(set(TABELAS_ANTES_DO_COMPROVATIVO) - set(TABELAS_CONFIRMACOES_PARADAS))
 )

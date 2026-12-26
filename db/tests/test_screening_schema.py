@@ -127,6 +127,17 @@ VECTORES_DO_CONTEUDO = (
      "db5ba7de56672efc8405bb35167e754c26ac94629cb5f8dae4fa3b06c4dad616"),
 )
 
+#: Os da ficha (KAM-479): `(categoria, nome, descricao, caracteristicas, garantia, resumo)`. Os resumos sao
+#: os do `VECTORES_DA_FICHA` do `packages/core-ts/tests/screening.test.ts`.
+VECTORES_DA_FICHA = (
+    ('moda', 'Camisa', 'Algod\xe3o, corte "direito".', ['Cor: azul', 'Tamanho: M'], '12 meses',
+     "668e716c123034a792b595a29db2ab241d66995108419dcb3b884c015ce66381"),
+    ('moda', 'Camisa', None, [], '12 meses',
+     "767ccf05e42c80310b94ffd0b5c8f7b9cdb44028830ea7bf0a0346d19ff7c0ba"),
+    ('electr\xf3nica', 'P\xe3o \\ quente', 'linha\nnova\t\x01 \u2028 \U0001f457', ['Nota: a/b <b>'], '1 ano',
+     "4457217a84c8a9da955d09d490def92243a712198ad7e53714e6dad3280ba832"),
+)
+
 
 def gravar(cursor, tenant_id: str, **campos) -> None:
     """Uma decisao pelo `SQL_GRAVAR` do modulo, na numeracao dele."""
@@ -191,7 +202,7 @@ class TestDominios(ComBase):
         cursor.execute(q.sql, q.args(tenant, "produto", "sku-1", VERSAO, _sha("camisola")))
         self.assertEqual(
             [tuple(l) for l in cursor.fetchall()],
-            [("condicional", "regra"), ("bloqueada", "regra"), ("permitida", "regra")],
+            [("condicional", "regra", ["moda"]), ("bloqueada", "regra", ["moda"]), ("permitida", "regra", ["moda"])],
         )
 
 
@@ -265,7 +276,7 @@ class TestAplicacao(ComBase):
         gravar(app, a)
         q = ConsultaDoTypeScript("SQL_DECISOES", SQL_TS)
         app.execute(q.sql, q.args(a, "produto", "sku-1", VERSAO, _sha("camisola")))
-        self.assertEqual([tuple(l) for l in app.fetchall()], [("permitida", "regra")])
+        self.assertEqual([tuple(l) for l in app.fetchall()], [("permitida", "regra", ["moda"])])
         factories.contexto(app, b)
         app.execute(q.sql, q.args(a, "produto", "sku-1", VERSAO, _sha("camisola")))
         self.assertEqual(list(app.fetchall()), [])
@@ -294,11 +305,11 @@ class TestReanalise(ComBase):
         gravar(admin, tenant, sujeito_ref="ja-decidido",
                conteudo_sha256=_conteudo("electronica", "produto ja-decidido"))
         q = ConsultaDoTypeScript("SQL_POR_REANALISAR", SQL_TS)
-        admin.execute(q.sql, q.args(VERSAO, 100))
-        linhas = [tuple(l) for l in admin.fetchall() if l[0] == tenant]
-        self.assertEqual(linhas, [(tenant, "por-decidir", "produto por-decidir", "electronica")])
+        admin.execute(q.sql, q.args(VERSAO, 100, None, None, None))
+        linhas = [tuple(l)[:5] for l in admin.fetchall() if l[0] == tenant]
+        self.assertEqual(linhas, [(tenant, "por-decidir", "produto por-decidir", "electronica", False)])
         # Outra versao da politica: os dois publicados voltam a precisar de decisao.
-        admin.execute(q.sql, q.args("1.1.0+m.2", 100))
+        admin.execute(q.sql, q.args("1.1.0+m.2", 100, None, None, None))
         skus = sorted(l[1] for l in admin.fetchall() if l[0] == tenant)
         self.assertEqual(skus, ["ja-decidido", "por-decidir"])
 
@@ -311,7 +322,7 @@ class TestReanalise(ComBase):
 
     def _por_reanalisar(self, admin, tenant: str) -> list[str]:
         q = ConsultaDoTypeScript("SQL_POR_REANALISAR", SQL_TS)
-        admin.execute(q.sql, q.args(VERSAO, 1000))
+        admin.execute(q.sql, q.args(VERSAO, 1000, None, None, None))
         return sorted(l[1] for l in admin.fetchall() if l[0] == tenant)
 
     def test_o_resumo_da_base_e_o_do_motor_octeto_a_octeto(self) -> None:
@@ -339,6 +350,35 @@ class TestReanalise(ComBase):
                 gravar(admin, tenant, sujeito_ref="outro-texto",
                        conteudo_sha256=_conteudo(categoria, nome + " antigo"))
                 self.assertEqual(self._por_reanalisar(admin, tenant), ["outro-texto"])
+
+    def test_o_resumo_da_ficha_e_o_do_motor_octeto_a_octeto(self) -> None:
+        """KAM-479: a linha da ficha sai se e so se a base der o resumo fixado pelo motor.
+
+        Os `CHECK` da ficha nao deixam entrar caracteres de controlo, e e por isso que o vector que
+        os leva se mede com eles tirados da base, so nesta transaccao.
+        """
+        admin = self.ligar("admin").cursor()
+        admin.execute(
+            "SELECT conname FROM pg_constraint WHERE conrelid = 'platform.offer_terms'::regclass "
+            "AND contype = 'c' AND pg_get_constraintdef(oid) ~ 'descricao|caracteristicas|garantia'")
+        for (nome,) in admin.fetchall():
+            admin.execute(f'ALTER TABLE platform.offer_terms DROP CONSTRAINT "{nome}"')
+        q = ConsultaDoTypeScript("SQL_POR_REANALISAR", SQL_TS)
+        for categoria, nome, descricao, linhas, garantia, esperado in VECTORES_DA_FICHA:
+            with self.subTest(nome=nome):
+                tenant = factories.tenant(admin)
+                gravar(admin, tenant, sujeito_tipo="categoria", sujeito_ref=categoria)
+                self._publicado(admin, tenant, "a", nome)
+                admin.execute(
+                    "UPDATE platform.offer_terms SET descricao = %s, caracteristicas = %s::text[], garantia = %s, "
+                    "ficha_origem = 'dono' WHERE tenant_id = %s", (descricao, linhas, garantia, tenant))
+                vistas = []
+                for resumo in (None, esperado, _conteudo(categoria, nome).hex()):
+                    if resumo is not None:
+                        gravar(admin, tenant, sujeito_ref="a", conteudo_sha256=bytes.fromhex(resumo))
+                    admin.execute(q.sql, q.args(VERSAO, 1000, None, None, None))
+                    vistas.append([l[4] for l in admin.fetchall() if l[0] == tenant])
+                self.assertEqual(vistas, [[False, True], [False], []])
 
     def test_uma_decisao_sobre_outro_conteudo_nao_esconde_o_publicado(self) -> None:
         """KAM-119: o achado 1 da revisao adversarial do KAM-222.
@@ -543,7 +583,7 @@ class TestRetiradaDaReanalise(ComBase):
         # Adversarial: o mesmo `sku` e o mesmo conteudo noutro tenant.
         b = self._tenant_com_publicado(admin)
         por_reanalisar = ConsultaDoTypeScript("SQL_POR_REANALISAR", SQL_TS)
-        admin.execute(por_reanalisar.sql, por_reanalisar.args(self.VERSAO_NOVA, 100))
+        admin.execute(por_reanalisar.sql, por_reanalisar.args(self.VERSAO_NOVA, 100, None, None, None))
         self.assertEqual(
             sorted(l[0] for l in admin.fetchall() if l[0] in (a, b)), sorted([a, b])
         )
@@ -566,7 +606,7 @@ class TestRetiradaDaReanalise(ComBase):
         self.assertEqual([tuple(l) for l in admin.fetchall()], [("moda",)])
         decisoes = ConsultaDoTypeScript("SQL_DECISOES", SQL_TS)
         admin.execute(decisoes.sql, decisoes.args(a, "produto", self.SKU, self.VERSAO_NOVA, sha))
-        self.assertEqual([tuple(l) for l in admin.fetchall()], [("bloqueada", "regra")])
+        self.assertEqual([tuple(l) for l in admin.fetchall()], [("bloqueada", "regra", ["alcool"])])
         saida = ConsultaDoTypeScript("SQL_DESPUBLICAR", RETIRADA_TS)
         admin.execute(saida.sql, saida.args(a, self.SKU))
         self.assertEqual([tuple(l) for l in admin.fetchall()], [(self.SKU,)])
@@ -605,7 +645,7 @@ class TestRetiradaDaReanalise(ComBase):
         )
         self.assertEqual(dict(admin.fetchall()), {a: "rascunho", b: "publicado"})
         # E a re-analise seguinte ja nao ve o de A, e continua a ver o de B.
-        admin.execute(por_reanalisar.sql, por_reanalisar.args(self.VERSAO_NOVA, 100))
+        admin.execute(por_reanalisar.sql, por_reanalisar.args(self.VERSAO_NOVA, 100, None, None, None))
         self.assertEqual([l[0] for l in admin.fetchall() if l[0] in (a, b)], [b])
 
     def test_a_saida_de_publicado_passa_com_limitacao_em_vigor(self) -> None:

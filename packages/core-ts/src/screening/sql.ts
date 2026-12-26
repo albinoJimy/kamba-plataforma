@@ -14,9 +14,14 @@
  * `kamba_batch`, que é o papel dos *jobs*.
  */
 
-import type { ChaveDaDecisao, EscritorDeDecisoes, LeitorDeDecisoes, LinhaDeDecisao } from "./motor.ts";
-import type { LeitorDoCatalogo, ProdutoPublicado } from "./reanalise.ts";
-import type { Decisao, Origem } from "./tipos.ts";
+import {
+  type ChaveDaDecisao,
+  type DecisaoGravada,
+  type EscritorDeDecisoes,
+  type LeitorDeDecisoes,
+  type LinhaDeDecisao,
+} from "./motor.ts";
+import type { LeitorDoCatalogo, PosicaoNoCatalogo, ProdutoPublicado } from "./reanalise.ts";
 
 /** O cliente de SQL que este módulo precisa. */
 export interface ClienteSql {
@@ -33,7 +38,7 @@ INSERT INTO platform.screening_decision
 VALUES ($1, $2, $3, $4, $5, $6::text[], $7, $8, $9)`;
 
 export const SQL_DECISOES = `
-SELECT decisao, origem FROM platform.screening_decision
+SELECT decisao, origem, regras FROM platform.screening_decision
 WHERE tenant_id = $1 AND sujeito_tipo = $2 AND sujeito_ref = $3
   AND versao_politica = $4 AND conteudo_sha256 = $5
 ORDER BY criado_at, id`;
@@ -85,22 +90,88 @@ ORDER BY criado_at DESC, id DESC LIMIT 1`;
  * Mudou a categoria do tenant, ou o nome de um publicado? O resumo muda, e o
  * produto volta a ser analisado nesta versão — que é o que se quer: a decisão
  * antiga é sobre um conteúdo que já não é o publicado.
+ *
+ * ## A ficha é outra linha (KAM-479)
+ *
+ * Um produto com ficha dá **duas** linhas: a do nome, e depois a dos textos que
+ * a gravação da ficha mandou ao `screen` (`textosDaFicha`). São duas decisões
+ * porque têm dois efeitos: a do nome tira o produto da venda, a da ficha só a
+ * cala. Um produto sem ficha dá a do nome, e nada mais. O `array_to_string`
+ * salta os textos em falta, como o `textosDaFicha`.
+ *
+ * A ficha lê-se também num rascunho e num pausado, e a do que o nome acabou de
+ * tirar da venda: publicar confere só o nome, e o dono punha outra vez à venda o
+ * texto que a política nova recusa.
+ *
+ * Uma ficha já decidida volta se a marca dela não disser o mesmo que as
+ * decisões, lidas como no `assertPublishable`: a decisão e a marca escrevem-se
+ * às vezes em transacções diferentes, e uma versão anterior do COM não conhece a
+ * marca. Essa só se acerta, sem voltar ao classificador (`decidida`).
+ *
+ * ## O nome que se tentou publicar e ninguém leu (KAM-500)
+ *
+ * Uma linha com `classificador_indisponivel` não é uma decisão: não conta como tal, nem
+ * aqui nem no `assertPublishable`. O nome de um produto fora da venda lê-se se alguma vez
+ * ficou por ler, em qualquer versão, e esta ainda não o decidiu: aprovado pela política
+ * antiga e por publicar, tem de passar também pela nova. Um rascunho que nunca ninguém
+ * tentou publicar não se lê: gastava por nada. `tentada_at` é a primeira dessas falhas.
+ *
+ * `$3` a `$5` são a última linha já tratada nesta execução, ou nulos.
  */
 export const SQL_POR_REANALISAR = `
-SELECT p.tenant_id::text AS tenant_id, p.sku, p.nome, p.categoria_declarada
+SELECT p.tenant_id::text AS tenant_id, p.sku, p.nome, p.categoria_declarada,
+       x.ficha, p.descricao, p.caracteristicas, p.garantia, d.recusada IS NOT NULL AS decidida,
+       p.estado <> 'publicado' AS fora_da_venda, d.tentada_at
 FROM (
-  SELECT o.tenant_id, o.sku, o.nome,
+  SELECT o.tenant_id, o.sku, o.nome, o.descricao, o.caracteristicas, o.garantia, o.estado,
+    o.ficha_recusada_at IS NOT NULL AS calada,
     coalesce((SELECT c.sujeito_ref FROM platform.screening_decision c
               WHERE c.tenant_id = o.tenant_id AND c.sujeito_tipo = 'categoria'
               ORDER BY c.criado_at DESC, c.id DESC LIMIT 1), '') AS categoria_declarada
   FROM platform.offer_terms o
-  WHERE o.estado = 'publicado' AND o.deleted_at IS NULL
+  WHERE o.estado <> 'arquivado' AND o.deleted_at IS NULL
 ) p
-WHERE NOT EXISTS (SELECT 1 FROM platform.screening_decision d
-                  WHERE d.tenant_id = p.tenant_id AND d.sujeito_tipo = 'produto'
-                    AND d.sujeito_ref = p.sku AND d.versao_politica = $1
-                    AND d.conteudo_sha256 = sha256(convert_to('[' || to_json(p.categoria_declarada)::text || ',[' || to_json(p.nome)::text || ']]', 'UTF8')))
-ORDER BY p.tenant_id, p.sku LIMIT $2`;
+CROSS JOIN LATERAL (VALUES
+  (false, to_json(p.nome)::text),
+  (true, array_to_string(ARRAY[to_json(p.nome)::text, to_json(p.descricao)::text,
+     to_json(nullif(array_to_string(p.caracteristicas, '; '), ''))::text, to_json(p.garantia)::text], ','))
+) x(ficha, textos)
+CROSS JOIN LATERAL (
+  SELECT CASE WHEN bool_or(l.origem = 'humano') FILTER (WHERE l.versao_politica = $1)
+              THEN (array_agg(l.decisao ORDER BY l.criado_at DESC, l.id DESC)
+                      FILTER (WHERE l.origem = 'humano' AND l.versao_politica = $1))[1] <> 'permitida'
+              ELSE bool_or(l.decisao <> 'permitida') FILTER (WHERE l.versao_politica = $1 AND NOT l.sem_leitura) END AS recusada,
+         bool_or(l.sem_leitura) AS por_ler,
+         (array_agg(l.decisao ORDER BY l.criado_at DESC, l.id DESC))[1] = 'condicional' AS por_rever,
+         min(l.criado_at) FILTER (WHERE l.sem_leitura) AS tentada_at
+  FROM (SELECT s.*, s.origem <> 'humano' AND 'classificador_indisponivel' = ANY (s.regras) AS sem_leitura
+          FROM platform.screening_decision s) l
+  WHERE l.tenant_id = p.tenant_id AND l.sujeito_tipo = 'produto' AND l.sujeito_ref = p.sku
+    AND l.conteudo_sha256 = sha256(convert_to('[' || to_json(p.categoria_declarada)::text || ',[' || x.textos || ']]', 'UTF8'))
+) d
+WHERE CASE WHEN x.ficha THEN x.textos <> to_json(p.nome)::text ELSE p.estado = 'publicado' OR d.por_ler OR d.por_rever END
+  AND ($3::uuid IS NULL OR (p.tenant_id, p.sku, x.ficha) > ($3::uuid, $4::text, $5::boolean))
+  AND (d.recusada IS NULL OR (x.ficha AND d.recusada <> p.calada))
+ORDER BY p.tenant_id, p.sku, x.ficha LIMIT $2`;
+
+/** As colunas da ficha na `offer_terms`, como a base as dá. */
+export interface FichaGuardada {
+  readonly nome: string;
+  readonly descricao: string | null;
+  /** Cada uma `Nome: valor`. */
+  readonly caracteristicas: readonly string[];
+  readonly garantia: string | null;
+}
+
+/**
+ * Os textos de uma ficha pela ordem em que o `screen` os lê. **Um só sítio**
+ * para a gravação da ficha, a re-análise e o `acertarFicha`: outra ordem era
+ * outro resumo, e a decisão de um não valia para os outros. O `SQL_POR_REANALISAR`
+ * escreve o mesmo em SQL.
+ */
+export function textosDaFicha(f: FichaGuardada): string[] {
+  return [f.nome, f.descricao, f.caracteristicas.join("; "), f.garantia].filter((t): t is string => !!t);
+}
 
 export class EscritorSql implements EscritorDeDecisoes {
   readonly #cliente: ClienteSql;
@@ -132,14 +203,14 @@ export class LeitorSql implements LeitorDeDecisoes {
   }
 
   async decisoes(chave: ChaveDaDecisao) {
-    const { rows } = await this.#cliente.query<{ decisao: Decisao; origem: Origem }>(SQL_DECISOES, [
+    const { rows } = await this.#cliente.query<DecisaoGravada>(SQL_DECISOES, [
       chave.tenantId,
       chave.sujeitoTipo,
       chave.sujeitoRef,
       chave.versaoPolitica,
       Buffer.from(chave.conteudoSha256),
     ]);
-    return rows.map((l) => ({ decisao: l.decisao, origem: l.origem }));
+    return rows.map((l) => ({ decisao: l.decisao, origem: l.origem, regras: l.regras }));
   }
 }
 
@@ -150,18 +221,35 @@ export class CatalogoSql implements LeitorDoCatalogo {
     this.#cliente = cliente;
   }
 
-  async porReanalisar(versao: string, limite: number): Promise<readonly ProdutoPublicado[]> {
-    const { rows } = await this.#cliente.query<{
-      tenant_id: string;
-      sku: string;
-      nome: string;
-      categoria_declarada: string;
-    }>(SQL_POR_REANALISAR, [versao, limite]);
+  async porReanalisar(
+    versao: string,
+    limite: number,
+    depoisDe: PosicaoNoCatalogo | null = null,
+  ): Promise<readonly ProdutoPublicado[]> {
+    const { rows } = await this.#cliente.query<
+      FichaGuardada & {
+        tenant_id: string;
+        sku: string;
+        categoria_declarada: string;
+        ficha: boolean;
+        decidida: boolean;
+        fora_da_venda: boolean;
+      }
+    >(SQL_POR_REANALISAR, [
+      versao,
+      limite,
+      depoisDe?.tenantId ?? null,
+      depoisDe?.sku ?? null,
+      depoisDe === null ? null : depoisDe.ficha === true,
+    ]);
     return rows.map((l) => ({
       tenantId: l.tenant_id,
       sku: l.sku,
       categoriaDeclarada: l.categoria_declarada,
-      textos: [l.nome],
+      ficha: l.ficha,
+      decidida: l.decidida,
+      foraDaVenda: l.fora_da_venda,
+      textos: l.ficha ? textosDaFicha(l) : [l.nome],
     }));
   }
 }

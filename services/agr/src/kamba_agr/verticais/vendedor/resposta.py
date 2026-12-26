@@ -33,6 +33,7 @@ from ...tls.entrega import ENTREGA, LEVANTAMENTO
 from ...tls.erros import OUT_OF_STOCK, PRICE_CHANGED
 from ...tls.preparacao import PRONTA, TEXTOS_DA_PREPARACAO, ainda_prepara
 from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
+from .ajuda import ajuda_do_turno, anuncia_os_resultados, frase_das_categorias, lista_da_ajuda
 from .apoio import Dependencias, _oferta_crua
 from .arestas import (
     ALTERAR_O_PEDIDO,
@@ -51,6 +52,7 @@ from .arestas import (
     MEIO_POR_ESCOLHER,
     PAGAMENTO_JA_PAGO,
     PONTO_POR_LER,
+    PONTO_SEM_STOCK,
     QUANTIDADE_EM_FALTA,
     REMOVER_QUAL,
     STALE_CONFIRMATION,
@@ -72,7 +74,7 @@ from .entrega import (
     id_do_bairro,
 )
 from .leitura import oferece_um_colega
-from .linhas import AVISO_DO_PONTO
+from .linhas import AVISO_DO_PONTO, _da_para_mudar_a_entrega
 from .meios import meios_do_carrinho
 from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
 from .perguntas import perguntar
@@ -87,6 +89,7 @@ from .textos import (
     MSG_ORCAMENTO_OFERTA,
     MSG_PEDIDO_REGISTADO,
     TEXTOS_DAS_ESCOLHAS,
+    TEXTOS_DA_AJUDA,
     TEXTOS_DA_CONSULTA,
     TEXTOS_DA_ENTREGA,
     TEXTOS_DA_JORNADA,
@@ -94,6 +97,7 @@ from .textos import (
     TEXTOS_DO_CARRINHO,
     TEXTOS_DO_REGISTO,
     TEXTOS_DOS_MEIOS,
+    TEXTOS_DO_LEVANTAMENTO,
 )
 
 #: Um digito, para as guardas que precisam de saber se um texto leva numeros.
@@ -142,6 +146,10 @@ def compose(deps: Dependencias):
             notas_do_turno(estado) if DADOS_COMPLETOS in avisos else []
         )
         carrinho = estado.get("cart")
+        # KAM-387: o que se oferece em vez do que falta, por baixo dele.
+        ajuda = ajuda_do_turno(estado)
+        alternativas = ajuda.get("alternativas") or ()
+        do_pedido = tuple(o for o in ofertas if o["sku"] not in alternativas)
         # **O `total` so se cita se o *fact* dele for deste turno.** O carrinho
         # sobrevive ao turno (tem de: o fluxo de dois turnos depende disso) e os
         # *facts* **nao** (§5.3: «so deste turno»), pelo que um `total` do turno
@@ -218,18 +226,25 @@ def compose(deps: Dependencias):
             blocos.append({"type": "text", "text": TEXTOS_DA_REVISAO["linha_do_nome"]})
         if varias is not None:
             if not so_a_pergunta:
-                blocos.extend(_linhas_do_carrinho(varias, ofertas, avisos, facts))
+                blocos.extend(_linhas_do_carrinho(varias, do_pedido, avisos, facts))
             for aviso in (CARRINHO_VAZIO, TIRAR_OU_MANTER):
                 if aviso in avisos:
                     blocos.append({"type": "text", "text": FRASE_DO_AVISO[aviso]})
-        for oferta in ofertas if varias is None else ():
-            blocos.append(
-                {
-                    "type": "item",
-                    "sku": oferta["sku"],
-                    "show": _mostrar_de(oferta, facts),
-                }
-            )
+        if varias is None and not tem_o_total and anuncia_os_resultados(deps, estado, ofertas, avisos):
+            blocos.append({"type": "text", "text": TEXTOS_DA_AJUDA["resultados"]})
+
+        def artigo(oferta: Mapping[str, Any]) -> dict[str, Any]:
+            return {"type": "item", "sku": oferta["sku"], "show": _mostrar_de(oferta, facts)}
+
+        if varias is None:
+            blocos.extend(artigo(o) for o in do_pedido)
+        if ajuda and not tem_o_total:
+            if alternativas:
+                blocos.append({"type": "text", "text": TEXTOS_DA_AJUDA["alternativas"]})
+                blocos.extend(artigo(o) for o in ofertas if o["sku"] in alternativas)
+            else:
+                blocos.append({"type": "text", "text": frase_das_categorias(ofertas)})
+            blocos.append(lista_da_ajuda(ajuda))
         for aviso in (a for a in avisos if a in _PERGUNTAS_DA_QUANTIDADE):
             da_lista = deps.tradutor and escolha is not None and aviso == QUANTIDADE_EM_FALTA
             blocos.append(
@@ -269,7 +284,7 @@ def compose(deps: Dependencias):
                 blocos.extend(_o_que_falta_da_entrega(por_entregar, carrinho, entrega, avisos))
             elif em_espera and not com_o_botao:
                 if carrinho.get("ponto_em_falta"):
-                    blocos.extend(_o_que_falta_do_ponto(carrinho))
+                    blocos.extend(_o_que_falta_do_ponto(deps, estado, carrinho))
                 else:
                     blocos.append({"type": "text", "text": TEXTOS_DOS_MEIOS["sem_meios"]})
                     blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
@@ -363,7 +378,7 @@ def compose(deps: Dependencias):
             blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
 
         delta: dict[str, Any] = {}
-        oferta = _oferta_de_orcamento(deps, estado, ofertas, blocos)
+        oferta = None if ajuda else _oferta_de_orcamento(deps, estado, ofertas, blocos)
         if oferta is not None and await _modulo_activo_ou_nao(deps, estado):
             blocos.append({"type": "text", "text": MSG_ORCAMENTO_OFERTA})
             blocos.append(
@@ -529,11 +544,21 @@ def _o_que_falta_da_entrega(
     return [texto("por_ler"), perguntar("ver_o_carrinho", ids=ids, saidas=(BOTAO_HUMANO,))]
 
 
-def _o_que_falta_do_ponto(carrinho: Mapping[str, Any]) -> list[dict[str, Any]]:
+def _o_que_falta_do_ponto(
+    deps: Dependencias, estado: Mapping[str, Any], carrinho: Mapping[str, Any]
+) -> list[dict[str, Any]]:
     """Porque e que este carrinho ainda nao se confirma, e a lista dos pontos se os ha (KAM-397)."""
     aviso = AVISO_DO_PONTO[carrinho["ponto_em_falta"]]
-    blocos: list[dict[str, Any]] = [{"type": "text", "text": FRASE_DO_AVISO[aviso]}]
     pontos = tuple(carrinho.get("pontos") or ())
+    if aviso == PONTO_SEM_STOCK and not pontos:
+        # KAM-391. Levanta-se tudo no mesmo sitio: muda-se o carrinho, ou recebe-se em casa.
+        entrega = _da_para_mudar_a_entrega(deps, estado)
+        texto = "nenhum_com_tudo" if len(carrinho.get("linhas") or ()) > 1 else "nenhum_com_o_artigo"
+        return [
+            {"type": "text", "text": TEXTOS_DO_LEVANTAMENTO[texto]},
+            perguntar("carrinho_mudar", opcoes="carrinho", cart_id=carrinho["cart_id"], **entrega),
+        ]
+    blocos: list[dict[str, Any]] = [{"type": "text", "text": FRASE_DO_AVISO[aviso]}]
     if pontos:
         blocos.append(_que_ponto(pontos))
     elif aviso == PONTO_POR_LER and carrinho.get("cart_id"):
@@ -593,6 +618,11 @@ def _jornada(
     stock, sem carrinho e sem botoes no turno (achados 5 a 7 da revisao).
     """
     delta: dict[str, Any] = {}
+    ajuda = ajuda_do_turno(estado)
+    if ajuda:
+        # KAM-387: «esse» e a unica alternativa, e nunca o que esta esgotado.
+        ofertas = tuple(o for o in ofertas if o["sku"] in (ajuda.get("alternativas") or ()))
+        delta["ultima_oferta"] = None
     unico = ofertas[0] if len(ofertas) == 1 else None
     if unico is not None and unico.get("preco_tipo") == "sob_consulta":
         unico = None

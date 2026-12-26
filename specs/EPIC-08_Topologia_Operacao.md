@@ -5044,8 +5044,10 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `COM_MEIOS_DE_PAGAMENTO` | Lista do KAM-400, vazia em `prod` | — |
 | `com` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, que `prod` não liga; a do `agr` é a `KAMBA_SEGUNDA_PESSOA`, e ligam-se as duas | — |
 | `com` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, que `prod` não liga | — |
+| `com` | `COM_CODIGO_DE_BARRAS` | Bandeira do KAM-385, que `prod` não liga | — |
 | `com` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, que `prod` não liga | — |
 | `com` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, que `prod` não liga | — |
+| `com` | `COM_PONTOS_DE_STOCK` | Bandeira do KAM-391, que `prod` não liga; pede a `COM_STOCK_DO_DONO` | — |
 | `com` | `KAMBA_CARRINHO_GUARDADO` | Interruptor do KAM-393, que `prod` não liga | — |
 | `com` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, que `prod` não liga; só vale com o de cima | — |
 | `com` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, que `prod` não liga; pede a `KAMBA_COM_IDENTITY_DB_URL`, sem a qual nenhum dado se guarda | — |
@@ -5072,8 +5074,10 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_SMS_PROVIDER` | O fornecedor de SMS (KAM-483), que `prod` não liga; vazio é o falso | — |
 | `onboarding-lote` | `KAMBA_SMS_PROVIDER` | Idem | — |
 | `onboarding-web` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `COM_CODIGO_DE_BARRAS` | Bandeira do KAM-385, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `COM_PONTOS_DE_STOCK` | Bandeira do KAM-391, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_CARRINHO_GUARDADO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, o mesmo do `com` e do `agr`: liga-se nos três | — |

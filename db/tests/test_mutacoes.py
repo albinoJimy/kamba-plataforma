@@ -247,10 +247,15 @@ class TestFatiar(unittest.TestCase):
                     [id(m) for m in sorted(todas, key=id)],
                 )
 
-    def test_as_fatias_acabam_perto_umas_das_outras_e_longe_do_tecto(self) -> None:
-        """Pelo tempo que se espera, e nao pelo numero: uma mutacao da entrada custa vinte das da saida."""
+    def test_a_fatia_mais_longa_fica_perto_da_media_e_longe_do_tecto(self) -> None:
+        """Pelo tempo que se espera, e nao pelo numero: uma mutacao da entrada custa vinte das da saida.
+
+        Quem decide quando a noite acaba e a fatia mais longa, e nenhuma reparticao a poe abaixo da
+        media. Media-se a distancia dela a mais **curta**: subia a cada lote (367 s com 1997
+        mutacoes) por uma fatia ter sobrado meio vazia, com a mais longa a 1% da media.
+        """
         _, segundos = mutacoes.repartir(mutacoes.escolhidas(""), 16)
-        self.assertLessEqual(max(segundos) - min(segundos), 300)
+        self.assertLessEqual(max(segundos), 1.05 * sum(segundos) / len(segundos))
         # O tecto do `mutacoes.yaml` sao 150 min. Acima disto, medir outra vez ou abrir mais fatias.
         self.assertLessEqual(max(segundos) / 60, 125)
 

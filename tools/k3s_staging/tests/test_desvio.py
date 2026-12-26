@@ -29,6 +29,7 @@ NAO_DESVIAM = {
     "instalacao": "nada se confirma",
     "lembretes": "marcacoes, e nao encomendas",
     "passagem_falhada": "nao compra",
+    "releitura": "nao compra: os produtos dela estao pausados",
 }
 
 

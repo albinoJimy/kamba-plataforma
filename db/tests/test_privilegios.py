@@ -1805,6 +1805,25 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: Os pontos de stock (KAM-391), com os privilegios da `pickup_points`. A quantidade de cada um so as
+#: funcoes a escrevem; o reservado move-o o gatilho da reserva, com o papel de quem reserva ou liberta.
+ESPERADO_POR_TABELA.update(
+    {
+        tabela: {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": lote,
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        }
+        for tabela, lote in (("stock_points", set()), ("stock_levels", {"SELECT"}))
+    }
+)
+
 #: A fila de lembretes (KAM-438). **Da aplicacao**, por coluna: o COM marca e fecha
 #: como `kamba_app`. O `kamba_batch` le quem venceu, e apaga no encerramento.
 ESPERADO_POR_TABELA.update(
@@ -2958,6 +2977,15 @@ COLUNAS_POR_PAPEL = {
         "nome", "endereco", "contacto_publico", "horario", "dias_marcados", "preparacao_min", "activo",
         "actor_type", "actor_id",
     },
+    # KAM-391 (revisao dos pontos de stock). A versao e da base, e a quantidade das funcoes.
+    ("kamba_app", "stock_points", "INSERT"): {
+        "tenant_id", "nome", "levantamento_ponto_id", "activo", "actor_type", "actor_id",
+    },
+    ("kamba_app", "stock_points", "UPDATE"): {
+        "nome", "levantamento_ponto_id", "activo", "actor_type", "actor_id",
+    },
+    ("kamba_app", "stock_levels", "UPDATE"): {"reservada", "atualizado_at"},
+    ("kamba_batch", "stock_levels", "UPDATE"): {"reservada", "atualizado_at"},
     # KAM-404 (revisao das devolucoes e do extracto). A decisao nao se altera, e da entrada
     # so muda a associacao: o dia, o valor e a referencia sao o que o banco disse.
     ("kamba_app", "refund_decisions", "INSERT"): {
@@ -3768,6 +3796,9 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "delivery_zones",
     # KAM-397: o mesmo, com o ponto de levantamento.
     "pickup_points",
+    # KAM-391: um `GRANT UPDATE (quantidade)` a mais dava a aplicacao subir o stock de um ponto.
+    "stock_points",
+    "stock_levels",
     # KAM-404: um `GRANT UPDATE (desfecho)` a mais reescrevia o que o dono decidiu, e um
     # `GRANT UPDATE (valor_minor)` o que o banco disse.
     "refund_decisions",
@@ -4502,6 +4533,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-433: o alerta e a lista leem pelo papel do lote. Decidir e do portao (KAM-484).
     "platform.pagamentos_retidos": {"kamba_batch"},
     "platform.retido_decidir": {"kamba_breakglass"},
+    "platform.revisao_nome_decidir": {"kamba_breakglass"},
     # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
     # perguntam se esta parada.
     "platform.confirmacao_parada": set(),
@@ -4567,6 +4599,11 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.screening_decision_imutavel": set(),
     "platform.stock_consumir_reservas": {"kamba_app"},
     "platform.stock_declarar": {"kamba_app"},
+    "platform.stock_points_auditar": set(),
+    "platform.stock_points_guardar": set(),
+    "platform.stock_pontos_conferir": set(),
+    "platform.stock_repartir": {"kamba_app"},
+    "platform.stock_reserva_no_ponto": set(),
     "platform.stock_reserva_transicao_valida": set(),
     "platform.ten_consumir": {"kamba_app", "kamba_batch"},
     "platform.ten_periodo": {"kamba_app", "kamba_batch"},

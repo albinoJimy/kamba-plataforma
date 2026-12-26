@@ -74,7 +74,7 @@ import time
 from collections.abc import Callable
 from typing import Any, Final
 
-from kamba_core.idx import pesquisa
+from kamba_core.idx import ajuda, pesquisa
 from kamba_core.idx.embeddings import ConsultaVectorial
 from kamba_core.idx.metricas import METRICAS as METRICAS_DO_IDX
 
@@ -96,6 +96,16 @@ RRF_K: Final = 60
 #: O unico filtro que o `search_catalog` aceita, e e o do §6.3: o tecto de preco,
 #: em unidade menor inteira, aplicado na oferta viva e nunca no indice.
 FILTRO_DE_PRECO: Final = "max_preco_minor"
+
+#: KAM-387. O que o grafo pede quando a pesquisa nao serve: as categorias da loja, as alternativas
+#: a um `sku` esgotado, ou se a referencia existe. Cada um vem sozinho, e nao pesquisa.
+FILTRO_DAS_CATEGORIAS: Final = "categorias"
+FILTRO_DAS_ALTERNATIVAS: Final = "alternativas_a"
+#: O artigo cuja referencia o texto diz, e mais nada: sem ele, nao pesquisa.
+FILTRO_DA_REFERENCIA: Final = "referencia"
+
+#: Quanto a leitura da referencia pode levar do tecto da pesquisa. *Proposta*.
+TECTO_DA_REFERENCIA_MS: Final = 300
 
 #: Um inteiro nao negativo que cabe num `bigint`: ate 18 algarismos ASCII.
 _INTEIRO_NAO_NEGATIVO: Final = re.compile(r"[0-9]{1,18}")
@@ -155,12 +165,46 @@ class LigacaoVectorial:
         return self._vectorial
 
 
+def _ajudar(pedido: Pedido, filtros: dict[str, str], *, com_codigo: bool = False) -> Resposta:
+    """As alternativas a um artigo ou, sem elas, as categorias da loja (KAM-387).
+
+    Nao soma ao que se procurou na loja nem a metrica da pesquisa: o cliente nao pesquisou nada.
+    """
+    if len(filtros) != 1:
+        raise ErroDeBackend(VALIDATION_ERROR, "a ajuda da pesquisa pede-se sem outros filtros")
+    inicio = time.perf_counter()
+    if FILTRO_DA_REFERENCIA in filtros:
+        return Resposta(data={"candidatos": _pela_referencia(pedido, com_codigo)})
+    dados: dict[str, Any] = {"candidatos": (), "categorias": ()}
+    sku = filtros.get(FILTRO_DAS_ALTERNATIVAS)
+    try:
+        if sku is not None:
+            dados["candidatos"] = tuple(
+                {**linha, "score": 1.0}
+                for linha in ajuda.alternativas(
+                    pedido.ligacao, pedido.ctx.tenant_id, sku, tecto_ms=pedido.timeout_ms
+                )
+            )
+        if not dados["candidatos"]:
+            gasto = (time.perf_counter() - inicio) * 1_000
+            dados["categorias"] = ajuda.categorias_da_loja(
+                pedido.ligacao, pedido.ctx.tenant_id, pedido.args.query, tecto_ms=int(pedido.timeout_ms - gasto)
+            )
+    except Exception as erro:
+        if _e_cancelamento(erro):
+            raise TimeoutError(f"a ajuda da pesquisa passou do tecto de {pedido.timeout_ms} ms") from erro
+        raise
+    return Resposta(data=dados)
+
+
 def executar(
     pedido: Pedido,
     ligacao: LigacaoVectorial | None = None,
     *,
     esgotados_no_fim: bool = False,
     com_filtros: bool = False,
+    com_referencia: bool = False,
+    com_codigo: bool = False,
     contar_procura: Callable[[str], None] | None = None,
 ) -> Resposta:
     """`search_catalog(query, filtros)`: ate tres candidatos, com `score` em [0, 1].
@@ -179,6 +223,10 @@ def executar(
     Com `esgotados_no_fim` (KAM-390), um esgotado so sai se os disponiveis nao
     encherem a resposta, ou se for o que melhor casa com a pergunta.
 
+    Com `com_referencia` (KAM-387), quem escreve a referencia de um artigo recebe esse artigo, e nao
+    os que tem palavras parecidas. Com `com_codigo` (KAM-385), tambem quem escreve o codigo de barras,
+    ou a referencia sem os hifenes.
+
     Com `contar_procura` (KAM-412), a pesquisa soma ao que se procurou na loja
     (`procura_do_dia`), e e ele quem recebe o nome do erro de uma contagem
     perdida. Um «ver mais» e a mesma pesquisa e nao soma outra vez.
@@ -188,7 +236,10 @@ def executar(
             "o `search_catalog` le o `idx` e precisa de ligacao. Uma especificacao "
             "de backend `idx` sem tomada e defeito de registo, nao resposta"
         )
-    tecto_de_preco = _tecto_de_preco(dict(pedido.args.filtros))
+    filtros = dict(pedido.args.filtros)
+    if {FILTRO_DAS_CATEGORIAS, FILTRO_DAS_ALTERNATIVAS, FILTRO_DA_REFERENCIA} & set(filtros):
+        return _ajudar(pedido, filtros, com_codigo=com_codigo)
+    tecto_de_preco = _tecto_de_preco(filtros)
     # O prazo do vector cabe no tecto da tool: quem o corta e o `procurar`,
     # que conta tambem o tempo da porta e da primeira transaccao.
     vectorial = ligacao.actual if ligacao is not None else None
@@ -203,13 +254,28 @@ def executar(
             "cursor_da_pagina": pedido.paginacao.get("cursor"),
         }
     inicio = time.perf_counter()
+    tecto_ms = pedido.timeout_ms
+    if com_referencia and not (pedido.paginacao or {}).get("cursor"):
+        com_ela = _pela_referencia(pedido, com_codigo)
+        if com_ela:
+            if contar_procura is not None:
+                contar(pedido, "", (str(c["sku"]) for c in com_ela), contar_procura)
+            return Resposta(
+                data={
+                    "candidatos": com_ela,
+                    # Duas referencias numa compra: mostram-se, para nao levar so uma calada.
+                    **({"so_parecidos": True} if len(com_ela) > 1 else {}),
+                    **({"ha_mais": False, "proximo_cursor": None} if pedido.paginacao else {}),
+                }
+            )
+        tecto_ms = max(1, int(tecto_ms - (time.perf_counter() - inicio) * 1_000))
     try:
         procura = pesquisa.procurar(
             pedido.ligacao,
             pedido.ctx.tenant_id,
             pedido.args.query,
             max_preco_minor=tecto_de_preco,
-            tecto_ms=pedido.timeout_ms,
+            tecto_ms=tecto_ms,
             vectorial=vectorial,
             esgotados_no_fim=esgotados_no_fim,
             com_filtros=com_filtros,
@@ -318,6 +384,23 @@ def executar(
     return Resposta(data=dados)
 
 
+def _pela_referencia(pedido: Pedido, com_codigo: bool) -> tuple[dict[str, Any], ...]:
+    """O artigo cuja referencia o cliente escreveu. Uma leitura demorada nao tira a pesquisa."""
+    try:
+        linhas = ajuda.por_referencia(
+            pedido.ligacao,
+            pedido.ctx.tenant_id,
+            pedido.args.query,
+            tecto_ms=TECTO_DA_REFERENCIA_MS,
+            com_codigo=com_codigo,
+        )
+    except Exception as erro:
+        if _e_cancelamento(erro):
+            return ()
+        raise
+    return tuple({**linha, "score": 1.0} for linha in linhas)
+
+
 def pergunta_da_normalizacao(normalizacao: Any) -> str | None:
     """A pergunta que a normalizacao pede ao AGR, ou `None` (KAM-062).
 
@@ -349,10 +432,12 @@ def executores_do_idx(
     *,
     esgotados_no_fim: bool = False,
     com_filtros: bool = False,
+    com_referencia: bool = False,
+    com_codigo: bool = False,
     contar_procura: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """O executor do `search_catalog`, pelo nome canonico da tool."""
-    if ligacao is None and not esgotados_no_fim and not com_filtros and contar_procura is None:
+    if ligacao is None and not esgotados_no_fim and not com_filtros and not com_referencia and contar_procura is None:
         return {"search_catalog": executar}
     return {
         "search_catalog": functools.partial(
@@ -360,12 +445,17 @@ def executores_do_idx(
             ligacao=ligacao,
             esgotados_no_fim=esgotados_no_fim,
             com_filtros=com_filtros,
+            com_referencia=com_referencia,
+            com_codigo=com_codigo,
             contar_procura=contar_procura,
         )
     }
 
 
 __all__ = [
+    "FILTRO_DAS_ALTERNATIVAS",
+    "FILTRO_DA_REFERENCIA",
+    "FILTRO_DAS_CATEGORIAS",
     "FILTRO_DE_PRECO",
     "LIMIAR_DO_RRF",
     "LigacaoVectorial",

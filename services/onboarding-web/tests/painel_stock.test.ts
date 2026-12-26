@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { ComercioEmMemoria, ComercioPorHttp, type Importacao, type Oferta } from "../src/painel/comercio.ts";
-import { FICHEIRO_MAXIMO, MODELO, TEXTOS_DA_LINHA, TEXTOS_DO_FICHEIRO } from "../src/painel/importacao.ts";
+import { FICHEIRO_MAXIMO, MODELO, MODELO_COM_CODIGO, TEXTOS_DA_LINHA, TEXTOS_DO_FICHEIRO } from "../src/painel/importacao.ts";
 import { MetricasDoPainel } from "../src/painel/metricas.ts";
 import { rotasDoPainel } from "../src/painel/rotas.ts";
 import { NOME_DO_COOKIE_DO_PAINEL, RevogacoesEmMemoria, cunharSessao, novaSessao } from "../src/painel/sessao.ts";
@@ -38,14 +38,14 @@ function importacao(extra: Partial<Importacao> = {}): Importacao {
   };
 }
 
-function montar(stockDoDono = true) {
+function montar(stockDoDono = true, codigoDeBarras = false) {
   const comercio = new ComercioEmMemoria();
   comercio.semear(TENANT_A, [oferta()]);
   comercio.semear(TENANT_B, [oferta({ sku: "so-de-b" })]);
   const metricas = new MetricasDoPainel();
   const revogacoes = new RevogacoesEmMemoria();
   const app = rotasDoPainel({
-    comercio, metricas, revogacoes, stockDoDono,
+    comercio, metricas, revogacoes, stockDoDono, codigoDeBarras,
     canal: { ler: async () => { throw new Error("nao se usa"); } },
     casos: { porId: async (id) => (id === CASO_A ? { tenantId: TENANT_A, fase: "activo" } : null) },
     anelDaAssinatura: [CHAVE, null],
@@ -275,4 +275,94 @@ test("KAM-390: os motivos, o modelo e os tectos sao os do COM", () => {
   assert.match(folha, /BYTES_MAXIMOS_DA_FOLHA = 1024 \* 1024;/);
   assert.equal(FICHEIRO_MAXIMO, 1024 * 1024);
   assert.equal(Number(/STOCK_MAXIMO_DA_FOLHA = ([0-9_]+);/.exec(folha)![1]!.replaceAll("_", "")), STOCK_MAXIMO);
+});
+
+// ------------------------------------------------ KAM-385: o codigo de barras
+
+const EAN = "4006381333931";
+
+test("KAM-385: o dono grava so o codigo de barras, e vazio tira-o", async () => {
+  const m = montar(true, true);
+  assert.equal((await m.app.fetch(patch({ codigo_barras: "4 006381 333931", versao: V0 }))).status, 200);
+  const depois = m.comercio.ofertas.get(TENANT_A)!.get("arroz")!;
+  assert.deepEqual([depois.codigoBarras, depois.precoMinor, depois.stockQuantidade], [EAN, 1_000_050n, 12]);
+  const pagina = await (await m.app.fetch(get("/painel/produtos/arroz"))).text();
+  assert.ok(pagina.includes(`name="codigo_barras" inputmode="numeric" maxlength="20" value="${EAN}"`));
+  assert.equal((await m.app.fetch(patch({ codigo_barras: "", versao: depois.versao }))).status, 200);
+  assert.equal(m.comercio.ofertas.get(TENANT_A)!.get("arroz")!.codigoBarras, null);
+});
+
+test("KAM-385: um codigo errado e 400, e o de outro produto da loja e 409", async () => {
+  const m = montar(true, true);
+  m.comercio.semear(TENANT_A, [oferta(), oferta({ sku: "massa", codigoBarras: EAN })]);
+  for (const codigo of ["4006381333930", "abc", 4006381333931, "0000000000000"]) {
+    const r = await m.app.fetch(patch({ codigo_barras: codigo, versao: V0 }));
+    assert.deepEqual([r.status, await r.json()], [400, { erro: "campo", campo: "codigo_barras" }], String(codigo));
+  }
+  const repetido = await m.app.fetch(patch({ codigo_barras: EAN, versao: V0 }));
+  assert.deepEqual([repetido.status, await repetido.json()], [409, { erro: "codigo_repetido" }]);
+  assert.equal(m.comercio.gravacoes.length, 0);
+});
+
+test("KAM-385: com a bandeira desligada, nem campo, nem coluna, nem gravacao", async () => {
+  const m = montar(true, false);
+  const r = await m.app.fetch(patch({ codigo_barras: EAN, stock: 7, versao: V0 }));
+  assert.deepEqual([r.status, await r.json()], [400, { erro: "campo", campo: "codigo_barras_por_ligar" }]);
+  assert.doesNotMatch(await (await m.app.fetch(get("/painel/produtos/arroz"))).text(), /name="codigo_barras"/);
+  assert.doesNotMatch(await (await m.app.fetch(get("/painel/importacao"))).text(), /codigo_barras/);
+});
+
+test("KAM-385: um COM que nao grava o codigo nao da «gravado»", async () => {
+  const m = montar(true, true);
+  const original = m.comercio.alterarOferta.bind(m.comercio);
+  m.comercio.alterarOferta = async (t, a, { codigoBarras: _codigo, ...x }) => original(t, a, x);
+  assert.equal((await m.app.fetch(patch({ codigo_barras: EAN, versao: V0 }))).status, 503);
+});
+
+test("KAM-385: o adaptador manda o codigo ao COM e le o que ele guarda", async () => {
+  const corpos: Record<string, unknown>[] = [];
+  const com = new ComercioPorHttp("http://com:3002", "cred", async (_url, init) => {
+    corpos.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+    return new Response(JSON.stringify({ tipo: "ok", valor: { ...oferta(), precoMinor: "5", codigoBarras: EAN } }));
+  });
+  const actor = { id: CASO_A, traceId: "t" };
+  const r = await com.alterarOferta(TENANT_A, actor, { sku: "arroz", preco: null, codigoBarras: null, versao: V0 });
+  assert.equal(corpos[0]!["codigo_barras"], null);
+  assert.ok(r.tipo === "ok");
+  assert.equal(r.valor.codigoBarras, EAN);
+  await com.alterarOferta(TENANT_A, actor, { sku: "arroz", preco: null, stock: 1, versao: V0 });
+  assert.ok(!("codigo_barras" in corpos[1]!));
+});
+
+test("KAM-385: o modelo com a coluna e o de sempre mais o codigo", async () => {
+  const r = await montar(true, true).app.fetch(get("/painel/importacao/modelo"));
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), Buffer.from(MODELO_COM_CODIGO, "utf8"));
+  const folha = readFileSync(new URL("../../com/src/produtos/folha.ts", import.meta.url), "utf8");
+  const coluna = /COLUNA_DO_CODIGO = "([a-z_]+)"/.exec(folha)![1]!;
+  const esperado = [coluna, EAN, "", undefined];
+  const linhas = (modelo: string): string[] => modelo.split("\r\n");
+  assert.deepEqual(linhas(MODELO_COM_CODIGO), linhas(MODELO).map((l, i) => (esperado[i] === undefined ? l : `${l};${esperado[i]}`)));
+});
+
+test("KAM-500: a lista e a página dizem se o nome foi recusado ou se só falta verificá-lo", async () => {
+  const dizeres = {
+    por_ler: [/<strong>Nome por verificar<\/strong>/, /falta verificar o nome\. Não foi recusado/],
+    por_rever: [/<strong>Nome por rever<\/strong>/, /uma pessoa da KAMBÁ tem de ver o nome\. Já lhe foi pedido/],
+    bloqueada: [/<strong>Nome recusado<\/strong>/, /não aceitam este nome/],
+  } as const;
+  for (const [nomePorAprovar, [lista, pagina]] of Object.entries(dizeres)) {
+    // Pelo adaptador, que é quem lê o que o COM responde.
+    const crua = { ...oferta({ estado: "rascunho" }), precoMinor: "1000000", nomePorAprovar };
+    const http = new ComercioPorHttp("http://com", "x", (async (url: string) =>
+      Response.json({ tipo: "ok", valor: url.endsWith("list-offers") ? { itens: [crua], truncada: false } : crua })) as never);
+    const m = montar();
+    m.comercio.listarOfertas = (t) => http.listarOfertas(t, { id: CASO_A, traceId: "t" });
+    m.comercio.obterOferta = (...a) => http.obterOferta(...a);
+    assert.match(await (await m.app.fetch(get("/painel/produtos"))).text(), lista);
+    assert.match(await (await m.app.fetch(get("/painel/produtos/arroz"))).text(), pagina);
+  }
+  const m = montar();
+  for (const caminho of ["/painel/produtos", "/painel/produtos/arroz"]) {
+    assert.doesNotMatch(await (await m.app.fetch(get(caminho))).text(), /Nome por|Nome recusado|falta verificar/);
+  }
 });

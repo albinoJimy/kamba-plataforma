@@ -224,6 +224,19 @@ export function auditarPreco(
   );
 }
 
+/** Audita um código de barras escrito pelo dono (KAM-385). A acção é a da ficha do produto. */
+export function auditarCodigo(
+  cliente: ClienteSql,
+  tenantId: string,
+  actor: Actor,
+  sku: string,
+  antes: Instantaneo,
+  depois: Instantaneo,
+  origem: Origem,
+): Promise<void> {
+  return auditar(cliente, tenantId, actor, "settings.update", sku, antes, depois, origem);
+}
+
 /** Audita um ajuste de stock. `action = 'stock.adjust'`. */
 export function auditarStock(
   cliente: ClienteSql,

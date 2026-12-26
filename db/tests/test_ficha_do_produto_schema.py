@@ -13,6 +13,7 @@ from tests.base import VIOLACAO_DE_CHECK, ComBase, alembic, alembic_ok
 from tests.test_zonas_de_entrega_schema import _ComLinhasGravadas
 
 [REVISAO] = sorted((base.DB / "migrations" / "versions").glob("*_ficha_do_produto.py"))
+[POR_CORRIGIR] = sorted((base.DB / "migrations" / "versions").glob("*_ficha_por_corrigir.py"))
 OFERTA = (
     "INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, currency, stock_modo, estado) "
     "VALUES (%s, 'camisa', 'Camisa Azul', 'fixo', 500000, 'AOA', 'indicativo', 'rascunho')"
@@ -23,8 +24,8 @@ FICHA = (
 )
 
 
-def _anterior() -> str:
-    [linha] = [x for x in REVISAO.read_text(encoding="utf-8").splitlines() if x.startswith("down_revision")]
+def _anterior(revisao=REVISAO) -> str:
+    [linha] = [x for x in revisao.read_text(encoding="utf-8").splitlines() if x.startswith("down_revision")]
     return linha.split('"')[1]
 
 
@@ -95,6 +96,46 @@ class TestFichaDoProduto(ComBase):
                 self.admin.execute(FICHA, self._valores(garantia="12 meses"))
                 self.assertEqual(len(self.admin.fetchall()), quantas)
                 self.admin.execute("RESET ROLE")
+
+
+class TestFichaPorCorrigir(ComBase):
+    """KAM-479: a marca com que a re-analise cala uma ficha."""
+
+    def test_a_aplicacao_marca_so_a_da_loja_dela(self) -> None:
+        admin = self.ligar("admin").cursor()
+        a, b = factories.tenant(admin), factories.tenant(admin)
+        for tenant in (a, b):
+            admin.execute(OFERTA, (tenant,))
+        marcar = "UPDATE platform.offer_terms SET ficha_recusada_at = now() RETURNING tenant_id::text"
+        admin.execute("SET LOCAL ROLE kamba_app")
+        factories.contexto(admin, a)
+        admin.execute(marcar)
+        self.assertEqual([tuple(l) for l in admin.fetchall()], [(a,)])
+
+
+class TestDowngradeDaFichaPorCorrigir(_ComLinhasGravadas):
+    TABELAS = ("offer_terms",)
+
+    def test_com_uma_ficha_calada_recusa_e_sem_ela_desce_e_volta(self) -> None:
+        conexao = self._ligar()
+        c = conexao.cursor()
+        c.execute(OFERTA, (self.tenant,))
+        c.execute("UPDATE platform.offer_terms SET ficha_recusada_at = now() WHERE tenant_id = %s", (self.tenant,))
+        conexao.commit()
+        resultado = alembic("downgrade", _anterior(POR_CORRIGIR))
+        self.assertNotEqual(resultado.returncode, 0, "o downgrade devia recusar")
+        self.assertIn(f"downgrade da {POR_CORRIGIR.name[:4]} recusado", resultado.stderr)
+        alembic_ok("upgrade", "head")
+        c.execute("UPDATE platform.offer_terms SET ficha_recusada_at = NULL WHERE tenant_id = %s", (self.tenant,))
+        conexao.commit()
+        alembic_ok("downgrade", _anterior(POR_CORRIGIR))
+        try:
+            c.execute("SELECT count(*) FROM information_schema.columns "
+                      "WHERE table_name = 'offer_terms' AND column_name = 'ficha_recusada_at'")
+            self.assertEqual(c.fetchone()[0], 0)
+            conexao.commit()
+        finally:
+            alembic_ok("upgrade", "head")
 
 
 class TestDowngradeDaFicha(_ComLinhasGravadas):

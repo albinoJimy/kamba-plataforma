@@ -15,7 +15,9 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
-from .apoio import Dependencias, _mensagens_deste_turno
+from kamba_core.idx.ajuda import CODIGO_MARCADO
+
+from .apoio import Dependencias, _mensagens_deste_turno, com_codigos
 from .escolha import _ACRESCENTA, _DE_RESPOSTA, _so_fala_do_artigo
 from .leitura import (
     _CORTESIA,
@@ -117,7 +119,7 @@ def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
     if any(intencao_por_regras(t) == "humano" for t in textos):
         return None
     for i, texto in enumerate(textos):
-        lido = _ler(estado, vivo, texto, com_revisao=deps.revisao, com_nome=deps.dados_do_cliente is not None)
+        lido = _ler(estado, vivo, com_codigos(deps, texto), com_revisao=deps.revisao, com_nome=deps.dados_do_cliente is not None)
         if lido is None:
             continue
         outros = [t for j, t in enumerate(textos) if j != i]
@@ -283,6 +285,7 @@ def _so_do_carrinho(dito: str) -> bool:
     return all(
         p in _SEM_ARTIGO | _DE_RESPOSTA | _DO_CARRINHO
         or p + "s" in _SEM_ARTIGO
+        or p.startswith(CODIGO_MARCADO)
         or _REMOVER.fullmatch(p)
         or _ALTERAR.fullmatch(p)
         for p in palavras_soltas(dito)

@@ -87,7 +87,7 @@ interface Produto extends Record<string, unknown> {
 }
 
 function produto(campos: Partial<Produto> = {}): Produto {
-  return { nome: "Camisa", estado: "publicado", descricao: null, caracteristicas: [], garantia: null, ficha_origem: null, ...campos };
+  return { nome: "Camisa", estado: "publicado", descricao: null, caracteristicas: [], garantia: null, ficha_origem: null, ficha_recusada_at: null, ...campos };
 }
 
 test("palavras parecidas com moeda ou preço não se recusam", () => {
@@ -113,11 +113,12 @@ function base(p: Produto | null, opcoes: { screen?: "recusa" | "cai" | "ninguem"
         emitidos.push(JSON.parse(String(parametros[5])));
         return { rows: [{ event_id: "e" }] };
       }
+      if (sql.includes("screening_decision")) return { rows: [] };
       assert.deepEqual(parametros.slice(0, 2), [TENANT, "camisa"]);
       if (p === null) return { rows: [] };
-      if (sql.includes("UPDATE platform.offer_terms")) {
+      if (sql.includes("SET descricao = $3")) {
         const [descricao, caracteristicas, garantia, ficha_origem] = parametros.slice(2);
-        Object.assign(p, { descricao, caracteristicas, garantia, ficha_origem });
+        Object.assign(p, { descricao, caracteristicas, garantia, ficha_origem, ficha_recusada_at: null });
       } else if (!sql.includes("FOR UPDATE") && parametros[2] === false && p["estado"] !== "publicado") {
         return { rows: [] };
       }
@@ -159,7 +160,7 @@ test("o dono grava, o texto vai ao screening com o nome, e o resumo da auditoria
   const lida = await b.versaoLida();
   const r = await b.gravar(DONO, TEXTOS, lida);
   assert.ok(r.tipo === "ok" && r.valor.desfecho === "gravada");
-  assert.deepEqual(r.valor.ficha, { ...TEXTOS, doDono: true, versao: await b.versaoLida() });
+  assert.deepEqual(r.valor.ficha, { ...TEXTOS, doDono: true, porCorrigir: false, versao: await b.versaoLida() });
   assert.notEqual(r.valor.ficha.versao, lida);
   assert.deepEqual(b.vistos, [["Camisa", TEXTOS.descricao, "Marca: Lua; Medidas: 120x60 cm", "12 meses"]]);
   assert.equal(b.auditados.length, 1);
@@ -187,6 +188,26 @@ test("um texto que o screening não deixa publicar não se grava, e sem classifi
     assert.equal(desfecho(await b.gravar(DONO, TEXTOS)), esperado);
     assert.deepEqual([p["descricao"], b.auditados.length], [null, 0]);
   }
+});
+
+test("uma ficha recusada por uma política nova: o cliente lê-a vazia, o dono lê-a, e gravar volta a mostrá-la", async () => {
+  const recusada = {
+    descricao: "Camisa", caracteristicas: ["Medidas: M"], garantia: "1 ano", ficha_origem: "dono", ficha_recusada_at: new Date(),
+  };
+  const p = produto(recusada);
+  const b = base(p);
+  const cliente = await b.operacoes.ler(ctx("agente", "grafo-vendedor"), "camisa");
+  assert.ok(cliente.tipo === "ok");
+  assert.deepEqual({ ...cliente.valor, versao: "" }, { ...SEM_NADA, doDono: true, porCorrigir: false, versao: "" });
+  const dono = await b.operacoes.ler(DONO, "camisa");
+  assert.ok(dono.tipo === "ok");
+  assert.deepEqual([dono.valor.descricao, dono.valor.porCorrigir], ["Camisa", true]);
+
+  // O mesmo texto, que uma pessoa entretanto aprovou, não é uma repetição: tem de o voltar a mostrar.
+  const mesmo: TextosDaFicha = { descricao: "Camisa", caracteristicas: [{ nome: "Medidas", valor: "M" }], garantia: "1 ano" };
+  assert.equal(desfecho(await b.gravar(DONO, mesmo)), "ok:gravada");
+  assert.equal(p["ficha_recusada_at"], null);
+  assert.equal(b.emitidos.length, 1, "a pesquisa volta a ler a ficha");
 });
 
 test("a importação aproveita o que serve, e nunca escreve por cima do dono", async () => {

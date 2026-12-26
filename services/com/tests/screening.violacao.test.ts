@@ -30,6 +30,7 @@ import {
   CatalogoSql,
   conteudoSha256,
   EmissorSql,
+  FichaSql,
   EscritorSql,
   FINALIDADE_DO_CATALOGO,
   politicaCorrente,
@@ -203,7 +204,7 @@ function base(opcoes: {
               // A decisão de outra transacção por confirmar não se vê.
               !(estado.porConfirmar.has(l.transaccao) && l.transaccao !== transaccao),
           )
-          .map((l) => ({ decisao: l.decisao, origem: l.origem }));
+          .map((l) => ({ decisao: l.decisao, origem: l.origem, regras: l.regras }));
         return { rows };
       }
       if (sql === SQL_POR_REANALISAR) {
@@ -421,6 +422,7 @@ function reanalisarSobre(b: Base, porProduto?: PorProduto): Promise<ResultadoDaR
       escritor: new EscritorSql(b.cliente as never),
       emissor: new EmissorSql(b.cliente as never),
       retirada: new RetiradaSql(b.cliente as never),
+      fichas: new FichaSql(b.cliente as never),
       catalogo: new CatalogoSql(b.cliente as never),
       porProduto: porProduto ?? ((tenantId, trabalho) => b.comTenant(tenantId, () => trabalho())),
     },
@@ -463,7 +465,7 @@ test("KAM-253, decisao A: a re-analise de uma mudanca de politica emite e despub
   assert.ok(ordem.every((i) => i >= 0), ordem.join(","));
   assert.deepEqual([...ordem].sort((x, y) => x - y), ordem, ordem.join(","));
   // A execução seguinte já não vê o produto: saiu de publicado.
-  assert.deepEqual(await reanalisarSobre(b), { analisados: 0, violacoes: 0, terminou: true });
+  assert.deepEqual(await reanalisarSobre(b), { analisados: 0, violacoes: 0, semVeredicto: 0, terminou: true, ultima: null });
 });
 
 test("KAM-253, criterio 2: a falha de qualquer dos quatro desfaz os quatro", async () => {
@@ -559,7 +561,7 @@ test("KAM-253, criterio 3: o recurso humano deixa o dono republicar o que a re-a
   assert.deepEqual(await publicar(ctx(TENANT), { sku: SKU, confirmacao: CONFIRMACAO }), ok(undefined));
   assert.deepEqual(publicadas, [SKU]);
   // E a re-análise seguinte não o volta a tirar: há decisão para a versão e o conteúdo.
-  assert.deepEqual(await reanalisarSobre(b), { analisados: 0, violacoes: 0, terminou: true });
+  assert.deepEqual(await reanalisarSobre(b), { analisados: 0, violacoes: 0, semVeredicto: 0, terminou: true, ultima: null });
   assert.equal(b.estado.ofertas[0]!.estado, "publicado");
 });
 
@@ -586,7 +588,7 @@ test("KAM-253, adversarial: o mesmo sku e o mesmo conteudo noutro tenant ficam i
     decisoes: [humanaDoOutro],
   });
   const r = await reanalisarSobre(b);
-  assert.deepEqual(r, { analisados: 1, violacoes: 1, terminou: true });
+  assert.deepEqual(r, { analisados: 1, violacoes: 1, semVeredicto: 0, terminou: true, ultima: null });
   assert.deepEqual(
     b.estado.ofertas.map((o) => [o.tenantId, o.estado]),
     [

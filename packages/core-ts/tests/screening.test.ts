@@ -71,7 +71,7 @@ function base() {
             l.versaoPolitica === c.versaoPolitica &&
             Buffer.from(l.conteudoSha256).equals(Buffer.from(c.conteudoSha256)),
         )
-        .map((l) => ({ decisao: l.decisao, origem: l.origem })),
+        .map((l) => ({ decisao: l.decisao, origem: l.origem, regras: l.regras })),
   };
   return { linhas, escritor, leitor };
 }
@@ -495,14 +495,14 @@ describe("assertPublishable", () => {
   const entrada = { categoria_declarada: "moda", textos: ["camisola azul"] };
   const produto = { tenantId: TENANT, ref: "sku-1", entrada };
 
-  async function gravar(b: ReturnType<typeof base>, decisao: Decisao, origem: Origem, e = entrada, versao = politica.versao) {
+  async function gravar(b: ReturnType<typeof base>, decisao: Decisao, origem: Origem, e = entrada, versao = politica.versao, regras: string[] = []) {
     await b.escritor.gravar({
       tenantId: TENANT,
       onboardingId: null,
       sujeitoTipo: "produto",
       sujeitoRef: "sku-1",
       decisao,
-      regras: [],
+      regras,
       versaoPolitica: versao,
       origem,
       conteudoSha256: conteudoSha256(e),
@@ -543,6 +543,26 @@ describe("assertPublishable", () => {
     await gravar(b, "permitida", "regra");
     await assert.rejects(assertPublishable(produto, { politica, leitor: b.leitor }), (e: NaoPublicavelError) => e.motivo === "por_rever");
   });
+  it("(KAM-500) uma linha que ninguem leu nao e uma decisao: so ela, fica por ler; com outra, vale a outra", async () => {
+    const motivo = async (...outras: [Decisao, Origem][]) => {
+      const b = base();
+      const semLer = () => gravar(b, "condicional", "llm", entrada, politica.versao, ["moda", REGRA_CLASSIFICADOR_INDISPONIVEL]);
+      await semLer();
+      for (const [decisao, origem] of outras) await gravar(b, decisao, origem);
+      await semLer();
+      return assertPublishable(produto, { politica, leitor: b.leitor }).then(() => null, (e: NaoPublicavelError) => e.motivo);
+    };
+    assert.equal(await motivo(), "por_ler");
+    assert.equal(await motivo(["permitida", "llm"]), null);
+    assert.equal(await motivo(["condicional", "llm"]), "por_rever");
+    assert.equal(await motivo(["bloqueada", "regra"]), "bloqueada");
+    assert.equal(await motivo(["bloqueada", "humano"], ["permitida", "llm"]), "bloqueada");
+  });
+  it("(KAM-500) o que uma pessoa decidiu conta sempre, mesmo que copie as regras do caso", async () => {
+    const b = base();
+    await gravar(b, "bloqueada", "humano", entrada, politica.versao, [REGRA_CLASSIFICADOR_INDISPONIVEL]);
+    await assert.rejects(assertPublishable(produto, { politica, leitor: b.leitor }), (e: NaoPublicavelError) => e.motivo === "bloqueada");
+  });
   it("um erro do leitor sobe", async () => {
     await assert.rejects(
       assertPublishable(produto, { politica, leitor: { decisoes: async () => Promise.reject(new Error("ler")) } }),
@@ -552,6 +572,8 @@ describe("assertPublishable", () => {
 });
 
 describe("reanalisar", () => {
+  // A ficha mede-se contra a base, em `tests_bd/reanalise.bd.test.ts`.
+  const semFichas = { acertar: async () => assert.fail("nenhum destes produtos tem ficha") };
   function catalogo(produtos: { sku: string; nome: string }[], linhas: LinhaDeDecisao[]) {
     const pedidos: number[] = [];
     return {
@@ -577,6 +599,7 @@ describe("reanalisar", () => {
       classificador: classificador("permitida"),
       escritor: b.escritor,
       catalogo: cat,
+      fichas: semFichas,
       emissor: { emitir: async (v: unknown) => void violacoes.push(v) },
       retirada: {
         retirar: async (p: { sku: string }) => {
@@ -586,10 +609,12 @@ describe("reanalisar", () => {
       },
     };
     const r1 = await reanalisar(deps, { tamanhoDoLote: 2, maximoPorExecucao: 5 });
-    assert.deepEqual(r1, { analisados: 5, violacoes: 1, terminou: false });
+    assert.deepEqual(r1, {
+      analisados: 5, violacoes: 1, semVeredicto: 0, terminou: false, ultima: { tenantId: TENANT, sku: "s4", ficha: false },
+    });
     assert.deepEqual(cat.pedidos, [2, 2, 1]);
     const r2 = await reanalisar(deps, { tamanhoDoLote: 2, maximoPorExecucao: 5 });
-    assert.deepEqual(r2, { analisados: 2, violacoes: 0, terminou: true });
+    assert.deepEqual(r2, { analisados: 2, violacoes: 0, semVeredicto: 0, terminou: true, ultima: null });
     assert.equal(b.linhas.length, 7);
     assert.deepEqual(violacoes, [
       {
@@ -605,7 +630,7 @@ describe("reanalisar", () => {
     assert.deepEqual(retirados, ["s3"]);
   });
 
-  it("(KAM-275) com o orcamento do screening esgotado no AGR, fica tudo condicional e nada sai de publicado", async () => {
+  it("(KAM-275, KAM-499) com o orcamento do screening esgotado no AGR, fica tudo por ler e nada sai de publicado", async () => {
     // A resposta da rota do AGR quando o proxy recusa com o 422 do orcamento
     // (`TestOTectoDoScreening` do AGR). O tecto morde sem chamar o fornecedor.
     const b = base();
@@ -623,6 +648,7 @@ describe("reanalisar", () => {
         classificador: classificadorPeloAgr({ url: "http://agr:8080", credencial: () => "k", fetch: esgotado }),
         escritor: b.escritor,
         catalogo: cat,
+        fichas: semFichas,
         emissor: { emitir: async (v: unknown) => void violacoes.push(v) },
         retirada: {
           retirar: async (p: { sku: string }) => {
@@ -633,9 +659,9 @@ describe("reanalisar", () => {
       },
       { tamanhoDoLote: 5, maximoPorExecucao: 5 },
     );
-    assert.deepEqual(r, { analisados: 2, violacoes: 0, terminou: true });
-    assert.deepEqual(b.linhas.map((l) => l.decisao), ["condicional", "condicional"]);
-    assert.ok(b.linhas.every((l) => l.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL)));
+    assert.deepEqual(r, { analisados: 2, violacoes: 0, semVeredicto: 2, terminou: true, ultima: null });
+    // Uma `condicional` por falta de resposta recusava o mesmo nome para sempre.
+    assert.deepEqual(b.linhas, []);
     // O canario do «so chama quando as regras deixam»: os dois foram ao AGR.
     assert.equal(urls.length, 2);
     // Uma condicional nao e violacao nem retirada (KAM-253): o publicado fica.
@@ -670,6 +696,7 @@ describe("reanalisar", () => {
         },
       },
       catalogo: catalogo([{ sku: "s1", nome: "vinho tinto" }], confirmadas),
+      fichas: semFichas,
       emissor: { emitir: async (v: { sku: string }) => void passos.push(`emitir ${v.sku}`) },
       retirada: {
         retirar: async (p: { sku: string }) => {
@@ -686,7 +713,7 @@ describe("reanalisar", () => {
     // A execucao seguinte volta ao produto, e desta vez confirma os tres.
     falhar = false;
     passos.length = 0;
-    assert.deepEqual(await reanalisar(deps, { tamanhoDoLote: 5, maximoPorExecucao: 5 }), { analisados: 1, violacoes: 1, terminou: true });
+    assert.deepEqual(await reanalisar(deps, { tamanhoDoLote: 5, maximoPorExecucao: 5 }), { analisados: 1, violacoes: 1, semVeredicto: 0, terminou: true, ultima: null });
     assert.deepEqual(passos, ["BEGIN", "gravar s1 bloqueada", "retirar s1", "emitir s1", "COMMIT"]);
   });
   it("(KAM-253) uma retirada que nao tira nada nao muda o resultado nem desfaz a violacao", async () => {
@@ -698,12 +725,13 @@ describe("reanalisar", () => {
         classificador: null,
         escritor: b.escritor,
         catalogo: catalogo([{ sku: "s1", nome: "vinho tinto" }], b.linhas),
+        fichas: semFichas,
         emissor: { emitir: async (v: unknown) => void emitidas.push(v) },
         retirada: { retirar: async () => false },
       },
       { tamanhoDoLote: 5, maximoPorExecucao: 5 },
     );
-    assert.deepEqual(r, { analisados: 1, violacoes: 1, terminou: true });
+    assert.deepEqual(r, { analisados: 1, violacoes: 1, semVeredicto: 0, terminou: true, ultima: null });
     assert.equal(emitidas.length, 1);
   });
   it("(F11/F12) um emissor que falha desfaz a decisao do produto, e a execucao seguinte emite", async () => {
@@ -727,6 +755,7 @@ describe("reanalisar", () => {
       classificador: null,
       escritor: { gravar: async (l: LinhaDeDecisao) => void pendentes.push(l) },
       catalogo: cat,
+      fichas: semFichas,
       emissor: {
         emitir: async (v: unknown) => {
           if (falhar) throw new Error("outbox");
@@ -739,7 +768,7 @@ describe("reanalisar", () => {
     await assert.rejects(reanalisar(deps, { tamanhoDoLote: 5, maximoPorExecucao: 5 }), /outbox/);
     assert.equal(confirmadas.length, 0);
     falhar = false;
-    assert.deepEqual(await reanalisar(deps, { tamanhoDoLote: 5, maximoPorExecucao: 5 }), { analisados: 1, violacoes: 1, terminou: true });
+    assert.deepEqual(await reanalisar(deps, { tamanhoDoLote: 5, maximoPorExecucao: 5 }), { analisados: 1, violacoes: 1, semVeredicto: 0, terminou: true, ultima: null });
     assert.equal(emitidas.length, 1);
     assert.deepEqual(tenants, [TENANT, TENANT]);
   });
@@ -752,6 +781,7 @@ describe("reanalisar", () => {
           classificador: null,
           escritor: b.escritor,
           catalogo: catalogo([], []),
+          fichas: semFichas,
           emissor: { emitir: async () => {} },
           retirada: { retirar: async () => true },
         },
@@ -882,7 +912,20 @@ const VECTORES_DO_CONTEUDO: readonly (readonly [string, string, string])[] = [
   ["moda", "</script><b>&amp;</b> / \\u0041", "db5ba7de56672efc8405bb35167e754c26ac94629cb5f8dae4fa3b06c4dad616"],
 ];
 
+/** Os da ficha (KAM-479): o nome e os textos dela. Os mesmos do `VECTORES_DA_FICHA` da suite da base. */
+const VECTORES_DA_FICHA: readonly (readonly [string, readonly string[], string])[] = [
+  ["moda", ["Camisa", "Algod\u00e3o, corte \"direito\".", "Cor: azul; Tamanho: M", "12 meses"], "668e716c123034a792b595a29db2ab241d66995108419dcb3b884c015ce66381"],
+  ["moda", ["Camisa", "12 meses"], "767ccf05e42c80310b94ffd0b5c8f7b9cdb44028830ea7bf0a0346d19ff7c0ba"],
+  ["electr\u00f3nica", ["P\u00e3o \\ quente", "linha\nnova\t\u0001 \u2028 \ud83d\udc57", "Nota: a/b <b>", "1 ano"], "4457217a84c8a9da955d09d490def92243a712198ad7e53714e6dad3280ba832"],
+];
+
 describe("conteudoSha256 (KAM-119)", () => {
+  it("da os vectores da ficha, que a base tambem da (KAM-479)", () => {
+    for (const [categoria, textos, esperado] of VECTORES_DA_FICHA) {
+      const resumo = Buffer.from(conteudoSha256({ categoria_declarada: categoria, textos })).toString("hex");
+      assert.equal(resumo, esperado, JSON.stringify([categoria, textos]));
+    }
+  });
   it("da os vectores fixados, que a base reproduz no SQL_POR_REANALISAR", () => {
     for (const [categoria, nome, esperado] of VECTORES_DO_CONTEUDO) {
       const resumo = Buffer.from(conteudoSha256({ categoria_declarada: categoria, textos: [nome] })).toString("hex");

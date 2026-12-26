@@ -21,6 +21,7 @@ from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.saida_da_encomenda import escreveu_um_dia
 from ...tls.preparacao import escreveu_uma_saida
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
+from .ajuda import escreveu_uma_referencia, quantas_do_codigo
 from .apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
@@ -28,6 +29,7 @@ from .apoio import (
     _botao_do_turno,
     _fora_do_ciclo,
     _mensagens_deste_turno,
+    com_codigos,
     registar_entrada,
 )
 from .arestas import INTENCOES
@@ -65,7 +67,7 @@ from .linhas import toque_do_carrinho, toque_no_ponto
 from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, so_saudou
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
 from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
-from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
+from .pagamento import _pedido_por_escolher, fala_de_pagar
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .pos_venda import da_o_numero_do_pedido
 from .refazer import pedido_a_refazer
@@ -406,9 +408,13 @@ def classify(deps: Dependencias):
             # KAM-358: a saudacao nao vai ao modelo. Sai pelo `safe_reply`
             # (aresta 17), que responde com as boas-vindas em vez do fora de ambito.
             return {"intent": "outro"}
+        if await escreveu_uma_referencia(deps, estado, texto, intencao):
+            # KAM-387: a referencia de um artigo da loja e uma pesquisa, e nao vai ao modelo.
+            return {"intent": "produto"}
+        lido = com_codigos(deps, texto)
         if (
             (intencao in (None, "outro", "encomenda", "pagamento_estado")
-             or (intencao == "produto" and _FALA_DE_PAGAR.search(sem_acento_minusculo(texto))))
+             or (intencao == "produto" and fala_de_pagar(texto)))
             and not pediu_para_aceitar(texto)
             and _pedido_por_escolher(deps, estado, texto)
         ):
@@ -425,7 +431,8 @@ def classify(deps: Dependencias):
             return {"intent": "encomenda"}
         if intencao in (None, "produto", "preco_stock", "comprar") and (
             respondeu_a_quantidade(deps, estado, texto)
-            or compra_pela_quantidade(texto)
+            or compra_pela_quantidade(lido)
+            or (deps.codigo_do_artigo and (quantas_do_codigo(texto) or 1) > 1)
             or quantidade_do_artigo_mostrado(deps, estado, texto) is not None
         ):
             return {"intent": "comprar"}
@@ -433,12 +440,22 @@ def classify(deps: Dependencias):
             deps.jornada
             and intencao in (None, "produto", "comprar")
             and _COMPRA_DA_OFERTA.match(sem_acento_minusculo(texto))
-            and not nomeia_artigo(texto)
+            and not nomeia_artigo(lido)
             and _ultima_oferta_valida(deps, estado) is not None
         ):
             # KAM-358 (achado 3): «quero esse», «sim, quero» ou «2» depois de um
             # artigo mostrado sao a compra desse artigo, e vao ao `cart_build`.
             return {"intent": "comprar"}
+        if (
+            deps.ajuda_na_pesquisa
+            and aberta is not None
+            and intencao in (None, "produto", "comprar")
+            and _COMPRA_DA_OFERTA.match(sem_acento_minusculo(texto))
+            and not nomeia_artigo(lido)
+            and any(pergunta_do_id(o.id) == "resultados" for o in aberta.opcoes)
+        ):
+            # KAM-387: «quero esse» a frente de varios. Nenhum e «esse»: mostram-se outra vez.
+            return _repetir(estado, aberta.opcoes, "ambigua")
         # KAM-220. **Depois das regras, e so onde elas nao decidiram outra
         # coisa** (achado 2 da revisao): «quero falar com um humano, o total esta
         # errado» e um pedido de humano, e «qual e o total da minha encomenda?»

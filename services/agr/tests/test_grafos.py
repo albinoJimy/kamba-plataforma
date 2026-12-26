@@ -323,6 +323,48 @@ class TestLigacaoDoArranque(unittest.TestCase):
                 )
                 self.assertEqual(deps.menu_de_entrada, ligado)
 
+    def test_a_ajuda_na_pesquisa_so_se_liga_com_a_flag(self) -> None:
+        """KAM-387: desligada por omissao, e so com o tradutor e os filtros da pesquisa."""
+        base = dict(AMBIENTE_BASE, KAMBA_FASE="piloto", KAMBA_REGISTRY_DIR=str(PASTA))
+        tradutor = {"KAMBA_JORNADA_DO_VENDEDOR": "ligada", "KAMBA_TRADUTOR_DE_ESCOLHAS": "ligada"}
+        for mais, ligado in (
+            (tradutor, False),
+            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "1", "KAMBA_FILTROS_DA_PESQUISA": "ligada"}, False),
+            ({"KAMBA_AJUDA_NA_PESQUISA": "ligada"}, False),
+            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "ligada"}, False),
+            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "ligada", "KAMBA_FILTROS_DA_PESQUISA": "ligada"}, True),
+        ):
+            with self.subTest(**mais):
+                codigo, _ = self._arranque._correr({**base, **mais})
+                self.assertEqual(codigo, 0)
+                portas = self.capturado["compilar"][0][1]
+                deps = Dependencias(
+                    tools=None,
+                    saida=None,
+                    **{p: portas[p] for p in ("jornada", "tradutor", "ajuda_na_pesquisa") if p in portas},
+                )
+                self.assertEqual(deps.ajuda_na_pesquisa, ligado)
+
+    def test_o_codigo_do_artigo_so_se_liga_com_a_ajuda(self) -> None:
+        """KAM-385: desligada por omissao, e nada sem quem le a referencia."""
+        base = dict(
+            AMBIENTE_BASE, KAMBA_FASE="piloto", KAMBA_REGISTRY_DIR=str(PASTA),
+            KAMBA_JORNADA_DO_VENDEDOR="ligada", KAMBA_TRADUTOR_DE_ESCOLHAS="ligada", KAMBA_FILTROS_DA_PESQUISA="ligada",
+        )
+        for mais, ligado in (
+            ({"KAMBA_AJUDA_NA_PESQUISA": "ligada"}, False),
+            ({"KAMBA_CODIGO_DO_ARTIGO": "ligada"}, False),
+            ({"KAMBA_AJUDA_NA_PESQUISA": "ligada", "KAMBA_CODIGO_DO_ARTIGO": "1"}, False),
+            ({"KAMBA_AJUDA_NA_PESQUISA": "ligada", "KAMBA_CODIGO_DO_ARTIGO": "ligada"}, True),
+        ):
+            with self.subTest(**mais):
+                codigo, _ = self._arranque._correr({**base, **mais})
+                self.assertEqual(codigo, 0)
+                portas = self.capturado["compilar"][0][1]
+                nomes = ("jornada", "tradutor", "ajuda_na_pesquisa", "codigo_do_artigo")
+                deps = Dependencias(tools=None, saida=None, **{p: portas[p] for p in nomes if p in portas})
+                self.assertEqual(deps.codigo_do_artigo, ligado)
+
     def test_a_tranca_renova_o_checkpointer_antes_de_se_tomar(self) -> None:
         """KAM-429: sem isto, um reinicio da base volta a custar um turno, calado."""
         _args, kwargs, _trancas = self.capturado["TrancaDeConversas"]

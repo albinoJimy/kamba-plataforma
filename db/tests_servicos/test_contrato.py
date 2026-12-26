@@ -186,6 +186,12 @@ class TestOContratoComOModulo(ComAgenda):
         *slot* legitimamente assinado deixa de ser oferecivel entre a lista e o
         botao — e sem esta consulta a marcacao entrava em todos.
         """
+        # Amanha ao meio-dia, e nao daqui a uma hora: um fim entre as 23:59 e a meia-noite UTC sai da grelha abaixo.
+        amanha = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)
+        duracao = self.fim - self.inicio
+        self.inicio = amanha.replace(hour=12, minute=0, second=0, microsecond=0)
+        self.fim = self.inicio + duracao
+
         # Sem regra de disponibilidade nenhuma, nada e oferecivel.
         cursor = self.cursor_app(self.tenant)
         cursor.execute(

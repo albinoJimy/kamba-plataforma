@@ -68,7 +68,8 @@ VARIAVEIS = (
 
 #: Os `node_modules` que o ensaio resolve: o da raiz, o do pacote e o do
 #: servico cujo processo ele monta.
-MODULOS = ("node_modules", "packages/core-ts/node_modules", "services/onboarding-web/node_modules")
+MODULOS = ("node_modules", "packages/core-ts/node_modules", "services/onboarding-web/node_modules",
+           "services/com/node_modules")
 
 VARIAVEL_DO_CONTENTOR = "KAMBA_GATE_CONTENTOR"
 

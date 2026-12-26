@@ -43,6 +43,14 @@ import type { VistaDoCanal } from "./canal.ts";
 import type { AlteracaoDeDefinicao, DefinicoesDoPainel } from "./definicoes.ts";
 import type { GravacaoDePonto, MarcacaoDeDias, Ponto, PontosDoPainel } from "./pontos.ts";
 import type {
+  DesfechoDaReparticao,
+  GravacaoDePontoDeStock,
+  PontoDeStock,
+  Reparticao,
+  StockDaLoja,
+  StockPorPontoDoPainel,
+} from "./stock_por_ponto.ts";
+import type {
   Associacao,
   Caso,
   DevolucoesDoPainel,
@@ -154,6 +162,9 @@ function dadosDoCliente(bruto: unknown, ver: NumeroDeixado | null): DadosDoClien
   return { ...dados, numeroInteiro: { campo: ver, numero: inteiro.numero } };
 }
 
+const NOMES_POR_APROVAR = ["por_ler", "por_rever", "bloqueada"] as const;
+export type NomePorAprovar = (typeof NOMES_POR_APROVAR)[number];
+
 /** Uma oferta, como a lista do painel a mostra. */
 export interface Oferta {
   readonly sku: string;
@@ -164,8 +175,14 @@ export interface Oferta {
   readonly stockModo: string;
   readonly stockQuantidade: number | null;
   readonly stockReservada: number;
+  /** O código de barras (KAM-385). */
+  readonly codigoBarras?: string | null;
   readonly estado: string;
   readonly versao: string;
+  /** Só na lista: os detalhes deixaram de sair ao cliente (KAM-479). */
+  readonly fichaPorCorrigir?: boolean;
+  /** Fora da venda por causa do nome: por ler, por rever por uma pessoa, ou recusado (KAM-500). */
+  readonly nomePorAprovar?: NomePorAprovar;
 }
 
 /** Uma linha da encomenda, com o preço que o cliente aceitou. */
@@ -219,6 +236,8 @@ export interface Alteracao {
   /** `null` quando o dono só gravou o stock: o COM não mexe no preço nem na validade. */
   readonly preco: { readonly tipo: PrecoTipo; readonly minor: bigint | null } | null;
   readonly stock?: number | undefined;
+  /** O código de barras (KAM-385): `null` tira-o, e ausente não lhe mexe. */
+  readonly codigoBarras?: string | null | undefined;
   readonly versao: string;
 }
 
@@ -323,6 +342,7 @@ function minor(valor: unknown): bigint | null {
 }
 
 function oferta(bruto: Record<string, unknown>): Oferta {
+  const porAprovar = NOMES_POR_APROVAR.find((m) => m === bruto["nomePorAprovar"]);
   return {
     sku: String(bruto["sku"]),
     nome: String(bruto["nome"]),
@@ -332,8 +352,11 @@ function oferta(bruto: Record<string, unknown>): Oferta {
     stockModo: String(bruto["stockModo"]),
     stockQuantidade: bruto["stockQuantidade"] === null ? null : Number(bruto["stockQuantidade"]),
     stockReservada: Number(bruto["stockReservada"] ?? 0),
+    codigoBarras: typeof bruto["codigoBarras"] === "string" ? bruto["codigoBarras"] : null,
     estado: String(bruto["estado"]),
     versao: String(bruto["versao"]),
+    ...(bruto["fichaPorCorrigir"] === true ? { fichaPorCorrigir: true } : {}),
+    ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
   };
 }
 
@@ -438,7 +461,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * era dizer-lhe que acertou num identificador alheio.
  */
 export class ComercioPorHttp
-  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LeitorDoDia, LeitorDosIndicadores
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, StockPorPontoDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LeitorDoDia, LeitorDosIndicadores
 {
   readonly #base: string;
   readonly #credencial: string;
@@ -563,6 +586,21 @@ export class ComercioPorHttp
   async gravarFicha(tenantId: string, a: Actor, sku: string, g: GravacaoDaFicha): Promise<Resposta<DesfechoDaFicha>> {
     const r = await this.#chamar("/internal/save-product-details", tenantId, a, { sku, ...g }, TECTO_DA_FICHA_MS);
     return r as Resposta<DesfechoDaFicha>;
+  }
+
+  /** O stock por ponto da loja (KAM-391). Ver o `./stock_por_ponto.ts`. */
+  async lerStock(tenantId: string, a: Actor, sku: string | null): Promise<Resposta<StockDaLoja>> {
+    return (await this.#chamar("/internal/stock-points", tenantId, a, { sku })) as Resposta<StockDaLoja>;
+  }
+
+  async gravarPontoDeStock(tenantId: string, a: Actor, p: GravacaoDePontoDeStock): Promise<Resposta<PontoDeStock>> {
+    const { levantamentoPontoId, ...resto } = p;
+    const corpo = { ...resto, levantamento_ponto_id: levantamentoPontoId };
+    return (await this.#chamar("/internal/save-stock-point", tenantId, a, corpo)) as Resposta<PontoDeStock>;
+  }
+
+  async repartirStock(tenantId: string, a: Actor, sku: string, r: Reparticao): Promise<Resposta<DesfechoDaReparticao>> {
+    return (await this.#chamar("/internal/split-stock", tenantId, a, { sku, ...r })) as Resposta<DesfechoDaReparticao>;
   }
 
   /** Os pontos de levantamento, com os desligados (KAM-397). Ver o `./pontos.ts`. */
@@ -695,6 +733,7 @@ export class ComercioPorHttp
       ...(x.preco === null ? {} : { preco_tipo: x.preco.tipo, preco_minor: x.preco.minor?.toString() ?? null }),
       versao: x.versao,
       ...(x.stock === undefined ? {} : { stock: x.stock }),
+      ...(x.codigoBarras === undefined ? {} : { codigo_barras: x.codigoBarras }),
     });
     if (r.tipo === "erro") return r;
     return { tipo: r.tipo, valor: oferta(r.valor as Record<string, unknown>) };
@@ -856,8 +895,13 @@ export class ComercioEmMemoria implements Comercio {
     if (doTenant === undefined || antes === undefined) return { tipo: "erro", erro: "NOT_FOUND" };
     if (antes.versao !== x.versao) return { tipo: "conflito", valor: antes };
     if (x.stock !== undefined && x.stock < antes.stockReservada) return { tipo: "erro", erro: "VALIDATION_ERROR" };
+    const { codigoBarras } = x;
+    if (typeof codigoBarras === "string" && [...doTenant.values()].some((o) => o.sku !== x.sku && o.codigoBarras === codigoBarras)) {
+      return { tipo: "erro", erro: "VALIDATION_ERROR" };
+    }
     const depois: Oferta = {
       ...antes,
+      ...(codigoBarras === undefined ? {} : { codigoBarras }),
       ...(x.preco === null ? {} : { precoTipo: x.preco.tipo, precoMinor: x.preco.minor }),
       stockQuantidade: x.stock ?? antes.stockQuantidade,
       versao: versaoSeguinte(antes.versao),

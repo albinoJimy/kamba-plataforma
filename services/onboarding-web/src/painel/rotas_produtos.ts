@@ -4,8 +4,10 @@
  *     GET   /painel/produtos        a lista, sem formulários (KAM-206)
  *     GET   /painel/produtos/:id    um produto, com o formulário (critério 2)
  *     PATCH /painel/produtos/:id    o preço e, com a `COM_STOCK_DO_DONO`, o stock,
+ *                                   e com a `COM_CODIGO_DE_BARRAS` o código de barras,
  *                                   com `Idempotency-Key` e versão
  *     POST  /painel/produtos/:id/ficha   a ficha, com a `COM_FICHA_DO_PRODUTO` (KAM-388)
+ *     POST  /painel/produtos/:id/stock   o stock por ponto, com a `COM_PONTOS_DE_STOCK` (KAM-391)
  *
  * ## A revogação vê-se duas vezes num `PATCH`
  *
@@ -17,13 +19,15 @@
  * Fica dito na verificação do bloco.
  */
 
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 
-import { GUIAO_DA_FICHA, lerGravacaoDaFicha, recusaDaFicha, respostaDaFicha, seccaoDaFicha } from "./ficha.ts";
+import type { Actor } from "./comercio.ts";
+import { GUIAO_DA_FICHA, lerGravacaoDaFicha, recusaDaFicha, respostaDaFicha, seccaoDaFicha, type GravacaoDaFicha } from "./ficha.ts";
 import { FORMA_DA_CHAVE, type Guardada } from "./idempotencia.ts";
-import type { MotivoDeErro } from "./metricas.ts";
+import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
 import { paginaDeProdutos, paginaDoProduto, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, canonico, corpoDaReentrada, CORPO_MAXIMO_DO_PAINEL, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
+import { GUIAO_DO_STOCK, lerReparticao, recusaDaReparticao, repartido, respostaDaReparticao, seccaoDoStock, type Reparticao } from "./stock_por_ponto.ts";
 import { lerPedido, pedeConfirmacao, variacaoPct } from "./validacao.ts";
 
 /** Um `bigint` sai como cadeia de dígitos. */
@@ -31,11 +35,19 @@ function semBigInt(valor: unknown): unknown {
   return JSON.parse(JSON.stringify(valor, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
 }
 
-const MOTIVO_DA_FICHA: Readonly<Record<number, MotivoDeErro>> = {
+const MOTIVO_DA_SECCAO: Readonly<Record<number, MotivoDeErro>> = {
   401: "sem_sessao", 404: "nao_encontrado", 409: "conflito", 503: "indisponivel",
 };
 
-export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotencia, metricas, maximoKz, stockDoDono, falhou, sessaoDe }: ContextoDoPainel): void {
+/** Uma secção da página do produto que se grava à parte. Sem `gravar`, a flag dela está desligada. */
+interface Seccao<P> {
+  readonly recusa: (estado: number, erro: string) => Guardada;
+  /** O corpo lido, ou a chave do texto que diz o que está mal. */
+  readonly ler: (corpo: Corpo | null) => P | string;
+  readonly gravar: ((tenantId: string, a: Actor, sku: string, pedido: P) => Promise<Guardada>) | undefined;
+}
+
+export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotencia, metricas, maximoKz, stockDoDono, codigoDeBarras, falhou, sessaoDe }: ContextoDoPainel): void {
   app.get("/painel/produtos", async (c) => {
     metricas.pedido("produtos");
     const n = nonce();
@@ -49,7 +61,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       falhou("produtos", "indisponivel");
       return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
-    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono), 200, n, sessao.renovar);
+    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono, opcoes.ficha !== undefined), 200, n, sessao.renovar);
   });
 
   // **Um produto, pelo `get-offer`** (KAM-206): o formulário do preço saiu da
@@ -65,13 +77,26 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       return html(paginaSemSessao(n), 401, n);
     }
     const sku = c.req.param("id");
-    const [r, lida] = await Promise.all([
+    const [r, lida, porPonto] = await Promise.all([
       comercio.obterOferta(sessao.s.tenantId, actor(sessao.s), sku),
       opcoes.ficha?.lerFicha(sessao.s.tenantId, actor(sessao.s), sku),
+      opcoes.stockPorPonto?.lerStock(sessao.s.tenantId, actor(sessao.s), sku),
     ]);
     if (r.tipo === "ok") {
-      const ficha = lida === undefined ? [] : [seccaoDaFicha(sku, lida.tipo === "ok" ? lida.valor : null), GUIAO_DA_FICHA];
-      return html(paginaDoProduto(n, r.valor, stockDoDono, ...ficha), 200, n, sessao.renovar);
+      const seccoes: string[] = [];
+      const guioes: string[] = [];
+      const stock = porPonto?.tipo === "ok" ? porPonto.valor : null;
+      if (porPonto !== undefined) {
+        seccoes.push(seccaoDoStock(sku, stock));
+        guioes.push(GUIAO_DO_STOCK);
+      }
+      if (lida !== undefined) {
+        seccoes.push(seccaoDaFicha(sku, lida.tipo === "ok" ? lida.valor : null));
+        guioes.push(GUIAO_DA_FICHA);
+      }
+      const campos = { stockDoDono: stockDoDono && !repartido(stock), codigoDeBarras };
+      const pagina = paginaDoProduto(n, r.valor, campos, seccoes.join("\n"), guioes.join("\n"));
+      return html(pagina, 200, n, sessao.renovar);
     }
     const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
     falhou("produto", indisponivel ? "indisponivel" : "nao_encontrado");
@@ -109,7 +134,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       return json({ erro: "corpo" }, 400, renovar);
     }
     const sku = c.req.param("id");
-    const leitura = lerPedido(corpo, maximoKz, stockDoDono);
+    const leitura = lerPedido(corpo, maximoKz, stockDoDono, codigoDeBarras);
     if (leitura.tipo === "erro") {
       falhou("gravar", "invalido");
       return json({ erro: "campo", campo: leitura.campo }, 400, renovar);
@@ -142,7 +167,12 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
         preco,
         versao: pedido.versao,
         ...(pedido.stock === null ? {} : { stock: pedido.stock }),
+        ...(pedido.codigoBarras === undefined ? {} : { codigoBarras: pedido.codigoBarras }),
       });
+      if (r.tipo === "ok" && pedido.codigoBarras !== undefined && (r.valor.codigoBarras ?? null) !== pedido.codigoBarras) {
+        // Como o stock, logo abaixo: a `COM_CODIGO_DE_BARRAS` só está ligada aqui.
+        return { estado: 503, corpo: { erro: "indisponivel" } };
+      }
       if (r.tipo === "ok" && pedido.stock !== null && r.valor.stockQuantidade !== pedido.stock) {
         // O COM tem a `COM_STOCK_DO_DONO` desligada e não gravou a quantidade: um
         // «gravado» aqui deixava o bot vender o que o dono pôs a zero.
@@ -158,6 +188,10 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
         if (agora.tipo === "ok" && pedido.stock < agora.valor.stockReservada) {
           return { estado: 409, corpo: { erro: "stock_reservado", minimo: agora.valor.stockReservada } };
         }
+      }
+      // A forma do código já se conferiu aqui: o que o COM recusa é outro produto da loja ter o mesmo.
+      if (r.erro === "VALIDATION_ERROR" && typeof pedido.codigoBarras === "string") {
+        return { estado: 409, corpo: { erro: "codigo_repetido" } };
       }
       if (r.erro === "VALIDATION_ERROR") return { estado: 400, corpo: { erro: "campo", campo: "pedido" } };
       return { estado: 503, corpo: { erro: "indisponivel" } };
@@ -175,29 +209,42 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     if (estado === 200 && desfecho.tipo === "nova") log?.info({ outcome: "painel_oferta_gravada" });
     return json(resposta, estado, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
   });
-  // As mesmas barreiras do `PATCH`, e a mesma segunda leitura da revogação.
-  app.post("/painel/produtos/:id/ficha", async (c) => {
-    metricas.pedido("ficha_gravar");
+
+  /** As mesmas barreiras do `PATCH`, e a mesma segunda leitura da revogação, para uma secção da página. */
+  const daSeccao = <P>(rota: RotaDoPainel, outcome: string, x: Seccao<P>) => async (c: Context): Promise<Response> => {
+    metricas.pedido(rota);
     const responder = (g: Guardada, extra: Record<string, string> = {}): Response => {
-      const motivo = g.estado === 200 ? null : (MOTIVO_DA_FICHA[g.estado] ?? "invalido");
-      if (motivo !== null) falhou("ficha_gravar", motivo);
+      const motivo = g.estado === 200 ? null : (MOTIVO_DA_SECCAO[g.estado] ?? "invalido");
+      if (motivo !== null) falhou(rota, motivo);
       return json(g.corpo, g.estado, extra);
     };
     const sessao = await sessaoDe(c.req.header("cookie"));
-    if (sessao === null) return responder(recusaDaFicha(401, "sessao"));
+    if (sessao === null) return responder(x.recusa(401, "sessao"));
     const { s, renovar } = sessao;
-    const { ficha } = opcoes;
-    if (ficha === undefined) return responder(recusaDaFicha(404, "nao_encontrado"), renovar);
+    const { gravar } = x;
+    if (gravar === undefined) return responder(x.recusa(404, "nao_encontrado"), renovar);
     const chave = c.req.header("idempotency-key") ?? "";
-    const lido = FORMA_DA_CHAVE.test(chave) ? lerGravacaoDaFicha(await corpoDaReentrada(c)) : "corpo";
-    if (typeof lido === "string") return responder(recusaDaFicha(400, lido), renovar);
-    const sku = c.req.param("id");
-    const desfecho = await idempotencia.uma(s.tenantId, chave, `ficha\u0000${sku}\u0000${canonico(lido)}`, async () => {
-      if (await opcoes.revogacoes.revogada(s)) return recusaDaFicha(401, "sessao");
-      return respostaDaFicha(await ficha.gravarFicha(s.tenantId, actor(s), sku, lido));
+    const lido = FORMA_DA_CHAVE.test(chave) ? x.ler(await corpoDaReentrada(c)) : "corpo";
+    if (typeof lido === "string") return responder(x.recusa(400, lido), renovar);
+    const sku = c.req.param("id") ?? "";
+    const desfecho = await idempotencia.uma(s.tenantId, chave, `${rota}\u0000${sku}\u0000${canonico(lido)}`, async () => {
+      if (await opcoes.revogacoes.revogada(s)) return x.recusa(401, "sessao");
+      return gravar(s.tenantId, actor(s), sku, lido);
     });
-    if (desfecho.tipo === "reutilizada") return responder(recusaDaFicha(422, "corpo"), renovar);
-    if (desfecho.resposta.estado === 200 && desfecho.tipo === "nova") log?.info({ outcome: "painel_ficha_gravada" });
+    if (desfecho.tipo === "reutilizada") return responder(x.recusa(422, "corpo"), renovar);
+    if (desfecho.resposta.estado === 200 && desfecho.tipo === "nova") log?.info({ outcome });
     return responder(desfecho.resposta, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
-  });
+  };
+
+  const { ficha, stockPorPonto } = opcoes;
+  app.post("/painel/produtos/:id/ficha", daSeccao<GravacaoDaFicha>("ficha_gravar", "painel_ficha_gravada", {
+    recusa: recusaDaFicha,
+    ler: lerGravacaoDaFicha,
+    gravar: ficha && (async (t, a, sku, g) => respostaDaFicha(await ficha.gravarFicha(t, a, sku, g))),
+  }));
+  app.post("/painel/produtos/:id/stock", daSeccao<Reparticao>("stock_gravar", "painel_stock_repartido", {
+    recusa: recusaDaReparticao,
+    ler: lerReparticao,
+    gravar: stockPorPonto && (async (t, a, sku, x) => respostaDaReparticao(await stockPorPonto.repartirStock(t, a, sku, x))),
+  }));
 }

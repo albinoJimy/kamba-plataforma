@@ -438,6 +438,28 @@ diferencas:
     credor: KAM-386
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_AJUDA_NA_PESQUISA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-387: categorias e alternativas quando a pesquisa falha, e a pesquisa pela referência. Falta
+      medir em `staging`, aprovar os textos e a ordem do fundador para produção. Só
+      vale com a `KAMBA_FILTROS_DA_PESQUISA` ligada também no `agr`.
+    credor: KAM-387
+  - eixo: variavel
+    nomes:
+      - "com:COM_CODIGO_DE_BARRAS"
+      - "onboarding-web:COM_CODIGO_DE_BARRAS"
+      - "agr:KAMBA_CODIGO_DO_ARTIGO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-385: o código de barras do produto, no painel e por CSV, e a pesquisa por ele e pela
+      referência sem os hífenes. Falta medir em `staging` e a ordem do fundador para produção. A do
+      `agr` só vale com a `KAMBA_AJUDA_NA_PESQUISA`.
+    credor: KAM-385
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"
@@ -521,7 +543,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono. Falta medir em `staging`,
+      KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono, e desde o KAM-503 a resposta a um
+      nome de produto por rever. Sem ela o assistente não promete essa resposta. Falta medir em `staging`,
       aprovar os textos e a ordem do fundador para produção.
     credor: KAM-434
   - eixo: variavel
@@ -558,6 +581,16 @@ diferencas:
       KAM-397: os pontos de levantamento da loja, com morada e horário. Falta medir em `staging` e a ordem do
       fundador para produção.
     credor: KAM-397
+  - eixo: variavel
+    nomes:
+      - "com:COM_PONTOS_DE_STOCK"
+      - "onboarding-web:COM_PONTOS_DE_STOCK"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-391: o stock por loja ou armazém. Falta medir em `staging` e a ordem do fundador para produção; o
+      `com` exige a `COM_STOCK_DO_DONO`.
+    credor: KAM-391
   - eixo: variavel
     nomes:
       - "com:COM_RESERVA_NA_CRIACAO"
@@ -650,6 +683,15 @@ diferencas:
       KAM-412: o manifesto de produção descreve-o parado e com a flag desligada, como a página que o lê. Falta a
       ordem do fundador para produção.
     credor: KAM-412
+  - eixo: job
+    nomes:
+      - "reanalise-do-screening"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-499: ligado em staging por decisão do fundador de 2026-12-26, até 3 USD por mês. Em produção está parado
+      (RELEITURA_PARADA_EM), à espera da ordem dele. É obrigatório antes de ligar a ficha do produto em produção.
+    credor: KAM-499
   - eixo: rota
     nomes:
       - "https"

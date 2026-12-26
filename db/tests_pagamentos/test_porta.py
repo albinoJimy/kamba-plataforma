@@ -1097,6 +1097,29 @@ class TestPrivacidadeDoPayload(ComLedger):
         self.assertEqual(linha[1], 1)
         self.confirmar(cursor, self.tenant)
 
+    def test_um_uuid_que_parece_um_telefone_passa(self) -> None:
+        """KAM-450: recusado, o pagamento verdadeiro desfazia-se com o evento. O telefone ao lado nao passa."""
+        cursor = self.cursor_papel("app", self.tenant)
+        parecido = "9c3d1a7e-0000-4000-8000-244912345678"
+        linha = self.appendar(
+            cursor, self.cobranca, self.conta, "pagamento_recebido",
+            p_decisao="informativo", p_motivo=f"ver {parecido}",
+            p_payload=json.dumps({"contact_id": parecido}),
+        )
+        self.assertEqual(linha[1], 1)
+        self.confirmar(cursor, self.tenant)
+        for motivo, payload in (
+            (f"ver {parecido} 244912345678", {}),
+            (None, {"contact_id": parecido, "x": "244912345678"}),
+        ):
+            with self.subTest(motivo=motivo):
+                sql, args = self.sql_da_porta(
+                    p_charge_id=self.cobranca, p_tipo_evento="pagamento_recebido",
+                    p_account_id=self.conta, p_decisao="informativo",
+                    p_motivo=motivo, p_payload=json.dumps(payload),
+                )
+                self.assertErroSql(VIOLACAO_DE_CHECK, cursor, sql, args)
+
     def test_a_guarda_e_a_mesma_do_evt_emitir(self) -> None:
         """Os padroes sao **os mesmos** da `0004`, e isso le-se das duas funcoes.
 

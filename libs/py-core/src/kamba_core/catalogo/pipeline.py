@@ -110,6 +110,7 @@ from .repositorio import Ingestao, LojaLimitada, Repositorio, novo_id
 from .screening import (
     DECISOES,
     SCREENING_INDISPONIVEL,
+    SEM_LEITURA,
     PortaDeScreening,
     ResultadoDoScreen,
     categoria_restrita,
@@ -170,12 +171,10 @@ TECTO_DA_FICHA_S: Final = 2.0
 #: vez ao screening e so sai se ele agora permitir. As outras sao decisoes, e so
 #: o T&S as levanta.
 #:
-#: **O `classificador_indisponivel` nao entra**, embora tambem nao seja uma
-#: decisao sobre o produto: o COM grava-o como `condicional` a espera de humano,
-#: e o `screen` seguinte do mesmo conteudo nao e publicavel ate o T&S decidir
-#: (`revisao_pendente`). Oferecer «tentar outra vez» dava ao dono um botao que
-#: nunca resulta (achado 3 da revisao adversarial do KAM-244).
-REGRAS_RETOMAVEIS: Final = (SCREENING_INDISPONIVEL,)
+#: O `classificador_indisponivel` entra desde o KAM-500. Ficou de fora no KAM-244
+#: porque o COM o lia como uma decisao por rever, e o botao nunca resultava; agora
+#: nao o le como decisao nenhuma, e a leitura seguinte e que decide.
+REGRAS_RETOMAVEIS: Final = (SCREENING_INDISPONIVEL, SEM_LEITURA)
 
 #: A chave da sugestao de preco dentro do `extraido`. Nao e um campo do
 #: produto: nunca entra no Registo, no resumo, na completude nem na
@@ -603,19 +602,26 @@ class ServicoDeIngestao:
             return self._mudar(linha, replace(linha, estado=estados.DESCARTADA))
         return self._depois_da_captura(linha, self._imagem(linha), sintetica=sintetica, verificar_duplicado=False)
 
-    def retomar(self, tenant_id: str, ingestao_id: str, *, sintetica: bool = False) -> Resultado:
+    def retomar(
+        self, tenant_id: str, ingestao_id: str, *, sintetica: bool = False, nome_aprovado: bool = False
+    ) -> Resultado:
         """Depois de uma decisao humana: o *gate* autorizado, ou o T&S a levantar a categoria.
 
         Tambem tira de `em_extraccao` uma ingestao que la ficou por um processo
         que morreu a meio: volta a passar pelo *gate* antes de voltar a sair.
         **Nunca levanta um bloqueio por si**: a `bloqueada_categoria` volta a
-        perguntar ao screening, e so sai se ele agora permitir.
+        perguntar ao screening, e so sai se ele agora permitir. Com o
+        `nome_aprovado` por uma pessoa (KAM-503), uma duvida do classificador ja nao
+        a prende: ninguem a ia ver, e o dono leu que o nome foi aprovado. Uma
+        proibicao das regras continua a prender.
         """
         linha = self._ler(tenant_id, ingestao_id)
         if linha.estado in (estados.BLOQUEADA_GATE, estados.EM_EXTRACCAO):
             return self._gate_e_extraccao(linha, sintetica=sintetica)
         if linha.estado == estados.BLOQUEADA_CATEGORIA:
-            return self._screening_e_completude(linha, linha.campos, preco_sugerido=None, custo=Decimal(0))
+            return self._screening_e_completude(
+                linha, linha.campos, preco_sugerido=None, custo=Decimal(0), nome_aprovado=nome_aprovado
+            )
         return Resultado(linha)
 
     def descartar(self, tenant_id: str, ingestao_id: str) -> Resultado:
@@ -800,6 +806,8 @@ class ServicoDeIngestao:
         if resultado is None or resultado.decisao not in DECISOES:
             return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
         restrita = categoria_restrita(resultado)
+        if restrita == SEM_LEITURA:
+            return MudancaDeNome(linha, NOME_POR_CONFIRMAR, nome)
         if restrita is not None:
             return MudancaDeNome(linha, NOME_RECUSADO, nome, regra=restrita)
         campos = self._campos_da_oferta(linha, antes, nome, fonte)
@@ -922,6 +930,7 @@ class ServicoDeIngestao:
         *,
         preco_sugerido: str | None,
         custo: Decimal,
+        nome_aprovado: bool = False,
     ) -> Resultado:
         # Etapa 6: screening. Qualquer falha e restritiva. Fora da ligacao, com o
         # que sobra do prazo menos o Registo e as escritas (KAM-244).
@@ -939,6 +948,8 @@ class ServicoDeIngestao:
         except Exception:  # noqa: BLE001 — falha fechada
             resultado = None
         restrita = categoria_restrita(resultado)
+        if nome_aprovado and resultado is not None and resultado.decisao == "condicional":
+            restrita = None
         campos_com_sugestao = dict(campos)
         if preco_sugerido is not None:
             campos_com_sugestao[SUGESTAO] = Campo(valor=preco_sugerido, confianca=Decimal(0), fonte="ia_visao")
@@ -1003,7 +1014,7 @@ class ServicoDeIngestao:
         e nao outro.
 
         Uma decisao restritiva leva a ingestao a `bloqueada_categoria`, com a
-        regra; uma porta que falha recusa **sem** mudar nada, e a mesma
+        regra; uma porta que falha, ou um classificador que nao responde, recusa **sem** mudar nada, e a mesma
         confirmacao tenta outra vez. Na `recuperacao` (a linha ja e `publicada`,
         que e final) uma decisao restritiva recusa sem transicao.
         """
@@ -1024,7 +1035,19 @@ class ServicoDeIngestao:
         restrita = categoria_restrita(resultado)
         if restrita is None:
             return linha
+        if restrita == SEM_LEITURA:
+            # Ninguem leu o nome: o rascunho fica, e o mesmo botao serve daqui a pouco (KAM-500).
+            raise PublicacaoRecusada(MOTIVO_SCREENING_INDISPONIVEL)
         if not recuperacao:
+            if resultado.decisao == "condicional":
+                # Uma pessoa vai ver o nome que o Registo tiver (KAM-503). Se o rascunho la nao
+                # chegou, vai agora; sem Registo nada muda, e o mesmo botao tenta outra vez.
+                try:
+                    self.registo.rascunho(
+                        linha.tenant_id, sku, produto, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS)
+                    )
+                except Exception:  # noqa: BLE001 — falha fechada, sem mudar o estado
+                    raise PublicacaoRecusada(MOTIVO_SCREENING_INDISPONIVEL) from None
             self._mudar(linha, replace(linha, estado=estados.BLOQUEADA_CATEGORIA, categoria_restrita=restrita))
         raise PublicacaoRecusada(MOTIVO_CATEGORIA, restrita)
 
