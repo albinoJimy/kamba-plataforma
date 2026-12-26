@@ -184,8 +184,9 @@ class TestASegundaAprovacao(ComNumerario):
         self.declarar(cobranca, comprador, "paguei")
         self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)
         self.assertEqual(self.expirar(cobranca, 0)[0][2], "emitida")
-        # A assinatura da ronda fechada nao conta: volta a ser a primeira.
-        self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[1], "exige_segunda")
+        # A assinatura da ronda fechada nao conta, e a primeira da nova e do dono (KAM-497).
+        self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[1:3], ("rejeita", "sem_confirmador"))
+        self.assertEqual(self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)[1], "exige_segunda")
 
     def test_sem_limiar_declarado_pede_a_segunda(self) -> None:
         self.dar_limites(self.tenant, manual_dupla_acima_minor=None)

@@ -8,8 +8,8 @@
  * ```
  *
  * Um limite da loja reteve-o, o dono leu que a KAMBÁ verifica, e a encomenda fica por pagar até alguém
- * decidir com a `db/retidos.py`. Lê-se da `platform.pagamentos_retidos()` (revisão `0129`), que é também
- * o que a lista mostra. A suspensão levanta-se com a `db/confirmacoes.py`. Sem etiquetas: qual é a loja lê-se na lista (`OBS-I`).
+ * decidir pelo acesso de excepção (KAM-484). Lê-se da `platform.pagamentos_retidos()` (revisão `0129`), que é também
+ * o que a lista mostra. A suspensão levanta-se pelo mesmo caminho. Sem etiquetas: qual é a loja lê-se na lista (`OBS-I`).
  *
  * **Uma leitura que falha tira a série**, em vez de deixar o último valor: um zero velho dizia que não
  * havia nada à espera. As regras `pagamentos_retidos_por_ler` e `confirmacoes_suspensas_por_ler` vêem a

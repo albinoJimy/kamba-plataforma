@@ -146,8 +146,9 @@ class TestLimpezaDosEnsaios(ComBase):
             "AND t.relnamespace = 'platform'::regnamespace")
         apontam = {l[0] for l in self.c.fetchall()}
         self.assertIn("saved_carts", apontam)
-        # O contacto do dono da loja e a confirmacao manual de um pagamento: nenhum ensaio os cria para o cliente sintetico.
-        self.assertEqual(apontam - set(jornada.LIMPEZA), {"tenants", "manual_confirmations"})
+        # O contacto do dono da loja, a confirmacao manual de um pagamento e a conta que o dono mudou (KAM-402):
+        # nenhum ensaio os cria para o cliente sintetico.
+        self.assertEqual(apontam - set(jornada.LIMPEZA), {"tenants", "manual_confirmations", "payment_account_changes"})
 
     def test_a_limpeza_nao_prende_um_envio_a_meio(self) -> None:
         self.assertEqual(self._limpeza_a_meio_de_um_envio(jornada.LIMPEZA), (True, []))

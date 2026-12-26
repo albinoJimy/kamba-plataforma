@@ -1,12 +1,9 @@
 """Gate 8: a ferramenta de operacao da DLQ (KAM-006), contra um PostgreSQL real.
 
-O criterio 6 do KAM-006 — «reprocessar uma entrada e idempotente; **descartar**
-uma entrada `payment.*` exige 2 aprovadores distintos (a CLI recusa o 1.º)» —
-nao se prova com uma base falsa. A regra dos dois aprovadores **e** a chave
-primaria `(dlq_id, aprovador)` de `platform.evt_dlq_aprovacoes`, e a
-idempotencia do fecho **e** o `events_dlq_resolucao_ck` mais a linha trancada:
-uma base de mentira que aceitasse tudo deixava os dois criterios verdes com a
-ferramenta errada.
+A idempotencia do fecho **e** o `events_dlq_resolucao_ck` mais a linha trancada:
+uma base de mentira que aceitasse tudo deixava o criterio 6 do KAM-006 verde com a
+ferramenta errada. O descarte de um `payment.*`, que pede duas pessoas, saiu daqui
+no KAM-484: mede-se em `tests_pagamentos/test_um_so_portao.py`.
 
 Duas areas, e a divisao e deliberada:
 
@@ -19,10 +16,7 @@ Duas areas, e a divisao e deliberada:
                           como `kamba_batch` com a sua palavra-passe, com os
                           codigos de saida. Semeia **confirmado**, porque e a
                           unica forma de outra transaccao (a da CLI) ver a
-                          linha — e e tambem a unica forma de provar o que mais
-                          importa: que a recusa da primeira aprovacao **nao a
-                          reverte**, e que a segunda chamada, noutra
-                          transaccao, encontra-a la.
+                          linha.
 
 As linhas confirmadas apagam-se todas antes de a classe sair, e isso nao e
 higiene: o `downgrade` da revisao 0005 **recusa-se a correr** com linhas na DLQ,
@@ -167,7 +161,8 @@ class _ComEntradas(ComBase):
         )
 
     def aprovadores(self, dlq_id: int) -> list[str]:
-        return dlq.aprovacoes(self.cursor, dlq_id)
+        self.cursor.execute("SELECT aprovador FROM platform.evt_dlq_aprovacoes WHERE dlq_id = %s", (dlq_id,))
+        return [linha[0] for linha in self.cursor.fetchall()]
 
 
 class TestListar(_ComEntradas):
@@ -403,57 +398,16 @@ class TestReprocessar(_ComEntradas):
 
 
 class TestDescartar(_ComEntradas):
-    """O comando `descartar`: um aprovador basta, excepto em `payment.*`."""
+    """O comando `descartar`: regista quem o fez, e recusa um `payment.*`."""
 
-    def test_payment_com_um_aprovador_recusa_e_registra_a_aprovacao(self) -> None:
-        dlq_id = self.entrada("payment.confirmed")
-        with self.assertRaises(dlq.Recusa) as capturado:
-            dlq.descartar(self.cursor, dlq_id, "ana")
-        mensagem = str(capturado.exception)
-        # A recusa tem de dizer o que falta **e** quem ja aprovou.
-        self.assertIn("ana", mensagem)
-        self.assertIn("segundo aprovador", mensagem)
-        # A entrada continua aberta, e a aprovacao ficou registada: e ela que
-        # torna a segunda chamada possivel.
-        self.assertEqual(self.estado(dlq_id), ("aberta", False, None))
-        self.assertEqual(self.aprovadores(dlq_id), ["ana"])
-
-    def test_payment_com_dois_aprovadores_distintos_descarta(self) -> None:
-        dlq_id = self.entrada("payment.confirmed")
-        with self.assertRaises(dlq.Recusa):
-            dlq.descartar(self.cursor, dlq_id, "ana")
-        mensagem = dlq.descartar(self.cursor, dlq_id, "bruno")
-        estado, resolvida, resolvido_por = self.estado(dlq_id)
-        self.assertEqual((estado, resolvida), ("descartada", True))
-        # `resolvido_por` leva os dois nomes: quem le a linha da DLQ ve as duas
-        # pessoas sem uma segunda consulta.
-        self.assertEqual(resolvido_por, "ana, bruno")
-        self.assertEqual(self.aprovadores(dlq_id), ["ana", "bruno"])
-        self.assertIn("descartada", mensagem)
-
-    def test_o_mesmo_aprovador_duas_vezes_nao_descarta(self) -> None:
-        dlq_id = self.entrada("payment.confirmed")
-        with self.assertRaises(dlq.Recusa):
-            dlq.descartar(self.cursor, dlq_id, "ana")
-        with self.assertRaises(dlq.Recusa) as capturado:
-            dlq.descartar(self.cursor, dlq_id, "ana")
-        mensagem = str(capturado.exception)
-        # Mensagem clara, e **nao** uma violacao de chave primaria na cara de
-        # quem opera: a chave `(dlq_id, aprovador)` continua a ser o que torna
-        # a repeticao impossivel, mas quem a provoca le portugues.
-        self.assertIn("ja tinha aprovado", mensagem)
-        self.assertIn("nao conta duas vezes", mensagem)
-        self.assertEqual(self.estado(dlq_id), ("aberta", False, None))
-        self.assertEqual(self.aprovadores(dlq_id), ["ana"])
-
-    def test_o_mesmo_aprovador_com_espacos_tambem_nao_conta_duas_vezes(self) -> None:
-        dlq_id = self.entrada("payment.confirmed")
-        with self.assertRaises(dlq.Recusa):
-            dlq.descartar(self.cursor, dlq_id, "ana")
-        with self.assertRaises(dlq.Recusa):
-            dlq.descartar(self.cursor, dlq_id, "  ana  ")
-        self.assertEqual(self.aprovadores(dlq_id), ["ana"])
-        self.assertEqual(self.estado(dlq_id), ("aberta", False, None))
+    def test_nenhum_payment_se_descarta_nem_se_aprova_aqui(self) -> None:
+        for tipo in ("payment.confirmed", "payment.failed", "payment.refunded"):
+            with self.subTest(tipo=tipo):
+                dlq_id = self.entrada(tipo)
+                with self.assertRaisesRegex(dlq.Recusa, "acesso de excepcao"):
+                    dlq.descartar(self.cursor, dlq_id, "ana")
+                self.assertEqual(self.estado(dlq_id), ("aberta", False, None))
+                self.assertEqual(self.aprovadores(dlq_id), [])
 
     def test_um_tipo_que_nao_e_payment_basta_um_aprovador(self) -> None:
         dlq_id = self.entrada("order.created")
@@ -462,22 +416,12 @@ class TestDescartar(_ComEntradas):
 
     def test_order_paid_e_sev1_mas_basta_um_aprovador(self) -> None:
         # As duas perguntas nao sao a mesma: `order.paid` e Sev1 no alerta
-        # (§6.4) e **nao** e `payment.*`, e o criterio 6 pede os dois
-        # aprovadores so para `payment.*`.
+        # (§6.4) e **nao** e `payment.*`, e o criterio 6 pede as duas
+        # pessoas so para `payment.*`.
         dlq_id = self.entrada("order.paid")
         self.assertTrue(dlq.e_sev1("order.paid"))
-        self.assertEqual(dlq.aprovadores_necessarios("order.paid"), 1)
         dlq.descartar(self.cursor, dlq_id, "ana")
         self.assertEqual(self.estado(dlq_id), ("descartada", True, "ana"))
-
-    def test_qualquer_payment_exige_dois_aprovadores(self) -> None:
-        for tipo in ("payment.confirmed", "payment.failed", "payment.refunded"):
-            with self.subTest(tipo=tipo):
-                self.assertEqual(dlq.aprovadores_necessarios(tipo), 2)
-                dlq_id = self.entrada(tipo)
-                with self.assertRaises(dlq.Recusa):
-                    dlq.descartar(self.cursor, dlq_id, "ana")
-                self.assertEqual(self.estado(dlq_id)[0], "aberta")
 
     def test_descartar_uma_entrada_ja_reprocessada_recusa(self) -> None:
         dlq_id = self.entrada("payment.confirmed")
@@ -615,34 +559,11 @@ class TestComOPapelBatch(ComBase):
 
     # --------------------------------------------------------------- descartar
 
-    def test_descartar_payment_recusa_o_primeiro_aprovador_e_guarda_a_aprovacao(
-        self,
-    ) -> None:
+    def test_descartar_payment_sai_com_um(self) -> None:
         dlq_id = self.semear("payment.confirmed")
-
         codigo, _, erros = self.correr("descartar", str(dlq_id), "--aprovador", "ana")
         self.assertEqual(codigo, dlq.SAIDA_RECUSA)
-        self.assertIn("segundo aprovador", erros)
-        self.assertEqual(self.linha(dlq_id), ("aberta", None))
-
-        # O que esta classe existe para provar: a recusa **confirmou** a
-        # aprovacao, e esta segunda chamada e outra transaccao, noutra ligacao.
-        codigo, saida, _ = self.correr(
-            "descartar", str(dlq_id), "--aprovador", "bruno"
-        )
-        self.assertEqual(codigo, dlq.SAIDA_OK)
-        self.assertIn("descartada", saida)
-        self.assertEqual(self.linha(dlq_id), ("descartada", "ana, bruno"))
-
-    def test_o_mesmo_aprovador_duas_vezes_sai_com_um_das_duas(self) -> None:
-        dlq_id = self.semear("payment.confirmed")
-        self.assertEqual(
-            self.correr("descartar", str(dlq_id), "--aprovador", "ana")[0],
-            dlq.SAIDA_RECUSA,
-        )
-        codigo, _, erros = self.correr("descartar", str(dlq_id), "--aprovador", "ana")
-        self.assertEqual(codigo, dlq.SAIDA_RECUSA)
-        self.assertIn("ja tinha aprovado", erros)
+        self.assertIn("acesso de excepcao", erros)
         self.assertEqual(self.linha(dlq_id), ("aberta", None))
 
     def test_descartar_um_tipo_que_nao_e_payment_sai_com_zero_a_primeira(self) -> None:

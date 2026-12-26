@@ -86,6 +86,7 @@ class No:
             self.mostrar(numero)
         elif prefixo == "pagar":
             self.texto = f"Transfira para a conta. Total: 3 000 Kz. Pedido {numero}"
+            self.opcoes = ["paguei:c1"]
             self.feitas[numero][1] += self.defeito == "outra cobranca"
         else:
             self.texto = "Obrigado."

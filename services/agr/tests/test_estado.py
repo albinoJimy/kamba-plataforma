@@ -112,6 +112,8 @@ CHAVES_DO_521 = (
     # KAM-231. O `asset_id` da invocacao, pela razao do `botao`: a foto do dono
     # **do turno**, que o no do catalogo passa ao `create_product_draft`.
     "asset_id",
+    # KAM-402. O botao que junta essa imagem a uma cobranca, **do turno**, posto pelo `turno.py`.
+    "anexo",
     # KAM-220. O contexto do «aceito» de um orcamento, **do turno**, pela razao
     # do `degradado`: nao esta no bloco do §5.3, vem do dicionario §3.79.
     "orcamento",

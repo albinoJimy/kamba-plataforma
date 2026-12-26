@@ -379,6 +379,14 @@ class TestRetomarOPagamento(unittest.TestCase):
         manual = replace(leitura_manual(), contact_id=CONTACTO)
         c = self._toca(manual, consulta_da_encomenda=False)
         self.assertIn(manual.cobranca.instrucoes, c.ecra)
+        self.assertEqual(c.botoes, ())
+
+    def test_com_a_flag_do_comprovativo_levam_o_ja_paguei_da_cobranca(self) -> None:
+        """KAM-402. A do facilitador confirma-se sozinha, e nao o leva."""
+        manual = replace(leitura_manual(), contact_id=CONTACTO)
+        c = self._toca(manual, comprovativo_de_transferencia=True)
+        self.assertEqual(c.botoes, (f"paguei:{manual.cobranca.charge_id}",))
+        self.assertEqual(self._toca(leitura_do_contacto(), comprovativo_de_transferencia=True).botoes, ())
 
     def test_o_que_nao_se_paga_diz_o_e_oferece_o_colega(self) -> None:
         casos = {

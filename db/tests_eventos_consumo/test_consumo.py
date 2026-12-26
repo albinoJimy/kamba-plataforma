@@ -28,7 +28,6 @@ fila real diz.
 from __future__ import annotations
 
 import json
-import socket
 import threading
 import time
 import unittest
@@ -621,16 +620,12 @@ class TestTipoPorConhecer(ComConsumidor):
         self.addCleanup(servidor.server_close)
         self.addCleanup(servidor.shutdown)
         threading.Thread(target=servidor.serve_forever, daemon=True).start()
-        with socket.socket() as livre:
-            livre.bind(("127.0.0.1", 0))
-            porta = livre.getsockname()[1]
         self.processos.append(node.lancar(
-            ["../../services/worker-canal/src/ponte.ts"],
+            ["tests_bd/ponte_runner.ts"],
             {
-                "KAMBA_REDIS_URL": node.url_da_fila(False), "KAMBA_PONTE_CONSUMERS": CONSUMER,
+                "KAMBA_QUEUE_URL": node.url_da_fila(False),
+                "KAMBA_PONTE_CONSUMERS": CONSUMER,
                 "KAMBA_PONTE_ALVO": f"http://127.0.0.1:{servidor.server_port}",
-                "KAMBA_PONTE_SEGREDO": "agr_internal_token", "KAMBA_SECRET_AGR_INTERNAL_TOKEN": "ensaio",
-                "PONTE_PORT": str(porta), "HOST": "127.0.0.1",
             },
             rotulo="ponte",
             registo=self.registos / "ponte.log",

@@ -32,6 +32,7 @@ from kamba_agr.eventos import handlers  # noqa: E402
 from kamba_agr.eventos.consultas import TECTO_DA_ESPERA_S  # noqa: E402
 from kamba_agr.eventos.encomenda import ler_resposta  # noqa: E402
 from kamba_agr.validador.normalizacao import kz_display  # noqa: E402
+from kamba_agr.verticais.vendedor.comprovativo_do_cliente import TEXTOS as TEXTOS_DO_FICHEIRO  # noqa: E402
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DA_ENCOMENDA  # noqa: E402
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DOS_MEIOS as TEXTOS  # noqa: E402
 
@@ -119,15 +120,18 @@ class MedicaoNaBase(EncomendasDoCom):
         else:
             self.por_evento(f"Transfira para a conta de ensaio.\n{handlers.TEXTO_DO_VALOR_MANUAL} {kz_display(self.total)}")
 
+    def declarar(self, cobranca: str) -> None:
+        self.cursor.execute(
+            "SELECT * FROM set_config('app.tenant_id', %s, false), platform.manual_declarar(%s, %s, %s, NULL)",
+            (self.tenant, cobranca, self.contacto, uuid.uuid4().hex))
+
     def receber(self, mensagem: dict) -> None:
         if mensagem["type"] == "text":
             if mensagem["text"]["body"] == "quero o comprovativo":
                 self.dizer("O pedido está pago.", f"comprovativo:{self.numero()}")
                 return
             if "paguei" in mensagem["text"]["body"]:
-                self.cursor.execute(
-                    "SELECT * FROM set_config('app.tenant_id', %s, false), platform.manual_declarar(%s, %s, %s, NULL)",
-                    (self.tenant, self.cobranca, self.contacto, uuid.uuid4().hex))
+                self.declarar(self.cobranca)
                 self.dizer("Obrigado. A loja vai confirmar.")
                 return
             self.corpo = self.confirmacao()
@@ -136,10 +140,21 @@ class MedicaoNaBase(EncomendasDoCom):
             um_so = TEXTOS["unico"].format(meio=NOMES[self.meios[0]]) if len(self.meios) == 1 else ""
             self.dizer(f"O seu pedido. {um_so}", "confirm:c1", "cart:mudar")
             return
+        if mensagem["type"] == "image":
+            self.dizer(TEXTOS_DO_FICHEIRO["adiado"].format(numero=self.numero()))
+            return
         toque = mensagem["interactive"]
         prefixo, meio, *_ = [*toque[toque["type"]]["id"].split(":"), ""]
         if prefixo == "comprovativo":
             self.dizer(TEXTOS_DA_ENCOMENDA["pedido_nao_encontrado"] if self.de_outro else self.lida.comprovativo)
+            return
+        if prefixo == "paguei":
+            self.cursor.execute("SELECT estado FROM platform.payment_charges WHERE id = %s", (meio,))
+            if self.cursor.fetchone()[0] == "paga":
+                self.dizer(TEXTOS_DO_FICHEIRO["paga"].format(numero=self.numero()))
+                return
+            self.declarar(meio)
+            self.dizer(TEXTOS_DO_FICHEIRO["declarado_com_pedido"])
             return
         if prefixo == "confirm":
             self.dizer(TEXTOS["qual_meio"], *(f"meio:{m}:c1" for m in self.meios))
@@ -247,7 +262,7 @@ class TestMedicaoDoPagamento(MedicaoNaBase):
         self.medir()
         self.assertTrue(all(self.passos.values()), self.passos)
         self.assertLessEqual({"um so meio", "a pergunta", "em numerario", "mudar de meio", "o meio desligado",
-                              "o dono confirma", "o aviso de pago", "o comprovativo no aviso",
+                              "ja paguei", "o ficheiro nao prova", "o botao velho", "o dono confirma", "o aviso de pago", "o comprovativo no aviso",
                               "o comprovativo outra vez", "o comprovativo de outra pessoa", "reposicao"}, set(self.passos))
         self.assertEqual((self.do_numerario()["valor"], self.do_numerario()["daLoja"]), (False, False))
         self.cursor.execute("SELECT metodo, estado FROM platform.payment_charges WHERE tenant_id = %s ORDER BY tentativa",

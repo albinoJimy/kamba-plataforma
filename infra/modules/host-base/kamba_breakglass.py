@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""O portao do acesso de excepcao a um host da KAMBA (KAM-259, KAM-263, KAM-308).
+"""O portao do acesso de excepcao a um host da KAMBA (KAM-259, KAM-263, KAM-308, KAM-484).
 
 Decisao do fundador de 2026-11-25, opcao A. A conta `breakglass` entra por SSH e
 o `sshd` corre **sempre** este programa: ele e a *shell* de login da conta, e o
@@ -58,6 +58,15 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
                servico. So em `staging`: e o acesso A5 do revisor do KAM-074.
                No fim da sessao, o portao reinicia os servicos em que ela
                entrou (decisao do fundador de 2026-12-05).
+    pagamentos parar e retomar as confirmacoes de uma loja, libertar ou
+               recusar um pagamento retido, e descartar um `payment.*` da fila
+               de mortos (KAM-484, decisao do fundador de 2026-12-25). Em
+               `staging` e em `prod`. **Sem *shell***: a sessao e uma consola
+               do proprio portao, porque a conta e a mesma para todas as chaves
+               e quem decide nao pode partilhar com ninguem o que corre antes
+               da decisao. A linha da chave traz tambem o codigo da pessoa
+               (`pagamentos:<pessoa>`): e ele que a base recebe, e duas chaves
+               da mesma pessoa levam o mesmo.
 
 Cada chave da lista declara o seu perfil; uma chave sem perfil valido nao abre
 sessao, e uma chave de revisao em `prod` tambem nao.
@@ -77,13 +86,17 @@ Dentro da sessao, as accoes do perfil:
     /usr/local/sbin/kamba-breakglass reiniciar <servico>
     /usr/local/sbin/kamba-breakglass contentor <servico>
 
+No perfil de pagamentos escreve-se `ajuda`. O motivo pede-se a seguir ao comando.
+
 ## Quem escreve a linha
 
 O papel `kamba_breakglass` (revisoes `0093` e `0099`), cuja credencial esta num
 ficheiro so de root, pela porta `platform.breakglass_registar`. O papel so
 escreve as tres accoes de *break-glass* na cadeia de plataforma, e liga pelas
 ligacoes que a base reserva (`reserved_connections`, KAM-308): com as dos
-servicos esgotadas, a linha ainda se escreve.
+servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
+tambem as decisoes de pagamento, e mais ninguem as executa. Continua sem ler nem
+escrever tabela nenhuma.
 
 ## Estado
 
@@ -130,16 +143,32 @@ AMBIENTES = ("staging", "prod")
 #: Os perfis, e o que cada um pode fazer (decisao do fundador de 2026-11-27).
 PERFIL_OPERACAO = "operacao"
 PERFIL_REVISAO = "revisao"
+PERFIL_PAGAMENTOS = "pagamentos"
+#: As accoes da consola de pagamentos (KAM-484), e o que cada uma leva.
+ACCOES_DE_PAGAMENTOS = {
+    "retidos": "retidos                     os pagamentos retidos",
+    "libertar": "libertar <id>               duas pessoas",
+    "recusar": "recusar <id>                uma pessoa",
+    "lojas": "lojas <parte do nome>       procura o id de uma loja",
+    "loja": "loja <id>                   quem confirma nela, e o que espera por confirmar",
+    "paradas": "paradas                     as confirmacoes paradas",
+    "parar": "parar <loja> [<pessoa>]     uma pessoa, e vale logo; sem <pessoa>, a loja toda",
+    "retomar": "retomar <id>                duas pessoas, e por onde cada uma provou o numero",
+    "mortos": "mortos                      os payment.* na fila de mortos",
+    "descartar": "descartar <id>              duas pessoas",
+}
 ACCOES_DO_PERFIL = {
     PERFIL_OPERACAO: ("estado", "logs", "reiniciar"),
     PERFIL_REVISAO: ("contentor",),
+    PERFIL_PAGAMENTOS: tuple(ACCOES_DE_PAGAMENTOS),
 }
 #: Onde cada perfil vale: o de revisao so em `staging`.
 AMBIENTES_DO_PERFIL = {
     PERFIL_OPERACAO: ("staging", "prod"),
     PERFIL_REVISAO: ("staging",),
+    PERFIL_PAGAMENTOS: ("staging", "prod"),
 }
-#: Todas as accoes de uma sessao. So o `estado` nao leva servico.
+#: Todas as accoes que se chamam de dentro da *shell* de uma sessao. So o `estado` nao leva servico.
 ACCOES_DA_SESSAO = ("estado", "logs", "reiniciar", "contentor")
 ACCOES_SEM_SERVICO = ("estado",)
 
@@ -217,6 +246,8 @@ SINAL_DE_MORTE = getattr(signal, "SIGKILL", 9)
 
 _HEX = re.compile(r"^[0-9a-f]{64}$")
 _SESSAO = re.compile(r"^[0-9a-f]{32}$")
+#: O codigo de uma pessoa: vai para a base como quem decidiu.
+_PESSOA = re.compile(r"[a-z][a-z0-9-]{1,31}")
 _SERVICO = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 #: O *scope* que o portao cria, como root, fica no `system.slice`: o caminho
 #: inteiro, e nao um sufixo, porque um nome igual noutro sitio da arvore nao e
@@ -241,6 +272,8 @@ class Pedido:
     sessao: str
     #: O perfil da chave, lido do ficheiro de perfis e nunca do pedido.
     perfil: str
+    #: Quem e, no perfil de pagamentos: da mesma linha do ficheiro (KAM-484).
+    pessoa: str = ""
 
     @property
     def entidade(self) -> str:
@@ -258,6 +291,7 @@ class Sessao:
     ambiente: str
     host: str
     prazo: datetime
+    pessoa: str = ""
 
     @property
     def entidade(self) -> str:
@@ -270,6 +304,8 @@ class PedidoDeAccao:
 
     accao: str
     servico: str = ""
+    #: O que a consola de pagamentos recebeu, ja conferido (KAM-484).
+    dados: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -282,12 +318,14 @@ class Listas:
     contentor: tuple[str, ...] = ()
 
 
+# Entre aspas: o primeiro servidor de `staging` tem Python 3.8, onde estes tipos nao se escrevem
+# de outra forma (KAM-484).
 #: `gravar(accao, actor, entity_id, payload_hash)`; levanta se nao escreveu.
-Gravar = Callable[[str, str, str, bytes], None]
+Gravar = "Callable[[str, str, str, bytes], None]"
 #: `abrir_shell(segundos)` -> codigo de saida da shell.
-AbrirShell = Callable[[float], int]
+AbrirShell = "Callable[[float], int]"
 #: `correr(pedido, segundos)` -> codigo de saida da accao.
-Correr = Callable[[PedidoDeAccao, float], int]
+Correr = "Callable[[PedidoDeAccao, float], int]"
 
 
 def agora_utc() -> datetime:
@@ -323,10 +361,13 @@ def impressao_digital(info_de_autenticacao: str) -> str:
     raise PedidoInvalido("a sessao nao entrou por chave publica")
 
 
-def perfil_da_chave(perfis: str, actor: str) -> str:
-    """O perfil da chave `actor`, no ficheiro de perfis do host.
+def perfil_da_chave(perfis: str, actor: str) -> tuple[str, str]:
+    """O perfil da chave `actor`, no ficheiro de perfis do host, e a pessoa.
 
-    Cada linha e `<perfil> <tipo> <base64> [comentario]`, escrita pelo
+    A pessoa so existe no perfil de pagamentos, onde e obrigatoria, e e vazia
+    nos outros (KAM-484).
+
+    Cada linha e `<perfil>[:<pessoa>] <tipo> <base64> [comentario]`, escrita pelo
     `cloud-init` a partir da lista do ambiente. A chave confere-se pela
     impressao digital, como o actor. Sem linha, com duas linhas que discordam
     ou com um perfil fora do conjunto fechado, a sessao nao abre (falha
@@ -350,10 +391,13 @@ def perfil_da_chave(perfis: str, actor: str) -> str:
         raise PedidoInvalido("a chave nao tem perfil")
     if len(encontrados) > 1:
         raise PedidoInvalido("a chave tem mais de um perfil")
-    [perfil] = encontrados
+    [declarado] = encontrados
+    perfil, separador, pessoa = declarado.partition(":")
     if perfil not in ACCOES_DO_PERFIL:
         raise PedidoInvalido(f"perfil desconhecido: {perfil!r}")
-    return perfil
+    if separador and not pessoa:
+        raise PedidoInvalido("a chave nao diz de que pessoa e")
+    return perfil, pessoa
 
 
 def ler_comando(comando: str) -> tuple[datetime, str]:
@@ -370,7 +414,8 @@ def ler_comando(comando: str) -> tuple[datetime, str]:
     return prazo, partes[1].strip()
 
 
-def _validar_onde_e_quem(ambiente: str, host: str, actor: str, sessao: str, perfil: str) -> None:
+def _validar_onde_e_quem(ambiente: str, host: str, actor: str, sessao: str, perfil: str,
+                         pessoa: str = "") -> None:
     if ambiente not in AMBIENTES:
         raise PedidoInvalido(f"ambiente sem break-glass: {ambiente!r}")
     if not host or "/" in host or any(c.isspace() for c in host):
@@ -385,11 +430,17 @@ def _validar_onde_e_quem(ambiente: str, host: str, actor: str, sessao: str, perf
         raise PedidoInvalido(f"perfil desconhecido: {perfil!r}")
     if ambiente not in AMBIENTES_DO_PERFIL[perfil]:
         raise PedidoInvalido(f"o perfil {perfil} nao vale em {ambiente}")
+    # Quem decide pagamentos tem de ter identidade; as outras chaves nao a declaram.
+    if perfil == PERFIL_PAGAMENTOS and not _PESSOA.fullmatch(pessoa or ""):
+        raise PedidoInvalido("a chave nao diz de que pessoa e")
+    if perfil != PERFIL_PAGAMENTOS and pessoa:
+        raise PedidoInvalido(f"o perfil {perfil} nao leva pessoa")
 
 
 def validar(pedido: Pedido, agora: datetime) -> None:
     """Recusa o pedido antes de escrever seja o que for."""
-    _validar_onde_e_quem(pedido.ambiente, pedido.host, pedido.actor, pedido.sessao, pedido.perfil)
+    _validar_onde_e_quem(pedido.ambiente, pedido.host, pedido.actor, pedido.sessao, pedido.perfil,
+                         pedido.pessoa)
     if not pedido.razao:
         raise PedidoInvalido("a razao e obrigatoria")
     if len(pedido.razao) > RAZAO_MAXIMA:
@@ -423,7 +474,7 @@ def resumo(pedido: Pedido) -> bytes:
     """
     return _sha256_de([
         pedido.sessao, pedido.actor, pedido.ambiente, pedido.host, pedido.razao,
-        _prazo_utc(pedido.prazo), pedido.perfil,
+        _prazo_utc(pedido.prazo), pedido.perfil, *([pedido.pessoa] if pedido.pessoa else []),
     ])
 
 
@@ -434,18 +485,19 @@ def resumo_da_accao(sessao_aberta: Sessao, pedido: PedidoDeAccao) -> bytes:
     o identificador da sessao, que o portao mostrou a quem a abriu, mais o
     que a propria linha diz em claro (o actor, o ambiente e o host) e a accao
     e o servico, de listas fechadas. Quem tem o identificador confere cada
-    linha da sessao contra as accoes possiveis; quem nao o tem, nao.
+    linha da sessao contra as accoes possiveis; quem nao o tem, nao. Na consola
+    de pagamentos juntam-se no fim os dados dela: o id, o motivo e a prova.
     """
     return _sha256_de([
         "accao", sessao_aberta.sessao, sessao_aberta.actor, sessao_aberta.ambiente,
-        sessao_aberta.host, pedido.accao, pedido.servico,
+        sessao_aberta.host, pedido.accao, pedido.servico, *pedido.dados,
     ])
 
 
 def sessao_do_pedido(pedido: Pedido) -> Sessao:
     return Sessao(
         sessao=pedido.sessao, actor=pedido.actor, perfil=pedido.perfil,
-        ambiente=pedido.ambiente, host=pedido.host, prazo=pedido.prazo,
+        ambiente=pedido.ambiente, host=pedido.host, prazo=pedido.prazo, pessoa=pedido.pessoa,
     )
 
 
@@ -690,14 +742,16 @@ def validar_accao(sessao_aberta: Sessao, pedido: PedidoDeAccao, listas: Listas,
     """Recusa a accao antes de escrever seja o que for."""
     _validar_onde_e_quem(
         sessao_aberta.ambiente, sessao_aberta.host, sessao_aberta.actor,
-        sessao_aberta.sessao, sessao_aberta.perfil,
+        sessao_aberta.sessao, sessao_aberta.perfil, sessao_aberta.pessoa,
     )
     if sessao_aberta.prazo.tzinfo is None or sessao_aberta.prazo <= agora:
         raise PedidoInvalido("a sessao ja passou o prazo")
-    if pedido.accao not in ACCOES_DA_SESSAO:
+    if pedido.accao not in ACCOES_DA_SESSAO and pedido.accao not in ACCOES_DE_PAGAMENTOS:
         raise PedidoInvalido(f"accao desconhecida: {pedido.accao!r}")
     if pedido.accao not in ACCOES_DO_PERFIL[sessao_aberta.perfil]:
         raise PedidoInvalido(f"a accao {pedido.accao} nao e do perfil {sessao_aberta.perfil}")
+    if pedido.accao in ACCOES_DE_PAGAMENTOS:
+        return
     if pedido.accao in ACCOES_SEM_SERVICO:
         if pedido.servico:
             raise PedidoInvalido(f"a accao {pedido.accao} nao leva servico")
@@ -778,7 +832,7 @@ class RegistoLocalFalhou(FimIncompleto):
 
 
 #: O registo local: `(sessao, servicos por reiniciar)`. Levanta se nao escreveu.
-RegistarLocal = Callable[[str, list[str]], None]
+RegistarLocal = "Callable[[str, list[str]], None]"
 
 
 def entrada_do_journald(identificador: str, servicos: list[str]) -> bytes:
@@ -1136,6 +1190,251 @@ def _correr_no_docker(config: dict[str, str], sessao_aberta: Sessao,
     return correr
 
 
+# --- A consola de pagamentos (KAM-484) ----------------------------------------
+#
+# Corre toda neste processo, como root. A pessoa vem da sessao; nenhum comando a
+# recebe. As regras (duas pessoas, o motivo, a prova) sao da base: aqui so se
+# confere a forma, para a mensagem ser legivel.
+
+PROVAS = ("presencial", "documento", "chamada")
+#: `perguntar(sql, variaveis)` -> o que a base devolveu; levanta se recusou.
+Perguntar = "Callable[[str, dict[str, str]], str]"
+
+SQL_LER = "SELECT platform.breakglass_ler(:'o_que', :'alvo');\n"
+#: O contexto e a decisao na mesma transaccao, e so se confirma se a decisao correu.
+_NA_LOJA = "BEGIN;\nSELECT set_config('app.tenant_id', :'loja', true) AS contexto \\gset\nSELECT {};\nCOMMIT;\n"
+SQL_DECIDIR = {
+    "libertar": _NA_LOJA.format("platform.retido_decidir(:'alvo'::uuid, 'liberta', :'motivo', :'pessoa')"),
+    "recusar": _NA_LOJA.format("platform.retido_decidir(:'alvo'::uuid, 'recusa', :'motivo', :'pessoa')"),
+    "parar": _NA_LOJA.format("platform.confirmacoes_suspender(nullif(:'alvo', '')::uuid, :'motivo', :'pessoa')"),
+    "retomar": _NA_LOJA.format("platform.confirmacoes_levantar(:'alvo'::uuid, :'motivo', :'prova', :'pessoa')"),
+    "descartar": _NA_LOJA.format("platform.dlq_descartar_pagamento(:'alvo'::bigint, :'motivo', :'pessoa')"),
+}
+#: A lista onde se procura a loja do que se decide.
+ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", "descartar": "mortos"}
+
+#: O que se diz de cada desfecho da base.
+DESFECHOS = {
+    # retido_decidir
+    "pago": "libertado: o pedido {numero} esta pago. O cliente e a loja sao avisados.",
+    "falta_a_segunda_pessoa":
+        "libertado: falta a segunda pessoa da loja confirmar o pedido {numero}. Diga ao dono que escreva a loja, "
+        "para o pedido de confirmacao sair.",
+    "recusado":
+        "recusado: o pedido {numero} volta a esperar pagamento. O dono so e avisado quando escrever a loja; o "
+        "cliente, se a conversa dele ainda estiver aberta.",
+    "recusado_expirada":
+        "recusado: o pedido {numero} ja tinha fechado por prazo, e fica fechado. O cliente nao e avisado; o dono "
+        "e-o quando escrever a loja.",
+    "sem_confirmador":
+        "quem confirmou ja nao pode confirmar pagamentos nesta loja, e nada mudou. So se pode recusar.",
+    "fora_do_prazo":
+        "o pedido {numero} ja fechou por prazo, e este valor pede duas pessoas da loja. Nada mudou, e so se pode "
+        "recusar. Se o dinheiro entrou, a loja devolve-o ou combina um pedido novo.",
+    "suspenso":
+        "as confirmacoes desta loja, ou de quem confirmou, estao paradas, e nada mudou. So se pode recusar. "
+        "`paradas` mostra porque.",
+    "nao_retido": "este id nao esta retido, ou ja foi decidido. `retidos` mostra os que estao.",
+    # confirmacoes_suspender
+    "loja_suspensa":
+        "paradas: ninguem confirma pagamentos nesta loja ate se retomar. Os pagamentos abertos ficam por confirmar "
+        "e nao expiram. Um registo de segunda pessoa a meio foi cancelado.",
+    "pessoa_suspensa":
+        "parada: esta pessoa deixa de confirmar. O dono continua, e pode registar outra segunda pessoa.",
+    "ja_suspensa": "ja estava parada, e nada mudou. `paradas` mostra quem a parou e porque.",
+    "aprovacao_anulada":
+        "ja estava parada, e continua. A aprovacao de retomar que havia deixou de contar: voltam a ser precisas duas.",
+    "loja_desconhecida": "nao ha nenhuma loja com este id. `lojas <parte do nome>` procura-a.",
+    "pessoa_desconhecida": "esta pessoa nao confirma pagamentos nesta loja. `loja <id>` mostra quem confirma.",
+    # confirmacoes_levantar
+    "levantada":
+        "retomadas: volta a poder confirmar-se. Diga ao dono que escreva «ola» a loja, para receber os pagamentos "
+        "que esperam por ele.",
+    "nao_suspensa": "esta suspensao nao existe, ou ja foi levantada. `paradas` mostra as que estao em vigor.",
+    # dlq_descartar_pagamento
+    "descartada": "descartada: o evento nao sera aplicado.",
+    "ja_fechada": "esta entrada ja foi fechada, e nao se fecha outra vez.",
+    "desconhecida": "nao ha nenhum payment.* aberto com este id. `mortos` mostra os que estao.",
+    # as tres que pedem duas pessoas
+    "falta_outra_pessoa":
+        "a sua aprovacao ficou registada, e nada mudou ainda: falta outra pessoa, com a chave dela. A sua nao "
+        "conta duas vezes.",
+}
+#: Os desfechos em que se fez o que se pediu.
+FEITOS = (
+    "pago", "falta_a_segunda_pessoa", "recusado", "recusado_expirada", "loja_suspensa", "pessoa_suspensa",
+    "ja_suspensa", "aprovacao_anulada", "levantada", "descartada",
+)
+
+_NOVE_ALGARISMOS = re.compile(r"([0-9][ .-]*){9}")
+
+
+def _uuid(texto: str) -> str:
+    try:
+        return str(uuid.UUID(texto))
+    except ValueError as erro:
+        raise PedidoInvalido("isto nao e um id") from erro
+
+
+def _numero(texto: str) -> str:
+    if not re.fullmatch(r"[0-9]{1,18}", texto):
+        raise PedidoInvalido("isto nao e um id")
+    return texto
+
+
+def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -> PedidoDeAccao:
+    """O pedido de uma linha da consola. Os `dados` vao por esta ordem: `(alvo)` a ler,
+    `(loja ou vazio, alvo, motivo, prova)` a decidir."""
+    accao_, _, resto = linha.strip().partition(" ")
+    partes = resto.split()
+    if accao_ not in ACCOES_DE_PAGAMENTOS:
+        raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
+    if accao_ in ("retidos", "paradas", "mortos"):
+        if partes:
+            raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
+        return PedidoDeAccao(accao_)
+    if accao_ == "lojas":
+        if not partes:
+            raise PedidoInvalido("falta parte do nome da loja")
+        return PedidoDeAccao(accao_, dados=(" ".join(partes)[:TECTO_DO_TEXTO],))
+    if not 1 <= len(partes) <= (2 if accao_ == "parar" else 1):
+        raise PedidoInvalido(f"escreve-se assim: {ACCOES_DE_PAGAMENTOS[accao_].split('   ')[0]}")
+    if accao_ == "loja":
+        return PedidoDeAccao(accao_, dados=(_uuid(partes[0]),))
+    if accao_ == "parar":
+        loja, alvo = _uuid(partes[0]), _uuid(partes[1]) if len(partes) == 2 else ""
+    else:
+        loja, alvo = "", (_numero if accao_ == "descartar" else _uuid)(partes[0])
+    prova = ""
+    if accao_ == "retomar":
+        prova = perguntar_a_pessoa(f"por onde viu que o numero voltou a ser da loja ({', '.join(PROVAS)}): ").strip()
+        if prova not in PROVAS:
+            raise PedidoInvalido("a prova e uma das tres; o proprio WhatsApp nao serve")
+    motivo = perguntar_a_pessoa("motivo: ").strip()
+    if not 5 <= len(motivo) <= 300 or _NOVE_ALGARISMOS.search(motivo):
+        raise PedidoInvalido("o motivo leva 5 a 300 letras, e nem telefone nem IBAN")
+    return PedidoDeAccao(accao_, dados=(loja, alvo, motivo, prova))
+
+
+def _limpo(valor: object) -> str:
+    """O nome de uma loja ou um motivo foi alguem que o escreveu: nada dele mexe no terminal."""
+    return "".join(c if c.isprintable() else "?" for c in str(valor))
+
+
+def _idade(segundos: int) -> str:
+    horas, minutos = divmod(max(int(segundos), 0) // 60, 60)
+    return f"{horas // 24}d{horas % 24:02d}h" if horas >= 24 else f"{horas}h{minutos:02d}m"
+
+
+def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
+    def aprovou(linha: dict) -> str:
+        quem = linha.get("aprovou")
+        return f"\n    ja aprovou: {', '.join(quem) if isinstance(quem, list) else quem}" if quem else ""
+
+    if o_que == "loja" and linhas:
+        [loja] = linhas
+        return [
+            f"loja {loja['loja']} ({loja['nome']})", "quem confirma:",
+            *([f"    {p['id']}  {p['papel']}  {'activa' if p['activa'] else 'inactiva'}"
+               f"{'  segunda pessoa' if p['segunda'] else ''}" for p in loja["pessoas"] or []] or ["    ninguem"]),
+            "pagamentos por confirmar:",
+            *([f"    {c['numero']}  ha {_idade(c['segundos'])}"
+               f"{'  ja teve uma primeira confirmacao' if c['primeira'] else ''}"
+               for c in loja["por_confirmar"] or []] or ["    nenhum"]),
+        ]
+    if not linhas:
+        return [{"loja": "nenhuma loja com este id.", "lojas": "nenhuma loja com este nome.",
+                 "retidos": "nao ha pagamentos retidos.", "paradas": "nada parado.",
+                 "mortos": "nenhum payment.* na fila de mortos."}[o_que]]
+    if o_que == "lojas":
+        return [f"{l['loja']}  {l['estado']}  {l['nome']}" for l in linhas]
+    linhas = sorted(linhas, key=lambda l: -l["segundos"])
+    if o_que == "retidos":
+        return [f"{l['id']}  ha {_idade(l['segundos'])}  pedido {l['numero']}  {l['metodo']}  "
+                f"{l['valor_minor'] // 100},{l['valor_minor'] % 100:02d} {l['moeda']}  {l['razao']}\n"
+                f"    loja {l['loja']} ({l['nome']}){aprovou(l)}" for l in linhas]
+    if o_que == "paradas":
+        return [f"{l['id']}  ha {_idade(l['segundos'])}  parado: {l['pessoa'] or 'a loja toda'}\n"
+                f"    loja {l['loja']} ({l['nome']})\n    parou: {l['parou']}{aprovou(l)}" for l in linhas]
+    return [f"{l['id']}  ha {_idade(l['segundos'])}  {l['tipo']}  {l['consumidor']}  {l['falha'] or '-'}\n"
+            f"    loja {l['loja']} ({l['nome']}){aprovou(l)}" for l in linhas]
+
+
+def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -> Correr:
+    """O `Correr` da consola de pagamentos. **A pessoa e a da sessao**, e de mais lado nenhum."""
+
+    def ler(o_que: str, alvo: str = "") -> list[dict]:
+        return json.loads(perguntar(SQL_LER, {"o_que": o_que, "alvo": alvo}))
+
+    def dizer(texto: str) -> None:
+        for linha in texto.split("\n"):
+            print(_limpo(linha), file=saida or sys.stdout, flush=True)
+
+    def correr(pedido: PedidoDeAccao, _segundos: float) -> int:
+        try:
+            if pedido.accao not in SQL_DECIDIR:
+                for texto in _mostrar(pedido.accao, ler(pedido.accao, *pedido.dados)):
+                    dizer(texto)
+                return 0
+            loja, alvo, motivo, prova = pedido.dados
+            numero = "-"
+            if pedido.accao in ONDE_ESTA:
+                achadas = [l for l in ler(ONDE_ESTA[pedido.accao]) if str(l["id"]) == alvo]
+                if not achadas:
+                    dizer(DESFECHOS[{"retidos": "nao_retido", "paradas": "nao_suspensa",
+                                     "mortos": "desconhecida"}[ONDE_ESTA[pedido.accao]]])
+                    return 1
+                loja, numero = achadas[0]["loja"], achadas[0].get("numero", "-")
+            desfecho = perguntar(SQL_DECIDIR[pedido.accao], {
+                "loja": loja, "alvo": alvo, "motivo": motivo, "prova": prova, "pessoa": sessao_aberta.pessoa,
+            }).strip()
+        except _Sinal:
+            raise
+        except Exception as falha:  # noqa: BLE001 - a base recusou, ou nao respondeu
+            detalhe = (getattr(falha, "stderr", "") or "").strip().splitlines()
+            dizer(f"a base recusou, ou nao respondeu ({type(falha).__name__}). "
+                  f"Veja com uma listagem se ficou feito. {detalhe[0] if detalhe else ''}")
+            return 1
+        dizer(DESFECHOS[desfecho].format(numero=numero))
+        return 0 if desfecho in FEITOS else 1
+
+    return correr
+
+
+def consola_de_pagamentos(
+    sessao_aberta: Sessao, gravar: Gravar, perguntar: Perguntar,
+    ler_linha: Callable[[str], str] = input, saida=None, erro=None,
+    agora: Callable[[], datetime] = agora_utc,
+) -> int:
+    """A sessao de pagamentos, em vez da *shell*: um comando por linha, cada um com a sua
+    linha `breakglass.action` antes. Devolve o codigo do ultimo."""
+    saida, erro = saida or sys.stdout, erro or sys.stderr
+    print(f"pagamentos: e {sessao_aberta.pessoa}. `ajuda` mostra os comandos, `sair` fecha.", file=saida, flush=True)
+    correr = correr_pagamentos(sessao_aberta, perguntar, saida)
+    codigo = 0
+    while agora() < sessao_aberta.prazo:
+        try:
+            linha = ler_linha("pagamentos> ").strip()
+            if linha in ("", "sair", "ajuda"):
+                if linha == "sair":
+                    return codigo
+                if linha:
+                    print("\n".join(ACCOES_DE_PAGAMENTOS.values()), file=saida, flush=True)
+                continue
+            pedido = pedido_de_pagamentos(linha, ler_linha)
+        except EOFError:
+            return codigo
+        except (PedidoInvalido, UnicodeError) as motivo:
+            print(f"recusado: {_limpo(motivo)}. Nada mudou.", file=erro, flush=True)
+            codigo = SAIDA_PEDIDO_INVALIDO
+            continue
+        codigo = accao(sessao_aberta, pedido, Listas(), gravar, correr, agora, erro)
+        if codigo in (SAIDA_SEM_REGISTO, SAIDA_PEDIDO_INVALIDO):
+            print("nada mudou.", file=erro, flush=True)
+    print("break-glass: prazo atingido; sessao fechada", file=erro)
+    return 124
+
+
 # --- O host -------------------------------------------------------------------
 
 
@@ -1158,9 +1457,50 @@ def gravar_por_ligacao(ligar: Callable[[], object]) -> Gravar:
     return gravar
 
 
-def comando_do_psql(contentor: str, base: str, accao_: str, actor: str,
-                    entidade: str, payload: bytes) -> list[str]:
-    """O `docker exec ... psql` de uma linha. A palavra-passe vai por ambiente."""
+#: Dentro do Pod da base, no k3s: o `kubectl exec` nao passa variaveis, e a palavra-passe nao pode
+#: ir nos argumentos. Vai na primeira linha da entrada, e o resto e o SQL.
+_COM_A_SENHA = 'IFS= read -r PGPASSWORD && export PGPASSWORD && exec "$@"'
+
+
+@dataclasses.dataclass(frozen=True)
+class Base:
+    """Onde se corre o `psql`: o contentor da base no Docker do host, ou o Pod dela no k3s (KAM-484)."""
+
+    contentor: str
+    base: str
+    senha: str = dataclasses.field(repr=False)
+    #: O *namespace* do k3s. Vazio e o Docker, e o `contentor` e o nome dele; com ele, e o do *deployment*.
+    espaco: str = ""
+
+    def comando(self, variaveis: dict[str, str]) -> list[str]:
+        psql = [
+            "psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
+            "-U", PAPEL, "-d", self.base,
+        ]
+        for nome, valor in variaveis.items():
+            if "\x00" in valor:
+                raise PedidoInvalido("argumentos da escrita recusados")
+            psql += ["-v", f"{nome}={valor}"]
+        if self.espaco:
+            return ["/usr/local/bin/k3s", "kubectl", "-n", self.espaco, "exec", "-i",
+                    f"deployment/{self.contentor}", "--", "sh", "-c", _COM_A_SENHA, "sh", *psql]
+        return ["docker", "exec", "-i", "-e", "PGPASSWORD", self.contentor, *psql]
+
+    def correr(self, sql: str, variaveis: dict[str, str], executar=subprocess.run) -> str:
+        """O que o `psql` escreveu. O `ON_ERROR_STOP` e o `check` sao os dois que fazem de uma
+        recusa da base uma excepcao aqui: sem o primeiro o `psql` sai com 0 depois de um erro, e
+        sem o segundo um codigo diferente de 0 nao levanta."""
+        return executar(
+            self.comando(variaveis),
+            input=f"{self.senha}\n{sql}" if self.espaco else sql,
+            text=True, encoding="utf-8",
+            env=dict(os.environ) if self.espaco else dict(os.environ, PGPASSWORD=self.senha),
+            capture_output=True, timeout=30, check=True,
+        ).stdout
+
+
+def variaveis_da_linha(accao_: str, actor: str, entidade: str, payload: bytes) -> dict[str, str]:
+    """As variaveis do `SQL_DO_PSQL`, conferidas."""
     if (
         accao_ not in ACCOES
         or not actor
@@ -1170,33 +1510,14 @@ def comando_do_psql(contentor: str, base: str, accao_: str, actor: str,
         or not _HEX.match(payload.hex())
     ):
         raise PedidoInvalido("argumentos da escrita recusados")
-    return [
-        "docker", "exec", "-i", "-e", "PGPASSWORD", contentor,
-        "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
-        "-U", PAPEL, "-d", base,
-        "-v", f"accao={accao_}", "-v", f"actor={actor}",
-        "-v", f"host={entidade}", "-v", f"resumo={payload.hex()}",
-    ]
+    return {"accao": accao_, "actor": actor, "host": entidade, "resumo": payload.hex()}
 
 
-def gravar_pelo_psql(contentor: str, base: str, senha: str, executar=subprocess.run) -> Gravar:
-    """O `Gravar` do host: o `psql` de dentro do contentor da base, com `check`.
-
-    O `ON_ERROR_STOP` e o `check` sao os dois que fazem de uma recusa da base
-    uma excepcao aqui: sem o primeiro o `psql` sai com 0 depois de um erro, e
-    sem o segundo um codigo diferente de 0 nao levanta.
-    """
+def gravar_pelo_psql(base: Base, executar=subprocess.run) -> Gravar:
+    """O `Gravar` do host: o `psql` de junto da base."""
 
     def gravar(accao_: str, actor: str, entidade: str, payload: bytes) -> None:
-        executar(
-            comando_do_psql(contentor, base, accao_, actor, entidade, payload),
-            input=SQL_DO_PSQL,
-            text=True,
-            env=dict(os.environ, PGPASSWORD=senha),
-            stdout=subprocess.DEVNULL,
-            timeout=30,
-            check=True,
-        )
+        base.correr(SQL_DO_PSQL, variaveis_da_linha(accao_, actor, entidade, payload), executar)
 
     return gravar
 
@@ -1223,11 +1544,12 @@ def _ambiente_do_host() -> str:  # pragma: no cover - host
     return ""
 
 
-def _gravar_do_host(config: dict[str, str]) -> Gravar:  # pragma: no cover - host
-    return gravar_pelo_psql(
-        config.get("KAMBA_BREAKGLASS_CONTENTOR", ""),
-        config.get("KAMBA_DB_NAME", ""),
-        config.get("KAMBA_SECRET_DB_BREAKGLASS_PASSWORD", ""),
+def base_do_host(config: dict[str, str]) -> Base:
+    return Base(
+        contentor=config.get("KAMBA_BREAKGLASS_CONTENTOR", ""),
+        base=config.get("KAMBA_DB_NAME", ""),
+        senha=config.get("KAMBA_SECRET_DB_BREAKGLASS_PASSWORD", ""),
+        espaco=config.get("KAMBA_BREAKGLASS_ESPACO", ""),
     )
 
 
@@ -1275,7 +1597,7 @@ def _principal_da_sessao() -> int:  # pragma: no cover - host
         de_um_login(_ler_ficheiro("/proc/self/cgroup"))
         with open(os.environ.get("SSH_USER_AUTH", ""), encoding="utf-8") as ficheiro:
             actor = impressao_digital(ficheiro.read(LEITURA_MAXIMA))
-        perfil = perfil_da_chave(_ler_ficheiro(PERFIS), actor)
+        perfil, pessoa = perfil_da_chave(_ler_ficheiro(PERFIS), actor)
         prazo, razao = ler_comando(os.environ.get("SSH_ORIGINAL_COMMAND", ""))
         config = _ler_env(CONFIGURACAO)
     except (OSError, PedidoInvalido) as motivo:
@@ -1290,12 +1612,15 @@ def _principal_da_sessao() -> int:  # pragma: no cover - host
         prazo=prazo,
         sessao=identificador,
         perfil=perfil,
+        pessoa=pessoa,
     )
+    if perfil == PERFIL_PAGAMENTOS:
+        return _sessao_de_pagamentos(pedido, base_do_host(config))
 
     def publicar(p: Pedido) -> None:
         publicar_sessao(ESTADO_DAS_SESSOES, sessao_do_pedido(p))
 
-    gravar = _gravar_do_host(config)
+    gravar = gravar_pelo_psql(base_do_host(config))
     retirar = fim_do_host(
         ESTADO_DAS_SESSOES, listas_da_configuracao(config), gravar,
         lambda sessao_aberta: _correr_no_docker(config, sessao_aberta),
@@ -1306,6 +1631,23 @@ def _principal_da_sessao() -> int:  # pragma: no cover - host
         pedido, gravar, _abridor_de_shell(identificador, terminal),
         publicar=publicar, retirar=retirar,
     )
+
+
+def _sessao_de_pagamentos(pedido: Pedido, base: Base) -> int:  # pragma: no cover - host
+    """A consola, sem *scope*: nada corre fora deste processo, e nao ha estado para outra accao ler."""
+    gravar = gravar_pelo_psql(base)
+
+    def consola(segundos: float) -> int:
+        # Quem deixa a sessao parada num `input` sai no prazo, pelo mesmo caminho de um `SIGHUP`.
+        signal.signal(signal.SIGALRM, _ao_sinal)
+        signal.setitimer(signal.ITIMER_REAL, max(segundos, 1.0))
+        try:
+            return consola_de_pagamentos(
+                sessao_do_pedido(pedido), gravar, lambda sql, variaveis: base.correr(sql, variaveis))
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+
+    return sessao(pedido, gravar, consola, retirar=lambda _pedido: _ignorar_sinais())
 
 
 def accao_de_dentro(argumentos: list[str], cgroup: str, pasta: str) -> tuple[PedidoDeAccao, Sessao]:
@@ -1331,7 +1673,7 @@ def _principal_da_accao(argumentos: list[str]) -> int:  # pragma: no cover - hos
         return SAIDA_PEDIDO_INVALIDO
     try:
         return accao(
-            sessao_aberta, pedido, listas_da_configuracao(config), _gravar_do_host(config),
+            sessao_aberta, pedido, listas_da_configuracao(config), gravar_pelo_psql(base_do_host(config)),
             _correr_no_docker(config, sessao_aberta),
             anotar=anotador(ESTADO_DAS_SESSOES, sessao_aberta),
         )

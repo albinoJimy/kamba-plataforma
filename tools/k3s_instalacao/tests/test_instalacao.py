@@ -113,6 +113,32 @@ class TestRecusa(unittest.TestCase):
                 self.assertFalse((self.pasta / "x").exists())
 
 
+class TestOAcessoDeExcepcao(unittest.TestCase):
+    """O portao das decisoes de pagamento em `staging` (KAM-484). O guiao inteiro ensaiou-se num servidor
+    descartavel: `docs/evidencia/KAM-484.md`."""
+
+    GUIAO = INSTALACAO / "acesso-de-excepcao.sh"
+
+    @unittest.skipIf(os.name == "nt", "o guiao corre em Linux")
+    def test_so_staging(self) -> None:
+        for argumentos in ((), ("--ambiente", "prod"), ("--ambiente", "Staging"), ("--ambiente", "prod", "--retirar"),
+                           # E um servidor que nao diz que o e, como esta maquina.
+                           ("--ambiente", "staging", "--chaves", "/dev/null"), ("--ambiente", "staging", "--retirar")):
+            with self.subTest(argumentos=argumentos):
+                feito = subprocess.run(["bash", str(self.GUIAO), *argumentos], capture_output=True, text=True)
+                self.assertEqual(feito.returncode, 3, feito.stderr)
+
+    def test_o_sshd_e_o_sudoers_sao_os_do_host_base(self) -> None:
+        guiao = self.GUIAO.read_text(encoding="utf-8")
+        modelo = (RAIZ / "infra" / "modules" / "host-base" / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
+        [bloco] = re.findall(r"^Match User breakglass\n.*?^Match all$", guiao, flags=re.M | re.S)
+        self.assertIn(re.sub("^", "      ", bloco, flags=re.M), modelo)
+        for linha in ("Cmnd_Alias KAMBA_BREAKGLASS = /usr/local/sbin/kamba-breakglass sessao",
+                      'Defaults!KAMBA_BREAKGLASS env_keep += "SSH_USER_AUTH SSH_ORIGINAL_COMMAND"'):
+            self.assertIn(f"\n{linha}\n", guiao)
+            self.assertIn(f"\n      {linha}\n", modelo)
+
+
 class _Corpo(io.BytesIO):
     status = 200
     headers: dict[str, str] = {}

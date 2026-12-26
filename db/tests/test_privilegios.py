@@ -1841,6 +1841,24 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: Os dados bancarios por confirmar (KAM-402). O painel ve por coluna o que mostra, e **nao o resumo do
+#: codigo**; escrever, so por funcao.
+ESPERADO_POR_TABELA.update(
+    {
+        "payment_account_changes": {
+            "kamba_app": set(),
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: O que a operacao decidiu de um pagamento retido (KAM-433). O lote e a auditoria so leem:
 #: escreve a `retido_decidir`, e ninguem muda nem apaga.
 ESPERADO_POR_TABELA.update(
@@ -2969,6 +2987,12 @@ COLUNAS_POR_PAPEL = {
     ("kamba_identity", "payment_confirmers", "SELECT"): {
         "tenant_id", "contact_id", "papel", "pode_segunda_aprovacao", "ativo", "criado_at",
     },
+    # KAM-402 (revisao do comprovativo de transferencia).
+    ("kamba_batch", "payment_account_changes", "SELECT"): {"id", "tenant_id"},
+    ("kamba_identity", "payment_account_changes", "SELECT"): {"tenant_id", "iban", "prazo", "aplicado_at"},
+    ("kamba_identity", "payment_accounts", "SELECT"): {
+        "tenant_id", "provider", "estado", "banco", "titular", "iban",
+    },
     # KAM-393 (revisao dos carrinhos guardados). De quem e o carrinho nao muda.
     ("kamba_app", "saved_carts", "INSERT"): {
         "tenant_id", "contact_id", "draft_id", "linhas", "total_minor", "expira_at",
@@ -3757,6 +3781,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "payment_confirmer_requests",
     # KAM-433: um `GRANT INSERT (operador)` a mais dava ao lote a aprovacao da outra pessoa.
     "retained_payment_reviews",
+    # KAM-402: um `GRANT UPDATE (iban)` a mais mudava a conta depois de o dono ler o codigo.
+    "payment_account_changes",
     # KAM-495: um `GRANT UPDATE (levantado_at)` a mais dava ao lote o levantar sozinho.
     "payment_confirmation_suspensions",
     # KAM-394: um `GRANT SELECT (valor_enc)` a mais punha a cifra ao alcance da aplicacao.
@@ -4407,12 +4433,19 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.billing_cycle_pagar": set(),
     "platform.billing_cycle_transitar": set(),
     "platform.billing_papel_no_ledger": set(),
+    # KAM-484: o portao do acesso de excepcao le e decide pagamentos, e mais ninguem.
+    "platform.breakglass_ler": {"kamba_breakglass"},
     "platform.breakglass_registar": {"kamba_breakglass"},
+    "platform.dlq_descartar_pagamento": {"kamba_breakglass"},
+    "platform.dlq_pagamento_pela_porta": set(),
     "platform.catalog_ingestions_transicao": set(),
     "platform.churn_dono_at": {"kamba_batch"},
     "platform.churn_sinais": {"kamba_batch"},
     "platform.commission_accrual_verificar": set(),
     # KAM-433: a prova e o aviso sao do AGR, o registo do lote, e o pedido e a retirada do painel.
+    "platform.conta_bancaria_cancelar": {"kamba_identity"},
+    "platform.conta_bancaria_confirmar": {"kamba_app"},
+    "platform.conta_bancaria_pedir": {"kamba_identity"},
     "platform.confirmador_avisado": {"kamba_app"},
     "platform.confirmador_cancelar": {"kamba_identity"},
     "platform.confirmador_do_dono": {"kamba_batch"},
@@ -4452,6 +4485,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.fechar_caso_de_reembolso": {"kamba_pay"},
     "platform.guia_caso_por_phone_number_id": {"kamba_app"},
     "platform.image_jobs_transicao": set(),
+    "platform.iban_angolano": {"kamba_batch"},
+    "platform.manual_anexar": {"kamba_app"},
     "platform.manual_confirmar": {"kamba_app"},
     "platform.manual_declarar": {"kamba_app"},
     "platform.manual_expirar_confirmacao": {"kamba_app", "kamba_batch"},
@@ -4464,15 +4499,15 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.numerario_receber": {"kamba_app"},
     "platform.cobranca_manual_em_conversa": {"kamba_pay_encomendas"},
     # KAM-403 (revisao dos pagamentos incompletos): o canal recebe e recusa, o `pay` so pergunta.
-    # KAM-433: so a operacao, pelo papel do lote.
+    # KAM-433: o alerta e a lista leem pelo papel do lote. Decidir e do portao (KAM-484).
     "platform.pagamentos_retidos": {"kamba_batch"},
-    "platform.retido_decidir": {"kamba_batch"},
+    "platform.retido_decidir": {"kamba_breakglass"},
     # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
     # perguntam se esta parada.
     "platform.confirmacao_parada": set(),
     "platform.primeira_anulada": {"kamba_app"},
-    "platform.confirmacoes_levantar": {"kamba_batch"},
-    "platform.confirmacoes_suspender": {"kamba_batch"},
+    "platform.confirmacoes_levantar": {"kamba_breakglass"},
+    "platform.confirmacoes_suspender": {"kamba_breakglass"},
     "platform.confirmacoes_suspensas": {"kamba_app", "kamba_identity"},
     "platform.confirmacoes_suspensas_trancar": set(),
     "platform.pagamento_manual_receber": {"kamba_app"},

@@ -10,14 +10,16 @@ toques por id da `consulta`.
 4. o toque no outro botao da mesma pergunta muda de meio: a primeira cobranca fica anulada e nasce a segunda, sem outra
    encomenda, e as instrucoes novas chegam;
 5. a loja desliga o numerario: o toque nele nao muda nada, e diz que o pedido nao tem outra forma, porque so sobra a dele;
-6. o cliente diz que pagou e o dono confirma: o aviso traz o pedido, o valor e o estado;
+6. o cliente toca em «Ja paguei» (KAM-402), ouve o pedido do comprovativo e manda uma imagem: a cobranca continua a
+   espera da loja; o dono confirma, o aviso traz o pedido, o valor e o estado, e o botao velho diz que ja esta pago;
 7. com a flag do KAM-407, o mesmo aviso traz o comprovativo, um so; perguntar pelo pedido oferece o botao, e o toque
    repete-o; o numero de outra pessoa nao o mostra.
 
 **Limites.** A confirmacao do dono e a funcao da base que o WhatsApp dele chama, com o confirmador da loja de ensaio, e
 nao uma mensagem dele. O meio **escrito** nao se mede aqui: um texto so se liga a uma pergunta entregue, e a Meta recusa o
 numero ficticio (mediu-se a 2026-12-24, e parou ai). O Multicaixa Express tambem nao: a loja de ensaio nao tem a conta do
-facilitador.
+facilitador. O ficheiro do comprovativo tem um `id` que nao existe na Meta: mede-se a resposta e que nao conta como prova,
+e nao que se guarda nem que o dono o abre, que sao da volta no telefone.
 
 **O que muda em `staging`.** A definicao do numerario volta ao que era, numa versao nova. Fica **uma encomenda
 sintetica** paga do `stg-carregador`, com o contacto dela: a base nao deixa apaga-las. O dono da loja de ensaio pode
@@ -162,6 +164,23 @@ def o_comprovativo(cliente, numero, aviso, total):
            "o numero de outro cliente serviu", reply_id=r["id"])
 
 
+def dizer_que_pagou(cliente):
+    """KAM-402: pelo botao da cobranca, e com um ficheiro a seguir, que nao prova nada. Devolve o botao."""
+    flags = flags_dos_pods("KAMBA_COMPROVATIVO_DE_TRANSFERENCIA")
+    exigir("a flag de ja paguei", bool(flags) and set(flags) == {"ligada"}, "nao esta ligada em todos", flags=flags)
+    toque = "paguei:" + um("/*q:cobranca*/ SELECT c.id FROM platform.payment_charges c JOIN platform.orders_mirror o "
+                           "ON o.tenant_id = c.tenant_id AND o.id = c.order_id WHERE o.contact_id = '%s' "
+                           "AND c.estado = 'emitida';" % cliente.contacto)
+    r = tocar_no_id(cliente, toque)
+    exigir("ja paguei", "em fotografia ou em PDF" in r["texto"] and do_cliente(cliente)[0][2][-1][1] == "pendente_confirmacao",
+           "nao registou a declaracao, ou nao pediu o comprovativo", reply_id=r["id"])
+    r = imagem(cliente, "o ficheiro do comprovativo")
+    exigir("o ficheiro nao prova", "comprovativo" in r["texto"] and "pago" not in r["texto"] and
+           do_cliente(cliente)[0][2][-1][1] == "pendente_confirmacao", "o ficheiro mudou o pagamento, ou diz que esta pago",
+           reply_id=r["id"])
+    return toque
+
+
 def medir_o_meio():
     lista = flag_do_pod("com", "COM_MEIOS_DE_PAGAMENTO") or ""
     no_agr = flags_dos_pods("KAMBA_MEIOS_DE_PAGAMENTO")
@@ -180,13 +199,15 @@ def medir_o_meio():
                "n\u00e3o tem outra forma de pagamento" in r["texto"], "mudou para um meio desligado, ou nao o disse", reply_id=r["id"],
                encomendas=ficou)
 
-        escrever(cliente, "ja paguei")
+        ja_paguei = dizer_que_pagou(cliente)
         desde = um("/*q:relogio*/ SELECT clock_timestamp();")
         confirmar_como_o_dono(cliente)
         pagos = saida_com(cliente, "Valor recebido:", desde)
         total = um("/*q:total*/ SELECT total_minor FROM platform.orders_mirror WHERE contact_id = '%s';" % cliente.contacto)
         exigir("o aviso de pago", len(pagos) == 1 and numero in pagos[0] and kz(int(total)) in pagos[0] and
                "est\u00e1 pago" in pagos[0], "o aviso nao traz o pedido, o valor e o estado", avisos=len(pagos))
+        r = tocar_no_id(cliente, ja_paguei)
+        exigir("o botao velho", "j\u00e1 est\u00e1 pago" in r["texto"], "nao diz que o pedido ja esta pago", reply_id=r["id"])
         o_comprovativo(cliente, numero, pagos[0], int(total))
     finally:
         with a_repor():

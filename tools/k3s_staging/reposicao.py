@@ -57,26 +57,32 @@ print(@MARCA@ + feito.stdout.strip())
 '''
 
 
-def guiao(kubectl: list[str], configuracao: dict[str, str]) -> str:
+def guiao(kubectl: list[str], configuracao: dict[str, str], sql: str = SQL, marca: str = MARCA) -> str:
     espec = json.dumps({"kubectl": kubectl, "espaco": gerar.ESPACO, "admin": configuracao["POSTGRES_USER"],
-                        "base": configuracao["KAMBA_DB_NAME"], "sql": PRAZOS + SQL})
-    return GUIAO.replace("@ESPEC@", repr(espec)).replace("@MARCA@", repr(MARCA))
+                        "base": configuracao["KAMBA_DB_NAME"], "sql": PRAZOS + sql})
+    return GUIAO.replace("@ESPEC@", repr(espec)).replace("@MARCA@", repr(marca))
 
 
-def repor(raiz: Path, opcoes, transporte: list[str] | None = None, correr=subprocess.run) -> list[str]:
-    """Os artigos que subiram. `Recusado` se nao se soube que ficou reposto: sem isso nao se mede."""
+def na_base(raiz: Path, opcoes, sql: str, marca: str, o_que: str, colunas: int, transporte: list[str] | None = None,
+            correr=subprocess.run) -> list[str]:
+    """A unica linha que o `sql` devolve, corrido no no. `Recusado` se nao veio, ou se nao veio inteira."""
     aplicar.exigir_staging(opcoes.ambiente, {})
-    texto = guiao(["k3s", "kubectl"], valores.Configuracao(raiz).valores)
+    texto = guiao(["k3s", "kubectl"], valores.Configuracao(raiz).valores, sql, marca)
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
     try:
         feito = correr(transporte, input=texto, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TEMPO_S)
     except subprocess.TimeoutExpired:
-        raise aplicar.Recusado("a reposicao do stock: o no nao respondeu a tempo") from None
-    respostas = [x.removeprefix(MARCA).split("|") for x in feito.stdout.splitlines() if x.startswith(MARCA)]
-    if feito.returncode != 0 or len(respostas) != 1 or len(respostas[0]) != 2:
+        raise aplicar.Recusado(f"{o_que}: o no nao respondeu a tempo") from None
+    respostas = [x.removeprefix(marca).split("|") for x in feito.stdout.splitlines() if x.startswith(marca)]
+    if feito.returncode != 0 or len(respostas) != 1 or len(respostas[0]) != colunas:
         erros = [x for x in feito.stderr.splitlines() if x.strip() and "post-quantum" not in x]
-        raise aplicar.Recusado("a reposicao do stock falhou: " + (aplicar.redigir(erros[-1])[:300] if erros else "sem resposta"))
-    artigos, subiram = respostas[0]
+        raise aplicar.Recusado(f"{o_que} falhou: " + (aplicar.redigir(erros[-1])[:300] if erros else "sem resposta"))
+    return respostas[0]
+
+
+def repor(raiz: Path, opcoes, transporte: list[str] | None = None, correr=subprocess.run) -> list[str]:
+    """Os artigos que subiram. `Recusado` se nao se soube que ficou reposto: sem isso nao se mede."""
+    artigos, subiram = na_base(raiz, opcoes, SQL, MARCA, "a reposicao do stock", 2, transporte, correr)
     if not artigos.isdigit() or int(artigos) < ARTIGOS:
         raise aplicar.Recusado(f"a reposicao do stock: ha {artigos[:9]} artigos publicados, e a loja de ensaio tem {ARTIGOS}; corra o `semear` da loja")
     return [x for x in subiram.split(",") if x]

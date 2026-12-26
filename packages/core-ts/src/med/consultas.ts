@@ -47,6 +47,19 @@ export const SQL_POR_ORIGEM = `
    WHERE tenant_id = $1 AND wamid = $2 AND media_id = $3
 `;
 
+/**
+ * A linha que ficou por descarregar (KAM-402), com a chave que a reserva escreveu.
+ *
+ * Só a `pendente` e só dentro do prazo: um contacto apagado entretanto antecipou-o, e uma
+ * nova tentativa não traz o ficheiro dele de volta.
+ */
+export const SQL_POR_RECUPERAR = `
+  SELECT asset_id, estado, classe, storage_ref, sha256
+    FROM platform.media_assets
+   WHERE tenant_id = $1 AND wamid = $2 AND media_id = $3
+     AND estado = 'pendente' AND storage_ref IS NOT NULL AND retain_until > now()
+`;
+
 /** A linha de um `asset_id`, que é por onde o `signUrl` entra. */
 export const SQL_POR_ASSET = `
   SELECT asset_id, estado, classe, storage_ref, sha256
