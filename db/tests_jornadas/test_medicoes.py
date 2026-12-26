@@ -14,6 +14,7 @@ import importlib
 import os
 import pkgutil
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -105,6 +106,9 @@ def guiao_de(nome: str) -> str:
         texto = trocar(texto, r"^    chegou_a_hora\(cliente\)\n(?=    feito = kubectl)",
                        f"    import fcntl; trinco = open({_PILHA.trinco!r}, 'w'); fcntl.flock(trinco, fcntl.LOCK_EX)\n"
                        "    chegou_a_hora(cliente)\n")
+    if nome == "expirados_juntos":
+        for hora in ("07", "19"):
+            texto = trocar(texto, f"'{hora}:50'", f"'{hora}:58'")
     return texto
 
 
@@ -146,8 +150,13 @@ class Medicoes(unittest.TestCase):
                 saida, erros = processo.communicate(guiao_de(nome), timeout=prazo)
                 fim = f"saiu com {processo.returncode}"
             except subprocess.TimeoutExpired:
-                processo.kill()
-                saida, erros = processo.communicate()
+                # Interrompido, o guiao ainda repoe a loja: morto, deixava a definicao dele aos que vem a seguir.
+                processo.send_signal(signal.SIGINT)
+                try:
+                    saida, erros = processo.communicate(timeout=60)
+                except subprocess.TimeoutExpired:
+                    processo.kill()
+                    saida, erros = processo.communicate()
                 fim = f"nao acabou em {prazo:.0f} s"
         if processo.returncode != 0:
             self.fail(f"{nome} {fim}\n{saida[-3000:]}\n{erros[-2000:]}"
