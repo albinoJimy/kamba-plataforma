@@ -82,7 +82,7 @@ Com o `conteudos_por_medir`, o `onboarding-lote` está em baixo ou não consegue
 
 ## 6. Ligar a tarefa
 
-Está **parada em `staging` e em produção**: gasta com o classificador de 15 em 15 minutos, e isso é ordem do fundador. Enquanto está parada, o que as regras
+Está ligada em `staging` desde o lote 14 (decisão do fundador de 2026-12-26, até 3 USD por mês) e **parada em produção**: gasta com o classificador de 15 em 15 minutos, e isso é ordem do fundador. Enquanto está parada, o que as regras
 de uma política nova proíbem também não sai sozinho.
 
 1. Tirar o ambiente de `RELEITURA_PARADA_EM`, em `tools/k3s_staging/ambiente.py`. É a única linha a mudar.

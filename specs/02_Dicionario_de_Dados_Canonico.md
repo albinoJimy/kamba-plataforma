@@ -6619,7 +6619,7 @@ limites são constantes de `packages/core-ts/src/screening/releitura.ts`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| A tarefa | *job* `reanalise-do-screening` | — | *proposta*. De 15 em 15 minutos; **parada nos dois ambientes** (`RELEITURA_PARADA_EM`) até o fundador decidir o custo. As regras correm sobre tudo, e só depois se pergunta ao classificador |
+| A tarefa | *job* `reanalise-do-screening` | — | *proposta*. De 15 em 15 minutos; ligada em `staging` por decisão do fundador de 2026-12-26, e **parada em produção** (`RELEITURA_PARADA_EM`) até ele o dizer. As regras correm sobre tudo, e só depois se pergunta ao classificador |
 | Quanto pode gastar | `GASTO_MAXIMO_DA_RELEITURA_USD` = 3 | — | *proposta*. Sobre a soma de `llm_call_log.custo_usd` do papel `screening` em 30 dias, a dos produtos novos incluída; uma chamada sem custo registado conta 0,000125. O tecto da chave são 5 USD por mês (KAM-275) |
 | Um texto que o classificador nunca lê | `classificador_desistiu`, em `screening_decision.regras` | — | *proposta*. Cinco falhas, com o classificador a ler um texto de prova do mesmo tamanho a seguir a cada uma; no máximo três textos por dia, de todas as lojas. A decisão é `condicional`: a ficha cala-se, o nome continua à venda |
 | Sem resposta do classificador | sem linha na `screening_decision` | `condicional` com `classificador_indisponivel` | *proposta*. Só na releitura, para o nome e a ficha: volta-se a ler. Num produto novo a linha grava-se, e desde a emenda 1.267 não é uma decisão (§3.140) |
@@ -6698,7 +6698,7 @@ um em cada dez códigos de barras passa. Mudar a guarda é decisão do fundador.
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Uma linha que não é uma decisão | `classificador_indisponivel`, em `screening_decision.regras`, com `origem` diferente de `humano` | — | *proposta*. Diz que alguém quis publicar este texto e o classificador não respondeu. Grava-se na mesma, e quem lê decisões salta-a: o `assertPublishable`, a `platform.oferta_publicavel` e a releitura (§3.136) |
-| Ninguém leu o nome | motivo `por_ler` | `por_rever` | *proposta*. Só quando não há mais nenhuma linha para o conteúdo e a versão. O produto não se publica, e a releitura volta a lê-lo |
+| Ninguém leu o nome | motivo `por_ler` | — | *proposta*. Antes dizia-se `por_rever`, que fica para o que uma pessoa tem de ver. Só quando não há mais nenhuma linha para o conteúdo e a versão. O produto não se publica, e a releitura volta a lê-lo |
 | Porque não se publica, na resposta do `/internal/screen` | `motivo` | — | *proposta*. Só no sujeito `produto`, ao lado de `publicavel`; falta quando é publicável |
 | O nome, no painel do dono | `nomePorAprovar` ∈ {`por_ler`, `por_rever`, `bloqueada`} | — | *proposta*. Só num produto em rascunho que já se tentou publicar. «Nome por verificar», «Nome por rever» e «Nome recusado» |
 | O que a releitura põe à venda | registos `releitura_publicou` e `releitura_nao_publicou` | — | *proposta*. Os produtos de uma importação por CSV que ficaram por ler e foram aprovados, com `criado_por` e `criado_at` da `catalog_imports` como confirmação |

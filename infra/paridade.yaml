@@ -688,8 +688,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-499: parado nos dois ambientes (RELEITURA_PARADA_EM), à espera da ordem do fundador sobre o custo do
-      classificador. É obrigatório antes de ligar a ficha do produto em produção.
+      KAM-499: ligado em staging por decisão do fundador de 2026-12-26, até 3 USD por mês. Em produção está parado
+      (RELEITURA_PARADA_EM), à espera da ordem dele. É obrigatório antes de ligar a ficha do produto em produção.
     credor: KAM-499
   - eixo: rota
     nomes:

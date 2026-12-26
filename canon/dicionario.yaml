@@ -33208,6 +33208,7 @@ entradas:
       - "do"
       - "screening"
     nomes_nota:
+      - "staging"
       - "RELEITURA_PARADA_EM"
     variantes_literais: []
   - seccao: "3.136"
@@ -33597,9 +33598,9 @@ entradas:
       - "por_ler"
     nomes:
       - "por_ler"
-    nomes_nota: []
-    variantes_literais:
+    nomes_nota:
       - "por_rever"
+    variantes_literais: []
   - seccao: "3.140"
     conceito: "Porque não se publica, na resposta do /internal/screen"
     canonico: "motivo"
@@ -38854,8 +38855,4 @@ variantes:
     conceito: "Trabalho de imagem"
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
 
-contradicoes:
-  - nome: "por_rever"
-    seccao: "3.140"
-    conceito: "Ninguém leu o nome"
-    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"
+contradicoes: []
