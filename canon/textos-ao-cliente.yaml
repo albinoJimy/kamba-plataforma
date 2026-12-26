@@ -506,6 +506,19 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.ponto_indisponivel"
 
+  # KAM-391, propostas: a loja reparte o stock por pontos, e nem todos têm o carrinho inteiro.
+  - id: vendedor_ponto_sem_tudo
+    texto: "Nesse ponto não há tudo o que pediu. Escolha outro na lista."
+    accao_seguinte: "escolher outro ponto na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.ponto_sem_tudo"
+
+  - id: vendedor_nenhum_ponto_com_tudo
+    texto: "Nenhum ponto de levantamento tem, sozinho, tudo o que pediu. O que quer mudar no carrinho?"
+    accao_seguinte: "alterar ou remover um artigo, ou falar com um colega, na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.nenhum_com_tudo"
+
   - id: vendedor_sem_pontos
     texto: "A loja ainda não indicou onde se levantam os pedidos, e por isso não consigo registar o seu por aqui. Prefere falar com um colega da loja?"
     accao_seguinte: "falar com um colega, no botão da mesma mensagem"
@@ -1469,7 +1482,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.alterar_o_que"
 
   - id: vendedor_revisao_ponto_unico
-    texto: "A loja só tem este ponto de levantamento."
+    texto: "Este é o único ponto onde pode levantar este pedido."
     parte_de: vendedor_revisao_refeito
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.ponto_unico"

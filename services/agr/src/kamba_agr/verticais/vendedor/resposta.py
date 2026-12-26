@@ -51,6 +51,7 @@ from .arestas import (
     MEIO_POR_ESCOLHER,
     PAGAMENTO_JA_PAGO,
     PONTO_POR_LER,
+    PONTO_SEM_STOCK,
     QUANTIDADE_EM_FALTA,
     REMOVER_QUAL,
     STALE_CONFIRMATION,
@@ -72,7 +73,7 @@ from .entrega import (
     id_do_bairro,
 )
 from .leitura import oferece_um_colega
-from .linhas import AVISO_DO_PONTO
+from .linhas import AVISO_DO_PONTO, _da_para_mudar_a_entrega
 from .meios import meios_do_carrinho
 from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
 from .perguntas import perguntar
@@ -94,6 +95,7 @@ from .textos import (
     TEXTOS_DO_CARRINHO,
     TEXTOS_DO_REGISTO,
     TEXTOS_DOS_MEIOS,
+    TEXTOS_DO_LEVANTAMENTO,
 )
 
 #: Um digito, para as guardas que precisam de saber se um texto leva numeros.
@@ -269,7 +271,7 @@ def compose(deps: Dependencias):
                 blocos.extend(_o_que_falta_da_entrega(por_entregar, carrinho, entrega, avisos))
             elif em_espera and not com_o_botao:
                 if carrinho.get("ponto_em_falta"):
-                    blocos.extend(_o_que_falta_do_ponto(carrinho))
+                    blocos.extend(_o_que_falta_do_ponto(deps, estado, carrinho))
                 else:
                     blocos.append({"type": "text", "text": TEXTOS_DOS_MEIOS["sem_meios"]})
                     blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
@@ -529,11 +531,20 @@ def _o_que_falta_da_entrega(
     return [texto("por_ler"), perguntar("ver_o_carrinho", ids=ids, saidas=(BOTAO_HUMANO,))]
 
 
-def _o_que_falta_do_ponto(carrinho: Mapping[str, Any]) -> list[dict[str, Any]]:
+def _o_que_falta_do_ponto(
+    deps: Dependencias, estado: Mapping[str, Any], carrinho: Mapping[str, Any]
+) -> list[dict[str, Any]]:
     """Porque e que este carrinho ainda nao se confirma, e a lista dos pontos se os ha (KAM-397)."""
     aviso = AVISO_DO_PONTO[carrinho["ponto_em_falta"]]
-    blocos: list[dict[str, Any]] = [{"type": "text", "text": FRASE_DO_AVISO[aviso]}]
     pontos = tuple(carrinho.get("pontos") or ())
+    if aviso == PONTO_SEM_STOCK and not pontos:
+        # KAM-391. Levanta-se tudo no mesmo sitio: muda-se o carrinho, ou recebe-se em casa.
+        entrega = _da_para_mudar_a_entrega(deps, estado)
+        return [
+            {"type": "text", "text": TEXTOS_DO_LEVANTAMENTO["nenhum_com_tudo"]},
+            perguntar("carrinho_mudar", opcoes="carrinho", cart_id=carrinho["cart_id"], **entrega),
+        ]
+    blocos: list[dict[str, Any]] = [{"type": "text", "text": FRASE_DO_AVISO[aviso]}]
     if pontos:
         blocos.append(_que_ponto(pontos))
     elif aviso == PONTO_POR_LER and carrinho.get("cart_id"):
