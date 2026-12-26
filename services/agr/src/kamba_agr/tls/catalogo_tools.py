@@ -74,7 +74,7 @@ que ja pode estar noutra invocacao. **E o `Pedido.prazo` desce ao pipeline**:
 cada etapa lenta recebe o que sobra dele menos o que as seguintes precisam
 (`RESERVA_*` do `pipeline.py`), e o pior caso acaba antes dos 25 s.
 
-Um screening que nao decide — sem tempo, ou em baixo — deixa a ingestao
+Um screening que nao decide — sem tempo, ou com o COM ou o classificador em baixo — deixa a ingestao
 `bloqueada_categoria` com uma das `REGRAS_RETOMAVEIS`. Nao e uma decisao: a
 vista diz `retomavel`, o grafo oferece «Tentar outra vez», e o toque chega aqui
 como uma ingestao sem respostas, que o executor passa ao `retomar` do KAM-049.
@@ -110,7 +110,7 @@ from kamba_core.catalogo.pipeline import (
     versao_do_texto,
 )
 from kamba_core.catalogo.repositorio import ConflitoDeEstado, Ingestao, LojaLimitada
-from kamba_core.catalogo.screening import REGRA_REVISAO_PENDENTE, REGRAS_DO_CLASSIFICADOR
+from kamba_core.catalogo.screening import REGRA_REVISAO_PENDENTE, REGRAS_DO_CLASSIFICADOR, SEM_LEITURA
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..catalogo import regras
@@ -128,9 +128,10 @@ TIPO_DA_ACCAO: Final = "aprovar_conteudo"
 _CAMPO: Final = r"^(?!preco$|stock$)[a-z_]{2,20}$"
 
 #: As regras que querem dizer «a espera de um humano do T&S» e nao «categoria
-#: proibida»: o classificador em baixo ou parcial, e a `condicional` anterior do
-#: mesmo texto (achado 8 da revisao adversarial). O dono le outra frase.
-REGRAS_DE_REVISAO: Final = (*REGRAS_DO_CLASSIFICADOR, REGRA_REVISAO_PENDENTE)
+#: proibida»: o classificador parcial, ou que subiu a decisao, e a `condicional`
+#: anterior do mesmo texto (achado 8 da revisao adversarial). O dono le outra frase.
+#: O classificador em baixo nao espera por ninguem: retoma-se (KAM-500).
+REGRAS_DE_REVISAO: Final = (*(r for r in REGRAS_DO_CLASSIFICADOR if r != SEM_LEITURA), REGRA_REVISAO_PENDENTE)
 
 #: Quantas accoes de publicar se tentam para a mesma versao do resumo, quando a
 #: anterior expirou ou e de outro contacto. *Proposta*: um dono que deixa

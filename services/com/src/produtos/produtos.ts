@@ -80,6 +80,7 @@ import {
   LIMITE_DO_PAINEL,
   MAXIMO_DE_RESULTADOS,
   MOEDA,
+  NOMES_POR_APROVAR,
   STOCK_BAIXO_LIMIAR,
   SOB_CONSULTA,
   type AjusteDeStock,
@@ -1102,6 +1103,7 @@ async function lerOfertaDoPainel(r: Registo, sku: string): Promise<OfertaDoPaine
 /** Uma linha das duas leituras do painel. */
 function lerOferta(linha: Readonly<Record<string, unknown>>): OfertaDoPainel {
   const quantidade = linha["stock_quantidade"];
+  const porAprovar = NOMES_POR_APROVAR.find((m) => m === linha["nome_por_aprovar"]);
   return {
     sku: String(linha["sku"]),
     nome: String(linha["nome"]),
@@ -1117,6 +1119,7 @@ function lerOferta(linha: Readonly<Record<string, unknown>>): OfertaDoPainel {
     estado: linha["estado"] as EstadoDaOferta,
     versao: String(linha["versao"]),
     ...(linha["ficha_por_corrigir"] === true ? { fichaPorCorrigir: true as const } : {}),
+    ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
   };
 }
 

@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 from kamba_agr.tls.com import CABECALHO_INTERNO, CABECALHO_TENANT, ClienteDoCom, RespostaDoCom
-from kamba_core.catalogo.screening import REGRA_REVISAO_PENDENTE, categoria_restrita
+from kamba_core.catalogo.screening import REGRA_REVISAO_PENDENTE, SEM_LEITURA, categoria_restrita
 from kamba_agr.tls.screening import (
     ROTA,
     SUJEITOS,
@@ -107,6 +107,26 @@ class TestOProduto(unittest.TestCase):
         self.assertEqual((resultado.decisao, resultado.regras[-1]), ("condicional", REGRA_REVISAO_PENDENTE))
         # E a razao que a ingestao guarda, e nao a categoria que passou.
         self.assertEqual(categoria_restrita(resultado), REGRA_REVISAO_PENDENTE)
+
+    def _sem_leitura(self, **campos: object) -> ResultadoDoScreen:
+        valor = {**VALOR_OK, "decisao": "condicional", "regras": ["moda", SEM_LEITURA], "confianca": 0, **campos}
+        porta, _ = adaptador(RespostaDoCom(200, {"tipo": "ok", "valor": valor}), "produto")
+        return porta.screen(TENANT, "cat-0123", None, ["Camisa polo"])
+
+    def test_sem_leitura_e_sem_nada_antes_falta_ler(self) -> None:
+        """KAM-500: a regra que a ingestao guarda e a retomavel, e nao uma revisao."""
+        resultado = self._sem_leitura(publicavel=False, motivo="por_ler")
+        self.assertEqual((resultado.decisao, categoria_restrita(resultado)), ("condicional", SEM_LEITURA))
+
+    def test_sem_leitura_um_texto_ja_aprovado_continua_aprovado(self) -> None:
+        resultado = self._sem_leitura(publicavel=True)
+        self.assertEqual((resultado.decisao, resultado.regras), ("permitida", ("moda",)))
+
+    def test_sem_leitura_uma_recusa_anterior_continua_a_ser_uma_recusa(self) -> None:
+        for motivo in ("bloqueada", "por_rever"):
+            with self.subTest(motivo):
+                resultado = self._sem_leitura(publicavel=False, motivo=motivo)
+                self.assertEqual(categoria_restrita(resultado), REGRA_REVISAO_PENDENTE)
 
     def test_sem_o_publicavel_o_produto_fecha(self) -> None:
         for valor in ({**VALOR_OK}, {**VALOR_OK, "publicavel": "sim"}, {**VALOR_OK, "publicavel": 1}):

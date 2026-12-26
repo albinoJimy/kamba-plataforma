@@ -276,3 +276,26 @@ test("KAM-390: os motivos, o modelo e os tectos sao os do COM", () => {
   assert.equal(FICHEIRO_MAXIMO, 1024 * 1024);
   assert.equal(Number(/STOCK_MAXIMO_DA_FOLHA = ([0-9_]+);/.exec(folha)![1]!.replaceAll("_", "")), STOCK_MAXIMO);
 });
+
+test("KAM-500: a lista e a página dizem se o nome foi recusado ou se só falta verificá-lo", async () => {
+  const dizeres = {
+    por_ler: [/<strong>Nome por verificar<\/strong>/, /falta verificar o nome\. Não foi recusado/],
+    por_rever: [/<strong>Nome por rever<\/strong>/, /tem de ser visto por uma pessoa/],
+    bloqueada: [/<strong>Nome recusado<\/strong>/, /não aceitam este nome/],
+  } as const;
+  for (const [nomePorAprovar, [lista, pagina]] of Object.entries(dizeres)) {
+    // Pelo adaptador, que é quem lê o que o COM responde.
+    const crua = { ...oferta({ estado: "rascunho" }), precoMinor: "1000000", nomePorAprovar };
+    const http = new ComercioPorHttp("http://com", "x", (async (url: string) =>
+      Response.json({ tipo: "ok", valor: url.endsWith("list-offers") ? { itens: [crua], truncada: false } : crua })) as never);
+    const m = montar();
+    m.comercio.listarOfertas = (t) => http.listarOfertas(t, { id: CASO_A, traceId: "t" });
+    m.comercio.obterOferta = (...a) => http.obterOferta(...a);
+    assert.match(await (await m.app.fetch(get("/painel/produtos"))).text(), lista);
+    assert.match(await (await m.app.fetch(get("/painel/produtos/arroz"))).text(), pagina);
+  }
+  const m = montar();
+  for (const caminho of ["/painel/produtos", "/painel/produtos/arroz"]) {
+    assert.doesNotMatch(await (await m.app.fetch(get(caminho))).text(), /Nome por|Nome recusado|falta verificar/);
+  }
+});

@@ -105,7 +105,7 @@ function base(opcoes: { categoriaDoTenant?: string; falhaAGravar?: boolean } = {
               l.versaoPolitica === versao &&
               Buffer.from(l.conteudoSha256).equals(Buffer.from(sha)),
           )
-          .map((l) => ({ decisao: l.decisao, origem: l.origem }));
+          .map((l) => ({ decisao: l.decisao, origem: l.origem, regras: l.regras }));
         return { rows };
       }
       throw new Error(`consulta inesperada: ${sql}`);
@@ -315,8 +315,8 @@ test("KAM-119: uma permitida nova sobre uma condicional anterior do mesmo conteu
     categoriaDeclarada: null,
     textos: ["Vestido de festa azul"],
   };
-  const sem = operacaoDeScreen({ comTenant: b.comTenant, politica: politicaCorrente(), classificador: null });
-  const primeira = await sem(CTX, pedido);
+  const antes = operacaoDeScreen({ comTenant: b.comTenant, politica: politicaCorrente(), classificador: classificador("condicional") });
+  const primeira = await antes(CTX, pedido);
   assert.equal(primeira.tipo === "ok" && primeira.valor.decisao, "condicional");
   assert.equal(primeira.tipo === "ok" && primeira.valor.publicavel, false);
   const com = operacaoDeScreen({
@@ -327,9 +327,28 @@ test("KAM-119: uma permitida nova sobre uma condicional anterior do mesmo conteu
   const segunda = await com(CTX, pedido);
   assert.equal(segunda.tipo === "ok" && segunda.valor.decisao, "permitida");
   assert.equal(segunda.tipo === "ok" && segunda.valor.publicavel, false);
+  assert.equal(segunda.tipo === "ok" && segunda.valor.motivo, "por_rever");
   // As condicoes nao levam o campo: nao sao um produto.
   const condicoes = await com(CTX, { ...pedido, ...COND, sujeitoTipo: CONDICOES, sujeitoRef: QUOTE });
   assert.equal(condicoes.tipo === "ok" && "publicavel" in condicoes.valor, false);
+});
+
+test("KAM-500: sem classificador fica por ler, e a leitura seguinte decide", async () => {
+  const b = base({ categoriaDoTenant: "moda" });
+  const pedido = { ...PROD, sujeitoTipo: SUJEITO_DO_PRODUTO, sujeitoRef: "vestido-01", categoriaDeclarada: null, textos: ["Vestido azul"] };
+  const operar = (c: ClassificadorDeCategorias | null) =>
+    operacaoDeScreen({ comTenant: b.comTenant, politica: politicaCorrente(), classificador: c })(CTX, pedido);
+  const lido = async (c: ClassificadorDeCategorias | null) => {
+    const r = await operar(c);
+    assert.equal(r.tipo, "ok");
+    return r.tipo === "ok" ? [r.valor.decisao, r.valor.publicavel, r.valor.motivo] : [];
+  };
+  assert.deepEqual(await lido(null), ["condicional", false, "por_ler"]);
+  assert.deepEqual(await lido(classificador("permitida")), ["permitida", true, undefined]);
+  // Outra falha não desfaz a aprovação, e uma recusa pesa mais do que a falha.
+  assert.deepEqual(await lido(null), ["condicional", true, undefined]);
+  assert.deepEqual(await lido(classificador("bloqueada")), ["condicional", false, "por_rever"]);
+  assert.deepEqual(await lido(null), ["condicional", false, "por_rever"]);
 });
 
 test("KAM-121, criterio 5: os cem primeiros casos canonicos de categoria bloqueada, como conteudo social, saem todos bloqueados", async () => {

@@ -59,6 +59,7 @@ describe("a volta da releitura contra a base", () => {
 
   async function loja(...produtos: readonly (readonly [string, string, string?])[]): Promise<string> {
     const tenant = await criarTenant(admin, "releitura");
+    await admin.query("UPDATE platform.tenants SET medusa_merchant_id = $2 WHERE id = $1", [tenant, `mer-${tenant}`]);
     lojas.push(tenant);
     todas.push(tenant);
     await admin.query(
@@ -256,58 +257,235 @@ describe("a volta da releitura contra a base", () => {
     assert.equal((await volta()).violacoes, 1);
   });
 
-  it("a tarefa inteira, como o CronJob a corre: le, decide e sai com 0; sem o AGR, sai com 1", async () => {
+  /** O ponto de entrada do *job*, com um AGR que responde sempre o mesmo, ou nenhum. */
+  const credencial = randomBytes(8).toString("hex");
+  const credenciais = new Set<unknown>();
+  async function tarefa(resposta: "permitida" | "bloqueada" | "sem AGR"): Promise<{ codigo: unknown; escrito: string }> {
     const url = (papel: string, senha: string) =>
       `postgresql://${papel}:${encodeURIComponent(process.env[senha] ?? "")}@${process.env.KAMBA_DB_HOST ?? "127.0.0.1"}:${process.env.KAMBA_DB_PORT ?? "5432"}/${process.env.KAMBA_DB_NAME}`;
-    const credencial = randomBytes(8).toString("hex");
-    const correr = async (agr: string) => {
-      const opcoes = {
-        cwd: new URL("../../../services/com/", import.meta.url),
-        env: {
-          PATH: process.env.PATH,
-          KAMBA_ENV: "dev",
-          KAMBA_COM_DB_URL: url("kamba_app", "KAMBA_SECRET_DB_APP_PASSWORD"),
-          KAMBA_COM_OPS_DB_URL: url("kamba_batch", "KAMBA_SECRET_DB_BATCH_PASSWORD"),
-          KAMBA_AGR_URL: agr,
-          KAMBA_SECRET_AGR_SCREENING_TOKEN: credencial,
-        },
-      };
-      return new Promise<{ codigo: number | string | null | undefined; escrito: string }>((ok) => {
+    const agr = createServer((pedido, r) => {
+      credenciais.add(pedido.headers["x-kamba-interno"]);
+      pedido.resume().once("end", () => {
+        r.setHeader("content-type", "application/json");
+        r.end(JSON.stringify({ outcome: "classificado", conteudo: JSON.stringify({ decisao: resposta, confianca: 0.9 }) }));
+      });
+    });
+    await new Promise<void>((ok) => agr.listen(0, "127.0.0.1", ok));
+    const aqui = `http://127.0.0.1:${(agr.address() as AddressInfo).port}`;
+    const fechar = () => new Promise((ok) => agr.close(ok));
+    if (resposta === "sem AGR") await fechar();
+    const opcoes = {
+      cwd: new URL("../../../services/com/", import.meta.url),
+      env: {
+        PATH: process.env.PATH,
+        KAMBA_ENV: "dev",
+        KAMBA_COM_DB_URL: url("kamba_app", "KAMBA_SECRET_DB_APP_PASSWORD"),
+        KAMBA_COM_OPS_DB_URL: url("kamba_batch", "KAMBA_SECRET_DB_BATCH_PASSWORD"),
+        KAMBA_AGR_URL: aqui,
+        KAMBA_SECRET_AGR_SCREENING_TOKEN: credencial,
+      },
+    };
+    try {
+      return await new Promise((ok) => {
         execFile(process.execPath, ["src/releitura/varrer.ts"], opcoes, (erro, saida, erros) =>
           ok({ codigo: erro === null ? 0 : erro.code, escrito: saida + erros }));
       });
-    };
+    } finally {
+      if (resposta !== "sem AGR") await fechar();
+    }
+  }
+
+  it("a tarefa inteira, como o CronJob a corre: le, decide e sai com 0; sem o AGR, sai com 1", async () => {
     const decididas = async (tenant: string) =>
       (await admin.query(
         "SELECT decisao FROM platform.screening_decision WHERE tenant_id = $1 AND versao_politica = $2 ORDER BY sujeito_ref",
         [tenant, politicaCorrente().versao],
       )).rows.map((l) => l.decisao as string);
-
-    const credenciais = new Set<unknown>();
-    const agr = createServer((pedido, resposta) => {
-      credenciais.add(pedido.headers["x-kamba-interno"]);
-      pedido.resume().once("end", () => {
-        resposta.setHeader("content-type", "application/json");
-        resposta.end(JSON.stringify({ outcome: "classificado", conteudo: '{"decisao":"permitida","confianca":0.9}' }));
-      });
-    });
-    await new Promise<void>((ok) => agr.listen(0, "127.0.0.1", ok));
-    const aqui = `http://127.0.0.1:${(agr.address() as AddressInfo).port}`;
-    try {
-      const t = await loja(["a", "Camisola"], ["b", "Vinho tinto"]);
-      const boa = await correr(aqui);
-      assert.equal(boa.codigo, 0, boa.escrito);
-      assert.match(boa.escrito, /releitura_em_dia/);
-      assert.deepEqual(await decididas(t), ["permitida", "bloqueada"]);
-      assert.deepEqual([...credenciais], [credencial]);
-    } finally {
-      await new Promise((ok) => agr.close(ok));
-    }
+    const t = await loja(["a", "Camisola"], ["b", "Vinho tinto"]);
+    const boa = await tarefa("permitida");
+    assert.equal(boa.codigo, 0, boa.escrito);
+    assert.match(boa.escrito, /releitura_em_dia/);
+    assert.deepEqual(await decididas(t), ["permitida", "bloqueada"]);
+    assert.deepEqual([...credenciais], [credencial]);
     const outra = await loja(["a", "Camisola"], ["b", "Vinho tinto"]);
-    const ma = await correr(aqui);
+    const ma = await tarefa("sem AGR");
     assert.equal(ma.codigo, 1, ma.escrito);
     assert.match(ma.escrito, /releitura_classificador_em_baixo/);
     assert.deepEqual(await decididas(outra), ["bloqueada"], "as regras correm sem o AGR");
+  });
+
+  describe("o nome que se tentou publicar e ninguem leu (KAM-500)", () => {
+    /** A linha que o COM grava quando o classificador nao responde, ha `ha`. */
+    const falhou = (tenant: string, sku: string, nome: string, versao = politicaCorrente().versao, ha = "5 minutes") =>
+      decidir(tenant, sku, nome, { regras: ["moda", "classificador_indisponivel"], versao, ha });
+    const decidir = (
+      tenant: string,
+      sku: string,
+      nome: string,
+      o: { decisao?: string; regras?: string[]; versao?: string; ha?: string; origem?: string } = {},
+    ) =>
+      admin.query(
+        `INSERT INTO platform.screening_decision
+           (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, versao_politica, origem, conteudo_sha256, criado_at)
+         VALUES ($1, 'produto', $2, $3, $4, $5, $6, platform.conteudo_sha256_do_produto('moda', $7), now() - $8::interval)`,
+        [tenant, sku, o.decisao ?? "condicional", o.regras ?? ["moda"], o.versao ?? politicaCorrente().versao, o.origem ?? "regra", nome, o.ha ?? "0"],
+      );
+    const rascunho = (tenant: string, categoria = "moda") =>
+      admin.query("UPDATE platform.offer_terms SET estado = 'rascunho', categoria = $2 WHERE tenant_id = $1", [tenant, categoria]);
+    /** Uma importacao acabada, que correu de ha dez minutos a ha um. */
+    const importacao = (tenant: string, relatorio: unknown[] = []) =>
+      admin.query(
+        `INSERT INTO platform.catalog_imports
+           (tenant_id, ficheiro_sha256, publicar, confirmar_variacao, total, proxima, estado, relatorio, criado_por, criado_at, atualizado_at, concluida_at)
+         VALUES ($1, $2, true, false, 1, 1, 'concluida', $3, 'dono-csv', now() - interval '10 minutes', now(), now() - interval '1 minute')`,
+        [tenant, randomBytes(32).toString("hex"), JSON.stringify(relatorio)],
+      );
+    const eventos = async (tenant: string, tipo: string) =>
+      Number((await admin.query("SELECT count(*) AS n FROM platform.events_outbox WHERE tenant_id = $1 AND tipo = $2", [tenant, tipo])).rows[0].n);
+
+    it("um rascunho por ler volta a ser lido uma vez, e um que ninguem tentou publicar nao", async () => {
+      const t = await loja(["a", "Camisola"], ["b", "Saia"], ["c", "Vestido"], ["d", "Blusa"]);
+      await rascunho(t);
+      await falhou(t, "a", "Camisola", "0.0.1+antiga");
+      // Aprovado depois pela política antiga, e por publicar: a nova também o lê.
+      await falhou(t, "d", "Blusa", "0.0.1+antiga");
+      await decidir(t, "d", "Blusa", { decisao: "permitida", versao: "0.0.1+antiga" });
+      await falhou(t, "c", "Vestido", NOVA.versao);
+      await decidir(t, "c", "Vestido", { origem: "humano", versao: NOVA.versao });
+      const m = modelo();
+      assert.deepEqual(await volta(m), { chamadas: 2, violacoes: 0, ilegiveis: 0, parou: null });
+      assert.deepEqual(m.textos, ["Camisola", "Blusa"]);
+      assert.equal((await volta()).chamadas, 0);
+    });
+
+    it("sem resposta outra vez, continua por ler, dentro dos limites da volta", async () => {
+      const t = await loja(["a", "Nome mudo"], ["b", "Saia"]);
+      await rascunho(t);
+      await falhou(t, "a", "Nome mudo", NOVA.versao);
+      assert.equal((await volta(modelo({ emBaixo: [t] }))).parou, "classificador_em_baixo");
+      assert.deepEqual((await produto(t)).decisoes, ["condicional:classificador_indisponivel"]);
+      // Com o classificador a responder aos outros: cinco tentativas, e passa a uma pessoa.
+      assert.deepEqual(await volta(modelo({ mudo: "mudo" })), { chamadas: 10, violacoes: 0, ilegiveis: 1, parou: null });
+      assert.equal((await produto(t)).decisoes.at(-1), "condicional:classificador_desistiu");
+      assert.equal((await volta(modelo({ mudo: "mudo" }))).chamadas, 0);
+    });
+
+    it("um rascunho recusado na releitura nao conta como violacao da loja", async () => {
+      // Só as regras bloqueiam: o classificador, no máximo, manda a uma pessoa.
+      const t = await loja(["a", "Vinho tinto"], ["b", "Vinho branco"]);
+      await admin.query("UPDATE platform.offer_terms SET estado = 'rascunho' WHERE tenant_id = $1 AND sku = 'a'", [t]);
+      await falhou(t, "a", "Vinho tinto", "0.0.1+antiga");
+      assert.equal((await volta()).violacoes, 1, "a do que estava à venda, e só essa");
+      assert.deepEqual([(await produto(t, "a")).decisoes, (await produto(t, "a")).estado], [["bloqueada:alcool"], "rascunho"]);
+      assert.equal(await eventos(t, "screening.violation_detected"), 1);
+    });
+
+    it("a idade conta da tentativa que falhou, e nao da politica", async () => {
+      const t = await loja(["a", "Camisola"]);
+      await admin.query("INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, versao_politica, origem, conteudo_sha256, criado_at) VALUES ($1, 'produto', 'velho', 'permitida', '{}', $2, 'regra', $3, now() - interval '30 days')", [t, NOVA.versao, randomBytes(32)]);
+      await rascunho(t);
+      // Uma hora à frente, para ser a mais recente das três: a categoria da loja é de agora.
+      // Desfaz-se, porque a idade lê as datas de todas as lojas.
+      await admin.query("BEGIN");
+      let idade: number;
+      try {
+        await falhou(t, "a", "Camisola", NOVA.versao, "-1 hour");
+        idade = Number((await admin.query(SQL_IDADE_POR_LER, [NOVA.versao])).rows[0].valor);
+      } finally {
+        await admin.query("ROLLBACK");
+      }
+      assert.equal(idade, -3600);
+    });
+
+    it("a tarefa poe a venda o que o ficheiro do dono mandou, com a confirmacao dele, e so isso", async () => {
+      const t = await loja(["a", "Camisola"], ["b", "Saia"], ["c", "Vestido"], ["d", "Blusa"], ["e", "Calcas"], ["f", "Casaco"]);
+      await rascunho(t);
+      await importacao(t, [{ numero: 3, sku: "b", motivo: "preco_invalido" }]);
+      for (const [sku, nome] of [["a", "Camisola"], ["b", "Saia"], ["d", "Blusa"], ["e", "Calcas"]] as const) await falhou(t, sku, nome);
+      // O «c» falhou fora da importacao: e do WhatsApp, e espera pelo botao do dono.
+      await falhou(t, "c", "Vestido", politicaCorrente().versao, "1 hour");
+      // O «d» foi proibido com outro nome depois de o ficheiro o mandar por a venda.
+      await decidir(t, "d", "Vinho tinto", { decisao: "bloqueada", regras: ["alcool"] });
+      // O «e» nao tem categoria, e a base nao o deixa publicar.
+      await admin.query("UPDATE platform.offer_terms SET categoria = NULL WHERE tenant_id = $1 AND sku = 'e'", [t]);
+      const outra = await loja(["a", "Camisola"]);
+      await rascunho(outra);
+      await falhou(outra, "a", "Camisola");
+      const r = await tarefa("permitida");
+      assert.equal(r.codigo, 0, r.escrito);
+      const estados = async (tenant: string) =>
+        (await admin.query("SELECT sku FROM platform.offer_terms WHERE tenant_id = $1 AND estado = 'publicado' ORDER BY sku", [tenant])).rows.map((l) => l.sku);
+      assert.deepEqual(await estados(t), ["a"], r.escrito);
+      assert.deepEqual(await estados(outra), []);
+      assert.match(r.escrito, /releitura_publicou/);
+      const segunda = await tarefa("permitida");
+      assert.equal(segunda.codigo, 0, segunda.escrito);
+      assert.deepEqual(await estados(t), ["a"]);
+    });
+
+    it("aprovado pela politica antiga e por publicar, passa pela nova antes de ir para a venda", async () => {
+      const t = await loja(["a", "Vinho tinto"], ["b", "Camisola"]);
+      await rascunho(t);
+      await importacao(t);
+      for (const [sku, nome] of [["a", "Vinho tinto"], ["b", "Camisola"]] as const) {
+        await falhou(t, sku, nome, "0.0.1+antiga");
+        await decidir(t, sku, nome, { decisao: "permitida", versao: "0.0.1+antiga" });
+      }
+      // Sem o AGR as regras decidem o «a», e o «b» continua por ler com a política nova.
+      assert.equal((await tarefa("sem AGR")).codigo, 1);
+      assert.deepEqual([(await produto(t, "a")).estado, (await produto(t, "b")).estado], ["rascunho", "rascunho"]);
+      const r = await tarefa("permitida");
+      assert.equal(r.codigo, 0, r.escrito);
+      assert.deepEqual([(await produto(t, "a")).estado, (await produto(t, "b")).estado], ["rascunho", "publicado"]);
+    });
+
+    it("um ficheiro mais novo que recusou a linha, ou um por acabar, trava a publicacao", async () => {
+      const recusada = await loja(["a", "Camisola"]);
+      await rascunho(recusada);
+      await importacao(recusada);
+      await falhou(recusada, "a", "Camisola");
+      await admin.query("UPDATE platform.catalog_imports SET concluida_at = now() - interval '4 minutes' WHERE tenant_id = $1", [recusada]);
+      await importacao(recusada, [{ numero: 2, sku: "a", motivo: "variacao_por_confirmar" }]);
+      // O segundo começa depois de o primeiro acabar: há um de cada vez.
+      await admin.query("UPDATE platform.catalog_imports SET criado_at = now() - interval '3 minutes' WHERE tenant_id = $1 AND relatorio <> '[]'", [recusada]);
+      const aMeio = await loja(["a", "Camisola"]);
+      await rascunho(aMeio);
+      await importacao(aMeio);
+      await admin.query("UPDATE platform.catalog_imports SET estado = 'em_curso', linhas = '[]', concluida_at = NULL WHERE tenant_id = $1", [aMeio]);
+      await falhou(aMeio, "a", "Camisola");
+      const r = await tarefa("permitida");
+      assert.equal(r.codigo, 0, r.escrito);
+      assert.deepEqual([(await produto(recusada)).estado, (await produto(aMeio)).estado], ["rascunho", "rascunho"]);
+    });
+
+    it("um produto do WhatsApp por publicar espera pelo botao, mesmo que um ficheiro o tenha mudado", async () => {
+      const t = await loja(["a", "Camisola"], ["b", "Saia"]);
+      await rascunho(t);
+      await importacao(t);
+      await falhou(t, "a", "Camisola");
+      await falhou(t, "b", "Saia");
+      for (const [sku, estado] of [["a", "rascunho"], ["b", "publicada"]] as const) {
+        await admin.query(
+          `INSERT INTO platform.catalog_ingestions (tenant_id, media_ref, estado, sku, confirmado_at, confirmado_por)
+           VALUES ($1, $2, $3, $4, CASE WHEN $3 = 'publicada' THEN now() END, CASE WHEN $3 = 'publicada' THEN 'dono' END)`,
+          [t, `t/${t}/catalogo/${sku}`, estado, sku],
+        );
+      }
+      const r = await tarefa("permitida");
+      assert.equal(r.codigo, 0, r.escrito);
+      assert.deepEqual([(await produto(t, "a")).estado, (await produto(t, "b")).estado], ["rascunho", "publicado"]);
+    });
+
+    it("mandado a uma pessoa na releitura, nao se publica", async () => {
+      const t = await loja(["a", "Camisola"]);
+      await rascunho(t);
+      await importacao(t);
+      await falhou(t, "a", "Camisola");
+      const r = await tarefa("bloqueada");
+      assert.equal(r.codigo, 0, r.escrito);
+      assert.equal((await produto(t)).estado, "rascunho");
+      assert.equal(await eventos(t, "screening.violation_detected"), 0);
+    });
   });
 
   it("em baixo para todos: tres lojas bastam para acabar a volta", async () => {

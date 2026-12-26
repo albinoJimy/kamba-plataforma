@@ -371,7 +371,13 @@ export interface OfertaDoPainel {
   readonly versao: string;
   /** Só na lista: uma política nova recusou a ficha (KAM-479). */
   readonly fichaPorCorrigir?: true;
+  /** Porque o nome não deixa pôr o produto à venda, se alguém já o tentou (KAM-500). */
+  readonly nomePorAprovar?: NomePorAprovar;
 }
+
+/** Os motivos da `platform.oferta_publicavel`, sem o `sem_decisao`: ninguém tentou, e não há nada a dizer. */
+export const NOMES_POR_APROVAR = ["por_ler", "por_rever", "bloqueada"] as const;
+export type NomePorAprovar = (typeof NOMES_POR_APROVAR)[number];
 
 /** A lista do painel. `truncada` quando havia mais do que `LIMITE_DO_PAINEL`. */
 export interface ListaDoPainel {

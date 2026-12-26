@@ -92,6 +92,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-474](tickets/KAM-474.md) | Um ponto de levantamento conhece os dias em que a loja não abre, e a conversa deixa de prometer um feriado | fix | M | P1 | KAM-397 |
 | [KAM-479](tickets/KAM-479.md) | Quando a política de conteúdos muda, a ficha do produto também se relê, e não só o nome | fix | M | P1 | KAM-388 |
 | [KAM-499](tickets/KAM-499.md) | Quando a política de conteúdos muda, a releitura corre sozinha até acabar, sem gastar o que é dos produtos novos | feature | M | P1 | KAM-275, KAM-479 |
+| [KAM-500](tickets/KAM-500.md) | Um produto novo que o classificador não conseguiu ler fica por ler, e não recusado para sempre | fix | M | P1 | KAM-499 |
 | [KAM-491](tickets/KAM-491.md) | O número de um pedido novo deixa de poder ser lido como parte de um cartão | fix | S | P1 | — |
 
 ---

@@ -638,7 +638,7 @@ describe("as outras portas de entrada", () => {
     assert.deepEqual([...humana.conteudoSha256], [...sha]);
     assert.equal(m.repositorio.casos.size, 1, "a linha humana nao abre caso");
     // O `assertPublishable` do KAM-088, sobre as linhas gravadas: a humana vale.
-    const leitor = { decisoes: async () => linhas.filter((l) => l.sujeitoRef === "sku-1").map((l) => ({ decisao: l.decisao, origem: l.origem })) };
+    const leitor = { decisoes: async () => linhas.filter((l) => l.sujeitoRef === "sku-1").map((l) => ({ decisao: l.decisao, origem: l.origem, regras: l.regras })) };
     const politica = { versao: "1.0.0+m.2" } as Parameters<typeof assertPublishable>[1]["politica"];
     await assertPublishable({ tenantId: o.tenantId, ref: "sku-1", entrada: { categoria_declarada: "x", textos: [] } }, { politica, leitor });
   });
