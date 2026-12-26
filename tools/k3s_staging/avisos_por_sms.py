@@ -11,10 +11,15 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e o dono sintetico, a compr
 que o dono recebe para confirmar o numero nao se mede aqui: sai tambem pelo falso, e ninguem o le. As voltas correm
 num processo novo dentro do Pod, com a hora dada, para a medicao servir tambem de noite.
 
+**Com `--a-serio`** o SMS sai pela Kassala e **custa dinheiro**: vai para o primeiro numero da lista autorizada, lido e cifrado
+dentro do Pod do lote, e nenhum numero sai do no. So das 8 h as 20 h de Luanda. Se um pagamento antigo ja esperava pelo dono,
+a volta do proprio lote pode mandar um segundo. So com a autorizacao de quem o recebe. `entregue` quer dizer aceite pela
+Kassala: a chegada, o remetente e o texto ve-os quem tem o telefone.
+
 **O que muda em `staging`.** O papel de dono e o numero para SMS voltam ao que eram. Fica **uma encomenda sintetica** por
 pagar do `stg-carregador`, com o contacto dela. Nao corras isto durante uma instalacao.
 
-`python -m k3s_staging --root .. avisos-por-sms --ambiente staging --ssh <destino> --chave <chave>`.
+`python -m k3s_staging --root .. avisos-por-sms --ambiente staging --ssh <destino> --chave <chave> [--a-serio]`.
 """
 
 from __future__ import annotations
@@ -39,16 +44,25 @@ const config = lerConfiguracao(process.env);
 const lote = new pg.Pool(opcoesDoConjunto(config.urlDoLote, "lote"));
 const app = new pg.Pool(opcoesDoConjunto(config.urlDaApp, "app"));
 const ditos = [];
+// O numero autorizado le-se e cifra-se aqui, e nunca se devolve em claro.
+const primeiro = () => {
+  const n = (process.env.KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS ?? "").split(/[\\s,;]+/).filter(Boolean)[0] ?? "";
+  return /^9[0-9]{8}$/.test(n) ? "+244" + n : n;
+};
 const log = { error: (c) => ditos.push(c.outcome) };
 try {
   const o = await smsAoDono({ lote, app, ambiente: config.ambiente, env: process.env, metricas: new MetricasDoSms(), log });
   if (o === null) console.log(JSON.stringify({ ligado: false, ditos }));
-  else if (numero) console.log(JSON.stringify({ ligado: true, cifrado: (await o.cifra.cifrar(tenant, numero)).toString("hex") }));
+  else if (numero) {
+    const destino = numero === "autorizado" ? primeiro() : numero;
+    const cifrado = destino === "" ? null : (await o.cifra.cifrar(tenant, destino)).toString("hex");
+    console.log(JSON.stringify({ ligado: true, cifrado, fornecedor: o.sms.nome, ditos }));
+  }
   else {
     const so = { query: async (sql) => ({ rows: (await lote.query(sql)).rows.filter((l) => l.tenant_id === tenant) }) };
     const amanha = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     const agora = () => new Date(amanha + "T11:00:00.000Z");
-    console.log(JSON.stringify({ ligado: true, ...(await voltaDoSmsAoDono({ ...o, lote: so, agora })) }));
+    console.log(JSON.stringify({ ligado: true, ...(await voltaDoSmsAoDono({ ...o, lote: so, agora })), ditos }));
   }
 } finally {
   await Promise.all([lote.end(), app.end()]);
@@ -104,7 +118,7 @@ def sms_da_medicao():
 
 
 def medir_o_sms(cliente, dono, desde):
-    por_o_numero(no_lote(numero=NUMERO)["cifrado"])
+    por_o_numero(no_lote(numero=O_NUMERO)["cifrado"])
     fechar_a_janela(dono)
     encomenda = encomenda_nova(cliente)
     ficou = esperar(lambda: (linha_de(encomenda[0]) or [""])[0] == "guardado", 120)
@@ -119,8 +133,13 @@ def medir_o_sms(cliente, dono, desde):
 def medir_os_avisos_por_sms():
     flags = {s: flag_do_pod(s, "KAMBA_AVISOS_POR_SMS") for s in ("onboarding-web", "onboarding-lote")}
     exigir("a flag", set(flags.values()) == {"ligada"}, "falta a flag num dos dois", flags=flags)
-    lote = no_lote(numero=NUMERO)
+    if A_SERIO and not 8 <= time.gmtime(time.time() + 3600).tm_hour < 20:
+        raise Falhou("a serio, so das 8 h as 20 h de Luanda")
+    lote = no_lote(numero=O_NUMERO)
     exigir("o lote esta ligado", lote["ligado"], "falta uma chave no lote", ditos=lote.get("ditos"))
+    if A_SERIO:
+        exigir("o fornecedor verdadeiro", lote["fornecedor"] == "kassala" and bool(lote["cifrado"]),
+               "o lote esta no falso, ou a lista esta vazia: nao saiu nada", ditos=lote["ditos"])
     recuperar_o_dono()
     antes, numero, desde = quem_e_o_dono(), numero_de_antes(), agora()
     dono, cliente = Cliente(), Cliente()
@@ -150,13 +169,20 @@ def medir_os_avisos_por_sms():
 '''
 
 
-def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> str:
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], *, a_serio: bool = False) -> str:
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("avisos-por-sms: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    medir_os_avisos_por_sms()\n")
     pecas = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + avisos_ao_dono.MEDICAO + MEDICAO
+    pecas += f"\nA_SERIO = {a_serio}\nO_NUMERO = \"autorizado\" if A_SERIO else NUMERO\n"
     return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)
+
+
+def argumentos(analisador) -> None:
+    jornada.argumentos(analisador)
+    analisador.add_argument("--a-serio", action="store_true",
+                            help="manda um SMS verdadeiro, que custa dinheiro, ao primeiro numero autorizado")
 
 
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
@@ -164,4 +190,5 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=TEMPO_S)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, a_serio=opcoes.a_serio),
+                                tempo=TEMPO_S)
