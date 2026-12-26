@@ -279,14 +279,40 @@ um documento de identidade ou uma terceira pessoa ficam guardados como qualquer 
 **Antes de ligar em produção**, da revisão de privacidade de 2026-12-25 (o jurídico, a confirmar por parecer):
 
 1. **A purga tem de correr.** O `retencao-e-purga` está suspenso em `prod`. Sem ele, os 90 dias e o pedido de apagar não apagam nada.
-2. **A imagem tem de servir para alguma coisa.** Hoje ninguém a vê: nem o assistente, nem o colega no Chatwoot. Até ao KAM-402 ou à
-   imagem na passagem a uma pessoa, guardá-la 90 dias não tem finalidade.
+2. **A imagem tem de servir para alguma coisa.** A que é um comprovativo vê-a o dono (§12.1). As outras ninguém as vê: nem o assistente, nem
+   o colega no Chatwoot. Até haver a imagem na passagem a uma pessoa, guardá-las 90 dias não tem finalidade.
 3. **A legenda fica na `agent_messages`**, como qualquer texto do cliente, e essa tabela não tem purga nem apagamento (KAM-098).
 4. O aviso ao cliente e o «Saber mais» não falam de imagens nem do prazo, e a pergunta antes de apagar os dados não as menciona.
 5. A cifra em repouso por provar, um tecto de imagens por contacto, e o antivírus do `tecnica/08` §4.2.
 6. A exportação ao titular não inclui as imagens nem o diz, e nenhum processo aplica ainda o `privacy.erasure_requested`.
 7. Uma retenção suspensa segue o contacto: se ele se fundir noutro, as imagens passam para o outro e deixam de estar retidas.
 8. O parecer do KAM-104: fundamento, prazo, documentos de identidade, terceiros, e se quem já aceitou tem de aceitar outra vez.
+
+### 12.1 O comprovativo de transferência (KAM-402)
+
+Atrás da `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada, e só com a de cima. **O ficheiro nunca é prova** (ADR-013): fica à vista da loja,
+que confirma com o valor que viu na app do banco.
+
+- **Um PDF só se guarda com uma transferência por pagar.** Até 5 MiB (*proposta*), com a marca `%PDF-` no princípio, e com o prazo de 90 dias da
+  imagem. O nome do ficheiro não se lê nem se guarda.
+- **Uma fotografia mandada como documento é uma imagem**, com a limpeza dos metadados e os limites dela.
+- **Uma descarga que falhou repete-se fora da fila da entrada**, na `med-recuperar`: oito tentativas, a dobrar desde 30 s (*proposta*), cerca
+  de uma hora. Só para quem tem uma transferência por pagar. O cliente não espera: a resposta diz que o ficheiro ainda está a ser guardado. Se a fila
+  não a aceitou, ou ao fim de três horas, o painel diz que não chegou.
+- **O dono abre-o no painel, pela página do pagamento.** A credencial do painel só grava, e por isso é o `onboarding-lote` que lê, e só um
+  ficheiro junto a uma cobrança daquela encomenda, daquela loja e dentro do prazo. A imagem abre sozinha e sem poder correr nada; o PDF descarrega-se.
+
+**Limites.** Os metadados de um PDF (autor, programa, datas) ficam, porque nada aqui os sabe tirar. Um PDF pode trazer conteúdo activo, e não há
+antivírus: por isso não se abre no navegador. À última tentativa falhada o cliente não é avisado, e o painel diz ao dono que o peça. Um ficheiro
+fora do passo do pagamento que não seja um comprovativo fica guardado na mesma, porque ninguém olhou para ele.
+
+**Antes de ligar em produção**, além da lista de cima: o parecer do KAM-104 cobre também o PDF, que traz o nome, o IBAN e às vezes o saldo de
+quem pagou (a confirmar por parecer).
+
+**Ordem de instalar:** a migração, o `worker-canal-entrada` e o `onboarding-lote`, o `onboarding-web` (com a `KAMBA_CONFIRMAR_NO_PAINEL`, porque
+o ficheiro abre-se na página do pagamento) e o `agr` no fim, que é quem convida a mandar. Desliga-se ao contrário.
+
+**Por verificar:** a repetição na `med-recuperar` com a fila verdadeira; os ensaios usam uma de imitação. Um PDF do telefone, guardado e aberto no painel.
 
 ## 13. Controlo de versões
 
@@ -295,3 +321,4 @@ um documento de identidade ou uma terceira pessoa ficam guardados como qualquer 
 | 1.0 | 2026-10-21 | Criado pelo KAM-020. |
 | 1.1 | 2026-10-21 | **Depois da revisão adversarial, que trouxe vinte e nove achados.** O que esta versão corrige em prosa: «a análise de malware não consta de `tecnica/`» era **falso** (o `08` §4.2 tem antivírus e *parsers* sem privilégios para o MED); «a remoção de EXIF/GPS … registado nas dívidas» apontava para uma linha que não existia, e agora é a 64; e o §11 ganha quatro linhas do que **não** está feito e não estava declarado — a dedup por conteúdo, o antivírus, o limite antes de materializar, e a coluna de motivo. |
 | 1.2 | 2026-12-25 | KAM-384: a imagem de um cliente, com prazo, sem metadados e com apagamento (§12). |
+| 1.3 | 2026-12-25 | KAM-402: o PDF e a nova tentativa de descarga de um comprovativo, e quem o lê (§12.1). |

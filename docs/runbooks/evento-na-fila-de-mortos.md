@@ -11,7 +11,7 @@ procedimento inteiro **não foi ensaiado em `staging`**, e nenhum passo está ra
 |---|---|
 | Cenário | Um evento falhou de vez num consumidor e o efeito dele não se aplicou |
 | Severidade | **Sev1** se o tipo for `payment.*`, `order.paid` ou `order.created` (a encomenda à espera de cobrança); uma resposta (`agent.replied`) alerta logo; as outras, depois de uma hora aberta |
-| Quem age | Operação, com o papel `kamba_batch` |
+| Quem age | Operação, com o papel `kamba_batch`; descartar um `payment.*`, duas pessoas com chave de pagamentos |
 | Alertas que apontam para aqui | `pagamento_na_fila_de_mortos` (P1), `resposta_na_fila_de_mortos` (P2), `evento_na_fila_de_mortos` (P2), `fila_de_mortos_por_ler` (P2) — KAM-465. Vêem uma entrada nova em até cinco minutos, e calam-se em até quinze depois de ela fechar |
 | O porquê de cada regra | [`../consumo.md`](../consumo.md) §5 |
 | Estado | **Esboço** |
@@ -46,9 +46,10 @@ evento reposto conta como segundo pagamento e abre um pedido de reembolso (KAM-0
 | A situação | O comando |
 |---|---|
 | A causa está corrigida e o efeito faz falta | `python db/dlq.py reprocessar <id> --operador <nome>` |
-| O efeito não se deve aplicar | `python db/dlq.py descartar <id> --aprovador <nome>`; um `payment.*` pede duas pessoas |
+| O efeito não se deve aplicar | `python db/dlq.py descartar <id> --aprovador <nome>` |
+| O mesmo, num `payment.*` | `descartar <id>` na consola de pagamentos, por duas pessoas, cada uma com a sua chave ([`pagamento-retido.md`](pagamento-retido.md) §1 diz como se entra, e `mortos` mostra-os) |
 
-O nome de quem decidiu fica na entrada (`resolvido_por`), com a hora.
+Quem decidiu fica na entrada (`resolvido_por`), com a hora. Num `payment.*`, são os códigos das duas pessoas.
 
 ## 4. Confirmar
 
@@ -73,3 +74,4 @@ ninguém vai aplicar.
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Emissão, em esboço (KAM-429) | Equipa KAMBÁ (redigido por agente) |
 | 1.1 | Dezembro 2026 | **KAM-465**: quatro alertas apontam para aqui, e o que fazer quando a fila não é lida | Equipa KAMBÁ (redigido por agente) |
+| 1.2 | Dezembro 2026 | **KAM-484**: um `payment.*` descarta-se pelo acesso de excepção, com a chave de cada pessoa | Equipa KAMBÁ (redigido por agente) |

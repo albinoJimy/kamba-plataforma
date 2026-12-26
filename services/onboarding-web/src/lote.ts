@@ -55,6 +55,7 @@ import {
   opcoesDoConjunto,
   portasDoOffboarding,
   registarVolta,
+  armazenamentoDoLote,
   telefonesDoLote,
   VARIAVEL_DA_IDENTIDADE_DO_LOTE,
   registarVoltaDaActivacao,
@@ -69,6 +70,7 @@ import {
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
+import { comprovativosLigados } from "./lote/comprovativo.ts";
 import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
@@ -135,6 +137,10 @@ async function principal(): Promise<void> {
         ).cofre,
         ...(telefones === null ? {} : { telefones }),
       }),
+      // KAM-402: o painel vê os comprovativos por aqui. A flag é a do AGR, e só «ligada» a liga.
+      ...(comprovativosLigados(process.env)
+        ? { comprovativos: armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }) }
+        : {}),
       // KAM-208: a varredura da correlação entre tenants; em `prod`, trancada.
       correlacao: config.correlacao,
       ...(config.interno === null || credencialDoGuia === null

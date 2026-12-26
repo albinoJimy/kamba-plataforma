@@ -283,6 +283,9 @@ services:
       COM_MORADA_DE_ENTREGA: "1"
       # KAM-384: a imagem do cliente guarda-se e a legenda le-se como texto. So em staging, para medir.
       KAMBA_IMAGEM_DO_CLIENTE: ligada
+      # KAM-402: o PDF do cliente com uma transferencia por pagar, e a nova tentativa de descarga. A mesma
+      # flag no `agr`, no `onboarding-web` e no `onboarding-lote`; pede a de cima.
+      KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada
       NODE_USE_ENV_PROXY: "1"
       KAMBA_ENV: staging
       KAMBA_FASE: piloto
@@ -758,6 +761,8 @@ services:
       # KAM-433: a segunda pessoa confirma acima do limiar, e o aviso a ela. A do `com` e a
       # `COM_SEGUNDA_PESSOA`. Ligada so em staging, para medir; os textos sao proposta.
       KAMBA_SEGUNDA_PESSOA: ligada
+      # KAM-402: «Ja paguei», o comprovativo e a conta bancaria. A mesma flag na entrada, no painel e no lote.
+      KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada
       # KAM-410: confirmar um pagamento no painel. A mesma flag no `onboarding-web`, que tem a pagina.
       # Ligada so em staging; os textos sao proposta.
       KAMBA_CONFIRMAR_NO_PAINEL: ligada
@@ -1339,6 +1344,8 @@ services:
       KAMBA_AVISOS_AO_DONO: ligada
       # KAM-433: a pagina da segunda pessoa; a mesma flag do `com`.
       COM_SEGUNDA_PESSOA: "1"
+      # KAM-402: ver o comprovativo do cliente e escrever a conta bancaria; a mesma flag do `agr`.
+      KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada
       # KAM-483: a pagina do numero para SMS; a mesma flag e a mesma chave do `onboarding-lote`.
       KAMBA_AVISOS_POR_SMS: ligada
       KAMBA_SECRET_KEK_CONTACTO_DONO: ${KAMBA_SECRET_KEK_CONTACTO_DONO:-}
@@ -1466,6 +1473,8 @@ services:
       KAMBA_PAUSA_COM_PRAZO: ligada
       # KAM-433: o dono e a segunda pessoa passam a confirmar pagamentos; a mesma flag do painel.
       COM_SEGUNDA_PESSOA: "1"
+      # KAM-402: o painel le os comprovativos por aqui; a mesma flag do `agr`.
+      KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada
       # KAM-483: o SMS ao dono. Sem uma das duas chaves fica desligado, e o
       # registo di-lo; o resto do lote corre.
       KAMBA_AVISOS_POR_SMS: ligada

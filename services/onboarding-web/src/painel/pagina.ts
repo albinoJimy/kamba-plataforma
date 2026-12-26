@@ -35,6 +35,7 @@ import { avisosPorSmsLigados } from "@kamba/core-ts/avisos";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import type { CanalDoDono } from "@kamba/core-ts/dono";
 
+import { comprovativosLigados } from "../lote/comprovativo.ts";
 import { cabecalhos } from "../pagina.ts";
 import type { VistaDoCanal } from "./canal.ts";
 import {
@@ -155,6 +156,8 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   // KAM-433: o mesmo, com a página da segunda pessoa.
   const segunda =
     process.env["COM_SEGUNDA_PESSOA"]?.trim() === "1" ? '<a href="/painel/segunda-pessoa">Segunda pessoa</a>' : "";
+  // KAM-402: o mesmo, com a da conta para onde o cliente transfere.
+  const conta = comprovativosLigados(process.env) ? '<a href="/painel/conta-bancaria">Conta bancária</a>' : "";
   // KAM-483: o mesmo, com a do número para SMS.
   const avisos = avisosPorSmsLigados(process.env) ? '<a href="/painel/avisos">Avisos</a>' : "";
   // KAM-410: o mesmo, com a do dia, que vem primeiro.
@@ -165,7 +168,7 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${segunda}${avisos}${definicoes}
+<body><nav>${dia}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${conta}${segunda}${avisos}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;

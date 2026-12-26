@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from k3s_staging import aplicar, cli, conversa, jornada, lote, valores
+from k3s_staging import aplicar, cli, conversa, jornada, limite, lote, valores
 
 CONHECIDAS = frozenset({"a", "b", "c"})
 INSTALADO = {"commit": "c" * 40, "staging": "implantado", "imagens": "i"}
@@ -31,11 +31,18 @@ def fim(limpeza: dict | None = None, **mais) -> str:
 
 
 class TestLote(unittest.TestCase):
-    def correr(self, corridas: dict, pedidos: dict | None = None, medicoes: str = "a,b,c", reposicoes: tuple = ()):
+    def correr(self, corridas: dict, pedidos: dict | None = None, medicoes: str = "a,b,c", reposicoes: tuple = (), faltas: tuple = ()):
         """`corridas`: nome -> (codigo, saida) ou excepcao. `pedidos`: accao -> lista de respostas, a ultima repete-se."""
         respostas = {"tomar": [OK], "renovar": [OK], "libertar": [OK]} | (pedidos or {})
         self.accoes, self.corridas, self.ids, self.ordem = [], [], set(), []
-        por_dizer = list(reposicoes)
+        por_dizer, por_faltar = list(reposicoes), list(faltas)
+
+        def falta(_raiz, _opcoes):
+            self.ordem.append("limite")
+            dito = por_faltar.pop(0)
+            if isinstance(dito, BaseException):
+                raise dito
+            return dito
 
         def repor(_raiz, _opcoes):
             self.ordem.append("stock")
@@ -68,7 +75,7 @@ class TestLote(unittest.TestCase):
             saida = io.StringIO()
             try:
                 with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
-                    return lote.comando(Path("."), opcoes, CONHECIDAS, pedir, uma, iter(range(0, 1000, 10)).__next__, repor)
+                    return lote.comando(Path("."), opcoes, CONHECIDAS, pedir, uma, iter(range(0, 1000, 10)).__next__, repor, falta)
             finally:
                 self.texto = ficheiro.read_text(encoding="utf-8") if ficheiro.exists() else ""
 
@@ -97,6 +104,25 @@ class TestLote(unittest.TestCase):
                 self.assertEqual((self.corridas, self.accoes[-1]), (["a"], "libertar"))
                 self.assertIn("não ficou reposto antes de `b`", self.texto)
                 self.assertNotIn(lote.TODAS, self.texto)
+
+    def test_so_comeca_a_que_cabe_no_que_falta_para_o_limite(self) -> None:
+        with mock.patch.object(limite, "GASTO_MINOR", {"a": 600_000, "b": 600_000}):
+            self.assertEqual(self.correr({}, faltas=(600_001, 600_000)), 0)
+            self.assertEqual(self.ordem, ["limite", "stock", "a", "limite", "stock", "b", "stock", "c"])
+            self.assertEqual(self.correr({}, faltas=(599_999, 600_000)), 1)
+        self.assertEqual(self.resultados(), {"a": "não correu", "b": "passou", "c": "passou"})
+        self.assertIn("precisa de 6 000 Kz e faltam 5 999.99 Kz para o limite diário da loja; o dia muda às 23:00 UTC", self.texto)
+        self.assertIn(lote.NEM_TODAS, self.texto)
+        self.assertNotIn(lote.TODAS, self.texto)
+        self.assertNotIn("Parou", self.texto)
+        self.assertEqual((self.corridas, self.accoes[-1]), (["b", "c"], "libertar"))
+
+    def test_sem_saber_o_que_falta_a_que_confirma_nao_comeca(self) -> None:
+        for erro in (aplicar.Recusado("x"), OSError("x")):
+            with self.subTest(erro=erro), mock.patch.object(limite, "GASTO_MINOR", {"b": 1}):
+                self.assertEqual(self.correr({}, faltas=(erro,)), 1)
+                self.assertEqual(self.resultados(), {"a": "passou", "b": "não correu", "c": "passou"})
+                self.assertIn("não se soube quanto falta", self.texto)
 
     def test_uma_vermelha_no_meio_nao_esconde_as_outras(self) -> None:
         self.assertEqual(self.correr({"b": (1, fim())}), 1)

@@ -316,6 +316,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
           tentativa: 1,
           metodo: "referencia",
           instrucoes: null,
+          dadosBancarios: null,
         },
         meioPagamento: null,
         pago: null,

@@ -109,7 +109,12 @@ variable "chaves_ssh_de_breakglass" {
       revisao   so a entrada num contentor, e so em `staging` (o A5 do revisor
                 do KAM-074). Uma chave de revisao na lista de `prod` recusa-se
                 aqui, antes de renderizar, e o portao tambem nao lhe abre
-                sessao.
+                sessao;
+      pagamentos  so as decisoes de pagamento, em `staging` e em `prod`, numa
+                consola do portao e sem *shell* (KAM-484, decisao do fundador de
+                2026-12-25). Leva tambem a `pessoa`, um codigo e nunca um nome
+                verdadeiro: e ele que conta quando a decisao pede duas pessoas.
+                **Duas chaves da mesma pessoa levam o mesmo codigo.**
 
     Vazia por omissao, como a de administracao: nao ha host. As chaves ficam
     num ficheiro de root (`/etc/ssh/kamba-breakglass/authorized_keys`), e nao
@@ -120,17 +125,29 @@ variable "chaves_ssh_de_breakglass" {
   type = list(object({
     chave  = string
     perfil = string
+    pessoa = optional(string, "")
   }))
   default = []
 
   validation {
-    condition     = alltrue([for c in var.chaves_ssh_de_breakglass : contains(["operacao", "revisao"], c.perfil)])
-    error_message = "cada chave de break-glass tem o perfil operacao ou revisao (KAM-263)."
+    condition     = alltrue([for c in var.chaves_ssh_de_breakglass : contains(["operacao", "revisao", "pagamentos"], c.perfil)])
+    error_message = "cada chave de break-glass tem o perfil operacao, revisao ou pagamentos (KAM-263, KAM-484)."
   }
 
   validation {
     condition     = var.ambiente != "prod" || alltrue([for c in var.chaves_ssh_de_breakglass : c.perfil != "revisao"])
     error_message = "o perfil de revisao so existe em staging: a lista de prod nao o aceita (KAM-263)."
+  }
+
+  validation {
+    condition = alltrue([for c in var.chaves_ssh_de_breakglass :
+    c.perfil == "pagamentos" ? can(regex("^[a-z][a-z0-9-]{1,31}$", c.pessoa)) : c.pessoa == ""])
+    error_message = "uma chave de pagamentos leva a pessoa, um codigo em minusculas; as outras nao a levam (KAM-484)."
+  }
+
+  validation {
+    condition     = length(distinct([for c in var.chaves_ssh_de_breakglass : try(split(" ", c.chave)[1], c.chave)])) == length(var.chaves_ssh_de_breakglass)
+    error_message = "cada chave de break-glass aparece uma so vez: com dois perfis, ou duas pessoas, o portao recusa-a (KAM-484)."
   }
 
   validation {

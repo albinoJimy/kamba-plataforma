@@ -354,6 +354,9 @@ class Dependencias:
     #: KAM-407. A flag `KAMBA_COMPROVATIVO_DA_VENDA`: um pedido pago oferece o comprovativo, e quem o
     #: pede por escrito vai a consulta. Desligada por omissao.
     comprovativo: bool = False
+    #: KAM-402. A flag `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`: as instrucoes de pagamento repetidas
+    #: levam o «Já paguei» da cobranca. Desligada por omissao.
+    comprovativo_de_transferencia: bool = False
     #: KAM-383. A flag `KAMBA_MENU_DE_ENTRADA`: uma saudacao recebe o que ficou a meio, ou o menu das
     #: cinco opcoes. Conta com a `jornada` e o `tradutor`, que le a resposta escrita. Desligada por
     #: omissao: os textos esperam pela aprovacao do fundador.

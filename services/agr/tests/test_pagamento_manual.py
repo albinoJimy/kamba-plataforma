@@ -509,14 +509,14 @@ class TestONumerario(_ComCursor):
                     pm.Pendente(ACCAO, COBRANCA, NUMERO, numerario), ligado
                 )
                 self.assertEqual(
-                    cursor.executados[0], (esperada, (COBRANCA, DONO, "wamid.D", 2_500_000))
+                    cursor.executados[1], (esperada, (COBRANCA, DONO, "wamid.D", 2_500_000))
                 )
                 self.assertEqual(confirmacao.numerario, numerario and ligado)
                 self.assertIn(pm.accoes.SQL_CONFIRMAR, cursor.sqls())
 
     def test_sem_accao_nao_ha_o_que_fechar(self) -> None:
         _confirmacao, cursor = self._confirmar(pm.Pendente(None, COBRANCA, NUMERO, True))
-        self.assertEqual(cursor.sqls(), [pm.SQL_NUMERARIO_RECEBER])
+        self.assertEqual(cursor.sqls(), [pm.dono_novo.SQL_EM_ESPERA, pm.SQL_NUMERARIO_RECEBER])
 
     def _procurar(self, linha):
         cursor = self._com({pm.SQL_NUMERARIO_DO_PEDIDO: [linha]})
@@ -535,8 +535,8 @@ class TestONumerario(_ComCursor):
         ):
             with self.subTest(cobranca=cobranca, encomenda=encomenda):
                 self.assertEqual(
-                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, accao, *MANUAL)),
-                    pm.NumerarioDoPedido(NUMERO, pm.Pendente(accao, COBRANCA, NUMERO, True)),
+                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, accao, *MANUAL, accao and OUTRA)),
+                    pm.NumerarioDoPedido(NUMERO, pm.Pendente(accao, COBRANCA, NUMERO, True, accao and OUTRA)),
                 )
 
     def test_o_que_ja_nao_se_recebe(self) -> None:
@@ -548,13 +548,13 @@ class TestONumerario(_ComCursor):
         ):
             with self.subTest(cobranca=cobranca, encomenda=encomenda):
                 self.assertEqual(
-                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, None, *MANUAL)),
+                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, None, *MANUAL, None)),
                     pm.NumerarioDoPedido(NUMERO, None, pago=pago),
                 )
 
     def test_o_que_nao_e_numerario_nao_e_daqui(self) -> None:
         self.assertIsNone(self._procurar(None))
-        linha = (COBRANCA, NUMERO, "manual", "emitida", "aguarda_pagamento", None, *MANUAL)
+        linha = (COBRANCA, NUMERO, "manual", "emitida", "aguarda_pagamento", None, *MANUAL, None)
         self.assertIsNone(self._procurar(linha))
 
     def test_sem_a_flag_a_porta_nem_le(self) -> None:
@@ -938,6 +938,26 @@ class TestODonoConfirma(unittest.TestCase):
         self.assertEqual(texto, nos_do_dono.MSG_VALOR_DE_QUE)
         self.assertEqual(porta.confirmacoes, [])
 
+    def test_um_dono_que_ainda_espera_ouve_a_hora_e_o_valor_solto_continua_a_perguntar(self) -> None:
+        # KAM-497. O valor pode ser do orcamento, que ele ja pode tratar.
+        porta = PortaEmMemoria([_pendente()])
+        desde = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)
+
+        async def em_espera(*_args):
+            return desde
+
+        porta.em_espera = em_espera
+        _final, texto = self._turno(porta, "25000")
+        self.assertEqual(texto, pm.dono_novo.frase(desde))
+        _final, texto = self._turno(porta, "25000", orcamentos=_OrcamentosPendentes())
+        self.assertEqual(texto, nos_do_dono.MSG_VALOR_DE_QUE)
+        self.assertEqual(porta.confirmacoes, [])
+
+    def test_a_hora_e_a_de_luanda_com_folga_e_um_atraso_nao_promete_um_dia(self) -> None:
+        desde = datetime.datetime(2026, 12, 31, 22, 50, tzinfo=datetime.timezone.utc)
+        self.assertIn("a partir das 00:05 de 01/01.", pm.dono_novo.frase(desde, desde))
+        self.assertEqual(pm.dono_novo.frase(desde, desde + datetime.timedelta(minutes=61)), pm.dono_novo.ATRASADO)
+
     def test_nenhuma_pendente_segue_o_fluxo_de_sempre(self) -> None:
         for porta in (PortaEmMemoria([]), None):
             with self.subTest(porta=porta):
@@ -1161,17 +1181,19 @@ class TestAEntregaQuandoVolta(_ComCursor):
 
     def test_pede_o_aviso_de_cada_cobranca_com_a_chave_de_sempre(self) -> None:
         cursor = self._com(
-            {pm.SQL_AVISOS_DO_DONO: [[(COBRANCA, CONFIRMACAO, NUMERO, "manual"), (OUTRA, ACCAO, OUTRO_NUMERO, "cod")]]}
+            {pm.SQL_AVISOS_DO_DONO: [[
+                (COBRANCA, CONFIRMACAO, NUMERO, "manual", False), (OUTRA, ACCAO, OUTRO_NUMERO, "cod", True)]]}
         )
         self.assertEqual(pm.entregar_avisos(None, TENANT, DONO, AGORA), 2)
         self.assertEqual(
-            dict(cursor.executados)[pm.SQL_AVISOS_DO_DONO], (TENANT, DONO, pm.TIPO_DA_ACCAO, False, 10)
+            dict(cursor.executados)[pm.SQL_AVISOS_DO_DONO], (DONO, TENANT, DONO, pm.TIPO_DA_ACCAO, False, 10)
         )
         self.assertEqual(
             [chave for _texto, chave, _agora in self.avisos],
             [
                 f"pagamento:{COBRANCA}:{CONFIRMACAO}:aviso_ao_dono",
-                f"pagamento:{OUTRA}:{ACCAO}:aviso_ao_dono",
+                # KAM-497: este ja saiu ao dono anterior, e a chave de sempre estava gasta.
+                f"pagamento:{OUTRA}:{ACCAO}:aviso_ao_dono:{DONO}",
             ],
         )
         self.assertEqual(self.avisos[0][0], pm.AO_DONO.format(numero_publico=NUMERO) + "\n" + pm.DESAFIO)
@@ -1179,7 +1201,7 @@ class TestAEntregaQuandoVolta(_ComCursor):
         self.assertEqual(self.avisos[1][0], EM_NUMERARIO.format(numero_publico=OUTRO_NUMERO))
 
     def test_um_aviso_que_ja_saiu_nao_conta(self) -> None:
-        self._com({pm.SQL_AVISOS_DO_DONO: [[(COBRANCA, CONFIRMACAO, NUMERO, "manual")]]})
+        self._com({pm.SQL_AVISOS_DO_DONO: [[(COBRANCA, CONFIRMACAO, NUMERO, "manual", False)]]})
         # O `ON CONFLICT` da `agent_replies` devolve `None` a um aviso ja gravado.
         with mock.patch.object(pm.orcamento, "avisar_o_dono", lambda *a: None):
             self.assertEqual(pm.entregar_avisos(None, TENANT, DONO, AGORA), 0)

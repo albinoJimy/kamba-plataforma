@@ -9,7 +9,7 @@ e a `0032` de verdade (achado 3 da revisao adversarial do KAM-318):
 |---|---|
 | o cliente so declara a cobranca do proprio pedido | o `o.contact_id` do `SQL_COBRANCAS_DO_CONTACTO` |
 | a declaracao abre a `confirmar_pagamento` do dono | o `CHECK` da `0100` e o `INSERT` como `kamba_app` |
-| so o dono ve a pendente | o `a.contact_id` do `SQL_PENDENTES` |
+| so o dono ve a pendente | o `_DO_DONO_VIGENTE` do `SQL_PENDENTES` |
 | o valor do dono paga e publica o `payment.manual_confirmed` | a `manual_confirmar` e o mapa da `0035` |
 | uma accao com o prazo passado ainda se confirma | o prazo fora do `SQL_PENDENTES` (achado 2) |
 """
@@ -226,7 +226,7 @@ class TestONumerarioNaBase(_ComPedidoAEspera):
         )
         self.assertEqual(declarado.desfecho, pm.DECLARADO)
         [pendente] = pm.pendentes(self.app, self.tenant, self.dono, self.agora)
-        self.assertEqual(pendente, pm.Pendente(declarado.action_id, self.numerario, self.numero, True))
+        self.assertEqual(pendente, pm.Pendente(declarado.action_id, self.numerario, self.numero, True, self.dono))
         self.assertEqual(self.procurar().pendente, pendente)
         self.assertEqual(self.receber(pendente).decisao, "confirma")
         self.assertEqual(pm.pendentes(self.app, self.tenant, self.dono, self.agora), [])

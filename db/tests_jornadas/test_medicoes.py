@@ -27,7 +27,7 @@ from tests_jornadas.pilha_da_loja import PilhaDaLoja
 
 import gate_bd
 import k3s_staging  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
-from k3s_staging import valores
+from k3s_staging import jornada, limite, valores
 
 #: Pela ordem em que correm: o `levantamento` deixa o ponto de que as compras precisam.
 GUIOES = (
@@ -73,6 +73,15 @@ def setUpModule() -> None:  # noqa: N802
 def tearDownModule() -> None:  # noqa: N802
     if _PILHA is not None:
         _PILHA.parar()
+
+
+def confirmado() -> int:
+    """O que a loja ja confirmou, como a `platform.manual_janela` o soma, mas sem o dia: uma corrida pode passar a meia-noite."""
+    ((soma,),) = _PILHA.ler(
+        "SELECT coalesce(sum(c.amount_minor), 0)::bigint FROM platform.payment_charges c WHERE c.id IN ("
+        "SELECT m.charge_id FROM platform.manual_confirmations m WHERE m.tenant_id = %s "
+        "AND m.fase IN ('confirmacao', 'segunda_aprovacao') AND m.decisao = 'confirma' AND m.valor_bate)", jornada.TENANT)
+    return soma
 
 
 def trocar(texto: str, padrao: str, novo: str) -> str:
@@ -127,6 +136,7 @@ class Medicoes(unittest.TestCase):
         if prazo <= 0:
             self.fail(f"{nome} nao correu: o que veio antes gastou os {ORCAMENTO_S} s da parte")
         _PILHA.repor_o_stock()
+        antes = confirmado()
         with subprocess.Popen(
             [sys.executable, "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             # O `HOME` e da pilha: o registo do dono desviado (KAM-493) de uma corrida morta nao entra na seguinte.
@@ -142,6 +152,8 @@ class Medicoes(unittest.TestCase):
         if processo.returncode != 0:
             self.fail(f"{nome} {fim}\n{saida[-3000:]}\n{erros[-2000:]}"
                       f"{_PILHA.diagnostico() if os.environ.get('DIAG') else ''}")
+        self.assertEqual(confirmado() - antes, limite.GASTO_MINOR.get(nome.replace("_", "-"), 0),
+                         f"{nome} confirma outro valor: acerte o `GASTO_MINOR` do `limite.py`")
 
 
 def _ensaio(nome: str):

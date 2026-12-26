@@ -89,6 +89,13 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_IMAGEM_POR_PAGAR"
 
+  # KAM-402, *proposta*: a mesma imagem, com uma transferencia por pagar.
+  - id: vendedor_imagem_ou_comprovativo
+    texto: "Recebi a imagem, mas não consigo ver o que ela mostra. Se é o comprovativo do pagamento, toque em «É um comprovativo». Se é outra coisa, escreva o que precisa, ou toque numa das outras opções."
+    accao_seguinte: "tocar em «É um comprovativo», noutro botão, ou escrever o que precisa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_IMAGEM_OU_COMPROVATIVO"
+
   - id: vendedor_cancelado
     texto: "Está bem, não avanço com esse pedido. Se quiser outra coisa, diga-me o que procura."
     accao_seguinte: "dizer o que procura"
@@ -1946,6 +1953,88 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.falta_confirmar"
 
+  # --- O comprovativo de transferência (KAM-402) ---------------------------------
+  #
+  # *Proposta*, por aprovar. Nenhum diz ao cliente que está pago por causa do ficheiro. A seguir a «Já paguei»
+  # sai o `ao_cliente` da declaração, com o convite de baixo.
+  - id: comprovativo_pedir
+    texto: "Se o tiver, envie-o aqui em fotografia ou em PDF: ajuda a loja a encontrar a transferência."
+    accao_seguinte: "enviar o comprovativo, se o tiver"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#PEDE_O_COMPROVATIVO"
+
+  - id: comprovativo_recebido
+    texto: "Recebi o comprovativo do pedido {numero} e deixei-o à vista da loja. Quem confirma o pagamento é a loja, na conta dela, e a resposta chega-lhe aqui."
+    accao_seguinte: "esperar pela resposta da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.recebido"
+
+  - id: comprovativo_adiado
+    texto: "Recebi o comprovativo do pedido {numero}, que ainda está a ser guardado. Não precisa de esperar nem de o enviar outra vez. Quem confirma o pagamento é a loja, na conta dela, e a resposta chega-lhe aqui."
+    accao_seguinte: "esperar pela resposta da loja, sem enviar outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.adiado"
+
+  - id: comprovativo_cheio
+    texto: "A loja já tem vários comprovativos do pedido {numero}, e não juntei este. Quem confirma o pagamento é a loja, na conta dela, e a resposta chega-lhe aqui."
+    accao_seguinte: "esperar pela resposta da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.cheio"
+
+  - id: comprovativo_de_que_pedido
+    texto: "Recebi o comprovativo. De que pedido é?"
+    accao_seguinte: "tocar no botão do pedido"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.de_que_pedido"
+
+  - id: comprovativo_o_que_e
+    texto: "Recebi o ficheiro, mas não consigo ver o que tem. É o comprovativo do pagamento?"
+    accao_seguinte: "tocar em «É um comprovativo» ou em «Falar com um colega»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.o_que_e"
+
+  - id: comprovativo_outro_ficheiro
+    texto: "Não consegui guardar esse ficheiro. Se é o comprovativo do pagamento, envie-o outra vez, em fotografia ou em PDF."
+    accao_seguinte: "enviar outra vez, em fotografia ou em PDF"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.outro_ficheiro"
+
+  - id: comprovativo_paga
+    texto: "O pedido {numero} já está pago. Não precisa de fazer mais nada."
+    accao_seguinte: "não fazer mais nada"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.paga"
+
+  - id: comprovativo_fechada
+    texto: "O pedido {numero} já não está à espera de pagamento, e por isso não registei nada. Se pagou, fale com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.fechada"
+
+  - id: comprovativo_sem_cobranca
+    texto: "Já não tem nenhum pedido à espera de transferência, e por isso não registei nada. Se pagou, fale com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.sem_cobranca"
+
+  - id: comprovativo_sem_dono
+    texto: "Não consegui avisar a loja de que pagou. Fale com um colega, por favor."
+    accao_seguinte: "falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.sem_dono"
+
+  - id: pagamento_dados_bancarios
+    linhas:
+      - "Pague o pedido {numero_publico} por transferência para esta conta:"
+      - "Banco: {banco}"
+      - "Titular: {titular}"
+      - "IBAN:"
+      - "{iban}"
+      - "Referência da transferência: {numero_publico}"
+    accao_seguinte: "transferir, e tocar em «Já paguei» na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DOS_DADOS_BANCARIOS"
+
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:
   - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"
@@ -1968,3 +2057,7 @@ fora_do_registo:
     razao: "texto ao lojista, na pagina do guia"
   - copia: "services/onboarding-web/src/pagina_guia.ts#AVISO_DO_TOKEN"
     razao: "texto ao lojista, na pagina do guia"
+  - copia: "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#AVISO_AO_DONO"
+    razao: "aviso ao lojista de que chegou um comprovativo"
+  - copia: "services/agr/src/kamba_agr/tls/dados_bancarios.py#MENSAGEM_COM_CODIGO"
+    razao: "expressao que le a mensagem do dono, nao um texto"

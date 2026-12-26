@@ -34,7 +34,6 @@ ficheiro e nao exigem `em_head()` depois de recusar, pela licao do KAM-089.
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import os
 import re
 import subprocess
@@ -58,10 +57,10 @@ from tests.base import (
     exigir_base_descartavel,
     sqlstate,
 )
+from tests.portao import PORTAO, base_do_ensaio, bg
 from tests.test_auditoria import ACCOES, CHAVE_DA_PLATAFORMA, _desligar, _religar, row_hash
 
 RAIZ = Path(__file__).resolve().parents[2]
-PORTAO = RAIZ / "infra" / "modules" / "host-base" / "kamba_breakglass.py"
 VERSOES = RAIZ / "db" / "migrations" / "versions"
 
 #: A chave publica de ensaio (um par descartavel, gerado para este ensaio) e a
@@ -79,19 +78,6 @@ CHAVE_DE_ENSAIO_2 = (
     "ensaio-kam-263"
 )
 IMPRESSAO_DE_ENSAIO_2 = "SHA256:0K4CaFDug4O/H/mZWA9YfzAlYZizK4YgMMktrNU8FrM"
-
-
-def _portao():
-    """O modulo do portao, carregado pelo caminho: nao e um pacote instalado."""
-    especificacao = importlib.util.spec_from_file_location("kamba_breakglass", PORTAO)
-    modulo = importlib.util.module_from_spec(especificacao)
-    # O `dataclass` procura o modulo em `sys.modules` para resolver as anotacoes.
-    sys.modules[especificacao.name] = modulo
-    especificacao.loader.exec_module(modulo)
-    return modulo
-
-
-bg = _portao()
 
 
 def _revisao(nome: str = "breakglass_auditado") -> tuple[str, str]:
@@ -199,17 +185,8 @@ class _ComCadeiaDePlataforma(ComBase):
         return bg.gravar_por_ligacao(lambda: ligacao.ligar("breakglass"))
 
     def gravar_pelo_psql(self):
-        """O `Gravar` do host: o `docker exec ... psql` no contentor da base.
-
-        O contentor e o que o `db/gate_bd.py` levanta, com a imagem do
-        PostgreSQL de `prod` (`ci/supply-chain/imagens.yaml`), e por isso com o
-        mesmo `psql`. O nome chega em `KAMBA_GATE_CONTENTOR`; sem ele, falha, e
-        nao salta.
-        """
-        contentor = os.environ.get("KAMBA_GATE_CONTENTOR")
-        self.assertTrue(contentor, "KAMBA_GATE_CONTENTOR por definir: corre pelo db/gate_bd.py")
-        _utilizador, senha = ligacao.credenciais("breakglass")
-        return bg.gravar_pelo_psql(contentor, ligacao.alvo().base, senha)
+        """O `Gravar` do host: o `docker exec ... psql` no contentor da base."""
+        return bg.gravar_pelo_psql(base_do_ensaio())
 
 
 class TestAPorta(_ComCadeiaDePlataforma):
@@ -422,10 +399,14 @@ class TestOPortaoContraABase(_ComCadeiaDePlataforma):
         ):
             with self.subTest(argumentos=argumentos[:3]):
                 with self.assertRaises(bg.PedidoInvalido):
-                    bg.comando_do_psql("c", "b", *argumentos)
-        comando = bg.comando_do_psql("c", "b", "breakglass.open", "a", "staging/h", _sha("x"))
-        self.assertIn("ON_ERROR_STOP=1", comando)
-        self.assertNotIn("PGPASSWORD=", " ".join(comando))
+                    bg.variaveis_da_linha(*argumentos)
+        variaveis = bg.variaveis_da_linha("breakglass.open", "a", "staging/h", _sha("x"))
+        for espaco in ("", "kamba-staging"):
+            comando = bg.Base("c", "b", "segredo", espaco).comando(variaveis)
+            self.assertIn("ON_ERROR_STOP=1", comando)
+            self.assertNotIn("segredo", " ".join(comando))
+        with self.assertRaises(bg.PedidoInvalido):
+            bg.Base("c", "b", "segredo").comando({"motivo": "a\x00b"})
 
     def test_sem_base_a_shell_nunca_abre(self) -> None:
         """A base nao responde (porta fechada): sai com 69, sem shell."""
@@ -1349,8 +1330,8 @@ class TestAsPecasDasAccoes(unittest.TestCase):
             f"revisao {CHAVE_DE_ENSAIO}\n"
             f"operacao {CHAVE_DE_ENSAIO_2}\n"
         )
-        self.assertEqual(bg.perfil_da_chave(perfis, IMPRESSAO_DE_ENSAIO), "revisao")
-        self.assertEqual(bg.perfil_da_chave(perfis, IMPRESSAO_DE_ENSAIO_2), "operacao")
+        self.assertEqual(bg.perfil_da_chave(perfis, IMPRESSAO_DE_ENSAIO), ("revisao", ""))
+        self.assertEqual(bg.perfil_da_chave(perfis, IMPRESSAO_DE_ENSAIO_2), ("operacao", ""))
         for nome, texto in {
             "sem-linha": f"operacao {CHAVE_DE_ENSAIO_2}\n",
             "dois-perfis": f"revisao {CHAVE_DE_ENSAIO}\noperacao {CHAVE_DE_ENSAIO}\n",
@@ -1792,6 +1773,15 @@ class TestOModuloDoHost(unittest.TestCase):
                       'c.perfil != "revisao"])', variaveis)
         principal = (self.MODULO / "main.tf").read_text(encoding="utf-8")
         self.assertIn('var.ambiente == "staging" ? var.servicos_de_contentor : []', principal)
+
+    def test_a_pessoa_e_do_perfil_de_pagamentos_nos_dois_lados(self) -> None:
+        """KAM-484: a mesma forma do codigo, e a linha que o portao sabe ler."""
+        variaveis = (self.MODULO / "variables.tf").read_text(encoding="utf-8")
+        self.assertIn('contains(["operacao", "revisao", "pagamentos"], c.perfil)', variaveis)
+        self.assertEqual(set(bg.ACCOES_DO_PERFIL), {"operacao", "revisao", "pagamentos"})
+        self.assertIn(f'c.perfil == "pagamentos" ? can(regex("^{bg._PESSOA.pattern}$", c.pessoa)) : c.pessoa == ""', variaveis)
+        modelo = (self.MODULO / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
+        self.assertIn('"${chave.perfil}:${chave.pessoa}"} ${chave.chave}', modelo)
 
 
 class TestLigacoesReservadas(ComBase):

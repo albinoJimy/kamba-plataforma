@@ -625,8 +625,8 @@ funcoes:
       A operacao da KAMBA liberta ou recusa uma confirmacao que um limite reteve (KAM-433). Escreve
       em `manual_confirmations`, onde nenhum papel tem `INSERT`, e segue pela `append_payment_event`.
       Libertar pede duas pessoas (`docs/tecnica/04` §9) e nao dispensa a segunda da loja. So o
-      tenant do contexto. `EXECUTE` so do `kamba_batch`. `db/tests_pagamentos/test_retidos.py` mede
-      as duas pessoas, a concorrencia, os tenants e o `42501`.
+      tenant do contexto. `EXECUTE` so do `kamba_breakglass` (KAM-484): o nome vem da chave com que se
+      entrou, e o `kamba_batch` escolhia-o. `db/tests_pagamentos/test_retidos.py` mede as duas pessoas, a concorrencia, os tenants e o `42501`.
 
   - funcao: platform.confirmacoes_suspensas(p_contact_id uuid)
     adr: ADR-013
@@ -664,12 +664,63 @@ funcoes:
       A operacao da KAMBA para as confirmacoes de uma loja, ou de uma pessoa (KAM-495). Nenhum papel
       tem `INSERT` na tabela; a funcao confere a pessoa, para a loja toda quando e o dono, cancela os
       registos a meio e deixa a linha de `audit_log`. So o tenant do contexto. `EXECUTE` so do
-      `kamba_batch`. `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
+      `kamba_breakglass` (KAM-484). `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
 
   - funcao: platform.confirmacoes_levantar(p_id uuid, p_motivo text, p_prova text, p_operador text)
     adr: ADR-013
     razao: >-
       Duas pessoas da KAMBA levantam uma suspensao, cada uma com a prova do numero (KAM-495). Com
-      `UPDATE` na tabela, uma so levantava. **O limite da `retido_decidir`:** o nome e o que quem opera
-      escreve, ate ao KAM-484. So o tenant do contexto. `EXECUTE` so do `kamba_batch`.
-      `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
+      `UPDATE` na tabela, uma so levantava. So o tenant do contexto. `EXECUTE` so do `kamba_breakglass` (KAM-484), como
+      a `retido_decidir`. `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
+
+  - funcao: platform.dlq_descartar_pagamento(p_dlq_id bigint, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Duas pessoas da KAMBA descartam um `payment.*` da fila de mortos (KAM-484), cada uma com o motivo
+      e com a linha de `audit_log`. O `kamba_breakglass` nao toca na tabela, e o `kamba_batch` deixou de
+      o poder fazer: recusa-o o *trigger* `dlq_pagamento_pela_porta`. So o tenant do contexto. `EXECUTE`
+      so do `kamba_breakglass`. `db/tests_pagamentos/test_um_so_portao.py`.
+
+  - funcao: platform.breakglass_ler(p_o_que text, p_alvo text)
+    adr: ADR-013
+    razao: >-
+      O que o portao do acesso de excepcao mostra a quem decide pagamentos (KAM-484): retidos, paradas,
+      `payment.*` na fila de mortos, e as lojas. **De todas as lojas**, uma a uma, porque quem decide
+      ainda nao sabe qual e: a politica `breakglass_lojas` deixa o dono ler a `tenants` so com a variavel
+      que a funcao liga e desliga. Devolve listas de colunas fechadas, sem o erro do evento. O
+      `kamba_breakglass`, o unico com `EXECUTE`, nao le tabela nenhuma.
+      `db/tests_pagamentos/test_um_so_portao.py` mede o que devolve e as tabelas fechadas.
+
+  - funcao: platform.manual_anexar(p_charge_id uuid, p_actor_contact_id uuid, p_asset_id uuid)
+    adr: ADR-013
+    razao: >-
+      Junta a cobranca um ficheiro que o cliente mandou, com o rotulo `nao_prova` (KAM-402). Escreve
+      em `manual_confirmations`, onde nenhum papel tem `INSERT`; nao mexe no estado da cobranca nem no
+      ledger. Confere que a cobranca e o ficheiro sao do mesmo contacto, no tenant do contexto.
+      `EXECUTE` so do `kamba_app`. `db/tests_pagamentos/test_transferencia.py` mede o dono do ficheiro,
+      a repeticao, a concorrencia, os tenants e o `42501`.
+
+  - funcao: platform.conta_bancaria_pedir(p_banco text, p_titular text, p_iban text, p_codigo_resumo text)
+    adr: ADR-013
+    razao: >-
+      Guarda os dados bancarios que o dono escreveu no painel e o resumo de um codigo (KAM-402). Nao
+      muda a conta. O `kamba_identity` nao tem `INSERT` na tabela: com ele dava um pedido por
+      aplicado. So o tenant do contexto. `EXECUTE` so do `kamba_identity`.
+      `db/tests_pagamentos/test_transferencia.py`.
+
+  - funcao: platform.conta_bancaria_cancelar()
+    adr: ADR-013
+    razao: >-
+      O dono desiste da mudanca de conta por confirmar (KAM-402). Sem `DELETE` do papel, que apagava
+      tambem as mudancas feitas. So o tenant do contexto. `EXECUTE` so do `kamba_identity`.
+      `db/tests_pagamentos/test_transferencia.py`.
+
+  - funcao: platform.conta_bancaria_confirmar(p_codigo_resumo text, p_contact_id uuid)
+    adr: ADR-013
+    razao: >-
+      O dono escreveu no WhatsApp dele o codigo que o painel mostrou, e os dados bancarios passam a
+      valer (KAM-402). A `0027` nega a escrita na `payment_accounts` ao `kamba_app`, e continua a
+      negar: aqui so entra o que o painel guardou, para o contacto `dono`, com o codigo dentro do
+      prazo e as confirmacoes da loja a correr. Deixa a linha de `audit_log`, e depois da activacao o
+      sinal `mudanca_de_conta`. So o tenant do contexto. `EXECUTE` so do `kamba_app`.
+      `db/tests_pagamentos/test_transferencia.py` mede quem escreve, o prazo, a paragem e os papeis.

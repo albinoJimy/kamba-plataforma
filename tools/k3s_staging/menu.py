@@ -39,6 +39,12 @@ def abertura(cliente, rotulo, esperados):
     return r
 
 
+def a_vista(r):
+    """Um numero ficticio recusa a entrega, e o Assistente so le uma escolha escrita se a lista chegou ao cliente."""
+    sql("/*q:a-vista*/ UPDATE platform.agent_replies SET entregue_at = clock_timestamp() "
+        "WHERE tenant_id = '%s' AND reply_id = '%s' AND entregue_at IS NULL;" % (TENANT, r["id"]))
+
+
 def sem_nada_a_meio(cliente):
     r = escrever(cliente, "ola")
     exigir("o menu das cinco opcoes", do_menu(r), "nao deu as cinco", reply_id=r["id"], opcoes=sorted(r["opcoes"].values()))
@@ -51,7 +57,7 @@ def sem_nada_a_meio(cliente):
         exigir("a opcao " + ident, diz in r["texto"], "nao respondeu ao que a opcao diz", reply_id=r["id"])
     r = tocar_no_id(cliente, "menu:loja", "list_reply")
     exigir("a opcao menu:loja", bool(r["texto"]) and not do_menu(r), "devolveu o menu", reply_id=r["id"])
-    escrever(cliente, "ola")
+    a_vista(escrever(cliente, "ola"))
     r = escrever(cliente, "comprar produtos")
     exigir("a opcao por escrito", "O que quer comprar?" in r["texto"], "escrita, nao vale o mesmo", reply_id=r["id"])
 

@@ -19,7 +19,7 @@ from .apoio import (
     chave_do_turno,
     numero_do_pedido,
 )
-from .arestas import PAGAMENTO_DECLARADO, PAGAMENTO_JA_PAGO, PAGAMENTO_QUAL_PEDIDO
+from .arestas import PAGAMENTO_DECLARADO, PAGAMENTO_JA_PAGO, PAGAMENTO_QUAL_PEDIDO, PEDE_COMPROVATIVO
 from .encomendas import POR_PAGAR, uma
 
 #: O «paguei» do cliente (KAM-318), sobre o texto sem acentos. **Curto de
@@ -134,7 +134,8 @@ async def _declarar_pagamento(
             )
             return {**await uma(deps, estado, fechado), "pedido_por_escolher": None}
         if desfecho in (DECLARADO, JA_DECLARADO):
-            declarado: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO)}
+            pede = (PEDE_COMPROVATIVO,) if resultado.data.get("pede_comprovativo") else ()
+            declarado: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO, *pede)}
             if deps.paguei_escolhe_o_pedido:
                 declarado["pedido_por_escolher"] = None
             return declarado

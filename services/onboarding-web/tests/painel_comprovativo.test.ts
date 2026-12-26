@@ -1,0 +1,255 @@
+/**
+ * O comprovativo do cliente e a conta bancária da loja no painel (KAM-402), pela superfície HTTP. As
+ * consultas e a mudança da conta contra a base medem-se em `db/tests_pagamentos/test_transferencia.py`.
+ */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import vm from "node:vm";
+
+import { ClienteDoLote, LoteIndisponivelError } from "../src/guia_pelo_lote.ts";
+import { comprovativoDoLote, type LerComprovativo } from "../src/lote/comprovativo.ts";
+import { CABECALHO_DO_LOTE, CAMINHO_DO_COMPROVATIVO, criarAppInterna } from "../src/lote/interno.ts";
+import { parteDosComprovativos, type ComprovativoNaLista } from "../src/painel/comprovativos.ts";
+import { GUIAO_DA_CONTA, lerDados, type ContaBancariaDoPainel, type EstadoDaConta } from "../src/painel/conta_bancaria.ts";
+import { MetricasDoPainel } from "../src/painel/metricas.ts";
+import { rotasDoPainel, type OpcoesDoPainel } from "../src/painel/rotas.ts";
+import { cunharSessao, NOME_DO_COOKIE_DO_PAINEL, novaSessao, RevogacoesEmMemoria } from "../src/painel/sessao.ts";
+
+const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CASO = "0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a";
+const ORDEM = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
+const ASSET = "0d0d0d0d-0d0d-4d0d-8d0d-0d0d0d0d0d0d";
+const CHAVE = new Uint8Array(32).fill(7);
+const AGORA = new Date("2026-12-25T09:00:00.000Z");
+const PRAZO = new Date("2026-12-25T10:00:00.000Z");
+const SESSAO = novaSessao(TENANT, CASO, AGORA);
+const COOKIE = `${NOME_DO_COOKIE_DO_PAINEL}=${cunharSessao(SESSAO, CHAVE)}`;
+const IBAN = "AO36004000006729503010102";
+const CONTA = { banco: "BFA", titular: "Loja da Ana, Lda.", iban: IBAN };
+const NA_LISTA: ComprovativoNaLista = { assetId: ASSET, estado: "armazenado", pdf: false, recebidoAt: "2026-12-25T08:30:00.000Z" };
+const PDF = Buffer.from("%PDF-1.4 x", "latin1");
+
+interface Troca {
+  lista?: () => Promise<readonly ComprovativoNaLista[]>;
+  abrir?: LerComprovativo;
+  estado?: EstadoDaConta;
+  conta?: Partial<ContaBancariaDoPainel>;
+  ligada?: boolean;
+}
+
+function montar({ lista, abrir, estado, conta, ligada = true }: Troca = {}) {
+  const feito: unknown[][] = [];
+  const revogacoes = new RevogacoesEmMemoria();
+  const metricas = new MetricasDoPainel();
+  const contaBancaria: ContaBancariaDoPainel = {
+    ler: async () => estado ?? { actual: CONTA, pedido: null },
+    pedir: async (...a) => (feito.push(["pedir", ...a]), { codigo: "7KQ4-M2XD" }),
+    cancelar: async (...a) => (feito.push(["cancelar", ...a]), true),
+    ...conta,
+  };
+  const app = rotasDoPainel({
+    comercio: { obterEncomenda: async () => ({ tipo: "ok", valor: { orderId: ORDEM, numeroPublico: "N0001", estado: "pendente_confirmacao" } }) },
+    pagamento: { confirmar: async () => ({ tipo: "indisponivel" }) },
+    ...(ligada
+      ? {
+          contaBancaria,
+          comprovativos: {
+            daEncomenda: lista ?? (async () => [NA_LISTA]),
+            abrir: async (...a: Parameters<LerComprovativo>) => {
+              feito.push(["abrir", ...a]);
+              return abrir === undefined ? { bytes: PDF, contentType: "application/pdf" } : abrir(...a);
+            },
+          },
+        }
+      : {}),
+    casos: { porId: async () => ({ tenantId: TENANT, fase: "activo" }) },
+    anelDaAssinatura: [CHAVE, null], revogacoes, metricas, relogio: () => AGORA,
+  } as unknown as OpcoesDoPainel);
+  const get = (caminho: string, cookie = COOKIE) => app.request(caminho, { headers: { cookie } });
+  const gravar = (caminho = "", corpo: unknown = {}, tipo = "application/json") =>
+    app.request(`/painel/conta-bancaria${caminho}`, {
+      method: "POST", headers: { cookie: COOKIE, "content-type": tipo }, body: JSON.stringify(corpo) });
+  return { feito, metricas, revogacoes, get, gravar };
+}
+
+const PAGINA = `/painel/encomendas/${ORDEM}/pagamento`;
+const FICHEIRO = `/painel/encomendas/${ORDEM}/comprovativos/${ASSET}`;
+
+test("KAM-402: a página do pagamento mostra os comprovativos, diz que não provam e continua a pedir o valor", async () => {
+  const pagina = await (await montar().get(PAGINA)).text();
+  assert.match(pagina, new RegExp(`href="${FICHEIRO}" target="_blank" rel="noopener">Ver a imagem`));
+  assert.match(pagina, /Não prova que o dinheiro entrou/);
+  assert.match(pagina, /09:30/, "a hora é a de Luanda");
+  assert.match(pagina, /name="valor"[^>]*required/);
+  assert.doesNotMatch(pagina, /name="valor"[^>]*value=/);
+});
+
+test("KAM-402: cada ficheiro diz como está, e sem nenhum não se mostra nada", async () => {
+  for (const [muda, texto] of [
+    [{ pdf: true }, /Descarregar o PDF/],
+    [{ estado: "pendente" }, /ainda está a chegar/],
+    [{ estado: "falhou" }, /peça-o ao cliente/],
+    [{ estado: "apagado" }, /já foi apagado/],
+  ] as const) {
+    const parte = parteDosComprovativos(ORDEM, [{ ...NA_LISTA, ...muda }]);
+    assert.match(parte, texto);
+    assert.equal(parte.includes("<a "), !("estado" in muda), "só se abre o que está guardado");
+  }
+  assert.equal(parteDosComprovativos(ORDEM, []), "");
+  assert.doesNotMatch(await (await montar({ ligada: false }).get(PAGINA)).text(), /comprovativos/);
+  // A base em baixo não tira a página ao dono.
+  const semLer = await montar({ lista: () => Promise.reject(new Error("em baixo")) }).get(PAGINA);
+  assert.equal(semLer.status, 200);
+  assert.match(await semLer.text(), /Não foi possível ver se o cliente mandou/);
+});
+
+test("KAM-402: o ficheiro sai com o tenant da sessão, sem poder correr nada nem ficar em cache", async () => {
+  const p = montar();
+  const r = await p.get(FICHEIRO);
+  assert.equal(r.status, 200);
+  assert.deepEqual(p.feito, [["abrir", TENANT, ORDEM, ASSET]]);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), PDF);
+  assert.equal(r.headers.get("content-security-policy"), "default-src 'none'; sandbox");
+  assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.match(r.headers.get("content-disposition") ?? "", /^attachment/);
+  const imagem = await montar({ abrir: async () => ({ bytes: PDF, contentType: "image/png" }) }).get(FICHEIRO);
+  assert.equal(imagem.headers.get("content-disposition"), 'inline; filename="comprovativo.png"');
+});
+
+test("KAM-402: sem sessão, sem ficheiro, com o lote em baixo ou com a flag desligada", async () => {
+  assert.equal((await montar().get(FICHEIRO, "")).status, 401);
+  assert.equal((await montar({ abrir: async () => null }).get(FICHEIRO)).status, 404);
+  assert.equal((await montar({ abrir: () => Promise.reject(new Error("x")) }).get(FICHEIRO)).status, 503);
+  assert.equal((await montar({ ligada: false }).get(FICHEIRO)).status, 404);
+  const p = montar();
+  assert.equal((await p.get(`/painel/encomendas/${ORDEM}/comprovativos/nada`)).status, 404);
+  assert.deepEqual(p.feito, [], "um identificador sem forma não chega ao lote");
+});
+
+test("KAM-402: a rota do lote pede a credencial e os três identificadores, e o cliente do painel lê-a", async () => {
+  const pedidos: string[][] = [];
+  const nada = {} as never;
+  const app = criarAppInterna({
+    lista: nada, gates: nada, revisao: nada, credencial: "credencial-de-ensaio",
+    comprovativo: async (...a) => (pedidos.push(a), a[2] === ASSET ? { bytes: PDF, contentType: "application/pdf" } : null),
+  });
+  const cliente = (credencial: string) =>
+    new ClienteDoLote({ base: "http://lote", credencial: async () => credencial, buscar: (async (u: string, i: RequestInit) => app.request(new URL(u).pathname, i)) as typeof fetch });
+  const lido = await cliente("credencial-de-ensaio").lerComprovativo(TENANT, ORDEM, ASSET);
+  assert.deepEqual([Buffer.from(lido?.bytes ?? []), lido?.contentType], [PDF, "application/pdf"]);
+  assert.equal(await cliente("credencial-de-ensaio").lerComprovativo(TENANT, ORDEM, CASO), null);
+  await assert.rejects(cliente("errada").lerComprovativo(TENANT, ORDEM, ASSET), LoteIndisponivelError);
+  assert.equal(pedidos.length, 2);
+  const semForma = await app.request(CAMINHO_DO_COMPROVATIVO, {
+    method: "POST", headers: { "content-type": "application/json", [CABECALHO_DO_LOTE]: "credencial-de-ensaio" },
+    body: JSON.stringify({ tenant_id: TENANT, order_id: ORDEM }) });
+  assert.equal(semForma.status, 400);
+  const semFlag = criarAppInterna({ lista: nada, gates: nada, revisao: nada, credencial: "c" });
+  const r = await semFlag.request(CAMINHO_DO_COMPROVATIVO, {
+    method: "POST", headers: { "content-type": "application/json", [CABECALHO_DO_LOTE]: "c" },
+    body: JSON.stringify({ tenant_id: TENANT, order_id: ORDEM, asset_id: ASSET }) });
+  assert.equal(r.status, 503);
+});
+
+test("KAM-402: o lote larga a ligação antes de ler o ficheiro, e só dá os três tipos", async () => {
+  for (const [tipo, sai] of [["application/pdf", true], ["text/html", false]] as const) {
+    let larga = 0;
+    const ligacao = {
+      query: async (sql: string) => ({ rows: sql.includes("manual_confirmations") ? [{ storage_ref: "k", sha256: "s", content_type: tipo, size: 10 }] : [] }),
+      release: () => void (larga += 1),
+    };
+    const ler = comprovativoDoLote({
+      app: { connect: async () => ligacao },
+      armazenamento: { get: async () => (assert.equal(larga, 1), (async function* () { yield PDF.subarray(0, 4); yield PDF.subarray(4); })()) },
+    });
+    const lido = await ler(TENANT, ORDEM, ASSET);
+    assert.equal(lido === null, !sai);
+    if (lido !== null) assert.deepEqual(Buffer.from(lido.bytes), PDF);
+    assert.equal(larga, 1);
+  }
+});
+
+test("KAM-402: o IBAN confere-se, com ou sem espaços, e os nomes não levam nada que não seja um nome", () => {
+  assert.deepEqual(lerDados({ banco: " BFA ", titular: "Loja  da Ana, Lda.", iban: "ao36 0040 0000 6729 5030 1010 2" }), CONTA);
+  for (const iban of ["AO36004000006729503010103", "PT50000201231234567890154", IBAN.slice(0, -1), "", 7]) {
+    assert.equal(lerDados({ ...CONTA, iban }), "iban", String(iban));
+  }
+  for (const banco of ["", "B", "x".repeat(61), "BFA\u202egpj", "https://exemplo", "123", null]) {
+    assert.equal(lerDados({ ...CONTA, banco }), "banco", String(banco));
+  }
+  assert.equal(lerDados({ ...CONTA, titular: "<b>Ana</b>" }), "titular");
+  assert.equal((lerDados({ ...CONTA, titular: "Ana\nIBAN" }) as { titular: string }).titular, "Ana IBAN");
+});
+
+test("KAM-402: os dados válidos dão um código e não mudam a conta; os errados dizem porquê", async () => {
+  const p = montar();
+  assert.deepEqual(await (await p.gravar("", { ...CONTA, tenant_id: "outro" })).json(), { codigo: "7KQ4-M2XD" });
+  assert.equal((await p.gravar("/cancelar")).status, 200);
+  assert.deepEqual(p.feito, [["pedir", TENANT, CONTA], ["cancelar", TENANT]]);
+  const errado = await p.gravar("", { ...CONTA, iban: "AO00" });
+  assert.equal(errado.status, 400);
+  assert.match(((await errado.json()) as { texto: string }).texto, /IBAN não está certo/);
+  assert.equal(p.feito.length, 2);
+  for (const [porta, caminho, texto] of [
+    [{ pedir: async () => "paradas" as const }, "", /KAMBÁ parou/],
+    [{ pedir: async () => "sem_conta" as const }, "", /não pode receber por transferência/],
+    [{ cancelar: async () => false }, "/cancelar", /Não há nenhuma mudança/],
+  ] as const) {
+    const r = await montar({ conta: porta }).gravar(caminho, CONTA);
+    assert.equal(r.status, 409);
+    assert.match(((await r.json()) as { texto: string }).texto, texto);
+  }
+});
+
+test("KAM-402: a página mostra a conta que vale e, da que espera, só o fim", async () => {
+  const pagina = async (estado: EstadoDaConta) => (await montar({ estado }).get("/painel/conta-bancaria")).text();
+  assert.match(await pagina({ actual: CONTA, pedido: null }), /AO36 0040 0000 6729 5030 1010 2/);
+  const espera = await pagina({ actual: null, pedido: { iban: IBAN, prazo: PRAZO } });
+  assert.match(espera, /Ainda não escreveu a conta/);
+  assert.match(espera, /acaba em 0102.*11:00/);
+  assert.doesNotMatch(espera, /AO36/);
+  assert.match(await pagina({ actual: "sem_conta", pedido: null }), /não pode receber por transferência/);
+  assert.doesNotMatch(await pagina({ actual: { ...CONTA, titular: "<b>x" }, pedido: null }), /<b>x/);
+});
+
+test("KAM-402: só JSON, e uma sessão revogada ou a flag desligada não gravam", async () => {
+  const p = montar();
+  assert.equal((await p.gravar("", CONTA, "text/plain")).status, 400);
+  await p.revogacoes.revogar(SESSAO);
+  assert.equal((await p.gravar("", CONTA)).status, 401);
+  assert.deepEqual(p.feito, []);
+  const desligada = montar({ ligada: false });
+  assert.equal((await desligada.gravar("", CONTA)).status, 404);
+  assert.equal((await desligada.get("/painel/conta-bancaria")).status, 404);
+});
+
+test("KAM-402: o guião mostra o código, e a recusa em texto", async () => {
+  for (const [resposta, ok] of [[{ codigo: "7KQ4-M2XD" }, true], [{ texto: "Recusado." }, false]] as const) {
+    const elementos: Record<string, { textContent: string; hidden: boolean }> = {
+      codigo: { textContent: "", hidden: false }, novo: { textContent: "", hidden: true } };
+    const saida = { textContent: "" };
+    let enviar: ((ev: object) => Promise<void>) | undefined;
+    const enviados: string[] = [];
+    vm.runInNewContext(GUIAO_DA_CONTA, {
+      document: {
+        querySelectorAll: () => [{
+          dataset: { caminho: "/painel/conta-bancaria" }, hidden: false,
+          elements: { banco: { value: "BFA" }, titular: { value: "Ana" }, iban: { value: IBAN } },
+          querySelector: (s: string) => (s === ".saida" ? saida : { disabled: false }),
+          addEventListener: (_: string, f: (ev: object) => Promise<void>) => { enviar = f; },
+        }],
+        getElementById: (id: string) => elementos[id],
+      },
+      fetch: async (_: string, i: { body: string }) => (enviados.push(i.body), { ok, status: ok ? 200 : 409, json: async () => resposta }),
+      window: { location: { reload: () => assert.fail("com o código à vista, a página não recarrega") } },
+      JSON,
+    });
+    await enviar?.({ preventDefault() {} });
+    assert.deepEqual(JSON.parse(enviados[0] ?? ""), { banco: "BFA", titular: "Ana", iban: IBAN });
+    assert.equal(elementos["codigo"]?.textContent, ok ? "CONTA 7KQ4-M2XD" : "");
+    assert.equal(elementos["novo"]?.hidden, !ok);
+    assert.equal(saida.textContent, ok ? "A gravar..." : "Recusado.");
+  }
+});

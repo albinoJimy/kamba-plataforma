@@ -320,6 +320,21 @@ def _revisao_por_glob(padrao: str) -> str:
     return achadas[0].relative_to(RAIZ).as_posix()
 
 
+def _ultima_revisao_com(marca: str) -> str:
+    """A ultima revisao que traz `marca`: a que esta em vigor quando varias trocam a mesma coisa.
+
+    Uma mutacao numa revisao que outra ja substituiu nao muda nada, e sobrevive de noite: aconteceu ao
+    dominio da accao do registo a cada revisao nova (a ultima, a noite de 2026-12-26). A marca e o nome do
+    que se troca, e nao o texto a mudar: se a nova o escrever de outra maneira, o `--aplicaveis` acusa-o no
+    PR dela, e nao na manha seguinte.
+    """
+    achadas = [
+        r for r in sorted((RAIZ / "db" / "migrations" / "versions").glob("[0-9]*.py"))
+        if marca in r.read_text(encoding="utf-8")
+    ]
+    return achadas[-1].relative_to(RAIZ).as_posix() if achadas else f"nenhuma revisao com {marca.strip()!r}"
+
+
 #: KAM-049: a revisao do Catalogo AI, descoberta pelo *glob* e nao pelo numero,
 #: que e provisorio. O ensaio que a prova (`db/tests/test_catalogo_ai_schema.py`)
 #: descobre-a pelo mesmo padrao.
@@ -412,7 +427,7 @@ REV_MEIO_DE_PAGAMENTO = _revisao_por_glob("*_meio_de_pagamento.py")
 REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
 #: KAM-394: a ultima a trocar o `CHECK` da accao do `audit_log`, e por isso leva as mutacoes
 #: desse dominio.
-REV_NUMERO_VISTO = _revisao_por_glob("*_numero_visto_pelo_dono.py")
+REV_DA_ACCAO = _ultima_revisao_com("audit_log_action")
 #: KAM-456: a coluna do codigo da ultima falha, por *glob* pela mesma razao.
 REV_ULTIMA_FALHA = _revisao_por_glob("*_ultima_falha_na_dlq.py")
 FALHA_PY = "libs/py-core/src/kamba_core/eventos/falha.py"
@@ -468,6 +483,13 @@ PROCURA_NO_AGR = "services/agr/src/kamba_agr/tls/procura_do_dia.py"
 REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 #: KAM-495: as confirmacoes que a KAMBA parou.
 REV_PARADAS = _revisao_por_glob("*_parar_confirmacoes.py")
+REV_DONO_NOVO = _revisao_por_glob("*_o_que_esperava_pelo_dono.py")
+#: KAM-484: quem decide pagamentos identifica-se pela chave.
+REV_QUEM_DECIDE = _revisao_por_glob("*_quem_decide_pagamentos.py")
+PORTAO = "infra/modules/host-base/kamba_breakglass.py"
+#: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
+REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
+COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-410: o painel do dia, e o pagamento confirmado no painel.
@@ -2142,9 +2164,9 @@ MUTACOES = [
     ("revisao 0006: a aplicacao passa a ler o registo", REV6,
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
-    ("numero visto: o dominio de action ganha um valor", REV_NUMERO_VISTO,
-     '    "\'order.contact_number_view\'"\n',
-     '    "\'order.contact_number_view\', \'tudo\'"\n'),
+    ("accao do registo: o dominio de action ganha um valor", REV_DA_ACCAO,
+     '    "\'order.address_view\'"\n',
+     '    "\'order.address_view\', \'tudo\'"\n'),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
@@ -2958,8 +2980,8 @@ MUTACOES = [
     # isolamento aqui e a politica `tenant_iso`, cuja mutacao esta declarada em
     # `tests_isolamento` e essa morre.
     ('media: a allowlist volta a correr no tipo anunciado', MED_PIPELINE,
-     '    const motivo = recusar(classe, contentType, bytes.byteLength, limites);',
-     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, limites);',
+     '    const motivo = recusar(classe, contentType, bytes.byteLength, this.#limitesDe(pedido));',
+     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, this.#limitesDe(pedido));',
      MEDIA),
     # **A ordem dos passos nao se muta por troca de linhas** — isso daria um
     # ficheiro que nem compila, e a prova por mutacao mediria o `tsc` e nao os
@@ -8239,7 +8261,7 @@ MUTACOES = [
     # prazo foge. Nenhuma matriz de tabela ve a coluna a mais; quem a mata e o
     # `test_privilegios_por_coluna_nas_tabelas_com_matriz`, contra a lista
     # exacta de `COLUNAS_POR_PAPEL`.
-    ("numero visto: o dominio da accao fica sem a rectificacao", REV_NUMERO_VISTO,
+    ("accao do registo: o dominio da accao fica sem a rectificacao", REV_DA_ACCAO,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -8359,7 +8381,7 @@ MUTACOES = [
     # predicado que deixa de morder. Uma linha `falhou` com contagem afirmava
     # uma eliminacao que a transaccao reverteu. Quem a mata e o
     # `test_os_dominios_mordem`, pela linha que passa a entrar.
-    ("numero visto: o dominio da accao fica sem o levantamento do hold", REV_NUMERO_VISTO,
+    ("accao do registo: o dominio da accao fica sem o levantamento do hold", REV_DA_ACCAO,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -9785,8 +9807,10 @@ MUTACOES = [
     # KAM-475: guardado, o «pronto para levantar» calava o aviso que levava o comprovativo.
     ("comprovativo: o aviso seguinte cala-o", "services/agr/src/kamba_agr/eventos/guardados.py",
      '        return ASSUNTO_DO_COMPROVATIVO\n', '        return "pedido"\n', AGR_UNIT),
-    ("comprovativo: entregue entretanto, perde-se", "services/agr/src/kamba_agr/eventos/guardados.py",
+    ("comprovativo: em disputa entretanto, perde-se", "services/agr/src/kamba_agr/eventos/guardados.py",
      "a valer.\n        estados = None\n", "a valer.\n        pass\n", AGR_UNIT),
+    ("avisos guardados: pago e entregue entretanto, cala-se", "services/agr/src/kamba_agr/eventos/guardados.py",
+     '"entrega_falhada", "entregue"),\n    "order.expired"', '"entrega_falhada"),\n    "order.expired"', AGR_UNIT),
     ("comprovativo: contas que nao batem saem na mesma", COMPROVATIVO_NO_AGR,
      "    if soma != total:\n", "    if soma > 2 * total:\n", AGR_UNIT),
     ("comprovativo: um controlo invisivel no nome troca a ordem do texto", COMPROVATIVO_NO_AGR,
@@ -9833,9 +9857,9 @@ MUTACOES = [
      "ELSIF v_decisao IS NULL AND v_charge.estado = 'emitida' THEN",
      "tests_pagamentos"),
     # A transferencia que o dono recusou por engano fechava no minuto seguinte.
-    ("numerario: a recusada expira logo", REV_NUMERARIO,
-     "AND m.criado_at > now() - interval '24 hours')\n        $func$",
-     "AND m.criado_at > now())\n        $func$",
+    ("numerario: a recusada expira logo", REV_SAIDA,
+     "AND m.criado_at > now() - interval '24 hours')\n              OR EXISTS (",
+     "AND m.criado_at > now())\n              OR EXISTS (",
      "tests_pagamentos"),
     # Desligada a flag, confirma-se sem o «paguei» na mesma.
     ("numerario: a flag desligada nao desliga", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
@@ -10234,8 +10258,8 @@ export const MOVER_MORADAS =""",
      "tests_agr"),
     # `test_um_desfecho_que_deixou_de_ser_verdade_nao_sai`.
     ("segunda pessoa: o dono ouve um desfecho ultrapassado", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
-     "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at) ",
-     "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at AND false) ",
+     "AND s.charge_id = m.charge_id AND s.fase <> 'comprovativo_cliente' AND s.criado_at > m.criado_at) ",
+     "AND s.charge_id = m.charge_id AND s.fase <> 'comprovativo_cliente' AND s.criado_at > m.criado_at AND false) ",
      "tests_agr"),
     # `test_com_a_janela_fechada_o_dono_sabe_e_o_pedido_sai_quando_ela_escreve`.
     ("segunda pessoa: o dono ouve que ela foi avisada e nao foi", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
@@ -10292,6 +10316,63 @@ export const MOVER_MORADAS =""",
      "WHERE k.merged_into IS NOT NULL AND c.passos < 8)",
      "WHERE k.merged_into IS NOT NULL AND c.passos < 0)",
      "tests_pagamentos"),
+    # ------------------------------ KAM-402 (o comprovativo e a conta bancaria)
+    ("402: o ficheiro de outra pessoa junta-se", REV_TRANSFERENCIA,
+     '                  AND a.contact_id = p_actor_contact_id\n',
+     '',
+     "tests_pagamentos"),
+    ("402: outra pessoa junta a uma cobranca alheia", REV_TRANSFERENCIA,
+     'IF v_cliente IS NULL OR v_cliente IS DISTINCT FROM p_actor_contact_id\n',
+     'IF v_cliente IS NULL\n',
+     "tests_pagamentos"),
+    ("402: junta-se a uma cobranca fechada", REV_TRANSFERENCIA,
+     "IF v_charge.estado NOT IN ('emitida', 'pendente_confirmacao') THEN\n            RETURN 'fechada';",
+     "IF false THEN\n            RETURN 'fechada';",
+     "tests_pagamentos"),
+    ("402: sem tecto de ficheiros", REV_TRANSFERENCIA,
+     '>= {MAXIMO_POR_COBRANCA} THEN',
+     '>= 1000 THEN',
+     "tests_pagamentos"),
+    ("402: um comprovativo tapa um pagamento retido", REV_TRANSFERENCIA,
+     '    _trocar(RETIRAR, ULTIMA_LINHA, ULTIMA_QUE_DECIDIU)\n    _dados',
+     '    _dados',
+     "tests_pagamentos"),
+    ("402: quem nao e o dono muda a conta", REV_TRANSFERENCIA,
+     " AND k.papel = 'dono'\n",
+     '\n',
+     "tests_pagamentos"),
+    ("402: um codigo velho muda a conta", REV_TRANSFERENCIA,
+     'IF v_pedido.prazo <= now() THEN',
+     'IF false THEN',
+     "tests_pagamentos"),
+    ("402: a conta muda com as confirmacoes paradas", REV_TRANSFERENCIA,
+     'IF platform.confirmacoes_suspensas_trancar(p_contact_id) THEN',
+     'IF false THEN',
+     "tests_pagamentos"),
+    ("402: um dono de ha pouco muda a conta", REV_TRANSFERENCIA,
+     "IF v_dono.papel_mudou_at > now() - interval '24 hours' THEN",
+     'IF false THEN',
+     "tests_pagamentos"),
+    ("402: a mudanca de conta nao da sinal", REV_TRANSFERENCIA,
+     '    _trocar(FUNCAO_DA_MUDANCA, CREDENCIAIS, CREDENCIAIS_E_BANCO)\n    _trigger',
+     '    _trigger',
+     "tests"),
+    ("402: o IBAN nao se confere", REV_TRANSFERENCIA,
+     '::numeric % 97 = 1',
+     '::numeric % 97 >= 0',
+     "tests_pagamentos"),
+    ("402: o toque declara outra cobranca", COMPROVATIVO_DO_CLIENTE,
+     '                cobranca=charge_id,\n',
+     '',
+     "tests_agr"),
+    ("402: fora do passo junta sem perguntar", COMPROVATIVO_DO_CLIENTE,
+     '(abertas if fala else [])',
+     'abertas',
+     "tests_agr"),
+    ("402: o dono e avisado a cada ficheiro", COMPROVATIVO_DO_CLIENTE,
+     '        if primeiro and not declara and',
+     '        if not declara and',
+     "tests_agr"),
     # ------------------------------ KAM-495 (parar as confirmacoes de uma loja)
     #
     # Uma por porta, pelos `a_porta_recusa` de `TestNinguemConfirma`.
@@ -10357,6 +10438,61 @@ export const MOVER_MORADAS =""",
      "               AND s.aprovado_por IS NOT NULL\n",
      "               AND false\n",
      "tests_pagamentos"),
+    # `test_nenhum_comando_recebe_o_nome`.
+    ("quem decide: volta a aceitar o nome do argumento", PORTAO,
+     '"loja": loja, "alvo": alvo, "motivo": motivo, "prova": prova, "pessoa": sessao_aberta.pessoa,',
+     '"loja": loja, "alvo": alvo, "motivo": motivo, "prova": prova, "pessoa": motivo.split()[-1],',
+     "tests_pagamentos"),
+    # `test_a_credencial_do_lote_nao_decide`.
+    ("quem decide: o lote volta a decidir", REV_QUEM_DECIDE,
+     'op.execute(f"REVOKE EXECUTE ON FUNCTION {funcao} FROM {antes}")',
+     'pass',
+     "tests_pagamentos"),
+    # `test_a_credencial_do_lote_nao_decide`.
+    ("quem decide: o lote descarta um payment", REV_QUEM_DECIDE,
+     "IF pg_has_role(current_user, 'kamba_migrator', 'USAGE') THEN",
+     'IF true THEN',
+     "tests_pagamentos"),
+    # `test_a_credencial_do_lote_nao_decide`.
+    ("quem decide: o lote escreve um descarte ja feito", REV_QUEM_DECIDE,
+     'BEFORE INSERT OR UPDATE OF estado, resolvido_por "',
+     'BEFORE UPDATE OF estado "',
+     "tests_pagamentos"),
+    # `test_a_pessoa_vem_da_linha_da_chave`.
+    ("quem decide: uma chave de duas pessoas serve", PORTAO,
+     '            encontrados.add(partes[0])\n',
+     '            encontrados = {partes[0]}\n',
+     "tests_pagamentos"),
+    # `test_sem_saber_quem_e_a_sessao_nao_abre_nem_escreve`.
+    ("quem decide: sem identidade entra", PORTAO,
+     '    if perfil == PERFIL_PAGAMENTOS and not _PESSOA.fullmatch(pessoa or ""):\n',
+     '    if False:\n',
+     "tests_pagamentos"),
+    # `test_duas_chaves_da_mesma_pessoa_contam_uma_vez`.
+    ("quem decide: uma so pessoa descarta", REV_QUEM_DECIDE,
+     'WHERE a.dlq_id = p_dlq_id) < 2 THEN',
+     'WHERE a.dlq_id = p_dlq_id) < 1 THEN',
+     "tests_pagamentos"),
+    # `test_ao_mesmo_tempo`.
+    ("quem decide: dois descartes nao esperam um pelo outro", REV_QUEM_DECIDE,
+     "WHERE d.id = p_dlq_id AND d.tipo LIKE 'payment.%' FOR UPDATE;",
+     "WHERE d.id = p_dlq_id AND d.tipo LIKE 'payment.%';",
+     "tests_pagamentos"),
+    # `test_cada_decisao_fica_na_cadeia_da_loja_com_quem`.
+    ("quem decide: libertar nao deixa rasto", REV_QUEM_DECIDE,
+     '_trocar(RETIDO_DECIDIR, A_DECISAO, A_DECISAO + A_AUDITORIA)',
+     "_trocar(RETIDO_DECIDIR, A_DECISAO, A_DECISAO + ' ')",
+     "tests_pagamentos"),
+    # `test_as_aprovacoes_dadas_com_um_nome_escrito_deixam_de_contar`.
+    ("quem decide: as aprovacoes antigas contam", REV_QUEM_DECIDE,
+     '    _lojas()\n    _sem_os_nomes_escritos()\n',
+     '    _lojas()\n',
+     "tests_pagamentos"),
+    # `test_de_todas_as_lojas_e_so_o_que_e_preciso`.
+    ("quem decide: o nome da loja manda no terminal", PORTAO,
+     'c if c.isprintable() else "?"',
+     'c',
+     "tests_pagamentos"),
     # `test_a_pessoa_parada_que_passa_a_dono_para_a_loja`.
     ("paradas: a pessoa parada passa a dono e a loja nao para", REV_PARADAS,
      "FROM platform.contacts k WHERE k.papel = 'dono'\n",
@@ -10376,6 +10512,76 @@ export const MOVER_MORADAS =""",
     ("paradas: a segunda pessoa ouve como confirmar", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
      "            resposta = confirmacoes_paradas.PARADAS if paradas else escolhido\n",
      "            resposta = escolhido\n",
+     AGR),
+    # ------------------------------ KAM-497 (o que esperava pelo dono anterior)
+    #
+    # `test_a_primeira_dele_nao_fecha_o_pagamento`.
+    ("dono novo: a primeira do anterior conta", REV_DONO_NOVO,
+     "AND k.papel_mudou_at >= p_dada_at)", "AND false)",
+     AGR),
+    # `test_perde_o_poder_na_troca_sem_esperar_pelo_lote`.
+    ("dono novo: o anterior confirma ate ao lote", REV_DONO_NOVO,
+     "pode_segunda_aprovacao = false, ativo = false\n", "pode_segunda_aprovacao = false\n",
+     AGR),
+    # `test_a_confirmacao_do_antigo_espera_pela_troca_a_meio`.
+    ("dono novo: a troca nao tranca", REV_DONO_NOVO,
+     "PERFORM pg_advisory_xact_lock(hashtextextended(", "PERFORM (hashtextextended(",
+     AGR),
+    # `test_recebe_o_aviso_uma_vez_sem_o_valor_e_confirma`.
+    ("dono novo: o que espera e de quem se perguntou", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "k.tenant_id = a.tenant_id AND k.contact_id = %s \"", "k.tenant_id = a.tenant_id AND k.contact_id = %s AND a.contact_id = k.contact_id \"",
+     AGR),
+    # O mesmo: a chave do aviso ao anterior esta gasta.
+    ("dono novo: o aviso vai com a chave do anterior", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "                para=_texto(contact_id) if ao_anterior else None,\n", "                para=None,\n",
+     AGR),
+    # `test_tentar_nao_mexe_no_pagamento_e_a_resposta_diz_quando`.
+    ("dono novo: no primeiro dia a tentativa chega a base", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    if dono_novo.em_espera(cursor, tenant_id, contact_id) is not None:\n", "    if False:\n",
+     AGR),
+    # `test_o_aviso_espera_com_ele`.
+    ("dono novo: no primeiro dia pede-se o que se recusa", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    if dono_novo.em_espera(cursor, tenant_id) is not None:\n", "    if False:\n",
+     AGR),
+    # `test_a_segunda_pessoa_nao_da_a_primeira_e_a_cobranca_nao_se_mexe`.
+    ("dono novo: a segunda pessoa da a primeira", REV_DONO_NOVO,
+     'SO_O_DONO = """IF v_conf.papel <> \'dono\' THEN', 'SO_O_DONO = """IF false THEN',
+     AGR),
+    # `test_a_segunda_pessoa_nao_da_a_primeira_e_a_cobranca_nao_se_mexe`.
+    ("dono novo: a recusa dela devolve a cobranca", REV_DONO_NOVO,
+     "WHEN v_motivo = 'sem_confirmador' AND v_conf.contact_id IS NOT NULL", 'WHEN false',
+     AGR),
+    # `test_um_retido_dela_nao_se_liberta_sem_dono`.
+    ("dono novo: liberta-se um retido sem dono", REV_DONO_NOVO,
+     "IF v_decisao = 'exige_segunda' AND v_conf.papel <> 'dono' THEN", 'IF false THEN',
+     AGR),
+    # `test_um_retido_do_antigo_que_volta_a_ser_dono_nao_se_liberta`.
+    ("dono novo: o retido do anterior ainda se liberta", REV_DONO_NOVO,
+     'OR platform.primeira_anulada(v_retida.actor_contact_id, v_retida.criado_at)', 'OR false',
+     AGR),
+    # `test_libertar_e_trocar_ao_mesmo_tempo_nao_se_bloqueiam`.
+    ("dono novo: libertar tranca depois de ler", REV_DONO_NOVO,
+     'PERFORM platform.confirmacoes_suspensas_trancar(NULL);', 'PERFORM 1;',
+     AGR),
+    # `test_nada_expira_enquanto_ele_espera_e_depois_tem_o_dia_dele`.
+    ("dono novo: a cobranca expira na espera", REV_DONO_NOVO,
+     "AND k.papel_mudou_at > now() - interval '48 hours'", 'AND false',
+     AGR),
+    # `test_uma_cobranca_criada_depois_do_dia_nao_e_presa`.
+    ("dono novo: a troca prende as cobrancas novas", REV_DONO_NOVO,
+     "AND c.criado_at < k.papel_mudou_at + interval '24 hours')", 'AND true)',
+     AGR),
+    # `test_nada_expira_enquanto_ele_espera_e_depois_tem_o_dia_dele`.
+    ("dono novo: o silencio conta na espera", REV_DONO_NOVO,
+     "(SELECT max(k.papel_mudou_at) + interval '24 hours' FROM", "(SELECT max(k.papel_mudou_at) - interval '99 days' FROM",
+     AGR),
+    # `test_nada_expira_enquanto_ele_espera_e_depois_tem_o_dia_dele`.
+    ("dono novo: o silencio antigo fecha na espera", REV_DONO_NOVO,
+     'make_interval(hours => 24 + p_janela_horas)', 'make_interval(hours => 0)',
+     AGR),
+    # `test_a_primeira_do_antigo_nao_segura_o_silencio`.
+    ("dono novo: a primeira do anterior segura o silencio", REV_DONO_NOVO,
+     'E_AINDA_CONTA = " AND NOT platform.primeira_anulada(m.actor_contact_id, m.criado_at)"', 'E_AINDA_CONTA = " AND NOT false"',
      AGR),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
@@ -12644,6 +12850,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_pagamentos_incompletos",
     # KAM-407: idem, para as mutacoes `comprovativo:` do AGR.
     "test_comprovativo_da_venda",
+    # KAM-402.
+    "test_comprovativo_do_cliente",
     # KAM-412: idem, para as mutacoes `procura do dia:` do AGR.
     "test_procura_do_dia",
     # KAM-394: idem, para as mutacoes `dados do cliente:` do AGR. A noite de 2026-12-25 deu quatro vivas.
@@ -13000,22 +13208,79 @@ def aplicaveis() -> int:
     return 1 if falhas else 0
 
 
-def fatiar(lista: list, fatia: str) -> list:
-    """`i/n`: a i-esima de n fatias, alternadamente (`1/6` leva a 1.ª, a 7.ª, …).
+#: Segundos de cada suite num *runner*: a linha de base, e uma mutacao dela. Medidos na noite de
+#: 2026-12-26 (execucao 51922623902); a segunda coluna e uma estimativa por minimos quadrados. So
+#: decidem **onde** corre cada mutacao, nunca se corre: um numero velho desequilibra, e mais nada.
+CUSTOS: dict[str, tuple[int, int]] = {
+    "tests_entrada": (1050, 450),
+    "tests_eventos_consumo": (180, 275),
+    "tests_integracao": (25, 235),
+    "tests_pagamentos": (110, 220),
+    "tests": (300, 190),
+    "tests_agr": (100, 85),
+    "tests_lote": (45, 75),
+    AGR_UNIT: (130, 40),
+    "tests_outbound": (35, 20),
+    "tests_eventos": (120, 20),
+    "tests_identidade": (60, 20),
+    "tests_encomendas": (55, 20),
+}
+CUSTO_DAS_OUTRAS = (20, 10)
+#: Quantas mutacoes correm ao mesmo tempo num *runner* da noite (`KAMBA_MUTACOES_PARALELO`).
+AO_MESMO_TEMPO_DE_NOITE = 2
 
-    Alternadamente e nao em blocos de propósito: as mutacoes de um ticket estao
-    juntas na lista e nao custam todas o mesmo — as de identidade semeiam mil
-    contactos. Em blocos, uma fatia levava todas as caras e as outras esperavam
-    por ela. O preco e cada fatia tocar nas duas suites, e por isso correr as
-    duas linhas de base.
+
+def _encher(lista: list, n: int, tecto: float) -> tuple[list[list], list[float]] | None:
+    """As mutacoes em `n` fatias de `tecto` segundos, suite a suite. `None` se nao cabem."""
+    fatias: list[list] = [[] for _ in range(n)]
+    segundos = [0.0] * n
+    anterior, aberta = "", -1
+    # Primeiro as suites de linha de base cara: as baratas enchem o que sobra.
+    for mutacao in sorted(lista, key=lambda m: (-CUSTOS.get(_suite(m), CUSTO_DAS_OUTRAS)[0], _suite(m))):
+        suite = _suite(mutacao)
+        base, cada = CUSTOS.get(suite, CUSTO_DAS_OUTRAS)
+        cada = cada / AO_MESMO_TEMPO_DE_NOITE
+        if suite != anterior or segundos[aberta] + cada > tecto:
+            # A mais vazia: uma linha de base por cada fatia que se abre a esta suite.
+            aberta = segundos.index(min(segundos))
+            if segundos[aberta] + base + cada > tecto:
+                return None
+            segundos[aberta] += base
+            anterior = suite
+        fatias[aberta].append(mutacao)
+        segundos[aberta] += cada
+    return fatias, segundos
+
+
+def repartir(lista: list, n: int) -> tuple[list[list], list[float]]:
+    """As `n` fatias, e quantos segundos se espera de cada uma.
+
+    Cada fatia corre a linha de base das suites em que toca, e a da `tests_entrada` leva dezassete
+    minutos: repartidas alternadamente, as dezasseis pagavam-na todas. Enche-se uma fatia com uma
+    suite antes de a abrir noutra, com o tecto mais baixo em que tudo cabe.
     """
+    pior = sum(sum(CUSTOS.get(_suite(m), CUSTO_DAS_OUTRAS)) for m in lista) + 1.0
+    baixo, melhor = 0.0, _encher(lista, n, pior)
+    while pior - baixo > 30:
+        meio = (baixo + pior) / 2
+        tentada = _encher(lista, n, meio)
+        if tentada is None:
+            baixo = meio
+        else:
+            pior, melhor = meio, tentada
+    assert melhor is not None  # com o tecto a soma de tudo, cabe sempre
+    return melhor
+
+
+def fatiar(lista: list, fatia: str) -> list:
+    """`i/n`: a i-esima das n fatias do `repartir`, que da sempre a mesma reparticao da mesma lista."""
     numero, _, total = fatia.partition("/")
     if not (numero.isascii() and numero.isdigit() and total.isascii() and total.isdigit()):
         raise ValueError(f"--fatia tem de ser `i/n` com inteiros (recebido: {fatia!r})")
     i, n = int(numero), int(total)
     if not 1 <= i <= n or n < 1:
         raise ValueError(f"--fatia tem de cumprir 1 <= i <= n (recebido: {fatia!r})")
-    return lista[i - 1 :: n]
+    return repartir(lista, n)[0][i - 1]
 
 
 def _opcao(argumentos: list[str], nome: str) -> tuple[list[str], str | None]:
@@ -13085,8 +13350,8 @@ def main(argumentos: list[str]) -> int:
             print(erro, file=sys.stderr)
             return 2
         if not lista:
-            # Uma fatia vazia saia com 0 e parecia uma fatia limpa. Com mais
-            # fatias do que mutacoes, o erro esta em quem fatiou.
+            # Uma fatia vazia saia com 0 e parecia uma fatia limpa. Acontece com uma
+            # lista curta: o `repartir` junta-a em poucas fatias, e o erro esta em quem fatiou.
             print(
                 f"a fatia {fatia} nao tem mutacao nenhuma (o filtro escolheu "
                 f"{len(escolhidas(filtro))})",
