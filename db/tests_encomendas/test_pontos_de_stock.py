@@ -383,6 +383,14 @@ class TestOsPontos(ComPontos):
         self.repartir((self.armazem, 12))
         self.assertEqual(self.correr(desligar, (self.loja,)), [(2,)])
 
+    def test_um_artigo_arquivado_nao_prende_o_ponto(self) -> None:
+        """Ja nao se reparte: o dono nao tinha como tirar de la as unidades."""
+        self.repartir((self.armazem, 7), (self.loja, 5))
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET estado = 'arquivado' WHERE tenant_id = %s AND sku = %s", (self.tenant, self.sku))
+        self.assertEqual(
+            self.correr("UPDATE platform.stock_points SET activo = false WHERE id = %s RETURNING versao", (self.loja,)), [(2,)])
+
     def test_cada_escrita_da_aplicacao_audita_se(self) -> None:
         (ident,), = self.correr(INSERIR_PONTO, (self.tenant, "Novo", None, True))
         self.semente.execute(
