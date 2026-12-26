@@ -80,7 +80,7 @@ import {
 import { SQL_ZONAS_ACTIVAS, type MotivoDaEntrega } from "../src/entregas/index.ts";
 import {
   SQL_PONTO_DA_ENCOMENDA,
-  SQL_PONTOS_ACTIVOS,
+  SQL_PONTOS_DO_CARRINHO,
   type MotivoDoLevantamento,
 } from "../src/levantamento/index.ts";
 import { SQL_CONTAS_DOS_MEIOS, type MeioDePagamento } from "../src/meios/index.ts";
@@ -302,11 +302,11 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
       if (lida === "prazo") throw Object.assign(new Error("canceling statement"), { code: "57014" });
       return lida ?? [];
     }
-    if (sql === SQL_PONTOS_ACTIVOS || sql === SQL_PONTO_DA_ENCOMENDA) {
+    if (sql === SQL_PONTOS_DO_CARRINHO || sql === SQL_PONTO_DA_ENCOMENDA) {
       const leituras = guiao.pontos ?? [];
       const lida = leituras[Math.min(o.leiturasDePontos++, leituras.length - 1)];
       if (lida === "prazo") throw Object.assign(new Error("canceling statement"), { code: "57014" });
-      return (lida ?? []).filter((p) => sql === SQL_PONTOS_ACTIVOS || p["id"] === valores[0]);
+      return (lida ?? []).filter((p) => sql === SQL_PONTOS_DO_CARRINHO || p["id"] === valores[0]);
     }
     if (sql === SQL_PEDIDO_POR_PAGAR) return guiao.porPagar ?? [];
     if (sql === SQL_LER) {

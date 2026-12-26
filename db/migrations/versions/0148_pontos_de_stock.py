@@ -39,8 +39,8 @@ repartidos voltam a um so total (`docs/evidencia/KAM-391.md`).
 
 ## O `downgrade`
 
-Os totais ficam, e perde-se em que ponto estava cada unidade. Recusa se houver uma linha de encomenda
-por concluir com duas partes, que a unicidade da `0046` nao aceita.
+Os totais ficam, e perde-se em que ponto estava cada unidade. As partes da mesma linha juntam-se numa so
+reserva, com a soma, porque a unicidade da `0046` nao aceita duas.
 """
 
 from __future__ import annotations
@@ -484,24 +484,30 @@ def _trocar(funcao: str, antes: str, depois: str) -> None:
 
 
 def downgrade() -> None:
-    # A nota do `_contar` da `0046`: sem suspender o `FORCE`, o dono da tabela le zero linhas.
-    op.execute(f"ALTER TABLE {RESERVAS} NO FORCE ROW LEVEL SECURITY")
-    partidas = int(
-        op.get_bind()
-        .exec_driver_sql(f"SELECT count(*) FROM {RESERVAS} WHERE parte > 0 AND estado <> 'libertada'")
-        .scalar_one()
-    )
-    op.execute(f"ALTER TABLE {RESERVAS} FORCE ROW LEVEL SECURITY")
-    if partidas:
-        raise RuntimeError(
-            f"downgrade da 0148 recusado: ha {partidas} reserva(s) de linhas que saem de mais do que um ponto, "
-            "e a unicidade da 0046 nao as aceita. Decida o que fazer a essas encomendas antes de descer."
-        )
     op.execute(f"DROP TRIGGER offer_terms_soma_dos_pontos ON {OFERTAS}")
     op.execute(f"DROP TRIGGER stock_reserva_no_ponto ON {RESERVAS}")
     _trocar("platform.stock_declarar(text, bigint)", f"{SO_UM_TOTAL}{ANTES_DE_DECLARAR}", ANTES_DE_DECLARAR)
     op.execute(f"REVOKE ALL ON FUNCTION {REPARTIR} FROM kamba_app")
     op.execute(f"DROP FUNCTION {REPARTIR}")
+    # A nota do `_contar` da `0046`: sem suspender o `FORCE`, o dono da tabela le zero linhas.
+    op.execute(f"ALTER TABLE {RESERVAS} NO FORCE ROW LEVEL SECURITY")
+    op.execute(
+        f"""
+        WITH linhas AS (
+          SELECT tenant_id, order_id, line_no, min(parte) AS fica, sum(qty) AS qty
+            FROM {RESERVAS} WHERE estado <> 'libertada'
+           GROUP BY tenant_id, order_id, line_no HAVING count(*) > 1
+        ), apagadas AS (
+          DELETE FROM {RESERVAS} r USING linhas l
+           WHERE (r.tenant_id, r.order_id, r.line_no) = (l.tenant_id, l.order_id, l.line_no)
+             AND r.estado <> 'libertada' AND r.parte > l.fica
+        )
+        UPDATE {RESERVAS} r SET qty = l.qty FROM linhas l
+         WHERE (r.tenant_id, r.order_id, r.line_no) = (l.tenant_id, l.order_id, l.line_no)
+           AND r.estado <> 'libertada' AND r.parte = l.fica
+        """
+    )
+    op.execute(f"ALTER TABLE {RESERVAS} FORCE ROW LEVEL SECURITY")
     op.execute(f"DROP INDEX platform.{LINHA_VIVA}")
     op.execute(f"ALTER TABLE {RESERVAS} DROP COLUMN ponto_id, DROP COLUMN parte")
     op.execute(

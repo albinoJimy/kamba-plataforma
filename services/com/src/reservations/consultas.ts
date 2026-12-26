@@ -123,6 +123,24 @@ export const SQL_RESERVAR = `
 `;
 
 /**
+ * O que está livre de um artigo em cada ponto de stock (KAM-391), e onde a encomenda se levanta.
+ *
+ * Lê-se **depois** do `SQL_RESERVAR`, com a oferta já trancada: quem mexe num ponto tranca-a
+ * primeiro, pelo que estes números não mudam até ao fim da transacção. Sem linhas, o artigo não
+ * está repartido.
+ */
+export const SQL_LIVRES_POR_PONTO = `
+  SELECT n.ponto_id, n.quantidade - n.reservada AS livres,
+         o.levantamento_ponto_id IS NULL
+           OR p.levantamento_ponto_id IS NOT DISTINCT FROM o.levantamento_ponto_id AS serve
+    FROM platform.stock_levels n
+    JOIN platform.stock_points p ON p.tenant_id = n.tenant_id AND p.id = n.ponto_id
+    JOIN platform.orders_mirror o ON o.tenant_id = n.tenant_id AND o.id = $3
+   WHERE n.tenant_id = $1 AND n.sku = $2
+   ORDER BY livres DESC, n.ponto_id
+`;
+
+/**
  * Devolve `$3` unidades ao SKU `$2`. O inverso exacto do `SQL_RESERVAR`.
  *
  * O predicado `stock_reservada >= $3` não é defensivo a mais: é o que impede o
@@ -149,7 +167,7 @@ export const SQL_LER_RESERVAS = `
          confirmada_at, version
     FROM platform.stock_reservations
    WHERE tenant_id = $1 AND order_id = $2
-   ORDER BY line_no
+   ORDER BY line_no, parte
 `;
 
 /**
@@ -360,6 +378,7 @@ export const SQL_ATRASO_DA_LIBERTACAO = `
 export const CONSULTAS_DAS_RESERVAS = [
   "SQL_LER_OFERTA",
   "SQL_RESERVAR",
+  "SQL_LIVRES_POR_PONTO",
   "SQL_DEVOLVER_STOCK",
   "SQL_LER_RESERVAS",
   "SQL_CONSUMIR",

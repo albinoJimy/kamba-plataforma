@@ -11320,8 +11320,8 @@ export const MOVER_MORADAS =""",
     # `test_timeout_os_pontos_presos_leem_se_uma_so_vez`: a medicao dos textos da compra e que o apanhou.
     ("morada: os pontos presos leem-se duas vezes",
      "services/com/src/levantamento/escolha.ts",
-     "const linhas = lidos === undefined ? await lerComPrazo(l, SQL_PONTOS_ACTIVOS) : lidos;",
-     "const linhas = await lerComPrazo(l, SQL_PONTOS_ACTIVOS); void lidos;",
+     "const linhas = lidos === undefined ? await lerPontosDoCarrinho(l, rascunho) : lidos;",
+     "const linhas = await lerPontosDoCarrinho(l, rascunho); void lidos;",
      "tests_entrada"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #

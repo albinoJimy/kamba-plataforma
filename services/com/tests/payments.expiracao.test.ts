@@ -35,6 +35,7 @@ import {
   SQL_CONSUMIR,
   SQL_DEVOLVER_STOCK,
   SQL_LER_OFERTA,
+  SQL_LIVRES_POR_PONTO,
   SQL_LER_RESERVAS,
   SQL_LIBERTAR,
   SQL_RESERVAR,
@@ -176,6 +177,8 @@ function baseFalsa(inicial: Inicial) {
         reservada += qty;
         return { rows: [{ sku: valores[1] }], rowCount: 1 };
       }
+      // KAM-391: um artigo por repartir.
+      if (sql === SQL_LIVRES_POR_PONTO) return { rows: [], rowCount: 0 };
       if (sql === SQL_LER_OFERTA) {
         // A oferta existe: zero linhas no `SQL_RESERVAR` e falta de stock.
         return { rows: [{ sku: valores[1], stock_modo: "garantido" }], rowCount: 1 };
