@@ -5778,8 +5778,8 @@ MUTACOES = [
      AGR_UNIT),
     # `test_depois_de_uma_imagem_a_zona_escrita_ainda_se_percebe`.
     ('agr: uma imagem retira a pergunta da entrega', AG_VEN_ENVIO,
-     '        return {**resposta, **com_a_pergunta_de_pe(estado)}\n',
-     '        return resposta\n',
+     '        return {**resposta, **com_a_pergunta_de_pe(estado), **acerto}\n',
+     '        return {**resposta, **acerto}\n',
      AGR_UNIT),
     # `test_a_legenda_e_o_texto_do_turno` (KAM-384).
     ('agr: a legenda de uma imagem deixa de ser texto', AG_ESTADO,
