@@ -148,7 +148,7 @@ function relatorio(i: Importacao): string {
   const porPublicar =
     i.porPublicar === 0
       ? ""
-      : `<p class="aviso">${i.porPublicar} ${i.porPublicar === 1 ? "produto do ficheiro não está" : "produtos do ficheiro não estão"} à venda. Para os pôr à venda, confirme que têm categoria, marque «Pôr à venda» e carregue o ficheiro outra vez. Se continuarem fora, o nome precisa de revisão da equipa KAMBÁ.</p>`;
+      : `<p class="aviso">${i.porPublicar} ${i.porPublicar === 1 ? "produto do ficheiro não está" : "produtos do ficheiro não estão"} à venda. Para os pôr à venda, confirme que têm categoria, marque «Pôr à venda» e carregue o ficheiro outra vez. Na lista de produtos vê-se o que falta a cada nome. «Nome por verificar» não é uma recusa: para tentar outra vez, carregue o mesmo ficheiro mais tarde.</p>`;
   return `<div class="cartao"><h2>Última importação</h2>
 <p>${i.criadas} novos, ${i.actualizadas} actualizados, ${i.iguais} sem mudança, ${i.recusadas.length} por corrigir.</p>${porPublicar}</div>${linhasRecusadas(i)}`;
 }

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.265"
+versao_dicionario: "1.267"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -16921,11 +16921,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.58"
     conceito: "Publicação segura"
-    canonico: "assertPublishable(produto) e o erro NaoPublicavelError, motivo ∈ {sem_decisao, bloqueada, por_rever}"
+    canonico: "assertPublishable(produto) e o erro NaoPublicavelError, motivo ∈ {sem_decisao, por_ler, bloqueada, por_rever}"
     literais:
       - "assertPublishable(produto)"
       - "NaoPublicavelError"
       - "sem_decisao"
+      - "por_ler"
       - "bloqueada"
       - "por_rever"
     nomes:
@@ -16933,9 +16934,11 @@ entradas:
       - "produto"
       - "NaoPublicavelError"
       - "sem_decisao"
+      - "por_ler"
       - "bloqueada"
       - "por_rever"
     nomes_nota:
+      - "por_ler"
       - "humano"
       - "permitida"
       - "screen"
@@ -21349,6 +21352,7 @@ entradas:
     nomes_nota:
       - "NULL"
       - "sem_decisao"
+      - "por_ler"
       - "bloqueada"
       - "por_rever"
     variantes_literais: []
@@ -33224,10 +33228,10 @@ entradas:
       - "screening_decision"
     nomes:
       - "screening_decision"
-    nomes_nota:
+    nomes_nota: []
+    variantes_literais:
       - "condicional"
       - "classificador_indisponivel"
-    variantes_literais: []
   - seccao: "3.136"
     conceito: "Há quanto tempo falta ler"
     canonico: "screening_por_ler_age_seconds"
@@ -33474,6 +33478,73 @@ entradas:
       - "ponto"
       - "sku"
       - "qty"
+    variantes_literais: []
+  - seccao: "3.140"
+    conceito: "Uma linha que não é uma decisão"
+    canonico: "classificador_indisponivel, em screening_decision.regras, com origem diferente de humano"
+    literais:
+      - "classificador_indisponivel"
+      - "screening_decision.regras"
+      - "origem"
+      - "humano"
+    nomes:
+      - "classificador_indisponivel"
+      - "screening_decision.regras"
+      - "origem"
+      - "humano"
+    nomes_nota:
+      - "assertPublishable"
+      - "platform.oferta_publicavel"
+    variantes_literais: []
+  - seccao: "3.140"
+    conceito: "Ninguém leu o nome"
+    canonico: "motivo por_ler"
+    literais:
+      - "por_ler"
+    nomes:
+      - "por_ler"
+    nomes_nota: []
+    variantes_literais:
+      - "por_rever"
+  - seccao: "3.140"
+    conceito: "Porque não se publica, na resposta do /internal/screen"
+    canonico: "motivo"
+    literais:
+      - "motivo"
+    nomes:
+      - "motivo"
+    nomes_nota:
+      - "produto"
+      - "publicavel"
+    variantes_literais: []
+  - seccao: "3.140"
+    conceito: "O nome, no painel do dono"
+    canonico: "nomePorAprovar ∈ {por_ler, por_rever, bloqueada}"
+    literais:
+      - "nomePorAprovar"
+      - "por_ler"
+      - "por_rever"
+      - "bloqueada"
+    nomes:
+      - "nomePorAprovar"
+      - "por_ler"
+      - "por_rever"
+      - "bloqueada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.140"
+    conceito: "O que a releitura põe à venda"
+    canonico: "registos releitura_publicou e releitura_nao_publicou"
+    literais:
+      - "releitura_publicou"
+      - "releitura_nao_publicou"
+    nomes:
+      - "releitura_publicou"
+      - "releitura_nao_publicou"
+    nomes_nota:
+      - "criado_por"
+      - "criado_at"
+      - "catalog_imports"
     variantes_literais: []
 
 tabelas:
@@ -38563,6 +38634,14 @@ dominios:
     seccao: "3.138"
     conceito: "Quem grava um ponto de stock"
     so_no_registo: false
+  - coluna: "nomePorAprovar"
+    valores:
+      - "por_ler"
+      - "por_rever"
+      - "bloqueada"
+    seccao: "3.140"
+    conceito: "O nome, no painel do dono"
+    so_no_registo: false
 
 variantes:
   - nome: "lookup_hmac"
@@ -38681,4 +38760,8 @@ variantes:
     conceito: "Trabalho de imagem"
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
 
-contradicoes: []
+contradicoes:
+  - nome: "por_rever"
+    seccao: "3.140"
+    conceito: "Ninguém leu o nome"
+    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"

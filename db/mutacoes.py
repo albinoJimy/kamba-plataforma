@@ -463,6 +463,9 @@ ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_d
 REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
 REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
+#: KAM-500: o que ninguem leu. O numero da revisao tambem e provisorio.
+REV_POR_LER = _revisao_por_glob("*_por_ler_nao_e_recusado.py")
+PUBLICAR_OS_PEDIDOS = "services/com/src/releitura/publicar.ts"
 REANALISE = "packages/core-ts/src/screening/reanalise.ts"
 RELEITURA = "packages/core-ts/src/screening/releitura.ts"
 RETIRADA = "packages/core-ts/src/screening/retirada.ts"
@@ -8641,8 +8644,8 @@ MUTACOES = [
     # `test_o_lote_ve_os_publicados_sem_decisao_com_a_categoria_mais_recente`
     # tem de a matar.
     ('screening: a re-analise deixa de comparar o conteudo decidido', SCREENING_SQL,
-     "AND d.conteudo_sha256 = sha256(convert_to(",
-     "AND d.conteudo_sha256 = d.conteudo_sha256 OR NULL = sha256(convert_to(",
+     "AND l.conteudo_sha256 = sha256(convert_to(",
+     "AND l.conteudo_sha256 = l.conteudo_sha256 OR NULL = sha256(convert_to(",
      "tests"),
     # KAM-119: uma decisao sobre outro texto voltava a esconder o publicado da
     # re-analise (achado 1 da revisao adversarial do KAM-222). O
@@ -11216,8 +11219,8 @@ export const MOVER_MORADAS =""",
      "          .filter(() => true),",
      "tests_lote"),
     ("releitura: uma venda recomeca a idade", RELEITURA,
-     "         v.desde,\n",
-     "         v.desde, (SELECT max(o.atualizado_at) FROM platform.offer_terms o WHERE o.tenant_id = por_ler.tenant_id::uuid),\n",
+     "         v.desde, por_ler.tentada_at,\n",
+     "         v.desde, por_ler.tentada_at, (SELECT max(o.atualizado_at) FROM platform.offer_terms o WHERE o.tenant_id = por_ler.tenant_id::uuid),\n",
      "tests_lote"),
     ("releitura: desiste de textos sem limite", RELEITURA,
      "if (desistencias >= limites.desistencias)",
@@ -11262,6 +11265,82 @@ export const MOVER_MORADAS =""",
     ("releitura: desistir diz que falhou agora", REANALISE,
      "r === REGRA_CLASSIFICADOR_INDISPONIVEL ? REGRA_CLASSIFICADOR_DESISTIU : r",
      "r",
+     "tests_lote"),
+    # ------------------------------------------------------------- KAM-500
+    #
+    # Uma linha com `classificador_indisponivel` nao e uma decisao. Na base,
+    # `TestPorLer`; na tarefa, «o nome que se tentou publicar e ninguem leu».
+    ("por ler: volta a pesar como uma decisao na base", REV_POR_LER,
+     "d.decisao <> 'permitida'\n                AND NOT 'classificador_indisponivel' = ANY (d.regras)) THEN\n    RETURN 'por_rever'",
+     "d.decisao <> 'permitida') THEN\n    RETURN 'por_rever'",
+     "tests"),
+    ("por ler: publica o que ninguem leu", REV_POR_LER,
+     "    RETURN 'por_ler';",
+     "    RETURN NULL;",
+     "tests"),
+    ("por ler: a versao salta a linha por ler, e publica com a politica antiga", REV_POR_LER,
+     "     AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n   ORDER BY (d.origem",
+     "     AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha AND NOT 'classificador_indisponivel' = ANY (d.regras)\n   ORDER BY (d.origem",
+     "tests"),
+    ("por ler: a descida nao desce", REV_POR_LER,
+     "    op.execute(ANTES + POR_REVER_COM_TUDO + DEPOIS)",
+     "    op.execute(ANTES + POR_REVER_SEM_AS_POR_LER + DEPOIS)",
+     "tests"),
+    ("por ler: a releitura le rascunhos que ninguem tentou publicar", SCREENING_SQL,
+     "p.estado = 'publicado' OR d.por_ler END",
+     "true END",
+     "tests_lote"),
+    ("por ler: a releitura nao le o rascunho por ler", SCREENING_SQL,
+     "p.estado = 'publicado' OR d.por_ler END",
+     "p.estado = 'publicado' END",
+     "tests_lote"),
+    ("por ler: a releitura toma a falha por uma decisao", SCREENING_SQL,
+     "FILTER (WHERE l.versao_politica = $1 AND NOT l.sem_leitura) END AS recusada",
+     "FILTER (WHERE l.versao_politica = $1) END AS recusada",
+     "tests_lote"),
+    ("por ler: a idade conta desde a politica", RELEITURA,
+     "         v.desde, por_ler.tentada_at,\n",
+     "         v.desde,\n",
+     "tests_lote"),
+    ("por ler: um rascunho recusado conta como violacao da loja", REANALISE,
+     "if (produto.foraDaVenda === true && !saiu) return false;",
+     "",
+     "tests_lote"),
+    ("por ler: poe a venda o que nao veio de um ficheiro", PUBLICAR_OS_PEDIDOS,
+     "d.criado_at BETWEEN m.criado_at AND m.concluida_at",
+     "true",
+     "tests_lote"),
+    ("por ler: poe a venda a linha que o ficheiro recusou", PUBLICAR_OS_PEDIDOS,
+     "n.criado_at >= i.criado_at",
+     "false",
+     "tests_lote"),
+    ("por ler: um ficheiro mais novo que recusou a linha nao trava", PUBLICAR_OS_PEDIDOS,
+     "n.criado_at >= i.criado_at",
+     "n.criado_at = i.criado_at",
+     "tests_lote"),
+    ("por ler: publica com a importacao a meio", PUBLICAR_OS_PEDIDOS,
+     "AND m.concluida_at\n",
+     "AND coalesce(m.concluida_at, 'infinity')\n",
+     "tests_lote"),
+    ("por ler: a releitura esquece o que a politica antiga aprovou e nao se publicou", SCREENING_SQL,
+     "bool_or(l.sem_leitura) AS por_ler",
+     "(array_agg(l.sem_leitura ORDER BY l.criado_at DESC, l.id DESC))[1] AS por_ler",
+     "tests_lote"),
+    ("por ler: publica sem conferir a politica em vigor", PUBLICAR_OS_PEDIDOS,
+     "    politica,\n    publicar: (ctx",
+     "    politica: { ...politica, versao: \"0.0.1+antiga\" },\n    publicar: (ctx",
+     "tests_lote"),
+    ("por ler: poe a venda o que foi proibido depois", PUBLICAR_OS_PEDIDOS,
+     "AND b.decisao = 'bloqueada' AND b.criado_at > i.falhou_at",
+     "AND b.decisao = 'bloqueada' AND b.criado_at < i.falhou_at",
+     "tests_lote"),
+    ("por ler: poe a venda o do WhatsApp sem o botao do dono", PUBLICAR_OS_PEDIDOS,
+     "AND g.estado <> 'publicada')",
+     "AND false)",
+     "tests_lote"),
+    ("por ler: a tarefa le e nao poe a venda", "services/com/src/releitura/varrer.ts",
+     "await publicarOsPedidos(noLote, naLoja, politica);",
+     "{ publicados: 0, falha: null as unknown };",
      "tests_lote"),
     # `test_uma_ficha_recusada_deixa_de_responder_e_o_produto_continua_pelo_nome`.
     ("ficha por corrigir: a pesquisa responde pela ficha recusada", IDX_CONSUMIDOR,
@@ -12029,17 +12108,18 @@ export const MOVER_MORADAS =""",
      "",
      "tests"),
     # A versao le a decisao de outro tenant: `test_o_lote_que_ignora_a_rls_nao_le_a_decisao_nem_a_categoria_de_outro_tenant`.
-    ('publicacao segura: a versao de outro tenant', REV_PUBLICACAO_SEGURA,
-     "           WHERE d.tenant_id = p_tenant_id AND d.sujeito_tipo = 'produto'\n"
-     "             AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n"
-     "           ORDER BY (d.origem = 'humano')",
-     "           WHERE d.sujeito_tipo = 'produto'\n"
-     "             AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n"
-     "           ORDER BY (d.origem = 'humano')",
+    # Desde o KAM-500 quem define a funcao e a revisao dele.
+    ('publicacao segura: a versao de outro tenant', REV_POR_LER,
+     "   WHERE d.tenant_id = p_tenant_id AND d.sujeito_tipo = 'produto'\n"
+     "     AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n"
+     "   ORDER BY (d.origem = 'humano')",
+     "   WHERE d.sujeito_tipo = 'produto'\n"
+     "     AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n"
+     "   ORDER BY (d.origem = 'humano')",
      "tests"),
     # A versao e a da linha mais recente, e uma humana antiga levanta a bloqueada:
     # `test_uma_humana_numa_versao_antiga_nao_levanta_a_bloqueada_da_versao_do_motor`.
-    ('publicacao segura: a versao da humana', REV_PUBLICACAO_SEGURA,
+    ('publicacao segura: a versao da humana', REV_POR_LER,
      "ORDER BY (d.origem = 'humano'), d.criado_at DESC",
      "ORDER BY d.criado_at DESC",
      "tests"),

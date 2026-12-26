@@ -80,7 +80,7 @@ function decisoes() {
             l.versaoPolitica === c.versaoPolitica &&
             Buffer.from(l.conteudoSha256).equals(Buffer.from(c.conteudoSha256)),
         )
-        .map((l) => ({ decisao: l.decisao, origem: l.origem })),
+        .map((l) => ({ decisao: l.decisao, origem: l.origem, regras: l.regras })),
   };
   return { linhas, escritor, leitor };
 }

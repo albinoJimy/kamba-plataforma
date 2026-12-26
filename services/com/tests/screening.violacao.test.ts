@@ -204,7 +204,7 @@ function base(opcoes: {
               // A decisão de outra transacção por confirmar não se vê.
               !(estado.porConfirmar.has(l.transaccao) && l.transaccao !== transaccao),
           )
-          .map((l) => ({ decisao: l.decisao, origem: l.origem }));
+          .map((l) => ({ decisao: l.decisao, origem: l.origem, regras: l.regras }));
         return { rows };
       }
       if (sql === SQL_POR_REANALISAR) {

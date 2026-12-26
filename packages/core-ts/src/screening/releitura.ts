@@ -81,14 +81,14 @@ const POR_LER = SQL_POR_REANALISAR.replace("$2", "NULL").replace(
 export const SQL_LOJAS_POR_LER = `SELECT DISTINCT tenant_id FROM (${POR_LER}) por_ler ORDER BY tenant_id`;
 
 /**
- * Há quantos segundos espera o conteúdo mais antigo por ler, ou 0. Conta da mais recente de duas: a primeira
- * decisão que alguém gravou com esta versão, e a categoria da loja. Sem nenhuma decisão desta versão conta da última
+ * Há quantos segundos espera o conteúdo mais antigo por ler, ou 0. Conta da mais recente de três: a primeira
+ * decisão que alguém gravou com esta versão, a categoria da loja, e a tentativa de o publicar que falhou (KAM-500). Sem nenhuma decisão desta versão conta da última
  * de outra: por excesso, mas um classificador em baixo desde a mudança tem de se ver. Não conta do `atualizado_at`
  * do produto, que cada reserva de stock escreve: um produto que se vende bem nunca chegava ao alerta.
  */
 export const SQL_IDADE_POR_LER = `
 SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - greatest(
-         v.desde,
+         v.desde, por_ler.tentada_at,
          (SELECT max(c.criado_at) FROM platform.screening_decision c
            WHERE c.tenant_id = por_ler.tenant_id::uuid AND c.sujeito_tipo = 'categoria'))))), 0)::float8 AS valor
 FROM (${POR_LER}) por_ler
