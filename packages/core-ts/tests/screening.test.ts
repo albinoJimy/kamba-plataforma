@@ -610,7 +610,7 @@ describe("reanalisar", () => {
     assert.deepEqual(retirados, ["s3"]);
   });
 
-  it("(KAM-275) com o orcamento do screening esgotado no AGR, fica tudo condicional e nada sai de publicado", async () => {
+  it("(KAM-275, KAM-499) com o orcamento do screening esgotado no AGR, fica tudo por ler e nada sai de publicado", async () => {
     // A resposta da rota do AGR quando o proxy recusa com o 422 do orcamento
     // (`TestOTectoDoScreening` do AGR). O tecto morde sem chamar o fornecedor.
     const b = base();
@@ -639,9 +639,9 @@ describe("reanalisar", () => {
       },
       { tamanhoDoLote: 5, maximoPorExecucao: 5 },
     );
-    assert.deepEqual(r, { analisados: 2, violacoes: 0, semVeredicto: 0, terminou: true, ultima: null });
-    assert.deepEqual(b.linhas.map((l) => l.decisao), ["condicional", "condicional"]);
-    assert.ok(b.linhas.every((l) => l.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL)));
+    assert.deepEqual(r, { analisados: 2, violacoes: 0, semVeredicto: 2, terminou: true, ultima: null });
+    // Uma `condicional` por falta de resposta recusava o mesmo nome para sempre.
+    assert.deepEqual(b.linhas, []);
     // O canario do «so chama quando as regras deixam»: os dois foram ao AGR.
     assert.equal(urls.length, 2);
     // Uma condicional nao e violacao nem retirada (KAM-253): o publicado fica.

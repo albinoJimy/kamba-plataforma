@@ -6591,6 +6591,21 @@ alteração). A conta para onde ele transfere passa a ter banco, titular e IBAN.
 **O que esta emenda não decide.** A hora do passo do pagamento, os dez ficheiros por cobrança, a hora do código e as oito tentativas não
 estão calibrados. Os textos esperam pela aprovação do fundador.
 
+### 3.136 A releitura quando a política de conteúdos muda (KAM-499)
+
+*Emenda 1.262, **proposta**.* Sem DDL. Uma tarefa relê, na versão em vigor, os nomes à venda e as fichas (§3.114) que ainda não têm decisão. Os
+limites são constantes de `packages/core-ts/src/screening/releitura.ts`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A tarefa | *job* `reanalise-do-screening` | — | *proposta*. De 15 em 15 minutos em `staging`; em `prod` está descrita e parada. As regras correm sobre tudo, e só depois se pergunta ao classificador |
+| Quanto pode gastar | `GASTO_MAXIMO_DA_RELEITURA_USD` = 3 | — | *proposta*. Sobre a soma de `llm_call_log.custo_usd` do papel `screening` em 30 dias, a dos produtos novos incluída; uma chamada sem custo registado conta 0,000125. O tecto da chave são 5 USD por mês (KAM-275) |
+| Um texto que o classificador nunca lê | `classificador_desistiu`, em `screening_decision.regras` | — | *proposta*. Cinco falhas, com o classificador a ler um texto de prova do mesmo tamanho a seguir a cada uma; no máximo três textos por dia, de todas as lojas. A decisão é `condicional`: a ficha cala-se, o nome continua à venda |
+| Sem resposta do classificador | sem linha na `screening_decision` | `condicional` com `classificador_indisponivel` | *proposta*. Só na releitura, para o nome e a ficha: volta-se a ler. Um produto novo continua a ficar `condicional` |
+| Há quanto tempo falta ler | `screening_por_ler_age_seconds` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. Alerta às 12 h |
+| O que se gastou | `screening_gasto_usd` | — | *proposta*. *Gauge*, 30 dias. Alerta aos 3 USD |
+| De quantos textos se desistiu | `screening_ilegiveis` | — | *proposta*. *Gauge*, 24 horas. Alerta com um |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6872,3 +6887,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.259 | Dezembro 2026 | **Emenda (*proposta*), KAM-484: quem decide pagamentos identifica-se pela chave.** §3.133 nova: o perfil de pagamentos do acesso de excepção, as funções `platform.dlq_descartar_pagamento`, `dlq_pagamento_pela_porta` e `breakglass_ler`, a política `breakglass_lojas` e a coluna `evt_dlq_aprovacoes.motivo`. §3.119 e §3.131: quem executa. DDL na revisão `0142`. | Equipa KAMBÁ (redigido por agente) |
 | 1.260 | Dezembro 2026 | **Emenda (*proposta*), KAM-402: o comprovativo de transferência e os dados bancários da loja.** §3.134 nova: a flag `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada por omissão, a função `platform.manual_anexar`, os toques `paguei:` e `anexo:`, a tabela `platform.payment_account_changes` e as funções `platform.conta_bancaria_*`. §3.45: a fase `comprovativo_cliente`. §3.4: as colunas `banco`, `titular` e `iban`. DDL na revisão `0143`. | Equipa KAMBÁ (redigido por agente) |
 | 1.261 | Dezembro 2026 | **Emenda (*proposta*), KAM-479: a ficha que uma política nova recusa.** §3.114: a coluna `offer_terms.ficha_recusada_at` e os dois avisos ao dono. DDL na revisão `0145`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.262 | Dezembro 2026 | **Emenda (*proposta*), KAM-499: a releitura quando a política de conteúdos muda.** §3.136 nova: a regra `classificador_desistiu`, o limite de gasto e três métricas. Sem DDL. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

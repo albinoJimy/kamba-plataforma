@@ -242,7 +242,7 @@ describe("a re-analise montada pela dependenciasDaReanalise", () => {
       app: c,
       batch,
       politica: politicaCorrente(),
-      classificador: null,
+      classificador: { classificar: async () => ({ decisao: "condicional", confianca: 0.9 }) },
     });
     /** A sequencia, com o SQL de cada passo trocado por um nome legivel. */
     const passos = () =>

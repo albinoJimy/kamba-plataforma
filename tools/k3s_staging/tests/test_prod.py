@@ -145,10 +145,10 @@ class TestJobs(unittest.TestCase):
         self.assertGreater(len(cron()), 3)
         self.assertEqual(horas(OBJECTOS), horas(lint.ler(RAIZ)))
 
-    def test_so_a_purga_os_lembretes_e_os_indicadores_ficam_parados(self):
+    def test_so_a_purga_os_lembretes_os_indicadores_e_a_releitura_ficam_parados(self):
         """Uma apaga por prazos em proposta, outra fala com clientes (KAM-438) e a ultima serve uma pagina
         desligada (KAM-412): ligar e decisao do fundador."""
-        self.assertEqual({n for n, o in cron().items() if o["spec"].get("suspend")}, {"retencao-e-purga", "lembretes", "indicadores"})
+        self.assertEqual({n for n, o in cron().items() if o["spec"].get("suspend")}, {"retencao-e-purga", "lembretes", "indicadores", "reanalise-do-screening"})
         self.assertFalse([n for n, o in cron(lint.ler(RAIZ)).items() if "suspend" in o["spec"]])
 
 

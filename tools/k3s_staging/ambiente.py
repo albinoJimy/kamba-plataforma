@@ -132,6 +132,10 @@ PROD = Ambiente(
             "KAM-412: as contas de vendas do painel. Com a pagina desligada ninguem as le, e ligar em producao e ordem "
             "do fundador."
         ),
+        "reanalise-do-screening": (
+            "KAM-499: gasta com o classificador e tira conteudos de venda, e ligar em producao e ordem do fundador. "
+            "Liga-se com a ficha do produto, e nunca depois dela."
+        ),
     },
     tudo_do_cofre=True,
 )

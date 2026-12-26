@@ -827,6 +827,99 @@ tests:
         alertname: confirmacoes_suspensas_por_ler
         exp_alerts: []
 
+  # KAM-499.
+  - interval: 1m
+    name: "conteudos_por_ler: passa doze horas, TEM de disparar meia hora depois"
+    input_series:
+      - series: 'screening_por_ler_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '43140+60x40 0x30'
+    alert_rule_test:
+      - eval_time: 31m
+        alertname: conteudos_por_ler
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: conteudos_por_ler
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ha nomes ou fichas de produtos por ler ha mais de 12 h na politica de conteudos em vigor."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
+      - eval_time: 58m
+        alertname: conteudos_por_ler
+        exp_alerts: []
+
+  - interval: 1m
+    name: "screening_gasto_alto: chega ao limite da releitura, TEM de disparar"
+    input_series:
+      - series: 'screening_gasto_usd{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '2.99 3x5 2.5x30'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: screening_gasto_alto
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: screening_gasto_alto
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "O classificador de conteudos gastou 3 USD em 30 dias. A releitura parou, e sobra pouco para os produtos novos."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
+      - eval_time: 20m
+        alertname: screening_gasto_alto
+        exp_alerts: []
+
+  - interval: 1m
+    name: "conteudo_ilegivel: um texto, TEM de disparar"
+    input_series:
+      - series: 'screening_ilegiveis{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0 1x5 0x30'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: conteudo_ilegivel
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: conteudo_ilegivel
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "O classificador nunca conseguiu ler um texto de um produto, e a releitura desistiu dele."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
+      - eval_time: 20m
+        alertname: conteudo_ilegivel
+        exp_alerts: []
+
+  - interval: 1m
+    name: "conteudos_por_medir: falta uma das tres series, TEM de disparar"
+    input_series:
+      - series: 'screening_por_ler_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x60'
+      - series: 'screening_ilegiveis{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x60'
+      - series: 'screening_gasto_usd{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '_x30 0x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: conteudos_por_medir
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: conteudos_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ninguem esta a medir a releitura dos conteudos; uma parada ou cara nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
+      - eval_time: 40m
+        alertname: conteudos_por_medir
+        exp_alerts: []
+
   - interval: 1m
     name: "confirmacoes_suspensas_por_ler: sem serie, TEM de disparar"
     input_series:

@@ -650,6 +650,15 @@ diferencas:
       KAM-412: o manifesto de produção descreve-o parado e com a flag desligada, como a página que o lê. Falta a
       ordem do fundador para produção.
     credor: KAM-412
+  - eixo: job
+    nomes:
+      - "reanalise-do-screening"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-499: o manifesto de produção descreve-o parado. Falta a ordem do fundador, e é obrigatório antes de ligar a
+      ficha do produto lá.
+    credor: KAM-499
   - eixo: rota
     nomes:
       - "https"

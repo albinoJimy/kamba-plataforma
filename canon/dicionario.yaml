@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.261"
+versao_dicionario: "1.262"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -16807,7 +16807,6 @@ entradas:
     nomes_nota:
       - "llm"
       - "regra"
-      - "classificador_indisponivel"
     variantes_literais: []
   - seccao: "3.58"
     conceito: "Sujeito de uma decisão"
@@ -17111,7 +17110,6 @@ entradas:
       - "regra"
       - "screen"
       - "id"
-      - "classificador_indisponivel"
       - "screening_indisponivel"
     variantes_literais: []
   - seccao: "3.59"
@@ -33044,6 +33042,83 @@ entradas:
       - "lote"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.136"
+    conceito: "A tarefa"
+    canonico: "job reanalise-do-screening"
+    literais:
+      - "reanalise-do-screening"
+    nomes:
+      - "reanalise"
+      - "do"
+      - "screening"
+    nomes_nota:
+      - "staging"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.136"
+    conceito: "Quanto pode gastar"
+    canonico: "GASTO_MAXIMO_DA_RELEITURA_USD = 3"
+    literais:
+      - "GASTO_MAXIMO_DA_RELEITURA_USD"
+    nomes:
+      - "GASTO_MAXIMO_DA_RELEITURA_USD"
+    nomes_nota:
+      - "llm_call_log.custo_usd"
+      - "screening"
+    variantes_literais: []
+  - seccao: "3.136"
+    conceito: "Um texto que o classificador nunca lê"
+    canonico: "classificador_desistiu, em screening_decision.regras"
+    literais:
+      - "classificador_desistiu"
+      - "screening_decision.regras"
+    nomes:
+      - "classificador_desistiu"
+      - "screening_decision.regras"
+    nomes_nota:
+      - "condicional"
+    variantes_literais: []
+  - seccao: "3.136"
+    conceito: "Sem resposta do classificador"
+    canonico: "sem linha na screening_decision"
+    literais:
+      - "screening_decision"
+    nomes:
+      - "screening_decision"
+    nomes_nota:
+      - "condicional"
+    variantes_literais:
+      - "condicional"
+      - "classificador_indisponivel"
+  - seccao: "3.136"
+    conceito: "Há quanto tempo falta ler"
+    canonico: "screening_por_ler_age_seconds"
+    literais:
+      - "screening_por_ler_age_seconds"
+    nomes:
+      - "screening_por_ler_age_seconds"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.136"
+    conceito: "O que se gastou"
+    canonico: "screening_gasto_usd"
+    literais:
+      - "screening_gasto_usd"
+    nomes:
+      - "screening_gasto_usd"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.136"
+    conceito: "De quantos textos se desistiu"
+    canonico: "screening_ilegiveis"
+    literais:
+      - "screening_ilegiveis"
+    nomes:
+      - "screening_ilegiveis"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -38201,5 +38276,10 @@ variantes:
     seccao: "3.66"
     conceito: "Trabalho de imagem"
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
+  - nome: "classificador_indisponivel"
+    tipo: "nome"
+    seccao: "3.136"
+    conceito: "Sem resposta do classificador"
+    canonico: "sem linha na screening_decision"
 
 contradicoes: []
