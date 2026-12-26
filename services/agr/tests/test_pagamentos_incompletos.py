@@ -436,6 +436,22 @@ class TestOClienteNaConversa(unittest.TestCase):
         self.assertIn("Valor recebido: 10 000 Kz\nValor em falta: 14 500 Kz", c.ecra)
         self.assertEqual(c.botoes, (f"resto:{A.numero_publico}", "falar_com_humano"))
 
+    def test_a_espera_da_loja_diz_o_recebido_e_o_que_esta_por_confirmar(self) -> None:
+        """KAM-510: a 26/12, as 22:02 UTC, com 2 500 de 7 500 recebidos, so se dizia o total."""
+        partes = "Total: 24 500 Kz\nValor recebido: 10 000 Kz\n"
+        c = self.conversa("em_verificacao", 1_000_000, 1_450_000)
+        c.diz(self.PERGUNTA)
+        self.assertIn(partes + "Valor por confirmar: 14 500 Kz", c.ecra)
+        self.assertNotIn("em falta", c.ecra)
+        # Quem acabou de dizer que pagou nao ouve que falta.
+        c = self.conversa("parcial", 1_000_000, 1_450_000)
+        c.diz("já paguei")
+        self.assertIn(partes + "Valor por confirmar: 14 500 Kz", c.ecra)
+        # Com o prazo passado ja nao se paga: fica so o recebido.
+        c = Conversa(replace(A, cobranca_vencida=True, pagamento=pc.ler(pagamento("parcial", 1_000_000, 1_450_000, ONTEM))))
+        c.diz(self.PERGUNTA)
+        self.assertIn(partes + textos.TEXTOS_DA_CONSULTA["prazo_passou"], c.ecra)
+
     def test_cada_situacao_diz_se_com_os_botoes_dela(self) -> None:
         n = A.numero_publico
         for situacao, numeros, botoes in (

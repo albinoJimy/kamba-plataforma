@@ -58,7 +58,7 @@ export const SQL_FILA_DO_DIA = `
     SELECT o.id, o.tenant_id, o.contact_id, o.numero_publico, o.estado, o.total_minor, o.criado_at,
            o.version, o.entrega_modo, o.meio_pagamento, ${A_PREPARAR} AS prepara,
            p.estado AS preparacao, p.version AS preparacao_version, p.prazo_at,
-           c.a_confirmar, c.falta_alguem, ${cancelamentoPedido("o")} AS cancelamento_pedido,
+           c.a_confirmar, c.falta_alguem, c.recebido_minor, ${cancelamentoPedido("o")} AS cancelamento_pedido,
            ${colunasDaEntrega("d")},
            EXISTS (SELECT 1 FROM platform.order_missing_items f
                     WHERE f.tenant_id = o.tenant_id AND f.order_id = o.id
@@ -71,6 +71,7 @@ export const SQL_FILA_DO_DIA = `
       LEFT JOIN LATERAL (
              SELECT u.*, CASE WHEN u.a_confirmar THEN u.falta END AS falta_alguem
                FROM (SELECT ${FALTA_ALGUEM} AS falta,
+                            (SELECT s.recebido_minor FROM platform.cobranca_situacao(c.id) s) AS recebido_minor,
                             c.estado = 'pendente_confirmacao' OR (c.estado = 'emitida' AND
                               (SELECT s.situacao FROM platform.cobranca_situacao(c.id) s) = 'sem_resposta') AS a_confirmar
                        FROM platform.payment_charges c

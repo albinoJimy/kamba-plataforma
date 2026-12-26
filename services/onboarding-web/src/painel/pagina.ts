@@ -100,6 +100,9 @@ export function diaEmLuanda(iso: string): string {
   return Number.isFinite(ms) ? new Date(ms + 3_600_000).toISOString().slice(0, 10) : iso.slice(0, 10);
 }
 
+/** O mesmo dia como se lê, `26/12/2026`. O `diaEmLuanda` fica para comparar e para os campos de data. */
+export const dataEmLuanda = (iso: string): string => diaEmLuanda(iso).split("-").reverse().join("/");
+
 /** A hora de `Africa/Luanda` de um instante UTC, `15:30`. */
 export function horaEmLuanda(iso: string): string {
   return new Date(Date.parse(iso) + 3_600_000).toISOString().slice(11, 16);
@@ -357,6 +360,13 @@ function campoDoStock(o: Oferta): string {
 export const valorPorVer = (estado: string): boolean => estado === "aguarda_pagamento" || estado === "pendente_confirmacao";
 export const VALOR_POR_VER = "Valor: veja-o na sua app do banco, ou conte o dinheiro. Aparece aqui depois de paga.";
 
+/**
+ * O que a loja já confirmou, a quem falta confirmar o resto (KAM-510). **Sem o que falta nem o total**: com
+ * os dois, o dono escrevia-os sem os ver no banco. *Proposta*.
+ */
+export const jaRecebido = (minor: bigint | null | undefined, antes = ""): string =>
+  minor === null || minor === undefined || minor <= 0n ? "" : `${antes}Já confirmou ${escapar(kz(minor))} desta encomenda. Falta confirmar o resto.`;
+
 /** Com as confirmações paradas pela KAMBÁ (KAM-495). Não diz porquê: pode lê-lo quem roubou o telefone. *Proposta*. */
 export const CONFIRMACOES_PARADAS = "A KAMBÁ parou as confirmações de pagamento desta loja. Fale com a KAMBÁ para as voltar a ligar.";
 
@@ -394,7 +404,7 @@ export function paginaDeEncomendas(
   const linhas = itens
     .map(
       (e) => `<tr><td><a href="/painel/encomendas/${encodeURIComponent(e.orderId)}">${escapar(e.numeroPublico)}</a></td>
-<td>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</td><td>${escapar(escondeOValor && valorPorVer(e.estado) ? "Depois de paga" : kz(e.totalMinor))}</td><td>${escapar(diaEmLuanda(e.criadoAt))}</td></tr>`,
+<td>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</td><td>${escapar(escondeOValor && valorPorVer(e.estado) ? "Depois de paga" : kz(e.totalMinor))}</td><td>${escapar(dataEmLuanda(e.criadoAt))}</td></tr>`,
     )
     .join("\n");
   const tabela =
@@ -496,7 +506,7 @@ export function paginaDaEncomenda(
 <p>Entrega em ${escapar(e.entrega.zona)}: ${escapar(kz(e.entrega.taxaMinor))}</p>
 <p>Total: ${escapar(kz(e.totalMinor))}</p>`;
   const dados = `<div class="cartao"><p>Estado: ${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</p>
-${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
+${valores}${e.recebidoMinor === undefined ? "" : `<p>${jaRecebido(e.recebidoMinor)}</p>`}<p>Data: ${escapar(dataEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
     e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
   }${
     confirmaAqui && valorPorVer(e.estado)

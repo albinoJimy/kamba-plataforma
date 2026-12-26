@@ -271,6 +271,25 @@ class TestPainelDoDia(EncomendasDoCom):
         self.recebi(encomenda, self.segunda)
         self.assertIsNone(self.accao(encomenda), "a cobranca esta paga, e a encomenda espera so pelo COM")
 
+    def test_diz_a_parte_que_a_loja_ja_confirmou(self) -> None:
+        """KAM-510. No painel e na pagina da encomenda, e so enquanto falta o resto."""
+        encomenda = self.encomenda("aguarda_pagamento", cobranca="manual")
+
+        def recebido() -> tuple:
+            [na_fila] = [e for e in self.painel()["fila"] if e["orderId"] == encomenda]
+            codigo, r = self.chamar("get-order", {"order_id": encomenda}, actor="dono")
+            self.assertEqual(codigo, 200, r)
+            return na_fila["recebidoMinor"], r["valor"].get("recebidoMinor")
+
+        self.paguei(encomenda)
+        self.assertEqual(recebido(), (None, None))
+        for _ in range(2):  # o mesmo valor outra vez e que o regista
+            self.recebi(encomenda, self.dono, TOTAL // 4)
+        self.paguei(encomenda)
+        self.assertEqual(recebido(), (str(TOTAL // 4),) * 2)
+        self.recebi(encomenda, self.dono, TOTAL - TOTAL // 4)
+        self.assertIsNone(self.accao(encomenda))
+
     def test_a_recusa_fecha_a_ronda_e_a_declaracao_nova_abre_outra(self) -> None:
         self.limites(manual_dupla_acima_minor=TOTAL - 1)
         encomenda = self.encomenda("aguarda_pagamento", cobranca="manual")

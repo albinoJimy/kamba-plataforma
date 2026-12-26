@@ -457,6 +457,8 @@ export interface OrderView extends OrderRef {
   readonly cancelamentoPedido?: string;
   /** O que a loja já devolveu dos artigos que faltaram (KAM-406). Só no `getOrder`, e ausente a zero. */
   readonly devolvidoMinor?: bigint;
+  /** O que a loja já confirmou de um pagamento por fechar (KAM-510). Só no `getOrder`, e ausente a zero. */
+  readonly recebidoMinor?: bigint;
   /** O pagamento que ainda não fechou (KAM-403). Ausente sem cobrança e no `getOrder`. */
   readonly pagamento?: PagamentoPorConcluir;
 }

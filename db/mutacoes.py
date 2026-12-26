@@ -6316,6 +6316,37 @@ MUTACOES = [
      'por_pagar = encomenda.estado == POR_PAGAR and not (pagou or terminado or na_loja or entregue)\n',
      'por_pagar = encomenda.estado == POR_PAGAR and not (terminado or na_loja or entregue)\n',
      AGR_UNIT),
+    # ------------------------------ KAM-509 (a nota ao colega): `test_nota_do_colega`.
+    ('KAM-509: so se leem os pedidos por concluir', AG_VEN_ENCOMENDAS,
+     '            com_concluidas=True,\n        )\n    except Exception:  # noqa: BLE001 — com o COM',
+     '        )\n    except Exception:  # noqa: BLE001 — com o COM',
+     AGR_UNIT),
+    ('KAM-509: a leitura que falha passa por «nao tem pedidos»', AG_VEN_ENCOMENDAS,
+     '        return ("O assistente não conseguiu ver os pedidos deste cliente. Veja-os no painel.",)',
+     '        lidas = ()',
+     AGR_UNIT),
+    ('KAM-509: um carrinho vencido conta como por pedir', AG_VEN_PASSAGEM,
+     'if carrinho_vivo(deps, estado) is not None:',
+     'if estado.get("cart"):',
+     AGR_UNIT),
+    # ------------------------------ KAM-510 (a parte recebida): `test_pagamentos_incompletos`.
+    ('KAM-510: a quem ja disse que pagou diz-se que falta', AG_VEN_ENCOMENDAS,
+     'por_confirmar = pagou or pagamento.situacao == EM_VERIFICACAO',
+     'por_confirmar = False',
+     AGR_UNIT),
+    ('KAM-510: com o prazo passado ainda se diz o que falta', AG_VEN_ENCOMENDAS,
+     'resto = None if terminado else',
+     'resto = None if False else',
+     AGR_UNIT),
+    # `test_diz_a_parte_que_a_loja_ja_confirmou`, as duas.
+    ('KAM-510: o painel do dia cala a parte recebida', f"{DIA_NO_COM}/index.ts",
+     'recebidoMinor: BigInt(String(l["recebido_minor"] ?? 0)) || null,',
+     'recebidoMinor: null,',
+     "tests_entrada"),
+    ('KAM-510: a pagina da encomenda cala a parte de um pagamento por fechar', "services/com/src/orders/consultas.ts",
+     "           CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x)`;",
+     "           CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x WHERE x.situacao = 'parcial')`;",
+     "tests_entrada"),
     # «O prazo ja passou» sobre um pedido em numerario que continua aberto.
     ('KAM-471: o numerario volta a ter prazo', AG_EVT_HANDLERS,
      '    if cobranca.metodo == METODO_EM_NUMERARIO and not cobranca.numerario_com_prazo:\n        return True\n',
@@ -6357,8 +6388,8 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-460. A loja lia «quer cancelar» de quem escreveu «nao quero mais nada».
     ('KAM-460: quem nao pediu passa a querer cancelar', AG_VEN_CANCELAMENTO,
-     'nome = "quer_cancelar_o_pedido" if pedido.get("quer") else',
-     'nome = "quer_cancelar_o_pedido" if True else',
+     '    quer = bool(pedido.get("quer"))\n',
+     '    quer = True\n',
      AGR_UNIT),
     # KAM-460. No telefone, a referencia escrita a seguir ao «cancelar» perdia o cancelamento.
     ('KAM-460: a referencia a seguir ao cancelar volta a consulta', AG_VEN_CLASSIFICACAO,
@@ -13399,6 +13430,8 @@ MODULOS_DO_AGR_UNIT = (
     # `KAM-458:` das escolhas sobreviviam todas.
     "test_escolhas",
     "test_consulta_da_encomenda",
+    # KAM-509: idem, para as mutacoes da nota ao colega.
+    "test_nota_do_colega",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
     "test_carrinho_guardado",
     # KAM-395: idem, para as mutacoes `morada:` do AGR.

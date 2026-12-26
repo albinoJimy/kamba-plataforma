@@ -47,6 +47,8 @@ export interface EncomendaDoDia {
   readonly meioPagamento: string | null;
   /** O cliente disse que pagou, e o pagamento ainda não está confirmado. */
   readonly aConfirmar: boolean;
+  /** O que a loja já confirmou de um pagamento por fechar (KAM-510). `null` se nada. */
+  readonly recebidoMinor: bigint | null;
   /** `null` enquanto a preparação não começou, ou com ela desligada. */
   readonly preparacao: { readonly estado: EstadoDaPreparacao; readonly version: number; readonly atrasada: boolean } | null;
   /** A versão da encomenda, que o reembolso de uma entrega falhada pede. */
@@ -96,6 +98,7 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, conferencia: boolea
     entregaModo: String(l["entrega_modo"]),
     meioPagamento,
     aConfirmar,
+    recebidoMinor: BigInt(String(l["recebido_minor"] ?? 0)) || null,
     preparacao:
       preparacao === null
         ? null
