@@ -88,7 +88,7 @@ export type { OpcoesDaReentrada } from "./rotas_entrada.ts";
 export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   const app = new Hono();
   const contexto = contextoDoPainel(opcoes);
-  const { comercio, relogio, idempotencia, metricas, maximoKz, stockDoDono, falhou, sessaoDe } = contexto;
+  const { comercio, relogio, idempotencia, metricas, maximoKz, stockDoDono, codigoDeBarras, falhou, sessaoDe } = contexto;
 
   rotasDaEntrada(app, contexto);
   rotasDosProdutos(app, contexto);
@@ -117,7 +117,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       return { tenantId: s.tenantId, actor: actor(s), renovar, revogada: () => opcoes.revogacoes.revogada(s) };
     },
   };
-  rotasDaImportacao(app, { ...partilhadas, ligada: stockDoDono, comercio });
+  rotasDaImportacao(app, { ...partilhadas, ligada: stockDoDono, codigoDeBarras, comercio });
   rotasDasZonas(app, { ...partilhadas, zonas: opcoes.zonas, idempotencia });
   rotasDosPontos(app, { ...partilhadas, pontos: opcoes.pontos, idempotencia, relogio });
   rotasDasDevolucoes(app, { ...partilhadas, devolucoes: opcoes.devolucoes, idempotencia });

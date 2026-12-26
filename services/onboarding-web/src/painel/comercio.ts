@@ -164,6 +164,8 @@ export interface Oferta {
   readonly stockModo: string;
   readonly stockQuantidade: number | null;
   readonly stockReservada: number;
+  /** O código de barras (KAM-385). */
+  readonly codigoBarras?: string | null;
   readonly estado: string;
   readonly versao: string;
 }
@@ -219,6 +221,8 @@ export interface Alteracao {
   /** `null` quando o dono só gravou o stock: o COM não mexe no preço nem na validade. */
   readonly preco: { readonly tipo: PrecoTipo; readonly minor: bigint | null } | null;
   readonly stock?: number | undefined;
+  /** O código de barras (KAM-385): `null` tira-o, e ausente não lhe mexe. */
+  readonly codigoBarras?: string | null | undefined;
   readonly versao: string;
 }
 
@@ -332,6 +336,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
     stockModo: String(bruto["stockModo"]),
     stockQuantidade: bruto["stockQuantidade"] === null ? null : Number(bruto["stockQuantidade"]),
     stockReservada: Number(bruto["stockReservada"] ?? 0),
+    codigoBarras: typeof bruto["codigoBarras"] === "string" ? bruto["codigoBarras"] : null,
     estado: String(bruto["estado"]),
     versao: String(bruto["versao"]),
   };
@@ -695,6 +700,7 @@ export class ComercioPorHttp
       ...(x.preco === null ? {} : { preco_tipo: x.preco.tipo, preco_minor: x.preco.minor?.toString() ?? null }),
       versao: x.versao,
       ...(x.stock === undefined ? {} : { stock: x.stock }),
+      ...(x.codigoBarras === undefined ? {} : { codigo_barras: x.codigoBarras }),
     });
     if (r.tipo === "erro") return r;
     return { tipo: r.tipo, valor: oferta(r.valor as Record<string, unknown>) };
@@ -856,8 +862,13 @@ export class ComercioEmMemoria implements Comercio {
     if (doTenant === undefined || antes === undefined) return { tipo: "erro", erro: "NOT_FOUND" };
     if (antes.versao !== x.versao) return { tipo: "conflito", valor: antes };
     if (x.stock !== undefined && x.stock < antes.stockReservada) return { tipo: "erro", erro: "VALIDATION_ERROR" };
+    const { codigoBarras } = x;
+    if (typeof codigoBarras === "string" && [...doTenant.values()].some((o) => o.sku !== x.sku && o.codigoBarras === codigoBarras)) {
+      return { tipo: "erro", erro: "VALIDATION_ERROR" };
+    }
     const depois: Oferta = {
       ...antes,
+      ...(codigoBarras === undefined ? {} : { codigoBarras }),
       ...(x.preco === null ? {} : { precoTipo: x.preco.tipo, precoMinor: x.preco.minor }),
       stockQuantidade: x.stock ?? antes.stockQuantidade,
       versao: versaoSeguinte(antes.versao),

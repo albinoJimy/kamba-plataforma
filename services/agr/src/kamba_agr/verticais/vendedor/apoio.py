@@ -366,6 +366,9 @@ class Dependencias:
     #: resposta escrita; e com os filtros do KAM-386, que escrevem a categoria no indice: sem eles nao
     #: ha o que oferecer, e sai a resposta de sempre. Desligada por omissao.
     ajuda_na_pesquisa: bool = False
+    #: KAM-385. A flag `KAMBA_CODIGO_DO_ARTIGO`: um codigo de barras escrito e uma pesquisa, se a loja
+    #: tiver o artigo. Conta com a `ajuda_na_pesquisa`. Desligada por omissao.
+    codigo_do_artigo: bool = False
     #: KAM-383. O registo por loja: `(tenant_id, acontecimento)`, um dos `ACONTECIMENTOS_DA_ENTRADA`.
     registar_entrada: Callable[[str, str], None] | None = None
 
@@ -373,6 +376,8 @@ class Dependencias:
         if not (self.jornada and self.tradutor):
             object.__setattr__(self, "menu_de_entrada", False)
             object.__setattr__(self, "ajuda_na_pesquisa", False)
+        if not self.ajuda_na_pesquisa:
+            object.__setattr__(self, "codigo_do_artigo", False)
         if not self.varias_linhas:
             object.__setattr__(self, "carrinhos_guardados", None)
         if self.moradas is None or not self.varias_linhas:

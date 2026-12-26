@@ -191,7 +191,10 @@ const GUIAO_DOS_PRODUTOS = [
   "    var campo = f.elements.stock;",
   "    var stock = campo ? campo.value.trim() : '';",
   "    var mudaStock = !!campo && stock !== f.dataset.stock;",
-  "    if (!mudaPreco && !mudaStock) { saida.textContent = 'Sem alteracoes.'; return; }",
+  "    var campoDoCodigo = f.elements.codigo_barras;",
+  "    var codigo = campoDoCodigo ? campoDoCodigo.value.trim() : '';",
+  "    var mudaCodigo = !!campoDoCodigo && codigo !== f.dataset.codigo;",
+  "    if (!mudaPreco && !mudaStock && !mudaCodigo) { saida.textContent = 'Sem alteracoes.'; return; }",
   "    var resumo = [];",
   "    if (mudaPreco) {",
   "      corpo.preco_tipo = tipo;",
@@ -205,6 +208,10 @@ const GUIAO_DOS_PRODUTOS = [
   "      if (!/^[0-9]{1,7}$/.test(stock)) { saida.textContent = 'Escreva a quantidade so com algarismos. Se esgotou, escreva 0.'; return; }",
   "      corpo.stock = Number(stock);",
   "      resumo.push(corpo.stock + ' em stock');",
+  "    }",
+  "    if (mudaCodigo) {",
+  "      corpo.codigo_barras = codigo;",
+  "      resumo.push(codigo ? 'o codigo de barras ' + codigo : 'sem codigo de barras');",
   "    }",
   "    if (!window.confirm('Gravar ' + resumo.join(' e ') + '?')) return;",
   "    async function enviar(c) {",
@@ -225,9 +232,12 @@ const GUIAO_DOS_PRODUTOS = [
   "      document.querySelectorAll('form[data-versao]').forEach(function (x) { x.dataset.versao = j.versao; });",
   "      if (mudaPreco) { f.dataset.tipo = tipo; f.dataset.kz = kz; }",
   "      if (mudaStock) f.dataset.stock = stock;",
+  "      if (mudaCodigo) f.dataset.codigo = codigo;",
   "      saida.textContent = 'Gravado.'; return;",
   "    }",
   "    if (r.status === 409 && j.erro === 'stock_reservado') { saida.textContent = 'Ha ' + j.minimo + ' unidades reservadas em encomendas. A quantidade nao pode ser menor.'; return; }",
+  "    if (r.status === 409 && j.erro === 'codigo_repetido') { saida.textContent = 'Outro produto da loja ja tem esse codigo de barras. Tire-o de la primeiro.'; return; }",
+  "    if (r.status === 400 && j.campo === 'codigo_barras') { saida.textContent = 'Esse codigo de barras nao esta certo. Confira todos os algarismos.'; return; }",
   "    if (r.status === 409) { saida.textContent = 'Outra alteracao chegou primeiro. Recarregue a pagina.'; return; }",
   "    if (r.status === 401) { saida.textContent = 'A sessao terminou. Entre outra vez.'; return; }",
   "    saida.textContent = 'Nao foi possivel gravar (' + (j.erro || r.status) + ').';",
@@ -276,7 +286,8 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
 
 /**
  * Um produto, com o formulário do preço (critério 2 do KAM-099; KAM-206) e, com a
- * `COM_STOCK_DO_DONO`, o da quantidade (KAM-390).
+ * `COM_STOCK_DO_DONO`, o da quantidade (KAM-390); com a `COM_CODIGO_DE_BARRAS`, o do código
+ * de barras (KAM-385).
  *
  * A quantidade é a que o COM guarda: inclui o reservado por encomendas por pagar, e
  * o pago já saiu dela. A frase ao lado do campo di-lo, porque o dono conta caixas
@@ -284,20 +295,33 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
  *
  * `ficha` e o guião dela vêm do `./ficha.ts`, vazios com a `COM_FICHA_DO_PRODUTO` desligada.
  */
-export function paginaDoProduto(nonce: string, o: Oferta, stockDoDono = false, ficha = "", guiaoDaFicha = ""): string {
+export function paginaDoProduto(nonce: string, o: Oferta, campos: CamposDoProduto = {}, ficha = "", guiaoDaFicha = ""): string {
+  const { stockDoDono = false, codigoDeBarras = false } = campos;
   // **Um preço com cêntimos não se pré-preenche.** O campo é em Kz inteiros
   // (critério 5), e pôr lá o valor arredondado fazia uma gravação qualquer
   // cortar os cêntimos sem o dono ver. Fica vazio, e o preço exacto está no
   // texto ao lado. Achado da revisão adversarial.
   const kzActual = o.precoMinor === null || o.precoMinor % 100n !== 0n ? "" : (o.precoMinor / 100n).toString();
-  const formulario = `<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}>
+  const formulario = `<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}${codigoDeBarras ? ` data-codigo="${escapar(o.codigoBarras ?? "")}"` : ""}>
 <p>${escapar(precoLegivel(o))} · ${stockLegivel(o)}</p>
 <label>Modo do preço <select name="preco_tipo">${opcoesDoModo(o.precoTipo)}</select></label>
-<label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}
+<label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}${codigoDeBarras ? campoDoCodigo(o) : ""}
 <button type="submit">Gravar</button> <span class="saida" role="status"></span></form>
 ${ficha}
 <p><a href="/painel/produtos">Voltar aos produtos</a></p>`;
   return moldura(nonce, o.nome, formulario, `<script nonce="${escapar(nonce)}">${GUIAO_DOS_PRODUTOS}\n${guiaoDaFicha}</script>`);
+}
+
+/** Os campos do produto que uma bandeira liga. */
+export interface CamposDoProduto {
+  readonly stockDoDono?: boolean;
+  readonly codigoDeBarras?: boolean;
+}
+
+function campoDoCodigo(o: Oferta): string {
+  return `
+<label>Código de barras <input name="codigo_barras" inputmode="numeric" maxlength="20" value="${escapar(o.codigoBarras ?? "")}"></label>
+<p>Os algarismos por baixo das barras. O cliente que os escrever encontra este produto. Se não tem, deixe vazio.</p>`;
 }
 
 function campoDoStock(o: Oferta): string {

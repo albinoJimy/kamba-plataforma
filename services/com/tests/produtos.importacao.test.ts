@@ -18,8 +18,10 @@ import { comRegisto, type Dependencias } from "../src/adapters/registo_proprio/i
 import {
   SQL_AJUSTAR_STOCK,
   SQL_AVANCAR_IMPORTACAO,
+  SQL_CODIGO_EM_USO,
   SQL_CONCLUIR_IMPORTACAO,
   SQL_DECLARAR_STOCK,
+  SQL_GRAVAR_CODIGO_DE_BARRAS,
   SQL_LINHAS_DA_IMPORTACAO,
   SQL_RECUSAR_LINHA_DA_IMPORTACAO,
   SQL_TRANCAR_IMPORTACAO,
@@ -56,6 +58,7 @@ interface Opcoes {
   readonly antes?: (sql: string, parametros: readonly unknown[]) => void;
   readonly publicavel?: boolean;
   readonly stockDoDono?: boolean;
+  readonly codigoDeBarras?: boolean;
 }
 
 function oferta(sku: string, extra: Linha = {}): Linha {
@@ -136,9 +139,13 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
       base.ofertas.set(String(v["sku"]), oferta(String(v["sku"]), { ...v, estado: "rascunho" }));
       return [{ sku: v["sku"], medusa_variant_id: null }];
     }
+    if (sql === SQL_CODIGO_EM_USO) {
+      return [...base.ofertas.values()].filter((o) => o["sku"] !== p[1] && o["codigo_barras"] === p[2]);
+    }
     const alvo = base.ofertas.get(String(p[1]));
     if (alvo === undefined || alvo["apagada"] === true) return [];
     if (sql === SQL_DECLARAR_STOCK) { alvo["stock_quantidade"] = String(p[2]); return [{ ...alvo }]; }
+    if (sql === SQL_GRAVAR_CODIGO_DE_BARRAS) { alvo["codigo_barras"] = p[2]; return [{ ...alvo }]; }
     if (sql === SQL_AJUSTAR_STOCK) { alvo["stock_modo"] = p[2]; alvo["stock_verificado_at"] = "2026-12-22T12:00:00.000Z"; return [{ ...alvo }]; }
     if (/SET estado = 'publicado'/.test(sql)) {
       if (!publicaveis.has(String(alvo["nome"]))) return [];
@@ -157,6 +164,7 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
   const deps: Dependencias = {
     anel: ["v1:x", null],
     stockDoDono: opcoes.stockDoDono ?? true,
+    codigoDeBarras: opcoes.codigoDeBarras ?? true,
     // Lançar desfaz: é o `ROLLBACK` do `comTenant`.
     // Uma de cada vez: a tranca da importação serializa-as na base verdadeira.
     async comTenant(_tenant, trabalho) {
@@ -174,6 +182,7 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
     },
   };
   const daImportacao: DependenciasDaImportacao = {
+    codigoDeBarras: opcoes.codigoDeBarras ?? true,
     abrir: (ctx, trabalho) => comRegisto(deps, ctx, trabalho),
     async publicavel(_ctx, _sku, nome) {
       nomesConferidos.push(nome);
@@ -568,4 +577,72 @@ test("KAM-390: com unidades livres, um indicativo continua a nao dizer o numero"
   const m = montar([oferta("A-1", { stock_quantidade: "3", stock_reservada: "2" })]);
   const r = await comRegisto(m.deps, CTX, (reg) => getOfferView(reg, "A-1", new Date("2026-12-22T12:00:00Z")));
   assert.equal((r as { valor: { stockQuantidade: bigint | null } }).valor.stockQuantidade, null);
+});
+
+// ------------------------------------------------ KAM-385: o codigo de barras
+
+const EAN = "4006381333931";
+const VERSAO = "2026-12-22T10:00:00.000001Z";
+
+test("KAM-385: a folha grava o codigo, audita-o, e a segunda vez nao muda nada", async () => {
+  const m = montar([oferta("A-1", { stock_quantidade: "5" })]);
+  const csv = `sku;codigo_barras\nA-1;${EAN}\n`;
+  await carregar(m, pedido(csv));
+  assert.deepEqual([(await acabada(m)).actualizadas, m.base.ofertas.get("A-1")!["codigo_barras"]], [1, EAN]);
+  assert.equal(m.base.auditorias.length, 1);
+  assert.deepEqual([m.base.auditorias[0]![3], String(m.base.auditorias[0]![7]).includes(EAN)], ["settings.update", true]);
+  await carregar(m, pedido(csv, { repetir: true }));
+  assert.equal((await acabada(m)).iguais, 1);
+  assert.equal(m.base.auditorias.length, 1);
+});
+
+test("KAM-385: o codigo de outro produto recusa a linha inteira, e uma celula vazia nao o tira", async () => {
+  const m = montar([oferta("A-1", { codigo_barras: EAN }), oferta("B-2", { stock_quantidade: "1" })]);
+  await carregar(m, pedido(`sku;codigo_barras;stock\nA-1;;4\nB-2;${EAN};9\n`));
+  const fim = await acabada(m);
+  assert.deepEqual(fim.recusadas, [{ numero: 3, sku: "B-2", motivo: "codigo_barras_de_outro_produto" }]);
+  assert.equal(m.base.ofertas.get("B-2")!["stock_quantidade"], "1");
+  assert.equal(m.base.ofertas.get("A-1")!["codigo_barras"], EAN);
+});
+
+async function noPainel(m: ReturnType<typeof montar>, sku: string, codigoBarras: string | null) {
+  return comRegisto(m.deps, CTX, (r) => alterarOferta(r, { sku, preco: null, codigoBarras, versao: VERSAO }));
+}
+
+test("KAM-385: o dono escreve e tira o codigo no painel, e o preco fica como esta", async () => {
+  const m = montar([oferta("A-1")]);
+  const escrito = await noPainel(m, "A-1", "4 006381 333931");
+  assert.ok(escrito.tipo === "ok");
+  assert.deepEqual([escrito.valor.codigoBarras, escrito.valor.precoMinor], [EAN, 100_000n]);
+  assert.deepEqual(m.base.eventos, [], "o indice nao guarda o codigo");
+  const tirado = await noPainel(m, "A-1", null);
+  assert.ok(tirado.tipo === "ok");
+  assert.equal(tirado.valor.codigoBarras, null);
+  assert.equal(m.base.auditorias.length, 2);
+  await noPainel(m, "A-1", null);
+  assert.equal(m.base.auditorias.length, 2, "tirar o que nao esta la nao e uma mudanca");
+});
+
+test("KAM-385: um codigo errado ou de outro produto recusa-se, e nada se grava", async () => {
+  const m = montar([oferta("A-1", { codigo_barras: EAN }), oferta("B-2")]);
+  for (const codigo of [EAN, "4006381333930", "abc"]) {
+    assert.deepEqual(await noPainel(m, "B-2", codigo), { tipo: "erro", erro: "VALIDATION_ERROR" }, codigo);
+  }
+  assert.equal(m.base.ofertas.get("B-2")!["codigo_barras"], undefined);
+  assert.equal(m.base.auditorias.length, 0);
+});
+
+test("KAM-385: com a bandeira desligada o codigo nao se grava, e a resposta traz o que la esta", async () => {
+  const m = montar([oferta("A-1")], { codigoDeBarras: false });
+  const r = await noPainel(m, "A-1", EAN);
+  assert.ok(r.tipo === "ok");
+  assert.equal(r.valor.codigoBarras, null);
+  assert.equal(m.base.auditorias.length, 0);
+});
+
+test("KAM-385: a vista que o Vendedor cita nao traz o codigo", async () => {
+  const m = montar([oferta("A-1", { codigo_barras: EAN })]);
+  const r = await comRegisto(m.deps, CTX, (reg) => getOfferView(reg, "A-1", new Date("2026-12-22T12:00:00Z")));
+  assert.ok(r.tipo === "ok");
+  assert.ok(!Object.values(r.valor).includes(EAN));
 });

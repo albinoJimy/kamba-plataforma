@@ -157,6 +157,11 @@ export interface OpcoesDoPainel {
    * Desligada por omissão. É a mesma do COM, e as duas ligam-se juntas.
    */
   readonly stockDoDono?: boolean | undefined;
+  /**
+   * A `COM_CODIGO_DE_BARRAS` (KAM-385): o campo do código de barras, e a coluna dele no CSV.
+   * Desligada por omissão. É a mesma do COM, e as duas ligam-se juntas.
+   */
+  readonly codigoDeBarras?: boolean | undefined;
   readonly relogio?: (() => Date) | undefined;
   readonly log?: Logger | undefined;
 }
@@ -237,6 +242,7 @@ export function contextoDoPainel(opcoes: OpcoesDoPainel) {
   const metricas = opcoes.metricas ?? new MetricasDoPainel();
   const maximoKz = opcoes.precoMaximoKz ?? PRECO_MAXIMO_KZ_POR_OMISSAO;
   const stockDoDono = opcoes.stockDoDono === true;
+  const codigoDeBarras = opcoes.codigoDeBarras === true;
   const { comercio, log } = opcoes;
 
   const falhou = (rota: RotaDoPainel, motivo: MotivoDeErro): void => {
@@ -282,5 +288,5 @@ export function contextoDoPainel(opcoes: OpcoesDoPainel) {
     };
   }
 
-  return { opcoes, comercio, log, relogio, idempotencia, metricas, maximoKz, stockDoDono, falhou, sessaoDe };
+  return { opcoes, comercio, log, relogio, idempotencia, metricas, maximoKz, stockDoDono, codigoDeBarras, falhou, sessaoDe };
 }

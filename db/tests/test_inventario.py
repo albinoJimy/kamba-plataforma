@@ -1356,6 +1356,7 @@ INVENTARIO = {
         ),
         "garantia": ("text", SIM, None, "nao — texto publico da loja, com a recusa da `descricao`"),
         "ficha_origem": ("text", SIM, None, "nao — `ingestao` ou `dono`, por `CHECK`"),
+        "codigo_barras": ("text", SIM, None, "nao — o codigo impresso no produto, por `CHECK`"),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "atualizado_at": (
             "timestamp with time zone",
@@ -4957,6 +4958,8 @@ class TestInventario(ComBase):
             # duas vezes — vale a ultima, e e o `ORDER BY criado_at DESC` da
             # consulta que o decide, nao um indice unico que recusava a
             # segunda cotacao.
+            # KAM-385 (0149): um codigo de barras por loja, sem os arquivados.
+            "offer_terms_codigo_barras_uq": True,
             "offer_terms_tenant_estado_idx": False,
             "price_quotes_vivas_idx": False,
             # KAM-123: os pedidos de orcamento **abertos**, parcial e nao
@@ -6161,6 +6164,7 @@ class TestInventario(ComBase):
                     # KAM-388 (0125): a ficha do produto.
                     "offer_terms_caracteristicas_ck",
                     "offer_terms_descricao_ck",
+                    "offer_terms_codigo_barras_ck",
                     "offer_terms_ficha_com_origem_ck",
                     "offer_terms_ficha_origem_ck",
                     "offer_terms_ficha_tamanho_ck",
