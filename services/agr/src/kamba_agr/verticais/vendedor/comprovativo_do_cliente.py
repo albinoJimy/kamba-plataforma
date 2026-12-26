@@ -74,10 +74,11 @@ TEXTOS_DO_COMPROVATIVO: Final = {
         "Recebi o comprovativo do pedido {numero} e deixei-o à vista da loja. Quem confirma o pagamento "
         "é a loja, na conta dela, e a resposta chega-lhe aqui."
     ),
+    # Pode nunca chegar a guardar-se, e ninguem o avisa depois: nao promete que esta feito.
     "adiado": (
-        "Recebi o comprovativo do pedido {numero}, que ainda está a ser guardado. Não precisa de "
-        "esperar nem de o enviar outra vez. Quem confirma o pagamento é a loja, na conta dela, e a "
-        "resposta chega-lhe aqui."
+        "O comprovativo do pedido {numero} ainda não ficou guardado, e continuo a tentar. Se ele não "
+        "chegar à loja, ela pode pedir-lhe que o envie outra vez. Quem confirma o pagamento é a loja, "
+        "na conta dela, e a resposta chega-lhe aqui."
     ),
     "cheio": (
         "A loja já tem vários comprovativos do pedido {numero}, e não juntei este. Quem confirma o "
