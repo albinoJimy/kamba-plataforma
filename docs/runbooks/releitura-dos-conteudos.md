@@ -32,7 +32,7 @@ k3s kubectl -n kamba-staging logs job/<o último> -c reanalise-do-screening
 | `releitura_classificador_em_baixo` | não respondeu para uma loja ou mais; com três seguidas a volta pára | [`RB-K03`](RB-K03-llm-em-baixo-ou-sem-budget.md) |
 | `releitura_com_textos_por_ler` | leu o resto, e sobram textos: os de lojas sem destino autorizado para o fornecedor, ou uma avaria que só apanha alguns | §3; para o destino, ver `agr_llm_destino_negado_total` |
 | `releitura_falhou` | a base, uma variável ou um defeito; as outras linhas leram-se na mesma | o erro está na mesma linha |
-| nenhum *job* | a tarefa está parada | em produção fica parada até o fundador a mandar ligar |
+| nenhum *job* | a tarefa está parada de propósito, e o `conteudos_por_ler` não conta | §5 |
 
 ## 2. O gasto
 
@@ -63,3 +63,14 @@ com os donos. Os outros textos ficam por decidir e voltam a tentar-se.
 ## 4. Ninguém está a medir
 
 Com o `conteudos_por_medir`, o `onboarding-lote` está em baixo ou não consegue ler a base: o registo dele diz qual, com `outcome` da leitura falhada.
+
+## 5. Ligar a tarefa
+
+Está **parada em `staging` e em produção**: gasta com o classificador de 15 em 15 minutos, e isso é ordem do fundador. Enquanto está parada, o que as regras
+de uma política nova proíbem também não sai sozinho.
+
+1. Tirar o ambiente de `RELEITURA_PARADA_EM`, em `tools/k3s_staging/ambiente.py`. É a única linha a mudar.
+2. Gerar os manifestos: `python -m k3s_staging --root .. gerar`. A tarefa perde o `suspend`, e o `onboarding-lote` passa a dizer ao alerta que ela corre.
+3. Instalar, e em `staging` medir: `python -m k3s_staging --root .. releitura`.
+
+Se houver conteúdo por ler há mais de 12 horas quando se liga, o `conteudos_por_ler` dispara meia hora depois e cala-se quando a tarefa acabar.

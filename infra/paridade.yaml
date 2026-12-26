@@ -666,8 +666,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-499: o manifesto de produção descreve-o parado. Falta a ordem do fundador, e é obrigatório antes de ligar a
-      ficha do produto lá.
+      KAM-499: parado nos dois ambientes (RELEITURA_PARADA_EM), à espera da ordem do fundador sobre o custo do
+      classificador. É obrigatório antes de ligar a ficha do produto em produção.
     credor: KAM-499
   - eixo: rota
     nomes:

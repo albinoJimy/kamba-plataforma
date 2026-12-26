@@ -17,7 +17,7 @@ from pathlib import Path
 
 from compose_prod import segredos
 from k3s_staging import fonte, gerar, jobs, lint, valores
-from k3s_staging.ambiente import AMBIENTES, PROD, STAGING
+from k3s_staging.ambiente import AMBIENTES, PROD, RELEITURA_PARADA_EM, STAGING, _medida
 from kamba_yaml import load_file
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -148,8 +148,20 @@ class TestJobs(unittest.TestCase):
     def test_so_a_purga_os_lembretes_os_indicadores_e_a_releitura_ficam_parados(self):
         """Uma apaga por prazos em proposta, outra fala com clientes (KAM-438) e a ultima serve uma pagina
         desligada (KAM-412): ligar e decisao do fundador."""
-        self.assertEqual({n for n, o in cron().items() if o["spec"].get("suspend")}, {"retencao-e-purga", "lembretes", "indicadores", "reanalise-do-screening"})
-        self.assertFalse([n for n, o in cron(lint.ler(RAIZ)).items() if "suspend" in o["spec"]])
+        parados = lambda objectos: {n for n, o in cron(objectos).items() if o["spec"].get("suspend")}
+        releitura = lambda onde: {"reanalise-do-screening"} if onde in RELEITURA_PARADA_EM else set()
+        self.assertEqual(parados(OBJECTOS), {"retencao-e-purga", "lembretes", "indicadores"} | releitura("prod"))
+        self.assertEqual(parados(lint.ler(RAIZ)), releitura("staging"))
+
+    def test_o_alerta_da_releitura_so_conta_onde_a_tarefa_corre(self):
+        """KAM-499: ligar a tarefa e uma linha, e quem mede tem de o saber pela mesma."""
+        for onde, objectos in (("prod", OBJECTOS), ("staging", lint.ler(RAIZ))):
+            with self.subTest(onde):
+                parada = cron(objectos)["reanalise-do-screening"]["spec"].get("suspend", False)
+                env = {e["name"]: e.get("value") for e in contentor("onboarding-lote", objectos)["env"]}
+                self.assertEqual(env["KAMBA_RELEITURA_DOS_CONTEUDOS"], "desligada" if parada else "ligada")
+        # Um ambiente fora da lista: o que o manifesto passa a dizer quando se liga.
+        self.assertEqual(_medida("ligado"), {("onboarding-lote", "KAMBA_RELEITURA_DOS_CONTEUDOS"): ("desligada", "ligada")})
 
 
 class TestSegredos(unittest.TestCase):

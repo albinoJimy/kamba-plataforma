@@ -502,6 +502,13 @@ metricas:
       - onboarding-lote
     ajuda: Textos de que a releitura desistiu nas ultimas 24 horas.
     etiquetas: []
+  - nome: screening_releitura_ligada
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/releitura.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se a tarefa que rele os conteudos corre neste ambiente.
+    etiquetas: []
 
   # ------------------------------------- confianca gradual (KAM-203)
   #

@@ -582,6 +582,7 @@ items:
       annotations:
         kamba/imagem: "services/com/Dockerfile"
     spec:
+      suspend: true
       schedule: "7-59/15 * * * *"
       timeZone: "Etc/UTC"
       concurrencyPolicy: "Forbid"

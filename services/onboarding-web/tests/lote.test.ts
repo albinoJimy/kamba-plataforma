@@ -1159,9 +1159,10 @@ test("KAM-499: o /metrics serve a espera, o gasto e os ilegíveis da releitura, 
   const log = { error: () => undefined };
   const lote = { query: async (_: string, v?: readonly unknown[]) => (pedidas.push(v), { rows: [{ valor: pedidas.length }] }) };
   for (const m of RELEITURA) await m.ler(lote as never, log);
-  assert.deepEqual(pedidas, [[politicaCorrente().versao], [], []]);
+  assert.deepEqual(pedidas, [[politicaCorrente().versao], [], [], [0]]);
   const corpo = await (await criarApp().request("/metrics")).text();
   assert.match(corpo, /^screening_por_ler_age_seconds 1$/m);
   assert.match(corpo, /^screening_gasto_usd 2$/m);
   assert.match(corpo, /^screening_ilegiveis 3$/m);
+  assert.match(corpo, /^screening_releitura_ligada 4$/m);
 });

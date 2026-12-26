@@ -833,6 +833,8 @@ tests:
     input_series:
       - series: 'screening_por_ler_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
         values: '43140+60x40 0x30'
+      - series: 'screening_releitura_ligada{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x90'
     alert_rule_test:
       - eval_time: 31m
         alertname: conteudos_por_ler
@@ -848,6 +850,31 @@ tests:
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
       - eval_time: 58m
         alertname: conteudos_por_ler
+        exp_alerts: []
+
+  - interval: 1m
+    name: "a releitura parada de proposito: com conteudo por ler ha um mes, nenhuma das quatro dispara"
+    input_series:
+      - series: 'screening_por_ler_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '2592000+60x120'
+      - series: 'screening_releitura_ligada{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x120'
+      - series: 'screening_gasto_usd{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0.02x120'
+      - series: 'screening_ilegiveis{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x120'
+    alert_rule_test:
+      - eval_time: 110m
+        alertname: conteudos_por_ler
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: conteudos_por_medir
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: screening_gasto_alto
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: conteudo_ilegivel
         exp_alerts: []
 
   - interval: 1m
@@ -895,8 +922,10 @@ tests:
         exp_alerts: []
 
   - interval: 1m
-    name: "conteudos_por_medir: falta uma das tres series, TEM de disparar"
+    name: "conteudos_por_medir: falta uma das series, TEM de disparar"
     input_series:
+      - series: 'screening_releitura_ligada{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x60'
       - series: 'screening_por_ler_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
         values: '0x60'
       - series: 'screening_ilegiveis{job="onboarding-lote",instance="onboarding-lote:3014"}'

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import aplicar, conversa, jornada, valores
+from . import ambiente, aplicar, conversa, jornada, valores
 
 MEDICAO = r'''
 # Uma volta de quinze em quinze minutos, os dez que ela pode durar, e o Pod a nascer.
@@ -97,6 +97,8 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     """No no pelo `ssh`, como o G2 (`jornada.comando`)."""
     aplicar.exigir_staging(opcoes.ambiente, {})
+    if "staging" in ambiente.RELEITURA_PARADA_EM:
+        raise aplicar.Recusado("releitura: a tarefa esta parada em staging (RELEITURA_PARADA_EM), e a medicao esperava em vao")
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
     return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=jornada.TEMPO_DO_GUIAO + 1900)

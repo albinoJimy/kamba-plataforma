@@ -7,7 +7,7 @@ import time
 import unittest
 from unittest import mock
 
-from k3s_staging import aplicar, conversa, jornada, releitura
+from k3s_staging import ambiente, aplicar, conversa, jornada, releitura
 
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 
@@ -28,6 +28,11 @@ class TestGuiao(unittest.TestCase):
     def test_so_staging(self) -> None:
         with self.assertRaises(aplicar.Recusado):
             releitura.comando(mock.Mock(), mock.Mock(ambiente="prod", ssh="x", chave="y"), transporte=["nada"])
+
+    def test_com_a_tarefa_parada_recusa_em_vez_de_esperar_25_minutos(self) -> None:
+        with mock.patch.object(ambiente, "RELEITURA_PARADA_EM", ("staging",)):
+            with self.assertRaisesRegex(aplicar.Recusado, "parada"):
+                releitura.comando(mock.Mock(), mock.Mock(ambiente="staging", ssh="x", chave="y"), transporte=["nada"])
 
 
 class Falhou(Exception):

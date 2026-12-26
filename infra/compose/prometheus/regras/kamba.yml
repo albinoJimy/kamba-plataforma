@@ -474,11 +474,12 @@ groups:
 
       # ---------------------------------- reler os conteudos quando a politica muda (KAM-499)
       #
-      # As tres leem-se da base, e por isso tambem veem a tarefa parada. As horas sao *proposta*: uma
+      # As series leem-se da base, e por isso tambem veem a tarefa avariada. **Parada de proposito**
+      # (`RELEITURA_PARADA_EM`), a espera e o esperado e nao da alerta. As horas sao *proposta*: uma
       # releitura com muitas lojas leva horas, e nao e avaria (KAM-499, «Quanto demora»). O
       # `for` cala o arranque de uma politica nova, que a primeira volta resolve em minutos.
       - alert: conteudos_por_ler
-        expr: 'max(screening_por_ler_age_seconds) > 43200'
+        expr: 'max(screening_por_ler_age_seconds) > 43200 and max(screening_releitura_ligada) == 1'
         for: 30m
         keep_firing_for: 10m
         labels:
@@ -511,9 +512,9 @@ groups:
           resumo: O classificador nunca conseguiu ler um texto de um produto, e a releitura desistiu dele.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
 
-      # As tres series faltam quando a leitura falha ou o `onboarding-lote` esta em baixo.
+      # As series faltam quando a leitura falha ou o `onboarding-lote` esta em baixo.
       - alert: conteudos_por_medir
-        expr: 'absent(screening_por_ler_age_seconds) or absent(screening_gasto_usd) or absent(screening_ilegiveis)'
+        expr: 'absent(screening_por_ler_age_seconds) or absent(screening_gasto_usd) or absent(screening_ilegiveis) or absent(screening_releitura_ligada)'
         for: 15m
         labels:
           severity: P2

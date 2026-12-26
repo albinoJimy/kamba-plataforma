@@ -6,6 +6,7 @@
  * screening_por_ler_age_seconds   gauge   há quanto tempo espera o conteúdo mais antigo; 0 sem nenhum
  * screening_gasto_usd             gauge   o que o classificador custou em 30 dias, de tudo o que lê
  * screening_ilegiveis             gauge   os textos de que a releitura desistiu em 24 horas
+ * screening_releitura_ligada      gauge   1 se a tarefa corre neste ambiente; sem ela, esperar é o esperado
  * ```
  *
  * Sem etiquetas: qual é a loja lê-se na `screening_decision` (`OBS-I`).
@@ -35,5 +36,10 @@ export const RELEITURA: readonly MetricaDaEspera[] = [
   new MetricaDaEspera(
     "screening_ilegiveis", "Textos de que a releitura desistiu nas ultimas 24 horas.",
     SQL_ILEGIVEIS, "ilegiveis_por_ler",
+  ),
+  // Pela base, como as outras: faltam todas juntas, e o `conteudos_por_medir` vê-o.
+  new MetricaDaEspera(
+    "screening_releitura_ligada", "1 se a tarefa que rele os conteudos corre neste ambiente.",
+    "SELECT $1::float8 AS valor", "releitura_por_medir", [process.env["KAMBA_RELEITURA_DOS_CONTEUDOS"] === "ligada" ? 1 : 0],
   ),
 ];
