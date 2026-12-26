@@ -9,6 +9,7 @@
 import type { Actor, Resposta } from "./comercio.ts";
 import type { Guardada } from "./idempotencia.ts";
 import { escapar } from "./pagina.ts";
+import { guiaoDaSeccao } from "./seccao.ts";
 
 export interface Caracteristica {
   readonly nome: string;
@@ -108,34 +109,6 @@ ${escapar(linhas)}</textarea></label>
 <button type="submit">Gravar detalhes</button> <span class="saida" role="status"></span></form>`;
 }
 
-/**
- * O guião da secção. **Literal**, pela razão do `GUIAO_DOS_PRODUTOS`. A chave é uma por
- * conteúdo, como no `guiaoDaLista`. Recarrega no fim: a versão é a do produto, e o
- * formulário do preço também a leva.
- */
-export const GUIAO_DA_FICHA = [
-  "document.querySelectorAll('form.ficha').forEach(function (f) {",
-  "  var saida = f.querySelector('.saida');",
-  "  var botao = f.querySelector('button[type=submit]');",
-  "  var ultimo = '', chave = '';",
-  "  f.addEventListener('submit', async function (ev) {",
-  "    ev.preventDefault();",
-  "    var e = f.elements;",
-  "    var corpo = JSON.stringify({ versao: f.dataset.versao, descricao: e.descricao.value,",
-  "      caracteristicas: e.caracteristicas.value, garantia: e.garantia.value });",
-  "    if (corpo !== ultimo) { ultimo = corpo; chave = crypto.randomUUID(); }",
-  "    botao.disabled = true;",
-  "    saida.textContent = 'A gravar...';",
-  "    try {",
-  "      var r = await fetch('/painel/produtos/' + encodeURIComponent(f.dataset.sku) + '/ficha', {",
-  "        method: 'POST', credentials: 'same-origin',",
-  "        headers: { 'content-type': 'application/json', 'idempotency-key': chave }, body: corpo });",
-  "      if (r.ok) { window.location.reload(); return; }",
-  "      var j = await r.json().catch(function () { return {}; });",
-  "      saida.textContent = j.texto || 'Não foi possível gravar.';",
-  "    } catch (x) {",
-  "      saida.textContent = 'Sem ligação. Tente outra vez.';",
-  "    } finally { botao.disabled = false; }",
-  "  });",
-  "});",
-].join("\n");
+export const GUIAO_DA_FICHA = guiaoDaSeccao("ficha", [
+  "descricao: e.descricao.value, caracteristicas: e.caracteristicas.value, garantia: e.garantia.value",
+]);
