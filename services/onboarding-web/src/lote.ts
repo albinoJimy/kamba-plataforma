@@ -71,6 +71,7 @@ import {
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
@@ -241,6 +242,16 @@ async function principal(): Promise<void> {
     const pararRetidos = setInterval(lerAEspera, config.intervaloMs);
     pararRetidos.unref();
     lerAEspera();
+    // KAM-499: os conteúdos por ler na política corrente. Uma leitura de cada vez: percorre o catálogo.
+    let releituraEmCurso: Promise<void> | null = null;
+    const lerAReleitura = (): void => {
+      releituraEmCurso ??= (async () => {
+        for (const metrica of RELEITURA) await metrica.ler(lote, log);
+      })().finally(() => (releituraEmCurso = null));
+    };
+    const pararReleitura = setInterval(lerAReleitura, INTERVALO_DA_RELEITURA_MS);
+    pararReleitura.unref();
+    lerAReleitura();
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela

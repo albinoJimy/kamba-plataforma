@@ -224,6 +224,7 @@ import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
+import { RELEITURA } from "./releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
@@ -1352,6 +1353,8 @@ export function criarApp(
         RETIDOS.exposicao() +
         // KAM-495: e a suspensão de confirmações mais antiga.
         SUSPENSAS.exposicao() +
+        // KAM-499: o que a releitura dos conteúdos deixou por fazer.
+        RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
         METRICAS_DA_GUARDA.exposicao(),
       200,

@@ -126,6 +126,19 @@ class TestFiltros(ComFicha):
         self.produto("pc-3", "Portátil Asus", 500_000, "Uso: Jogos", descricao="Computador com placa gráfica.")
         self.assertEqual(self.skus("computador para escritório"), (["pc-1", "pc-2"], ()))
 
+    def test_uma_ficha_recusada_deixa_de_responder_e_o_produto_continua_pelo_nome(self) -> None:
+        """KAM-479: o evento da re-analise volta a escrever o documento, ja sem a ficha."""
+        self.produto("pc", "Portátil HP 15", 300_000, "Uso: Escritório", descricao="Computador para estudo.")
+        self.assertEqual(self.skus("computador para escritório"), (["pc"], ()))
+        for recusada, esperado in (("now()", []), ("NULL", ["pc"])):
+            self.semente.execute(
+                f"UPDATE platform.offer_terms SET ficha_recusada_at = {recusada} WHERE tenant_id = %s", (self.loja,))
+            consumidor.consumir_evento(
+                self.bd, _envelope(self.loja, "catalog.product_changed", {"sku": "pc", "estado": "publicado"}),
+                com_ficha=True)
+            self.assertEqual(self.skus("computador para escritório")[0], esperado)
+            self.assertEqual(self.skus("portátil"), (["pc"], ()))
+
     def test_a_categoria_pede_se_inteira_e_a_antiga_sem_categoria_nao_impede(self) -> None:
         self.produto("camisa", "Camisa branca", 5_000, categoria="moda")
         self.produto("saia", "Saia comprida", 6_000, categoria="moda")

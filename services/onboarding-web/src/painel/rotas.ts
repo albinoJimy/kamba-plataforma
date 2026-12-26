@@ -22,6 +22,9 @@
  *                                   404 com a flag desligada
  *     POST  /painel/pontos          grava um ponto — ver `./pontos.ts`
  *     POST  /painel/pontos/dias     marca dias em que fecha ou muda de horas (KAM-474)
+ *     GET   /painel/pontos-de-stock os sítios onde a loja tem stock (KAM-391);
+ *     POST  /painel/pontos-de-stock grava um — ver `./stock_por_ponto.ts`
+ *     POST  /painel/produtos/:id/stock  quanto há de um produto em cada um (KAM-391)
  *     GET   /painel/devolucoes      o dinheiro a devolver e as entradas do extracto do
  *                                   banco (KAM-404); 404 com a flag desligada. O
  *                                   modelo e as gravações: ver `./devolucoes.ts`
@@ -56,6 +59,7 @@ import { rotasDosIndicadores } from "./indicadores.ts";
 import type { RotaDoPainel } from "./metricas.ts";
 import { rotasDoPagamento } from "./pagamento.ts";
 import { rotasDosPontos } from "./pontos.ts";
+import { rotasDosPontosDeStock } from "./stock_por_ponto.ts";
 import { rotasDaPreparacao } from "./preparacao.ts";
 import { actor, contextoDoPainel, type OpcoesDoPainel } from "./rotas_comum.ts";
 import { rotasDaConta } from "./rotas_conta.ts";
@@ -120,6 +124,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDaImportacao(app, { ...partilhadas, ligada: stockDoDono, codigoDeBarras, comercio });
   rotasDasZonas(app, { ...partilhadas, zonas: opcoes.zonas, idempotencia });
   rotasDosPontos(app, { ...partilhadas, pontos: opcoes.pontos, idempotencia, relogio });
+  rotasDosPontosDeStock(app, { ...partilhadas, stockPorPonto: opcoes.stockPorPonto, idempotencia });
   rotasDasDevolucoes(app, { ...partilhadas, devolucoes: opcoes.devolucoes, idempotencia });
   rotasDaPreparacao(app, { ...partilhadas, preparacao: opcoes.preparacao, idempotencia });
 

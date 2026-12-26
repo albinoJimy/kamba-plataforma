@@ -78,6 +78,7 @@ export const TEXTOS_DA_LINHA: Readonly<Record<string, string>> = {
   variacao_por_confirmar: "O preço muda mais de 50%. Se está certo, marque «Aceitar preços que mudam mais de 50%» e carregue outra vez.",
   abaixo_do_reservado: "A quantidade é menor do que a que já está reservada em encomendas.",
   codigo_barras_de_outro_produto: "Outro produto da loja já tem este código de barras. Tire-o de lá na página desse produto e ponha-o aqui.",
+  stock_repartido: "Este produto tem o stock repartido por pontos. Mude a quantidade na página dele, ou volte lá a um só total.",
   mudou_entretanto: "A importação parou e foi retomada mais tarde, e este produto mudou entretanto. Confirme os valores e carregue só esta linha.",
   recusada_pela_base: "Não foi possível gravar este produto. Se repetir e continuar, fale com a equipa KAMBÁ.",
 };

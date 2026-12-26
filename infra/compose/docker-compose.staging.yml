@@ -1084,6 +1084,9 @@ services:
       # KAM-397: os pontos de levantamento. A mesma flag no `onboarding-web`. A do agr
       # e a `KAMBA_PONTOS_DE_LEVANTAMENTO`, e pede um ponto em cada loja activa.
       COM_PONTOS_DE_LEVANTAMENTO: "1"
+      # KAM-391: os pontos de stock e o stock por ponto. A mesma flag no `onboarding-web`, e pede a
+      # `COM_STOCK_DO_DONO`. So abre as paginas do dono: quem reserva por ponto sao os dados.
+      COM_PONTOS_DE_STOCK: "1"
       # KAM-404: as devolucoes e o extracto do banco. A mesma flag no `onboarding-web`, e
       # pede o `com-reembolsos` a correr: sem ele um caso nao abre nem fecha.
       COM_REEMBOLSOS_DO_DONO: "1"
@@ -1334,6 +1337,8 @@ services:
       COM_ZONAS_DE_ENTREGA: "1"
       # KAM-397: a pagina dos pontos de levantamento; a mesma flag do `com`.
       COM_PONTOS_DE_LEVANTAMENTO: "1"
+      # KAM-391: a pagina dos pontos de stock; a mesma flag do `com`.
+      COM_PONTOS_DE_STOCK: "1"
       # KAM-404: a pagina das devolucoes; a mesma flag do `com`.
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
@@ -1474,6 +1479,9 @@ services:
       NODE_USE_ENV_PROXY: "1"
       KAMBA_AMBIENTE: staging
       LOTE_PORT: "3014"
+      # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
+      # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
+      KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
       # KAM-353, decisao D1 do fundador (2026-12-15): a pausa do assistente volta a `bot` 24 h
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).

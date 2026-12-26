@@ -2,7 +2,7 @@
  * O que os ficheiros de rotas da API interna partilham (KAM-431).
  *
  * Cada assunto tem o seu ficheiro — `carrinhos.ts`, `catalogo.ts`, `clientes.ts`, `devolucoes.ts`, `dia.ts`, `encomendas.ts`,
- * `entregas.ts`, `indicadores.ts`, `levantamento.ts`, `loja.ts`, `preparacao.ts` e `screening.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
+ * `entregas.ts`, `indicadores.ts`, `levantamento.ts`, `loja.ts`, `preparacao.ts`, `screening.ts` e `stock.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
  * autenticado e o corpo já lido, e devolve um **resultado**, nunca uma
  * `Response`. A credencial, o `tenant_id`, o tecto do corpo e a tradução do
  * código para o estado HTTP ficam no `interna.ts`, uma vez para todas.
@@ -26,6 +26,7 @@ import type { OperacoesDaSaida } from "../saida/index.ts";
 import type { OperacoesDoDia } from "../dia/index.ts";
 import type { OperacoesDosIndicadores } from "../indicadores/index.ts";
 import type { OperacoesDasMoradas, RecusaDaMorada } from "../moradas/index.ts";
+import type { OperacoesDoStockPorPonto } from "../stock/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 
 /** O que a API interna precisa que lhe dêem. */
@@ -66,6 +67,8 @@ export interface DependenciasDaApi {
   readonly moradas?: OperacoesDasMoradas | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e as duas rotas dão 501. */
   readonly fichas?: OperacoesDaFicha | undefined;
+  /** KAM-391: o stock por ponto da loja. Ausente com a flag desligada, e as três rotas dão 501. */
+  readonly stock?: OperacoesDoStockPorPonto | undefined;
   readonly log?: Logger;
 }
 

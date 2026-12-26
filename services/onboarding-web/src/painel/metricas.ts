@@ -75,6 +75,10 @@ export const ROTAS_DO_PAINEL = [
   "pontos",
   "ponto_gravar",
   "ponto_dias",
+  // KAM-391: a página dos pontos de stock, a gravação de um, e a de um artigo repartido por eles.
+  "pontos_de_stock",
+  "ponto_de_stock_gravar",
+  "stock_gravar",
   // KAM-404: a página das devoluções, o modelo do extracto, uma acção e o ficheiro.
   "devolucoes",
   "devolucoes_modelo",

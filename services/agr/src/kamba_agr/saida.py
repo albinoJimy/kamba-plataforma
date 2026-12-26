@@ -468,9 +468,9 @@ def titulo_do_botao(identificador: str) -> str:
     if re.fullmatch(rf"{PREFIXO_DA_FORMA}[^:]+", identificador):
         return TITULO_DA_FORMA
     if identificador.startswith(PREFIXO_DA_CATEGORIA):
-        categoria = identificador[len(PREFIXO_DA_CATEGORIA) :]
-        if categoria in TITULO_DA_CATEGORIA:
-            return TITULO_DA_CATEGORIA[categoria]
+        titulo = TITULO_DA_CATEGORIA.get(identificador[len(PREFIXO_DA_CATEGORIA) :])
+        if titulo is not None:
+            return titulo
     if identificador.startswith(PREFIXO_DA_FALTA):
         saida = identificador[len(PREFIXO_DA_FALTA) :].partition(":")[0]
         if saida in TITULO_DA_SAIDA:

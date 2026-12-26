@@ -182,7 +182,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: alternativas da mesma categoria, atras da flag `KAMBA_AJUDA_NA_PESQUISA` (KAM-387). O toque
 #: `cat:{categoria}` toma a 11. O que se oferece vai no `draft["ajuda"]`, que e so do turno. Um
 #: *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta novos.
-VERSAO_DO_GRAFO: Final = "1.25.0"
+#: **1.25.1:** o aviso `PONTO_SEM_STOCK`, quando o ponto de levantamento nao tem o carrinho inteiro
+#: (KAM-391); *patch*, sem campo do estado, no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.25.1"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -423,16 +425,20 @@ AVISOS_DOS_DADOS: Final = (DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS)
 #:
 #: * `PONTO_POR_ESCOLHER` — a loja tem mais do que um;
 #: * `PONTO_INDISPONIVEL` — o escolhido foi desligado entretanto: mostram-se os de agora;
+#: * `PONTO_SEM_STOCK` — nesse, ou em nenhum, ha o carrinho inteiro (KAM-391): escolhe-se outro
+#:   dos que o tem, ou muda-se o carrinho;
 #: * `LOJA_SEM_PONTOS` — nao ha nenhum: vai a um colega;
 #: * `PONTO_POR_LER` — a leitura passou o prazo. **Nao e um `UPSTREAM_*`**, pela razao do
 #:   `CARRINHO_POR_ACTUALIZAR`.
 PONTO_POR_ESCOLHER: Final = "PONTO_POR_ESCOLHER"
 PONTO_INDISPONIVEL: Final = "PONTO_INDISPONIVEL"
+PONTO_SEM_STOCK: Final = "PONTO_SEM_STOCK"
 LOJA_SEM_PONTOS: Final = "LOJA_SEM_PONTOS"
 PONTO_POR_LER: Final = "PONTO_POR_LER"
 AVISOS_DO_LEVANTAMENTO: Final = (
     PONTO_POR_ESCOLHER,
     PONTO_INDISPONIVEL,
+    PONTO_SEM_STOCK,
     LOJA_SEM_PONTOS,
     PONTO_POR_LER,
 )
@@ -440,7 +446,7 @@ AVISOS_DO_LEVANTAMENTO: Final = (
 #: Os da revisao do pedido (KAM-398), so com a flag dela:
 #:
 #: * `ALTERAR_O_PEDIDO` — a resposta ao botao «Alterar»;
-#: * `PONTO_UNICO` — pediu outro ponto de levantamento, e a loja so tem um;
+#: * `PONTO_UNICO` — pediu outro ponto de levantamento, e o pedido so se levanta neste;
 #: * `PEDIDO_REFEITO` — o pedido que expirou voltou como carrinho, revalidado;
 #: * `ARTIGO_FORA_DO_PEDIDO` — voltou sem um artigo que ja nao se pode nomear;
 #: * `PEDIDO_JA_REFEITO` — o mesmo toque, depois de confirmado o que ele trouxe;

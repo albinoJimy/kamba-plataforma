@@ -246,6 +246,11 @@ export const SQL_CODIGO_EM_USO = `
      AND deleted_at IS NULL AND estado <> 'arquivado'
 `;
 
+/** O artigo está repartido por pontos de stock (KAM-391)? O total dele só muda com os pontos. */
+export const SQL_ARTIGO_REPARTIDO = `
+  SELECT 1 FROM platform.stock_levels WHERE tenant_id = $1 AND sku = $2 LIMIT 1
+`;
+
 // ------------------------------------------------- KAM-099: o painel do dono
 
 /*
@@ -275,6 +280,7 @@ export const SQL_CODIGO_EM_USO = `
 export const SQL_LISTAR_OFERTAS = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
+         ficha_recusada_at IS NOT NULL AS ficha_por_corrigir,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND deleted_at IS NULL AND estado <> 'arquivado'

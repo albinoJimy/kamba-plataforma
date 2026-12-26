@@ -38,7 +38,7 @@ import {
 } from "../src/orders/sem_referencia.ts";
 import type { Encomendas } from "../src/orders/transition.ts";
 import { repoBase } from "../src/repo-base/index.ts";
-import { SQL_DEVOLVER_STOCK, SQL_LIBERTAR } from "../src/reservations/consultas.ts";
+import { SQL_DEVOLVER_STOCK, SQL_LIBERTAR, SQL_TRANCAR_PARA_LIBERTAR } from "../src/reservations/consultas.ts";
 
 const AGORA = new Date("2026-12-03T10:15:00.000Z");
 const TENANT = "11111111-1111-4111-8111-111111111111";
@@ -102,6 +102,7 @@ function encomendas(inicial: Inicial = {}) {
         emitidos.push(valores);
         return { rows: [{ event_id: "e" }], rowCount: 1 };
       }
+      if (sql === SQL_TRANCAR_PARA_LIBERTAR) return { rows: [], rowCount: 0 };
       if (sql === SQL_LIBERTAR) {
         const mudadas = reservas.filter((r) => r.estado === "ativa");
         for (const r of mudadas) {

@@ -774,11 +774,10 @@ async function revalidar(
   // KAM-395. Para onde vai?
   if (!(await moradaServe(e, pedido.rascunho, pedido.moradaId, m.moradaDeEntrega === true))) return SEM_MORADA;
   // KAM-397. O ponto que o cliente escolheu ainda serve?
-  const { levantamentoPontoId } = pedido.rascunho;
-  if (levantamentoPontoId !== undefined) {
+  if (pedido.rascunho.levantamentoPontoId !== undefined) {
     // Desligada depois do resumo: com o motivo, quem chama propõe outra vez, já sem o ponto.
     if (m.pontosDeLevantamento !== true) return recusaDoLevantamento({ motivo: "ponto_indisponivel", pontos: [] });
-    const ponto = await pontoDoRascunho(e, levantamentoPontoId, agora);
+    const ponto = await pontoDoRascunho(e, pedido.rascunho, agora);
     if (semPonto(ponto)) return recusaDoLevantamento(ponto);
   }
   if (pedido.meioPagamento !== undefined) {
@@ -1112,7 +1111,7 @@ export async function concluirIntencao(
   // **KAM-397: o ponto também**, e é esta leitura que dá o horário que a confirmação mostra.
   let levantamento: PontoEscolhido | null = null;
   if (rascunho.levantamentoPontoId !== undefined) {
-    const ponto = await pontoDoRascunho(e, rascunho.levantamentoPontoId, agora);
+    const ponto = await pontoDoRascunho(e, rascunho, agora);
     if (semPonto(ponto)) return await desistir(e, chaveActual, recusaDoLevantamento(ponto), porPagar);
     levantamento = ponto;
   }

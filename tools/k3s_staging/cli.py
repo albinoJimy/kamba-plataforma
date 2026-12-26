@@ -17,8 +17,8 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
-    saida_e_entrega, segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
+    lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli, revisao,
+    saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, textos_da_compra, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -69,6 +69,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(p)
     p = comandos.add_parser("pontos-na-conversa", help="o ponto na conversa do cliente em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
+    p = comandos.add_parser("stock-por-ponto", help="o stock por loja ou armazem na conversa em staging, no no: medicao, nao gate (KAM-391)")
+    jornada.argumentos(p)
     d = comandos.add_parser("dias-marcados", help="um dia que a loja fecha, na conversa em staging, no no: medicao, nao gate (KAM-474)")
     jornada.argumentos(d)
     f = comandos.add_parser("ficha", help="os botoes do artigo e a ficha dele em staging, no no: medicao, nao gate (KAM-388)")
@@ -109,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     expirados_juntos.argumentos(e)
     e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
     jornada.argumentos(e)
+    r = comandos.add_parser("releitura", help="a tarefa que rele os conteudos, com o classificador verdadeiro, em staging, no no: medicao, nao gate (KAM-499)")
+    jornada.argumentos(r)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
     jornada.argumentos(w)
     w = comandos.add_parser("avisos-ao-dono", help="a encomenda nova dita ao dono em staging, no no: medicao, nao gate (KAM-434)")
@@ -176,6 +180,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return levantamento.comando(raiz, opcoes)
         if opcoes.comando == "pontos-na-conversa":
             return pontos_na_conversa.comando(raiz, opcoes)
+        if opcoes.comando == "stock-por-ponto":
+            return stock_por_ponto.comando(raiz, opcoes)
         if opcoes.comando == "ficha":
             return ficha.comando(raiz, opcoes)
         if opcoes.comando == "menu":
@@ -216,6 +222,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_guardados.comando(raiz, opcoes)
         if opcoes.comando == "expirados-juntos":
             return expirados_juntos.comando(raiz, opcoes)
+        if opcoes.comando == "releitura":
+            return releitura.comando(raiz, opcoes)
         if opcoes.comando == "fichas-juntas":
             return fichas_juntas.comando(raiz, opcoes)
         if opcoes.comando == "estado-da-venda":

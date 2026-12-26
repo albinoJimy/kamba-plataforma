@@ -373,6 +373,8 @@ export interface OfertaDoPainel {
   readonly estado: EstadoDaOferta;
   /** O `atualizado_at` com microssegundos: a versão optimista. */
   readonly versao: string;
+  /** Só na lista: uma política nova recusou a ficha (KAM-479). */
+  readonly fichaPorCorrigir?: true;
 }
 
 /** A lista do painel. `truncada` quando havia mais do que `LIMITE_DO_PAINEL`. */

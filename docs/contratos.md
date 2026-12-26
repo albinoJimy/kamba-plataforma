@@ -145,9 +145,8 @@ acima; a base emite a `v1`.
 hexadecimal, e dita.** A guarda de telefone do `evt_emitir`
 (`\+?244 ?9[0-9]{8}`) casa um UUID cujo último bloco seja `2449` seguido de oito
 dígitos — uma vez em cerca de três milhões por UUID. Aqui há três, e como o
-evento sai na transacção do pagamento, a recusa reverte o pagamento. É o mesmo
-risco que o `order_id` de cada `payment.*` já corre; corrigi-lo é na guarda, e
-não neste contrato (dívida documental do KAM-059).
+evento sai na transacção do pagamento, a recusa revertia o pagamento. Corrigido
+na guarda pelo KAM-450 (revisão `0146`): um UUID com hífenes passa sempre.
 
 ### Os dois `quote.*`, e o que o `quote.sent` leva
 
@@ -376,3 +375,4 @@ leu o nome da função.
 | 1.5 | Novembro 2026 | KAM-123: entram o `quote.requested` e o `quote.sent`, com `v1` e `v2`, emitidos pelo AGR na transacção da `quote_requests`; 44 tipos e 88 contratos. O §3 diz o que cada *payload* leva e quando o `quote.sent` sai | Equipa KAMBÁ |
 | 1.6 | Novembro 2026 | KAM-224: entra o `agent.replied`, com `v1` e `v2`, emitido pelo AGR na transacção da `agent_replies`; 45 tipos e 90 contratos. O §3 diz o que o *payload* leva e porque o texto fica na tabela | Equipa KAMBÁ |
 | 1.7 | Novembro 2026 | KAM-122: entra o `content.approved`, com `v1` e `v2`, emitido pelo AGR na transacção que passa o item a `aprovado`; 46 tipos e 92 contratos. O §3 diz o que o *payload* leva, porque a legenda e a arte ficam fora e que não tem consumidor | Equipa KAMBÁ |
+| 1.8 | Dezembro 2026 | KAM-450: a exposição dos UUID à guarda de telefone fica corrigida na guarda | Equipa KAMBÁ (redigido por agente) |
