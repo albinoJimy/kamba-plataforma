@@ -113,6 +113,10 @@ HA_COMPROVATIVO: Final = (
     "O cliente enviou um comprovativo. Pode vê-lo no painel, na página deste pagamento, "
     "mas confirme sempre pela app do banco."
 )
+#: KAM-507, *proposta*. A loja sem a pagina do pagamento no painel nao tem onde o ver.
+HA_COMPROVATIVO_SEM_PAINEL: Final = (
+    "O cliente enviou um comprovativo. Não é prova: confirme sempre pela app do banco."
+)
 #: KAM-401, *proposta*. Em numerario nao ha app do banco: o dono tem o dinheiro, ou nao tem.
 AO_DONO_EM_NUMERARIO: Final = (
     "O cliente diz que já pagou o pedido {numero_publico} em numerário. Confirme "
@@ -585,8 +589,11 @@ def _avisar(
         if suprimido is not None:
             suprimido(dono_novo.MOTIVO)
         return None
+    from . import pagamento_no_painel  # importa este modulo
+
     cursor.execute(SQL_HA_COMPROVATIVO, (tenant_id, charge_id))
     com_comprovativo = cursor.fetchone() is not None
+    ha_comprovativo = HA_COMPROVATIVO if pagamento_no_painel.ligado() else HA_COMPROVATIVO_SEM_PAINEL
     aviso, desafio = (
         (AO_DONO_EM_NUMERARIO, DESAFIO_EM_NUMERARIO) if numerario else (AO_DONO, DESAFIO)
     )
@@ -595,7 +602,7 @@ def _avisar(
         tenant_id,
         "\n".join(
             (aviso.format(numero_publico=numero), desafio)
-            + ((HA_COMPROVATIVO,) if com_comprovativo else ())
+            + ((ha_comprovativo,) if com_comprovativo else ())
             + ((incompletos_.SE_NAO_RECEBEU.format(numero_publico=numero),) if incompletos else ())
         ),
         f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono" + (f":{para}" if para else ""),

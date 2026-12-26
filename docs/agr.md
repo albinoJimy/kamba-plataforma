@@ -1813,6 +1813,8 @@ sessão:
   a auditoria delas. A `manual_confirmations` guarda o canal no prefixo `painel.pagamento.` do `canal_msg_id`.
 - **O total nunca se diz**, nem na resposta nem na página do pagamento (KAM-403). A resposta leva códigos, e as frases são do painel.
 - **O mesmo pedido repetido não confirma duas vezes**: a chave é a mesma, e a resposta é o que ficou decidido.
+- **Com a flag ligada, a credencial do painel é obrigatória no arranque** (KAM-507), e o `k3s_staging check` recusa a flag sem o endereço do
+  AGR e a credencial dos dois lados. Com ela desligada, nenhum aviso do WhatsApp manda o dono ao painel ver um comprovativo.
 
 **Limites:** «não recebi» continua só no WhatsApp. Por pagar, o painel não mostra o valor, mas o
 aviso de encomenda nova no WhatsApp leva-o (KAM-434).
@@ -3056,3 +3058,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.77 | 2026-12-26 | KAM-385 | §7-F: a pesquisa e a compra pelo código de barras, e a referência sem os hífenes, atrás de flag desligada |
 | 1.78 | 2026-12-26 | KAM-505 | §7-F: a pergunta da morada sai em texto, com o botão da localização à parte, e «não consigo ver a mensagem» não é uma morada |
 | 1.79 | 2026-12-26 | KAM-384, KAM-508 | §7-F: um álbum tem uma só resposta também com duas réplicas, e uma imagem depois de o pedido estar pago já não fala de pagamento |
+| 1.80 | 2026-12-26 | KAM-507 | §7-F: com o pagamento no painel ligado, a credencial do painel é obrigatória no arranque, e sem ele nenhum aviso manda o dono ao painel |

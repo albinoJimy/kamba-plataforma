@@ -6418,7 +6418,7 @@ passo seguinte de cada encomenda. Tudo desligado por omissão.
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Interruptor do painel do dia | `COM_PAINEL_DO_DIA` | — | *proposta*. Só «1» o liga, no COM e no `onboarding-web`, **sempre nos dois** |
-| Interruptor do pagamento no painel | `KAMBA_CONFIRMAR_NO_PAINEL` | — | *proposta*. Só `ligada` o liga, no AGR e no `onboarding-web`, **sempre nos dois**. O numerário só se confirma com a `KAMBA_NUMERARIO` |
+| Interruptor do pagamento no painel | `KAMBA_CONFIRMAR_NO_PAINEL` | — | *proposta*. Só `ligada` o liga, no AGR e no `onboarding-web`, **sempre nos dois**. Ligado, o AGR não arranca sem o `agr_painel_token`, e sem ele nenhum aviso manda o dono ao painel (KAM-507). O numerário só se confirma com a `KAMBA_NUMERARIO` |
 | Ler o dia | `POST /internal/day-board`, corpo `{}` | — | *proposta*. Só o dono e a operação. A resposta tem `dia`, `contagens`, `fila` e `haMais` |
 | O dia | `dia` | — | *proposta*. A data em `Africa/Luanda` |
 | Contagens | `contagens` com `encomendas`, `pagas`, `porPagar`, `emPreparacao` | — | *proposta*. As duas primeiras são **de hoje**: as encomendas que entraram e as que se pagaram. As outras duas são **de agora**, de qualquer dia; a última falta (`null`) sem a `COM_PREPARACAO` |
@@ -7008,4 +7008,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.268 | Dezembro 2026 | **Emenda (*proposta*), KAM-503: o nome de um produto que espera por uma pessoa.** §3.141 nova: a vista `platform.v_nomes_por_rever`, a função `platform.revisao_nome_decidir`, o evento `catalog.name_reviewed` e o *gauge* `review_nomes_parados`. §3.133: a `breakglass_ler` ganha `nomes`. DDL na revisão `0151`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
 | 1.269 | Dezembro 2026 | **Emenda (*proposta*), KAM-505: a pergunta da morada em texto.** §3.111: a resposta com `pede_localizacao` são duas mensagens, a pergunta e o botão da localização, com a chave do turno mais `:localizacao`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.270 | Dezembro 2026 | **Emenda (*proposta*), KAM-384 e KAM-508: um álbum com uma só resposta entre réplicas, e a venda paga.** §3.127: `state.imagem_em` nova, e o `INTERVALO_DO_ALBUM_S` passa de 10 para 30. O `stage` passa de `awaiting_payment` a `done` quando o COM diz que já não há encomenda por pagar. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.271 | Dezembro 2026 | **Emenda (*proposta*), KAM-507: o que o pagamento no painel exige.** §3.126: com a `KAMBA_CONFIRMAR_NO_PAINEL` ligada, a credencial do painel é obrigatória no arranque do AGR. Sem nomes novos nem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.272 | Dezembro 2026 | **Emenda (*proposta*), KAM-510: a parte já recebida de um pagamento.** §3.117: o rótulo `Valor por confirmar` no bloco `total`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
