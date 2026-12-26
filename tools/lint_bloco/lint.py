@@ -981,7 +981,8 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: **O 378.o entra com o KAM-402, o KAM-484 e o KAM-495.** Sobe para 189, que serve ate aos 379.
 #: **O 380.o entra com o KAM-450.** Sobe para 190, que serve ate aos 381.
 #: **O 382.o entra com o KAM-387 e o KAM-479.** Sobe para 191, que serve ate aos 383.
-MINIMO_DE_BLOCOS_MEDIDOS = 191
+#: **O 384.o entra com os fechos do KAM-477, do KAM-480 e do KAM-489.** Sobe para 192, que serve ate aos 385.
+MINIMO_DE_BLOCOS_MEDIDOS = 192
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
 #: se o `ler_blocos` deixar de ver a populacao, o piso de cima podia continuar a
