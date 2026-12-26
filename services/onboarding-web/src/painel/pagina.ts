@@ -258,11 +258,11 @@ function stockLegivel(o: Oferta): string {
  * para a página dele, é o que o telemóvel desenha sem montar 600 controlos; o
  * formulário e o guião vivem na página de **um** produto (`paginaDoProduto`).
  */
-export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], truncada: boolean, importar = false): string {
+export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], truncada: boolean, importar = false, comFicha = false): string {
   const linhas = ofertas
     .map(
       (o) =>
-        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a></td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
+        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
     )
     .join("\n");
   const tabela =

@@ -49,7 +49,7 @@ from .guardado import ler_o_guardado, por_verificar, resposta_ao_lembrete
 from .leitura import _CORTESIA, e_saudacao, sem_acento_minusculo
 from .linhas import carrinho_vivo
 from .perguntas import PERGUNTAS
-from .textos import BOTAO_HUMANO, TEXTOS_DA_ENTRADA, TEXTOS_DO_CARRINHO
+from .textos import BOTAO_HUMANO, TEXTOS_DA_AJUDA, TEXTOS_DA_ENTRADA, TEXTOS_DO_CARRINHO
 
 #: Quanto a primeira resposta espera pelo que ficou a meio, com as duas leituras ao mesmo tempo.
 #: *Proposta*, abaixo do tecto de cada uma no COM (2 s): passado ele, o cliente recebe o menu.
@@ -115,6 +115,9 @@ async def responder(
     if botao == OPCAO_COMPRAR:
         return Resposta(TEXTOS_DA_ENTRADA["comprar"])
     if botao == OPCAO_PROCURAR:
+        # KAM-387: a dica promete a referencia, que so se procura com a mesma flag.
+        if deps.ajuda_na_pesquisa:
+            return Resposta(TEXTOS_DA_AJUDA["procurar_com_dica"])
         return Resposta(TEXTOS_DA_ENTRADA["procurar"])
     if botao == OPCAO_VER_O_MENU:
         return _menu()

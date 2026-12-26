@@ -16,6 +16,7 @@ from ...tls.erros import (
 )
 from ...saida import PREFIXO_DE_REFAZER
 from ...validador.render import PREFIXO_DE_QUANTIDADE
+from .ajuda import na_compra
 from .apoio import (
     MOTIVO_UPSTREAM,
     Dependencias,
@@ -174,7 +175,7 @@ def cart_build(deps: Dependencias):
         ):
             # A pergunta ficou respondida, ou o cliente nomeou outro artigo.
             delta = dict(delta, ultima_oferta=None)
-        return _com_a_queda(deps, estado, delta)
+        return await na_compra(deps, estado, _com_a_queda(deps, estado, delta))
 
     async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
         tocada = _opcao_do_turno(estado)

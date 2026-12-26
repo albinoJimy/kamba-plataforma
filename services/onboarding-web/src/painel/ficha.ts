@@ -27,6 +27,8 @@ export interface Ficha {
   readonly caracteristicas: readonly Caracteristica[];
   readonly garantia: string | null;
   readonly doDono: boolean;
+  /** Uma política de conteúdos nova recusou-a, e o cliente já não a lê (KAM-479). */
+  readonly porCorrigir?: boolean;
   readonly versao: string;
 }
 
@@ -44,6 +46,8 @@ export interface FichaDoPainel {
 }
 
 const NAO_SE_ACEITA = "Preços, telefones, ligações e símbolos como @ ou _ não entram aqui.";
+const POR_CORRIGIR =
+  "Os clientes deixaram de ver estes detalhes, porque as regras de conteúdos mudaram. Isto não tira o produto da venda. Reveja o texto e grave para os detalhes voltarem.";
 const TEXTOS: Readonly<Record<string, string>> = {
   corpo: "Não foi possível ler o que escreveu. Recarregue a página.",
   descricao: `A descrição leva até 300 letras. ${NAO_SE_ACEITA}`,
@@ -97,9 +101,10 @@ export function seccaoDaFicha(sku: string, ficha: Ficha | null): string {
   const origem = vazia
     ? "O cliente só vê os detalhes se os escrever."
     : ficha.doDono ? "" : "Estes detalhes vieram da foto e do que confirmou na conversa. Corrija o que não estiver certo.";
+  const corrigir = ficha.porCorrigir === true ? `<p class="aviso">${escapar(POR_CORRIGIR)}</p>\n` : "";
   // A quebra a seguir ao `<textarea>` é a que o HTML come: sem ela perdia-se uma do dono.
   return `<form class="ficha cartao" data-sku="${escapar(sku)}" data-versao="${escapar(ficha.versao)}"><h2>Detalhes do produto</h2>
-<p>O cliente lê-os no WhatsApp quando toca em «Ver detalhes». Uma linha com descontos, prazos de entrega, o código do produto ou comparações com outras lojas não lhe chega. ${origem}</p>
+${corrigir}<p>O cliente lê-os no WhatsApp quando toca em «Ver detalhes». Uma linha com descontos, prazos de entrega, o código do produto ou comparações com outras lojas não lhe chega. ${origem}</p>
 <label>Descrição <textarea name="descricao" rows="4" maxlength="300">
 ${escapar(ficha.descricao ?? "")}</textarea></label>
 <label>Características, uma por linha <textarea name="caracteristicas" rows="5" placeholder="Cor: azul">

@@ -287,6 +287,7 @@ REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 INDICE = "db/indice.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
 IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
+IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
@@ -461,8 +462,13 @@ ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_d
 #: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
 REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
+REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
+REANALISE = "packages/core-ts/src/screening/reanalise.ts"
+RELEITURA = "packages/core-ts/src/screening/releitura.ts"
+RETIRADA = "packages/core-ts/src/screening/retirada.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
+AJUDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ajuda.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
@@ -500,6 +506,7 @@ ESPERA_NO_AGR = "services/agr/src/kamba_agr/eventos/espera.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
+REV_GUARDA_UUID = _revisao_por_glob("*_guarda_de_telefone_e_uuid.py")
 REV_ENTREGA_PRESA = _revisao_por_glob("*_entrega_presa_ao_actor.py")
 #: KAM-279: a funcao do consumo que desce o stock (6B do KAM-277), pela razao da do
 #: Catalogo AI — o numero (`0094`) e provisorio. O ensaio que a prova e o
@@ -1741,9 +1748,22 @@ MUTACOES = [
     # ------------------------------------------------------------------- KAM-005
     # Outbox, envelope e publicador. As da revisao correm no gate 8 (suite
     # `tests`); as que tiram RLS correm no gate 6 (`ISOLAMENTO`).
-    ("0004: guarda de PII sem o padrao angolano", REV4,
-     "IF p_payload::text ~ '\\+?244 ?9[0-9]{8}' OR p_payload::text ~ '\"\\+[0-9]{9,15}\"' THEN",
-     "IF p_payload::text ~ '\"\\+[0-9]{9,15}\"' THEN"),
+    ("guarda de telefone: a `evt_emitir` volta a recusar um UUID", REV_GUARDA_UUID,
+     '    "platform.evt_emitir(text, smallint, uuid, text, text, jsonb, text, text[], uuid, uuid, text, text, timestamptz)",\n',
+     ""),
+    ("guarda de telefone: a excepcao da base passa a tirar qualquer telefone", REV_GUARDA_UUID,
+     '((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449',
+     '()2449'),
+    ("guarda de telefone: a excepcao da base aceita um UUID colado a mais algarismos", REV_GUARDA_UUID,
+     "2449([0-9]{8})(?![0-9A-Za-z])'",
+     "2449([0-9]{8})'"),
+    # Na `0146` e nao na `0004`: e ela que troca esta linha, e sem ela la a migracao recusava-se a subir.
+    ("guarda de telefone: a base deixa de ler o texto", REV_GUARDA_UUID,
+     "r\"'((?<!",
+     "r\"'.*|((?<!"),
+    ("guarda de telefone: a excepcao da base come o fim do UUID", REV_GUARDA_UUID,
+     r"'\1u\2', 'g'",
+     r"'\1u', 'g'"),
     ("0004: guarda de PII sem o padrao E.164", REV4,
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{8}' OR p_payload::text ~ '\"\\+[0-9]{9,15}\"' THEN",
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{8}' THEN"),
@@ -1987,6 +2007,21 @@ MUTACOES = [
     ("eventos: o envelope aceita classe_pii P2", EV_ENVELOPE,
      '  if (classe === "P2") {',
      '  if (classe === "P9") {', EVENTOS),
+    ("eventos: a guarda volta a ler um telefone num UUID", EV_PII,
+     'texto.replace(FIM_DE_UUID, "$1u$2")',
+     "texto"),
+    ("eventos: a excepcao do UUID passa a tirar qualquer telefone", EV_PII,
+     "/((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449",
+     "/()2449"),
+    ("eventos: a excepcao do UUID aceita algarismos a mais", EV_PII,
+     "2449([0-9]{8})(?![0-9A-Za-z])/g",
+     "2449([0-9]{8})/g"),
+    ("eventos: a excepcao come o fim do UUID", EV_PII,
+     '"$1u$2"',
+     '"$1u"'),
+    ("eventos: a excepcao so tira o primeiro UUID", EV_PII,
+     "(?![0-9A-Za-z])/g",
+     "(?![0-9A-Za-z])/"),
     ("eventos: o guarda de PII perde o padrao angolano", EV_PII,
      "export const PADROES_DE_TELEFONE = [TELEFONE_AO, E164_ENTRE_ASPAS] as const;",
      "export const PADROES_DE_TELEFONE = [E164_ENTRE_ASPAS] as const;"),
@@ -7870,6 +7905,12 @@ MUTACOES = [
     # passo de canario do `test_concorrencia.py` ja constroi a mao** — esta
     # ataca a revisao de producao, e o `test_vinte_chamadas_concorrentes_dao_1_a_20`
     # tem de a matar.
+    ('guarda de telefone: o ledger volta a recusar um UUID no conteudo', REV_GUARDA_UUID,
+     '    "platform.append_payment_event(uuid,text,uuid,bigint,text,boolean,text,text,text,uuid,text,jsonb,timestamptz)",\n',
+     ""),
+    ('guarda de telefone: o ledger volta a recusar um UUID no motivo', REV_GUARDA_UUID,
+     '    "platform.append_payment_event(uuid, text, uuid, bigint, text, boolean, text, text, text, uuid, text, jsonb, timestamptz)",\n',
+     ""),
     ('revisao 0035: o payload do evento deixa de passar pela guarda de PII', REV35,
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{{8}}'",
      "IF false AND p_payload::text ~ '\\+?244 ?9[0-9]{{8}}'",
@@ -8605,8 +8646,8 @@ MUTACOES = [
     # `test_uma_decisao_sobre_outro_conteudo_nao_esconde_o_publicado` tem de a
     # matar.
     ('screening: o resumo da re-analise escreve o JSON com espaco', SCREENING_SQL,
-     "|| ',[' || to_json(p.nome)::text ||",
-     "|| ', [' || to_json(p.nome)::text ||",
+     "|| ',[' || x.textos ||",
+     "|| ', [' || x.textos ||",
      "tests"),
     # KAM-119: o separador do `json_build_array` (`", "`) em vez do do
     # `JSON.stringify`. Nenhum resumo casava, e todo o publicado voltava a ser
@@ -8980,6 +9021,22 @@ MUTACOES = [
      "or (a_par_do_indice and entrada.marca != marca)", "or False", PRODUTOS),
     ("pesquisa: a marca recusada volta a sair", IDX_PESQUISA,
      'recusa=tsquery(filtros.sem_marcas, "A")', "recusa=None", PRODUTOS),
+    # KAM-387: o que se oferece em vez do que falta tem de se poder vender.
+    ("ajuda: oferece um esgotado como alternativa", IDX_AJUDA,
+     "   WHERE v.publicado AND v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   ORDER BY",
+     "   WHERE v.publicado\n     AND {_ACTIVA}\n   ORDER BY", PRODUTOS),
+    ("ajuda: oferece um despublicado como alternativa", IDX_AJUDA,
+     "   WHERE v.publicado AND v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   ORDER BY",
+     "   WHERE v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   ORDER BY", PRODUTOS),
+    ("ajuda: oferece uma categoria so de esgotados", IDX_AJUDA,
+     "     AND v.publicado AND v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   GROUP BY",
+     "     AND v.publicado\n     AND {_ACTIVA}\n   GROUP BY", PRODUTOS),
+    ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
+     "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
+    ("ajuda: uma loja suspensa continua a oferecer", IDX_AJUDA,
+     " AND t.estado = 'ativo')", ")", PRODUTOS),
+    ("ajuda: material de construcao deixa de ser uma categoria", "libs/py-core/src/kamba_core/idx/filtros.py",
+     'livre or t == "de" for', "livre for", PRODUTOS),
     ("consumidor: a ficha nao chega ao indice", IDX_CONSUMIDOR,
      "        partial(efeito, com_ficha=com_ficha),\n", "        efeito,\n", PRODUTOS),
     ("consumidor: ligar a flag nao reescreve o que ja la esta", IDX_CONSUMIDOR,
@@ -10964,6 +11021,171 @@ export const MOVER_MORADAS =""",
      "AND ($3::boolean OR estado = 'publicado')",
      "AND ($3::boolean IS NOT NULL OR estado = 'publicado')",
      "tests_entrada"),
+    # ------------------------------ KAM-479 (a politica nova recusa a ficha)
+    #
+    # As do `tests_lote` sao do `packages/core-ts/tests_bd/reanalise.bd.test.ts`.
+    ("ficha por corrigir: a re-analise volta a ler so o nome", SCREENING_SQL,
+     "WHERE CASE WHEN x.ficha THEN x.textos <> to_json(p.nome)::text ELSE",
+     "WHERE CASE WHEN x.ficha THEN false ELSE",
+     "tests_lote"),
+    ("ficha por corrigir: a de um produto fora da venda nao se le", SCREENING_SQL,
+     "WHERE o.estado <> 'arquivado' AND o.deleted_at IS NULL\n) p",
+     "WHERE o.estado = 'publicado' AND o.deleted_at IS NULL\n) p",
+     "tests_lote"),
+    ("ficha por corrigir: a re-analise nao le a garantia", SCREENING_SQL,
+     ", to_json(p.garantia)::text], ','))",
+     "], ','))",
+     "tests_lote"),
+    ("ficha por corrigir: uma marca que nao bate com a decisao fica assim", SCREENING_SQL,
+     "AND (d.recusada IS NULL OR (x.ficha AND d.recusada <> p.calada))",
+     "AND d.recusada IS NULL",
+     "tests_lote"),
+    ("ficha por corrigir: a execucao seguinte recomeca nas que ninguem leu", REANALISE,
+     "= orcamento.depoisDe ?? null;",
+     "= null;",
+     "tests_lote"),
+    ("ficha por corrigir: a mesma ficha sem veredicto gasta a volta toda", SCREENING_SQL,
+     "($3::uuid IS NULL OR (p.tenant_id, p.sku, x.ficha) > ($3::uuid, $4::text, $5::boolean))",
+     "($3::uuid IS NULL OR ($3::uuid, $4::text, $5::boolean) IS NOT NULL)",
+     "tests_lote"),
+    ("ficha por corrigir: grava a decisao de uma ficha que ninguem leu", REANALISE,
+     'if (leitura === "por_ler") {',
+     'if ((leitura as string) === "") {',
+     "tests_lote"),
+    ("ficha por corrigir: cala o texto que o dono acabou de corrigir", RETIRADA,
+     "if (recusada === null || recusada === ficha.recusada) return;",
+     "if (recusada === ficha.recusada) return;",
+     "tests_lote"),
+    ("ficha por corrigir: a pesquisa nao sabe que a ficha se calou", RETIRADA,
+     'if (ficha.estado === "publicado") await emitirAlterado(',
+     'if (ficha.estado === "") await emitirAlterado(',
+     "tests_lote"),
+    # KAM-499: a volta que chama a re-analise, em `packages/core-ts/tests_bd/releitura.bd.test.ts`.
+    ("releitura: gasta o que e dos produtos novos", RELEITURA,
+     "if (!((await valor(SQL_GASTO_DO_SCREENING)) < limites.gastoUsd))",
+     "if ((await valor(SQL_GASTO_DO_SCREENING)) < 0)",
+     "tests_lote"),
+    ("releitura: o gasto conta so o que a releitura gastou numa janela maior", RELEITURA,
+     "interval '30 days'",
+     "interval '300 days'",
+     "tests_lote"),
+    ("releitura: o gasto conta todos os modelos", RELEITURA,
+     "WHERE papel = 'screening' AND ts",
+     "WHERE ts",
+     "tests_lote"),
+    ("releitura: sem orcamento nem as regras correm", RELEITURA,
+     "{ ...deps, classificador: null },\n",
+     "{ ...deps, classificador: null, catalogo: { porReanalisar: async () => [] } },\n",
+     "tests_lote"),
+    ("releitura: um texto que ninguem le repete-se sem fim", RELEITURA,
+     "      throw new ConteudoIlegivelError();",
+     '      throw new Error("por ler");',
+     "tests_lote"),
+    ("releitura: em baixo e o mesmo que ilegivel", RELEITURA,
+     'throw new Error("o classificador esta em baixo");',
+     "throw new ConteudoIlegivelError();",
+     "tests_lote"),
+    ("releitura: nao se pergunta se o classificador responde", RELEITURA,
+     "if ((await perguntar({ ...pedido, textos: prova(pedido.textos) }, contexto)) === null) {",
+     "if (chamadas < 0) {",
+     "tests_lote"),
+    ("releitura: em baixo para todos percorre as lojas todas", RELEITURA,
+     "if (emBaixo >= limites.lojasEmBaixo)",
+     "if (emBaixo < 0)",
+     "tests_lote"),
+    ("releitura: uma loja em baixo insiste em cada texto", RELEITURA,
+     "continuar: () => !lojaParada && semMargem() === null",
+     "continuar: () => semMargem() === null",
+     "tests_lote"),
+    ("releitura: sem tecto de chamadas", RELEITURA,
+     'chamadas >= limites.chamadas ? "chamadas" : null',
+     'chamadas < 0 ? "chamadas" : null',
+     "tests_lote"),
+    ("releitura: sem tecto de tempo", RELEITURA,
+     'Date.now() >= fim ? "tempo"',
+     'fim < 0 ? "tempo"',
+     "tests_lote"),
+    ("releitura: uma loja le-se com as linhas das outras", RELEITURA,
+     "          .filter((p) => p.tenantId === tenantId),",
+     "          .filter(() => true),",
+     "tests_lote"),
+    ("releitura: uma venda recomeca a idade", RELEITURA,
+     "         v.desde,\n",
+     "         v.desde, (SELECT max(o.atualizado_at) FROM platform.offer_terms o WHERE o.tenant_id = por_ler.tenant_id::uuid),\n",
+     "tests_lote"),
+    ("releitura: desiste de textos sem limite", RELEITURA,
+     "if (desistencias >= limites.desistencias)",
+     "if (desistencias < 0)",
+     "tests_lote"),
+    ("releitura: o limite de desistencias e por volta", RELEITURA,
+     "let desistencias = await valor(SQL_ILEGIVEIS);",
+     "let desistencias = 0;",
+     "tests_lote"),
+    ("releitura: a prova e sempre curta", RELEITURA,
+     "textos: prova(pedido.textos) }",
+     'textos: ["Camisola de algodao azul"] }',
+     "tests_lote"),
+    ("releitura: uma loja sem destino conta como em baixo", RELEITURA,
+     "if (erro instanceof DestinoNegadoError) {",
+     "if (erro === null) {",
+     "tests_lote"),
+    ("releitura: uma chamada sem custo nao conta", RELEITURA,
+     "coalesce(custo_usd, 0.000125)",
+     "custo_usd",
+     "tests_lote"),
+    ("releitura: um produto que falha para a volta", RELEITURA,
+     "if (falhas.length >= FALHAS_POR_VOLTA) throw erro;",
+     "throw erro;",
+     "tests_lote"),
+    ("releitura: um produto que falha cala-se", RELEITURA,
+     "if (falhas.length > 0) throw falhas[0];",
+     "",
+     "tests_lote"),
+    ("releitura: a tarefa tem um nome que a guarda recusa", "services/com/src/releitura/varrer.ts",
+     'const JOB = "reanalise_do_screening";',
+     'const JOB = "reanalise-do-screening";',
+     "tests_lote"),
+    ("releitura: a tarefa sai com 0 sem classificador", "services/com/src/releitura/varrer.ts",
+     '      return 1;\n',
+     '      return 0;\n',
+     "tests_lote"),
+    ("releitura: em baixo desde a mudanca nao da idade", RELEITURA,
+     "FILTER (WHERE versao_politica = $1), max(criado_at)) AS desde",
+     "FILTER (WHERE versao_politica = $1), now()) AS desde",
+     "tests_lote"),
+    ("releitura: desistir diz que falhou agora", REANALISE,
+     "r === REGRA_CLASSIFICADOR_INDISPONIVEL ? REGRA_CLASSIFICADOR_DESISTIU : r",
+     "r",
+     "tests_lote"),
+    # `test_uma_ficha_recusada_deixa_de_responder_e_o_produto_continua_pelo_nome`.
+    ("ficha por corrigir: a pesquisa responde pela ficha recusada", IDX_CONSUMIDOR,
+     "CASE WHEN o.ficha_recusada_at IS NULL THEN o.descricao END AS descricao",
+     "o.descricao",
+     PRODUTOS),
+    # `test_uma_ficha_calada_nao_chega_ao_cliente_e_corrigir_volta_a_mostra_la`.
+    ("ficha por corrigir: o cliente le a ficha recusada", FICHA_NO_COM,
+     'ficha.porCorrigir && actor.kind !== "dono"',
+     'ficha.porCorrigir && actor.kind === "sistema"',
+     "tests_entrada"),
+    ("ficha por corrigir: corrigir nao a volta a mostrar", FICHA_NO_COM,
+     "         ficha_recusada_at = NULL, atualizado_at",
+     "         atualizado_at",
+     "tests_entrada"),
+    # `test_a_re_analise_que_recusa_o_texto_a_meio_de_gravar_vale`.
+    ("ficha por corrigir: gravar passa por cima da recusa que chegou a meio", FICHA_NO_COM,
+     "lidos, politicaCorrente())) === true) {",
+     "lidos, politicaCorrente())) === null) {",
+     "tests_entrada"),
+    # `test_gravar_outra_vez_o_texto_que_a_politica_recusa_cala_o`.
+    ("ficha por corrigir: o texto recusado ao gravar continua a sair", FICHA_NO_COM,
+     "            acertarFicha(cliente as",
+     "            (async (..._: unknown[]) => undefined)(cliente as",
+     "tests_entrada"),
+    # `test_com_uma_ficha_calada_recusa_e_sem_ela_desce_e_volta`.
+    ("ficha por corrigir: o downgrade nao ve as caladas", REV_FICHA_POR_CORRIGIR,
+     '    op.execute(f"ALTER TABLE {OFERTAS} NO FORCE ROW LEVEL SECURITY")\n',
+     "",
+     "tests"),
     # `test_quem_ja_disse_que_pagou_nao_e_mandado_pagar`.
     ("menu: manda pagar a quem ja disse que pagou", MENU_NO_AGR,
      "        and (e.pagamento.situacao == EM_PROCESSAMENTO or e.pagamento.por_tentar(agora))\n",
@@ -10994,6 +11216,30 @@ export const MOVER_MORADAS =""",
      "        if any(o.id in _DO_MENU for o in self.opcoes):\n",
      "        if False:\n",
      AGR_UNIT),
+    # KAM-387: `test_ajuda_na_pesquisa`, por esta ordem: `test_a_que_esgotou_entretanto_nao_se_oferece`,
+    # `test_pedir_mais_do_que_ha_nao_e_estar_esgotado`, `test_havendo_um_com_stock_a_lista_e_a_de_sempre`,
+    # `test_uma_pergunta_por_fazer_ou_uma_falha_nossa_nao_e_um_nao_ha` e `test_a_guarda_nao_a_da_como_fora_de_ambito`.
+    ("ajuda: oferece o que esgotou entretanto", AJUDA_NO_AGR,
+     "        if sku not in sem_stock and _mostra_se(oferta) and (", "        if _mostra_se(oferta) and (", AGR_UNIT),
+    ("ajuda: pedir de mais passa por esgotado", AJUDA_NO_AGR,
+     "    if not lido.ok or not any(f.kind == \"stock\" and not f.value for f in lido.facts):\n",
+     "    if not lido.ok:\n", AGR_UNIT),
+    ("ajuda: um com stock nao impede as alternativas", AJUDA_NO_AGR,
+     "    if any(o[\"sku\"] not in esgotados or", "    if any(", AGR_UNIT),
+    ("ajuda: uma falha nossa le-se como nao ha", AJUDA_NO_AGR,
+     "    return novos <= _NAO_HA\n", "    return True\n", AGR_UNIT),
+    ("ajuda: a guarda barra a referencia que a pergunta pede", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
+     "                    or await escreveu_uma_referencia(deps, estado, texto)\n", "", AGR_UNIT),
+    # E, por esta ordem: `test_quem_fala_de_pagar_nao_procura_um_artigo`,
+    # `test_um_numero_escolhe_a_categoria_e_nao_unidades_do_esgotado` e
+    # `test_um_nome_que_a_guarda_recusa_nao_cala_a_resposta`.
+    ("ajuda: a referencia de um pagamento procura um artigo", AJUDA_NO_AGR,
+     " and not declarou_pagamento(texto) and not fala_de_pagar(texto)", "", AGR_UNIT),
+    ("ajuda: «2» depois das categorias compra o esgotado", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "        ofertas = tuple(o for o in ofertas if o[\"sku\"] in (ajuda.get(\"alternativas\") or ()))\n"
+     "        delta[\"ultima_oferta\"] = None\n", "        pass\n", AGR_UNIT),
+    ("ajuda: um nome com preco cala a resposta", AJUDA_NO_AGR,
+     " and _mostra_se(oferta) and", " and", AGR_UNIT),
     # Uma linha que a guarda recusa calava a resposta inteira.
     ("ficha: uma linha recusada chega a guarda de saida", FICHA_NO_AGR,
      '        == "ok"\n',
@@ -12788,6 +13034,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_ficha_do_produto",
     # KAM-383: idem, para as mutacoes `menu:`.
     "test_menu_de_entrada",
+    # KAM-387: idem, para as mutacoes `ajuda:` do AGR.
+    "test_ajuda_na_pesquisa",
     # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
     "test_ponto_de_levantamento",
     # KAM-399: idem, para as mutacoes `cancelar a encomenda:` do AGR.

@@ -76,6 +76,11 @@ servicos:
       maximo: 1
       ficheiro: services/com/src/indicadores/varrer.ts
       texto: "const cliente = new Client("
+  reanalise-do-screening:
+    - nome: a aplicacao e o lote
+      maximo: 2
+      ficheiro: services/com/src/releitura/varrer.ts
+      texto: "const app = new Client("
   retencao-e-purga:
     - nome: o lote e o dono das tabelas
       maximo: 2
@@ -203,6 +208,8 @@ aberturas:
   - ficheiro: services/com/src/orders/varrer_sem_referencia.ts
     quantas: 2
   - ficheiro: services/com/src/payments/consumidor.ts
+    quantas: 2
+  - ficheiro: services/com/src/releitura/varrer.ts
     quantas: 2
   - ficheiro: services/com/src/server.ts
     quantas: 2

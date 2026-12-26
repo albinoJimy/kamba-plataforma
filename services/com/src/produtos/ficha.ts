@@ -13,13 +13,21 @@
  * **O texto passa pelo `screen` antes de se escrever**, com o nome do produto, e só entra
  * se o `assertPublishable` o deixasse publicar. É o que o cliente vai ler.
  *
- * shortcut: a re-análise de uma mudança de política só lê o nome, e não volta à ficha de
- * um produto já publicado. Revê-se com o ticket que a leve à ficha, antes de produção.
+ * **Uma política nova pode recusar uma ficha já gravada** (KAM-479). A re-análise cala-a
+ * (`ficha_recusada_at`): o cliente deixa de a ler, o produto continua à venda, e o dono lê
+ * que a tem de corrigir. Gravar um texto aprovado volta a mostrá-la.
  */
 
 import { createHash } from "node:crypto";
 
-import { FINALIDADE_DO_CATALOGO, REGRA_CLASSIFICADOR_INDISPONIVEL } from "@kamba/core-ts/screening";
+import {
+  acertarFicha,
+  fichaRecusada,
+  FINALIDADE_DO_CATALOGO,
+  politicaCorrente,
+  REGRA_CLASSIFICADOR_INDISPONIVEL,
+  textosDaFicha,
+} from "@kamba/core-ts/screening";
 
 import {
   type ClienteSql,
@@ -54,6 +62,8 @@ export interface TextosDaFicha {
  */
 export interface FichaDoProduto extends TextosDaFicha {
   readonly doDono: boolean;
+  /** Uma política nova recusou-a (KAM-479). Só ao dono; o cliente lê uma ficha vazia. */
+  readonly porCorrigir: boolean;
   readonly versao: string;
 }
 
@@ -116,7 +126,7 @@ const NUNCA = new RegExp(
   "i",
 );
 
-const COLUNAS = "nome, estado, descricao, caracteristicas, garantia, ficha_origem";
+const COLUNAS = "nome, estado, descricao, caracteristicas, garantia, ficha_origem, ficha_recusada_at";
 
 /** `$3`: também os que não estão publicados, que só o dono vê. */
 export const SQL_FICHA = `
@@ -136,7 +146,7 @@ export const SQL_FICHA_PARA_ESCRITA = `
 export const SQL_GRAVAR_FICHA = `
   UPDATE platform.offer_terms
      SET descricao = $3, caracteristicas = $4::text[], garantia = $5, ficha_origem = $6,
-         atualizado_at = clock_timestamp()
+         ficha_recusada_at = NULL, atualizado_at = clock_timestamp()
    WHERE tenant_id = $1 AND sku = $2
   RETURNING ${COLUNAS}
 `;
@@ -164,7 +174,8 @@ function comoFicha(linha: Readonly<Record<string, unknown>>): FichaDoProduto {
   };
   const doDono = linha["ficha_origem"] === "dono";
   const lido = [linha["nome"], doDono, textos.descricao ?? "", ...emLinhas(textos), "", textos.garantia ?? ""];
-  return { ...textos, doDono, versao: createHash("sha256").update(lido.join("\u001f")).digest("hex").slice(0, 32) };
+  const porCorrigir = (linha["ficha_recusada_at"] ?? null) !== null;
+  return { ...textos, doDono, porCorrigir, versao: createHash("sha256").update(lido.join("\u001f")).digest("hex").slice(0, 32) };
 }
 
 /** Uma linha: quebras e espaços repetidos passam a um. O «1200×600» lê-se com a letra. */
@@ -208,6 +219,8 @@ export function arrumarFicha(t: TextosDaFicha, aproveitar: boolean): TextosDaFic
   return { ...ficha, caracteristicas };
 }
 
+type ClienteDoScreening = Parameters<typeof acertarFicha>[0];
+
 async function gravarUma(
   cliente: ClienteSql,
   tenantId: string,
@@ -222,10 +235,15 @@ async function gravarUma(
   const doDono = actor.kind === "dono";
   if (!doDono && antes.doDono) return ok({ desfecho: "do_dono", ficha: antes });
   // A mesma gravação outra vez, com a resposta da primeira perdida, não é um conflito.
-  if (antes.doDono === doDono && mesmosTextos(antes, textos)) return ok({ desfecho: "gravada", ficha: antes });
+  if (antes.doDono === doDono && !antes.porCorrigir && mesmosTextos(antes, textos)) return ok({ desfecho: "gravada", ficha: antes });
   // O nome mudou depois do `screen`: o que se conferiu já não é o que o cliente lê.
   if ((doDono && antes.versao !== versao) || String(linha["nome"]) !== nomeVisto) {
     return conflito({ desfecho: "mudou", ficha: antes });
+  }
+  // KAM-479: entre o `screen` e a tranca, a re-análise pode ter recusado este texto.
+  const lidos = textosDaFicha({ ...textos, nome: nomeVisto, caracteristicas: emLinhas(textos) });
+  if ((await fichaRecusada(cliente as unknown as ClienteDoScreening, tenantId, sku, lidos, politicaCorrente())) === true) {
+    return ok({ desfecho: "recusada" });
   }
   const [gravada] = (
     await cliente.query(SQL_GRAVAR_FICHA, [
@@ -256,7 +274,9 @@ export function operacoesDaFicha(
     async ler(ctx, sku) {
       const { tenantId, actor } = exigirCtx(ctx);
       const linha = await lida(tenantId, sku, actor.kind === "dono");
-      return linha === undefined ? erro("NOT_FOUND") : ok(comoFicha(linha));
+      if (linha === undefined) return erro("NOT_FOUND");
+      const ficha = comoFicha(linha);
+      return ok(ficha.porCorrigir && actor.kind !== "dono" ? { ...ficha, ...SEM_TEXTO, porCorrigir: false } : ficha);
     },
 
     async gravar(ctx, pedido) {
@@ -282,7 +302,7 @@ export function operacoesDaFicha(
           sujeitoTipo: "produto",
           sujeitoRef: pedido.sku,
           categoriaDeclarada: null,
-          textos: [nome, textos.descricao, emLinhas(textos).join("; "), textos.garantia].filter((t): t is string => !!t),
+          textos: textosDaFicha({ ...textos, nome, caracteristicas: emLinhas(textos) }),
           finalidade: FINALIDADE_DO_CATALOGO,
           prazoMs: PRAZO_DO_SCREEN_MS,
           soComVeredicto: true,
@@ -290,9 +310,13 @@ export function operacoesDaFicha(
         if (visto.tipo !== "ok") return erro(visto.tipo === "erro" ? visto.erro : "UPSTREAM_DOWN");
         if (visto.valor.publicavel !== true) {
           // Ninguém leu o texto: tenta-se outra vez, e não se diz que foi recusado.
-          return visto.valor.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL)
-            ? erro("UPSTREAM_DOWN")
-            : ok({ desfecho: "recusada" });
+          if (visto.valor.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL)) return erro("UPSTREAM_DOWN");
+          // KAM-479: se o recusado é o texto que o cliente está a ler, cala-se já. A re-análise
+          // salta-o, porque a decisão desta versão já está gravada.
+          await comTenant(tenantId, (cliente) =>
+            acertarFicha(cliente as unknown as ClienteDoScreening, tenantId, pedido.sku, politicaCorrente()),
+          );
+          return ok({ desfecho: "recusada" });
         }
       }
       return comTenant(tenantId, (cliente) => gravarUma(cliente, tenantId, actor, pedido, textos, nome));

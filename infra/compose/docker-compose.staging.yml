@@ -786,6 +786,9 @@ services:
       # KAM-386: a marca, a categoria e as caracteristicas do pedido filtram a pesquisa. Ligada so em
       # staging, para medir; os textos sao proposta. O `idx` leva a mesma; a ordem nao importa.
       KAMBA_FILTROS_DA_PESQUISA: ligada
+      # KAM-387: categorias e alternativas quando a pesquisa falha. Ligada so em staging, para medir; os
+      # textos sao proposta. So vale com a `KAMBA_FILTROS_DA_PESQUISA`.
+      KAMBA_AJUDA_NA_PESQUISA: ligada
       # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
       # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
       # fundador a 2026-12-16, D1). Ligada so em staging; prod espera pela medicao.
@@ -1464,6 +1467,9 @@ services:
       NODE_USE_ENV_PROXY: "1"
       KAMBA_AMBIENTE: staging
       LOTE_PORT: "3014"
+      # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
+      # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
+      KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
       # KAM-353, decisao D1 do fundador (2026-12-15): a pausa do assistente volta a `bot` 24 h
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).

@@ -78,7 +78,8 @@ PROIBIDOS_INTEIROS = ("wa_id", "wa_ids", "e_mail", "nr_telefone", "no_telefone")
 RAIZES = PROIBIDOS + TAMBEM_PROIBIDOS
 
 #: Os padroes de telefone, iguais aos de `packages/core-ts/src/eventos/pii.ts`
-#: e aos do `platform.evt_emitir`, e pela ordem em que o SQL os avalia.
+#: e aos do `platform.evt_emitir`, e pela ordem em que o SQL os avalia. Sem a excepcao
+#: do UUID que os dois tem desde o KAM-450: aqui um exemplo recusado troca-se a mao.
 TELEFONE_AO = re.compile(r"\+?244 ?9[0-9]{8}")
 E164_ENTRE_ASPAS = re.compile(r'"\+[0-9]{9,15}"')
 PADROES_DE_TELEFONE = (TELEFONE_AO, E164_ENTRE_ASPAS)

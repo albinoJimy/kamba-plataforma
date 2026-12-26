@@ -28,7 +28,7 @@ from kamba_core.idx.normalizacao import Lexico, Vocabulario, normalizar  # noqa:
 LOJA = Conhecidos.de_valores(
     [
         ("marca", "samsung"), ("marca", "lg"), ("marca", "royal canin"),
-        ("categoria", "electronica"), ("categoria", "moda"),
+        ("categoria", "electronica"), ("categoria", "moda"), ("categoria", "material_construcao"),
         ("caracteristica", "cor:branco"), ("caracteristica", "cor:azul escuro"), ("caracteristica", "cor:azul"),
         ("caracteristica", "tamanho:42"), ("caracteristica", "wifi:sim"), ("caracteristica", "bluetooth:nao"),
         ("caracteristica", "uso:para"), ("caracteristica", "saudacao:bom dia"),
@@ -93,6 +93,7 @@ class TestExtrair(unittest.TestCase):
             # Uma palavra de conversa ou vazia nunca filtra, escreva a loja o que escrever.
             "bom dia, camisa para mim": Filtros(),
             "que roupa tem?": Filtros(categoria="moda"),
+            "tem material de construção?": Filtros(categoria="material_construcao"),
             # Com o produto dito, a categoria e so uma palavra: «sabao para roupa» e sabao.
             "sabao para roupa": Filtros(),
             # A loja nao tem produtos desta.

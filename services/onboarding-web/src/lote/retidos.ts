@@ -22,43 +22,46 @@ import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 export const METRICA_DOS_RETIDOS = "manual_retido_age_seconds";
 export const METRICA_DAS_SUSPENSAS = "manual_confirmacoes_suspensas_age_seconds";
 export const SQL_IDADE_DOS_RETIDOS = `
-  SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - r.retido_at))), 0)::float8 AS idade
+  SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - r.retido_at))), 0)::float8 AS valor
     FROM platform.pagamentos_retidos() r
 `;
 
 /** De todas as lojas, pelo papel do lote. */
 export const SQL_IDADE_DAS_SUSPENSAS = `
-  SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - s.criado_at))), 0)::float8 AS idade
+  SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - s.criado_at))), 0)::float8 AS valor
     FROM platform.payment_confirmation_suspensions s
    WHERE s.levantado_at IS NULL
 `;
 
+/** Um *gauge* que uma consulta dá numa linha, na coluna `valor`. */
 export class MetricaDaEspera {
   readonly #nome: string;
   readonly #ajuda: string;
   readonly #sql: string;
   readonly #falhou: string;
-  #idade: number | null = null;
+  readonly #valores: readonly unknown[];
+  #valor: number | null = null;
 
-  constructor(nome: string, ajuda: string, sql: string, falhou: string) {
+  constructor(nome: string, ajuda: string, sql: string, falhou: string, valores: readonly unknown[] = []) {
     this.#nome = nome;
     this.#ajuda = ajuda;
     this.#sql = sql;
     this.#falhou = falhou;
+    this.#valores = valores;
   }
 
   async ler(lote: Pick<ConjuntoDoLote, "query">, log: Pick<Logger, "error">): Promise<void> {
     try {
-      this.#idade = Number((await lote.query(this.#sql)).rows[0]?.["idade"]);
+      this.#valor = Number((await lote.query(this.#sql, [...this.#valores])).rows[0]?.["valor"]);
     } catch (erro) {
-      this.#idade = null;
+      this.#valor = null;
       log.error({ outcome: this.#falhou, error_code: (erro as { code?: string }).code ?? "leitura_falhou" });
     }
   }
 
   exposicao(): string {
     const cabeca = `# HELP ${this.#nome} ${this.#ajuda}\n# TYPE ${this.#nome} gauge\n`;
-    return this.#idade === null ? cabeca : `${cabeca}${this.#nome} ${this.#idade}\n`;
+    return this.#valor === null ? cabeca : `${cabeca}${this.#nome} ${this.#valor}\n`;
   }
 }
 

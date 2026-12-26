@@ -12,12 +12,12 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, cancelar,
+    ajuda_na_pesquisa, aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, cancelar,
     cancelar_encomenda, carrinho, carrinho_guardado, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
+    lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli, revisao,
     saida_e_entrega, segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
@@ -77,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(m)
     f = comandos.add_parser("filtros", help="os filtros da pesquisa em staging, no no: medicao, nao gate (KAM-386)")
     jornada.argumentos(f)
+    q = comandos.add_parser("ajuda-na-pesquisa", help="o que o cliente recebe quando a pesquisa falha em staging, no no: medicao, nao gate (KAM-387)")
+    jornada.argumentos(q)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
@@ -105,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
     expirados_juntos.argumentos(e)
     e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
     jornada.argumentos(e)
+    r = comandos.add_parser("releitura", help="a tarefa que rele os conteudos, com o classificador verdadeiro, em staging, no no: medicao, nao gate (KAM-499)")
+    jornada.argumentos(r)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
     jornada.argumentos(w)
     w = comandos.add_parser("avisos-ao-dono", help="a encomenda nova dita ao dono em staging, no no: medicao, nao gate (KAM-434)")
@@ -178,6 +182,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return menu.comando(raiz, opcoes)
         if opcoes.comando == "filtros":
             return filtros.comando(raiz, opcoes)
+        if opcoes.comando == "ajuda-na-pesquisa":
+            return ajuda_na_pesquisa.comando(raiz, opcoes)
         if opcoes.comando == "dias-marcados":
             return dias_marcados.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":
@@ -208,6 +214,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_guardados.comando(raiz, opcoes)
         if opcoes.comando == "expirados-juntos":
             return expirados_juntos.comando(raiz, opcoes)
+        if opcoes.comando == "releitura":
+            return releitura.comando(raiz, opcoes)
         if opcoes.comando == "fichas-juntas":
             return fichas_juntas.comando(raiz, opcoes)
         if opcoes.comando == "estado-da-venda":

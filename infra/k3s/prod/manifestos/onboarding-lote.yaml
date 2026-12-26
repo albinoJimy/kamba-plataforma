@@ -76,6 +76,8 @@ items:
                   value: "prod"
                 - name: "KAMBA_LLM_PROXY_URL"
                   value: "http://litellm:4000"
+                - name: "KAMBA_RELEITURA_DOS_CONTEUDOS"
+                  value: "desligada"
                 - name: "LOTE_INTERNO_HOST"
                   value: "0.0.0.0"
                 - name: "LOTE_INTERNO_PORT"

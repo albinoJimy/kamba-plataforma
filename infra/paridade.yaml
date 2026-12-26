@@ -438,6 +438,16 @@ diferencas:
     credor: KAM-386
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_AJUDA_NA_PESQUISA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-387: categorias e alternativas quando a pesquisa falha, e a pesquisa pela referência. Falta
+      medir em `staging`, aprovar os textos e a ordem do fundador para produção. Só
+      vale com a `KAMBA_FILTROS_DA_PESQUISA` ligada também no `agr`.
+    credor: KAM-387
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"
@@ -650,6 +660,15 @@ diferencas:
       KAM-412: o manifesto de produção descreve-o parado e com a flag desligada, como a página que o lê. Falta a
       ordem do fundador para produção.
     credor: KAM-412
+  - eixo: job
+    nomes:
+      - "reanalise-do-screening"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-499: parado nos dois ambientes (RELEITURA_PARADA_EM), à espera da ordem do fundador sobre o custo do
+      classificador. É obrigatório antes de ligar a ficha do produto em produção.
+    credor: KAM-499
   - eixo: rota
     nomes:
       - "https"

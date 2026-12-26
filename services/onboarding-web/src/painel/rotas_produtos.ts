@@ -49,7 +49,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       falhou("produtos", "indisponivel");
       return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
-    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono), 200, n, sessao.renovar);
+    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono, opcoes.ficha !== undefined), 200, n, sessao.renovar);
   });
 
   // **Um produto, pelo `get-offer`** (KAM-206): o formulário do preço saiu da

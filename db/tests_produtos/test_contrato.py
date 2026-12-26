@@ -329,6 +329,8 @@ class TestOsPrivilegios(ComOfertas):
                 "caracteristicas",
                 "garantia",
                 "ficha_origem",
+                # KAM-479 (0145): a politica nova cala-a.
+                "ficha_recusada_at",
             },
         }
         todas = {
@@ -373,6 +375,8 @@ class TestOsPrivilegios(ComOfertas):
                 "caracteristicas",
                 "garantia",
                 "ficha_origem",
+                # KAM-479 (0145): a politica nova cala-a.
+                "ficha_recusada_at",
             ),
         }
         for tabela, colunas in todas.items():

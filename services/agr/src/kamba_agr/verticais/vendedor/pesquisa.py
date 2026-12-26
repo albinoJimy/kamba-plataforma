@@ -7,12 +7,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from kamba_core.catalogo.categorias import NOMES
 from kamba_core.idx.pesquisa import LIMITE_DA_PAGINA, LIMITE_DO_TOTAL
 
-from ...saida import PREFIXO_DE_MAIS
+from ...saida import PREFIXO_DA_CATEGORIA, PREFIXO_DE_MAIS
 from ...validador.render import PREFIXO_DE_QUANTIDADE
 from ...tls.erros import NOT_FOUND
 from ...tls.vendedor import LIMITE_DA_QUERY
+from .ajuda import com_alternativas, com_categorias
 from .apoio import (
     Dependencias,
     _aviso_do_erro,
@@ -80,7 +82,8 @@ def retrieve(deps: Dependencias):
                 "avisos": _avisos_com(estado, QUAL_DAS_OPCOES),
             }
         escolhida = _opcao_do_turno(estado)
-        if escolhida is not None and escolhida[0] != PREFIXO_DE_QUANTIDADE:
+        categoria = escolhida[1] if escolhida and escolhida[0] == PREFIXO_DA_CATEGORIA else None
+        if escolhida is not None and categoria is None and escolhida[0] != PREFIXO_DE_QUANTIDADE:
             # KAM-375 (*select-first*): um resultado ou uma variante tocados numa
             # `lista` sao **esse** `sku`, e nao se pesquisa o rotulo. A leitura
             # confirma que o `sku` existe no catalogo deste *tenant*: o id volta
@@ -117,7 +120,8 @@ def retrieve(deps: Dependencias):
             paginacao = {"cursor": continuacao["cursor"], "limite": LIMITE_DA_PAGINA}
             total_anterior = int(continuacao.get("total") or 0)
         else:
-            query = _query_de(_texto_a_tratar(estado))
+            # KAM-387: uma categoria tocada pesquisa-se pelo nome que a pede inteira (KAM-386).
+            query = NOMES[categoria][0] if categoria else _query_de(_texto_a_tratar(estado))
             paginacao = {"cursor": None, "limite": LIMITE_DA_PAGINA} if paginar else None
             total_anterior = 0
         resultado = await _invocar(
@@ -176,7 +180,7 @@ def retrieve(deps: Dependencias):
         return delta
 
     async def com_a_jornada(estado: dict[str, Any]) -> dict[str, Any]:
-        delta = await no(estado)
+        delta = await com_categorias(deps, estado, await no(estado))
         if deps.jornada:
             if "paginacao" not in delta:
                 # KAM-356: um turno que nao listou (pergunta, falha, negociacao)
@@ -263,7 +267,7 @@ async def os_parecidos(
         "ofertas": tuple(_oferta_crua(c) for c in candidatos),
         **({"avisos": _avisos_com(estado, aviso)} if aviso else {}),
     }
-    lido = await tools_read(deps)({**estado, "ofertas": delta["ofertas"]})
+    lido = await _ler_as_ofertas(deps, {**estado, "ofertas": delta["ofertas"]})
     if "ofertas" not in lido:
         # A loja nao respondeu: sem lista, nao se anuncia uma, e nao se lembra o que nao se mostrou.
         return {**lido, "ultima_oferta": None, **fim}
@@ -288,31 +292,35 @@ def _sem_vazios(linha: Mapping[str, Any]) -> dict[str, Any]:
     return {chave: valor for chave, valor in linha.items() if valor not in (None, "")}
 
 
+async def _ler_as_ofertas(deps: Dependencias, estado: dict[str, Any]) -> dict[str, Any]:
+    skus = tuple(o["sku"] for o in estado.get("ofertas") or ())
+    if not skus:
+        return {}
+    resultado = await _com_retry(
+        lambda: _invocar(deps, estado, "get_price_stock", {"skus": skus})
+    )
+    if not resultado.ok:
+        return {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
+    por_sku = {linha["sku"]: linha for linha in resultado.data.get("linhas") or ()}
+    # KAM-330: a linha **completa** a oferta e nao a substitui. Um campo vazio
+    # da linha (um COM anterior ao KAM-331 nao trazia nome) deixava a oferta
+    # com o nome vazio: a resposta saia «stg-carregador - » em staging.
+    # KAM-357: a imagem e a da pesquisa; a linha do preco nao a substitui.
+    ofertas = tuple(
+        _oferta_crua(
+            {**o, **_sem_vazios(por_sku.get(o["sku"], {})), "media_ref": o.get("media_ref")}
+        )
+        for o in estado.get("ofertas") or ()
+    )
+    ficha = await ler_ficha(deps, estado, ofertas)
+    return {"facts": (*resultado.facts, *ficha), "ofertas": ofertas}
+
+
 def tools_read(deps: Dependencias):
-    """Linha 20: preco e stock das ofertas do turno, como *facts*."""
+    """Linha 20: preco e stock das ofertas do turno, como *facts*; e, esgotadas todas, o que ha em vez delas."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        skus = tuple(o["sku"] for o in estado.get("ofertas") or ())
-        if not skus:
-            return {}
-        resultado = await _com_retry(
-            lambda: _invocar(deps, estado, "get_price_stock", {"skus": skus})
-        )
-        if not resultado.ok:
-            return {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
-        por_sku = {linha["sku"]: linha for linha in resultado.data.get("linhas") or ()}
-        # KAM-330: a linha **completa** a oferta e nao a substitui. Um campo vazio
-        # da linha (um COM anterior ao KAM-331 nao trazia nome) deixava a oferta
-        # com o nome vazio: a resposta saia «stg-carregador - » em staging.
-        # KAM-357: a imagem e a da pesquisa; a linha do preco nao a substitui.
-        ofertas = tuple(
-            _oferta_crua(
-                {**o, **_sem_vazios(por_sku.get(o["sku"], {})), "media_ref": o.get("media_ref")}
-            )
-            for o in estado.get("ofertas") or ()
-        )
-        ficha = await ler_ficha(deps, estado, ofertas)
-        return {"facts": (*resultado.facts, *ficha), "ofertas": ofertas}
+        return await com_alternativas(deps, estado, await _ler_as_ofertas(deps, estado))
 
     return no
 
