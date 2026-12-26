@@ -203,6 +203,7 @@ CREATE OR REPLACE FUNCTION evt_emitir(
 RETURNS uuid LANGUAGE plpgsql AS $$
 DECLARE v_id uuid := uuidv7(); v_seq bigint; v_part smallint;
 BEGIN
+  -- KAM-450: o telefone procura-se no texto sem o `2449` do último bloco dos UUID (`FIM_DE_UUID` do `pii.ts`)
   IF p_payload::text ~ '\+?244 ?9[0-9]{8}' OR p_payload::text ~ '"\+[0-9]{9,15}"' THEN
     RAISE EXCEPTION 'evento % contém padrão de telefone (PII P2)', p_tipo USING ERRCODE = 'check_violation';
   END IF;

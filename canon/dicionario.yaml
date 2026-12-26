@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.262"
+versao_dicionario: "1.263"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -33171,6 +33171,32 @@ entradas:
     nomes: []
     nomes_nota:
       - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.137"
+    conceito: "O que deixa de contar como telefone"
+    canonico: "o 2449 com que comece o último bloco de um UUID escrito com hífenes"
+    literais:
+      - "2449"
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.137"
+    conceito: "O que continua recusado"
+    canonico: "um telefone sozinho, em texto ou ao lado de um UUID"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.137"
+    conceito: "A mesma regra em TypeScript"
+    canonico: "FIM_DE_UUID, no pii.ts"
+    literais:
+      - "FIM_DE_UUID"
+      - "pii.ts"
+    nomes:
+      - "FIM_DE_UUID"
+      - "pii.ts"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

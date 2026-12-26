@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.262 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.263 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6612,6 +6612,17 @@ da mesma categoria. Nos dois casos numa lista (§3.35) cuja última linha é o c
 Pedir as categorias, as alternativas ou a confirmação de uma referência não conta como uma pesquisa do cliente nos indicadores (§3.130). Nunca se diz quantas unidades há
 (decisão de 2026-12-15).
 
+### 3.137 A guarda de telefone dos eventos e os UUID (KAM-450)
+
+*Emenda 1.263, **proposta**.* Revisão `0146`. O padrão do telefone angolano são doze algarismos seguidos, e o último bloco de um UUID tem doze:
+quando calhava, a `platform.evt_emitir` ou a `platform.append_payment_event` recusavam o evento, e a operação desfazia-se com ele.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O que deixa de contar como telefone | o `2449` com que comece o último bloco de um UUID escrito com hífenes | — | *proposta*. Só esses quatro algarismos saem do texto antes da procura; o resto do UUID, e tudo à volta, continua a ler-se |
+| O que continua recusado | um telefone sozinho, em texto ou ao lado de um UUID | — | *proposta*. E também um UUID sem hífenes, cortado, colado a mais letras ou algarismos, ou acabado em `244` e seguido de um espaço e nove algarismos: na dúvida, recusa-se |
+| A mesma regra em TypeScript | `FIM_DE_UUID`, no `pii.ts` | — | *proposta*. O publicador lê com ela o envelope inteiro |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6894,3 +6905,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.260 | Dezembro 2026 | **Emenda (*proposta*), KAM-402: o comprovativo de transferência e os dados bancários da loja.** §3.134 nova: a flag `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada por omissão, a função `platform.manual_anexar`, os toques `paguei:` e `anexo:`, a tabela `platform.payment_account_changes` e as funções `platform.conta_bancaria_*`. §3.45: a fase `comprovativo_cliente`. §3.4: as colunas `banco`, `titular` e `iban`. DDL na revisão `0143`. | Equipa KAMBÁ (redigido por agente) |
 | 1.261 | Dezembro 2026 | **Emenda (*proposta*), KAM-387: a ajuda quando a pesquisa falha.** §3.135 nova: a flag `KAMBA_AJUDA_NA_PESQUISA`, desligada por omissão, o toque `cat:{categoria}` e os rótulos das categorias, os filtros `categorias`, `alternativas_a` e `referencia` do `search_catalog`, e a pesquisa pela referência. §3.31: grafo 1.25.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.262 | Dezembro 2026 | **Emenda (*proposta*), KAM-479: a ficha que uma política nova recusa.** §3.114: a coluna `offer_terms.ficha_recusada_at` e os dois avisos ao dono. DDL na revisão `0145`. | Equipa KAMBÁ (redigido por agente) |
+| 1.263 | Dezembro 2026 | **Emenda (*proposta*), KAM-450: a guarda de telefone dos eventos e os UUID.** §3.137 nova: o último bloco de um UUID com hífenes deixa de contar como telefone, na `evt_emitir` e na `append_payment_event`. DDL na revisão `0146`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
