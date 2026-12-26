@@ -378,7 +378,9 @@ def extrair(
     por_saber = [t for t in pergunta.tokens_nao_resolvidos if t not in fora]
 
     categoria: str | None = None
-    for i, n in _janelas(tokens, livres):
+    # O «de» conta dentro do nome da categoria: «material de construção» (KAM-387).
+    com_de = [livre or t == "de" for t, livre in zip(tokens, livres, strict=True)]
+    for i, n in _janelas(tokens, com_de):
         frase = " ".join(tokens[i : i + n])
         pedida = next((c for c in sorted(conhecidos.categorias) if frase in NOMES.get(c, ())), None)
         # So quando nao ha mais nada que a loja conheca: «sabao para roupa» e sabao.

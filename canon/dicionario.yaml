@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.262"
+versao_dicionario: "1.264"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10094,11 +10094,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.24.0"
+    canonico: "1.25.0"
     literais:
-      - "1.24.0"
+      - "1.25.0"
     nomes: []
     nomes_nota:
+      - "cat"
+      - "ajuda"
+      - "draft"
       - "PEDE_COMPROVATIVO"
       - "anexo"
       - "NADA_NESSE_PRECO"
@@ -33042,6 +33045,131 @@ entradas:
       - "lote"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.135"
+    conceito: "Interruptor da ajuda"
+    canonico: "KAMBA_AJUDA_NA_PESQUISA"
+    literais:
+      - "KAMBA_AJUDA_NA_PESQUISA"
+    nomes:
+      - "KAMBA_AJUDA_NA_PESQUISA"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_FILTROS_DA_PESQUISA"
+    variantes_literais: []
+  - seccao: "3.135"
+    conceito: "Categoria tocada"
+    canonico: "cat:{categoria}"
+    literais:
+      - "cat:{categoria}"
+    nomes:
+      - "cat"
+      - "categoria"
+    nomes_nota:
+      - "id"
+      - "outra"
+      - "produto"
+      - "nomes"
+    variantes_literais: []
+  - seccao: "3.135"
+    conceito: "Rótulos das categorias"
+    canonico: "Moda, Mercearia, Comida, Beleza, Electrónica, Serviços, Material de construção"
+    literais:
+      - "Moda"
+      - "Mercearia"
+      - "Comida"
+      - "Beleza"
+      - "Electrónica"
+      - "Serviços"
+      - "Material de construção"
+    nomes:
+      - "Moda"
+      - "Mercearia"
+      - "Comida"
+      - "Beleza"
+      - "Electr"
+      - "nica"
+      - "Servi"
+      - "os"
+      - "Material"
+      - "de"
+      - "constru"
+      - "o"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.135"
+    conceito: "Pedir as categorias"
+    canonico: "filtros.categorias = loja"
+    literais:
+      - "filtros.categorias"
+      - "loja"
+    nomes:
+      - "filtros.categorias"
+      - "loja"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.135"
+    conceito: "Pedir as alternativas"
+    canonico: "filtros.alternativas_a = o sku esgotado"
+    literais:
+      - "filtros.alternativas_a"
+      - "sku"
+    nomes:
+      - "filtros.alternativas_a"
+      - "sku"
+    nomes_nota:
+      - "search_catalog"
+      - "categorias"
+    variantes_literais: []
+  - seccao: "3.135"
+    conceito: "O que o turno oferece"
+    canonico: "draft.ajuda = {alternativas} ou {categorias}"
+    literais:
+      - "draft.ajuda"
+      - "alternativas"
+      - "categorias"
+    nomes:
+      - "draft.ajuda"
+      - "alternativas"
+      - "categorias"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.135"
+    conceito: "Confirmar uma referência"
+    canonico: "filtros.referencia = texto"
+    literais:
+      - "filtros.referencia"
+      - "texto"
+    nomes:
+      - "filtros.referencia"
+      - "texto"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.135"
+    conceito: "Referência de um artigo"
+    canonico: "offer_terms.sku"
+    literais:
+      - "offer_terms.sku"
+    nomes:
+      - "offer_terms.sku"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.135"
+    conceito: "Prazo da ajuda"
+    canonico: "1,5 s"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.135"
+    conceito: "Prazo da referência"
+    canonico: "300 ms"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
   - seccao: "3.136"
     conceito: "A tarefa"
     canonico: "job reanalise-do-screening"
@@ -33052,8 +33180,7 @@ entradas:
       - "do"
       - "screening"
     nomes_nota:
-      - "staging"
-      - "prod"
+      - "RELEITURA_PARADA_EM"
     variantes_literais: []
   - seccao: "3.136"
     conceito: "Quanto pode gastar"
@@ -33102,6 +33229,20 @@ entradas:
       - "lote"
     variantes_literais: []
   - seccao: "3.136"
+    conceito: "Se a tarefa corre"
+    canonico: "KAMBA_RELEITURA_DOS_CONTEUDOS e screening_releitura_ligada"
+    literais:
+      - "KAMBA_RELEITURA_DOS_CONTEUDOS"
+      - "screening_releitura_ligada"
+    nomes:
+      - "KAMBA_RELEITURA_DOS_CONTEUDOS"
+      - "screening_releitura_ligada"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.136"
     conceito: "O que se gastou"
     canonico: "screening_gasto_usd"
     literais:
@@ -33117,6 +33258,32 @@ entradas:
       - "screening_ilegiveis"
     nomes:
       - "screening_ilegiveis"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.137"
+    conceito: "O que deixa de contar como telefone"
+    canonico: "o 2449 com que comece o último bloco de um UUID escrito com hífenes"
+    literais:
+      - "2449"
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.137"
+    conceito: "O que continua recusado"
+    canonico: "um telefone sozinho, em texto ou ao lado de um UUID"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.137"
+    conceito: "A mesma regra em TypeScript"
+    canonico: "FIM_DE_UUID, no pii.ts"
+    literais:
+      - "FIM_DE_UUID"
+      - "pii.ts"
+    nomes:
+      - "FIM_DE_UUID"
+      - "pii.ts"
     nomes_nota: []
     variantes_literais: []
 

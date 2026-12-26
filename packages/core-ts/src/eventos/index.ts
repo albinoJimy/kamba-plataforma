@@ -50,6 +50,7 @@ export {
 
 export {
   E164_ENTRE_ASPAS,
+  FIM_DE_UUID,
   PADROES_DE_TELEFONE,
   PadraoDeTelefoneError,
   TELEFONE_AO,

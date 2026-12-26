@@ -287,6 +287,7 @@ REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 INDICE = "db/indice.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
 IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
+IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
@@ -467,6 +468,7 @@ RELEITURA = "packages/core-ts/src/screening/releitura.ts"
 RETIRADA = "packages/core-ts/src/screening/retirada.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
+AJUDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ajuda.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
@@ -504,6 +506,7 @@ ESPERA_NO_AGR = "services/agr/src/kamba_agr/eventos/espera.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
+REV_GUARDA_UUID = _revisao_por_glob("*_guarda_de_telefone_e_uuid.py")
 REV_ENTREGA_PRESA = _revisao_por_glob("*_entrega_presa_ao_actor.py")
 #: KAM-279: a funcao do consumo que desce o stock (6B do KAM-277), pela razao da do
 #: Catalogo AI — o numero (`0094`) e provisorio. O ensaio que a prova e o
@@ -1745,9 +1748,22 @@ MUTACOES = [
     # ------------------------------------------------------------------- KAM-005
     # Outbox, envelope e publicador. As da revisao correm no gate 8 (suite
     # `tests`); as que tiram RLS correm no gate 6 (`ISOLAMENTO`).
-    ("0004: guarda de PII sem o padrao angolano", REV4,
-     "IF p_payload::text ~ '\\+?244 ?9[0-9]{8}' OR p_payload::text ~ '\"\\+[0-9]{9,15}\"' THEN",
-     "IF p_payload::text ~ '\"\\+[0-9]{9,15}\"' THEN"),
+    ("guarda de telefone: a `evt_emitir` volta a recusar um UUID", REV_GUARDA_UUID,
+     '    "platform.evt_emitir(text, smallint, uuid, text, text, jsonb, text, text[], uuid, uuid, text, text, timestamptz)",\n',
+     ""),
+    ("guarda de telefone: a excepcao da base passa a tirar qualquer telefone", REV_GUARDA_UUID,
+     '((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449',
+     '()2449'),
+    ("guarda de telefone: a excepcao da base aceita um UUID colado a mais algarismos", REV_GUARDA_UUID,
+     "2449([0-9]{8})(?![0-9A-Za-z])'",
+     "2449([0-9]{8})'"),
+    # Na `0146` e nao na `0004`: e ela que troca esta linha, e sem ela la a migracao recusava-se a subir.
+    ("guarda de telefone: a base deixa de ler o texto", REV_GUARDA_UUID,
+     "r\"'((?<!",
+     "r\"'.*|((?<!"),
+    ("guarda de telefone: a excepcao da base come o fim do UUID", REV_GUARDA_UUID,
+     r"'\1u\2', 'g'",
+     r"'\1u', 'g'"),
     ("0004: guarda de PII sem o padrao E.164", REV4,
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{8}' OR p_payload::text ~ '\"\\+[0-9]{9,15}\"' THEN",
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{8}' THEN"),
@@ -1991,6 +2007,21 @@ MUTACOES = [
     ("eventos: o envelope aceita classe_pii P2", EV_ENVELOPE,
      '  if (classe === "P2") {',
      '  if (classe === "P9") {', EVENTOS),
+    ("eventos: a guarda volta a ler um telefone num UUID", EV_PII,
+     'texto.replace(FIM_DE_UUID, "$1u$2")',
+     "texto"),
+    ("eventos: a excepcao do UUID passa a tirar qualquer telefone", EV_PII,
+     "/((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449",
+     "/()2449"),
+    ("eventos: a excepcao do UUID aceita algarismos a mais", EV_PII,
+     "2449([0-9]{8})(?![0-9A-Za-z])/g",
+     "2449([0-9]{8})/g"),
+    ("eventos: a excepcao come o fim do UUID", EV_PII,
+     '"$1u$2"',
+     '"$1u"'),
+    ("eventos: a excepcao so tira o primeiro UUID", EV_PII,
+     "(?![0-9A-Za-z])/g",
+     "(?![0-9A-Za-z])/"),
     ("eventos: o guarda de PII perde o padrao angolano", EV_PII,
      "export const PADROES_DE_TELEFONE = [TELEFONE_AO, E164_ENTRE_ASPAS] as const;",
      "export const PADROES_DE_TELEFONE = [E164_ENTRE_ASPAS] as const;"),
@@ -7874,6 +7905,12 @@ MUTACOES = [
     # passo de canario do `test_concorrencia.py` ja constroi a mao** — esta
     # ataca a revisao de producao, e o `test_vinte_chamadas_concorrentes_dao_1_a_20`
     # tem de a matar.
+    ('guarda de telefone: o ledger volta a recusar um UUID no conteudo', REV_GUARDA_UUID,
+     '    "platform.append_payment_event(uuid,text,uuid,bigint,text,boolean,text,text,text,uuid,text,jsonb,timestamptz)",\n',
+     ""),
+    ('guarda de telefone: o ledger volta a recusar um UUID no motivo', REV_GUARDA_UUID,
+     '    "platform.append_payment_event(uuid, text, uuid, bigint, text, boolean, text, text, text, uuid, text, jsonb, timestamptz)",\n',
+     ""),
     ('revisao 0035: o payload do evento deixa de passar pela guarda de PII', REV35,
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{{8}}'",
      "IF false AND p_payload::text ~ '\\+?244 ?9[0-9]{{8}}'",
@@ -8984,6 +9021,22 @@ MUTACOES = [
      "or (a_par_do_indice and entrada.marca != marca)", "or False", PRODUTOS),
     ("pesquisa: a marca recusada volta a sair", IDX_PESQUISA,
      'recusa=tsquery(filtros.sem_marcas, "A")', "recusa=None", PRODUTOS),
+    # KAM-387: o que se oferece em vez do que falta tem de se poder vender.
+    ("ajuda: oferece um esgotado como alternativa", IDX_AJUDA,
+     "   WHERE v.publicado AND v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   ORDER BY",
+     "   WHERE v.publicado\n     AND {_ACTIVA}\n   ORDER BY", PRODUTOS),
+    ("ajuda: oferece um despublicado como alternativa", IDX_AJUDA,
+     "   WHERE v.publicado AND v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   ORDER BY",
+     "   WHERE v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   ORDER BY", PRODUTOS),
+    ("ajuda: oferece uma categoria so de esgotados", IDX_AJUDA,
+     "     AND v.publicado AND v.stock_nivel <> 'esgotado'\n     AND {_ACTIVA}\n   GROUP BY",
+     "     AND v.publicado\n     AND {_ACTIVA}\n   GROUP BY", PRODUTOS),
+    ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
+     "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
+    ("ajuda: uma loja suspensa continua a oferecer", IDX_AJUDA,
+     " AND t.estado = 'ativo')", ")", PRODUTOS),
+    ("ajuda: material de construcao deixa de ser uma categoria", "libs/py-core/src/kamba_core/idx/filtros.py",
+     'livre or t == "de" for', "livre for", PRODUTOS),
     ("consumidor: a ficha nao chega ao indice", IDX_CONSUMIDOR,
      "        partial(efeito, com_ficha=com_ficha),\n", "        efeito,\n", PRODUTOS),
     ("consumidor: ligar a flag nao reescreve o que ja la esta", IDX_CONSUMIDOR,
@@ -11163,6 +11216,30 @@ export const MOVER_MORADAS =""",
      "        if any(o.id in _DO_MENU for o in self.opcoes):\n",
      "        if False:\n",
      AGR_UNIT),
+    # KAM-387: `test_ajuda_na_pesquisa`, por esta ordem: `test_a_que_esgotou_entretanto_nao_se_oferece`,
+    # `test_pedir_mais_do_que_ha_nao_e_estar_esgotado`, `test_havendo_um_com_stock_a_lista_e_a_de_sempre`,
+    # `test_uma_pergunta_por_fazer_ou_uma_falha_nossa_nao_e_um_nao_ha` e `test_a_guarda_nao_a_da_como_fora_de_ambito`.
+    ("ajuda: oferece o que esgotou entretanto", AJUDA_NO_AGR,
+     "        if sku not in sem_stock and _mostra_se(oferta) and (", "        if _mostra_se(oferta) and (", AGR_UNIT),
+    ("ajuda: pedir de mais passa por esgotado", AJUDA_NO_AGR,
+     "    if not lido.ok or not any(f.kind == \"stock\" and not f.value for f in lido.facts):\n",
+     "    if not lido.ok:\n", AGR_UNIT),
+    ("ajuda: um com stock nao impede as alternativas", AJUDA_NO_AGR,
+     "    if any(o[\"sku\"] not in esgotados or", "    if any(", AGR_UNIT),
+    ("ajuda: uma falha nossa le-se como nao ha", AJUDA_NO_AGR,
+     "    return novos <= _NAO_HA\n", "    return True\n", AGR_UNIT),
+    ("ajuda: a guarda barra a referencia que a pergunta pede", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
+     "                    or await escreveu_uma_referencia(deps, estado, texto)\n", "", AGR_UNIT),
+    # E, por esta ordem: `test_quem_fala_de_pagar_nao_procura_um_artigo`,
+    # `test_um_numero_escolhe_a_categoria_e_nao_unidades_do_esgotado` e
+    # `test_um_nome_que_a_guarda_recusa_nao_cala_a_resposta`.
+    ("ajuda: a referencia de um pagamento procura um artigo", AJUDA_NO_AGR,
+     " and not declarou_pagamento(texto) and not fala_de_pagar(texto)", "", AGR_UNIT),
+    ("ajuda: «2» depois das categorias compra o esgotado", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "        ofertas = tuple(o for o in ofertas if o[\"sku\"] in (ajuda.get(\"alternativas\") or ()))\n"
+     "        delta[\"ultima_oferta\"] = None\n", "        pass\n", AGR_UNIT),
+    ("ajuda: um nome com preco cala a resposta", AJUDA_NO_AGR,
+     " and _mostra_se(oferta) and", " and", AGR_UNIT),
     # Uma linha que a guarda recusa calava a resposta inteira.
     ("ficha: uma linha recusada chega a guarda de saida", FICHA_NO_AGR,
      '        == "ok"\n',
@@ -12957,6 +13034,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_ficha_do_produto",
     # KAM-383: idem, para as mutacoes `menu:`.
     "test_menu_de_entrada",
+    # KAM-387: idem, para as mutacoes `ajuda:` do AGR.
+    "test_ajuda_na_pesquisa",
     # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
     "test_ponto_de_levantamento",
     # KAM-399: idem, para as mutacoes `cancelar a encomenda:` do AGR.

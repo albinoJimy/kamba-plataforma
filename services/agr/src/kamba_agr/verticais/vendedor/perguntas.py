@@ -22,6 +22,13 @@ _DECLARADAS: Final = (
         LISTA,
         "cada linha leva o preço, que um botão não mostra",
     ),
+    # KAM-387. Quando a pesquisa nao da nada: ate tres, e o colega no fim.
+    Pergunta(
+        "categorias",
+        LISTA,
+        "são até três e o colega no fim, e a mesma pergunta não muda de forma com o que a loja tem",
+        textos=("categorias", "categorias_sem_stock"),
+    ),
     Pergunta(
         "quantidades",
         LISTA,
@@ -214,6 +221,8 @@ _DECLARADAS: Final = (
             "por_refazer",
             "comprar",
             "procurar",
+            "procurar_com_dica",
+            "dica",
         ),
     ),
     Pergunta(
@@ -275,6 +284,7 @@ PERGUNTAS: Final = {p.nome: p for p in _DECLARADAS}
 _DO_ID: Final = {
     "opt:": "resultados",
     "var:": "resultados",
+    "cat:": "categorias",
     "mais:": "ver_mais",
     "art:": "artigo",
     "img:": "imagem",

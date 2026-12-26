@@ -40,6 +40,12 @@ _NAO_DECLARACAO: Final = re.compile(r"\bnao\s+(?:\w+\s+)?(?:paguei|pagamos|trans
 _FALA_DE_PAGAR: Final = re.compile(r"\bpag")
 
 
+def fala_de_pagar(texto: str) -> bool:
+    from ...validador.normalizacao import sem_acento
+
+    return _FALA_DE_PAGAR.search(sem_acento(texto.lower())) is not None
+
+
 def declarou_pagamento(texto: str) -> bool:
     """Se o cliente disse que pagou, por palavras (KAM-318)."""
     from ...validador.normalizacao import sem_acento

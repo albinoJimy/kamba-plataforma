@@ -271,6 +271,19 @@ TEXTOS_DA_JORNADA: Final = {
     "nada_com_tudo": "Não encontrei nada com tudo o que pediu. O mais parecido que a loja tem:",
 }
 
+#: KAM-387, *proposta*. Quando a pesquisa nao da nada, ou so da artigos esgotados: o que se oferece em
+#: vez disso, numa lista cuja ultima linha e o colega. So saem com `KAMBA_AJUDA_NA_PESQUISA=ligada`.
+TEXTOS_DA_AJUDA: Final = {
+    # A seguir a pergunta das boas-vindas.
+    "dica": "Escreva o nome, a marca, a referência ou uma descrição.",
+    "procurar_com_dica": "Que produto procura? Escreva o nome, a marca, a referência ou uma descrição.",
+    "resultados": "Encontrei estes produtos:",
+    # Depois do «Não encontrei esse artigo no catálogo da loja.».
+    "categorias": "Escreva-o de outra maneira, ou escolha uma categoria da lista.",
+    "categorias_sem_stock": "Para ver outros produtos, escolha uma categoria da lista ou escreva o que procura.",
+    "alternativas": "Da mesma categoria, a loja tem:",
+}
+
 #: KAM-383, *proposta*: o fundador aprova-os antes de a `KAMBA_MENU_DE_ENTRADA` se ligar. A resposta a
 #: uma saudacao: o que ficou a meio, ou o menu. So saem pelo `safe_reply`, e o numero e o total vem do COM.
 TEXTOS_DA_ENTRADA: Final = {

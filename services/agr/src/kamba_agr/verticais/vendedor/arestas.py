@@ -178,7 +178,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: ser um comprovativo, e o aviso `PEDE_COMPROVATIVO`, atras da flag
 #: `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` (KAM-402). Os toques resolvem-se antes do grafo: sem nos nem
 #: arestas novos. Um *checkpoint* de antes le-se igual.
-VERSAO_DO_GRAFO: Final = "1.24.0"
+#: **1.25.0:** uma pesquisa sem resultados oferece as categorias da loja, e um artigo esgotado as
+#: alternativas da mesma categoria, atras da flag `KAMBA_AJUDA_NA_PESQUISA` (KAM-387). O toque
+#: `cat:{categoria}` toma a 11. O que se oferece vai no `draft["ajuda"]`, que e so do turno. Um
+#: *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta novos.
+VERSAO_DO_GRAFO: Final = "1.25.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

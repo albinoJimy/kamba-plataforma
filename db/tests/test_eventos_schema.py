@@ -47,6 +47,7 @@ from tests.base import (
     VIOLACAO_DE_CHECK,
     ComBase,
     ConsultaDoTypeScript,
+    alembic_ok,
 )
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -59,6 +60,11 @@ FIXTURE_DE_PII = (
 #: aos da revisao; `TestParidadeDoGuardaDePii` confirma que a revisao os contem.
 PADRAO_TELEFONE_AO = r"\+?244 ?9[0-9]{8}"
 PADRAO_E164 = r'"\+[0-9]{9,15}"'
+
+#: O que a guarda tira antes de procurar o telefone (KAM-450): o `2449` do ultimo bloco de um UUID.
+FIM_DE_UUID = (
+    r"((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449([0-9]{8})(?![0-9A-Za-z])"
+)
 
 REVISAO = RAIZ / "db" / "migrations" / "versions" / "0004_outbox_e_eventos.py"
 
@@ -549,6 +555,44 @@ class TestGuardaDePii(ComEventos):
             [(True, False)],
         )
 
+    def test_um_uuid_passa_com_o_padrao_em_qualquer_posicao(self) -> None:
+        """KAM-450: doze algarismos comecados por `2449` em cada posicao de um UUID, e em cada campo."""
+        conexao, cursor = self.admin()
+        base = "abcdefabcdefabcdefabcdefabcdefab"
+        for posicao in range(len(base) - 11):
+            letras = base[:posicao] + "244912345678" + base[posicao + 12:]
+            identificador = "-".join(
+                (letras[:8], letras[8:12], letras[12:16], letras[16:20], letras[20:])
+            )
+            payload = {
+                "order_id": identificador,
+                identificador: [{"itens": [identificador, identificador.upper()]}],
+                "nota": f"order:{identificador} {identificador}",
+            }
+            with self.subTest(posicao=posicao):
+                _emitir(cursor, self.tenant, self.agregado, payload)
+        conexao.commit()
+
+    def test_um_telefone_ao_lado_de_um_uuid_e_recusado(self) -> None:
+        """A excepcao do KAM-450 e so do ultimo bloco do UUID: o resto do texto continua a ler-se."""
+        import pg8000.dbapi
+
+        conexao, cursor = self.admin()
+        identificador = "9b2f6c1a-7e3d-4c80-b5a1-244912345678"
+        for telefone in ("+244912345678", "244912345678", "+244 912345678", "244 912345678"):
+            for payload in (
+                {"order_id": identificador, "x": telefone},
+                {"x": f"{identificador} {telefone}"},
+                {"x": f"{telefone} {identificador}"},
+                {"x": f"{identificador}/{telefone}/{identificador}"},
+                {telefone: identificador},
+            ):
+                with self.subTest(payload=payload):
+                    with self.assertRaises(pg8000.dbapi.DatabaseError) as capturado:
+                        _emitir(cursor, self.tenant, self.agregado, payload)
+                    self.assertIn("padrao de telefone", str(capturado.exception))
+                    conexao.rollback()
+
     def test_um_payload_sem_telefone_passa(self) -> None:
         conexao, cursor = self.admin()
         identificador = _emitir(
@@ -559,6 +603,33 @@ class TestGuardaDePii(ComEventos):
         )
         conexao.commit()
         self.assertEqual(len(identificador), 36)
+
+
+class TestRevisaoDaGuarda(ComEventos):
+    def test_desce_e_sobe_com_eventos_na_base(self) -> None:
+        """KAM-450: a descida volta a recusar o UUID, a subida aceita-o, e o evento escrito fica."""
+        import pg8000.dbapi
+
+        [ficheiro] = REVISAO.parent.glob("*_guarda_de_telefone_e_uuid.py")
+        achado = re.search(r'^down_revision = "(\w+)"$', ficheiro.read_text(encoding="utf-8"), re.MULTILINE)
+        assert achado is not None
+        payload = {"order_id": "9b2f6c1a-7e3d-4c80-b5a1-244912345678"}
+        conexao, cursor = self.admin()
+        escrito = _emitir(cursor, self.tenant, self.agregado, payload)
+        conexao.commit()
+        alembic_ok("downgrade", achado.group(1))
+        try:
+            with self.assertRaises(pg8000.dbapi.DatabaseError) as capturado:
+                _emitir(cursor, self.tenant, self.agregado, payload)
+            self.assertIn("padrao de telefone", str(capturado.exception))
+            conexao.rollback()
+        finally:
+            alembic_ok("upgrade", "head")
+        _emitir(cursor, self.tenant, self.agregado, payload)
+        conexao.commit()
+        self.assertEqual(
+            self.consultar("SELECT count(*) FROM platform.events_outbox WHERE event_id = %s", (escrito,)), [(1,)]
+        )
 
 
 class TestParidadeDoGuardaDePii(ComBase):
@@ -576,8 +647,8 @@ class TestParidadeDoGuardaDePii(ComBase):
 
     def apanha(self, cadeia: str) -> bool:
         return self.consultar(
-            "SELECT (%s ~ %s) OR (%s ~ %s)",
-            (cadeia, PADRAO_TELEFONE_AO, cadeia, PADRAO_E164),
+            r"SELECT (regexp_replace(%s, %s, '\1u\2', 'g') ~ %s) OR (%s ~ %s)",
+            (cadeia, FIM_DE_UUID, PADRAO_TELEFONE_AO, cadeia, PADRAO_E164),
         )[0][0]
 
     def test_os_padroes_sao_os_da_revisao(self) -> None:
@@ -585,6 +656,31 @@ class TestParidadeDoGuardaDePii(ComBase):
         corpo = REVISAO.read_text(encoding="utf-8")
         self.assertIn(r"p_payload::text ~ '\+?244 ?9[0-9]{8}'", corpo)
         self.assertIn(r"""p_payload::text ~ '"\+[0-9]{9,15}"'""", corpo)
+
+    def test_a_base_corre_a_regra_que_esta_classe_confronta(self) -> None:
+        """Le o corpo que a base tem, e nao o ficheiro de uma revisao: vale para a ultima que o mudar."""
+        corpos = dict(
+            self.consultar(
+                "SELECT p.proname::text, pg_get_functiondef(p.oid) FROM pg_proc p "
+                "JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'platform' "
+                "AND p.proname IN ('evt_emitir', 'append_payment_event')"
+            )
+        )
+        self.assertEqual(sorted(corpos), ["append_payment_event", "evt_emitir"])
+
+        def sem_o_fim(texto: str) -> str:
+            return rf"regexp_replace({texto}, '{FIM_DE_UUID}', '\1u\2', 'g') ~ '{PADRAO_TELEFONE_AO}'"
+
+        for nome, corpo in corpos.items():
+            with self.subTest(funcao=nome):
+                self.assertIn(sem_o_fim("p_payload::text"), corpo)
+                self.assertIn(rf"p_payload::text ~ '{PADRAO_E164}'", corpo)
+        self.assertIn(sem_o_fim("coalesce(p_motivo, '')"), corpos["append_payment_event"])
+
+    def test_a_excepcao_do_typescript_e_a_do_sql(self) -> None:
+        corpo = GUARDA_TS.read_text(encoding="utf-8")
+        self.assertIn(f"export const FIM_DE_UUID =\n  /{FIM_DE_UUID}/g;\n", corpo)
+        self.assertIn('texto.replace(FIM_DE_UUID, "$1u$2")', corpo)
 
     def test_cada_regexp_do_typescript_e_o_padrao_do_sql(self) -> None:
         """A outra metade da paridade: o `RegExp` e o `~` sao a mesma cadeia.
