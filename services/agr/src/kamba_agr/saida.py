@@ -240,6 +240,19 @@ PREFIXO_DE_COMPRAR: Final = "art:comprar:"
 PREFIXO_DE_DETALHES: Final = "art:detalhes:"
 BOTAO_OUTRO_PRODUTO: Final = "art:outro"
 
+#: KAM-387, *proposta*. Uma categoria da loja, com o `id` da `policy/categorias_de_produto.yaml` e o
+#: nome que o cliente le. A `outra` nao se oferece. So saem em lista, onde o titulo leva 24 caracteres.
+PREFIXO_DA_CATEGORIA: Final = "cat:"
+TITULO_DA_CATEGORIA: Final = {
+    "moda": "Moda",
+    "mercearia": "Mercearia",
+    "restauracao": "Comida",
+    "beleza": "Beleza",
+    "electronica": "Electrónica",
+    "servicos": "Serviços",
+    "material_construcao": "Material de construção",
+}
+
 #: KAM-383, *proposta*. As opcoes que so o menu de entrada tem, e o botao que o abre. As outras do
 #: menu sao as do modo degradado (`degradado/textos.py`).
 OPCAO_COMPRAR: Final = "menu:comprar"
@@ -444,6 +457,10 @@ def titulo_do_botao(identificador: str) -> str:
             return TITULO_DO_MEIO[do_meio[0]]
     if re.fullmatch(rf"{PREFIXO_DA_FORMA}[^:]+", identificador):
         return TITULO_DA_FORMA
+    if identificador.startswith(PREFIXO_DA_CATEGORIA):
+        categoria = identificador[len(PREFIXO_DA_CATEGORIA) :]
+        if categoria in TITULO_DA_CATEGORIA:
+            return TITULO_DA_CATEGORIA[categoria]
     if identificador.startswith(PREFIXO_DA_FALTA):
         saida = identificador[len(PREFIXO_DA_FALTA) :].partition(":")[0]
         if saida in TITULO_DA_SAIDA:

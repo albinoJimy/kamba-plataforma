@@ -425,6 +425,16 @@ diferencas:
     credor: KAM-386
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_AJUDA_NA_PESQUISA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-387: categorias e alternativas quando a pesquisa falha, e a pesquisa pela referência. Falta
+      medir em `staging`, aprovar os textos e a ordem do fundador para produção. Sem a
+      `KAMBA_FILTROS_DA_PESQUISA`, nenhuma loja tem categorias no índice, e só vale a referência.
+    credor: KAM-387
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"

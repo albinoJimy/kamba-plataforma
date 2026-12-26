@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.257"
+versao_dicionario: "1.258"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10093,11 +10093,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.23.2"
+    canonico: "1.24.0"
     literais:
-      - "1.23.2"
+      - "1.24.0"
     nomes: []
     nomes_nota:
+      - "cat"
+      - "ajuda"
+      - "draft"
       - "NADA_NESSE_PRECO"
       - "NADA_COM_TUDO"
       - "asset_id"
@@ -32598,6 +32601,112 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Interruptor da ajuda"
+    canonico: "KAMBA_AJUDA_NA_PESQUISA"
+    literais:
+      - "KAMBA_AJUDA_NA_PESQUISA"
+    nomes:
+      - "KAMBA_AJUDA_NA_PESQUISA"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_FILTROS_DA_PESQUISA"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Categoria tocada"
+    canonico: "cat:{categoria}"
+    literais:
+      - "cat:{categoria}"
+    nomes:
+      - "cat"
+      - "categoria"
+    nomes_nota:
+      - "id"
+      - "outra"
+      - "produto"
+      - "nomes"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Rótulos das categorias"
+    canonico: "Moda, Mercearia, Comida, Beleza, Electrónica, Serviços, Material de construção"
+    literais:
+      - "Moda"
+      - "Mercearia"
+      - "Comida"
+      - "Beleza"
+      - "Electrónica"
+      - "Serviços"
+      - "Material de construção"
+    nomes:
+      - "Moda"
+      - "Mercearia"
+      - "Comida"
+      - "Beleza"
+      - "Electr"
+      - "nica"
+      - "Servi"
+      - "os"
+      - "Material"
+      - "de"
+      - "constru"
+      - "o"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Pedir as categorias"
+    canonico: "filtros.categorias = loja"
+    literais:
+      - "filtros.categorias"
+      - "loja"
+    nomes:
+      - "filtros.categorias"
+      - "loja"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Pedir as alternativas"
+    canonico: "filtros.alternativas_a = o sku esgotado"
+    literais:
+      - "filtros.alternativas_a"
+      - "sku"
+    nomes:
+      - "filtros.alternativas_a"
+      - "sku"
+    nomes_nota:
+      - "search_catalog"
+      - "categorias"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "O que o turno oferece"
+    canonico: "draft.ajuda = {alternativas} ou {categorias}"
+    literais:
+      - "draft.ajuda"
+      - "alternativas"
+      - "categorias"
+    nomes:
+      - "draft.ajuda"
+      - "alternativas"
+      - "categorias"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Referência de um artigo"
+    canonico: "offer_terms.sku"
+    literais:
+      - "offer_terms.sku"
+    nomes:
+      - "offer_terms.sku"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Prazo da referência"
+    canonico: "300 ms"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "search_catalog"
     variantes_literais: []
 
 tabelas:

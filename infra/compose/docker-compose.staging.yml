@@ -781,6 +781,9 @@ services:
       # KAM-386: a marca, a categoria e as caracteristicas do pedido filtram a pesquisa. Ligada so em
       # staging, para medir; os textos sao proposta. O `idx` leva a mesma; a ordem nao importa.
       KAMBA_FILTROS_DA_PESQUISA: ligada
+      # KAM-387: categorias e alternativas quando a pesquisa falha. Ligada so em staging, para medir; os
+      # textos sao proposta. Sem a `KAMBA_FILTROS_DA_PESQUISA` nao ha categorias nem alternativas.
+      KAMBA_AJUDA_NA_PESQUISA: ligada
       # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
       # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
       # fundador a 2026-12-16, D1). Ligada so em staging; prod espera pela medicao.

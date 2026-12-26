@@ -66,6 +66,7 @@ from typing import Final
 # junta as duas tabelas — e nao pelo `NOS_DO_GRAFO`, que e do `nos.py`.
 from ....escolhas import PREFIXO_DE_PAGO
 from ....saida import (
+    PREFIXO_DA_CATEGORIA,
     PREFIXO_DA_FALTA,
     PREFIXO_DO_NOVO_DIA,
     dia_do_id,
@@ -79,6 +80,7 @@ from ....saida import (
     PREFIXO_DO_COMPROVATIVO,
     PREFIXO_DO_RESTO,
     PREFIXO_DE_OUTRO_MEIO,
+    TITULO_DA_CATEGORIA,
     TITULO_DA_SAIDA,
     meio_e_referencia,
 )
@@ -127,6 +129,7 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DE_RESULTADO: "produto",
     PREFIXO_DE_VARIANTE: "produto",
     PREFIXO_DE_QUANTIDADE: "comprar",
+    PREFIXO_DA_CATEGORIA: "produto",  # KAM-387: o `retrieve` mostra os artigos dela
     # KAM-388: os dois mostram o artigo; o «Comprar» com a quantidade, o outro com a ficha.
     PREFIXO_DE_COMPRAR: "produto",
     PREFIXO_DE_DETALHES: "produto",
@@ -183,6 +186,8 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             ):
                 return prefixo, f"{sku}:{int(n)}" if sku else str(int(n))
             return None
+        if prefixo == PREFIXO_DA_CATEGORIA:
+            return (prefixo, valor) if valor in TITULO_DA_CATEGORIA else None
         if prefixo == PREFIXO_DA_FALTA:
             return (prefixo, valor) if _FALTA_DO_ID.fullmatch(valor) else None
         if prefixo == PREFIXO_DO_NOVO_DIA:

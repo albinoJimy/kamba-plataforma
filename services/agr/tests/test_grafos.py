@@ -323,6 +323,27 @@ class TestLigacaoDoArranque(unittest.TestCase):
                 )
                 self.assertEqual(deps.menu_de_entrada, ligado)
 
+    def test_a_ajuda_na_pesquisa_so_se_liga_com_a_flag(self) -> None:
+        """KAM-387: desligada por omissao, e so com o tradutor."""
+        base = dict(AMBIENTE_BASE, KAMBA_FASE="piloto", KAMBA_REGISTRY_DIR=str(PASTA))
+        tradutor = {"KAMBA_JORNADA_DO_VENDEDOR": "ligada", "KAMBA_TRADUTOR_DE_ESCOLHAS": "ligada"}
+        for mais, ligado in (
+            (tradutor, False),
+            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "1"}, False),
+            ({"KAMBA_AJUDA_NA_PESQUISA": "ligada"}, False),
+            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "ligada"}, True),
+        ):
+            with self.subTest(**mais):
+                codigo, _ = self._arranque._correr({**base, **mais})
+                self.assertEqual(codigo, 0)
+                portas = self.capturado["compilar"][0][1]
+                deps = Dependencias(
+                    tools=None,
+                    saida=None,
+                    **{p: portas[p] for p in ("jornada", "tradutor", "ajuda_na_pesquisa") if p in portas},
+                )
+                self.assertEqual(deps.ajuda_na_pesquisa, ligado)
+
     def test_a_tranca_renova_o_checkpointer_antes_de_se_tomar(self) -> None:
         """KAM-429: sem isto, um reinicio da base volta a custar um turno, calado."""
         _args, kwargs, _trancas = self.capturado["TrancaDeConversas"]

@@ -21,6 +21,7 @@ from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.saida_da_encomenda import escreveu_um_dia
 from ...tls.preparacao import escreveu_uma_saida
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
+from .ajuda import escreveu_uma_referencia
 from .apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
@@ -429,6 +430,9 @@ def classify(deps: Dependencias):
             or quantidade_do_artigo_mostrado(deps, estado, texto) is not None
         ):
             return {"intent": "comprar"}
+        if intencao is None and escreveu_uma_referencia(deps, texto):
+            # KAM-387: a referencia sozinha e uma pesquisa, e nao vai ao modelo.
+            return {"intent": "produto"}
         if (
             deps.jornada
             and intencao in (None, "produto", "comprar")

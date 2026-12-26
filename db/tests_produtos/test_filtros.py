@@ -17,7 +17,9 @@ from kamba_core.idx import lexico  # noqa: E402 — o `test_indice` poe o caminh
 KZ = 100
 
 
-class TestFiltros(ComIndice):
+class ComFicha(ComIndice):
+    """Uma loja com produtos que levam ficha, e a pesquisa com os filtros ligados."""
+
     def setUp(self) -> None:
         super().setUp()
         self.conexao = self.ligar("app")
@@ -51,6 +53,8 @@ class TestFiltros(ComIndice):
         procura = self.procurar(texto, **opcoes)
         return sorted(linha["sku"] for linha, _ in procura.linhas), procura.largados
 
+
+class TestFiltros(ComFicha):
     def electrodomesticos(self) -> None:
         electronica = {"categoria": "electronica"}
         # A marca do frigorifico so esta na ficha.

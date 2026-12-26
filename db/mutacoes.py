@@ -287,6 +287,7 @@ REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 INDICE = "db/indice.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
 IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
+IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
@@ -448,6 +449,7 @@ REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
+AJUDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ajuda.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
@@ -8958,6 +8960,20 @@ MUTACOES = [
      "or (a_par_do_indice and entrada.marca != marca)", "or False", PRODUTOS),
     ("pesquisa: a marca recusada volta a sair", IDX_PESQUISA,
      'recusa=tsquery(filtros.sem_marcas, "A")', "recusa=None", PRODUTOS),
+    # KAM-387: o que se oferece em vez do que falta tem de se poder vender.
+    ("ajuda: oferece um esgotado como alternativa", IDX_AJUDA,
+     "   WHERE v.publicado AND v.stock_nivel <> 'esgotado'\n   ORDER BY",
+     "   WHERE v.publicado\n   ORDER BY", PRODUTOS),
+    ("ajuda: oferece um despublicado como alternativa", IDX_AJUDA,
+     "   WHERE v.publicado AND v.stock_nivel <> 'esgotado'\n   ORDER BY",
+     "   WHERE v.stock_nivel <> 'esgotado'\n   ORDER BY", PRODUTOS),
+    ("ajuda: oferece uma categoria so de esgotados", IDX_AJUDA,
+     "     AND v.publicado AND v.stock_nivel <> 'esgotado'\n   GROUP BY",
+     "     AND v.publicado\n   GROUP BY", PRODUTOS),
+    ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
+     "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
+    ("ajuda: material de construcao deixa de ser uma categoria", "libs/py-core/src/kamba_core/idx/filtros.py",
+     'livre or t == "de" for', "livre for", PRODUTOS),
     ("consumidor: a ficha nao chega ao indice", IDX_CONSUMIDOR,
      "        partial(efeito, com_ficha=com_ficha),\n", "        efeito,\n", PRODUTOS),
     ("consumidor: ligar a flag nao reescreve o que ja la esta", IDX_CONSUMIDOR,
@@ -10788,6 +10804,20 @@ export const MOVER_MORADAS =""",
      "        if any(o.id in _DO_MENU for o in self.opcoes):\n",
      "        if False:\n",
      AGR_UNIT),
+    # KAM-387: `test_ajuda_na_pesquisa`, por esta ordem: `test_a_que_esgotou_entretanto_nao_se_oferece`,
+    # `test_pedir_mais_do_que_ha_nao_e_estar_esgotado`, `test_havendo_um_com_stock_a_lista_e_a_de_sempre`,
+    # `test_uma_pergunta_por_fazer_ou_uma_falha_nossa_nao_e_um_nao_ha` e `test_a_guarda_nao_a_da_como_fora_de_ambito`.
+    ("ajuda: oferece o que esgotou entretanto", AJUDA_NO_AGR,
+     "        if sku not in sem_stock and (", "        if (", AGR_UNIT),
+    ("ajuda: pedir de mais passa por esgotado", AJUDA_NO_AGR,
+     "    if not lido.ok or not any(f.kind == \"stock\" and not f.value for f in lido.facts):\n",
+     "    if not lido.ok:\n", AGR_UNIT),
+    ("ajuda: um com stock nao impede as alternativas", AJUDA_NO_AGR,
+     "    if any(o[\"sku\"] not in esgotados or", "    if any(", AGR_UNIT),
+    ("ajuda: uma falha nossa le-se como nao ha", AJUDA_NO_AGR,
+     "    return novos <= _NAO_HA\n", "    return True\n", AGR_UNIT),
+    ("ajuda: a guarda barra a referencia que a pergunta pede", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
+     "                    or escreveu_uma_referencia(deps, texto)\n", "", AGR_UNIT),
     # Uma linha que a guarda recusa calava a resposta inteira.
     ("ficha: uma linha recusada chega a guarda de saida", FICHA_NO_AGR,
      '        == "ok"\n',
@@ -12582,6 +12612,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_ficha_do_produto",
     # KAM-383: idem, para as mutacoes `menu:`.
     "test_menu_de_entrada",
+    # KAM-387: idem, para as mutacoes `ajuda:` do AGR.
+    "test_ajuda_na_pesquisa",
     # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
     "test_ponto_de_levantamento",
     # KAM-399: idem, para as mutacoes `cancelar a encomenda:` do AGR.

@@ -1393,6 +1393,23 @@ toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pela
 um nome raro que chegue depois dela segue como uma mensagem qualquer; e uma nota de voz transcrita não passa pelo `separar` (a
 transcrição ainda não está ligada).
 
+**A ajuda quando a pesquisa falha (KAM-387, atrás de `KAMBA_AJUDA_NA_PESQUISA`, desligada; só vale com a jornada e o tradutor de
+escolhas, e conta com os filtros do KAM-386).** O cliente nunca fica sem nada para tocar: recebe uma lista, e a última linha é o
+colega. É o `vendedor/ajuda.py`, chamado pelo `retrieve`, pelo `tools_read` e pelo `cart_build`, sem nó nem aresta novos.
+
+- **Sem resultados**, até três categorias da loja, com a que o pedido nomeia à frente. Tocar numa pesquisa o nome dela. Uma pergunta
+  por fazer («qual deles?», «em kwanzas?») e uma falha nossa não são «não há», e respondem como sempre.
+- **Com tudo esgotado**, até três artigos da mesma categoria, com o preço e o stock lidos nesse instante, por baixo do que falta; sem
+  nenhum, as categorias. Havendo um com stock na resposta, é a lista de sempre. Nunca se diz quantas unidades há.
+- **Numa compra**, o mesmo, e nada vai ao carrinho. Quem pede mais unidades do que há ouve só isso, e com um carrinho aberto a
+  resposta é a do carrinho.
+- **A referência** (`sku`) escrita por inteiro mostra só esse artigo. Sozinha numa mensagem, vai direita à pesquisa: a pergunta diz
+  que se pode escrever, e o modelo podia dá-la como fora de assunto.
+- **Uma leitura que falha** deixa a resposta de sempre.
+
+**Limites:** uma loja sem categorias escritas nos artigos não tem o que oferecer; os artigos da categoria `outra` não têm alternativas;
+e uma referência de oito letras e algarismos sem hífen lê-se como o número de um pedido.
+
 **O menu de entrada e a retoma (KAM-383, atrás de `KAMBA_MENU_DE_ENTRADA`, desligada; só vale com a jornada e o tradutor de
 escolhas).** Uma saudação sozinha recebe o que ficou a meio, ou uma lista de cinco opções. É o `vendedor/menu.py`, chamado pelo
 `safe_reply`, sem nó nem aresta novos. **Uma frase com um produto nunca passa por ele**, seja a primeira da conversa ou a décima.
@@ -2975,3 +2992,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.69 | 2026-12-25 | KAM-434 | §7-F: o aviso de um pedido novo ao dono deixa de dizer o valor, que ele tem de ler no banco |
 | 1.70 | 2026-12-25 | KAM-492 | §7-H: a espera por uma resposta por entregar acaba em 120 s e não gasta tentativas |
 | 1.71 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |
+| 1.72 | 2026-12-26 | KAM-387 | §7-F: sem resultados ou com tudo esgotado, o cliente recebe categorias ou alternativas, com o colega no fim; e a pesquisa pela referência |

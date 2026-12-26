@@ -515,6 +515,12 @@ VARIAVEL_DOS_ESGOTADOS_NO_FIM = "KAMBA_ESGOTADOS_NO_FIM"
 #: liga. O `idx` le a mesma variavel e escreve-as no indice: liga-se la antes.
 VARIAVEL_DOS_FILTROS = "KAMBA_FILTROS_DA_PESQUISA"
 
+#: KAM-387. Uma pesquisa sem resultados oferece as categorias da loja, um artigo esgotado as
+#: alternativas, e a referencia de um artigo encontra-o: so `ligada` a liga, com a
+#: `VARIAVEL_DO_TRADUTOR` e a da jornada. Conta com a `VARIAVEL_DOS_FILTROS`: e ela que poe a categoria
+#: no indice.
+VARIAVEL_DA_AJUDA = "KAMBA_AJUDA_NA_PESQUISA"
+
 #: KAM-361. A referencia de pagamento espera pelo pedido registado, e o registo de
 #: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
 VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
@@ -830,6 +836,7 @@ def main() -> int:
                 ligacao_vectorial,
                 esgotados_no_fim=os.environ.get(VARIAVEL_DOS_ESGOTADOS_NO_FIM, "") == "ligada",
                 com_filtros=os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada",
+                com_referencia=os.environ.get(VARIAVEL_DA_AJUDA, "") == "ligada",
                 # KAM-412: o que se procurou, sem o texto do cliente.
                 contar_procura=(
                     (lambda erro: log.warn(outcome="procura_do_dia", error_code=codigo_com_classe("contagem_perdida", erro)))
@@ -1369,6 +1376,7 @@ def main() -> int:
         **portas_da_entrada(
             log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
         ),
+        "ajuda_na_pesquisa": os.environ.get(VARIAVEL_DA_AJUDA, "") == "ligada",
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.
         "pagamento_depois_do_registo": pagamento_depois_do_registo,

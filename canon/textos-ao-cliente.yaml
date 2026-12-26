@@ -223,6 +223,39 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.nada_com_tudo"
 
+  # KAM-387: quando a pesquisa falha. *Proposta*, por aprovar pelo fundador. Saem so com
+  # KAMBA_AJUDA_NA_PESQUISA ligada. Os rotulos das categorias estao no `TITULO_DA_CATEGORIA` da `saida.py`.
+  - id: vendedor_ajuda_dica
+    texto: "Escreva o nome, a marca, a referência ou uma descrição."
+    accao_seguinte: "escrever o nome, a marca, a referência ou uma descrição do produto"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_AJUDA.dica"
+  - id: vendedor_ajuda_procurar
+    texto: "Que produto procura? Escreva o nome, a marca, a referência ou uma descrição."
+    accao_seguinte: "escrever o nome, a marca, a referência ou uma descrição do produto"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_AJUDA.procurar_com_dica"
+  - id: vendedor_ajuda_resultados
+    texto: "Encontrei estes produtos:"
+    accao_seguinte: "escolher um dos artigos que a mensagem mostra a seguir"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_AJUDA.resultados"
+  - id: vendedor_ajuda_categorias
+    texto: "Escreva-o de outra maneira, ou escolha uma categoria da lista."
+    accao_seguinte: "escrever o pedido de outra maneira, ou escolher uma categoria ou o colega na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_AJUDA.categorias"
+  - id: vendedor_ajuda_categorias_sem_stock
+    texto: "Para ver outros produtos, escolha uma categoria da lista ou escreva o que procura."
+    accao_seguinte: "escolher uma categoria ou o colega na lista da mesma mensagem, ou escrever o que procura"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_AJUDA.categorias_sem_stock"
+  - id: vendedor_ajuda_alternativas
+    texto: "Da mesma categoria, a loja tem:"
+    accao_seguinte: "escolher um dos artigos ou o colega na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_AJUDA.alternativas"
+
   # KAM-426: os quatro textos da encomenda, aprovados pelo fundador a 2026-12-22.
   - id: vendedor_quantas_unidades
     texto: "Quantas unidades quer deste artigo? Escreva o número."

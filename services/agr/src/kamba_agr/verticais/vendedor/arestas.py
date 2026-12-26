@@ -174,7 +174,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.23.2:** os avisos `NADA_NESSE_PRECO` e `NADA_COM_TUDO`, quando a pesquisa largou um filtro do
 #: pedido, e o `cart_build` que entao mostra os parecidos em vez de por um deles no carrinho, atras
 #: da flag `KAMBA_FILTROS_DA_PESQUISA` (KAM-386); *patch*, sem campo do estado, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.23.2"
+#: **1.24.0:** uma pesquisa sem resultados oferece as categorias da loja, e um artigo esgotado as
+#: alternativas da mesma categoria, atras da flag `KAMBA_AJUDA_NA_PESQUISA` (KAM-387). O toque
+#: `cat:{categoria}` toma a 11. O que se oferece vai no `draft["ajuda"]`, que e so do turno. Um
+#: *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta novos.
+VERSAO_DO_GRAFO: Final = "1.24.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
