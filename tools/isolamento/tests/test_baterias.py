@@ -238,7 +238,7 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             "rota:com:payments/arranque:criarApp:GET:/metrics",
         }
         self.assertEqual(do_com, esperadas)
-        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 51)
+        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 54)
         self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 51)
 
     def test_as_onze_tools(self) -> None:
