@@ -789,6 +789,9 @@ services:
       # KAM-387: categorias e alternativas quando a pesquisa falha. Ligada so em staging, para medir; os
       # textos sao proposta. So vale com a `KAMBA_FILTROS_DA_PESQUISA`.
       KAMBA_AJUDA_NA_PESQUISA: ligada
+      # KAM-385: o codigo de barras encontra o artigo, e a referencia tambem sem os hifenes. Ligada so em
+      # staging, para medir. So vale com a `KAMBA_AJUDA_NA_PESQUISA`.
+      KAMBA_CODIGO_DO_ARTIGO: ligada
       # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
       # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
       # fundador a 2026-12-16, D1). Ligada so em staging; prod espera pela medicao.
@@ -1068,6 +1071,8 @@ services:
       # KAM-390: o dono escreve o stock e importa por CSV. A mesma flag no
       # `onboarding-web`; exige a de cima, e sem ela o COM nao arranca.
       COM_STOCK_DO_DONO: "1"
+      # KAM-385: o dono escreve o codigo de barras, no painel e por CSV. A mesma flag no `onboarding-web`.
+      COM_CODIGO_DE_BARRAS: "1"
       # KAM-396: as zonas de entrega e a taxa no total. A mesma flag no
       # `onboarding-web`, que mostra a pagina onde o dono as escreve.
       COM_ZONAS_DE_ENTREGA: "1"
@@ -1323,6 +1328,8 @@ services:
       KAMBA_DEFINICOES_DA_LOJA: ligada
       # KAM-390: o campo do stock e a pagina da importacao; a mesma flag do `com`.
       COM_STOCK_DO_DONO: "1"
+      # KAM-385: o campo do codigo de barras e a coluna do CSV; a mesma flag do `com`.
+      COM_CODIGO_DE_BARRAS: "1"
       # KAM-396: a pagina das zonas de entrega; a mesma flag do `com`.
       COM_ZONAS_DE_ENTREGA: "1"
       # KAM-397: a pagina dos pontos de levantamento; a mesma flag do `com`.

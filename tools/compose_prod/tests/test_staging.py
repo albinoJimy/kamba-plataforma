@@ -185,6 +185,13 @@ class TestArranque(unittest.TestCase):
         agr = arranque.ambiente_de(COMPOSE, "agr")
         self.assertEqual((agr.get("KAMBA_AJUDA_NA_PESQUISA"), agr.get("KAMBA_FILTROS_DA_PESQUISA")), ("ligada", "ligada"))
 
+    def test_a_do_codigo_de_barras_e_a_mesma_no_com_e_no_painel_e_a_do_agr_vem_com_a_ajuda(self):
+        """KAM-385: so no painel, o COM ignora o codigo; no AGR, sem a ajuda ninguem o le."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_CODIGO_DE_BARRAS") for n in ("com", "onboarding-web")}
+        self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
+        agr = arranque.ambiente_de(COMPOSE, "agr")
+        self.assertEqual((agr.get("KAMBA_CODIGO_DO_ARTIGO"), agr.get("KAMBA_AJUDA_NA_PESQUISA")), ("ligada", "ligada"))
+
     def test_a_flag_dos_avisos_ao_dono_e_a_mesma_no_agr_e_no_painel(self):
         """KAM-434: so no AGR, o dono nao ve o que ficou por dar; so no painel, a pagina nada tem a dizer."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_AVISOS_AO_DONO") for n in ("agr", "onboarding-web")}

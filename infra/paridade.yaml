@@ -448,6 +448,18 @@ diferencas:
     credor: KAM-387
   - eixo: variavel
     nomes:
+      - "com:COM_CODIGO_DE_BARRAS"
+      - "onboarding-web:COM_CODIGO_DE_BARRAS"
+      - "agr:KAMBA_CODIGO_DO_ARTIGO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-385: o código de barras do produto, no painel e por CSV, e a pesquisa por ele e pela
+      referência sem os hífenes. Falta medir em `staging` e a ordem do fundador para produção. A do
+      `agr` só vale com a `KAMBA_AJUDA_NA_PESQUISA`.
+    credor: KAM-385
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"
