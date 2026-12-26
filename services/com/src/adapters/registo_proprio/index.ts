@@ -630,7 +630,7 @@ class StockDaPublicacaoRecusado extends Error {
 }
 
 export async function comRegisto<T>(
-  deps: Pick<Dependencias, "comTenant" | "stockDoDono">,
+  deps: Pick<Dependencias, "comTenant" | "stockDoDono" | "codigoDeBarras">,
   ctx: Ctx,
   trabalho: (r: Registo) => Promise<T>,
 ): Promise<T> {
