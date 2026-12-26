@@ -461,6 +461,9 @@ ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_d
 #: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
 REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
+REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
+REANALISE = "packages/core-ts/src/screening/reanalise.ts"
+RETIRADA = "packages/core-ts/src/screening/retirada.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
@@ -8605,8 +8608,8 @@ MUTACOES = [
     # `test_uma_decisao_sobre_outro_conteudo_nao_esconde_o_publicado` tem de a
     # matar.
     ('screening: o resumo da re-analise escreve o JSON com espaco', SCREENING_SQL,
-     "|| ',[' || to_json(p.nome)::text ||",
-     "|| ', [' || to_json(p.nome)::text ||",
+     "|| ',[' || x.textos ||",
+     "|| ', [' || x.textos ||",
      "tests"),
     # KAM-119: o separador do `json_build_array` (`", "`) em vez do do
     # `JSON.stringify`. Nenhum resumo casava, e todo o publicado voltava a ser
@@ -10964,6 +10967,74 @@ export const MOVER_MORADAS =""",
      "AND ($3::boolean OR estado = 'publicado')",
      "AND ($3::boolean IS NOT NULL OR estado = 'publicado')",
      "tests_entrada"),
+    # ------------------------------ KAM-479 (a politica nova recusa a ficha)
+    #
+    # As do `tests_lote` sao do `packages/core-ts/tests_bd/reanalise.bd.test.ts`.
+    ("ficha por corrigir: a re-analise volta a ler so o nome", SCREENING_SQL,
+     "WHERE CASE WHEN x.ficha THEN x.textos <> to_json(p.nome)::text ELSE",
+     "WHERE CASE WHEN x.ficha THEN false ELSE",
+     "tests_lote"),
+    ("ficha por corrigir: a de um produto fora da venda nao se le", SCREENING_SQL,
+     "WHERE o.estado <> 'arquivado' AND o.deleted_at IS NULL\n) p",
+     "WHERE o.estado = 'publicado' AND o.deleted_at IS NULL\n) p",
+     "tests_lote"),
+    ("ficha por corrigir: a re-analise nao le a garantia", SCREENING_SQL,
+     ", to_json(p.garantia)::text], ','))",
+     "], ','))",
+     "tests_lote"),
+    ("ficha por corrigir: uma marca que nao bate com a decisao fica assim", SCREENING_SQL,
+     "AND (d.recusada IS NULL OR (x.ficha AND d.recusada <> p.calada))",
+     "AND d.recusada IS NULL",
+     "tests_lote"),
+    ("ficha por corrigir: a execucao seguinte recomeca nas que ninguem leu", REANALISE,
+     "= orcamento.depoisDe ?? null;",
+     "= null;",
+     "tests_lote"),
+    ("ficha por corrigir: a mesma ficha sem veredicto gasta a volta toda", SCREENING_SQL,
+     "($3::uuid IS NULL OR (p.tenant_id, p.sku, x.ficha) > ($3::uuid, $4::text, $5::boolean))",
+     "($3::uuid IS NULL OR ($3::uuid, $4::text, $5::boolean) IS NOT NULL)",
+     "tests_lote"),
+    ("ficha por corrigir: grava a decisao de uma ficha que ninguem leu", REANALISE,
+     "      if (linha.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL)) return;\n",
+     "",
+     "tests_lote"),
+    ("ficha por corrigir: cala o texto que o dono acabou de corrigir", RETIRADA,
+     "if (recusada === null || recusada === ficha.recusada) return;",
+     "if (recusada === ficha.recusada) return;",
+     "tests_lote"),
+    ("ficha por corrigir: a pesquisa nao sabe que a ficha se calou", RETIRADA,
+     'if (ficha.estado === "publicado") await emitirAlterado(',
+     'if (ficha.estado === "") await emitirAlterado(',
+     "tests_lote"),
+    # `test_uma_ficha_recusada_deixa_de_responder_e_o_produto_continua_pelo_nome`.
+    ("ficha por corrigir: a pesquisa responde pela ficha recusada", IDX_CONSUMIDOR,
+     "CASE WHEN o.ficha_recusada_at IS NULL THEN o.descricao END AS descricao",
+     "o.descricao",
+     PRODUTOS),
+    # `test_uma_ficha_calada_nao_chega_ao_cliente_e_corrigir_volta_a_mostra_la`.
+    ("ficha por corrigir: o cliente le a ficha recusada", FICHA_NO_COM,
+     'ficha.porCorrigir && actor.kind !== "dono"',
+     'ficha.porCorrigir && actor.kind === "sistema"',
+     "tests_entrada"),
+    ("ficha por corrigir: corrigir nao a volta a mostrar", FICHA_NO_COM,
+     "         ficha_recusada_at = NULL, atualizado_at",
+     "         atualizado_at",
+     "tests_entrada"),
+    # `test_a_re_analise_que_recusa_o_texto_a_meio_de_gravar_vale`.
+    ("ficha por corrigir: gravar passa por cima da recusa que chegou a meio", FICHA_NO_COM,
+     "lidos, politicaCorrente())) === true) {",
+     "lidos, politicaCorrente())) === null) {",
+     "tests_entrada"),
+    # `test_gravar_outra_vez_o_texto_que_a_politica_recusa_cala_o`.
+    ("ficha por corrigir: o texto recusado ao gravar continua a sair", FICHA_NO_COM,
+     "            acertarFicha(cliente as",
+     "            (async (..._: unknown[]) => undefined)(cliente as",
+     "tests_entrada"),
+    # `test_com_uma_ficha_calada_recusa_e_sem_ela_desce_e_volta`.
+    ("ficha por corrigir: o downgrade nao ve as caladas", REV_FICHA_POR_CORRIGIR,
+     '    op.execute(f"ALTER TABLE {OFERTAS} NO FORCE ROW LEVEL SECURITY")\n',
+     "",
+     "tests"),
     # `test_quem_ja_disse_que_pagou_nao_e_mandado_pagar`.
     ("menu: manda pagar a quem ja disse que pagou", MENU_NO_AGR,
      "        and (e.pagamento.situacao == EM_PROCESSAMENTO or e.pagamento.por_tentar(agora))\n",

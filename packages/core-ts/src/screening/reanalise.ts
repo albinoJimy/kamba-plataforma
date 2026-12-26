@@ -32,9 +32,30 @@
  * emitir. Uma re-análise que emitisse a violação e só depois trancasse a
  * oferta fazia a ordem contrária, e o PostgreSQL resolvia o impasse com
  * `40P01`. A retirada tranca a oferta primeiro, como eles.
+ *
+ * ## A ficha do produto (KAM-479)
+ *
+ * O nome e a ficha analisam-se em separado, o nome primeiro. **Uma ficha
+ * recusada só se cala**: o produto continua à venda, e o dono lê no painel que
+ * tem de a corrigir. Recusada é o mesmo que ao gravar — tudo o que não for
+ * publicável, e não só `bloqueada`. Não emite `screening.violation_detected`:
+ * esse evento conta para limitar a loja, e uma frase numa descrição não é um
+ * produto proibido à venda. A ficha lê-se também fora da venda, porque publicar
+ * só confere o nome.
+ *
+ * **Sem veredicto do classificador não se decide a ficha**, como ao gravá-la:
+ * uma falha de um instante calava-a até o dono lhe mexer. Segue-se em frente,
+ * pela posição da última linha tratada: quem chama passa a `ultima` à execução
+ * seguinte até `terminou`, e recomeça do princípio enquanto houver `semVeredicto`.
  */
 
-import { conteudoSha256, screen, type DependenciasDoScreen } from "./motor.ts";
+import {
+  conteudoSha256,
+  REGRA_CLASSIFICADOR_INDISPONIVEL,
+  screen,
+  type DependenciasDoScreen,
+  type EscritorDeDecisoes,
+} from "./motor.ts";
 
 export interface ProdutoPublicado {
   readonly tenantId: string;
@@ -42,11 +63,22 @@ export interface ProdutoPublicado {
   /** A categoria declarada do tenant, lida da sua decisão de categoria. */
   readonly categoriaDeclarada: string;
   readonly textos: readonly string[];
+  /** `true` se os `textos` são os da ficha (KAM-479); senão são os do nome. */
+  readonly ficha?: boolean;
+  /** Só numa ficha: já há decisão, e falta acertar com ela o que o cliente lê. */
+  readonly decidida?: boolean;
 }
 
+/** A última linha tratada, pela ordem do leitor. */
+export type PosicaoNoCatalogo = Pick<ProdutoPublicado, "tenantId" | "sku" | "ficha">;
+
 export interface LeitorDoCatalogo {
-  /** Até `limite` produtos publicados sem decisão para `versao` e para o seu conteúdo, por ordem estável. */
-  porReanalisar(versao: string, limite: number): Promise<readonly ProdutoPublicado[]>;
+  /** Até `limite` nomes de publicados e fichas sem decisão para `versao` e para o seu conteúdo, por ordem estável. */
+  porReanalisar(
+    versao: string,
+    limite: number,
+    depoisDe?: PosicaoNoCatalogo | null,
+  ): Promise<readonly ProdutoPublicado[]>;
 }
 
 export interface Violacao {
@@ -81,16 +113,30 @@ export interface RetiradaDoCatalogo {
   retirar(produto: ProdutoPublicado, politica: DependenciasDoScreen["politica"]): Promise<boolean>;
 }
 
+/**
+ * Cala a ficha que a decisão acabada de gravar recusou, ou volta a mostrar a que
+ * ela aprovou (KAM-479). Corre na transacção do produto, depois da decisão.
+ */
+export interface VisibilidadeDaFicha {
+  acertar(produto: ProdutoPublicado, politica: DependenciasDoScreen["politica"]): Promise<void>;
+}
+
 export interface Orcamento {
   readonly tamanhoDoLote: number;
   readonly maximoPorExecucao: number;
+  /** A `ultima` da execução anterior, se ela parou pelo orçamento. */
+  readonly depoisDe?: PosicaoNoCatalogo | null;
 }
 
 export interface ResultadoDaReanalise {
   readonly analisados: number;
   readonly violacoes: number;
+  /** As fichas que o classificador não leu: ficam para a execução seguinte. */
+  readonly semVeredicto: number;
   /** `true` se o leitor ficou vazio antes de o orçamento acabar. */
   readonly terminou: boolean;
+  /** Por onde a execução seguinte continua, ou `null` se terminou. */
+  readonly ultima: PosicaoNoCatalogo | null;
 }
 
 /**
@@ -118,6 +164,7 @@ export async function reanalisar(
     readonly emissor: EmissorDeViolacoes;
     /** Obrigatória: sem ela, o publicado bloqueado ficava visível em silêncio. */
     readonly retirada: RetiradaDoCatalogo;
+    readonly fichas: VisibilidadeDaFicha;
     readonly porProduto?: PorProduto;
   },
   orcamento: Orcamento,
@@ -128,12 +175,20 @@ export async function reanalisar(
   const versao = dependencias.politica.versao;
   let analisados = 0;
   let violacoes = 0;
+  let semVeredicto = 0;
+  let ultima: PosicaoNoCatalogo | null = orcamento.depoisDe ?? null;
   while (analisados < orcamento.maximoPorExecucao) {
     const limite = Math.min(orcamento.tamanhoDoLote, orcamento.maximoPorExecucao - analisados);
-    const lote = await dependencias.catalogo.porReanalisar(versao, limite);
-    if (lote.length === 0) return { analisados, violacoes, terminou: true };
+    const lote = await dependencias.catalogo.porReanalisar(versao, limite, ultima);
+    if (lote.length === 0) return { analisados, violacoes, semVeredicto, terminou: true, ultima: null };
     const porProduto = dependencias.porProduto ?? SEM_TRANSACCAO;
     for (const produto of lote.slice(0, limite)) {
+      ultima = { tenantId: produto.tenantId, sku: produto.sku, ficha: produto.ficha === true };
+      if (produto.ficha === true) {
+        if (!(await porProduto(produto.tenantId, () => reanalisarFicha(produto, dependencias)))) semVeredicto += 1;
+        analisados += 1;
+        continue;
+      }
       const violou = await porProduto(produto.tenantId, async () => {
         const entrada = { categoria_declarada: produto.categoriaDeclarada, textos: produto.textos };
         const resultado = await screen(
@@ -155,7 +210,33 @@ export async function reanalisar(
       analisados += 1;
       if (violou) violacoes += 1;
     }
-    if (lote.length < limite) return { analisados, violacoes, terminou: true };
+    if (lote.length < limite) return { analisados, violacoes, semVeredicto, terminou: true, ultima: null };
   }
-  return { analisados, violacoes, terminou: false };
+  return { analisados, violacoes, semVeredicto, terminou: false, ultima };
+}
+
+/** `false` se ninguém leu a ficha: nada se gravou, e volta-se a ela. */
+async function reanalisarFicha(
+  produto: ProdutoPublicado,
+  dependencias: DependenciasDoScreen & { readonly fichas: VisibilidadeDaFicha },
+): Promise<boolean> {
+  if (produto.decidida === true) {
+    await dependencias.fichas.acertar(produto, dependencias.politica);
+    return true;
+  }
+  let gravou = false;
+  const escritor: EscritorDeDecisoes = {
+    async gravar(linha) {
+      if (linha.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL)) return;
+      await dependencias.escritor.gravar(linha);
+      gravou = true;
+    },
+  };
+  await screen(
+    { tenantId: produto.tenantId, sujeitoTipo: "produto", sujeitoRef: produto.sku },
+    { categoria_declarada: produto.categoriaDeclarada, textos: produto.textos },
+    { ...dependencias, escritor },
+  );
+  if (gravou) await dependencias.fichas.acertar(produto, dependencias.politica);
+  return gravou;
 }

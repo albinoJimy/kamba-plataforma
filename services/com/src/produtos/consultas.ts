@@ -251,6 +251,7 @@ export const SQL_DECLARAR_STOCK = `
 export const SQL_LISTAR_OFERTAS = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at,
+         ficha_recusada_at IS NOT NULL AS ficha_por_corrigir,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND deleted_at IS NULL AND estado <> 'arquivado'

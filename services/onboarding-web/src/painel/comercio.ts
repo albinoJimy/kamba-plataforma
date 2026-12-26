@@ -166,6 +166,8 @@ export interface Oferta {
   readonly stockReservada: number;
   readonly estado: string;
   readonly versao: string;
+  /** Só na lista: os detalhes deixaram de sair ao cliente (KAM-479). */
+  readonly fichaPorCorrigir?: boolean;
 }
 
 /** Uma linha da encomenda, com o preço que o cliente aceitou. */
@@ -334,6 +336,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
     stockReservada: Number(bruto["stockReservada"] ?? 0),
     estado: String(bruto["estado"]),
     versao: String(bruto["versao"]),
+    ...(bruto["fichaPorCorrigir"] === true ? { fichaPorCorrigir: true } : {}),
   };
 }
 

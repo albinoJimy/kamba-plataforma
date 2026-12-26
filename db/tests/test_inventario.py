@@ -1356,6 +1356,8 @@ INVENTARIO = {
         ),
         "garantia": ("text", SIM, None, "nao — texto publico da loja, com a recusa da `descricao`"),
         "ficha_origem": ("text", SIM, None, "nao — `ingestao` ou `dono`, por `CHECK`"),
+        # KAM-479: desde quando a politica nova cala a ficha.
+        "ficha_recusada_at": ("timestamp with time zone", SIM, None, "nao"),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "atualizado_at": (
             "timestamp with time zone",

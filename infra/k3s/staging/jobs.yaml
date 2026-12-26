@@ -376,7 +376,9 @@ jobs:
     quem_chama: ninguém
     razao: >-
       Dispara-se com a mudança da política, que é um passo do deploy (KAM-078), e precisa do classificador do
-      AGR, que em staging degrada enquanto a chave do screening não estiver no cofre (KAM-275).
+      AGR, que em staging degrada enquanto a chave do screening não estiver no cofre (KAM-275). Quem a chamar
+      passa a `ultima` à execução seguinte até `terminou`, e volta a correr mais tarde enquanto houver `semVeredicto`:
+      uma ficha que ninguém leu continua a sair (KAM-479).
   - nome: varredura-dos-orcamentos-llm
     estado: por_agendar
     ponto_de_entrada:
