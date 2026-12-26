@@ -789,6 +789,11 @@ class TestORevisorEscreve(ComEntrega):
             ("diz para abrir a mensagem no telemóvel", "referencia"),
             ("estou no computador", "referencia"),
             ("não aparece nada", "referencia"),
+            ("não está a aparecer", "referencia"),
+            ("a pergunta da rua não aparece", "referencia"),
+            ("não consigo ver a rua", "referencia"),
+            ("está em branco", "referencia"),
+            ("n consigo ver", "referencia"),
             ("não consigo enviar a localização", "referencia"),
             ("outro bairro", "qual_zona"),
             ("entregam ao domingo", None),
@@ -825,6 +830,10 @@ class TestORevisorEscreve(ComEntrega):
             "do outro lado da rua",
             "não sei o nome da rua, mas é ao lado da escola",
             "em frente à loja do senhor João",
+            # KAM-505: falam do telemovel, ou do que nao se consegue, e sao moradas.
+            "por cima da loja de telemóvel",
+            "o meu telemóvel é 923000000, bloco 3",
+            "não dá para entrar de carro na rua do hospital",
         ):
             with self.subTest(dito):
                 self.nova_conversa(_loja())

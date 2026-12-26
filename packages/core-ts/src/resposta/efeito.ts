@@ -554,22 +554,22 @@ export function pedidoDaLocalizacao(pedido: Pedido): Pedido {
   };
 }
 
-/** O botão da localização, depois da pergunta. Uma falha dele não adia a resposta, que já saiu. */
-async function enviarLocalizacao(
-  bd: ClienteSql,
-  enviar: EnviarResposta,
-  pedido: Pedido,
-  opcoes: OpcoesDoEfeito,
-): Promise<void> {
-  let botao: DesfechoDeUma;
+/**
+ * O botão da localização, depois da pergunta. Uma só tentativa, e nada do que lhe aconteça chega à
+ * resposta, que já saiu: nem uma excepção. Só fala com a ligação do envio, e por isso um erro aqui
+ * não estraga a transacção do consumo.
+ */
+async function enviarLocalizacao(enviar: EnviarResposta, pedido: Pedido, opcoes: OpcoesDoEfeito): Promise<void> {
+  let saiu = false;
+  let motivo = "excepcao";
   try {
-    botao = await enviarUma(bd, enviar, pedidoDaLocalizacao(pedido));
+    const botao = await enviar(pedidoDaLocalizacao(pedido));
+    saiu = botao.ok;
+    motivo = botao.ok ? (botao.repetido ? "repetida" : "enviada") : botao.motivo;
   } catch (erro) {
-    if (!(erro instanceof ReenvioAdiadoError)) throw erro;
-    botao = { saiu: false, desfecho: "falhou", motivo: erro.motivo };
+    if (erro instanceof Error) motivo = erro.name;
   }
-  if (botao.saiu) opcoes.aoTratar?.("localizacao_enviada", botao.desfecho);
-  else opcoes.aoTratar?.("localizacao_nao_enviada", `${botao.desfecho}:${botao.motivo}`);
+  opcoes.aoTratar?.(saiu ? "localizacao_enviada" : "localizacao_nao_enviada", motivo);
 }
 
 /**
@@ -648,7 +648,7 @@ export function efeitoDoOutbound(enviar: EnviarResposta, opcoes: OpcoesDoEfeito 
     }
     await bd.query(SQL_MARCAR_ENTREGUE, [tenantId, resposta.replyId]);
     opcoes.aoTratar?.(texto.desfecho);
-    if (resposta.pedeLocalizacao) await enviarLocalizacao(bd, enviar, pedido, opcoes);
+    if (resposta.pedeLocalizacao) await enviarLocalizacao(enviar, pedido, opcoes);
   };
 }
 

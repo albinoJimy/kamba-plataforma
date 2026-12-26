@@ -132,10 +132,17 @@ _PEDE_EM_CASA: Final = re.compile(r"^\W*(?:posso|podem?|podemos) (?:me )?(?:rece
 _OUTRA_CONVERSA: Final = re.compile(
     r"\b(?:preciso|ajud\w+|gostava|gostaria|queria|problema\w*|reclam\w+|fotos?|cor|cores|tamanhos?|desconto)\b"
 )
-#: «não consigo ver a mensagem», «estou no computador»: fala do ecra e nao de um sitio (KAM-505).
+#: «não consigo ver a mensagem», «estou no computador»: a frase **inteira** fala do ecra (KAM-505). Com uma
+#: virgula ou um numero pode trazer a morada, e segue como as outras.
+_APARELHO: Final = r"(?:mensagem|branco|erro|computador|pc|portatil|laptop|tablet|telemovel|whatsapp)"
 _DO_ECRA: Final = re.compile(
-    r"\bnao (?:se )?(?:consigo|vejo|aparece\w*|abre|abriu|carreg\w+|da|deu|foi possivel)\b"
-    r"|\b(?:mensagem|botao|telemovel|computador|pc|portatil|whatsapp|erro)\b"
+    r"(?:(?:ola|desculp\w+|mas|eu|aqui|ainda|e que|a mim) )*(?:"
+    r"(?:nao|n) (?:consigo|consegui|da|deu|foi possivel)(?: (?:para )?(?:ver|ler|abrir|carregar)\b[^,;\d]*)?"
+    r"|(?:nao|n) (?:se )?(?:vejo|vi|ve|recebi|mostra|chegou|aparec\w+|abr\w+|carreg\w+|esta a (?:aparecer|abrir|carregar|dar))\b[^,;\d]*"
+    r"|(?:so )?(?:esta|aparec\w+|diz|mostra|veio|vejo|da|deu)\b[^,;\d]*\b" + _APARELHO + r"|"
+    r"estou (?:a (?:ver|falar|escrever|usar) )?(?:no|num|pelo|do|com o) (?:meu )?" + _APARELHO + r"(?: (?:do trabalho|da empresa|agora))?"
+    r"|(?:(?:a|o|esta|essa|esse|sua|vossa) )*(?:mensagem|botao|pergunta)\b[^,;\d]*"
+    r")\W*"
 )
 _SO_ALGARISMOS: Final = re.compile(r"^\W*\d+\W*$")
 
@@ -237,7 +244,7 @@ def ler(texto: str) -> Dito:
         if not sem_duvida.strip(" .,;!"):
             return Dito(ESPERA)
         de_morada = e_de_morada(sem_duvida)
-    elif _ESPERA.match(resto) and not _VIA.search(resto):
+    elif (_ESPERA.match(resto) and not _VIA.search(resto)) or ("?" not in texto and _DO_ECRA.fullmatch(dito)):
         return Dito(ESPERA)
     if pergunta and not _VIA.search(resto):
         return _pergunta(texto, dito)
@@ -270,7 +277,7 @@ def ler(texto: str) -> Dito:
         or diz_uma_posicao(frase_limpa(texto))
     ):
         return Dito(FORA)
-    if _DO_ECRA.search(dito) or len(re.sub(r"\W", "", dito)) < 4:
+    if len(re.sub(r"\W", "", dito)) < 4:
         return Dito(ESPERA)
     return Dito(FRACO, texto.strip())
 

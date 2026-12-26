@@ -497,6 +497,16 @@ describe("efeitoDoOutbound", () => {
     }
   });
 
+  it("um erro no envio do botão da localização não desfaz a entrega da pergunta (KAM-505)", async () => {
+    const bd = new BaseFalsa();
+    const linha = bd.nova({ pede_localizacao: true });
+    const saida = outboundEmSequencia(ENVIADO, new Error("a base recusou"));
+    const desfechos: string[] = [];
+    await efeitoDoOutbound(saida.enviar, { aoTratar: (d) => desfechos.push(d) })(bd, envelope(payload(linha)));
+    assert.notEqual(linha.entregue_at, null);
+    assert.deepEqual(desfechos, ["enviada", "localizacao_nao_enviada"]);
+  });
+
   it("sem a pergunta, o botão da localização não sai sozinho (KAM-505)", async () => {
     const bd = new BaseFalsa();
     const linha = bd.nova({ pede_localizacao: true });
