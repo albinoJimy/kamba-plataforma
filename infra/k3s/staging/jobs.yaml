@@ -140,6 +140,42 @@ jobs:
       # A cadeia do kamba_batch que o cofre de staging já tem; o nome do lado de dentro é o do COM.
       KAMBA_COM_OPS_DB_URL: ${KAMBA_PUBLICADOR_DB_URL:?o cofre entrega a cadeia do kamba_batch}
 
+  - nome: reanalise-do-screening
+    estado: agendado
+    ponto_de_entrada:
+      ficheiro: services/com/src/releitura/varrer.ts
+      simbolo: async function principal
+    papeis:
+      - kamba_app
+      - kamba_batch
+    periodicidade: >-
+      de 15 em 15 minutos; sem nada por ler na versão da política desta imagem, custa uma consulta e não chama o
+      classificador
+    fonte: >-
+      KAM-499: reler os nomes e as fichas quando a política muda; packages/core-ts/src/screening/releitura.ts. Os
+      limites da volta (chamadas, duração, gasto) estão lá
+    corre_hoje: em lado nenhum até este ticket
+    quem_chama: o CronJob reanalise-do-screening
+    modelo: com
+    comando:
+      - node
+      - services/com/src/releitura/varrer.ts
+    redes:
+      - app
+      - data
+    # Fora dos minutos em que os outros arrancam (KAM-489).
+    cron: "7-59/15 * * * *"
+    # Os dez minutos da volta, a última chamada e o arranque do Pod.
+    prazo_s: 840
+    ambiente:
+      NODE_ENV: production
+      KAMBA_ENV: staging
+      KAMBA_AGR_URL: http://agr:8000
+      KAMBA_SECRET_AGR_SCREENING_TOKEN: ${KAMBA_SECRET_AGR_SCREENING_TOKEN:?o cofre entrega a credencial da rota do classificador do AGR}
+      KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o cofre entrega a cadeia do kamba_app}
+      # A cadeia do kamba_batch que o cofre de staging já tem; o nome do lado de dentro é o do COM.
+      KAMBA_COM_OPS_DB_URL: ${KAMBA_PUBLICADOR_DB_URL:?o cofre entrega a cadeia do kamba_batch}
+
   # ------------------------------------------------------ com ciclo próprio
   - nome: onboarding-lote-ciclos
     estado: ciclo_proprio
@@ -362,23 +398,6 @@ jobs:
     razao: >-
       O serviço de pagamentos (KAM-278) já fundiu e não a corre: o ProcessoDaCobranca só é construído nos ensaios.
       Falta o processo que o chama; credores KAM-058 (régua) e KAM-059 (cobrança da plataforma).
-  - nome: reanalise-do-screening
-    estado: por_agendar
-    ponto_de_entrada:
-      ficheiro: packages/core-ts/src/screening/reanalise.ts
-      simbolo: export async function reanalisar
-    papeis:
-      - kamba_app
-      - kamba_batch
-    periodicidade: por evento, quando a versão da política muda; não é periódico
-    fonte: bloco KAM-078 («jobs que o deploy liga ao agendador», o reanalisar)
-    corre_hoje: em lado nenhum; sem ponto de entrada e sem chamador fora dos ensaios
-    quem_chama: ninguém
-    razao: >-
-      Dispara-se com a mudança da política, que é um passo do deploy (KAM-078), e precisa do classificador do
-      AGR, que em staging degrada enquanto a chave do screening não estiver no cofre (KAM-275). Quem a chamar
-      passa a `ultima` à execução seguinte até `terminou`, e volta a correr mais tarde enquanto houver `semVeredicto`:
-      uma ficha que ninguém leu continua a sair (KAM-479).
   - nome: varredura-dos-orcamentos-llm
     estado: por_agendar
     ponto_de_entrada:

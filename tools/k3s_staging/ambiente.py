@@ -81,6 +81,26 @@ class Ambiente:
 #: A frente do `proxy-tls` ha o Traefik do cluster (KAM-271): sao dois saltos, em qualquer ambiente.
 _DOIS_SALTOS = {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2")}
 
+#: KAM-499: onde a releitura dos conteudos esta parada. **Liga-se tirando daqui o ambiente** e gerando os
+#: manifestos: a tarefa arranca, e o alerta da espera passa a contar. Gasta com o classificador, e liga-la e
+#: ordem do fundador, nos dois.
+RELEITURA_PARADA_EM = ("staging", "prod")
+
+
+def _parada(nome: str) -> dict[str, str]:
+    return {"reanalise-do-screening": (
+        "KAM-499: gasta com o classificador e tira conteudos de venda, e o custo e ordem do fundador. Em producao "
+        "liga-se com a ficha do produto, e nunca depois dela."
+    )} if nome in RELEITURA_PARADA_EM else {}
+
+
+def _medida(nome: str) -> dict[tuple[str, str], tuple[str, str]]:
+    """O `onboarding-lote` diz ao alerta que a tarefa corre."""
+    return {} if nome in RELEITURA_PARADA_EM else {
+        ("onboarding-lote", "KAMBA_RELEITURA_DOS_CONTEUDOS"): ("desligada", "ligada")
+    }
+
+
 STAGING = Ambiente(
     nome="staging",
     compose="infra/compose/docker-compose.staging.yml",
@@ -90,7 +110,8 @@ STAGING = Ambiente(
         # Linha (v) do ADR-L013: o manifesto toma o valor de `prod`.
         ("prometheus", "--storage.tsdb.retention.time=15d"): "--storage.tsdb.retention.time=31d",
     },
-    literais=_DOIS_SALTOS,
+    literais=_DOIS_SALTOS | _medida("staging"),
+    suspensos=_parada("staging"),
 )
 
 PROD = Ambiente(
@@ -99,7 +120,7 @@ PROD = Ambiente(
     borda_do_compose="infra/compose/caddy/Caddyfile",
     saidas=None,
     comandos={},
-    literais=_DOIS_SALTOS | {
+    literais=_DOIS_SALTOS | _medida("prod") | {
         # KAM-239: no compose, a rota interna do guia prende-se a um segundo nome, que so a rede `app`
         # resolve. Um Pod tem um endereco so, e o segundo nome nao separava nada: escuta no Pod, e
         # chama-se pelo nome do servico. A credencial continua obrigatoria nos dois lados.
@@ -132,7 +153,7 @@ PROD = Ambiente(
             "KAM-412: as contas de vendas do painel. Com a pagina desligada ninguem as le, e ligar em producao e ordem "
             "do fundador."
         ),
-    },
+    } | _parada("prod"),
     tudo_do_cofre=True,
 )
 

@@ -82,6 +82,8 @@ import {
   depoisDoTrust,
   portasDoOffboarding,
 } from "../src/lote/processo.ts";
+import { politicaCorrente } from "@kamba/core-ts/screening";
+import { RELEITURA } from "../src/lote/releitura.ts";
 import { RETIDOS, SUSPENSAS } from "../src/lote/retidos.ts";
 import { LIMITES_DO_CONSUMO } from "@kamba/core-ts";
 import { SQL_CONTA } from "@kamba/core-ts/hnd";
@@ -1136,7 +1138,7 @@ test("KAM-433: o /metrics serve a idade do retido mais antigo, e a leitura que f
   const log = { error: (c: unknown) => void erros.push(c) };
   const corpo = async () => (await criarApp().request("/metrics")).text();
   assert.doesNotMatch(await corpo(), /^manual_retido_age_seconds /m);
-  await RETIDOS.ler({ query: async () => ({ rows: [{ idade: 14_401 }] }) } as never, log);
+  await RETIDOS.ler({ query: async () => ({ rows: [{ valor: 14_401 }] }) } as never, log);
   assert.match(await corpo(), /^# TYPE manual_retido_age_seconds gauge\nmanual_retido_age_seconds 14401$/m);
   await RETIDOS.ler({ query: async () => { throw Object.assign(new Error("x"), { code: "57P01" }); } } as never, log);
   assert.doesNotMatch(await corpo(), /^manual_retido_age_seconds /m);
@@ -1146,8 +1148,21 @@ test("KAM-433: o /metrics serve a idade do retido mais antigo, e a leitura que f
 test("KAM-495: o /metrics serve a idade da suspensão mais antiga, pela tabela dela", async () => {
   const lidas: string[] = [];
   const log = { error: () => undefined };
-  await SUSPENSAS.ler({ query: async (sql: string) => (lidas.push(sql), { rows: [{ idade: 86_401 }] }) } as never, log);
+  await SUSPENSAS.ler({ query: async (sql: string) => (lidas.push(sql), { rows: [{ valor: 86_401 }] }) } as never, log);
   const corpo = await (await criarApp().request("/metrics")).text();
   assert.match(corpo, /^# TYPE manual_confirmacoes_suspensas_age_seconds gauge\nmanual_confirmacoes_suspensas_age_seconds 86401$/m);
   assert.match(lidas[0]!, /payment_confirmation_suspensions[^]*levantado_at IS NULL/);
+});
+
+test("KAM-499: o /metrics serve a espera, o gasto e os ilegíveis da releitura, com a versão corrente", async () => {
+  const pedidas: (readonly unknown[] | undefined)[] = [];
+  const log = { error: () => undefined };
+  const lote = { query: async (_: string, v?: readonly unknown[]) => (pedidas.push(v), { rows: [{ valor: pedidas.length }] }) };
+  for (const m of RELEITURA) await m.ler(lote as never, log);
+  assert.deepEqual(pedidas, [[politicaCorrente().versao], [], [], [0]]);
+  const corpo = await (await criarApp().request("/metrics")).text();
+  assert.match(corpo, /^screening_por_ler_age_seconds 1$/m);
+  assert.match(corpo, /^screening_gasto_usd 2$/m);
+  assert.match(corpo, /^screening_ilegiveis 3$/m);
+  assert.match(corpo, /^screening_releitura_ligada 4$/m);
 });

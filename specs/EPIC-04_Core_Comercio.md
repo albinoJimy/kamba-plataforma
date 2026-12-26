@@ -63,7 +63,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | KAM-334 | O Vendedor não diz o stock: a quantidade da `0033` não chega ao *fact* | fix | S | P2 | KAM-331, KAM-045 |
 | [KAM-381](tickets/KAM-381.md) | Proposta ao fundador: fechar a D3 pela opção C (registo próprio em Postgres, no `platform`) em vez da opção B que o spike recomendou | chore | S | P0 | KAM-041 |
 | [KAM-382](tickets/KAM-382.md) | Análise requisito a requisito do fluxo de vendas pelo WhatsApp (vertical Vendedor), com a matriz e os tickets de todas as lacunas | chore | M | P1 | — |
-| [KAM-388](tickets/KAM-388.md) | A ficha do produto: descrição, características técnicas e garantia no catálogo, e «ver detalhes» e «outro produto» ao cliente | feature | M | P2 | KAM-427, KAM-458 |
+| [KAM-388](tickets/KAM-388.md) | A ficha do produto: descrição, características técnicas e garantia no catálogo, e «ver detalhes» e «outro produto» ao cliente | feature | M | P1 | KAM-427, KAM-458 |
 | [KAM-389](tickets/KAM-389.md) | Variantes estruturadas: combinações por produto com stock próprio, escolha obrigatória antes do carrinho, e validação da combinação | feature | L | P2 | KAM-388, KAM-387, KAM-390, KAM-392, KAM-458 |
 | [KAM-390](tickets/KAM-390.md) | O stock escrito pelo dono e a importação de produtos, preços e stock por folha de cálculo ou CSV | feature | L | P1 | — |
 | [KAM-391](tickets/KAM-391.md) | Stock por armazém ou loja física, e a localização do stock quando aplicável | feature | L | P2 | KAM-390, KAM-397, KAM-425 |
@@ -90,7 +90,8 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-454](tickets/KAM-454.md) | Mudar o nome ou a categoria de um produto deixa linha no registo de auditoria | fix | S | P2 | — |
 | [KAM-472](tickets/KAM-472.md) | O lembrete de uma marcação deixa de chegar de noite | fix | S | P2 | KAM-438 |
 | [KAM-474](tickets/KAM-474.md) | Um ponto de levantamento conhece os dias em que a loja não abre, e a conversa deixa de prometer um feriado | fix | M | P1 | KAM-397 |
-| [KAM-479](tickets/KAM-479.md) | Quando a política de conteúdos muda, a ficha do produto também se relê, e não só o nome | fix | M | P2 | KAM-388 |
+| [KAM-479](tickets/KAM-479.md) | Quando a política de conteúdos muda, a ficha do produto também se relê, e não só o nome | fix | M | P1 | KAM-388 |
+| [KAM-499](tickets/KAM-499.md) | Quando a política de conteúdos muda, a releitura corre sozinha até acabar, sem gastar o que é dos produtos novos | feature | M | P1 | KAM-275, KAM-479 |
 | [KAM-491](tickets/KAM-491.md) | O número de um pedido novo deixa de poder ser lido como parte de um cartão | fix | S | P1 | — |
 
 ---

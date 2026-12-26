@@ -6612,6 +6612,22 @@ da mesma categoria. Nos dois casos numa lista (§3.35) cuja última linha é o c
 Pedir as categorias, as alternativas ou a confirmação de uma referência não conta como uma pesquisa do cliente nos indicadores (§3.130). Nunca se diz quantas unidades há
 (decisão de 2026-12-15).
 
+### 3.136 A releitura quando a política de conteúdos muda (KAM-499)
+
+*Emenda 1.264, **proposta**.* Sem DDL. Uma tarefa relê, na versão em vigor, os nomes à venda e as fichas (§3.114) que ainda não têm decisão. Os
+limites são constantes de `packages/core-ts/src/screening/releitura.ts`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A tarefa | *job* `reanalise-do-screening` | — | *proposta*. De 15 em 15 minutos; **parada nos dois ambientes** (`RELEITURA_PARADA_EM`) até o fundador decidir o custo. As regras correm sobre tudo, e só depois se pergunta ao classificador |
+| Quanto pode gastar | `GASTO_MAXIMO_DA_RELEITURA_USD` = 3 | — | *proposta*. Sobre a soma de `llm_call_log.custo_usd` do papel `screening` em 30 dias, a dos produtos novos incluída; uma chamada sem custo registado conta 0,000125. O tecto da chave são 5 USD por mês (KAM-275) |
+| Um texto que o classificador nunca lê | `classificador_desistiu`, em `screening_decision.regras` | — | *proposta*. Cinco falhas, com o classificador a ler um texto de prova do mesmo tamanho a seguir a cada uma; no máximo três textos por dia, de todas as lojas. A decisão é `condicional`: a ficha cala-se, o nome continua à venda |
+| Sem resposta do classificador | sem linha na `screening_decision` | `condicional` com `classificador_indisponivel` | *proposta*. Só na releitura, para o nome e a ficha: volta-se a ler. Um produto novo continua a ficar `condicional` |
+| Há quanto tempo falta ler | `screening_por_ler_age_seconds` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. Alerta às 12 h, só com a tarefa ligada |
+| Se a tarefa corre | `KAMBA_RELEITURA_DOS_CONTEUDOS` e `screening_releitura_ligada` | — | *proposta*. Só `ligada` conta. A variável escreve-a o gerador dos manifestos, e o *gauge* do `onboarding-lote` diz 0 ou 1 ao alerta |
+| O que se gastou | `screening_gasto_usd` | — | *proposta*. *Gauge*, 30 dias. Alerta aos 3 USD |
+| De quantos textos se desistiu | `screening_ilegiveis` | — | *proposta*. *Gauge*, 24 horas. Alerta com um |
+
 ### 3.137 A guarda de telefone dos eventos e os UUID (KAM-450)
 
 *Emenda 1.263, **proposta**.* Revisão `0146`. O padrão do telefone angolano são doze algarismos seguidos, e o último bloco de um UUID tem doze:
@@ -6906,3 +6922,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.261 | Dezembro 2026 | **Emenda (*proposta*), KAM-387: a ajuda quando a pesquisa falha.** §3.135 nova: a flag `KAMBA_AJUDA_NA_PESQUISA`, desligada por omissão, o toque `cat:{categoria}` e os rótulos das categorias, os filtros `categorias`, `alternativas_a` e `referencia` do `search_catalog`, e a pesquisa pela referência. §3.31: grafo 1.25.0. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.262 | Dezembro 2026 | **Emenda (*proposta*), KAM-479: a ficha que uma política nova recusa.** §3.114: a coluna `offer_terms.ficha_recusada_at` e os dois avisos ao dono. DDL na revisão `0145`. | Equipa KAMBÁ (redigido por agente) |
 | 1.263 | Dezembro 2026 | **Emenda (*proposta*), KAM-450: a guarda de telefone dos eventos e os UUID.** §3.137 nova: o último bloco de um UUID com hífenes deixa de contar como telefone, na `evt_emitir` e na `append_payment_event`. DDL na revisão `0146`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
+| 1.264 | Dezembro 2026 | **Emenda (*proposta*), KAM-499: a releitura quando a política de conteúdos muda.** §3.136 nova: a regra `classificador_desistiu`, o limite de gasto e quatro métricas. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
