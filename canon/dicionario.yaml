@@ -33171,20 +33171,23 @@ entradas:
     variantes_literais: []
   - seccao: "3.138"
     conceito: "Desfecho de uma repartição"
-    canonico: "{gravada, mudou, abaixo_do_reservado, encomenda_por_caber, ponto_desligado}"
+    canonico: "{gravada, mudou, abaixo_do_reservado, encomenda_por_caber, reservas_por_acertar, ponto_desligado}"
     literais:
       - "gravada"
       - "mudou"
       - "abaixo_do_reservado"
       - "encomenda_por_caber"
+      - "reservas_por_acertar"
       - "ponto_desligado"
     nomes:
       - "gravada"
       - "mudou"
       - "abaixo_do_reservado"
       - "encomenda_por_caber"
+      - "reservas_por_acertar"
       - "ponto_desligado"
     nomes_nota:
+      - "reservas_por_acertar"
       - "mudou"
     variantes_literais: []
   - seccao: "3.138"
