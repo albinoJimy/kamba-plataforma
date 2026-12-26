@@ -1,7 +1,6 @@
 /** Os pontos onde o cliente levanta, e o ponto na encomenda (KAM-397). */
 
 export {
-  comOCarrinho,
   lerPontosDoCarrinho,
   MOTIVOS_DO_LEVANTAMENTO,
   pontoDaEncomenda,

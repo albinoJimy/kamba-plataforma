@@ -6608,7 +6608,7 @@ total continua na `offer_terms` e é a soma**: a pesquisa, o carrinho e o consum
 | O aviso no Vendedor | `PONTO_SEM_STOCK` | — | *proposta*. Com pontos, a lista deles; sem nenhum, a lista de mudar o carrinho |
 | Rotas internas | `POST /internal/stock-points`, `POST /internal/save-stock-point`, `POST /internal/split-stock` | — | *proposta*. Só o actor `dono`. A primeira aceita um `sku` e traz o artigo por pontos |
 | Rotas do painel | `GET /painel/pontos-de-stock`, `POST /painel/pontos-de-stock`, `POST /painel/produtos/:id/stock` | — | *proposta* |
-| Desfecho de uma repartição | {`gravada`, `mudou`, `abaixo_do_reservado`, `encomenda_por_caber`, `ponto_desligado`} | — | *proposta*. Lista **fechada**, **cinco**. `mudou` vem num conflito: a versão é a da oferta, e uma venda entre a leitura e a gravação do dono não lhe repõe a unidade |
+| Desfecho de uma repartição | {`gravada`, `mudou`, `abaixo_do_reservado`, `encomenda_por_caber`, `reservas_por_acertar`, `ponto_desligado`} | — | *proposta*. Lista **fechada**, **seis**. `reservas_por_acertar`: o reservado do artigo não é a soma das encomendas dele. `mudou` vem num conflito: a versão é a da oferta, e uma venda entre a leitura e a gravação do dono não lhe repõe a unidade |
 | Uma linha do CSV que muda um total repartido | `stock_repartido` | — | *proposta*. Recusa só essa linha. A mesma quantidade aceita-se |
 | De onde se tira uma encomenda | `saiDe` | — | *proposta*. Na `POST /internal/preparations`: `{ponto, sku, qty}`, vazio sem artigos repartidos |
 

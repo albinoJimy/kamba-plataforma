@@ -190,6 +190,25 @@ export const SQL_CONSUMIR = `
 `;
 
 /**
+ * Tranca o que uma libertação vai mexer (KAM-391): as reservas activas da encomenda, e depois as
+ * ofertas delas pela ordem com que a criação as tranca (`COLLATE "C"`, a do `sort` do JavaScript).
+ *
+ * O `SQL_LIBERTAR` não tem ordem, e o gatilho do ponto tranca a oferta reserva a reserva. Repartir um
+ * artigo muda-lhe as reservas de sítio na tabela, e a ordem deixava de ser a da criação: uma
+ * encomenda nova de dois artigos cruzava-se com a libertação de outra, e a base matava uma delas.
+ */
+export const SQL_TRANCAR_PARA_LIBERTAR = `
+  WITH activas AS MATERIALIZED (
+    SELECT sku FROM platform.stock_reservations
+     WHERE tenant_id = $1 AND order_id = $2 AND estado = 'ativa'
+     ORDER BY id FOR UPDATE
+  )
+  SELECT 1 FROM platform.offer_terms
+   WHERE tenant_id = $1 AND sku IN (SELECT sku FROM activas)
+   ORDER BY sku COLLATE "C" FOR UPDATE
+`;
+
+/**
  * **O critério 6, lado `libertada`.** Liberta as reservas activas com motivo.
  *
  * O motivo entra por `$3` e o domínio dele é o
@@ -382,6 +401,7 @@ export const CONSULTAS_DAS_RESERVAS = [
   "SQL_DEVOLVER_STOCK",
   "SQL_LER_RESERVAS",
   "SQL_CONSUMIR",
+  "SQL_TRANCAR_PARA_LIBERTAR",
   "SQL_LIBERTAR",
   "SQL_LIBERTAR_UMA",
   "SQL_CONFIRMAR",

@@ -540,8 +540,9 @@ def _o_que_falta_do_ponto(
     if aviso == PONTO_SEM_STOCK and not pontos:
         # KAM-391. Levanta-se tudo no mesmo sitio: muda-se o carrinho, ou recebe-se em casa.
         entrega = _da_para_mudar_a_entrega(deps, estado)
+        texto = "nenhum_com_tudo" if len(carrinho.get("linhas") or ()) > 1 else "nenhum_com_o_artigo"
         return [
-            {"type": "text", "text": TEXTOS_DO_LEVANTAMENTO["nenhum_com_tudo"]},
+            {"type": "text", "text": TEXTOS_DO_LEVANTAMENTO[texto]},
             perguntar("carrinho_mudar", opcoes="carrinho", cart_id=carrinho["cart_id"], **entrega),
         ]
     blocos: list[dict[str, Any]] = [{"type": "text", "text": FRASE_DO_AVISO[aviso]}]

@@ -399,6 +399,32 @@ class TestStockPorPonto(ComPontos):
         self.assertTrue(self.confirmar())
 
 
+    def test_um_so_artigo_que_nenhum_ponto_tem_diz_o_que_se_pode_fazer(self) -> None:
+        """So ha no armazem: mudar a quantidade nao resolve, e a saida esta escrita."""
+        self.com.falta_em = lambda _skus: (A, B)
+        self.diz("quero comprar uma camisa azul")
+        self.assertIn(TEXTOS_DO_LEVANTAMENTO["nenhum_com_o_artigo"], self.texto)
+        self.assertIn("falar_com_humano", self.lista)
+
+    def test_a_recusa_da_reserva_nao_desmente_a_dos_pontos(self) -> None:
+        """Ramo concorrente: o ponto esgota entre a leitura dele e a reserva, e o artigo ha noutro."""
+        self.diz("quero comprar uma camisa azul")
+        self.toca(f"ponto:{A}")
+        botao = self.confirmar()
+        self.com.avarias["/internal/create-order"] = [(409, "OUT_OF_STOCK")]
+        ler = self.com._ponto
+
+        def esgota_depois(pedido, skus):
+            lido = ler(pedido, skus)
+            self.com.falta_em = lambda _skus: (A,)
+            return lido
+
+        self.com._ponto = esgota_depois
+        self.toca(botao)
+        self.assertPergunta("ponto_sem_tudo")
+        self.assertNotIn(FRASE_DO_AVISO["OUT_OF_STOCK"], self.texto)
+
+
 class TestSemPonto(ComPontos):
     PONTOS = ()
 

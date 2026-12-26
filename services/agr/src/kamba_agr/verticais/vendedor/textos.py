@@ -583,6 +583,11 @@ TEXTOS_DO_LEVANTAMENTO: Final = {
     "nenhum_com_tudo": (
         "Nenhum ponto de levantamento tem, sozinho, tudo o que pediu. O que quer mudar no carrinho?"
     ),
+    # Um so artigo: ou so ha menos do que pediu, ou esta num armazem onde ninguem levanta.
+    "nenhum_com_o_artigo": (
+        "Nenhum ponto de levantamento tem agora este artigo nessa quantidade. Pode mudar o carrinho "
+        "ou falar com um colega da loja."
+    ),
     # Estas duas oferecem o colega: o `compose` poe o botao dele ao lado (KAM-341).
     "sem_pontos": (
         "A loja ainda não indicou onde se levantam os pedidos, e por isso não consigo "

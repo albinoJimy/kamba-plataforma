@@ -40,7 +40,7 @@ _DECLARADAS: Final = (
     # KAM-384. Uma imagem que nenhum passo usa.
     Pergunta("imagem", textos=("MSG_IMAGEM_RECEBIDA", "MSG_IMAGEM_POR_PAGAR", "MSG_IMAGEM_OU_COMPROVATIVO")),
     Pergunta(
-        "carrinho_mudar", LISTA, "são quatro opções, e o ecrã está aprovado assim", textos=("mudar_o_que", "nenhum_com_tudo")
+        "carrinho_mudar", LISTA, "são quatro opções, e o ecrã está aprovado assim", textos=("mudar_o_que", "nenhum_com_tudo", "nenhum_com_o_artigo")
     ),
     Pergunta(
         "carrinho_alterar",

@@ -232,6 +232,7 @@ test("as recusas da base saem com o desfecho, e o que está ocupado repete-se", 
   for (const [constraint, desfecho] of [
     ["stock_levels_nao_sobrevende_ck", "abaixo_do_reservado"],
     ["stock_levels_reservas_por_caber", "encomenda_por_caber"],
+    ["stock_levels_reservas_divergem", "reservas_por_acertar"],
     ["stock_levels_ponto_activo", "ponto_desligado"],
   ] as const) {
     assert.deepEqual(await base([A, B], [], [{ constraint }]).operacoes.repartir(ctx(), pedido(1, 1)), { tipo: "ok", valor: { desfecho } });

@@ -102,7 +102,7 @@ export function lerPontosDoCarrinho(l: LeituraDaTaxa, { linhas }: LevantamentoPe
 }
 
 /** Só os que têm o carrinho todo. */
-export function comOCarrinho(linhas: NonNullable<PontosLidos>): readonly PontoDeLevantamento[] {
+function comOCarrinho(linhas: NonNullable<PontosLidos>): readonly PontoDeLevantamento[] {
   return linhas.filter((linha) => linha["tem_tudo"] !== false).map(comoPonto);
 }
 

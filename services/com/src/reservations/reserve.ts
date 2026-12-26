@@ -79,6 +79,7 @@ import {
   SQL_LIBERTAR,
   SQL_LIVRES_POR_PONTO,
   SQL_RESERVAR,
+  SQL_TRANCAR_PARA_LIBERTAR,
 } from "./consultas.ts";
 
 /** A tabela das reservas. **Qualificada pelo esquema**, e tem de ser.
@@ -371,6 +372,7 @@ export async function releaseReservation(
   motivo: MotivoDeLibertacao,
 ): Promise<ResultadoFinal<readonly Reserva[]>> {
   if (!UUID_CANONICO.test(orderId)) return recusar("VALIDATION_ERROR");
+  await r.repo.noTenant(SQL_TRANCAR_PARA_LIBERTAR, [orderId]);
   const libertadas = await r.repo.noTenant(SQL_LIBERTAR, [orderId, motivo]);
   for (const linha of libertadas) {
     const devolvidas = await r.repo.noTenant(SQL_DEVOLVER_STOCK, [
