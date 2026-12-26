@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.270 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.272 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6229,7 +6229,7 @@ loja vêem, e o cliente tenta outra vez sobre a mesma encomenda.
 | Prazo para tentar outra vez | `tentar_ate` | — | *proposta*. O maior entre o `valid_until` e 24 h depois da última mensagem do cliente ou da loja, que é o que o PAY já respeita |
 | Evento do pagamento por concluir | `order_id` e `desfecho` ∈ {`recusado`, `parcial`, `sem_resposta`} | — | *proposta*. É a carga do `payment.not_completed` (§3.5). Os números lêem-se no COM, e nunca vão no evento |
 | Botões do cliente | `tentar:{numero_publico}` («Tentar outra vez»), `resto:{numero_publico}` («Pagar o que falta»), `outro:{numero_publico}` («Outro meio») | — | *proposta*, os rótulos incluídos. Os dois primeiros mostram como se paga; o terceiro abre a pergunta do `forma:{numero_publico}`. O `pago:{numero_publico}` (§3.96) sai também em botão, «Já paguei» |
-| Rótulo de um bloco `total` | `total.rotulo` ∈ {`Total`, `Valor recebido`, `Valor em falta`} | — | *proposta*. Lista fechada (`render.ROTULOS_DO_TOTAL`); sem ele, `Total`, como sempre |
+| Rótulo de um bloco `total` | `total.rotulo` ∈ {`Total`, `Valor recebido`, `Valor em falta`, `Valor por confirmar`} | — | *proposta*. Lista fechada (`render.ROTULOS_DO_TOTAL`); sem ele, `Total`, como sempre. O `Valor por confirmar` é o resto que o cliente já disse ter pago. **Emenda 1.272 (KAM-510)** |
 | Parte recebida de uma encomenda que expirou | `order.refund_requested`, motivo `pagamento_apos_cancelamento` | — | *proposta*. Um pedido por cada parte recebida, na transacção que expira a encomenda |
 
 **O que esta emenda não decide.** O pagamento parcial de uma referência do facilitador, que chega como divergente (`04` §7.1) e é do
@@ -7008,3 +7008,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.268 | Dezembro 2026 | **Emenda (*proposta*), KAM-503: o nome de um produto que espera por uma pessoa.** §3.141 nova: a vista `platform.v_nomes_por_rever`, a função `platform.revisao_nome_decidir`, o evento `catalog.name_reviewed` e o *gauge* `review_nomes_parados`. §3.133: a `breakglass_ler` ganha `nomes`. DDL na revisão `0151`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
 | 1.269 | Dezembro 2026 | **Emenda (*proposta*), KAM-505: a pergunta da morada em texto.** §3.111: a resposta com `pede_localizacao` são duas mensagens, a pergunta e o botão da localização, com a chave do turno mais `:localizacao`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.270 | Dezembro 2026 | **Emenda (*proposta*), KAM-384 e KAM-508: um álbum com uma só resposta entre réplicas, e a venda paga.** §3.127: `state.imagem_em` nova, e o `INTERVALO_DO_ALBUM_S` passa de 10 para 30. O `stage` passa de `awaiting_payment` a `done` quando o COM diz que já não há encomenda por pagar. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.272 | Dezembro 2026 | **Emenda (*proposta*), KAM-510: a parte já recebida de um pagamento.** §3.117: o rótulo `Valor por confirmar` no bloco `total`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.270"
+versao_dicionario: "1.272"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -30780,12 +30780,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.117"
     conceito: "Rótulo de um bloco total"
-    canonico: "total.rotulo ∈ {Total, Valor recebido, Valor em falta}"
+    canonico: "total.rotulo ∈ {Total, Valor recebido, Valor em falta, Valor por confirmar}"
     literais:
       - "total.rotulo"
       - "Total"
       - "Valor recebido"
       - "Valor em falta"
+      - "Valor por confirmar"
     nomes:
       - "total"
       - "total.rotulo"
@@ -30794,9 +30795,14 @@ entradas:
       - "recebido"
       - "em"
       - "falta"
+      - "por"
+      - "confirmar"
     nomes_nota:
       - "render.ROTULOS_DO_TOTAL"
       - "Total"
+      - "Valor"
+      - "por"
+      - "confirmar"
     variantes_literais: []
   - seccao: "3.117"
     conceito: "Parte recebida de uma encomenda que expirou"
@@ -38699,6 +38705,7 @@ dominios:
       - "Total"
       - "Valor recebido"
       - "Valor em falta"
+      - "Valor por confirmar"
     seccao: "3.117"
     conceito: "Rótulo de um bloco total"
     so_no_registo: false
