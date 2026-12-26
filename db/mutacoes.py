@@ -485,6 +485,7 @@ ESPERA_NO_AGR = "services/agr/src/kamba_agr/eventos/espera.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
+REV_GUARDA_UUID = _revisao_por_glob("*_guarda_de_telefone_e_uuid.py")
 REV_ENTREGA_PRESA = _revisao_por_glob("*_entrega_presa_ao_actor.py")
 #: KAM-279: a funcao do consumo que desce o stock (6B do KAM-277), pela razao da do
 #: Catalogo AI — o numero (`0094`) e provisorio. O ensaio que a prova e o
@@ -1726,9 +1727,22 @@ MUTACOES = [
     # ------------------------------------------------------------------- KAM-005
     # Outbox, envelope e publicador. As da revisao correm no gate 8 (suite
     # `tests`); as que tiram RLS correm no gate 6 (`ISOLAMENTO`).
-    ("0004: guarda de PII sem o padrao angolano", REV4,
-     "IF p_payload::text ~ '\\+?244 ?9[0-9]{8}' OR p_payload::text ~ '\"\\+[0-9]{9,15}\"' THEN",
-     "IF p_payload::text ~ '\"\\+[0-9]{9,15}\"' THEN"),
+    ("guarda de telefone: a `evt_emitir` volta a recusar um UUID", REV_GUARDA_UUID,
+     '    (EMITIR, "p_payload::text"),\n',
+     ""),
+    ("guarda de telefone: a excepcao da base passa a tirar qualquer telefone", REV_GUARDA_UUID,
+     '((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449',
+     '()2449'),
+    ("guarda de telefone: a excepcao da base aceita um UUID colado a mais algarismos", REV_GUARDA_UUID,
+     '2449([0-9]{8})(?![0-9A-Za-z])"',
+     '2449([0-9]{8})"'),
+    # Na `0146` e nao na `0004`: e ela que troca esta linha, e sem ela la a migracao recusava-se a subir.
+    ("guarda de telefone: a base deixa de ler o texto", REV_GUARDA_UUID,
+     'rf"regexp_replace({texto}, ',
+     'rf"regexp_replace(left({texto}, 0), '),
+    ("guarda de telefone: a excepcao da base come o fim do UUID", REV_GUARDA_UUID,
+     r"'\1u\2', 'g')",
+     r"'\1u', 'g')"),
     ("0004: guarda de PII sem o padrao E.164", REV4,
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{8}' OR p_payload::text ~ '\"\\+[0-9]{9,15}\"' THEN",
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{8}' THEN"),
@@ -1972,6 +1986,21 @@ MUTACOES = [
     ("eventos: o envelope aceita classe_pii P2", EV_ENVELOPE,
      '  if (classe === "P2") {',
      '  if (classe === "P9") {', EVENTOS),
+    ("eventos: a guarda volta a ler um telefone num UUID", EV_PII,
+     'texto.replace(FIM_DE_UUID, "$1u$2")',
+     "texto"),
+    ("eventos: a excepcao do UUID passa a tirar qualquer telefone", EV_PII,
+     "/((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449",
+     "/()2449"),
+    ("eventos: a excepcao do UUID aceita algarismos a mais", EV_PII,
+     "2449([0-9]{8})(?![0-9A-Za-z])/g",
+     "2449([0-9]{8})/g"),
+    ("eventos: a excepcao come o fim do UUID", EV_PII,
+     '"$1u$2"',
+     '"$1u"'),
+    ("eventos: a excepcao so tira o primeiro UUID", EV_PII,
+     "(?![0-9A-Za-z])/g",
+     "(?![0-9A-Za-z])/"),
     ("eventos: o guarda de PII perde o padrao angolano", EV_PII,
      "export const PADROES_DE_TELEFONE = [TELEFONE_AO, E164_ENTRE_ASPAS] as const;",
      "export const PADROES_DE_TELEFONE = [E164_ENTRE_ASPAS] as const;"),
@@ -7855,6 +7884,12 @@ MUTACOES = [
     # passo de canario do `test_concorrencia.py` ja constroi a mao** — esta
     # ataca a revisao de producao, e o `test_vinte_chamadas_concorrentes_dao_1_a_20`
     # tem de a matar.
+    ('guarda de telefone: o ledger volta a recusar um UUID no conteudo', REV_GUARDA_UUID,
+     '    (LEDGER, "p_payload::text"),\n',
+     ''),
+    ('guarda de telefone: o ledger volta a recusar um UUID no motivo', REV_GUARDA_UUID,
+     '    (LEDGER, "coalesce(p_motivo, \'\')"),\n',
+     ''),
     ('revisao 0035: o payload do evento deixa de passar pela guarda de PII', REV35,
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{{8}}'",
      "IF false AND p_payload::text ~ '\\+?244 ?9[0-9]{{8}}'",
