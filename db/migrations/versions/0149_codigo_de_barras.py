@@ -43,19 +43,34 @@ fase = "expand"
 
 OFERTAS = "platform.offer_terms"
 
+#: Da direita para a esquerda, os pesos sao 1 e 3: com catorze algarismos, os impares pesam 3. Por
+#: extenso, porque o gate 3b le as instrucoes sem executar a revisao.
+SOMA = (
+    "3 * substr(lpad(codigo_barras, 14, '0'), 1, 1)::integer + "
+    "1 * substr(lpad(codigo_barras, 14, '0'), 2, 1)::integer + "
+    "3 * substr(lpad(codigo_barras, 14, '0'), 3, 1)::integer + "
+    "1 * substr(lpad(codigo_barras, 14, '0'), 4, 1)::integer + "
+    "3 * substr(lpad(codigo_barras, 14, '0'), 5, 1)::integer + "
+    "1 * substr(lpad(codigo_barras, 14, '0'), 6, 1)::integer + "
+    "3 * substr(lpad(codigo_barras, 14, '0'), 7, 1)::integer + "
+    "1 * substr(lpad(codigo_barras, 14, '0'), 8, 1)::integer + "
+    "3 * substr(lpad(codigo_barras, 14, '0'), 9, 1)::integer + "
+    "1 * substr(lpad(codigo_barras, 14, '0'), 10, 1)::integer + "
+    "3 * substr(lpad(codigo_barras, 14, '0'), 11, 1)::integer + "
+    "1 * substr(lpad(codigo_barras, 14, '0'), 12, 1)::integer + "
+    "3 * substr(lpad(codigo_barras, 14, '0'), 13, 1)::integer + "
+    "1 * substr(lpad(codigo_barras, 14, '0'), 14, 1)::integer"
+)
+
 
 def upgrade() -> None:
-    # Da direita para a esquerda, os pesos sao 1 e 3: com catorze algarismos, os impares pesam 3.
-    soma = " + ".join(
-        f"{3 if i % 2 else 1} * substr(lpad(codigo_barras, 14, '0'), {i}, 1)::integer" for i in range(1, 15)
-    )
     op.execute(
         f"""
         ALTER TABLE {OFERTAS}
           ADD COLUMN codigo_barras text
             CONSTRAINT offer_terms_codigo_barras_ck CHECK (
               CASE WHEN codigo_barras ~ '^([0-9]{{8}}|[0-9]{{12,14}})$' AND codigo_barras !~ '^0+$'
-                   THEN ({soma}) % 10 = 0
+                   THEN ({SOMA}) % 10 = 0
                    ELSE codigo_barras IS NULL
               END)
         """

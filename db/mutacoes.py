@@ -7743,7 +7743,7 @@ MUTACOES = [
     ("codigo: o arquivado nao o larga", REV_CODIGO_DE_BARRAS,
      " AND deleted_at IS NULL AND estado <> 'arquivado'", " AND deleted_at IS NULL", "tests"),
     ("codigo: o algarismo de controlo nao conta", REV_CODIGO_DE_BARRAS,
-     "THEN ({soma}) % 10 = 0", "THEN ({soma}) % 10 >= 0", "tests"),
+     "THEN ({SOMA}) % 10 = 0", "THEN ({SOMA}) % 10 >= 0", "tests"),
     ("codigo: a descida apaga os codigos", REV_CODIGO_DE_BARRAS, "    if linhas:\n", "    if False:\n", "tests"),
     # ------------------------------------------- KAM-053, o ledger de pagamentos
     #

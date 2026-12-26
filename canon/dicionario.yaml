@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.261"
+versao_dicionario: "1.262"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -11188,6 +11188,7 @@ entradas:
       - "criado_at"
       - "atualizado_at"
       - "categoria"
+      - "codigo_barras"
       - "platform"
       - "PRIMARY"
       - "KEY"
@@ -21976,10 +21977,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O pacote do titular"
-    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.12.0, num ZIP reproduzível na classe dsar do STO"
+    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.13.0, num ZIP reproduzível na classe dsar do STO"
     literais:
       - "VERSAO_DO_MANIFESTO"
-      - "1.12.0"
+      - "1.13.0"
       - "dsar"
     nomes:
       - "VERSAO_DO_MANIFESTO"
@@ -22006,6 +22007,7 @@ entradas:
       - "artigos_em_falta"
       - "pedidos_de_cancelamento"
       - "entregas"
+      - "codigo_barras"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os telefones para a exportação"
@@ -26688,6 +26690,7 @@ entradas:
       - "categoria"
       - "preco_tipo"
       - "stock"
+      - "codigo_barras"
       - "preco_minor"
     variantes_literais: []
   - seccao: "3.91"
@@ -26713,7 +26716,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.91"
     conceito: "Recusa de uma linha, na leitura"
-    canonico: "{colunas_a_mais, sku_em_falta, sku_invalido, sku_em_notacao_cientifica, sku_repetido, nome_invalido, categoria_desconhecida, preco_tipo_desconhecido, preco_invalido, preco_acima_do_maximo, preco_em_falta, preco_em_sob_consulta, stock_invalido, nada_a_mudar}"
+    canonico: "{colunas_a_mais, sku_em_falta, sku_invalido, sku_em_notacao_cientifica, sku_repetido, nome_invalido, categoria_desconhecida, preco_tipo_desconhecido, preco_invalido, preco_acima_do_maximo, preco_em_falta, preco_em_sob_consulta, stock_invalido, codigo_barras_invalido, codigo_barras_em_notacao_cientifica, codigo_barras_repetido, nada_a_mudar}"
     literais:
       - "colunas_a_mais"
       - "sku_em_falta"
@@ -26728,6 +26731,9 @@ entradas:
       - "preco_em_falta"
       - "preco_em_sob_consulta"
       - "stock_invalido"
+      - "codigo_barras_invalido"
+      - "codigo_barras_em_notacao_cientifica"
+      - "codigo_barras_repetido"
       - "nada_a_mudar"
     nomes:
       - "colunas_a_mais"
@@ -26743,18 +26749,22 @@ entradas:
       - "preco_em_falta"
       - "preco_em_sob_consulta"
       - "stock_invalido"
+      - "codigo_barras_invalido"
+      - "codigo_barras_em_notacao_cientifica"
+      - "codigo_barras_repetido"
       - "nada_a_mudar"
     nomes_nota:
       - "sku"
     variantes_literais: []
   - seccao: "3.91"
     conceito: "Recusa de uma linha, ao aplicar"
-    canonico: "{produto_novo_incompleto, produto_arquivado, variacao_por_confirmar, abaixo_do_reservado, mudou_entretanto, recusada_pela_base}"
+    canonico: "{produto_novo_incompleto, produto_arquivado, variacao_por_confirmar, abaixo_do_reservado, codigo_barras_de_outro_produto, mudou_entretanto, recusada_pela_base}"
     literais:
       - "produto_novo_incompleto"
       - "produto_arquivado"
       - "variacao_por_confirmar"
       - "abaixo_do_reservado"
+      - "codigo_barras_de_outro_produto"
       - "mudou_entretanto"
       - "recusada_pela_base"
     nomes:
@@ -26762,6 +26772,7 @@ entradas:
       - "produto_arquivado"
       - "variacao_por_confirmar"
       - "abaixo_do_reservado"
+      - "codigo_barras_de_outro_produto"
       - "mudou_entretanto"
       - "recusada_pela_base"
     nomes_nota:
@@ -33150,6 +33161,88 @@ entradas:
     nomes: []
     nomes_nota:
       - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Código de barras"
+    canonico: "offer_terms.codigo_barras"
+    literais:
+      - "offer_terms.codigo_barras"
+    nomes:
+      - "offer_terms.codigo_barras"
+    nomes_nota:
+      - "offer_terms_codigo_barras_ck"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Um código, um produto"
+    canonico: "offer_terms_codigo_barras_uq"
+    literais:
+      - "offer_terms_codigo_barras_uq"
+    nomes:
+      - "offer_terms_codigo_barras_uq"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Interruptor da escrita"
+    canonico: "COM_CODIGO_DE_BARRAS"
+    literais:
+      - "COM_CODIGO_DE_BARRAS"
+    nomes:
+      - "COM_CODIGO_DE_BARRAS"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Interruptor da pesquisa"
+    canonico: "KAMBA_CODIGO_DO_ARTIGO"
+    literais:
+      - "KAMBA_CODIGO_DO_ARTIGO"
+    nomes:
+      - "KAMBA_CODIGO_DO_ARTIGO"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_AJUDA_NA_PESQUISA"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Gravar pelo painel"
+    canonico: "campo codigo_barras da POST /internal/update-offer e da POST /painel/produtos/:id"
+    literais:
+      - "codigo_barras"
+    nomes:
+      - "codigo_barras"
+    nomes_nota:
+      - "VALIDATION_ERROR"
+      - "codigo_repetido"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Gravar pelo ficheiro"
+    canonico: "coluna codigo_barras da importação (§3.91)"
+    literais:
+      - "codigo_barras"
+    nomes:
+      - "codigo_barras"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Auditoria"
+    canonico: "settings.update, com o codigo_barras de antes e de depois"
+    literais:
+      - "settings.update"
+      - "codigo_barras"
+    nomes:
+      - "settings.update"
+      - "codigo_barras"
+    nomes_nota:
+      - "origem"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Marca do código na leitura"
+    canonico: "gtin e os algarismos em letras"
+    literais:
+      - "gtin"
+    nomes:
+      - "gtin"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:
