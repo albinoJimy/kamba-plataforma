@@ -1989,8 +1989,8 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.recebido"
 
   - id: comprovativo_adiado
-    texto: "Recebi o comprovativo do pedido {numero}, que ainda está a ser guardado. Não precisa de esperar nem de o enviar outra vez. Quem confirma o pagamento é a loja, na conta dela, e a resposta chega-lhe aqui."
-    accao_seguinte: "esperar pela resposta da loja, sem enviar outra vez"
+    texto: "O comprovativo do pedido {numero} ainda não ficou guardado, e continuo a tentar. Se ele não chegar à loja, ela pode pedir-lhe que o envie outra vez. Quem confirma o pagamento é a loja, na conta dela, e a resposta chega-lhe aqui."
+    accao_seguinte: "esperar pela resposta da loja, e enviar outra vez se ela o pedir"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.adiado"
 
