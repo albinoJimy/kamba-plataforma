@@ -566,6 +566,8 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.payment_confirmers", pendencia=_RELACAO),
             # KAM-433 (revisao da segunda pessoa). Quem escreveu o codigo e quando passou a contar.
             _t("platform.payment_confirmer_requests", pendencia=_RELACAO),
+            # KAM-402. Para que conta mudou o dinheiro da loja, quando e por que contacto.
+            _t("platform.payment_account_changes", pendencia=_RELACAO),
             _t("platform.fraud_signals", pendencia=_RELACAO),
             _t("platform.provisioning_step", pendencia=_RELACAO),
             # KAM-087 (0043). O caso vive com o tenant pre-alocado. Os

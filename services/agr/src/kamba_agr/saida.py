@@ -267,6 +267,14 @@ TITULO_DE_OUTRO_MEIO: Final = "Outro meio"
 PREFIXO_DE_PAGO: Final = "pago:"
 TITULO_DE_PAGO: Final = "Já paguei"
 
+#: KAM-402, *proposta*. O pagamento **desta** cobranca (`paguei:{charge_id}`), dito nas instrucoes
+#: dela: um toque antigo nunca declara outra. O `pago:` de cima leva o numero do pedido.
+PREFIXO_DE_PAGUEI: Final = "paguei:"
+#: KAM-402, *proposta*. Um ficheiro que o cliente mandou e o comprovativo de uma cobranca:
+#: `anexo:{asset_id}:{charge_id}`, ou `anexo:{asset_id}` quando ha mais do que uma e falta escolher.
+PREFIXO_DO_ANEXO: Final = "anexo:"
+TITULO_DO_ANEXO: Final = "É um comprovativo"
+
 #: KAM-407, *proposta*. Volta a mostrar o comprovativo de um pedido pago, com o numero dele no `id`.
 PREFIXO_DO_COMPROVATIVO: Final = "comprovativo:"
 TITULO_DO_COMPROVATIVO: Final = "Ver comprovativo"
@@ -430,6 +438,8 @@ def titulo_do_botao(identificador: str) -> str:
         (PREFIXO_DO_RESTO, TITULO_DO_RESTO),
         (PREFIXO_DE_OUTRO_MEIO, TITULO_DE_OUTRO_MEIO),
         (PREFIXO_DE_PAGO, TITULO_DE_PAGO),
+        (PREFIXO_DE_PAGUEI, TITULO_DE_PAGO),
+        (PREFIXO_DO_ANEXO, TITULO_DO_ANEXO),
         (PREFIXO_DO_COMPROVATIVO, TITULO_DO_COMPROVATIVO),
     ):
         if identificador.startswith(prefixo) and len(identificador) > len(prefixo):

@@ -124,6 +124,9 @@ servicos:
     - nome: a identidade
       ficheiro: services/onboarding-web/src/server.ts
       texto: "const LIGACOES_DA_IDENTIDADE = #;"
+    - nome: as paginas da segunda pessoa e da conta bancaria
+      ficheiro: services/onboarding-web/src/server.ts
+      texto: "const LIGACOES_DAS_PAGINAS_DO_DONO = #;"
     - nome: a aplicacao
       ficheiro: services/onboarding-web/src/server.ts
       texto: "const LIGACOES_DA_APP = #;"
@@ -163,6 +166,10 @@ servicos:
     - nome: o consumo da activacao
       ficheiro: packages/core-ts/src/ligacoes_pg.ts
       texto: "LIGACOES_DE_UM_CONSUMIDOR_LEVE = #;"
+    - nome: o ficheiro do cliente que volta a tentar-se (KAM-402), um de cada vez
+      maximo: 1
+      ficheiro: services/worker-canal/src/entrada.ts
+      texto: "const deUmFicheiro = new Client("
   worker-canal-hnd:
     - nome: a aplicacao
       ficheiro: services/worker-canal/src/hnd_servidor.ts
@@ -216,7 +223,7 @@ aberturas:
   - ficheiro: services/worker-canal/src/consumidor.ts
     quantas: 4
   - ficheiro: services/worker-canal/src/entrada.ts
-    quantas: 4
+    quantas: 5
   - ficheiro: services/worker-canal/src/hnd_servidor.ts
     quantas: 2
   - ficheiro: services/worker-canal/src/publicador.ts

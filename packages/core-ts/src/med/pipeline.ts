@@ -52,7 +52,7 @@
  */
 
 import { Logger } from "../logger/index.ts";
-import { novaChave, type ObjectRef, TTL_MAXIMO_S } from "../storage/index.ts";
+import { novaChave, type ObjectKey, type ObjectRef, TTL_MAXIMO_S } from "../storage/index.ts";
 import {
   LIMITES_POR_OMISSAO,
   RESPOSTAS,
@@ -86,6 +86,7 @@ import {
   SQL_MARCAR_DESFECHO,
   SQL_POR_ASSET,
   SQL_POR_ORIGEM,
+  SQL_POR_RECUPERAR,
   SQL_RESERVAR,
 } from "./consultas.ts";
 
@@ -144,6 +145,15 @@ export const RETENCAO_DA_IMAGEM_DO_CLIENTE_MS = 90 * 24 * 60 * 60 * 1000;
 /** Quanto se espera pelo armazenamento (***proposta***): a fila da entrada pára com ele. */
 export const ESPERA_DO_PUT_DO_CLIENTE_MS = 5_000;
 export const TIPOS_DO_CLIENTE: readonly string[] = ["image/jpeg", "image/png"];
+/**
+ * O tecto de um PDF de um cliente (KAM-402, ***proposta***): o de uma imagem, e não os 20 MiB do
+ * dono. Um comprovativo tem uma ou duas páginas, e a fila da entrada espera pela descarga.
+ *
+ * shortcut: os metadados de um PDF não se limpam, ao contrário dos de uma imagem; revê-se quando
+ * houver um limpador de PDF que se possa correr sem privilégios (KAM-065).
+ */
+export const BYTES_DO_PDF_DO_CLIENTE = 5 * 1024 * 1024;
+const MARCA_DE_PDF = Buffer.from("%PDF-", "latin1");
 
 /** O TTL de um URL interno. O máximo que a porta do KAM-011 permite. */
 export const TTL_DA_URL_INTERNA_S = TTL_MAXIMO_S;
@@ -190,7 +200,26 @@ function tentativasDe(pedido: PedidoDeMidia): number {
   return pedido.doCliente === true ? 1 : TENTATIVAS;
 }
 
+/** Uma linha reservada, com o que falta para a guardar. */
+interface Reserva {
+  readonly assetId: string;
+  readonly classe: Classe;
+  readonly chave: ObjectKey;
+  readonly agora: Date;
+  readonly prazoDoCliente: Date | null;
+}
+
 /** O MED: recebe mídia e emite URL interna. */
+/**
+ * KAM-402: uma fotografia que o cliente anexou por «Documento» é uma imagem, com a limpeza e os limites
+ * dela. Decide o tipo que a Meta anuncia, e o tipo real confere-se depois da descarga.
+ */
+function classeDoPedido(pedido: PedidoDeMidia): Classe | null {
+  const [anunciado] = (pedido.contentTypeAnunciado ?? "").toLowerCase().split(";");
+  const eImagem = ["image/jpeg", "image/png"].includes((anunciado ?? "").trim());
+  return pedido.doCliente === true && pedido.waType === "document" && eImagem ? "media_imagem" : classeDe(pedido.waType);
+}
+
 export class Med {
   readonly #bd: ClienteSql;
   readonly #armazenamento: StorageProvider;
@@ -232,7 +261,7 @@ export class Med {
    */
   async receber(pedido: PedidoDeMidia): Promise<ResultadoDeMidia> {
     const ctx: Ctx = { tenantId: pedido.tenantId };
-    const classe = classeDe(pedido.waType);
+    const classe = classeDoPedido(pedido);
     if (classe === null) {
       // **Não se reserva linha para o que não é mídia.** Uma linha com classe
       // inventada não passava o `media_assets_classe_ck`, e uma tabela de mídia
@@ -253,18 +282,15 @@ export class Med {
     }
 
     const doCliente = pedido.doCliente === true;
-    if (doCliente && classe !== "media_imagem") {
-      // A política do cliente só existe para imagens: outra classe ficava sem prazo.
-      throw new Error("o MED so guarda imagens de um cliente");
+    if (doCliente && classe !== "media_imagem" && classe !== "media_documento") {
+      // A política do cliente só existe para estas duas: outra classe ficava sem prazo.
+      throw new Error("o MED so guarda imagens e documentos de um cliente");
     }
     const agora = this.#agora();
     const chave = novaChave(ctx, classe, agora);
     const prazoDoCliente = doCliente
       ? new Date(agora.getTime() + RETENCAO_DA_IMAGEM_DO_CLIENTE_MS)
       : null;
-    const limites = doCliente
-      ? { ...this.#limites, media_imagem: { ...this.#limites.media_imagem, tipos: TIPOS_DO_CLIENTE } }
-      : this.#limites;
 
     // **Passo 2: a reserva, e é aqui que a idempotência acontece.**
     const reserva = await this.#bd.query<{ asset_id: string }>(SQL_RESERVAR, [
@@ -287,12 +313,68 @@ export class Med {
     // O que o webhook **anuncia** serve só para recusar cedo e poupar a
     // descarga. O que vale é o tipo da resposta — ver o passo 5.
     if (pedido.contentTypeAnunciado !== undefined) {
-      const cedo = recusar(classe, pedido.contentTypeAnunciado, 0, limites);
+      const cedo = recusar(classe, pedido.contentTypeAnunciado, 0, this.#limitesDe(pedido));
       if (cedo === "tipo_nao_permitido") {
         return await this.#rejeitar(pedido, assetId, cedo);
       }
     }
+    return await this.#guardar(pedido, { assetId, classe, chave, agora, prazoDoCliente });
+  }
 
+  /**
+   * Volta a tentar o ficheiro de um cliente que ficou `pendente` (KAM-402).
+   *
+   * `null` quando já não há nada a fazer: outro o guardou, o prazo acabou, ou a linha saiu. Na
+   * `ultima` tentativa a linha fica `falhou`, e quem a lê deixa de esperar por ela.
+   *
+   * @throws {MidiaIndisponivelError} se voltou a falhar por uma razão passageira e ainda há tentativas.
+   */
+  async recuperar(pedido: PedidoDeMidia, ultima: boolean): Promise<ResultadoDeMidia | null> {
+    const linhas = await this.#bd.query<LinhaDeMidia>(SQL_POR_RECUPERAR, [
+      pedido.tenantId,
+      pedido.wamid,
+      pedido.mediaId,
+    ]);
+    const linha = linhas.rows[0];
+    if (linha === undefined || linha.storage_ref === null) return null;
+    const agora = this.#agora();
+    const classe = linha.classe as Classe;
+    const resultado = await this.#guardar(
+      { ...pedido, doCliente: true, insiste: true },
+      {
+        assetId: linha.asset_id,
+        classe,
+        // A mesma chave: um `put` da primeira vez que afinal tenha chegado ao fim fica por baixo.
+        chave: linha.storage_ref as ObjectKey,
+        agora,
+        // O da linha é o mais curto, e a marcação não o alonga (`SQL_MARCAR_ARMAZENADO`).
+        prazoDoCliente: new Date(agora.getTime() + RETENCAO_DA_IMAGEM_DO_CLIENTE_MS),
+      },
+    );
+    if (resultado.estado !== "pendente") return resultado;
+    if (ultima) return await this.#falhar(pedido, linha.asset_id, classe);
+    throw new MidiaIndisponivelError("o ficheiro do cliente continua por guardar");
+  }
+
+  /** Os tipos e os tamanhos deste pedido: os de um cliente são mais estreitos. */
+  #limitesDe(pedido: PedidoDeMidia): Readonly<Record<Classe, LimiteDaClasse>> {
+    if (pedido.doCliente !== true) return this.#limites;
+    const { media_imagem, media_documento } = this.#limites;
+    return {
+      ...this.#limites,
+      media_imagem: { ...media_imagem, tipos: TIPOS_DO_CLIENTE },
+      media_documento: {
+        ...media_documento,
+        bytesMaximos: Math.min(media_documento.bytesMaximos, BYTES_DO_PDF_DO_CLIENTE),
+      },
+    };
+  }
+
+  /** Os passos 4 a 7: descarrega, confere, guarda e marca uma linha já reservada. */
+  async #guardar(pedido: PedidoDeMidia, reserva: Reserva): Promise<ResultadoDeMidia> {
+    const { assetId, classe, chave, agora, prazoDoCliente } = reserva;
+    const ctx: Ctx = { tenantId: pedido.tenantId };
+    const doCliente = pedido.doCliente === true;
     let bytes: Uint8Array;
     let contentType: string;
     try {
@@ -307,11 +389,15 @@ export class Med {
       // um URL fora da lista ou um canal sem credencial não melhoram com o
       // tempo: são desfecho, e o dono é avisado como numa falha.
       if (!(erro instanceof MidiaIndisponivelError) && !(erro instanceof MidiaInesperadaError)) throw erro;
+      if (pedido.insiste === true && erro instanceof MidiaIndisponivelError) {
+        this.#log?.warn({ outcome: "media_do_cliente_por_descarregar", tenant_id: pedido.tenantId });
+        return { estado: "pendente", assetId };
+      }
       return await this.#falhar(pedido, assetId, classe);
     }
 
     // **Passo 5: a *allowlist* no tipo REAL e no tamanho REAL.**
-    const motivo = recusar(classe, contentType, bytes.byteLength, limites);
+    const motivo = recusar(classe, contentType, bytes.byteLength, this.#limitesDe(pedido));
     if (motivo !== null) {
       // O `recusar` devolve tres motivos e aqui so dois podem chegar: a
       // `classe_desconhecida` ja saiu no primeiro passo, antes de haver linha.
@@ -326,7 +412,12 @@ export class Med {
       return await this.#rejeitar(pedido, assetId, motivo);
     }
 
-    if (doCliente) {
+    if (doCliente && classe === "media_documento") {
+      // O tipo é o que a Meta diz; a marca do ficheiro é o que ele é.
+      if (!MARCA_DE_PDF.equals(bytes.subarray(0, MARCA_DE_PDF.length))) {
+        return await this.#rejeitar(pedido, assetId, "tipo_nao_permitido");
+      }
+    } else if (doCliente) {
       const limpa = limparMetadados(bytes);
       if (limpa === null) return await this.#rejeitar(pedido, assetId, "tipo_nao_permitido");
       ({ bytes, contentType } = limpa);

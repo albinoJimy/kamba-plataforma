@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.257"
+versao_dicionario: "1.260"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1869,14 +1869,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Aprovações de descarte"
-    canonico: "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at)"
+    canonico: "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at, motivo)"
     literais:
-      - "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at)"
+      - "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at, motivo)"
     nomes:
       - "evt_dlq_aprovacoes"
       - "dlq_id"
       - "aprovador"
       - "criado_at"
+      - "motivo"
     nomes_nota:
       - "resolvido_por"
       - "text"
@@ -10093,11 +10094,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.23.2"
+    canonico: "1.24.0"
     literais:
-      - "1.23.2"
+      - "1.24.0"
     nomes: []
     nomes_nota:
+      - "PEDE_COMPROVATIVO"
+      - "anexo"
       - "NADA_NESSE_PRECO"
       - "NADA_COM_TUDO"
       - "asset_id"
@@ -10341,9 +10344,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.37"
     conceito: "Conta de pagamento"
-    canonico: "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at)"
+    canonico: "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban)"
     literais:
-      - "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at)"
+      - "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban)"
     nomes:
       - "payment_accounts"
       - "id"
@@ -10360,7 +10363,13 @@ entradas:
       - "estado"
       - "checklist"
       - "criado_at"
+      - "banco"
+      - "titular"
+      - "iban"
     nomes_nota:
+      - "banco"
+      - "titular"
+      - "iban"
       - "test_nao_ha_colunas_de_dinheiro_nem_saldos"
       - "saldo"
       - "balance"
@@ -13262,7 +13271,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.45"
     conceito: "Fase da confirmação"
-    canonico: "manual_confirmations.fase ∈ {declaracao_cliente, confirmacao, segunda_aprovacao, rejeicao, reversao}"
+    canonico: "manual_confirmations.fase ∈ {declaracao_cliente, confirmacao, segunda_aprovacao, rejeicao, reversao, comprovativo_cliente}"
     literais:
       - "manual_confirmations.fase"
       - "declaracao_cliente"
@@ -13270,6 +13279,7 @@ entradas:
       - "segunda_aprovacao"
       - "rejeicao"
       - "reversao"
+      - "comprovativo_cliente"
     nomes:
       - "manual_confirmations.fase"
       - "declaracao_cliente"
@@ -13277,7 +13287,9 @@ entradas:
       - "segunda_aprovacao"
       - "rejeicao"
       - "reversao"
+      - "comprovativo_cliente"
     nomes_nota:
+      - "comprovativo_cliente"
       - "declaracao_cliente"
       - "pendente_confirmacao"
     variantes_literais: []
@@ -30867,7 +30879,7 @@ entradas:
       - "p_motivo"
       - "p_operador"
     nomes_nota:
-      - "kamba_batch"
+      - "kamba_breakglass"
       - "pago"
       - "falta_a_segunda_pessoa"
       - "recusado"
@@ -32527,7 +32539,7 @@ entradas:
       - "p_motivo"
       - "p_operador"
     nomes_nota:
-      - "kamba_batch"
+      - "kamba_breakglass"
       - "loja_suspensa"
       - "pessoa_suspensa"
       - "ja_suspensa"
@@ -32547,7 +32559,7 @@ entradas:
       - "p_prova"
       - "p_operador"
     nomes_nota:
-      - "kamba_batch"
+      - "kamba_breakglass"
       - "levantada"
       - "falta_outra_pessoa"
       - "nao_suspensa"
@@ -32598,6 +32610,418 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "De quem é o que espera"
+    canonico: "o dono vigente"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "owner_actions"
+    variantes_literais:
+      - "contact_id"
+      - "owner_actions"
+  - seccao: "3.132"
+    conceito: "O anterior deixa de confirmar"
+    canonico: "platform.definir_dono (§3.78)"
+    literais:
+      - "platform.definir_dono"
+    nomes:
+      - "platform.definir_dono"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "A primeira aprovação dele"
+    canonico: "platform.primeira_anulada (§3.131)"
+    literais:
+      - "platform.primeira_anulada"
+    nomes:
+      - "platform.primeira_anulada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "O novo ainda não confirma"
+    canonico: "dono_em_espera, um motivo de uma rejeita"
+    literais:
+      - "dono_em_espera"
+      - "motivo"
+      - "rejeita"
+    nomes:
+      - "dono_em_espera"
+      - "motivo"
+      - "rejeita"
+    nomes_nota:
+      - "payment_confirmers"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "O aviso ao novo"
+    canonico: "a chave do aviso ao dono, com :<contact_id> no fim"
+    literais:
+      - ":<contact_id>"
+    nomes:
+      - "contact_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "A primeira é do dono"
+    canonico: "sem_confirmador, nas três portas e na platform.retido_decidir"
+    literais:
+      - "sem_confirmador"
+      - "platform.retido_decidir"
+    nomes:
+      - "sem_confirmador"
+      - "platform.retido_decidir"
+    nomes_nota:
+      - "payment_confirmers"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Os prazos"
+    canonico: "24 horas de espera, e mais as de sempre"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "cobranca_manual_em_conversa"
+      - "confirmacao_manual_por_responder"
+      - "manual_expirar_confirmacao"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Perfil de quem decide pagamentos"
+    canonico: "pagamentos, na lista das chaves do host"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Quem decide"
+    canonico: "o código da pessoa, em retained_payment_reviews.operador, na payment_confirmation_suspensions e em evt_dlq_aprovacoes.aprovador"
+    literais:
+      - "retained_payment_reviews.operador"
+      - "payment_confirmation_suspensions"
+      - "evt_dlq_aprovacoes.aprovador"
+    nomes:
+      - "retained_payment_reviews.operador"
+      - "payment_confirmation_suspensions"
+      - "evt_dlq_aprovacoes.aprovador"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Descartar um evento de pagamento"
+    canonico: "platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)"
+    literais:
+      - "platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)"
+    nomes:
+      - "platform.dlq_descartar_pagamento"
+      - "p_id"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "descartada"
+      - "falta_outra_pessoa"
+      - "ja_fechada"
+      - "desconhecida"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Porquê"
+    canonico: "evt_dlq_aprovacoes.motivo"
+    literais:
+      - "evt_dlq_aprovacoes.motivo"
+    nomes:
+      - "evt_dlq_aprovacoes.motivo"
+    nomes_nota:
+      - "retained_payment_reviews.motivo"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Um evento de pagamento só se descarta por essa função"
+    canonico: "platform.dlq_pagamento_pela_porta()"
+    literais:
+      - "platform.dlq_pagamento_pela_porta()"
+    nomes:
+      - "platform.dlq_pagamento_pela_porta"
+    nomes_nota:
+      - "events_dlq"
+      - "evt_dlq_aprovacoes"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Ver antes de decidir"
+    canonico: "platform.breakglass_ler(p_o_que, p_alvo)"
+    literais:
+      - "platform.breakglass_ler(p_o_que, p_alvo)"
+    nomes:
+      - "platform.breakglass_ler"
+      - "p_o_que"
+      - "p_alvo"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "retidos"
+      - "paradas"
+      - "mortos"
+      - "lojas"
+      - "loja"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Que lojas há"
+    canonico: "breakglass_lojas, política de leitura da tenants"
+    literais:
+      - "breakglass_lojas"
+      - "tenants"
+    nomes:
+      - "breakglass_lojas"
+      - "tenants"
+    nomes_nota:
+      - "breakglass_ler"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Interruptor"
+    canonico: "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+    literais:
+      - "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+    nomes:
+      - "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+    nomes_nota:
+      - "ligada"
+      - "worker"
+      - "canal"
+      - "entrada"
+      - "onboarding"
+      - "web"
+      - "lote"
+      - "KAMBA_IMAGEM_DO_CLIENTE"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Um comprovativo do cliente"
+    canonico: "manual_confirmations com fase = comprovativo_cliente"
+    literais:
+      - "manual_confirmations"
+      - "fase"
+      - "comprovativo_cliente"
+    nomes:
+      - "manual_confirmations"
+      - "fase"
+      - "comprovativo_cliente"
+    nomes_nota:
+      - "decisao"
+      - "evidencia_ref"
+      - "nao_prova"
+      - "asset_id"
+      - "canal_msg_id"
+      - "comprovativo"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Juntá-lo à cobrança"
+    canonico: "platform.manual_anexar(p_charge_id, p_actor_contact_id, p_asset_id)"
+    literais:
+      - "platform.manual_anexar(p_charge_id, p_actor_contact_id, p_asset_id)"
+    nomes:
+      - "platform.manual_anexar"
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_asset_id"
+    nomes_nota:
+      - "associado"
+      - "repetido"
+      - "cheio"
+      - "fechada"
+      - "desconhecido"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Dizer que se pagou, por toque"
+    canonico: "paguei:{charge_id}"
+    literais:
+      - "paguei:{charge_id}"
+    nomes:
+      - "paguei"
+      - "charge_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Dizer que uma imagem é um comprovativo"
+    canonico: "anexo:{asset_id}:{charge_id}"
+    literais:
+      - "anexo:{asset_id}:{charge_id}"
+    nomes:
+      - "anexo"
+      - "asset_id"
+      - "charge_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "O mesmo, com mais do que uma aberta"
+    canonico: "anexo:{asset_id}"
+    literais:
+      - "anexo:{asset_id}"
+    nomes:
+      - "anexo"
+      - "asset_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Passo do pagamento"
+    canonico: "uma hora desde a última declaracao_cliente"
+    literais:
+      - "declaracao_cliente"
+    nomes:
+      - "declaracao_cliente"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Fila das descargas por repetir"
+    canonico: "med-recuperar"
+    literais:
+      - "med-recuperar"
+    nomes:
+      - "med"
+      - "recuperar"
+    nomes_nota:
+      - "worker"
+      - "canal"
+      - "entrada"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Ficheiro do cliente que não é imagem"
+    canonico: "media_documento (§3.18), só PDF"
+    literais:
+      - "media_documento"
+    nomes:
+      - "media_documento"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Dados bancários da loja"
+    canonico: "payment_accounts.banco, titular e iban"
+    literais:
+      - "payment_accounts.banco"
+      - "titular"
+      - "iban"
+    nomes:
+      - "payment_accounts.banco"
+      - "titular"
+      - "iban"
+    nomes_nota:
+      - "AO"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Validar um IBAN angolano"
+    canonico: "platform.iban_angolano(p_iban)"
+    literais:
+      - "platform.iban_angolano(p_iban)"
+    nomes:
+      - "platform.iban_angolano"
+      - "p_iban"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Mudança à espera do código"
+    canonico: "platform.payment_account_changes"
+    literais:
+      - "platform.payment_account_changes"
+    nomes:
+      - "platform.payment_account_changes"
+    nomes_nota:
+      - "id"
+      - "tenant_id"
+      - "banco"
+      - "titular"
+      - "iban"
+      - "codigo_resumo"
+      - "prazo"
+      - "contact_id"
+      - "criado_at"
+      - "aplicado_at"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Pedir a mudança"
+    canonico: "platform.conta_bancaria_pedir(p_banco, p_titular, p_iban, p_codigo_resumo)"
+    literais:
+      - "platform.conta_bancaria_pedir(p_banco, p_titular, p_iban, p_codigo_resumo)"
+    nomes:
+      - "platform.conta_bancaria_pedir"
+      - "p_banco"
+      - "p_titular"
+      - "p_iban"
+      - "p_codigo_resumo"
+    nomes_nota:
+      - "kamba_identity"
+      - "pedido"
+      - "paradas"
+      - "sem_conta"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Desistir"
+    canonico: "platform.conta_bancaria_cancelar()"
+    literais:
+      - "platform.conta_bancaria_cancelar()"
+    nomes:
+      - "platform.conta_bancaria_cancelar"
+    nomes_nota:
+      - "kamba_identity"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Aplicar"
+    canonico: "platform.conta_bancaria_confirmar(p_codigo_resumo, p_contact_id)"
+    literais:
+      - "platform.conta_bancaria_confirmar(p_codigo_resumo, p_contact_id)"
+    nomes:
+      - "platform.conta_bancaria_confirmar"
+      - "p_codigo_resumo"
+      - "p_contact_id"
+    nomes_nota:
+      - "kamba_app"
+      - "dono"
+      - "aplicado"
+      - "repetido"
+      - "paradas"
+      - "dono_recente"
+      - "sem_conta"
+      - "invalido"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Mensagem que confirma a mudança"
+    canonico: "CONTA XXXX-XXXX"
+    literais:
+      - "CONTA XXXX-XXXX"
+    nomes:
+      - "CONTA"
+      - "XXXX"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Botão que o turno pode oferecer"
+    canonico: "state.anexo"
+    literais:
+      - "state.anexo"
+    nomes:
+      - "state.anexo"
+    nomes_nota:
+      - "anexo"
+      - "None"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Pedir o comprovativo"
+    canonico: "aviso PEDE_COMPROVATIVO"
+    literais:
+      - "PEDE_COMPROVATIVO"
+    nomes:
+      - "PEDE_COMPROVATIVO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Página dos dados bancários"
+    canonico: "/painel/conta-bancaria e /painel/conta-bancaria/cancelar"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Ver um comprovativo"
+    canonico: "/painel/encomendas/:id/comprovativos/:asset, sobre a POST /interno/comprovativo/ler do onboarding-lote"
+    literais:
+      - "onboarding-lote"
+    nomes:
+      - "onboarding"
+      - "lote"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:
@@ -32962,8 +33386,9 @@ tabelas:
       - "dlq_id"
       - "aprovador"
       - "criado_at"
+      - "motivo"
     aberta: false
-    assinatura: "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at)"
+    assinatura: "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at, motivo)"
     seccao: "3.5"
     conceito: "Aprovações de descarte"
   - nome: "evt_acoes"
@@ -33164,8 +33589,11 @@ tabelas:
       - "estado"
       - "checklist"
       - "criado_at"
+      - "banco"
+      - "titular"
+      - "iban"
     aberta: false
-    assinatura: "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at)"
+    assinatura: "payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban)"
     seccao: "3.37"
     conceito: "Conta de pagamento"
   - nome: "minimise"
@@ -35090,6 +35518,77 @@ tabelas:
     assinatura: "platform.confirmacoes_levantar(p_id, p_motivo, p_prova, p_operador)"
     seccao: "3.131"
     conceito: "Levantar"
+  - nome: "dlq_descartar_pagamento"
+    esquema: "platform"
+    colunas:
+      - "p_id"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)"
+    seccao: "3.133"
+    conceito: "Descartar um evento de pagamento"
+  - nome: "dlq_pagamento_pela_porta"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.dlq_pagamento_pela_porta()"
+    seccao: "3.133"
+    conceito: "Um evento de pagamento só se descarta por essa função"
+  - nome: "breakglass_ler"
+    esquema: "platform"
+    colunas:
+      - "p_o_que"
+      - "p_alvo"
+    aberta: false
+    assinatura: "platform.breakglass_ler(p_o_que, p_alvo)"
+    seccao: "3.133"
+    conceito: "Ver antes de decidir"
+  - nome: "manual_anexar"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_asset_id"
+    aberta: false
+    assinatura: "platform.manual_anexar(p_charge_id, p_actor_contact_id, p_asset_id)"
+    seccao: "3.134"
+    conceito: "Juntá-lo à cobrança"
+  - nome: "iban_angolano"
+    esquema: "platform"
+    colunas:
+      - "p_iban"
+    aberta: false
+    assinatura: "platform.iban_angolano(p_iban)"
+    seccao: "3.134"
+    conceito: "Validar um IBAN angolano"
+  - nome: "conta_bancaria_pedir"
+    esquema: "platform"
+    colunas:
+      - "p_banco"
+      - "p_titular"
+      - "p_iban"
+      - "p_codigo_resumo"
+    aberta: false
+    assinatura: "platform.conta_bancaria_pedir(p_banco, p_titular, p_iban, p_codigo_resumo)"
+    seccao: "3.134"
+    conceito: "Pedir a mudança"
+  - nome: "conta_bancaria_cancelar"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.conta_bancaria_cancelar()"
+    seccao: "3.134"
+    conceito: "Desistir"
+  - nome: "conta_bancaria_confirmar"
+    esquema: "platform"
+    colunas:
+      - "p_codigo_resumo"
+      - "p_contact_id"
+    aberta: false
+    assinatura: "platform.conta_bancaria_confirmar(p_codigo_resumo, p_contact_id)"
+    seccao: "3.134"
+    conceito: "Aplicar"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -36117,6 +36616,7 @@ dominios:
       - "segunda_aprovacao"
       - "rejeicao"
       - "reversao"
+      - "comprovativo_cliente"
     seccao: "3.45"
     conceito: "Fase da confirmação"
     so_no_registo: false

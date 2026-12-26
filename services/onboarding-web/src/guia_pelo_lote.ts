@@ -45,7 +45,8 @@ import type {
 
 import type { RespostaDoPedido } from "@kamba/core-ts/offboarding";
 
-import { CABECALHO_DO_LOTE, CAMINHO_DO_ENCERRAMENTO, PREFIXO_DO_GUIA, type OperacaoDoGuia } from "./lote/interno.ts";
+import { CABECALHO_DO_LOTE, CAMINHO_DO_COMPROVATIVO, CAMINHO_DO_ENCERRAMENTO, PREFIXO_DO_GUIA, type OperacaoDoGuia } from "./lote/interno.ts";
+import { type LerComprovativo, TIPOS_DO_COMPROVATIVO } from "./lote/comprovativo.ts";
 import { EstadoDoEncerramentoError } from "./painel/rotas.ts";
 
 /** O tecto de cada pedido ao lote, em ms. ***Proposta***: uma operação é uma transacção curta. */
@@ -54,9 +55,9 @@ export const TECTO_DO_LOTE_MS = 5_000;
 /** O lote não respondeu, ou respondeu fora do contrato. Ver a nota do módulo. */
 export class LoteIndisponivelError extends Error {
   override readonly name = "LoteIndisponivelError";
-  readonly operacao: OperacaoDoGuia | "encerramento";
+  readonly operacao: OperacaoDoGuia | "encerramento" | "comprovativo";
 
-  constructor(operacao: OperacaoDoGuia | "encerramento", motivo: string) {
+  constructor(operacao: OperacaoDoGuia | "encerramento" | "comprovativo", motivo: string) {
     super(`o lote nao respondeu a ${operacao}: ${motivo}`);
     this.operacao = operacao;
   }
@@ -109,14 +110,22 @@ export class ClienteDoLote {
     return { aberto: json["aberto"], d0, aviso: json["aviso"] };
   }
 
-  async #post(
-    operacao: OperacaoDoGuia | "encerramento",
-    caminho: string,
-    corpo: Record<string, unknown>,
-  ): Promise<{ readonly estado: number; readonly json: Record<string, unknown> }> {
-    let resposta: Response;
+  /** O ficheiro que um cliente mandou como comprovativo (KAM-402). `null` se não há nenhum para mostrar. */
+  readonly lerComprovativo: LerComprovativo = async (tenantId, orderId, assetId) => {
+    const r = await this.#pedir("comprovativo", CAMINHO_DO_COMPROVATIVO, { tenant_id: tenantId, order_id: orderId, asset_id: assetId });
+    if (r.status === 404) return null;
+    const contentType = r.headers.get("content-type") ?? "";
+    if (r.status !== 200 || !TIPOS_DO_COMPROVATIVO.includes(contentType)) throw new LoteIndisponivelError("comprovativo", `http_${r.status}`);
     try {
-      resposta = await this.#buscar(`${this.#o.base}${caminho}`, {
+      return { bytes: new Uint8Array(await r.arrayBuffer()), contentType };
+    } catch (erro) {
+      throw new LoteIndisponivelError("comprovativo", erro instanceof Error ? erro.name : "desconhecido");
+    }
+  };
+
+  async #pedir(operacao: OperacaoDoGuia | "encerramento" | "comprovativo", caminho: string, corpo: Record<string, unknown>): Promise<Response> {
+    try {
+      return await this.#buscar(`${this.#o.base}${caminho}`, {
         method: "POST",
         headers: { "content-type": "application/json", [CABECALHO_DO_LOTE]: await this.#o.credencial() },
         body: JSON.stringify(corpo),
@@ -125,6 +134,14 @@ export class ClienteDoLote {
     } catch (erro) {
       throw new LoteIndisponivelError(operacao, erro instanceof Error ? erro.name : "desconhecido");
     }
+  }
+
+  async #post(
+    operacao: OperacaoDoGuia | "encerramento",
+    caminho: string,
+    corpo: Record<string, unknown>,
+  ): Promise<{ readonly estado: number; readonly json: Record<string, unknown> }> {
+    const resposta = await this.#pedir(operacao, caminho, corpo);
     let lido: unknown = null;
     try {
       lido = await resposta.json();

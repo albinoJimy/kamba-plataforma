@@ -112,8 +112,10 @@ import {
   type CofreDaMidia,
   Med,
   MetricasDoMed,
+  type PedidoDeMidia,
   tokenDaConversa,
 } from "@kamba/core-ts/med";
+import { type Recuperar, criarFilaDeRecuperar, criarTrabalhadorDeRecuperar } from "@kamba/core-ts/med/fila_bullmq";
 import {
   type ClienteSql as ClienteSqlDosModos,
   type EntregaAoDono,
@@ -183,6 +185,8 @@ const VARIAVEL_DO_HND = "KAMBA_HND_URL";
 const BANDEIRA_DA_MORADA = "COM_MORADA_DE_ENTREGA";
 /** KAM-384: `ligada` guarda a imagem do cliente e lê a legenda como texto. O AGR desta versão instala-se antes. */
 const VARIAVEL_DA_IMAGEM_DO_CLIENTE = "KAMBA_IMAGEM_DO_CLIENTE";
+/** KAM-402: com a de cima, guarda o PDF do cliente e insiste na descarga. `ligada` também no AGR e no painel. */
+const VARIAVEL_DO_COMPROVATIVO = "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA";
 /** A credencial que o HND aceita so no `POST /internal/handoff` (decisao «3A», KAM-333). */
 const SEGREDO_DO_HND = "hnd_internal_token";
 /** O tecto do pedido ao HND: o pior caso dele, três chamadas de 2,5 s. */
@@ -749,6 +753,25 @@ export interface PortasDaMidia {
   readonly buscar?: Buscar;
   readonly log?: Logger;
   readonly metricas?: MetricasDoMed;
+  /** KAM-402: a fila do ficheiro que ficou por guardar. So se chama com o `insiste` do pedido. */
+  readonly porRecuperar?: (assetId: string, pedido: PedidoDeMidia) => Promise<void>;
+}
+
+/** O `Med` de um pedido: ver a nota da `recepcaoDeMidia`. */
+function medDoPedido(o: PortasDaMidia, pedido: PedidoDeMidia): Med {
+  const bd = sqlDoTenant(o.ligacao, pedido.tenantId);
+  return new Med({
+    bd,
+    armazenamento: o.armazenamento,
+    midia: new ClienteDeMidiaDaGraph({
+      token: tokenDaConversa({ cofre: o.cofre, bd, conversationId: pedido.conversationId }),
+      ...(o.buscar === undefined ? {} : { buscar: o.buscar }),
+      ...(pedido.doCliente === true ? { esperaMaximaMs: ESPERA_DA_IMAGEM_DO_CLIENTE_MS } : {}),
+    }),
+    avisarAgr: async () => {},
+    metricas: o.metricas ?? METRICAS_DA_MIDIA,
+    ...(o.log === undefined ? {} : { log: o.log }),
+  });
 }
 
 /**
@@ -768,22 +791,39 @@ export interface PortasDaMidia {
  * `media_descarga_falhou` na mesma.
  */
 export function recepcaoDeMidia(o: PortasDaMidia): RecepcaoDeMidia {
-  const metricas = o.metricas ?? METRICAS_DA_MIDIA;
   return async (pedido) => {
-    const bd = sqlDoTenant(o.ligacao, pedido.tenantId);
-    const med = new Med({
-      bd,
-      armazenamento: o.armazenamento,
-      midia: new ClienteDeMidiaDaGraph({
-        token: tokenDaConversa({ cofre: o.cofre, bd, conversationId: pedido.conversationId }),
-        ...(o.buscar === undefined ? {} : { buscar: o.buscar }),
-        ...(pedido.doCliente === true ? { esperaMaximaMs: ESPERA_DA_IMAGEM_DO_CLIENTE_MS } : {}),
-      }),
-      avisarAgr: async () => {},
-      metricas,
-      ...(o.log === undefined ? {} : { log: o.log }),
-    });
-    return await med.receber(pedido);
+    const resultado = await medDoPedido(o, pedido).receber(pedido);
+    if (pedido.insiste === true && resultado.estado === "pendente" && o.porRecuperar !== undefined) {
+      try {
+        await o.porRecuperar(resultado.assetId, pedido);
+      } catch (erro) {
+        // Ninguem o volta a tentar, e a linha fica `pendente`: ao fim de tres horas o painel diz ao dono que
+        // nao chegou. A mensagem segue.
+        o.log?.excepcao(erro, "media_por_recuperar_sem_fila");
+      }
+    }
+    return resultado;
+  };
+}
+
+/** O que a recuperacao de midia usa: as portas da `recepcaoDeMidia`, e uma ligacao por ficheiro. */
+export interface PortasDaRecuperacao extends Omit<PortasDaMidia, "ligacao" | "porRecuperar"> {
+  readonly ligar: () => Promise<LigacaoDaEntrada & { end(): Promise<void> }>;
+}
+
+/**
+ * Volta a tentar o ficheiro de um cliente (KAM-402), numa ligacao propria: a do processo trata
+ * uma mensagem de cada vez, e uma transaccao dentro de outra recusava-se.
+ */
+export function recuperacaoDeMidia(o: PortasDaRecuperacao): Recuperar {
+  return async (pedido, ultima) => {
+    const ligacao = await o.ligar();
+    try {
+      const resultado = await medDoPedido({ ...o, ligacao }, pedido).recuperar(pedido, ultima);
+      o.log?.info({ outcome: `media_recuperada_${resultado?.estado ?? "sem_efeito"}`, tenant_id: pedido.tenantId });
+    } finally {
+      await ligacao.end().catch(() => {});
+    }
   };
 }
 
@@ -793,6 +833,7 @@ export const ESPERA_DA_IMAGEM_DO_CLIENTE_MS = 5_000;
 export interface ArranqueDaMidia {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly ligacao: LigacaoDaEntrada;
+  readonly porRecuperar?: PortasDaMidia["porRecuperar"];
   readonly log?: Logger;
   readonly buscar?: Buscar;
 }
@@ -814,6 +855,12 @@ export interface ArranqueDaMidia {
  *   sem a configuracao do armazenamento.
  */
 export async function midiaDaEntrada(a: ArranqueDaMidia): Promise<RecepcaoDeMidia | undefined> {
+  const portas = await portasDaMidia(a);
+  return portas === undefined ? undefined : recepcaoDeMidia(portas);
+}
+
+/** As portas da `midiaDaEntrada`, que a recuperacao (KAM-402) tambem usa. Recusa e avisa como ela. */
+export async function portasDaMidia(a: ArranqueDaMidia): Promise<PortasDaMidia | undefined> {
   const ambiente = ambienteDaMidia(a.env);
   // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
   // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
@@ -857,13 +904,14 @@ export async function midiaDaEntrada(a: ArranqueDaMidia): Promise<RecepcaoDeMidi
     }
   }
 
-  return recepcaoDeMidia({
+  return {
     ligacao: a.ligacao,
     cofre,
     armazenamento: criarStorageS3({ config, secrets: cofre }),
+    ...(a.porRecuperar === undefined ? {} : { porRecuperar: a.porRecuperar }),
     ...(a.buscar === undefined ? {} : { buscar: a.buscar }),
     ...(a.log === undefined ? {} : { log: a.log }),
-  });
+  };
 }
 
 // ------------------------------------------------------- o consentimento
@@ -1042,8 +1090,38 @@ async function principal(): Promise<void> {
   // KAM-231: o MED, **antes** de o processo aceitar trabalho. Em `staging` e
   // `prod` recusa aqui sem os segredos ou sem o armazenamento; em `dev` sem
   // eles devolve `undefined`, e o CHR corre sem midia, como antes.
-  const midia = await midiaDaEntrada({ env: process.env, ligacao: bd, log });
+  const imagemDoCliente = process.env[VARIAVEL_DA_IMAGEM_DO_CLIENTE]?.trim() === "ligada";
+  const comprovativos = imagemDoCliente && process.env[VARIAVEL_DO_COMPROVATIVO]?.trim() === "ligada";
+  const filaDeRecuperar = comprovativos ? criarFilaDeRecuperar(urlDaFila) : undefined;
+  const portas = await portasDaMidia({
+    env: process.env,
+    ligacao: bd,
+    log,
+    ...(filaDeRecuperar === undefined ? {} : { porRecuperar: filaDeRecuperar.enfileirar }),
+  });
+  const midia = portas === undefined ? undefined : recepcaoDeMidia(portas);
   if (midia !== undefined) log.info({ outcome: "midia_ligada" });
+  // KAM-402: com a flag desligada nao ha fila nem trabalhador.
+  const recuperacao =
+    portas === undefined || !comprovativos
+      ? undefined
+      : criarTrabalhadorDeRecuperar(
+          urlDaFila,
+          recuperacaoDeMidia({
+            ...portas,
+            ligar: async () => {
+              const deUmFicheiro = new Client({
+                connectionString: urlDaBase,
+                ...LIMITES_DO_CONSUMO,
+              });
+              deUmFicheiro.on("error", () => {});
+              await deUmFicheiro.connect();
+              return deUmFicheiro;
+            },
+          }),
+          // So a classe e a mensagem de um erro nosso: o `MidiaIndisponivelError` nao leva o endereco.
+          (erro) => log.excepcao(erro, "media_por_recuperar_tentativa"),
+        );
 
   const resolvedor = new ResolvedorDeCanal(resolvedorBd);
   // **O consumidor `chr` do `tenant.activated`** (KAM-201): corre aqui, e não
@@ -1162,7 +1240,9 @@ async function principal(): Promise<void> {
     comTenant: (tenant, trabalho) => comTenant(bd, tenant, () => trabalho(bd)),
     ...(midia === undefined ? {} : { midia }),
     // KAM-384: a imagem do cliente guarda-se, e a legenda dela lê-se como texto.
-    imagemDoCliente: process.env[VARIAVEL_DA_IMAGEM_DO_CLIENTE]?.trim() === "ligada",
+    imagemDoCliente,
+    // KAM-402: o PDF e a nova tentativa, de quem tem uma transferencia por pagar.
+    comprovativos,
     // KAM-395: o pin do cliente entra, cifrado, na morada que se esta a recolher.
     ...(process.env[BANDEIRA_DA_MORADA]?.trim() === "1"
       ? {
@@ -1269,9 +1349,11 @@ async function principal(): Promise<void> {
   // `trabalhador_bullmq.ts`, e pela mesma razão.
   await consumo.fechar();
   await activacoes.fechar();
+  await recuperacao?.fechar();
   servidor.close();
   await filaDoAgr.fechar().catch(() => {});
   await filaDoEspelho.fechar().catch(() => {});
+  await filaDeRecuperar?.fechar().catch(() => {});
   await bd.end().catch(() => {});
   await identidadeBd.end().catch(() => {});
   await resolvedorBd.end().catch(() => {});

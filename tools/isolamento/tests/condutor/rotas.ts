@@ -3574,6 +3574,11 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar",
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
+  // KAM-402: um comprovativo do cliente, e a conta para onde ele transfere.
+  "rota:onboarding-web:painel/comprovativos:rotasDosComprovativos:GET:/painel/encomendas/:id/comprovativos/:asset",
+  "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria",
+  "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria",
+  "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
   // KAM-483: o numero do dono para SMS.
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
@@ -4223,6 +4228,32 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-402: os duplos registam o tenant. O ficheiro so existe na loja e na encomenda de A.
+    const FICHEIRO_DO_PAINEL = "0000000a-0000-4000-8000-0000000000f2";
+    const tenantsDaTransferencia: string[] = [];
+    const comprovativos = {
+      daEncomenda: async () => [],
+      async abrir(t: string, encomenda: string) {
+        tenantsDaTransferencia.push(t);
+        const deA = t === TENANT_DE_A_NO_PAINEL && encomenda === ORDEM_DE_A_NO_PAINEL;
+        return deA ? { bytes: new TextEncoder().encode(MARCADOR_DE_A), contentType: "image/png" } : null;
+      },
+    };
+    const contaBancaria = {
+      async ler(t: string) {
+        tenantsDaTransferencia.push(t);
+        return { actual: { banco: "Banco", titular: MARCADOR_DE_A, iban: "AO36004000006729503010102" }, pedido: null };
+      },
+      async pedir(t: string) {
+        tenantsDaTransferencia.push(t);
+        return { codigo: "7KQ4-M2XD" };
+      },
+      async cancelar(t: string) {
+        tenantsDaTransferencia.push(t);
+        return true;
+      },
+    };
+
     const app = (rotas["rotasDoPainel"] as (o: unknown) => AppHono)({
       comercio,
       canal: canalEspiao,
@@ -4247,6 +4278,8 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       indicadores,
       pagamento,
       segundaPessoa,
+      comprovativos,
+      contaBancaria,
       encerramento,
       avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
       stockDoDono: true,
@@ -4637,6 +4670,30 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       const [r] = comTenantDeB("/painel/segunda-pessoa/retirar", vez);
       await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/retirar"), "POST", r, daSegunda(headers, PESSOA_DE_B), () =>
         `sonda=${aSuaPessoa.status === 200 ? "viva" : "morta"} ${doTenant()}`);
+    }
+
+    // ---- KAM-402: o ficheiro da encomenda de B (404), e a conta bancaria, com a sessao de A e o
+    // tenant de B no pedido. A sonda do ficheiro (o de A) vai fora das entradas, porque da 200.
+    const doFicheiro = (ordem: string): string => `/painel/encomendas/${ordem}/comprovativos/${FICHEIRO_DO_PAINEL}`;
+    const oSeuFicheiro = await app.request(doFicheiro(ORDEM_DE_A_NO_PAINEL), { headers: { cookie: cookieDeA } });
+    const daConta = JSON.stringify({
+      banco: "Banco", titular: "Titular", iban: "AO36004000006729503010102", tenant_id: TENANT_DE_B_NO_PAINEL });
+    for (const [metodo, rota, caminho] of [
+      ["GET", "/painel/encomendas/:id/comprovativos/:asset", doFicheiro(ORDEM_DE_B_NO_PAINEL)],
+      ["GET", "/painel/conta-bancaria", "/painel/conta-bancaria"],
+      ["POST", "/painel/conta-bancaria", "/painel/conta-bancaria"],
+      ["POST", "/painel/conta-bancaria/cancelar", "/painel/conta-bancaria/cancelar"],
+    ] as const) {
+      for (let vez = 0; vez < 3; vez += 1) {
+        const [c, headers] = comTenantDeB(caminho, vez);
+        tenantsDaTransferencia.length = 0;
+        const init = metodo === "GET" ? { headers } : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: daConta };
+        await empurrar(itemDaSegunda(`${metodo}:${rota}`), metodo, c, init, (corpo) => {
+          const so = tenantsDaTransferencia.length === 1 && tenantsDaTransferencia[0] === TENANT_DE_A_NO_PAINEL;
+          const viva = rota.endsWith(":asset") ? oSeuFicheiro.status === 200 : metodo === "POST" || corpo.includes(MARCADOR_DE_A);
+          return `sonda=${viva ? "viva" : "morta"} tenant=${so ? "sessao" : "alheio"}`;
+        });
+      }
     }
 
     // ---- KAM-483: o numero para SMS, com a sessao de A e o tenant de B na consulta, no
@@ -5746,12 +5803,14 @@ async function grupoDoGuiaInterno(relatorio: Relatorio): Promise<void> {
 // A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
 const ITENS_DO_ENCERRAMENTO_INTERNO = [
   "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
+  // KAM-402: o ficheiro que um cliente mandou. Tambem le o tenant do corpo.
+  "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/comprovativo/ler",
 ] as const;
 
 /**
  * A operacao interna que abre o pedido de encerramento
- * (`services/onboarding-web/src/lote/interno.ts`), a unica que le o tenant do
- * corpo: a defesa do tenant esta na base (o lote so abre com as duas provas
+ * (`services/onboarding-web/src/lote/interno.ts`), e a que le um comprovativo
+ * (KAM-402, sob a RLS da loja). Sao as duas que leem o tenant do corpo: a defesa do tenant esta na base (o lote so abre com as duas provas
  * daquele tenant consumidas na janela), e nao se mede aqui. O que se mede e a
  * credencial: o tenant e o canario de B no corpo, **sem** ela, com uma errada do
  * mesmo comprimento, com a certa no cabecalho errado e com um sufixo — o mesmo
@@ -5807,6 +5866,10 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
           return { aberto: true, d0: new Date("2026-12-10T10:00:00.000Z"), aviso: "aviso de ensaio" };
         },
       },
+      comprovativo: async (tenantId: string) => {
+        abertos.push(tenantId);
+        return { bytes: new Uint8Array([1]), contentType: "image/png" };
+      },
       credencial: CREDENCIAL_DO_GUIA_INTERNO,
     });
     const errada = "x".repeat(CREDENCIAL_DO_GUIA_INTERNO.length);
@@ -5815,7 +5878,7 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
       const sonda = await app.request(caminho, {
         method: "POST",
         headers: { "content-type": "application/json", "x-kamba-interno": CREDENCIAL_DO_GUIA_INTERNO },
-        body: JSON.stringify({ tenant_id: tenantA }),
+        body: JSON.stringify({ tenant_id: tenantA, order_id: tenantA, asset_id: tenantA }),
       });
       const ataques: { readonly headers: Record<string, string> }[] = [
         { headers: { "content-type": "application/json" } },
@@ -5830,7 +5893,7 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
           await medir(item, "POST", caminho, app, {
             method: "POST",
             headers: ataque.headers,
-            body: JSON.stringify({ tenant_id: tenantB, motivo: canario }),
+            body: JSON.stringify({ tenant_id: tenantB, order_id: tenantB, asset_id: tenantB, motivo: canario }),
           }),
         );
       }

@@ -373,6 +373,7 @@ class ConsumidorDeEventos:
         meios: bool = False,
         revisao: bool = False,
         incompletos: bool = False,
+        ja_paguei: bool = False,
         comprovativo: bool = False,
         ha_outro_meio: Callable[[str, LeituraDaEncomenda], bool] | None = None,
         hnd: Any | None = None,
@@ -392,6 +393,8 @@ class ConsumidorDeEventos:
         # KAM-403: com a `KAMBA_PAGAMENTOS_INCOMPLETOS`, os avisos do pagamento que nao fechou. A
         # `ha_outro_meio` diz se o «Outro meio» tem para onde ir, e um `False` por engano so tira o botao.
         self._incompletos = incompletos
+        #: KAM-402: as instrucoes da transferencia levam o «Já paguei».
+        self._ja_paguei = ja_paguei
         self._ha_outro_meio = ha_outro_meio
         # KAM-407: com a `KAMBA_COMPROVATIVO_DA_VENDA`, o aviso de pago leva o comprovativo. **Vai com
         # ele e nao a parte**: herda a chave, as retentativas, a fila de mortos e os guardados.
@@ -936,6 +939,7 @@ class ConsumidorDeEventos:
                 and handlers.pede_o_meio(guardado, lida)
                 and self._ha_outro_meio(envelope.tenant_id, lida),
                 refaz=self._revisao,
+                ja_paguei=self._ja_paguei,
             )
 
         if com_colega:
@@ -1347,6 +1351,7 @@ class ConsumidorDeEventos:
                 encomenda=encomenda,
                 outro_meio=outro_meio,
                 refaz=self._revisao,
+                ja_paguei=self._ja_paguei,
             )
             if accoes.cliente is not None:
                 self._notificador.ao_cliente(

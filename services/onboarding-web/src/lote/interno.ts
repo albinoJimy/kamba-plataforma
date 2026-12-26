@@ -12,6 +12,8 @@
  * POST /interno/guia/revisao    abre o caso es_falhado na fila de revisão
  * POST /interno/encerramento/abrir
  *                               o pedido de encerramento do titular (KAM-332)
+ * POST /interno/comprovativo/ler
+ *                               o ficheiro que um cliente mandou, para o painel (KAM-402)
  * ```
  *
  * **A do encerramento lê o `tenant_id` do corpo**, e é a única: o pedido é do
@@ -21,6 +23,10 @@
  * abre (401). As barreiras são duas: a credencial, e a marca, que o `kamba_app`
  * não escreve; mas o `kamba_app` emite as provas, e quem o tenha reemite-as e
  * consome-as pela função (ver o `provasConferidasNaBase`).
+ *
+ * **A do comprovativo também lê o `tenant_id`**, que o painel tira da sessão. Corre como `kamba_app`,
+ * sob a RLS dele, e só responde com um ficheiro que um cliente juntou a uma cobrança daquela
+ * encomenda (`comprovativo.ts`): com a credencial sozinha é preciso acertar em três identificadores.
  *
  * ## Porque existe (decisão do fundador de 2026-11-22, A)
  *
@@ -75,6 +81,8 @@ import {
 } from "@kamba/core-ts/offboarding";
 import type { ClienteSql } from "@kamba/core-ts/tenant_guard";
 
+import type { LerComprovativo } from "./comprovativo.ts";
+
 /** O cabeçalho da credencial. O nome é o da API interna do COM. */
 export const CABECALHO_DO_LOTE = "x-kamba-interno";
 
@@ -86,6 +94,9 @@ export const PREFIXO_DO_GUIA = "/interno/guia";
 
 /** A operação do encerramento do titular (KAM-332). */
 export const CAMINHO_DO_ENCERRAMENTO = "/interno/encerramento/abrir";
+
+/** A leitura de um comprovativo (KAM-402). */
+export const CAMINHO_DO_COMPROVATIVO = "/interno/comprovativo/ler";
 
 /** As oito operações, pelo nome do caminho. Lista fechada. */
 export const OPERACOES_DO_GUIA = [
@@ -120,6 +131,8 @@ export interface OpcoesDaRotaInterna {
   readonly credencial: string;
   /** O pedido de encerramento (KAM-332). Sem ele, a operação responde 503. */
   readonly encerramento?: { abrir(tenantId: string): Promise<RespostaDoPedido> };
+  /** O ficheiro de um cliente (KAM-402). Sem a flag não há, e a operação responde 503. */
+  readonly comprovativo?: LerComprovativo;
   readonly log?: Pick<Logger, "warn">;
 }
 
@@ -267,6 +280,16 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
     }
     await revisao.abrir(id, "es_falhado", motivo as MotivoDeFalha);
     return c.json({ aberto: true }, 200);
+  });
+
+  app.post(CAMINHO_DO_COMPROVATIVO, async (c) => {
+    const corpo = await corpoDe(c.req.raw);
+    const [tenantId, orderId, assetId] = ["tenant_id", "order_id", "asset_id"].map((k) => String(corpo?.[k] ?? "").toLowerCase());
+    if (!UUID.test(tenantId ?? "") || !UUID.test(orderId ?? "") || !UUID.test(assetId ?? "")) return c.json({ erro: "pedido" }, 400);
+    if (o.comprovativo === undefined) return c.json({ erro: "indisponivel" }, 503);
+    const ficheiro = await o.comprovativo(tenantId ?? "", orderId ?? "", assetId ?? "");
+    if (ficheiro === null) return c.json({ erro: "nao_encontrado" }, 404);
+    return c.body(new Uint8Array(ficheiro.bytes), 200, { "content-type": ficheiro.contentType, "cache-control": "no-store" });
   });
 
   app.post(CAMINHO_DO_ENCERRAMENTO, async (c) => {

@@ -72,7 +72,8 @@ export const SQL_REFERENCIA_DA_ENCOMENDA = `
          a.manual_instrucoes AS instrucoes, o.numero_publico,
          s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate,
          pg.metodo AS pago_metodo, o.lines_snapshot, o.total_minor, o.paga_at,
-         o.entrega_zona_nome, o.entrega_minor
+         o.entrega_zona_nome, o.entrega_minor,
+         a.banco, a.titular, a.iban
     FROM platform.orders_mirror o
     LEFT JOIN platform.payment_charges c
            ON c.tenant_id = o.tenant_id AND c.order_id = o.id
@@ -122,6 +123,20 @@ export interface CobrancaEmitida {
   readonly metodo: string;
   /** As `manual_instrucoes` da conta; `null` se a conta não as tiver. */
   readonly instrucoes: string | null;
+  /** Para onde se transfere, se o dono o escreveu no painel (KAM-402): os três, ou nenhum. */
+  readonly dadosBancarios: DadosBancarios | null;
+}
+
+export interface DadosBancarios {
+  readonly banco: string;
+  readonly titular: string;
+  readonly iban: string;
+}
+
+function comoDadosBancarios(linha: Readonly<Record<string, unknown>>): DadosBancarios | null {
+  const [banco, titular, iban] = [linha["banco"], linha["titular"], linha["iban"]];
+  if (typeof banco !== "string" || typeof titular !== "string" || typeof iban !== "string") return null;
+  return { banco, titular, iban };
 }
 
 /**
@@ -233,6 +248,7 @@ export function comoReferencia(linha: Readonly<Record<string, unknown>>): Refere
           tentativa: Number(linha["tentativa"]),
           metodo: String(linha["metodo"]),
           instrucoes: textoOuNulo(linha["instrucoes"]),
+          dadosBancarios: String(linha["provider"]) === "manual" ? comoDadosBancarios(linha) : null,
         };
   return {
     orderId: String(linha["order_id"]),

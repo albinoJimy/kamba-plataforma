@@ -280,7 +280,7 @@ write_files:
     owner: root:root
     content: |
 %{ for chave in chaves_ssh_de_breakglass ~}
-      ${chave.perfil} ${chave.chave}
+      ${chave.pessoa == "" ? chave.perfil : "${chave.perfil}:${chave.pessoa}"} ${chave.chave}
 %{ endfor ~}
 
   # O unico `sudo` da conta: o portao, com o argumento `sessao`, ou com uma das
@@ -344,7 +344,8 @@ write_files:
       sem a linha de abertura nao ha shell (KAM-259). Dentro dela, as accoes
       do perfil da chave (/usr/local/sbin/kamba-breakglass estado, logs,
       reiniciar ou contentor), cada uma com a sua linha breakglass.action
-      antes de correr (KAM-263).
+      antes de correr (KAM-263). Uma chave de pagamentos nao tem shell: abre
+      uma consola, onde `ajuda` mostra os comandos (KAM-484).
       Entra como o resto do SSH deste host: so pelo wg0.
 
       O QUE ESTE HOST NAO FAZ, e convem saber antes de o tratar como fechado:

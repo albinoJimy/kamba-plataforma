@@ -79,6 +79,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_COMPROVATIVO_DA_VENDA"
                   value: "ligada"
+                - name: "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+                  value: "ligada"
                 - name: "KAMBA_CONFIRMAR_NO_PAINEL"
                   value: "ligada"
                 - name: "KAMBA_CONSULTA_DA_ENCOMENDA"

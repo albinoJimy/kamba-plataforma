@@ -190,6 +190,33 @@ export const SQL_PAPEL = `
 `;
 
 /**
+ * Se o contacto tem uma cobrança por transferência à espera de pagamento (KAM-402): o que decide se
+ * um PDF dele se guarda, e se o ficheiro que falhou se volta a tentar. Como `kamba_app`, com contexto.
+ *
+ * O predicado é o da `aberta` do `SQL_COBRANCAS` do AGR (`verticais/vendedor/comprovativo_do_cliente.py`), e um
+ * ensaio confronta os dois. O comprador é o contacto que ficou de uma fusão, até oito passos.
+ */
+export const SQL_TRANSFERENCIA_POR_PAGAR = `
+  SELECT EXISTS (
+    SELECT 1
+      FROM platform.payment_charges c
+      JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id
+     WHERE c.tenant_id = $1
+       AND c.provider = 'manual' AND c.metodo IS DISTINCT FROM 'cod'
+       AND c.estado IN ('emitida', 'pendente_confirmacao')
+       AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
+       AND (WITH RECURSIVE cadeia(contacto, passos) AS (
+              SELECT o.contact_id, 0
+              UNION ALL
+              SELECT k.merged_into, f.passos + 1
+                FROM cadeia f
+                JOIN platform.contacts k ON k.tenant_id = o.tenant_id AND k.contact_id = f.contacto
+               WHERE k.merged_into IS NOT NULL AND f.passos < 8)
+            SELECT contacto FROM cadeia ORDER BY passos DESC LIMIT 1) = $2
+  ) AS por_pagar
+`;
+
+/**
  * O texto de uma mensagem `text` do WhatsApp na fonte persistida (KAM-232),
  * como `kamba_app` e com o tenant do canal resolvido no `app.tenant_id`.
  *

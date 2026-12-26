@@ -340,7 +340,9 @@ class TestARecusa(ComIncompletos):
         self.confirmar(self.cursor, self.tenant)
         self.assertEqual(self.recusar(cobranca, self.dono), (True, False))
         self.confirmar(self.cursor, self.tenant)
-        self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[1], "exige_segunda")
+        # A da ronda fechada nao conta, e a primeira da nova e do dono (KAM-497).
+        self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[1:3], ("rejeita", "sem_confirmador"))
+        self.assertEqual(self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)[1], "exige_segunda")
 
     def test_o_retido_que_a_kamba_recusa_tambem_fecha_a_ronda(self) -> None:
         # O motivo e do KAM-433, que escreve esta linha pelas operacoes.

@@ -108,8 +108,8 @@ GRUPOS = (
     # KAM-239: as oito operacoes da rota interna do guia no processo de lote,
     # atacadas sem a credencial e com o tenant de B no corpo.
     "guia-interno",
-    # KAM-332: a operacao interna que abre o pedido de encerramento, a unica que
-    # le o tenant do corpo, atacada sem a credencial.
+    # KAM-332 e KAM-402: as duas operacoes internas que leem o tenant do corpo, a que
+    # abre o encerramento e a que le um comprovativo, atacadas sem a credencial.
     "encerramento-interno",
 )
 

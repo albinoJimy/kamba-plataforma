@@ -76,6 +76,25 @@ class EncomendaPorPedir(EncomendaPorLer):
 
 
 @dataclass(frozen=True, slots=True)
+class DadosBancarios:
+    """Para onde se transfere, escrito pelo dono no painel (KAM-402)."""
+
+    banco: str
+    titular: str
+    iban: str
+
+
+def _dados_bancarios(corpo: Any) -> DadosBancarios | None:
+    """Os tres, ou `None`. Um COM anterior nao os traz."""
+    if not isinstance(corpo, Mapping):
+        return None
+    tres = [corpo.get(c) for c in ("banco", "titular", "iban")]
+    if not all(isinstance(v, str) and v.strip() for v in tres):
+        return None
+    return DadosBancarios(*tres)
+
+
+@dataclass(frozen=True, slots=True)
 class Cobranca:
     """A cobranca emitida: os quatro numeros da mensagem e a chave que os prova."""
 
@@ -98,6 +117,8 @@ class Cobranca:
     metodo: str | None = None
     #: KAM-401. O numerario expira na hora do `valida_ate`, e por isso diz-se ao cliente.
     numerario_com_prazo: bool = False
+    #: KAM-402. Com eles, as `instrucoes` nao se mandam: podiam dizer outra conta.
+    dados_bancarios: DadosBancarios | None = None
 
     @property
     def manual(self) -> bool:
@@ -228,6 +249,7 @@ def _cobranca(
         instrucoes=instrucoes if isinstance(instrucoes, str) else None,
         metodo=corpo["metodo"] if isinstance(corpo.get("metodo"), str) else None,
         numerario_com_prazo=numerario_com_prazo,
+        dados_bancarios=_dados_bancarios(corpo.get("dadosBancarios")) if manual else None,
     )
 
 

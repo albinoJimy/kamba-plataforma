@@ -15,9 +15,9 @@
  *
  * **O que não vive aqui:** a decisão de descartar. Descartar um `payment.*`
  * exige duas pessoas (§6.4), e isso é um acto de operação com registo próprio
- * (`evt_dlq_aprovacoes`) — está na ferramenta de linha de comando, onde há um
- * ser humano a escrever o seu nome, e não numa função que um processo possa
- * chamar sozinho.
+ * (`evt_dlq_aprovacoes`) — passa pelo acesso de excepção, onde cada pessoa entra
+ * com a sua chave (KAM-484), e não por uma função que um processo possa chamar
+ * sozinho.
  */
 
 import {

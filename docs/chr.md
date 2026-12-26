@@ -219,6 +219,10 @@ assistente a responder, e só no Vendedor. A que chega antes de o cliente aceita
 texto. Se a Meta ou o armazenamento falharem ou demorarem mais de 5 s, a mensagem segue sem `asset_id`; só uma falha da base repete o *job*. Com uma pessoa a responder, o Chatwoot recebe `[image]` e a legenda, e
 não a imagem.
 
+**O comprovativo de transferência (KAM-402, atrás da `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada, e só com a de cima).** Quem tem uma
+transferência por pagar pode mandar também um PDF, e a legenda dele lê-se como texto. Para essa pessoa, uma descarga que falhou repete-se
+depois, fora desta fila ([`media.md`](media.md) §12.1). Sem transferência por pagar, um documento continua a não se guardar.
+
 **O evento `contact.merged` é emitido depois do `COMMIT` da fusão**, por quem
 chama — que é o que o KAM-008 fixa. Há uma janela: um `kill -9` entre o `COMMIT`
 e a emissão perde o evento. Pagar a atomicidade exigia dar ao `kamba_identity` o
@@ -358,3 +362,4 @@ Estão implementadas como *proposta*; inverter qualquer uma é uma revisão nova
 | 1.1 | Novembro 2026 | KAM-118: a decisão 1 deixa de esperar pela coluna. O `contacts.papel` existe (revisão `0070`), o CHR lê-o na transacção que abre a conversa e escreve a persona na invocação, e o `ChannelContext` continua com os oito campos, agora por decisão (dicionário §3.78). | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | KAM-395: a localização do cliente junta-se, cifrada, à morada de entrega em recolha, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Dezembro 2026 | KAM-384: a imagem do cliente guarda-se e a legenda lê-se como texto, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
+| 1.4 | Dezembro 2026 | KAM-402: o PDF de quem tem uma transferência por pagar, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |

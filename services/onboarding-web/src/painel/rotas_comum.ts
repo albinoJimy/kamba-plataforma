@@ -49,6 +49,8 @@ import {
   type Revogacoes,
   type SessaoDoPainel,
 } from "./sessao.ts";
+import type { ComprovativosDoPainel } from "./comprovativos.ts";
+import type { ContaBancariaDoPainel } from "./conta_bancaria.ts";
 import type { SegundaPessoaDoPainel } from "./segunda_pessoa.ts";
 import type { SocialDoPainel } from "./social.ts";
 import { PRECO_MAXIMO_KZ_POR_OMISSAO } from "./validacao.ts";
@@ -102,6 +104,10 @@ export interface OpcoesDoPainel {
   readonly avisosAoDono?: LeitorDosAvisosAoDono | undefined;
   /** KAM-433: quem dá a segunda confirmação. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly segundaPessoa?: SegundaPessoaDoPainel | undefined;
+  /** KAM-402: os comprovativos do cliente. Ausente com a flag desligada: a rota dá 404 e nada se mostra. */
+  readonly comprovativos?: ComprovativosDoPainel | undefined;
+  /** KAM-402: a conta para onde o cliente transfere. Ausente com a flag desligada, e as três rotas dão 404. */
+  readonly contaBancaria?: ContaBancariaDoPainel | undefined;
   /** KAM-483: o número por onde o dono recebe SMS. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly avisosPorSms?: OpcoesDosAvisosPorSms | undefined;
   readonly canal: LeitorDoCanal;
