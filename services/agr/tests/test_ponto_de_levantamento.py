@@ -59,6 +59,10 @@ TALATONA = ponto(A, "Loja Talatona", "Rua do Mercado, n.º 12, Talatona")
 VIANA = ponto(B, "Loja 2 Viana", "Estrada de Catete, km 14, Viana", contactoPublico=None)
 
 
+def _skus(corpo: dict[str, Any]) -> frozenset[str]:
+    return frozenset(i["sku"] for i in corpo["linhas"])
+
+
 class ComDosPontos(ComDaLoja):
     """O COM com os pontos da loja, que o ensaio muda a meio."""
 
@@ -69,35 +73,40 @@ class ComDosPontos(ComDaLoja):
         self.sem_ler = 0
         #: O COM com a flag dele desligada.
         self.desligado = False
+        #: KAM-391: os pontos sem o carrinho inteiro, pela funcao que os diz de um carrinho.
+        self.falta_em: Any = lambda _skus: ()
         #: Se a confirmacao ja nao consegue ler o ponto: so o nome.
         self.so_o_nome = False
 
-    def _ponto(self, pedido: str | None) -> dict[str, Any]:
+    def _ponto(self, pedido: str | None, skus: frozenset[str]) -> dict[str, Any]:
         if self.sem_ler:
             self.sem_ler -= 1
             return {"motivo": "prazo", "pontos": []}
         activos = [p for p in self.pontos if p["activo"]]
         if not activos:
             return {"motivo": "loja_sem_pontos", "pontos": []}
-        if pedido is None and len(activos) > 1:
-            return {"motivo": "ponto_em_falta", "pontos": activos}
-        for p in activos:
+        com_tudo = [p for p in activos if p["id"] not in self.falta_em(skus)]
+        if pedido is not None and pedido not in [p["id"] for p in activos]:
+            return {"motivo": "ponto_indisponivel", "pontos": com_tudo}
+        if pedido is None and len(com_tudo) > 1:
+            return {"motivo": "ponto_em_falta", "pontos": com_tudo}
+        for p in com_tudo:
             if pedido in (None, p["id"]):
                 campos = ("id", "nome", "endereco", "contactoPublico", "horario", "diasMarcados")
                 return {**{c: p[c] for c in campos}, "prontoDesde": "2026-12-24T13:30:00.000Z"}
-        return {"motivo": "ponto_indisponivel", "pontos": activos}
+        return {"motivo": "ponto_sem_stock", "pontos": com_tudo}
 
     def _propor(self, rota: str, corpo: dict[str, Any]) -> RespostaDoCom:
         resposta = super()._propor(rota, corpo)
         if corpo.get("com_ponto") is True and resposta.estado == 200 and not self.desligado:
-            resposta.corpo["valor"]["levantamento"] = self._ponto(corpo.get("levantamento_ponto_id"))
+            resposta.corpo["valor"]["levantamento"] = self._ponto(corpo.get("levantamento_ponto_id"), _skus(corpo))
         return resposta
 
     def transporte(self, url, cabecalhos, corpo, timeout) -> RespostaDoCom:
         lido = None
         if url.endswith("/internal/create-order") and corpo.get("levantamento_ponto_id"):
             indisponivel = {"motivo": "ponto_indisponivel", "pontos": []}
-            lido = indisponivel if self.desligado else self._ponto(corpo["levantamento_ponto_id"])
+            lido = indisponivel if self.desligado else self._ponto(corpo["levantamento_ponto_id"], _skus(corpo))
             if "motivo" in lido:
                 self.pedidos.append({"rota": "/internal/create-order", "corpo": dict(corpo)})
                 estado, erro = (504, "UPSTREAM_TIMEOUT") if lido["motivo"] == "prazo" else (400, "VALIDATION_ERROR")
@@ -349,6 +358,45 @@ class TestDoisPontos(ComPontos):
         self.diz("quero comprar uma camisa azul")
         final = self.diz("cancelar")
         self.assertIsNone(final["cart"])
+
+
+class TestStockPorPonto(ComPontos):
+    """KAM-391: nem todos os pontos tem o carrinho inteiro."""
+
+    def test_so_se_mostram_os_que_tem_tudo_e_um_so_nao_se_pergunta(self) -> None:
+        self.com.falta_em = lambda _skus: (A,)
+        final = self.diz("quero comprar uma camisa azul")
+        self.assertIn("Levantar em: Loja 2 Viana", self.texto)
+        self.assertEqual(final["cart"]["levantamento_ponto_id"], B)
+
+    def test_o_escolhido_que_ficou_sem_o_artigo_da_os_outros(self) -> None:
+        """Ramo concorrente: outra encomenda levou a ultima unidade daquele ponto."""
+        self.diz("quero comprar uma camisa azul")
+        self.toca(f"ponto:{A}")
+        self.com.falta_em = lambda _skus: (A,)
+        self.toca(self.confirmar())
+        self.assertPergunta("ponto_sem_tudo")
+        self.assertEqual([i for i in self.lista if i.startswith("ponto:")], [f"ponto:{B}"])
+        self.assertEqual(self.com.encomendas, {})
+        self.toca(f"ponto:{B}")
+        self.toca(self.confirmar())
+        self.assertEqual(self.com.criadas()[-1]["levantamento_ponto_id"], B)
+
+    def test_sem_nenhum_com_tudo_muda_se_o_carrinho_na_mesma_mensagem(self) -> None:
+        """Ramo de validacao: cada ponto tem um artigo, e nenhum os dois."""
+        self.com.falta_em = lambda skus: (A, B) if len(skus) > 1 else ()
+        self.diz("quero comprar uma camisa azul")
+        self.toca(f"ponto:{A}")
+        self.diz("quero 2 perfume rosa")
+        self.assertIn(TEXTOS_DO_LEVANTAMENTO["nenhum_com_tudo"], self.texto)
+        self.assertNotIn("na lista", self.texto)
+        self.assertIn("falar_com_humano", self.lista)
+        self.assertEqual([b for b in self.botoes if b.startswith("confirm:")], [])
+        self.toca(next(i for i in self.lista if i.startswith("cart:remover:")))
+        final = self.toca(next(i for i, nome in self.lista.items() if "Perfume" in nome))
+        self.assertEqual(list(self.linhas(final)), [CAMISA])
+        self.assertIn("Levantar em: Loja Talatona", self.texto)
+        self.assertTrue(self.confirmar())
 
 
 class TestSemPonto(ComPontos):

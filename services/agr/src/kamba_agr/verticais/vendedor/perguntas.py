@@ -40,7 +40,7 @@ _DECLARADAS: Final = (
     # KAM-384. Uma imagem que nenhum passo usa.
     Pergunta("imagem", textos=("MSG_IMAGEM_RECEBIDA", "MSG_IMAGEM_POR_PAGAR", "MSG_IMAGEM_OU_COMPROVATIVO")),
     Pergunta(
-        "carrinho_mudar", LISTA, "são quatro opções, e o ecrã está aprovado assim", textos=("mudar_o_que",)
+        "carrinho_mudar", LISTA, "são quatro opções, e o ecrã está aprovado assim", textos=("mudar_o_que", "nenhum_com_tudo")
     ),
     Pergunta(
         "carrinho_alterar",
@@ -68,7 +68,7 @@ _DECLARADAS: Final = (
         LISTA,
         "cada linha leva a morada e as horas de hoje, que um botão não mostra; com um só, já "
         "se perdeu o que o cliente tinha escolhido, e a troca é dele",
-        textos=("qual_ponto", "ponto_indisponivel"),
+        textos=("qual_ponto", "ponto_indisponivel", "ponto_sem_tudo"),
     ),
     Pergunta("modalidade", textos=("qual_modalidade",)),
     # Uma so opcao, e o cliente e que decide se muda de ideias: pergunta-se na mesma.
