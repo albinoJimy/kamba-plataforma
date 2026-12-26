@@ -15,7 +15,7 @@ unico da `pagamento`. Pede a loja de ensaio com um so ponto de levantamento, que
 
 **O que muda em `staging`.** Fica **uma encomenda sintetica** do `stg-carregador`, com uma unidade presa, e o contacto dela,
 como na `pontos-na-conversa`. Os dois pontos de stock e o de levantamento da medicao ficam desligados. **Se a reposicao
-falhar**, o artigo fica repartido, e a reposicao do stock entre medicoes (`reposicao.py`) recusa-o: junta-se no painel, em
+falhar**, o artigo fica repartido, e a reposicao do stock entre medicoes (`reposicao.py`) falha nele: junta-se no painel, em
 «Voltar a um so total». Nao corras isto durante uma instalacao.
 
 **Limite.** A pagina do painel nao se abre: as chamadas sao as que ela faz ao COM. As duas confirmacoes sao seguidas e nao
@@ -65,20 +65,24 @@ def repartir(*partes):
 
 def juntar_e_desligar():
     """O artigo num so total, e os pontos da medicao desligados, mesmo quando ela falha a meio."""
-    try:
-        if pontos_de_stock()["artigo"]["pontos"]:
-            repartir()
-        for p in os_de_stock().values():
-            if p["activo"]:
-                gravar_de_stock(p, activo=False)
-    finally:
-        ficou = pontos_de_stock()
-        ligados = sorted(p["nome"] for p in ficou["pontos"] if p["activo"] and p["nome"] in STOCKS)
-        limpo = not ligados and not ficou["artigo"]["pontos"]
-        emitir("o stock num so total", limpo, ligados=ligados, pontos=len(ficou["artigo"]["pontos"]))
-        if not limpo:
-            POR_REPOR.append("stock por ponto")
-            raise Falhou("o artigo ficou repartido, ou um ponto de stock ligado")
+    if pontos_de_stock()["artigo"]["pontos"]:
+        repartir()
+    for p in os_de_stock().values():
+        if p["activo"]:
+            gravar_de_stock(p, activo=False)
+    ficou = pontos_de_stock()
+    ligados = sorted(p["nome"] for p in ficou["pontos"] if p["activo"] and p["nome"] in STOCKS)
+    limpo = not ligados and not ficou["artigo"]["pontos"]
+    emitir("o stock num so total", limpo, ligados=ligados, pontos=len(ficou["artigo"]["pontos"]))
+    if not limpo:
+        raise Falhou("o artigo ficou repartido, ou um ponto de stock ligado")
+
+
+def largar(todos):
+    # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza dos outros.
+    for c in [c for c in todos if c.contacto and encomendas(c)]:
+        clientes.remove(c)
+        emitir("fica na loja de ensaio", True, contact_id=c.contacto, encomendas=encomendas(c))
 
 
 def declarar_e_repartir(loja):
@@ -158,17 +162,16 @@ def medir_o_stock_por_ponto():
             try:
                 juntar_e_desligar()
             finally:
-                try:
-                    desligar_os_pontos()
-                finally:
+                with a_repor():
                     try:
-                        repor_o_numerario(numerario)
+                        desligar_os_pontos()
                     finally:
                         with a_repor():
-                            # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza dos outros.
-                            for c in [c for c in todos if c.contacto and encomendas(c)]:
-                                clientes.remove(c)
-                                emitir("fica na loja de ensaio", True, contact_id=c.contacto, encomendas=encomendas(c))
+                            try:
+                                repor_o_numerario(numerario)
+                            finally:
+                                with a_repor():
+                                    largar(todos)
 '''
 
 #: O que a medicao usa das outras, pela ordem em que se definem. O `ACTOR` que fica e o daqui.
