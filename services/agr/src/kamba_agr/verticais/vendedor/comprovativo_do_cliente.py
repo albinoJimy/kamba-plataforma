@@ -52,6 +52,7 @@ from ...validador.normalizacao import sem_acento
 from ...tls import confirmacoes_paradas, orcamento
 from ...tls import pagamento_manual as pm
 from ...tls.segunda_pessoa import SQL_JA_RESPONDIDA
+from ...turno import INTERVALO_DO_ALBUM_S
 
 VERTICAL: Final = "vendedor"
 BOTAO_HUMANO: Final = "falar_com_humano"
@@ -60,7 +61,7 @@ TIPOS: Final = ("image", "document")
 #: Quanto dura o passo do pagamento depois de o cliente dizer que pagou (*proposta*).
 PASSO_DO_PAGAMENTO: Final = datetime.timedelta(hours=1)
 #: Um album chega em segundos: o primeiro ficheiro responde pelos outros (o `INTERVALO_DO_ALBUM_S`).
-ALBUM: Final = datetime.timedelta(seconds=10)
+ALBUM: Final = datetime.timedelta(seconds=INTERVALO_DO_ALBUM_S)
 #: O tecto de uma ida a base. Passado ele, o turno repete-se.
 PRAZO_S: Final = 10.0
 

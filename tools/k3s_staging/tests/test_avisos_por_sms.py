@@ -6,6 +6,7 @@ O guiao inteiro corre contra a pilha no gate G1 (`db/tests_jornadas/test_medicoe
 from __future__ import annotations
 
 import json
+import time
 import unittest
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -24,6 +25,10 @@ class TestGuiao(unittest.TestCase):
         compile(texto, "guiao", "exec")
         self.assertNotIn(conversa.LACO_DO_G2, texto)
         self.assertIn("    medir_os_avisos_por_sms()\n", texto)
+        self.assertIn("\nA_SERIO = False\n", texto)
+        a_serio = avisos_por_sms.guiao("staging", ["k"], CONFIGURACAO, a_serio=True)
+        compile(a_serio, "guiao", "exec")
+        self.assertIn("\nA_SERIO = True\n", a_serio)
 
     def test_um_g2_mudado_recusa_em_vez_de_correr_outra_coisa(self) -> None:
         with mock.patch.object(jornada, "guiao", return_value="outro guiao\n"):
@@ -40,8 +45,10 @@ class Falhou(Exception):
 
 
 class Lote:
-    def __init__(self, defeito: str = "", numero: list[str] | None = None) -> None:
+    def __init__(self, defeito: str = "", numero: list[str] | None = None, hora: int | None = None) -> None:
         self.defeito, self.numero, self.dono = defeito, numero, ["verdadeiro", "ontem"]
+        #: A hora de Luanda de uma corrida a serio, ou `None` para o falso.
+        self.hora, self.pedidos = hora, []
         self.sms: list[str] = []
         #: O que a volta do proprio lote mandou, a horas de agora.
         self.do_lote: list[str] = []
@@ -67,7 +74,10 @@ class Lote:
         if self.defeito == "sem chave":
             return SimpleNamespace(returncode=0, stdout='{"ligado": false, "ditos": ["sms_ao_dono_sem_chave"]}\n')
         if "numero" in pedido:
-            return SimpleNamespace(returncode=0, stdout='{"ligado": true, "cifrado": "bb"}\n')
+            self.pedidos.append(pedido["numero"])
+            verdadeiro = self.hora is not None and self.defeito != "no falso"
+            return SimpleNamespace(returncode=0, stdout=json.dumps({
+                "ligado": True, "cifrado": "bb", "fornecedor": "kassala" if verdadeiro else "fake", "ditos": []}) + "\n")
         if self.defeito != "nao manda" and (not self.sms or self.defeito == "repete"):
             self.sms.append("entregue")
         return SimpleNamespace(returncode=0, stdout='{"ligado": true, "lojas": 1, "enviados": 1, "falhas": 0}\n')
@@ -105,6 +115,9 @@ class Lote:
             "esquecer_o_desvio": lambda: self.registos.append(""),
         }
         exec(avisos_por_sms.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+        espaco["A_SERIO"] = self.hora is not None
+        espaco["O_NUMERO"] = "autorizado" if espaco["A_SERIO"] else espaco["NUMERO"]
+        espaco["time"] = SimpleNamespace(time=lambda: ((self.hora or 0) - 1) * 3600, gmtime=time.gmtime)
         try:
             espaco["medir_os_avisos_por_sms"]()
         except Falhou:
@@ -128,6 +141,22 @@ class TestMedicao(unittest.TestCase):
         lote.do_lote = ["entregue"]
         self.assertTrue(lote.correr(), lote.emitidos)
         self.assertEqual((lote.sms, lote.do_lote), ([], []))
+
+    def test_a_serio_manda_ao_numero_autorizado_e_repoe(self) -> None:
+        lote = Lote(numero=list(DE_ANTES), hora=8)
+        self.assertTrue(lote.correr(), lote.emitidos)
+        self.assertEqual(set(lote.pedidos), {"autorizado"})
+        self.assertEqual((lote.numero, lote.dono), (DE_ANTES, ["verdadeiro", "ontem"]))
+        falso = Lote()
+        self.assertTrue(falso.correr(), falso.emitidos)
+        self.assertNotIn("autorizado", falso.pedidos, "sem a opcao, so o numero ficticio")
+
+    def test_a_serio_para_antes_de_mexer_no_dono(self) -> None:
+        for defeito, hora in (("", 7), ("", 20), ("no falso", 12)):
+            with self.subTest(defeito=defeito, hora=hora):
+                lote = Lote(defeito, hora=hora)
+                self.assertFalse(lote.correr())
+                self.assertEqual((lote.sms, lote.numero, lote.clientes), ([], None, []))
 
     def test_cada_defeito_reprova_no_passo_dele(self) -> None:
         for passo, defeito in (("a flag", "so num"), ("o lote esta ligado", "sem chave"), ("um SMS", "nao manda"),

@@ -5778,8 +5778,8 @@ MUTACOES = [
      AGR_UNIT),
     # `test_depois_de_uma_imagem_a_zona_escrita_ainda_se_percebe`.
     ('agr: uma imagem retira a pergunta da entrega', AG_VEN_ENVIO,
-     '        return {**resposta, **com_a_pergunta_de_pe(estado)}\n',
-     '        return resposta\n',
+     '        return {**resposta, **com_a_pergunta_de_pe(estado), **acerto}\n',
+     '        return {**resposta, **acerto}\n',
      AGR_UNIT),
     # `test_a_legenda_e_o_texto_do_turno` (KAM-384).
     ('agr: a legenda de uma imagem deixa de ser texto', AG_ESTADO,
@@ -5793,8 +5793,23 @@ MUTACOES = [
      AGR_UNIT),
     # `test_da_uma_so_resposta_ate_o_cliente_dizer_outra_coisa`.
     ('agr: um album volta a dar uma resposta por fotografia', AG_TURNO,
-     'INTERVALO_DO_ALBUM_S: Final = 10.0',
+     'INTERVALO_DO_ALBUM_S: Final = 30.0',
      'INTERVALO_DO_ALBUM_S: Final = -1.0',
+     AGR_UNIT),
+    # `test_a_primeira_que_morreu_a_meio_nao_cala_a_seguinte`.
+    ('agr: uma fotografia sem resposta entregue cala a seguinte', AG_TURNO,
+     '            and (not foto.next or bool(foto.interrupts))\n',
+     '',
+     AGR_UNIT),
+    # `test_paga_ou_entregue_a_imagem_ja_nao_fala_de_pagamento` (KAM-508).
+    ('agr: a venda paga continua por pagar na conversa', AG_VEN_ENCOMENDAS,
+     '    return {} if por_pagar else {"stage": "done"}\n',
+     '    return {}\n',
+     AGR_UNIT),
+    # `test_por_pagar_vencida_ou_sem_se_saber_continua` (KAM-508).
+    ('agr: um pedido por pagar da-se por pago', AG_VEN_ENCOMENDAS,
+     '    por_pagar = any(e.estado in ESTADOS_POR_PAGAR and e.entrega is None for e in lidas)\n',
+     '    por_pagar = False\n',
      AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
