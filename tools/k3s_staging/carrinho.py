@@ -46,14 +46,18 @@ def identificar(cliente):
 
 
 def dizer(cliente, rotulo, mensagem):
-    """Uma mensagem do cliente, e a resposta do AGR: `{id, texto, opcoes}`. O texto nunca se imprime."""
+    """Uma mensagem do cliente, e a resposta do AGR: `{id, texto, opcoes}`. O texto nunca se imprime.
+
+    O que sai por evento (as instrucoes de pagamento, um aviso) nao responde a mensagem nenhuma e pode chegar a meio: a
+    chave diz quem o escreveu, e so conta o que o turno escreveu. Quem quer um aviso procura-o com a `saida_com`."""
     identificar(cliente)
     cliente.enviar(mensagem)
     cliente.exigir_saida(rotulo)
     linhas = esperar(lambda: sql(
         "/*q:carrinho*/ SELECT reply_id, encode(convert_to(texto, 'UTF8'), 'hex'), encode(convert_to("
         "(coalesce(botoes, '[]'::jsonb) || coalesce(lista, '[]'::jsonb))::text, 'UTF8'), 'hex') "
-        "FROM platform.agent_replies WHERE contact_id = '%s' AND criado_at > '%s' ORDER BY criado_at DESC LIMIT 1;"
+        "FROM platform.agent_replies WHERE contact_id = '%s' AND criado_at > '%s' "
+        "AND chave NOT LIKE '%%:notificar_cliente%%' ORDER BY criado_at DESC LIMIT 1;"
         % (cliente.contacto, cliente.escritas[-1])), 60)
     if not linhas:
         raise Falhou("'%s': o AGR nao respondeu" % rotulo)

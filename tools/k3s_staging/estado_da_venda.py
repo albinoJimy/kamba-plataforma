@@ -62,7 +62,6 @@ def comprar(cliente):
     tocar(cliente, resumo, confirmar[0])
     esperar(lambda: encomendas(cliente) == 1, 60)
     exigir_estado(cliente, "a encomenda espera o pagamento", "pagamento_pendente")
-    time.sleep(5)  # as instrucoes de pagamento saem por evento, e podiam passar pela resposta seguinte
     escrever(cliente, "ola")
     fica(cliente, "um ola nao apaga a encomenda", "pagamento_pendente")
     r = escrever(cliente, "ja paguei")
