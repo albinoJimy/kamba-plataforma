@@ -31,6 +31,9 @@ TEMPO_S = 1500
 
 MEDICAO = r'''
 ACTOR = "medicao-KAM-477"
+# Perto das 08:00 e das 20:00 o aviso podia ser tratado ja com a outra regra: espera-se que a hora mude.
+A_ESPERA_DA_MUDANCA = "SELECT (now() AT TIME ZONE 'Africa/Luanda')::time BETWEEN '07:50' AND '08:00' " \
+    "OR (now() AT TIME ZONE 'Africa/Luanda')::time BETWEEN '19:50' AND '20:00';"
 
 
 def os_avisos(encomendas_):
@@ -60,6 +63,9 @@ def tres_que_expiram(cliente):
     dele = [encomendar_em_numerario(cliente, n)[0] for n in (1, 2)]
     alheia, _ = encomendar_em_numerario(cliente, 3)
     contacto = sem_conversa(alheia[0])
+    if um("/*q:mudanca*/ " + A_ESPERA_DA_MUDANCA) == "t":
+        passou = esperar(lambda: um("/*q:mudanca*/ " + A_ESPERA_DA_MUDANCA) == "f", 660)
+        exigir("a hora mudou", bool(passou), "o relogio da base nao passou das oito")
     desde = um("/*q:relogio*/ SELECT clock_timestamp();")
     de_noite = um("/*q:hora*/ SELECT extract(hour FROM now() AT TIME ZONE 'Africa/Luanda') NOT BETWEEN 8 AND 19;") == "t"
     todas = [v[0] for v in (*dele, alheia)]
