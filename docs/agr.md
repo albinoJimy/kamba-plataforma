@@ -1410,6 +1410,18 @@ colega. É o `vendedor/ajuda.py`, chamado pelo `retrieve`, pelo `tools_read` e p
   qual, e «2» depois das categorias é a segunda. O esgotado nunca fica lembrado.
 - **Uma leitura que falha, ou que demora**, deixa a resposta de sempre. Havendo mais páginas, fica o «ver mais».
 
+**O código de barras (KAM-385, atrás de `KAMBA_CODIGO_DO_ARTIGO`, desligada; só vale com a ajuda na pesquisa).** Quem escreve o código de
+barras de um artigo da loja recebe esse artigo, sem ver o código. A referência também se encontra sem os hífenes.
+
+- **Um código é o nome de um artigo.** As regras lêem os números como quantidades, e por isso, só com a flag, o `com_codigos` põe uma
+  palavra no lugar do código antes de elas lerem. «quero 2 do 4006381333931» compra duas desse, e nunca do artigo que estava à vista,
+  também se o código estiver mal copiado: aí ouve que não há.
+- **O que não é um código:** um telefone com o 244, uma data, um valor e um IBAN. E uma mensagem que conta outra coisa («o … veio
+  rasgado») segue o caminho de sempre, com o código dentro.
+- **Limites.** Um em cada dez códigos de 13 ou 14 algarismos passa no teste dos cartões, e o cliente ouve que não envie dados de cartão;
+  escrito com os espaços que vêm por baixo das barras, passa. «mais 2 do …» sem verbo mostra o artigo e pergunta quantas. «tira o …»
+  pergunta qual, como já perguntava.
+
 **Limites:** uma loja sem categorias escritas nos artigos não tem o que oferecer; os artigos da categoria `outra` não têm alternativas;
 a referência
 tem de vir inteira e sem espaços; «quero a cam-001 e arroz» mostra só a cam-001; duas referências na mesma compra mostram-se para o
@@ -3033,3 +3045,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.73 | 2026-12-25 | KAM-484 | §7-F: a operação decide pelo acesso de excepção, e já não por um comando com um nome escrito |
 | 1.74 | 2026-12-25 | KAM-402 | §7-F: «Já paguei», o comprovativo do cliente junto da cobrança, e a conta bancária da loja, atrás de flag desligada |
 | 1.75 | 2026-12-26 | KAM-387 | §7-F: sem resultados ou com tudo esgotado, o cliente recebe categorias ou alternativas, com o colega no fim; e a pesquisa pela referência |
+| 1.76 | 2026-12-26 | KAM-385 | §7-F: a pesquisa e a compra pelo código de barras, e a referência sem os hífenes, atrás de flag desligada |
