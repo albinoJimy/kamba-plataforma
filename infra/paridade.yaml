@@ -582,6 +582,16 @@ diferencas:
     credor: KAM-397
   - eixo: variavel
     nomes:
+      - "com:COM_PONTOS_DE_STOCK"
+      - "onboarding-web:COM_PONTOS_DE_STOCK"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-391: o stock por loja ou armazém. Falta medir em `staging` e a ordem do fundador para produção; o
+      `com` exige a `COM_STOCK_DO_DONO`.
+    credor: KAM-391
+  - eixo: variavel
+    nomes:
       - "com:COM_RESERVA_NA_CRIACAO"
     difere: só em staging
     estado: em_falta
@@ -672,6 +682,15 @@ diferencas:
       KAM-412: o manifesto de produção descreve-o parado e com a flag desligada, como a página que o lê. Falta a
       ordem do fundador para produção.
     credor: KAM-412
+  - eixo: job
+    nomes:
+      - "reanalise-do-screening"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-499: parado nos dois ambientes (RELEITURA_PARADA_EM), à espera da ordem do fundador sobre o custo do
+      classificador. É obrigatório antes de ligar a ficha do produto em produção.
+    credor: KAM-499
   - eixo: rota
     nomes:
       - "https"

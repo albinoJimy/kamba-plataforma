@@ -106,13 +106,14 @@ class TestFichaDoProduto(EncomendasDoCom):
         self.assertEqual(self.gravar(APAGADA, versao=lida)[0], 409)
         self.assertEqual(self.textos(), DO_DONO)
 
-    def com_a_ficha_a_mudar(self, gravacao):
+    def com_a_ficha_a_mudar(self, gravacao, mudanca: str = "garantia = '1 ano', ficha_origem = 'dono'",
+                              decidir=lambda: None):
         """O que `gravacao` responde, se o dono muda a ficha depois de ela a ler e antes de ela a escrever."""
         tranca = ligacao.ligar("admin")
         self.addCleanup(tranca.close)
         cursor = tranca.cursor()
         cursor.execute(
-            "UPDATE platform.offer_terms SET garantia = '1 ano', ficha_origem = 'dono' WHERE tenant_id = %s AND sku = %s",
+            f"UPDATE platform.offer_terms SET {mudanca} WHERE tenant_id = %s AND sku = %s",
             (self.tenant, SKU))
         with concurrent.futures.ThreadPoolExecutor(1) as fios:
             resposta = fios.submit(gravacao)
@@ -123,6 +124,7 @@ class TestFichaDoProduto(EncomendasDoCom):
                 return self.cursor.fetchone()[0] == 1
 
             self.assertTrue(esperar_por(presa, 10, 0.02))
+            decidir()
             tranca.commit()
             return resposta.result(timeout=20)
 
@@ -136,6 +138,65 @@ class TestFichaDoProduto(EncomendasDoCom):
         lida = self.ler("dono")["versao"]
         self.assertEqual(self.com_a_ficha_a_mudar(lambda: self.gravar(DO_DONO, versao=lida))[0], 409)
         self.assertEqual(self.textos(), {**APAGADA, "garantia": "1 ano"})
+
+    def decidir(self, decisao: str) -> None:
+        """A decisao de uma pessoa sobre o que o `DO_DONO` leva, na versao em vigor. E a ultima e vale."""
+        self.aprovar(DO_DONO)
+        if decisao == "bloqueada":
+            self.cursor.execute(
+                "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+                " versao_politica, origem, conteudo_sha256) SELECT tenant_id, sujeito_tipo, sujeito_ref, 'bloqueada', "
+                " regras, versao_politica, 'humano', conteudo_sha256 FROM platform.screening_decision "
+                " WHERE tenant_id = %s ORDER BY criado_at DESC, id DESC LIMIT 1", (self.tenant,))
+
+    def calada(self) -> bool:
+        self.cursor.execute("SELECT ficha_recusada_at IS NOT NULL FROM platform.offer_terms WHERE tenant_id = %s "
+                            "AND sku = %s", (self.tenant, SKU))
+        return self.cursor.fetchone()[0]
+
+    def por_corrigir_na_lista(self) -> bool:
+        codigo, resposta = self.chamar("list-offers", {}, actor="dono")
+        self.assertEqual(codigo, 200, resposta)
+        [oferta] = [o for o in resposta["valor"]["itens"] if o["sku"] == SKU]
+        return oferta.get("fichaPorCorrigir", False)
+
+    def test_uma_ficha_calada_nao_chega_ao_cliente_e_corrigir_volta_a_mostra_la(self) -> None:
+        """KAM-479, depois de a re-analise a marcar."""
+        self.assertEqual(self.gravar(DO_DONO)[0], 200)
+        self.assertFalse(self.por_corrigir_na_lista())
+        self.cursor.execute("UPDATE platform.offer_terms SET ficha_recusada_at = now() WHERE tenant_id = %s "
+                            "AND sku = %s", (self.tenant, SKU))
+        self.assertEqual(self.textos(), APAGADA)
+        dono = self.ler("dono")
+        self.assertEqual((dono["descricao"], dono["porCorrigir"]), (DO_DONO["descricao"], True))
+        self.assertTrue(self.por_corrigir_na_lista())
+        corrigida = {**DO_DONO, "descricao": None}
+        self.aprovar(corrigida)
+        self.assertEqual(self.gravar(corrigida)[0], 200)
+        self.assertEqual(self.textos(), corrigida)
+        self.assertFalse(self.por_corrigir_na_lista())
+
+    def test_gravar_outra_vez_o_texto_que_a_politica_recusa_cala_o(self) -> None:
+        """KAM-479: a decisao desta versao ja esta gravada, e a re-analise saltava a ficha."""
+        self.assertEqual(self.gravar(DO_DONO)[0], 200)
+        self.decidir("bloqueada")
+        codigo, resposta = self.gravar(DO_DONO)
+        self.assertEqual((codigo, resposta["valor"]["desfecho"]), (200, "recusada"), resposta)
+        self.assertTrue(self.calada())
+        self.assertEqual(self.textos(), APAGADA)
+        # E outro texto recusado nao cala o que esta aprovado.
+        self.decidir("permitida")
+        self.assertEqual(self.gravar(DO_DONO)[0], 200)
+        self.assertEqual(self.gravar({**DO_DONO, "descricao": "Traz vinho tinto."})[1]["valor"]["desfecho"], "recusada")
+        self.assertFalse(self.calada())
+
+    def test_a_re_analise_que_recusa_o_texto_a_meio_de_gravar_vale(self) -> None:
+        """KAM-479: o `screen` aprovou-o, e a recusa chegou antes de a gravacao trancar o produto."""
+        lida = self.ler("dono")["versao"]
+        codigo, resposta = self.com_a_ficha_a_mudar(
+            lambda: self.gravar(DO_DONO, versao=lida), "estado = estado", lambda: self.decidir("bloqueada"))
+        self.assertEqual((codigo, resposta["valor"]["desfecho"]), (200, "recusada"), resposta)
+        self.assertEqual(self.textos(), APAGADA)
 
     def test_o_cliente_so_le_a_de_um_publicado_e_uma_loja_nao_le_a_de_outra(self) -> None:
         self.assertEqual(self.gravar(DO_DONO)[0], 200)

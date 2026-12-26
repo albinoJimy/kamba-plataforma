@@ -48,6 +48,7 @@ SO_EM_STAGING = {
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",
+    "releitura": "espera pela tarefa de quinze em quinze minutos e pelo classificador real",
 }
 #: O sossego antes da limpeza: em `staging` cobre um consumidor atrasado; aqui a base deita-se fora.
 SOSSEGO_AQUI = 2

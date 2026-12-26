@@ -6,6 +6,8 @@
  *
  *     p_payload::text ~ '\+?244 ?9[0-9]{8}'   OR   p_payload::text ~ '"\+[0-9]{9,15}"'
  *
+ * O primeiro procura-se no texto sem o `2449` do último bloco dos UUID (`FIM_DE_UUID`, KAM-450).
+ *
  * Este módulo repete os dois padrões, **com a mesma semântica e pela mesma
  * ordem**, e serve dois sítios que o SQL não cobre:
  *
@@ -48,6 +50,16 @@ export const TELEFONE_AO = /\+?244 ?9[0-9]{8}/;
  */
 export const E164_ENTRE_ASPAS = /"\+[0-9]{9,15}"/;
 
+/**
+ * O último bloco de um UUID que se lê como um telefone: `2449` e oito algarismos.
+ *
+ * É a única excepção da guarda (KAM-450), e tira **só o `2449`**: o resto do UUID fica no
+ * texto, e um telefone ao lado, mesmo que comece no `244` em que o UUID acaba, continua a ser apanhado. Um UUID sem hífenes,
+ * cortado, ou colado a mais letras ou algarismos não tem esta forma, e recusa-se.
+ */
+export const FIM_DE_UUID =
+  /((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449([0-9]{8})(?![0-9A-Za-z])/g;
+
 /** Os dois padrões, pela ordem em que o `evt_emitir` os avalia. */
 export const PADROES_DE_TELEFONE = [TELEFONE_AO, E164_ENTRE_ASPAS] as const;
 
@@ -73,8 +85,9 @@ export class PadraoDeTelefoneError extends Error {
  * equivalente do `::text` do SQL. Devolve o padrão que disparou, ou `null`.
  */
 export function padraoDeTelefoneEm(texto: string): RegExp | null {
+  const lido = texto.replace(FIM_DE_UUID, "$1u$2");
   for (const padrao of PADROES_DE_TELEFONE) {
-    if (padrao.test(texto)) return padrao;
+    if (padrao.test(lido)) return padrao;
   }
   return null;
 }

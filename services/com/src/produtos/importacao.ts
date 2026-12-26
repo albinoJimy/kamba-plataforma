@@ -64,7 +64,15 @@ import {
 } from "./consultas.ts";
 import type { EstadoDaOferta } from "./contrato.ts";
 import { lerFolha, type LinhaDaFolha, type RecusaDaFolha, type RecusaDaLinha } from "./folha.ts";
-import { ajustarStock, codigoEmUso, gravarCodigoDeBarras, lerParaEscrita, publishProduct, upsertProductDraft } from "./produtos.ts";
+import {
+  ajustarStock,
+  codigoEmUso,
+  gravarCodigoDeBarras,
+  lerParaEscrita,
+  publishProduct,
+  repartidoPorPontos,
+  upsertProductDraft,
+} from "./produtos.ts";
 
 /** Porque se recusa uma linha ao aplicá-la. Lista fechada, ao lado das `RECUSAS_DA_LINHA`. */
 export const RECUSAS_AO_APLICAR = [
@@ -73,6 +81,7 @@ export const RECUSAS_AO_APLICAR = [
   "variacao_por_confirmar",
   "abaixo_do_reservado",
   "codigo_barras_de_outro_produto",
+  "stock_repartido",
   "mudou_entretanto",
   "recusada_pela_base",
 ] as const;
@@ -408,6 +417,9 @@ async function aplicarLinha(
   if (nome === undefined || preco === undefined) throw new LinhaRecusadaError("produto_novo_incompleto");
   if (linha.stock !== undefined && antes !== null && BigInt(linha.stock) < antes.stockReservada) {
     throw new LinhaRecusadaError("abaixo_do_reservado", Number(antes.stockReservada));
+  }
+  if (linha.stock !== undefined && antes !== null && antes.stockQuantidade !== BigInt(linha.stock)) {
+    if (await repartidoPorPontos(r, linha.sku)) throw new LinhaRecusadaError("stock_repartido");
   }
   if (!t.confirmarVariacao && antes !== null && variaDemais(antes.precoMinor, preco.minor)) {
     throw new LinhaRecusadaError("variacao_por_confirmar");

@@ -77,7 +77,9 @@ import {
   SQL_LER_OFERTA,
   SQL_LER_RESERVAS,
   SQL_LIBERTAR,
+  SQL_LIVRES_POR_PONTO,
   SQL_RESERVAR,
+  SQL_TRANCAR_PARA_LIBERTAR,
 } from "./consultas.ts";
 
 /** A tabela das reservas. **Qualificada pelo esquema**, e tem de ser.
@@ -166,6 +168,33 @@ function comoReserva(linha: Readonly<Record<string, unknown>>): Reserva {
   };
 }
 
+/** De onde sai uma parte da linha. Sem ponto, o artigo não está repartido. */
+interface Parte {
+  readonly pontoId: string | null;
+  readonly qty: number;
+}
+
+/**
+ * De que pontos de stock sai uma linha (KAM-391), ou `null` se não há de onde.
+ *
+ * Quem levanta leva tudo do ponto onde levanta. Numa entrega sai de um só ponto, se algum tiver
+ * tudo (o que tem mais); senão, de vários, dos que têm mais para os que têm menos.
+ */
+async function partesDaLinha(r: Reservas, orderId: string, sku: string, qty: number): Promise<readonly Parte[] | null> {
+  const pontos = await r.repo.noTenant(SQL_LIVRES_POR_PONTO, [sku, orderId]);
+  if (pontos.length === 0) return [{ pontoId: null, qty }];
+  const partes: Parte[] = [];
+  let falta = qty;
+  for (const ponto of pontos) {
+    const daqui = ponto["serve"] === true ? Math.min(falta, Number(ponto["livres"])) : 0;
+    if (daqui <= 0) continue;
+    partes.push({ pontoId: String(ponto["ponto_id"]), qty: daqui });
+    falta -= daqui;
+    if (falta === 0) return partes;
+  }
+  return null;
+}
+
 /** As reservas de uma encomenda, pela ordem das linhas. */
 export async function lerReservas(
   r: Reservas,
@@ -232,28 +261,33 @@ export async function reserveStock(
       if (oferta.length === 0) return recusar("NOT_FOUND");
       return recusar("OUT_OF_STOCK");
     }
-    const inseridas = await r.repo.inserirNoTenant({
-      tabela: TABELA_DAS_RESERVAS,
-      valores: {
-        order_id: pedido.orderId,
-        line_no: linha.lineNo,
-        sku: linha.sku,
-        qty: linha.qty,
-        expira_at: expiraAt.toISOString(),
-      },
-      sufixo:
-        "RETURNING id, order_id, line_no, sku, qty, estado, motivo, " +
-        "expira_at, confirmada_at, version",
-    });
-    const criada = inseridas[0];
-    if (criada === undefined) {
-      // O `INSERT` não devolveu linha: só sobra o `UNIQUE (tenant_id,
-      // order_id, line_no)` ter recusado, isto é, esta linha já estar
-      // reservada. É um pedido inválido e não falta de stock — e o `rollback`
-      // de quem chama devolve o que esta chamada já moveu.
-      return recusar("VALIDATION_ERROR");
+    // O total chega; falta saber de que ponto sai. Sem ele, quem chama desfaz o que se moveu.
+    const partes = await partesDaLinha(r, pedido.orderId, linha.sku, linha.qty);
+    if (partes === null) return recusar("OUT_OF_STOCK");
+    for (const [parte, { pontoId, qty }] of partes.entries()) {
+      const inseridas = await r.repo.inserirNoTenant({
+        tabela: TABELA_DAS_RESERVAS,
+        valores: {
+          order_id: pedido.orderId,
+          line_no: linha.lineNo,
+          sku: linha.sku,
+          qty,
+          expira_at: expiraAt.toISOString(),
+          ...(pontoId === null ? {} : { ponto_id: pontoId, parte }),
+        },
+        sufixo:
+          "RETURNING id, order_id, line_no, sku, qty, estado, motivo, " +
+          "expira_at, confirmada_at, version",
+      });
+      const criada = inseridas[0];
+      if (criada === undefined) {
+        // O `INSERT` não devolveu linha: só sobra o `stock_reservations_linha_viva_uq` ter
+        // recusado, isto é, esta linha já estar reservada. É um pedido inválido e não falta de
+        // stock — e o `rollback` de quem chama devolve o que esta chamada já moveu.
+        return recusar("VALIDATION_ERROR");
+      }
+      criadas.push(comoReserva(criada));
     }
-    criadas.push(comoReserva(criada));
     const disponivel = movidas[0] === undefined ? null : baixou(movidas[0], linha.qty);
     if (disponivel !== null) await r.aoBaixar?.(linha.sku, disponivel);
   }
@@ -338,6 +372,7 @@ export async function releaseReservation(
   motivo: MotivoDeLibertacao,
 ): Promise<ResultadoFinal<readonly Reserva[]>> {
   if (!UUID_CANONICO.test(orderId)) return recusar("VALIDATION_ERROR");
+  await r.repo.noTenant(SQL_TRANCAR_PARA_LIBERTAR, [orderId]);
   const libertadas = await r.repo.noTenant(SQL_LIBERTAR, [orderId, motivo]);
   for (const linha of libertadas) {
     const devolvidas = await r.repo.noTenant(SQL_DEVOLVER_STOCK, [

@@ -35,7 +35,7 @@ from alembic import op
 
 revision = "0149"
 # O lote que a junta encadeia-a na ultima da `main`.
-down_revision = "0143"
+down_revision = "0148"
 branch_labels = None
 depends_on = None
 # So acrescenta uma coluna opcional: a versao anterior da aplicacao nao a conhece.

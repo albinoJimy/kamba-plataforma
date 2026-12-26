@@ -5782,7 +5782,7 @@ Testes: contrato contra os duplos, e a chave emitida, gravada, lida e usada cont
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-274, KAM-030, KAM-272, KAM-273 |
-| Bloqueia | KAM-276, KAM-281 |
+| Bloqueia | KAM-276, KAM-281, KAM-499 |
 | Responsável sugerido | Equipa do AGR (com Plataforma/SRE) |
 | Documentos de referência | `../llm/aliases.yaml`, `../llm/litellm.config.yaml`, `../llm/precos.yaml`, `../tools/llm_config/`, `../services/agr/src/kamba_agr/llm/cofre_das_chaves.py`, o bloco do KAM-040, o bloco do KAM-250 |
 

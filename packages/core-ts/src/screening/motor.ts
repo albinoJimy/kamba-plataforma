@@ -24,11 +24,13 @@ import {
   tecto,
   type VeredictoDoClassificador,
 } from "./classificador.ts";
-import { avaliarRegras, LIMIAR_DE_CONFIANCA, maxRestricao, type PoliticaCompilada } from "./regras.ts";
+import { avaliarRegras, type DecisaoDasRegras, LIMIAR_DE_CONFIANCA, maxRestricao, type PoliticaCompilada } from "./regras.ts";
 import type { Decisao, EntradaDoScreen, Origem, ResultadoDoScreen, SujeitoTipo } from "./tipos.ts";
 
 /** A regra que diz que o classificador falhou e a decisão ficou `condicional`. */
 export const REGRA_CLASSIFICADOR_INDISPONIVEL = "classificador_indisponivel";
+/** O classificador responde a outros textos, e nunca a este (KAM-499): decide-se sem ele, e não se pergunta mais. */
+export const REGRA_CLASSIFICADOR_DESISTIU = "classificador_desistiu";
 /** A regra de uma entrada maior do que o pedido ao classificador. */
 export const REGRA_CLASSIFICADOR_PARCIAL = "classificador_parcial";
 /** A regra que diz que o classificador subiu a decisão das regras. */
@@ -90,6 +92,11 @@ export function conteudoSha256(entrada: EntradaDoScreen): Uint8Array {
   return new Uint8Array(createHash("sha256").update(canonico, "utf8").digest());
 }
 
+/** Só se pergunta ao classificador o que as regras deixaram passar e cabe inteiro no pedido. */
+export function precisaDoClassificador(regras: Pick<DecisaoDasRegras, "decisao" | "confianca">, entrada: EntradaDoScreen): boolean {
+  return regras.decisao === "permitida" && regras.confianca < LIMIAR_DE_CONFIANCA && cabeNoPedido(entrada);
+}
+
 async function consultar(
   classificador: ClassificadorDeCategorias | null,
   entrada: EntradaDoScreen,
@@ -122,14 +129,15 @@ export async function screen(
   let confianca = regras.confianca;
   let origem: Origem = "regra";
 
-  if (decisao === "permitida" && confianca < LIMIAR_DE_CONFIANCA && !cabeNoPedido(entrada)) {
+  const consulta = precisaDoClassificador(regras, entrada);
+  if (!consulta && decisao === "permitida" && confianca < LIMIAR_DE_CONFIANCA) {
     // O classificador só vê o que cabe no pedido (achado F09): um décimo
     // primeiro texto ou uma descrição maior do que o tecto não foram lidos por
     // ninguém além das regras, e o que ninguém leu não se aprova.
     decisao = "condicional";
     lista = [...lista, REGRA_CLASSIFICADOR_PARCIAL];
     confianca = 0;
-  } else if (decisao === "permitida" && confianca < LIMIAR_DE_CONFIANCA) {
+  } else if (consulta) {
     const veredicto = await consultar(dependencias.classificador, entrada, sujeito.tenantId);
     if (veredicto === null) {
       decisao = "condicional";

@@ -29,9 +29,15 @@
 
 import { validarPayload } from "../eventos/contratos.ts";
 import { assertPublishable, NaoPublicavelError } from "./motor.ts";
-import type { ProdutoPublicado, RetiradaDoCatalogo } from "./reanalise.ts";
+import type { ProdutoPublicado, RetiradaDoCatalogo, VisibilidadeDaFicha } from "./reanalise.ts";
 import type { PoliticaCompilada } from "./regras.ts";
-import { LeitorSql, SQL_CATEGORIA_DO_TENANT, type ClienteSql } from "./sql.ts";
+import {
+  LeitorSql,
+  SQL_CATEGORIA_DO_TENANT,
+  textosDaFicha,
+  type ClienteSql,
+  type FichaGuardada,
+} from "./sql.ts";
 import type { EntradaDoScreen } from "./tipos.ts";
 
 /**
@@ -87,7 +93,17 @@ export async function despublicar(cliente: ClienteSql, tenantId: string, sku: st
   if (saiu.rows.length !== 1) {
     throw new Error("a saida de publicado tocou mais do que uma oferta");
   }
-  const payload = { sku, estado: "rascunho" };
+  await emitirAlterado(cliente, tenantId, sku, "rascunho");
+  return true;
+}
+
+async function emitirAlterado(
+  cliente: ClienteSql,
+  tenantId: string,
+  sku: string,
+  estado: "rascunho" | "publicado",
+): Promise<void> {
+  const payload = { sku, estado };
   validarPayload(TIPO_PRODUTO_ALTERADO, VERSAO_PRODUTO_ALTERADO, payload);
   const { rows } = await cliente.query<{ event_id: unknown }>(SQL_EMITIR_PRODUTO_ALTERADO, [
     TIPO_PRODUTO_ALTERADO,
@@ -102,10 +118,9 @@ export async function despublicar(cliente: ClienteSql, tenantId: string, sku: st
   if (typeof rows[0]?.event_id !== "string") {
     throw new Error(
       "platform.evt_emitir nao devolveu um event_id para o catalog.product_changed: " +
-        "a oferta saiu de publicado e o indice nao saberia",
+        "a oferta mudou e o indice nao saberia",
     );
   }
-  return true;
 }
 
 /**
@@ -140,27 +155,104 @@ export class RetiradaSql implements RetiradaDoCatalogo {
     const oferta = await this.#cliente.query(SQL_PUBLICADO_SOB_TRANCA, [produto.tenantId, produto.sku]);
     const nome = oferta.rows[0]?.["nome"];
     if (typeof nome !== "string") return false;
-    const { rows } = await this.#cliente.query(SQL_CATEGORIA_DO_TENANT, [produto.tenantId]);
-    const categoria = rows[0]?.["sujeito_ref"];
-    const publicada: EntradaDoScreen = {
-      categoria_declarada: typeof categoria === "string" ? categoria : "",
-      textos: [nome],
-    };
-    try {
-      await assertPublishable(
-        { tenantId: produto.tenantId, ref: produto.sku, entrada: publicada },
-        { politica, leitor: new LeitorSql(this.#cliente) },
-      );
-      return false;
-    } catch (excepcao) {
-      if (!(excepcao instanceof NaoPublicavelError)) throw excepcao;
-      if (excepcao.motivo !== "bloqueada") return false;
-    }
+    if ((await motivo(this.#cliente, produto.tenantId, produto.sku, [nome], politica)) !== "bloqueada") return false;
     if (!(await despublicar(this.#cliente, produto.tenantId, produto.sku))) {
       // A linha está trancada desde o início: não sair é um defeito, e lançar
       // desfaz a decisão e a violação com ela.
       throw new Error("a oferta trancada nao saiu de publicado");
     }
     return true;
+  }
+}
+
+/** O motivo do `assertPublishable` sobre estes textos, com a categoria do tenant de agora, ou `null`. */
+async function motivo(
+  cliente: ClienteSql,
+  tenantId: string,
+  sku: string,
+  textos: readonly string[],
+  politica: PoliticaCompilada,
+): Promise<NaoPublicavelError["motivo"] | null> {
+  const { rows } = await cliente.query(SQL_CATEGORIA_DO_TENANT, [tenantId]);
+  const categoria = rows[0]?.["sujeito_ref"];
+  const entrada: EntradaDoScreen = { categoria_declarada: typeof categoria === "string" ? categoria : "", textos };
+  try {
+    await assertPublishable({ tenantId, ref: sku, entrada }, { politica, leitor: new LeitorSql(cliente) });
+    return null;
+  } catch (excepcao) {
+    if (excepcao instanceof NaoPublicavelError) return excepcao.motivo;
+    throw excepcao;
+  }
+}
+
+/** Se as decisões desta versão recusam estes textos; `null` se não há nenhuma. */
+export async function fichaRecusada(
+  cliente: ClienteSql,
+  tenantId: string,
+  sku: string,
+  textos: readonly string[],
+  politica: PoliticaCompilada,
+): Promise<boolean | null> {
+  const porque = await motivo(cliente, tenantId, sku, textos, politica);
+  return porque === "sem_decisao" ? null : porque !== null;
+}
+
+/** A ficha de agora, com a linha trancada. A tranca é a das escritas da ficha. */
+export const SQL_FICHA_SOB_TRANCA = `
+SELECT nome, estado, descricao, caracteristicas, garantia, ficha_recusada_at IS NOT NULL AS recusada
+FROM platform.offer_terms
+WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL AND estado <> 'arquivado'
+FOR UPDATE`;
+
+/** `$3`: calar, ou voltar a mostrar. */
+export const SQL_CALAR_FICHA = `
+UPDATE platform.offer_terms
+   SET ficha_recusada_at = CASE WHEN $3::boolean THEN clock_timestamp() END,
+       atualizado_at = clock_timestamp()
+ WHERE tenant_id = $1 AND sku = $2`;
+
+/**
+ * Põe a ficha **de agora** de acordo com as decisões sobre ela (KAM-479): cala-a
+ * se não for publicável, volta a mostrá-la se for.
+ *
+ * ```text
+ * sem ficha, ou sem decisao sobre este texto   nada (o dono corrigiu-a a meio: vale a dele)
+ * ja esta como a decisao diz                    nada
+ * mudou                                         escreve, e o indice sabe, se estiver publicado
+ * ```
+ *
+ * Corre na transacção de quem gravou a decisão. A oferta tranca-se antes do
+ * `evt_emitir`, pela ordem dos outros caminhos.
+ */
+export async function acertarFicha(
+  cliente: ClienteSql,
+  tenantId: string,
+  sku: string,
+  politica: PoliticaCompilada,
+): Promise<void> {
+  const { rows } = await cliente.query<FichaGuardada & { estado: string; recusada: boolean }>(SQL_FICHA_SOB_TRANCA, [
+    tenantId,
+    sku,
+  ]);
+  const ficha = rows[0];
+  if (ficha === undefined) return;
+  const textos = textosDaFicha(ficha);
+  if (textos.length === 1) return;
+  const recusada = await fichaRecusada(cliente, tenantId, sku, textos, politica);
+  if (recusada === null || recusada === ficha.recusada) return;
+  await cliente.query(SQL_CALAR_FICHA, [tenantId, sku, recusada]);
+  if (ficha.estado === "publicado") await emitirAlterado(cliente, tenantId, sku, "publicado");
+}
+
+/** A `VisibilidadeDaFicha` de produção, sobre o cliente da transacção do produto. */
+export class FichaSql implements VisibilidadeDaFicha {
+  readonly #cliente: ClienteSql;
+
+  constructor(cliente: ClienteSql) {
+    this.#cliente = cliente;
+  }
+
+  async acertar(produto: ProdutoPublicado, politica: PoliticaCompilada): Promise<void> {
+    await acertarFicha(this.#cliente, produto.tenantId, produto.sku, politica);
   }
 }

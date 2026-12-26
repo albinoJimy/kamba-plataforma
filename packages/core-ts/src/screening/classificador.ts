@@ -165,6 +165,22 @@ export class VeredictoInvalidoError extends Error {
   }
 }
 
+/** O classificador lê outros textos e, tantas vezes quantas o limite, não leu este (KAM-499). */
+export class ConteudoIlegivelError extends Error {
+  constructor() {
+    super("o classificador responde, e nunca leu este conteudo");
+    this.name = "ConteudoIlegivelError";
+  }
+}
+
+/** O AGR não deixa enviar dados desta loja a nenhum fornecedor: é dela, e não do classificador (KAM-499). */
+export class DestinoNegadoError extends Error {
+  constructor() {
+    super("a loja nao tem destino autorizado para o classificador");
+    this.name = "DestinoNegadoError";
+  }
+}
+
 /** Lê a saída estruturada. Exactamente `{decisao, confianca}`, nada mais. */
 export function lerVeredicto(valor: unknown): VeredictoDoClassificador {
   if (typeof valor !== "object" || valor === null || Array.isArray(valor)) {
@@ -257,7 +273,11 @@ export function classificadorPeloAgr(opcoes: OpcoesDoAgr): ClassificadorDeCatego
         }),
         signal: AbortSignal.timeout(prazo),
       });
-      if (!resposta.ok) throw new VeredictoInvalidoError(`HTTP ${resposta.status}`);
+      if (!resposta.ok) {
+        const erro = (await resposta.json().catch(() => null)) as { outcome?: unknown } | null;
+        if (erro?.outcome === "destino_negado") throw new DestinoNegadoError();
+        throw new VeredictoInvalidoError(`HTTP ${resposta.status}`);
+      }
       const corpo = (await resposta.json()) as { outcome?: unknown; conteudo?: unknown };
       if (corpo.outcome !== "classificado" || typeof corpo.conteudo !== "string") {
         throw new VeredictoInvalidoError("sem conteudo");

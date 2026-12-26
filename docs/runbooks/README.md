@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.21 |
+| Versão | 1.22 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -46,7 +46,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`churn.md`](churn.md) (KAM-117). O KAM-353 acrescentou um, que alertas reais apontam:
 [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md), e o KAM-429 o
 [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md), com alertas desde o KAM-465, o KAM-433 o
-[`pagamento-retido.md`](pagamento-retido.md), e o KAM-494 o [`base-sem-ligacoes.md`](base-sem-ligacoes.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`pagamento-retido.md`](pagamento-retido.md), o KAM-494 o [`base-sem-ligacoes.md`](base-sem-ligacoes.md), e o KAM-499 o
+[`releitura-dos-conteudos.md`](releitura-dos-conteudos.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -205,6 +206,10 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `confirmacoes_suspensas_por_decidir` | P2 | `pagamento-retido.md` | sim | KAM-495. Não é do §9.2; a severidade e o dia são *proposta* |
 | `confirmacoes_suspensas_por_ler` | P2 | `pagamento-retido.md` | sim | KAM-495. Não é do §9.2; os 15 min são *proposta* |
 | `base_quase_sem_ligacoes` | P2 | `base-sem-ligacoes.md` | sim | KAM-494. Não é do §9.2; os 80 % e os cinco minutos são *proposta* |
+| `conteudos_por_ler` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; as 12 h e a meia hora são *proposta* |
+| `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
+| `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
+| `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
 
 ### 5.2 Lista A — alertas sem runbook
 
@@ -322,3 +327,4 @@ procedimento.
 | 1.19 | Dezembro 2026 | **KAM-488**: a regra `mensagem_ao_cliente_perdida`, no [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md). | Equipa KAMBÁ (redigido por agente) |
 | 1.20 | Dezembro 2026 | **KAM-494**: a regra `base_quase_sem_ligacoes`, com o [`base-sem-ligacoes.md`](base-sem-ligacoes.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.21 | Dezembro 2026 | **KAM-495**: as duas regras das confirmações suspensas, no [`pagamento-retido.md`](pagamento-retido.md). | Equipa KAMBÁ (redigido por agente) |
+| 1.22 | Dezembro 2026 | **KAM-499**: as quatro regras da releitura dos conteúdos, com o [`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

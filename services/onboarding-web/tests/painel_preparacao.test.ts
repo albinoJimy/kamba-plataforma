@@ -154,6 +154,16 @@ test("a falta diz se o cliente já decidiu, e a diferença por devolver fica à 
   assert.doesNotMatch(devolver, /Pagamento:|Falta um artigo|<h2>Prontas/);
 });
 
+test("KAM-391: com o stock por pontos, a linha diz de onde se tira, uma vez por artigo", async () => {
+  const saiDe = [
+    { ponto: "Armazém <1>", sku: "vestido-m", qty: 2 },
+    { ponto: "Loja Maianga", sku: "vestido-m", qty: 1 },
+  ];
+  const pagina = await paginaCom([em("em_preparacao", { saiDe })]);
+  assert.deepEqual(pagina.match(/Tirar de: [^<]*/g), ["Tirar de: Armazém &lt;1&gt; (2), Loja Maianga (1)"]);
+  assert.doesNotMatch(await paginaCom([em("em_preparacao")]), /Tirar de/);
+});
+
 test("o que o cliente não leva, o que parou e o que já se devolveu dizem-se", async () => {
   const sem = await paginaCom([em("em_preparacao", { semEle: [{ sku: "cinto", nome: "Cinto", qty: 1 }] })]);
   assert.match(sem, /Segue sem: 1 × Cinto\./);

@@ -93,8 +93,11 @@ EVENTOS_DO_TENANT: Final = (
 TIPOS: Final = (PRODUTO_ALTERADO, *EVENTOS_DO_TENANT)
 
 #: A ficha le-se da `offer_terms`, com a RLS de quem le: a vista e o contrato do preco e do stock.
+#: A que uma politica nova recusou (KAM-479) nao entra: o cliente nao a le, e nao se acha por ela.
 _LER_OFERTA: Final = """
-  SELECT v.product_ref, v.nome, v.publicado, o.categoria, o.descricao, o.caracteristicas
+  SELECT v.product_ref, v.nome, v.publicado, o.categoria,
+         CASE WHEN o.ficha_recusada_at IS NULL THEN o.descricao END AS descricao,
+         CASE WHEN o.ficha_recusada_at IS NULL THEN o.caracteristicas END AS caracteristicas
     FROM platform.v_oferta_viva v
     JOIN platform.offer_terms o ON o.tenant_id = v.tenant_id AND o.sku = v.sku
    WHERE v.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
