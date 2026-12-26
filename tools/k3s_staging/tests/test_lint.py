@@ -407,10 +407,10 @@ class TestSaidas(unittest.TestCase):
             (lambda d: d.update(por_omissao="abrir"), "a lista de saidas nao nega por omissao"),
             (lambda d: d["destinos"].append(destino), "exemplo.ao: aberto, e nenhum servico o declara"),
             (lambda d: d["sem_destino"].append({"fqdn": "a.ao", "razao": "x" * 30}), "a.ao: fechado, e nenhum servico o declara"),
-            (lambda d: d["destinos"].pop(), "smsapi.sudomakes.com: declarado, sem destino e sem razao"),
+            (lambda d: d["destinos"].pop(), "lookaside.fbsbx.com: declarado, sem destino e sem razao"),
             (lambda d: d["sem_destino"].pop(), "generativelanguage.googleapis.com: declarado, sem destino e sem razao"),
             (lambda d: d["destinos"].append(destino | {"fqdn": "api.openai.com"}), "api.openai.com: aberto e fechado ao mesmo tempo"),
-            (lambda d: d["sem_destino"][0].update(razao=""), "lookaside.fbsbx.com: sem razao"),
+            (lambda d: d["sem_destino"][0].update(razao=""), "api.openai.com: sem razao"),
             (lambda d: d["destinos"][0].update(porta=80), "graph.facebook.com: so a 443, e por https"),
             (lambda d: d["destinos"][0].update(fqdn="*"), "*: nao e um nome"),
             (lambda d: d["destinos"][0].update(fqdn="192.0.2.1"), "192.0.2.1: nao e um nome"),
@@ -419,6 +419,14 @@ class TestSaidas(unittest.TestCase):
         for mudar, achado in casos:
             with self.subTest(achado):
                 self.assertIn(achado, self.saidas(mudar))
+
+    def test_a_flag_da_imagem_pede_a_saida_da_media(self):
+        """KAM-384: a flag ligada com a saida fechada passou as medicoes e falhou no primeiro telefone."""
+        flags = ("KAMBA_IMAGEM_DO_CLIENTE: ligada", "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada")
+        compose = (RAIZ / "infra/compose/docker-compose.staging.yml").read_text(encoding="utf-8")
+        if any(f in compose for f in flags):
+            abertos = {d["fqdn"] for d in load_file(RAIZ / gerar.SAIDAS)["destinos"]}
+            self.assertIn("lookaside.fbsbx.com", abertos)
 
     def test_o_envoy_abre_so_a_lista_deste_ambiente(self):
         texto = (RAIZ / gerar.ENVOY).read_text(encoding="utf-8")
@@ -430,6 +438,7 @@ class TestSaidas(unittest.TestCase):
                 "api.doppler.com", "api.doppler.com:443",
                 "api.sandbox.proxypay.co.ao", "api.sandbox.proxypay.co.ao:443",
                 "graph.facebook.com", "graph.facebook.com:443",
+                "lookaside.fbsbx.com", "lookaside.fbsbx.com:443",
                 "smsapi.sudomakes.com", "smsapi.sudomakes.com:443",
             ],
         )

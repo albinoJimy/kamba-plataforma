@@ -34,9 +34,12 @@ destinos:
     protocolo: https
     razao: O fornecedor de SMS contratado pelo fundador a 2026-12-25 (KAM-483), pelo onboarding-web e pelo onboarding-lote, só para os números da lista autorizada.
     ticket: KAM-483
-sem_destino:
   - fqdn: lookaside.fbsbx.com
-    razao: A media da Meta só entra se entrarem fotos, e a linha (i) do ADR-L013 deixou-as fora da primeira onda.
+    porta: 443
+    protocolo: https
+    razao: De onde a Meta serve as imagens e os PDF dos clientes, só pelo worker-canal-entrada (KAM-384 e KAM-402). As fotografias do catálogo continuam fora, pela linha (i) do ADR-L013.
+    ticket: KAM-384
+sem_destino:
   - fqdn: api.openai.com
     razao: Um só fornecedor de LLM nesta onda, e o fundador escolheu a Anthropic a 2026-12-02 (KAM-275).
   - fqdn: generativelanguage.googleapis.com

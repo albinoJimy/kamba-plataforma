@@ -50,6 +50,8 @@ static_resources:
                         - "api.sandbox.proxypay.co.ao:443"
                         - "graph.facebook.com"
                         - "graph.facebook.com:443"
+                        - "lookaside.fbsbx.com"
+                        - "lookaside.fbsbx.com:443"
                         - "smsapi.sudomakes.com"
                         - "smsapi.sudomakes.com:443"
                       routes:
@@ -94,6 +96,8 @@ static_resources:
                             port_value: 443
                           - address: graph.facebook.com
                             port_value: 443
+                          - address: lookaside.fbsbx.com
+                            port_value: 443
                           - address: smsapi.sudomakes.com
                             port_value: 443
                   - name: envoy.filters.http.router
@@ -119,6 +123,8 @@ static_resources:
               - address: api.sandbox.proxypay.co.ao
                 port_value: 443
               - address: graph.facebook.com
+                port_value: 443
+              - address: lookaside.fbsbx.com
                 port_value: 443
               - address: smsapi.sudomakes.com
                 port_value: 443
