@@ -1470,6 +1470,8 @@ pergunta, diz-se. Só com a entrega completa sai o resumo com o «Confirmar»; o
 - **O modelo nunca vê a morada, nem ela fica na conversa gravada.** O `turno.py` tira-a da janela antes de o grafo gravar a entrada, com
   o `separar_a_morada`, e deixa `[MORADA]`. O texto vive só nesse turno (`MORADAS_POR_GUARDAR`). O destino escrito («Viana») tem o
   mesmo tratamento, e não se guarda. Se afinal era outra conversa, o `guard_in` repõe o texto na janela.
+- **A pergunta da rua sai em texto, e o botão da localização numa segunda mensagem (KAM-505).** O WhatsApp do computador não mostra o
+  pedido de localização, e basta a rua escrita. Uma frase que só diz que a mensagem não se vê repete a pergunta (`_DO_ECRA`).
 - **O pin completa a morada e não decide a zona.** Quem o guarda é a entrada do canal; o turno só pergunta ao COM se já lá está. Um pin
   antes da zona não se guarda, e diz-se.
 - **Cada mensagem lê-se por si** (`vendedor/leitura_da_entrega.py`), e não o lote inteiro. Uma pergunta, «cancelar», «ver carrinho» ou
