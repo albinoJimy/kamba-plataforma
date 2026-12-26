@@ -192,9 +192,9 @@ class TestEscolha(unittest.TestCase):
 def fatia_vazia() -> str:
     """Uma fatia que **nao pode** ter mutacoes, derivada do inventario.
 
-    `--fatia n/n` com `n` acima do numero de mutacoes: a reparticao e alternada,
-    pelo que a ultima de `n` fatias leva os indices `n-1`, `2n-1`, … e com
-    `n > len(MUTACOES)` nao leva nenhum.
+    `--fatia n/n` com `n` acima do numero de mutacoes: ha mais fatias do que
+    trabalho, e a reparticao enche primeiro as da frente, pelo que a ultima fica
+    sem nenhuma.
 
     **Era o literal `999/999`, e deixou de ser verdade.** O KAM-060 levou a lista
     a **1005** mutacoes, pelo que a fatia 999 de 999 passou a ter trabalho e o
@@ -210,6 +210,21 @@ def fatia_vazia() -> str:
     literal, longe da coisa que o decide.
     """
     return f"{len(mutacoes.MUTACOES) + 1}/{len(mutacoes.MUTACOES) + 1}"
+
+
+class TestUltimaRevisao(unittest.TestCase):
+    """Uma mutacao numa revisao que outra ja substituiu nao muda nada, e sobrevive."""
+
+    def test_da_a_ultima_que_traz_a_marca(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            versoes = Path(tmp) / "db" / "migrations" / "versions"
+            versoes.mkdir(parents=True)
+            for nome, texto in (("0009_a.py", "MARCA"), ("0010_b.py", "MARCA"), ("0011_c.py", "outra")):
+                (versoes / nome).write_text(texto, encoding="utf-8")
+            with unittest.mock.patch.object(mutacoes, "RAIZ", Path(tmp)):
+                self.assertEqual(mutacoes._ultima_revisao_com("MARCA"), "db/migrations/versions/0010_b.py")
+                # Nenhuma: um caminho que nao existe, que o `--aplicaveis` acusa.
+                self.assertFalse((Path(tmp) / mutacoes._ultima_revisao_com("NENHUMA")).exists())
 
 
 class TestFatiar(unittest.TestCase):
@@ -232,16 +247,26 @@ class TestFatiar(unittest.TestCase):
                     [id(m) for m in sorted(todas, key=id)],
                 )
 
-    def test_as_fatias_ficam_equilibradas(self) -> None:
-        """Alternadamente, e nao em blocos: nenhuma fatia leva o dobro de outra."""
-        todas = mutacoes.escolhidas("")
-        tamanhos = [len(mutacoes.fatiar(todas, f"{i}/16")) for i in range(1, 17)]
-        self.assertLessEqual(max(tamanhos) - min(tamanhos), 1)
+    def test_as_fatias_acabam_perto_umas_das_outras_e_longe_do_tecto(self) -> None:
+        """Pelo tempo que se espera, e nao pelo numero: uma mutacao da entrada custa vinte das da saida."""
+        _, segundos = mutacoes.repartir(mutacoes.escolhidas(""), 16)
+        self.assertLessEqual(max(segundos) - min(segundos), 300)
+        # O tecto do `mutacoes.yaml` sao 150 min. Acima disto, medir outra vez ou abrir mais fatias.
+        self.assertLessEqual(max(segundos) / 60, 125)
 
-    def test_fatias_de_tickets_diferentes_na_mesma_fatia(self) -> None:
-        """Em blocos, uma fatia levaria todas as mutacoes caras de um ticket."""
-        primeira = mutacoes.fatiar(mutacoes.escolhidas(""), "1/6")
-        self.assertGreater(len({m[1] for m in primeira}), 1)
+    def test_a_linha_de_base_cara_nao_corre_em_todas(self) -> None:
+        """A noite de 2026-12-26 pagou-a dezasseis vezes, a dezassete minutos cada."""
+        fatias, _ = mutacoes.repartir(mutacoes.escolhidas(""), 16)
+        com_a_entrada = [f for f in fatias if any(mutacoes._suite(m) == "tests_entrada" for m in f)]
+        self.assertLessEqual(len(com_a_entrada), 8)
+
+    def test_a_reparticao_e_sempre_a_mesma(self) -> None:
+        """Cada fatia calcula-a na sua maquina: se divergissem, perdiam-se mutacoes."""
+        todas = mutacoes.escolhidas("")
+        self.assertEqual(mutacoes.repartir(todas, 16), mutacoes.repartir(list(todas), 16))
+
+    def test_as_suites_com_custo_existem(self) -> None:
+        self.assertLessEqual(set(mutacoes.CUSTOS), {mutacoes._suite(m) for m in mutacoes.MUTACOES})
 
     def test_uma_fatia_malformada_e_recusada(self) -> None:
         todas = mutacoes.escolhidas("")

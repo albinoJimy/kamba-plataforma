@@ -19,6 +19,7 @@
 import type { Hono } from "hono";
 
 import type { Encomenda, Resposta } from "./comercio.ts";
+import { parteDosComprovativos } from "./comprovativos.ts";
 import type { Guardada } from "./idempotencia.ts";
 import type { MotivoDeErro } from "./metricas.ts";
 import { CONFIRMACOES_PARADAS, escapar, moldura, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
@@ -148,6 +149,8 @@ const TEXTOS_DA_REJEICAO: Readonly<Record<string, string>> = {
   cliente_nao_confirma: SEM_CONFIRMADOR,
   mesmo_confirmador: OUTRO_CONFIRMADOR,
   sem_segunda_aprovacao: OUTRO_CONFIRMADOR,
+  dono_em_espera:
+    "O pagamento não foi confirmado, e nada mudou na encomenda. Por segurança, depois de mudar o número do dono a loja espera um dia antes de confirmar pagamentos.",
   confirmacoes_suspensas: `O pagamento não foi confirmado, e nada mudou na encomenda. ${CONFIRMACOES_PARADAS}`,
 };
 
@@ -213,11 +216,13 @@ export const GUIAO_DO_PAGAMENTO = [
   "});",
 ].join("\n");
 
-export function paginaDoPagamento(n: string, e: Encomenda): string {
+/** `comprovativos` é a parte do KAM-402, já em HTML. */
+export function paginaDoPagamento(n: string, e: Encomenda, comprovativos = ""): string {
   return moldura(
     n,
     "Confirmar o pagamento",
     `<p>Encomenda <a href="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}">${escapar(e.numeroPublico)}</a></p>
+${comprovativos}
 <form class="pagamento cartao"><p>Veja primeiro na sua app do banco se o dinheiro entrou. Um comprovativo enviado pelo cliente não é prova. Se recebeu em dinheiro, conte-o.</p>
 <label>Valor que recebeu, em kwanzas <input name="valor" inputmode="decimal" autocomplete="off" maxlength="40" required></label>
 <button type="submit">Confirmar</button><div class="saida" role="status"></div></form>
@@ -261,7 +266,15 @@ export function rotasDoPagamento(app: Hono, contexto: ContextoDoPainel): void {
       opcoes.pagamento !== undefined && FORMA_DO_UUID.test(id)
         ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
         : NAO_EXISTE;
-    if (r.tipo === "ok") return html(paginaDoPagamento(n, r.valor), 200, n, sessao.renovar);
+    if (r.tipo === "ok") {
+      // Sem se lerem, a página serve na mesma: não são prova, e o valor é que conta.
+      const lidos = await opcoes.comprovativos?.daEncomenda(sessao.s.tenantId, id).catch((erro: unknown) => {
+        log?.warn({ outcome: "painel_comprovativos_por_ler", error_code: erro instanceof Error ? erro.name : "desconhecido" });
+        return null;
+      });
+      const parte = lidos === undefined ? "" : parteDosComprovativos(id, lidos);
+      return html(paginaDoPagamento(n, r.valor, parte), 200, n, sessao.renovar);
+    }
     const indisponivel = r.tipo === "erro" && r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR";
     falhou("pagamento", indisponivel ? "indisponivel" : "nao_encontrado");
     return html(indisponivel ? paginaIndisponivel(n) : paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);

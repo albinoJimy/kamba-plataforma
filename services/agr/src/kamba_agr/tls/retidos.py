@@ -1,6 +1,6 @@
 """O que a KAMBA decidiu de um pagamento retido, dito ao dono (KAM-433).
 
-Um limite da loja reteve a confirmacao, e a operacao libertou-a ou recusou-a pela `db/retidos.py`
+Um limite da loja reteve a confirmacao, e a operacao libertou-a ou recusou-a pelo acesso de excepcao
 (`platform.retido_decidir`, `0129`), que grava a fase com o `canal_msg_id` a comecar por `retido:`.
 Ninguem lhe escreve nessa altura: a decisao e da base, e nao ha *template* ao dono fora da janela
 (KAM-118, KAM-368). Sai quando ele escreve a loja, e so se entretanto nada mudou na cobranca.
@@ -43,7 +43,7 @@ SQL_DECIDIDOS: Final = (
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     "WHERE m.tenant_id = %s AND m.criado_at > %s AND m.canal_msg_id LIKE 'retido:%%' "
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations s WHERE s.tenant_id = m.tenant_id "
-    "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at) "
+    "AND s.charge_id = m.charge_id AND s.fase <> 'comprovativo_cliente' AND s.criado_at > m.criado_at) "
     f"{sp.POR_DIZER_AO_DONO}"
     "ORDER BY m.criado_at, m.id LIMIT 10"
 )

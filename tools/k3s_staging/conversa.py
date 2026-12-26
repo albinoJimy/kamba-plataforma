@@ -27,7 +27,8 @@ CONVERSA = r'''
 def resposta_desde(cliente, desde):
     return esperar(lambda: sql("/*q:resp*/ SELECT reply_id, "
         "texto ~ 'Que produto procura\\?|Escreva o nome do produto que procura', "  # a segunda e a do KAM-383
-        "position('Quer pedir?' in texto) > 0, "
+        # Com a ficha do produto (KAM-388) o passo seguinte e o botao "Comprar", e nao a frase.
+        "(position('Quer pedir?' in texto) > 0 OR position('\"art:comprar:' in botoes::text) > 0), "
         "position('Qual \u00e9 o artigo' in texto) > 0, "
         "position('stg-' in texto) > 0, "
         "texto ~ '\\m20\\M', "

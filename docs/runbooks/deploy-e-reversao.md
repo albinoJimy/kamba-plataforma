@@ -398,7 +398,8 @@ python -m k3s_staging --root .. lote --medicoes carrinho,stock,entregas --ambien
 
 Uma medição vermelha não impede as outras. O lote pára se a reserva se perder, se o que está instalado mudar, se uma limpeza ou
 reposição falhar, ou se não se vir o fim de uma medição; o que ficou por correr aparece como «não correu» e o comando sai
-com erro. O relatório serve de evidência: commit, hora, resultado, duração e limpeza, sem textos nem números de clientes. «Limpeza: sim» quer dizer que se limpou o que se pode apagar: algumas medições deixam uma encomenda ou um
+com erro. Uma medição que confirma pagamentos também fica em «não correu» se não couber no que falta para o limite diário
+da loja (KAM-496): a nota diz quanto falta, e as outras seguem. O limite volta ao princípio às 23:00 UTC, e não se sobe. O relatório serve de evidência: commit, hora, resultado, duração e limpeza, sem textos nem números de clientes. «Limpeza: sim» quer dizer que se limpou o que se pode apagar: algumas medições deixam uma encomenda ou um
 rascunho na loja de ensaio (`docs/evidencia/KAM-470.md` §2). O lote renova a reserva a cada medição e segura `staging` até ao fim, sem tecto
 próprio; para instalar antes disso há a urgente.
 

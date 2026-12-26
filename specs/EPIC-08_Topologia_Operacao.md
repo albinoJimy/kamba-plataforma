@@ -2978,6 +2978,7 @@ A opção 4 não mantém estas propriedades, e di-lo.
 | 2026-11-27 | O fundador (respondida no chat da coordenação, e trazida por ela) | 3. Como se registam as acções? | **(a)**: uma linha por acção no `audit_log`, com falha fechada |
 | 2026-11-27 | O fundador (respondida no chat da coordenação, e trazida por ela) | 4. Um incidente em `prod` que a opção escolhida não cubra? | A consola do fornecedor **fica aceite como último recurso** quando nenhuma opção cobre o incidente. Fica fora do `audit_log` e da regra (5) do `../docs/tecnica/08_Seguranca_Conformidade.md` §3.3, com um registo escrito depois, também fora do `audit_log` |
 | 2026-11-27 | O fundador (respondida no chat da coordenação, e trazida por ela) | 5. O portão entra no âmbito do revisor como área nova? | **Sim:** a área 15 do `../docs/seguranca/revisao_independente/escopo.md` §2, o acesso de excepção |
+| 2026-12-25 | O fundador (cartão de decisão na conversa do KAM-484, «Alargar o acesso excepcional») | 6. Quem pode parar as confirmações de uma loja e libertar um pagamento retido, e com que acesso? | **Alarga as decisões 1 e 2:** um terceiro perfil, `pagamentos`, em `staging` e em `prod`, só com as decisões de pagamento. Uma pessoa chega para parar; são precisas duas para libertar ou retomar, cada uma com a sua chave. Risco aceite: uma chave roubada chega a mais coisas. **Recusada:** um acesso separado, só para isto. O resto das decisões de 2026-11-27 não muda. Nada se liga em produção sem ordem dele |
 
 A implementação, com a acção nova do domínio e a migração, vai para o credor **KAM-263**, aberto
 pela coordenação neste PR. Este ticket não tem esquema.
@@ -5033,6 +5034,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `worker-canal-entrada` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`, para o aviso de consentimento ir ao Graph falso (KAM-346); fora dele a entrada recusa-a | — |
 | `worker-canal-entrada` | `COM_MORADA_DE_ENTREGA` | Interruptor do KAM-395, o mesmo do `com`: guarda a localização que o cliente envia. `prod` não o liga | — |
 | `worker-canal-entrada` | `KAMBA_IMAGEM_DO_CLIENTE` | Interruptor do KAM-384: guarda a imagem do cliente e lê a legenda como texto. `prod` não o liga | — |
+| `worker-canal-entrada` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr`, do `onboarding-web` e do `onboarding-lote`: liga-se nos quatro, com o de cima | — |
 | `com` | `COM_DELIVERY_ENABLED` | Bandeira que só «1» liga, desligada no Piloto | — |
 | `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |
 | `com` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, que `prod` não liga | — |
@@ -5061,6 +5063,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_CONFIRMAR_NO_PAINEL` | Interruptor do KAM-410, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_AVISOS_AO_DONO` | Interruptor do KAM-434, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: a página que regista a segunda pessoa | — |
+| `onboarding-web` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |
 | `onboarding-web` | `KAMBA_AVISOS_POR_SMS` | Interruptor do KAM-483, que `prod` não liga; o mesmo do `onboarding-lote`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_SECRET_KEK_CONTACTO_DONO` | Idem: só se lê com a `KAMBA_AVISOS_POR_SMS` | — |
 | `onboarding-lote` | `KAMBA_AVISOS_POR_SMS` | Interruptor do KAM-483, que `prod` não liga; em `prod` não há fornecedor | — |
@@ -5090,6 +5093,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `ONBOARDING_ORIGEM` | Idem | por decidir |
 | `onboarding-web` | `ONBOARDING_GWY_INTERNO_URL` | Idem | por decidir |
 | `onboarding-lote` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: regista o dono e a segunda pessoa que confirmam pagamentos | — |
+| `onboarding-lote` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |
 | `onboarding-lote` | `KAMBA_CORRELACAO_ENTRE_TENANTS` | Interruptor desligado por omissão, e trancado em `prod` (KAM-208) | — |
 | `onboarding-lote` | `ONBOARDING_LOTE_AMOSTRAGEM_DESDE` | Opcional: vazia, não há amostragem | — |
 | `onboarding-lote` | `LOTE_INTERVALO_MS` | Tem omissão no código | — |

@@ -182,6 +182,8 @@ describe("a segunda pessoa da loja contra a base (KAM-433)", () => {
     await registarSegundasPessoas(lote);
     assert.deepEqual(await linhas(), [[velho, "funcionario", false, false]]);
     await admin.query("UPDATE platform.contacts SET papel_mudou_at = now() - interval '25 hours' WHERE contact_id = $1", [novo]);
+    // KAM-497: uma loja restrita pela Meta continua a vender, e o dono novo dela também fica registado.
+    await admin.query("UPDATE platform.tenants SET estado = 'restrito' WHERE id = $1", [tenant]);
     await registarSegundasPessoas(lote);
     assert.deepEqual(await linhas(), [[velho, "funcionario", false, false], [novo, "dono", true, false]]);
 

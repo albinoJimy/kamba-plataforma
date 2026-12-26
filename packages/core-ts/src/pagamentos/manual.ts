@@ -159,13 +159,15 @@ export const CAPACIDADES_DO_MANUAL: ProviderCapabilities = {
 /** O rotulo obrigatorio de `manual_confirmations.evidencia_ref` (M-7). */
 export const ROTULO_NAO_PROVA = "nao_prova";
 
-/** As cinco fases de `manual_confirmations.fase` (§6.3). */
+/** As fases de `manual_confirmations.fase` (§6.3). */
 export const FASES = [
   "declaracao_cliente",
   "confirmacao",
   "segunda_aprovacao",
   "rejeicao",
   "reversao",
+  // KAM-402. Um ficheiro do cliente: não decide nada, e não conta como prova.
+  "comprovativo_cliente",
 ] as const;
 
 export type Fase = (typeof FASES)[number];

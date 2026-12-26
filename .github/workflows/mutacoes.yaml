@@ -84,11 +84,9 @@ jobs:
   # A lista inteira, repartida por fatias
   # ---------------------------------------------------------------------------
   #
-  # `--fatia i/16` leva a i-esima mutacao de cada dezasseis, alternadamente: as
-  # mutacoes de um ticket estao juntas na lista e nao custam todas o mesmo, e em
-  # blocos uma fatia levava todas as caras. Em serie nesta maquina, 95 mutacoes
-  # levaram 3 h 24 min (medido a 2026-10-12); por fatias, cada runner leva a
-  # sua parte.
+  # `--fatia i/16` leva a i-esima fatia do `repartir` de `db/mutacoes.py`, que junta
+  # as mutacoes das suites de linha de base cara em poucas fatias e as equilibra pelo
+  # tempo medido, e nao pelo numero.
   #
   # `fail-fast: false` porque o relatorio interessa todo: saber que duas fatias
   # tem sobreviventes vale mais do que parar na primeira.
@@ -126,6 +124,11 @@ jobs:
     # `tests_entrada` cresceu de 2 para 11 minutos num dia, e cada mutacao dela corria-a inteira. Cada
     # mutacao passa a parar no primeiro teste que falha (`KAMBA_PARAR_NA_PRIMEIRA`, em `db/mutacoes.py`):
     # uma falha ja a da por apanhada. O tecto e as fatias ficam. O ganho por noite mede-se na seguinte.
+    #
+    # **Mediu-se, e nao chegou:** a 2026-12-26, com 1890 mutacoes, uma fatia morreu nos 150 e as outras
+    # levaram 100 a 146. A linha de base da `tests_entrada` ja leva 17 minutos, e corria nas dezasseis.
+    # Passa a correr em poucas (`repartir`): com os tempos dessa noite, a conta da 105 minutos por
+    # fatia. **E uma conta**, como a de cima; o `test_mutacoes.py` avermelha quando ela passar dos 125.
     timeout-minutes: 150
     permissions:
       contents: read

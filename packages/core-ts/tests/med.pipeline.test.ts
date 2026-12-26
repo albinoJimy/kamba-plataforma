@@ -40,7 +40,9 @@ import {
   TTL_MAXIMO_S,
 } from "../src/storage/index.ts";
 import {
+  BYTES_DO_PDF_DO_CLIENTE,
   RETENCAO_DA_IMAGEM_DO_CLIENTE_MS,
+  SQL_POR_RECUPERAR,
   Med,
   METRICA_BYTES,
   METRICA_DESCARGA_MS,
@@ -100,6 +102,11 @@ class BaseFalsa {
         sha256: null,
       });
       return linhas([{ asset_id: assetId }]);
+    }
+    if (texto === SQL_POR_RECUPERAR) {
+      const linha = this.linhas.get(valores.map(String).join("|"));
+      const viva = linha?.["estado"] === "pendente" && linha["storage_ref"] !== null && (linha["retain_until"] as Date).getTime() > T0;
+      return linhas(viva ? [linha] : []);
     }
     if (texto.includes("SET estado = 'armazenado'")) {
       this.instrucoes.push("marcar_armazenado");
@@ -771,8 +778,83 @@ describe("a imagem de um cliente (KAM-384)", () => {
 
   it("outra classe de um cliente nao se guarda, porque ficava sem prazo", async () => {
     const m = comImagem();
-    await assert.rejects(m.med.receber(doCliente({ waType: "document" })));
+    await assert.rejects(m.med.receber(doCliente({ waType: "audio" })), /so guarda/);
     assert.equal(m.bd.linhas.size, 0);
+  });
+
+  describe("o comprovativo (KAM-402)", () => {
+    const PDF = Buffer.from("%PDF-1.4 comprovativo", "latin1");
+    const comPdf = (): Montagem => {
+      const m = montar();
+      m.meta.contentType = "application/pdf";
+      m.meta.bytes = PDF;
+      return m;
+    };
+    const documento = (troca: Partial<PedidoDeMidia> = {}) => doCliente({ waType: "document", insiste: true, ...troca });
+
+    it("um PDF guarda-se com o prazo do cliente", async () => {
+      const m = comPdf();
+      assert.equal((await m.med.receber(documento())).estado, "armazenado");
+      assert.deepEqual(linha(m)["retain_until"], new Date(T0 + RETENCAO_DA_IMAGEM_DO_CLIENTE_MS));
+      assert.match(String(linha(m)["storage_ref"]), new RegExp(`^t/${TENANT}/media_documento/`));
+    });
+
+    it("uma fotografia mandada como documento e uma imagem", async () => {
+      const m = comImagem();
+      const r = await m.med.receber(documento({ contentTypeAnunciado: "image/jpeg" }));
+      assert.equal(r.estado, "armazenado");
+      assert.match(String(linha(m)["storage_ref"]), new RegExp(`^t/${TENANT}/media_imagem/`));
+    });
+
+    it("o que nao e um PDF, ou e grande de mais, recusa-se", async () => {
+      for (const [tipo, bytes, motivo] of [
+        ["application/msword", PDF, "tipo_nao_permitido"],
+        ["application/pdf", Buffer.from("<html>"), "tipo_nao_permitido"],
+        ["application/pdf", Buffer.concat([PDF, Buffer.alloc(BYTES_DO_PDF_DO_CLIENTE)]), "tamanho_excedido"],
+      ] as const) {
+        const m = comPdf();
+        m.meta.contentType = tipo;
+        m.meta.bytes = bytes;
+        const r = await m.med.receber(documento());
+        assert.equal(r.estado === "rejeitado" && r.motivo, motivo);
+        assert.equal(m.storage.total(), 0);
+      }
+    });
+
+    it("a descarga que falha fica por fazer, e a nova tentativa guarda-o na mesma linha", async () => {
+      const m = comPdf();
+      m.meta.emBaixo = true;
+      const primeira = await m.med.receber(documento());
+      assert.deepEqual(primeira, { estado: "pendente", assetId: "asset-1" });
+      const chave = linha(m)["storage_ref"];
+      await assert.rejects(m.med.recuperar(documento(), false), MidiaIndisponivelError);
+      assert.equal(linha(m)["estado"], "pendente");
+      m.meta.emBaixo = false;
+      assert.equal((await m.med.recuperar(documento(), false))?.estado, "armazenado");
+      assert.deepEqual([linha(m)["estado"], linha(m)["storage_ref"]], ["armazenado", chave]);
+      // A repeticao do trabalho nao volta a Meta.
+      const idas = m.meta.resolucoes;
+      assert.equal(await m.med.recuperar(documento(), false), null);
+      assert.equal(m.meta.resolucoes, idas);
+    });
+
+    it("na ultima tentativa a linha fecha-se em `falhou`", async () => {
+      const m = comPdf();
+      m.meta.emBaixo = true;
+      await m.med.receber(documento());
+      assert.equal((await m.med.recuperar(documento(), true))?.estado, "falhou");
+      assert.equal(linha(m)["estado"], "falhou");
+    });
+
+    it("o contacto apagado entretanto nao se vai buscar outra vez", async () => {
+      const m = comPdf();
+      m.meta.emBaixo = true;
+      await m.med.receber(documento());
+      linha(m)["retain_until"] = new Date(T0 - 1);
+      m.meta.emBaixo = false;
+      assert.equal(await m.med.recuperar(documento(), false), null);
+      assert.equal(m.storage.total(), 0);
+    });
   });
 });
 

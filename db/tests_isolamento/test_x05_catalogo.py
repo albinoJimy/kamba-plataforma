@@ -380,6 +380,8 @@ class TestCatalogoReal(ComBase):
                 # nulidade, e o que ela exige — `ENABLE`, `FORCE` e politica
                 # — vale igual. Ver o `ANULAVEIS` de
                 # `db/tests/test_catalogo.py` para a razao da nulidade.
+                # KAM-402: os dados bancarios por confirmar («account_» < «accounts»).
+                ("platform", "payment_account_changes", "tenant_id"),
                 ("platform", "payment_accounts", "tenant_id"),
                 # KAM-053: a cobranca e o ledger, depois da conta e antes da
                 # cotacao — no `sorted()` por ponto de codigo decide o nono
@@ -808,6 +810,7 @@ class TestCatalogoReal(ComBase):
                 #
                 # `FOR SELECT` e nao `ALL`, e ordena **antes** da `tenant_iso`
                 # pelo nome («pay» < «ten»).
+                ("payment_account_changes", "tenant_iso", "ALL", "{public}"),
                 ("payment_accounts", "pay_hooks_token", "SELECT", "{kamba_pay_hooks}"),
                 # KAM-288 (decisao 2A do fundador): a das lojas a reconciliar,
                 # na forma da `registo_busca` da `0084` — so `SELECT`, so para o
@@ -943,6 +946,8 @@ class TestCatalogoReal(ComBase):
                 ("tenant_settings", "tenant_iso", "ALL", "{public}"),
                 ("tenant_state_log", "tenant_iso", "ALL", "{public}"),
                 ("tenant_usage", "tenant_iso", "ALL", "{public}"),
+                # KAM-484: so com a variavel que a `breakglass_ler` liga.
+                ("tenants", "breakglass_lojas", "SELECT", "{kamba_migrator}"),
                 ("tenants", "resolver_leitura", "SELECT", "{kamba_resolver}"),
                 ("tenants", "tenant_iso", "ALL", "{public}"),
                 # KAM-061: o dicionario PT-AO, com **duas** politicas pela forma
@@ -1134,6 +1139,7 @@ class TestCatalogoReal(ComBase):
              # KAM-052: a coluna de isolamento e `tenant_id` como nas outras
              # (nao e um caso de `ISOLADAS_POR_OUTRA_COLUNA`), e o predicado
              # leva o `NULLIF` da `db/rls.py` como todos.
+             "payment_account_changes",
              "payment_accounts",
              # KAM-053: a cobranca e o ledger, e as duas com a coluna
              # `tenant_id` e o predicado da `db/rls.py` como todas — o
@@ -1794,6 +1800,20 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.confirmacoes_levantar(p_id uuid, p_motivo text, p_prova text, p_operador text)",
     )
 
+    #: KAM-484: o que o portao do acesso de excepcao le e descarta.
+    PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST = (
+        "platform.breakglass_ler(p_o_que text, p_alvo text)",
+        "platform.dlq_descartar_pagamento(p_dlq_id bigint, p_motivo text, p_operador text)",
+    )
+
+    #: KAM-402: o comprovativo do cliente, e os dados bancarios da loja.
+    TRANSFERENCIA_NA_ALLOWLIST = (
+        "platform.manual_anexar(p_charge_id uuid, p_actor_contact_id uuid, p_asset_id uuid)",
+        "platform.conta_bancaria_pedir(p_banco text, p_titular text, p_iban text, p_codigo_resumo text)",
+        "platform.conta_bancaria_cancelar()",
+        "platform.conta_bancaria_confirmar(p_codigo_resumo text, p_contact_id uuid)",
+    )
+
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("
         "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
@@ -1856,7 +1876,9 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.MARCA_DE_ACERTO_NA_ALLOWLIST}
             | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST)
             | {self.RETIDOS_NA_ALLOWLIST}
-            | set(self.PARADAS_NA_ALLOWLIST),
+            | set(self.PARADAS_NA_ALLOWLIST)
+            | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)
+            | set(self.TRANSFERENCIA_NA_ALLOWLIST),
         )
 
 

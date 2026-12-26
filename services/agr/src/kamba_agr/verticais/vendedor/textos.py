@@ -55,6 +55,7 @@ from .arestas import (
     ORCAMENTO_INDISPONIVEL,
     ORCAMENTO_PEDIDO,
     PAGAMENTO_DECLARADO,
+    PEDE_COMPROVATIVO,
     PAGAMENTO_JA_PAGO,
     PAGAMENTO_QUAL_PEDIDO,
     PEDIDO_CONTINUA_REGISTADO,
@@ -93,6 +94,7 @@ from .arestas import (
     ZONA_INDISPONIVEL,
     ZONA_POR_ESCOLHER,
 )
+from .comprovativo_do_cliente import PEDE_O_COMPROVATIVO
 
 #
 # **Nenhum leva digitos**, e nao e estilo: os quatro saem pelas arestas da linha
@@ -120,6 +122,12 @@ MSG_SO_TEXTO_POR_PAGAR: Final = (
 #: colega a ve: o Chatwoot ainda nao a mostra. A segunda e a de quem tem um pedido por pagar.
 MSG_IMAGEM_RECEBIDA: Final = (
     "Recebi a imagem, mas não consigo ver o que ela mostra. Escreva o que procura, ou toque numa destas opções."
+)
+#: KAM-402, *proposta*: a mesma imagem, com um pedido por pagar por transferência. O primeiro toque dela e
+#: o «É um comprovativo».
+MSG_IMAGEM_OU_COMPROVATIVO: Final = (
+    "Recebi a imagem, mas não consigo ver o que ela mostra. Se é o comprovativo do pagamento, toque em "
+    "«É um comprovativo». Se é outra coisa, escreva o que precisa, ou toque numa das outras opções."
 )
 MSG_IMAGEM_POR_PAGAR: Final = (
     "Recebi a imagem, mas uma imagem não confirma o pagamento. Se já pagou o pedido, escreva «já "
@@ -884,6 +892,8 @@ FRASE_DO_AVISO: Final = {
     # KAM-318. O `AVISOS.aoCliente` do `manual.ts`, **sem o numero do pedido**:
     # tem algarismos, e um bloco `text` nao os leva (ver o `_blocos_dos_dados`).
     PAGAMENTO_DECLARADO: AO_CLIENTE_SEM_NUMERO,
+    # KAM-402. A frase do toque em «Já paguei», que sai pela mesma porta.
+    PEDE_COMPROVATIVO: PEDE_O_COMPROVATIVO,
     PAGAMENTO_QUAL_PEDIDO: (
         "Tem mais de um pedido à espera de pagamento. Diga-me o número do "
         "pedido que pagou."

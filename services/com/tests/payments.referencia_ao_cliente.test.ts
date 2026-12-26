@@ -84,6 +84,7 @@ test("a referencia sai com os numeros da cobranca, a entidade com o zero a esque
         tentativa: 1,
         metodo: "referencia",
         instrucoes: null,
+        dadosBancarios: null,
       },
       meioPagamento: "multicaixa_express",
       pago: null,
@@ -120,6 +121,12 @@ test("KAM-318: a cobranca manual sai sem referencia, com o provider, a tentativa
   assert.equal(cobranca?.instrucoes, "Transfira para a conta 999 da loja.");
   // Sem instrucoes sai `null`, e e o AGR que recusa mandar texto vazio.
   assert.equal(comoReferencia({ ...manual, instrucoes: null }).cobranca?.instrucoes, null);
+  // KAM-402: a conta escrita no painel sai em campos, e so quando os tres la estao.
+  assert.equal(cobranca?.dadosBancarios, null);
+  const conta = { banco: "BFA", titular: "Loja da Ana", iban: "AO36004000006729503010102" };
+  assert.deepEqual(comoReferencia({ ...manual, ...conta }).cobranca?.dadosBancarios, conta);
+  assert.equal(comoReferencia({ ...manual, ...conta, iban: null }).cobranca?.dadosBancarios, null);
+  assert.equal(comoReferencia({ ...manual, ...conta, provider: "proxypay_rps", referencia: "1", entidade: "00123" }).cobranca?.dadosBancarios, null);
 });
 
 test("KAM-403: o que falta sai com os tres numeros, tambem depois de a cobranca expirar", () => {

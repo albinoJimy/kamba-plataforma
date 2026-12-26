@@ -307,6 +307,7 @@ const EXCEPCOES: readonly { ficheiro: string; variavel: string; razao: "ligar" |
   { ficheiro: "services/pay/src/sandbox_real.ts", variavel: "pool", razao: "uma_volta" },
   { ficheiro: "services/pay/src/server.ts", variavel: "cliente", razao: "ligar" },
   { ficheiro: "services/worker-canal/src/entrada.ts", variavel: "cliente", razao: "ligar" },
+  { ficheiro: "services/worker-canal/src/entrada.ts", variavel: "deUmFicheiro", razao: "ligar" },
   { ficheiro: "services/worker-canal/src/consumidor.ts", variavel: "cliente", razao: "ligar" },
   { ficheiro: "services/onboarding-web/src/lote/processo.ts", variavel: "cliente", razao: "ligar" },
   { ficheiro: "services/onboarding-web/src/provisionamento/processo.ts", variavel: "cliente", razao: "ligar" },

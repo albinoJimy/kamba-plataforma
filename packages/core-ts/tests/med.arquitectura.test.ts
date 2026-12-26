@@ -64,6 +64,10 @@ const PERMITIDOS: Readonly<Record<string, string>> = {
     "abrir o criptograma do `token_ref` do canal com a `kek_token_cliente` (KAM-016)",
   "../onboarding/segredos.ts":
     "o `id` da KEK dos tokens de cliente, do ficheiro estreito que o gate 9 dispensa",
+  bullmq: "a fila `med-recuperar` (KAM-402)",
+  ioredis: "a ligacao do trabalhador da `med-recuperar` (KAM-402)",
+  "../eventos/filas_bullmq.ts":
+    "a ligacao ao Redis da fila `med-recuperar` (KAM-402): o endereco e as opcoes, e mais nada",
   "../secrets/port.ts":
     "a porta de leitura do cofre e os dois erros de segredo ausente (KAM-010)",
 };

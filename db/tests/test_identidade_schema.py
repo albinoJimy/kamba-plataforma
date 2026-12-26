@@ -933,7 +933,10 @@ class TestDowngradeDa0003(unittest.TestCase):
         # so escreve por funcao, e o de seis colunas da `payment_confirmers` (62 -> 68).
         # **(22, 71, 8) e nao (22, 68, 8) desde o KAM-384.** A revisao da midia na identidade
         # da-lhe tres colunas da `media_assets`, para o apagamento chegar as imagens.
-        self.assertEqual(em_head["identidade"], (True, 22, 71, 8))
+        # **(22, 81, 8) e nao (22, 71, 8) desde o KAM-402.** A revisao do comprovativo de
+        # transferencia da-lhe seis colunas da `payment_accounts` e quatro da
+        # `payment_account_changes`: o que o painel mostra dos dados bancarios.
+        self.assertEqual(em_head["identidade"], (True, 22, 81, 8))
         # `sorted` e nao a ordem da base: o `ORDER BY` de texto segue a
         # colacao do servidor, e com o `_` de `contact_xtenant_pseudonym` contra
         # o `s` de `contacts` duas colacoes dao duas ordens.

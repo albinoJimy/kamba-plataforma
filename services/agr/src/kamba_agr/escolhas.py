@@ -51,8 +51,10 @@ from .saida import (
     PREFIXO_DE_MAIS,
     PREFIXO_DE_MANTER_ENCOMENDA,
     PREFIXO_DE_PAGO,
+    PREFIXO_DE_PAGUEI,
     PREFIXO_DE_REFAZER,
     PREFIXO_DO_ACEITO,
+    PREFIXO_DO_ANEXO,
     PREFIXO_DO_SIM,
     PREFIXO_DO_MEIO,
     PREFIXO_DOS_DADOS,
@@ -74,7 +76,8 @@ MAXIMO_DE_OPCOES: Final = 10
 
 #: Os ids que so um toque escolhe: criam a encomenda, aceitam um preco, trocam a cobranca ou
 #: decidem um artigo em falta (KAM-406), cancelam uma encomenda (KAM-399)
-#: ou marcam o novo dia de uma entrega (KAM-408). Os dos dados do cliente (KAM-394) tem a leitura escrita
+#: ou marcam o novo dia de uma entrega (KAM-408). O «Já paguei» e o «É um comprovativo» escritos
+#: tem o caminho deles (KAM-402). Os dos dados do cliente (KAM-394) tem a leitura escrita
 #: deles, que corre antes.
 SO_POR_TOQUE: Final = (
     PREFIXO_DE_CONFIRMACAO,
@@ -86,6 +89,8 @@ SO_POR_TOQUE: Final = (
     PREFIXO_DO_SIM,
     PREFIXO_DE_MANTER_ENCOMENDA,
     PREFIXO_DO_NOVO_DIA,
+    PREFIXO_DE_PAGUEI,
+    PREFIXO_DO_ANEXO,
 )
 #: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
 CANCELAR: Final = "cancelar"

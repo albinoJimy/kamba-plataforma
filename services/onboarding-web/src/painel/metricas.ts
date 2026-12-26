@@ -103,6 +103,11 @@ export const ROTAS_DO_PAINEL = [
   "avisos_sms_pedir",
   "avisos_sms_confirmar",
   "avisos_sms_retirar",
+  // KAM-402: um comprovativo do cliente, e a conta para onde ele transfere.
+  "comprovativo",
+  "conta_bancaria",
+  "conta_bancaria_pedir",
+  "conta_bancaria_cancelar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

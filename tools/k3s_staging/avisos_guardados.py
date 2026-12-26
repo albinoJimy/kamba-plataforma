@@ -64,11 +64,13 @@ def guardados(encomenda):
 
 def ao_cliente(cliente, desde):
     """`(respostas, envios, travados)` desde ai. Um travado e uma mensagem que ja ia a sair quando o colega entrou: fica a
-    linha dela, em `suppressed_by_human`, e o cliente nao a recebe."""
+    linha dela, em `suppressed_by_human`, e o cliente nao a recebe. As repeticoes do aviso de consentimento nao contam: um
+    numero ficticio recusa a entrega, elas saem aos 60 s, e nao sao do Assistente."""
     respostas, envios, travados = sql(
         "/*q:ao_cliente*/ SELECT (SELECT count(*) FROM platform.agent_replies WHERE contact_id = '%s' AND criado_at > '%s'), "
         "count(*) FILTER (WHERE state <> 'suppressed_by_human'), count(*) FILTER (WHERE state = 'suppressed_by_human') "
-        "FROM platform.outbound_messages WHERE contact_id = '%s' AND created_at > '%s';"
+        "FROM platform.outbound_messages WHERE contact_id = '%s' AND created_at > '%s' "
+        "AND coalesce(idempotency_key, '') NOT LIKE 'aviso:%%:r%%';"
         % (cliente.contacto, desde, cliente.contacto, desde))[0]
     return int(respostas), int(envios), int(travados)
 

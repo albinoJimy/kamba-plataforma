@@ -101,7 +101,7 @@ export function meiosOferecidos(ambiente: Readonly<Record<string, string | undef
 /** As contas da loja que interessam aos meios. `$2` são os estados que podem cobrar. */
 export const SQL_CONTAS_DOS_MEIOS = `
   SELECT provider, estado,
-         coalesce(btrim(manual_instrucoes), '') <> '' AS com_instrucoes
+         (coalesce(btrim(manual_instrucoes), '') <> '' OR iban IS NOT NULL) AS com_instrucoes
     FROM platform.payment_accounts
    WHERE tenant_id = $1 AND (estado = ANY($2::text[]) OR estado = 'suspenso')
 `;

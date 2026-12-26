@@ -1652,8 +1652,8 @@ limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`)
 avisado de um valor recusado. Numa transferência, um valor errado da segunda pessoa fecha a ronda, como o do dono: o cliente volta a dizer que
 pagou e o dono a confirmar. Não há lembrete por relógio a quem não responde.
 
-**Um pagamento retido por um limite (`tls/retidos.py`, atrás da mesma flag).** Quem o liberta ou recusa é a operação da KAMBÁ, pela
-`db/retidos.py` (revisão `0129`). O dono ouve o que se decidiu quando escreve à loja, uma vez, e só se entretanto nada mudou na
+**Um pagamento retido por um limite (`tls/retidos.py`, atrás da mesma flag).** Quem o liberta ou recusa é a operação da KAMBÁ, pelo
+acesso de excepção (revisões `0129` e `0142`). O dono ouve o que se decidiu quando escreve à loja, uma vez, e só se entretanto nada mudou na
 cobrança. Libertado acima do limiar, o pedido à segunda pessoa sai nessa altura. O cliente de um pagamento recusado ouve o aviso do
 `pagamento_por_concluir.py`, com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada.
 
@@ -1662,10 +1662,16 @@ cobrança. Libertado acima do limiar, o pedido à segunda pessoa sai nessa altur
 **depois desse aviso** o lote do onboarding a regista, se o aviso saiu mesmo. Com a janela do dono fechada, o aviso sai quando ele escrever, e a espera só
 começa aí. O AGR nunca escreve na `payment_confirmers`: chama funções que mudam o estado do pedido (revisão `0127`).
 
-**As confirmações paradas (`tls/confirmacoes_paradas.py`, KAM-495, sem flag).** A operação da KAMBÁ pára a loja, ou uma pessoa, pela
-`db/confirmacoes.py` (revisão `0139`). Quem recusa é a base: o AGR só traduz o motivo `confirmacoes_suspensas`. Quem tenta confirmar
+**As confirmações paradas (`tls/confirmacoes_paradas.py`, KAM-495, sem flag).** A operação da KAMBÁ pára a loja, ou uma pessoa, pelo
+acesso de excepção (revisões `0139` e `0142`). Quem recusa é a base: o AGR só traduz o motivo `confirmacoes_suspensas`. Quem tenta confirmar
 ouve que as confirmações estão paradas e que fale com a KAMBÁ, **sem a razão**, porque pode ser quem roubou o telefone a ler.
 Enquanto dura, não se avisa ninguém de um pagamento por confirmar. O cliente que diz que pagou ouve o de sempre.
+
+**O dono que mudou (`tls/dono_novo.py`, KAM-497, sem flag).** O que espera pela loja é de quem é dono agora: a `owner_actions` guarda o
+contacto a quem se perguntou, e as leituras já não filtram por ele. O aviso que já saiu ao anterior sai ao novo com chave sua. No
+primeiro dia depois da troca o novo ainda não está na `payment_confirmers`: não se lhe pede nada, e o que ele escreve não chega à base,
+que recusava e, numa transferência, fazia o cliente ouvir que o pagamento falhou. A resposta diz a hora a partir da qual pode; passada
+uma hora dela sem o lote o ter registado, diz que fale com a KAMBÁ.
 
 **A preparação da encomenda (KAM-406).** Sem flag no AGR: só há preparação quando o COM a tem ligada (`COM_PREPARACAO`), e a
 leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tls/preparacao.py`):
@@ -1768,6 +1774,31 @@ sessão:
 
 **Limites:** «não recebi» continua só no WhatsApp. Por pagar, o painel não mostra o valor, mas o
 aviso de encomenda nova no WhatsApp leva-o (KAM-434).
+
+**O comprovativo de transferência (KAM-402, atrás de `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada; a mesma no
+`worker-canal-entrada`, no `onboarding-web` e no `onboarding-lote`).** Uma porta antes do grafo (`verticais/vendedor/comprovativo_do_cliente.py`), só para o
+cliente, com o modelo de fora:
+
+- **Nenhum ficheiro paga nada.** Fica junto da cobrança (`platform.manual_anexar`, dicionário §3.134), e o dono vê-o ao confirmar, com o valor
+  por escrever. Nenhum texto diz ao cliente que está pago por causa dele.
+- **«Já paguei» é um botão das instruções**, com a cobrança dentro. Faz o mesmo que escrever «paguei», mas só àquela: o de uma cobrança
+  fechada ou substituída diz como ela está e não declara outra. A resposta convida a mandar o comprovativo.
+- **Na hora a seguir a declarar**, uma imagem ou um PDF sem legenda é o comprovativo, sem perguntar. Uma legenda que o diz («segue o
+  comprovativo») junta-o e, se faltava, declara. Escrever «é um comprovativo» a seguir vale o mesmo que o botão.
+- **Fora disso pergunta-se.** A resposta à imagem leva «É um comprovativo» só se houver uma transferência aberta; com várias, o toque
+  pergunta de que pedido é, e o número escrito a seguir vale o mesmo que o botão. Uma legenda de outro assunto segue para a conversa.
+- **Com o pedido dito, vale o que se disse.** «Já paguei o pedido N» ao lado do ficheiro escolhe esse, mesmo que outro já estivesse declarado.
+- **O dono é avisado uma vez por cobrança**, e não a cada ficheiro. Se o ficheiro ainda não chegou, junta-se na mesma.
+- **As instruções trazem o banco, o titular e o IBAN** que a loja escreveu, com o IBAN sozinho na linha para se copiar. Sem eles, vale o texto
+  antigo da loja.
+- **A conta só muda com o dono no WhatsApp dele**: o painel dá um código, e ele escreve `CONTA XXXX-XXXX` (`tls/dados_bancarios.py`). Com as
+  confirmações paradas, ou com o número do dono mudado há menos de 24 horas, não muda.
+
+**Limites:** o assistente não lê o ficheiro, e não diz se é mesmo um comprovativo. Quem recebeu a conta antiga pode ainda transferir para ela.
+O IBAN confere-se na forma, e não se a conta existe ou é da loja. Quem tiver o painel **e** o WhatsApp do dono muda a conta. Uma falha
+da base repete o turno, com o ficheiro já guardado. Se o processo cair entre a declaração e o fim do turno, o ponto da venda (KAM-416) fica
+por actualizar até à mensagem seguinte. Desligada a flag, os botões «Já paguei» já enviados deixam de ser tratados aqui: o que o toque
+faz então está por verificar. A ordem de instalar está em `docs/media.md` §12.1.
 
 **Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
 pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o assistente (`eventos/ao_dono.py`):
@@ -2412,7 +2443,7 @@ O *lint* de arquitectura do *gate* 2 proíbe escrita no `platform` fora de
 `tls/`, porque «a TLS é a única via de leitura e escrita dos **agentes**» (§6.1,
 ADR-015). A `events_dlq` entra na lista `ESCRITAS_DO_PLANO_DE_CONTROLO` com as
 quatro condições dela, e **só o `insert`**: fechar, descartar e reprocessar são
-do `kamba_batch` e exigem dois aprovadores num `payment.*`. Um `UPDATE` escrito
+do `kamba_batch`, e descartar um `payment.*` só com duas pessoas, pelo acesso de excepção (KAM-484). Um `UPDATE` escrito
 no AGR punha quem consome a poder fechar a sua própria entrada, que é o que a
 regra dos dois existe para impedir.
 
@@ -2975,3 +3006,6 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.69 | 2026-12-25 | KAM-434 | §7-F: o aviso de um pedido novo ao dono deixa de dizer o valor, que ele tem de ler no banco |
 | 1.70 | 2026-12-25 | KAM-492 | §7-H: a espera por uma resposta por entregar acaba em 120 s e não gasta tentativas |
 | 1.71 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |
+| 1.72 | 2026-12-25 | KAM-497 | §7-F: um pagamento à espera é do dono de agora, também depois de ele trocar de número |
+| 1.73 | 2026-12-25 | KAM-484 | §7-F: a operação decide pelo acesso de excepção, e já não por um comando com um nome escrito |
+| 1.74 | 2026-12-25 | KAM-402 | §7-F: «Já paguei», o comprovativo do cliente junto da cobrança, e a conta bancária da loja, atrás de flag desligada |

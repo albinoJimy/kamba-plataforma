@@ -98,17 +98,25 @@ class No:
                 um_so = not self.numerario["valor"] and self.defeito != "nao diz o meio"
                 self.texto = "Total: 3 000 Kz." + (" Forma de pagamento: transferência bancária." if um_so else "")
                 self.opcoes = ["confirm:c1"]
-            elif "paguei" in dito:
-                self.texto, self.cobrancas[-1][1] = "Obrigado.", "pendente_confirmacao"
             elif "comprovativo" in dito:
                 self.texto = f"Pedido {NUMERO}"
                 self.opcoes = [] if self.defeito == "sem botao" else [f"comprovativo:{NUMERO}", "falar_com_humano"]
             else:
                 raise AssertionError(f"um texto que a medicao nao devia escrever: {dito}")
             return
+        if mensagem["type"] == "image":
+            self.texto = "Recebi o comprovativo. Quem confirma é a loja."
+            if self.defeito == "o ficheiro paga":
+                self.cobrancas[-1][1] = "paga"
+            return
         toque = mensagem["interactive"]
         prefixo, meio, *_ = [*toque[toque["type"]]["id"].split(":"), ""]
-        if prefixo == "comprovativo":
+        if prefixo == "paguei":
+            pago = self.cobrancas[-1][1] == "paga" and self.defeito != "o velho declara"
+            self.texto = "O pedido já está pago." if pago else "Obrigado. Envie-o aqui em fotografia ou em PDF."
+            if not pago and self.defeito != "nao declara":
+                self.cobrancas[-1][1] = "pendente_confirmacao"
+        elif prefixo == "comprovativo":
             self.pedir_o_comprovativo(contacto)
         elif prefixo == "confirm":
             self.perguntar()
@@ -130,6 +138,7 @@ class No:
         if "q:confirmar" in texto:
             if self.defeito == "sem confirmador":
                 return []
+            self.cobrancas[-1][1] = "paga"
             self.saidas.append("Recebemos o seu pagamento." if self.defeito == "aviso antigo" else self.aviso())
             return [["confirma", ""]]
         opcoes = [{"id": i, "titulo": i} for i in self.opcoes]
@@ -192,7 +201,8 @@ class TestMedicao(unittest.TestCase):
         for defeito, passo in (("nao diz o meio", "um so meio"), ("encomenda antes", "a pergunta"),
                                ("sem instrucoes", "as instrucoes do numerario"),
                                ("duas activas", "mudar de meio"), ("muda para o desligado", "o meio desligado"),
-                               ("sem confirmador", "o dono confirma"), ("aviso antigo", "o aviso de pago"),
+                               ("nao declara", "ja paguei"), ("o ficheiro paga", "o ficheiro nao prova"),
+                               ("o velho declara", "o botao velho"), ("sem confirmador", "o dono confirma"), ("aviso antigo", "o aviso de pago"),
                                ("sem comprovativo", "o comprovativo no aviso"),
                                ("sem botao", "o botao do comprovativo"),
                                ("repete outro texto", "o comprovativo outra vez"),

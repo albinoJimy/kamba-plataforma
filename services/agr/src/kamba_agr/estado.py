@@ -139,6 +139,8 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         # pela razao do `botao`: uma foto de um turno anterior nao volta a criar rascunho
         # no seguinte. E um identificador da `media_assets`, e nao entra na janela.
         "asset_id": invocacao.asset_id,
+        # KAM-402. O id do «É um comprovativo» dela, se ha um pedido por pagar: poe-no o `turno.py`.
+        "anexo": None,
         "messages": [],
         # KAM-426: as deste turno. Enche-as o `turno.py`, com a janela.
         "mensagens_do_turno": [],
@@ -396,6 +398,8 @@ class ConversaState(TypedDict, total=False):
     #: KAM-231. O `asset_id` da imagem deste turno, ou `None`. Ver o
     #: `estado_inicial`.
     asset_id: str | None
+    #: KAM-402. O id do botao que junta essa imagem a uma cobranca, ou `None`. Do turno.
+    anexo: str | None
     messages: Annotated[list[Any], add_messages]
     #: KAM-426. Os `id` (o `message_id`) das mensagens do cliente que **este** turno
     #: junta, por ordem. Um lote coalescido traz mais do que uma, e so com isto um no
