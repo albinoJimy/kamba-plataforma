@@ -103,6 +103,7 @@ import {
   SQL_ACTUALIZAR_TERMOS,
   SQL_ALTERAR_OFERTA,
   SQL_AJUSTAR_STOCK,
+  SQL_ARTIGO_REPARTIDO,
   SQL_COTACAO_VALIDA,
   SQL_DECLARAR_STOCK,
   SQL_LISTAR_OFERTAS,
@@ -656,6 +657,7 @@ export async function vistaDaOfertaCompleta(
  * a mesma quantidade e modo  só renova o `stock_verificado_at`; sem auditoria e
  *                            sem evento
  * outra quantidade           grava, audita e emite
+ * outra, repartido           VALIDATION_ERROR: a quantidade diz-se por ponto (KAM-391)
  * ```
  *
  * ## Desligada
@@ -683,6 +685,7 @@ export async function ajustarStock(
   const igual = grava && antes.stockQuantidade === quantidade && antes.stockModo === modo;
 
   if (grava && antes.stockQuantidade !== quantidade) {
+    if (await repartidoPorPontos(r, ajuste.sku)) return erro("VALIDATION_ERROR");
     const declarada = await comRecusaDeDominio(() =>
       r.repo.noTenant(SQL_DECLARAR_STOCK, [ajuste.sku, ajuste.qty]),
     );
@@ -1033,7 +1036,8 @@ export async function alterarOferta(
 
   // Antes do CAS, porque depois dele uma recusa do stock já só se desfaz lançando.
   // Com a versão velha a resposta é o `conflito`: o dono viu outro reservado.
-  if (r.stockDoDono === true && a.stock !== undefined && BigInt(a.stock) < antes.stockReservada) {
+  const mudaOStock = r.stockDoDono === true && a.stock !== undefined && antes.stockQuantidade !== BigInt(a.stock);
+  if (mudaOStock && (BigInt(a.stock) < antes.stockReservada || (await repartidoPorPontos(r, a.sku)))) {
     const actual = await lerOfertaDoPainel(r, a.sku);
     if (actual === null) return erro("NOT_FOUND");
     return actual.versao === a.versao ? erro("VALIDATION_ERROR") : conflito(actual);
@@ -1159,6 +1163,11 @@ async function comRecusaDeDominio<T>(
     }
     throw excepcao;
   }
+}
+
+/** O artigo está repartido por pontos de stock (KAM-391)? */
+export async function repartidoPorPontos(r: Registo, sku: string): Promise<boolean> {
+  return (await r.repo.noTenant(SQL_ARTIGO_REPARTIDO, [sku])).length > 0;
 }
 
 /** A linha trancada, ou `null`. É o passo 1 da idempotência — ver o módulo. */

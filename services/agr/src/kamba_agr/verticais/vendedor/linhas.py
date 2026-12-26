@@ -49,6 +49,7 @@ from .arestas import (
     PONTO_INDISPONIVEL,
     PONTO_POR_ESCOLHER,
     PONTO_POR_LER,
+    PONTO_SEM_STOCK,
     PONTO_UNICO,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
@@ -90,6 +91,7 @@ _TOQUE: Final = re.compile(
 AVISO_DO_PONTO: Final = {
     levantamento.PONTO_EM_FALTA: PONTO_POR_ESCOLHER,
     levantamento.PONTO_INDISPONIVEL: PONTO_INDISPONIVEL,
+    levantamento.PONTO_SEM_STOCK: PONTO_SEM_STOCK,
     levantamento.LOJA_SEM_PONTOS: LOJA_SEM_PONTOS,
     levantamento.PRAZO: PONTO_POR_LER,
 }
@@ -677,6 +679,8 @@ async def _mudar_de_ponto(
             # Se o unico ja nao e o do carrinho, quem o diz e a proposta com o ponto antigo.
             mesmo = lido["id"] == vivo.get("levantamento_ponto_id")
             return await mostrar_outra_vez(deps, estado, *((PONTO_UNICO,) if mesmo else ()))
+        if lido.get("motivo") == levantamento.PONTO_SEM_STOCK:
+            return await mostrar_outra_vez(deps, estado)
         ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
         return _por_actualizar(deps, estado, vivo, ofertas, None, ())
     dos_pontos = {p["fact_id"] for p in pontos}

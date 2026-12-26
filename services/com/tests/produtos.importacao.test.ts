@@ -19,6 +19,7 @@ import {
   SQL_AJUSTAR_STOCK,
   SQL_AVANCAR_IMPORTACAO,
   SQL_CONCLUIR_IMPORTACAO,
+  SQL_ARTIGO_REPARTIDO,
   SQL_DECLARAR_STOCK,
   SQL_LINHAS_DA_IMPORTACAO,
   SQL_RECUSAR_LINHA_DA_IMPORTACAO,
@@ -138,6 +139,7 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
     }
     const alvo = base.ofertas.get(String(p[1]));
     if (alvo === undefined || alvo["apagada"] === true) return [];
+    if (sql === SQL_ARTIGO_REPARTIDO) return alvo["repartido"] === true ? [{}] : [];
     if (sql === SQL_DECLARAR_STOCK) { alvo["stock_quantidade"] = String(p[2]); return [{ ...alvo }]; }
     if (sql === SQL_AJUSTAR_STOCK) { alvo["stock_modo"] = p[2]; alvo["stock_verificado_at"] = "2026-12-22T12:00:00.000Z"; return [{ ...alvo }]; }
     if (/SET estado = 'publicado'/.test(sql)) {
@@ -320,6 +322,16 @@ test("KAM-390 validacao: as linhas mas recusam-se com o motivo e as outras segue
   ]);
   assert.deepEqual([fim.linhas, fim.tratadas, fim.criadas], [9, 9, 1]);
   assert.equal(m.base.ofertas.get("RES")!["stock_quantidade"], "9", "a reserva nao se atropela");
+});
+
+test("KAM-391: um artigo repartido por pontos recusa outro total, e o mesmo passa", async () => {
+  const m = montar([
+    oferta("REP", { stock_quantidade: "9", repartido: true }), oferta("IGUAL", { stock_quantidade: "9", repartido: true }),
+  ]);
+  await carregar(m, pedido("sku;preco_tipo;preco_kz;stock\nREP;fixo;1100;5\nIGUAL;fixo;1100;9\n"));
+  const fim = await acabada(m);
+  assert.deepEqual(fim.recusadas.map((l) => [l.sku, l.motivo]), [["REP", "stock_repartido"]]);
+  assert.deepEqual(["REP", "IGUAL"].map((sku) => String(m.base.ofertas.get(sku)!["preco_minor"])), ["100000", "110000"]);
 });
 
 test("KAM-390 validacao: uma linha recusada no stock nao deixa o preco escrito", async () => {

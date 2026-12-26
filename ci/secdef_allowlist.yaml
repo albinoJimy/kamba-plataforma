@@ -526,10 +526,24 @@ funcoes:
       KAM-277). O `kamba_app` nao tem `UPDATE` na coluna, e com `SECURITY
       INVOKER` era preciso dar-lho (a 6C, recusada). Escreve so a quantidade e o
       `atualizado_at` de um `sku`; abaixo do reservado recusa o
-      `offer_terms_stock_nao_sobrevende_ck`. O `DEFINER` nao atravessa o `FORCE`:
+      `offer_terms_stock_nao_sobrevende_ck`. Num artigo repartido por pontos
+      recusa outro total (KAM-391). O `DEFINER` nao atravessa o `FORCE`:
       so ve o tenant do contexto e levanta sem ele; nenhuma politica nova.
       `EXECUTE` so do `kamba_app`. `db/tests_produtos/test_stock_do_dono.py` mede
       o reservado, os tenants e o `42501` dos outros papeis.
+
+  - funcao: platform.stock_repartir(p_sku text, p_pontos uuid[], p_quantidades bigint[])
+    adr: ADR-013
+    razao: >-
+      O dono diz quanto ha de um artigo em cada ponto de stock (KAM-391), e a
+      `stock_quantidade` da oferta passa a ser a soma. O `kamba_app` nao tem
+      `UPDATE` em nenhuma das duas quantidades, e com `SECURITY INVOKER` era
+      preciso dar-lho (a 6C do KAM-277, recusada). Escreve um `sku`, so em
+      pontos activos da loja, e abaixo do reservado recusa o
+      `stock_levels_nao_sobrevende_ck`. O `DEFINER` nao atravessa o `FORCE`: so
+      ve o tenant do contexto e levanta sem ele; nenhuma politica nova.
+      `EXECUTE` so do `kamba_app`. `db/tests_encomendas/test_pontos_de_stock.py`
+      mede as reservas, os tenants e o `42501` dos outros papeis.
 
   - funcao: platform.offboarding_acertar(p_tenant uuid, p_resumo text, p_agora timestamp with time zone)
     adr: ADR-015

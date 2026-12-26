@@ -85,6 +85,7 @@ import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { BANDEIRA_DA_ENTREGA, operacoesDaSaida, saidaLigada } from "./saida/index.ts";
 import { indicadoresLigados, operacoesDosIndicadores } from "./indicadores/index.ts";
 import { BANDEIRA_DO_PAINEL_DO_DIA, operacoesDoDia } from "./dia/index.ts";
+import { operacoesDoStockPorPonto } from "./stock/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -189,6 +190,13 @@ export const BANDEIRA_DAS_DEVOLUCOES = "COM_REEMBOLSOS_DO_DONO";
  * `onboarding-web` lê o mesmo nome para mostrar o formulário.
  */
 export const BANDEIRA_DA_FICHA_DO_PRODUTO = "COM_FICHA_DO_PRODUTO";
+
+/**
+ * KAM-391: a loja declara os pontos onde tem stock e reparte os artigos por eles. Só `"1"` liga, e
+ * pede a `COM_STOCK_DO_DONO`. O `onboarding-web` lê o mesmo nome para mostrar a página. Desligada
+ * deixa de se poder repartir, e o que está repartido continua a reservar-se por ponto.
+ */
+export const BANDEIRA_DOS_PONTOS_DE_STOCK = "COM_PONTOS_DE_STOCK";
 
 /** As bandeiras ligadas, lidas do ambiente. Vazio no Piloto. */
 function bandeirasDoAmbiente(): readonly string[] {
@@ -366,6 +374,12 @@ if (
   throw new Error(`${BANDEIRA_DO_STOCK_DO_DONO}=1 pede ${BANDEIRA_DA_RESERVA}=1`);
 }
 
+// O total de um artigo repartido é a soma do que o dono declara em cada ponto.
+const comPontosDeStock = process.env[BANDEIRA_DOS_PONTOS_DE_STOCK]?.trim() === "1";
+if (comPontosDeStock && process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() !== "1") {
+  throw new Error(`${BANDEIRA_DOS_PONTOS_DE_STOCK}=1 pede ${BANDEIRA_DO_STOCK_DO_DONO}=1`);
+}
+
 const comZonas = process.env[BANDEIRA_DAS_ZONAS_DE_ENTREGA]?.trim() === "1";
 const comCarrinhos = carrinhosGuardados(process.env);
 const comIdentificacao = identificacaoLigada(process.env);
@@ -436,6 +450,9 @@ const moradas =
 /** Os pontos de levantamento da loja (KAM-397), só com a flag. */
 const pontos = comPontos ? operacoesDosPontos(transaccaoDeTenant) : undefined;
 
+/** O stock por ponto da loja (KAM-391), só com a flag. */
+const stock = comPontosDeStock ? operacoesDoStockPorPonto(transaccaoDeTenant) : undefined;
+
 /** As devoluções e o extracto do banco (KAM-404), só com a flag. */
 const devolucoes =
   process.env[BANDEIRA_DAS_DEVOLUCOES]?.trim() === "1"
@@ -481,7 +498,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, indicadores, fichas, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, indicadores, fichas, stock, log }).fetch,
     hostname,
     port: listenPort,
   },

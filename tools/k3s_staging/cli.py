@@ -18,7 +18,7 @@ from . import (
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli, revisao,
-    saida_e_entrega, segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, textos_da_compra, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -68,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
     p = comandos.add_parser("pontos-na-conversa", help="o ponto na conversa do cliente em staging, no no: medicao, nao gate (KAM-397)")
+    jornada.argumentos(p)
+    p = comandos.add_parser("stock-por-ponto", help="o stock por loja ou armazem na conversa em staging, no no: medicao, nao gate (KAM-391)")
     jornada.argumentos(p)
     d = comandos.add_parser("dias-marcados", help="um dia que a loja fecha, na conversa em staging, no no: medicao, nao gate (KAM-474)")
     jornada.argumentos(d)
@@ -176,6 +178,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return levantamento.comando(raiz, opcoes)
         if opcoes.comando == "pontos-na-conversa":
             return pontos_na_conversa.comando(raiz, opcoes)
+        if opcoes.comando == "stock-por-ponto":
+            return stock_por_ponto.comando(raiz, opcoes)
         if opcoes.comando == "ficha":
             return ficha.comando(raiz, opcoes)
         if opcoes.comando == "menu":

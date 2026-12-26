@@ -51,6 +51,8 @@ refaz-se), as fases por fazer ficam `cancelada`, e nada se apaga. Um pedido novo
 * **Os pontos de levantamento** (`pickup_points`, KAM-397) limpam-se em vez de se apagarem: as encomendas
   apontam para eles e ficam pelo prazo fiscal. O endereço e o contacto saem, o ponto fica desligado, e o
   certificado di-lo retido com esse fundamento, nunca apagado.
+* **O stock por ponto** (`stock_points` e `stock_levels`, KAM-391) fica como as ofertas: não tem dado de pessoa, e as reservas
+  apontam para os pontos. Vai no pacote do titular.
 * **O que vive fora da base**: os *traces*, as *caches* e os fornecedores de LLM e STT. Não têm caminho de
   eliminação nesta versão, e o certificado lista-os como retidos, com o fundamento. **A conta do Chatwoot e os
   trabalhos da fila saem desde o KAM-332**, pelo processo de lote, antes da purga dos dados (§6); o certificado
@@ -260,3 +262,4 @@ não duplica nada (KAM-098, critério 9).
 | 1.4 | Dezembro 2026 | KAM-304: o §3 diz o que acontece a um objecto do STO com a chave fora da forma canónica — a purga apaga-o e conta-o à parte, a exportação regista-o no manifesto, e nenhuma das duas sai do prefixo do tenant. | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | KAM-248: o §6 diz as provas do titular na base (`0101`), o caminho do *token* de cada WABA (P1 = A, projecto Doppler), que o `onboarding_otp` e o `onboarding_guia` saem na purga (P4 = A), e passa o que falta ao KAM-332. | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | KAM-332: o §6 diz o pedido do titular de ponta a ponta (as duas rotas do painel e a operação interna do lote que abre o pedido, com as provas conferidas na base) e que o ramo do 404 da Graph saiu; o §3 tira a conta do Chatwoot e os trabalhos da fila do que não tem caminho, e o §6 diz o resto da purga (as duas unidades no processo de lote, e a purga dos dados à espera delas) e que o projecto Doppler dos *tokens* e a infraestrutura de `prod` que o lê são do fundador. | Equipa KAMBÁ |
+| 1.7 | Dezembro 2026 | KAM-391: o §3 diz que o stock por ponto fica, como as ofertas, e que vai no pacote do titular. | Equipa KAMBÁ (redigido por agente) |
