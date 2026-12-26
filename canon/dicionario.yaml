@@ -16810,6 +16810,7 @@ entradas:
     nomes_nota:
       - "llm"
       - "regra"
+      - "classificador_indisponivel"
     variantes_literais: []
   - seccao: "3.58"
     conceito: "Sujeito de uma decisão"
@@ -17113,6 +17114,7 @@ entradas:
       - "regra"
       - "screen"
       - "id"
+      - "classificador_indisponivel"
       - "screening_indisponivel"
     variantes_literais: []
   - seccao: "3.59"
@@ -33214,9 +33216,8 @@ entradas:
       - "screening_decision"
     nomes_nota:
       - "condicional"
-    variantes_literais:
-      - "condicional"
       - "classificador_indisponivel"
+    variantes_literais: []
   - seccao: "3.136"
     conceito: "Há quanto tempo falta ler"
     canonico: "screening_por_ler_age_seconds"
@@ -38443,10 +38444,5 @@ variantes:
     seccao: "3.66"
     conceito: "Trabalho de imagem"
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
-  - nome: "classificador_indisponivel"
-    tipo: "nome"
-    seccao: "3.136"
-    conceito: "Sem resposta do classificador"
-    canonico: "sem linha na screening_decision"
 
 contradicoes: []
