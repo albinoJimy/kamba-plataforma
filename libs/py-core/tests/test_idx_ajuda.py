@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from kamba_core.idx.ajuda import referencias, so_uma_referencia
+from kamba_core.idx.ajuda import codigos_de_barras, juntar_codigos, referencias, so_uma_referencia
 
 
 class TestReferencias(unittest.TestCase):
@@ -45,6 +45,43 @@ class TestReferencias(unittest.TestCase):
 
     def test_uma_mensagem_comprida_nao_faz_uma_consulta_comprida(self) -> None:
         self.assertEqual(len(referencias(" ".join(f"ref-{n}" for n in range(100)))), 5)
+
+
+class TestCodigosDeBarras(unittest.TestCase):
+    """KAM-385. O algarismo de controlo e o do GTIN: «4006381333931» e o exemplo de um codigo impresso."""
+
+    def test_os_que_a_frase_diz(self) -> None:
+        for texto, esperado in {
+            "4006381333931": ("04006381333931",),
+            "tem o 4 006381 333931?": ("04006381333931",),
+            "quero 2 do 4006381333931": ("04006381333931",),
+            "2 4006381333931": ("04006381333931",),
+            "4006381-333931": ("04006381333931",),
+            "036000291452": ("00036000291452",),
+            "0036000291452": ("00036000291452",),
+            "96385074": ("00000096385074",),
+            "10614141000415": ("10614141000415",),
+        }.items():
+            with self.subTest(texto=texto):
+                self.assertEqual(codigos_de_barras(texto), esperado)
+
+    def test_os_que_nao_sao(self) -> None:
+        for texto in (
+            "", "camisa azul", "4006381333930", "0000000000000", "923456789", "+244923456789", "+4006381333931",
+            "400638133393100000", "5000 kz", "400\n6381333931",
+        ):
+            with self.subTest(texto=texto):
+                self.assertEqual(codigos_de_barras(texto), ())
+
+    def test_escrito_as_partes_junta_se_e_o_resto_fica(self) -> None:
+        for texto, esperado in {
+            "quero 4 006381 333931 já": "quero 4006381333931 já",
+            "2 4 006381 333931": "2 4006381333931",
+            "quero 2 camisas": "quero 2 camisas",
+            "9638 5074": "9638 5074",
+        }.items():
+            with self.subTest(texto=texto):
+                self.assertEqual(juntar_codigos(texto), esperado)
 
 
 if __name__ == "__main__":

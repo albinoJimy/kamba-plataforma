@@ -146,6 +146,87 @@ class TestAjuda(ComFicha):
         self.assertEqual([c["sku"] for c in dados["candidatos"]], ["cam-003", "cam-002"])
         self.assertTrue(dados["so_parecidos"])
 
+    # --- codigo de barras (KAM-385)
+
+    CODIGO = "4006381333931"
+
+    def codigo(self, sku: str, codigo: str, tenant: str | None = None) -> None:
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET codigo_barras = %s WHERE tenant_id = %s AND sku = %s",
+            (codigo, tenant or self.loja, sku),
+        )
+
+    def com_codigo(self, texto: str, **opcoes: Any) -> list[str]:
+        return [c["sku"] for c in self.pedir(texto, com_codigo=True, **opcoes)["candidatos"]]
+
+    def test_o_codigo_exacto_mostra_so_esse_artigo_e_nao_o_devolve(self) -> None:
+        self.moda()
+        self.codigo("cam-003", self.CODIGO)
+        for texto in (self.CODIGO, "tem o 4 006381 333931?", f"quero 2 do {self.CODIGO}", f"camisa azul {self.CODIGO}"):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.com_codigo(texto), ["cam-003"])
+        self.assertNotIn(self.CODIGO, repr(self.pedir(self.CODIGO, com_codigo=True)))
+        # Com a flag desligada, nem se olha para o codigo.
+        self.assertNotIn("cam-003", [c["sku"] for c in self.pedir(self.CODIGO, {"referencia": "texto"})["candidatos"]])
+
+    def test_o_codigo_de_doze_e_o_de_treze_com_o_zero_sao_o_mesmo(self) -> None:
+        self.moda()
+        self.codigo("cam-003", "036000291452")
+        self.assertEqual(self.com_codigo("0036000291452"), ["cam-003"])
+
+    def test_um_codigo_que_nao_existe_segue_para_a_pesquisa(self) -> None:
+        self.moda()
+        self.codigo("cam-001", "96385074")
+        self.assertIn("cam-003", self.com_codigo(f"camisa preta {self.CODIGO}"))
+        self.assertEqual(self.com_codigo(self.CODIGO), [])
+
+    def test_a_referencia_sem_olhar_a_maiusculas_nem_hifenes(self) -> None:
+        self.moda()
+        for texto in ("CAM-002", "cam-002", "CAM002", "cam002", "c-am-002"):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.com_codigo(texto), ["cam-002"])
+
+    def test_a_igual_ganha_a_que_so_difere_nos_hifenes(self) -> None:
+        self.moda()
+        self.produto("cam002", "Boné", 3_000, categoria="moda")
+        self.assertEqual(self.com_codigo("cam-002"), ["cam-002"])
+        self.assertEqual(self.com_codigo("CAM002"), ["cam002"])
+        self.assertEqual(self.com_codigo("c-am-002"), ["cam-002", "cam002"])
+
+    def test_uma_loja_que_usa_o_codigo_como_referencia(self) -> None:
+        self.moda()
+        self.produto("036000291452", "Caderno", 900, categoria="outra")
+        for texto in ("036000291452", "0 36000 29145 2", "ref. 036000291452"):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.com_codigo(texto), ["036000291452"])
+
+    def test_dois_codigos_mostram_se_pela_ordem(self) -> None:
+        self.moda()
+        self.codigo("cam-003", self.CODIGO)
+        self.codigo("cam-001", "96385074")
+        dados = self.pedir(f"{self.CODIGO} e 96385074", com_codigo=True)
+        self.assertEqual([c["sku"] for c in dados["candidatos"]], ["cam-003", "cam-001"])
+        self.assertTrue(dados["so_parecidos"])
+
+    def test_um_artigo_pausado_nao_se_encontra_pelo_codigo(self) -> None:
+        self.moda()
+        self.codigo("cam-003", self.CODIGO)
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET estado = 'pausado' WHERE tenant_id = %s AND sku = 'cam-003'", (self.loja,)
+        )
+        self.assertEqual(self.com_codigo(self.CODIGO), [])
+
+    def test_o_codigo_de_outra_loja_nao_se_encontra(self) -> None:
+        self.moda()
+        outra = self.tenant_em("ativo")
+        self.produto("cam-900", "Camisa verde", 12_500, categoria="moda", tenant=outra)
+        self.codigo("cam-900", self.CODIGO, tenant=outra)
+        for texto in (self.CODIGO, "cam-900", "cam900"):
+            with self.subTest(texto=texto):
+                pedido = self.pedir(texto, {"referencia": "texto"}, com_codigo=True)
+                self.assertEqual(pedido["candidatos"], ())
+        self.assertEqual(self.com_codigo(self.CODIGO, tenant=outra), ["cam-900"])
+
     # --- a loja e o papel
 
     def test_uma_loja_suspensa_nao_oferece_nada(self) -> None:

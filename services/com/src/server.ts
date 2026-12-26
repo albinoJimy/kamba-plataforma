@@ -160,6 +160,12 @@ export const BANDEIRA_DA_RESERVA = "COM_RESERVA_NA_CRIACAO";
 export const BANDEIRA_DO_STOCK_DO_DONO = "COM_STOCK_DO_DONO";
 
 /**
+ * KAM-385: o dono escreve o código de barras dos produtos, no painel e por CSV. Só `"1"`
+ * liga. O `onboarding-web` lê o mesmo nome para mostrar o campo.
+ */
+export const BANDEIRA_DO_CODIGO_DE_BARRAS = "COM_CODIGO_DE_BARRAS";
+
+/**
  * KAM-396: a loja declara zonas de entrega, e uma encomenda para entregar leva a zona e a
  * taxa. Só `"1"` liga. O `onboarding-web` lê o mesmo nome para mostrar a página.
  */
@@ -393,6 +399,7 @@ const operacoes = operacoesDoCom({
   bandeiras: bandeirasDoAmbiente(),
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
   stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
+  codigoDeBarras: process.env[BANDEIRA_DO_CODIGO_DE_BARRAS]?.trim() === "1",
   zonasDeEntrega: comZonas,
   moradaDeEntrega: comMoradas,
   moradas: cofreDasMoradas,

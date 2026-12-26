@@ -824,6 +824,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     precoMaximoKz: precoMaximoKz(process.env["PAINEL_PRECO_MAXIMO_KZ"]),
     // KAM-390: a mesma do COM. Só «1» a liga.
     stockDoDono: process.env["COM_STOCK_DO_DONO"]?.trim() === "1",
+    codigoDeBarras: process.env["COM_CODIGO_DE_BARRAS"]?.trim() === "1",
     reentrada: {
       otp,
       telefoneDoCaso: (id) => registo.telefoneDoCaso(id),

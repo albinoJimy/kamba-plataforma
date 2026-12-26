@@ -4,6 +4,7 @@
  *     GET   /painel/produtos        a lista, sem formulários (KAM-206)
  *     GET   /painel/produtos/:id    um produto, com o formulário (critério 2)
  *     PATCH /painel/produtos/:id    o preço e, com a `COM_STOCK_DO_DONO`, o stock,
+ *                                   e com a `COM_CODIGO_DE_BARRAS` o código de barras,
  *                                   com `Idempotency-Key` e versão
  *     POST  /painel/produtos/:id/ficha   a ficha, com a `COM_FICHA_DO_PRODUTO` (KAM-388)
  *
@@ -35,7 +36,7 @@ const MOTIVO_DA_FICHA: Readonly<Record<number, MotivoDeErro>> = {
   401: "sem_sessao", 404: "nao_encontrado", 409: "conflito", 503: "indisponivel",
 };
 
-export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotencia, metricas, maximoKz, stockDoDono, falhou, sessaoDe }: ContextoDoPainel): void {
+export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotencia, metricas, maximoKz, stockDoDono, codigoDeBarras, falhou, sessaoDe }: ContextoDoPainel): void {
   app.get("/painel/produtos", async (c) => {
     metricas.pedido("produtos");
     const n = nonce();
@@ -71,7 +72,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     ]);
     if (r.tipo === "ok") {
       const ficha = lida === undefined ? [] : [seccaoDaFicha(sku, lida.tipo === "ok" ? lida.valor : null), GUIAO_DA_FICHA];
-      return html(paginaDoProduto(n, r.valor, stockDoDono, ...ficha), 200, n, sessao.renovar);
+      return html(paginaDoProduto(n, r.valor, { stockDoDono, codigoDeBarras }, ...ficha), 200, n, sessao.renovar);
     }
     const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
     falhou("produto", indisponivel ? "indisponivel" : "nao_encontrado");
@@ -109,7 +110,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       return json({ erro: "corpo" }, 400, renovar);
     }
     const sku = c.req.param("id");
-    const leitura = lerPedido(corpo, maximoKz, stockDoDono);
+    const leitura = lerPedido(corpo, maximoKz, stockDoDono, codigoDeBarras);
     if (leitura.tipo === "erro") {
       falhou("gravar", "invalido");
       return json({ erro: "campo", campo: leitura.campo }, 400, renovar);
@@ -142,7 +143,12 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
         preco,
         versao: pedido.versao,
         ...(pedido.stock === null ? {} : { stock: pedido.stock }),
+        ...(pedido.codigoBarras === undefined ? {} : { codigoBarras: pedido.codigoBarras }),
       });
+      if (r.tipo === "ok" && pedido.codigoBarras !== undefined && (r.valor.codigoBarras ?? null) !== pedido.codigoBarras) {
+        // Como o stock, logo abaixo: a `COM_CODIGO_DE_BARRAS` só está ligada aqui.
+        return { estado: 503, corpo: { erro: "indisponivel" } };
+      }
       if (r.tipo === "ok" && pedido.stock !== null && r.valor.stockQuantidade !== pedido.stock) {
         // O COM tem a `COM_STOCK_DO_DONO` desligada e não gravou a quantidade: um
         // «gravado» aqui deixava o bot vender o que o dono pôs a zero.
@@ -158,6 +164,10 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
         if (agora.tipo === "ok" && pedido.stock < agora.valor.stockReservada) {
           return { estado: 409, corpo: { erro: "stock_reservado", minimo: agora.valor.stockReservada } };
         }
+      }
+      // A forma do código já se conferiu aqui: o que o COM recusa é outro produto da loja ter o mesmo.
+      if (r.erro === "VALIDATION_ERROR" && typeof pedido.codigoBarras === "string") {
+        return { estado: 409, corpo: { erro: "codigo_repetido" } };
       }
       if (r.erro === "VALIDATION_ERROR") return { estado: 400, corpo: { erro: "campo", campo: "pedido" } };
       return { estado: 503, corpo: { erro: "indisponivel" } };

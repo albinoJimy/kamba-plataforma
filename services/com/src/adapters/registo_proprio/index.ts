@@ -465,6 +465,11 @@ export interface Dependencias {
    */
   readonly stockDoDono?: boolean;
   /**
+   * KAM-385 (`COM_CODIGO_DE_BARRAS`): o dono escreve o código de barras, no painel e por CSV.
+   * Desligado por omissão: o código não se grava, e a coluna do CSV é desconhecida.
+   */
+  readonly codigoDeBarras?: boolean;
+  /**
    * KAM-396 (`COM_ZONAS_DE_ENTREGA`): uma entrega pede uma zona activa da loja e soma a
    * taxa dela. Desligado por omissão. Ver o `zonasDeEntrega` do `create_order.ts`.
    */
@@ -552,6 +557,8 @@ export interface Registo {
   readonly ctx: ReturnType<typeof exigirCtx>;
   /** A `COM_STOCK_DO_DONO`. Ver o `stockDoDono` das `Dependencias`. */
   readonly stockDoDono?: boolean;
+  /** A `COM_CODIGO_DE_BARRAS`. Ver o `codigoDeBarras` das `Dependencias`. */
+  readonly codigoDeBarras?: boolean;
   /**
    * A porta estreita para as **chamadas de função** da transacção.
    *
@@ -634,6 +641,7 @@ export async function comRegisto<T>(
       ids,
       ctx: validado,
       stockDoDono: deps.stockDoDono === true,
+      codigoDeBarras: deps.codigoDeBarras === true,
       repo: repoBase(cliente, validado.tenantId, ids.merchantId),
       emitir: chamadasDeFuncao(cliente),
     });
@@ -1272,6 +1280,7 @@ export function operacoesDoCom(
   });
   const porta = adaptadorRegisto(deps, agora);
   const importacao = importacoes({
+    codigoDeBarras: deps.codigoDeBarras === true,
     abrir: (ctx, trabalho) => comRegisto(deps, ctx, trabalho),
     async publicavel(ctx, sku, nome) {
       const decidido = await screenDoCom(ctx, {

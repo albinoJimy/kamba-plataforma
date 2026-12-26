@@ -18,7 +18,7 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from kamba_core.idx.ajuda import referencias, so_uma_referencia
+from kamba_core.idx.ajuda import codigos_de_barras, referencias, so_uma_referencia
 
 from ...saida import PREFIXO_DA_CATEGORIA, PREFIXO_DE_DETALHES, PREFIXO_DE_MAIS, TITULO_DA_CATEGORIA
 from ...tls.erros import NOT_FOUND, OUT_OF_STOCK
@@ -30,6 +30,7 @@ from .ficha import tocou_em
 from .leitura import _texto_a_tratar, _texto_do_turno, nomeia_artigo
 from .pagamento import declarou_pagamento, fala_de_pagar
 from .perguntas import perguntar
+from .quantidade import ler_quantidade
 from .textos import BOTAO_HUMANO, TEXTOS_DA_AJUDA
 
 #: Passado isto a procurar alternativas, ja nao se le o preco delas: sai a resposta de sempre. *Proposta*.
@@ -51,7 +52,10 @@ async def escreveu_uma_referencia(
     if not deps.ajuda_na_pesquisa or estado.get("input_kind") == "interactive":
         return False
     pela_palavra = intencao == "pagamento_estado" and not declarou_pagamento(texto) and not fala_de_pagar(texto)
-    if not (referencias(texto) if pela_palavra else intencao is None and so_uma_referencia(texto)):
+    # «2 5601234567892» e uma compra, e segue para ela.
+    codigo = deps.codigo_do_artigo and bool(codigos_de_barras(texto)) and (ler_quantidade(texto).valor or 1) == 1
+    sozinha = intencao is None and (so_uma_referencia(texto) or codigo)
+    if not (referencias(texto) or codigo if pela_palavra else sozinha):
         return False
     lido = await _invocar(
         deps, estado, "search_catalog", {"query": _query(texto), "filtros": {FILTRO_DA_REFERENCIA: "texto"}}

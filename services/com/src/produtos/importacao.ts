@@ -64,7 +64,7 @@ import {
 } from "./consultas.ts";
 import type { EstadoDaOferta } from "./contrato.ts";
 import { lerFolha, type LinhaDaFolha, type RecusaDaFolha, type RecusaDaLinha } from "./folha.ts";
-import { ajustarStock, lerParaEscrita, publishProduct, upsertProductDraft } from "./produtos.ts";
+import { ajustarStock, codigoEmUso, gravarCodigoDeBarras, lerParaEscrita, publishProduct, upsertProductDraft } from "./produtos.ts";
 
 /** Porque se recusa uma linha ao aplicá-la. Lista fechada, ao lado das `RECUSAS_DA_LINHA`. */
 export const RECUSAS_AO_APLICAR = [
@@ -72,6 +72,7 @@ export const RECUSAS_AO_APLICAR = [
   "produto_arquivado",
   "variacao_por_confirmar",
   "abaixo_do_reservado",
+  "codigo_barras_de_outro_produto",
   "mudou_entretanto",
   "recusada_pela_base",
 ] as const;
@@ -125,6 +126,8 @@ export type RespostaDaImportacao =
   | { readonly resultado: "em_curso" | "repetida" | "aceite"; readonly importacao: EstadoDaImportacao };
 
 export interface DependenciasDaImportacao {
+  /** A `COM_CODIGO_DE_BARRAS`: a folha aceita a coluna `codigo_barras` (KAM-385). */
+  readonly codigoDeBarras?: boolean;
   /** Uma transacção com o contexto do tenant (`comRegisto`). Lançar desfaz. */
   readonly abrir: <T>(ctx: Ctx, trabalho: (r: Registo) => Promise<T>) => Promise<T>;
   /** Passa um nome pelo screening e diz se se pode publicar. Lança com a base em baixo. */
@@ -206,7 +209,7 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
   async function iniciar(ctx: Ctx, pedido: PedidoDeImportacao): Promise<ResultadoFinal<RespostaDaImportacao>> {
     // O dono é quem responde pelos preços e pela publicação, como no `alterarOferta`.
     if (ctx.actor.kind !== "dono") return erro("VALIDATION_ERROR");
-    const folha = lerFolha(pedido.conteudo, pedido.precoMaximoMinor);
+    const folha = lerFolha(pedido.conteudo, pedido.precoMaximoMinor, deps.codigoDeBarras === true);
     if (folha.tipo === "recusada") {
       return ok({ resultado: "recusada", motivo: folha.motivo, coluna: folha.coluna ?? null });
     }
@@ -409,6 +412,10 @@ async function aplicarLinha(
   if (!t.confirmarVariacao && antes !== null && variaDemais(antes.precoMinor, preco.minor)) {
     throw new LinhaRecusadaError("variacao_por_confirmar");
   }
+  const mudaOCodigo = linha.codigoBarras !== undefined && linha.codigoBarras !== antes?.codigoBarras;
+  if (mudaOCodigo && (await codigoEmUso(r, linha.sku, linha.codigoBarras!))) {
+    throw new LinhaRecusadaError("codigo_barras_de_outro_produto");
+  }
 
   const categoria = linha.categoria ?? antes?.categoria ?? undefined;
   const escrita = await upsertProductDraft(
@@ -434,6 +441,9 @@ async function aplicarLinha(
     const ajuste = await ajustarStock(r, { sku: linha.sku, qty: linha.stock, motivo: "ajuste_do_dono" });
     if (ajuste.tipo !== "ok") throw new LinhaRecusadaError("recusada_pela_base");
   }
+  if (mudaOCodigo) {
+    await gravarCodigoDeBarras(r, linha.sku, antes?.codigoBarras ?? null, linha.codigoBarras!, "importacao_do_dono");
+  }
   if (aPublicar !== null) {
     const publicada = await publishProduct(
       r,
@@ -454,7 +464,8 @@ async function aplicarLinha(
     antes.precoMinor !== preco.minor ||
     (linha.preco !== undefined && antes.precoValidoAte !== null) ||
     antes.categoria !== (categoria ?? null) ||
-    (linha.stock !== undefined && antes.stockQuantidade !== BigInt(linha.stock));
+    (linha.stock !== undefined && antes.stockQuantidade !== BigInt(linha.stock)) ||
+    mudaOCodigo;
   return { efeito: mudou ? "actualizada" : "igual", publicada };
 }
 

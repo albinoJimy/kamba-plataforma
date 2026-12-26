@@ -63,7 +63,7 @@
  * um PostgreSQL real. É **NÃO VERIFICADO**, e está escrito onde se afirma.
  */
 
-import { eCategoriaDeProduto } from "@kamba/core-ts/trust";
+import { eCategoriaDeProduto, lerCodigoDeBarras } from "@kamba/core-ts/trust";
 
 import {
   conflito,
@@ -103,8 +103,10 @@ import {
   SQL_ACTUALIZAR_TERMOS,
   SQL_ALTERAR_OFERTA,
   SQL_AJUSTAR_STOCK,
+  SQL_CODIGO_EM_USO,
   SQL_COTACAO_VALIDA,
   SQL_DECLARAR_STOCK,
+  SQL_GRAVAR_CODIGO_DE_BARRAS,
   SQL_LISTAR_OFERTAS,
   SQL_OFERTA_DO_PAINEL,
   SQL_PESQUISAR,
@@ -113,9 +115,11 @@ import {
   SQL_TERMOS_PARA_ESCRITA,
 } from "./consultas.ts";
 import {
+  auditarCodigo,
   auditarPreco,
   auditarStock,
   type Instantaneo,
+  type Origem,
 } from "./auditoria.ts";
 import {
   emitirPrecoAlterado,
@@ -162,8 +166,14 @@ function lerTermos(linha: Readonly<Record<string, unknown>>): TermosDaOferta {
     // Uma categoria fora da lista não chega aqui (`offer_terms_categoria_ck`),
     // e se chegasse lia-se como nenhuma: nula não publica, e não se inventa.
     categoria: eCategoriaDeProduto(linha["categoria"]) ? linha["categoria"] : null,
+    codigoBarras: emCodigo(linha["codigo_barras"]),
     atualizadoAt: emInstante(linha["atualizado_at"]) ?? "",
   };
+}
+
+/** O código de barras de uma linha, ou `null` sem ele. */
+function emCodigo(valor: unknown): string | null {
+  return typeof valor === "string" ? valor : null;
 }
 
 /**
@@ -994,6 +1004,7 @@ const FORMA_DA_VERSAO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
  * 4. SQL_ALTERAR_OFERTA             zero linhas => conflito, com a releitura
  * 5. preço mudou                    audit_log + catalog.price_changed
  * 6. stock veio                     o ajustarStock: audit_log + stock.adjusted
+ * 7. código de barras mudou         grava e audita (KAM-385, com a `COM_CODIGO_DE_BARRAS`)
  * ```
  *
  * **O CAS corre sempre que alguma coisa muda, incluindo só o stock**: é a
@@ -1015,7 +1026,7 @@ export async function alterarOferta(
   if (r.ctx.actor.kind !== "dono") return erro("VALIDATION_ERROR");
   if (typeof a.sku !== "string" || a.sku.trim().length === 0) return erro("VALIDATION_ERROR");
   if (a.preco === null) {
-    if (a.stock === undefined) return erro("VALIDATION_ERROR");
+    if (a.stock === undefined && a.codigoBarras === undefined) return erro("VALIDATION_ERROR");
   } else {
     if (!(PRECO_TIPOS as readonly string[]).includes(a.preco.tipo)) return erro("VALIDATION_ERROR");
     if ((a.preco.tipo === SOB_CONSULTA) !== (a.preco.minor === null)) return erro("VALIDATION_ERROR");
@@ -1027,9 +1038,21 @@ export async function alterarOferta(
   if (typeof a.versao !== "string" || !FORMA_DA_VERSAO.test(a.versao)) {
     return erro("VALIDATION_ERROR");
   }
+  // Desligada, o código fica por gravar e a resposta traz o que lá está: o painel compara-o.
+  const codigoPedido = r.codigoDeBarras === true ? a.codigoBarras : undefined;
+  const codigo = typeof codigoPedido === "string" ? lerCodigoDeBarras(codigoPedido) : codigoPedido;
+  if (typeof codigoPedido === "string" && codigo === null) return erro("VALIDATION_ERROR");
 
   const antes = await lerParaEscrita(r, a.sku);
   if (antes === null || antes.estado === "arquivado") return erro("NOT_FOUND");
+  const mudouOCodigo = codigo !== undefined && codigo !== (antes.codigoBarras ?? null);
+
+  // Antes do CAS, pela razão do stock, logo abaixo.
+  if (mudouOCodigo && codigo !== null && (await codigoEmUso(r, a.sku, codigo))) {
+    const actual = await lerOfertaDoPainel(r, a.sku);
+    if (actual === null) return erro("NOT_FOUND");
+    return actual.versao === a.versao ? erro("VALIDATION_ERROR") : conflito(actual);
+  }
 
   // Antes do CAS, porque depois dele uma recusa do stock já só se desfaz lançando.
   // Com a versão velha a resposta é o `conflito`: o dono viu outro reservado.
@@ -1048,7 +1071,7 @@ export async function alterarOferta(
   const mudouOPreco =
     a.preco !== null &&
     (antes.precoTipo !== preco.tipo || antes.precoMinor !== preco.minor || antes.precoValidoAte !== null);
-  if (!mudouOPreco && a.stock === undefined) {
+  if (!mudouOPreco && a.stock === undefined && !mudouOCodigo) {
     // Nada a gravar. A versão continua a decidir a resposta: um dono com uma
     // página velha não recebe «gravado» só porque o valor coincide.
     const actual = await lerOfertaDoPainel(r, a.sku);
@@ -1085,8 +1108,31 @@ export async function alterarOferta(
       throw new Error(`o ajuste de stock do painel falhou depois do CAS: ${ajuste.tipo}`);
     }
   }
+  if (mudouOCodigo) await gravarCodigoDeBarras(r, a.sku, antes.codigoBarras ?? null, codigo, "painel_do_dono");
   const depois = await lerOfertaDoPainel(r, a.sku);
   return depois === null ? erro("NOT_FOUND") : ok(depois);
+}
+
+/** Se outro produto da loja já tem este código de barras (KAM-385). */
+export async function codigoEmUso(r: Registo, sku: string, codigo: string): Promise<boolean> {
+  return (await r.repo.noTenant(SQL_CODIGO_EM_USO, [sku, codigo])).length > 0;
+}
+
+/**
+ * Grava o código de barras e audita (KAM-385). A linha já está trancada e o código já se conferiu.
+ *
+ * Uma recusa da base **sobe**, para desfazer a transacção: só acontece quando outro produto ficou
+ * com o código entretanto, e quem repetir recebe a recusa do `codigoEmUso`.
+ */
+export async function gravarCodigoDeBarras(
+  r: Registo,
+  sku: string,
+  antes: string | null,
+  depois: string | null,
+  origem: Origem,
+): Promise<void> {
+  await r.repo.noTenant(SQL_GRAVAR_CODIGO_DE_BARRAS, [sku, depois]);
+  await auditarCodigo(r.emitir, r.ctx.tenantId, r.ctx.actor, sku, { codigo_barras: antes }, { codigo_barras: depois }, origem);
 }
 
 /** Uma oferta na forma do painel, ou `null`. */
@@ -1110,6 +1156,7 @@ function lerOferta(linha: Readonly<Record<string, unknown>>): OfertaDoPainel {
       quantidade === null || quantidade === undefined ? null : Number(quantidade),
     stockReservada: Number(linha["stock_reservada"] ?? 0),
     stockVerificadoAt: emInstante(linha["stock_verificado_at"]),
+    codigoBarras: emCodigo(linha["codigo_barras"]),
     estado: linha["estado"] as EstadoDaOferta,
     versao: String(linha["versao"]),
   };

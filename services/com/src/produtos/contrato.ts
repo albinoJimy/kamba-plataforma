@@ -273,6 +273,8 @@ export interface TermosDaOferta {
    * publicar sem ela.
    */
   readonly categoria: CategoriaDeProduto | null;
+  /** O código de barras (KAM-385). Só a leitura para escrita o traz: não vai para a vista do cliente. */
+  readonly codigoBarras?: string | null;
   readonly atualizadoAt: string;
 }
 
@@ -366,6 +368,8 @@ export interface OfertaDoPainel {
   readonly stockQuantidade: number | null;
   readonly stockReservada: number;
   readonly stockVerificadoAt: string | null;
+  /** O código de barras (KAM-385). `null` sem código. */
+  readonly codigoBarras: string | null;
   readonly estado: EstadoDaOferta;
   /** O `atualizado_at` com microssegundos: a versão optimista. */
   readonly versao: string;
@@ -392,6 +396,8 @@ export interface AlteracaoDeOferta {
    */
   readonly preco: { readonly tipo: PrecoTipo; readonly minor: bigint | null } | null;
   readonly stock?: number | undefined;
+  /** O código de barras (KAM-385): `null` tira o que lá está, e ausente não lhe mexe. */
+  readonly codigoBarras?: string | null | undefined;
   /** A versão que o dono viu. Com outra na linha, a resposta é `conflito`. */
   readonly versao: string;
 }
