@@ -35,38 +35,38 @@ depends_on = None
 # So muda corpos de funcoes: a versao anterior da aplicacao chama-as da mesma forma, e so ve menos recusas.
 fase = "expand"
 
-EMITIR = "platform.evt_emitir(text, smallint, uuid, text, text, jsonb, text, text[], uuid, uuid, text, text, timestamptz)"
-LEDGER = (
-    "platform.append_payment_event(uuid, text, uuid, bigint, text, boolean, text, text, text, uuid, text, jsonb, "
-    "timestamptz)"
+#: As assinaturas por extenso: o canon_lint so resolve um tuplo de literais.
+LEEM_O_CONTEUDO = (
+    "platform.evt_emitir(text, smallint, uuid, text, text, jsonb, text, text[], uuid, uuid, text, text, timestamptz)",
+    "platform.append_payment_event(uuid,text,uuid,bigint,text,boolean,text,text,text,uuid,text,jsonb,timestamptz)",
+)
+LEEM_O_MOTIVO = (
+    "platform.append_payment_event(uuid, text, uuid, bigint, text, boolean, text, text, text, uuid, text, jsonb, timestamptz)",
 )
 
 TELEFONE = r"~ '\+?244 ?9[0-9]{8}'"
 #: O mesmo que o `FIM_DE_UUID` do `pii.ts`. Sai so o `2449`: os oito algarismos ficam, porque um `244` no fim
 #: deles, um espaco e um numero nacional continuam a ser um telefone.
-FIM_DE_UUID = r"((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449([0-9]{8})(?![0-9A-Za-z])"
-
-
-def _sem_o_fim(texto: str) -> str:
-    return rf"regexp_replace({texto}, '{FIM_DE_UUID}', '\1u\2', 'g')"
-
-
-#: O que cada funcao le a procura de um telefone.
-LEITURAS = (
-    (EMITIR, "p_payload::text"),
-    (LEDGER, "p_payload::text"),
-    (LEDGER, "coalesce(p_motivo, '')"),
+SEM_O_2449 = (
+    r"'((?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-)2449([0-9]{8})(?![0-9A-Za-z])', '\1u\2', 'g'"
 )
+
+CONTEUDO = "p_payload::text"
+MOTIVO = "coalesce(p_motivo, '')"
 
 
 def upgrade() -> None:
-    for funcao, texto in LEITURAS:
-        _trocar(funcao, f"{texto} {TELEFONE}", f"{_sem_o_fim(texto)} {TELEFONE}")
+    for funcao in LEEM_O_CONTEUDO:
+        _trocar(funcao, f"{CONTEUDO} {TELEFONE}", f"regexp_replace({CONTEUDO}, {SEM_O_2449}) {TELEFONE}")
+    for com_motivo in LEEM_O_MOTIVO:
+        _trocar(com_motivo, f"{MOTIVO} {TELEFONE}", f"regexp_replace({MOTIVO}, {SEM_O_2449}) {TELEFONE}")
 
 
 def downgrade() -> None:
-    for funcao, texto in LEITURAS:
-        _trocar(funcao, f"{_sem_o_fim(texto)} {TELEFONE}", f"{texto} {TELEFONE}")
+    for com_motivo in LEEM_O_MOTIVO:
+        _trocar(com_motivo, f"regexp_replace({MOTIVO}, {SEM_O_2449}) {TELEFONE}", f"{MOTIVO} {TELEFONE}")
+    for funcao in LEEM_O_CONTEUDO:
+        _trocar(funcao, f"regexp_replace({CONTEUDO}, {SEM_O_2449}) {TELEFONE}", f"{CONTEUDO} {TELEFONE}")
 
 
 def _trocar(funcao: str, antes: str, depois: str) -> None:
