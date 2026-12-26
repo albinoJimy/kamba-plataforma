@@ -54,6 +54,7 @@ import {
   releaseReservation,
   reserveStock,
 } from "../reservations/reserve.ts";
+import { SQL_TRANCAR_OFERTAS_DA_ENCOMENDA } from "../reservations/consultas.ts";
 import type { LinhaAReservar } from "../reservations/contrato.ts";
 import { emitirStockBaixo } from "../produtos/eventos.ts";
 import {
@@ -178,8 +179,7 @@ export async function linhasARefazer(
       return { ...libertada, qty, emParte: viva > 0, inteira: viva >= qty };
     })
     .filter((linha) => !linha.inteira)
-    .map(({ inteira: _, ...linha }) => linha)
-    .sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : a.lineNo - b.lineNo));
+    .map(({ inteira: _, ...linha }) => linha);
 }
 
 /**
@@ -193,6 +193,8 @@ async function reReservar(e: Encomendas, orderId: string): Promise<boolean> {
   let linhas = await linhasARefazer(e, orderId);
   if (linhas.length === 0) return true;
   await e.emitir.query(SQL_ABRIR_RERESERVA);
+  // Todas, e não só as que faltam: a seguir consome-se a encomenda inteira (KAM-501).
+  await e.repo.noTenant(SQL_TRANCAR_OFERTAS_DA_ENCOMENDA, [orderId]);
   if (linhas.some((linha) => linha.emParte)) {
     // O varrimento liberta reserva a reserva, e apanhou só uma parte da linha. Larga-se o resto,
     // e a linha volta a reservar-se inteira, com as partes numeradas de novo.

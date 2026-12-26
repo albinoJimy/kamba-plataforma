@@ -166,7 +166,7 @@ export const SQL_REPARTIR = `
 /** Todos os artigos da loja voltam a um só total. */
 export const SQL_JUNTAR_TODOS = `
   SELECT count(*)::int AS quantos
-    FROM (SELECT DISTINCT sku FROM platform.stock_levels WHERE tenant_id = $1 ORDER BY sku) s
+    FROM (SELECT sku FROM platform.stock_levels WHERE tenant_id = $1 GROUP BY sku ORDER BY sku COLLATE "C") s
    CROSS JOIN LATERAL platform.stock_repartir(s.sku, '{}'::uuid[], '{}'::bigint[])
 `;
 
