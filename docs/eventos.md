@@ -560,6 +560,7 @@ emite é especulação.
 | `contact.merged` | CHR | AGR, COM, DAT | contact | P1 | P | `contact_id`, `merged_into` |
 | `conversation.mode_changed` | HND | AGR, Ops | conversa | P1 | P | `thread_id`, `modo` (v3, KAM-326; a v1 e a v2 tinham `channel_mode`) |
 | `conversation.notice_held` | AGR; o consumidor `outbound`; a volta do lote | AGR | conversa | P0 | P | `thread_id`, `conversation_id`, `contact_id` |
+| `conversation.order_uncertain` | AGR (Vendedor) | AGR (volta a perguntar ao COM) | conversation | P0 | P | `thread_id`, `conversation_id`, `contact_id`, `tentativa_id`, `draft_id`, `draft_version`, `cart_id` |
 | `booking.created` | SRV | AGR, DAT | booking | P1 | P | `booking_id`, `contact_id`, `service_id`, `resource_id`?, `inicio_at`, `fim_at` |
 | `booking.reminder_due` | SRV | COM (`servicos/reminders`) | booking | P1 | P | `booking_id`, `inicio_at` |
 | `booking.cancelled` | SRV | AGR, DAT | booking | P1 | P | `booking_id`, `motivo` |
@@ -617,3 +618,4 @@ fica o que o envelope não traz e mais nada.
 | 1.18 | Dezembro 2026 | **KAM-408.** §10: entra o `order.delivery_changed`, a encomenda que saiu, foi entregue ou não se conseguiu entregar, que o AGR lê para avisar o cliente. | Equipa KAMBÁ (redigido por agente) |
 | 1.19 | Dezembro 2026 | **KAM-450.** Decisão aberta 11: a guarda de telefone deixa de recusar um UUID com hífenes. | Equipa KAMBÁ (redigido por agente) |
 | 1.20 | Dezembro 2026 | **KAM-503.** §10: entra o `catalog.name_reviewed`, o nome de um produto que uma pessoa da KAMBÁ aprovou ou recusou, que o AGR lê para avisar o dono. | Equipa KAMBÁ (redigido por agente) |
+| 1.21 | Dezembro 2026 | **KAM-440.** §10: entra o `conversation.order_uncertain`, a encomenda que o COM deixou sem resposta. O AGR emite-o e lê-o, para voltar a perguntar sem o cliente escrever. | Equipa KAMBÁ (redigido por agente) |

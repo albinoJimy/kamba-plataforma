@@ -80,14 +80,17 @@ import {
   listOrders as listOrdersDoModulo,
   proposeCart as proposeCartDoModulo,
   requestOwnerConfirmation as requestOwnerConfirmationDoModulo,
+  situacaoDaIntencao as situacaoDaIntencaoDoModulo,
   transition as transitionDoModulo,
   type AnelDoSegredo,
   type AutoridadeDeStock,
   type Encomendas,
   type PedidoDeCriacao,
+  type PedidoDeSituacao,
   type Proposta,
   type RascunhoDoCarrinho,
   type ResultadoDaCriacao,
+  type SituacaoDaIntencao,
 } from "../../orders/index.ts";
 // As quatro primitivas de reserva (KAM-045), mais a autoridade de stock que
 // fecha o `OUT_OF_STOCK` do `createOrder`. Os nomes levam `DoModulo` como os do
@@ -1215,6 +1218,8 @@ export interface OperacoesDoCom {
   referenciaDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ReferenciaDaEncomenda>>;
   /** O meio de pagamento de uma encomenda, e a mudança dele (KAM-400). Ver `../../meios/mudanca.ts`. */
   mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca): Promise<ResultadoFinal<MeioDaEncomenda> | ErroDoMeio>;
+  /** A encomenda desta intenção existe? Só lê, e só ao agente (KAM-440). Ver `../../orders/situacao.ts`. */
+  situacaoDaIntencao(ctx: Ctx, pedido: PedidoDeSituacao): Promise<ResultadoFinal<SituacaoDaIntencao>>;
   /**
    * Recebe um CSV do dono e aplica-o em fundo (KAM-390). `NOT_IMPLEMENTED` com a
    * `COM_STOCK_DO_DONO` desligada. A nota está no `../../produtos/importacao.ts`.
@@ -1470,6 +1475,13 @@ export function operacoesDoCom(
           prazoDaLoja: deps.prazoDaLoja === true,
           duasPessoas: deps.segundaPessoa === true,
         }),
+      );
+    },
+
+    async situacaoDaIntencao(ctx: Ctx, pedido: PedidoDeSituacao) {
+      if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
+      return comRegisto(deps, ctx, async (r) =>
+        ok(await situacaoDaIntencaoDoModulo(encomendasDe(deps, r), deps.anel, pedido, agora())),
       );
     },
 

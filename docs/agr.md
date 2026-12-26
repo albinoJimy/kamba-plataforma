@@ -1430,6 +1430,23 @@ tem de vir inteira e sem espaços; «quero a cam-001 e arroz» mostra só a cam-
 cliente escolher; com a flag desligada, tocar numa lista antiga de categorias ainda pesquisa; e as pesquisas pela referência não entram
 na latência do IDX. Ler «material de construção» como categoria vale também só com os filtros.
 
+**A encomenda que ficou sem resposta (KAM-440, atrás de `KAMBA_ENCOMENDA_INCERTA`, desligada).** O COM não respondeu ao «Confirmar», e a
+encomenda pode existir. O cliente fica a saber como ficou sem escrever nada, e nunca há duas.
+
+- **No turno**, o `create_order` pergunta logo ao COM. Se existe, pede-a outra vez com a mesma chave, o que a devolve, e a confirmação
+  leva o número. Se não se sabe, o carrinho fica marcado, a dúvida fica escrita num `conversation.order_uncertain`, e o cliente lê que se
+  está a confirmar. Só se o evento não se puder escrever é que a conversa vai logo a uma pessoa.
+- **Depois**, o `eventos/incertas.py` pergunta aos 10, 30, 90, 180 e 300 s (*proposta*). Existindo, sai o número. Não existindo, sai que
+  não ficou registado, com o «Confirmar» do mesmo carrinho. No último degrau vai a uma pessoa, com a chave da intenção no resumo.
+- **«Não ficou» só se diz passados 30 s**, porque o pedido pode vir ainda a caminho; e com um recibo em curso, ao fim de dois minutos.
+- **O turno seguinte acerta o carrinho** no `ingest`: tira a marca, ou dá-o por gasto. O consumidor nunca toca no *checkpoint*.
+- **Com um colega na conversa** vai-lhe uma nota. Com o dono, ou em pausa, espera-se que ela volte até ao último degrau.
+- **Uma só resposta:** outra confirmação do mesmo rascunho cala a dúvida anterior, e um número que já se disse não se repete.
+
+**Limites:** com o dono na conversa os cinco minutos todos, o cliente não recebe a resposta; dois contactos que se fundem a meio
+perguntam com o que confirmou; e a `estado_da_venda` só muda no turno seguinte. **Desligar** a flag não perde as dúvidas já escritas,
+porque o consumidor corre sempre que há COM.
+
 **O menu de entrada e a retoma (KAM-383, atrás de `KAMBA_MENU_DE_ENTRADA`, desligada; só vale com a jornada e o tradutor de
 escolhas).** Uma saudação sozinha recebe o que ficou a meio, ou uma lista de cinco opções. É o `vendedor/menu.py`, chamado pelo
 `safe_reply`, sem nó nem aresta novos. **Uma frase com um produto nunca passa por ele**, seja a primeira da conversa ou a décima.
@@ -3059,3 +3076,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.78 | 2026-12-26 | KAM-505 | §7-F: a pergunta da morada sai em texto, com o botão da localização à parte, e «não consigo ver a mensagem» não é uma morada |
 | 1.79 | 2026-12-26 | KAM-384, KAM-508 | §7-F: um álbum tem uma só resposta também com duas réplicas, e uma imagem depois de o pedido estar pago já não fala de pagamento |
 | 1.80 | 2026-12-26 | KAM-507 | §7-F: com o pagamento no painel ligado, a credencial do painel é obrigatória no arranque, e sem ele nenhum aviso manda o dono ao painel |
+| 1.81 | 2026-12-27 | KAM-440 | §7-F: a encomenda que ficou sem resposta confirma-se no COM, no turno e depois dele, atrás de flag desligada |

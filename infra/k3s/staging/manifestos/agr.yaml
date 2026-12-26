@@ -95,6 +95,8 @@ items:
                   value: "postgres"
                 - name: "KAMBA_DB_PORT"
                   value: "5432"
+                - name: "KAMBA_ENCOMENDA_INCERTA"
+                  value: "ligada"
                 - name: "KAMBA_ENTREGA_AO_DOMICILIO"
                   value: "ligada"
                 - name: "KAMBA_ENV"

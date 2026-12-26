@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.272"
+versao_dicionario: "1.273"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1366,7 +1366,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain"
     literais:
       - "order.created"
       - "order.paid"
@@ -1422,6 +1422,7 @@ entradas:
       - "payment.not_completed"
       - "order.delivery_changed"
       - "catalog.name_reviewed"
+      - "conversation.order_uncertain"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1477,7 +1478,10 @@ entradas:
       - "payment.not_completed"
       - "order.delivery_changed"
       - "catalog.name_reviewed"
+      - "conversation.order_uncertain"
     nomes_nota:
+      - "conversation.order_uncertain"
+      - "conversation"
       - "catalog.name_reviewed"
       - "sku"
       - "order.delivery_changed"
@@ -1486,7 +1490,6 @@ entradas:
       - "order_id"
       - "desfecho"
       - "conversation.notice_held"
-      - "conversation"
       - "order.preparation_changed"
       - "order.exception"
       - "v3"
@@ -10097,11 +10100,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.26.0"
+    canonico: "1.27.0"
     literais:
-      - "1.26.0"
+      - "1.27.0"
     nomes: []
     nomes_nota:
+      - "incerta"
+      - "cart"
+      - "ENCOMENDA_POR_CONFIRMAR"
       - "imagem_em"
       - "stage"
       - "done"
@@ -10124,7 +10130,6 @@ entradas:
       - "PEDIDO_POR_CANCELAR"
       - "por_cancelar"
       - "cancelamento_pedido"
-      - "cart"
       - "nome"
       - "art"
       - "tools_read"
@@ -11083,7 +11088,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Cinquenta e duas, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock"
+    canonico: "Cinquenta e três, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent"
     literais:
       - "ROTAS"
     nomes:
@@ -33749,6 +33754,78 @@ entradas:
       - "onboarding"
       - "lote"
     variantes_literais: []
+  - seccao: "3.145"
+    conceito: "Perguntar se existe"
+    canonico: "POST /internal/order-by-intent"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "contact_id"
+      - "draft_id"
+      - "draft_version"
+      - "intent_key"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "O que se sabe dela"
+    canonico: "situacao ∈ {criada, a_decorrer, inexistente}"
+    literais:
+      - "situacao"
+      - "criada"
+      - "a_decorrer"
+      - "inexistente"
+    nomes:
+      - "situacao"
+      - "criada"
+      - "a_decorrer"
+      - "inexistente"
+    nomes_nota:
+      - "criada"
+      - "order_id"
+      - "numero_publico"
+      - "estado"
+      - "a_decorrer"
+      - "inexistente"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "A dúvida que fica escrita"
+    canonico: "evento conversation.order_uncertain"
+    literais:
+      - "conversation.order_uncertain"
+    nomes:
+      - "conversation.order_uncertain"
+    nomes_nota:
+      - "conversation"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "Uma confirmação"
+    canonico: "tentativa_id"
+    literais:
+      - "tentativa_id"
+    nomes:
+      - "tentativa_id"
+    nomes_nota:
+      - "turn_id"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "O carrinho em dúvida"
+    canonico: "cart.incerta no checkpoint"
+    literais:
+      - "cart.incerta"
+    nomes:
+      - "cart.incerta"
+    nomes_nota:
+      - "criacao_incerta"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "Interruptor"
+    canonico: "KAMBA_ENCOMENDA_INCERTA"
+    literais:
+      - "KAMBA_ENCOMENDA_INCERTA"
+    nomes:
+      - "KAMBA_ENCOMENDA_INCERTA"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -38856,6 +38933,14 @@ dominios:
       - "bloqueada"
     seccao: "3.140"
     conceito: "O nome, no painel do dono"
+    so_no_registo: false
+  - coluna: "situacao"
+    valores:
+      - "criada"
+      - "a_decorrer"
+      - "inexistente"
+    seccao: "3.145"
+    conceito: "O que se sabe dela"
     so_no_registo: false
 
 variantes:

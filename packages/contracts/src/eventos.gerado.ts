@@ -237,6 +237,28 @@ export interface PayloadConversationNoticeHeldV2 {
   readonly contact_id: string;
 }
 
+/** Payload de `conversation.order_uncertain` v1. */
+export interface PayloadConversationOrderUncertain {
+  readonly thread_id: string;
+  readonly conversation_id: string;
+  readonly contact_id: string;
+  readonly tentativa_id: string;
+  readonly draft_id: string;
+  readonly draft_version: number;
+  readonly cart_id: string;
+}
+
+/** Payload de `conversation.order_uncertain` v2. */
+export interface PayloadConversationOrderUncertainV2 {
+  readonly thread_id: string;
+  readonly conversation_id: string;
+  readonly contact_id: string;
+  readonly tentativa_id: string;
+  readonly draft_id: string;
+  readonly draft_version: number;
+  readonly cart_id: string;
+}
+
 /** Payload de `order.cancelled` v1. */
 export interface PayloadOrderCancelled {
   readonly order_id: string;
@@ -1057,6 +1079,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["contact_id", "conversation_id", "thread_id"],
         permitidos: ["contact_id", "conversation_id", "thread_id"],
+      },
+    },
+  },
+  "conversation.order_uncertain": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["cart_id", "contact_id", "conversation_id", "draft_id", "draft_version", "tentativa_id", "thread_id"],
+        permitidos: ["cart_id", "contact_id", "conversation_id", "draft_id", "draft_version", "tentativa_id", "thread_id"],
+      },
+      2: {
+        obrigatorios: ["cart_id", "contact_id", "conversation_id", "draft_id", "draft_version", "tentativa_id", "thread_id"],
+        permitidos: ["cart_id", "contact_id", "conversation_id", "draft_id", "draft_version", "tentativa_id", "thread_id"],
       },
     },
   },

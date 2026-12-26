@@ -25,12 +25,12 @@ RAIZ = Path(__file__).resolve().parents[3]
 #: `payment.reference_failed` do KAM-343 (1.180), o `order.refund_resolved` do
 #: KAM-404, o `order.payment_method_changed` do KAM-400 e o
 #: `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475, o
-#: `payment.not_completed` do KAM-403, o `order.delivery_changed` do KAM-408 e o
-#: `catalog.name_reviewed` do KAM-503.
+#: `payment.not_completed` do KAM-403, o `order.delivery_changed` do KAM-408, o
+#: `catalog.name_reviewed` do KAM-503 e o `conversation.order_uncertain` do KAM-440.
 #: Escritos aqui a
 #: mao e nao lidos do dicionario: se alguem apagar um contrato **e** a linha do
 #: dicionario, uma contagem derivada dos dois continuava a bater.
-ESPERADOS = 54
+ESPERADOS = 55
 
 #: As versoes publicadas de cada tipo. Sao **duas** desde o KAM-159, que
 #: acrescentou a `v2` a todos: a uniao das finalidades de consentimento alarga
@@ -62,6 +62,7 @@ FORA_DO_CINCO = {
     "contact.merged": "dicionario §3.5; o KAM-008 funde contactos",
     "conversation.mode_changed": "dicionario §3.5; o HND troca o modo do canal",
     "conversation.notice_held": "dicionario §3.112; o AGR trata os avisos que guardou",
+    "conversation.order_uncertain": "dicionario §3.145; o AGR volta a perguntar pela encomenda sem resposta",
     "catalog.name_reviewed": "dicionario §3.141; o AGR diz ao dono o que se decidiu do nome",
     "booking.created": "specs/EPIC-04, vertical de servicos",
     "booking.reminder_due": "specs/EPIC-04, por extenso: «registar no catalogo (KAM-007)»",

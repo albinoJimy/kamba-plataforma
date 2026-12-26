@@ -725,7 +725,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As cinquenta e duas rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As cinquenta e tres rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -737,7 +737,8 @@ registar_caso(
 #: guardado do KAM-393, as tres dos dados do cliente do KAM-394 as tres da preparacao da encomenda
 #: do KAM-406, as duas da morada do KAM-395, as duas da ficha do produto do KAM-388, as duas do
 #: cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os
-#: indicadores do KAM-412 e, no fim, as tres do stock por ponto do KAM-391.
+#: indicadores do KAM-412 e, no fim, as tres do stock por ponto do KAM-391 e a da encomenda incerta
+#: do KAM-440.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -791,6 +792,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/stock-points",
     "rota:com:api/interna:apiInterna:POST:/internal/save-stock-point",
     "rota:com:api/interna:apiInterna:POST:/internal/split-stock",
+    "rota:com:api/interna:apiInterna:POST:/internal/order-by-intent",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).

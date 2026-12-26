@@ -334,6 +334,11 @@ class Dependencias:
     #: KAM-399. Os botoes da ultima resposta entregue (`opcoes_abertas.leitor_da_ultima_resposta`):
     #: um «sim» escrito so cancela em resposta a pergunta. `None`, ou uma falha, e volta-se a perguntar.
     ultima_resposta: Callable[[Mapping[str, Any]], tuple[str, ...]] | None = None
+    #: KAM-440. A encomenda que ficou sem resposta (`encomenda_incerta.EncomendasIncertas`): pergunta-se
+    #: ao COM se existe, e a duvida fica escrita num evento que volta a perguntar. `None` com a
+    #: `KAMBA_ENCOMENDA_INCERTA` desligada ou sem COM, e a conversa vai logo a uma pessoa. **Nao e uma
+    #: tool**: nenhum modelo a ve.
+    incertas: Any | None = None
     #: KAM-393. O carrinho guardado no COM (`carrinhos_guardados.CarrinhosGuardados`): o carrinho
     #: sobrevive a conversa, e o cliente que volta encontra-o. `None` com a
     #: `KAMBA_CARRINHO_GUARDADO` desligada ou sem COM. So vale com as `varias_linhas`. **Nao e uma

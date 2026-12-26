@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: cinquenta e duas rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: cinquenta e três rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -151,7 +151,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As cinquenta e duas rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As cinquenta e três rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -203,6 +203,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * **E as três do stock por ponto** (KAM-391): os pontos da loja, com um artigo repartido por eles,
  * gravar um ponto e repartir o artigo (`../stock/index.ts`). Sem a `COM_PONTOS_DE_STOCK`
  * respondem 501.
+ * **E a da encomenda incerta** (KAM-440): o agente pergunta se existe a encomenda que pediu e ficou sem
+ * resposta. Só lê (`../orders/situacao.ts`).
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -263,6 +265,7 @@ export const ROTAS = [
   "/internal/stock-points",
   "/internal/save-stock-point",
   "/internal/split-stock",
+  "/internal/order-by-intent",
 ] as const;
 
 /**
@@ -525,6 +528,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/stock-points": stock.listarPontos,
   "/internal/save-stock-point": stock.gravarPonto,
   "/internal/split-stock": stock.repartir,
+  "/internal/order-by-intent": encomendas.situacaoDaIntencao,
 };
 
 /**

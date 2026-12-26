@@ -460,6 +460,15 @@ diferencas:
     credor: KAM-385
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_ENCOMENDA_INCERTA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Falta
+      medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-440
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"

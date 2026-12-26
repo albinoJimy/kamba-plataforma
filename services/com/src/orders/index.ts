@@ -132,6 +132,7 @@ export {
 
 export {
   ALFABETO,
+  DRAFT_ID_MAXIMO,
   CARACTERES_DA_CHAVE,
   OCTETOS_DO_SEGREDO,
   ParteInvalidaError,
@@ -200,6 +201,13 @@ export {
   type RecusaDaCriacao,
   type ResultadoDaCriacao,
 } from "./create_order.ts";
+
+export {
+  SITUACOES_DA_INTENCAO,
+  situacaoDaIntencao,
+  type PedidoDeSituacao,
+  type SituacaoDaIntencao,
+} from "./situacao.ts";
 
 // ------------------------------------------------- KAM-178: as duas leituras
 

@@ -376,6 +376,8 @@ async def propor_linhas(
         carrinho["cart_id"] = no_estado["cart_id"]
         if no_estado.get("criacao_incerta"):
             carrinho["criacao_incerta"] = True
+            if no_estado.get("incerta"):
+                carrinho["incerta"] = no_estado["incerta"]
     carrinho.update(await guardar(deps, estado, carrinho, vivo))
     if carrinho.get("substituiu"):
         # O que o cliente deixou ainda estava guardado, e e este que passa a contar (I3).

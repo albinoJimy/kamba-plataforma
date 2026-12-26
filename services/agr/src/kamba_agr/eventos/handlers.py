@@ -152,6 +152,7 @@ from ..tls.preparacao import (
 )
 from .envelope import Envelope
 from ..encomenda_expirada import EXPIRADA
+from ..encomenda_incerta import TIPO_DA_INCERTA
 from .. import pagamento_por_concluir
 from ..escolhas import Opcao
 from ..saida import PREFIXO_DE_PAGUEI, PREFIXO_DE_REFAZER, titulo_do_botao
@@ -487,6 +488,10 @@ COM_ACCAO_DE_MARCACAO: Final = frozenset(ACCOES_DE_MARCACAO)
 #: um aviso acabou de ficar por dar. Nao avisam ninguem por si, e valem em qualquer vertical.
 TIPOS_DOS_GUARDADOS: Final = ("conversation.mode_changed", "conversation.notice_held")
 
+#: Os que tem consumidor proprio, e por isso nao declaram `notifica`: os dos guardados, e a encomenda
+#: incerta (KAM-440, `eventos/incertas.py`).
+TIPOS_COM_CONSUMIDOR_PROPRIO: Final = (*TIPOS_DOS_GUARDADOS, TIPO_DA_INCERTA)
+
 
 class SemHandlerError(RuntimeError):
     """Uma subscricao sem *handler*. O AGR sai com `8`.
@@ -554,7 +559,7 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
     for subscricao in subscricoes:
         par = (subscricao.vertical, subscricao.tipo)
         tem_credor = par in POR_LIGAR
-        tem_accao = par in COM_ACCAO_DE_MARCACAO or subscricao.tipo in TIPOS_DOS_GUARDADOS
+        tem_accao = par in COM_ACCAO_DE_MARCACAO or subscricao.tipo in TIPOS_COM_CONSUMIDOR_PROPRIO
         if tem_credor and (subscricao.notifica or tem_accao):
             diz_as_duas.append(par)
         if not subscricao.notifica:
@@ -676,7 +681,7 @@ def fala_com_o_cliente(subscricao: SubscricaoDeVertical) -> bool:
         not subscricao.notifica
         and par not in POR_LIGAR
         and par not in COM_ACCAO_DE_MARCACAO
-        and subscricao.tipo not in TIPOS_DOS_GUARDADOS
+        and subscricao.tipo not in TIPOS_COM_CONSUMIDOR_PROPRIO
     ):
         raise SemHandlerError(f"sem handler para {par}")
     return DESTINATARIO_CLIENTE in subscricao.notifica
