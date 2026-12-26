@@ -83,6 +83,8 @@ FICHEIROS = (
     # KAM-479: a re-analise de uma politica nova, com a ficha do produto, pelas
     # ligacoes do `kamba_app` e do `kamba_batch`.
     "tests_bd/reanalise.bd.test.ts",
+    # KAM-499: a volta que a chama, com o gasto lido da `dat.llm_call_log`.
+    "tests_bd/releitura.bd.test.ts",
 )
 
 #: Os `describe` do ficheiro: os dezanove cenarios do processo de lote partilham as
@@ -110,6 +112,7 @@ GRUPOS = (
     "a projecção do restrito contra a base (KAM-325)",
     "a segunda pessoa da loja contra a base (KAM-433)",
     "a re-analise da ficha contra a base",
+    "a volta da releitura contra a base",
 )
 
 #: Os testes que **tem** de ter corrido e passado, pelo nome. Sao a letra dos
@@ -203,6 +206,8 @@ TESTES_OBRIGATORIOS = (
     "KAM-235: o delivered do simulador escreve o delivered_at pelo estagio, uma vez, e o observador da entregue",
     "KAM-235: ponta a ponta com o simulador, o ConsentGate montado e o lote fecha ok",
     "KAM-235: ponta a ponta com o simulador e sem o ConsentGate, o lote fecha falhou com sem_consentimento",
+    # KAM-499: o ponto de entrada do *job*, com as ligacoes e o adaptador de producao.
+    "a tarefa inteira, como o CronJob a corre: le, decide e sai com 0; sem o AGR, sai com 1",
     # KAM-236: o registo sobrevive a um reinicio do processo, as buscas que
     # atravessam tenants so devolvem o caso e o tenant, e os contadores e as
     # revogacoes sao partilhados entre processos.

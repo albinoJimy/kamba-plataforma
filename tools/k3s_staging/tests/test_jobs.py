@@ -58,9 +58,11 @@ class TestOInventario(unittest.TestCase):
         # KAM-289: o cancelamento das encomendas sem referencia, a seguir ao prazo do dono.
         # KAM-438: a volta dos lembretes.
         # KAM-412: as contas dos indicadores de vendas.
+        # KAM-499: a releitura dos conteudos quando a politica muda.
         self.assertEqual(
             por_estado["agendado"],
-            [NOME, "encomendas-sem-referencia", "lembretes", "indicadores", "retencao-e-purga", "verificacao-da-auditoria"],
+            [NOME, "encomendas-sem-referencia", "lembretes", "indicadores", "reanalise-do-screening", "retencao-e-purga",
+             "verificacao-da-auditoria"],
         )
         self.assertEqual(por_estado["dentro_de"], ["particoes-dos-meses-seguintes"])
         self.assertEqual(
@@ -73,7 +75,7 @@ class TestOInventario(unittest.TestCase):
                 "reconciliacao-do-proxypay",
             },
         )
-        self.assertGreaterEqual(len(por_estado["por_agendar"]), 13)
+        self.assertGreaterEqual(len(por_estado["por_agendar"]), 12)
 
     def test_cada_linha_tem_o_ponto_de_entrada_com_linha(self):
         for job in INVENTARIO:

@@ -478,6 +478,38 @@ metricas:
     ajuda: Idade da suspensao de confirmacoes mais antiga por levantar, em segundos.
     etiquetas: []
 
+  # ------------------------------------- a releitura dos conteudos (KAM-499)
+  #
+  # Do mesmo processo, de cinco em cinco minutos, porque percorrem o catalogo.
+  - nome: screening_por_ler_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/releitura.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do conteudo mais antigo por ler na politica corrente, em segundos.
+    etiquetas: []
+  - nome: screening_gasto_usd
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/releitura.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Custo do classificador do screening nos ultimos 30 dias, em USD.
+    etiquetas: []
+  - nome: screening_ilegiveis
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/releitura.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Textos de que a releitura desistiu nas ultimas 24 horas.
+    etiquetas: []
+  - nome: screening_releitura_ligada
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/releitura.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se a tarefa que rele os conteudos corre neste ambiente.
+    etiquetas: []
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de
