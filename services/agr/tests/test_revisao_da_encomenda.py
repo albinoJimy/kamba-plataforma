@@ -813,6 +813,9 @@ class TestAvisoDeExpirado(unittest.TestCase):
 
     def test_se_afinal_se_pagou_cala_se(self) -> None:
         self.assertIsNone(self.entregar(revisao=True, estado="paga"))
+        # A segunda guarda, que a primeira tapa: quem afinal pagou nunca leva o botao de comprar outra vez.
+        paga = enc.ler_resposta({**RESPOSTA, "estado": "paga", "cobranca": None, "numeroPublico": NUMERO_PUBLICO}, ORDEM)
+        self.assertEqual(handlers.botoes_de_refazer("order.expired", paga), ())
 
 
 class TestCondicoes(unittest.TestCase):
