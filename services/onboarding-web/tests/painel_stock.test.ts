@@ -347,7 +347,7 @@ test("KAM-385: o modelo com a coluna e o de sempre mais o codigo", async () => {
 test("KAM-500: a lista e a página dizem se o nome foi recusado ou se só falta verificá-lo", async () => {
   const dizeres = {
     por_ler: [/<strong>Nome por verificar<\/strong>/, /falta verificar o nome\. Não foi recusado/],
-    por_rever: [/<strong>Nome por rever<\/strong>/, /tem de ser visto por uma pessoa/],
+    por_rever: [/<strong>Nome por rever<\/strong>/, /uma pessoa da KAMBÁ tem de ver o nome\. Já lhe foi pedido/],
     bloqueada: [/<strong>Nome recusado<\/strong>/, /não aceitam este nome/],
   } as const;
   for (const [nomePorAprovar, [lista, pagina]] of Object.entries(dizeres)) {

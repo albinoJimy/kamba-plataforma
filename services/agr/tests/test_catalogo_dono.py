@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import datetime
+import functools
 import importlib.util
 import re
 import sys
@@ -747,8 +748,36 @@ class TestOsAchadosDaRevisao(unittest.TestCase):
             "condicional", ("moda", "classificador_parcial"), "1.0.0+m.2", 0.0
         )
         _f, texto, _ = self.m.turno(botao=f"confirm:{rascunho.data['action_id']}")
-        self.assertIn(conversa.MSG_EM_REVISAO, texto)
+        # KAM-503: sem quem leve o aviso ao dono, nao se lhe promete.
+        self.assertIn(conversa.MSG_EM_REVISAO_SEM_AVISO, texto)
         self.assertEqual(self.m.registo.publicados, [])
+
+    def test_com_os_avisos_ligados_a_duvida_promete_a_resposta(self) -> None:
+        _ingestao, rascunho = self._ate_ao_resumo()
+        self.m.screening.decisao_forcada = ResultadoDoScreen("condicional", ("moda", "classificador"), "1.0.0+m.2", 0.0)
+        with mock.patch.object(nos_mod, "Dependencias", functools.partial(nos_mod.Dependencias, avisos_ao_dono=True)):
+            _f, texto, _ = self.m.turno(botao=f"confirm:{rascunho.data['action_id']}")
+        self.assertIn(conversa.MSG_EM_REVISAO, texto)
+
+    def test_a_referencia_de_um_nome_aprovado_por_uma_pessoa_traz_o_resumo_e_publica(self) -> None:
+        """KAM-503: o aviso manda escrever a referencia. Antes da aprovacao ela nao solta nada."""
+        ingestao, rascunho = self._ate_ao_resumo()
+        self.m.screening.decisao_forcada = ResultadoDoScreen("condicional", ("moda", "classificador_condicional"), "1.0.0+m.2", 0.0)
+        self.m.turno(botao=f"confirm:{rascunho.data['action_id']}")
+        referencia = regras.referencia_do_produto(ingestao)
+        # O classificador continua na duvida: com a aprovacao de uma pessoa ja nao prende.
+        with mock.patch.object(catalogo_tools, "nome_aprovado", lambda *_: False):
+            self.m.turno(referencia)
+        self.assertEqual(self.m.repo.ler(A, ingestao).estado, "bloqueada_categoria")  # type: ignore[union-attr]
+        with (
+            mock.patch.object(catalogo_tools, "nome_aprovado", lambda _l, linha: linha is not None and linha.id == ingestao),
+            mock.patch.object(catalogo_tools, "ler_estado", lambda *_: ({}, [(ingestao, "bloqueada_categoria")])),
+        ):
+            _f, texto, botoes = self.m.turno(referencia)
+        self.assertIn(conversa.MSG_RESUMO, texto)
+        self.m.screening.decisao_forcada = None
+        self.m.turno(botao=botoes[0])
+        self.assertEqual(len(self.m.registo.publicados), 1)
 
     def test_sem_resposta_do_classificador_o_mesmo_botao_publica_depois(self) -> None:
         """KAM-500: o dono nao le recusa nem revisao, e o botao que tem no telefone continua a servir."""

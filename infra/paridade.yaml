@@ -543,7 +543,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono. Falta medir em `staging`,
+      KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono, e desde o KAM-503 a resposta a um
+      nome de produto por rever. Sem ela o assistente não promete essa resposta. Falta medir em `staging`,
       aprovar os textos e a ordem do fundador para produção.
     credor: KAM-434
   - eixo: variavel

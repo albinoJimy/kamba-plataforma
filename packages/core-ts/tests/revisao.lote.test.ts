@@ -418,7 +418,7 @@ describe("a reaplicação não passa fome nem desfaz a fase", () => {
         },
         amostrar: async () => null,
       },
-      leitor: { vista: async () => [], contadores: async () => [] },
+      leitor: { vista: async () => [], contadores: async () => [], nomesParados: async () => 0 },
       efeitos: {
         marcar: async (id) => void marcadas.push(id),
         pendentes: async () => ["falha", "sai", "fechado"],

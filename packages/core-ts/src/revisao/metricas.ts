@@ -33,6 +33,7 @@ export const METRICA_P90 = "review_first_decision_p90_segundos";
 export const METRICA_CASOS = "review_casos";
 export const METRICA_DECISOES = "review_decisoes";
 export const METRICA_FALSOS_APROVADOS = "review_falsos_aprovados_ratio";
+export const METRICA_NOMES_PARADOS = "review_nomes_parados";
 
 /** Uma linha da `v_review_sla`, na forma que as métricas lêem. */
 export interface LinhaDaVista {
@@ -58,6 +59,8 @@ const AJUDA: Readonly<Record<string, readonly [string, string]>> = {
 };
 
 export class MetricasDaRevisao {
+  /** Os nomes de produtos à espera há tempo a mais (KAM-503). `null` enquanto não se leram: a série não sai. */
+  nomesParados: number | null = null;
   #p90: number | null = null;
   #falsos: number | null = null;
   readonly #casos = new Map<string, number>();
@@ -124,6 +127,13 @@ export class MetricasDaRevisao {
           linhas.push(`${nome}{tipo="${t}",decisao="${d}"} ${n}`);
         }
       }
+    }
+    if (this.nomesParados !== null) {
+      linhas.push(
+        `# HELP ${METRICA_NOMES_PARADOS} Nomes de produtos que esperam por uma pessoa ha tempo a mais.`,
+        `# TYPE ${METRICA_NOMES_PARADOS} gauge`,
+        `${METRICA_NOMES_PARADOS} ${this.nomesParados}`,
+      );
     }
     return `${linhas.join("\n")}\n`;
   }

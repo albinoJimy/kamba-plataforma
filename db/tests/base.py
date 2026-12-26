@@ -302,6 +302,8 @@ VISTAS = (
     "v_payment_events_audit",
     "v_payment_ledger_heads",
     "v_review_sla",
+    # KAM-503: os nomes de produtos a espera de uma pessoa, so do `kamba_batch`.
+    "v_nomes_por_rever",
     "v_tenant_cost_daily",
     "v_tenant_dormente",
     "v_transfer_audit",

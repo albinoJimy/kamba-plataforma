@@ -166,15 +166,31 @@ SQL_CONTAGENS: Final = (
     "WHERE tenant_id = %s::uuid GROUP BY estado"
 )
 
+#: Uma ingestao parada num nome que entretanto se pode publicar: uma pessoa da KAMBA
+#: aprovou-o (KAM-503). Pergunta-se a base, que e quem publica.
+_COM_O_NOME_APROVADO: Final = (
+    "i.estado = 'bloqueada_categoria' AND EXISTS (SELECT 1 FROM platform.offer_terms o "
+    "WHERE o.tenant_id = i.tenant_id AND o.sku = i.sku AND o.deleted_at IS NULL "
+    "AND o.estado IN ('rascunho', 'pausado') AND o.nome = i.extraido -> 'nome' ->> 'valor' "
+    "AND platform.oferta_publicavel(o.tenant_id, o.sku, o.nome) IS NULL)"
+)
+
 #: Os rascunhos a espera do dono, os mais recentes primeiro. **E as bloqueadas
 #: que o screening nao decidiu** (KAM-244, `REGRAS_RETOMAVEIS`): esperam pelo
 #: toque «tentar outra vez», e a referencia `PRD-…` delas leva-o ao dono depois
-#: de a camada cortar a foto. As bloqueadas por decisao nao entram.
+#: de a camada cortar a foto. As bloqueadas por decisao so entram quando uma pessoa
+#: aprova o nome (KAM-503).
 SQL_PENDENTES: Final = (
-    "SELECT id::text, estado FROM platform.catalog_ingestions "
-    "WHERE tenant_id = %s::uuid AND (estado IN ('a_perguntar', 'rascunho') "
-    "OR (estado = 'bloqueada_categoria' AND categoria_restrita = ANY(%s::text[]))) "
-    "ORDER BY atualizado_at DESC, id LIMIT %s"
+    "SELECT i.id::text, i.estado FROM platform.catalog_ingestions i "
+    "WHERE i.tenant_id = %s::uuid AND (i.estado IN ('a_perguntar', 'rascunho') "
+    "OR (i.estado = 'bloqueada_categoria' AND i.categoria_restrita = ANY(%s::text[])) "
+    f"OR ({_COM_O_NOME_APROVADO})) "
+    "ORDER BY i.atualizado_at DESC, i.id LIMIT %s"
+)
+
+SQL_NOME_APROVADO: Final = (
+    "SELECT 1 FROM platform.catalog_ingestions i "
+    f"WHERE i.tenant_id = %s::uuid AND i.id = %s::uuid AND {_COM_O_NOME_APROVADO}"
 )
 
 #: Os publicados do tenant, os mais recentes primeiro (KAM-303).
@@ -268,6 +284,15 @@ def _retomavel(linha: Ingestao | None) -> bool:
         and linha.estado == estados.BLOQUEADA_CATEGORIA
         and linha.categoria_restrita in REGRAS_RETOMAVEIS
     )
+
+
+def nome_aprovado(ligacao: Any, linha: Ingestao | None) -> bool:
+    """Se a ingestao parou num nome que uma pessoa entretanto aprovou (KAM-503): ja se pode retomar."""
+    if linha is None or linha.estado != estados.BLOQUEADA_CATEGORIA:
+        return False
+    with tenant_guard.tx(ligacao, linha.tenant_id) as cursor:
+        cursor.execute(SQL_NOME_APROVADO, (linha.tenant_id, linha.id))
+        return cursor.fetchone() is not None
 
 
 def _publicada(linha: Ingestao | None) -> bool:
@@ -519,13 +544,21 @@ def executores(
                     tenant, args.ingestao, respostas["nome"], fonte=DONO_VOZ if args.voz else DONO_TEXTO
                 )
                 return Resposta(data=_do_nome_novo(mudanca))
-            elif not respostas and _retomavel(servico.repositorio.ler(tenant, args.ingestao or "")):
-                # KAM-244: o botao «tentar outra vez» de uma ingestao que o
-                # screening nao chegou a decidir (sem tempo, ou em baixo). O
+            elif not respostas and (
+                (aprovado := nome_aprovado(
+                    tomada.ligacao, parada := servico.repositorio.ler(tenant, args.ingestao or "")
+                ))
+                or _retomavel(parada)
+            ):
+                # KAM-244: o botao «tentar outra vez» de uma ingestao que o screening
+                # nao chegou a decidir (sem tempo, ou em baixo), ou que parou num nome
+                # que uma pessoa ja aprovou (KAM-503). O
                 # `retomar` pergunta-lhe outra vez e so sai se ele agora permitir:
                 # nao levanta bloqueio nenhum por si.
                 assert args.ingestao is not None
-                resultado = servico.retomar(tenant, args.ingestao, sintetica=portas.sintetica)
+                resultado = servico.retomar(
+                    tenant, args.ingestao, sintetica=portas.sintetica, nome_aprovado=aprovado
+                )
             else:
                 assert args.ingestao is not None
                 resultado = servico.responder(
@@ -570,7 +603,7 @@ def executores(
         linha = portas.repositorio(pedido.ligacao).ler(pedido.ctx.tenant_id, args.ingestao)
         if linha is None:
             raise ErroDeBackend(NOT_FOUND, "ingestao_desconhecida")
-        return Resposta(data=vista(linha))
+        return Resposta(data={**vista(linha), "nome_aprovado": nome_aprovado(pedido.ligacao, linha)})
 
     def publish_product(pedido: Pedido) -> Resposta:
         _exigir_ligacao(pedido)

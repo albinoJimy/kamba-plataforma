@@ -93,6 +93,18 @@ export interface PayloadBookingReminderDueV2 {
   readonly inicio_at: string;
 }
 
+/** Payload de `catalog.name_reviewed` v1. */
+export interface PayloadCatalogNameReviewed {
+  readonly sku: string;
+  readonly decisao: "permitida" | "bloqueada";
+}
+
+/** Payload de `catalog.name_reviewed` v2. */
+export interface PayloadCatalogNameReviewedV2 {
+  readonly sku: string;
+  readonly decisao: "permitida" | "bloqueada";
+}
+
 /** Payload de `catalog.price_changed` v1. */
 export interface PayloadCatalogPriceChanged {
   readonly sku: string;
@@ -898,6 +910,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["booking_id", "inicio_at"],
         permitidos: ["booking_id", "inicio_at"],
+      },
+    },
+  },
+  "catalog.name_reviewed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["decisao", "sku"],
+        permitidos: ["decisao", "sku"],
+      },
+      2: {
+        obrigatorios: ["decisao", "sku"],
+        permitidos: ["decisao", "sku"],
       },
     },
   },

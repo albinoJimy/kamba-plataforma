@@ -3669,6 +3669,22 @@ INVENTARIO["v_review_sla"] = {
 
 #: Os KPIs de onboarding por caso e o agregado (KAM-092). Numeros e *flags*,
 #: sem identificador de pessoa.
+#: Os nomes de produtos que esperam por uma pessoa (KAM-503, revisao `0151`).
+INVENTARIO["v_nomes_por_rever"] = {
+    "tenant_id": ("uuid", SIM, None, "nao"),
+    "sku": ("text", SIM, None, "nao"),
+    "nome": ("text", SIM, None, "nao — nome de produto"),
+    "categoria": ("text", SIM, None, "nao"),
+    "sha": ("bytea", SIM, None, "nao"),
+    "versao_politica": ("text", SIM, None, "nao"),
+    "regras": ("ARRAY", SIM, None, "nao"),
+    "desde": ("timestamp with time zone", SIM, None, "nao"),
+    "chave": ("text", SIM, None, "nao"),
+    "caso_id": ("uuid", SIM, None, "nao"),
+    "caso_estado": ("text", SIM, None, "nao"),
+    "parado": ("boolean", SIM, None, "nao"),
+}
+
 INVENTARIO["v_onboarding_kpis"] = {
     "onboarding_id": ("uuid", SIM, None, "nao"),
     "tenant_id": ("uuid", SIM, None, "nao"),

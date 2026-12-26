@@ -199,6 +199,11 @@ subscriptions:
     versao: 1
     notifica:
       - dono
+  # KAM-503: uma pessoa da KAMBA aprovou ou recusou o nome de um produto.
+  - tipo: catalog.name_reviewed
+    versao: 1
+    notifica:
+      - dono
 models:
   router: kamba-router
   chat: kamba-chat
