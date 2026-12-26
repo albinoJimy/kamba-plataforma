@@ -319,6 +319,21 @@ def _revisao_por_glob(padrao: str) -> str:
     return achadas[0].relative_to(RAIZ).as_posix()
 
 
+def _ultima_revisao_com(marca: str) -> str:
+    """A ultima revisao que traz `marca`: a que esta em vigor quando varias trocam a mesma coisa.
+
+    Uma mutacao numa revisao que outra ja substituiu nao muda nada, e sobrevive de noite: aconteceu ao
+    dominio da accao do registo a cada revisao nova (a ultima, a noite de 2026-12-26). A marca e o nome do
+    que se troca, e nao o texto a mudar: se a nova o escrever de outra maneira, o `--aplicaveis` acusa-o no
+    PR dela, e nao na manha seguinte.
+    """
+    achadas = [
+        r for r in sorted((RAIZ / "db" / "migrations" / "versions").glob("[0-9]*.py"))
+        if marca in r.read_text(encoding="utf-8")
+    ]
+    return achadas[-1].relative_to(RAIZ).as_posix() if achadas else f"nenhuma revisao com {marca.strip()!r}"
+
+
 #: KAM-049: a revisao do Catalogo AI, descoberta pelo *glob* e nao pelo numero,
 #: que e provisorio. O ensaio que a prova (`db/tests/test_catalogo_ai_schema.py`)
 #: descobre-a pelo mesmo padrao.
@@ -411,7 +426,7 @@ REV_MEIO_DE_PAGAMENTO = _revisao_por_glob("*_meio_de_pagamento.py")
 REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
 #: KAM-394: a ultima a trocar o `CHECK` da accao do `audit_log`, e por isso leva as mutacoes
 #: desse dominio.
-REV_NUMERO_VISTO = _revisao_por_glob("*_numero_visto_pelo_dono.py")
+REV_DA_ACCAO = _ultima_revisao_com("audit_log_action")
 #: KAM-456: a coluna do codigo da ultima falha, por *glob* pela mesma razao.
 REV_ULTIMA_FALHA = _revisao_por_glob("*_ultima_falha_na_dlq.py")
 FALHA_PY = "libs/py-core/src/kamba_core/eventos/falha.py"
@@ -2140,9 +2155,9 @@ MUTACOES = [
     ("revisao 0006: a aplicacao passa a ler o registo", REV6,
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
-    ("numero visto: o dominio de action ganha um valor", REV_NUMERO_VISTO,
-     '    "\'order.contact_number_view\'"\n',
-     '    "\'order.contact_number_view\', \'tudo\'"\n'),
+    ("accao do registo: o dominio de action ganha um valor", REV_DA_ACCAO,
+     '    "\'order.address_view\'"\n',
+     '    "\'order.address_view\', \'tudo\'"\n'),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
@@ -8237,7 +8252,7 @@ MUTACOES = [
     # prazo foge. Nenhuma matriz de tabela ve a coluna a mais; quem a mata e o
     # `test_privilegios_por_coluna_nas_tabelas_com_matriz`, contra a lista
     # exacta de `COLUNAS_POR_PAPEL`.
-    ("numero visto: o dominio da accao fica sem a rectificacao", REV_NUMERO_VISTO,
+    ("accao do registo: o dominio da accao fica sem a rectificacao", REV_DA_ACCAO,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -8357,7 +8372,7 @@ MUTACOES = [
     # predicado que deixa de morder. Uma linha `falhou` com contagem afirmava
     # uma eliminacao que a transaccao reverteu. Quem a mata e o
     # `test_os_dominios_mordem`, pela linha que passa a entrar.
-    ("numero visto: o dominio da accao fica sem o levantamento do hold", REV_NUMERO_VISTO,
+    ("accao do registo: o dominio da accao fica sem o levantamento do hold", REV_DA_ACCAO,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -9767,8 +9782,10 @@ MUTACOES = [
     # KAM-475: guardado, o «pronto para levantar» calava o aviso que levava o comprovativo.
     ("comprovativo: o aviso seguinte cala-o", "services/agr/src/kamba_agr/eventos/guardados.py",
      '        return ASSUNTO_DO_COMPROVATIVO\n', '        return "pedido"\n', AGR_UNIT),
-    ("comprovativo: entregue entretanto, perde-se", "services/agr/src/kamba_agr/eventos/guardados.py",
+    ("comprovativo: em disputa entretanto, perde-se", "services/agr/src/kamba_agr/eventos/guardados.py",
      "a valer.\n        estados = None\n", "a valer.\n        pass\n", AGR_UNIT),
+    ("avisos guardados: pago e entregue entretanto, cala-se", "services/agr/src/kamba_agr/eventos/guardados.py",
+     '"entrega_falhada", "entregue"),\n    "order.expired"', '"entrega_falhada"),\n    "order.expired"', AGR_UNIT),
     ("comprovativo: contas que nao batem saem na mesma", COMPROVATIVO_NO_AGR,
      "    if soma != total:\n", "    if soma > 2 * total:\n", AGR_UNIT),
     ("comprovativo: um controlo invisivel no nome troca a ordem do texto", COMPROVATIVO_NO_AGR,
@@ -9815,9 +9832,9 @@ MUTACOES = [
      "ELSIF v_decisao IS NULL AND v_charge.estado = 'emitida' THEN",
      "tests_pagamentos"),
     # A transferencia que o dono recusou por engano fechava no minuto seguinte.
-    ("numerario: a recusada expira logo", REV_NUMERARIO,
-     "AND m.criado_at > now() - interval '24 hours')\n        $func$",
-     "AND m.criado_at > now())\n        $func$",
+    ("numerario: a recusada expira logo", REV_SAIDA,
+     "AND m.criado_at > now() - interval '24 hours')\n              OR EXISTS (",
+     "AND m.criado_at > now())\n              OR EXISTS (",
      "tests_pagamentos"),
     # Desligada a flag, confirma-se sem o «paguei» na mesma.
     ("numerario: a flag desligada nao desliga", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
@@ -12956,22 +12973,79 @@ def aplicaveis() -> int:
     return 1 if falhas else 0
 
 
-def fatiar(lista: list, fatia: str) -> list:
-    """`i/n`: a i-esima de n fatias, alternadamente (`1/6` leva a 1.ª, a 7.ª, …).
+#: Segundos de cada suite num *runner*: a linha de base, e uma mutacao dela. Medidos na noite de
+#: 2026-12-26 (execucao 51922623902); a segunda coluna e uma estimativa por minimos quadrados. So
+#: decidem **onde** corre cada mutacao, nunca se corre: um numero velho desequilibra, e mais nada.
+CUSTOS: dict[str, tuple[int, int]] = {
+    "tests_entrada": (1050, 450),
+    "tests_eventos_consumo": (180, 275),
+    "tests_integracao": (25, 235),
+    "tests_pagamentos": (110, 220),
+    "tests": (300, 190),
+    "tests_agr": (100, 85),
+    "tests_lote": (45, 75),
+    AGR_UNIT: (130, 40),
+    "tests_outbound": (35, 20),
+    "tests_eventos": (120, 20),
+    "tests_identidade": (60, 20),
+    "tests_encomendas": (55, 20),
+}
+CUSTO_DAS_OUTRAS = (20, 10)
+#: Quantas mutacoes correm ao mesmo tempo num *runner* da noite (`KAMBA_MUTACOES_PARALELO`).
+AO_MESMO_TEMPO_DE_NOITE = 2
 
-    Alternadamente e nao em blocos de propósito: as mutacoes de um ticket estao
-    juntas na lista e nao custam todas o mesmo — as de identidade semeiam mil
-    contactos. Em blocos, uma fatia levava todas as caras e as outras esperavam
-    por ela. O preco e cada fatia tocar nas duas suites, e por isso correr as
-    duas linhas de base.
+
+def _encher(lista: list, n: int, tecto: float) -> tuple[list[list], list[float]] | None:
+    """As mutacoes em `n` fatias de `tecto` segundos, suite a suite. `None` se nao cabem."""
+    fatias: list[list] = [[] for _ in range(n)]
+    segundos = [0.0] * n
+    anterior, aberta = "", -1
+    # Primeiro as suites de linha de base cara: as baratas enchem o que sobra.
+    for mutacao in sorted(lista, key=lambda m: (-CUSTOS.get(_suite(m), CUSTO_DAS_OUTRAS)[0], _suite(m))):
+        suite = _suite(mutacao)
+        base, cada = CUSTOS.get(suite, CUSTO_DAS_OUTRAS)
+        cada = cada / AO_MESMO_TEMPO_DE_NOITE
+        if suite != anterior or segundos[aberta] + cada > tecto:
+            # A mais vazia: uma linha de base por cada fatia que se abre a esta suite.
+            aberta = segundos.index(min(segundos))
+            if segundos[aberta] + base + cada > tecto:
+                return None
+            segundos[aberta] += base
+            anterior = suite
+        fatias[aberta].append(mutacao)
+        segundos[aberta] += cada
+    return fatias, segundos
+
+
+def repartir(lista: list, n: int) -> tuple[list[list], list[float]]:
+    """As `n` fatias, e quantos segundos se espera de cada uma.
+
+    Cada fatia corre a linha de base das suites em que toca, e a da `tests_entrada` leva dezassete
+    minutos: repartidas alternadamente, as dezasseis pagavam-na todas. Enche-se uma fatia com uma
+    suite antes de a abrir noutra, com o tecto mais baixo em que tudo cabe.
     """
+    pior = sum(sum(CUSTOS.get(_suite(m), CUSTO_DAS_OUTRAS)) for m in lista) + 1.0
+    baixo, melhor = 0.0, _encher(lista, n, pior)
+    while pior - baixo > 30:
+        meio = (baixo + pior) / 2
+        tentada = _encher(lista, n, meio)
+        if tentada is None:
+            baixo = meio
+        else:
+            pior, melhor = meio, tentada
+    assert melhor is not None  # com o tecto a soma de tudo, cabe sempre
+    return melhor
+
+
+def fatiar(lista: list, fatia: str) -> list:
+    """`i/n`: a i-esima das n fatias do `repartir`, que da sempre a mesma reparticao da mesma lista."""
     numero, _, total = fatia.partition("/")
     if not (numero.isascii() and numero.isdigit() and total.isascii() and total.isdigit()):
         raise ValueError(f"--fatia tem de ser `i/n` com inteiros (recebido: {fatia!r})")
     i, n = int(numero), int(total)
     if not 1 <= i <= n or n < 1:
         raise ValueError(f"--fatia tem de cumprir 1 <= i <= n (recebido: {fatia!r})")
-    return lista[i - 1 :: n]
+    return repartir(lista, n)[0][i - 1]
 
 
 def _opcao(argumentos: list[str], nome: str) -> tuple[list[str], str | None]:
@@ -13041,8 +13115,8 @@ def main(argumentos: list[str]) -> int:
             print(erro, file=sys.stderr)
             return 2
         if not lista:
-            # Uma fatia vazia saia com 0 e parecia uma fatia limpa. Com mais
-            # fatias do que mutacoes, o erro esta em quem fatiou.
+            # Uma fatia vazia saia com 0 e parecia uma fatia limpa. Acontece com uma
+            # lista curta: o `repartir` junta-a em poucas fatias, e o erro esta em quem fatiou.
             print(
                 f"a fatia {fatia} nao tem mutacao nenhuma (o filtro escolheu "
                 f"{len(escolhidas(filtro))})",

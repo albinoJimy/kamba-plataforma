@@ -302,6 +302,13 @@ class TestGuardadoEnquantoUmColegaFala(ComGuardados):
         self.passa_a("bot")
         self.assertEqual(self.textos, [f"Recebemos o seu pagamento. O pedido está pago.\n\n{ESPERADO}"])
 
+    def test_em_disputa_entretanto_o_comprovativo_sai_na_mesma(self) -> None:
+        """O COM ainda o da em disputa, e a `AINDA_E_VERDADE` nao traz esse estado."""
+        self.aviso(envelope_de_paga(), lida())
+        self.encomendas.resposta = lida(dict(resposta(), estado="em_disputa"))
+        self.passa_a("bot")
+        self.assertTrue(self.textos and self.textos[0].endswith(ESPERADO), self.textos)
+
     def test_reembolsado_entretanto_cala_se(self) -> None:
         self.aviso(envelope_de_paga(), lida())
         self.encomendas.resposta = lida(dict(resposta(), estado="reembolsada", comprovativo=None))
