@@ -1,4 +1,5 @@
-"""Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), e cancelamento (KAM-399).
+"""Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), cancelamento (KAM-399), e o nome
+de um produto que uma pessoa da KAMBA decidiu (KAM-503).
 
 O `notifica: [dono]` do `registry/` diz que eventos avisam o dono. Cada um grava uma linha `dono`
 na `platform.held_notices` (KAM-475) **antes** de se tentar o envio, numa transaccao propria: um
@@ -33,6 +34,7 @@ from kamba_core import tenant_guard
 from kamba_core.eventos import Adiar
 from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
 
+from ..catalogo.regras import referencia_do_produto
 from ..contexto import PERSONA_DONO
 from ..metricas import METRICA_EVT_NOTIFICACOES, MetricasDoAgr
 from ..tls import orcamento
@@ -56,7 +58,7 @@ from .notificacao import (
     chave_da_accao,
 )
 
-ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO = TIPOS_PARA_O_DONO
+ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO, NOME_REVISTO = TIPOS_PARA_O_DONO
 #: Os do cliente que cancelou, ou pediu para cancelar. A loja pode estar a preparar a encomenda:
 #: nunca esperam pelos seguintes.
 CANCELAMENTOS: Final = (CANCELADA, EXCEPCAO)
@@ -149,6 +151,18 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
     "ponto_do_pedido_ja_pronta": "Já está pronto.",
     "stock": "Stock baixo: {nome}. Disponível: {disponivel}.",
     "esgotado": "Esgotado: {nome}.",
+    # KAM-503, *proposta*.
+    "nome_aprovado": (
+        "A KAMBÁ aprovou o nome «{nome}». Para pôr o produto à venda, carregue outra vez o ficheiro no "
+        "painel da loja, com a opção de pôr à venda marcada."
+    ),
+    # Nasceu no WhatsApp e ja nao tem resumo por confirmar, nem ficheiro para carregar.
+    "nome_aprovado_a_mao": "A KAMBÁ aprovou o nome «{nome}». Para pôr o produto à venda, fale com a KAMBÁ.",
+    "nome_aprovado_aqui": "A KAMBÁ aprovou o nome «{nome}». Para pôr o produto à venda, escreva aqui {referencia}.",
+    "nome_recusado": (
+        "A KAMBÁ não aceitou o nome «{nome}», e o produto continua fora da venda. Para o vender, envie-o "
+        "outra vez com outro nome."
+    ),
     "varios": "Tem {n} avisos da sua loja.",
     "mais_avisos": "E mais {n}. Veja tudo no painel da loja.",
 }
@@ -230,6 +244,27 @@ SQL_ARTIGOS: Final = """
   SELECT sku, nome, stock_quantidade - stock_reservada
     FROM platform.offer_terms
    WHERE tenant_id = %s AND sku = ANY(%s) AND deleted_at IS NULL
+"""
+
+#: KAM-503. O nome de agora, e o que se decidiu dele: `NULL` se ja se pode publicar. A ingestao e a do WhatsApp
+#: que ficou parada nesse nome, se foi por la que o produto nasceu.
+SQL_NOMES: Final = """
+  SELECT o.sku, o.nome, platform.oferta_publicavel(o.tenant_id, o.sku, o.nome),
+         (SELECT i.id::text FROM platform.catalog_ingestions i
+           WHERE i.tenant_id = o.tenant_id AND i.sku = o.sku AND i.estado = 'bloqueada_categoria'
+             AND i.extraido -> 'nome' ->> 'valor' = o.nome
+           ORDER BY i.atualizado_at DESC LIMIT 1),
+         EXISTS (SELECT 1 FROM platform.catalog_ingestions i WHERE i.tenant_id = o.tenant_id AND i.sku = o.sku)
+    FROM platform.offer_terms o
+   CROSS JOIN LATERAL (
+         SELECT coalesce((SELECT s.sujeito_ref FROM platform.screening_decision s
+                           WHERE s.tenant_id = o.tenant_id AND s.sujeito_tipo = 'categoria'
+                           ORDER BY s.criado_at DESC, s.id DESC LIMIT 1), '') AS categoria) c
+   WHERE EXISTS (SELECT 1 FROM platform.screening_decision s
+                  WHERE s.tenant_id = o.tenant_id AND s.sujeito_tipo = 'produto' AND s.sujeito_ref = o.sku
+                    AND s.origem = 'humano'
+                    AND s.conteudo_sha256 = platform.conteudo_sha256_do_produto(c.categoria, o.nome))
+     AND o.tenant_id = %s AND o.sku = ANY(%s) AND o.deleted_at IS NULL AND o.estado IN ('rascunho', 'pausado')
 """
 
 SQL_HA_DONO: Final = (
@@ -414,15 +449,10 @@ def _das_encomendas(
     return blocos, calados
 
 
-def _do_stock(
-    cursor: Any,
-    tenant_id: str,
-    avisos: list[PorDar],
-    agora: datetime.datetime,
-    *,
-    pode_esperar: bool,
-) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
-    """Um bloco por artigo, com o stock de agora."""
+def _por_sku(
+    cursor: Any, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool
+) -> tuple[dict[str, PorDar], list[tuple[PorDar, str]]]:
+    """O ultimo aviso de cada artigo, pelo `sku` do evento, e os que nao se dizem."""
     por_sku: dict[str, PorDar] = {}
     calados: list[tuple[PorDar, str]] = []
     for aviso in avisos:
@@ -437,6 +467,19 @@ def _do_stock(
         if anterior is not None:
             calados.append((anterior, MOTIVO_SUBSTITUIDO))
         por_sku[str(payload["sku"])] = aviso
+    return por_sku, calados
+
+
+def _do_stock(
+    cursor: Any,
+    tenant_id: str,
+    avisos: list[PorDar],
+    agora: datetime.datetime,
+    *,
+    pode_esperar: bool,
+) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
+    """Um bloco por artigo, com o stock de agora."""
+    por_sku, calados = _por_sku(cursor, avisos, agora, pode_esperar=pode_esperar)
     if not por_sku:
         return [], calados
     cursor.execute(SQL_ARTIGOS, (tenant_id, list(por_sku)))
@@ -450,6 +493,37 @@ def _do_stock(
         chave = "esgotado" if disponivel <= 0 else "stock"
         texto = TEXTOS_AO_DONO[chave].format(nome=_nome(nome), disponivel=disponivel)
         blocos.append((texto, [aviso]))
+    return blocos, calados
+
+
+def _dos_nomes(
+    cursor: Any,
+    tenant_id: str,
+    avisos: list[PorDar],
+    agora: datetime.datetime,
+    *,
+    pode_esperar: bool,
+) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
+    """Um bloco por nome decidido (KAM-503). Um nome que o dono ja mudou, ou ja pos a venda, nao se diz."""
+    por_sku, calados = _por_sku(cursor, avisos, agora, pode_esperar=pode_esperar)
+    if not por_sku:
+        return [], calados
+    cursor.execute(SQL_NOMES, (tenant_id, list(por_sku)))
+    lidos = {str(sku): resto for sku, *resto in cursor.fetchall()}
+    blocos: list[tuple[str, list[PorDar]]] = []
+    for sku, aviso in por_sku.items():
+        nome, motivo, ingestao, do_whatsapp = lidos.get(sku, (None, "ja_nao_esta", None, False))
+        if motivo is None and ingestao is not None:
+            chave = "nome_aprovado_aqui"
+        elif motivo is None and do_whatsapp:
+            chave = "nome_aprovado_a_mao"
+        else:
+            chave = {None: "nome_aprovado", "bloqueada": "nome_recusado"}.get(motivo, "")
+        if not chave:
+            calados.append((aviso, MOTIVO_JA_NAO_E))
+            continue
+        referencia = "" if ingestao is None else referencia_do_produto(ingestao)
+        blocos.append((TEXTOS_AO_DONO[chave].format(nome=_nome(nome), referencia=referencia), [aviso]))
     return blocos, calados
 
 
@@ -529,9 +603,17 @@ def entregar(
         agora,
         pode_esperar=pode_esperar,
     )
+    dos_nomes, nomes_calados = _dos_nomes(
+        cursor,
+        tenant_id,
+        [a for a in por_dar if a.tipo == NOME_REVISTO],
+        agora,
+        pode_esperar=pode_esperar,
+    )
+    sem_efeito += nomes_calados
     for aviso, motivo in (*calados, *sem_efeito):
         _mudar(cursor, tenant_id, (aviso,), CALADO, motivo)
-    blocos = das_encomendas + do_stock
+    blocos = das_encomendas + do_stock + dos_nomes
     if not blocos:
         ficou = len(calados) + len(sem_efeito) < len(por_dar)
         return (DESFECHO_DO_DONO_PENDENTE, 1) if ficou else (DESFECHO_DO_DONO, 0)

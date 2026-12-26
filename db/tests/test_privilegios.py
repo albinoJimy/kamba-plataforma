@@ -4533,6 +4533,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-433: o alerta e a lista leem pelo papel do lote. Decidir e do portao (KAM-484).
     "platform.pagamentos_retidos": {"kamba_batch"},
     "platform.retido_decidir": {"kamba_breakglass"},
+    "platform.revisao_nome_decidir": {"kamba_breakglass"},
     # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
     # perguntam se esta parada.
     "platform.confirmacao_parada": set(),

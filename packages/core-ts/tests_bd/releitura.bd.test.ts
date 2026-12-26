@@ -358,6 +358,19 @@ describe("a volta da releitura contra a base", () => {
       assert.equal((await volta()).chamadas, 0);
     });
 
+    it("a duvida da politica antiga volta a ser lida, e a que uma pessoa resolveu nao (KAM-503)", async () => {
+      const t = await loja(["a", "Camisola"], ["b", "Saia"], ["c", "Vestido"]);
+      await rascunho(t);
+      await decidir(t, "a", "Camisola", { versao: "0.0.1+antiga", ha: "2 minutes" });
+      await decidir(t, "b", "Saia", { versao: "0.0.1+antiga", ha: "2 minutes" });
+      await decidir(t, "b", "Saia", { versao: "0.0.1+antiga", origem: "humano", decisao: "bloqueada" });
+      await decidir(t, "c", "Vestido", { versao: NOVA.versao });
+      const m = modelo();
+      assert.equal((await volta(m)).chamadas, 1);
+      assert.deepEqual(m.textos, ["Camisola"]);
+      assert.equal((await volta()).chamadas, 0);
+    });
+
     it("sem resposta outra vez, continua por ler, dentro dos limites da volta", async () => {
       const t = await loja(["a", "Nome mudo"], ["b", "Saia"]);
       await rascunho(t);

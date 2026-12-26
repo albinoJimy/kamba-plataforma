@@ -602,19 +602,26 @@ class ServicoDeIngestao:
             return self._mudar(linha, replace(linha, estado=estados.DESCARTADA))
         return self._depois_da_captura(linha, self._imagem(linha), sintetica=sintetica, verificar_duplicado=False)
 
-    def retomar(self, tenant_id: str, ingestao_id: str, *, sintetica: bool = False) -> Resultado:
+    def retomar(
+        self, tenant_id: str, ingestao_id: str, *, sintetica: bool = False, nome_aprovado: bool = False
+    ) -> Resultado:
         """Depois de uma decisao humana: o *gate* autorizado, ou o T&S a levantar a categoria.
 
         Tambem tira de `em_extraccao` uma ingestao que la ficou por um processo
         que morreu a meio: volta a passar pelo *gate* antes de voltar a sair.
         **Nunca levanta um bloqueio por si**: a `bloqueada_categoria` volta a
-        perguntar ao screening, e so sai se ele agora permitir.
+        perguntar ao screening, e so sai se ele agora permitir. Com o
+        `nome_aprovado` por uma pessoa (KAM-503), uma duvida do classificador ja nao
+        a prende: ninguem a ia ver, e o dono leu que o nome foi aprovado. Uma
+        proibicao das regras continua a prender.
         """
         linha = self._ler(tenant_id, ingestao_id)
         if linha.estado in (estados.BLOQUEADA_GATE, estados.EM_EXTRACCAO):
             return self._gate_e_extraccao(linha, sintetica=sintetica)
         if linha.estado == estados.BLOQUEADA_CATEGORIA:
-            return self._screening_e_completude(linha, linha.campos, preco_sugerido=None, custo=Decimal(0))
+            return self._screening_e_completude(
+                linha, linha.campos, preco_sugerido=None, custo=Decimal(0), nome_aprovado=nome_aprovado
+            )
         return Resultado(linha)
 
     def descartar(self, tenant_id: str, ingestao_id: str) -> Resultado:
@@ -923,6 +930,7 @@ class ServicoDeIngestao:
         *,
         preco_sugerido: str | None,
         custo: Decimal,
+        nome_aprovado: bool = False,
     ) -> Resultado:
         # Etapa 6: screening. Qualquer falha e restritiva. Fora da ligacao, com o
         # que sobra do prazo menos o Registo e as escritas (KAM-244).
@@ -940,6 +948,8 @@ class ServicoDeIngestao:
         except Exception:  # noqa: BLE001 — falha fechada
             resultado = None
         restrita = categoria_restrita(resultado)
+        if nome_aprovado and resultado is not None and resultado.decisao == "condicional":
+            restrita = None
         campos_com_sugestao = dict(campos)
         if preco_sugerido is not None:
             campos_com_sugestao[SUGESTAO] = Campo(valor=preco_sugerido, confianca=Decimal(0), fonte="ia_visao")
@@ -1029,6 +1039,15 @@ class ServicoDeIngestao:
             # Ninguem leu o nome: o rascunho fica, e o mesmo botao serve daqui a pouco (KAM-500).
             raise PublicacaoRecusada(MOTIVO_SCREENING_INDISPONIVEL)
         if not recuperacao:
+            if resultado.decisao == "condicional":
+                # Uma pessoa vai ver o nome que o Registo tiver (KAM-503). Se o rascunho la nao
+                # chegou, vai agora; sem Registo nada muda, e o mesmo botao tenta outra vez.
+                try:
+                    self.registo.rascunho(
+                        linha.tenant_id, sku, produto, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS)
+                    )
+                except Exception:  # noqa: BLE001 — falha fechada, sem mudar o estado
+                    raise PublicacaoRecusada(MOTIVO_SCREENING_INDISPONIVEL) from None
             self._mudar(linha, replace(linha, estado=estados.BLOQUEADA_CATEGORIA, categoria_restrita=restrita))
         raise PublicacaoRecusada(MOTIVO_CATEGORIA, restrita)
 

@@ -233,7 +233,7 @@ mesma base no mesmo dia dava outra âncora. É em UTC, e há um teste que corre 
 | `kamba_batch` | `SELECT`, `INSERT` por coluna | `SELECT` |
 | `kamba_audit` | `SELECT` | `SELECT` |
 | `kamba_migrator` (dono) | tudo, e mesmo assim não altera nem apaga — o *trigger* recusa | idem |
-| `kamba_breakglass` | **nada** por tabela: só `EXECUTE` na `breakglass_registar`, que escreve `breakglass.open`, `breakglass.close` e `breakglass.action` sem tenant (revisões `0093` e `0099`, KAM-259 e KAM-263), e nas portas das decisões de pagamento, que escrevem a linha da loja com o código da pessoa (revisão `0142`, KAM-484) | **nada**: a `breakglass_ler` não mostra o `audit_log` |
+| `kamba_breakglass` | **nada** por tabela: só `EXECUTE` na `breakglass_registar`, que escreve `breakglass.open`, `breakglass.close` e `breakglass.action` sem tenant (revisões `0093` e `0099`, KAM-259 e KAM-263), e nas portas das decisões de pagamento, que escrevem a linha da loja com o código da pessoa (revisão `0142`, KAM-484), e na dos nomes de produtos (revisão `0151`, KAM-503) | **nada**: a `breakglass_ler` não mostra o `audit_log` |
 
 **Quem escreve não lê**, que é o critério 9 — e quem insere **não escolhe** a
 data nem os hashes, que é o que fecha o achado crítico. O `INSERT` por coluna
@@ -279,3 +279,4 @@ contra um prazo que ninguém confirmou apaga prova que a lei pode exigir.
 | 1.2 | Novembro 2026 | KAM-259: o comando `breakglass --actor` no §6 e o papel `kamba_breakglass` na tabela do §7 (revisão `0093`). | Equipa KAMBÁ |
 | 1.3 | Dezembro 2026 | KAM-263: o `breakglass --actor` do §6 mostra também as acções de cada sessão, e a linha do `kamba_breakglass` no §7 ganha a terceira acção (revisão `0099`). | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | KAM-484: a linha do `kamba_breakglass` no §7 ganha as portas das decisões de pagamento (revisão `0142`). | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Dezembro 2026 | KAM-503: a linha do `kamba_breakglass` no §7 ganha a decisão dos nomes de produtos (revisão `0151`). | Equipa KAMBÁ (redigido por agente) |

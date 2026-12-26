@@ -282,6 +282,9 @@ class Dependencias:
     #: carrinho em vez de o substituir, e o resumo leva a lista de o alterar. Desligada por
     #: omissao: liga-se com os textos aprovados pelo fundador e depois de medida em `staging`.
     varias_linhas: bool = False
+    #: KAM-503. A flag `KAMBA_AVISOS_AO_DONO` (KAM-434): sem ela, a conversa do dono nao lhe promete
+    #: um aviso que ninguem envia.
+    avisos_ao_dono: bool = False
     #: KAM-397. A flag `KAMBA_PONTOS_DE_LEVANTAMENTO`: o carrinho diz onde se levanta, e pergunta
     #: se a loja tiver mais do que um ponto. Conta com as `varias_linhas` e o `tradutor`: e no
     #: `linhas.py` que se propoe outra vez com o ponto, e e o tradutor que le a resposta escrita.

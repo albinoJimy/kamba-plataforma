@@ -108,6 +108,13 @@ class TestOProduto(unittest.TestCase):
         # E a razao que a ingestao guarda, e nao a categoria que passou.
         self.assertEqual(categoria_restrita(resultado), REGRA_REVISAO_PENDENTE)
 
+    def test_o_que_uma_pessoa_aprovou_passa_mesmo_com_o_motor_na_duvida(self) -> None:
+        """KAM-503: a base so diz `publicavel` a um `condicional` quando ha uma aprovacao humana."""
+        valor = {**VALOR_OK, "decisao": "condicional", "regras": ["moda", "classificador_condicional"], "publicavel": True}
+        porta, _ = adaptador(RespostaDoCom(200, {"tipo": "ok", "valor": valor}), "produto")
+        resultado = porta.screen(TENANT, "cat-0123", None, ["Faca de mato"])
+        self.assertEqual((resultado.decisao, resultado.regras), ("permitida", ("moda", "classificador_condicional")))
+
     def _sem_leitura(self, **campos: object) -> ResultadoDoScreen:
         valor = {**VALOR_OK, "decisao": "condicional", "regras": ["moda", SEM_LEITURA], "confianca": 0, **campos}
         porta, _ = adaptador(RespostaDoCom(200, {"tipo": "ok", "valor": valor}), "produto")

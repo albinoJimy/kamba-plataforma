@@ -85,6 +85,8 @@ FICHEIROS = (
     "tests_bd/reanalise.bd.test.ts",
     # KAM-499: a volta que a chama, com o gasto lido da `dat.llm_call_log`.
     "tests_bd/releitura.bd.test.ts",
+    # KAM-503: o nome que fica por rever abre o caso, e a decisao chega ao produto.
+    "tests_bd/nomes.bd.test.ts",
 )
 
 #: Os `describe` do ficheiro: os dezanove cenarios do processo de lote partilham as
@@ -113,6 +115,7 @@ GRUPOS = (
     "a segunda pessoa da loja contra a base (KAM-433)",
     "a re-analise da ficha contra a base",
     "a volta da releitura contra a base",
+    "os nomes por rever contra a base (KAM-503)",
 )
 
 #: Os testes que **tem** de ter corrido e passado, pelo nome. Sao a letra dos

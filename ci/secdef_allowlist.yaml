@@ -695,11 +695,20 @@ funcoes:
       o poder fazer: recusa-o o *trigger* `dlq_pagamento_pela_porta`. So o tenant do contexto. `EXECUTE`
       so do `kamba_breakglass`. `db/tests_pagamentos/test_um_so_portao.py`.
 
+  - funcao: platform.revisao_nome_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA aprova ou recusa o nome de um produto que ficou por rever (KAM-503). O
+      `kamba_breakglass`, o unico com `EXECUTE`, nao toca na `review_case`, e o nome de quem decide vem da
+      chave com que entrou. So um caso `catalogo` sem onboarding, a espera, e so no tenant do contexto. Marca
+      o efeito, e quem grava a decisao do screening continua a ser o `kamba_batch` (`0073`).
+      `db/tests_pagamentos/test_uma_pessoa_decide_o_nome.py` mede as recusas, os papeis e os tenants.
+
   - funcao: platform.breakglass_ler(p_o_que text, p_alvo text)
     adr: ADR-013
     razao: >-
       O que o portao do acesso de excepcao mostra a quem decide pagamentos (KAM-484): retidos, paradas,
-      `payment.*` na fila de mortos, e as lojas. **De todas as lojas**, uma a uma, porque quem decide
+      `payment.*` na fila de mortos, nomes de produtos por rever (KAM-503), e as lojas. **De todas as lojas**, uma a uma, porque quem decide
       ainda nao sabe qual e: a politica `breakglass_lojas` deixa o dono ler a `tenants` so com a variavel
       que a funcao liga e desliga. Devolve listas de colunas fechadas, sem o erro do evento. O
       `kamba_breakglass`, o unico com `EXECUTE`, nao le tabela nenhuma.

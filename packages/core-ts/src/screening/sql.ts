@@ -142,13 +142,14 @@ CROSS JOIN LATERAL (
                       FILTER (WHERE l.origem = 'humano' AND l.versao_politica = $1))[1] <> 'permitida'
               ELSE bool_or(l.decisao <> 'permitida') FILTER (WHERE l.versao_politica = $1 AND NOT l.sem_leitura) END AS recusada,
          bool_or(l.sem_leitura) AS por_ler,
+         (array_agg(l.decisao ORDER BY l.criado_at DESC, l.id DESC))[1] = 'condicional' AS por_rever,
          min(l.criado_at) FILTER (WHERE l.sem_leitura) AS tentada_at
   FROM (SELECT s.*, s.origem <> 'humano' AND 'classificador_indisponivel' = ANY (s.regras) AS sem_leitura
           FROM platform.screening_decision s) l
   WHERE l.tenant_id = p.tenant_id AND l.sujeito_tipo = 'produto' AND l.sujeito_ref = p.sku
     AND l.conteudo_sha256 = sha256(convert_to('[' || to_json(p.categoria_declarada)::text || ',[' || x.textos || ']]', 'UTF8'))
 ) d
-WHERE CASE WHEN x.ficha THEN x.textos <> to_json(p.nome)::text ELSE p.estado = 'publicado' OR d.por_ler END
+WHERE CASE WHEN x.ficha THEN x.textos <> to_json(p.nome)::text ELSE p.estado = 'publicado' OR d.por_ler OR d.por_rever END
   AND ($3::uuid IS NULL OR (p.tenant_id, p.sku, x.ficha) > ($3::uuid, $4::text, $5::boolean))
   AND (d.recusada IS NULL OR (x.ficha AND d.recusada <> p.calada))
 ORDER BY p.tenant_id, p.sku, x.ficha LIMIT $2`;

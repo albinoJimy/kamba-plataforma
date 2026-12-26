@@ -92,6 +92,18 @@ class PayloadBookingReminderDueV2(TypedDict):
     inicio_at: str
 
 
+class PayloadCatalogNameReviewed(TypedDict):
+    """Payload de `catalog.name_reviewed` v1."""
+    sku: str
+    decisao: str
+
+
+class PayloadCatalogNameReviewedV2(TypedDict):
+    """Payload de `catalog.name_reviewed` v2."""
+    sku: str
+    decisao: str
+
+
 class PayloadCatalogPriceChanged(TypedDict):
     """Payload de `catalog.price_changed` v1."""
     sku: str
@@ -861,6 +873,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['booking_id', 'inicio_at'],
                 "permitidos": ['booking_id', 'inicio_at'],
+            },
+        },
+    },
+    "catalog.name_reviewed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['decisao', 'sku'],
+                "permitidos": ['decisao', 'sku'],
+            },
+            2: {
+                "obrigatorios": ['decisao', 'sku'],
+                "permitidos": ['decisao', 'sku'],
             },
         },
     },

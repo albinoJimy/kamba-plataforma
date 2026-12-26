@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.267"
+versao_dicionario: "1.268"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1366,7 +1366,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed"
     literais:
       - "order.created"
       - "order.paid"
@@ -1421,6 +1421,7 @@ entradas:
       - "conversation.notice_held"
       - "payment.not_completed"
       - "order.delivery_changed"
+      - "catalog.name_reviewed"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1475,7 +1476,10 @@ entradas:
       - "conversation.notice_held"
       - "payment.not_completed"
       - "order.delivery_changed"
+      - "catalog.name_reviewed"
     nomes_nota:
+      - "catalog.name_reviewed"
+      - "sku"
       - "order.delivery_changed"
       - "order"
       - "payment.not_completed"
@@ -1527,7 +1531,6 @@ entradas:
       - "screening.violation_detected"
       - "bloqueada"
       - "product"
-      - "sku"
       - "catalog.product_changed"
       - "regras"
       - "versao_politica"
@@ -32807,6 +32810,7 @@ entradas:
       - "retidos"
       - "paradas"
       - "mortos"
+      - "nomes"
       - "lojas"
       - "loja"
     variantes_literais: []
@@ -33640,6 +33644,88 @@ entradas:
       - "criado_por"
       - "criado_at"
       - "catalog_imports"
+    variantes_literais: []
+  - seccao: "3.141"
+    conceito: "Os que esperam"
+    canonico: "platform.v_nomes_por_rever"
+    literais:
+      - "platform.v_nomes_por_rever"
+    nomes:
+      - "platform.v_nomes_por_rever"
+    nomes_nota:
+      - "por_rever"
+      - "parado"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.141"
+    conceito: "A chave do caso"
+    canonico: "nome:<sha256>, em review_case.motivo_codigo, no tipo catalogo"
+    literais:
+      - "nome:<sha256>"
+      - "review_case.motivo_codigo"
+      - "catalogo"
+    nomes:
+      - "nome"
+      - "sha256"
+      - "review_case.motivo_codigo"
+      - "catalogo"
+    nomes_nota:
+      - "sku"
+      - "escritorComFila"
+    variantes_literais:
+      - "screening:<sha256 do conteúdo>"
+  - seccao: "3.141"
+    conceito: "Decidir"
+    canonico: "platform.revisao_nome_decidir(p_caso, p_decisao, p_motivo, p_operador)"
+    literais:
+      - "platform.revisao_nome_decidir(p_caso, p_decisao, p_motivo, p_operador)"
+    nomes:
+      - "platform.revisao_nome_decidir"
+      - "p_caso"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "nome_aprovado"
+      - "nome_recusado"
+      - "nome_ja_decidido"
+      - "nome_mudou"
+      - "nome_desconhecido"
+      - "review_decision_log.revisor_id"
+      - "audit_log"
+      - "review.acesso"
+    variantes_literais: []
+  - seccao: "3.141"
+    conceito: "Perfil de quem só decide nomes"
+    canonico: "nomes, na lista das chaves do host"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.141"
+    conceito: "O dono sabe o resultado"
+    canonico: "evento catalog.name_reviewed"
+    literais:
+      - "catalog.name_reviewed"
+    nomes:
+      - "catalog.name_reviewed"
+    nomes_nota:
+      - "sku"
+      - "decisao"
+      - "permitida"
+      - "bloqueada"
+    variantes_literais: []
+  - seccao: "3.141"
+    conceito: "Quantos estão parados"
+    canonico: "review_nomes_parados"
+    literais:
+      - "review_nomes_parados"
+    nomes:
+      - "review_nomes_parados"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
     variantes_literais: []
 
 tabelas:
@@ -36247,6 +36333,17 @@ tabelas:
     assinatura: "platform.stock_repartir(p_sku, p_pontos, p_quantidades)"
     seccao: "3.138"
     conceito: "Repartir um artigo, ou voltar a um total"
+  - nome: "revisao_nome_decidir"
+    esquema: "platform"
+    colunas:
+      - "p_caso"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.revisao_nome_decidir(p_caso, p_decisao, p_motivo, p_operador)"
+    seccao: "3.141"
+    conceito: "Decidir"
 
 dominios:
   - coluna: "consent_event.purpose"

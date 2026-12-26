@@ -17,8 +17,11 @@ import {
   METRICA_P90,
   SQL_APROVAVEIS,
   SQL_CONTADORES,
+  SQL_NOMES_PARADOS,
   SQL_VISTA_SLA,
   VarrimentoComFalhasError,
+  abrirNomes,
+  chavesDeScreening,
   type ClienteSql,
   type Contador,
   type LeitorDaFila,
@@ -49,6 +52,7 @@ function leitorDaMemoria(m: ReturnType<typeof montarRevisao>): LeitorDaFila {
     async contadores(): Promise<readonly Contador[]> {
       return [];
     },
+    nomesParados: async () => 0,
   };
 }
 
@@ -61,6 +65,59 @@ function delegado(m: ReturnType<typeof montarRevisao>): ServicoDoCiclo {
     amostrar: (o, t) => m.servico.amostrar(o, t),
   };
 }
+
+describe("os nomes de produtos por rever (KAM-503)", () => {
+  const nome = (sku: string) => ({
+    tenant_id: randomUUID(),
+    sku,
+    versao_politica: "1.0.0+ensaio",
+    sha: "ab".repeat(32),
+    regras: ["b", "a"],
+    chave: `nome:${sku}`,
+  });
+  const cliente = (linhas: readonly unknown[]) => ({ query: async () => ({ rows: linhas }) }) as unknown as ClienteSql;
+
+  it("abre um caso por nome, com o que a decisao precisa, e a falha de um nao para os outros", async () => {
+    const m = montarRevisao();
+    const [mau, bom] = [nome("mau"), nome("bom")];
+    const servico = {
+      abrir: async (p: Parameters<ServicoDeRevisao["abrir"]>[0]) => {
+        if (p.motivoCodigo === mau.chave) throw new Error("a base recusou");
+        return m.servico.abrir(p);
+      },
+    };
+    await assert.rejects(abrirNomes({ cliente: cliente([mau, bom]), servico, limite: 10, versaoPolitica: "1.0.0+ensaio" }), /1 aberto\(s\), 1 por abrir/);
+    const casos = [...m.repositorio.casos.values()];
+    assert.equal(casos.length, 1);
+    assert.deepEqual(
+      [casos[0]!.tipo, casos[0]!.tenantId, casos[0]!.onboardingId, casos[0]!.motivoInterno, casos[0]!.estado],
+      ["catalogo", bom.tenant_id, null, "regras=a,b", "aberto"],
+    );
+    assert.deepEqual(chavesDeScreening(casos[0]!.evidencias), [
+      { sujeitoTipo: "produto", sujeitoRef: "bom", versaoPolitica: "1.0.0+ensaio", conteudoSha256: bom.sha },
+    ]);
+  });
+
+  it("e o primeiro passo da volta; se falha, os outros correm na mesma", async () => {
+    const m = montarRevisao();
+    const passo = (nomes: () => Promise<number>) => new CicloDaFila({ servico: m.servico, leitor: leitorDaMemoria(m), nomes });
+    assert.equal((await passo(async () => 3).correr()).nomes, 3);
+    const r = await passo(async () => Promise.reject(new Error("x"))).correr();
+    assert.deepEqual([r.nomes, r.falhas], [0, ["nomes"]]);
+  });
+
+  it("a serie dos parados sai com zero, e deixa de sair quando nao se leem", async () => {
+    const m = montarRevisao();
+    let parados = async (): Promise<number> => 0;
+    const ciclo = new CicloDaFila({ servico: m.servico, leitor: { ...leitorDaMemoria(m), nomesParados: () => parados() } });
+    assert.doesNotMatch(ciclo.metricas.exposicao(), /review_nomes_parados/);
+    await ciclo.correr();
+    assert.match(ciclo.metricas.exposicao(), /^review_nomes_parados 0$/m);
+    parados = async () => Promise.reject(new Error("a base nao respondeu"));
+    assert.deepEqual((await ciclo.correr()).falhas, ["medir"]);
+    assert.doesNotMatch(ciclo.metricas.exposicao(), /review_nomes_parados/);
+  });
+});
 
 describe("ciclo da fila (criterio 6)", () => {
   it("uma volta drena a triagem de ontem, da o alerta dos 80% e mede", async () => {
@@ -186,6 +243,7 @@ describe("ciclo da fila (criterio 6)", () => {
             ] as unknown as T[],
           };
         }
+        if (texto === SQL_NOMES_PARADOS) return { rows: [{ n: 0 }] as unknown as T[] };
         return { rows: [{ tipo: "auditoria", motivo: "amostra", decisao: "rejeitar", n: "3" }] as unknown as T[] };
       },
     };
