@@ -58,7 +58,10 @@ class TestGasto(unittest.TestCase):
     def test_cada_uma_da_tabela_e_travada_por_um_centimo(self) -> None:
         for nome, gasto in limite.GASTO_MINOR.items():
             with self.subTest(nome=nome):
-                self.assertEqual(limite.porque_nao_cabe(nome, lambda g=gasto: g), "")
+                dito = io.StringIO()
+                with contextlib.redirect_stdout(dito):
+                    self.assertEqual(limite.porque_nao_cabe(nome, lambda g=gasto: g), "")
+                self.assertIn(f"faltam {limite.kz(gasto)}", dito.getvalue())
                 self.assertIn("precisa de", limite.porque_nao_cabe(nome, lambda g=gasto: g - 1))
 
     def test_a_causa_de_uma_leitura_falhada_fica_no_registo(self) -> None:

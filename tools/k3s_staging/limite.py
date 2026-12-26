@@ -63,6 +63,7 @@ def porque_nao_cabe(medicao: str, ler) -> str:
         # Como na reposicao: a causa fica no registo de quem corre, e o relatorio leva so o que lhe cabe.
         print(f"lote: {erro}", file=sys.stderr, flush=True)
         return "não se soube quanto falta para o limite diário da loja"
+    print(f"lote: faltam {kz(max(resta, 0))} para o limite diario da loja, e {medicao} precisa de {kz(precisa)}", flush=True)
     if resta >= precisa:
         return ""
     return f"precisa de {kz(precisa)} e faltam {kz(max(resta, 0))} para o limite diário da loja; o dia muda às {O_DIA_MUDA}"
