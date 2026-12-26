@@ -108,7 +108,12 @@ class ScreeningPorLigar:
 #: As regras sinteticas que o `screen` **acrescenta no fim** da lista quando o
 #: classificador desce uma `permitida` das regras (`motor.ts`). Iguais as
 #: `REGRA_CLASSIFICADOR*` de la; o ensaio compara-as.
-REGRAS_DO_CLASSIFICADOR: Final = ("classificador_indisponivel", "classificador_parcial", "classificador")
+REGRAS_DO_CLASSIFICADOR: Final = (
+    "classificador_indisponivel",
+    "classificador_desistiu",
+    "classificador_parcial",
+    "classificador",
+)
 
 #: A regra que a ponte do COM acrescenta quando a decisao nova e `permitida` mas
 #: o `assertPublishable` do mesmo conteudo recusa (uma `condicional` anterior a
