@@ -1238,8 +1238,10 @@ Uma imagem que o CHR guardou (KAM-384) traz o `asset_id`, que fica no estado só
 assistente não a vê, com «Procurar produto» e «Falar com um colega». Com um pedido por pagar, diz que uma imagem não confirma o
 pagamento. Com legenda, o turno é de texto, e a legenda é a frase do cliente. Uma legenda que não pede nada («segue
 o comprovativo») tem a mesma resposta. Num lote só chega ao estado a referência da primeira imagem. As de um álbum chegam uma a uma,
-porque cada uma espera pela descarga: as que vêm até 10 s depois da resposta à anterior não têm outra (`INTERVALO_DO_ALBUM_S`,
-*proposta*), e contam-se como `ignorado`. A resposta à imagem não tapa a pergunta que estava no ecrã: «o segundo» ainda é da lista.
+porque cada uma espera pela descarga, e cada uma pode calhar a uma réplica: as que começam até 30 s depois do turno que respondeu à
+primeira não têm outra (`INTERVALO_DO_ALBUM_S`, *proposta*), e contam-se como `ignorado`. Essa hora vive no *checkpoint* (`imagem_em`).
+«Com um pedido por pagar» pergunta-se ao COM, e só quando a conversa ficou em `awaiting_payment` (KAM-508): a encomenda paga-se e
+entrega-se fora da conversa. Sem resposta do COM em 1,5 s, fica o texto do pagamento, que serve também a quem já pagou. A resposta à imagem não tapa a pergunta que estava no ecrã: «o segundo» ainda é da lista.
 A pergunta da entrega fica de pé mais um turno. Um «sim» a uma oferta anterior (falar com um colega, apagar os dados, cancelar) não:
 depois de uma imagem tem de se voltar a pedir.
 
@@ -3053,3 +3055,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.76 | 2026-12-26 | KAM-391 | §7-F: o ponto de levantamento que não tem o carrinho inteiro, e o que se oferece quando nenhum o tem |
 | 1.77 | 2026-12-26 | KAM-385 | §7-F: a pesquisa e a compra pelo código de barras, e a referência sem os hífenes, atrás de flag desligada |
 | 1.78 | 2026-12-26 | KAM-505 | §7-F: a pergunta da morada sai em texto, com o botão da localização à parte, e «não consigo ver a mensagem» não é uma morada |
+| 1.79 | 2026-12-26 | KAM-384, KAM-508 | §7-F: um álbum tem uma só resposta também com duas réplicas, e uma imagem depois de o pedido estar pago já não fala de pagamento |

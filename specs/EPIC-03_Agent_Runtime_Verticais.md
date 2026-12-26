@@ -90,6 +90,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-375 | O bloco de lista seleccionável e a resolução id-de-opção → intenção sem LLM (select-first) | feature | M | P2 | KAM-015, KAM-031, KAM-032, KAM-037, KAM-374 |
 | [KAM-383](tickets/KAM-383.md) | A entrada do Vendedor: menu inicial com opções, cliente recorrente reconhecido e retoma proactiva do carrinho e da encomenda pendente | feature | M | P1 | KAM-393, KAM-394, KAM-397, KAM-409, KAM-416, KAM-458 |
 | [KAM-384](tickets/KAM-384.md) | A imagem enviada pelo cliente: guardada, com a legenda lida, sem reler a frase antiga, e encaminhada para o passo em curso | feature | M | P1 | ext:KAM-104, KAM-427, KAM-458 |
+| [KAM-508](tickets/KAM-508.md) | A venda deixa de ficar por pagar na conversa depois de paga e entregue | fix | S | P1 | KAM-384, KAM-409 |
 | [KAM-387](tickets/KAM-387.md) | Sem resultados e sem stock: alternativas e categorias ao cliente, e os textos do fluxo de pesquisa | feature | S | P2 | KAM-386, KAM-427, KAM-458 |
 | [KAM-409](tickets/KAM-409.md) | Consultar uma encomenda pela conversa: o estado das encomendas do cliente e a retoma da pendente | feature | M | P1 | KAM-427, KAM-458 |
 | [KAM-416](tickets/KAM-416.md) | O estado de negócio da conversa explícito e guardado: os estados S01 a S20 do documento sobre o `stage` e o `mode` | feature | M | P1 | KAM-392 |

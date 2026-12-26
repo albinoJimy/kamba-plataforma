@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.269"
+versao_dicionario: "1.270"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10097,11 +10097,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.25.1"
+    canonico: "1.26.0"
     literais:
-      - "1.25.1"
+      - "1.26.0"
     nomes: []
     nomes_nota:
+      - "imagem_em"
+      - "stage"
+      - "done"
       - "PONTO_SEM_STOCK"
       - "cat"
       - "ajuda"
@@ -32170,13 +32173,23 @@ entradas:
     variantes_literais: []
   - seccao: "3.127"
     conceito: "Um álbum"
-    canonico: "INTERVALO_DO_ALBUM_S = 10"
+    canonico: "INTERVALO_DO_ALBUM_S = 30"
     literais:
       - "INTERVALO_DO_ALBUM_S"
     nomes:
       - "INTERVALO_DO_ALBUM_S"
     nomes_nota:
       - "ignorado"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Quando se respondeu à imagem"
+    canonico: "state.imagem_em"
+    literais:
+      - "state.imagem_em"
+    nomes:
+      - "state.imagem_em"
+    nomes_nota:
+      - "None"
     variantes_literais: []
   - seccao: "3.127"
     conceito: "Apagar"
