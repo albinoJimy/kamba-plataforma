@@ -1201,12 +1201,7 @@ export async function concluirIntencao(
       },
       {
         orderId: estado.orderId,
-        // **Por SKU**, com o `line_no` do *snapshot*: a função do consumo
-        // (`0094`) tranca as ofertas pela mesma ordem, e duas transacções que
-        // trancam os mesmos SKU pela mesma ordem não fazem *deadlock*.
-        linhas: proposta.linhas
-          .map((linha, indice) => ({ lineNo: indice, sku: linha.sku, qty: linha.qty }))
-          .sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : a.lineNo - b.lineNo)),
+        linhas: proposta.linhas.map((linha, indice) => ({ lineNo: indice, sku: linha.sku, qty: linha.qty })),
         ttlMs: TTL_OMISSAO_MS,
         provisoria: true,
         prazoProvisorioMs: prazoProvisorioMs(minutos),

@@ -33,7 +33,7 @@ SQL = f"""
 WITH da_loja AS (
   SELECT sku FROM platform.offer_terms
    WHERE tenant_id = '{jornada.TENANT}' AND starts_with(sku, '{PREFIXO}') AND estado = 'publicado' AND deleted_at IS NULL
-   ORDER BY sku FOR UPDATE
+   ORDER BY sku COLLATE "C" FOR UPDATE
 ), subiu AS (
   UPDATE platform.offer_terms o SET stock_quantidade = o.stock_reservada + {DISPONIVEL}
     FROM da_loja d

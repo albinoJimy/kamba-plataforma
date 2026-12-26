@@ -94,6 +94,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-499](tickets/KAM-499.md) | Quando a política de conteúdos muda, a releitura corre sozinha até acabar, sem gastar o que é dos produtos novos | feature | M | P1 | KAM-275, KAM-479 |
 | [KAM-500](tickets/KAM-500.md) | Um produto novo que o classificador não conseguiu ler fica por ler, e não recusado para sempre | fix | M | P1 | KAM-499 |
 | [KAM-491](tickets/KAM-491.md) | O número de um pedido novo deixa de poder ser lido como parte de um cartão | fix | S | P1 | — |
+| [KAM-501](tickets/KAM-501.md) | Encomendas simultâneas dos mesmos artigos deixam de se bloquear umas às outras | fix | S | P1 | KAM-279 |
 
 ---
 
@@ -3401,7 +3402,7 @@ e correm na suite `tests_encomendas` do *gate* 8, contra um PostgreSQL real, sob
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-277, KAM-278, KAM-272, KAM-282 |
-| Bloqueia | KAM-280, KAM-281, KAM-284, KAM-289 |
+| Bloqueia | KAM-280, KAM-281, KAM-284, KAM-289, KAM-501 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos |
 | Documentos de referência | `../services/com/src/orders/create_order.ts`, `../services/com/src/api/interna.ts`, `../services/com/src/payments/consumidor.ts`, `../services/com/src/payments/efeito.ts`, `../services/com/src/reservations/`, `../db/migrations/versions/0030_encomendas_e_estados.py`, `../db/migrations/versions/0032_confirmacao_manual_auditada.py` |
 

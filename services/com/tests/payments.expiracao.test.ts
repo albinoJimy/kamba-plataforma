@@ -39,6 +39,7 @@ import {
   SQL_LER_RESERVAS,
   SQL_LIBERTAR,
   SQL_RESERVAR,
+  SQL_TRANCAR_OFERTAS_DA_ENCOMENDA,
   SQL_TRANCAR_PARA_LIBERTAR,
 } from "../src/reservations/consultas.ts";
 import { SQL_MERCHANT_DO_TENANT } from "../src/repo-base/index.ts";
@@ -154,7 +155,7 @@ function baseFalsa(inicial: Inicial) {
       if (sql === SQL_TRANCAR_ENCOMENDA) return { rows: [{ id: ORDEM }], rowCount: 1 };
       if (sql === SQL_LER) return { rows: [linha()], rowCount: 1 };
       if (sql === SQL_LER_RESERVAS) return { rows: reservas.map((r) => ({ ...r })), rowCount: reservas.length };
-      if (sql === SQL_TRANCAR_PARA_LIBERTAR) return { rows: [], rowCount: 0 };
+      if (sql === SQL_TRANCAR_PARA_LIBERTAR || sql === SQL_TRANCAR_OFERTAS_DA_ENCOMENDA) return { rows: [], rowCount: 0 };
       if (sql === SQL_LIBERTAR) {
         assert.ok(sql.includes("estado = 'ativa'"), "o SQL_LIBERTAR perdeu o predicado");
         const mudadas = reservas.filter((r) => r.estado === "ativa");

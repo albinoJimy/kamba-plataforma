@@ -410,6 +410,39 @@ class TestOCircuitoDaPaga(ComLojaEEncomenda):
             (encomenda,))
         self._pagar_tarde(tenant, encomenda, "000000392")
 
+    def test_o_tardio_espera_pela_encomenda_antes_de_prender_os_artigos(self) -> None:
+        """KAM-501: o cancelamento e a expiracao prendem a encomenda e depois os artigos. Ao contrario, matavam-se."""
+        tenant, contacto = self._loja()
+        encomenda = self._criar_encomenda(tenant, contacto)
+        self._referencia(tenant, encomenda, "000000501")
+        self.cursor.execute(
+            "WITH r AS (UPDATE platform.stock_reservations SET estado = 'libertada', motivo = 'expirada', "
+            "  libertada_at = now(), version = version + 1 WHERE order_id = %s RETURNING tenant_id, sku, qty) "
+            "UPDATE platform.offer_terms o SET stock_reservada = o.stock_reservada - r.qty "
+            "  FROM r WHERE o.tenant_id = r.tenant_id AND o.sku = r.sku", (encomenda,))
+        outra = ligacao.ligar("admin")
+        self.addCleanup(outra.close)
+        outra.cursor().execute("SELECT 1 FROM platform.orders_mirror WHERE id = %s FOR UPDATE", (encomenda,))
+
+        def a_espera() -> bool:
+            self.cursor.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'com:pagamentos' AND wait_event_type = 'Lock'")
+            return self.cursor.fetchone()[0] > 0
+
+        try:
+            self._emitir(tenant, encomenda, "payment.confirmed", {
+                "provider": "proxypay", "referencia": "000000501", "valor_minor": TOTAL, "currency": "AOA",
+                "autenticacao": {"authn_method": "hmac", "authn_ok": True},
+            })
+            self.assertTrue(esperar_por(a_espera, PUBLICACAO), f"o pagamento nao ficou a espera{self._registos()}")
+            self.cursor.execute(
+                "SELECT 1 FROM platform.offer_terms WHERE tenant_id = %s AND sku = %s FOR UPDATE SKIP LOCKED", (tenant, SKU))
+            self.assertEqual(len(self.cursor.fetchall()), 1, "prendeu o artigo antes da encomenda")
+        finally:
+            outra.rollback()
+        self.exigir_publicado(tenant, "order.paid", "com:pagamentos")
+        self.assertEqual(self._fotografia(tenant, encomenda)["stock"], (STOCK - QTY, 0))
+
     def test_a_paragem_a_meio_nao_deixa_a_reserva_libertada_com_a_encomenda_por_expirar(self) -> None:
         """KAM-289, criterio 2: a libertacao e a transicao na mesma transaccao, contra a base.
 

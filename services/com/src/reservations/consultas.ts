@@ -209,6 +209,18 @@ export const SQL_TRANCAR_PARA_LIBERTAR = `
 `;
 
 /**
+ * Tranca as ofertas de toda a encomenda, pela mesma ordem (KAM-501), incluindo as das reservas já
+ * libertadas. É para quem lhe mexe em duas vezes na mesma transacção: o pagamento tardio volta a
+ * reservar umas linhas e depois consome todas, e ficava com a segunda na mão à espera da primeira.
+ */
+export const SQL_TRANCAR_OFERTAS_DA_ENCOMENDA = `
+  SELECT 1 FROM platform.offer_terms
+   WHERE tenant_id = $1
+     AND sku IN (SELECT sku FROM platform.stock_reservations WHERE tenant_id = $1 AND order_id = $2)
+   ORDER BY sku COLLATE "C" FOR UPDATE
+`;
+
+/**
  * **O critério 6, lado `libertada`.** Liberta as reservas activas com motivo.
  *
  * O motivo entra por `$3` e o domínio dele é o
@@ -402,6 +414,7 @@ export const CONSULTAS_DAS_RESERVAS = [
   "SQL_LER_RESERVAS",
   "SQL_CONSUMIR",
   "SQL_TRANCAR_PARA_LIBERTAR",
+  "SQL_TRANCAR_OFERTAS_DA_ENCOMENDA",
   "SQL_LIBERTAR",
   "SQL_LIBERTAR_UMA",
   "SQL_CONFIRMAR",
