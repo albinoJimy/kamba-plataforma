@@ -674,6 +674,9 @@ SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.offer_terms": "catalogo: vida do catalogo",
     # KAM-396: as zonas da loja e o preco de cada uma. As encomendas apontam-lhes.
     "platform.delivery_zones": "catalogo: as zonas de entrega da loja e o preco delas",
+    # KAM-391: os armazens e as lojas, e quanto ha em cada um. As reservas apontam-lhes.
+    "platform.stock_points": "catalogo: os sitios onde a loja tem stock",
+    "platform.stock_levels": "catalogo: quanto ha de cada artigo em cada sitio",
     # KAM-059: o billing da plataforma. Nenhuma das quatro guarda dado de
     # pessoa: o preco de um plano, a assinatura e os ciclos de uma loja, e a
     # sombra da comissao (identificadores e valores).

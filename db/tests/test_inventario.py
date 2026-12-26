@@ -1504,6 +1504,9 @@ INVENTARIO = {
             "reserva que ja tinha 48",
         ),
         "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        # KAM-391 (revisao dos pontos de stock).
+        "ponto_id": ("uuid", SIM, None, "nao — o ponto de stock de onde sai, pela FK composta"),
+        "parte": ("smallint", NAO, "0", "nao — a ordem entre as reservas da mesma linha"),
     },
     # KAM-091 (0034): o estado da saga de provisioning de oito passos. **Dez
     # colunas e nenhum `id` gerado**: a chave e natural e composta,
@@ -3327,6 +3330,28 @@ INVENTARIO["payment_account_changes"] = {
     "aplicado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: Os sitios onde a loja tem stock, e quanto ha em cada um (KAM-391). **Nenhum dado de cliente.**
+INVENTARIO["stock_points"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "nome": ("text", NAO, None, "nao — o nome do ponto, com forma fechada; um telefone nao cabe"),
+    "levantamento_ponto_id": ("uuid", SIM, None, "nao — o ponto de levantamento da loja, pela FK composta"),
+    "activo": ("boolean", NAO, "true", "nao"),
+    "versao": ("integer", NAO, "1", "nao"),
+    "actor_type": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "identificador interno do autor, nunca o telefone nem o e-mail"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+INVENTARIO["stock_levels"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "sku": ("text", NAO, None, "nao — o artigo do catalogo"),
+    "ponto_id": ("uuid", NAO, None, "nao"),
+    "quantidade": ("bigint", NAO, None, "nao"),
+    "reservada": ("bigint", NAO, "0", "nao"),
+    "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: As confirmacoes que a KAMBA parou (KAM-495). Os tres motivos recusam nove algarismos seguidos.
 INVENTARIO["payment_confirmation_suspensions"] = {
     "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
@@ -4459,6 +4484,14 @@ class TestInventario(ComBase):
                         # KAM-402: o pedido aponta a loja e, pelo par, o dono que escreveu o codigo.
                         "payment_account_changes_tenant_fk",
                         "payment_account_changes_contact_fk",
+                        # KAM-391: o ponto aponta a loja e o de levantamento; a quantidade, a oferta e
+                        # o ponto; a reserva, o ponto. Tudo pelos pares.
+                        "stock_points_tenant_fk",
+                        "stock_points_levantamento_do_mesmo_tenant_fk",
+                        "stock_levels_tenant_fk",
+                        "stock_levels_oferta_fk",
+                        "stock_levels_ponto_do_mesmo_tenant_fk",
+                        "stock_reservations_ponto_do_mesmo_tenant_fk",
                         # KAM-394: o dado aponta a loja e, pelo par, o contacto, a DEK
                         # que o cifra e a encomenda das observacoes.
                         "contact_details_tenant_fk",
@@ -5062,6 +5095,10 @@ class TestInventario(ComBase):
             "payment_confirmation_suspensions_viva_uq": True,
             # KAM-402: **unico** e parcial, uma mudanca de conta a espera por loja.
             "payment_account_changes_vivo_uq": True,
+            # KAM-391 (revisao dos pontos de stock): **unicos**, um nome e um ponto de levantamento
+            # por loja entre os activos.
+            "stock_points_nome_uq": True,
+            "stock_points_levantamento_uq": True,
             # KAM-394 (revisao dos dados do cliente): **unicos** e parciais, uma linha por
             # contacto e campo, e umas observacoes por encomenda.
             "contact_details_campo_uq": True,
@@ -5467,6 +5504,18 @@ class TestInventario(ComBase):
                     "saved_carts_linhas_ck",
                     "saved_carts_pkey",
                     "saved_carts_total_ck",
+                    # KAM-391 (revisao dos pontos de stock).
+                    "stock_points_actor_id_ck",
+                    "stock_points_actor_type_ck",
+                    "stock_points_nome_ck",
+                    "stock_points_pkey",
+                    "stock_points_tenant_id_uq",
+                    "stock_points_versao_ck",
+                    "stock_levels_nao_sobrevende_ck",
+                    "stock_levels_pkey",
+                    "stock_levels_quantidade_ck",
+                    "stock_levels_reservada_ck",
+                    "stock_reservations_parte_ck",
                     # KAM-433 (revisao da segunda pessoa da loja).
                     # KAM-402 (revisao do comprovativo de transferencia).
                     "payment_account_changes_aplicado_ck",

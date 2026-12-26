@@ -47,6 +47,7 @@ export {
   SQL_LER_RESERVAS,
   SQL_LIBERTAR,
   SQL_LIBERTAR_UMA,
+  SQL_LIVRES_POR_PONTO,
   SQL_RESERVAR,
   SQL_VENCIDAS,
 } from "./consultas.ts";

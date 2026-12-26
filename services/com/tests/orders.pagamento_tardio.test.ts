@@ -56,6 +56,7 @@ import { efeitoDePagamento } from "../src/payments/efeito.ts";
 import {
   SQL_CONSUMIR,
   SQL_LER_OFERTA,
+  SQL_LIVRES_POR_PONTO,
   SQL_LER_RESERVAS,
   SQL_RESERVAR,
 } from "../src/reservations/consultas.ts";
@@ -235,6 +236,8 @@ function baseFalsa(inicial: Inicial) {
         s[1] += qty;
         return { rows: [{ sku, stock_reservada: s[1] }], rowCount: 1 };
       }
+      // KAM-391: um artigo por repartir.
+      if (sql === SQL_LIVRES_POR_PONTO) return { rows: [], rowCount: 0 };
       if (sql === SQL_LER_OFERTA) {
         const sku = String(valores[1]);
         return stock[sku] === undefined ? vazio : { rows: [{ sku }], rowCount: 1 };

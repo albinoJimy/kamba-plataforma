@@ -13,16 +13,25 @@
  * escolhido, e quem confirma repete o identificador dele. Já a criação recusa: uma
  * encomenda que cita um ponto desligado não se cria.
  *
+ * Com o stock repartido por pontos (KAM-391) só se propõem os que têm o carrinho todo. Se nenhum
+ * tiver, a lista vem vazia, e quem fala com o cliente diz-lho.
+ *
  * A leitura tem o prazo da leitura das zonas (`lerComPrazo`), pela mesma razão.
  */
 
 import { lerComPrazo, type LeituraDaTaxa } from "../entregas/taxa.ts";
 import type { Erro } from "../port/index.ts";
 import { prontoDesde } from "./horario.ts";
-import { comoPonto, SQL_PONTO_DA_ENCOMENDA, SQL_PONTOS_ACTIVOS, type PontoDeLevantamento } from "./pontos.ts";
+import { comoPonto, SQL_PONTO_DA_ENCOMENDA, SQL_PONTOS_DO_CARRINHO, type PontoDeLevantamento } from "./pontos.ts";
 
 /** Porque é que não há ponto. Lista **fechada** (dicionário §3.97). */
-export const MOTIVOS_DO_LEVANTAMENTO = ["ponto_em_falta", "ponto_indisponivel", "loja_sem_pontos", "prazo"] as const;
+export const MOTIVOS_DO_LEVANTAMENTO = [
+  "ponto_em_falta",
+  "ponto_indisponivel",
+  "ponto_sem_stock",
+  "loja_sem_pontos",
+  "prazo",
+] as const;
 export type MotivoDoLevantamento = (typeof MOTIVOS_DO_LEVANTAMENTO)[number];
 
 /** O que falta, com os pontos que o cliente pode escolher agora. */
@@ -82,27 +91,44 @@ function escolhido(ponto: PontoDeLevantamento, agora: Date): PontoEscolhido {
 /** As linhas dos pontos activos, ou `null` se a leitura passou o prazo. */
 export type PontosLidos = Awaited<ReturnType<typeof lerComPrazo>>;
 
+/** O que se lê do rascunho. */
+interface LevantamentoPedido {
+  readonly levantamentoPontoId?: string | undefined;
+  readonly linhas: readonly { readonly sku: string; readonly qty: number }[];
+}
+
+export function lerPontosDoCarrinho(l: LeituraDaTaxa, { linhas }: LevantamentoPedido): Promise<PontosLidos> {
+  return lerComPrazo(l, SQL_PONTOS_DO_CARRINHO, [linhas.map((x) => x.sku), linhas.map((x) => x.qty)]);
+}
+
+/** Só os que têm o carrinho todo. */
+export function comOCarrinho(linhas: NonNullable<PontosLidos>): readonly PontoDeLevantamento[] {
+  return linhas.filter((linha) => linha["tem_tudo"] !== false).map(comoPonto);
+}
+
 /**
- * O ponto que o rascunho pede; sem pedido, o único que a loja tiver. Quem já leu os pontos nesta
+ * O ponto que o rascunho pede; sem pedido, o único que servir. Quem já leu os pontos nesta
  * proposta dá as linhas (KAM-395): uma segunda leitura parada somava outro prazo ao do Vendedor.
  */
 export async function pontoDoRascunho(
   l: LeituraDaTaxa,
-  pontoId: string | undefined,
+  rascunho: LevantamentoPedido,
   agora: Date,
   lidos?: PontosLidos,
 ): Promise<LevantamentoDoRascunho> {
-  const linhas = lidos === undefined ? await lerComPrazo(l, SQL_PONTOS_ACTIVOS) : lidos;
+  const linhas = lidos === undefined ? await lerPontosDoCarrinho(l, rascunho) : lidos;
   if (linhas === null) return { motivo: "prazo", pontos: [] };
-  const pontos = linhas.map(comoPonto);
+  if (linhas.length === 0) return { motivo: "loja_sem_pontos", pontos: [] };
+  const pontos = comOCarrinho(linhas);
   const [primeiro, segundo] = pontos;
-  if (primeiro === undefined) return { motivo: "loja_sem_pontos", pontos };
-  if (pontoId === undefined) {
-    return segundo === undefined ? escolhido(primeiro, agora) : { motivo: "ponto_em_falta", pontos };
-  }
+  const pontoId = rascunho.levantamentoPontoId?.toLowerCase();
   // O de outra loja não aparece na leitura: a resposta é a do desligado, e não diz que existe.
-  const ponto = pontos.find((p) => p.id === pontoId.toLowerCase());
-  return ponto === undefined ? { motivo: "ponto_indisponivel", pontos } : escolhido(ponto, agora);
+  if (pontoId !== undefined && !linhas.some((linha) => linha["id"] === pontoId)) {
+    return { motivo: "ponto_indisponivel", pontos };
+  }
+  const ponto = pontoId === undefined ? (segundo === undefined ? primeiro : null) : pontos.find((p) => p.id === pontoId);
+  if (ponto === null) return { motivo: "ponto_em_falta", pontos };
+  return ponto === undefined ? { motivo: "ponto_sem_stock", pontos } : escolhido(ponto, agora);
 }
 
 /** O ponto de uma linha da `orders_mirror`, ou `null` se ela não o tem. Nunca falha por não o ler. */

@@ -158,7 +158,7 @@ import {
 } from "../../entregas/index.ts";
 import { lerComPrazo, SQL_ZONAS_ACTIVAS, type LeituraDaTaxa, type ZonaDeEntrega } from "../../entregas/index.ts";
 import { comoZona } from "../../entregas/zonas.ts";
-import { pontoDoRascunho, type PontosLidos, SQL_PONTOS_ACTIVOS } from "../../levantamento/index.ts";
+import { comOCarrinho, lerPontosDoCarrinho, pontoDoRascunho, type PontosLidos } from "../../levantamento/index.ts";
 import {
   moradaDaEncomenda as moradaDaEncomendaDoModulo,
   type CofreDasMoradas,
@@ -1316,8 +1316,8 @@ export function operacoesDoCom(
           const lidas = porEscolher?.entrega.zonas ?? (rascunho.entregaModo === "entrega" && taxa.tipo === "ok" ? taxa.zonas : await zonasActivas(r));
           // Só com zonas é que os pontos decidem a modalidade. Sem os conseguir ler, a loja levanta:
           // é o que quem propõe já trata a seguir.
-          if (lidas.length > 0 && deps.pontosDeLevantamento === true) pontos = await lerComPrazo(r, SQL_PONTOS_ACTIVOS);
-          opcoes = { opcoesDeEntrega: opcoesDeEntrega(lidas, pontos?.length !== 0, porEscolher) };
+          if (lidas.length > 0 && deps.pontosDeLevantamento === true) pontos = await lerPontosDoCarrinho(r, rascunho);
+          opcoes = { opcoesDeEntrega: opcoesDeEntrega(lidas, pontos == null || comOCarrinho(pontos).length > 0, porEscolher) };
         }
         const oferecidos = deps.meiosOferecidos ?? [];
         // KAM-400. Com a escolha desligada o campo não vem, e o Vendedor não pergunta.
@@ -1339,7 +1339,7 @@ export function operacoesDoCom(
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
         if (deps.pontosDeLevantamento !== true || !comPonto || rascunho.entregaModo !== "levantamento") return ok(comTaxa);
-        return ok({ ...comTaxa, levantamento: await pontoDoRascunho(r, rascunho.levantamentoPontoId, agora(), pontos) });
+        return ok({ ...comTaxa, levantamento: await pontoDoRascunho(r, rascunho, agora(), pontos) });
       });
     },
 
