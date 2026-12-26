@@ -210,7 +210,7 @@ export function paginaDosIndicadores(n: string, i: Indicadores): string {
   return moldura(
     n,
     "Vendas",
-    `<p>Contas até ${dia}/${mes}/${ano}, inclusive, em dias de Luanda. Feitas a ${quando(i.calculadoAt)}. O dia de hoje vê-se amanhã.</p>
+    `<p>Contas até ${dia}/${mes}/${ano}, inclusive, em dias de Luanda. Feitas a ${quando(i.calculadoAt)}. As contas de um dia aparecem na madrugada seguinte.</p>
 ${i.atrasado ? '<p class="aviso">As contas de ontem ainda não se fizeram. Estes números são de antes.</p>' : ""}<h2>Encomendas que foram pagas</h2>
 <div class="contagens">${conversao("Últimos 7 dias", sete)}${conversao("Últimos 30 dias", trinta)}</div>
 <h2>Quantas pessoas</h2>${tabela(["Pessoas que", "7 dias", "30 dias"], lado(PESSOAS, sete, trinta))}
