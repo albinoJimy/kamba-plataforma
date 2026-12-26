@@ -784,6 +784,17 @@ class TestORevisorEscreve(ComEntrega):
             ("não sei o nome da rua", "referencia"),
             ("obrigado, já mando a localização", "referencia"),
             ("quanto é a entrega?", "referencia"),
+            # KAM-505: quem esta no computador nao ve o botao, e nada disto e uma morada.
+            ("não consigo ver a mensagem", "referencia"),
+            ("diz para abrir a mensagem no telemóvel", "referencia"),
+            ("estou no computador", "referencia"),
+            ("não aparece nada", "referencia"),
+            ("não está a aparecer", "referencia"),
+            ("a pergunta da rua não aparece", "referencia"),
+            ("não consigo ver a rua", "referencia"),
+            ("está em branco", "referencia"),
+            ("n consigo ver", "referencia"),
+            ("não consigo enviar a localização", "referencia"),
             ("outro bairro", "qual_zona"),
             ("entregam ao domingo", None),
             ("podem entregar amanhã de manhã", None),
@@ -800,6 +811,17 @@ class TestORevisorEscreve(ComEntrega):
                 if espera is not None:
                     self.assertIn(TEXTOS[espera], self.texto)
 
+    def test_do_computador_a_compra_segue_so_com_a_morada_escrita(self) -> None:
+        self.ate_a_referencia()
+        self.assertNotIn("botão", self.texto)
+        self.diz("não consigo abrir a mensagem")
+        self.assertIn(TEXTOS["referencia"], self.texto)
+        self.diz("não consigo abrir, é na rua 5, casa azul")
+        self.assertIn("rua 5, casa azul", self.referencia() or "")
+        self.assertIsNone(list(self.com.moradas.values())[-1]["pin"])
+        self.toca(self.confirmar())
+        self.assertIn(MSG_PEDIDO_REGISTADO, self.texto)
+
     def test_o_que_so_se_diz_de_um_sitio_guarda_se(self) -> None:
         for dito in (
             "portão azul",
@@ -808,6 +830,10 @@ class TestORevisorEscreve(ComEntrega):
             "do outro lado da rua",
             "não sei o nome da rua, mas é ao lado da escola",
             "em frente à loja do senhor João",
+            # KAM-505: falam do telemovel, ou do que nao se consegue, e sao moradas.
+            "por cima da loja de telemóvel",
+            "o meu telemóvel é 923000000, bloco 3",
+            "não dá para entrar de carro na rua do hospital",
         ):
             with self.subTest(dito):
                 self.nova_conversa(_loja())

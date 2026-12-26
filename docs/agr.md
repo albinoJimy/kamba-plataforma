@@ -1470,6 +1470,8 @@ pergunta, diz-se. Só com a entrega completa sai o resumo com o «Confirmar»; o
 - **O modelo nunca vê a morada, nem ela fica na conversa gravada.** O `turno.py` tira-a da janela antes de o grafo gravar a entrada, com
   o `separar_a_morada`, e deixa `[MORADA]`. O texto vive só nesse turno (`MORADAS_POR_GUARDAR`). O destino escrito («Viana») tem o
   mesmo tratamento, e não se guarda. Se afinal era outra conversa, o `guard_in` repõe o texto na janela.
+- **A pergunta da rua sai em texto, e o botão da localização numa segunda mensagem (KAM-505).** O WhatsApp do computador não mostra o
+  pedido de localização, e basta a rua escrita. Uma frase que só diz que a mensagem não se vê repete a pergunta (`_DO_ECRA`).
 - **O pin completa a morada e não decide a zona.** Quem o guarda é a entrada do canal; o turno só pergunta ao COM se já lá está. Um pin
   antes da zona não se guarda, e diz-se.
 - **Cada mensagem lê-se por si** (`vendedor/leitura_da_entrega.py`), e não o lote inteiro. Uma pergunta, «cancelar», «ver carrinho» ou
@@ -3050,3 +3052,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.75 | 2026-12-26 | KAM-387 | §7-F: sem resultados ou com tudo esgotado, o cliente recebe categorias ou alternativas, com o colega no fim; e a pesquisa pela referência |
 | 1.76 | 2026-12-26 | KAM-391 | §7-F: o ponto de levantamento que não tem o carrinho inteiro, e o que se oferece quando nenhum o tem |
 | 1.77 | 2026-12-26 | KAM-385 | §7-F: a pesquisa e a compra pelo código de barras, e a referência sem os hífenes, atrás de flag desligada |
+| 1.78 | 2026-12-26 | KAM-505 | §7-F: a pergunta da morada sai em texto, com o botão da localização à parte, e «não consigo ver a mensagem» não é uma morada |

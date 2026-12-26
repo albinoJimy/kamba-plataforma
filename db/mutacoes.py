@@ -5913,6 +5913,16 @@ MUTACOES = [
      '      return reenviar(bd, enviar, { ...pedido, idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });',
      '      return reenviar(bd, enviar, pedido);',
      SAIDA),
+    # KAM-505: «a pergunta da morada sai como texto, e o botão da localização a seguir».
+    ('resposta: a pergunta da morada volta para dentro do botao', RESPOSTA_EFEITO,
+     '          ? { tipo: "texto", texto: r.texto }\n',
+     '          ? { tipo: r.pedeLocalizacao ? "localizacao" : "texto", texto: r.texto }\n',
+     SAIDA),
+    # KAM-505: «um erro no envio do botão da localização não desfaz a entrega da pergunta».
+    ('resposta: um erro do botao da localizacao desfaz a entrega', RESPOSTA_EFEITO,
+     '    if (erro instanceof Error) motivo = erro.name;\n',
+     '    throw erro;\n',
+     SAIDA),
     # KAM-227: o token e o do primeiro canal do tenant, e nao o do pedido:
     # «um canal que não é o do pedido não serve: sem_canal».
     ('resposta: a credencial ignora o canal do pedido', RESPOSTA_CREDENCIAL,
@@ -11835,6 +11845,10 @@ export const MOVER_MORADAS =""",
      "tests_entrada"),
     # ------------------------------ KAM-395 (morada de entrega)
     #
+    # KAM-505, `test_a_pergunta_da_rua_nao_guarda_outra_conversa`.
+    ("morada: nao consigo ver a mensagem fica como morada",
+     "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     ' or ("?" not in texto and _DO_ECRA.fullmatch(dito)):', ":", AGR_UNIT),
     # Duas por usar do mesmo cliente: o pin nao saberia a qual se juntar.
     ("morada: um contacto fica com duas por usar", REV_MORADAS,
      "CREATE UNIQUE INDEX delivery_addresses_por_usar_uq",

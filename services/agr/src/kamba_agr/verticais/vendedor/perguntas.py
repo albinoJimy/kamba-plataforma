@@ -228,7 +228,7 @@ _DECLARADAS: Final = (
     Pergunta(
         "morada",
         TEXTO,
-        "a rua e o ponto de referência são de cada cliente; a localização vai no botão da Meta",
+        "a rua e o ponto de referência são de cada cliente; o botão da localização é da Meta e sai à parte",
         textos=(
             "referencia",
             "escreva_o_bairro",
