@@ -13,6 +13,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path, PurePosixPath
 
 from compose_prod import envoy
+from compose_prod.lint import ALLOWLIST as SAIDAS_DE_PROD
 from kamba_yaml import load_file
 from supply_chain import arvore_yaml
 from supply_chain import egress as egress_mod
@@ -479,6 +480,81 @@ def saidas(raiz: Path, servicos: Mapping[str, fonte.Servico], dados: dict | None
     return achados
 
 
+# ----------------------------------------- as flags, e o que cada uma precisa
+
+
+#: O que uma flag ligada pede para a capacidade existir. As duas falharam no primeiro telefone, a 2026-12-26, com
+#: todas as medicoes verdes: a flag estava ligada, e faltava a saida da media (KAM-384) ou o AGR no painel (KAM-507).
+#: `valor`: o que a liga, se nao for `ligada`. `variaveis`: (servico, variavel), sempre com valor.
+#: `flags`: ligadas tambem. `saidas`: abertas no proxy.
+PEDE: dict[str, dict] = {
+    "KAMBA_CONFIRMAR_NO_PAINEL": {
+        "variaveis": (
+            ("onboarding-web", "ONBOARDING_COM_INTERNO_URL"), ("onboarding-web", "ONBOARDING_APP_DB_URL"),
+            ("onboarding-web", "KAMBA_AGR_URL"), ("onboarding-web", "KAMBA_SECRET_AGR_PAINEL_TOKEN"),
+            ("agr", "KAMBA_SECRET_AGR_PAINEL_TOKEN"),
+        ),
+        "flags": (("agr", "KAMBA_CONFIRMAR_NO_PAINEL"), ("onboarding-web", "KAMBA_CONFIRMAR_NO_PAINEL")),
+    },
+    # O ficheiro le-o o lote, pela rota interna; a pagina da conta usa a ligacao do `kamba_identity`.
+    "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA": {
+        "variaveis": (
+            ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"), ("onboarding-web", "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"),
+            ("onboarding-web", "ONBOARDING_APP_DB_URL"), ("onboarding-web", "ONBOARDING_IDENTITY_DB_URL"),
+            ("onboarding-lote", "LOTE_INTERNO_PORT"), ("onboarding-lote", "LOTE_INTERNO_HOST"),
+            ("onboarding-lote", "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"), ("onboarding-lote", "ONBOARDING_ORIGEM"),
+        ),
+        "flags": (
+            *((s, "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA") for s in ("agr", "worker-canal-entrada", "onboarding-web", "onboarding-lote")),
+            ("worker-canal-entrada", "KAMBA_IMAGEM_DO_CLIENTE"), ("onboarding-web", "KAMBA_CONFIRMAR_NO_PAINEL"),
+        ),
+        "saidas": ("lookaside.fbsbx.com",),
+    },
+    "COM_SEGUNDA_PESSOA": {"valor": "1", "variaveis": (("onboarding-web", "ONBOARDING_IDENTITY_DB_URL"),)},
+    "KAMBA_IMAGEM_DO_CLIENTE": {"saidas": ("lookaside.fbsbx.com",)},
+}
+
+
+def _tem_sempre_valor(servico: fonte.Servico, chave: str, c: valores.Classificacao) -> bool:
+    """`False` para o que pode chegar vazio: ausente, ou opcional e sem ninguem que o gere."""
+    if chave in servico.literais:
+        return servico.literais[chave].strip() != ""
+    if chave not in servico.do_deploy:
+        return False
+    if (servico.nome, chave) in c.exigidas:
+        return True
+
+    def dado(nome: str, op: str, resto: str) -> bool:
+        if op.endswith("?") or (op == ":-" and resto.strip()) or c.configuracao.valores.get(nome):
+            return True
+        return c.base.get(nome, ("", ""))[0] in ("gerado", "do_no")
+
+    return all(dado(*i) for i in valores.interpolados(servico.do_deploy[chave]))
+
+
+def flags(raiz: Path, servicos: Mapping[str, fonte.Servico], c: valores.Classificacao, abertos: set[str]) -> list[str]:
+    """Uma flag ligada sem aquilo de que precisa promete ao cliente ou ao dono o que nao ha."""
+
+    def ligada(servico: fonte.Servico, flag: str) -> bool:
+        # Uma flag que venha do cofre pode vir ligada: conta como ligada.
+        return servico.literais.get(flag, "") == PEDE[flag].get("valor", "ligada") or flag in servico.do_deploy
+
+    achados: list[str] = []
+    for flag, pede in PEDE.items():
+        if not any(ligada(s, flag) for s in servicos.values()):
+            continue
+        achados += [
+            f"{flag}: ligada, e `{s}` pode ficar sem `{v}`" for s, v in pede.get("variaveis", ())
+            if s not in servicos or not _tem_sempre_valor(servicos[s], v, c)
+        ]
+        achados += [
+            f"{flag}: ligada, e `{s}` nao liga a `{f}`" for s, f in pede.get("flags", ())
+            if s not in servicos or not ligada(servicos[s], f)
+        ]
+        achados += [f"{flag}: ligada, e a saida para {f} esta fechada" for f in pede.get("saidas", ()) if f not in abertos]
+    return achados
+
+
 # ----------------------------------------------------- `prod` e os ficheiros
 
 
@@ -568,6 +644,8 @@ def varrer_ambiente(raiz: Path, amb: Ambiente) -> list[str]:
     if amb.saidas:
         # A allowlist de `prod` e do `compose_prod`, que a confere contra o que cada servico declara.
         achados += saidas(raiz, servicos)
+    abertos = {str(d["fqdn"]) for d in load_file(raiz / (gerar.SAIDAS if amb.saidas else SAIDAS_DE_PROD))["destinos"]}
+    achados += flags(raiz, servicos, valores.Classificacao(raiz, servicos, valores.Configuracao(raiz, amb=amb)), abertos)
     achados += [f"{n}: sem lista de saidas" for n in sorted(set(servicos) - set(egress_mod.servicos_esperados(raiz)))]
     achados += jobs.varrer(raiz, objectos, servicos, amb=amb)
     inventario = imagens.ler_inventario(raiz)

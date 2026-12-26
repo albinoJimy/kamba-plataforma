@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from k3s_staging import fonte, gerar, lint
+from k3s_staging import fonte, gerar, lint, valores
+from k3s_staging.ambiente import AMBIENTES, PROD as PRODUCAO, STAGING
 from kamba_yaml import load_file
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -420,14 +423,6 @@ class TestSaidas(unittest.TestCase):
             with self.subTest(achado):
                 self.assertIn(achado, self.saidas(mudar))
 
-    def test_a_flag_da_imagem_pede_a_saida_da_media(self):
-        """KAM-384: a flag ligada com a saida fechada passou as medicoes e falhou no primeiro telefone."""
-        flags = ("KAMBA_IMAGEM_DO_CLIENTE: ligada", "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada")
-        compose = (RAIZ / "infra/compose/docker-compose.staging.yml").read_text(encoding="utf-8")
-        if any(f in compose for f in flags):
-            abertos = {d["fqdn"] for d in load_file(RAIZ / gerar.SAIDAS)["destinos"]}
-            self.assertIn("lookaside.fbsbx.com", abertos)
-
     def test_o_envoy_abre_so_a_lista_deste_ambiente(self):
         texto = (RAIZ / gerar.ENVOY).read_text(encoding="utf-8")
         permitidos = texto.partition("name: permitidos")[2].partition("routes:")[0]
@@ -445,6 +440,97 @@ class TestSaidas(unittest.TestCase):
         montado = lint.implantacoes(OBJECTOS)["proxy-saida"]["spec"]["template"]["spec"]["volumes"]
         self.assertIn({"key": "0-envoy.yaml", "path": "envoy.yaml"}, [i for v in montado for i in v.get("configMap", {}).get("items", [])])
         self.assertEqual(gerar.ficheiros_de(RAIZ, SERVICOS["proxy-saida"])[0][1], {"0-envoy.yaml": gerar.ENVOY})
+
+
+class TestFlags(unittest.TestCase):
+    """KAM-507: uma flag ligada sem a ligacao passou as medicoes, e falhou no primeiro telefone."""
+
+    PAINEL = "KAMBA_CONFIRMAR_NO_PAINEL"
+    TOKEN = "KAMBA_SECRET_AGR_PAINEL_TOKEN"
+    MEDIA = "lookaside.fbsbx.com"
+    CLASSES = {
+        amb.nome: valores.Classificacao(RAIZ, fonte.ler(RAIZ, amb), valores.Configuracao(RAIZ, amb=amb))
+        for amb in (STAGING, PRODUCAO)
+    }
+
+    def flags(self, *mudancas, abertos=(MEDIA,), amb=STAGING):
+        """Cada mudanca e `(servico, variavel, valor)`: `None` tira-a, e um `${...}` interpola-a."""
+        servicos = copy.deepcopy(fonte.ler(RAIZ, amb))
+        for nome, chave, valor in mudancas:
+            s = servicos[nome]
+            literais = {k: v for k, v in s.literais.items() if k != chave}
+            do_deploy = {k: v for k, v in s.do_deploy.items() if k != chave}
+            if valor is not None:
+                (do_deploy if "${" in valor else literais)[chave] = valor
+            servicos[nome] = dataclasses.replace(s, literais=literais, do_deploy=do_deploy)
+        return lint.flags(RAIZ, servicos, self.CLASSES[amb.nome], set(abertos))
+
+    def test_canarios(self):
+        web, agr, url = "onboarding-web", "agr", "KAMBA_AGR_URL"
+        casos = (
+            # O defeito de 2026-12-26, tal como estava.
+            ([(web, url, "${ONBOARDING_AGR_URL:-}")], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `{url}`"),
+            ([(web, url, "")], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `{url}`"),
+            ([(web, url, None)], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `{url}`"),
+            ([(web, self.TOKEN, None)], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `{self.TOKEN}`"),
+            ([(agr, self.TOKEN, None)], f"{self.PAINEL}: ligada, e `{agr}` pode ficar sem `{self.TOKEN}`"),
+            ([(web, "ONBOARDING_APP_DB_URL", None)], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `ONBOARDING_APP_DB_URL`"),
+            ([(web, "ONBOARDING_COM_INTERNO_URL", None)], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `ONBOARDING_COM_INTERNO_URL`"),
+            ([(agr, self.PAINEL, "desligada")], f"{self.PAINEL}: ligada, e `{agr}` nao liga a `{self.PAINEL}`"),
+            ([(web, self.PAINEL, "desligada")], f"{self.PAINEL}: ligada, e `{web}` nao liga a `{self.PAINEL}`"),
+            (
+                [(web, self.PAINEL, None), (agr, self.PAINEL, None)],
+                f"KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada, e `{web}` nao liga a `{self.PAINEL}`",
+            ),
+        )
+        # A outra metade do mesmo defeito: a pagina abria, e nao mostrava o ficheiro.
+        ficheiro = "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+        casos += tuple(
+            ([(servico, chave, None)], f"{ficheiro}: ligada, e `{servico}` pode ficar sem `{chave}`")
+            for servico, chave in (
+                (web, "ONBOARDING_LOTE_INTERNO_URL"), (web, "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"),
+                (web, "ONBOARDING_APP_DB_URL"), (web, "ONBOARDING_IDENTITY_DB_URL"),
+                ("onboarding-lote", "LOTE_INTERNO_PORT"), ("onboarding-lote", "LOTE_INTERNO_HOST"),
+                ("onboarding-lote", "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"), ("onboarding-lote", "ONBOARDING_ORIGEM"),
+            )
+        ) + tuple(
+            ([(servico, ficheiro, None)], f"{ficheiro}: ligada, e `{servico}` nao liga a `{ficheiro}`")
+            for servico in (agr, web, "worker-canal-entrada", "onboarding-lote")
+        ) + (
+            ([(agr, self.PAINEL, "1")], f"{self.PAINEL}: ligada, e `{agr}` nao liga a `{self.PAINEL}`"),
+            ([(web, "ONBOARDING_IDENTITY_DB_URL", None)], f"COM_SEGUNDA_PESSOA: ligada, e `{web}` pode ficar sem `ONBOARDING_IDENTITY_DB_URL`"),
+            ([(web, url, " ")], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `{url}`"),
+        )
+        self.assertEqual(self.flags(), [])
+        self.assertEqual(self.flags((web, url, "${ONBOARDING_AGR_URL:-http://agr:8000}")), [])
+        for mudancas, achado in casos:
+            with self.subTest(mudancas=mudancas):
+                self.assertIn(achado, self.flags(*mudancas))
+
+    def test_a_flag_da_imagem_pede_a_saida_da_media(self):
+        """KAM-384: a saida da media estava fechada."""
+        self.assertEqual(
+            self.flags(abertos=()),
+            [
+                f"{flag}: ligada, e a saida para {self.MEDIA} esta fechada"
+                for flag in ("KAMBA_COMPROVATIVO_DE_TRANSFERENCIA", "KAMBA_IMAGEM_DO_CLIENTE")
+            ],
+        )
+
+    def test_em_producao_a_flag_ligada_sozinha_e_recusada(self):
+        self.assertEqual(self.flags(abertos=(), amb=PRODUCAO), [])
+        for ligada in ("ligada", "${KAMBA_CONFIRMAR_NO_PAINEL:-}"):
+            with self.subTest(ligada):
+                self.assertIn(
+                    f"{self.PAINEL}: ligada, e `onboarding-web` pode ficar sem `KAMBA_AGR_URL`",
+                    self.flags(("agr", self.PAINEL, ligada), amb=PRODUCAO),
+                )
+
+    def test_o_check_corre_a_regra_nos_dois_ambientes(self):
+        with mock.patch.object(lint, "flags", return_value=["canario"]):
+            for amb in AMBIENTES:
+                with self.subTest(amb.nome):
+                    self.assertIn("canario", lint.varrer_ambiente(RAIZ, amb))
 
 
 class TestProdNaoRefereStaging(unittest.TestCase):

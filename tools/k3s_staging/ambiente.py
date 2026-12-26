@@ -86,6 +86,16 @@ _DOIS_SALTOS = {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2"
 #: ordem do fundador, nos dois. Em `staging` deu-a a 2026-12-26, ate 3 USD por mes.
 RELEITURA_PARADA_EM = ("prod",)
 
+#: KAM-239: no compose, a rota interna do lote prende-se a um segundo nome, que so a rede `app`
+#: resolve. Um Pod tem um endereco so, e o segundo nome nao separava nada: escuta no Pod, e
+#: chama-se pelo nome do servico. A credencial continua obrigatoria nos dois lados.
+_ROTA_DO_LOTE = {
+    ("onboarding-lote", "LOTE_INTERNO_HOST"): ("onboarding-lote-interno", "0.0.0.0"),
+    ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"): (
+        "http://onboarding-lote-interno:3015", "http://onboarding-lote:3015",
+    ),
+}
+
 
 def _parada(nome: str) -> dict[str, str]:
     return {"reanalise-do-screening": (
@@ -110,7 +120,7 @@ STAGING = Ambiente(
         # Linha (v) do ADR-L013: o manifesto toma o valor de `prod`.
         ("prometheus", "--storage.tsdb.retention.time=15d"): "--storage.tsdb.retention.time=31d",
     },
-    literais=_DOIS_SALTOS | _medida("staging"),
+    literais=_DOIS_SALTOS | _ROTA_DO_LOTE | _medida("staging"),
     suspensos=_parada("staging"),
 )
 
@@ -120,15 +130,7 @@ PROD = Ambiente(
     borda_do_compose="infra/compose/caddy/Caddyfile",
     saidas=None,
     comandos={},
-    literais=_DOIS_SALTOS | _medida("prod") | {
-        # KAM-239: no compose, a rota interna do guia prende-se a um segundo nome, que so a rede `app`
-        # resolve. Um Pod tem um endereco so, e o segundo nome nao separava nada: escuta no Pod, e
-        # chama-se pelo nome do servico. A credencial continua obrigatoria nos dois lados.
-        ("onboarding-lote", "LOTE_INTERNO_HOST"): ("onboarding-lote-interno", "0.0.0.0"),
-        ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"): (
-            "http://onboarding-lote-interno:3015", "http://onboarding-lote:3015",
-        ),
-    },
+    literais=_DOIS_SALTOS | _ROTA_DO_LOTE | _medida("prod"),
     literais_dos_jobs={
         "KAMBA_ENV": "prod",
         "KAMBA_LEMBRETES": "desligada",

@@ -49,7 +49,7 @@ from ...saida import (
     gravar_resposta,
 )
 from ...validador.normalizacao import sem_acento
-from ...tls import confirmacoes_paradas, orcamento
+from ...tls import confirmacoes_paradas, orcamento, pagamento_no_painel
 from ...tls import pagamento_manual as pm
 from ...tls.segunda_pessoa import SQL_JA_RESPONDIDA
 from ...turno import INTERVALO_DO_ALBUM_S
@@ -111,6 +111,11 @@ TEXTOS: Final = {
 AVISO_AO_DONO: Final = (
     "O cliente do pedido {numero} enviou um comprovativo. Pode vê-lo no painel, na página deste "
     "pagamento. Não é prova: confirme sempre pela app do banco."
+)
+#: KAM-507. A loja sem a pagina do pagamento no painel nao tem onde o ver.
+AVISO_AO_DONO_SEM_PAINEL: Final = (
+    "O cliente do pedido {numero} enviou um comprovativo. Não é prova: confirme sempre pela app do "
+    "banco."
 )
 
 #: As cobrancas por transferencia do contacto: as abertas, e as que declarou ha pouco.
@@ -485,10 +490,11 @@ class _Lote:
         if confirmacoes_paradas.paradas(self.cursor):
             self.suprimido("confirmacoes_paradas")
             return
+        aviso = AVISO_AO_DONO if pagamento_no_painel.ligado() else AVISO_AO_DONO_SEM_PAINEL
         orcamento.avisar_o_dono(
             self.cursor,
             self.tenant_id,
-            AVISO_AO_DONO.format(numero=alvo.numero),
+            aviso.format(numero=alvo.numero),
             f"pagamento:{alvo.charge_id}:comprovativo:aviso_ao_dono",
             self.agora,
             self.suprimido,
