@@ -222,6 +222,11 @@ export const SQL_DECLARAR_STOCK = `
    WHERE tenant_id = $1
 `;
 
+/** O artigo está repartido por pontos de stock (KAM-391)? O total dele só muda com os pontos. */
+export const SQL_ARTIGO_REPARTIDO = `
+  SELECT 1 FROM platform.stock_levels WHERE tenant_id = $1 AND sku = $2 LIMIT 1
+`;
+
 // ------------------------------------------------- KAM-099: o painel do dono
 
 /*

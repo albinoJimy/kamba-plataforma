@@ -89,6 +89,7 @@ import * as preparacao from "./preparacao.ts";
 import * as dia from "./dia.ts";
 import * as indicadores from "./indicadores.ts";
 import * as screening from "./screening.ts";
+import * as stock from "./stock.ts";
 
 export type { DependenciasDaApi } from "./comum.ts";
 export { QUANTIDADE_MAXIMA_POR_LINHA } from "./encomendas.ts";
@@ -199,6 +200,9 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * `COM_PAINEL_DO_DIA` responde 501.
  * **E a dos indicadores de vendas** (KAM-412): as contas da última volta diária (`../indicadores/index.ts`).
  * Sem a `KAMBA_INDICADORES` responde 501.
+ * **E as três do stock por ponto** (KAM-391): os pontos da loja, com um artigo repartido por eles,
+ * gravar um ponto e repartir o artigo (`../stock/index.ts`). Sem a `COM_PONTOS_DE_STOCK`
+ * respondem 501.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -256,6 +260,9 @@ export const ROTAS = [
   "/internal/reschedule-delivery",
   "/internal/day-board",
   "/internal/sales-indicators",
+  "/internal/stock-points",
+  "/internal/save-stock-point",
+  "/internal/split-stock",
 ] as const;
 
 /**
@@ -515,6 +522,9 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/reschedule-delivery": encomendas.reagendarEntrega,
   "/internal/day-board": dia.ler,
   "/internal/sales-indicators": indicadores.ler,
+  "/internal/stock-points": stock.listarPontos,
+  "/internal/save-stock-point": stock.gravarPonto,
+  "/internal/split-stock": stock.repartir,
 };
 
 /**
