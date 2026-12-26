@@ -92,6 +92,18 @@ class TestStockPorPonto(EncomendasDoCom):
         self.criar({**corpo, "levantamento_ponto_id": self.viana})
         self.assertEqual((self.niveis(), self.total()), ({}, (5, 1)))
 
+    def test_com_a_flag_e_sem_artigos_repartidos_o_agr_anterior_nao_ve_nada_de_novo(self) -> None:
+        """Em `staging` o `com` e o `agr` trocam quase ao mesmo tempo, ja com a flag."""
+        antes = [self.propor(qty)[1] for qty in (1, 5)] + [self.propor(levantamento_ponto_id=self.viana)[1]]
+        # Declarar os pontos nao chega: so a reparticao de um artigo muda o que se responde.
+        self.ponto("Loja", self.maianga), self.ponto("Armazem")
+        depois = [self.propor(qty)[1] for qty in (1, 5)] + [self.propor(levantamento_ponto_id=self.viana)[1]]
+        self.assertEqual(depois, antes)
+        self.assertEqual([r.get("motivo") for r in depois], ["ponto_em_falta", "ponto_em_falta", None])
+        corpo, _ = self.propor()
+        self.criar({**corpo, "levantamento_ponto_id": self.viana})
+        self.assertEqual((self.niveis(), self.total()), ({}, (5, 1)))
+
     def test_o_total_e_a_soma_e_a_reserva_sai_do_ponto_onde_se_levanta(self) -> None:
         self.em_dois(2, 7)
         self.assertEqual(self.total(), (9, 0))
