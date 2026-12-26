@@ -80,6 +80,9 @@ FICHEIROS = (
     # KAM-433: a segunda pessoa que confirma pagamentos, pela porta do painel como
     # `kamba_identity` e pela volta do lote, sobre a `0127`.
     "tests_bd/segunda_pessoa.bd.test.ts",
+    # KAM-479: a re-analise de uma politica nova, com a ficha do produto, pelas
+    # ligacoes do `kamba_app` e do `kamba_batch`.
+    "tests_bd/reanalise.bd.test.ts",
 )
 
 #: Os `describe` do ficheiro: os dezanove cenarios do processo de lote partilham as
@@ -106,6 +109,7 @@ GRUPOS = (
     "o guia na base (KAM-239)",
     "a projecção do restrito contra a base (KAM-325)",
     "a segunda pessoa da loja contra a base (KAM-433)",
+    "a re-analise da ficha contra a base",
 )
 
 #: Os testes que **tem** de ter corrido e passado, pelo nome. Sao a letra dos

@@ -87,10 +87,12 @@ export {
   type EmissorDeViolacoes,
   type LeitorDoCatalogo,
   type Orcamento,
+  type PosicaoNoCatalogo,
   type PorProduto,
   type ProdutoPublicado,
   type ResultadoDaReanalise,
   type RetiradaDoCatalogo,
+  type VisibilidadeDaFicha,
   type Violacao,
 } from "./reanalise.ts";
 export {
@@ -108,13 +110,18 @@ export {
   type LigacoesDaReanalise,
 } from "./emissor.ts";
 export {
+  acertarFicha,
+  fichaRecusada,
   AGREGADO_PRODUTO_ALTERADO,
   CLASSE_PII_PRODUTO_ALTERADO,
   despublicar,
+  FichaSql,
   FINALIDADES_PRODUTO_ALTERADO,
   RetiradaSql,
+  SQL_CALAR_FICHA,
   SQL_DESPUBLICAR,
   SQL_EMITIR_PRODUTO_ALTERADO,
+  SQL_FICHA_SOB_TRANCA,
   SQL_PUBLICADO_SOB_TRANCA,
   TIPO_PRODUTO_ALTERADO,
   VERSAO_PRODUTO_ALTERADO,
@@ -127,5 +134,7 @@ export {
   SQL_DECISOES,
   SQL_GRAVAR,
   SQL_POR_REANALISAR,
+  textosDaFicha,
   type ClienteSql,
+  type FichaGuardada,
 } from "./sql.ts";

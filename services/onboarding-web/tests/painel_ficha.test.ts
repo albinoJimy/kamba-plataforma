@@ -8,6 +8,7 @@ import { CanalEmMemoria } from "../src/painel/canal.ts";
 import { ComercioEmMemoria, ComercioPorHttp, type Actor, type Resposta } from "../src/painel/comercio.ts";
 import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "../src/painel/ficha.ts";
 import { MetricasDoPainel } from "../src/painel/metricas.ts";
+import { paginaDeProdutos } from "../src/painel/pagina.ts";
 import { rotasDoPainel } from "../src/painel/rotas.ts";
 import { NOME_DO_COOKIE_DO_PAINEL, RevogacoesEmMemoria, cunharSessao, novaSessao } from "../src/painel/sessao.ts";
 
@@ -74,6 +75,24 @@ test("a página mostra a ficha para corrigir, escapada, e diz de onde veio", asy
   assert.match(corpo, /vieram da foto/);
   d.lida = { tipo: "ok", valor: { ...FICHA, doDono: true } };
   assert.doesNotMatch(await pagina(d), /vieram da foto/);
+});
+
+test("uma ficha recusada diz ao dono o que se passa e o que fazer, com o texto dele por corrigir", async () => {
+  const d = new Duplo();
+  assert.doesNotMatch(await pagina(d), /deixaram de ver/);
+  d.lida = { tipo: "ok", valor: { ...FICHA, porCorrigir: true } };
+  const corpo = await pagina(d);
+  assert.match(corpo, /<p class="aviso">Os clientes deixaram de ver estes detalhes, .* não tira o produto da venda\. Reveja o texto e grave/);
+  assert.match(corpo, />\nMarca: Lua<\/textarea>/);
+});
+
+test("a lista de produtos marca os detalhes por corrigir, e só com a flag da ficha", async () => {
+  const oferta = {
+    sku: "arroz", nome: "Arroz", precoTipo: "fixo", precoMinor: 100_000n, currency: "AOA", stockModo: "contado",
+    stockQuantidade: 3, stockReservada: 0, estado: "publicado", versao: "v1", fichaPorCorrigir: true,
+  } as never;
+  assert.match(paginaDeProdutos("n", [oferta], false, false, true), /Arroz<\/a><br><strong>Detalhes por corrigir<\/strong>/);
+  assert.doesNotMatch(paginaDeProdutos("n", [oferta], false), /por corrigir/);
 });
 
 test("uma ficha que não se leu não se mostra vazia, e o preço continua lá", async () => {

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.261"
+versao_dicionario: "1.262"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -11188,6 +11188,7 @@ entradas:
       - "criado_at"
       - "atualizado_at"
       - "categoria"
+      - "ficha_recusada_at"
       - "platform"
       - "PRIMARY"
       - "KEY"
@@ -30208,6 +30209,26 @@ entradas:
       - "dono"
     nomes_nota:
       - "dono"
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "Ficha por corrigir"
+    canonico: "offer_terms.ficha_recusada_at"
+    literais:
+      - "offer_terms.ficha_recusada_at"
+    nomes:
+      - "offer_terms.ficha_recusada_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "Aviso de ficha por corrigir"
+    canonico: "fichaPorCorrigir em /internal/list-offers, porCorrigir em /internal/product-details"
+    literais:
+      - "fichaPorCorrigir"
+      - "porCorrigir"
+    nomes:
+      - "fichaPorCorrigir"
+      - "porCorrigir"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.114"
     conceito: "Ler e gravar a ficha"

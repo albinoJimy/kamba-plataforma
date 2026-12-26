@@ -1112,6 +1112,7 @@ function lerOferta(linha: Readonly<Record<string, unknown>>): OfertaDoPainel {
     stockVerificadoAt: emInstante(linha["stock_verificado_at"]),
     estado: linha["estado"] as EstadoDaOferta,
     versao: String(linha["versao"]),
+    ...(linha["ficha_por_corrigir"] === true ? { fichaPorCorrigir: true as const } : {}),
   };
 }
 
