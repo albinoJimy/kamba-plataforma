@@ -33075,6 +33075,22 @@ entradas:
       - "pickup_points"
     variantes_literais: []
   - seccao: "3.138"
+    conceito: "Quem grava um ponto de stock"
+    canonico: "stock_points.actor_type ∈ {owner, staff, system}"
+    literais:
+      - "stock_points.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes:
+      - "stock_points.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes_nota:
+      - "pickup_points.actor_type"
+    variantes_literais: []
+  - seccao: "3.138"
     conceito: "Quanto há de um artigo num ponto"
     canonico: "platform.stock_levels(tenant_id, sku, ponto_id, quantidade, reservada, atualizado_at)"
     literais:
@@ -38271,6 +38287,14 @@ dominios:
       - "chamada"
     seccao: "3.131"
     conceito: "O mesmo, da segunda pessoa"
+    so_no_registo: false
+  - coluna: "stock_points.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+      - "system"
+    seccao: "3.138"
+    conceito: "Quem grava um ponto de stock"
     so_no_registo: false
 
 variantes:
