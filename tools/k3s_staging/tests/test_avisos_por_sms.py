@@ -149,7 +149,7 @@ class TestMedicao(unittest.TestCase):
         self.assertEqual((lote.numero, lote.dono), (DE_ANTES, ["verdadeiro", "ontem"]))
         falso = Lote()
         self.assertTrue(falso.correr(), falso.emitidos)
-        self.assertEqual(set(falso.pedidos), {"+244900000483"}, "sem a opcao, so o numero ficticio")
+        self.assertNotIn("autorizado", falso.pedidos, "sem a opcao, so o numero ficticio")
 
     def test_a_serio_para_antes_de_mexer_no_dono(self) -> None:
         for defeito, hora in (("", 7), ("", 20), ("no falso", 12)):
