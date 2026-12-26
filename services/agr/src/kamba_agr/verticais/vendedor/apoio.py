@@ -14,6 +14,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final, Protocol
 
+from kamba_core.idx.ajuda import marcar_codigos
+
 from ...concierge.politica import SemPolitica
 from ...degradacao import SemDegradacao
 from ...tls.contexto import Confirmation, ToolContext
@@ -428,6 +430,14 @@ def _texto_do_cliente(estado: Mapping[str, Any]) -> str:
             )
             return conteudo if isinstance(conteudo, str) else ""
     return ""
+
+
+def com_codigos(deps: Dependencias, texto: str) -> str:
+    """O texto como as regras o leem: com a flag do KAM-385, um codigo de barras e o nome de um artigo.
+
+    So para ler. A pesquisa leva o que o cliente escreveu.
+    """
+    return marcar_codigos(texto) if deps.codigo_do_artigo else texto
 
 
 def _mensagens_deste_turno(estado: Mapping[str, Any]) -> list[str]:

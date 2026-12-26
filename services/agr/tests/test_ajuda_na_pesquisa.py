@@ -353,11 +353,58 @@ class TestCodigoDeBarras(ComAjuda):
                 self.assertEqual(final["intent"], "comprar")
                 self.assertEqual(final["cart"]["items"], (("cam-branca", quantas),))
 
+    SAIA = "036000291452"
+
+    def com_dois(self, *antes: str, **portas: Any) -> _Conversa:
+        conversa, _modelo = self.com_codigo(**portas)
+        conversa.backend.codigos = {"cam-branca": self.CODIGO.zfill(14), "saia": self.SAIA.zfill(14)}
+        for frase in antes:
+            conversa.turno(frase)
+        return conversa
+
+    def test_o_codigo_ganha_ao_artigo_que_esta_a_vista(self) -> None:
+        for antes in ("quanto custa a blusa branca?", self.CODIGO, "quero comprar umas blusa branca"):
+            for frase, quantas in (("quero comprar 2 do 036000291452", 2), ("3 036000291452", 3), ("036000291452 x2", 2),
+                                   ("quero comprar 24 036000291452", 4)):
+                with self.subTest(antes=antes, frase=frase):
+                    conversa = self.com_dois(antes)
+                    if quantas == 4:  # vinte e quatro, e a loja so tem quatro: nada vai ao carrinho
+                        self.assertNotIn("Blusa", repr(conversa.turno(frase).get("cart")))
+                        continue
+                    self.assertEqual(conversa.turno(frase)["cart"]["items"], (("saia", quantas),))
+
+    def test_mais_do_codigo_soma_ao_artigo_dele(self) -> None:
+        conversa = self.com_dois("quero comprar uma blusa branca", "quero comprar uma saia comprida", varias_linhas=True)
+        final = conversa.turno(f"quero comprar mais 2 do {self.CODIGO}")
+        self.assertEqual({l["sku"]: l["qty"] for l in final["cart"]["linhas"]}, {"cam-branca": 3, "saia": 1})
+
     def test_um_codigo_que_a_loja_nao_tem_nao_compra_o_artigo_de_antes(self) -> None:
-        conversa, _modelo = self.com_codigo()
-        conversa.turno("quanto custa a blusa branca?")
-        final = conversa.turno("quero comprar o 036000291452")
-        self.assertIsNone(final.get("cart"))
+        # O segundo tem um algarismo trocado.
+        for frase in ("quero comprar o 5601234567892", "quero comprar 2 do 5601234567898", "2 5601234567892"):
+            with self.subTest(frase=frase):
+                conversa = self.com_dois("quanto custa a blusa branca?")
+                self.assertIsNone(conversa.turno(frase).get("cart"))
+
+    def test_uma_data_um_telefone_e_um_valor_compram_o_artigo_a_vista(self) -> None:
+        """Os quatro acertam no algarismo de controlo se lidos seguidos (achado da revisao)."""
+        for frase in ("quero esse para 17-01-2027", "quero comprar esse para 24-01-2027", "quero esse por 12 500 000",
+                      "quero esse 244923456784"):
+            with self.subTest(frase=frase):
+                final = self.com_dois("quanto custa a blusa branca?").turno(frase)
+                self.assertEqual(final["cart"]["items"], (("cam-branca", 1),))
+
+    def test_uma_reclamacao_com_o_codigo_nao_e_uma_pesquisa(self) -> None:
+        for frase in (f"o {self.CODIGO} veio rasgado", f"comprei o {self.CODIGO} ontem e chegou estragado"):
+            with self.subTest(frase=frase):
+                conversa, modelo = self.com_codigo()
+                self.assertNotEqual(conversa.turno(frase)["intent"], "produto")
+                self.assertEqual(modelo, [frase])
+
+    def test_com_a_flag_desligada_nem_se_repara_nele(self) -> None:
+        """Nenhuma leitura muda com ela desligada: o codigo marca-se so com a flag."""
+        with mock.patch("kamba_agr.verticais.vendedor.apoio.marcar_codigos", side_effect=AssertionError):
+            conversa = self.com_dois("quanto custa a blusa branca?", codigo_do_artigo=False)
+            conversa.turno(f"quero comprar 2 do {self.CODIGO}")
 
     def test_o_que_a_loja_nao_tem_segue_o_caminho_de_sempre(self) -> None:
         """A regressao do KAM-387: a forma de um codigo tem-na um pagamento, um telefone e um IBAN."""

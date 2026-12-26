@@ -412,7 +412,8 @@ async function aplicarLinha(
   if (!t.confirmarVariacao && antes !== null && variaDemais(antes.precoMinor, preco.minor)) {
     throw new LinhaRecusadaError("variacao_por_confirmar");
   }
-  const mudaOCodigo = linha.codigoBarras !== undefined && linha.codigoBarras !== antes?.codigoBarras;
+  // A flag tambem conta na retoma de um ficheiro que entrou com ela ligada.
+  const mudaOCodigo = r.codigoDeBarras === true && linha.codigoBarras !== undefined && linha.codigoBarras !== antes?.codigoBarras;
   if (mudaOCodigo && (await codigoEmUso(r, linha.sku, linha.codigoBarras!))) {
     throw new LinhaRecusadaError("codigo_barras_de_outro_produto");
   }
