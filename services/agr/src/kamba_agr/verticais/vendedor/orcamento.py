@@ -18,6 +18,7 @@ from .apoio import (
     _com_retry,
     _invocar,
     chave_do_turno,
+    com_codigos,
 )
 from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_PEDIDO
 from .ficha import tocou_em
@@ -241,7 +242,7 @@ def _oferta_de_orcamento(
                 # Sem a omissao de uma: e informacao para o dono, e uma inventada era pior
                 # do que nenhuma.
                 "quantidade": ler_quantidade(
-                    _texto_a_tratar(estado), str(oferta.get("nome") or "")
+                    com_codigos(deps, _texto_a_tratar(estado)), str(oferta.get("nome") or "")
                 ).valor,
                 "expira_at": deps.relogio() + deps.ttl_do_carrinho_s,
             }

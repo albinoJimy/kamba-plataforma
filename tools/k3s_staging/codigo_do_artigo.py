@@ -8,7 +8,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as mensagens da `consulta
 3. um cliente escreve o codigo: ve so esse artigo, sem o codigo nem a referencia na resposta;
 4. escreve a referencia em maiusculas e sem o hifen: ve o mesmo;
 5. escreve um codigo que nenhum artigo tem: tem resposta, sem esse artigo;
-6. escreve «quero 2 do <codigo>»: o resumo traz duas unidades e o total delas.
+6. com outro artigo a vista, escreve «quero 2 do <codigo>»: o resumo traz duas unidades e o total delas.
 
 **Nao fica encomenda nenhuma**, e o contacto limpa-se no fim. Os codigos comecam por 2, a gama que o GS1 deixa para
 uso interno das lojas. Nao corras isto ao mesmo tempo que a `carrinho`, nem durante uma instalacao.
@@ -33,14 +33,20 @@ def gravar_codigo(sku, codigo):
     return no_com("/internal/update-offer", sku=sku, versao=oferta(sku)["versao"], codigo_barras=codigo)
 
 
-def repor_o_codigo(antes):
-    """So desfaz o nosso: se outra mao gravou a meio, a escolha dela fica."""
-    ficou = oferta(CABO)["codigoBarras"]
-    if ficou == CODIGO and ficou != antes:
-        ficou = gravar_codigo(CABO, antes)["codigoBarras"]
-    emitir("reposicao", ficou == antes, sku=CABO)
+def repor_os_codigos(antes):
+    """So desfaz o nosso: se outra mao gravou a meio, a escolha dela fica. Escreve tudo antes de imprimir."""
+    ficou = {}
+    for sku in antes:
+        try:
+            ficou[sku] = oferta(sku)["codigoBarras"]
+            if ficou[sku] == CODIGO:
+                ficou[sku] = gravar_codigo(sku, antes[sku])["codigoBarras"]
+        except Falhou:
+            ficou[sku] = "por ler"
+    for sku in antes:
+        emitir("reposicao", ficou[sku] == antes[sku], sku=sku)
     if ficou != antes:
-        raise Falhou("o codigo do %s nao voltou ao de antes" % CABO)
+        raise Falhou("um codigo nao voltou ao de antes")
 
 
 def so_o_cabo(cliente, rotulo, texto):
@@ -60,27 +66,32 @@ def medir_o_codigo():
     actual = oferta(CABO)
     if actual["precoTipo"] != "fixo":
         raise Falhou("inconclusivo: o %s nao tem preco fixo" % CABO)
-    antes = actual["codigoBarras"]
+    # Uma medicao que morreu a meio deixa o nosso: esse nao e o de antes.
+    antes = {sku: None if posto == CODIGO else posto for sku, posto in
+             ((CABO, actual["codigoBarras"]), (OUTRO, oferta(OUTRO)["codigoBarras"]))}
     cliente = Cliente()
     try:
         exigir("o dono escreve o codigo", gravar_codigo(CABO, CODIGO)["codigoBarras"] == CODIGO, "nao ficou gravado")
         try:
             gravar_codigo(OUTRO, CODIGO)
-        except Falhou:
-            pass
-        exigir("um codigo, um artigo", oferta(OUTRO)["codigoBarras"] != CODIGO, "dois artigos com o mesmo codigo")
+            recusa = "nenhuma"
+        except Falhou as erro:
+            recusa = str(erro)
+        exigir("um codigo, um artigo", "HTTP 400" in recusa, "o COM nao o recusou noutro artigo", recusa=recusa)
         cliente.consentir("ola")
         so_o_cabo(cliente, "o codigo de barras", CODIGO)
         so_o_cabo(cliente, "a referencia sem o hifen", "ref. " + CABO.replace("-", "").upper())
         r = escrever(cliente, SEM_ARTIGO)
         exigir("um codigo que ninguem tem", bool(r["texto"]) and "Cabo USB" not in r["texto"], "mostrou o artigo",
                reply_id=r["id"])
+        # Com outro artigo a vista: a compra e do codigo, e nao dele.
+        escrever(cliente, "quanto custa o carregador de parede?")
         r = escrever(cliente, "quero 2 do " + CODIGO)
         exigir("comprar pelo codigo", len(ids_de(r, "confirm:")) == 1 and kz(2 * int(actual["precoMinor"])) in r["texto"],
                "o resumo nao traz duas unidades", reply_id=r["id"])
     finally:
         with a_repor():
-            repor_o_codigo(antes)
+            repor_os_codigos(antes)
     exigir("nenhuma encomenda", encomendas(cliente) == 0, "a medicao deixou uma encomenda")
 '''
 

@@ -119,51 +119,70 @@ def referencias(texto: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(ditas))[:_MAXIMO_DE_REFERENCIAS]
 
 
-#: Algarismos seguidos, com um espaco ou um hifen pelo meio, como vem por baixo das barras. Um «+»
-#: antes e um telefone.
-_ALGARISMOS: Final = re.compile(r"(?<![\d+])\d+(?:[ \-]\d+)*", re.ASCII)
+#: Algarismos seguidos, com um separador pelo meio, como vem por baixo das barras. Um «+» antes e um
+#: telefone, e uma letra um IBAN; o «x» de «2x4006381333931» e da quantidade.
+_ALGARISMOS: Final = re.compile(r"(?:(?<![\w+])|(?<=\dx))\d+(?:[ \u00a0.\-]{1,2}\d+)*", re.ASCII | re.IGNORECASE)
 #: Os comprimentos de um codigo de barras (GTIN), os mesmos do `CHECK` da `0149`.
 _COMPRIMENTOS: Final = (8, 12, 13, 14)
+#: Um telefone de Angola com o indicativo tem doze algarismos, e um em cada dez acerta no controlo.
+_TELEFONE: Final = re.compile(r"0{0,2}2449\d{8}", re.ASCII)
+#: O que fica no lugar de um codigo de barras, com os algarismos em letras. Ver o `marcar_codigos`.
+CODIGO_MARCADO: Final = "gtin"
+_EM_LETRAS: Final = str.maketrans("0123456789", "abcdefghij")
 
 
-def _controlo_certo(codigo: str) -> bool:
-    """O algarismo de controlo: da direita para a esquerda, os pesos sao 1 e 3."""
-    return sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(reversed(codigo))) % 10 == 0
+def _e_codigo(algarismos: str) -> bool:
+    """Se tem a forma de um: da direita para a esquerda, os pesos do controlo sao 1 e 3."""
+    return (
+        len(algarismos) in _COMPRIMENTOS
+        and algarismos.strip("0") != ""
+        and not _TELEFONE.fullmatch(algarismos)
+        and sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(reversed(algarismos))) % 10 == 0
+    )
+
+
+def _codigos(texto: str, *, tambem_errados: bool = False) -> Iterator[tuple[int, int, str]]:
+    """`(inicio, fim, algarismos)` de cada um, pela ordem do texto.
+
+    Um grupo com os algarismos todos e o codigo, e o do lado e uma quantidade: «24 036000291452».
+    Repartido, so conta se os grupos o derem inteiro, tirando uma quantidade numa das pontas: juntar
+    quaisquer grupos achava codigos em datas, em valores e num IBAN. Com `tambem_errados`, um numero de
+    doze ou mais algarismos conta com o controlo errado: foi mal copiado, e nao e uma quantidade.
+    """
+    for sequencia in _ALGARISMOS.finditer(texto):
+        grupos = [(sequencia.start() + g.start(), sequencia.start() + g.end(), g[0]) for g in re.finditer(r"\d+", sequencia[0])]
+        if any(len(g) >= _COMPRIMENTOS[0] for _i, _f, g in grupos):
+            yield from (
+                g for g in grupos
+                if _e_codigo(g[2]) or (tambem_errados and len(g[2]) >= 12 and not _TELEFONE.fullmatch(g[2]))
+            )
+            continue
+        for parte in (grupos, grupos[1:], grupos[:-1]):
+            junto = "".join(g for _i, _f, g in parte)
+            if _e_codigo(junto) and (len(junto) > _COMPRIMENTOS[0] or [len(g) for _i, _f, g in parte] == [4, 4]):
+                yield parte[0][0], parte[-1][1], junto
+                break
 
 
 def codigos_de_barras(texto: str) -> tuple[str, ...]:
     """Os codigos de barras que uma frase pode dizer, em catorze algarismos.
 
-    Cada corrida de grupos seguidos: em «2 5601234567892» o codigo e so o segundo. So a forma, como na
-    referencia: quem pergunta confirma na loja.
+    So a forma, como na referencia: quem pergunta confirma na loja.
     """
     codigos = (escrito.zfill(_COMPRIMENTOS[-1]) for _i, _f, escrito in _codigos(texto))
     return tuple(dict.fromkeys(codigos))[:_MAXIMO_DE_REFERENCIAS]
 
 
-def _codigos(texto: str) -> Iterator[tuple[int, int, str]]:
-    """`(inicio, fim, algarismos)` de cada um, pela ordem do texto e os repartidos tambem."""
-    for sequencia in _ALGARISMOS.finditer(texto):
-        grupos = [(sequencia.start() + g.start(), sequencia.start() + g.end(), g[0]) for g in re.finditer(r"\d+", sequencia[0])]
-        for i, (inicio, _f, _g) in enumerate(grupos):
-            junto = ""
-            for _i, fim, grupo in grupos[i:]:
-                junto += grupo
-                if len(junto) > _COMPRIMENTOS[-1]:
-                    break
-                if len(junto) in _COMPRIMENTOS and junto.strip("0") and _controlo_certo(junto):
-                    yield inicio, fim, junto
+def marcar_codigos(texto: str) -> str:
+    """O texto com uma palavra no lugar de cada codigo de barras, para as leituras por regras.
 
-
-def juntar_codigos(texto: str) -> str:
-    """O texto com cada codigo de barras escrito seguido: em «5 601234 567892» o 5 nao e uma quantidade.
-
-    So a partir de doze algarismos: quatro numeros de dois podem dar um codigo de oito por acaso.
+    Um codigo nomeia um artigo, e so com algarismos lia-se como uma quantidade ou nao se via: «quero 2
+    do 4006381333931» comprava duas do artigo que estava a vista. Um valor redondo («12500000») fica.
     """
     partes, ate = [], 0
-    for inicio, fim, junto in _codigos(texto):
-        if inicio >= ate and len(junto) >= 12:
-            partes += [texto[ate:inicio], junto]
+    for inicio, fim, junto in _codigos(texto, tambem_errados=True):
+        if len(junto) > _COMPRIMENTOS[0] or not junto.endswith("00"):
+            partes += [texto[ate:inicio], f" {CODIGO_MARCADO}{junto.translate(_EM_LETRAS)} "]
             ate = fim
     return "".join([*partes, texto[ate:]])
 
@@ -203,13 +222,13 @@ def por_referencia(
 ) -> tuple[dict[str, Any], ...]:
     """Os artigos publicados cuja referencia o texto diz, pela ordem em que a diz, ou nada.
 
-    Com `com_codigo` (KAM-385), tambem os do codigo de barras, e a referencia sem olhar aos hifenes.
+    Com `com_codigo` (KAM-385), primeiro os do codigo de barras, e a referencia sem olhar aos hifenes.
     """
     ditas = referencias(texto)
     if com_codigo:
         codigos = codigos_de_barras(texto)
         # Uma loja que use o codigo de barras como referencia tem-no no `sku`.
-        procuradas = [(d, d.replace("-", ""), None) for d in ditas] + [(None, None, c) for c in codigos]
+        procuradas = [(None, None, c) for c in codigos] + [(d, d.replace("-", ""), None) for d in ditas]
         if not procuradas:
             return ()
         colunas = [list(coluna) for coluna in zip(*procuradas, strict=True)]
@@ -220,11 +239,12 @@ def por_referencia(
 
 
 __all__ = [
+    "CODIGO_MARCADO",
     "MAXIMO_DE_AJUDAS",
     "alternativas",
     "categorias_da_loja",
     "codigos_de_barras",
-    "juntar_codigos",
+    "marcar_codigos",
     "por_referencia",
     "referencias",
     "so_uma_referencia",

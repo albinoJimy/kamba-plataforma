@@ -44,7 +44,7 @@ class NoComCodigo(No):
         if "codigo_barras" in corpo:
             novo = corpo["codigo_barras"]
             if novo in [c for s, c in self.codigos.items() if s != sku and c] and self.defeito != "repetido":
-                return mock.Mock(stdout=json.dumps({"http": 409, "corpo": {}}), returncode=0)
+                return mock.Mock(stdout=json.dumps({"http": 503 if self.defeito == "em baixo" else 400, "corpo": {}}), returncode=0)
             self.codigos[sku] = novo
         valor = {"versao": "1", "codigoBarras": self.codigos[sku], "precoTipo": "fixo", "precoMinor": "250000"}
         return mock.Mock(stdout=json.dumps({"http": 200, "corpo": {"valor": valor}}), returncode=0)
@@ -73,22 +73,23 @@ class NoComCodigo(No):
 
 class TestMedicao(unittest.TestCase):
     def test_mede_tudo_e_repoe_o_codigo(self) -> None:
-        for antes in (None, "4006381333931"):
-            with self.subTest(antes=antes):
-                no = NoComCodigo(antes=antes)
+        for posto, antes in ((None, None), ("4006381333931", "4006381333931"), (CODIGO, None)):
+            with self.subTest(posto=posto):
+                no = NoComCodigo(antes=posto)
                 self.assertTrue(no.correr(), no.emitidos)
                 self.assertTrue(all(no.emitidos.values()), no.emitidos)
                 self.assertEqual((no.codigos["stg-cabo"], no.feitas, len(no.clientes)), (antes, [], 1))
 
     def test_cada_defeito_reprova_no_seu_passo_e_o_codigo_repoe_se(self) -> None:
-        for defeito, passo in (("repetido", "um codigo, um artigo"), ("mostra o codigo", "o codigo de barras: o texto"),
+        for defeito, passo in (("repetido", "um codigo, um artigo"), ("em baixo", "um codigo, um artigo"),
+                               ("mostra o codigo", "o codigo de barras: o texto"),
                                ("hifen", "a referencia sem o hifen"), ("qualquer codigo", "um codigo que ninguem tem"),
                                ("uma so", "comprar pelo codigo")):
             with self.subTest(defeito):
                 no = NoComCodigo(defeito)
                 self.assertFalse(no.correr())
                 self.assertFalse(no.emitidos[passo], no.emitidos)
-                self.assertIsNone(no.codigos["stg-cabo"])
+                self.assertEqual(set(no.codigos.values()), {None})
 
     def test_sem_a_flag_num_pod_nao_escreve_nada(self) -> None:
         no = NoComCodigo(flags=("ligada", ""))

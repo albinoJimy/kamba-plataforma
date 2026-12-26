@@ -27,8 +27,6 @@ import re
 from dataclasses import dataclass
 from typing import Final
 
-from kamba_core.idx.ajuda import juntar_codigos
-
 from ...validador.normalizacao import (
     MULTIPLICADORES,
     PALAVRAS_DE_NUMERO,
@@ -294,7 +292,7 @@ def ler_quantidade(texto: str, nome_do_artigo: str = "", *, resposta: bool = Fal
     `resposta`: o texto responde ao nosso «quantas unidades?», e um numero sozinho nele e a
     quantidade, com ou sem verbo («so 2», «acho que 5»).
     """
-    normalizado = _normalizar(juntar_codigos(texto))
+    normalizado = _normalizar(texto)
     for ruido in (_RUIDO, _MEDIDA_DECIMAL, _HORA_OU_DATA):
         normalizado = ruido.sub(" ", normalizado)
     palavras = _palavras(normalizado)
@@ -370,7 +368,7 @@ def comeca_por_quantidade(texto: str) -> bool:
 
     O «uma» nao conta: «uma pergunta» nao e um pedido, e «uma camisa» le-se pelo verbo.
     """
-    for linha in juntar_codigos(texto).split("\n"):
+    for linha in texto.split("\n"):
         palavras = [p for p in _palavras(_normalizar(linha)) if p not in ("|", "\n")]
         while palavras and palavras[0] in _ABERTURA:
             palavras.pop(0)

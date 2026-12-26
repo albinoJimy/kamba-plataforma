@@ -464,6 +464,7 @@ REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
+APOIO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
 AJUDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ajuda.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
@@ -11046,11 +11047,13 @@ export const MOVER_MORADAS =""",
      "    return novos <= _NAO_HA\n", "    return True\n", AGR_UNIT),
     ("ajuda: a guarda barra a referencia que a pergunta pede", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
      "                    or await escreveu_uma_referencia(deps, estado, texto)\n", "", AGR_UNIT),
-    # KAM-385: `test_um_codigo_que_a_loja_nao_tem_nao_compra_o_artigo_de_antes` e `test_com_uma_quantidade_e_uma_compra_dessa_quantidade`.
-    ("codigo: um codigo desconhecido compra o artigo de antes", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
-     "    return bool(codigos_de_barras(texto)) or any(", "    return any(", AGR_UNIT),
-    ("codigo: o primeiro algarismo le-se como quantidade", "services/agr/src/kamba_agr/verticais/vendedor/quantidade.py",
-     "_normalizar(juntar_codigos(texto))", "_normalizar(texto)", AGR_UNIT),
+    # KAM-385: `test_o_codigo_ganha_ao_artigo_que_esta_a_vista`, `test_com_a_flag_desligada_nem_se_repara_nele` e
+    # `test_uma_reclamacao_com_o_codigo_nao_e_uma_pesquisa`.
+    ("codigo: compra o artigo a vista em vez do codigo", APOIO_NO_AGR,
+     "    return marcar_codigos(texto) if deps.codigo_do_artigo else texto\n", "    return texto\n", AGR_UNIT),
+    ("codigo: le-se com a flag desligada", APOIO_NO_AGR,
+     "    return marcar_codigos(texto) if deps.codigo_do_artigo else texto\n", "    return marcar_codigos(texto)\n", AGR_UNIT),
+    ("codigo: uma reclamacao vira uma pesquisa", AJUDA_NO_AGR, "if so_ele else None", "or None", AGR_UNIT),
     # E, por esta ordem: `test_quem_fala_de_pagar_nao_procura_um_artigo`,
     # `test_um_numero_escolhe_a_categoria_e_nao_unidades_do_esgotado` e
     # `test_um_nome_que_a_guarda_recusa_nao_cala_a_resposta`.

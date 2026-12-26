@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from kamba_core.idx.ajuda import codigos_de_barras, juntar_codigos, referencias, so_uma_referencia
+from kamba_core.idx.ajuda import codigos_de_barras, marcar_codigos, referencias, so_uma_referencia
 
 
 class TestReferencias(unittest.TestCase):
@@ -73,15 +73,34 @@ class TestCodigosDeBarras(unittest.TestCase):
             with self.subTest(texto=texto):
                 self.assertEqual(codigos_de_barras(texto), ())
 
-    def test_escrito_as_partes_junta_se_e_o_resto_fica(self) -> None:
+    def test_uma_data_um_valor_um_telefone_e_um_iban_nao_o_sao(self) -> None:
+        dias = [f"{d:02}-{m:02}-2027" for m in range(1, 13) for d in range(1, 29)]
+        telefones = [f"244{n}" for n in range(923456700, 923456800)] + [f"00244 923 456 {n}" for n in range(700, 800)]
+        valores = [f"{n} 500 000" for n in range(10, 100)]
+        ibans = [f"AO06 0040 0000 {n} 5678 1012 3" for n in range(1234, 1334)]
+        for texto in dias + telefones + valores + ibans:
+            self.assertEqual(codigos_de_barras(texto), (), texto)
+
+    def test_a_quantidade_ao_lado_nao_entra_no_codigo(self) -> None:
+        for n in range(1, 100):
+            with self.subTest(n=n):
+                for escrito in ("036000291452", "4006381333931"):
+                    self.assertEqual(codigos_de_barras(f"{n} {escrito}"), (escrito.zfill(14),))
+
+    def test_marcar_poe_uma_palavra_no_lugar_do_codigo(self) -> None:
+        marca = "gtineaagdibdddjdb"
         for texto, esperado in {
-            "quero 4 006381 333931 já": "quero 4006381333931 já",
-            "2 4 006381 333931": "2 4006381333931",
+            "quero 4 006381 333931 já": f"quero {marca} já",
+            "2 4 006381 333931": f"2 {marca}",
+            "2x4006381333931": f"2x {marca}",
+            "4.006381.333931 x2": f"{marca} x2",
+            "2 do 4006381333930": "2 do gtineaagdibdddjda",
             "quero 2 camisas": "quero 2 camisas",
-            "9638 5074": "9638 5074",
+            "quero esse por 12500000": "quero esse por 12500000",
         }.items():
             with self.subTest(texto=texto):
-                self.assertEqual(juntar_codigos(texto), esperado)
+                self.assertEqual(" ".join(marcar_codigos(texto).split()), esperado)
+                self.assertEqual(marcar_codigos(marcar_codigos(texto)), marcar_codigos(texto))
 
 
 if __name__ == "__main__":

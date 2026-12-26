@@ -23,8 +23,6 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
-from kamba_core.idx.ajuda import codigos_de_barras
-
 from .apoio import _mensagens_deste_turno, _ultima_resposta, numero_do_pedido
 from .pagamento import declarou_pagamento
 from .quantidade import PALAVRAS_DE_QUANTIDADE, comeca_por_quantidade, ler_quantidade
@@ -366,8 +364,7 @@ def nomeia_artigo(texto: str) -> bool:
     from ...validador.normalizacao import sem_acento
 
     palavras = re.findall(r"[a-z0-9]+", sem_acento(texto.lower()))
-    # KAM-385: um codigo de barras e um artigo. «quero o 4006381333931» nao e «quero esse».
-    return bool(codigos_de_barras(texto)) or any(
+    return any(
         not re.fullmatch(r"x?\d+x?", p) and p not in _SEM_ARTIGO for p in palavras
     )
 
