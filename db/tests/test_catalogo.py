@@ -268,6 +268,8 @@ class TestConvencoes(ComBase):
                 "delivery_zones",
                 # KAM-397: os pontos de levantamento, pela mesma razao.
                 "pickup_points",
+                # KAM-391: os pontos de stock, idem.
+                "stock_points",
                 # KAM-433: os pedidos para dar a segunda confirmacao.
                 "payment_confirmer_requests",
                 # KAM-433: o que a operacao decidiu de um pagamento retido.
@@ -1041,6 +1043,12 @@ class TestConvencoes(ComBase):
                 # dizia quantas decisoes a plataforma toma. Entre o caso de
                 # reembolso e a reserva de stock («ref» < «scr» < «sto»).
                 ("screening_decision", "id", "uuid", "gen_random_uuid()"),
+                # KAM-391: a quantidade de um artigo num ponto, chave de negocio
+                # `(tenant_id, sku, ponto_id)`, e o ponto («stock_l» < «stock_p» < «stock_r»).
+                ("stock_levels", "ponto_id", "uuid", None),
+                ("stock_levels", "sku", "text", None),
+                ("stock_levels", "tenant_id", "uuid", None),
+                ("stock_points", "id", "uuid", "gen_random_uuid()"),
                 # KAM-045: a reserva de stock segue a regra geral, `uuid`
                 # gerado. A posicao e por `ORDER BY 1, 2`: depois de
                 # `refund_cases` ("re" < "st") e antes de `tenant_channels`.
@@ -1729,7 +1737,10 @@ class TestConvencoes(ComBase):
              "payment_confirmation_suspensions",
              # KAM-402 (revisao do comprovativo de transferencia). Pelo
              # `payment_account_changes_tenant_idx (tenant_id, criado_at)`. **Com** FK.
-             "payment_account_changes"},
+             "payment_account_changes",
+             # KAM-391 (revisao dos pontos de stock). Pela chave primaria de uma e pela
+             # `stock_points_tenant_id_uq (tenant_id, id)` da outra. **Com** FK.
+             "stock_levels", "stock_points"},
         )
         # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
         # tabelas passava do `max_connections` por omissao (100).
@@ -2535,7 +2546,10 @@ class TestConvencoes(ComBase):
         #
         # **175** desde a revisao do comprovativo de transferencia (KAM-402): a
         # `payment_account_changes_tenant_fk` e a composta `payment_account_changes_contact_fk`.
-        self.assertEqual(len(linhas), 175)
+        #
+        # **181** desde a revisao dos pontos de stock (KAM-391): `stock_points_tenant_fk`,
+        # `stock_levels_tenant_fk`, a `stock_levels_oferta_fk` e tres compostas para um ponto da mesma loja.
+        self.assertEqual(len(linhas), 181)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

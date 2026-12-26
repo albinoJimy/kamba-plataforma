@@ -20,6 +20,7 @@ import {
 import { createApp } from "../src/app.ts";
 import type { OperacoesDosCarrinhos } from "../src/carrinhos/index.ts";
 import type { OperacoesDosClientes } from "../src/clientes/index.ts";
+import type { OperacoesDoStockPorPonto } from "../src/stock/index.ts";
 import type { OperacoesDaFicha } from "../src/produtos/index.ts";
 import type { OperacoesDasDevolucoes } from "../src/devolucoes/index.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
@@ -109,6 +110,9 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/resolve-missing-item", "preparacao.fecharFalta", { falta_id: UUID }],
   ["/internal/day-board", "dia.ler", {}],
   ["/internal/sales-indicators", "indicadores.ler", {}],
+  ["/internal/stock-points", "stock.listar", {}],
+  ["/internal/save-stock-point", "stock.gravar", { versao: 0, nome: "n", activo: true }],
+  ["/internal/split-stock", "stock.repartir", { sku: "s", versao: "v", pontos: [] }],
   ["/internal/save-delivery-address", "moradas.guardar", { contact_id: UUID, zona_id: UUID }],
   ["/internal/order-address", "moradaDaEncomenda", { order_id: UUID }],
   ["/internal/product-details", "fichas.ler", { sku: "s" }],
@@ -153,6 +157,7 @@ function montar() {
     indicadores: duplo("indicadores.") as OperacoesDosIndicadores,
     moradas: duplo("moradas.") as OperacoesDasMoradas,
     fichas: duplo("fichas.") as OperacoesDaFicha,
+    stock: duplo("stock.") as OperacoesDoStockPorPonto,
   };
   return { aplicacao: createApp(log, api), chamadas };
 }

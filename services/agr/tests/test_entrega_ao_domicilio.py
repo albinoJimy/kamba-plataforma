@@ -27,6 +27,7 @@ from kamba_agr.verticais.vendedor.textos import (
     MSG_PEDIDO_REGISTADO,
     TEXTOS_DA_ENTREGA as TEXTOS,
     TEXTOS_DA_REVISAO as DA_REVISAO,
+    TEXTOS_DO_LEVANTAMENTO as DO_PONTO,
 )
 from test_carrinho_de_varias_linhas import CAMISA, O_MESMO, ComDaLoja, ComVariasLinhas, _loja
 from test_ponto_de_levantamento import TALATONA, VIANA as LOJA_2, ComDosPontos
@@ -1253,6 +1254,19 @@ class TestComOsPontos(ComEntrega):
                         self.assertTrue(self.confirmar())
                     else:
                         self.assertTrue(any(i.startswith("ponto:") for i in self.lista))
+
+    def test_sem_ponto_com_o_carrinho_muda_se_ou_recebe_se_em_casa(self) -> None:
+        """KAM-391: dizia que a loja so faz entregas, a quem ja tinha escolhido onde levantar."""
+        self.comprar()
+        self.toca(LEVANTAR)
+        self.toca(f"ponto:{TALATONA['id']}")
+        self.com.falta_em = lambda _skus: (TALATONA["id"], LOJA_2["id"])
+        self.toca(self.confirmar())
+        self.assertIn(DO_PONTO["nenhum_com_o_artigo"], self.texto)
+        self.assertNotIn(TEXTOS["sem_levantamento"], self.texto)
+        self.toca(next(i for i in self.lista if i.startswith("modo:")))
+        self.toca(RECEBER)
+        self.assertNotIn("Levantar em", self.texto)
 
     def test_tocar_num_ponto_antigo_muda_para_levantamento(self) -> None:
         self.ate_a_referencia()

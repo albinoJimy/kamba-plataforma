@@ -570,6 +570,16 @@ diferencas:
     credor: KAM-397
   - eixo: variavel
     nomes:
+      - "com:COM_PONTOS_DE_STOCK"
+      - "onboarding-web:COM_PONTOS_DE_STOCK"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-391: o stock por loja ou armazém. Falta medir em `staging` e a ordem do fundador para produção; o
+      `com` exige a `COM_STOCK_DO_DONO`.
+    credor: KAM-391
+  - eixo: variavel
+    nomes:
       - "com:COM_RESERVA_NA_CRIACAO"
     difere: só em staging
     estado: em_falta

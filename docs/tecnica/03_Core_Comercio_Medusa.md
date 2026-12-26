@@ -922,7 +922,7 @@ Reviews só mostram «comprador verificado» (`evidencia/E3` req. 23). A lei de 
 |---|---|---|---|
 | **Estado do ciclo de vida** (`criada`…`reembolso_pendente`) | **`platform.orders_mirror`** (via `transition`) | nenhuma (D3: opção C) | só por transição auditada |
 | Linhas, preços, totais **no momento da encomenda** | Registo no instante da criação → **copiados** para `lines_snapshot` (imutável) | nenhuma (D3: opção C) | `lines_snapshot` imutável após `aguarda_pagamento` |
-| Stock disponível | Registo: `platform.offer_terms` (`stock_quantidade` − `stock_reservada`, revisão `0033`; D3, opção C) | nenhuma | só por reserva/consumo/ajuste do dono (a do dono é a `platform.stock_declarar`, KAM-390, atrás da `COM_STOCK_DO_DONO`; dicionário §3.91) |
+| Stock disponível | Registo: `platform.offer_terms` (`stock_quantidade` − `stock_reservada`, revisão `0033`; D3, opção C) | nenhuma | só por reserva/consumo/ajuste do dono (a do dono é a `platform.stock_declarar`, KAM-390, atrás da `COM_STOCK_DO_DONO`; dicionário §3.91). Num artigo repartido por pontos da loja é a soma dos `stock_levels`, e quem a escreve é a `platform.stock_repartir` (KAM-391, §3.138) |
 | Reservas e expiração | `platform.stock_reservations` | nenhuma (D3: opção C) | expiração só pelo COM |
 | Estado de pagamento | PAY (`payment_charges`/`payment_events`) | `orders_mirror.paga_*` por consumo de `payment.confirmed` ou de `payment.manual_confirmed`, um por caminho (`00` §6.2) | PAY decide; COM só aplica |
 | Termos de preço/stock | `platform.offer_terms` | nenhuma (D3: opção C) | alterações auditadas |

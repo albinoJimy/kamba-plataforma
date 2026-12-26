@@ -1545,6 +1545,9 @@ mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
   vários, a lista traz a morada curta e as horas de hoje no detalhe, e só depois da escolha aparece o «Confirmar».
 - **Trocar de ponto é tocar noutro na lista**, mesmo antiga. O botão anterior deixa de valer.
 - **Um ponto desligado depois de escolhido volta a perguntar-se**, mesmo que só reste um: o cliente viu outra morada.
+- **Com o stock repartido por pontos, só se mostram os que têm o carrinho inteiro** (KAM-391). Se o escolhido ficou sem um
+  artigo, sai a lista dos outros. Se nenhum o tem todo, a mesma mensagem leva a lista de mudar o carrinho, com a entrega ao
+  domicílio quando se pode escolher.
 - **Um dia que o dono marcou vale mais do que o da semana** (KAM-474). «Hoje» e a previsão contam com ele, e por baixo do
   horário sai «Fechado a 25 de Dezembro» nos sete dias seguintes.
 - **A morada nunca passa pelo modelo.** Cada linha é um *fact* `store_line` inteiro (dicionário §3.97), e a guarda de saída
@@ -3033,3 +3036,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.73 | 2026-12-25 | KAM-484 | §7-F: a operação decide pelo acesso de excepção, e já não por um comando com um nome escrito |
 | 1.74 | 2026-12-25 | KAM-402 | §7-F: «Já paguei», o comprovativo do cliente junto da cobrança, e a conta bancária da loja, atrás de flag desligada |
 | 1.75 | 2026-12-26 | KAM-387 | §7-F: sem resultados ou com tudo esgotado, o cliente recebe categorias ou alternativas, com o colega no fim; e a pesquisa pela referência |
+| 1.76 | 2026-12-26 | KAM-391 | §7-F: o ponto de levantamento que não tem o carrinho inteiro, e o que se oferece quando nenhum o tem |
