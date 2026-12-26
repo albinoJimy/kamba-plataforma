@@ -485,6 +485,9 @@ REV_DONO_NOVO = _revisao_por_glob("*_o_que_esperava_pelo_dono.py")
 #: KAM-484: quem decide pagamentos identifica-se pela chave.
 REV_QUEM_DECIDE = _revisao_por_glob("*_quem_decide_pagamentos.py")
 PORTAO = "infra/modules/host-base/kamba_breakglass.py"
+#: KAM-391: o stock por ponto da loja.
+REV_PONTOS_DE_STOCK = _revisao_por_glob("*_pontos_de_stock.py")
+STOCK_POR_PONTO = "services/com/src/stock/pontos.ts"
 #: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
 REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
 COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py"
@@ -9532,6 +9535,83 @@ MUTACOES = [
      "    levantamento = ponto;",
      "    if (!semPonto(ponto)) levantamento = ponto;",
      "tests_entrada"),
+    # ------------------------------ KAM-391 (stock por ponto)
+    #
+    # A tabela dos niveis trava a sobrevenda na mesma: o que se perde e a recusa quando o ponto nao tem linha.
+    ("stock por ponto: um artigo sem linha no ponto reserva-se", REV_PONTOS_DE_STOCK,
+     "          IF NOT FOUND THEN\n            RAISE EXCEPTION 'stock_reservations: o ponto nao tem",
+     "          IF false THEN\n            RAISE EXCEPTION 'stock_reservations: o ponto nao tem",
+     "tests_encomendas"),
+    # Uma imagem do COM anterior reserva sem dizer o ponto, e ninguem da por isso.
+    ("stock por ponto: o total pode nao ser a soma", REV_PONTOS_DE_STOCK,
+     "             WHERE s.pontos > 0\n",
+     "             WHERE false\n",
+     "tests_encomendas"),
+    ("stock por ponto: reparte-se com um so ponto", REV_PONTOS_DE_STOCK,
+     "WHERE p.tenant_id = v_tenant AND p.activo) < 2\n             OR",
+     "WHERE p.tenant_id = v_tenant AND p.activo) < 1\n             OR",
+     "tests_encomendas"),
+    ("stock por ponto: reparte-se por um ponto desligado", REV_PONTOS_DE_STOCK,
+     "WHERE p.tenant_id = v_tenant AND p.activo AND p.id = ANY (p_pontos)",
+     "WHERE p.tenant_id = v_tenant AND p.id = ANY (p_pontos)",
+     "tests_encomendas"),
+    # A reparticao fica a espera da libertacao, e a libertacao dela.
+    ("stock por ponto: a reparticao espera pela reserva", REV_PONTOS_DE_STOCK,
+     "AND r.estado = 'ativa' FOR UPDATE NOWAIT;",
+     "AND r.estado = 'ativa' FOR UPDATE;",
+     "tests_encomendas"),
+    ("stock por ponto: a encomenda de uma loja ganha outro ponto", REV_PONTOS_DE_STOCK,
+     "(v_reserva.so_deste IS NULL OR m.ponto_id = v_reserva.so_deste)",
+     "true",
+     "tests_encomendas"),
+    ("stock por ponto: desliga-se um ponto com stock", REV_PONTOS_DE_STOCK,
+     "AND n.ponto_id = NEW.id AND n.quantidade > 0",
+     "AND n.ponto_id = NEW.id AND false",
+     "tests_encomendas"),
+    ("stock por ponto: onze activos", REV_PONTOS_DE_STOCK,
+     "          ) >= 10 THEN",
+     "          ) >= 11 THEN",
+     "tests_encomendas"),
+    ("stock por ponto: declara-se outro total num artigo repartido", REV_PONTOS_DE_STOCK,
+     "            ELSIF p_quantidade IS DISTINCT FROM (",
+     "            ELSIF false AND p_quantidade IS DISTINCT FROM (",
+     "tests_encomendas"),
+    ("stock por ponto: a descida perde a segunda parte da linha", REV_PONTOS_DE_STOCK,
+     "sum(qty) AS qty\n            FROM {RESERVAS}",
+     "min(qty) AS qty\n            FROM {RESERVAS}",
+     "tests_encomendas"),
+    # Quem levanta numa loja recebia uma unidade que esta noutra.
+    ("stock por ponto: a reserva sai de um ponto qualquer", "services/com/src/reservations/reserve.ts",
+     'ponto["serve"] === true ? ',
+     'ponto["serve"] !== null ? ',
+     "tests_entrada"),
+    ("stock por ponto: uma linha so sai de um ponto", "services/com/src/reservations/reserve.ts",
+     "    if (falta === 0) return partes;\n",
+     "    return falta === 0 ? partes : null;\n",
+     "tests_entrada"),
+    ("stock por ponto: propoe-se uma loja sem o artigo", "services/com/src/levantamento/escolha.ts",
+     'linha["tem_tudo"] !== false',
+     'linha["tem_tudo"] !== null',
+     "tests_entrada"),
+    # O dono conta por cima de uma venda que nao viu.
+    ("stock por ponto: grava-se sobre uma leitura velha", STOCK_POR_PONTO,
+     "  if (antes.versao !== pedido.versao) return conflito(",
+     "  if (antes.versao === null) return conflito(",
+     "tests_entrada"),
+    ("stock por ponto: desligar o penultimo deixa o artigo repartido", STOCK_POR_PONTO,
+     "agora.filter((p) => p.activo).length < 2",
+     "agora.filter((p) => p.activo).length < 0",
+     "tests_entrada"),
+    ("stock por ponto: o assistente reparte", STOCK_POR_PONTO,
+     'if (validado.actor.kind !== "dono" || !reparticaoValida(pedido))',
+     "if (!reparticaoValida(pedido))",
+     "tests_entrada"),
+    # Sem nenhuma loja com tudo, mandava escolher «outro na lista», e nao ha lista.
+    ("stock por ponto: o aviso manda escolher numa lista vazia",
+     "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "    if aviso == PONTO_SEM_STOCK and not pontos:\n",
+     "    if False:\n",
+     "agr_unit"),
     # ------------------------------ KAM-474 (dias marcados num ponto)
     #
     # Dois periodos com o mesmo dia: a previsao e a conversa podem ler cada uma o seu.
