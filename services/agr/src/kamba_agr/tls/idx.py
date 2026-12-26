@@ -97,10 +97,12 @@ RRF_K: Final = 60
 #: em unidade menor inteira, aplicado na oferta viva e nunca no indice.
 FILTRO_DE_PRECO: Final = "max_preco_minor"
 
-#: KAM-387. O que o grafo pede quando a pesquisa nao serve: as categorias da loja, ou as alternativas
-#: a um `sku` esgotado. Cada um vem sozinho, e nao pesquisa.
+#: KAM-387. O que o grafo pede quando a pesquisa nao serve: as categorias da loja, as alternativas
+#: a um `sku` esgotado, ou se a referencia existe. Cada um vem sozinho, e nao pesquisa.
 FILTRO_DAS_CATEGORIAS: Final = "categorias"
 FILTRO_DAS_ALTERNATIVAS: Final = "alternativas_a"
+#: O artigo cuja referencia o texto diz, e mais nada: sem ele, nao pesquisa.
+FILTRO_DA_REFERENCIA: Final = "referencia"
 
 #: Quanto a leitura da referencia pode levar do tecto da pesquisa. *Proposta*.
 TECTO_DA_REFERENCIA_MS: Final = 300
@@ -171,6 +173,8 @@ def _ajudar(pedido: Pedido, filtros: dict[str, str]) -> Resposta:
     if len(filtros) != 1:
         raise ErroDeBackend(VALIDATION_ERROR, "a ajuda da pesquisa pede-se sem outros filtros")
     inicio = time.perf_counter()
+    if FILTRO_DA_REFERENCIA in filtros:
+        return Resposta(data={"candidatos": _pela_referencia(pedido)})
     dados: dict[str, Any] = {"candidatos": (), "categorias": ()}
     sku = filtros.get(FILTRO_DAS_ALTERNATIVAS)
     try:
@@ -231,7 +235,7 @@ def executar(
             "de backend `idx` sem tomada e defeito de registo, nao resposta"
         )
     filtros = dict(pedido.args.filtros)
-    if {FILTRO_DAS_CATEGORIAS, FILTRO_DAS_ALTERNATIVAS} & set(filtros):
+    if {FILTRO_DAS_CATEGORIAS, FILTRO_DAS_ALTERNATIVAS, FILTRO_DA_REFERENCIA} & set(filtros):
         return _ajudar(pedido, filtros)
     tecto_de_preco = _tecto_de_preco(filtros)
     # O prazo do vector cabe no tecto da tool: quem o corta e o `procurar`,
@@ -257,6 +261,8 @@ def executar(
             return Resposta(
                 data={
                     "candidatos": com_ela,
+                    # Duas referencias numa compra: mostram-se, para nao levar so uma calada.
+                    **({"so_parecidos": True} if len(com_ela) > 1 else {}),
                     **({"ha_mais": False, "proximo_cursor": None} if pedido.paginacao else {}),
                 }
             )
@@ -440,6 +446,7 @@ def executores_do_idx(
 
 __all__ = [
     "FILTRO_DAS_ALTERNATIVAS",
+    "FILTRO_DA_REFERENCIA",
     "FILTRO_DAS_CATEGORIAS",
     "FILTRO_DE_PRECO",
     "LIMIAR_DO_RRF",

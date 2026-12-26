@@ -18,6 +18,8 @@ class TestReferencias(unittest.TestCase):
             "referência n.º 88-12": ("88-12",),
             "código: azul": ("azul",),
             "4006381333931": ("4006381333931",),
+            "stg-cabo": ("stg-cabo",),
+            "a referência é cam-001": ("cam-001",),
         }.items():
             with self.subTest(texto=texto):
                 self.assertEqual(referencias(texto), esperado)
@@ -25,17 +27,17 @@ class TestReferencias(unittest.TestCase):
     def test_o_que_nao_e(self) -> None:
         for texto in (
             "", "quero uma t-shirt azul", "camisa até 5000 kz", "2 camisas", "iphone 15", "tamanho 42",
-            "tem pão?", "923 456 789",
+            "tem pão?", "923 456 789", "a referência do pagamento",
         ):
             with self.subTest(texto=texto):
                 self.assertEqual(referencias(texto), ())
 
     def test_a_mensagem_que_e_so_uma(self) -> None:
-        for texto in ("CAM-001", " cam-001. ", "ref. stg-cabo", "referência: 88-12", "código 12345", "NK270az?"):
+        for texto in ("CAM-001", " cam-001. ", "ref. stg-cabo", "referência: 88-12", "código 12345", "NK270az?", "stg-cabo", "923456789"):
             with self.subTest(texto=texto):
                 self.assertTrue(so_uma_referencia(texto))
         for texto in (
-            "", "arroz", "t-shirt", "923456789", "código postal", "a referência multicaixa", "5000kz", "18h30",
+            "", "arroz", "a referência multicaixa", "2 camisas",
             "quero a cam-001", "cam-001\ncam-002", "ref",
         ):
             with self.subTest(texto=texto):

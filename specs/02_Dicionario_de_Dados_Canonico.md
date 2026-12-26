@@ -6534,16 +6534,18 @@ da mesma categoria. Nos dois casos numa lista (§3.35) cuja última linha é o c
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Interruptor da ajuda | `KAMBA_AJUDA_NA_PESQUISA` | — | *proposta*. Só `ligada` o liga, no AGR; **desligado por omissão**. Só vale com as flags da jornada e do tradutor de escolhas, e **conta com a `KAMBA_FILTROS_DA_PESQUISA`** (§3.128): sem ela o índice não tem categorias, e só a referência se procura |
+| Interruptor da ajuda | `KAMBA_AJUDA_NA_PESQUISA` | — | *proposta*. Só `ligada` o liga, no AGR; **desligado por omissão**. Só vale com as flags da jornada e do tradutor de escolhas e com a `KAMBA_FILTROS_DA_PESQUISA` (§3.128): sem os filtros, tocar numa categoria não acha nada |
 | Categoria tocada | `cat:{categoria}` | — | *proposta*. O `id` da lista do KAM-209, menos a `outra`. Fica na intenção `produto` e pesquisa o primeiro dos `nomes` dela (§3.128). Um `id` fora da lista não pesquisa nada |
 | Rótulos das categorias | `Moda`, `Mercearia`, `Comida`, `Beleza`, `Electrónica`, `Serviços`, `Material de construção` | — | *proposta*, pela ordem da política |
 | Pedir as categorias | `filtros.categorias` = `loja` | — | *proposta*. No `search_catalog`, sem outro filtro. Até três, só com artigos por vender: primeiro a que o pedido nomeia, depois as que têm mais artigos |
 | Pedir as alternativas | `filtros.alternativas_a` = o `sku` esgotado | — | *proposta*. No `search_catalog`, sem outro filtro. Até três da mesma categoria, por vender: primeiro as que têm stock declarado, depois as de nome mais parecido e de preço mais perto. Sem nenhuma, vêm as `categorias` |
 | O que o turno oferece | `draft.ajuda` = {`alternativas`} ou {`categorias`} | — | *proposta*. Só deste turno |
-| Referência de um artigo | `offer_terms.sku` | — | O cliente chama-lhe «referência». Escrita por inteiro, mostra só esse artigo. Sozinha numa mensagem é uma pesquisa, e não vai ao modelo. Uma de oito letras e algarismos sem hífen lê-se como o número de um pedido (§3.43) |
+| Confirmar uma referência | `filtros.referencia` = `texto` | — | *proposta*. No `search_catalog`, sem outro filtro. Devolve só os artigos publicados cuja referência o texto diz, e não pesquisa |
+| Referência de um artigo | `offer_terms.sku` | — | O cliente chama-lhe «referência». Escrita por inteiro, mostra só esse artigo. Sozinha numa mensagem é uma pesquisa, e não vai ao modelo, **só se a loja tiver esse artigo**: um código de pagamento, uma hora e um telefone têm a mesma forma |
+| Prazo da ajuda | 1,5 s | — | *proposta*, por calibrar. Passado ele a procurar alternativas, já não se lê o preço delas, e sai a resposta de sempre |
 | Prazo da referência | 300 ms | — | *proposta*, por calibrar. Quanto a leitura da referência pode levar do prazo do `search_catalog`. Passado ele, segue a pesquisa de sempre |
 
-Pedir as categorias ou as alternativas não conta como uma pesquisa do cliente nos indicadores (§3.130). Nunca se diz quantas unidades há
+Pedir as categorias, as alternativas ou a confirmação de uma referência não conta como uma pesquisa do cliente nos indicadores (§3.130). Nunca se diz quantas unidades há
 (decisão de 2026-12-15).
 
 ## 4. Itens que continuam por decidir
@@ -6823,4 +6825,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.255 | Dezembro 2026 | **Emenda (*proposta*), KAM-412: os indicadores de vendas por loja.** §3.130 nova: as tabelas `dat.agg_tenant_dia` e `dat.procura_dia` (migração `0140`), a rota interna `/internal/sales-indicators`, a rota `/painel/indicadores`, o *job* `indicadores` e a flag `KAMBA_INDICADORES`, desligada por omissão. §3.39: quarenta e nove rotas internas. §3.56: um valor de `rota`. | Equipa KAMBÁ (redigido por agente) |
 | 1.256 | Dezembro 2026 | **Emenda (*proposta*), KAM-492: a espera de um evento por outra mensagem.** §3.33: o cabeçalho `x-kamba-espera-desde`, entre a ponte da fila e o AGR. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.257 | Dezembro 2026 | **Emenda (*proposta*), KAM-495: as confirmações de pagamento paradas pela KAMBÁ.** §3.131 nova: a tabela `platform.payment_confirmation_suspensions` e as funções `platform.confirmacoes_suspensas`, `primeira_anulada`, `confirmacoes_suspender` e `confirmacoes_levantar`. §3.119: o desfecho `suspenso`. §3.126: a acção `confirmacoes_paradas`. DDL na revisão `0139`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
-| 1.258 | Dezembro 2026 | **Emenda (*proposta*), KAM-387: a ajuda quando a pesquisa falha.** §3.132 nova: a flag `KAMBA_AJUDA_NA_PESQUISA`, desligada por omissão, o toque `cat:{categoria}` e os rótulos das categorias, os filtros `categorias` e `alternativas_a` do `search_catalog`, e a pesquisa pela referência. §3.31: grafo 1.24.0. Sem DDL. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.258 | Dezembro 2026 | **Emenda (*proposta*), KAM-387: a ajuda quando a pesquisa falha.** §3.132 nova: a flag `KAMBA_AJUDA_NA_PESQUISA`, desligada por omissão, o toque `cat:{categoria}` e os rótulos das categorias, os filtros `categorias`, `alternativas_a` e `referencia` do `search_catalog`, e a pesquisa pela referência. §3.31: grafo 1.24.0. Sem DDL. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

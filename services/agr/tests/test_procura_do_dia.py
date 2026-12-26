@@ -71,6 +71,33 @@ class TestContar(unittest.TestCase):
             with self.subTest(pedido=pedido, ligada=ligada):
                 self.executar(pedido, ligada=ligada).assert_not_called()
 
+    def com_a_referencia(self, pedido, por_referencia, **opcoes):
+        with (mock.patch.object(idx.ajuda, "por_referencia", **por_referencia),
+              mock.patch.object(idx.pesquisa, "procurar", side_effect=RuntimeError("pesquisou")) as procurar,
+              mock.patch.object(idx, "contar") as contar):
+            try:
+                idx.executar(pedido, com_referencia=True, contar_procura=self.avisos.append, **opcoes)
+            except RuntimeError:
+                pass
+        return contar, procurar
+
+    def test_a_referencia_conta_o_artigo_e_a_ajuda_nao_conta_nada(self) -> None:
+        """KAM-387: confirmar se a referencia existe, ou oferecer outra coisa, nao e o cliente a procurar."""
+        achado = {"return_value": ({"sku": "cam-001"},)}
+        contar, procurar = self.com_a_referencia(_pedido(), achado)
+        self.assertEqual([list(c.args[2]) for c in contar.call_args_list], [["cam-001"]])
+        procurar.assert_not_called()
+        pedido = _pedido()
+        pedido.args = ArgumentosDeSearchCatalog(query="cam-001", filtros={"referencia": "texto"})
+        contar, _ = self.com_a_referencia(pedido, achado)
+        contar.assert_not_called()
+
+    def test_uma_referencia_demorada_nao_tira_a_pesquisa(self) -> None:
+        with mock.patch.object(idx, "_e_cancelamento", side_effect=lambda e: isinstance(e, TimeoutError)):
+            _, procurar = self.com_a_referencia(_pedido(), {"side_effect": TimeoutError()})
+        procurar.assert_called_once()
+        self.assertGreater(procurar.call_args.kwargs["tecto_ms"], 1_000)
+
     def test_o_que_corre_mal_avisa_e_nao_levanta(self) -> None:
         with mock.patch.object(procura_do_dia.tenant_guard, "tx", side_effect=ValueError("ana 923")):
             procura_do_dia.contar(_pedido(), "arroz", ["a"], self.avisos.append)

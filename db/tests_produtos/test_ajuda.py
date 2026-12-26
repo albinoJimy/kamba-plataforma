@@ -133,7 +133,27 @@ class TestAjuda(ComFicha):
                 self.assertIn("cam-003", skus)
                 self.assertNotIn("cam-002", skus)
 
+    def test_confirmar_uma_referencia_nao_pesquisa(self) -> None:
+        self.moda()
+        for texto, esperado in (("ref. CAM-002", ["cam-002"]), ("camisa preta", []), ("AB12-CD34", [])):
+            with self.subTest(texto=texto):
+                achados = self.pedir(texto, {"referencia": "texto"})["candidatos"]
+                self.assertEqual([c["sku"] for c in achados], esperado)
+
+    def test_duas_referencias_mostram_se_pela_ordem_e_nao_se_escolhe_uma(self) -> None:
+        self.moda()
+        dados = self.pedir("quero a cam-003 e a cam-002")
+        self.assertEqual([c["sku"] for c in dados["candidatos"]], ["cam-003", "cam-002"])
+        self.assertTrue(dados["so_parecidos"])
+
     # --- a loja e o papel
+
+    def test_uma_loja_suspensa_nao_oferece_nada(self) -> None:
+        self.moda()
+        self.semente.execute("UPDATE platform.tenants SET estado = 'suspenso' WHERE id = %s", (self.loja,))
+        self.assertEqual(self.alternativas("cam-001"), [])
+        self.assertEqual(self.categorias(), [])
+        self.assertEqual(self.pedir("cam-002", {"referencia": "texto"})["candidatos"], ())
 
     def test_o_que_outra_loja_tem_nao_se_oferece(self) -> None:
         self.moda()

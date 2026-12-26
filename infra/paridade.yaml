@@ -430,8 +430,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-387: categorias e alternativas quando a pesquisa falha, e a pesquisa pela referência. Falta
-      medir em `staging`, aprovar os textos e a ordem do fundador para produção. Sem a
-      `KAMBA_FILTROS_DA_PESQUISA`, nenhuma loja tem categorias no índice, e só vale a referência.
+      medir em `staging`, aprovar os textos e a ordem do fundador para produção. Só
+      vale com a `KAMBA_FILTROS_DA_PESQUISA` ligada também no `agr`.
     credor: KAM-387
   - eixo: variavel
     nomes:

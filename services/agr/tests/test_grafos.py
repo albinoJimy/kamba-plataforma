@@ -324,14 +324,15 @@ class TestLigacaoDoArranque(unittest.TestCase):
                 self.assertEqual(deps.menu_de_entrada, ligado)
 
     def test_a_ajuda_na_pesquisa_so_se_liga_com_a_flag(self) -> None:
-        """KAM-387: desligada por omissao, e so com o tradutor."""
+        """KAM-387: desligada por omissao, e so com o tradutor e os filtros da pesquisa."""
         base = dict(AMBIENTE_BASE, KAMBA_FASE="piloto", KAMBA_REGISTRY_DIR=str(PASTA))
         tradutor = {"KAMBA_JORNADA_DO_VENDEDOR": "ligada", "KAMBA_TRADUTOR_DE_ESCOLHAS": "ligada"}
         for mais, ligado in (
             (tradutor, False),
-            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "1"}, False),
+            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "1", "KAMBA_FILTROS_DA_PESQUISA": "ligada"}, False),
             ({"KAMBA_AJUDA_NA_PESQUISA": "ligada"}, False),
-            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "ligada"}, True),
+            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "ligada"}, False),
+            ({**tradutor, "KAMBA_AJUDA_NA_PESQUISA": "ligada", "KAMBA_FILTROS_DA_PESQUISA": "ligada"}, True),
         ):
             with self.subTest(**mais):
                 codigo, _ = self._arranque._correr({**base, **mais})

@@ -606,6 +606,11 @@ def _jornada(
     stock, sem carrinho e sem botoes no turno (achados 5 a 7 da revisao).
     """
     delta: dict[str, Any] = {}
+    ajuda = ajuda_do_turno(estado)
+    if ajuda:
+        # KAM-387: «esse» e a unica alternativa, e nunca o que esta esgotado.
+        ofertas = tuple(o for o in ofertas if o["sku"] in (ajuda.get("alternativas") or ()))
+        delta["ultima_oferta"] = None
     unico = ofertas[0] if len(ofertas) == 1 else None
     if unico is not None and unico.get("preco_tipo") == "sob_consulta":
         unico = None

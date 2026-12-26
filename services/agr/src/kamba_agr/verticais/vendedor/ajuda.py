@@ -14,33 +14,49 @@ resposta**: sai a de sempre.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Final
 
-from kamba_core.idx.ajuda import so_uma_referencia
+from kamba_core.idx.ajuda import referencias, so_uma_referencia
 
 from ...saida import PREFIXO_DA_CATEGORIA, PREFIXO_DE_DETALHES, PREFIXO_DE_MAIS, TITULO_DA_CATEGORIA
 from ...tls.erros import NOT_FOUND, OUT_OF_STOCK
-from ...tls.idx import FILTRO_DAS_ALTERNATIVAS, FILTRO_DAS_CATEGORIAS
-from ...validador.render import sku_cabe_no_id
-from .apoio import Dependencias, _botao_do_turno, _invocar, _oferta_crua, numero_do_pedido
+from ...tls.idx import FILTRO_DA_REFERENCIA, FILTRO_DAS_ALTERNATIVAS, FILTRO_DAS_CATEGORIAS
+from ...validador.render import Oferta, sku_cabe_no_id
+from .apoio import Dependencias, _botao_do_turno, _invocar, _oferta_crua
 from .arestas import ARTIGO_RETIRADO_SEM_STOCK, TERMO_DESCONHECIDO
 from .ficha import tocou_em
-from .leitura import _texto_a_tratar
+from .leitura import _texto_a_tratar, _texto_do_turno, nomeia_artigo
+from .pagamento import declarou_pagamento, fala_de_pagar
 from .perguntas import perguntar
 from .textos import BOTAO_HUMANO, TEXTOS_DA_AJUDA
+
+#: Passado isto a procurar alternativas, ja nao se le o preco delas: sai a resposta de sempre. *Proposta*.
+PRAZO_DA_AJUDA_S: Final = 1.5
 
 #: O que quer dizer «a loja nao tem isso». Uma falha nossa, ou uma pergunta por responder, nao e.
 _NAO_HA: frozenset[str] = frozenset((NOT_FOUND, TERMO_DESCONHECIDO))
 
 
-def escreveu_uma_referencia(deps: Dependencias, texto: str) -> bool:
-    """Se a mensagem e so a referencia de um artigo: a pergunta da pesquisa diz que se pode escrever.
+async def escreveu_uma_referencia(
+    deps: Dependencias, estado: Mapping[str, Any], texto: str, intencao: str | None = None
+) -> bool:
+    """Se a mensagem da a referencia de um artigo **que a loja tem**.
 
-    shortcut: uma referencia de oito letras e algarismos sem hifen le-se como o numero de um pedido, que
-    tem essa forma e vem primeiro. Revê-se se uma loja verdadeira as usar.
+    So a forma nao chega: um codigo de pagamento, uma hora e um telefone tambem a tem, e o cliente ouvia
+    que «esse artigo» nao existe. `pagamento_estado` e o que as regras leem na palavra «referência»: cede
+    se o cliente nao falar de pagar.
     """
-    return deps.ajuda_na_pesquisa and so_uma_referencia(texto) and numero_do_pedido(texto) is None
+    if not deps.ajuda_na_pesquisa or estado.get("input_kind") == "interactive":
+        return False
+    pela_palavra = intencao == "pagamento_estado" and not declarou_pagamento(texto) and not fala_de_pagar(texto)
+    if not (referencias(texto) if pela_palavra else intencao is None and so_uma_referencia(texto)):
+        return False
+    lido = await _invocar(
+        deps, estado, "search_catalog", {"query": _query(texto), "filtros": {FILTRO_DA_REFERENCIA: "texto"}}
+    )
+    return lido.ok and bool(lido.data.get("candidatos"))
 
 
 def _query(texto: str) -> str:
@@ -79,14 +95,27 @@ async def com_categorias(
     """O `delta` de uma pesquisa sem resultados, com as categorias da loja se as houver."""
     if not deps.ajuda_na_pesquisa or not _so_nao_ha(estado, delta):
         return delta
+    escrito = _texto_do_turno(estado)
+    if escrito and not nomeia_artigo(escrito):
+        return delta  # «quero esse» nao procurou nada
     categorias = await _categorias(deps, estado)
     return dict(delta, draft={"ajuda": {"categorias": categorias}}) if categorias else delta
+
+
+def _mostra_se(oferta: Mapping[str, Any]) -> bool:
+    """Um nome que a guarda de saida recusa («Blusa 5000 Kz») calava a resposta inteira."""
+    try:
+        Oferta(sku=oferta["sku"], nome=oferta["nome"], preco_tipo=oferta["preco_tipo"])
+    except ValueError:
+        return False
+    return True
 
 
 async def _em_vez_de(
     deps: Dependencias, estado: Mapping[str, Any], esgotado: Mapping[str, Any]
 ) -> tuple[dict[str, Any], tuple[Any, ...], tuple[Any, ...]] | None:
     """`(ajuda, ofertas, facts)` em vez de um artigo esgotado, ou `None` sem nada a oferecer."""
+    inicio = time.monotonic()
     lido = await _invocar(
         deps,
         estado,
@@ -104,6 +133,8 @@ async def _em_vez_de(
     if not candidatas:
         categorias = _conhecidas(lido)
         return ({"categorias": categorias}, (), ()) if categorias else None
+    if time.monotonic() - inicio > PRAZO_DA_AJUDA_S:
+        return None
     # O preco e o stock de agora: a que esgotou entretanto nao se oferece.
     precos = await _invocar(deps, estado, "get_price_stock", {"skus": tuple(candidatas)})
     if not precos.ok:
@@ -116,7 +147,7 @@ async def _em_vez_de(
         ditos = {campo: valor for campo, valor in linha.items() if valor not in (None, "")}
         oferta = _oferta_crua({**candidatas[sku], **ditos})
         oferta.pop("media_ref", None)
-        if sku not in sem_stock and (sku in com_preco or oferta["preco_tipo"] == "sob_consulta"):
+        if sku not in sem_stock and _mostra_se(oferta) and (sku in com_preco or oferta["preco_tipo"] == "sob_consulta"):
             ofertas.append(oferta)
     if not ofertas:
         return None
@@ -131,6 +162,8 @@ async def com_alternativas(
     ofertas = tuple(delta.get("ofertas") or ())
     if not deps.ajuda_na_pesquisa or not ofertas or tocou_em(estado, PREFIXO_DE_DETALHES):
         return delta
+    if delta.get("paginacao", estado.get("paginacao")):
+        return delta  # ha mais por mostrar, e o «ver mais» leva la
     esgotados = {f.sku for f in delta.get("facts") or () if f.kind == "stock" and not f.value}
     if any(o["sku"] not in esgotados or o["preco_tipo"] == "sob_consulta" for o in ofertas):
         return delta
@@ -143,8 +176,6 @@ async def com_alternativas(
         "ofertas": (*ofertas, *outras),
         "facts": (*delta["facts"], *facts),
         "draft": {"ajuda": ajuda},
-        # O «ver mais» era dos esgotados.
-        "paginacao": None,
     }
 
 

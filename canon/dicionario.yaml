@@ -32692,12 +32692,31 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.132"
+    conceito: "Confirmar uma referência"
+    canonico: "filtros.referencia = texto"
+    literais:
+      - "filtros.referencia"
+      - "texto"
+    nomes:
+      - "filtros.referencia"
+      - "texto"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.132"
     conceito: "Referência de um artigo"
     canonico: "offer_terms.sku"
     literais:
       - "offer_terms.sku"
     nomes:
       - "offer_terms.sku"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Prazo da ajuda"
+    canonico: "1,5 s"
+    literais: []
+    nomes: []
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.132"

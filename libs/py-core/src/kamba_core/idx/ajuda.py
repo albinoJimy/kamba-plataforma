@@ -20,6 +20,8 @@ from .pesquisa import SQL_TECTO, _linha
 MAXIMO_DE_AJUDAS: Final = 3
 
 _DO_TENANT: Final = "NULLIF(current_setting('app.tenant_id', true), '')::uuid"
+#: Uma loja que deixou de estar activa nao mostra nada, como no `idx.candidatos`.
+_ACTIVA: Final = f"EXISTS (SELECT FROM platform.tenants t WHERE t.id = {_DO_TENANT} AND t.estado = 'ativo')"
 
 #: As categorias com alguma coisa por vender, da que tem mais produtos para a que tem menos. A
 #: `outra` nao diz nada ao cliente. Um stock por confirmar pela loja vende-se, e por isso conta.
@@ -30,6 +32,7 @@ SQL_CATEGORIAS: Final = f"""
    WHERE d.tenant_id = {_DO_TENANT} AND d.visivel
      AND d.categoria_canon IS NOT NULL AND d.categoria_canon <> '{OUTRA}'
      AND v.publicado AND v.stock_nivel <> 'esgotado'
+     AND {_ACTIVA}
    GROUP BY d.categoria_canon
    ORDER BY count(DISTINCT d.product_ref) DESC, d.categoria_canon
 """
@@ -52,6 +55,7 @@ SQL_ALTERNATIVAS: Final = f"""
      AND d.categoria_canon = a.categoria_canon AND d.product_ref <> a.product_ref
     JOIN platform.v_oferta_viva v ON v.tenant_id = d.tenant_id AND v.product_ref = d.product_ref
    WHERE v.publicado AND v.stock_nivel <> 'esgotado'
+     AND {_ACTIVA}
    ORDER BY (v.stock_nivel <> 'com_stock'), round(similarity(d.nome_norm, a.nome_norm)::numeric, 1) DESC,
             abs(v.preco_minor - a.preco_minor) ASC NULLS LAST, v.sku
    LIMIT {MAXIMO_DE_AJUDAS}
@@ -63,7 +67,8 @@ SQL_POR_REFERENCIA: Final = f"""
          1::real AS o_score, v.stock_nivel
     FROM platform.v_oferta_viva v
    WHERE v.tenant_id = {_DO_TENANT} AND v.publicado AND lower(v.sku) = ANY(%s::text[])
-   ORDER BY v.sku
+     AND {_ACTIVA}
+   ORDER BY array_position(%s::text[], lower(v.sku))
    LIMIT {MAXIMO_DE_AJUDAS}
 """
 
@@ -74,7 +79,7 @@ _COM_FORMA: Final = re.compile(r"(?=[^a-z]*[a-z])(?=\D*\d)[a-z0-9][a-z0-9\-_./]{
 _DITA: Final = re.compile(
     r"\b(?:ref|refer[eê]ncia|c[oó]digo|sku)\b\.?\s*(?:n\.?\s*[oº]\.?\s*|:\s*|[eé]\s+)?([a-z0-9][a-z0-9\-_./]{1,62}[a-z0-9])"
 )
-_SOZINHA: Final = re.compile(r"\W*(\d[\d\-_./]{2,62}\d)\W*", re.ASCII)
+_SOZINHA_NA_MENSAGEM: Final = re.compile(r"[a-z0-9][a-z0-9\-_./]{1,62}[a-z0-9]", re.ASCII)
 #: Quantas se procuram de uma vez. *Proposta*.
 _MAXIMO_DE_REFERENCIAS: Final = 5
 
@@ -83,28 +88,19 @@ def referencias(texto: str) -> tuple[str, ...]:
     """O que numa frase pode ser a referencia de um artigo, em minusculas."""
     texto = texto.lower()
     ditas = [m[1] for m in _DITA.finditer(texto)]
-    sozinha = _SOZINHA.fullmatch(texto)
-    if sozinha is not None:
-        ditas.append(sozinha[1])
+    if so_uma_referencia(texto) and not ditas:
+        ditas.append(texto.strip().strip(".,;:!?«»\"'"))
     ditas += [p for p in (q.strip(".,;:!?()«»\"'") for q in texto.split()) if _COM_FORMA.fullmatch(p)]
     return tuple(dict.fromkeys(ditas))[:_MAXIMO_DE_REFERENCIAS]
 
 
-#: Um valor ou uma hora, que tambem misturam algarismos e letras: «5000kz», «18h30».
-_VALOR_OU_HORA: Final = re.compile(r"[\d.,]+(?:kz|aoa)|\d{1,2}h\d{0,2}")
-
-
 def so_uma_referencia(texto: str) -> bool:
-    """Se a mensagem e a referencia de um artigo, e mais nada: «CAM-001», «ref. stg-cabo».
+    """Se a mensagem pode ser a referencia de um artigo, e mais nada: «CAM-001», «ref. stg-cabo», «12345».
 
-    Com a palavra antes, ainda assim com um algarismo ou um hifen: «código postal» nao e nenhuma. So
-    algarismos precisam da palavra, porque podem ser um telefone.
+    So a forma: um telefone tambem a tem. Quem pergunta confirma que o artigo existe.
     """
     texto = texto.strip().strip(".,;:!?«»\"'").lower()
-    dita = _DITA.fullmatch(texto)
-    if dita is not None:
-        return re.search(r"[\d\-]", dita[1]) is not None
-    return _COM_FORMA.fullmatch(texto) is not None and _VALOR_OU_HORA.fullmatch(texto) is None
+    return bool(_DITA.fullmatch(texto) or (_SOZINHA_NA_MENSAGEM.fullmatch(texto) and re.search(r"[\d\-]", texto)))
 
 
 def _ler(conexao: Any, tenant: object, tecto_ms: int, sql: str, parametros: Sequence[Any] = ()) -> list[Any]:
@@ -129,11 +125,11 @@ def alternativas(conexao: Any, tenant: object, sku: str, *, tecto_ms: int) -> tu
 
 
 def por_referencia(conexao: Any, tenant: object, texto: str, *, tecto_ms: int) -> tuple[dict[str, Any], ...]:
-    """Os artigos publicados cuja referencia o texto diz, ou nada."""
+    """Os artigos publicados cuja referencia o texto diz, pela ordem em que a diz, ou nada."""
     ditas = referencias(texto)
     if not ditas:
         return ()
-    return tuple(_linha(linha) for linha in _ler(conexao, tenant, tecto_ms, SQL_POR_REFERENCIA, (list(ditas),)))
+    return tuple(_linha(linha) for linha in _ler(conexao, tenant, tecto_ms, SQL_POR_REFERENCIA, (list(ditas), list(ditas))))
 
 
 __all__ = ["MAXIMO_DE_AJUDAS", "alternativas", "categorias_da_loja", "por_referencia", "referencias", "so_uma_referencia"]

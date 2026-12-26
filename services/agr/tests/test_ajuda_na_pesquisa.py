@@ -13,11 +13,13 @@ from unittest import mock
 
 from kamba_agr import escolhas
 from kamba_agr.saida import PREFIXO_DA_CATEGORIA, TITULO_DA_CATEGORIA, titulo_do_botao
+from kamba_agr.tls.erros import VALIDATION_ERROR
 from kamba_agr.tls.especificacoes import Pedido, Resposta
 from kamba_agr.validador.render import MAXIMO_DO_TITULO_DE_LINHA
-from kamba_agr.verticais.vendedor import textos
+from kamba_agr.verticais.vendedor import ajuda, textos
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
 from kamba_core.catalogo.categorias import CATEGORIAS, NOMES, OUTRA
+from kamba_core.idx.ajuda import referencias
 from test_vendedor import _Conversa
 
 T = textos.TEXTOS_DA_AJUDA
@@ -51,6 +53,9 @@ class Loja(BackendDeEnsaio):
             return Resposta(data={**super().search_catalog(pedido).data, **(self.extra or {})})
         self._avaria("ajuda")
         nomes = {p.sku: p for p in self.catalogo}
+        if "referencia" in filtros:
+            tem = [s for s in referencias(pedido.args.query) if s in nomes]
+            return Resposta(data={"candidatos": tuple({"sku": s} for s in tem)})
         candidatos = tuple(
             {"sku": s, "nome": nomes[s].designacao, "preco_tipo": nomes[s].preco_tipo, "score": 1.0}
             for s in (self.alternativas if "alternativas_a" in filtros else ())
@@ -261,30 +266,106 @@ class TestSemStock(ComAjuda):
 
 
 class TestReferencia(ComAjuda):
-    def test_a_referencia_sozinha_pesquisa_sem_o_modelo(self) -> None:
-        """A pergunta diz que se pode escrever: nem a guarda nem o classificador a podem barrar."""
+    """So a referencia de um artigo **da loja** e uma pesquisa: a forma tem-na tambem um codigo de pagamento."""
+
+    def test_a_referencia_de_um_artigo_pesquisa_sem_o_modelo(self) -> None:
         for ligada in (True, False):
-            with self.subTest(ligada=ligada):
-                modelo: list[str] = []
-                conversa = self.conversa(
-                    ajuda_na_pesquisa=ligada, classificador=lambda texto, m=modelo: m.append(texto) or "outro"
-                )
-                conversa.turno("ref. cam-branca")
-                self.assertEqual(bool(conversa.backend.perguntas), ligada)
-                self.assertEqual(bool(modelo), not ligada)
+            for frase in ("ref. cam-branca", "cam-branca", "Referência: CAM-BRANCA", "a referência é cam-branca",
+                          "tem a referência cam-branca?"):
+                with self.subTest(ligada=ligada, frase=frase):
+                    modelo: list[str] = []
+                    conversa = self.conversa(
+                        ajuda_na_pesquisa=ligada, classificador=lambda texto, m=modelo: m.append(texto) or "outro"
+                    )
+                    final = conversa.turno(frase)
+                    self.assertEqual(final["intent"] == "produto", ligada)
+                    self.assertFalse(ligada and modelo)
+
+    def test_o_que_a_loja_nao_tem_segue_o_caminho_de_sempre(self) -> None:
+        for frase in ("AB12-CD34", "TRX123456789", "10h-12h", "5000akz", "www.loja24.com", "K7Q2M9XA", "923456789",
+                      "a referência do pagamento não chegou", "referência: 88-12"):
+            with self.subTest(frase=frase):
+                fins = []
+                for ligada in (True, False):
+                    final = self.conversa(ajuda_na_pesquisa=ligada, classificador=lambda _t: "outro").turno(frase)
+                    fins.append((final["intent"], self.texto))
+                self.assertEqual(*fins)
+
+    def test_quem_fala_de_pagar_nao_procura_um_artigo(self) -> None:
+        for frase in ("já paguei com a referência cam-branca", "a referência cam-branca é para pagar?"):
+            with self.subTest(frase=frase):
+                self.assertNotEqual(self.conversa().turno(frase)["intent"], "produto")
+
+    def test_uma_leitura_que_falha_nao_e_uma_referencia(self) -> None:
+        conversa = self.conversa(classificador=lambda _t: "outro")
+        conversa.backend.avarias = {"ajuda": [VALIDATION_ERROR]}
+        self.assertEqual(conversa.turno("cam-branca")["intent"], "outro")
 
     def test_a_guarda_nao_a_da_como_fora_de_ambito(self) -> None:
         guarda = mock.Mock(return_value="out_of_domain")
-        for frase, passa in (("ref. cam-branca", True), ("quem ganhou o jogo?", False)):
+        for frase, passa in (("ref. cam-branca", True), ("ref. zz-999", False), ("quem ganhou o jogo?", False)):
             with self.subTest(frase=frase):
                 conversa = self.conversa(classificador_de_guarda=guarda)
                 final = conversa.turno(frase)
                 self.assertEqual(final["guard"]["veredicto"] == "ok", passa)
 
-    def test_o_numero_de_um_pedido_continua_a_ser_o_pedido(self) -> None:
+
+class TestDepoisDaAjuda(ComAjuda):
+    """O que o cliente escreve a seguir a lista (achados da revisao)."""
+
+    PERGUNTA = "quanto custa a camisa azul?"
+
+    def test_esse_e_a_unica_alternativa_e_nunca_o_esgotado(self) -> None:
+        for frase, quantas in (("quero esse", 1), ("sim, quero", 1), ("quero 2", 2)):
+            with self.subTest(frase=frase):
+                conversa = self.conversa(alternativas=("cam-branca",))
+                conversa.turno(self.PERGUNTA)
+                linhas = conversa.turno(frase)["cart"]["linhas"]
+                self.assertEqual([(l["sku"], l["qty"]) for l in linhas], [("cam-branca", quantas)])
+
+    def test_com_varias_pergunta_qual(self) -> None:
+        conversa = self.conversa(alternativas=("cam-branca", "saia"))
+        conversa.turno(self.PERGUNTA)
+        final = conversa.turno("quero esse")
+        self.assertIsNone(final.get("cart"))
+        self.assertIn(textos.TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"], self.texto)
+        self.assertEqual(self.lista[:2], ["opt:cam-branca", "opt:saia"])
+
+    def test_um_numero_escolhe_a_categoria_e_nao_unidades_do_esgotado(self) -> None:
         conversa = self.conversa()
-        final = conversa.turno("K7Q2M9XA")
-        self.assertEqual((final["intent"], conversa.backend.perguntas), ("encomenda", []))
+        conversa.turno(self.PERGUNTA)
+        self.assertEqual(self.lista[1], "cat:mercearia")
+        final = conversa.turno("2")
+        self.assertIsNone(final.get("cart"))
+        self.assertEqual(conversa.backend.perguntas[-2][0], NOMES["mercearia"][0])
+
+    def test_uma_frase_sem_artigo_nao_leva_as_categorias(self) -> None:
+        conversa = self.conversa()
+        conversa.turno("quero esse")
+        self.assertNotIn("cat:moda", self.lista)
+
+    def test_um_nome_que_a_guarda_recusa_nao_cala_a_resposta(self) -> None:
+        com_preco = Produto("b-5000", "Blusa 5 000 Kz", "fixo", 500_000, 3)
+        conversa = self.conversa((*MODA, com_preco), alternativas=("b-5000", "cam-branca"))
+        conversa.turno(self.PERGUNTA)
+        self.assertEqual(self.lista, ["opt:cam-branca", COLEGA])
+
+    def test_havendo_mais_para_ver_o_ver_mais_fica(self) -> None:
+        from test_jornada_do_vendedor import MAIS, _BackendPaginado, _camisas
+
+        esgotadas = tuple(dataclasses.replace(c, stock=0) for c in _camisas(8))
+        conversa = _Conversa(
+            backend=_BackendPaginado(catalogo=esgotadas), jornada=True, tradutor=True, paginacao=True, ajuda_na_pesquisa=True
+        )
+        conversa.turno("quanto custa a camisa?")
+        self.assertTrue(any(l["id"].startswith(MAIS) for l in conversa.saida.listas[-1]))
+
+    def test_passado_o_prazo_sai_a_resposta_de_sempre(self) -> None:
+        with mock.patch.object(ajuda, "PRAZO_DA_AJUDA_S", -1.0):
+            conversa = self.conversa(alternativas=("cam-branca",))
+            conversa.turno(self.PERGUNTA)
+        self.assertNotIn("opt:cam-branca", self.lista)
+        self.assertIn("Camisa Azul", self.texto)
 
 
 class TestTextos(ComAjuda):

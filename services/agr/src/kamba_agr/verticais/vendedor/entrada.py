@@ -300,7 +300,7 @@ def guard_in(deps: Dependencias):
                     origem, motivo_da_falha = ORIGEM_SEM_DESTINO, None
                 if veredicto == "out_of_domain" and (
                     _fala_da_compra(deps, estado, texto)
-                    or escreveu_uma_referencia(deps, texto)
+                    or await escreveu_uma_referencia(deps, estado, texto)
                     or await escolheu_por_escrito(deps, estado, texto)
                 ):
                     # KAM-392: so o fora de ambito cede; injeccao, abuso e assunto sensivel
