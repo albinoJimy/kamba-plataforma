@@ -132,9 +132,10 @@ class TestStockPorPonto(EncomendasDoCom):
         self.assertEqual(self.total(), (5, 4))
         self.assertEqual(sum(r for _, r in self.niveis().values()), 4)
         self.cursor.execute(
-            "UPDATE platform.orders_mirror SET meio_pagamento = 'numerario_loja', estado = 'aguarda_pagamento', "
-            "  version = version + 1 WHERE id = %s",
-            (encomenda,))
+            "WITH o AS (UPDATE platform.orders_mirror SET meio_pagamento = 'numerario_loja', "
+            "  estado = 'aguarda_pagamento', version = version + 1 WHERE id = %s RETURNING tenant_id, id, version) "
+            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, causa, actor_kind, actor_id, version) "
+            "SELECT tenant_id, id, 'criada', 'aguarda_pagamento', 'ensaio', 'sistema', 'ensaio', version FROM o", (encomenda,))
         [lida] = self.do_dono("preparations", {})["encomendas"]
         self.assertEqual({s["ponto"]: s["qty"] for s in lida["saiDe"]}, {n: r for n, (_, r) in self.niveis().items()})
 
