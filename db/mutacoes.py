@@ -510,6 +510,8 @@ REV_CONSUMO_DE_STOCK = _revisao_por_glob("*_stock_consumir_reservas.py")
 
 #: KAM-390: o stock escrito pelo dono e a importacao. Pelo nome, como as de cima.
 REV_STOCK_DO_DONO = _revisao_por_glob("*_stock_do_dono_e_importacao.py")
+#: KAM-385: o codigo de barras. Pelo nome, como as de cima.
+REV_CODIGO_DE_BARRAS = _revisao_por_glob("*_codigo_de_barras.py")
 AUDITORIA = "db/auditoria.py"
 #: KAM-009: a revisao do consumo de limites e a suite que a prova.
 REV7 = "db/migrations/versions/0007_ten_uso_e_limites.py"
@@ -7733,6 +7735,15 @@ MUTACOES = [
      "pass  # sem RLS",
      "tests_produtos"),
     # O `test_a_outra_loja_nao_a_le_nem_a_avanca` tem de morder.
+    # KAM-385, em `tests/test_codigo_de_barras_schema.py`: `test_e_unico_por_loja_tambem_com_o_zero_a_frente`,
+    # `test_um_arquivado_ou_apagado_larga_o_codigo`, `test_recusa_o_que_nao_e_um_codigo` e o do `downgrade`.
+    ("codigo: dois produtos com o mesmo", REV_CODIGO_DE_BARRAS,
+     "CREATE UNIQUE INDEX offer_terms_codigo_barras_uq", "CREATE INDEX offer_terms_codigo_barras_uq", "tests"),
+    ("codigo: o arquivado nao o larga", REV_CODIGO_DE_BARRAS,
+     " AND deleted_at IS NULL AND estado <> 'arquivado'", " AND deleted_at IS NULL", "tests"),
+    ("codigo: o algarismo de controlo nao conta", REV_CODIGO_DE_BARRAS,
+     "THEN ({soma}) % 10 = 0", "THEN ({soma}) % 10 >= 0", "tests"),
+    ("codigo: a descida apaga os codigos", REV_CODIGO_DE_BARRAS, "    if linhas:\n", "    if False:\n", "tests"),
     # ------------------------------------------- KAM-053, o ledger de pagamentos
     #
     # Nove, e cada uma ataca **uma** barreira do ticket. A ordem e a do que custa
@@ -8994,6 +9005,15 @@ MUTACOES = [
      "     AND v.publicado\n     AND {_ACTIVA}\n   GROUP BY", PRODUTOS),
     ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
      "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
+    # KAM-385, em `tests_produtos/test_ajuda.py`: `test_um_artigo_pausado_nao_se_encontra_pelo_codigo`,
+    # `test_a_igual_ganha_a_que_so_difere_nos_hifenes` e `test_o_codigo_de_doze_e_o_de_treze_com_o_zero_sao_o_mesmo`.
+    ("codigo: mostra um artigo pausado", IDX_AJUDA,
+     "     WHERE v.tenant_id = {_DO_TENANT} AND v.publicado AND {_ACTIVA}\n  ), n AS",
+     "     WHERE v.tenant_id = {_DO_TENANT} AND {_ACTIVA}\n  ), n AS", PRODUTOS),
+    ("codigo: a referencia igual nao ganha a parecida", IDX_AJUDA, "   WHERE grau = melhor\n", "   WHERE true\n", PRODUTOS),
+    ("codigo: o de doze nao e o de treze com o zero", IDX_AJUDA,
+     "        ON lower(v.sku) = d.dita OR lpad(o.codigo_barras, 14, '0') = d.codigo\n",
+     "        ON lower(v.sku) = d.dita OR o.codigo_barras = d.codigo\n", PRODUTOS),
     ("ajuda: uma loja suspensa continua a oferecer", IDX_AJUDA,
      " AND t.estado = 'ativo')", ")", PRODUTOS),
     ("ajuda: material de construcao deixa de ser uma categoria", "libs/py-core/src/kamba_core/idx/filtros.py",
@@ -11026,6 +11046,11 @@ export const MOVER_MORADAS =""",
      "    return novos <= _NAO_HA\n", "    return True\n", AGR_UNIT),
     ("ajuda: a guarda barra a referencia que a pergunta pede", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
      "                    or await escreveu_uma_referencia(deps, estado, texto)\n", "", AGR_UNIT),
+    # KAM-385: `test_um_codigo_que_a_loja_nao_tem_nao_compra_o_artigo_de_antes` e `test_com_uma_quantidade_e_uma_compra_dessa_quantidade`.
+    ("codigo: um codigo desconhecido compra o artigo de antes", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
+     "    return bool(codigos_de_barras(texto)) or any(", "    return any(", AGR_UNIT),
+    ("codigo: o primeiro algarismo le-se como quantidade", "services/agr/src/kamba_agr/verticais/vendedor/quantidade.py",
+     "_normalizar(juntar_codigos(texto))", "_normalizar(texto)", AGR_UNIT),
     # E, por esta ordem: `test_quem_fala_de_pagar_nao_procura_um_artigo`,
     # `test_um_numero_escolhe_a_categoria_e_nao_unidades_do_esgotado` e
     # `test_um_nome_que_a_guarda_recusa_nao_cala_a_resposta`.

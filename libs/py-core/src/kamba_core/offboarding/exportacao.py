@@ -114,10 +114,11 @@ from .contrato import (
 #: 1.10.0 (KAM-388): a ficha do produto nas `ofertas`.
 #: 1.11.0 (KAM-399): a coleccao `pedidos_de_cancelamento`.
 #: 1.12.0 (KAM-408): a coleccao `entregas`.
+#: 1.13.0 (KAM-385): o codigo de barras nas `ofertas`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.12.0"
+VERSAO_DO_MANIFESTO: Final = "1.13.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -193,7 +194,7 @@ COLECCOES: Final[Mapping[str, str]] = {
     "ofertas": """
       SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
              stock_modo, stock_verificado_at, estado, criado_at, atualizado_at,
-             deleted_at, descricao, caracteristicas, garantia
+             deleted_at, descricao, caracteristicas, garantia, codigo_barras
         FROM platform.offer_terms
        WHERE tenant_id = %s::uuid
        ORDER BY sku

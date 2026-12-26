@@ -63,6 +63,8 @@ items:
               env:
                 - name: "COM_CANCELAMENTO"
                   value: "1"
+                - name: "COM_CODIGO_DE_BARRAS"
+                  value: "1"
                 - name: "COM_FICHA_DO_PRODUTO"
                   value: "1"
                 - name: "COM_PAINEL_DO_DIA"

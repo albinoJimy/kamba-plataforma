@@ -13,7 +13,7 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     ajuda_na_pesquisa, aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, cancelar,
-    cancelar_encomenda, carrinho, carrinho_guardado, consulta, conversa,
+    cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -79,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     q = comandos.add_parser("ajuda-na-pesquisa", help="o que o cliente recebe quando a pesquisa falha em staging, no no: medicao, nao gate (KAM-387)")
     jornada.argumentos(q)
+    b = comandos.add_parser("codigo-do-artigo", help="o codigo de barras e a referencia em staging, no no: medicao, nao gate (KAM-385)")
+    jornada.argumentos(b)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
@@ -182,6 +184,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return filtros.comando(raiz, opcoes)
         if opcoes.comando == "ajuda-na-pesquisa":
             return ajuda_na_pesquisa.comando(raiz, opcoes)
+        if opcoes.comando == "codigo-do-artigo":
+            return codigo_do_artigo.comando(raiz, opcoes)
         if opcoes.comando == "dias-marcados":
             return dias_marcados.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":

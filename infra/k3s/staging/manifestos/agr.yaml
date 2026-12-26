@@ -79,6 +79,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
                   value: "ligada"
+                - name: "KAMBA_CODIGO_DO_ARTIGO"
+                  value: "ligada"
                 - name: "KAMBA_COMPROVATIVO_DA_VENDA"
                   value: "ligada"
                 - name: "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
