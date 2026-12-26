@@ -68,6 +68,7 @@ import {
   SQL_DESFAZER_RERESERVA,
   SQL_FECHAR_RERESERVA,
   SQL_MARCAR_EXCEPCAO,
+  SQL_TRANCAR_ENCOMENDA,
 } from "./consultas.ts";
 import {
   EMISSOES,
@@ -190,6 +191,8 @@ export async function linhasARefazer(
  * encomenda era prometer stock a uma encomenda que vai ser resolvida à mão.
  */
 async function reReservar(e: Encomendas, orderId: string): Promise<boolean> {
+  // A encomenda primeiro, como o cancelamento e a expiração: reservar também a prende.
+  await e.repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
   let linhas = await linhasARefazer(e, orderId);
   if (linhas.length === 0) return true;
   await e.emitir.query(SQL_ABRIR_RERESERVA);
