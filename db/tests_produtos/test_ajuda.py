@@ -208,6 +208,11 @@ class TestAjuda(ComFicha):
         self.assertEqual([c["sku"] for c in dados["candidatos"]], ["cam-003", "cam-001"])
         self.assertTrue(dados["so_parecidos"])
 
+    def test_o_codigo_vem_antes_das_referencias(self) -> None:
+        self.moda()
+        self.codigo("cam-003", self.CODIGO)
+        self.assertEqual(self.com_codigo(f"cam-001 cam-002 cam-004 {self.CODIGO}")[0], "cam-003")
+
     def test_um_artigo_pausado_nao_se_encontra_pelo_codigo(self) -> None:
         self.moda()
         self.codigo("cam-003", self.CODIGO)
