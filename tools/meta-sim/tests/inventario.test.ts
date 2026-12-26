@@ -272,7 +272,8 @@ describe("o inventario deste repositorio", () => {
     // medidos com `varrer` depois da ultima edicao.
     // **221 em 58** com o KAM-406: o contacto da loja no aviso de pronta.
     // **246 em 62** com o KAM-483: o numero que o dono da para SMS, nos ensaios e na medicao. Inventados.
-    assert.equal(totalDeclarado(), 246);
+    // **296 em 62** com o KAM-450: UUID que se parecem com um telefone, e telefones ao lado deles. Inventados.
+    assert.equal(totalDeclarado(), 296);
     assert.equal(INVENTARIO.length, 62);
   });
 
