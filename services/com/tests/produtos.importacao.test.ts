@@ -640,6 +640,14 @@ test("KAM-385: com a bandeira desligada o codigo nao se grava, e a resposta traz
   assert.equal(m.base.auditorias.length, 0);
 });
 
+test("KAM-385: um ficheiro aceite ja nao grava o codigo se a bandeira se desligou entretanto", async () => {
+  const m = montar([oferta("A-1")]);
+  Object.assign(m.deps, { codigoDeBarras: false });
+  await carregar(m, pedido(`sku;codigo_barras;stock\nA-1;${EAN};4\n`));
+  await acabada(m);
+  assert.deepEqual([m.base.ofertas.get("A-1")!["codigo_barras"], String(m.base.ofertas.get("A-1")!["stock_quantidade"])], [undefined, "4"]);
+});
+
 test("KAM-385: a vista que o Vendedor cita nao traz o codigo", async () => {
   const m = montar([oferta("A-1", { codigo_barras: EAN })]);
   const r = await comRegisto(m.deps, CTX, (reg) => getOfferView(reg, "A-1", new Date("2026-12-22T12:00:00Z")));
