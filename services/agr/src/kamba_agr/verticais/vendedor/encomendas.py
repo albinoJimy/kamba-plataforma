@@ -152,6 +152,47 @@ async def ultima_com_comprovativo(
     return next((e for e in lidas if e.estado in ESTADOS_COM_COMPROVATIVO), None)
 
 
+#: Os estados que ja fecharam, para a nota da passagem (KAM-509): a lista do cliente nao os mostra.
+_ROTULO_DO_FECHADO: Final = {
+    "expirada": "Expirado",
+    "entregue": "Entregue",
+    "reembolsada": "Reembolsado",
+    "cancelada": "Cancelado",
+}
+#: Quantos pedidos a nota diz. *Proposta*.
+PEDIDOS_NA_NOTA: Final = 3
+
+
+async def pedidos_para_o_colega(deps: Dependencias, estado: Mapping[str, Any]) -> tuple[str, ...]:
+    """O numero e o ponto de cada pedido por concluir, ou do ultimo se nao ha nenhum (KAM-509).
+
+    Le-se no COM, e nao no estado da conversa, que nao sabe do que a loja fez entretanto. Uma falha
+    nunca trava a passagem: a nota diz que nao se leu.
+    """
+    if deps.encomendas_abertas is None:
+        return ()
+    try:
+        lidas = await asyncio.to_thread(
+            deps.encomendas_abertas.ler,
+            tenant_id=str(estado["tenant_id"]),
+            contact_id=str(estado["contact_id"]),
+            turn_id=str(estado["turn_id"]),
+            com_concluidas=True,
+        )
+    except Exception:  # noqa: BLE001 — com o COM em baixo, a conversa passa na mesma
+        return ("O assistente não conseguiu ver os pedidos deste cliente. Veja-os no painel.",)
+    por_concluir = [e for e in lidas if e.estado in ROTULO_DO_ESTADO]
+    linhas = [f"Pedido {e.numero_publico}: {rotulo_da_encomenda(e).lower()}." for e in por_concluir[:PEDIDOS_NA_NOTA]]
+    if len(por_concluir) > PEDIDOS_NA_NOTA:
+        linhas.append("Tem mais pedidos por concluir. Veja-os no painel.")
+    if por_concluir:
+        return tuple(linhas)
+    fechada = next((e for e in lidas if e.estado in _ROTULO_DO_FECHADO), None)
+    if fechada is None:
+        return () if lidas else ("Ainda não tem pedidos nesta loja.",)
+    return (f"Último pedido, {fechada.numero_publico}: {_ROTULO_DO_FECHADO[fechada.estado].lower()}.",)
+
+
 def prazo_terminado(encomenda: EncomendaAberta) -> bool:
     """Por pagar, com o prazo da cobranca ja passado: ja nao ha pagamento a oferecer (KAM-471)."""
     return encomenda.estado == POR_PAGAR and encomenda.cobranca_vencida
@@ -296,6 +337,20 @@ def _facts(deps: Dependencias, encomendas: Sequence[EncomendaAberta]) -> tuple[F
     return tuple(facts)
 
 
+def _parte_recebida(encomenda: EncomendaAberta, *, pagou: bool, terminado: bool) -> dict[str, Any]:
+    """KAM-510: o que a loja ja recebeu, diga o pagamento o que disser do resto.
+
+    `rotulo_do_resto` e o do que falta: a quem ja disse que o pagou nao se diz que falta, e com o prazo
+    passado ja nao se paga, e fica so o recebido.
+    """
+    pagamento = encomenda.pagamento
+    if pagamento is None or pagamento.recebido_minor <= 0:
+        return {"com_parte": False}
+    por_confirmar = pagou or pagamento.situacao == EM_VERIFICACAO
+    resto = None if terminado else "Valor por confirmar" if por_confirmar else "Valor em falta"
+    return {"com_parte": True, "rotulo_do_resto": resto}
+
+
 async def uma(
     deps: Dependencias, estado: Mapping[str, Any], encomenda: EncomendaAberta, *, pagou: bool = False
 ) -> dict[str, Any]:
@@ -323,7 +378,7 @@ async def uma(
         "muda_de_meio": outro_meio,
         # KAM-403. So com a flag: sem ela a leitura do COM nao traz o pagamento.
         "situacao": pagamento.situacao if pagamento is not None else None,
-        "com_parte": por_concluir and pagamento.recebido_minor > 0,
+        **_parte_recebida(encomenda, pagou=pagou, terminado=terminado),
         "botoes": botoes(pagamento, encomenda.numero_publico, outro_meio=outro_meio)
         if por_concluir
         else (),

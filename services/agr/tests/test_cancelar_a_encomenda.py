@@ -126,7 +126,7 @@ class TestUma(Cancelar):
         self.assertEqual(self.ultima, (TEXTOS["mantida"].format(pedido=A), ()))
         self.assertEqual((self.com.canceladas, self.com.registadas[0]["estado"]), ([], "aguarda_pagamento"))
         self.conversa.turno(botao="falar_com_humano")
-        self.assertNotIn(A, self.hnd.recebido[-1]["resumo"])
+        self.assertNotIn("cancelar", self.hnd.recebido[-1]["resumo"])
 
     def test_dois_toques_no_sim_dao_um_cancelamento(self) -> None:
         self.com.registar(A)

@@ -15,11 +15,14 @@ from langgraph.types import interrupt
 from ...concierge.maquina import MOTIVOS
 from ...concierge.portas import ConciergeSemServicoError
 from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
+from ...nota_do_colega import frase_do_motivo
 from .apoio import Dependencias, MOTIVO_PEDIDO, _resposta_estatica
 from .arestas import VERSAO_DO_GRAFO
 from .cancelamento import para_o_colega
+from .encomendas import pedidos_para_o_colega
 from .envio import com_apresentacao
 from .leitura import _texto_a_tratar
+from .linhas import carrinho_vivo
 from .textos import MSG_ALTERNATIVAS, MSG_DEGRADADO, MSG_HUMANO_A_CAMINHO
 
 
@@ -45,6 +48,7 @@ def handoff_prepare(deps: Dependencias):
         motivo = str(estado.get("handoff_motivo") or MOTIVO_PEDIDO)
         if deps.hnd is None:
             return _degradado(estado, hid)
+        nota = await _nota(deps, estado)
         try:
             referencia = deps.hnd.abrir(
                 handoff_id=hid,
@@ -52,7 +56,7 @@ def handoff_prepare(deps: Dependencias):
                 contact_id=estado["contact_id"],
                 conversation_id=estado["conversation_id"],
                 motivo=motivo,
-                resumo=_resumo(estado, deps.relogio()),
+                resumo=nota,
                 # O texto que o HND envia, com a apresentacao do criterio 8 se for
                 # a primeira mensagem: so o AGR sabe se e (KAM-333).
                 mensagem=com_apresentacao(deps, estado, MSG_HUMANO_A_CAMINHO),
@@ -115,31 +119,31 @@ def _degradado(
     return resposta
 
 
-def _resumo(estado: Mapping[str, Any], agora: float) -> str:
-    """O resumo que vai ao humano (§11, `summarise(state)`).
+async def _nota(deps: Dependencias, estado: Mapping[str, Any]) -> str:
+    """A nota que o colega le ao abrir a conversa (§11, `summarise(state)`), em frases (KAM-509).
 
     **Sem o texto do cliente.** O que o colega precisa de saber e porque foi
-    chamado e em que ponto estava a conversa; o conteudo esta no Chatwoot, que e
+    chamado e em que ponto estao os pedidos; o conteudo esta no Chatwoot, que e
     onde ele o vai ler. Copiar a mensagem para aqui era passar texto do cliente
     por um campo que o §6.4 nao cobre.
     """
-    partes = [f"motivo={estado.get('handoff_motivo') or MOTIVO_PEDIDO}"]
-    if estado.get("intent"):
-        partes.append(f"intencao={estado['intent']}")
-    if estado.get("stage"):
-        partes.append(f"estagio={estado['stage']}")
-    if estado.get("avisos"):
-        partes.append("avisos=" + ",".join(estado["avisos"]))
-    # KAM-220: o contexto do «aceito» — a referencia `ORC-…` (letras, sem o
-    # valor) e o estado do pedido, para o dono saber que proposta se aceitou.
+    motivo = str(estado.get("handoff_motivo") or MOTIVO_PEDIDO)
+    if estado.get("persona") == "dono" and motivo == MOTIVO_PEDIDO:
+        return "O dono da loja pediu, no assistente, para falar com uma pessoa."
+    linhas = [frase_do_motivo(motivo)]
+    # KAM-220: a referencia `ORC-…` do «aceito», para o dono saber que proposta se aceitou.
     orcamento = estado.get("orcamento")
     if isinstance(orcamento, Mapping) and orcamento.get("referencia"):
-        partes.append(f"orcamento={orcamento['referencia']}")
+        linhas.append(f"Orçamento: {orcamento['referencia']}.")
     # KAM-460: a referencia do pedido que o cliente quis cancelar, e que continua registado.
-    cancelar = para_o_colega(estado, agora)
+    cancelar = para_o_colega(estado, deps.relogio())
     if cancelar is not None:
-        partes.append(cancelar)
-    return "; ".join(partes)
+        linhas.append(cancelar)
+    if estado.get("persona", "cliente") == "cliente" and estado.get("vertical") == "vendedor":
+        linhas.extend(await pedidos_para_o_colega(deps, estado))
+        if carrinho_vivo(deps, estado) is not None:
+            linhas.append("Tem artigos no carrinho, ainda por pedir.")
+    return "\n".join(linhas)
 
 
 def handoff_wait(deps: Dependencias):

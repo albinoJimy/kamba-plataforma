@@ -336,7 +336,7 @@ CAMPOS_DO_TURNO: Final = {
     # esquecia-os. Sao do turno tanto quanto os `facts`: um turno que chegue por
     # nota de voz e saia por `ask_repeat` nao classifica nada, e sem o reinicio
     # o estado continuava a dizer `intent="comprar"` do turno anterior — que e
-    # exactamente o que o `_resumo` do *handoff* escreve ao colega. Apanhado
+    # exactamente o que a nota do *handoff* escrevia ao colega (ate ao KAM-509). Apanhado
     # pela revisao adversarial (achado 15 da `ANALISE-34`).
     "guard": None,
     "intent": None,
