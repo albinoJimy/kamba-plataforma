@@ -27,6 +27,7 @@ from .apoio import (
     _invocar,
     _oferta_crua,
     _opcao_do_turno,
+    com_codigos,
 )
 from .arestas import (
     ARTIGO_EM_FALTA,
@@ -240,7 +241,8 @@ def cart_build(deps: Dependencias):
             return await _carrinho_de(
                 deps, estado, anterior, int(n), do_mostrado=True, total=True
             )
-        texto = _texto_a_tratar(estado)
+        escrito = _texto_a_tratar(estado)
+        texto = com_codigos(deps, escrito)
         perguntado = _pergunta_da_quantidade(deps, estado)
         if perguntado is not None and _so_fala_do_artigo(texto, perguntado["nome"]):
             # A resposta ao «quantas unidades?». **Nao se pesquisa**: «200» encontrava o
@@ -257,7 +259,7 @@ def cart_build(deps: Dependencias):
                 return _perguntar_a_quantidade(deps, estado, artigo, leitura)
             return await _carrinho_de(deps, estado, artigo, leitura.valor, do_mostrado=True)
         pesquisa = await _com_retry(
-            lambda: _invocar(deps, estado, "search_catalog", {"query": _query_de(texto)})
+            lambda: _invocar(deps, estado, "search_catalog", {"query": _query_de(escrito)})
         )
         if not pesquisa.ok:
             return {"avisos": _avisos_com(estado, _aviso_do_erro(pesquisa))}
@@ -351,7 +353,7 @@ def _com_a_queda(
     # Lembra-se, para o «quero esse» de daqui a pouco nao comprar o anterior.
     escolhida = next(iter(delta.get("ofertas") or ()), None)
     if escolhida is None:
-        if nomeia_artigo(_texto_a_tratar(estado)):
+        if nomeia_artigo(com_codigos(deps, _texto_a_tratar(estado))):
             novo["ultima_oferta"] = None
         return novo
     anterior = _ultima_oferta_valida(deps, estado)

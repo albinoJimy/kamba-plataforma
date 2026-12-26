@@ -36,6 +36,7 @@ import {
   varrer,
   INTERVALO_DO_VARRIMENTO_MS,
   PROVISORIA_MS,
+  SQL_LIVRES_POR_PONTO,
   SQL_RESERVAR,
   TTL_EXPRESS_MS,
   TTL_MAXIMO_MS,
@@ -392,6 +393,22 @@ test("KAM-045: o SQL_RESERVAR leva o predicado aritmético no texto", () => {
     /FOR UPDATE/,
     "e não leva FOR UPDATE: sob READ COMMITTED o próprio UPDATE serializa, " +
       "medido no test_concorrencia do KAM-044",
+  );
+});
+
+test("KAM-501: as ofertas reservam-se pela ordem dos bytes do SKU, venham as linhas como vierem", async () => {
+  const { r, vistas } = ofertaQueHonraOPredicado(8);
+  const skus = ["abacate", "\u{1F34E}", "Zebra", "\uFF21gua"];
+  const reservada = await reserveStock(r, {
+    orderId: ENCOMENDA,
+    ttlMs: TTL_OMISSAO_MS,
+    linhas: skus.map((sku, lineNo) => ({ lineNo, sku, qty: 1 })),
+  });
+  assert.equal(reservada.tipo, "ok");
+  // Escrita à mão, e é a do `COLLATE "C"`: a maçã tem quatro bytes, e o `<` do JavaScript punha-a antes do `A` largo.
+  assert.deepEqual(
+    vistas.filter((v) => v.sql === SQL_RESERVAR).map((v) => v.valores[0]),
+    ["Zebra", "abacate", "\uFF21gua", "\u{1F34E}"],
   );
 });
 
@@ -917,3 +934,38 @@ test("KAM-045: sem quantidade declarada a autoridade deixa passar", async () => 
     true,
   );
 });
+
+// ------------------------------------------------------------- KAM-391: de que ponto sai
+
+for (const [caso, livres, qty, esperado] of [
+  ["por repartir, sem ponto", [], 3, [[undefined, undefined, 3]]],
+  ["um só ponto com tudo, o que tem mais", [["B", 7], ["A", 5]], 5, [["B", 0, 5]]],
+  ["nenhum tem tudo: sai de dois", [["B", 7], ["A", 5]], 9, [["B", 0, 7], ["A", 1, 2]]],
+  ["só o ponto do levantamento serve", [["B", 7, false], ["A", 5]], 5, [["A", 0, 5]]],
+  ["o do levantamento não chega", [["B", 7, false], ["A", 5]], 6, null],
+  ["o do levantamento está vazio", [["B", 7, false], ["A", 0]], 1, null],
+] as readonly [string, readonly [string, number, boolean?][], number, unknown][]) {
+  test(`KAM-391: a reserva, ${caso}`, async () => {
+    const { r } = ofertaQueHonraOPredicado(100);
+    const inseridas: unknown[] = [];
+    const repo = {
+      ...r.repo,
+      async noTenant(sql: string, valores: readonly unknown[] = []) {
+        if (sql !== SQL_LIVRES_POR_PONTO) return r.repo.noTenant(sql, valores);
+        assert.deepEqual(valores, ["A1", ENCOMENDA]);
+        return livres.map(([ponto_id, n, serve = true]) => ({ ponto_id, livres: String(n), serve }));
+      },
+      async inserirNoTenant(i: { readonly valores: Readonly<Record<string, unknown>> }) {
+        inseridas.push([i.valores["ponto_id"], i.valores["parte"], i.valores["qty"]]);
+        return r.repo.inserirNoTenant(i);
+      },
+    };
+    const feito = await reserveStock({ ...r, repo }, {
+      orderId: ENCOMENDA,
+      linhas: [{ lineNo: 0, sku: "A1", qty }],
+      ttlMs: TTL_OMISSAO_MS,
+    });
+    if (esperado === null) assert.deepEqual([feito, inseridas], [{ tipo: "erro", erro: "OUT_OF_STOCK" }, []]);
+    else assert.deepEqual(inseridas, esperado);
+  });
+}

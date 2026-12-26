@@ -45,6 +45,7 @@ ate a purga, igual a que o ZIP ja leva.
   catalogo sem produtos. **O que a plataforma guarda do catalogo sai sempre**
   (KAM-218): as `ofertas` (a `offer_terms`, termos comerciais por SKU), as
   `zonas_de_entrega` (KAM-396), os `pontos_de_levantamento` (KAM-397),
+  os `pontos_de_stock` e o `stock_por_ponto` (KAM-391),
   as `devolucoes` e as `entradas_do_banco` (KAM-404), as `preparacoes` e os
   `artigos_em_falta` (KAM-406), os `pedidos_de_cancelamento` (KAM-399),
   as `entregas` (KAM-408) e os `aceites` (a prova de aceite do KAM-090).
@@ -114,10 +115,12 @@ from .contrato import (
 #: 1.10.0 (KAM-388): a ficha do produto nas `ofertas`.
 #: 1.11.0 (KAM-399): a coleccao `pedidos_de_cancelamento`.
 #: 1.12.0 (KAM-408): a coleccao `entregas`.
+#: 1.13.0 (KAM-391): as coleccoes `pontos_de_stock` e `stock_por_ponto`.
+#: 1.14.0 (KAM-385): o codigo de barras nas `ofertas`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.12.0"
+VERSAO_DO_MANIFESTO: Final = "1.14.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -193,7 +196,7 @@ COLECCOES: Final[Mapping[str, str]] = {
     "ofertas": """
       SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
              stock_modo, stock_verificado_at, estado, criado_at, atualizado_at,
-             deleted_at, descricao, caracteristicas, garantia
+             deleted_at, descricao, caracteristicas, garantia, codigo_barras
         FROM platform.offer_terms
        WHERE tenant_id = %s::uuid
        ORDER BY sku
@@ -214,6 +217,19 @@ COLECCOES: Final[Mapping[str, str]] = {
         FROM platform.pickup_points
        WHERE tenant_id = %s::uuid
        ORDER BY criado_at, id
+    """,
+    # KAM-391: os sitios onde a loja tem stock, e quanto ha de cada artigo em cada um.
+    "pontos_de_stock": """
+      SELECT s.nome, p.nome AS ponto_de_levantamento, s.activo, s.criado_at, s.atualizado_at
+        FROM (SELECT * FROM platform.stock_points WHERE tenant_id = %s::uuid) s
+        LEFT JOIN platform.pickup_points p ON p.tenant_id = s.tenant_id AND p.id = s.levantamento_ponto_id
+       ORDER BY s.criado_at, s.id
+    """,
+    "stock_por_ponto": """
+      SELECT n.sku, s.nome AS ponto, n.quantidade, n.reservada, n.atualizado_at
+        FROM (SELECT * FROM platform.stock_levels WHERE tenant_id = %s::uuid) n
+        JOIN platform.stock_points s ON s.tenant_id = n.tenant_id AND s.id = n.ponto_id
+       ORDER BY n.sku, s.nome, n.ponto_id
     """,
     # KAM-404: o que a loja decidiu devolver, com as tentativas que falharam, e o extracto
     # do banco que ela carregou.

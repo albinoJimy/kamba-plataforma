@@ -8,7 +8,7 @@ da leitura viva da tool `get_price_stock`; daqui so sai o que mostrar.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any, Final
 
 from kamba_core.catalogo.categorias import OUTRA, categoria_de_produto
@@ -72,6 +72,31 @@ SQL_POR_REFERENCIA: Final = f"""
    LIMIT {MAXIMO_DE_AJUDAS}
 """
 
+#: O mesmo, e tambem pelo codigo de barras e pela referencia sem os hifenes (KAM-385). De cada coisa
+#: escrita fica so o que casa melhor: com «a-1» e «a1» na loja, «a-1» mostra a primeira. O codigo
+#: compara-se em catorze algarismos, que e a forma do indice unico da `0149`. Le-se da `offer_terms`,
+#: com a RLS de quem le, porque a vista e o que se pode citar ao cliente, e o codigo nao se cita.
+SQL_POR_CODIGO: Final = f"""
+  WITH m AS (
+    SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em, v.stock_nivel, d.ordem,
+           CASE WHEN lower(v.sku) = d.dita THEN 0
+                WHEN lpad(o.codigo_barras, 14, '0') = d.codigo THEN 1 ELSE 2 END AS grau
+      FROM platform.v_oferta_viva v
+      JOIN platform.offer_terms o ON o.tenant_id = v.tenant_id AND o.sku = v.sku
+      JOIN unnest(%s::text[], %s::text[], %s::text[]) WITH ORDINALITY AS d(dita, junta, codigo, ordem)
+        ON lower(v.sku) = d.dita OR lpad(o.codigo_barras, 14, '0') = d.codigo
+           OR replace(lower(v.sku), '-', '') = d.junta
+           OR ltrim(replace(v.sku, '-', ''), '0') = ltrim(d.codigo, '0')
+     WHERE v.tenant_id = {_DO_TENANT} AND v.publicado AND {_ACTIVA}
+  ), n AS (SELECT m.*, min(grau) OVER (PARTITION BY ordem) AS melhor FROM m)
+  SELECT n.sku, n.product_ref, n.nome, n.preco_minor, n.preco_tipo, n.lido_em, 1::real AS o_score, n.stock_nivel
+    FROM n
+   WHERE grau = melhor
+   GROUP BY 1, 2, 3, 4, 5, 6, 8
+   ORDER BY min(ordem), n.sku
+   LIMIT {MAXIMO_DE_AJUDAS}
+"""
+
 #: Com letras e um algarismo: «cam-001», «nk270az». Sem algarismo pode ser uma palavra («t-shirt»), e
 #: mostrar so o artigo com essa referencia escondia os outros.
 _COM_FORMA: Final = re.compile(r"(?=[^a-z]*[a-z])(?=\D*\d)[a-z0-9][a-z0-9\-_./]{2,62}[a-z0-9]", re.ASCII)
@@ -92,6 +117,74 @@ def referencias(texto: str) -> tuple[str, ...]:
         ditas.append(texto.strip().strip(".,;:!?«»\"'"))
     ditas += [p for p in (q.strip(".,;:!?()«»\"'") for q in texto.split()) if _COM_FORMA.fullmatch(p)]
     return tuple(dict.fromkeys(ditas))[:_MAXIMO_DE_REFERENCIAS]
+
+
+#: Algarismos seguidos, com um separador pelo meio, como vem por baixo das barras. Um «+» antes e um
+#: telefone, e uma letra um IBAN; o «x» de «2x4006381333931» e da quantidade.
+_ALGARISMOS: Final = re.compile(r"(?:(?<![\w+])|(?<=\dx))\d+(?:[ \u00a0.\-]{1,2}\d+)*", re.ASCII | re.IGNORECASE)
+#: Os comprimentos de um codigo de barras (GTIN), os mesmos do `CHECK` da `0149`.
+_COMPRIMENTOS: Final = (8, 12, 13, 14)
+#: Um telefone de Angola com o indicativo tem doze algarismos, e um em cada dez acerta no controlo.
+_TELEFONE: Final = re.compile(r"0{0,2}2449\d{8}", re.ASCII)
+#: O que fica no lugar de um codigo de barras, com os algarismos em letras. Ver o `marcar_codigos`.
+CODIGO_MARCADO: Final = "gtin"
+_EM_LETRAS: Final = str.maketrans("0123456789", "abcdefghij")
+
+
+def _e_codigo(algarismos: str) -> bool:
+    """Se tem a forma de um: da direita para a esquerda, os pesos do controlo sao 1 e 3."""
+    return (
+        len(algarismos) in _COMPRIMENTOS
+        and algarismos.strip("0") != ""
+        and not _TELEFONE.fullmatch(algarismos)
+        and sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(reversed(algarismos))) % 10 == 0
+    )
+
+
+def _codigos(texto: str, *, tambem_errados: bool = False) -> Iterator[tuple[int, int, str]]:
+    """`(inicio, fim, algarismos)` de cada um, pela ordem do texto.
+
+    Um grupo com os algarismos todos e o codigo, e o do lado e uma quantidade: «24 036000291452».
+    Repartido, so conta se os grupos o derem inteiro, tirando uma quantidade numa das pontas: juntar
+    quaisquer grupos achava codigos em datas, em valores e num IBAN. Com `tambem_errados`, um numero de
+    doze ou mais algarismos conta com o controlo errado: foi mal copiado, e nao e uma quantidade.
+    """
+    for sequencia in _ALGARISMOS.finditer(texto):
+        grupos = [(sequencia.start() + g.start(), sequencia.start() + g.end(), g[0]) for g in re.finditer(r"\d+", sequencia[0])]
+        if any(len(g) >= _COMPRIMENTOS[0] for _i, _f, g in grupos):
+            yield from (
+                g for g in grupos
+                if _e_codigo(g[2]) or (tambem_errados and len(g[2]) >= 12 and not _TELEFONE.fullmatch(g[2]))
+            )
+            continue
+        for parte in (grupos, grupos[1:], grupos[:-1]):
+            junto = "".join(g for _i, _f, g in parte)
+            if _e_codigo(junto) and (len(junto) > _COMPRIMENTOS[0] or [len(g) for _i, _f, g in parte] == [4, 4]):
+                yield parte[0][0], parte[-1][1], junto
+                break
+
+
+def codigos_de_barras(texto: str) -> tuple[str, ...]:
+    """Os codigos de barras que uma frase pode dizer, em catorze algarismos.
+
+    So a forma, como na referencia: quem pergunta confirma na loja.
+    """
+    codigos = (escrito.zfill(_COMPRIMENTOS[-1]) for _i, _f, escrito in _codigos(texto))
+    return tuple(dict.fromkeys(codigos))[:_MAXIMO_DE_REFERENCIAS]
+
+
+def marcar_codigos(texto: str) -> str:
+    """O texto com uma palavra no lugar de cada codigo de barras, para as leituras por regras.
+
+    Um codigo nomeia um artigo, e so com algarismos lia-se como uma quantidade ou nao se via: «quero 2
+    do 4006381333931» comprava duas do artigo que estava a vista. Um valor redondo («12500000») fica.
+    """
+    partes, ate = [], 0
+    for inicio, fim, junto in _codigos(texto, tambem_errados=True):
+        if len(junto) > _COMPRIMENTOS[0] or not junto.endswith("00"):
+            partes += [texto[ate:inicio], f" {CODIGO_MARCADO}{junto.translate(_EM_LETRAS)} "]
+            ate = fim
+    return "".join([*partes, texto[ate:]])
 
 
 def so_uma_referencia(texto: str) -> bool:
@@ -124,12 +217,35 @@ def alternativas(conexao: Any, tenant: object, sku: str, *, tecto_ms: int) -> tu
     return tuple(_linha(linha) for linha in _ler(conexao, tenant, tecto_ms, SQL_ALTERNATIVAS, (sku,)))
 
 
-def por_referencia(conexao: Any, tenant: object, texto: str, *, tecto_ms: int) -> tuple[dict[str, Any], ...]:
-    """Os artigos publicados cuja referencia o texto diz, pela ordem em que a diz, ou nada."""
+def por_referencia(
+    conexao: Any, tenant: object, texto: str, *, tecto_ms: int, com_codigo: bool = False
+) -> tuple[dict[str, Any], ...]:
+    """Os artigos publicados cuja referencia o texto diz, pela ordem em que a diz, ou nada.
+
+    Com `com_codigo` (KAM-385), primeiro os do codigo de barras, e a referencia sem olhar aos hifenes.
+    """
     ditas = referencias(texto)
+    if com_codigo:
+        codigos = codigos_de_barras(texto)
+        # Uma loja que use o codigo de barras como referencia tem-no no `sku`.
+        procuradas = [(None, None, c) for c in codigos] + [(d, d.replace("-", ""), None) for d in ditas]
+        if not procuradas:
+            return ()
+        colunas = [list(coluna) for coluna in zip(*procuradas, strict=True)]
+        return tuple(_linha(linha) for linha in _ler(conexao, tenant, tecto_ms, SQL_POR_CODIGO, colunas))
     if not ditas:
         return ()
     return tuple(_linha(linha) for linha in _ler(conexao, tenant, tecto_ms, SQL_POR_REFERENCIA, (list(ditas), list(ditas))))
 
 
-__all__ = ["MAXIMO_DE_AJUDAS", "alternativas", "categorias_da_loja", "por_referencia", "referencias", "so_uma_referencia"]
+__all__ = [
+    "CODIGO_MARCADO",
+    "MAXIMO_DE_AJUDAS",
+    "alternativas",
+    "categorias_da_loja",
+    "codigos_de_barras",
+    "marcar_codigos",
+    "por_referencia",
+    "referencias",
+    "so_uma_referencia",
+]

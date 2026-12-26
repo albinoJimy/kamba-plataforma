@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.264"
+versao_dicionario: "1.267"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10094,11 +10094,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.25.0"
+    canonico: "1.25.1"
     literais:
-      - "1.25.0"
+      - "1.25.1"
     nomes: []
     nomes_nota:
+      - "PONTO_SEM_STOCK"
       - "cat"
       - "ajuda"
       - "draft"
@@ -11076,7 +11077,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Quarenta e nove, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators"
+    canonico: "Cinquenta e duas, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock"
     literais:
       - "ROTAS"
     nomes:
@@ -11189,6 +11190,7 @@ entradas:
       - "atualizado_at"
       - "categoria"
       - "ficha_recusada_at"
+      - "codigo_barras"
       - "platform"
       - "PRIMARY"
       - "KEY"
@@ -16920,11 +16922,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.58"
     conceito: "Publicação segura"
-    canonico: "assertPublishable(produto) e o erro NaoPublicavelError, motivo ∈ {sem_decisao, bloqueada, por_rever}"
+    canonico: "assertPublishable(produto) e o erro NaoPublicavelError, motivo ∈ {sem_decisao, por_ler, bloqueada, por_rever}"
     literais:
       - "assertPublishable(produto)"
       - "NaoPublicavelError"
       - "sem_decisao"
+      - "por_ler"
       - "bloqueada"
       - "por_rever"
     nomes:
@@ -16932,9 +16935,11 @@ entradas:
       - "produto"
       - "NaoPublicavelError"
       - "sem_decisao"
+      - "por_ler"
       - "bloqueada"
       - "por_rever"
     nomes_nota:
+      - "por_ler"
       - "humano"
       - "permitida"
       - "screen"
@@ -21348,6 +21353,7 @@ entradas:
     nomes_nota:
       - "NULL"
       - "sem_decisao"
+      - "por_ler"
       - "bloqueada"
       - "por_rever"
     variantes_literais: []
@@ -21977,10 +21983,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O pacote do titular"
-    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.12.0, num ZIP reproduzível na classe dsar do STO"
+    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.14.0, num ZIP reproduzível na classe dsar do STO"
     literais:
       - "VERSAO_DO_MANIFESTO"
-      - "1.12.0"
+      - "1.14.0"
       - "dsar"
     nomes:
       - "VERSAO_DO_MANIFESTO"
@@ -22007,6 +22013,9 @@ entradas:
       - "artigos_em_falta"
       - "pedidos_de_cancelamento"
       - "entregas"
+      - "pontos_de_stock"
+      - "stock_por_ponto"
+      - "codigo_barras"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os telefones para a exportação"
@@ -26689,6 +26698,7 @@ entradas:
       - "categoria"
       - "preco_tipo"
       - "stock"
+      - "codigo_barras"
       - "preco_minor"
     variantes_literais: []
   - seccao: "3.91"
@@ -26714,7 +26724,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.91"
     conceito: "Recusa de uma linha, na leitura"
-    canonico: "{colunas_a_mais, sku_em_falta, sku_invalido, sku_em_notacao_cientifica, sku_repetido, nome_invalido, categoria_desconhecida, preco_tipo_desconhecido, preco_invalido, preco_acima_do_maximo, preco_em_falta, preco_em_sob_consulta, stock_invalido, nada_a_mudar}"
+    canonico: "{colunas_a_mais, sku_em_falta, sku_invalido, sku_em_notacao_cientifica, sku_repetido, nome_invalido, categoria_desconhecida, preco_tipo_desconhecido, preco_invalido, preco_acima_do_maximo, preco_em_falta, preco_em_sob_consulta, stock_invalido, codigo_barras_invalido, codigo_barras_em_notacao_cientifica, codigo_barras_repetido, nada_a_mudar}"
     literais:
       - "colunas_a_mais"
       - "sku_em_falta"
@@ -26729,6 +26739,9 @@ entradas:
       - "preco_em_falta"
       - "preco_em_sob_consulta"
       - "stock_invalido"
+      - "codigo_barras_invalido"
+      - "codigo_barras_em_notacao_cientifica"
+      - "codigo_barras_repetido"
       - "nada_a_mudar"
     nomes:
       - "colunas_a_mais"
@@ -26744,19 +26757,24 @@ entradas:
       - "preco_em_falta"
       - "preco_em_sob_consulta"
       - "stock_invalido"
+      - "codigo_barras_invalido"
+      - "codigo_barras_em_notacao_cientifica"
+      - "codigo_barras_repetido"
       - "nada_a_mudar"
     nomes_nota:
       - "sku"
     variantes_literais: []
   - seccao: "3.91"
     conceito: "Recusa de uma linha, ao aplicar"
-    canonico: "{produto_novo_incompleto, produto_arquivado, variacao_por_confirmar, abaixo_do_reservado, mudou_entretanto, recusada_pela_base}"
+    canonico: "{produto_novo_incompleto, produto_arquivado, variacao_por_confirmar, abaixo_do_reservado, mudou_entretanto, codigo_barras_de_outro_produto, stock_repartido, recusada_pela_base}"
     literais:
       - "produto_novo_incompleto"
       - "produto_arquivado"
       - "variacao_por_confirmar"
       - "abaixo_do_reservado"
       - "mudou_entretanto"
+      - "codigo_barras_de_outro_produto"
+      - "stock_repartido"
       - "recusada_pela_base"
     nomes:
       - "produto_novo_incompleto"
@@ -26764,8 +26782,12 @@ entradas:
       - "variacao_por_confirmar"
       - "abaixo_do_reservado"
       - "mudou_entretanto"
+      - "codigo_barras_de_outro_produto"
+      - "stock_repartido"
       - "recusada_pela_base"
     nomes_nota:
+      - "stock_repartido"
+      - "codigo_barras_de_outro_produto"
       - "mudou_entretanto"
     variantes_literais: []
   - seccao: "3.91"
@@ -27538,15 +27560,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.97"
     conceito: "Porque o levantamento não se confirma"
-    canonico: "{ponto_em_falta, ponto_indisponivel, loja_sem_pontos, prazo}"
+    canonico: "{ponto_em_falta, ponto_indisponivel, ponto_sem_stock, loja_sem_pontos, prazo}"
     literais:
       - "ponto_em_falta"
       - "ponto_indisponivel"
+      - "ponto_sem_stock"
       - "loja_sem_pontos"
       - "prazo"
     nomes:
       - "ponto_em_falta"
       - "ponto_indisponivel"
+      - "ponto_sem_stock"
       - "loja_sem_pontos"
       - "prazo"
     nomes_nota:
@@ -27611,15 +27635,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.97"
     conceito: "Avisos do levantamento"
-    canonico: "PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER"
+    canonico: "PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, PONTO_SEM_STOCK, LOJA_SEM_PONTOS, PONTO_POR_LER"
     literais:
       - "PONTO_POR_ESCOLHER"
       - "PONTO_INDISPONIVEL"
+      - "PONTO_SEM_STOCK"
       - "LOJA_SEM_PONTOS"
       - "PONTO_POR_LER"
     nomes:
       - "PONTO_POR_ESCOLHER"
       - "PONTO_INDISPONIVEL"
+      - "PONTO_SEM_STOCK"
       - "LOJA_SEM_PONTOS"
       - "PONTO_POR_LER"
     nomes_nota: []
@@ -33182,6 +33208,7 @@ entradas:
       - "do"
       - "screening"
     nomes_nota:
+      - "staging"
       - "RELEITURA_PARADA_EM"
     variantes_literais: []
   - seccao: "3.136"
@@ -33214,10 +33241,10 @@ entradas:
       - "screening_decision"
     nomes:
       - "screening_decision"
-    nomes_nota:
+    nomes_nota: []
+    variantes_literais:
       - "condicional"
       - "classificador_indisponivel"
-    variantes_literais: []
   - seccao: "3.136"
     conceito: "Há quanto tempo falta ler"
     canonico: "screening_por_ler_age_seconds"
@@ -33286,6 +33313,333 @@ entradas:
       - "FIM_DE_UUID"
       - "pii.ts"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Interruptor"
+    canonico: "COM_PONTOS_DE_STOCK"
+    literais:
+      - "COM_PONTOS_DE_STOCK"
+    nomes:
+      - "COM_PONTOS_DE_STOCK"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "COM_STOCK_DO_DONO"
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Ponto de stock"
+    canonico: "platform.stock_points(id, tenant_id, nome, levantamento_ponto_id, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    literais:
+      - "platform.stock_points(id, tenant_id, nome, levantamento_ponto_id, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    nomes:
+      - "platform.stock_points"
+      - "id"
+      - "tenant_id"
+      - "nome"
+      - "levantamento_ponto_id"
+      - "activo"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "A loja que se serve de um ponto"
+    canonico: "stock_points.levantamento_ponto_id"
+    literais:
+      - "stock_points.levantamento_ponto_id"
+    nomes:
+      - "stock_points.levantamento_ponto_id"
+    nomes_nota:
+      - "pickup_points"
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Quem grava um ponto de stock"
+    canonico: "stock_points.actor_type ∈ {owner, staff, system}"
+    literais:
+      - "stock_points.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes:
+      - "stock_points.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes_nota:
+      - "pickup_points.actor_type"
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Quanto há de um artigo num ponto"
+    canonico: "platform.stock_levels(tenant_id, sku, ponto_id, quantidade, reservada, atualizado_at)"
+    literais:
+      - "platform.stock_levels(tenant_id, sku, ponto_id, quantidade, reservada, atualizado_at)"
+    nomes:
+      - "platform.stock_levels"
+      - "tenant_id"
+      - "sku"
+      - "ponto_id"
+      - "quantidade"
+      - "reservada"
+      - "atualizado_at"
+    nomes_nota:
+      - "sku"
+      - "stock_quantidade"
+      - "stock_reservada"
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Repartir um artigo, ou voltar a um total"
+    canonico: "platform.stock_repartir(p_sku, p_pontos, p_quantidades)"
+    literais:
+      - "platform.stock_repartir(p_sku, p_pontos, p_quantidades)"
+    nomes:
+      - "platform.stock_repartir"
+      - "p_sku"
+      - "p_pontos"
+      - "p_quantidades"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "O ponto de uma reserva"
+    canonico: "stock_reservations.ponto_id, stock_reservations.parte"
+    literais:
+      - "stock_reservations.ponto_id"
+      - "stock_reservations.parte"
+    nomes:
+      - "stock_reservations.ponto_id"
+      - "stock_reservations.parte"
+    nomes_nota:
+      - "parte"
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Porque um levantamento não serve"
+    canonico: "motivo ponto_sem_stock"
+    literais:
+      - "ponto_sem_stock"
+    nomes:
+      - "ponto_sem_stock"
+    nomes_nota:
+      - "pontos"
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "O aviso no Vendedor"
+    canonico: "PONTO_SEM_STOCK"
+    literais:
+      - "PONTO_SEM_STOCK"
+    nomes:
+      - "PONTO_SEM_STOCK"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Rotas internas"
+    canonico: "POST /internal/stock-points, POST /internal/save-stock-point, POST /internal/split-stock"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "dono"
+      - "sku"
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Rotas do painel"
+    canonico: "GET /painel/pontos-de-stock, POST /painel/pontos-de-stock, POST /painel/produtos/:id/stock"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Desfecho de uma repartição"
+    canonico: "{gravada, mudou, abaixo_do_reservado, encomenda_por_caber, reservas_por_acertar, ponto_desligado}"
+    literais:
+      - "gravada"
+      - "mudou"
+      - "abaixo_do_reservado"
+      - "encomenda_por_caber"
+      - "reservas_por_acertar"
+      - "ponto_desligado"
+    nomes:
+      - "gravada"
+      - "mudou"
+      - "abaixo_do_reservado"
+      - "encomenda_por_caber"
+      - "reservas_por_acertar"
+      - "ponto_desligado"
+    nomes_nota:
+      - "reservas_por_acertar"
+      - "mudou"
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "Uma linha do CSV que muda um total repartido"
+    canonico: "stock_repartido"
+    literais:
+      - "stock_repartido"
+    nomes:
+      - "stock_repartido"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.138"
+    conceito: "De onde se tira uma encomenda"
+    canonico: "saiDe"
+    literais:
+      - "saiDe"
+    nomes:
+      - "saiDe"
+    nomes_nota:
+      - "ponto"
+      - "sku"
+      - "qty"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Código de barras"
+    canonico: "offer_terms.codigo_barras"
+    literais:
+      - "offer_terms.codigo_barras"
+    nomes:
+      - "offer_terms.codigo_barras"
+    nomes_nota:
+      - "offer_terms_codigo_barras_ck"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Um código, um produto"
+    canonico: "offer_terms_codigo_barras_uq"
+    literais:
+      - "offer_terms_codigo_barras_uq"
+    nomes:
+      - "offer_terms_codigo_barras_uq"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Interruptor da escrita"
+    canonico: "COM_CODIGO_DE_BARRAS"
+    literais:
+      - "COM_CODIGO_DE_BARRAS"
+    nomes:
+      - "COM_CODIGO_DE_BARRAS"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Interruptor da pesquisa"
+    canonico: "KAMBA_CODIGO_DO_ARTIGO"
+    literais:
+      - "KAMBA_CODIGO_DO_ARTIGO"
+    nomes:
+      - "KAMBA_CODIGO_DO_ARTIGO"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_AJUDA_NA_PESQUISA"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Gravar pelo painel"
+    canonico: "campo codigo_barras da POST /internal/update-offer e da POST /painel/produtos/:id"
+    literais:
+      - "codigo_barras"
+    nomes:
+      - "codigo_barras"
+    nomes_nota:
+      - "VALIDATION_ERROR"
+      - "codigo_repetido"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Gravar pelo ficheiro"
+    canonico: "coluna codigo_barras da importação (§3.91)"
+    literais:
+      - "codigo_barras"
+    nomes:
+      - "codigo_barras"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Auditoria"
+    canonico: "settings.update, com o codigo_barras de antes e de depois"
+    literais:
+      - "settings.update"
+      - "codigo_barras"
+    nomes:
+      - "settings.update"
+      - "codigo_barras"
+    nomes_nota:
+      - "origem"
+    variantes_literais: []
+  - seccao: "3.139"
+    conceito: "Marca do código na leitura"
+    canonico: "gtin e os algarismos em letras"
+    literais:
+      - "gtin"
+    nomes:
+      - "gtin"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.140"
+    conceito: "Uma linha que não é uma decisão"
+    canonico: "classificador_indisponivel, em screening_decision.regras, com origem diferente de humano"
+    literais:
+      - "classificador_indisponivel"
+      - "screening_decision.regras"
+      - "origem"
+      - "humano"
+    nomes:
+      - "classificador_indisponivel"
+      - "screening_decision.regras"
+      - "origem"
+      - "humano"
+    nomes_nota:
+      - "assertPublishable"
+      - "platform.oferta_publicavel"
+    variantes_literais: []
+  - seccao: "3.140"
+    conceito: "Ninguém leu o nome"
+    canonico: "motivo por_ler"
+    literais:
+      - "por_ler"
+    nomes:
+      - "por_ler"
+    nomes_nota:
+      - "por_rever"
+    variantes_literais: []
+  - seccao: "3.140"
+    conceito: "Porque não se publica, na resposta do /internal/screen"
+    canonico: "motivo"
+    literais:
+      - "motivo"
+    nomes:
+      - "motivo"
+    nomes_nota:
+      - "produto"
+      - "publicavel"
+    variantes_literais: []
+  - seccao: "3.140"
+    conceito: "O nome, no painel do dono"
+    canonico: "nomePorAprovar ∈ {por_ler, por_rever, bloqueada}"
+    literais:
+      - "nomePorAprovar"
+      - "por_ler"
+      - "por_rever"
+      - "bloqueada"
+    nomes:
+      - "nomePorAprovar"
+      - "por_ler"
+      - "por_rever"
+      - "bloqueada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.140"
+    conceito: "O que a releitura põe à venda"
+    canonico: "registos releitura_publicou e releitura_nao_publicou"
+    literais:
+      - "releitura_publicou"
+      - "releitura_nao_publicou"
+    nomes:
+      - "releitura_publicou"
+      - "releitura_nao_publicou"
+    nomes_nota:
+      - "criado_por"
+      - "criado_at"
+      - "catalog_imports"
     variantes_literais: []
 
 tabelas:
@@ -35853,6 +36207,46 @@ tabelas:
     assinatura: "platform.conta_bancaria_confirmar(p_codigo_resumo, p_contact_id)"
     seccao: "3.134"
     conceito: "Aplicar"
+  - nome: "stock_points"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "nome"
+      - "levantamento_ponto_id"
+      - "activo"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    aberta: false
+    assinatura: "platform.stock_points(id, tenant_id, nome, levantamento_ponto_id, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    seccao: "3.138"
+    conceito: "Ponto de stock"
+  - nome: "stock_levels"
+    esquema: "platform"
+    colunas:
+      - "tenant_id"
+      - "sku"
+      - "ponto_id"
+      - "quantidade"
+      - "reservada"
+      - "atualizado_at"
+    aberta: false
+    assinatura: "platform.stock_levels(tenant_id, sku, ponto_id, quantidade, reservada, atualizado_at)"
+    seccao: "3.138"
+    conceito: "Quanto há de um artigo num ponto"
+  - nome: "stock_repartir"
+    esquema: "platform"
+    colunas:
+      - "p_sku"
+      - "p_pontos"
+      - "p_quantidades"
+    aberta: false
+    assinatura: "platform.stock_repartir(p_sku, p_pontos, p_quantidades)"
+    seccao: "3.138"
+    conceito: "Repartir um artigo, ou voltar a um total"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -38326,6 +38720,22 @@ dominios:
       - "chamada"
     seccao: "3.131"
     conceito: "O mesmo, da segunda pessoa"
+    so_no_registo: false
+  - coluna: "stock_points.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+      - "system"
+    seccao: "3.138"
+    conceito: "Quem grava um ponto de stock"
+    so_no_registo: false
+  - coluna: "nomePorAprovar"
+    valores:
+      - "por_ler"
+      - "por_rever"
+      - "bloqueada"
+    seccao: "3.140"
+    conceito: "O nome, no painel do dono"
     so_no_registo: false
 
 variantes:

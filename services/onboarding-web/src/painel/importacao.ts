@@ -37,6 +37,12 @@ export const MODELO =
   "ARR-5;Arroz 5 kg;mercearia;fixo;12500;40\r\n" +
   "BOLO-1;Bolo de aniversário;restauracao;sob_consulta;;\r\n";
 
+/** O mesmo, com a coluna que a `COM_CODIGO_DE_BARRAS` liga (KAM-385). */
+export const MODELO_COM_CODIGO =
+  "\ufeffsku;nome;categoria;preco_tipo;preco_kz;stock;codigo_barras\r\n" +
+  "ARR-5;Arroz 5 kg;mercearia;fixo;12500;40;4006381333931\r\n" +
+  "BOLO-1;Bolo de aniversário;restauracao;sob_consulta;;;\r\n";
+
 /** Porque o COM recusa o ficheiro inteiro. As chaves são as `RECUSAS_DA_FOLHA` de lá. */
 export const TEXTOS_DO_FICHEIRO: Readonly<Record<string, string>> = {
   demasiado_grande: "O ficheiro passa de 1 MB. Divida-o em dois.",
@@ -63,11 +69,16 @@ export const TEXTOS_DA_LINHA: Readonly<Record<string, string>> = {
   preco_em_falta: "Falta o preço.",
   preco_em_sob_consulta: "Um produto sob consulta não leva preço.",
   stock_invalido: "Escreva o stock em unidades inteiras, de 0 a 1 000 000.",
+  codigo_barras_invalido: "O código de barras não está certo. Confira todos os algarismos; se a folha de cálculo tirou um zero do princípio, ponha a coluna em formato de texto.",
+  codigo_barras_em_notacao_cientifica: "A folha de cálculo encurtou o código de barras (por exemplo 5,6E+12). Ponha a coluna codigo_barras em formato de texto e escreva-o de novo.",
+  codigo_barras_repetido: "O mesmo código de barras aparece em mais de um produto do ficheiro.",
   nada_a_mudar: "A linha só tem o código, e não diz o que mudar.",
   produto_novo_incompleto: "Este produto ainda não existe na loja: para o criar, faltam o nome ou o preço.",
   produto_arquivado: "Este produto foi arquivado e não se altera. Use outro código.",
   variacao_por_confirmar: "O preço muda mais de 50%. Se está certo, marque «Aceitar preços que mudam mais de 50%» e carregue outra vez.",
   abaixo_do_reservado: "A quantidade é menor do que a que já está reservada em encomendas.",
+  codigo_barras_de_outro_produto: "Outro produto da loja já tem este código de barras. Tire-o de lá na página desse produto e ponha-o aqui.",
+  stock_repartido: "Este produto tem o stock repartido por pontos. Mude a quantidade na página dele, ou volte lá a um só total.",
   mudou_entretanto: "A importação parou e foi retomada mais tarde, e este produto mudou entretanto. Confirme os valores e carregue só esta linha.",
   recusada_pela_base: "Não foi possível gravar este produto. Se repetir e continuar, fale com a equipa KAMBÁ.",
 };
@@ -112,7 +123,7 @@ const GUIAO = [
 const GUIAO_DO_ANDAMENTO = "setTimeout(function () { window.location.reload(); }, 5000);";
 
 /** A página: com uma importação em curso, o andamento; senão, o formulário. */
-export function paginaDaImportacao(nonce: string, i: Importacao | null): string {
+export function paginaDaImportacao(nonce: string, i: Importacao | null, codigoDeBarras = false): string {
   if (i !== null && i.estado === "em_curso") {
     return moldura(
       nonce,
@@ -133,7 +144,7 @@ export function paginaDaImportacao(nonce: string, i: Importacao | null): string 
 <button type="submit">Importar</button> <span id="saida" role="status"></span></form>
 <details><summary>Como preencher</summary>
 <p>O stock é o que tem na loja, sem contar o que já está pago e por levantar. O número do ficheiro substitui o que está gravado: conte antes de carregar.</p>
-<p>O preço escreve-se em Kz inteiros, sem vírgula nem ponto. O modo do preço é fixo, a_partir_de ou sob_consulta.</p>
+<p>O preço escreve-se em Kz inteiros, sem vírgula nem ponto. O modo do preço é fixo, a_partir_de ou sob_consulta.</p>${codigoDeBarras ? "\n<p>O código de barras é opcional, e cada produto tem o seu. Ponha a coluna codigo_barras em formato de texto.</p>" : ""}
 <p>Para um produto ficar à venda, precisa de categoria: ${CATEGORIAS_DE_PRODUTO.map(escapar).join(", ")}.</p></details>`;
   return moldura(
     nonce,
@@ -147,7 +158,7 @@ function relatorio(i: Importacao): string {
   const porPublicar =
     i.porPublicar === 0
       ? ""
-      : `<p class="aviso">${i.porPublicar} ${i.porPublicar === 1 ? "produto do ficheiro não está" : "produtos do ficheiro não estão"} à venda. Para os pôr à venda, confirme que têm categoria, marque «Pôr à venda» e carregue o ficheiro outra vez. Se continuarem fora, o nome precisa de revisão da equipa KAMBÁ.</p>`;
+      : `<p class="aviso">${i.porPublicar} ${i.porPublicar === 1 ? "produto do ficheiro não está" : "produtos do ficheiro não estão"} à venda. Para os pôr à venda, confirme que têm categoria, marque «Pôr à venda» e carregue o ficheiro outra vez. Na lista de produtos vê-se o que falta a cada nome. «Nome por verificar» não é uma recusa: para tentar outra vez, carregue o mesmo ficheiro mais tarde.</p>`;
   return `<div class="cartao"><h2>Última importação</h2>
 <p>${i.criadas} novos, ${i.actualizadas} actualizados, ${i.iguais} sem mudança, ${i.recusadas.length} por corrigir.</p>${porPublicar}</div>${linhasRecusadas(i)}`;
 }
@@ -176,6 +187,8 @@ interface SessaoAberta {
 export interface OpcoesDaImportacao {
   /** A `COM_STOCK_DO_DONO`. Sem ela, as três rotas respondem 404. */
   readonly ligada: boolean;
+  /** A `COM_CODIGO_DE_BARRAS` (KAM-385). */
+  readonly codigoDeBarras: boolean;
   readonly comercio: Comercio;
   readonly maximoKz: bigint;
   readonly sessaoDe: (cookie: string | undefined) => Promise<SessaoAberta | null>;
@@ -237,7 +250,7 @@ export function rotasDaImportacao(app: Hono, o: OpcoesDaImportacao): void {
       o.falhou("importacao", "indisponivel");
       return pagina(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
-    return pagina(paginaDaImportacao(n, r.valor), 200, n, sessao.renovar);
+    return pagina(paginaDaImportacao(n, r.valor, o.codigoDeBarras), 200, n, sessao.renovar);
   });
 
   app.get("/painel/importacao/modelo", async (c) => {
@@ -252,7 +265,7 @@ export function rotasDaImportacao(app: Hono, o: OpcoesDaImportacao): void {
       o.falhou("importacao_modelo", "nao_encontrado");
       return pagina(paginaNaoEncontrada(n), 404, n, sessao.renovar);
     }
-    return new Response(MODELO, {
+    return new Response(o.codigoDeBarras ? MODELO_COM_CODIGO : MODELO, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": 'attachment; filename="modelo-de-produtos.csv"',

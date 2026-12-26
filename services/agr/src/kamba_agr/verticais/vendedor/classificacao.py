@@ -21,7 +21,7 @@ from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.saida_da_encomenda import escreveu_um_dia
 from ...tls.preparacao import escreveu_uma_saida
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
-from .ajuda import escreveu_uma_referencia
+from .ajuda import escreveu_uma_referencia, quantas_do_codigo
 from .apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
@@ -29,6 +29,7 @@ from .apoio import (
     _botao_do_turno,
     _fora_do_ciclo,
     _mensagens_deste_turno,
+    com_codigos,
     registar_entrada,
 )
 from .arestas import INTENCOES
@@ -410,6 +411,7 @@ def classify(deps: Dependencias):
         if await escreveu_uma_referencia(deps, estado, texto, intencao):
             # KAM-387: a referencia de um artigo da loja e uma pesquisa, e nao vai ao modelo.
             return {"intent": "produto"}
+        lido = com_codigos(deps, texto)
         if (
             (intencao in (None, "outro", "encomenda", "pagamento_estado")
              or (intencao == "produto" and fala_de_pagar(texto)))
@@ -429,7 +431,8 @@ def classify(deps: Dependencias):
             return {"intent": "encomenda"}
         if intencao in (None, "produto", "preco_stock", "comprar") and (
             respondeu_a_quantidade(deps, estado, texto)
-            or compra_pela_quantidade(texto)
+            or compra_pela_quantidade(lido)
+            or (deps.codigo_do_artigo and (quantas_do_codigo(texto) or 1) > 1)
             or quantidade_do_artigo_mostrado(deps, estado, texto) is not None
         ):
             return {"intent": "comprar"}
@@ -437,7 +440,7 @@ def classify(deps: Dependencias):
             deps.jornada
             and intencao in (None, "produto", "comprar")
             and _COMPRA_DA_OFERTA.match(sem_acento_minusculo(texto))
-            and not nomeia_artigo(texto)
+            and not nomeia_artigo(lido)
             and _ultima_oferta_valida(deps, estado) is not None
         ):
             # KAM-358 (achado 3): «quero esse», «sim, quero» ou «2» depois de um
@@ -448,7 +451,7 @@ def classify(deps: Dependencias):
             and aberta is not None
             and intencao in (None, "produto", "comprar")
             and _COMPRA_DA_OFERTA.match(sem_acento_minusculo(texto))
-            and not nomeia_artigo(texto)
+            and not nomeia_artigo(lido)
             and any(pergunta_do_id(o.id) == "resultados" for o in aberta.opcoes)
         ):
             # KAM-387: «quero esse» a frente de varios. Nenhum e «esse»: mostram-se outra vez.

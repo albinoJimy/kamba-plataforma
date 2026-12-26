@@ -318,6 +318,9 @@ export async function varrer(v: Varrimento): Promise<Resultado> {
   // encomenda em vez de por linha, e as duas mudam a forma do `SQL_VENCIDAS` —
   // **NÃO VERIFICADO** se acontece com carga real, e é o que se mede antes de
   // escolher.
+  //
+  // shortcut: as ofertas trancam-se pela ordem dos prazos, e não pela dos SKU (KAM-501); revê-se ao
+  // ligar o varrimento a um processo, que hoje não existe (KAM-071): uma transacção por encomenda.
   const consumidasNestaVolta = new Set<string>();
 
   for (const vencida of vencidas) {

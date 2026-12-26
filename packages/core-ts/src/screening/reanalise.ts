@@ -52,6 +52,12 @@
  * `semVeredicto`. Só um `ConteudoIlegivelError` fecha o caso, com a
  * `classificador_desistiu`. Quem chama é o `releitura.ts`.
  *
+ * ## O produto que se tentou pôr à venda e ninguém leu (KAM-500)
+ *
+ * Lê-se também, embora não esteja à venda. Recusado, não emite violação: nenhum cliente o viu, e
+ * é a regra do `/internal/screen` (KAM-245). Aprovado, quem o põe à venda é o COM
+ * (`services/com/src/releitura/publicar.ts`), e só se o dono o tiver pedido.
+ *
  * **O classificador lê fora da transacção do produto**: são até 15 s, e a ligação não fica
  * parada com uma transacção aberta à espera dele.
  */
@@ -78,6 +84,8 @@ export interface ProdutoPublicado {
   readonly ficha?: boolean;
   /** Só numa ficha: já há decisão, e falta acertar com ela o que o cliente lê. */
   readonly decidida?: boolean;
+  /** Não estava à venda quando se leu a lista (KAM-500): uma recusa dele não é uma violação. */
+  readonly foraDaVenda?: boolean;
 }
 
 /** A última linha tratada, pela ordem do leitor. */
@@ -221,7 +229,8 @@ export async function reanalisar(
           return false;
         }
         if (resultado.decisao !== "bloqueada") return false;
-        await dependencias.retirada.retirar(produto, dependencias.politica);
+        const saiu = await dependencias.retirada.retirar(produto, dependencias.politica);
+        if (produto.foraDaVenda === true && !saiu) return false;
         await dependencias.emissor.emitir({
           tenantId: produto.tenantId,
           sku: produto.sku,

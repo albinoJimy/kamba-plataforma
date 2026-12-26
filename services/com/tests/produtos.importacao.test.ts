@@ -18,13 +18,17 @@ import { comRegisto, type Dependencias } from "../src/adapters/registo_proprio/i
 import {
   SQL_AJUSTAR_STOCK,
   SQL_AVANCAR_IMPORTACAO,
+  SQL_CODIGO_EM_USO,
   SQL_CONCLUIR_IMPORTACAO,
+  SQL_ARTIGO_REPARTIDO,
   SQL_DECLARAR_STOCK,
+  SQL_GRAVAR_CODIGO_DE_BARRAS,
   SQL_LINHAS_DA_IMPORTACAO,
   SQL_RECUSAR_LINHA_DA_IMPORTACAO,
   SQL_TRANCAR_IMPORTACAO,
   SQL_MUDOU_DEPOIS_DA_IMPORTACAO,
   SQL_ULTIMA_IMPORTACAO,
+  SQL_SKUS_EM_RASCUNHO,
   SQL_ULTIMA_IMPORTACAO_DO_FICHEIRO,
 } from "../src/produtos/consultas.ts";
 import {
@@ -56,6 +60,7 @@ interface Opcoes {
   readonly antes?: (sql: string, parametros: readonly unknown[]) => void;
   readonly publicavel?: boolean;
   readonly stockDoDono?: boolean;
+  readonly codigoDeBarras?: boolean;
 }
 
 function oferta(sku: string, extra: Linha = {}): Linha {
@@ -98,6 +103,7 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
       const igual = base.importacoes.findLast((i) => i["ficheiro_sha256"] === p[1]);
       return igual === undefined ? [] : [{ ...igual }];
     }
+    if (sql === SQL_SKUS_EM_RASCUNHO) return [...base.ofertas.values()].filter((o) => o["estado"] === "rascunho").map((o) => ({ sku: o["sku"] }));
     if (sql === SQL_MUDOU_DEPOIS_DA_IMPORTACAO) {
       const o = base.ofertas.get(String(p[1]));
       return o !== undefined && String(o["atualizado_at"]) > String(actual!["criado_at"]) ? [{ sku: p[1] }] : [];
@@ -136,9 +142,14 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
       base.ofertas.set(String(v["sku"]), oferta(String(v["sku"]), { ...v, estado: "rascunho" }));
       return [{ sku: v["sku"], medusa_variant_id: null }];
     }
+    if (sql === SQL_CODIGO_EM_USO) {
+      return [...base.ofertas.values()].filter((o) => o["sku"] !== p[1] && o["codigo_barras"] === p[2]);
+    }
     const alvo = base.ofertas.get(String(p[1]));
     if (alvo === undefined || alvo["apagada"] === true) return [];
+    if (sql === SQL_ARTIGO_REPARTIDO) return alvo["repartido"] === true ? [{}] : [];
     if (sql === SQL_DECLARAR_STOCK) { alvo["stock_quantidade"] = String(p[2]); return [{ ...alvo }]; }
+    if (sql === SQL_GRAVAR_CODIGO_DE_BARRAS) { alvo["codigo_barras"] = p[2]; return [{ ...alvo }]; }
     if (sql === SQL_AJUSTAR_STOCK) { alvo["stock_modo"] = p[2]; alvo["stock_verificado_at"] = "2026-12-22T12:00:00.000Z"; return [{ ...alvo }]; }
     if (/SET estado = 'publicado'/.test(sql)) {
       if (!publicaveis.has(String(alvo["nome"]))) return [];
@@ -157,6 +168,7 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
   const deps: Dependencias = {
     anel: ["v1:x", null],
     stockDoDono: opcoes.stockDoDono ?? true,
+    codigoDeBarras: opcoes.codigoDeBarras ?? true,
     // Lançar desfaz: é o `ROLLBACK` do `comTenant`.
     // Uma de cada vez: a tranca da importação serializa-as na base verdadeira.
     async comTenant(_tenant, trabalho) {
@@ -174,6 +186,7 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
     },
   };
   const daImportacao: DependenciasDaImportacao = {
+    codigoDeBarras: opcoes.codigoDeBarras ?? true,
     abrir: (ctx, trabalho) => comRegisto(deps, ctx, trabalho),
     async publicavel(_ctx, _sku, nome) {
       nomesConferidos.push(nome);
@@ -322,6 +335,16 @@ test("KAM-390 validacao: as linhas mas recusam-se com o motivo e as outras segue
   assert.equal(m.base.ofertas.get("RES")!["stock_quantidade"], "9", "a reserva nao se atropela");
 });
 
+test("KAM-391: um artigo repartido por pontos recusa outro total, e o mesmo passa", async () => {
+  const m = montar([
+    oferta("REP", { stock_quantidade: "9", repartido: true }), oferta("IGUAL", { stock_quantidade: "9", repartido: true }),
+  ]);
+  await carregar(m, pedido("sku;preco_tipo;preco_kz;stock\nREP;fixo;1100;5\nIGUAL;fixo;1100;9\n"));
+  const fim = await acabada(m);
+  assert.deepEqual(fim.recusadas.map((l) => [l.sku, l.motivo]), [["REP", "stock_repartido"]]);
+  assert.deepEqual(["REP", "IGUAL"].map((sku) => String(m.base.ofertas.get(sku)!["preco_minor"])), ["100000", "110000"]);
+});
+
 test("KAM-390 validacao: uma linha recusada no stock nao deixa o preco escrito", async () => {
   const m = montar([oferta("RES", { stock_quantidade: "9", stock_reservada: "4" })], {
     // O reservado sobe entre a leitura e a escrita: quem recusa e o CHECK da base.
@@ -450,6 +473,25 @@ test("KAM-390: com outras opcoes o ficheiro aplica-se, e so repoe o stock das li
   assert.deepEqual([String(caro["preco_minor"]), caro["stock_quantidade"]], ["900000", "8"]);
 });
 
+test("KAM-500: o mesmo pedido outra vez poe a venda o que ficou por ler, e nao toca no resto", async () => {
+  const opcoes = { publicavel: false };
+  const m = montar([oferta("A-1", { nome: "Arroz", preco_minor: "100000" })], opcoes);
+  const mesmo = pedido(CSV, { publicar: true });
+  await carregar(m, mesmo);
+  assert.equal((await acabada(m)).porPublicar, 1);
+  // Entretanto vendeu-se dos dois, e o preco do que esta a venda mudou no painel.
+  Object.assign(m.base.ofertas.get("A-1")!, { stock_quantidade: "1", preco_minor: "110000" });
+  m.base.ofertas.get("B-2")!["stock_quantidade"] = "7";
+  opcoes.publicavel = true;
+  assert.equal((await carregar(m, mesmo)).resultado, "aceite");
+  const fim = await acabada(m);
+  assert.deepEqual([fim.linhas, fim.porPublicar], [1, 0]);
+  const [a, b] = [m.base.ofertas.get("A-1")!, m.base.ofertas.get("B-2")!];
+  assert.deepEqual([a["stock_quantidade"], a["preco_minor"]], ["1", "110000"]);
+  assert.deepEqual([b["estado"], b["stock_quantidade"]], ["publicado", "7"]);
+  assert.equal((await carregar(m, mesmo)).resultado, "repetida", "sem nada por publicar nao se repete");
+});
+
 test("KAM-390: um ficheiro antigo carregado depois de outro tambem pede confirmacao", async () => {
   const m = montar();
   await carregar(m, pedido(CSV));
@@ -568,4 +610,80 @@ test("KAM-390: com unidades livres, um indicativo continua a nao dizer o numero"
   const m = montar([oferta("A-1", { stock_quantidade: "3", stock_reservada: "2" })]);
   const r = await comRegisto(m.deps, CTX, (reg) => getOfferView(reg, "A-1", new Date("2026-12-22T12:00:00Z")));
   assert.equal((r as { valor: { stockQuantidade: bigint | null } }).valor.stockQuantidade, null);
+});
+
+// ------------------------------------------------ KAM-385: o codigo de barras
+
+const EAN = "4006381333931";
+const VERSAO = "2026-12-22T10:00:00.000001Z";
+
+test("KAM-385: a folha grava o codigo, audita-o, e a segunda vez nao muda nada", async () => {
+  const m = montar([oferta("A-1", { stock_quantidade: "5" })]);
+  const csv = `sku;codigo_barras\nA-1;${EAN}\n`;
+  await carregar(m, pedido(csv));
+  assert.deepEqual([(await acabada(m)).actualizadas, m.base.ofertas.get("A-1")!["codigo_barras"]], [1, EAN]);
+  assert.equal(m.base.auditorias.length, 1);
+  assert.deepEqual([m.base.auditorias[0]![3], String(m.base.auditorias[0]![7]).includes(EAN)], ["settings.update", true]);
+  await carregar(m, pedido(csv, { repetir: true }));
+  assert.equal((await acabada(m)).iguais, 1);
+  assert.equal(m.base.auditorias.length, 1);
+});
+
+test("KAM-385: o codigo de outro produto recusa a linha inteira, e uma celula vazia nao o tira", async () => {
+  const m = montar([oferta("A-1", { codigo_barras: EAN }), oferta("B-2", { stock_quantidade: "1" })]);
+  await carregar(m, pedido(`sku;codigo_barras;stock\nA-1;;4\nB-2;${EAN};9\n`));
+  const fim = await acabada(m);
+  assert.deepEqual(fim.recusadas, [{ numero: 3, sku: "B-2", motivo: "codigo_barras_de_outro_produto" }]);
+  assert.equal(m.base.ofertas.get("B-2")!["stock_quantidade"], "1");
+  assert.equal(m.base.ofertas.get("A-1")!["codigo_barras"], EAN);
+});
+
+async function noPainel(m: ReturnType<typeof montar>, sku: string, codigoBarras: string | null) {
+  return comRegisto(m.deps, CTX, (r) => alterarOferta(r, { sku, preco: null, codigoBarras, versao: VERSAO }));
+}
+
+test("KAM-385: o dono escreve e tira o codigo no painel, e o preco fica como esta", async () => {
+  const m = montar([oferta("A-1")]);
+  const escrito = await noPainel(m, "A-1", "4 006381 333931");
+  assert.ok(escrito.tipo === "ok");
+  assert.deepEqual([escrito.valor.codigoBarras, escrito.valor.precoMinor], [EAN, 100_000n]);
+  assert.deepEqual(m.base.eventos, [], "o indice nao guarda o codigo");
+  const tirado = await noPainel(m, "A-1", null);
+  assert.ok(tirado.tipo === "ok");
+  assert.equal(tirado.valor.codigoBarras, null);
+  assert.equal(m.base.auditorias.length, 2);
+  await noPainel(m, "A-1", null);
+  assert.equal(m.base.auditorias.length, 2, "tirar o que nao esta la nao e uma mudanca");
+});
+
+test("KAM-385: um codigo errado ou de outro produto recusa-se, e nada se grava", async () => {
+  const m = montar([oferta("A-1", { codigo_barras: EAN }), oferta("B-2")]);
+  for (const codigo of [EAN, "4006381333930", "abc"]) {
+    assert.deepEqual(await noPainel(m, "B-2", codigo), { tipo: "erro", erro: "VALIDATION_ERROR" }, codigo);
+  }
+  assert.equal(m.base.ofertas.get("B-2")!["codigo_barras"], undefined);
+  assert.equal(m.base.auditorias.length, 0);
+});
+
+test("KAM-385: com a bandeira desligada o codigo nao se grava, e a resposta traz o que la esta", async () => {
+  const m = montar([oferta("A-1")], { codigoDeBarras: false });
+  const r = await noPainel(m, "A-1", EAN);
+  assert.ok(r.tipo === "ok");
+  assert.equal(r.valor.codigoBarras, null);
+  assert.equal(m.base.auditorias.length, 0);
+});
+
+test("KAM-385: um ficheiro aceite ja nao grava o codigo se a bandeira se desligou entretanto", async () => {
+  const m = montar([oferta("A-1")]);
+  Object.assign(m.deps, { codigoDeBarras: false });
+  await carregar(m, pedido(`sku;codigo_barras;stock\nA-1;${EAN};4\n`));
+  await acabada(m);
+  assert.deepEqual([m.base.ofertas.get("A-1")!["codigo_barras"], String(m.base.ofertas.get("A-1")!["stock_quantidade"])], [undefined, "4"]);
+});
+
+test("KAM-385: a vista que o Vendedor cita nao traz o codigo", async () => {
+  const m = montar([oferta("A-1", { codigo_barras: EAN })]);
+  const r = await comRegisto(m.deps, CTX, (reg) => getOfferView(reg, "A-1", new Date("2026-12-22T12:00:00Z")));
+  assert.ok(r.tipo === "ok");
+  assert.ok(!Object.values(r.valor).includes(EAN));
 });

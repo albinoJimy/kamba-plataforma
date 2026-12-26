@@ -24,15 +24,17 @@ function alteracaoDoCorpo(corpo: Record<string, unknown>): AlteracaoDeOferta | n
   const precoTipo = corpo["preco_tipo"];
   const versao = corpo["versao"];
   const stock = corpo["stock"];
+  const codigo = corpo["codigo_barras"];
   if (typeof sku !== "string" || sku.length === 0) return null;
   if (typeof versao !== "string") return null;
   const bruto = corpo["preco_minor"];
-  // Sem nenhum dos dois, só o stock (KAM-390). Um sozinho é um corpo mal feito.
+  // Sem nenhum dos dois, só o stock (KAM-390) ou o código de barras (KAM-385). Um sozinho é um corpo mal feito.
   const semPreco = precoTipo === undefined && bruto === undefined;
   if (!semPreco && typeof precoTipo !== "string") return null;
   const precoMinor = bruto === null || semPreco ? null : emMinor(bruto);
   if (!semPreco && bruto !== null && precoMinor === null) return null;
   if (stock !== undefined && !Number.isSafeInteger(stock)) return null;
+  if (codigo !== undefined && codigo !== null && typeof codigo !== "string") return null;
   return {
     sku,
     preco: semPreco
@@ -40,6 +42,7 @@ function alteracaoDoCorpo(corpo: Record<string, unknown>): AlteracaoDeOferta | n
       : { tipo: precoTipo as NonNullable<AlteracaoDeOferta["preco"]>["tipo"], minor: precoMinor },
     versao,
     ...(stock === undefined ? {} : { stock: stock as number }),
+    ...(codigo === undefined ? {} : { codigoBarras: codigo as string | null }),
   };
 }
 

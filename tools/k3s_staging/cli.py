@@ -13,12 +13,12 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     ajuda_na_pesquisa, aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, cancelar,
-    cancelar_encomenda, carrinho, carrinho_guardado, consulta, conversa,
+    cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli, revisao,
-    saida_e_entrega, segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, textos_da_compra, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -69,6 +69,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(p)
     p = comandos.add_parser("pontos-na-conversa", help="o ponto na conversa do cliente em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
+    p = comandos.add_parser("stock-por-ponto", help="o stock por loja ou armazem na conversa em staging, no no: medicao, nao gate (KAM-391)")
+    jornada.argumentos(p)
     d = comandos.add_parser("dias-marcados", help="um dia que a loja fecha, na conversa em staging, no no: medicao, nao gate (KAM-474)")
     jornada.argumentos(d)
     f = comandos.add_parser("ficha", help="os botoes do artigo e a ficha dele em staging, no no: medicao, nao gate (KAM-388)")
@@ -79,6 +81,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     q = comandos.add_parser("ajuda-na-pesquisa", help="o que o cliente recebe quando a pesquisa falha em staging, no no: medicao, nao gate (KAM-387)")
     jornada.argumentos(q)
+    b = comandos.add_parser("codigo-do-artigo", help="o codigo de barras e a referencia em staging, no no: medicao, nao gate (KAM-385)")
+    jornada.argumentos(b)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
@@ -176,6 +180,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return levantamento.comando(raiz, opcoes)
         if opcoes.comando == "pontos-na-conversa":
             return pontos_na_conversa.comando(raiz, opcoes)
+        if opcoes.comando == "stock-por-ponto":
+            return stock_por_ponto.comando(raiz, opcoes)
         if opcoes.comando == "ficha":
             return ficha.comando(raiz, opcoes)
         if opcoes.comando == "menu":
@@ -184,6 +190,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return filtros.comando(raiz, opcoes)
         if opcoes.comando == "ajuda-na-pesquisa":
             return ajuda_na_pesquisa.comando(raiz, opcoes)
+        if opcoes.comando == "codigo-do-artigo":
+            return codigo_do_artigo.comando(raiz, opcoes)
         if opcoes.comando == "dias-marcados":
             return dias_marcados.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":

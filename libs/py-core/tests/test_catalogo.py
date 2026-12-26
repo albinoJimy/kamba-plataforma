@@ -695,14 +695,32 @@ class TestPipeline(unittest.TestCase):
         m = montar()
         r = _ate_ao_rascunho(m, m.servico.receber(A, "m1").ingestao.id)
         m.screening.decisao_forcada = screening.ResultadoDoScreen(
-            "condicional", ("moda", "classificador_indisponivel"), "1.0.0+m.2", 0.0
+            "condicional", ("moda", "classificador_parcial"), "1.0.0+m.2", 0.0
         )
         with self.assertRaises(PublicacaoRecusada):
             m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
         lida = m.repo.ler(A, r.ingestao.id)
         assert lida is not None
-        self.assertEqual(lida.categoria_restrita, "classificador_indisponivel")
+        self.assertEqual(lida.categoria_restrita, "classificador_parcial")
         self.assertEqual(m.registo.publicados, [])
+
+    def test_sem_leitura_na_publicacao_o_rascunho_fica_e_a_mesma_confirmacao_serve(self) -> None:
+        """KAM-500: ninguem leu o nome. Nao e recusa, e o mesmo botao publica depois."""
+        m = montar()
+        r = _ate_ao_rascunho(m, m.servico.receber(A, "m1").ingestao.id)
+        m.screening.decisao_forcada = screening.ResultadoDoScreen(
+            "condicional", ("moda", screening.SEM_LEITURA), "1.0.0+m.2", 0.0
+        )
+        with self.assertRaises(PublicacaoRecusada) as recusa:
+            m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+        self.assertEqual(recusa.exception.motivo, "screening_indisponivel")
+        lida = m.repo.ler(A, r.ingestao.id)
+        assert lida is not None
+        self.assertEqual((lida.estado, lida.categoria_restrita), (estados.RASCUNHO, None))
+        self.assertEqual(m.registo.publicados, [])
+        m.screening.decisao_forcada = None
+        final = m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+        self.assertEqual(final.estado, estados.PUBLICADA)
 
     def test_o_screening_da_publicacao_em_baixo_recusa_sem_mudar_nada_e_repete_se(self) -> None:
         m = montar()

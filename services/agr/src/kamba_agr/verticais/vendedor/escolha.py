@@ -8,7 +8,7 @@ from typing import Any, Final
 
 from ...escolhas import Aberta, Opcao, resolver
 from ...validador.render import PREFIXO_DE_PAGO
-from .apoio import Dependencias, _oferta_crua
+from .apoio import Dependencias, _oferta_crua, com_codigos
 from .leitura import _COMPRA_DA_OFERTA, _SEM_ARTIGO, sem_acento_minusculo
 from .meios import escreveu_um_meio
 from .perguntas import opcoes_abertas
@@ -61,6 +61,7 @@ def _so_fala_do_artigo(texto: str, nome: str) -> bool:
 def respondeu_a_quantidade(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
     """Se o texto responde ao «quantas unidades?», com um numero ou com um «sim» sem ele."""
     perguntado = _pergunta_da_quantidade(deps, estado)
+    texto = com_codigos(deps, texto)
     return (
         perguntado is not None
         and _so_fala_do_artigo(texto, perguntado["nome"])
@@ -95,7 +96,7 @@ def quantidade_do_artigo_mostrado(
     artigo = _ultima_oferta_valida(deps, estado) if deps.jornada else None
     if artigo is None:
         return None
-    dito = _NAO_QUE_CORRIGE.sub("", texto)
+    dito = _NAO_QUE_CORRIGE.sub("", com_codigos(deps, texto))
     if not _so_fala_do_artigo(dito, ""):
         return None
     if "?" in dito and not UNIDADES_DE_VENDA.intersection(sem_acento_minusculo(dito).replace("?", " ").split()):

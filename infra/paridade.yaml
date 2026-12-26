@@ -448,6 +448,18 @@ diferencas:
     credor: KAM-387
   - eixo: variavel
     nomes:
+      - "com:COM_CODIGO_DE_BARRAS"
+      - "onboarding-web:COM_CODIGO_DE_BARRAS"
+      - "agr:KAMBA_CODIGO_DO_ARTIGO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-385: o código de barras do produto, no painel e por CSV, e a pesquisa por ele e pela
+      referência sem os hífenes. Falta medir em `staging` e a ordem do fundador para produção. A do
+      `agr` só vale com a `KAMBA_AJUDA_NA_PESQUISA`.
+    credor: KAM-385
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"
@@ -570,6 +582,16 @@ diferencas:
     credor: KAM-397
   - eixo: variavel
     nomes:
+      - "com:COM_PONTOS_DE_STOCK"
+      - "onboarding-web:COM_PONTOS_DE_STOCK"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-391: o stock por loja ou armazém. Falta medir em `staging` e a ordem do fundador para produção; o
+      `com` exige a `COM_STOCK_DO_DONO`.
+    credor: KAM-391
+  - eixo: variavel
+    nomes:
       - "com:COM_RESERVA_NA_CRIACAO"
     difere: só em staging
     estado: em_falta
@@ -666,8 +688,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-499: parado nos dois ambientes (RELEITURA_PARADA_EM), à espera da ordem do fundador sobre o custo do
-      classificador. É obrigatório antes de ligar a ficha do produto em produção.
+      KAM-499: ligado em staging por decisão do fundador de 2026-12-26, até 3 USD por mês. Em produção está parado
+      (RELEITURA_PARADA_EM), à espera da ordem dele. É obrigatório antes de ligar a ficha do produto em produção.
     credor: KAM-499
   - eixo: rota
     nomes:

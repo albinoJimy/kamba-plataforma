@@ -11,7 +11,8 @@
  * bandeira, um `stock` no corpo é **400** `stock_por_ligar`.
  *
  * Com ela, um corpo com `stock` e **sem** `preco_tipo` muda só o stock: o preço
- * que lá está pode ter cêntimos, que este formulário não escreve.
+ * que lá está pode ter cêntimos, que este formulário não escreve. O mesmo vale para o
+ * `codigo_barras`, com a `COM_CODIGO_DE_BARRAS` (KAM-385): vazio tira o que lá está.
  *
  * Funções puras: nenhuma vai à rede, e todas correm **antes** de o painel
  * chamar o COM. O COM repete a parte que é dele (o par modo/preço, `≥ 0`,
@@ -33,6 +34,8 @@
  * guião que acrescenta os dois zeros; aqui recusa-se o que não for múltiplo de
  * 100, porque o critério 5 pede «preço inteiro em Kz».
  */
+
+import { lerCodigoDeBarras } from "@kamba/core-ts/trust";
 
 import { PRECO_TIPOS, type PrecoTipo } from "./comercio.ts";
 
@@ -62,6 +65,8 @@ export interface PedidoValido {
   /** `null` quer dizer «o preço fica como está» (KAM-390). */
   readonly preco: { readonly tipo: PrecoTipo; readonly minor: bigint | null } | null;
   readonly stock: number | null;
+  /** Ausente quer dizer «o código fica como está», e `null` tira-o (KAM-385). */
+  readonly codigoBarras?: string | null;
   readonly versao: string;
   readonly confirmarVariacao: boolean;
 }
@@ -84,11 +89,15 @@ export function precoMaximoKz(bruto: string | undefined): bigint {
  * `preco_minor` é cadeia de dígitos ou inteiro seguro, múltiplo de 100 (Kz
  * inteiros). Ausente ou `null` para `sob_consulta`, e obrigatório nos outros dois.
  */
-export function lerPedido(corpo: Record<string, unknown>, maximoKz: bigint, stockDoDono = false): Leitura {
+export function lerPedido(corpo: Record<string, unknown>, maximoKz: bigint, stockDoDono = false, codigoDeBarras = false): Leitura {
   const stock = corpo["stock"];
-  const soStock = stockDoDono && stock !== undefined && corpo["preco_tipo"] === undefined && corpo["preco_minor"] === undefined;
+  const codigo = corpo["codigo_barras"];
+  const semPreco =
+    ((stockDoDono && stock !== undefined) || (codigoDeBarras && codigo !== undefined)) &&
+    corpo["preco_tipo"] === undefined &&
+    corpo["preco_minor"] === undefined;
   let preco: PedidoValido["preco"] = null;
-  if (!soStock) {
+  if (!semPreco) {
     const lido = lerPreco(corpo, maximoKz);
     if (typeof lido === "string") return { tipo: "erro", campo: lido };
     preco = lido;
@@ -97,6 +106,10 @@ export function lerPedido(corpo: Record<string, unknown>, maximoKz: bigint, stoc
   if (stock !== undefined && (!Number.isSafeInteger(stock) || (stock as number) < 0 || (stock as number) > STOCK_MAXIMO)) {
     return { tipo: "erro", campo: "stock" };
   }
+  if (codigo !== undefined && !codigoDeBarras) return { tipo: "erro", campo: "codigo_barras_por_ligar" };
+  const tiraOCodigo = codigo === null || (typeof codigo === "string" && codigo.trim() === "");
+  const codigoBarras = typeof codigo === "string" ? lerCodigoDeBarras(codigo) : null;
+  if (codigo !== undefined && !tiraOCodigo && codigoBarras === null) return { tipo: "erro", campo: "codigo_barras" };
   const versao = corpo["versao"];
   if (typeof versao !== "string" || versao.length === 0 || versao.length > 40) {
     return { tipo: "erro", campo: "versao" };
@@ -105,7 +118,13 @@ export function lerPedido(corpo: Record<string, unknown>, maximoKz: bigint, stoc
   if (confirmar !== undefined && typeof confirmar !== "boolean") return { tipo: "erro", campo: "confirmar_variacao" };
   return {
     tipo: "ok",
-    pedido: { preco, stock: stock === undefined ? null : (stock as number), versao, confirmarVariacao: confirmar === true },
+    pedido: {
+      preco,
+      stock: stock === undefined ? null : (stock as number),
+      ...(codigo === undefined ? {} : { codigoBarras }),
+      versao,
+      confirmarVariacao: confirmar === true,
+    },
   };
 }
 
