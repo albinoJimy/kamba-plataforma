@@ -324,7 +324,8 @@ pelo que as duas coisas não são compatíveis hoje.
 **Recomendação: A**, com uma condição: as declarações dos serviços são partilhadas com `prod` e nomeiam três
 fornecedores de LLM e a *media* da Meta, e tirá-los de lá avermelha `prod`. O ensaio compara com uma lista
 fechada de excepções, cada uma com a razão. A lista própria leva só o que a onda usa: a Graph, o FQDN da *sandbox* do ProxyPay (o do
-`env.yaml`, linha 51), **um** fornecedor de LLM e o Doppler. A de *media* da Meta só entra se a (i) entrar.
+`env.yaml`, linha 51), **um** fornecedor de LLM e o Doppler. A de *media* da Meta só entra se a (i) entrar. Entrou a
+2026-12-26, sem a (i) e só para os ficheiros dos clientes: ver a (i), abaixo.
 
 ### (f) A separação das saídas por serviço
 
@@ -369,6 +370,8 @@ de paridade.
 - **(i) Fotos.** Depois da declaração de sintética, o *pipeline* pede um destino de visão (linhas 678 a 685), e
   a visão está fora do âmbito do KAM-275. **Sem modelo de visão, a foto fica bloqueada à mesma.**
   **Recomendação:** fica de fora da primeira onda; a loja publica-se sem fotos, como a semente faz.
+  **Decidido a 2026-12-26 (KAM-384):** o fundador abriu, só em `staging`, a saída para `lookaside.fbsbx.com`, para se
+  guardarem as imagens e os comprovativos que os **clientes** enviam. A linha (i) mantém-se para as fotos do catálogo.
 - **(j) LiteLLM próprio.** **Recomendação:** sim, com o fornecedor e o tecto do fundador (KAM-275).
 - **(k) k3s.** Decidido. **Recomendação:** o *compose* de `prod` continua a única forma de `prod`, e nada do que
   aqui correr conta como prova da orquestração dele.

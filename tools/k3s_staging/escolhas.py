@@ -90,7 +90,6 @@ def confirmar(cliente, r, sku):
     try:
         tocar_no_id(cliente, r, ident, "button_reply")
         tocar_no_id(cliente, r, ident, "button_reply")
-        time.sleep(5)  # as instrucoes de pagamento podem passar pela resposta ao segundo toque
         feitas = encomendas(cliente)
         linhas = [l[1:] for l in encomendado(cliente)]
         exigir("a encomenda", feitas == 1 and linhas == [(sku, "1")],
