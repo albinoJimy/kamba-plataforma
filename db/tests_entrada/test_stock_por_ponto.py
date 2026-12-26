@@ -172,8 +172,14 @@ class TestStockPorPonto(EncomendasDoCom):
 
     def test_so_o_dono_da_loja_le_e_reparte(self) -> None:
         loja, armazem = self.em_dois(2, 3)
-        codigo, resposta = self.chamar("stock-points", {"sku": SKU}, actor="agente")
-        self.assertNotEqual(codigo, 200, resposta)
+        for rota, corpo in (
+            ("stock-points", {"sku": SKU}),
+            ("split-stock", {"sku": SKU, "versao": self.artigo()["versao"], "pontos": []}),
+            ("save-stock-point", {"id": None, "versao": 0, "nome": "Outro", "levantamento_ponto_id": None, "activo": True}),
+        ):
+            codigo, resposta = self.chamar(rota, corpo, actor="agente")
+            self.assertEqual((codigo, resposta.get("erro")), (400, "VALIDATION_ERROR"), (rota, resposta))
+        self.assertEqual(self.niveis(), {"Loja": (2, 0), "Armazem": (3, 0)})
         super().nova_loja()  # a sessao passa a ser a de outra loja
         self.assertEqual(self.do_dono("stock-points", {"sku": SKU})["pontos"], [])
         pontos = [{"id": p["id"], "quantidade": 1} for p in (loja, armazem)]

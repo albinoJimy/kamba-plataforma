@@ -80,6 +80,8 @@ class ComPontos(ComUmaReserva):
         """Como a aplicacao, e confirma. Uma recusa desfaz e levanta."""
         conexao, cursor = self.ligar_app(tenant or self.tenant)
         try:
+            # Uma espera por outra ligacao do ensaio nao acabava, e a suite ficava parada.
+            cursor.execute("SET LOCAL statement_timeout = '10s'")
             cursor.execute(sql, argumentos)
             linhas = [tuple(x) for x in cursor.fetchall()] if cursor.description else []
             conexao.commit()
@@ -199,8 +201,10 @@ class TestAReparticao(ComPontos):
         """Quem liberta tranca a reserva e depois a oferta: a reparticao recusa em vez de esperar."""
         reserva = self.criar_reserva(qty=2)
         self.ensaio.execute("SELECT 1 FROM platform.stock_reservations WHERE id = %s FOR UPDATE", (reserva,))
-        self.recusa(TRANCA_OCUPADA, None, REPARTIR, (self.sku, [self.armazem], [9]))
-        self._ensaio.rollback()
+        try:
+            self.recusa(TRANCA_OCUPADA, None, REPARTIR, (self.sku, [self.armazem], [9]))
+        finally:
+            self._ensaio.rollback()
         self.repartir((self.armazem, 9))
 
     def test_declarar_um_total_num_artigo_repartido(self) -> None:

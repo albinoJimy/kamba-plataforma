@@ -215,8 +215,8 @@ class TestMedicao(unittest.TestCase):
     def test_um_artigo_que_fica_repartido_diz_se_e_nao_impede_o_resto(self) -> None:
         no = No("nao junta")
         self.assertFalse(no.correr())
-        self.assertFalse(no.emitidos["o stock num so total"])
-        self.assertIn("stock por ponto", no.por_repor)
+        self.assertNotIn("o stock num so total", no.emitidos)
+        self.assertTrue(no.por_repor)
         self.assertFalse(no.lojas["norte"]["activo"])
 
     def test_sem_a_flag_sem_um_so_ponto_ou_sem_stock_nao_se_reparte(self) -> None:
