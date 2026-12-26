@@ -406,6 +406,7 @@ class TestOQueSeReiniciaPorTurno(ComConversa):
         "facts": [], "ofertas": [], "avisos": [], "handoff_motivo": None, "draft": None,
         "citation_retries": 0, "handoff": None, "degradado": None,
         "orcamento": None, "concierge": None, "botao": None, "asset_id": None, "anexo": None,
+        "imagem_em": None,
         "mensagens_do_turno": [], "carrinho_do_turno": None, "escolha_do_turno": None,
         "apagar_dados": None,
     }
