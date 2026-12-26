@@ -47,6 +47,7 @@ import {
   SQL_GRAFO,
   SQL_LER,
   SQL_MARCAR_EXCEPCAO,
+  SQL_TRANCAR_ENCOMENDA,
   SQL_TRANSITAR,
 } from "../src/orders/consultas.ts";
 import { ramoDoPagamento } from "../src/orders/late_payment.ts";
@@ -223,7 +224,7 @@ function baseFalsa(inicial: Inicial) {
           rowCount: 1,
         };
       }
-      if (sql === SQL_TRANCAR_OFERTAS_DA_ENCOMENDA) return { rows: [], rowCount: 0 };
+      if (sql === SQL_TRANCAR_ENCOMENDA || sql === SQL_TRANCAR_OFERTAS_DA_ENCOMENDA) return { rows: [], rowCount: 0 };
       if (sql === SQL_LER_RESERVAS) {
         return { rows: reservas.map(linhaDaReserva), rowCount: reservas.length };
       }
@@ -427,7 +428,9 @@ test("regra 1: expirada com stock re-reserva, paga e consome, e emite só o orde
   const ordem = base.vistas.map((v) => v.sql);
   assert.ok(ordem.indexOf(SQL_RESERVAR) < ordem.indexOf(SQL_TRANSITAR));
   assert.ok(ordem.includes(SQL_FECHAR_RERESERVA));
-  // KAM-501: e as ofertas todas trancadas antes de mexer na primeira.
+  // KAM-501: a encomenda e depois as ofertas todas, antes de mexer na primeira.
+  assert.ok(ordem.includes(SQL_TRANCAR_ENCOMENDA));
+  assert.ok(ordem.indexOf(SQL_TRANCAR_ENCOMENDA) < ordem.indexOf(SQL_TRANCAR_OFERTAS_DA_ENCOMENDA));
   assert.ok(ordem.includes(SQL_TRANCAR_OFERTAS_DA_ENCOMENDA));
   assert.ok(ordem.indexOf(SQL_TRANCAR_OFERTAS_DA_ENCOMENDA) < ordem.indexOf(SQL_RESERVAR));
 });

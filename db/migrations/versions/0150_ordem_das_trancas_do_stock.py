@@ -14,7 +14,7 @@ base matava um deles.
 ## O que muda
 
 So a ordem, que passa a ser a dos *bytes* (`COLLATE "C"`). As outras vias que prendem varias ofertas sao
-do `services/com`.
+do `services/com`, e a reposicao da loja de ensaio (`tools/k3s_staging/reposicao.py`).
 
 ## O `downgrade`
 
