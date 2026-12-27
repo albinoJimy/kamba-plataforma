@@ -6,8 +6,6 @@ Do evento do catalogo ao que o `search_catalog` devolve. O que se le de cada fra
 
 from __future__ import annotations
 
-import statistics
-import time
 import unittest
 from dataclasses import replace
 from types import SimpleNamespace
@@ -83,6 +81,22 @@ class TestDescricao(ComFicha):
         self.assertEqual(len(self.procurar("algo para segurar as calças", outra).linhas), 1)
         self.assertEqual(self.achados("algo para segurar as calças", outra), [])
 
+    def test_o_que_o_cliente_recusa_ou_nao_disse_nao_se_oferece(self) -> None:
+        self.produto("amendoim", "Manteiga de amendoim", 3_000)
+        self.produto("margarina", "Margarina Vaqueiro", 2_000)
+        self.produto("batata", "Batata rena 1 kg", 800)
+        self.produto("tomate", "Tomate fresco 1 kg", 900)
+        self.assertEqual(self.achados("algo para barrar no pão sem amendoim"), ["margarina"])
+        for texto, skus in (("quero alho", []), ("tem tomate?", ["tomate"]), ("algo para fazer sopa", ["batata", "tomate"])):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.achados(texto), skus)
+
+    def test_o_que_a_lista_nao_conhece_e_diz_o_mesmo_vem_a_frente(self) -> None:
+        self.produto("branca", "Velas brancas", 500)
+        self.produto("bolo", "Conjunto para o bolo de aniversário", 700)
+        self.produto("festa", "Balões coloridos", 300)
+        self.assertEqual(self.achados("algo para enfeitar o bolo de aniversário")[0], "bolo")
+
     def test_o_preco_e_a_marca_do_pedido_contam(self) -> None:
         self.casa()
         self.assertEqual(self.achados("geleira até 200 mil"), ["frio"])
@@ -143,27 +157,28 @@ class TestDescricao(ComFicha):
             dados = self._pedir("algo para segurar as calças", por_descricao=True)
         self.assertEqual([c["sku"] for c in dados["candidatos"]], ["calcas"])
         self.assertNotIn("descrito", dados)
+        self.assertTrue(dados["so_parecidos"], "a trava nao precisa da base: as calcas nao saem como certas")
         # E a ligacao continua a servir.
         self.assertEqual(self.achados("geleira"), ["frio", "frio-g"])
 
     def test_numa_loja_grande_cabe_no_tecto(self) -> None:
-        """5 000 produtos, 1 000 deles com a mesma palavra no nome. O tecto da tool e o de 500 ms da descricao."""
+        """5 000 produtos, 1 250 do tipo pedido, acabados de importar: ainda sem estatisticas, o PostgreSQL cruzava tudo.
+
+        Com o tecto verdadeiro: a leitura que passa dele cancela-se, e o ensaio cai.
+        """
         self.semente.execute(
             "INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, estado) "
-            "SELECT %s, 'g-' || i, CASE WHEN i %% 5 = 0 THEN 'Cabo ' ELSE 'Artigo ' END || i, 'fixo', 1000 + i, 'publicado' "
+            "SELECT %s, 'g-' || i, CASE WHEN i %% 4 = 0 THEN 'Carregador ' ELSE 'Artigo ' END || i, 'fixo', 1000 + i, 'publicado' "
             "  FROM generate_series(1, 5000) i", (self.loja,))
         self.semente.execute(
             "INSERT INTO idx.search_doc (tenant_id, product_ref, norm_versao, nome_norm) "
             "SELECT tenant_id, sku, 1, lower(nome) FROM platform.offer_terms "
             " WHERE tenant_id = %s", (self.loja,))
-        self.produto("carregador", "Carregador rápido", 6_000)
-        tempos = []
-        for _ in range(9):
-            inicio = time.perf_counter()
-            achados = self.achados("algo para carregar o telefone")
-            tempos.append((time.perf_counter() - inicio) * 1_000)
-        self.assertIn("carregador", achados)
-        self.assertLess(statistics.median(tempos), 500)
+        texto = "algo para carregar o telefone"
+        antes = self.procurar(texto, esgotados_no_fim=True)
+        for _ in range(3):
+            depois = descricao.completar(self.conexao, self.loja, texto, antes, tecto_ms=_agr().idx.TECTO_DA_DESCRICAO_MS)
+            self.assertTrue(depois.descrito)
 
 
 class TestTecto(unittest.TestCase):

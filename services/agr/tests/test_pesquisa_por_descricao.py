@@ -56,7 +56,7 @@ class TestPelaDescricao(unittest.TestCase):
                 self.assertEqual(conversa.backend.perguntas, [texto])
 
     def test_o_modelo_decide_primeiro_e_a_lista_so_quando_ele_nao_diz(self) -> None:
-        texto = "a geleira avariou"
+        texto = "algo para passar a roupa"
         for resposta, chega in (("outro", False), ("humano", False), ("produto", True), (None, True)):
             with self.subTest(resposta=resposta):
                 conversa = self.conversa(classificador=lambda _: resposta)
@@ -64,7 +64,8 @@ class TestPelaDescricao(unittest.TestCase):
                 self.assertEqual(bool(conversa.backend.perguntas), chega)
 
     def test_o_que_a_lista_nao_conhece_e_a_flag_desligada_ficam_como_antes(self) -> None:
-        for texto, extra in (("a minha tia chegou ontem", {}), ("algo para passar a roupa", {"pesquisa_por_descricao": False})):
+        for texto, extra in (("a minha tia chegou ontem", {}), ("o telefone não liga", {}), ("queria devolver os sapatos", {}),
+                             ("o meu filho engoliu uma pilha", {}), ("a capa que comprei veio partida", {}), ("algo para passar a roupa", {"pesquisa_por_descricao": False})):
             with self.subTest(texto=texto):
                 conversa = self.conversa(**extra)
                 self.assertEqual(conversa.turno(texto)["intent"], "outro")

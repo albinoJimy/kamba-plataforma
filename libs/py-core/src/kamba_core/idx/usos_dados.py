@@ -11,6 +11,8 @@ nao e preciso saber programar:
   terminacao, e «!» no principio diz que essa palavra **nao** pode estar.
 * **fora**: palavras que, no nome de um artigo da loja, dizem que ele afinal nao e isto.
 
+**Um medicamento so tem nomes, e nunca usos**: quem diz um sintoma nao recebe daqui um comprimido.
+
 Na duvida, um uso fica de fora: um artigo certo que nao aparece custa menos do que um errado com ar de certo.
 """
 
@@ -243,7 +245,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     "azeite": ("azeite; azeite de oliveira", "temperar salada*", "dendém"),
     "vinagre": ("vinagre", "temperar salada*", ""),
     "tomate-massa": (
-        "massa de tomate; polpa de tomate; concentrado de tomate; tomate pelado; tomate em lata; calda de tomate; massa tomate; tomate; extracto de tomate; extrato de tomate; massinha de tomate",
+        "massa de tomate; polpa de tomate; concentrado de tomate; tomate pelado; tomate em lata; calda de tomate; massa tomate; extracto de tomate; extrato de tomate; massinha de tomate",
         "fazer/engrossar/dar molho/cor tomate/comida/guisado/estufado",
         "",
     ),
@@ -274,7 +276,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     "snacks": ("batata frita; batatas fritas; pipoca; pipocas; aperitivo; frutos secos; chips; salgadinhos; amendoim; ginguba; amendoim torrado; castanha de caju; caju", "petisc*; acompanhar cerveja/bebida*; trincar/roer/comer filme/jogo/bola/cerveja; comer enquanto", "manteiga; óleo; sumo"),
     "amendoim": ("amendoim; ginguba; jinguba; amendoim torrado", "fazer muamba/moamba/molho ginguba", "manteiga; óleo"),
     "chocolate": ("chocolate; tablete de chocolate; bombom; bombons", "doce oferecer/namorad*/crianca*; oferecer/comer doce/chocolate", "pó; creme; bolacha; leite; cobertura; bolo"),
-    "doces": ("rebuçado; rebuçados; chupa-chupa; gomas; pastilha elástica; chiclete; caramelo; pastilhas", "doce crianca*/miud*/aniversario/festa; halito/boca cheir* mascar/fresc*; mascar", "garganta; travões; bolo"),
+    "doces": ("rebuçado; rebuçados; chupa-chupa; gomas; pastilha elástica; chiclete; caramelo; doces", "doce crianca*/miud*/aniversario/festa; halito/boca cheir* mascar/fresc*; mascar", "garganta; travões; bolo; cloro; piscina; moscas; mosquitos; tosse"),
     "cereais": ("cereais; flocos de aveia; aveia; flocos de milho; corn flakes; cornflakes; granola; muesli", "matabicho/pequeno almoco crianca*/miud*/filho*/leite; comer leite manha", ""),
     "cafe": (
         "café; café moído; café solúvel; nescafé; café em grão; café em cápsulas; cápsulas de café",
@@ -309,9 +311,9 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     "enchidos": ("chouriço; salsicha; salsichas; fiambre; mortadela; presunto; bacon; linguiça", "por/fazer/meter sande*/pao/cachorro* carne/dentro; fazer cachorro*/hotdog; por dentro pao", ""),
     "queijo-iogurte": ("queijo; iogurte", "lanche fresco crianca*; por/fazer sande*/pao/pizza queijo", "faca; máquina; ralador; creme"),
     "fruta": ("fruta; banana; laranja; maçã; manga; ananás; abacaxi; mamão; limão; uva; melancia; pera; abacate; maracujá", "vitamina* natural/comer/saude !comprimido*; comer saudavel/fresco/natural", "sumo; compota; néctar; refrigerante; iogurte; champô; gelatina; faca; perfume; creme; sabonete; chá; camisa; batom; gel; vestido; pão"),
-    "legumes": ("legumes; cebola; batata; batata rena; batata doce; cenoura; alho; couve; alface; repolho; pepino; pimento; kizaca; quiabo; mandioca; tomate fresco", "fazer/preparar salada*/sopa* !oleo; verdura*", "frita; fritas; pó; massa; faca; sementes; descascador"),
+    "legumes": ("legumes; cebola; batata; batata rena; batata doce; cenoura; alho; couve; alface; repolho; pepino; pimento; kizaca; quiabo; mandioca; tomate fresco; tomate", "fazer/preparar salada*/sopa* !oleo; verdura*", "frita; fritas; pó; massa; faca; sementes; descascador; polpa; concentrado; pelado; lata; calda; extracto; extrato; molho"),
     "carvao": ("carvão; carvão vegetal; briquetes; acendalhas; saco de carvão", "acender/fazer lume/fogo/churrasco/fogareiro/brasa; grelhar/assar carvao; brasa churrasco", "activado; ativado; dentes; máscara"),
-    "gas-cozinha": ("gás; botija de gás; gás butano; garrafa de gás; botija", "gas cozinha/fogao/acabou/cozinhar", "fogão; isqueiro; campismo; spray"),
+    "gas-cozinha": ("gás; botija de gás; gás butano; garrafa de gás; botija", "gas cozinha/fogao/acabou/cozinhar", "fogão; isqueiro; campismo; spray; r410; r410a; r134; r134a; r22; r32; r404; refrigerante; pimenta; fogareiro; mangueira; redutor"),
     "fosforos": ("fósforos; isqueiro; fósforo; caixa de fósforos", "acender vela*/fogao/lume/cigarro*/fogo/carvao", ""),
     "tabaco": ("cigarros; cigarro; tabaco; maço de cigarros", "fumar", "electrónico; cinzeiro"),
     "gelado": ("gelado; gelados; sorvete; picolé", "sobremesa* fri*/gelad*; refresc* crianca* doce", "máquina; forma; copo"),
@@ -324,7 +326,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     "amaciador-roupa": ("amaciador; amaciador de roupa; amaciador roupa; comfort", "roupa cheiros*/macia/suave/cheirar/cheiro; amaciar roupa; cheir* bem roupa", "cabelo; capilar"),
     "lixivia": (
         "lixívia; lixivia; água sanitária; javel; branqueador; tira-nódoas",
-        "branquear/clarear/ficar roupa branc*; desinfet*/desinfect* casa/chao/casa sanita !ferida; tirar/limpar nodoa*/mancha*/bolor; por/ficar branco*/branca* pano*/roupa*/toalha*; desinfet*/desinfect* sanita/wc/casa/chao; nodoa*/mancha* branca*/branco* sai/tirar/sabao",
+        "branquear/clarear/ficar roupa branc*; desinfet*/desinfect* casa/chao/casa sanita !ferida; tirar/limpar nodoa*/mancha*/bolor !pele !rosto !cara !corpo !mao* !dente* !unha* !comida !pao !fruta; por/ficar branco*/branca* pano*/roupa*/toalha*; desinfet*/desinfect* sanita/wc/casa/chao; nodoa*/mancha* branca*/branco* sai/tirar/sabao !pele !rosto !cara !corpo !dente* !unha* !lingua",
         "dentes; pele",
     ),
     "detergente-loica": ("detergente loiça; detergente de loiça; detergente da loiça; detergente louça; lava-loiça líquido; detergente para loiça; fairy; detergente de louça; lava tudo loiça", "lavar/limpar prato*/loica/louca/copo*/panela*/talher* !maquina; gordura prato*/loica/louca/panela*; tirar/desengordur* gordura cozinha", ""),
@@ -340,9 +342,14 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     "saco-lixo": ("saco de lixo; sacos de lixo; saco lixo; caixote do lixo; balde do lixo; sacos do lixo; balde de lixo", "por/deitar/meter/recolher/guard* lixo", ""),
     "esponja-pano": ("esponja; palha de aço; esfregão; pano de cozinha; esfregão de aço; pano de limpeza; pano multiusos; bombril; esponja de loiça", "esfregar/arear panela*/tacho*/prato*/loica; secar/enxugar prato*/loica/louca/mao*", "maquilhagem; banho; africano; base"),
     "ambientador": ("ambientador; ambientador spray; aromatizador; incenso; difusor; velas aromáticas; churai", "casa/sala/quarto/carro/wc cheir*/perfum* bem/bom/agradavel !lavar; tirar mau cheiro casa/sala/carro/quarto; aromatizar", ""),
+    "raticida": (
+        "raticida; ratoeira; veneno de ratos; veneno para ratos; veneno ratos; mata-ratos; cola de ratos",
+        "matar/acabar/apanhar/eliminar/livrar rato* !computador; rato* casa/cozinha/quarto/loja !computador !fio",
+        "",
+    ),
     "insecticida": (
-        "insecticida; inseticida; baygon; raid; sheltox; dragon; mata-moscas; mata baratas; veneno de baratas; spray mosquitos; serpentina; espiral mosquitos; ratoeira; veneno de ratos; raticida; dum dum; mata-mosquitos",
-        "matar/acabar/afast*/eliminar/livrar barata*/mosquito*/mosca*/formiga*/insect*/inset*/bicho*/rato*/melga*; barata*/mosquito*/rato*/formiga* casa/cozinha/quarto",
+        "insecticida; inseticida; baygon; raid; sheltox; dragon; mata-moscas; mata baratas; veneno de baratas; spray mosquitos; serpentina; espiral mosquitos; dum dum; mata-mosquitos; pastilhas para moscas",
+        "matar/acabar/afast*/eliminar/livrar barata*/mosquito*/mosca*/formiga*/insect*/inset*/bicho*/melga*; barata*/mosquito*/formiga* casa/cozinha/quarto",
         "",
     ),
     "repelente": ("repelente; repelente de mosquitos", "mosquito*/melga* nao pic*/morder; mosquito*/melga* pele/corpo/picad*/afast*; evitar paludismo/malaria/picad*", ""),
@@ -415,7 +422,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     ),
     "perfume": ("perfume; colónia; água de colónia; eau de toilette; eau de parfum; body splash; body mist; fragrância; água colónia", "cheir* bem/bom/gostoso !casa !roupa !carro !sala !quarto !cozinha; ficar/andar cheiros* !casa !roupa; perfumar !casa !roupa !carro", "sabonete; ambientador; detergente; amaciador; roupa"),
     "pasta-dentes": (
-        "pasta de dentes; pasta dentes; pasta dentífrica; dentífrico; colgate; pasta dentífica; gel dental; creme dental; kit branqueador",
+        "pasta de dentes; pasta para dentes; pasta dentes; pasta dentífrica; dentífrico; colgate; pasta dentífica; gel dental; creme dental; kit branqueador",
         "lavar/escovar/limpar/branquear/clarear dente*; dente* branco*/amarelo*/limpo*; halito; lavar/escovar/limpar boca/dente*",
         "escova",
     ),
@@ -477,7 +484,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
         "cerveja; capilar; pestanas; facial; cabelo",
     ),
     # ------------------------------------------------------------ saude
-    "analgesico": ("paracetamol; ibuprofeno; aspirina; analgésico; brufen; ben-u-ron; comprimidos para dor", "dor/doi/doem/dores cabeca/corpo/costas/dente*/barriga/garganta/muscular*/menstrua*; baixar/tirar febre; febre/gripe/constip* tomar/tenho/com", ""),
+    "analgesico": ("paracetamol; ibuprofeno; aspirina; analgésico; brufen; ben-u-ron; comprimidos para dor", "", ""),
     "primeiros-socorros": ("pensos rápidos; ligadura; betadine; água oxigenada; caixa de primeiros socorros; kit primeiros socorros; gaze; adesivo; band-aid", "tratar/tapar/desinfet*/desinfect*/limpar ferida*/corte*/golpe*; cort* dedo/mao/joelho sangr*/tapar/ferida; ferid*/machuc* tapar/tratar", "parede"),
     "termometro": (
         "termómetro; termómetro digital",
@@ -753,7 +760,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     "acessorio-carro": ("tapete de carro; capa de volante; capas de banco; macaco hidráulico; triângulo; escovas limpa-vidros; champô auto; cera auto; bomba de ar; compressor de ar; macaco de carro; cabos de bateria; tapetes auto; triângulo de sinalização; champô para carro; suporte de carro; extintor; alarme de carro", "encher pneu*/roda*; levantar carro/viatura; avariar/avari*/parar estrada carro/sinal*; lavar/encerar/limpar/brilh* carro/viatura !casa; apagar fogo/incendio; proteg* banco*/volante/carro", ""),
     # ------------------------------------------------------------ costura e festa
     "costura": ("linha de costura; agulhas; agulha; tesoura; botões; fecho éclair; linhas; kit de costura; elástico de costura; linha; dedal", "coser/remendar/costur*/por/pregar botao/botoes/roupa/calca*/rasg*/bainha !maquina !tecido; roupa/calca*/camisa rasg*/buraco/descosid*; cortar papel/tecido/pano", "pesca; poda; cabelo; crochet; relva; seringa; insulina; injecção; tissagem; mesa; branca"),
-    "festa": ("balões; balão; velas de aniversário; decoração de festa; grinalda; confetes; kit festa; vela de aniversário; faixa de aniversário; balões de aniversário; enfeites de natal; árvore de natal", "enfeit*/decor* festa/aniversario/salao/natal/baptizado/casamento; soprar/cantar parabens/bolo/aniversario; encher ar festa", "tratador; ensaio"),
+    "festa": ("balões; balão; velas de aniversário; velas para aniversário; vela para aniversário; decoração de festa; grinalda; confetes; kit festa; vela de aniversário; faixa de aniversário; balões de aniversário; enfeites de natal; árvore de natal", "enfeit*/decor* festa/aniversario/salao/natal/baptizado/casamento; soprar/cantar parabens/bolo/aniversario; encher ar festa", "tratador; ensaio"),
 }
 
 __all__ = ["DADOS"]

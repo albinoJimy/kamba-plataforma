@@ -16,7 +16,7 @@ from __future__ import annotations
 import functools
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 from .filtros import _DE_CONVERSA, _singular, negadas
@@ -44,7 +44,8 @@ _VAGAS_SEMPRE: Final = frozenset("algo coisa aquilo".split())
 _INFINITIVO: Final = re.compile(r"[a-z]{2,}(?:ar|er|ir)|por")
 #: Acabam como um infinitivo e nao sao verbos.
 _NAO_VERBOS: Final = frozenset(
-    "mulher bar mar lar ar par lugar familiar celular escolar altar militar solar calcanhar colher talher".split()
+    "mulher bar mar lar ar par lugar familiar celular escolar altar militar solar calcanhar colher talher hamburguer "
+    "freezer cooler mixer blender router toner sueter cadaver polar pilar".split()
 )
 #: Palavras de um pedido, alem das `_DE_CONVERSA`, que nao dizem o que se quer.
 _ABERTURA: Final = _DE_CONVERSA | frozenset(
@@ -71,6 +72,39 @@ def _nome(texto: str) -> tuple[str, ...]:
     return tuple(p for p in _palavras(texto) if p not in _LIGACOES)
 
 
+#: Um destes no pedido, e nao se palpita: quem fala de uma alergia, de uma gravidez ou de alguem que engoliu
+#: alguma coisa nao pode receber um artigo por parecenca. Fica a pesquisa pelas palavras dele.
+_NAO_SE_PALPITA: Final = ("alergi*", "intoleran*", "gravid*", "engoli*", "intoxic*", "envenen*", "bebeu", "overdose", "suicid*")
+#: Os tipos que se comem ou se bebem, e as palavras que num nome dizem que aquele nao: «Agua raz», «Oleo 20W50».
+_DE_COMER: Final = frozenset(
+    "arroz massa feijao fuba farinha-trigo farinha-musseque fermento acucar sal oleo-alimentar oleo-palma azeite vinagre "
+    "tomate-massa caldo-tempero picante maionese-molhos manteiga doce-pao leite leite-condensado leite-infantil papa-infantil "
+    "ovos pao bolachas snacks amendoim chocolate doces cereais cafe cha agua sumo refrigerante energetico cerveja vinho "
+    "espirituosas peixe peixe-seco enlatados-peixe carne frango enchidos queijo-iogurte fruta legumes gelado".split()
+)
+_NAO_SE_COME: Final = (
+    "raz", "castrol", "mobil", "motul", "wd", "wd40", "sae", "tempo", "motor", "travao", "transmissao", "hidraulico", "radiador",
+    "bateria", "lubrificante", "massagem", "essencial", "magnesia", "corporal", "corpo", "cabelo", "capilar", "pele", "rosto",
+    "facial", "micelar", "destilada", "oxigenada", "sanitaria", "colonia", "perfum*", "cloro", "piscina", "mosca", "mosquito",
+    "barata", "rato", "formiga", "veneno", "limpeza", "loica", "louca", "roupa", "chao", "vidro", "sapato", "madeira", "parede",
+    "tinta", "consistente", "corrida", "modelar", "vedante", "banho", "esfoliante", "cao", "gato", "animal", "racao", "brinquedo", "vela", "sabao", "sabonete", "champo", "detergente",
+)
+#: Os tipos que juntam coisas de que um cliente nomeia uma so: quem pede alho nao quer batata.
+_SO_O_QUE_SE_DISSE: Final = frozenset("fruta legumes joias caldo-tempero carne peixe talheres-utensilios chave-alicate".split())
+#: Dizem como se quer, ou a quem se destina o que ja se sabe que e: «coca cola fresca», «pasta para dentes».
+_NAO_DIZEM_QUAL: Final = frozenset(
+    "fresco fresca gelado gelada quente frio fria natural limpo limpa bonito bonita telefone telemovel dente unha cabelo".split()
+)
+#: Acabam uma frase sem descrever nada: «uma pizza para levar».
+_DE_SERVICO: Final = frozenset("levar entregar buscar levantar comer beber".split())
+#: Numa dieta, so serve o artigo que diz que nao tem.
+_DIETAS: Final = frozenset("acucar lactose gluten cafeina".split())
+_SEM_ISSO: Final = frozenset("sem zero diet light 0".split())
+_COM_ALCOOL: Final = frozenset("cerveja vinho espirituosas".split())
+#: O que se le de uma mensagem: o mesmo que chega a pesquisa (`LIMITE_DA_QUERY` do AGR).
+_CARACTERES: Final = 256
+
+
 @dataclass(frozen=True)
 class _Uso:
     """Um grupo por palavra que tem de la estar, com as que servem no lugar dela, e as que nao podem."""
@@ -88,7 +122,8 @@ def _alguma(moldes: Iterable[str], palavras: Sequence[str]) -> bool:
 
 
 #: Os verbos de que uma forma e outra palavra: «casa», «calça», «bebé», «barra», «nada».
-_SEM_FORMAS: Final = frozenset("casar calcar beber barrar nadar".split())
+#: «Batata frita» e um prato, e nao quem frita batatas.
+_SEM_FORMAS: Final = frozenset("casar calcar beber barrar nadar fritar".split())
 _TERMINACOES: Final = {"ar": "a e am em ando ava ou".split(), "er": "e a em am endo ia".split(), "ir": "e a em am indo ia".split()}
 
 
@@ -165,6 +200,8 @@ def _sem_os_de_fora(palavras: Sequence[str], i: int, comprido: int, tipos: Itera
         comprido -= palavras[fim] not in _LIGACOES
         fim += 1
     resto = [*palavras[:i], *palavras[fim:]]
+    if any(t in _DE_COMER for t in tipos) and (_alguma(_NAO_SE_COME, resto) or any(re.fullmatch(r"\d+w\d*", p) for p in resto)):
+        tipos = tuple(t for t in tipos if t not in _DE_COMER)
     return tuple(t for t in tipos if not any(_contem(resto, f) for f in _tipos()[t].fora))
 
 
@@ -205,6 +242,10 @@ class Leitura:
     descreve: bool = False
     #: A palavra que diz qual deles, quando o cliente disse o nome: «preto» em «feijao preto».
     qual: str | None = None
+    #: O nome que ele disse, quando esse tipo junta coisas diferentes: «alho», e nao «legumes».
+    dito: tuple[str, ...] = field(default=(), repr=False)
+    #: O que ele recusou: «sem amendoim».
+    recusadas: frozenset[str] = field(default=frozenset(), repr=False)
 
 
 def _e_verbo(palavra: str) -> bool:
@@ -232,10 +273,34 @@ def _qual(cruas: Sequence[str], palavras: Sequence[str], i: int, comprido: int) 
         i += 1
     if i == len(cruas) or not cruas[i].isalpha() or cruas[i] in _ABERTURA or palavras[i] in _ANTES_DO_NOME:
         return None
+    if palavras[i] in _NAO_DIZEM_QUAL:
+        return None
     if _e_verbo(cruas[i]) or (para and not _nomeados(palavras, i)[0]):
         return None
     # So uma palavra que a lista conhece: «tinta brnca» e um erro de escrita, e nao outra tinta.
     return palavras[i] if palavras[i] in _conhecidas() else None
+
+
+def _pelo_nome(cruas: Sequence[str], palavras: Sequence[str], i: int, comprido: int, tipos: tuple[str, ...]) -> Leitura:
+    """Quem disse o nome. «Geleira e fogao» sao dois pedidos, e valem os dois."""
+    fim = i
+    for falta in range(comprido, 0, -1):
+        while palavras[fim] in _LIGACOES and falta != comprido:
+            fim += 1
+        fim += 1
+    outros = []
+    for j in range(fim, len(cruas) - 1):
+        if cruas[j] == "e" or cruas[j] == "mais":
+            k = j + 1
+            while k < len(cruas) and (cruas[k].isdigit() or cruas[k] in _ABERTURA):
+                k += 1
+            n, quais = _nomeados(palavras, k) if k < len(cruas) else (0, ())
+            outros += _sem_os_de_fora(palavras, k, n, quais) if n else ()
+    if set(outros) - set(tipos):
+        return Leitura(tuple(dict.fromkeys((*tipos, *outros))))
+    dito = tuple(p for p in palavras[i:fim] if p not in _LIGACOES) if set(tipos) <= _SO_O_QUE_SE_DISSE else ()
+    # «Fruta» e «legumes» sao o nome do conjunto: vale qualquer um.
+    return Leitura(tipos, qual=_qual(cruas, palavras, i, comprido), dito=() if dito in {(t,) for t in _SO_O_QUE_SE_DISSE} else dito)
 
 
 def ler(texto: str) -> Leitura:
@@ -250,7 +315,22 @@ def ler(texto: str) -> Leitura:
     >>> ler("algo para a escola"), ler("quero a camisa azul").tipos
     (Leitura(tipos=(), descreve=True, qual=None), ('camisa',))
     """
+    texto = texto[:_CARACTERES]
+    leitura = _ler(texto)
+    if not leitura.tipos and not leitura.descreve:
+        return leitura
+    recusadas = frozenset(_singular(p) for p in negadas(texto))
+    if "alcool" in recusadas:
+        leitura = replace(leitura, tipos=tuple(t for t in leitura.tipos if t not in _COM_ALCOOL))
+    return replace(leitura, recusadas=recusadas)
+
+
+def _ler(texto: str) -> Leitura:
     cruas, palavras = _cruas(texto), _palavras(texto)
+    if _alguma(_NAO_SE_PALPITA, palavras):
+        return Leitura()
+    if len(cruas) > 2 and cruas[-2] == "para" and cruas[-1] in _DE_SERVICO:
+        cruas, palavras = cruas[:-2], palavras[:-2]
     # A primeira palavra que diz alguma coisa, e se antes dela ja se estava a descrever.
     i, vaga = 0, False
     while i < len(cruas) and (
@@ -267,9 +347,11 @@ def ler(texto: str) -> Leitura:
     # «Açúcar» e «colar» acabam como um verbo, e sao nomes.
     vaga = vaga or (not comprido and _e_verbo(cruas[i]) and palavras[i] in _conhecidas())
     recusadas = {_singular(p) for p in negadas(texto)}
+    # Cada palavra uma vez: um uso so quer saber se ela la esta.
+    vistas = tuple(dict.fromkeys(palavras))
     pelo_uso = tuple(
         q for q, t in _tipos().items()
-        if any(u.casa(palavras) for u in t.usos) and not any(n[0] in recusadas for n in t.nomes)
+        if any(u.casa(vistas) for u in t.usos) and not any(n[0] in recusadas for n in t.nomes)
     )
     # Numa frase comprida, o primeiro nome pode ser so o assunto: «o meu telefone morre a meio do dia…».
     conta_uma_historia = bool(pelo_uso) and (
@@ -280,7 +362,7 @@ def ler(texto: str) -> Leitura:
     if comprido and not vaga and not conta_uma_historia:
         ditos = _sem_os_de_fora(palavras, i, comprido, tipos)
         if ditos:
-            return Leitura(ditos, qual=_qual(cruas, palavras, i, comprido))
+            return _pelo_nome(cruas, palavras, i, comprido, ditos)
         # «Leite de coco» nao e leite: o que partilhar a palavra e so parecido.
         vaga = True
     descreve = vaga or any(
@@ -294,8 +376,49 @@ def ler(texto: str) -> Leitura:
             n, quais = _nomeados(palavras, j)
             quais = _sem_os_de_fora(palavras, j, n, quais) if n else ()
             if quais:
-                return Leitura(quais, qual=_qual(cruas, palavras, j, n))
+                return _pelo_nome(cruas, palavras, j, n, quais)
     return Leitura(pelo_uso, descreve or bool(pelo_uso))
+
+
+#: Numa queixa ou num aviso, o nome do artigo e o assunto, e nao um pedido.
+_NAO_E_UM_PEDIDO: Final = (
+    "comprei", "veio", "vieram", "chegou", "recebi", "devol*", "avari*", "estrag*", "partid*", "queimou", "reclam*", "funciona*",
+    "liga", "ligou", "parou", "erro", "engan*", "estou", "sou", "moro", "fui", "foi", "era", "depois", "ontem", "amanha",
+)
+_DE_QUEM_PEDE: Final = frozenset(
+    "algo coisa cena quero queria quer preciso precisava procuro busco tem tens ha havera vende vendem arranja arranjam para".split()
+)
+
+
+def e_um_pedido(texto: str) -> bool:
+    """Se a mensagem pede um artigo que a lista conhece, e nao fala so dele. Para quando mais ninguem o decidiu.
+
+    >>> [e_um_pedido(t) for t in ("algo para passar a roupa", "geleira", "a capa que comprei veio partida", "estou na mesa 5")]
+    [True, True, False, False]
+    """
+    cruas = _cruas(texto[:_CARACTERES])
+    if _alguma(_NAO_E_UM_PEDIDO, cruas) or not ler(texto).tipos:
+        return False
+    # Um nome sozinho tambem se pede assim: «geleira», «capa para iphone».
+    return bool(_DE_QUEM_PEDE & set(cruas)) or sum(p not in _ABERTURA for p in cruas) <= 2
+
+
+def serve(leitura: Leitura, nome: str) -> bool:
+    """Se um artigo com este nome cabe no que se pediu e no que se recusou.
+
+    >>> serve(ler("algo para barrar no pão sem amendoim"), "Manteiga de amendoim")
+    False
+    >>> serve(ler("quero alho"), "Batata rena 1kg"), serve(ler("quero alho"), "Alho 500 g")
+    (False, True)
+    """
+    palavras = _palavras(nome)
+    for palavra in leitura.recusadas:
+        diz_que_nao_tem = any(a in _SEM_ISSO and b == palavra for a, b in zip(palavras, palavras[1:], strict=False)) or (
+            palavra in _DIETAS and bool(_SEM_ISSO & set(palavras))
+        )
+        if not diz_que_nao_tem and (palavra in palavras or palavra in _DIETAS):
+            return False
+    return not leitura.dito or _contem(palavras, leitura.dito)
 
 
 def diz_o_nome(tipos: Iterable[str], nome: str) -> bool:
@@ -321,4 +444,4 @@ def nomes_a_procurar(tipos: Iterable[str]) -> tuple[tuple[tuple[str, ...], ...],
     return tuple(tuple(map(_plurais, n)) for n in nomes if len(n) == 1 or not curtos & set(n))
 
 
-__all__ = ["Leitura", "diz_o_nome", "ler", "nomes_a_procurar", "tipos_do_artigo"]
+__all__ = ["Leitura", "diz_o_nome", "e_um_pedido", "ler", "nomes_a_procurar", "serve", "tipos_do_artigo"]
