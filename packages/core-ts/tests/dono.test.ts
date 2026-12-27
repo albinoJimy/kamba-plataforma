@@ -275,7 +275,9 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     );
     // Os avisos nao levam numero nenhum: o tenant, o destino e o momento.
     assert.deepEqual(Object.keys(m.avisos[0] ?? {}).sort(), ["destino", "momento", "tenantId"]);
-    assert.deepEqual(await m.troca.estado(TENANT_A), { estado: "pendente", prazo: new Date(INICIO.getTime() + 72 * HORA) });
+    const vista = { estado: "pendente", prazo: new Date(INICIO.getTime() + 72 * HORA) };
+    assert.deepEqual(await m.troca.estado(TENANT_A), { ...vista, daqui: false });
+    assert.deepEqual(await m.troca.estado(TENANT_A, "p1"), { ...vista, daqui: true });
   });
 
   it("um cookie roubado sem o OTP do antigo nao troca antes das 72 h, e troca depois", async () => {
