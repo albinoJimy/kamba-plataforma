@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.310 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.311 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7225,6 +7225,16 @@ estão em `tickets/KAM-547.md` e em `../docs/evidencia/KAM-547.md`.
 | A loja à espera da Meta há mais tempo | `loja_template_por_aprovar_age_seconds` | — | *proposta*. *Gauge*. Conta também a mensagem que ninguém pediu, e essa conta desde que o número se ligou |
 | As mensagens que não podem sair | `loja_templates_parados`, com a etiqueta `motivo` | — | *proposta*. *Gauge*. Lista fechada: os motivos da Meta, os nossos (`em_pausa`, `desactivada`, `marketing`, `texto_diferente`, `sem_motivo`) e `outro` |
 
+### 3.189 Os SMS da loja seguem o dono (KAM-552)
+
+*Emenda 1.311, **proposta**.* Sem DDL: lê a `owner_phone_changes` do §3.182. O desenho e os limites estão em `tickets/KAM-552.md` e em `../docs/evidencia/KAM-552.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O número dos SMS que é de antes da troca | `do_anterior`, no estado que a página «Avisos por SMS» lê | — | *proposta*. Um número da `owner_contacts` provado antes da última troca `feita`, ou com essa troca ainda sem o número novo guardado. Não recebe nada. É a leitura que o recusa, e não uma escrita que podia falhar |
+| A passagem para o número novo | `passarPara` | — | *proposta*. Sem outro código: o número provou a posse na troca. Só se havia um número provado antes, e só com o número da última troca. Faz-se quando a troca se conclui e, outra vez, quando o dono pede o código para entrar |
+| O que já se avisou | `owner_notices` desde a última troca | todas as da loja | *proposta*. O dono novo ouve falar do que se tinha dito ao número de antes. O intervalo e o tecto por dia continuam a ser da loja |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7555,3 +7565,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.308 | Dezembro 2026 | **Emenda (*proposta*), KAM-545: a entrada segue o dono, e não o telefone do registo.** §3.182 nova: `owner_phone_changes.telefone_enc`, `onboarding_otp.destinos`, `platform.registo_casos_do_dono`, a política `registo_busca` nas trocas e o SMS `numero_do_dono_a_mudar`. §3.176: sai o `numero_mudou`. DDL na revisão `0186`. | Equipa KAMBÁ (redigido por agente) |
 | 1.309 | Dezembro 2026 | **Emenda (*proposta*), KAM-547: a loja que cumpre tudo activa-se, e responde.** §3.184 nova: a conversa do teste aberto, o direito ao módulo durante o teste, quem escreve os gates `dpa` e `consentimento`, o canal que se liga com a loja e a série `onboarding_activacao_parada_age_seconds`. O `PRAZO_DO_TESTE_S` passa de 60 a 300. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.310 | Dezembro 2026 | **Emenda (*proposta*), KAM-550: as mensagens-modelo de uma loja nova, e os avisos do guia ao dono.** §3.187 nova: as colunas `waba_id`, `tentado_at`, `motivo` e `pendente_at` da `message_templates`, a flag `KAMBA_TEMPLATES_DA_LOJA` e duas séries. O `onboarding_aviso.aviso` do §3.169 ganha três valores. DDL na revisão `0191`. | Equipa KAMBÁ (redigido por agente) |
+| 1.311 | Dezembro 2026 | **Emenda (*proposta*), KAM-552: os SMS da loja seguem o dono.** §3.189 nova: o estado `do_anterior`, a passagem para o número novo e o que conta como já avisado depois de uma troca. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

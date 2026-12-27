@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.310"
+versao_dicionario: "1.311"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -37084,6 +37084,35 @@ entradas:
       - "texto_diferente"
       - "sem_motivo"
       - "outro"
+    variantes_literais: []
+  - seccao: "3.189"
+    conceito: "O número dos SMS que é de antes da troca"
+    canonico: "do_anterior, no estado que a página «Avisos por SMS» lê"
+    literais:
+      - "do_anterior"
+    nomes:
+      - "do_anterior"
+    nomes_nota:
+      - "owner_contacts"
+      - "feita"
+    variantes_literais: []
+  - seccao: "3.189"
+    conceito: "A passagem para o número novo"
+    canonico: "passarPara"
+    literais:
+      - "passarPara"
+    nomes:
+      - "passarPara"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.189"
+    conceito: "O que já se avisou"
+    canonico: "owner_notices desde a última troca"
+    literais:
+      - "owner_notices"
+    nomes:
+      - "owner_notices"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:
