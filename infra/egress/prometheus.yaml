@@ -14,11 +14,21 @@
 #
 # Uma nota para o KAM-080: o Alertmanager vai precisar de sair — enviar um
 # alerta e uma saida —, e esse destino entra aqui com aquele ticket, com o FQDN
-# do canal escolhido. O Prometheus em si nao sai.
+# do canal escolhido.
+#
+# KAM-522: o Prometheus sai para **um** sitio, a nossa propria entrada publica, que ele
+# sonda de minuto a minuto. O nome publico nao se versiona: `entrada.invalid` (um nome que
+# a RFC 2606 garante que nao existe) marca o lugar, e o `aplicar` troca-o no no.
 #
 # Cada destino: `fqdn`, `porta`, `protocolo`, `razao` e `ticket` (KAM-NNN).
 
 version: 1
 servico: prometheus
 por_omissao: negar
-destinos: []
+destinos:
+  - fqdn: entrada.invalid
+    porta: 443
+    protocolo: https
+    razao: >-
+      A nossa entrada publica, para a sonda do KAM-522. O `aplicar` escreve o nome verdadeiro, lido do `Ingress`.
+    ticket: KAM-522

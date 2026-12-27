@@ -149,6 +149,15 @@ items:
           - "get"
           - "create"
           - "patch"
+      # KAM-522: so para ler o nome publico, que a sonda da entrada usa. Nao o muda.
+      - apiGroups:
+          - "networking.k8s.io"
+        resources:
+          - "ingresses"
+        verbs:
+          - "get"
+        resourceNames:
+          - "entrada"
   - apiVersion: "rbac.authorization.k8s.io/v1"
     kind: "RoleBinding"
     metadata:

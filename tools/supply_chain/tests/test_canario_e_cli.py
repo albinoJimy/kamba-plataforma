@@ -306,7 +306,9 @@ class TestRepositorioReal(unittest.TestCase):
         # cada numero novo no projecto `kamba-meta-tokens`): um destino que o proxy ja abria.
         # **KAM-515: de 28 para 29.** O `api.doppler.com` passa do `gwy` para o `gwy-canais`,
         # que declara tambem a Graph API: nenhum FQDN novo.
-        self.assertEqual(resumo["destinos"], 29)
+        # **KAM-522: de 29 para 31.** O `prometheus` declara a nossa entrada publica, que sonda
+        # (`entrada.invalid`, o lugar do nome), e o `proxy-saida` abre-a: um FQDN novo, nosso.
+        self.assertEqual(resumo["destinos"], 31)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12

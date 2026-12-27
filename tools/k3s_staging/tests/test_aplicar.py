@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from compose_prod import envoy
 from k3s_staging import aplicar, cli, fonte, gerar, lint, valores
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -59,6 +60,8 @@ class Falso(aplicar.Cluster):
         #: As chaves que o Secret dos valores tem no cluster: os nomes, e nunca um valor.
         self.chaves = sorted(CLASSIFICACAO.base)
         self.versao = "1"
+        #: O nome do `Ingress` `entrada` (KAM-522).
+        self.entrada = ""
 
     def correr(self, *args: str, entrada: str | None = None, tempo: float = 0):
         self.pedidos.append(args)
@@ -71,6 +74,8 @@ class Falso(aplicar.Cluster):
             job = next(o for o in reversed(self.aplicados) if o["metadata"]["name"] == args[2])
             mau = bool(self.falha) and self.falha in " ".join(job["spec"]["template"]["spec"]["containers"][0]["args"])
             saida = json.dumps({"status": {"failed": 1} if mau else {"succeeded": 1}})
+        elif args[:3] == ("get", "ingress", "entrada"):
+            saida = self.entrada
         elif args[:2] == ("get", "service"):
             saida = "192.0.2.53"
         elif args[:3] == ("get", "configmap", valores.NOMES):
@@ -261,7 +266,46 @@ class TestAplicar(Ensaio):
                 for item in v.get("configMap", {}).get("items", []):
                     self.assertIn(item["key"], mapas[v["configMap"]["name"]]["data"], nome)
         regras = {p.name for p in (RAIZ / "infra/compose/prometheus/regras").glob("*.yml")}
-        self.assertEqual({k.partition("-")[2] for k in mapas["prometheus-ficheiros"]["data"]}, regras | {"prometheus.yml"})
+        self.assertEqual({k.partition("-")[2] for k in mapas["prometheus-ficheiros"]["data"]}, regras | {"prometheus.yml", "entrada.yml"})
+
+    def test_a_entrada_publica_escreve_se_na_sonda_e_no_proxy(self):
+        """KAM-522: o nome le-se do `Ingress`, e nao se imprime."""
+        def cluster(codigo: int, saida: str):
+            return mock.Mock(tentar=mock.Mock(return_value=subprocess.CompletedProcess([], codigo, saida, "")))
+
+        limpos = aplicar.configuracoes(RAIZ, SERVICOS)
+        mapas = aplicar.configuracoes(RAIZ, SERVICOS)
+        with contextlib.redirect_stdout(io.StringIO()) as dito, contextlib.redirect_stderr(dito):
+            self.assertTrue(aplicar.escrever_a_entrada(cluster(0, "loja.exemplo.test\n"), mapas))
+        self.assertNotIn("exemplo", dito.getvalue())
+        alvo = next(v for k, v in mapas["prometheus-ficheiros"]["data"].items() if k.endswith("-entrada.yml"))
+        self.assertEqual(json.loads(alvo), [{"targets": ["loja.exemplo.test"]}])
+        proxy = next(v for k, v in mapas["proxy-saida-ficheiros"]["data"].items() if k.endswith("-envoy.yaml"))
+        self.assertIn('- "loja.exemplo.test:443"', proxy)
+        self.assertNotIn(envoy.ENTRADA_POR_ESCREVER, proxy)
+        # Sem nome, sem licenca, ou com um texto que nao e um nome: nada muda, diz-se, e a instalacao segue.
+        for codigo, saida in ((0, ""), (1, ""), (0, 'a"\n- x.test'), (0, "SEM.pontos/x")):
+            with self.subTest(codigo=codigo, saida=saida), contextlib.redirect_stderr(io.StringIO()) as aviso:
+                mapas = aplicar.configuracoes(RAIZ, SERVICOS)
+                self.assertFalse(aplicar.escrever_a_entrada(cluster(codigo, saida), mapas))
+                self.assertEqual(mapas, limpos)
+                self.assertIn("fica sem sonda", aviso.getvalue())
+
+    def test_o_nome_publico_chega_ao_cluster_e_troca_os_dois_pods(self):
+        """KAM-522: escreve-se antes do resumo; depois dele, o Prometheus e o proxy ficavam com o antigo."""
+        def resumos(cluster: Falso) -> dict[str, str]:
+            codigo, saida = self.aplicar(cluster)
+            self.assertEqual(codigo, 0, saida)
+            self.assertNotIn("exemplo", saida)
+            return {o["metadata"]["name"]: o["spec"]["template"]["metadata"]["annotations"]["kamba/resumo"]
+                    for o in cluster.aplicados if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS}
+
+        com, sem = Falso(), Falso()
+        com.entrada = "loja.exemplo.test"
+        antes, depois = resumos(sem), resumos(com)
+        self.assertEqual({n for n in antes if antes[n] != depois[n]}, {"prometheus", "proxy-saida"})
+        mapa = next(o for o in com.aplicados if o["metadata"]["name"] == "prometheus-ficheiros" and o["kind"] == "ConfigMap")
+        self.assertIn("loja.exemplo.test", "".join(mapa["data"].values()))
 
     def test_nenhum_valor_passa_por_aqui(self):
         """O comando nao escreve Secret nenhum, e o molde de cada servico nao leva um valor."""
