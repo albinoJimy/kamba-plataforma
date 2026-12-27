@@ -265,3 +265,24 @@ scrape_configs:
           - com-reembolsos
         type: A
         port: 3014
+
+  # KAM-522. A entrada publica, de minuto a minuto, pelo caminho de fora: o nome, o certificado, o
+  # Traefik, a borda e o GWY. Sai pelo `proxy-saida`, que e quem resolve nomes de fora.
+  #
+  # Corre no mesmo servidor: **nao ve a falha dele, nem a da rede que o liga ao mundo**. Isso pede
+  # uma sonda de fora (`docs/observabilidade.md` §5). A regra e a `entrada_publica_em_baixo`.
+  - job_name: entrada_publica
+    scheme: https
+    metrics_path: /sonda
+    scrape_interval: 1m
+    scrape_timeout: 10s
+    follow_redirects: false
+    # O `HTTPS_PROXY` do compose. So este `job` o le: os outros falam com a rede interna.
+    proxy_from_environment: true
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/alvos/entrada.yml
+    relabel_configs:
+      # O endereco publico nao vai em etiqueta: um alerta acaba num canal.
+      - target_label: instance
+        replacement: entrada

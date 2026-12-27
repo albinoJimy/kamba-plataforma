@@ -1464,3 +1464,90 @@ tests:
       - eval_time: 22m
         alertname: base_quase_sem_ligacoes
         exp_alerts: []
+
+  # ---------------------------------- a sonda da entrada publica (KAM-522)
+  #
+  # Uma leitura por minuto, com a avaliacao de 30 em 30 s: a primeira falha chega aos 5 min.
+
+  - interval: 1m
+    name: "entrada_publica_em_baixo: a primeira falha nao dispara, a segunda dispara, e a primeira boa resolve"
+    input_series:
+      - series: 'up{job="entrada_publica",instance="entrada"}'
+        values: '1x4 0x9 1x10'
+    alert_rule_test:
+      - eval_time: 5m30s
+        alertname: entrada_publica_em_baixo
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: entrada_publica_em_baixo
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: entrada
+              job: entrada_publica
+              instance: entrada
+            exp_annotations:
+              resumo: A entrada publica nao respondeu a duas sondas seguidas.
+              limite: A sonda corre no mesmo servidor. Nao ve a falha dele nem a da rede dele, nem se a Meta nos chama.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
+      # Uma so regra: a mesma falha nao da tambem o `alvo_em_baixo`.
+      - eval_time: 12m
+        alertname: alvo_em_baixo
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: entrada_publica_em_baixo
+        exp_alerts: []
+
+  - interval: 1m
+    name: "entrada_publica_em_baixo: uma falha sozinha, ou alternada, NAO dispara"
+    input_series:
+      - series: 'up{job="entrada_publica",instance="entrada"}'
+        values: '1x4 0 1x4 0 1 0 1 0 1x5'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: entrada_publica_em_baixo
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: entrada_publica_em_baixo
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: entrada_publica_em_baixo
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: entrada_publica_em_baixo
+        exp_alerts: []
+
+  # Depois de o Prometheus arrancar com a base vazia: uma leitura so nao chega.
+  - interval: 1m
+    name: "entrada_publica_em_baixo: a primeira leitura de todas, a falhar, NAO dispara sozinha"
+    input_series:
+      - series: 'up{job="entrada_publica",instance="entrada"}'
+        values: '0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: entrada_publica_em_baixo
+        exp_alerts: []
+
+  # De noite o `ingress_parado` cala-se. A sonda nao: as series sinteticas comecam a meia-noite UTC.
+  - interval: 1m
+    name: "sonda_da_entrada_ausente: sem alvo, ao fim de dez minutos; e com alvo, nunca"
+    input_series:
+      - series: 'up{job="entrada_publica",instance="entrada"}'
+        values: '_x20 0x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: sonda_da_entrada_ausente
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: sonda_da_entrada_ausente
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: entrada
+              job: entrada_publica
+            exp_annotations:
+              resumo: Ninguem esta a sondar a entrada publica.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
+      - eval_time: 30m
+        alertname: sonda_da_entrada_ausente
+        exp_alerts: []

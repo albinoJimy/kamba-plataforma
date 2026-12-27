@@ -121,14 +121,46 @@ groups:
       # substituido (medido em `staging`, 2026-12-24). Um alvo mesmo em baixo tem um
       # 0 novo a cada 30 s (`scrape_interval`), e dispara no mesmo prazo. Os 60 s
       # sao dois intervalos: se o intervalo subir, este numero sobe com ele.
+      #
+      # A `entrada_publica` fica de fora: tem a regra dela, a seguir, e a mesma falha dava dois P1.
       - alert: alvo_em_baixo
-        expr: 'up == 0 and time() - timestamp(up) < 60'
+        expr: 'up{job!="entrada_publica"} == 0 and time() - timestamp(up) < 60'
         for: 2m
         labels:
           severity: P1
           componente: plataforma
         annotations:
           resumo: Um alvo de raspagem esta em baixo.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
+
+      # ------------------------------ §9.2 linha 1, a metade da sonda (KAM-522)
+      #
+      # «Sonda falha 2x»: uma volta por minuto, e nenhuma boa nas duas ultimas. **Conta falhas e
+      # nao espera com `for`:** com `for: 1m` uma so falha disparava, conforme a hora a que a
+      # regra se avaliava. Os 130 s sao duas voltas e uma folga: se o intervalo mudar, mudam com ele.
+      #
+      # A qualquer hora, ao contrario do `ingress_parado`: nao depende de haver clientes.
+      - alert: entrada_publica_em_baixo
+        expr: 'max_over_time(up{job="entrada_publica"}[130s]) == 0 and count_over_time(up{job="entrada_publica"}[130s]) >= 2'
+        for: 0m
+        labels:
+          severity: P1
+          componente: entrada
+        annotations:
+          resumo: A entrada publica nao respondeu a duas sondas seguidas.
+          limite: A sonda corre no mesmo servidor. Nao ve a falha dele nem a da rede dele, nem se a Meta nos chama.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
+
+      # Uma sonda sem alvo cala-se, e o silencio parecia saude. Acontece quando o `aplicar` nao
+      # conseguiu ler o nome publico, ou quando a instalacao ainda nao tem nenhum.
+      - alert: sonda_da_entrada_ausente
+        expr: 'absent(up{job="entrada_publica"})'
+        for: 10m
+        labels:
+          severity: P2
+          componente: entrada
+        annotations:
+          resumo: Ninguem esta a sondar a entrada publica.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
 
       # --------------------------------------------------------- §9.2 linha 2

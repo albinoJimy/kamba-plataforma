@@ -21,6 +21,7 @@ from pathlib import Path
 
 from compose_prod import canario, cli, envoy, lint
 from compose_prod.egress_dez import DESTINOS
+from kamba_yaml import load_file
 
 RAIZ = Path(__file__).resolve().parents[3]
 
@@ -262,6 +263,17 @@ class TestArvoreReal(unittest.TestCase):
         for fqdn in dados.allowlist:
             self.assertIn(f'"{fqdn}"', texto)
             self.assertIn(f'"{fqdn}:443"', texto)
+
+    def test_o_tunel_da_sonda_fecha_se_entre_duas_sondas(self) -> None:
+        """KAM-522: com a ligacao guardada, um certificado estragado nao se via."""
+        configuracao = load_file(RAIZ / "infra/compose/prometheus/prometheus.yml")
+        sonda = next(s for s in configuracao["scrape_configs"] if s["job_name"] == "entrada_publica")
+        self.assertEqual(sonda["scrape_interval"], "1m")
+        self.assertLess(envoy.TUNEL_DA_SONDA_S, 60)
+        texto = (RAIZ / lint.ENVOY).read_text(encoding="utf-8")
+        permitidos, _, entrada = texto.partition("- name: entrada\n")
+        self.assertNotIn(f'- "{envoy.ENTRADA_POR_ESCREVER}"', permitidos)
+        self.assertIn(f"idle_timeout: {envoy.TUNEL_DA_SONDA_S}s", entrada.partition("- name: negados")[0])
 
     def test_o_gerado_nega_por_omissao_e_registra(self) -> None:
         texto = (RAIZ / lint.ENVOY).read_text(encoding="utf-8")

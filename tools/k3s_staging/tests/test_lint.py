@@ -65,7 +65,9 @@ class TestOTodo(unittest.TestCase):
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
-            {"gwy", "gwy-canais", "agr", "litellm", "onboarding-lote", "onboarding-web", "worker-canal-entrada", "worker-canal-consumidor", "worker-canal-hnd", "pay"},
+            {"gwy", "gwy-canais", "agr", "litellm", "onboarding-lote", "onboarding-web", "worker-canal-entrada", "worker-canal-consumidor", "worker-canal-hnd", "pay",
+             # KAM-522: a sonda da entrada publica.
+             "prometheus"},
         )
 
 
@@ -305,9 +307,11 @@ class TestRedes(unittest.TestCase):
         self.assertTrue(tem("com", "postgres", lint.QUALQUER))
         self.assertFalse(tem("proxy-tls", "postgres", lint.QUALQUER))
         self.assertTrue(tem("gwy", "proxy-saida", 3128))
-        for sem_destinos in ("com", "chatwoot", "idx", "prometheus"):
+        for sem_destinos in ("com", "chatwoot", "idx", "alertmanager"):
             self.assertFalse(tem(sem_destinos, "proxy-saida", 3128), sem_destinos)
         self.assertEqual({a for a, b, p, _ in caminhos if b == "mundo"}, {"proxy-saida"})
+        # KAM-522: a unica volta para dentro e a nossa entrada publica, e so por ele.
+        self.assertEqual({(a, p) for a, b, p, _ in caminhos if b == "traefik" and p != 53}, {("proxy-saida", 8443)})
         self.assertEqual({b for a, b, _, _ in caminhos if a == "traefik"}, {"proxy-tls"})
         self.assertEqual({b for a, b, _, _ in caminhos if a in ("mundo", "kube-system", "default")}, set())
         self.assertEqual({b for a, b, _, _ in caminhos if a == lint.IMPREVISTO}, {gerar.DNS})
@@ -412,7 +416,7 @@ class TestSaidas(unittest.TestCase):
             (lambda d: d.update(por_omissao="abrir"), "a lista de saidas nao nega por omissao"),
             (lambda d: d["destinos"].append(destino), "exemplo.ao: aberto, e nenhum servico o declara"),
             (lambda d: d["sem_destino"].append({"fqdn": "a.ao", "razao": "x" * 30}), "a.ao: fechado, e nenhum servico o declara"),
-            (lambda d: d["destinos"].pop(), "lookaside.fbsbx.com: declarado, sem destino e sem razao"),
+            (lambda d: d["destinos"].pop(), "entrada.invalid: declarado, sem destino e sem razao"),
             (lambda d: d["sem_destino"].pop(), "generativelanguage.googleapis.com: declarado, sem destino e sem razao"),
             (lambda d: d["destinos"].append(destino | {"fqdn": "api.openai.com"}), "api.openai.com: aberto e fechado ao mesmo tempo"),
             (lambda d: d["sem_destino"][0].update(razao=""), "api.openai.com: sem razao"),

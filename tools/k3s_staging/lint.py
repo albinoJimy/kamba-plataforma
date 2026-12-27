@@ -420,14 +420,15 @@ def caminhos(objectos: Objectos, amb: Ambiente = STAGING) -> set[Caminho]:
 def caminhos_do_compose(
     servicos: Mapping[str, fonte.Servico], saem: set[str], portas: frozenset[Porta]
 ) -> set[Caminho]:
-    """O que as redes do compose deixam, com as quatro diferencas fechadas.
+    """O que as redes do compose deixam, com as cinco diferencas fechadas.
 
     1. o `proxy-saida` so recebe de quem tem destinos na lista dele, e so na porta dele;
        no compose, qualquer servico da rede `app` chegava la;
     2. a rede `edge` era a rota para fora, e aqui e so do `proxy-saida`: a borda nao sai,
        e nao fala com ele;
     3. o resolvedor de nomes, que no compose e do Docker;
-    4. a entrada da borda vem so do Traefik, em vez de uma porta publicada.
+    4. a entrada da borda vem so do Traefik, em vez de uma porta publicada;
+    5. o `proxy-saida` chega ao Traefik, que e a nossa entrada publica (KAM-522).
 
     Um passo da base fala com as redes do servico que o leva, e nunca sai.
     """
@@ -438,6 +439,7 @@ def caminhos_do_compose(
     }
     resultado |= {(n, gerar.PROXY, envoy.PORTA, "TCP") for n in saem & set(servicos)}
     resultado |= {("traefik", gerar.BORDA_SERVICO, 8443, "TCP"), (gerar.PROXY, "mundo", 443, "TCP")}
+    resultado |= {(gerar.PROXY, "traefik", gerar.PORTA_DO_TRAEFIK, "TCP")}
     for x in ("TCP", "UDP"):
         resultado |= {(n, gerar.DNS, 1053, x) for n in (*dentro, IMPREVISTO)}
         # So o proxy resolve nomes de fora, no resolvedor do no, que nao se sabe onde esta.

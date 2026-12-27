@@ -19,8 +19,8 @@ from k3s_staging import aplicar, limite, lote
 
 RAIZ = Path(__file__).resolve().parents[3]
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
-#: As funcoes da base com que o dono confirma, pelo nome. Uma que escape a isto apanha-a o G1, que mede o gasto de cada corrida.
-CONFIRMAM = re.compile(r"platform\.\w*(confirmar|receber)\(")
+#: As funcoes da base com que o dono confirma, pelo nome, e a rota do painel. Uma que escape a isto apanha-a o G1, que mede o gasto de cada corrida.
+CONFIRMAM = re.compile(r"platform\.\w*(confirmar|receber)\(|/painel/confirmar-pagamento")
 #: Nao sao medicoes: nao correm num lote.
 NAO_SAO = {"atendimento", "valores"}
 

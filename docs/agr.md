@@ -1884,6 +1884,10 @@ sessão:
 - **O mesmo pedido repetido não confirma duas vezes**: a chave é a mesma, e a resposta é o que ficou decidido.
 - **Com a flag ligada, a credencial do painel é obrigatória no arranque** (KAM-507), e o `k3s_staging check` recusa a flag sem o endereço do
   AGR e a credencial dos dois lados. Com ela desligada, nenhum aviso do WhatsApp manda o dono ao painel ver um comprovativo.
+- **A pergunta que ficou no WhatsApp fecha-se** (KAM-525, `tls/resposta_no_painel.py`): se ela lá saiu, o dono lê na conversa que já não
+  tem de escrever o valor. Essa mensagem pode não sair, com a janela fechada, e por isso não é ela que decide: **depois de uma resposta no
+  painel, um valor solto só confirma outro pagamento se o dono já recebeu a pergunta dele depois disso**; senão, pede-se o número do pedido. Sem nada à espera, durante 24 h,
+  o dono ouve que já respondeu.
 
 **Limites:** «não recebi» continua só no WhatsApp. Por pagar, o painel não mostra o valor, mas o
 aviso de encomenda nova no WhatsApp leva-o (KAM-434).
@@ -3138,3 +3142,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.85 | 2026-12-27 | KAM-413 | §7-F: até três produtos a quem junta um artigo ao carrinho, uma vez por carrinho, atrás de flag desligada |
 | 1.86 | 2026-12-27 | KAM-411 | §7-F: a mudança que a loja propõe num pedido por pagar, com dois botões, e o aviso do prazo prolongado |
 | 1.87 | 2026-12-27 | KAM-523 | §7-F: um ficheiro com o pedido já pago tem saída, e uma só resposta por álbum |
+| 1.88 | 2026-12-27 | KAM-525 | §7-F: depois de confirmar no painel, um valor solto no WhatsApp não confirma o pedido de outro cliente |

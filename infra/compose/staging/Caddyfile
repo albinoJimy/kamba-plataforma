@@ -104,6 +104,13 @@
 			}
 		}
 
+		# KAM-522: a sonda da entrada, que o Prometheus pede pelo nome publico. Responde vazio.
+		handle /sonda {
+			reverse_proxy gwy:3000 {
+				lb_policy round_robin
+			}
+		}
+
 		# KAM-278: o callback do facilitador, no caminho do §5.1, para o servico
 		# de pagamentos, que so aqui tem facilitador (ADR-L013, linhas (l) e (m)). O
 		# *token* vai no caminho e a assinatura e sobre o corpo bruto: nada aqui o

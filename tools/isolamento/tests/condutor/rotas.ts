@@ -274,6 +274,13 @@ const SONDAS: readonly Sonda[] = [
     fabrica: "createApp",
     caminho: "/healthz",
   },
+  // KAM-522: a sonda da entrada publica. O corpo e vazio por desenho.
+  {
+    item: "rota:gwy:app:createApp:GET:/sonda",
+    modulo: "services/gwy/src/app.ts",
+    fabrica: "createApp",
+    caminho: "/sonda",
+  },
   {
     item: "rota:gwy:app:criarAppDeMetricas:GET:/healthz",
     modulo: "services/gwy/src/app.ts",

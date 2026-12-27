@@ -458,6 +458,8 @@ no separador *Actions*.
    quando a imagem que corre o *job* muda.
 
 As permissões são só `Role`. Em `kamba-staging`, as do `aplicar`, sem `secrets`.
+Desde o KAM-522 levam também `get` do `Ingress` `entrada`, para a sonda saber o nome público: quem tinha o
+`puxar.yaml` aplicado aplica-o outra vez, uma só vez. Sem isso a instalação corre e a entrada fica sem sonda.
 Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 `kube-system/kamba-ambiente` e a `EndpointSlice` `default/kubernetes`. Na prática,
 `pods/exec` mais criar Pods equivale a ler os Secrets do espaço (INDÍCIO).
@@ -496,3 +498,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.5 | Dezembro 2026 | O KAM-470 no §6.4: o comando que corre as medições de um lote de seguida | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | O KAM-490 no §3.1: a entrada pública troca-se sem parar, e a reversão repõe-lhe o ficheiro das rotas | Equipa KAMBÁ |
 | 1.7 | Dezembro 2026 | O KAM-521 no §3.1: o painel e o registo trocam-se sem parar | Equipa KAMBÁ |
+| 1.8 | Dezembro 2026 | O KAM-522 no §6.4: a conta que instala passa a ler o nome público | Equipa KAMBÁ |

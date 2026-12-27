@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -100,6 +101,19 @@ class TestConferir(unittest.TestCase):
         self.assertGreater(len(ESPERADO.cargas), 20)
         self.assertGreater(len(ESPERADO.configmaps), 20)
         self.assertEqual(self.conferir(), [])
+
+    def test_o_nome_publico_escrito_pelo_aplicar_nao_e_um_achado(self):
+        """KAM-522: a entrada que o cluster diz ter entra no esperado, e outra continua a ser um achado."""
+        def com(nome: str) -> cluster.Versionado:
+            lido = subprocess.CompletedProcess([], 0, nome, "")
+            return cluster.versionado(RAIZ, IMAGENS, types.SimpleNamespace(tentar=lambda *_: lido))
+
+        escritos = com("loja.exemplo.test")
+        self.mapas = [{"metadata": {"name": n}, "data": dict(d)} for n, d in escritos.configmaps.items()]
+        cargas = {"deployments": self.deps, "statefulsets": [], "daemonsets": [], "cronjobs": self.cronjobs}
+        self.assertEqual(cluster.conferir(cargas, self.mapas, self.pods, escritos, SANDBOX), [])
+        self.assertEqual({a.onde for a in cluster.conferir(cargas, self.mapas, self.pods, com("outra.exemplo.test"), SANDBOX)},
+                         {"configmap/prometheus-ficheiros", "configmap/proxy-saida-ficheiros"})
 
     def test_o_simulador_da_meta(self):
         falso = copy.deepcopy(self.deps[0])
@@ -269,6 +283,8 @@ class ClusterFalso:
             return " ".join(self.nomes) + "|1"
         if args[:2] == ("get", "service"):
             return "10.0.0.10"
+        if args[:2] == ("get", "ingress"):
+            return ""
         if args[:2] == ("get", "deployments"):
             return json.dumps({"items": self.deployments})
         if args[:2] == ("get", "configmaps"):
@@ -376,7 +392,7 @@ class Campanha(unittest.TestCase):
 
     def correr(self, comando, *extra, entrada=None):
         comuns = ["--ambiente", "staging", "--kubeconfig", str(self.kube), "--contexto", "c", "--pasta", str(self.pasta)]
-        with mock.patch.object(cluster, "esperado_da_arvore", lambda raiz, de: ESPERADO), \
+        with mock.patch.object(cluster, "esperado_da_arvore", lambda raiz, de, _: ESPERADO), \
              mock.patch.object(cluster, "ler_base", self.ler_base), \
              mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("KAMBA_ENV", None)

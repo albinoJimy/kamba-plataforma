@@ -415,7 +415,7 @@ class dono_desviado:
         self.verdadeiro = dono_da_loja()
         if not self.verdadeiro:
             raise Falhou("inconclusivo: a loja nao tem um so dono que tambem confirme pagamentos, e nao se sabe a quem o devolver")
-        ficticio = Cliente()
+        self.ficticio = ficticio = Cliente()
         ficticio.consentir("ola")
         clientes.remove(ficticio)
         self.desde = um("/*q:relogio*/ SELECT clock_timestamp();")

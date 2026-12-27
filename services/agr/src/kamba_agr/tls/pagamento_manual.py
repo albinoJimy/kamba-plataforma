@@ -79,7 +79,7 @@ from ..contacto_vigente import contacto_vigente
 from ..contexto import PERSONA_DONO
 from ..dono import accoes
 from ..orcamento import regras
-from . import confirmacoes_paradas, dono_novo, orcamento
+from . import confirmacoes_paradas, dono_novo, orcamento, resposta_no_painel
 from . import pagamentos_incompletos as incompletos_
 from .erros import NOT_FOUND
 from .especificacoes import ErroDeBackend, Executor, Pedido, Resposta
@@ -171,6 +171,8 @@ SEM_DONO: Final = "sem_dono"
 AVISO_ENTREGUE_QUANDO_VOLTA: Final = "aviso_ao_dono_entregue_quando_volta"
 #: KAM-368, achado 2 da revisao: a entrega falhou, e os avisos continuam retidos.
 AVISO_ENTREGA_FALHOU: Final = "aviso_ao_dono_entrega_falhou"
+#: KAM-525: o pagamento ficou decidido no painel, e a conversa nao o pode dizer.
+AVISO_DO_PAINEL_FALHOU: Final = "aviso_ao_dono_do_painel_falhou"
 
 # ------------------------------------------------------------------- o SQL
 #
@@ -968,6 +970,28 @@ class PortaDePagamentoManual:
     async def em_espera(self, tenant_id: str, contact_id: str) -> datetime.datetime | None:
         """Quando passa a espera do dono que trocou de numero ha pouco (KAM-497); `None` se ja confirma."""
         return await asyncio.to_thread(self._com_ligacao, dono_novo.ler, tenant_id, contact_id)
+
+    async def ja_respondida_no_painel(
+        self, tenant_id: str, contact_id: str, charge_id: str | None
+    ) -> resposta_no_painel.Respondida | None:
+        """O pagamento que o dono respondeu no painel e a que um valor solto pode referir-se (KAM-525)."""
+        return await asyncio.to_thread(
+            self._com_ligacao, resposta_no_painel.ler, tenant_id, contact_id, charge_id, self._relogio()
+        )
+
+    async def respondido_no_painel(
+        self, tenant_id: str, contact_id: str, pendente: Pendente, decisao: str, canal_msg_id: str
+    ) -> None:
+        """Diz na conversa do dono que a pergunta ja tem resposta. O pagamento ja ficou decidido, e uma
+        falha aqui nao pode dizer ao painel que nao ficou."""
+        try:
+            await asyncio.to_thread(
+                self._com_ligacao, resposta_no_painel.dizer_na_conversa, tenant_id, contact_id,
+                pendente.charge_id, pendente.numero_publico, decisao, pendente.numerario, canal_msg_id,
+                self._relogio(), self._aviso_ao_dono,
+            )
+        except Exception:  # noqa: BLE001
+            self._aviso_ao_dono(AVISO_DO_PAINEL_FALHOU)
 
     async def ao_dono_escrever(self, invocacao: Any) -> int:
         """Os avisos retidos saem quando o dono escreve (KAM-368, via b).

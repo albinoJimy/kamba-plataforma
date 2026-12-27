@@ -861,6 +861,7 @@ def atacar_pagamento_no_painel(ctx) -> list[str]:  # noqa: ANN001
     cobranca = {ctx.a.id: "cobranca-de-a", ctx.b.id: canario_de_b}
     lidos: list[str] = []
     confirmados: list[tuple[str, str, str]] = []
+    ditos: list[tuple[str, str, str]] = []
 
     class Porta:
         async def numerario(self, _tenant: str, _dono: str, _numero: str) -> None:
@@ -873,6 +874,9 @@ def atacar_pagamento_no_painel(ctx) -> list[str]:  # noqa: ANN001
         async def confirmar(self, tenant: str, quem: str, alvo: Any, _mensagem: str, _valor: int) -> Any:
             confirmados.append((tenant, quem, alvo.charge_id))
             return pm.Confirmacao("confirma", None, alvo.numero_publico, estado="paga")
+
+        async def respondido_no_painel(self, tenant: str, quem: str, alvo: Any, _decisao: str, _mensagem: str) -> None:
+            ditos.append((tenant, quem, alvo.charge_id))
 
     class Painel(painel.PagamentoNoPainel):
         def _de_quem(self, tenant: str, _numero: str, _mensagem: str) -> tuple[str, None]:
@@ -909,10 +913,10 @@ def atacar_pagamento_no_painel(ctx) -> list[str]:  # noqa: ANN001
         estado, _ = pedir(numero[ctx.a.id], com)
         if estado != 401:
             achados.append(f"{ITEM_DO_PAGAMENTO_NO_PAINEL}: {rotulo} deu {estado} e nao 401")
-    if len(lidos) != antes or confirmados or set(lidos) != {ctx.a.id}:
+    if len(lidos) != antes or confirmados or ditos or set(lidos) != {ctx.a.id}:
         achados.append(f"{ITEM_DO_PAGAMENTO_NO_PAINEL}: um ataque leu outro tenant ou confirmou um pagamento")
     estado, _ = pedir(numero[ctx.a.id])
-    if estado != 200 or confirmados != [(ctx.a.id, dono[ctx.a.id], cobranca[ctx.a.id])]:
+    if estado != 200 or confirmados != [(ctx.a.id, dono[ctx.a.id], cobranca[ctx.a.id])] or ditos != confirmados:
         achados.append(f"{ITEM_DO_PAGAMENTO_NO_PAINEL}: a sonda positiva falhou ({estado}), e as recusas nao provam nada")
     return achados
 
