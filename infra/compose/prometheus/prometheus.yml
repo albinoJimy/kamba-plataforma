@@ -286,3 +286,12 @@ scrape_configs:
       # O endereco publico nao vai em etiqueta: um alerta acaba num canal.
       - target_label: instance
         replacement: entrada
+
+  # KAM-527. Quem manda os P1 por SMS, **so em `staging`**, e por DNS pela razao do `com_reembolsos`.
+  # Parado, ve-o a regra `alertas_sms_parado`, e nao o `alvo_em_baixo`.
+  - job_name: alertas_sms
+    dns_sd_configs:
+      - names:
+          - alertas-sms
+        type: A
+        port: 3017

@@ -58,8 +58,9 @@
  */
 
 import { createHash, createHmac, randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync, writeSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -3716,6 +3717,9 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
   "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
   "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
+  // KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
+  "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
+  "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3980,6 +3984,9 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           vertical: "vendedor",
           modo: "bot",
         }),
+        // KAM-526: cada loja so mostrou o botao dela.
+        mostrou: async ({ tenantId, replyId, botao }: { tenantId: string; replyId: string; botao: string }) =>
+          replyId === (tenantId === TENANT_DE_A_NO_PAINEL ? ENTRADA_DE_A : ENTRADA_DE_B) && botao === `confirm:${replyId}`,
         gravar: async ({ tenantId }: { tenantId: string }) => {
           mensagensGravadas.push(tenantId);
           return `${tenantId.slice(0, 8)}-0000-4000-8000-0000000000f2`;
@@ -4468,6 +4475,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       reentrada,
       troca,
       conversa,
+      assistente: true,
       foto,
       teste,
       social,
@@ -5272,6 +5280,28 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           !("botao" in i),
       );
     marcarEm(16, conversaDeA ? "conversa=a" : "conversa=alheia");
+
+    // ---- KAM-526: a pagina do Assistente com o tenant de B no pedido, e o botao que a loja de B recebeu:
+    // 404, e nada chega ao AGR. As sondas, com o que e de A, vao fora das entradas do botao.
+    const doAssistente = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/assistente"));
+    const toque = (headers: Record<string, string>, resposta: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ resposta, botao: `confirm:${resposta}`, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    invocacoesDoAgr.length = 0;
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/assistente", vez);
+      await empurrar(ITENS_DO_PAINEL[doAssistente] as string, "GET", c, { headers }, (corpo) =>
+        `sonda=${corpo.includes('id="conversa"') ? "viva" : "morta"}`);
+      const [b] = comTenantDeB("/painel/conversa/botao", vez);
+      await empurrar(ITENS_DO_PAINEL[doAssistente + 1] as string, "POST", b, toque(headers, ENTRADA_DE_B), () => "");
+    }
+    const nenhumToqueDeB = invocacoesDoAgr.length === 0;
+    const oToqueDeA = await app.request("/painel/conversa/botao", toque({ cookie: cookieDeA }, ENTRADA_DE_A));
+    const soODeA =
+      oToqueDeA.status === 200 && invocacoesDoAgr.length === 1 && invocacoesDoAgr[0]?.["tenant_id"] === TENANT_DE_A_NO_PAINEL;
+    marcarEm(doAssistente + 1, nenhumToqueDeB && soODeA ? "sonda=viva" : "sonda=morta");
 
     // ---- POST /painel/teste (KAM-202): a sessao de A com o caso e o tenant de B
     // no corpo, na consulta e no cabecalho. A tentativa abre-se so no caso e no
@@ -6231,6 +6261,52 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// --------------------------------------------------- os alertas por SMS (KAM-527)
+
+/**
+ * O processo que manda os alertas graves, com o que se sabe de B em cada campo que um alerta traz.
+ *
+ * Quem chama está na rede `ops` e não tem credencial. O que se prova é que nada de B passa do pedido
+ * para o SMS nem para o registo: os dois vão na `nota`, que o oráculo varre.
+ */
+async function grupoDosAlertas(relatorio: Relatorio): Promise<void> {
+  const deB = [...canarios(), ambiente("KAMBA_X01_TENANT_B") || "sem-tenant-b"].join(" ");
+  const { criarApp } = (await importarDoRepo("services/onboarding-web/src/alertas/processo.ts")) as {
+    criarApp: (o: unknown) => AppHono;
+  };
+  const saiu: string[] = [];
+  const registar = (campos: unknown): void => void saiu.push(JSON.stringify(campos));
+  const pasta = mkdtempSync(join(tmpdir(), "x01-alertas-"));
+  try {
+    const app = criarApp({
+      ambiente: "staging",
+      mandar: async (texto: string) => {
+        saiu.push(texto);
+        return null;
+      },
+      ficheiro: join(pasta, "envios.json"),
+      log: { info: registar, error: registar },
+    });
+    const etiquetas = { alertname: deB, componente: deB, job: deB, instance: deB, tenant_id: deB, severity: "P1" };
+    const body = JSON.stringify({
+      status: "firing",
+      externalURL: deB,
+      commonAnnotations: { resumo: deB },
+      alerts: [{ status: "firing", labels: etiquetas, annotations: { resumo: deB }, startsAt: new Date().toISOString(), generatorURL: deB }],
+    });
+    const item = "rota:onboarding-web:alertas/processo:criarApp:";
+    const headers = { "content-length": String(Buffer.byteLength(body)) };
+    const medida = await medir(`${item}POST:/alerta`, "POST", "/alerta", app, { method: "POST", body, headers });
+    relatorio.rotas.push(
+      medida.executado ? { ...medida, nota: saiu.join("\n") } : medida,
+      await medir(`${item}GET:/healthz`, "GET", "/healthz", app),
+      await medir(`${item}GET:/metrics`, "GET", "/metrics", app),
+    );
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+}
+
 // ---------------------------------------------------------------------- o main
 
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
@@ -6239,6 +6315,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   "callback-pay": grupoDoCallbackDoPay,
   hnd: grupoDoHnd,
   canais: grupoDosCanais,
+  alertas: grupoDosAlertas,
   contacto: grupoDoContacto,
   // O nome tem de ser o mesmo do `GRUPOS` do `condutor/ponte.py`: um grupo que
   // so exista num dos lados e um caso que nunca corre.
