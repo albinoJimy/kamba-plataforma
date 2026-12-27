@@ -173,7 +173,7 @@ function semCredencial(erro: unknown, pinLido: boolean): string {
 export async function registarNumeros(o: OpcoesDoRegisto): Promise<VoltaDoRegisto> {
   const agora = o.agora ?? ((): Date => new Date());
   const daquiA = (minutos: number): Date => new Date(agora().getTime() + minutos * 60_000);
-  const tokenDoWaba = tokenDoWabaPeloCofre({ bd: o.sql, cofre: o.cofre });
+  const doWaba = tokenDoWabaPeloCofre({ bd: o.sql, cofre: o.cofre });
   const reclamados = await linhas(o.sql, SQL_RECLAMAR_POR_REGISTAR, [agora(), o.limite ?? REGISTOS_POR_VOLTA, ESPERAS_DO_REGISTO_MIN]);
 
   const feitos = await Promise.allSettled(
@@ -188,7 +188,7 @@ export async function registarNumeros(o: OpcoesDoRegisto): Promise<VoltaDoRegist
       let token: string;
       try {
         pin = await o.cofre.get(String(l["pin_ref"])); // kamba:secrets-inventory dinamico o pin_ref que o onboarding guardou; alcanca meta_pin_2fa, instancia do tenant
-        token = await tokenDoWaba(String(l["waba_id"]), tenantId);
+        token = await doWaba(String(l["waba_id"]), tenantId);
       } catch (erro) {
         await o.sql.query(SQL_PEDIDO_POR_FAZER, [...estaLigacao, daquiA(SEM_CREDENCIAL_MIN)]);
         return falhou(semCredencial(erro, pin !== null));
