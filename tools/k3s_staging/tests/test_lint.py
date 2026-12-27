@@ -516,7 +516,6 @@ class TestFlags(unittest.TestCase):
         )
         contratos = "KAMBA_CONTRATOS_DA_LOJA"  # KAM-444
         casos += (
-            ([(web, "ONBOARDING_IDENTITY_DB_URL", None)], f"{contratos}: ligada, e `{web}` pode ficar sem `ONBOARDING_IDENTITY_DB_URL`"),
             ([(web, self.DOCUMENTOS, None)], f"{contratos}: ligada, e `{web}` nao liga a `{self.DOCUMENTOS}`"),
             ([(web, "ONBOARDING_APP_DB_URL", None)], f"{contratos}: ligada, e `{web}` pode ficar sem `ONBOARDING_APP_DB_URL`"),
         )

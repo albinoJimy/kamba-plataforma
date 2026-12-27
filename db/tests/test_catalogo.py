@@ -75,6 +75,8 @@ COLUNAS_DE_TELEFONE_ACEITES = {
     # `phone_hmac` do caso. O `CHECK` exige a forma de um HMAC-SHA-256 em
     # hexadecimal, e nenhuma coluna da tabela guarda o numero em claro.
     ("owner_phone_changes", "telefone_hmac"),
+    # KAM-545: o mesmo numero cifrado, com a chave do `phone_enc` do caso. `bytea`, e so com a posse provada.
+    ("owner_phone_changes", "telefone_enc"),
 }
 FRAGMENTOS_DE_TELEFONE = ("msisdn", "telefone", "phone")
 
@@ -123,6 +125,7 @@ class TestSemTelefoneEmClaro(ComBase):
         }
         self.assertEqual(tipos[("contacts", "phone_hmac")], "bytea")
         self.assertEqual(tipos[("contact_endpoints", "phone_enc")], "bytea")
+        self.assertEqual(tipos[("owner_phone_changes", "telefone_enc")], "bytea")
 
     def test_o_telefone_nao_e_chave_de_nada(self) -> None:
         """ADR-010: nenhuma chave primaria nem FK assenta numa coluna de telefone.

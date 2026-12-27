@@ -119,6 +119,14 @@ class RepositorioComRasto implements RepositorioDeCasos {
     this.rasto.push("porTelefoneHmac");
     return this.interno.porTelefoneHmac(hmac);
   }
+  async casosDoDono(hmac: string): Promise<readonly Caso[]> {
+    this.rasto.push("casosDoDono");
+    return this.interno.casosDoDono(hmac);
+  }
+  async trocouDesde(): Promise<boolean> {
+    this.rasto.push("trocouDesde");
+    return this.interno.trocouDesde();
+  }
   async contarPorDispositivo(hmac: string, desde: Date): Promise<number> {
     this.rasto.push("contarPorDispositivo");
     return this.interno.contarPorDispositivo(hmac, desde);

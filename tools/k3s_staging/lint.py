@@ -540,7 +540,7 @@ PEDE: dict[str, dict] = {
     },
     # KAM-444: chega-se la pela pagina dos documentos, e sem a base o servico nao a monta.
     "KAMBA_CONTRATOS_DA_LOJA": {
-        "variaveis": (("onboarding-web", "ONBOARDING_APP_DB_URL"), ("onboarding-web", "ONBOARDING_IDENTITY_DB_URL")),
+        "variaveis": (("onboarding-web", "ONBOARDING_APP_DB_URL"),),
         "flags": (("onboarding-web", "KAMBA_DOCUMENTOS_DA_LOJA"),),
     },
     "COM_SEGUNDA_PESSOA": {"valor": "1", "variaveis": (("onboarding-web", "ONBOARDING_IDENTITY_DB_URL"),)},

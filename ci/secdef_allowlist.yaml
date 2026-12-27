@@ -373,6 +373,14 @@ funcoes:
       o caso (ensaio). `EXECUTE` so para o `kamba_app`.
       `db/tests/test_inscricao_na_base_schema.py` mede as colunas devolvidas, o
       caso morto e o `42501` dos outros papeis.
+  - funcao: platform.registo_casos_do_dono(p_phone_hmac text)
+    adr: ADR-015
+    razao: >-
+      A entrada no painel procura a loja pelo telefone de quem e hoje o dono (KAM-545), antes de se saber o
+      tenant, como as cinco buscas do KAM-236. Le a `onboarding_case` e a `owner_phone_changes` pela politica
+      `registo_busca`, so com a variavel que a funcao liga e desliga. Devolve **so** o `id` e o `tenant_id`.
+      `EXECUTE` so do `kamba_app`. `db/tests/test_entrada_do_dono_novo_schema.py` e
+      `packages/core-ts/tests_bd/dono.bd.test.ts`.
   - funcao: platform.registo_contar_por_dispositivo(p_device_hash text, p_desde timestamp with time zone)
     adr: ADR-015
     razao: >-

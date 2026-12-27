@@ -58,6 +58,7 @@ import {
   type RepositorioDeOtp,
 } from "./contrato.ts";
 import type { Email, Nif } from "./identificadores.ts";
+import { TTL_MINUTOS } from "./otp.ts";
 import { INSTANTES_POR_CHAVE } from "./memoria.ts";
 import type { CasoDoTelefone } from "./telefone_do_caso.ts";
 import { Telefone } from "./identificadores.ts";
@@ -110,6 +111,9 @@ export const SQL_CASO_VIVO_POR_NIF =
   "SELECT id::text AS id, tenant_id::text AS tenant_id FROM platform.registo_caso_vivo_por_nif($1)";
 export const SQL_CASOS_VIVOS_POR_TELEFONE =
   "SELECT id::text AS id, tenant_id::text AS tenant_id FROM platform.registo_casos_vivos_por_telefone($1)";
+/** Os casos de quem é dono **hoje** (KAM-545, revisão `0186`). */
+export const SQL_CASOS_DO_DONO =
+  "SELECT id::text AS id, tenant_id::text AS tenant_id FROM platform.registo_casos_do_dono($1)";
 export const SQL_CONTAR_POR_DISPOSITIVO = "SELECT platform.registo_contar_por_dispositivo($1, $2) AS n";
 
 const COLUNAS_DO_CASO = `id::text AS id, tenant_id::text AS tenant_id, fase, origem, nome_negocio,
@@ -122,6 +126,15 @@ export const SQL_LER_CASO = `SELECT ${COLUNAS_DO_CASO} FROM platform.onboarding_
 
 /** O `phone_enc` do caso, pela RLS. */
 export const SQL_PHONE_ENC = "SELECT phone_enc FROM platform.onboarding_case WHERE id = $1";
+
+/** O número da última troca feita (KAM-545), pela RLS. O `change_id` vai no contexto da cifra, no lugar do caso. */
+export const SQL_TELEFONE_DA_TROCA = `
+  SELECT change_id::text AS change_id, telefone_enc FROM platform.owner_phone_changes
+   WHERE tenant_id = $1 AND estado = 'feita' ORDER BY decidido_at DESC, change_id DESC LIMIT 1`;
+
+export const SQL_TROCOU_DESDE = `
+  SELECT EXISTS (SELECT 1 FROM platform.owner_phone_changes
+                  WHERE tenant_id = $1 AND estado = 'feita' AND decidido_at >= $2) AS trocou`;
 
 /**
  * O caso novo, com as três cifras e a chave de idempotência. A `fase` nasce
@@ -278,9 +291,14 @@ export function casosNaBase(o: OpcoesDosCasos): RepositorioDeCasos {
       numaLigacaoDaInscricao(pool, async (bd) => {
         const tenant = await tenantDe(bd, id);
         if (tenant === null) return null;
-        const enc = await comTenant(bd, tenant, async (tx) => (await linhas(tx, SQL_PHONE_ENC, [id]))[0]?.["phone_enc"]);
+        const [enc, dono] = await comTenant(bd, tenant, async (tx) => {
+          const [troca] = await linhas(tx, SQL_TELEFONE_DA_TROCA, [tenant]);
+          // Trocou, e o número novo não está cifrado: `null`, e nunca o do registo, que já não é do dono.
+          if (troca !== undefined) return [troca["telefone_enc"], String(troca["change_id"])];
+          return [(await linhas(tx, SQL_PHONE_ENC, [id]))[0]?.["phone_enc"], id];
+        });
         if (!(enc instanceof Uint8Array)) return null;
-        const claro = cifra.abrirTelefone({ tenantId: tenant, onboardingId: id }, enc);
+        const claro = cifra.abrirTelefone({ tenantId: tenant, onboardingId: dono as string }, enc);
         if (claro === null) return null;
         try {
           return new Telefone(claro, o.anelDoPepper);
@@ -297,6 +315,21 @@ export function casosNaBase(o: OpcoesDosCasos): RepositorioDeCasos {
         if (!HMAC.test(hmac)) return [];
         const pares = await linhas(bd, SQL_CASOS_VIVOS_POR_TELEFONE, [hmac]);
         return (await lerPares(bd, pares)).filter((c) => faseViva(c.fase));
+      }),
+
+    casosDoDono: (hmac) =>
+      numaLigacaoDaInscricao(pool, async (bd) => {
+        if (!HMAC.test(hmac)) return [];
+        const pares = await linhas(bd, SQL_CASOS_DO_DONO, [hmac]);
+        return (await lerPares(bd, pares)).filter((c) => faseViva(c.fase));
+      }),
+
+    trocouDesde: (id, desde) =>
+      numaLigacaoDaInscricao(pool, async (bd) => {
+        const tenant = await tenantDe(bd, id);
+        if (tenant === null) return false;
+        const [l] = await comTenant(bd, tenant, (tx) => linhas(tx, SQL_TROCOU_DESDE, [tenant, desde]));
+        return l?.["trocou"] !== false;
       }),
 
     contarPorDispositivo: (hmac, desde) =>
@@ -412,10 +445,16 @@ export const SQL_GUARDAR_DESAFIO = `
      SET codigo_hmac = EXCLUDED.codigo_hmac, expira_at = EXCLUDED.expira_at,
          tentativas = EXCLUDED.tentativas, usado_at = NULL`;
 
-/** Um desafio usado não se lê: é o «apagado» da porta. */
+/**
+ * Um desafio usado não se lê: é o «apagado» da porta. **Nem um emitido antes de o dono trocar de número**
+ * (KAM-545): foi para o número antigo, e servia ainda até ao fim do prazo dele.
+ */
 export const SQL_DESAFIO_ACTUAL = `
-  SELECT codigo_hmac, expira_at, tentativas FROM platform.onboarding_otp
-   WHERE onboarding_id = $1 AND usado_at IS NULL`;
+  SELECT codigo_hmac, expira_at, tentativas FROM platform.onboarding_otp o
+   WHERE onboarding_id = $1 AND usado_at IS NULL
+     AND NOT EXISTS (SELECT 1 FROM platform.owner_phone_changes t
+                      WHERE t.tenant_id = o.tenant_id AND t.estado = 'feita'
+                        AND t.decidido_at >= o.expira_at - interval '${TTL_MINUTOS} minutes')`;
 
 export const SQL_SOMAR_TENTATIVA = `
   UPDATE platform.onboarding_otp SET tentativas = tentativas + 1

@@ -94,6 +94,11 @@ export interface SessaoDoPainel {
   readonly renovada: number;
 }
 
+/** A chave do pedido de troca de uma sessão. O prefixo separa-a do caso do OTP. */
+export function pedidoDaTroca(s: SessaoDoPainel): string {
+  return `troca:${s.sid}`;
+}
+
 /**
  * As sessões revogadas. A porta, a implementação em memória e a da base.
  *

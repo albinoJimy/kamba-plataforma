@@ -29,6 +29,7 @@ import {
   ConversaDoDono,
   ESPERA_DA_TROCA_MS,
   canalNoPainel,
+  completarTroca,
   contactoDoNumero,
   conversaPeloPool,
   definirDonoNaBase,
@@ -36,7 +37,6 @@ import {
   personaDe,
   trocaNaBase,
   trocaPeloPool,
-  trocouDeNumero,
   type DestinoDoAviso,
   type MomentoDoAviso,
   type PoolDeIdentidade,
@@ -46,7 +46,14 @@ import {
   ContadoresEmMemoria,
   Otp,
   OtpPorSmsLocal,
+  Nif,
   Telefone,
+  anelDoTelefone,
+  anelDosDados,
+  casosNaBase,
+  cifraDoCaso,
+  otpNaBase,
+  type PoolDaInscricao,
   type RepositorioDeOtp,
 } from "../src/inscricao/index.ts";
 import { FakeSmsProvider } from "../src/sms/index.ts";
@@ -69,6 +76,10 @@ const PEPPER = Buffer.alloc(32, 0x5a);
 const LOJA_ANTIGA = new Telefone(NUMERO_ANTIGO, [PEPPER]).hmac;
 const LOJA_DE_B = new Telefone(NUMERO_DE_B, [PEPPER]).hmac;
 const PEPPER_DO_DESTINO = Buffer.alloc(32, 0x71);
+const CIFRA = cifraDoCaso(
+  anelDoTelefone([`tel-1:${Buffer.alloc(32, 0x21).toString("base64")}`, null]),
+  anelDosDados("kek_dados_do_caso", [`dad-1:${Buffer.alloc(32, 0x22).toString("base64")}`, null]),
+);
 const INICIO = new Date("2026-11-19T10:00:00.000Z");
 
 let admin: pg.Client;
@@ -147,6 +158,7 @@ function replica(sms: FakeSmsProvider, relogio: { agora: Date }) {
   const troca = trocaPeloPool({
     pool,
     identidade,
+    cifrar: CIFRA.telefone,
     relogio: () => relogio.agora,
     otp: (repositorio: RepositorioDeOtp) =>
       new Otp({
@@ -198,11 +210,8 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS - 1);
     assert.deepEqual(await m.troca.concluir(tenant), { estado: "recusada", veredicto: "cedo" });
     assert.equal(await donoDoTenant(tenant), dono);
-    // KAM-444: enquanto espera, o dono ainda é o do telefone do registo; feita a troca, já não.
-    assert.equal(await trocouDeNumero(pool, tenant), false);
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
     assert.deepEqual(await m.troca.concluir(tenant), { estado: "feita", contactId: contactoNovo, anterior: dono });
-    assert.equal(await trocouDeNumero(pool, tenant), true);
     const depois = await papeis(tenant);
     assert.deepEqual(depois.get(contactoNovo), { papel: "dono", mudou: true });
     assert.deepEqual(depois.get(dono), { papel: "cliente", mudou: true });
@@ -315,12 +324,165 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     assert.equal(await donoDoTenant(tenant), dono);
   });
 
-  it("o kamba_app nao le nem escreve a troca", async () => {
-    const { tenant } = await tenantComDono("app-troca", NUMERO_ANTIGO);
-    await assert.rejects(
-      comTenant(app, tenant, (bd) => bd.query("SELECT 1 FROM platform.owner_phone_changes")),
-      (erro: { code?: string }) => erro.code === "42501",
+  it("o kamba_app le da troca o que decide a entrada, so na loja do contexto, e nao escreve nem le o desafio", async () => {
+    const a = await tenantComDono("app-troca-a", NUMERO_ANTIGO);
+    const b = await tenantComDono("app-troca-b", NUMERO_DE_B);
+    const m = montar();
+    await m.troca.pedir("troca:sessao-a", a.tenant, novo(), LOJA_ANTIGA);
+    const ver = (tenant: string) => comTenant(app, tenant, (bd) => bd.query("SELECT pedido FROM platform.owner_phone_changes"));
+    assert.deepEqual(((await ver(a.tenant)) as pg.QueryResult).rows, [{ pedido: "troca:sessao-a" }]);
+    assert.deepEqual(((await ver(b.tenant)) as pg.QueryResult).rows, []);
+    for (const sql of [
+      "SELECT desafio_hmac FROM platform.owner_phone_changes",
+      "SELECT antigo_hmac FROM platform.owner_phone_changes",
+      "UPDATE platform.owner_phone_changes SET estado = 'feita'",
+      "UPDATE platform.owner_phone_changes SET telefone_enc = NULL",
+      "DELETE FROM platform.owner_phone_changes",
+    ]) {
+      await assert.rejects(comTenant(app, a.tenant, (bd) => bd.query(sql)), (erro: { code?: string }) => erro.code === "42501", sql);
+    }
+  });
+});
+
+describe("KAM-545 — depois da troca, a entrada e do numero novo", () => {
+  const inscricao = () => casosNaBase({ pool: poolDaApp as unknown as PoolDaInscricao, cifra: CIFRA, anelDoPepper: [PEPPER, null] });
+  const claro = (numero: string): string => numero.replaceAll(" ", "");
+  let nif = 5_419_700_000;
+
+  /** Uma loja com o caso do registo dela, os dois com o mesmo telefone. */
+  async function lojaComCaso(rotulo: string, numero: string) {
+    const { tenant } = await tenantComDono(rotulo, numero);
+    const { caso } = await inscricao().criar(
+      {
+        tenantId: tenant,
+        origem: "convite",
+        nomeNegocio: "Loja de ensaio",
+        categoriaDeclarada: "mercearia",
+        nif: new Nif(`${nif++}KB`, [PEPPER]),
+        telefone: new Telefone(numero, [PEPPER]),
+        email: null,
+        dispositivoHmac: null,
+        redeHmac: null,
+        flags: [],
+      },
+      `kam-545-${tenant}`,
     );
+    return { tenant, caso: caso.id };
+  }
+  const donos = async (numero: string): Promise<string[]> =>
+    (await inscricao().casosDoDono(new Telefone(numero, [PEPPER]).hmac)).map((c) => c.id);
+  /** Os números cifrados que a loja ainda guarda nas trocas. */
+  const cifrados = async (tenant: string): Promise<number> =>
+    Number((await admin.query("SELECT count(telefone_enc) AS n FROM platform.owner_phone_changes WHERE tenant_id = $1", [tenant])).rows[0].n);
+
+  async function trocar(m: ReturnType<typeof montar>, tenant: string, numero: string, sessao: string): Promise<void> {
+    const telefone = new Telefone(numero, [PEPPER]);
+    await m.troca.pedir(`troca:${sessao}`, tenant, telefone, LOJA_ANTIGA);
+    assert.equal((await m.troca.verificar(`troca:${sessao}`, tenant, telefone, m.codigo())).estado, "pendente");
+    m.relogio.agora = new Date(m.relogio.agora.getTime() + ESPERA_DA_TROCA_MS);
+    assert.equal((await m.troca.concluir(tenant)).estado, "feita");
+  }
+
+  after(async () => {
+    await admin.query("DELETE FROM platform.onboarding_otp o USING platform.onboarding_case c WHERE c.id = o.onboarding_id AND c.chave_idem LIKE 'kam-545-%'");
+    await admin.query("DELETE FROM platform.onboarding_case WHERE chave_idem LIKE 'kam-545-%'");
+  });
+
+  it("enquanto espera nada muda; feita, o codigo vai para o novo, que e o unico a entrar, e a loja continua com o numero dela", async () => {
+    const [antes, depois] = ["+244 999 000 511", "+244 999 000 512"];
+    const a = await lojaComCaso("entrada-a", antes);
+    const b = await lojaComCaso("entrada-b", "+244 999 000 513");
+    const m = montar();
+    const telefone = new Telefone(depois, [PEPPER]);
+    await m.troca.pedir("troca:s1", a.tenant, telefone, LOJA_ANTIGA);
+    assert.equal(await cifrados(a.tenant), 0, "sem a prova, o numero nao se guarda");
+    await m.troca.verificar("troca:s1", a.tenant, telefone, m.codigo());
+    assert.equal(await cifrados(a.tenant), 1);
+    assert.deepEqual([await donos(antes), await donos(depois)], [[a.caso], []]);
+    assert.equal((await inscricao().telefoneDe(a.caso))?.revelar(), claro(antes));
+    assert.equal(await inscricao().trocouDesde(a.caso, new Date(0)), false);
+
+    m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
+    await m.troca.concluir(a.tenant);
+    assert.deepEqual([await donos(antes), await donos(depois)], [[], [a.caso]]);
+    assert.equal((await inscricao().telefoneDe(a.caso))?.revelar(), claro(depois));
+    // O numero da loja e o do registo, e a troca do dono nao lhe toca.
+    assert.equal((await inscricao().porId(a.caso))?.telefoneHmac, new Telefone(antes, [PEPPER]).hmac);
+    // As sessoes: a de antes e a do mesmo instante caem, a de depois fica.
+    const em = m.relogio.agora.getTime();
+    assert.deepEqual(
+      await Promise.all([em - 1, em, em + 1].map((t) => inscricao().trocouDesde(a.caso, new Date(t)))),
+      [true, true, false],
+    );
+    // E a outra loja nao deu por nada.
+    assert.deepEqual(await donos("+244 999 000 513"), [b.caso]);
+    assert.equal(await inscricao().trocouDesde(b.caso, new Date(0)), false);
+  });
+
+  it("uma segunda troca deixa de fora os dois primeiros numeros, e so o ultimo fica cifrado", async () => {
+    const numeros = ["+244 999 000 521", "+244 999 000 522", "+244 999 000 523"] as const;
+    const { tenant, caso } = await lojaComCaso("entrada-duas", numeros[0]);
+    const m = montar();
+    await trocar(m, tenant, numeros[1], "s1");
+    await trocar(m, tenant, numeros[2], "s2");
+    assert.deepEqual(await Promise.all(numeros.map(donos)), [[], [], [caso]]);
+    assert.equal((await inscricao().telefoneDe(caso))?.revelar(), claro(numeros[2]));
+    assert.equal(await cifrados(tenant), 1);
+    // Quem volta ao numero do registo entra por ele outra vez.
+    await trocar(m, tenant, numeros[0], "s3");
+    assert.deepEqual(await Promise.all(numeros.map(donos)), [[caso], [], []]);
+  });
+
+  it("cancelada, a troca larga o numero cifrado e quem entra e o de sempre", async () => {
+    const { tenant, caso } = await lojaComCaso("entrada-cancelada", "+244 999 000 531");
+    const m = montar();
+    const telefone = new Telefone("+244 999 000 532", [PEPPER]);
+    await m.troca.pedir("troca:s1", tenant, telefone, LOJA_ANTIGA);
+    await m.troca.verificar("troca:s1", tenant, telefone, m.codigo());
+    await m.troca.cancelar(tenant);
+    assert.equal(await cifrados(tenant), 0);
+    assert.deepEqual(await donos("+244 999 000 531"), [caso]);
+    assert.deepEqual(await donos("+244 999 000 532"), []);
+  });
+
+  it("uma troca de antes desta revisao: o codigo nao vai a ninguem ate o dono escrever o numero, e so o dele a completa", async () => {
+    const [antes, depois] = ["+244 999 000 541", "+244 999 000 542"];
+    const { tenant, caso } = await lojaComCaso("entrada-velha", antes);
+    const m = montar();
+    await trocar(m, tenant, depois, "s1");
+    await admin.query("UPDATE platform.owner_phone_changes SET telefone_enc = NULL WHERE tenant_id = $1", [tenant]);
+    assert.equal(await inscricao().telefoneDe(caso), null, "o do registo ja nao e do dono");
+    assert.deepEqual([await donos(antes), await donos(depois)], [[], [caso]]);
+
+    const completar = completarTroca(pool, CIFRA.telefone);
+    await completar(tenant, new Telefone(antes, [PEPPER]));
+    assert.equal(await inscricao().telefoneDe(caso), null, "o numero antigo nao se guarda como se fosse o novo");
+    await completar(tenant, new Telefone(depois, [PEPPER]));
+    assert.equal((await inscricao().telefoneDe(caso))?.revelar(), claro(depois));
+  });
+
+  it("um codigo mandado ao numero antigo deixa de servir quando a troca se conclui, e o que se manda depois serve", async () => {
+    const { tenant, caso } = await lojaComCaso("entrada-codigo", "+244 999 000 551");
+    const m = montar();
+    const otp = new Otp({
+      repositorio: otpNaBase(poolDaApp as unknown as PoolDaInscricao),
+      contadores: new ContadoresEmMemoria(),
+      provedor: new OtpPorSmsLocal({ sms: m.sms, pepperDoDestino: PEPPER_DO_DESTINO }),
+      chave: PEPPER,
+      relogio: () => m.relogio.agora,
+    });
+    const telefone = new Telefone("+244 999 000 552", [PEPPER]);
+    await m.troca.pedir("troca:s1", tenant, telefone, LOJA_ANTIGA);
+    await m.troca.verificar("troca:s1", tenant, telefone, m.codigo());
+    m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS - 60_000);
+    await otp.enviar(caso, new Telefone("+244 999 000 551", [PEPPER]));
+    const doAntigo = m.codigo();
+    m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
+    await m.troca.concluir(tenant);
+    assert.equal(await otp.verificar(caso, doAntigo), "sem_desafio");
+    m.relogio.agora = new Date(m.relogio.agora.getTime() + 60_000);
+    await otp.enviar(caso, telefone);
+    assert.equal(await otp.verificar(caso, m.codigo()), "acertou");
   });
 });
 

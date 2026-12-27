@@ -105,7 +105,7 @@ import {
   prefixoDeIp,
 } from "./identificadores.ts";
 import type { Otp, RecusaDeEnvio } from "./otp.ts";
-import { cunharReferencia } from "./sessao.ts";
+import { ReferenciaInvalidaError, cookieDoCabecalho, cunharReferencia, lerReferenciaEmitida } from "./sessao.ts";
 import { TokenInvalidoError, verificarToken } from "./token.ts";
 
 // **Este caso de uso não tem chaves de contagem próprias, e tinha uma.**
@@ -274,7 +274,24 @@ export class Registo {
   }
 
   /**
-   * O telefone registado de um caso, para um reenvio de código.
+   * O caso desta sessão do registo, ou `null`: sem ela, vencida, forjada, ou aberta antes de o dono trocar de número
+   * (KAM-545). **É por aqui que toda a rota lê a sessão**: o `lerReferencia` sozinho não sabe da troca.
+   */
+  async casoDaSessao(cabecalho: string | undefined): Promise<string | null> {
+    const valor = cookieDoCabecalho(cabecalho);
+    if (valor === null) return null;
+    let lida: { readonly id: string; readonly emitidaEm: Date };
+    try {
+      lida = lerReferenciaEmitida("sessao", valor, this.#anelDaSessao, this.#relogio);
+    } catch (erro) {
+      if (erro instanceof ReferenciaInvalidaError) return null;
+      throw erro;
+    }
+    return (await this.#repositorio.trocouDesde(lida.id, lida.emitidaEm)) ? null : lida.id;
+  }
+
+  /**
+   * O telefone do dono de um caso, para lhe mandar um código ou um aviso: o registado, ou o novo depois de uma troca.
    *
    * Passa pelo caso de uso e não pelo repositório directamente, e isso é a
    * fronteira que importa: o `telefoneDe` é a única operação da porta que

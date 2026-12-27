@@ -790,6 +790,8 @@ class TestCatalogoReal(ComBase):
                 ("owner_contacts", "tenant_iso", "ALL", "{public}"),
                 ("owner_notices", "tenant_iso", "ALL", "{public}"),
                 # KAM-223: a troca de telefone do dono, uma politica so.
+                # KAM-545: a busca pelo telefone do dono, so para o dono das tabelas e so com a variavel.
+                ("owner_phone_changes", "registo_busca", "SELECT", "{kamba_migrator}"),
                 ("owner_phone_changes", "tenant_iso", "ALL", "{public}"),
                 # KAM-240: a idempotencia do painel, uma politica so.
                 ("painel_idempotencia", "tenant_iso", "ALL", "{public}"),
@@ -1769,6 +1771,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
         {
             "platform.registo_caso_por_chave(p_chave text)",
             "platform.registo_caso_vivo_por_nif(p_nif_hmac text)",
+            # KAM-545: a mesma forma, pelo telefone de quem e hoje o dono.
+            "platform.registo_casos_do_dono(p_phone_hmac text)",
             "platform.registo_casos_vivos_por_telefone(p_phone_hmac text)",
             "platform.registo_contar_por_dispositivo("
             "p_device_hash text, p_desde timestamp with time zone)",

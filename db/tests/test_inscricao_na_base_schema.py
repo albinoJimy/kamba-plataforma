@@ -122,6 +122,7 @@ class TestInscricaoNaBase(ComBase):
             [
                 ("registo_caso_por_chave", True, "search_path=pg_catalog, platform"),
                 ("registo_caso_vivo_por_nif", True, "search_path=pg_catalog, platform"),
+                ("registo_casos_do_dono", True, "search_path=pg_catalog, platform"),
                 ("registo_casos_vivos_por_telefone", True, "search_path=pg_catalog, platform"),
                 ("registo_contar_por_dispositivo", True, "search_path=pg_catalog, platform"),
                 ("registo_tenant_do_caso", True, "search_path=pg_catalog, platform"),
@@ -167,6 +168,8 @@ class TestInscricaoNaBase(ComBase):
                 ("breakglass_ler",),
                 ("registo_caso_por_chave",),
                 ("registo_caso_vivo_por_nif",),
+                # KAM-545: so devolve o caso e a loja: `test_entrada_do_dono_novo_schema.py`.
+                ("registo_casos_do_dono",),
                 ("registo_casos_vivos_por_telefone",),
                 ("registo_contar_por_dispositivo",),
                 ("registo_tenant_do_caso",),
@@ -350,4 +353,5 @@ class TestDowngradeDaInscricaoNaBase(ComBase):
             self.assertEqual(self._objectos(), 0)
         finally:
             alembic_ok("upgrade", "head")
-        self.assertEqual(self._objectos(), 10)
+        # As cinco buscas, as tres tabelas, a coluna e a politica, e as duas do KAM-545.
+        self.assertEqual(self._objectos(), 12)

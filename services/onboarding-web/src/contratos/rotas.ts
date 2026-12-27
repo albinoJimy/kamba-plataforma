@@ -5,7 +5,7 @@
  * GET  /entrar/contratos                      a página
  * GET  /api/contratos                         o que falta aceitar e o que já aceitou
  * GET  /api/contratos/texto/:tipo             o texto inteiro em vigor, o recibo, e o que mudou
- * POST /api/contratos/codigo                  manda o código por SMS ao telefone do registo
+ * POST /api/contratos/codigo                  manda o código por SMS ao telefone do dono
  * POST /api/contratos/aceite                  aceita, com o código e os recibos
  * GET  /api/contratos/aceites/:documento      descarrega um texto que aceitou
  * GET  /api/contratos/prova                   descarrega a prova do que aceitou
@@ -20,7 +20,7 @@ import { bodyLimit } from "hono/body-limit";
 import { Hono, type Context } from "hono";
 
 import { TIPOS, type Tipo } from "@kamba/core-ts/contratos";
-import { ReferenciaInvalidaError, RegistoRecusado, cookieDoCabecalho, lerReferencia } from "@kamba/core-ts/inscricao";
+import { RegistoRecusado, type Registo } from "@kamba/core-ts/inscricao";
 import type { Logger } from "@kamba/core-ts/logger";
 
 import { cabecalhos } from "../pagina.ts";
@@ -31,9 +31,8 @@ import { RegistoSemCasoError, type ContratosDoDono } from "./servico.ts";
 
 export interface OpcoesDosContratosDoDono {
   readonly contratos: Pick<ContratosDoDono, "estado" | "texto" | "codigo" | "aceitar" | "aceite" | "prova">;
-  readonly anelDaAssinatura: readonly (Uint8Array | null)[];
+  readonly registo: Pick<Registo, "casoDaSessao">;
   readonly proxiesDeConfianca?: number | undefined;
-  readonly relogio?: () => Date;
   readonly log?: Logger | undefined;
 }
 
@@ -47,38 +46,28 @@ const descarga = (tipo: string, nome: string): Record<string, string> => ({
 
 export function rotasDosContratos(o: OpcoesDosContratosDoDono): Hono {
   const app = new Hono();
-  const relogio = o.relogio ?? ((): Date => new Date());
 
-  const registoDa = (c: Context): string | null => {
-    const valor = cookieDoCabecalho(c.req.header("cookie"));
-    if (valor === null) return null;
-    try {
-      return lerReferencia("sessao", valor, o.anelDaAssinatura, relogio);
-    } catch (erro) {
-      if (erro instanceof ReferenciaInvalidaError) return null;
-      throw erro;
-    }
-  };
+  const registoDa = (c: Context): Promise<string | null> => o.registo.casoDaSessao(c.req.header("cookie"));
 
   app.onError((erro, c) => {
     if (!(erro instanceof RegistoSemCasoError)) throw erro;
     return c.json({ erro: "token" }, 403);
   });
 
-  app.get("/entrar/contratos", (c) => {
+  app.get("/entrar/contratos", async (c) => {
     const nonce = randomBytes(12).toString("hex");
-    if (registoDa(c) === null) return c.html(paginaSemSessao(), 403, cabecalhos(nonce));
+    if ((await registoDa(c)) === null) return c.html(paginaSemSessao(), 403, cabecalhos(nonce));
     return c.html(paginaDosContratos(nonce), 200, cabecalhos(nonce));
   });
 
   app.get("/api/contratos", async (c) => {
-    const id = registoDa(c);
+    const id = await registoDa(c);
     if (id === null) return c.json({ erro: "token" }, 403);
     return c.json(await o.contratos.estado(id), 200, SEM_GUARDAR);
   });
 
   app.get("/api/contratos/texto/:tipo", async (c) => {
-    const id = registoDa(c);
+    const id = await registoDa(c);
     if (id === null) return c.json({ erro: "token" }, 403);
     const tipo = c.req.param("tipo");
     const lido = (TIPOS as readonly string[]).includes(tipo) ? await o.contratos.texto(id, tipo as Tipo) : null;
@@ -86,7 +75,7 @@ export function rotasDosContratos(o: OpcoesDosContratosDoDono): Hono {
   });
 
   app.post("/api/contratos/codigo", async (c) => {
-    const id = registoDa(c);
+    const id = await registoDa(c);
     if (id === null) return c.json({ erro: "token" }, 403);
     // Um formulário de outra página não consegue mandar este tipo sem o navegador perguntar primeiro.
     if (c.req.header("content-type") !== "application/json") return c.json({ erro: "pedido" }, 415);
@@ -102,7 +91,7 @@ export function rotasDosContratos(o: OpcoesDosContratosDoDono): Hono {
   });
 
   app.post("/api/contratos/aceite", bodyLimit({ maxSize: 2_048 }), async (c) => {
-    const id = registoDa(c);
+    const id = await registoDa(c);
     if (id === null) return c.json({ erro: "token" }, 403);
     if (c.req.header("content-type") !== "application/json") return c.json({ erro: "pedido" }, 415);
     const corpo = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -118,7 +107,7 @@ export function rotasDosContratos(o: OpcoesDosContratosDoDono): Hono {
   });
 
   app.get("/api/contratos/aceites/:documento", async (c) => {
-    const id = registoDa(c);
+    const id = await registoDa(c);
     if (id === null) return c.json({ erro: "token" }, 403);
     const lido = await o.contratos.aceite(id, c.req.param("documento"));
     if (lido === null) return c.json({ erro: "sem_texto" }, 404);
@@ -127,7 +116,7 @@ export function rotasDosContratos(o: OpcoesDosContratosDoDono): Hono {
   });
 
   app.get("/api/contratos/prova", async (c) => {
-    const id = registoDa(c);
+    const id = await registoDa(c);
     if (id === null) return c.json({ erro: "token" }, 403);
     const prova = await o.contratos.prova(id);
     if (prova === null) return c.json({ erro: "sem_texto" }, 404);
