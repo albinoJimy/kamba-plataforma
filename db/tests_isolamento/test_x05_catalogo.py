@@ -294,6 +294,8 @@ class TestCatalogoReal(ComBase):
                 # `manual_confirmations` («ha» < «ky» < «ma»). O caso de
                 # onboarding vem mais abaixo, depois de `offer_terms`. As tres
                 # listas deste ficheiro no mesmo PR.
+                # KAM-531 («kyc_a» < «kyc_c»).
+                ("platform", "kyc_acesso", "tenant_id"),
                 ("platform", "kyc_check", "tenant_id"),
                 # KAM-020: a midia, e a posicao e entre `handoffs` e
                 # `message_templates` — «ha» < «me», e contra
@@ -319,6 +321,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "offboarding_run", "tenant_id"),
                 ("platform", "offer_terms", "tenant_id"),
                 # KAM-087: o caso de onboarding («off» < «onb» < «ord»).
+                # KAM-531 («_a» < «_c»).
+                ("platform", "onboarding_aviso", "tenant_id"),
                 ("platform", "onboarding_case", "tenant_id"),
                 # KAM-092: os gates de activacao («onboarding_c» < «_g»).
                 ("platform", "onboarding_gate", "tenant_id"),
@@ -708,6 +712,8 @@ class TestCatalogoReal(ComBase):
                 # antes de `media_assets`.
                 # KAM-087: a verificacao K1, antes das do `dat` («ky» < «ll»).
                 # Uma politica so, a do `db/rls.py`.
+                # KAM-531.
+                ("kyc_acesso", "tenant_iso", "ALL", "{public}"),
                 ("kyc_check", "tenant_iso", "ALL", "{public}"),
                 ("llm_call_log", "tenant_iso", "ALL", "{public}"),
                 ("llm_call_log_default", "tenant_iso", "ALL", "{public}"),
@@ -736,6 +742,8 @@ class TestCatalogoReal(ComBase):
                 # `SECURITY DEFINER` da `0084` ligam: e o que as deixa ver o caso
                 # de outro tenant, e so a elas (o X-04 mede o dono sem contexto).
                 # O `kamba_app` continua so com a `tenant_iso` («r» < «t»).
+                # KAM-531.
+                ("onboarding_aviso", "tenant_iso", "ALL", "{public}"),
                 ("onboarding_case", "registo_busca", "SELECT", "{kamba_migrator}"),
                 ("onboarding_case", "tenant_iso", "ALL", "{public}"),
                 # KAM-092: os gates de activacao.
@@ -893,6 +901,9 @@ class TestCatalogoReal(ComBase):
                 # KAM-089: a fila de revisao, entre `resources` e a decisao de
                 # screening («res» < «rev» < «scr»).
                 ("retained_payment_reviews", "tenant_iso", "ALL", "{public}"),
+                # KAM-531: os casos dos registos a espera, na forma da `registo_busca`: so `SELECT`, so para o dono e
+                # so com a variavel que a `revisao_documentos_ler` liga e desliga.
+                ("review_case", "documentos_por_decidir", "SELECT", "{kamba_migrator}"),
                 ("review_case", "tenant_iso", "ALL", "{public}"),
                 ("review_decision_log", "tenant_iso", "ALL", "{public}"),
                 # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
@@ -1078,6 +1089,8 @@ class TestCatalogoReal(ComBase):
              "held_notices",
              # KAM-120: o trabalho de imagem da Foto de produtos.
              "image_jobs",
+             # KAM-531: a chave de um documento.
+             "kyc_acesso",
              # KAM-087: a verificacao K1.
              "kyc_check",
              # KAM-020: a midia. **Quarta lista deste ficheiro a precisar de
@@ -1104,6 +1117,8 @@ class TestCatalogoReal(ComBase):
              # KAM-098: as fases do off-boarding («offb» < «offe»).
              "offboarding_run",
              "offer_terms",
+             # KAM-531: o aviso ao dono de um registo.
+             "onboarding_aviso",
              # KAM-087: o caso de onboarding.
              "onboarding_case",
              # KAM-092: os gates de activacao.
@@ -1829,6 +1844,14 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: KAM-503: uma pessoa aprova ou recusa o nome de um produto, pelo acesso de excepcao.
     NOMES_NA_ALLOWLIST = "platform.revisao_nome_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)"
 
+    #: KAM-531: uma pessoa ve os documentos de um registo e decide o caso, pelo acesso de excepcao.
+    DOCUMENTOS_NA_ALLOWLIST = (
+        "platform.revisao_documentos_ler()",
+        "platform.revisao_documentos_abrir(p_verificacao uuid, p_token_sha256 bytea, p_operador text)",
+        "platform.revisao_documentos_decidir("
+        "p_caso uuid, p_decisao text, p_motivo text, p_documento text, p_operador text)",
+    )
+
     #: KAM-389: da eixos a um produto. O `kamba_app` nao escreve a `stock_quantidade`, que ela poe a nulo ou a zero.
     VARIANTES_NA_ALLOWLIST = "platform.variantes_definir(p_sku text, p_eixos jsonb)"
 
@@ -1905,6 +1928,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST)
             | {self.RETIDOS_NA_ALLOWLIST}
             | {self.NOMES_NA_ALLOWLIST}
+            | set(self.DOCUMENTOS_NA_ALLOWLIST)
             | set(self.PARADAS_NA_ALLOWLIST)
             | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)
             | set(self.TRANSFERENCIA_NA_ALLOWLIST),

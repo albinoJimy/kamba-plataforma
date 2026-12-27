@@ -117,7 +117,11 @@ variable "chaves_ssh_de_breakglass" {
                 **Duas chaves da mesma pessoa levam o mesmo codigo.**
                 Decide tambem os nomes;
       nomes     so aprovar ou recusar o nome de um produto que ficou por
-                rever, na mesma consola e com a `pessoa` (KAM-503).
+                rever, na mesma consola e com a `pessoa` (KAM-503);
+      documentos so ver os documentos de um registo e decidir o caso dele,
+                na mesma consola e com a `pessoa` (KAM-531). Nao decide
+                pagamentos nem nomes, e a de pagamentos nao abre documentos:
+                quem faz as duas coisas leva duas chaves.
 
     Vazia por omissao, como a de administracao: nao ha host. As chaves ficam
     num ficheiro de root (`/etc/ssh/kamba-breakglass/authorized_keys`), e nao
@@ -133,8 +137,8 @@ variable "chaves_ssh_de_breakglass" {
   default = []
 
   validation {
-    condition     = alltrue([for c in var.chaves_ssh_de_breakglass : contains(["operacao", "revisao", "pagamentos", "nomes"], c.perfil)])
-    error_message = "cada chave de break-glass tem o perfil operacao, revisao, pagamentos ou nomes (KAM-263, KAM-484, KAM-503)."
+    condition     = alltrue([for c in var.chaves_ssh_de_breakglass : contains(["operacao", "revisao", "pagamentos", "nomes", "documentos"], c.perfil)])
+    error_message = "cada chave de break-glass tem o perfil operacao, revisao, pagamentos, nomes ou documentos (KAM-263, KAM-484, KAM-503, KAM-531)."
   }
 
   validation {
@@ -144,8 +148,8 @@ variable "chaves_ssh_de_breakglass" {
 
   validation {
     condition = alltrue([for c in var.chaves_ssh_de_breakglass :
-    contains(["pagamentos", "nomes"], c.perfil) ? can(regex("^[a-z][a-z0-9-]{1,31}$", c.pessoa)) : c.pessoa == ""])
-    error_message = "uma chave de pagamentos ou de nomes leva a pessoa, um codigo em minusculas; as outras nao a levam (KAM-484)."
+    contains(["pagamentos", "nomes", "documentos"], c.perfil) ? can(regex("^[a-z][a-z0-9-]{1,31}$", c.pessoa)) : c.pessoa == ""])
+    error_message = "uma chave de pagamentos, de nomes ou de documentos leva a pessoa, um codigo em minusculas; as outras nao a levam (KAM-484)."
   }
 
   validation {

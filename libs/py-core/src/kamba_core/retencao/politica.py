@@ -589,6 +589,11 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # nunca o numero; nao se apaga pela aplicacao.
             # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): sai pela purga.
             _t("platform.onboarding_guia", pendencia=_RELACAO),
+            # KAM-531 (revisao dos documentos da loja). O aviso por dar ao dono, so com
+            # codigos, e a chave de uma vez com que uma pessoa da KAMBA abre um documento,
+            # so com o SHA-256 dela. Saem pela purga, como o OTP e o guia.
+            _t("platform.onboarding_aviso", pendencia=_RELACAO),
+            _t("platform.kyc_acesso", pendencia=_RELACAO),
             # KAM-248 (decisao do fundador de 2026-12-09, P4 = A). As sessoes do
             # painel revogadas (KAM-236): um identificador aleatorio ou um corte
             # e instantes, do tenant. Passaram de `SEM_DADOS_PESSOAIS` para esta

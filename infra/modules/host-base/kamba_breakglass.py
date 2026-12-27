@@ -124,6 +124,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import signal
 import socket
 import subprocess
@@ -150,8 +151,11 @@ PERFIL_REVISAO = "revisao"
 PERFIL_PAGAMENTOS = "pagamentos"
 #: So os nomes de produtos que esperam por uma pessoa (KAM-503). Quem decide pagamentos tambem os decide.
 PERFIL_NOMES = "nomes"
+#: So os documentos e os casos dos registos (KAM-531). Quem decide pagamentos nao os abre, e quem os abre nao decide
+#: pagamentos: a nenhuma das duas chaves serve a outra.
+PERFIL_DOCUMENTOS = "documentos"
 #: Os perfis da consola, em que a chave diz de que pessoa e.
-PERFIS_DA_CONSOLA = (PERFIL_PAGAMENTOS, PERFIL_NOMES)
+PERFIS_DA_CONSOLA = (PERFIL_PAGAMENTOS, PERFIL_NOMES, PERFIL_DOCUMENTOS)
 ACCOES_DE_NOMES = {
     "nomes": "nomes                       os nomes de produtos por rever",
     "aprovar-nome": "aprovar-nome <id>           uma pessoa; o dono recebe o aviso",
@@ -171,11 +175,21 @@ ACCOES_DE_PAGAMENTOS = {
     "descartar": "descartar <id>              duas pessoas",
     **ACCOES_DE_NOMES,
 }
+ACCOES_DE_DOCUMENTOS = {
+    "documentos": "documentos                  os registos que esperam por uma pessoa, e os documentos de cada um",
+    "abrir": "abrir <documento>           da um endereco que mostra o documento uma vez, em cinco minutos",
+    "aprovar-caso": "aprovar-caso <id>           uma pessoa, ou duas se a lista o disser",
+    "recusar-caso": "recusar-caso <id>           uma pessoa; o dono pode recorrer uma vez, e decide-o outra",
+    "pedir-documento": "pedir-documento <id> <tipo>  nif, alvara, bi ou banco; o dono volta a manda-lo",
+}
+#: Todas as accoes da consola, seja qual for o perfil.
+ACCOES_DA_CONSOLA = {**ACCOES_DE_PAGAMENTOS, **ACCOES_DE_DOCUMENTOS}
 ACCOES_DO_PERFIL = {
     PERFIL_OPERACAO: ("estado", "logs", "reiniciar"),
     PERFIL_REVISAO: ("contentor",),
     PERFIL_PAGAMENTOS: tuple(ACCOES_DE_PAGAMENTOS),
     PERFIL_NOMES: tuple(ACCOES_DE_NOMES),
+    PERFIL_DOCUMENTOS: tuple(ACCOES_DE_DOCUMENTOS),
 }
 #: Onde cada perfil vale: o de revisao so em `staging`.
 AMBIENTES_DO_PERFIL = {
@@ -183,6 +197,7 @@ AMBIENTES_DO_PERFIL = {
     PERFIL_REVISAO: ("staging",),
     PERFIL_PAGAMENTOS: ("staging", "prod"),
     PERFIL_NOMES: ("staging", "prod"),
+    PERFIL_DOCUMENTOS: ("staging", "prod"),
 }
 #: Todas as accoes que se chamam de dentro da *shell* de uma sessao. So o `estado` nao leva servico.
 ACCOES_DA_SESSAO = ("estado", "logs", "reiniciar", "contentor")
@@ -762,11 +777,11 @@ def validar_accao(sessao_aberta: Sessao, pedido: PedidoDeAccao, listas: Listas,
     )
     if sessao_aberta.prazo.tzinfo is None or sessao_aberta.prazo <= agora:
         raise PedidoInvalido("a sessao ja passou o prazo")
-    if pedido.accao not in ACCOES_DA_SESSAO and pedido.accao not in ACCOES_DE_PAGAMENTOS:
+    if pedido.accao not in ACCOES_DA_SESSAO and pedido.accao not in ACCOES_DA_CONSOLA:
         raise PedidoInvalido(f"accao desconhecida: {pedido.accao!r}")
     if pedido.accao not in ACCOES_DO_PERFIL[sessao_aberta.perfil]:
         raise PedidoInvalido(f"a accao {pedido.accao} nao e do perfil {sessao_aberta.perfil}")
-    if pedido.accao in ACCOES_DE_PAGAMENTOS:
+    if pedido.accao in ACCOES_DA_CONSOLA:
         return
     if pedido.accao in ACCOES_SEM_SERVICO:
         if pedido.servico:
@@ -1217,6 +1232,13 @@ PROVAS = ("presencial", "documento", "chamada")
 Perguntar = "Callable[[str, dict[str, str]], str]"
 
 SQL_LER = "SELECT platform.breakglass_ler(:'o_que', :'alvo');\n"
+#: Um registo por aprovar ainda nao e uma loja, e a `breakglass_ler` nao o ve (KAM-531).
+SQL_LER_DOCUMENTOS = "SELECT platform.revisao_documentos_ler();\n"
+#: Os documentos que se podem pedir outra vez.
+TIPOS_DE_DOCUMENTO = ("nif", "alvara", "bi", "banco")
+#: Onde se abre um documento. A chave vai no fragmento, que o browser nao manda ao servidor nem deixa num registo.
+PAGINA_DO_DOCUMENTO = "/entrar/documento#"
+_CASO = "platform.revisao_documentos_decidir(:'alvo'::uuid, '{}', :'motivo', nullif(:'prova', ''), :'pessoa')"
 #: O contexto e a decisao na mesma transaccao, e so se confirma se a decisao correu.
 _NA_LOJA = "BEGIN;\nSELECT set_config('app.tenant_id', :'loja', true) AS contexto \\gset\nSELECT {};\nCOMMIT;\n"
 SQL_DECIDIR = {
@@ -1227,10 +1249,16 @@ SQL_DECIDIR = {
     "descartar": _NA_LOJA.format("platform.dlq_descartar_pagamento(:'alvo'::bigint, :'motivo', :'pessoa')"),
     "aprovar-nome": _NA_LOJA.format("platform.revisao_nome_decidir(:'alvo'::uuid, 'aprovar', :'motivo', :'pessoa')"),
     "recusar-nome": _NA_LOJA.format("platform.revisao_nome_decidir(:'alvo'::uuid, 'rejeitar', :'motivo', :'pessoa')"),
+    "aprovar-caso": _NA_LOJA.format(_CASO.format("aprovar")),
+    "recusar-caso": _NA_LOJA.format(_CASO.format("rejeitar")),
+    "pedir-documento": _NA_LOJA.format(_CASO.format("pedir_info")),
+    # O `prova` leva o SHA-256 da chave, e nunca a chave.
+    "abrir": _NA_LOJA.format("platform.revisao_documentos_abrir(:'alvo'::uuid, decode(:'prova', 'hex'), :'pessoa')"),
 }
 #: A lista onde se procura a loja do que se decide.
 ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", "descartar": "mortos",
-             "aprovar-nome": "nomes", "recusar-nome": "nomes"}
+             "aprovar-nome": "nomes", "recusar-nome": "nomes", "abrir": "documentos", "aprovar-caso": "documentos",
+             "recusar-caso": "documentos", "pedir-documento": "documentos"}
 
 #: O que se diz de cada desfecho da base.
 DESFECHOS = {
@@ -1280,7 +1308,23 @@ DESFECHOS = {
     "nome_ja_decidido": "este nome ja foi decidido, e nada mudou.",
     "nome_mudou": "o dono mudou o nome ou o produto entretanto, e nada mudou. `nomes` mostra os que esperam.",
     "nome_desconhecido": "nao ha nenhum nome a espera com este id. `nomes` mostra os que esperam.",
-    # as tres que pedem duas pessoas
+    # revisao_documentos_abrir
+    "documento_aberto":
+        "ficou escrito que viu este documento. No endereco do registo da KAMBA, abra {endereco}\n"
+        "Serve uma vez, e so nos proximos cinco minutos. Nao o guarde nem o mande a ninguem.",
+    "documento_desconhecido": "nenhum caso a espera tem este documento. `documentos` mostra os que ha.",
+    # revisao_documentos_decidir
+    "registo_aprovado": "aprovado: dentro de minutos o registo segue, e o dono sabe-o por SMS e na pagina do registo.",
+    "registo_recusado":
+        "recusado: dentro de minutos o dono sabe-o por SMS e na pagina do registo, so com o motivo publico.",
+    "registo_documento_pedido": "pedido: dentro de minutos o dono recebe o pedido por SMS, e manda-o na pagina do registo.",
+    "registo_ja_decidido": "este caso ja foi decidido, e nada mudou.",
+    "registo_desconhecido": "nao ha nenhum caso a espera com este id. `documentos` mostra os que esperam.",
+    "registo_pede_outra_pessoa":
+        "o dono recorreu de uma decisao em que participou, e nada mudou. O recurso tem de ser visto por outra pessoa.",
+    "registo_sem_documento_a_pedir":
+        "neste caso nao se pede um documento, e nada mudou: ou e um recurso, ou nao e dos documentos.",
+    # as tres que pedem duas pessoas, e um caso de risco alto
     "falta_outra_pessoa":
         "a sua aprovacao ficou registada, e nada mudou ainda: falta outra pessoa, com a chave dela. A sua nao "
         "conta duas vezes.",
@@ -1289,6 +1333,7 @@ DESFECHOS = {
 FEITOS = (
     "pago", "falta_a_segunda_pessoa", "recusado", "recusado_expirada", "loja_suspensa", "pessoa_suspensa",
     "ja_suspensa", "aprovacao_anulada", "levantada", "descartada", "nome_aprovado", "nome_recusado",
+    "documento_aberto", "registo_aprovado", "registo_recusado", "registo_documento_pedido",
 )
 
 _NOVE_ALGARISMOS = re.compile(r"([0-9][ .-]*){9}")
@@ -1312,9 +1357,9 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     `(loja ou vazio, alvo, motivo, prova)` a decidir."""
     accao_, _, resto = linha.strip().partition(" ")
     partes = resto.split()
-    if accao_ not in ACCOES_DE_PAGAMENTOS:
+    if accao_ not in ACCOES_DA_CONSOLA:
         raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
-    if accao_ in ("retidos", "paradas", "mortos", "nomes"):
+    if accao_ in ("retidos", "paradas", "mortos", "nomes", "documentos"):
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
@@ -1322,8 +1367,9 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
         if not partes:
             raise PedidoInvalido("falta parte do nome da loja")
         return PedidoDeAccao(accao_, dados=(" ".join(partes)[:TECTO_DO_TEXTO],))
-    if not 1 <= len(partes) <= (2 if accao_ == "parar" else 1):
-        raise PedidoInvalido(f"escreve-se assim: {ACCOES_DE_PAGAMENTOS[accao_].split('   ')[0]}")
+    menos, mais = {"parar": (1, 2), "pedir-documento": (2, 2)}.get(accao_, (1, 1))
+    if not menos <= len(partes) <= mais:
+        raise PedidoInvalido(f"escreve-se assim: {ACCOES_DA_CONSOLA[accao_].split('  ')[0]}")
     if accao_ == "loja":
         return PedidoDeAccao(accao_, dados=(_uuid(partes[0]),))
     if accao_ == "parar":
@@ -1331,13 +1377,20 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     else:
         loja, alvo = "", (_numero if accao_ == "descartar" else _uuid)(partes[0])
     prova = ""
+    if accao_ == "abrir":
+        return PedidoDeAccao(accao_, dados=(loja, alvo, "", ""))
+    if accao_ == "pedir-documento":
+        prova = partes[1]
+        if prova not in TIPOS_DE_DOCUMENTO:
+            raise PedidoInvalido(f"o documento e um destes: {', '.join(TIPOS_DE_DOCUMENTO)}")
     if accao_ == "retomar":
         prova = perguntar_a_pessoa(f"por onde viu que o numero voltou a ser da loja ({', '.join(PROVAS)}): ").strip()
         if prova not in PROVAS:
             raise PedidoInvalido("a prova e uma das tres; o proprio WhatsApp nao serve")
     motivo = perguntar_a_pessoa("motivo: ").strip()
     # O motivo de um nome fica na `regra` da decisao, que leva 120.
-    maximo = 120 if accao_ in ACCOES_DE_NOMES else 300
+    # O de um registo fica la com o documento que se pede.
+    maximo = 120 if accao_ in ACCOES_DE_NOMES else 100 if accao_ in ACCOES_DE_DOCUMENTOS else 300
     if not 5 <= len(motivo) <= maximo or _NOVE_ALGARISMOS.search(motivo):
         raise PedidoInvalido(f"o motivo leva 5 a {maximo} letras, e nem telefone nem IBAN")
     return PedidoDeAccao(accao_, dados=(loja, alvo, motivo, prova))
@@ -1372,7 +1425,8 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
     if not linhas:
         return [{"loja": "nenhuma loja com este id.", "lojas": "nenhuma loja com este nome.",
                  "retidos": "nao ha pagamentos retidos.", "paradas": "nada parado.",
-                 "mortos": "nenhum payment.* na fila de mortos.", "nomes": "nenhum nome por rever."}[o_que]]
+                 "mortos": "nenhum payment.* na fila de mortos.", "nomes": "nenhum nome por rever.",
+                 "documentos": "nenhum registo a espera de uma pessoa."}[o_que]]
     if o_que == "lojas":
         return [f"{l['loja']}  {l['estado']}  {l['nome']}" for l in linhas]
     linhas = sorted(linhas, key=lambda l: -l["segundos"])
@@ -1383,6 +1437,16 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
     if o_que == "paradas":
         return [f"{l['id']}  ha {_idade(l['segundos'])}  parado: {l['pessoa'] or 'a loja toda'}\n"
                 f"    loja {l['loja']} ({l['nome']})\n    parou: {l['parou']}{aprovou(l)}" for l in linhas]
+    if o_que == "documentos":
+        return [f"{l['id']}  ha {_idade(l['segundos'])}  {l['tipo']}{'  RECURSO' if l['recurso'] else ''}"
+                f"{'  espera pelo dono' if l['espera_pelo_dono'] else ''}\n"
+                f"    negocio «{_limpo(l['nome'])}», categoria {_limpo(l['categoria'])}\n"
+                f"    razoes: {_limpo(l['razoes'])}\n"
+                f"    aprova-se com {'duas pessoas' if l['duas_pessoas'] else 'uma pessoa'}"
+                f"{', e uma ja aprovou' if l['duas_pessoas'] and l['aprovacoes'] else ''}"
+                + "".join(f"\n    documento {d['id']}  {d['tipo']}  ha {_idade(d['segundos'])}"
+                          f"{'  marcas: ' + ', '.join(d['marcas']) if d['marcas'] else ''}"
+                          for d in l["documentos"] or []) for l in linhas]
     if o_que == "nomes":
         return [f"{l['id']}  ha {_idade(l['segundos'])}  «{_limpo(l['produto'])}»\n"
                 f"    loja {l['loja']} ({_limpo(l['nome'])}), categoria {l['categoria'] or 'por declarar'}\n"
@@ -1395,6 +1459,8 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
     """O `Correr` da consola de pagamentos. **A pessoa e a da sessao**, e de mais lado nenhum."""
 
     def ler(o_que: str, alvo: str = "") -> list[dict]:
+        if o_que == "documentos":
+            return json.loads(perguntar(SQL_LER_DOCUMENTOS, {}))
         return json.loads(perguntar(SQL_LER, {"o_que": o_que, "alvo": alvo}))
 
     def dizer(texto: str) -> None:
@@ -1408,12 +1474,19 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                     dizer(texto)
                 return 0
             loja, alvo, motivo, prova = pedido.dados
-            numero = "-"
+            numero, endereco = "-", ""
+            if pedido.accao == "abrir":
+                chave = secrets.token_urlsafe(32)
+                prova = hashlib.sha256(chave.encode()).hexdigest()
+                endereco = PAGINA_DO_DOCUMENTO + chave
             if pedido.accao in ONDE_ESTA:
-                achadas = [l for l in ler(ONDE_ESTA[pedido.accao]) if str(l["id"]) == alvo]
+                achadas = [l for l in ler(ONDE_ESTA[pedido.accao]) if alvo in (
+                    [str(d["id"]) for d in l["documentos"] or []] if pedido.accao == "abrir" else (str(l["id"]),))]
                 if not achadas:
                     dizer(DESFECHOS[{"retidos": "nao_retido", "paradas": "nao_suspensa",
-                                     "mortos": "desconhecida", "nomes": "nome_desconhecido"}[ONDE_ESTA[pedido.accao]]])
+                                     "mortos": "desconhecida", "nomes": "nome_desconhecido",
+                                     "documentos": "documento_desconhecido" if pedido.accao == "abrir"
+                                     else "registo_desconhecido"}[ONDE_ESTA[pedido.accao]]])
                     return 1
                 loja, numero = achadas[0]["loja"], achadas[0].get("numero", "-")
             desfecho = perguntar(SQL_DECIDIR[pedido.accao], {
@@ -1426,7 +1499,7 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
             dizer(f"a base recusou, ou nao respondeu ({type(falha).__name__}). "
                   f"Veja com uma listagem se ficou feito. {detalhe[0] if detalhe else ''}")
             return 1
-        dizer(DESFECHOS[desfecho].format(numero=numero))
+        dizer(DESFECHOS[desfecho].format(numero=numero, endereco=endereco))
         return 0 if desfecho in FEITOS else 1
 
     return correr
@@ -1450,7 +1523,7 @@ def consola_de_pagamentos(
                 if linha == "sair":
                     return codigo
                 if linha:
-                    print("\n".join(ACCOES_DE_PAGAMENTOS[a] for a in ACCOES_DO_PERFIL[sessao_aberta.perfil]), file=saida, flush=True)
+                    print("\n".join(ACCOES_DA_CONSOLA[a] for a in ACCOES_DO_PERFIL[sessao_aberta.perfil]), file=saida, flush=True)
                 continue
             pedido = pedido_de_pagamentos(linha, ler_linha)
         except EOFError:
