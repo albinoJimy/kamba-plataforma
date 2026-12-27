@@ -866,7 +866,15 @@ class TestDocumentosDaLoja(ComServico):
         self.assertEqual(self.entrar_no_painel(novo), (None, []))
         self.assertEqual([self.troca(s) for s in (quem_pede, outro_aparelho)], [200, 200])
         self.passar_72_horas(novo)
+        dos_sms = ("FROM platform.owner_contacts c JOIN platform.onboarding_case o ON o.tenant_id = c.tenant_id "
+                   "WHERE o.id = %s AND c.canal = 'sms'")
+        guardado, provado = self.uma(f"SELECT c.endereco_enc, c.verificado_at {dos_sms}", registo)
         self.assertEqual(self.pedir("POST", "/painel/telefone/concluir", {}, quem_pede)[1], {"estado": "feita"}, self.web.diagnostico())
+        # KAM-552: os SMS passam ja na troca. A seguir repoe-se o que la estava, como se a passagem tivesse falhado:
+        # a entrada do dono tem de a repetir, e e isso que o ultimo subTest confere.
+        self.assertNotEqual(self.uma(f"SELECT c.endereco_enc {dos_sms}", registo), guardado)
+        self.cursor().execute("UPDATE platform.owner_contacts SET endereco_enc = %s, verificado_at = %s WHERE canal = 'sms' "
+                              "AND tenant_id = (SELECT tenant_id FROM platform.onboarding_case WHERE id = %s)", (guardado, provado, registo))
         # Feita, e ao contrario, pelos tres caminhos.
         with self.subTest("painel, numero antigo"):
             self.assertEqual(self.entrar_no_painel(antigo), (None, []))
