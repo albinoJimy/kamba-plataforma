@@ -37,6 +37,7 @@ import {
   Onboarding,
   REF_DA_KEK,
   type VoltaDoRegisto,
+  apagarPinsDeEncerradas,
   kekParaCifrar,
   registarNumeros,
   versaoDaGraph,
@@ -89,7 +90,7 @@ export interface CanaisInternos {
   readonly desfecho: DesfechoDosCanais;
   /** `undefined` quando a rota não se serve. */
   readonly canais: DependenciasDosCanais | undefined;
-  /** Regista na Meta os números novos que esperam (KAM-548). `undefined` sem com que falar com ela. */
+  /** Regista na Meta os números novos que esperam, e apaga o PIN das lojas encerradas (KAM-548). `undefined` sem com que falar com ela. */
   readonly registar: (() => Promise<VoltaDoRegisto>) | undefined;
   /** Fecha as ligações à base. */
   fechar(): Promise<void>;
@@ -293,7 +294,12 @@ async function montar(o: OpcoesDosCanais): Promise<CanaisInternos> {
       ),
     },
     // O conjunto dá uma ligação por instrução: nenhuma fica presa enquanto se fala com a Meta.
-    registar: "falta" in meta ? undefined : () => registarNumeros({ sql: pool as unknown as ClienteSql, graph, cofre, log }),
+    registar: "falta" in meta ? undefined : async () => {
+      const o = { sql: pool as unknown as ClienteSql, graph, cofre, log };
+      const volta = await registarNumeros(o);
+      await apagarPinsDeEncerradas(o);
+      return volta;
+    },
     fechar: () => pool.end(),
   };
 }

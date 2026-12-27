@@ -179,7 +179,8 @@ export class PassoGuiado {
    * só o painel dá, depois do código e de o COM dizer que o canal caiu.
    *
    * Entre os dois (`FASES_POR_ABRIR`, KAM-543) lê também sem criar, em qualquer estado: quem não deixa trocar um número
-   * já `verificado` é a matriz, que de lá não volta a `iniciado`.
+   * já `verificado` é a matriz, que de lá não volta a `iniciado`. Pela mesma razão, uma loja `activo` com o PIN recusado
+   * pela Meta (KAM-548) lê-se: é na página que o dono vê o que fazer.
    */
   async abrir(onboardingId: string): Promise<EstadoGuardado> {
     const caso = await this.#d.casos.porId(onboardingId);
@@ -188,7 +189,7 @@ export class PassoGuiado {
     const religa = caso.fase === FASE_DA_RELIGACAO;
     if (religa || FASES_POR_ABRIR.includes(caso.fase)) {
       const guia = await this.#d.repositorio.ler(onboardingId);
-      if (guia !== null && (!religa || ESTADOS_DA_RELIGACAO.includes(guia.estado))) return guia;
+      if (guia !== null && (!religa || ESTADOS_DA_RELIGACAO.includes(guia.estado) || guia.registoMotivo === "pin_recusado")) return guia;
     }
     throw new GuiaRecusadoError("fase_errada");
   }
