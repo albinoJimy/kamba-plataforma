@@ -232,6 +232,13 @@ test("uma encomenda de antes diz o meio pela cobranca que tem", async () => {
   }
 });
 
+test("por aceitar pela loja nao se muda, e diz-se porque", async () => {
+  const b = base([MANUAL, EXPRESS], {}, { estado: "criada", confirmacao_dono: "pendente" });
+  const r = await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" });
+  assert.deepEqual(r, { tipo: "erro", erro: "VALIDATION_ERROR", meio: { motivo: "por_aceitar", meios: [] } });
+  assert.deepEqual(b.emitidos, []);
+});
+
 for (const campos of [
   { estado: "paga" },
   { estado: "expirada" },
@@ -239,7 +246,6 @@ for (const campos of [
   { cobranca_estado: "paga" },
   { cobranca_vencida: true },
   { cobranca_com_recebido: true },
-  { confirmacao_dono: "pendente" },
   { paga_a_meio: true },
 ]) {
   test(`nao se muda com ${JSON.stringify(campos)}`, async () => {

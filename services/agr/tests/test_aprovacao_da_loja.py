@@ -119,6 +119,24 @@ class TestODonoResponde(unittest.TestCase):
                     self.assertEqual(dito["texto"], D["qual"].format(numero=NA))
                     self.assertEqual(len(dito["botoes"]) + len(dito["lista"]), 2 * len(pendentes))
 
+    def test_o_numero_sem_verbo_e_a_frase_solta_mostram_os_botoes_e_nao_decidem(self) -> None:
+        for frase in (f"sim {NA}", NA, f"não, {NA}", f"não aceito o {NA}", f"aceitar {NA} mas sem a camisa", f"aceitar {NA}?"):
+            with self.subTest(frase):
+                com = ComFalso(pendente(B, NB), pendente(), resposta=decidida())
+                _, dito = self.turno(com, frase)
+                self.assertEqual((com.decisoes, dito["texto"]), ([], D["qual"].format(numero=NA)))
+                self.assertEqual(dito["botoes"], (f"aprov:sim:{A}", f"aprov:nao:{A}"), "so o pedido que ele disse")
+        for frase in ("pode aceitar", "aceito os dois", "👍", "sim 👍"):
+            with self.subTest(frase):
+                com = ComFalso(pendente(), pendente(B, NB), resposta=decidida())
+                _, dito = self.turno(com, frase)
+                self.assertEqual((com.decisoes, len(dito["lista"])), ([], 4))
+
+    def test_um_emoji_ou_uma_letra_que_se_confunde_nao_estraga_a_resposta(self) -> None:
+        self.assertEqual(loja.ler_escrita("Aceitar K7PX2QA9 👍"), loja.Escrita(True, "K7PX2QA9"))
+        self.assertEqual(loja.ler_escrita("aceitar ko7x2qal"), loja.Escrita(True, "K07X2QA1"))
+        self.assertIsNone(loja.ler_escrita("aceitar K7PX2QA9?"))
+
     def test_sem_pedidos_a_espera_um_sim_fica_como_estava(self) -> None:
         self.assertEqual(self.turno(ComFalso(), "sim")[0]["intent"], self.turno(None, "sim")[0]["intent"])
 
@@ -224,6 +242,12 @@ class TestOCliente(unittest.TestCase):
         a_espera = dataclasses.replace(tc.aberta(NA, "criada"), aprovacao_ate=ATE)
         conversa = tc.Conversa(a_espera)
         conversa.diz("já paguei")
+        self.assertIn(C["a_espera"], conversa.ecra)
+
+    def test_um_botao_antigo_de_pagar_ouve_que_falta_a_loja(self) -> None:
+        a_espera = dataclasses.replace(tc.aberta(NA, "criada"), aprovacao_ate=ATE)
+        conversa = tc.Conversa(a_espera)
+        conversa.toca(f"pagar:{NA}")
         self.assertIn(C["a_espera"], conversa.ecra)
 
     def test_a_razao_da_loja_chega_ao_cliente(self) -> None:

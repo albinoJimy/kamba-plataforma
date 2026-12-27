@@ -97,7 +97,6 @@ function montar(inicial: Inicial = {}) {
           return uma(linha());
         case SQL_ACEITAR:
           if (confirmacao !== "pendente") return uma(null);
-          assert.equal(valores[2], AGORA.toISOString());
           confirmacao = "confirmada";
           return uma({ id: ORDEM });
         case SQL_CONFIRMACAO_DO_DONO:
@@ -204,7 +203,8 @@ test("recusar: cancela com a causa de cada motivo", async () => {
 test("a que ja nao espera diz como ficou e nao muda; a que nunca esperou nao existe", async () => {
   for (const [inicial, desfecho] of [
     [{ estado: "aguarda_pagamento", confirmacao: "confirmada" }, "aceite"],
-    [{ estado: "cancelada", confirmacao: "confirmada", causa: "cliente_desiste" }, "aceite"],
+    [{ estado: "cancelada", confirmacao: "confirmada", causa: "cliente_desiste" }, "cancelada"],
+    [{ estado: "expirada", confirmacao: "confirmada", causa: "ttl" }, "cancelada"],
     [{ estado: "cancelada", confirmacao: "expirada", causa: "ttl" }, "expirada"],
     [{ estado: "cancelada", confirmacao: "pendente", causa: "cliente_desiste" }, "cancelada"],
   ] as const) {
@@ -305,7 +305,7 @@ test("o prazo: so espera a loja que escolheu aceitar, ou a encomenda com artigo 
   );
 });
 
-test("as rotas validam o corpo, e sem a flag nao existem", async () => {
+test("as rotas validam o corpo, e a flag so decide as que nascem", async () => {
   const pedidos: unknown[] = [];
   const deps = {
     aprovacao: {

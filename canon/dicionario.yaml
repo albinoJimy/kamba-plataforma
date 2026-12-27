@@ -28361,15 +28361,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.101"
     conceito: "Porque um meio não serve"
-    canonico: "{meio_inactivo, loja_sem_meios, pagamento_em_curso}"
+    canonico: "{meio_inactivo, loja_sem_meios, pagamento_em_curso, por_aceitar}"
     literais:
       - "meio_inactivo"
       - "loja_sem_meios"
       - "pagamento_em_curso"
+      - "por_aceitar"
     nomes:
       - "meio_inactivo"
       - "loja_sem_meios"
       - "pagamento_em_curso"
+      - "por_aceitar"
     nomes_nota:
       - "motivo"
       - "VALIDATION_ERROR"

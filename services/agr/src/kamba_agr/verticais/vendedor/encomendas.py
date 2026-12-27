@@ -519,6 +519,8 @@ def payment_resume(deps: Dependencias):
         encomenda = next((e for e in abertas if e.numero_publico == numero), None)
         if encomenda is None:
             return await _fechada(estado, numero)
+        if encomenda.aprovacao_ate is not None:  # KAM-432: um botao antigo, ou o ecra de outro pedido
+            return _com_colega(TEXTOS_DA_APROVACAO["a_espera"])
         if encomenda.estado != POR_PAGAR:
             return _com_colega(frase_do_estado(encomenda.estado) or "")
         return await _instrucoes(estado, encomenda)

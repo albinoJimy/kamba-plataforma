@@ -44,7 +44,9 @@ export type Decisao = { readonly recusa: MotivoDaRecusa | null };
 function jaDecidida(linha: Linha): DesfechoDaAprovacao | null {
   switch (String(linha["confirmacao_dono"])) {
     case "confirmada":
-      return linha["causa"] === CAUSA_ACEITE_SEM_STOCK ? "sem_stock" : "aceite";
+      if (linha["causa"] === CAUSA_ACEITE_SEM_STOCK) return "sem_stock";
+      // Aceite, e depois desistiu o cliente ou acabou o prazo para pagar.
+      return ["cancelada", "expirada"].includes(String(linha["estado"])) ? "cancelada" : "aceite";
     case "recusada":
       return "recusada";
     case "expirada":
@@ -78,8 +80,7 @@ export async function decidir(
     await auditar(e, "order.owner_decide", orderId, ["recusada", recusa]);
     return { numeroPublico, desfecho: "recusada", mudou: true };
   }
-  const agora = e.agora?.() ?? new Date();
-  const [aceite] = await e.repo.noTenant(SQL_ACEITAR, [orderId, agora.toISOString()]);
+  const [aceite] = await e.repo.noTenant(SQL_ACEITAR, [orderId]);
   if (aceite === undefined) throw new AprovacaoPorFazer(orderId, "ja nao estava pendente");
   await auditar(e, "order.owner_decide", orderId, ["aceite"]);
   if (reservar && !(await reservou(e, orderId, linha))) {

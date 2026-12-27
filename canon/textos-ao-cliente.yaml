@@ -682,6 +682,12 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ja_nao_muda"
 
+  - id: vendedor_meio_por_aceitar
+    texto: "A loja ainda não respondeu ao seu pedido. Depois de ela o aceitar, já pode mudar a forma de pagamento. Pode também falar com um colega da loja."
+    accao_seguinte: "esperar pela resposta da loja, ou falar com um colega no botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.por_aceitar"
+
   - id: vendedor_meio_por_mudar
     texto: "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco. Pode também falar com um colega da loja."
     accao_seguinte: "tentar outra vez, ou falar com um colega no botão"

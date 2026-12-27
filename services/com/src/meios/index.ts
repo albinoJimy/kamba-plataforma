@@ -47,7 +47,7 @@ export const MEIOS_DE_PAGAMENTO = [
 export type MeioDePagamento = (typeof MEIOS_DE_PAGAMENTO)[number];
 
 /** Porque é que um meio não serve. Lista **fechada**. */
-export const MOTIVOS_DO_MEIO = ["meio_inactivo", "loja_sem_meios", "pagamento_em_curso"] as const;
+export const MOTIVOS_DO_MEIO = ["meio_inactivo", "loja_sem_meios", "pagamento_em_curso", "por_aceitar"] as const;
 export type MotivoDoMeio = (typeof MOTIVOS_DO_MEIO)[number];
 
 /** O que falta, com os meios que o cliente pode escolher agora. */

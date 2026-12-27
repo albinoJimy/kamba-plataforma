@@ -215,7 +215,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * nova de uma encomenda por pagar, com a resposta do cliente; o reembolso de uma parte; as vendas
  * perdidas; e a ficha de um cliente (`../gestao/index.ts`). Sem a `COM_PAINEL_DE_GESTAO` respondem 501.
  * **E as duas da aprovação** (KAM-432): as encomendas que esperam pela loja, e a resposta dela
- * (`../aprovacao/index.ts`). Sem a `COM_APROVACAO_DO_DONO` respondem 501.
+ * (`../aprovacao/index.ts`). Respondem também sem a `COM_APROVACAO_DO_DONO`, que só decide as que nascem.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**

@@ -223,7 +223,12 @@ def lista_dos_motivos(pedido: PorAprovar) -> tuple[dict[str, str], ...]:
 
 # ----------------------------------------------------------- o que o dono escreve
 
-_NUMERO: Final = r"(?P<numero>[0-9A-HJKMNP-TV-Z]{8})"
+_NUMERO: Final = r"(?P<numero>[0-9A-TV-Z]{8})"
+#: Os numeros nao tem O, I nem L, porque se confundem: quem os escreve leu um 0 ou um 1.
+_COMO_SE_LE: Final = str.maketrans("OIL", "011")
+#: O numero sozinho, ou com um «sim» ou um «nao»: fala de um pedido, e nao diz com que verbo.
+_SO_O_NUMERO: Final = re.compile(rf"(?:(?:SIM|NAO|OK|CERTO|CONFIRMO) )?(?:(?:O|AO) )?(?:PEDIDO )?{_NUMERO}")
+_VERBO: Final = re.compile(r"\b(?:ACEIT|APROV|RECUS|REJEIT)")
 _ESCRITA: Final = re.compile(
     rf"(?:(?P<sim>ACEIT\w*|APROV\w*)|(?P<nao>RECUS\w*|REJEIT\w*))(?: (?:O|A|ESTE|ESSE))?(?: (?:PEDIDO|ENCOMENDA))?(?: {_NUMERO})?"
 )
@@ -235,12 +240,32 @@ class Escrita:
     numero: str | None
 
 
+def _limpo(texto: str) -> str:
+    """Sem acentos, pontuacao nem emojis. O «?» fica: uma pergunta nao decide nada."""
+    sem_acentos = "".join(c for c in unicodedata.normalize("NFD", texto) if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^\w\s?]", " ", sem_acentos).split()).upper()
+
+
 def ler_escrita(texto: str) -> Escrita | None:
     """«aceitar K7PX2QA9», e so isso. Uma frase com mais alguma coisa nao responde por ninguem."""
-    sem_acentos = "".join(c for c in unicodedata.normalize("NFD", texto) if not unicodedata.combining(c))
-    limpo = " ".join(re.sub(r"[.,:;!«»\"-]", " ", sem_acentos).split()).upper()
-    achada = _ESCRITA.fullmatch(limpo)
-    return None if achada is None else Escrita(achada["sim"] is not None, achada["numero"])
+    achada = _ESCRITA.fullmatch(_limpo(texto))
+    if achada is None:
+        return None
+    numero = achada["numero"]
+    return Escrita(achada["sim"] is not None, None if numero is None else numero.translate(_COMO_SE_LE))
+
+
+def tem_o_verbo(texto: str) -> bool:
+    return _VERBO.search(_limpo(texto)) is not None
+
+
+def so_o_numero(texto: str) -> bool:
+    return _SO_O_NUMERO.fullmatch(_limpo(texto)) is not None
+
+
+def numeros_ditos(texto: str) -> frozenset[str]:
+    """O que na frase tem a forma de um numero de pedido. So vale o que tambem esteja a espera."""
+    return frozenset(p.translate(_COMO_SE_LE) for p in re.findall(r"\w+", _limpo(texto)) if re.fullmatch(_NUMERO, p))
 
 
 def frase_da_resposta(resposta: Resposta | None) -> str:

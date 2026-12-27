@@ -11,7 +11,11 @@
  * evento que deixa cobrar.
  */
 
-/** A flag, no `com` e no `onboarding-web`. Só `1` a liga. O AGR segue o que o COM lhe responde. */
+/**
+ * A flag, no `com` e no `onboarding-web`. Só `1` a liga. **Decide só se uma encomenda nasce à espera da
+ * loja**: responder às que já esperam pode-se sempre, para que desligá-la não deixe nenhuma presa. O AGR
+ * segue o que o COM lhe responde.
+ */
 export const BANDEIRA_DA_APROVACAO = "COM_APROVACAO_DO_DONO";
 
 export const aprovacaoLigada = (ambiente: Readonly<Record<string, string | undefined>>): boolean =>
@@ -49,7 +53,7 @@ export const CAUSA_ACEITE_SEM_STOCK = "aceite_sem_stock";
  * sem_stock   a loja aceitou e já não havia: cancelada, sem cobrança
  * recusada    a loja disse que não
  * expirada    ninguém respondeu a tempo
- * cancelada   deixou de esperar por outra razão: o cliente desistiu
+ * cancelada   já não vale por outra razão: o cliente desistiu, ou não a pagou a tempo
  * ```
  */
 export const DESFECHOS_DA_APROVACAO = ["aceite", "sem_stock", "recusada", "expirada", "cancelada"] as const;

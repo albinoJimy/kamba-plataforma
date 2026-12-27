@@ -151,6 +151,7 @@ export const TEXTOS_DAS_RECUSAS_DA_GESTAO: Readonly<Record<string, string>> = {
   em_verificacao: "O pagamento desta encomenda está a ser confirmado. Espere pelo resultado.",
   com_recebido: "A loja já recebeu uma parte do dinheiro desta encomenda. Feche o pagamento primeiro.",
   em_entrega: "A encomenda já saiu da loja.",
+  por_aceitar: "A loja ainda não aceitou esta encomenda. Aceite-a primeiro, ou recuse-a, e só depois a corrija.",
   ja_fechada: "A encomenda já está fechada.",
   sem_reserva: "Os artigos desta encomenda já não estão reservados.",
   sem_cobranca: "O cliente ainda não recebeu os dados para pagar, e não há prazo para prolongar.",

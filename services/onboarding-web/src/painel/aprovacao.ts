@@ -8,7 +8,7 @@
  * reserva e cancela é o COM (`aprovacao/` de lá), e o que chegar primeiro, daqui ou do WhatsApp, é o que
  * vale.
  *
- * Sem a `COM_APROVACAO_DO_DONO`, a rota responde 404 e nada se mostra.
+ * Vale também com a `COM_APROVACAO_DO_DONO` desligada: as que já esperavam ainda se respondem.
  */
 
 import type { Hono } from "hono";

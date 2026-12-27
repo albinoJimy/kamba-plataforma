@@ -150,6 +150,8 @@ export async function mudarMeio(
   const { meio } = pedido;
   if (meio === undefined) return resposta(actual, false);
   if (meio === actual && (!muda || cobrancaAcompanha(linha, meio))) return resposta(actual, false);
+  // KAM-432: muda-se depois de a loja aceitar. Antes, ainda não há nada a pagar.
+  if (linha["estado"] === "criada" && linha["confirmacao_dono"] === "pendente") return recusaDoMeio("por_aceitar");
   if (!muda) return recusaDoMeio("pagamento_em_curso");
   if (!meios.includes(meio)) return recusaDoMeio(meios.length === 0 ? "loja_sem_meios" : "meio_inactivo", meios);
   const mudadas = await e.repo.noTenant(SQL_MUDAR_MEIO, [

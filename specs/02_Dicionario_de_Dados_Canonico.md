@@ -5854,7 +5854,7 @@ o `payment_charges.metodo` (§3.37) é como a cobrança se fez.
 | Meio activo | — | — | *proposta*. O que a plataforma oferece, a loja não desligou e tem conta que cobra. O `numerario_entrega` só numa encomenda para entregar. Com a conta do facilitador `suspenso` só, nenhum está activo: a suspensão não se contorna pela manual |
 | O meio na encomenda | `orders_mirror.meio_pagamento` | — | *proposta*. Nulo quando ninguém perguntou. O `kamba_app` muda-o enquanto a encomenda não está paga |
 | O meio no pedido ao COM | `com_meios`, `meio_pagamento` | — | *proposta*. O primeiro vai no `propose-cart` e pede os `meios` activos na resposta; o segundo no `create-order`. Fora do `draft_hash` e do `intent_key`: repetir com outro meio devolve a encomenda que já existe, com o meio dela |
-| Porque um meio não serve | {`meio_inactivo`, `loja_sem_meios`, `pagamento_em_curso`} | — | *proposta*. Lista **fechada**, **três**. Vai no `motivo` de um `VALIDATION_ERROR`, com os `meios` que servem |
+| Porque um meio não serve | {`meio_inactivo`, `loja_sem_meios`, `pagamento_em_curso`, `por_aceitar`} | — | *proposta*. Lista **fechada**, **quatro**. Vai no `motivo` de um `VALIDATION_ERROR`, com os `meios` que servem |
 | Rota do meio de uma encomenda | `POST /internal/change-payment-method` | — | *proposta*. `order_id` e `contact_id`: responde `orderId`, `numeroPublico`, `meio`, `meios` e `mudou`. Com `meio`, muda. A encomenda de outro cliente dá `NOT_FOUND` |
 | Mudança de meio emitida | `order.payment_method_changed`, com `order_id` e `meio` | — | *proposta*. Um por mudança, e outra vez se o cliente pede o meio que a encomenda já tem e a cobrança ficou para trás. Subscreve-o o `pay`, que relê o meio na encomenda: a ordem entre duas mudanças não conta |
 | O meio no carrinho do Vendedor | `cart.meios`, `cart.encomenda_id` | — | *proposta*. Os activos quando o carrinho se propôs, e a encomenda que o carrinho registou, para um segundo toque na mesma pergunta mudar em vez de encomendar outra vez |
@@ -6858,7 +6858,7 @@ quem responde, e o que deixa cobrar. Uma encomenda espera pela loja se a loja es
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Interruptor | `COM_APROVACAO_DO_DONO` | — | *proposta*. Só `1` o liga, no `com` e no `onboarding-web`; **desligado por omissão**. Desligado, as duas rotas dão 501, a definição não vale, e uma encomenda com um artigo a confirmar expira aos quinze minutos, como antes. O AGR e o PAY não têm flag: seguem o que a encomenda diz |
+| Interruptor | `COM_APROVACAO_DO_DONO` | — | *proposta*. Só `1` o liga, no `com` e no `onboarding-web`; **desligado por omissão**. Decide só se uma encomenda **nasce** à espera da loja: desligado, a definição não vale, e uma encomenda com um artigo a confirmar expira aos quinze minutos, como antes. As que já esperavam continuam a poder responder-se. O AGR e o PAY não têm flag: seguem o que a encomenda diz |
 | A loja aprova as encomendas | `encomendas.aprovar` | — | *proposta*. Definição da loja (§3.90), `booleano`, omissão `false` |
 | Prazo para a loja responder | `encomendas.aprovacao_prazo_min` | — | *proposta*. Definição da loja, de **15** a **1380** minutos, omissão **720**, por calibrar. Copia-se para a encomenda quando ela nasce |
 | Até quando a loja responde | `orders_mirror.confirmacao_dono_ate` | — | *proposta*. Nula numa pendente, valem os quinze minutos do KAM-280. O cliente e o dono lêem-na. Sem `UPDATE` para o `kamba_app` |

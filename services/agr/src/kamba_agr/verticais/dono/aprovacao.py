@@ -1,7 +1,8 @@
 """O dono aceita ou recusa um pedido, na conversa dele (KAM-432).
 
 Os botoes vem no aviso do pedido (`eventos/ao_dono.py`). Aqui le-se o toque, ou o «aceitar K7PX2QA9»
-escrito, e quem decide e o COM. **Um «sim» sem numero mostra os pedidos que esperam, e nunca escolhe um.**
+escrito, e quem decide e o COM. **Tudo o resto que fale destes pedidos («sim», «sim K7PX2QA9», «pode
+aceitar») mostra os botoes, e nunca decide.**
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from ..vendedor.apoio import Dependencias, _resposta_estatica
 INTENCAO: Final = "aprovar_pedido"
 
 #: As palavras soltas de quem responde ao aviso sem dizer a que pedido. Comparam-se sem acentos.
-_RESPOSTA_SOLTA: Final = re.compile(r"\W*(?:sim|nao|ok|pode ser|certo|confirmo|esta bem|combinado)\W*")
+_RESPOSTA_SOLTA: Final = re.compile(r"\W*(?:sim|nao|ok|pode ser|certo|confirmo|esta bem|combinado|\U0001f44d|\u2705)\W*")
 
 
 async def _pendentes(deps: Dependencias, estado: Mapping[str, Any]) -> tuple[loja.PorAprovar, ...]:
@@ -40,18 +41,33 @@ async def ha_pendentes(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
 
 
 async def e_resposta(deps: Dependencias, estado: Mapping[str, Any], botao: str, texto: str) -> bool:
-    """Um botao destes, ou um «aceitar» escrito com pedidos a espera ou com o numero de um."""
+    """Um botao destes, um «aceitar» escrito, ou o numero de um que espera com um «sim» ou um verbo."""
     if loja.do_botao(botao) is not None:
         return True
-    escrita = loja.ler_escrita(texto)
-    if escrita is None or deps.aprovacoes is None:
+    if deps.aprovacoes is None:
         return False
-    return escrita.numero is not None or await ha_pendentes(deps, estado)
+    escrita = loja.ler_escrita(texto)
+    if escrita is not None:
+        return escrita.numero is not None or await ha_pendentes(deps, estado)
+    if not (loja.so_o_numero(texto) or (loja.tem_o_verbo(texto) and loja.numeros_ditos(texto))):
+        return False
+    return await _fala_de_um(deps, estado, texto)
+
+
+async def _fala_de_um(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
+    """Se a frase leva o numero de um pedido que espera pela loja."""
+    ditos = loja.numeros_ditos(texto)
+    try:
+        return bool(ditos) and any(p.numero in ditos for p in await _pendentes(deps, estado))
+    except loja.AprovacaoIndisponivel:
+        return False
 
 
 async def fala_dos_pendentes(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
-    """`texto` sem acentos: um «sim» solto com pedidos a espera. Pergunta-se de que pedido fala."""
-    return _RESPOSTA_SOLTA.fullmatch(texto) is not None and await ha_pendentes(deps, estado)
+    """`texto` sem acentos: um «sim» solto ou «aceito os dois», com pedidos a espera. Pergunta-se qual."""
+    if _RESPOSTA_SOLTA.fullmatch(texto) is not None or loja.tem_o_verbo(texto):
+        return await ha_pendentes(deps, estado)
+    return await _fala_de_um(deps, estado, texto)
 
 
 def _com_lista(texto: str, lista: tuple[dict[str, str], ...], botoes: tuple[str, ...] = ()) -> dict[str, Any]:
@@ -106,5 +122,7 @@ async def _tratar(deps: Dependencias, estado: Mapping[str, Any], botao: str, tex
         return await _decidir(deps, estado, pedido.order_id, None)
     if not pendentes:
         return _resposta_estatica(loja.TEXTOS_AO_DONO["nao_encontrado"])
-    botoes, lista = loja.opcoes([(p.order_id, p.numero) for p in pendentes])
-    return _com_lista(loja.TEXTOS_AO_DONO["qual"].format(numero=pendentes[0].numero), lista, botoes)
+    ditos = loja.numeros_ditos(texto)
+    dele = [p for p in pendentes if p.numero in ditos] or pendentes
+    botoes, lista = loja.opcoes([(p.order_id, p.numero) for p in dele])
+    return _com_lista(loja.TEXTOS_AO_DONO["qual"].format(numero=dele[0].numero), lista, botoes)

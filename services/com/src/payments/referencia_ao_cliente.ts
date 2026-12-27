@@ -191,7 +191,10 @@ export interface ReferenciaDaEncomenda {
    * expirada. `null` sem cobrança ou já paga.
    */
   readonly pagamento: PagamentoPorConcluir | null;
-  /** A loja aceitou-a antes de se cobrar (KAM-432): o cliente estava à espera dessa resposta. */
+  /**
+   * A loja aceitou-a antes de se cobrar (KAM-432), e o cliente estava à espera dessa resposta. Só na
+   * primeira cobrança: quem muda de meio depois já a ouviu.
+   */
   readonly aceitePelaLoja?: true;
   /** O instante da leitura, na base: o `retrieved_at` dos *facts* no AGR. */
   readonly lidoEm: string;
@@ -266,7 +269,7 @@ export function comoReferencia(linha: Readonly<Record<string, unknown>>): Refere
         : { valorMinor: BigInt(String(linha["pago_minor"])), currency: String(linha["moeda"]) },
     comprovativo: comoComprovativo(linha),
     pagamento: pagamentoPorConcluir(linha).pagamento ?? null,
-    ...((linha["confirmacao_dono_at"] ?? null) === null ? {} : { aceitePelaLoja: true as const }),
+    ...((linha["confirmacao_dono_at"] ?? null) === null || Number(linha["tentativa"]) !== 1 ? {} : { aceitePelaLoja: true as const }),
     lidoEm: instante(linha["lido_em"]),
   };
 }

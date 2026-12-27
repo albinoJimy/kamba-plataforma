@@ -496,13 +496,11 @@ const cancelamento = cancelamentoLigado(process.env)
   ? operacoesDoCancelamento(transaccaoDeTenant, bandeirasDoAmbiente())
   : undefined;
 
-/** A resposta da loja a uma encomenda (KAM-432), só com a flag. */
-const aprovacao = aprovacaoLigada(process.env)
-  ? operacoesDaAprovacao(transaccaoDeTenant, {
-      reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
-      bandeiras: bandeirasDoAmbiente(),
-    })
-  : undefined;
+/** A resposta da loja a uma encomenda (KAM-432). Sem a flag nenhuma nasce à espera, e as que já esperam respondem-se. */
+const aprovacao = operacoesDaAprovacao(transaccaoDeTenant, {
+  reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
+  bandeiras: bandeirasDoAmbiente(),
+});
 
 /** O painel do dia (KAM-410), só com a flag. */
 const dia =

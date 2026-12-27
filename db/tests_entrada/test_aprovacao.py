@@ -20,7 +20,7 @@ from tests_entrada.encomendas import SEGREDO, SKU, EncomendasDoCom
 from tests_entrada.test_entrada import ARRANQUE, esperar_por
 
 DESLIGADO = {"KAMBA_SECRET_SEGREDO_INTENTS": SEGREDO, "KAMBA_DEFINICOES_DA_LOJA": "ligada"}
-LIGADO = {**DESLIGADO, "COM_APROVACAO_DO_DONO": "1"}
+LIGADO = {**DESLIGADO, "COM_APROVACAO_DO_DONO": "1", "COM_CANCELAMENTO": "1", "COM_PAINEL_DE_GESTAO": "1"}
 
 
 class TestAprovacao(EncomendasDoCom):
@@ -96,6 +96,17 @@ class TestAprovacao(EncomendasDoCom):
             "SELECT actor_type, actor_id FROM platform.audit_log "
             " WHERE tenant_id = %s AND action = 'order.owner_decide' ORDER BY id", (self.tenant,))
         return [tuple(x) for x in self.cursor.fetchall()]
+
+    def test_o_prazo_de_pagar_conta_do_mesmo_instante_que_a_reserva(self) -> None:
+        """Com 72 horas para pagar, um milissegundo a mais passava o tecto da reserva, e nada se cobrava."""
+        self.aprovar_todas()
+        encomenda = self.nova()["orderId"]
+        self.assertEqual(self.responder(encomenda)["desfecho"], "aceite")
+        self.cursor.execute(
+            "SELECT o.confirmacao_dono_at = r.criado_at FROM platform.orders_mirror o "
+            "  JOIN platform.stock_reservations r ON r.tenant_id = o.tenant_id AND r.order_id = o.id "
+            " WHERE o.id = %s", (encomenda,))
+        self.assertEqual([x[0] for x in self.cursor.fetchall()], [True])
 
     # ---------------------------------------------------------- 1. feliz
 
@@ -207,6 +218,42 @@ class TestAprovacao(EncomendasDoCom):
 
     # ------------------------------------------------ recusa e desistencia
 
+    def test_o_cliente_desiste_ao_mesmo_tempo_que_a_loja_aceita(self) -> None:
+        self.aprovar_todas()
+        encomenda = self.nova()["orderId"]
+        desistir = {"order_id": encomenda, "contact_id": self.contacto}
+        with concurrent.futures.ThreadPoolExecutor(2) as tarefas:
+            aceite = tarefas.submit(self.responder, encomenda)
+            tarefas.submit(self.valor, "cancel-order", desistir, "agente").result()
+            aceite.result()
+        # Por qualquer ordem: por pagar, o cliente cancela sempre, e nada fica guardado.
+        self.assertEqual((self.linha(encomenda)[0], self.reservada(), len(self.motivos())), ("cancelada", 0, 1))
+        # Quem chega depois nao le que foi aceite.
+        depois = self.responder(encomenda)
+        self.assertEqual((depois["desfecho"], depois["mudou"]), ("cancelada", False))
+
+    def test_a_aceite_nao_a_apanha_o_varrimento_do_prazo_da_resposta(self) -> None:
+        self.aprovar_todas(prazo=60)
+        encomenda = self.nova()["orderId"]
+        self.responder(encomenda)
+        self.cursor.execute(
+            "UPDATE platform.orders_mirror SET criado_at = criado_at - interval '61 minutes', "
+            " confirmacao_dono_ate = confirmacao_dono_ate - interval '61 minutes' WHERE id = %s", (encomenda,))
+        self.varrer()
+        self.assertEqual(self.linha(encomenda), ("criada", "confirmada", True))
+        self.assertEqual((self.motivos(), self.reservada()), ([], 1))
+
+    def test_so_se_corrige_depois_de_aceite(self) -> None:
+        """A proposta nao parava o prazo da resposta: a encomenda caia com o cliente a pensar nela."""
+        self.aprovar_todas()
+        self.oferta(stock_quantidade=5)
+        encomenda = self.nova()["orderId"]
+        mudanca = {"order_id": encomenda, "motivo": "outro", "linhas": [{"sku": SKU, "qty": 2}]}
+        recusada = self.valor("propose-correction", mudanca)
+        self.assertEqual((recusada["feito"], recusada["motivo"]), (False, "por_aceitar"))
+        self.responder(encomenda)
+        self.assertTrue(self.valor("propose-correction", mudanca)["feito"])
+
     def test_recusada_cancela_com_a_razao_que_o_cliente_ouve(self) -> None:
         self.aprovar_todas()
         for motivo, causa in (
@@ -245,4 +292,14 @@ class TestAprovacao(EncomendasDoCom):
         encomenda = self.criar(self.confirmacao(), desligado)["orderId"]
         self.assertEqual((self.linha(encomenda)[1], self.minutos(encomenda)), ("nao_aplicavel", None))
         codigo, _ = self.chamar("decide-order", {"order_id": encomenda, "aceite": True}, desligado, "dono")
-        self.assertEqual(codigo, 501)
+        self.assertEqual(codigo, 404)
+
+    def test_desligar_a_flag_nao_deixa_presa_a_que_ja_esperava(self) -> None:
+        self.aprovar_todas()
+        encomenda = self.nova()["orderId"]
+        desligado = self.lancar_com(DESLIGADO)
+        [espera] = self.valor("pending-approvals", {}, com=desligado)["itens"]
+        self.assertEqual(espera["orderId"], encomenda)
+        resposta = self.valor("decide-order", {"order_id": encomenda, "aceite": True}, com=desligado)
+        self.assertEqual(resposta["desfecho"], "aceite")
+        self.assertEqual(self.eventos("order.owner_confirmed"), [{"order_id": encomenda}])

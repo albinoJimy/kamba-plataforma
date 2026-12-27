@@ -11,7 +11,7 @@
  * conversa que o AGR abriu como dono não chega para aceitar uma encomenda. Na auditoria e no registo
  * fica o dono, e não o assistente que lhe levou a resposta.
  *
- * Só com a `COM_APROVACAO_DO_DONO`: sem ela nada disto se monta.
+ * Monta-se sempre: a `COM_APROVACAO_DO_DONO` só decide se uma encomenda nasce à espera.
  */
 
 import type { ClienteSql } from "../orders/contrato.ts";

@@ -1,7 +1,12 @@
 /** O SQL da resposta da loja (KAM-432). O `$1` é sempre o tenant, e cada `$n` aparece uma só vez. */
 
-/** Quantas se mostram, da que acaba primeiro para a última. */
-export const TECTO_POR_APROVAR = 20;
+/**
+ * Quantas se lêem, da que acaba primeiro para a última.
+ *
+ * shortcut: a loja com mais de cem à espera não encontra as últimas pelo número no WhatsApp, só pelo
+ * botão e pelo painel de cada uma; revê-se quando uma loja passar de cinquenta ao mesmo tempo.
+ */
+export const TECTO_POR_APROVAR = 100;
 
 /** A encomenda, trancada: a outra resposta que chegue a meio espera pelo `COMMIT` e lê esta. */
 export const SQL_ENCOMENDA_A_APROVAR = `
@@ -15,10 +20,14 @@ export const SQL_ENCOMENDA_A_APROVAR = `
      FOR UPDATE OF o
 `;
 
-/** Aceita, com o instante: é dele que se conta o prazo para pagar. */
+/**
+ * Aceita, com o instante: é dele que se conta o prazo para pagar. **O relógio é o da base**, o mesmo do
+ * `criado_at` da reserva que nasce a seguir: com 72 horas para pagar, um milissegundo a mais passava o
+ * tecto da reserva, e a cobrança nunca chegava à encomenda.
+ */
 export const SQL_ACEITAR = `
   UPDATE platform.orders_mirror
-     SET confirmacao_dono = 'confirmada', confirmacao_dono_at = $3::timestamptz, atualizado_at = now()
+     SET confirmacao_dono = 'confirmada', confirmacao_dono_at = now(), atualizado_at = now()
    WHERE tenant_id = $1 AND id = $2 AND confirmacao_dono = 'pendente' AND estado = 'criada' AND deleted_at IS NULL
   RETURNING id
 `;

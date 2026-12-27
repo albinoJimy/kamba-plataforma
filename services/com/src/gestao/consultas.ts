@@ -13,7 +13,7 @@ const ULTIMA_COBRANCA = `LEFT JOIN LATERAL (
     ) c ON true`;
 
 /** As colunas que dizem se se mexe na encomenda, e até quando. O `encomenda.ts` lê-as. */
-const DO_ESTADO = `o.id, o.numero_publico, o.estado, o.version, o.prolongada_ate,
+const DO_ESTADO = `o.id, o.numero_publico, o.estado, o.confirmacao_dono, o.version, o.prolongada_ate,
          ${entregaDaEncomenda("o")} AS entrega_estado,
          c.estado AS cobranca_estado, c.provider AS cobranca_provider, c.valid_until,
          (SELECT s.recebido_minor > 0 FROM platform.cobranca_situacao(c.id) s) AS cobranca_com_recebido`;

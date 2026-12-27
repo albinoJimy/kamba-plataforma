@@ -800,8 +800,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
       process.env["COM_CANCELAMENTO"]?.trim() === "1" && poolDaInscricao !== null
         ? new CancelamentosNaBase(poolDaInscricao, comercio)
         : undefined,
-    // KAM-432: a mesma do COM. Só «1» a liga.
-    aprovacoes: process.env["COM_APROVACAO_DO_DONO"]?.trim() === "1" ? comercio : undefined,
+    // KAM-432: sempre. A flag só decide se uma encomenda nasce à espera da loja, e a definição que se mostra.
+    aprovacoes: comercio,
     // KAM-410: a mesma do COM. Só «1» a liga.
     dia: process.env["COM_PAINEL_DO_DIA"]?.trim() === "1" ? comercio : undefined,
     // KAM-411: a mesma do COM. Só «1» a liga.
