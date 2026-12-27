@@ -83,7 +83,11 @@ com `dependencies = []`.
   SELECT t.estado AS estado_tenant,
          (e.tenant_id IS NOT NULL) AS tem_linha,
          coalesce(e.ativo, false) AS ativo,
-         (    t.estado <> ALL (ARRAY['onboarding', 'suspenso', 'encerrado'])
+         (    (    t.estado <> ALL (ARRAY['onboarding', 'suspenso', 'encerrado'])
+               OR (    t.estado = 'onboarding'
+                   AND EXISTS (SELECT 1 FROM platform.onboarding_smoke AS s
+                                WHERE s.tenant_id = t.id AND s.resultado = 'pendente'
+                                  AND now() BETWEEN s.iniciada_em AND s.expira_em)))
           AND coalesce(e.ativo, false)) AS permitido
     FROM (SELECT id, estado
             FROM platform.tenants
@@ -91,6 +95,10 @@ com `dependencies = []`.
     LEFT JOIN platform.entitlements AS e
            ON e.tenant_id = t.id AND e.modulo = $2
 ```
+
+Uma loja `onboarding` só passa **enquanto o teste do dono está aberto** (KAM-547): a
+tentativa pendente e dentro da janela. Sem isso o assistente recusava a mensagem do teste
+e nenhuma loja chegava a activar-se. Quem pode falar nesse intervalo decide-o o CHR.
 
 A coluna `permitido` **é** o critério 2 do bloco, escrito uma vez. As
 bibliotecas lêem-na; não a recalculam. A lista dos três estados que negam não
