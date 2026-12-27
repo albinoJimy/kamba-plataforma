@@ -2272,9 +2272,8 @@ class TestConvencoes(ComBase):
         # que esta correcto. Medido no ISO-58 do spike KAM-041.
         #
         # A `offer_terms` tem **uma** so, e nao e falta: ela referencia o
-        # tenant e mais nada. O produto vive no Registo, e o `sku` e o
-        # `medusa_variant_id` sao referencias logicas (texto), nunca FK de
-        # base — e a regra que o nome deste teste afirma.
+        # tenant e mais nada. O `sku` e uma referencia logica (texto), nunca FK
+        # de base — e a regra que o nome deste teste afirma.
         #
         # **50 e nao 44** desde a `0029` (KAM-053): as **seis** do ledger — duas
         # da `payment_charges` (`tenants` e `payment_accounts`), uma do

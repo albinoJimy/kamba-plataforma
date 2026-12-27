@@ -290,10 +290,9 @@ class TestOsPrivilegios(ComOfertas):
 
         Na oferta sao dezasseis (a `stock_reservada` do KAM-045, a `categoria` do
         KAM-209 e as quatro da ficha do KAM-388 depois das dez da `0028`), e ficam de fora a chave (`tenant_id`, `sku`), a
-        `currency` (dominio de um valor), o `criado_at` (historia), o
+        `currency` (dominio de um valor), o `criado_at` (historia) e o
         `categoria_restrita` (e do *screening* do KAM-049, e a aplicacao a
-        escrever desbloqueava a publicacao que ele existe para travar) e o
-        `medusa_variant_id` (e do Registo).
+        escrever desbloqueava a publicacao que ele existe para travar).
 
         **A primeira versao da `0028` dava `UPDATE` de tabela inteira na
         oferta**, e a assimetria com a cotacao ao lado foi um achado da revisao
@@ -355,7 +354,6 @@ class TestOsPrivilegios(ComOfertas):
                 "tenant_id",
                 "sku",
                 "nome",
-                "medusa_variant_id",
                 "preco_tipo",
                 "preco_minor",
                 "currency",

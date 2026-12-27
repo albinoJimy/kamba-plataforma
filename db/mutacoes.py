@@ -468,6 +468,7 @@ REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
 REV_REVER_NOMES = "db/migrations/versions/0151_rever_nomes.py"
 #: KAM-529: a limitacao que uma pessoa decide. O numero da revisao e provisorio.
 REV_LIMITACAO = "db/migrations/versions/0163_recurso_da_limitacao.py"
+REV_COLUNAS_DO_MEDUSA = "db/migrations/versions/0170_retirar_as_colunas_do_medusa.py"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
 AVISOS_AO_DONO_DO_AGR = "services/agr/src/kamba_agr/eventos/ao_dono.py"
@@ -8272,21 +8273,19 @@ MUTACOES = [
     # Cinco mutacoes sobre a `v_oferta_viva`, e a **primeira e a da ligacao**:
     # uma vista correcta ligada ao sitio errado passa todos os ensaios dela, e e
     # por isso que ela vem antes das outras quatro, que atacam predicados.
-    ('oferta viva: o product_ref passa a ser o id do Registo', REV_VARIANTES,
+    ('oferta viva: o product_ref passa a ser o nome', REV_VARIANTES,
      "                 o.sku     AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE",
-     "                 o.medusa_variant_id AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE", PRODUTOS),
+     "                 o.nome    AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE", PRODUTOS),
     # **A mutacao que mede a ligacao e nao a funcao.** A coluna continua a
     # existir, continua a chamar-se `product_ref`, continua a ser `text` e
     # continua a ler-se sem erro — e um ensaio que fizesse
     # `SELECT product_ref FROM v_oferta_viva` ficava **verde**. O que morre e o
-    # *join* do indice: o `medusa_variant_id` e nulo em toda a Fase 0 (nao ha
-    # Medusa em `infra/compose/`), pelo que nenhum candidato casa e a tool
+    # *join* do indice: nenhum candidato traz o nome, pelo que nada casa e a tool
     # devolve sempre vazio — a pesquisa deixa de encontrar qualquer produto, em
     # silencio. E leva o criterio 6 com ela: por aquela coluna nao ha indice de
     # chave primaria que cubra o *join*. O
-    # `test_o_join_e_por_product_ref_e_nao_pelo_id_do_registo` tem de a matar,
-    # e ele semeia o `medusa_variant_id` **preenchido e diferente do `sku`**,
-    # que e a unica forma de a distinguir do caso em que os dois sao nulos.
+    # `test_o_join_e_por_product_ref_e_nao_pelo_nome` tem de a matar,
+    # e ele semeia o `nome` **diferente do `sku`**, sem o que os dois casavam.
     ('oferta viva: a vista deixa de correr como quem a consulta', REV_VARIANTES,
      "        CREATE OR REPLACE VIEW {VISTA}\n          WITH (security_invoker = true) AS",
      "        CREATE OR REPLACE VIEW {VISTA} AS", PRODUTOS),
@@ -11867,6 +11866,12 @@ export const MOVER_MORADAS =""",
      "r === REGRA_CLASSIFICADOR_INDISPONIVEL ? REGRA_CLASSIFICADOR_DESISTIU : r",
      "r",
      "tests_lote"),
+    # ------------------------------------------------------------- KAM-417
+    # KAM-417, a `0170`. Matam-nas o `test_colunas_do_medusa.py`; a primeira tambem o inventario.
+    ("medusa: uma coluna fica na base", REV_COLUNAS_DO_MEDUSA,
+     '    ("platform.orders_mirror", "medusa_order_id", True),\n', ""),
+    ("medusa: o downgrade nao repoe o UPDATE", REV_COLUNAS_DO_MEDUSA,
+     "        if alteravel:", "        if False:"),
     # ------------------------------------------------------------- KAM-529
     ("limitacao: o dono de uma loja levantada continua limitado", REV_LIMITACAO,
      "AND d.recurso_de = s.id AND d.recurso_estado = 'provido')",

@@ -40,8 +40,6 @@ INVENTARIO = {
         "plus_code": ("text", SIM, None, "localizacao do negocio"),
         "plano": ("text", NAO, "'free'::text", "nao"),
         "estado": ("text", NAO, "'onboarding'::text", "nao"),
-        "medusa_sales_channel_id": ("text", SIM, None, "nao"),
-        "medusa_merchant_id": ("text", SIM, None, "nao"),
         "chatwoot_account_id": ("integer", SIM, None, "nao"),
         "litellm_key_id": ("text", SIM, None, "identificador da chave, nao a chave"),
         "fuso_horario": ("text", NAO, "'Africa/Luanda'::text", "nao"),
@@ -1259,13 +1257,6 @@ INVENTARIO = {
             "telefone aqui nao e o schema (nenhum o faz) mas o validador de "
             "entrada e o KAM-068, como diz o cabecalho deste ficheiro",
         ),
-        "medusa_variant_id": (
-            "text",
-            SIM,
-            None,
-            "nao — id opaco no Registo. Nulo em toda a Fase 0: nao ha Medusa em "
-            "`infra/compose/`",
-        ),
         "preco_tipo": (
             "text",
             NAO,
@@ -1640,13 +1631,6 @@ INVENTARIO = {
             None,
             "nao — a chave de idempotencia da criacao (secao 6.3), escolhida "
             "pelo COM e nao pelo cliente",
-        ),
-        "medusa_order_id": (
-            "text",
-            SIM,
-            None,
-            "nao — referencia **logica** ao Registo (secao 5.1 n.o 7), nunca FK "
-            "de base. Nula em toda a Fase 0",
         ),
         "estado": ("text", NAO, "'criada'::text", "nao"),
         "confirmacao_dono": ("text", NAO, "'nao_aplicavel'::text", "nao"),
@@ -3871,7 +3855,7 @@ INVENTARIO["v_h12_pagantes"] = {
 #: e o `lido_em` e o `now()` da leitura —, e derivar dava os nomes errados.
 #:
 #: **O que nao esta aqui e metade da resposta ao criterio 6** («a vista nao
-#: contem PII nem texto de descricao»). A aritmetica das dezesseis colunas da
+#: contem PII nem texto de descricao»). A aritmetica das quinze colunas de origem da
 #: `offer_terms`, que a primeira versao deste comentario dava errada em tres
 #: sitios (dizia «quatro»), medida coluna a coluna:
 #:
@@ -3881,9 +3865,8 @@ INVENTARIO["v_h12_pagantes"] = {
 #:   * **quatro** sao lidas **so dentro de expressao** e nao aparecem: o
 #:     `preco_valido_ate` no `CASE` do `preco_tipo`, e o `estado`, o
 #:     `deleted_at` e a `categoria_restrita` no predicado do `publicado`;
-#:   * **seis** nunca sao lidas: `medusa_variant_id`, `currency`,
-#:     `preco_atualizado_at`, `stock_verificado_at`, `criado_at`,
-#:     `atualizado_at`.
+#:   * **cinco** nunca sao lidas: `currency`, `preco_atualizado_at`,
+#:     `stock_verificado_at`, `criado_at`, `atualizado_at`.
 #:
 #: O `stock_nivel` (criterio 7) entrou com o KAM-390.
 #:
@@ -3897,9 +3880,7 @@ INVENTARIO["v_oferta_viva"] = {
         None,
         "nao — a referencia opaca por que o indice trata o produto, e **e** o "
         "`sku`: o criterio 6 exige que o *join* por `(tenant_id, product_ref)` "
-        "caia no `offer_terms_pkey`, que e `(tenant_id, sku)`. Nao e o "
-        "`medusa_variant_id`, que e nulo em toda a Fase 0 e seria o modelo "
-        "interno do Registo, que o bloco manda nao expor",
+        "caia no `offer_terms_pkey`, que e `(tenant_id, sku)`",
     ),
     "sku": ("text", SIM, None, "nao — a mesma resposta do `offer_terms.sku`"),
     "nome": (

@@ -1991,7 +1991,7 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     #
     # A coluna alteravel e diferente em cada uma, e nenhuma escolha e livre:
     #
-    #   orders_mirror   o `medusa_order_id`, que nao tem `CHECK` nenhum. O
+    #   orders_mirror   o `expira_at`, anulavel e sem `CHECK`. O
     #                   `estado` estava na primeira versao e nao serve: o
     #                   `test_update_sem_where_so_toca_nas_linhas_de_a` escreve
     #                   o valor **nas linhas de A**, e mudar o estado por
@@ -2020,7 +2020,7 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     # `platform.contacts` (as tabelas de identidade sao do `kamba_identity`). E
     # a mesma razao da `price_quotes`.
     ("platform", "orders_mirror"): Receita(
-        _encomenda, "intent_key", "medusa_order_id", "ord_cruzado",
+        _encomenda, "intent_key", "expira_at", "2030-01-01T00:00:00Z",
         semeador="admin",
     ),
     ("platform", "order_intents"): Receita(
