@@ -553,7 +553,9 @@ describe("KAM-223 — a conversa do dono pelo painel, contra a base", () => {
       "INSERT INTO platform.agent_replies (tenant_id, chave, contact_id, conversation_id, canal, texto, lista, lista_titulo, entregue_at) " +
         "VALUES ($1, 'b.lista:0', $2, $3, 'painel', 'Porque?', $4, 'Ver opções', now()) RETURNING reply_id::text AS id",
       [a.tenant, a.dono, conversaDeA?.id, JSON.stringify([{ id: "aprov:outro:x", titulo: "Outra razão" }])]);
-    const lida = (await c.ler(a.tenant, null))?.find((e) => e.id === comLista.id);
+    const entradas = await c.ler(a.tenant, null);
+    assert.ok(Array.isArray(entradas));
+    const lida = entradas.find((e) => e.id === comLista.id);
     assert.deepEqual(lida?.botoes, [{ id: "aprov:outro:x", titulo: "Outra razão" }]);
     assert.deepEqual(await c.carregar(a.tenant, comLista.id, "aprov:outro:x"), { carregado: true, desfecho: "executado" });
     assert.deepEqual(await c.carregar(a.tenant, comLista.id, "aprov:sim:x"), recusado);
