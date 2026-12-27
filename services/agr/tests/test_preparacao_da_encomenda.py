@@ -250,7 +250,7 @@ class TestOArtigoEmFalta(ComEventos):
         [pedido] = self.passagens.pedidos
         self.assertEqual(pedido["mensagem"], self.LINHAS + T["falta_colega"])
         self.assertEqual(pedido["motivo"], "artigo_em_falta")
-        self.assertEqual(pedido["resumo"], "motivo=artigo_em_falta; pedido=K7Q2M9XA")
+        self.assertEqual(pedido["resumo"], "Falta um artigo neste pedido. Combine com o cliente o que fazer.\nPedido K7Q2M9XA.")
         self.assertEqual(pedido["handoff_id"], id_estavel("handoff", f"{TENANT}:{CONTACTO}:{EVENTO}"))
 
     def test_com_a_janela_fechada_a_conversa_nao_se_passa_as_escuras(self) -> None:

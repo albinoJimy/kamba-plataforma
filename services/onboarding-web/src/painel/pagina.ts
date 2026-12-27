@@ -31,6 +31,7 @@
  * das 23h30 de Luanda no dia seguinte da lista e no dia certo do filtro.
  */
 
+import { CONDICOES_DO_GO_LIVE, type CondicaoDoGoLive, type FaltaDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados } from "@kamba/core-ts/avisos";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import type { CanalDoDono } from "@kamba/core-ts/dono";
@@ -99,6 +100,9 @@ export function diaEmLuanda(iso: string): string {
   const ms = Date.parse(iso);
   return Number.isFinite(ms) ? new Date(ms + 3_600_000).toISOString().slice(0, 10) : iso.slice(0, 10);
 }
+
+/** O mesmo dia como se lê, `26/12/2026`. O `diaEmLuanda` fica para comparar e para os campos de data. */
+export const dataEmLuanda = (iso: string): string => diaEmLuanda(iso).split("-").reverse().join("/");
 
 /** A hora de `Africa/Luanda` de um instante UTC, `15:30`. */
 export function horaEmLuanda(iso: string): string {
@@ -357,6 +361,13 @@ function campoDoStock(o: Oferta): string {
 export const valorPorVer = (estado: string): boolean => estado === "aguarda_pagamento" || estado === "pendente_confirmacao";
 export const VALOR_POR_VER = "Valor: veja-o na sua app do banco, ou conte o dinheiro. Aparece aqui depois de paga.";
 
+/**
+ * O que a loja já confirmou, a quem falta confirmar o resto (KAM-510). **Sem o que falta nem o total**: com
+ * os dois, o dono escrevia-os sem os ver no banco. *Proposta*.
+ */
+export const jaRecebido = (minor: bigint | null | undefined, antes = ""): string =>
+  minor === null || minor === undefined || minor <= 0n ? "" : `${antes}Já confirmou ${escapar(kz(minor))} desta encomenda. Falta confirmar o resto.`;
+
 /** Com as confirmações paradas pela KAMBÁ (KAM-495). Não diz porquê: pode lê-lo quem roubou o telefone. *Proposta*. */
 export const CONFIRMACOES_PARADAS = "A KAMBÁ parou as confirmações de pagamento desta loja. Fale com a KAMBÁ para as voltar a ligar.";
 
@@ -394,7 +405,7 @@ export function paginaDeEncomendas(
   const linhas = itens
     .map(
       (e) => `<tr><td><a href="/painel/encomendas/${encodeURIComponent(e.orderId)}">${escapar(e.numeroPublico)}</a></td>
-<td>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</td><td>${escapar(escondeOValor && valorPorVer(e.estado) ? "Depois de paga" : kz(e.totalMinor))}</td><td>${escapar(diaEmLuanda(e.criadoAt))}</td></tr>`,
+<td>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</td><td>${escapar(escondeOValor && valorPorVer(e.estado) ? "Depois de paga" : kz(e.totalMinor))}</td><td>${escapar(dataEmLuanda(e.criadoAt))}</td></tr>`,
     )
     .join("\n");
   const tabela =
@@ -496,7 +507,7 @@ export function paginaDaEncomenda(
 <p>Entrega em ${escapar(e.entrega.zona)}: ${escapar(kz(e.entrega.taxaMinor))}</p>
 <p>Total: ${escapar(kz(e.totalMinor))}</p>`;
   const dados = `<div class="cartao"><p>Estado: ${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</p>
-${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
+${valores}${e.recebidoMinor === undefined ? "" : `<p>${jaRecebido(e.recebidoMinor)}</p>`}<p>Data: ${escapar(dataEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
     e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
   }${
     confirmaAqui && valorPorVer(e.estado)
@@ -540,6 +551,30 @@ const TEXTOS_DO_CANAL_DO_DONO: Readonly<Record<CanalDoDono["canal"], string>> = 
   painel: "Fale com o assistente da loja aqui no painel.",
 };
 
+const TEXTOS_DO_QUE_NAO_SE_LEU: Readonly<Record<CondicaoDoGoLive, string>> = {
+  destino: "Não conseguimos confirmar os serviços que tratam dados da loja. Tentamos outra vez sozinhos.",
+  dpa: "Não conseguimos confirmar o contrato de tratamento de dados. Tentamos outra vez sozinhos.",
+  mapa: "Não conseguimos confirmar o registo do tratamento de dados. Tentamos outra vez sozinhos.",
+};
+
+const TEXTOS_DO_QUE_FALTA: Readonly<Record<CondicaoDoGoLive, string>> = {
+  destino: "Falta autorizar um dos serviços que guardam ou tratam dados da loja. A equipa KAMBÁ trata disto.",
+  dpa: "Falta aceitar o contrato de tratamento de dados com a KAMBÁ.",
+  mapa: "Falta a KAMBÁ concluir o registo do tratamento de dados. A equipa KAMBÁ trata disto.",
+};
+
+/** O que falta para a loja abrir (KAM-442). Uma frase por condição; nada, se nada falta. */
+function oQueFaltaParaAbrir(faltas: readonly FaltaDeGoLive[]): string {
+  if (faltas.length === 0) return "";
+  const frases = CONDICOES_DO_GO_LIVE.filter((c) => faltas.some((f) => f.condicao === c)).map((c) =>
+    // Só com o que falta de facto: o que não se leu não se afirma em falta.
+    faltas.some((f) => f.condicao === c && f.razao !== "ilegivel")
+      ? TEXTOS_DO_QUE_FALTA[c]
+      : TEXTOS_DO_QUE_NAO_SE_LEU[c],
+  );
+  return `<h2>O que falta para a loja abrir</h2><ul>${frases.map((f) => `<li class="aviso">${escapar(f)}</li>`).join("")}</ul>`;
+}
+
 /**
  * O estado do canal (critério 7), e o canal do dono (KAM-216).
  *
@@ -547,7 +582,12 @@ const TEXTOS_DO_CANAL_DO_DONO: Readonly<Record<CanalDoDono["canal"], string>> = 
  * KAM-093: este exige a sessão do registo, de 24 h, e um dono que só tinha a do
  * painel recebia 403. A rota do painel cunha a do registo e reencaminha.
  */
-export function paginaDoCanal(nonce: string, v: VistaDoCanal, dono: CanalDoDono = PAINEL_DO_DONO): string {
+export function paginaDoCanal(
+  nonce: string,
+  v: VistaDoCanal,
+  dono: CanalDoDono = PAINEL_DO_DONO,
+  porAbrir: readonly FaltaDeGoLive[] = [],
+): string {
   const religar =
     (v.estado === "desligado" || v.estado === "sem_canal") && !v.restrito
       ? '<p><a href="/painel/ligar">Ligar o número de WhatsApp</a></p>'
@@ -570,7 +610,7 @@ export function paginaDoCanal(nonce: string, v: VistaDoCanal, dono: CanalDoDono 
 <p>Nível de confiança: ${v.nivel === null ? "—" : escapar(String(v.nivel))}</p>
 <p>Tecto por pedido: ${v.tectoPedidoMinor === null ? "—" : escapar(kz(v.tectoPedidoMinor))}</p>
 <p data-canal-do-dono="${dono.canal}">${TEXTOS_DO_CANAL_DO_DONO[dono.canal]}</p>${religar}</div>
-<h2>Avisos</h2>${avisos}`,
+${oQueFaltaParaAbrir(porAbrir)}<h2>Avisos</h2>${avisos}`,
   );
 }
 

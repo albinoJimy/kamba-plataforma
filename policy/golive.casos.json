@@ -1,0 +1,24 @@
+{
+  "nota": "KAM-442. Os casos do gate de go-live, lidos pelas duas baterias: packages/core-ts/tests/golive.test.ts e libs/py-core/tests/test_golive_casos.py. As tres condicoes sao do KAM-069 e so o fundador as muda. `destinos` sao as linhas como a base as devolve; `faltas` e a ordem em que saem. Com `ilegivel`, nenhuma loja se activa em ambiente nenhum.",
+  "ambientes": { "prod": "recusa", "staging": "avisa", "dev": "avisa", "producao": "recusa", "": "recusa", "Staging": "recusa" },
+  "casos": [
+    { "nome": "tudo presente, sem destinos", "destinos": [], "dpa": true, "mapa": "1.0+0123456789ab", "faltas": [] },
+    { "nome": "tudo presente, com um destino autorizado", "destinos": [{ "provider": "anthropic", "purpose": "conversa", "status": "autorizado", "tem_apd_ref": true }], "dpa": true, "mapa": "12.34+abcdef012345", "faltas": [] },
+    { "nome": "destino pendente", "destinos": [{ "provider": "anthropic", "purpose": "conversa", "status": "pendente", "tem_apd_ref": true }], "dpa": true, "mapa": "1.0+0123456789ab", "faltas": ["destino_nao_autorizado"] },
+    { "nome": "destino revogado", "destinos": [{ "provider": "anthropic", "purpose": "conversa", "status": "revogado", "tem_apd_ref": true }], "dpa": true, "mapa": "1.0+0123456789ab", "faltas": ["destino_nao_autorizado"] },
+    { "nome": "destino num estado que ninguem conhece", "destinos": [{ "provider": "anthropic", "purpose": "conversa", "status": "Autorizado", "tem_apd_ref": true }], "dpa": true, "mapa": "1.0+0123456789ab", "faltas": ["destino_nao_autorizado"] },
+    { "nome": "destino autorizado sem apd_ref", "destinos": [{ "provider": "anthropic", "purpose": "conversa", "status": "autorizado", "tem_apd_ref": false }], "dpa": true, "mapa": "1.0+0123456789ab", "faltas": ["destino_sem_apd_ref"] },
+    { "nome": "um destino bom nao tapa os outros", "destinos": [{ "provider": "a", "purpose": "conversa", "status": "autorizado", "tem_apd_ref": true }, { "provider": "b", "purpose": "conversa", "status": "negado", "tem_apd_ref": false }, { "provider": "c", "purpose": "conversa", "status": "autorizado", "tem_apd_ref": false }], "dpa": true, "mapa": "1.0+0123456789ab", "faltas": ["destino_nao_autorizado", "destino_sem_apd_ref"] },
+    { "nome": "sem dpa", "destinos": [], "dpa": false, "mapa": "1.0+0123456789ab", "faltas": ["dpa_em_falta"] },
+    { "nome": "sem mapa", "destinos": [], "dpa": true, "mapa": null, "faltas": ["mapa_em_falta"] },
+    { "nome": "mapa em branco", "destinos": [], "dpa": true, "mapa": "  ", "faltas": ["mapa_em_falta"] },
+    { "nome": "mapa com espacos a volta", "destinos": [], "dpa": true, "mapa": " 1.0+0123456789ab\n", "faltas": [] },
+    { "nome": "mapa que nao identifica conteudo", "destinos": [], "dpa": true, "mapa": "ultimo", "faltas": ["mapa_sem_forma"] },
+    { "nome": "mapa com maiusculas no resumo", "destinos": [], "dpa": true, "mapa": "1.0+0123456789AB", "faltas": ["mapa_sem_forma"] },
+    { "nome": "mapa com algarismos de outro alfabeto", "destinos": [], "dpa": true, "mapa": "\u0661.0+0123456789ab", "faltas": ["mapa_sem_forma"] },
+    { "nome": "faltam as tres", "destinos": [{ "provider": "anthropic", "purpose": "conversa", "status": "pendente", "tem_apd_ref": false }], "dpa": false, "mapa": null, "faltas": ["destino_nao_autorizado", "dpa_em_falta", "mapa_em_falta"] },
+    { "nome": "linha sem estado", "destinos": [{ "provider": "anthropic", "purpose": "conversa", "status": null, "tem_apd_ref": true }], "dpa": true, "mapa": "1.0+0123456789ab", "ilegivel": true },
+    { "nome": "apd_ref que nao e booleano", "destinos": [{ "provider": "anthropic", "purpose": "conversa", "status": "autorizado", "tem_apd_ref": "sim" }], "dpa": true, "mapa": "1.0+0123456789ab", "ilegivel": true },
+    { "nome": "linha sem fornecedor", "destinos": [{ "purpose": "conversa", "status": "autorizado", "tem_apd_ref": true }], "dpa": true, "mapa": "1.0+0123456789ab", "ilegivel": true }
+  ]
+}

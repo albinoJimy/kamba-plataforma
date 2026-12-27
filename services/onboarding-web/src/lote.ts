@@ -124,6 +124,7 @@ async function principal(): Promise<void> {
       app,
       log,
       inicioDaAmostragem: config.inicioDaAmostragem,
+      ambiente: config.ambiente,
       // KAM-218: a Meta ligada, com o *token* de cada WABA lido do cofre.
       // KAM-233: o LiteLLM, o Chatwoot e os telefones da exportação.
       portasDoOffboarding: portasDoOffboarding({

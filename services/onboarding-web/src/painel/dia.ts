@@ -11,7 +11,7 @@
 import type { Hono } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
-import { CONFIRMACOES_PARADAS, escapar, kz, moldura, NOMES_DOS_ESTADOS, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao, VALOR_POR_VER, valorPorVer } from "./pagina.ts";
+import { CONFIRMACOES_PARADAS, escapar, jaRecebido, kz, moldura, NOMES_DOS_ESTADOS, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao, VALOR_POR_VER, valorPorVer } from "./pagina.ts";
 import { BOTAO_DA_PRONTA, botaoDoPasso, formularioDoPasso, GUIAO_DA_PREPARACAO, NOMES_DA_PREPARACAO, quando } from "./preparacao.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 import { blocoDaEntrega, blocoDaSaida, NOMES_DA_ENTREGA, saidaLigada, type EntregaDaEncomenda } from "./saida.ts";
@@ -22,6 +22,8 @@ export interface EncomendaDoDia {
   readonly numeroPublico: string;
   readonly estado: string;
   readonly totalMinor: bigint;
+  /** O que a loja já confirmou de um pagamento por fechar (KAM-510). */
+  readonly recebidoMinor?: bigint | null;
   readonly criadoAt: string;
   readonly entregaModo: string;
   readonly preparacao: { readonly estado: string; readonly version: number; readonly atrasada: boolean } | null;
@@ -89,7 +91,7 @@ function cartao(e: EncomendaDoDia, confirmaAqui: boolean): string {
   const onde = passou === undefined ? "" : `, ${passou.toLowerCase()}`;
   const seguinte = PASSOS_DO_DIA[e.accao]?.(e, confirmaAqui) ?? verEncomenda(e);
   return `<div class="cartao"><h3>Encomenda <a href="${escapar(daEncomenda(e))}">${escapar(e.numeroPublico)}</a></h3>
-<p><strong>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}${escapar(onde)}</strong><br>${valorPorVer(e.estado) ? VALOR_POR_VER : escapar(kz(e.totalMinor))}<br>Pedida a ${quando(e.criadoAt)}</p>
+<p><strong>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}${escapar(onde)}</strong><br>${valorPorVer(e.estado) ? VALOR_POR_VER : escapar(kz(e.totalMinor))}${jaRecebido(e.recebidoMinor, "<br>")}<br>Pedida a ${quando(e.criadoAt)}</p>
 ${p?.atrasada === true ? '<p class="aviso">Passou do prazo da loja e ainda não está pronta.</p>' : ""}${e.comUmColega ? "<p>Um colega está a falar com este cliente.</p>" : ""}${seguinte}</div>`;
 }
 

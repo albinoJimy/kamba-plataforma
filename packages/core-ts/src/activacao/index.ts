@@ -59,6 +59,23 @@ export {
 export type { DependenciasDoTeste } from "./smoke.ts";
 
 export { ACTOR_DA_ACTIVACAO, Activacao } from "./gates.ts";
+export {
+  avaliarGoLive,
+  codigoDaFalta,
+  CONDICOES_DO_GO_LIVE,
+  GoLiveSql,
+  SQL_DESTINOS_DO_TENANT,
+  SQL_DPA_ACEITE,
+} from "./golive.ts";
+export type {
+  AvaliacaoDeGoLive,
+  CondicaoDoGoLive,
+  FaltaDeGoLive,
+  GateDeGoLive,
+  OpcoesDoGoLiveSql,
+  RazaoDaFalta,
+  SinaisDeGoLive,
+} from "./golive.ts";
 export { filaDoTeste } from "./fila.ts";
 export type { DependenciasDaActivacao } from "./gates.ts";
 
@@ -85,11 +102,12 @@ export {
 
 export {
   CicloDaActivacao,
+  leituraDaApp,
   INTERVALO_DA_ACTIVACAO_POR_OMISSAO_MS,
   PASSOS_DA_ACTIVACAO,
   SQL_CASOS_DA_ACTIVACAO,
 } from "./ciclo.ts";
-export type { OpcoesDoCicloDaActivacao, PassoDaActivacao, ResultadoDoCicloDaActivacao } from "./ciclo.ts";
+export type { GoLiveDoCaso, OpcoesDoCicloDaActivacao, PassoDaActivacao, ResultadoDoCicloDaActivacao } from "./ciclo.ts";
 
 export { ASSISTENTE_DO_TESTE, ObservadorSql, SQL_FACTOS_DO_TESTE } from "./observador_sql.ts";
 export { ObservadorPorWebhook } from "./observador.ts";

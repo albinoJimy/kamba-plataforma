@@ -13,10 +13,13 @@
  */
 
 import {
+  GoLiveSql,
+  leituraDaApp,
   MaquinaSql,
   RegistoDoTesteSql,
   SmokeOwnerAssisted,
   type FilaDoTeste,
+  type GateDeGoLive,
   type GatesDaActivacao,
   type MarcadorDeTeste,
   type ObservadorDoTeste,
@@ -62,5 +65,12 @@ export function testeDaActivacao(app: ConjuntoSql, relogio?: () => Date): TesteD
         ligacao.release(estragada);
       }
     },
+  };
+}
+
+/** O gate de go-live para a página do canal (KAM-442): o do lote, sobre o `kamba_app` e com o mesmo ambiente. */
+export function goLiveDoPainel(app: ConjuntoSql, ambiente: string): GateDeGoLive {
+  return {
+    avaliar: (tenantId) => new GoLiveSql({ leitura: leituraDaApp(app, tenantId), ambiente }).avaliar(tenantId),
   };
 }

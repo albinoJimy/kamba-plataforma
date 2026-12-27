@@ -99,5 +99,6 @@ destinos:
       API e NAO VERIFICADO. Desde o KAM-332, declarado tambem pelo
       `onboarding-lote`, pelo `worker-canal-consumidor`, pelo
       `worker-canal-entrada` e pelo `worker-canal-hnd`: o *token* de cada WABA, do projecto
-      `kamba-meta-tokens` (decisao do fundador de 2026-12-10).
+      `kamba-meta-tokens` (decisao do fundador de 2026-12-10). Desde o KAM-443,
+      tambem pelo `gwy`, que o grava ao ligar um numero.
     ticket: KAM-250

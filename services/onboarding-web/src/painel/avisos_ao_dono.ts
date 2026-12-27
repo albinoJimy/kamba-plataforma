@@ -10,7 +10,7 @@
 import { linhasDaInscricao, numaLigacaoDaInscricao, type PoolDaInscricao } from "@kamba/core-ts/inscricao";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 
-import { diaEmLuanda, escapar } from "./pagina.ts";
+import { dataEmLuanda, escapar } from "./pagina.ts";
 
 /** Quantos avisos se mostram de cada tipo, e por quantos dias os que talvez não tenham chegado. */
 export const TECTO_DOS_AVISOS = 20;
@@ -92,7 +92,7 @@ function lista(avisos: readonly AvisoAoDono[]): string {
       a.orderId === null || a.numeroPublico === null
         ? `<a href="/painel/produtos">${nome}</a>`
         : `${nome} <a href="/painel/encomendas/${encodeURIComponent(a.orderId)}">${escapar(a.numeroPublico)}</a>`;
-    return `<li>${que}, ${escapar(diaEmLuanda(a.criadoAt))}</li>`;
+    return `<li>${que}, ${escapar(dataEmLuanda(a.criadoAt))}</li>`;
   });
   return `<ul>${linhas.join("\n")}</ul>`;
 }

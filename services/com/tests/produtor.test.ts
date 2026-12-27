@@ -255,7 +255,7 @@ test("KAM-282: a varredura vê as ligações de todos os serviços que as abrem"
     t.split("\n").filter((l) => !/^\s*(\*|\/\/)/.test(l) && /\bnew (pg\.)?(Client|Pool)\(/.test(l)).map(() => f),
   );
   const servicos = new Set(novos.map((f) => f.split("/")[1]));
-  assert.deepEqual([...servicos].sort(), ["com", "onboarding-web", "pay", "worker-canal"]);
+  assert.deepEqual([...servicos].sort(), ["com", "gwy", "onboarding-web", "pay", "worker-canal"]);
   // Sem lista nenhuma, o que aparece é cada entrada dela, e nada mais.
   assert.equal(verificar(FONTES, {}).length, Object.keys(NAO_EMITEM).length);
 });

@@ -21,6 +21,11 @@ linha de tickets — o KAM-028 deixou o passo 5 para o KAM-029, o KAM-030 deixou
 esta porta para este ticket — e a alternativa era nao entregar barreira nenhuma
 para uma transicao que, quando alguem a escrever, nao tera onde a consultar.
 
+**Ja nao e assim, e a medicao fica como foi escrita.** Os semeadores chamam-na
+desde o KAM-371, e a activacao automatica das lojas desde o KAM-442, em
+TypeScript (`packages/core-ts/src/activacao/golive.ts`). As duas correm os
+casos do `policy/golive.casos.json`: **mudar aqui uma regra obriga a muda-la la**.
+
 ## A decisao e pura, e ha duas leitoras
 
 O `avaliar_go_live` recebe a lista de destinos activos, o estado do DPA e a referencia do

@@ -196,8 +196,8 @@ class TestOQueSeDiz(ComEncomenda):
         self.assertNotIn("BBBB3333", self.ultima[0])
         self.conversa.turno(botao="falar_com_humano")
         resumo = self.hnd.recebido[-1]["resumo"]
-        self.assertIn("quer_cancelar_o_pedido=AAAA2222", resumo)
-        self.assertNotIn("BBBB3333", resumo)
+        self.assertIn("O cliente quer cancelar o pedido AAAA2222.", resumo)
+        self.assertEqual(resumo.count("quer cancelar"), 1)
 
     def test_uma_referencia_que_nao_esta_aberta_nao_soa_a_cancelada(self) -> None:
         for registadas in ([], [("AAAA2222", "entregue")], [("AAAA2222", "reembolso_pendente"), ("BBBB3333",)]):
@@ -236,8 +236,8 @@ class TestAReferenciaASeguir(ComEncomenda):
                     self.ultima, (TEXTOS_DO_CANCELAMENTO["continua"].format(pedido="AAAA2222"), COLEGA)
                 )
                 self.assertEqual(self.modelo, [])
-                self.assertIn("quer_cancelar_o_pedido=AAAA2222", self.resumo())
-                self.assertNotIn("BBBB3333", self.hnd.recebido[-1]["resumo"])
+                self.assertIn("O cliente quer cancelar o pedido AAAA2222.", self.resumo())
+                self.assertNotIn("cancelar o pedido BBBB3333", self.hnd.recebido[-1]["resumo"])
 
     def test_uma_referencia_so_de_letras_em_maiusculas(self) -> None:
         self.conversa.turno("cancelar")
@@ -250,7 +250,7 @@ class TestAReferenciaASeguir(ComEncomenda):
         self.conversa.turno("AAAA2222 e BBBB3333")
         self.assertContinua("AAAA2222", "BBBB3333")
         self.assertNotIn("KXYZWVTS", self.ultima[0])
-        self.assertIn("quer_cancelar_o_pedido=BBBB3333,AAAA2222", self.resumo())
+        self.assertIn("O cliente quer cancelar os pedidos BBBB3333 e AAAA2222.", self.resumo())
 
     def test_outra_referencia_a_seguir_a_primeira(self) -> None:
         self.conversa.turno("cancelar")
@@ -318,7 +318,7 @@ class TestQuemQuerEQuemNaoQuer(ComEncomenda):
             "CANCELA A ENCOMENDA KB-AAAA2222",
         ):
             with self.subTest(texto):
-                self.assertIn("quer_cancelar_o_pedido=AAAA2222", self.resumo_depois_de(texto))
+                self.assertIn("O cliente quer cancelar o pedido AAAA2222.", self.resumo_depois_de(texto))
                 self.assertIn("AAAA2222 continua registado", self.resposta[0])
 
     def test_quem_nao_quer(self) -> None:
@@ -327,15 +327,17 @@ class TestQuemQuerEQuemNaoQuer(ComEncomenda):
             ("nunca pedi para cancelar",), ("cancelar", "afinal não quero cancelar"),
         ):
             with self.subTest(textos):
-                self.assertNotIn("AAAA2222", self.resumo_depois_de(*textos))
+                resumo = self.resumo_depois_de(*textos)
+                self.assertNotIn("cancelar", resumo)
+                self.assertNotIn("A conversa era sobre", resumo)
                 self.assertEqual(self.resposta[0], TEXTOS_DO_CANCELAMENTO["fica_como_esta"])
 
     def test_quem_nao_disse_que_queria(self) -> None:
         for texto in ("não quero mais nada, obrigado", "deixa estar, eu espero"):
             with self.subTest(texto):
                 resumo = self.resumo_depois_de(texto)
-                self.assertNotIn("quer_cancelar", resumo)
-                self.assertIn("pedido_de_que_se_falou=AAAA2222", resumo)
+                self.assertNotIn("quer cancelar", resumo)
+                self.assertIn("A conversa era sobre o pedido AAAA2222.", resumo)
                 self.assertIn("AAAA2222 continua registado", self.resposta[0])
 
     def test_nao_querer_cancelar_deixa_o_carrinho(self) -> None:
@@ -388,13 +390,13 @@ class TestOColega(ComEncomenda):
                 self.com.registar("AAAA2222")
                 self.conversa.turno("cancelar")
                 self.conversa.turno(**passo)
-                self.assertIn("quer_cancelar_o_pedido=AAAA2222", self.resumo())
+                self.assertIn("O cliente quer cancelar o pedido AAAA2222.", self.resumo())
 
     def test_o_com_em_baixo_tambem_se_diz_ao_colega(self) -> None:
         self.com.em_baixo = True
         self.conversa.turno("cancelar")
         self.conversa.turno("sim")
-        self.assertIn("quer_cancelar_o_pedido=por_confirmar", self.resumo())
+        self.assertIn("O cliente quer cancelar um pedido, e o assistente não conseguiu ver qual.", self.resumo())
 
     def test_ao_fim_de_um_dia_ja_nao_se_diz(self) -> None:
         self.com.registar("AAAA2222")
@@ -447,7 +449,7 @@ class TestCancelarEOutraCoisa(ComEncomenda):
     def test_o_pedido_de_colega_leva_a_referencia(self) -> None:
         self.com.registar("AAAA2222")
         self.lote("cancela a encomenda", "quero falar com uma pessoa")
-        self.assertIn("quer_cancelar_o_pedido=AAAA2222", self.hnd.recebido[-1]["resumo"])
+        self.assertIn("O cliente quer cancelar o pedido AAAA2222.", self.hnd.recebido[-1]["resumo"])
 
     def test_sem_encomenda_nao_ha_aviso(self) -> None:
         final = self.lote("cancela", "quero comprar uma camisa azul")
@@ -470,7 +472,7 @@ class TestComVariasLinhas(ComEncomenda):
                 self.assertIn(TEXTOS_DO_CANCELAMENTO["aviso_continua"], self.ultima[0])
                 self.assertEqual(self.ultima[1], COLEGA)
                 self.conversa.turno(botao="falar_com_humano")
-                self.assertIn("quer_cancelar_o_pedido=AAAA2222", self.hnd.recebido[-1]["resumo"])
+                self.assertIn("O cliente quer cancelar o pedido AAAA2222.", self.hnd.recebido[-1]["resumo"])
 
     def test_no_lote_tambem(self) -> None:
         self.com.registar("AAAA2222")

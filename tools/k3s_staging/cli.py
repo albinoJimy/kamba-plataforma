@@ -12,9 +12,9 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    ajuda_na_pesquisa, aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, cancelar,
+    ajuda_na_pesquisa, aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, canais, cancelar,
     cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
-    dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
+    dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli, revisao,
@@ -77,10 +77,14 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     m = comandos.add_parser("menu", help="o menu de entrada e a retoma do que ficou a meio em staging, no no: medicao, nao gate (KAM-383)")
     jornada.argumentos(m)
+    c = comandos.add_parser("canais", help="a rota que liga o numero de uma loja, do onboarding-web ao GWY, em staging, no no: medicao, nao gate (KAM-443)")
+    jornada.argumentos(c)
     f = comandos.add_parser("filtros", help="os filtros da pesquisa em staging, no no: medicao, nao gate (KAM-386)")
     jornada.argumentos(f)
     q = comandos.add_parser("ajuda-na-pesquisa", help="o que o cliente recebe quando a pesquisa falha em staging, no no: medicao, nao gate (KAM-387)")
     jornada.argumentos(q)
+    i = comandos.add_parser("encomenda-incerta", help="a encomenda que ficou sem resposta em staging, no no: medicao, nao gate (KAM-440)")
+    jornada.argumentos(i)
     b = comandos.add_parser("codigo-do-artigo", help="o codigo de barras e a referencia em staging, no no: medicao, nao gate (KAM-385)")
     jornada.argumentos(b)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
@@ -186,10 +190,14 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return ficha.comando(raiz, opcoes)
         if opcoes.comando == "menu":
             return menu.comando(raiz, opcoes)
+        if opcoes.comando == "canais":
+            return canais.comando(raiz, opcoes)
         if opcoes.comando == "filtros":
             return filtros.comando(raiz, opcoes)
         if opcoes.comando == "ajuda-na-pesquisa":
             return ajuda_na_pesquisa.comando(raiz, opcoes)
+        if opcoes.comando == "encomenda-incerta":
+            return encomenda_incerta.comando(raiz, opcoes)
         if opcoes.comando == "codigo-do-artigo":
             return codigo_do_artigo.comando(raiz, opcoes)
         if opcoes.comando == "dias-marcados":

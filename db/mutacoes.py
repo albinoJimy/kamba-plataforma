@@ -6332,6 +6332,53 @@ MUTACOES = [
      'por_pagar = encomenda.estado == POR_PAGAR and not (pagou or terminado or na_loja or entregue)\n',
      'por_pagar = encomenda.estado == POR_PAGAR and not (terminado or na_loja or entregue)\n',
      AGR_UNIT),
+    # ------------------------------ KAM-509 (a nota ao colega): `test_nota_do_colega`.
+    ('KAM-509: so se leem os pedidos por concluir', AG_VEN_ENCOMENDAS,
+     '        return (), await _ler_todas(deps, estado)',
+     '        return (), ()',
+     AGR_UNIT),
+    ('KAM-509: um pedido por concluir esconde-se atras dos fechados', AG_VEN_ENCOMENDAS,
+     '        if abertas := await ler_as_abertas(deps, estado):\n            return abertas, ()\n',
+     '',
+     AGR_UNIT),
+    ('KAM-509: a passagem espera por um COM lento', AG_VEN_ENCOMENDAS,
+     'await asyncio.wait_for(ler(), PRAZO_DA_NOTA_S)',
+     'await ler()',
+     AGR_UNIT),
+    ('KAM-509: a leitura que falha passa por «nao tem pedidos»', AG_VEN_ENCOMENDAS,
+     '        return ("O assistente não conseguiu ver os pedidos deste cliente. Veja-os no painel.",)',
+     '        lidas = ()',
+     AGR_UNIT),
+    ('KAM-509: um carrinho vencido conta como por pedir', AG_VEN_PASSAGEM,
+     'if carrinho_vivo(deps, estado) is not None:',
+     'if estado.get("cart"):',
+     AGR_UNIT),
+    # ------------------------------ KAM-510 (a parte recebida): `test_pagamentos_incompletos`.
+    ('KAM-510: a quem ja disse que pagou diz-se que falta', AG_VEN_ENCOMENDAS,
+     'por_confirmar = pagou or pagamento.situacao in (EM_VERIFICACAO, SEM_RESPOSTA)',
+     'por_confirmar = False',
+     AGR_UNIT),
+    ('KAM-510: com o prazo passado ainda se diz o que falta', AG_VEN_ENCOMENDAS,
+     'resto = None if terminado else',
+     'resto = None if False else',
+     AGR_UNIT),
+    # `test_diz_a_parte_que_a_loja_ja_confirmou`, as duas.
+    ('KAM-510: o painel do dia cala a parte recebida', f"{DIA_NO_COM}/index.ts",
+     'recebidoMinor: BigInt(String(l["recebido_minor"] ?? 0)) || null,',
+     'recebidoMinor: null,',
+     "tests_entrada"),
+    ('KAM-510: a pagina da encomenda cala a parte de um pagamento por fechar', "services/com/src/orders/consultas.ts",
+     "           CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x WHERE x.situacao <> 'expirado')`;",
+     "           CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x WHERE x.situacao = 'parcial')`;",
+     "tests_entrada"),
+    ('KAM-510: com a cobranca expirada pede-se o resto', "services/com/src/orders/consultas.ts",
+     " x WHERE x.situacao <> 'expirado')`;",
+     " x)`;",
+     "tests_entrada"),
+    ('KAM-510: «ja paguei» fora do prazo cala o que ja se recebeu', "services/agr/src/kamba_agr/verticais/vendedor/pagamento.py",
+     'abertas = await ler_abertas(deps, estado) or ()',
+     'abertas = ()',
+     AGR_UNIT),
     # «O prazo ja passou» sobre um pedido em numerario que continua aberto.
     ('KAM-471: o numerario volta a ter prazo', AG_EVT_HANDLERS,
      '    if cobranca.metodo == METODO_EM_NUMERARIO and not cobranca.numerario_com_prazo:\n        return True\n',
@@ -6373,8 +6420,8 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-460. A loja lia «quer cancelar» de quem escreveu «nao quero mais nada».
     ('KAM-460: quem nao pediu passa a querer cancelar', AG_VEN_CANCELAMENTO,
-     'nome = "quer_cancelar_o_pedido" if pedido.get("quer") else',
-     'nome = "quer_cancelar_o_pedido" if True else',
+     '    quer = bool(pedido.get("quer"))\n',
+     '    quer = True\n',
      AGR_UNIT),
     # KAM-460. No telefone, a referencia escrita a seguir ao «cancelar» perdia o cancelamento.
     ('KAM-460: a referencia a seguir ao cancelar volta a consulta', AG_VEN_CLASSIFICACAO,
@@ -10342,6 +10389,93 @@ export const MOVER_MORADAS =""",
      "AND (h.estado = 'guardado'\n",
      "AND (h.estado = 'nunca'\n",
      "tests_entrada"),
+    # ------------------------------ KAM-440 (a encomenda que ficou sem resposta)
+    #
+    # `test_perdida_a_resposta_pergunta_logo_e_diz_o_numero`.
+    ("encomenda incerta: o turno deixa de perguntar ao COM", "services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py",
+     '            lida = await perguntar_ao_com(deps, estado)\n',
+     '            lida = None\n',
+     AGR_UNIT),
+    # `test_o_confirmar_de_quem_soube_que_nao_ficou_nao_fica_sem_saida`.
+    ("encomenda incerta: o toque nao volta a perguntar", "services/agr/src/kamba_agr/verticais/vendedor/incerta.py",
+     '    lida = await perguntar_ao_com(deps, estado)\n    sem_marca',
+     '    if repete:\n        return {}\n    lida = await perguntar_ao_com(deps, estado)\n    sem_marca',
+     AGR_UNIT),
+    # `test_enquanto_se_pergunta_nao_se_monta_outro_carrinho`.
+    ("encomenda incerta: a meio da duvida monta-se outro carrinho", "services/agr/src/kamba_agr/verticais/vendedor/carrinho.py",
+     '        if por_esclarecer(deps, estado):\n',
+     '        if False:\n',
+     AGR_UNIT),
+    # `test_passado_o_prazo_da_duvida_ja_se_pode_comprar`.
+    ("encomenda incerta: a duvida nunca acaba", "services/agr/src/kamba_agr/verticais/vendedor/incerta.py",
+     ' < PRAZO_DA_DUVIDA_S\n',
+     ' < 10 * PRAZO_DA_DUVIDA_S\n',
+     AGR_UNIT),
+    # `test_cancelar_durante_a_duvida_nao_larga_nem_promete`.
+    ("encomenda incerta: cancelar larga o que pode ja ser encomenda", "services/agr/src/kamba_agr/verticais/vendedor/incerta.py",
+     'return {} if por_esclarecer(deps, estado) else {',
+     'return {} if False else {',
+     AGR_UNIT),
+    # `test_cancelar_durante_a_duvida_tambem_nao_larga_o_guardado`.
+    ("encomenda incerta: cancelar diz que largou o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py",
+     '    em_duvida = larga and por_esclarecer(deps, estado)\n',
+     '    em_duvida = False\n',
+     AGR_UNIT),
+    # `test_um_inexistente_logo_a_seguir_nao_se_afirma, test_nunca_criada_so_se_diz_passado_o_prazo_do_pedido`.
+    ("encomenda incerta: o nao ficou diz-se cedo de mais", "services/agr/src/kamba_agr/eventos/incertas.py",
+     ' and idade_s >= IDADE_DEFINITIVA_S:\n',
+     ':\n',
+     AGR_UNIT),
+    # `test_uma_encomenda_que_acabou_tem_aviso_proprio`.
+    ("encomenda incerta: uma cancelada diz-se registada", "services/agr/src/kamba_agr/eventos/incertas.py",
+     'return CALADO if lida.estado in _JA_ACABOU else REGISTADO',
+     'return REGISTADO',
+     AGR_UNIT),
+    # `test_uma_duvida_mais_nova_do_mesmo_rascunho_cala_esta`.
+    ("encomenda incerta: duas duvidas dao duas respostas", "services/agr/src/kamba_agr/eventos/consumo.py",
+     '        if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):\n',
+     '        if False:\n',
+     AGR_UNIT),
+    # `test_o_numero_que_ja_se_disse_nao_se_repete`.
+    ("encomenda incerta: o numero repete-se", "services/agr/src/kamba_agr/eventos/consumo.py",
+     '        if self._numero_ja_dito(que, envelope, lida, conversa):\n',
+     '        if False:\n',
+     AGR_UNIT),
+    # `test_na_volta_o_que_o_cliente_ja_soube_nao_se_repete`.
+    ("encomenda incerta: na volta o numero repete-se", "services/agr/src/kamba_agr/eventos/consumo.py",
+     '        if self._numero_ja_dito(que, guardado, lida, conversa):\n',
+     '        if False:\n',
+     AGR_UNIT),
+    # `test_espera_pela_resposta_do_turno`.
+    ("encomenda incerta: a confirmacao passa a frente do estou a confirmar", "services/agr/src/kamba_agr/eventos/consumo.py",
+     'que == incertas.ESPERAR or conversa.resposta_por_entregar or sem_destinatario',
+     'que == incertas.ESPERAR or sem_destinatario',
+     AGR_UNIT),
+    # `test_com_o_dono_ou_em_pausa_ate_ao_fim_a_resposta_sai_na_volta`.
+    ("encomenda incerta: com o dono a resposta perde-se", "services/agr/src/kamba_agr/eventos/incertas.py",
+     '        return Plano(GUARDADO, guarda=True)\n',
+     '        return Plano(GUARDADO)\n',
+     AGR_UNIT),
+    # `test_a_passagem_sem_conversa_aberta_guarda_e_nao_vai_a_fila_de_mortos`.
+    ("encomenda incerta: a nota que nao saiu perde-se", "services/agr/src/kamba_agr/eventos/consumo.py",
+     '                        guarda = self._nota is None or not self._nota(\n',
+     '                        guarda = self._nota is None or None is self._nota(\n',
+     AGR_UNIT),
+    # `test_na_volta_o_com_em_baixo_repete_se_antes_de_chamar_uma_pessoa`.
+    ("encomenda incerta: na volta uma queda do COM chama logo uma pessoa", "services/agr/src/kamba_agr/eventos/consumo.py",
+     '        if lida is None and not ultima:\n',
+     '        if False:\n',
+     AGR_UNIT),
+    # `test_a_passagem_sem_conversa_aberta_guarda_e_nao_vai_a_fila_de_mortos`.
+    ("encomenda incerta: o colega fica sem a chave", "services/agr/src/kamba_agr/eventos/guardados.py",
+     '            linhas.append(accoes.passagem.resumo)  # KAM-440: a chave, para o colega a procurar\n',
+     '            pass\n',
+     AGR_UNIT),
+    # `test_a_mais_nova_do_mesmo_rascunho_cala_a_anterior`.
+    ("encomenda incerta: com a relay atrasada saem duas respostas", "services/agr/src/kamba_agr/eventos/incertas.py",
+     '            SELECT envelope FROM platform.events_outbox\n             WHERE tenant_id = %s ',
+     '            SELECT envelope FROM platform.events_outbox\n             WHERE false AND tenant_id = %s ',
+     "tests_agr"),
     # ------------------------------ KAM-487 (a mensagem devida ao cliente)
     #
     # `a mensagem devida: dispensa-a outra que chegou…` (consentimento.bd.test.ts).
@@ -13437,6 +13571,8 @@ MODULOS_DO_AGR_UNIT = (
     # `KAM-458:` das escolhas sobreviviam todas.
     "test_escolhas",
     "test_consulta_da_encomenda",
+    # KAM-509: idem, para as mutacoes da nota ao colega.
+    "test_nota_do_colega",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
     "test_carrinho_guardado",
     # KAM-395: idem, para as mutacoes `morada:` do AGR.
@@ -13480,6 +13616,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_mensagem_sem_texto",
     # KAM-492: idem, para as mutacoes `espera pela resposta:` do AGR.
     "test_espera_pela_resposta",
+    # KAM-440: idem, para as mutacoes `encomenda incerta:` do AGR.
+    "test_encomenda_incerta",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:

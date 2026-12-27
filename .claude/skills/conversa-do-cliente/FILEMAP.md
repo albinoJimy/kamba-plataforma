@@ -131,13 +131,16 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | Ficheiro | Descrição |
 |---|---|
 | `packages/core-ts/src/avisos/avisos.ts` | O aviso ao dono por canal alternativo (KAM-115). |
+| `packages/core-ts/src/avisos/cifra.ts` | A cifra do contacto alternativo do dono, `owner_contacts.endereco_enc` (KAM-115, usada desde o KAM-483). |
 | `packages/core-ts/src/avisos/consultas.ts` | O SQL do aviso ao dono (KAM-115). |
+| `packages/core-ts/src/avisos/contacto_sms.ts` | O número por onde o dono aceita receber SMS (KAM-483). |
 | `packages/core-ts/src/avisos/contrato.ts` | O vocabulário do aviso ao dono: tipos, portas e listas fechadas (KAM-115). |
 | `packages/core-ts/src/avisos/decisao.ts` | As decisões do aviso ao dono, sem base de dados e sem relógio de sistema |
 | `packages/core-ts/src/avisos/fornecedor.ts` | O fornecedor de e-mail como subprocessador, e o *gate* de `prod` (KAM-115, |
 | `packages/core-ts/src/avisos/index.ts` | O aviso ao dono por canal alternativo: o KAM-115. |
 | `packages/core-ts/src/avisos/metricas.ts` | As métricas do aviso ao dono (KAM-115, DoD «Custo e observabilidade»). |
 | `packages/core-ts/src/avisos/modelos.ts` | Os cinco modelos do aviso, e a lista branca dos parâmetros (KAM-115, critério 5). |
+| `packages/core-ts/src/avisos/sms.ts` | O SMS ao dono quando o WhatsApp não deixa entregar (KAM-483). |
 
 ## services/agr/src/kamba_agr/verticais/
 
@@ -159,6 +162,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/servicos/grafo.py` | O `build_graph` do grafo de Servicos. E o alvo do `registry/servicos.yaml`. |
 | `services/agr/src/kamba_agr/verticais/servicos/nos.py` | Os nos do grafo de Servicos: os oito proprios, e a tabela com os reutilizados. |
 | `services/agr/src/kamba_agr/verticais/vendedor/__init__.py` | A vertical Vendedor: o grafo de §7, as suas tools e os seus nos. |
+| `services/agr/src/kamba_agr/verticais/vendedor/ajuda.py` | Etapa **ajuda**: o que se oferece quando a pesquisa nao da nada, ou so da artigos esgotados (KAM-387). |
 | `services/agr/src/kamba_agr/verticais/vendedor/apoio.py` | O que todas as etapas do Vendedor usam (KAM-427): as portas e as `Dependencias`, |
 | `services/agr/src/kamba_agr/verticais/vendedor/arestas.py` | Os nos e as arestas do grafo do Vendedor (§7.3, o concierge e o modo degradado). |
 | `services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py` | O «cancelar» do cliente: o que se largou, e o que continua registado (KAM-460). |
@@ -166,6 +170,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/carrinho.py` | Etapa **carrinho**: o no `cart_build` e o que propoe, refaz e guarda o carrinho. |
 | `services/agr/src/kamba_agr/verticais/vendedor/classificacao.py` | O no `classify`: decide por regras primeiro, e o modelo so se elas nao decidirem. |
 | `services/agr/src/kamba_agr/verticais/vendedor/classificador.py` | O classificador de intencao do Vendedor: o `kamba-router`, so quando as regras nao decidem (KAM-359). |
+| `services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py` | O comprovativo que o cliente manda, junto ao pagamento e nunca prova dele (KAM-402). |
 | `services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py` | Etapa **confirmacao**: `confirm_gate` e `create_order`. |
 | `services/agr/src/kamba_agr/verticais/vendedor/degradado/__init__.py` | O sub-grafo deterministico do Vendedor (KAM-037, `docs/tecnica/02` §14). |
 | `services/agr/src/kamba_agr/verticais/vendedor/degradado/intencoes.py` | A intencao sem LLM, e o que o modo deterministico serve (criterios 2 e 4). |
@@ -184,10 +189,12 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/grafo.py` | O `build_graph` do §7.4 — o grafo do Vendedor, montado a partir da tabela. |
 | `services/agr/src/kamba_agr/verticais/vendedor/guardado.py` | O carrinho guardado no COM (KAM-393): guarda-lo, larga-lo e traze-lo de volta. |
 | `services/agr/src/kamba_agr/verticais/vendedor/identificacao.py` | O nome, o numero e os outros dados do cliente, pedidos antes da encomenda (KAM-394). |
+| `services/agr/src/kamba_agr/verticais/vendedor/incerta.py` | A encomenda que ficou sem resposta, do lado do turno (KAM-440). |
 | `services/agr/src/kamba_agr/verticais/vendedor/leitura.py` | O que a mensagem do cliente quer dizer, por regras e sem modelo. |
 | `services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py` | O que uma mensagem diz sobre a entrega, por regras e sem estado (KAM-395). |
 | `services/agr/src/kamba_agr/verticais/vendedor/linhas.py` | Etapa **linhas**: o carrinho de varias linhas (KAM-392), atras de flag. |
 | `services/agr/src/kamba_agr/verticais/vendedor/meios.py` | O meio de pagamento: escolhe-lo ao confirmar, e muda-lo enquanto nao se pagou (KAM-400). |
+| `services/agr/src/kamba_agr/verticais/vendedor/menu.py` | O menu de entrada, e a retoma do que o cliente deixou a meio (KAM-383). |
 | `services/agr/src/kamba_agr/verticais/vendedor/nos.py` | Os **vinte e quatro** nos do grafo do Vendedor (§7.3, §7.4) — e o §7.4 fixa |
 | `services/agr/src/kamba_agr/verticais/vendedor/orcamento.py` | O pedido de orcamento e o «Aceito» a uma proposta da loja (`quote_request`). |
 | `services/agr/src/kamba_agr/verticais/vendedor/pagamento.py` | Etapa **pagamento**: o cliente diz que ja pagou. |
@@ -252,7 +259,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | Ficheiro | Descrição |
 |---|---|
 | `services/agr/src/kamba_agr/eventos/__init__.py` | `kamba_agr.eventos` — as verticais acordam por evento (KAM-038). |
-| `services/agr/src/kamba_agr/eventos/ao_dono.py` | Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), e cancelamento (KAM-399). |
+| `services/agr/src/kamba_agr/eventos/ao_dono.py` | Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), cancelamento (KAM-399), e o nome |
 | `services/agr/src/kamba_agr/eventos/consultas.py` | O SQL da subscricao de eventos (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/consumo.py` | A entrega de um evento ao AGR, do corpo ao efeito (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/desfechos.py` | As tres listas fechadas da subscricao de eventos (KAM-038, dicionario §3.33). |
@@ -260,8 +267,10 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/eventos/encomenda.py` | A encomenda de um evento, lida no COM: o contacto e a cobranca emitida (KAM-284). |
 | `services/agr/src/kamba_agr/eventos/entitlement.py` | Que vertical esta activa para este *tenant* (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/envelope.py` | O envelope de evento v1, lido e recusado (KAM-038, `docs/tecnica/06` §4). |
+| `services/agr/src/kamba_agr/eventos/espera.py` | A espera por uma resposta por entregar, com um tecto e sem gastar tentativas (KAM-492). |
 | `services/agr/src/kamba_agr/eventos/guardados.py` | Os avisos ao cliente que ficaram por dar (KAM-475). |
 | `services/agr/src/kamba_agr/eventos/handlers.py` | Os *handlers* de Piloto: o que cada evento manda dizer, e a quem (KAM-038). |
+| `services/agr/src/kamba_agr/eventos/incertas.py` | O que fazer com um `conversation.order_uncertain`: voltar a perguntar, e dizer como ficou (KAM-440). |
 | `services/agr/src/kamba_agr/eventos/notificacao.py` | As duas saidas de uma notificacao por evento (KAM-038, criterios 6 e 7). |
 | `services/agr/src/kamba_agr/eventos/pela_resposta.py` | A `PortaDeNotificacao` pela resposta do AGR (KAM-221, sobre o KAM-224). |
 | `services/agr/src/kamba_agr/eventos/subscricoes.py` | Das `subscriptions` do registo aos consumidores do AGR (KAM-038, criterio 1). |

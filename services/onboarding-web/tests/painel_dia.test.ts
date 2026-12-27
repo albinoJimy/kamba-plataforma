@@ -245,6 +245,28 @@ test("por pagar, o valor não se lê na fila, na lista nem na encomenda; depois 
   assert.match(semODia, VALOR_A_VISTA);
 });
 
+test("com uma parte recebida, o dono lê o que já confirmou, e nunca o total nem o que falta (KAM-510)", async () => {
+  const parte = 250_000n; // de 2 500 000: faltam 22 500 Kz
+  const dia = new Dia();
+  dia.painel = { tipo: "ok", valor: { ...DIA, fila: [{ ...NA_FILA, estado: "aguarda_pagamento", accao: "confirmar_pagamento", recebidoMinor: parte }] } };
+  const { app } = montar(dia, new Pagamento(), { ...ENCOMENDA, recebidoMinor: parte });
+  for (const rota of ["/painel/dia", `/painel/encomendas/${ORDEM}`, DO_PAGAMENTO]) {
+    const pagina = await (await app.fetch(get(rota))).text();
+    assert.match(pagina, /Já confirmou 2.500 Kz desta encomenda\. Falta confirmar o resto\./, rota);
+    assert.doesNotMatch(pagina, /2[25].?[05]00 Kz(?! desta)|25.000/, rota);
+  }
+  const sem = montar(new Dia(), new Pagamento());
+  for (const rota of ["/painel/dia", `/painel/encomendas/${ORDEM}`, DO_PAGAMENTO]) {
+    assert.doesNotMatch(await (await sem.app.fetch(get(rota))).text(), /Já confirmou/, rota);
+  }
+});
+
+test("as datas da encomenda lêem-se com o dia primeiro (KAM-510)", async () => {
+  const { app } = montar(new Dia(), new Pagamento());
+  assert.match(await (await app.fetch(get(`/painel/encomendas/${ORDEM}`))).text(), /Data: 25\/12\/2026/);
+  assert.match(await (await app.fetch(get("/painel/encomendas?estado=pendente_confirmacao"))).text(), /<td>25\/12\/2026<\/td>/);
+});
+
 test("a página do pagamento pede o valor e não diz o total", async () => {
   const pagina = await (await montar(undefined, new Pagamento()).app.fetch(get(DO_PAGAMENTO))).text();
   assert.match(pagina, /name="valor"/);
@@ -385,9 +407,9 @@ test("o cliente do COM lê o dia e as linhas, com o dinheiro como inteiro", asyn
     return Response.json({
       tipo: "ok",
       valor: pathname.endsWith("day-board")
-        ? { ...DIA, fila: [{ ...NA_FILA, totalMinor: "2500000" }] }
+        ? { ...DIA, fila: [{ ...NA_FILA, totalMinor: "2500000", recebidoMinor: "250000" }] }
         : {
-            ...ENCOMENDA, totalMinor: "2500000",
+            ...ENCOMENDA, totalMinor: "2500000", recebidoMinor: "250000",
             linhas: [
               { sku: "s", nome: "Vestido <azul>", qty: 2, precoMinor: "1000000", precoTipo: "fixo", origemPreco: "catalogo" },
               { sku: "c", nome: "Cinto", qty: 10, precoMinor: "500000", precoTipo: "sob_consulta", origemPreco: "cotacao_dono" },
@@ -396,9 +418,10 @@ test("o cliente do COM lê o dia e as linhas, com o dinheiro como inteiro", asyn
     });
   });
   const a = { id: DONO, traceId: "t" };
-  assert.deepEqual(await com.lerODia(TENANT, a), { tipo: "ok", valor: DIA });
+  assert.deepEqual(await com.lerODia(TENANT, a), { tipo: "ok", valor: { ...DIA, fila: [{ ...NA_FILA, recebidoMinor: 250_000n }] } });
   const r = await com.obterEncomenda(TENANT, a, ORDEM);
   assert.ok(r.tipo === "ok");
+  assert.equal(r.valor.recebidoMinor, 250_000n);
   assert.deepEqual(r.valor.linhas, ENCOMENDA.linhas!.slice(0, 2));
   assert.deepEqual(vistos, ["/internal/day-board", "/internal/get-order"]);
 });

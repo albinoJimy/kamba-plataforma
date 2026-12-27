@@ -108,6 +108,7 @@ export {
   REF_DA_ESCRITA_DO_WABA,
   REF_DA_LEITURA_DO_WABA,
   VARIAVEL_DO_PROJECTO_DO_WABA,
+  cofreDeEscritaDosTokensDoWaba,
   cofreDosTokensDoWaba,
 } from "./tokens_do_waba.ts";
 export type { LeitorDoProjecto } from "./tokens_do_waba.ts";

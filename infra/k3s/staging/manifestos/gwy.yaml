@@ -11,7 +11,7 @@ items:
       labels:
         app.kubernetes.io/name: "gwy"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_META_APP_SECRET < /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET || :\nIFS= read -r KAMBA_SECRET_META_VERIFY_TOKEN < /run/kamba/valores/KAMBA_SECRET_META_VERIFY_TOKEN || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_META_APP_SECRET=\"${KAMBA_SECRET_META_APP_SECRET:?}\"\nKAMBA_SECRET_META_APP_SECRET_ANTERIOR=\"${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}\"\nKAMBA_SECRET_META_VERIFY_TOKEN=\"${KAMBA_SECRET_META_VERIFY_TOKEN:?}\"\nunset KAMBA_SECRET_QUEUE_PASSWORD\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_DB_BATCH_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_BATCH_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA < /run/kamba/valores/KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA || :\nIFS= read -r KAMBA_SECRET_GWY_CANAIS_TOKEN < /run/kamba/valores/KAMBA_SECRET_GWY_CANAIS_TOKEN || :\nIFS= read -r KAMBA_SECRET_KEK_TOKEN_CLIENTE < /run/kamba/valores/KAMBA_SECRET_KEK_TOKEN_CLIENTE || :\nIFS= read -r KAMBA_SECRET_META_APP_SECRET < /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET || :\nIFS= read -r KAMBA_SECRET_META_VERIFY_TOKEN < /run/kamba/valores/KAMBA_SECRET_META_VERIFY_TOKEN || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_GWY_CANAIS_DB_URL=\"postgresql://kamba_batch:${KAMBA_SECRET_DB_BATCH_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_GWY_CANAIS_DB_URL=\"${KAMBA_GWY_CANAIS_DB_URL:?}\"\nKAMBA_META_APP_ID=\"${KAMBA_META_APP_ID:-}\"\nKAMBA_META_TOKENS_PROJECTO=\"${KAMBA_META_TOKENS_PROJECTO:-}\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA=\"${KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA:-}\"\nKAMBA_SECRET_GWY_CANAIS_TOKEN=\"${KAMBA_SECRET_GWY_CANAIS_TOKEN:?}\"\nKAMBA_SECRET_KEK_TOKEN_CLIENTE=\"${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?}\"\nKAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR=\"${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}\"\nKAMBA_SECRET_META_APP_SECRET=\"${KAMBA_SECRET_META_APP_SECRET:?}\"\nKAMBA_SECRET_META_APP_SECRET_ANTERIOR=\"${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}\"\nKAMBA_SECRET_META_VERIFY_TOKEN=\"${KAMBA_SECRET_META_VERIFY_TOKEN:?}\"\nunset KAMBA_SECRET_DB_BATCH_PASSWORD KAMBA_SECRET_QUEUE_PASSWORD\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -71,6 +71,8 @@ items:
                   value: "staging"
                 - name: "NODE_ENV"
                   value: "production"
+                - name: "NODE_USE_ENV_PROXY"
+                  value: "1"
                 - name: "NO_PROXY"
                   value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,.internal"
                 - name: "PORT"
@@ -138,6 +140,14 @@ items:
                       items:
                         - key: "KAMBA_COMMIT_SHA"
                           path: "valores/KAMBA_COMMIT_SHA"
+                        - key: "KAMBA_SECRET_DB_BATCH_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_BATCH_PASSWORD"
+                        - key: "KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA"
+                          path: "valores/KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA"
+                        - key: "KAMBA_SECRET_GWY_CANAIS_TOKEN"
+                          path: "valores/KAMBA_SECRET_GWY_CANAIS_TOKEN"
+                        - key: "KAMBA_SECRET_KEK_TOKEN_CLIENTE"
+                          path: "valores/KAMBA_SECRET_KEK_TOKEN_CLIENTE"
                         - key: "KAMBA_SECRET_META_APP_SECRET"
                           path: "valores/KAMBA_SECRET_META_APP_SECRET"
                         - key: "KAMBA_SECRET_META_VERIFY_TOKEN"

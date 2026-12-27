@@ -349,6 +349,8 @@ def compose(deps: Dependencias):
         dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
         if isinstance(dados, Mapping) and dados.get("pedido_criado"):
             blocos.append({"type": "text", "text": await _frase_do_registo(deps, estado, dados)})
+            if dados.get("diz_o_numero"):
+                blocos.append({"type": "encomenda", "fact_id": dados["order_id"]})
             if dados.get("ficou_com"):
                 meio = MEIO_POR_EXTENSO[dados["ficou_com"]]
                 frase = TEXTOS_DOS_MEIOS["ficou_com"].format(meio=meio)
@@ -748,8 +750,9 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
     if consulta["com_total"]:
         blocos.append({"type": "total", "fact_id": fact_id})
     if consulta.get("com_parte"):
-        for valor, rotulo in (("recebido", "Valor recebido"), ("falta", "Valor em falta")):
-            blocos.append({"type": "total", "fact_id": f"{fact_id}#{valor}", "rotulo": rotulo})
+        blocos.append({"type": "total", "fact_id": f"{fact_id}#recebido", "rotulo": "Valor recebido"})
+        if resto := consulta.get("rotulo_do_resto"):
+            blocos.append({"type": "total", "fact_id": f"{fact_id}#falta", "rotulo": resto})
     if terminado:  # KAM-471: diz-se ja aqui, e nao depois de um toque que so podia recusar
         blocos.append({"type": "text", "text": TEXTOS_DA_CONSULTA["prazo_passou"]})
     preparacao = consulta.get("preparacao") or {}

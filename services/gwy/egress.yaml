@@ -22,9 +22,21 @@ destinos:
       endpoint de *webhook* da Meta. Desde o KAM-227 o `worker-canal-consumidor`
       declara o mesmo destino, para o envio do Outbound.
       Entra com o KAM-076 porque e o ticket que aplica a allowlist na rede, e
-      o criterio 3 dele exige que **este** destino passe de `app`. O GWY de
-      hoje ainda nao abre a ligacao (recebe webhooks, nao envia): o envio vem
-      com os tickets da Meta, e e por isso que a razao esta aqui e nao a
-      espera deles. Destino de transferencia internacional ja reconhecido
+      o criterio 3 dele exige que **este** destino passe de `app`. Desde o
+      KAM-443 o GWY abre-a: a troca do `code` do Embedded Signup e a subscricao
+      do WABA, na rota interna dos canais. Destino de transferencia internacional ja reconhecido
       (ADR-008); a Meta e subprocessador desde o primeiro webhook.
     ticket: KAM-076
+
+  - fqdn: api.doppler.com
+    porta: 443
+    protocolo: https
+    razao: >-
+      O *token* de cada WABA que a rota interna dos canais liga: grava-se no
+      projecto Doppler `kamba-meta-tokens`, le-se de volta e apaga-se na
+      compensacao, com o *token* de escrita dele (decisao do fundador de
+      2026-12-09, bloco do KAM-248). So sai com o
+      `KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA` no ambiente. Vai cifrado: a KEK
+      fica no ambiente. O Doppler e subprocessador «sem dados pessoais»
+      (`docs/tecnica/08` §8.3); a forma da API e NAO VERIFICADO.
+    ticket: KAM-443

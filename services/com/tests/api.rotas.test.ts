@@ -69,6 +69,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/order-contact", "contactoDaEncomenda", { order_id: UUID }],
   ["/internal/order-payment-reference", "referenciaDaEncomenda", { order_id: UUID }],
   ["/internal/change-payment-method", "mudarMeio", { order_id: UUID, contact_id: UUID }],
+  ["/internal/order-by-intent", "situacaoDaIntencao", { contact_id: UUID, draft_id: "d1", draft_version: 1 }],
   ["/internal/store-settings", "definicoes.listar", {}],
   ["/internal/update-store-setting", "definicoes.alterar", { chave: "c", valor: null, versao: 0 }],
   [

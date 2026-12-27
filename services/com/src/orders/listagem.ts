@@ -255,6 +255,7 @@ export function comoVista(
     ...(linha["cliente_por_avisar"] === true ? { clientePorAvisar: true as const } : {}),
     ...((linha["cancelamento_pedido"] ?? null) === null ? {} : { cancelamentoPedido: String(linha["cancelamento_pedido"]) }),
     ...(BigInt(String(linha["devolvido_minor"] ?? 0)) === 0n ? {} : { devolvidoMinor: BigInt(String(linha["devolvido_minor"])) }),
+    ...(BigInt(String(linha["recebido_por_concluir"] ?? 0)) === 0n ? {} : { recebidoMinor: BigInt(String(linha["recebido_por_concluir"])) }),
     ...pagamentoPorConcluir(linha),
   };
 }

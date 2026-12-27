@@ -52,7 +52,7 @@ test("sem a flag, ou sem nada por dizer, a página fica como estava", async () =
 test("o que está por receber leva a encomenda, o dia de Luanda e como o receber", async () => {
   const html = await pagina(com({ porDar: [ENCOMENDA, STOCK] }));
   assert.match(html, /data-avisos="por-dar"/);
-  assert.match(html, /Nova encomenda <a href="\/painel\/encomendas\/11111111-1111-4111-8111-111111111111">ES&lt;00001<\/a>, 2026-12-24/);
+  assert.match(html, /Nova encomenda <a href="\/painel\/encomendas\/11111111-1111-4111-8111-111111111111">ES&lt;00001<\/a>, 24\/12\/2026/);
   assert.match(html, /<a href="\/painel\/produtos">Stock baixo<\/a>/);
   assert.match(html, /Escreva-lhe «olá»/);
   assert.doesNotMatch(html, /sem-contacto|incertos/);

@@ -32,6 +32,7 @@ from typing import Any, Final
 
 from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
 
+from ..encomenda_incerta import TIPO_DA_INCERTA
 from ..escolhas import Opcao
 from ..handoff.portas import HandoffIndisponivel
 from ..handoff.servico import TIMEOUT_DO_HND_S, Transporte, _transporte_httpx
@@ -646,6 +647,8 @@ def _texto_da_nota(aviso: Aviso, accoes: handlers.AccoesDoEvento, encomenda: Lei
         for fim_da_passagem in (TEXTOS_DA_PREPARACAO["falta_colega"], TEXTOS_DA_ENTREGA_FEITA["passa_ao_colega"]):
             mensagem = mensagem.removesuffix(fim_da_passagem).rstrip()
         linhas.append(mensagem)
+        if aviso.tipo == TIPO_DA_INCERTA:
+            linhas.append(accoes.passagem.resumo)  # KAM-440: a chave, para o colega a procurar
         fim.append(NOTA_SEM_SAIDAS)
     elif accoes.cliente is not None:
         linhas.append(accoes.cliente.texto)
