@@ -6,7 +6,7 @@
  * falhou então, e para a pessoa da KAMBÁ, cujas decisões o ciclo da fila aplica.
  */
 
-import type { CasosMortos, ServicoKyc } from "@kamba/core-ts/kyc";
+import type { AntivirusClamd, CasosMortos, ServicoKyc } from "@kamba/core-ts/kyc";
 import type { Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoSql } from "@kamba/core-ts/revisao";
 
@@ -36,6 +36,7 @@ export const SQL_REGISTOS_POR_AVALIAR = `
 export const SQL_LIMPAR_CHAVES = `DELETE FROM platform.kyc_acesso WHERE expira_at < now() - interval '1 day'`;
 
 export const METRICA_DO_REGISTO_PARADO = "registo_por_decidir_age_seconds";
+export const METRICA_DAS_ASSINATURAS = "antivirus_assinaturas_age_seconds";
 export const METRICA_DO_AVISO_POR_DAR = "registo_aviso_por_dar_age_seconds";
 
 /**
@@ -74,6 +75,14 @@ export const AVISO_POR_DAR = new MetricaDaEspera(
   METRICA_DO_AVISO_POR_DAR, "Idade do aviso mais antigo por dar ao dono de um registo, em segundos.", SQL_AVISO_POR_DAR, "avisos_do_registo_por_ler",
 );
 
+/** De quando são as assinaturas do antivírus. Sem resposta dele não há série: um número velho dizia que ele está bem. */
+export const ASSINATURAS = {
+  idade: null as number | null,
+  exposicao(): string {
+    return this.idade === null ? "" : `# HELP ${METRICA_DAS_ASSINATURAS} Idade das assinaturas do antivirus, em segundos.\n# TYPE ${METRICA_DAS_ASSINATURAS} gauge\n${METRICA_DAS_ASSINATURAS} ${this.idade}\n`;
+  },
+};
+
 /** A flag, dita como série: é o que deixa a regra distinguir «desligado» de «ligado e ninguém o mede». */
 export const ENTREGA = {
   ligada: false,
@@ -88,6 +97,7 @@ export interface OpcoesDoCicloDosDocumentos {
   readonly kyc: Pick<ServicoKyc, "purgar">;
   readonly mortos: CasosMortos;
   readonly mandar: MandarAviso;
+  readonly antivirus: Pick<AntivirusClamd, "assinaturas">;
   readonly log: Pick<Logger, "info" | "error">;
   readonly limite?: number;
 }
@@ -122,6 +132,10 @@ export class CicloDosDocumentos {
     await this.#passo("documentos_purgar_falhou", async () => {
       if ((await this.#o.kyc.purgar(this.#o.mortos)) > 0) log.info({ outcome: "documentos_apagados" });
       await lote.query(SQL_LIMPAR_CHAVES);
+    });
+    ASSINATURAS.idade = null;
+    await this.#passo("antivirus_sem_resposta", async () => {
+      ASSINATURAS.idade = Math.max(0, Math.round((Date.now() - (await this.#o.antivirus.assinaturas()).getTime()) / 1000));
     });
     await REGISTO_PARADO.ler(lote, log);
     await AVISO_POR_DAR.ler(lote, log);

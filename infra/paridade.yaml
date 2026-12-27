@@ -89,7 +89,6 @@ diferencas:
       - "com:NO_PROXY"
       - "gwy:NO_PROXY"
       - "litellm:NO_PROXY"
-      - "onboarding-lote:NO_PROXY"
       - "onboarding-web:NO_PROXY"
       - "prometheus:NO_PROXY"
       - "worker-canal-consumidor:NO_PROXY"
@@ -687,6 +686,53 @@ diferencas:
     razao: >-
       KAM-443: o endereço e a credencial do `gwy-canais`, que produção não corre.
     credor: KAM-102
+  - eixo: variavel
+    nomes:
+      - "onboarding-lote:NO_PROXY"
+    difere: valor diferente
+    staging: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,conversor,.internal"
+    producao: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,.internal"
+    estado: em_falta
+    razao: >-
+      O `langfuse`, como nos outros serviços, e o `conversor` do KAM-531, que o lote chama sem passar pelo proxy.
+    credor: KAM-104
+  - eixo: rede
+    nomes:
+      - "documentos"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-531: do `onboarding-lote` ao conversor e ao antivírus. Entra em produção com eles.
+    credor: KAM-104
+  - eixo: servico
+    nomes:
+      - "antivirus"
+      - "conversor"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-531: os documentos das lojas novas. O antivírus ocupa 1,03 GiB parado, e o tecto de memória de
+      produção só tem 1,2 GiB livres: ligá-lo pede primeiro essa conta feita, o parecer do KAM-104 e a ordem do
+      fundador.
+    credor: KAM-104
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:KAMBA_DOCUMENTOS_DA_LOJA"
+      - "onboarding-lote:KAMBA_DOCUMENTOS_DA_LOJA"
+      - "onboarding-lote:KAMBA_CONVERSOR_URL"
+      - "onboarding-lote:KAMBA_ANTIVIRUS"
+      - "onboarding-lote:KAMBA_ONBOARDING_WEB_URL"
+      - "onboarding-lote:KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA"
+      - "onboarding-lote:KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA_ANTERIOR"
+      - "onboarding-lote:KAMBA_SECRET_PEPPER_ONBOARDING_IDENT"
+      - "onboarding-lote:KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-531: o dono de uma loja nova entrega os documentos e o registo é avaliado. São documentos de
+      identidade: em produção o lote recusa a flag sem a referência do parecer do KAM-104 (a confirmar por
+      parecer) e sem o prazo de guarda, e falta a ordem do fundador.
+    credor: KAM-104
   - eixo: job
     nomes:
       - "retencao-e-purga"

@@ -1,0 +1,16 @@
+# Lista de saidas de `antivirus` — KAM-067 criterio 9; servico do KAM-531.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai. Os ficheiros dos donos entram por TCP, vindos do
+# `onboarding-lote`, e nao saem daqui: o que se pede para fora sao as assinaturas.
+version: 1
+servico: antivirus
+por_omissao: negar
+destinos:
+  - fqdn: database.clamav.net
+    porta: 443
+    protocolo: https
+    razao: >-
+      As assinaturas novas do ClamAV, de 12 em 12 h, pelo `proxy-saida`. O pedido leva a versao que ja ca esta e
+      nenhum dado nosso.
+    ticket: KAM-531
+    so_em: staging

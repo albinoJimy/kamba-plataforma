@@ -1,0 +1,86 @@
+# Runbook — uma loja nova espera pela KAMBÁ
+
+**Esboço** (KAM-531). Os comandos correm nos testes contra um PostgreSQL real e os processos verdadeiros; o procedimento inteiro **não foi ensaiado em `staging`**.
+
+| Campo | Valor |
+|---|---|
+| Cenário | O dono entregou os documentos e a leitura automática ficou na dúvida, ou a categoria não está na lista das permitidas. O dono lê que uma pessoa da KAMBÁ está a ver |
+| Severidade | P2 (*proposta*) |
+| Quem age | **Uma pessoa** com uma chave de documentos; **duas**, num caso de risco alto |
+| Prazo | 1 dia útil de Luanda (*proposta*, [`../revisao.md`](../revisao.md)) |
+| Alertas que apontam para aqui | `registo_por_decidir_parado`, `registo_aviso_por_dar`, `antivirus_assinaturas_antigas`, `registos_por_medir` e `antivirus_sem_resposta`, todos P2 |
+| Estado | **Esboço** |
+
+## 1. Ver
+
+Entra com a tua chave, dentro da rede do servidor, com um prazo e uma razão:
+
+```bash
+ssh -t breakglass@<servidor> '2026-12-27T18:00:00+01:00 documentos de lojas novas'
+```
+
+```text
+documentos> documentos
+documentos> abrir <documento>
+```
+
+O primeiro mostra os casos que esperam, os mais antigos primeiro, com a razão da dúvida e os documentos de cada um. O segundo dá um endereço que acaba
+em `/entrar/documento#…`. Junta-lhe à frente o endereço público do ambiente e abre-o no navegador: **mostra o documento uma vez, e vale cinco minutos**.
+Para o veres outra vez, corre o `abrir` de novo. Cada abertura fica no `audit_log` com o teu código, antes de haver endereço.
+
+O que se vê é uma imagem feita por nós, e não o ficheiro do dono. **Não guardes nem fotografes o ecrã.** Fecha a página no fim.
+
+## 2. Decidir
+
+| A situação | O comando |
+|---|---|
+| Os quatro documentos são da mesma empresa e pessoa, e a categoria cabe nas regras | `aprovar-caso <id>` |
+| Falta um documento, ou não se lê | `pedir-documento <id> <nif, alvara, bi ou banco>` |
+| São falsos, de outra pessoa, ou a KAMBÁ não aceita a categoria | `recusar-caso <id>` |
+
+O motivo leva 5 a 100 letras, sem telefone nem IBAN. **O dono não o lê**: lê um de quatro textos fixos. Se és parte no caso (a loja é tua, ou de alguém
+próximo), não o decidas; **a consola não o confere**.
+
+`registo_incompleto` quer dizer que ainda faltam documentos legíveis: pede-os, ou recusa. `falta outra pessoa` quer dizer que o caso é de risco alto e
+espera por uma segunda chave. Uma recusa tem um recurso, e quem a deu não o decide.
+
+O que olhar em cada razão:
+
+| A razão | O que comparar |
+|---|---|
+| `nif_divergente` | o NIF do documento e o que o dono escreveu no registo |
+| `alvara_expirado` | a data de validade |
+| `imagem_reutilizada` | a mesma fotografia apareceu noutro registo. Dois BI parecidos também a dão |
+| `software_de_edicao` | o ficheiro passou por um editor de imagens |
+| `iban_invalido`, `nome_titular_divergente` | a conta e o titular |
+| `actividade_incoerente` | a actividade do alvará e a categoria da loja |
+| `confianca_baixa`, `ilegivel` | leu-se mal. Costuma ser a fotografia, e não o dono |
+
+## 3. O que acontece a seguir
+
+Em cerca de três minutos o `onboarding-lote` aplica a decisão, a página do dono muda e sai um SMS. Aprovado, o registo segue para os contratos, e a loja
+só nasce depois de o dono os aceitar.
+
+**O SMS só chega aos números autorizados em `staging`.** Sem SMS, o dono vê a resposta quando abre o convite outra vez e escreve os mesmos dados.
+
+## 4. Quando o alerta toca
+
+| O alerta | O que é |
+|---|---|
+| `registo_por_decidir_parado` | um caso espera há mais de um dia de relógio, e por isso toca ao sábado (§2). Se a lista estiver vazia, os quatro documentos entraram e a avaliação falha: o registo do `onboarding-lote` diz `documentos_avaliar_falhou` |
+| `registo_aviso_por_dar` | o SMS não sai: `documentos_avisar_falhou` no `onboarding-lote`, e a razão no `onboarding-web` |
+| `antivirus_sem_resposta` | o `antivirus` está em baixo e nenhum documento entra. Depois de reiniciar demora 14 s a responder; num volume vazio, o tempo de descarregar as assinaturas |
+| `antivirus_assinaturas_antigas` | as novas não chegam. O registo do `antivirus` diz porquê, e a saída é o `database.clamav.net` no `proxy-saida`. Os documentos continuam a entrar |
+| `registos_por_medir` | o `onboarding-lote` está em baixo, ou não lê a base. Se o registo dele disser `documentos_por_configurar`, falta a variável que ele nomeia e o dono lê que tente mais tarde |
+
+## 5. Quem pode decidir
+
+Cada pessoa tem a sua chave. Em `staging`, a linha da lista é `documentos:<código da pessoa> <tipo> <chave pública>`
+([`../../infra/k3s/instalacao/README.md`](../../infra/k3s/instalacao/README.md)). Num servidor de produção o perfil é `documentos`, na
+`chaves_ssh_de_breakglass`. Quem também decide pagamentos precisa de **duas chaves**, uma em cada linha: nenhuma das duas serve a outra.
+**Sem uma chave instalada ninguém decide.**
+
+## 6. Parar tudo
+
+Desliga a `KAMBA_DOCUMENTOS_DA_LOJA` nos dois serviços. O registo passa a dizer ao dono que a KAMBÁ o contacta, e o que já entrou fica guardado. **Com ela
+desligada a limpeza também pára**: os documentos de casos mortos não se apagam até voltar.

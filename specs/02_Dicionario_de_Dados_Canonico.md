@@ -6850,6 +6850,32 @@ razões estão em `tickets/KAM-504.md`.
 | Devolvido das encomendas pagas da janela | `agg_tenant_dia.devolvido_minor` | — | *proposta*. O total das `reembolsada`; nas outras, os artigos em falta com `devolvida_at` e as correcções cujo caso acabou em `reembolsado` ou `credito`, até ao total de cada uma. O que está por devolver e o que se recebeu a mais não entram |
 | Encomendas devolvidas por inteiro | `agg_tenant_dia.pedidos_devolvidos` | — | *proposta*. Das pagas da janela. Continuam na `pedidos_pagos` |
 
+### 3.169 Os documentos da loja nova, e quem a avalia (KAM-531)
+
+*Emenda 1.297, **proposta**.* DDL na revisão `0172`. O desenho, as razões e os limites estão em `tickets/KAM-531.md` e em `../docs/evidencia/KAM-531.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor da entrega | `KAMBA_DOCUMENTOS_DA_LOJA` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`; **desligado por omissão** |
+| O que `prod` exige com ele ligado | `KAMBA_DOCUMENTOS_PARECER`, `KAMBA_DOCUMENTOS_DIAS_DE_GUARDA` | — | *proposta*. A referência do parecer do KAM-104 (a confirmar por parecer) e os dias até apagar os documentos de um caso morto. Sem os dois, em `prod`, a entrega fica fechada e o registo do processo diz `documentos_por_configurar`. Fora de `prod` valem 30 dias |
+| Onde se abre um ficheiro | `KAMBA_CONVERSOR_URL`, serviço `conversor` | — | *proposta*. Da imagem do `agr`, sem base, sem segredos e sem saída. Devolve páginas cinzentas, ou o que o `tesseract` leu |
+| O antivírus | `KAMBA_ANTIVIRUS`, serviço `antivirus` | — | *proposta*. `anfitriao:porta` do `clamd` (ADR-L018). Sem resposta dele nenhum documento entra |
+| Por onde sai o aviso ao dono | `KAMBA_ONBOARDING_WEB_URL`, rota `POST /interno/aviso-do-registo` | — | *proposta*. Com a `onboarding_lote_token`. Leva só o caso e o aviso; o telefone e o texto põe-nos o `onboarding-web` |
+| Chave que cifra os documentos | `kek_documentos_da_loja` | — | *proposta*. Anel, `<kid>:<base64>`. Só o `onboarding-lote` a tem |
+| O que há a dizer ao dono de um registo | `platform.onboarding_aviso`, com `aviso` ∈ {`aprovado`, `rejeitado`, `pedir_info`, `recurso_decidido`} | — | *proposta*. Só códigos de listas fechadas, sem telefone nem texto. `enviado_at` é a hora em que o SMS saiu |
+| Porque foi, no aviso | `onboarding_aviso.motivo_publico` ∈ {`nao_foi_possivel_validar`, `documento_expirado`, `categoria_nao_permitida`, `informacao_em_falta`} | — | *proposta*. Os quatro de `review_case.motivo_publico` (§3.61) |
+| Última tentativa de o dar | `onboarding_aviso.tentado_at` | — | *proposta*. Com `tentativas`; o intervalo cresce com elas |
+| A chave de abrir um documento | `platform.kyc_acesso`, com `kyc_acesso.token_sha256` e `kyc_acesso.verificacao_id` | — | *proposta*. Guarda-se o SHA-256 dela. Vale uma vez, durante cinco minutos, para um documento e uma pessoa |
+| Os registos que esperam por uma pessoa | `platform.revisao_documentos_ler()` | — | *proposta*. Só o `kamba_breakglass`. Sem NIF, telefone nem conteúdo |
+| Abrir um documento | `platform.revisao_documentos_abrir(p_verificacao, p_token_sha256, p_operador)` | — | *proposta*. Escreve primeiro no `audit_log` quem o vai ver |
+| Decidir um registo | `platform.revisao_documentos_decidir(p_caso, p_decisao, p_motivo, p_documento, p_operador)` | — | *proposta*. `aprovar`, `rejeitar` ou `pedir_info`. Aprovar sem os quatro documentos lidos dá `registo_incompleto`; um caso de risco alto pede duas pessoas |
+| Perfil de quem só vê documentos | documentos, na lista das chaves do host | — | *proposta*. A mesma consola do §3.133. Uma chave de pagamentos não abre documentos, e uma de documentos não decide pagamentos |
+| A etapa do dono | `etapa` ∈ {`documentos`, `avaliacao`, `pessoa`, `contratos`, `aprovado`, `recusado`, `recurso`} | — | *proposta*. Na resposta do `GET /api/documentos`. A `contratos` é a página de passo do KAM-444 |
+| O registo mais antigo por decidir | `registo_por_decidir_age_seconds` | — | *proposta*. *Gauge*. Não conta o que espera pelo dono |
+| O aviso mais antigo por dar | `registo_aviso_por_dar_age_seconds` | — | *proposta*. *Gauge* |
+| Idade das assinaturas do antivírus | `antivirus_assinaturas_age_seconds` | — | *proposta*. *Gauge*; falta quando ele não responde |
+| A entrega está ligada | `registo_documentos_ligado` | — | *proposta*. 0 ou 1. Deixa distinguir «desligada» de «ligada e ninguém a mede» |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7151,3 +7177,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.279 | Dezembro 2026 | **Emenda (*proposta*), KAM-504: a conta bancária que o dono confirmou.** §3.152 nova: o sinal `mudanca_de_conta_confirmada`, a função `platform.ts_signal_confirmada`, a chave `primeira_conta` do detalhe e o caso que junta as mudanças de uma loja. §3.68: os tipos de sinal passam a onze. DDL na revisão `0156`. | Equipa KAMBÁ (redigido por agente) |
 | 1.280 | Dezembro 2026 | **Emenda (*proposta*), KAM-411: a gestão das vendas pela loja.** §3.150 nova: a tabela `platform.order_corrections`, a coluna `orders_mirror.prolongada_ate`, a flag `COM_PAINEL_DE_GESTAO`, desligada por omissão, as dez rotas internas e as três páginas do painel, as causas `loja_liberta` e `correccao_aceite`, o motivo de reembolso `correccao_da_loja` e os dois botões da mudança. Contratos `order.exception` `v5` e `order.refund_requested` `v3`. §3.2: quatro acções auditadas. As rotas internas do COM passam a sessenta e cinco, e o grafo do Vendedor a 1.29.1. DDL na revisão `0159`. | Equipa KAMBÁ (redigido por agente) |
 | 1.281 | Dezembro 2026 | **Emenda (*proposta*), KAM-520: o que a loja devolveu sai do valor médio das vendas.** §3.153 nova: `devolvido_minor` e `pedidos_devolvidos` na `dat.agg_tenant_dia`. A `gmv_pago_minor` continua bruta. DDL na revisão `0160`. | Equipa KAMBÁ (redigido por agente) |
+| 1.297 | Dezembro 2026 | **Emenda (*proposta*), KAM-531: os documentos da loja nova, e quem a avalia.** §3.169 nova: as tabelas `platform.onboarding_aviso` e `platform.kyc_acesso`, as funções `platform.revisao_documentos_ler`, `platform.revisao_documentos_abrir` e `platform.revisao_documentos_decidir`, o perfil de documentos da consola, a flag `KAMBA_DOCUMENTOS_DA_LOJA`, desligada por omissão, e o que `prod` exige com ela, os serviços `conversor` e `antivirus`, a `kek_documentos_da_loja` e quatro *gauges*. DDL na revisão `0172`. | Equipa KAMBÁ (redigido por agente) |

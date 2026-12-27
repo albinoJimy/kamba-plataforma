@@ -102,11 +102,9 @@ A linha que esta fila acrescenta ao `tecnica/10_Onboarding_Governanca.md` §17:
 - **O `amostrar` sobre cada aprovação automática** é do **KAM-092**: o gancho existe no processo de
   lote (`aprovacaoAutomatica`, §6) e ninguém o chama ainda, porque quem conhece a aprovação
   automática é ele.
-- **O aviso ao dono não sai do processo de lote.** Precisa do telefone registado em claro e de um
-  agregador de SMS, e nenhum dos dois existe em produção: o agregador não está escolhido
-  (fundador, KAM-116) e o telefone cifrado do `onboarding_case` não tem adaptador que o decifre. A
-  fase e o screening aplicam-se, o aviso levanta, e o caso fica marcado e reaplicado a cada volta
-  (§6) até haver via.
+- **O aviso ao dono em produção.** Desde o KAM-531 o lote guarda o aviso e pede ao `onboarding-web` que o mande por SMS, com a
+  `KAMBA_DOCUMENTOS_DA_LOJA` ligada. Em produção a flag está desligada e o fornecedor de SMS por autorizar (KAM-116, KAM-483): lá, a fase e o
+  screening aplicam-se, e o aviso fica marcado (§6).
 - **A via de e-mail do aviso.** Os textos existem e o adaptador sabe usá-la (`CorreioDoDono`), mas
   o serviço manda sempre por SMS e nenhum fornecedor de e-mail está escolhido (KAM-115).
 - **O motivo escolhido na decisão.** O serviço sabe usar um motivo público diferente do do caso no
@@ -153,6 +151,13 @@ caso.
 
 ---
 
+### 5.1 Enquanto a consola não monta: a chave de cada pessoa (KAM-531)
+
+Os casos de um registo (`kyc`, `categoria` e `duplicado`) decidem-se na consola do acesso de excepção, com uma chave de documentos, como os nomes de
+produtos ([`runbooks/registo-por-decidir.md`](runbooks/registo-por-decidir.md)). A base regista a decisão e marca o efeito, e o lote aplica-o. As
+regras são as do `ServicoDeRevisao`: duas pessoas num risco alto, um recurso por decisão, e quem recusou não decide o recurso. **Falta-lhe** o «parte no
+caso», que a consola não confere, e a leitura de campos mascarados: quem decide vê o documento inteiro.
+
 ## 6. O processo de lote do onboarding
 
 É o `onboarding-lote` do compose (KAM-198): a imagem do `onboarding-web` com outro `command:`
@@ -196,3 +201,4 @@ métricas `ts_*` no mesmo `/metrics`.
 | 1.2 | Novembro 2026 | **KAM-198**: o processo de lote do onboarding (§6, nova). Saem do §4 o processo de lote e a quota entre processos; entram nele o aviso ao dono, que não tem via no lote, e o `amostrar` do KAM-092 como item próprio. | Equipa KAMBÁ |
 | 1.3 | Novembro 2026 | **KAM-202**: a decisão humana de screening grava-se como `kamba_batch` (decisão do fundador de 2026-11-20), e a `KAMBA_LOTE_APP_DB_URL` passa a servir as leituras da activação e o consumidor de T&S (§6). | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-503**: §1, o processo de lote abre os casos dos nomes de produtos, com chave própria, e uma pessoa decide-os pela chave dela. | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Dezembro 2026 | **KAM-531**: §5.1, os casos dos registos decidem-se pela chave de cada pessoa, e o aviso ao dono passa a ter via no lote. | Equipa KAMBÁ (redigido por agente) |

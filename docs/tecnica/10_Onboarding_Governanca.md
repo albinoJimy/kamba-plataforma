@@ -472,6 +472,7 @@ A lista é *policy-as-code* versionada (nome, palavras-chave, regras, fonte, dat
 | Momento | Mecanismo |
 |---|---|
 | Declaração | o dono declara a categoria no registo; o classificador valida contra o catálogo; no Piloto não há visita (em Clusters o agente confirma) |
+| Avaliação da categoria declarada (`P`, KAM-531) | sozinha, antes do primeiro documento e sem modelo: uma categoria que seja só termos da lista das permitidas segue, uma bloqueada recusa com o motivo público, e **qualquer outra vai a uma pessoa** |
 | Análise do catálogo | classificador (LLM barato + regras; recebe só títulos/descrições, sem dados pessoais) sobre cada produto novo ou alterado |
 | Revisão humana | T&S decide casos `condicional` e recursos; SLA ≤ 1 dia útil |
 | Re-análise | contínua; quando o catálogo muda para zona proibida ⇒ aviso, depois limitação, depois suspensão |
@@ -502,9 +503,25 @@ Escada de sanção (*proposta*): aviso → limitação (sem novos produtos/lista
 | **K1** documental (**automático** no Piloto, §4.1) | NIF, alvará/licença comercial, titular identificado, conta bancária da PME; OCR/visão e verificação de consistência, com fila humana por excepção | activação; tecto de valor por pedido (*proposta*: 150.000 Kz, com tecto inicial mais baixo e subida por histórico, §4.1) |
 | **K2** presencial ou por vídeo (**opcional**, upgrade; Clusters) | visita do agente ou verificação por vídeo: fotografia geolocalizada do estabelecimento, prova de que o dono é o titular (documento + presença), confirmação do número | **selo**; tecto de valor mais alto (*proposta*: 500.000 Kz); elegibilidade a funcionalidades de crédito futuras |
 
+**Como o K1 corre (`P`, KAM-531, atrás da `KAMBA_DOCUMENTOS_DA_LOJA`, desligada em produção).** Depois de provar o telefone, o dono entrega os quatro
+documentos na página do registo, por fotografia ou PDF até 8 MiB e 3 páginas (*propostas*).
+
+1. O `onboarding-web` recebe o ficheiro e passa-o ao `onboarding-lote` pela rota interna. Não o guarda, não o abre e não tem a chave dele.
+2. O lote pergunta ao antivírus. Sem resposta, o documento não entra e o dono lê que tente mais tarde.
+3. O `conversor`, sem rede de saída nem segredos, abre o ficheiro num processo próprio e devolve páginas cinzentas. A leitura é do `tesseract`, dentro da
+   nossa infra-estrutura: nada vai a um modelo de fora (ADR-008).
+4. O ficheiro e o que se leu guardam-se cifrados, com uma chave que só o lote tem.
+5. Com os quatro lidos, as regras aprovam sozinhas ou mandam o caso a uma pessoa da KAMBÁ, que abre cada documento uma vez com a chave dela
+   ([`../runbooks/registo-por-decidir.md`](../runbooks/registo-por-decidir.md)).
+6. O dono lê a resposta na página e por SMS, e recorre uma vez. Com um documento que se leu mal três vezes, o recurso leva-o a uma pessoa.
+
+Aprovado o K1 e a categoria, falta o aceite dos contratos (KAM-444); só depois sai o `tenant.approved`, e a loja nasce no §5. **Por calibrar:** com
+documentos desenhados por nós, o `tesseract` dá aos números uma confiança à volta dos 0,90 que a regra exige, e por isso conta-se com muitos casos a ir a
+uma pessoa. Com os documentos reais angolanos é NÃO VERIFICADO.
+
 - A validação do NIF por consulta à AGT: mecanismo NÃO VERIFICADO; no Piloto é humana (T&S).
 - O selo mostra-se na loja e, em Clusters, no índice (`../exploracao/06` §1.2: «selo verificado como pré-requisito de crédito»). **Revoga-se** por sanção, mudança de titular ou documento caducado.
-- Os documentos ficam no STO (ADR-014) com URL assinada, acesso restrito a T&S e retenção até ao encerramento + prazo legal (CGT NÃO VERIFICADO; parametrizar).
+- Os documentos ficam no STO (ADR-014) com URL assinada, acesso restrito a T&S e retenção até ao encerramento + prazo legal (CGT NÃO VERIFICADO; parametrizar). Os de um registo recusado ou abandonado apagam-se ao fim de 30 dias (*proposta*, a confirmar por parecer, KAM-104); em produção o prazo e a referência do parecer são obrigatórios. Os do K1 não têm URL assinada: quem os vê passa pelo lote, que os decifra.
 - O Piloto aceita **só segmento A** (NIF obrigatório; `../exploracao/14` §1). KYC mais leve para o segmento B não é desenhado (§12).
 
 ---

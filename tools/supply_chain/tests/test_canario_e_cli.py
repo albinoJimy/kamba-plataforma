@@ -95,7 +95,7 @@ class TestRepositorioReal(unittest.TestCase):
         # politica de privacidade, **so em *staging***.
         # KAM-328: mais cinco, o cosign, o crane e o kubectl da imagem do runner, e o
         # Trivy e o Grype do workflow de release; todas por apurar.
-        self.assertEqual(resumo["imagens"], 28)
+        self.assertEqual(resumo["imagens"], 29)  # KAM-531: a 29.a e a do ClamAV
         self.assertEqual(resumo["cosign"]["verificar"], 1)
         # As quatro novas entram todas `por_apurar`: ninguem verificou se os
         # projectos publicam assinatura, e `n/a` afirmaria que **nao** existe.
@@ -106,7 +106,7 @@ class TestRepositorioReal(unittest.TestCase):
         # razao.
         # **KAM-271: de 12 para 21.** As nove entram `por_apurar` pela mesma razao.
         # **KAM-310: de 21 para 22.** O nginx da politica de privacidade, pela mesma razao.
-        self.assertEqual(resumo["cosign"]["por_apurar"], 27)
+        self.assertEqual(resumo["cosign"]["por_apurar"], 28)
 
         _, resumo = runtime.verificar(ROOT)
         # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de
@@ -196,7 +196,9 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-515: de 83 para 84.** O `gwy-canais` (imagem do `gwy`, a rota que liga
         # um numero), **+1 so em *staging***.
-        self.assertEqual(resumo["servicos"], 84)
+        #
+        # **KAM-531: de 84 para 86.** O `conversor` (imagem do `agr`) e o `antivirus`, **+2 so em *staging***.
+        self.assertEqual(resumo["servicos"], 86)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -253,7 +255,8 @@ class TestRepositorioReal(unittest.TestCase):
         # KAM-333: o 39.o e o `worker-canal-hnd`, com a Graph API (a mensagem da passagem).
         # KAM-404: o 40.o e o `com-reembolsos` (`infra/egress/`), com `destinos: []`.
         # KAM-515: o 41.o e o `gwy-canais` (`infra/egress/`), com a Graph API e o Doppler.
-        self.assertEqual(resumo["servicos"], 41)
+        # KAM-531: o 42.o e o `conversor`, com `destinos: []`, e o 43.o o `antivirus`.
+        self.assertEqual(resumo["servicos"], 43)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a
@@ -308,11 +311,12 @@ class TestRepositorioReal(unittest.TestCase):
         # que declara tambem a Graph API: nenhum FQDN novo.
         # **KAM-522: de 29 para 31.** O `prometheus` declara a nossa entrada publica, que sonda
         # (`entrada.invalid`, o lugar do nome), e o `proxy-saida` abre-a: um FQDN novo, nosso.
-        self.assertEqual(resumo["destinos"], 31)
+        # **KAM-531: de 31 para 32.** O `antivirus` declara o `database.clamav.net`, so em `staging`.
+        self.assertEqual(resumo["destinos"], 32)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12
-        self.assertEqual(resumo["estados"]["excepcao"], 0)
+        self.assertEqual(resumo["estados"]["excepcao"], 1)  # KAM-531: o ClamAV, pelo ADR-L018
 
     def test_redis_e_valkey_estao_pendentes_e_nao_aprovados(self) -> None:
         """«A lista de licencas marca-o como pendente de decisao e nao como aprovado.»"""

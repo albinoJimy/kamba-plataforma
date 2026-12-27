@@ -81,10 +81,14 @@ class TestPayEmProd(unittest.TestCase):
         self.assertNotIn("pay", self.dados.declarados)
         # KAM-483: o fornecedor de SMS, que em `prod` espera pela ordem do fundador.
         self.assertNotIn("smsapi.sudomakes.com", self.dados.allowlist)
+        self.assertNotIn("database.clamav.net", self.dados.allowlist)
         ficheiros = [*(RAIZ / "infra/egress").glob("*.yaml"), *(RAIZ / "services").glob("*/egress.yaml")]
         com = {f.relative_to(RAIZ).as_posix() for f in ficheiros if re.search(r"(?m)^\s+so_em:", f.read_text(encoding="utf-8"))}
         self.assertEqual(
-            com, {"services/pay/egress.yaml", "services/onboarding-web/egress.yaml", "infra/egress/onboarding-lote.yaml"}
+            com, {
+                "services/pay/egress.yaml", "services/onboarding-web/egress.yaml", "infra/egress/onboarding-lote.yaml",
+                "infra/egress/antivirus.yaml",  # KAM-531: o antivirus so corre em `staging`
+            }
         )
 
 

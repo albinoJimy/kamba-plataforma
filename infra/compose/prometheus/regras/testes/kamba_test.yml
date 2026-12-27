@@ -1148,6 +1148,174 @@ tests:
         alertname: nomes_por_rever_por_medir
         exp_alerts: []
 
+  # KAM-531.
+  - interval: 1m
+    name: "registo_por_decidir_parado: um dia certo nao chega, mais de um dia TEM de disparar"
+    input_series:
+      - series: 'registo_por_decidir_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '86400x20 86401x20 0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: registo_por_decidir_parado
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: registo_por_decidir_parado
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Uma loja nova espera ha mais de um dia que a KAMBA decida o registo dela."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+      - eval_time: 75m
+        alertname: registo_por_decidir_parado
+        exp_alerts: []
+
+  - interval: 1m
+    name: "registo_aviso_por_dar: mais de uma hora, TEM de disparar"
+    input_series:
+      - series: 'registo_aviso_por_dar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '3600x20 3601x20 0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: registo_aviso_por_dar
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: registo_aviso_por_dar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "O dono de uma loja nova espera ha mais de uma hora pelo aviso da resposta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+      - eval_time: 75m
+        alertname: registo_aviso_por_dar
+        exp_alerts: []
+
+  - interval: 1m
+    name: "antivirus_assinaturas_antigas: mais de uma semana, TEM de disparar"
+    input_series:
+      - series: 'antivirus_assinaturas_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '604800x10 604801x80'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: antivirus_assinaturas_antigas
+        exp_alerts: []
+      - eval_time: 72m
+        alertname: antivirus_assinaturas_antigas
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "As assinaturas do antivirus dos documentos tem mais de uma semana."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+  - interval: 1m
+    name: "registos_por_medir: ligado e sem leitura, TEM de disparar"
+    input_series:
+      - series: 'registo_documentos_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x80'
+      - series: 'registo_por_decidir_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x10 _x30 0x30'
+      - series: 'registo_aviso_por_dar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: registos_por_medir
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: registos_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ninguem esta a medir os registos das lojas novas; um parado nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+      - eval_time: 60m
+        alertname: registos_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "registos_por_medir: so os avisos por ler, TEM de disparar"
+    input_series:
+      - series: 'registo_documentos_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x80'
+      - series: 'registo_por_decidir_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: registos_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ninguem esta a medir os registos das lojas novas; um parado nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+  - interval: 1m
+    name: "registos_por_medir: desligado, nao dispara"
+    input_series:
+      - series: 'registo_documentos_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: registos_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "registos_por_medir: sem o processo, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: registos_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ninguem esta a medir os registos das lojas novas; um parado nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+  - interval: 1m
+    name: "antivirus_sem_resposta: ligado e sem idade, TEM de disparar"
+    input_series:
+      - series: 'registo_documentos_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x80'
+      - series: 'antivirus_assinaturas_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '5x10 _x30 5x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: antivirus_sem_resposta
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: antivirus_sem_resposta
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "O antivirus dos documentos nao responde. Nenhum documento entra, e os donos leem que tentem mais tarde."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+      - eval_time: 60m
+        alertname: antivirus_sem_resposta
+        exp_alerts: []
+
+  - interval: 1m
+    name: "antivirus_sem_resposta: desligado, nao dispara"
+    input_series:
+      - series: 'registo_documentos_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: antivirus_sem_resposta
+        exp_alerts: []
+
   - interval: 1m
     name: "confirmacoes_suspensas_por_ler: sem serie, TEM de disparar"
     input_series:

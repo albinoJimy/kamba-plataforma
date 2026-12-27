@@ -289,6 +289,7 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
              "/api/lista/convite", "/api/lista/recusar", "/api/lista/desistir"),
             _GUIA,
         ),
+        "/interno/aviso-do-registo": "API interna, com credencial: so o onboarding-lote a chama, na rede `app` (KAM-531)",
         **dict.fromkeys(("/painel/encerramento", "/painel/encerramento/provas"), _ENCERRAMENTO),
     },
     "pay": {
@@ -301,10 +302,12 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
 SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "agr": "API interna, com credencial, na rede `app`",
     "alertmanager": "consola de operacao: sem rota pela borda (criterio 5 do KAM-076)",
+    "antivirus": "so o onboarding-lote lhe fala, por TCP (KAM-531)",
     "chatwoot-worker": "nao serve HTTP",
     "com": "API interna, com credencial; o callback do facilitador vai ao `pay` (KAM-278)",
     "com-pagamentos": "so a sonda e as metricas (o consumidor de pagamentos do COM, KAM-279)",
     "com-reembolsos": "so a sonda e as metricas (o consumidor de reembolsos do COM, KAM-404)",
+    "conversor": "abre os documentos das lojas novas: so o onboarding-lote o chama, na rede `documentos` (KAM-531)",
     "gwy-canais": "liga o numero de uma loja: API interna, com credencial, na rede `app` (KAM-515)",
     "idx": "API interna, com credencial, na rede `app`",
     "langfuse": "so no perfil `staging-obs`, que nao arranca inteiro (cabecalho do compose)",

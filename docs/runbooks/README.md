@@ -47,7 +47,7 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md), e o KAM-429 o
 [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md), com alertas desde o KAM-465, o KAM-433 o
 [`pagamento-retido.md`](pagamento-retido.md), o KAM-494 o [`base-sem-ligacoes.md`](base-sem-ligacoes.md), e o KAM-499 o
-[`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), [`nome-por-rever.md`](nome-por-rever.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), [`nome-por-rever.md`](nome-por-rever.md), [`registo-por-decidir.md`](registo-por-decidir.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -209,6 +209,11 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `conteudos_por_ler` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; as 12 h e a meia hora são *proposta* |
 | `nomes_por_rever_parados` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `nomes_por_rever_por_medir` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; os 15 min são *proposta* |
+| `registo_por_decidir_parado` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; o dia é *proposta*, e conta horas de relógio |
+| `registo_aviso_por_dar` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; a hora é *proposta* |
+| `antivirus_assinaturas_antigas` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; a semana é *proposta* |
+| `registos_por_medir` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; os 15 min são *proposta* |
+| `antivirus_sem_resposta` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; os 15 min são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -332,3 +337,4 @@ procedimento.
 | 1.22 | Dezembro 2026 | **KAM-499**: as quatro regras da releitura dos conteúdos, com o [`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.23 | Dezembro 2026 | **KAM-503**: as duas regras dos nomes de produtos por rever, com o [`nome-por-rever.md`](nome-por-rever.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.24 | Dezembro 2026 | **KAM-522**: as duas regras da sonda da entrada pública, no [`RB-K01`](RB-K01-meta-em-baixo.md). | Equipa KAMBÁ (redigido por agente) |
+| 1.25 | Dezembro 2026 | **KAM-531**: as cinco regras dos registos das lojas novas e do antivírus, com o [`registo-por-decidir.md`](registo-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

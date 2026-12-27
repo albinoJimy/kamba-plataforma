@@ -84,11 +84,12 @@ export function montarDocumentos(o: {
   const verificacoes = new VerificacoesSql(o.lote);
   const armazem = new ArmazemCifrado(armazenamento, cifra);
   const fila = filaDoKyc(o.revisao, new OnboardingsSql(o.lote), verificacoes);
+  const antivirus = new AntivirusClamd(config.antivirus);
   const kyc = new ServicoKyc({
     verificacoes,
     casos: new CasosDoKycSql(o.lote),
     armazem,
-    antivirus: new AntivirusClamd(config.antivirus),
+    antivirus,
     rasterizador: conversor,
     ocr: new OcrLocal(new MotorTesseract(conversor.tesseract)),
     cifra,
@@ -114,6 +115,7 @@ export function montarDocumentos(o: {
     kyc,
     mortos: new CasosMortosSql(o.lote),
     mandar: avisoPeloWeb({ base: config.web, credencial: o.credencial }),
+    antivirus,
     log: o.log,
   });
   return { documentos, ciclo };

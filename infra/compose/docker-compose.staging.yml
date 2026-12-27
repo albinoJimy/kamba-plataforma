@@ -1485,6 +1485,8 @@ services:
       # KAM-507: a rota interna do lote, como em `prod` (KAM-239). E ele que le o ficheiro do comprovativo; sem
       # isto a pagina do pagamento abre e nao mostra nenhum. O estado do guia do ES passa tambem para a base.
       ONBOARDING_LOTE_INTERNO_URL: http://onboarding-lote-interno:3015
+      # KAM-531: a pagina onde o dono entrega os documentos; a mesma flag do `onboarding-lote`.
+      KAMBA_DOCUMENTOS_DA_LOJA: ligada
       KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
       KAMBA_SECRET_AGR_PAINEL_TOKEN: ${KAMBA_SECRET_AGR_PAINEL_TOKEN:?o cofre entrega a credencial do painel no AGR}
       # KAM-243 (pela forma da decisao do fundador de 2026-11-21, P4 opcao A): o
@@ -1572,6 +1574,20 @@ services:
       LOTE_INTERNO_HOST: onboarding-lote-interno
       ONBOARDING_ORIGEM: ${ONBOARDING_ORIGEM:?o deploy passa a origem publica do onboarding-web, para o convite da lista}
       KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
+      # KAM-531: os documentos das lojas novas. So documentos ficticios neste ambiente. O dono fala com o
+      # `onboarding-web`; quem abre, le e decide e este processo, e e daqui que sai o pedido dos avisos.
+      KAMBA_DOCUMENTOS_DA_LOJA: ligada
+      KAMBA_CONVERSOR_URL: http://conversor:3018
+      # A lista do `*saida` e mais o conversor, que so este processo chama. Aqui, e nao na lista de todos:
+      # muda-la reiniciava a pilha inteira.
+      NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,conversor,.internal
+      KAMBA_ANTIVIRUS: antivirus:3310
+      KAMBA_ONBOARDING_WEB_URL: http://onboarding-web:3003
+      KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA: ${KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA:?o cofre entrega a KEK dos documentos das lojas}
+      KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA_ANTERIOR: ${KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA_ANTERIOR:-}
+      # O NIF lido no documento compara-se com o do registo pelo HMAC, com o pepper do `onboarding-web`.
+      KAMBA_SECRET_PEPPER_ONBOARDING_IDENT: ${KAMBA_SECRET_PEPPER_ONBOARDING_IDENT:?o cofre entrega o pepper dos identificadores do onboarding}
+      KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR: ${KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR:-}
       # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
       # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
@@ -1649,6 +1665,7 @@ services:
           - onboarding-lote-interno
       data: {}
       atendimento: {}
+      documentos: {}
     # KAM-360: a G2 corre a volta dos modos num segundo Node neste contentor. Medido no
     # servidor em 2026-12-16: o lote sozinho ocupa ~80MiB do cgroup (anon 71MiB), e com a volta
     # passou os 128MiB (OOMKilled no Job puxar-29957050). 256m e so de staging.
@@ -1670,6 +1687,69 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  conversor:
+    # KAM-531: abre os PDF e as fotografias que os donos enviam. Na imagem do `agr`, que ja traz o
+    # `tesseract`. **Sem segredos, sem base e sem saida**: so tem a rede `documentos`, onde so o
+    # `onboarding-lote` o chama. Cada ficheiro abre-se num processo proprio, com tecto de memoria e de
+    # tempo, que morre no fim.
+    <<: *endurecido
+    user: "nobody"
+    build:
+      context: ../..
+      dockerfile: services/agr/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["python", "-m", "kamba_agr.conversor"]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3018"
+    networks:
+      - documentos
+    # 768m do processo que abre o ficheiro, um de cada vez, e o resto do servidor.
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import sys, urllib.request;
+          sys.exit(0 if urllib.request.urlopen(
+          'http://127.0.0.1:3018/healthz', timeout=4).status == 200 else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+
+  antivirus:
+    # KAM-531: o ClamAV, num processo a parte e falado por TCP (ADR-L018, a excepcao de licenca do
+    # fundador de 2026-12-27). So recebe ficheiros do `onboarding-lote`, e so sai para as assinaturas.
+    <<: *endurecido
+    image: clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc71474f54297cabb3f89b
+    user: "100:101"
+    command: ["sh", "/etc/kamba/antivirus/arranque.sh"]
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /run:size=8m,mode=1777
+    volumes:
+      - antivirus-data:/var/lib/clamav
+      - ./antivirus:/etc/kamba/antivirus:ro
+    networks:
+      - app
+      - documentos
+    # Medido: 1,03 GiB com as assinaturas de Dezembro de 2026, que crescem.
+    mem_limit: 1536m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "clamdscan", "--config-file=/etc/kamba/antivirus/clamd.conf", "--ping", "1"]
+      interval: 30s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
 
   onboarding-provisionamento:
     # KAM-215: o consumidor `dono`, terceiro processo da imagem do
@@ -2264,11 +2344,17 @@ networks:
     driver: bridge
     internal: true
 
+  # KAM-531: os documentos das lojas novas, do `onboarding-lote` ao conversor e ao antivirus.
+  documentos:
+    driver: bridge
+    internal: true
+
 volumes:
   postgres-data:
   # KAM-225: o registo do servidor, em `jsonlog`.
   postgres-log:
   queue-data:
   seaweedfs-data:
+  antivirus-data:
   prometheus-data:
   alertmanager-data:

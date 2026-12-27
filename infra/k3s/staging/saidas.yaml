@@ -39,6 +39,11 @@ destinos:
     protocolo: https
     razao: De onde a Meta serve as imagens e os PDF dos clientes, só pelo worker-canal-entrada (KAM-384 e KAM-402). As fotografias do catálogo continuam fora, pela linha (i) do ADR-L013.
     ticket: KAM-384
+  - fqdn: database.clamav.net
+    porta: 443
+    protocolo: https
+    razao: As assinaturas do antivírus dos documentos das lojas novas (KAM-531), só pelo antivirus. Só entra; nenhum ficheiro sai.
+    ticket: KAM-531
   - fqdn: entrada.invalid
     porta: 443
     protocolo: https

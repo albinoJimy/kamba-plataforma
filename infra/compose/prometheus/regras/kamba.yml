@@ -594,6 +594,65 @@ groups:
           resumo: Ninguem esta a medir os nomes de produtos por rever; um parado nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
 
+      # ---------------------------------- os documentos das lojas novas (KAM-531)
+      #
+      # So contam os registos que esperam pela KAMBA: o que espera pelo dono nao. Um dia, uma hora e uma semana sao
+      # *proposta*. O dia e de relogio, e um caso de sexta a tarde toca no sabado.
+      - alert: registo_por_decidir_parado
+        expr: 'max(registo_por_decidir_age_seconds) > 86400'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Uma loja nova espera ha mais de um dia que a KAMBA decida o registo dela.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      - alert: registo_aviso_por_dar
+        expr: 'max(registo_aviso_por_dar_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: O dono de uma loja nova espera ha mais de uma hora pelo aviso da resposta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      - alert: antivirus_assinaturas_antigas
+        expr: 'max(antivirus_assinaturas_age_seconds) > 604800'
+        for: 1h
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: As assinaturas do antivirus dos documentos tem mais de uma semana.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      # Com a entrega ligada, a serie sai quando a leitura falha. Desligada, a `registo_documentos_ligado` diz 0 e nada
+      # toca; com o `onboarding-lote` em baixo nem essa ha.
+      - alert: registos_por_medir
+        expr: 'absent(registo_documentos_ligado) or (max(registo_documentos_ligado) == 1 unless on() (max(registo_por_decidir_age_seconds) and on() max(registo_aviso_por_dar_age_seconds)))'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir os registos das lojas novas; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      - alert: antivirus_sem_resposta
+        expr: 'max(registo_documentos_ligado) == 1 unless on() max(antivirus_assinaturas_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: O antivirus dos documentos nao responde. Nenhum documento entra, e os donos leem que tentem mais tarde.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
       # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o
