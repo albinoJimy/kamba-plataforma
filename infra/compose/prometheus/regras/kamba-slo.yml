@@ -111,8 +111,19 @@ groups:
       # em pe. Uma replica morta de duas ja e perda de capacidade, e o
       # `alvo_em_baixo` do `kamba.yml` ja a trata como P1 — o SLI nao podia ser
       # mais tolerante do que o alerta.
+      #
+      # **So conta uma leitura com menos de 60 s** (KAM-512), como no `alvo_em_baixo`
+      # do `kamba.yml`. Um Prometheus que para corta a leitura a meio e grava um 0;
+      # se o Pod foi trocado entretanto, ninguem marca o fim da serie, e o 0 valia
+      # mais 5 min. Em `staging`, a 2026-12-26, foram 4 min 30 s de venda «em baixo»
+      # com os Pods todos a responder, e o burn rapido disparou.
+      #
+      # **Vale para o 1 e para o 0**: um 1 velho escondia, pelos mesmos 5 min, um
+      # servico que ficou sem Pods. Os 60 s sao dois intervalos de raspagem, e sobem
+      # com ele. Custo: depois de um reinicio do Prometheus, ate cada alvo ter a
+      # primeira leitura o caminho conta como mau: cerca de um minuto, medido.
       - record: slo_caminho_de_venda_bom
-        expr: 'min(up{job=~"gwy|agr|entrada|agr_shim"}) * on() (count(count by (job) (up{job=~"gwy|agr|entrada|agr_shim"})) == bool 4) or vector(0)'
+        expr: 'min(up{job=~"gwy|agr|entrada|agr_shim"} and time() - timestamp(up{job=~"gwy|agr|entrada|agr_shim"}) < 60) * on() (count(count by (job) (up{job=~"gwy|agr|entrada|agr_shim"} and time() - timestamp(up{job=~"gwy|agr|entrada|agr_shim"}) < 60)) == bool 4) or vector(0)'
 
       # Houve mensagens afectadas **observadas** na ultima meia hora?
       #
