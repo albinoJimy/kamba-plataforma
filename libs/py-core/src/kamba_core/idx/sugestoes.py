@@ -7,6 +7,7 @@ o cliente le vem depois, da leitura viva da tool `get_price_stock`; daqui so sai
 
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import Any, Final
@@ -22,8 +23,8 @@ from .pesquisa import SQL_TECTO, _linha
 #: Quantos produtos se sugerem (letra do ticket).
 MAXIMO_DE_SUGESTOES: Final = 3
 
-#: Quantas pessoas diferentes tem de ter comprado os dois. Com menos, o par dizia o que uma pessoa comprou,
-#: e nao o que costuma ir junto. *Proposta*.
+#: Quantas pessoas diferentes tem de ter comprado os dois, ou um artigo, para isso pesar no que se mostra.
+#: Com menos, a sugestao dizia o que uma pessoa comprou, e nao o que costuma ir junto. *Proposta*.
 MINIMO_DE_PESSOAS: Final = 3
 
 #: Que compras contam: as mais recentes, e so destes dias. *Proposta*.
@@ -32,25 +33,38 @@ MAXIMO_DE_COMPRAS: Final = 1_000
 
 #: Os parametros sao o `sku` que se juntou e os do carrinho. Uma combinacao (KAM-389) conta pelo produto dela,
 #: no carrinho, nas compras e no que se sugere. Um `sob_consulta` nao vai a carrinho, e nao se sugere. As
-#: compras do dono e as de ensaio nao sao de clientes, como nos indicadores (KAM-412).
+#: compras do dono, o de agora e os de antes, e as de ensaio nao sao de clientes, e duas fichas fundidas sao uma
+#: pessoa: as regras dos indicadores (`SQL_PESSOAS` e `SQL_CALCULAR`, KAM-412).
 SQL_SUGESTOES: Final = f"""
-  WITH a AS (
+  WITH RECURSIVE a AS (
     SELECT coalesce(o.variante_de, o.sku) AS ref, o.preco_minor, d.categoria_canon AS categoria
       FROM platform.offer_terms o
       LEFT JOIN idx.search_doc d ON d.tenant_id = o.tenant_id AND d.product_ref = coalesce(o.variante_de, o.sku)
      WHERE o.tenant_id = {_DO_TENANT} AND o.sku = %s
+  ), cadeia(de, para, passos) AS (
+    SELECT contact_id, merged_into, 1 FROM platform.contacts
+     WHERE tenant_id = {_DO_TENANT} AND merged_into IS NOT NULL
+    UNION ALL
+    SELECT k.de, c.merged_into, k.passos + 1
+      FROM cadeia k JOIN platform.contacts c ON c.tenant_id = {_DO_TENANT} AND c.contact_id = k.para
+     WHERE c.merged_into IS NOT NULL AND k.passos < 16
+  ), fundidos AS MATERIALIZED (
+    SELECT DISTINCT ON (de) de, para FROM cadeia ORDER BY de, passos DESC
   ), da_casa AS MATERIALIZED (
-    SELECT owner_contact_id AS contact_id FROM platform.tenants
-     WHERE id = {_DO_TENANT} AND owner_contact_id IS NOT NULL
-    UNION SELECT contact_id FROM platform.conversations WHERE tenant_id = {_DO_TENANT} AND is_test
+    SELECT coalesce(f.para, x.contact_id) AS contact_id
+      FROM (SELECT owner_contact_id AS contact_id FROM platform.tenants
+             WHERE id = {_DO_TENANT} AND owner_contact_id IS NOT NULL
+            UNION SELECT contact_id FROM platform.contacts
+             WHERE tenant_id = {_DO_TENANT} AND papel_mudou_at IS NOT NULL
+            UNION SELECT contact_id FROM platform.conversations WHERE tenant_id = {_DO_TENANT} AND is_test) x
+      LEFT JOIN fundidos f ON f.de = x.contact_id
   ), compras AS MATERIALIZED (
-    SELECT o.id, coalesce(k.merged_into, o.contact_id) AS contact_id, o.lines_snapshot
-      FROM platform.orders_mirror o
-      JOIN platform.contacts k ON k.tenant_id = o.tenant_id AND k.contact_id = o.contact_id
+    SELECT o.id, coalesce(f.para, o.contact_id) AS contact_id, o.lines_snapshot
+      FROM platform.orders_mirror o LEFT JOIN fundidos f ON f.de = o.contact_id
      WHERE o.tenant_id = {_DO_TENANT} AND o.deleted_at IS NULL
        AND o.paga_at > now() - make_interval(days => {DIAS_DAS_COMPRAS})
-       AND o.estado NOT IN ('cancelada', 'reembolsada')
-       AND NOT EXISTS (SELECT FROM da_casa c WHERE c.contact_id IN (o.contact_id, k.merged_into))
+       AND o.estado NOT IN ('cancelada', 'reembolso_pendente', 'em_disputa', 'reembolsada')
+       AND NOT EXISTS (SELECT FROM da_casa c WHERE c.contact_id = coalesce(f.para, o.contact_id))
      ORDER BY o.criado_at DESC
      LIMIT {MAXIMO_DE_COMPRAS}
   ), linhas AS MATERIALIZED (
@@ -59,7 +73,8 @@ SQL_SUGESTOES: Final = f"""
      CROSS JOIN LATERAL jsonb_array_elements(c.lines_snapshot) AS l(linha)
       LEFT JOIN platform.offer_terms o ON o.tenant_id = {_DO_TENANT} AND o.sku = l.linha ->> 'sku'
   ), vendidos AS (
-    SELECT ref, count(DISTINCT contact_id) AS pessoas FROM linhas GROUP BY ref
+    SELECT ref, count(DISTINCT contact_id) AS pessoas
+      FROM linhas GROUP BY ref HAVING count(DISTINCT contact_id) >= {MINIMO_DE_PESSOAS}
   ), juntos AS (
     SELECT l.ref, count(DISTINCT l.contact_id) AS pessoas
       FROM linhas l
@@ -106,11 +121,15 @@ def sugestoes(conexao: Any, tenant: object, skus: Sequence[str], *, tecto_ms: in
     """
     if not skus:
         return ()
+    inicio = time.monotonic()
     with tx(conexao, tenant) as cursor:
         cursor.execute(SQL_TECTO, (str(max(1, int(tecto_ms))),))
         [sugerir] = ler_definicoes(_DoCursor(cursor), tenant, (CARRINHO_SUGERIR,))
         if not sugerir.valor:
             return ()
+        # O tecto e das duas leituras juntas, e nao de cada uma.
+        gastos = int((time.monotonic() - inicio) * 1_000)
+        cursor.execute(SQL_TECTO, (str(max(1, int(tecto_ms) - gastos)),))
         cursor.execute(SQL_SUGESTOES, (skus[0], list(skus)))
         return tuple(_linha(linha) for linha in cursor.fetchall())
 

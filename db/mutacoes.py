@@ -288,6 +288,7 @@ INDICE = "db/indice.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
 IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
 IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
+IDX_SUGESTOES = "libs/py-core/src/kamba_core/idx/sugestoes.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
@@ -479,6 +480,8 @@ RETIRADA = "packages/core-ts/src/screening/retirada.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
 APOIO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
+SUGESTOES_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/sugestoes.py"
+RECUSA_DA_SUGESTAO = "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_sugestao.py"
 AJUDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ajuda.py"
 VARIANTES_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/variantes.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
@@ -9181,6 +9184,25 @@ MUTACOES = [
      "     AND v.publicado\n     AND {_ACTIVA}\n   GROUP BY", PRODUTOS),
     ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
      "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
+    # KAM-413, em `tests_produtos/test_sugestoes.py`: o que se sugere vende-se, e nao diz o que uma pessoa comprou.
+    ("sugestoes: sugere um esgotado", IDX_SUGESTOES,
+     "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.publicado AND", PRODUTOS),
+    ("sugestoes: sugere um despublicado", IDX_SUGESTOES,
+     "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.stock_nivel <> 'esgotado' AND", PRODUTOS),
+    ("sugestoes: uma so pessoa ja faz um par", IDX_SUGESTOES,
+     "GROUP BY l.ref HAVING count(DISTINCT l.contact_id) >= {MINIMO_DE_PESSOAS}", "GROUP BY l.ref", PRODUTOS),
+    ("sugestoes: uma so compra muda a ordem da categoria", IDX_SUGESTOES,
+     "GROUP BY ref HAVING count(DISTINCT contact_id) >= {MINIMO_DE_PESSOAS}", "GROUP BY ref", PRODUTOS),
+    ("sugestoes: as compras do dono contam", IDX_SUGESTOES,
+     "       AND NOT EXISTS (SELECT FROM da_casa c WHERE c.contact_id = coalesce(f.para, o.contact_id))\n", "", PRODUTOS),
+    ("sugestoes: uma cadeia de fusoes sao varias pessoas", IDX_SUGESTOES,
+     "WHERE c.merged_into IS NOT NULL AND k.passos < 16", "WHERE false", PRODUTOS),
+    ("sugestoes: uma compra com o dinheiro por devolver conta", IDX_SUGESTOES,
+     "'cancelada', 'reembolso_pendente', 'em_disputa', 'reembolsada'", "'cancelada', 'reembolsada'", PRODUTOS),
+    ("sugestoes: a loja que as desligou continua a sugerir", IDX_SUGESTOES,
+     "        if not sugerir.valor:\n", "        if False:\n", PRODUTOS),
+    ("sugestoes: sugere o que ja esta no carrinho", IDX_SUGESTOES,
+     "AND o.sku = ANY(%s::text[]))", "AND o.sku = ANY(%s::text[]) AND false)", PRODUTOS),
     # KAM-385, em `tests_produtos/test_ajuda.py`: `test_um_artigo_pausado_nao_se_encontra_pelo_codigo`,
     # `test_a_igual_ganha_a_que_so_difere_nos_hifenes` e `test_o_codigo_de_doze_e_o_de_treze_com_o_zero_sao_o_mesmo`.
     ("codigo: mostra um artigo pausado", IDX_AJUDA,
@@ -11806,6 +11828,30 @@ export const MOVER_MORADAS =""",
     # KAM-387: `test_ajuda_na_pesquisa`, por esta ordem: `test_a_que_esgotou_entretanto_nao_se_oferece`,
     # `test_pedir_mais_do_que_ha_nao_e_estar_esgotado`, `test_havendo_um_com_stock_a_lista_e_a_de_sempre`,
     # `test_uma_pergunta_por_fazer_ou_uma_falha_nossa_nao_e_um_nao_ha` e `test_a_guarda_nao_a_da_como_fora_de_ambito`.
+    # (As `sugestoes:` a seguir sao do KAM-413, em `test_sugestoes`.)
+    ("sugestoes: mais do que uma por carrinho", SUGESTOES_NO_AGR,
+     '        or carrinho.get("sugestao")\n', "", AGR_UNIT),
+    ("sugestoes: uma alteracao ou uma recusa levam sugestao", SUGESTOES_NO_AGR,
+     "    return falado if falado in novos else None\n", "    return falado or None\n", AGR_UNIT),
+    ("sugestoes: o cancelar com todas as letras deixa de cancelar", RECUSA_DA_SUGESTAO,
+     "    if any(quer_cancelar(t) or largou_o_carrinho(t) for t in textos):\n", "    if False:\n", AGR_UNIT),
+    ("sugestoes: a lista de um carrinho largado ainda responde", RECUSA_DA_SUGESTAO,
+     '    if vivo is None or not marca.get("skus"):\n        return None\n    if aberta is not None:\n',
+     "    if aberta is not None:\n", AGR_UNIT),
+    ("sugestoes: a recusa do que esta no carrinho nao o tira", RECUSA_DA_SUGESTAO,
+     "    return na_sugestao >= no_carrinho if no_carrinho or na_sugestao else", "    return True if no_carrinho or na_sugestao else",
+     AGR_UNIT),
+    ("sugestoes: a recusa leva a outra mensagem com ela", RECUSA_DA_SUGESTAO,
+     "                resta = True\n", "                pass\n", AGR_UNIT),
+    ("sugestoes: varios de uma vez mudam a quantidade do que la esta", RECUSA_DA_SUGESTAO,
+     "    if all(_VARIOS.match(d) for d in ditos):\n", "    if False:\n", AGR_UNIT),
+    ("sugestoes: com um sugerido aberto o «nao quero» larga o carrinho", RECUSA_DA_SUGESTAO,
+     "    mostrado = None if na_lista else _sugerido_a_vista(deps, estado)\n", "    mostrado = None\n", AGR_UNIT),
+    ("sugestoes: o nome de um sugerido le-se como um bairro", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     "        if logo_a_seguir and await _responde_a_sugestao(deps, estado):\n", "        if False:\n", AGR_UNIT),
+    ("sugestoes: a lista repetida leva o preco de antes", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '            "intent": "produto" if artigos else "outro",\n', '            "intent": "produto" if artigos and not seguir else "outro",\n',
+     AGR_UNIT),
     ("ajuda: oferece o que esgotou entretanto", AJUDA_NO_AGR,
      "        if sku not in sem_stock and _mostra_se(oferta) and (", "        if _mostra_se(oferta) and (", AGR_UNIT),
     ("ajuda: pedir de mais passa por esgotado", AJUDA_NO_AGR,
@@ -13670,6 +13716,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_encomenda_incerta",
     # KAM-389: idem, para as mutacoes `variantes:` do AGR.
     "test_variantes_na_conversa",
+    # KAM-413: idem, para as mutacoes `sugestoes:` do AGR.
+    "test_sugestoes",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:

@@ -589,6 +589,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         None,
     ),
     ("com", "COM_PAINEL_DO_DIA"): ("bandeira do KAM-410: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "KAMBA_SUGESTOES"): ("interruptor do KAM-413: so «ligada» o liga, e `prod` nao o liga", None),
     ("onboarding-web", "COM_PAINEL_DO_DIA"): ("bandeira do KAM-410: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "KAMBA_CONFIRMAR_NO_PAINEL"): (
         "interruptor do KAM-410: so «ligada» o liga, e `prod` nao o liga",

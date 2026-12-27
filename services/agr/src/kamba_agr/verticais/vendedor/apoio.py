@@ -478,7 +478,40 @@ def _mensagens_deste_turno(estado: Mapping[str, Any]) -> list[str]:
             textos.append(conteudo)
     if not textos and estado.get("input_kind") == "location":
         return []  # KAM-395: uma localizacao nao tem texto, e a frase de ontem nao fala por ela
-    return textos or [_texto_do_cliente(estado)]
+    textos = textos or [_texto_do_cliente(estado)]
+    recusas = (estado.get("escolha_do_turno") or {}).get("recusas")
+    return _sem_as_recusas(textos, recusas) if recusas else textos
+
+
+#: Onde acaba uma parte do que o cliente diz: a pontuacao, ou um «quero» ou um «mas» sem ela.
+_FIM_DA_CLAUSULA: Final = re.compile(
+    r"[,;.!]+(?=\s|$)|\n+|\s+(?=mas\b)|(?<!não)(?<!nao)\s+(?=(?:quero|queria|prefiro|quanto|confirm\w+)\b)", re.IGNORECASE
+)
+
+
+def clausulas(texto: str) -> list[tuple[int, int]]:
+    """`(principio, fim)` de cada parte do texto, por ordem: «não quero, quanto custa a entrega?» tem duas."""
+    fins = [*((m.start(), m.end()) for m in _FIM_DA_CLAUSULA.finditer(texto)), (len(texto), len(texto))]
+    partes, de = [], 0
+    for ate, seguinte in fins:
+        if texto[de:ate].strip():
+            partes.append((de, ate))
+        de = seguinte
+    return partes
+
+
+def _sem_as_recusas(textos: list[str], recusas: Sequence[Sequence[int]]) -> list[str]:
+    """As mensagens sem o que nelas so recusava a sugestao (KAM-413); a que so recusava sai inteira."""
+    ditas = {tuple(r) for r in recusas}
+    restam: list[str] = []
+    for i, texto in enumerate(textos):
+        partes = clausulas(texto)
+        ficam = [p for j, p in enumerate(partes) if (i, j) not in ditas]
+        if len(ficam) == len(partes):
+            restam.append(texto)
+        elif ficam:
+            restam.append(", ".join(texto[de:ate].strip() for de, ate in ficam))
+    return restam
 
 
 def _ultima_resposta(estado: Mapping[str, Any]) -> str:

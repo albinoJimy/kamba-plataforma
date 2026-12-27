@@ -1449,14 +1449,18 @@ loja numa lista, com o preço, e «Não, obrigado» no fim. É o `vendedor/suges
 - **A lista toma o lugar do «Confirmar» nessa resposta**, porque uma mensagem da Meta leva uma só acção. O total e as linhas saem na
   mesma. «Não, obrigado» traz o carrinho com o que falta: a modalidade, o ponto ou o «Confirmar».
 - **Tocar num produto** abre-o, com «Ver o carrinho» no lugar de «Outro produto». O carrinho não muda até se escolher uma quantidade.
-- **O que se escreve a seguir:** «não», «não quero» ou «nenhum» seguem com o carrinho, e não o largam. «Cancelar», «já não quero» e
-  «não quero mais» continuam a largá-lo. «Sim» abre a única sugestão, e com várias pergunta qual. Um número é a quantidade do artigo
-  que entrou.
+- **Uma recusa escrita fala da sugestão, e nunca do carrinho** (`leitura_da_sugestao.py`). «Não quero», «não quero o cinto», «só isso»
+  e «deixa estar» seguem com o que lá está, também com um produto sugerido aberto. Só «cancela», «já não quero» e «esvazia o carrinho»
+  o largam, e «não quero a camisa» tira a camisa.
+- **O que vem ao lado da recusa**, na mesma mensagem ou no mesmo lote, segue o caminho de sempre: um colega, um pagamento, uma
+  pergunta, outra compra. Os nós lêem as mensagens sem as cláusulas recusadas, e no estado ficam só os índices delas.
+- **«Sim»** abre a única sugestão, e com várias pergunta qual, como «quero os três»; a lista repetida leva o preço de agora. Um número
+  é a quantidade do artigo que entrou. Uma morada escrita aqui lê-se como nas perguntas da entrega, e não chega ao modelo.
 - **Não sai** numa resposta com outro aviso ou pergunta, num carrinho guardado que volta, num pedido refeito, nem com a loja a dizer
   que não (`carrinho.sugerir`). Fora do modo do bot o AGR não corre.
 - **Uma leitura que falha ou demora** deixa a resposta de sempre, e a sugestão fica para o artigo seguinte.
 
-**Limites:** a mesma categoria pode dar um substituto, e não um complemento; e as compras conjuntas só contam a partir de três pessoas.
+**Limites:** a mesma categoria pode dar um substituto, e não um complemento; e as compras só pesam a partir de três pessoas.
 
 **A encomenda que ficou sem resposta (KAM-440, atrás de `KAMBA_ENCOMENDA_INCERTA`, desligada).** O COM não respondeu ao «Confirmar», e a
 encomenda pode existir. O cliente fica a saber como ficou sem escrever nada, e nunca há duas.
