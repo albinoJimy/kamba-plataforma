@@ -79,4 +79,3 @@ do_no:
   # KAM-507: o lote pede-a com a rota interna, para a ligação do convite.
   ONBOARDING_ORIGEM: entrada
   KAMBA_STORAGE_DESTINO_COUNTRY: pais
-  KAMBA_COMMIT_SHA: commit

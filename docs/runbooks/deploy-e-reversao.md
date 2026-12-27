@@ -114,6 +114,10 @@ migrações são *expand*, e o que a reversão prova é que a versão anterior c
 esquema novo. Repõe o `ConfigMap` das rotas da entrada (KAM-490), mas não os dos moldes, que a release pode ter mudado: um molde
 novo que a versão anterior não saiba ler aparece como reposição que não fica pronta.
 
+**O `segredos` completo só se corre com a release dele já `implantado`** (KAM-446). Ele reescreve o Secret só com as chaves que a árvore de quem o corre conhece; uma chave que a
+versão anterior ainda monte desaparece, e um Pod dela não arranca, nem na reversão. Para voltar a uma versão que pedia uma chave a mais (o `KAMBA_COMMIT_SHA`, antes do KAM-446),
+corre-se primeiro o `segredos` dessa árvore. Com `--so` nada desaparece.
+
 **Medido no nó, a 2026-12-06.** O deploy da `main` (`ddde0ed2`): `implantado`, 28
 serviços prontos, 4 *jobs* agendados, a sonda de fora a 200, em 6 min 22 s (quase todo
 nos passos da base). Uma release deliberadamente inválida — o `gwy` com a imagem do
@@ -499,3 +503,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.6 | Dezembro 2026 | O KAM-490 no §3.1: a entrada pública troca-se sem parar, e a reversão repõe-lhe o ficheiro das rotas | Equipa KAMBÁ |
 | 1.7 | Dezembro 2026 | O KAM-521 no §3.1: o painel e o registo trocam-se sem parar | Equipa KAMBÁ |
 | 1.8 | Dezembro 2026 | O KAM-522 no §6.4: a conta que instala passa a ler o nome público | Equipa KAMBÁ |
+| 1.9 | Dezembro 2026 | O KAM-446 no §3.1: quando se corre o `segredos` completo, e o que fazer antes de voltar a uma versão que pedia uma chave a mais | Equipa KAMBÁ |

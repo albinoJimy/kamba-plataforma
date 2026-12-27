@@ -97,7 +97,7 @@ class Guiao(unittest.TestCase):
 
     def correr(self, ambiente: str = "staging", so: tuple[str, ...] = (), **ambiente_do_no: str) -> subprocess.CompletedProcess[str]:
         texto = valores.guiao(
-            CLASSIFICACAO, ambiente, {"pais": "XX", "commit": "abc"}, [sys.executable, str(self.pasta / "kubectl.py")], so
+            CLASSIFICACAO, ambiente, {"pais": "XX"}, [sys.executable, str(self.pasta / "kubectl.py")], so
         )
         processo = {**os.environ, "KAMBA_ESTADO": str(self.estado), **ambiente_do_no}
         return subprocess.run([sys.executable, "-"], input=texto, capture_output=True, text=True, env=processo)
@@ -369,7 +369,7 @@ class TestSo(Guiao):
         for nome in (CANAL, "KAMBA_SECRET_KEK_CONTACTO_DONO", "NAO_EXISTE"):
             with self.subTest(nome=nome), self.assertRaises(aplicar.Recusado):
                 self.correr(so=(nome,))
-        opcoes = argparse.Namespace(ambiente="staging", pais="XX", commit="abc", so=" ,")
+        opcoes = argparse.Namespace(ambiente="staging", pais="XX", so=" ,")
         with self.assertRaises(aplicar.Recusado):
             valores.comando(RAIZ, opcoes, SERVICOS, transporte=["false"])
 
@@ -407,19 +407,20 @@ class TestConfiguracaoDoCifrado(unittest.TestCase):
 class TestMoldes(unittest.TestCase):
     """O molde carregado por um `sh` verdadeiro, como o lancador de `prod` o carrega."""
 
-    def carregar(self, servico: str, sem: str = "") -> subprocess.CompletedProcess[str]:
+    def carregar(self, servico: str, sem: str = "", **da_imagem: str) -> subprocess.CompletedProcess[str]:
         texto, chaves = valores.molde(SERVICOS[servico], CLASSIFICACAO)
         pasta = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, pasta)
         dentro = pasta / "valores"
         dentro.mkdir()
-        for nome in chaves:
+        # Os da imagem ficam tambem num Secret antigo, com outro valor: nunca ganham.
+        for nome in (*chaves, *da_imagem):
             (dentro / nome).write_text("" if nome == sem else f"v-{nome}", encoding="utf-8")
         molde = pasta / "segredos.env"
         molde.write_text(texto.replace(valores.PASTA, dentro.as_posix()), encoding="utf-8", newline="\n")
         return subprocess.run(
             ["sh", "-c", f'set -eu; set -a; . "{molde.as_posix()}"; set +a; env'],
-            capture_output=True, text=True, env={"PATH": os.environ.get("PATH", "")},
+            capture_output=True, text=True, env={"PATH": os.environ.get("PATH", ""), **da_imagem},
         )
 
     def test_o_gwy_recebe_o_que_o_compose_lhe_da(self):
@@ -431,6 +432,27 @@ class TestMoldes(unittest.TestCase):
         self.assertEqual(ambiente["KAMBA_SECRET_META_APP_SECRET_ANTERIOR"], "")
         # A senha da fila so entra no URL: nao fica no ambiente do processo.
         self.assertNotIn("KAMBA_SECRET_QUEUE_PASSWORD", ambiente)
+
+    def test_o_commit_que_o_processo_declara_e_o_da_imagem(self):
+        """KAM-446: nem uma chave antiga no Secret, nem o compose, se sobrepoem ao que a imagem traz."""
+        for nome, servico in SERVICOS.items():
+            if servico.com_lancador:
+                for commit in ("commit-da-imagem", "unknown"):
+                    with self.subTest(nome, commit=commit):
+                        r = self.carregar(nome, KAMBA_COMMIT_SHA=commit)
+                        self.assertEqual(r.returncode, 0, r.stderr)
+                        self.assertIn(f"KAMBA_COMMIT_SHA={commit}", r.stdout.splitlines())
+
+    def test_a_imagem_traz_o_commit_e_nenhum_manifesto_o_da(self):
+        for nome, servico in SERVICOS.items():
+            # Os de terceiros nao o recebem do compose.
+            if "KAMBA_COMMIT_SHA" in servico.do_deploy:
+                with self.subTest(nome):
+                    imagem = (RAIZ / str(servico.dockerfile)).read_text(encoding="utf-8")
+                    self.assertRegex(imagem, r"(?m)^(?:ENV)?\s+KAMBA_COMMIT_SHA=\$\{KAMBA_COMMIT_SHA\}")
+        for ficheiro in sorted((RAIZ / "infra" / "k3s").rglob("*.yaml")):
+            with self.subTest(str(ficheiro)):
+                self.assertNotIn("KAMBA_COMMIT_SHA", ficheiro.read_text(encoding="utf-8"))
 
     def test_a_cadeia_de_ligacao_monta_se_da_senha_do_papel(self):
         r = self.carregar("com")
@@ -504,7 +526,7 @@ class TestClassificacao(unittest.TestCase):
             tipos.setdefault(tipo, set()).add(nome)
         self.assertEqual(
             tipos["do_no"],
-            {"CHATWOOT_FRONTEND_URL", "KAMBA_STORAGE_ENDPOINT_PUBLICO", "KAMBA_STORAGE_DESTINO_COUNTRY", "KAMBA_COMMIT_SHA", "ONBOARDING_ORIGEM"},
+            {"CHATWOOT_FRONTEND_URL", "KAMBA_STORAGE_ENDPOINT_PUBLICO", "KAMBA_STORAGE_DESTINO_COUNTRY", "ONBOARDING_ORIGEM"},
         )
         self.assertIn("KAMBA_SECRET_" + "DB_MIGRATOR_PASSWORD", tipos["gerado"])
         configuracao = valores.Configuracao(RAIZ)

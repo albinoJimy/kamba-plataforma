@@ -11,7 +11,7 @@ items:
       labels:
         app.kubernetes.io/name: "gwy"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-prod-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_META_APP_SECRET < /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET || :\nIFS= read -r KAMBA_SECRET_META_APP_SECRET_ANTERIOR < /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET_ANTERIOR || :\nIFS= read -r KAMBA_SECRET_META_VERIFY_TOKEN < /run/kamba/valores/KAMBA_SECRET_META_VERIFY_TOKEN || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_META_APP_SECRET=\"${KAMBA_SECRET_META_APP_SECRET:?}\"\nKAMBA_SECRET_META_APP_SECRET_ANTERIOR=\"${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}\"\nKAMBA_SECRET_META_VERIFY_TOKEN=\"${KAMBA_SECRET_META_VERIFY_TOKEN:?}\"\nunset KAMBA_SECRET_QUEUE_PASSWORD\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-prod-valores`.\nIFS= read -r KAMBA_SECRET_META_APP_SECRET < /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET || :\nIFS= read -r KAMBA_SECRET_META_APP_SECRET_ANTERIOR < /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET_ANTERIOR || :\nIFS= read -r KAMBA_SECRET_META_VERIFY_TOKEN < /run/kamba/valores/KAMBA_SECRET_META_VERIFY_TOKEN || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_META_APP_SECRET=\"${KAMBA_SECRET_META_APP_SECRET:?}\"\nKAMBA_SECRET_META_APP_SECRET_ANTERIOR=\"${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}\"\nKAMBA_SECRET_META_VERIFY_TOKEN=\"${KAMBA_SECRET_META_VERIFY_TOKEN:?}\"\nunset KAMBA_SECRET_QUEUE_PASSWORD\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -136,8 +136,6 @@ items:
                       name: "gwy-segredos"
                   - secret:
                       items:
-                        - key: "KAMBA_COMMIT_SHA"
-                          path: "valores/KAMBA_COMMIT_SHA"
                         - key: "KAMBA_SECRET_META_APP_SECRET"
                           path: "valores/KAMBA_SECRET_META_APP_SECRET"
                         - key: "KAMBA_SECRET_META_APP_SECRET_ANTERIOR"

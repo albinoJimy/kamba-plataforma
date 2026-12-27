@@ -43,8 +43,7 @@ const r = await fetch(process.env.ONBOARDING_COM_INTERNO_URL.replace(/\\/+$/, ''
 process.stdout.write(JSON.stringify({ http: r.status, corpo: await r.json() }));
 """
 
-# So a flag. O commit nao se le daqui: o lancador sobrepoe ao da imagem o `KAMBA_COMMIT_SHA` do Secret, escrito no
-# ultimo `segredos` e nao em cada instalacao. A release le-se na imagem do Pod.
+# So a flag. A release le-se na imagem do Pod.
 NODE_FLAG = "process.stdout.write(JSON.stringify({ flag: process.env.KAMBA_DEFINICOES_DA_LOJA || null }));"
 
 
