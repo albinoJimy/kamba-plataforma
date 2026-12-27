@@ -64,6 +64,9 @@ class TestDocumentosDaLoja(ComServico):
             "KAMBA_SECRET_KEK_TELEFONE_DO_CASO": _kek("doc-tel"),
             "KAMBA_SECRET_KEK_DADOS_DO_CASO": _kek("doc-dados"),
             "ONBOARDING_LOTE_INTERNO_URL": f"http://127.0.0.1:{p_interna}",
+            # O painel do dono, para a troca de numero (KAM-545). Nenhum caso daqui fala com o `com`: a porta esta fechada.
+            "ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{porta_livre()}",
+            "KAMBA_SECRET_COM_INTERNAL_TOKEN": secrets.token_urlsafe(32), **node.chaves_de_identidade(),
             # Cada dono do ensaio vem da sua rede: o limite de registos por rede e o verdadeiro.
             "ONBOARDING_PROXIES_DE_CONFIANCA": "1",
             "PORT": str(cls.p_web),
@@ -772,3 +775,103 @@ class TestDocumentosDaLoja(ComServico):
         self.assertEqual(len(series), 4, series)
         for serie in series:
             self.assertRegex(texto, rf"(?m)^{serie} [0-9.e+-]+$")
+
+    # ------------------------------------------------------------------ depois de trocar de numero (KAM-545)
+
+    @staticmethod
+    def do_codigo(referencia: str, guardado: str) -> str:
+        """O codigo de seis digitos com este HMAC: nao ha telefone."""
+        chave, texto = base64.b64decode(PEPPER), f"kamba/onboarding/otp/v1\0{referencia}\0"
+        return next(c for c in (f"{n:06d}" for n in range(10**6))
+                    if hmac.new(chave, (texto + c).encode(), "sha256").hexdigest() == guardado)
+
+    @staticmethod
+    def do_telefone(numero: str) -> str:
+        return hmac.new(base64.b64decode(PEPPER), b"kamba/onboarding/telefone/v1\0" + numero.encode(), "sha256").hexdigest()
+
+    def sem_codigos(self) -> None:
+        cursor = self.cursor()
+        cursor.execute("DELETE FROM platform.onboarding_otp")
+        cursor.execute("DELETE FROM platform.onboarding_contador")
+
+    def para_onde_foi(self) -> list[str]:
+        """Os telefones que receberam um codigo, pelo HMAC: e a contagem de envios do proprio `Otp`."""
+        cursor = self.cursor()
+        cursor.execute("SELECT chave FROM platform.onboarding_contador WHERE chave LIKE 'otp:envios:%'")
+        return sorted(chave.removeprefix("otp:envios:") for (chave,) in cursor.fetchall())
+
+    def entrar_no_painel(self, numero: str) -> tuple[str | None, list[str]]:
+        """O dono escreve o numero em `/painel`, noutro navegador. `(a sessao, quem recebeu o codigo)`."""
+        self.sem_codigos()
+        codigo, lido, _ = self.pedir("POST", "/painel/codigo", {"telefone": numero})
+        self.assertEqual((codigo, list(lido)), (200, ["referencia"]), self.web.diagnostico())
+        # O SMS sai depois da resposta. Quem nao tem loja tambem espera, para se ver que nao sai nada.
+        esperar_por(lambda: self.uma("SELECT count(*) FROM platform.onboarding_otp WHERE usado_at IS NULL") == 1, 3)
+        guardado = self.uma("SELECT onboarding_id::text, codigo_hmac FROM platform.onboarding_otp WHERE usado_at IS NULL")
+        if guardado is None:
+            return None, self.para_onde_foi()
+        codigo, _, cabecalhos = self.pedir("POST", "/painel/verificar", {"referencia": lido["referencia"], "codigo": self.do_codigo(*guardado)})
+        self.assertEqual(codigo, 200, self.web.diagnostico())
+        return cabecalhos["set-cookie"].split(";")[0], self.para_onde_foi()
+
+    def troca(self, sessao: str) -> int:
+        """O que o painel responde a esta sessao: 200 se vale, 401 se acabou."""
+        return self.pedir("GET", "/painel/telefone", dono=sessao)[0]
+
+    def loja_aberta(self) -> tuple[str, str, str, str]:
+        """`(registo, sessao do registo, NIF, numero)` de uma loja aberta."""
+        registo, dono, papel = self.registar()
+        self.cursor().execute("INSERT INTO platform.tenants (id, tipo, nome, estado) SELECT tenant_id, 'pme', 'Loja', 'onboarding' "
+                              "FROM platform.onboarding_case WHERE id = %s", (registo,))
+        self.por_a_fase(registo, "activo")
+        return registo, dono, papel.nif, f"+2449{papel.semente:08d}"
+
+    def pedir_troca(self, sessao: str, novo: str) -> None:
+        self.sem_codigos()
+        # A versao da chave com que o processo procura contactos: em instalacao, poe-na a cerimonia das chaves.
+        self.cursor().execute("INSERT INTO platform.hmac_key_versions (kid, estado) SELECT 'k-entrada', 'actual' "
+                              "WHERE NOT EXISTS (SELECT 1 FROM platform.hmac_key_versions WHERE estado = 'actual')")
+        self.assertEqual(self.pedir("POST", "/painel/telefone", {"telefone": novo}, sessao)[0], 200, self.web.diagnostico())
+        codigo = self.do_codigo(*self.uma("SELECT desafio_chave, desafio_hmac FROM platform.owner_phone_changes "
+                                          "WHERE telefone_hmac = %s AND estado = 'pedida'", self.do_telefone(novo)))
+        r = self.pedir("POST", "/painel/telefone/verificar", {"telefone": novo, "codigo": codigo}, sessao)
+        self.assertEqual((r[0], r[1].get("estado")), (200, "pendente"), self.web.diagnostico())
+
+    def passar_72_horas(self, novo: str) -> None:
+        self.cursor().execute("UPDATE platform.owner_phone_changes SET prazo = now() - interval '1 second' "
+                              "WHERE telefone_hmac = %s AND estado = 'pendente'", (self.do_telefone(novo),))
+
+    def test_depois_da_troca_so_o_numero_novo_entra(self) -> None:
+        """KAM-545: o codigo de entrada segue o dono, e nao o telefone do registo."""
+        registo, do_registo, nif, antigo = self.loja_aberta()
+        novo = f"+2449{secrets.randbelow(10**7) + 5 * 10**7:08d}"
+        quem_pede, _ = self.entrar_no_painel(antigo)
+        outro_aparelho, _ = self.entrar_no_painel(antigo)
+        self.pedir_troca(quem_pede, novo)
+        # Enquanto espera, nada muda: o antigo entra, e o novo nao.
+        self.assertEqual(self.entrar_no_painel(antigo)[1], [self.do_telefone(antigo)])
+        self.assertEqual(self.entrar_no_painel(novo), (None, []))
+        self.assertEqual([self.troca(s) for s in (quem_pede, outro_aparelho)], [200, 200])
+        self.passar_72_horas(novo)
+        self.assertEqual(self.pedir("POST", "/painel/telefone/concluir", {}, quem_pede)[1], {"estado": "feita"}, self.web.diagnostico())
+        # Feita, e ao contrario, pelos tres caminhos.
+        with self.subTest("painel, numero antigo"):
+            self.assertEqual(self.entrar_no_painel(antigo), (None, []))
+        with self.subTest("painel, numero novo"):
+            sessao, foi_para = self.entrar_no_painel(novo)
+            self.assertEqual(foi_para, [self.do_telefone(novo)])
+            self.assertEqual(self.troca(sessao), 200)
+        with self.subTest("voltar, com o NIF"):
+            volta, _ = self.voltar(nif)
+            self.assertEqual((volta, self.para_onde_foi()), (registo, [self.do_telefone(novo)]))
+        with self.subTest("ligar"):
+            self.por_a_fase(registo, "aguarda_es")
+            self.sem_codigos()
+            self.assertEqual(self.pedir("GET", "/painel/ligar", dono=quem_pede)[0], 200)
+            esperar_por(lambda: self.para_onde_foi() != [], 5)
+            self.assertEqual(self.para_onde_foi(), [self.do_telefone(novo)])
+            self.por_a_fase(registo, "activo")
+        with self.subTest("as sessoes de antes"):
+            self.assertEqual([self.troca(s) for s in (quem_pede, outro_aparelho)], [200, 401])
+            self.assertEqual(self.pedir("GET", "/api/documentos", dono=do_registo)[0], 403)
+            self.assertEqual(self.pedir("GET", "/painel/entrar", dono=do_registo)[0], 401)

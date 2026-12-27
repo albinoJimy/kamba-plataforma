@@ -47,7 +47,6 @@ import {
   Registo,
   RegistoRecusado,
   cabecalhoDoCookie,
-  cookieDoCabecalho,
   cunharReferencia,
   lerReferencia,
   ReferenciaInvalidaError,
@@ -271,7 +270,7 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
     // O preço, dito: o tempo **antes** do OTP deixa de ser medido, porque antes
     // dele não há dono provado. É a parte do critério 10 que fica por medir, e
     // está nomeada na secção de verificação do bloco.
-    const id = idDaSessao(c.req.header("cookie"), opcoes.anelDaAssinatura, relogio);
+    const id = await opcoes.registo.casoDaSessao(c.req.header("cookie"));
     if (id === null) return c.json({ erro: "token" }, 403);
     void corpo;
     const batida = await opcoes.actividade.bater(id);
@@ -289,21 +288,6 @@ function idDaReferencia(
 ): string | null {
   try {
     return lerReferencia("ticket", bruto, anel, relogio);
-  } catch (erro) {
-    if (erro instanceof ReferenciaInvalidaError) return null;
-    throw erro;
-  }
-}
-
-function idDaSessao(
-  cabecalho: string | undefined,
-  anel: readonly (Uint8Array | null)[],
-  relogio: () => Date,
-): string | null {
-  const valor = cookieDoCabecalho(cabecalho);
-  if (valor === null) return null;
-  try {
-    return lerReferencia("sessao", valor, anel, relogio);
   } catch (erro) {
     if (erro instanceof ReferenciaInvalidaError) return null;
     throw erro;

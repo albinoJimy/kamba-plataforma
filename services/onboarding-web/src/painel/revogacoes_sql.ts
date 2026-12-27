@@ -12,7 +12,7 @@
 import { linhasDaInscricao, numaLigacaoDaInscricao, type PoolDaInscricao } from "@kamba/core-ts/inscricao";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 
-import { TECTO_DO_PAINEL_S, type Revogacoes, type SessaoDoPainel } from "./sessao.ts";
+import { TECTO_DO_PAINEL_S, pedidoDaTroca, type Revogacoes, type SessaoDoPainel } from "./sessao.ts";
 
 export const SQL_REVOGAR_SESSAO = `
   INSERT INTO platform.painel_revogacao (tenant_id, sid, expira_at)
@@ -25,10 +25,15 @@ export const SQL_REVOGAR_DO_TENANT = `
   ON CONFLICT (tenant_id) WHERE ate IS NOT NULL DO UPDATE
      SET ate = greatest(r.ate, EXCLUDED.ate), expira_at = greatest(r.expira_at, EXCLUDED.expira_at)`;
 
-/** Revogada pela sessão, ou por um corte do tenant que a cobre. O tenant é o do contexto. */
+/**
+ * Revogada pela sessão, por um corte do tenant que a cobre, ou por ser de antes de o dono trocar de número (KAM-545).
+ * A sessão que pediu a troca fica: é a de quem provou o número novo. O tenant é o do contexto.
+ */
 export const SQL_REVOGADA = `
   SELECT EXISTS (SELECT 1 FROM platform.painel_revogacao WHERE tenant_id = $1 AND sid = $2)
-      OR EXISTS (SELECT 1 FROM platform.painel_revogacao WHERE tenant_id = $1 AND ate >= $3) AS revogada`;
+      OR EXISTS (SELECT 1 FROM platform.painel_revogacao WHERE tenant_id = $1 AND ate >= $3)
+      OR EXISTS (SELECT 1 FROM platform.owner_phone_changes
+                  WHERE tenant_id = $1 AND estado = 'feita' AND decidido_at >= to_timestamp($3) AND pedido <> $4) AS revogada`;
 
 export class RevogacoesNaBase implements Revogacoes {
   readonly #pool: PoolDaInscricao;
@@ -53,7 +58,7 @@ export class RevogacoesNaBase implements Revogacoes {
   async revogada(s: SessaoDoPainel): Promise<boolean> {
     return numaLigacaoDaInscricao(this.#pool, (bd) =>
       comTenant(bd, s.tenantId, async (tx) => {
-        const [l] = await linhasDaInscricao(tx, SQL_REVOGADA, [s.tenantId, s.sid, s.emitida]);
+        const [l] = await linhasDaInscricao(tx, SQL_REVOGADA, [s.tenantId, s.sid, s.emitida, pedidoDaTroca(s)]);
         return l?.["revogada"] === true;
       }),
     );
