@@ -183,6 +183,7 @@ export {
 export {
   LigacaoRecusadaError,
   apagarSegredosDoAtendimento,
+  desfazerAtendimento,
   ligarAtendimento,
   retirarSegredos,
   verificarAtendimento,

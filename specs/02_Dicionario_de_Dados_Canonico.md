@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.297 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.300 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6556,7 +6556,7 @@ Quem decidiu deixa de ser um nome escrito e passa a ser a pessoa da chave com qu
 | Descartar um evento de pagamento | `platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)` | — | *proposta*. Só o `kamba_breakglass`: `descartada`, `falta_outra_pessoa`, `ja_fechada` ou `desconhecida`. Duas pessoas diferentes |
 | Porquê | `evt_dlq_aprovacoes.motivo` | — | *proposta*. Como o `retained_payment_reviews.motivo`. Nulo nas aprovações antigas |
 | Um evento de pagamento só se descarta por essa função | `platform.dlq_pagamento_pela_porta()` | — | *proposta*. *Trigger* da `events_dlq` e da `evt_dlq_aprovacoes`: recusa a qualquer papel que não seja o dono descartar, aprovar ou inserir já descartado um evento de pagamento. Reprocessar, e apagar ao fim da retenção, continuam do `kamba_batch` |
-| Ver antes de decidir | `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. Só o `kamba_breakglass`: `retidos`, `paradas`, `mortos`, `nomes` (KAM-503), `limitacoes` (KAM-529), `anomalias` (KAM-533), `lojas` ou `loja`, em JSON, sem telefones nem nomes de clientes |
+| Ver antes de decidir | `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. Só o `kamba_breakglass`: `retidos`, `paradas`, `mortos`, `nomes` (KAM-503), `limitacoes` (KAM-529), `por-nascer` (KAM-530), `anomalias` (KAM-533), `lojas` ou `loja`, em JSON, sem telefones nem nomes de clientes |
 | Que lojas há | `breakglass_lojas`, política de leitura da `tenants` | — | *proposta*. Só para o dono das funções, e só com a variável que a `breakglass_ler` liga e desliga |
 
 ### 3.134 O comprovativo de transferência e os dados bancários da loja (KAM-402)
@@ -7027,6 +7027,22 @@ KAM-021 não mudam: passam a ter quem as chame, atrás de uma flag desligada por
 | Porque a volta parou | `sem_papel_de_lote`, `base_sem_referencias`, `cofre_incompleto` | — | *proposta*. `error_code` do registo. Nenhuma apaga nada |
 | Rasto de uma revogação | `secret.revoke`, por `kamba_batch:cofre_sem_dono` | — | *proposta*. Leva a família e um resumo do nome, e escreve-se antes de apagar |
 
+### 3.168 De um registo aprovado a uma loja (KAM-530)
+
+*Emenda 1.300, **proposta**.* DDL na revisão `0171`: uma vista e uma função, sem colunas novas. O desenho está em `../docs/tecnica/10` §5.2.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A flag | `KAMBA_PROVISIONAMENTO` | — | *proposta*. `ligado` liga-a; a falta, `desligado` ou outro valor deixam-na desligada, e aí só conta quem espera |
+| O tecto de IA de uma loja nova | `KAMBA_LLM_MENSALIDADE_USD_FREE` | — | *proposta*. A mensalidade do plano em dólares; o tecto é 15 % dela, como no `infra/llm/chaves.py`. Sem ela, ou com zero, nenhuma loja se cria |
+| Uma loja que não nasce | `saga_lojas_paradas{motivo}` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a contagem falha. A etiqueta é uma de cinco: `escalada`, `atrasada`, `por_desfazer`, `sem_configuracao` e `desligado` |
+| O caso de revisão | `motivo_codigo` = `saga:<passo>` | — | *proposta*. Um caso seguinte do mesmo passo leva `.` e oito letras no fim. O do teste (`smoke:`) passa a usar o mesmo separador: a restrição da tabela só aceita um `:` |
+| As que esperam por uma pessoa | `platform.v_lojas_por_nascer` | — | *proposta*. `tenant_id`, `caso_id`, `desde`, `passo`, `causa`. Só o `kamba_batch` a lê |
+| A decisão | `platform.revisao_saga_decidir(uuid, text, text, text)`, com `repetir` ou `desfazer` | — | *proposta*. Só o `kamba_breakglass` a executa. Devolve `loja_a_repetir`, `loja_a_desfazer`, `loja_por_nascer_ja_decidida` ou `loja_por_nascer_desconhecida` |
+| Os comandos da consola | `por-nascer`, `repetir-loja`, `desfazer-loja` | — | *proposta* |
+| Cancelar a meio da criação | `provisionando` → `cancelado`, pelo evento `cancelar` | — | *proposta*. Não havia saída daquela fase |
+| As recusas novas | `conta_de_outra` ao desfazer, e `registo_fechado` ao ligar uma loja já desfeita, na `LigacaoRecusadaError` do §3.159 | — | *proposta* |
+
 ### 3.169 Os documentos da loja nova, e quem a avalia (KAM-531)
 
 *Emenda 1.296, **proposta**.* DDL na revisão `0172`. O desenho, as razões e os limites estão em `tickets/KAM-531.md` e em `../docs/evidencia/KAM-531.md`.
@@ -7407,3 +7423,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.295 | Dezembro 2026 | **Emenda (*proposta*), KAM-441: os avisos da Meta sobre o número da loja.** §3.164 nova: a coluna `tenant_channels.avisos_meta`, as funções `platform.canais_do_waba` e `platform.canais_com_aviso`, a flag `KAMBA_AVISOS_DA_META`, desligada por omissão, a fila `wa-gestao`, a leitura da qualidade, dois modelos de SMS e três métricas. §3.21: mais cinco motivos de desligamento. O `channel_quality_log.evento` ganha três tipos. DDL na revisão `0168`. | Equipa KAMBÁ (redigido por agente) |
 | 1.296 | Dezembro 2026 | **Emenda (*proposta*), KAM-531: os documentos da loja nova, e quem a avalia.** §3.169 nova: as tabelas `platform.onboarding_aviso` e `platform.kyc_acesso`, as funções `platform.revisao_documentos_ler`, `platform.revisao_documentos_abrir` e `platform.revisao_documentos_decidir`, o perfil de documentos da consola, a flag `KAMBA_DOCUMENTOS_DA_LOJA`, desligada por omissão, e o que `prod` exige com ela, os serviços `conversor` e `antivirus`, a `kek_documentos_da_loja` e cinco *gauges*. DDL na revisão `0172`. | Equipa KAMBÁ (redigido por agente) |
 | 1.297 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: o dono sabe sempre o que se decidiu.** §3.174 nova: as catorze etapas da página do registo, o `recurso`, as três rotas da volta dias depois, os avisos `ligar_numero`, `cancelado` e `abandonado`, e quem escreve que um aviso saiu. DDL na revisão `0178`. No §3.169, um registo cancelado ou abandonado do mesmo dono deixa de contar como repetido (decisão do fundador de 2026-12-27). | Equipa KAMBÁ (redigido por agente) |
+| 1.300 | Dezembro 2026 | **Emenda (*proposta*), KAM-530: de um registo aprovado a uma loja.** §3.168 nova: a flag `KAMBA_PROVISIONAMENTO`, a `KAMBA_LLM_MENSALIDADE_USD_FREE`, a `saga_lojas_paradas{motivo}`, a vista `platform.v_lojas_por_nascer`, a função `platform.revisao_saga_decidir` e a saída de `provisionando` para `cancelado`. DDL na revisão `0171`. | Equipa KAMBÁ (redigido por agente) |

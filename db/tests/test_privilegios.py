@@ -4661,6 +4661,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.revisao_documentos_ler": {"kamba_breakglass"},
     "platform.revisao_documentos_abrir": {"kamba_breakglass"},
     "platform.revisao_documentos_decidir": {"kamba_breakglass"},
+    # KAM-530: uma pessoa repete ou desfaz a criacao de uma loja que parou.
+    "platform.revisao_saga_decidir": {"kamba_breakglass"},
     # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
     # perguntam se esta parada.
     "platform.confirmacao_parada": set(),

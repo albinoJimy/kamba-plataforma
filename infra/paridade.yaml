@@ -191,6 +191,28 @@ diferencas:
     credor: KAM-353
   - eixo: variavel
     nomes:
+      - "onboarding-lote:KAMBA_PROVISIONAMENTO"
+    difere: valor diferente
+    staging: "ligado"
+    producao: "desligado"
+    estado: em_falta
+    razao: >-
+      KAM-530: a criação da loja a partir do registo aprovado, ligada só em `staging`, para medir. Falta a medição
+      e a ordem do fundador para produção.
+    credor: KAM-530
+  - eixo: variavel
+    nomes:
+      - "onboarding-lote:KAMBA_LLM_MENSALIDADE_USD_FREE"
+    difere: valor diferente
+    staging: "49"
+    producao: "${*:-}"
+    estado: em_falta
+    razao: >-
+      KAM-530: a mensalidade em dólares, de que sai o tecto de IA de cada loja nova. Os 49 são *proposta*: os
+      45 000 Kz do fundador ao câmbio de 913. Em produção entra com a ordem de ligar.
+    credor: KAM-530
+  - eixo: variavel
+    nomes:
       - "com:KAMBA_DEFINICOES_DA_LOJA"
       - "onboarding-web:KAMBA_DEFINICOES_DA_LOJA"
       - "worker-canal-entrada:KAMBA_DEFINICOES_DA_LOJA"

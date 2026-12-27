@@ -77,7 +77,7 @@ export type {
   RazaoDaFalta,
   SinaisDeGoLive,
 } from "./golive.ts";
-export { filaDoTeste } from "./fila.ts";
+export { abrirEncadeado, filaDoTeste } from "./fila.ts";
 export type { DependenciasDaActivacao } from "./gates.ts";
 
 export {

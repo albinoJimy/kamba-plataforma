@@ -710,6 +710,25 @@ metricas:
     ajuda: 1 com a entrega dos documentos ligada na configuracao.
     etiquetas: []
 
+  # ------------------------------------- as lojas aprovadas que nao nascem (KAM-530)
+  #
+  # Conta-se na base, em cada volta, tambem com a flag desligada. Falta quando a contagem
+  # falha, e a regra `lojas_por_nascer_por_medir` ve a falta.
+  - nome: saga_lojas_paradas
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/provisionamento.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Lojas aprovadas que nao nascem, ou desfeitas por apagar, por motivo.
+    etiquetas:
+      - nome: motivo
+        dominio:
+          - escalada
+          - atrasada
+          - por_desfazer
+          - sem_configuracao
+          - desligado
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de
