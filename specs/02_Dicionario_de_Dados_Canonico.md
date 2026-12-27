@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.299 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.301 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -5354,7 +5354,7 @@ de outro tenant dentro delas — e só dentro delas.
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Chave de idempotência do registo | `onboarding_case.chave_idem`, índice único `onboarding_case_chave_idem_uq` | — | *proposta* (emenda 1.135, KAM-236). Substitui o mapa em memória dos casos. A forma do `CHAVE` do `sms/contrato.ts` (8 a 128 caracteres), única entre todos os casos; nula nas linhas que não vieram do registo. O `kamba_app` insere-a (o `INSERT` da `0043` é de tabela) e não a muda: o `UPDATE` é por coluna, e esta não está |
-| Política das buscas do registo | `registo_busca` em `platform.onboarding_case`, `FOR SELECT TO kamba_migrator USING (current_setting('app.registo_busca', true) = 'on')` | — | *proposta* (emenda 1.135, KAM-236). Permissiva, só de leitura, para um papel só (a forma da `resolver_leitura` da `0002`), e **só com a variável `app.registo_busca` ligada**, que cada uma das cinco funções liga imediatamente antes da sua consulta e desliga imediatamente depois. Fora delas o dono continua a não ver nada sem contexto (X-04 do *gate* 6). A aplicação pode ligar a variável e não ganha nada (a política não é dela); e nenhuma outra função `SECURITY DEFINER` lê o caso, o que um ensaio fixa |
+| Política das buscas do registo | `registo_busca` em `platform.onboarding_case`, `FOR SELECT TO kamba_migrator USING (current_setting('app.registo_busca', true) = 'on')` | — | *proposta* (emenda 1.135, KAM-236). Permissiva, só de leitura, para um papel só (a forma da `resolver_leitura` da `0002`), e **só com a variável `app.registo_busca` ligada**, que cada uma das cinco funções liga imediatamente antes da sua consulta e desliga imediatamente depois. Fora delas o dono continua a não ver nada sem contexto (X-04 do *gate* 6). A aplicação pode ligar a variável e não ganha nada (a política não é dela); e um ensaio fixa as outras duas funções `SECURITY DEFINER` que leem o caso: a `revisao_saga_decidir` (§3.168), que não a liga, e a `breakglass_ler`, que a liga só em `por-nascer` (§3.173) |
 | Buscas do registo | `platform.registo_tenant_do_caso(uuid)`, `platform.registo_caso_por_chave(text)`, `platform.registo_caso_vivo_por_nif(text)`, `platform.registo_casos_vivos_por_telefone(text)`, `platform.registo_contar_por_dispositivo(text, timestamptz)` | — | *proposta* (emenda 1.135, KAM-236; decisão do fundador de 2026-11-21, D1-A; recusada a ligação de lote no `onboarding-web`, D1-B). `SECURITY DEFINER` em `plpgsql`, `search_path = pg_catalog, platform`, com a variável `app.registo_busca` ligada só à volta da consulta, `EXECUTE` só para o `kamba_app`. Devolvem o `id` e o `tenant_id` (ou o `tenant_id`, ou uma contagem), e nada mais. Os HMAC entram em hexadecimal. As vivas são as fases fora de `FASES_MORTAS`, o predicado do `onboarding_nif_vivo` |
 | Desafio do OTP do registo | `platform.onboarding_otp(onboarding_id, tenant_id, codigo_hmac, expira_at, tentativas, usado_at, criado_at)` | — | *proposta* (emenda 1.135, KAM-236). Substitui o desafio em memória. **Sete** colunas, um desafio por caso (a chave é o caso). FK composta ao caso. RLS `FORCE`. Só o HMAC do código, preso ao caso (`hmacDoCodigo`). O `kamba_app` lê, insere e muda as quatro colunas do desafio, e **não apaga** (§2): o `apagar` da porta, no acerto e no esgotamento, marca o `usado_at`, e um desafio usado não se lê; o `guardar` seguinte volta a pô-lo por usar. Apaga-a a purga do encerramento, como `kamba_batch` (emenda 1.173, KAM-248) |
 | Contadores do registo | `platform.onboarding_contador(chave, instantes, actualizado_at)` | — | *proposta* (emenda 1.135, KAM-236; D3-A). Substitui os contadores em memória. **Três** colunas, uma linha por chave, com os instantes da janela num `timestamptz[]` e o tecto de 10 000 (`INSTANTES_POR_CHAVE`). **Sem `tenant_id` e sem RLS**: o orçamento diário de SMS e o prefixo de rede não são de tenant nenhum, e a chave é um HMAC ou um identificador opaco. O `kamba_app` lê, insere e muda, e **não apaga** (§2: «estado, nunca `DELETE`»). A atomicidade é a da linha: o `anotar` é um `INSERT … ON CONFLICT DO UPDATE`, e o `trocarUltimo` tranca-a. O `actualizado_at` é o relógio de quem chama, e as chaves paradas há mais de 25 h (`PARADA_MS`) apaga-as a retenção, como `kamba_batch` (classe `contadores_do_registo`, `CAMINHO_CONTADORES_DO_REGISTO`) |
@@ -6556,7 +6556,7 @@ Quem decidiu deixa de ser um nome escrito e passa a ser a pessoa da chave com qu
 | Descartar um evento de pagamento | `platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)` | — | *proposta*. Só o `kamba_breakglass`: `descartada`, `falta_outra_pessoa`, `ja_fechada` ou `desconhecida`. Duas pessoas diferentes |
 | Porquê | `evt_dlq_aprovacoes.motivo` | — | *proposta*. Como o `retained_payment_reviews.motivo`. Nulo nas aprovações antigas |
 | Um evento de pagamento só se descarta por essa função | `platform.dlq_pagamento_pela_porta()` | — | *proposta*. *Trigger* da `events_dlq` e da `evt_dlq_aprovacoes`: recusa a qualquer papel que não seja o dono descartar, aprovar ou inserir já descartado um evento de pagamento. Reprocessar, e apagar ao fim da retenção, continuam do `kamba_batch` |
-| Ver antes de decidir | `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. Só o `kamba_breakglass`: `retidos`, `paradas`, `mortos`, `nomes` (KAM-503), `limitacoes` (KAM-529), `anomalias` (KAM-533), `lojas` ou `loja`, em JSON, sem telefones nem nomes de clientes |
+| Ver antes de decidir | `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. Só o `kamba_breakglass`: `retidos`, `paradas`, `mortos`, `nomes` (KAM-503), `limitacoes` (KAM-529), `por-nascer` (KAM-530), `anomalias` (KAM-533), `lojas` ou `loja`, em JSON, sem telefones nem nomes de clientes |
 | Que lojas há | `breakglass_lojas`, política de leitura da `tenants` | — | *proposta*. Só para o dono das funções, e só com a variável que a `breakglass_ler` liga e desliga |
 
 ### 3.134 O comprovativo de transferência e os dados bancários da loja (KAM-402)
@@ -7027,6 +7027,22 @@ KAM-021 não mudam: passam a ter quem as chame, atrás de uma flag desligada por
 | Porque a volta parou | `sem_papel_de_lote`, `base_sem_referencias`, `cofre_incompleto` | — | *proposta*. `error_code` do registo. Nenhuma apaga nada |
 | Rasto de uma revogação | `secret.revoke`, por `kamba_batch:cofre_sem_dono` | — | *proposta*. Leva a família e um resumo do nome, e escreve-se antes de apagar |
 
+### 3.168 De um registo aprovado a uma loja (KAM-530)
+
+*Emenda 1.300, **proposta**.* DDL na revisão `0171`: uma vista e uma função, sem colunas novas. O desenho está em `../docs/tecnica/10` §5.2.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A flag | `KAMBA_PROVISIONAMENTO` | — | *proposta*. `ligado` liga-a; a falta, `desligado` ou outro valor deixam-na desligada, e aí só conta quem espera |
+| O tecto de IA de uma loja nova | `KAMBA_LLM_MENSALIDADE_USD_FREE` | — | *proposta*. A mensalidade do plano em dólares; o tecto é 15 % dela, como no `infra/llm/chaves.py`. Sem ela, ou com zero, nenhuma loja se cria |
+| Uma loja que não nasce | `saga_lojas_paradas{motivo}` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a contagem falha. A etiqueta é uma de cinco: `escalada`, `atrasada`, `por_desfazer`, `sem_configuracao` e `desligado` |
+| O caso de revisão | `motivo_codigo` = `saga:<passo>` | — | *proposta*. Um caso seguinte do mesmo passo leva `.` e oito letras no fim. O do teste (`smoke:`) passa a usar o mesmo separador: a restrição da tabela só aceita um `:` |
+| As que esperam por uma pessoa | `platform.v_lojas_por_nascer` | — | *proposta*. `tenant_id`, `caso_id`, `desde`, `passo`, `causa`. Só o `kamba_batch` a lê |
+| A decisão | `platform.revisao_saga_decidir(uuid, text, text, text)`, com `repetir` ou `desfazer` | — | *proposta*. Só o `kamba_breakglass` a executa. Devolve `loja_a_repetir`, `loja_a_desfazer`, `loja_por_nascer_ja_decidida` ou `loja_por_nascer_desconhecida` |
+| Os comandos da consola | `por-nascer`, `repetir-loja`, `desfazer-loja` | — | *proposta* |
+| Cancelar a meio da criação | `provisionando` → `cancelado`, pelo evento `cancelar` | — | *proposta*. Não havia saída daquela fase |
+| As recusas novas | `conta_de_outra` ao desfazer, e `registo_fechado` ao ligar uma loja já desfeita, na `LigacaoRecusadaError` do §3.159 | — | *proposta* |
+
 ### 3.169 Os documentos da loja nova, e quem a avalia (KAM-531)
 
 *Emenda 1.296, **proposta**.* DDL na revisão `0172`. O desenho, as razões e os limites estão em `tickets/KAM-531.md` e em `../docs/evidencia/KAM-531.md`.
@@ -7075,6 +7091,14 @@ razões e os limites estão em `tickets/KAM-533.md`, e o que fazer com cada anom
 | Marcar como vista | `platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)` | — | *proposta*. Só o `kamba_breakglass`, com o perfil de pagamentos (§3.133). `anomalia_vista`, `anomalia_ja_vista` ou `anomalia_desconhecida`. Fica no `audit_log`, e não muda o pagamento, a cobrança nem a loja |
 | O que falta ver | `pay_anomalias_graves_por_ver`, `pay_anomalias_por_ver_age_seconds` | — | *proposta*. *Gauges* do `onboarding-lote`, sem loja. Grave é gravidade 3 ou mais |
 | Se a verificação corre | `pay_registo_por_verificar_age_seconds`, `pay_anomalias_por_procurar_age_seconds` | — | *proposta*. *Gauges* do `onboarding-lote`: há quanto tempo cada uma acabou bem |
+
+### 3.173 A loja que parou antes de existir (KAM-537)
+
+*Emenda 1.301, **proposta**.* DDL na revisão `0177`: só o corpo de uma função, sem nomes, permissões nem políticas novas.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A leitura da consola | `platform.breakglass_ler('por-nascer', …)`, do §3.168 | — | *proposta*. Passa a percorrer também os registos em `aprovado` ou `provisionando` sem linha em `platform.tenants`, pela política `registo_busca`. O `nome` é aí o `nome_negocio` do registo. As outras leituras não mudam |
 
 ### 3.174 O dono sabe sempre o que se decidiu (KAM-538)
 
@@ -7418,3 +7442,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.297 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: o dono sabe sempre o que se decidiu.** §3.174 nova: as catorze etapas da página do registo, o `recurso`, as três rotas da volta dias depois, os avisos `ligar_numero`, `cancelado` e `abandonado`, e quem escreve que um aviso saiu. DDL na revisão `0178`. No §3.169, um registo cancelado ou abandonado do mesmo dono deixa de contar como repetido (decisão do fundador de 2026-12-27). | Equipa KAMBÁ (redigido por agente) |
 | 1.298 | Dezembro 2026 | **Emenda (*proposta*), KAM-453: a versão da política de guardas.** §3.51: `VERSAO_DA_POLITICA` 1.5.0 → 1.5.1. Sem nome novo e sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.299 | Dezembro 2026 | **Emenda (*proposta*), KAM-539: quanto um pedido espera pela base.** §3.175 nova: os limites do `com`, do `pay` e do `onboarding-web`, e a resposta 503 quando se esgotam. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.300 | Dezembro 2026 | **Emenda (*proposta*), KAM-530: de um registo aprovado a uma loja.** §3.168 nova: a flag `KAMBA_PROVISIONAMENTO`, a `KAMBA_LLM_MENSALIDADE_USD_FREE`, a `saga_lojas_paradas{motivo}`, a vista `platform.v_lojas_por_nascer`, a função `platform.revisao_saga_decidir` e a saída de `provisionando` para `cancelado`. DDL na revisão `0171`. | Equipa KAMBÁ (redigido por agente) |
+| 1.301 | Dezembro 2026 | **Emenda (*proposta*), KAM-537: a loja que parou antes de existir.** §3.173 nova: a leitura `por-nascer` mostra também os registos sem linha em `tenants`. DDL na revisão `0177`, só o corpo de uma função. | Equipa KAMBÁ (redigido por agente) |

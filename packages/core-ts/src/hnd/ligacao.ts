@@ -6,10 +6,11 @@
  * ligarAtendimento       a conta e os três segredos ficam onde o worker-canal-hnd os lê
  * verificarAtendimento   o que falta a uma loja, sem valores
  * retirarSegredos        apaga os três desta loja, e só os dela
+ * desfazerAtendimento    apaga a conta, os três segredos e a linha de uma loja que não chegou a abrir
  * ```
  *
- * Quem a chama é o comando de operação. O passo `conta_atendimento` da saga de
- * criação de lojas ainda vai pelo `ensureAccount`, que não retoma uma conta a meio.
+ * Quem a chama é o comando de operação e o passo `conta_atendimento` da criação de
+ * lojas (KAM-530): os dois ligam pela mesma função.
  * **Nenhum valor sai daqui**: nem no resultado, nem num erro.
  *
  * ## A ordem, e porque se pode repetir
@@ -23,14 +24,14 @@
 
 import { FAMILIAS_DO_ATENDIMENTO, type CofreDaLigacao, type FamiliaDoAtendimento } from "../secrets/atendimento.ts";
 import { comTenant } from "../tenant_guard/index.ts";
-import type { ContaRecolhida } from "./chatwoot.ts";
+import { nomeDaConta, type ContaRecolhida } from "./chatwoot.ts";
 import { SQL_CONTA, SQL_GUARDAR_CONTA } from "./consultas.ts";
 import { PROVEDORES, type ClienteSql, type ContaDeAtendimento } from "./contrato.ts";
 
 export type FaltaDoAtendimento = "conta" | FamiliaDoAtendimento;
 
 /** Porque não se ligou ou não se retirou. Etiqueta fixa, sem ids. */
-export type RecusaDaLigacao = "loja_desconhecida" | "loja_encerrada" | "loja_em_uso" | "outra_corrida";
+export type RecusaDaLigacao = "loja_desconhecida" | "loja_encerrada" | "loja_em_uso" | "registo_fechado" | "outra_corrida" | "conta_de_outra";
 
 export class LigacaoRecusadaError extends Error {
   override readonly name = "LigacaoRecusadaError";
@@ -69,6 +70,12 @@ async function noTenant<T>(bd: Ligacao, tenantId: string, sql: string, valores: 
   return comTenant(bd, tenantId, async () => (await bd.query(sql, [...valores])).rows as unknown as T[]);
 }
 
+/** O registo da loja fechou sem ela abrir: o ciclo da criação (KAM-530) já não apagava o que aqui se ligasse. */
+export const SQL_REGISTO_FECHADO = `
+  SELECT 1 FROM platform.onboarding_case c JOIN platform.tenants t ON t.id = c.tenant_id
+   WHERE c.tenant_id = $1 AND t.estado = 'onboarding' AND c.fase IN ('cancelado', 'abandonado', 'rejeitado')
+`;
+
 async function estadoDaLoja(bd: Ligacao, tenantId: string): Promise<string> {
   const [loja] = await noTenant<{ estado: string; apagada: boolean }>(bd, tenantId, SQL_LOJA_DO_ATENDIMENTO, [tenantId]);
   if (loja === undefined) throw new LigacaoRecusadaError("loja_desconhecida");
@@ -105,6 +112,7 @@ export function ligarAtendimento(o: {
   return comTranca(o.bd, o.tenantId, async () => {
     // Antes do Chatwoot: um identificador mal escrito criava lá uma conta de ninguém.
     if ((await estadoDaLoja(o.bd, o.tenantId)) === "encerrado") throw new LigacaoRecusadaError("loja_encerrada");
+    if ((await noTenant(o.bd, o.tenantId, SQL_REGISTO_FECHADO, [o.tenantId])).length > 0) throw new LigacaoRecusadaError("registo_fechado");
     const conhecida = await contaDaLoja(o.bd, o.tenantId);
     const r = await o.provisionador.recolherConta(o.tenantId, conhecida);
     const certos: Record<FamiliaDoAtendimento, string> = {
@@ -163,5 +171,37 @@ export function retirarSegredos(o: {
     const estado = await estadoDaLoja(o.bd, o.tenantId);
     if (estado !== "onboarding" && estado !== "encerrado") throw new LigacaoRecusadaError("loja_em_uso");
     await apagarSegredosDoAtendimento(o.cofre, o.tenantId);
+  });
+}
+
+export const SQL_APAGAR_CONTA = `DELETE FROM platform.handoff_accounts WHERE tenant_id = $1 AND provedor = $2`;
+
+/**
+ * Desfaz o `ligarAtendimento` de uma loja que ficou pelo caminho (KAM-530), tenha
+ * ele acabado ou parado a meio. **A conta acha-se pelo nome**, que deriva do
+ * *tenant*, e é por isso que nunca apaga a de outra loja. Com a linha a apontar
+ * para uma conta com outro nome, recusa. Repete-se sem efeito.
+ *
+ * `bd` é do `kamba_batch`: o `kamba_app` não apaga a linha. O utilizador da conta
+ * fica no Chatwoot, sem conta nenhuma, como na purga.
+ */
+export function desfazerAtendimento(o: {
+  readonly bd: Ligacao;
+  readonly cofre: Pick<CofreDaLigacao, "apagar">;
+  readonly arquivo: {
+    listarContas(): Promise<readonly { readonly id: number; readonly name: string }[]>;
+    apagarConta(accountId: number): Promise<unknown>;
+  };
+  readonly tenantId: string;
+}): Promise<void> {
+  return comTranca(o.bd, o.tenantId, async () => {
+    if ((await estadoDaLoja(o.bd, o.tenantId)) !== "onboarding") throw new LigacaoRecusadaError("loja_em_uso");
+    const registada = await contaDaLoja(o.bd, o.tenantId);
+    const contas = await o.arquivo.listarContas();
+    const nome = nomeDaConta(o.tenantId);
+    if (contas.some((c) => c.id === registada?.accountId && c.name !== nome)) throw new LigacaoRecusadaError("conta_de_outra");
+    for (const conta of contas.filter((c) => c.name === nome)) await o.arquivo.apagarConta(conta.id);
+    await apagarSegredosDoAtendimento(o.cofre, o.tenantId);
+    await noTenant(o.bd, o.tenantId, SQL_APAGAR_CONTA, [o.tenantId, PROVEDORES[0]]);
   });
 }
