@@ -201,7 +201,7 @@ class TestOCliente(unittest.TestCase):
             def transporte(self, url: str, *resto: Any) -> Any:
                 resposta = super().transporte(url, *resto)
                 if url.endswith("/internal/create-order") and resposta.estado == 200:
-                    resposta.corpo["valor"].update(confirmacaoDono="pendente", aprovacaoAte=ATE)
+                    resposta.corpo["valor"].update(confirmacaoDono="pendente", aprovacaoAte=ATE, numeroPublico=NA)
                 return resposta
 
         compra = Compra(com=ComQuePergunta())
@@ -209,6 +209,7 @@ class TestOCliente(unittest.TestCase):
         self.assertTrue(final["draft"]["ok"])
         texto = compra.saida.enviadas[-1][0]
         self.assertIn(C["registado"], texto)
+        self.assertIn(f"Pedido: {NA}", texto)
         self.assertIn(C["ate"].format(ate="27/12/2026 às 23h00"), texto)
 
     def test_na_consulta_diz_se_a_espera_e_nao_como_pagar(self) -> None:

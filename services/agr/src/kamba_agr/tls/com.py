@@ -511,7 +511,8 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             else ()
         )
         if ate is not None:
-            linhas = (TEXTOS_AO_CLIENTE["ate"].format(ate=ate), *linhas)
+            # As instrucoes de pagamento, que costumam trazer o numero, so chegam depois da resposta.
+            linhas = (f"Pedido: {corpo.get('numeroPublico', '')}", TEXTOS_AO_CLIENTE["ate"].format(ate=ate), *linhas)
         return Resposta(
             facts=factos_das_linhas(linhas, proximo_fact, _agora()),
             data={
