@@ -25,7 +25,9 @@ ate la nada o chama. **Numa loja sem conta de pagamento activa**, o `order.creat
                      pagavel; sem ordem, pela mesma razao. E o
                      `order.payment_method_changed` (KAM-400), que anula a cobranca e
                      emite a do meio novo: o consumidor le o meio da encomenda, e por
-                     isso a ordem entre duas mudancas nao conta.
+                     isso a ordem entre duas mudancas nao conta. E o
+                     `order.owner_confirmed` (KAM-432), a encomenda que a loja
+                     aceitou e so entao se cobra.
     com_reembolsos   o pedido de reembolso, que abre o caso, e a decisao do dono, que
                      o fecha (KAM-404). Sem ordem: o dono so decide sobre um caso que
                      ja esta aberto. **Em `prod` o processo ainda nao existe**
@@ -52,6 +54,7 @@ LINHAS = (
     ("pay", "order.cancelled", 1, "transacao", False),
     ("pay", "order.expired", 1, "transacao", False),
     ("pay", "order.payment_method_changed", 1, "transacao", False),
+    ("pay", "order.owner_confirmed", 1, "transacao", False),
     ("com_reembolsos", "order.refund_requested", 3, "transacao", False),
     ("com_reembolsos", "order.refund_resolved", 1, "transacao", False),
 )

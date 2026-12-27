@@ -496,6 +496,10 @@ CANCELAMENTO_NO_COM = "services/com/src/cancelamento"
 #: KAM-411: o painel de gestao.
 REV_GESTAO = _revisao_por_glob("*_painel_de_gestao.py")
 GESTAO_NO_COM = "services/com/src/gestao"
+#: KAM-432: a resposta da loja a uma encomenda, antes de se cobrar.
+REV_CONFIRMACAO_DO_DONO = _revisao_por_glob("*_confirmacao_do_dono.py")
+APROVACAO_NO_COM = "services/com/src/aprovacao"
+APROVACAO_NO_AGR = "services/agr/src/kamba_agr/aprovacao_da_loja.py"
 CORRECCAO_NO_AGR = "services/agr/src/kamba_agr/tls/correccao.py"
 #: KAM-408: a saida e a entrega.
 REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
@@ -2232,8 +2236,8 @@ MUTACOES = [
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
     ("accao do registo: o dominio de action ganha um valor", REV_DA_ACCAO,
-     '    "\'order.address_view\'"\n',
-     '    "\'order.address_view\', \'tudo\'"\n'),
+     '    "\'order.owner_decide\'"\n',
+     '    "\'order.owner_decide\', \'tudo\'"\n'),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
@@ -10810,16 +10814,21 @@ export const MOVER_MORADAS =""",
      "tests_pagamentos"),
     # ------------------------------ KAM-526 (o botao do Assistente no painel)
     ("botao do painel: o que saiu no WhatsApp tambem serve", AG_MENSAGENS,
-     "     AND r.canal = 'painel'\n     AND r.entregue_at IS NOT NULL\n     AND r.botoes",
-     "     AND r.entregue_at IS NOT NULL\n     AND r.botoes",
+     "     AND r.canal = 'painel'\n     AND r.entregue_at IS NOT NULL\n     AND (coalesce(r.botoes",
+     "     AND r.entregue_at IS NOT NULL\n     AND (coalesce(r.botoes",
      AGR),
     ("botao do painel: serve antes de o dono o ver", AG_MENSAGENS,
-     "     AND r.entregue_at IS NOT NULL\n     AND r.botoes",
-     "     AND r.botoes",
+     "     AND r.entregue_at IS NOT NULL\n     AND (coalesce(r.botoes",
+     "     AND (coalesce(r.botoes",
      AGR),
     ("botao do painel: qualquer botao de uma resposta verdadeira", AG_MENSAGENS,
-     "     AND r.botoes @> %s::jsonb\n",
-     "     AND (r.botoes @> %s::jsonb OR true)\n",
+     "(coalesce(r.botoes, '[]'::jsonb) || coalesce(r.lista, '[]'::jsonb)) @> %s::jsonb\n",
+     "((coalesce(r.botoes, '[]'::jsonb) || coalesce(r.lista, '[]'::jsonb)) @> %s::jsonb OR true)\n",
+     AGR),
+    # `test_a_linha_de_uma_lista_conta_como_botao` (KAM-432).
+    ("botao do painel: a linha de uma lista nao se carrega", AG_MENSAGENS,
+     " || coalesce(r.lista, '[]'::jsonb)) @> %s",
+     ") @> %s",
      AGR),
     ("botao do painel: um cliente passa por dono", AG_MENSAGENS,
      "        WHERE c.tenant_id = r.tenant_id\n          AND c.contact_id = r.contact_id\n          AND c.papel = 'dono'\n",
@@ -11374,6 +11383,88 @@ export const MOVER_MORADAS =""",
     ("saida para entrega: por pagar e a caminho nao se diz que ja saiu", CANCELAR_NO_AGR,
      'saiu = encomenda.entrega == EM_TRANSITO or encomenda.estado == "em_entrega"',
      'saiu = encomenda.estado == "em_entrega"',
+     AGR_UNIT),
+    # ------------------------------ KAM-432 (a loja aceita a encomenda)
+    #
+    # `test_so_tem_o_instante_a_que_a_loja_aceitou`.
+    ('aprovacao: uma recusada com hora de aceitacao', REV_CONFIRMACAO_DO_DONO,
+     "CHECK (confirmacao_dono_at IS NULL OR confirmacao_dono = 'confirmada')",
+     "CHECK (confirmacao_dono_at IS NULL OR confirmacao_dono <> 'nao_aplicavel')",
+     "tests"),
+    # `test_recusa_se_ha_uma_encomenda_com_o_prazo_da_loja`.
+    ('aprovacao: a descida perde o prazo', REV_CONFIRMACAO_DO_DONO,
+     '    if encomendas or auditadas:\n',
+     '    if auditadas:\n',
+     "tests"),
+    # `test_a_encomenda_que_a_loja_aceitou_cobra_se_desde_a_aceitacao`.
+    ('aprovacao: o servico de pagamentos nao le quando a loja aceitou', REV_CONFIRMACAO_DO_DONO,
+     '    op.execute(f"GRANT SELECT (confirmacao_dono_at) ON {ENCOMENDAS} TO kamba_pay_encomendas")\n',
+     '',
+     "tests_pagamentos"),
+    # `test_com_a_flag_desligada_nada_muda` corre o inverso; aqui, a criacao inteira caia com 500.
+    ('aprovacao: a definicao le-se pela porta que recusa leituras', f"{APROVACAO_NO_COM}/prazo.ts",
+     'lerDefinicoes(leitor(e), ',
+     'lerDefinicoes((e as Encomendas).emitir, ',
+     "tests_entrada"),
+    # `test_a_loja_que_nao_escolheu_vende_como_antes`.
+    ('aprovacao: a loja que nao escolheu tambem espera', f"{APROVACAO_NO_COM}/prazo.ts",
+     'aprovar?.valor !== true) return null;',
+     'aprovar === undefined) return null;',
+     "tests_entrada"),
+    # `test_aceite_reserva_e_deixa_cobrar_uma_so_vez`.
+    ('aprovacao: aceite sem deixar cobrar', f"{APROVACAO_NO_COM}/decidir.ts",
+     '  await emitir(e.emitir, e.ctx.tenantId, { ...EMISSOES.aceite, orderId, payload: payloadDeAceitePelaLoja(orderId) });\n',
+     '',
+     "tests_entrada"),
+    # `test_o_telefone_e_o_painel_ao_mesmo_tempo_so_um_decide`: a segunda resposta passava por cima.
+    ('aprovacao: a segunda resposta vale', f"{APROVACAO_NO_COM}/decidir.ts",
+     """  const espera = linha["estado"] === "criada" && linha["confirmacao_dono"] === "pendente";""",
+     """  const espera = linha["estado"] === "criada";""",
+     "tests_entrada"),
+    # `test_aceite_sem_stock_cancela_e_nao_cobra`.
+    ('aprovacao: aceite sem stock cobra-se', f"{APROVACAO_NO_COM}/decidir.ts",
+     '  if (reservar && !(await reservou(e, orderId, linha))) {',
+     '  if (reservar && !(await reservou(e, orderId, linha)) && false) {',
+     "tests_entrada"),
+    # `test_so_o_dono_desta_loja_responde`.
+    ('aprovacao: qualquer cliente aceita pela loja', f"{APROVACAO_NO_COM}/consultas.ts",
+     "contact_id = $2 AND papel = 'dono' AND",
+     "contact_id = $2 AND",
+     "tests_entrada"),
+    # `test_a_que_traz_o_prazo_da_loja_acaba_nesse_e_nao_nos_quinze_minutos`.
+    ('aprovacao: o prazo da loja nao conta', "services/com/src/orders/consultas.ts",
+     'coalesce(confirmacao_dono_ate, atualizado_at + make_interval(mins => $1)) AS ate',
+     'atualizado_at + make_interval(mins => $1) AS ate',
+     "tests_encomendas"),
+    # `test_a_que_a_loja_aceitou_conta_da_aceitacao`.
+    ('aprovacao: aceite tarde, cancela-se logo', "services/com/src/orders/consultas.ts",
+     'coalesce(o.confirmacao_dono_at, o.criado_at) <= $1',
+     'o.criado_at <= $1',
+     "tests_encomendas"),
+    # `test_nao_espera_pelo_dono_que_responde_a_um_cliente`.
+    ('aprovacao: o pedido espera pelo dono ocupado', "services/agr/src/kamba_agr/eventos/ao_dono.py",
+     "AND estado = 'criada' AND confirmacao_dono = 'pendente'\n     AND confirmacao_dono_ate IS NOT NULL",
+     "AND estado = 'criada' AND confirmacao_dono = 'x'\n     AND confirmacao_dono_ate IS NOT NULL",
+     "tests_agr"),
+    # Um «aceitar» com mais alguma coisa nao responde por ninguem.
+    ('aprovacao: uma frase com «aceitar» no meio aceita', APROVACAO_NO_AGR,
+     'achada = _ESCRITA.fullmatch(_limpo(texto))',
+     'achada = _ESCRITA.search(_limpo(texto))',
+     AGR_UNIT),
+    # `test_o_prazo_de_pagar_conta_do_mesmo_instante_que_a_reserva`: com 72 horas, nada se cobrava.
+    ('aprovacao: a hora da aceitacao nao e a da reserva', f"{APROVACAO_NO_COM}/consultas.ts",
+     "confirmacao_dono_at = now(), atualizado_at",
+     "confirmacao_dono_at = clock_timestamp(), atualizado_at",
+     "tests_entrada"),
+    # `test_so_se_corrige_depois_de_aceite`.
+    ('aprovacao: corrige-se a que ainda espera pela loja', "services/com/src/gestao/encomenda.ts",
+     '(l["confirmacao_dono"] === "pendente" ? "por_aceitar" : null)',
+     '(l["confirmacao_dono"] === "x" ? "por_aceitar" : null)',
+     "tests_entrada"),
+    # O segundo toque nao diz que aceitou agora.
+    ('aprovacao: o segundo toque diz que ficou aceite agora', APROVACAO_NO_AGR,
+     'resposta.desfecho if resposta.mudou else',
+     'resposta.desfecho if True else',
      AGR_UNIT),
     # ------------------------------ KAM-411 (painel de gestao)
     #

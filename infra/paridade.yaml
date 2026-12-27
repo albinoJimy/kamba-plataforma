@@ -513,6 +513,17 @@ diferencas:
     credor: KAM-399
   - eixo: variavel
     nomes:
+      - "com:COM_APROVACAO_DO_DONO"
+      - "onboarding-web:COM_APROVACAO_DO_DONO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-432: a loja aceita ou recusa uma encomenda antes de o cliente a pagar. Pede a
+      `KAMBA_AVISOS_AO_DONO`, que é como o pedido lhe chega ao WhatsApp. Falta medir em `staging`, aprovar os
+      textos e a ordem do fundador para produção.
+    credor: KAM-432
+  - eixo: variavel
+    nomes:
       - "com:COM_SAIDA_E_ENTREGA"
       - "com-pagamentos:COM_SAIDA_E_ENTREGA"
       - "onboarding-web:COM_SAIDA_E_ENTREGA"

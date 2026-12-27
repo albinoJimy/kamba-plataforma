@@ -27,7 +27,7 @@ from ...saida import (
     meio_e_referencia,
     titulo_do_botao,
 )
-from ...tls.meios import LOJA_SEM_MEIOS, MEIO_INACTIVO
+from ...tls.meios import LOJA_SEM_MEIOS, MEIO_INACTIVO, POR_ACEITAR
 from .apoio import Dependencias, _botao_do_turno, _resposta_estatica
 from .perguntas import PERGUNTAS
 from .textos import BOTAO_HUMANO, MEIO_POR_EXTENSO, TEXTOS_DOS_MEIOS
@@ -139,6 +139,8 @@ async def mudar_de_meio(
             return _dizer("por_mudar")
         if erro.motivo == LOJA_SEM_MEIOS:
             return _dizer("nao_ha_outra")
+        if erro.motivo == POR_ACEITAR:
+            return _dizer("por_aceitar")
         if erro.motivo != MEIO_INACTIVO:
             return _dizer("ja_nao_muda")
         try:

@@ -740,6 +740,11 @@ TEXTOS_DOS_MEIOS: Final = {
         "Já não consigo mudar a forma de pagamento deste pedido. Prefere falar com um colega "
         "da loja?"
     ),
+    # KAM-432, *proposta*. Muda-se depois de a loja aceitar, com os dados de pagamento na mao.
+    "por_aceitar": (
+        "A loja ainda não respondeu ao seu pedido. Depois de ela o aceitar, já pode mudar a forma de "
+        "pagamento. Pode também falar com um colega da loja."
+    ),
     "por_mudar": (
         "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco. Pode "
         "também falar com um colega da loja."

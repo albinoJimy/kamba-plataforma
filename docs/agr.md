@@ -3158,3 +3158,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.88 | 2026-12-27 | KAM-525 | §7-F: depois de confirmar no painel, um valor solto no WhatsApp não confirma o pedido de outro cliente |
 | 1.89 | 2026-12-27 | KAM-526 | §7-F: o dono carrega nos botões do Assistente numa página do painel, atrás de flag desligada |
 | 1.90 | 2026-12-27 | KAM-476 | O texto de uma passagem que só abre mais tarde confirma-se no `POST /internal/handoff-message` |
+| 1.91 | 2026-12-27 | KAM-432 | §7-F: a loja aceita ou recusa um pedido no WhatsApp, por botão ou com o número escrito, e o cliente sabe que a loja ainda não respondeu |

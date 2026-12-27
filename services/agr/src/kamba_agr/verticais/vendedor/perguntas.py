@@ -154,6 +154,7 @@ _DECLARADAS: Final = (
             "sem_meios",
             "nao_ha_outra",
             "ja_nao_muda",
+            "por_aceitar",
             "por_mudar",
             "nome_recusa",
             "nif_recusa",

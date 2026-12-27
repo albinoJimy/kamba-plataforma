@@ -40,6 +40,7 @@ GUIOES = (
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
     "variantes", "sugestoes", "gestao", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel",
+    "aprovacao_do_dono",
     "segunda_pessoa",
 )
 #: Os guioes que so `staging` responde, e porque.

@@ -1702,6 +1702,9 @@ INVENTARIO = {
         "prazo_reserva_min": ("integer", SIM, None, "nao — os minutos que a loja da para pagar; nulo sao as 24 h"),
         # KAM-411 (revisao do painel de gestao).
         "prolongada_ate": ("timestamp with time zone", SIM, None, "nao — ate quando a loja deu mais tempo para pagar"),
+        # KAM-432 (revisao da confirmacao do dono).
+        "confirmacao_dono_ate": ("timestamp with time zone", SIM, None, "nao — ate quando a loja aceita ou recusa"),
+        "confirmacao_dono_at": ("timestamp with time zone", SIM, None, "nao — quando a loja aceitou"),
         "expira_at": (
             "timestamp with time zone",
             SIM,
@@ -6411,6 +6414,8 @@ class TestInventario(ComBase):
                     "orders_mirror_origem_ck",
                     "orders_mirror_estado_ck",
                     "orders_mirror_confirmacao_ck",
+                    "orders_mirror_confirmacao_ate_ck",
+                    "orders_mirror_confirmacao_at_ck",
                     "orders_mirror_total_ck",
                     "orders_mirror_currency_ck",
                     "orders_mirror_snapshot_ck",

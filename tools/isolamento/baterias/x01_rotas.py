@@ -756,7 +756,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As sessenta e cinco rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As sessenta e sete rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -769,7 +769,7 @@ registar_caso(
 #: do KAM-406, as duas da morada do KAM-395, as duas da ficha do produto do KAM-388, as duas do
 #: cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os
 #: indicadores do KAM-412 e, no fim, as tres do stock por ponto do KAM-391, a da encomenda incerta
-#: do KAM-440 e as dez da gestao das vendas do KAM-411.
+#: do KAM-440, as dez da gestao das vendas do KAM-411 e as duas da confirmacao do dono do KAM-432.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -817,6 +817,8 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-variants",
+    "rota:com:api/interna:apiInterna:POST:/internal/pending-approvals",
+    "rota:com:api/interna:apiInterna:POST:/internal/decide-order",
     "rota:com:api/interna:apiInterna:POST:/internal/cancel-order",
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-cancellation",
     "rota:com:api/interna:apiInterna:POST:/internal/reschedule-delivery",
@@ -1265,6 +1267,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso",
     # KAM-399: a resposta da loja a um pedido de cancelamento.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
+    # KAM-432: a loja aceita ou recusa uma encomenda.
+    "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
     # KAM-410: o painel do dia, e o pagamento de uma encomenda.
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia",
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento",
@@ -1375,6 +1379,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao": (409,),
     # KAM-399: o pedido de B nao existe para o COM no tenant da sessao, e o painel da 409.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento": (409,),
+    # KAM-432: a encomenda de B nao existe para o COM no tenant da sessao, e o painel da 409.
+    "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao": (409,),
     # KAM-433. A pagina, o codigo e o cancelamento sao do tenant da sessao. Retirar a pessoa de
     # B responde **so** 404: no tenant da sessao ela nao existe.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa": (200,),

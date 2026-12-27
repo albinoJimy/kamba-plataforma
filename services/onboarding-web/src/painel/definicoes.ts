@@ -39,6 +39,7 @@ type Flag =
   | "KAMBA_REVISAO_DA_ENCOMENDA"
   | "COM_PREPARACAO"
   | "COM_CANCELAMENTO"
+  | "COM_APROVACAO_DO_DONO"
   | "COM_SAIDA_E_ENTREGA";
 
 interface Textos {
@@ -71,6 +72,20 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
       "Uma encomenda por pagar, o cliente cancela-a sempre. Numa já paga, com «Não» é a loja que aceita ou recusa cada pedido. " +
       "Com «Sim», cancela-se logo se a preparação ainda não começou ou vai em «Em preparação», e a loja tem de devolver o dinheiro ao cliente.",
     flags: ["COM_CANCELAMENTO"],
+  },
+  "encomendas.aprovar": {
+    titulo: "Aceitar cada encomenda antes do pagamento",
+    ajuda:
+      "Com «Sim», o cliente só recebe os dados para pagar depois de a loja aceitar a encomenda. " +
+      "Com «Não», só espera pela loja a encomenda que tenha um produto marcado para confirmar consigo.",
+    flags: ["COM_APROVACAO_DO_DONO"],
+  },
+  "encomendas.aprovacao_prazo_min": {
+    titulo: "Quanto tempo tem para aceitar ou recusar",
+    ajuda:
+      "Se passar este tempo sem resposta sua, a encomenda cancela-se sozinha e o cliente é avisado. " +
+      "Vale para as encomendas feitas depois de gravar.",
+    flags: ["COM_APROVACAO_DO_DONO"],
   },
   "lembretes.marcacao": {
     titulo: "Lembrar as marcações aos clientes",
@@ -289,6 +304,7 @@ export function corpoDasDefinicoes(
     // As flags do COM ligam-se com «1».
     COM_PREPARACAO: ambiente["COM_PREPARACAO"]?.trim() === "1" ? "ligada" : "",
     COM_CANCELAMENTO: ambiente["COM_CANCELAMENTO"]?.trim() === "1" ? "ligada" : "",
+    COM_APROVACAO_DO_DONO: ambiente["COM_APROVACAO_DO_DONO"]?.trim() === "1" ? "ligada" : "",
     COM_SAIDA_E_ENTREGA: ambiente["COM_SAIDA_E_ENTREGA"]?.trim() === "1" ? "ligada" : "",
   };
   const mostra = (d: Definicao): boolean =>

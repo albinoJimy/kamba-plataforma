@@ -22,7 +22,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0175"
-down_revision = "0169"
+down_revision = "0166"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior do HND nao escreve as colunas nem as le.

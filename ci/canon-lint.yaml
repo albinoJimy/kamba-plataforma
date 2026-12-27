@@ -856,6 +856,18 @@ dominios_historicos:
       declaracao que esta entrada cobre. O passo de descida recusa-se se houver
       linhas com elas, porque o audit_log e append-only e nenhum papel tem
       DELETE. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0166_confirmacao_do_dono.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-432"
+    data: "2026-12-27"
+    razao: >-
+      A 0166 (KAM-432) acrescenta ao dominio order.owner_decide, e o dicionario
+      §3.2 passa a declarar trinta e tres (emenda 1.288). O upgrade escreve as
+      trinta e tres; o downgrade repoe as trinta e duas da 0159, e e essa
+      declaracao que esta entrada cobre. O passo de descida recusa-se se houver
+      linhas com ela, porque o audit_log e append-only e nenhum papel tem
+      DELETE. Renumerar a revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0123_avisos_guardados.py"
     tabela: "held_notices"
     coluna: "motivo"

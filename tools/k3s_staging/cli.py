@@ -12,7 +12,7 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    ajuda_na_pesquisa, aplicar, assistente_no_painel, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, canais, cancelar,
+    ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, canais, cancelar,
     cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
@@ -67,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
+    jornada.argumentos(c)
+    c = comandos.add_parser("aprovacao-do-dono", help="a loja aceita, recusa ou nao responde a um pedido em staging, no no: medicao, nao gate (KAM-432)")
     jornada.argumentos(c)
     c = comandos.add_parser("gestao", help="a loja prolonga, corrige e liberta uma encomenda em staging, no no: medicao, nao gate (KAM-411)")
     jornada.argumentos(c)
@@ -191,6 +193,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return cancelar.comando(raiz, opcoes)
         if opcoes.comando == "cancelar-encomenda":
             return cancelar_encomenda.comando(raiz, opcoes)
+        if opcoes.comando == "aprovacao-do-dono":
+            return aprovacao_do_dono.comando(raiz, opcoes)
         if opcoes.comando == "gestao":
             return gestao.comando(raiz, opcoes)
         if opcoes.comando == "assistente-no-painel":

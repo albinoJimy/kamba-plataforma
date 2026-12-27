@@ -61,7 +61,7 @@ export async function montar(
     confirmacao_dono: opcoes.confirmacaoDono ?? "nao_aplicavel",
     numero_publico: "K-0001",
     meio_pagamento: opcoes.meio ?? null,
-    criado_at: new Date(opcoes.criadaEm ?? AGORA).toISOString(),
+    cobravel_desde: new Date(opcoes.criadaEm ?? AGORA).toISOString(),
     prazo_reserva_min: opcoes.prazo ?? null,
   });
   if (!opcoes.semProxyPay) base.estado.contas.push({

@@ -245,6 +245,9 @@ class Dependencias:
     #: chama. `None` enquanto ninguem a liga, e nesse caso **nada se confirma**
     #: — que e o lado seguro: uma accao sensivel por confirmar nao executa.
     accoes_do_dono: Any | None = None
+    #: KAM-432. A resposta do dono a um pedido por aceitar (`aprovacao_da_loja.AprovacoesPeloCom`), que
+    #: so o grafo do dono chama. `None` e nada se decide. **Nao e uma tool**: nenhum modelo a ve.
+    aprovacoes: Any | None = None
     #: KAM-123. O envio de uma proposta de orcamento depois de o botao dar
     #: `confirmada`: a `PortaDeOrcamento` de `kamba_agr/orcamento/porta.py`, que
     #: so o no `confirm` do grafo do dono chama. `None` e **nada se envia**, e o
