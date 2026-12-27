@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { EnvSecretProvider } from "@kamba/core-ts/secrets";
 import type { MotivoDaKassala } from "@kamba/core-ts/sms";
 
-import { criarAlertas } from "../src/alertas/processo.ts";
+import { criarApp } from "../src/alertas/processo.ts";
 import { NOME, A_PISCAR_MS, JANELA_MS, LEMBRAR_MS, TECTO_POR_ALERTA, TECTO_TOTAL } from "../src/alertas/regras.ts";
 import { montarEnvio } from "../src/alertas_sms.ts";
 
@@ -39,8 +39,8 @@ const mandar = async (texto: string): Promise<MotivoDaKassala | null> => {
   textos.push(texto);
   return respostas.shift() ?? null;
 };
-const novo = (o: Partial<Parameters<typeof criarAlertas>[0]> = {}) =>
-  criarAlertas({ ambiente: "staging", mandar, ficheiro, log, agora: () => relogio, ...o });
+const novo = (o: Partial<Parameters<typeof criarApp>[0]> = {}) =>
+  criarApp({ ambiente: "staging", mandar, ficheiro, log, agora: () => relogio, ...o });
 
 type App = ReturnType<typeof novo>;
 const corpo = (status: string, etiquetas: Record<string, string> = {}, desde = INICIO) => ({

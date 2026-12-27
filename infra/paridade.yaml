@@ -687,6 +687,15 @@ diferencas:
     razao: >-
       KAM-443: o endereço e a credencial do `gwy-canais`, que produção não corre.
     credor: KAM-102
+  - eixo: servico
+    nomes:
+      - "alertas-sms"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-527: os alertas graves por SMS. Em produção o Alertmanager continua sem notificador. Falta medir em
+      `staging`, um número que não venha da lista de ensaio, e a ordem do fundador.
+    credor: KAM-527
   - eixo: job
     nomes:
       - "retencao-e-purga"

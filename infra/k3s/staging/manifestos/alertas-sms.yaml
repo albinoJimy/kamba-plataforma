@@ -1,0 +1,158 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "PersistentVolumeClaim"
+    metadata:
+      name: "alertas-sms-data"
+      namespace: "kamba-staging"
+    spec:
+      accessModes:
+        - "ReadWriteOnce"
+      resources:
+        requests:
+          storage: "1Gi"
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "alertas-sms-segredos"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "alertas-sms"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL < /run/kamba/valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL || :\nIFS= read -r KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS < /run/kamba/valores/KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS || :\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}\"\nKAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS=\"${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}\"\n"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "alertas-sms"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "alertas-sms"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "alertas-sms"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "alertas-sms"
+      namespace: "kamba-staging"
+      labels:
+        app.kubernetes.io/name: "alertas-sms"
+      annotations:
+        kamba/imagem: "services/onboarding-web/Dockerfile"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "alertas-sms"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "alertas-sms"
+            kamba/rede-ops: "sim"
+            kamba/rede-app: "sim"
+            kamba/saida: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "alertas-sms"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+                - "/usr/local/bin/docker-entrypoint.sh"
+              args:
+                - "node"
+                - "services/onboarding-web/src/alertas_sms.ts"
+              env:
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "HTTP_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "KAMBA_AMBIENTE"
+                  value: "staging"
+                - name: "NODE_ENV"
+                  value: "production"
+                - name: "NO_PROXY"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,.internal"
+              readinessProbe:
+                httpGet:
+                  path: "/healthz"
+                  port: 3017
+                failureThreshold: 6
+                periodSeconds: 30
+                timeoutSeconds: 10
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "128Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "64Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/var/lib/alertas-sms"
+                  name: "alertas-sms-data"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+              startupProbe:
+                failureThreshold: 300
+                httpGet:
+                  path: "/healthz"
+                  port: 3017
+                periodSeconds: 3
+                timeoutSeconds: 10
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "alertas-sms-data"
+              persistentVolumeClaim:
+                claimName: "alertas-sms-data"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - configMap:
+                      name: "alertas-sms-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COMMIT_SHA"
+                          path: "valores/KAMBA_COMMIT_SHA"
+                        - key: "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
+                          path: "valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
+                        - key: "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+                          path: "valores/KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+                      name: "kamba-staging-valores"
+                  - configMap:
+                      name: "lancador"

@@ -49,7 +49,12 @@ export function lerEstado(texto: string): Estado {
   return { envios: lido.envios, grupos: lido.grupos };
 }
 
-export function criarAlertas(o: Opcoes): Hono {
+interface Alertas {
+  readonly receber: (corpo: unknown) => Promise<200 | 503>;
+  readonly metricas: () => string;
+}
+
+function criarAlertas(o: Opcoes): Alertas {
   const agora = o.agora ?? Date.now;
   const contas = new Map<ResultadoDoAlerta, number>(RESULTADOS.map((r) => [r, 0]));
   let estado = VAZIO;
@@ -105,10 +110,13 @@ export function criarAlertas(o: Opcoes): Hono {
 
   // Um de cada vez: dois ao mesmo tempo liam a mesma conta e passavam os dois.
   let fila: Promise<unknown> = Promise.resolve();
-  const app = new Hono();
-  app.get("/healthz", (c) => c.json({ status: "ok" }));
-  app.get("/metrics", (c) =>
-    c.text(
+  return {
+    receber: (corpo) => {
+      const volta = fila.then(() => tratar(corpo));
+      fila = volta.catch(() => undefined);
+      return volta;
+    },
+    metricas: () =>
       [
         "# TYPE alertas_sms_total counter",
         ...RESULTADOS.map((r) => `alertas_sms_total{resultado="${r}"} ${contas.get(r)}`),
@@ -118,8 +126,14 @@ export function criarAlertas(o: Opcoes): Hono {
         `alertas_sms_no_tecto ${noTecto(estado, agora()) ? 1 : 0}`,
         "",
       ].join("\n"),
-    ),
-  );
+  };
+}
+
+export function criarApp(o: Opcoes): Hono {
+  const alertas = criarAlertas(o);
+  const app = new Hono();
+  app.get("/healthz", (c) => c.json({ status: "ok" }));
+  app.get("/metrics", (c) => c.text(alertas.metricas()));
   app.post("/alerta", async (c) => {
     if (!(Number(c.req.header("content-length")) <= CORPO_MAXIMO)) return c.body(null, 413);
     let corpo: unknown;
@@ -128,9 +142,7 @@ export function criarAlertas(o: Opcoes): Hono {
     } catch {
       return c.body(null, 400);
     }
-    const volta = fila.then(() => tratar(corpo));
-    fila = volta.catch(() => undefined);
-    return c.body(null, await volta);
+    return c.body(null, await alertas.receber(corpo));
   });
   return app;
 }

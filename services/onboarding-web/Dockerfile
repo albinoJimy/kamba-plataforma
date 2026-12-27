@@ -71,6 +71,8 @@ ENV NODE_ENV=production \
     PORT=3003 \
     KAMBA_COMMIT_SHA=${KAMBA_COMMIT_SHA}
 COPY --from=deps /app ./
+# KAM-527: onde o `alertas-sms` guarda a conta dos SMS. Um volume novo do Docker nasce com o dono desta pasta.
+RUN install -d -o node -g node /var/lib/alertas-sms
 USER node
 EXPOSE 3003
 CMD ["node", "services/onboarding-web/src/server.ts"]

@@ -2164,7 +2164,8 @@ services:
     <<: *endurecido
     user: "65534:65534"
     volumes:
-      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      # So aqui: o de `prod` nao leva o SMS (KAM-527).
+      - ./staging/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
     command:
       - "--config.file=/etc/alertmanager/alertmanager.yml"
@@ -2179,6 +2180,46 @@ services:
       interval: 15s
       timeout: 5s
       retries: 8
+      start_period: 300s
+
+  # KAM-527: os P1 do Alertmanager, por SMS, ao telefone do fundador. Na imagem do `onboarding-web`, que traz a
+  # Kassala, e num processo so dele: fora da `data`, nao espera pela base nem pela fila, que sao do que os P1
+  # falam. Sem a chave ou sem o numero arranca na mesma, e a `alertas_sms_pronto` fica a zero.
+  alertas-sms:
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/onboarding-web/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["node", "services/onboarding-web/src/alertas_sms.ts"]
+    environment:
+      <<: [*node-env, *saida]
+      KAMBA_AMBIENTE: staging
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
+      KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
+    volumes:
+      # A conta dos SMS: sem ela, um reinicio dava os tectos por gastar.
+      - alertas-sms-data:/var/lib/alertas-sms
+    networks:
+      - ops
+      # So para o `proxy-saida`.
+      - app
+    mem_limit: 128m
+    cpus: 0.25
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3017/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
       start_period: 300s
 
   # ================================================= perfil `staging-obs`
@@ -2272,3 +2313,4 @@ volumes:
   seaweedfs-data:
   prometheus-data:
   alertmanager-data:
+  alertas-sms-data:

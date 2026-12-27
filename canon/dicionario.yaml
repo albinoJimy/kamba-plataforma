@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.281"
+versao_dicionario: "1.283"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -34557,6 +34557,57 @@ entradas:
       - "agg_tenant_dia.pedidos_devolvidos"
     nomes_nota:
       - "pedidos_pagos"
+    variantes_literais: []
+  - seccao: "3.155"
+    conceito: "Processo que manda os alertas graves"
+    canonico: "alertas-sms"
+    literais:
+      - "alertas-sms"
+    nomes:
+      - "alertas"
+      - "sms"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.155"
+    conceito: "O que se fez de cada chamada"
+    canonico: "alertas_sms_total"
+    literais:
+      - "alertas_sms_total"
+    nomes:
+      - "alertas_sms_total"
+    nomes_nota:
+      - "enviado"
+      - "incerto"
+      - "falhado"
+      - "repetido"
+      - "tecto"
+    variantes_literais: []
+  - seccao: "3.155"
+    conceito: "Se há com que mandar, e se um tecto está a calar"
+    canonico: "alertas_sms_pronto, alertas_sms_no_tecto"
+    literais:
+      - "alertas_sms_pronto"
+      - "alertas_sms_no_tecto"
+    nomes:
+      - "alertas_sms_pronto"
+      - "alertas_sms_no_tecto"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.155"
+    conceito: "Os alertas deste caminho"
+    canonico: "alertas_sms_a_falhar, alertas_sms_tecto_atingido, alertas_sms_parado"
+    literais:
+      - "alertas_sms_a_falhar"
+      - "alertas_sms_tecto_atingido"
+      - "alertas_sms_parado"
+    nomes:
+      - "alertas_sms_a_falhar"
+      - "alertas_sms_tecto_atingido"
+      - "alertas_sms_parado"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

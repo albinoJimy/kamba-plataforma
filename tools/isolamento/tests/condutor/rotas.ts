@@ -58,8 +58,9 @@
  */
 
 import { createHash, createHmac, randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync, writeSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -6202,6 +6203,52 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// --------------------------------------------------- os alertas por SMS (KAM-527)
+
+/**
+ * O processo que manda os alertas graves, com o que se sabe de B em cada campo que um alerta traz.
+ *
+ * Quem chama está na rede `ops` e não tem credencial. O que se prova é que nada de B passa do pedido
+ * para o SMS nem para o registo: os dois vão na `nota`, que o oráculo varre.
+ */
+async function grupoDosAlertas(relatorio: Relatorio): Promise<void> {
+  const deB = [...canarios(), ambiente("KAMBA_X01_TENANT_B") || "sem-tenant-b"].join(" ");
+  const { criarApp } = (await importarDoRepo("services/onboarding-web/src/alertas/processo.ts")) as {
+    criarApp: (o: unknown) => AppHono;
+  };
+  const saiu: string[] = [];
+  const registar = (campos: unknown): void => void saiu.push(JSON.stringify(campos));
+  const pasta = mkdtempSync(join(tmpdir(), "x01-alertas-"));
+  try {
+    const app = criarApp({
+      ambiente: "staging",
+      mandar: async (texto: string) => {
+        saiu.push(texto);
+        return null;
+      },
+      ficheiro: join(pasta, "envios.json"),
+      log: { info: registar, error: registar },
+    });
+    const etiquetas = { alertname: deB, componente: deB, job: deB, instance: deB, tenant_id: deB, severity: "P1" };
+    const body = JSON.stringify({
+      status: "firing",
+      externalURL: deB,
+      commonAnnotations: { resumo: deB },
+      alerts: [{ status: "firing", labels: etiquetas, annotations: { resumo: deB }, startsAt: new Date().toISOString(), generatorURL: deB }],
+    });
+    const item = "rota:onboarding-web:alertas/processo:criarApp:";
+    const headers = { "content-length": String(Buffer.byteLength(body)) };
+    const medida = await medir(`${item}POST:/alerta`, "POST", "/alerta", app, { method: "POST", body, headers });
+    relatorio.rotas.push(
+      medida.executado ? { ...medida, nota: saiu.join("\n") } : medida,
+      await medir(`${item}GET:/healthz`, "GET", "/healthz", app),
+      await medir(`${item}GET:/metrics`, "GET", "/metrics", app),
+    );
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+}
+
 // ---------------------------------------------------------------------- o main
 
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
@@ -6210,6 +6257,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   "callback-pay": grupoDoCallbackDoPay,
   hnd: grupoDoHnd,
   canais: grupoDosCanais,
+  alertas: grupoDosAlertas,
   contacto: grupoDoContacto,
   // O nome tem de ser o mesmo do `GRUPOS` do `condutor/ponte.py`: um grupo que
   // so exista num dos lados e um caso que nunca corre.
