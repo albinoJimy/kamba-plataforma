@@ -167,4 +167,4 @@ class TestOsCanaisNoProcessoDoGwy(ComServico):
         self.processos.append(processo)
         self.assertEqual(processo.popen.wait(timeout=120), 0, processo.diagnostico(8000))
         # Um ficheiro sem casos tambem sai com zero.
-        self.assertIn("pass 8", processo.texto(), processo.diagnostico(8000))
+        self.assertIn("pass 9", processo.texto(), processo.diagnostico(8000))

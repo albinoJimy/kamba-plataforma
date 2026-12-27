@@ -811,6 +811,11 @@ INVENTARIO = {
         ),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "actualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        # KAM-548 (0189): o registo do numero na Meta.
+        "registado_em": ("timestamp with time zone", SIM, None, "nao"),
+        "registo_tentativas": ("integer", NAO, "0", "nao"),
+        "registo_proxima_em": ("timestamp with time zone", SIM, None, "nao"),
+        "registo_motivo": ("text", SIM, None, "nao — um codigo nosso ou o da Meta, **nunca o PIN**"),
     },
     # ------------------------------------------------- KAM-017 (0018)
     #
@@ -6705,6 +6710,9 @@ class TestInventario(ComBase):
                     "channel_onboarding_recursos_ck",
                     "channel_onboarding_pin_ref_ck",
                     "channel_onboarding_motivo_ck",
+                    # KAM-548 (0189).
+                    "channel_onboarding_registo_tentativas_ck",
+                    "channel_onboarding_registo_motivo_ck",
                     # ------------------------------------- KAM-017 (0018)
                     # A chave, a unicidade por canal (que e o criterio 9 pela
                     # base: a reconexao repoe em vez de duplicar), os **dois**

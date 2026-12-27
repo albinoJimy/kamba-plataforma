@@ -68,7 +68,10 @@ export const SQL_CASO_POR_NUMERO =
 
 const COLUNAS_DO_GUIA = `g.onboarding_id::text AS onboarding_id, g.estado, g.preflight_at, g.iniciado_at,
   g.motivo, g.tentativa_id, g.phone_number_id, g.waba_id, g.numero_confirmado, g.sincronizado,
-  g.actualizado_at, c.preflight`;
+  g.actualizado_at, c.preflight,
+  (SELECT o.registo_motivo FROM platform.channel_onboarding o
+    JOIN platform.tenant_channels k ON k.tenant_id = o.tenant_id AND k.id = o.channel_id AND k.waba_id = o.waba_id AND k.channel_mode = 'cloud_only'
+    WHERE o.tenant_id = g.tenant_id AND k.phone_number_id = g.phone_number_id AND k.waba_id = g.waba_id AND o.registado_em IS NULL) AS registo_motivo`;
 
 /** O guia e o pré-voo do caso, pela RLS. */
 export const SQL_LER_GUIA = `SELECT ${COLUNAS_DO_GUIA}
@@ -293,6 +296,7 @@ function guiaDe(l: Linha): EstadoGuardado {
     wabaId: textoOuNulo(l["waba_id"]),
     numeroConfirmado: l["numero_confirmado"] === true,
     sincronizado: l["sincronizado"] === true,
+    registoMotivo: textoOuNulo(l["registo_motivo"]),
     actualizadoEm: instanteOuNulo(l["actualizado_at"]) ?? new Date(0),
   };
 }

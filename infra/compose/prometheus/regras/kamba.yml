@@ -626,6 +626,30 @@ groups:
           resumo: Ninguem esta a medir as sincronizacoes das lojas; uma parada nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
 
+      # ---------------------------------- o numero novo por registar na Meta (KAM-548)
+      #
+      # Sem o registo o numero nao envia. Uma hora e *proposta*: cabem nela as tres primeiras tentativas.
+      - alert: numero_por_registar
+        expr: 'max(guia_numero_por_registar_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com o numero ligado ha mais de uma hora e por registar na Meta. Nao consegue enviar mensagens.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
+
+      - alert: numeros_por_registar_por_medir
+        expr: 'absent(guia_numero_por_registar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir os numeros por registar na Meta; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
+
       # ---------------------------------- a loja que cumpriu tudo e nao se activa (KAM-547)
       #
       # Conta desde o teste passado. Uma hora e *proposta*. O registo do lote diz a loja e o que lhe falta.

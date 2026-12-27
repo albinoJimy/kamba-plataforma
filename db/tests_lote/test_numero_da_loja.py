@@ -112,7 +112,7 @@ class TestNumeroDaLoja(ComBase):
         self.assertEqual(self.ficaram(), "0")
 
     def test_a_consulta_do_runbook_corre(self) -> None:
-        for guia in ("numero-por-confirmar.md", "activacao-parada.md", "sincronizacao-da-loja.md"):
+        for guia in ("numero-por-confirmar.md", "activacao-parada.md", "sincronizacao-da-loja.md", "numero-por-registar.md"):
             with self.subTest(guia=guia):
                 texto = (node.RAIZ / "docs/runbooks" / guia).read_text(encoding="utf-8")
                 self.sql(texto.split("```sql\n")[1].split("```")[0])

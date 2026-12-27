@@ -82,7 +82,7 @@ import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR, modelosDasLojas } from "./lote/modelos.ts";
 import { conferenciaDosNumeros } from "./lote/numeros.ts";
 import { sincronizacaoDasLojas } from "./lote/sincronizacao.ts";
-import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./lote/retidos.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
@@ -302,6 +302,7 @@ async function principal(): Promise<void> {
       void RETIDOS.ler(lote, log);
       void SUSPENSAS.ler(lote, log);
       void NUMERO_POR_CONFIRMAR.ler(lote, log);
+      void NUMERO_POR_REGISTAR.ler(lote, log);
       void SINCRONIZACAO_POR_PEDIR.ler(lote, log);
       void SINCRONIZACAO_POR_ACABAR.ler(lote, log);
       void ACTIVACAO_PARADA.ler(lote, log);

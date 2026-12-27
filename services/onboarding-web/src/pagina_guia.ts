@@ -105,6 +105,8 @@ const GUIAO = `
   var PRAZO='A ligação não acabou a tempo. No WhatsApp Business, abra Definições, Conta e Business Platform, e desligue a KAMBÁ. Depois volte aqui e toque em «Ligar o WhatsApp».';
   var RECUSADA='O número não ficou ligado. Espere uns minutos e toque outra vez em «Ligar o WhatsApp», com o número que deu no registo. Se voltar a falhar, fale com o seu contacto da KAMBÁ.';
   var CAIU='O número da loja foi desligado da KAMBÁ. Para o ligar outra vez, toque em «Ligar o WhatsApp».';
+  // KAM-548. Quem desliga a confirmação é o dono, na conta dele: o PIN nunca se pede.
+  var PIN='O número está ligado, mas ainda não consegue enviar mensagens, porque tem na Meta uma confirmação em dois passos com outro PIN. No Gestor do WhatsApp, abra as definições do número, escolha «Confirmação em dois passos» e desligue-a. Tentamos outra vez sozinhos, no máximo dentro de 24 horas. Se não conseguir desligá-la, fale com o seu contacto da KAMBÁ.';
   function desenharItens(itens){
     lista.textContent='';
     (itens||[]).forEach(function(i){
@@ -118,7 +120,7 @@ const GUIAO = `
     return api('/api/es/estado').then(function(r){
       if(r.estado!==200){mostrar('Sessão expirada. Entre outra vez com o código SMS.');return;}
       var c=r.corpo;
-      mostrar(c.motivo==='sincronizacao_vencida'?PRAZO:c.motivo==='ligacao_recusada'?RECUSADA:c.estado==='desligado'?CAIU:c.estado==='subscrito'||c.estado==='a_sincronizar'?A_ESPERA:'Estado: '+c.estado);desenharItens(c.preflight);
+      mostrar(c.motivo==='sincronizacao_vencida'?PRAZO:c.motivo==='ligacao_recusada'?RECUSADA:c.estado==='desligado'?CAIU:c.pin_recusado?PIN:c.estado==='subscrito'||c.estado==='a_sincronizar'?A_ESPERA:'Estado: '+c.estado);desenharItens(c.preflight);
     });
   }
   document.getElementById('preflight').addEventListener('submit',function(ev){

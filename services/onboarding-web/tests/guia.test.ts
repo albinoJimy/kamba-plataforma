@@ -362,6 +362,13 @@ describe("KAM-093 HTTP: isolamento (sessao do dono A nao ve nem retoma o caso B)
     await m.repositorio.transitar(a.id, "es_concluido", "subscrito", {});
     await m.repositorio.transitar(a.id, "subscrito", "a_sincronizar", {});
     assert.match((await abrir()).texto, /pode demorar até 24 horas/);
+    // KAM-548: com o PIN recusado pela Meta, a página diz ao dono o que desligar, em qualquer estado ligado.
+    const ler = m.repositorio.abrir.bind(m.repositorio);
+    m.repositorio.abrir = async (id) => ({ ...(await ler(id)), registoMotivo: "pin_recusado" });
+    assert.match((await abrir()).texto, /«Confirmação em dois passos» e desligue-a/);
+    m.repositorio.abrir = async (id) => ({ ...(await ler(id)), registoMotivo: "meta_131000" });
+    assert.match((await abrir()).texto, /pode demorar até 24 horas/);
+    m.repositorio.abrir = ler;
     await m.repositorio.transitar(a.id, "a_sincronizar", "falhado", { motivo: "numero_divergente" });
     assert.deepEqual(await abrir(), { motivo: null, texto: "Estado: falhado" });
   });
