@@ -1510,6 +1510,48 @@ tests:
               resumo: "Ninguem esta a medir as sincronizacoes das lojas; uma parada nao dava alerta."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
 
+  # KAM-548.
+  - interval: 1m
+    name: "numero_por_registar: uma hora certa nao chega, mais de uma hora TEM de disparar"
+    input_series:
+      - series: 'guia_numero_por_registar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '3600x20 3601x20 0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: numero_por_registar
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: numero_por_registar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ha uma loja com o numero ligado ha mais de uma hora e por registar na Meta. Nao consegue enviar mensagens."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
+      - eval_time: 75m
+        alertname: numero_por_registar
+        exp_alerts: []
+
+  - interval: 1m
+    name: "numeros_por_registar_por_medir: sem a serie, TEM de disparar"
+    input_series:
+      - series: 'guia_sincronizacao_por_acabar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: numeros_por_registar_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: numeros_por_registar_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ninguem esta a medir os numeros por registar na Meta; um parado nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
+
   # KAM-547.
   - interval: 1m
     name: "activacao_parada: uma hora certa nao chega, mais de uma hora TEM de disparar"

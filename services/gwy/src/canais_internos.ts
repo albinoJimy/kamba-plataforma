@@ -36,7 +36,9 @@ import {
   GraphHttp,
   Onboarding,
   REF_DA_KEK,
+  type VoltaDoRegisto,
   kekParaCifrar,
+  registarNumeros,
   versaoDaGraph,
 } from "@kamba/core-ts/onboarding";
 import { ANFITRIAO_DA_GRAPH } from "@kamba/core-ts/outbound";
@@ -87,6 +89,8 @@ export interface CanaisInternos {
   readonly desfecho: DesfechoDosCanais;
   /** `undefined` quando a rota não se serve. */
   readonly canais: DependenciasDosCanais | undefined;
+  /** Regista na Meta os números novos que esperam (KAM-548). `undefined` sem com que falar com ela. */
+  readonly registar: (() => Promise<VoltaDoRegisto>) | undefined;
   /** Fecha as ligações à base. */
   fechar(): Promise<void>;
 }
@@ -113,6 +117,7 @@ const GRAPH_SEM_META: Graph = {
   subscrever: () => Promise.reject(new SemMetaError()),
   lerSubscricoes: () => Promise.reject(new SemMetaError()),
   anularSubscricao: () => Promise.reject(new SemMetaError()),
+  registar: () => Promise.reject(new SemMetaError()),
 };
 
 /** O cofre correspondente. Nunca chega a ser chamado: a troca vem antes. */
@@ -225,7 +230,7 @@ export interface OpcoesDosCanais {
 
 /** Sem rota: quem arranca sai. */
 function fora(desfecho: DesfechoDosCanais): CanaisInternos {
-  return { desfecho, canais: undefined, fechar: async () => {} };
+  return { desfecho, canais: undefined, registar: undefined, fechar: async () => {} };
 }
 
 /**
@@ -287,6 +292,8 @@ async function montar(o: OpcoesDosCanais): Promise<CanaisInternos> {
         (sql) => new Onboarding({ sql, graph, cofre, vertical: VERTICAL, log }),
       ),
     },
+    // O conjunto dá uma ligação por instrução: nenhuma fica presa enquanto se fala com a Meta.
+    registar: "falta" in meta ? undefined : () => registarNumeros({ sql: pool as unknown as ClienteSql, graph, cofre, log }),
     fechar: () => pool.end(),
   };
 }

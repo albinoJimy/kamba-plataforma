@@ -395,6 +395,8 @@ export interface EstadoGuardado {
   readonly numeroConfirmado: boolean;
   /** `true` depois de o KAM-017 dar a sincronização por concluída (ou em `cloud_only`). */
   readonly sincronizado: boolean;
+  /** Porque é que a Meta ainda não registou um número novo (KAM-548), ou `null`. */
+  readonly registoMotivo: string | null;
   readonly actualizadoEm: Date;
 }
 

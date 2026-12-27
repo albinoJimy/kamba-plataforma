@@ -218,6 +218,28 @@ describe("a rota com o que o arranque monta (KAM-443)", () => {
     assert.deepEqual((await base.query(sql, [boa.waba_id])).rows, antes);
   });
 
+  it("KAM-548: o arranque dá com que registar um número novo, e o PIN dele é o do cofre", async () => {
+    const novo = {
+      ...corpoDe(TENANT, `123${digitos(12)}`),
+      session_info: { sessionInfoVersion: SESSION_INFO_VERSION, extras: { featureType: "whatsapp_business_onboarding" } },
+    };
+    assert.equal((await ligar(internos, novo)).status, 201);
+    const { rows } = await base.query<{ id: string }>(
+      `INSERT INTO platform.onboarding_case (tenant_id, fase, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac)
+       VALUES ($1, 'aguarda_es', 'convite', 'Loja de ensaio', 'mercearia', '\\x01', sha256($2), '\\x01', sha256($2)) RETURNING id`,
+      [TENANT, Buffer.from(novo.waba_id)],
+    );
+    await base.query(
+      `INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, phone_number_id, waba_id, numero_confirmado, numero_ligado_at)
+       VALUES ($1, $2, 'verificado', $3, $4, true, now())`,
+      [rows[0]?.id, TENANT, novo.phone_number_id, novo.waba_id],
+    );
+    assert.deepEqual(await internos.registar?.(), { registados: 1, motivos: [] });
+    const pin = graph.pinDoNumero(novo.phone_number_id);
+    assert.match(String(pin), /^\d{6}$/);
+    assert.ok(Object.entries(segredos).some(([nome, valor]) => nome.startsWith("KAMBA_SECRET_META_PIN_2FA__") && valor === pin));
+  });
+
   it("com a ligação do kamba_app, recusa e não escreve", async () => {
     const errado = await arrancar(exigir("ENSAIO_URL_APP"));
     try {

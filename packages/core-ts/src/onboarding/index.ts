@@ -139,3 +139,16 @@ export {
   voltaDoSemDono,
 } from "./sem_dono.ts";
 export type { PortasDoSemDono, ResultadoDoSemDono } from "./sem_dono.ts";
+
+export {
+  ESPERAS_DO_REGISTO_MIN,
+  REGISTOS_POR_VOLTA,
+  SQL_NUMERO_POR_REGISTAR,
+  SQL_PIN_DO_NUMERO,
+  SQL_RECLAMAR_POR_REGISTAR,
+  SQL_REGISTADO,
+  SQL_REGISTO_FALHADO,
+  motivoDoRegisto,
+  registarNumeros,
+} from "./registo.ts";
+export type { OpcoesDoRegisto, VoltaDoRegisto } from "./registo.ts";
