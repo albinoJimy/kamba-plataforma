@@ -72,7 +72,7 @@ IMPRESSOES = {
     # KAM-299: a instrucao que finge vir do sistema.
     "1.5.0": "b69ca99a90ec3685e1be4325b2357be37df05bf98ee7d40686f105efcaa4271e",
     # KAM-453: dois telefones, ou uma referencia, deixam de ser um cartao; o IBAN tem pais.
-    "1.5.1": "0fa7b0d7f7bf733304f1bacfde99b86aaa2ffaeb944d392b1c8baa62afdde9ba",
+    "1.5.1": "230494fc9a809bf7f72b08323ed3bd23255255cac2488cbb6bb331593da83195",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.
@@ -341,10 +341,15 @@ class TestRedaccao(unittest.TestCase):
         }
         for nome, forma in formas.items():
             textos = [forma() for _ in range(400)]
+            trocados = [t for t in textos if regras.redigir_cartao(t) != t]
             with self.subTest(forma=nome):
+                if nome in ("de tres em tres", "244 a parte"):
+                    # Metade de um com metade do outro pode ter o inicio de uma marca: na duvida, troca-se.
+                    self.assertLess(len(trocados), 40)
+                    continue
                 if nome != "+244 colado":  # O «+» ja separa: nunca foi lido como cartao.
                     self.assertTrue(any(regras.luhn(re.sub(r"[^0-9]", "", t)[-18:]) for t in textos))
-                self.assertEqual([t for t in textos if regras.redigir_cartao(t) != t], [])
+                self.assertEqual(trocados, [])
 
     def test_o_cartao_ao_lado_do_telefone_sai(self) -> None:
         """KAM-453: a excepcao e da corrida inteira, e nunca parte um cartao."""
@@ -355,7 +360,22 @@ class TestRedaccao(unittest.TestCase):
                     self.assertIn(regras.MARCA_CARTAO, regras.redigir_cartao(texto))
                     self.assertNotIn(cartao, regras.redigir_cartao(texto))
         # O que tem a forma de um telefone ou de uma referencia, e mais um grupo de fora, ou comeca como um Diners.
-        for texto in ("30569 309025904", "923456789 00000", "00930 904800000 0008", "923456789923456784"):
+        # Um cartao que se apoia em dois vizinhos conhecidos, um de cada marca, e o que so tem a forma.
+        for texto, resto in (
+            ("250 378 282 246 310 005", "250 "),
+            ("ref 923 378-282-246-310-005", "ref 923 "),
+            ("15000 376 870 603 214 596 351", ""),
+            ("12781 367573401 48736 628064424", ""),
+            ("AO06/0044/0000/6729/5030/1010/2", ""),
+            ("AO06 - 0044 - 0000 - 6729 - 5030 - 1010 - 2", ""),
+            ("DZ580002100001113000000570", ""),
+        ):
+            with self.subTest(texto=texto):
+                redigido = regras.redigir_cartao(texto)
+                self.assertRegex(redigido, r"\[(cartao|conta) removid[oa]\]")
+                self.assertTrue(redigido.startswith(resto))
+                self.assertEqual(guardas.veredicto_por_regras(texto), "card_data")
+        for texto in ("30569 309025904", "923456789 00000", "00930 904800000 0008", "923456789923456784", "624140936 492605384"):
             with self.subTest(texto=texto):
                 self.assertEqual(regras.redigir_cartao(texto), regras.MARCA_CARTAO)
 
