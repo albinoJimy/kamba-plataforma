@@ -2,14 +2,13 @@
 
 Directório reservado pelo **KAM-001**; o conteúdo é do **KAM-003**.
 
-As migrações do schema `platform` correm por **Alembic**; as do Medusa são do
-próprio Medusa (`docs/tecnica/09` §7). O padrão é **expand/contract**: acrescentar,
+As migrações do schema `platform` correm por **Alembic** (`docs/tecnica/09` §7). O padrão é **expand/contract**: acrescentar,
 migrar dados, remover só numa versão posterior. Cada migração tem um `down` com corpo,
 e o teste de subir/descer é o *gate* 8 (`make ci-8`).
 
 O que o KAM-001 cria e que já se aplica aqui: o compose de desenvolvimento
-levanta o PostgreSQL 18.6 com `vector` e `pg_trgm` activos e as três bases
-(`kamba_platform`, `kamba_medusa`, `kamba_chatwoot`) criadas vazias — ver
+levanta o PostgreSQL 18.6 com `vector` e `pg_trgm` activos e as duas bases
+(`kamba_platform` e `kamba_chatwoot`) criadas vazias — ver
 `infra/compose/postgres/initdb/`. O `initdb` não cria uma única tabela, de propósito:
 as da `kamba_platform` são das migrações.
 

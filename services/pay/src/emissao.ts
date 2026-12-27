@@ -37,8 +37,10 @@
  * COM reservou, até o COM a cancelar por prazo (KAM-289, 2A).
  *
  * ```text
- * confirmacao_dono   a encomenda espera pelo dono (8A: fora da primeira onda;
- *                    o `03` §7.3 proíbe a referência antes do «sim»)
+ * confirmacao_dono   a encomenda espera pela loja, ou ela recusou-a: o `03` §7.3
+ *                    proíbe a referência antes do «sim». Não é falha, e não se
+ *                    alerta: quando a loja aceitar, o `order.owner_confirmed`
+ *                    traz a cobrança outra vez aqui (KAM-432)
  * sem_conta          a loja não tem conta do facilitador que possa cobrar
  * tecto              sem nível de confiança, ou o valor acima do tecto: o
  *                    *trigger* da `0065` recusaria o INSERT depois do POST
@@ -134,12 +136,12 @@ export const VALIDADE_DA_REFERENCIA_MS = pagamentos.PRAZO_DE_OMISSAO_MIN * 60_00
 
 /** O fim das 72 h da encomenda (KAM-398): o COM recusa um prazo que passe daí (`SQL_CONFIRMAR`). */
 export function tectoDoPrazo(encomenda: Readonly<Record<string, unknown>>): number {
-  return new Date(encomenda.criado_at as string | Date).getTime() + pagamentos.PRAZO_MAXIMO_MIN * 60_000;
+  return new Date(encomenda.cobravel_desde as string | Date).getTime() + pagamentos.PRAZO_MAXIMO_MIN * 60_000;
 }
 
 /**
  * Até quando se pode pagar a primeira cobrança: o prazo que o COM gravou na encomenda, a contar
- * de agora, e nunca além das 72 h da criação. Sem o tecto, uma loja com 72 h perdia todas as
+ * de agora, e nunca além das 72 h da criação (ou da aceitação da loja, KAM-432). Sem o tecto, uma loja com 72 h perdia todas as
  * encomendas: a cobrança nasce uns segundos depois delas, e o COM recusava o prazo.
  */
 export function validadeDaPrimeira(encomenda: Readonly<Record<string, unknown>>, agora: number): string {
@@ -228,7 +230,8 @@ export async function emitirReferencia(
     // encomenda que não se vê é RLS ou base errada, e não um caso de negócio.
     throw new Error("a encomenda do order.created nao se ve no tenant do envelope");
   }
-  if (String(lido.encomenda.confirmacao_dono) !== "nao_aplicavel") {
+  // Só se cobra a que não espera pela loja, ou a que ela já aceitou (KAM-432).
+  if (!["nao_aplicavel", "confirmada"].includes(String(lido.encomenda.confirmacao_dono))) {
     return { tipo: "recusada", motivo: "confirmacao_dono" };
   }
   if (lido.cobranca !== undefined && String(lido.cobranca.estado) !== "iniciada") {

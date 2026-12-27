@@ -81,8 +81,7 @@
  * (`tokenDoWabaPeloCofre`, a `kek_token_cliente` e o ambiente que o lançador
  * do cofre enche, ADR-L002), pelo `proxy-saida`. **A revogação está ligada
  * desde o KAM-233** ao LiteLLM (a chave pelo alias) e ao Chatwoot (a conta
- * suspensa), na rede interna; a Medusa continua sem adaptador (D3), e a saga
- * não lhe deixa recurso. Uma fase que precise de uma porta sem adaptador falha
+ * suspensa), na rede interna. Uma fase que precise de uma porta sem adaptador falha
  * pelo nome e fica parada, com alerta — nunca «feita» sem o lado de fora saber.
  * **Um LiteLLM sem base também**: um proxy que arranque sem a `kamba_litellm`
  * (a base dele desde o KAM-247) responde 500 ao `/key/list` (medido), e a fase
@@ -107,6 +106,7 @@ import { LIGACOES_DE_UM_CONSUMIDOR_LEVE, LIMITES_DO_CONSUMO, healthz } from "@ka
 import {
   CicloDaActivacao,
   filaDoTeste,
+  type MapaDeTratamentos,
   type ResultadoDoCicloDaActivacao,
 } from "@kamba/core-ts/activacao";
 import type { Logger } from "@kamba/core-ts/logger";
@@ -176,11 +176,12 @@ import {
   type PoolDaIdentidade,
   type PortaDosTelefones,
   type CofreDoToken,
+  type PortasDaPurgaExterna,
   type PortasDoCiclo,
   type ResultadoDoCicloDoOffboarding,
   type RespostaDoPedido as RespostaDoPedidoDoLote,
 } from "@kamba/core-ts/offboarding";
-import { ArquivoDoChatwoot, arquivarContaDoTenant } from "@kamba/core-ts/hnd";
+import { ArquivoDoChatwoot, apagarSegredosDoAtendimento, arquivarContaDoTenant } from "@kamba/core-ts/hnd";
 import type { PoolDaInscricao } from "@kamba/core-ts/inscricao";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import {
@@ -191,7 +192,7 @@ import {
 } from "@kamba/core-ts/storage";
 import { GraphHttp, versaoDaGraph } from "@kamba/core-ts/onboarding";
 import { ANFITRIAO_DA_GRAPH } from "@kamba/core-ts/outbound";
-import { EnvSecretProvider } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, type CofreDaLigacao } from "@kamba/core-ts/secrets";
 import {
   AvisoDeSancaoSemDestinoError,
   CONSUMIDOR_DE_TRUST,
@@ -230,6 +231,8 @@ import { AvisoPelaBase } from "./documentos/avisos.ts";
 import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
+import { SEM_DONO } from "./cofre.ts";
+import { PAGAMENTOS } from "./pagamentos.ts";
 import { RELEITURA } from "./releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./retidos.ts";
 
@@ -444,9 +447,8 @@ export const VARIAVEIS_DA_REVOGACAO = {
  * o *token* do WABA, para que uma rotação não peça reinício. A conta lê-se da
  * `handoff_accounts` pela ligação do lote (`arquivarContaDoTenant`, a mesma
  * função do `archiveAccount` do `HandoffProvider`). Sem a base de um deles no
- * ambiente, essa porta fica sem adaptador e a fase pára nela, com alerta. O
- * canal da Medusa e a *inbox* continuam sem adaptador (D3, e a saga não os
- * cria), e só se chamam quando a saga os registou. **As sessões do painel**
+ * ambiente, essa porta fica sem adaptador e a fase pára nela, com alerta. A
+ * *inbox* continua sem adaptador, e só se chama quando a saga a registou. **As sessões do painel**
  * cortam-se na `platform.painel_revogacao` da `0084` (KAM-236), pela ligação do
  * `kamba_app` e sob a RLS do tenant que sai (`RevogacoesNaBase`, a mesma do
  * painel): o `kamba_batch` não tem `INSERT` nela.
@@ -471,6 +473,8 @@ export function portasDoOffboarding(o: {
   readonly cofre?: CofreDoToken;
   /** O `fetch` da Graph. Porta para os ensaios. */
   readonly buscar?: typeof fetch;
+  /** O cofre dos segredos do atendimento (KAM-448). */
+  readonly atendimento?: Pick<CofreDaLigacao, "apagar"> | null;
   /** Os telefones para a exportação (KAM-233). Sem ela, o fecho dos `pendentes` pára. */
   readonly telefones?: PortaDosTelefones;
   /** As ligações do `kamba_app`, para o corte das sessões do painel. Sem elas, o passo pára. */
@@ -527,6 +531,24 @@ export function portasDoOffboarding(o: {
           ? PURGA_SEM_ADAPTADOR.chatwoot
           : { apagarConta: async (accountId) => (await chatwoot()).apagarConta(accountId) },
       fila: urlDaFila === "" ? PURGA_SEM_ADAPTADOR.fila : filaPelaValkey(urlDaFila),
+      segredos: segredosNaPurga(o.atendimento ?? null, o.ambiente),
+    },
+  };
+}
+
+/**
+ * Os segredos do atendimento na purga (KAM-448). **Sem o cofre, em `prod` uma loja
+ * com conta não se dá por purgada**: ficavam lá os segredos dela e ninguém o dizia.
+ * Fora de `prod` a loja de ensaio tem-nos no ambiente, e não há o que apagar.
+ */
+export function segredosNaPurga(
+  cofre: Pick<CofreDaLigacao, "apagar"> | null,
+  ambiente: "dev" | "staging" | "prod",
+): PortasDaPurgaExterna["segredos"] {
+  return {
+    apagarDoTenant: async (tenantId, temConta) => {
+      if (cofre !== null) return apagarSegredosDoAtendimento(cofre, tenantId);
+      if (ambiente === "prod" && temConta) return PURGA_SEM_ADAPTADOR.segredos.apagarDoTenant(tenantId, temConta);
     },
   };
 }
@@ -813,6 +835,8 @@ export interface OpcoesDoProcesso {
   readonly metricasDoOffboarding?: MetricasDoOffboarding;
   /** As portas do off-boarding. Por omissão, as sem adaptador (ver a nota do módulo). */
   readonly portasDoOffboarding?: PortasDoCiclo;
+  /** O cofre dos segredos do atendimento (KAM-448). */
+  readonly atendimento?: Pick<CofreDaLigacao, "ler"> | null;
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
   /**
@@ -823,6 +847,8 @@ export interface OpcoesDoProcesso {
   readonly guia?: { readonly origem: string };
   /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
   readonly ambiente?: string | undefined;
+  /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
+  readonly mapa?: MapaDeTratamentos | undefined;
 }
 
 /**
@@ -1019,6 +1045,9 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     fila: (maquina) => filaDoTeste(servico, maquina),
     // KAM-442: em `prod`, sem o gate de go-live a loja não se activa.
     ambiente: o.ambiente,
+    mapa: o.mapa,
+    // KAM-448: e sem a conta e os segredos do atendimento também não.
+    atendimento: o.atendimento,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
   });
   // KAM-239: a lista sobre a base, os dois gates do guia e o `es_falhado` na
@@ -1385,6 +1414,10 @@ export function criarApp(
         ENTREGA.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
+        // KAM-514: as credenciais do cofre que nada na base aponta.
+        SEM_DONO.exposicao() +
+        // KAM-533: as anomalias de pagamento por ver, e a hora das duas tarefas.
+        PAGAMENTOS.map((m) => m.exposicao()).join("") +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
         METRICAS_DA_GUARDA.exposicao(),
       200,
@@ -1498,6 +1531,8 @@ export async function arrancar(o: {
   readonly inicioDaAmostragem: Date | null;
   /** As portas do off-boarding (KAM-218). Por omissão, as sem adaptador. */
   readonly portasDoOffboarding?: PortasDoCiclo;
+  /** O cofre dos segredos do atendimento (KAM-448). */
+  readonly atendimento?: Pick<CofreDaLigacao, "ler"> | null;
   /** O guia do ES (KAM-239): a origem e a credencial da rota interna. */
   readonly guia?: { readonly origem: string; readonly credencial: string };
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
@@ -1521,6 +1556,7 @@ export async function arrancar(o: {
     inicioDaAmostragem: o.inicioDaAmostragem,
     ambiente: o.ambiente,
     ...(o.portasDoOffboarding === undefined ? {} : { portasDoOffboarding: o.portasDoOffboarding }),
+    ...(o.atendimento === undefined ? {} : { atendimento: o.atendimento }),
     ...(o.guia === undefined ? {} : { guia: { origem: o.guia.origem } }),
     ...(o.correlacao === undefined ? {} : { correlacao: o.correlacao }),
     // Só com a entrega montada: sem ela ninguém manda o que se escrevesse.

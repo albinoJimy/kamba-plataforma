@@ -152,17 +152,8 @@ cobertura:
     razao: >-
       A base existe no compose de producao (`postgres`, `initdb/01`) e a stanza
       cobre o cluster inteiro — o pgBackRest faz backup por **cluster** e nao
-      por base, pelo que uma stanza cobre as quatro (a `litellm` desde o KAM-247). Nunca correu: o
+      por base, pelo que uma stanza cobre todas (a `litellm` desde o KAM-247). Nunca correu: o
       `archive_command` precisa de um `repo1` alcancavel.
-
-  - item: base medusa
-    estado: configurado
-    mecanismo: "pgBackRest, stanza `kamba` (mesmo cluster)"
-    credor: "KAM-105 (D1): o `repo1` nao tem destino"
-    razao: >-
-      Criada pelo `initdb/01-bases-e-extensoes.sql` no mesmo cluster que a
-      `platform`. O Medusa em si nao esta no compose (`pendente`, KAM-042), e a
-      base esta.
 
   - item: base chatwoot
     estado: configurado

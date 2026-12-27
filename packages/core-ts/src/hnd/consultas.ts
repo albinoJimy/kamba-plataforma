@@ -273,14 +273,35 @@ export const SQL_CANCELAR_FALHADA = `
  *
  * Só sai de `waiting`, e não de um estado concluído: uma passagem que já
  * fechou não volta a degradar-se por o provedor ter ficado em baixo depois.
+ *
+ * Leva o texto ao cliente e o evento que pediu a passagem (KAM-476): ficam na linha, sob a RLS, e nunca na
+ * carga da fila. Parâmetros: `tenant_id`, `handoff_id`, `mensagem` e `event_id`, os dois últimos ou `null`.
  */
 export const SQL_MARCAR_DEGRADADA = `
   UPDATE platform.handoffs
-     SET status = 'degraded'
+     SET status = 'degraded', mensagem = $3, event_id = $4
    WHERE tenant_id = $1
      AND handoff_id = $2
      AND status = 'waiting'
    RETURNING handoff_id, status
+`;
+
+/** O texto que espera com uma passagem degradada, e o evento que a pediu (KAM-476). */
+export const SQL_MENSAGEM_DA_PASSAGEM = `
+  SELECT mensagem, event_id
+    FROM platform.handoffs
+   WHERE tenant_id = $1
+     AND handoff_id = $2
+     AND status = 'degraded'
+`;
+
+/** Larga o texto depois de o cliente ser avisado (KAM-476): a passagem reaberta continua `degraded`. */
+export const SQL_LARGAR_MENSAGEM = `
+  UPDATE platform.handoffs
+     SET mensagem = NULL, event_id = NULL
+   WHERE tenant_id = $1
+     AND handoff_id = $2
+     AND mensagem IS NOT NULL
 `;
 
 /**
@@ -415,4 +436,26 @@ export const SQL_FORA_DO_SLA = `
      AND status IN ('waiting', 'degraded')
      AND opened_at < now() - $2::interval
    ORDER BY opened_at DESC
+`;
+
+/**
+ * Diz que um cliente ficou à espera numa loja sem o atendimento configurado (KAM-447). O AGR
+ * avisa o dono; o evento leva só identificadores, e o texto faz-se com o estado de quando sai.
+ *
+ * Uma vez por hora e por conversa (*proposta*): quem chama pode repetir, e um cliente que volte a
+ * pedir a cada mensagem não enche o outbox.
+ */
+export const SQL_EMITIR_POR_CONFIGURAR = `
+  SELECT platform.evt_emitir(
+           'conversation.handoff_blocked', 1::smallint, $1::uuid, 'conversation', $2::text,
+           jsonb_build_object('conversation_id', $2::text),
+           'P0', ARRAY['atendimento'])
+   WHERE NOT EXISTS (
+           SELECT 1
+             FROM platform.events_outbox
+            WHERE tenant_id = $1
+              AND tipo = 'conversation.handoff_blocked'
+              AND agregado_id = $2
+              AND criado_at > now() - interval '1 hour'
+         )
 `;

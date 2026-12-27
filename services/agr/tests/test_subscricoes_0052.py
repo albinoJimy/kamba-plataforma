@@ -75,6 +75,10 @@ SUFIXO_DOS_NOMES = "_rever_nomes.py"
 SUFIXO_DA_INCERTA = "_encomenda_incerta.py"
 #: E a do painel de gestao, que sobe o `order.exception` a `v5` (KAM-411).
 SUFIXO_DA_GESTAO = "_painel_de_gestao.py"
+#: E a da limitacao da loja (KAM-529).
+SUFIXO_DA_LIMITACAO = "_recurso_da_limitacao.py"
+#: E a da passagem numa loja sem o atendimento configurado (KAM-447).
+SUFIXO_DO_ATENDIMENTO = "_passagem_por_configurar.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
@@ -92,6 +96,8 @@ def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
         SUFIXO_DOS_NOMES,
         SUFIXO_DA_INCERTA,
         SUFIXO_DA_GESTAO,
+        SUFIXO_DA_LIMITACAO,
+        SUFIXO_DO_ATENDIMENTO,
     ):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
@@ -206,6 +212,7 @@ class TestRevisaoDaReferencia(unittest.TestCase):
                 ("agr_servicos", "conversation.mode_changed", "3", "transacao", "false"),
                 ("agr_servicos", "conversation.notice_held", "1", "transacao", "false"),
                 ("agr_vendedor", "catalog.name_reviewed", "1", "atendimento", "false"),
+                ("agr_vendedor", "conversation.handoff_blocked", "1", "atendimento", "false"),
                 ("agr_vendedor", "conversation.mode_changed", "3", "transacao", "false"),
                 ("agr_vendedor", "conversation.notice_held", "1", "transacao", "false"),
                 ("agr_vendedor", "conversation.order_uncertain", "1", "transacao", "false"),
@@ -218,6 +225,7 @@ class TestRevisaoDaReferencia(unittest.TestCase):
                 ("agr_vendedor", "payment.not_completed", "1", "transacao", "true"),
                 ("agr_vendedor", "payment.reference_failed", "3", "transacao", "true"),
                 ("agr_vendedor", "payment.reference_issued", "1", "transacao", "true"),
+                ("agr_vendedor", "tenant.limitation_changed", "1", "atendimento", "false"),
             ],
         )
         for _consumer, tipo, _versao, _finalidade, ordem in linhas_da_referencia():

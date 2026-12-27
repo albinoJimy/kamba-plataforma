@@ -59,7 +59,8 @@ def recusar(cobranca, vez):
 
 
 def receber(cobranca, valor, vez):
-    return sql("/*q:recebido*/ SET app.tenant_id = '%s'; SELECT n.estado_novo, n.decisao, coalesce(n.motivo, '') "
+    return sql("/*q:recebido*/ " + dar_tempo("o.id = (SELECT c.order_id FROM platform.payment_charges c WHERE c.id = '%s')" % cobranca) +
+               "SET app.tenant_id = '%s'; SELECT n.estado_novo, n.decisao, coalesce(n.motivo, '') "
                "FROM platform.payment_confirmers p CROSS JOIN LATERAL platform.pagamento_manual_receber("
                "'%s', p.contact_id, 'medicao-403-%s-%s', %d) n WHERE p.tenant_id = '%s' AND p.ativo "
                "AND p.papel = 'dono' LIMIT 1;" % (TENANT, cobranca, TRACO, vez, valor, TENANT))

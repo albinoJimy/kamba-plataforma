@@ -315,6 +315,46 @@ const EXCEPCOES: readonly { ficheiro: string; variavel: string; razao: "ligar" |
 
 type Excepcao = (typeof EXCEPCOES)[number];
 
+/**
+ * As ligações sem limite de espera por uma tranca, pela razão (KAM-466). **Lista fechada**: uma nova sem limite
+ * falha, e uma que o ganhe também, para sair daqui. As dos serviços em Python estão em `docs/evidencia/KAM-466.md`.
+ */
+const SEM_LIMITE = {
+  /** Servem pedidos HTTP: quem chama desiste no prazo dele, mas a ligação fica presa até a tranca se soltar. */
+  "pedidos, com prazo de quem chama": [
+    "services/com/src/server.ts pool",
+    "services/com/src/server.ts poolDaIdentidade",
+    "services/onboarding-web/src/server.ts pool",
+    "services/pay/src/server.ts poolDaApp",
+    "services/pay/src/server.ts poolDosHooks",
+  ],
+  /** Um CronJob: o prazo da tarefa mata o Pod, e a volta seguinte recomeça. */
+  "uma volta, com prazo da tarefa": [
+    "services/com/src/indicadores/varrer.ts cliente",
+    "services/com/src/lembretes/varrer.ts app",
+    "services/com/src/lembretes/varrer.ts lote",
+    "services/com/src/orders/varrer_prazo_do_dono.ts app",
+    "services/com/src/orders/varrer_prazo_do_dono.ts lote",
+    "services/com/src/orders/varrer_sem_referencia.ts app",
+    "services/com/src/orders/varrer_sem_referencia.ts lote",
+    "services/com/src/payments/verificar.ts cliente",
+    "services/com/src/releitura/varrer.ts app",
+    "services/com/src/releitura/varrer.ts batch",
+  ],
+  /** Lê uma vez as subscrições, ao arrancar, e fecha. */
+  "leitura do arranque": ["services/com/src/payments/consumidor.ts operacao"],
+  /** Lê as subscrições e repõe na fila eventos já publicados, à parte do consumo: parado, não prende mensagens. */
+  "reconciliador": ["services/worker-canal/src/consumidor.ts operacao"],
+  /** Reclama com `SKIP LOCKED`: não espera pela linha de outro. */
+  "publicador do outbox": ["services/worker-canal/src/publicador.ts bd"],
+  /** Criam a conta no Chatwoot e a ficha do dono; nenhuma mensagem de cliente passa por aqui. */
+  "provisionamento de uma loja": [
+    "services/onboarding-web/src/provisionamento.ts app",
+    "services/onboarding-web/src/provisionamento.ts identidadeBd",
+  ],
+  "comando à mão": ["services/onboarding-web/src/atendimento.ts bd", "services/pay/src/sandbox_real.ts pool"],
+} as const;
+
 interface Ligacao {
   readonly ficheiro: string;
   readonly linha: number;
@@ -402,6 +442,15 @@ describe("o inventário dos new Client( e new Pool(", () => {
     );
     assert.equal(fabricas.length, 7, "uma por consumidor");
     assert.deepEqual(fabricas.filter((f) => !f.corpo.includes("...LIMITES_DO_CONSUMO")).map((f) => f.ficheiro), []);
+  });
+
+  it("cada ligação tem limite de espera, ou está na lista das que não o têm, com a razão (KAM-466)", () => {
+    const sem = fontes().flatMap(({ ficheiro, texto }) =>
+      [...texto.matchAll(/^(?!\s*(?:\*|\/\/|\/\*)).*?(\w+)\s*=[^=;\n]*\n?[^=;\n]*new (?:pg\.)?(?:Client|Pool)\(([\s\S]*?)\);/gm)]
+        .filter((m) => !/\.\.\.LIMITES_|\block_timeout:|opcoesDoConjunto\(/.test(m[2] ?? ""))
+        .map((m) => `${ficheiro} ${m[1]}`),
+    );
+    assert.deepEqual(sem.sort(), Object.values(SEM_LIMITE).flat().sort());
   });
 
   it("cada excepção da lista ainda bate numa ligação", () => {

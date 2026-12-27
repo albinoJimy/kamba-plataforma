@@ -73,6 +73,7 @@ FICHEIROS = (
 #: propriedade — e isso tem de falhar aqui, nao passar por haver menos testes.
 GRUPOS = (
     "critério 2 — o lock da conversa serializa a transição e a guarda",
+    "a tranca que ninguém solta (KAM-466)",
     "critério 3 — a corrida echo vs resposta do bot",
     "critério 4 — o silenciamento é por conversa e não por canal",
     "critério 5 — 0 invocações do AGR fora do modo `bot`",
@@ -124,6 +125,7 @@ FICHEIROS_DO_MODULO = (
     "guarda.ts",
     "metricas.ts",
     "modos.ts",
+    "trancar.ts",
     "transicoes.ts",
     "index.ts",
 )

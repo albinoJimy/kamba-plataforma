@@ -148,8 +148,8 @@ export const SQL_ABRIR_CONVERSA = `
          (tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at)
   VALUES ($1, $2, $3, $4, $5)
   ON CONFLICT (tenant_id, contact_id, channel_id) DO UPDATE
-     SET last_inbound_at   = EXCLUDED.last_inbound_at,
-         window_expires_at = EXCLUDED.window_expires_at
+     SET last_inbound_at   = GREATEST(conversations.last_inbound_at, EXCLUDED.last_inbound_at),
+         window_expires_at = GREATEST(conversations.window_expires_at, EXCLUDED.window_expires_at)
   RETURNING id::text AS id, mode
 `;
 

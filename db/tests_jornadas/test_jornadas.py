@@ -19,6 +19,7 @@ from tests_jornadas.invariantes import ERRO_DO_ARNES, Cliente, InvarianteViolada
 from tests_jornadas.partes import parte
 from tests_jornadas.pilha import TEMPLATE_DE_RETOMA, TEXTO_DO_AVISO, parar_a_pilha, pilha
 
+import ligacao
 import semente_dev as semente
 
 #: Os dois destinatarios que o Graph falso recusa sempre (`tools/meta-sim/src/graph.ts`).
@@ -445,6 +446,35 @@ class Jornadas(unittest.TestCase):
                 f"I2: as alternativas prometem o assistente e a conversa ficou em {cliente.modo()!r}"
             )
         cliente.exigir_substitutas()
+
+    def test_17_uma_conversa_presa_nao_para_a_entrada(self) -> None:
+        """KAM-466: com a tranca de uma conversa presa, as outras sao atendidas e a dela nao se perde nem se repete."""
+        presa = Cliente(self.pilha)
+        presa.consentir()
+        presa.quieto()
+        # O contacto fixa-se antes de outro cliente nascer.
+        contacto = presa.contacto_id()
+        tenant = str(self.pilha.ler("SELECT tenant_id FROM platform.contacts WHERE contact_id = %s", contacto)[0][0])
+        antes = len(presa.aceites())
+        dono = ligacao.ligar("admin")
+        self.addCleanup(dono.close)
+        dono.autocommit = True
+        # A tranca do assistente durante um turno (`SQL_TRANCAR_CONVERSA`), que aqui ninguem solta.
+        dono.cursor().execute(
+            "SELECT pg_advisory_lock(hashtextextended(%s || ':' || %s, 0))", (tenant, contacto)
+        )
+        presa.escrever("PARAR")
+        if not esperar(lambda: len(presa.aceites()) > antes):
+            raise InvarianteViolada("a confirmacao do «PARAR» nao saiu")
+        outro = Cliente(self.pilha)
+        outro.dizer("Ola", rotulo="outro cliente, com a conversa do primeiro presa")
+        self.assertEqual(presa.modo(), "bot", "a tranca ainda esta presa")
+
+        dono.cursor().execute("SELECT pg_advisory_unlock_all()")
+        if not esperar(lambda: presa.modo() == "pausada", 90):
+            raise InvarianteViolada("o «PARAR» perdeu-se com a espera pela tranca")
+        presa.quieto()
+        self.assertEqual(len(presa.aceites()) - antes, 1, "uma so confirmacao, apesar da repeticao")
 
     def test_00_conversa_sa(self) -> None:
         """A linha de base: consentir e perguntar dao resposta. Se esta falha, o arnes falha."""

@@ -110,8 +110,21 @@ export {
   VARIAVEL_DO_PROJECTO_DO_WABA,
   cofreDeEscritaDosTokensDoWaba,
   cofreDosTokensDoWaba,
+  leitorDoProjectoDoWaba,
 } from "./tokens_do_waba.ts";
-export type { LeitorDoProjecto } from "./tokens_do_waba.ts";
+export type { LeitorDoProjecto, OpcoesDoProjectoDoWaba } from "./tokens_do_waba.ts";
+
+export {
+  FAMILIAS_DO_ATENDIMENTO,
+  PROJECTO_DO_ATENDIMENTO_POR_OMISSAO,
+  REF_DA_ESCRITA_DO_ATENDIMENTO,
+  REF_DA_LEITURA_DO_ATENDIMENTO,
+  VARIAVEL_DO_PROJECTO_DO_ATENDIMENTO,
+  cofreDeConferenciaDoAtendimento,
+  cofreDeEscritaDoAtendimento,
+  cofreDoAtendimento,
+} from "./atendimento.ts";
+export type { CofreDaLigacao, FamiliaDoAtendimento } from "./atendimento.ts";
 
 export { ArranqueAbortadoError, Secrets, TTL_ULTIMO_VALOR_MS } from "./arranque.ts";
 export type { SecretsOpcoes } from "./arranque.ts";

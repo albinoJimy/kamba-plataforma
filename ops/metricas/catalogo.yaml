@@ -118,7 +118,6 @@ metricas:
       - nome: filtro
         dominio:
           - tenant
-          - merchant
 
   - nome: com_repo_filtro_em_falta_total
     tipo: counter
@@ -130,7 +129,6 @@ metricas:
       - nome: filtro
         dominio:
           - tenant
-          - merchant
 
   # -------------------------------------------------------------- AGR (8000)
   #
@@ -518,6 +516,97 @@ metricas:
     exposta_por:
       - onboarding-lote
     ajuda: Nomes de produtos a espera de uma pessoa ha mais tempo do que o prometido.
+    etiquetas: []
+
+  # ------------------------------------- os alertas por SMS (KAM-527)
+  #
+  # Do processo que recebe o *webhook* do Alertmanager, so em `staging`.
+  - nome: alertas_sms_total
+    tipo: counter
+    fonte: services/onboarding-web/src/alertas/processo.ts
+    exposta_por:
+      - alertas-sms
+    ajuda: Chamadas do Alertmanager com um P1, pelo que se fez do SMS.
+    etiquetas:
+      - nome: resultado
+        dominio:
+          - enviado
+          - incerto
+          - falhado
+          - repetido
+          - tecto
+  - nome: alertas_sms_pronto
+    tipo: gauge
+    fonte: services/onboarding-web/src/alertas/processo.ts
+    exposta_por:
+      - alertas-sms
+    ajuda: 1 se ha chave e numero com que mandar.
+    etiquetas: []
+  - nome: alertas_sms_no_tecto
+    tipo: gauge
+    fonte: services/onboarding-web/src/alertas/processo.ts
+    exposta_por:
+      - alertas-sms
+    ajuda: 1 enquanto um dos dois tectos de 24 h cala SMS.
+    etiquetas: []
+
+  # ------------------------------------- as limitacoes por decidir (KAM-529)
+  - nome: review_limitacoes_paradas
+    tipo: gauge
+    fonte: packages/core-ts/src/revisao/metricas.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Lojas a espera, ha tempo a mais, de que uma pessoa decida se ficam limitadas.
+    etiquetas: []
+
+  # ------------------------------------- as credenciais sem dono (KAM-514)
+  - nome: cofre_sem_dono
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/cofre.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Credenciais do cofre que nada na base aponta ha pelo menos 24 horas.
+    etiquetas: []
+
+  - nome: cofre_sem_dono_ligado
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/cofre.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se este processo procura as credenciais sem dono.
+    etiquetas: []
+
+  # ------------------------------------- a verificacao dos pagamentos (KAM-533)
+  - nome: pay_anomalias_graves_por_ver
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Anomalias graves de pagamento que nenhuma pessoa viu.
+    etiquetas: []
+
+  - nome: pay_anomalias_por_ver_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da anomalia de pagamento mais antiga por ver, em segundos.
+    etiquetas: []
+
+  - nome: pay_registo_por_verificar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima verificacao do registo dos pagamentos que correu bem.
+    etiquetas: []
+
+  - nome: pay_anomalias_por_procurar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima procura de anomalias de pagamento que correu bem.
     etiquetas: []
 
   # ------------------------------------- os documentos das lojas novas (KAM-531)
@@ -949,6 +1038,15 @@ metricas:
       - nome: motivo
         cardinalidade_maxima: 11
 
+  - nome: hnd_por_configurar_total
+    tipo: counter
+    fonte: packages/core-ts/src/hnd/metricas.ts
+    exposta_por:
+      - worker-canal-hnd
+    ajuda: >-
+      Tentativas de abrir uma passagem numa loja sem a conta ou sem os segredos do atendimento (KAM-447).
+    etiquetas: []
+
   - nome: hnd_mensagem_perdida_total
     tipo: counter
     fonte: packages/core-ts/src/hnd/metricas.ts
@@ -1200,33 +1298,8 @@ series_do_criterio_2:
 # ignorar o painel».
 
 regras_por_escrever:
-  - alerta: sinal de anomalia de pagamento com severidade >= 3
-    severidade: P1
-    runbook: RB-K02
-    falta: >-
-      a serie existe, e **servida** e, desde o KAM-449, raspada (`job`
-      `com_pagamentos`). **O que falta e quem a encha:** nenhum processo corre o
-      motor. As quatro camadas estao medidas — o motor, a porta de escrita, o
-      contador servido e a raiz de composicao — e falta o condutor, um *job* que
-      chame o `correrMotorDeAnomalias` por tenant. Isto e, as oito series saem a
-      zero por falta de **produtor**. Escrever a regra agora produzia um alerta
-      sobre uma serie que ninguem alimenta — que este ficheiro trata por pior do
-      que a ausencia dele.
-    credor: KAM-080
-
-  - alerta: orfao de pagamento aberto ha mais de 24 h
-    severidade: P1
-    runbook: RB-K02
-    falta: >-
-      o criterio 3 do KAM-060 pede a metrica «orfaos abertos > 24 h» e o motor
-      ja a calcula — o `orfaosAbertos` do `RelatorioDeAnomalias`, com a idade de
-      cada orfao no `detalhe` do sinal —, mas ela nao e uma **serie**: o
-      `fraud_signals_total` conta sinais e nao mede idades, e um *gauge* de
-      idade precisa de um processo que o publique periodicamente. O motor corre
-      em lote (`kamba_batch`) e nao tem `/metrics` proprio; quem o ligar a um
-      publicador fecha esta regra e o painel de orfaos ao mesmo tempo.
-    credor: KAM-080
-
+  # As duas do KAM-060 sairam daqui com o KAM-533: o motor corre com hora, e as regras `pagamento_anomalia_grave` e
+  # `pagamento_anomalia_por_ver` leem o que ninguem viu. Um orfao toca logo, e nao ao fim de 24 h.
   # As duas do backup mudaram com o KAM-079, e o que mudou foi **o que falta**.
   # Antes faltava a metrica; hoje ela existe e falta o processo que a sirva.
   # Nao e uma distincao de forma: a metrica era trabalho deste repositorio, e o

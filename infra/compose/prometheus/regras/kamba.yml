@@ -124,7 +124,7 @@ groups:
       #
       # A `entrada_publica` fica de fora: tem a regra dela, a seguir, e a mesma falha dava dois P1.
       - alert: alvo_em_baixo
-        expr: 'up{job!="entrada_publica"} == 0 and time() - timestamp(up) < 60'
+        expr: 'up{job!~"entrada_publica|alertas_sms"} == 0 and time() - timestamp(up) < 60'
         for: 2m
         labels:
           severity: P1
@@ -374,6 +374,20 @@ groups:
           qual_tenant: Le-se do campo tenant_id do registo; o runbook diz que linha procurar por motivo (OBS-I).
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 
+      # Uma passagem numa loja sem a conta ou sem os segredos do atendimento (KAM-447). A fila tenta de cinco em
+      # cinco minutos ate as 23 h, e cada tentativa conta: enquanto o cliente espera, a regra continua a tocar.
+      # A serie nao tem etiquetas e nasce a zero: nao leva o «nasceu». P2 porque o cliente ja foi avisado.
+      - alert: atendimento_por_configurar
+        expr: 'sum(increase(hnd_por_configurar_total[15m])) > 0'
+        for: 0m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: Um cliente pediu uma pessoa numa loja sem o atendimento configurado, e ninguem o recebeu.
+          qual_tenant: Le-se do campo tenant_id do registo `handoff_por_configurar` (OBS-I).
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/atendimento-por-configurar.md
+
       # ----------------------------------------------- a fila de mortos (KAM-465)
       #
       # As series sao lidas da `platform.events_dlq` pelo lider do `consumidor`, de
@@ -594,6 +608,97 @@ groups:
           resumo: Ninguem esta a medir os nomes de produtos por rever; um parado nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
 
+      # ---------------------------------- as lojas limitadas que pediram revisao (KAM-529)
+      #
+      # Parado (a `v_limitacoes_por_decidir` da `0163`): um pedido por entrar na fila ha uma hora, um que passou
+      # 80 % do prazo sem decisao, ou uma decisao por aplicar ha uma hora. A falta da serie da-a a
+      # `nomes_por_rever_por_medir`: as duas leem-se na mesma volta, e faltam juntas.
+      - alert: limitacoes_por_decidir_paradas
+        expr: 'max(review_limitacoes_paradas) > 0'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha lojas a espera ha tempo a mais de que uma pessoa decida se ficam limitadas.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/limitacao-por-decidir.md
+
+      # ---------------------------------- as credenciais sem dono (KAM-514)
+      #
+      # A volta corre de 6 em 6 horas e so conta. A serie ja traz as 24 h de margem.
+      - alert: cofre_sem_dono_por_tratar
+        expr: 'max(cofre_sem_dono) > 0'
+        for: 0m
+        keep_firing_for: 15m
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ha credenciais no cofre dos tokens que nada na base aponta ha mais de um dia.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
+
+      # Duas voltas seguidas sem contagem. Um ambiente que nao le o projecto dos *tokens*
+      # nao tem nada a contar, e fica calado.
+      - alert: cofre_sem_dono_por_medir
+        expr: 'max(cofre_sem_dono_ligado) == 1 and on() absent_over_time(cofre_sem_dono[13h])'
+        for: 15m
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ninguem conta as credenciais sem dono ha mais de treze horas; uma nova nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
+
+      # ---------------------------------- a verificacao dos pagamentos (KAM-533)
+      #
+      # As series leem-se da base no `onboarding-lote`, e por isso tambem veem a tarefa que deixou de correr. A anomalia
+      # grave apaga-se quando uma pessoa a marca na consola, e nunca sozinha. A tarefa parada e P1 porque um registo que
+      # ninguem verifica parece-se com um registo bom, e so os P1 chegam a uma pessoa. O dia, as 30 h (uma volta diaria e
+      # seis de folga) e as 6 h sao *proposta*. Onde as tarefas nao correm de proposito, as duas idades ficam a zero.
+      - alert: pagamento_anomalia_grave
+        expr: 'max(pay_anomalias_graves_por_ver) > 0'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: pay
+        annotations:
+          resumo: "Ha anomalias graves de pagamento que ninguem viu: o registo mexido, dinheiro sem dono ou repetido, ou avisos falsos."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      - alert: pagamento_anomalia_por_ver
+        expr: 'max(pay_anomalias_por_ver_age_seconds) > 86400'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: "Uma anomalia de pagamento espera ha mais de um dia que uma pessoa a veja."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      - alert: pagamentos_por_verificar
+        expr: 'max(pay_registo_por_verificar_age_seconds) > 108000 or max(pay_anomalias_por_procurar_age_seconds) > 21600'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: pay
+        annotations:
+          resumo: "Os pagamentos deixaram de ser verificados: o registo ha mais de 30 h, ou as anomalias ha mais de 6 h."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      - alert: pagamentos_por_medir
+        expr: 'absent(pay_anomalias_graves_por_ver) or absent(pay_registo_por_verificar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: "Ninguem esta a ler o que a verificacao dos pagamentos encontrou; uma anomalia nao dava alerta."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
       # ---------------------------------- os documentos das lojas novas (KAM-531)
       #
       # So contam os registos que esperam pela KAMBA: o que espera pelo dono nao. Um dia, uma hora e uma semana sao
@@ -719,3 +824,39 @@ groups:
           resumo: Tres voltas de reconciliacao falhadas em 20 min; um pagamento sem aviso pode estar por ver.
           qual_tenant: Le-se do campo tenant_id do registo pay_reconciliacao_*; a metrica nao leva etiqueta de tenant (OBS-I).
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md
+
+      # ---------------------------------- os alertas por SMS (KAM-527)
+      #
+      # Avisam de que o aviso nao sai, e por isso **nao podem ser P1**: iam pelo caminho que falhou. Veem-se no
+      # Alertmanager. So `staging` tem as series; em `prod`, que le este ficheiro, nenhuma dispara.
+      - alert: alertas_sms_a_falhar
+        expr: 'max(alertas_sms_pronto) == 0 or sum(increase(alertas_sms_total{resultado=~"falhado|incerto"}[1h])) > 0'
+        for: 0m
+        labels:
+          severity: P2
+          componente: alertas
+        annotations:
+          resumo: Um alerta grave nao saiu por SMS, ou nao se sabe se saiu, ou falta a chave ou o numero.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/alertas-por-sms.md
+
+      # Os tectos sao 4 por alerta e 12 ao todo, em 24 h corridas (*proposta*).
+      - alert: alertas_sms_tecto_atingido
+        expr: 'max(alertas_sms_no_tecto) == 1'
+        for: 0m
+        labels:
+          severity: P2
+          componente: alertas
+        annotations:
+          resumo: O tecto de SMS de alerta foi atingido; ha alertas graves que so se veem no Alertmanager.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/alertas-por-sms.md
+
+      # Um processo parado sai do DNS e leva as series com ele: conta-se quem as teve no ultimo dia.
+      - alert: alertas_sms_parado
+        expr: 'max(max_over_time(alertas_sms_pronto[1d])) unless on() max(alertas_sms_pronto)'
+        for: 10m
+        labels:
+          severity: P2
+          componente: alertas
+        annotations:
+          resumo: Quem manda os alertas graves por SMS nao responde ha mais de 10 min.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/alertas-por-sms.md

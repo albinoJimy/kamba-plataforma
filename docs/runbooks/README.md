@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.25 |
+| Versão | 1.31 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -32,7 +32,7 @@
 | RB-K09 | [`RB-K09-flood-e-denial-of-wallet.md`](RB-K09-flood-e-denial-of-wallet.md) | Pico de um contacto ou IP; custo de LLM anómalo | P3 → P1 | `llm_sem_budget` (via RB-K03); manual | N2 |
 | RB-K10 | [`RB-K10-incidente-de-seguranca.md`](RB-K10-incidente-de-seguranca.md) | Incidente de segurança | P1 | **manual**, por desenho | — |
 
-Fora da lista fechada do §13 há mais onze: quatro que alertas reais apontam,
+Fora da lista fechada do §13 há mais doze: quatro que alertas reais apontam,
 [`degradacao-do-agr.md`](degradacao-do-agr.md) (KAM-037),
 [`orcamento-de-erro.md`](orcamento-de-erro.md) (KAM-082),
 [`trust-e-safety.md`](trust-e-safety.md) (KAM-200) e
@@ -47,7 +47,14 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md), e o KAM-429 o
 [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md), com alertas desde o KAM-465, o KAM-433 o
 [`pagamento-retido.md`](pagamento-retido.md), o KAM-494 o [`base-sem-ligacoes.md`](base-sem-ligacoes.md), e o KAM-499 o
-[`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), [`nome-por-rever.md`](nome-por-rever.md), [`registo-por-decidir.md`](registo-por-decidir.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), [`nome-por-rever.md`](nome-por-rever.md), e o KAM-527 o
+[`alertas-por-sms.md`](alertas-por-sms.md), e, desde o KAM-529, o
+[`limitacao-por-decidir.md`](limitacao-por-decidir.md), e o KAM-514 o
+[`credencial-sem-dono.md`](credencial-sem-dono.md) e, desde o KAM-447, o
+[`atendimento-por-configurar.md`](atendimento-por-configurar.md). O KAM-448 acrescentou o
+[`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), um procedimento sem alerta, e o KAM-533 o
+[`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), e o KAM-531 o
+[`registo-por-decidir.md`](registo-por-decidir.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -209,6 +216,14 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `conteudos_por_ler` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; as 12 h e a meia hora são *proposta* |
 | `nomes_por_rever_parados` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `nomes_por_rever_por_medir` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; os 15 min são *proposta* |
+| `atendimento_por_configurar` | P2 | `atendimento-por-configurar.md` | sim | KAM-447. Não é do §9.2; a severidade e os 15 min são *proposta* |
+| `pagamento_anomalia_grave` | P1 | `anomalia-de-pagamento.md` | sim | KAM-533. A linha «sinal de anomalia de pagamento com severidade ≥ 3» do §9.2; apaga-se quando uma pessoa a marca como vista |
+| `pagamento_anomalia_por_ver` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; o dia é *proposta* |
+| `pagamentos_por_verificar` | P1 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; as 30 h, as 6 h e a severidade são *proposta* |
+| `pagamentos_por_medir` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; os 15 min são *proposta* |
+| `limitacoes_por_decidir_paradas` | P2 | `limitacao-por-decidir.md` | sim | KAM-529. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
+| `cofre_sem_dono_por_tratar` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; a severidade e as 24 h são *proposta* |
+| `cofre_sem_dono_por_medir` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; as 13 h são *proposta* |
 | `registo_por_decidir_parado` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; o dia é *proposta*, e conta horas de relógio |
 | `registo_aviso_por_dar` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; a hora é *proposta* |
 | `antivirus_assinaturas_antigas` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; a semana é *proposta* |
@@ -217,6 +232,9 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
+| `alertas_sms_a_falhar` | P2 | `alertas-por-sms.md` | sim | KAM-527. Não é do §9.2; a severidade e a janela são *proposta* |
+| `alertas_sms_tecto_atingido` | P2 | `alertas-por-sms.md` | sim | KAM-527. Não é do §9.2; os tectos são *proposta* |
+| `alertas_sms_parado` | P2 | `alertas-por-sms.md` | sim | KAM-527. Não é do §9.2; a janela é *proposta* |
 
 ### 5.2 Lista A — alertas sem runbook
 
@@ -299,7 +317,7 @@ procedimento.
 | Facto | Consequência para quem opera | Fonte |
 |---|---|---|
 | **Não há produção.** O compose de produção corre em `KAMBA_DATA_CLASS=synthetic` e não há *host* (D1/KAM-105) | Nenhum comando contra produção foi corrido | `docs/observabilidade.md`, `infra/backup/cobertura.yaml` |
-| **O Alertmanager não notifica ninguém.** Os três `receivers` não têm notificador; o canal de alertas não está escolhido | Um alerta vê-se no Alertmanager e não chega a um telemóvel. Hoje, quem está de serviço tem de **ir ver** | [`../../ops/on-call.md`](../../ops/on-call.md) §3, KAM-069 |
+| **O Alertmanager só avisa dos P1, por SMS e só em `staging`** (KAM-527). Em `prod` não notifica ninguém | Um P2 ou um P3 vê-se no Alertmanager e não chega a um telemóvel: quem está de serviço tem de **ir ver**. O que o SMS não cobre está em [`alertas-por-sms.md`](alertas-por-sms.md) §3 | [`../../ops/on-call.md`](../../ops/on-call.md) §3, KAM-069 |
 | **Nenhum consumidor lê a `wa-inbound` em produção** | O compose corre os quatro processos do `worker-canal` desde o KAM-187, mas o `entrada.ts` não arranca com `KAMBA_ENV=prod`: o KAM-008 recusa as chaves de identidade vindas do ambiente e não há cofre. O GWY aceita e enfileira; nada processa. Uma fila de entrada a crescer é isto antes de ser outra coisa | [`../identidade.md`](../identidade.md) §8, linha 2 (o fundador); `specs/EPIC-08` bloco KAM-187 |
 | **O AGR responde 503 `saida_por_ligar` aos turnos que respondem** (a porta `grafos` está ligada desde o KAM-186; a de saída não tem Outbound) | O turno corre o grafo, não chama o LLM, e repete até `failed`. Não é o LLM | `specs/EPIC-03` bloco KAM-186; `docs/agr.md` §7-K |
 | **Não há escala de *on-call*** com pessoas | «Escalar ao secundário» não tem destinatário | `ops/on-call.md`, credor o fundador |
@@ -337,4 +355,10 @@ procedimento.
 | 1.22 | Dezembro 2026 | **KAM-499**: as quatro regras da releitura dos conteúdos, com o [`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.23 | Dezembro 2026 | **KAM-503**: as duas regras dos nomes de produtos por rever, com o [`nome-por-rever.md`](nome-por-rever.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.24 | Dezembro 2026 | **KAM-522**: as duas regras da sonda da entrada pública, no [`RB-K01`](RB-K01-meta-em-baixo.md). | Equipa KAMBÁ (redigido por agente) |
-| 1.25 | Dezembro 2026 | **KAM-531**: as cinco regras dos registos das lojas novas e do antivírus, com o [`registo-por-decidir.md`](registo-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.25 | Dezembro 2026 | **KAM-527**: os três alertas do [`alertas-por-sms.md`](alertas-por-sms.md), e o §6: em `staging` os P1 saem por SMS. | Equipa KAMBÁ (redigido por agente) |
+| 1.26 | Dezembro 2026 | **KAM-529**: a regra das limitações por decidir, com o [`limitacao-por-decidir.md`](limitacao-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.27 | Dezembro 2026 | **KAM-514**: as duas regras das credenciais sem dono, com o [`credencial-sem-dono.md`](credencial-sem-dono.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.28 | Dezembro 2026 | **KAM-447**: a regra da loja sem o atendimento configurado, com o [`atendimento-por-configurar.md`](atendimento-por-configurar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.29 | Dezembro 2026 | **KAM-448**: o [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.30 | Dezembro 2026 | **KAM-533**: as quatro regras das anomalias de pagamento, com o [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.31 | Dezembro 2026 | **KAM-531**: as cinco regras dos registos das lojas novas e do antivírus, com o [`registo-por-decidir.md`](registo-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

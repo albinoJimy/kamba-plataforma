@@ -80,8 +80,8 @@ import {
 } from "./contrato.ts";
 import {
   SQL_AVISOS_DO_TECTO,
-  SQL_AVISOS_ENVIADOS,
   SQL_INICIO_DA_PAUSA,
+  SQL_PARAR_ULTRAPASSADO,
   SQL_ESTADO,
   SQL_NOME_DA_LOJA,
   SQL_REGISTAR,
@@ -103,6 +103,7 @@ import {
   METRICA_OPTOUT,
   MetricasDoConsentimento,
 } from "./metricas.ts";
+import { idEstavel } from "../id_estavel/index.ts";
 import { preencher, provaDeConsentimento } from "./prova.ts";
 import { TEXTO_DA_CONFIRMACAO_DO_PARAR, TEXTO_DO_AVISO_DE_PAUSA, TEXTO_DO_SABER_MAIS } from "./textos.ts";
 
@@ -205,23 +206,15 @@ export class ConsentGate {
     return estadoDoConsentimento(linhas.rows[0] ?? null, versaoVigente);
   }
 
-  /** Quantos avisos já saíram nesta conversa, todos: é o que numera a chave do seguinte. */
-  async avisosEnviados(tenantId: string, conversationId: string): Promise<number> {
-    const linhas = await this.#bd.query<{ avisos: number | string }>(SQL_AVISOS_ENVIADOS, [
-      tenantId,
-      conversationId,
-      `${PREFIXO_DO_AVISO}:${conversationId}:%`,
-    ]);
-    return Number(linhas.rows[0]?.avisos ?? 0);
-  }
-
   /**
    * Quantos avisos contam para o tecto (critério 3): os do texto vigente que não falharam
-   * (KAM-343, decisão 2A); com `emPausa`, só os enviados na pausa corrente (KAM-329).
+   * (KAM-343, decisão 2A); com `emPausa`, só os enviados na pausa corrente (KAM-329). O da mensagem que se está
+   * a tratar fica de fora (KAM-466).
    */
   async avisosDoTecto(
     tenantId: string,
     conversationId: string,
+    wamid: string,
     vigente: TextoVigente,
     emPausa = false,
   ): Promise<number> {
@@ -234,6 +227,7 @@ export class ConsentGate {
       // revisão): um aviso ou um «Continuar» de uma pausa antiga não reactiva a
       // de agora, e o tecto de avisos recomeça em cada pausa.
       emPausa ? await this.#inicioDaPausa(tenantId, conversationId) : null,
+      `${this.#chaveDoAviso(conversationId, wamid)}%`,
     ]);
     return Number(linhas.rows[0]?.avisos ?? 0);
   }
@@ -292,9 +286,20 @@ export class ConsentGate {
     return linhas.rows.length > 0;
   }
 
-  /** A chave de idempotência do n-ésimo aviso de uma conversa. */
-  #chaveDoAviso(conversationId: string, n: number): string {
-    return `${PREFIXO_DO_AVISO}:${conversationId}:${n}`;
+  /** Este «PARAR» já estava registado, e o cliente fez outra coisa depois dele (KAM-466)? */
+  async #pararUltrapassado(mensagem: Mensagem, textoMostrado: string): Promise<boolean> {
+    const { tenantId, contactId, conversationId, wamid, hora } = mensagem;
+    const prova = provaDeConsentimento({ textoMostrado, contactId, wamid, hora });
+    const { rows } = await this.#bd.query(SQL_PARAR_ULTRAPASSADO, [tenantId, contactId, conversationId, prova]);
+    return rows.length > 0;
+  }
+
+  /**
+   * A chave de idempotência do aviso que responde a uma mensagem. Deriva do `wamid` e não de uma contagem (I4,
+   * KAM-466): com a contagem, repetir o *job* depois de o aviso sair dava outra chave, e um segundo aviso.
+   */
+  #chaveDoAviso(conversationId: string, wamid: string): string {
+    return `${PREFIXO_DO_AVISO}:${conversationId}:${idEstavel(PREFIXO_DO_AVISO, wamid).slice(0, 32)}`;
   }
 
   /**
@@ -335,16 +340,11 @@ export class ConsentGate {
     const precisaDaContagem =
       (linha === "texto" || linha === "outro" || (emPausa && linha === "continuar")) &&
       (estado !== "valido" || emPausa);
-    const avisos = precisaDaContagem
-      ? await this.avisosEnviados(mensagem.tenantId, mensagem.conversationId)
-      : 0;
     // O tecto e o «Continuar» lêem os avisos do texto vigente que não falharam (e, em
-    // pausa, os da pausa corrente); a contagem total continua a numerar a chave, que tem
-    // de ser única na conversa.
-    const doTecto =
-      precisaDaContagem && avisos > 0
-        ? await this.avisosDoTecto(mensagem.tenantId, mensagem.conversationId, vigente, emPausa)
-        : 0;
+    // pausa, os da pausa corrente).
+    const doTecto = precisaDaContagem
+      ? await this.avisosDoTecto(mensagem.tenantId, mensagem.conversationId, mensagem.wamid, vigente, emPausa)
+      : 0;
 
     const accao = accaoDoAviso(
       mensagem.entrada,
@@ -438,7 +438,7 @@ export class ConsentGate {
     if (enviaMensagem(accao)) {
       const chave =
         accao === "enviar_aviso"
-          ? this.#chaveDoAviso(mensagem.conversationId, avisos + 1) + (emPausa ? SUFIXO_EM_PAUSA : "")
+          ? this.#chaveDoAviso(mensagem.conversationId, mensagem.wamid) + (emPausa ? SUFIXO_EM_PAUSA : "")
           : `${accao}:${mensagem.wamid}`;
       const destino: DestinoDoAviso = {
         tenantId: mensagem.tenantId,
@@ -502,7 +502,10 @@ export class ConsentGate {
     if (!invoca) this.#metricas.contar(METRICA_BARRADAS, accao);
 
     const passa = accao === "passar_a_humano";
-    const pausa = accao === "registar_revogacao";
+    const ultrapassado =
+      accao === "registar_revogacao" && !registou && (await this.#pararUltrapassado(mensagem, textoMostrado));
+    if (ultrapassado) this.#log?.info({ outcome: "parar_ultrapassado" });
+    const pausa = accao === "registar_revogacao" && !ultrapassado;
     if (passa || pausa) {
       await this.#modo?.(
         mensagem.tenantId,

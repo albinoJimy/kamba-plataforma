@@ -499,6 +499,15 @@ PEDE: dict[str, dict] = {
         ),
         "flags": (("agr", "KAMBA_CONFIRMAR_NO_PAINEL"), ("onboarding-web", "KAMBA_CONFIRMAR_NO_PAINEL")),
     },
+    # KAM-526: a resposta do Assistente so aparece depois de o lote a dar por entregue.
+    "KAMBA_ASSISTENTE_NO_PAINEL": {
+        "variaveis": (
+            ("onboarding-web", "ONBOARDING_COM_INTERNO_URL"), ("onboarding-web", "ONBOARDING_APP_DB_URL"),
+            ("onboarding-web", "KAMBA_AGR_URL"), ("onboarding-web", "KAMBA_SECRET_AGR_PAINEL_TOKEN"),
+            ("agr", "KAMBA_SECRET_AGR_PAINEL_TOKEN"),
+        ),
+        "flags": (("agr", "KAMBA_ASSISTENTE_NO_PAINEL"), ("onboarding-web", "KAMBA_ASSISTENTE_NO_PAINEL")),
+    },
     # O ficheiro le-o o lote, pela rota interna; a pagina da conta usa a ligacao do `kamba_identity`.
     "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA": {
         "variaveis": (

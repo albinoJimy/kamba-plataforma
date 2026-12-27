@@ -139,7 +139,7 @@ const TABELA: Readonly<Record<Linha, Readonly<Record<EstadoDoConsentimento, Acca
  *
  * O `avisosEnviados` só muda uma coisa: um `enviar_aviso` que seria o terceiro
  * passa a `passar_a_humano`. É o critério 3, e a contagem vem da base — ver o
- * `SQL_AVISOS_ENVIADOS` em `consultas.ts`.
+ * `SQL_AVISOS_DO_TECTO` em `consultas.ts`.
  *
  * **A insistência não cria consentimento.** Nenhum caminho daqui devolve
  * `seguir` ou `registar_e_seguir` a partir de um estado que não seja `valido` ou

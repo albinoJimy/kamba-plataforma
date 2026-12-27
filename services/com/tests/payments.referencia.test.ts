@@ -34,7 +34,7 @@ import {
 import { EfeitoRecusadoError, efeitoDePagamento } from "../src/payments/efeito.ts";
 import { SQL_CONFIRMAR, SQL_ESTENDER, SQL_LER_RESERVAS } from "../src/reservations/consultas.ts";
 import { FOLGA_MS } from "../src/reservations/contrato.ts";
-import { SQL_MERCHANT_DO_TENANT } from "../src/repo-base/index.ts";
+import { SQL_TENANT_EXISTE } from "../src/repo-base/index.ts";
 
 const TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60";
 const ORDEM = "9b2f6c1a-7e3d-4c80-b5a1-2d9e8f7a6b50";
@@ -108,8 +108,8 @@ function baseFalsa(inicial: Inicial) {
   const cliente = {
     async query(sql: string, valores: readonly unknown[] = []) {
       vistas.push({ sql, valores });
-      if (sql === SQL_MERCHANT_DO_TENANT) {
-        return { rows: [{ medusa_merchant_id: "m", medusa_sales_channel_id: null }], rowCount: 1 };
+      if (sql === SQL_TENANT_EXISTE) {
+        return { rows: [{ existe: 1 }], rowCount: 1 };
       }
       if (sql === SQL_GRAFO) return { rows: GRAFO, rowCount: GRAFO.length };
       if (/^\s*SELECT estado AS estado FROM platform\.orders_mirror\b/.test(sql)) {

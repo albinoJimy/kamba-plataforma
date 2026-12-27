@@ -987,6 +987,14 @@ class TestPipeline(unittest.TestCase):
         self.assertEqual(r.ingestao.custo_llm_usd, Decimal("0.0042"))
         self.assertEqual([p.campo for p in r.perguntas], ["preco_tipo"])
 
+    def test_sem_nada_lido_classifica_se_o_nome_que_o_dono_der(self) -> None:
+        """KAM-526: nada se classifica sem textos, e o nome proibido que o dono escreve continua a prender."""
+        m = montar(visao=VisaoFake(texto="{}"))
+        r = m.servico.receber(A, "m1")
+        self.assertEqual((r.estado, m.screening.pedidos), (estados.A_PERGUNTAR, []))
+        r = responder(m.servico, A, r.ingestao.id, {"nome": "Cerveja de lata"})
+        self.assertEqual((r.estado, r.ingestao.categoria_restrita), (estados.BLOQUEADA_CATEGORIA, "alcool"))
+
     def test_resposta_ilegivel_da_visao(self) -> None:
         m = montar(visao=VisaoFake(texto="desculpa, nao consigo"))
         self.assertEqual(m.servico.receber(A, "m1").estado, estados.A_PERGUNTAR)

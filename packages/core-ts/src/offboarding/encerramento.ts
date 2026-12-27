@@ -16,7 +16,7 @@
  *    fazer nada, e duas chamadas concorrentes não fazem o efeito duas vezes.
  * 2. **O progresso grava-se por passo**, no `resultado` da fase, na mesma
  *    transacção que o efeito que é desta base. Os efeitos de fora (a Meta, o
- *    LiteLLM, a Medusa, o Chatwoot) correm **antes** dessa transacção e são
+ *    LiteLLM, o Chatwoot) correm **antes** dessa transacção e são
  *    idempotentes do lado deles: um *crash* entre os dois repete a chamada de
  *    fora, e não a salta.
  * 3. **O evento sai na transacção da transição**, só quando o
@@ -644,7 +644,6 @@ export async function desligarCanal(
 /** Os passos da revogação, pela ordem. O resultado guarda o progresso de cada um. */
 export const PASSOS_DA_REVOGACAO = [
   "chave_llm",
-  "canal_comercio",
   "inbox",
   "conta_atendimento",
   "entitlements",
@@ -655,25 +654,22 @@ export const PASSOS_DA_REVOGACAO = [
 export type PassoDaRevogacao = (typeof PASSOS_DA_REVOGACAO)[number];
 
 /** O passo da saga (KAM-091) onde cada recurso externo foi criado, e onde está o `external_id`. */
-const PASSO_DA_SAGA: Readonly<Record<"chave_llm" | "canal_comercio" | "inbox", Passo>> = {
+const PASSO_DA_SAGA: Readonly<Record<"chave_llm" | "inbox", Passo>> = {
   chave_llm: "chave_llm",
-  canal_comercio: "canal_comercio",
   inbox: "inbox_e_rota",
 };
 
 /**
  * A fase `revogacao` (critério 5), no D7 e só com a exportação concluída: a
- * chave do LiteLLM revogada, o canal da Medusa arquivado, a *inbox* do Chatwoot
- * desligada, os entitlements a `ativo = false`, os canais `encerrado` e o
+ * chave do LiteLLM revogada, a *inbox* do Chatwoot desligada, os entitlements a `ativo = false`, os canais `encerrado` e o
  * tenant `encerrado` com o `tenant.closed` (bloco: «emite `tenant.closed` no
  * fim da revogação»).
  *
  * Cada passo grava o seu desfecho no resultado numa transacção própria; um
  * passo já gravado não corre outra vez. Os desfechos são três: `concluido`,
  * `inexistente` (o recurso já não estava lá fora, e a listagem confirmou-o — a
- * repetição depois de um *crash*) e `sem_recurso` (não havia o que revogar). O
- * canal da Medusa e a *inbox* sem `external_id` na saga são `sem_recurso` — a
- * saga nunca os criou.
+ * repetição depois de um *crash*) e `sem_recurso` (não havia o que revogar). A
+ * *inbox* sem `external_id` na saga é `sem_recurso` — a saga nunca a criou.
  *
  * **Três passos não dependem da saga** (KAM-233, decisão do fundador de
  * 2026-11-21, Q1 = A). A chave do LiteLLM revoga-se **sempre** pelo alias
@@ -703,7 +699,7 @@ export async function revogar(
       throw new FaseForaDeOrdemError("revogacao", "o canal nao foi desligado");
     }
     // **Antes de qualquer porta**: um tenant que ficou `restrito` depois do
-    // pedido nao tem aresta para `encerrado`, e revogar a chave e a Medusa para
+    // pedido nao tem aresta para `encerrado`, e revogar a chave para
     // depois falhar a transicao deixava-o a meio para sempre (achado 3).
     const estado = texto((await bd.query(SQL_ESTADO_DO_TENANT, [tenantId])).rows[0]?.estado);
     if (!["ativo", "suspenso", "encerrado"].includes(estado)) {
@@ -748,19 +744,14 @@ export async function revogar(
       // aqui fica revogada, e o tenant já não tem painel onde entrar depois.
       await portas.sessoesDoPainel.revogarDoTenant(tenantId, Math.floor(agora.getTime() / 1000));
       await gravar(passo, "concluido");
-    } else if (passo === "canal_comercio" || passo === "inbox") {
+    } else if (passo === "inbox") {
       const ref = inicio.recursos.get(PASSO_DA_SAGA[passo]);
       if (ref === undefined) {
         await gravar(passo, "sem_recurso");
         continue;
       }
-      const accao: AccaoDeCompensacao =
-        passo === "canal_comercio"
-          ? { tipo: "arquivar", recurso: "canal_comercio", ref }
-          : { tipo: "desactivar", recurso: "inbox", ref };
-      verificar(accao, PASSO_DA_SAGA[passo]);
-      if (passo === "canal_comercio") await portas.canalDeComercio.arquivar(ref);
-      else await portas.inbox.desligar(ref);
+      verificar({ tipo: "desactivar", recurso: "inbox", ref }, PASSO_DA_SAGA[passo]);
+      await portas.inbox.desligar(ref);
       await gravar(passo, "concluido");
     } else if (passo === "entitlements" || passo === "canais") {
       await emTransaccao(bd, tenantId, async () => {

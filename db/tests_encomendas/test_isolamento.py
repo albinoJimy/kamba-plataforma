@@ -49,6 +49,8 @@ UPDATE_DA_APP_EM_ENCOMENDAS = (
     "prazo_reserva_min",
     # KAM-411: a loja da mais tempo para pagar.
     "prolongada_ate",
+    # KAM-432: quando a loja aceitou.
+    "confirmacao_dono_at",
 )
 
 #: O que ele **nao** pode alterar, e a razao de cada uma esta na revisao `0030`.
@@ -71,6 +73,8 @@ SEM_UPDATE_DA_APP = (
     # KAM-397: onde o cliente levanta. So no `INSERT`.
     "levantamento_ponto_id",
     "levantamento_ponto_nome",
+    # KAM-432: o prazo que a loja deu a resposta. So no `INSERT`.
+    "confirmacao_dono_ate",
 )
 
 

@@ -16,6 +16,7 @@ from ...concierge.maquina import MOTIVOS
 from ...concierge.portas import ConciergeSemServicoError
 from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from ...nota_do_colega import frase_do_motivo
+from ...saida import CANAL_PAINEL, canal_do_turno
 from .apoio import Dependencias, MOTIVO_PEDIDO, _resposta_estatica
 from .arestas import VERSAO_DO_GRAFO
 from .cancelamento import para_o_colega
@@ -23,7 +24,7 @@ from .encomendas import pedidos_para_o_colega
 from .envio import com_apresentacao
 from .leitura import _texto_a_tratar
 from .linhas import carrinho_vivo
-from .textos import MSG_ALTERNATIVAS, MSG_DEGRADADO, MSG_HUMANO_A_CAMINHO
+from .textos import MSG_ALTERNATIVAS, MSG_DEGRADADO, MSG_HUMANO_A_CAMINHO, MSG_SEM_PESSOA_NO_PAINEL
 
 
 def _handoff_id(estado: Mapping[str, Any]) -> str:
@@ -45,6 +46,10 @@ def handoff_prepare(deps: Dependencias):
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         hid = _handoff_id(estado)
+        if canal_do_turno(estado) == CANAL_PAINEL:
+            # KAM-526. So o dono escreve pelo painel. A frase da passagem sai pelo WhatsApp e quem responde fala no
+            # Chatwoot: ele nao via nenhuma das duas, e ficava sem ninguem e sem o Assistente.
+            return {**_degradado(estado, hid, compor=False), **_resposta_estatica(MSG_SEM_PESSOA_NO_PAINEL)}
         motivo = str(estado.get("handoff_motivo") or MOTIVO_PEDIDO)
         if deps.hnd is None:
             return _degradado(estado, hid)

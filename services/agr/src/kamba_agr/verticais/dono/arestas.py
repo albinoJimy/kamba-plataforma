@@ -50,7 +50,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: confirmacao de pagamento manual pendente vai a `manual_confirmar` — por uma
 #: aresta nova do `classify` ao `confirm`, que ja existia como par. *Patch*,
 #: pela regra do 1.0.1: nenhum no nem campo do estado entra ou sai.
-VERSAO_DO_GRAFO: Final = "1.0.2"
+#: **1.0.3:** o KAM-432 junta a intencao `aprovar_pedido`, do `classify` ao `confirm`: o dono aceita
+#: ou recusa um pedido. *Patch*, pela mesma regra.
+VERSAO_DO_GRAFO: Final = "1.0.3"
 
 #: O piso do criterio 10 do KAM-118: reutilizados / total.
 REAPROVEITAMENTO_MINIMO: Final = 0.70
@@ -121,6 +123,9 @@ NOS_REUTILIZADOS: Final = (
 #:              `confirmar_pagamento` pendente (KAM-318, decisao 3 do fundador).
 #:              Vai ao `confirm`, que chama a `manual_confirmar`. **So pela
 #:              forma do texto e pela base**, nunca pelo modelo;
+#: `aprovar_pedido`
+#:              o dono aceita ou recusa um pedido (KAM-432), pelo botao do aviso ou por
+#:              escrito com o numero. Vai ao `confirm`, que o leva ao COM;
 #: `outro`      tudo o resto, ao `safe_reply`.
 INTENCOES: Final = (
     "modulos",
@@ -132,15 +137,16 @@ INTENCOES: Final = (
     "catalogo",
     "social",
     "confirmar_pagamento",
+    "aprovar_pedido",
     "outro",
 )
 
 
-#: As saidas do `classify`: a chave que o encaminhador devolve -> o no. Seis
+#: As saidas do `classify`: a chave que o encaminhador devolve -> o no. Sete
 #: chaves vao ao `confirm`, cada uma do ticket que a trouxe: `modulos` e
 #: `catalogo` (KAM-119), `confirm` (o botao `confirm:{action_id}`, KAM-211),
-#: `resposta` (o valor de um orcamento, KAM-220), `social` (KAM-121) e
-#: `pagamento` (KAM-318). A `orcamento` vai direita ao `compose`, que lista os
+#: `resposta` (o valor de um orcamento, KAM-220), `social` (KAM-121),
+#: `pagamento` (KAM-318) e `aprovacao` (KAM-432). A `orcamento` vai direita ao `compose`, que lista os
 #: pedidos que esperam o dono (KAM-220): uma aresta e nenhum no, porque um no
 #: proprio a mais punha o reaproveitamento abaixo do piso do §21.4.
 HANDLES: Final = {
@@ -154,6 +160,7 @@ HANDLES: Final = {
     "catalogo": "confirm",
     "social": "confirm",
     "pagamento": "confirm",
+    "aprovacao": "confirm",
 }
 
 #: Os dois nos de trabalho. O `confirm` e `reply`: devolve o eco e o botao
@@ -165,7 +172,7 @@ TRABALHO: Final = {
     "tools_info": (TipoDeNo.INFO, {}),
 }
 
-#: As trinta e nove arestas do grafo, derivadas.
+#: As quarenta arestas do grafo, derivadas.
 ARESTAS: Final = derivar_arestas(HANDLES, TRABALHO)
 
 

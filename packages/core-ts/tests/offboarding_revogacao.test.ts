@@ -313,6 +313,7 @@ describe("a conta do tenant lê-se da handoff_accounts (KAM-233)", () => {
       refDoTokenDoUtilizador: () => "y",
       guardarSegredo: async () => {},
       segredoDoBot: async () => "z",
+      conferirSegredos: async () => {},
       retomar: async () => ({}) as never,
     });
     await assert.rejects(h.archiveAccount(TENANT), SemPrivilegioError);
@@ -330,6 +331,7 @@ describe("a conta do tenant lê-se da handoff_accounts (KAM-233)", () => {
       refDoTokenDoUtilizador: () => "y",
       guardarSegredo: async () => {},
       segredoDoBot: async () => "z",
+      conferirSegredos: async () => {},
       retomar: async () => ({}) as never,
     });
     assert.equal(await h.archiveAccount(TENANT), "arquivada");

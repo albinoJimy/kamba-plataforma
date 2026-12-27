@@ -184,8 +184,7 @@ export const AVISOS_ESGOTADOS_ANTES_DO_HUMANO = 2;
 
 /**
  * O sufixo da chave de um aviso enviado com a conversa em `pausada` (KAM-329):
- * `aviso:{conversation_id}:{n}:pausa`. O `n` continua a contar todos os avisos
- * da conversa (o tecto do critério 3), e o sufixo é o que diz ao «Continuar»
+ * `aviso:{conversation_id}:{resumo do wamid}:pausa`. É o que diz ao «Continuar»
  * seguinte que o aviso saiu **em pausa** (critério 4 do KAM-329).
  */
 export const SUFIXO_EM_PAUSA = ":pausa";

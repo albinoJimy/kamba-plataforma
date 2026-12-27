@@ -147,25 +147,15 @@ KAM-025 lê a `conversations` para decidir se o turno entra no grafo, e uma regr
 que o proibisse nascia com excepção. Corre também dentro do *gate* 11, que já
 chamava o `lint_arch`.
 
-**Desde o KAM-042 há um quinto passo: `medusa`.** São os critérios 3 e 4 desse
-ticket e o `docs/tecnica/03` §3.1 e §3.4, e entra pelo mesmo caminho do
-`tool-schema` e do `aliases` — no *gate* que já existe. Quatro verificações, e
-três mordem hoje: nenhum `import` de `@medusajs/*` fora de `services/com/` (nem
-um `@medusajs/*` declarado num `package.json`, porque um pacote declarado é um
-`import` que amanhã ninguém vê no *diff*); nenhuma referência à base
-`kamba_medusa` fora do COM; e nenhuma das cinco *flags* Enterprise num
-`medusa-config`. A quarta é uma **sentinela**: nenhuma rota `/internal/*` do COM
-sem nomear o `x-kamba-tenant` — hoje vê zero rotas, porque a API interna do COM
-ainda não existe, e dispara no dia em que a primeira nascer sem o cabeçalho.
-Três precisões, todas de ler as fontes: o esquema do Medusa é o `public` e não um
-esquema `medusa` (um *lint* que procurasse `medusa.` ficava verde sobre nada); as
-*flags* nomeadas **em comentário** não falham, porque o `medusa-config.ts` do
-spike nomeia-as para documentar o controlo e o `ee.py` dele salta comentários
-pela mesma razão; e são cinco *flags* onde o critério nomeia três, pela
-correcção 3 do §3.4. **A metade do critério 4 que um *lint* não impõe** — «a TLS
-só chama a API interna do COM com `tenant_id` em cabeçalho» — fica nomeada na
-verificação do ticket: um *lint* sobre chamadores é um aviso, e o que morde é a
-rota a recusar.
+**Desde o KAM-042 há um quinto passo, que se chama `api-interna` desde o
+KAM-417.** Nenhum ficheiro do COM declara uma rota `/internal/*` sem nomear o
+`x-kamba-tenant`. Os comentários não contam: documentar a regra não é cumpri-la.
+O limite é o da dívida 182 — nomear não é exigir —, e a recusa mede-se nos
+ensaios da API do COM. Um *lint* sobre quem chama é um aviso; o que morde é a
+rota a recusar. O passo chamava-se `medusa` e tinha mais três regras (o SDK e a
+base do Medusa só dentro do COM, e nenhuma *flag* Enterprise num
+`medusa-config`), que saíram com o Medusa por decisão do fundador de 2026-12-22
+(D2 do KAM-417).
 
 **Não há *linter* de estilo.** A escolha do ESLint ficou declarada fora de âmbito
 no KAM-001 ([ADR-L001](adr/ADR-L001-toolchain.md) §8) e não se decide aqui por
@@ -188,7 +178,11 @@ novo.** As duas são do *gate* de transferência do ADR-008:
   o que está versionado divergir da fonte. É o desenho do `dict_export --check`
   do *gate* 3b, e pela mesma razão: dois documentos gerados que alguém edite à
   mão passam a descrever um sistema que não existe, e a lista pública é um
-  compromisso com titulares de dados.
+  compromisso com titulares de dados. Compara também o `mapa.gerado.ts`, com a
+  versão do mapa aprovada em
+  [`docs/seguranca/mapa_aprovacao.yaml`](seguranca/mapa_aprovacao.yaml), que a
+  activação das lojas lê (KAM-513). **Um mapa por aprovar não reprova o *gate***:
+  é o estado de hoje, e quem recusa é a activação.
 
 Entraram **neste *gate*** pelo caminho do `log-lint`, do `money-lint` e do
 `env-lint`: um *job* novo acrescenta um contexto exigido ao *ruleset* de `main`,
@@ -2028,7 +2022,7 @@ contra linhas reais, incluindo um ensaio com a RLS que o KAM-004 vai ligar.
 >
 > **E a lista inteira saiu do caminho dos PRs** (KAM-143). No PR correm-se as
 > mutações novas, mais `--aplicaveis`; a lista completa corre **uma vez por
-> noite**, sobre `main`, repartida pelo tempo medido em dezoito fatias (`--fatia i/18`), nove de cada vez, na tarefa
+> noite**, sobre `main`, repartida pelo tempo medido em vinte fatias (`--fatia i/20`), dez de cada vez, na tarefa
 > [`mutacoes.yaml`](../.github/workflows/mutacoes.yaml). Não é um *gate*: não
 > corre em PRs, não entra nos `needs` do resumo nem no `esperados`, e não
 > bloqueia merge nenhum.
@@ -2402,7 +2396,7 @@ prova a chamada e não a linha. O desenho está em [`outbound.md`](outbound.md).
 | **a prova de consentimento e idempotente pela propria prova** (KAM-022, revisao `0015`; desenho em [`consentimento.md`](consentimento.md)) | O mesmo botao em **duas ligacoes**, em paralelo: **uma** linha em `consent_event` e **um** `consent.recorded`. A unicidade e `(tenant_id, contact_id, purpose, evidence_hash)` e o que a torna suficiente e a composicao do resumo — o `wamid` e a hora sao **da Meta**, pelo que uma reentrega do mesmo *webhook* da o mesmo valor. Com a nossa hora, duas entregas davam duas linhas |
 | **a vista `consent_actual` respeita a RLS de quem a consulta** (KAM-022) | **A primeira vista do esquema**, e o `security_invoker = true` e o que a faz correr como quem pergunta — sem ele, uma vista corre com os privilegios do **dono** e o isolamento passa a depender do `FORCE`, numa relacao onde ninguem iria procurar. Mede-se pelo caminho do modulo: o estado de B nao aparece com o contexto de A. O `verificar_vistas` do *gate* 6 exige-o a qualquer vista **sem lista de excepcoes**, e existe desde o KAM-004 sem nunca ter tido nada para ver |
 | **o *append-only* da prova e um privilegio** (KAM-022) | **`42501`** num `UPDATE` e num `DELETE` em `consent_event`, e num `INSERT` em `consent_texts` — com a metade positiva a provar que o `SELECT` e o `INSERT` na prova funcionam. E o criterio 6 escrito em privilegios: uma prova de consentimento que se possa corrigir nao e prova, e quem publica uma versao do texto e operacao e nao o caminho que serve clientes |
-| **a contagem de avisos sai do prefixo da chave de idempotencia** (KAM-022) | «Repete o aviso ate 2 vezes e depois encaminha a `humano`» precisa de uma contagem, e **nao ha coluna para ela no esquema**. O aviso sai com `aviso:{conversation_id}:{n}` e a contagem e um `count(*)` com prefixo sobre `outbound_messages`: a mesma chave que impede o aviso de sair duas vezes diz quantas vezes saiu. So um planeador prova que ela conta isso e nada mais, e resolve-se pelo indice `(tenant_id, idempotency_key)` da `0010` |
+| **a contagem de avisos sai do prefixo da chave de idempotencia** (KAM-022) | «Repete o aviso ate 2 vezes e depois encaminha a `humano`» precisa de uma contagem, e **nao ha coluna para ela no esquema**. O aviso sai com `aviso:{conversation_id}:{resumo do wamid}` (até ao KAM-466, um número) e a contagem e um `count(*)` com prefixo sobre `outbound_messages`: a mesma chave que impede o aviso de sair duas vezes diz quantas vezes saiu. So um planeador prova que ela conta isso e nada mais, e resolve-se pelo indice `(tenant_id, idempotency_key)` da `0010` |
 | **a versao vigente do aviso e a que ja passou** (KAM-022) | Uma versao publicada com `vigente_desde` no futuro **nao vigora**, e e assim que um texto novo se publica antes de valer; subir a versao poe quem ja tinha consentido em `desactualizado` e obriga a re-avisar (criterio 7). E **sem versao nenhuma o gate falha fechada** — a `consent_texts` nasce vazia porque o texto esta a confirmar por parecer, e a loja fica muda em vez de tratar dados sem ter mostrado o aviso |
 | **a idempotencia do onboarding sao duas unicidades, e «1 canal» sai de «1 linha»** (KAM-016, revisao `0017`; desenho em [`onboarding-canal.md`](onboarding-canal.md)) | O mesmo `(tenant_id, waba_id)` em **duas ligacoes**, em paralelo: **uma** linha em `channel_onboarding`. O `ON CONFLICT DO NOTHING` **sem alvo** e que decide, e e sem alvo de proposito — ha **duas** chaves (`(tenant_id, code_hash)` e `(tenant_id, waba_id)`) e o criterio 2 quer as duas a deduplicar; com um alvo nomeado, a repeticao do mesmo *code* noutro WABA levantava `23505` em vez de devolver a linha que la estava. E «1 canal» nao e uma propriedade do codigo: o canal cria-se na **mesma transaccao** que escreve o `channel_id` nessa linha, pelo que duas chamadas concorrentes nao podem ter as duas uma linha, logo nao podem ter as duas um canal. As duas chaves levam o `tenant_id`, pela razao da emenda 1.21 |
 | **o 409 do `phone_number_id` e a unicidade a morder, e a transaccao a reverter** (KAM-016) | A `tenant_channels_phone_number_id_uq` da `0001` e **global** — sem `tenant_id` na chave — e e ela que levanta o `23505`; **nao ha `SELECT` antes do `INSERT`**, porque entre os dois cabe outro processo. O «nao altera nada» do criterio 4 nao se mede no codigo: mede-se na base **depois do `ROLLBACK`**, e a bateria conta os canais antes e depois, le o `tenant_id` da linha do dono e exige que a tentativa do outro *tenant* nao exista. O registo de auditoria escreve-se **a seguir**, numa transaccao propria — e **nao e o `audit_log`**: o dominio de `action` tem sete valores no `CHECK` da `0006`, fundida, e o *gate* 3b compara-o com o dicionario nos dois sentidos |

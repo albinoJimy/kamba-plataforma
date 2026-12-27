@@ -75,7 +75,7 @@ import time
 from collections.abc import Callable
 from typing import Any, Final
 
-from kamba_core.idx import ajuda, pesquisa
+from kamba_core.idx import ajuda, descricao, pesquisa
 from kamba_core.idx import sugestoes as sugestoes_mod
 from kamba_core.idx.embeddings import ConsultaVectorial
 from kamba_core.idx.metricas import METRICAS as METRICAS_DO_IDX
@@ -114,6 +114,9 @@ _DA_AJUDA: Final = frozenset(
 
 #: Quanto a leitura da referencia pode levar do tecto da pesquisa. *Proposta*.
 TECTO_DA_REFERENCIA_MS: Final = 300
+
+#: Quanto a leitura dos artigos do tipo descrito pode levar do tecto da pesquisa (KAM-415). *Proposta*.
+TECTO_DA_DESCRICAO_MS: Final = 500
 
 #: Um inteiro nao negativo que cabe num `bigint`: ate 18 algarismos ASCII.
 _INTEIRO_NAO_NEGATIVO: Final = re.compile(r"[0-9]{1,18}")
@@ -234,6 +237,8 @@ def executar(
     com_filtros: bool = False,
     com_referencia: bool = False,
     com_codigo: bool = False,
+    por_descricao: bool = False,
+    descricao_sem_tempo: Callable[[], None] | None = None,
     contar_procura: Callable[[str], None] | None = None,
 ) -> Resposta:
     """`search_catalog(query, filtros)`: ate tres candidatos, com `score` em [0, 1].
@@ -255,6 +260,10 @@ def executar(
     Com `com_referencia` (KAM-387), quem escreve a referencia de um artigo recebe esse artigo, e nao
     os que tem palavras parecidas. Com `com_codigo` (KAM-385), tambem quem escreve o codigo de barras,
     ou a referencia sem os hifenes.
+
+    Com `por_descricao` (KAM-415), quem diz para que serve o artigo, ou lhe chama outro nome, recebe os
+    desse tipo, com `descrito`; e o que so partilha uma palavra com a descricao vai como parecido. O
+    `descricao_sem_tempo` diz a quem opera que a leitura passou do tecto, sem o texto do cliente.
 
     Com `contar_procura` (KAM-412), a pesquisa soma ao que se procurou na loja
     (`procura_do_dia`), e e ele quem recebe o nome do erro de uma contagem
@@ -318,6 +327,11 @@ def executar(
                 f"a pesquisa passou do tecto de {pedido.timeout_ms} ms"
             ) from erro
         raise
+    if por_descricao and not (pedido.paginacao or {}).get("cursor"):
+        procura = _pela_descricao(
+            pedido, procura, limite=extra.get("limite", pesquisa.LIMITE_DA_RESPOSTA),
+            tecto_ms=int(tecto_ms - (time.perf_counter() - inicio) * 1_000), sem_tempo=descricao_sem_tempo,
+        )
     # KAM-386: o que casa com o produto, a marca ou outra coisa pedida serve, ainda que haja muitos
     # a frente dele pelas palavras: a posicao no RRF so diz a ordem.
     piso = LIMIAR_DO_RRF if procura.casam else 0.0
@@ -392,6 +406,8 @@ def executar(
         dados["filtros_largados"] = procura.largados
     if procura.so_parecidos:
         dados["so_parecidos"] = True
+    if procura.descrito:
+        dados["descrito"] = True
     pergunta = pergunta_da_normalizacao(procura.normalizacao)
     if pergunta is not None:
         dados["pergunta"] = pergunta
@@ -430,6 +446,26 @@ def _pela_referencia(pedido: Pedido, com_codigo: bool) -> tuple[dict[str, Any], 
     return tuple({**linha, "score": 1.0} for linha in linhas)
 
 
+def _pela_descricao(
+    pedido: Pedido, procura: pesquisa.Procura, *, limite: int, tecto_ms: int, sem_tempo: Callable[[], None] | None
+) -> pesquisa.Procura:
+    """A pesquisa com o que a descricao acha (KAM-415). Uma leitura demorada deixa a que ja havia."""
+    texto = pedido.args.query
+    if tecto_ms <= 0:
+        return descricao.sem_leitura(texto, procura)
+    try:
+        return descricao.completar(
+            pedido.ligacao, pedido.ctx.tenant_id, texto, procura,
+            limite=limite, tecto_ms=min(tecto_ms, TECTO_DA_DESCRICAO_MS),
+        )
+    except Exception as erro:
+        if _e_cancelamento(erro):
+            if sem_tempo is not None:
+                sem_tempo()
+            return descricao.sem_leitura(texto, procura)
+        raise
+
+
 def pergunta_da_normalizacao(normalizacao: Any) -> str | None:
     """A pergunta que a normalizacao pede ao AGR, ou `None` (KAM-062).
 
@@ -463,10 +499,12 @@ def executores_do_idx(
     com_filtros: bool = False,
     com_referencia: bool = False,
     com_codigo: bool = False,
+    por_descricao: bool = False,
+    descricao_sem_tempo: Callable[[], None] | None = None,
     contar_procura: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """O executor do `search_catalog`, pelo nome canonico da tool."""
-    if ligacao is None and not esgotados_no_fim and not com_filtros and not com_referencia and contar_procura is None:
+    if ligacao is None and not esgotados_no_fim and not com_filtros and not com_referencia and not por_descricao and contar_procura is None:
         return {"search_catalog": executar}
     return {
         "search_catalog": functools.partial(
@@ -476,6 +514,8 @@ def executores_do_idx(
             com_filtros=com_filtros,
             com_referencia=com_referencia,
             com_codigo=com_codigo,
+            por_descricao=por_descricao,
+            descricao_sem_tempo=descricao_sem_tempo,
             contar_procura=contar_procura,
         )
     }

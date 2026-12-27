@@ -33,7 +33,9 @@ def codigo(falta: Falta) -> str:
     if falta.especie == "destino":
         return "destino_sem_apd_ref" if "nao tem `apd_ref`" in falta.detalhe else "destino_nao_autorizado"
     if falta.especie == "mapa":
-        return "mapa_em_falta" if falta.detalhe.startswith("sem referencia") else "mapa_sem_forma"
+        if falta.detalhe.startswith("sem referencia"):
+            return "mapa_em_falta"
+        return "mapa_desactualizado" if "nao e a do mapa vivo" in falta.detalhe else "mapa_sem_forma"
     return f"{falta.especie}_em_falta"
 
 
@@ -42,7 +44,8 @@ class TestCasosDoGoLive(unittest.TestCase):
         faltas = {f for c in FICHEIRO["casos"] for f in c.get("faltas", ())}
         self.assertEqual(
             faltas,
-            {"destino_nao_autorizado", "destino_sem_apd_ref", "dpa_em_falta", "mapa_em_falta", "mapa_sem_forma"},
+            {"destino_nao_autorizado", "destino_sem_apd_ref", "dpa_em_falta", "mapa_em_falta", "mapa_sem_forma",
+             "mapa_desactualizado"},
         )
         self.assertTrue(any(c.get("ilegivel") for c in FICHEIRO["casos"]))
 
@@ -57,10 +60,11 @@ class TestCasosDoGoLive(unittest.TestCase):
                 destinos: tuple[DestinoActivo, ...] = destinos_do_tenant(
                     lambda _t, c=caso: c["destinos"], TENANT
                 )
-                faltas = avaliar_go_live(destinos, caso["dpa"], caso["mapa"])
+                vivo = caso.get("vivo", FICHEIRO["mapa_vivo"])
+                faltas = avaliar_go_live(destinos, caso["dpa"], caso["mapa"], vivo)
                 self.assertEqual([codigo(f) for f in faltas], caso["faltas"])
                 for ambiente, efeito in FICHEIRO["ambientes"].items():
-                    argumentos = (ambiente, TENANT, destinos, caso["dpa"], caso["mapa"])
+                    argumentos = (ambiente, TENANT, destinos, caso["dpa"], caso["mapa"], vivo)
                     if faltas and efeito == "recusa":
                         with self.assertRaises(GoLiveNegado, msg=ambiente):
                             exigir_go_live(*argumentos)

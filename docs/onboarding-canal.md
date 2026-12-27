@@ -175,9 +175,11 @@ numa transacção própria: conta para a janela dos sete dias e guarda o que a c
 não conseguiu desfazer. A mesma conta volta a ligar-se com um `code` novo, e o que ficou
 revoga-se nessa altura. Antes, uma tentativa `falhado` respondia 200 sem canal nenhum.
 
-Dois casos deixam um segredo no projecto dos *tokens* sem linha que o nomeie, e não há
-quem o recolha: o `COMMIT` que falha depois de o *token* ser guardado, e um pedido ao
-cofre que passa dos 10 s mas que o cofre chegou a executar.
+Dois casos deixam um segredo no projecto dos *tokens* sem linha que o nomeie: o `COMMIT`
+que falha depois de o *token* ser guardado, e um pedido ao cofre que passa dos 10 s mas que
+o cofre chegou a executar. O `onboarding-lote` procura-os de 6 em 6 horas e avisa a operação
+quando um está assim há um dia (KAM-514). Só conta: apagar está desligado em todos os
+ambientes. O que fazer está em [`runbooks/credencial-sem-dono.md`](runbooks/credencial-sem-dono.md).
 
 Para ligar a rota a sério, o `worker-canal` precisa primeiro do *token* de **leitura** do
 projecto: sem ele, a loja liga e não consegue responder.

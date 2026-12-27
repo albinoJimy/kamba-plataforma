@@ -138,7 +138,6 @@ function portasEspias(
         return o.chave ?? "revogada";
       },
     },
-    canalDeComercio: { arquivar: async (id: string) => void chamadas.push(`arquivar:${id}`) },
     inbox: { desligar: async (id: string) => void chamadas.push(`desligar:${id}`) },
     contaDeAtendimento: {
       archiveAccount: async (t: string) => {
@@ -216,7 +215,7 @@ describe("o pedido, o canal e a revogação sobre a base falsa", () => {
     assert.equal(r.encerrado, true);
     // A chave pelo alias, mesmo com o token na saga (achado 4 da revisão
     // adversarial): o token não se confronta com a listagem. A conta e o painel
-    // sem saga; o canal e a inbox sem registo não chegam à porta.
+    // sem saga; a inbox sem registo não chega à porta.
     assert.deepEqual(chamadas, [
       `alias:${T}`,
       `arquivar-conta:${T}`,
@@ -224,7 +223,6 @@ describe("o pedido, o canal e a revogação sobre a base falsa", () => {
     ]);
     assert.deepEqual(r.passos, {
       chave_llm: "concluido",
-      canal_comercio: "sem_recurso",
       inbox: "sem_recurso",
       conta_atendimento: "concluido",
       entitlements: "concluido",

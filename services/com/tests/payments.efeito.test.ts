@@ -54,12 +54,11 @@ import {
 } from "../src/payments/efeito.ts";
 import { CORTES_DO_LAG, Lag } from "../src/payments/metricas.ts";
 import { SQL_CONSUMIR, SQL_LER_RESERVAS } from "../src/reservations/consultas.ts";
-import { SQL_MERCHANT_DO_TENANT } from "../src/repo-base/index.ts";
+import { SQL_TENANT_EXISTE } from "../src/repo-base/index.ts";
 
 const TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60";
 const ORDEM = "9b2f6c1a-7e3d-4c80-b5a1-2d9e8f7a6b50";
 const EVENTO = "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d44";
-const MERCHANT = "merch-de-ensaio";
 const CONSUMER = "com_pagamentos";
 const VALOR = 24_500_000;
 const AGORA = new Date("2026-11-06T10:00:05.000Z");
@@ -141,10 +140,10 @@ function baseFalsa(inicial: Estado, depoisDeLer?: () => void) {
     async query(sql: string, valores: readonly unknown[] = []) {
       vistas.push({ sql, valores });
 
-      if (sql === SQL_MERCHANT_DO_TENANT) {
+      if (sql === SQL_TENANT_EXISTE) {
         return {
           rows: [
-            { medusa_merchant_id: MERCHANT, medusa_sales_channel_id: null },
+            { existe: 1 },
           ],
           rowCount: 1,
         };

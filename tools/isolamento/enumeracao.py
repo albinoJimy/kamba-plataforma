@@ -846,7 +846,7 @@ def enumerar(raiz: Path = RAIZ) -> list[Item]:
             "a enumeracao nao encontrou superficie nenhuma. Isto nao e uma "
             "arvore sem superficies: e a enumeracao a nao ler o que devia."
         )
-    # O padrao da casa (`tools/canon_lint/superficies.py`, `lint_arch/medusa.py`):
+    # O padrao da casa (`tools/canon_lint/superficies.py`, `lint_arch/api_interna.py`):
     # **uma superficie com zero itens diz-se, nao passa por conforme**. Os quatro
     # tipos tem itens hoje; o dia em que um deixar de ter e, quase sempre, a
     # varredura a deixar de ler — nao o conjunto a deixar de ter rotas.

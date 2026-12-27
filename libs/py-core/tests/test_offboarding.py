@@ -566,7 +566,7 @@ class TestExportacao(unittest.TestCase):
         self.assertEqual(info.retain_until, D0 + timedelta(days=30), "o pacote expira na purga")
         self.assertTrue(any("audit_append" in s for s, _ in base.instrucoes))
         # KAM-218: as ofertas e a prova de aceite do KAM-090 saem sempre, lidas
-        # do tenant; o catalogo da Medusa continua indisponivel, pelo nome.
+        # do tenant; o catalogo externo continua indisponivel, pelo nome.
         self.assertIn("ofertas", r["manifesto"]["coleccoes"])
         self.assertIn("zonas_de_entrega", r["manifesto"]["coleccoes"])
         self.assertIn("pontos_de_levantamento", r["manifesto"]["coleccoes"])

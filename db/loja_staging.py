@@ -350,8 +350,8 @@ def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: boo
             (VERSAO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO),
         )
         c.execute(
-            "INSERT INTO platform.tenants (id, tipo, nome, medusa_merchant_id, medusa_sales_channel_id) "
-            "VALUES (%s, 'pme', %s, 'mer_loja_staging', 'sc_loja_staging') ON CONFLICT (id) DO NOTHING",
+            "INSERT INTO platform.tenants (id, tipo, nome) "
+            "VALUES (%s, 'pme', %s) ON CONFLICT (id) DO NOTHING",
             (TENANT, NOME_DA_LOJA),
         )
     with como("app") as c:
@@ -648,7 +648,7 @@ def conferir_base(como: Como, numero: str, conta_meta: str) -> None:
     """O que um `ON CONFLICT` deixaria passar calado. Os nomes, nunca os valores."""
     with como("batch") as c:
         c.execute(
-            "SELECT t.estado, t.medusa_merchant_id IS NOT NULL, ch.estado, ch.phone_number_id = %s, "
+            "SELECT t.estado, ch.estado, ch.phone_number_id = %s, "
             "       ch.waba_id = %s, ch.token_ref, ch.vertical, "
             "       (SELECT jsonb_agg(jsonb_build_array(e.modulo, e.ativo, e.limites)) "
             "          FROM platform.entitlements e WHERE e.tenant_id = t.id), "
@@ -659,7 +659,7 @@ def conferir_base(como: Como, numero: str, conta_meta: str) -> None:
         )
         linha = c.fetchone()
     esperado = {
-        "tenant": "ativo", "merchant": True, "canal": "ativo", "phone_number_id": True, "waba_id": True,
+        "tenant": "ativo", "canal": "ativo", "phone_number_id": True, "waba_id": True,
         "token_ref": REF_DO_CANAL, "vertical": "vendedor", "entitlements": [["vendedor", True, LIMITES]],
         "confianca": True,
     }

@@ -119,7 +119,7 @@ function encomendas(inicial: Inicial = {}) {
   };
   const e: Encomendas = {
     ctx: ctxSemReferencia({ orderId: ORDEM, tenantId: TENANT }),
-    repo: repoBase(cliente as never, TENANT, "m"),
+    repo: repoBase(cliente as never, TENANT),
     emitir: cliente as never,
     agora: () => AGORA,
   };

@@ -1,11 +1,7 @@
 /**
- * COM — anfitriao do registo de comercio Medusa 2.21.x; a sonda, as metricas e a
- * API interna.
- *
- * Anfitriao do Medusa 2.21.x (ADR-003). O arranque do Medusa depende do
- * spike KAM-041 e da porta CommerceRegistry do KAM-042; aqui a sonda, as
- * metricas do repo-base e as nove rotas `/internal/*`: sete do KAM-178 e duas do
- * painel do dono (KAM-099).
+ * COM — o registo de comercio proprio, no esquema `platform` (ADR-003, D3 pela
+ * opcao C), atras da porta `CommerceRegistry`; a sonda, as metricas do repo-base
+ * e a API interna. As rotas `/internal/*` sao as do `ROTAS` de `api/interna.ts`.
  *
  * Hono 4.13.x por decisão de `docs/tecnica/09` §3.1: o 5.0.0-rc.0 saiu a 2026-10-08 e
  * um *release candidate* não entra em produção (E4 §2.13).

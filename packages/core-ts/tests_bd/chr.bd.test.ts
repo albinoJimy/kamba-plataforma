@@ -634,6 +634,11 @@ describe("DoD — idempotência: o mesmo wamid não cria duas conversas nem dois
         mensagem(canal.phoneNumberId, { bsuid, telefone: null }),
       );
 
+      // KAM-466: uma que esperou na fila e só agora se trata não a encurta.
+      await montar(() => cedo).chr.tratar(
+        mensagem(canal.phoneNumberId, { bsuid, telefone: null }),
+      );
+
       const conversas = await conversasDe(admin, tenant);
       assert.equal(conversas.length, 1);
       assert.equal(conversas[0]?.last_inbound_at?.toISOString(), tarde.toISOString());

@@ -60,7 +60,7 @@ def exigir_estado(rotulo, encomenda, estado):
 def pagar(encomenda, total):
     payload = json.dumps({"order_id": encomenda, "valor_minor": int(total), "currency": "AOA",
                           "autenticacao": {"authn_method": "manual", "authn_ok": True}})
-    sql("/*q:pagar*/ SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
+    sql("/*q:pagar*/ " + dar_tempo("o.id = '%s'" % encomenda) + "SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
         "'%s'::jsonb, p_produtor => '%s');" % (TENANT, encomenda, payload, ACTOR))
 
 
@@ -165,4 +165,4 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=900)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=1200)

@@ -120,7 +120,7 @@ function base(opcoes: Opcoes = {}): {
     async query(sql: string, parametros: readonly unknown[] = []) {
       if (sql.includes("platform.tenants")) {
         return {
-          rows: [{ medusa_merchant_id: "merch", medusa_sales_channel_id: null }],
+          rows: [{ existe: 1 }],
         };
       }
       if (sql.includes("audit_append")) {
@@ -175,7 +175,7 @@ function base(opcoes: Opcoes = {}): {
         }
         if (/^\s*INSERT/i.test(sql)) {
           visto.escritas.push("insert offer_terms");
-          return { rows: [{ sku: SKU, medusa_variant_id: null }] };
+          return { rows: [{ sku: SKU }] };
         }
         return { rows: oferta === null ? [] : [oferta] };
       }
@@ -1053,13 +1053,13 @@ function baseQueGuarda(oferta: Record<string, unknown> | null) {
   const escritas: { sql: string; parametros: readonly unknown[] }[] = [];
   const cliente: ClienteSql = {
     async query(sql: string, parametros: readonly unknown[] = []) {
-      if (sql.includes("platform.tenants")) return { rows: [{ medusa_merchant_id: "merch", medusa_sales_channel_id: null }] };
+      if (sql.includes("platform.tenants")) return { rows: [{ existe: 1 }] };
       if (sql.includes("audit_append")) return { rows: [{}] };
       if (sql.includes("evt_emitir")) return { rows: [{ event_id: "evt" }] };
       if (sql.includes("platform.offer_terms")) {
         if (/^\s*(UPDATE|INSERT)/i.test(sql)) {
           escritas.push({ sql, parametros: [...parametros] });
-          return { rows: [{ sku: SKU, medusa_variant_id: null, estado: "rascunho", atualizado_at: "x" }] };
+          return { rows: [{ sku: SKU, estado: "rascunho", atualizado_at: "x" }] };
         }
         return { rows: oferta === null ? [] : [oferta] };
       }

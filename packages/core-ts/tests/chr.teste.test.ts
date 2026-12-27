@@ -25,6 +25,7 @@ import {
   SQL_MARCAR_TESTE_RECEBIDO,
 } from "../src/chr/index.ts";
 import type { AgentInvocation } from "../src/chr/index.ts";
+import { quandoChegou } from "../src/chr/chr.ts";
 import { explodir } from "../src/entrada/explosao.ts";
 import { linhaDeCanal } from "./apoio/chr-base-falsa.ts";
 
@@ -148,7 +149,7 @@ describe("KAM-202 — o sinal do teste sai da explosao", () => {
 describe("KAM-202 — o CHR grava o instante do teste na conversa", () => {
   it("com `eTeste`, a conversa ganha o instante, na transaccao que a abre e com o mesmo relogio", async () => {
     const { instancia, base } = chr();
-    const r = await instancia.tratar(evento(texto("teste")));
+    const r = await instancia.tratar({ ...evento(texto("teste")), hora: AGORA.toISOString() });
     assert.equal(r.desfecho, "encaminhado");
     const abrir = base.feitas.find((f) => f.sql.includes("INSERT INTO platform.conversations"));
     const sinal = base.feitas.filter((f) => f.sql === SQL_MARCAR_TESTE_RECEBIDO);
@@ -158,6 +159,17 @@ describe("KAM-202 — o CHR grava o instante do teste na conversa", () => {
     assert.equal(sinal[0]!.transaccao, abrir.transaccao);
     // E o instante e o mesmo da janela: o `last_inbound_at` da conversa.
     assert.deepEqual(abrir.parametros[3], AGORA);
+  });
+
+  it("**numa mensagem que esperou na fila, a janela conta de quando o cliente escreveu** (KAM-466)", async () => {
+    const { instancia, base } = chr();
+    const escrita = new Date(AGORA.getTime() - 5 * 3_600_000);
+    await instancia.tratar({ ...evento(texto("ola")), hora: escrita.toISOString() });
+    const abrir = base.feitas.find((f) => f.sql.includes("INSERT INTO platform.conversations"));
+    assert.deepEqual(abrir?.parametros.slice(3), [escrita, new Date(escrita.getTime() + 24 * 3_600_000)]);
+    // Um segundo da Meta e a rede não contam: aí vale o nosso relógio. Uma hora ilegível também.
+    assert.deepEqual(quandoChegou(new Date(AGORA.getTime() - 60_000).toISOString(), AGORA), AGORA);
+    assert.deepEqual(quandoChegou("ontem", AGORA), AGORA);
   });
 
   it("sem `eTeste`, nenhuma instrucao a mais", async () => {

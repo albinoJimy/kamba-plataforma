@@ -45,7 +45,7 @@ import {
   type RespostaDeRetirar,
   type RespostaDoReembolso,
 } from "./contrato.ts";
-import { auditar, cancelarELibertar, GestaoPorFazer, type Linha, recusaPorEstado, trancar } from "./encomenda.ts";
+import { auditar, cancelarELibertar, GestaoPorFazer, type Linha, recusaDeCorrigir, recusaPorEstado, trancar } from "./encomenda.ts";
 import { comporVersao, meioDaVersao, type MontagemDaGestao, type VersaoNova } from "./proposta.ts";
 
 async function gravar(e: Encomendas, orderId: string, valores: Readonly<Record<string, unknown>>): Promise<string> {
@@ -80,7 +80,7 @@ export async function propor(
 ): Promise<RespostaDeCorrigir | null> {
   const linha = await trancar(e, orderId);
   if (linha === null) return null;
-  const recusa = recusaPorEstado(linha);
+  const recusa = recusaDeCorrigir(linha);
   if (recusa !== null) return { feito: false, motivo: recusa };
   const versao = await comporVersao(e, m, linha, pedido);
   if ("motivo" in versao) return { feito: false, ...versao };
@@ -217,7 +217,6 @@ async function trocar(
     linhas,
     // Quem a propôs foi a loja: não há o que lhe perguntar.
     confirmacaoDono: "nao_aplicavel",
-    medusaOrderId: null,
   });
   if (m.reservarNaCriacao) {
     const reservada = await reserveStock(

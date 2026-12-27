@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import codeowners, destinos
 
-#: Servicos do Piloto (`docs/tecnica/09` §3.1). `com` e o anfitriao do Medusa 2.21.x;
+#: Servicos do Piloto (`docs/tecnica/09` §3.1). `com` e o registo de comercio;
 #: a vitrine Next.js fica para Clusters e por isso nao esta aqui (ADR-019). O `pay`
 #: (KAM-278) so corre em `staging`, por decisao do fundador (ADR-L013, linha (m)).
 SERVICES = ("gwy", "worker-canal", "agr", "com", "onboarding-web", "pay")

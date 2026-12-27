@@ -220,7 +220,7 @@ class TestGuardar(ComCarrinhos):
         self.contacto = factories.contacto(self.cursor, self.tenant)
         self.assertIsNone(self.ler())
         self.assertFalse(self.largar(guardado))
-        tenant, self.tenant = self.tenant, factories.tenant(self.cursor, medusa_merchant_id=f"mer-{uuid.uuid4().hex[:8]}")
+        tenant, self.tenant = self.tenant, factories.tenant(self.cursor)
         self.assertIsNone(self.ler())
         self.assertFalse(self.largar(guardado))
         self.tenant = tenant

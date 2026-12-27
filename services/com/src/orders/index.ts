@@ -7,7 +7,7 @@
  *     eventos.ts      os cinco eventos de encomenda, pelo outbox
  *     mirror.ts       a criação do espelho e o `order.created`
  *     transition.ts   a primitiva `transition` com CAS por `version`
- *     reconcile.ts    as cinco regras de §10.3 (decisão pura + escrita local)
+ *     reconcile.ts    quatro das cinco regras de §10.3 (decisão pura + escrita local)
  *
  * e, do KAM-046, a saga da criação de pedido:
  *

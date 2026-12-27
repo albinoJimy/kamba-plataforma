@@ -5,6 +5,7 @@
  *     hnd_callback_rejeitado_total counter  callbacks recusados, por motivo
  *     hnd_mirror_pendentes         gauge    mensagens a espelhar em fila
  *     hnd_mensagem_perdida_total   counter  mensagens ao cliente perdidas de vez, por motivo (KAM-488)
+ *     hnd_por_configurar_total     counter  aberturas falhadas por a loja não ter o atendimento (KAM-447)
  *
  * A forma é a do `outbound/metricas.ts`, que é a do `chr/metricas.ts` — um
  * `Map` de números, em memória, sem dependências, com `exposicao()` no formato
@@ -31,6 +32,10 @@
  * A **`hnd_mensagem_perdida_total{motivo}`** (KAM-488) é a que o alerta `mensagem_ao_cliente_perdida`
  * lê: o cliente pediu uma pessoa, ou o atendimento mudou, e a mensagem que lho dizia não sai mais.
  *
+ * A **`hnd_por_configurar_total`** (KAM-447) conta cada tentativa de abrir uma passagem numa loja sem a
+ * conta ou sem os segredos do atendimento. A abertura repete-se de cinco em cinco minutos, e por isso
+ * sobe enquanto houver um cliente à espera: é isso que o alerta `atendimento_por_configurar` lê.
+ *
  * ## Nenhuma leva `tenant_id`
  *
  * Pela razão que o §3.14 já escreveu e a emenda 1.22 repete: as bibliotecas de
@@ -48,6 +53,7 @@ export const METRICA_HANDOFFS = "hnd_handoff_total";
 export const METRICA_RECUSAS = "hnd_callback_rejeitado_total";
 export const METRICA_PENDENTES = "hnd_mirror_pendentes";
 export const METRICA_PERDIDAS = "hnd_mensagem_perdida_total";
+export const METRICA_POR_CONFIGURAR = "hnd_por_configurar_total";
 
 /**
  * `esgotada`: gastou as tentativas, ou o processo morreu a meio vezes demais. `sem_credencial`: o canal não
@@ -56,7 +62,7 @@ export const METRICA_PERDIDAS = "hnd_mensagem_perdida_total";
  */
 export const MOTIVOS_DA_PERDA = ["esgotada", "sem_credencial", "recusada", "por_confirmar"] as const;
 
-export const CONTADORES = [METRICA_HANDOFFS, METRICA_RECUSAS, METRICA_PERDIDAS] as const;
+export const CONTADORES = [METRICA_HANDOFFS, METRICA_RECUSAS, METRICA_PERDIDAS, METRICA_POR_CONFIGURAR] as const;
 export const GAUGES = [METRICA_PENDENTES] as const;
 
 export type Contador = (typeof CONTADORES)[number];
@@ -92,6 +98,10 @@ const AJUDA: Readonly<Record<string, readonly [string, string]>> = {
   [METRICA_PERDIDAS]: [
     "counter",
     "Mensagens do HND ao cliente que nao saem mais, por motivo: esgotada, sem_credencial, recusada ou por_confirmar (esta pode ter saido). Devia ficar a zero.",
+  ],
+  [METRICA_POR_CONFIGURAR]: [
+    "counter",
+    "Tentativas de abrir uma passagem numa loja sem a conta ou sem os segredos do atendimento. Sobe de cinco em cinco minutos enquanto houver um cliente a espera.",
   ],
   [METRICA_PENDENTES]: [
     "gauge",

@@ -443,6 +443,9 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.retained_payment_reviews", pendencia=_FISCAL_IMUTAVEL),
             # KAM-495: de quando a quando a KAMBA parou as confirmacoes, quem e porque.
             _t("platform.payment_confirmation_suspensions", pendencia=_FISCAL_IMUTAVEL),
+            # KAM-533: o ultimo elo provado de cada cobranca, e o que a verificacao encontrou e quem o viu.
+            _t("platform.payment_ledger_proofs", pendencia=_FISCAL_IMUTAVEL),
+            _t("platform.payment_anomalies", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.refund_cases", pendencia=_FISCAL_IMUTAVEL),
             # KAM-404: o que o dono decidiu de cada caso, e o que o banco disse. O registo
             # de dinheiro que saiu ou entrou fora da plataforma sai com o do pagamento.
@@ -667,9 +670,11 @@ POLITICA: Final[tuple[Classe, ...]] = (
 SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.entitlements": "limites do plano",
     "platform.evt_subscricoes": "configuracao de consumidores",
+    "platform.cofre_sem_dono": "nomes de segredos com sufixo aleatorio, sem valor e sem tenant (KAM-514)",
     "platform.evt_agregado_seq": "contador por agregado",
     "platform.hmac_key_versions": "versoes de chave, sem chave",
     "platform.order_state_graph": "grafo de estados, sem tenant",
+    "platform.payment_checks": "a hora das duas verificacoes dos pagamentos, sem tenant (KAM-533)",
     "platform.payment_outbox_map": "mapa de tipos de evento, sem tenant",
     "platform.consent_texts": "texto do consentimento, igual para todos",
     "platform.contract_document": "texto do contrato, igual para todos",
