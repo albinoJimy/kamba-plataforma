@@ -87,7 +87,6 @@ export interface OpcoesDosContratos {
   /** O anel da assinatura do serviço. O recibo tem o seu próprio domínio. */
   readonly anel: readonly (Uint8Array | null)[];
   readonly chaveDoIp: Uint8Array;
-  /** O dono da loja mudou de número depois do registo? */
   /** Em produção um texto de ensaio é como se não existisse. */
   readonly producao: boolean;
 }

@@ -848,6 +848,8 @@ class TestDocumentosDaLoja(ComServico):
         quem_pede, _ = self.entrar_no_painel(antigo)
         outro_aparelho, _ = self.entrar_no_painel(antigo)
         self.pedir_troca(quem_pede, novo)
+        # O dono sabe pelo numero que ainda e o dele: sem este aviso, quem tivesse a sessao roubada esperava em silencio.
+        self.assertIn("painel_troca_aviso_enviado", self.web.diagnostico())
         # Enquanto espera, nada muda: o antigo entra, e o novo nao.
         self.assertEqual(self.entrar_no_painel(antigo)[1], [self.do_telefone(antigo)])
         self.assertEqual(self.entrar_no_painel(novo), (None, []))
@@ -862,16 +864,20 @@ class TestDocumentosDaLoja(ComServico):
             self.assertEqual(foi_para, [self.do_telefone(novo)])
             self.assertEqual(self.troca(sessao), 200)
         with self.subTest("voltar, com o NIF"):
-            volta, _ = self.voltar(nif)
+            volta, de_volta = self.voltar(nif)
             self.assertEqual((volta, self.para_onde_foi()), (registo, [self.do_telefone(novo)]))
+        with self.subTest("os contratos"):
+            self.assinar_contratos(registo, de_volta)
+            self.assertEqual(self.para_onde_foi(), [self.do_telefone(novo)])
         with self.subTest("ligar"):
             self.por_a_fase(registo, "aguarda_es")
             self.sem_codigos()
-            self.assertEqual(self.pedir("GET", "/painel/ligar", dono=quem_pede)[0], 200)
+            self.assertEqual(self.pedir("GET", "/painel/ligar", dono=sessao)[0], 200)
             esperar_por(lambda: self.para_onde_foi() != [], 5)
             self.assertEqual(self.para_onde_foi(), [self.do_telefone(novo)])
             self.por_a_fase(registo, "activo")
         with self.subTest("as sessoes de antes"):
-            self.assertEqual([self.troca(s) for s in (quem_pede, outro_aparelho)], [200, 401])
+            self.assertEqual([self.troca(s) for s in (quem_pede, outro_aparelho)], [401, 401])
+            self.assertEqual([self.troca(sessao), self.pedir("GET", "/api/documentos", dono=de_volta)[0]], [200, 200])
             self.assertEqual(self.pedir("GET", "/api/documentos", dono=do_registo)[0], 403)
             self.assertEqual(self.pedir("GET", "/painel/entrar", dono=do_registo)[0], 401)

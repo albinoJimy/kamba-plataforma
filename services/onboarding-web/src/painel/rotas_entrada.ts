@@ -10,7 +10,7 @@
  *     POST  /painel/verificar       o código: acertou, e a sessão do painel é
  *                                   cunhada sem passar pela do registo
  *     GET   /painel/ligar           a reconexão (KAM-190): manda o código ao
- *                                   telefone registado e pede-o; o código certo
+ *                                   telefone do dono e pede-o; o código certo
  *                                   abre o `/ligar` do KAM-093 — ao caso em
  *                                   `aguarda_es` e, desde o KAM-207, ao caso
  *                                   `activo` cujo canal caiu
@@ -122,6 +122,8 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
   app.get("/painel/entrar", async (c) => {
     metricas.pedido("entrar");
     const n = nonce();
+    // Antes de conferir: se o dono trocar de número entretanto, a sessão que daqui sair é mais velha do que a troca e cai (KAM-545).
+    const antes = relogio();
     const casoId = await opcoes.casoDoRegisto?.(c.req.header("cookie"));
     const caso = typeof casoId === "string" ? await opcoes.casos.porId(casoId) : null;
     const chave = opcoes.anelDaAssinatura[0];
@@ -129,7 +131,7 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       falhou("entrar", "sem_sessao");
       return html(paginaSemSessao(n), 401, n);
     }
-    const s = novaSessao(caso.tenantId, casoId, relogio());
+    const s = novaSessao(caso.tenantId, casoId, antes);
     log?.info({ outcome: "painel_sessao_aberta" });
     return new Response(null, {
       status: 303,
@@ -181,7 +183,7 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
     // → `sessao` do registo → `/painel/entrar` → painel novo, com `sid` novo e
     // `emitida` de agora — o tecto de 90 dias e as duas revogações deixavam de
     // valer, e um cookie roubado vivia para sempre. Agora a ponte pede o código:
-    // a sessão do painel diz **de que caso** é, e o OTP ao telefone registado
+    // a sessão do painel diz **de que caso** é, e o OTP ao telefone do dono
     // prova a posse, como na entrada.
     //
     // **E só para um caso no passo do ES** (`aguarda_es`), ou activo com o canal
@@ -246,20 +248,21 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       falhou("codigo", "invalido");
       return json({ erro: "campo", campo: "telefone" }, 400);
     }
-    let achado: { readonly id: string; readonly tenantId: string } | null = null;
+    const achados: { readonly id: string; readonly tenantId: string }[] = [];
     for (const hmac of telefone.hmacs) {
       for (const caso of await r.casosPorTelefone(hmac)) {
-        if ((FASES_COM_PAINEL as readonly string[]).includes(caso.fase)) achado ??= caso;
+        if ((FASES_COM_PAINEL as readonly string[]).includes(caso.fase)) achados.push(caso);
       }
     }
-    const casoId = achado?.id ?? null;
-    if (achado !== null) {
+    // Um dono com mais do que uma loja entra na mais antiga. Para as outras há o `/entrar/voltar`, com o NIF.
+    const casoId = achados[0]?.id ?? null;
+    if (casoId !== null) {
       // **Fora do pedido**: o envio é o único trabalho que só um telefone com
       // painel faz, e esperar por ele punha a diferença no tempo de resposta. Os
       // limites por destino do `Otp` recusam em silêncio, como no registo.
-      void r.completar?.(achado.tenantId, telefone).catch((erro: unknown) => log?.excepcao(erro, "painel_troca_por_completar"));
-      void r.otp
-        .enviar(achado.id, telefone)
+      // Primeiro guarda-se o número, se faltar: sem ele, a sessão que o código abrisse nascia revogada.
+      void Promise.all(achados.map((caso) => r.completar?.(caso.tenantId, telefone)))
+        .then(() => r.otp.enviar(casoId, telefone))
         .then((e) => {
           if (!e.enviado) log?.info({ outcome: "painel_codigo_nao_enviado", error_code: e.recusa });
         })
@@ -292,6 +295,8 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       return json({ erro: "limite" }, 429);
     }
     const ligar = corpo["destino"] === "ligar";
+    // Antes de conferir: se o dono trocar de número entretanto, a sessão que daqui sair é mais velha do que a troca e cai (KAM-545).
+    const antes = relogio();
     const casoId = lerBilhete(corpo["referencia"], opcoes.anelDaAssinatura, relogio());
     const veredicto = casoId === null ? null : await r.otp.verificar(casoId, corpo["codigo"]);
     const caso = casoId === null || veredicto !== "acertou" ? null : await opcoes.casos.porId(casoId);
@@ -334,13 +339,13 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
         return json({ erro: "codigo" }, 401);
       }
     }
-    const s = novaSessao(caso.tenantId, casoId, relogio());
+    const s = novaSessao(caso.tenantId, casoId, antes);
     log?.info({ outcome: "painel_sessao_aberta" });
     const resposta = json(ligar ? { ok: true, seguinte: "/ligar" } : { ok: true }, 200);
     resposta.headers.append("set-cookie", cabecalhoDaSessao(cunharSessao(s, chave)));
     // A ligação (KAM-093) exige a `sessao` do registo, e cunha-se **aqui**, depois
     // de o código acertar — nunca a partir da sessão do painel.
-    if (ligar) resposta.headers.append("set-cookie", cabecalhoDoCookie(cunharReferencia("sessao", casoId, chave, relogio)));
+    if (ligar) resposta.headers.append("set-cookie", cabecalhoDoCookie(cunharReferencia("sessao", casoId, chave, () => antes)));
     return resposta;
   });
 }

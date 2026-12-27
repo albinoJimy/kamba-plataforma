@@ -25,7 +25,6 @@ const ESTADOS: Readonly<Record<EstadoDoContrato, string>> = {
   aceite: "Aceite.",
 };
 
-
 const RECUSAS: Readonly<Record<MotivoDoContrato, string>> = {
   sem_declaracao: "Falta confirmar que pode aceitar em nome do negócio.",
   sem_versao_vigente: "Falta publicar um dos textos. Por agora não pode aceitar: volte mais tarde.",

@@ -1210,23 +1210,36 @@ test("KAM-190: reentrada — o telefone com painel recebe o codigo, e o certo cu
   assert.equal((await m.app.fetch(get("/painel/produtos", painel.split(";")[0] ?? ""))).status, 200);
 });
 
-test("KAM-545: reentrada — o numero novo fica guardado sem atrasar o pedido, e uma falha a guarda-lo nao trava o codigo", async () => {
-  const re = reentrada();
-  const guardados: unknown[][] = [];
-  const m = montar({
-    reentrada: {
-      ...re.opcoes,
-      completar: async (tenant, telefone) => {
-        guardados.push([tenant, telefone.revelar()]);
-        throw new Error("a base nao responde");
+test("KAM-545: reentrada — o numero novo guarda-se em todas as lojas do dono, e so depois sai o codigo, sem atrasar o pedido", async () => {
+  const OUTRO = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
+  const TENANT_C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const telefone = new Telefone(TELEFONE_A, [PEPPER]);
+  for (const falha of [false, true]) {
+    const re = reentrada();
+    const passos: string[] = [];
+    const m = montar({
+      reentrada: {
+        ...re.opcoes,
+        casosPorTelefone: async (hmac) =>
+          telefone.hmacs.includes(hmac)
+            ? [{ id: CASO_A, tenantId: TENANT_A, fase: "activo" as const }, { id: OUTRO, tenantId: TENANT_C, fase: "activo" as const }]
+            : [],
+        completar: async (tenant, t) => {
+          await new Promise((resolver) => setImmediate(resolver));
+          passos.push(`${tenant} ${t.revelar()} ${re.enviados.length}`);
+          if (falha && tenant === TENANT_C) throw new Error("a base nao responde");
+        },
       },
-    },
-  });
-  assert.equal((await m.app.fetch(post("/painel/codigo", { telefone: TELEFONE_A }))).status, 200);
-  assert.equal((await m.app.fetch(post("/painel/codigo", { telefone: TELEFONE_SEM_PAINEL }))).status, 200);
-  await new Promise((resolver) => setImmediate(resolver));
-  assert.deepEqual(guardados, [[TENANT_A, TELEFONE_A.replaceAll(" ", "")]]);
-  assert.deepEqual(re.enviados, [CASO_A]);
+    });
+    assert.equal((await m.app.fetch(post("/painel/codigo", { telefone: TELEFONE_A }))).status, 200);
+    assert.deepEqual([passos, re.enviados], [[], []], "a resposta nao espera");
+    assert.equal((await m.app.fetch(post("/painel/codigo", { telefone: TELEFONE_SEM_PAINEL }))).status, 200);
+    await new Promise((resolver) => setTimeout(resolver, 20));
+    const numero = TELEFONE_A.replaceAll(" ", "");
+    assert.deepEqual(passos.sort(), [`${TENANT_A} ${numero} 0`, `${TENANT_C} ${numero} 0`]);
+    // Sem o numero guardado a sessao nascia revogada: o codigo nao sai.
+    assert.deepEqual(re.enviados, falha ? [] : [CASO_A]);
+  }
 });
 
 test("KAM-190: reentrada — um telefone sem painel tem a mesma resposta, e o codigo da o mesmo 401", async () => {

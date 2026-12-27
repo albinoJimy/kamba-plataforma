@@ -69,6 +69,10 @@ export class CasosEmMemoria implements RepositorioDeCasos {
     return this.#porId.get(id) ?? null;
   }
 
+  async telefoneDaLoja(id: string): Promise<Telefone | null> {
+    return this.telefoneDe(id);
+  }
+
   async telefoneDe(id: string): Promise<Telefone | null> {
     return this.#telefones.get(id) ?? null;
   }
