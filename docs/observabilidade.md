@@ -127,7 +127,9 @@ A aritmética, porque é fácil de errar e eu errei-a: as 8 regras cobrem **4 da
 
 | Alerta | Sev. | §9.2 | Runbook | Nota |
 |---|---|---|---|---|
-| `ingress_parado` | P1 | linha 1 | RB-K01 | Só a metade de «0 mensagens > 10 min»; **não há sonda** |
+| `ingress_parado` | P1 | linha 1 | RB-K01 | A metade de «0 mensagens > 10 min». A outra é a linha seguinte |
+| `entrada_publica_em_baixo` | P1 | linha 1 | RB-K01 | «Sonda falha 2×», de minuto a minuto e a qualquer hora (KAM-522). **Corre no mesmo servidor:** não vê a falha dele nem a da rede dele |
+| `sonda_da_entrada_ausente` | P2 | **não** | RB-K01 | A sonda não tem alvo (KAM-522) |
 | `alvo_em_baixo` | P1 | **não** | RB-K01 | `up == 0`, com leituras de menos de 60 s (KAM-463). Acrescentada: é o que apanha **uma** réplica morta de duas |
 | `fila_de_entrada_a_crescer` | P2 | linha 2 | RB-K03 | Mede **profundidade**, não a idade do mais antigo |
 | `fila_do_agente_a_crescer` | P2 | linha 2 | RB-K03 | Idem, do lado do AGR |
@@ -201,7 +203,7 @@ O horário comercial entra em **UTC** na regra `ingress_parado`: 07:00–23:00 W
 |---|---|---|
 | 1 (canário) | o telefone e o texto-canário **não ficam em Loki** | **Não há Loki.** O canário de PII existe e corre — é o X-11 do gate 6, sobre a saída dos dois *loggers*, com 1 030 *fixtures* — mas mede o **emissor**, não o destino. Medir o emissor não é medir o Loki |
 | 4 (injecção) | cada regra **dispara numa injecção de falha em *staging*** | **Não há *staging* a correr.** O que se mediu, e é mais do que antes: as 8 regras passam `promtool check rules`, cada uma cita uma métrica que um processo serve (`obs_lint`), e **17 casos de `promtool test rules`** confrontam o que cada regra faz com o que devia fazer — incluindo os quatro casos em que ela não disparava. **Não é injecção em *staging***: é o motor de regras com séries sintéticas, sem pilha, sem GWY a morrer de verdade e sem Alertmanager a receber |
-| 5 (sonda) | mensagem de teste a cada 5 min **ao número de teste de produção**; P1 em ≤ 11 min ao parar o GWY | **Não há produção nem número de teste de produção**, e a sonda tem de correr **fora do *host***. Não se escreveu uma sonda contra `localhost`: isso não é uma sonda externa, é um teste a chamar-se sonda. **O que se mediu da metade que não depende dela:** o `ingress_parado` dispara em **8 min** quando o GWY morre e em **11 min** quando fica vivo sem trânsito, os dois com caso de teste. A versão anterior levava 15 e 20 |
+| 5 (sonda) | mensagem de teste a cada 5 min **ao número de teste de produção**; P1 em ≤ 11 min ao parar o GWY | **Não há produção nem número de teste de produção**, e a sonda tem de correr **fora do *host***. Não se escreveu uma sonda contra `localhost`: isso não é uma sonda externa, é um teste a chamar-se sonda. **O que se mediu da metade que não depende dela:** o `ingress_parado` dispara em **8 min** quando o GWY morre e em **11 min** quando fica vivo sem trânsito, os dois com caso de teste. A versão anterior levava 15 e 20. **KAM-522:** há uma sonda pela entrada pública, com o nome e o certificado verdadeiros, mas sai do mesmo servidor. Não fecha este critério |
 | 6 (consumo) | consumo da pilha de monitorização **medido** (alvo ≤ 1,5 GB) | Mediu-se o que existe: Prometheus **1 024 MiB** e Alertmanager **256 MiB** de tecto declarado = **1 280 MiB**, dentro do alvo. **Não é a medição que o critério pede** — aquela é consumo em execução da pilha completa, e a pilha completa inclui Grafana (512 MiB) e Loki (256 MiB), que não correm. Com eles o tecto declarado dá **2 048 MiB**, acima do alvo |
 
 ---
@@ -328,3 +330,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.35 | Dezembro 2026 | **KAM-495**: o `onboarding-lote` serve a `manual_confirmacoes_suspensas_age_seconds`, a idade da suspensão de confirmações mais antiga por levantar, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.36 | Dezembro 2026 | **KAM-499**: o `onboarding-lote` serve a `screening_por_ler_age_seconds`, a `screening_gasto_usd` e a `screening_ilegiveis`, com quatro regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.37 | Dezembro 2026 | **KAM-504**: o domínio do `ts_sinais_total{tipo}` passa a onze, com o `mudanca_de_conta_confirmada`. Nenhum módulo nem nome novo. | Equipa KAMBÁ (redigido por agente) |
+| 1.38 | Dezembro 2026 | **KAM-522**: a entrada pública passa a ser sondada, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |

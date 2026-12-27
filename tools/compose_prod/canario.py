@@ -598,9 +598,9 @@ CASOS: tuple[Caso, ...] = (
         "servico-em-falta",
         frozenset({"conjunto-servico-em-falta"}),
         "um servico `presente` no manifesto desaparece do compose",
-        # O `prometheus` e o escolhido porque nao declara destinos nem publica
+        # O `alertmanager` e o escolhido porque nao declara destinos nem publica
         # portas: tirar outro arrastava `allowlist-*` ou `porta-publicada`.
-        lambda c: c.trocar(lint.PROD, r"^  prometheus:$", "  prometheus-desligado:"),
+        lambda c: c.trocar(lint.PROD, r"^  alertmanager:$", "  alertmanager-desligado:"),
         tolera=frozenset({"conjunto-servico-nao-declarado"}),
     ),
     Caso(

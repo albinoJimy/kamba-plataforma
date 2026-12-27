@@ -2133,7 +2133,11 @@ services:
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/regras:/etc/prometheus/regras:ro
+      - ./prometheus/alvos/entrada.yml:/etc/prometheus/alvos/entrada.yml:ro
       - prometheus-data:/prometheus
+    # KAM-522: so para a sonda da entrada publica.
+    environment:
+      <<: *saida
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"

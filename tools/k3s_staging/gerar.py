@@ -59,6 +59,9 @@ MARCA = "base-preparada"
 #: As redes que nao sao a Internet: o proxy de saida nao volta por elas para dentro.
 PRIVADAS = ("10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16")
 
+#: A do contentor do Traefik (`infra/k3s/instalacao/manifestos/entrada.yaml`), e nao a publica do no.
+PORTA_DO_TRAEFIK = 8443
+
 #: O tamanho de cada volume. *Proposta*, sem medicao.
 VOLUMES = {
     "postgres-data": "20Gi", "postgres-log": "2Gi", "queue-data": "2Gi",
@@ -552,6 +555,12 @@ def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
             {"ports": _tcp(443), "to": [{"ipBlock": {
                 "cidr": "0.0.0.0/0", "except": list(PRIVADAS),
             }}]},
+            # KAM-522: a sonda da entrada. O nome publico leva ao proprio no, que troca o destino
+            # pelo Pod do Traefik antes de as politicas o verem: sem isto era uma rede privada.
+            {"ports": _tcp(PORTA_DO_TRAEFIK), "to": [{
+                "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}},
+                "podSelector": {"matchLabels": {NOME: "traefik"}},
+            }]},
             # O resolvedor do no pode estar em qualquer sitio: a 53 fica sem destino nomeado.
             {"ports": [{"port": 53, "protocol": p} for p in ("UDP", "TCP")]},
         ]),

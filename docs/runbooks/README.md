@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.23 |
+| Versão | 1.24 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -298,7 +298,7 @@ procedimento.
 | **Nenhum consumidor lê a `wa-inbound` em produção** | O compose corre os quatro processos do `worker-canal` desde o KAM-187, mas o `entrada.ts` não arranca com `KAMBA_ENV=prod`: o KAM-008 recusa as chaves de identidade vindas do ambiente e não há cofre. O GWY aceita e enfileira; nada processa. Uma fila de entrada a crescer é isto antes de ser outra coisa | [`../identidade.md`](../identidade.md) §8, linha 2 (o fundador); `specs/EPIC-08` bloco KAM-187 |
 | **O AGR responde 503 `saida_por_ligar` aos turnos que respondem** (a porta `grafos` está ligada desde o KAM-186; a de saída não tem Outbound) | O turno corre o grafo, não chama o LLM, e repete até `failed`. Não é o LLM | `specs/EPIC-03` bloco KAM-186; `docs/agr.md` §7-K |
 | **Não há escala de *on-call*** com pessoas | «Escalar ao secundário» não tem destinatário | `ops/on-call.md`, credor o fundador |
-| **Não há sonda sintética externa** | A metade «sonda falha 2×» do `ingress_parado` não existe | `docs/observabilidade.md`, D1/KAM-105 |
+| **Não há sonda de fora do servidor** | A do KAM-522 entra pela porta pública, mas corre no mesmo servidor: se ele ou a rede dele caírem, ninguém avisa | `docs/observabilidade.md`, D1/KAM-105 |
 | **O GWY do compose não arranca tal como está escrito**: exige `KAMBA_QUEUE_URL`, `KAMBA_AMBIENTE` e os dois segredos da Meta, e nenhum compose lhos passa | Numa pilha levantada assim, o `ingress_parado` dispara e a causa é nossa | `services/gwy/src/server.ts`; [RB-K01](RB-K01-meta-em-baixo.md) §0 |
 
 ---
@@ -331,3 +331,4 @@ procedimento.
 | 1.21 | Dezembro 2026 | **KAM-495**: as duas regras das confirmações suspensas, no [`pagamento-retido.md`](pagamento-retido.md). | Equipa KAMBÁ (redigido por agente) |
 | 1.22 | Dezembro 2026 | **KAM-499**: as quatro regras da releitura dos conteúdos, com o [`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.23 | Dezembro 2026 | **KAM-503**: as duas regras dos nomes de produtos por rever, com o [`nome-por-rever.md`](nome-por-rever.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.24 | Dezembro 2026 | **KAM-522**: as duas regras da sonda da entrada pública, no [`RB-K01`](RB-K01-meta-em-baixo.md). | Equipa KAMBÁ (redigido por agente) |

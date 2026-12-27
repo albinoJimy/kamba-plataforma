@@ -72,6 +72,19 @@ static_resources:
                             upgrade_configs:
                               - upgrade_type: CONNECT
                                 connect_config: {}
+                    - name: entrada
+                      domains:
+                        - "entrada.invalid"
+                        - "entrada.invalid:443"
+                      routes:
+                        - match:
+                            connect_matcher: {}
+                          route:
+                            cluster: saida-dinamica
+                            idle_timeout: 30s
+                            upgrade_configs:
+                              - upgrade_type: CONNECT
+                                connect_config: {}
                     - name: negados
                       domains:
                         - "*"
@@ -104,6 +117,8 @@ static_resources:
                             port_value: 443
                           - address: api.openai.com
                             port_value: 443
+                          - address: entrada.invalid
+                            port_value: 443
                           - address: generativelanguage.googleapis.com
                             port_value: 443
                           - address: graph.facebook.com
@@ -131,6 +146,8 @@ static_resources:
               - address: api.doppler.com
                 port_value: 443
               - address: api.openai.com
+                port_value: 443
+              - address: entrada.invalid
                 port_value: 443
               - address: generativelanguage.googleapis.com
                 port_value: 443
