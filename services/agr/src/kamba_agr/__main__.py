@@ -540,6 +540,17 @@ def ajuda_na_pesquisa_ligada() -> bool:
     return ligada and os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
 
 
+#: KAM-415. Quem diz para que serve o artigo, ou lhe chama outro nome, encontra os desse tipo, e um artigo
+#: que so partilha uma palavra com a descricao deixa de sair como certo: so `ligada` a liga, com a
+#: `VARIAVEL_DOS_FILTROS`, de quem usa a leitura do pedido e a regra de que um parecido nao vai ao carrinho.
+VARIAVEL_DA_DESCRICAO = "KAMBA_PESQUISA_POR_DESCRICAO"
+
+
+def pesquisa_por_descricao_ligada() -> bool:
+    ligada = os.environ.get(VARIAVEL_DA_DESCRICAO, "") == "ligada"
+    return ligada and os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
+
+
 #: KAM-413. Quem junta um artigo ao carrinho ve ate tres produtos da mesma loja, uma vez por carrinho: so
 #: `ligada` a liga, com a jornada, a `VARIAVEL_DO_TRADUTOR`, a do carrinho de varias linhas e a
 #: `VARIAVEL_DOS_FILTROS`, que escreve a categoria no indice. A loja desliga-as na definicao
@@ -883,6 +894,7 @@ def main() -> int:
                 com_filtros=os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada",
                 com_referencia=ajuda_na_pesquisa_ligada(),
                 com_codigo=codigo_do_artigo_ligado(),
+                por_descricao=pesquisa_por_descricao_ligada(),
                 # KAM-412: o que se procurou, sem o texto do cliente.
                 contar_procura=(
                     (lambda erro: log.warn(outcome="procura_do_dia", error_code=codigo_com_classe("contagem_perdida", erro)))
@@ -1440,6 +1452,7 @@ def main() -> int:
             log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
         ),
         "ajuda_na_pesquisa": ajuda_na_pesquisa_ligada(),
+        "pesquisa_por_descricao": pesquisa_por_descricao_ligada(),
         "sugestoes": sugestoes_ligadas(),
         "codigo_do_artigo": codigo_do_artigo_ligado(),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto

@@ -207,6 +207,11 @@ class TestArranque(unittest.TestCase):
         agr = arranque.ambiente_de(COMPOSE, "agr")
         self.assertEqual((agr.get("KAMBA_AJUDA_NA_PESQUISA"), agr.get("KAMBA_FILTROS_DA_PESQUISA")), ("ligada", "ligada"))
 
+    def test_a_da_descricao_liga_se_com_a_dos_filtros(self):
+        """KAM-415: sem os filtros, um parecido ia ao carrinho."""
+        agr = arranque.ambiente_de(COMPOSE, "agr")
+        self.assertEqual((agr.get("KAMBA_PESQUISA_POR_DESCRICAO"), agr.get("KAMBA_FILTROS_DA_PESQUISA")), ("ligada", "ligada"))
+
     def test_a_das_sugestoes_e_a_mesma_no_agr_e_no_painel_e_vem_com_a_dos_filtros(self):
         """KAM-413: so no AGR, a loja nao tem onde as desligar; sem os filtros, nao ha categorias."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_SUGESTOES") for n in ("agr", "onboarding-web")}
