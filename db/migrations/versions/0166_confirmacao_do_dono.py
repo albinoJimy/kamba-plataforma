@@ -112,6 +112,8 @@ def upgrade() -> None:
         "'Quando a loja aceitou a encomenda (KAM-432). O prazo para pagar conta-se daqui.'"
     )
     op.execute(f"GRANT UPDATE (confirmacao_dono_at) ON {ENCOMENDAS} TO kamba_app")
+    # O servico de pagamentos conta o prazo daqui, e le as colunas da encomenda uma a uma (0100, 0118).
+    op.execute(f"GRANT SELECT (confirmacao_dono_at) ON {ENCOMENDAS} TO kamba_pay_encomendas")
 
 
 def _trocar_a_accao(literais: str) -> None:

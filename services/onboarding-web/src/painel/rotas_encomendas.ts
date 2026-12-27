@@ -10,10 +10,13 @@
  *                                   a morada de uma entrega, pela mesma regra (KAM-395)
  *     POST  /painel/encomendas/:id/cancelamento
  *                                   a resposta a um pedido de cancelamento — ver `./cancelamento.ts`
+ *     POST  /painel/encomendas/:id/aprovacao
+ *                                   a loja aceita ou recusa — ver `./aprovacao.ts`
  */
 
 import type { Context, Hono } from "hono";
 
+import { lerPorAceitar, parteDaAprovacao, rotaDaAprovacao } from "./aprovacao.ts";
 import { parteDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import { parteDaDecisao, parteDosPedidos, rotaDoCancelamento } from "./cancelamento.ts";
 import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type Encomenda, type EstadoDaEncomenda } from "./comercio.ts";
@@ -43,9 +46,9 @@ const opcoesDaEncomenda = ({ dia, pagamento }: ContextoDoPainel["opcoes"]): Opco
   confirmaAqui: pagamento !== undefined,
 });
 
-/** O que a página acrescenta: a resposta a um cancelamento (KAM-399) e a gestão (KAM-411). */
-const partesDaLoja = ({ gestao }: ContextoDoPainel["opcoes"], n: string, e: Encomenda): string =>
-  `${parteDaDecisao(n, e)}${gestao === undefined ? "" : parteDaGestao(e)}`;
+/** O que a página acrescenta: aceitar a encomenda (KAM-432), a resposta a um cancelamento (KAM-399) e a gestão (KAM-411). */
+const partesDaLoja = ({ gestao, aprovacoes }: ContextoDoPainel["opcoes"], n: string, e: Encomenda): string =>
+  `${aprovacoes === undefined ? "" : parteDaAprovacao(n, e)}${parteDaDecisao(n, e)}${gestao === undefined ? "" : parteDaGestao(e)}`;
 
 /** O contacto ou a morada de uma encomenda, a pedido do dono. Ver a nota das duas rotas. */
 async function mostrarDaEncomenda(
@@ -100,6 +103,7 @@ async function mostrarDaEncomenda(
 export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void {
   const { opcoes, comercio, log, metricas, falhou, sessaoDe } = contexto;
   rotaDoCancelamento(app, contexto);
+  rotaDaAprovacao(app, contexto);
   app.get("/painel/encomendas", async (c) => {
     metricas.pedido("encomendas");
     const n = nonce();
@@ -164,7 +168,8 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
               return null;
             }),
           );
-    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo, `${pedidos}${avisos}`, opcoesDaEncomenda(opcoes).escondeOValor), 200, n, sessao.renovar);
+    const porAceitar = await lerPorAceitar(contexto, sessao.s.tenantId, actor(sessao.s));
+    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo, `${porAceitar}${pedidos}${avisos}`, opcoesDaEncomenda(opcoes).escondeOValor), 200, n, sessao.renovar);
   });
 
   app.get("/painel/encomendas/:id", async (c) => {

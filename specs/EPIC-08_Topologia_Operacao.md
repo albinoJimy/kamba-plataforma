@@ -5059,6 +5059,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, que `prod` não liga; pede a `KAMBA_COM_IDENTITY_DB_URL`, sem a qual nenhum dado se guarda | — |
 | `com` | `COM_MORADA_DE_ENTREGA` | Interruptor do KAM-395, que `prod` não liga; pede a `COM_ZONAS_DE_ENTREGA` e a `KAMBA_COM_IDENTITY_DB_URL` | — |
 | `com` | `COM_FICHA_DO_PRODUTO` | Bandeira do KAM-388, que `prod` não liga | — |
+| `com` | `COM_APROVACAO_DO_DONO` | Bandeira do KAM-432, que `prod` não liga | — |
 | `com` | `COM_CANCELAMENTO` | Bandeira do KAM-399, que `prod` não liga | — |
 | `com` | `COM_SAIDA_E_ENTREGA` | Bandeira do KAM-408, que `prod` não liga; pede a `COM_PREPARACAO` | — |
 | `com` | `KAMBA_REVISAO_DA_ENCOMENDA` | Interruptor do KAM-398, que `prod` não liga | — |
@@ -5091,6 +5092,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, o mesmo do `com` e do `agr`: liga-se nos três | — |
 | `onboarding-web` | `COM_FICHA_DO_PRODUTO` | Bandeira do KAM-388, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `COM_APROVACAO_DO_DONO` | Bandeira do KAM-432, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_CANCELAMENTO` | Bandeira do KAM-399, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_SAIDA_E_ENTREGA` | Bandeira do KAM-408, a mesma do `com` e do `com-pagamentos`: liga-se nos três | — |
 | `onboarding-web` | `KAMBA_REVISAO_DA_ENCOMENDA` | Interruptor do KAM-398, o mesmo do `com`: liga-se nos dois | — |

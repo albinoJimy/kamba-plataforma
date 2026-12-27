@@ -1238,6 +1238,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
     # KAM-399: a resposta da loja a um pedido de cancelamento.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
+    # KAM-432: a loja aceita ou recusa uma encomenda.
+    "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
     # KAM-410: o painel do dia, e o pagamento de uma encomenda.
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia",
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento",
@@ -1345,6 +1347,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao": (409,),
     # KAM-399: o pedido de B nao existe para o COM no tenant da sessao, e o painel da 409.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento": (409,),
+    # KAM-432: a encomenda de B nao existe para o COM no tenant da sessao, e o painel da 409.
+    "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao": (409,),
     # KAM-433. A pagina, o codigo e o cancelamento sao do tenant da sessao. Retirar a pessoa de
     # B responde **so** 404: no tenant da sessao ela nao existe.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa": (200,),

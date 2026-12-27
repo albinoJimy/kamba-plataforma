@@ -91,6 +91,8 @@ export const ROTAS_DO_PAINEL = [
   "preparacao_gravar",
   // KAM-399: a resposta da loja a um pedido de cancelamento.
   "cancelamento_decidir",
+  // KAM-432: a loja aceita ou recusa uma encomenda.
+  "aprovacao_responder",
   // KAM-410: a página do dia, a do pagamento de uma encomenda, e a confirmação dele.
   "dia",
   "pagamento",

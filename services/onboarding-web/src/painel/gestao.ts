@@ -180,6 +180,11 @@ export const TEXTOS_DAS_CAUSAS: Readonly<Record<string, string>> = {
   ttl: "Passou o prazo para confirmar",
   cliente_desiste: "O cliente desistiu",
   dono_recusa: "A loja recusou",
+  // KAM-432: as razões que a loja escolhe, e o aceite que já não tinha stock.
+  dono_recusa_sem_stock: "A loja recusou: sem stock",
+  dono_recusa_loja_fechada: "A loja recusou: estava fechada",
+  dono_recusa_entrega: "A loja recusou: não dava para entregar",
+  aceite_sem_stock: "Quando a loja aceitou, já não havia stock",
   loja_liberta: "A loja libertou a reserva",
 };
 

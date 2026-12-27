@@ -36,9 +36,9 @@ const CONTRATOS = new URL("../../../contratos/eventos/", import.meta.url);
  * KAM-404, o `order.payment_method_changed` do KAM-400 e o
  * `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475 e o
  * `payment.not_completed` do KAM-403, o `catalog.name_reviewed` do KAM-503 e o
- * `conversation.order_uncertain` do KAM-440.
+ * `conversation.order_uncertain` do KAM-440, e o `order.owner_confirmed` do KAM-432.
  */
-const ESPERADOS = 55;
+const ESPERADOS = 56;
 
 /**
  * As versões de um tipo, lidas da pasta.

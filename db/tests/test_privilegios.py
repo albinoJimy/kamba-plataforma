@@ -3287,6 +3287,8 @@ COLUNAS_POR_PAPEL = {
         "meio_pagamento",
         # KAM-398 (0118): quanto tempo a loja deu para pagar, e desde quando.
         "prazo_reserva_min", "criado_at",
+        # KAM-432 (0166): quando a loja aceitou, que e de quando se conta o prazo.
+        "confirmacao_dono_at",
     },
     ("kamba_pay_encomendas", "trust_level", "SELECT"): {
         "tenant_id", "tecto_pedido_minor", "currency",

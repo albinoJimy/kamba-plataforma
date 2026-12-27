@@ -3731,6 +3731,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
   "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
   "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
+  // KAM-432: a loja aceita ou recusa uma encomenda. No fim: ha quem leia esta lista pela posicao.
+  "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -4258,6 +4260,21 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-432: as encomendas por aceitar. Responder a de outro da o que o COM da: `NOT_FOUND`.
+    const tenantsDaAprovacao: string[] = [];
+    const aprovacoes = {
+      porAceitar: async (tenant: string) => ({
+        tipo: "ok",
+        valor: [{ orderId: ordemDo(tenant), numeroPublico: marcadorDo(tenant), linhas: [], ate: "2026-12-28T10:00:00.000Z" }],
+      }),
+      responderEncomenda: async (tenant: string, _actor: unknown, ordem: string) => {
+        tenantsDaAprovacao.push(tenant);
+        return ordem === ordemDo(tenant)
+          ? { tipo: "ok", valor: { desfecho: "aceite", mudou: true } }
+          : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
     // KAM-410: o dia de cada tenant, e o que se confirmou no AGR.
     const tenantsDoDia: string[] = [];
     const dia = {
@@ -4485,6 +4502,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       devolucoes,
       preparacao,
       cancelamentos: cancelamentosDaLoja,
+      aprovacoes,
       dia,
       gestao,
       indicadores,
@@ -4852,6 +4870,24 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         "POST", c, daDecisao(headers, CASO_DE_B),
         () => `sonda=${oSeuPedido.status === 200 ? "viva" : "morta"} tenant=${
           tenantsDoCancelamento.length === 1 && tenantsDoCancelamento[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
+    }
+
+    // ---- KAM-432: aceitar a encomenda de B com a sessao de A, e o tenant de B no corpo.
+    const daResposta = (headers: Record<string, string>) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ aceite: true, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    const aSuaEncomenda = await app.request(
+      `/painel/encomendas/${ORDEM_DE_A_NO_PAINEL}/aprovacao`, daResposta({ cookie: cookieDeA }));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/encomendas/${ORDEM_DE_B_NO_PAINEL}/aprovacao`, vez);
+      tenantsDaAprovacao.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL.find((item) => item.endsWith("POST:/painel/encomendas/:id/aprovacao")) as string,
+        "POST", c, daResposta(headers),
+        () => `sonda=${aSuaEncomenda.status === 200 ? "viva" : "morta"} tenant=${
+          tenantsDaAprovacao.length === 1 && tenantsDaAprovacao[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
     }
 
     // ---- KAM-433: a segunda pessoa, com o tenant de B no pedido, e a retirada da pessoa de B

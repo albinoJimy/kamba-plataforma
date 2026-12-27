@@ -355,6 +355,12 @@ function campoDoStock(o: Oferta): string {
 }
 
 /**
+ * O mesmo, com a encomenda à mão: a que a loja ainda não aceitou (KAM-432) paga-se logo a seguir, e o
+ * valor visto agora era o que o dono escrevia depois.
+ */
+const semValor = (e: Encomenda): boolean => valorPorVer(e.estado) || e.aprovacaoAte !== undefined;
+
+/**
  * O valor de uma encomenda por pagar não se mostra a quem confirma o pagamento (KAM-410): o que o dono
  * escreve tem de vir do banco, ou do dinheiro que contou, e não daqui (KAM-403).
  *
@@ -408,7 +414,7 @@ export function paginaDeEncomendas(
   const linhas = itens
     .map(
       (e) => `<tr><td><a href="/painel/encomendas/${encodeURIComponent(e.orderId)}">${escapar(e.numeroPublico)}</a></td>
-<td>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</td><td>${escapar(escondeOValor && valorPorVer(e.estado) ? "Depois de paga" : kz(e.totalMinor))}</td><td>${escapar(dataEmLuanda(e.criadoAt))}</td></tr>`,
+<td>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</td><td>${escapar(escondeOValor && semValor(e) ? "Depois de paga" : kz(e.totalMinor))}</td><td>${escapar(dataEmLuanda(e.criadoAt))}</td></tr>`,
     )
     .join("\n");
   const tabela =
@@ -500,10 +506,10 @@ export function paginaDaEncomenda(
   cancelamento = "",
   { escondeOValor, confirmaAqui }: OpcoesDaEncomenda = SEM_O_DIA,
 ): string {
-  const porVer = escondeOValor && valorPorVer(e.estado);
+  const porVer = escondeOValor && semValor(e);
   // A taxa já está no total: mostra-se em separado para o dono não a tomar por venda (KAM-395).
   const valores = porVer
-    ? `<p>${VALOR_POR_VER}</p>${e.entrega === undefined ? "" : `<p>Entrega em ${escapar(e.entrega.zona)}</p>`}`
+    ? `<p>${e.aprovacaoAte === undefined ? VALOR_POR_VER : "Valor: aparece aqui depois de paga."}</p>${e.entrega === undefined ? "" : `<p>Entrega em ${escapar(e.entrega.zona)}</p>`}`
     : e.entrega === undefined
       ? `<p>Valor: ${escapar(kz(e.totalMinor))}</p>`
       : `<p>Artigos: ${escapar(kz(e.totalMinor - e.entrega.taxaMinor))}</p>

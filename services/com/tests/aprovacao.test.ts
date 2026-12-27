@@ -287,10 +287,11 @@ test("o prazo: so espera a loja que escolheu aceitar, ou a encomenda com artigo 
   const com = (definicoes: Record<string, unknown>) =>
     ({
       ctx: { tenantId: TENANT },
-      emitir: {
-        query: async (sql: string) => {
+      // Pelo repo-base: a porta do `emitir` recusa leituras, e a criação inteira caía com 500.
+      repo: {
+        noTenant: async (sql: string) => {
           assert.equal(sql, SQL_LER_DEFINICOES);
-          return { rows: Object.entries(definicoes).map(([chave, valor]) => ({ chave, valor, versao: 1 })) };
+          return Object.entries(definicoes).map(([chave, valor]) => ({ chave, valor, versao: 1 }));
         },
       },
     }) as never;
