@@ -24,7 +24,7 @@ from .normalizacao import passo_1
 from .usos_dados import DADOS
 
 #: Depois de uma destas ja nao se diz o que o artigo e: «Capa **para** telemovel».
-_DEPOIS_DISTO: Final = frozenset("para p de do da dos das com c sem em no na".split())
+_DEPOIS_DISTO: Final = frozenset("para pra pro p de do da dos das com c sem em no na".split())
 #: O que se poe antes do nome sem mudar o que o artigo e: «Mini frigorifico», «Kit 2 panelas».
 _ANTES_DO_NOME: Final = frozenset(
     "mini kit conjunto jogo par caixa pacote saco lata garrafa frasco embalagem pack unidade novo nova super "
@@ -37,6 +37,10 @@ _PECAS: Final = frozenset(
 )
 #: Como comeca quem descreve em vez de nomear: «algo para…», «uma coisa que…».
 _VAGAS: Final = frozenset("algo alguma coisa cena aparelho maquina produto artigo objecto objeto aquilo aquele aquela negocio".split())
+_PARA: Final = frozenset(("para", "pra"))
+#: Ate quantas palavras com sentido uma mensagem que comeca por um nome e um pedido dele. *Proposta*.
+_FRASE_CURTA: Final = 5
+_VAGAS_SEMPRE: Final = frozenset("algo coisa aquilo".split())
 #: Um verbo no infinitivo, a seguir a um «para»: «para passar a roupa».
 _INFINITIVO: Final = re.compile(r"[a-z]{2,}(?:ar|er|ir)|por")
 #: Acabam como um infinitivo e nao sao verbos.
@@ -185,47 +189,84 @@ class Leitura:
 
     tipos: tuple[str, ...] = ()
     descreve: bool = False
+    #: A palavra que diz qual deles, quando o cliente disse o nome: «preto» em «feijao preto».
+    qual: str | None = None
 
 
 def _e_verbo(palavra: str) -> bool:
     return bool(_INFINITIVO.fullmatch(palavra)) and palavra not in _NAO_VERBOS
 
 
+@functools.cache
+def _conhecidas() -> frozenset[str]:
+    return frozenset(
+        p for nomes, usos, _ in DADOS.values() for parte in (nomes, usos) for p in _palavras(re.sub(r"[/!*;]", " ", parte))
+    )
+
+
+def _qual(cruas: Sequence[str], palavras: Sequence[str], i: int, comprido: int) -> str | None:
+    """A palavra a seguir ao nome, se disser qual: «cola branca», «bola de basquete», «capa para iphone».
+
+    Um «para» so diz qual se vier outro artigo: «para o jantar» e o que se vai fazer com ele.
+    """
+    while comprido:
+        comprido -= palavras[i] not in _LIGACOES
+        i += 1
+    para = False
+    while i < len(cruas) and (cruas[i] in _LIGACOES or cruas[i] in _PARA or cruas[i] == "pro"):
+        para = para or cruas[i] not in _LIGACOES
+        i += 1
+    if i == len(cruas) or not cruas[i].isalpha() or cruas[i] in _ABERTURA or palavras[i] in _ANTES_DO_NOME:
+        return None
+    if _e_verbo(cruas[i]) or (para and not _nomeados(palavras, i)[0]):
+        return None
+    # So uma palavra que a lista conhece: «tinta brnca» e um erro de escrita, e nao outra tinta.
+    return palavras[i] if palavras[i] in _conhecidas() else None
+
+
 def ler(texto: str) -> Leitura:
     """Os tipos de artigo que a mensagem pede, pelo nome ou pelo uso.
 
     >>> ler("Boa tarde, tem geleira?")
-    Leitura(tipos=('frigorifico',), descreve=False)
+    Leitura(tipos=('frigorifico',), descreve=False, qual=None)
     >>> ler("preciso de alguma coisa para engomar a farda")
-    Leitura(tipos=('ferro-engomar',), descreve=True)
+    Leitura(tipos=('ferro-engomar',), descreve=True, qual=None)
+    >>> ler("capa para o iphone"), ler("fraldas para o bebé").qual
+    (Leitura(tipos=('capa-telemovel',), descreve=False, qual='iphone'), None)
     >>> ler("algo para a escola"), ler("quero a camisa azul").tipos
-    (Leitura(tipos=(), descreve=True), ('camisa',))
+    (Leitura(tipos=(), descreve=True, qual=None), ('camisa',))
     """
     cruas = passo_1(texto)
     palavras = _palavras(texto)
     # A primeira palavra que diz alguma coisa, e se antes dela ja se estava a descrever.
     i, vaga = 0, False
     while i < len(cruas) and (
-        cruas[i].isdigit() or cruas[i] in _ABERTURA or palavras[i] in _ABERTURA or palavras[i] in _ANTES_DO_NOME or cruas[i] in _VAGAS
+        cruas[i].isdigit() or cruas[i] in _ABERTURA or palavras[i] in _ANTES_DO_NOME or cruas[i] in _VAGAS
     ):
-        # «Maquina de lavar» e um nome; «uma maquina para lavar» descreve.
-        if cruas[i] in _VAGAS and _nomeados(palavras, i)[0]:
+        # «Maquina de lavar» e «meia-calça» sao nomes; «uma maquina para lavar» descreve.
+        if _nomeados(palavras, i)[0] > 1:
             break
-        vaga = vaga or cruas[i] in _VAGAS or cruas[i] == "para"
+        vaga = vaga or cruas[i] in _VAGAS or cruas[i] in _PARA
         i += 1
     if i == len(cruas):
         return Leitura()
     comprido, tipos = _nomeados(palavras, i)
     # «Açúcar» e «colar» acabam como um verbo, e sao nomes.
     vaga = vaga or (not comprido and _e_verbo(cruas[i]))
-    if comprido and not vaga:
+    pelo_uso = tuple(q for q, t in _tipos().items() if any(u.casa(palavras) for u in t.usos))
+    # Numa frase comprida, o primeiro nome pode ser so o assunto: «o meu telefone morre a meio do dia…».
+    conta_uma_historia = bool(pelo_uso) and (
+        sum(p not in _ABERTURA for p in cruas[i:]) > _FRASE_CURTA
+        or bool(_VAGAS_SEMPRE & set(cruas[i:]))  # «as calças andam a cair, tem algo…»
+        or "que" in cruas[max(0, i - 2) : i]  # «quero que o cafe fique quente»
+    )
+    if comprido and not vaga and not conta_uma_historia:
         ditos = tuple(t for t in tipos if not any(_contem(palavras, f) for f in _tipos()[t].fora))
         if ditos:
-            return Leitura(ditos)
+            return Leitura(ditos, qual=_qual(cruas, palavras, i, comprido))
     descreve = vaga or any(
-        a == "para" and _e_verbo(b) for a, b in zip(cruas, cruas[1:], strict=False)
+        a in _PARA and _e_verbo(b) for a, b in zip(cruas, cruas[1:], strict=False)
     )
-    pelo_uso = tuple(q for q, t in _tipos().items() if any(u.casa(palavras) for u in t.usos))
     return Leitura(pelo_uso, descreve or bool(pelo_uso))
 
 

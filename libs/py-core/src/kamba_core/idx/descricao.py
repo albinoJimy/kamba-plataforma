@@ -20,7 +20,8 @@ from kamba_core.tenant_guard import tx
 
 from . import usos
 from .ajuda import _ACTIVA, _DO_TENANT
-from .filtros import tsquery
+from .filtros import _raiz, tsquery
+from .normalizacao import passo_1
 from .pesquisa import LIMITE_DA_RESPOSTA, SQL_TECTO, Procura, _linha, _todas
 
 #: Quantos artigos se leem para escolher os do tipo pedido. *Proposta*.
@@ -101,6 +102,22 @@ def _um_de_cada(linhas: Sequence[Any], tipos: Sequence[str]) -> list[Any]:
     return [o[3] for o in sorted(ordem, key=lambda o: o[:3])]
 
 
+def _sem_c(palavra: str) -> str:
+    """Pela raiz, e com as duas grafias iguais: «electrica» e «eletrica»."""
+    return _raiz(palavra).replace("ct", "t")
+
+
+def _falta_o_qual(leitura: usos.Leitura, procura: Procura, nomes: Sequence[str]) -> bool:
+    """Se o cliente disse qual e nenhum destes artigos o traz no nome. Um filtro que se cumpriu ja o disse."""
+    if leitura.qual is None:
+        return False
+    qual = _sem_c(leitura.qual)
+    ditos = list(nomes)
+    if procura.filtros is not None:
+        ditos += [*procura.filtros.marcas, *(f for g in procura.filtros.caracteristicas for f in g)]
+    return not any(_sem_c(p) == qual for nome in ditos for p in passo_1(nome))
+
+
 def completar(
     conexao: Any,
     tenant: object,
@@ -118,7 +135,10 @@ def completar(
     pedidos = set(leitura.tipos)
     certa = bool(procura.linhas) and not procura.so_parecidos
     if certa and not leitura.descreve and (not tipos_achados[0] or tipos_achados[0] & pedidos):
-        # O cliente disse o nome, e a loja chama-lhe o mesmo.
+        # O cliente disse o nome, e a loja chama-lhe o mesmo. Falta ver se e **aquele**: «feijao preto»
+        # numa loja que so tem catarino mostra-se, e nao vai ao carrinho.
+        if tipos_achados[0] and _falta_o_qual(leitura, procura, [linha["nome"] for linha, _ in procura.linhas]):
+            return replace(procura, so_parecidos=True, largados=("produto",))
         return procura
     lidas = _do_tipo(conexao, tenant, leitura, procura, tecto_ms) if pedidos else []
     if lidas:
@@ -126,6 +146,8 @@ def completar(
         largados: tuple[str, ...] = ()
         if not cumprem:
             largados = ("preco",) if any(_campo(l, "com_o_pedido", 9) for l in lidas) else ("marca",)
+        if not largados and _falta_o_qual(leitura, procura, [_linha(l)["nome"] for l in lidas]):
+            largados = ("produto",)
         # shortcut: so uma pagina, sem «ver mais». Reve-se se as lojas tiverem muitos artigos do mesmo tipo.
         escolhidas = _um_de_cada(cumprem or lidas, leitura.tipos)[:limite]
         return replace(
