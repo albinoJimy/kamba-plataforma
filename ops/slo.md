@@ -56,7 +56,7 @@ quatro processos do `worker-canal` (`entrada` 3013, `agr_shim` 3025, `publicador
 | Numerador | Instantes de avaliação em que **todas** as réplicas do GWY, do AGR, do `entrada.ts` e do `agr_shim.ts` estavam raspáveis, menos os instantes isentos pela regra das janelas (§5) |
 | Denominador | Instantes de avaliação da janela, menos os isentos |
 | Janela | 30 dias corridos (deslizante) |
-| Fonte | `up{job=~"gwy\|agr\|entrada\|agr_shim"}`, sintética do Prometheus, uma série por réplica (os dois últimos desde o KAM-187, versão 1.2) |
+| Fonte | `up{job=~"gwy\|agr\|entrada\|agr_shim"}`, sintética do Prometheus, uma série por réplica (os dois últimos desde o KAM-187, versão 1.2). Uma leitura com 60 s ou mais não conta (KAM-512, versão 1.5) |
 | SLO | **99,5%** (Piloto); 99,9% documentado e inactivo (Escala) |
 | Orçamento | **216 min** por 30 dias |
 | Séries | `slo_caminho_de_venda_bom`, `slo_caminho_de_venda_mau`, `slo_caminho_de_venda_ratio_30d` |
@@ -322,3 +322,4 @@ modelo e não um relatório: não há 30 dias de operação para relatar.
 | 1.2 | Novembro 2026 | **KAM-187. Muda a definição do SLI-1:** o numerador passa de `up{job=~"gwy\|agr"}` a `up{job=~"gwy\|agr\|entrada\|agr_shim"}` — os dois processos do `worker-canal` no caminho da mensagem, que o compose passou a correr e o Prometheus a raspar; o publicador e o consumidor ficam de fora, por serem o barramento de eventos. Presa por quatro casos de `promtool test rules`, e um `job` do numerador sem série conta como mau. §2: sete alvos e não três. §2.1, limite 2, reescrito (e o que deixa: em `prod` o `entrada.ts` não arranca, `../docs/identidade.md` §8, linha 2). §2.2, linha 3: a metade (a) paga, o KAM-110 fica credor da (b). O SLO e o orçamento não mudam. | Equipa KAMBÁ |
 | 1.3 | Dezembro 2026 | KAM-335: o agregador «gates do KAM-002» passa a ter **doze** `needs`, com o gate 5 ligado por decisão do fundador de 2026-12-10. Só a contagem muda; as definições não | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-449**: as faltas dos SLI 5 e 6 (§2.2) deixam de apontar para o módulo `hnd`, que corre desde o KAM-333 e não é dos pagamentos: o que falta é um contador no `pay`. Nenhum SLI, SLO nem orçamento muda. | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Dezembro 2026 | **KAM-512**: no SLI-1, uma leitura do `up` com 60 s ou mais deixa de contar. É o que fica de um *Pod* já substituído quando o Prometheus reinicia a meio de uma instalação. Um serviço sem leituras recentes conta como mau. O SLO, o orçamento e os limiares não mudam. | Equipa KAMBÁ (redigido por agente) |
