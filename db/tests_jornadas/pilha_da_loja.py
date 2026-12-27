@@ -305,8 +305,11 @@ class PilhaDaLoja(Pilha):
             "COM_PAGAMENTOS_MODO": "reembolsos", "KAMBA_COM_PAGAMENTOS_CONSUMER": "com_reembolsos",
             "KAMBA_PAY_DB_URL": node.url_da_base("pay"), "KAMBA_COM_OPS_DB_URL": url_da_base("batch"),
         }, "COM_PAGAMENTOS_PORT")
-        # O painel nao corre: as medicoes so usam o ambiente dele, para chamar o COM como ele o chama.
-        self._ambiente_de("onboarding-web", {"ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{self.porta_do_com}"})
+        # O painel nao corre: as medicoes so usam o ambiente dele, para chamar o COM e o AGR como ele os chama.
+        self._ambiente_de("onboarding-web", {
+            "ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{self.porta_do_com}",
+            "KAMBA_AGR_URL": f"http://127.0.0.1:{self.porta_do_agr}",
+        })
         # O lote tambem nao: a `avisos-por-sms` corre a volta dele num processo seu (KAM-483).
         self._ambiente_de("onboarding-lote", {
             "KAMBA_AMBIENTE": "dev", "KAMBA_LOTE_DB_URL": url_da_base("batch"),

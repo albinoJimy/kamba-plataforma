@@ -43,7 +43,14 @@ from typing import Any, Final, NamedTuple
 
 from ...dono import accoes
 from ...tls import orcamento as orcamento_repo
-from ...tls import confirmacoes_paradas, dono_novo, pagamento_manual, pagamentos_incompletos, segunda_pessoa
+from ...tls import (
+    confirmacoes_paradas,
+    dono_novo,
+    pagamento_manual,
+    pagamentos_incompletos,
+    resposta_no_painel,
+    segunda_pessoa,
+)
 from ...tls.erros import (
     ENTITLEMENT_DENIED,
     LIMIT_EXCEEDED,
@@ -220,6 +227,9 @@ def classify(deps: Dependencias):
             # o numero do pedido e o valor) responde a confirmacao de pagamento
             # pendente**, sem LLM, e antes do orcamento — que tambem le um valor.
             # Sem nenhuma pendente, segue o fluxo de sempre.
+            return {"intent": "confirmar_pagamento"}
+        if lida is not None and lida[0] is None and await _repete_o_painel(deps, estado):
+            # KAM-525: o dono respondeu no painel, e o valor repete essa resposta.
             return {"intent": "confirmar_pagamento"}
         # KAM-401: com o numero de um pedido em numerario, vai la mesmo sem pendente: quem
         # recebe o dinheiro e que o diz.
@@ -607,6 +617,20 @@ async def _ha_pagamentos(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
         return False
 
 
+async def _repete_o_painel(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+    """Um valor solto sem nada a espera dele, pouco depois de o dono responder no painel (KAM-525)."""
+    porta = deps.pagamentos_manuais
+    if porta is None:
+        return False
+    try:
+        if await porta.ja_respondida_no_painel(estado["tenant_id"], estado["contact_id"], None) is None:
+            return False
+    except Exception:  # noqa: BLE001 — uma leitura que falha nao rebenta o turno
+        return False
+    # Um orcamento ou um rascunho a espera de um valor ficam com ele, como sempre.
+    return not (await _ha_pendentes(deps, estado) or await catalogo.ha_resposta_a_dar(deps, estado))
+
+
 async def _e_recusa(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
     """O «nao recebi» do dono (KAM-403), com o numero de um pedido ou com um pagamento a espera."""
     if not getattr(deps.pagamentos_manuais, "incompletos", False):
@@ -755,10 +779,20 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
         else:
             lidos = await porta.pendentes(estado["tenant_id"], estado["contact_id"])
             alvos = [p for p in lidos if numero is None or p.numero_publico == numero]
-        if not alvos:
-            return _resposta_estatica(MSG_PAGAMENTO_NAO_ENCONTRADO)
         if len(alvos) > 1:
             return _resposta_estatica(MSG_QUAL_PAGAMENTO)
+        if numero is None:
+            # KAM-525: o dono respondeu no painel a outro pagamento, e a pergunta desse ainda esta na
+            # conversa. O valor pode ser dele, e nao confirma o que sobra.
+            respondida = await porta.ja_respondida_no_painel(
+                estado["tenant_id"], estado["contact_id"], alvos[0].charge_id if alvos else None
+            )
+            if respondida is not None:
+                return _resposta_estatica(
+                    resposta_no_painel.frase(respondida, alvos[0].numero_publico if alvos else None)
+                )
+        if not alvos:
+            return _resposta_estatica(MSG_PAGAMENTO_NAO_ENCONTRADO)
         confirmacao = await porta.confirmar(
             estado["tenant_id"], estado["contact_id"], alvos[0], estado["turn_id"], valor
         )
@@ -771,10 +805,18 @@ async def _pede_o_valor(porta: Any, estado: Mapping[str, Any]) -> str:
     """A pergunta pelo valor: em numerario nao se manda o dono a app do banco (KAM-401)."""
     try:
         lidos = await porta.pendentes(estado["tenant_id"], estado["contact_id"])
+        com_numero = len(lidos) == 1 and (
+            await porta.ja_respondida_no_painel(
+                estado["tenant_id"], estado["contact_id"], lidos[0].charge_id
+            )
+            is not None
+        )
     except Exception:  # noqa: BLE001 — a pergunta de sempre serve, e o valor confirma-se depois
-        lidos = []
+        lidos, com_numero = [], False
     so_numerario = bool(lidos) and all(p.numerario for p in lidos)
     frase = MSG_NUMERARIO_PEDE_O_VALOR if so_numerario else MSG_PAGAMENTO_PEDE_O_VALOR
+    if com_numero:
+        frase = resposta_no_painel.PEDE_COM_O_NUMERO.format(numero_publico=lidos[0].numero_publico)
     if getattr(porta, "incompletos", False):
         return f"{frase}\n{pagamentos_incompletos.OU_NAO_RECEBEU}"
     return frase
