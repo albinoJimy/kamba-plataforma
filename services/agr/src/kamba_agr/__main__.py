@@ -895,6 +895,7 @@ def main() -> int:
                 com_referencia=ajuda_na_pesquisa_ligada(),
                 com_codigo=codigo_do_artigo_ligado(),
                 por_descricao=pesquisa_por_descricao_ligada(),
+                descricao_sem_tempo=lambda: log.warn(outcome="pesquisa_por_descricao", error_code="sem_tempo"),
                 # KAM-412: o que se procurou, sem o texto do cliente.
                 contar_procura=(
                     (lambda erro: log.warn(outcome="procura_do_dia", error_code=codigo_com_classe("contagem_perdida", erro)))
