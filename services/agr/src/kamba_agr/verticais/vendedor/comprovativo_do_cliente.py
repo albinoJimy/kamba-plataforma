@@ -450,7 +450,21 @@ class _Lote:
         return self._dizer(invocacao, alvo, desfecho, declara=declara)
 
     def _ja_fechou(self, invocacao: Any, recente: _Cobranca) -> bool:
-        """Em que ficou o pedido, com saida para quem mandou outra coisa, e uma vez por album (KAM-523)."""
+        """Em que ficou o pedido, com saida para quem mandou outra coisa, e uma vez por album (KAM-523).
+
+        shortcut: noutro turno, a fotografia a seguir a uma com legenda tem esta resposta alem da dela, e
+        uma que se calou, entregue outra vez sozinha depois do intervalo, tambem. Revê-se se a volta no
+        telefone o mostrar.
+        """
+        outras = [i for i in self.invocacoes if i is not invocacao and i.wamid not in self.wamids]
+        if any(self.textos.get(i.message_id or "") for i in outras):
+            # A legenda ou o texto que vieram com ela respondem pelo lote, no grafo.
+            return False
+        for irma in self.invocacoes:
+            if irma is not invocacao and irma.type in TIPOS:
+                self.cursor.execute(SQL_JA_RESPONDIDA, (self.tenant_id, self._chave(irma)))
+                if self.cursor.fetchone() is not None:
+                    return True
         paga = recente.estado == "paga"
         texto = "ficheiro_ja_paga" if paga else "fechada"
         self.cursor.execute(
@@ -462,7 +476,7 @@ class _Lote:
         )
         if self.cursor.fetchone() is not None:
             return True
-        botoes = (BOTAO_PROCURAR, BOTAO_HUMANO) if paga else (BOTAO_HUMANO,)
+        botoes = (BOTAO_PROCURAR, BOTAO_HUMANO) if paga else (BOTAO_HUMANO, BOTAO_PROCURAR)
         return self._responder(invocacao, texto, recente.numero, botoes=botoes)
 
     def _fora_do_passo(

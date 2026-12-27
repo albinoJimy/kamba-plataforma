@@ -105,6 +105,10 @@ class No:
                 raise AssertionError(f"um texto que a medicao nao devia escrever: {dito}")
             return
         if mensagem["type"] == "image":
+            if self.cobrancas[-1][1] == "paga":
+                self.texto = "O pedido já está pago, e não precisa de enviar o comprovativo."
+                self.opcoes = [] if self.defeito == "pago sem saida" else ["img:procurar", "falar_com_humano"]
+                return
             self.texto = "Recebi o comprovativo. Quem confirma é a loja."
             if self.defeito == "o ficheiro paga":
                 self.cobrancas[-1][1] = "paga"
@@ -203,6 +207,7 @@ class TestMedicao(unittest.TestCase):
                                ("duas activas", "mudar de meio"), ("muda para o desligado", "o meio desligado"),
                                ("nao declara", "ja paguei"), ("o ficheiro paga", "o ficheiro nao prova"),
                                ("o velho declara", "o botao velho"), ("sem confirmador", "o dono confirma"), ("aviso antigo", "o aviso de pago"),
+                               ("pago sem saida", "a imagem depois de pago"),
                                ("sem comprovativo", "o comprovativo no aviso"),
                                ("sem botao", "o botao do comprovativo"),
                                ("repete outro texto", "o comprovativo outra vez"),

@@ -293,7 +293,28 @@ class TestNoPasso(_ComCliente):
         for _ in range(2):
             self.assertEqual(len(self.tratar(self.ficheiro()[0]).wamids), 1)
         self.assertEqual(self.textos(self.comprador).count(self.dito_com("fechada")), 1)
-        self.assertEqual(self.botoes(), ["falar_com_humano"])
+        self.assertEqual(self.botoes(), ["falar_com_humano", "img:procurar"])
+
+    def test_ja_paga_o_mesmo_lote_outra_vez_nao_responde_de_novo(self) -> None:
+        """O grafo falha noutra mensagem do lote, e a fila entrega-o outra vez passado o intervalo."""
+        self.paguei()
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR)
+        self.dono_confirma()
+        lote = [self.ficheiro()[0] for _ in range(3)]
+        for _ in range(2):
+            self.assertEqual(len(self.tratar(*lote).wamids), 3)
+            self.semente.execute("UPDATE platform.agent_replies SET criado_at = criado_at - interval '31 seconds' "
+                                 "WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(self.textos(self.comprador).count(self.dito_com("ficheiro_ja_paga")), 1)
+
+    def test_ja_paga_com_uma_legenda_ou_um_texto_ao_lado_responde_o_grafo(self) -> None:
+        self.paguei()
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR)
+        self.dono_confirma()
+        for outra in (self.ficheiro("tem este em azul?")[0], self.mensagem(texto="tem este?")):
+            with self.subTest(outra.type):
+                self.assertEqual(self.tratar(outra, self.ficheiro()[0]).wamids, frozenset())
+        self.assertNotIn(self.dito_com("ficheiro_ja_paga"), self.textos(self.comprador))
 
     def test_ja_paga_o_ficheiro_a_seguir_a_outra_resposta_tem_a_dele(self) -> None:
         """So o album se cala: depois de o cliente fazer outra coisa, ou passado o intervalo, responde-se."""

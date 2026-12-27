@@ -1903,7 +1903,7 @@ cliente, com o modelo de fora:
 - **Com o pedido dito, vale o que se disse.** «Já paguei o pedido N» ao lado do ficheiro escolhe esse, mesmo que outro já estivesse declarado.
 - **Um ficheiro sem legenda depois de o pedido estar pago**, na mesma hora, ouve que já está pago e leva «Procurar produto» e «Falar com um
   colega», porque pode ser a fotografia de outro produto (KAM-523). Um álbum tem uma só resposta: as que chegam até 30 s depois dela, sem mais nada
-  dito entretanto, não têm outra.
+  dito entretanto, não têm outra. Se vier com uma pergunta, na legenda ou ao lado, responde a conversa.
 - **O dono é avisado uma vez por cobrança**, e não a cada ficheiro. Se o ficheiro ainda não chegou, junta-se na mesma.
 - **As instruções trazem o banco, o titular e o IBAN** que a loja escreveu, com o IBAN sozinho na linha para se copiar. Sem eles, vale o texto
   antigo da loja.
