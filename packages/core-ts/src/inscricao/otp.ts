@@ -262,7 +262,7 @@ export class Otp {
     // **A vez do telefone reserva-se numa operação só, antes de guardar o desafio** (KAM-521).
     // O `podeEnviar` de cima só lê: dois pedidos ao mesmo tempo passavam ambos por ele, saíam dois
     // SMS, e o código do primeiro já não servia. Quem perde a reserva não gasta orçamento nem troca
-    // o código de quem a ganhou.
+    // o código de quem a ganhou. A vaga fica gasta mesmo que a base ou o envio falhem a seguir.
     const reservou = await this.#contadores.reservar(
       chaveDoTelefone,
       agora,

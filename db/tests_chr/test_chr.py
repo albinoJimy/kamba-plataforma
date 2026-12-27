@@ -107,6 +107,8 @@ TESTES_OBRIGATORIOS = (
     "o mesmo evento duas vezes deixa uma conversa e dois jobs com o mesmo jobId",
     "uma linha, com o motivo `canal_desconhecido`, e a re-entrega não deixa outra",
     "com `kamba_app`, a guarda **recusa-se a correr** em vez de contar zero",
+    # KAM-521: os cliques repetidos na troca de numero do dono.
+    "KAM-521: a mesma sessao pede cinco codigos ao mesmo tempo, a dois servidores: sai um, e serve",
     # **Mudou de objecto com o KAM-018**, e a razao esta no proprio teste: a
     # revisao `0016` concede `UPDATE (mode, last_human_activity_at)` a
     # `kamba_app` — o privilegio que a `0009` deixou de fora a dizer «e esse
