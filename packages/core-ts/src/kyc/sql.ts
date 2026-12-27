@@ -96,7 +96,7 @@ export const SQL_CUSTO_DO_CASO = `SELECT coalesce(sum(custo_micro_usd), 0)::bigi
  * volta relia todos os registos recusados desde sempre.
  */
 export const SQL_MORTOS_ATE = `SELECT c.id AS onboarding_id, c.tenant_id FROM platform.onboarding_case c
-  WHERE c.fase IN ('rejeitado', 'abandonado') AND c.fase_at <= $1
+  WHERE c.fase IN ('rejeitado', 'abandonado', 'cancelado') AND c.fase_at <= $1
     AND NOT EXISTS (SELECT 1 FROM platform.review_case r
                      WHERE r.onboarding_id = c.id AND r.estado = 'recurso_aberto')
     AND EXISTS (SELECT 1 FROM platform.kyc_check k

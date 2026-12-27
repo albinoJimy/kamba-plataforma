@@ -573,7 +573,7 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.fraud_signals", pendencia=_RELACAO),
             _t("platform.provisioning_step", pendencia=_RELACAO),
             # KAM-087 (0043). O caso vive com o tenant pre-alocado. Os
-            # documentos K1 de um caso rejeitado ou abandonado esquecem-se a
+            # documentos K1 de um caso rejeitado, abandonado ou cancelado esquecem-se a
             # D+30 do `fase_at` pelo `ServicoKyc.purgar` (TypeScript), que
             # nenhum agendador chama ainda; os de um caso vivo seguem a relacao.
             _t("platform.onboarding_case", pendencia=_RELACAO),

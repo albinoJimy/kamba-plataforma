@@ -67,7 +67,7 @@ export const DIAS_DO_TECTO_NO_STO = 3650;
 export const FASES_QUE_RECEBEM: readonly string[] = ["kyc_pendente"];
 
 /** As fases mortas cujos documentos se purgam (critério 10). */
-export const FASES_PURGAVEIS: readonly string[] = ["rejeitado", "abandonado"];
+export const FASES_PURGAVEIS: readonly string[] = ["rejeitado", "abandonado", "cancelado"];
 
 /** Porque é que um carregamento foi recusado antes de ser lido. */
 export type MotivoDaRecusa = "caso" | "formato" | "tamanho" | "paginas" | "antivirus";

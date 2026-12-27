@@ -158,7 +158,7 @@ export interface Limiares {
   readonly pedidosDeNovoCarregamento: number;
   /** Custo máximo de LLM por caso, em micro-dólares (US$ 0,05 = 50 000). */
   readonly custoMaximoPorCasoMicroUsd: number;
-  /** Dias depois de `rejeitado`/`abandonado` em que os documentos se purgam. */
+  /** Dias depois de `rejeitado`, `abandonado` ou `cancelado` em que os documentos se purgam. */
   readonly diasAtePurga: number;
 }
 

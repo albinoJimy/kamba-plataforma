@@ -14041,6 +14041,8 @@ MODULOS_DO_AGR_UNIT = (
 #: o `test_toda_a_bateria_do_agr_esta_numa_das_listas` recusa a que ninguem decidiu. A lista de cima era a
 #: unica, e uma bateria esquecida so se via de noite, com as mutacoes dela vivas (KAM-143, dez vezes).
 FORA_DO_AGR_UNIT = (
+    # KAM-531: abre processos verdadeiros e fecha-os ao nucleo, e nenhuma mutacao da lista os toca.
+    "test_conversor",
     "test_admissao",
     "test_arranque",
     "test_arranque_validacao",

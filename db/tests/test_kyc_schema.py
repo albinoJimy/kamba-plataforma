@@ -341,11 +341,11 @@ class TestSqlDoModulo(ComBase):
         self.lote.execute(q.sql, q.args(instante))
         self.assertIn(self.caso, [str(l[0]) for l in self.lote.fetchall()])
 
-    def test_abandonado_tambem_e_morto_e_cancelado_nao(self) -> None:
-        """As duas fases do criterio 10, no SQL e nao so no duplo (achado A6).
+    def test_abandonado_e_cancelado_tambem_sao_mortos(self) -> None:
+        """As duas fases do criterio 10, no SQL e nao so no duplo (achado A6), e o `cancelado`.
 
-        O `cancelado` fica de fora pela letra do criterio, que nomeia duas; e
-        a compensacao da saga (KAM-091), com retencao por decidir. So entram os que ainda tem o que apagar (KAM-531).
+        Este e a compensacao da saga (KAM-091): a loja nao chegou a nascer, e os
+        documentos nao servem para mais nada (KAM-531, *proposta*). So entram os que ainda tem o que apagar (KAM-531).
         """
         for caso, tenant in ((self.caso, self.tenant), (self.outro, self.outro_tenant)):
             self._inserir(caso, tenant, hashlib.sha256(b"m").digest(), None)
@@ -361,7 +361,7 @@ class TestSqlDoModulo(ComBase):
         self.lote.execute(q.sql, q.args("2999-01-01T00:00:00Z"))
         mortos = [str(l[0]) for l in self.lote.fetchall()]
         self.assertIn(self.caso, mortos)
-        self.assertNotIn(self.outro, mortos)
+        self.assertIn(self.outro, mortos)
 
 
 class TestPrivilegiosERls(unittest.TestCase):

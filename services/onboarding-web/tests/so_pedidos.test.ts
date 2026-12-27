@@ -34,6 +34,8 @@ const CONHECIDOS: Record<string, string[]> = {
   "pagina.ts": ["setTimeout(", "setInterval("],
   "pagina_guia.ts": ["setTimeout("],
   "painel/importacao.ts": ["setTimeout("],
+  // O prazo de um ficheiro a chegar: vive dentro do pedido e limpa-se com ele.
+  "documentos/rotas.ts": ["setTimeout("],
   "documentos/pagina.ts": ["setTimeout(", "setTimeout(", "setTimeout(", "setTimeout(", "setTimeout("],
 };
 

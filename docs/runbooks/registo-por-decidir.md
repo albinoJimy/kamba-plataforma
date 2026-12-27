@@ -62,7 +62,7 @@ Em cerca de três minutos o `onboarding-lote` aplica a decisão, a página do do
 só nasce depois de o dono os aceitar. Se faltar só isso, o dono recebe um SMS a dizê-lo.
 
 Um recusado volta abrindo o mesmo convite e escrevendo os mesmos dados: lê o motivo e pode recorrer uma vez. **Um registo parado à espera do dono
-abandona-se aos 30 dias** (*proposta*), e 30 dias depois apagam-se os documentos dele.
+abandona-se aos 30 dias** (*proposta*), e 30 dias depois apagam-se os documentos dele. Os de um registo cancelado também.
 
 **O SMS só chega aos números autorizados em `staging`.** Sem SMS, o dono vê a resposta quando abre o convite outra vez e escreve os mesmos dados.
 

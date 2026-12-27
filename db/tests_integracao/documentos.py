@@ -131,7 +131,11 @@ class _PedidoDeArmazenamento(BaseHTTPRequestHandler):
 
 
 class Leitor(ThreadingHTTPServer):
-    """Entre o lote e o conversor verdadeiro. So existe para o `/tsv`: um runner sem `tesseract`, e a confianca do que ha."""
+    """Entre o lote e o conversor verdadeiro. So existe para o `/tsv`: diz o texto dos nossos papeis.
+
+    O `tesseract` da-lhes 0,6 a 0,95 de confianca conforme a semente, e a regra pede 0,90: a mesma loja aprovava-se
+    sozinha umas vezes e outras nao. O leitor verdadeiro mede-se em `services/agr/tests/test_conversor.py`.
+    """
 
     daemon_threads = True
 
@@ -157,16 +161,6 @@ def _tsv(linhas: list[str]) -> bytes:
     return "\n".join([cabeca, *palavras, ""]).encode()
 
 
-def _com_confianca(tsv: bytes) -> bytes:
-    """O que o `tesseract` leu, com 96 onde deu 50 ou mais. Aos nossos papeis da 0,6 a 0,95 conforme a semente, e a regra
-    pede 0,90: sem isto, a mesma loja aprovava-se sozinha umas vezes e outras nao. O limiar mede-se no KAM-087."""
-    linhas = [linha.split(b"\t") for linha in tsv.split(b"\n")]
-    for campos in linhas[1:]:
-        if len(campos) == 12 and float(campos[10]) >= 50:
-            campos[10] = b"96.0"
-    return b"\n".join(b"\t".join(campos) for campos in linhas)
-
-
 class _PedidoAoLeitor(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -174,10 +168,14 @@ class _PedidoAoLeitor(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         corpo = self.rfile.read(int(self.headers.get("content-length", 0)))
-        if self.path == "/tsv" and shutil.which("tesseract") is None:
+        nosso = None
+        if self.path == "/tsv":
             padrao = _padrao(corpo)
-            linhas = next((t for p, t in self.server.textos if p == padrao), [])
-            codigo, lido, tipo = 200, _tsv(linhas), "text/tab-separated-values"
+            nosso = next((t for p, t in self.server.textos if p == padrao), None)
+        if nosso is None and self.path == "/tsv" and shutil.which("tesseract") is None:
+            nosso = []
+        if nosso is not None:
+            codigo, lido, tipo = 200, _tsv(nosso), "text/tab-separated-values"
         else:
             pedido = urllib.request.Request(
                 f"http://127.0.0.1:{self.server.conversor}{self.path}", data=corpo, method="POST",
@@ -185,8 +183,6 @@ class _PedidoAoLeitor(BaseHTTPRequestHandler):
             try:
                 with urllib.request.urlopen(pedido, timeout=60) as r:
                     codigo, lido, tipo = r.status, r.read(), r.headers["content-type"]
-                if self.path == "/tsv":
-                    lido = _com_confianca(lido)
             except urllib.error.HTTPError as erro:
                 codigo, lido, tipo = erro.code, erro.read(), erro.headers["content-type"]
         self.send_response(codigo)
