@@ -477,6 +477,7 @@ VERIFICACAO_TS = "services/com/src/payments/verificacao.ts"
 ANOMALIAS_COM_TS = "services/com/src/payments/anomalias.ts"
 #: KAM-530: uma pessoa repete ou desfaz a criacao de uma loja. O numero da revisao e provisorio.
 REV_LOJA_POR_NASCER = _revisao_por_glob("*_loja_por_nascer.py")
+REV_PRIMEIRO_PASSO = _revisao_por_glob("*_loja_no_primeiro_passo.py")
 CICLO_DA_LOJA = "packages/core-ts/src/provisioning/ciclo.ts"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
@@ -12202,6 +12203,18 @@ export const MOVER_MORADAS =""",
      "SET ultima_at = clock_timestamp()",
      "tests_pagamentos"),
     # ------------------------------------------------------------- KAM-530
+    ("loja no primeiro passo: a consola nao a ve", REV_PRIMEIRO_PASSO,
+     "WHEN 'por-nascer' THEN 'on' ELSE 'off' END",
+     "WHEN 'por-nascer' THEN 'off' ELSE 'off' END",
+     "tests_pagamentos"),
+    ("loja no primeiro passo: a leitura dos registos fica aberta", REV_PRIMEIRO_PASSO,
+     "PERFORM set_config('app.registo_busca', 'off', true);",
+     "PERFORM set_config('app.registo_busca', 'on', true);",
+     "tests_pagamentos"),
+    ("loja no primeiro passo: uma loja que ja existe aparece duas vezes", REV_PRIMEIRO_PASSO,
+     'NOT EXISTS (SELECT 1 FROM platform.tenants x WHERE x.id = c.tenant_id)',
+     'true',
+     "tests_pagamentos"),
     ("loja por nascer: uma pessoa cancela uma loja que ja seguiu", REV_LOJA_POR_NASCER,
      'ELSIF NOT EXISTS (SELECT 1 FROM {VISTA} v WHERE v.caso_id = p_caso) THEN',
      "ELSIF v_caso.estado IN ('decidido', 'decidido_final') THEN",

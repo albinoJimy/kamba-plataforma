@@ -410,6 +410,34 @@ describe("de um registo aprovado a uma loja, contra a base (KAM-530)", () => {
     assert.ok(!(await lote.query<{ id: string }>(SQL_LOJAS_POR_CONFERIR)).rows.some((x) => x.id === l.tenant));
   });
 
+  it("KAM-537: uma loja que falha antes de existir abre caso; repetida nasce, e desfeita não deixa nada", async () => {
+    const m = new Mundo();
+    const [l, outra] = [await registo(), await registo()];
+    // A base recusa a linha destas duas lojas: é a única maneira de o primeiro passo falhar.
+    await admin.query(`CREATE FUNCTION public.recusa_loja() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.id IN ('${l.tenant}', '${outra.tenant}') THEN RAISE EXCEPTION 'cheia' USING ERRCODE = '53100'; END IF; RETURN NEW; END $$`);
+    await admin.query("CREATE TRIGGER recusa_loja BEFORE INSERT ON platform.tenants FOR EACH ROW EXECUTE FUNCTION public.recusa_loja()");
+    const ciclo = semEsperas(await m.portas());
+    try {
+      for (let i = 0; i < 3; i += 1) await ciclo.correr();
+      assert.deepEqual([await passos(l), await passos(outra)], [{ tenant_e_caso: "escalado:3" }, { tenant_e_caso: "escalado:3" }]);
+    } finally {
+      await admin.query("DROP TRIGGER recusa_loja ON platform.tenants");
+      await admin.query("DROP FUNCTION public.recusa_loja()");
+    }
+    const [dela, daOutra] = [(await revisoes(l))[0]!, (await revisoes(outra))[0]!];
+    assert.match(dela.motivo_interno, /tenant_e_caso falhou tres vezes; causa=sql_53100/);
+    await decidir(l, dela.id, "repetir");
+    await decidir(outra, daOutra.id, "desfazer");
+    const r = await ciclo.correr();
+    assert.deepEqual([r.criadas, r.desfeitas, r.falhas], [1, 1, []]);
+    await nasceu(m, l);
+    assert.equal(await fase(outra), "cancelado");
+    assert.deepEqual(await passos(outra), { tenant_e_caso: "compensado:3" });
+    assert.deepEqual([m.contas(outra), m.llm.de(outra.tenant).length], [0, 0]);
+    assert.equal((await admin.query("SELECT 1 FROM platform.tenants WHERE id = $1", [outra.tenant])).rowCount, 0);
+  });
+
   it("KAM-530: uma loja rejeitada depois de aprovada desfaz-se, e o recurso ganho volta a criá-la", async () => {
     const m = new Mundo();
     const l = await registo();
