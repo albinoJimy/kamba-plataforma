@@ -5040,6 +5040,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `worker-canal-entrada` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`, para o aviso de consentimento ir ao Graph falso (KAM-346); fora dele a entrada recusa-a | — |
 | `worker-canal-entrada` | `COM_MORADA_DE_ENTREGA` | Interruptor do KAM-395, o mesmo do `com`: guarda a localização que o cliente envia. `prod` não o liga | — |
 | `worker-canal-entrada` | `KAMBA_IMAGEM_DO_CLIENTE` | Interruptor do KAM-384: guarda a imagem do cliente e lê a legenda como texto. `prod` não o liga | — |
+| `worker-canal-entrada` | `KAMBA_AVISOS_DA_META` | Interruptor do KAM-441: trata os avisos da Meta sobre o número. `prod` não o liga | — |
 | `worker-canal-entrada` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr`, do `onboarding-web` e do `onboarding-lote`: liga-se nos quatro, com o de cima | — |
 | `com` | `COM_DELIVERY_ENABLED` | Bandeira que só «1» liga, desligada no Piloto | — |
 | `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |

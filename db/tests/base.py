@@ -1692,11 +1692,17 @@ PRIVILEGIO_INSUFICIENTE = "42501"
 
 
 def revisao_de_cabeca() -> str:
-    """A revisao mais alta de `migrations/versions/` (os ficheiros sao `NNNN_*.py`)."""
-    return max(
-        ficheiro.name[:4]
+    """A revisao de que nenhuma outra desce.
+
+    Le-se da cadeia e nao do nome dos ficheiros: um lote pode por a `0172` por cima da `0175`, e com o numero
+    mais alto a base nunca parecia estar na cabeca, e as provas de descida saltavam (KAM-531).
+    """
+    desce_de = {
+        ficheiro.name[:4]: re.search(r'^down_revision[^=]*= *"?(\w+)', ficheiro.read_text(encoding="utf-8"), re.MULTILINE)[1]
         for ficheiro in (DB / "migrations" / "versions").glob("[0-9][0-9][0-9][0-9]_*.py")
-    )
+    }
+    [cabeca] = set(desce_de) - set(desce_de.values())
+    return cabeca
 
 
 def em_head() -> bool:

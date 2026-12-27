@@ -584,7 +584,9 @@ async function ficarPorDar(bd: ClienteSql, tenantId: string, r: RespostaParaEnvi
   const fechada = motivo === "WINDOW_CLOSED";
   const porque = calado ? "calado_no_envio" : fechada ? "janela_fechada" : "nao_saiu";
   if (CHAVE_DO_AVISO_AO_DONO.test(r.chave)) {
-    await bd.query(SQL_AVISOS_AO_DONO_POR_DAR, [tenantId, r.replyId, calado || fechada, porque]);
+    // Com o número parado pela Meta (KAM-441) também de certeza não chegou: sai quando ele voltar.
+    const parado = motivo === "STATE_REFUSED";
+    await bd.query(SQL_AVISOS_AO_DONO_POR_DAR, [tenantId, r.replyId, calado || fechada || parado, porque]);
     return;
   }
   const chave = CHAVE_DO_AVISO.exec(r.chave);

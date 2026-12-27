@@ -1,0 +1,245 @@
+{
+  "agora": "2026-12-27T12:00:00.000Z",
+  "casos": [
+    {
+      "nome": "ativo sem avisos",
+      "estado": "ativo",
+      "motivo": null,
+      "avisos": {},
+      "que": null,
+      "ate": null
+    },
+    {
+      "nome": "conta desactivada",
+      "estado": "desligado",
+      "motivo": null,
+      "avisos": {
+        "conta": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": null,
+          "motivo": "account_disabled"
+        }
+      },
+      "que": "conta_desactivada",
+      "ate": null
+    },
+    {
+      "nome": "conta apagada volta-se a ligar",
+      "estado": "desligado",
+      "motivo": null,
+      "avisos": {
+        "conta": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": null,
+          "motivo": "account_deleted"
+        }
+      },
+      "que": "desligado",
+      "ate": null
+    },
+    {
+      "nome": "o dono tirou o numero",
+      "estado": "desligado",
+      "motivo": null,
+      "avisos": {
+        "parceria": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": null,
+          "motivo": "partner_removed"
+        }
+      },
+      "que": "desligado",
+      "ate": null
+    },
+    {
+      "nome": "a base ainda diz ativo e a conta ja caiu",
+      "estado": "ativo",
+      "motivo": null,
+      "avisos": {
+        "ligacao": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": null,
+          "motivo": "account_offboarded"
+        }
+      },
+      "que": "desligado",
+      "ate": null
+    },
+    {
+      "nome": "conta reposta",
+      "estado": "ativo",
+      "motivo": null,
+      "avisos": {
+        "conta": {
+          "activo": false,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": null,
+          "motivo": "account_reinstated"
+        }
+      },
+      "que": null,
+      "ate": null
+    },
+    {
+      "nome": "nao responde, com prazo",
+      "estado": "restrito",
+      "motivo": "policy",
+      "avisos": {
+        "responder": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": "2026-12-28T12:00:00.000Z",
+          "motivo": "account_restriction"
+        },
+        "iniciar_conversas": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": "2026-12-28T12:00:00.000Z",
+          "motivo": "account_restriction"
+        }
+      },
+      "que": "respostas_bloqueadas",
+      "ate": "2026-12-28T12:00:00.000Z"
+    },
+    {
+      "nome": "nao comeca conversas, sem prazo",
+      "estado": "restrito",
+      "motivo": "policy",
+      "avisos": {
+        "iniciar_conversas": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": null,
+          "motivo": "account_restriction"
+        }
+      },
+      "que": "inicio_bloqueado",
+      "ate": null
+    },
+    {
+      "nome": "o prazo passou e a volta ainda nao correu",
+      "estado": "restrito",
+      "motivo": "policy",
+      "avisos": {
+        "iniciar_conversas": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": "2026-12-27T11:59:59.000Z",
+          "motivo": "account_restriction"
+        }
+      },
+      "que": null,
+      "ate": null
+    },
+    {
+      "nome": "qualidade",
+      "estado": "restrito",
+      "motivo": "quality",
+      "avisos": {},
+      "que": "qualidade",
+      "ate": null
+    },
+    {
+      "nome": "qualidade e restricao: diz-se a restricao",
+      "estado": "restrito",
+      "motivo": "quality",
+      "avisos": {
+        "iniciar_conversas": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": "2026-12-28T12:00:00.000Z",
+          "motivo": "account_restriction"
+        }
+      },
+      "que": "inicio_bloqueado",
+      "ate": "2026-12-28T12:00:00.000Z"
+    },
+    {
+      "nome": "pagamento",
+      "estado": "restrito",
+      "motivo": "payment_method",
+      "avisos": {},
+      "que": "pagamento",
+      "ate": null
+    },
+    {
+      "nome": "em risco",
+      "estado": "ativo",
+      "motivo": null,
+      "avisos": {
+        "conta_em_risco": {
+          "activo": true,
+          "em": "2026-12-27T09:00:00.000Z",
+          "ate": null,
+          "motivo": "account_violation"
+        }
+      },
+      "que": "conta_em_risco",
+      "ate": null
+    },
+    {
+      "nome": "sem prazo, seis dias depois",
+      "estado": "ativo",
+      "motivo": null,
+      "avisos": {
+        "responder": {
+          "activo": true,
+          "em": "2026-12-21T12:00:00.000Z",
+          "ate": null,
+          "motivo": "x"
+        }
+      },
+      "que": "respostas_bloqueadas",
+      "ate": null
+    },
+    {
+      "nome": "sem prazo, sete dias depois ja nao vale",
+      "estado": "ativo",
+      "motivo": null,
+      "avisos": {
+        "responder": {
+          "activo": true,
+          "em": "2026-12-20T12:00:00.000Z",
+          "ate": null,
+          "motivo": "x"
+        }
+      },
+      "que": null,
+      "ate": null
+    },
+    {
+      "nome": "um risco com mais de sete dias ja nao se diz",
+      "estado": "ativo",
+      "motivo": null,
+      "avisos": {
+        "conta_em_risco": {
+          "activo": true,
+          "em": "2026-12-01T12:00:00.000Z",
+          "ate": null,
+          "motivo": "x"
+        }
+      },
+      "que": null,
+      "ate": null
+    },
+    {
+      "nome": "um numero que o dono tirou nao caduca",
+      "estado": "ativo",
+      "motivo": null,
+      "avisos": {
+        "parceria": {
+          "activo": true,
+          "em": "2026-11-01T12:00:00.000Z",
+          "ate": null,
+          "motivo": "x"
+        }
+      },
+      "que": "desligado",
+      "ate": null
+    }
+  ]
+}

@@ -189,7 +189,7 @@ describe("as fixtures do KAM-024 contra o tratador da coexistencia", () => {
       const { g, canal, quem, bd, coex, emitidos } = montar();
       const v = valor(g, "account_update", canal, quem, { motivo: bruto });
       assert.equal(v["event"], "PARTNER_REMOVED");
-      const info = v["partner_removed_info"] as Record<string, unknown>;
+      const info = v["disconnection_info"] as Record<string, unknown>;
       assert.equal(info["reason"], bruto);
 
       const resolvido = await coex.canal(bd, TENANT, canal.phoneNumberId);
@@ -205,12 +205,12 @@ describe("as fixtures do KAM-024 contra o tratador da coexistencia", () => {
     }
   });
 
-  it("os seis motivos do simulador e os seis do dicionario sao o mesmo conjunto", () => {
+  it("os seis motivos do simulador sao seis dos do dicionario, e os outros sao os do KAM-441", () => {
     // Nos **dois** sentidos, e nao so num: um motivo a mais no simulador e uma
     // *fixture* que nenhum tratador trata, e um a mais aqui e um `CHECK` que
     // nunca se escreve. E a mesma forma do confronto de dominios da `0018`.
     assert.deepEqual(
-      [...MOTIVOS_DE_REMOCAO].map((m) => traduzirMotivo(m)).sort(),
+      [...[...MOTIVOS_DE_REMOCAO].map((m) => traduzirMotivo(m)), "account_deleted", "account_disabled", "account_offboarded", "app_uninstalled", "partner_removed"].sort(),
       [...MOTIVOS_DE_DESLIGAMENTO].sort(),
     );
   });

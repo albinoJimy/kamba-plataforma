@@ -73,7 +73,7 @@ ESTADOS = (
 #: cadeia vazia.
 ESTADOS_RECUSADOS = ("ativo", "a_correr", "sem_historico", "SINCRONIZADO", "")
 
-#: Os seis motivos de `PARTNER_REMOVED`, em minusculas (`E1` §2, CONFIRMADO).
+#: Os seis motivos de `PARTNER_REMOVED`, em minusculas (`E1` §2, CONFIRMADO), e os cinco da `0168`.
 MOTIVOS = (
     "primary_inactivity",
     "companion_inactivity",
@@ -81,6 +81,12 @@ MOTIVOS = (
     "change_number",
     "user_re_registered",
     "account_disconnected",
+    # KAM-441: os que a Meta da sem um dos seis, ou por outro evento.
+    "partner_removed",
+    "app_uninstalled",
+    "account_offboarded",
+    "account_deleted",
+    "account_disabled",
 )
 
 #: Quatro que o `CHECK` recusa. **O primeiro e a forma da Meta**, e e o caso que
@@ -88,7 +94,7 @@ MOTIVOS = (
 #: obrigatoria — e e ela que impede um `PRIMARY_INACTIVITY` de chegar ao
 #: `outcome` de uma linha de registo, onde a gramatica o recusa e, em modo
 #: estrito, o `Logger` **levanta**.
-MOTIVOS_RECUSADOS = ("PRIMARY_INACTIVITY", "inactividade", "partner_removed", "")
+MOTIVOS_RECUSADOS = ("PRIMARY_INACTIVITY", "inactividade", "account_restriction", "")
 
 #: Os dois passos que o `E1` §2 nomeia.
 PASSOS = ("contactos", "historico")
@@ -392,7 +398,7 @@ class TestCoexistenciaDoCanal(ComBase):
             self.assertIn(f"'{estado}'", definicao)
         self.assertEqual(definicao.count("::text"), len(ESTADOS))
 
-    def test_os_seis_motivos_entram(self) -> None:
+    def test_os_motivos_entram(self) -> None:
         for motivo in MOTIVOS:
             with self.subTest(motivo=motivo):
                 canal = factories.canal(self.cursor, self.tenant)
@@ -402,7 +408,7 @@ class TestCoexistenciaDoCanal(ComBase):
                     desligado_em="now()",
                 )
 
-    def test_um_motivo_fora_dos_seis_e_recusado(self) -> None:
+    def test_um_motivo_fora_da_lista_e_recusado(self) -> None:
         for invalido in MOTIVOS_RECUSADOS:
             with self.subTest(motivo=invalido):
                 self._recusa(

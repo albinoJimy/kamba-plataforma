@@ -301,7 +301,7 @@ ESPERA_DOS_AVISOS_AO_DONO = 330
 TENTATIVAS_DE_REPOR = 6
 #: Os eventos que avisam o dono: o `TIPOS_PARA_O_DONO` do AGR. Um ensaio confere os dois.
 AVISAM_O_DONO = ("order.created", "payment.confirmed", "payment.manual_confirmed", "stock.low", "order.cancelled", "order.exception",
-                 "catalog.name_reviewed", "tenant.limitation_changed", "conversation.handoff_blocked")
+                 "catalog.name_reviewed", "tenant.limitation_changed", "conversation.handoff_blocked", "channel.updated")
 #: O que o `onboarding-lote` faz de minuto a minuto: quem tem o papel passa a ser quem confirma pagamentos.
 CONFIRMADOR_DO_DONO = "SELECT set_config('app.tenant_id', '%s', true); SELECT platform.confirmador_do_dono(); " % ESPEC["tenant"]
 

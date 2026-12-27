@@ -345,6 +345,8 @@ services:
       # KAM-402: o PDF do cliente com uma transferencia por pagar, e a nova tentativa de descarga. A mesma
       # flag no `agr`, no `onboarding-web` e no `onboarding-lote`; pede a de cima.
       KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada
+      # KAM-441: os avisos da Meta sobre o numero da loja mudam o estado do canal, e a qualidade le-se de hora a hora.
+      KAMBA_AVISOS_DA_META: ligada
       NODE_USE_ENV_PROXY: "1"
       KAMBA_ENV: staging
       KAMBA_FASE: piloto
@@ -507,6 +509,8 @@ services:
       NODE_USE_ENV_PROXY: "1"
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_CONSUMER: outbound
+      # KAM-441: a flag do `worker-canal-entrada`. Quem envia recusa o que a Meta proibiu ao numero.
+      KAMBA_AVISOS_DA_META: ligada
       KAMBA_ENV: staging
       KAMBA_CONSUMIDOR_DB_URL: ${KAMBA_CONSUMIDOR_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
       KAMBA_CONSUMIDOR_OPS_DB_URL: ${KAMBA_CONSUMIDOR_OPS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_batch}
@@ -679,6 +683,8 @@ services:
       <<: [*node-env, *saida]
       NODE_USE_ENV_PROXY: "1"
       HND_PORT: "3026"
+      # KAM-441: a flag do `worker-canal-entrada`. Quem envia recusa o que a Meta proibiu ao numero.
+      KAMBA_AVISOS_DA_META: ligada
       KAMBA_ENV: staging
       # KAM-353, decisoes D2 e D3 do fundador (2026-12-15): os textos aprovados da pausa por
       # abuso e das alternativas as 24 h. Ligados em *staging*; em producao esperam pela medicao.
@@ -1972,7 +1978,7 @@ services:
       - reserved_connections=2
       # KAM-494: a conta de todos os servicos esta no `infra/ligacoes.yaml`.
       - -c
-      - max_connections=450
+      - max_connections=460
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro

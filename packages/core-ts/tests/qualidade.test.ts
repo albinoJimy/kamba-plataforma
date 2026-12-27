@@ -32,6 +32,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { KINDS_DE_GESTAO } from "../src/avisos_meta/leitura.ts";
 import { Logger } from "../src/logger/index.ts";
 import { ESTADOS_DO_CANAL, ESTADOS_DO_TENANT } from "../src/ten/index.ts";
 import {
@@ -53,6 +54,7 @@ import {
   SQL_ESCREVER_QUALIDADE,
   SQL_MARCAR_TEMPLATES,
   SQL_PAUSAR_TEMPLATE,
+  SQL_QUALIDADE_DO_TEMPLATE,
   SQL_REGISTAR_TRANSICAO,
   SQL_REPOR,
   SQL_RESTRINGIR,
@@ -139,7 +141,7 @@ describe("o que a qualidade manda fazer ao canal (criterio 2)", () => {
       "o SQL_REPOR nao escreve o estado que o estadoDepois diz",
     );
     // E o predicado de cada um e o estado **de partida**, que e o inverso.
-    assert.ok(SQL_RESTRINGIR.includes(`estado <> '${ESTADO_RESTRITO}'`));
+    assert.ok(SQL_RESTRINGIR.includes(`estado = '${ESTADO_ACTIVO}'`));
     assert.ok(SQL_REPOR.includes(`estado = '${ESTADO_RESTRITO}'`));
   });
 
@@ -454,6 +456,7 @@ class BaseFalsa {
     if (texto === SQL_PAUSAR_TEMPLATE) {
       return { rows: this.templateCasa ? [{ name: "confirmacao" } as unknown as T] : [] };
     }
+    if (texto === SQL_QUALIDADE_DO_TEMPLATE) return { rows: [] };
     if (texto === SQL_UNICOS_FORA_DA_JANELA) {
       return { rows: [{ unicos: this.unicos } as unknown as T] };
     }
@@ -707,6 +710,19 @@ describe("a capacidade e o template (criterio 5)", () => {
     assert.ok(registo.some((l) => l.outcome === "template_pausado"));
   });
 
+  it("um template que melhora nao se pausa: so se escreve a qualidade (KAM-441)", async () => {
+    const { bd, gestao } = montar();
+    assert.equal(await gestao.qualidadeDoTemplate(TENANT, PNID, "confirmacao", "pt_PT", "GREEN", "t3"), false);
+    assert.ok(!bd.pedidos.includes(SQL_PAUSAR_TEMPLATE));
+    assert.deepEqual(bd.parametros[bd.pedidos.indexOf(SQL_QUALIDADE_DO_TEMPLATE)], [TENANT, "confirmacao", "pt_PT", "green"]);
+  });
+
+  it("um valor que nao se conhece so se regista", async () => {
+    const { bd, gestao } = montar();
+    assert.equal(await gestao.qualidadeDoTemplate(TENANT, PNID, "confirmacao", "pt_PT", "UNKNOWN", "t4"), false);
+    assert.ok(!bd.pedidos.includes(SQL_PAUSAR_TEMPLATE) && !bd.pedidos.includes(SQL_QUALIDADE_DO_TEMPLATE));
+  });
+
   it("um template que nao existe nao se pausa", async () => {
     const { bd, gestao } = montar();
     bd.templateCasa = false;
@@ -792,10 +808,10 @@ describe("a utilizacao, pela porta (criterio 7)", () => {
   });
 });
 
-describe("os quatro eventos sao a lista fechada", () => {
-  it("**sao exactamente os quatro do `gestao_de_canal`**", () => {
-    // O `DESTINO_POR_KIND` do `entrada/contrato.ts` manda estes quatro para
-    // `gestao_de_canal`, e o `channel_quality_log_evento_ck` da `0014` impoe o
+describe("os eventos sao a lista fechada", () => {
+  it("**sao exactamente os do `gestao_de_canal`**", () => {
+    // O `DESTINO_POR_KIND` do `entrada/contrato.ts` manda estes para
+    // `gestao_de_canal`, e o `channel_quality_log_evento_ck` da `0168` impoe o
     // mesmo dominio. Tres copias de um dominio divergem no dia em que uma
     // mudar, e e por isso que isto e um teste e nao uma promessa em prosa.
     assert.deepEqual([...EVENTOS_DE_CANAL], [
@@ -803,6 +819,10 @@ describe("os quatro eventos sao a lista fechada", () => {
       "business_capability_update",
       "account_alerts",
       "message_template_quality_update",
+      "account_update",
+      "message_template_status_update",
+      "template_category_update",
     ]);
+    assert.deepEqual([...EVENTOS_DE_CANAL].sort(), [...KINDS_DE_GESTAO].sort());
   });
 });

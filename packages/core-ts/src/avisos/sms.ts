@@ -15,6 +15,12 @@
  *     cala-se      das 20 h às 8 h de Luanda, como os lembretes aos clientes: sai de manhã, junto
  *     tectos       um por hora e três em 24 h, por loja (*proposta*)
  *
+ * ## O número da loja parou
+ *
+ * Quando a Meta o desliga, desactiva a conta ou não a deixa responder (KAM-441), nada chega ao dono pelo WhatsApp,
+ * nem com a janela aberta. Sai um SMS por aviso da Meta, com as mesmas horas de silêncio, o mesmo intervalo e o mesmo
+ * tecto, e antes do dos pedidos.
+ *
  * ## Um envio de que não se sabe o fim não se repete
  *
  * A linha na `owner_notices` escreve-se **antes** do envio. Se o fornecedor recusou, fica `falhado`,
@@ -58,7 +64,7 @@ export interface Situacao extends PorVer {
   /** O mais novo dos que se contam. `null` sem nenhum. */
   readonly maisNovo: Date | null;
   readonly janelaAberta: boolean;
-  /** O último SMS, falhado ou não, e o último que saiu ou pode ter saído. */
+  /** O último SMS, falhado ou não, e o último com pedidos ou pagamentos que saiu ou pode ter saído. */
   readonly ultimo: Date | null;
   readonly ultimoSaido: Date | null;
   /** Os que saíram ou podem ter saído. */
@@ -149,10 +155,26 @@ export const SQL_SITUACAO = `
                   WHERE v.tenant_id = $1 AND k.papel = 'dono' AND k.erased_at IS NULL AND k.merged_into IS NULL
                     AND v.window_expires_at > $2::timestamptz) AS janela_aberta,
          max(n.criado_at) AS ultimo,
-         max(n.criado_at) FILTER (WHERE n.estado <> 'falhado') AS ultimo_saido,
+         max(n.criado_at) FILTER (WHERE n.estado <> 'falhado' AND n.gatilho = 'avisos_por_dar') AS ultimo_saido,
          (count(*) FILTER (WHERE n.estado <> 'falhado' AND n.criado_at > $2::timestamptz - interval '24 hours'))::int AS nas_24h
     FROM platform.owner_notices n
    WHERE n.tenant_id = $1 AND n.canal = 'sms'`;
+
+/**
+ * Desde quando está parado o número da loja, e se já se mandou um SMS por isso (KAM-441). Uma restrição que caducou não
+ * conta, mesmo antes de a volta a tirar. Uma loja com vários números conta o último aviso.
+ */
+export const SQL_NUMERO_PARADO = `
+  SELECT p.em, EXISTS (SELECT 1 FROM platform.owner_notices n
+                        WHERE n.tenant_id = $1 AND n.canal = 'sms' AND n.gatilho = 'canal_desligado'
+                          AND n.estado <> 'falhado' AND n.criado_at >= p.em) AS avisado
+    FROM (SELECT max((a.value ->> 'em')::timestamptz) AS em
+            FROM platform.tenant_channels c CROSS JOIN LATERAL jsonb_each(c.avisos_meta) a
+           WHERE c.tenant_id = $1 AND c.estado IN ('ativo', 'restrito', 'desligado')
+             AND a.key IN ('parceria', 'ligacao', 'conta', 'responder') AND a.value ->> 'activo' = 'true'
+             AND coalesce(coalesce((a.value ->> 'ate')::timestamptz, CASE WHEN a.key = 'responder'
+                                   THEN (a.value ->> 'em')::timestamptz + interval '7 days' END) > $2::timestamptz, true)) p
+   WHERE p.em IS NOT NULL`;
 
 export const DESFECHOS = ["enviado", "recusado", "indisponivel", "incerto", "falhou"] as const;
 export type Desfecho = (typeof DESFECHOS)[number];
@@ -244,7 +266,17 @@ async function avisar(o: OpcoesDaVolta, tenantId: string): Promise<Desfecho | nu
       ultimoSaido: instante(l["ultimo_saido"]),
       nasUltimas24h: Number(l["nas_24h"]),
     };
-    if (decidirSms(situacao, agora) !== null) return null;
+    const [parado] = await linhas(bd, SQL_NUMERO_PARADO, [tenantId, agora]);
+    const paradoEm = instante(parado?.["em"]);
+    // A folga dá tempo à Meta de repor, e até lá o número conta como a funcionar.
+    const haTempo = paradoEm !== null && agora.getTime() - paradoEm.getTime() >= FOLGA_MS;
+    const doNumero =
+      haTempo &&
+      parado?.["avisado"] !== true &&
+      decidirSms({ ...situacao, maisNovo: paradoEm, janelaAberta: false, ultimoSaido: null }, agora) === null;
+    if (!doNumero && decidirSms({ ...situacao, janelaAberta: situacao.janelaAberta && !haTempo }, agora) !== null) {
+      return null;
+    }
     const [contacto] = await linhas(bd, SQL_CONTACTO, [tenantId, CANAL_SMS]);
     // O dono pode tê-lo retirado, ou mudado, depois da lista.
     if (contacto === undefined || contacto["verificado_at"] === null || contacto["invalido_at"] !== null) return null;
@@ -253,14 +285,20 @@ async function avisar(o: OpcoesDaVolta, tenantId: string): Promise<Desfecho | nu
     const numero = await o.cifra.decifrar(tenantId, endereco);
     // O episódio é a hora: duas voltas ao mesmo tempo escrevem a mesma chave, e uma delas desiste.
     const episodio = agora.toISOString().slice(0, 13);
-    const chave = chaveDoEpisodio(tenantId, GATILHO_POR_DAR, episodio);
-    const [aviso] = await linhas(bd, SQL_REGISTAR, [tenantId, GATILHO_POR_DAR, episodio, chave, 0, CANAL_SMS, agora]);
-    return aviso === undefined ? null : { id: String(aviso["id"]), endereco, numero, porVer };
+    const gatilho = doNumero ? "canal_desligado" : GATILHO_POR_DAR;
+    const chave = chaveDoEpisodio(tenantId, gatilho, episodio);
+    const [aviso] = await linhas(bd, SQL_REGISTAR, [tenantId, gatilho, episodio, chave, 0, CANAL_SMS, agora]);
+    return aviso === undefined ? null : { id: String(aviso["id"]), endereco, numero, porVer: doNumero ? null : porVer, parado: haTempo };
   });
   if (registado === null) return null;
-  const { id, endereco, numero, porVer } = registado;
+  const { id, endereco, numero, porVer, parado } = registado;
   try {
-    await o.sms.send(cunharDestino(numero, o.pepper), "avisos_por_dar", { por_ver: porVer }, `aviso-${id}`);
+    // Com o número parado, mandar escrever no WhatsApp era mandar para uma porta fechada.
+    const [modelo, parametros] =
+      porVer === null
+        ? (["numero_parado", {}] as const)
+        : ([parado ? "avisos_no_painel" : "avisos_por_dar", { por_ver: porVer }] as const);
+    await o.sms.send(cunharDestino(numero, o.pepper), modelo, parametros, `aviso-${id}`);
   } catch (erro) {
     const codigo = erro instanceof SmsError ? erro.codigo : null;
     if (codigo !== "INVALID_DESTINATION" && codigo !== "RATE_LIMITED") return "incerto";

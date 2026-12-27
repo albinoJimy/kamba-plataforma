@@ -593,6 +593,30 @@ function oQueFaltaParaAbrir(faltas: readonly FaltaDeGoLive[]): string {
   return `<h2>O que falta para a loja abrir</h2><ul>${frases.map((f) => `<li class="aviso">${escapar(f)}</li>`).join("")}</ul>`;
 }
 
+/** O que a Meta disse do número, em palavras do dono (KAM-441). *Proposta*. `{ate}` é «até 05/01/2027 às 14:00». */
+export const TEXTOS_DO_NUMERO: Readonly<Record<string, string>> = {
+  conta_desactivada:
+    "A Meta desactivou a conta de WhatsApp da sua loja. O assistente não recebe nem envia mensagens. Não volte a ligar o número: fale com a equipa KAMBÁ.",
+  desligado:
+    "O número deixou de estar ligado à KAMBÁ, e o assistente não recebe nem envia mensagens. Se o quer de volta, ligue-o outra vez.",
+  respostas_bloqueadas:
+    "A Meta não deixa a sua loja enviar mensagens pelo WhatsApp{ate}. As mensagens dos clientes chegam, mas o assistente não lhes consegue responder.",
+  inicio_bloqueado:
+    "A Meta não deixa a sua loja começar conversas{ate}. O assistente continua a responder a quem lhe escreve, mas os lembretes e os avisos a quem não escreveu nas últimas 24 horas não saem.",
+  qualidade:
+    "A Meta classificou o seu número com qualidade baixa, porque alguns clientes o bloquearam ou se queixaram. O assistente responde a quem lhe escreve, mas não começa conversas até a qualidade subir.",
+  pagamento:
+    "Falta um método de pagamento válido na sua conta da Meta. O assistente responde a quem lhe escreve, mas não começa conversas até o juntar.",
+  conta_em_risco:
+    "A Meta avisou que a conta de WhatsApp da sua loja não cumpre uma regra dela, e pode vir a limitá-la ou a desactivá-la. Por agora tudo funciona. Fale com a equipa KAMBÁ.",
+};
+
+function avisoDoNumero(a: NonNullable<VistaDoCanal["aviso"]>): string {
+  const ate = a.ate === null ? "" : ` até ${dataEmLuanda(a.ate)} às ${horaEmLuanda(a.ate)}`;
+  const texto = (TEXTOS_DO_NUMERO[a.que] ?? "O número está ligado, mas com envio limitado.").replace("{ate}", ate);
+  return `<p class="aviso" data-numero="${escapar(a.que)}">${escapar(texto)}</p>`;
+}
+
 /**
  * O estado do canal (critério 7), e o canal do dono (KAM-216).
  *
@@ -615,7 +639,9 @@ export function paginaDoCanal(
     v.avisos.length === 0
       ? "<p>Sem avisos em vigor.</p>"
       : `<ul>${v.avisos.map((a) => `<li class="aviso">${escapar(TEXTOS_DOS_AVISOS[a] ?? a)}</li>`).join("")}</ul>`;
-  const restrito = !v.restrito
+  const restrito = v.aviso !== null
+    ? avisoDoNumero(v.aviso)
+    : !v.restrito
     ? ""
     : v.estado === "desligado"
       ? '<p class="aviso">O número está suspenso. Não o volte a ligar sem falar com a equipa KAMBÁ.</p>'

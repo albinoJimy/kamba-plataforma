@@ -641,6 +641,10 @@ REV13 = "db/migrations/versions/0013_restricao_de_canal.py"
 #: sombreia entradas sem conflito de merge, e nenhum teste o ve.
 QL_SQL = "packages/core-ts/src/qualidade/consultas.ts"
 QL_DECISAO = "packages/core-ts/src/qualidade/decisao.ts"
+#: KAM-441. Os avisos da Meta sobre o numero: a suite `tests_outbound` corre os ensaios deles.
+AM_APLICAR = "packages/core-ts/src/avisos_meta/aplicar.ts"
+AM_ESTADO = "packages/core-ts/src/avisos_meta/estado.ts"
+AM_SQL = "packages/core-ts/src/avisos_meta/consultas.ts"
 QL_CONTRATO = "packages/core-ts/src/qualidade/contrato.ts"
 QL_METRICAS = "packages/core-ts/src/qualidade/metricas.ts"
 QL_MODULO = "packages/core-ts/src/qualidade/qualidade.ts"
@@ -3373,8 +3377,22 @@ MUTACOES = [
      "      ON CONFLICT (tenant_id, event_key) DO NOTHING",
      "      ON CONFLICT (tenant_id, event_key) DO UPDATE\n            SET valor_novo = EXCLUDED.valor_novo",
      SAIDA),
+    ('avisos da meta: um aviso atrasado desfaz o mais recente', AM_ESTADO,
+     "Date.parse(guardada.em) > em.getTime()", "Date.parse(guardada.em) > Infinity", SAIDA),
+    ('avisos da meta: uma restricao nunca caduca', AM_ESTADO,
+     "return Date.parse(a.ate) > agora.getTime();", "return true;", SAIDA),
+    ('avisos da meta: nao poder responder deixa responder', AM_ESTADO,
+     'emVigor(avisos, "responder", agora)\n      ? "desligado"', 'false\n      ? "desligado"', SAIDA),
+    ('avisos da meta: o canal deixa de se trancar', AM_SQL,
+     "   WHERE tenant_id = $1 AND id = $2\n     FOR UPDATE`;", "   WHERE tenant_id = $1 AND id = $2`;", SAIDA),
+    ('avisos da meta: a leitura da qualidade mexe num canal desligado', AM_APLICAR,
+     '(linha.estado !== "ativo" && linha.estado !== "restrito")', "false", SAIDA),
+    ('avisos da meta: a resposta por sair repete a que ja saiu', AM_SQL,
+     "r ON r.entregue_at IS NULL", "r ON true", SAIDA),
+    ('avisos da meta: levantar a restricao apaga a de pagamento', AM_SQL,
+     "AND estado = 'restrito' AND motivo_restricao = 'policy'", "AND estado = 'restrito'", SAIDA),
     ('qualidade: restringir deixa de exigir que haja transicao', QL_SQL,
-     "     AND estado <> 'restrito'\n   RETURNING id",
+     "     AND estado = 'ativo'\n   RETURNING id",
      "   RETURNING id", SAIDA),
     ('qualidade: restringir passa a sobrepor a marca de outro ticket', QL_SQL,
      "         motivo_restricao = COALESCE(motivo_restricao, 'quality')",
@@ -3395,8 +3413,8 @@ MUTACOES = [
      "     AND m.created_at >= coalesce($3, now()) - interval '24 hours'",
      "     AND m.created_at >= coalesce($3, now()) - interval '48 hours'", SAIDA),
     ('qualidade: a pausa do template passa a casar por prefixo de idioma', QL_SQL,
-     "   WHERE tenant_id = $1 AND name = $2 AND lang = $3\n   RETURNING name, status, quality",
-     "   WHERE tenant_id = $1 AND name = $2 AND lang LIKE left($3, 2) || '%'\n   RETURNING name, status, quality",
+     "         quality = COALESCE($4, quality),\n         updated_at = now()\n   WHERE tenant_id = $1 AND name = $2 AND lang = $3",
+     "         quality = COALESCE($4, quality),\n         updated_at = now()\n   WHERE tenant_id = $1 AND name = $2 AND lang LIKE left($3, 2) || '%'",
      SAIDA),
     ('qualidade: a marca de revisao passa a mexer nos nao aprovados', QL_SQL,
      "     AND status = 'approved'\n   RETURNING name",
@@ -4369,7 +4387,7 @@ MUTACOES = [
     ('sms ao dono: vai para um numero por provar', AV_SMS,
      "AND c.verificado_at IS NOT NULL AND c.invalido_at IS NULL", "AND c.invalido_at IS NULL", AVISOS),
     ('sms ao dono: um envio incerto volta a sair', AV_SMS,
-     "FILTER (WHERE n.estado <> 'falhado') AS ultimo_saido", "FILTER (WHERE n.estado = 'entregue') AS ultimo_saido", AVISOS),
+     "FILTER (WHERE n.estado <> 'falhado' AND n.gatilho", "FILTER (WHERE n.estado = 'entregue' AND n.gatilho", AVISOS),
     ('sms ao dono: um numero recusado continua a gastar', AV_SMS,
      "if (recusado) await bd.query(SQL_RECUSADO", "if (false) await bd.query(SQL_RECUSADO", AVISOS),
     ('sms ao dono: uma loja que falha para as outras', AV_SMS,
@@ -14512,6 +14530,8 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_ao_dono",
     "test_avisos_guardados",
+    # KAM-441: idem, para o que o dono le sobre o numero.
+    "test_canal_ao_dono",
     # KAM-403: a recusa, a parte e o aviso ao cliente.
     "test_pagamentos_incompletos",
     # KAM-407: idem, para as mutacoes `comprovativo:` do AGR.

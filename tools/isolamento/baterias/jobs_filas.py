@@ -64,7 +64,7 @@ from ..casos import registar_caso
 RAIZ = Path(__file__).resolve().parents[3]
 
 #: As duas filas com nome literal.
-FILAS_NOMEADAS = ("job:agr-inbound", "job:wa-inbound", "job:hnd-espelho", "job:med-recuperar")
+FILAS_NOMEADAS = ("job:agr-inbound", "job:wa-inbound", "job:hnd-espelho", "job:med-recuperar", "job:wa-gestao")
 
 #: Os sitios em que o nome e calculado: as filas de evento. O terceiro e o
 #: `new Worker(fila)` da ponte fila -> consumidor Python (KAM-194): consome as
@@ -132,6 +132,14 @@ CONTRATO_DA_FILA = {
         "JOB_DE_RECUPERAR",
         "tenant_id",
         None,
+    ),
+    # KAM-441: o aviso da Meta sobre a conta, antes de se saber de que loja e. Leva a conta, e quem o trata
+    # acha os canais dela na base (`platform.canais_do_waba`).
+    "job:wa-gestao": (
+        "packages/core-ts/src/avisos_meta/fila_bullmq.ts",
+        "JOB_DE_AVISO",
+        "wabaId",
+        "tenant_id",
     ),
 }
 

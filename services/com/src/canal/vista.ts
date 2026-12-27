@@ -47,6 +47,7 @@
  * número não funciona, e religá-lo não é o que o dono deve fazer.
  */
 
+import { avisoDoNumero, avisosDaBase, type QueAviso } from "@kamba/core-ts/avisos_meta";
 import type { ClienteSql } from "@kamba/core-ts/eventos";
 import { ServicoDeTrust, RepositorioDeTrustSql } from "@kamba/core-ts/trust";
 
@@ -62,11 +63,13 @@ export interface VistaDoCanal {
   readonly estado: EstadoDoCanalNoPainel;
   /**
    * O canal está limitado ou suspenso, e **religá-lo não é o passo**:
-   * `tenant_channels.estado` em `restrito`, `suspenso` ou `encerrado`. A página
+   * `tenant_channels.estado` em `restrito`, `suspenso` ou `encerrado`, ou a conta desactivada pela Meta. A página
    * não oferece a ligação a um canal destes — repetir o ES sobre uma suspensão
    * da Meta ou de T&S era o dano que o `sem_canal` existe para evitar.
    */
   readonly restrito: boolean;
+  /** O que a Meta disse do número e está em vigor, e até quando (KAM-441), ou `null`. */
+  readonly aviso: { readonly que: QueAviso; readonly ate: string | null } | null;
   /** A qualidade canónica do KAM-021 (`tenant_channels.quality_rating`), ou `null`. */
   readonly qualidade: string | null;
   /** O escalão de conversas que a Meta anunciou (`tenant_channels.messaging_limit`), ou `null`. */
@@ -101,7 +104,7 @@ export interface VistaDoCanal {
  */
 export const SQL_CANAL_DO_PAINEL = `
   SELECT c.id::text AS channel_id, c.estado, c.quality_rating, c.messaging_limit,
-         t.owner_channel_wa
+         c.motivo_restricao, c.avisos_meta, t.owner_channel_wa
     FROM platform.tenant_channels c
     JOIN platform.tenants t ON t.id = c.tenant_id
    WHERE c.tenant_id = $1 AND c.origem = 'pme'
@@ -174,9 +177,14 @@ export async function vistaDoCanal(r: Pick<Registo, "repo">): Promise<Resultado<
   const trust = new ServicoDeTrust({ repositorio: new RepositorioDeTrustSql(clienteDoTenant(r), "app") });
   const avisos = await trust.avisosDoPainel(r.repo.tenantId);
   const estadoDoCanal = texto(canal?.["estado"]);
+  const aviso =
+    canal === undefined || estadoDoCanal === null || estadoDoCanal === "suspenso" || estadoDoCanal === "encerrado"
+      ? null
+      : avisoDoNumero(estadoDoCanal, texto(canal["motivo_restricao"]), avisosDaBase(canal["avisos_meta"]), new Date());
   return ok({
     estado: estadoNoPainel(estadoDoCanal, texto(sincronizacao?.["estado"])),
-    restrito: estadoDoCanal === "restrito" || estadoDoCanal === "suspenso" || estadoDoCanal === "encerrado",
+    restrito: estadoDoCanal === "restrito" || estadoDoCanal === "suspenso" || estadoDoCanal === "encerrado" || aviso?.que === "conta_desactivada",
+    aviso,
     qualidade: texto(canal?.["quality_rating"]),
     escalao: texto(canal?.["messaging_limit"]),
     nivel: nivel === undefined ? null : Number(nivel["nivel"]),

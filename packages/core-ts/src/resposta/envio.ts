@@ -51,6 +51,7 @@
  * que só estava à espera do turno seguinte falhava.
  */
 
+import { estadoPelosAvisos } from "../avisos_meta/envio.ts";
 import type { Logger } from "../logger/index.ts";
 import { criarGuarda } from "../modos/guarda.ts";
 import type { MetricasDosModos } from "../modos/metricas.ts";
@@ -95,6 +96,9 @@ export const MAXIMO_DO_RETRY_AFTER_S = 60;
  * `message_templates` do *tenant*.
  */
 export const VARIAVEL_DO_TEMPLATE_DE_RETOMA = "KAMBA_TEMPLATE_RETOMAR";
+
+/** A flag dos avisos da Meta (KAM-441). Em todos os processos que enviam, ou um deles enviava o que os outros recusam. */
+export const VARIAVEL_DOS_AVISOS_DA_META = "KAMBA_AVISOS_DA_META";
 
 /** O botão do template: o mesmo `continuar` do aviso da pausa, para a entrada o ler igual. */
 export const BOTAO_DO_TEMPLATE_DE_RETOMA = PAYLOADS_DE_TEMPLATE[0];
@@ -165,6 +169,7 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
   const limites = o.limites ?? new Limites();
   const metricas = o.metricas ?? new MetricasDaSaida();
   const retoma = templateDeRetoma(o.ambiente ?? process.env);
+  const respeitarAvisos = (o.ambiente ?? process.env)[VARIAVEL_DOS_AVISOS_DA_META]?.trim() === "ligada";
   return async (pedido: Pedido): Promise<Resultado> => {
     const ligacao = await o.tomar();
     let falha: unknown;
@@ -201,6 +206,8 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
         destinatario: async () => para,
         guarda,
         freeTier: null,
+        // KAM-441: um número que a Meta desligou ou limitou não envia o que ela proíbe.
+        ...(respeitarAvisos ? { estado: estadoPelosAvisos(bd) } : {}),
         limites,
         metricas,
         ...(o.log === undefined ? {} : { log: o.log }),

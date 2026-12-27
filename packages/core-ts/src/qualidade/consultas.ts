@@ -102,8 +102,11 @@ export const SQL_ESCREVER_QUALIDADE = `
  * que o painel mostraria uma loja cortada sem razão. É o mesmo argumento do
  * `SQL_MARCAR_RESTRICAO` do KAM-023 para a marca e o código.
  *
- * ## O `WHERE estado <> 'restrito'` é a transição, e o `RETURNING` vazio é o
+ * ## O `WHERE estado = 'ativo'` é a transição, e o `RETURNING` vazio é o
  * «já estava»
+ *
+ * Era `<> 'restrito'` até ao KAM-441: uma qualidade lida enquanto o número se desligava, ou se encerrava, tirava-o de
+ * lá para `restrito`, de onde ninguém o religa.
  *
  * O critério pede «1 transição» e um `red` repetido não é uma transição nova.
  * Com o predicado no próprio `UPDATE`, quem o corre duas vezes em paralelo vê
@@ -113,7 +116,7 @@ export const SQL_ESCREVER_QUALIDADE = `
  *
  * **O `motivo_restricao` usa `COALESCE`** pela razão do KAM-023: se o canal já
  * estivesse marcado por falta de pagamento — o que não acontece com
- * `estado <> 'restrito'`, mas a coluna é independente do estado —, a primeira
+ * `estado = 'ativo'`, mas a coluna é independente do estado —, a primeira
  * marca é a que fica.
  */
 export const SQL_RESTRINGIR = `
@@ -122,7 +125,7 @@ export const SQL_RESTRINGIR = `
          motivo_restricao = COALESCE(motivo_restricao, 'quality')
    WHERE tenant_id = $1
      AND id = $2
-     AND estado <> 'restrito'
+     AND estado = 'ativo'
    RETURNING id
 `;
 
@@ -207,8 +210,27 @@ export const SQL_ESCREVER_LIMITES = `
  */
 export const SQL_PAUSAR_TEMPLATE = `
   UPDATE platform.message_templates
-     SET status = 'paused',
+     SET status = CASE WHEN status = 'approved' THEN 'paused' ELSE status END,
          quality = COALESCE($4, quality),
+         updated_at = now()
+   WHERE tenant_id = $1 AND name = $2 AND lang = $3
+   RETURNING name, status, quality
+`;
+
+/**
+ * Escreve a qualidade de um template que não está a vermelho (KAM-441), e repõe o que a `SQL_PAUSAR_TEMPLATE` parou:
+ * a nossa pausa é a que tem `paused` com `red`, se a última palavra da Meta sobre o estado dele não foi `PAUSED`. Os
+ * parâmetros são os dela.
+ */
+export const SQL_QUALIDADE_DO_TEMPLATE = `
+  UPDATE platform.message_templates
+     SET status = CASE WHEN status = 'paused' AND quality = 'red' AND (
+           SELECT l.valor_novo FROM platform.channel_quality_log l
+            WHERE l.tenant_id = $1 AND l.evento = 'message_template_status_update'
+              AND starts_with(l.valor_novo, $2 || ':' || $3 || ':')
+            ORDER BY l.ocorrido_em DESC LIMIT 1) IS DISTINCT FROM $2 || ':' || $3 || ':PAUSED'
+           THEN 'approved' ELSE status END,
+         quality = $4,
          updated_at = now()
    WHERE tenant_id = $1 AND name = $2 AND lang = $3
    RETURNING name, status, quality
