@@ -518,9 +518,9 @@ export class Registo {
     // tinha, e isso esvazia a garantia do critério 5. Achado da revisão
     // adversarial. (O `ChaveReutilizadaError` acima já recusa o caso em que o
     // NIF difere; este fecha o caso em que só o telefone difere.)
-    const destino = repetido
-      ? ((await this.#repositorio.telefoneDe(caso.id)) ?? campos.telefone)
-      : campos.telefone;
+    const destino = repetido ? await this.#repositorio.telefoneDe(caso.id) : campos.telefone;
+    // Nunca o do pedido em vez dele: pode ser o de quem já não é o dono (KAM-545).
+    if (destino === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
 
     try {
       await this.#garantirDesafio(caso.id, destino);

@@ -3485,10 +3485,10 @@ COLUNAS_POR_PAPEL = {
     # `actualizado_at`, nunca a chave; uma revogacao insere-se com a sessao ou o
     # corte, e so o corte sobe.
     ("kamba_app", "onboarding_otp", "INSERT"): {
-        "onboarding_id", "tenant_id", "codigo_hmac", "expira_at", "tentativas",
+        "onboarding_id", "tenant_id", "codigo_hmac", "expira_at", "tentativas", "destinos",
     },
     ("kamba_app", "onboarding_otp", "UPDATE"): {
-        "codigo_hmac", "expira_at", "tentativas", "usado_at",
+        "codigo_hmac", "expira_at", "tentativas", "usado_at", "destinos",
     },
     ("kamba_app", "onboarding_contador", "UPDATE"): {"instantes", "actualizado_at"},
     ("kamba_app", "painel_revogacao", "INSERT"): {"tenant_id", "sid", "ate", "expira_at"},
@@ -3519,7 +3519,7 @@ COLUNAS_POR_PAPEL = {
     ("kamba_batch", "kyc_acesso", "UPDATE"): {"usado_at"},
     # KAM-545: o que decide a entrada. Nem o desafio, nem o numero antigo, e nenhuma escrita.
     ("kamba_app", "owner_phone_changes", "SELECT"): {
-        "change_id", "tenant_id", "pedido", "telefone_hmac", "estado", "decidido_at", "telefone_enc",
+        "change_id", "tenant_id", "telefone_hmac", "estado", "decidido_at", "telefone_enc",
     },
     ("kamba_identity", "owner_phone_changes", "INSERT"): {
         "tenant_id", "pedido", "telefone_hmac", "owner_channel_wa", "prazo",

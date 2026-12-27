@@ -298,6 +298,7 @@ export class Otp {
       codigoHmac: hmacDoCodigo(this.#chave, onboardingId, codigo.revelar()),
       expiraEm,
       tentativas: 0,
+      destinos: telefone.hmacs,
     });
     try {
       await this.#provedor.enviar(

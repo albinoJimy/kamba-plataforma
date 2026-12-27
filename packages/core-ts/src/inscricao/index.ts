@@ -187,6 +187,7 @@ export {
   linhas as linhasDaInscricao,
   numaLigacaoDaInscricao,
   otpNaBase,
+  registoDaLoja,
   type CifraDoCaso,
   type LigacaoDaInscricao,
   type OpcoesDosCasos,

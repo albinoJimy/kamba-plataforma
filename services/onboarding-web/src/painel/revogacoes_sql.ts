@@ -12,7 +12,7 @@
 import { linhasDaInscricao, numaLigacaoDaInscricao, type PoolDaInscricao } from "@kamba/core-ts/inscricao";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 
-import { TECTO_DO_PAINEL_S, pedidoDaTroca, type Revogacoes, type SessaoDoPainel } from "./sessao.ts";
+import { TECTO_DO_PAINEL_S, type Revogacoes, type SessaoDoPainel } from "./sessao.ts";
 
 export const SQL_REVOGAR_SESSAO = `
   INSERT INTO platform.painel_revogacao (tenant_id, sid, expira_at)
@@ -27,13 +27,17 @@ export const SQL_REVOGAR_DO_TENANT = `
 
 /**
  * Revogada pela sessão, por um corte do tenant que a cobre, ou por ser de antes de o dono trocar de número (KAM-545).
- * A sessão que pediu a troca fica: é a de quem provou o número novo. O tenant é o do contexto.
+ * A que pediu a troca também cai: uma cópia dela, ou o telemóvel de quem vendeu a loja, ficava a valer. Sem o número novo
+ * guardado (`telefone_enc`) nenhuma serve: a troca é do código anterior, com o qual o antigo ainda entrava.
+ * O tenant é o do contexto.
  */
 export const SQL_REVOGADA = `
   SELECT EXISTS (SELECT 1 FROM platform.painel_revogacao WHERE tenant_id = $1 AND sid = $2)
       OR EXISTS (SELECT 1 FROM platform.painel_revogacao WHERE tenant_id = $1 AND ate >= $3)
       OR EXISTS (SELECT 1 FROM platform.owner_phone_changes
-                  WHERE tenant_id = $1 AND estado = 'feita' AND decidido_at >= to_timestamp($3) AND pedido <> $4) AS revogada`;
+                  WHERE tenant_id = $1 AND estado = 'feita' AND decidido_at >= to_timestamp($3))
+      OR (SELECT telefone_enc IS NULL FROM platform.owner_phone_changes
+           WHERE tenant_id = $1 AND estado = 'feita' ORDER BY decidido_at DESC, change_id DESC LIMIT 1) IS TRUE AS revogada`;
 
 export class RevogacoesNaBase implements Revogacoes {
   readonly #pool: PoolDaInscricao;
@@ -58,7 +62,7 @@ export class RevogacoesNaBase implements Revogacoes {
   async revogada(s: SessaoDoPainel): Promise<boolean> {
     return numaLigacaoDaInscricao(this.#pool, (bd) =>
       comTenant(bd, s.tenantId, async (tx) => {
-        const [l] = await linhasDaInscricao(tx, SQL_REVOGADA, [s.tenantId, s.sid, s.emitida, pedidoDaTroca(s)]);
+        const [l] = await linhasDaInscricao(tx, SQL_REVOGADA, [s.tenantId, s.sid, s.emitida]);
         return l?.["revogada"] === true;
       }),
     );

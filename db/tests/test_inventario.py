@@ -2567,6 +2567,8 @@ INVENTARIO["onboarding_otp"] = {
     "tentativas": ("integer", NAO, "0", "nao"),
     "usado_at": ("timestamp with time zone", SIM, None, "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-545: nulo nos codigos guardados pela versao anterior.
+    "destinos": ("ARRAY", SIM, None, "HMAC do numero a que o codigo foi, um por chave; nunca o numero"),
 }
 
 #: Os contadores do registo (KAM-236): as janelas deslizantes do anti-abuso e do
@@ -6118,8 +6120,6 @@ class TestInventario(ComBase):
                     "owner_phone_changes_estado_ck",
                     "owner_phone_changes_pedido_ck",
                     "owner_phone_changes_pkey",
-                    # KAM-545: so a pendente e a feita guardam o numero cifrado.
-                    "owner_phone_changes_telefone_enc_ck",
                     "owner_phone_changes_telefone_hmac_ck",
                     # ---------- KAM-121 (revisao do social do dono)
                     #

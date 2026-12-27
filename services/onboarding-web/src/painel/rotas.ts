@@ -88,12 +88,12 @@ export {
   EstadoDoEncerramentoError,
   FASE_DA_TROCA,
   FASE_DO_TESTE,
+  pedidoDaTroca,
   type EncerramentoDoPainel,
   type OpcoesDaTroca,
   type ProvasDoPainel,
   type TesteDoPainel,
 } from "./rotas_conta.ts";
-export { pedidoDaTroca } from "./sessao.ts";
 export type { OpcoesDaConversa, OpcoesDaFoto } from "./rotas_conversa.ts";
 export { inicioDoDiaEmLuanda } from "./rotas_encomendas.ts";
 export type { OpcoesDaReentrada } from "./rotas_entrada.ts";

@@ -251,7 +251,7 @@ export class PassoGuiado {
   async preflight(onboardingId: string, atestados: Atestados): Promise<Preflight> {
     await this.abrir(onboardingId);
     const caso = await this.#d.casos.porId(onboardingId);
-    const telefone = await this.#d.casos.telefoneDe(onboardingId);
+    const telefone = await this.#d.casos.telefoneDaLoja(onboardingId);
     const preflight = avaliarPreflight(
       atestados,
       {

@@ -58,6 +58,8 @@ import {
 } from "../src/inscricao/index.ts";
 import { FakeSmsProvider } from "../src/sms/index.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
+import { RevogacoesNaBase } from "../../../services/onboarding-web/src/painel/revogacoes_sql.ts";
+import { novaSessao } from "../../../services/onboarding-web/src/painel/sessao.ts";
 import { ChavesDeTeste, conversasDe, criarCanal, criarTenant, ligar, poolDe } from "./apoio.ts";
 
 /** Números fictícios, com 999. */
@@ -329,11 +331,12 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     const b = await tenantComDono("app-troca-b", NUMERO_DE_B);
     const m = montar();
     await m.troca.pedir("troca:sessao-a", a.tenant, novo(), LOJA_ANTIGA);
-    const ver = (tenant: string) => comTenant(app, tenant, (bd) => bd.query("SELECT pedido FROM platform.owner_phone_changes"));
-    assert.deepEqual(((await ver(a.tenant)) as pg.QueryResult).rows, [{ pedido: "troca:sessao-a" }]);
+    const ver = (tenant: string) => comTenant(app, tenant, (bd) => bd.query("SELECT estado FROM platform.owner_phone_changes"));
+    assert.deepEqual(((await ver(a.tenant)) as pg.QueryResult).rows, [{ estado: "pedida" }]);
     assert.deepEqual(((await ver(b.tenant)) as pg.QueryResult).rows, []);
     for (const sql of [
       "SELECT desafio_hmac FROM platform.owner_phone_changes",
+      "SELECT pedido FROM platform.owner_phone_changes",
       "SELECT antigo_hmac FROM platform.owner_phone_changes",
       "UPDATE platform.owner_phone_changes SET estado = 'feita'",
       "UPDATE platform.owner_phone_changes SET telefone_enc = NULL",
@@ -454,11 +457,74 @@ describe("KAM-545 — depois da troca, a entrada e do numero novo", () => {
     assert.equal(await inscricao().telefoneDe(caso), null, "o do registo ja nao e do dono");
     assert.deepEqual([await donos(antes), await donos(depois)], [[], [caso]]);
 
-    const completar = completarTroca(pool, CIFRA.telefone);
+    // O antigo ainda entrou depois da troca, com o codigo anterior: nenhuma sessao vale, nem uma de amanha.
+    const depoisDaTroca = new Date(m.relogio.agora.getTime() + 3_600_000);
+    const revogacoes = new RevogacoesNaBase(poolDaApp as unknown as PoolDaInscricao);
+    const revogada = (em: Date) => revogacoes.revogada(novaSessao(tenant, caso, em));
+    assert.deepEqual([await inscricao().trocouDesde(caso, depoisDaTroca), await revogada(depoisDaTroca)], [true, true]);
+
+    const completada = new Date(depoisDaTroca.getTime() + 1_000);
+    const completar = completarTroca(pool, CIFRA.telefone, () => completada);
     await completar(tenant, new Telefone(antes, [PEPPER]));
     assert.equal(await inscricao().telefoneDe(caso), null, "o numero antigo nao se guarda como se fosse o novo");
     await completar(tenant, new Telefone(depois, [PEPPER]));
     assert.equal((await inscricao().telefoneDe(caso))?.revelar(), claro(depois));
+    // Completa, a do antigo continua caida e a que o dono abrir a seguir vale. Outra vez nao muda a hora.
+    await completarTroca(pool, CIFRA.telefone)(tenant, new Telefone(depois, [PEPPER]));
+    const aSeguir = new Date(completada.getTime() + 1_000);
+    assert.deepEqual([await inscricao().trocouDesde(caso, depoisDaTroca), await revogada(depoisDaTroca)], [true, true]);
+    assert.deepEqual([await inscricao().trocouDesde(caso, aSeguir), await revogada(aSeguir)], [false, false]);
+  });
+
+  it("a sessao do painel cai com a troca, tambem a que a pediu, e a de outra loja fica", async () => {
+    const { tenant, caso } = await lojaComCaso("entrada-sessao", "+244 999 000 561");
+    const b = await lojaComCaso("entrada-sessao-b", "+244 999 000 562");
+    const m = montar();
+    const quemPede = novaSessao(tenant, caso, INICIO);
+    const revogacoes = new RevogacoesNaBase(poolDaApp as unknown as PoolDaInscricao);
+    await trocar(m, tenant, "+244 999 000 563", quemPede.sid);
+    assert.equal(await revogacoes.revogada(quemPede), true);
+    assert.equal(await revogacoes.revogada(novaSessao(tenant, caso, new Date(m.relogio.agora.getTime() + 1_000))), false);
+    assert.equal(await revogacoes.revogada(novaSessao(b.tenant, b.caso, INICIO)), false);
+  });
+
+  it("quem entra e a troca esperam um pelo outro, e a hora da troca le-se depois da espera", async () => {
+    const { tenant, caso } = await lojaComCaso("entrada-corrida", "+244 999 000 571");
+    const m = montar();
+    const telefone = new Telefone("+244 999 000 572", [PEPPER]);
+    await m.troca.pedir("troca:s1", tenant, telefone, LOJA_ANTIGA);
+    await m.troca.verificar("troca:s1", tenant, telefone, m.codigo());
+    m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
+    const chave = "hashtextextended('platform.owner_phone_changes:' || $1::text, 0)";
+    const comATranca = async <T>(funcao: string, trabalho: () => Promise<T>, entretanto: () => void = () => undefined): Promise<T> => {
+      await admin.query("BEGIN");
+      try {
+        await admin.query(`SELECT ${funcao}(${chave})`, [tenant]);
+        let acabou = false;
+        const r = trabalho().finally(() => (acabou = true));
+        r.catch(() => undefined);
+        const fim = Date.now() + 5_000;
+        const aEspera = async () =>
+          Number((await admin.query("SELECT count(*) AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted")).rows[0].n);
+        while ((await aEspera()) === 0) {
+          assert.ok(!acabou && Date.now() < fim, "nao esperou pela tranca");
+          await new Promise((resolver) => setTimeout(resolver, 10));
+        }
+        entretanto();
+        await admin.query("COMMIT");
+        return await r;
+      } catch (erro) {
+        await admin.query("ROLLBACK");
+        throw erro;
+      }
+    };
+    // Quem confere uma entrada espera pela troca a meio.
+    await comATranca("pg_advisory_xact_lock", () => inscricao().trocouDesde(caso, INICIO));
+    await comATranca("pg_advisory_xact_lock", () => otpNaBase(poolDaApp as unknown as PoolDaInscricao).actual(caso));
+    // E a troca espera por quem confere: a hora dela e a de depois.
+    const depois = new Date(m.relogio.agora.getTime() + 5_000);
+    await comATranca("pg_advisory_xact_lock_shared", () => m.troca.concluir(tenant), () => (m.relogio.agora = depois));
+    assert.equal(await inscricao().trocouDesde(caso, depois), true, "uma sessao aberta durante a espera cai");
   });
 
   it("um codigo mandado ao numero antigo deixa de servir quando a troca se conclui, e o que se manda depois serve", async () => {
@@ -481,7 +547,15 @@ describe("KAM-545 — depois da troca, a entrada e do numero novo", () => {
     await m.troca.concluir(tenant);
     assert.equal(await otp.verificar(caso, doAntigo), "sem_desafio");
     m.relogio.agora = new Date(m.relogio.agora.getTime() + 60_000);
+    // Quem leu o numero antigo antes da troca e so manda depois dela: o codigo foi ao antigo, e nao serve.
+    await otp.enviar(caso, new Telefone("+244 999 000 551", [PEPPER]));
+    assert.equal(await otp.verificar(caso, m.codigo()), "sem_desafio");
+    m.relogio.agora = new Date(m.relogio.agora.getTime() + 120_000);
     await otp.enviar(caso, telefone);
+    // Um guardado pelo codigo anterior nao diz a que numero foi: tambem nao serve.
+    const destinos = (await admin.query("UPDATE platform.onboarding_otp o SET destinos = NULL FROM platform.onboarding_otp a WHERE a.onboarding_id = o.onboarding_id AND o.onboarding_id = $1 RETURNING a.destinos", [caso])).rows[0].destinos;
+    assert.equal(await otp.verificar(caso, m.codigo()), "sem_desafio");
+    await admin.query("UPDATE platform.onboarding_otp SET destinos = $2 WHERE onboarding_id = $1", [caso, destinos]);
     assert.equal(await otp.verificar(caso, m.codigo()), "acertou");
   });
 });

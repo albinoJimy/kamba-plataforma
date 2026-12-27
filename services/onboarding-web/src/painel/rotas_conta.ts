@@ -53,7 +53,7 @@ import {
   type ContextoDoPainel,
   type Corpo,
 } from "./rotas_comum.ts";
-import { pedidoDaTroca } from "./sessao.ts";
+import type { SessaoDoPainel } from "./sessao.ts";
 
 /**
  * O que a troca de telefone precisa (KAM-211). Sem ela, as duas rotas
@@ -88,6 +88,11 @@ export interface OpcoesDaTroca {
  * número da troca e não o verificado no registo.
  */
 export const FASE_DA_TROCA = "activo";
+
+/** A chave do pedido de troca de uma sessão. O prefixo separa-a do caso do OTP. */
+export function pedidoDaTroca(s: SessaoDoPainel): string {
+  return `troca:${s.sid}`;
+}
 
 /** O `numero` de um pedido da troca: `novo` por omissão, `antigo`, ou `null` se é outra coisa. */
 function numeroDaTroca(corpo: Corpo): NumeroDaTroca | null {

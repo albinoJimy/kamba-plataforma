@@ -208,6 +208,10 @@ export const SQL_CONCLUIR_TROCA = `
      AND ($4::boolean OR prazo <= $3)
   RETURNING contact_id::text AS contact_id, owner_channel_wa`;
 
+/** A outra metade do `SQL_ESPERAR_PELA_TROCA` da inscrição: ninguém lê quem é o dono enquanto ele muda (KAM-545). */
+export const SQL_TRANCAR_A_ENTRADA =
+  "SELECT pg_advisory_xact_lock(hashtextextended('platform.owner_phone_changes:' || $1::text, 0))";
+
 /** O número cifrado de uma troca anterior deixa de servir: só se guarda o de quem é dono (KAM-545). */
 export const SQL_ESQUECER_ANTERIORES = `
   UPDATE ${TROCAS} SET telefone_enc = NULL
@@ -266,19 +270,23 @@ const SQL_FEITA_POR_COMPLETAR = `
    WHERE telefone_enc IS NULL AND telefone_hmac = ANY($2::text[])`;
 
 const SQL_COMPLETAR_TROCA = `
-  UPDATE ${TROCAS} SET telefone_enc = $3
+  UPDATE ${TROCAS} SET telefone_enc = $3, decidido_at = $4
    WHERE tenant_id = $1 AND change_id = $2 AND estado = 'feita' AND telefone_enc IS NULL`;
 
 /**
- * Guarda cifrado o número de uma troca feita antes de ele se guardar (KAM-545), quando o dono o escreve para entrar.
+ * Guarda cifrado o número de uma troca feita pelo código anterior (KAM-545), quando o dono o escreve para entrar.
  * Sem prova nova: o HMAC é o do número que já a deu. Um número que não é esse não muda nada.
+ *
+ * **A hora da troca passa a ser esta.** Até aqui o número antigo ainda entrava, e o que ele abriu depois da troca
+ * verdadeira só cai com uma hora posterior. Quando o papel mudou fica no `contacts.papel_mudou_at`.
  */
-export function completarTroca(pool: PoolDeIdentidade, cifrar: CifrarTelefone) {
+export function completarTroca(pool: PoolDeIdentidade, cifrar: CifrarTelefone, relogio: () => Date = () => new Date()) {
   return (tenantId: string, telefone: Telefone): Promise<void> =>
     naTroca(pool, tenantId, async (tx) => {
+      await tx.query(SQL_TRANCAR_A_ENTRADA, [tenantId]);
       const changeId = opcional((await linhas(tx, SQL_FEITA_POR_COMPLETAR, [tenantId, telefone.hmacs]))[0]?.["change_id"]);
       if (changeId === null) return;
-      await tx.query(SQL_COMPLETAR_TROCA, [tenantId, changeId, cifrar({ tenantId, onboardingId: changeId }, telefone)]);
+      await tx.query(SQL_COMPLETAR_TROCA, [tenantId, changeId, cifrar({ tenantId, onboardingId: changeId }, telefone), relogio()]);
     });
 }
 
@@ -322,9 +330,10 @@ export function trocasNaBase(pool: PoolDeIdentidade, cifrar: CifrarTelefone): Re
       }),
     anotarAntigo: (tenantId, changeId, antigoHmac) =>
       naTroca(pool, tenantId, async (tx) => (await linhas(tx, SQL_ANOTAR_ANTIGO, [tenantId, changeId, antigoHmac])).length === 1),
-    concluir: ({ tenantId, changeId, agora, exigirAnterior }) =>
+    concluir: ({ tenantId, changeId, relogio, exigirAnterior }) =>
       naTroca(pool, tenantId, async (tx) => {
-        const [feita] = await linhas(tx, SQL_CONCLUIR_TROCA, [tenantId, changeId, agora, exigirAnterior !== undefined]);
+        await tx.query(SQL_TRANCAR_A_ENTRADA, [tenantId]);
+        const [feita] = await linhas(tx, SQL_CONCLUIR_TROCA, [tenantId, changeId, relogio(), exigirAnterior !== undefined]);
         const contactId = opcional(feita?.["contact_id"]);
         if (contactId === null) return null;
         const [porta] = await linhas(tx, SQL_DEFINIR_DONO, [contactId, ORIGEM_DA_TROCA, feita?.["owner_channel_wa"] === true]);
