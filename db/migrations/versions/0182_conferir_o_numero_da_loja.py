@@ -14,7 +14,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0182"
-down_revision = "0178"
+down_revision = "0183"
 branch_labels = None
 depends_on = None
 # So alarga: uma coluna que a versao anterior nao le.
