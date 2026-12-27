@@ -15,9 +15,11 @@
     "@hono/node-server": "2.1.4",
     "@kamba/contracts": "workspace:*",
     "@kamba/core-ts": "workspace:*",
-    "hono": "4.13.13"
+    "hono": "4.13.13",
+    "pg": "8.23.1"
   },
   "devDependencies": {
-    "@kamba/meta-sim": "workspace:*"
+    "@kamba/meta-sim": "workspace:*",
+    "@types/pg": "8.23.1"
   }
 }

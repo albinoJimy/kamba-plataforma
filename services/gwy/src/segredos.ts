@@ -1,10 +1,10 @@
 /**
- * Os `id` dos dois segredos que o GWY lê. **Só isto, e é de propósito.**
+ * Os `id` dos segredos que o GWY lê. **Só isto, e é de propósito.**
  *
  * `ops/secrets-inventory.yaml`: o App Secret com `anel: true` e o
  * `verify_token` com `anel: false`. Os nomes são os do dicionário §3.9.
  *
- * ## Porque é que isto é um ficheiro só para duas linhas
+ * ## Porque é que isto é um ficheiro só para três linhas
  *
  * O *gate* 9 apanha, com razão, uma atribuição a um nome que **significa**
  * segredo com um valor de entropia suficiente: é a forma de um segredo
@@ -19,7 +19,7 @@
  * Declarar o `server.ts` permitia a classe `atribuicao` no ficheiro de arranque
  * do GWY, que é o último sítio do repositório onde isso convém: é lá que o
  * cofre se lê. Este ficheiro existe para que a área seja tão estreita quanto
- * possível — duas cadeias que são nomes, nenhuma lógica, nenhum valor — e para
+ * possível — três cadeias que são nomes, nenhuma lógica, nenhum valor — e para
  * que o `server.ts` continue inteiramente varrido.
  *
  * **Nada aqui é um segredo.** Se um dia for, o gate 9 deixa de o apanhar neste
@@ -31,3 +31,6 @@ export const REF_DO_APP_SECRET = "meta_app_secret";
 
 /** O `id` do `verify_token` do `GET` de verificação. Sem anel. */
 export const REF_DO_VERIFY_TOKEN = "meta_verify_token";
+
+/** O `id` da credencial de quem chama o `/internal/channels` (KAM-443, *proposta*). Sem anel. */
+export const REF_DA_CREDENCIAL_DOS_CANAIS = "gwy_canais_token";

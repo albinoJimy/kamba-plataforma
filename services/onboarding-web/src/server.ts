@@ -123,7 +123,7 @@ import { exigirComunicacaoLimpa } from "./comunicacao.ts";
 import type { OpcoesDoGuia } from "./guia.ts";
 import { ClienteDoLote, portasDoGuia } from "./guia_pelo_lote.ts";
 import { REF_DA_CREDENCIAL_DO_LOTE } from "./lote/interno.ts";
-import { LigadorPorHttp } from "./ligador.ts";
+import { LigadorPorHttp, REF_DA_CREDENCIAL_DOS_CANAIS } from "./ligador.ts";
 import { CanalPeloCom } from "./painel/canal.ts";
 import { ComercioPorHttp } from "./painel/comercio.ts";
 import type {
@@ -239,6 +239,9 @@ const VARIAVEIS_DO_GUIA = {
   origem: "ONBOARDING_ORIGEM",
   gwy: "ONBOARDING_GWY_INTERNO_URL",
 } as const;
+
+/** O guia monta-se? Só com as quatro. */
+const GUIA_MONTA = Object.values(VARIAVEIS_DO_GUIA).every((nome) => (process.env[nome] ?? "").trim() !== "");
 
 /**
  * A rota interna do processo de lote (KAM-239): a lista, os *gates* e a fila do
@@ -370,6 +373,8 @@ const secrets = await Secrets.arrancar({
     ...(CONVERSA_MONTA ? [SEGREDO_DO_AGR] : []),
     ...(NA_BASE ? CHAVES_DO_CASO : []),
     ...(GUIA_PELO_LOTE ? [REF_DA_CREDENCIAL_DO_LOTE] : []),
+    // A credencial da rota que liga o número (KAM-443): sem ela, o guia abria e nenhuma ligação passava.
+    ...(GUIA_MONTA ? [REF_DA_CREDENCIAL_DOS_CANAIS] : []),
     ...(STO_OBRIGATORIO ? SEGREDOS_DO_STO : []),
   ],
 });
@@ -523,7 +528,7 @@ function montarGuia(): OpcoesDoGuia | undefined {
   const valores = Object.fromEntries(
     Object.entries(VARIAVEIS_DO_GUIA).map(([chave, nome]) => [chave, (process.env[nome] ?? "").trim()]),
   ) as Record<keyof typeof VARIAVEIS_DO_GUIA, string>;
-  if (Object.values(valores).some((v) => v === "")) {
+  if (!GUIA_MONTA) {
     log.info({ outcome: "es_guia_desligado" });
     return undefined;
   }
@@ -552,7 +557,7 @@ function montarGuia(): OpcoesDoGuia | undefined {
     casos,
     repositorio: repositorioDoGuia,
     capacidade: lista,
-    ligador: new LigadorPorHttp(valores.gwy),
+    ligador: new LigadorPorHttp(valores.gwy, () => secrets.get(REF_DA_CREDENCIAL_DOS_CANAIS)), // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DOS_CANAIS do ligador.ts e a dona do nome; alcanca gwy_canais_token
     gates: portas.gates,
     revisao: portas.revisao,
     pagamento: { verificar: async () => "desconhecido" },

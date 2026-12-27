@@ -34,10 +34,13 @@ import {
 import { Logger } from "@kamba/core-ts/logger";
 
 import { createApp, criarAppDeMetricas } from "../src/app.ts";
-import { CAMINHO_DOS_CANAIS, type ComTransaccao } from "../src/canais.ts";
+import { CABECALHO_DOS_CANAIS, CAMINHO_DOS_CANAIS, type ComTransaccao, SemMetaError } from "../src/canais.ts";
 import { CAMINHO } from "../src/webhook.ts";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
+
+/** A credencial de ensaio da rota (KAM-443). */
+const CREDENCIAL = "ensaio-dos-canais";
 
 const CORPO = {
   tenant_id: TENANT,
@@ -75,7 +78,7 @@ function montar(
   comportamento: {
     readonly ligar?: () => Promise<{ tentativa: Tentativa; novo: boolean }>;
   } = {},
-): { comTransaccao: ComTransaccao; transaccoes: () => number; recusas: () => number } {
+): { credencial: string; comTransaccao: ComTransaccao; transaccoes: () => number; recusas: () => number } {
   let transaccoes = 0;
   let recusas = 0;
   const servico = {
@@ -88,6 +91,7 @@ function montar(
     },
   } as unknown as Onboarding;
   return {
+    credencial: CREDENCIAL,
     comTransaccao: async (corpo) => {
       transaccoes += 1;
       return corpo(servico);
@@ -97,10 +101,13 @@ function montar(
   };
 }
 
-function pedido(corpo: unknown): Request {
+function pedido(corpo: unknown, credencial: string | null = CREDENCIAL): Request {
   return new Request(`http://interno${CAMINHO_DOS_CANAIS}`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...(credencial === null ? {} : { [CABECALHO_DOS_CANAIS]: credencial }),
+    },
     body: typeof corpo === "string" ? corpo : JSON.stringify(corpo),
   });
 }
@@ -141,7 +148,41 @@ describe("a rota vive na app interna, e nao na publica", () => {
   });
 });
 
+describe("a credencial interna (KAM-443)", () => {
+  it("401 sem ela, com outra, e com um prefixo dela, sem ler o corpo nem abrir transaccao", async () => {
+    const corpos: string[] = [];
+    for (const credencial of [null, "", "outra", CREDENCIAL.slice(0, -1), `${CREDENCIAL}x`]) {
+      const d = montar();
+      // Um corpo que não é JSON: com o corpo lido primeiro, a resposta era 400.
+      const resposta = await criarAppDeMetricas(undefined, d).request(pedido("nao sou json", credencial));
+      assert.equal(resposta.status, 401, String(credencial));
+      assert.equal(d.transaccoes(), 0);
+      corpos.push(await resposta.text());
+    }
+    assert.equal(new Set(corpos).size, 1, "a ausente e a errada têm a mesma resposta");
+  });
+
+  it("uma credencial vazia do nosso lado recusa toda a gente", async () => {
+    const d = { ...montar(), credencial: "" };
+    assert.equal((await criarAppDeMetricas(undefined, d).request(pedido(CORPO, ""))).status, 401);
+    assert.equal((await criarAppDeMetricas(undefined, d).request(pedido(CORPO, null))).status, 401);
+  });
+
+  it("o /healthz e o /metrics continuam sem credencial", async () => {
+    const app = criarAppDeMetricas(undefined, montar());
+    assert.equal((await app.request("/healthz")).status, 200);
+    assert.equal((await app.request("/metrics")).status, 200);
+  });
+});
+
 describe("os codigos de resposta", () => {
+  it("503 quando o processo nao tem com que falar com a Meta (KAM-443)", async () => {
+    const d = montar({ ligar: async () => Promise.reject(new SemMetaError()) });
+    const resposta = await criarAppDeMetricas(new Logger("gwy"), d).request(pedido(CORPO));
+    assert.equal(resposta.status, 503);
+    assert.equal(d.recusas(), 0);
+  });
+
   it("201 quando o canal foi criado nesta chamada", async () => {
     const d = montar();
     const resposta = await criarAppDeMetricas(undefined, d).request(pedido(CORPO));
@@ -213,7 +254,8 @@ describe("os codigos de resposta", () => {
         throw new Error("duplicate key value violates unique constraint");
       },
     } as unknown as Onboarding;
-    const d: { comTransaccao: ComTransaccao } = {
+    const d: { credencial: string; comTransaccao: ComTransaccao } = {
+      credencial: CREDENCIAL,
       comTransaccao: async (corpo) => {
         transaccoes += 1;
         return corpo(servico);
@@ -321,7 +363,8 @@ describe("a leitura do corpo", () => {
         return { tentativa: TENTATIVA, novo: true };
       },
     } as unknown as Onboarding;
-    const d: { comTransaccao: ComTransaccao } = {
+    const d: { credencial: string; comTransaccao: ComTransaccao } = {
+      credencial: CREDENCIAL,
       comTransaccao: async (corpo) => corpo(servico),
     };
     await criarAppDeMetricas(undefined, d).request(

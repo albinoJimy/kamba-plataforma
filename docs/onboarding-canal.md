@@ -126,6 +126,10 @@ número ao *tenant* que quisesse. É a mesma razão que tirou o `/metrics` de l�
 revisão adversarial do KAM-013, com mais em jogo: ali lia-se a profundidade da
 fila, aqui escrevia-se no esquema. Fechar a rede é KAM-077.
 
+**E pede uma credencial** (KAM-443): qualquer contentor da rede `app` chega à porta
+interna. Quem chama apresenta a `gwy_canais_token` no cabeçalho `x-kamba-interno`, e
+sem ela a resposta é 401 antes de se ler o corpo.
+
 **E o `tenant_id` no corpo não contradiz o ADR-010**: este corpo não é texto de
 utilizador, é o resultado de um *popup* que a nossa página abriu (KAM-093) com o
 `tenant_id` que ela já tinha em contexto.
@@ -142,6 +146,28 @@ atribuiu. Três consequências:
   criou, e `kamba_app` não tem `DELETE` em tabela nenhuma desde a `0001`;
 * `kamba_app` fica com **`SELECT` e mais nada**: o painel da loja lê em que fase
   está o seu canal.
+
+### 2.8 Como corre no processo (KAM-443)
+
+Até ao KAM-443 o `server.ts` não montava a rota, e um pedido verdadeiro dava 404: só os
+testes a montavam. Agora monta-a `services/gwy/src/canais_internos.ts`, com o que o
+ambiente tiver, e o arranque regista um de quatro desfechos:
+
+| Desfecho | Quando | A rota |
+|---|---|---|
+| `canais_internos_montados` | há base, credencial e configuração da Meta | serve |
+| `canais_internos_sem_meta` | falta o `KAMBA_META_APP_ID`, a `doppler_meta_tokens_escrita` ou uma `kek_token_cliente` que cifre | uma ligação nova dá **503**, antes de o `code` sair |
+| `canais_internos_desligados` | nem base nem credencial | 404 |
+| `canais_internos_mal_configurados` | só uma das duas, ou a URL não serve | 404 |
+
+Nenhum deles pára o processo: o mesmo GWY recebe o *webhook* de todas as lojas. O preço
+é que esse processo passa a ter uma ligação `kamba_batch` e a KEK dos *tokens* no
+ambiente. Separar a rota num processo próprio é a alternativa, e está por decidir.
+
+Se o `COMMIT` falhar depois de o *token* ser cunhado, fica um segredo no projecto dos
+*tokens* sem linha que o nomeie. Não há quem o recolha.
+
+Em `prod` a rota está desligada: nenhuma destas variáveis lá está.
 
 ## 3. A compensação, e os três sítios onde se leem os «0 recursos órfãos»
 
@@ -270,5 +296,6 @@ make ci-4                                   # unidade e cobertura
 python db/gate_bd.py --suite tests          # esquema, inventário, privilégios
 python db/gate_bd.py --suite tests_isolamento   # gate 6: X-03/X-04 e catálogo
 python db/gate_bd.py --suite tests_outbound     # as três baterias do módulo
+python db/gate_bd.py --suite tests_integracao   # o server.ts verdadeiro, com a rota (KAM-443)
 python db/mutacoes.py --aplicaveis          # as mutações ainda encontram o alvo
 ```

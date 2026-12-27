@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.269"
+versao_dicionario: "1.270"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -33728,6 +33728,60 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.146"
+    conceito: "Ligação da rota à base"
+    canonico: "KAMBA_GWY_CANAIS_DB_URL"
+    literais:
+      - "KAMBA_GWY_CANAIS_DB_URL"
+    nomes:
+      - "KAMBA_GWY_CANAIS_DB_URL"
+    nomes_nota:
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.146"
+    conceito: "Credencial da rota"
+    canonico: "gwy_canais_token, no cabeçalho x-kamba-interno"
+    literais:
+      - "gwy_canais_token"
+      - "x-kamba-interno"
+    nomes:
+      - "gwy_canais_token"
+      - "x"
+      - "kamba"
+      - "interno"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.146"
+    conceito: "O que o arranque diz"
+    canonico: "canais_internos_montados, canais_internos_sem_meta, canais_internos_desligados, canais_internos_mal_configurados"
+    literais:
+      - "canais_internos_montados"
+      - "canais_internos_sem_meta"
+      - "canais_internos_desligados"
+      - "canais_internos_mal_configurados"
+    nomes:
+      - "canais_internos_montados"
+      - "canais_internos_sem_meta"
+      - "canais_internos_desligados"
+      - "canais_internos_mal_configurados"
+    nomes_nota:
+      - "error_code"
+    variantes_literais: []
+  - seccao: "3.146"
+    conceito: "O GWY não tem com que falar com a Meta"
+    canonico: "registo canal_sem_meta, resposta 503"
+    literais:
+      - "canal_sem_meta"
+    nomes:
+      - "canal_sem_meta"
+    nomes_nota:
+      - "KAMBA_META_APP_ID"
+      - "doppler_meta_tokens_escrita"
+      - "kek_token_cliente"
+      - "code"
     variantes_literais: []
 
 tabelas:

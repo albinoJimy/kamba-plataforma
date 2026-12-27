@@ -40,12 +40,14 @@
  *
  * ## Os códigos de resposta, e o que cada um diz a quem chama
  *
+ *     401  falta a credencial interna, ou não é a nossa (KAM-443)
  *     201  o canal foi criado nesta chamada
  *     200  a tentativa já existia; devolve-se a que está lá (critério 2)
  *     400  o `session_info` não é de v4 (critério 1), ou o corpo não tem a forma
  *     409  o `phone_number_id` é de outro tenant (critério 4)
  *     429  o tecto de dez clientes por sete dias está gasto (critério 8)
  *     502  a Meta recusou ou não respondeu
+ *     503  este processo não tem com que falar com a Meta (KAM-443)
  *
  * O **200 e não 201** na repetição não é cosmética: é a diferença que diz a quem
  * chamou se a chamada dele fez alguma coisa, e é a forma de o critério 2 se
@@ -53,7 +55,17 @@
  *
  * O **429 e não 403** no tecto: é um limite de ritmo, e a lista de espera que o
  * resolve é KAM-095. Um 403 dizia «nunca», e a resposta certa é «ainda não».
+ *
+ * ## A credencial (KAM-443)
+ *
+ * A porta interna é a primeira barreira e não chega: qualquer contentor da rede
+ * `app` lhe chega, e o corpo escolhe o tenant. Quem chama apresenta a
+ * `gwy_canais_token` no cabeçalho `x-kamba-interno`, o da API interna do COM e do
+ * lote. Confere-se **antes de ler o corpo**, em tempo constante, e a ausente e a
+ * errada têm a mesma resposta.
  */
+
+import { timingSafeEqual } from "node:crypto";
 
 import type { Hono } from "hono";
 import {
@@ -68,6 +80,30 @@ import type { Logger } from "@kamba/core-ts/logger";
 
 /** O caminho, numa constante: é o que o critério 1 nomeia. */
 export const CAMINHO_DOS_CANAIS = "/internal/channels";
+
+/** O cabeçalho da credencial. O nome é o da API interna do COM e o do lote. */
+export const CABECALHO_DOS_CANAIS = "x-kamba-interno";
+
+/**
+ * Este processo serve a rota e não tem com que falar com a Meta: falta o `app_id`, o
+ * *token* de escrita do projecto dos *tokens* ou a KEK. Levanta-se **antes** de o
+ * `code` sair, que só serve uma vez.
+ */
+export class SemMetaError extends Error {
+  override readonly name = "SemMetaError";
+
+  constructor() {
+    super("o GWY nao tem a configuracao da Meta para trocar o code");
+  }
+}
+
+/** A credencial apresentada é a nossa? Em tempo constante; o comprimento sai cedo, e só ele. */
+function credencialValida(apresentada: string | undefined, nossa: string): boolean {
+  if (apresentada === undefined || apresentada === "" || nossa === "") return false;
+  const a = Buffer.from(apresentada, "utf8");
+  const b = Buffer.from(nossa, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * Como esta rota obtém uma transacção.
@@ -88,6 +124,8 @@ export type ComTransaccao = <T>(corpo: (servico: Onboarding) => Promise<T>) => P
 export interface DependenciasDosCanais {
   /** Abre uma transacção e dá o serviço ligado a ela. */
   readonly comTransaccao: ComTransaccao;
+  /** A `gwy_canais_token`, já lida do cofre. Vazia, a rota recusa toda a gente. */
+  readonly credencial: string;
 }
 
 /** Os cinco campos do critério 1, já validados. */
@@ -146,6 +184,11 @@ export function montarCanais(
   log?: Logger,
 ): void {
   app.post(CAMINHO_DOS_CANAIS, async (c) => {
+    if (!credencialValida(c.req.header(CABECALHO_DOS_CANAIS), dependencias.credencial)) {
+      log?.warn({ outcome: "canal_sem_credencial" });
+      return c.json({ error: "credencial" }, 401);
+    }
+
     let entrada: ResultadoDoEs;
     try {
       entrada = lerCorpo(await c.req.json());
@@ -204,6 +247,10 @@ export function montarCanais(
       if (erro instanceof EsNaoEV4Error) {
         log?.warn({ outcome: "canal_es_nao_e_v4", tenant_id: entrada.tenant_id });
         return c.json({ error: erro.motivo }, 400);
+      }
+      if (erro instanceof SemMetaError) {
+        log?.warn({ outcome: "canal_sem_meta", tenant_id: entrada.tenant_id });
+        return c.json({ error: "sem configuracao da meta" }, 503);
       }
       // O que sobra é a Meta ou a base. **A classe sai pelo `error_code` e a
       // mensagem não sai**: um erro da Graph pode repetir o parâmetro que

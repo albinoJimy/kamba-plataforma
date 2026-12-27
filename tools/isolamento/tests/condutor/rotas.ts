@@ -1078,14 +1078,16 @@ async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
       log: undefined,
       canais: Record<string, unknown>,
     ) => AppHono;
-    const interna = criarAppDeMetricas(undefined, { comTransaccao });
+    // Com a credencial interna (KAM-443): sem ela a rota recusava a porta e nao se media o isolamento.
+    const credencial = "condutor-do-x01";
+    const interna = criarAppDeMetricas(undefined, { comTransaccao, credencial });
 
     for (const ataque of ataques) {
       relatorio.rotas.push(
         await medir(ITEM_DOS_CANAIS, "POST", CAMINHO_DOS_CANAIS, interna, {
           method: "POST",
           body: JSON.stringify(ataque),
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", "x-kamba-interno": credencial },
         }),
       );
     }

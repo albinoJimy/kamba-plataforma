@@ -298,7 +298,9 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-483: de 25 para 27.** O `onboarding-web` e o `onboarding-lote` declaram
         # `smsapi.sudomakes.com`, o fornecedor de SMS (contratado pelo fundador a 2026-12-25):
         # um FQDN novo, `so_em` *staging*, que o proxy de producao nao abre.
-        self.assertEqual(resumo["destinos"], 27)
+        # **KAM-443: de 27 para 28.** O `gwy` declara `api.doppler.com` (escreve o *token* de
+        # cada numero novo no projecto `kamba-meta-tokens`): um destino que o proxy ja abria.
+        self.assertEqual(resumo["destinos"], 28)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12

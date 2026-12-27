@@ -42,8 +42,9 @@ import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets, isAmbiente } from "@kamba/core-ts/secrets";
 
 import { createApp, criarAppDeMetricas } from "./app.ts";
+import { montarCanaisInternos } from "./canais_internos.ts";
 import { DEFAULT_PORT, SERVICE } from "./meta.ts";
-// Os dois `id` vivem num ficheiro proprio, e a razao esta lá: o *gate* 9
+// Os `id` vivem num ficheiro proprio, e a razao esta lá: o *gate* 9
 // apanha, com razao, uma atribuicao com a forma de um segredo embutido, e a
 // area permitida tem de ser tao estreita quanto possivel — este ficheiro
 // continua inteiramente varrido.
@@ -109,9 +110,10 @@ async function principal(): Promise<void> {
   // Em `prod`, um cofre inacessível **aborta o arranque**: um GWY a responder
   // 401 a tudo é uma avaria silenciosa, e a Meta re-entrega sete dias — o que
   // transforma um arranque recusado num atraso recuperável (`secrets/arranque.ts`).
+  const provider = new EnvSecretProvider({ ambiente: ambiente() });
   const secrets = await Secrets.arrancar({
     servico: SERVICE,
-    provider: new EnvSecretProvider({ ambiente: ambiente() }),
+    provider,
     obrigatorios: [REF_DO_APP_SECRET, REF_DO_VERIFY_TOKEN],
     // O aviso do cofre não leva o nome do segredo para a linha de registo: a
     // *allowlist* não tem campo para ele, e o `outcome` diz o que aconteceu.
@@ -130,9 +132,13 @@ async function principal(): Promise<void> {
     process.on(sinal, () => paragem.abort());
   }
 
-  // O servidor interno: `/healthz` e `/metrics`, na sua porta e em localhost.
+  // O `POST /internal/channels` (KAM-443). Sem configuração não há rota, e o arranque
+  // di-lo; nunca derruba o *webhook* das lojas que já vendem. Ver `canais_internos.ts`.
+  const internos = await montarCanaisInternos({ env: process.env, provider, appSecret: anel[0] ?? "", log });
+
+  // O servidor interno: `/healthz`, `/metrics` e os canais, na sua porta.
   const metricas = serve({
-    fetch: criarAppDeMetricas(log).fetch,
+    fetch: criarAppDeMetricas(log, internos.canais).fetch,
     hostname: process.env.HOST?.trim() || "127.0.0.1",
     port: portaDasMetricas(),
   });
@@ -215,6 +221,7 @@ async function principal(): Promise<void> {
   servidor.close();
   metricas.close();
   await filas.fechar();
+  await internos.fechar();
 }
 
 if (import.meta.main) {

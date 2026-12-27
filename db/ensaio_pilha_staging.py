@@ -64,7 +64,9 @@ BUCKET = "kamba-ensaio"
 ESPERA_DO_CRITERIO = 300
 VOLTAS_DO_CRITERIO = 2
 #: As cadeias de ligacao, e o papel de cada uma. As outras sao do `kamba_app`.
-DO_BATCH = ("KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL", "KAMBA_LOTE_DB_URL")
+DO_BATCH = (
+    "KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL", "KAMBA_LOTE_DB_URL", "KAMBA_GWY_CANAIS_DB_URL",
+)
 #: As do servico de pagamentos (KAM-288): o papel proprio e o estreito dos *callbacks*,
 #: como o `tools/k3s_staging/valores.py`.
 DO_PAY = {

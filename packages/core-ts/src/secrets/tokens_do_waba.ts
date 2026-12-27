@@ -25,7 +25,7 @@
 
 import { DopplerSecretProvider, transportePorFetch, type Transporte } from "./doppler.ts";
 import { cunharRef, type SecretWriter } from "./escrita.ts";
-import type { DopplerGravador } from "./gravacao.ts";
+import { DopplerGravador, transporteDeEscritaPorFetch, type TransporteDeEscrita } from "./gravacao.ts";
 import {
   CONFIGURACAO_DO_DOPPLER,
   SecretAusenteError,
@@ -167,4 +167,49 @@ export async function cofreDosTokensDoWaba(o: {
     transporte: o.transporte ?? transportePorFetch,
   });
   return { cofre: new CofrePorFamilia({ base: o.base, projecto: leitor, familias: FAMILIAS_DOS_TOKENS_DO_WABA }), semProjecto: null };
+}
+
+/**
+ * O cofre de quem **grava** o *token* de cada WABA: o GWY, na rota do Embedded Signup
+ * (KAM-443). As duas famílias lêem-se e escrevem-se no projecto; o resto, com a KEK,
+ * lê-se do `base`.
+ *
+ * Um só *service token*: o de escrita também lê, e a leitura de volta é a que a
+ * compensação e a religação fazem.
+ */
+export function cofreDeEscritaDosTokensDoWaba(o: {
+  readonly base: SecretProvider;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly tokenDeEscrita: string;
+  readonly transporte?: Transporte;
+  readonly transporteDeEscrita?: TransporteDeEscrita;
+}): SecretProvider & SecretWriter {
+  const comum = {
+    ambiente: o.base.ambiente,
+    projecto: o.env[VARIAVEL_DO_PROJECTO_DO_WABA]?.trim() || PROJECTO_DO_WABA_POR_OMISSAO,
+    config: CONFIGURACAO_DO_DOPPLER[o.base.ambiente],
+    tokenServico: o.tokenDeEscrita,
+  };
+  const leitura = new CofrePorFamilia({
+    base: o.base,
+    projecto: new DopplerSecretProvider({ ...comum, transporte: o.transporte ?? transportePorFetch }),
+    familias: FAMILIAS_DOS_TOKENS_DO_WABA,
+  });
+  const escrita = new EscritorPeloGravador(
+    new DopplerGravador({
+      ...comum,
+      transporte: o.transporteDeEscrita ?? transporteDeEscritaPorFetch,
+      familias: FAMILIAS_DOS_TOKENS_DO_WABA,
+    }),
+  );
+  return {
+    nome: leitura.nome,
+    ambiente: leitura.ambiente,
+    health: () => leitura.health(),
+    get: (ref) => leitura.get(ref),
+    getRing: (ref) => leitura.getRing(ref),
+    versions: (ref) => leitura.versions(ref),
+    cunhar: (familia, valor) => escrita.cunhar(familia, valor),
+    revogar: (ref) => escrita.revogar(ref),
+  };
 }

@@ -377,6 +377,9 @@ verifica-o em `gwy=3000` e o `healthcheck` do compose chama-o em `:3000`. É a
 sonda de vivacidade do serviço, não observabilidade — não diz nada sobre o
 estado da fila.
 
+A porta interna serve também o `POST /internal/channels`, com credencial
+(KAM-443): [`onboarding-canal.md`](onboarding-canal.md) §2.8.
+
 ### 8.3 O *worker* tem métricas próprias
 
 Serviu as cinco do GWY, e não incrementa nenhuma: saíam `gwy_sig_fail 0` e
@@ -433,3 +436,4 @@ Duas fontes a concordar é uma cópia; três é um contrato.
 | Versão | Data | Descrição | Autor |
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Emissão inicial com o KAM-013: o webhook, o anel de segredos, a deduplicação em dois níveis, o encaminhamento por `kind`, a quarentena e a revisão `0008`. | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | §8.2: a porta interna serve o `POST /internal/channels` no processo que corre, com credencial (KAM-443). | Equipa KAMBÁ (redigido por agente) |

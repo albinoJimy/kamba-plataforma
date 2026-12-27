@@ -654,6 +654,25 @@ diferencas:
       KAM-239: a rota interna do guia, entre o painel e o lote. **Falta em `staging`**, e não em
       produção: a peça nunca correu no ambiente onde se mede.
     credor: KAM-428
+  - eixo: variavel
+    nomes:
+      - "gwy:NODE_USE_ENV_PROXY"
+      - "gwy:KAMBA_GWY_CANAIS_DB_URL"
+      - "gwy:KAMBA_SECRET_GWY_CANAIS_TOKEN"
+      - "gwy:KAMBA_SECRET_KEK_TOKEN_CLIENTE"
+      - "gwy:KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR"
+      - "gwy:KAMBA_META_APP_ID"
+      - "gwy:KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA"
+      - "gwy:KAMBA_META_TOKENS_PROJECTO"
+      - "onboarding-web:ONBOARDING_GWY_INTERNO_URL"
+      - "onboarding-web:KAMBA_SECRET_GWY_CANAIS_TOKEN"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-443: a rota interna que liga o número de uma loja. Em produção o GWY arranca sem ela e di-lo no
+      registo (`canais_internos_desligados`): ligá-la é decisão do fundador, e só serve com a app da Meta
+      aprovada.
+    credor: KAM-102
   - eixo: job
     nomes:
       - "retencao-e-purga"

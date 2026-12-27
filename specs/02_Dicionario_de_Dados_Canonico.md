@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.269 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.270 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6717,6 +6717,17 @@ decisão do fundador de 2026-12-26.
 | O dono sabe o resultado | evento `catalog.name_reviewed` | — | *proposta*. Agregado `sku`, classe P0, com `sku` e `decisao` ∈ {`permitida`, `bloqueada`}. Emite-o o lote na transacção que grava a decisão humana; lê-o o AGR |
 | Quantos estão parados | `review_nomes_parados` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. Parado: sem caso há uma hora (menos numa loja com nomes na triagem, que espera por eles), com 80 % do prazo gasto, na triagem há três dias, ou decidido e por aplicar há uma hora |
 
+### 3.146 A rota que liga o número, no processo que corre (KAM-443)
+
+*Emenda 1.270, **proposta**.* Sem DDL.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Ligação da rota à base | `KAMBA_GWY_CANAIS_DB_URL` | — | *proposta*. Do `kamba_batch`, que cada transacção confere. No máximo duas ligações por réplica |
+| Credencial da rota | `gwy_canais_token`, no cabeçalho `x-kamba-interno` | — | *proposta*. Quem chama o `POST /internal/channels` apresenta-a; hoje só o `onboarding-web`. Sem ela, ou com outra, 401 antes de se ler o corpo |
+| O que o arranque diz | `canais_internos_montados`, `canais_internos_sem_meta`, `canais_internos_desligados`, `canais_internos_mal_configurados` | — | *proposta*. Desfechos de registo, com o que falta em `error_code`. Só os dois primeiros servem a rota; os outros dão 404 e não param o *webhook* |
+| O GWY não tem com que falar com a Meta | registo `canal_sem_meta`, resposta 503 | — | *proposta*. Falta o `KAMBA_META_APP_ID`, a `doppler_meta_tokens_escrita` ou a `kek_token_cliente`. O `code` do dono não chega a sair |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7006,3 +7017,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.267 | Dezembro 2026 | **Emenda (*proposta*), KAM-500: o nome que ninguém conseguiu ler.** §3.140 nova: o motivo `por_ler`, e a linha com `classificador_indisponivel` deixa de ser uma decisão. DDL na revisão `0147`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
 | 1.268 | Dezembro 2026 | **Emenda (*proposta*), KAM-503: o nome de um produto que espera por uma pessoa.** §3.141 nova: a vista `platform.v_nomes_por_rever`, a função `platform.revisao_nome_decidir`, o evento `catalog.name_reviewed` e o *gauge* `review_nomes_parados`. §3.133: a `breakglass_ler` ganha `nomes`. DDL na revisão `0151`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
 | 1.269 | Dezembro 2026 | **Emenda (*proposta*), KAM-505: a pergunta da morada em texto.** §3.111: a resposta com `pede_localizacao` são duas mensagens, a pergunta e o botão da localização, com a chave do turno mais `:localizacao`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.270 | Dezembro 2026 | **Emenda (*proposta*), KAM-443: a rota que liga o número, no processo que corre.** §3.146 nova: a `KAMBA_GWY_CANAIS_DB_URL`, a credencial `gwy_canais_token` e os quatro desfechos do arranque do GWY. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

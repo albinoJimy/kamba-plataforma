@@ -53,7 +53,9 @@ PASTA = "/run/kamba/valores"
 COMO_DO_NO = {"entrada", "pais", "commit"}
 
 #: As cadeias de ligacao do `kamba_batch` (as outras sao do papel que o nome diz, ou do `kamba_app`).
-DO_BATCH = ("KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL", "KAMBA_LOTE_DB_URL")
+DO_BATCH = (
+    "KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL", "KAMBA_LOTE_DB_URL", "KAMBA_GWY_CANAIS_DB_URL",
+)
 #: As do servico de pagamentos (KAM-288): o papel proprio dele (revisao `0097`) e o estreito
 #: dos *callbacks* (`0029`). Ate aqui as duas caiam no `kamba_app`, e o *callback* em `staging`
 #: nao corria com o papel estreito.

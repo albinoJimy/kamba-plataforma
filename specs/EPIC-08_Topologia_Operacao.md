@@ -5109,6 +5109,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `pay` | `KAMBA_PAY_CONFORMIDADE` | Idem: vazia, nenhum adaptador activa | — |
 | `pay` | `KAMBA_NUMERARIO` | Interruptor do KAM-401, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `pay` | `KAMBA_PAGAMENTOS_INCOMPLETOS` | Interruptor do KAM-403, que `prod` não liga; o mesmo do `agr`, e só com a `KAMBA_NUMERARIO` | — |
+| `onboarding-web` | `KAMBA_SECRET_GWY_CANAIS_TOKEN` | Só se exige com o guia do Embedded Signup montado, e `prod` não o monta (KAM-443) | KAM-102 |
 | `idx` | `KAMBA_IDX_REINDEX_INTERVALO_S` | Tem omissão no código (60 s) | — |
 | `idx` | `KAMBA_IDX_REINDEX_LOTE` | Tem omissão no código | — |
 | `idx` | `KAMBA_FILTROS_DA_PESQUISA` | Interruptor do KAM-386, que `prod` não liga; o mesmo do `agr`, por qualquer ordem | — |

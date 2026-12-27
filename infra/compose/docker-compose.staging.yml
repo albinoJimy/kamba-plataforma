@@ -229,6 +229,19 @@ services:
       KAMBA_SECRET_META_APP_SECRET: ${KAMBA_SECRET_META_APP_SECRET:?o cofre entrega o App Secret da app da Meta de staging}
       KAMBA_SECRET_META_APP_SECRET_ANTERIOR: ${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}
       KAMBA_SECRET_META_VERIFY_TOKEN: ${KAMBA_SECRET_META_VERIFY_TOKEN:?o cofre entrega o verify_token do webhook}
+      # KAM-443: a rota interna que liga o numero de uma loja (`/internal/channels`, so
+      # na 3010). Corre como `kamba_batch`, e so com a credencial de quem a chama. O
+      # `app_id` e o token de escrita do projecto `kamba-meta-tokens` vao vazios ate haver
+      # app aprovada: sem eles a rota responde, e uma ligacao nova da 503 antes de o
+      # `code` sair. O `fetch` so usa o `*saida` com a primeira variavel (KAM-227).
+      NODE_USE_ENV_PROXY: "1"
+      KAMBA_GWY_CANAIS_DB_URL: ${KAMBA_GWY_CANAIS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_batch}
+      KAMBA_SECRET_GWY_CANAIS_TOKEN: ${KAMBA_SECRET_GWY_CANAIS_TOKEN:?o cofre entrega a credencial da rota interna dos canais}
+      KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
+      KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      KAMBA_META_APP_ID: ${KAMBA_META_APP_ID:-}
+      KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA:-}
+      KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
     deploy:
       replicas: 2
     networks:
@@ -1327,6 +1340,10 @@ services:
       # monta com o COM interno, com a mesma credencial que o COM verifica.
       ONBOARDING_PROXIES_DE_CONFIANCA: "1"
       ONBOARDING_COM_INTERNO_URL: http://com:3002
+      # KAM-443: a rota do GWY que liga o numero, e a credencial dela. O guia do Embedded
+      # Signup continua desligado: faltam-lhe o `app_id`, o `config_id` e a origem.
+      ONBOARDING_GWY_INTERNO_URL: http://gwy:3010
+      KAMBA_SECRET_GWY_CANAIS_TOKEN: ${KAMBA_SECRET_GWY_CANAIS_TOKEN:?o cofre entrega a credencial da rota interna dos canais}
       # KAM-425: a pagina das definicoes; a mesma flag do `com` e da entrada.
       KAMBA_DEFINICOES_DA_LOJA: ligada
       # KAM-390: o campo do stock e a pagina da importacao; a mesma flag do `com`.

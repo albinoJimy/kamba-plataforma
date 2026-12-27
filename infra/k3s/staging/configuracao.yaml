@@ -48,6 +48,8 @@ terceiros:
   - KAMBA_SECRET_PROXYPAY_API_KEY
   - KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA
   - KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA
+  # KAM-443: com ele e com o `KAMBA_META_APP_ID`, o GWY grava o token de um WABA novo no projecto `kamba-meta-tokens`.
+  - KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA
   - KAMBA_SECRET_CHATWOOT_BOT_TOKEN__00000000_0000_4000_8000_000000276001
   - KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001
   # KAM-333: o Chatwoot gera-o e ignora o que se lhe mande; escreve-o o `atendimento`, lido da API da conta.
