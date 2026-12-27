@@ -149,6 +149,15 @@ class TestReligacaoDoCanal(ComBase):
         """KAM-543: a loja ainda nao abriu, e o canal volta a `pendente`, que e a activacao que o liga."""
         self.como_admin()
         self.cursor.execute("UPDATE platform.tenants SET estado = 'onboarding' WHERE id = %s", (self.a,))
+        tentativa = self.tentativa("falhado", canal=self.canal_a)
+        # KAM-540: o numero errado que uma pessoa soltou tambem esta desligado, e nao volta.
+        self.cursor.execute(
+            "UPDATE platform.channel_onboarding SET motivo = 'numero_divergente' WHERE id = %s", (tentativa,))
+        self.como_batch()
+        self.assertEqual(self.linhas(SQL_CANAL_A_RELIGAR, self.a, self.pnid_a), [])
+        self.como_admin()
+        self.cursor.execute(
+            "UPDATE platform.channel_onboarding SET motivo = 'sincronizacao_vencida' WHERE id = %s", (tentativa,))
         self.como_batch()
         self.assertEqual([c["id"] for c in self.linhas(SQL_CANAL_A_RELIGAR, self.a, self.pnid_a)], [self.canal_a])
         religar = (SQL_RELIGAR_CANAL, self.waba_a, "coexistencia", "ref-opaca-de-teste/r", self.canal_a, self.a)
