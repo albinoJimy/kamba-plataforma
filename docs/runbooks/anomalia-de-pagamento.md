@@ -74,7 +74,7 @@ Correr uma volta à mão não estraga nada: `kubectl -n kamba-staging create job
 ```bash
 kubectl -n kamba-staging create job --from=cronjob/verificacao-dos-pagamentos contar-pagamentos --dry-run=client -o json |
   kubectl patch --local -f - --type=json -o json \
-    -p '[{"op":"add","path":"/spec/template/spec/containers/0/command/-","value":"--contar"}]' |
+    -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--contar"}]' |
   kubectl create -f -
 ```
 

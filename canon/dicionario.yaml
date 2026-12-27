@@ -34940,6 +34940,13 @@ entradas:
       - "cadeia_partida"
       - "projeccao_divergente"
       - "elo_desaparecido"
+      - "pagamento_divergente_repetido"
+      - "hmac_invalido_em_massa"
+      - "pagamento_orfao"
+      - "pagamento_duplicado"
+      - "auto_compra"
+      - "desvio_de_confirmacoes_manuais"
+      - "cod_sem_pagamento_repetido"
       - "chave"
       - "passou_at"
     variantes_literais: []
