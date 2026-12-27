@@ -13447,6 +13447,11 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
             RAIZ / "services" / servico / "package.json",
             destino / "services" / servico / "package.json",
         )
+    # KAM-515: e o `tests_bd` do GWY, que o `tests_integracao/test_gwy_canais.py` lanca. Sem ele o
+    # `node --test` nao encontra o ficheiro e a linha de base da `tests_integracao` cai.
+    shutil.copytree(
+        RAIZ / "services" / "gwy" / "tests_bd", destino / "services" / "gwy" / "tests_bd", ignore=ignorar
+    )
     # KAM-312: e o `tests/apoio` do `onboarding-web`, que o
     # `tests_lote/test_rota_interna_rede.py` corre num contentor
     # (`node tests/apoio/servir_rota_interna.ts`). Sem ele o servidor de ensaio
@@ -14351,18 +14356,18 @@ def aplicaveis() -> int:
 #: 2026-12-26 (execucao 51922623902); a segunda coluna e uma estimativa por minimos quadrados. So
 #: decidem **onde** corre cada mutacao, nunca se corre: um numero velho desequilibra, e mais nada.
 CUSTOS: dict[str, tuple[int, int]] = {
-    "tests_entrada": (1050, 450),
-    "tests_eventos_consumo": (180, 275),
-    "tests_integracao": (25, 235),
-    "tests_pagamentos": (110, 220),
-    "tests": (300, 190),
-    "tests_agr": (100, 85),
+    "tests_entrada": (1140, 510),
+    "tests": (415, 170),
+    "tests_pagamentos": (195, 115),
+    "tests_eventos_consumo": (180, 125),
+    "tests_agr": (160, 90),
+    AGR_UNIT: (145, 65),
+    "tests_eventos": (135, 125),
+    "tests_identidade": (60, 60),
+    "tests_encomendas": (55, 45),
     "tests_lote": (45, 75),
-    AGR_UNIT: (130, 40),
-    "tests_outbound": (35, 20),
-    "tests_eventos": (120, 20),
-    "tests_identidade": (60, 20),
-    "tests_encomendas": (55, 20),
+    "tests_outbound": (35, 35),
+    "tests_integracao": (25, 235),
 }
 CUSTO_DAS_OUTRAS = (20, 10)
 #: Quantas mutacoes correm ao mesmo tempo num *runner* da noite (`KAMBA_MUTACOES_PARALELO`).
