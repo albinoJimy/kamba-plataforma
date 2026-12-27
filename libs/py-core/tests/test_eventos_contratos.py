@@ -48,8 +48,9 @@ PROIBIDOS = ("telefone", "msisdn", "bsuid", "nome", "morada", "texto", "email")
 #: `order.preparation_changed` e a `v3` de `order.exception` (KAM-406), 105 com o `conversation.notice_held`
 #: (KAM-475), 107 com o `payment.not_completed` (KAM-403), 108 com a `v4` de
 #: `order.exception` (KAM-399), 110 com o `order.delivery_changed` (KAM-408), 112 com o
-#: `catalog.name_reviewed` (KAM-503), e 114 com o `conversation.order_uncertain` (KAM-440).
-ESPERADOS_CONTRATOS = 114
+#: `catalog.name_reviewed` (KAM-503), 114 com o `conversation.order_uncertain` (KAM-440), e 116
+#: com a `v5` de `order.exception` e a `v3` de `order.refund_requested` (KAM-411).
+ESPERADOS_CONTRATOS = 116
 
 
 def versoes_de(tipo: str) -> list[int]:

@@ -142,7 +142,7 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
         "loja. {ponto} Falta devolver {valor}.{devolvido} Reponha a quantidade dos artigos na página "
         "dos produtos, e veja o pedido no painel da loja."
     ),
-    "ja_devolvido": " Já devolveu {valor} deste pedido: desconte-os.",
+    "ja_devolvido": " Já devolveu, ou tem por devolver, {valor} deste pedido: desconte-os.",
     "por_comecar": "Ainda não estava em preparação.",
     "a_preparar": "Estava em preparação: não continue, e arrume os artigos.",
     "ja_pronta": "Já estava pronto: arrume os artigos.",
@@ -218,12 +218,21 @@ SQL_CONFIRMADAS_PELO_DONO: Final = """
    WHERE c.tenant_id = %s AND c.order_id = ANY(%s::uuid[]) AND k.papel = 'dono'
 """
 
-#: KAM-399. Em que ponto estava a preparacao de cada uma, e o ultimo pedido de cancelamento dela.
+#: KAM-399. Em que ponto estava a preparacao de cada uma, e o ultimo pedido de cancelamento dela. O que se
+#: desconta sao os artigos que faltaram e ja se devolveram (KAM-406), e as partes que a loja disse que
+#: devolvia ao corrigi-la (KAM-411), menos as que foram engano: o caso das outras segue na mesma.
 SQL_CANCELAMENTOS: Final = """
   SELECT o.id::text, p.estado, r.id IS NOT NULL, r.decisao, r.decidido_por,
          (SELECT coalesce(sum(m.valor_minor), 0) FROM platform.order_missing_items m
            WHERE m.tenant_id = o.tenant_id AND m.order_id = o.id AND m.resolucao = 'seguir_sem_ele'
              AND m.devolvida_at IS NOT NULL)
+         + (SELECT coalesce(sum(x.valor_minor), 0) FROM platform.order_corrections x
+             WHERE x.tenant_id = o.tenant_id AND x.order_id = o.id AND x.tipo = 'reembolso_parcial'
+               AND NOT EXISTS (
+                     SELECT 1 FROM platform.refund_cases f
+                       JOIN platform.refund_decisions d ON d.tenant_id = f.tenant_id AND d.refund_case_id = f.id
+                      WHERE f.tenant_id = x.tenant_id AND f.pedido_evento_id = x.pedido_evento_id
+                        AND d.desfecho = 'engano'))
     FROM platform.orders_mirror o
     LEFT JOIN platform.order_preparations p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
     LEFT JOIN LATERAL (SELECT c.id, c.decisao, c.decidido_por FROM platform.order_cancel_requests c

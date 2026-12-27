@@ -362,6 +362,16 @@ export interface PayloadOrderExceptionV4 {
   readonly cancelamento_id?: string;
 }
 
+/** Payload de `order.exception` v5. */
+export interface PayloadOrderExceptionV5 {
+  readonly order_id: string;
+  readonly excepcao: "pagamento_tardio_sem_stock" | "pagamento_duplicado" | "valor_divergente" | "pagamento_apos_cancelamento" | "artigo_em_falta" | "cancelamento_pedido" | "cancelamento_pela_regra" | "cancelamento_aceite" | "cancelamento_recusado" | "correccao_proposta" | "prazo_prolongado";
+  readonly evento_pagamento_id?: string;
+  readonly falta_id?: string;
+  readonly cancelamento_id?: string;
+  readonly correccao_id?: string;
+}
+
 /** Payload de `order.expired` v1. */
 export interface PayloadOrderExpired {
   readonly order_id: string;
@@ -428,6 +438,14 @@ export interface PayloadOrderRefundRequested {
 export interface PayloadOrderRefundRequestedV2 {
   readonly order_id: string;
   readonly motivo: "pagamento_apos_cancelamento" | "pagamento_duplicado" | "disputa" | "entrega_falhada";
+  readonly valor_minor: number;
+  readonly currency: "AOA";
+}
+
+/** Payload de `order.refund_requested` v3. */
+export interface PayloadOrderRefundRequestedV3 {
+  readonly order_id: string;
+  readonly motivo: "pagamento_apos_cancelamento" | "pagamento_duplicado" | "disputa" | "entrega_falhada" | "correccao_da_loja";
   readonly valor_minor: number;
   readonly currency: "AOA";
 }
@@ -1148,7 +1166,7 @@ export const CATALOGO = {
     },
   },
   "order.exception": {
-    versoes: [1, 2, 3, 4],
+    versoes: [1, 2, 3, 4, 5],
     formas: {
       1: {
         obrigatorios: ["evento_pagamento_id", "excepcao", "order_id"],
@@ -1165,6 +1183,10 @@ export const CATALOGO = {
       4: {
         obrigatorios: ["excepcao", "order_id"],
         permitidos: ["cancelamento_id", "evento_pagamento_id", "excepcao", "falta_id", "order_id"],
+      },
+      5: {
+        obrigatorios: ["excepcao", "order_id"],
+        permitidos: ["cancelamento_id", "correccao_id", "evento_pagamento_id", "excepcao", "falta_id", "order_id"],
       },
     },
   },
@@ -1221,13 +1243,17 @@ export const CATALOGO = {
     },
   },
   "order.refund_requested": {
-    versoes: [1, 2],
+    versoes: [1, 2, 3],
     formas: {
       1: {
         obrigatorios: ["currency", "motivo", "order_id", "valor_minor"],
         permitidos: ["currency", "motivo", "order_id", "valor_minor"],
       },
       2: {
+        obrigatorios: ["currency", "motivo", "order_id", "valor_minor"],
+        permitidos: ["currency", "motivo", "order_id", "valor_minor"],
+      },
+      3: {
         obrigatorios: ["currency", "motivo", "order_id", "valor_minor"],
         permitidos: ["currency", "motivo", "order_id", "valor_minor"],
       },

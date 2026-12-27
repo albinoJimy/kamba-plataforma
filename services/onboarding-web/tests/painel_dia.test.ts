@@ -422,7 +422,8 @@ test("o cliente do COM lê o dia e as linhas, com o dinheiro como inteiro", asyn
   const r = await com.obterEncomenda(TENANT, a, ORDEM);
   assert.ok(r.tipo === "ok");
   assert.equal(r.valor.recebidoMinor, 250_000n);
-  assert.deepEqual(r.valor.linhas, ENCOMENDA.linhas!.slice(0, 2));
+  // O `sku` serve a correcção (KAM-411), e a página não o mostra.
+  assert.deepEqual(r.valor.linhas, [{ sku: "s", ...ENCOMENDA.linhas![0] }, { sku: "c", ...ENCOMENDA.linhas![1] }]);
   assert.deepEqual(vistos, ["/internal/day-board", "/internal/get-order"]);
 });
 

@@ -417,6 +417,8 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.order_missing_items", pendencia=_FISCAL_IMUTAVEL),
             # KAM-399: o pedido do cliente para cancelar uma paga, e a decisao da loja.
             _t("platform.order_cancel_requests", pendencia=_FISCAL_IMUTAVEL),
+            # KAM-411: o que a loja quis mudar numa encomenda, com linhas e valores.
+            _t("platform.order_corrections", pendencia=_FISCAL_IMUTAVEL),
             # KAM-408: a saida e a entrega, e cada passo delas.
             _t("platform.order_deliveries", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.order_delivery_log", pendencia=_FISCAL_IMUTAVEL),

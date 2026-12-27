@@ -17,6 +17,7 @@ import type { Context, Hono } from "hono";
 import { parteDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import { parteDaDecisao, parteDosPedidos, rotaDoCancelamento } from "./cancelamento.ts";
 import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type Encomenda, type EstadoDaEncomenda } from "./comercio.ts";
+import { parteDaGestao } from "./correccao.ts";
 import { type OpcoesDaEncomenda, paginaDaEncomenda, paginaDeEncomendas, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 
@@ -41,6 +42,10 @@ const opcoesDaEncomenda = ({ dia, pagamento }: ContextoDoPainel["opcoes"]): Opco
   escondeOValor: dia !== undefined || pagamento !== undefined,
   confirmaAqui: pagamento !== undefined,
 });
+
+/** O que a página acrescenta: a resposta a um cancelamento (KAM-399) e a gestão (KAM-411). */
+const partesDaLoja = ({ gestao }: ContextoDoPainel["opcoes"], n: string, e: Encomenda): string =>
+  `${parteDaDecisao(n, e)}${gestao === undefined ? "" : parteDaGestao(e)}`;
 
 /** O contacto ou a morada de uma encomenda, a pedido do dono. Ver a nota das duas rotas. */
 async function mostrarDaEncomenda(
@@ -75,10 +80,10 @@ async function mostrarDaEncomenda(
   const mostrar = async (e: Encomenda) => {
     if (dado === "contacto") {
       const r = await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id, ver);
-      return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor, null, parteDaDecisao(n, e), doDia) : r;
+      return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor, null, partesDaLoja(opcoes, n, e), doDia) : r;
     }
     const r = await comercio.moradaDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
-    return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor, parteDaDecisao(n, e), doDia) : r;
+    return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor, partesDaLoja(opcoes, n, e), doDia) : r;
   };
   const r = lida.tipo === "ok" ? await mostrar(lida.valor) : lida;
   if (typeof r === "string") {
@@ -174,7 +179,7 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
     const r = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
       ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
       : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
-    if (r.tipo === "ok") return html(paginaDaEncomenda(n, r.valor, null, null, parteDaDecisao(n, r.valor), opcoesDaEncomenda(opcoes)), 200, n, sessao.renovar);
+    if (r.tipo === "ok") return html(paginaDaEncomenda(n, r.valor, null, null, partesDaLoja(opcoes, n, r.valor), opcoesDaEncomenda(opcoes)), 200, n, sessao.renovar);
     const indisponivel = r.tipo === "erro" && r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR";
     falhou("encomenda", indisponivel ? "indisponivel" : "nao_encontrado");
     return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);

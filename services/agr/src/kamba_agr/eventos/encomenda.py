@@ -35,6 +35,7 @@ from kamba_core.eventos.falha import SERVICO_INDISPONIVEL, SERVICO_RECUSOU
 
 from .. import pagamento_por_concluir
 from ..pagamento_por_concluir import PagamentoPorConcluir
+from ..tls.correccao import Correccao, RespostaDaCorreccao, ler_correccao, ler_resposta_da_correccao
 from ..tls.comprovativo import texto_do_comprovativo
 from ..tls.saida_da_encomenda import LeituraDaEntrega, RespostaDoNovoDia, ler_entrega, ler_resposta_do_dia
 from ..tls.preparacao import LeituraDaPreparacao, ler_preparacao
@@ -48,6 +49,9 @@ ROTA_DA_FALTA: Final = "/internal/resolve-missing-item"
 
 #: A rota em que o cliente escolhe o novo dia de uma entrega que falhou (KAM-408).
 ROTA_DO_NOVO_DIA: Final = "/internal/reschedule-delivery"
+
+#: A rota em que o cliente responde a mudanca que a loja propos (KAM-411).
+ROTA_DA_CORRECCAO: Final = "/internal/answer-correction"
 
 #: O tecto da leitura, em milissegundos. *Proposta*: e uma leitura de uma linha
 #: por chave primaria, e o consumo repete-se pela escada se o COM demorar mais.
@@ -159,6 +163,8 @@ class LeituraDaEncomenda:
     preparacao: LeituraDaPreparacao | None = None
     #: KAM-408. `None` se ainda nao saiu nem se levantou, ou com a flag do COM desligada.
     saida: LeituraDaEntrega | None = None
+    #: KAM-411. A mudanca que a loja propos e espera pelo cliente. `None` sem ela.
+    correccao: Correccao | None = None
 
     @property
     def cobranca_do_meio(self) -> bool:
@@ -309,6 +315,7 @@ def ler_resposta(
         pagamento=pagamento,
         preparacao=ler_preparacao(corpo.get("preparacao")),
         saida=ler_entrega(corpo.get("saida")),
+        correccao=ler_correccao(corpo.get("correccao")),
     )
     if leitura.order_id.lower() != order_id.lower():
         raise EncomendaPorLer("resposta_de_outra_encomenda")
@@ -411,6 +418,32 @@ class EncomendaPeloCom:
             self._tecto_ms,
         )
         resposta = ler_resposta_do_dia(corpo)
+        if resposta is None:
+            raise EncomendaPorLer("resposta_sem_desfecho")
+        return resposta
+
+    def responder_correccao(
+        self, *, tenant_id: str, contact_id: str, correccao_id: str, aceite: bool, turn_id: str
+    ) -> RespostaDaCorreccao | None:
+        """A resposta do cliente a uma mudanca (KAM-411). `None` se nao e deste contacto, ou nao existe.
+
+        Repetir o toque responde o mesmo. Uma avaria levanta.
+        """
+        from ..tls.erros import NOT_FOUND
+        from ..tls.especificacoes import ErroDeBackend
+
+        try:
+            corpo = self._cliente.chamar(
+                ROTA_DA_CORRECCAO,
+                _CtxDoEvento(tenant_id=tenant_id, vertical="vendedor", turn_id=turn_id),
+                {"correccao_id": correccao_id, "contact_id": contact_id, "aceite": aceite},
+                self._tecto_ms,
+            )
+        except ErroDeBackend as erro:
+            if erro.codigo == NOT_FOUND:
+                return None
+            raise
+        resposta = ler_resposta_da_correccao(corpo)
         if resposta is None:
             raise EncomendaPorLer("resposta_sem_desfecho")
         return resposta

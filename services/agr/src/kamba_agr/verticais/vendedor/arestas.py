@@ -198,7 +198,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: os `sku`, atras da flag `KAMBA_SUGESTOES` (KAM-413). O toque `cart:seguir:{cart_id}` e uma compra e toma a
 #: aresta dela; a lista vai no `draft["sugestao"]`, que e so do turno. Um *checkpoint* de antes le-se igual.
 #: Sem no nem aresta novos.
-VERSAO_DO_GRAFO: Final = "1.29.0"
+#: **1.29.1:** os toques `corr:{resposta}:{correccao_id}`, da mudanca que a loja propos numa encomenda
+#: por pagar (KAM-411); *patch*, sem campo do estado, no nem aresta. So aparecem com a flag do COM.
+VERSAO_DO_GRAFO: Final = "1.29.1"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

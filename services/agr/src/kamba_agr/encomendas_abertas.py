@@ -52,6 +52,8 @@ class EncomendaAberta:
     cancelamento: str | None = None
     #: KAM-408. Em que ponto esta a entrega, a parte do `estado`. `None` se ainda nao saiu.
     entrega: str | None = None
+    #: KAM-411. A loja propos uma mudanca, e espera pela resposta do cliente.
+    correccao: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +87,7 @@ def _encomenda(linha: Any, contact_id: str, *, incompletos: bool) -> EncomendaAb
         preparacao=preparacao if isinstance(preparacao, str) else None,
         cancelamento=c if (c := linha.get("cancelamento")) in ("cliente", "loja", "pedido") else None,
         entrega=e if isinstance(e := linha.get("entregaEstado"), str) else None,
+        correccao=linha.get("correccaoProposta") is True,
     )
 
 

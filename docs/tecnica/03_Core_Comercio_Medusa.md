@@ -596,7 +596,7 @@ stateDiagram-v2
     pendente_confirmacao --> paga: payment.manual_confirmed (dupla verificacao)
     pendente_confirmacao --> aguarda_pagamento: dono rejeita
     aguarda_pagamento --> expirada: TTL da reserva
-    aguarda_pagamento --> cancelada: cliente desiste antes de pagar (KAM-399)
+    aguarda_pagamento --> cancelada: cliente desiste antes de pagar (KAM-399), ou a loja liberta ou corrige (KAM-411)
     expirada --> aguarda_pagamento: nova referencia na mesma encomenda
     expirada --> cancelada: sem recuperacao
     expirada --> paga: pagamento tardio autenticado (6.6)
@@ -631,6 +631,7 @@ stateDiagram-v2
 | pendente_confirmacao | aguarda_pagamento | dono rejeita / TTL da confirmação | — | cobrança volta a `emitida` | `order.manual_confirmation_rejected` |
 | aguarda_pagamento | expirada | `payment.expired` (PAY, KAM-289) | o PAY fez a **reconciliação final** da conta (volta limpa e por pagar) e escreveu `cobranca_expirada` 15 min depois do fim da validade; sem resposta do facilitador adia, e nunca expira por isso (§6.5) | reservas `libertada` (motivo `expirada`) e stock de volta, na mesma transacção que a transição | `order.expired` |
 | aguarda_pagamento | cancelada | o **cliente** desiste e confirma (KAM-399) | sem pagamento declarado nem parte recebida; em numerário também com a encomenda em preparação ou pronta | reservas `libertada` (motivo `cancelada`) na mesma transacção; o PAY anula a cobrança ao ler o evento | `order.cancelled` (`motivo` `cliente_desiste`) |
+| criada / aguarda_pagamento | cancelada | a **loja** liberta a reserva, ou o cliente aceita a versão nova que ela propôs (KAM-411) | sem pagamento declarado nem parte recebida, e antes de sair para entrega | reservas `libertada` na mesma transacção; na versão nova, a encomenda que a substitui nasce e reserva também nela, ou desfaz-se tudo | `order.cancelled` (`motivo` `loja_liberta` ou `correccao_aceite`) |
 | expirada | aguarda_pagamento | nova referência | stock ainda disponível (re-reserva) | nova reserva e nova cobrança (`tentativa+1`) | `order.reserved` |
 | expirada | cancelada | 2.ª expiração ou pedido do cliente | — | — | `order.cancelled` |
 | expirada | paga | pagamento tardio autenticado | ver §6.6 | tenta re-reservar; senão `excepcao` | `order.paid` (+ `order.exception`) |
@@ -925,6 +926,7 @@ Reviews só mostram «comprador verificado» (`evidencia/E3` req. 23). A lei de 
 | Stock disponível | Registo: `platform.offer_terms` (`stock_quantidade` − `stock_reservada`, revisão `0033`; D3, opção C) | nenhuma | só por reserva/consumo/ajuste do dono (a do dono é a `platform.stock_declarar`, KAM-390, atrás da `COM_STOCK_DO_DONO`; dicionário §3.91). Num artigo repartido por pontos da loja é a soma dos `stock_levels`, e quem a escreve é a `platform.stock_repartir` (KAM-391, §3.138) |
 | Código de barras | `platform.offer_terms.codigo_barras` | nenhuma | só pelo dono, no painel ou no ficheiro, atrás da `COM_CODIGO_DE_BARRAS` (KAM-385; dicionário §3.139) |
 | Variantes de um produto | `platform.offer_terms`: os eixos no produto, e uma linha com `sku` próprio por combinação | nenhuma | só pelo dono, no painel, atrás da `COM_VARIANTES`. O produto não se vende nem tem stock; o preço e o stock dele são o resumo das combinações (KAM-389; dicionário §3.148) |
+| Correcções de uma encomenda | `platform.order_corrections` | nenhuma | a loja propõe e o cliente aceita, atrás da `COM_PAINEL_DE_GESTAO`. Paga, só se pede a devolução de uma parte, e quem devolve é a loja (KAM-411; dicionário §3.150) |
 | Reservas e expiração | `platform.stock_reservations` | nenhuma (D3: opção C) | expiração só pelo COM |
 | Estado de pagamento | PAY (`payment_charges`/`payment_events`) | `orders_mirror.paga_*` por consumo de `payment.confirmed` ou de `payment.manual_confirmed`, um por caminho (`00` §6.2) | PAY decide; COM só aplica |
 | Termos de preço/stock | `platform.offer_terms` | nenhuma (D3: opção C) | alterações auditadas |
@@ -997,7 +999,7 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
 | `order.expired` | COM (ao aplicar o `payment.expired`, KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR, Cobranças (C) | `order_id` | P |
 | `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY (cancela a referência ainda pagável, KAM-297, e anula a cobrança que o cliente cancelou, KAM-399), AGR (avisa a loja quando foi o cliente que cancelou, `cliente_desiste`: KAM-399) | `order_id`, `causa` | P |
-| `order.exception` | COM | HND/ops; o AGR no `artigo_em_falta` (`v3`, KAM-406) e nos quatro cancelamentos (`v4`, KAM-399) | `order_id`, `excepcao` | P |
+| `order.exception` | COM | HND/ops; o AGR no `artigo_em_falta` (`v3`, KAM-406) nos quatro cancelamentos (`v4`, KAM-399), e na mudança proposta e no prazo prolongado (`v5`, KAM-411) | `order_id`, `excepcao` | P |
 | `order.preparation_changed` | COM (a loja ou o pagamento deram um passo na preparação; KAM-406) | AGR (avisa o cliente) | `order_id`, `preparacao`, `causa` | P |
 | `order.delivery_changed` | COM (a encomenda saiu, foi entregue ou a entrega falhou; KAM-408) | AGR (avisa o cliente) | `order_id`, `entrega`, `entrega_version` | P |
 | `order.delivered` | COM / GEO (C) | Reputação (review +2 h), Revendedores (D), DAT | `order_id`, `entrega_confirmada_por` | P |

@@ -207,7 +207,7 @@ export async function preparacaoAoCliente(
             id: aberta.id,
             pedeReembolso: aberta.resolucao !== null,
             linhas: aberta.linhas,
-            saidas: aberta.resolucao === null ? await saidasDaFalta(l.emitir, tenantId, linha, faltas) : [],
+            saidas: aberta.resolucao === null ? await saidasDaFalta(l.emitir, tenantId, orderId, linha, faltas) : [],
           },
   };
 }

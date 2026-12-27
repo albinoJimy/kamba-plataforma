@@ -52,7 +52,7 @@ LINHAS = (
     ("pay", "order.cancelled", 1, "transacao", False),
     ("pay", "order.expired", 1, "transacao", False),
     ("pay", "order.payment_method_changed", 1, "transacao", False),
-    ("com_reembolsos", "order.refund_requested", 1, "transacao", False),
+    ("com_reembolsos", "order.refund_requested", 3, "transacao", False),
     ("com_reembolsos", "order.refund_resolved", 1, "transacao", False),
 )
 

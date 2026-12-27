@@ -1172,6 +1172,8 @@ services:
       COM_SAIDA_E_ENTREGA: "1"
       # KAM-410: o painel do dia. A mesma flag no `onboarding-web`.
       COM_PAINEL_DO_DIA: "1"
+      # KAM-411: a gestao das vendas. A mesma flag no `onboarding-web`. O `agr` segue o que o `com` lhe diz.
+      COM_PAINEL_DE_GESTAO: "1"
       # KAM-412: os indicadores de vendas. A mesma flag no `agr`, no `onboarding-web` e no *job* `indicadores`.
       KAMBA_INDICADORES: ligada
       # KAM-400: os meios de pagamento que a loja pode ligar.
@@ -1426,6 +1428,8 @@ services:
       # KAM-410: a pagina do dia; a mesma flag do `com`. E a do pagamento; a mesma do `agr`.
       COM_PAINEL_DO_DIA: "1"
       KAMBA_CONFIRMAR_NO_PAINEL: ligada
+      # KAM-411: as paginas da gestao das vendas; a mesma flag do `com`.
+      COM_PAINEL_DE_GESTAO: "1"
       # KAM-412: a pagina dos indicadores de vendas; a mesma flag do `com`.
       KAMBA_INDICADORES: ligada
       # KAM-434: os avisos ao dono por receber, na pagina das encomendas; a mesma flag do `agr`.

@@ -119,6 +119,10 @@ export const VERSAO_DELIVERY_CHANGED = 1;
 export const VERSAO_EXCEPTION_DA_FALTA = 3;
 /** E o do cancelamento, só na `v4`, com o `cancelamento_id` (KAM-399). */
 export const VERSAO_EXCEPTION_DO_CANCELAMENTO = 4;
+/** E o da gestão da loja, só na `v5`: a versão nova proposta e o prazo prolongado (KAM-411). */
+export const VERSAO_EXCEPTION_DA_GESTAO = 5;
+/** O pedido de devolver uma parte, só na `v3` (KAM-411). Os outros motivos continuam na `v1`. */
+export const VERSAO_REFUND_REQUESTED_DA_CORRECCAO = 3;
 
 /** O `agregado.tipo` dos oito contratos: `order` (é `const` em todos). */
 export const AGREGADO_ORDER = "order";
@@ -151,9 +155,10 @@ export const EXCEPCOES = [
 export type Excepcao = (typeof EXCEPCOES)[number];
 
 /**
- * Os **quatro** motivos do `order.refund_requested`.
+ * Os **cinco** motivos do `order.refund_requested`.
  *
- * Dois são das regras do §6.6 (o pagamento a mais, sem transição) e dois são
+ * Dois são das regras do §6.6 (o pagamento a mais, sem transição), um é da parte que a loja
+ * devolve ao corrigir uma encomenda paga (`correccao_da_loja`, KAM-411), e dois são
  * das arestas que chegam a `reembolso_pendente` (§6.1 do `docs/tecnica/00`):
  * `disputa` para as que saem de `paga` e de `em_disputa`, e `entrega_falhada`
  * para a devolução depois de uma entrega sem sucesso.
@@ -163,6 +168,7 @@ export const MOTIVOS_DE_REEMBOLSO = [
   "pagamento_duplicado",
   "disputa",
   "entrega_falhada",
+  "correccao_da_loja",
 ] as const;
 export type MotivoDeReembolso = (typeof MOTIVOS_DE_REEMBOLSO)[number];
 

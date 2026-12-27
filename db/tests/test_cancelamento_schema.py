@@ -112,13 +112,13 @@ class TestDowngrade(unittest.TestCase):
         return lido
 
     def test_desce_e_volta(self) -> None:
-        self.assertEqual(self.estado(), (True, 1, 4))
+        self.assertEqual(self.estado(), (True, 1, 5))
         alembic_ok("downgrade", ANTES)
         try:
             self.assertEqual(self.estado(), (False, 0, 3))
         finally:
             alembic_ok("upgrade", "head")
-        self.assertEqual(self.estado(), (True, 1, 4))
+        self.assertEqual(self.estado(), (True, 1, 5))
 
     def test_recusa_se_ha_pedidos(self) -> None:
         tenant = factories.tenant(self.c)

@@ -276,6 +276,7 @@ class TestDowngradeDoContacto(unittest.TestCase):
                     "breakglass.action", "settings.update", "refund.decide", "bank_entry.settle",
                     "order.contact_number_view",
                     "order.address_view",
+                    "reservation.release", "reservation.extend", "order.correct", "customer.record_view",
                 }
             ]
             for accao in esperadas:
