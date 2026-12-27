@@ -269,6 +269,18 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     assert.equal((await trocasDe(outro.tenant)).filter((t) => t.estado === "pedida").length, 1);
   });
 
+  it("KAM-521: a mesma sessao pede cinco codigos ao mesmo tempo, a dois servidores: sai um, e serve", async () => {
+    const { tenant } = await tenantComDono("cinco-cliques", NUMERO_ANTIGO);
+    const m = montar();
+    const outra = m.outra();
+    const r = await Promise.all(
+      Array.from({ length: 5 }, (_, i) => (i % 2 === 0 ? m.troca : outra).pedir("troca:sessao-1", tenant, novo(), LOJA_ANTIGA)),
+    );
+    assert.deepEqual(r.map((x) => (x.enviado ? "saiu" : x.recusa)).sort(), [...Array(4).fill("intervalo"), "saiu"]);
+    assert.equal(m.sms.enviados.length, 1);
+    assert.equal((await outra.verificar("troca:sessao-1", tenant, novo(), m.codigo())).estado, "pendente");
+  });
+
   it("a sessao de A, com o tenant de B, nao verifica, nao conclui nem cancela a troca de B", async () => {
     const a = await tenantComDono("cruzado-a", NUMERO_ANTIGO);
     const b = await tenantComDono("cruzado-b", NUMERO_DE_B);

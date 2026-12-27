@@ -159,10 +159,10 @@ export async function numaLigacao<T>(
 /** A tabela da troca (revisão `0077`). */
 const TROCAS = "platform.owner_phone_changes";
 
-/** As `pedida` vencidas do tenant, e a da mesma sessão, deixam de contar. */
+/** As `pedida` vencidas do tenant, e a da mesma sessão que já se pode repetir, deixam de contar. */
 export const SQL_EXPIRAR_PEDIDAS = `
   UPDATE ${TROCAS} SET estado = 'expirada', decidido_at = $3
-   WHERE tenant_id = $1 AND estado = 'pedida' AND (prazo <= $3 OR pedido = $2)`;
+   WHERE tenant_id = $1 AND estado = 'pedida' AND (prazo <= $3 OR (pedido = $2 AND (telefone_hmac <> $4 OR prazo <= $5)))`;
 
 /**
  * Uma troca viva por tenant: o índice único parcial `owner_phone_changes_viva_uq`
@@ -256,9 +256,9 @@ function naTroca<T>(pool: PoolDeIdentidade, tenantId: string, trabalho: (tx: Cli
 /** O `RepositorioDaTroca` sobre a `owner_phone_changes`, como `kamba_identity`. */
 export function trocasNaBase(pool: PoolDeIdentidade): RepositorioDaTroca {
   return {
-    abrir: ({ tenantId, pedido, telefoneHmac, ownerChannelWa, prazo, agora }) =>
+    abrir: ({ tenantId, pedido, telefoneHmac, ownerChannelWa, prazo, repetirAte, agora }) =>
       naTroca(pool, tenantId, async (tx) => {
-        await tx.query(SQL_EXPIRAR_PEDIDAS, [tenantId, pedido, agora]);
+        await tx.query(SQL_EXPIRAR_PEDIDAS, [tenantId, pedido, agora, telefoneHmac, repetirAte]);
         const [linha] = await linhas(tx, SQL_ABRIR_TROCA, [tenantId, pedido, telefoneHmac, ownerChannelWa, prazo]);
         return opcional(linha?.["change_id"]);
       }),

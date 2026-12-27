@@ -65,7 +65,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { Telefone } from "../inscricao/identificadores.ts";
-import type { RecusaDeEnvio, ResultadoDeEnvio, Veredicto } from "../inscricao/otp.ts";
+import { INTERVALO_SEGUNDOS, type RecusaDeEnvio, type ResultadoDeEnvio, type Veredicto } from "../inscricao/otp.ts";
 import { canalDoDono } from "./persona.ts";
 
 /**
@@ -204,6 +204,11 @@ export interface RepositorioDaTroca {
   /**
    * Abre uma troca `pedida`. As `pedida` vencidas do tenant e a da mesma sessão
    * deixam de contar primeiro; devolve `null` se o tenant já tem uma viva.
+   *
+   * A da mesma sessão **para o mesmo número** só deixa de contar quando o prazo
+   * dela é `repetirAte` ou anterior, isto é, quando já se pode mandar outro
+   * código (KAM-521): antes disso, um segundo clique matava a troca do código que
+   * acabara de sair, e nenhum outro saía.
    */
   abrir(pedido: {
     readonly tenantId: string;
@@ -211,6 +216,7 @@ export interface RepositorioDaTroca {
     readonly telefoneHmac: string;
     readonly ownerChannelWa: boolean;
     readonly prazo: Date;
+    readonly repetirAte: Date;
     readonly agora: Date;
   }): Promise<string | null>;
   /** A troca viva do tenant: `pendente`, ou `pedida` dentro do prazo. */
@@ -331,15 +337,20 @@ export class TrocaDeTelefone {
       }
       return this.#otp.enviar({ tenantId, changeId: viva.changeId, numero, telefoneHmac: telefone.hmac }, telefone);
     }
+    const prazo = new Date(agora.getTime() + PRAZO_DO_PEDIDO_MS);
     const changeId = await this.#repositorio.abrir({
       tenantId,
       pedido,
       telefoneHmac: telefone.hmac,
       ownerChannelWa: canalDoDono({ telefoneDoDono: telefone, hmacDoNumeroDaLoja }).owner_channel_wa,
-      prazo: new Date(agora.getTime() + PRAZO_DO_PEDIDO_MS),
+      prazo,
+      repetirAte: new Date(prazo.getTime() - INTERVALO_SEGUNDOS * 1000),
       agora,
     });
-    if (changeId === null) return { enviado: false, recusa: "ocupado" };
+    if (changeId === null) {
+      const viva = await this.#repositorio.viva(tenantId, agora);
+      return { enviado: false, recusa: viva?.estado === "pedida" && viva.pedido === pedido ? "intervalo" : "ocupado" };
+    }
     let envio: ResultadoDeEnvio;
     try {
       envio = await this.#otp.enviar({ tenantId, changeId, numero, telefoneHmac: telefone.hmac }, telefone);
@@ -478,7 +489,9 @@ export class TrocasEmMemoria implements RepositorioDaTroca {
 
   async abrir(p: Parameters<RepositorioDaTroca["abrir"]>[0]): Promise<string | null> {
     for (const t of this.#trocas.values()) {
-      if (t.tenantId === p.tenantId && t.estado === "pedida" && (t.prazo <= p.agora || t.pedido === p.pedido)) {
+      if (t.tenantId !== p.tenantId || t.estado !== "pedida") continue;
+      const repete = t.pedido === p.pedido && (t.telefoneHmac !== p.telefoneHmac || t.prazo <= p.repetirAte);
+      if (t.prazo <= p.agora || repete) {
         this.#mudar(t.changeId, ["pedida"], { estado: "expirada" });
       }
     }

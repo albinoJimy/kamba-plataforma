@@ -384,6 +384,18 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     assert.equal((await m.troca.pedir("p2", TENANT_A, novo(), LOJA)).enviado, true);
   });
 
+  it("KAM-521: um segundo clique nao mata a troca do codigo que acabou de sair; passado o intervalo, repete", async () => {
+    const m = trocaFalsa();
+    const r = await Promise.all([1, 2, 3].map(() => m.troca.pedir("p1", TENANT_A, novo(), LOJA)));
+    assert.deepEqual(r.map((x) => (x.enviado ? "saiu" : x.recusa)).sort(), ["intervalo", "intervalo", "saiu"]);
+    m.relogio.agora = new Date(INICIO.getTime() + 59_999);
+    assert.deepEqual(await m.troca.pedir("p1", TENANT_A, novo(), LOJA), { enviado: false, recusa: "intervalo" });
+    assert.equal((await m.nova().estado(TENANT_A))?.estado, "pedida");
+    m.relogio.agora = new Date(INICIO.getTime() + 60_000);
+    assert.equal((await m.troca.pedir("p1", TENANT_A, novo(), LOJA)).enviado, true);
+    assert.equal((await m.troca.verificar("p1", TENANT_A, novo(), "123456")).estado, "pendente");
+  });
+
   it("a chave do desafio leva a troca, o numero e o HMAC do telefone", async () => {
     const m = trocaFalsa();
     await m.troca.pedir("p1", TENANT_A, novo(), LOJA);

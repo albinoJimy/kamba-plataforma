@@ -5,8 +5,8 @@
  * eventos posto aqui corria a dobrar: o lugar deles é o `onboarding-lote` ou o `onboarding-provisionamento`.
  *
  * Seguem-se os `import` a partir do `server.ts`, porque uma tarefa pode nascer em qualquer módulo que ele
- * carregue. O que o `core-ts` traz não se segue: lá, quem arranca uma tarefa é sempre quem o chama, e a
- * chamada tem de passar por um dos nomes de `ARRANCA`.
+ * carregue. O que o `core-ts` traz não se segue: procuram-se os nomes com que lá se arranca um consumidor ou
+ * uma volta. Uma fábrica nova com outro nome escapa-lhe, e junta-se ao `ARRANCA`.
  */
 
 import assert from "node:assert/strict";
@@ -18,17 +18,18 @@ import { fileURLToPath } from "node:url";
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const FONTE = resolve(RAIZ, "services/onboarding-web/src");
 
-const IMPORTA = /^(?:import|export)\s(?!type\b)[^;]*?from\s+"(\.[^"]+)";|\bimport\("(\.[^"]+)"\)/gm;
+const IMPORTA = /^(?:import|export)\s(?!type\b)[^;]*?from\s+"(\.[^"]+)";|^import\s+"(\.[^"]+)"|\bimport\("(\.[^"]+)"\)/gm;
 const COMENTARIO = /^\s*(?:\*|\/\/|\/\*)/;
 /** Relógios, e o que põe a correr um consumidor ou uma volta. */
-const ARRANCA = /\b(?:setInterval|setTimeout|agendar|criar|criarTrabalhadores|servirRotaInterna)\(|\bLISTEN\b/g;
+const ARRANCA =
+  /\b(?:setInterval|setTimeout|agendar|criar|criar(?:Trabalhador|Consumidor|Shim)\w*|servirRotaInterna)\(|\.correr\(|\bnew Worker\(|"(?:node:)?timers[^"]*"|\bLISTEN\b/g;
 
 /** O que lá está e não corre no servidor, ou só corre sem a base. Um nome novo pede a mesma explicação. */
 const CONHECIDOS: Record<string, string[]> = {
   // O guia em memória, sem o `onboarding-lote`: os manifestos têm sempre o endereço dele (o ensaio seguinte).
   "server.ts": ["setInterval("],
   // A classe e a rota do `onboarding-lote`; daqui só se lê o nome da credencial e dos caminhos.
-  "lote/interno.ts": ["servirRotaInterna(", "agendar(", "setInterval("],
+  "lote/interno.ts": ["servirRotaInterna(", "agendar(", "setInterval(", ".correr("],
   // Correm no telefone de quem abre a página.
   "pagina.ts": ["setTimeout(", "setInterval("],
   "pagina_guia.ts": ["setTimeout("],
@@ -41,7 +42,7 @@ function carregados(entrada: string): string[] {
   for (let f = porVer.pop(); f !== undefined; f = porVer.pop()) {
     if (vistos.has(f)) continue;
     vistos.add(f);
-    for (const m of readFileSync(f, "utf8").matchAll(IMPORTA)) porVer.push(resolve(dirname(f), (m[1] ?? m[2])!));
+    for (const m of readFileSync(f, "utf8").matchAll(IMPORTA)) porVer.push(resolve(dirname(f), (m[1] ?? m[2] ?? m[3])!));
   }
   return [...vistos];
 }
