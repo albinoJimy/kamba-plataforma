@@ -210,10 +210,10 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     assert.deepEqual(m.avisos.map((a) => `${a.destino}:${a.momento}`), ["numero_antigo:pendente", "email:pendente"]);
 
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS - 1);
-    assert.deepEqual(await m.troca.concluir(tenant), { estado: "recusada", veredicto: "cedo" });
+    assert.deepEqual(await m.troca.concluir(tenant, novo()), { estado: "recusada", veredicto: "cedo" });
     assert.equal(await donoDoTenant(tenant), dono);
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
-    assert.deepEqual(await m.troca.concluir(tenant), { estado: "feita", contactId: contactoNovo, anterior: dono });
+    assert.deepEqual(await m.troca.concluir(tenant, novo()), { estado: "feita", contactId: contactoNovo, anterior: dono });
     const depois = await papeis(tenant);
     assert.deepEqual(depois.get(contactoNovo), { papel: "dono", mudou: true });
     assert.deepEqual(depois.get(dono), { papel: "cliente", mudou: true });
@@ -230,7 +230,7 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     await m.troca.pedir("troca:sessao-1", tenant, novo(), LOJA_ANTIGA);
     await m.troca.verificar("troca:sessao-1", tenant, novo(), m.codigo());
     assert.equal((await m.troca.pedir("troca:sessao-1", tenant, antigo(), LOJA_ANTIGA, "antigo")).enviado, true);
-    const feita = await m.troca.verificar("troca:sessao-1", tenant, antigo(), m.codigo(), "antigo");
+    const feita = await m.troca.verificar("troca:sessao-1", tenant, antigo(), m.codigo(), "antigo", novo());
     assert.equal(feita.estado, "feita");
     assert.notEqual(await donoDoTenant(tenant), dono);
     assert.deepEqual((await trocasDe(tenant)).map((t) => t.estado), ["feita"]);
@@ -243,13 +243,26 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     await m.troca.verificar("troca:sessao-1", tenant, novo(), m.codigo());
     const alheio = new Telefone(NUMERO_ALHEIO, [PEPPER]);
     await m.troca.pedir("troca:sessao-1", tenant, alheio, LOJA_ANTIGA, "antigo");
-    assert.deepEqual(await m.troca.verificar("troca:sessao-1", tenant, alheio, m.codigo(), "antigo"), {
+    assert.deepEqual(await m.troca.verificar("troca:sessao-1", tenant, alheio, m.codigo(), "antigo", novo()), {
       estado: "recusada",
       veredicto: "antigo_diferente",
     });
     assert.equal(await donoDoTenant(tenant), dono);
     assert.equal((await papeis(tenant)).get(dono)?.papel, "dono");
     assert.deepEqual((await trocasDe(tenant)).map((t) => t.estado), ["pendente"]);
+  });
+
+  it("KAM-551: a troca so se faz para o numero que quem conclui escreve", async () => {
+    const { tenant, dono } = await tenantComDono("numero-escrito", NUMERO_ANTIGO);
+    const m = montar();
+    await m.troca.pedir("troca:sessao-1", tenant, novo(), LOJA_ANTIGA);
+    await m.troca.verificar("troca:sessao-1", tenant, novo(), m.codigo());
+    await m.troca.pedir("troca:sessao-1", tenant, antigo(), LOJA_ANTIGA, "antigo");
+    const recusada = { estado: "recusada", veredicto: "novo_diferente" };
+    assert.deepEqual(await m.troca.verificar("troca:sessao-1", tenant, antigo(), m.codigo(), "antigo", new Telefone(NUMERO_ALHEIO, [PEPPER])), recusada);
+    m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
+    assert.deepEqual(await m.troca.concluir(tenant, new Telefone(NUMERO_ALHEIO, [PEPPER])), recusada);
+    assert.equal(await donoDoTenant(tenant), dono);
   });
 
   it("um processo novo a meio continua: o codigo do numero novo e a troca pendente estao na base", async () => {
@@ -261,7 +274,7 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     assert.equal((await depoisDoReinicio.verificar("troca:sessao-1", tenant, novo(), m.codigo())).estado, "pendente");
     // E outra vez entre a espera e a conclusao.
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
-    assert.equal((await m.outra().concluir(tenant)).estado, "feita");
+    assert.equal((await m.outra().concluir(tenant, novo())).estado, "feita");
     assert.notEqual(await donoDoTenant(tenant), dono);
   });
 
@@ -271,7 +284,7 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     await m.troca.pedir("troca:sessao-1", tenant, novo(), LOJA_ANTIGA);
     await m.troca.verificar("troca:sessao-1", tenant, novo(), m.codigo());
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
-    const desfechos = await Promise.all([m.troca.concluir(tenant), m.outra().concluir(tenant)]);
+    const desfechos = await Promise.all([m.troca.concluir(tenant, novo()), m.outra().concluir(tenant, novo())]);
     assert.deepEqual(desfechos.map((d) => d.estado).sort(), ["feita", "recusada"]);
     assert.equal([...(await papeis(tenant)).values()].filter((p) => p.papel === "dono").length, 1);
     // E duas sessoes a abrir ao mesmo tempo noutro tenant: uma troca viva.
@@ -308,7 +321,7 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     });
     await m.troca.verificar("troca:sessao-de-b", b.tenant, novo(), codigoDeB);
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
-    assert.equal((await m.troca.concluir(a.tenant)).estado, "recusada");
+    assert.equal((await m.troca.concluir(a.tenant, novo())).estado, "recusada");
     assert.equal(await m.troca.cancelar(a.tenant), false);
     assert.deepEqual((await trocasDe(b.tenant)).map((t) => t.estado), ["pendente"]);
     assert.equal(await donoDoTenant(a.tenant), a.dono);
@@ -322,7 +335,7 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     await m.troca.verificar("troca:sessao-1", tenant, novo(), m.codigo());
     assert.equal(await m.outra().cancelar(tenant), true);
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS + 1);
-    assert.equal((await m.troca.concluir(tenant)).estado, "recusada");
+    assert.equal((await m.troca.concluir(tenant, novo())).estado, "recusada");
     assert.equal(await donoDoTenant(tenant), dono);
   });
 
@@ -383,7 +396,7 @@ describe("KAM-545 — depois da troca, a entrada e do numero novo", () => {
     await m.troca.pedir(`troca:${sessao}`, tenant, telefone, LOJA_ANTIGA);
     assert.equal((await m.troca.verificar(`troca:${sessao}`, tenant, telefone, m.codigo())).estado, "pendente");
     m.relogio.agora = new Date(m.relogio.agora.getTime() + ESPERA_DA_TROCA_MS);
-    assert.equal((await m.troca.concluir(tenant)).estado, "feita");
+    assert.equal((await m.troca.concluir(tenant, telefone)).estado, "feita");
   }
 
   after(async () => {
@@ -406,7 +419,7 @@ describe("KAM-545 — depois da troca, a entrada e do numero novo", () => {
     assert.equal(await inscricao().trocouDesde(a.caso, new Date(0)), false);
 
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
-    await m.troca.concluir(a.tenant);
+    await m.troca.concluir(a.tenant, telefone);
     assert.deepEqual([await donos(antes), await donos(depois)], [[], [a.caso]]);
     assert.equal((await inscricao().telefoneDe(a.caso))?.revelar(), claro(depois));
     // O numero da loja e o do registo, e a troca do dono nao lhe toca.
@@ -523,7 +536,7 @@ describe("KAM-545 — depois da troca, a entrada e do numero novo", () => {
     await comATranca("pg_advisory_xact_lock", () => otpNaBase(poolDaApp as unknown as PoolDaInscricao).actual(caso));
     // E a troca espera por quem confere: a hora dela e a de depois.
     const depois = new Date(m.relogio.agora.getTime() + 5_000);
-    await comATranca("pg_advisory_xact_lock_shared", () => m.troca.concluir(tenant), () => (m.relogio.agora = depois));
+    await comATranca("pg_advisory_xact_lock_shared", () => m.troca.concluir(tenant, telefone), () => (m.relogio.agora = depois));
     assert.equal(await inscricao().trocouDesde(caso, depois), true, "uma sessao aberta durante a espera cai");
   });
 
@@ -544,7 +557,7 @@ describe("KAM-545 — depois da troca, a entrada e do numero novo", () => {
     await otp.enviar(caso, new Telefone("+244 999 000 551", [PEPPER]));
     const doAntigo = m.codigo();
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
-    await m.troca.concluir(tenant);
+    await m.troca.concluir(tenant, telefone);
     assert.equal(await otp.verificar(caso, doAntigo), "sem_desafio");
     m.relogio.agora = new Date(m.relogio.agora.getTime() + 60_000);
     // Quem leu o numero antigo antes da troca e so manda depois dela: o codigo foi ao antigo, e nao serve.
@@ -608,7 +621,7 @@ describe("KAM-211/217 — a porta do dono, contra a base", () => {
       pares.push(par);
     }
     const m = montar();
-    const conclusoes: { pedido: string; tenant: string; antigo: Telefone; codigo: string }[] = [];
+    const conclusoes: { pedido: string; tenant: string; novo: Telefone; antigo: Telefone; codigo: string }[] = [];
     for (const [i, par] of pares.entries()) {
       for (const [lado, tenant] of [["a", par.a.tenant], ["b", par.b.tenant]] as const) {
         const pedido = `troca:sessao-${lado}-${i}`;
@@ -617,11 +630,11 @@ describe("KAM-211/217 — a porta do dono, contra a base", () => {
         assert.equal((await m.troca.pedir(pedido, tenant, novo, LOJA_ANTIGA)).enviado, true);
         assert.equal((await m.troca.verificar(pedido, tenant, novo, m.codigo())).estado, "pendente");
         assert.equal((await m.troca.pedir(pedido, tenant, antigo, LOJA_ANTIGA, "antigo")).enviado, true);
-        conclusoes.push({ pedido, tenant, antigo, codigo: m.codigo() });
+        conclusoes.push({ pedido, tenant, novo, antigo, codigo: m.codigo() });
       }
     }
     const desfechos = await Promise.all(
-      conclusoes.map((c) => m.troca.verificar(c.pedido, c.tenant, c.antigo, c.codigo, "antigo")),
+      conclusoes.map((c) => m.troca.verificar(c.pedido, c.tenant, c.antigo, c.codigo, "antigo", c.novo)),
     );
     assert.deepEqual(
       desfechos.map((d) => d.estado),
@@ -866,7 +879,7 @@ describe("KAM-216 — o canal do dono guardado, contra a base", () => {
     await m.troca.pedir(pedido, tenant, novo, loja);
     assert.equal((await m.troca.verificar(pedido, tenant, novo, m.codigo())).estado, "pendente");
     assert.equal((await m.troca.pedir(pedido, tenant, antigo, loja, "antigo")).enviado, true);
-    assert.equal((await m.troca.verificar(pedido, tenant, antigo, m.codigo(), "antigo")).estado, "feita");
+    assert.equal((await m.troca.verificar(pedido, tenant, antigo, m.codigo(), "antigo", novo)).estado, "feita");
   }
 
   it("número ausente: o provisionamento deixa a coluna nula, e o painel mostra o painel", async () => {

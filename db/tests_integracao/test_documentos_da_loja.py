@@ -861,9 +861,8 @@ class TestDocumentosDaLoja(ComServico):
         self.pedir_troca(quem_pede, novo)
         # O dono sabe pelo numero que ainda e o dele: sem este aviso, quem tivesse a sessao roubada esperava em silencio.
         self.assertIn("painel_troca_aviso_enviado", self.web.diagnostico())
-        # KAM-551: outro aparelho do dono ve a troca por onde entra, e o estado continua a ser JSON para quem o pede.
+        # KAM-551: outro aparelho do dono ve a troca, e o estado continua a ser JSON para quem nao pede a pagina.
         self.assertEqual(self.pedir("GET", "/painel/telefone", dono=outro_aparelho)[1]["troca"]["estado"], "pendente")
-        self.assertIn('data-troca="pendente"', self.pedir("GET", "/painel/produtos", dono=outro_aparelho)[1].decode())
         # Enquanto espera, nada muda: o antigo entra, e o novo nao.
         self.assertEqual(self.entrar_no_painel(antigo)[1], [self.do_telefone(antigo)])
         self.assertEqual(self.entrar_no_painel(novo), (None, []))
@@ -872,7 +871,9 @@ class TestDocumentosDaLoja(ComServico):
         dos_sms = ("FROM platform.owner_contacts c JOIN platform.onboarding_case o ON o.tenant_id = c.tenant_id "
                    "WHERE o.id = %s AND c.canal = 'sms'")
         guardado, provado = self.uma(f"SELECT c.endereco_enc, c.verificado_at {dos_sms}", registo)
-        self.assertEqual(self.pedir("POST", "/painel/telefone/concluir", {}, quem_pede)[1], {"estado": "feita"}, self.web.diagnostico())
+        # KAM-551: quem conclui escreve o numero novo, e com outro a troca nao se faz.
+        self.assertEqual(self.pedir("POST", "/painel/telefone/concluir", {"telefone": antigo}, quem_pede)[:2], (409, {"erro": "novo"}))
+        self.assertEqual(self.pedir("POST", "/painel/telefone/concluir", {"telefone": novo}, quem_pede)[1], {"estado": "feita"}, self.web.diagnostico())
         # KAM-552: os SMS passam ja na troca. A seguir repoe-se o que la estava, como se a passagem tivesse falhado:
         # a entrada do dono tem de a repetir, e e isso que o ultimo subTest confere.
         self.assertNotEqual(self.uma(f"SELECT c.endereco_enc {dos_sms}", registo), guardado)

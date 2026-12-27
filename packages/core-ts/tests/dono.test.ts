@@ -131,7 +131,7 @@ describe("KAM-216 — o canal do dono actual (decisao do fundador de 2026-11-19)
       await m.troca.pedir("p1", TENANT_A, telefone, loja);
       await m.troca.verificar("p1", TENANT_A, telefone, "123456");
       m.relogio.agora = new Date(INICIO.getTime() + 72 * HORA);
-      assert.equal((await m.troca.concluir(TENANT_A)).estado, "feita");
+      assert.equal((await m.troca.concluir(TENANT_A, telefone)).estado, "feita");
       assert.deepEqual(m.canais, [{ tenantId: TENANT_A, contactId: m.contactoDe(telefone), ownerChannelWa: esperado }]);
     }
   });
@@ -144,7 +144,7 @@ describe("KAM-216 — o canal do dono actual (decisao do fundador de 2026-11-19)
     await m.troca.pedir("p1", TENANT_A, antigo(), LOJA);
     await m.troca.verificar("p1", TENANT_A, antigo(), "123456");
     m.relogio.agora = new Date(INICIO.getTime() + 72 * HORA);
-    assert.equal((await m.troca.concluir(TENANT_A)).estado, "feita");
+    assert.equal((await m.troca.concluir(TENANT_A, antigo())).estado, "feita");
     assert.deepEqual(m.canais.map((c) => c.ownerChannelWa), [false]);
   });
 });
@@ -285,10 +285,10 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     await m.troca.pedir("p1", TENANT_A, novo(), LOJA);
     await m.troca.verificar("p1", TENANT_A, novo(), "123456");
     m.relogio.agora = new Date(INICIO.getTime() + 72 * HORA - 1);
-    assert.deepEqual(await m.troca.concluir(TENANT_A), { estado: "recusada", veredicto: "cedo" });
+    assert.deepEqual(await m.troca.concluir(TENANT_A, novo()), { estado: "recusada", veredicto: "cedo" });
     assert.equal(m.donos.get(TENANT_A), m.contactoDe(antigo()));
     m.relogio.agora = new Date(INICIO.getTime() + 72 * HORA);
-    assert.deepEqual(await m.troca.concluir(TENANT_A), {
+    assert.deepEqual(await m.troca.concluir(TENANT_A, novo()), {
       estado: "feita",
       contactId: m.contactoDe(novo()),
       anterior: m.contactoDe(antigo()),
@@ -296,7 +296,27 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     assert.equal(m.donos.get(TENANT_A), m.contactoDe(novo()));
     assert.deepEqual(m.avisos.slice(2).map((a) => a.momento), ["feita", "feita"]);
     // Gasta-se: a segunda conclusao nao troca outra vez.
-    assert.deepEqual(await m.troca.concluir(TENANT_A), { estado: "recusada", veredicto: "sem_pedido" });
+    assert.deepEqual(await m.troca.concluir(TENANT_A, novo()), { estado: "recusada", veredicto: "sem_pedido" });
+  });
+
+  it("KAM-551: o dono nao conclui sem saber a troca que outra pessoa abriu com o cookie dele", async () => {
+    const m = trocaFalsa();
+    // A do dono, cancelada por quem tem o mesmo cookie, que abre outra para o numero dele.
+    await m.troca.pedir("p1", TENANT_A, novo(), LOJA);
+    await m.troca.verificar("p1", TENANT_A, novo(), "123456");
+    const doLadrao = new Telefone(TERCEIRO, PEPPER);
+    assert.equal(await m.troca.cancelar(TENANT_A), true);
+    await m.troca.pedir("p1", TENANT_A, doLadrao, LOJA);
+    await m.troca.verificar("p1", TENANT_A, doLadrao, "123456");
+    const recusada = { estado: "recusada", veredicto: "novo_diferente" };
+    // Nem com o codigo certo do numero antigo, nem passadas as 72 h; e o engano nao gasta o codigo.
+    assert.equal((await m.troca.pedir("p1", TENANT_A, antigo(), LOJA, "antigo")).enviado, true);
+    for (const escrito of [novo(), null]) {
+      assert.deepEqual(await m.troca.verificar("p1", TENANT_A, antigo(), "123456", "antigo", escrito), recusada);
+    }
+    m.relogio.agora = new Date(INICIO.getTime() + 72 * HORA);
+    for (const escrito of [novo(), null]) assert.deepEqual(await m.troca.concluir(TENANT_A, escrito), recusada);
+    assert.equal(m.donos.get(TENANT_A), m.contactoDe(antigo()));
   });
 
   it("com o OTP do numero antigo a troca e imediata", async () => {
@@ -304,7 +324,7 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     await m.troca.pedir("p1", TENANT_A, novo(), LOJA);
     await m.troca.verificar("p1", TENANT_A, novo(), "123456");
     assert.equal((await m.troca.pedir("p1", TENANT_A, antigo(), LOJA, "antigo")).enviado, true);
-    assert.deepEqual(await m.troca.verificar("p1", TENANT_A, antigo(), "123456", "antigo"), {
+    assert.deepEqual(await m.troca.verificar("p1", TENANT_A, antigo(), "123456", "antigo", novo()), {
       estado: "feita",
       contactId: m.contactoDe(novo()),
       anterior: m.contactoDe(antigo()),
@@ -320,7 +340,7 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     await m.troca.verificar("p1", TENANT_A, novo(), "123456");
     const outro = new Telefone(TERCEIRO, PEPPER);
     await m.troca.pedir("p1", TENANT_A, outro, LOJA, "antigo");
-    assert.deepEqual(await m.troca.verificar("p1", TENANT_A, outro, "123456", "antigo"), {
+    assert.deepEqual(await m.troca.verificar("p1", TENANT_A, outro, "123456", "antigo", novo()), {
       estado: "recusada",
       veredicto: "antigo_diferente",
     });
@@ -340,7 +360,7 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     await m.troca.pedir("p1", TENANT_A, novo(), LOJA);
     await m.troca.verificar("p1", TENANT_A, novo(), "123456");
     await m.troca.pedir("p1", TENANT_A, new Telefone(TERCEIRO, PEPPER), LOJA, "antigo");
-    assert.deepEqual(await m.troca.verificar("p1", TENANT_A, antigo(), "123456", "antigo"), {
+    assert.deepEqual(await m.troca.verificar("p1", TENANT_A, antigo(), "123456", "antigo", novo()), {
       estado: "recusada",
       veredicto: "numero",
     });
@@ -353,7 +373,7 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     assert.equal(await m.troca.cancelar(TENANT_B), false);
     assert.equal(await m.troca.cancelar(TENANT_A), true);
     m.relogio.agora = new Date(INICIO.getTime() + 100 * HORA);
-    assert.deepEqual(await m.troca.concluir(TENANT_A), { estado: "recusada", veredicto: "sem_pedido" });
+    assert.deepEqual(await m.troca.concluir(TENANT_A, novo()), { estado: "recusada", veredicto: "sem_pedido" });
     assert.equal(m.donos.get(TENANT_A), m.contactoDe(antigo()));
     assert.deepEqual(m.avisos.slice(2).map((a) => a.momento), ["cancelada", "cancelada"]);
   });
@@ -420,7 +440,7 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     assert.equal((await m.troca.pedir("p1", TENANT_A, segundo, LOJA, "antigo")).enviado, true);
     m.otp.recusar = true;
     assert.deepEqual(await m.troca.pedir("p1", TENANT_A, antigo(), LOJA, "antigo"), { enviado: false, recusa: "intervalo" });
-    assert.deepEqual(await m.troca.verificar("p1", TENANT_A, antigo(), "123456", "antigo"), {
+    assert.deepEqual(await m.troca.verificar("p1", TENANT_A, antigo(), "123456", "antigo", novo()), {
       estado: "recusada",
       veredicto: "sem_desafio",
     });
@@ -446,7 +466,7 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     await m.troca.verificar("p1", TENANT_A, novo(), "123456");
     const depois = m.nova();
     m.relogio.agora = new Date(INICIO.getTime() + 72 * HORA);
-    assert.equal((await depois.concluir(TENANT_A)).estado, "feita");
+    assert.equal((await depois.concluir(TENANT_A, novo())).estado, "feita");
     assert.equal(m.donos.get(TENANT_A), m.contactoDe(novo()));
   });
 
@@ -455,7 +475,7 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     await m.troca.pedir("p1", TENANT_A, novo(), LOJA);
     await m.troca.verificar("p1", TENANT_A, novo(), "123456");
     m.relogio.agora = new Date(INICIO.getTime() + 72 * HORA);
-    const [a, b] = await Promise.all([m.troca.concluir(TENANT_A), m.nova().concluir(TENANT_A)]);
+    const [a, b] = await Promise.all([m.troca.concluir(TENANT_A, novo()), m.nova().concluir(TENANT_A, novo())]);
     assert.deepEqual([a.estado, b.estado].sort(), ["feita", "recusada"]);
   });
 });

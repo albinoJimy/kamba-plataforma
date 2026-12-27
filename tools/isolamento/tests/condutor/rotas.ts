@@ -5249,13 +5249,15 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         if (entrada.item === ITENS_DO_PAINEL[indice]) entrada.nota += ` ${marca}`;
       }
     };
+    // As páginas por onde o dono entra também perguntam (a faixa do KAM-551): contam-se as três daqui, e nenhuma por B.
+    const antesDoEstado = estadosPedidos.length;
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB("/painel/telefone", vez, cookieDaTroca);
       await empurrar(ITENS_DO_PAINEL[12], "GET", c, { headers }, (corpo) =>
         corpo.includes(PRAZO_DE_A.toISOString()) ? "sonda=viva" : "sonda=morta",
       );
     }
-    marcarEm(12, estadosPedidos.length === 3 && estadosPedidos.every((t) => t === TENANT_DE_A_NO_PAINEL) ? "estado=a" : "estado=alheio");
+    marcarEm(12, estadosPedidos.length === antesDoEstado + 3 && estadosPedidos.every((t) => t === TENANT_DE_A_NO_PAINEL) ? "estado=a" : "estado=alheio");
 
     // ---- POST /painel/telefone/concluir e /cancelar (KAM-223): o tenant de B no
     // corpo, na consulta e no cabecalho. So a troca de A, e a de B fica pendente.

@@ -362,7 +362,7 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
   numero_do_dono_a_mudar: {
     nome: "numero_do_dono_a_mudar",
     finalidade: "aviso_de_servico",
-    corpo: "KAMBA: pediram para mudar o numero do dono da sua loja. Muda daqui a 3 dias. Se nao foi voce, fale ja com o seu contacto da KAMBA.",
+    corpo: "KAMBA: pediram para mudar o numero do dono da sua loja. Pode mudar daqui a 3 dias. Se nao foi voce, cancele no painel ou fale com a KAMBA.",
     parametros: [],
   },
 };

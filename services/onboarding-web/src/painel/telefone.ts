@@ -8,20 +8,26 @@
 
 import type { VistaDaTroca } from "@kamba/core-ts/dono";
 
+import { TTL_MINUTOS } from "@kamba/core-ts/inscricao";
+
 import { dataEmLuanda, escapar, horaEmLuanda, moldura } from "./pagina.ts";
 import type { OpcoesDaTroca } from "./rotas_conta.ts";
 
 const quando = (d: Date): string => `${dataEmLuanda(d.toISOString())} às ${horaEmLuanda(d.toISOString())}, hora de Luanda`;
 
 const CAMPO_DO_CODIGO = '<label>Código <input name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>';
-const campoDoNumero = (rotulo: string): string =>
-  `<label>${rotulo} <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>`;
+const campoDoNumero = (rotulo: string, nome = "telefone"): string =>
+  `<label>${rotulo} <input name="${nome}" type="tel" inputmode="tel" autocomplete="tel" required></label>`;
+/** Com `post`, um formulário enviado antes de o guião chegar não põe o número nem o código no endereço. */
+const formulario = (id: string, caminho: string, atributos = ' class="cartao"'): string =>
+  `<form id="${id}" method="post" action="/painel/telefone${caminho}"${atributos}>`;
+const VALIDADE = `O código vale ${String(TTL_MINUTOS)} minutos. Se passar, peça outro.`;
 const SAIDA = '<p class="saida" role="status"></p>';
 
 /** O que muda, dito antes de pedir (critério 3). */
 const O_QUE_MUDA = `<h2>O que muda</h2><ul>
 <li>Passa a entrar no painel só com o número novo. O número de agora deixa de receber os códigos.</li>
-<li>No WhatsApp, o Assistente passa a tratar o número novo como o do dono.</li>
+<li>Se fala com o Assistente pelo WhatsApp, passa a falar com o número novo.</li>
 <li>Os avisos da loja por SMS, se os tiver ligados, passam para o número novo.</li>
 <li>Durante um dia, não pode confirmar pagamentos. É uma protecção, para o caso de não ter sido o dono a mudar.</li>
 <li>Todas as sessões abertas acabam, também esta. Entra outra vez, com o número novo.</li>
@@ -30,38 +36,37 @@ const O_QUE_MUDA = `<h2>O que muda</h2><ul>
 const O_QUE_FAZ_A_TROCA = "A sua sessão acaba nesse momento, e entra outra vez com o número novo.";
 
 /** O pedido do número novo e o código dele. `falta` é `true` quando o código já saiu para esta sessão. */
-const doNovo = (falta: boolean): string => `<form id="pedir" class="cartao"${falta ? " hidden" : ""}>${campoDoNumero("Número novo")}
+const doNovo = (falta: boolean): string => `${formulario("pedir", "", ` class="cartao"${falta ? " hidden" : ""}`)}${campoDoNumero("Número novo")}
 <p>Mandamos-lhe um código por SMS, para confirmar que o número é seu.</p>
 <button type="submit">Mandar o código</button>${SAIDA}</form>
-<form id="confirmar" class="cartao"${falta ? "" : " hidden"}><p>Escreva o código que mandámos para o número novo.</p>${campoDoNumero("Número novo")}${CAMPO_DO_CODIGO}
-<button type="submit">Confirmar</button> <button type="button" data-voltar="pedir">Pedir outro código</button>${SAIDA}</form>`;
+${formulario("confirmar", "/verificar", ` class="cartao"${falta ? "" : " hidden"}`)}<p>Escreva o código que mandámos para o número novo. ${VALIDADE}</p>${campoDoNumero("Número novo")}${CAMPO_DO_CODIGO}
+<button type="submit">Confirmar</button> <button type="button" data-ir="pedir">Pedir outro código</button>${SAIDA}</form>`;
 
-const cancelar = (texto: string): string => `<form id="cancelar"><button type="submit">${texto}</button>${SAIDA}</form>`;
+const cancelar = (texto: string): string => `${formulario("cancelar", "/cancelar", "")}<button type="submit">${texto}</button>${SAIDA}</form>`;
 
 const DO_ANTIGO = `<h2>Ainda tem o número de agora?</h2><p>Então não precisa de esperar. Mandamos um código para esse número, e a troca faz-se logo. ${O_QUE_FAZ_A_TROCA}</p>
-<form id="pedir-antigo" class="cartao">${campoDoNumero("Número de agora")}<button type="submit">Mandar o código</button>${SAIDA}</form>
-<form id="confirmar-antigo" class="cartao" hidden><p>Escreva o código que mandámos para o número de agora.</p>${campoDoNumero("Número de agora")}${CAMPO_DO_CODIGO}
-<button type="submit">Mudar o número já</button> <button type="button" data-voltar="pedir-antigo">Pedir outro código</button>${SAIDA}</form>`;
+${formulario("pedir-antigo", "")}${campoDoNumero("Número de agora")}<button type="submit">Mandar o código</button> <button type="button" data-ir="confirmar-antigo">Já tenho o código</button>${SAIDA}</form>
+${formulario("confirmar-antigo", "/verificar", ' class="cartao" hidden')}<p>Escreva o código que mandámos para o número de agora. ${VALIDADE}</p>${campoDoNumero("Número de agora")}${campoDoNumero("Número novo", "novo")}${CAMPO_DO_CODIGO}
+<button type="submit">Mudar o número já</button> <button type="button" data-ir="pedir-antigo">Pedir outro código</button>${SAIDA}</form>`;
 
 function oPonto(troca: VistaDaTroca | null, agora: Date): string {
   if (troca === null) {
-    return `<p>É o número com que entra no painel e com que fala com o Assistente no WhatsApp.</p>${O_QUE_MUDA}
+    return `<p>É o número com que entra no painel.</p>${O_QUE_MUDA}
 <h2>Mudar o número</h2><p>Depois de confirmar o código, a troca espera 72 horas. Se ainda tiver o número de agora, pode dispensar essa espera.</p>${doNovo(false)}`;
   }
   if (troca.estado === "pedida") {
-    const ate = `até às ${horaEmLuanda(troca.prazo.toISOString())}, hora de Luanda`;
     return troca.daqui
-      ? `<p>Falta confirmar o número novo. O pedido vale ${ate}.</p>${doNovo(true)}${cancelar("Desistir da troca")}`
-      : `<p class="aviso">Pediram para mudar o número do dono, noutro telemóvel ou computador, e falta escrever o código. Só lá se pode escrever, ${ate}.</p>
-<p>Se não foi o dono que pediu, cancele.</p>${cancelar("Cancelar a troca")}`;
+      ? `<p>Falta confirmar o número novo.</p>${doNovo(true)}${cancelar("Desistir da troca")}`
+      : `<p class="aviso">Pediram para mudar o número do dono, noutra sessão, e falta escrever o código. Só nessa sessão se pode escrever.</p>
+<p>Se não foi o dono que pediu, cancele. Se foi, e já não tem essa sessão aberta, cancele também, e peça outra vez aqui.</p>${cancelar("Cancelar a troca")}`;
   }
   const pronta = troca.prazo.getTime() <= agora.getTime();
   return `<div class="cartao"><p class="aviso">${
     pronta ? "As 72 horas passaram. Já pode mudar para o número novo." : `O número novo está confirmado. A troca pode concluir-se a partir de ${quando(troca.prazo)}.`
   }</p>${
     pronta
-      ? `<form id="concluir"><p>${O_QUE_FAZ_A_TROCA}</p><button type="submit">Mudar o número agora</button>${SAIDA}</form>`
-      : "<p>A troca não se faz sozinha: volte a esta página nessa altura. Até lá, entra com o número de agora.</p>"
+      ? `${formulario("concluir", "/concluir", "")}<p>Escreva o número novo, para sabermos que é o seu. ${O_QUE_FAZ_A_TROCA}</p>${campoDoNumero("Número novo")}<button type="submit">Mudar o número agora</button>${SAIDA}</form>`
+      : "<p>A troca não se faz sozinha: volte a esta página nessa altura. Até lá, entra com o número de agora.</p><p><strong>Se já não tem o número de agora, não carregue em «Sair».</strong> Sem esta sessão não consegue voltar para concluir a troca, e tem de falar com a KAMBÁ.</p>"
   }
 <p>Se não foi o dono que pediu, cancele já.</p>${cancelar("Cancelar a troca")}</div>${pronta ? "" : DO_ANTIGO}${O_QUE_MUDA}`;
 }
@@ -73,11 +78,22 @@ export const GUIAO_DO_TELEFONE = [
   "  campo: 'Verifique o número: tem de ser um telemóvel de Angola.',",
   "  codigo: 'O código não está certo, já passou o prazo, ou não é o deste número. Verifique os dois. Se não der, peça outro código.',",
   "  limite: 'Já pediu há pouco. Espere um minuto e tente outra vez. Se continuar, tente daqui a uma hora.',",
+  "  muitas: 'Muitas tentativas. Espere uma hora sem tentar, ou fale com a KAMBÁ.',",
   "  ocupado: 'Esta loja já tem uma troca à espera.' + RECARREGUE,",
   "  sem_troca: 'Esta troca já não está à espera.' + RECARREGUE,",
   "  cedo: 'Ainda não passaram as 72 horas.' + RECARREGUE,",
   "  fase: 'Só pode mudar o número com a loja aberta. Fale com a KAMBÁ.',",
+  "  novo: 'O número novo que escreveu não é o que está à espera. Verifique-o. Se está certo, outra pessoa pediu esta troca: cancele-a já, e fale com a KAMBÁ.',",
   "  sessao: 'A sessão terminou. Recarregue a página e entre outra vez.' };",
+  "var SE_JA_MUDOU = ' Se o número já tiver mudado, entre com o novo.';",
+  "function oErro(id, erro) {",
+  "  if (id === 'pedir-antigo' && erro === 'campo') return 'Verifique o número: é o telemóvel que o dono usa hoje, e não o novo.';",
+  "  if (id === 'confirmar-antigo' && erro === 'codigo') return textos.codigo + ' O número de agora é aquele com que entra hoje no painel.';",
+  "  if (erro === 'limite' && id.indexOf('pedir') !== 0) return textos.muitas;",
+  "  if (erro === 'sessao' && muda(id)) return textos.sessao + SE_JA_MUDOU;",
+  "  return textos[erro] || 'Algo falhou a meio.' + RECARREGUE;",
+  "}",
+  "function muda(id) { return id === 'concluir' || id === 'confirmar-antigo'; }",
   "function por(id) { return document.getElementById(id); }",
   "function ligar(id, caminho, corpo, feito) {",
   "  var f = por(id);",
@@ -91,10 +107,9 @@ export const GUIAO_DO_TELEFONE = [
   "      var r = await fetch(caminho, { method: 'POST', credentials: 'same-origin',",
   "        headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo(f.elements)) });",
   "      var j = await r.json().catch(function () { return {}; });",
-  "      saida.textContent = r.ok ? '' : id === 'pedir-antigo' && j.erro === 'campo'",
-  "        ? 'Verifique o número: é o telemóvel que o dono usa hoje, e não o novo.' : textos[j.erro] || 'Algo falhou a meio.' + RECARREGUE;",
+  "      saida.textContent = r.ok ? '' : oErro(id, j.erro);",
   "      if (r.ok) feito(j, f);",
-  "    } catch (e) { saida.textContent = 'Sem ligação.' + RECARREGUE; }",
+  "    } catch (e) { saida.textContent = 'Sem ligação.' + RECARREGUE + (muda(id) ? SE_JA_MUDOU : ''); }",
   "    botao.disabled = false;",
   "  });",
   "}",
@@ -108,16 +123,16 @@ export const GUIAO_DO_TELEFONE = [
   "  por(de).hidden = true; por(para).hidden = false;",
   "}",
   "function oCodigo(para) { return function (j, f) { trocar(f.id, para); por(para).elements.codigo.value = ''; por(para).elements.codigo.focus(); }; }",
-  "function numero(qual) { return function (e) { return { telefone: e.telefone.value, numero: qual, codigo: e.codigo ? e.codigo.value.trim() : undefined }; }; }",
+  "function numero(qual) { return function (e) { return { telefone: e.telefone.value, numero: qual, codigo: e.codigo ? e.codigo.value.trim() : undefined, novo: e.novo ? e.novo.value : undefined }; }; }",
   "function nada() { return {}; }",
   "ligar('pedir', '/painel/telefone', numero('novo'), oCodigo('confirmar'));",
   "ligar('confirmar', '/painel/telefone/verificar', numero('novo'), mudou);",
   "ligar('pedir-antigo', '/painel/telefone', numero('antigo'), oCodigo('confirmar-antigo'));",
   "ligar('confirmar-antigo', '/painel/telefone/verificar', numero('antigo'), mudou);",
-  "ligar('concluir', '/painel/telefone/concluir', nada, mudou);",
+  "ligar('concluir', '/painel/telefone/concluir', numero('novo'), mudou);",
   "ligar('cancelar', '/painel/telefone/cancelar', nada, recarregar);",
-  "document.querySelectorAll('button[data-voltar]').forEach(function (b) {",
-  "  b.addEventListener('click', function () { trocar(b.form.id, b.dataset.voltar); b.form.querySelector('.saida').textContent = ''; });",
+  "document.querySelectorAll('button[data-ir]').forEach(function (b) {",
+  "  b.addEventListener('click', function () { trocar(b.form.id, b.dataset.ir); b.form.querySelector('.saida').textContent = ''; });",
   "});",
 ].join("\n");
 
