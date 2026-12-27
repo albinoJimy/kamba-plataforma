@@ -94,6 +94,11 @@ export class FilaDeRevisaoEmMemoria implements RepositorioDeRevisao {
     return true;
   }
 
+  async reforcarPorLer(id: string, r: Parameters<RepositorioDeRevisao["reforcar"]>[1]): Promise<boolean> {
+    const estado = this.casos.get(id)?.estado;
+    return (estado === "aberto" || estado === "em_triagem_automatica") && this.reforcar(id, r);
+  }
+
   async registarDecisao(nova: DecisaoNova): Promise<DecisaoRegistada> {
     if (!this.casos.has(nova.casoId)) throw new Error("caso inexistente");
     const d: DecisaoRegistada = Object.freeze({ ...nova, id: randomUUID(), em: this.#agora() });

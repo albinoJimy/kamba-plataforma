@@ -317,6 +317,20 @@ class TestOSinalDaMudanca(ComContaBancaria):
         factories.contexto(self.semente, self.tenant)
         factories.aceitar_contratos_vigentes(self.semente, self.tenant)
         self.semente.execute("UPDATE platform.tenants SET estado = 'ativo' WHERE id = %s", (self.tenant,))
+        self.addCleanup(self.repor_a_base)
+
+    def repor_a_base(self) -> None:
+        """Os ensaios de descida da suite correm depois: a `0143` recusa com um IBAN, e a `0156` com um destes sinais.
+        A `ts_signal` e append-only: os *triggers* desligam-se e voltam, como estavam, na mesma instrucao."""
+        self.cursor.connection.rollback()
+        self.identidade.connection.rollback()
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET banco = NULL, titular = NULL, iban = NULL WHERE id = %s", (self.conta,))
+        self.semente.execute(
+            "DO $$ BEGIN ALTER TABLE platform.ts_signal DISABLE TRIGGER USER; "
+            f"DELETE FROM platform.ts_signal WHERE tenant_id = '{self.tenant}'; "
+            "ALTER TABLE platform.ts_signal ENABLE TRIGGER USER; "
+            "ALTER TABLE platform.ts_signal ENABLE ALWAYS TRIGGER ts_signal_confirmada; END $$")
 
     def sinais(self) -> list[tuple]:
         self.semente.execute(
@@ -329,10 +343,17 @@ class TestOSinalDaMudanca(ComContaBancaria):
         self.assertEqual((self.pedir(iban, codigo), self.escrever(codigo=codigo)), ("pedido", "aplicado"))
 
     def test_o_sinal_diz_que_foi_o_dono_e_nada_da_conta(self) -> None:
+        self.semente.execute("UPDATE platform.payment_accounts SET manual_instrucoes = NULL WHERE id = %s", (self.conta,))
         self.mudar()
         self.mudar(OUTRO_IBAN)
         self.assertEqual(self.sinais(), [
             (self.CONFIRMADA, "baixa", {"primeira_conta": True}), (self.CONFIRMADA, "baixa", {"primeira_conta": False})])
+
+    def test_quem_ja_recebia_pelas_instrucoes_nao_e_a_primeira_conta(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET manual_instrucoes = 'IBAN antigo' WHERE id = %s", (self.conta,))
+        self.mudar()
+        self.assertIn((self.CONFIRMADA, "baixa", {"primeira_conta": False}), self.sinais())
 
     def test_o_dono_mudou_ha_menos_de_30_dias(self) -> None:
         for dias, tipo in ((29, self.OUTRA), (31, self.CONFIRMADA)):

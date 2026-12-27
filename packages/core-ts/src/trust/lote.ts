@@ -88,11 +88,11 @@ interface ContaConfirmada {
 /** As datas que o motivo escreve. O caso leva todas como evidência; o texto tem tecto na base. */
 const DATAS_NO_MOTIVO = 20;
 
-/** O motivo interno: quantas foram, quando, e se a loja ainda não tinha conta. Nunca a conta. */
+/** O motivo interno: quantas foram, quando, e se a loja não tinha antes onde receber transferências. Nunca a conta. */
 export function motivoDaContaConfirmada(mudancas: readonly { readonly em: Date; readonly primeira: boolean }[]): string {
   const datas = mudancas
     .slice(-DATAS_NO_MOTIVO)
-    .map((m) => `${m.em.toISOString().slice(0, 16).replace("T", " ")}${m.primeira ? " (primeiro preenchimento)" : ""}`);
+    .map((m) => `${m.em.toISOString().slice(0, 16).replace("T", " ")}${m.primeira ? " (sem conta antes)" : ""}`);
   const antes = mudancas.length > DATAS_NO_MOTIVO ? ", as ultimas" : "";
   return `mudancas de conta confirmadas pelo dono no WhatsApp: ${mudancas.length}${antes} (UTC): ${datas.join("; ")}`;
 }
@@ -328,10 +328,6 @@ export class CicloDoTrust {
    *
    * O caso continua a propor a `suspensao`: rejeitá-lo suspende a loja, como nas
    * outras. Devolve quantos casos novos abriu.
-   *
-   * shortcut: uma mudança que se junte no instante em que alguém abre o caso
-   * fica nele sem essa pessoa a ter lido; revê-se se a decisão passar a levar a
-   * versão do caso que o revisor viu.
    */
   async #contasConfirmadas(): Promise<number> {
     const porLoja = new Map<string, { caso: string | null; novas: ContaConfirmada[] }>();
@@ -356,10 +352,10 @@ export class CicloDoTrust {
           justificacaoDoSalto: JUSTIFICACAO_DA_CONTA_CONFIRMADA,
           // A mais antiga por ver: duas voltas ao mesmo tempo pedem o mesmo caso.
           chave: caso === null ? `conta_confirmada.${novas[0]!.id}` : caso.slice(caso.indexOf(":") + 1),
-          recomendar: false,
+          soParaVer: true,
         });
-        // Decidido entretanto: ficam por ver, e a volta seguinte abre outro.
-        if (r.estado === "nao_elegivel" || r.estado === "ja_decidido") continue;
+        // Aberto ou decidido entretanto: ficam por ver, e a volta seguinte abre outro.
+        if (r.estado === "nao_elegivel" || r.estado === "ja_decidido" || r.estado === "ja_lido") continue;
         if (!r.repetido) n++;
         for (const _ of novas) this.#o.metricas.sinal("mudanca_de_conta_confirmada");
       } catch (erro) {

@@ -293,7 +293,8 @@ class TestLojasAReconciliar(ComLedger):
 
         1. as funcoes que leem a conta, de qualquer seguranca;
         2. as `SECURITY DEFINER` entre elas: a porta, e as duas da conta bancaria (KAM-402), que
-           filtram pelo tenant do contexto: com a variavel ligada continuam a ver so a loja delas;
+           filtram pelo tenant do contexto: com a variavel ligada continuam a ver so a loja delas. A
+           `ts_mudanca_de_conta` (KAM-504) so compara o nome da tabela que a disparou, e nao le conta nenhuma;
         3. as `SECURITY DEFINER` que escrevem na tabela do G-1 ou chamam uma das
            da lista 1: nenhuma.
 
@@ -312,6 +313,7 @@ class TestLojasAReconciliar(ComLedger):
                 ("conta_bancaria_pedir", True),
                 ("pay_lojas_a_reconciliar", True),
                 ("resolve_webhook_token", False),
+                ("ts_mudanca_de_conta", True),
             ],
         )
         self.assertEqual(

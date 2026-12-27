@@ -97,6 +97,16 @@ export const SQL_REFORCAR = `UPDATE platform.review_case
     AND estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado', 'recurso_aberto')
   RETURNING id`;
 
+/**
+ * O mesmo, só enquanto ninguém abriu o caso (KAM-504). O estado confere-se na
+ * escrita: quem o abre passa-o a `em_analise` na linha que esta tranca, e lê-o
+ * já com o que se juntou, ou o que se quis juntar fica de fora.
+ */
+export const SQL_REFORCAR_POR_LER = `UPDATE platform.review_case
+  SET prioridade = least(prioridade, $2), motivo_interno = $3, evidencias = $4::jsonb, recomendacao = $5
+  WHERE id = $1 AND estado IN ('em_triagem_automatica', 'aberto')
+  RETURNING id`;
+
 /** O `tenant_id` lê-se do caso, na mesma instrução: a FK composta prende os dois. */
 export const SQL_REGISTAR_DECISAO = `INSERT INTO platform.review_decision_log
   (case_id, tenant_id, revisor_id, decisao, instancia, regra, nota_enc)
@@ -357,6 +367,11 @@ export class RevisaoSql implements RepositorioDeRevisao {
     r: { prioridade: number; motivoInterno: string; evidencias: readonly Evidencia[]; recomendacao: CasoDeRevisao["recomendacao"] },
   ): Promise<boolean> {
     const q = await this.#c.query(SQL_REFORCAR, [id, r.prioridade, r.motivoInterno, JSON.stringify(r.evidencias), r.recomendacao]);
+    return q.rows.length === 1;
+  }
+
+  async reforcarPorLer(id: string, r: Parameters<RepositorioDeRevisao["reforcar"]>[1]): Promise<boolean> {
+    const q = await this.#c.query(SQL_REFORCAR_POR_LER, [id, r.prioridade, r.motivoInterno, JSON.stringify(r.evidencias), r.recomendacao]);
     return q.rows.length === 1;
   }
 
