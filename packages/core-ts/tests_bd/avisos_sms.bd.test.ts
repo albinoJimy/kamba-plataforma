@@ -603,7 +603,7 @@ describe("o SMS ao dono contra a base", () => {
       const canal = (await admin.query("SELECT id, avisos_meta FROM platform.tenant_channels WHERE tenant_id = $1 LIMIT 1", [loja])).rows[0];
       await admin.query("UPDATE platform.tenant_channels SET avisos_meta = jsonb_build_object('conta', jsonb_build_object('activo', true, 'em', $2::text)) WHERE id = $1", [canal.id, agora.toISOString()]);
       try {
-        await admin.query("INSERT INTO platform.owner_notices (tenant_id, gatilho, episodio, chave, lembrete, canal, criado_at, actualizado_at) VALUES ($1, 'canal_desligado', 'e', $2, 0, 'sms', $3, $3)", [loja, randomBytes(32).toString("hex"), agora]);
+        await admin.query("INSERT INTO platform.owner_notices (tenant_id, gatilho, episodio, chave, lembrete, canal, criado_at, actualizado_at) VALUES ($1, 'canal_desligado', 'e', $2, 0, 'sms', $3, $3)", [loja, randomBytes(32), agora]);
         assert.equal(await parado(), true);
         mais(1_000);
         await trocar(loja, "feita");
