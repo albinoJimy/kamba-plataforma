@@ -131,6 +131,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DA_ENCOMENDA_INCERTA",
     # KAM-385: a `KAMBA_CODIGO_DO_ARTIGO`, opcional (sem ela a flag fica desligada).
     "VARIAVEL_DO_CODIGO_DO_ARTIGO",
+    # KAM-415: a `KAMBA_PESQUISA_POR_DESCRICAO`, opcional (sem ela a flag fica desligada).
+    "VARIAVEL_DA_DESCRICAO",
     # KAM-389: a `KAMBA_VARIANTES`, opcional (sem ela a flag fica desligada).
     "VARIAVEL_DAS_VARIANTES",
     # KAM-413: a `KAMBA_SUGESTOES`, opcional (sem ela a flag fica desligada).

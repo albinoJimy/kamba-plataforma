@@ -1,0 +1,161 @@
+"""A pesquisa por descricao contra um PostgreSQL real (KAM-415).
+
+Do evento do catalogo ao que o `search_catalog` devolve. O que se le de cada frase, sem base, esta em
+`libs/py-core/tests/test_usos.py`; o que o cliente le, em `services/agr/tests/test_pesquisa_por_descricao.py`.
+"""
+
+from __future__ import annotations
+
+import statistics
+import time
+import unittest
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest import mock
+
+from tests_produtos.test_filtros import ComFicha
+from tests_produtos.test_indice import _agr, pesquisa
+
+from kamba_core.idx import descricao, usos  # noqa: E402 — o `test_indice` poe o caminho
+
+
+class TestDescricao(ComFicha):
+    def completa(self, texto: str, tenant: str | None = None, **opcoes) -> pesquisa.Procura:
+        procura = self.procurar(texto, tenant, esgotados_no_fim=True)
+        return descricao.completar(self.conexao, tenant or self.loja, texto, procura, tecto_ms=2_000, **opcoes)
+
+    def achados(self, texto: str, tenant: str | None = None) -> list[str]:
+        return [linha["sku"] for linha, _ in self.completa(texto, tenant).linhas]
+
+    def casa(self) -> None:
+        self.produto("frio", "Frigorífico Hisense 90 L", 180_000)
+        self.produto("frio-g", "Frigorífico Samsung 300 L", 450_000, "Marca: Samsung")
+        self.produto("ferro", "Ferro a vapor Philips", 25_000)
+        self.produto("calcas", "Calças de ganga", 12_000)
+        self.produto("cinto", "Cinto de couro", 8_000)
+        self.produto("leite", "Leite UHT 1 L", 900)
+        self.produto("creme", "Leite corporal Nivea", 4_000)
+
+    def test_o_nome_angolano_e_o_uso_acham_e_nunca_como_certo(self) -> None:
+        self.casa()
+        for texto, skus in (
+            ("tem geleira?", ["frio", "frio-g"]),
+            ("algo para passar a roupa", ["ferro"]),
+            ("alguma coisa para segurar as calças", ["cinto"]),
+        ):
+            with self.subTest(texto=texto):
+                procura = self.completa(texto)
+                self.assertEqual([linha["sku"] for linha, _ in procura.linhas], skus)
+                self.assertTrue(procura.so_parecidos)
+                self.assertTrue(procura.descrito)
+
+    def test_quem_diz_o_nome_do_artigo_compra_como_antes(self) -> None:
+        self.casa()
+        for texto in ("quero comprar um ferro", "calças de ganga", "quanto custa o frigorífico samsung?"):
+            with self.subTest(texto=texto):
+                antes, depois = self.procurar(texto, esgotados_no_fim=True), self.completa(texto)
+                self.assertEqual([l["sku"] for l, _ in depois.linhas], [l["sku"] for l, _ in antes.linhas])
+                self.assertFalse(depois.so_parecidos)
+                self.assertFalse(depois.descrito)
+
+    def test_o_nome_que_tambem_e_o_de_outra_coisa_so_se_mostra(self) -> None:
+        """«Leite corporal» a frente, e como certo, a quem pede leite."""
+        self.casa()
+        antes = self.procurar("leite", esgotados_no_fim=True)
+        creme_primeiro = sorted(antes.linhas, key=lambda l: l[0]["sku"] != "creme")
+        procura = descricao.completar(
+            self.conexao, self.loja, "leite", replace(antes, linhas=tuple(creme_primeiro)), tecto_ms=2_000)
+        self.assertEqual(procura.linhas[0][0]["sku"], "leite")
+        self.assertTrue(procura.so_parecidos)
+
+    def test_o_que_a_loja_nao_tem_nao_mostra_outra_coisa(self) -> None:
+        self.casa()
+        # Sem a lista, «roupa» num nome qualquer chegava para o dar como certo.
+        self.produto("cesto", "Cesto de roupa", 6_000)
+        self.assertEqual([linha["sku"] for linha, _ in self.procurar("algo para lavar a roupa sozinho").linhas], ["cesto"])
+        procura = self.completa("algo para lavar a roupa sozinho")
+        self.assertNotIn("cesto", [l["sku"] for l, _ in procura.linhas] if not procura.so_parecidos else [])
+
+    def test_o_preco_e_a_marca_do_pedido_contam(self) -> None:
+        self.casa()
+        self.assertEqual(self.achados("geleira até 200 mil"), ["frio"])
+        self.assertEqual(self.achados("geleira samsung"), ["frio-g"])
+
+    def test_o_esgotado_vai_para_o_fim_e_o_despublicado_nao_sai(self) -> None:
+        self.casa()
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET stock_quantidade = 0 WHERE tenant_id = %s AND sku = 'frio'", (self.loja,))
+        self.assertEqual(self.achados("geleira"), ["frio-g", "frio"])
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET estado = 'pausado' WHERE tenant_id = %s AND sku = 'frio-g'", (self.loja,))
+        self.assertEqual(self.achados("geleira"), ["frio"])
+
+    def test_so_a_loja_de_quem_pergunta_e_so_se_estiver_activa(self) -> None:
+        self.casa()
+        outra = self.tenant_em("ativo")
+        self.produto("frio-dela", "Frigorífico LG", 1, tenant=outra)
+        self.assertEqual(self.achados("geleira", outra), ["frio-dela"])
+        self.assertNotIn("frio-dela", self.achados("geleira"))
+        self.semente.execute("UPDATE platform.tenants SET estado = 'suspenso' WHERE id = %s", (self.loja,))
+        self.assertEqual(self.achados("geleira"), [])
+
+    def test_o_limite_da_resposta_mantem_se(self) -> None:
+        for i in range(30):
+            self.produto(f"frio-{i:02d}", f"Frigorífico modelo {i}", 100_000 + i)
+        self.assertEqual(len(self.completa("geleira", limite=5).linhas), 5)
+
+    def _pedir(self, texto: str, **opcoes):
+        agr = _agr()
+        pedido = agr.esp.Pedido(
+            ctx=SimpleNamespace(tenant_id=self.loja), args=agr.vendedor.ArgumentosDeSearchCatalog(query=texto),
+            timeout_ms=2_000, ligacao=self.conexao,
+        )
+        return agr.idx.executar(pedido, com_filtros=True, esgotados_no_fim=True, **opcoes).data
+
+    def test_o_executor_so_descreve_com_a_flag(self) -> None:
+        self.casa()
+        com = self._pedir("geleira", por_descricao=True)
+        self.assertEqual([c["sku"] for c in com["candidatos"]], ["frio", "frio-g"])
+        self.assertTrue(com["so_parecidos"] and com["descrito"])
+        sem = self._pedir("geleira")
+        self.assertEqual((list(sem["candidatos"]), "descrito" in sem), ([], False))
+
+    def test_uma_leitura_que_passa_do_tecto_deixa_a_pesquisa_que_ja_havia(self) -> None:
+        self.casa()
+        lenta = descricao.SQL_DO_TIPO.replace("  SELECT v.sku", "  SELECT pg_sleep(1), v.sku", 1)
+        with mock.patch.object(descricao, "SQL_DO_TIPO", lenta), mock.patch.object(_agr().idx, "TECTO_DA_DESCRICAO_MS", 50):
+            dados = self._pedir("algo para segurar as calças", por_descricao=True)
+        self.assertEqual([c["sku"] for c in dados["candidatos"]], ["calcas"])
+        self.assertNotIn("descrito", dados)
+        # E a ligacao continua a servir.
+        self.assertEqual(self.achados("geleira"), ["frio", "frio-g"])
+
+    def test_numa_loja_grande_cabe_no_tecto(self) -> None:
+        """5 000 produtos, 1 000 deles com a mesma palavra no nome. O tecto da tool e o de 500 ms da descricao."""
+        self.semente.execute(
+            "INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, estado) "
+            "SELECT %s, 'g-' || i, CASE WHEN i %% 5 = 0 THEN 'Cabo ' ELSE 'Artigo ' END || i, 'fixo', 1000 + i, 'publicado' "
+            "  FROM generate_series(1, 5000) i", (self.loja,))
+        self.semente.execute(
+            "INSERT INTO idx.search_doc (tenant_id, product_ref, norm_versao, nome_norm) "
+            "SELECT tenant_id, sku, 1, lower(nome) FROM platform.offer_terms "
+            " WHERE tenant_id = %s", (self.loja,))
+        self.produto("carregador", "Carregador rápido", 6_000)
+        tempos = []
+        for _ in range(9):
+            inicio = time.perf_counter()
+            achados = self.achados("algo para carregar o telefone")
+            tempos.append((time.perf_counter() - inicio) * 1_000)
+        self.assertIn("carregador", achados)
+        self.assertLess(statistics.median(tempos), 500)
+
+
+class TestTecto(unittest.TestCase):
+    def test_os_nomes_a_procurar_sao_uma_tsquery_e_nao_texto_do_cliente(self) -> None:
+        """A consulta leva nomes da lista: o que o cliente escreve so entra pelos lexemas do `tsquery`."""
+        for quem in usos.DADOS:
+            self.assertNotRegex(descricao._nomes((quem,)).replace("'", ""), r"[^a-z0-9 |&():A]")
+
+
+if __name__ == "__main__":
+    unittest.main()

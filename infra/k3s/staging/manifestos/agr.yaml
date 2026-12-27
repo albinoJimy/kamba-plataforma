@@ -137,6 +137,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
                   value: "ligada"
+                - name: "KAMBA_PESQUISA_POR_DESCRICAO"
+                  value: "ligada"
                 - name: "KAMBA_PONTOS_DE_LEVANTAMENTO"
                   value: "ligada"
                 - name: "KAMBA_REVISAO_DA_ENCOMENDA"

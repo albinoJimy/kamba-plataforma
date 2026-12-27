@@ -12,15 +12,20 @@ Tres grupos, e cada um mede uma coisa:
   vizinha das que ela tem («fato de banho» numa loja com fatos de treino), que e onde uma pesquisa por
   parecenca erra com ar de certeza.
 
+Ha mais dois conjuntos, as `cegas()`: 150 perguntas cada um, sobre seis lojas que nao sao estas, escritas por
+outro agente que nao viu a lista de usos nem estas perguntas. **So a primeira corrida sobre cada um e cega**, e e
+essa que a evidencia do ticket cita; depois dela a lista corrigiu-se com o que falhou, e hoje servem de regressao.
+
 Os `certos` sao todos os que respondem ao pedido: um que la nao esteja conta como erro.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Final
 
-from .dataset import DEV, divisao_de
+from .dataset import DADOS, DEV, divisao_de
 
 DESCRICAO: Final = "descricao"
 REGIONAL: Final = "regional"
@@ -242,4 +247,15 @@ def ler() -> tuple[Descricao, ...]:
     )
 
 
-__all__ = ["DESCRICAO", "NAO_HA", "REGIONAL", "Descricao", "ler"]
+def cegas(numero: int) -> tuple[dict[str, dict[str, str]], tuple[Descricao, ...]]:
+    """O conjunto cego 1 ou 2: `loja -> {ref: nome}`, e as perguntas."""
+    lojas = json.loads((DADOS / "descricoes" / f"cegas-{numero}.json").read_text(encoding="utf-8"))["lojas"]
+    catalogos = {l["loja"]: {p["ref"]: p["nome"] for p in l["produtos"]} for l in lojas}
+    return catalogos, tuple(
+        Descricao(f"{l['loja']}-{i:02d}", l["loja"], p["grupo"], p["texto"], tuple(p["certos"]))
+        for l in lojas
+        for i, p in enumerate(l["perguntas"], 1)
+    )
+
+
+__all__ = ["DESCRICAO", "NAO_HA", "REGIONAL", "Descricao", "cegas", "ler"]

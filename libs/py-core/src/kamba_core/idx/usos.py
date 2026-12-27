@@ -19,12 +19,12 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from .filtros import _DE_CONVERSA, _singular
+from .filtros import _DE_CONVERSA, _singular, negadas
 from .normalizacao import passo_1
 from .usos_dados import DADOS
 
 #: Depois de uma destas ja nao se diz o que o artigo e: «Capa **para** telemovel».
-_DEPOIS_DISTO: Final = frozenset("para pra pro p de do da dos das com c sem em no na".split())
+_DEPOIS_DISTO: Final = frozenset("para p de do da dos das com c sem em no na".split())
 #: O que se poe antes do nome sem mudar o que o artigo e: «Mini frigorifico», «Kit 2 panelas».
 _ANTES_DO_NOME: Final = frozenset(
     "mini kit conjunto jogo par caixa pacote saco lata garrafa frasco embalagem pack unidade novo nova super "
@@ -33,11 +33,10 @@ _ANTES_DO_NOME: Final = frozenset(
 #: Um destes a frente diz que o artigo e outra coisa, ainda que a lista nao o conheca: «Suporte TV».
 _PECAS: Final = frozenset(
     "suporte comando capa pelicula cabo carregador bolsa mala tampa peca filtro resistencia motor adaptador "
-    "estojo base pega manual correia tinteiro bico escova limpa porta kit".split()
+    "estojo base pega manual correia tinteiro bico escova limpa porta".split()
 )
 #: Como comeca quem descreve em vez de nomear: «algo para…», «uma coisa que…».
 _VAGAS: Final = frozenset("algo alguma coisa cena aparelho maquina produto artigo objecto objeto aquilo aquele aquela negocio".split())
-_PARA: Final = frozenset(("para", "pra"))
 #: Ate quantas palavras com sentido uma mensagem que comeca por um nome e um pedido dele. *Proposta*.
 _FRASE_CURTA: Final = 5
 _VAGAS_SEMPRE: Final = frozenset("algo coisa aquilo".split())
@@ -49,6 +48,7 @@ _NAO_VERBOS: Final = frozenset(
 )
 #: Palavras de um pedido, alem das `_DE_CONVERSA`, que nao dizem o que se quer.
 _ABERTURA: Final = _DE_CONVERSA | frozenset(
+    "oi chefe mestre vizinho vizinha senhor senhora vcs vc tens tao bue tudo bem quantos arranje da dao noite "
     "voces voce ai aqui la nessa nesta loja amigo amiga mano mana kota favor porfavor estou esta to ando "
     "arranja arranjam arranjar ver mostra mostre mostrar interessa interessado preciso precisava necessito "
     "vou vamos quer queres gostaria andava ainda vossa vosso meu minha tua seu sua um uma tens disponivel existe".split()
@@ -59,8 +59,12 @@ _ABERTURA: Final = _DE_CONVERSA | frozenset(
 _LIGACOES: Final = frozenset("de do da dos das o a os as".split())
 
 
+def _cruas(texto: str) -> list[str]:
+    return ["para" if p in ("pra", "pro", "pras", "pros") else p for p in passo_1(texto)]
+
+
 def _palavras(texto: str) -> tuple[str, ...]:
-    return tuple(_singular(p) for p in passo_1(texto))
+    return tuple(_singular(p) for p in _cruas(texto))
 
 
 def _nome(texto: str) -> tuple[str, ...]:
@@ -83,8 +87,8 @@ def _alguma(moldes: Iterable[str], palavras: Sequence[str]) -> bool:
     return any(p.startswith(m[:-1]) if m.endswith("*") else p == m for m in moldes for p in palavras)
 
 
-#: Os verbos de que uma forma e outra palavra: «casa», «calça», «bebé», «barra».
-_SEM_FORMAS: Final = frozenset("casar calcar beber barrar".split())
+#: Os verbos de que uma forma e outra palavra: «casa», «calça», «bebé», «barra», «nada».
+_SEM_FORMAS: Final = frozenset("casar calcar beber barrar nadar".split())
 _TERMINACOES: Final = {"ar": "a e am em ando ava ou".split(), "er": "e a em am endo ia".split(), "ir": "e a em am indo ia".split()}
 
 
@@ -154,6 +158,16 @@ def _nomeados(palavras: Sequence[str], i: int) -> tuple[int, tuple[str, ...]]:
     return comprido, tuple(q for n, q in achados if len(n) == comprido)
 
 
+def _sem_os_de_fora(palavras: Sequence[str], i: int, comprido: int, tipos: Iterable[str]) -> tuple[str, ...]:
+    """Os `tipos` que o resto da frase nao desmente. O proprio nome nao conta: «leite corporal» nao e leite, e creme."""
+    fim = i
+    while comprido:
+        comprido -= palavras[fim] not in _LIGACOES
+        fim += 1
+    resto = [*palavras[:i], *palavras[fim:]]
+    return tuple(t for t in tipos if not any(_contem(resto, f) for f in _tipos()[t].fora))
+
+
 def _contem(palavras: Sequence[str], frase: tuple[str, ...]) -> bool:
     palavras = [p for p in palavras if p not in _LIGACOES]
     return any(tuple(palavras[i : i + len(frase)]) == frase for i in range(len(palavras) - len(frase) + 1))
@@ -174,7 +188,7 @@ def tipos_do_artigo(nome: str) -> tuple[str, ...]:
     for i, palavra in enumerate(palavras):
         comprido, tipos = _nomeados(palavras, i)
         if comprido:
-            return tuple(t for t in tipos if not any(_contem(palavras, f) for f in _tipos()[t].fora))
+            return _sem_os_de_fora(palavras, i, comprido, tipos)
         if palavra in _PECAS:
             return ()
         # «Kit de panelas»: o que vem antes do «de» nao diz o que e.
@@ -213,7 +227,7 @@ def _qual(cruas: Sequence[str], palavras: Sequence[str], i: int, comprido: int) 
         comprido -= palavras[i] not in _LIGACOES
         i += 1
     para = False
-    while i < len(cruas) and (cruas[i] in _LIGACOES or cruas[i] in _PARA or cruas[i] == "pro"):
+    while i < len(cruas) and (cruas[i] in _LIGACOES or cruas[i] == "para"):
         para = para or cruas[i] not in _LIGACOES
         i += 1
     if i == len(cruas) or not cruas[i].isalpha() or cruas[i] in _ABERTURA or palavras[i] in _ANTES_DO_NOME:
@@ -236,8 +250,7 @@ def ler(texto: str) -> Leitura:
     >>> ler("algo para a escola"), ler("quero a camisa azul").tipos
     (Leitura(tipos=(), descreve=True, qual=None), ('camisa',))
     """
-    cruas = passo_1(texto)
-    palavras = _palavras(texto)
+    cruas, palavras = _cruas(texto), _palavras(texto)
     # A primeira palavra que diz alguma coisa, e se antes dela ja se estava a descrever.
     i, vaga = 0, False
     while i < len(cruas) and (
@@ -246,14 +259,18 @@ def ler(texto: str) -> Leitura:
         # «Maquina de lavar» e «meia-calça» sao nomes; «uma maquina para lavar» descreve.
         if _nomeados(palavras, i)[0] > 1:
             break
-        vaga = vaga or cruas[i] in _VAGAS or cruas[i] in _PARA
+        vaga = vaga or cruas[i] in _VAGAS or cruas[i] == "para"
         i += 1
     if i == len(cruas):
         return Leitura()
     comprido, tipos = _nomeados(palavras, i)
     # «Açúcar» e «colar» acabam como um verbo, e sao nomes.
-    vaga = vaga or (not comprido and _e_verbo(cruas[i]))
-    pelo_uso = tuple(q for q, t in _tipos().items() if any(u.casa(palavras) for u in t.usos))
+    vaga = vaga or (not comprido and _e_verbo(cruas[i]) and palavras[i] in _conhecidas())
+    recusadas = {_singular(p) for p in negadas(texto)}
+    pelo_uso = tuple(
+        q for q, t in _tipos().items()
+        if any(u.casa(palavras) for u in t.usos) and not any(n[0] in recusadas for n in t.nomes)
+    )
     # Numa frase comprida, o primeiro nome pode ser so o assunto: «o meu telefone morre a meio do dia…».
     conta_uma_historia = bool(pelo_uso) and (
         sum(p not in _ABERTURA for p in cruas[i:]) > _FRASE_CURTA
@@ -261,12 +278,23 @@ def ler(texto: str) -> Leitura:
         or "que" in cruas[max(0, i - 2) : i]  # «quero que o cafe fique quente»
     )
     if comprido and not vaga and not conta_uma_historia:
-        ditos = tuple(t for t in tipos if not any(_contem(palavras, f) for f in _tipos()[t].fora))
+        ditos = _sem_os_de_fora(palavras, i, comprido, tipos)
         if ditos:
             return Leitura(ditos, qual=_qual(cruas, palavras, i, comprido))
+        # «Leite de coco» nao e leite: o que partilhar a palavra e so parecido.
+        vaga = True
     descreve = vaga or any(
-        a in _PARA and _e_verbo(b) for a, b in zip(cruas, cruas[1:], strict=False)
+        a == "para" and _e_verbo(b) for a, b in zip(cruas, cruas[1:], strict=False)
     )
+    if not pelo_uso and not descreve and sum(p not in _ABERTURA for p in cruas) <= _FRASE_CURTA:
+        # Uma frase curta com uma abertura que nao se conhece: vale o primeiro nome que la estiver.
+        for j in range(i, len(cruas)):
+            if cruas[j] in _DEPOIS_DISTO:
+                break
+            n, quais = _nomeados(palavras, j)
+            quais = _sem_os_de_fora(palavras, j, n, quais) if n else ()
+            if quais:
+                return Leitura(quais, qual=_qual(cruas, palavras, j, n))
     return Leitura(pelo_uso, descreve or bool(pelo_uso))
 
 

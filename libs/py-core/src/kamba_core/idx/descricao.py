@@ -137,7 +137,8 @@ def completar(
     if certa and not leitura.descreve and (not tipos_achados[0] or tipos_achados[0] & pedidos):
         # O cliente disse o nome, e a loja chama-lhe o mesmo. Falta ver se e **aquele**: «feijao preto»
         # numa loja que so tem catarino mostra-se, e nao vai ao carrinho.
-        if tipos_achados[0] and _falta_o_qual(leitura, procura, [linha["nome"] for linha, _ in procura.linhas]):
+        do_tipo = [l["nome"] for (l, _), t in zip(procura.linhas, tipos_achados, strict=True) if t & pedidos]
+        if tipos_achados[0] and _falta_o_qual(leitura, procura, do_tipo):
             return replace(procura, so_parecidos=True, largados=("produto",))
         return procura
     lidas = _do_tipo(conexao, tenant, leitura, procura, tecto_ms) if pedidos else []
