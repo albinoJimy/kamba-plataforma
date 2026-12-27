@@ -28,6 +28,7 @@ import {
   type OpcoesDoRegisto,
   type VoltaDoRegisto,
 } from "../src/onboarding/index.ts";
+import { SQL_RECLAMAR_POR_REGISTAR } from "../src/onboarding/registo.ts";
 import { OpenBaoFakeProvider } from "../src/secrets/index.ts";
 import { apagarTenant, ligar, poolDe } from "./apoio.ts";
 
@@ -163,6 +164,11 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
     assert.deepEqual(await volta(), { registados: 0, motivos: [] });
     assert.equal(doNumero(novo).length, 1);
     assert.deepEqual([doNumero(antigo).length, (await ver(antigo)).pin_ref], [0, null]);
+
+    // O mesmo número, agora ligado com a app do telemóvel: guarda o PIN que já tinha, e não se regista.
+    await cair(novo);
+    await ligarNumero(novo, "coexistencia");
+    assert.deepEqual([await volta(), (await ver(novo)).registado_em], [{ registados: 0, motivos: [] }, null]);
   });
 
   it("2. o número por confirmar, o canal caído e a loja a encerrar não se registam", async () => {
@@ -315,11 +321,18 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
     const l = await loja();
     const outroLote = await ligar("batch");
     try {
-      await Promise.all([volta(), volta({ sql: outroLote as never })]);
-      assert.equal(pedidos.length, 1);
+      // A outra réplica reclamou e ainda não confirmou: esta passa à frente, sem esperar por ela.
+      await outroLote.query("BEGIN");
+      assert.equal((await outroLote.query(SQL_RECLAMAR_POR_REGISTAR, [agora, 10, ESPERAS_DO_REGISTO_MIN])).rows.length, 1);
+      const aoMesmoTempo = volta();
+      await new Promise((resolver) => setTimeout(resolver, 300));
+      await outroLote.query("COMMIT");
+      assert.deepEqual(await aoMesmoTempo, { registados: 0, motivos: [] });
+      assert.equal(pedidos.length, 0);
       // A meio do pedido, o canal cai e o dono liga outra vez: o PIN é o mesmo.
       await cair(l);
       await ligarNumero(l, "cloud_only");
+      agora = minutos(ESPERAS_DO_REGISTO_MIN[0]!);
       const g = graph();
       const aMeio = {
         registar: async (numero: string, pin: string, token: string) => {

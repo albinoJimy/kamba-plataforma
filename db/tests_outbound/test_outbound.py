@@ -185,6 +185,8 @@ FICHEIROS = (
     "tests_bd/avisos_meta.bd.test.ts",
     # KAM-543. A sincronizacao da loja, do pedido a Meta ao `verificado` no guia.
     "tests_bd/sincronizacao.bd.test.ts",
+    # KAM-548. O registo na Meta de um numero novo, e o PIN dele.
+    "tests_bd/registo.bd.test.ts",
 )
 
 #: Os grupos que **tem** de aparecer na saida, um por propriedade que a suite
@@ -295,6 +297,8 @@ GRUPOS = (
     "os avisos da Meta contra a base",
     # KAM-543, do `tests_bd/sincronizacao.bd.test.ts`.
     "a sincronização da loja contra a base (KAM-543)",
+    # KAM-548, do `tests_bd/registo.bd.test.ts`.
+    "o registo de um número novo contra a base (KAM-548)",
 )
 
 #: Testes que **tem** de ter corrido e passado, pelo nome. Lista curta, com os
