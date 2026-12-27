@@ -61,6 +61,8 @@ FICHEIROS = (
     # depois do capacidade e antes do lote, e o `after` dele apaga os casos de
     # recurso que abriu, que o `limpar` do lote.bd nao sabe apagar.
     "tests_bd/confianca.bd.test.ts",
+    # KAM-504: a conta que o dono confirmou, da mudanca ao caso, com a escada e o nivel. Antes do lote.
+    "tests_bd/conta_confirmada.bd.test.ts",
     # KAM-202: a activacao no processo de lote (o catalogo minimo, o teste e o
     # `activar`) e a pagina do dono a abrir a tentativa pela aplicacao.
     "tests_bd/activacao.bd.test.ts",
@@ -104,6 +106,8 @@ GRUPOS = (
     "o resto da purga contra a base",
     "Trust & Safety em produção contra a base",
     "a confiança gradual a correr contra a base",
+    # KAM-504.
+    "a conta confirmada pelo dono",
     "adversarial (f) do KAM-096, os dois lados: a recusa da base e o alerta (KAM-219)",
     "a activação no lote contra a base",
     "a inscrição na base (KAM-236)",

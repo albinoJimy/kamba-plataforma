@@ -12,8 +12,9 @@
  * **Contam o que é novo.** Um sinal ou uma sanção repetidos (a reentrega de um
  * evento, a mesma decisão reaplicada) não contam: a chave da base diz que já
  * existiam, e é o `ServicoDeTrust` que conta. O desfecho de um recurso **não**
- * é um passo, e não conta aqui. O sinal `mudanca_de_conta` nasce num *trigger*
- * (revisão `0067`) e conta-se na varredura que lhe abre o caso.
+ * é um passo, e não conta aqui. O sinal `mudanca_de_conta` e o
+ * `mudanca_de_conta_confirmada` nascem num *trigger* (revisões `0067` e `0156`)
+ * e contam-se na varredura que os põe num caso.
  *
  * **O limite, dito:** as varreduras contam depois do `COMMIT`; o consumidor
  * conta **dentro** da transacção do `consumir`, que não tem gancho depois dela.
@@ -23,7 +24,7 @@
  * shortcut: contagem antes do COMMIT no consumidor; revê-se quando o `consumir`
  * ganhar um gancho depois da transacção (ou um contador por `events_consumed`).
  *
- * **As etiquetas são domínios fechados** (`tipo` 10, `passo` 4, `origem` 2,
+ * **As etiquetas são domínios fechados** (`tipo` 11, `passo` 4, `origem` 2,
  * `varredura` 7, `desfecho` 2, `motivo` 2), e nenhuma leva tenant, sinal nem caso
  * (`OBS-I`). Qual tenant é lê-se da `ts_sanction`, por quem tem papel para isso.
  *

@@ -509,6 +509,8 @@ REV_ORDEM_DAS_TRANCAS = _revisao_por_glob("*_ordem_das_trancas_do_stock.py")
 STOCK_POR_PONTO = "services/com/src/stock/pontos.ts"
 #: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
 REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
+#: KAM-504: a conta que o dono confirmou.
+REV_CONTA_CONFIRMADA = _revisao_por_glob("*_conta_confirmada_pelo_dono.py")
 COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
@@ -9297,12 +9299,10 @@ MUTACOES = [
     #
     # Sete, e cada uma tira uma barreira que so a base tem. A suite e a
     # `tests`, e o modulo que as tem de matar e o `db/tests/test_trust_schema.py`.
-    ("trust: o sinal perde o FORCE da RLS", REV_CORRELACAO,
-     '        f"ALTER TABLE {SINAIS} ADD CONSTRAINT ts_signal_severidade_ck CHECK ({severidade})"\n'
-     '    )\n'
+    ("trust: o sinal perde o FORCE da RLS", REV_CONTA_CONFIRMADA,
+     'ts_signal_detalhe_ck CHECK ({detalhe})")\n'
      '    op.execute(f"ALTER TABLE {SINAIS} FORCE ROW LEVEL SECURITY")\n',
-     '        f"ALTER TABLE {SINAIS} ADD CONSTRAINT ts_signal_severidade_ck CHECK ({severidade})"\n'
-     '    )\n'),
+     'ts_signal_detalhe_ck CHECK ({detalhe})")\n'),
     # O dono da tabela via e escrevia os sinais de todos os tenants. O
     # `test_a_rls_esta_ligada_e_forcada_nas_duas` tem de a matar.
     ("trust: o kamba_app escreve a linha humana e o recurso", REV_TRUST,
@@ -9324,13 +9324,11 @@ MUTACOES = [
     # Uma suspensao sem aviso nem limitacao antes, e sem uma linha escrita a
     # dizer porque. O `test_a_humana_leva_caso_e_o_salto_leva_justificacao` tem
     # de a matar.
-    ("trust: a severidade deixa de ser a do tipo", REV_CORRELACAO,
+    ("trust: a severidade deixa de ser a do tipo", REV_CONTA_CONFIRMADA,
      "                AND severidade = 'media')\n"
-     "            OR (tipo IN ('foto_repetida', 'preco_anomalo',\n"
-     "                         'comprador_noutra_loja_do_dono') AND severidade = 'baixa')\n",
+     "            OR (tipo IN ('foto_repetida', 'preco_anomalo', 'comprador_noutra_loja_do_dono',\n",
      "                AND severidade IN ('baixa', 'media', 'alta'))\n"
-     "            OR (tipo IN ('foto_repetida', 'preco_anomalo',\n"
-     "                         'comprador_noutra_loja_do_dono') AND severidade = 'baixa')\n"),
+     "            OR (tipo IN ('foto_repetida', 'preco_anomalo', 'comprador_noutra_loja_do_dono',\n"),
     # Um sinal de `confirmacao_suspeita` escrito antes do consumidor com
     # severidade `baixa` ficava com a chave e pesava menos. O
     # `test_a_severidade_da_base_e_a_do_modulo_tipo_a_tipo` tem de a matar.
@@ -10772,6 +10770,52 @@ export const MOVER_MORADAS =""",
      '::numeric % 97 = 1',
      '::numeric % 97 >= 0',
      "tests_pagamentos"),
+    # ------------------------------ KAM-504 (a conta que o dono confirmou)
+    ("504: qualquer escrita na conta passa por confirmada", REV_CONTA_CONFIRMADA,
+     "                             WHERE r.tenant_id = v_tenant AND r.aplicado_at = now()\n"
+     "                               AND (r.banco, r.titular, r.iban) = (NEW.banco, NEW.titular, NEW.iban))\n",
+     "                             WHERE true) IS NOT NULL\n",
+     "tests_pagamentos"),
+    ("504: um pedido aplicado antes serve de prova", REV_CONTA_CONFIRMADA,
+     "r.aplicado_at = now()\n",
+     "r.aplicado_at <= now()\n",
+     "tests_pagamentos"),
+    ("504: outra conta vai a boleia da confirmada", REV_CONTA_CONFIRMADA,
+     "                               AND (r.banco, r.titular, r.iban) = (NEW.banco, NEW.titular, NEW.iban))\n",
+     "                             )\n",
+     "tests_pagamentos"),
+    ("504: outro destino do dinheiro vai a boleia da confirmada", REV_CONTA_CONFIRMADA,
+     "(NEW.entidade, NEW.pos_id, NEW.iec,",
+     "(NEW.entidade, NEW.pos_id, OLD.iec,",
+     "tests_pagamentos"),
+    ("504: um dono de ha pouco confirma", REV_CONTA_CONFIRMADA,
+     "now() - interval '30 days'",
+     "now() - interval '1 day'",
+     "tests_pagamentos"),
+    ("504: so se olha para o dono actual", REV_CONTA_CONFIRMADA,
+     "                                 WHERE k.tenant_id = v_tenant\n",
+     "                                 WHERE k.tenant_id = v_tenant AND k.papel = 'dono'\n",
+     "tests_pagamentos"),
+    ("504: a aplicacao forja um sinal confirmado", REV_CONTA_CONFIRMADA,
+     "IF NEW.tipo = 'mudanca_de_conta_confirmada'\n",
+     "IF false\n",
+     "tests_pagamentos"),
+    ("504: a confirmada conta para o risco", "packages/core-ts/src/trust/regras.ts",
+     "    mudanca_de_conta_confirmada: 0,\n",
+     "    mudanca_de_conta_confirmada: 30,\n",
+     "tests_lote"),
+    ("504: um caso por mudanca", "packages/core-ts/src/trust/lote.ts",
+     "chave: caso === null ? `conta_confirmada",
+     "chave: caso !== undefined ? `conta_confirmada",
+     "tests_lote"),
+    ("504: a mudanca junta-se a um caso ja lido", "packages/core-ts/src/trust/sql.ts",
+     "AND c.estado IN ('em_triagem_automatica', 'aberto')\n",
+     "AND c.estado IN ('em_triagem_automatica', 'aberto', 'em_analise')\n",
+     "tests_lote"),
+    ("504: a confirmada pede a suspensao", "packages/core-ts/src/trust/lote.ts",
+     "          recomendar: false,\n",
+     "",
+     "tests_lote"),
     ("402: o toque declara outra cobranca", COMPROVATIVO_DO_CLIENTE,
      '                cobranca=charge_id,\n',
      '',
