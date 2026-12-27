@@ -166,7 +166,11 @@ async def escolheu_por_escrito(deps: Dependencias, estado: Mapping[str, Any], te
 
     if respondeu_ao_eixo(deps, estado, texto) is not None:
         return True
+    from .leitura_da_sugestao import o_que_a_resposta_escolhe
+
     aberta = await opcoes_abertas(deps, estado)
+    if deps.tradutor and o_que_a_resposta_escolhe(deps, estado, aberta):
+        return True
     return escreveu_um_meio(deps, estado, aberta, texto) or bool(
         opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
     )

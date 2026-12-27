@@ -82,7 +82,7 @@ _MAXIMO_DE_PROPOSTAS: Final = 3
 #: `cart_id` ao lado que diz de que versao do carrinho e o indice.
 _TOQUE: Final = re.compile(
     r"cart:(?:(?P<mais>mais)"
-    r"|(?P<accao>mudar|alterar|remover|ver|abrir|rever|ponto|nome):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
+    r"|(?P<accao>mudar|alterar|remover|ver|abrir|rever|ponto|nome|seguir):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
     r"|qtd:(?P<cart_qtd>[A-Za-z0-9_-]{1,64}):(?P<linha_qtd>[0-9]):(?P<n>[1-9][0-9]?))"
 )
 
@@ -366,6 +366,8 @@ async def propor_linhas(
     carrinho["mudado_em"] = estado["turn_id"]
     if vivo and vivo.get("refeito_de"):
         carrinho["refeito_de"] = vivo["refeito_de"]
+    if vivo and vivo.get("sugestao"):
+        carrinho["sugestao"] = vivo["sugestao"]
     carrinho["antes"] = (
         {c: v for c, v in vivo.items() if c not in ("antes", "mudado_em")} if vivo else None
     )
@@ -587,6 +589,9 @@ async def tratar_toque(
     vivo = None if _ja_encomendado(estado) else carrinho_de_partida(deps, estado)
     if vivo is None:
         return _toque_sem_carrinho(deps, estado)
+    if toque["accao"] == "seguir":
+        # KAM-413. Quer o carrinho que tem, seja de que versao for a lista: nada nela se altera.
+        return await mostrar_outra_vez(deps, estado)
     linhas = _ordenadas(vivo)
     indice = toque["linha"]
     if toque["cart_id"] != vivo["cart_id"] or (indice is not None and indice >= len(linhas)):

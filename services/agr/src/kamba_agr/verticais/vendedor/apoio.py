@@ -383,6 +383,11 @@ class Dependencias:
     #: KAM-385. A flag `KAMBA_CODIGO_DO_ARTIGO`: um codigo de barras escrito e uma pesquisa, se a loja
     #: tiver o artigo. Conta com a `ajuda_na_pesquisa`. Desligada por omissao.
     codigo_do_artigo: bool = False
+    #: KAM-413. A flag `KAMBA_SUGESTOES`: quem junta um artigo ao carrinho ve, uma vez, ate tres produtos
+    #: da mesma loja. Conta com a `jornada`, o `tradutor`, que le a resposta escrita, e as `varias_linhas`,
+    #: sem as quais um segundo artigo tomava o lugar do primeiro; e com os filtros do KAM-386, como a ajuda.
+    #: Desligada por omissao. Um «Não, obrigado» que ja esteja no ecra trata-se com ela desligada.
+    sugestoes: bool = False
     #: KAM-383. O registo por loja: `(tenant_id, acontecimento)`, um dos `ACONTECIMENTOS_DA_ENTRADA`.
     registar_entrada: Callable[[str, str], None] | None = None
 
@@ -392,6 +397,8 @@ class Dependencias:
             object.__setattr__(self, "ajuda_na_pesquisa", False)
         if not self.ajuda_na_pesquisa:
             object.__setattr__(self, "codigo_do_artigo", False)
+        if not (self.jornada and self.tradutor and self.varias_linhas):
+            object.__setattr__(self, "sugestoes", False)
         if not self.varias_linhas:
             object.__setattr__(self, "carrinhos_guardados", None)
         if self.moradas is None or not self.varias_linhas:
@@ -471,7 +478,40 @@ def _mensagens_deste_turno(estado: Mapping[str, Any]) -> list[str]:
             textos.append(conteudo)
     if not textos and estado.get("input_kind") == "location":
         return []  # KAM-395: uma localizacao nao tem texto, e a frase de ontem nao fala por ela
-    return textos or [_texto_do_cliente(estado)]
+    textos = textos or [_texto_do_cliente(estado)]
+    recusas = (estado.get("escolha_do_turno") or {}).get("recusas")
+    return _sem_as_recusas(textos, recusas) if recusas else textos
+
+
+#: Onde acaba uma parte do que o cliente diz: a pontuacao, ou um «quero» ou um «mas» sem ela.
+_FIM_DA_CLAUSULA: Final = re.compile(
+    r"[,;.!]+(?=\s|$)|\n+|\s+(?=mas\b)|(?<!não)(?<!nao)\s+(?=(?:quero|queria|prefiro|quanto|confirm\w+)\b)", re.IGNORECASE
+)
+
+
+def clausulas(texto: str) -> list[tuple[int, int]]:
+    """`(principio, fim)` de cada parte do texto, por ordem: «não quero, quanto custa a entrega?» tem duas."""
+    fins = [*((m.start(), m.end()) for m in _FIM_DA_CLAUSULA.finditer(texto)), (len(texto), len(texto))]
+    partes, de = [], 0
+    for ate, seguinte in fins:
+        if texto[de:ate].strip():
+            partes.append((de, ate))
+        de = seguinte
+    return partes
+
+
+def _sem_as_recusas(textos: list[str], recusas: Sequence[Sequence[int]]) -> list[str]:
+    """As mensagens sem o que nelas so recusava a sugestao (KAM-413); a que so recusava sai inteira."""
+    ditas = {tuple(r) for r in recusas}
+    restam: list[str] = []
+    for i, texto in enumerate(textos):
+        partes = clausulas(texto)
+        ficam = [p for j, p in enumerate(partes) if (i, j) not in ditas]
+        if len(ficam) == len(partes):
+            restam.append(texto)
+        elif ficam:
+            restam.append(", ".join(texto[de:ate].strip() for de, ate in ficam))
+    return restam
 
 
 def _ultima_resposta(estado: Mapping[str, Any]) -> str:

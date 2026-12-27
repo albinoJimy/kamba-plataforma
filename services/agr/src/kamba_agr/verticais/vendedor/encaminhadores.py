@@ -241,7 +241,7 @@ def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
         _botao_do_turno(estado) == BOTAO_CANCELAR
         # KAM-460: escrito, tambem ja largou o carrinho, e a encomenda que continua tem de se dizer.
         or (intencao == "outro" and _fala_de_cancelar(estado))
-        or estado.get("escolha_do_turno")
+        or (estado.get("escolha_do_turno") or {}).get("repetir")
         # KAM-388 e KAM-384: «Outro produto» e «Procurar produto» so perguntam o que se procura.
         or quer_outro_produto(estado)
         # KAM-394: apagar os dados do cliente nao precisa de modelo.

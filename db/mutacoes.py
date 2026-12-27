@@ -288,6 +288,7 @@ INDICE = "db/indice.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
 IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
 IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
+IDX_SUGESTOES = "libs/py-core/src/kamba_core/idx/sugestoes.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
@@ -479,6 +480,8 @@ RETIRADA = "packages/core-ts/src/screening/retirada.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
 APOIO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
+SUGESTOES_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/sugestoes.py"
+RECUSA_DA_SUGESTAO = "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_sugestao.py"
 AJUDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ajuda.py"
 VARIANTES_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/variantes.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
@@ -509,6 +512,10 @@ REV_ORDEM_DAS_TRANCAS = _revisao_por_glob("*_ordem_das_trancas_do_stock.py")
 STOCK_POR_PONTO = "services/com/src/stock/pontos.ts"
 #: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
 REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
+#: KAM-504: a conta que o dono confirmou.
+REV_CONTA_CONFIRMADA = _revisao_por_glob("*_conta_confirmada_pelo_dono.py")
+#: KAM-519: confirmar a conta tranca pela ordem de quem troca o dono e de quem para a loja.
+REV_TRANCAS_DA_CONTA = _revisao_por_glob("*_ordem_das_trancas_da_conta.py")
 COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
@@ -9181,6 +9188,25 @@ MUTACOES = [
      "     AND v.publicado\n     AND {_ACTIVA}\n   GROUP BY", PRODUTOS),
     ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
      "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
+    # KAM-413, em `tests_produtos/test_sugestoes.py`: o que se sugere vende-se, e nao diz o que uma pessoa comprou.
+    ("sugestoes: sugere um esgotado", IDX_SUGESTOES,
+     "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.publicado AND", PRODUTOS),
+    ("sugestoes: sugere um despublicado", IDX_SUGESTOES,
+     "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.stock_nivel <> 'esgotado' AND", PRODUTOS),
+    ("sugestoes: uma so pessoa ja faz um par", IDX_SUGESTOES,
+     "GROUP BY l.ref HAVING count(DISTINCT l.contact_id) >= {MINIMO_DE_PESSOAS}", "GROUP BY l.ref", PRODUTOS),
+    ("sugestoes: uma so compra muda a ordem da categoria", IDX_SUGESTOES,
+     "GROUP BY ref HAVING count(DISTINCT contact_id) >= {MINIMO_DE_PESSOAS}", "GROUP BY ref", PRODUTOS),
+    ("sugestoes: as compras do dono contam", IDX_SUGESTOES,
+     "       AND NOT EXISTS (SELECT FROM da_casa c WHERE c.contact_id = coalesce(f.para, o.contact_id))\n", "", PRODUTOS),
+    ("sugestoes: uma cadeia de fusoes sao varias pessoas", IDX_SUGESTOES,
+     "WHERE c.merged_into IS NOT NULL AND k.passos < 16", "WHERE false", PRODUTOS),
+    ("sugestoes: uma compra com o dinheiro por devolver conta", IDX_SUGESTOES,
+     "'cancelada', 'reembolso_pendente', 'em_disputa', 'reembolsada'", "'cancelada', 'reembolsada'", PRODUTOS),
+    ("sugestoes: a loja que as desligou continua a sugerir", IDX_SUGESTOES,
+     "        if not sugerir.valor:\n", "        if False:\n", PRODUTOS),
+    ("sugestoes: sugere o que ja esta no carrinho", IDX_SUGESTOES,
+     "AND o.sku = ANY(%s::text[]))", "AND o.sku = ANY(%s::text[]) AND false)", PRODUTOS),
     # KAM-385, em `tests_produtos/test_ajuda.py`: `test_um_artigo_pausado_nao_se_encontra_pelo_codigo`,
     # `test_a_igual_ganha_a_que_so_difere_nos_hifenes` e `test_o_codigo_de_doze_e_o_de_treze_com_o_zero_sao_o_mesmo`.
     ("codigo: mostra um artigo pausado", IDX_AJUDA,
@@ -9297,12 +9323,10 @@ MUTACOES = [
     #
     # Sete, e cada uma tira uma barreira que so a base tem. A suite e a
     # `tests`, e o modulo que as tem de matar e o `db/tests/test_trust_schema.py`.
-    ("trust: o sinal perde o FORCE da RLS", REV_CORRELACAO,
-     '        f"ALTER TABLE {SINAIS} ADD CONSTRAINT ts_signal_severidade_ck CHECK ({severidade})"\n'
-     '    )\n'
+    ("trust: o sinal perde o FORCE da RLS", REV_CONTA_CONFIRMADA,
+     'ts_signal_detalhe_ck CHECK ({detalhe})")\n'
      '    op.execute(f"ALTER TABLE {SINAIS} FORCE ROW LEVEL SECURITY")\n',
-     '        f"ALTER TABLE {SINAIS} ADD CONSTRAINT ts_signal_severidade_ck CHECK ({severidade})"\n'
-     '    )\n'),
+     'ts_signal_detalhe_ck CHECK ({detalhe})")\n'),
     # O dono da tabela via e escrevia os sinais de todos os tenants. O
     # `test_a_rls_esta_ligada_e_forcada_nas_duas` tem de a matar.
     ("trust: o kamba_app escreve a linha humana e o recurso", REV_TRUST,
@@ -9324,13 +9348,11 @@ MUTACOES = [
     # Uma suspensao sem aviso nem limitacao antes, e sem uma linha escrita a
     # dizer porque. O `test_a_humana_leva_caso_e_o_salto_leva_justificacao` tem
     # de a matar.
-    ("trust: a severidade deixa de ser a do tipo", REV_CORRELACAO,
+    ("trust: a severidade deixa de ser a do tipo", REV_CONTA_CONFIRMADA,
      "                AND severidade = 'media')\n"
-     "            OR (tipo IN ('foto_repetida', 'preco_anomalo',\n"
-     "                         'comprador_noutra_loja_do_dono') AND severidade = 'baixa')\n",
+     "            OR (tipo IN ('foto_repetida', 'preco_anomalo', 'comprador_noutra_loja_do_dono',\n",
      "                AND severidade IN ('baixa', 'media', 'alta'))\n"
-     "            OR (tipo IN ('foto_repetida', 'preco_anomalo',\n"
-     "                         'comprador_noutra_loja_do_dono') AND severidade = 'baixa')\n"),
+     "            OR (tipo IN ('foto_repetida', 'preco_anomalo', 'comprador_noutra_loja_do_dono',\n"),
     # Um sinal de `confirmacao_suspeita` escrito antes do consumidor com
     # severidade `baixa` ficava com a chave e pesava menos. O
     # `test_a_severidade_da_base_e_a_do_modulo_tipo_a_tipo` tem de a matar.
@@ -10772,6 +10794,67 @@ export const MOVER_MORADAS =""",
      '::numeric % 97 = 1',
      '::numeric % 97 >= 0',
      "tests_pagamentos"),
+    # ------------------------------ KAM-504 (a conta que o dono confirmou)
+    ("504: qualquer escrita na conta passa por confirmada", REV_CONTA_CONFIRMADA,
+     "                             WHERE r.tenant_id = v_tenant AND r.aplicado_at = now()\n"
+     "                               AND (r.banco, r.titular, r.iban) = (NEW.banco, NEW.titular, NEW.iban))\n",
+     "                             WHERE true) IS NOT NULL\n",
+     "tests_pagamentos"),
+    ("504: um pedido aplicado antes serve de prova", REV_CONTA_CONFIRMADA,
+     "r.aplicado_at = now()\n",
+     "r.aplicado_at <= now()\n",
+     "tests_pagamentos"),
+    ("504: outra conta vai a boleia da confirmada", REV_CONTA_CONFIRMADA,
+     "                               AND (r.banco, r.titular, r.iban) = (NEW.banco, NEW.titular, NEW.iban))\n",
+     "                             )\n",
+     "tests_pagamentos"),
+    ("504: outro destino do dinheiro vai a boleia da confirmada", REV_CONTA_CONFIRMADA,
+     "(NEW.entidade, NEW.pos_id, NEW.iec,",
+     "(NEW.entidade, NEW.pos_id, OLD.iec,",
+     "tests_pagamentos"),
+    ("504: um dono de ha pouco confirma", REV_CONTA_CONFIRMADA,
+     "now() - interval '30 days'",
+     "now() - interval '1 day'",
+     "tests_pagamentos"),
+    ("504: so se olha para o dono actual", REV_CONTA_CONFIRMADA,
+     "                                 WHERE k.tenant_id = v_tenant\n",
+     "                                 WHERE k.tenant_id = v_tenant AND k.papel = 'dono'\n",
+     "tests_pagamentos"),
+    ("504: a aplicacao forja um sinal confirmado", REV_CONTA_CONFIRMADA,
+     "IF NEW.tipo = 'mudanca_de_conta_confirmada'\n",
+     "IF false\n",
+     "tests_pagamentos"),
+    ("504: a confirmada conta para o risco", "packages/core-ts/src/trust/regras.ts",
+     "    mudanca_de_conta_confirmada: 0,\n",
+     "    mudanca_de_conta_confirmada: 30,\n",
+     "tests_lote"),
+    ("504: um caso por mudanca", "packages/core-ts/src/trust/lote.ts",
+     "chave: caso === null ? `conta_confirmada",
+     "chave: caso !== undefined ? `conta_confirmada",
+     "tests_lote"),
+    ("504: a mudanca junta-se a um caso ja lido", "packages/core-ts/src/trust/sql.ts",
+     "AND c.estado IN ('em_triagem_automatica', 'aberto')\n",
+     "AND c.estado IN ('em_triagem_automatica', 'aberto', 'em_analise')\n",
+     "tests_lote"),
+    ("504: junta-se a um caso aberto a meio da volta", "packages/core-ts/src/revisao/servico.ts",
+     "        if (p.soPorLer !== true) {\n",
+     "        if (true) {\n",
+     "tests_lote"),
+    ("504: quem ja recebia passa por primeira conta", REV_CONTA_CONFIRMADA,
+     "OLD.iban IS NULL AND coalesce(btrim(OLD.manual_instrucoes), '') = ''",
+     "OLD.iban IS NULL",
+     "tests_pagamentos"),
+    ("504: a confirmada pede a suspensao", "packages/core-ts/src/trust/lote.ts",
+     "          soParaVer: true,\n",
+     "",
+     "tests_lote"),
+    ("519: confirmar a conta prende a loja antes da tranca", REV_TRANCAS_DA_CONTA,
+     # A ordem, e nao o `upgrade`: esse apanhava-o a descida, sem provar nada da corrida.
+     "          PERFORM pg_advisory_xact_lock_shared(hashtextextended('confirmacoes' || ':' || v_tenant::text, 0));\n"
+     "          PERFORM 1 FROM platform.tenants t WHERE t.id = v_tenant FOR UPDATE;",
+     "          PERFORM 1 FROM platform.tenants t WHERE t.id = v_tenant FOR UPDATE;\n"
+     "          PERFORM pg_advisory_xact_lock_shared(hashtextextended('confirmacoes' || ':' || v_tenant::text, 0));",
+     "tests_pagamentos"),
     ("402: o toque declara outra cobranca", COMPROVATIVO_DO_CLIENTE,
      '                cobranca=charge_id,\n',
      '',
@@ -11806,6 +11889,30 @@ export const MOVER_MORADAS =""",
     # KAM-387: `test_ajuda_na_pesquisa`, por esta ordem: `test_a_que_esgotou_entretanto_nao_se_oferece`,
     # `test_pedir_mais_do_que_ha_nao_e_estar_esgotado`, `test_havendo_um_com_stock_a_lista_e_a_de_sempre`,
     # `test_uma_pergunta_por_fazer_ou_uma_falha_nossa_nao_e_um_nao_ha` e `test_a_guarda_nao_a_da_como_fora_de_ambito`.
+    # (As `sugestoes:` a seguir sao do KAM-413, em `test_sugestoes`.)
+    ("sugestoes: mais do que uma por carrinho", SUGESTOES_NO_AGR,
+     '        or carrinho.get("sugestao")\n', "", AGR_UNIT),
+    ("sugestoes: uma alteracao ou uma recusa levam sugestao", SUGESTOES_NO_AGR,
+     "    return falado if falado in novos else None\n", "    return falado or None\n", AGR_UNIT),
+    ("sugestoes: o cancelar com todas as letras deixa de cancelar", RECUSA_DA_SUGESTAO,
+     "    if any(quer_cancelar(t) or largou_o_carrinho(t) for t in textos):\n", "    if False:\n", AGR_UNIT),
+    ("sugestoes: a lista de um carrinho largado ainda responde", RECUSA_DA_SUGESTAO,
+     '    if vivo is None or not marca.get("skus"):\n        return None\n    if aberta is not None:\n',
+     "    if aberta is not None:\n", AGR_UNIT),
+    ("sugestoes: a recusa do que esta no carrinho nao o tira", RECUSA_DA_SUGESTAO,
+     "    return na_sugestao >= no_carrinho if no_carrinho or na_sugestao else", "    return True if no_carrinho or na_sugestao else",
+     AGR_UNIT),
+    ("sugestoes: a recusa leva a outra mensagem com ela", RECUSA_DA_SUGESTAO,
+     "                resta = True\n", "                pass\n", AGR_UNIT),
+    ("sugestoes: varios de uma vez mudam a quantidade do que la esta", RECUSA_DA_SUGESTAO,
+     "    if all(_VARIOS.match(d) for d in ditos):\n", "    if False:\n", AGR_UNIT),
+    ("sugestoes: com um sugerido aberto o «nao quero» larga o carrinho", RECUSA_DA_SUGESTAO,
+     "    mostrado = None if na_lista else _sugerido_a_vista(deps, estado)\n", "    mostrado = None\n", AGR_UNIT),
+    ("sugestoes: o nome de um sugerido le-se como um bairro", "services/agr/src/kamba_agr/verticais/vendedor/entrega.py",
+     "        if logo_a_seguir and await _responde_a_sugestao(deps, estado):\n", "        if False:\n", AGR_UNIT),
+    ("sugestoes: a lista repetida leva o preco de antes", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '            "intent": "produto" if artigos else "outro",\n', '            "intent": "produto" if artigos and not seguir else "outro",\n',
+     AGR_UNIT),
     ("ajuda: oferece o que esgotou entretanto", AJUDA_NO_AGR,
      "        if sku not in sem_stock and _mostra_se(oferta) and (", "        if _mostra_se(oferta) and (", AGR_UNIT),
     ("ajuda: pedir de mais passa por esgotado", AJUDA_NO_AGR,
@@ -13670,6 +13777,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_encomenda_incerta",
     # KAM-389: idem, para as mutacoes `variantes:` do AGR.
     "test_variantes_na_conversa",
+    # KAM-413: idem, para as mutacoes `sugestoes:` do AGR.
+    "test_sugestoes",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:

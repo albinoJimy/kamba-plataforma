@@ -498,6 +498,8 @@ async def ler_a_resposta(deps: Dependencias, estado: Mapping[str, Any]) -> dict[
     logo_a_seguir = _logo_a_seguir(deps, escolha, turno)
     consumidas: tuple[str, ...] = ()
     if lidas:
+        if logo_a_seguir and await _responde_a_sugestao(deps, estado):
+            return None
         lido = await _pelo_texto(deps, estado, escolha, lidas, logo_a_seguir)
         if lido is None:
             return None
@@ -515,6 +517,21 @@ async def ler_a_resposta(deps: Dependencias, estado: Mapping[str, Any]) -> dict[
         "cart": dict(renovado, entrega=nova),
         **({"messages": _mascarar(consumidas)} if consumidas else {}),
     }
+
+
+async def _responde_a_sugestao(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+    """Se a mensagem escolhe um produto sugerido, ou recusa todos (KAM-413): «a saia» nao e um bairro."""
+    from .escolha import opcoes_que_o_texto_escolhe
+    from .leitura import _texto_do_turno
+    from .leitura_da_sugestao import o_que_a_resposta_escolhe, seguir_no_ecra
+
+    aberta = await opcoes_abertas(deps, estado) if deps.sugestoes else None
+    if aberta is None or seguir_no_ecra(deps, estado, aberta) is None:
+        return False
+    return bool(
+        o_que_a_resposta_escolhe(deps, estado, aberta)
+        or opcoes_que_o_texto_escolhe(deps, estado, _texto_do_turno(estado), aberta)
+    )
 
 
 async def _pelo_pin(

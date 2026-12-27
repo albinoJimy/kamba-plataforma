@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import re
 import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -207,7 +208,7 @@ class TestComprovativo(ComTransferencia):
         self.assertEqual((antes, retirar()), ("com_retidos", "com_retidos"))
 
 
-class TestDadosBancarios(ComTransferencia):
+class ComContaBancaria(ComTransferencia):
     def setUp(self) -> None:
         super().setUp()
         self.semente.execute(
@@ -231,6 +232,8 @@ class TestDadosBancarios(ComTransferencia):
         self.semente.execute("SELECT banco, titular, iban FROM platform.payment_accounts WHERE id = %s", (self.conta,))
         return tuple(self.semente.fetchone())
 
+
+class TestDadosBancarios(ComContaBancaria):
     def test_so_muda_com_o_codigo_escrito_pelo_dono(self) -> None:
         self.assertEqual(self.pedir(), "pedido")
         self.assertEqual(self.na_conta(), (None, None, None), "pedir nao muda nada")
@@ -302,6 +305,200 @@ class TestDadosBancarios(ComTransferencia):
         ):
             with self.subTest(papel=papel, sql=sql):
                 self.assertErroSql("42501", self.cursor_papel(papel, self.tenant), sql)
+
+
+class TestQuemEsperaPorQuem(ComContaBancaria):
+    """KAM-519: a tranca das confirmacoes antes da linha da loja, em todas as funcoes que pedem as duas."""
+
+    A_TRANCA = "SELECT pg_advisory_xact_lock(hashtextextended('confirmacoes' || ':' || %s, 0))"
+
+    def em_fundo(self, cursor, sql: str, argumentos: tuple) -> tuple[threading.Thread, list]:
+        """Corre noutro fio, e volta quando ja esta a espera de outra ligacao."""
+        cursor.execute("SET LOCAL statement_timeout = '15s'")
+        cursor.execute("SELECT pg_backend_pid()")
+        [quem] = cursor.fetchone()
+        saida: list = []
+
+        def correr() -> None:
+            try:
+                cursor.execute(sql, argumentos)
+                saida.append(cursor.fetchone()[0])
+                cursor.connection.commit()
+            except Exception as erro:  # noqa: BLE001 - o ensaio le-o
+                saida.append(erro.args[0]["C"])
+                cursor.connection.rollback()
+
+        fio = threading.Thread(target=correr)
+        fio.start()
+        limite = time.monotonic() + 10
+        while time.monotonic() < limite:
+            self.semente.execute("SELECT cardinality(pg_blocking_pids(%s))", (quem,))
+            if self.semente.fetchone()[0]:
+                return fio, saida
+            time.sleep(0.02)
+        fio.join(15)
+        self.fail(f"nao ficou a espera: {saida}")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.addCleanup(self.semente.execute, "UPDATE platform.tenants SET owner_contact_id = NULL WHERE id = %s", (self.tenant,))
+
+    def com_a_confirmacao_a_meio(self, cursor, sql: str, argumentos: tuple) -> tuple:
+        """`cursor` ja tem a tranca das confirmacoes quando o dono escreve o codigo, e so depois faz o resto."""
+        self.pedir()
+        cursor.execute(self.A_TRANCA, (self.tenant,))
+        fio, saida = self.em_fundo(
+            self.cursor_papel("app", self.tenant), "SELECT platform.conta_bancaria_confirmar(%s, %s)", (CODIGO, self.dono))
+        try:
+            cursor.execute(sql, argumentos)
+            [feito] = cursor.fetchone()
+            cursor.connection.commit()
+        finally:
+            cursor.connection.rollback()
+            fio.join(15)
+        return str(feito), saida
+
+    def test_trocar_o_dono_e_confirmar_a_conta_acabam_os_dois(self) -> None:
+        self.assertEqual(
+            self.com_a_confirmacao_a_meio(
+                self.cursor_papel("identity", self.tenant),
+                "SELECT platform.definir_dono(%s, 'troca_de_telefone', true)", (self.segundo,)),
+            (self.dono, ["invalido"]), "quem ja nao e o dono nao muda a conta")
+        self.assertEqual(self.na_conta(), (None, None, None))
+
+    def test_parar_a_loja_e_confirmar_a_conta_acabam_os_dois(self) -> None:
+        """Quem para as confirmacoes tem pressa: o telefone do dono pode estar roubado."""
+        parar = self.cursor_papel("breakglass", self.tenant)
+        self.assertEqual(
+            self.com_a_confirmacao_a_meio(
+                parar, "SELECT platform.confirmacoes_suspender(NULL, 'telefone roubado', 'ana')", ()),
+            ("loja_suspensa", ["paradas"]))
+        self.assertEqual(self.na_conta(), (None, None, None))
+
+    def test_nenhuma_funcao_prende_a_loja_antes_da_tranca(self) -> None:
+        """Le o corpo de todas as funcoes, e por isso apanha tambem uma nova. So ve a loja presa as claras: a que
+        um `INSERT` prende pela chave estrangeira, ou outra funcao por dentro, so a apanham os ensaios de cima."""
+        a_tranca = re.compile(r"hashtextextended\(\s*'confirmacoes'|confirmacoes_suspensas_trancar\(|confirmacao_parada\(")
+        a_loja = re.compile(
+            r"\b(FROM|JOIN)\s+(platform\.)?tenants\b[^;]*\bFOR\s+(NO\s+KEY\s+UPDATE|UPDATE|SHARE|KEY\s+SHARE)\b"
+            r"|\bUPDATE\s+(platform\.)?tenants\b", re.IGNORECASE)
+        self.semente.execute(
+            "SELECT oid::regprocedure::text, prosrc FROM pg_proc WHERE pronamespace = 'platform'::regnamespace")
+        ordens = {}
+        for nome, corpo in self.semente.fetchall():
+            corpo = re.sub(r"--[^\n]*|/\*.*?\*/", "", corpo, flags=re.DOTALL)
+            tranca, loja = a_tranca.search(corpo), a_loja.search(corpo)
+            if tranca and loja:
+                ordens[nome] = tranca.start() < loja.start()
+        self.assertEqual([nome for nome, certa in ordens.items() if not certa], [])
+        # As que ja pedem as duas: sem elas, as expressoes deixaram de as reconhecer.
+        self.assertLessEqual(
+            {"definir_dono", "confirmador_pedir", "conta_bancaria_confirmar"},
+            {nome.removeprefix("platform.").split("(")[0] for nome in ordens})
+
+
+class TestOSinalDaMudanca(ComContaBancaria):
+    """KAM-504: so a mudanca que o dono confirmou, com o mesmo dono ha 30 dias, e `mudanca_de_conta_confirmada`."""
+
+    CONFIRMADA = "mudanca_de_conta_confirmada"
+    OUTRA = "mudanca_de_conta"
+
+    def setUp(self) -> None:
+        super().setUp()
+        factories.contexto(self.semente, self.tenant)
+        factories.aceitar_contratos_vigentes(self.semente, self.tenant)
+        self.semente.execute("UPDATE platform.tenants SET estado = 'ativo' WHERE id = %s", (self.tenant,))
+        self.addCleanup(self.repor_a_base)
+
+    def repor_a_base(self) -> None:
+        """Os ensaios de descida da suite correm depois: a `0143` recusa com um IBAN, e a `0156` com um destes sinais.
+        A `ts_signal` e append-only: os *triggers* desligam-se e voltam, como estavam, na mesma instrucao."""
+        self.cursor.connection.rollback()
+        self.identidade.connection.rollback()
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET banco = NULL, titular = NULL, iban = NULL WHERE id = %s", (self.conta,))
+        self.semente.execute(
+            "DO $$ BEGIN ALTER TABLE platform.ts_signal DISABLE TRIGGER USER; "
+            f"DELETE FROM platform.ts_signal WHERE tenant_id = '{self.tenant}'; "
+            "ALTER TABLE platform.ts_signal ENABLE TRIGGER USER; "
+            "ALTER TABLE platform.ts_signal ENABLE ALWAYS TRIGGER ts_signal_confirmada; END $$")
+
+    def sinais(self) -> list[tuple]:
+        self.semente.execute(
+            "SELECT tipo, severidade, detalhe FROM platform.ts_signal WHERE tenant_id = %s ORDER BY criado_at, id",
+            (self.tenant,))
+        return [tuple(linha) for linha in self.semente.fetchall()]
+
+    def mudar(self, iban: str = IBAN) -> None:
+        codigo = hashlib.sha256(uuid.uuid4().bytes).hexdigest()
+        self.assertEqual((self.pedir(iban, codigo), self.escrever(codigo=codigo)), ("pedido", "aplicado"))
+
+    def test_o_sinal_diz_que_foi_o_dono_e_nada_da_conta(self) -> None:
+        self.semente.execute("UPDATE platform.payment_accounts SET manual_instrucoes = NULL WHERE id = %s", (self.conta,))
+        self.mudar()
+        self.mudar(OUTRO_IBAN)
+        self.assertEqual(self.sinais(), [
+            (self.CONFIRMADA, "baixa", {"primeira_conta": True}), (self.CONFIRMADA, "baixa", {"primeira_conta": False})])
+
+    def test_quem_ja_recebia_pelas_instrucoes_nao_e_a_primeira_conta(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET manual_instrucoes = 'IBAN antigo' WHERE id = %s", (self.conta,))
+        self.mudar()
+        self.assertIn((self.CONFIRMADA, "baixa", {"primeira_conta": False}), self.sinais())
+
+    def test_o_dono_mudou_ha_menos_de_30_dias(self) -> None:
+        for dias, tipo in ((29, self.OUTRA), (31, self.CONFIRMADA)):
+            with self.subTest(dias=dias):
+                self.semente.execute(
+                    "UPDATE platform.contacts SET papel_mudou_at = now() - make_interval(days => %s) WHERE contact_id = %s",
+                    (dias, self.dono))
+                self.mudar(iban_de_ensaio(dias))
+                self.assertEqual(self.sinais()[-1][0], tipo)
+
+    def test_conta_a_saida_do_dono_anterior(self) -> None:
+        """A saga da ao dono novo um `papel_mudou_at` vazio: a data da troca fica so no contacto que saiu."""
+        self.semente.execute(
+            "UPDATE platform.contacts SET papel_mudou_at = now() - interval '2 days' WHERE contact_id = %s", (self.segundo,))
+        self.mudar()
+        self.assertEqual(self.sinais(), [(self.OUTRA, "alta", {})])
+
+    def test_por_outro_caminho_e_como_antes(self) -> None:
+        self.semente.execute("UPDATE platform.payment_accounts SET banco = 'BAI', titular = 'Ana', iban = %s WHERE id = %s",
+                             (IBAN, self.conta))
+        self.semente.execute("UPDATE platform.tenants SET nif = '5000000009' WHERE id = %s", (self.tenant,))
+        self.assertEqual(self.sinais(), [(self.OUTRA, "alta", {})] * 2)
+
+    def test_o_que_mais_mudar_na_mesma_transaccao_nao_vai_a_boleia(self) -> None:
+        """Depois da confirmada, na mesma transaccao, outro destino do dinheiro e outra conta."""
+        self.pedir()
+        cursor = self.ligar("admin").cursor()
+        cursor.execute("SELECT set_config('app.tenant_id', %s, true)", (self.tenant,))
+        cursor.execute("SELECT platform.conta_bancaria_confirmar(%s, %s)", (CODIGO, self.dono))
+        self.assertEqual(cursor.fetchone()[0], "aplicado")
+        cursor.execute("UPDATE platform.payment_accounts SET iec = 'outro' WHERE id = %s", (self.conta,))
+        cursor.execute("UPDATE platform.payment_accounts SET iban = %s WHERE id = %s", (OUTRO_IBAN, self.conta))
+        cursor.execute("UPDATE platform.tenants SET nif = '5000000008' WHERE id = %s", (self.tenant,))
+        cursor.connection.commit()
+        self.assertEqual(sorted(s[0] for s in self.sinais()), [self.OUTRA] * 3 + [self.CONFIRMADA])
+
+    def test_um_pedido_aplicado_antes_nao_serve_de_prova(self) -> None:
+        self.mudar()
+        self.mudar(OUTRO_IBAN)
+        lote = self.cursor_papel("batch")
+        lote.execute("UPDATE platform.payment_accounts SET iban = %s WHERE id = %s", (IBAN, self.conta))
+        lote.connection.commit()
+        self.assertEqual([s[0] for s in self.sinais()], [self.CONFIRMADA] * 2 + [self.OUTRA])
+
+    def test_nenhum_papel_grava_um_sinal_confirmado(self) -> None:
+        for papel in ("app", "batch"):
+            with self.subTest(papel=papel):
+                self.assertErroSql(
+                    "42501", self.cursor_papel(papel, self.tenant),
+                    "INSERT INTO platform.ts_signal (tenant_id, tipo, severidade, ref_evento, detalhe, ocorrido_em) "
+                    "VALUES (%s, %s, 'baixa', gen_random_uuid(), '{}', now())", (self.tenant, self.CONFIRMADA))
+                for sql in ("UPDATE platform.payment_account_changes SET aplicado_at = now()",
+                            "INSERT INTO platform.payment_account_changes (tenant_id) VALUES (NULL)"):
+                    self.assertErroSql("42501", self.cursor_papel(papel, self.tenant), sql)
 
 
 def sql_do_painel(ficheiro: str, nome: str) -> str:

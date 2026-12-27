@@ -194,7 +194,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: flag `KAMBA_VARIANTES` (KAM-389). O toque `var:{sku}:{eixo}:{valor}` e uma compra e toma a aresta
 #: dela; a pergunta vai no `draft["variante"]`, que e so do turno. Um *checkpoint* de antes le-se igual.
 #: Sem no nem aresta novos.
-VERSAO_DO_GRAFO: Final = "1.28.0"
+#: **1.29.0:** o que se sugere a quem junta um artigo acrescenta a chave `sugestao` ao `cart`, com o turno e
+#: os `sku`, atras da flag `KAMBA_SUGESTOES` (KAM-413). O toque `cart:seguir:{cart_id}` e uma compra e toma a
+#: aresta dela; a lista vai no `draft["sugestao"]`, que e so do turno. Um *checkpoint* de antes le-se igual.
+#: Sem no nem aresta novos.
+VERSAO_DO_GRAFO: Final = "1.29.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

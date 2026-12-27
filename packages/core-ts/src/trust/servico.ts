@@ -179,6 +179,11 @@ export class ServicoDeTrust implements EfeitosDeTrust {
     readonly justificacaoDoSalto: string | null;
     /** A idempotência da proposta: a mesma chave é o mesmo caso. */
     readonly chave: string;
+    /**
+     * `true`: o caso é para uma pessoa ver, e não a pedir o passo (KAM-504). Só
+     * se lhe junta mais enquanto ninguém o abriu. Por omissão, pede o passo.
+     */
+    readonly soParaVer?: boolean;
   }): Promise<ResultadoDaAbertura> {
     const fila = this.#exigirFila();
     if (!CHAVE_DA_PROPOSTA.test(p.chave)) throw new RangeError("chave da proposta fora da forma");
@@ -196,8 +201,9 @@ export class ServicoDeTrust implements EfeitosDeTrust {
         ...p.sinais.map((ref) => ({ tipo: "ts_signal", ref })),
         { tipo: "ts_proposta", ref: JSON.stringify({ passo: p.passo, justificacao: p.justificacaoDoSalto }) },
       ],
-      recomendacao: "rejeitar",
-      prioridade: this.#l.prioridadeDaProposta,
+      ...(p.soParaVer === true
+        ? { recomendacao: "investigar" as const, prioridade: this.#l.prioridadeDaContaConfirmada, soPorLer: true }
+        : { recomendacao: "rejeitar" as const, prioridade: this.#l.prioridadeDaProposta }),
     });
   }
 

@@ -22,7 +22,7 @@ import time
 import unittest
 
 from tests_jornadas.agr_apressado import PERIODO_AQUI
-from tests_jornadas.partes import COM_AS_JORNADAS, NAS_DUAS, corre_aqui, parte
+from tests_jornadas.partes import COM_AS_JORNADAS, EM_TODAS, NA_TERCEIRA, PARTES, corre_aqui, parte
 from tests_jornadas.pilha import RAIZ
 from tests_jornadas.pilha_da_loja import PilhaDaLoja
 
@@ -38,7 +38,7 @@ GUIOES = (
     "menu", "filtros", "ajuda_na_pesquisa",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
-    "variantes",
+    "variantes", "sugestoes",
 )
 #: Os guioes que so `staging` responde, e porque.
 SO_EM_STAGING = {
@@ -130,11 +130,14 @@ class Medicoes(unittest.TestCase):
         medicoes = {nome for nome, m in modulos.items() if hasattr(m, "comando") and hasattr(m, "guiao")}
         self.assertEqual(medicoes, {*GUIOES, *SO_EM_STAGING})
 
-    def test_00_as_duas_partes_juntas_correm_todos_os_guioes(self) -> None:
-        partes = {p: {g for g in GUIOES if corre_aqui(g, p)} for p in ("1", "2")}
-        self.assertEqual(partes["1"] | partes["2"], set(GUIOES))
-        self.assertEqual(partes["1"] & partes["2"], set(NAS_DUAS))
-        self.assertEqual({*COM_AS_JORNADAS, *NAS_DUAS} - set(GUIOES), set(), "um nome que ja nao existe")
+    def test_00_as_partes_juntas_correm_todos_os_guioes(self) -> None:
+        partes = {p: {g for g in GUIOES if corre_aqui(g, p)} for p in PARTES}
+        self.assertEqual(set().union(*partes.values()), set(GUIOES))
+        for guiao in GUIOES:
+            em = [p for p in PARTES if guiao in partes[p]]
+            self.assertEqual(len(em), len(PARTES) if guiao in EM_TODAS else 1, f"{guiao} corre nas partes {em}")
+        self.assertEqual({*COM_AS_JORNADAS, *NA_TERCEIRA, *EM_TODAS} - set(GUIOES), set(), "um nome que ja nao existe")
+        self.assertEqual({*COM_AS_JORNADAS} & {*NA_TERCEIRA}, set(), "um guiao em duas listas")
 
     def test_00_um_pedido_desconhecido_ao_kubectl_falha(self) -> None:
         feito = subprocess.run(

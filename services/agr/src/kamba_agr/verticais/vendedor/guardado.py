@@ -187,6 +187,8 @@ def _como_carrinho(deps: Dependencias, estado: Mapping[str, Any], lido: Any) -> 
         "faltam_artigos": faltam,
         "expira_at": deps.relogio() + deps.ttl_do_carrinho_s,
         "retomado_em": estado["turn_id"],
+        # KAM-413: quem volta ao que deixou continua dali, sem sugestoes.
+        "sugestao": {"turno": 0, "skus": ()},
     }
 
 

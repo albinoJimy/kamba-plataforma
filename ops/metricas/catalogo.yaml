@@ -385,6 +385,7 @@ metricas:
           - mudanca_de_conta
           - violacao_de_categoria
           - comprador_noutra_loja_do_dono
+          - mudanca_de_conta_confirmada
 
   # ------------------------------------------------- off-boarding (KAM-210)
   #

@@ -38,6 +38,7 @@ export const TIPOS_DE_SINAL = [
   "mudanca_de_conta",
   "violacao_de_categoria",
   "comprador_noutra_loja_do_dono",
+  "mudanca_de_conta_confirmada",
 ] as const;
 export type TipoDeSinal = (typeof TIPOS_DE_SINAL)[number];
 
@@ -60,6 +61,7 @@ export const SEVERIDADE_DO_TIPO: Readonly<Record<TipoDeSinal, Severidade>> = {
   mudanca_de_conta: "alta",
   violacao_de_categoria: "alta",
   comprador_noutra_loja_do_dono: "baixa",
+  mudanca_de_conta_confirmada: "baixa",
 };
 
 /** A escada, por ordem. Domínio de `ts_sanction.passo`. */
@@ -76,7 +78,9 @@ export interface PoliticaDeRisco {
   /**
    * Peso de cada tipo no risco composto. O `foto_repetida` e o
    * `comprador_noutra_loja_do_dono` são informativos: peso 0 (o segundo por
-   * decisão do fundador de 2026-11-21, D6 do KAM-208).
+   * decisão do fundador de 2026-11-21, D6 do KAM-208). O
+   * `mudanca_de_conta_confirmada` também, por decisão do fundador de 2026-12-27
+   * (KAM-504): vê-o uma pessoa, e não penaliza a loja.
    */
   readonly pesos: Readonly<Record<TipoDeSinal, number>>;
   /** Meia-vida do decaimento, em dias. */
@@ -120,6 +124,7 @@ export const POLITICA_DE_RISCO: PoliticaDeRisco = {
     mudanca_de_conta: 30,
     violacao_de_categoria: 35,
     comprador_noutra_loja_do_dono: 0,
+    mudanca_de_conta_confirmada: 0,
   },
   meiaVidaDias: 30,
   limiarDoAviso: 30,
@@ -306,7 +311,9 @@ export function risco(sinais: readonly SinalParaRisco[], agora: Date, p: Politic
   let soma = 0;
   for (const s of sinais) {
     const idade = Math.max(0, agora.getTime() - s.ocorridoEm.getTime()) / DIA;
-    soma += p.pesos[s.tipo] * 0.5 ** (idade / p.meiaVidaDias);
+    // O `?? 0`: a base pode já ter um tipo que esta versão não conhece, e um
+    // `NaN` calava também os passos dos outros sinais (KAM-504).
+    soma += (p.pesos[s.tipo] ?? 0) * 0.5 ** (idade / p.meiaVidaDias);
   }
   return Math.min(100, Math.floor(soma));
 }
