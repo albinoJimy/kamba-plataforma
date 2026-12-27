@@ -49,8 +49,12 @@ SEGREDO = STAGING.segredo
 NOMES = "kamba-staging-valores-nomes"
 #: Onde os valores aparecem dentro do contentor, um ficheiro por chave.
 PASTA = "/run/kamba/valores"
-#: O `--commit` e o `--pais` sao dados; o endereco publico le-o o guiao do `Ingress`.
-COMO_DO_NO = {"entrada", "pais", "commit"}
+#: O `--pais` e um dado; o endereco publico le-o o guiao do `Ingress`.
+COMO_DO_NO = {"entrada", "pais"}
+#: O que a imagem ja traz gravado (KAM-446). O compose passa-o porque la quem instala o sabe; aqui o Secret ficava com
+#: o commit do ultimo `segredos`, e o processo declarava-o por cima do da imagem. O molde nao lhe toca, e uma chave
+#: antiga que continue no Secret nao chega ao Pod.
+DA_IMAGEM = frozenset({"KAMBA_COMMIT_SHA"})
 
 #: As cadeias de ligacao do `kamba_batch` (as outras sao do papel que o nome diz, ou do `kamba_app`).
 DO_BATCH = (
@@ -158,6 +162,10 @@ def forma(nome: str) -> str:
     return "hex"
 
 
+def _do_molde(servico: fonte.Servico) -> list[tuple[str, str]]:
+    return sorted((chave, modelo) for chave, modelo in servico.do_deploy.items() if chave not in DA_IMAGEM)
+
+
 class Classificacao:
     """Para cada nome que um molde le: de onde vem o valor."""
 
@@ -169,7 +177,7 @@ class Classificacao:
         #: nome -> (tipo, argumento), so para os que vao ao Secret.
         self.base: dict[str, tuple[str, str]] = {}
         for servico in servicos.values():
-            for chave, modelo in servico.do_deploy.items():
+            for chave, modelo in _do_molde(servico):
                 for achado in _INTERPOLACAO.finditer(modelo):
                     if achado.group(0) != "$$":
                         self._classificar(achado["nome"], self._exigida(servico.nome, chave, achado))
@@ -274,7 +282,7 @@ def molde(servico: fonte.Servico, classificacao: Classificacao) -> tuple[str, li
     lidos: set[str] = set()
     corpo: list[str] = []
     c = classificacao.configuracao
-    for chave, modelo in sorted(servico.do_deploy.items()):
+    for chave, modelo in _do_molde(servico):
         exigida = (servico.nome, chave) in classificacao.exigidas
         corpo.append(f'{chave}="{_converter(modelo, classificacao, exigida, lidos)}"')
     # As cadeias de ligacao montam-se antes de quem as usa, da senha do papel.
@@ -624,7 +632,7 @@ def comando(raiz: Path, opcoes, servicos: Mapping[str, fonte.Servico] | None = N
     aplicar.exigir_staging(opcoes.ambiente, {})
     servicos = servicos if servicos is not None else fonte.ler(raiz)
     classificacao = Classificacao(raiz, servicos, Configuracao(raiz, getattr(opcoes, "configuracao", None)))
-    dados = {"pais": opcoes.pais, "commit": opcoes.commit or _commit(raiz)}
+    dados = {"pais": opcoes.pais}
     if transporte is None:
         transporte = transporte_ssh(opcoes.ssh, opcoes.chave, getattr(opcoes, "doppler", False))
     # `--so` vazio (uma variavel por preencher) recusa: correr sem ele mudava o resto.
@@ -636,18 +644,11 @@ def comando(raiz: Path, opcoes, servicos: Mapping[str, fonte.Servico] | None = N
     return correr_no_no(transporte, guiao(classificacao, opcoes.ambiente, dados, ["k3s", "kubectl"], so))
 
 
-def _commit(raiz: Path) -> str:
-    return subprocess.run(
-        ["git", "-C", str(raiz), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
-    ).stdout.strip()
-
-
 def argumentos(analisador) -> None:
     analisador.add_argument("--ambiente", required=True)
     analisador.add_argument("--ssh", required=True, help="o destino do ssh; nao se versiona")
     analisador.add_argument("--chave", type=Path, required=True)
     analisador.add_argument("--pais", required=True, help="o pais do armazenamento (ADR-008)")
-    analisador.add_argument("--commit", help="por omissao, o HEAD")
     analisador.add_argument("--configuracao", type=Path)
     analisador.add_argument("--doppler", action="store_true", help="corre o guiao no no com `doppler run --`")
     analisador.add_argument("--so", metavar="NOMES", help="muda so estas chaves de terceiros, separadas por virgulas")

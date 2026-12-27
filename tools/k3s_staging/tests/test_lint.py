@@ -254,6 +254,11 @@ class TestPropriedades(unittest.TestCase):
                 next(x for x in o[f"{nome}.yaml"] if x["kind"] == "ConfigMap")
             ),
         }
+        if not any("secret" in f for f in fontes(mexido()[1])):
+            # Sem chaves nao ha Secret (KAM-446: o `registo-pg` so lia o commit): dar-lho e que e a mutacao.
+            mutacoes = {k: mutacoes[k] for k in ("outro molde", "sem lancador", "o molde le outra", "sem o molde")} | {
+                "um Secret a mais": lambda o, f: f.append({"secret": {"name": "outro", "items": [{"key": "X", "path": "valores/X"}]}}),
+            }
         for o_que, mudar in mutacoes.items():
             objectos, por_nome = mexido()
             mudar(objectos, fontes(por_nome))

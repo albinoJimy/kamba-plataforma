@@ -190,7 +190,7 @@ class TestRecusas(Ensaio):
                 self.assertEqual(self.correr()[0], 2)
 
     def test_uma_configuracao_com_outra_forma(self):
-        for mau in (self.configuracao(KAMBA_COMMIT_SHA="outra"), self.pasta / "nao-existe.yaml"):
+        for mau in (self.configuracao(KAMBA_STORAGE_DESTINO_COUNTRY="outra"), self.pasta / "nao-existe.yaml"):
             with self.subTest(mau.name):
                 self.assertEqual(self.correr("--configuracao", str(mau))[0], 2)
         caminho = self.configuracao()
