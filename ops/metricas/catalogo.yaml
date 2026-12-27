@@ -546,6 +546,15 @@ metricas:
     ajuda: Idade do numero de loja ligado ha mais tempo e por confirmar, em segundos.
     etiquetas: []
 
+  # ------------------------------------- a loja que passou o teste e nao se activou (KAM-547)
+  - nome: onboarding_activacao_parada_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do teste passado mais antigo de uma loja por activar, em segundos.
+    etiquetas: []
+
   # ------------------------------------- a releitura dos conteudos (KAM-499)
   #
   # Do mesmo processo, de cinco em cinco minutos, porque percorrem o catalogo.

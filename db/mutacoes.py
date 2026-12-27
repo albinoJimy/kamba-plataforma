@@ -486,6 +486,8 @@ REV_AVISOS_DO_REGISTO = _revisao_por_glob("*_avisos_depois_da_aprovacao.py")
 #: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
 REV_NUMERO_DA_LOJA = _revisao_por_glob("*_conferir_o_numero_da_loja.py")
 CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
+#: KAM-547: os gates e o canal que a activacao escreve.
+SINAIS_DA_ACTIVACAO = "packages/core-ts/src/activacao/sinais.ts"
 #: KAM-500: o que ninguem leu. O numero da revisao tambem e provisorio.
 REV_POR_LER = _revisao_por_glob("*_por_ler_nao_e_recusado.py")
 PUBLICAR_OS_PEDIDOS = "services/com/src/releitura/publicar.ts"
@@ -12400,6 +12402,43 @@ export const MOVER_MORADAS =""",
      "GRANT UPDATE ({DO_LOTE}, numero_tentado_at) ON",
      "GRANT UPDATE ON",
      "tests"),
+    # ------------------------------------------------------------- KAM-547
+    ("activacao: um texto de ensaio conta em producao", SINAIS_DA_ACTIVACAO,
+     "this.#aceitaEnsaio = ambienteQueAvisa(ambiente);",
+     "this.#aceitaEnsaio = ambienteQueAvisa(ambiente) || true;",
+     "tests_lote"),
+    ("activacao: um contrato por aceitar passa", SINAIS_DA_ACTIVACAO,
+     "l.em_falta.length > 0",
+     "l.em_falta.length > 9",
+     "tests_lote"),
+    ("activacao: um canal com restricao liga-se sem ela", SINAIS_DA_ACTIVACAO,
+     "CASE WHEN c.motivo_restricao IS NULL THEN 'ativo' ELSE 'restrito' END",
+     "'ativo'",
+     "tests_lote"),
+    ("activacao: um numero por confirmar liga-se", SINAIS_DA_ACTIVACAO,
+     "AND NOT g.numero_confirmado)",
+     "AND false)",
+     "tests_lote"),
+    ("activacao: a loja activa-se e o canal fica por ligar", "packages/core-ts/src/activacao/gates.ts",
+     "await this.#d.canais.ligar(caso.tenantId);",
+     "await Promise.resolve();",
+     "tests_lote"),
+    ("teste do dono: qualquer conversa da loja passa", "packages/core-ts/src/chr/consultas.ts",
+     "       AND v.teste_recebido_at >= s.iniciada_em) AS aberto",
+     "       ) AS aberto",
+     "tests_lote"),
+    ("teste do dono: passa depois da janela", "packages/core-ts/src/chr/consultas.ts",
+     "AND s.expira_em >= $3",
+     "",
+     "tests_lote"),
+    ("teste do dono: o assistente serve uma loja por activar", "libs/py-core/src/kamba_core/ten/consultas.py",
+     "AND now() BETWEEN s.iniciada_em AND s.expira_em",
+     "",
+     "tests_ten"),
+    ("teste do dono: um teste fechado ainda abre o assistente", "libs/py-core/src/kamba_core/ten/consultas.py",
+     "AND s.resultado = 'pendente'",
+     "",
+     "tests_ten"),
     # ------------------------------------------------------------- KAM-538
     ("avisos do registo: a aplicacao muda o aviso todo", REV_AVISOS_DO_REGISTO,
      "UPDATE (enviado_at) ON {AVISOS} TO kamba_app",

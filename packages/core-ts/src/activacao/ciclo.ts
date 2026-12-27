@@ -79,7 +79,7 @@ import { CanaisSql, SinaisSql, SQL_LIGAR_CANAIS_ESQUECIDOS } from "./sinais.ts";
 import type { ClienteSql } from "../screening/sql.ts";
 import type { CofreDaLigacao } from "../secrets/atendimento.ts";
 
-/** Uma volta por minuto: a janela do teste é de 60 s (*proposta*), e o dono espera pela resposta. */
+/** Uma volta por minuto: a janela do teste é de cinco minutos (*proposta*), e o dono espera pela resposta. */
 export const INTERVALO_DA_ACTIVACAO_POR_OMISSAO_MS = 60_000;
 
 /**
