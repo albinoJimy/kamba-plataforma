@@ -248,6 +248,8 @@ export function cookieDoPainel(cabecalho: unknown): string | null {
  * este separador, e nunca é a da assinatura.
  */
 export const DOMINIO_DO_BILHETE_DO_PAINEL = "kamba/painel/bilhete/v2";
+/** O de quem volta para ver o estado do registo (KAM-538): a mesma forma, e um não serve no lugar do outro. */
+export const DOMINIO_DO_BILHETE_DA_VOLTA = "kamba/onboarding/volta/v1";
 
 /**
  * Validade do bilhete, em segundos. ***Proposta***: 10 min — o dobro dos 5 min de
@@ -255,25 +257,30 @@ export const DOMINIO_DO_BILHETE_DO_PAINEL = "kamba/painel/bilhete/v2";
  */
 export const VALIDADE_DO_BILHETE_S = 10 * 60;
 
-function chaveDoBilhete(chave: Uint8Array): Buffer {
-  return createHmac("sha256", chave).update(DOMINIO_DO_BILHETE_DO_PAINEL).update("\u0000cifra").digest();
+function chaveDoBilhete(chave: Uint8Array, dominio: string): Buffer {
+  return createHmac("sha256", chave).update(dominio).update("\u0000cifra").digest();
 }
 
 /**
  * O bilhete de um caso: `b2.<iv>.<cifra>.<etiqueta>`, em base64url. Não
  * autentica: só diz, a quem o sabe abrir, de que caso é o código.
  */
-export function cunharBilhete(casoId: string, chave: Uint8Array, agora: Date): string {
+export function cunharBilhete(casoId: string, chave: Uint8Array, agora: Date, dominio = DOMINIO_DO_BILHETE_DO_PAINEL): string {
   if (!UUID.test(casoId)) throw new Error("bilhete do painel mal formado");
   const iv = randomBytes(12);
-  const cifra = createCipheriv("aes-256-gcm", chaveDoBilhete(chave), iv);
+  const cifra = createCipheriv("aes-256-gcm", chaveDoBilhete(chave, dominio), iv);
   const texto = `${casoId}.${Math.floor(agora.getTime() / 1000) + VALIDADE_DO_BILHETE_S}`;
   const corpo = Buffer.concat([cifra.update(texto, "utf8"), cifra.final()]);
   return `b2.${iv.toString("base64url")}.${corpo.toString("base64url")}.${cifra.getAuthTag().toString("base64url")}`;
 }
 
 /** O caso de um bilhete válido e dentro do prazo, ou `null`. Contra as duas chaves do anel. */
-export function lerBilhete(bruto: unknown, anel: readonly (Uint8Array | null)[], agora: Date): string | null {
+export function lerBilhete(
+  bruto: unknown,
+  anel: readonly (Uint8Array | null)[],
+  agora: Date,
+  dominio = DOMINIO_DO_BILHETE_DO_PAINEL,
+): string | null {
   if (typeof bruto !== "string" || bruto.length > 200) return null;
   const partes = bruto.split(".");
   if (partes.length !== 4 || partes[0] !== "b2") return null;
@@ -285,7 +292,7 @@ export function lerBilhete(bruto: unknown, anel: readonly (Uint8Array | null)[],
     if (!(chave instanceof Uint8Array)) continue;
     let texto: string;
     try {
-      const decifra = createDecipheriv("aes-256-gcm", chaveDoBilhete(chave), Buffer.from(ivT, "base64url"));
+      const decifra = createDecipheriv("aes-256-gcm", chaveDoBilhete(chave, dominio), Buffer.from(ivT, "base64url"));
       decifra.setAuthTag(Buffer.from(etiquetaT, "base64url"));
       texto = Buffer.concat([decifra.update(Buffer.from(corpoT, "base64url")), decifra.final()]).toString("utf8");
     } catch {

@@ -40,14 +40,16 @@ const ETAPAS: Readonly<Record<EtapaDoRegisto, string>> = {
   vaga: "A sua loja está criada, e espera vez para ligar o número do WhatsApp: só podemos ligar algumas por semana. Volte a esta página para ver se já chegou a sua vez.",
   preparar: "O número da sua loja está ligado. Falta ter produtos à venda e fazer uma mensagem de teste.",
   aberta: "A sua loja está aberta.",
+  suspensa: "A sua loja está parada, e os clientes não conseguem comprar. Para saber porquê, fale com o seu contacto da KAMBÁ.",
   cancelado: "O seu pedido foi cancelado, e a loja não abriu. Para saber porquê ou recomeçar, fale com o seu contacto da KAMBÁ.",
   parado: "Este pedido parou, e já não segue. Para recomeçar, fale com o seu contacto da KAMBÁ.",
   recurso: "Recebemos o seu recurso. Uma pessoa da KAMBÁ vai ver o seu pedido, e avisamos por SMS quando houver resposta.",
   aprovado: "O seu pedido foi aprovado. Estamos a criar a sua loja, e não tem de fazer nada. Avisamos por SMS quando puder ligar o número do WhatsApp.",
 };
 
-const RECURSOS: Readonly<Record<"aceite" | "mantido", string>> = {
+const RECURSOS: Readonly<Record<"aceite" | "aceite_e_recusado" | "mantido", string>> = {
   aceite: "O seu recurso foi aceite.",
+  aceite_e_recusado: "O seu recurso foi aceite, mas o pedido não foi aprovado por outra razão.",
   mantido: "Uma pessoa da KAMBÁ viu o seu recurso, e a decisão mantém-se. É final.",
 };
 
@@ -116,7 +118,7 @@ function mostrar(e) {
   motivo.textContent = e.motivo === null ? "" : MOTIVOS[e.motivo];
   recurso.hidden = !e.podeRecorrer;
   decidido.hidden = e.recurso === null;
-  decidido.textContent = e.recurso === null ? "" : RECURSOS[e.recurso];
+  decidido.textContent = e.recurso === null ? "" : RECURSOS[e.recurso === "aceite" && e.etapa === "recusado" ? "aceite_e_recusado" : e.recurso];
   // Só um dos três: a ligação que há para dar o passo seguinte, ou com quem falar se não houver.
   const passo = { ligar: "ligar", preparar: "painel", aberta: "painel" }[e.etapa];
   for (const [nome, no] of Object.entries(passos)) {
@@ -362,6 +364,7 @@ const RECUSAS = {
   campo: "Esse NIF não está certo. Confirme-o e tente outra vez.",
   limite: "Há demasiados pedidos desta rede. Tente outra vez daqui a uma hora.",
   abuso: "A página ficou aberta demasiado tempo, ou respondeu depressa demais. Recarregue-a e tente outra vez.",
+  indisponivel: "Agora não conseguimos enviar códigos. Tente mais tarde, ou fale com o seu contacto da KAMBÁ.",
 };
 let referencia = null;
 
@@ -386,7 +389,7 @@ f.addEventListener("submit", async (ev) => {
     if (r.ok) {
       referencia = j.referencia;
       g.hidden = false;
-      aviso.textContent = "Se houver um pedido com este NIF, enviámos um código por SMS ao telefone com que se registou. Pode demorar dois minutos.";
+      aviso.textContent = "Se houver um pedido com este NIF, enviámos um código por SMS ao telefone com que se registou. Pode demorar dois minutos. Se não chegar, tente mais tarde ou fale com o seu contacto da KAMBÁ.";
     } else aviso.textContent = RECUSAS[j.erro] || SEM_RESPOSTA;
   } catch { aviso.textContent = SEM_RESPOSTA; }
   botao.disabled = false;
@@ -398,7 +401,7 @@ g.addEventListener("submit", async (ev) => {
     const r = await mandar("/api/voltar/codigo", { referencia, codigo: new FormData(g).get("codigo") });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.certo === true) { location.assign("/entrar/documentos"); return; }
-    aviso.textContent = r.ok || r.status === 403
+    aviso.textContent = r.status === 429 ? RECUSAS.limite : r.ok || r.status === 403
       ? "O código não está certo ou já passou do prazo. Se não chegou nenhum, confirme o NIF ou fale com o seu contacto da KAMBÁ."
       : SEM_RESPOSTA;
   } catch { aviso.textContent = SEM_RESPOSTA; }

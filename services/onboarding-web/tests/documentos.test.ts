@@ -14,6 +14,7 @@ import { politicaCorrente } from "@kamba/core-ts/screening";
 
 import { createApp } from "../src/app.ts";
 import { ClienteDosDocumentos, DocumentosIndisponiveisError } from "../src/documentos/cliente.ts";
+import { DOMINIO_DO_BILHETE_DA_VOLTA, cunharBilhete } from "../src/painel/sessao.ts";
 import { paginaDeVolta, paginaDoDocumento, paginaDosDocumentos } from "../src/documentos/pagina.ts";
 import { ENVIOS_AO_MESMO_TEMPO, ENVIOS_POR_HORA, rotasDosDocumentosDoDono, type OpcoesDosDocumentosDoDono } from "../src/documentos/rotas.ts";
 import { soTermosPermitidos } from "../src/lote/documentos/categoria.ts";
@@ -61,8 +62,9 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
       voltar: async (p) => {
         visto.push(`voltar:${String(p.nif)}`);
         if (p.nif === "mau") throw new RegistoRecusado("campo", "nif_forma");
-        return { referencia: cunharReferencia("volta", REGISTO, CHAVE), envio: Promise.reject(new Error("sem SMS")) };
+        return { onboardingId: REGISTO, envio: Promise.reject(new Error("sem SMS")) };
       },
+      podeConferirVolta: async () => o.notas === undefined,
       concluirOtp: async (id) => (visto.push(`concluir:${id}`), true),
     },
     otp: { verificar: async (_id, codigo) => (codigo === "123456" ? "acertou" : codigo === "000000" ? "sem_desafio" : "errou") as never },
@@ -71,6 +73,8 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
   });
   return { app, visto, sms };
 }
+
+const daVolta = (): string => cunharBilhete(REGISTO, CHAVE, new Date(), DOMINIO_DO_BILHETE_DA_VOLTA);
 
 /** A sessão de outro registo. */
 const outro = (n: number): Record<string, string> => ({
@@ -246,9 +250,25 @@ describe("KAM-538: o dono volta dias depois para ver o estado", () => {
     assert.deepEqual(visto, ["voltar:5410000123AB", `concluir:${REGISTO}`]);
   });
 
+  it("a referência não mostra o registo, e dois pedidos do mesmo NIF dão duas (achado da revisão)", async () => {
+    const { app } = montar();
+    const [a, b] = await Promise.all([1, 2].map(async () => (await pedir(app, "/api/voltar", { nif: "5410000123AB" })).text()));
+    assert.notEqual(a, b);
+    for (const r of [a!, b!]) {
+      const partes = (JSON.parse(r) as { referencia: string }).referencia.split(".").map((p) => Buffer.from(p, "base64url").toString("latin1"));
+      assert.ok(!r.includes(REGISTO) && !partes.some((p) => p.includes(REGISTO)));
+    }
+  });
+
+  it("acima do tecto da rede não se confere código nenhum", async () => {
+    const { app, visto } = montar({ notas: 99 });
+    const r = await pedir(app, "/api/voltar/codigo", { referencia: daVolta(), codigo: "123456" });
+    assert.deepEqual([r.status, r.headers.get("set-cookie"), visto], [429, null, []]);
+  });
+
   it("um código errado e um NIF sem registo respondem o mesmo, e não dão sessão", async () => {
     const { app, visto } = montar();
-    const referencia = cunharReferencia("volta", REGISTO, CHAVE);
+    const referencia = daVolta();
     const respostas = await Promise.all(["999999", "000000", undefined].map(async (codigo) => {
       const r = await pedir(app, "/api/voltar/codigo", { referencia, codigo });
       return [r.status, await r.text(), r.headers.get("set-cookie")];
@@ -259,7 +279,7 @@ describe("KAM-538: o dono volta dias depois para ver o estado", () => {
 
   it("uma referência de outro fim, ou mexida, não chega ao código", async () => {
     const { app } = montar();
-    for (const referencia of [undefined, "x", cunharReferencia("ticket", REGISTO, CHAVE), cunharReferencia("sessao", REGISTO, CHAVE), `${cunharReferencia("volta", REGISTO, CHAVE)}x`]) {
+    for (const referencia of [undefined, "x", cunharReferencia("ticket", REGISTO, CHAVE), cunharReferencia("sessao", REGISTO, CHAVE), cunharBilhete(REGISTO, CHAVE, new Date()), `${daVolta()}x`]) {
       const r = await pedir(app, "/api/voltar/codigo", { referencia, codigo: "123456" });
       assert.deepEqual([r.status, r.headers.get("set-cookie")], [403, null]);
     }
@@ -381,7 +401,7 @@ describe("KAM-531: o que o dono vê", () => {
     assert.equal(etapa({ fase: "rejeitado", emRecurso: true }), "recurso");
     for (const [fase, esperada] of [
       ["aprovado", "aprovado"], ["provisionando", "aprovado"], ["lista_espera", "vaga"], ["aguarda_es", "ligar"],
-      ["aguarda_catalogo", "preparar"], ["aguarda_teste", "preparar"], ["activo", "aberta"], ["cancelado", "cancelado"], ["abandonado", "parado"],
+      ["aguarda_catalogo", "preparar"], ["aguarda_teste", "preparar"], ["activo", "aberta"], ["suspenso", "suspensa"], ["cancelado", "cancelado"], ["abandonado", "parado"],
     ] as const) {
       assert.equal(etapa({ fase }), esperada, fase);
       assert.equal(estadoDoRegisto({ ...base, fase }).podeRecorrer, false, fase);
@@ -389,11 +409,14 @@ describe("KAM-531: o que o dono vê", () => {
       assert.equal(etapa({ fase, emRecurso: true }), esperada, fase);
     }
     const recurso = (r: Partial<LeituraDoRegisto>): string | null => estadoDoRegisto({ ...base, ...r }).recurso;
-    assert.equal(recurso({ fase: "rejeitado", recursoDecidido: "mantido" }), "mantido");
+    assert.equal(recurso({ fase: "rejeitado", recursoDecidido: "mantido", recusaAutomatica: false }), "mantido");
     assert.equal(recurso({ fase: "aprovado", recursoDecidido: "aceite" }), "aceite");
     assert.equal(recurso({ documentos: lidos, emFalta: ["aceite"], recursoDecidido: "aceite" }), "aceite");
     for (const fase of ["aguarda_es", "activo", "cancelado"]) assert.equal(recurso({ fase, recursoDecidido: "aceite" }), null, fase);
     assert.equal(recurso({ fase: "cancelado", recursoDecidido: "mantido" }), null);
+    // Dois casos recusados: não se diz «é final» com o botão de recorrer ao lado, nem se cala o que se ganhou.
+    assert.equal(recurso({ fase: "rejeitado", recursoDecidido: "mantido", recusaAutomatica: false, recorrivel: "outro" }), null);
+    assert.equal(recurso({ fase: "rejeitado", recursoDecidido: "aceite", recusaAutomatica: false, recorrivel: "outro" }), "aceite");
     const pedido = estadoDoRegisto({ ...base, documentos: lidos, pedidos: ["bi", "nif"], comPessoa: true });
     assert.deepEqual([pedido.etapa, pedido.documentos.bi, pedido.documentos.nif], ["documentos", "pedido", "pedido"]);
     // O que uma pessoa aprovou não se volta a pedir, mesmo que a máquina não o tenha lido.
@@ -414,6 +437,7 @@ describe("KAM-531: o que o dono vê", () => {
       [{ etapa: "aberta" }, "A sua loja está aberta.", ["painel"]],
       [{ etapa: "recusado", motivo: "documento_expirado", podeRecorrer: true }, "O seu pedido não foi aprovado.", ["motivo", "recurso", "contacto"]],
       [{ etapa: "recusado", motivo: "documento_expirado", recurso: "mantido" }, "O seu pedido não foi aprovado.", ["motivo", "recurso-decidido"]],
+      [{ etapa: "suspensa" }, "A sua loja está parada, e os clientes não conseguem comprar. Para saber porquê, fale com o seu contacto da KAMBÁ.", []],
       [{ etapa: "contratos", recurso: "aceite" }, "", ["recurso-decidido"]],
       [{ etapa: "cancelado" }, "O seu pedido foi cancelado, e a loja não abriu. Para saber porquê ou recomeçar, fale com o seu contacto da KAMBÁ.", []],
       [{ etapa: "parado" }, "Este pedido parou, e já não segue. Para recomeçar, fale com o seu contacto da KAMBÁ.", []],
@@ -426,6 +450,14 @@ describe("KAM-531: o que o dono vê", () => {
         const a = ["ligar", "painel", "falar", "voltar", "motivo", "recurso", "recurso-decidido"].filter((id) => nos[id]?.hidden === false);
         assert.deepEqual(a.sort(), [...esperados].sort(), `${e.etapa} ${montado}`);
       }
+    }
+    for (const [e, texto] of [
+      [{ etapa: "recusado", motivo: "categoria_nao_permitida", podeRecorrer: true, recurso: "aceite" }, "O seu recurso foi aceite, mas o pedido não foi aprovado por outra razão."],
+      [{ etapa: "recusado", motivo: "categoria_nao_permitida", recurso: "mantido" }, "Uma pessoa da KAMBÁ viu o seu recurso, e a decisão mantém-se. É final."],
+      [{ etapa: "aprovado", recurso: "aceite" }, "O seu recurso foi aceite."],
+    ] as const) {
+      const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true }), { ...ESTADO, ...e });
+      assert.equal(nos["recurso-decidido"]!.textContent, texto);
     }
     const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true }), null);
     assert.equal(nos["voltar"]!.hidden, false, "sem sessão, diz por onde se volta");

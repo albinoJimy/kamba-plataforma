@@ -72,15 +72,24 @@ export const SQL_DO_CASO = `SELECT id, onboarding_id, tenant_id, doc_tipo, doc_r
   extraido_enc, flags, score, resultado, versao_regras, custo_micro_usd, criado_at
   FROM platform.kyc_check WHERE onboarding_id = $1 ORDER BY criado_at, id`;
 
+/**
+ * **Quem recomeça não se repete a si próprio** (decisão do fundador de 2026-12-27). Não conta um registo
+ * cancelado ou abandonado com o mesmo NIF e o mesmo telefone deste. Um recusado conta sempre. Depois de rodar
+ * o *pepper* os dois não batem, e o caso vai a uma pessoa, como antes.
+ */
+const naoEOMesmoDono = (k: string): string => `NOT EXISTS (SELECT 1 FROM platform.onboarding_case este
+    JOIN platform.onboarding_case outro ON outro.nif_hmac = este.nif_hmac AND outro.phone_hmac = este.phone_hmac
+   WHERE este.id = $1 AND outro.id = ${k}.onboarding_id AND outro.fase IN ('cancelado', 'abandonado'))`;
+
 export const SQL_PHASH_NOUTRO_CASO = `SELECT EXISTS (
-  SELECT 1 FROM platform.kyc_check
-   WHERE onboarding_id <> $1 AND phash IS NOT NULL
+  SELECT 1 FROM platform.kyc_check k
+   WHERE onboarding_id <> $1 AND phash IS NOT NULL AND ${naoEOMesmoDono("k")}
      AND bit_count(('x' || encode(phash, 'hex'))::bit(64)
                    # ('x' || encode($2::bytea, 'hex'))::bit(64)) <= $3) AS visto`;
 
 /** O `shortcut:` do varrimento do cabeçalho vale também aqui: a unicidade começa pelo caso, e não pelo ficheiro. */
 export const SQL_FICHEIRO_NOUTRO_CASO = `SELECT EXISTS (
-  SELECT 1 FROM platform.kyc_check WHERE onboarding_id <> $1 AND sha256 = $2) AS visto`;
+  SELECT 1 FROM platform.kyc_check k WHERE onboarding_id <> $1 AND sha256 = $2 AND ${naoEOMesmoDono("k")}) AS visto`;
 
 /** Só o resultado e o *score*: as `flags` são do ficheiro (achado A1). */
 export const SQL_DECIDIR = `UPDATE platform.kyc_check

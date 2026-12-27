@@ -472,6 +472,21 @@ class TestDocumentosDaLoja(ComServico):
         self.por_a_fase(registo, "aguarda_es")
         self.assertEqual(self.estado(sessao)["etapa"], "ligar")
         self.ate_ao_aviso(registo, ("aprovado", None, True), ("ligar_numero", None, True))
+        # Na fila da Meta espera vez, e quando ela chega ha outro SMS.
+        cursor = self.cursor()
+        cursor.execute("INSERT INTO platform.waitlist_entry (onboarding_id, tenant_id, aprovado_em, na_fila_desde) "
+                       "SELECT id, tenant_id, now(), now() FROM platform.onboarding_case WHERE id = %s", (registo,))
+        self.assertEqual(self.estado(sessao)["etapa"], "vaga")
+        cursor.execute("UPDATE platform.waitlist_entry SET estado = 'convidado', convite_hash = decode(repeat('ab', 32), 'hex'), "
+                       "convidado_em = clock_timestamp(), convite_expira_em = now() + interval '3 days' WHERE onboarding_id = %s", (registo,))
+        self.assertEqual(self.estado(sessao)["etapa"], "ligar")
+        self.ate_ao_aviso(registo, ("aprovado", None, True), ("ligar_numero", None, True), ("ligar_numero", None, True))
+        # Uma loja suspensa nao se diz aberta.
+        self.por_a_fase(registo, "activo")
+        self.assertEqual(self.estado(sessao)["etapa"], "aberta")
+        cursor.execute("INSERT INTO platform.tenants (id, tipo, nome, estado) "
+                       "SELECT tenant_id, 'pme', 'Loja', 'suspenso' FROM platform.onboarding_case WHERE id = %s", (registo,))
+        self.assertEqual(self.estado(sessao)["etapa"], "suspensa")
         # Cancelado: ainda o encontra, com um SMS so.
         self.por_a_fase(registo, "cancelado")
         volta, sessao = self.voltar(papel.nif)
@@ -479,6 +494,9 @@ class TestDocumentosDaLoja(ComServico):
         self.ate_ao_aviso(registo, ("ligar_numero", None, True), ("cancelado", None, True))
         time.sleep(3)
         self.assertEqual(len([a for a in self.avisos(registo) if a[0] == "cancelado"]), 1)
+        # Quem escreve o NIF dele noutro registo e nao confirma o telefone nao lho esconde.
+        self.preencher(papel.semente)
+        self.assertEqual(self.voltar(papel.nif)[0], registo)
         # O dono do outro registo entra no dele. A referencia de um nao leva o codigo do outro.
         self.assertEqual(self.voltar(papel_do_outro.nif)[0], outro)
         referencia = self.pedir_volta(papel.nif)["referencia"]
@@ -526,9 +544,11 @@ class TestDocumentosDaLoja(ComServico):
             self.cursor().execute("UPDATE platform.onboarding_aviso SET criado_at = criado_at - interval '2 hours' "
                                   "WHERE onboarding_id = %s", (registo,))
             self.assertTrue(esperar_por(lambda: self.serie("registo_aviso_por_dar_age_seconds") > 3600, 20), self.lote.diagnostico())
+            # O dono ligou o numero sem esperar pelo SMS: o aviso ja nao e verdade, e deixa de contar.
+            self.por_a_fase(registo, "aguarda_catalogo")
+            self.assertTrue(esperar_por(lambda: self.serie("registo_aviso_por_dar_age_seconds") < 3600, 20), "o velho deixa de contar")
             self.por_a_fase(registo, "cancelado")
             self.assertTrue(esperar_por(lambda: self.uma(tentou, registo, "cancelado") is True, 20), self.lote.diagnostico())
-            self.assertTrue(esperar_por(lambda: self.serie("registo_aviso_por_dar_age_seconds") < 3600, 20), "o velho deixa de contar")
             self.assertEqual(self.aprovado(registo), 1, "a decisao nao se reaplica")
         finally:
             type(self).web = node.lancar("services/onboarding-web", "src/server.ts", self.ambiente_do_web, "documentos-web-2", porta=self.p_web)
@@ -587,6 +607,7 @@ class TestDocumentosDaLoja(ComServico):
         fase = "SELECT fase FROM platform.onboarding_case WHERE id = %s"
         self.assertTrue(esperar_por(lambda: self.uma(fase, parado) == "abandonado", 15), self.lote.diagnostico())
         self.assertEqual(self.uma(fase, a_espera), "kyc_pendente")
+        self.ate_ao_aviso(parado, ("abandonado", None, True))
 
     def test_o_que_ataca_nao_entra_e_nao_para_os_outros(self) -> None:
         registo, dono, papel = self.registar()

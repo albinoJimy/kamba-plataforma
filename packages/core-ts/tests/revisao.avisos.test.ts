@@ -44,14 +44,14 @@ function combinacoes(): { aviso: Aviso; motivo: MotivoPublico | null }[] {
     todas.push({ aviso: "rejeitado", motivo }, { aviso: "pedir_info", motivo }, { aviso: "recurso_decidido", motivo });
   }
   todas.push({ aviso: "recurso_decidido", motivo: null }, { aviso: "falta_aceitar", motivo: null });
-  todas.push({ aviso: "ligar_numero", motivo: null }, { aviso: "cancelado", motivo: null });
+  todas.push({ aviso: "ligar_numero", motivo: null }, { aviso: "cancelado", motivo: null }, { aviso: "abandonado", motivo: null });
   return todas;
 }
 
 describe("avisos: os modelos de SMS (criterio 5)", () => {
-  it("os oito modelos da fila sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
+  it("os nove modelos da fila sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
     const daFila = NOMES_DE_MODELO.filter((n) => n.startsWith("revisao_"));
-    assert.equal(daFila.length, 8);
+    assert.equal(daFila.length, 9);
     for (const nome of daFila) {
       assert.equal(MODELOS[nome].finalidade, "aviso_de_servico");
       assert.ok(/^[\x20-\x7e]*$/.test(MODELOS[nome].corpo), nome);
@@ -83,6 +83,7 @@ describe("avisos: os modelos de SMS (criterio 5)", () => {
     assert.equal(sms("aprovado"), "KAMBA: o seu pedido de adesao foi aprovado. Estamos a criar a sua loja. Avisamos quando puder ligar o numero do WhatsApp.");
     assert.equal(sms("ligar_numero"), "KAMBA: a sua loja esta criada. Falta ligar o numero do WhatsApp. Volte a pagina de registo para ver como.");
     assert.equal(sms("cancelado"), "KAMBA: o seu pedido de adesao foi cancelado e a loja nao abriu. Para saber porque ou recomecar, fale com o seu contacto da KAMBA.");
+    assert.equal(sms("abandonado"), "KAMBA: o seu pedido de adesao esteve parado demasiado tempo e ja nao segue. Para recomecar, fale com o seu contacto da KAMBA.");
   });
 
   it("cada causa e o comeco exacto do seu texto", () => {

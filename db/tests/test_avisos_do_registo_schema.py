@@ -5,6 +5,7 @@ A lista fechada e a do codigo; o `kamba_app` escreve so que um aviso da loja do 
 
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -19,7 +20,9 @@ from tests.base import (
 )
 from tests.test_kyc_schema import _dominio, _lista_ts, caso
 
-CONTRATO = Path(__file__).resolve().parents[2] / "packages" / "core-ts" / "src" / "revisao" / "contrato.ts"
+RAIZ = Path(__file__).resolve().parents[2]
+CONTRATO = RAIZ / "packages" / "core-ts" / "src" / "revisao" / "contrato.ts"
+AVISOS_TS = RAIZ / "services" / "onboarding-web" / "src" / "lote" / "documentos" / "avisos.ts"
 AVISOS = "platform.onboarding_aviso"
 INSERIR = f"INSERT INTO {AVISOS} (onboarding_id, tenant_id, aviso, motivo_publico) VALUES (%s, %s, %s, %s) RETURNING id::text"
 
@@ -53,9 +56,31 @@ class TestAvisosDoRegisto(ComBase):
         cursor.execute(f"UPDATE {AVISOS} SET enviado_at = clock_timestamp() RETURNING id::text")
         self.assertEqual([x[0] for x in cursor.fetchall()], [linhas[0][0]])
 
+    def test_um_aviso_que_deixou_de_ser_verdade_nao_sai(self) -> None:
+        """KAM-538: cada aviso so vale enquanto o registo estiver onde ele diz. Achado da revisao adversarial."""
+        achado = re.search(r"export const SQL_AVISO_ULTRAPASSADO = `(.*?)`;", AVISOS_TS.read_text(encoding="utf-8"), re.S)
+        assert achado is not None
+        cursor = self.ligar("admin").cursor()
+        valem = {
+            "aprovado": {"aprovado", "provisionando"}, "falta_aceitar": {"kyc_pendente", "em_revisao"}, "ligar_numero": {"aguarda_es"},
+            "rejeitado": {"rejeitado"}, "pedir_info": {"kyc_pendente"}, "cancelado": {"cancelado"}, "abandonado": {"abandonado"},
+        }
+        fases = set().union(*valem.values()) | {"aguarda_catalogo", "activo"}
+        for aviso, certas in valem.items():
+            registo, tenant = caso(cursor)
+            motivo = "nao_foi_possivel_validar" if aviso in ("rejeitado", "pedir_info") else None
+            cursor.execute(INSERIR, (registo, tenant, aviso, motivo))
+            vale = set()
+            for fase in fases:
+                cursor.execute("UPDATE platform.onboarding_case SET fase = %s WHERE id = %s", (fase, registo))
+                cursor.execute(f"SELECT NOT {achado.group(1)} FROM {AVISOS} a WHERE a.onboarding_id = %s", (registo,))
+                if cursor.fetchone()[0]:
+                    vale.add(fase)
+            self.assertEqual(vale, certas, aviso)
+
 
 class TestDescida(unittest.TestCase):
-    """Desce com linhas dos dois avisos novos, que a regra de antes nao admite, e volta a subir."""
+    """Desce com linhas dos tres avisos novos, que a regra de antes nao admite, e volta a subir."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -73,7 +98,7 @@ class TestDescida(unittest.TestCase):
         try:
             cursor = conexao.cursor()
             registo, tenant = caso(cursor)
-            for aviso in ("aprovado", "ligar_numero", "cancelado"):
+            for aviso in ("aprovado", "ligar_numero", "cancelado", "abandonado"):
                 cursor.execute(INSERIR, (registo, tenant, aviso, None))
             conexao.commit()
             alembic_ok("downgrade", "0172")
