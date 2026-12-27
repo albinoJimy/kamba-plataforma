@@ -339,3 +339,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.41 | Dezembro 2026 | **KAM-447**: o anfitrião do HND serve a `hnd_por_configurar_total`, com uma regra. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.42 | Dezembro 2026 | **KAM-533**: o `onboarding-lote` serve quatro *gauges* das anomalias de pagamento, com quatro regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.43 | Dezembro 2026 | **KAM-441**: os avisos da Meta sobre o número têm três métricas e sete regras, e duas das oito linhas por escrever do §3 saem. As contagens do §2 não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.44 | Dezembro 2026 | **KAM-541**: o `onboarding-lote` serve a `guia_numero_por_confirmar_age_seconds`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |

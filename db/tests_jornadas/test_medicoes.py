@@ -57,6 +57,7 @@ SO_EM_STAGING = {
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",
     "releitura": "espera pela tarefa de quinze em quinze minutos e pelo classificador real",
+    "numero_da_loja": "corre no Pod do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_numero_da_loja`",
     "canais": "mede os nomes de rede, a borda e a credencial do no; o percurso corre em `tests_integracao.test_gwy_canais`",
 }
 #: O sossego antes da limpeza: em `staging` cobre um consumidor atrasado; aqui a base deita-se fora.

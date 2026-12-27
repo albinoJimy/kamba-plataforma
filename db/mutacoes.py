@@ -483,6 +483,9 @@ TOOLS_DO_CATALOGO = "services/agr/src/kamba_agr/tls/catalogo_tools.py"
 REV_DOCUMENTOS_DA_LOJA = _revisao_por_glob("*_documentos_da_loja.py")
 #: KAM-538: os avisos ao dono depois da aprovacao. O numero da revisao tambem e provisorio.
 REV_AVISOS_DO_REGISTO = _revisao_por_glob("*_avisos_depois_da_aprovacao.py")
+#: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
+REV_NUMERO_DA_LOJA = _revisao_por_glob("*_conferir_o_numero_da_loja.py")
+CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
 #: KAM-500: o que ninguem leu. O numero da revisao tambem e provisorio.
 REV_POR_LER = _revisao_por_glob("*_por_ler_nao_e_recusado.py")
 PUBLICAR_OS_PEDIDOS = "services/com/src/releitura/publicar.ts"
@@ -12364,6 +12367,35 @@ export const MOVER_MORADAS =""",
      'marcarFase(caso.onboardingId, kycAprovado ? "em_revisao" : "kyc_pendente")',
      'marcarFase(caso.onboardingId, "rejeitado")',
      "tests_integracao"),
+    # ------------------------------------------------------------- KAM-541
+    ("numero da loja: um numero alheio confirma-se", CONFERENCIA,
+     "coincide ? SQL_CONFIRMAR_NUMERO : SQL_PRENDER_NUMERO",
+     "true ? SQL_CONFIRMAR_NUMERO : SQL_PRENDER_NUMERO",
+     "tests_lote"),
+    ("numero da loja: uma resposta sem numero prende", CONFERENCIA,
+     """if (typeof numero !== "string" || !/\\d/.test(numero)) throw new LeituraDoNumeroError("sem_numero");""",
+     "",
+     "tests_lote"),
+    ("numero da loja: le-se com a conta de outra loja", CONFERENCIA,
+     "WHERE k.tenant_id = g.tenant_id AND k.phone_number_id",
+     "WHERE k.phone_number_id",
+     "tests_lote"),
+    ("numero da loja: a resposta velha escreve sobre a ligacao nova", CONFERENCIA,
+     "AND iniciado_at IS NOT DISTINCT FROM $3::timestamptz",
+     "AND $3::text IS NOT NULL",
+     "tests_lote"),
+    ("numero da loja: um certo fica por verificar", CONFERENCIA,
+     "THEN 'verificado' ELSE estado END",
+     "THEN estado ELSE estado END",
+     "tests_lote"),
+    ("numero da loja: uma leitura falhada repete-se sem parar", CONFERENCIA,
+     "OR g.numero_tentado_at <= now() - make_interval(mins => $2))",
+     "OR $2::int IS NOT NULL)",
+     "tests_lote"),
+    ("numero da loja: o lote escreve o guia todo", REV_NUMERO_DA_LOJA,
+     "GRANT UPDATE ({DO_LOTE}, numero_tentado_at) ON",
+     "GRANT UPDATE ON",
+     "tests"),
     # ------------------------------------------------------------- KAM-538
     ("avisos do registo: a aplicacao muda o aviso todo", REV_AVISOS_DO_REGISTO,
      "UPDATE (enviado_at) ON {AVISOS} TO kamba_app",

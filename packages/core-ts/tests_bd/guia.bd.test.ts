@@ -15,13 +15,15 @@
  *             a fila no instante, e a volta seguinte do lote reconcilia-os a
  *             partir do estado do guia; uma transição concorrente espera pela
  *             tranca e escreve por último
+ * número      (KAM-541) o número ligado confere-se com o do dono na volta do lote
+ *             **real**, com o token da loja decifrado, até ao gate e à fila
  * sem via     (KAM-254) com o aviso sem via do lote real, um convite que vence
  *             duas vezes não abandona o caso nem gasta tentativa
  * ```
  *
  * Os casos semeiam-se pelo administrador, com o telefone em octetos aleatórios: o
  * guia não decifra o telefone, e o pré-voo lê só a linha (o `telefoneDe` dos
- * ensaios diz `movel`). Nenhum número de telefone entra neste ficheiro.
+ * ensaios diz `movel`). Os números do KAM-541 são inventados, da gama `900 000`.
  */
 
 import assert from "node:assert/strict";
@@ -39,13 +41,17 @@ import {
   guiaNaBase,
   type Atestados,
 } from "../src/guia/index.ts";
+import { DOMINIOS, hmacDe, normalizarTelefone } from "../src/inscricao/identificadores.ts";
 import { casosNaBase, type CifraDoCaso, type PoolDaInscricao } from "../src/inscricao/index.ts";
+import { cifrarToken, kekParaCifrar } from "../src/onboarding/cifra.ts";
 import type { RepositorioDeCasos } from "../src/inscricao/contrato.ts";
 import type { ConjuntoSql } from "../src/revisao/index.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
 import { ClienteDoLote, LoteIndisponivelError, portasDoGuia } from "../../../services/onboarding-web/src/guia_pelo_lote.ts";
 import { CicloDoGuia } from "../../../services/onboarding-web/src/lote/interno.ts";
+import { conferenciaDosNumeros } from "../../../services/onboarding-web/src/lote/numeros.ts";
 import { arrancar } from "../../../services/onboarding-web/src/lote/processo.ts";
+import { NUMERO_POR_CONFIRMAR } from "../../../services/onboarding-web/src/lote/retidos.ts";
 
 /** Obviamente falsa e de baixa entropia: a do X-01, com outro nome. */
 const CREDENCIAL = "ensaio-kam-239-credencial-do-lote";
@@ -143,6 +149,7 @@ after(async () => {
     await admin.query("DELETE FROM platform.onboarding_case WHERE id = ANY ($1::uuid[])", [casosCriados]);
   }
   if (tenantsCriados.length > 0) {
+    await admin.query("DELETE FROM platform.tenant_channels WHERE tenant_id = ANY ($1::uuid[])", [tenantsCriados]);
     await admin.query("DELETE FROM platform.tenants WHERE id = ANY ($1::uuid[])", [tenantsCriados]);
   }
   // A capacidade que este ficheiro pôs a uma vaga volta ao que estava (achado 7 da revisão adversarial).
@@ -623,5 +630,216 @@ describe("o guia na base (KAM-239)", () => {
       [["es_falhado", "decidido"]],
       "o decidido não se reabre",
     );
+  });
+});
+
+describe("o número ligado é o do dono (KAM-541)", () => {
+  const PEPPER = randomBytes(32);
+  const DO_DONO = "+244900000001";
+  const KEK = randomBytes(32).toString("base64");
+  const NA_KEK = kekParaCifrar("k1", `k1:${KEK}`);
+  /** O que a Graph falsa responde por cada `phone_number_id`. */
+  const naMeta = new Map<string, () => Response | Promise<Response>>();
+  /** Os tokens com que se perguntou cada número. */
+  const pedidos: { readonly numero: string; readonly token: string }[] = [];
+  const cofre = new Map<string, string>();
+  let volta: CicloDoGuia;
+  let repositorio: ReturnType<typeof guiaNaBase>;
+  let lote: pg.Pool;
+
+  before(async () => {
+    // Os guias dos ensaios de cima não têm canal, e por isso não se lêem.
+    lote = novoPool("batch");
+    const app = novoPool("app");
+    repositorio = guiaNaBase({ pool: app as unknown as PoolDaInscricao });
+    const conferir = await conferenciaDosNumeros({
+      lote: lote as unknown as ConjuntoSql,
+      cofre: { getRing: async () => [PEPPER.toString("base64"), null] },
+      cofreDosTokens: {
+        get: async (ref: string) => cofre.get(ref) ?? assert.fail("referência desconhecida"),
+        getRing: async () => [`k1:${KEK}`, null],
+        versions: async () => ["k1"],
+      } as never,
+      env: {},
+      log: { warn: () => assert.fail("a chave está lá") },
+      buscar: (async (url: string | URL | Request, init?: RequestInit) => {
+        const u = new URL(String(url));
+        assert.equal(u.hostname, "graph.facebook.com");
+        assert.equal(u.search, "?fields=display_phone_number");
+        const numero = u.pathname.split("/").at(-1)!;
+        pedidos.push({ numero, token: new Headers(init?.headers).get("authorization") ?? "" });
+        return (naMeta.get(numero) ?? (() => assert.fail("número por preparar")))();
+      }) as typeof fetch,
+    });
+    assert.ok(conferir);
+    const { processo } = await arrancar({
+      lote: lote as unknown as ConjuntoSql,
+      app: app as unknown as ConjuntoSql,
+      log: { warn: () => {}, info: () => {}, error: () => {} },
+      inicioDaAmostragem: null,
+      guia: { origem: ORIGEM, credencial: CREDENCIAL },
+      conferirNumeros: conferir,
+    });
+    volta = processo.guia!.ciclo;
+  });
+
+  const diz = (display: unknown) => () => Response.json({ display_phone_number: display, id: undefined });
+
+  /** Uma loja com o número ligado, pela aplicação, e o canal que o `gwy` cria, com o token dela no cofre. */
+  async function loja(o: { readonly resposta: () => Response | Promise<Response>; readonly sincronizado?: boolean; readonly canal?: boolean; readonly waba?: string }) {
+    const { id, tenant } = await caso();
+    await admin.query("UPDATE platform.onboarding_case SET phone_hmac = $2 WHERE id = $1", [
+      id,
+      hmacDe(PEPPER, DOMINIOS.telefone, normalizarTelefone(DO_DONO)),
+    ]);
+    await admin.query("INSERT INTO platform.tenants (id, tipo, nome, estado) VALUES ($1, 'pme', 'Loja de ensaio', 'onboarding')", [tenant]);
+    tenantsCriados.push(tenant);
+    const numero = numeroDaMeta();
+    const waba = o.waba ?? `waba-${randomUUID()}`;
+    if (o.canal !== false) {
+      const ref = `meta_token_${randomUUID()}`;
+      cofre.set(ref, cifrarToken(NA_KEK.chave, NA_KEK.kid, tenant, `token-de-${tenant}`));
+      await admin.query(
+        `INSERT INTO platform.tenant_channels (tenant_id, phone_number_id, waba_id, token_ref, channel_mode, estado, vertical)
+         VALUES ($1, $2, $3, $4, 'cloud_only', 'ativo', 'vendedor')`,
+        [tenant, numero, waba, ref],
+      );
+    }
+    naMeta.set(numero, o.resposta);
+    await repositorio.abrir(id);
+    await repositorio.transitar(id, "pre_voo", "iniciado", { iniciadoEm: new Date() });
+    await repositorio.transitar(id, "iniciado", "es_concluido", { phoneNumberId: numero, wabaId: waba });
+    await repositorio.transitar(id, "es_concluido", "subscrito", o.sincronizado === true ? { sincronizado: true } : {});
+    return { id, tenant, numero, waba };
+  }
+
+  const efeitos = async (id: string) => {
+    const g = await repositorio.ler(id);
+    const gate = await admin.query<{ ok: boolean }>(
+      "SELECT ok FROM platform.onboarding_gate WHERE onboarding_id = $1 AND gate = 'meta_es'", [id]);
+    const casos = await admin.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM platform.review_case WHERE onboarding_id = $1 AND tipo = 'es_falhado'", [id]);
+    return { estado: g?.estado, motivo: g?.motivo, confirmado: g?.numeroConfirmado, gate: gate.rows[0]?.ok ?? null, casos: casos.rows[0]?.n };
+  };
+  const POR_CONFERIR = { estado: "subscrito", motivo: null, confirmado: false, gate: null, casos: 0 };
+  const outraVez = (id: string) =>
+    admin.query("UPDATE platform.onboarding_guia SET numero_tentado_at = now() - interval '11 minutes' WHERE onboarding_id = $1", [id]);
+
+  it("o certo confirma-se e o errado pára, com o gate e a fila, na mesma volta e com o token da própria loja", async () => {
+    const certa = await loja({ resposta: diz("+244 900 000 001"), sincronizado: true });
+    const semMais = await loja({ resposta: diz("244900000001"), sincronizado: true });
+    const porSincronizar = await loja({ resposta: diz("+244 900-000-001") });
+    const errada = await loja({ resposta: diz("+244 900 000 002"), sincronizado: true });
+    const deOutroPais = await loja({ resposta: diz("+1 631-555-5555") });
+    const r = await volta.correr();
+    assert.deepEqual([r.falhou, r.numerosPorLer], [[], []]);
+    assert.deepEqual([r.numerosConfirmados, r.numerosDivergentes], [3, 2]);
+    const certo = { estado: "verificado", motivo: null, confirmado: true, gate: true, casos: 0 };
+    assert.deepEqual(await efeitos(certa.id), certo);
+    assert.deepEqual(await efeitos(semMais.id), certo);
+    assert.deepEqual(await efeitos(porSincronizar.id), { ...POR_CONFERIR, confirmado: true });
+    const preso = { estado: "falhado", motivo: "numero_divergente", confirmado: false, gate: false, casos: 1 };
+    assert.deepEqual(await efeitos(errada.id), preso);
+    assert.deepEqual(await efeitos(deOutroPais.id), preso);
+    assert.equal(pedidos.find((p) => p.numero === certa.numero)?.token, `Bearer token-de-${certa.tenant}`);
+    // Decidido, não se volta a perguntar.
+    const antes = pedidos.length;
+    for (const l of [certa, errada, porSincronizar]) await outraVez(l.id);
+    await volta.correr();
+    assert.equal(pedidos.length, antes);
+  });
+
+  it("uma leitura que falha não confirma nem prende, não pára as outras, e repete-se dez minutos depois", async () => {
+    const respostas: readonly (() => Response | Promise<Response>)[] = [
+      () => new Response("{}", { status: 500 }),
+      () => Promise.reject(new TypeError("fetch failed")),
+      () => new Response("isto não é JSON"),
+      () => Response.json({}),
+      diz(""),
+      diz(null),
+      diz("indisponível"),
+      () => Response.json({ id: "outro", display_phone_number: "+244 900 000 002" }),
+    ];
+    const falhadas = [];
+    for (const resposta of respostas) falhadas.push(await loja({ resposta }));
+    const boa = await loja({ resposta: diz(DO_DONO) });
+    const r = await volta.correr();
+    assert.deepEqual(r.falhou, ["numero"]);
+    assert.deepEqual([...r.numerosPorLer].sort(), ["SyntaxError", "TypeError", "outro_numero", "recusada_500", "sem_numero"]);
+    assert.equal(r.numerosConfirmados, 1);
+    assert.equal((await efeitos(boa.id)).confirmado, true);
+    for (const l of falhadas) assert.deepEqual(await efeitos(l.id), POR_CONFERIR);
+    const antes = pedidos.length;
+    assert.deepEqual((await volta.correr()).falhou, [], "antes dos dez minutos não se repete");
+    assert.equal(pedidos.length, antes);
+    for (const l of falhadas) {
+      naMeta.set(l.numero, diz(DO_DONO));
+      await outraVez(l.id);
+    }
+    assert.equal((await volta.correr()).numerosConfirmados, falhadas.length);
+  });
+
+  it("não lê com o token de outra loja, nem um guia sem canal, preso, cancelado ou de uma loja encerrada", async () => {
+    const alheia = await loja({ resposta: diz(DO_DONO) });
+    await volta.correr();
+    // O guia aponta para o número e a conta da outra, sem canal seu.
+    const intrusa = await loja({ resposta: diz(DO_DONO), canal: false });
+    await admin.query("UPDATE platform.onboarding_guia SET phone_number_id = $2, waba_id = $3 WHERE onboarding_id = $1", [
+      intrusa.id, alheia.numero, alheia.waba,
+    ]);
+    const morta = await loja({ resposta: diz(DO_DONO) });
+    await admin.query("UPDATE platform.onboarding_case SET fase = 'cancelado' WHERE id = $1", [morta.id]);
+    const encerrada = await loja({ resposta: diz(DO_DONO) });
+    await admin.query("UPDATE platform.tenants SET estado = 'encerrado' WHERE id = $1", [encerrada.tenant]);
+    const presa = await loja({ resposta: diz(DO_DONO) });
+    await admin.query("UPDATE platform.onboarding_guia SET estado = 'falhado', motivo = 'numero_divergente' WHERE onboarding_id = $1", [presa.id]);
+    const antes = pedidos.length;
+    assert.deepEqual((await volta.correr()).falhou, []);
+    assert.equal(pedidos.length, antes, "nada se perguntou");
+    for (const l of [intrusa, morta, encerrada]) assert.equal((await efeitos(l.id)).confirmado, false);
+  });
+
+  it("a mesma conta da Meta em duas lojas não se lê", async () => {
+    const primeira = await loja({ resposta: diz(DO_DONO) });
+    const segunda = await loja({ resposta: diz(DO_DONO), waba: primeira.waba });
+    const antes = pedidos.length;
+    assert.deepEqual((await volta.correr()).numerosPorLer, ["ambiguo"]);
+    assert.equal(pedidos.length, antes);
+    for (const l of [primeira, segunda]) assert.deepEqual(await efeitos(l.id), POR_CONFERIR);
+  });
+
+  it("uma resposta que chega depois de o dono recomeçar não escreve sobre a ligação nova, e a nova lê-se logo", async () => {
+    let l: Awaited<ReturnType<typeof loja>>;
+    const recomecar = async () => {
+      // O dono desliga e volta a ligar o mesmo número, enquanto a Meta responde.
+      await repositorio.transitar(l.id, "subscrito", "desligado", {});
+      await repositorio.transitar(l.id, "desligado", "iniciado", { iniciadoEm: new Date(), numeroConfirmado: false });
+      await repositorio.transitar(l.id, "iniciado", "es_concluido", { phoneNumberId: l.numero, wabaId: l.waba });
+      await repositorio.transitar(l.id, "es_concluido", "subscrito", {});
+      return diz("+244 900 000 002")();
+    };
+    l = await loja({ resposta: recomecar });
+    const r = await volta.correr();
+    assert.deepEqual([r.numerosConfirmados, r.numerosDivergentes], [0, 0]);
+    assert.deepEqual(await efeitos(l.id), POR_CONFERIR);
+    naMeta.set(l.numero, diz(DO_DONO));
+    assert.equal((await volta.correr()).numerosConfirmados, 1, "uma ligação nova não espera pelos dez minutos da antiga");
+  });
+
+  it("a métrica conta o que espera, e o registo da base recusa ao lote o resto do guia", async () => {
+    const l = await loja({ resposta: () => new Response("{}", { status: 500 }) });
+    await admin.query(
+      "UPDATE platform.onboarding_guia SET numero_ligado_at = now() - interval '2 hours', iniciado_at = now() - interval '2 hours' WHERE onboarding_id = $1",
+      [l.id],
+    );
+    const valor = async () => {
+      await NUMERO_POR_CONFIRMAR.ler(lote as never, { error: () => assert.fail("a leitura falhou") });
+      return Number(/^guia_numero_por_confirmar_age_seconds (\S+)$/m.exec(NUMERO_POR_CONFIRMAR.exposicao())?.[1]);
+    };
+    const espera = await valor();
+    assert.ok(espera >= 7200 && espera < 7300, String(espera));
+    await admin.query("UPDATE platform.onboarding_guia SET numero_confirmado = true WHERE onboarding_id = $1", [l.id]);
+    assert.ok((await valor()) < 7200);
+    await assert.rejects(lote.query("UPDATE platform.onboarding_guia SET sincronizado = true WHERE onboarding_id = $1", [l.id]), /permission denied/);
   });
 });

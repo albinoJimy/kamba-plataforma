@@ -5,6 +5,7 @@
  * ```text
  * manual_retido_age_seconds                    gauge   a idade do mais antigo; 0 sem nenhum
  * manual_confirmacoes_suspensas_age_seconds    gauge   o mesmo, das suspensões por levantar
+ * guia_numero_por_confirmar_age_seconds        gauge   o mesmo, dos números ligados e por conferir (KAM-541)
  * ```
  *
  * Um limite da loja reteve-o, o dono leu que a KAMBÁ verifica, e a encomenda fica por pagar até alguém
@@ -16,6 +17,7 @@
  * falta delas.
  */
 
+import { SQL_NUMERO_POR_CONFIRMAR } from "@kamba/core-ts/guia";
 import type { Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 
@@ -68,6 +70,9 @@ export class MetricaDaEspera {
 /** As do processo: a volta escreve-as e o `/metrics` serve-as. */
 export const RETIDOS = new MetricaDaEspera(
   METRICA_DOS_RETIDOS, "Idade do pagamento retido mais antigo, em segundos.", SQL_IDADE_DOS_RETIDOS, "retidos_por_ler",
+);
+export const NUMERO_POR_CONFIRMAR = new MetricaDaEspera(
+  "guia_numero_por_confirmar_age_seconds", "Idade do numero de loja ligado ha mais tempo e por confirmar, em segundos.", SQL_NUMERO_POR_CONFIRMAR, "numeros_por_ler",
 );
 export const SUSPENSAS = new MetricaDaEspera(
   METRICA_DAS_SUSPENSAS, "Idade da suspensao de confirmacoes mais antiga por levantar, em segundos.", SQL_IDADE_DAS_SUSPENSAS, "suspensas_por_ler",

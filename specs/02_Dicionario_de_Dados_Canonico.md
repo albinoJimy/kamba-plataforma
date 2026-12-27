@@ -5421,7 +5421,7 @@ um caso de revisão sai do caso, na base.
 sem via, credores do KAM-115 e do KAM-116. O `onboarding-web` continua a recusar `prod` pelo SMS
 (decisão C1 da coordenação, bloco do KAM-236), e as quatro variáveis da app da Meta que montam a página do
 guia não estão no compose de `prod`: são do fundador quando a app existir. Os sinais da Meta continuam sem
-consumidor ligado (o `aplicarWebhook` do KAM-093); a busca pelo número fica pronta para ele.
+consumidor ligado (o `aplicarWebhook` do KAM-093), e o número confere-se noutro sítio (§3.178); a busca pelo número fica pronta para ele.
 
 ### 3.86 O experimento dos módulos de entrada: H10–H12, a coorte, as decisões e a regra de escopo (KAM-127)
 
@@ -7090,6 +7090,18 @@ desenho e os limites estão em `tickets/KAM-538.md` e em `../docs/evidencia/KAM-
 | Voltar dias depois | `GET /entrar/voltar`, `POST /api/voltar`, `POST /api/voltar/codigo` | — | *proposta*. Com o NIF e um código mandado ao telefone **daquele registo**. A resposta é a mesma quando o NIF não tem registo, e a referência vai cifrada, com o domínio `kamba/onboarding/volta/v1`. Vinte pedidos e vinte conferências por rede e por hora |
 | O registo mais recente de um NIF | `POST /interno/documentos/ultimo` | — | *proposta*. Do `onboarding-lote`, com a `onboarding_lote_token`. Um registo vivo ganha a um morto, e um que não confirmou o telefone não conta |
 
+### 3.178 O número ligado a uma loja é o do dono (KAM-541)
+
+*Emenda 1.308, **proposta**.* DDL na revisão `0182`: uma coluna e dois privilégios. Liga a comparação do critério 4 do KAM-093, que existia e ninguém chamava. O desenho
+e os limites estão em `tickets/KAM-541.md` e em `../docs/evidencia/KAM-541.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Quem confere o número | a volta do guia do `onboarding-lote` | — | *proposta*. Pergunta o `display_phone_number` à Meta com o *token* da própria loja e compara-o por HMAC com o `onboarding_case.phone_hmac`. Nenhum serviço exposto ganha chaves |
+| A última vez que se perguntou | `onboarding_guia.numero_tentado_at` | — | *proposta*. Só o `kamba_batch` a escreve, antes de falar com a Meta. Repete-se dez minutos depois, até dez lojas por volta |
+| O que o lote escreve no guia | `onboarding_guia.numero_confirmado` e `onboarding_guia.motivo` | — | *proposta*. Só a partir de uma resposta com número. Um número certo com a sincronização acabada passa o guia a `verificado`; outro prende-o em `numero_divergente` |
+| O número por confirmar há mais tempo | `guia_numero_por_confirmar_age_seconds` | — | *proposta*. *Gauge*. Não conta os casos mortos nem as lojas encerradas |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7407,3 +7419,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.295 | Dezembro 2026 | **Emenda (*proposta*), KAM-441: os avisos da Meta sobre o número da loja.** §3.164 nova: a coluna `tenant_channels.avisos_meta`, as funções `platform.canais_do_waba` e `platform.canais_com_aviso`, a flag `KAMBA_AVISOS_DA_META`, desligada por omissão, a fila `wa-gestao`, a leitura da qualidade, dois modelos de SMS e três métricas. §3.21: mais cinco motivos de desligamento. O `channel_quality_log.evento` ganha três tipos. DDL na revisão `0168`. | Equipa KAMBÁ (redigido por agente) |
 | 1.296 | Dezembro 2026 | **Emenda (*proposta*), KAM-531: os documentos da loja nova, e quem a avalia.** §3.169 nova: as tabelas `platform.onboarding_aviso` e `platform.kyc_acesso`, as funções `platform.revisao_documentos_ler`, `platform.revisao_documentos_abrir` e `platform.revisao_documentos_decidir`, o perfil de documentos da consola, a flag `KAMBA_DOCUMENTOS_DA_LOJA`, desligada por omissão, e o que `prod` exige com ela, os serviços `conversor` e `antivirus`, a `kek_documentos_da_loja` e cinco *gauges*. DDL na revisão `0172`. | Equipa KAMBÁ (redigido por agente) |
 | 1.297 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: o dono sabe sempre o que se decidiu.** §3.174 nova: as catorze etapas da página do registo, o `recurso`, as três rotas da volta dias depois, os avisos `ligar_numero`, `cancelado` e `abandonado`, e quem escreve que um aviso saiu. DDL na revisão `0178`. No §3.169, um registo cancelado ou abandonado do mesmo dono deixa de contar como repetido (decisão do fundador de 2026-12-27). | Equipa KAMBÁ (redigido por agente) |
+| 1.308 | Dezembro 2026 | **Emenda (*proposta*), KAM-541: o número ligado a uma loja é o do dono.** §3.178 nova: a coluna `onboarding_guia.numero_tentado_at`, o que o lote passa a escrever no guia, e a série `guia_numero_por_confirmar_age_seconds`. DDL na revisão `0182`. O número ficou reservado: as emendas entre esta e a anterior são de tickets noutros ramos. | Equipa KAMBÁ (redigido por agente) |

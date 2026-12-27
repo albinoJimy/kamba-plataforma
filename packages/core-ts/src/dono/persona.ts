@@ -59,9 +59,9 @@ const HMAC_EM_HEX = /^[0-9a-f]{64}$/;
  * do Embedded Signup com o telefone do caso e marca o `numeroConfirmado`, ou
  * prende o guia em `numero_divergente` (`guia/guia.ts`, também na religação do
  * KAM-207). Quem chama tem de o verificar antes e mandar `null` sem ele — o
- * `onboarding-web` fá-lo pela porta `numeroDaLojaConfirmado`. Hoje nenhum
- * consumidor chama o `aplicarWebhook` em produção (credor KAM-087), e por isso a
- * troca guarda o painel até lá.
+ * `onboarding-web` fá-lo pela porta `numeroDaLojaConfirmado`. Desde
+ * o KAM-541 quem o compara em produção é a volta do guia do `onboarding-lote`
+ * (`guia/conferencia.ts`); até ela o confirmar, a troca guarda o painel.
  *
  * **Um limite, e fica dito:** se o caso foi cunhado com uma chave que já saiu do
  * anel (duas rotações do *pepper* entre o registo e a troca), nenhum HMAC

@@ -6,18 +6,14 @@
  * todos os campos). É daqui que sai o «número devolvido» do critério 4: o
  * primeiro webhook de um número novo — `history`, `smb_app_state_sync` ou
  * `account_update` — diz que número a Meta ligou, e o guia compara-o com o do
- * OTP. **Não se acrescenta uma leitura à Graph para isto**: o caminho
- * `GET /<phone_number_id>` não está CONFIRMADO no `E1`, e o simulador não o
- * serve — alargá-lo para este ticket era provar o cliente contra uma superfície
- * feita para lhe servir, que é o argumento que o KAM-016 já escreveu.
+ * OTP.
  *
- * ## Isto é uma função, e quem a liga é credor
+ * ## Isto é uma função, e nenhum processo a chama
  *
- * O `aplicarWebhook` recebe o corpo e chama o guia. **Quem o chama em produção
- * ainda não existe**: o estado do guia vive no `RepositorioDoGuia`, que só tem
- * duplo em memória no processo do `onboarding-web`, e um consumidor no GWY ou
- * no `worker-canal` não lhe chega. O dia em que o adaptador SQL existir
- * (KAM-087) é o dia em que um consumidor o pode ligar.
+ * O número confere-se desde o KAM-541 na volta do guia do `onboarding-lote`,
+ * que o pergunta à Meta (`./conferencia.ts`): um aviso perde-se, e uma pergunta
+ * repete-se. O resto — o fim da sincronização e o canal desligado — continua sem
+ * quem o comunique ao guia, e é do KAM-543.
  */
 
 import { EVENTO_PARTNER_REMOVED } from "../coexistencia/contrato.ts";

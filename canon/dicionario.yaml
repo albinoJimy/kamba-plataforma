@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.297"
+versao_dicionario: "1.308"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -36287,6 +36287,50 @@ entradas:
       - "onboarding"
       - "lote"
       - "onboarding_lote_token"
+    variantes_literais: []
+  - seccao: "3.178"
+    conceito: "Quem confere o número"
+    canonico: "a volta do guia do onboarding-lote"
+    literais:
+      - "onboarding-lote"
+    nomes:
+      - "onboarding"
+      - "lote"
+    nomes_nota:
+      - "display_phone_number"
+      - "onboarding_case.phone_hmac"
+    variantes_literais: []
+  - seccao: "3.178"
+    conceito: "A última vez que se perguntou"
+    canonico: "onboarding_guia.numero_tentado_at"
+    literais:
+      - "onboarding_guia.numero_tentado_at"
+    nomes:
+      - "onboarding_guia.numero_tentado_at"
+    nomes_nota:
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.178"
+    conceito: "O que o lote escreve no guia"
+    canonico: "onboarding_guia.numero_confirmado e onboarding_guia.motivo"
+    literais:
+      - "onboarding_guia.numero_confirmado"
+      - "onboarding_guia.motivo"
+    nomes:
+      - "onboarding_guia.numero_confirmado"
+      - "onboarding_guia.motivo"
+    nomes_nota:
+      - "verificado"
+      - "numero_divergente"
+    variantes_literais: []
+  - seccao: "3.178"
+    conceito: "O número por confirmar há mais tempo"
+    canonico: "guia_numero_por_confirmar_age_seconds"
+    literais:
+      - "guia_numero_por_confirmar_age_seconds"
+    nomes:
+      - "guia_numero_por_confirmar_age_seconds"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

@@ -531,6 +531,31 @@ groups:
           resumo: Ninguem esta a ler as suspensoes de confirmacoes; uma esquecida nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
 
+      # ---------------------------------- o numero ligado a uma loja (KAM-541)
+      #
+      # Le-se na Meta de dez em dez minutos. Uma hora e *proposta*. Um numero que nao e o do dono nao conta aqui: vai a
+      # uma pessoa.
+      - alert: numero_da_loja_por_confirmar
+        expr: 'max(guia_numero_por_confirmar_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com o numero ligado ha mais de uma hora, e a KAMBA ainda nao confirmou que e do dono.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
+
+      - alert: numeros_das_lojas_por_medir
+        expr: 'absent(guia_numero_por_confirmar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
+
       # ---------------------------------- reler os conteudos quando a politica muda (KAM-499)
       #
       # As series leem-se da base, e por isso tambem veem a tarefa avariada. **Parada de proposito**

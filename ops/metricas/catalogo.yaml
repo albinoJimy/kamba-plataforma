@@ -537,6 +537,15 @@ metricas:
     ajuda: Idade da suspensao de confirmacoes mais antiga por levantar, em segundos.
     etiquetas: []
 
+  # ------------------------------------- o numero ligado a uma loja (KAM-541)
+  - nome: guia_numero_por_confirmar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do numero de loja ligado ha mais tempo e por confirmar, em segundos.
+    etiquetas: []
+
   # ------------------------------------- a releitura dos conteudos (KAM-499)
   #
   # Do mesmo processo, de cinco em cinco minutos, porque percorrem o catalogo.

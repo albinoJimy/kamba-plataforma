@@ -77,7 +77,8 @@ import { documentosLigados } from "./lote/documentos/configuracao.ts";
 import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
-import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
+import { conferenciaDosNumeros } from "./lote/numeros.ts";
+import { NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
@@ -142,7 +143,21 @@ async function principal(): Promise<void> {
       armazenamento: () => armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }),
       log,
     });
+    // KAM-332: o token de cada WABA pelo projecto Doppler dele (ADR-L002 §9); sem o token de leitura no
+    // ambiente, o cofre do processo, como antes.
+    const { cofre: cofreDosTokens } = await cofreDosTokensDoWaba({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+    });
     const { processo, app: http, interna, documentos } = await arrancar({
+      // KAM-541: o número ligado a cada loja é o do dono?
+      conferirNumeros: await conferenciaDosNumeros({
+        lote,
+        cofre: new EnvSecretProvider({ ambiente: config.ambiente }),
+        cofreDosTokens,
+        env: process.env,
+        log,
+      }),
       metricasDoSms,
       lote,
       app,
@@ -158,11 +173,7 @@ async function principal(): Promise<void> {
         ambiente: config.ambiente,
         env: process.env,
         atendimento,
-        // KAM-332: o token de cada WABA pelo projecto Doppler dele (ADR-L002 §9);
-        // sem o token de leitura no ambiente, o cofre do processo, como antes.
-        cofre: (
-          await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente: config.ambiente }), env: process.env })
-        ).cofre,
+        cofre: cofreDosTokens,
         ...(telefones === null ? {} : { telefones }),
       }),
       // KAM-402: o painel vê os comprovativos por aqui. A flag é a do AGR, e só «ligada» a liga.
@@ -266,6 +277,7 @@ async function principal(): Promise<void> {
     const lerAEspera = (): void => {
       void RETIDOS.ler(lote, log);
       void SUSPENSAS.ler(lote, log);
+      void NUMERO_POR_CONFIRMAR.ler(lote, log);
       // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };

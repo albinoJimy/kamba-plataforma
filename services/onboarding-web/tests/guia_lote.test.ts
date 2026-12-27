@@ -33,6 +33,8 @@ import {
   type MotivoDeFalha,
 } from "@kamba/core-ts/guia";
 
+import { SecretAusenteError } from "@kamba/core-ts/secrets";
+
 import {
   ClienteDoLote,
   GatesPeloLote,
@@ -51,6 +53,7 @@ import {
   criarAppInterna,
   posicaoEmJson,
 } from "../src/lote/interno.ts";
+import { conferenciaDosNumeros } from "../src/lote/numeros.ts";
 import { ConfiguracaoDoLoteError, lerConfiguracao } from "../src/lote/processo.ts";
 
 /** Obviamente falsa e de baixa entropia, pela razão do `INTERNO_DE_ENSAIO` do X-01. */
@@ -441,7 +444,7 @@ test("KAM-239: a volta do guia abandona como lote os popups vencidos há 30 minu
     revisao,
     relogio: () => agora,
   });
-  assert.deepEqual(await ciclo.correr(), { abandonados: 1, gatesReconciliados: 0, revisoesAbertas: 0, falhou: [] });
+  assert.deepEqual(await ciclo.correr(), { abandonados: 1, gatesReconciliados: 0, revisoesAbertas: 0, numerosConfirmados: 0, numerosDivergentes: 0, numerosPorLer: [], falhou: [] });
   assert.equal(instrucoes[0]?.sql, SQL_ABANDONAR_VENCIDOS);
   assert.deepEqual(instrucoes[0]?.parametros, [new Date("2026-11-22T09:30:00.000Z")]);
   assert.deepEqual(
@@ -462,6 +465,9 @@ test("KAM-239: a volta do guia abandona como lote os popups vencidos há 30 minu
     abandonados: 0,
     gatesReconciliados: 0,
     revisoesAbertas: 0,
+    numerosConfirmados: 0,
+    numerosDivergentes: 0,
+    numerosPorLer: [],
     falhou: ["abandono", "reconciliacao"],
   });
   assert.deepEqual(passos, ["expirar", "promover", "medir"]);
@@ -493,7 +499,60 @@ test("KAM-254: a volta reconcilia o meta_es e abre o es_falhado dos presos sem c
     abandonados: 0,
     gatesReconciliados: 2,
     revisoesAbertas: 1,
+    numerosConfirmados: 0,
+    numerosDivergentes: 0,
+    numerosPorLer: [],
     falhou: ["reconciliacao"],
   });
   assert.deepEqual(abertas, [CASO], "o segundo abre-se mesmo com o primeiro a falhar");
+});
+
+test("KAM-541: a volta confere os números antes de reconciliar, e uma falha dela não pára os outros passos", async () => {
+  const ordem: string[] = [];
+  const ciclo = (conferir: () => Promise<{ confirmados: number; divergentes: number; falhas: string[] }>) =>
+    new CicloDoGuia({
+      lote: {
+        query: async (sql: string) => {
+          if (sql === SQL_RECONCILIAR_META_ES) ordem.push("reconciliar");
+          return { rows: [] };
+        },
+      },
+      lista: { expirarVencidos: async () => 0, promover: async () => 0, medir: async () => {} },
+      revisao: { abrir: async () => {} },
+      conferir: async () => {
+        ordem.push("conferir");
+        return conferir();
+      },
+    });
+  const boa = await ciclo(async () => ({ confirmados: 2, divergentes: 1, falhas: [] })).correr();
+  assert.deepEqual([boa.numerosConfirmados, boa.numerosDivergentes, boa.falhou], [2, 1, []]);
+  const meia = await ciclo(async () => ({ confirmados: 1, divergentes: 0, falhas: ["sem_canal", "sem_canal", "recusada_500"] })).correr();
+  assert.deepEqual([meia.falhou, meia.numerosPorLer], [["numero"], ["sem_canal", "recusada_500"]]);
+  assert.deepEqual((await ciclo(async () => Promise.reject(new Error("base em baixo"))).correr()).falhou, ["numero"]);
+  assert.deepEqual(ordem, ["conferir", "reconciliar", "conferir", "reconciliar", "conferir", "reconciliar"]);
+});
+
+test("KAM-541: sem a chave do telefone nada se confere, e o registo di-lo pelo nome", async () => {
+  const ditos: unknown[] = [];
+  const montar = (chave: string | null) =>
+    conferenciaDosNumeros({
+      lote: { query: async () => ({ rows: [] }) } as never,
+      cofre: {
+        getRing: async (ref: string) => {
+          if (chave === null) throw new SecretAusenteError(ref, "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT");
+          return [chave, null];
+        },
+      },
+      cofreDosTokens: {} as never,
+      env: {},
+      log: { warn: (l: unknown) => ditos.push(l) } as never,
+    });
+  assert.equal(await montar(null), null);
+  assert.equal(await montar("curta"), null);
+  assert.deepEqual(ditos, [
+    { outcome: "numeros_por_conferir_sem_chave", error_code: "SecretAusenteError" },
+    { outcome: "numeros_por_conferir_sem_chave", error_code: "ChaveMalFormadaError" },
+  ]);
+  const conferir = await montar(Buffer.alloc(32, 1).toString("base64"));
+  assert.deepEqual(await conferir!(), { confirmados: 0, divergentes: 0, falhas: [] });
 });

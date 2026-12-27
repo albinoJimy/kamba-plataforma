@@ -1382,6 +1382,51 @@ tests:
         alertname: cofre_sem_dono_por_medir
         exp_alerts: []
 
+  # KAM-541.
+  - interval: 1m
+    name: "numero_da_loja_por_confirmar: uma hora certa nao chega, mais de uma hora TEM de disparar"
+    input_series:
+      - series: 'guia_numero_por_confirmar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '3600x20 3601x20 0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: numero_da_loja_por_confirmar
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: numero_da_loja_por_confirmar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ha uma loja com o numero ligado ha mais de uma hora, e a KAMBA ainda nao confirmou que e do dono."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
+      - eval_time: 75m
+        alertname: numero_da_loja_por_confirmar
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: numeros_das_lojas_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "numeros_das_lojas_por_medir: sem serie, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: numeros_das_lojas_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: numeros_das_lojas_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
+
   # KAM-531.
   - interval: 1m
     name: "registo_por_decidir_parado: um dia certo nao chega, mais de um dia TEM de disparar"
