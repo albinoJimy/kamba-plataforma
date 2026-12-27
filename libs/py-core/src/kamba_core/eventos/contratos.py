@@ -204,6 +204,16 @@ class PayloadContentApprovedV2(TypedDict):
     versao: int
 
 
+class PayloadConversationHandoffBlocked(TypedDict):
+    """Payload de `conversation.handoff_blocked` v1."""
+    conversation_id: str
+
+
+class PayloadConversationHandoffBlockedV2(TypedDict):
+    """Payload de `conversation.handoff_blocked` v2."""
+    conversation_id: str
+
+
 class PayloadConversationModeChanged(TypedDict):
     """Payload de `conversation.mode_changed` v1."""
     thread_id: str
@@ -1040,6 +1050,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['content_item_id', 'versao'],
                 "permitidos": ['content_item_id', 'versao'],
+            },
+        },
+    },
+    "conversation.handoff_blocked": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['conversation_id'],
+                "permitidos": ['conversation_id'],
+            },
+            2: {
+                "obrigatorios": ['conversation_id'],
+                "permitidos": ['conversation_id'],
             },
         },
     },

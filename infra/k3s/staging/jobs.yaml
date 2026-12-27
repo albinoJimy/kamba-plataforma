@@ -477,8 +477,8 @@ jobs:
     corre_hoje: em lado nenhum
     quem_chama: ninguém
     razao: >-
-      É biblioteca sem ponto de entrada. As passagens por concluir já as varre o onboarding-lote (KAM-343), que não
-      cobre estes prazos. Credor KAM-034.
+      É biblioteca que ninguém chama, e não faz falta: o onboarding-lote pausa a conversa às 24 h e fecha a passagem
+      com timeout pela fila hnd-espelho (KAM-343), com a mesma retoma do AGR. Conferido no KAM-447. Credor KAM-034.
   - nome: prazos-do-concierge
     estado: por_agendar
     ponto_de_entrada:

@@ -18,7 +18,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0169"
-down_revision = "0163"
+down_revision = "0167"
 branch_labels = None
 depends_on = None
 fase = "expand"

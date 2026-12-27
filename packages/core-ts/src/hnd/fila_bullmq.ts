@@ -84,7 +84,10 @@ export function criarFilaDoEspelho(url: string): FilaDoEspelhoBullmq {
         removeOnComplete: { age: GUARDADO_S },
         removeOnFail: { age: FALHADO_S },
         attempts: opcoes?.tentativas ?? TENTATIVAS,
-        backoff: { type: "exponential", delay: RECUO_MS },
+        backoff:
+          opcoes?.recuoFixoMs === undefined
+            ? { type: "exponential", delay: RECUO_MS }
+            : { type: "fixed", delay: opcoes.recuoFixoMs },
         ...(opcoes?.atrasoMs === undefined ? {} : { delay: opcoes.atrasoMs }),
       });
       return true;

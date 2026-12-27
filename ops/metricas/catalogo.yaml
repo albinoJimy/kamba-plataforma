@@ -964,6 +964,15 @@ metricas:
       - nome: motivo
         cardinalidade_maxima: 11
 
+  - nome: hnd_por_configurar_total
+    tipo: counter
+    fonte: packages/core-ts/src/hnd/metricas.ts
+    exposta_por:
+      - worker-canal-hnd
+    ajuda: >-
+      Tentativas de abrir uma passagem numa loja sem a conta ou sem os segredos do atendimento (KAM-447).
+    etiquetas: []
+
   - nome: hnd_mensagem_perdida_total
     tipo: counter
     fonte: packages/core-ts/src/hnd/metricas.ts

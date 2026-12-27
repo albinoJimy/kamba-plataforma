@@ -660,6 +660,32 @@ tests:
         alertname: mensagem_ao_cliente_perdida
         exp_alerts: []
 
+  # KAM-447.
+  - interval: 1m
+    name: "atendimento_por_configurar: a primeira passagem TEM de disparar, e cala-se quando as tentativas acabam"
+    input_series:
+      - series: 'hnd_por_configurar_total{job="hnd",instance="hnd-1:3026"}'
+        values: '0x9 1x4 2x60'
+      - series: 'hnd_por_configurar_total{job="hnd",instance="hnd-2:3026"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: atendimento_por_configurar
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: atendimento_por_configurar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+            exp_annotations:
+              resumo: "Um cliente pediu uma pessoa numa loja sem o atendimento configurado, e ninguem o recebeu."
+              qual_tenant: "Le-se do campo tenant_id do registo `handoff_por_configurar` (OBS-I)."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/atendimento-por-configurar.md
+      - eval_time: 40m
+        alertname: atendimento_por_configurar
+        exp_alerts: []
+
   - interval: 1m
     name: "resposta_suprimida_sem_turno: a primeira, serie nascida a 1 — TEM de disparar"
     input_series:
