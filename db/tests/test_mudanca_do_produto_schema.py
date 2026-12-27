@@ -55,8 +55,8 @@ class TestDowngrade(unittest.TestCase):
         self.c.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
         try:
             self.c.execute(
-                "SELECT platform.audit_append(%s, 'owner', 'dono-1', 'product.update', 'offer_terms', 'ARR-5', "
-                "p_after := '{\"nome\": \"Arroz\"}'::jsonb)",
+                "SELECT platform.audit_append(%s::uuid, 'owner', 'dono-1', 'product.update', 'offer_terms', 'ARR-5', "
+                "NULL, sha256(convert_to('nome=Arroz', 'UTF8')))",
                 (tenant,),
             )
             self.conexao.commit()

@@ -254,8 +254,9 @@ export async function upsertProductDraft(
   if (invalido !== null) return erro(invalido);
 
   const precoMinor = rascunho.precoMinor ?? null;
-  const stockModo = rascunho.stockModo ?? "indicativo";
   const antes = await lerParaEscrita(r, rascunho.sku);
+  // Omitido, o modo é o que a linha já tem, como a categoria (KAM-454): mudar o nome não mexe no stock.
+  const stockModo = rascunho.stockModo ?? antes?.stockModo ?? "indicativo";
 
   if (antes === null) {
     // Linha nova. O `estado` **não** vai: nasce `rascunho` pela omissão.
@@ -307,7 +308,7 @@ export async function upsertProductDraft(
       // dizia-lhe que o produto não existe, que é falso.
       return erro("UPSTREAM_DOWN");
     }
-    return actualizarTermos(r, criadaPorOutro, rascunho, precoMinor, stockModo, origem);
+    return actualizarTermos(r, criadaPorOutro, rascunho, precoMinor, rascunho.stockModo ?? criadaPorOutro.stockModo, origem);
   }
 
   return actualizarTermos(r, antes, rascunho, precoMinor, stockModo, origem);
@@ -379,6 +380,11 @@ async function actualizarTermos(
   );
   if (escrita.tipo === "erro") return erro(escrita.erro);
   if (escrita.valor.length === 0) return erro("NOT_FOUND");
+  // Antes de qualquer auditoria: a linha dela tranca a cadeia da loja, e quem edita uma combinação no painel tranca
+  // primeiro a combinação e só depois a cadeia. Ao contrário, as duas ficavam à espera uma da outra (KAM-454).
+  if (antes.comVariantes === true && antes.categoria !== categoria) {
+    await r.repo.noTenant(SQL_CATEGORIA_DO_PRODUTO, [antes.sku]);
+  }
 
   if (mudouOPreco) {
     await registarAlteracaoDePreco(
@@ -408,9 +414,6 @@ async function actualizarTermos(
     await auditarStock(emitir, ctx.tenantId, ctx.actor, rascunho.sku, era, fica, origem);
   }
   await darPrecoDoProduto(r, acompanham, antes, { preco_tipo: rascunho.precoTipo, preco_minor: precoMinor }, origem);
-  if (antes.comVariantes === true && antes.categoria !== categoria) {
-    await r.repo.noTenant(SQL_CATEGORIA_DO_PRODUTO, [antes.sku]);
-  }
   // O evento de produto sai com o estado que a linha **tem depois** da escrita,
   // lido do `RETURNING`. Esta operação não escreve o `estado`, mas a base pode
   // mudá-lo (KAM-202): um nome novo num publicado, sem decisão de screening que

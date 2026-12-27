@@ -410,28 +410,45 @@ class TestImportacao(ComBase):
         self.assertEqual(self.catalogo()[0][1], "Arroz carolino")
         self.assertEqual(self.auditadas(), [])
 
-        # Pela conversa do dono, com a origem dela; e so o modo do stock, que e um acerto do stock.
-        oleo = {"sku": "OLE-1", "nome": "Óleo 1 L", "preco_tipo": "fixo", "preco_minor": "230000"}
-        self.cursor.execute(
-            "SELECT stock_modo FROM platform.offer_terms WHERE tenant_id = %s AND sku = 'OLE-1'", (self.tenant,)
-        )
-        (modo,) = self.cursor.fetchone()
-        codigo, resposta = self.chamar("upsert-product-draft", {**oleo, "stock_modo": modo})
-        self.assertEqual(codigo, 200, resposta)
+        # Um nome com aspas e barras, pelo ficheiro e pela conversa: a base resume o texto tal como ele e.
+        polegadas = r'Caixa 32" A\B'
+        self.importar('sku;nome\nOLE-1;"Caixa 32"" A\\B"\n')
+        self.assertEqual(self.acabada()["recusadas"], [])
+        self.assertEqual(self.catalogo()[1][1], polegadas)
         self.assertEqual(self.auditadas(), [linha("product.update", "OLE-1")])
+        escrito = json.dumps(polegadas, ensure_ascii=False)
         self.assertEqual(
             self.resumos[0],
             resumo(
                 'categoria=mercearia,nome="Óleo de soja 1 L"',
-                'categoria=mercearia,nome="Óleo 1 L"',
-                "upsert_rascunho",
+                f"categoria=mercearia,nome={escrito}",
+                "importacao_do_dono",
                 "OLE-1",
             ),
         )
-        self.assertEqual(self.chamar("upsert-product-draft", {**oleo, "stock_modo": modo})[0], 200)
-        self.assertEqual(self.auditadas(), [])
-        self.assertEqual(self.chamar("upsert-product-draft", {**oleo, "stock_modo": "confirmar_dono"})[0], 200)
-        self.assertEqual(self.auditadas(), [linha("stock.adjust", "OLE-1")])
+
+        # Pela conversa do dono quem fala com o COM e o assistente, e e ele que fica no registo.
+        def conversa(**campos: str) -> list[tuple]:
+            corpo = {"sku": "OLE-1", "preco_tipo": "fixo", "preco_minor": "230000", **campos}
+            codigo, resposta = self.chamar("upsert-product-draft", corpo, actor="agente")
+            self.assertEqual(codigo, 200, resposta)
+            linhas = self.auditadas()
+            self.assertEqual({linha[1:3] for linha in linhas} - {("OLE-1", "agent")}, set())
+            return [linha[0] for linha in linhas]
+
+        self.assertEqual(conversa(nome="Óleo 1 L"), ["product.update"])
+        self.assertEqual(
+            self.resumos[0],
+            resumo(
+                f"categoria=mercearia,nome={escrito}", 'categoria=mercearia,nome="Óleo 1 L"', "upsert_rascunho", "OLE-1"
+            ),
+        )
+        self.assertEqual(conversa(nome="Óleo 1 L"), [])
+        self.assertEqual(conversa(nome="Óleo 1 L", categoria="beleza"), ["product.update"])
+        self.assertEqual(conversa(nome="Óleo", categoria="mercearia"), ["product.update"])
+        # So o modo do stock, que e um acerto do stock; e sem o dizer, fica o que estava.
+        self.assertEqual(conversa(nome="Óleo", stock_modo="confirmar_dono"), ["stock.adjust"])
+        self.assertEqual(conversa(nome="Óleo"), [])
 
     def codigos(self, tenant: str | None = None) -> dict[str, str | None]:
         self.cursor.execute(
