@@ -132,6 +132,25 @@ export function mensagemDoAviso(aviso: Aviso, motivo: MotivoPublico | null): Men
             ASSINATURA,
         },
       };
+    case "loja_suspensa":
+      return {
+        sms: { modelo: "revisao_loja_suspensa", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: a sua loja está suspensa",
+          corpo:
+            "A equipa da KAMBÁ suspendeu a sua loja, e os clientes não conseguem comprar.\n\n" +
+            "Para saber porquê, ou pedir que se reveja, fale com o seu contacto da KAMBÁ." +
+            ASSINATURA,
+        },
+      };
+    case "loja_reposta":
+      return {
+        sms: { modelo: "revisao_loja_reposta", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: a sua loja voltou a funcionar",
+          corpo: "A suspensão da sua loja foi levantada. Os clientes já conseguem comprar." + ASSINATURA,
+        },
+      };
     case "rejeitado": {
       const m = exigirMotivo(aviso, motivo);
       return {

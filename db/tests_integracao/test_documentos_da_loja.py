@@ -575,15 +575,6 @@ class TestDocumentosDaLoja(ComServico):
             self.assertEqual(r.status, 200)
         self.assertEqual(sorted(self.avisos(registo)), [("aprovado", None, True), ("ligar_numero", None, False)])
 
-    def test_a_pagina_da_equipa_nao_existe_no_servico_publico(self) -> None:
-        """KAM-538, parte B: ate o fundador decidir, o processo verdadeiro responde 404 em todas as rotas dela."""
-        fonte = (REPO / "services/onboarding-web/src/equipa/rotas.ts").read_text(encoding="utf-8")
-        rotas = re.findall(r'app\.(get|post)\("(/[^"]+)"', fonte)
-        self.assertGreaterEqual(len(rotas), 9)
-        for metodo, caminho in rotas:
-            alvo = re.sub(r":[a-z]+", "0b8e7a52-6a0f-4a86-9f7c-3f1d2c4b5a69", caminho)
-            self.assertEqual(self.pedir(metodo.upper(), alvo, {} if metodo == "post" else None)[0], 404, caminho)
-
     def test_dois_extractos_do_mesmo_banco_nao_sao_o_mesmo_documento(self) -> None:
         def marcas(registo: str) -> list[str]:
             return self.uma("SELECT flags FROM platform.kyc_check WHERE onboarding_id = %s", registo)

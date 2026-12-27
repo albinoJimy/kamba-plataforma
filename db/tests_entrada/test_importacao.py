@@ -33,6 +33,7 @@ CREDENCIAL_DO_COM = f"ensaio-com-{secrets.token_hex(8)}"
 SEGREDO_DE_INTENTS = f"v1:{base64.b64encode(secrets.token_bytes(32)).decode()}"
 ACABAR = 90.0
 PUBLICAR_TS = Path(__file__).resolve().parents[2] / "services" / "com" / "src" / "releitura" / "publicar.ts"
+ACTIVACAO_TS = Path(__file__).resolve().parents[2] / "packages" / "core-ts" / "src" / "activacao" / "sql.ts"
 
 CSV = (
     "sku;nome;categoria;preco_tipo;preco_kz;stock\r\n"
@@ -146,6 +147,26 @@ class TestImportacao(ComBase):
             (tenant or self.tenant,),
         )
         return [tuple(linha) for linha in self.cursor.fetchall()]
+
+    def produtos_da_activacao(self) -> list[tuple]:
+        """O que a activacao ve do catalogo: a posicao 4 e o estado, a 7 a categoria e a 8 a confirmacao do dono."""
+        q = ConsultaDoTypeScript("SQL_PRODUTOS", ACTIVACAO_TS)
+        ligacao_da_app = ligacao.ligar("app")
+        try:
+            cursor = ligacao_da_app.cursor()
+            factories.contexto(cursor, self.tenant)
+            cursor.execute(q.sql, q.args(self.tenant))
+            return [tuple(linha) for linha in cursor.fetchall()]
+        finally:
+            ligacao_da_app.close()
+
+    def faltas(self) -> dict:
+        """`sku` → o que o painel diz que falta e porque o nome nao passa, iguais na lista e no produto."""
+        itens = self.chamar("list-offers", {})[1]["valor"]["itens"]
+        for o in itens:
+            uma = self.chamar("get-offer", {"sku": o["sku"]})[1]["valor"]
+            self.assertEqual(uma.get("faltaParaVender"), o.get("faltaParaVender"))
+        return {o["sku"]: (o.get("faltaParaVender"), o.get("nomePorAprovar")) for o in itens}
 
     def contar(self, tabela: str, filtro: str = "true") -> int:
         self.cursor.execute(f"SELECT count(*) FROM platform.{tabela} WHERE tenant_id = %s AND {filtro}", (self.tenant,))
@@ -264,6 +285,44 @@ class TestImportacao(ComBase):
             (self.tenant,),
         )
         self.assertEqual(pedidos(), [("CAM-1", "dono-390")])
+
+    def test_o_que_o_ficheiro_publica_conta_para_activar_a_loja(self) -> None:
+        """KAM-549. O catalogo minimo le-se com o SQL da activacao, como `kamba_app`, sobre o que o COM deixou."""
+        nomes = {f"CAM-{i}": f"Camisola de malha {i}" for i in range(1, 6)}
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "  versao_politica, origem, conteudo_sha256) "
+            "VALUES (%s, 'categoria', 'moda', 'permitida', '{}', '1.0.0+m.2', 'regra', sha256('moda'))",
+            (self.tenant,),
+        )
+        linhas = "".join(f"{sku};{nome};moda;fixo;9000;4\n" for sku, nome in nomes.items())
+        folha = "sku;nome;categoria;preco_tipo;preco_kz;stock\n" + linhas
+        # Sem classificador os nomes ficam por ler: a leitura deles escreve-se aqui, e o dono volta a mandar publicar.
+        self.importar(folha, publicar=True)
+        self.assertEqual(self.acabada()["porPublicar"], 5)
+        self.assertEqual({(l[1], l[4]) for l in self.produtos_da_activacao()}, {(sku, "rascunho") for sku in nomes})
+        # O painel diz o que falta: a categoria a quem nao a tem, e por agora so o nome a estes.
+        self.importar("sku;nome;preco_tipo;preco_kz\nSEM-1;Sem categoria;fixo;100\n")
+        self.acabada()
+        self.assertEqual(self.faltas(), {**{sku: (None, "por_ler") for sku in nomes}, "SEM-1": ("sem_categoria", None)})
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "  versao_politica, origem, conteudo_sha256) "
+            "SELECT DISTINCT tenant_id, sujeito_tipo, sujeito_ref, 'permitida', '{moda}'::text[], versao_politica, 'llm', "
+            "       conteudo_sha256 FROM platform.screening_decision WHERE tenant_id = %s AND sujeito_tipo = 'produto'",
+            (self.tenant,),
+        )
+        self.assertEqual(self.faltas()["CAM-1"], ("por_publicar", None))
+        self.importar(folha, publicar=True, repetir=True)
+        self.assertEqual(self.acabada()["porPublicar"], 0)
+        self.assertEqual(self.faltas(), {**{sku: (None, None) for sku in nomes}, "SEM-1": ("sem_categoria", None)})
+        self.cursor.execute("DELETE FROM platform.offer_terms WHERE tenant_id = %s AND sku = 'SEM-1'", (self.tenant,))
+
+        self.assertEqual(self.contar("catalog_ingestions"), 0)
+        self.assertEqual(
+            [(l[1], l[4], l[7], l[8]) for l in self.produtos_da_activacao()],
+            [(sku, "publicado", "moda", True) for sku in nomes],
+        )
 
     def test_duas_ao_mesmo_tempo_entra_uma(self) -> None:
         linhas = "".join(f"P-{i};Produto {i};fixo;100;1\n" for i in range(300))

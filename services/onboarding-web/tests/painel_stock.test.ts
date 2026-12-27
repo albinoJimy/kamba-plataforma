@@ -366,3 +366,21 @@ test("KAM-500: a lista e a página dizem se o nome foi recusado ou se só falta 
     assert.doesNotMatch(await (await m.app.fetch(get(caminho))).text(), /Nome por|Nome recusado|falta verificar/);
   }
 });
+
+test("KAM-549: a lista e a página dizem o que falta a um produto que ainda não conta", async () => {
+  const dizeres = {
+    sem_categoria: [/<strong>Falta a categoria<\/strong>/, /Escreva-a num ficheiro CSV/],
+    categoria_restrita: [/<strong>Não se pode vender<\/strong>/, /não aceita produtos deste tipo/],
+    por_publicar: [/<strong>Por pôr à venda<\/strong>/, /ainda não vêem este produto/],
+  } as const;
+  for (const [faltaParaVender, [lista, pagina]] of Object.entries(dizeres)) {
+    const crua = { ...oferta({ estado: "rascunho" }), precoMinor: "1000000", faltaParaVender };
+    const http = new ComercioPorHttp("http://com", "x", (async (url: string) =>
+      Response.json({ tipo: "ok", valor: url.endsWith("list-offers") ? { itens: [crua], truncada: false } : crua })) as never);
+    const m = montar();
+    m.comercio.listarOfertas = (t) => http.listarOfertas(t, { id: CASO_A, traceId: "t" });
+    m.comercio.obterOferta = (...a) => http.obterOferta(...a);
+    assert.match(await (await m.app.fetch(get("/painel/produtos"))).text(), lista);
+    assert.match(await (await m.app.fetch(get("/painel/produtos/arroz"))).text(), pagina);
+  }
+});

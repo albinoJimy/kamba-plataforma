@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-089** — Fila de revisão por excepção para T&S/T2; **KAM-196** — a consola, a identidade da equipa e os avisos ao dono (`../specs/EPIC-09_Onboarding_Governanca.md`) |
-| Código | [`../packages/core-ts/src/revisao/`](../packages/core-ts/src/revisao/index.ts), a revisão [`../db/migrations/versions/0048_fila_de_revisao.py`](../db/migrations/versions/0048_fila_de_revisao.py) e a consola [`../services/onboarding-web/src/equipa/`](../services/onboarding-web/src/equipa/rotas.ts) |
+| Código | [`../packages/core-ts/src/revisao/`](../packages/core-ts/src/revisao/index.ts), a revisão [`../db/migrations/versions/0048_fila_de_revisao.py`](../db/migrations/versions/0048_fila_de_revisao.py) e a consola por chave [`../infra/modules/host-base/kamba_breakglass.py`](../infra/modules/host-base/kamba_breakglass.py) |
 | Nomes | Dicionário §3.61 e §3.65 |
-| Estado | **Proposta.** O serviço, as tabelas, as portas e a consola HTTP existem e estão medidos contra duplos; **a consola não está montada em processo nenhum**, porque o IdP da equipa não está escolhido (ver §4 e §5). Nenhum procedimento desta página foi ensaiado por um revisor |
+| Estado | **Proposta.** O serviço, as tabelas e as portas existem, e quem decide usa a consola por chave (§5). Nenhum procedimento desta página foi ensaiado por um revisor |
 
 ---
 
@@ -26,7 +26,12 @@ em ≤ 1 dia útil de Luanda, p90.
 | A amostragem de aprovações automáticas | `auditoria` | `amostra:<onboarding_id>` |
 | O lote, por vendas que a loja não deu por entregues (KAM-529) | `trust` | `sancao_limitacao:entregas.<sinal>`. Decide-se na mesma consola |
 | A criação de uma loja (KAM-530) | `saga` | `saga:<passo>`. Decide-se na consola do acesso de excepção: [`runbooks/loja-por-nascer.md`](runbooks/loja-por-nascer.md) |
+| O teste da loja que falhou três vezes (KAM-202) | `es_falhado` ou `saga` | `smoke:<causa>` |
+| O lote, por uma mudança da conta que recebe o dinheiro (KAM-504) | `trust` | `sancao_suspensao:conta.<sinal>`, ou `conta_confirmada` |
 | O teste da activação (KAM-442), o T&S (KAM-097) e o recurso de uma sanção | `saga`, `trust`, `recurso` | do chamador |
+
+**Os que não têm lista própria vêem-se todos em `casos`**, na consola do acesso de excepção (KAM-540): o `es_falhado`, o teste, a mudança de conta e qualquer tipo novo. O que fazer com
+cada um está em [`runbooks/caso-por-ver.md`](runbooks/caso-por-ver.md).
 
 **O lixo não chega aqui.** Um onboarding sem OTP validado não abre caso (a porta recusa e a
 entrada falha fechada); o documento ilegível e o duplicado exacto resolvem-se no KYC; uma origem
@@ -97,11 +102,6 @@ A linha que esta fila acrescenta ao `tecnica/10_Onboarding_Governanca.md` §17:
 
 ## 4. O que não está feito, e quem o faz
 
-- **O IdP da equipa e as contas de staff.** A consola existe (§5) e só se monta com um IdP
-  verdadeiro; a escolha dele e a criação das contas `ts_revisor` e `ts_lider` com MFA são do
-  **fundador** (contraparte e conta, critério 1 do KAM-196), escritas com o subprocessador que
-  acrescentam (KAM-069). O adaptador do IdP escolhido tem de ligar a prova ao navegador que começou
-  a entrada (`state`/`nonce` de OIDC).
 - **O `amostrar` sobre cada aprovação automática** é do **KAM-092**: o gancho existe no processo de
   lote (`aprovacaoAutomatica`, §6) e ninguém o chama ainda, porque quem conhece a aprovação
   automática é ele.
@@ -117,39 +117,16 @@ A linha que esta fila acrescenta ao `tecnica/10_Onboarding_Governanca.md` §17:
 - **Os feriados.** A tabela por omissão é **NÃO VERIFICADA** contra a lei em vigor; os móveis
   (Carnaval, Sexta-feira Santa) entram por configuração.
 - **Os limiares** — a quota de 20, o risco alto em prioridade ≤ 2, o *score* 60, os 20% e as 8
-  semanas da amostragem, as 8 h da sessão da equipa — são propostas que ninguém calibrou.
+  semanas da amostragem — são propostas que ninguém calibrou.
 - **Uma origem partilhada.** Num prefixo de IP móvel partilhado por muitos (CGNAT), a quota é de
   todos, e a triagem drena por ordem de chegada: um atacante constante atrasa os legítimos do
   mesmo prefixo. **PLAUSÍVEL**, por medir: o tamanho real dos prefixos das operadoras.
-- **As revogações da consola** perdem-se num reinício, como tudo o que o `onboarding-web` guarda em
-  memória; uma sessão terminada volta a valer até ao fim das 8 h.
 
-## 5. A consola `/equipa`
+## 5. Quem decide: a consola por chave
 
-**Desligada em todos os ambientes**: o serviço público responde 404 a todas as rotas dela, e um ensaio prova-o. Quem decide um registo usa a consola por
-chave ([`runbooks/registo-por-decidir.md`](runbooks/registo-por-decidir.md)). Ligá-la ou retirá-la é decisão do fundador; a comparação está em
-[`evidencia/KAM-538.md`](evidencia/KAM-538.md) §5.
-
-Nove rotas no `onboarding-web` (`../services/onboarding-web/src/equipa/rotas.ts`), JSON, sobre o
-`ServicoDeRevisao`:
-
-| Rota | O que faz |
-|---|---|
-| `GET /equipa/entrar?prova=…` | o regresso do IdP: troca a prova pela sessão `kamba_equipa`; 401 sem prova válida, 403 sem MFA ou sem papel |
-| `POST /equipa/sair` | revoga a sessão verificada |
-| `GET /equipa/casos?tipo=&estado=&pagina=` | uma página de 50, sem dados pessoais; não há exportação |
-| `GET /equipa/casos/:id` | o caso, com NIF, BI e telefone mascarados; passa um `aberto` a `em_analise` |
-| `POST /equipa/casos/:id/revelar` | um campo em claro, registado antes de sair |
-| `GET /equipa/casos/:id/documentos/:verificacao` | `303` para a URL de ≤ 300 s, registado antes de existir |
-| `POST /equipa/casos/:id/decisao` | `aprovar`, `rejeitar`, `pedir_info`, `escalar`, com `regra` e `nota` (cifrada) |
-| `POST /equipa/casos/:id/recurso` | regista o recurso que o dono pediu por outro canal |
-| `POST /equipa/casos/:id/recurso/decisao` | `aprovar` ou `rejeitar` o recurso, por outro revisor |
-
-**A barreira vem antes do serviço:** sem sessão da equipa, 401; sessão sem MFA ou conta sem papel,
-403 com `review.recusa` no `audit_log`. Os papéis lêem-se do IdP a cada pedido. A sessão do dono
-não entra: tem outro cookie e outro separador de domínio. Todos os `POST` exigem
-`application/json`. Uma decisão registada cujo efeito falhou (a fase, o screening, o aviso)
-responde **202** e vai para o *job*.
+Havia uma segunda consola escrita e nunca ligada, a `/equipa` (KAM-196): nove rotas à espera de um fornecedor de identidade com segundo factor. **O
+fundador decidiu a 2026-12-27 ficar só com a consola por chave**, e a `/equipa` saiu do código (KAM-538). A comparação das duas está em
+[`evidencia/KAM-538.md`](evidencia/KAM-538.md) §5. Com ela saíram a leitura do NIF, do BI e do telefone em claro por um revisor.
 
 **O aviso ao dono** sai pelo SMS ao telefone **registado** no onboarding, nunca pelo número da
 loja, com um dos modelos `revisao_*` e o texto fixo do motivo público; os e-mails têm os
@@ -158,7 +135,7 @@ caso.
 
 ---
 
-### 5.1 Enquanto a consola não monta: a chave de cada pessoa (KAM-531)
+### 5.1 Os registos, pela chave de cada pessoa (KAM-531)
 
 Os casos de um registo (`kyc`, `categoria` e `duplicado`) decidem-se na consola do acesso de excepção, com uma chave de documentos, como os nomes de
 produtos ([`runbooks/registo-por-decidir.md`](runbooks/registo-por-decidir.md)). A base regista a decisão e marca o efeito, e o lote aplica-o. As
@@ -188,8 +165,7 @@ métricas `ts_*` no mesmo `/metrics`.
   decidiu, e o aviso saía duas vezes. Uma reaplicação que falha remarca o caso e manda-o para o fim
   da fila, pelo que um efeito sem saída não tapa os outros; a carência é o intervalo entre
   tentativas. Reaplicar não reescreve a fase do onboarding se ela mudou depois da decisão.
-- **Quem marca, hoje: ninguém em produção.** Só decide quem tem a consola, e a consola só se monta
-  com o IdP da equipa (§4, fundador). Quando se montar sobre a base, com a mesma lista, marca.
+- **Quem marca:** a base, na mesma transacção em que uma pessoa decide na consola por chave.
 - **Cada ligação tem limites de tempo** (instrução 30 s, trinco 10 s, transacção parada 60 s,
   *propostas*): uma sessão presa a segurar o trinco da quota faz falhar o passo, e não congela o
   ciclo.
@@ -210,3 +186,5 @@ métricas `ts_*` no mesmo `/metrics`.
 | 1.4 | Dezembro 2026 | **KAM-503**: §1, o processo de lote abre os casos dos nomes de produtos, com chave própria, e uma pessoa decide-os pela chave dela. | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Dezembro 2026 | **KAM-529**: §1, o dono de uma loja limitada automaticamente abre o recurso no painel, fora da quota diária, e o lote um caso pelas vendas por marcar; uma pessoa decide-os pela chave dela. | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | **KAM-531**: §5.1, os casos dos registos decidem-se pela chave de cada pessoa, e o aviso ao dono passa a ter via no lote. | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Dezembro 2026 | **KAM-540**: §1, os casos sem lista própria vêem-se e respondem-se na `casos`, pela chave de cada pessoa. | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro 2026 | **KAM-538**: §5, a `/equipa` sai do código por decisão do fundador, e fica só a consola por chave. | Equipa KAMBÁ (redigido por agente) |

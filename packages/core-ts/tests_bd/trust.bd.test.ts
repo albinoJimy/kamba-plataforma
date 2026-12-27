@@ -217,9 +217,10 @@ describe("Trust & Safety em produção contra a base", () => {
     });
     assert.ok(proposta.estado !== "nao_elegivel");
     const caso = proposta.caso.id;
-    // O aviso ao dono não tem via neste processo: a decisão aplica a sanção e a
-    // transição, e sobe como efeito por aplicar.
-    await assert.rejects(p.servico.decidir(revisor(), caso, "rejeitar", { regra: "TS-1" }), (e: unknown) => e instanceof Error && e.name === "EfeitoPorAplicarError");
+    // O aviso ao dono escreve-se na base (KAM-540), e a decisão aplica-se inteira: nada fica por reaplicar.
+    const porAplicar = () => contar("SELECT count(*) AS n FROM platform.review_case WHERE id = $1 AND efeito_pendente_at IS NOT NULL", [caso]);
+    await p.servico.decidir(revisor(), caso, "rejeitar", { regra: "TS-1" });
+    assert.equal(await porAplicar(), 0);
     const estado = async () => (await admin.query<{ estado: string }>("SELECT estado FROM platform.tenants WHERE id = $1", [tenant])).rows[0]!.estado;
     assert.equal(await estado(), "suspenso");
     const registo = await admin.query("SELECT de, para, motivo FROM platform.tenant_state_log WHERE tenant_id = $1 ORDER BY em", [tenant]);
@@ -244,7 +245,8 @@ describe("Trust & Safety em produção contra a base", () => {
     ).rows;
     assert.ok(sancao !== undefined, "a sanção humana não ficou gravada");
     await p.trust.pedirRecurso(tenant, sancao.id);
-    await assert.rejects(p.servico.decidirRecurso(revisor(), caso, "aprovar", { regra: "TS-1" }), (e: unknown) => e instanceof Error && e.name === "EfeitoPorAplicarError");
+    await p.servico.decidirRecurso(revisor(), caso, "aprovar", { regra: "TS-1" });
+    assert.equal(await porAplicar(), 0);
     assert.equal(await estado(), "ativo");
     assert.deepEqual(await eventos(), [
       { tipo: "tenant.suspended", motivo: "decisao_ts" },

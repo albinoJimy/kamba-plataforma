@@ -1,8 +1,8 @@
 /**
  * Os adaptadores SQL da activação (KAM-094).
  *
- *     CatalogoSql.produtos   a `offer_terms` com a ingestão confirmada do
- *                            KAM-049 (`catalog_ingestions` em `publicada`)
+ *     CatalogoSql.produtos   a `offer_terms`, venha o produto de uma fotografia
+ *                            (`catalog_ingestions`, KAM-049) ou de um ficheiro
  *     CategoriaSql           a categoria declarada, como o `SQL_POR_REANALISAR`
  *     GatesSql               o `onboarding_gate` e o `onboarding_gates_em_falta`
  *     MaquinaSql             o `advance_case` do KAM-092
@@ -44,7 +44,20 @@ import type {
 } from "./contrato.ts";
 
 /**
- * Os produtos do tenant, com a confirmação e a categoria da ingestão.
+ * Os produtos do tenant, com a categoria e a confirmação do dono.
+ *
+ * **Um produto não precisa de fotografia para contar** (KAM-549): o que entra por
+ * ficheiro (KAM-390) não tem linha na `catalog_ingestions`.
+ *
+ * - A categoria é a da oferta (revisão 0088), que a base exige a quem publica; a da
+ *   ingestão serve as ofertas publicadas antes dela.
+ * - Uma oferta `publicado` está confirmada: o único `UPDATE` que a põe nesse estado é
+ *   o `SQL_PUBLICAR` do COM, e o `publishProduct` recusa sem a `OwnerConfirmation`,
+ *   cujo rasto é a `audit_log`, que a aplicação não lê. As combinações de um produto
+ *   publicam-se por outro caminho (KAM-389), e o `variante_de IS NULL` tira-as daqui. O
+ *   `test_so_o_com_poe_uma_oferta_a_venda` pára quem escreva o estado noutro sítio.
+ *   Por isso o `sem_confirmacao` do `motivoDeExclusao` já não acontece com esta leitura:
+ *   um produto que ninguém publicou cai antes, em `nao_publicado`.
  *
  * O `tenant_id = $1` não é redundante com a RLS: o `kamba_batch` não tem RLS
  * por tenant em todas as tabelas, e o predicado é a barreira que não depende
@@ -53,7 +66,8 @@ import type {
 export const SQL_PRODUTOS = `
 SELECT o.tenant_id::text AS tenant_id, o.sku, o.nome, o.preco_tipo, o.estado,
        o.categoria_restrita, o.deleted_at IS NOT NULL AS apagado,
-       i.categoria, i.sku IS NOT NULL AS confirmado
+       coalesce(o.categoria, i.categoria) AS categoria,
+       (o.estado = 'publicado' OR i.sku IS NOT NULL) AS confirmado
   FROM platform.offer_terms o
   LEFT JOIN LATERAL (
     SELECT c.sku, nullif(btrim(c.extraido -> 'categoria' ->> 'valor'), '') AS categoria

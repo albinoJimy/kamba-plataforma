@@ -124,8 +124,26 @@ async function caso(fase: string): Promise<[string, string]> {
   return [onb, tenant];
 }
 
-/** Cinco produtos publicados, confirmados pelo dono e com a decisão `permitida` do conteúdo de agora. */
-async function catalogo(tenant: string): Promise<void> {
+/** A ingestão de uma fotografia que o dono confirmou (KAM-049). */
+async function ingestaoPublicada(tenant: string, sku: string): Promise<void> {
+  const ingestao = await admin.query<{ id: string }>(
+    `INSERT INTO platform.catalog_ingestions (tenant_id, media_ref, estado, extraido, sku)
+     VALUES ($1, $2, 'rascunho', $3, $4) RETURNING id`,
+    [tenant, `t/${tenant}/catalogo/2026/11/${randomUUID()}`, JSON.stringify({ categoria: { valor: "roupa" } }), sku],
+  );
+  await admin.query(
+    `UPDATE platform.catalog_ingestions SET estado = 'publicada', confirmado_at = now(),
+       confirmado_por = 'mensagem de ensaio' WHERE id = $1`,
+    [ingestao.rows[0]!.id],
+  );
+}
+
+/**
+ * Cinco produtos publicados, confirmados pelo dono e com a decisão `permitida` do conteúdo de agora.
+ *
+ * De `ficheiro` ficam como a importação por CSV os deixa (KAM-390): a categoria na oferta e nenhuma ingestão.
+ */
+async function catalogo(tenant: string, origem: "fotografia" | "ficheiro" = "fotografia"): Promise<void> {
   const versao = politicaCorrente().versao;
   await admin.query(
     `INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras,
@@ -138,20 +156,11 @@ async function catalogo(tenant: string): Promise<void> {
     // Pelo administrador, que e o dono da tabela: as sementes ficam de fora do
     // *trigger* da publicacao segura (ver a revisao).
     await admin.query(
-      `INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, estado)
-       VALUES ($1, $2, $3, 'fixo', 100000, 'publicado')`,
-      [tenant, sku, nome],
+      `INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, estado, categoria)
+       VALUES ($1, $2, $3, 'fixo', 100000, 'publicado', $4)`,
+      [tenant, sku, nome, origem === "ficheiro" ? "moda" : null],
     );
-    const ingestao = await admin.query<{ id: string }>(
-      `INSERT INTO platform.catalog_ingestions (tenant_id, media_ref, estado, extraido, sku)
-       VALUES ($1, $2, 'rascunho', $3, $4) RETURNING id`,
-      [tenant, `t/${tenant}/catalogo/2026/11/${randomUUID()}`, JSON.stringify({ categoria: { valor: "roupa" } }), sku],
-    );
-    await admin.query(
-      `UPDATE platform.catalog_ingestions SET estado = 'publicada', confirmado_at = now(),
-         confirmado_por = 'mensagem de ensaio' WHERE id = $1`,
-      [ingestao.rows[0]!.id],
-    );
+    if (origem === "fotografia") await ingestaoPublicada(tenant, sku);
     await admin.query(
       `INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras,
          versao_politica, origem, conteudo_sha256)
@@ -432,6 +441,71 @@ describe("a activação no lote contra a base", () => {
       await linha("SELECT ok, evidencia_ref FROM platform.onboarding_gate WHERE onboarding_id = $1 AND gate = 'catalogo_minimo'", [onb]),
       { ok: true, evidencia_ref: "elegiveis:5/5" },
     );
+  });
+
+  it("KAM-549: cinco produtos carregados por ficheiro, sem nenhuma fotografia, tambem activam a loja", async () => {
+    agora = T;
+    const [onb, tenant] = await caso("aguarda_catalogo");
+    await catalogo(tenant, "ficheiro");
+    assert.deepEqual(
+      await linha("SELECT count(*)::int AS n FROM platform.catalog_ingestions WHERE tenant_id = $1", [tenant]), { n: 0 });
+    await processo().cicloDaActivacao.correr();
+    assert.deepEqual(
+      await linha("SELECT ok, evidencia_ref FROM platform.onboarding_gate WHERE onboarding_id = $1 AND gate = 'catalogo_minimo'", [onb]),
+      { ok: true, evidencia_ref: "elegiveis:5/5" },
+    );
+    assert.deepEqual(await linha("SELECT fase FROM platform.onboarding_case WHERE id = $1", [onb]), { fase: "aguarda_teste" });
+  });
+
+  it("KAM-549: misturados contam todos, e nao contam o apagado, o recusado, o sem categoria, a combinacao nem os de outra loja", async () => {
+    agora = T;
+    const [onb, tenant] = await caso("aguarda_catalogo");
+    const [, outra] = await caso("aguarda_catalogo");
+    await catalogo(tenant, "ficheiro");
+    await catalogo(outra, "ficheiro");
+    await ingestaoPublicada(tenant, "sku-a");
+    await ingestaoPublicada(tenant, "sku-b");
+    const contagem = async () => {
+      await processo().cicloDaActivacao.correr();
+      return linha("SELECT ok, evidencia_ref FROM platform.onboarding_gate WHERE onboarding_id = $1 AND gate = 'catalogo_minimo'", [onb]);
+    };
+    const mudar = (que: string, sku: string) =>
+      admin.query(`UPDATE platform.offer_terms SET ${que} WHERE tenant_id = $1 AND sku = $2`, [tenant, sku]);
+    await mudar("deleted_at = now()", "sku-a");
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:4/5" });
+    await mudar("categoria = NULL", "sku-c");
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:3/5" });
+    await admin.query(
+      `INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, versao_politica, origem, conteudo_sha256)
+       SELECT tenant_id, sujeito_tipo, sujeito_ref, 'bloqueada', regras, versao_politica, 'regra', conteudo_sha256
+         FROM platform.screening_decision WHERE tenant_id = $1 AND sujeito_ref = 'sku-d'`,
+      [tenant],
+    );
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:2/5" });
+    await mudar(`eixos = '[{"nome": "Tamanho", "valores": ["M", "L"]}]'`, "sku-e");
+    await admin.query(
+      `INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, estado, categoria, variante_de, variante_valores)
+       SELECT tenant_id, 'sku-e-1', nome, preco_tipo, preco_minor, 'publicado', categoria, sku, ARRAY['M'] FROM platform.offer_terms
+        WHERE tenant_id = $1 AND sku = 'sku-e'`,
+      [tenant],
+    );
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:2/5" });
+    // Repostos, os cinco contam, dois com fotografia e tres sem.
+    await mudar("deleted_at = NULL", "sku-a");
+    await mudar("categoria = 'moda'", "sku-c");
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:4/5" });
+    await admin.query("DELETE FROM platform.offer_terms WHERE tenant_id = $1 AND sku = 'sku-e-1'", [tenant]);
+  });
+
+  it("KAM-549: um produto do ficheiro que ficou em rascunho nao conta", async () => {
+    agora = T;
+    const [onb, tenant] = await caso("aguarda_catalogo");
+    await catalogo(tenant, "ficheiro");
+    await admin.query("UPDATE platform.offer_terms SET estado = 'rascunho' WHERE tenant_id = $1 AND sku = 'sku-a'", [tenant]);
+    await processo().cicloDaActivacao.correr();
+    assert.deepEqual(
+      await linha("SELECT ok FROM platform.onboarding_gate WHERE onboarding_id = $1 AND gate = 'catalogo_minimo'", [onb]), { ok: false });
+    assert.deepEqual(await linha("SELECT fase FROM platform.onboarding_case WHERE id = $1", [onb]), { fase: "aguarda_catalogo" });
   });
 
   it("KAM-202: com quatro elegiveis o gate fica vermelho e o caso nao avanca", async () => {

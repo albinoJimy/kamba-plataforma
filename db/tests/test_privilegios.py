@@ -4654,6 +4654,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.loja_limitacao": {"kamba_app"},
     "platform.loja_recorrer_da_limitacao": {"kamba_app"},
     "platform.revisao_limitacao_decidir": {"kamba_breakglass"},
+    # KAM-540: uma pessoa responde aos casos que nenhuma outra lista mostra.
+    "platform.revisao_caso_responder": {"kamba_breakglass"},
     # KAM-533: o lote le o que a verificacao precisa, e uma pessoa diz que viu.
     "platform.anomalia_marcar_vista": {"kamba_breakglass"},
     "platform.confirmadores_das_anomalias": {"kamba_batch"},

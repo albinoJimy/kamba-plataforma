@@ -383,6 +383,8 @@ export interface OfertaDoPainel {
   readonly fichaPorCorrigir?: true;
   /** Porque o nome não deixa pôr o produto à venda, se alguém já o tentou (KAM-500). */
   readonly nomePorAprovar?: NomePorAprovar;
+  /** O que falta, além do nome, para estar à venda e contar para activar a loja (KAM-549). */
+  readonly faltaParaVender?: FaltaParaVender;
   /** Vende-se em combinações (KAM-389): o stock é o delas, e ele não o tem. */
   readonly comVariantes?: true;
 }
@@ -390,6 +392,10 @@ export interface OfertaDoPainel {
 /** Os motivos da `platform.oferta_publicavel`, sem o `sem_decisao`: ninguém tentou, e não há nada a dizer. */
 export const NOMES_POR_APROVAR = ["por_ler", "por_rever", "bloqueada"] as const;
 export type NomePorAprovar = (typeof NOMES_POR_APROVAR)[number];
+
+/** Por esta ordem: diz-se a primeira. `por_publicar` é um produto a que só falta o dono pô-lo à venda. */
+export const FALTAS_PARA_VENDER = ["categoria_restrita", "sem_categoria", "por_publicar"] as const;
+export type FaltaParaVender = (typeof FALTAS_PARA_VENDER)[number];
 
 /** A lista do painel. `truncada` quando havia mais do que `LIMITE_DO_PAINEL`. */
 export interface ListaDoPainel {

@@ -8,7 +8,7 @@
 | Severidade | P2 (*proposta*) |
 | Quem age | **Uma pessoa** com uma chave de pagamentos. Uma de nomes (KAM-503) não serve aqui |
 | Prazo | 1 dia útil de Luanda, como o resto da fila ([`../revisao.md`](../revisao.md)) |
-| Alertas que apontam para aqui | `limitacoes_por_decidir_paradas` (P2): um caso por entrar na fila há uma hora, um com 80 % do prazo gasto, ou uma decisão por aplicar há uma hora (*proposta*) |
+| Alertas que apontam para aqui | `limitacoes_por_decidir_paradas` (P2): um caso por entrar na fila há uma hora, um com 80 % do prazo gasto, ou uma decisão tomada há uma hora e ainda por aplicar (*proposta*) |
 | Estado | **Esboço** |
 
 ## 1. Ver
@@ -73,9 +73,9 @@ SELECT tenant_id, caso_id, caso_estado, pedido_at FROM platform.v_limitacoes_por
 
 | O que se vê | O que é |
 |---|---|
-| `em_triagem_automatica` | o `onboarding-lote` não o pôs na fila: o registo dele diz `triagem` entre os passos que falharam |
+| `em_triagem_automatica` | o `onboarding-lote` não o pôs na fila: o registo dele diz `drenar` entre os passos que falharam |
 | `aberto` | ninguém decidiu a tempo (§2) |
-| `decidido` | a decisão não chegou à escada: o registo do `onboarding-lote` diz `reaplicar` |
+| `decidido` | a decisão não chegou à escada: o registo do `onboarding-lote` diz `reaplicar`. Ele tenta outra vez a cada volta, e o alerta continua até conseguir (KAM-542) |
 
 Se o `onboarding-lote` estiver em baixo não há contagem nenhuma: quem o diz é o `nomes_por_rever_por_medir` ([`nome-por-rever.md`](nome-por-rever.md)).
 

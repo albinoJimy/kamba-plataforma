@@ -81,6 +81,8 @@ import {
   MAXIMO_DE_RESULTADOS,
   MOEDA,
   NOMES_POR_APROVAR,
+  type FaltaParaVender,
+  type NomePorAprovar,
   STOCK_BAIXO_LIMIAR,
   SOB_CONSULTA,
   type AjusteDeStock,
@@ -1193,10 +1195,18 @@ async function lerOfertaDoPainel(r: Registo, sku: string): Promise<OfertaDoPaine
   return linha === undefined ? null : lerOferta(linha);
 }
 
+/** O que falta para vender, sem repetir o que o `nomePorAprovar` já diz. */
+function faltaParaVender(linha: Readonly<Record<string, unknown>>, porAprovar: NomePorAprovar | undefined): FaltaParaVender | undefined {
+  if (linha["categoria_restrita"] != null) return "categoria_restrita";
+  if (linha["categoria"] == null) return "sem_categoria";
+  return linha["estado"] === "publicado" || porAprovar !== undefined ? undefined : "por_publicar";
+}
+
 /** Uma linha das duas leituras do painel. */
 function lerOferta(linha: Readonly<Record<string, unknown>>): OfertaDoPainel {
   const quantidade = linha["stock_quantidade"];
   const porAprovar = NOMES_POR_APROVAR.find((m) => m === linha["nome_por_aprovar"]);
+  const falta = faltaParaVender(linha, porAprovar);
   return {
     sku: String(linha["sku"]),
     nome: String(linha["nome"]),
@@ -1214,6 +1224,7 @@ function lerOferta(linha: Readonly<Record<string, unknown>>): OfertaDoPainel {
     versao: String(linha["versao"]),
     ...(linha["ficha_por_corrigir"] === true ? { fichaPorCorrigir: true as const } : {}),
     ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
+    ...(falta === undefined ? {} : { faltaParaVender: falta }),
     ...(linha["com_variantes"] === true ? { comVariantes: true as const } : {}),
   };
 }
