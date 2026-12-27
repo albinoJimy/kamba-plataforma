@@ -22,6 +22,9 @@
 # mapa de tratamentos. Quem o altera decide quem trata dados pessoais em nome
 # das PMEs, e isso passa por Seguranca.
 /gov/                       @kamba/plataforma @kamba/seguranca
+# KAM-513: quem escreve aqui da a referencia do mapa que o gate de go-live pede.
+# O codigo nao ve a assinatura; a revisao deste ficheiro e a defesa.
+/docs/seguranca/mapa_aprovacao.yaml  @kamba/plataforma @kamba/seguranca
 /packages/contracts/        @kamba/plataforma @kamba/produto-ia
 
 /services/gwy/              @kamba/plataforma

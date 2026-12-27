@@ -82,7 +82,10 @@ let agora = T;
 const relogio = (): Date => agora;
 const tenants: string[] = [];
 
-function processo(ambiente?: string, mapa?: MapaDeTratamentos) {
+/** Os ensaios dizem o mapa: com o da imagem, a primeira aprovação verdadeira partia-os. */
+const POR_APROVAR: MapaDeTratamentos = { aprovada: null, viva: "1.0+0123456789ab" };
+
+function processo(ambiente?: string, mapa: MapaDeTratamentos = POR_APROVAR) {
   return montarProcesso({
     lote: lote as unknown as ConjuntoSql,
     app: app as unknown as ConjuntoSql,
@@ -660,7 +663,7 @@ describe("a activação no lote contra a base", () => {
     ]);
     await assert.rejects(testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant), /teste_feito/);
     // O painel, pela ligação da aplicação, vê o mesmo.
-    const painel = await goLiveDoPainel(app as unknown as ConjuntoSql, "prod").avaliar(tenant);
+    const painel = await goLiveDoPainel(app as unknown as ConjuntoSql, "prod", POR_APROVAR).avaliar(tenant);
     assert.deepEqual(painel.faltas.map((f) => f.condicao), ["destino", "mapa"]);
     assert.equal(painel.recusa, true);
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });

@@ -6856,8 +6856,8 @@ razões estão em `tickets/KAM-504.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| A aprovação | `docs/seguranca/mapa_aprovacao.yaml`, com `versao` e `aprovacoes` | — | *proposta*. Escrito à mão depois das assinaturas. Nasce com `versao: null` e a lista vazia |
-| Quem aprova | `papel` ∈ {`responsavel_de_seguranca`, `arquitecto_de_plataforma`, `responsavel_de_produto`, `advogado_externo`} | — | *proposta*. Os quatro da tabela do KAM-105. Falta um, e não há aprovação. Leva a `data` e nunca o nome da pessoa |
+| A aprovação | `docs/seguranca/mapa_aprovacao.yaml`, com `aprovacoes` | — | *proposta*. Escrito à mão depois das assinaturas. Nasce com a lista vazia |
+| Quem aprova | `papel` ∈ {`responsavel_de_seguranca`, `arquitecto_de_plataforma`, `responsavel_de_produto`, `advogado_externo`} | — | *proposta*. Os quatro da tabela do KAM-105. Cada linha leva a `versao` que esse papel assinou e a `data`, nunca o nome da pessoa. Só há aprovação com os quatro na mesma versão |
 | O que a activação lê | `MAPA_DE_TRATAMENTOS`, com `aprovada` e `viva` | — | *proposta*. Gerado, e vai na imagem. As duas versões têm de ser iguais; senão falta `mapa_desactualizado` (§3.147) |
 
 ## 4. Itens que continuam por decidir

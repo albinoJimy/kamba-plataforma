@@ -44,20 +44,27 @@ FORMA_DA_DATA = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 @dataclass(frozen=True)
+class Assinatura:
+    papel: str
+    #: A versao que **este** papel aprovou: uma so para o ficheiro deixava as assinaturas antigas valer pela nova.
+    versao: str
+    data: dt.date
+
+
+@dataclass(frozen=True)
 class Aprovacao:
-    versao: str | None
-    #: Papel e data, pela ordem do ficheiro.
-    assinaturas: tuple[tuple[str, dt.date], ...]
+    assinaturas: tuple[Assinatura, ...]
 
     @property
     def em_falta(self) -> tuple[str, ...]:
-        dados = {papel for papel, _ in self.assinaturas}
+        dados = {a.papel for a in self.assinaturas}
         return tuple(p for p in PAPEIS if p not in dados)
 
     @property
     def referencia(self) -> str | None:
-        """A versao aprovada, so com os quatro papeis. Uma aprovacao a meio nao e uma aprovacao."""
-        return None if self.em_falta else self.versao
+        """A versao que os quatro papeis aprovaram. Uma aprovacao a meio nao e uma aprovacao."""
+        versoes = {a.versao for a in self.assinaturas}
+        return versoes.pop() if not self.em_falta and len(versoes) == 1 else None
 
 
 def ler(raiz: Path, hoje: dt.date | None = None) -> Aprovacao:
@@ -67,27 +74,26 @@ def ler(raiz: Path, hoje: dt.date | None = None) -> Aprovacao:
     except YamlSubsetError as erro:
         raise InventarioInvalido(str(erro)) from erro
     exigir(
-        set(documento) == {"version", "versao", "aprovacoes"} and documento["version"] == 1,
-        f"{CAMINHO}: tem de ter `version: 1`, `versao` e `aprovacoes`, e mais nada",
+        set(documento) == {"version", "aprovacoes"} and documento["version"] == 1,
+        f"{CAMINHO}: tem de ter `version: 1` e `aprovacoes`, e mais nada",
     )
-    versao, linhas = documento["versao"], documento["aprovacoes"]
+    linhas = documento["aprovacoes"]
     exigir(isinstance(linhas, list), f"{CAMINHO}: `aprovacoes` e uma lista")
-    exigir(
-        versao is None or (isinstance(versao, str) and FORMA_DO_MAPA.fullmatch(versao) is not None),
-        f"{CAMINHO}: `versao` e `null` ou a que o `--versao` imprime, entre aspas",
-    )
-    exigir(
-        (versao is None) == (linhas == []),
-        f"{CAMINHO}: a versao e as aprovacoes escrevem-se juntas",
-    )
     hoje = hoje or dt.datetime.now(dt.UTC).date()
-    assinaturas: list[tuple[str, dt.date]] = []
+    assinaturas: list[Assinatura] = []
     for indice, linha in enumerate(linhas):
         onde = f"{CAMINHO}: aprovacoes[{indice}]"
-        exigir(isinstance(linha, dict) and set(linha) == {"papel", "data"}, f"{onde}: leva `papel` e `data`, e mais nada")
-        papel, data = linha["papel"], linha["data"]
+        exigir(
+            isinstance(linha, dict) and set(linha) == {"papel", "versao", "data"},
+            f"{onde}: leva `papel`, `versao` e `data`, e mais nada",
+        )
+        papel, versao, data = linha["papel"], linha["versao"], linha["data"]
         exigir(papel in PAPEIS, f"{onde}: `papel` e um de {', '.join(PAPEIS)}")
-        exigir(papel not in {p for p, _ in assinaturas}, f"{onde}: papel repetido")
+        exigir(papel not in {a.papel for a in assinaturas}, f"{onde}: papel repetido")
+        exigir(
+            isinstance(versao, str) and FORMA_DO_MAPA.fullmatch(versao) is not None,
+            f"{onde}: `versao` e a do cabecalho do mapa assinado, entre aspas",
+        )
         try:
             dia = dt.date.fromisoformat(data) if isinstance(data, str) and FORMA_DA_DATA.fullmatch(data) else None
         except ValueError:
@@ -95,8 +101,8 @@ def ler(raiz: Path, hoje: dt.date | None = None) -> Aprovacao:
         exigir(dia is not None, f"{onde}: `data` e `AAAA-MM-DD`, entre aspas")
         assert dia is not None
         exigir(dia <= hoje, f"{onde}: uma aprovacao com data futura ainda nao aconteceu")
-        assinaturas.append((papel, dia))
-    return Aprovacao(versao, tuple(assinaturas))
+        assinaturas.append(Assinatura(papel, versao, dia))
+    return Aprovacao(tuple(assinaturas))
 
 
 def gerado(aprovacao: Aprovacao, viva: str) -> str:
@@ -119,10 +125,15 @@ export const MAPA_DE_TRATAMENTOS: MapaDeTratamentos = {{
 
 def estado(aprovacao: Aprovacao, viva: str) -> str:
     """Uma frase para a saida do gate."""
-    if aprovacao.versao is None:
+    if not aprovacao.assinaturas:
         return "mapa por aprovar: em prod nenhuma loja se activa"
     if aprovacao.em_falta:
         return f"mapa por aprovar, falta {', '.join(aprovacao.em_falta)}: em prod nenhuma loja se activa"
-    if aprovacao.versao != viva:
-        return f"a versao aprovada ({aprovacao.versao}) ja nao e a viva: em prod nenhuma loja se activa ate nova aprovacao"
+    if aprovacao.referencia is None:
+        return "os papeis aprovaram versoes diferentes do mapa: em prod nenhuma loja se activa"
+    if aprovacao.referencia != viva:
+        return (
+            f"a versao aprovada ({aprovacao.referencia}) ja nao e a viva: "
+            "em prod nenhuma loja se activa ate nova aprovacao"
+        )
     return "mapa aprovado"

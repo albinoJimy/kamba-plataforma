@@ -14,10 +14,13 @@ HOJE = dt.date(2027, 1, 15)
 OUTRA = "1.0+ba9876543210"
 
 
-def ficheiro(versao: str | None, papeis: tuple[str, ...] = aprovacao.PAPEIS, data: str = '"2027-01-15"') -> str:
-    linhas = "".join(f"  - papel: {p}\n    data: {data}\n" for p in papeis)
-    valor = "null" if versao is None else f'"{versao}"'
-    return f"version: 1\nversao: {valor}\naprovacoes:{chr(10) + linhas if linhas else ' []' + chr(10)}"
+def ficheiro(
+    versao: str, papeis: tuple[str, ...] = aprovacao.PAPEIS, data: str = '"2027-01-15"', outras: dict[str, str] | None = None
+) -> str:
+    linhas = "".join(
+        f'  - papel: {p}\n    versao: "{(outras or {}).get(p, versao)}"\n    data: {data}\n' for p in papeis
+    )
+    return "version: 1\naprovacoes:" + ("\n" + linhas if linhas else " []\n")
 
 
 class TestAprovacao(Base):
@@ -36,7 +39,7 @@ class TestAprovacao(Base):
         return (self.raiz / aprovacao.CAMINHO_GERADO).read_text(encoding="utf-8")
 
     def test_um_mapa_gerado_e_por_aprovar_nao_da_referencia(self) -> None:
-        self.escrever(ficheiro(None, ()))
+        self.escrever(ficheiro(self.viva, ()))
         _, saida, _ = self.correr()
         self.assertTrue((self.raiz / documentos.CAMINHO_MAPA).is_file())
         self.assertIn("aprovada: null,", self.gerado())
@@ -55,6 +58,12 @@ class TestAprovacao(Base):
             self.assertIn(falta, aprovacao.estado(a, self.viva))
             self.assertIn("aprovada: null,", aprovacao.gerado(a, self.viva))
 
+    def test_uma_assinatura_dada_a_outra_versao_nao_vale_por_esta(self) -> None:
+        for papel in aprovacao.PAPEIS:
+            a = self.ler(ficheiro(self.viva, outras={papel: OUTRA}))
+            self.assertIsNone(a.referencia, papel)
+            self.assertIn("versoes diferentes", aprovacao.estado(a, self.viva))
+
     def test_a_aprovacao_de_outra_versao_vai_como_esta_e_o_gate_compara(self) -> None:
         a = self.ler(ficheiro(OUTRA))
         self.assertIn(f'aprovada: "{OUTRA}",\n  viva: "{self.viva}"', aprovacao.gerado(a, self.viva))
@@ -63,8 +72,7 @@ class TestAprovacao(Base):
     def test_o_que_nao_se_percebe_nao_e_uma_aprovacao(self) -> None:
         bom = ficheiro(self.viva)
         for nome, texto in {
-            "versao sem aprovacoes": ficheiro(self.viva, ()),
-            "aprovacoes sem versao": ficheiro(None),
+            "uma versao para o ficheiro inteiro": bom + f'versao: "{self.viva}"\n',
             "versao que nao identifica conteudo": ficheiro("ultima"),
             "versao com lixo no fim": ficheiro(self.viva + "a"),
             "papel desconhecido": ficheiro(self.viva, (*aprovacao.PAPEIS, "estagiario")),

@@ -34563,16 +34563,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.165"
     conceito: "A aprovação"
-    canonico: "docs/seguranca/mapa_aprovacao.yaml, com versao e aprovacoes"
+    canonico: "docs/seguranca/mapa_aprovacao.yaml, com aprovacoes"
     literais:
-      - "versao"
       - "aprovacoes"
     nomes:
-      - "versao"
       - "aprovacoes"
-    nomes_nota:
-      - "versao"
-      - "null"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.165"
     conceito: "Quem aprova"
@@ -34590,6 +34586,7 @@ entradas:
       - "responsavel_de_produto"
       - "advogado_externo"
     nomes_nota:
+      - "versao"
       - "data"
     variantes_literais: []
   - seccao: "3.165"

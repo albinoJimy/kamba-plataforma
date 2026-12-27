@@ -1,23 +1,28 @@
 # Aprovacao do mapa de tratamentos (KAM-513)
 #
-# Diz que versao do `mapa_tratamentos.md`, aqui ao lado, foi aprovada, por que papeis e quando.
+# Diz que versao do `mapa_tratamentos.md`, aqui ao lado, cada papel aprovou, e quando.
 # Escreve-se **depois** de os quatro papeis terem assinado (KAM-105), e so entao. Enquanto a
 # lista estiver vazia, ou lhe faltar um papel, nenhuma loja se activa em producao: e o gate
 # de go-live a funcionar, e nao um defeito a contornar aqui.
 #
+# ## O que se assina
+#
+# O `mapa_tratamentos.md`, com a versao que ele traz no cabecalho escrita junto da assinatura.
+# A tabela do `Mapa_Tratamentos_v1.md` **nao chega**: e outro documento, com outros destinos, e
+# nao diz esta versao. Uma assinatura que nao nomeia a versao nao se regista aqui.
+#
 # ## Como se preenche
 #
 #   version: 1
-#   versao: "<a que `python -m subprocessadores --versao` imprime>"
 #   aprovacoes:
 #     - papel: responsavel_de_seguranca
+#       versao: "<a que esta escrita junto da assinatura>"
 #       data: "AAAA-MM-DD"
-#     - papel: arquitecto_de_plataforma
-#     - papel: responsavel_de_produto
-#     - papel: advogado_externo
 #
-# Cada linha leva o papel e a data. **Os nomes das pessoas nao entram**: ficam no documento
-# assinado. Depois corre-se `python -m subprocessadores --root .`, que leva a versao para o
+# e o mesmo para `arquitecto_de_plataforma`, `responsavel_de_produto` e `advogado_externo`. So
+# ha referencia quando os quatro aprovaram **a mesma versao**. Com uma versao nova, cada linha
+# so muda quando esse papel voltar a assinar. **Os nomes das pessoas nao entram**: ficam no
+# documento assinado. Depois corre-se `python -m subprocessadores --root .`, que leva a versao para o
 # codigo que activa as lojas.
 #
 # ## Que versao se aprova
@@ -28,5 +33,4 @@
 # conferido loja a loja, pela primeira condicao do gate.
 
 version: 1
-versao: null
 aprovacoes: []
