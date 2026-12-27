@@ -50,7 +50,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | Epic | Range | N.º tickets | Fase |
 |------|-------|-------------|------|
 | EPIC-01 Fundações e Dados | KAM-001 – KAM-012, KAM-111, KAM-128 – KAM-148, KAM-150 – KAM-174, KAM-177, KAM-180 – KAM-183, KAM-185, KAM-194, KAM-213, KAM-229, KAM-258, KAM-305 – KAM-307, KAM-311 – KAM-317, KAM-320, KAM-326, KAM-335, KAM-336, KAM-345, KAM-347 – KAM-350, KAM-352, KAM-418, KAM-419, KAM-420, KAM-450, KAM-494, KAM-539 | 95 | 0–1 |
-| EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325, KAM-327, KAM-329, KAM-333, KAM-337, KAM-343, KAM-346, KAM-351, KAM-353, KAM-354, KAM-360, KAM-369, KAM-372, KAM-376, KAM-377, KAM-378, KAM-379, KAM-441, KAM-443, KAM-447, KAM-462, KAM-466, KAM-473, KAM-476, KAM-483, KAM-487, KAM-488, KAM-502, KAM-515, KAM-524 | 44 | 0–1 |
+| EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325, KAM-327, KAM-329, KAM-333, KAM-337, KAM-343, KAM-346, KAM-351, KAM-353, KAM-354, KAM-360, KAM-369, KAM-372, KAM-376, KAM-377, KAM-378, KAM-379, KAM-441, KAM-443, KAM-447, KAM-462, KAM-466, KAM-473, KAM-476, KAM-483, KAM-487, KAM-488, KAM-502, KAM-515, KAM-524, KAM-553 | 45 | 0–1 |
 | EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364, KAM-373, KAM-374, KAM-375, KAM-383, KAM-384, KAM-387, KAM-409, KAM-416, KAM-426 – KAM-427, KAM-434, KAM-445, KAM-453, KAM-458, KAM-460 – KAM-461, KAM-471, KAM-475, KAM-477 – KAM-478, KAM-480, KAM-481, KAM-482, KAM-492, KAM-508, KAM-509 | 70 | 0–1 |
 | EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334, KAM-381, KAM-382, KAM-388 – KAM-399, KAM-406 – KAM-408, KAM-417, KAM-431 – KAM-432, KAM-435 – KAM-436, KAM-438, KAM-440, KAM-451, KAM-452, KAM-454, KAM-472, KAM-474, KAM-479, KAM-491, KAM-499, KAM-501, KAM-500, KAM-505, KAM-506, KAM-516, KAM-532 | 59 | 0–1 |
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368, KAM-380, KAM-400 – KAM-405, KAM-433, KAM-439, KAM-484, KAM-495, KAM-497, KAM-504, KAM-507, KAM-510, KAM-519, KAM-523, KAM-525, KAM-534, KAM-533, KAM-535 | 40 | 0–1 |
@@ -227,6 +227,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-502 | O ensaio do corpo grande demais lê a resposta, e deixa de falhar com a máquina ocupada | fix | S | P2 | 1 | KAM-013 |
 | KAM-515 | Quem liga o número de uma loja não é o processo que recebe a Internet | fix | S | P1 | 1 | KAM-443 |
 | KAM-524 | Uma repetição do aviso a um contacto que já não existe acaba logo | fix | S | P3 | 1 | KAM-487 |
+| KAM-553 | O cliente que não escreveu nas últimas 24 horas sabe o que aconteceu ao pedido | feature | L | P1 | 1 | KAM-477, KAM-550 |
 
 ### EPIC-03 — Agent Runtime e Verticais
 
