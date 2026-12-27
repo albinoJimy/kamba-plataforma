@@ -472,6 +472,7 @@ REV_REVER_NOMES = "db/migrations/versions/0151_rever_nomes.py"
 #: KAM-529: a limitacao que uma pessoa decide. O numero da revisao e provisorio.
 REV_MENSAGEM_DA_PASSAGEM = "db/migrations/versions/0175_mensagem_da_passagem.py"
 REV_LIMITACAO = "db/migrations/versions/0163_recurso_da_limitacao.py"
+REV_LIMITACAO_POR_APLICAR = _revisao_por_glob("*_limitacao_por_aplicar.py")
 #: KAM-533: a verificacao dos pagamentos. O numero da revisao e provisorio.
 REV_VERIFICACAO = "db/migrations/versions/0173_verificacao_dos_pagamentos.py"
 VERIFICACAO_TS = "services/com/src/payments/verificacao.ts"
@@ -12559,9 +12560,13 @@ export const MOVER_MORADAS =""",
      'THEN r.sla_alerta_at < now()',
      'THEN false',
      "tests_lote"),
-    ("limitacao: uma decisao por aplicar nunca fica parada", REV_LIMITACAO,
-     "ELSE r.efeito_pendente_at < now() - interval '1 hour' END",
-     'ELSE false END',
+    ("limitacao: uma decisao por aplicar nunca fica parada", REV_LIMITACAO_POR_APLICAR,
+     "WHERE (l.case_id = r.id)) <",
+     "WHERE false) <",
+     "tests_lote"),
+    ("limitacao: uma decisao que falha sempre nunca fica parada", REV_LIMITACAO_POR_APLICAR,
+     "    _trocar(DESDE_A_TENTATIVA, DESDE_A_DECISAO)",
+     "    pass",
      "tests_lote"),
     ("limitacao: a decisao por aplicar sai da vista", REV_LIMITACAO,
      'OR r.efeito_pendente_at IS NOT NULL)',

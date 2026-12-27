@@ -33,8 +33,8 @@ const lojas: string[] = [];
 
 const naoSeUsa = new Proxy({}, { get: () => () => Promise.reject(new Error("nao se usa aqui")) }) as never;
 
-/** Os dois ciclos do processo de lote, montados da fonte. O aviso falha, como em produção: não tem por onde sair. */
-function processo() {
+/** Os dois ciclos do processo de lote, montados da fonte. O aviso falha: aqui não tem por onde sair. */
+function processo(escada?: ServicoDeTrust) {
   const bd = lote as unknown as ConjuntoSql;
   const trust = new ServicoDeTrust({
     repositorio: new RepositorioDeTrustSql(bd, "lote"),
@@ -52,7 +52,7 @@ function processo() {
     dados: naoSeUsa,
     documentos: naoSeUsa,
     screening: naoSeUsa,
-    trust,
+    trust: escada ?? trust,
   });
   return {
     trust,
@@ -394,8 +394,18 @@ describe("o recurso de uma loja limitada contra a base (KAM-529)", () => {
     assert.equal(await parado(), false, "acabou de se decidir");
     await admin.query("BEGIN");
     await admin.query("SET LOCAL session_replication_role = replica");
-    await admin.query("UPDATE platform.review_case SET efeito_pendente_at = efeito_pendente_at - interval '61 minutes' WHERE tenant_id = $1", [tenant]);
+    await admin.query("UPDATE platform.review_decision_log SET em = em - interval '61 minutes' WHERE tenant_id = $1", [tenant]);
     await admin.query("COMMIT");
     assert.equal(await parado(), true);
+    // O lote tenta, falha e volta a marcar a hora: a decisão continua por aplicar, e parada (KAM-542).
+    const marca = async () =>
+      (await admin.query<{ m: string }>("SELECT efeito_pendente_at::text AS m FROM platform.review_case WHERE tenant_id = $1 AND tipo = 'recurso'", [tenant])).rows[0]!.m;
+    const antes = await marca();
+    assert.deepEqual((await processo(naoSeUsa).fila.correr()).falhas, ["reaplicar"]);
+    assert.notEqual(await marca(), antes, "a tentativa que falhou reescreveu a hora");
+    assert.equal(await parado(), true);
+    // Aplicada, sai.
+    assert.deepEqual((await processo().fila.correr()).falhas, []);
+    assert.deepEqual(await pendentes(tenant), []);
   });
 });
