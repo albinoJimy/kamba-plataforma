@@ -13,8 +13,10 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
    tem de esperar um dia, e passado esse dia (encurtado na base) confirma ele. Com `--com-o-telefone` este passo nao corre;
 8. ela escreve o certo, e so entao esta pago. O cliente recebe o aviso.
 
-**Com `--com-o-telefone`**, o passo 4 e uma mensagem do dono verdadeiro: a medicao diz o numero e o valor, espera ate
-meia hora, e depois confere que o dono recebeu o desfecho. Sem ela, a confirmacao do dono e a funcao da base que o
+**Com `--com-o-telefone`**, o aviso do registo chega ao WhatsApp do dono verdadeiro, e o passo 4 e uma mensagem do dono verdadeiro: a medicao diz o numero e o valor, espera ate
+meia hora, e depois confere que o dono recebeu o desfecho. Sem ela, o dono e um contacto ficticio do principio ao fim: o
+aviso «Uma pessoa escreveu o codigo» parecia um ataque a quem tem o telefone da loja de ensaio. A Meta recusa esse numero,
+e por isso a entrega do aviso marca-se na base. A confirmacao do dono e a funcao da base que o
 WhatsApp dele chama, com o confirmador da loja de ensaio.
 
 **Limites.** A segunda pessoa e um numero ficticio: o que escreve entra pelo webhook, e o que ouve so se ve ser escrito,
@@ -107,6 +109,11 @@ def registar_a_segunda(pessoa):
         sql("/*q:registar*/ INSERT INTO platform.payment_confirmers (tenant_id, contact_id, papel, pode_segunda_aprovacao) "
             "VALUES ('%s', '%s', 'funcionario', true) RETURNING contact_id;" % (TENANT, pessoa.contacto))
         return
+    if not COM_O_TELEFONE:
+        # O numero ficticio recusa o aviso, e o reenvio torna a recusa-lo: marca-se ate o lote passar.
+        exigir("o lote regista-a", bool(esperar(lambda: entregar_o_aviso(novo[0][0]) and segundas_pessoas(), 180)),
+               "tres minutos depois ainda nao conta", pedido=pedido_de_registo())
+        return
     exigir("o aviso saiu", bool(esperar(lambda: int(um(
         "/*q:aviso_enviado*/ SELECT count(*) FROM platform.outbound_messages WHERE tenant_id = '%s' AND state IN "
         "('sent', 'delivered', 'read') AND starts_with(idempotency_key, 'segunda_pessoa:%s:');" % (TENANT, novo[0][0])) or 0),
@@ -115,6 +122,16 @@ def registar_a_segunda(pessoa):
         "WHERE id = '%s' AND estado = 'em_espera' RETURNING id;" % novo[0][0])
     exigir("o lote regista-a", bool(esperar(segundas_pessoas, 180)), "tres minutos depois ainda nao conta",
            pedido=pedido_de_registo())
+
+
+def entregar_o_aviso(pedido):
+    """Como se o WhatsApp do dono o tivesse aceitado, e as 72 h tivessem passado. Verdade se ha um aviso."""
+    return bool(int(um("/*q:entregar_o_aviso*/ BEGIN; UPDATE platform.payment_confirmer_requests SET estado = 'em_espera', "
+                       "prazo = now() WHERE id = '%s' AND estado IN ('em_espera', 'provado'); "
+                       "UPDATE platform.outbound_messages SET state = 'sent' WHERE tenant_id = '%s' "
+                       "AND starts_with(idempotency_key, 'segunda_pessoa:%s:') AND state NOT IN ('sent', 'delivered', 'read'); "
+                       "COMMIT; SELECT count(*) FROM platform.outbound_messages WHERE tenant_id = '%s' "
+                       "AND starts_with(idempotency_key, 'segunda_pessoa:%s:');" % (pedido, TENANT, pedido, TENANT, pedido)) or 0))
 
 
 def retirar_a_segunda(pessoa):
@@ -252,12 +269,12 @@ def medir_a_segunda_pessoa():
         exigir("sem segunda pessoa recusa antes", not ids_de(r, "confirm:") and encomendas(cliente) == 0,
                "deixou comprar o que ninguem pode confirmar", reply_id=r["id"], encomendas=encomendas(cliente))
         try:
-            registar_a_segunda(segunda)
-            # O aviso do registo tem de chegar ao WhatsApp do dono verdadeiro; os da compra, nao.
             if COM_O_TELEFONE:
+                registar_a_segunda(segunda)
                 as_duas_pessoas(cliente, segunda)
             else:
                 with dono_desviado():
+                    registar_a_segunda(segunda)
                     as_duas_pessoas(cliente, segunda)
         finally:
             with a_repor():
