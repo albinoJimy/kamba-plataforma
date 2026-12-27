@@ -31,6 +31,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from . import pagamento_manual as pm
+from .resposta_no_painel import PREFIXO_DO_PAINEL
 
 ROTA: Final = "/internal/painel/confirmar-pagamento"
 
@@ -46,9 +47,6 @@ def ligado() -> bool:
     """
     return os.environ.get(VARIAVEL_DE_CONFIRMAR_NO_PAINEL, "") == "ligada"
 
-
-#: O `canal_msg_id` de uma confirmacao feita no painel.
-PREFIXO_DO_PAINEL: Final = "painel.pagamento."
 
 CORPO_MAXIMO: Final = 1024
 _CAMPOS: Final = frozenset({"tenant_id", "numero_publico", "valor", "chave"})
@@ -136,6 +134,7 @@ class PagamentoNoPainel:
             if alvo is None:
                 return {"outcome": "nao_encontrado"}
         feito = await self._porta.confirmar(tenant_id, dono, alvo, canal_msg_id, valor_minor)
+        await self._porta.respondido_no_painel(tenant_id, dono, alvo, feito.decisao, canal_msg_id)
         return {
             "outcome": "decidido",
             "decisao": feito.decisao,

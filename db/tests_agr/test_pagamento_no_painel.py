@@ -21,7 +21,7 @@ from tests_agr.test_segunda_pessoa import _ComDuasPessoas
 from tests_pagamentos.base import VALOR
 
 
-class TestPagamentoNoPainel(_ComDuasPessoas):
+class _ComPainel(_ComDuasPessoas):
     def setUp(self) -> None:
         super().setUp()
         self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR)
@@ -36,6 +36,8 @@ class TestPagamentoNoPainel(_ComDuasPessoas):
         return asyncio.run(self.painel(incompletos).confirmar(
             tenant or self.tenant, numero or self.numero, valor, pn.PREFIXO_DO_PAINEL + (chave or str(uuid.uuid4()))))
 
+
+class TestPagamentoNoPainel(_ComPainel):
     def confirmacoes(self) -> list[tuple]:
         self.semente.execute(
             "SELECT actor_contact_id::text, canal_msg_id, valor_declarado_minor, decisao FROM platform.manual_confirmations "
