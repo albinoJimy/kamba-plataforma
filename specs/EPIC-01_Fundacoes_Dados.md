@@ -149,6 +149,7 @@ KAM-144.
 | [KAM-419](tickets/KAM-419.md) | As contagens do backlog geram-se com `make backlog-sync` e as emendas passam a fragmentos de versão sem número | chore | M | P1 | — |
 | [KAM-420](tickets/KAM-420.md) | O ensaio do contacto da encomenda procura «999» num uuid aleatório, e avermelha o *gate* 8 ao acaso | fix | S | P1 | KAM-002 |
 | [KAM-494](tickets/KAM-494.md) | A base de dados deixa de ficar sem ligações quando a loja tem uso | fix | M | P1 | — |
+| [KAM-539](tickets/KAM-539.md) | O painel, as encomendas e os pagamentos deixam de poder esperar pela base sem fim | fix | M | P2 | KAM-466 |
 
 ---
 
