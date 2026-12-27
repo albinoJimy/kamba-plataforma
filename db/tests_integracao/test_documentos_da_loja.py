@@ -310,6 +310,8 @@ class TestDocumentosDaLoja(ComServico):
         self.docs("ana", f"pedir-documento {caso} nif", "o numero nao e o declarado")
         self.assertEqual(self.ate(dono, "documentos")["documentos"]["nif"], "pedido")
         self.assertEqual(self.enviar(dono, "bi", papel("bi"))["motivo"], "ja_recebido")
+        # O SMS sai numa volta a seguir; com o papel novo ja entregue, deixava de fazer falta e nao saia.
+        self.assertTrue(esperar_por(lambda: self.avisos(registo)[-1][0::2] == ("pedir_info", True), 15), self.avisos(registo))
         novo = documentos.Papeis(self.leitor, papel.nif, papel.semente + 1)
         self.assertEqual(self.enviar(dono, "nif", novo("nif"))["estado"]["etapa"], "pessoa")
         # O NIF que nao batia pede duas pessoas, e a primeira nao chega.
