@@ -99,7 +99,7 @@ export async function cancelarELibertar(e: Encomendas, l: Linha, causa: string):
   if (libertadas.tipo === "erro") throw new GestaoPorFazer(orderId, libertadas.erro);
 }
 
-export type AccaoDaGestao = "reservation.release" | "reservation.extend" | "order.correct" | "customer.record_view";
+export type AccaoDaGestao = "reservation.release" | "reservation.extend" | "order.correct" | "customer.record_view" | "order.owner_decide";
 
 /** Quem fez o quê, na mesma transacção. O resumo leva os `detalhes`, e a linha só o `order_id`. */
 export async function auditar(

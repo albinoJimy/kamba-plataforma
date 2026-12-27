@@ -79,6 +79,7 @@ import { operacoesDosPontos } from "./levantamento/index.ts";
 import { BANDEIRA_DA_SEGUNDA_PESSOA, meiosOferecidos } from "./meios/index.ts";
 import { cofrePelaIdentidade, operacoesDasMoradas } from "./moradas/index.ts";
 import { revisaoLigada } from "./meios/prazos.ts";
+import { aprovacaoLigada, operacoesDaAprovacao } from "./aprovacao/index.ts";
 import { cancelamentoLigado, operacoesDoCancelamento } from "./cancelamento/index.ts";
 import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { BANDEIRA_DA_ENTREGA, operacoesDaSaida, saidaLigada } from "./saida/index.ts";
@@ -443,6 +444,7 @@ const operacoes = operacoesDoCom({
       : log.warn({ outcome: "levantamento_por_confirmar", error_code: desfecho }),
   meiosOferecidos: meios,
   prazoDaLoja: comRevisao,
+  aprovacaoDaLoja: aprovacaoLigada(process.env),
   segundaPessoa: process.env[BANDEIRA_DA_SEGUNDA_PESSOA]?.trim() === "1",
   avisoDoMeio: (desfecho) =>
     desfecho === "meio_aceite"
@@ -494,6 +496,14 @@ const cancelamento = cancelamentoLigado(process.env)
   ? operacoesDoCancelamento(transaccaoDeTenant, bandeirasDoAmbiente())
   : undefined;
 
+/** A resposta da loja a uma encomenda (KAM-432), só com a flag. */
+const aprovacao = aprovacaoLigada(process.env)
+  ? operacoesDaAprovacao(transaccaoDeTenant, {
+      reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
+      bandeiras: bandeirasDoAmbiente(),
+    })
+  : undefined;
+
 /** O painel do dia (KAM-410), só com a flag. */
 const dia =
   process.env[BANDEIRA_DO_PAINEL_DO_DIA]?.trim() === "1"
@@ -535,7 +545,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, gestao, indicadores, fichas, variantes, stock, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, aprovacao, dia, gestao, indicadores, fichas, variantes, stock, log }).fetch,
     hostname,
     port: listenPort,
   },

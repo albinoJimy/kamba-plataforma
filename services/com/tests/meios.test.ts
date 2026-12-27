@@ -165,7 +165,7 @@ test("o meio que a plataforma nao oferece nao aparece nem se grava", async () =>
     "carrinho.lembrar_apos_min", "carrinho.sugerir", "cliente.pedir_segundo_contacto", "cliente.pedir_email", "cliente.pedir_observacoes",
     "cliente.exigir_nif",
     "encomendas.conferencia", "encomendas.preparacao_prazo_h", "encomendas.falta_seguir", "encomendas.falta_reembolso",
-    "encomendas.cancelar_paga", "entregas.transito_prazo_h", "entregas.periodo_manha", "entregas.periodo_tarde",
+    "encomendas.cancelar_paga", "encomendas.aprovar", "encomendas.aprovacao_prazo_min", "entregas.transito_prazo_h", "entregas.periodo_manha", "entregas.periodo_tarde",
     "entregas.periodo_noite",
   ]);
   assert.deepEqual(await operacoes.alterar(DONO, { chave: "pagamento.numerario_loja", valor: true, versao: 0 }), {

@@ -114,7 +114,7 @@ function cobrancaAcompanha(linha: Readonly<Record<string, unknown>>, meio: MeioD
 function aindaSeMuda(linha: Readonly<Record<string, unknown>>): boolean {
   return (
     ["criada", "aguarda_pagamento"].includes(String(linha["estado"])) &&
-    String(linha["confirmacao_dono"]) === "nao_aplicavel" &&
+    ["nao_aplicavel", "confirmada"].includes(String(linha["confirmacao_dono"])) &&
     COBRANCA_QUE_SE_MUDA.includes((linha["cobranca_estado"] ?? null) as string | null) &&
     [null, "falhada"].includes((linha["entrega_estado"] ?? null) as string | null) &&
     linha["cobranca_vencida"] !== true &&

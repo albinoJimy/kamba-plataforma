@@ -103,6 +103,9 @@ export const TIPO_PREPARATION_CHANGED = "order.preparation_changed";
 /** Saiu, entregou-se ou não se conseguiu entregar (KAM-408). Emite-se também por pagar. */
 export const TIPO_DELIVERY_CHANGED = "order.delivery_changed";
 
+/** A loja aceitou a encomenda (KAM-432). Consome-o o PAY, que só agora a cobra. */
+export const TIPO_OWNER_CONFIRMED = "order.owner_confirmed";
+
 /** As versões emitidas. `v1` nos oito, como em todos os produtores. */
 export const VERSAO_CREATED = 1;
 export const VERSAO_PAID = 1;
@@ -115,6 +118,7 @@ export const VERSAO_REFUND_RESOLVED = 1;
 export const VERSAO_PAYMENT_METHOD_CHANGED = 1;
 export const VERSAO_PREPARATION_CHANGED = 1;
 export const VERSAO_DELIVERY_CHANGED = 1;
+export const VERSAO_OWNER_CONFIRMED = 1;
 /** O `order.exception` do artigo em falta: só a `v3` o tem, sem `evento_pagamento_id` (KAM-406). */
 export const VERSAO_EXCEPTION_DA_FALTA = 3;
 /** E o do cancelamento, só na `v4`, com o `cancelamento_id` (KAM-399). */
@@ -389,6 +393,8 @@ export interface EspelhoNovo {
   readonly meioPagamento?: string | null;
   /** Os minutos que a loja dá para pagar (KAM-398). Nulo são as 24 h de omissão. */
   readonly prazoReservaMin?: number | null;
+  /** Até quando a loja responde (KAM-432). Nulo quando não espera por ela, ou pelos quinze minutos de antes. */
+  readonly confirmacaoDonoAte?: Date | null;
 }
 
 /** O que o `ctx` garante a quem escreve. Reexportado para não importar a porta. */

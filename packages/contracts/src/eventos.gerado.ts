@@ -384,6 +384,16 @@ export interface PayloadOrderExpiredV2 {
   readonly expira_at: string;
 }
 
+/** Payload de `order.owner_confirmed` v1. */
+export interface PayloadOrderOwnerConfirmed {
+  readonly order_id: string;
+}
+
+/** Payload de `order.owner_confirmed` v2. */
+export interface PayloadOrderOwnerConfirmedV2 {
+  readonly order_id: string;
+}
+
 /** Payload de `order.paid` v1. */
 export interface PayloadOrderPaid {
   readonly order_id: string;
@@ -1200,6 +1210,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["expira_at", "order_id"],
         permitidos: ["expira_at", "order_id"],
+      },
+    },
+  },
+  "order.owner_confirmed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["order_id"],
+        permitidos: ["order_id"],
+      },
+      2: {
+        obrigatorios: ["order_id"],
+        permitidos: ["order_id"],
       },
     },
   },

@@ -375,6 +375,16 @@ class PayloadOrderExpiredV2(TypedDict):
     expira_at: str
 
 
+class PayloadOrderOwnerConfirmed(TypedDict):
+    """Payload de `order.owner_confirmed` v1."""
+    order_id: str
+
+
+class PayloadOrderOwnerConfirmedV2(TypedDict):
+    """Payload de `order.owner_confirmed` v2."""
+    order_id: str
+
+
 class PayloadOrderPaid(TypedDict):
     """Payload de `order.paid` v1."""
     order_id: str
@@ -1163,6 +1173,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['expira_at', 'order_id'],
                 "permitidos": ['expira_at', 'order_id'],
+            },
+        },
+    },
+    "order.owner_confirmed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['order_id'],
+                "permitidos": ['order_id'],
+            },
+            2: {
+                "obrigatorios": ['order_id'],
+                "permitidos": ['order_id'],
             },
         },
     },

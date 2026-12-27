@@ -508,6 +508,8 @@ export interface Dependencias {
   readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
   /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo para pagar é o que a loja escolheu. */
   readonly prazoDaLoja?: boolean;
+  /** KAM-432 (`COM_APROVACAO_DO_DONO`): a encomenda pode nascer à espera de que a loja a aceite. */
+  readonly aprovacaoDaLoja?: boolean;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly falhouAFicha?: () => void;
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
@@ -1386,6 +1388,7 @@ export function operacoesDoCom(
         ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
         meiosOferecidos: deps.meiosOferecidos ?? [],
         prazoDaLoja: deps.prazoDaLoja === true,
+        aprovacaoDaLoja: deps.aprovacaoDaLoja === true,
         segundaPessoa: deps.segundaPessoa === true,
         ...(deps.avisoDoMeio === undefined ? {} : { avisoDoMeio: deps.avisoDoMeio }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**

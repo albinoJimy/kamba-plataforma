@@ -579,10 +579,11 @@ async function aplicarReferencia(
   }
   if (String(antes["estado"]) !== "criada") return;
 
-  if (String(antes["confirmacao_dono"]) !== "nao_aplicavel") {
+  // Só se cobra a que não espera pela loja, ou a que ela já aceitou (KAM-432).
+  if (!["nao_aplicavel", "confirmada"].includes(String(antes["confirmacao_dono"]))) {
     throw new EfeitoRecusadoError(
       "referencia",
-      "encomenda com confirmacao do dono: fora da primeira onda (8A do KAM-277)",
+      "encomenda que a loja ainda nao aceitou, ou que recusou",
     );
   }
   const valor = BigInt(String(envelope.payload["valor_minor"]));

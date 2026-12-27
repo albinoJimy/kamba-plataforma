@@ -1626,7 +1626,7 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As sessenta e cinco rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As sessenta e sete rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
@@ -1637,7 +1637,8 @@ async function lerPorContacto(
  * as duas da morada de entrega do KAM-395, as duas da ficha do produto do KAM-388, as duas do
  * cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os indicadores
  * do KAM-412 e as tres do stock por ponto do KAM-391,
- * a da encomenda incerta do KAM-440 e as dez da gestao das vendas do KAM-411.
+ * a da encomenda incerta do KAM-440, as dez da gestao das vendas do KAM-411 e as duas da
+ * confirmacao do dono do KAM-432.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1686,6 +1687,8 @@ const ROTAS_DO_COM = [
   "/internal/save-product-details",
   "/internal/product-variants",
   "/internal/save-product-variants",
+  "/internal/pending-approvals",
+  "/internal/decide-order",
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
@@ -1707,7 +1710,7 @@ const ROTAS_DO_COM = [
   "/internal/customer-record",
 ] as const;
 
-/** O `item` enumerado de uma das sessenta e cinco. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das sessenta e sete. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1790,7 +1793,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; variantes: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; aprovacao: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; variantes: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2123,6 +2126,16 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
+  // KAM-432: a confirmacao do dono, outra ainda.
+  const aprovacao: Record<string, unknown> = {
+    async porAprovar(ctx: unknown) {
+      return servir("aprovacao.porAprovar", ctx, valorDeA({ pedidos: [], haMais: false }));
+    },
+    async decidir(ctx: unknown) {
+      return servir("aprovacao.decidir", ctx, valorDeA({ desfecho: "aceite", mudou: false }));
+    },
+  };
+
   // KAM-394: os dados do cliente, outra dependencia a parte.
   const clientes: Record<string, unknown> = {
     async falta(ctx: unknown) {
@@ -2199,7 +2212,7 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, variantes, dia, gestao, indicadores, stock, registo };
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, aprovacao, moradas, fichas, variantes, dia, gestao, indicadores, stock, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2347,8 +2360,10 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     return null;
   }
 
-  /** Os corpos da gestao das vendas (KAM-411), com o `id` da encomenda, o do UUID e o artigo dados. */
+  /** Os corpos da gestao das vendas (KAM-411) e da confirmacao do dono (KAM-432), com o `id` da encomenda, o do UUID e o artigo dados. */
   function gestaoCom(rota: string, encomenda: string, id: string, sku: string): Record<string, unknown> | null {
+    if (rota === "/internal/pending-approvals") return { contact_id: id };
+    if (rota === "/internal/decide-order") return { order_id: encomenda, contact_id: id, aceite: true };
     if (rota === "/internal/active-reservations" || rota === "/internal/lost-sales") return {};
     if (rota === "/internal/extend-reservation") return { order_id: encomenda, horas: 6, prazo: VERSAO_DE_A };
     if (rota === "/internal/propose-correction") return { order_id: encomenda, motivo: "outro", linhas: [{ sku, qty: 1 }] };
@@ -2616,6 +2631,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       preparacao: recusa.preparacao,
       saida: recusa.saida,
       cancelamento: recusa.cancelamento,
+      aprovacao: recusa.aprovacao,
       moradas: recusa.moradas,
       fichas: recusa.fichas,
       variantes: recusa.variantes,
@@ -2638,6 +2654,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       preparacao: sonda.preparacao,
       saida: sonda.saida,
       cancelamento: sonda.cancelamento,
+      aprovacao: sonda.aprovacao,
       moradas: sonda.moradas,
       fichas: sonda.fichas,
       variantes: sonda.variantes,
