@@ -276,6 +276,15 @@ export class ContadoresEmMemoria implements Contadores {
     return anterior;
   }
 
+  /** Pergunta e anota sem `await` pelo meio, e por isso é atómico. */
+  async reservar(chave: string, em: Date, janelaMs: number, intervaloMs: number, maximo: number): Promise<boolean> {
+    const instantes = this.#limpos(chave, em, janelaMs);
+    if (instantes.some((t) => t > em.getTime() - intervaloMs) || instantes.length >= maximo) return false;
+    instantes.push(em.getTime());
+    this.#porChave.set(chave, instantes);
+    return true;
+  }
+
   /** Quantas chaves existem. Para a bateria medir o tecto de memória. */
   get chaves(): number {
     return this.#porChave.size;

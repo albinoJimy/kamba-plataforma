@@ -41,7 +41,7 @@ class TestLigacoes(unittest.TestCase):
     def test_mais_replicas_passam_a_soma(self):
         self.pods["prod"]["agr"] = 8
         [achado] = self.achados()
-        self.assertRegex(achado, r"^prod: os servicos podem abrir \d+ ligacoes, e com a folga cabem 332$")
+        self.assertRegex(achado, r"^prod: os servicos podem abrir \d+ ligacoes, e com a folga cabem 356$")
 
     def com(self, ficheiro, antes, depois):
         """A arvore com uma troca num ficheiro de codigo."""

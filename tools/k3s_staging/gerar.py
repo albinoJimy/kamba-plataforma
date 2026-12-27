@@ -435,9 +435,11 @@ def pod(
 #: transaccao na base, e a importacao em fundo tranca a linha e confirma a marca. A prova dos que ficam de
 #: fora esta no `docs/evidencia/KAM-459.md`. O `proxy-tls` (KAM-490) so encaminha pedidos: nao consome filas, nao
 #: guarda nada em disco nem ocupa uma porta do no; a prova esta no `docs/evidencia/KAM-490.md`. O `gwy-canais` (KAM-515)
-#: so serve pedidos, e a rota dele correu ate aqui nas duas replicas do `gwy`: a prova esta no ticket. Um nome novo aqui
-#: pede a mesma prova, e a de que acaba os pedidos a meio ao parar.
-SOBREPOEM = frozenset({"com", "gwy-canais", BORDA_SERVICO})
+#: so serve pedidos, e a rota dele correu ate aqui nas duas replicas do `gwy`: a prova esta no ticket. O `onboarding-web`
+#: (KAM-521) so serve pedidos, porque as tarefas sao do `onboarding-lote` e do `onboarding-provisionamento`: o
+#: `services/onboarding-web/tests/so_pedidos.test.ts` recusa uma nova, e a prova esta no `docs/evidencia/KAM-521.md`. Um
+#: nome novo aqui pede a mesma prova, e a de que acaba os pedidos a meio ao parar.
+SOBREPOEM = frozenset({"com", "gwy-canais", "onboarding-web", BORDA_SERVICO})
 
 
 def troca(servico: fonte.Servico) -> dict:

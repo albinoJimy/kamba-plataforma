@@ -12,6 +12,8 @@
  *               funcoes so devolvem o caso e o tenant
  * contadores    vinte anotacoes concorrentes de dois processos somam vinte; o
  *               trocarUltimo concorrente devolve null uma vez
+ * codigos       cinco pedidos de codigo ao mesmo tempo, a um servidor ou a dois,
+ *               mandam um so SMS, e o codigo dele confirma-se no outro
  * revogacoes    uma sessao revogada continua revogada depois do reinicio, e o
  *               corte de um tenant nao toca o outro
  * ```
@@ -321,6 +323,45 @@ describe("a inscrição na base (KAM-236)", () => {
       Array.from({ length: 10 }, (_, i) => (i % 2 === 0 ? a : b).trocarUltimo(batida, new Date(em.getTime() + i * 1000))),
     );
     assert.equal(anteriores.filter((x) => x === null).length, 1, "so a primeira nao tem anterior");
+  });
+
+  for (const servidores of [1, 2]) {
+    it(`KAM-521: cinco pedidos de código ao mesmo tempo mandam um só SMS, com ${servidores} servidor(es)`, async () => {
+      const a = processo(novoPool());
+      const b = servidores === 1 ? a : processo(novoPool());
+      const chave = randomUUID();
+      const campos = { nif: nifDeEnsaio(), telefone: telefoneDeEnsaio(), chave };
+      await a.registo.inscrever(await pedido(a, campos));
+      const id = (await a.casos.porChave(chave))!.id;
+      casosCriados.push(id);
+      const destino = (await a.casos.telefoneDe(id))!;
+      const servidor = (i: number): Processo => (i % 2 === 0 ? a : b);
+      const enviados = (): number => a.sms.enviados.length + (b === a ? 0 : b.sms.enviados.length);
+      for (let volta = 0; volta < 3; volta += 1) {
+        // O intervalo entre dois códigos passou, e a hora também: só conta o que se pede ao mesmo tempo.
+        for (const m of new Set([a, b])) m.avancar(3_700_000);
+        const antes = enviados();
+        const r = await Promise.all(Array.from({ length: 5 }, (_, i) => servidor(i).otp.enviar(id, destino)));
+        assert.equal(enviados() - antes, 1, "um só SMS");
+        assert.equal(r.filter((x) => x.enviado).length, 1);
+        assert.ok(r.every((x) => x.enviado || x.recusa === "intervalo"));
+        // O código que saiu é o que está guardado: um segundo pedido não o troca.
+        const quem = [a, b].find((m) => m.sms.enviados.length > 0 && r.some((x, i) => x.enviado && servidor(i) === m))!;
+        assert.equal(await (quem === a ? b : a).otp.verificar(id, ultimoCodigo(quem)), "acertou");
+      }
+    });
+  }
+
+  it("KAM-521: a reserva não passa do máximo da janela, e uma vaga volta quando a janela anda", async () => {
+    const [a, b] = [contadoresNaBase(novoPool() as unknown as PoolDaInscricao), contadoresNaBase(novoPool() as unknown as PoolDaInscricao)];
+    const chave = `ensaio-reserva:${randomUUID()}`;
+    chavesDosContadores.push(chave);
+    const em = Date.now();
+    const reservar = (x: typeof a, ms: number): Promise<boolean> => x.reservar(chave, new Date(em + ms), 1000, 0, 3);
+    const r = await Promise.all(Array.from({ length: 12 }, (_, i) => reservar(i % 2 === 0 ? a : b, 0)));
+    assert.equal(r.filter(Boolean).length, 3);
+    assert.equal(await reservar(b, 900), false);
+    assert.equal(await reservar(b, 1100), true);
   });
 
   it("KAM-236: uma sessão revogada continua revogada depois do reinício, e o corte de um tenant não toca o outro", async () => {

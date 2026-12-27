@@ -1,8 +1,8 @@
-/** KAM-459: numa troca de Pod o COM atende mais um pouco, acaba o que está a meio e sai. */
+/** KAM-459, KAM-521: numa troca de Pod o servidor atende mais um pouco, acaba o que está a meio e sai. */
 
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { createServer, get, type Server } from "node:http";
+import { Agent, createServer, get, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 
@@ -39,6 +39,26 @@ test("depois do sinal ainda atende, e só sai com o último pedido respondido", 
   await fim;
   assert.deepEqual(ordem, ["respondeu", "saiu"]);
   await assert.rejects(pedir(), { code: "ECONNREFUSED" });
+});
+
+test("depois do sinal, quem reutiliza a ligação larga-a na primeira resposta (KAM-521)", async () => {
+  const { servidor } = await escutar(0, () => undefined);
+  const { port } = servidor.address() as AddressInfo;
+  const agent = new Agent({ keepAlive: true });
+  const pedir = (): Promise<[string | undefined, boolean]> =>
+    new Promise((sim, nao) => {
+      const pedido = get({ host: "127.0.0.1", port, agent }, (r) => {
+        r.resume();
+        r.on("end", () => sim([r.headers.connection, pedido.reusedSocket]));
+      }).on("error", nao);
+    });
+  await pedir();
+  assert.deepEqual(await pedir(), ["keep-alive", true]);
+  const fim = new Promise<void>((feito) => pararSemCortar(servidor, feito, 100));
+  assert.deepEqual(await pedir(), ["close", true]);
+  assert.deepEqual(await pedir(), ["close", false], "a seguinte abre outra, e resolve o nome outra vez");
+  await fim;
+  agent.destroy();
 });
 
 test("a espera deixa pelo menos metade do prazo do orquestrador para o último pedido", () => {

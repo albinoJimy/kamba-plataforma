@@ -505,6 +505,9 @@ describe("KAM-243 — o STO no arranque do onboarding-web", () => {
     });
     processo.kill();
     assert.ok(arrancou, saida);
+    // KAM-521: depois do sinal ainda atende, e pede a quem reutiliza a ligação que a largue.
+    const depois = await fetch("http://127.0.0.1:3997/healthz");
+    assert.deepEqual([depois.status, depois.headers.get("connection")], [200, "close"]);
     // KAM-469. Sem tratador o sinal mata-o aqui (`SIGTERM`), mas o processo 1 de um contentor ignora-o.
     assert.deepEqual(await saiu, [0, null]);
     assert.doesNotMatch(saida, /ArranqueAbortadoError/);

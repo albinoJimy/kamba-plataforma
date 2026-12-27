@@ -478,6 +478,24 @@ export const SQL_ANOTAR = `
          actualizado_at = greatest(c.actualizado_at, $2)
   RETURNING cardinality(instantes) AS n`;
 
+/**
+ * O `SQL_ANOTAR` com a condição na mesma instrução (KAM-521): sem linha devolvida,
+ * não anotou. O `WHERE` do `DO UPDATE` lê a linha já trancada, e por isso quem
+ * espera por outro pedido vê o que ele anotou.
+ */
+export const SQL_RESERVAR = `
+  INSERT INTO platform.onboarding_contador AS c (chave, instantes, actualizado_at)
+  VALUES ($1, ARRAY[$2::timestamptz], $2)
+  ON CONFLICT (chave) DO UPDATE
+     SET instantes = (
+           SELECT array_agg(t ORDER BY t)
+             FROM unnest(array_append(c.instantes, $2::timestamptz)) AS t
+            WHERE t > $3::timestamptz),
+         actualizado_at = greatest(c.actualizado_at, $2)
+   WHERE (SELECT count(*) FILTER (WHERE t > $4::timestamptz) = 0 AND count(*) FILTER (WHERE t > $3::timestamptz) < $5
+            FROM unnest(c.instantes) AS t)
+  RETURNING 1`;
+
 /** Quantos há na janela. **Não escreve nada** (ver o duplo). */
 export const SQL_CONTAR = `
   SELECT count(*)::integer AS n
@@ -504,7 +522,7 @@ export const SQL_SO_ESTE = `
 
 /**
  * Os `Contadores` sobre a base. **Sem tenant** (a tabela não tem), e sem
- * `comTenant`: o `anotar`, o `contar` e o `ultimo` são uma instrução cada, e o
+ * `comTenant`: o `anotar`, o `reservar`, o `contar` e o `ultimo` são uma instrução cada, e o
  * `trocarUltimo` é uma transacção com a linha trancada — a atomicidade que a
  * porta exige (`./contrato.ts`). **Não apaga nada**: as chaves paradas há mais
  * de `PARADA_MS` saem pela retenção, como lote.
@@ -525,6 +543,11 @@ export function contadoresNaBase(pool: PoolDaInscricao): Contadores {
       numaLigacaoDaInscricao(pool, async (bd) => {
         const [l] = await linhas(bd, SQL_ULTIMO, [chave]);
         return l === undefined || l["ultimo"] === null || l["ultimo"] === undefined ? null : instante(l["ultimo"]);
+      }),
+    reservar: (chave, em, janelaMs, intervaloMs, maximo) =>
+      numaLigacaoDaInscricao(pool, async (bd) => {
+        const antes = (ms: number): Date => new Date(em.getTime() - ms);
+        return (await linhas(bd, SQL_RESERVAR, [chave, em, antes(janelaMs), antes(intervaloMs), maximo])).length === 1;
       }),
     trocarUltimo: (chave, em) =>
       numaLigacaoDaInscricao(pool, async (bd) => {

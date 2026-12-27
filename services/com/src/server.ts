@@ -52,7 +52,7 @@
 
 import { serve } from "@hono/node-server";
 import { Pool } from "pg";
-import { port, vigiarConjunto } from "@kamba/core-ts";
+import { pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
 import { instalar } from "@kamba/core-ts/logger";
 import {
   EnvSecretProvider,
@@ -67,7 +67,6 @@ import { classificadorPeloAgr, type ClassificadorDeCategorias } from "@kamba/cor
 
 import { createApp } from "./app.ts";
 import { DEFAULT_PORT, SERVICE } from "./meta.ts";
-import { pararSemCortar } from "./paragem.ts";
 import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
 import { carrinhosGuardados, operacoesDosCarrinhos } from "./carrinhos/index.ts";

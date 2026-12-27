@@ -189,6 +189,14 @@ test("criterio 1: com a sessao do OTP de um caso activo, a entrada cunha a sessa
   assert.equal(lida?.dono, CASO_A);
 });
 
+test("KAM-521: a sessao aberta num servidor vale noutro, com a mesma chave", async () => {
+  const [um, outro] = [montar(), montar()];
+  const doOtp = cunharReferencia("sessao", CASO_A, CHAVE, () => INICIO);
+  const entrada = await um.app.fetch(get("/painel/entrar", `${NOME_DO_COOKIE}=${doOtp}`));
+  const cookie = (entrada.headers.get("set-cookie") ?? "").split(";")[0]!;
+  assert.equal((await outro.app.fetch(get("/painel/produtos", cookie))).status, 200);
+});
+
 test("criterio 1: um caso antes do provisionamento nao abre o painel", async () => {
   const m = montar();
   const sessao = cunharReferencia("sessao", CASO_B, CHAVE, () => INICIO);
