@@ -650,6 +650,55 @@ groups:
           resumo: Ninguem conta as credenciais sem dono ha mais de treze horas; uma nova nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
 
+      # ---------------------------------- a verificacao dos pagamentos (KAM-533)
+      #
+      # As series leem-se da base no `onboarding-lote`, e por isso tambem veem a tarefa que deixou de correr. A anomalia
+      # grave apaga-se quando uma pessoa a marca na consola, e nunca sozinha. A tarefa parada e P1 porque um registo que
+      # ninguem verifica parece-se com um registo bom, e so os P1 chegam a uma pessoa. O dia, as 30 h (uma volta diaria e
+      # seis de folga) e as 6 h sao *proposta*. Onde as tarefas nao correm de proposito, as duas idades ficam a zero.
+      - alert: pagamento_anomalia_grave
+        expr: 'max(pay_anomalias_graves_por_ver) > 0'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: pay
+        annotations:
+          resumo: "Ha anomalias graves de pagamento que ninguem viu: o registo mexido, dinheiro sem dono ou repetido, ou avisos falsos."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      - alert: pagamento_anomalia_por_ver
+        expr: 'max(pay_anomalias_por_ver_age_seconds) > 86400'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: "Uma anomalia de pagamento espera ha mais de um dia que uma pessoa a veja."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      - alert: pagamentos_por_verificar
+        expr: 'max(pay_registo_por_verificar_age_seconds) > 108000 or max(pay_anomalias_por_procurar_age_seconds) > 21600'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: pay
+        annotations:
+          resumo: "Os pagamentos deixaram de ser verificados: o registo ha mais de 30 h, ou as anomalias ha mais de 6 h."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      - alert: pagamentos_por_medir
+        expr: 'absent(pay_anomalias_graves_por_ver) or absent(pay_registo_por_verificar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: "Ninguem esta a ler o que a verificacao dos pagamentos encontrou; uma anomalia nao dava alerta."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
       # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o

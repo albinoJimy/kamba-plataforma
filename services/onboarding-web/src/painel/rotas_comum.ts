@@ -38,6 +38,7 @@ import type { StockPorPontoDoPainel } from "./stock_por_ponto.ts";
 import type { LojaComVariantes } from "./variantes.ts";
 import type { LeitorDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./avisos_sms.ts";
+import type { AprovacoesDoPainel } from "./aprovacao.ts";
 import type { CancelamentosDoPainel } from "./cancelamento.ts";
 import type { PreparacaoDoPainel } from "./preparacao.ts";
 import type { EncerramentoDoPainel, OpcoesDaTroca, TesteDoPainel } from "./rotas_conta.ts";
@@ -101,6 +102,8 @@ export interface OpcoesDoPainel {
   readonly preparacao?: PreparacaoDoPainel | undefined;
   /** KAM-399: os pedidos de cancelamento. Ausente com a flag desligada: a rota dá 404 e nada se mostra. */
   readonly cancelamentos?: CancelamentosDoPainel | undefined;
+  /** KAM-432: as encomendas por aceitar. Ausente com a flag desligada: a rota dá 404 e nada se mostra. */
+  readonly aprovacoes?: AprovacoesDoPainel | undefined;
   /** KAM-410: o painel do dia. Ausente com a flag desligada, e a rota dá 404. */
   readonly dia?: LeitorDoDia | undefined;
   /** KAM-412: os indicadores de vendas. Ausente com a flag desligada, e a rota dá 404. */

@@ -205,6 +205,15 @@ class TestAsMedicoes(unittest.TestCase):
         self.assertLessEqual({"carrinho", "stock", "conversa", "passagem-falhada", "jornada"}, conhecidas)
         self.assertFalse(conhecidas & {"instalacao", "aplicar", "segredos", "atendimento", "reserva", "lote"})
 
+    def test_cada_uma_que_o_cli_conhece_corre_mesmo(self) -> None:
+        """Uma que se declare e nao se despache acaba no lint, e sai `conforme` sem ter medido nada (KAM-528)."""
+        with mock.patch.object(lote, "comando", return_value=0) as pedido:
+            cli.main(["lote", "--medicoes", "carrinho", "--ambiente", "staging", "--ssh", "no", "--chave", "k"])
+        for nome in sorted(pedido.call_args.args[2]):
+            with self.subTest(nome), mock.patch(f"k3s_staging.{nome.replace('-', '_')}.comando", return_value=7), \
+                    mock.patch.object(cli.lint, "varrer", return_value=[]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli._correr(Path("/r"), argparse.Namespace(comando=nome)), 7)
+
     def test_corre_o_mesmo_comando_com_a_reserva(self) -> None:
         opcoes = argparse.Namespace(ambiente="staging", ssh="no", chave=Path("/k"))
         with mock.patch.object(subprocess, "Popen") as popen, contextlib.redirect_stdout(io.StringIO()):

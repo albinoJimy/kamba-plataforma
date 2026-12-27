@@ -63,6 +63,7 @@ import {
   type ObservadorDoTeste,
 } from "./contrato.ts";
 import { Activacao } from "./gates.ts";
+import { gateDoAtendimento, type AvaliacaoDoAtendimento } from "./atendimento.ts";
 import { codigoDaFalta, GoLiveSql, type AvaliacaoDeGoLive, type MapaDeTratamentos } from "./golive.ts";
 import { ObservadorSql } from "./observador_sql.ts";
 import { SmokeOwnerAssisted } from "./smoke.ts";
@@ -75,6 +76,7 @@ import {
   RegistoDoTesteSql,
 } from "./sql.ts";
 import type { ClienteSql } from "../screening/sql.ts";
+import type { CofreDaLigacao } from "../secrets/atendimento.ts";
 
 /** Uma volta por minuto: a janela do teste é de 60 s (*proposta*), e o dono espera pela resposta. */
 export const INTERVALO_DA_ACTIVACAO_POR_OMISSAO_MS = 60_000;
@@ -127,15 +129,17 @@ export interface OpcoesDoCicloDaActivacao {
   readonly ambiente?: string | undefined;
   /** Só para os ensaios: nos processos, o mapa é o da imagem (KAM-513). */
   readonly mapa?: MapaDeTratamentos | undefined;
+  /** O cofre dos segredos do atendimento (KAM-448). Sem ele, em `prod` nenhuma loja se activa. */
+  readonly atendimento?: Pick<CofreDaLigacao, "ler"> | null | undefined;
   /** O catálogo mínimo. `CATALOGO_MINIMO` por omissão. */
   readonly minimo?: number;
 }
 
-/** O que falta a uma loja no gate de go-live, e se isso a impediu de se activar. */
+/** O que falta a uma loja num dos dois gates, e se isso a impediu de se activar. */
 export interface GoLiveDoCaso {
   readonly tenantId: string;
   readonly recusada: boolean;
-  /** Os códigos do `codigoDaFalta`, sem repetição. */
+  /** Os códigos do `codigoDaFalta`, ou os do atendimento (`atendimento_conta`), sem repetição. */
   readonly faltas: readonly string[];
 }
 
@@ -250,11 +254,19 @@ export class CicloDaActivacao {
       // Os contadores só sobem depois de a transacção do caso confirmar.
       const doCaso = { catalogos: 0, testes: 0, activados: 0, recusadas: 0 };
       let faltou: AvaliacaoDeGoLive | null = null;
+      let semAtendimento: AvaliacaoDoAtendimento | null = null;
       try {
         await this.#noCaso(caso.tenantId, async (lote) => {
-          const activacao = this.#activacao(lote, caso.tenantId, (a) => {
-            faltou = a;
-          });
+          const activacao = this.#activacao(
+            lote,
+            caso.tenantId,
+            (a) => {
+              faltou = a;
+            },
+            (a) => {
+              semAtendimento = a;
+            },
+          );
           if (caso.fase === "aguarda_catalogo") {
             const { fase } = await activacao.fecharCatalogo(caso.onboardingId);
             if (fase !== "aguarda_catalogo") doCaso.catalogos = 1;
@@ -278,11 +290,18 @@ export class CicloDaActivacao {
         r.activados += doCaso.activados;
         r.recusadas += doCaso.recusadas;
         const visto = faltou as AvaliacaoDeGoLive | null;
-        if (visto !== null) {
-          const faltas = [...new Set(visto.faltas.map(codigoDaFalta))];
+        const atendimento = semAtendimento as AvaliacaoDoAtendimento | null;
+        const faltas = [
+          ...new Set([
+            ...(visto?.faltas.map(codigoDaFalta) ?? []),
+            ...(atendimento?.faltas.map((f) => `atendimento_${f}`) ?? []),
+          ]),
+        ];
+        if (faltas.length > 0) {
+          const recusada = visto?.recusa === true || atendimento?.recusa === true;
           const dito = faltas.join(".");
           ditas.set(caso.onboardingId, dito);
-          if (this.#ditas.get(caso.onboardingId) !== dito) goLive.push({ tenantId: caso.tenantId, recusada: visto.recusa, faltas });
+          if (this.#ditas.get(caso.onboardingId) !== dito) goLive.push({ tenantId: caso.tenantId, recusada, faltas });
         }
       } catch {
         falhas.add(passo);
@@ -292,7 +311,12 @@ export class CicloDaActivacao {
     return { ...r, goLive, falhas: [...falhas] };
   }
 
-  #activacao(lote: ClienteSql, tenantId: string, aoFaltarGoLive: (a: AvaliacaoDeGoLive) => void): Activacao {
+  #activacao(
+    lote: ClienteSql,
+    tenantId: string,
+    aoFaltarGoLive: (a: AvaliacaoDeGoLive) => void,
+    aoFaltarAtendimento: (a: AvaliacaoDoAtendimento) => void,
+  ): Activacao {
     const leitura = leituraDaApp(this.#o.app, tenantId);
     const catalogo = new CatalogoMinimo({
       catalogo: new CatalogoQueSoLe(leitura),
@@ -314,6 +338,12 @@ export class CicloDaActivacao {
       maquina: new MaquinaSql(lote),
       goLive: new GoLiveSql({ leitura, ambiente: this.#o.ambiente ?? "prod", mapa: this.#o.mapa }),
       aoFaltarGoLive,
+      atendimento: gateDoAtendimento({
+        naApp: (trabalho) => this.#naApp(trabalho),
+        cofre: this.#o.atendimento ?? null,
+        ambiente: this.#o.ambiente ?? "prod",
+      }),
+      aoFaltarAtendimento,
     });
   }
 
@@ -329,6 +359,20 @@ export class CicloDaActivacao {
       gates: new GatesSql(lote),
       ...(this.#o.relogio === undefined ? {} : { relogio: this.#o.relogio }),
     });
+  }
+
+  /** Uma ligação da aplicação, só para este trabalho. */
+  async #naApp<T>(trabalho: (bd: ClienteSql) => Promise<T>): Promise<T> {
+    const ligacao = await this.#o.app.connect();
+    let estragada: Error | undefined;
+    try {
+      return await trabalho(ligacao);
+    } catch (erro) {
+      estragada = erro instanceof Error ? erro : new Error("leitura do atendimento falhou");
+      throw erro;
+    } finally {
+      ligacao.release(estragada);
+    }
   }
 
   /** Uma transacção do `kamba_batch` sob o `app.tenant_id` do caso, numa ligação dedicada. */

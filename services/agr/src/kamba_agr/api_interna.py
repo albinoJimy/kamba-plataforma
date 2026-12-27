@@ -75,8 +75,11 @@ a quem le registos, com a contagem em `agr_admitted_rejected_total{motivo="ritmo
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import json
+import re
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any, Final
 
@@ -294,6 +297,19 @@ def invocacao_do_painel_admitida(invocacao: Any) -> bool:
     return False
 
 
+def _e_uma_conferencia(corpo: Any) -> bool:
+    """Os tres campos do `/internal/handoff-message`, e mais nenhum."""
+    if not isinstance(corpo, dict) or set(corpo) != {"tenant_id", "event_id", "mensagem_sha256"}:
+        return False
+    if not all(isinstance(valor, str) for valor in corpo.values()):
+        return False
+    try:
+        em_forma = all(str(uuid.UUID(corpo[c])) == corpo[c] for c in ("tenant_id", "event_id"))
+    except ValueError:
+        return False
+    return em_forma and re.fullmatch(r"[0-9a-f]{64}", corpo["mensagem_sha256"]) is not None
+
+
 async def _corpo(pedido: Request) -> Any:
     cru = await pedido.body()
     if len(cru) > CORPO_MAXIMO:
@@ -316,7 +332,7 @@ def rotas(
     decidir: Callable[..., Awaitable[str]] | None = None,
     credencial_do_painel: Callable[[], str] | None = None,
 ) -> list[Route]:
-    """As tres rotas internas, com as portas que elas precisam.
+    """As rotas internas, com as portas que elas precisam.
 
     `executar` e o `ExecutorDeTurnos.correr`; `trancas` e o
     `TrancaDeConversas`, que a **retoma** precisa de tomar (§11 regra 3) — o
@@ -749,8 +765,40 @@ def rotas(
             status_code=200,
         )
 
+    async def mensagem_da_passagem(pedido: Request) -> JSONResponse:
+        """`POST /internal/handoff-message` — o texto de uma passagem que so agora abriu (KAM-476).
+
+        O HND guardou-o quando o provedor estava em baixo, e pergunta se ainda e verdade. O corpo leva
+        o resumo do texto e nunca o texto. 200 com `vale`; um evento de outro *tenant* le-se como um que
+        nao existe, e da `false`. 503 quando nao se consegue saber, e o HND manda o generico.
+        """
+        if not autenticado(pedido, credencial):
+            return _nao_autorizado()
+        try:
+            corpo = await _corpo(pedido)
+        except InvocacaoInvalidaError as erro:
+            return JSONResponse(
+                {"outcome": "corpo_invalido", "error_code": erro.codigo}, status_code=400
+            )
+        if not _e_uma_conferencia(corpo):
+            return JSONResponse(
+                {"outcome": "corpo_invalido", "error_code": "campos_da_mensagem"}, status_code=400
+            )
+        if eventos is None:
+            return JSONResponse({"outcome": "consumidor_por_ligar"}, status_code=503)
+        try:
+            vale = await asyncio.to_thread(eventos.mensagem_ainda_vale, **corpo)
+        except Exception as erro:  # noqa: BLE001 — o COM ou a base em baixo: nao se sabe, e nao se afirma
+            if aviso is not None:
+                aviso("mensagem_da_passagem_por_confirmar")
+            return JSONResponse(
+                {"outcome": "por_confirmar", "error_code": type(erro).__name__}, status_code=503
+            )
+        return JSONResponse({"vale": vale}, status_code=200)
+
     return [
         Route("/internal/turn", turno, methods=["POST"]),
+        Route("/internal/handoff-message", mensagem_da_passagem, methods=["POST"]),
         Route("/internal/resume", retoma, methods=["POST"]),
         Route("/internal/event", evento, methods=["POST"]),
         # KAM-114. **Por omissao a porta nao esta ligada e a rota levanta**, pelo

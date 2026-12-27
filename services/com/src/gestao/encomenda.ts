@@ -50,6 +50,11 @@ export function recusaPorEstado(l: Linha): RecusaPorEstado | null {
   return l["cobranca_com_recebido"] === true ? "com_recebido" : null;
 }
 
+/** Porque não se propõe outra versão: as razões de cima, e a encomenda que a loja ainda não aceitou (KAM-432). */
+export function recusaDeCorrigir(l: Linha): RecusaPorEstado | "por_aceitar" | null {
+  return recusaPorEstado(l) ?? (l["confirmacao_dono"] === "pendente" ? "por_aceitar" : null);
+}
+
 /** O mais tarde que se pode dar: 72 h desde que os artigos ficaram reservados (KAM-398). */
 export function limiteDe(l: Linha): Date | null {
   const desde = instante(l["reservada_at"]);
@@ -99,7 +104,7 @@ export async function cancelarELibertar(e: Encomendas, l: Linha, causa: string):
   if (libertadas.tipo === "erro") throw new GestaoPorFazer(orderId, libertadas.erro);
 }
 
-export type AccaoDaGestao = "reservation.release" | "reservation.extend" | "order.correct" | "customer.record_view";
+export type AccaoDaGestao = "reservation.release" | "reservation.extend" | "order.correct" | "customer.record_view" | "order.owner_decide";
 
 /** Quem fez o quê, na mesma transacção. O resumo leva os `detalhes`, e a linha só o `order_id`. */
 export async function auditar(

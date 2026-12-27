@@ -33,6 +33,7 @@ CHAVE_DA_INTENCAO: Final = {
     "catalogo": "catalogo",
     "social": "social",
     "confirmar_pagamento": "pagamento",
+    "aprovar_pedido": "aprovacao",
 }
 
 

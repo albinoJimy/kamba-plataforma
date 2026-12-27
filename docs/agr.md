@@ -1454,6 +1454,25 @@ tem de vir inteira e sem espaços; «quero a cam-001 e arroz» mostra só a cam-
 cliente escolher; com a flag desligada, tocar numa lista antiga de categorias ainda pesquisa; e as pesquisas pela referência não entram
 na latência do IDX. Ler «material de construção» como categoria vale também só com os filtros.
 
+**A pesquisa por descrição (KAM-415, atrás de `KAMBA_PESQUISA_POR_DESCRICAO`, desligada; pede os filtros do KAM-386).** Quem escreve
+«algo para passar a roupa» ou «geleira» recebe os artigos desse tipo, depois de «Pelo que escreveu, pode ser isto:». Corre no
+`search_catalog`, a seguir à pesquisa por palavras (`kamba_core/idx/descricao.py`), sem modelo, sem rede e sem gravar nada.
+
+- **Mostra e não compra.** O que se acha assim vai com `so_parecidos`: numa compra sai a lista, e nada entra no carrinho.
+- **Também trava.** Numa descrição, um artigo que só partilha uma palavra deixa de sair como certo: «para segurar as calças» já não dá
+  calças. Se a lista sabe o que o cliente quer e a loja não tem, não se mostra o que é outra coisa.
+- **Quando o cliente diz qual** («feijão preto») e a loja só tem outro, sai «Não encontrei nada com tudo o que pediu».
+- **A lista** é o `idx/usos_dados.py`: cerca de 300 tipos, com os nomes e os usos. É *proposta* até dois falantes a reverem.
+
+- **Saúde.** Um sintoma não traz um medicamento: um medicamento só se acha pelo nome. Quem fala de uma alergia, de uma gravidez ou de um
+  acidente não recebe palpites, e o artigo que traz no nome aquilo a que é alérgico não se mostra.
+- **O modelo decide primeiro.** Só quando nem as regras nem um modelo dizem o que o cliente quer, ou o modelo responde «outro», é que a
+  lista manda a mensagem à pesquisa, e nunca uma queixa («a capa que comprei veio partida»). O «humano» do modelo manda sempre.
+- **O «fora de assunto» da guarda cede à lista**, como já cedia ao carrinho (KAM-392). Injecção, abuso e assunto sensível não cedem.
+
+**Limites:** o que a lista não conhece pesquisa-se como antes; um nome da lista com um erro de escrita não se lê; só há uma página,
+sem «ver mais»; e a leitura tem 500 ms no máximo, depois dos quais fica a pesquisa por palavras.
+
 **O que se sugere a quem junta um artigo (KAM-413, atrás de `KAMBA_SUGESTOES`, desligada; pede os filtros do KAM-386, a jornada, o
 tradutor de escolhas e o carrinho de várias linhas).** Uma vez por carrinho, a resposta ao artigo que entrou leva até três produtos da
 loja numa lista, com o preço, e «Não, obrigado» no fim. É o `vendedor/sugestoes.py`, chamado no fim do `cart_build`, sem nó nem aresta novos.
@@ -1800,8 +1819,9 @@ leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tl
 - **Com a janela fechada, uma falta sem saídas activas não passa a conversa.** O colega ficava com ela sem o cliente saber porquê,
   e o bot calava-se. Fica na fila de mortos com `sem_template`, e a falta continua no painel.
 
-**Um limite.** Se o Chatwoot estiver em baixo quando a passagem se abre, a que se recupera leva a mensagem genérica, sem dizer
-que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o aviso guarda-se: ver a seguir.
+**Com o Chatwoot em baixo**, o texto espera na base e sai quando a passagem abrir, se a falta continuar por resolver: o HND
+pergunta-o ao `POST /internal/handoff-message`, com o `event_id` e o resumo do texto (KAM-476; `docs/hnd.md` §6). Se o AGR não
+responder em 8 s, sai o genérico. Com a conversa num colega, no dono ou em pausa, o aviso guarda-se: ver a seguir.
 
 **Cancelar uma encomenda (KAM-399).** Sem flag no AGR: a leitura das encomendas traz o campo `cancelamento` só com a
 `COM_CANCELAMENTO` ligada no COM, e sem ele ficam as respostas do KAM-460.
@@ -3156,4 +3176,7 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.87 | 2026-12-27 | KAM-523 | §7-F: um ficheiro com o pedido já pago tem saída, e uma só resposta por álbum |
 | 1.88 | 2026-12-27 | KAM-525 | §7-F: depois de confirmar no painel, um valor solto no WhatsApp não confirma o pedido de outro cliente |
 | 1.89 | 2026-12-27 | KAM-526 | §7-F: o dono carrega nos botões do Assistente numa página do painel, atrás de flag desligada |
-| 1.90 | 2026-12-27 | KAM-441 | O dono sabe quando a Meta pára, limita ou repõe o número da loja, pelo `channel.updated` |
+| 1.90 | 2026-12-27 | KAM-476 | O texto de uma passagem que só abre mais tarde confirma-se no `POST /internal/handoff-message` |
+| 1.91 | 2026-12-27 | KAM-432 | §7-F: a loja aceita ou recusa um pedido no WhatsApp, por botão ou com o número escrito, e o cliente sabe que a loja ainda não respondeu |
+| 1.92 | 2026-12-27 | KAM-415 | §7-F: a pesquisa por aquilo que o artigo faz e pelos outros nomes dele, atrás de flag desligada |
+| 1.93 | 2026-12-27 | KAM-441 | O dono sabe quando a Meta pára, limita ou repõe o número da loja, pelo `channel.updated` |

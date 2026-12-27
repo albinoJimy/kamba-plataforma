@@ -200,6 +200,8 @@ class TestGerar(unittest.TestCase):
             ("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2"),
             # KAM-499: a releitura corre em staging desde 2026-12-26, e o alerta tem de o saber.
             ("onboarding-lote", "KAMBA_RELEITURA_DOS_CONTEUDOS"): ("desligada", "ligada"),
+            # KAM-533: o mesmo, da verificacao dos pagamentos.
+            ("onboarding-lote", "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"): ("desligada", "ligada"),
             # KAM-507: a rota interna do lote, como em `prod`.
             ("onboarding-lote", "LOTE_INTERNO_HOST"): ("onboarding-lote-interno", "0.0.0.0"),
             ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"): (

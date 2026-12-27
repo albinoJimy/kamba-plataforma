@@ -636,6 +636,39 @@ metricas:
     ajuda: 1 se este processo procura as credenciais sem dono.
     etiquetas: []
 
+  # ------------------------------------- a verificacao dos pagamentos (KAM-533)
+  - nome: pay_anomalias_graves_por_ver
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Anomalias graves de pagamento que nenhuma pessoa viu.
+    etiquetas: []
+
+  - nome: pay_anomalias_por_ver_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da anomalia de pagamento mais antiga por ver, em segundos.
+    etiquetas: []
+
+  - nome: pay_registo_por_verificar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima verificacao do registo dos pagamentos que correu bem.
+    etiquetas: []
+
+  - nome: pay_anomalias_por_procurar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima procura de anomalias de pagamento que correu bem.
+    etiquetas: []
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de
@@ -1285,33 +1318,8 @@ series_do_criterio_2:
 # ignorar o painel».
 
 regras_por_escrever:
-  - alerta: sinal de anomalia de pagamento com severidade >= 3
-    severidade: P1
-    runbook: RB-K02
-    falta: >-
-      a serie existe, e **servida** e, desde o KAM-449, raspada (`job`
-      `com_pagamentos`). **O que falta e quem a encha:** nenhum processo corre o
-      motor. As quatro camadas estao medidas — o motor, a porta de escrita, o
-      contador servido e a raiz de composicao — e falta o condutor, um *job* que
-      chame o `correrMotorDeAnomalias` por tenant. Isto e, as oito series saem a
-      zero por falta de **produtor**. Escrever a regra agora produzia um alerta
-      sobre uma serie que ninguem alimenta — que este ficheiro trata por pior do
-      que a ausencia dele.
-    credor: KAM-080
-
-  - alerta: orfao de pagamento aberto ha mais de 24 h
-    severidade: P1
-    runbook: RB-K02
-    falta: >-
-      o criterio 3 do KAM-060 pede a metrica «orfaos abertos > 24 h» e o motor
-      ja a calcula — o `orfaosAbertos` do `RelatorioDeAnomalias`, com a idade de
-      cada orfao no `detalhe` do sinal —, mas ela nao e uma **serie**: o
-      `fraud_signals_total` conta sinais e nao mede idades, e um *gauge* de
-      idade precisa de um processo que o publique periodicamente. O motor corre
-      em lote (`kamba_batch`) e nao tem `/metrics` proprio; quem o ligar a um
-      publicador fecha esta regra e o painel de orfaos ao mesmo tempo.
-    credor: KAM-080
-
+  # As duas do KAM-060 sairam daqui com o KAM-533: o motor corre com hora, e as regras `pagamento_anomalia_grave` e
+  # `pagamento_anomalia_por_ver` leem o que ninguem viu. Um orfao toca logo, e nao ao fim de 24 h.
   # As duas do backup mudaram com o KAM-079, e o que mudou foi **o que falta**.
   # Antes faltava a metrica; hoje ela existe e falta o processo que a sirva.
   # Nao e uma distincao de forma: a metrica era trabalho deste repositorio, e o

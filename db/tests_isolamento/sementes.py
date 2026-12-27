@@ -1215,6 +1215,23 @@ def _confirmacoes_paradas(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _anomalia(cursor, tenant_id: str, canario: str) -> None:
+    """Uma anomalia de pagamento por ver (KAM-533). O canario vai na `chave`."""
+    cursor.execute(
+        "INSERT INTO platform.payment_anomalies (tenant_id, tipo, gravidade, chave) VALUES (%s, 'cadeia_partida', 5, %s)",
+        (tenant_id, canario),
+    )
+
+
+def _prova_do_registo(cursor, tenant_id: str, canario: str) -> None:
+    """O ultimo elo de uma cobranca (KAM-533). O canario vai no `row_hash`, como o seu SHA-256."""
+    cursor.execute(
+        "INSERT INTO platform.payment_ledger_proofs (charge_id, tenant_id, event_id, row_hash) "
+        "VALUES (gen_random_uuid(), %s, 1, sha256(convert_to(%s, 'UTF8')))",
+        (tenant_id, canario),
+    )
+
+
 def _definicao_da_loja(cursor, tenant_id: str, canario: str) -> None:
     """Uma definicao da loja (KAM-425). O canario vai no `actor_id`.
 
@@ -2277,6 +2294,15 @@ RECEITAS: dict[tuple[str, str], Receita] = {
         _confirmacoes_paradas, "operador", None, None,
         semeador="admin", guardado=_resumo_hex, leitura_do_papel=False, escrita_do_papel=False,
     ),
+    # KAM-533: a verificacao dos pagamentos. So o `kamba_batch` as le e escreve, fora da RLS; o
+    # `tests_entrada/test_verificacao_dos_pagamentos.py` mede-as com duas lojas.
+    ("platform", "payment_anomalies"): Receita(
+        _anomalia, "chave", None, None, semeador="admin", leitura_do_papel=False, escrita_do_papel=False,
+    ),
+    ("platform", "payment_ledger_proofs"): Receita(
+        _prova_do_registo, "row_hash", None, None,
+        semeador="admin", guardado=_resumo, leitura_do_papel=False, escrita_do_papel=False,
+    ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
     ("platform", "agent_messages"): Receita(
@@ -2962,6 +2988,9 @@ ORDEM = (
     ("platform", "payment_account_changes"),
     # KAM-495: a suspensao aponta o contacto; ninguem a aponta.
     ("platform", "payment_confirmation_suspensions"),
+    # KAM-533: a prova e a anomalia da bateria so apontam a loja.
+    ("platform", "payment_ledger_proofs"),
+    ("platform", "payment_anomalies"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o
     # contacto, pelo que vem depois deles; ninguem as aponta.
     ("platform", "agent_messages"),

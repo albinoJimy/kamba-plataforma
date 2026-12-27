@@ -29,6 +29,7 @@
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 
 import type pg from "pg";
@@ -1010,6 +1011,52 @@ describe("o handoff contra a base", () => {
       assert.equal(provedor.conversasAbertas, 1);
       assert.deepEqual(await ler(), [{ status: "degraded", external_id: externo }]);
       assert.equal((await eventos()).length, 1);
+    });
+  });
+
+  describe("o texto de uma passagem que so abre mais tarde (KAM-476)", () => {
+    const TEXTO = "Falta um artigo do seu pedido.";
+
+    async function degradada(rotulo: string) {
+      const [tenant, conversa] = await tenantNovo(rotulo);
+      const provedor = new ProvedorFalso();
+      const hnd = hndDe(tenant, provedor, new FilaFalsa());
+      await hnd.ensureAccount(tenant);
+      provedor.emBaixo = true;
+      const eventId = randomUUID();
+      const p = { ...pedido(tenant, conversa, `h_${rotulo}`), mensagem: TEXTO, eventId };
+      assert.equal((await hnd.openHandoff(p)).estado, "degraded");
+      provedor.emBaixo = false;
+      const ler = async () =>
+        (await admin.query("SELECT status, mensagem, event_id FROM platform.handoffs WHERE handoff_id = $1", [p.handoffId])).rows[0];
+      return { tenant, hnd, p, eventId, ler };
+    }
+
+    it("**espera ate a reabertura, le-se uma vez e larga-se**", async () => {
+      const { tenant, hnd, p, eventId, ler } = await degradada("handoff-texto");
+      await hnd.reabrir(tenant, p.handoffId, "k", "r");
+      assert.deepEqual(await hnd.mensagemGuardada(tenant, p.handoffId), { mensagem: TEXTO, eventId });
+      await hnd.largarMensagem(tenant, p.handoffId);
+      assert.equal(await hnd.mensagemGuardada(tenant, p.handoffId), null);
+      assert.deepEqual(await ler(), { status: "degraded", mensagem: null, event_id: null });
+    });
+
+    it("**fechada sem abrir, o texto nao fica**", async () => {
+      const { tenant, hnd, p, ler } = await degradada("handoff-texto-fechado");
+      assert.equal((await ler()).mensagem, TEXTO);
+      await definirContexto(app, tenant);
+      await hnd.close(p.handoffId, "cancelled");
+      assert.deepEqual(await ler(), { status: "cancelled", mensagem: null, event_id: null });
+    });
+
+    it("com o contexto de outro tenant nao se le nem se larga", async () => {
+      const { tenant, p, ler } = await degradada("handoff-texto-isolado");
+      const [outro] = await tenantNovo("handoff-texto-outro");
+      const alheio = hndDe(outro, new ProvedorFalso(), new FilaFalsa());
+      await definirContexto(app, outro);
+      assert.equal(await alheio.mensagemGuardada(tenant, p.handoffId), null);
+      await alheio.largarMensagem(tenant, p.handoffId);
+      assert.equal((await ler()).mensagem, TEXTO);
     });
   });
 

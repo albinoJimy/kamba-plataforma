@@ -55,6 +55,27 @@ describe("consumo: o efeito encaminha cada evento do pay", () => {
     assert.deepEqual(m.servidor.registo.map((r) => r.split(" ")[0]), ["POST", "PUT"]);
   });
 
+  it("KAM-432: a que espera pela loja nao se cobra nem alerta, e cobra-se uma vez quando ela aceita", async () => {
+    m = await montar({ confirmacaoDono: "pendente" });
+    const { efeito, outcomes } = efeitoDe(m);
+    await efeito(bd(m), envelope("order.created"));
+    assert.deepEqual([outcomes, m.servidor.registo, m.base.recusas], [["referencia_recusada"], [], []]);
+    const encomenda = m.base.estado.encomendas.get(ENCOMENDA);
+    if (encomenda === undefined) throw new Error("a encomenda desapareceu");
+    encomenda.confirmacao_dono = "confirmada";
+    await efeito(bd(m), envelope("order.owner_confirmed"));
+    await efeito(bd(m), envelope("order.owner_confirmed"));
+    assert.deepEqual(outcomes, ["referencia_recusada", "referencia_emitida", "referencia_ja_emitida"]);
+    assert.deepEqual(m.servidor.registo.map((r) => r.split(" ")[0]), ["POST", "PUT"]);
+  });
+
+  it("KAM-432: a cobranca que falha de vez depois da aceitacao avisa o cliente", async () => {
+    m = await montar({ confirmacaoDono: "confirmada" });
+    await criarNaDlq({ alertar: () => undefined })(bd(m), envelope("order.owner_confirmed"));
+    assert.equal(m.base.recusas.length, 1);
+    assert.match(m.base.recusas[0] ?? "", /"motivo":"falha_tecnica"/);
+  });
+
   for (const tipo of ["order.cancelled", "order.expired"]) {
     it(`${tipo} cancela a referencia pagavel pelo DELETE`, async () => {
       m = await montar();

@@ -152,6 +152,7 @@ from ..tls.preparacao import (
     texto_do_passo,
 )
 from .envelope import Envelope
+from ..aprovacao_da_loja import TEXTO_DO_MOTIVO, TEXTOS_AO_CLIENTE as TEXTOS_DA_APROVACAO
 from ..encomenda_expirada import EXPIRADA
 from ..encomenda_incerta import TIPO_DA_INCERTA
 from .. import pagamento_por_concluir
@@ -727,7 +728,7 @@ def contacto_do_evento(envelope: Envelope, contactos: PortaDeContacto) -> str:
 #: pelo `payment.reference_failed` (decisao A), e o cancelamento so liberta o stock.
 MOTIVOS_AO_CLIENTE: Final[Mapping[str, tuple[str, ...]]] = {
     # KAM-411: a `correccao_aceite` cala-se, porque o cliente acabou de a aceitar.
-    "order.cancelled": ("dono_recusa", "ttl", CAUSA_DA_LOJA),
+    "order.cancelled": ("dono_recusa", "ttl", CAUSA_DA_LOJA, *TEXTO_DO_MOTIVO),
 }
 
 
@@ -837,6 +838,8 @@ def accoes_de(
     texto = TEXTO_DO_EXPIRADO if refazer else (texto_do_pagamento(encomenda) or TEXTOS[par])
     if envelope.tipo == "order.cancelled" and envelope.payload.get("motivo") == CAUSA_DA_LOJA:
         texto = TEXTO_DA_LOJA_QUE_CANCELOU
+    if envelope.tipo == "order.cancelled":  # KAM-432: a razao que a loja deu
+        texto = TEXTO_DO_MOTIVO.get(str(envelope.payload.get("motivo")), texto)
     if envelope.tipo in TIPOS_A_REFAZER and encomenda is not None:
         dinheiro = pagamento_por_concluir.dinheiro_do_expirado(encomenda.pagamento)
         texto = f"{texto}\n\n{dinheiro}" if dinheiro else texto
@@ -1451,6 +1454,8 @@ def _accoes_da_referencia(
     else:
         texto, parametros = texto_da_referencia(encomenda.cobranca, encomenda.lido_em)
         so_na_janela = False
+    if encomenda.aceite_pela_loja:  # KAM-432: o cliente ficou a espera desta resposta
+        texto = f"{TEXTOS_DA_APROVACAO['aceite']}\n\n{texto}"
     return AccoesDoEvento(
         cliente=Notificacao(
             contact_id=contact_id,

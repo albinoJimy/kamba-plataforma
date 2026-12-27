@@ -37,10 +37,11 @@ GUIOES = (
     "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos",
     "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "revisao", "pontos_na_conversa", "ficha",
     "avisos_da_meta",
-    "menu", "filtros", "ajuda_na_pesquisa",
+    "menu", "filtros", "ajuda_na_pesquisa", "pesquisa_por_descricao",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
     "variantes", "sugestoes", "gestao", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel",
+    "aprovacao_do_dono",
     "segunda_pessoa",
 )
 #: Os guioes que so `staging` responde, e porque.
@@ -48,6 +49,8 @@ SO_EM_STAGING = {
     "escolhas": "para o `litellm` e le o registo dos Pods",
     "instalacao": "compra enquanto os Pods se trocam",
     "passagem_falhada": "para o Chatwoot",
+    "passagem_por_configurar": "tira um segredo do Chatwoot ao molde do HND e troca os Pods",
+    "passagem_com_motivo": "para o Chatwoot",
     "lembretes": "troca o Pod do `com`",
     "conversa": "mede o que o modelo real responde",
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",

@@ -144,7 +144,7 @@ const ASSINATURA_ERRADA = "assinatura que nao confere";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Os seis campos, todos texto não vazio; os três identificadores em UUID. */
-function lerPedido(corpo: unknown): (PedidoDaPassagem & { readonly mensagem?: string }) | null {
+function lerPedido(corpo: unknown): PedidoDaPassagem | null {
   if (typeof corpo !== "object" || corpo === null) return null;
   const c = corpo as Record<string, unknown>;
   const campos = ["tenant_id", "contact_id", "conversation_id", "handoff_id", "motivo", "resumo"];
@@ -162,6 +162,9 @@ function lerPedido(corpo: unknown): (PedidoDaPassagem & { readonly mensagem?: st
     ...(typeof c.mensagem === "string" && c.mensagem.length > 0 && c.mensagem.length <= TECTO_DA_MENSAGEM
       ? { mensagem: c.mensagem }
       : {}),
+    // KAM-476: o evento que pediu a passagem, com que o AGR confirma o texto se ela só abrir mais tarde. Sem o
+    // campo (o AGR de antes) ou com outra coisa nele, não se sabe quem a pediu, e o texto não se guarda.
+    ...(c.event_id === null || (typeof c.event_id === "string" && UUID.test(c.event_id)) ? { eventId: c.event_id } : {}),
   };
 }
 

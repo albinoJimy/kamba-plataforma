@@ -12,7 +12,7 @@
  */
 
 /** A versão do catálogo, a do ficheiro da política. */
-export const VERSAO_DO_CATALOGO = "1.4.0";
+export const VERSAO_DO_CATALOGO = "1.5.0";
 
 /** O valor de uma definição: sim ou não, um inteiro, ou o código de uma opção. */
 export type ValorDaDefinicao = boolean | number | string;
@@ -228,6 +228,21 @@ export const ENCOMENDAS_CANCELAR_PAGA = {
   omissao: false,
 } as const satisfies Definicao;
 
+/** Se a loja aceita cada encomenda antes de o cliente a pagar, e quanto tempo tem (KAM-432). */
+export const ENCOMENDAS_APROVAR = {
+  chave: "encomendas.aprovar",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+export const ENCOMENDAS_APROVACAO_PRAZO = {
+  chave: "encomendas.aprovacao_prazo_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 720,
+  minimo: 15,
+  maximo: 1380,
+} as const satisfies Definicao;
+
 /** Quantas horas a loja dá a si própria para entregar uma encomenda que saiu (KAM-408). Passadas, o painel avisa. */
 export const ENTREGAS_PRAZO = {
   chave: "entregas.transito_prazo_h",
@@ -282,6 +297,8 @@ export const CATALOGO: readonly Definicao[] = [
   ENCOMENDAS_FALTA_SEGUIR,
   ENCOMENDAS_FALTA_REEMBOLSO,
   ENCOMENDAS_CANCELAR_PAGA,
+  ENCOMENDAS_APROVAR,
+  ENCOMENDAS_APROVACAO_PRAZO,
   ENTREGAS_PRAZO,
   ENTREGAS_MANHA,
   ENTREGAS_TARDE,
