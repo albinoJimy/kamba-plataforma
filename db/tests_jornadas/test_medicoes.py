@@ -161,6 +161,7 @@ class Medicoes(unittest.TestCase):
 
     def correr(self, nome: str) -> None:
         self.correr_o_texto(nome, guiao_de(nome))
+        self.assertEqual(por_confirmar(), [], f"{nome} deixa pagamentos por confirmar ao dono verdadeiro")
         self.assertEqual(pagas_por_entregar(), [], f"{nome} deixa encomendas pagas e por entregar")
 
     def correr_o_texto(self, nome: str, texto: str) -> str:
@@ -191,7 +192,6 @@ class Medicoes(unittest.TestCase):
                       f"{_PILHA.diagnostico() if os.environ.get('DIAG') else ''}")
         self.assertEqual(confirmado() - antes, limite.GASTO_MINOR.get(nome.replace("_", "-"), 0),
                          f"{nome} confirma outro valor: acerte o `GASTO_MINOR` do `limite.py`")
-        self.assertEqual(por_confirmar(), [], f"{nome} deixa pagamentos por confirmar ao dono verdadeiro")
         return saida
 
 
@@ -232,6 +232,16 @@ def _as_antigas_fecham_se(self) -> None:
     _PILHA.ler(fundir, None, None, contactos)
     self.assertIn(f'"entregues": {len(antigas)}', self.correr_o_texto("encomendas_de_ensaio", fechar))
     self.assertEqual(pagas_por_entregar(), [])
+
+    # E um pagamento por confirmar, como os que ficaram de antes de cada medicao recusar os dela.
+    self.correr_o_texto("consulta", trocar(guiao_de("consulta"), r"^    recusar_o_que_espera\(desde\)$", ""))
+    ((deixado,),) = por_confirmar()
+    self.assertIn('"recusadas": 0', self.correr_o_texto("encomendas_de_ensaio", fechar))
+    self.assertEqual(por_confirmar(), [[deixado]], "o de um telefone nao se recusa")
+    _PILHA.ler("UPDATE platform.outbound_messages SET state = 'failed', error_code = 100 WHERE contact_id = "
+               "(SELECT contact_id FROM platform.orders_mirror WHERE id::text = %s) RETURNING id", deixado)
+    self.assertIn('"recusadas": 1', self.correr_o_texto("encomendas_de_ensaio", fechar))
+    self.assertEqual(por_confirmar(), [])
 
 
 for _i, _nome in enumerate(GUIOES, 1):
