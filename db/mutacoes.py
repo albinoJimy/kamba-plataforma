@@ -11958,7 +11958,7 @@ export const MOVER_MORADAS =""",
     # `o texto de uma passagem que so abre mais tarde` (handoff.bd.test.ts). As do `hnd_servidor.ts` estao em
     # `docs/evidencia/KAM-476.md` §4: o corredor nao tem suite do `worker-canal`.
     ("motivo da passagem: o texto larga-se ao degradar", HND_PROVEDOR,
-     '        pedido.mensagem ?? null,\n',
+     '        pedido.eventId === undefined ? null : (pedido.mensagem ?? null),\n',
      '        null,\n',
      "tests_handoff"),
     ("motivo da passagem: o evento que a pediu perde-se", HND_PROVEDOR,

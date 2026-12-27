@@ -550,6 +550,14 @@ INVENTARIO = {
         ),
         "opened_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "resumed_at": ("timestamp with time zone", SIM, None, "nao"),
+        "mensagem": (
+            "text",
+            SIM,
+            None,
+            "o texto ao cliente que espera por uma conversa no provedor (KAM-476); pode dizer o que "
+            "ele encomendou. Larga-se ao sair, e quando a passagem deixa de estar `degraded`",
+        ),
+        "event_id": ("uuid", SIM, None, "nao"),
         "resolver": (
             "text",
             SIM,
@@ -6722,6 +6730,7 @@ class TestInventario(ComBase):
                     # que ninguem vai buscar.
                     "handoff_accounts_user_token_ck",
                     "handoff_accounts_utilizador_uq",
+                    "handoffs_mensagem_ck",
                     "handoffs_motivo_ck",
                     "handoffs_pkey",
                     "handoffs_status_ck",

@@ -644,7 +644,7 @@ export class Handoff implements HandoffProvider {
       await this.#bd.query(SQL_MARCAR_DEGRADADA, [
         pedido.tenantId,
         pedido.handoffId,
-        pedido.mensagem ?? null,
+        pedido.eventId === undefined ? null : (pedido.mensagem ?? null),
         pedido.eventId ?? null,
       ]);
       if (porConfigurar) await this.#esperarConfiguracao(pedido);

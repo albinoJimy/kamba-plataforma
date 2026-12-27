@@ -2722,6 +2722,9 @@ COLUNAS_POR_PAPEL = {
     # porque e que foi — e o `opened_at`.
     ("kamba_app", "handoffs", "UPDATE"): {
         "status",
+        # KAM-476: escrevem-se ao degradar, e largam-se depois de o cliente ser avisado.
+        "mensagem",
+        "event_id",
         "external_id",
         "resumed_at",
         "resolver",
@@ -4542,6 +4545,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.experimento_valores": {"kamba_batch"},
     "platform.fechar_caso_de_reembolso": {"kamba_pay"},
     "platform.guia_caso_por_phone_number_id": {"kamba_app"},
+    "platform.handoffs_largar_mensagem": set(),
     "platform.image_jobs_transicao": set(),
     "platform.iban_angolano": {"kamba_batch"},
     "platform.manual_anexar": {"kamba_app"},

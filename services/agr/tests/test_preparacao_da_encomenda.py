@@ -276,11 +276,11 @@ class TestOArtigoEmFalta(ComEventos):
     def test_sem_resposta_do_com_nao_se_afirma_nada(self) -> None:
         self.entrega(falta(), lida(estado="em_preparacao", saidas=()))
         with self.assertRaises(enc.EncomendaPorLer):
-            self.ainda_vale("x", enc.EncomendaPorLer("com_503"))
+            self.ainda_vale("x", None, erro=enc.EncomendaPorLer("com_503"))
 
-    def ainda_vale(self, mensagem: str, resposta: Any, **mais: str) -> bool:
+    def ainda_vale(self, mensagem: str, resposta: Any, erro: Exception | None = None, **mais: str) -> bool:
         self.servidor.arquivo.setdefault(EVENTO, falta())
-        consumidor = monta(self.servidor, encomendas=EncomendaFixa(resposta))
+        consumidor = monta(self.servidor, encomendas=EncomendaFixa(resposta, erro))
         return consumidor.mensagem_ainda_vale(
             **{
                 "tenant_id": TENANT,

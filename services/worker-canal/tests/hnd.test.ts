@@ -201,8 +201,10 @@ test("o evento que pediu a passagem chega com ela; o que nao e um UUID fica de f
   const cab = { [CABECALHO_INTERNO]: "certa" };
   const a = app("waiting");
   await post(a.hono, "/internal/handoff", { ...PEDIDO, event_id: T }, cab);
+  await post(a.hono, "/internal/handoff", { ...PEDIDO, event_id: null }, cab);
   await post(a.hono, "/internal/handoff", { ...PEDIDO, event_id: "h_1" }, cab);
-  assert.deepEqual(a.abertos.map((p) => (p as { eventId?: string }).eventId), [T, undefined]);
+  await post(a.hono, "/internal/handoff", PEDIDO, cab);
+  assert.deepEqual(a.abertos.map((p) => (p as { eventId?: string | null }).eventId), [T, null, undefined, undefined]);
 });
 
 test("a pausa por handoff_degradado avisa o cliente, e so quando mudou o modo (KAM-333)", async () => {

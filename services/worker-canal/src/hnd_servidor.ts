@@ -1154,13 +1154,15 @@ export async function tratarDoEspelho(
   if (!jobId.startsWith("abertura")) return;
   const handoffId = texto(carga.handoff_id);
   if (handoffId === null) return;
-  const linha = await com(tenantId, async (m) => {
-    const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string; substituida?: boolean }>(
-      SQL_CONVERSA_DA_REABERTURA,
-      [tenantId, handoffId],
-    );
-    return rows[0];
-  });
+  const ler = () =>
+    com(tenantId, async (m) => {
+      const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string; substituida?: boolean }>(
+        SQL_CONVERSA_DA_REABERTURA,
+        [tenantId, handoffId],
+      );
+      return rows[0];
+    });
+  const linha = await ler();
   if (linha === undefined) return; // ja nao esta degradada
   if (linha.substituida === true) {
     await com(tenantId, (m) => m.handoff.close(handoffId, "cancelled"));
@@ -1210,7 +1212,13 @@ export async function tratarDoEspelho(
   const enviar = p.enviar;
   if (enviar === undefined) return;
   const mensagem = await textoDaRecuperada(tenantId, handoffId, com, p);
-  // A confirmação no AGR pode demorar: um «PARAR» entretanto também cala.
+  // A confirmação no AGR pode demorar. Se entretanto o colega fechou a passagem, o cliente voltou ao assistente
+  // ou pediu outra, «um colega vai falar consigo» já não é verdade.
+  const agora = await ler();
+  if (agora === undefined || agora.substituida === true || agora.mode !== "humano") {
+    p.log?.info({ outcome: "mensagem_da_passagem_sem_efeito", tenant_id: tenantId });
+    return;
+  }
   if (await parouNaPassagem(com, tenantId, handoffId)) {
     p.log?.info({ outcome: "mensagem_da_passagem_depois_do_parar", tenant_id: tenantId });
     return;
