@@ -255,12 +255,12 @@ describe("KAM-223 — a troca com prova de posse pelo painel", () => {
   it("um cookie roubado sem o OTP do antigo nao troca antes das 72 h", async () => {
     await pendente(m, deA);
     avancar(m, ESPERA_DA_TROCA_MS - 1);
-    const cedo = await post(m, "/painel/telefone/concluir", {}, deA);
+    const cedo = await post(m, "/painel/telefone/concluir", { telefone: NUMERO_NOVO }, deA);
     assert.equal(cedo.status, 409);
     assert.deepEqual(await cedo.json(), { erro: "cedo" });
     assert.equal(m.trocas.length, 0);
     avancar(m, 1);
-    const feita = await post(m, "/painel/telefone/concluir", {}, deA);
+    const feita = await post(m, "/painel/telefone/concluir", { telefone: NUMERO_NOVO }, deA);
     assert.equal(feita.status, 200);
     assert.deepEqual(await feita.json(), { estado: "feita" });
     assert.deepEqual(m.trocas.map((t) => t.tenantId), [TENANT_A]);
@@ -275,7 +275,7 @@ describe("KAM-223 — a troca com prova de posse pelo painel", () => {
     const r = await post(
       m,
       "/painel/telefone/verificar",
-      { telefone: NUMERO_ANTIGO, codigo: ultimoCodigo(m), numero: "antigo" },
+      { telefone: NUMERO_ANTIGO, codigo: ultimoCodigo(m), numero: "antigo", novo: NUMERO_NOVO },
       deA,
     );
     assert.equal(r.status, 200);
@@ -290,7 +290,7 @@ describe("KAM-223 — a troca com prova de posse pelo painel", () => {
     const r = await post(
       m,
       "/painel/telefone/verificar",
-      { telefone: NUMERO_ALHEIO, codigo: ultimoCodigo(m), numero: "antigo" },
+      { telefone: NUMERO_ALHEIO, codigo: ultimoCodigo(m), numero: "antigo", novo: NUMERO_NOVO },
       deA,
     );
     assert.equal(r.status, 401);
@@ -312,7 +312,7 @@ describe("KAM-223 — a troca com prova de posse pelo painel", () => {
     const r = await post(
       m,
       "/painel/telefone/verificar",
-      { telefone: NUMERO_ANTIGO, codigo: doAtacante, numero: "antigo" },
+      { telefone: NUMERO_ANTIGO, codigo: doAtacante, numero: "antigo", novo: NUMERO_NOVO },
       deA,
     );
     assert.equal(r.status, 401);
@@ -326,7 +326,7 @@ describe("KAM-223 — a troca com prova de posse pelo painel", () => {
     assert.equal(await estadoDaTroca(m, doDono), "pendente");
     assert.equal((await post(m, "/painel/telefone/cancelar", {}, doDono)).status, 200);
     avancar(m, ESPERA_DA_TROCA_MS + 1);
-    const r = await post(m, "/painel/telefone/concluir", {}, deA);
+    const r = await post(m, "/painel/telefone/concluir", { telefone: NUMERO_NOVO }, deA);
     assert.equal(r.status, 409);
     assert.deepEqual(await r.json(), { erro: "sem_troca" });
     assert.deepEqual(m.trocas, []);
@@ -441,7 +441,7 @@ describe("KAM-223 — a troca com prova de posse pelo painel", () => {
       assert.equal((await post(m, "/painel/telefone", { telefone: NUMERO_NOVO }, deA)).status, 409, fase);
       assert.equal((await post(m, "/painel/telefone/verificar", { telefone: NUMERO_NOVO, codigo: "123456" }, deA)).status, 409, fase);
       assert.equal((await get(m, "/painel/telefone", deA)).status, 409, fase);
-      assert.equal((await post(m, "/painel/telefone/concluir", {}, deA)).status, 409, fase);
+      assert.equal((await post(m, "/painel/telefone/concluir", { telefone: NUMERO_NOVO }, deA)).status, 409, fase);
       assert.equal((await post(m, "/painel/telefone/cancelar", {}, deA)).status, 409, fase);
     }
     assert.equal(m.sms.enviados.length, 0);
@@ -470,7 +470,7 @@ describe("KAM-223 — a troca com prova de posse pelo painel", () => {
   it("as rotas contam-se nas metricas do painel", async () => {
     await post(m, "/painel/telefone", { telefone: NUMERO_NOVO });
     await post(m, "/painel/telefone/verificar", { codigo: "x" }, deA);
-    await post(m, "/painel/telefone/concluir", {}, deA);
+    await post(m, "/painel/telefone/concluir", { telefone: NUMERO_NOVO }, deA);
     await post(m, "/painel/telefone/cancelar", {}, deA);
     await get(m, "/painel/telefone", deA);
     assert.equal(m.metricas.valor("troca"), 1);
@@ -504,7 +504,7 @@ describe("KAM-223 — a troca isola o tenant e a sessao", () => {
       assert.equal((await m.troca.estado(TENANT_A))?.estado, "pendente");
       assert.equal(await m.troca.estado(TENANT_B), null);
       avancar(m, ESPERA_DA_TROCA_MS);
-      await post(m, `/painel/telefone/concluir?tenant_id=${TENANT_B}`, { tenant_id: TENANT_B }, sessao, extra);
+      await post(m, `/painel/telefone/concluir?tenant_id=${TENANT_B}`, { tenant_id: TENANT_B, telefone: NUMERO_NOVO }, sessao, extra);
       assert.ok(m.trocas.length === 1 && m.trocas.every((t) => t.tenantId === TENANT_A));
     }
   });
@@ -530,7 +530,7 @@ describe("KAM-223 — a troca isola o tenant e a sessao", () => {
     assert.deepEqual(await (await get(m, `/painel/telefone?tenant_id=${TENANT_B}`, deA)).json(), { troca: null });
     assert.equal((await post(m, "/painel/telefone/cancelar", { tenant_id: TENANT_B }, deA)).status, 409);
     avancar(m, ESPERA_DA_TROCA_MS);
-    assert.equal((await post(m, "/painel/telefone/concluir", { tenant_id: TENANT_B }, deA)).status, 409);
+    assert.equal((await post(m, "/painel/telefone/concluir", { tenant_id: TENANT_B, telefone: NUMERO_DE_B }, deA)).status, 409);
     assert.equal((await m.troca.estado(TENANT_B))?.estado, "pendente");
     assert.deepEqual(m.trocas, []);
   });
@@ -550,7 +550,7 @@ describe("KAM-223 — a troca isola o tenant e a sessao", () => {
     const respostas: Response[] = [
       await m.app.request(`/painel/telefone?tenant_id=${TENANT_B}`, { headers: { cookie: deA, ...deBNoPedido } }),
       await post(m, `/painel/telefone/verificar?tenant_id=${TENANT_B}`, { telefone: NUMERO_DE_B, codigo: "000000", tenant_id: TENANT_B }, deA, deBNoPedido),
-      await post(m, `/painel/telefone/concluir?tenant_id=${TENANT_B}`, { tenant_id: TENANT_B }, deA, deBNoPedido),
+      await post(m, `/painel/telefone/concluir?tenant_id=${TENANT_B}`, { tenant_id: TENANT_B, telefone: NUMERO_NOVO }, deA, deBNoPedido),
       await post(m, `/painel/telefone/cancelar?tenant_id=${TENANT_B}`, { tenant_id: TENANT_B }, deA, deBNoPedido),
     ];
     const [estado] = respostas;
@@ -610,7 +610,7 @@ describe("KAM-216 — o canal do dono: a troca guarda-o e o painel mostra-o", ()
     m.agora = new Date(m.agora.getTime() + 15 * 60_000);
     assert.equal((await pendente(m, sessao, numero)).status, 200);
     m.agora = new Date(m.agora.getTime() + ESPERA_DA_TROCA_MS);
-    assert.equal((await post(m, "/painel/telefone/concluir", {}, sessao)).status, 200);
+    assert.equal((await post(m, "/painel/telefone/concluir", { telefone: numero }, sessao)).status, 200);
   }
 
   async function canalNaPagina(sessao = deA): Promise<string | undefined> {
@@ -689,7 +689,7 @@ describe("KAM-216 — o canal do dono: a troca guarda-o e o painel mostra-o", ()
     const concluir = await semGuia.request("/painel/telefone/concluir", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: sessao },
-      body: "{}",
+      body: JSON.stringify({ telefone: NUMERO_NOVO }),
     });
     assert.equal(concluir.status, 200);
     assert.deepEqual(m.canais, [false]);
@@ -745,21 +745,22 @@ describe("KAM-551 — a página da troca", () => {
     for (const frase of [/só com o número novo/, /avisos da loja por SMS/, /Durante um dia, não pode confirmar pagamentos/, /O número da loja no WhatsApp não muda/, /Entra outra vez/, /espera 72 horas/]) {
       assert.match(corpo, frase);
     }
-    assert.match(corpo, /<form id="pedir" class="cartao">/);
-    assert.match(corpo, /<form id="confirmar" class="cartao" hidden>/);
+    assert.match(corpo, /<form id="pedir"[^>]* class="cartao">/);
+    assert.match(corpo, /<form id="confirmar"[^>]* class="cartao" hidden>/);
     assert.doesNotMatch(corpo, /id="(cancelar|concluir|pedir-antigo)"/);
     semNumeros(corpo);
+    // Enviado antes de o guião chegar, um formulário sem `post` punha o número e o código no endereço.
+    for (const forma of corpo.match(/<form [^>]*>/g) ?? []) assert.match(forma, /method="post" action="\/painel\/(telefone|sair)/);
   });
 
-  it("à espera do código: quem pediu escreve-o, e a outra sessão só pode cancelar", async () => {
+  it("à espera do código, que vale 5 minutos: quem pediu escreve-o, e a outra sessão só pode cancelar", async () => {
     await post(m, "/painel/telefone", { telefone: NUMERO_NOVO }, deA);
     const [, minha] = await pagina(deA);
-    // 09:15 em UTC são 10:15 em Luanda.
-    assert.match(minha, /até às 10:15, hora de Luanda/);
-    assert.match(minha, /<form id="confirmar" class="cartao">/);
-    assert.match(minha, /<form id="pedir" class="cartao" hidden>/);
+    assert.match(minha, /O código vale 5 minutos/);
+    assert.match(minha, /<form id="confirmar"[^>]* class="cartao">/);
+    assert.match(minha, /<form id="pedir"[^>]* class="cartao" hidden>/);
     const [, outra] = await pagina(cookie(TENANT_A, CASO_A, m));
-    assert.match(outra, /noutro telemóvel ou computador/);
+    assert.match(outra, /noutra sessão/);
     assert.match(outra, /id="cancelar"/);
     assert.doesNotMatch(outra, /id="(pedir|confirmar)"/);
     for (const corpo of [minha, outra]) semNumeros(corpo);
@@ -770,13 +771,16 @@ describe("KAM-551 — a página da troca", () => {
     const [, espera] = await pagina(deA);
     assert.match(espera, /a partir de 21\/11\/2026 às 10:00, hora de Luanda/);
     assert.match(espera, /não se faz sozinha/);
+    assert.match(espera, /Se já não tem o número de agora, não carregue em «Sair»/);
     assert.match(espera, /id="pedir-antigo"/);
+    // Recarregada a meio, quem já tem o código do número antigo ainda o pode escrever.
+    assert.match(espera, /data-ir="confirmar-antigo">Já tenho o código/);
     assert.match(espera, /id="cancelar"/);
     assert.doesNotMatch(espera, /id="concluir"/);
     avancar(m, ESPERA_DA_TROCA_MS);
     const [, pronta] = await pagina(deA);
     assert.match(pronta, /Já pode mudar para o número novo/);
-    assert.match(pronta, /<form id="concluir"><p>A sua sessão acaba nesse momento/);
+    assert.match(pronta, /<form id="concluir"[^>]*><p>Escreva o número novo[^<]*A sua sessão acaba nesse momento/);
     assert.match(pronta, /id="cancelar"/);
     for (const corpo of [espera, pronta]) semNumeros(corpo);
   });
@@ -795,7 +799,7 @@ describe("KAM-551 — a página da troca", () => {
       semNumeros(corpo);
       assert.doesNotMatch((await pagina(deB, caminho))[1], /data-troca/, caminho);
     }
-    assert.match((await pagina(deB))[1], /<form id="pedir" class="cartao">/);
+    assert.match((await pagina(deB))[1], /<form id="pedir"[^>]* class="cartao">/);
     avancar(m, ESPERA_DA_TROCA_MS);
     assert.match((await pagina(outra, "/painel/produtos"))[1], /Já pode concluir-se/);
   });
@@ -834,6 +838,59 @@ describe("KAM-551 — a página da troca", () => {
     assert.equal(cedo, 409);
     assert.match(porque, /depois de a loja abrir/);
     assert.doesNotMatch(porque, /<form id=/);
+  });
+
+  it("concluir pede o número novo, e um que não é o da troca não a faz", async () => {
+    await pendente(m, deA);
+    await post(m, "/painel/telefone", { telefone: NUMERO_ANTIGO, numero: "antigo" }, deA);
+    const codigo = ultimoCodigo(m);
+    const outro = "+244 999 000 455";
+    for (const novo of [outro, "", undefined]) {
+      const r = await post(m, "/painel/telefone/verificar", { telefone: NUMERO_ANTIGO, codigo, numero: "antigo", novo }, deA);
+      assert.deepEqual([r.status, await r.json()], [409, { erro: "novo" }]);
+    }
+    avancar(m, ESPERA_DA_TROCA_MS);
+    for (const corpo of [{ telefone: outro }, {}]) {
+      const r = await post(m, "/painel/telefone/concluir", corpo, deA);
+      assert.deepEqual([r.status, await r.json()], [409, { erro: "novo" }]);
+    }
+    assert.equal(m.trocas.length, 0);
+    assert.equal((await post(m, "/painel/telefone/concluir", { telefone: NUMERO_NOVO }, deA)).status, 200);
+  });
+
+  it("outra loja na mesma rede não gasta o limite do cancelar", async () => {
+    await pendente(m, deA);
+    const deB = cookie(TENANT_B, CASO_B, m);
+    for (let i = 0; i < 12; i += 1) await post(m, "/painel/telefone/cancelar", {}, deB);
+    assert.equal((await post(m, "/painel/telefone/cancelar", {}, deB)).status, 429);
+    assert.equal((await post(m, "/painel/telefone/cancelar", {}, deA)).status, 200);
+  });
+
+  it("cada erro das rotas tem um texto que diz o que fazer a seguir", () => {
+    const oErro = vm.runInNewContext(`${GUIAO_DO_TELEFONE}\noErro`, {
+      document: { getElementById: () => null, querySelectorAll: () => [] },
+    }) as (id: string, erro?: string) => string;
+    const generico = oErro("pedir", "desconhecido");
+    assert.match(generico, /Recarregue a página/);
+    for (const [id, erro, texto] of [
+      ["pedir", "campo", /telemóvel de Angola/],
+      ["pedir", "limite", /Espere um minuto/],
+      ["pedir", "ocupado", /já tem uma troca à espera/],
+      ["pedir-antigo", "campo", /e não o novo/],
+      ["pedir-antigo", "sem_troca", /já não está à espera/],
+      ["confirmar", "codigo", /peça outro código/],
+      ["confirmar", "limite", /Espere uma hora/],
+      ["confirmar-antigo", "codigo", /com que entra hoje no painel/],
+      ["confirmar-antigo", "novo", /cancele-a já/],
+      ["concluir", "novo", /cancele-a já/],
+      ["concluir", "cedo", /72 horas/],
+      ["concluir", "sessao", /entre com o novo/],
+      ["cancelar", "sessao", /entre outra vez\.$/],
+      ["cancelar", "fase", /Fale com a KAMBÁ/],
+      ["cancelar", "indisponivel", /Recarregue a página/],
+    ] as const) {
+      assert.match(oErro(id, erro), texto, `${id}/${erro}`);
+    }
   });
 
   it("o guião compila, e o menu só a mostra onde a troca está montada", () => {

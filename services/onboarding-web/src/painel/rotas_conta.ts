@@ -156,12 +156,14 @@ export class EstadoDoEncerramentoError extends Error {
  * rede** — o mesmo número da reentrada, noutra chave. Sem limite, uma sessão do
  * painel mandava SMS a números diferentes até esgotar o orçamento diário do
  * `Otp`, e com ele os códigos de todos os registos (achado 3 da revisão
- * adversarial). Função do módulo, pela razão do `redeDoPedido`.
+ * adversarial). O cancelar conta também por loja (KAM-551): os clientes de uma
+ * operadora partilham o endereço, e outra loja gastava o limite a quem precisa de
+ * cancelar já. Função do módulo, pela razão do `redeDoPedido`.
  */
 async function recusaDaTroca(
   c: { req: { header(n: string): string | undefined }; env?: unknown },
   t: OpcoesDaTroca,
-  sessao: { readonly renovar: Record<string, string>; readonly fase: string },
+  sessao: { readonly renovar: Record<string, string>; readonly fase: string; readonly s: { readonly tenantId: string } },
   rota: "troca" | "troca_verificar" | "troca_concluir" | "troca_cancelar",
   agora: Date,
   falhou: (rota: RotaDoPainel, motivo: MotivoDeErro) => void,
@@ -172,11 +174,21 @@ async function recusaDaTroca(
   }
   const pepper = t.anelDoPepper[0];
   const rede = pepper instanceof Uint8Array ? redeDoPedido(c, t, pepper) : "sem-pepper";
-  if ((await t.contadores.anotar(`painel:${rota}:${rede}`, agora, JANELA_DO_LIMITE_MS)) > LIMITE_POR_REDE) {
+  if ((await t.contadores.anotar(`painel:${rota}:${rede}${rota === "troca_cancelar" ? `:${sessao.s.tenantId}` : ""}`, agora, JANELA_DO_LIMITE_MS)) > LIMITE_POR_REDE) {
     falhou(rota, "limite");
     return json({ erro: "limite" }, 429, sessao.renovar);
   }
   return null;
+}
+
+/** O número escrito, ou `null` se não for um telefone: quem o compara recusa `null`. */
+function telefoneOuNada(escrito: unknown, t: OpcoesDaTroca): Telefone | null {
+  try {
+    return new Telefone(escrito, t.anelDoPepper);
+  } catch (erro) {
+    if (erro instanceof IdentificadorInvalidoError) return null;
+    throw erro;
+  }
 }
 
 export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou, sessaoDe }: ContextoDoPainel): void {
@@ -298,7 +310,11 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
     // depois das 72 h.** O do novo so abre a espera. Um aviso que falhe depois
     // sobe (a `TrocaDeTelefone` nao desfaz o estado), e a resposta 500 nao o
     // esconde.
-    const desfecho = await t.troca.verificar(pedidoDaTroca(sessao.s), sessao.s.tenantId, telefone, codigo, numero);
+    const desfecho = await t.troca.verificar(pedidoDaTroca(sessao.s), sessao.s.tenantId, telefone, codigo, numero, telefoneOuNada(corpo["novo"], t));
+    if (desfecho.estado === "recusada" && desfecho.veredicto === "novo_diferente") {
+      falhou("troca_verificar", "conflito");
+      return json({ erro: "novo" }, 409, sessao.renovar);
+    }
     if (desfecho.estado === "recusada") {
       falhou("troca_verificar", "invalido");
       return json({ erro: "codigo" }, 401, sessao.renovar);
@@ -325,11 +341,12 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
     }
     const recusa = await recusaDaTroca(c, t, sessao, "troca_concluir", relogio(), falhou);
     if (recusa !== null) return recusa;
-    const desfecho = await t.troca.concluir(sessao.s.tenantId);
+    const desfecho = await t.troca.concluir(sessao.s.tenantId, telefoneOuNada((await corpoDaReentrada(c))?.["telefone"], t));
     if (desfecho.estado !== "feita") {
-      // `cedo`: as 72 h nao passaram. Os outros: nao ha troca pendente.
+      // `cedo`: as 72 h nao passaram. `novo`: o numero escrito nao e o da troca. Os outros: nao ha troca pendente.
       falhou("troca_concluir", "conflito");
-      const erro = desfecho.estado === "recusada" && desfecho.veredicto === "cedo" ? "cedo" : "sem_troca";
+      const veredicto = desfecho.estado === "recusada" ? desfecho.veredicto : null;
+      const erro = veredicto === "cedo" ? "cedo" : veredicto === "novo_diferente" ? "novo" : "sem_troca";
       return json({ erro }, 409, sessao.renovar);
     }
     log?.info({ outcome: "painel_troca_feita" });
