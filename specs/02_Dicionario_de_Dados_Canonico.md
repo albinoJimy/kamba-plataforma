@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.293 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.294 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -804,7 +804,7 @@ onde esta secção divergir, a divergência está escrita na linha.
 | Botões do aviso | `continuar`, `falar_com_a_loja`, `saber_mais` | **Os `id` que nós emitimos**, em `snake_case` pela regra do §2, e **não** os títulos: «o `button_reply` entrega `reply.id` emitido por nós (o AGR confia no `id`, não no título)». A razão é que o título é texto em PT-AO que um revisor jurídico vai mudar, e um `switch` sobre «Continuar» partia-se na primeira revisão. **Três e não mais**, e o limite é da Meta (`E1`): um `interactive` de botões aceita no máximo três, e o §3.14 já o impõe |
 | Acções do aviso | `enviar_aviso`, `registar_e_seguir`, `seguir`, `passar_a_humano`, `enviar_politica`, `registar_revogacao` | Seis, e são a saída de uma tabela de **seis entradas × três estados** do consentimento (`ausente`, `desactualizado`, `valido`) — dezoito células escritas uma a uma, pela razão do §3.7: uma célula em falta deixa de compilar. **Duas autorizam o AGR e só duas**, e nenhuma o faz a partir de um estado que não seja `valido` ou de um botão que não seja o `continuar` |
 | Palavras que valem como *opt-out* | `parar`, `stop`, `sair`, `cancelar` (insensível a maiúsculas e acentos) | O critério 5 nomeia a primeira; as outras três são as que uma pessoa escreve de facto. **A palavra tem de ser a mensagem inteira**, e a decisão está escrita: disparar dentro de uma frase dava revogações que o cliente não pediu — ele estava a conversar —, e uma revogação é um facto que fica. Falhar em reconhecer um *opt-out* não é um defeito de conveniência: é continuar a escrever a quem pediu para parar (`E1` §4, CONFIRMADO; Art. 19.º da Lei 22/11, CONFIRMADO para o artigo) |
-| Avisos enviados numa conversa | `outbound_messages.idempotency_key` com o prefixo `aviso:` | «Repete o aviso até 2 vezes e depois encaminha a `humano`» precisa de uma contagem, e **não há coluna para ela em sítio nenhum do esquema**. Em vez de criar uma — em «conversations», que o KAM-018 teria de aprender a não mexer —, a chave é `aviso:{conversation_id}:{n}` e a contagem é um `count(*)` com prefixo: **a mesma chave que impede o aviso de sair duas vezes é a que diz quantas vezes saiu**. Resolve-se pelo índice `(tenant_id, idempotency_key)` do §3.14 |
+| Avisos enviados numa conversa | `outbound_messages.idempotency_key` com o prefixo `aviso:` | «Repete o aviso até 2 vezes e depois encaminha a `humano`» precisa de uma contagem, e **não há coluna para ela em sítio nenhum do esquema**. Em vez de criar uma — em «conversations», que o KAM-018 teria de aprender a não mexer —, a chave é `aviso:{conversation_id}:{resumo do wamid}` (até à emenda 1.291, um número) e a contagem é um `count(*)` com prefixo: **a mesma chave que impede o aviso de sair duas vezes é a que diz quantas vezes saiu**. Resolve-se pelo índice `(tenant_id, idempotency_key)` do §3.14 |
 | Avisos enviados (contador) | `consent_notice_sent_total` | Do DoD. Conta os que **saíram**: um aviso que não saiu é uma loja que não respondeu, e o critério 1 promete «exactamente 1 mensagem de saída» |
 | Revogações de *marketing* (contador) | `consent_optout_total` | Do DoD |
 | Fracção de aceitação (*gauge*) | `consent_accepted_ratio` | Do DoD. É **derivado** de dois contadores na leitura, e não uma terceira série guardada que pudesse divergir deles; o numerador, `consent_accepted_total`, está exposto para que o rácio se possa verificar. Vale `-1` antes do primeiro aviso, pela razão da emenda 1.27: «não sei» não é «ninguém aceitou», e um `0` acendia um alarme no primeiro minuto de cada processo. **Não se limita a 1**, e isso é informação: o mesmo contacto pode aceitar num aviso antigo que ainda está no telefone dele |
@@ -6967,6 +6967,19 @@ e o cliente está por avisar.
 | Perguntar se o texto ainda é verdade | `POST /internal/handoff-message` do AGR, com `mensagem_sha256` | — | *proposta*. Leva o `tenant_id`, o `event_id` e o resumo do texto; responde `{vale}`. O AGR volta a ler a encomenda, compõe o texto e compara |
 | Quanto se espera pela resposta | `ESPERA_DA_CONFERENCIA_MS` = 8 000 | — | *proposta*. Sem resposta sai o genérico |
 
+### 3.163 Quanto a entrada e a passagem esperam pela base (KAM-466)
+
+*Emenda 1.294, **proposta**.* Sem DDL. Os valores são *proposta*; de onde vêm está em `../docs/evidencia/KAM-466.md` §3.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Limites da entrada das mensagens | `LIMITES_DA_ENTRADA` | — | *proposta*. 5 s por uma tranca, 15 s por instrução e 10 s por ligar |
+| Limites do anfitrião do HND | `LIMITES_DO_HND` | — | *proposta*. Os de uma instrução do envio, com 10 s por uma tranca e 60 s de transacção parada |
+| Quanto a entrada espera pelo turno do assistente | `ESPERA_DA_ENTRADA_PELA_CONVERSA_MS` = 30 000 | — | *proposta*. Só para a tranca da conversa. O HND espera `ESPERA_PELA_CONVERSA_MS` = 90 000, como o envio |
+| Quando volta a mensagem que esgotou a espera | `ESPERA_PELA_BASE_MS` = 120 000 | — | *proposta*. Depois da escada, de dois em dois minutos, até a mensagem ter 24 h |
+| O modo que ficou por mudar | *job* `modo:<handoff_id>` na `hnd-espelho` | — | *proposta*. A passagem abriu e a conversa não chegou a `humano`. Só tem efeito com a passagem em `waiting`, a mais nova, e a conversa em `bot` |
+| O aviso que responde a uma mensagem | `outbound_messages.idempotency_key` = `aviso:{conversation_id}:{resumo do wamid}` | `aviso:{conversation_id}:{n}` | *proposta*. 32 caracteres de `id_estavel("aviso", wamid)`, com `:pausa` no fim quando a conversa está em pausa |
+
 ### 3.165 A aprovação do mapa de tratamentos (KAM-513)
 
 *Emenda 1.285, **proposta**.* Sem DDL. Quem aprova é decisão do fundador; aqui só se diz como fica escrito.
@@ -7322,3 +7335,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.291 | Dezembro 2026 | **Emenda (*proposta*), KAM-432: a loja aceita ou recusa uma encomenda antes de se cobrar.** §3.160 nova: as colunas `orders_mirror.confirmacao_dono_ate` e `confirmacao_dono_at`, o evento `order.owner_confirmed`, as definições `encomendas.aprovar` e `encomendas.aprovacao_prazo_min`, a flag `COM_APROVACAO_DO_DONO`, desligada por omissão, duas rotas internas e uma do painel, os botões `aprov:` e quatro causas de cancelamento. §3.2: a acção `order.owner_decide`. §3.5: os tipos do Piloto passam a cinquenta e sete. As rotas internas do COM passam a sessenta e sete, e o grafo do dono à 1.0.3. DDL na revisão `0166`. | Equipa KAMBÁ (redigido por agente) |
 | 1.292 | Dezembro 2026 | **Emenda (*proposta*), KAM-533: os pagamentos verificam-se todos os dias.** §3.170 nova: os *jobs* `verificacao-dos-pagamentos` e `anomalias-dos-pagamentos`, as tabelas `platform.payment_checks`, `platform.payment_ledger_proofs` e `platform.payment_anomalies`, três funções e quatro *gauges*. §3.133: a `breakglass_ler` ganha `anomalias`. O `kamba_batch` passa a executar a `platform.payment_instante`. DDL na revisão `0173`. As emendas entre a 1.284 e esta estão reservadas a outros tickets. | Equipa KAMBÁ (redigido por agente) |
 | 1.293 | Dezembro 2026 | **Emenda (*proposta*), KAM-415: a pesquisa por aquilo que o artigo faz.** §3.158 nova: a flag `KAMBA_PESQUISA_POR_DESCRICAO`, desligada por omissão, o tipo de artigo, o `descrito` do `search_catalog` e o aviso `PELA_DESCRICAO`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.294 | Dezembro 2026 | **Emenda (*proposta*), KAM-466: quanto a entrada e a passagem esperam pela base.** §3.163 nova: os limites, a espera pela conversa, o *job* `modo:<handoff_id>` e a volta à fila. A chave do aviso de consentimento deriva do `wamid` e não de um número. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

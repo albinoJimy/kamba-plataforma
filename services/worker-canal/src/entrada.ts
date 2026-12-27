@@ -58,7 +58,8 @@
 import { createHash } from "node:crypto";
 
 import { serve } from "@hono/node-server";
-import { LIMITES_DO_CONSUMO, LIGACOES_DE_UM_CONSUMIDOR_LEVE, healthz, sairQuandoCair } from "@kamba/core-ts";
+import { LIMITES_DA_ENTRADA, LIMITES_DO_CONSUMO, LIGACOES_DE_UM_CONSUMIDOR_LEVE, healthz, sairQuandoCair } from "@kamba/core-ts";
+import { ESPERA_MAXIMA_MS } from "@kamba/core-ts/agr";
 import {
   CONSUMIDOR_DO_CHR,
   Chr,
@@ -463,6 +464,12 @@ function textoDoEspelho(mensagem: { readonly waType: string; readonly texto: str
 }
 
 /**
+ * Quanto a entrada espera pelo turno do assistente na mesma conversa (KAM-466). *Proposta*: o que o canal espera
+ * por um turno. Os 90 s do envio não servem aqui: as mensagens de todas as lojas passam uma a uma, e a fila repete.
+ */
+export const ESPERA_DA_ENTRADA_PELA_CONVERSA_MS = ESPERA_MAXIMA_MS;
+
+/**
  * A máquina de modos deste processo (KAM-327): uma só, sobre a ligação
  * `kamba_app`, a emitir o `conversation.mode_changed` v3 pela omissão
  * (`emitirModoMudado`) e a contar em `METRICAS_DOS_MODOS`, que o `/metrics`
@@ -477,6 +484,7 @@ export function maquinaDaEntrada(
 ): MaquinaDeModos {
   return new MaquinaDeModos({
     comTenant: (tenant, trabalho) => comTenant(bd, tenant, () => trabalho(bd)),
+    esperaPelaConversaMs: ESPERA_DA_ENTRADA_PELA_CONVERSA_MS,
     metricas: METRICAS_DOS_MODOS,
     ...(definicoesLigadas(env) ? { silencioDoDonoMs: silencioDaLoja(log) } : {}),
     ...(log === undefined ? {} : { log }),
@@ -1071,15 +1079,15 @@ async function principal(): Promise<void> {
 
   // O `application_name` e o `produtor` do `contact.merged` que esta ligacao
   // emite (KAM-282): sem ele o publicador bloqueia o evento.
-  const bd = new Client({ connectionString: urlDaBase, application_name: "worker-canal:entrada" });
+  const bd = new Client({ connectionString: urlDaBase, application_name: "worker-canal:entrada", ...LIMITES_DA_ENTRADA });
   // As tres ligacoes vivem o processo inteiro e nao religam: se uma cair, sai-se
   // com o desfecho proprio, e nao pela `excepcao_nao_tratada` (KAM-322).
   sairQuandoCair(bd, "ligacao_da_base_caiu", log);
   await bd.connect();
-  const resolvedorBd = new Client({ connectionString: urlDoResolvedor });
+  const resolvedorBd = new Client({ connectionString: urlDoResolvedor, ...LIMITES_DA_ENTRADA });
   sairQuandoCair(resolvedorBd, "ligacao_do_resolvedor_caiu", log);
   await resolvedorBd.connect();
-  const identidadeBd = new Client({ connectionString: urlDaIdentidade });
+  const identidadeBd = new Client({ connectionString: urlDaIdentidade, ...LIMITES_DA_ENTRADA });
   sairQuandoCair(identidadeBd, "ligacao_da_identidade_caiu", log);
   await identidadeBd.connect();
 

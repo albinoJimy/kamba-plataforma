@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.293"
+versao_dicionario: "1.294"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -4395,7 +4395,9 @@ entradas:
       - "humano"
       - "aviso"
       - "conversation_id"
-      - "n"
+      - "resumo"
+      - "do"
+      - "wamid"
       - "count"
       - "tenant_id"
       - "idempotency_key"
@@ -35271,6 +35273,79 @@ entradas:
       - "ESPERA_DA_CONFERENCIA_MS"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.163"
+    conceito: "Limites da entrada das mensagens"
+    canonico: "LIMITES_DA_ENTRADA"
+    literais:
+      - "LIMITES_DA_ENTRADA"
+    nomes:
+      - "LIMITES_DA_ENTRADA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "Limites do anfitrião do HND"
+    canonico: "LIMITES_DO_HND"
+    literais:
+      - "LIMITES_DO_HND"
+    nomes:
+      - "LIMITES_DO_HND"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "Quanto a entrada espera pelo turno do assistente"
+    canonico: "ESPERA_DA_ENTRADA_PELA_CONVERSA_MS = 30 000"
+    literais:
+      - "ESPERA_DA_ENTRADA_PELA_CONVERSA_MS"
+    nomes:
+      - "ESPERA_DA_ENTRADA_PELA_CONVERSA_MS"
+    nomes_nota:
+      - "ESPERA_PELA_CONVERSA_MS"
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "Quando volta a mensagem que esgotou a espera"
+    canonico: "ESPERA_PELA_BASE_MS = 120 000"
+    literais:
+      - "ESPERA_PELA_BASE_MS"
+    nomes:
+      - "ESPERA_PELA_BASE_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "O modo que ficou por mudar"
+    canonico: "job modo:<handoff_id> na hnd-espelho"
+    literais:
+      - "modo:<handoff_id>"
+      - "hnd-espelho"
+    nomes:
+      - "modo"
+      - "handoff_id"
+      - "hnd"
+      - "espelho"
+    nomes_nota:
+      - "humano"
+      - "waiting"
+      - "bot"
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "O aviso que responde a uma mensagem"
+    canonico: "outbound_messages.idempotency_key = aviso:{conversation_id}:{resumo do wamid}"
+    literais:
+      - "outbound_messages.idempotency_key"
+      - "aviso:{conversation_id}:{resumo do wamid}"
+    nomes:
+      - "outbound_messages.idempotency_key"
+      - "aviso"
+      - "conversation_id"
+      - "resumo"
+      - "do"
+      - "wamid"
+    nomes_nota:
+      - "id_estavel"
+      - "aviso"
+      - "wamid"
+      - "pausa"
+    variantes_literais:
+      - "aviso:{conversation_id}:{n}"
   - seccao: "3.165"
     conceito: "A aprovação"
     canonico: "docs/seguranca/mapa_aprovacao.yaml, com aprovacoes"

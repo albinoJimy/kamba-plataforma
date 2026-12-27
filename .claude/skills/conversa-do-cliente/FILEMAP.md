@@ -56,6 +56,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/hnd/arquivo.ts` | Arquivar a conta de atendimento de um *tenant* (KAM-233): a conta que o |
 | `packages/core-ts/src/hnd/assinatura.ts` | A autenticação dos *callbacks* do provedor (KAM-019, critério 5). |
 | `packages/core-ts/src/hnd/chatwoot.ts` | O provedor de atendimento sobre a API do Chatwoot (KAM-019). |
+| `packages/core-ts/src/hnd/conferir.ts` | O HND pergunta ao AGR se o texto de uma passagem recuperada ainda é verdade (KAM-476). |
 | `packages/core-ts/src/hnd/consultas.ts` | O SQL do HND, em constantes (KAM-019). |
 | `packages/core-ts/src/hnd/contrato.ts` | O contrato do HND: a porta `HandoffProvider` e os seus tipos (KAM-019). |
 | `packages/core-ts/src/hnd/estados.ts` | A correspondência entre os desfechos do `close` e os estados da tabela. |
@@ -341,6 +342,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/worker-canal/src/hnd_servidor.ts` | O processo do anfitrião do HND (KAM-333): serve o `criarAppDoHnd` do KAM-329. |
 | `services/worker-canal/src/meta.ts` | Identidade do serviço, lida do seu próprio `package.json`. |
 | `services/worker-canal/src/ponte.ts` | O processo da ponte fila → consumidor Python (KAM-194). |
+| `services/worker-canal/src/por_configurar.ts` | O que o cliente lê quando pede uma pessoa e a loja não tem o atendimento configurado (KAM-447). |
 | `services/worker-canal/src/publicador.ts` | Processo do publicador de eventos (KAM-005). |
 | `services/worker-canal/src/server.ts` | Arranque do worker-canal. |
 

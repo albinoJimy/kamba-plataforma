@@ -63,13 +63,13 @@ import {
   SQL_CONVERSAS_DO_CONTACTO,
   SQL_CONVERSA_PARA_MODO,
   SQL_MUDAR_MODO,
+  SQL_PASSAGEM_A_ESPERA,
   SQL_PASSAGEM_POR_REABRIR,
   SQL_PAUSA_POR_DEGRADACAO,
   SQL_PAUSA_SEM_PARAR,
   SQL_PAUSAR_POR_INACTIVIDADE,
   SQL_REACTIVAR_PAUSAS_VENCIDAS,
   SQL_REGISTAR_ACTIVIDADE_HUMANA,
-  SQL_TRANCAR_CONVERSA,
 } from "./consultas.ts";
 import { emitirModoMudado, threadIdDe } from "./eventos.ts";
 import {
@@ -77,6 +77,7 @@ import {
   METRICA_TRANSICOES,
   MetricasDosModos,
 } from "./metricas.ts";
+import { trancarConversa } from "./trancar.ts";
 import { origensDe, transitar } from "./transicoes.ts";
 
 /**
@@ -181,6 +182,8 @@ export interface Dependencias {
   readonly silencioDoDonoMs?: (cliente: ClienteSql, tenantId: string) => Promise<number>;
   /** O relógio, por parâmetro. Os testes da tabela precisam de o fixar. */
   readonly agora?: () => Date;
+  /** O prazo da tranca da conversa, numa ligação com limites (KAM-466). Esgotado, o erro da base sobe. */
+  readonly esperaPelaConversaMs?: number;
 }
 
 /** O resultado do *job* das 24 h. */
@@ -201,6 +204,7 @@ export class MaquinaDeModos {
   readonly #log: Logger | undefined;
   readonly #agora: () => Date;
   readonly #silencioDoDonoMs: Dependencias["silencioDoDonoMs"];
+  readonly #esperaPelaConversaMs: number | undefined;
 
   constructor(dependencias: Dependencias) {
     this.#comTenant = dependencias.comTenant;
@@ -210,6 +214,7 @@ export class MaquinaDeModos {
     this.#log = dependencias.log;
     this.#agora = dependencias.agora ?? (() => new Date());
     this.#silencioDoDonoMs = dependencias.silencioDoDonoMs;
+    this.#esperaPelaConversaMs = dependencias.esperaPelaConversaMs;
   }
 
   get metricas(): MetricasDosModos {
@@ -228,13 +233,20 @@ export class MaquinaDeModos {
    * chama ou da base, não tráfego.
    *
    * Com `passagemPorReabrir`, só dispara se essa passagem ainda estiver `degraded` (KAM-459),
-   * e confere-o dentro do *lock*: senão devolve `ganhou: false` e não escreve nada.
+   * e confere-o dentro do *lock*: senão devolve `ganhou: false` e não escreve nada. Com `passagemAEspera`
+   * (KAM-466), o mesmo, se a passagem ainda estiver `waiting` e a conversa ainda em `bot`: quem chega tarde não
+   * tira da pausa quem entretanto disse «PARAR».
    *
    * O `seguinte` dispara-se a seguir ao primeiro, na mesma transacção e com a mesma tranca (KAM-447):
    * ninguém vê o modo do meio. Devolve o resultado do último que correu.
    */
   async disparar(
-    alvo: { readonly tenantId: string; readonly conversationId: string; readonly passagemPorReabrir?: string },
+    alvo: {
+      readonly tenantId: string;
+      readonly conversationId: string;
+      readonly passagemPorReabrir?: string;
+      readonly passagemAEspera?: string;
+    },
     gatilho: Gatilho,
     seguinte?: Gatilho,
   ): Promise<ResultadoDaMudanca> {
@@ -256,13 +268,14 @@ export class MaquinaDeModos {
       // certo pela razão errada) e `conv_mode_transitions_total` contava uma
       // transição que não aconteceu.
       const lido = await this.#lerEstado(cliente, alvo.tenantId, alvo.conversationId);
-      if (alvo.passagemPorReabrir !== undefined) {
-        const { rows } = await cliente.query(SQL_PASSAGEM_POR_REABRIR, [
-          alvo.tenantId,
-          alvo.conversationId,
-          alvo.passagemPorReabrir,
-        ]);
-        if (rows.length === 0) {
+      const passagem = alvo.passagemPorReabrir ?? alvo.passagemAEspera;
+      if (passagem !== undefined) {
+        const { rows } = await cliente.query(
+          alvo.passagemPorReabrir === undefined ? SQL_PASSAGEM_A_ESPERA : SQL_PASSAGEM_POR_REABRIR,
+          [alvo.tenantId, alvo.conversationId, passagem],
+        );
+        const foraDoBot = alvo.passagemAEspera !== undefined && lido.mode !== "bot";
+        if (rows.length === 0 || foraDoBot) {
           this.#log?.info({ outcome: "modo_passagem_ja_fechada", tenant_id: alvo.tenantId });
           return { ...this.#semMudanca({ tipo: "sem_efeito" }, lido.mode), ganhou: false };
         }
@@ -510,7 +523,7 @@ export class MaquinaDeModos {
   // ------------------------------------------------------------------ privado
 
   async #trancar(cliente: ClienteSql, tenantId: string, contactId: string): Promise<void> {
-    await cliente.query(SQL_TRANCAR_CONVERSA, [tenantId, contactId]);
+    await trancarConversa(cliente, tenantId, contactId, this.#esperaPelaConversaMs);
   }
 
   /** O contacto da conversa, para a chave do *lock*. Corre antes de trancar. */

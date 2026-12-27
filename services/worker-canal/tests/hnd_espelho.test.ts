@@ -305,6 +305,18 @@ test("**o cliente que voltou ao assistente durante a reabertura nao recebe aviso
   assert.equal(enviados.length, 0);
 });
 
+test("**o modo que ficou por mudar muda-se pela fila, e so com o colega a espera** (KAM-466)", async () => {
+  const carga = { tenant_id: T, conversation_id: V, handoff_id: "h1" };
+  const m = montagemFalsa("bot");
+  await tratarDoEspelho("modo/h1", carga, m.com, { fila: FILA });
+  assert.deepEqual(m.feito, ["handoff_pedido"]);
+  assert.deepEqual(m.alvos, [{ tenantId: T, conversationId: V, passagemAEspera: "h1" }]);
+
+  const parou = montagemFalsa("bot", undefined, undefined, { parou: () => true });
+  await tratarDoEspelho("modo/h1", carga, parou.com, { fila: FILA });
+  assert.deepEqual(parou.feito, [], "quem disse PARAR ja nao vai a uma pessoa");
+});
+
 test("**uma passagem substituida por outra mais nova fecha-se sem abrir conversa nem avisar** (KAM-459)", async () => {
   for (const modo of ["bot", "pausada", "humano"]) {
     const { feito, com } = montagemFalsa(modo, undefined, undefined, { substituida: true });

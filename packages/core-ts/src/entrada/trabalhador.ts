@@ -33,12 +33,13 @@
  * `trabalhador_bullmq.ts` já pagou.
  */
 
-import { UnrecoverableError, Worker } from "bullmq";
+import { DelayedError, UnrecoverableError, Worker } from "bullmq";
 import { Redis } from "ioredis";
 
 import { atrasoDaTentativaDoConsumidor } from "../eventos/consumo.ts";
 import { LIGACAO_QUE_ESPERA, opcoesDaUrl } from "../eventos/filas_bullmq.ts";
-import { FILA_ENTRADA, type TrabalhoDeEntrada } from "./contrato.ts";
+import { eLimiteDeEspera } from "../ligacoes_pg.ts";
+import { FILA_ENTRADA, PRAZO_DO_CORPO_S, type TrabalhoDeEntrada } from "./contrato.ts";
 
 /** Um *job* de cada vez por *worker*. Escala-se com réplicas. */
 export const CONCORRENCIA = 1;
@@ -140,6 +141,55 @@ export class TrabalhoInvalidoError extends Error {
   }
 }
 
+/** De quanto em quanto tempo se volta a uma mensagem que esgotou a escada à espera da base. *Proposta*. */
+export const ESPERA_PELA_BASE_MS = 120_000;
+
+/** O bocado do `Job` do BullMQ de que o `tratarOTrabalho` precisa. */
+export interface JobDeEntrada {
+  readonly data: unknown;
+  readonly timestamp: number;
+  readonly attemptsMade: number;
+  readonly opts: { readonly attempts?: number };
+  moveToDelayed(quando: number, token?: string): Promise<unknown>;
+}
+
+/**
+ * Trata um *job*. **Uma espera esgotada na base não perde a mensagem** (KAM-466): o GWY já respondeu 200 e a Meta
+ * não a volta a entregar, por isso, no fim da escada, o *job* volta à fila com hora, até a mensagem ter
+ * `PRAZO_DO_CORPO_S`, que é também quando a janela do cliente fecha. Os outros erros seguem a escada, como antes.
+ */
+export async function tratarOTrabalho(
+  opcoes: Pick<OpcoesDoTrabalhadorDeEntrada, "tratar" | "aoFalhar" | "fila">,
+  job: JobDeEntrada,
+  token?: string,
+  agora: () => number = Date.now,
+): Promise<void> {
+  const trabalho = lerTrabalho(job.data);
+  if (trabalho === null) {
+    // `UnrecoverableError` e nao um erro qualquer: nenhuma retentativa
+    // acrescenta um `corpo` a um *job* que nao o traz. Sem isto gastavam-se
+    // as seis tentativas da escada — cerca de treze minutos de particao,
+    // com `concurrency: 1` — num *job* que se sabia irrecuperavel a
+    // primeira leitura. E o precedente do repositorio: o
+    // `eventos/trabalhador_bullmq.ts` faz o mesmo com o
+    // `TenantEmFaltaError`, pela mesma razao escrita. Achado da revisao
+    // adversarial.
+    throw new UnrecoverableError(new TrabalhoInvalidoError(opcoes.fila ?? FILA_ENTRADA).message);
+  }
+  try {
+    await opcoes.tratar(trabalho);
+  } catch (erro) {
+    const tentativa = job.attemptsMade + 1;
+    const recebidoEm = trabalho.recebidoEm > 0 ? trabalho.recebidoEm : job.timestamp;
+    const cabeNoPrazo = agora() + ESPERA_PELA_BASE_MS < recebidoEm + PRAZO_DO_CORPO_S * 1_000;
+    if (!eLimiteDeEspera(erro) || tentativa < (job.opts.attempts ?? 1) || !cabeNoPrazo) throw erro;
+    // O BullMQ não dá o adiamento por falha: sem isto não ficava rasto.
+    opcoes.aoFalhar?.(erro, tentativa);
+    await job.moveToDelayed(agora() + ESPERA_PELA_BASE_MS, token);
+    throw new DelayedError();
+  }
+}
+
 /** Cria o *worker* da fila de entrada e devolve-o com o seu `fechar()`. */
 export function criarTrabalhadorDeEntrada(
   opcoes: OpcoesDoTrabalhadorDeEntrada,
@@ -153,21 +203,7 @@ export function criarTrabalhadorDeEntrada(
 
   const trabalhador = new Worker(
     fila,
-    async (job) => {
-      const trabalho = lerTrabalho(job.data);
-      if (trabalho === null) {
-        // `UnrecoverableError` e nao um erro qualquer: nenhuma retentativa
-        // acrescenta um `corpo` a um *job* que nao o traz. Sem isto gastavam-se
-        // as seis tentativas da escada — cerca de treze minutos de particao,
-        // com `concurrency: 1` — num *job* que se sabia irrecuperavel a
-        // primeira leitura. E o precedente do repositorio: o
-        // `eventos/trabalhador_bullmq.ts` faz o mesmo com o
-        // `TenantEmFaltaError`, pela mesma razao escrita. Achado da revisao
-        // adversarial.
-        throw new UnrecoverableError(new TrabalhoInvalidoError(fila).message);
-      }
-      await opcoes.tratar(trabalho);
-    },
+    (job, token) => tratarOTrabalho(opcoes, job, token),
     {
       connection: ligacao,
       concurrency: opcoes.concorrencia ?? CONCORRENCIA,
