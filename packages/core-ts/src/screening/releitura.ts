@@ -81,14 +81,22 @@ const POR_LER = SQL_POR_REANALISAR.replace("$2", "NULL").replace(
 export const SQL_LOJAS_POR_LER = `SELECT DISTINCT tenant_id FROM (${POR_LER}) por_ler ORDER BY tenant_id`;
 
 /**
- * Há quantos segundos espera o conteúdo mais antigo por ler, ou 0. Conta da mais recente de três: a primeira
- * decisão que alguém gravou com esta versão, a categoria da loja, e a tentativa de o publicar que falhou (KAM-500). Sem nenhuma decisão desta versão conta da última
+ * Há quantos segundos espera o conteúdo mais antigo por ler, ou 0. Conta da mais recente de cinco: a primeira
+ * decisão que alguém gravou com esta versão, a categoria da loja, a tentativa de o publicar que falhou (KAM-500), a
+ * criação do produto, e a primeira linha, lida ou não, sobre o nome que ele tem agora, porque mudar o nome deixa a
+ * ficha por ler. Sem as duas últimas, um produto de há minutos trazia a idade da política. É a primeira, e só deste
+ * nome: com a última, o ficheiro que o dono carrega todos os dias calava o alerta para sempre. Sem nenhuma decisão desta versão conta da última
  * de outra: por excesso, mas um classificador em baixo desde a mudança tem de se ver. Não conta do `atualizado_at`
  * do produto, que cada reserva de stock escreve: um produto que se vende bem nunca chegava ao alerta.
  */
 export const SQL_IDADE_POR_LER = `
 SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - greatest(
          v.desde, por_ler.tentada_at,
+         (SELECT o.criado_at FROM platform.offer_terms o
+           WHERE o.tenant_id = por_ler.tenant_id::uuid AND o.sku = por_ler.sku),
+         (SELECT min(d.criado_at) FROM platform.screening_decision d
+           WHERE d.tenant_id = por_ler.tenant_id::uuid AND d.sujeito_tipo = 'produto' AND d.sujeito_ref = por_ler.sku
+             AND d.conteudo_sha256 = platform.conteudo_sha256_do_produto(por_ler.categoria_declarada, por_ler.nome)),
          (SELECT max(c.criado_at) FROM platform.screening_decision c
            WHERE c.tenant_id = por_ler.tenant_id::uuid AND c.sujeito_tipo = 'categoria'))))), 0)::float8 AS valor
 FROM (${POR_LER}) por_ler

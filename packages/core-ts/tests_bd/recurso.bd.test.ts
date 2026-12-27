@@ -348,6 +348,13 @@ describe("o recurso de uma loja limitada contra a base (KAM-529)", () => {
     await processo().fila.correr();
     await processo().trustDoLote.correr();
     assert.deepEqual(await pendentes(solta), [], "um recurso aceite já as julgou");
+    // Nem o sinal seguinte a limita outra vez por elas; os novos, sozinhos, limitam quando somarem o bastante.
+    await sinal(solta, "confirmacao_suspeita", "media");
+    await processo().trust.avaliarEscada(solta, { id: randomUUID() } as never);
+    assert.equal(await processo().trust.passoEmVigor(solta), "aviso");
+    for (let i = 0; i < 4; i++) await sinal(solta, "nao_entrega", "media");
+    await processo().trust.avaliarEscada(solta, { id: randomUUID() } as never);
+    assert.equal(await processo().trust.passoEmVigor(solta), "limitacao");
   });
 
   it("a pessoa que vê as vendas por marcar limita a loja, e o dono sabe que foi uma pessoa", async () => {

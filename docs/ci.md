@@ -187,7 +187,11 @@ novo.** As duas são do *gate* de transferência do ADR-008:
   o que está versionado divergir da fonte. É o desenho do `dict_export --check`
   do *gate* 3b, e pela mesma razão: dois documentos gerados que alguém edite à
   mão passam a descrever um sistema que não existe, e a lista pública é um
-  compromisso com titulares de dados.
+  compromisso com titulares de dados. Compara também o `mapa.gerado.ts`, com a
+  versão do mapa aprovada em
+  [`docs/seguranca/mapa_aprovacao.yaml`](seguranca/mapa_aprovacao.yaml), que a
+  activação das lojas lê (KAM-513). **Um mapa por aprovar não reprova o *gate***:
+  é o estado de hoje, e quem recusa é a activação.
 
 Entraram **neste *gate*** pelo caminho do `log-lint`, do `money-lint` e do
 `env-lint`: um *job* novo acrescenta um contexto exigido ao *ruleset* de `main`,

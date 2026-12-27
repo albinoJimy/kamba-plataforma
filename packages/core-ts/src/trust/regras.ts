@@ -327,6 +327,15 @@ export function soVendasPorMarcar(sinais: readonly SinalParaRisco[], agora: Date
   return risco(sinais.filter((s) => s.tipo !== "nao_entrega"), agora, p) === 0;
 }
 
+/**
+ * Os sinais que nenhuma pessoa julgou: os de até um recurso aceite deixam de contar para a escada (KAM-529). Senão, o
+ * primeiro sinal depois dele voltava a limitar a loja pelos mesmos que a pessoa já tinha visto. Ficam guardados.
+ */
+export function porJulgar<S extends SinalParaRisco>(sinais: readonly S[], sancoes: readonly { readonly recursoEstado: string | null; readonly em: Date }[]): readonly S[] {
+  const ate = Math.max(-Infinity, ...sancoes.filter((s) => s.recursoEstado === "provido").map((s) => s.em.getTime()));
+  return sinais.filter((s) => s.ocorridoEm.getTime() > ate);
+}
+
 /** A posição de um passo na escada; `-1` para «nenhum». */
 export function ordem(passo: Passo | null): number {
   return passo === null ? -1 : PASSOS.indexOf(passo);

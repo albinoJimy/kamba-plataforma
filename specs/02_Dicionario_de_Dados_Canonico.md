@@ -6749,7 +6749,7 @@ decisão do fundador de 2026-12-26.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Uma falta no gate de go-live | `destino_nao_autorizado`, `destino_sem_apd_ref`, `destino_ilegivel`, `dpa_em_falta`, `dpa_ilegivel`, `mapa_em_falta`, `mapa_sem_forma`, `mapa_ilegivel` | — | *proposta*. Lista fechada. Diz o que falta e nunca o valor. As `ilegivel` recusam em todos os ambientes |
+| Uma falta no gate de go-live | `destino_nao_autorizado`, `destino_sem_apd_ref`, `destino_ilegivel`, `dpa_em_falta`, `dpa_ilegivel`, `mapa_em_falta`, `mapa_sem_forma`, `mapa_desactualizado`, `mapa_ilegivel` | — | *proposta*. Lista fechada. A `mapa_desactualizado` é do KAM-513 (§3.165). Diz o que falta e nunca o valor. As `ilegivel` recusam em todos os ambientes |
 | A activação recusada pelo gate | motivo `golive_em_falta` da `ActivacaoRecusadaError`; registo `activacao_sem_go_live` | — | *proposta*. Uma linha por falta, com o `tenant_id` e a falta em `error_code`. Diz-se uma vez por loja enquanto as faltas forem as mesmas |
 | Repetir um teste que já passou | motivo `teste_feito`, resposta 409 | — | *proposta*. A loja espera pelo go-live com o teste feito, e repeti-lo só o podia estragar |
 | O aviso, fora de `prod` | registo `activacao_com_aviso_de_go_live` | — | *proposta*. A loja activou-se e em `prod` não se activava |
@@ -6880,7 +6880,8 @@ razões estão em `tickets/KAM-504.md`.
 
 *Emenda 1.284, **proposta**.* DDL na revisão `0163`: três funções, uma vista, um *trigger* e uma subscrição, sem colunas novas. Os pesos e os limiares da
 escada não mudam. Muda uma regra, por decisão do fundador de 2026-12-27: vendas pagas que a loja não deu por entregues, sozinhas, param no `aviso` e abrem
-um caso para uma pessoa (política `1.1.0`, `soVendasPorMarcar`). O desenho, as razões e os limites estão em `tickets/KAM-529.md`.
+um caso para uma pessoa (política `1.1.0`, `soVendasPorMarcar`). E outra, do mesmo dia: os sinais de até um
+recurso aceite deixam de contar para a escada (`porJulgar`). O desenho, as razões e os limites estão em `tickets/KAM-529.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
@@ -6903,6 +6904,16 @@ um caso para uma pessoa (política `1.1.0`, `soVendasPorMarcar`). O desenho, as 
 | Tipo de artigo | os `id` de `libs/py-core/src/kamba_core/idx/usos_dados.py` | a categoria do KAM-209 (§3.68), que é mais larga | *proposta*, por rever por falantes. Por exemplo `frigorifico`: os nomes que lhe dão e para que serve. É da KAMBÁ, igual para todas as lojas, e não se grava em lado nenhum: lê-se do nome do artigo no momento da pesquisa |
 | Achou-se pelo tipo | `descrito` | — | *proposta*. No resultado do `search_catalog`, com `so_parecidos`: mostra-se, e nunca entra sozinho no carrinho |
 | Aviso ao cliente | `PELA_DESCRICAO` | — | *proposta*, o texto incluído. Valor de `state.avisos` (§3.31). Sai antes dos artigos, se nenhum filtro se largou |
+
+### 3.165 A aprovação do mapa de tratamentos (KAM-513)
+
+*Emenda 1.285, **proposta**.* Sem DDL. Quem aprova é decisão do fundador; aqui só se diz como fica escrito.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A aprovação | `docs/seguranca/mapa_aprovacao.yaml`, com `aprovacoes` | — | *proposta*. Escrito à mão depois das assinaturas. Nasce com a lista vazia |
+| Quem aprova | `papel` ∈ {`responsavel_de_seguranca`, `arquitecto_de_plataforma`, `responsavel_de_produto`, `advogado_externo`} | — | *proposta*. Os quatro da tabela do KAM-105. Cada linha leva a `versao` que esse papel assinou e a `data`, nunca o nome da pessoa. Só há aprovação com os quatro na mesma versão |
+| O que a activação lê | `MAPA_DE_TRATAMENTOS`, com `aprovada` e `viva` | — | *proposta*. Gerado, e vai na imagem. As duas versões têm de ser iguais; senão falta `mapa_desactualizado` (§3.147) |
 
 ## 4. Itens que continuam por decidir
 
@@ -7208,4 +7219,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.282 | Dezembro 2026 | **Emenda (*proposta*), KAM-526: o dono fala com o Assistente numa página do painel.** §3.154 nova: a flag `KAMBA_ASSISTENTE_NO_PAINEL`, a página, o turno do botão e a prova de que o painel o mostrou. Corrige-se no §3.81 que «um turno do painel nunca leva `botao`». Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.283 | Dezembro 2026 | **Emenda (*proposta*), KAM-527: os alertas graves por SMS.** §3.155 nova: o processo `alertas-sms`, só em `staging`, três métricas e três alertas. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.284 | Dezembro 2026 | **Emenda (*proposta*), KAM-529: uma pessoa decide a limitação de uma loja.** §3.156 nova: as vendas por marcar, sozinhas, deixam de limitar (política `1.1.0`, decisão do fundador de 2026-12-27), com a varredura `vendas_por_marcar`; as funções `platform.loja_limitacao`, `platform.loja_recorrer_da_limitacao` e `platform.revisao_limitacao_decidir`, a vista `platform.v_limitacoes_por_decidir`, o evento `tenant.limitation_changed`, a rota `/painel/limitacao/recurso` e o *gauge* `review_limitacoes_paradas`. §3.133: a `breakglass_ler` ganha `limitacoes`. Os tipos do Piloto passam a cinquenta e seis. DDL na revisão `0163`, sem colunas novas. A 1.282 e a 1.283 estão reservadas a outros tickets. | Equipa KAMBÁ (redigido por agente) |
-| 1.286 | Dezembro 2026 | **Emenda (*proposta*), KAM-415: a pesquisa por aquilo que o artigo faz.** §3.158 nova: a flag `KAMBA_PESQUISA_POR_DESCRICAO`, desligada por omissão, o tipo de artigo, o `descrito` do `search_catalog` e o aviso `PELA_DESCRICAO`. Sem DDL. A 1.285 está reservada ao KAM-528. | Equipa KAMBÁ (redigido por agente) |
+| 1.285 | Dezembro 2026 | **Emenda (*proposta*), KAM-513: a versão do mapa de tratamentos que foi aprovada.** §3.165 nova: `mapa_aprovacao.yaml` e os quatro papéis. A §3.147 ganha `mapa_desactualizado`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.286 | Dezembro 2026 | **Emenda (*proposta*), KAM-415: a pesquisa por aquilo que o artigo faz.** §3.158 nova: a flag `KAMBA_PESQUISA_POR_DESCRICAO`, desligada por omissão, o tipo de artigo, o `descrito` do `search_catalog` e o aviso `PELA_DESCRICAO`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
