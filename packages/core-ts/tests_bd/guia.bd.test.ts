@@ -557,7 +557,6 @@ describe("o guia na base (KAM-239)", () => {
   it("KAM-254: a reconciliação não reabre um caso decidido, não se deixa tapar pelo teste, apaga o verde velho e não toca nos mortos", async () => {
     const lote = novoPool("batch");
     const app = novoPool("app");
-    const lerDaLoja = tokenDoWabaPeloCofre({ bd: lote as unknown as ConjuntoSql, cofre: cofreDosTokens });
     const { processo } = await arrancar({
       lote: lote as unknown as ConjuntoSql,
       app: app as unknown as ConjuntoSql,
@@ -698,6 +697,7 @@ describe("o número ligado é o do dono (KAM-541)", () => {
     lote = novoPool("batch");
     const app = novoPool("app");
     repositorio = guiaNaBase({ pool: app as unknown as PoolDaInscricao });
+    const lerDaLoja = tokenDoWabaPeloCofre({ bd: lote as unknown as ConjuntoSql, cofre: cofreDosTokens });
     const { processo } = await arrancar({
       lote: lote as unknown as ConjuntoSql,
       app: app as unknown as ConjuntoSql,
