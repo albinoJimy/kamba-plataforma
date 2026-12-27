@@ -142,7 +142,7 @@ A avaliação está em [`../spikes/KAM-041-medusa.md`](../spikes/KAM-041-medusa.
 | Risco | Evidência | Controlo |
 |---|---|---|
 | Fuga entre tenants no registo | O mesmo Postgres serve todas as lojas | Filtro por `tenant_id` do `repo-base` do COM e RLS `FORCE` (§3.3), com a suite de isolamento |
-| Tenant escolhido por quem chama | A API interna do COM serve vários tenants | `x-kamba-tenant` obrigatório em todas as rotas `/internal/*` (`lint_arch api-interna` e os ensaios da API) |
+| Tenant escolhido por quem chama | A API interna do COM serve vários tenants | `x-kamba-tenant` obrigatório em todas as rotas `/internal/*`: provam-no os ensaios da API, e o `lint_arch api-interna` só confere que o ficheiro das rotas o nomeia (dívida 182) |
 
 ### 3.6 Chatwoot
 

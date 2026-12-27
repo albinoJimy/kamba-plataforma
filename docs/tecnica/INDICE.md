@@ -171,7 +171,7 @@ e referenciados por código ao longo de todos os documentos.
 |-----|---------|--------|---------------|
 | ADR-001 | Cloud API oficial + coexistência; gateway não-oficial banido de produção | Ratificado* | 01 |
 | ADR-002 | Core conversacional em LangGraph próprio; Dify/n8n vedados a multi-tenant | Ratificado | 02 |
-| ADR-003 | Medusa v2+Mercur como registo de comércio; índice de pesquisa custom | Ratificado (Mercur: spike) | 03, 05 |
+| ADR-003 | Registo de comércio próprio em Postgres, atrás da porta `CommerceRegistry` (opção C da D3, 2026-12-22, KAM-381; antes, Medusa v2+Mercur); índice de pesquisa custom | Ratificado | 03, 05 |
 | ADR-004 | Pagamentos via facilitador (ProxyPay); liquidação sempre directa à PME | Ratificado* | 04 |
 | ADR-005 | APIs de LLM até ao break-even; LiteLLM desde o dia 1 | Ratificado | 02 |
 | ADR-006 | Postgres único (registo+vectores) até aos gargalos mapeados | Ratificado | 06 |

@@ -674,7 +674,7 @@ test("o Registo sem estado projectado não dá divergência de estado", () => {
 test("`aplicar` abre uma linha por divergência, e não corrige nada", async () => {
   // **O achado 2 da revisão adversarial**: `grep aplicar` nos ensaios devolvia
   // zero, pelo que o ramo morto do `corrigir` não era visível de lado nenhum.
-  // O que `aplicar` faz hoje é abrir a divergência — e nenhuma das cinco regras
+  // O que `aplicar` faz hoje é abrir a divergência — e nenhuma das quatro regras
   // tem correcção local, com o credor de cada uma escrito no módulo.
   const base = fotografiaConsistente();
   const foto: Fotografia = { ...base, espelho: [], reservas: [] };

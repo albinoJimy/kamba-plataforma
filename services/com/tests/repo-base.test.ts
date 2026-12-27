@@ -324,7 +324,7 @@ test("o repo-base recusa nascer sem tenant canonico", () => {
 // ----------------------------------------------------- o tenant existe
 
 test("um tenant que existe passa, e a consulta e so essa", async () => {
-  // Uma loja verdadeira nunca teve `medusa_tenant_id`, e era recusada em todas
+  // Uma loja verdadeira nunca teve `medusa_merchant_id`, e era recusada em todas
   // as operacoes (KAM-417). A consulta pergunta se o tenant existe, e mais nada.
   const { cliente, vistas } = clienteDeEnsaio([[{ "?column?": 1 }]]);
   await exigirTenant(cliente, TENANT_A);

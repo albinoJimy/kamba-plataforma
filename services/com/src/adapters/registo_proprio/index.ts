@@ -574,10 +574,10 @@ export interface Registo {
    * «esta nota e a revisão» — e a revisão adversarial respondeu o que era
    * preciso responder: um ticket futuro escreve
    * `r.emitir.query("SELECT * FROM product WHERE sku = $1", [sku])`, sem filtro
-   * de tenant, sem o contador `com_repo_filtro_em_falta_total` a disparar e,
-   * só com a RLS atrás. Era reabrir com outro nome o
-   * caminho que a revisão adversarial do KAM-042 fechou — «uma barreira que é
-   * uma frase não é uma barreira», e esta era uma frase.
+   * de tenant, sem o contador `com_repo_filtro_em_falta_total` a disparar e
+   * só com a RLS atrás. Era reabrir com outro nome o caminho
+   * que a revisão adversarial do KAM-042 fechou — «uma barreira que é uma frase
+   * não é uma barreira», e esta era uma frase.
    *
    * Agora o `comRegisto` passa um `ClienteSql` **embrulhado** que recusa
    * qualquer SQL que não seja uma das duas constantes (`chamadasDeFuncao`), e a
@@ -1069,7 +1069,7 @@ export function adaptadorRegisto(
     ): Promise<Resultado<Page<OrderView>>> {
       // **Os três casos do ISO-10 recusam-se aqui, antes da transacção**, e é
       // uma correcção que um caso vermelho apanhou: com a validação só dentro
-      // do módulo, um filtro vazio pagava uma ida à base (o `idsDoRegisto` do
+      // do módulo, um filtro vazio pagava uma ida à base (o `exigirTenant` do
       // `comRegisto`) para devolver um erro que não depende dela. O `filtroLido`
       // é puro e precisa só do anel e do tenant, que existem antes de haver
       // ligação.
