@@ -1088,7 +1088,7 @@ async function principal(): Promise<void> {
 
   // O `application_name` e o `produtor` do `contact.merged` que esta ligacao
   // emite (KAM-282): sem ele o publicador bloqueia o evento.
-  const bd = new Client({ connectionString: urlDaBase, application_name: "worker-canal:entrada", ...LIMITES_DA_ENTRADA });
+  const bd = new Client({ connectionString: urlDaBase, ...LIMITES_DA_ENTRADA, application_name: "worker-canal:entrada" });
   // As tres ligacoes vivem o processo inteiro e nao religam: se uma cair, sai-se
   // com o desfecho proprio, e nao pela `excepcao_nao_tratada` (KAM-322).
   sairQuandoCair(bd, "ligacao_da_base_caiu", log);
