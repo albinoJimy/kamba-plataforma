@@ -3825,6 +3825,7 @@ INVENTARIO["v_casos_por_ver"] = {
     "especie": ("text", SIM, None, "nao"),
     "causa": ("text", SIM, None, "nao — um codigo, ou contagens e datas"),
     "desde": ("timestamp with time zone", SIM, None, "nao"),
+    "versao": ("text", SIM, None, "nao — o resumo do que o caso diz, para se responder ao que se viu"),
     "parado": ("boolean", SIM, None, "nao"),
 }
 

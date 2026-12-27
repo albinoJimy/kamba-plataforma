@@ -21,7 +21,11 @@ onboarding_aviso        dois avisos novos: `loja_suspensa` e `loja_reposta`
 escondido. Os casos `saga:` da criacao de uma loja sao do KAM-530 e do KAM-537, e ficam de fora.
 
 **Suspender e levantar aplica-os o lote** (`reaplicarEfeitos`, KAM-198). Soltar o numero e so da base, e faz-se aqui, na mesma
-transaccao: ninguem mais escreve o guia de um dono preso.
+transaccao: ninguem mais escreve o guia de um dono preso. **Desliga tambem o canal do numero errado**: com ele vivo, o caso
+avancava sem o numero certo, ou ficava com dois canais e nao avancava.
+
+**So se responde ao que se viu.** Uma mudanca de conta junta-se ao caso que ja esta aberto, e quem respondesse a lista de ha
+minutos aceitava a que nao viu: a `versao` muda com ela, e a funcao recusa.
 
 ## O `downgrade`
 
@@ -40,22 +44,28 @@ depends_on = None
 fase = "expand"
 
 VISTA = "platform.v_casos_por_ver"
-RESPONDER = "platform.revisao_caso_responder(uuid, text, text, text)"
+RESPONDER = "platform.revisao_caso_responder(uuid, text, text, text, text)"
 LER = "platform.breakglass_ler(text, text)"
 AVISOS = "platform.onboarding_aviso"
 
 #: O que as outras listas mostram, cada uma com a condicao dela: `documentos` (0172), `nomes` (0151), `limitacoes` (0163)
-#: e `por-nascer` (0171). O que uma delas deixa de mostrar, como um caso `escalado`, cai aqui.
+#: e `por-nascer` (0171). O que uma delas deixa de mostrar, como um caso `escalado`, cai aqui. Os nomes e as vendas por marcar
+#: perguntam a vista delas: um nome que ja mudou, ou uma loja que ja esta limitada, saem de la com o caso aberto.
 NOUTRA_LISTA = """(
               (r.onboarding_id IS NOT NULL AND r.tipo IN ('kyc', 'categoria', 'duplicado')
                  AND r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'recurso_aberto'))
               OR (r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise') AND (
-                    (r.tipo = 'catalogo' AND starts_with(r.motivo_codigo, 'nome:'))
+                    (r.tipo = 'catalogo' AND EXISTS (SELECT 1 FROM platform.v_nomes_por_rever n WHERE n.caso_id = r.id))
                  OR (r.tipo = 'saga' AND starts_with(r.motivo_codigo, 'saga:'))
-                 OR (r.tipo = 'trust' AND starts_with(r.motivo_codigo, 'sancao_limitacao:entregas.'))
+                 OR (r.tipo = 'trust' AND EXISTS (SELECT 1 FROM platform.v_limitacoes_por_decidir l WHERE l.caso_id = r.id))
                  OR (r.tipo = 'recurso' AND EXISTS (
                       SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND s.passo = 'limitacao'
                         AND r.motivo_codigo = 'sancao:' || s.id::text)))))"""
+
+#: Uma suspensao de uma pessoa que ninguem levantou.
+EM_VIGOR = """(s.passo = 'suspensao' AND s.recurso_de IS NULL AND NOT EXISTS (
+                            SELECT 1 FROM platform.ts_sanction d WHERE d.tenant_id = s.tenant_id AND d.recurso_de = s.id
+                               AND d.recurso_estado = 'provido'))"""
 
 LISTA = "'limitacoes', "
 LISTA_NOVA = "'limitacoes', 'casos', "
@@ -64,9 +74,9 @@ RAMO_NOVO = """
             WHEN 'casos' THEN
               SELECT jsonb_agg(jsonb_build_object(
                        'id', r.caso_id, 'especie', r.especie, 'segundos', extract(epoch FROM now() - r.desde)::bigint,
-                       'tipo', r.tipo, 'causa', r.causa))
+                       'tipo', r.tipo, 'causa', r.causa, 'versao', r.versao))
                 INTO v_linhas FROM platform.v_casos_por_ver r
-               WHERE r.caso_estado <> 'em_triagem_automatica' AND r.especie <> 'por_aplicar';"""
+               WHERE r.caso_estado <> 'em_triagem_automatica' AND (r.especie <> 'por_aplicar' OR r.parado);"""
 
 #: Os que nao levam motivo publico. Por extenso, porque o gate 3b nao le um CHECK sem os valores.
 SEM_MOTIVO = "'aprovado', 'recurso_decidido', 'falta_aceitar', 'ligar_numero', 'cancelado', 'abandonado'"
@@ -91,16 +101,18 @@ def upgrade() -> None:
 
 def _vista() -> None:
     # `numero_preso` e `loja_suspensa` ja tiveram resposta e continuam a vista: sao o unico sitio de onde se desfazem.
+    # `por_aplicar` conta desde a resposta: o lote reescreve o `efeito_pendente_at` a cada tentativa que falha.
     op.execute(
         f"""
         CREATE VIEW {VISTA} WITH (security_invoker = true) AS
-        SELECT x.tenant_id, x.caso_id, x.tipo, x.caso_estado, x.especie, x.causa, x.desde,
-               CASE WHEN x.especie = 'por_aplicar' THEN x.efeito_pendente_at < now() - interval '1 hour'
-                    WHEN x.especie IN ('numero_preso', 'loja_suspensa') THEN false
+        SELECT x.tenant_id, x.caso_id, x.tipo, x.caso_estado, x.especie, x.causa, x.desde, x.versao,
+               CASE WHEN x.especie IN ('por_aplicar', 'continua_parada') THEN x.desde < now() - interval '1 hour'
+                    WHEN x.especie IN ('numero_preso', 'loja_suspensa', 'adormecido') THEN false
                     WHEN x.caso_estado = 'em_triagem_automatica' THEN x.desde < now() - interval '1 hour'
                     ELSE x.sla_alerta_at < now() END AS parado
           FROM (
-            SELECT r.tenant_id, r.id AS caso_id, r.tipo, r.estado AS caso_estado, r.efeito_pendente_at, r.sla_alerta_at,
+            SELECT r.tenant_id, r.id AS caso_id, r.tipo, r.estado AS caso_estado, r.sla_alerta_at,
+                   md5(coalesce(r.motivo_interno, '') || chr(31) || r.evidencias::text) AS versao,
                    CASE WHEN r.estado IN ('decidido', 'decidido_final') THEN
                           coalesce((SELECT max(l.em) FROM platform.review_decision_log l WHERE l.case_id = r.id), r.criado_at)
                         ELSE r.criado_at END AS desde,
@@ -108,7 +120,10 @@ def _vista() -> None:
                      WHEN r.estado IN ('decidido', 'decidido_final') AND r.tipo = 'trust' AND r.efeito_pendente_at IS NOT NULL
                        THEN 'por_aplicar'
                      WHEN r.estado IN ('decidido', 'decidido_final') THEN
-                       CASE r.tipo WHEN 'trust' THEN 'loja_suspensa' ELSE 'numero_preso' END
+                       CASE WHEN r.tipo <> 'trust' THEN 'numero_preso'
+                            WHEN EXISTS (SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND {EM_VIGOR}
+                                                                               AND s.case_id = r.id) THEN 'loja_suspensa'
+                            ELSE 'continua_parada' END
                      WHEN r.estado NOT IN ('em_triagem_automatica', 'aberto', 'em_analise') THEN 'outro'
                      WHEN r.tipo = 'es_falhado' AND (r.motivo_codigo = 'es_falhado' OR starts_with(r.motivo_codigo, 'es_falhado:'))
                        THEN 'numero_divergente'
@@ -116,6 +131,8 @@ def _vista() -> None:
                      WHEN r.tipo = 'trust' AND starts_with(r.motivo_codigo, 'sancao_suspensao:conta.') THEN 'conta_por_confirmar'
                      WHEN r.tipo = 'trust' AND starts_with(r.motivo_codigo, 'sancao_suspensao:conta_confirmada.')
                        THEN 'conta_confirmada'
+                     WHEN (r.tipo = 'catalogo' AND starts_with(r.motivo_codigo, 'nome:'))
+                       OR (r.tipo = 'trust' AND starts_with(r.motivo_codigo, 'sancao_limitacao:entregas.')) THEN 'adormecido'
                      ELSE 'outro' END AS especie,
                    CASE WHEN starts_with(r.motivo_codigo, 'smoke:') THEN split_part(split_part(r.motivo_codigo, ':', 2), '.', 1)
                         WHEN starts_with(r.motivo_codigo, 'sancao_suspensao:conta') THEN r.motivo_interno
@@ -125,11 +142,17 @@ def _vista() -> None:
                 OR (r.tipo = 'trust' AND starts_with(r.motivo_codigo, 'sancao_suspensao:')
                     AND r.estado IN ('decidido', 'decidido_final')
                     AND (r.efeito_pendente_at IS NOT NULL OR EXISTS (
-                         SELECT 1 FROM platform.ts_sanction s
-                          WHERE s.tenant_id = r.tenant_id AND s.case_id = r.id AND s.recurso_de IS NULL
-                            AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction d
-                                             WHERE d.tenant_id = s.tenant_id AND d.recurso_de = s.id
-                                               AND d.recurso_estado = 'provido'))))
+                         SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND s.case_id = r.id AND {EM_VIGOR})
+                      -- Levantada, e a loja parada na mesma: ja estava restrita quando a suspenderam, e nada a devolve sozinha.
+                      OR (r.estado = 'decidido_final'
+                          AND EXISTS (SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND s.case_id = r.id)
+                          AND EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = r.tenant_id AND t.estado = 'suspenso')
+                          AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = r.tenant_id AND {EM_VIGOR})
+                          AND r.id = (SELECT s.case_id FROM platform.ts_sanction s
+                                       WHERE s.tenant_id = r.tenant_id AND s.passo = 'suspensao' AND s.recurso_de IS NULL
+                                       ORDER BY s.em DESC, s.id DESC LIMIT 1)
+                          AND (SELECT l.motivo = 'decisao_ts' AND l.de <> 'ativo' FROM platform.tenant_state_log l
+                                WHERE l.tenant_id = r.tenant_id AND l.para = 'suspenso' ORDER BY l.em DESC LIMIT 1))))
                 -- So o caso desta prisao: um mais antigo, ja decidido, e de outra tentativa.
                 OR (r.tipo = 'es_falhado' AND r.estado = 'decidido'
                     AND (r.motivo_codigo = 'es_falhado' OR starts_with(r.motivo_codigo, 'es_falhado:'))
@@ -158,7 +181,7 @@ def _responder() -> None:
     # A forma da `revisao_limitacao_decidir` (`0163`).
     op.execute(
         f"""
-        CREATE FUNCTION platform.revisao_caso_responder(p_caso uuid, p_resposta text, p_motivo text, p_operador text)
+        CREATE FUNCTION platform.revisao_caso_responder(p_caso uuid, p_resposta text, p_motivo text, p_operador text, p_versao text)
         RETURNS text
         LANGUAGE plpgsql SECURITY DEFINER
         SET search_path = pg_catalog, platform AS $func$
@@ -167,6 +190,8 @@ def _responder() -> None:
           v_revisor   uuid := md5('pessoa:' || lower(btrim(p_operador)))::uuid;
           v_caso      platform.review_case;
           v_especie   text;
+          v_versao    text;
+          v_numero    text;
           v_instancia text := 'primeira';
         BEGIN
           IF p_resposta IS NULL OR p_resposta NOT IN ('soltar', 'manter', 'visto', 'nao_suspender', 'suspender', 'levantar') THEN
@@ -177,7 +202,7 @@ def _responder() -> None:
             RAISE EXCEPTION 'o motivo leva 5 a 120 letras' USING ERRCODE = 'check_violation';
           END IF;
           SELECT * INTO v_caso FROM platform.review_case r WHERE r.id = p_caso FOR UPDATE;
-          SELECT v.especie INTO v_especie FROM {VISTA} v WHERE v.caso_id = v_caso.id AND v.caso_estado <> 'em_triagem_automatica';
+          SELECT v.especie, v.versao INTO v_especie, v_versao FROM {VISTA} v WHERE v.caso_id = v_caso.id AND v.caso_estado <> 'em_triagem_automatica';
           IF v_especie IS NULL OR v_especie = 'por_aplicar' THEN
             RETURN CASE WHEN v_caso.estado IN ('decidido', 'decidido_final') THEN 'caso_ja_respondido' ELSE 'caso_desconhecido' END;
           ELSIF (v_especie, p_resposta) NOT IN (
@@ -186,11 +211,27 @@ def _responder() -> None:
                   ('conta_por_confirmar', 'suspender'), ('conta_por_confirmar', 'nao_suspender'),
                   ('conta_confirmada', 'suspender'), ('conta_confirmada', 'nao_suspender')) THEN
             RETURN 'caso_de_outra_especie';
+          ELSIF p_versao IS DISTINCT FROM v_versao THEN
+            RETURN 'caso_mudou';
+          ELSIF p_resposta = 'soltar' AND NOT EXISTS (
+                  SELECT 1 FROM platform.onboarding_case c WHERE c.id = v_caso.onboarding_id AND c.fase IN ('aguarda_es', 'activo')) THEN
+            -- Fora destas duas fases a pagina nao deixa ligar um numero: soltava-se um dono que ficava na mesma.
+            RETURN 'numero_fora_do_passo';
           ELSIF p_resposta = 'levantar' AND EXISTS (
                   SELECT 1 FROM platform.review_decision_log l WHERE l.case_id = v_caso.id AND l.revisor_id = v_revisor) THEN
             RETURN 'caso_da_mesma_pessoa';
           END IF;
           IF p_resposta = 'soltar' THEN
+            SELECT g.phone_number_id INTO v_numero FROM platform.onboarding_guia g
+             WHERE g.onboarding_id = v_caso.onboarding_id AND g.tenant_id = v_caso.tenant_id
+               AND g.estado = 'falhado' AND g.motivo = 'numero_divergente' FOR UPDATE;
+            UPDATE platform.tenant_channels SET estado = 'desligado'
+             WHERE tenant_id = v_caso.tenant_id AND phone_number_id = v_numero AND estado IN ('pendente', 'ativo', 'restrito');
+            -- `falhado` reabre com um codigo novo, e este motivo e o que deixa a mesma conta da Meta trazer outro numero. Os
+            -- recursos ficam na linha: a ligacao seguinte revoga por ela o token desta.
+            UPDATE platform.channel_onboarding
+               SET fase = 'falhado', motivo = 'numero_divergente', actualizado_at = clock_timestamp()
+             WHERE tenant_id = v_caso.tenant_id AND phone_number_id = v_numero AND fase NOT IN ('falhado', 'abandonado');
             -- O numero errado esquece-se: com ele no guia, o aviso seguinte da Meta voltava a prender o dono.
             UPDATE platform.onboarding_guia
                SET motivo = 'ligacao_recusada', phone_number_id = NULL, waba_id = NULL, tentativa_id = NULL,

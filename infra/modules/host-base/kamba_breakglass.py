@@ -192,7 +192,7 @@ ACCOES_DE_PAGAMENTOS = {
     "manter-numero": "manter-numero <id>          uma pessoa; o dono continua preso, e pode soltar-se depois",
     "visto": "visto <id>                  uma pessoa; fecha um teste falhado, nao muda a loja",
     "suspender-loja": "suspender-loja <id>         uma pessoa; os clientes deixam de poder comprar",
-    "nao-suspender": "nao-suspender <id>          uma pessoa; a mudanca de conta fica aceite",
+    "nao-suspender": "nao-suspender <id>          uma pessoa; a mudanca da conta ou do NIF fica aceite",
     "levantar-suspensao": "levantar-suspensao <id>     outra pessoa, e nao quem suspendeu",
     **ACCOES_DE_NOMES,
 }
@@ -1259,7 +1259,7 @@ SQL_LER_DOCUMENTOS = "SELECT platform.revisao_documentos_ler();\n"
 TIPOS_DE_DOCUMENTO = ("nif", "alvara", "bi", "banco")
 #: Onde se abre um documento. A chave vai no fragmento, que o browser nao manda ao servidor nem deixa num registo.
 PAGINA_DO_DOCUMENTO = "/entrar/documento#"
-_RESPONDER = "platform.revisao_caso_responder(:'alvo'::uuid, '{}', :'motivo', :'pessoa')"
+_RESPONDER = "platform.revisao_caso_responder(:'alvo'::uuid, '{}', :'motivo', :'pessoa', :'prova')"
 _CASO = "platform.revisao_documentos_decidir(:'alvo'::uuid, '{}', :'motivo', nullif(:'prova', ''), :'pessoa')"
 #: O contexto e a decisao na mesma transaccao, e so se confirma se a decisao correu.
 _NA_LOJA = "BEGIN;\nSELECT set_config('app.tenant_id', :'loja', true) AS contexto \\gset\nSELECT {};\nCOMMIT;\n"
@@ -1363,8 +1363,14 @@ DESFECHOS = {
     "anomalia_desconhecida": "nao ha nenhuma anomalia por ver com este id. `anomalias` mostra as que ha.",
     # revisao_caso_responder
     "numero_solto":
-        "solto: o dono ja pode ligar o numero outra vez. Se o registo dele ainda esta a meio, recebe um SMS; se a "
-        "loja ja abriu, diga-lho.",
+        "solto: o numero errado ficou desligado, e o dono pode ligar o certo na pagina. Se o registo dele ainda esta a "
+        "meio, recebe um SMS, se estiverem ligados; se a loja ja abriu, diga-lho.",
+    "numero_fora_do_passo":
+        "nada mudou: a loja ja passou o passo de ligar o numero, e a pagina nao a deixa voltar atras. Abra um ticket "
+        "com este id. `manter-numero` tira-o da espera ate la.",
+    "caso_mudou":
+        "nada mudou: este caso ja nao e o que viu, ha uma mudanca mais recente. Veja outra vez `casos` antes de responder.",
+    "caso_por_ver": "nada mudou: veja primeiro `casos`, nesta sessao. So se responde ao que se viu.",
     "numero_mantido_preso":
         "o numero continua preso, e o dono nao o consegue ligar. Continua em `casos`, para se soltar quando se "
         "resolver. O dono nao e avisado: diga-lho.",
@@ -1372,10 +1378,11 @@ DESFECHOS = {
     "loja_a_suspender":
         "suspensa: dentro de minutos os clientes deixam de poder comprar. O dono sabe-o por SMS, sem a razao, se os "
         "SMS estiverem ligados; senao, diga-lho. Levanta-a outra pessoa, com `levantar-suspensao`.",
-    "conta_aceite": "a loja fica como esta. Outra mudanca de conta abre outro caso.",
+    "conta_aceite": "a loja fica como esta. Outra mudanca da conta ou do NIF abre outro caso.",
     "suspensao_a_levantar":
-        "levantada: dentro de minutos a loja volta a vender, e o dono sabe-o por SMS, se estiverem ligados. Se a loja "
-        "tiver outra suspensao, da mensalidade ou da Meta, continua parada: veja com `lojas`.",
+        "levantada: dentro de minutos a loja volta a vender, e o dono sabe-o por SMS, se estiverem ligados. Se mais "
+        "alguma coisa a parar (mensalidade por pagar, restricao da Meta, outra suspensao), continua parada: confirme "
+        "com `lojas`.",
     "caso_ja_respondido": "este caso ja teve resposta, e nada mudou.",
     "caso_de_outra_especie": "este caso nao se responde com esse comando, e nada mudou. `casos` diz qual e.",
     "caso_da_mesma_pessoa": "foste tu que suspendeste esta loja: quem a levanta e outra pessoa.",
@@ -1445,11 +1452,17 @@ CASOS = {
                           "`soltar-numero` ou `manter-numero`"),
     "numero_preso": ("RESPONDIDO: o numero trocado continua preso", "`soltar-numero`, quando se resolver"),
     "teste_falhado": ("o teste da loja falhou tres vezes", "`visto`, depois de falar com o dono"),
-    "conta_por_confirmar": ("a conta que recebe o dinheiro mudou, e a nova ainda nao foi confirmada",
+    "conta_por_confirmar": ("a conta que recebe o dinheiro, ou o NIF dela, mudou, e o dono nao o confirmou no WhatsApp",
                             "`suspender-loja` ou `nao-suspender`"),
-    "conta_confirmada": ("a conta que recebe o dinheiro mudou, e a nova foi confirmada",
+    "conta_confirmada": ("a conta que recebe o dinheiro, ou o NIF dela, mudou, e o dono confirmou-o no WhatsApp",
                          "`suspender-loja` ou `nao-suspender`"),
     "loja_suspensa": ("RESPONDIDO: a loja esta suspensa por uma pessoa", "`levantar-suspensao`, e e outra pessoa"),
+    "por_aplicar": ("RESPONDIDO ha mais de uma hora, e a resposta ainda nao chegou a loja",
+                    "nenhum comando: quem trata do servidor ve o registo do onboarding-lote"),
+    "continua_parada": ("RESPONDIDO: a suspensao foi levantada, e a loja continua parada, porque ja estava restrita antes",
+                        "nenhum comando: abra um ticket com este id"),
+    "adormecido": ("um caso de um nome que ja mudou, ou de uma loja que ja esta limitada: nao ha nada a responder",
+                   "nenhum comando: volta a lista dele se for preciso"),
     "outro": ("um caso que esta consola ainda nao sabe tratar", "nenhum comando: abra um ticket com este id"),
 }
 #: Porque falhou o teste da loja.
@@ -1588,9 +1601,10 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
     if o_que == "casos":
         def caso(l: dict) -> str:
             que, comando = CASOS.get(l["especie"], CASOS["outro"])
-            causa = _limpo(l["causa"] or "-")[:200]
+            causa = _limpo(l["causa"] or "-")[:600]
             porque = {"teste_falhado": CAUSAS_DO_TESTE.get(causa, causa), "outro": f"{l['tipo']}, {causa}",
-                      "conta_por_confirmar": causa, "conta_confirmada": causa, "loja_suspensa": causa}.get(l["especie"])
+                      "conta_por_confirmar": causa, "conta_confirmada": causa, "loja_suspensa": causa,
+                      "por_aplicar": causa, "continua_parada": causa}.get(l["especie"])
             return (f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})\n    {que}"
                     f"{': ' + porque if porque else ''}\n    {comando}")
         return [caso(l) for l in linhas]
@@ -1610,6 +1624,9 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
 def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -> Correr:
     """O `Correr` da consola de pagamentos. **A pessoa e a da sessao**, e de mais lado nenhum."""
 
+    #: A versao de cada caso que esta sessao mostrou: e a ela que se responde, e nao a que a base tem agora (KAM-540).
+    vistos: dict[str, str] = {}
+
     def ler(o_que: str, alvo: str = "") -> list[dict]:
         if o_que == "documentos":
             return json.loads(perguntar(SQL_LER_DOCUMENTOS, {}))
@@ -1622,8 +1639,11 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
     def correr(pedido: PedidoDeAccao, _segundos: float) -> int:
         try:
             if pedido.accao not in SQL_DECIDIR:
-                for texto in _mostrar(pedido.accao, ler(pedido.accao, *pedido.dados)):
+                linhas = ler(pedido.accao, *pedido.dados)
+                for texto in _mostrar(pedido.accao, linhas):
                     dizer(texto)
+                if pedido.accao == "casos":
+                    vistos.update({str(l["id"]): l["versao"] for l in linhas})
                 return 0
             loja, alvo, motivo, prova = pedido.dados
             numero, endereco = "-", ""
@@ -1645,6 +1665,11 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                                      else "registo_desconhecido"}[ONDE_ESTA[pedido.accao]]])
                     return 1
                 loja, numero = achadas[0]["loja"], achadas[0].get("numero", "-")
+                if ONDE_ESTA[pedido.accao] == "casos":
+                    if alvo not in vistos:
+                        dizer(DESFECHOS["caso_por_ver"])
+                        return 1
+                    prova = vistos[alvo]
             desfecho = perguntar(SQL_DECIDIR[pedido.accao], {
                 "loja": loja, "alvo": alvo, "motivo": motivo, "prova": prova, "pessoa": sessao_aberta.pessoa,
             }).strip()
