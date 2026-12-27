@@ -16108,6 +16108,8 @@ entradas:
       - "pagamento"
       - "pagamento_confirmar"
       - "indicadores"
+      - "assistente"
+      - "conversa_botao"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -24214,7 +24216,6 @@ entradas:
     nomes_nota:
       - "wamid"
       - "turn_id"
-      - "botao"
       - "PREFIXO_DO_WAMID_DO_PAINEL"
       - "contexto.py"
     variantes_literais: []
@@ -34557,6 +34558,97 @@ entradas:
       - "agg_tenant_dia.pedidos_devolvidos"
     nomes_nota:
       - "pedidos_pagos"
+    variantes_literais: []
+  - seccao: "3.154"
+    conceito: "Interruptor da página"
+    canonico: "KAMBA_ASSISTENTE_NO_PAINEL"
+    literais:
+      - "KAMBA_ASSISTENTE_NO_PAINEL"
+    nomes:
+      - "KAMBA_ASSISTENTE_NO_PAINEL"
+    nomes_nota:
+      - "ligada"
+      - "agr"
+      - "onboarding"
+      - "web"
+      - "agr_painel_token"
+    variantes_literais: []
+  - seccao: "3.154"
+    conceito: "A página e o botão"
+    canonico: "GET /painel/assistente, POST /painel/conversa/botao"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "resposta"
+      - "botao"
+    variantes_literais: []
+  - seccao: "3.154"
+    conceito: "O turno do botão"
+    canonico: "wamid = painel.{reply_id}.{envio}, type = interactive, persona = dono, com botao e sem message_id nem asset_id"
+    literais:
+      - "wamid"
+      - "painel.{reply_id}.{envio}"
+      - "type"
+      - "interactive"
+      - "persona"
+      - "dono"
+      - "botao"
+      - "message_id"
+      - "asset_id"
+    nomes:
+      - "wamid"
+      - "painel"
+      - "reply_id"
+      - "envio"
+      - "type"
+      - "interactive"
+      - "persona"
+      - "dono"
+      - "botao"
+      - "message_id"
+      - "asset_id"
+    nomes_nota:
+      - "reply_id"
+    variantes_literais:
+      - "botao"
+  - seccao: "3.154"
+    conceito: "A prova do botão"
+    canonico: "ler_botao_do_painel_sincrono, SQL_LER_BOTAO_DO_PAINEL, porta ler_botao_do_painel do ExecutorDeTurnos, turno_do_botao_do_painel"
+    literais:
+      - "ler_botao_do_painel_sincrono"
+      - "SQL_LER_BOTAO_DO_PAINEL"
+      - "ler_botao_do_painel"
+      - "ExecutorDeTurnos"
+      - "turno_do_botao_do_painel"
+    nomes:
+      - "ler_botao_do_painel_sincrono"
+      - "SQL_LER_BOTAO_DO_PAINEL"
+      - "ler_botao_do_painel"
+      - "ExecutorDeTurnos"
+      - "turno_do_botao_do_painel"
+    nomes_nota:
+      - "painel"
+      - "owner_actions"
+    variantes_literais: []
+  - seccao: "3.154"
+    conceito: "Botão recusado pelo AGR"
+    canonico: "botao_do_painel_nao_encontrado"
+    literais:
+      - "botao_do_painel_nao_encontrado"
+    nomes:
+      - "botao_do_painel_nao_encontrado"
+    nomes_nota:
+      - "invocacao_invalida"
+      - "FotoDoPainelNaoEncontradaError"
+    variantes_literais: []
+  - seccao: "3.154"
+    conceito: "Abrir a conversa"
+    canonico: "SQL_ULTIMAS_ENTRADAS"
+    literais:
+      - "SQL_ULTIMAS_ENTRADAS"
+    nomes:
+      - "SQL_ULTIMAS_ENTRADAS"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.155"
     conceito: "Processo que manda os alertas graves"

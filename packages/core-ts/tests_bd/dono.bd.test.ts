@@ -493,6 +493,62 @@ describe("KAM-223 — a conversa do dono pelo painel, contra a base", () => {
     assert.deepEqual(await c.ler(a.tenant, deA.enviado ? deA.messageId : ""), lidas);
   });
 
+  it("KAM-526: quem abre le as ultimas entradas, pela ordem, e nao as primeiras", async () => {
+    const t = await comCanal("ultimas", NUMERO_ANTIGO);
+    const c = conversa();
+    await c.enviar(t.tenant, "abre");
+    const [linha] = await conversasDe(admin, t.tenant);
+    await admin.query(
+      "INSERT INTO platform.agent_messages (tenant_id, contact_id, conversation_id, canal, texto, criado_at) " +
+        "SELECT $1, $2, $3, 'painel', 'm' || n, now() - make_interval(hours => 100 - n) FROM generate_series(1, 60) n",
+      [t.tenant, t.dono, linha?.id],
+    );
+    const lidas = (await c.ler(t.tenant, null)) as { texto: string }[];
+    assert.equal(lidas.length, 50);
+    assert.equal(lidas[0]?.texto, "m12");
+    assert.equal(lidas.at(-1)?.texto, "abre");
+  });
+
+  it("KAM-526: so se carrega um botao que uma resposta entregue no painel mostrou nesta conversa", async () => {
+    const a = await comCanal("botao-a", NUMERO_ANTIGO);
+    const b = await comCanal("botao-b", NUMERO_DE_B);
+    const invocacoes: Record<string, unknown>[] = [];
+    const c = conversa(invocacoes);
+    await c.enviar(a.tenant, "ola de A");
+    await c.enviar(b.tenant, "ola de B");
+    invocacoes.length = 0;
+    const [conversaDeA] = await conversasDe(admin, a.tenant);
+    const resposta = async (canal: string, entregue: boolean): Promise<string> => {
+      const { rows } = await admin.query(
+        "INSERT INTO platform.agent_replies (tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, entregue_at) " +
+          "VALUES ($1, $2, $3, $4, $5, 'Publicar?', $6, CASE WHEN $7 THEN now() END) RETURNING reply_id::text AS id",
+        [a.tenant, `b.${canal}.${entregue}:0`, a.dono, conversaDeA?.id, canal, JSON.stringify([{ id: "outro", titulo: "Mudar" }, { id: "confirm:x", titulo: "Publicar" }]), entregue],
+      );
+      return rows[0].id;
+    };
+    const boa = await resposta("painel", true);
+    const recusado = { carregado: false, motivo: "nao_encontrado" };
+    assert.deepEqual(await c.carregar(b.tenant, boa, "confirm:x"), recusado, "a sessao de B com a resposta de A");
+    assert.deepEqual(await c.carregar(a.tenant, boa, "confirm:y"), recusado, "um botao que a resposta nao tem");
+    assert.deepEqual(await c.carregar(a.tenant, boa, "Publicar"), recusado, "o titulo nao e o botao");
+    assert.deepEqual(await c.carregar(a.tenant, await resposta("whatsapp", true), "confirm:x"), recusado);
+    assert.deepEqual(await c.carregar(a.tenant, await resposta("painel", false), "confirm:x"), recusado);
+    // Uma resposta de outra conversa da mesma loja, a de um cliente.
+    const { rows: [cliente] } = await admin.query(
+      "INSERT INTO platform.contacts (tenant_id, papel) VALUES ($1, 'cliente') RETURNING contact_id::text AS id", [a.tenant]);
+    const { rows: [doCliente] } = await admin.query(
+      "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id) SELECT tenant_id, $2, channel_id " +
+        "FROM platform.conversations WHERE id = $1 RETURNING id::text AS id", [conversaDeA?.id, cliente.id]);
+    const { rows: [alheia] } = await admin.query(
+      "INSERT INTO platform.agent_replies (tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, entregue_at) " +
+        "VALUES ($1, 'b.cliente:0', $2, $3, 'painel', 'Publicar?', $4, now()) RETURNING reply_id::text AS id",
+      [a.tenant, cliente.id, doCliente.id, JSON.stringify([{ id: "confirm:x", titulo: "Publicar" }])]);
+    assert.deepEqual(await c.carregar(a.tenant, alheia.id, "confirm:x"), recusado, "a de outra conversa da loja");
+    assert.deepEqual(invocacoes, []);
+    assert.deepEqual(await c.carregar(a.tenant, boa, "confirm:x"), { carregado: true, desfecho: "executado" });
+    assert.equal(invocacoes[0]?.["botao"], "confirm:x");
+  });
+
   it("sem dono, ou sem canal, nao ha conversa nem mensagem", async () => {
     const semDono = await criarTenant(admin, "sem-dono");
     await criarCanal(admin, semDono);

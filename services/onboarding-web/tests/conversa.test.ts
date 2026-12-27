@@ -94,6 +94,7 @@ function montar(): Montagem {
       }
       return { estado: m.estadoDoAgr, desfecho: m.estadoDoAgr === 200 ? "executado" : "desconhecido" };
     },
+    mostrou: async () => false,
     ler: async ({ tenantId, conversationId, depois }) => {
       assert.equal(conversationId, contexto(tenantId).conversationId);
       const todas = m.entradas.get(tenantId) ?? [];

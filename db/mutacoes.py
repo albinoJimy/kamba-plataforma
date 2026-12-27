@@ -754,6 +754,7 @@ AGR = "tests_agr"
 AG_SQL = "services/agr/src/kamba_agr/consultas.py"
 AG_TURNO = "services/agr/src/kamba_agr/turno.py"
 AG_TRANCAS = "services/agr/src/kamba_agr/trancas.py"
+AG_MENSAGENS = "services/agr/src/kamba_agr/mensagens.py"
 AG_CONTEXTO = "services/agr/src/kamba_agr/contexto.py"
 #: KAM-026. O checkpointer e a varredura de retencao.
 AG_CHECKPOINTER = "services/agr/src/kamba_agr/checkpointer.py"
@@ -10804,6 +10805,39 @@ export const MOVER_MORADAS =""",
      '::numeric % 97 = 1',
      '::numeric % 97 >= 0',
      "tests_pagamentos"),
+    # ------------------------------ KAM-526 (o botao do Assistente no painel)
+    ("botao do painel: o que saiu no WhatsApp tambem serve", AG_MENSAGENS,
+     "     AND r.canal = 'painel'\n     AND r.entregue_at IS NOT NULL\n     AND r.botoes",
+     "     AND r.entregue_at IS NOT NULL\n     AND r.botoes",
+     AGR),
+    ("botao do painel: serve antes de o dono o ver", AG_MENSAGENS,
+     "     AND r.entregue_at IS NOT NULL\n     AND r.botoes",
+     "     AND r.botoes",
+     AGR),
+    ("botao do painel: qualquer botao de uma resposta verdadeira", AG_MENSAGENS,
+     "     AND r.botoes @> %s::jsonb\n",
+     "     AND (r.botoes @> %s::jsonb OR true)\n",
+     AGR),
+    ("botao do painel: um cliente passa por dono", AG_MENSAGENS,
+     "        WHERE c.tenant_id = r.tenant_id\n          AND c.contact_id = r.contact_id\n          AND c.papel = 'dono'\n",
+     "        WHERE c.tenant_id = r.tenant_id\n          AND c.contact_id = r.contact_id\n",
+     AGR),
+    ("botao do painel: a credencial do painel basta", AG_TURNO,
+     "                    if not await self._ler_botao_do_painel(invocacao):\n",
+     "                    if not await self._ler_botao_do_painel(invocacao) and False:\n",
+     "agr_unit"),
+    ("botao do painel: aceite com a flag desligada", "services/agr/src/kamba_agr/api_interna.py",
+     "            assistente_no_painel_ligado()\n            and message_id is None",
+     "            message_id is None",
+     "agr_unit"),
+    ("botao do painel: o onboarding-web aceita o de outra conversa", "packages/core-ts/src/dono/conversa_sql.ts",
+     "   WHERE r.tenant_id = $1 AND r.conversation_id = $2 AND r.reply_id = $3\n",
+     "   WHERE r.tenant_id = $1 AND $2::uuid IS NOT NULL AND r.reply_id = $3\n",
+     "tests_chr"),
+    ("conversa do painel: abre no principio", "packages/core-ts/src/dono/conversa_sql.ts",
+     "AS entradas ORDER BY em DESC, id DESC LIMIT $3",
+     "AS entradas ORDER BY em, id LIMIT $3",
+     "tests_chr"),
     # ------------------------------ KAM-504 (a conta que o dono confirmou)
     ("504: qualquer escrita na conta passa por confirmada", REV_CONTA_CONFIRMADA,
      "                             WHERE r.tenant_id = v_tenant AND r.aplicado_at = now()\n"
@@ -14000,6 +14034,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_variantes_na_conversa",
     # KAM-413: idem, para as mutacoes `sugestoes:` do AGR.
     "test_sugestoes",
+    # KAM-526: idem, para as mutacoes `botao do painel:` do AGR.
+    "test_botao_do_painel",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:

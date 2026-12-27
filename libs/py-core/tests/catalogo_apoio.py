@@ -255,6 +255,9 @@ class ScreeningFake:
         self.tectos.append(tecto_s)
         self.pedidos.append((tenant_id, sujeito_ref, categoria_declarada or "", tuple(textos)))
         _esperar(self.relogio, self.demora_s, tecto_s)
+        if not textos:
+            # KAM-526: a rota do COM recusa um pedido sem textos, e este duplo aceitava-o.
+            raise RuntimeError("pedido sem textos")
         if self.falhar:
             raise RuntimeError("motor em baixo")
         if self.decisao_forcada is not None:

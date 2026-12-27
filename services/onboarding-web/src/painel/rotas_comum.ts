@@ -142,6 +142,8 @@ export interface OpcoesDoPainel {
   readonly conversa?: OpcoesDaConversa | undefined;
   /** A foto do dono (KAM-243). Sem ela, o `POST /painel/foto` responde 503. */
   readonly foto?: OpcoesDaFoto | undefined;
+  /** KAM-526: a página do Assistente e os botões dele. Sem ela, ou sem a `conversa`, as duas rotas dão 404. */
+  readonly assistente?: boolean | undefined;
   /**
    * O início do teste ponta a ponta (KAM-202, critério 2): abre a tentativa pela
    * ligação da aplicação. **Opcional**: sem ele, o `POST /painel/teste` responde

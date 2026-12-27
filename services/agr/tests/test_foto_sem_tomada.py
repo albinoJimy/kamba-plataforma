@@ -267,11 +267,12 @@ class TestALigacaoCorrente(unittest.TestCase):
 
 
 class TestAdversarialOsDoisNoTecto(unittest.TestCase):
-    """A visao e o screening a demorar o tecto deles, ao mesmo tempo, pela ToolLayer.
+    """A visao demorada e o screening no tecto dele, ao mesmo tempo, pela ToolLayer.
 
     A escala desce dez vezes: a tool tem 2,5 s e as reservas do pipeline um
-    decimo das de producao. A visao e o screening «demoram» o tecto de producao
-    deles (18 s e 20 s), cortados no que recebem.
+    decimo das de producao. A visao responde a tempo e o screening «demora» o tecto
+    de producao dele (20 s), cortado no que recebe. Com a visao cortada nada se leu, e
+    pergunta-se ao dono sem classificar (KAM-526, `test_catalogo_prazo.py`).
     """
 
     def setUp(self) -> None:
@@ -286,7 +287,7 @@ class TestAdversarialOsDoisNoTecto(unittest.TestCase):
         for remendo in remendos:
             remendo.start()
             self.addCleanup(remendo.stop)
-        self.m.visao.extrair = _lenta(self.m.visao.extrair, 18.0, ErroDaVisao)  # type: ignore[method-assign]
+        self.m.visao.extrair = _lenta(self.m.visao.extrair, 0.7, ErroDaVisao)  # type: ignore[method-assign]
         self.screen_rapido = self.m.screening.screen
         self.m.screening.screen = _lenta(self.screen_rapido, 20.0, RuntimeError)  # type: ignore[method-assign]
 

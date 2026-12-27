@@ -42,7 +42,7 @@ import { corpoDaReentrada, json, type ContextoDoPainel } from "./rotas_comum.ts"
  * `kamba_app` e a credencial do AGR. Sem ela, as duas rotas respondem 503.
  */
 export interface OpcoesDaConversa {
-  readonly conversa: Pick<ConversaDoDono, "enviar" | "ler">;
+  readonly conversa: Pick<ConversaDoDono, "enviar" | "ler" | "carregar">;
 }
 
 /**
@@ -137,7 +137,7 @@ export function rotasDaConversa(app: Hono, { opcoes, log, metricas, falhou, sess
       return json({ erro: "corpo" }, 400, sessao.renovar);
     }
     // So o `texto` se le. Um `botao`, um `tenant_id` ou um `thread_id` no corpo
-    // nao chegam a lado nenhum: o que imita um botao e texto.
+    // nao chegam a lado nenhum: o que imita um botao e texto (o botao e do `./assistente.ts`).
     const enviado = await v.conversa.enviar(sessao.s.tenantId, corpo["texto"]);
     if (!enviado.enviado) {
       if (enviado.motivo === "texto") {

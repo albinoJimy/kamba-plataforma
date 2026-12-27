@@ -5071,6 +5071,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `COM_PAINEL_DO_DIA` | Bandeira do KAM-410, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_INDICADORES` | Interruptor do KAM-412, o mesmo do `com`, do `agr` e do *job* `indicadores`: liga-se nos quatro | — |
 | `onboarding-web` | `KAMBA_CONFIRMAR_NO_PAINEL` | Interruptor do KAM-410, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
+| `onboarding-web` | `KAMBA_ASSISTENTE_NO_PAINEL` | Interruptor do KAM-526, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_AVISOS_AO_DONO` | Interruptor do KAM-434, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: a página que regista a segunda pessoa | — |
 | `onboarding-web` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |

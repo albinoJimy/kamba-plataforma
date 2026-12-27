@@ -15,6 +15,8 @@ import { CABECALHO_INTERNO, CAMINHO_DO_TURNO } from "../src/agr/contrato.ts";
 import type { AgentInvocation } from "../src/chr/contrato.ts";
 import {
   ConversaDoDono,
+  assistenteNoPainelLigado,
+  invocacaoDoBotao,
   invocacaoDoPainel,
   invocadorPorHttp,
   MAXIMO_DA_MENSAGEM,
@@ -55,6 +57,7 @@ function portas(sobre: Partial<PortasDaConversa> = {}) {
       return { estado: 200, desfecho: "executado" };
     },
     ler: async () => [],
+    mostrou: async () => true,
     ...sobre,
   };
   return { p, ordem, gravadas, invocacoes };
@@ -185,5 +188,62 @@ describe("KAM-223 — o invocador por HTTP", () => {
       estado: 0,
       desfecho: "desconhecido",
     });
+  });
+});
+
+describe("KAM-526 — um botao que o dono carrega no painel", () => {
+  const RESPOSTA = "77777777-7777-4777-8777-777777777777";
+  const BOTAO = "confirm:88888888-8888-4888-8888-888888888888";
+
+  it("a invocacao leva o botao e a resposta que o mostrou, e obedece ao esquema publicado", () => {
+    const inv = invocacaoDoBotao(TENANT, CONTEXTO, RESPOSTA, BOTAO) as unknown as Record<string, unknown>;
+    assert.equal(inv["type"], "interactive");
+    assert.equal(inv["botao"], BOTAO);
+    assert.equal(inv["persona"], "dono");
+    assert.match(String(inv["wamid"]), new RegExp(`^painel\\.${RESPOSTA}\\.[0-9a-f]{32}$`));
+    assert.ok(!("message_id" in inv) && !("asset_id" in inv));
+    for (const campo of Object.keys(inv)) assert.ok(esquema.properties[campo] !== undefined, campo);
+    for (const campo of esquema.required as string[]) assert.ok(campo in inv, campo);
+    assert.match(String(inv["wamid"]), new RegExp(esquema.properties.wamid.pattern));
+    assert.match(BOTAO, new RegExp(esquema.properties.botao.pattern));
+  });
+
+  it("dois toques sao dois envios: quem garante uma execucao e a accao, e a segunda resposta tem de sair", async () => {
+    const m = portas();
+    const c = new ConversaDoDono(m.p);
+    for (const _ of [1, 2]) assert.deepEqual(await c.carregar(TENANT, RESPOSTA, BOTAO), { carregado: true, desfecho: "executado" });
+    assert.notEqual(m.invocacoes[0]?.wamid, m.invocacoes[1]?.wamid);
+    assert.deepEqual(m.gravadas, []);
+  });
+
+  it("um botao que a conversa nao mostrou nao chega ao AGR", async () => {
+    const pedidos: unknown[] = [];
+    const m = portas({ mostrou: async (p) => (pedidos.push(p), false) });
+    assert.deepEqual(await new ConversaDoDono(m.p).carregar(TENANT, RESPOSTA, BOTAO), { carregado: false, motivo: "nao_encontrado" });
+    assert.deepEqual(pedidos, [{ tenantId: TENANT, conversationId: CONTEXTO.conversationId, replyId: RESPOSTA, botao: BOTAO }]);
+    assert.deepEqual(m.invocacoes, []);
+  });
+
+  it("uma resposta ou um botao fora da forma nem le o contexto", async () => {
+    const m = portas();
+    for (const [r, b] of [["x", BOTAO], [null, BOTAO], [RESPOSTA, ""], [RESPOSTA, "com espaco"], [RESPOSTA, "x".repeat(257)], [RESPOSTA, 1]]) {
+      assert.deepEqual(await new ConversaDoDono(m.p).carregar(TENANT, r, b), { carregado: false, motivo: "campo" });
+    }
+    assert.deepEqual(m.ordem, []);
+  });
+
+  it("sem dono, sem canal ou com o AGR em baixo, diz qual", async () => {
+    for (const motivo of ["sem_dono", "sem_canal"] as const) {
+      const m = portas({ contexto: async () => motivo });
+      assert.deepEqual(await new ConversaDoDono(m.p).carregar(TENANT, RESPOSTA, BOTAO), { carregado: false, motivo });
+    }
+    const m = portas({ invocar: async () => ({ estado: 0, desfecho: "desconhecido" }) });
+    assert.deepEqual(await new ConversaDoDono(m.p).carregar(TENANT, RESPOSTA, BOTAO), { carregado: false, motivo: "agr" });
+  });
+
+  it("so «ligada» liga a pagina", () => {
+    for (const [valor, esperado] of [["ligada", true], [" ligada ", true], ["1", false], ["", false], [undefined, false]] as const) {
+      assert.equal(assistenteNoPainelLigado({ KAMBA_ASSISTENTE_NO_PAINEL: valor }), esperado, String(valor));
+    }
   });
 });

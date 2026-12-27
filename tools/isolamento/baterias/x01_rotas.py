@@ -1279,6 +1279,9 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
+    # KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1397,6 +1400,9 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao": (409,),
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao": (404,),
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente": (404,),
+    # KAM-526: a pagina e a da loja da sessao, e o botao que a loja de B recebeu da **so** 404.
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente": (200,),
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao": (404,),
 }
 
 #: Ataques por rota do painel.

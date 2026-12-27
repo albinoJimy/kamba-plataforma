@@ -509,6 +509,11 @@ class TestFlags(unittest.TestCase):
             ([(web, "ONBOARDING_IDENTITY_DB_URL", None)], f"COM_SEGUNDA_PESSOA: ligada, e `{web}` pode ficar sem `ONBOARDING_IDENTITY_DB_URL`"),
             ([(web, url, " ")], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `{url}`"),
         )
+        assistente = "KAMBA_ASSISTENTE_NO_PAINEL"  # KAM-526
+        casos += tuple(
+            ([(servico, assistente, valor)], f"{assistente}: ligada, e `{servico}` nao liga a `{assistente}`")
+            for servico in (agr, web) for valor in (None, "1")
+        ) + (([(web, url, None)], f"{assistente}: ligada, e `{web}` pode ficar sem `{url}`"),)
         self.assertEqual(self.flags(), [])
         self.assertEqual(self.flags((web, url, "${ONBOARDING_AGR_URL:-http://agr:8000}")), [])
         for mudancas, achado in casos:

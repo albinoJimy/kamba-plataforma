@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **527 tickets atómicos (KAM-001 a KAM-528)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **528 tickets atómicos (KAM-001 a KAM-528)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -59,10 +59,12 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328, KAM-342, KAM-344, KAM-366, KAM-367, KAM-370, KAM-371, KAM-421, KAM-422, KAM-423, KAM-424, KAM-428 – KAM-429, KAM-446, KAM-448 – KAM-449, KAM-455, KAM-456, KAM-457, KAM-459, KAM-463, KAM-464, KAM-465, KAM-467 – KAM-470, KAM-485, KAM-486, KAM-489, KAM-490, KAM-493, KAM-496, KAM-498, KAM-512, KAM-518, KAM-521, KAM-522, KAM-527, KAM-528 | 84 | 0–1 |
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332, KAM-339, KAM-410 – KAM-412, KAM-425, KAM-430, KAM-437, KAM-442, KAM-444, KAM-503, KAM-511, KAM-513 – KAM-514, KAM-517, KAM-520 | 57 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110, KAM-414 | 12 | 0–1 |
-| EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-528** | **527** | — |
+| EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303, KAM-526 | 39 | 1 |
+| **TOTAL** | **KAM-001 – KAM-528** | **528** | — |
 | EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328, KAM-342, KAM-344, KAM-366, KAM-367, KAM-370, KAM-371, KAM-421, KAM-422, KAM-423, KAM-424, KAM-428 – KAM-429, KAM-446, KAM-448 – KAM-449, KAM-455, KAM-456, KAM-457, KAM-459, KAM-463, KAM-464, KAM-465, KAM-467 – KAM-470, KAM-485, KAM-486, KAM-489, KAM-490, KAM-493, KAM-496, KAM-498, KAM-512, KAM-518, KAM-521, KAM-522, KAM-528, KAM-527 | 84 | 0–1 |
-| **TOTAL** | **KAM-001 – KAM-528** | **527** | — |
+| **TOTAL** | **KAM-001 – KAM-528** | **528** | — |
+| EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303, KAM-526 | 39 | 1 |
+| **TOTAL** | **KAM-001 – KAM-528** | **528** | — |
 
 ### 3.2 Fases
 
@@ -662,6 +664,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-255 | STO: o endpoint https público para os URLs assinados que o navegador abre, ou a imagem pela origem do painel | feature | M | P1 | 1 | KAM-246, KAM-011 |
 | KAM-256 | Social AI: a entrega concorrente que já foi feita devolve a legenda ao dono, em vez de um `KeyError` no turno | fix | S | P1 | 1 | KAM-122 |
 | KAM-303 | Catálogo do dono: mudar o nome de um artigo pelo chat depois de o rascunho estar gravado | feature | M | P2 | 1 | KAM-119, KAM-301 |
+| KAM-526 | O dono fala com o Assistente e envia fotografias de produtos numa página do painel | feature | M | P2 | 1 | KAM-223, KAM-243, KAM-507 |
 
 ---
 
