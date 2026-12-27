@@ -19,7 +19,7 @@ CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 NAO_DESVIAM = {
     "avisos_ao_dono": "poe o seu proprio ficticio no lugar do dono",
     "avisos_por_sms": "poe o seu proprio ficticio no lugar do dono",
-    "segunda_pessoa": "o aviso do registo tem de chegar ao WhatsApp: desvia so a compra",
+    "segunda_pessoa": "com `--com-o-telefone` o dono e o verdadeiro; sem ele, desvia o registo e a compra",
     "numerario": "com `--telefone` o dono e o verdadeiro; sem ele, desvia",
     "canais": "nao compra: nem abre conversa",
     "conversa": "nao compra",
