@@ -5,11 +5,14 @@
 #
 # ## A lista esta vazia, e nao e um ficheiro por acabar
 #
+# **Desde o KAM-527** o canal existe em `staging` e a lista continua vazia: o Alertmanager chama o `alertas-sms`
+# na rede `ops`, e e esse que sai (`alertas-sms.yaml`). O que se segue descreve `prod`.
+#
 # O `prometheus.yaml` ao lado deixou escrita, para este ticket, a nota de que «o
 # Alertmanager vai precisar de sair — enviar um alerta e uma saida —, e esse
 # destino entra aqui com aquele ticket, com o FQDN do canal escolhido».
 #
-# **O canal nao esta escolhido**, e por isso o destino nao entra:
+# **O canal nao esta ligado**, e por isso o destino nao entra:
 #
 #   * o `docs/tecnica/09` §16 fixa a rotacao de *on-call* e o escalamento
 #     (primario → secundario aos 15 min → arquitecto) e **nao nomeia

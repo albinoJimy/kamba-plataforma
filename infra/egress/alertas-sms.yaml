@@ -1,0 +1,11 @@
+# Lista de saidas de `alertas-sms` — KAM-067 criterio 9; servico do KAM-527, so de `staging`.
+version: 1
+servico: alertas-sms
+por_omissao: negar
+destinos:
+  - fqdn: smsapi.sudomakes.com
+    porta: 443
+    protocolo: https
+    razao: "Os alertas graves por SMS, pela Kassala (SudoMakes), ao numero do fundador"
+    ticket: KAM-527
+    so_em: staging

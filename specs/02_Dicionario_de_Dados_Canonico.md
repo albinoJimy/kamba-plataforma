@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.281 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.283 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6850,6 +6850,19 @@ razões estão em `tickets/KAM-504.md`.
 | Devolvido das encomendas pagas da janela | `agg_tenant_dia.devolvido_minor` | — | *proposta*. O total das `reembolsada`; nas outras, os artigos em falta com `devolvida_at` e as correcções cujo caso acabou em `reembolsado` ou `credito`, até ao total de cada uma. O que está por devolver e o que se recebeu a mais não entram |
 | Encomendas devolvidas por inteiro | `agg_tenant_dia.pedidos_devolvidos` | — | *proposta*. Das pagas da janela. Continuam na `pedidos_pagos` |
 
+### 3.155 Os alertas graves por SMS (KAM-527)
+
+*Emenda 1.283, **proposta**.* Sem DDL.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Processo que manda os alertas graves | `alertas-sms` | — | *proposta*. Da imagem do `onboarding-web`, só em `staging` e com uma réplica. Recebe o *webhook* do Alertmanager em `POST /alerta`, na 3017. Não usa a base nem a fila |
+| O que se fez de cada chamada | `alertas_sms_total` | — | *proposta*. Uma etiqueta: `enviado`, `incerto`, `falhado`, `repetido` ou `tecto` |
+| Se há com que mandar, e se um tecto está a calar | `alertas_sms_pronto`, `alertas_sms_no_tecto` | — | *proposta*. 0 ou 1 |
+| Os alertas deste caminho | `alertas_sms_a_falhar`, `alertas_sms_tecto_atingido`, `alertas_sms_parado` | — | *proposta*. P2: um P1 ia pelo caminho que falhou |
+
+**Calibrações, *propostas*.** Lembrar ao fim de 12 h; 30 min entre dois SMS de um alvo que pisca, porque a conta de cada um é a do `job` ou do `tipo` dele; 4 SMS por alerta e 12 ao todo, em 24 h corridas.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7151,3 +7164,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.279 | Dezembro 2026 | **Emenda (*proposta*), KAM-504: a conta bancária que o dono confirmou.** §3.152 nova: o sinal `mudanca_de_conta_confirmada`, a função `platform.ts_signal_confirmada`, a chave `primeira_conta` do detalhe e o caso que junta as mudanças de uma loja. §3.68: os tipos de sinal passam a onze. DDL na revisão `0156`. | Equipa KAMBÁ (redigido por agente) |
 | 1.280 | Dezembro 2026 | **Emenda (*proposta*), KAM-411: a gestão das vendas pela loja.** §3.150 nova: a tabela `platform.order_corrections`, a coluna `orders_mirror.prolongada_ate`, a flag `COM_PAINEL_DE_GESTAO`, desligada por omissão, as dez rotas internas e as três páginas do painel, as causas `loja_liberta` e `correccao_aceite`, o motivo de reembolso `correccao_da_loja` e os dois botões da mudança. Contratos `order.exception` `v5` e `order.refund_requested` `v3`. §3.2: quatro acções auditadas. As rotas internas do COM passam a sessenta e cinco, e o grafo do Vendedor a 1.29.1. DDL na revisão `0159`. | Equipa KAMBÁ (redigido por agente) |
 | 1.281 | Dezembro 2026 | **Emenda (*proposta*), KAM-520: o que a loja devolveu sai do valor médio das vendas.** §3.153 nova: `devolvido_minor` e `pedidos_devolvidos` na `dat.agg_tenant_dia`. A `gmv_pago_minor` continua bruta. DDL na revisão `0160`. | Equipa KAMBÁ (redigido por agente) |
+| 1.283 | Dezembro 2026 | **Emenda (*proposta*), KAM-527: os alertas graves por SMS.** §3.155 nova: o processo `alertas-sms`, só em `staging`, três métricas e três alertas. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
