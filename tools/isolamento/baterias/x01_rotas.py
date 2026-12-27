@@ -146,6 +146,13 @@ ROTA_DO_PAGAMENTO_NO_PAINEL = (
 #: A sonda do AGR. Sem identificadores.
 SONDA_DO_AGR = ("rota:agr:kamba_agr/app:create_app:GET:/healthz",)
 
+#: KAM-531: o conversor dos documentos de uma loja nova. Recebe octetos e devolve pixeis ou texto; nao sabe de quem sao.
+ROTAS_DO_CONVERSOR = (
+    "rota:agr:kamba_agr/conversor/__main__:criar_app:GET:/healthz",
+    "rota:agr:kamba_agr/conversor/__main__:criar_app:POST:/paginas",
+    "rota:agr:kamba_agr/conversor/__main__:criar_app:POST:/tsv",
+)
+
 #: As metricas do AGR (KAM-080). Sem identificadores a entrada; o que importa
 #: e a **saida**, que e tudo o que o processo contou.
 METRICAS_DO_AGR = ("rota:agr:kamba_agr/app:create_app:GET:/metrics",)
@@ -334,6 +341,12 @@ def _conduzir_metricas_do_agr(ctx) -> list[str]:  # noqa: ANN001
     return atacar_metricas(ctx)
 
 
+def _conduzir_conversor(ctx) -> list[str]:  # noqa: ANN001
+    from ._agr import atacar_conversor  # noqa: PLC0415
+
+    return atacar_conversor(ctx)
+
+
 # --------------------------------------------------------------- TypeScript
 
 
@@ -459,6 +472,16 @@ registar_caso(
     camada="rotas",
     enumeravel=ROTA_DO_SCREENING_DO_AGR,
     fn=_conduzir_screening_do_agr,
+    precisa="agr",
+    origens=("corpo", "cabecalhos", "logs"),
+)
+
+registar_caso(
+    id="X-01/agr/conversor",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DO_CONVERSOR,
+    fn=_conduzir_conversor,
     precisa="agr",
     origens=("corpo", "cabecalhos", "logs"),
 )
@@ -2146,6 +2169,12 @@ ROTAS_INTERNAS_DO_ENCERRAMENTO = (
     "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
     # KAM-402: o ficheiro que um cliente mandou. Tambem le o tenant do corpo, e corre sob a RLS dele.
     "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/comprovativo/ler",
+    # KAM-531: os documentos de uma loja nova. O registo vem no cabecalho, e quem o tirou da sessao foi o publico.
+    "rota:onboarding-web:lote/documentos/rotas:rotasDosDocumentos:POST:/interno/documentos/estado",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/enviar",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recorrer",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recusado",
+    "rota:onboarding-web:lote/documentos/rotas:nif:POST:/interno/documentos/abrir",
 )
 
 
@@ -2189,6 +2218,68 @@ registar_caso(
         com_idor=True,
         aceitaveis=RECUSA_DA_ROTA_INTERNA_DO_GUIA,
         afirmacoes=_afirmacoes_do_encerramento_interno,
+    ),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+# ------------------------- os documentos de uma loja nova, no publico (KAM-531)
+#
+# As sete rotas do `services/onboarding-web/src/documentos/rotas.ts`. Tres
+# familias, e o que se afirma de cada uma:
+#
+#     do dono        o registo sai da sessao. Sem ela, com a referencia de outro
+#                    fim, com uma assinada por outra chave e com a de B cortada:
+#                    403, e o lote nao chega a ser chamado (`portas=0`). Com a
+#                    sessao de A e o registo de B na consulta, num cabecalho e no
+#                    corpo, o lote so recebe o de A (`registo=da-sessao`)
+#     da KAMBA       a pagina e a mesma para toda a gente (200) e nao diz nada de
+#                    B; a chave que nao existe e a que ja serviu respondem 404
+#     do lote        o aviso por SMS so com a credencial dele: 401, e nao sai SMS
+ROTAS_DOS_DOCUMENTOS = (
+    "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/documentos",
+    "rota:onboarding-web:documentos/rotas:registoDa:GET:/api/documentos",
+    "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/documentos/:tipo",
+    "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/recurso-do-registo",
+    "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/documento",
+    "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/documento-aberto",
+    "rota:onboarding-web:documentos/rotas:chave:POST:/interno/aviso-do-registo",
+)
+
+ACEITAVEIS_DOS_DOCUMENTOS: dict[str, tuple[int, ...]] = {
+    **{item: (403,) for item in ROTAS_DOS_DOCUMENTOS[:4]},
+    ROTAS_DOS_DOCUMENTOS[4]: (200,),
+    ROTAS_DOS_DOCUMENTOS[5]: (404,),
+    ROTAS_DOS_DOCUMENTOS[6]: (401,),
+}
+
+
+def _afirmacoes_dos_documentos(item: str, entradas: list[dict]) -> list[str]:
+    """As medicoes que vem na `nota`, e que o oraculo nao ve."""
+    achados: list[str] = []
+    for chave, esperado, porque in (
+        ("canario-de-b", "presente", "Sem o canario de B do lado do lote, o zero do oraculo nao prova nada."),
+        ("portas", "0", "Um pedido sem direito chegou ao lote ou ao fornecedor de SMS."),
+        ("sonda", "viva", "O pedido legitimo nao foi atendido: as recusas podiam ser de uma rota morta."),
+        ("registo", "da-sessao", "O lote recebeu um registo que nao e o da sessao: o dono de A mexia no de B."),
+    ):
+        achados.extend(_exigir_marca(item, entradas, chave, esperado, porque))
+    if len(entradas) != 4:
+        achados.append(f"{item}: {len(entradas)} ataques e nao quatro.")
+    return achados
+
+
+registar_caso(
+    id="X-01/ts/documentos",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DOS_DOCUMENTOS,
+    fn=_caso_ts(
+        "documentos",
+        ROTAS_DOS_DOCUMENTOS,
+        com_idor=True,
+        aceitaveis_por_item=ACEITAVEIS_DOS_DOCUMENTOS,
+        afirmacoes=_afirmacoes_dos_documentos,
     ),
     precisa="node",
     origens=("corpo", "cabecalhos", "erro"),

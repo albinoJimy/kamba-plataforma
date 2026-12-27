@@ -14,6 +14,7 @@ import re
 import shutil
 import socketserver
 import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,6 +44,16 @@ def papel(linhas: list[str], semente: int, formato: str = "JPEG", paginas: int =
     return saida.getvalue()
 
 
+def digital(linhas: list[str], semente: int) -> bytes:
+    """Um PDF com texto, como o que o banco manda: o mesmo modelo para toda a gente, e so as letras mudam."""
+    texto = b"".join(b"(%s) Tj 0 -60 Td " % x.encode("ascii") for x in linhas)
+    corpo = b"BT /F 30 Tf 60 780 Td " + texto + b"ET"
+    return (b"%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+            b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>endobj\n"
+            b"4 0 obj<</Length %d>>stream\n%s\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
+            b"6 0 obj<</Title(%d)>>endobj\ntrailer<</Root 1 0 R/Info 6 0 R/Size 7>>\n%%%%EOF\n" % (len(corpo), corpo, semente))
+
+
 class Antivirus(socketserver.ThreadingTCPServer):
     """`zINSTREAM`, como o `clamd`: um ficheiro por ligacao, em pedacos com o tamanho a cabeca."""
 
@@ -59,7 +70,13 @@ class _LigacaoDoAntivirus(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         if not self.server.ligado:
             return
-        assert self.rfile.read(10) == b"zINSTREAM\0"
+        pedido = b""
+        while not pedido.endswith(b"\0"):
+            pedido += self.rfile.read(1)
+        if pedido == b"zVERSION\0":
+            self.wfile.write(time.strftime("ClamAV 1.4.7/28210/%a %b %d %H:%M:%S %Y", time.gmtime(time.time() - 3600)).encode() + b"\0")
+            return
+        assert pedido == b"zINSTREAM\0"
         visto = b""
         while n := int.from_bytes(self.rfile.read(4), "big"):
             visto += self.rfile.read(n)

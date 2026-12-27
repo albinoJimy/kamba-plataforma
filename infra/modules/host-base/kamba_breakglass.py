@@ -1314,7 +1314,9 @@ DESFECHOS = {
         "Serve uma vez, e so nos proximos cinco minutos. Nao o guarde nem o mande a ninguem.",
     "documento_desconhecido": "nenhum caso a espera tem este documento. `documentos` mostra os que ha.",
     # revisao_documentos_decidir
-    "registo_aprovado": "aprovado: dentro de minutos o registo segue, e o dono sabe-o por SMS e na pagina do registo.",
+    "registo_aprovado":
+        "aprovado: dentro de minutos o dono sabe-o por SMS e na pagina do registo. A loja so segue com os contratos "
+        "aceites.",
     "registo_recusado":
         "recusado: dentro de minutos o dono sabe-o por SMS e na pagina do registo, so com o motivo publico.",
     "registo_documento_pedido": "pedido: dentro de minutos o dono recebe o pedido por SMS, e manda-o na pagina do registo.",

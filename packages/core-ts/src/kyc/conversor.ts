@@ -53,7 +53,7 @@ export function paginasDe(corpo: Uint8Array, maximo: number): Rasterizado {
   } catch {
     return errado();
   }
-  const { paginas, software } = (cabeca ?? {}) as { paginas?: unknown; software?: unknown };
+  const { paginas, software, digital } = (cabeca ?? {}) as { paginas?: unknown; software?: unknown; digital?: unknown };
   if (!Array.isArray(paginas) || paginas.length === 0 || paginas.length > maximo || !Array.isArray(software)) return errado();
   const lidas: Pagina[] = [];
   let onde = 4 + tamanho;
@@ -66,7 +66,7 @@ export function paginasDe(corpo: Uint8Array, maximo: number): Rasterizado {
     onde = fim;
   }
   if (onde !== corpo.length) return errado();
-  return { paginas: lidas, software: software.filter((s): s is string => typeof s === "string").slice(0, 20) };
+  return { paginas: lidas, software: software.filter((s): s is string => typeof s === "string").slice(0, 20), digital: digital === true };
 }
 
 function lado(v: unknown): v is number {
@@ -96,6 +96,9 @@ export class ConversorIsolado implements Rasterizador {
   /** O `Executor` do `MotorTesseract`: a imagem que nós desenhámos, lida pelo tesseract do conversor. */
   readonly tesseract: Executor = async (_programa, _args, entrada) => {
     const r = await this.#pedir("/tsv", entrada);
+    // A folha gastou o tempo ou a memória do `tesseract`: é dela, e não da casa. Não se leu nada, e isso é
+    // um ilegível, que conta. Dizer «tente mais tarde» deixava o dono a repetir o mesmo ficheiro sem fim.
+    if (r.status === 422) return { codigo: 0, saida: "" };
     if (r.status !== 200) throw new ConversorIndisponivelError(`HTTP ${r.status}`);
     return { codigo: 0, saida: new TextDecoder().decode(await this.#corpo(r)) };
   };

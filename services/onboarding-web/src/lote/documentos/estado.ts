@@ -32,21 +32,30 @@ export interface LeituraDoRegisto {
   readonly documentos: Partial<Record<TipoDeDocumento, "ilegivel" | "lido">>;
   /** Quantos ficheiros este registo já mandou, os ilegíveis incluídos. */
   readonly ficheiros: number;
-  /** O documento que uma pessoa pediu e que ainda não chegou legível. */
-  readonly pedido: TipoDeDocumento | null;
+  /** Os documentos que uma pessoa pediu e que ainda não chegaram legíveis. */
+  readonly pedidos: readonly TipoDeDocumento[];
   readonly comPessoa: boolean;
   /** As condições da aprovação por cumprir, da `platform.aprovacao_em_falta`: `kyc`, `screening`, `aceite`. */
   readonly emFalta: readonly string[];
   readonly emRecurso: boolean;
   /** O caso recusado de que ainda se pode recorrer, uma vez. */
   readonly recorrivel: string | null;
-  /** Nenhuma pessoa viu este registo: se foi recusado, foi sozinho. */
-  readonly semCaso: boolean;
+  /** Nenhuma pessoa o recusou, nem viu os documentos: se está recusado, foi sozinho. */
+  readonly recusaAutomatica: boolean;
+  /** Os documentos já se apagaram: não há o que uma pessoa pudesse ver num recurso. */
+  readonly apagado: boolean;
   readonly motivo: MotivoPublico | null;
 }
 
 /** As fases em que o registo já está aprovado. */
 const APROVADAS = ["aprovado", "provisionando", "lista_espera", "aguarda_es", "aguarda_catalogo", "aguarda_teste", "activo"];
+
+/** Nenhuma pessoa recusou o registo `c`, e nenhuma viu os documentos dele: o recurso abre o primeiro caso. */
+export const SQL_RECUSA_AUTOMATICA = `NOT EXISTS (SELECT 1 FROM platform.review_case r
+    WHERE r.onboarding_id = c.id AND r.tipo IN ('kyc', 'categoria', 'duplicado')
+      AND (r.tipo = 'kyc' OR (SELECT l.decisao FROM platform.review_decision_log l
+             WHERE l.case_id = r.id AND l.decisao IN ('aprovar', 'rejeitar')
+             ORDER BY l.em DESC, l.id DESC LIMIT 1) = 'rejeitar'))`;
 
 export const SQL_ESTADO_DO_REGISTO = `
   SELECT c.tenant_id::text AS tenant_id, c.fase,
@@ -56,22 +65,23 @@ export const SQL_ESTADO_DO_REGISTO = `
               FROM platform.kyc_check k WHERE k.onboarding_id = c.id
              ORDER BY k.doc_tipo, (k.resultado <> 'ilegivel') DESC, k.criado_at DESC) u), '{}'::jsonb) AS documentos,
          (SELECT count(*) FROM platform.kyc_check k WHERE k.onboarding_id = c.id)::int AS ficheiros,
-         (SELECT substring(p.regra FROM '^pedir_([a-z]+): ') FROM (
-            SELECT l.regra, l.decisao, l.em FROM platform.review_case r
-              JOIN platform.review_decision_log l ON l.case_id = r.id
-             WHERE r.onboarding_id = c.id AND r.tipo = 'kyc' AND r.estado IN ('aberto', 'em_analise')
-             ORDER BY l.em DESC LIMIT 1) p
-           WHERE p.decisao = 'pedir_info' AND NOT EXISTS (
-             SELECT 1 FROM platform.kyc_check k
-              WHERE k.onboarding_id = c.id AND k.criado_at > p.em AND k.resultado <> 'ilegivel'
-                AND k.doc_tipo = substring(p.regra FROM '^pedir_([a-z]+): '))) AS pedido,
+         -- Todos os que se pediram, e nao so o ultimo: uma pessoa pode pedir dois.
+         coalesce((SELECT jsonb_agg(DISTINCT substring(l.regra FROM '^pedir_([a-z]+): '))
+             FROM platform.review_case r JOIN platform.review_decision_log l ON l.case_id = r.id
+            WHERE r.onboarding_id = c.id AND r.tipo = 'kyc' AND r.estado IN ('aberto', 'em_analise')
+              AND l.decisao = 'pedir_info' AND NOT EXISTS (
+                SELECT 1 FROM platform.kyc_check k
+                 WHERE k.onboarding_id = c.id AND k.criado_at > l.em AND k.resultado <> 'ilegivel'
+                   AND k.doc_tipo = substring(l.regra FROM '^pedir_([a-z]+): '))), '[]'::jsonb) AS pedidos,
          EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id
                     AND r.tipo IN ('kyc', 'categoria', 'duplicado')
                     AND r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado')) AS com_pessoa,
          EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id
                     AND r.estado = 'recurso_aberto') AS em_recurso,
-         NOT EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id
-                        AND r.tipo IN ('kyc', 'categoria', 'duplicado')) AS sem_caso,
+         ${SQL_RECUSA_AUTOMATICA} AS recusa_automatica,
+         EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id)
+           AND NOT EXISTS (SELECT 1 FROM platform.kyc_check k
+                            WHERE k.onboarding_id = c.id AND k.extraido_enc IS NOT NULL) AS apagado,
          (SELECT r.id::text FROM platform.review_case r WHERE r.onboarding_id = c.id AND r.estado = 'decidido'
              AND r.tipo IN ('kyc', 'categoria', 'duplicado')
              AND (SELECT l.decisao FROM platform.review_decision_log l WHERE l.case_id = r.id
@@ -97,12 +107,13 @@ export async function lerRegisto(lote: ConjuntoSql, onboardingId: string): Promi
     fase: String(l["fase"]),
     documentos: l["documentos"] as LeituraDoRegisto["documentos"],
     ficheiros: Number(l["ficheiros"]),
-    pedido: eTipo(l["pedido"]) ? l["pedido"] : null,
+    pedidos: (l["pedidos"] as unknown[]).filter(eTipo),
     comPessoa: l["com_pessoa"] === true,
     emFalta: l["em_falta"] as string[],
     emRecurso: l["em_recurso"] === true,
     recorrivel: (l["recorrivel"] as string | null) ?? null,
-    semCaso: l["sem_caso"] === true,
+    recusaAutomatica: l["recusa_automatica"] === true,
+    apagado: l["apagado"] === true,
     motivo: (l["motivo"] as MotivoPublico | null) ?? null,
   };
 }
@@ -112,7 +123,7 @@ export function estadoDoRegisto(r: LeituraDoRegisto): EstadoDoRegisto {
   const documentos = Object.fromEntries(
     TIPOS_DE_DOCUMENTO.map((t): [TipoDeDocumento, EstadoDoDocumento] => {
       const ja = r.documentos[t];
-      if (r.pedido === t && r.fase === "kyc_pendente") return [t, "pedido"];
+      if (r.pedidos.includes(t) && r.fase === "kyc_pendente") return [t, "pedido"];
       return [t, ja === undefined ? "em_falta" : ja === "ilegivel" ? "repetir" : "recebido"];
     }),
   ) as Record<TipoDeDocumento, EstadoDoDocumento>;
@@ -123,7 +134,9 @@ export function estadoDoRegisto(r: LeituraDoRegisto): EstadoDoRegisto {
       ? "recusado"
       : APROVADAS.includes(r.fase)
         ? "aprovado"
-        : r.fase === "kyc_pendente" && falta
+        // Sem `kyc` em falta, os documentos já passaram: ou sozinhos, ou porque uma pessoa os viu e aprovou,
+        // o que a máquina não leu incluído. Pedi-los outra vez desfazia a decisão dela.
+        : r.fase === "kyc_pendente" && falta && r.emFalta.includes("kyc")
           ? "documentos"
           : r.comPessoa
             ? "pessoa"
@@ -134,7 +147,7 @@ export function estadoDoRegisto(r: LeituraDoRegisto): EstadoDoRegisto {
     etapa,
     documentos,
     motivo: etapa === "recusado" ? (r.motivo ?? "nao_foi_possivel_validar") : null,
-    podeRecorrer: etapa === "recusado" && (r.recorrivel !== null || r.semCaso),
+    podeRecorrer: etapa === "recusado" && !r.apagado && (r.recorrivel !== null || r.recusaAutomatica),
   };
 }
 

@@ -32,20 +32,41 @@ export const SQL_REGISTOS_POR_AVALIAR = `
    ORDER BY c.fase_at, c.id LIMIT $1
 `;
 
+/** Quantos dias sem mandar nada até um registo a meio se dar por abandonado. *Proposta*. */
+export const DIAS_ATE_ABANDONAR = 30;
+
+/**
+ * Quem começou a mandar documentos e parou. Sem isto os documentos dele não se apagavam nunca: a limpeza só
+ * olha para os recusados e os abandonados, e nada punha um registo em `abandonado` nesta fase. Fica de fora
+ * quem espera por uma pessoa, e quem já só espera pelos contratos.
+ */
+export const SQL_ABANDONAR = `
+  UPDATE platform.onboarding_case c SET fase = 'abandonado'
+   WHERE c.fase = 'kyc_pendente' AND c.fase_at < now() - make_interval(days => $1)
+     AND EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id AND k.extraido_enc IS NOT NULL)
+     AND NOT EXISTS (SELECT 1 FROM platform.kyc_check k
+                      WHERE k.onboarding_id = c.id AND k.criado_at >= now() - make_interval(days => $1))
+     AND NOT EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id
+                        AND r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado', 'recurso_aberto'))
+     AND 'kyc' = ANY(platform.aprovacao_em_falta(c.id))
+`;
+
 /** As chaves de abrir documentos gastas ou fora de prazo há mais de um dia. Quem viu está no `audit_log`. */
 export const SQL_LIMPAR_CHAVES = `DELETE FROM platform.kyc_acesso WHERE expira_at < now() - interval '1 day'`;
 
 export const METRICA_DO_REGISTO_PARADO = "registo_por_decidir_age_seconds";
 export const METRICA_DAS_ASSINATURAS = "antivirus_assinaturas_age_seconds";
+export const METRICA_DA_LIMPEZA = "registo_limpeza_age_seconds";
 export const METRICA_DO_AVISO_POR_DAR = "registo_aviso_por_dar_age_seconds";
 
 /**
  * O registo que espera há mais tempo pela KAMBÁ: um caso por decidir, ou os quatro documentos sem
- * decisão. **O que espera pelo dono não conta**, e depois de ele responder conta-se dessa hora.
+ * decisão. **O que espera pelo dono não conta**, e depois de ele responder conta-se dessa hora. Um recurso
+ * guarda a hora da fila da primeira decisão: conta-se do prazo dele, que se escreve quando se abre.
  */
 export const SQL_REGISTO_PARADO = `
   SELECT coalesce(max(extract(epoch FROM now() - x.desde)), 0)::float8 AS valor FROM (
-    SELECT greatest(r.fila_at, CASE WHEN u.decisao = 'pedir_info' THEN d.em END) AS desde
+    SELECT greatest(r.fila_at, CASE WHEN r.estado = 'recurso_aberto' THEN least(now(), r.sla_due_at - interval '1 day') END, CASE WHEN u.decisao = 'pedir_info' THEN d.em END) AS desde
       FROM platform.review_case r
       LEFT JOIN LATERAL (SELECT l.decisao, l.em FROM platform.review_decision_log l
                           WHERE l.case_id = r.id ORDER BY l.em DESC LIMIT 1) u ON true
@@ -58,6 +79,7 @@ export const SQL_REGISTO_PARADO = `
     SELECT max(k.criado_at) FROM platform.onboarding_case c
       JOIN platform.kyc_check k ON k.onboarding_id = c.id AND k.resultado <> 'ilegivel'
      WHERE c.fase = 'kyc_pendente'
+       AND NOT EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id AND r.tipo = 'kyc')
      GROUP BY c.id HAVING count(DISTINCT k.doc_tipo) = 4 AND bool_or(k.resultado = 'pendente')
   ) x
 `;
@@ -80,6 +102,14 @@ export const ASSINATURAS = {
   idade: null as number | null,
   exposicao(): string {
     return this.idade === null ? "" : `# HELP ${METRICA_DAS_ASSINATURAS} Idade das assinaturas do antivirus, em segundos.\n# TYPE ${METRICA_DAS_ASSINATURAS} gauge\n${METRICA_DAS_ASSINATURAS} ${this.idade}\n`;
+  },
+};
+
+/** Há quanto tempo a limpeza não corre até ao fim. Um documento que não se apaga é um prazo que não se cumpre. */
+export const LIMPEZA = {
+  em: null as number | null,
+  exposicao(): string {
+    return this.em === null ? "" : `# HELP ${METRICA_DA_LIMPEZA} Ha quanto tempo a limpeza dos documentos nao acaba sem falhas, em segundos.\n# TYPE ${METRICA_DA_LIMPEZA} gauge\n${METRICA_DA_LIMPEZA} ${Math.round((Date.now() - this.em) / 1000)}\n`;
   },
 };
 
@@ -129,9 +159,12 @@ export class CicloDosDocumentos {
       const falhados = await darAvisos(lote, this.#o.mandar);
       if (falhados > 0) log.error({ outcome: "documentos_avisar_falhou", error_code: "aviso_por_dar" });
     });
+    LIMPEZA.em ??= Date.now();
     await this.#passo("documentos_purgar_falhou", async () => {
+      await lote.query(SQL_ABANDONAR, [DIAS_ATE_ABANDONAR]);
       if ((await this.#o.kyc.purgar(this.#o.mortos)) > 0) log.info({ outcome: "documentos_apagados" });
       await lote.query(SQL_LIMPAR_CHAVES);
+      LIMPEZA.em = Date.now();
     });
     ASSINATURAS.idade = null;
     await this.#passo("antivirus_sem_resposta", async () => {

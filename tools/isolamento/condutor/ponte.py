@@ -111,6 +111,9 @@ GRUPOS = (
     # KAM-332 e KAM-402: as duas operacoes internas que leem o tenant do corpo, a que
     # abre o encerramento e a que le um comprovativo, atacadas sem a credencial.
     "encerramento-interno",
+    # KAM-531: os documentos de uma loja nova no servidor publico, com a sessao de
+    # outro registo, sem sessao e com o registo de B em todos os sitios que nao se leem.
+    "documentos",
 )
 
 #: A imagem usada quando nao ha `node` no `PATH`. A mesma versao de

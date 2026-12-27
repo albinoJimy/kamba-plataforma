@@ -152,7 +152,7 @@ interface Montagem {
   readonly contadores: ContadoresEmMemoria;
 }
 
-function montar(): Montagem {
+function montar(recusado?: (nif: readonly string[]) => Promise<string | null>): Montagem {
   const relogio = relogioFalso();
   const casos = new CasosEmMemoria(relogio.agora);
   const comRasto = new RepositorioComRasto(casos);
@@ -179,6 +179,7 @@ function montar(): Montagem {
     anelDoToken: [ASSINATURA, null],
     anelDaSessao: [ASSINATURA, null],
     relogio: relogio.agora,
+    ...(recusado === undefined ? {} : { recusado }),
   });
   const actividade = new Actividade({ repositorio: comRasto, contadores, relogio: relogio.agora });
   return { registo, otp, actividade, antiabuso, casos, comRasto, sms, relogio, contadores };
@@ -700,6 +701,37 @@ describe("inscricao: o caso nao sobrevive a um envio que nao sai (criterios 4 e 
     assert.equal(casos.quantos, 1);
     assert.equal((casos.todos[0] as Caso).fase, "abandonado");
     assert.equal(await casos.porNifHmac((casos.todos[0] as Caso).nifHmac), null);
+  });
+});
+
+describe("inscricao: quem foi recusado volta ao mesmo registo para recorrer (KAM-531)", () => {
+  it("recupera o caso recusado, e só abre outro quando já não há de que recorrer", async () => {
+    let recorrivel: string | null = null;
+    const perguntas: (readonly string[])[] = [];
+    const m = montar(async (nif) => (perguntas.push(nif), recorrivel));
+    await m.registo.inscrever(await pedido(m));
+    const [primeiro] = m.casos.todos;
+    assert.ok(primeiro !== undefined);
+    await m.casos.marcarFase(primeiro.id, "rejeitado");
+    recorrivel = primeiro.id;
+    const volta = await m.registo.inscrever(await pedido(m));
+    assert.equal(lerReferencia("ticket", volta.referencia, [ASSINATURA, null], m.relogio.agora), primeiro.id);
+    assert.equal(m.casos.quantos, 1);
+    recorrivel = null;
+    await m.registo.inscrever(await pedido(m));
+    assert.equal(m.casos.quantos, 2);
+    // Vai o HMAC, e não o NIF; e com um caso vivo não se pergunta.
+    assert.ok(perguntas.every((p) => p.every((h) => /^[0-9a-f]{64}$/.test(h))));
+    const ate = perguntas.length;
+    await m.registo.inscrever(await pedido(m));
+    assert.equal(perguntas.length, ate);
+  });
+
+  it("sem resposta, não abre outro registo por cima do recurso", async () => {
+    const m = montar(async () => { throw new Error("lote fora"); });
+    const erro = await capturarAsync(m.registo.inscrever(await pedido(m)));
+    assert.ok(erro instanceof RegistoRecusado && erro.codigo === "indisponivel");
+    assert.equal(m.casos.quantos, 0);
   });
 });
 

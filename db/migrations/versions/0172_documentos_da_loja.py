@@ -60,6 +60,8 @@ DECIDIR = "platform.revisao_documentos_decidir(uuid, text, text, text, text)"
 def upgrade() -> None:
     _avisos()
     _acessos()
+    # Um ficheiro posto no sitio errado le-se outra vez no certo, na mesma linha.
+    op.execute("GRANT UPDATE (doc_tipo, criado_at) ON platform.kyc_check TO kamba_batch")
     _ler()
     _abrir()
     _decidir()
@@ -74,7 +76,7 @@ def _avisos() -> None:
           tenant_id      uuid NOT NULL,
           aviso          text NOT NULL
                          CONSTRAINT onboarding_aviso_aviso_ck
-                         CHECK (aviso IN ('aprovado', 'rejeitado', 'pedir_info', 'recurso_decidido')),
+                         CHECK (aviso IN ('aprovado', 'rejeitado', 'pedir_info', 'recurso_decidido', 'falta_aceitar')),
           motivo_publico text
                          CONSTRAINT onboarding_aviso_motivo_publico_ck
                          CHECK (motivo_publico IN ('nao_foi_possivel_validar', 'documento_expirado',
@@ -85,7 +87,7 @@ def _avisos() -> None:
                          CONSTRAINT onboarding_aviso_tentativas_ck CHECK (tentativas >= 0),
           tentado_at     timestamptz,
           CONSTRAINT onboarding_aviso_motivo_ck
-            CHECK (aviso IN ('aprovado', 'recurso_decidido') OR motivo_publico IS NOT NULL),
+            CHECK (aviso IN ('aprovado', 'recurso_decidido', 'falta_aceitar') OR motivo_publico IS NOT NULL),
           CONSTRAINT onboarding_aviso_caso_fk FOREIGN KEY (onboarding_id, tenant_id)
             REFERENCES platform.onboarding_case (id, tenant_id)
         )
@@ -164,7 +166,10 @@ def _ler() -> None:
             PERFORM set_config('app.tenant_id', v_caso.tenant_id::text, true);
             SELECT jsonb_build_object(
                      'id', v_caso.id, 'tipo', v_caso.tipo, 'recurso', v_caso.estado = 'recurso_aberto',
-                     'segundos', extract(epoch FROM now() - v_caso.fila_at)::bigint,
+                     -- Um recurso guarda a hora da fila da primeira decisao: conta-se do prazo dele.
+                     'segundos', greatest(0, extract(epoch FROM now() - CASE v_caso.estado
+                        WHEN 'recurso_aberto' THEN greatest(v_caso.fila_at, v_caso.sla_due_at - interval '1 day')
+                        ELSE v_caso.fila_at END))::bigint,
                      'loja', v_caso.tenant_id, 'nome', c.nome_negocio, 'categoria', c.categoria_declarada,
                      'razoes', v_caso.motivo_interno, 'duas_pessoas', v_caso.prioridade <= 2,
                      -- Pediu-se um documento, e o dono ainda nao mandou nenhum depois disso.
@@ -174,6 +179,8 @@ def _ler() -> None:
                      'aprovacoes', (SELECT count(DISTINCT a.revisor_id) FROM platform.review_decision_log a
                                      WHERE a.case_id = v_caso.id AND a.decisao = 'aprovar'
                                        AND (a.instancia = 'recurso') = (v_caso.estado = 'recurso_aberto')
+                                       AND NOT EXISTS (SELECT 1 FROM platform.kyc_check k
+                                                        WHERE k.onboarding_id = c.id AND k.criado_at > a.em)
                                        AND NOT EXISTS (SELECT 1 FROM platform.review_decision_log d
                                                         WHERE d.case_id = a.case_id AND d.instancia = a.instancia
                                                           AND d.decisao <> 'aprovar' AND d.em > a.em)),
@@ -299,9 +306,12 @@ def _decidir() -> None:
             v_regra := 'pedir_' || p_documento || ': ' || v_regra;
           END IF;
           IF p_decisao = 'aprovar' AND v_caso.prioridade <= 2 THEN
-            -- Uma decisao diferente pelo meio recomeca a contagem: as duas aprovam o mesmo.
-            SELECT max(l.em) INTO v_desde FROM platform.review_decision_log l
-             WHERE l.case_id = v_caso.id AND l.instancia = v_instancia AND l.decisao <> 'aprovar';
+            -- Uma decisao diferente pelo meio recomeca a contagem, e um documento novo tambem: as duas aprovam o mesmo.
+            SELECT greatest(
+                     (SELECT max(l.em) FROM platform.review_decision_log l
+                       WHERE l.case_id = v_caso.id AND l.instancia = v_instancia AND l.decisao <> 'aprovar'),
+                     (SELECT max(k.criado_at) FROM platform.kyc_check k
+                       WHERE k.onboarding_id = v_caso.onboarding_id)) INTO v_desde;
             IF NOT EXISTS (SELECT 1 FROM platform.review_decision_log l
                             WHERE l.case_id = v_caso.id AND l.instancia = v_instancia AND l.decisao = 'aprovar'
                               AND l.revisor_id <> v_pessoa AND l.em > coalesce(v_desde, '-infinity')) THEN
@@ -350,6 +360,7 @@ def downgrade() -> None:
     op.execute(f"DROP FUNCTION {ABRIR}")
     op.execute(f"DROP FUNCTION {LER}")
     op.execute(f"DROP POLICY documentos_por_decidir ON {CASOS}")
+    op.execute("REVOKE UPDATE (doc_tipo, criado_at) ON platform.kyc_check FROM kamba_batch")
     rls.disable_tenant_rls("kyc_acesso")
     op.execute(f"DROP TABLE {ACESSOS}")
     rls.disable_tenant_rls("onboarding_aviso")

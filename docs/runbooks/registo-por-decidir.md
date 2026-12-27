@@ -8,7 +8,7 @@
 | Severidade | P2 (*proposta*) |
 | Quem age | **Uma pessoa** com uma chave de documentos; **duas**, num caso de risco alto |
 | Prazo | 1 dia útil de Luanda (*proposta*, [`../revisao.md`](../revisao.md)) |
-| Alertas que apontam para aqui | `registo_por_decidir_parado`, `registo_aviso_por_dar`, `antivirus_assinaturas_antigas`, `registos_por_medir` e `antivirus_sem_resposta`, todos P2 |
+| Alertas que apontam para aqui | `registo_por_decidir_parado`, `registo_aviso_por_dar`, `registo_limpeza_parada`, `antivirus_assinaturas_antigas`, `registos_por_medir` e `antivirus_sem_resposta`, todos P2 |
 | Estado | **Esboço** |
 
 ## 1. Ver
@@ -26,7 +26,7 @@ documentos> abrir <documento>
 
 O primeiro mostra os casos que esperam, os mais antigos primeiro, com a razão da dúvida e os documentos de cada um. O segundo dá um endereço que acaba
 em `/entrar/documento#…`. Junta-lhe à frente o endereço público do ambiente e abre-o no navegador: **mostra o documento uma vez, e vale cinco minutos**.
-Para o veres outra vez, corre o `abrir` de novo. Cada abertura fica no `audit_log` com o teu código, antes de haver endereço.
+Para o veres outra vez, ou se a página disser que não conseguiu, corre o `abrir` de novo: a chave gasta-se mesmo quando o conversor está ocupado. Cada abertura fica no `audit_log` com o teu código, antes de haver endereço.
 
 O que se vê é uma imagem feita por nós, e não o ficheiro do dono. **Não guardes nem fotografes o ecrã.** Fecha a página no fim.
 
@@ -42,7 +42,7 @@ O motivo leva 5 a 100 letras, sem telefone nem IBAN. **O dono não o lê**: lê 
 próximo), não o decidas; **a consola não o confere**.
 
 `registo_incompleto` quer dizer que ainda faltam documentos legíveis: pede-os, ou recusa. `falta outra pessoa` quer dizer que o caso é de risco alto e
-espera por uma segunda chave. Uma recusa tem um recurso, e quem a deu não o decide.
+espera por uma segunda chave; se o dono mandar outro documento pelo meio, a contagem recomeça. Uma recusa tem um recurso, e quem a deu não o decide.
 
 O que olhar em cada razão:
 
@@ -59,7 +59,10 @@ O que olhar em cada razão:
 ## 3. O que acontece a seguir
 
 Em cerca de três minutos o `onboarding-lote` aplica a decisão, a página do dono muda e sai um SMS. Aprovado, o registo segue para os contratos, e a loja
-só nasce depois de o dono os aceitar.
+só nasce depois de o dono os aceitar. Se faltar só isso, o dono recebe um SMS a dizê-lo.
+
+Um recusado volta abrindo o mesmo convite e escrevendo os mesmos dados: lê o motivo e pode recorrer uma vez. **Um registo parado à espera do dono
+abandona-se aos 30 dias** (*proposta*), e 30 dias depois apagam-se os documentos dele.
 
 **O SMS só chega aos números autorizados em `staging`.** Sem SMS, o dono vê a resposta quando abre o convite outra vez e escreve os mesmos dados.
 
@@ -69,6 +72,7 @@ só nasce depois de o dono os aceitar.
 |---|---|
 | `registo_por_decidir_parado` | um caso espera há mais de um dia de relógio, e por isso toca ao sábado (§2). Se a lista estiver vazia, os quatro documentos entraram e a avaliação falha: o registo do `onboarding-lote` diz `documentos_avaliar_falhou` |
 | `registo_aviso_por_dar` | o SMS não sai: `documentos_avisar_falhou` no `onboarding-lote`, e a razão no `onboarding-web` |
+| `registo_limpeza_parada` | há documentos de um registo morto que já passaram o prazo há mais de um dia. O registo do `onboarding-lote` diz `documentos_purgar_falhou`. Costuma ser o armazenamento em baixo; a volta seguinte repete |
 | `antivirus_sem_resposta` | o `antivirus` está em baixo e nenhum documento entra. Depois de reiniciar demora 14 s a responder; num volume vazio, o tempo de descarregar as assinaturas |
 | `antivirus_assinaturas_antigas` | as novas não chegam. O registo do `antivirus` diz porquê, e a saída é o `database.clamav.net` no `proxy-saida`. Os documentos continuam a entrar |
 | `registos_por_medir` | o `onboarding-lote` está em baixo, ou não lê a base. Se o registo dele disser `documentos_por_configurar`, falta a variável que ele nomeia e o dono lê que tente mais tarde |

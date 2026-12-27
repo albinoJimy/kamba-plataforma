@@ -51,8 +51,10 @@ const RECUSAS: Readonly<Record<RecusaDoFicheiro, string>> = {
   paginas: "O PDF tem páginas a mais. Envie só as páginas do documento.",
   antivirus: "Esse ficheiro não passou na verificação de segurança. Envie outro.",
   ja_recebido: "Já recebemos este mesmo ficheiro. Envie outro.",
-  limite: "Fez demasiadas tentativas. Tente mais tarde ou fale com o seu contacto da KAMBÁ.",
+  limite: "Fez demasiadas tentativas. Tente outra vez daqui a uma hora.",
+  esgotado: "Já recebemos o máximo de ficheiros deste pedido. Fale com o seu contacto da KAMBÁ.",
   ocupado: "Estamos a receber muitos documentos. Tente daqui a uns minutos.",
+  demora: "Não tivemos resposta a tempo. Veja abaixo se o documento entrou. Se não, envie outra vez.",
   mais_tarde: "Agora não conseguimos receber o documento. Não ficou guardado. Tente mais tarde.",
 };
 
@@ -164,7 +166,7 @@ async function enviar(tipo, ficheiro) {
         body: corpo,
       });
       if (r.status === 403) { texto = SEM_SESSAO; break; }
-      if (!r.ok) { texto = RECUSAS.mais_tarde; break; }
+      if (!r.ok) { texto = RECUSAS.demora; break; }
       const j = await r.json();
       if (j.aceite) {
         novo = j.estado;
@@ -280,7 +282,7 @@ export function paginaDosDocumentos(nonce: string): string {
 <p id="etapa" role="status">A carregar...</p>
 <p id="motivo" class="aviso" hidden></p>
 <div id="recurso" hidden>
-<p>Se acha que nos enganámos, pode pedir uma vez que uma pessoa da KAMBÁ veja o seu pedido.</p>
+<p>Se acha que nos enganámos, pode pedir que uma pessoa da KAMBÁ que ainda não viu o seu pedido o veja.</p>
 <button id="recorrer" type="button">Recorrer</button>
 </div>
 <p id="contacto" hidden>Para saber mais, fale com o seu contacto da KAMBÁ.</p>

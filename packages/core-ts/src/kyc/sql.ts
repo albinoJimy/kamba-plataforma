@@ -61,6 +61,13 @@ export const SQL_INSERIR = `INSERT INTO platform.kyc_check
   RETURNING id, onboarding_id, tenant_id, doc_tipo, doc_ref, sha256, phash, extraido_enc, flags,
     score, resultado, versao_regras, custo_micro_usd, criado_at`;
 
+/** O mesmo ficheiro, noutro documento (KAM-531). Só um que estava ilegível: um lido não muda de sítio. */
+export const SQL_RELER = `UPDATE platform.kyc_check
+  SET doc_tipo = $2, extraido_enc = $3, flags = $4::text[], resultado = $5, criado_at = clock_timestamp()
+  WHERE id = $1 AND resultado = 'ilegivel'
+  RETURNING id, onboarding_id, tenant_id, doc_tipo, doc_ref, sha256, phash, extraido_enc, flags,
+    score, resultado, versao_regras, custo_micro_usd, criado_at`;
+
 export const SQL_DO_CASO = `SELECT id, onboarding_id, tenant_id, doc_tipo, doc_ref, sha256, phash,
   extraido_enc, flags, score, resultado, versao_regras, custo_micro_usd, criado_at
   FROM platform.kyc_check WHERE onboarding_id = $1 ORDER BY criado_at, id`;
@@ -70,6 +77,10 @@ export const SQL_PHASH_NOUTRO_CASO = `SELECT EXISTS (
    WHERE onboarding_id <> $1 AND phash IS NOT NULL
      AND bit_count(('x' || encode(phash, 'hex'))::bit(64)
                    # ('x' || encode($2::bytea, 'hex'))::bit(64)) <= $3) AS visto`;
+
+/** O `shortcut:` do varrimento do cabeçalho vale também aqui: a unicidade começa pelo caso, e não pelo ficheiro. */
+export const SQL_FICHEIRO_NOUTRO_CASO = `SELECT EXISTS (
+  SELECT 1 FROM platform.kyc_check WHERE onboarding_id <> $1 AND sha256 = $2) AS visto`;
 
 /** Só o resultado e o *score*: as `flags` são do ficheiro (achado A1). */
 export const SQL_DECIDIR = `UPDATE platform.kyc_check
@@ -159,6 +170,12 @@ export class VerificacoesSql implements RepositorioDeVerificacoes {
     return { verificacao: ja, repetida: true };
   }
 
+  async reler(id: string, lido: Pick<VerificacaoNova, "tipo" | "extraidoCifrado" | "flags" | "resultado">): Promise<Verificacao> {
+    const l = (await this.#c.query<Linha>(SQL_RELER, [id, lido.tipo, lido.extraidoCifrado, [...lido.flags], lido.resultado])).rows[0];
+    if (l === undefined) throw new Error("a verificacao a reler ja nao esta ilegivel");
+    return verificacaoDe(l);
+  }
+
   async doCaso(onboardingId: string): Promise<readonly Verificacao[]> {
     return (await this.#c.query<Linha>(SQL_DO_CASO, [onboardingId])).rows.map(verificacaoDe);
   }
@@ -169,6 +186,11 @@ export class VerificacoesSql implements RepositorioDeVerificacoes {
       Buffer.from(phash, "hex"),
       maximo,
     ]);
+    return r.rows[0]?.visto === true;
+  }
+
+  async ficheiroVistoNoutroCaso(onboardingId: string, sha256: string): Promise<boolean> {
+    const r = await this.#c.query<{ visto: boolean }>(SQL_FICHEIRO_NOUTRO_CASO, [onboardingId, Buffer.from(sha256, "hex")]);
     return r.rows[0]?.visto === true;
   }
 

@@ -12,6 +12,7 @@ So o `onboarding-lote` lhe chega, por uma rede interna sem saida. Nao guarda nad
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import os
 import sys
 from pathlib import Path
@@ -36,6 +37,7 @@ SAIDA_MAXIMA: Final = 40 * 1024 * 1024
 #: O tempo de relogio de um ficheiro. Passado, o processo dele acaba. *Proposta*.
 SEGUNDOS: Final = 25.0
 PORTA: Final = 3018
+_PR_SET_DUMPABLE: Final = 4
 
 
 class EntradaGrandeError(Exception):
@@ -133,9 +135,13 @@ def criar_app(log) -> Starlette:
 
     async def tsv(pedido: Request) -> Response:
         feito = await _um(("tsv",), pedido)
-        if feito is None or feito[0] != 0:
+        if feito is None or feito[0] == SAIDA_SEM_FECHO:
             log.error(outcome="failed", error_code="tesseract_falhou")
             return JSONResponse({"erro": "indisponivel"}, status_code=503)
+        if feito[0] != 0:
+            # A folha gastou o tempo ou a memoria: e dela, e conta como uma que nao se le.
+            log.warn(outcome="rejected", error_code="folha_que_nao_se_le")
+            return JSONResponse({"erro": "ilegivel"}, status_code=422)
         return Response(feito[1], media_type="text/tab-separated-values; charset=utf-8")
 
     async def sonda(_pedido: Request) -> JSONResponse:
@@ -148,8 +154,16 @@ def criar_app(log) -> Starlette:
     ])
 
 
+def fechar_a_memoria() -> None:
+    """Sem isto, um filho tomado por um ficheiro escrevia na memoria deste processo pelo `/proc`: correm os dois
+    com a mesma conta. Levanta se o nucleo recusar, e o servico nao arranca."""
+    if ctypes.CDLL(None, use_errno=True).prctl(_PR_SET_DUMPABLE, *(ctypes.c_ulong(0),) * 4) != 0:
+        raise OSError(ctypes.get_errno(), "dumpable")
+
+
 def main() -> int:
     log = instalar(SERVICE)
+    fechar_a_memoria()
     log.info(outcome="service_started")
     uvicorn.run(criar_app(log), host=host(), port=port(PORTA), log_level="info", log_config=None, access_log=False)
     return 0

@@ -18,6 +18,7 @@ import {
   FicheiroInvalidoError,
   LADO_MAXIMO_DA_PAGINA,
   PaginasAMaisError,
+  dataDasAssinaturas,
   paginasDe,
 } from "../src/kyc/index.ts";
 import { criarStorageFake, novaChave } from "../src/storage/index.ts";
@@ -70,6 +71,9 @@ describe("KAM-531: o que chega do conversor não é de confiança", () => {
     for (const status of [500, 503, 404]) await assert.rejects(com(status, "x"), ConversorIndisponivelError);
     const semRede = new ConversorIsolado({ base: "http://conversor", paginasMaximas: 3, buscar: (async () => { throw new TypeError("rede"); }) as never });
     await assert.rejects(semRede.rasterizar(new Uint8Array(4), "png"), ConversorIndisponivelError);
+    // Uma folha que esgota o tesseract não é avaria: não se leu nada.
+    const esgotada = new ConversorIsolado({ base: "http://conversor", paginasMaximas: 3, buscar: responder(422, '{"erro":"ilegivel"}') });
+    assert.deepEqual(await esgotada.tesseract("tesseract", [], new Uint8Array(1)), { codigo: 0, saida: "" });
     await assert.rejects(semRede.tesseract("tesseract", [], new Uint8Array(1)), ConversorIndisponivelError);
   });
 
@@ -78,6 +82,13 @@ describe("KAM-531: o que chega do conversor não é de confiança", () => {
     const c = new ConversorIsolado({ base: "http://conversor", paginasMaximas: 2, buscar: responder(200, "a\tb", visto) });
     assert.deepEqual(await c.tesseract("rm", ["-rf"], new Uint8Array(1)), { codigo: 0, saida: "a\tb" });
     assert.deepEqual(visto, ["http://conversor/tsv"]);
+  });
+});
+
+describe("KAM-531: a idade das assinaturas do antivírus", () => {
+  it("lê a data que o clamd diz, em UTC, e recusa o que não a traz", () => {
+    assert.equal(dataDasAssinaturas("ClamAV 1.4.7/28210/Sun Dec 13 06:26:32 2026").toISOString(), "2026-12-13T06:26:32.000Z");
+    for (const mau of ["", "ClamAV 1.4.7", "ClamAV 1.4.7/28210/ontem"]) assert.throws(() => dataDasAssinaturas(mau));
   });
 });
 

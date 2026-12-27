@@ -1668,8 +1668,9 @@ services:
       documentos: {}
     # KAM-360: a G2 corre a volta dos modos num segundo Node neste contentor. Medido no
     # servidor em 2026-12-16: o lote sozinho ocupa ~80MiB do cgroup (anon 71MiB), e com a volta
-    # passou os 128MiB (OOMKilled no Job puxar-29957050). 256m e so de staging.
-    mem_limit: 256m
+    # passou os 128MiB (OOMKilled no Job puxar-29957050).
+    # KAM-531: quatro registos a mandar ficheiros de 8 MiB levaram-no a 292 MiB. Com 256 o nucleo matava-o.
+    mem_limit: 512m
     cpus: 0.5
     healthcheck:
       test:

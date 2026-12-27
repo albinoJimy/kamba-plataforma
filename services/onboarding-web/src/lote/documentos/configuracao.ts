@@ -31,6 +31,15 @@ export function documentosLigados(env: Ambiente): boolean {
   return env[VARIAVEIS_DOS_DOCUMENTOS.flag]?.trim() === "ligada";
 }
 
+/**
+ * O que o `onboarding-web` pergunta: a entrega abre-se? Em produção pede também o parecer, como o lote: sem
+ * isso o registo levava o dono a uma página que não o podia servir. Devolve a variável que falta, ou `null`.
+ */
+export function entregaFechada(ambiente: "dev" | "staging" | "prod", env: Ambiente): string | null {
+  const v = VARIAVEIS_DOS_DOCUMENTOS;
+  return ambiente === "prod" && (env[v.parecer] ?? "").trim().length < 5 ? v.parecer : null;
+}
+
 /** A flag está ligada e falta o que ela pede. Diz a variável, e nunca o valor. */
 export class DocumentosPorConfigurarError extends Error {
   override readonly name = "DocumentosPorConfigurarError";

@@ -227,7 +227,7 @@ import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
 import { AvisoPelaBase } from "./documentos/avisos.ts";
-import { AVISO_POR_DAR, ENTREGA, REGISTO_PARADO } from "./documentos/ciclo.ts";
+import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { RELEITURA } from "./releitura.ts";
@@ -741,9 +741,8 @@ export function efeitosDoLote(lote: ConjuntoSql, opcoes: { readonly carenciaMs?:
  * aprovação (KAM-203, critério 3).
  *
  * O `aprovar` é a porta por onde passam as aprovações deste processo — a
- * decisão humana da fila e o varrimento do ciclo, e o `k1_ok` do KYC quando um
- * `ServicoKyc` for montado sobre o `aprovacaoDoKyc` daqui (hoje nenhum `src` o
- * monta) —, e é a mesma transacção que emite o `tenant.approved`. **Quem
+ * decisão humana da fila e o varrimento do ciclo, e o `k1_ok` do KYC do
+ * `documentos/montagem.ts`, que se monta sobre o `aprovacaoDoKyc` daqui (KAM-531) —, e é a mesma transacção que emite o `tenant.approved`. **Quem
  * aprovar por outro `OnboardingsSql`** (a consola `/equipa`, quando for ligada
  * à base) não passa por aqui: o tenant nasce na volta diária, e até lá não
  * cobra. Quando devolve `aprovado` a
@@ -1380,6 +1379,9 @@ export function criarApp(
         // KAM-531: o registo de loja mais antigo por decidir, e o aviso mais antigo por dar.
         REGISTO_PARADO.exposicao() +
         AVISO_POR_DAR.exposicao() +
+        // E as assinaturas do antivírus, e a limpeza dos documentos.
+        ASSINATURAS.exposicao() +
+        LIMPEZA.exposicao() +
         ENTREGA.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +

@@ -16,16 +16,19 @@ import type { RecusaDoFicheiro } from "../lote/documentos/servico.ts";
 import { CABECALHO_DO_LOTE } from "../lote/interno.ts";
 
 const ETAPAS: readonly EtapaDoRegisto[] = ["documentos", "avaliacao", "pessoa", "contratos", "recusado", "recurso", "aprovado"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ESTADOS = ["em_falta", "repetir", "pedido", "recebido"];
 const RECUSAS: readonly RecusaDoFicheiro[] = [
-  "caso", "formato", "tamanho", "paginas", "antivirus", "ja_recebido", "limite", "ocupado", "mais_tarde",
+  "caso", "formato", "tamanho", "paginas", "antivirus", "ja_recebido", "limite", "esgotado", "ocupado", "mais_tarde", "demora",
 ];
 
 /** O lote não respondeu, ou respondeu fora do contrato. */
 export class DocumentosIndisponiveisError extends Error {
   override readonly name = "DocumentosIndisponiveisError";
+  readonly motivo: string;
   constructor(motivo: string) {
     super(`os documentos nao respondem: ${motivo}`);
+    this.motivo = motivo;
   }
 }
 
@@ -68,12 +71,19 @@ export class ClienteDosDocumentos {
 
   /** Noventa segundos: o antivírus, o conversor e a leitura das páginas, com a vez de outros pelo meio. *Proposta*. */
   async enviar(onboardingId: string, tipo: TipoDeDocumento, bytes: Uint8Array): Promise<RespostaAoDono> {
-    const r = await this.#pedir(
-      "enviar",
-      { [CABECALHO_DO_REGISTO]: onboardingId, [CABECALHO_DO_DOCUMENTO]: tipo, "content-type": "application/octet-stream" },
-      bytes,
-      90_000,
-    );
+    let r: Response;
+    try {
+      r = await this.#pedir(
+        "enviar",
+        { [CABECALHO_DO_REGISTO]: onboardingId, [CABECALHO_DO_DOCUMENTO]: tipo, "content-type": "application/octet-stream" },
+        bytes,
+        90_000,
+      );
+    } catch (erro) {
+      // O lote pode ainda estar a ler, e acabar por guardar: dizer «não ficou guardado» podia ser falso.
+      if (erro instanceof DocumentosIndisponiveisError && erro.motivo === "TimeoutError") return { aceite: false, motivo: "demora" };
+      throw erro;
+    }
     const j = (await this.#json(r)) as { aceite?: unknown; motivo?: unknown; legivel?: unknown; estado?: unknown };
     if (j.aceite === true) return { aceite: true, legivel: j.legivel === true, estado: estadoDe(j.estado) };
     const motivo = RECUSAS.find((m) => m === j.motivo);
@@ -84,6 +94,15 @@ export class ClienteDosDocumentos {
   async recorrer(onboardingId: string): Promise<boolean> {
     const j = await this.#json(await this.#pedir("recorrer", { [CABECALHO_DO_REGISTO]: onboardingId }, null, 15_000));
     return (j as { aberto?: unknown }).aberto === true;
+  }
+
+  /** O registo recusado de que quem tem este NIF ainda pode recorrer. Vai o HMAC, e não o NIF. */
+  async recusado(nifHmacs: readonly string[]): Promise<string | null> {
+    const r = await this.#pedir("recusado", { "content-type": "application/json" }, JSON.stringify({ nif: nifHmacs }), 10_000);
+    const registo = ((await this.#json(r)) as { registo?: unknown } | null)?.registo;
+    if (registo === null) return null;
+    if (typeof registo !== "string" || !UUID.test(registo)) throw new DocumentosIndisponiveisError("resposta fora do contrato");
+    return registo;
   }
 
   /** As páginas de um documento, tal como o lote as empacotou. `null` se a chave não serve. */

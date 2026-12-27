@@ -3,11 +3,12 @@
  *
  * O lote decide e não tem o telefone, nem a chave dele (decisão do fundador de 2026-11-20). Por isso
  * escreve o que há a dizer na `platform.onboarding_aviso`, só com códigos, e pede ao `onboarding-web`,
- * que tem a chave, que mande o SMS. Um pedido que falha repete-se, com espera cada vez maior; o que já
- * saiu não volta a sair, porque a chave do envio é a linha.
+ * que tem a chave, que mande o SMS. Um pedido que falha repete-se, com espera cada vez maior. A chave do
+ * envio é a linha, e o mesmo pedido repetido não é outro SMS **enquanto o `onboarding-web` não reiniciar**,
+ * que guarda as chaves em memória: se o SMS sair, a resposta se perder e ele reiniciar, o dono recebe dois.
  */
 
-import type { Aviso, AvisoAoDono, ConjuntoSql, MotivoPublico } from "@kamba/core-ts/revisao";
+import { SQL_CASO_QUE_BLOQUEIA, type Aviso, type AvisoAoDono, type ConjuntoSql, type MotivoPublico } from "@kamba/core-ts/revisao";
 
 import { CABECALHO_DO_LOTE } from "../interno.ts";
 
@@ -30,28 +31,37 @@ export const SQL_ESCREVER_AVISO = `
 `;
 
 /**
- * As respostas que ninguém escreveu, porque não houve pessoa a decidir: a aprovação automática, o
- * terceiro ilegível e a categoria proibida. Lê-se do estado, e por isso um processo que morra entre
- * decidir e avisar não perde o aviso. **Só as de sete dias**: ligar a flag não avisa quem já lá estava.
+ * As respostas que ninguém escreveu: a aprovação, a recusa sem pessoa (o terceiro ilegível, a categoria
+ * proibida), e os documentos certos à espera dos contratos, que é também onde fica quem uma pessoa aprovou.
+ * Lê-se do estado, e por isso um processo que morra entre decidir e avisar não perde o aviso. **Só as de
+ * sete dias, e só de quem já entregou aqui**: ligar a flag não avisa quem já lá estava.
  */
 export const SQL_ESCREVER_AVISOS_AUTOMATICOS = `
   INSERT INTO platform.onboarding_aviso (onboarding_id, tenant_id, aviso, motivo_publico)
   SELECT c.id, c.tenant_id, x.aviso,
-         CASE WHEN x.aviso = 'aprovado' THEN NULL
+         CASE WHEN x.aviso <> 'rejeitado' THEN NULL
               WHEN EXISTS (SELECT 1 FROM platform.screening_decision s
                             WHERE s.onboarding_id = c.id AND s.sujeito_tipo = 'categoria' AND s.decisao = 'bloqueada')
+                   AND NOT platform.revisao_aprovada(c.id, c.tenant_id, 'categoria')
               THEN 'categoria_nao_permitida' ELSE 'nao_foi_possivel_validar' END
     FROM platform.onboarding_case c
-   CROSS JOIN LATERAL (SELECT CASE WHEN c.fase = 'rejeitado' THEN 'rejeitado' ELSE 'aprovado' END AS aviso) x
-   WHERE c.fase IN ('rejeitado', 'aprovado', 'provisionando', 'lista_espera', 'aguarda_es', 'aguarda_catalogo')
-     AND c.fase_at > now() - interval '7 days'
-     AND (EXISTS (SELECT 1 FROM platform.kyc_check k
-                   WHERE k.onboarding_id = c.id AND k.criado_at > now() - interval '7 days')
-       OR EXISTS (SELECT 1 FROM platform.screening_decision s
-                   WHERE s.onboarding_id = c.id AND s.sujeito_tipo = 'categoria'
-                     AND s.criado_at > now() - interval '7 days'))
+   CROSS JOIN LATERAL (SELECT CASE WHEN c.fase = 'rejeitado' THEN 'rejeitado'
+                                   WHEN c.fase IN ('kyc_pendente', 'em_revisao') THEN 'falta_aceitar'
+                                   ELSE 'aprovado' END AS aviso) x
+   WHERE c.fase IN ('kyc_pendente', 'em_revisao', 'rejeitado',
+                    'aprovado', 'provisionando', 'lista_espera', 'aguarda_es', 'aguarda_catalogo')
+     AND (x.aviso = 'falta_aceitar' OR c.fase_at > now() - interval '7 days')
+     AND (EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id)
+       OR (x.aviso = 'rejeitado' AND EXISTS (SELECT 1 FROM platform.screening_decision s
+             WHERE s.onboarding_id = c.id AND s.sujeito_tipo = 'categoria' AND s.decisao = 'bloqueada')))
+     -- Uma recusa nova, depois de um recurso ganho, avisa-se outra vez.
      AND NOT EXISTS (SELECT 1 FROM platform.onboarding_aviso a
-                      WHERE a.onboarding_id = c.id AND a.aviso IN (x.aviso, 'recurso_decidido'))
+                      WHERE a.onboarding_id = c.id
+                        AND (a.aviso = x.aviso OR (x.aviso = 'rejeitado' AND a.aviso = 'recurso_decidido'))
+                        AND (x.aviso <> 'rejeitado' OR a.criado_at >= c.fase_at))
+     AND (x.aviso <> 'falta_aceitar' OR (
+           platform.aprovacao_em_falta(c.id) = ARRAY['aceite']
+           AND NOT EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id AND ${SQL_CASO_QUE_BLOQUEIA})))
      -- O caso decidido por uma pessoa avisa-se pelo efeito da decisao dela, que corre a seguir.
      AND NOT EXISTS (SELECT 1 FROM platform.review_case r
                       WHERE r.onboarding_id = c.id AND r.efeito_pendente_at IS NOT NULL)

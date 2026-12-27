@@ -44,6 +44,9 @@ export const ENVIOS_POR_HORA = 60;
 /** Quantos ficheiros este processo segura ao mesmo tempo, em memória. *Proposta*. */
 export const ENVIOS_AO_MESMO_TEMPO = 4;
 
+/** Quanto tempo se espera pelo ficheiro inteiro. 8 MB a 600 kbit/s chegam em menos. *Proposta*. */
+export const PRAZO_DO_FICHEIRO_MS = 120_000;
+
 const HORA_MS = 3_600_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -60,6 +63,7 @@ export interface OpcoesDosDocumentosDoDono {
     readonly credencial: () => Promise<string>;
   };
   readonly relogio?: () => Date;
+  readonly prazoDoFicheiroMs?: number;
   readonly log?: Logger | undefined;
 }
 
@@ -72,7 +76,9 @@ function iguais(apresentada: string | undefined, nossa: string): boolean {
 export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono): Hono {
   const app = new Hono();
   const relogio = o.relogio ?? ((): Date => new Date());
-  let aSegurar = 0;
+  const prazo = o.prazoDoFicheiroMs ?? PRAZO_DO_FICHEIRO_MS;
+  // Um ficheiro de cada vez por registo: quem abrir quatro ligações e não mandar nada só ocupa um lugar.
+  const comEnvio = new Set<string>();
 
   const registoDa = (c: Context): string | null => {
     const valor = cookieDoCabecalho(c.req.header("cookie"));
@@ -108,6 +114,8 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono): Hono {
     // A sessão vê-se antes de o corpo se ler: sem ela, ninguém ocupa memória.
     async (c, seguinte) => {
       if (registoDa(c) === null) return c.json({ erro: "token" }, 403);
+      // Sem o tamanho dito, o `bodyLimit` lê tudo antes de haver lugar marcado. O navegador diz sempre.
+      if (!/^\d+$/.test(c.req.header("content-length") ?? "")) return c.json({ erro: "pedido" }, 411);
       return seguinte();
     },
     bodyLimit({ maxSize: OCTETOS_DO_FICHEIRO, onError: (c) => c.json({ aceite: false, motivo: "tamanho" }, 200) }),
@@ -118,19 +126,28 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono): Hono {
       if (!eTipoDeDocumento(tipo)) return c.json({ erro: "pedido" }, 404);
       // Um formulário de outra página não consegue mandar este tipo sem o navegador perguntar primeiro.
       if (c.req.header("content-type") !== "application/octet-stream") return c.json({ erro: "pedido" }, 415);
-      if (aSegurar >= ENVIOS_AO_MESMO_TEMPO) return c.json({ aceite: false, motivo: "ocupado" }, 200);
-      aSegurar++;
+      if (comEnvio.has(id) || comEnvio.size >= ENVIOS_AO_MESMO_TEMPO) return c.json({ aceite: false, motivo: "ocupado" }, 200);
+      comEnvio.add(id);
+      let relogioDoPrazo: NodeJS.Timeout | undefined;
       try {
         if ((await o.contadores.anotar(`documentos:${id}`, relogio(), HORA_MS)) > ENVIOS_POR_HORA) {
           return c.json({ aceite: false, motivo: "limite" }, 200);
         }
-        const resposta = await o.cliente.enviar(id, tipo, new Uint8Array(await c.req.arrayBuffer()));
+        const chegada = c.req.arrayBuffer();
+        chegada.catch(() => undefined); // passado o prazo ninguém espera por ela
+        const ficheiro = await Promise.race([
+          chegada,
+          new Promise<null>((ok) => (relogioDoPrazo = setTimeout(() => ok(null), prazo))),
+        ]);
+        if (ficheiro === null) return c.json({ aceite: false, motivo: "demora" }, 200, { connection: "close" });
+        const resposta = await o.cliente.enviar(id, tipo, new Uint8Array(ficheiro));
         // Só se entrou, e porque não: nem o registo nem o documento.
         if (resposta.aceite) o.log?.info({ outcome: "documento_recebido" });
         else o.log?.info({ outcome: "documento_recusado", error_code: resposta.motivo });
         return c.json(resposta, 200);
       } finally {
-        aSegurar--;
+        clearTimeout(relogioDoPrazo);
+        comEnvio.delete(id);
       }
     },
   );

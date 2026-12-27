@@ -38,7 +38,7 @@
  * que o fundador recusou, deixavam-nas assíncronas. O custo aceite é este: uma
  * superfície HTTP num processo que passa a RLS. Para que seja pequeno:
  *
- * * **só as oito operações acima**, cada uma com o corpo que ela lê e mais nada.
+ * * **só as operações acima**, cada uma com o corpo que ela lê e mais nada.
  *   O identificador é o `onboarding_id` com forma de UUID; **nenhuma lê um
  *   tenant** do pedido — o tenant de um *gate* ou de um caso de revisão sai do
  *   caso, na base. Qualquer outro caminho é 404;

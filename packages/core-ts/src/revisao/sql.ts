@@ -478,9 +478,19 @@ export const SQL_TRANCAR_CASO = `SELECT fase FROM platform.onboarding_case WHERE
 
 export const SQL_APROVACAO_EM_FALTA = `SELECT platform.aprovacao_em_falta($1) AS falta`;
 
+/**
+ * O caso `r` impede a aprovação: está por decidir, ou **uma pessoa recusou-o** (KAM-531). A consola fecha o
+ * caso na hora e o lote só aplica a recusa minutos depois: nesse intervalo nada estava pendente, a fase ainda
+ * não era `rejeitado`, e o varrimento aprovava quem acabava de ser recusado.
+ */
+export const SQL_CASO_QUE_BLOQUEIA = `r.tipo IN ('kyc', 'categoria', 'duplicado')
+     AND (r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado', 'recurso_aberto')
+       OR (SELECT l.decisao FROM platform.review_decision_log l
+            WHERE l.case_id = r.id AND l.decisao IN ('aprovar', 'rejeitar')
+            ORDER BY l.em DESC, l.id DESC LIMIT 1) = 'rejeitar')`;
+
 export const SQL_REVISAO_PENDENTE = `SELECT EXISTS (SELECT 1 FROM platform.review_case r
-   WHERE r.onboarding_id = $1 AND r.tipo IN ('kyc', 'categoria', 'duplicado')
-     AND r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado', 'recurso_aberto')) AS pendente`;
+   WHERE r.onboarding_id = $1 AND ${SQL_CASO_QUE_BLOQUEIA}) AS pendente`;
 
 export const SQL_AVANCAR_CASO = `SELECT platform.advance_case($1, $2, $3) AS fase`;
 
@@ -514,8 +524,7 @@ export const SQL_APROVAVEIS = `SELECT c.id::text AS id, c.tenant_id::text AS ten
   FROM platform.onboarding_case c
  WHERE c.fase IN ('kyc_pendente', 'em_revisao')
    AND NOT EXISTS (SELECT 1 FROM platform.review_case r
-                    WHERE r.onboarding_id = c.id AND r.tipo IN ('kyc', 'categoria', 'duplicado')
-                      AND r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado', 'recurso_aberto'))
+                    WHERE r.onboarding_id = c.id AND ${SQL_CASO_QUE_BLOQUEIA})
    AND cardinality(platform.aprovacao_em_falta(c.id)) = 0
  ORDER BY c.fase_at, c.id
  LIMIT $1`;
@@ -581,7 +590,7 @@ export class OnboardingsSql implements OnboardingsDaRevisao {
     return r.rows[0] === undefined ? null : onboardingDe(r.rows[0]);
   }
 
-  async marcarFase(id: string, fase: "rejeitado" | "kyc_pendente"): Promise<boolean> {
+  async marcarFase(id: string, fase: "rejeitado" | "kyc_pendente" | "em_revisao"): Promise<boolean> {
     return (await this.#c.query(SQL_MARCAR_FASE, [id, fase])).rows.length === 1;
   }
 

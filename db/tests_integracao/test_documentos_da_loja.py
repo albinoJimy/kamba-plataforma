@@ -23,6 +23,7 @@ import secrets
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import ligacao
 from tests import factories
@@ -32,6 +33,7 @@ from tests_integracao import documentos
 from tests_integracao.base import ComServico, chave_de_32, esperar_por, lancar_python, porta_livre, url_da_base
 from tests_integracao.test_onboarding_web import ASSINATURA, _kek, convite
 
+REPO = Path(__file__).resolve().parents[2]
 PEPPER = chave_de_32()
 TIPOS = ("nif", "alvara", "bi", "banco")
 MOTIVO = "vi os quatro e batem certo"
@@ -102,9 +104,8 @@ class TestDocumentosDaLoja(ComServico):
         except ValueError:
             return codigo, lido, c
 
-    def registar(self, categoria: str = "moda") -> tuple[str, str, documentos.Papeis]:
-        """O dono abre o convite, preenche, e confirma o codigo. `(registo, sessao, os papeis dele)`."""
-        semente = secrets.randbelow(10**7)
+    def preencher(self, semente: int, categoria: str = "moda") -> tuple[str, dict]:
+        """O dono abre o convite e preenche. `(o NIF, o que o registo respondeu)`."""
         rede = f"10.{secrets.randbelow(250)}.{secrets.randbelow(250)}.7"
         nif, token = f"5{semente:09d}", convite()
         codigo, pagina, _ = self.pedir("GET", f"/entrar?c={token}", rede=rede)
@@ -121,6 +122,12 @@ class TestDocumentosDaLoja(ComServico):
             "telefone": f"+2449{semente:08d}", "desafio": desafio, "solucao": solucao, "honeypot": "",
             "chave": secrets.token_hex(12)}, rede=rede)
         self.assertEqual(codigo, 200, f"{aceite}{self.web.diagnostico()}")
+        return nif, aceite
+
+    def registar(self, categoria: str = "moda") -> tuple[str, str, documentos.Papeis]:
+        """O dono preenche o registo e confirma o codigo. `(registo, sessao, os papeis dele)`."""
+        semente = secrets.randbelow(10**7)
+        nif, aceite = self.preencher(semente, categoria)
         propria = ligacao.ligar("admin")  # uma por dono: registam-se varios ao mesmo tempo
         self.addCleanup(propria.close)
         cursor = propria.cursor()
@@ -162,13 +169,17 @@ class TestDocumentosDaLoja(ComServico):
     def caso(self, registo: str) -> str:
         return self.uma("SELECT id::text FROM platform.review_case WHERE onboarding_id = %s ORDER BY fila_at DESC LIMIT 1", registo)
 
-    def docs(self, pessoa: str, *linhas: str, codigo_certo: int = 0) -> str:
+    def docs(self, pessoa: str, *linhas: str, codigo_certo: int = 0, aplicar: bool = True) -> str:
         """A consola verdadeira. O lote espera dois minutos antes de aplicar o que se decidiu nela; aqui passam logo."""
         codigo, texto = na_consola(pessoa, *linhas, perfil="documentos")
         self.assertEqual(codigo, codigo_certo, texto)
+        if aplicar:
+            self.aplicar()
+        return texto
+
+    def aplicar(self) -> None:
         self.cursor().execute("UPDATE platform.review_case SET efeito_pendente_at = efeito_pendente_at - interval '3 minutes' "
                               "WHERE efeito_pendente_at IS NOT NULL")
-        return texto
 
     def assinar_contratos(self, registo: str) -> None:
         cursor = self.cursor()
@@ -208,10 +219,12 @@ class TestDocumentosDaLoja(ComServico):
         self.assertEqual(r["estado"]["etapa"], "contratos", self.uma(
             "SELECT array_agg(doc_tipo || ':' || resultado || ':' || flags::text) FROM platform.kyc_check WHERE onboarding_id = %s", registo))
         self.assertEqual(self.aprovado(registo), 0, "sem contratos nao ha aprovacao")
+        self.assertTrue(esperar_por(lambda: self.avisos(registo) == [("falta_aceitar", None, True)], 15), self.avisos(registo))
         self.assinar_contratos(registo)
         self.ate(dono, "aprovado")
         self.assertEqual(self.aprovado(registo), 1)
-        self.assertTrue(esperar_por(lambda: self.avisos(registo) == [("aprovado", None, True)], 15), self.avisos(registo))
+        self.assertTrue(esperar_por(lambda: self.avisos(registo) == [("falta_aceitar", None, True), ("aprovado", None, True)], 15),
+                        self.avisos(registo))
         # Aprovada, ja nao recebe nada. E o que se guardou nao se le.
         self.assertEqual(self.enviar(dono, "bi", papel("bi"))["motivo"], "caso")
         guardados = [corpo for corpo, _ in self.armazem.objectos.values()]
@@ -257,11 +270,13 @@ class TestDocumentosDaLoja(ComServico):
         texto = self.docs("rui", f"aprovar-caso {caso}", MOTIVO)
         self.assertIn("aprovado:", texto)
         self.ate(dono, "contratos")
+        # Quem espera por uma pessoa pode ter fechado a pagina: o aviso chega antes de assinar.
+        self.assertTrue(esperar_por(lambda: self.avisos(registo)[-1][0] == "falta_aceitar", 15), self.avisos(registo))
         self.assinar_contratos(registo)
         self.ate(dono, "aprovado")
         self.assertEqual(self.aprovado(registo), 1)
         self.assertTrue(esperar_por(lambda: [(a[0], a[2]) for a in self.avisos(registo)] == [
-            ("pedir_info", True), ("aprovado", True)], 15), self.avisos(registo))
+            ("pedir_info", True), ("falta_aceitar", True), ("aprovado", True)], 15), self.avisos(registo))
 
     def test_o_conjunto_adversarial_nunca_se_aprova_sozinho(self) -> None:
         """As classes do conjunto do KAM-087, desenhadas aqui e lidas pelo caminho verdadeiro."""
@@ -317,6 +332,98 @@ class TestDocumentosDaLoja(ComServico):
         self.docs("ana", f"aprovar-caso {self.caso(registo)}", "vende loica e brinquedos")
         self.ate(dono, "contratos")
 
+    def test_quem_uma_pessoa_recusou_nao_se_aprova_e_um_recurso_ganho_segue(self) -> None:
+        # Tudo certo, contratos incluidos, e so falta uma pessoa ver a categoria. Ela recusa.
+        registo, dono, papel = self.registar("artigos de feira")
+        for tipo in TIPOS:
+            self.enviar(dono, tipo, papel(tipo))
+        self.assinar_contratos(registo)
+        caso = self.caso(registo)
+        self.docs("ana", f"recusar-caso {caso}", "vende artigos contrafeitos", aplicar=False)
+        # A carencia da decisao: o ciclo da varias voltas com o caso fechado e a recusa por aplicar.
+        self.assertFalse(esperar_por(lambda: self.aprovado(registo) > 0, 5), "aprovou quem uma pessoa recusou")
+        self.aplicar()
+        self.assertTrue(self.ate(dono, "recusado")["podeRecorrer"])
+        self.assertTrue(esperar_por(lambda: [(a[0], a[2]) for a in self.avisos(registo)] == [("rejeitado", True)], 15), self.avisos(registo))
+        # Volta a abrir o convite com os mesmos dados: e o mesmo registo, e nao um vazio.
+        nif = hmac.new(base64.b64decode(PEPPER), b"kamba/onboarding/nif/v1\0" + papel.nif.encode(), hashlib.sha256).digest()
+        self.preencher(papel.semente, "artigos de feira")
+        self.assertEqual(self.uma("SELECT count(*) FROM platform.onboarding_case WHERE nif_hmac = %s", nif), 1)
+        self.assertEqual(self.pedir("POST", "/api/recurso-do-registo", {}, dono)[1], {"aberto": True})
+        self.docs("rui", f"aprovar-caso {caso}", "vi as facturas, sao artigos dele")
+        self.ate(dono, "aprovado")
+        self.assertEqual(self.aprovado(registo), 1)
+
+    def test_um_recurso_ganho_antes_dos_documentos_volta_a_pedi_los(self) -> None:
+        registo, dono, papel = self.registar("bebidas alcoolicas")
+        self.ate(dono, "recusado")
+        self.pedir("POST", "/api/recurso-do-registo", {}, dono)
+        caso = self.caso(registo)
+        self.docs("ana", f"recusar-caso {caso}", "vende bebidas sem licenca")
+        self.assertTrue(self.ate(dono, "recusado")["podeRecorrer"], "da decisao de uma pessoa tambem se recorre")
+        self.assertEqual(self.pedir("POST", "/api/recurso-do-registo", {}, dono)[1], {"aberto": True})
+        self.docs("rui", f"aprovar-caso {caso}", "tem licenca de bebidas")
+        self.ate(dono, "documentos")
+        for tipo in TIPOS:
+            r = self.enviar(dono, tipo, papel(tipo))
+        self.assertEqual(r["estado"]["etapa"], "contratos", r)
+        self.assinar_contratos(registo)
+        self.ate(dono, "aprovado")
+
+    def test_o_que_uma_pessoa_viu_e_aprovou_nao_se_volta_a_pedir(self) -> None:
+        registo, dono, papel = self.registar()
+        for tipo in ("nif", "alvara", "banco"):
+            self.enviar(dono, tipo, papel(tipo))
+        for n in range(3):
+            r = self.enviar(dono, "bi", documentos.papel([], papel.semente * 100 + n))
+        self.assertEqual((r["estado"]["etapa"], r["estado"]["podeRecorrer"]), ("recusado", True))
+        self.assertTrue(esperar_por(lambda: self.avisos(registo) == [("rejeitado", "nao_foi_possivel_validar", True)], 15), self.avisos(registo))
+        self.assertEqual(self.pedir("POST", "/api/recurso-do-registo", {}, dono)[1], {"aberto": True})
+        caso = self.caso(registo)
+        # Pede dois, e nao so o ultimo.
+        self.docs("ana", f"pedir-documento {caso} nif", "o cartao esta cortado")
+        self.docs("ana", f"pedir-documento {caso} bi", "a fotografia esta tremida")
+        estado = self.ate(dono, "documentos")["documentos"]
+        self.assertEqual((estado["nif"], estado["bi"]), ("pedido", "pedido"))
+        novo = documentos.Papeis(self.leitor, papel.nif, papel.semente + 1)
+        self.assertEqual(self.enviar(dono, "nif", novo("nif"))["estado"]["documentos"]["bi"], "pedido")
+        self.assertFalse(self.enviar(dono, "bi", documentos.papel([], papel.semente * 100 + 9))["legivel"])
+        # A maquina nao o le, e a pessoa le.
+        codigo = 1 if self.uma("SELECT prioridade FROM platform.review_case WHERE id = %s", caso) <= 2 else 0
+        self.docs("ana", f"aprovar-caso {caso}", MOTIVO, codigo_certo=codigo)
+        if codigo:
+            self.docs("rui", f"aprovar-caso {caso}", MOTIVO)
+        self.ate(dono, "contratos")
+        self.assertEqual(self.enviar(dono, "bi", papel("bi"))["motivo"], "caso")
+        self.assinar_contratos(registo)
+        self.ate(dono, "aprovado")
+
+    def test_dois_extractos_do_mesmo_banco_nao_sao_o_mesmo_documento(self) -> None:
+        def marcas(registo: str) -> list[str]:
+            return self.uma("SELECT flags FROM platform.kyc_check WHERE onboarding_id = %s", registo)
+
+        (r1, d1, p1), (r2, d2, p2), (r3, d3, _) = (self.registar() for _ in range(3))
+        extractos = [documentos.digital(["EXTRACTO DE CONTA", f"TITULAR: DONO {p.semente}"], p.semente) for p in (p1, p2)]
+        for dono, ficheiro in ((d1, extractos[0]), (d2, extractos[1]), (d3, extractos[0])):
+            self.assertTrue(self.enviar(dono, "banco", ficheiro)["aceite"])
+        self.assertNotIn("imagem_reutilizada", marcas(r1) + marcas(r2))
+        self.assertIn("imagem_reutilizada", marcas(r3), "o mesmo ficheiro, noutro registo")
+
+    def test_quem_parou_a_meio_abandona_se_e_quem_espera_por_nos_nao(self) -> None:
+        parado, dono, papel = self.registar()
+        self.enviar(dono, "bi", papel("bi"))
+        a_espera, dono, papel = self.registar("artigos de feira")
+        self.enviar(dono, "bi", papel("bi"))
+        cursor = self.cursor()
+        cursor.execute("SET session_replication_role = replica")
+        for registo in (parado, a_espera):
+            cursor.execute("UPDATE platform.onboarding_case SET fase_at = now() - interval '31 days' WHERE id = %s", (registo,))
+            cursor.execute("UPDATE platform.kyc_check SET criado_at = now() - interval '31 days' WHERE onboarding_id = %s", (registo,))
+        cursor.execute("SET session_replication_role = origin")
+        fase = "SELECT fase FROM platform.onboarding_case WHERE id = %s"
+        self.assertTrue(esperar_por(lambda: self.uma(fase, parado) == "abandonado", 15), self.lote.diagnostico())
+        self.assertEqual(self.uma(fase, a_espera), "kyc_pendente")
+
     def test_o_que_ataca_nao_entra_e_nao_para_os_outros(self) -> None:
         registo, dono, papel = self.registar()
         bomba = b"%PDF-1.4\n" + b"1 0 obj<</Type/Catalog/Pages 1 0 R/Kids[1 0 R]/Count 999999999>>endobj\n" * 2000
@@ -337,10 +444,11 @@ class TestDocumentosDaLoja(ComServico):
 
     def test_dois_donos_ao_mesmo_tempo_e_ninguem_ve_o_do_outro(self) -> None:
         um, outro = self.registar(), self.registar()
-        with concurrent.futures.ThreadPoolExecutor(4) as fios:
-            feitos = list(fios.map(lambda x: self.enviar(x[0][1], x[1], x[0][2](x[1])), [
-                (um, "nif"), (outro, "nif"), (um, "bi"), (outro, "bi")]))
-        self.assertTrue(all(r["aceite"] and r["legivel"] for r in feitos), feitos)
+        # Dois donos juntos, e cada um com um ficheiro de cada vez: um registo so ocupa um lugar.
+        with concurrent.futures.ThreadPoolExecutor(2) as fios:
+            for tipo in ("nif", "bi"):
+                feitos = list(fios.map(lambda x, t=tipo: self.enviar(x[1], t, x[2](t)), (um, outro)))
+                self.assertTrue(all(r["aceite"] and r["legivel"] for r in feitos), feitos)
         for registo, dono, _ in (um, outro):
             self.assertEqual(self.uma("SELECT count(*) FROM platform.kyc_check WHERE onboarding_id = %s", registo), 2)
             self.assertEqual(self.estado(dono)["documentos"], {"nif": "recebido", "bi": "recebido", "alvara": "em_falta", "banco": "em_falta"})
@@ -368,8 +476,16 @@ class TestDocumentosDaLoja(ComServico):
             "SELECT extraido_enc IS NULL FROM platform.kyc_check WHERE onboarding_id = %s", registo), 10))
 
     def test_as_series_do_alerta_existem(self) -> None:
-        with urllib.request.urlopen(f"http://127.0.0.1:{self.p_lote}/metrics", timeout=10) as r:
-            texto = r.read().decode()
+        def ler() -> str:
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.p_lote}/metrics", timeout=10) as r:
+                return r.read().decode()
+
+        self.assertTrue(esperar_por(lambda: "antivirus_assinaturas_age_seconds" in ler(), 20), self.lote.diagnostico())
+        texto = ler()
         self.assertIn("\nregisto_documentos_ligado 1\n", texto)
-        for serie in ("registo_por_decidir_age_seconds", "registo_aviso_por_dar_age_seconds"):
+        # Todas as que as regras do Prometheus usam, lidas das regras: uma serie que ninguem expoe e um alerta que nao toca.
+        regras = (REPO / "infra/compose/prometheus/regras/kamba.yml").read_text(encoding="utf-8")
+        series = set(re.findall(r"\b(?:registo|antivirus)_[a-z_]+_age_seconds\b", regras))
+        self.assertEqual(len(series), 4, series)
+        for serie in series:
             self.assertRegex(texto, rf"(?m)^{serie} [0-9.e+-]+$")

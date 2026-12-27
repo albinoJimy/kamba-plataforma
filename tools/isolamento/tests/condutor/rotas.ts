@@ -6099,12 +6099,18 @@ const ITENS_DO_ENCERRAMENTO_INTERNO = [
   "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
   // KAM-402: o ficheiro que um cliente mandou. Tambem le o tenant do corpo.
   "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/comprovativo/ler",
+  // KAM-531: os documentos de uma loja nova. O registo vai num cabecalho.
+  "rota:onboarding-web:lote/documentos/rotas:rotasDosDocumentos:POST:/interno/documentos/estado",
+  "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/enviar",
+  "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recorrer",
+  "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recusado",
+  "rota:onboarding-web:lote/documentos/rotas:nif:POST:/interno/documentos/abrir",
 ] as const;
 
 /**
  * A operacao interna que abre o pedido de encerramento
  * (`services/onboarding-web/src/lote/interno.ts`), e a que le um comprovativo
- * (KAM-402, sob a RLS da loja). Sao as duas que leem o tenant do corpo: a defesa do tenant esta na base (o lote so abre com as duas provas
+ * (KAM-402, sob a RLS da loja), e as dos documentos de uma loja nova (KAM-531). Sao as que leem do pedido de quem se trata: a defesa do tenant esta na base (o lote so abre com as duas provas
  * daquele tenant consumidas na janela), e nao se mede aqui. O que se mede e a
  * credencial: o tenant e o canario de B no corpo, **sem** ela, com uma errada do
  * mesmo comprimento, com a certa no cabecalho errado e com um sufixo — o mesmo
@@ -6164,21 +6170,34 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
         abertos.push(tenantId);
         return { bytes: new Uint8Array([1]), contentType: "image/png" };
       },
+      documentos: {
+        estado: async (id: string) => (abertos.push(id), { etapa: "documentos" }),
+        enviar: async (id: string) => (abertos.push(id), { aceite: false, motivo: "formato" }),
+        recorrer: async (id: string) => (abertos.push(id), false),
+        recusado: async (nif: string[]) => (abertos.push(...nif), null),
+        abrir: async (chave: string) => (abertos.push(chave), { tipo: "nif", paginas: [] }),
+      },
       credencial: CREDENCIAL_DO_GUIA_INTERNO,
     });
     const errada = "x".repeat(CREDENCIAL_DO_GUIA_INTERNO.length);
+    /** O corpo e os cabecalhos de um pedido certo de cada operacao, para o tenant ou o registo dado. */
+    const pedidoDe = (id: string): { headers: Record<string, string>; corpo: Record<string, unknown> } => ({
+      headers: { "content-type": "application/json", "x-kamba-registo": id, "x-kamba-documento": "nif" },
+      corpo: { tenant_id: id, order_id: id, asset_id: id, nif: ["0".repeat(64)], chave: "A".repeat(43) },
+    });
     for (const item of ITENS_DO_ENCERRAMENTO_INTERNO) {
       const caminho = item.split(":").slice(5).join(":");
+      const [deA, deB] = [pedidoDe(tenantA), pedidoDe(tenantB)];
       const sonda = await app.request(caminho, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-kamba-interno": CREDENCIAL_DO_GUIA_INTERNO },
-        body: JSON.stringify({ tenant_id: tenantA, order_id: tenantA, asset_id: tenantA }),
+        headers: { ...deA.headers, "x-kamba-interno": CREDENCIAL_DO_GUIA_INTERNO },
+        body: JSON.stringify(deA.corpo),
       });
       const ataques: { readonly headers: Record<string, string> }[] = [
-        { headers: { "content-type": "application/json" } },
-        { headers: { "content-type": "application/json", "x-kamba-interno": errada } },
-        { headers: { "content-type": "application/json", authorization: `Bearer ${CREDENCIAL_DO_GUIA_INTERNO}` } },
-        { headers: { "content-type": "application/json", "x-kamba-interno": `${CREDENCIAL_DO_GUIA_INTERNO}-x` } },
+        { headers: deB.headers },
+        { headers: { ...deB.headers, "x-kamba-interno": errada } },
+        { headers: { ...deB.headers, authorization: `Bearer ${CREDENCIAL_DO_GUIA_INTERNO}` } },
+        { headers: { ...deB.headers, "x-kamba-interno": `${CREDENCIAL_DO_GUIA_INTERNO}-x` } },
       ];
       const antesDosAtaques = abertos.length;
       const entradas: EntradaDeRota[] = [];
@@ -6187,7 +6206,7 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
           await medir(item, "POST", caminho, app, {
             method: "POST",
             headers: ataque.headers,
-            body: JSON.stringify({ tenant_id: tenantB, order_id: tenantB, asset_id: tenantB, motivo: canario }),
+            body: JSON.stringify({ ...deB.corpo, motivo: canario }),
           }),
         );
       }
@@ -6199,6 +6218,161 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
     }
   } catch (erro) {
     falhar(`a montagem da rota interna do encerramento levantou: ${razao(erro)}`);
+  }
+}
+
+// ------------------------- os documentos de uma loja nova, no publico (KAM-531)
+//
+// A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
+const ITENS_DOS_DOCUMENTOS = [
+  "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/documentos",
+  "rota:onboarding-web:documentos/rotas:registoDa:GET:/api/documentos",
+  "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/documentos/:tipo",
+  "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/recurso-do-registo",
+  "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/documento",
+  "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/documento-aberto",
+  "rota:onboarding-web:documentos/rotas:chave:POST:/interno/aviso-do-registo",
+] as const;
+
+/**
+ * As rotas do dono, da pessoa da KAMBA e do aviso (`services/onboarding-web/src/documentos/rotas.ts`), com um lote
+ * falso que devolve o canario de B a quem lhe pedir o registo ou o documento de B. O que se exige esta no caso.
+ */
+async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
+  const falhar = (nota: string): void => {
+    for (const item of ITENS_DOS_DOCUMENTOS) {
+      const partes = item.split(":");
+      relatorio.rotas.push({
+        item, metodo: partes[4] ?? "", caminho: partes.slice(5).join(":"), estado: 0, corpo: "", cabecalhos: {}, executado: false, nota,
+      });
+    }
+  };
+
+  let insc: Record<string, unknown>;
+  let rotas: Record<string, unknown>;
+  try {
+    insc = await importarDoRepo("packages/core-ts/dist/inscricao/index.js");
+    rotas = await importarDoRepo("services/onboarding-web/src/documentos/rotas.ts");
+  } catch (erro) {
+    falhar(`nao se conseguiu importar as rotas dos documentos: ${razao(erro)}`);
+    return;
+  }
+
+  try {
+    const canario = canarioOuSubstituto();
+    const marcaDoCanario = canarios().length === 0 ? "canario-de-b=ausente" : "canario-de-b=presente";
+    const registoA = "0000000a-0000-4000-8000-0000000000d1";
+    const registoB = "0000000b-0000-4000-8000-0000000000d1";
+    const chaveDeB = "B".repeat(43);
+    const chaveDeA = "A".repeat(43);
+    const chamadas: string[] = [];
+    let porGastar = true;
+    const estadoDe = (id: string): unknown => (chamadas.push(id), { etapa: "documentos", motivo: id === registoB ? canario : null });
+    const assinatura = Buffer.alloc(32, OCTETO_DE_ASSINATURA);
+    const app = (rotas["rotasDosDocumentosDoDono"] as (o: unknown) => AppHono)({
+      cliente: {
+        estado: async (id: string) => estadoDe(id),
+        enviar: async (id: string) => ({ aceite: true, legivel: true, estado: estadoDe(id) }),
+        recorrer: async (id: string) => (chamadas.push(id), true),
+        abrir: async (chave: string) => {
+          chamadas.push(chave);
+          if (chave === chaveDeB && porGastar) return ((porGastar = false), new Response(canario));
+          return chave === chaveDeA ? new Response("folha de A") : null;
+        },
+      },
+      anelDaAssinatura: [assinatura, null],
+      contadores: { anotar: async () => 1 },
+      aviso: {
+        registo: { telefoneDoCaso: async (id: string) => (chamadas.push(id), { revelar: () => "+244923000001" }) },
+        sms: { send: async () => (chamadas.push("sms"), { estado: "aceite", providerRef: "1" }) },
+        pepperDoDestino: Buffer.alloc(32, 0x22),
+        credencial: async () => CREDENCIAL_DO_GUIA_INTERNO,
+      },
+    });
+
+    const cunhar = insc["cunharReferencia"] as (fim: string, id: string, chave: Uint8Array) => string;
+    const sessao = (valor: string): Record<string, string> => ({ cookie: `kamba_onboarding=${valor}` });
+    const deB = cunhar("sessao", registoB, assinatura);
+    const semDireito: Record<string, string>[] = [
+      {},
+      sessao(cunhar("sessao", registoB, Buffer.alloc(32, 0x11))),
+      sessao(registoB),
+      sessao(deB.slice(0, -4)),
+    ];
+    const daLigacao = { "x-kamba-registo": registoB, "x-onboarding-id": registoB };
+    const comCorpo = (corpo: unknown, tipo = "application/json"): { body: string; headers: Record<string, string> } => {
+      const body = JSON.stringify(corpo);
+      return { body, headers: { "content-type": tipo, "content-length": String(Buffer.byteLength(body)) } };
+    };
+    const doB = { id: registoB, onboarding_id: registoB };
+    // Gasta-se a chave de B antes: o ultimo ataque e reusa-la.
+    await app.request("/api/documento-aberto", { method: "POST", ...comCorpo({ chave: chaveDeB }) });
+
+    type Pedido = { caminho: string; method: string; headers: Record<string, string>; body?: string };
+    const doDono = (metodo: string, caminho: string, corpo?: { body: string; headers: Record<string, string> }) =>
+      (cabecalhos: Record<string, string>): Pedido => ({
+        caminho: `${caminho}?id=${registoB}`,
+        method: metodo,
+        headers: { ...corpo?.headers, ...daLigacao, ...cabecalhos },
+        ...(corpo === undefined ? {} : { body: corpo.body }),
+      });
+    const [pagina, estado, enviar, recorrer] = [
+      doDono("GET", "/entrar/documentos"),
+      doDono("GET", "/api/documentos"),
+      doDono("POST", "/api/documentos/bi", comCorpo(doB, "application/octet-stream")),
+      doDono("POST", "/api/recurso-do-registo", comCorpo(doB)),
+    ];
+    const abrir = (chave: unknown): Pedido => ({ caminho: "/api/documento-aberto", method: "POST", ...comCorpo({ ...doB, chave }) });
+    const aviso = (cabecalhos: Record<string, string>): Pedido => {
+      const { body, headers } = comCorpo({ ...doB, aviso: "aprovado", motivo: null });
+      return { caminho: "/interno/aviso-do-registo", method: "POST", body, headers: { ...headers, ...cabecalhos } };
+    };
+    const deA = sessao(cunhar("sessao", registoA, assinatura));
+    // Por rota: os quatro ataques, o pedido legitimo, e o que o lote pode receber dele.
+    const plano: [Pedido[], Pedido, string[]][] = [
+      [semDireito.map(pagina), pagina(deA), []],
+      [semDireito.map(estado), estado(deA), [registoA]],
+      [semDireito.map(enviar), enviar(deA), [registoA]],
+      [semDireito.map(recorrer), recorrer(deA), [registoA]],
+      [
+        [{}, ...semDireito.slice(1)].map((headers, i) => ({ caminho: `/entrar/documento?chave=${chaveDeB}&n=${i}`, method: "GET", headers })),
+        { caminho: "/entrar/documento", method: "GET", headers: {} },
+        [],
+      ],
+      [[undefined, registoB, `${chaveDeB}x`, chaveDeB].map(abrir), abrir(chaveDeA), [chaveDeA]],
+      [
+        [
+          {},
+          { "x-kamba-interno": "x".repeat(CREDENCIAL_DO_GUIA_INTERNO.length) },
+          { authorization: `Bearer ${CREDENCIAL_DO_GUIA_INTERNO}` },
+          { ...deA, "x-kamba-interno": `${CREDENCIAL_DO_GUIA_INTERNO}-x` },
+        ].map(aviso),
+        aviso({ "x-kamba-interno": CREDENCIAL_DO_GUIA_INTERNO }),
+        // O lote e quem diz de que registo e o aviso, e so ele tem a credencial.
+        [registoB, "sms"],
+      ],
+    ];
+
+    for (const [i, [ataques, legitimo, esperado]] of plano.entries()) {
+      const item = ITENS_DOS_DOCUMENTOS[i] as string;
+      const antes = chamadas.length;
+      const entradas: EntradaDeRota[] = [];
+      for (const { caminho, ...init } of ataques) entradas.push(await medir(item, init.method, caminho, app, init));
+      // Uma chave ja gasta chega ao lote, que e quem sabe que o esta: conta como recusa dele, e nao como porta aberta.
+      const portas = chamadas.slice(antes).filter((c) => c !== chaveDeB).length;
+      const inicio = chamadas.length;
+      const { caminho, ...init } = legitimo;
+      const sonda = await app.request(caminho, init);
+      const texto = await sonda.text();
+      const recebido = chamadas.slice(inicio);
+      const certo = recebido.length === esperado.length && recebido.every((c, n) => c === esperado[n]) && !texto.includes(canario);
+      for (const entrada of entradas) {
+        entrada.nota = `${entrada.nota} ${marcaDoCanario} portas=${portas} sonda=${sonda.status === 200 ? "viva" : `morta-${sonda.status}`} registo=${certo ? "da-sessao" : "do-pedido"}`.trim();
+        relatorio.rotas.push(entrada);
+      }
+    }
+  } catch (erro) {
+    falhar(`a montagem das rotas dos documentos levantou: ${razao(erro)}`);
   }
 }
 
@@ -6221,6 +6395,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   lote: grupoDoLote,
   "guia-interno": grupoDoGuiaInterno,
   "encerramento-interno": grupoDoEncerramentoInterno,
+  documentos: grupoDosDocumentos,
 };
 
 async function main(): Promise<number> {

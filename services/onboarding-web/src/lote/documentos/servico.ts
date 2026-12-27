@@ -15,7 +15,8 @@
  *
  * **Um ficheiro de cada vez.** O processo é o que decide os pagamentos parados e os encerramentos de
  * todas as lojas: dois PDF grandes ao mesmo tempo não podem gastar-lhe a memória. Três esperam; ao
- * quarto diz-se que está ocupado, e a página volta a tentar sozinha.
+ * quarto diz-se que está ocupado, e a página volta a tentar sozinha. **E um só por registo**: quem mandar
+ * vários ao mesmo tempo não enche a fila dos outros.
  */
 
 import { createHash } from "node:crypto";
@@ -45,7 +46,7 @@ import { ArmazenamentoIndisponivelError, type StorageProvider } from "@kamba/cor
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 
 import { classificadorPelaLista } from "./categoria.ts";
-import { aceita, estadoDoRegisto, lerRegisto, type EstadoDoRegisto } from "./estado.ts";
+import { SQL_RECUSA_AUTOMATICA, aceita, estadoDoRegisto, lerRegisto, type EstadoDoRegisto } from "./estado.ts";
 
 /** Quantos ficheiros um registo pode mandar, contando os que não se leram. *Proposta*. */
 export const FICHEIROS_POR_REGISTO = 24;
@@ -53,8 +54,13 @@ export const FICHEIROS_POR_REGISTO = 24;
 /** Quantos ficheiros esperam pela vez, além do que se está a ler. *Proposta*. */
 export const FICHEIROS_A_ESPERA = 3;
 
-/** Porque um ficheiro não entrou. `ocupado` e `mais_tarde` não são culpa dele. */
-export type RecusaDoFicheiro = MotivoDaRecusa | "ja_recebido" | "limite" | "ocupado" | "mais_tarde";
+/**
+ * Porque um ficheiro não entrou. `ocupado` e `mais_tarde` não são culpa dele. `limite` são tentativas a mais
+ * numa hora; `esgotado`, ficheiros a mais neste registo, e isso não passa com o tempo. `demora`: a resposta
+ * não chegou a tempo, e o ficheiro pode ter entrado.
+ */
+export type RecusaDoFicheiro =
+  | MotivoDaRecusa | "ja_recebido" | "limite" | "esgotado" | "ocupado" | "mais_tarde" | "demora";
 
 export type RespostaAoEnvio =
   | { readonly aceite: false; readonly motivo: RecusaDoFicheiro }
@@ -85,12 +91,20 @@ export const SQL_RECUSAR_PELA_CATEGORIA = `
   UPDATE platform.onboarding_case SET fase = 'rejeitado' WHERE id = $1 AND fase = 'kyc_pendente' RETURNING id
 `;
 
+/**
+ * O registo recusado mais recente com este NIF, sem outro vivo. O índice único do NIF só conhece os vivos;
+ * o dono de um recusado precisa de lá voltar para ler porquê e recorrer.
+ */
+export const SQL_RECUSADO_COM_O_NIF = `
+  SELECT c.id::text AS id, c.fase FROM platform.onboarding_case c
+   WHERE c.nif_hmac = ANY($1::bytea[]) AND c.fase NOT IN ('abandonado', 'cancelado')
+   ORDER BY (c.fase = 'rejeitado'), c.fase_at DESC LIMIT 1
+`;
+
 /** Só de um registo recusado sem que ninguém o visse. */
 export const SQL_REABRIR = `
   UPDATE platform.onboarding_case c SET fase = 'kyc_pendente'
-   WHERE c.id = $1 AND c.fase = 'rejeitado'
-     AND NOT EXISTS (SELECT 1 FROM platform.review_case r
-                      WHERE r.onboarding_id = c.id AND r.tipo IN ('kyc', 'categoria', 'duplicado'))
+   WHERE c.id = $1 AND c.fase = 'rejeitado' AND ${SQL_RECUSA_AUTOMATICA}
   RETURNING c.id
 `;
 export const SQL_PARA_REVISAO = `
@@ -130,6 +144,7 @@ export class DocumentosDoRegisto {
   readonly #o: OpcoesDosDocumentos;
   #vez: Promise<unknown> = Promise.resolve();
   #aEspera = 0;
+  readonly #comEnvio = new Set<string>();
 
   constructor(opcoes: OpcoesDosDocumentos) {
     this.#o = opcoes;
@@ -148,16 +163,22 @@ export class DocumentosDoRegisto {
   async enviar(onboardingId: string, tipo: TipoDeDocumento, bytes: Uint8Array): Promise<RespostaAoEnvio> {
     // O formato vê-se antes de esperar: quem mandou o ficheiro errado sabe-o já.
     if (detectarFormato(bytes) === null) return { aceite: false, motivo: "formato" };
-    return this.#porSuaVez(async () => {
+    return this.#porSuaVez(onboardingId, async () => {
       const r = await lerRegisto(this.#o.lote, onboardingId);
       if (r === null) return { aceite: false, motivo: "caso" };
       const antes = estadoDoRegisto(r);
       if (antes.etapa !== "documentos") return { aceite: false, motivo: "caso" };
       if (!aceita(antes, tipo)) return { aceite: false, motivo: "ja_recebido" };
-      if (r.ficheiros >= FICHEIROS_POR_REGISTO) return { aceite: false, motivo: "limite" };
+      if (r.ficheiros >= FICHEIROS_POR_REGISTO) return { aceite: false, motivo: "esgotado" };
       let recebido: Recebido;
       try {
-        recebido = await this.#o.kyc.receber(onboardingId, tipo, bytes, { comPessoa: r.comPessoa });
+        recebido = await this.#o.kyc.receber(onboardingId, tipo, bytes, {
+          comPessoa: r.comPessoa,
+          aindaServe: async () => {
+            const agora = await lerRegisto(this.#o.lote, onboardingId);
+            return agora !== null && aceita(estadoDoRegisto(agora), tipo);
+          },
+        });
       } catch (erro) {
         if (eDaCasa(erro)) return { aceite: false, motivo: "mais_tarde" };
         throw erro;
@@ -198,7 +219,7 @@ export class DocumentosDoRegisto {
     }
     if ((await this.#o.lote.query(SQL_REABRIR, [onboardingId])).rows.length === 0) return false;
     const categoria = (await this.#o.lote.query<Record<string, unknown>>(SQL_CATEGORIA_DO_REGISTO, [onboardingId])).rows[0];
-    if (categoria?.["decisao"] === "bloqueada") {
+    if (categoria?.["decisao"] === "bloqueada" && categoria["com_caso"] !== true) {
       await this.#abrirCategoria(onboardingId, categoria, "condicional");
       return true;
     }
@@ -228,9 +249,26 @@ export class DocumentosDoRegisto {
     return { tipo: l.doc_tipo, paginas: (await this.#o.rasterizador.rasterizar(bytes, formato)).paginas };
   }
 
-  /** A categoria e, com os quatro documentos lidos, o K1. */
+  /** O registo recusado de que o dono deste NIF ainda pode recorrer, ou `null`. */
+  async recusado(nifHmacs: readonly string[]): Promise<string | null> {
+    const l = (
+      await this.#o.lote.query<{ id: string; fase: string }>(SQL_RECUSADO_COM_O_NIF, [nifHmacs.map((h) => Buffer.from(h, "hex"))])
+    ).rows[0];
+    if (l?.fase !== "rejeitado") return null;
+    const r = await lerRegisto(this.#o.lote, l.id);
+    if (r === null) return null;
+    const e = estadoDoRegisto(r);
+    return e.podeRecorrer || e.etapa === "recurso" ? l.id : null;
+  }
+
+  /**
+   * A categoria e, com os quatro documentos lidos, o K1. Com o KYC já resolvido, ou com um documento pedido
+   * ainda por chegar, não há K1 a fazer.
+   */
   async avaliar(onboardingId: string): Promise<void> {
     await this.categoria(onboardingId);
+    const r = await lerRegisto(this.#o.lote, onboardingId);
+    if (r === null || !r.emFalta.includes("kyc") || r.pedidos.length > 0) return;
     await this.#o.kyc.decidir(onboardingId);
   }
 
@@ -293,15 +331,17 @@ export class DocumentosDoRegisto {
     };
   }
 
-  async #porSuaVez(fazer: () => Promise<RespostaAoEnvio>): Promise<RespostaAoEnvio> {
-    if (this.#aEspera > FICHEIROS_A_ESPERA) return { aceite: false, motivo: "ocupado" };
+  async #porSuaVez(onboardingId: string, fazer: () => Promise<RespostaAoEnvio>): Promise<RespostaAoEnvio> {
+    if (this.#aEspera > FICHEIROS_A_ESPERA || this.#comEnvio.has(onboardingId)) return { aceite: false, motivo: "ocupado" };
     this.#aEspera++;
+    this.#comEnvio.add(onboardingId);
     const minha = this.#vez.then(fazer);
     this.#vez = minha.catch(() => {});
     try {
       return await minha;
     } finally {
       this.#aEspera--;
+      this.#comEnvio.delete(onboardingId);
     }
   }
 }

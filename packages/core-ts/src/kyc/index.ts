@@ -4,7 +4,7 @@
  */
 
 export * from "./contrato.ts";
-export { AntivirusClamd, AntivirusIndisponivelError, PEDACO, veredictoDe } from "./antivirus.ts";
+export { AntivirusClamd, AntivirusIndisponivelError, PEDACO, dataDasAssinaturas, veredictoDe } from "./antivirus.ts";
 export { ArmazemCifrado, DocumentoSemUrlError } from "./armazem.ts";
 export { ChaveDoDocumentoError, CifraAesGcm, CifraComAnel, type AnelDaCifra } from "./cifra.ts";
 export {

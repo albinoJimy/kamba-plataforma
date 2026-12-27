@@ -513,7 +513,11 @@ documentos na página do registo, por fotografia ou PDF até 8 MiB e 3 páginas 
 4. O ficheiro e o que se leu guardam-se cifrados, com uma chave que só o lote tem.
 5. Com os quatro lidos, as regras aprovam sozinhas ou mandam o caso a uma pessoa da KAMBÁ, que abre cada documento uma vez com a chave dela
    ([`../runbooks/registo-por-decidir.md`](../runbooks/registo-por-decidir.md)).
-6. O dono lê a resposta na página e por SMS, e recorre uma vez. Com um documento que se leu mal três vezes, o recurso leva-o a uma pessoa.
+6. O dono lê a resposta na página e por SMS, e recorre uma vez. Com um documento que se leu mal três vezes, o recurso leva-o a uma pessoa. Para voltar,
+   abre o mesmo convite e escreve os mesmos dados, mesmo depois de recusado.
+
+Uma recusa dada por uma pessoa trava a aprovação automática até ser revertida em recurso. Um PDF que já traz texto só conta como repetido se for o mesmo
+ficheiro (decisão do fundador de 2026-12-27): dois extractos do mesmo banco são iguais à vista. As fotografias continuam a comparar-se pela imagem.
 
 Aprovado o K1 e a categoria, falta o aceite dos contratos (KAM-444); só depois sai o `tenant.approved`, e a loja nasce no §5. **Por calibrar:** com
 documentos desenhados por nós, o `tesseract` dá aos números uma confiança à volta dos 0,90 que a regra exige, e por isso conta-se com muitos casos a ir a
@@ -521,7 +525,7 @@ uma pessoa. Com os documentos reais angolanos é NÃO VERIFICADO.
 
 - A validação do NIF por consulta à AGT: mecanismo NÃO VERIFICADO; no Piloto é humana (T&S).
 - O selo mostra-se na loja e, em Clusters, no índice (`../exploracao/06` §1.2: «selo verificado como pré-requisito de crédito»). **Revoga-se** por sanção, mudança de titular ou documento caducado.
-- Os documentos ficam no STO (ADR-014) com URL assinada, acesso restrito a T&S e retenção até ao encerramento + prazo legal (CGT NÃO VERIFICADO; parametrizar). Os de um registo recusado ou abandonado apagam-se ao fim de 30 dias (*proposta*, a confirmar por parecer, KAM-104); em produção o prazo e a referência do parecer são obrigatórios. Os do K1 não têm URL assinada: quem os vê passa pelo lote, que os decifra.
+- Os documentos ficam no STO (ADR-014) com URL assinada, acesso restrito a T&S e retenção até ao encerramento + prazo legal (CGT NÃO VERIFICADO; parametrizar). Um registo parado à espera do dono abandona-se aos 30 dias (*proposta*). Os documentos de um recusado ou abandonado apagam-se ao fim de outros 30 dias (*proposta*, a confirmar por parecer, KAM-104); em produção o prazo e a referência do parecer são obrigatórios. Os do K1 não têm URL assinada: quem os vê passa pelo lote, que os decifra.
 - O Piloto aceita **só segmento A** (NIF obrigatório; `../exploracao/14` §1). KYC mais leve para o segmento B não é desenhado (§12).
 
 ---

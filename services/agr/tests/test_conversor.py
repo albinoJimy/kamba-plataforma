@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
+import platform
 import json
 import re
 import shutil
@@ -161,6 +163,26 @@ class TestConversor(unittest.TestCase):
         self.assertEqual(resposta.status_code, 200)
         self.assertRegex(resposta.text, r"\t5417")
 
+    def test_uma_folha_que_esgota_o_tesseract_e_dela_e_nao_da_casa(self) -> None:
+        antes = conversor.correr
+
+        async def esgotou(*_):
+            return -9, b""
+
+        conversor.correr = esgotou
+        self.addCleanup(setattr, conversor, "correr", antes)
+        self.assertEqual(self.cliente.post("/tsv", content=b"x").status_code, 422)
+
+    def test_diz_se_um_pdf_e_digital_ou_a_fotografia_de_um(self) -> None:
+        def digital(dados: bytes, formato: str) -> bool:
+            corpo = self.pedir(dados, formato).content
+            return json.loads(corpo[4:4 + struct.unpack(">I", corpo[:4])[0]])["digital"]
+
+        texto = filho._FOLHA_NOSSA.replace(b"(KAMBA) Tj ET ", b"(EXTRACTO DA CONTA DA LOJA DA RITA) Tj ET ")
+        self.assertTrue(digital(texto, "pdf"))
+        self.assertFalse(digital(pdf(1), "pdf"))
+        self.assertFalse(digital(em("PNG"), "png"))
+
     def test_a_sonda(self) -> None:
         self.assertEqual(self.cliente.get("/healthz").json()["status"], "ok")
 
@@ -186,11 +208,41 @@ class TestFecho(unittest.TestCase):
 
     def test_sem_rede_sem_processos_e_sem_escrita(self) -> None:
         for codigo in ("socket.socket()", "socket.socketpair()", "os.fork()", "subprocess.run(['/bin/true'])",
-                       "os.execv('/bin/true', ['true'])", "os.kill(os.getppid(), 15)"):
+                       "os.execv('/bin/true', ['true'])", "os.kill(os.getppid(), 15)", "open('/etc/hostname')"):
             with self.subTest(codigo=codigo):
                 self.assertEqual(self.dentro(codigo), "PermissionError")
-        # Escrever num ficheiro acaba com o processo (`SIGXFSZ`), ou da erro.
-        self.assertNotEqual(self.dentro("f = open('/tmp/kam531', 'wb', 0); f.write(b'x')"), "passou")
+        self.assertEqual(self.dentro("open('/tmp/kam531', 'wb', 0)"), "PermissionError")
+
+    @unittest.skipUnless(platform.machine() == "x86_64", "os numeros sao os do x86_64")
+    def test_nao_ha_sinal_por_outra_via(self) -> None:
+        """`tkill`, `tgkill`, `rt_sigqueueinfo`, `rt_tgsigqueueinfo` e `pidfd_send_signal`: o `kill` nao e a unica."""
+        for numero in (200, 234, 129, 297, 424):
+            codigo = f"r = libc.syscall({numero}, os.getppid(), os.getppid(), 0, 0); assert r == -1 and ctypes.get_errno() == 1"
+            texto = f"""
+import ctypes, os, runpy
+libc = ctypes.CDLL(None, use_errno=True)
+runpy.run_path({str(conversor.FILHO)!r})['fechar'](com_programa=True)
+{codigo}
+os.write(1, b'fechado'); os._exit(0)
+"""
+            feito = subprocess.run([sys.executable, "-c", texto], capture_output=True, timeout=30)
+            self.assertEqual(feito.stdout, b"fechado", (numero, feito.stderr[-300:]))
+
+    @unittest.skipIf(os.geteuid() == 0 and not shutil.which("setpriv"), "o root le a memoria de todos")
+    def test_a_memoria_do_servico_nao_se_abre_de_outro_processo(self) -> None:
+        """Como na imagem, os dois com a mesma conta sem privilegios: um filho tomado nao escreve no servico."""
+        texto = f"""
+import os, subprocess, sys
+sys.path[:0] = {[p for p in sys.path if p]!r}
+from kamba_agr.conversor import __main__ as conversor
+abrir = [sys.executable, '-c', 'import os,sys; os.close(os.open("/proc/%s/mem" % sys.argv[1], os.O_RDWR))', str(os.getpid())]
+antes = subprocess.run(abrir, stderr=subprocess.DEVNULL).returncode
+conversor.fechar_a_memoria()
+print(antes, subprocess.run(abrir, stderr=subprocess.DEVNULL).returncode)
+"""
+        conta = ["setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--inh-caps=-all", "--"] if os.geteuid() == 0 else []
+        feito = subprocess.run([*conta, sys.executable, "-c", texto], capture_output=True, timeout=30, text=True)
+        self.assertEqual(feito.stdout.split(), ["0", "1"], feito.stderr[-600:])
 
     def test_a_memoria_tem_tecto(self) -> None:
         self.assertEqual(self.dentro(f"bytearray({filho.MEMORIA_MAXIMA})"), "MemoryError")

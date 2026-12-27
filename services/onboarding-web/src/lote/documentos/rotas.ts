@@ -5,6 +5,7 @@
  * POST /interno/documentos/estado     em que ponto está o registo, para o dono dele
  * POST /interno/documentos/enviar     um ficheiro, no corpo; o registo e o tipo vão nos cabeçalhos
  * POST /interno/documentos/recorrer   o recurso do dono
+ * POST /interno/documentos/recusado   o registo recusado de que o dono de um NIF ainda pode recorrer
  * POST /interno/documentos/abrir      as páginas de um documento, com a chave de uma vez só
  * ```
  *
@@ -39,7 +40,7 @@ export function empacotar(paginas: readonly Pagina[]): Uint8Array {
   return Buffer.concat([tamanho, cabeca, ...paginas.map((p) => p.cinzento)]);
 }
 
-/** Monta as quatro na app interna. Sem os documentos (a flag desligada), respondem 503. */
+/** Monta-as na app interna. Sem os documentos (a flag desligada), respondem 503. */
 export function rotasDosDocumentos(documentos: DocumentosDoRegisto | null): Hono {
   const app = new Hono();
 
@@ -68,6 +69,15 @@ export function rotasDosDocumentos(documentos: DocumentosDoRegisto | null): Hono
     const id = (c.req.header(CABECALHO_DO_REGISTO) ?? "").toLowerCase();
     if (!UUID.test(id)) return c.json({ erro: "pedido" }, 400);
     return c.json({ aberto: await documentos.recorrer(id) }, 200);
+  });
+
+  app.post("/interno/documentos/recusado", async (c) => {
+    if (documentos === null) return c.json({ erro: "indisponivel" }, 503);
+    const nif = ((await c.req.json().catch(() => null)) as { nif?: unknown } | null)?.nif;
+    if (!Array.isArray(nif) || nif.length === 0 || nif.length > 4 || !nif.every((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h))) {
+      return c.json({ erro: "pedido" }, 400);
+    }
+    return c.json({ registo: await documentos.recusado(nif as string[]) }, 200);
   });
 
   app.post("/interno/documentos/abrir", async (c) => {

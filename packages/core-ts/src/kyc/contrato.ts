@@ -207,6 +207,11 @@ export interface Pagina {
 export interface Rasterizado {
   readonly paginas: readonly Pagina[];
   readonly software: readonly string[];
+  /**
+   * Um PDF com texto, e não a fotografia de um documento. O resumo visual não o distingue de outro do mesmo
+   * modelo: dois extractos do mesmo banco dão o mesmo.
+   */
+  readonly digital?: boolean;
 }
 
 /**
@@ -346,10 +351,20 @@ export interface RepositorioDeVerificacoes {
   porSha(onboardingId: string, sha256: string): Promise<Verificacao | null>;
   /** Insere. Se o `(onboarding_id, sha256)` já existe, devolve a que lá está. */
   inserir(nova: VerificacaoNova): Promise<{ readonly verificacao: Verificacao; readonly repetida: boolean }>;
+  /**
+   * O mesmo ficheiro, agora como outro documento (KAM-531): estava ilegível no sítio onde o dono o pôs
+   * primeiro, e leu-se como `tipo`. Fica uma linha só, a contar de agora.
+   */
+  reler(
+    id: string,
+    lido: Pick<VerificacaoNova, "tipo" | "extraidoCifrado" | "flags" | "resultado">,
+  ): Promise<Verificacao>;
   /** Todas as verificações do caso, das mais antigas para as mais recentes. */
   doCaso(onboardingId: string): Promise<readonly Verificacao[]>;
   /** Há um `phash` de **outro** caso a Hamming ≤ `maximo` deste? */
   phashVistoNoutroCaso(onboardingId: string, phash: string, maximo: number): Promise<boolean>;
+  /** Este mesmo ficheiro, octeto a octeto, já entrou **noutro** caso? */
+  ficheiroVistoNoutroCaso(onboardingId: string, sha256: string): Promise<boolean>;
   /**
    * Grava o resultado e o *score* do caso nas verificações dadas.
    *

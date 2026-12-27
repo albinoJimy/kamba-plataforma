@@ -1,6 +1,6 @@
 """Uma pessoa da KAMBA ve os documentos de um registo e decide o caso, pela chave dela (KAM-531, revisao `0172`).
 
-O lote que recebe os documentos e aplica a decisao mede-se em `packages/core-ts/tests_bd/documentos.bd.test.ts`.
+O lote que recebe os documentos e aplica a decisao mede-se em `db/tests_integracao/test_documentos_da_loja.py`.
 Aqui, quem ve e quem decide: a consola, as funcoes da base, o rasto e a descida.
 
 **O nome conta**, pela razao do `test_um_so_portao.py`: deixa linhas na `audit_log`, e corre depois dele.
@@ -51,14 +51,17 @@ class TestDocumentosDeUmRegisto(ComBase):
                 self.c.execute(f"DELETE FROM platform.{tabela} WHERE {coluna} = ANY(%s::uuid[])", (self.casos,))
         self.c.execute("SET session_replication_role = origin")
 
-    def registo(self, *, tipo: str = "kyc", prioridade: int = 5, nome: str = "Loja da Rita") -> tuple[str, str, str]:
-        """Um registo em revisao, com um BI entregue e um caso a espera. `(loja, caso, documento)`."""
+    def registo(self, *, tipo: str = "kyc", prioridade: int = 5, nome: str = "Loja da Rita",
+                tipos: tuple[str, ...] = ("nif", "alvara", "banco")) -> tuple[str, str, str]:
+        """Um registo em revisao, com o BI e os outros `tipos` entregues, e um caso a espera. `(loja, caso, documento)`."""
         self.c.execute(
             "INSERT INTO platform.onboarding_case (origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, "
             "phone_enc, phone_hmac, fase) VALUES ('convite', %s, 'moda', '\\x01', %s, '\\x02', %s, 'em_revisao') "
             "RETURNING id::text, tenant_id::text", (nome, chave(), chave()))
         registo, loja = self.c.fetchone()
         self.casos.append(loja)
+        for outro in tipos:
+            self.documento(registo, loja, outro)
         documento = self.documento(registo, loja)
         self.c.execute(
             "INSERT INTO platform.review_case (tenant_id, onboarding_id, tipo, motivo_codigo, motivo_interno, "
@@ -68,12 +71,12 @@ class TestDocumentosDeUmRegisto(ComBase):
             (loja, registo, tipo, prioridade))
         return loja, self.c.fetchone()[0], documento
 
-    def documento(self, registo: str, loja: str) -> str:
+    def documento(self, registo: str, loja: str, tipo: str = "bi") -> str:
         sha = chave()
         self.c.execute(
             "INSERT INTO platform.kyc_check (onboarding_id, tenant_id, doc_tipo, doc_ref, sha256, extraido_enc, flags, "
-            "resultado, versao_regras) VALUES (%s, %s, 'bi', %s, %s, '\\x01', '{nif_divergente}', 'fila', '1.0.0') "
-            "RETURNING id::text", (registo, loja, f"t/{loja}/kyc_documento/{sha.hex()[:8]}", sha))
+            "resultado, versao_regras) VALUES (%s, %s, %s, %s, %s, '\\x01', '{nif_divergente}', 'fila', '1.0.0') "
+            "RETURNING id::text", (registo, loja, tipo, f"t/{loja}/kyc_documento/{sha.hex()[:8]}", sha))
         return self.c.fetchone()[0]
 
     def caso(self, caso: str) -> tuple:
@@ -151,9 +154,23 @@ class TestDocumentosDeUmRegisto(ComBase):
         self.assertEqual(na_base(loja, DECIDIR, caso, "aprovar", MOTIVO, None, "rui"), "falta_outra_pessoa")
         self.assertEqual(na_base(loja, DECIDIR, caso, "aprovar", MOTIVO, None, "ana"), "registo_aprovado")
         self.assertEqual(self.caso(caso)[:2], ("decidido", True))
+        # E um documento novo tambem: a segunda pessoa nao aprova o que a primeira nao viu.
+        loja, caso, documento = self.registo(prioridade=1)
+        self.assertEqual(na_base(loja, DECIDIR, caso, "aprovar", MOTIVO, None, "ana"), "falta_outra_pessoa")
+        self.c.execute("SELECT onboarding_id::text FROM platform.kyc_check WHERE id = %s", (documento,))
+        self.documento(self.c.fetchone()[0], loja, "nif")
+        self.assertNotIn("uma ja aprovou", self.docs("rui", "documentos")[1])
+        self.assertEqual(na_base(loja, DECIDIR, caso, "aprovar", MOTIVO, None, "rui"), "falta_outra_pessoa")
+        self.assertEqual(na_base(loja, DECIDIR, caso, "aprovar", MOTIVO, None, "ana"), "registo_aprovado")
         # Recusar pede so uma.
         loja, caso, _ = self.registo(prioridade=1)
         self.assertEqual(na_base(loja, DECIDIR, caso, "rejeitar", MOTIVO, None, "ana"), "registo_recusado")
+
+    def test_sem_os_quatro_documentos_nao_se_aprova(self) -> None:
+        loja, caso, _ = self.registo(tipos=("nif", "alvara"))
+        self.assertEqual(na_base(loja, DECIDIR, caso, "aprovar", MOTIVO, None, "ana"), "registo_incompleto")
+        self.assertEqual(self.caso(caso), ("aberto", False, []))
+        self.assertEqual(na_base(loja, DECIDIR, caso, "pedir_info", MOTIVO, "banco", "ana"), "registo_documento_pedido")
 
     def test_pedir_um_documento_deixa_o_caso_a_espera_do_dono(self) -> None:
         loja, caso, documento = self.registo()
@@ -257,7 +274,7 @@ class TestDocumentosDeUmRegisto(ComBase):
     def test_todos_os_desfechos_tem_texto(self) -> None:
         self.c.execute("SELECT string_agg(prosrc, '') FROM pg_proc WHERE proname = ANY(%s)", (list(FUNCOES),))
         devolvidos = set(re.findall(r"'((?:registo|documento)_[a-z_]+|falta_outra_pessoa)'", self.c.fetchone()[0]))
-        self.assertEqual(len(devolvidos), 10)
+        self.assertEqual(len(devolvidos), 11)
         self.assertEqual(devolvidos - set(bg.DESFECHOS), set())
 
     def test_o_que_se_le_nao_leva_identificadores(self) -> None:

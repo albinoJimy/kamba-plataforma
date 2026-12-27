@@ -16,7 +16,7 @@ import { ClienteDosDocumentos, DocumentosIndisponiveisError } from "../src/docum
 import { paginaDoDocumento, paginaDosDocumentos } from "../src/documentos/pagina.ts";
 import { ENVIOS_AO_MESMO_TEMPO, ENVIOS_POR_HORA, rotasDosDocumentosDoDono, type OpcoesDosDocumentosDoDono } from "../src/documentos/rotas.ts";
 import { soTermosPermitidos } from "../src/lote/documentos/categoria.ts";
-import { DocumentosPorConfigurarError, VARIAVEIS_DOS_DOCUMENTOS as V, lerDocumentos } from "../src/lote/documentos/configuracao.ts";
+import { DocumentosPorConfigurarError, VARIAVEIS_DOS_DOCUMENTOS as V, entregaFechada, lerDocumentos } from "../src/lote/documentos/configuracao.ts";
 import { estadoDoRegisto, type EstadoDoRegisto, type LeituraDoRegisto } from "../src/lote/documentos/estado.ts";
 import { portasDosDocumentos } from "../src/lote/documentos/montagem.ts";
 
@@ -30,7 +30,7 @@ const ESTADO: EstadoDoRegisto = {
   podeRecorrer: false,
 };
 
-function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown } = {}) {
+function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown; prazo?: number } = {}) {
   const visto: string[] = [];
   const sms: unknown[][] = [];
   const app = rotasDosDocumentosDoDono({
@@ -41,6 +41,7 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
       abrir: async (chave) => (visto.push(`abrir:${chave}`), chave.startsWith("A") ? new Response("xyz") : null),
     },
     anelDaAssinatura: [CHAVE, null],
+    ...(o.prazo === undefined ? {} : { prazoDoFicheiroMs: o.prazo }),
     contadores: { anotar: async () => o.notas ?? 1 },
     aviso: {
       registo: { telefoneDoCaso: async () => (o.telefone === undefined ? { revelar: () => "+244923000111" } : o.telefone) as never },
@@ -52,8 +53,13 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
   return { app, visto, sms };
 }
 
-const envio = (corpo: string | Uint8Array<ArrayBuffer>, cabecalhos: Record<string, string> = {}): RequestInit => ({
-  method: "POST", body: corpo, headers: { ...COOKIE, "content-type": "application/octet-stream", ...cabecalhos },
+/** A sessão de outro registo. */
+const outro = (n: number): Record<string, string> => ({
+  cookie: `kamba_onboarding=${cunharReferencia("sessao", REGISTO.replace(/.$/, String(n)), CHAVE)}`,
+});
+
+const envio = (corpo: string | Uint8Array<ArrayBuffer> | ReadableStream, cabecalhos: Record<string, string> = {}): RequestInit => ({
+  method: "POST", body: corpo, headers: { ...COOKIE, "content-type": "application/octet-stream", "content-length": String((corpo as string).length ?? 9), ...cabecalhos }, duplex: "half",
 });
 
 describe("KAM-531: quem entra", () => {
@@ -102,12 +108,48 @@ describe("KAM-531: o que se recusa aqui", () => {
     let soltar = (): void => {};
     const presos = new Promise<void>((r) => (soltar = r));
     const { app } = montar({ enviar: async () => (await presos, { aceite: true, legivel: true, estado: ESTADO }) });
-    const aCaminho = Array.from({ length: ENVIOS_AO_MESMO_TEMPO }, () => app.request("/api/documentos/bi", envio("abc")));
+    const aCaminho = Array.from({ length: ENVIOS_AO_MESMO_TEMPO }, (_, n) => app.request("/api/documentos/bi", envio("abc", outro(n))));
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(await (await app.request("/api/documentos/bi", envio("abc"))).json(), { aceite: false, motivo: "ocupado" });
     soltar();
     for (const r of await Promise.all(aCaminho)) assert.equal(((await r.json()) as { aceite: boolean }).aceite, true);
     assert.equal(((await (await app.request("/api/documentos/bi", envio("abc"))).json()) as { aceite: boolean }).aceite, true);
+  });
+
+  it("sem o tamanho dito não se lê nada", async () => {
+    const { app, visto } = montar();
+    const semTamanho = envio("abc");
+    delete (semTamanho.headers as Record<string, string>)["content-length"];
+    assert.equal((await app.request("/api/documentos/bi", semTamanho)).status, 411);
+    assert.deepEqual(visto, []);
+  });
+
+  it("um dono só ocupa um lugar, e um ficheiro que não chega ao fim larga-o", async () => {
+    const { app, visto } = montar({ prazo: 60 });
+    const parado = (): ReadableStream => new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(3)) });
+    const presos = Array.from({ length: ENVIOS_AO_MESMO_TEMPO }, () => app.request("/api/documentos/bi", envio(parado())));
+    await new Promise((r) => setTimeout(r, 10));
+    const deOutro = await app.request("/api/documentos/bi", envio("abc", outro(1)));
+    assert.equal(((await deOutro.json()) as { aceite: boolean }).aceite, true, "o outro dono entra");
+    const motivos = await Promise.all(presos.map(async (r) => ((await (await r).json()) as { motivo: string }).motivo));
+    assert.deepEqual(motivos.sort(), ["demora", "ocupado", "ocupado", "ocupado"]);
+    assert.equal(visto.length, 1, "o que não chegou inteiro não vai ao lote");
+    assert.equal(((await (await app.request("/api/documentos/bi", envio("abc"))).json()) as { aceite: boolean }).aceite, true);
+  });
+
+  it("uma resposta que não chega a tempo não diz que o ficheiro ficou de fora", async () => {
+    const lento = new ClienteDosDocumentos({
+      base: "http://lote", credencial: async () => "x", buscar: async () => { throw new DOMException("tarde", "TimeoutError"); },
+    });
+    assert.deepEqual(await lento.enviar(REGISTO, "bi", new Uint8Array(1)), { aceite: false, motivo: "demora" });
+    await assert.rejects(lento.estado(REGISTO), DocumentosIndisponiveisError);
+  });
+
+  it("o registo recusado de um NIF: só um identificador, ou nada", async () => {
+    const com = (registo: unknown) => new ClienteDosDocumentos({ base: "http://lote", credencial: async () => "x", buscar: async () => Response.json({ registo }) });
+    assert.equal(await com(REGISTO).recusado(["a"]), REGISTO);
+    assert.equal(await com(null).recusado(["a"]), null);
+    for (const mau of [undefined, 7, "RITA"]) await assert.rejects(com(mau).recusado(["a"]), DocumentosIndisponiveisError);
   });
 
   it("o lote em baixo é um 503, e uma resposta fora do contrato também", async () => {
@@ -181,6 +223,12 @@ describe("KAM-531: a flag e a configuração", () => {
     }
   });
 
+  it("sem parecer em produção, a página de registo também não promete a entrega", () => {
+    assert.equal(entregaFechada("prod", certa), V.parecer);
+    assert.equal(entregaFechada("prod", { ...certa, [V.parecer]: "PARECER-1" }), null);
+    assert.equal(entregaFechada("staging", certa), null);
+  });
+
   it("mal configurada fecha a entrega e diz a variável, sem levantar", async () => {
     const ditos: unknown[] = [];
     const portas = await portasDosDocumentos({
@@ -204,8 +252,8 @@ describe("KAM-531: a categoria pela lista fechada", () => {
 
 describe("KAM-531: o que o dono vê", () => {
   const base: LeituraDoRegisto = {
-    tenantId: REGISTO, fase: "kyc_pendente", documentos: {}, ficheiros: 0, pedido: null, comPessoa: false, emFalta: ["kyc", "screening", "aceite"],
-    emRecurso: false, recorrivel: null, semCaso: true, motivo: null,
+    tenantId: REGISTO, fase: "kyc_pendente", documentos: {}, ficheiros: 0, pedidos: [], comPessoa: false, emFalta: ["kyc", "screening", "aceite"],
+    emRecurso: false, recorrivel: null, recusaAutomatica: true, apagado: false, motivo: null,
   };
   const lidos = { nif: "lido", alvara: "lido", bi: "lido", banco: "lido" } as const;
   const etapa = (r: Partial<LeituraDoRegisto>): string => estadoDoRegisto({ ...base, ...r }).etapa;
@@ -219,11 +267,15 @@ describe("KAM-531: o que o dono vê", () => {
     assert.equal(etapa({ fase: "rejeitado" }), "recusado");
     assert.equal(etapa({ fase: "rejeitado", emRecurso: true }), "recurso");
     assert.equal(etapa({ fase: "aguarda_es" }), "aprovado");
-    const pedido = estadoDoRegisto({ ...base, documentos: lidos, pedido: "bi", comPessoa: true });
-    assert.deepEqual([pedido.etapa, pedido.documentos.bi, pedido.documentos.nif], ["documentos", "pedido", "recebido"]);
+    const pedido = estadoDoRegisto({ ...base, documentos: lidos, pedidos: ["bi", "nif"], comPessoa: true });
+    assert.deepEqual([pedido.etapa, pedido.documentos.bi, pedido.documentos.nif], ["documentos", "pedido", "pedido"]);
+    // O que uma pessoa aprovou não se volta a pedir, mesmo que a máquina não o tenha lido.
+    assert.equal(etapa({ documentos: { ...lidos, bi: "ilegivel" }, emFalta: ["aceite"] }), "contratos");
     assert.equal(estadoDoRegisto({ ...base, documentos: { bi: "ilegivel" } }).documentos.bi, "repetir");
     // Um recurso que já se gastou não se oferece outra vez.
-    assert.equal(estadoDoRegisto({ ...base, fase: "rejeitado", semCaso: false }).podeRecorrer, false);
+    assert.equal(estadoDoRegisto({ ...base, fase: "rejeitado", recusaAutomatica: false }).podeRecorrer, false);
+    // E com os documentos já apagados não há o que ver num recurso.
+    assert.equal(estadoDoRegisto({ ...base, fase: "rejeitado", apagado: true }).podeRecorrer, false);
   });
 
   it("os guiões das páginas são JavaScript válido, e nada neles vem de um pedido", () => {

@@ -34639,7 +34639,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
-    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido}"
+    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar}"
     literais:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -34647,6 +34647,7 @@ entradas:
       - "rejeitado"
       - "pedir_info"
       - "recurso_decidido"
+      - "falta_aceitar"
     nomes:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -34654,8 +34655,34 @@ entradas:
       - "rejeitado"
       - "pedir_info"
       - "recurso_decidido"
+      - "falta_aceitar"
     nomes_nota:
       - "enviado_at"
+      - "falta_aceitar"
+      - "revisao_falta_aceitar"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Um PDF que já nasceu com texto"
+    canonico: "digital, na resposta do conversor"
+    literais:
+      - "digital"
+      - "conversor"
+    nomes:
+      - "digital"
+      - "conversor"
+    nomes_nota:
+      - "sha256"
+      - "phash"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Quando se desiste de um registo parado"
+    canonico: "DIAS_ATE_ABANDONAR, 30 dias"
+    literais:
+      - "DIAS_ATE_ABANDONAR"
+    nomes:
+      - "DIAS_ATE_ABANDONAR"
+    nomes_nota:
+      - "abandonado"
     variantes_literais: []
   - seccao: "3.169"
     conceito: "Porque foi, no aviso"
@@ -34795,6 +34822,15 @@ entradas:
       - "antivirus_assinaturas_age_seconds"
     nomes:
       - "antivirus_assinaturas_age_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "A limpeza mais atrasada"
+    canonico: "registo_limpeza_age_seconds"
+    literais:
+      - "registo_limpeza_age_seconds"
+    nomes:
+      - "registo_limpeza_age_seconds"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.169"
@@ -40050,6 +40086,7 @@ dominios:
       - "rejeitado"
       - "pedir_info"
       - "recurso_decidido"
+      - "falta_aceitar"
     seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
     so_no_registo: false

@@ -88,6 +88,17 @@ export function mensagemDoAviso(aviso: Aviso, motivo: MotivoPublico | null): Men
             ASSINATURA,
         },
       };
+    case "falta_aceitar":
+      return {
+        sms: { modelo: "revisao_falta_aceitar", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: os seus documentos estão certos",
+          corpo:
+            "Os seus documentos estão certos. Falta aceitar os contratos.\n\n" +
+            "Volte à página de registo para ver o que falta." +
+            ASSINATURA,
+        },
+      };
     case "rejeitado": {
       const m = exigirMotivo(aviso, motivo);
       return {

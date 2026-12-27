@@ -8,8 +8,9 @@ Le o ficheiro da entrada padrao e escreve o resultado na saida. Corre pelo camin
 
 **Fecha-se antes de ler o primeiro octeto.** Primeiro importa o que precisa, depois poe os limites do sistema
 (memoria, processador, ficheiros) e o filtro das chamadas ao nucleo, e so entao le. Do filtro ficam de fora a
-rede, os processos novos e o acesso a outros processos; numa maquina para que nao ha filtro, recusa-se a correr.
-O `tsv` guarda a troca de programa, porque e o `tesseract` que corre a seguir, **com o mesmo filtro**: esse so
+rede, os processos novos, os ficheiros novos, os sinais e a memoria de outros processos; numa maquina para que nao
+ha filtro, recusa-se a correr. A memoria do servico fecha-a tambem ele, que se marca como nao inspecionavel.
+O `tsv` guarda a troca de programa e a abertura de ficheiros, porque e o `tesseract` que corre a seguir, **com o mesmo filtro**: esse so
 recebe um PNG feito por nos.
 
 Codigos de saida: **0** feito; **3** o ficheiro nao se abre; **4** tem paginas a mais; **5** a maquina nao
@@ -47,12 +48,14 @@ _PR_SET_SECCOMP, _PR_SET_NO_NEW_PRIVS, _MODO_FILTRO = 22, 38, 2
 _CARREGAR, _SE_IGUAL, _SE_MAIOR_OU_IGUAL, _DEVOLVER = 0x20, 0x15, 0x35, 0x06
 _DEIXAR, _RECUSAR, _MATAR = 0x7FFF0000, 0x00050001, 0x80000000  # RECUSAR devolve EPERM
 #: Por arquitectura: o numero dela no nucleo, as chamadas fechadas sempre (rede, `ptrace`, memoria de outros
-#: processos, sinais, `io_uring`, que faz rede sem as chamadas dela) e as que so o `tsv` precisa (`execve` e fios).
+#: processos, sinais por todas as vias, `io_uring`, que faz rede sem as chamadas dela) e as que so o `tsv` precisa
+#: (`execve`, fios, e abrir ficheiros: o `tesseract` le a lingua dele).
 _CHAMADAS = {
-    "x86_64": (0xC000003E, (41, 42, 43, 44, 46, 49, 50, 53, 62, 101, 288, 307, 310, 311, 322, 425, 426, 427, 434, 438),
-               (56, 57, 58, 59, 435)),
-    "aarch64": (0xC00000B7, (117, 129, 198, 199, 200, 201, 202, 203, 206, 211, 242, 269, 270, 271, 281, 425, 426, 427,
-                             434, 438), (220, 221, 435)),
+    "x86_64": (0xC000003E, (41, 42, 43, 44, 46, 49, 50, 53, 62, 101, 129, 200, 234, 288, 297, 307, 310, 311, 322, 424,
+                            425, 426, 427, 434, 438),
+               (2, 56, 57, 58, 59, 85, 257, 435, 437)),
+    "aarch64": (0xC00000B7, (117, 129, 130, 131, 138, 198, 199, 200, 201, 202, 203, 206, 211, 240, 242, 269, 270, 271,
+                             281, 424, 425, 426, 427, 434, 438), (56, 220, 221, 435, 437)),
 }
 
 
@@ -92,23 +95,28 @@ def _textos(*valores: object) -> list[str]:
     return [str(v)[:200] for v in valores if v][:5]
 
 
-def _de_um_pdf(dados: bytes, maximo: int) -> tuple[list, list[str]]:
+#: As letras a partir das quais um PDF e um documento digital, e nao a fotografia de um. *Proposta*.
+LETRAS_DE_UM_DIGITAL = 20
+
+
+def _de_um_pdf(dados: bytes, maximo: int) -> tuple[list, list[str], bool]:
     import pypdfium2
 
     documento = pypdfium2.PdfDocument(dados)
     if len(documento) > maximo:
         raise SystemExit(SAIDA_PAGINAS)
-    paginas = []
+    paginas, letras = [], 0
     for pagina in documento:
+        letras += pagina.get_textpage().count_chars()
         largura, altura = pagina.get_size()
         if not (largura > 0 and altura > 0):
             raise ValueError("pagina sem tamanho")
         paginas.append(pagina.render(scale=LADO_MAXIMO / max(largura, altura), grayscale=True).to_pil())
     meta = documento.get_metadata_dict()
-    return paginas, _textos(meta.get("Producer"), meta.get("Creator"))
+    return paginas, _textos(meta.get("Producer"), meta.get("Creator")), letras >= LETRAS_DE_UM_DIGITAL
 
 
-def _de_uma_imagem(dados: bytes, formato: str) -> tuple[list, list[str]]:
+def _de_uma_imagem(dados: bytes, formato: str) -> tuple[list, list[str], bool]:
     from PIL import Image, ImageOps
 
     imagem = Image.open(io.BytesIO(dados), formats=[formato.upper()])
@@ -126,20 +134,50 @@ def _de_uma_imagem(dados: bytes, formato: str) -> tuple[list, list[str]]:
         fundo = Image.new("RGBA", imagem.size, "white")
         fundo.alpha_composite(imagem.convert("RGBA"))
         imagem = fundo
-    return [imagem], software
+    return [imagem], software, False
 
 
 def paginas(dados: bytes, formato: str, maximo: int) -> bytes:
     """`<tamanho do cabecalho, 4 octetos><cabecalho JSON><paginas, uma a seguir a outra, um octeto por pixel>`."""
-    lidas, software = _de_um_pdf(dados, maximo) if formato == "pdf" else _de_uma_imagem(dados, formato)
+    lidas, software, digital = _de_um_pdf(dados, maximo) if formato == "pdf" else _de_uma_imagem(dados, formato)
     cinzentas = []
     for imagem in lidas:
         imagem = imagem.convert("L")
         imagem.thumbnail((LADO_MAXIMO, LADO_MAXIMO))
         cinzentas.append(imagem)
     cabecalho = json.dumps({
-        "paginas": [{"largura": i.width, "altura": i.height} for i in cinzentas], "software": software}).encode()
+        "paginas": [{"largura": i.width, "altura": i.height} for i in cinzentas], "software": software,
+        "digital": digital}).encode()
     return struct.pack(">I", len(cabecalho)) + cabecalho + b"".join(i.tobytes() for i in cinzentas)
+
+
+#: Uma folha nossa, com uma palavra e o programa que a fez. Sem tabela de posicoes: o PDFium reconstroi-a.
+_FOLHA_NOSSA = b"""%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 60 60]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>endobj
+4 0 obj<</Length 33>>stream
+BT /F 9 Tf 5 20 Td (KAMBA) Tj ET 
+endstream endobj
+5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj
+6 0 obj<</Producer(KAMBA)>>endobj
+trailer<</Root 1 0 R/Info 6 0 R/Size 7>>
+%%EOF
+"""
+
+
+def _aquecer(formato: str) -> None:
+    """Faz com uma folha nossa o caminho inteiro. O interprete e as bibliotecas so abrem certos ficheiros quando os
+    usam pela primeira vez, e depois do fecho ja nao se abre nenhum."""
+    from PIL import Image
+
+    if formato == "pdf":
+        paginas(_FOLHA_NOSSA, formato, 1)
+        return
+    folha, exif, saida = Image.new("LA" if formato == "png" else "RGB", (16, 24)), Image.Exif(), io.BytesIO()
+    exif[274], exif[305] = 6, "KAMBA"
+    folha.save(saida, formato.upper(), exif=exif)
+    paginas(saida.getvalue(), formato, 1)
 
 
 def _escrever(dados: bytes) -> None:
@@ -154,7 +192,10 @@ def main(argumentos: list[str]) -> int:
         if modo == "paginas":
             # Antes do fecho: carregar uma biblioteca pede memoria e ficheiros, e nada disto e de fora.
             import pypdfium2  # noqa: F401
-            from PIL import Image, JpegImagePlugin, PngImagePlugin  # noqa: F401
+            from PIL import Image, ImageOps, JpegImagePlugin, PngImagePlugin  # noqa: F401
+
+            Image.preinit()
+            _aquecer(argumentos[1])
         fechar(com_programa=modo == "tsv")
     except Exception:  # noqa: BLE001 - sem o fecho, nada se le
         return SAIDA_SEM_FECHO

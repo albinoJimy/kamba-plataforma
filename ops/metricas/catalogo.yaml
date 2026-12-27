@@ -545,6 +545,14 @@ metricas:
     ajuda: Idade das assinaturas do antivirus, em segundos.
     etiquetas: []
 
+  - nome: registo_limpeza_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Ha quanto tempo a limpeza dos documentos nao acaba sem falhas, em segundos.
+    etiquetas: []
+
   - nome: registo_documentos_ligado
     tipo: gauge
     fonte: services/onboarding-web/src/lote/documentos/ciclo.ts

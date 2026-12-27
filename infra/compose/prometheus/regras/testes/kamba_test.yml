@@ -1213,6 +1213,25 @@ tests:
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
 
   - interval: 1m
+    name: "registo_limpeza_parada: mais de um dia, TEM de disparar"
+    input_series:
+      - series: 'registo_limpeza_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '86400x30 86401x30'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: registo_limpeza_parada
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: registo_limpeza_parada
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ha mais de um dia que os documentos dos registos mortos nao se apagam todos."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+  - interval: 1m
     name: "registos_por_medir: ligado e sem leitura, TEM de disparar"
     input_series:
       - series: 'registo_documentos_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'

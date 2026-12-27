@@ -223,6 +223,12 @@ export interface OpcoesDeRegisto {
   readonly anelDaSessao: readonly (Uint8Array | null)[];
   readonly relogio?: Relogio;
   readonly alerta?: Alerta;
+  /**
+   * O caso recusado de que o dono deste NIF ainda pode recorrer, ou `null` (KAM-531). Pergunta-se só quando
+   * não há caso vivo: sem isto, quem abria outra vez o convite para recorrer começava um registo novo e
+   * vazio, e a recusa ficava sem saída. O código vai para o telefone **registado**, como em qualquer retoma.
+   */
+  readonly recusado?: (nifHmacs: readonly string[]) => Promise<string | null>;
 }
 
 /** O registo. */
@@ -235,6 +241,7 @@ export class Registo {
   readonly #anelDoToken: readonly (Uint8Array | null)[];
   readonly #anelDaSessao: readonly (Uint8Array | null)[];
   readonly #relogio: Relogio;
+  readonly #recusado: OpcoesDeRegisto["recusado"];
 
   constructor(opcoes: OpcoesDeRegisto) {
     this.#repositorio = opcoes.repositorio;
@@ -251,6 +258,7 @@ export class Registo {
     this.#anelDoToken = opcoes.anelDoToken;
     this.#anelDaSessao = opcoes.anelDaSessao;
     this.#relogio = opcoes.relogio ?? ((): Date => new Date());
+    this.#recusado = opcoes.recusado;
   }
 
   /** O desafio anti-bot que a página precisa, para esta rede. */
@@ -325,7 +333,7 @@ export class Registo {
       throw new RegistoRecusado(codigo, erro.recusa);
     }
 
-    const existente = await this.#casoComEsteNif(campos.nif);
+    const existente = (await this.#casoComEsteNif(campos.nif)) ?? (await this.#recusadoComEsteNif(campos.nif));
     return existente === null
       ? this.#criar(origem, campos, redeHmac, dispositivoHmac)
       : this.#recuperar(existente, campos.chave, redeHmac, dispositivoHmac);
@@ -539,6 +547,18 @@ export class Registo {
       if (caso !== null) return caso;
     }
     return null;
+  }
+
+  async #recusadoComEsteNif(nif: Nif): Promise<Caso | null> {
+    if (this.#recusado === undefined) return null;
+    let id: string | null;
+    try {
+      id = await this.#recusado(nif.hmacs);
+    } catch {
+      // Abrir um registo novo por não se saber do antigo tirava ao dono o recurso dele.
+      throw new RegistoRecusado("indisponivel", "recusado_por_ler");
+    }
+    return id === null ? null : this.#repositorio.porId(id);
   }
 
   /** Os casos vivos com este telefone, pela mesma razao do `#casoComEsteNif`. */

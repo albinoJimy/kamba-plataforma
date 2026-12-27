@@ -1030,6 +1030,12 @@ export class ServicoDeRevisao {
       if (r.estado === "em_falta") emFalta = r.falta;
       else aprovado = true;
     }
+    // **Um recurso ganho repõe o registo** quando a aprovação ainda não pode sair (KAM-531): os contratos vêm
+    // depois do KYC, e quem aprova quando chegarem é o varrimento, que não olha para `rejeitado`. Sem o KYC
+    // aprovado, volta à entrega dos documentos.
+    if (instancia === "recurso" && fase === "rejeitado" && !aprovado && !pendente && !rejeitadoPorOutro) {
+      await this.#d.onboardings.marcarFase(caso.onboardingId, kycAprovado ? "em_revisao" : "kyc_pendente");
+    }
     if (instancia === "recurso") await this.#avisar(caso, "recurso_decidido", null);
     else if (aprovado) await this.#avisar(caso, "aprovado", null);
     if (emFalta !== null) throw new AprovacaoEmFaltaError(emFalta);
