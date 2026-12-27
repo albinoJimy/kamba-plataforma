@@ -124,19 +124,21 @@ AVISO_AO_DONO_SEM_PAINEL: Final = (
     "banco."
 )
 
-#: As cobrancas por transferencia do contacto: as abertas, e as que declarou ha pouco.
+#: As cobrancas por transferencia do contacto: as abertas, as que declarou ha pouco, e as de um
+#: pedido que ainda esta a nascer (KAM-535).
 SQL_COBRANCAS: Final = (
     "SELECT * FROM (SELECT c.id, o.numero_publico, c.estado, c.criado_at, "
     "c.estado IN ('emitida', 'pendente_confirmacao') "
     "AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao') AS aberta, "
     "coalesce((SELECT max(d.criado_at) FROM platform.manual_confirmations d "
     "WHERE d.tenant_id = c.tenant_id AND d.charge_id = c.id AND d.fase = 'declaracao_cliente') "
-    "> now() - make_interval(secs => %s), false) AS no_passo "
+    "> now() - make_interval(secs => %s), false) AS no_passo, "
+    f"{pm.A_NASCER} AS a_nascer "
     "FROM platform.payment_charges c "
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     f"WHERE c.tenant_id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s "
     "AND c.metodo IS DISTINCT FROM %s) x "
-    "WHERE x.aberta OR x.no_passo ORDER BY x.criado_at DESC, x.id LIMIT 10"
+    "WHERE x.aberta OR x.no_passo OR x.a_nascer ORDER BY x.criado_at DESC, x.id LIMIT 10"
 )
 #: A cobranca de um toque em «Já paguei», aberta ou nao, se for deste contacto.
 SQL_COBRANCA_TOCADA: Final = (
@@ -234,6 +236,7 @@ class _Cobranca:
     estado: str
     aberta: bool
     no_passo: bool
+    a_nascer: bool = False
 
 
 def interessa(invocacoes: Sequence[Any], textos: Mapping[str, str]) -> bool:
@@ -379,17 +382,21 @@ class _Lote:
         return None
 
     def _e_o_comprovativo(self, invocacao: Any, asset_id: str, charge_id: str | None) -> bool:
-        abertas = [c for c in self._cobrancas() if c.aberta]
+        possiveis = [c for c in self._cobrancas() if c.aberta or c.a_nascer]
         if charge_id is not None:
-            alvo = next((c for c in abertas if c.charge_id == charge_id), None)
+            alvo = next((c for c in possiveis if c.charge_id == charge_id), None)
             if alvo is None:
                 return self._ja_nao_espera(invocacao, charge_id)
-        elif not abertas:
+        elif not possiveis:
             return self._responder(invocacao, "sem_cobranca", botoes=(BOTAO_HUMANO,))
-        elif len(abertas) > 1:
-            return self._perguntar_de_qual(invocacao, asset_id, abertas)
+        elif len(possiveis) > 1:
+            return self._perguntar_de_qual(invocacao, asset_id, possiveis)
         else:
-            alvo = abertas[0]
+            alvo = possiveis[0]
+        if alvo.a_nascer:
+            # Ainda nao se declara nem se junta. A um toque responde-se sempre, tambem segundos
+            # depois da mesma pergunta.
+            return self._perguntar_de_qual(invocacao, asset_id, possiveis, de_novo=True)
         segundos = ALBUM.total_seconds()
         self.cursor.execute(SQL_DO_ALBUM, (self.tenant_id, asset_id, self.contact_id, segundos, segundos))
         ficheiros = [(str(a), estado) for a, estado in self.cursor.fetchall()]
@@ -414,7 +421,8 @@ class _Lote:
     def _ficheiro(self, invocacao: Any, legenda: str, declara_ao_lado: str) -> bool:
         cobrancas = self._cobrancas()
         abertas = [c for c in cobrancas if c.aberta]
-        if not abertas:
+        possiveis = [c for c in cobrancas if c.aberta or c.a_nascer]
+        if not possiveis:
             # Pagou, a loja respondeu, e o ficheiro chegou depois: diz-se em que ficou.
             recente = next((c for c in cobrancas if c.no_passo), None)
             return not legenda and recente is not None and self._ja_fechou(invocacao, recente)
@@ -424,17 +432,17 @@ class _Lote:
         fala = bool(legenda) and _fala_do_pagamento(legenda)
         if declara_ao_lado:
             # Qual delas o texto declara decide-o o grafo: so se escolhe aqui o que ele nomeia.
-            alvos = abertas
+            alvos = possiveis
         else:
-            alvos = [c for c in abertas if c.no_passo] or (abertas if fala else [])
+            alvos = [c for c in abertas if c.no_passo] or (possiveis if fala else [])
         dito = legenda if fala else declara_ao_lado
-        alvos = [c for c in abertas if c.numero in pm.numeros_no_texto(dito)] or alvos
+        alvos = [c for c in possiveis if c.numero in pm.numeros_no_texto(dito)] or alvos
         if not alvos or (legenda and not fala):
-            return self._fora_do_passo(invocacao, linha, guardado, legenda, abertas)
+            return self._fora_do_passo(invocacao, linha, guardado, legenda, possiveis)
         if not guardado:
             return self._responder(invocacao, "outro_ficheiro")
         asset_id, estado = str(linha[0]), linha[1]
-        if len(alvos) > 1:
+        if len(alvos) > 1 or alvos[0].a_nascer:
             return self._perguntar_de_qual(invocacao, asset_id, alvos)
         alvo = alvos[0]
         do_album = self._do_mesmo_album(alvo.charge_id)
@@ -480,25 +488,27 @@ class _Lote:
         return self._responder(invocacao, texto, recente.numero, botoes=botoes)
 
     def _fora_do_passo(
-        self, invocacao: Any, linha: Any, guardado: bool, legenda: str, abertas: list[_Cobranca]
+        self, invocacao: Any, linha: Any, guardado: bool, legenda: str, possiveis: list[_Cobranca]
     ) -> bool:
         """A imagem segue para o grafo com o botao dela; um PDF, que o grafo nao conhece, pergunta-se aqui."""
         if not guardado:
             return False
         asset_id = str(linha[0])
         botao = f"{PREFIXO_DO_ANEXO}{asset_id}"
-        if len(abertas) == 1:
-            botao = f"{botao}:{abertas[0].charge_id}"
+        if len(possiveis) == 1:
+            botao = f"{botao}:{possiveis[0].charge_id}"
         if invocacao.type == "document" and not legenda:
             return self._responder(invocacao, "o_que_e", botoes=(botao, BOTAO_HUMANO))
         self.anexo = botao
         return False
 
-    def _perguntar_de_qual(self, invocacao: Any, asset_id: str, alvos: list[_Cobranca]) -> bool:
+    def _perguntar_de_qual(
+        self, invocacao: Any, asset_id: str, alvos: list[_Cobranca], *, de_novo: bool = False
+    ) -> bool:
         # shortcut: tres botoes, os pedidos mais recentes; quem tem quatro por pagar nao ve o quarto, e
         # manda o ficheiro com o numero na legenda. Revê-se se aparecer um cliente com mais.
         pergunta = self._pergunta()
-        if pergunta is not None and pergunta[1]:
+        if pergunta is not None and pergunta[1] and not de_novo:
             # O resto do album: o toque junta-os todos (`SQL_DO_ALBUM`).
             return True
         return self._responder(
@@ -506,7 +516,8 @@ class _Lote:
             "de_que_pedido",
             botoes=tuple(
                 {"id": f"{PREFIXO_DO_ANEXO}{asset_id}:{c.charge_id}", "titulo": f"Pedido {c.numero}"}
-                for c in alvos[:3]
+                # Primeiro os que ja se podem escolher (KAM-535).
+                for c in sorted(alvos, key=lambda c: c.a_nascer)[:3]
             ),
         )
 
@@ -602,8 +613,8 @@ class _Lote:
             ),
         )
         return [
-            _Cobranca(str(c).lower(), str(n), e, bool(aberta), bool(no_passo))
-            for c, n, e, _criado, aberta, no_passo in self.cursor.fetchall()
+            _Cobranca(str(c).lower(), str(n), e, bool(aberta), bool(no_passo), bool(a_nascer))
+            for c, n, e, _criado, aberta, no_passo, a_nascer in self.cursor.fetchall()
         ]
 
     def _tem_comprovativo(self, charge_id: str) -> bool:
