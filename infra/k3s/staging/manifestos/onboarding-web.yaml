@@ -126,7 +126,7 @@ items:
                 - name: "ONBOARDING_COM_INTERNO_URL"
                   value: "http://com:3002"
                 - name: "ONBOARDING_GWY_INTERNO_URL"
-                  value: "http://gwy:3010"
+                  value: "http://gwy-canais:3016"
                 - name: "ONBOARDING_LOTE_INTERNO_URL"
                   value: "http://onboarding-lote:3015"
                 - name: "ONBOARDING_PROXIES_DE_CONFIANCA"

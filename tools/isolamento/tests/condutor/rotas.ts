@@ -286,6 +286,13 @@ const SONDAS: readonly Sonda[] = [
     fabrica: "criarAppDeMetricas",
     caminho: "/metrics",
   },
+  // KAM-515: a sonda do processo que liga o número, só dele.
+  {
+    item: "rota:gwy:canais:criarAppDosCanais:GET:/healthz",
+    modulo: "services/gwy/src/canais.ts",
+    fabrica: "criarAppDosCanais",
+    caminho: "/healthz",
+  },
   {
     item: "rota:onboarding-web:app:createApp:GET:/healthz",
     modulo: "services/onboarding-web/src/app.ts",
@@ -1030,7 +1037,7 @@ async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
   }
 
   try {
-    const app = await importarDoRepo("services/gwy/src/app.ts");
+    const app = await importarDoRepo("services/gwy/src/canais.ts");
     const guarda = await importarDoRepo("packages/core-ts/src/tenant_guard/index.ts");
     const onboarding = await importarDoRepo("packages/core-ts/src/onboarding/index.ts");
     const comTenant = guarda["comTenant"] as <T>(
@@ -1074,13 +1081,10 @@ async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
         corpo(new Onboarding({ sql: dentro, graph, cofre, vertical: VERTICAL })),
       );
 
-    const criarAppDeMetricas = app["criarAppDeMetricas"] as (
-      log: undefined,
-      canais: Record<string, unknown>,
-    ) => AppHono;
+    const criarAppDosCanais = app["criarAppDosCanais"] as (dependencias: Record<string, unknown>) => AppHono;
     // Com a credencial interna (KAM-443): sem ela a rota recusava a porta e nao se media o isolamento.
     const credencial = "condutor-do-x01";
-    const interna = criarAppDeMetricas(undefined, { comTransaccao, credencial });
+    const interna = criarAppDosCanais({ comTransaccao, credencial });
 
     for (const ataque of ataques) {
       relatorio.rotas.push(
@@ -1092,7 +1096,7 @@ async function grupoDosCanais(relatorio: Relatorio): Promise<void> {
       );
     }
   } catch (erro) {
-    semExecucao(`nao se conseguiu montar a app interna do GWY: ${razao(erro)}`);
+    semExecucao(`nao se conseguiu montar a app dos canais do GWY: ${razao(erro)}`);
   } finally {
     await cliente.end().catch(() => undefined);
   }

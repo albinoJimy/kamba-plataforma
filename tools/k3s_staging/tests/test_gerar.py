@@ -73,9 +73,10 @@ class TestFonte(unittest.TestCase):
         # KAM-428: os tres que so `staging` tinha arrancam em `prod` como os outros.
         nossos = ("gwy", "com", "worker-canal-entrada", "worker-canal-hnd", "pay", "com-pagamentos")
         self.assertEqual({prod[n] for n in nossos}, {("/usr/local/bin/docker-entrypoint.sh",)})
-        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg", "com-reembolsos"})
+        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg", "com-reembolsos", "gwy-canais"})
         # KAM-404: so em `staging`, e da imagem do `com`, como o `com-pagamentos`.
         self.assertEqual(fonte.ENTRADAS["com-reembolsos"], prod["com-pagamentos"])
+        self.assertEqual(fonte.ENTRADAS["gwy-canais"], prod["gwy"])  # KAM-515
         self.assertEqual({prod["idx"], prod["offboarding-dados"]}, {fonte.ENTRADAS["registo-pg"]})
 
     def test_uma_forma_nova_levanta(self):
@@ -123,7 +124,7 @@ class TestSondaHttp(unittest.TestCase):
         self.assertEqual(com_http["agr"], ("/healthz", 8000))
         self.assertEqual(com_http["onboarding-provisionamento"], ("/healthz", 3015))
         self.assertEqual(com_http["worker-canal-ponte-agr"], ("/healthz", 3194))
-        self.assertEqual(len(com_http), 19)  # os 18 do no, 21 contentores com as replicas, e o `com-reembolsos` do KAM-404
+        self.assertEqual(len(com_http), 20)  # os 18 do no, 21 contentores com as replicas, o `com-reembolsos` do KAM-404 e o `gwy-canais` do KAM-515
         # Presos ao 127.0.0.1, ou sem GET: ficam com o `exec`.
         for nome in ("proxy-tls", "prometheus", "postgres", "queue", "chatwoot-worker"):
             self.assertIsNone(self.SERVICOS[nome].sonda_http, nome)

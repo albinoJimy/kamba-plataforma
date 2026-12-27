@@ -305,6 +305,7 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "com": "API interna, com credencial; o callback do facilitador vai ao `pay` (KAM-278)",
     "com-pagamentos": "so a sonda e as metricas (o consumidor de pagamentos do COM, KAM-279)",
     "com-reembolsos": "so a sonda e as metricas (o consumidor de reembolsos do COM, KAM-404)",
+    "gwy-canais": "liga o numero de uma loja: API interna, com credencial, na rede `app` (KAM-515)",
     "idx": "API interna, com credencial, na rede `app`",
     "langfuse": "so no perfil `staging-obs`, que nao arranca inteiro (cabecalho do compose)",
     "litellm": "so os servicos da rede `app` o chamam",

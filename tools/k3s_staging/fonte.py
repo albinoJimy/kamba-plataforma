@@ -38,7 +38,11 @@ GRUPO_POR_NOME = {"node": 1000, "nobody": 65534}
 #: O `com-pagamentos`, o `pay` e o `worker-canal-hnd` sairam daqui com o KAM-428, que os pos no
 #: compose de `prod` a arrancar pelo lancador, como o `gwy` com o KAM-293.
 #: O `com-reembolsos` (KAM-404) nao esta no compose de `prod`, e arranca como o `com-pagamentos`.
-ENTRADAS = {"registo-pg": (), "com-reembolsos": ("/usr/local/bin/docker-entrypoint.sh",)}
+#: O `gwy-canais` (KAM-515) tambem nao, e arranca como o `gwy`.
+ENTRADAS = {
+    "registo-pg": (),
+    **dict.fromkeys(("com-reembolsos", "gwy-canais"), ("/usr/local/bin/docker-entrypoint.sh",)),
+}
 LANCADOR = ("/bin/sh", segredos.LANCADOR_NO_CONTENTOR)
 #: Os servicos com `init: true` em `prod`, que o gerador traduz por um espaco de processos partilhado.
 COM_INIT = frozenset({"queue"})

@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     m = comandos.add_parser("menu", help="o menu de entrada e a retoma do que ficou a meio em staging, no no: medicao, nao gate (KAM-383)")
     jornada.argumentos(m)
-    c = comandos.add_parser("canais", help="a rota que liga o numero de uma loja, do onboarding-web ao GWY, em staging, no no: medicao, nao gate (KAM-443)")
+    c = comandos.add_parser("canais", help="a rota que liga o numero de uma loja, do onboarding-web ao gwy-canais, em staging, no no: medicao, nao gate (KAM-443)")
     jornada.argumentos(c)
     f = comandos.add_parser("filtros", help="os filtros da pesquisa em staging, no no: medicao, nao gate (KAM-386)")
     jornada.argumentos(f)

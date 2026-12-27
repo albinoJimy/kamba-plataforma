@@ -1,7 +1,8 @@
-"""O `POST /internal/channels` no processo do GWY, e nao so nos testes (KAM-443).
+"""O `POST /internal/channels` no processo que corre, e nao so nos testes (KAM-443), e fora do *webhook* (KAM-515).
 
-O defeito era de ligacao: a rota existia, os testes montavam-na a mao, e o `server.ts` arrancava sem ela. Aqui corre o
-`server.ts`, com as variaveis que o compose lhe da, e pede-se a rota por HTTP, pela porta interna e pela publica.
+O defeito era de ligacao: a rota existia, os testes montavam-na a mao, e nenhum processo a servia. Aqui correm os dois
+processos verdadeiros da imagem: o `canais_servidor.ts`, com as variaveis que o compose lhe da, e o `server.ts`, que
+recebe a Internet e nao serve a rota **nem com as variaveis dela no ambiente**.
 
 A troca do `code` com a Meta nao se faz neste processo (sem `app_id`, a rota responde 503 antes de o `code` sair). O
 caminho inteiro, com a Graph falsa e a base a serio, corre no `services/gwy/tests_bd/canais_internos.bd.test.ts`, que
@@ -24,6 +25,25 @@ V4 = {"sessionInfoVersion": "3", "extras": {"featureType": "whatsapp_business_ap
 
 class TestOsCanaisNoProcessoDoGwy(ComServico):
     SERVICO = "gwy"
+
+    @classmethod
+    def _canais(cls, rotulo: str, extra: dict[str, str]) -> tuple[node.Processo, int]:
+        porta = porta_livre()
+        processo = node.lancar(
+            "services/gwy",
+            "src/canais_servidor.ts",
+            {
+                "KAMBA_AMBIENTE": "dev",
+                "KAMBA_SECRET_META_APP_SECRET": f"gate5-{secrets.token_hex(12)}",
+                "GWY_CANAIS_PORT": str(porta),
+                "HOST": "127.0.0.1",
+                **extra,
+            },
+            rotulo,
+            porta=porta,
+        )
+        cls.processos.append(processo)
+        return processo, porta
 
     @classmethod
     def _gwy(cls, rotulo: str, extra: dict[str, str]) -> tuple[node.Processo, int, int]:
@@ -58,13 +78,10 @@ class TestOsCanaisNoProcessoDoGwy(ComServico):
                 "INSERT INTO platform.tenants (id, tipo, nome) VALUES (%s, 'pme', %s)",
                 (tenant, f"Loja de ensaio KAM-443 {tenant[:8]}"),
             )
-        cls.com, cls.publica, cls.interna = cls._gwy(
-            "gwy-canais",
-            {
-                "KAMBA_GWY_CANAIS_DB_URL": url_da_base("batch"),
-                "KAMBA_SECRET_GWY_CANAIS_TOKEN": CREDENCIAL,
-            },
-        )
+        do_compose = {"KAMBA_GWY_CANAIS_DB_URL": url_da_base("batch"), "KAMBA_SECRET_GWY_CANAIS_TOKEN": CREDENCIAL}
+        cls.com, cls.interna = cls._canais("gwy-canais", do_compose)
+        cls.esperar_que_responda(cls.com, cls.interna)
+        cls.webhook, cls.publica, cls.das_metricas = cls._gwy("gwy-webhook", do_compose)
 
     def _pedir(self, porta: int, session_info: dict, credencial: str | None = CREDENCIAL) -> tuple[int, bytes]:
         cabecalhos = {"content-type": "application/json"}
@@ -103,27 +120,23 @@ class TestOsCanaisNoProcessoDoGwy(ComServico):
             codigo, _ = self._pedir(self.interna, V4, credencial)
             self.assertEqual(codigo, 401)
 
-    def test_na_porta_publica_nao_ha_rota_nem_com_a_credencial(self) -> None:
-        codigo, _ = self._pedir(self.publica, V4)
-        self.assertEqual(codigo, 404)
+    def test_o_processo_do_webhook_nao_tem_a_rota_em_porta_nenhuma(self) -> None:
+        """Nem com a base e a credencial no ambiente dele: quem as la puser outra vez nao liga a rota com isso."""
+        for porta in (self.publica, self.das_metricas):
+            self.assertEqual(self._pedir(porta, V4)[0], 404)
+        self.assertNotIn("canais_internos", self.webhook.texto())
 
-    def test_sem_configuracao_o_webhook_arranca_e_o_registo_diz_que_a_rota_nao_existe(self) -> None:
+    def test_sem_configuracao_o_processo_sai_com_1_e_diz_porque(self) -> None:
+        batch = url_da_base("batch")
         for rotulo, extra, outcome in (
-            ("gwy-sem-canais", {}, "canais_internos_desligados"),
-            (
-                "gwy-meio-canais",
-                {"KAMBA_SECRET_GWY_CANAIS_TOKEN": CREDENCIAL},
-                "canais_internos_mal_configurados",
-            ),
+            ("canais-sem-nada", {}, "canais_internos_desligados"),
+            ("canais-sem-base", {"KAMBA_SECRET_GWY_CANAIS_TOKEN": CREDENCIAL}, "sem_base"),
+            ("canais-sem-credencial", {"KAMBA_GWY_CANAIS_DB_URL": batch}, "sem_credencial"),
         ):
-            with self.subTest(outcome):
-                processo, publica, interna = self._gwy(rotulo, extra)
-                self.assertTrue(
-                    esperar_por(lambda: outcome in processo.texto(), 10),  # noqa: B023
-                    processo.diagnostico(),
-                )
-                self.assertEqual(self._pedir(interna, V4)[0], 404)
-                self.assertEqual(pedir("GET", publica, "/healthz")[0], 200)
+            with self.subTest(rotulo):
+                processo, _ = self._canais(rotulo, extra)
+                self.assertEqual(processo.popen.wait(timeout=30), 1, processo.diagnostico())
+                self.assertTrue(esperar_por(lambda: outcome in processo.texto(), 5), processo.diagnostico())  # noqa: B023
 
     def test_o_caminho_inteiro_com_a_graph_falsa(self) -> None:
         processo = node.lancar(

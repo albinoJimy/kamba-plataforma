@@ -28,8 +28,7 @@ import { EnvSecretProvider } from "@kamba/core-ts/secrets";
 import { Gerador, GraphFalso } from "@kamba/meta-sim";
 import pg from "pg";
 
-import { criarAppDeMetricas } from "../src/app.ts";
-import { CABECALHO_DOS_CANAIS, CAMINHO_DOS_CANAIS } from "../src/canais.ts";
+import { CABECALHO_DOS_CANAIS, CAMINHO_DOS_CANAIS, criarAppDosCanais } from "../src/canais.ts";
 import { type CanaisInternos, montarCanaisInternos } from "../src/canais_internos.ts";
 
 function exigir(nome: string): string {
@@ -90,7 +89,7 @@ async function arrancar(url: string): Promise<CanaisInternos> {
 
 function ligar(de: CanaisInternos, corpo: Record<string, unknown>): Promise<Response> {
   return Promise.resolve(
-    criarAppDeMetricas(undefined, de.canais).request(CAMINHO_DOS_CANAIS, {
+    criarAppDosCanais(de.canais!).request(CAMINHO_DOS_CANAIS, {
       method: "POST",
       headers: { "content-type": "application/json", [CABECALHO_DOS_CANAIS]: CREDENCIAL },
       body: JSON.stringify(corpo),
