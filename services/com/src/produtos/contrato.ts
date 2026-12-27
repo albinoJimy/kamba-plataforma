@@ -221,6 +221,8 @@ export type MotivoDeAjuste = (typeof MOTIVOS_DE_AJUSTE)[number];
  */
 export const ACCAO_PRECO = "price.update";
 export const ACCAO_STOCK = "stock.adjust";
+/** O nome ou a categoria mudou (KAM-454). */
+export const ACCAO_PRODUTO = "product.update";
 
 /** A `entity` das linhas de auditoria deste módulo. O `entity_id` é o `sku`. */
 export const ENTIDADE_AUDITADA = "offer_terms";

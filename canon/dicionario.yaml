@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.301"
+versao_dicionario: "1.302"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -732,7 +732,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.2"
     conceito: "Acções auditadas"
-    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle, order.contact_number_view, order.address_view, reservation.release, reservation.extend, order.correct, customer.record_view, order.owner_decide}"
+    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle, order.contact_number_view, order.address_view, reservation.release, reservation.extend, order.correct, customer.record_view, order.owner_decide, product.update}"
     literais:
       - "action"
       - "price.update"
@@ -768,6 +768,7 @@ entradas:
       - "order.correct"
       - "customer.record_view"
       - "order.owner_decide"
+      - "product.update"
     nomes:
       - "action"
       - "price.update"
@@ -803,11 +804,14 @@ entradas:
       - "order.correct"
       - "customer.record_view"
       - "order.owner_decide"
+      - "product.update"
     nomes_nota:
-      - "order_id"
+      - "sku"
       - "entity_id"
-      - "kamba_identity"
       - "payload_hash"
+      - "stock.adjust"
+      - "order_id"
+      - "kamba_identity"
       - "actor_id"
       - "breakglass.open"
       - "platform.breakglass_registar"
@@ -39359,6 +39363,7 @@ dominios:
       - "order.correct"
       - "customer.record_view"
       - "order.owner_decide"
+      - "product.update"
     seccao: "3.2"
     conceito: "Acções auditadas"
     so_no_registo: false

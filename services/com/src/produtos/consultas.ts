@@ -530,10 +530,13 @@ export const SQL_ACEITAR_COTACAO = `
  * (`audit_log_hashes_sha256`), e calcular o SHA em JavaScript obrigava a passar
  * um `bytea` pela fronteira do driver para obter exactamente o mesmo valor que a
  * base calcula sozinha a partir do texto.
+ *
+ * `convert_to` e não `::bytea` (KAM-454): a conversão directa lê a `\` como escape. Um nome com aspas, que no texto
+ * leva uma `\"`, era recusado pela base e desfazia a escrita.
  */
 export const SQL_AUDITAR = `
   SELECT platform.audit_append(
-    $1::uuid, $2, $3, $4, $5, $6, $7, sha256($8::bytea)
+    $1::uuid, $2, $3, $4, $5, $6, $7, sha256(convert_to($8, 'UTF8'))
   )
 `;
 
