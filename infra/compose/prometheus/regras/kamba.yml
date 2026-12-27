@@ -624,6 +624,21 @@ groups:
           resumo: Ha lojas a espera ha tempo a mais de que uma pessoa decida se ficam limitadas.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/limitacao-por-decidir.md
 
+      # ---------------------------------- os casos que nenhuma outra lista mostra (KAM-540)
+      #
+      # Parado (a `v_casos_por_ver` da `0181`), com as mesmas tres medidas. A falta da serie da-a a
+      # `nomes_por_rever_por_medir`, pela mesma razao.
+      - alert: casos_por_ver_parados
+        expr: 'max(review_casos_parados) > 0'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha casos de lojas a espera ha tempo a mais de que uma pessoa os veja.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/caso-por-ver.md
+
       # ---------------------------------- as credenciais sem dono (KAM-514)
       #
       # A volta corre de 6 em 6 horas e so conta. A serie ja traz as 24 h de margem.

@@ -26,7 +26,12 @@ em ≤ 1 dia útil de Luanda, p90.
 | A amostragem de aprovações automáticas | `auditoria` | `amostra:<onboarding_id>` |
 | O lote, por vendas que a loja não deu por entregues (KAM-529) | `trust` | `sancao_limitacao:entregas.<sinal>`. Decide-se na mesma consola |
 | A criação de uma loja (KAM-530) | `saga` | `saga:<passo>`. Decide-se na consola do acesso de excepção: [`runbooks/loja-por-nascer.md`](runbooks/loja-por-nascer.md) |
+| O teste da loja que falhou três vezes (KAM-202) | `es_falhado` ou `saga` | `smoke:<causa>` |
+| O lote, por uma mudança da conta que recebe o dinheiro (KAM-504) | `trust` | `sancao_suspensao:conta.<sinal>`, ou `conta_confirmada` |
 | O teste da activação (KAM-442), o T&S (KAM-097) e o recurso de uma sanção | `saga`, `trust`, `recurso` | do chamador |
+
+**Os que não têm lista própria vêem-se todos em `casos`**, na consola do acesso de excepção (KAM-540): o `es_falhado`, o teste, a mudança de conta e qualquer tipo novo. O que fazer com
+cada um está em [`runbooks/caso-por-ver.md`](runbooks/caso-por-ver.md).
 
 **O lixo não chega aqui.** Um onboarding sem OTP validado não abre caso (a porta recusa e a
 entrada falha fechada); o documento ilegível e o duplicado exacto resolvem-se no KYC; uma origem
@@ -210,3 +215,4 @@ métricas `ts_*` no mesmo `/metrics`.
 | 1.4 | Dezembro 2026 | **KAM-503**: §1, o processo de lote abre os casos dos nomes de produtos, com chave própria, e uma pessoa decide-os pela chave dela. | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Dezembro 2026 | **KAM-529**: §1, o dono de uma loja limitada automaticamente abre o recurso no painel, fora da quota diária, e o lote um caso pelas vendas por marcar; uma pessoa decide-os pela chave dela. | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | **KAM-531**: §5.1, os casos dos registos decidem-se pela chave de cada pessoa, e o aviso ao dono passa a ter via no lote. | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Dezembro 2026 | **KAM-540**: §1, os casos sem lista própria vêem-se e respondem-se na `casos`, pela chave de cada pessoa. | Equipa KAMBÁ (redigido por agente) |

@@ -139,6 +139,11 @@ after(async () => {
     await admin.query("DELETE FROM platform.onboarding_guia WHERE onboarding_id = ANY ($1::uuid[])", [casosCriados]);
     await admin.query("DELETE FROM platform.onboarding_gate WHERE onboarding_id = ANY ($1::uuid[])", [casosCriados]);
     await admin.query("DELETE FROM platform.waitlist_entry WHERE onboarding_id = ANY ($1::uuid[])", [casosCriados]);
+    // As respostas de uma pessoa (KAM-540) são só de juntar, e referenciam os casos.
+    await admin.query("ALTER TABLE platform.review_decision_log DISABLE TRIGGER USER");
+    await admin.query("DELETE FROM platform.review_decision_log WHERE case_id IN (SELECT id FROM platform.review_case WHERE onboarding_id = ANY ($1::uuid[]))", [casosCriados]);
+    await admin.query("ALTER TABLE platform.review_decision_log ENABLE TRIGGER USER");
+    await admin.query("DELETE FROM platform.onboarding_aviso WHERE onboarding_id = ANY ($1::uuid[])", [casosCriados]);
     await admin.query("DELETE FROM platform.review_case WHERE onboarding_id = ANY ($1::uuid[])", [casosCriados]);
     await admin.query("DELETE FROM platform.onboarding_case WHERE id = ANY ($1::uuid[])", [casosCriados]);
   }
@@ -432,6 +437,31 @@ describe("o guia na base (KAM-239)", () => {
     assert.equal(await revisoesDe(comFila.id), 1);
     await voltaDoLote.correr();
     assert.equal(await revisoesDe(comFila.id), 1);
+
+    // **KAM-540: uma pessoa solta o dono.** O número errado esquece-se: o aviso seguinte da Meta já não o prende.
+    const responder = async (id: string, resposta: string): Promise<string> => {
+      const c = (await admin.query("SELECT id, tenant_id FROM platform.review_case WHERE onboarding_id = $1 ORDER BY criado_at DESC LIMIT 1", [id])).rows[0]!;
+      await admin.query("BEGIN");
+      await admin.query("SET LOCAL ROLE kamba_breakglass");
+      await admin.query("SELECT set_config('app.tenant_id', $1, true)", [c.tenant_id]);
+      const r = await admin.query("SELECT platform.revisao_caso_responder($1, $2, 'falei com o dono', 'ana') AS d", [c.id, resposta]);
+      await admin.query("COMMIT");
+      return r.rows[0]!.d as string;
+    };
+    assert.equal(await responder(comFila.id, "soltar"), "numero_solto");
+    assert.equal(await guia.confirmarNumero(comFila.numero, "+0 000"), null);
+    assert.equal((await repositorio.ler(comFila.id))?.motivo, "ligacao_recusada");
+    await voltaDoLote.correr();
+    assert.equal(await revisoesDe(comFila.id), 1, "a volta não o prende outra vez");
+    // Liga outra vez o número errado, e é um caso novo, que se vê.
+    assert.equal(await repositorio.transitar(comFila.id, "falhado", "iniciado", { iniciadoEm: new Date(), motivo: null }), true);
+    assert.equal(await repositorio.transitar(comFila.id, "iniciado", "es_concluido", { phoneNumberId: comFila.numero, wabaId: "waba-ensaio" }), true);
+    assert.equal(await repositorio.transitar(comFila.id, "es_concluido", "subscrito", {}), true);
+    assert.equal(await guia.confirmarNumero(comFila.numero, "+0 000"), false);
+    assert.equal(await revisoesDe(comFila.id), 2);
+    assert.equal(await responder(comFila.id, "manter"), "numero_mantido_preso");
+    await voltaDoLote.correr();
+    assert.equal(await revisoesDe(comFila.id), 2, "um que se manteve preso não abre outro caso");
   });
 
   it("KAM-254: a reconciliação espera por uma transição por confirmar, e escreve o gate do estado que ganhou", async () => {

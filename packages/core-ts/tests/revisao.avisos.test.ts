@@ -45,13 +45,14 @@ function combinacoes(): { aviso: Aviso; motivo: MotivoPublico | null }[] {
   }
   todas.push({ aviso: "recurso_decidido", motivo: null }, { aviso: "falta_aceitar", motivo: null });
   todas.push({ aviso: "ligar_numero", motivo: null }, { aviso: "cancelado", motivo: null }, { aviso: "abandonado", motivo: null });
+  todas.push({ aviso: "loja_suspensa", motivo: null }, { aviso: "loja_reposta", motivo: null });
   return todas;
 }
 
 describe("avisos: os modelos de SMS (criterio 5)", () => {
-  it("os nove modelos da fila sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
+  it("os onze modelos da fila sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
     const daFila = NOMES_DE_MODELO.filter((n) => n.startsWith("revisao_"));
-    assert.equal(daFila.length, 9);
+    assert.equal(daFila.length, 11);
     for (const nome of daFila) {
       assert.equal(MODELOS[nome].finalidade, "aviso_de_servico");
       assert.ok(/^[\x20-\x7e]*$/.test(MODELOS[nome].corpo), nome);
@@ -84,6 +85,15 @@ describe("avisos: os modelos de SMS (criterio 5)", () => {
     assert.equal(sms("ligar_numero"), "KAMBA: a sua loja esta criada. Falta ligar o numero do WhatsApp. Volte a pagina de registo para ver como.");
     assert.equal(sms("cancelado"), "KAMBA: o seu pedido de adesao foi cancelado e a loja nao abriu. Para saber porque ou recomecar, fale com o seu contacto da KAMBA.");
     assert.equal(sms("abandonado"), "KAMBA: o seu pedido de adesao esteve parado demasiado tempo e ja nao segue. Para recomecar, fale com o seu contacto da KAMBA.");
+  });
+
+  it("o que o dono le quando uma pessoa suspende a loja, e quando a levanta, a letra (KAM-540)", () => {
+    const sms = (aviso: Aviso) => {
+      const m = mensagemDoAviso(aviso, null);
+      return construir(m.sms.modelo, m.sms.parametros);
+    };
+    assert.equal(sms("loja_suspensa"), "KAMBA: suspendemos a sua loja, e os clientes nao conseguem comprar. Para saber porque ou pedir revisao, fale com o seu contacto da KAMBA.");
+    assert.equal(sms("loja_reposta"), "KAMBA: a suspensao da sua loja foi levantada. Os clientes ja conseguem comprar.");
   });
 
   it("cada causa e o comeco exacto do seu texto", () => {

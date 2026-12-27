@@ -85,6 +85,8 @@ export const NOMES_DE_MODELO = [
   "revisao_ligar_numero",
   "revisao_cancelado",
   "revisao_abandonado",
+  "revisao_loja_suspensa",
+  "revisao_loja_reposta",
   "ts_aviso",
   "ts_limitacao",
   "ts_suspensao",
@@ -256,6 +258,21 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     corpo:
       "KAMBA: o seu pedido de adesao esteve parado demasiado tempo e ja nao segue. " +
       "Para recomecar, fale com o seu contacto da KAMBA.",
+    parametros: [],
+  },
+  // KAM-540: a suspensão de uma pessoa, e o fim dela. Dizem com quem falar, porque o dono não tem onde recorrer sozinho.
+  revisao_loja_suspensa: {
+    nome: "revisao_loja_suspensa",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: suspendemos a sua loja, e os clientes nao conseguem comprar. " +
+      "Para saber porque ou pedir revisao, fale com o seu contacto da KAMBA.",
+    parametros: [],
+  },
+  revisao_loja_reposta: {
+    nome: "revisao_loja_reposta",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a suspensao da sua loja foi levantada. Os clientes ja conseguem comprar.",
     parametros: [],
   },
   // Os seis avisos da escada de T&S (KAM-097): o texto fixo do motivo público,

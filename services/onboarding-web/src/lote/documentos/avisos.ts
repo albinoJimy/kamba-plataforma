@@ -9,6 +9,7 @@
  */
 
 import { SQL_CASO_QUE_BLOQUEIA, type Aviso, type AvisoAoDono, type ConjuntoSql, type MotivoPublico } from "@kamba/core-ts/revisao";
+import { AvisoDeSancaoSemDestinoError, type AvisoDeSancao, type MotivoPublicoDaSancao } from "@kamba/core-ts/trust";
 
 import { CABECALHO_DO_LOTE } from "../interno.ts";
 
@@ -94,6 +95,8 @@ export const SQL_AVISO_ULTRAPASSADO = `((a.tentativas > 0 AND EXISTS (
          SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = f.id AND k.criado_at > a.criado_at AND k.resultado <> 'ilegivel')
        WHEN 'cancelado' THEN f.fase = 'cancelado'
        WHEN 'abandonado' THEN f.fase = 'abandonado'
+       WHEN 'loja_suspensa' THEN EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = f.tenant_id AND t.estado = 'suspenso')
+       WHEN 'loja_reposta' THEN EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = f.tenant_id AND t.estado = 'ativo')
        ELSE true END))`;
 
 /** Os que faltam mandar, com espera a dobrar entre tentativas, até uma hora. */
@@ -121,6 +124,41 @@ export class AvisoPelaBase implements AvisoAoDono {
 
   async avisar(p: { readonly onboardingId: string; readonly aviso: Aviso; readonly motivoPublico: MotivoPublico | null }): Promise<void> {
     await this.#lote.query(SQL_ESCREVER_AVISO, [p.onboardingId, p.aviso, p.motivoPublico]);
+  }
+}
+
+/**
+ * O aviso da suspensão de uma loja, e do fim dela, por uma pessoa (KAM-540). Um por decisão: o lote reaplica efeitos, e o
+ * mesmo aviso escrito depois da última sanção da loja é o mesmo aviso. Uma loja sem registo não tem para onde se avisar.
+ */
+export const SQL_ESCREVER_AVISO_DA_SANCAO = `
+  INSERT INTO platform.onboarding_aviso (onboarding_id, tenant_id, aviso)
+  SELECT c.id, c.tenant_id, $2 FROM platform.onboarding_case c
+   WHERE c.tenant_id = $1 AND NOT EXISTS (
+     SELECT 1 FROM platform.onboarding_aviso a
+      WHERE a.onboarding_id = c.id AND a.aviso = $2
+        AND a.criado_at >= coalesce((SELECT max(s.em) FROM platform.ts_sanction s WHERE s.tenant_id = c.tenant_id), '-infinity'))
+`;
+
+const AVISO_DA_SANCAO: Readonly<Partial<Record<MotivoPublicoDaSancao, Aviso>>> = {
+  loja_suspensa: "loja_suspensa",
+  recurso_aceite: "loja_reposta",
+};
+
+/**
+ * A porta do aviso de uma sanção: escreve a linha, e quem a manda é a volta. Escreve mesmo com a entrega de documentos
+ * desligada, quando ninguém manda: sem a linha, o lote repetia a decisão sem fim. As outras sanções continuam sem via.
+ */
+export class AvisoDeSancaoPelaBase implements AvisoDeSancao {
+  readonly #lote: Pick<ConjuntoSql, "query">;
+  constructor(lote: Pick<ConjuntoSql, "query">) {
+    this.#lote = lote;
+  }
+
+  async avisar(p: { readonly tenantId: string; readonly motivo: MotivoPublicoDaSancao }): Promise<void> {
+    const aviso = AVISO_DA_SANCAO[p.motivo];
+    if (aviso === undefined) throw new AvisoDeSancaoSemDestinoError();
+    await this.#lote.query(SQL_ESCREVER_AVISO_DA_SANCAO, [p.tenantId, aviso]);
   }
 }
 

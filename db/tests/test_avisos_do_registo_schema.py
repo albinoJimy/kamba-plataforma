@@ -78,6 +78,22 @@ class TestAvisosDoRegisto(ComBase):
                     vale.add(fase)
             self.assertEqual(vale, certas, aviso)
 
+    def test_o_aviso_da_suspensao_so_sai_enquanto_a_loja_estiver_assim(self) -> None:
+        """KAM-540. O «voltou» de ontem nao chega a quem foi suspenso outra vez hoje."""
+        achado = re.search(r"export const SQL_AVISO_ULTRAPASSADO = `(.*?)`;", AVISOS_TS.read_text(encoding="utf-8"), re.S)
+        assert achado is not None
+        cursor = self.ligar("admin").cursor()
+        registo, tenant = caso(cursor)
+        cursor.execute("INSERT INTO platform.tenants (id, tipo, nome) VALUES (%s, 'pme', 'loja de ensaio')", (tenant,))
+        for aviso in ("loja_suspensa", "loja_reposta"):
+            cursor.execute(INSERIR, (registo, tenant, aviso, None))
+        # So o estado se mede: as transicoes dele tem ensaio proprio.
+        cursor.execute("SET LOCAL session_replication_role = replica")
+        for estado, sai in (("suspenso", ["loja_suspensa"]), ("ativo", ["loja_reposta"]), ("encerrado", [])):
+            cursor.execute("UPDATE platform.tenants SET estado = %s WHERE id = %s", (estado, tenant))
+            cursor.execute(f"SELECT a.aviso FROM {AVISOS} a WHERE a.onboarding_id = %s AND NOT {achado.group(1)}", (registo,))
+            self.assertEqual([x[0] for x in cursor.fetchall()], sai, estado)
+
 
 class TestDescida(unittest.TestCase):
     """Desce com linhas dos tres avisos novos, que a regra de antes nao admite, e volta a subir."""

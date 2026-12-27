@@ -91,6 +91,8 @@ FICHEIROS = (
     "tests_bd/nomes.bd.test.ts",
     # KAM-529: as vendas por marcar limitam a loja, o dono recorre, e a decisao chega a escada. Antes do lote.
     "tests_bd/recurso.bd.test.ts",
+    # KAM-540: suspender e levantar uma loja, com o aviso ao dono, e o teste que volta a falhar. Antes do lote.
+    "tests_bd/casos.bd.test.ts",
     # KAM-514: as credenciais do cofre que nada na base aponta.
     "tests_bd/sem_dono.bd.test.ts",
     # KAM-448: a conta e os segredos do atendimento de cada loja, como `kamba_app`.
