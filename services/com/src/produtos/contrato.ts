@@ -275,6 +275,10 @@ export interface TermosDaOferta {
   readonly categoria: CategoriaDeProduto | null;
   /** O código de barras (KAM-385). Só a leitura para escrita o traz: não vai para a vista do cliente. */
   readonly codigoBarras?: string | null;
+  /** Vende-se em combinações, e não ele (KAM-389). */
+  readonly comVariantes?: boolean;
+  /** Numa combinação, o `sku` do produto. */
+  readonly varianteDe?: string | null;
   readonly atualizadoAt: string;
 }
 
@@ -377,6 +381,8 @@ export interface OfertaDoPainel {
   readonly fichaPorCorrigir?: true;
   /** Porque o nome não deixa pôr o produto à venda, se alguém já o tentou (KAM-500). */
   readonly nomePorAprovar?: NomePorAprovar;
+  /** Vende-se em combinações (KAM-389): o stock é o delas, e ele não o tem. */
+  readonly comVariantes?: true;
 }
 
 /** Os motivos da `platform.oferta_publicavel`, sem o `sem_decisao`: ninguém tentou, e não há nada a dizer. */

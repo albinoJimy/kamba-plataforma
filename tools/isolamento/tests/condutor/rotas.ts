@@ -1670,6 +1670,8 @@ const ROTAS_DO_COM = [
   "/internal/order-address",
   "/internal/product-details",
   "/internal/save-product-details",
+  "/internal/product-variants",
+  "/internal/save-product-variants",
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
@@ -1763,7 +1765,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; variantes: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2119,6 +2121,16 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
+  // KAM-389: as variantes de um produto, outra ainda.
+  const variantes: Record<string, unknown> = {
+    async ler(ctx: unknown) {
+      return servir("lerVariantes", ctx, valorDeA({ eixos: [], combinacoes: [] }));
+    },
+    async gravar(ctx: unknown) {
+      return servir("gravarVariantes", ctx, valorDeA({ desfecho: "gravada" }));
+    },
+  };
+
   // KAM-410: o painel do dia, outra dependencia a parte.
   const dia: Record<string, unknown> = {
     async ler(ctx: unknown) {
@@ -2146,7 +2158,7 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, dia, indicadores, stock, registo };
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, variantes, dia, indicadores, stock, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2307,6 +2319,12 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     return { sku, descricao: texto, caracteristicas: [{ nome: "Marca", valor: texto }], garantia: null, versao: VERSAO_DE_A };
   }
 
+  /** As variantes a gravar (KAM-389), com o produto e o texto dados. */
+  function variantesCom(sku: string, texto: string): Record<string, unknown> {
+    const combinacoes = [{ valores: [texto], stock: 1, precoMinor: "100000" }];
+    return { sku, nome: texto, eixos: [{ nome: "Cor", valores: [texto] }], combinacoes, versao: VERSAO_DE_A };
+  }
+
   /** O corpo legitimo de cada rota. Identificadores de A, e so de A. */
   function corpoDeA(rota: string): Record<string, unknown> {
     const rascunho = {
@@ -2348,6 +2366,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     }
     if (rota === "/internal/product-details") return { sku: SKU_DE_A };
     if (rota === "/internal/save-product-details") return fichaCom(SKU_DE_A, "texto de A");
+    if (rota === "/internal/product-variants") return { sku: SKU_DE_A };
+    if (rota === "/internal/save-product-variants") return variantesCom(SKU_DE_A, "azul de A");
     if (rota === "/internal/screen") {
       // KAM-230: a finalidade (a das condicoes, que a operacao confere com o
       // sujeito) e o prazo sao obrigatorios; sem eles a rota recusa antes da porta.
@@ -2444,6 +2464,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     }
     if (rota === "/internal/product-details") return { sku: canario };
     if (rota === "/internal/save-product-details") return fichaCom(canario, canario);
+    if (rota === "/internal/product-variants") return { sku: canario };
+    if (rota === "/internal/save-product-variants") return variantesCom(canario, canario);
     if (rota === "/internal/screen") {
       return {
         sujeito_tipo: "condicoes",
@@ -2542,6 +2564,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       cancelamento: recusa.cancelamento,
       moradas: recusa.moradas,
       fichas: recusa.fichas,
+      variantes: recusa.variantes,
       dia: recusa.dia,
       indicadores: recusa.indicadores,
       stock: recusa.stock,
@@ -2562,6 +2585,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       cancelamento: sonda.cancelamento,
       moradas: sonda.moradas,
       fichas: sonda.fichas,
+      variantes: sonda.variantes,
       dia: sonda.dia,
       indicadores: sonda.indicadores,
       stock: sonda.stock,

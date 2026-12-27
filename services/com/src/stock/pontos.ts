@@ -140,12 +140,12 @@ export const SQL_ALTERAR_PONTO_DE_STOCK = `
   RETURNING id
 `;
 
-/** A versão é a do `SQL_OFERTA_DO_PAINEL`. */
+/** A versão é a do `SQL_OFERTA_DO_PAINEL`. Um produto com variantes (KAM-389) não tem stock: têm-no as combinações. */
 export const SQL_OFERTA_POR_PONTOS = `
   SELECT sku, stock_modo, stock_quantidade, stock_reservada, stock_verificado_at,
          to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
-   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL AND estado <> 'arquivado'
+   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL AND estado <> 'arquivado' AND eixos IS NULL
 `;
 
 export const SQL_TRANCAR_OFERTA_POR_PONTOS = `

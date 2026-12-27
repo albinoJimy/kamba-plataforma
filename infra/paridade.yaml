@@ -593,6 +593,17 @@ diferencas:
     credor: KAM-391
   - eixo: variavel
     nomes:
+      - "com:COM_VARIANTES"
+      - "onboarding-web:COM_VARIANTES"
+      - "agr:KAMBA_VARIANTES"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-389: as cores e os tamanhos de um produto. Falta medir em `staging` e a ordem do fundador para produção. O
+      `com` exige a `COM_STOCK_DO_DONO`, e o `agr` a `KAMBA_FICHA_DO_PRODUTO`; liga-se o `agr` antes dos outros dois.
+    credor: KAM-389
+  - eixo: variavel
+    nomes:
       - "com:COM_RESERVA_NA_CRIACAO"
     difere: só em staging
     estado: em_falta

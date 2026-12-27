@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.272 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.273 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6718,6 +6718,25 @@ decisão do fundador de 2026-12-26.
 | O dono sabe o resultado | evento `catalog.name_reviewed` | — | *proposta*. Agregado `sku`, classe P0, com `sku` e `decisao` ∈ {`permitida`, `bloqueada`}. Emite-o o lote na transacção que grava a decisão humana; lê-o o AGR |
 | Quantos estão parados | `review_nomes_parados` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. Parado: sem caso há uma hora (menos numa loja com nomes na triagem, que espera por eles), com 80 % do prazo gasto, na triagem há três dias, ou decidido e por aplicar há uma hora |
 
+### 3.148 As variantes de um produto (KAM-389)
+
+*Emenda 1.273, **proposta**.* DDL na revisão `0153`. O desenho e as razões estão em `tickets/KAM-389.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Os eixos de um produto | `offer_terms.eixos` | — | *proposta*. `jsonb`, uma lista de um a três `{nome, valores}`, pela ordem em que o dono os escreveu. Preenchida, o produto não se vende nem tem `stock_quantidade`: vendem-se as combinações |
+| O produto de uma combinação | `offer_terms.variante_de` | — | *proposta*. O `sku` do produto. Uma combinação é uma oferta com `sku`, preço, stock e código de barras próprios |
+| Os valores de uma combinação | `offer_terms.variante_valores` | `medusa_variant_id`, que nunca se atribuiu | *proposta*. `text[]`, um por eixo e pela ordem deles. Duas combinações vivas do mesmo produto não têm os mesmos |
+| Preço e stock que se mostram do produto | `platform.resumo_das_variantes(p_tenant_id, p_sku)` | — | *proposta*. O preço mais baixo das combinações publicadas com stock, ou de todas as publicadas se nenhuma tiver, e a soma do stock |
+| Passar a ter variantes, ou deixar de as ter | `platform.variantes_definir(p_sku, p_eixos)` | — | *proposta*. Devolve `definido`, `reservado`, `repartido` ou `inexistente`. `SECURITY DEFINER`, só no tenant do contexto |
+| Ler as combinações | `/internal/product-variants` | — | *proposta*. Com `COM_VARIANTES` desligada continua a ler; só gravar se desliga |
+| Gravar as combinações | `/internal/save-product-variants` | — | *proposta*. Só o dono. Rota do painel: `/painel/produtos/:id/variantes` |
+| Recusa no ficheiro de produtos | `produto_com_variantes` | — | *proposta*. Nome, categoria ou stock que o ficheiro não muda num produto com variantes, ou numa combinação |
+| Criar variantes no painel | `COM_VARIANTES` | — | *proposta*. Desligada por omissão, no `com` e no `onboarding-web`. Liga-se depois da `KAMBA_VARIANTES` |
+| Perguntar as variantes na conversa | `KAMBA_VARIANTES` | — | *proposta*. Desligada por omissão, no `agr`. Pede a `KAMBA_FICHA_DO_PRODUTO` |
+| Escolha de um valor | `var:{sku}:{eixo}:{valor}` | `var:{sku}` | *proposta*. O `sku` é o do produto; o eixo e o valor vão na forma simples: minúsculas sem acentos, e `-` no lugar do resto. A página seguinte é `var:{sku}:{eixo}:+{valor}`, depois desse valor. O `var:{sku}` antigo continua a resolver para o artigo |
+| A escolha a meio | `state.variante` | — | *proposta*. O `sku` do produto, as escolhas por eixo, a `versao` e o instante |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7010,3 +7029,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.270 | Dezembro 2026 | **Emenda (*proposta*), KAM-384 e KAM-508: um álbum com uma só resposta entre réplicas, e a venda paga.** §3.127: `state.imagem_em` nova, e o `INTERVALO_DO_ALBUM_S` passa de 10 para 30. O `stage` passa de `awaiting_payment` a `done` quando o COM diz que já não há encomenda por pagar. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.271 | Dezembro 2026 | **Emenda (*proposta*), KAM-507: o que o pagamento no painel exige.** §3.126: com a `KAMBA_CONFIRMAR_NO_PAINEL` ligada, a credencial do painel é obrigatória no arranque do AGR. Sem nomes novos nem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.272 | Dezembro 2026 | **Emenda (*proposta*), KAM-510: a parte já recebida de um pagamento.** §3.117: o rótulo `Valor por confirmar` no bloco `total`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.273 | Dezembro 2026 | **Emenda (*proposta*), KAM-389: as variantes de um produto.** §3.148 nova: as colunas `offer_terms.eixos`, `variante_de` e `variante_valores`, as funções `platform.resumo_das_variantes` e `platform.variantes_definir`, as rotas `/internal/product-variants` e `/internal/save-product-variants`, o `state.variante` e as flags `COM_VARIANTES` e `KAMBA_VARIANTES`, desligadas por omissão. §3.35: o id `var:{sku}:{eixo}:{valor}`. DDL na revisão `0153`. | Equipa KAMBÁ (redigido por agente) |

@@ -1823,6 +1823,9 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: KAM-503: uma pessoa aprova ou recusa o nome de um produto, pelo acesso de excepcao.
     NOMES_NA_ALLOWLIST = "platform.revisao_nome_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)"
 
+    #: KAM-389: da eixos a um produto. O `kamba_app` nao escreve a `stock_quantidade`, que ela poe a nulo ou a zero.
+    VARIANTES_NA_ALLOWLIST = "platform.variantes_definir(p_sku text, p_eixos jsonb)"
+
     #: KAM-402: o comprovativo do cliente, e os dados bancarios da loja.
     TRANSFERENCIA_NA_ALLOWLIST = (
         "platform.manual_anexar(p_charge_id uuid, p_actor_contact_id uuid, p_asset_id uuid)",
@@ -1890,6 +1893,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.STOCK_NA_ALLOWLIST}
             | {self.STOCK_DO_DONO_NA_ALLOWLIST}
             | {self.STOCK_POR_PONTO_NA_ALLOWLIST}
+            | {self.VARIANTES_NA_ALLOWLIST}
             | {self.PAY_NA_ALLOWLIST}
             | {self.MARCA_DE_ACERTO_NA_ALLOWLIST}
             | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST)

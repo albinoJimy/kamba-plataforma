@@ -399,7 +399,8 @@ class _Bd:
 
     def __init__(self, oferta=None, duplicado: bool = False, lexico=(), versoes=(1, 1),
                  desactualizados=()) -> None:
-        self.oferta = oferta
+        # Os campos das variantes (KAM-389) so contam para quem os diz.
+        self.oferta = oferta and {"variante_de": None, "com_variantes": False, "das_variantes": None, **oferta}
         self.duplicado = duplicado
         self.lexico = tuple(lexico)
         self.versoes = versoes

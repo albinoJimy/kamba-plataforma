@@ -57,7 +57,7 @@ import ligacao
 from tests.base import alembic_ok, em_head, exigir_base_descartavel
 from tests_produtos.base import PRECO, SKU_PARTILHADO, ComOfertas, daqui_a
 
-#: As nove colunas do criterio 1 e o `stock_nivel` do KAM-390, **pela ordem em que a vista as projecta**.
+#: As nove colunas do criterio 1 o `stock_nivel` do KAM-390 e a `variante_de` do KAM-389, **pela ordem em que a vista as projecta**.
 #:
 #: A ordem conta: o contrato e consumido por posicao por quem escreve
 #: `SELECT v.*`, e uma vista que reordenasse colunas com os mesmos nomes era uma
@@ -73,6 +73,7 @@ COLUNAS = (
     "publicado",
     "lido_em",
     "stock_nivel",
+    "variante_de",
 )
 
 #: O documento que **declara** o contrato de saida da tool. Nao se copia: le-se.

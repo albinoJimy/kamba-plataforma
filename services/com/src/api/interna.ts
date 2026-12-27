@@ -130,7 +130,7 @@ export const CORPO_MAXIMO_DO_EXTRACTO = Math.ceil((BYTES_MAXIMOS_DO_EXTRACTO * 4
 /**
  * O tecto de uma rota que não cabe no `CORPO_MAXIMO`, em octetos (KAM-119).
  *
- * **Três.** O `/internal/import-catalog` leva um CSV de até 1 MiB em base64
+ * O `/internal/import-catalog` leva um CSV de até 1 MiB em base64
  * (KAM-390), e o `/internal/import-bank-statement` um de até 256 KiB (KAM-404). O `/internal/screen` leva 32 KiB. Os textos de um produto do
  * Catálogo AI — até vinte e quatro valores de duzentos caracteres, em UTF-8 —
  * passam os oito KiB, e um 413 ali recusava o produto antes de o motor o ler.
@@ -141,6 +141,8 @@ export const CORPO_MAXIMO_DO_EXTRACTO = Math.ceil((BYTES_MAXIMOS_DO_EXTRACTO * 4
  */
 export const CORPO_MAXIMO_POR_ROTA: Readonly<Partial<Record<(typeof ROTAS)[number], number>>> = {
   "/internal/screen": 32 * 1024,
+  // KAM-389: cem combinações com três valores cada.
+  "/internal/save-product-variants": 32 * 1024,
   "/internal/import-catalog": CORPO_MAXIMO_DA_IMPORTACAO,
   "/internal/import-bank-statement": CORPO_MAXIMO_DO_EXTRACTO,
 };
@@ -190,6 +192,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * **E as duas da morada** (KAM-395): guardar o que o cliente disse, e mostrá-la ao dono, em
  * claro e auditada (`../moradas/index.ts`). Sem a `COM_MORADA_DE_ENTREGA` a primeira responde 501.
  * **E as duas da ficha do produto** (KAM-388): lê-la e gravá-la (`../produtos/ficha.ts`).
+ *
+ * **E as duas das variantes** (KAM-389): lê-las, sempre, e gravá-las com a `COM_VARIANTES` (`../produtos/variantes.ts`).
  * Sem a `COM_FICHA_DO_PRODUTO` respondem 501.
  * **E as duas do cancelamento** (KAM-399): o cliente que cancela, e a loja que responde ao pedido de
  * uma encomenda paga (`../cancelamento/index.ts`). Sem a `COM_CANCELAMENTO` respondem 501.
@@ -255,6 +259,8 @@ export const ROTAS = [
   "/internal/order-address",
   "/internal/product-details",
   "/internal/save-product-details",
+  "/internal/product-variants",
+  "/internal/save-product-variants",
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
@@ -517,6 +523,8 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/order-address": moradas.moradaDaEncomenda,
   "/internal/product-details": catalogo.lerFicha,
   "/internal/save-product-details": catalogo.gravarFicha,
+  "/internal/product-variants": catalogo.lerVariantes,
+  "/internal/save-product-variants": catalogo.gravarVariantes,
   "/internal/cancel-order": cancelamento.cancelar,
   "/internal/resolve-cancellation": cancelamento.decidir,
   "/internal/reschedule-delivery": encomendas.reagendarEntrega,

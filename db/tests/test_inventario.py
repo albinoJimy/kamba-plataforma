@@ -1359,6 +1359,10 @@ INVENTARIO = {
         # KAM-479: desde quando a politica nova cala a ficha.
         "ficha_recusada_at": ("timestamp with time zone", SIM, None, "nao"),
         "codigo_barras": ("text", SIM, None, "nao — o codigo impresso no produto, por `CHECK`"),
+        # KAM-389 (0153): as variantes.
+        "eixos": ("jsonb", SIM, None, "nao — os eixos e os valores de um produto com variantes («cor», «azul»)"),
+        "variante_de": ("text", SIM, None, "nao — o `sku` do produto de que a linha e uma combinacao"),
+        "variante_valores": ("ARRAY", SIM, None, "nao — um valor por eixo do produto («azul», «m»)"),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "atualizado_at": (
             "timestamp with time zone",
@@ -3901,6 +3905,7 @@ INVENTARIO["v_oferta_viva"] = {
     ),
     "lido_em": ("timestamp with time zone", SIM, None, "nao"),
     "stock_nivel": ("text", SIM, None, "nao — o nivel, em tres valores, e nunca a quantidade (KAM-390)"),
+    "variante_de": ("text", SIM, None, "nao — o `sku` do produto, numa combinacao (KAM-389)"),
 }
 
 INVENTARIO["v_payment_events_audit"] = {
@@ -4686,6 +4691,8 @@ class TestInventario(ComBase):
                         # explicita (KAM-071) e o soft delete da tabela e o
                         # `deleted_at` do secao 5.6.
                         "offer_terms_tenant_fk",
+                        # KAM-389: a combinacao aponta o produto da mesma loja, sem cascata.
+                        "offer_terms_variante_de_fk",
                         "price_quotes_tenant_fk",
                         "price_quotes_contacto_do_mesmo_tenant_fk",
                         # KAM-044: as **sete** das encomendas, e quatro delas
@@ -5011,6 +5018,8 @@ class TestInventario(ComBase):
             # segunda cotacao.
             # KAM-385 (0149): um codigo de barras por loja, sem os arquivados.
             "offer_terms_codigo_barras_uq": True,
+            # KAM-389 (0153): uma combinacao viva por conjunto de valores.
+            "offer_terms_variante_uq": True,
             "offer_terms_tenant_estado_idx": False,
             "price_quotes_vivas_idx": False,
             # KAM-123: os pedidos de orcamento **abertos**, parcial e nao
@@ -6232,6 +6241,9 @@ class TestInventario(ComBase):
                     "offer_terms_caracteristicas_ck",
                     "offer_terms_descricao_ck",
                     "offer_terms_codigo_barras_ck",
+                    # KAM-389 (0153): o pai sem stock, e a filha com um valor por eixo.
+                    "offer_terms_eixos_ck",
+                    "offer_terms_variante_ck",
                     "offer_terms_ficha_com_origem_ck",
                     "offer_terms_ficha_origem_ck",
                     "offer_terms_ficha_tamanho_ck",

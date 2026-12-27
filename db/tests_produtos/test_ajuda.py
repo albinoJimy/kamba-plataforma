@@ -16,7 +16,7 @@ from kamba_core.catalogo.categorias import CATEGORIAS, NOMES, OUTRA  # noqa: E40
 from kamba_core.idx import ajuda
 
 
-class TestAjuda(ComFicha):
+class ComLoja(ComFicha):
     def setUp(self) -> None:
         super().setUp()
         self.agr = _agr()
@@ -56,6 +56,17 @@ class TestAjuda(ComFicha):
     def categorias(self, texto: str = "bicicleta", **opcoes: Any) -> list[str]:
         return list(self.pedir(texto, {"categorias": "loja"}, **opcoes)["categorias"])
 
+    def codigo(self, sku: str, codigo: str, tenant: str | None = None) -> None:
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET codigo_barras = %s WHERE tenant_id = %s AND sku = %s",
+            (codigo, tenant or self.loja, sku),
+        )
+
+    def com_codigo(self, texto: str, **opcoes: Any) -> list[str]:
+        return [c["sku"] for c in self.pedir(texto, com_codigo=True, **opcoes)["candidatos"]]
+
+
+class TestAjuda(ComLoja):
     # --- alternativas
 
     def test_da_mesma_categoria_as_de_nome_e_preco_mais_perto(self) -> None:
@@ -149,15 +160,6 @@ class TestAjuda(ComFicha):
     # --- codigo de barras (KAM-385)
 
     CODIGO = "4006381333931"
-
-    def codigo(self, sku: str, codigo: str, tenant: str | None = None) -> None:
-        self.semente.execute(
-            "UPDATE platform.offer_terms SET codigo_barras = %s WHERE tenant_id = %s AND sku = %s",
-            (codigo, tenant or self.loja, sku),
-        )
-
-    def com_codigo(self, texto: str, **opcoes: Any) -> list[str]:
-        return [c["sku"] for c in self.pedir(texto, com_codigo=True, **opcoes)["candidatos"]]
 
     def test_o_codigo_exacto_mostra_so_esse_artigo_e_nao_o_devolve(self) -> None:
         self.moda()

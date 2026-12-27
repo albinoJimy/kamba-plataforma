@@ -7,7 +7,7 @@
  */
 
 import type { ProductDraft } from "../port/index.ts";
-import type { AlteracaoDeOferta, Caracteristica, GravacaoDeFicha, PedidoDeImportacao } from "../produtos/index.ts";
+import type { AlteracaoDeOferta, Caracteristica, GravacaoDeFicha, GravacaoDeVariantes, PedidoDeImportacao } from "../produtos/index.ts";
 import type { PedidoDePublicacao } from "../screening/index.ts";
 import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
 
@@ -243,3 +243,40 @@ export const gravarFicha: Tratador = async (ctx, corpo, deps) => {
   const ficha = fichaDoCorpo(corpo);
   return ficha === null ? CORPO_INVALIDO : await deps.fichas.gravar(ctx, ficha);
 };
+
+/** `POST /internal/product-variants` */
+export const lerVariantes: Tratador = async (ctx, corpo, deps) => {
+  if (deps.variantes === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const { sku } = corpo;
+  return typeof sku === "string" && sku.length > 0 ? await deps.variantes.ler(ctx, sku) : CORPO_INVALIDO;
+};
+
+/** `POST /internal/save-product-variants` */
+export const gravarVariantes: Tratador = async (ctx, corpo, deps) => {
+  if (deps.variantes?.gravar === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const pedido = variantesDoCorpo(corpo);
+  return pedido === null ? CORPO_INVALIDO : await deps.variantes.gravar(ctx, pedido);
+};
+
+const saoTextos = (valor: unknown): valor is readonly string[] => Array.isArray(valor) && valor.every((t) => typeof t === "string");
+
+/** As variantes que o corpo descreve, ou `null` (KAM-389). Só a forma: os limites são da operação. */
+function variantesDoCorpo(corpo: Record<string, unknown>): GravacaoDeVariantes | null {
+  const { sku, nome, eixos, combinacoes, versao } = corpo;
+  if (typeof sku !== "string" || sku.length === 0 || typeof nome !== "string" || typeof versao !== "string") return null;
+  if (!Array.isArray(eixos) || !Array.isArray(combinacoes)) return null;
+  const lidos: GravacaoDeVariantes["eixos"][number][] = [];
+  for (const bruto of eixos) {
+    const { nome: eixo, valores } = (bruto ?? {}) as Record<string, unknown>;
+    if (typeof eixo !== "string" || !saoTextos(valores)) return null;
+    lidos.push({ nome: eixo, valores });
+  }
+  const lidas: GravacaoDeVariantes["combinacoes"][number][] = [];
+  for (const bruta of combinacoes) {
+    const { valores, stock, precoMinor = null } = (bruta ?? {}) as Record<string, unknown>;
+    const preco = precoMinor === null ? null : emMinor(precoMinor);
+    if (!saoTextos(valores) || typeof stock !== "number" || (precoMinor !== null && preco === null)) return null;
+    lidas.push({ valores, stock, precoMinor: preco });
+  }
+  return { sku, nome, eixos: lidos, combinacoes: lidas, versao };
+}
