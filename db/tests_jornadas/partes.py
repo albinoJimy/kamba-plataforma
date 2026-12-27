@@ -13,6 +13,7 @@ import os
 COM_AS_JORNADAS = (
     "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente", "cancelar", "consulta",
     "pagamento", "numerario", "preparacao", "revisao", "pontos_na_conversa", "avisos_ao_dono", "menu",
+    "textos_da_compra",
 )
 #: Deixa o ponto de levantamento de que as compras precisam: corre primeiro em cada pilha.
 NAS_DUAS = ("levantamento",)
