@@ -98,6 +98,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-505](tickets/KAM-505.md) | Quem compra pelo WhatsApp do computador vê a pergunta da morada e acaba a compra só a escrever | fix | S | P1 | KAM-395 |
 | [KAM-506](tickets/KAM-506.md) | Uma marcação que acaba no dia seguinte não entra fora do horário da loja | fix | S | P2 | KAM-047 |
 | [KAM-516](tickets/KAM-516.md) | O ensaio do ponto de entrega deixa de falhar conforme a hora a que corre | fix | XS | P2 | KAM-395 |
+| [KAM-532](tickets/KAM-532.md) | O documento do Core de Comércio deixa de se chamar «Medusa» | chore | S | P3 | KAM-417 |
 
 ---
 
