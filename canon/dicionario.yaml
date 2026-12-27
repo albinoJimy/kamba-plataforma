@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.313"
+versao_dicionario: "1.314"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -5016,7 +5016,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.22"
     conceito: "Estado de coexistência de um canal"
-    canonico: "platform.channel_coexistence — id, tenant_id, channel_id, estado, passos_feitos, iniciado_em, prazo_em, alertado_em, concluido_em, contactos_vistos, mensagens_vistas, meta_error_code, ultimo_echo_em, avisado_em, motivo_desligamento, desligado_em, criado_at, actualizado_at"
+    canonico: "platform.channel_coexistence — id, tenant_id, channel_id, estado, passos_feitos, iniciado_em, prazo_em, alertado_em, concluido_em, contactos_vistos, mensagens_vistas, meta_error_code, ultimo_echo_em, avisado_em, motivo_desligamento, desligado_em, criado_at, actualizado_at; e desde o KAM-543 as cinco do §3.180"
     literais:
       - "platform.channel_coexistence"
       - "id"
@@ -36793,6 +36793,178 @@ entradas:
       - "numero_da_loja_por_ler"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.180"
+    conceito: "O pedido que a Meta aceitou"
+    canonico: "channel_coexistence.contactos_pedidos_em, channel_coexistence.historico_pedido_em"
+    literais:
+      - "channel_coexistence.contactos_pedidos_em"
+      - "channel_coexistence.historico_pedido_em"
+    nomes:
+      - "channel_coexistence.contactos_pedidos_em"
+      - "channel_coexistence.historico_pedido_em"
+    nomes_nota:
+      - "timestamptz"
+      - "onboarding"
+      - "lote"
+      - "kamba_batch"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.180"
+    conceito: "O identificador que ela deu ao pedido"
+    canonico: "channel_coexistence.contactos_request_id, channel_coexistence.historico_request_id"
+    literais:
+      - "channel_coexistence.contactos_request_id"
+      - "channel_coexistence.historico_request_id"
+    nomes:
+      - "channel_coexistence.contactos_request_id"
+      - "channel_coexistence.historico_request_id"
+    nomes_nota:
+      - "request_id"
+    variantes_literais: []
+  - seccao: "3.180"
+    conceito: "A última tentativa"
+    canonico: "channel_coexistence.pedido_tentado_em"
+    literais:
+      - "channel_coexistence.pedido_tentado_em"
+    nomes:
+      - "channel_coexistence.pedido_tentado_em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.180"
+    conceito: "Quem abre a sincronização"
+    canonico: "a volta do guia do onboarding-lote, com iniciado_em = a hora da ligação (numero_ligado_at)"
+    literais:
+      - "onboarding-lote"
+      - "iniciado_em"
+      - "numero_ligado_at"
+    nomes:
+      - "onboarding"
+      - "lote"
+      - "iniciado_em"
+      - "numero_ligado_at"
+    nomes_nota: []
+    variantes_literais:
+      - "subscrito → a_sincronizar"
+      - "kamba_app"
+  - seccao: "3.180"
+    conceito: "Quando os contactos acabam"
+    canonico: "quando a Meta aceita o pedido, ou chega o primeiro aviso deles"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.180"
+    conceito: "Quando o histórico acaba"
+    canonico: "history[].metadata.progress = 100, ou o erro 2593109"
+    literais:
+      - "history[].metadata.progress"
+      - "2593109"
+    nomes:
+      - "history"
+      - "metadata.progress"
+    nomes_nota: []
+    variantes_literais:
+      - "history"
+  - seccao: "3.180"
+    conceito: "O fim das 24 horas"
+    canonico: "com os dois pedidos aceites, sincronizado ou, sem mensagens, sincronizado_sem_historico; senão, falhado"
+    literais:
+      - "sincronizado"
+      - "sincronizado_sem_historico"
+      - "falhado"
+    nomes:
+      - "sincronizado"
+      - "sincronizado_sem_historico"
+      - "falhado"
+    nomes_nota: []
+    variantes_literais:
+      - "falhado"
+  - seccao: "3.180"
+    conceito: "O fim no guia"
+    canonico: "onboarding_guia.sincronizado, escrito pelo lote a partir da channel_coexistence"
+    literais:
+      - "onboarding_guia.sincronizado"
+      - "channel_coexistence"
+    nomes:
+      - "onboarding_guia.sincronizado"
+      - "channel_coexistence"
+    nomes_nota: []
+    variantes_literais:
+      - "sincronizacao()"
+      - "PassoGuiado"
+  - seccao: "3.180"
+    conceito: "O guia segue o canal"
+    canonico: "onboarding_guia.estado = desligado com o canal desligado, e de volta a subscrito ou verificado se a Meta o repuser"
+    literais:
+      - "onboarding_guia.estado"
+      - "desligado"
+      - "desligado"
+      - "subscrito"
+      - "verificado"
+    nomes:
+      - "onboarding_guia.estado"
+      - "desligado"
+      - "subscrito"
+      - "verificado"
+    nomes_nota: []
+    variantes_literais:
+      - "desligado()"
+      - "PassoGuiado"
+  - seccao: "3.180"
+    conceito: "Repetir a ligação"
+    canonico: "FASES_POR_ABRIR = aguarda_catalogo, aguarda_teste"
+    literais:
+      - "FASES_POR_ABRIR"
+      - "aguarda_catalogo"
+      - "aguarda_teste"
+    nomes:
+      - "FASES_POR_ABRIR"
+      - "aguarda_catalogo"
+      - "aguarda_teste"
+    nomes_nota:
+      - "pendente"
+    variantes_literais:
+      - "aguarda_es"
+  - seccao: "3.180"
+    conceito: "Uma loja já aberta"
+    canonico: "segue para verificado sem o histórico"
+    literais:
+      - "verificado"
+    nomes:
+      - "verificado"
+    nomes_nota: []
+    variantes_literais:
+      - "falhado"
+  - seccao: "3.180"
+    conceito: "O aviso na fila"
+    canonico: "job sincronizacao, na fila wa-gestao"
+    literais:
+      - "sincronizacao"
+      - "wa-gestao"
+    nomes:
+      - "sincronizacao"
+      - "wa"
+      - "gestao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.180"
+    conceito: "A ligação à espera do pedido"
+    canonico: "guia_sincronizacao_por_pedir_age_seconds"
+    literais:
+      - "guia_sincronizacao_por_pedir_age_seconds"
+    nomes:
+      - "guia_sincronizacao_por_pedir_age_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.180"
+    conceito: "A ligação à espera do fim"
+    canonico: "guia_sincronizacao_por_acabar_age_seconds"
+    literais:
+      - "guia_sincronizacao_por_acabar_age_seconds"
+    nomes:
+      - "guia_sincronizacao_por_acabar_age_seconds"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.182"
     conceito: "O número de quem é o dono"
     canonico: "owner_phone_changes.telefone_enc"
@@ -42869,4 +43041,8 @@ variantes:
     conceito: "Trabalho de imagem"
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
 
-contradicoes: []
+contradicoes:
+  - nome: "falhado"
+    seccao: "3.180"
+    conceito: "Uma loja já aberta"
+    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"

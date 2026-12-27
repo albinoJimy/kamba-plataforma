@@ -73,6 +73,15 @@ export type {
   LoteDeHistorico,
 } from "./coexistencia.ts";
 
+export { eDeSincronizacao, lerSincronizacao, type KindDeSincronizacao, type Sincronizacao } from "./leitura.ts";
+export {
+  avisoDeSincronizacao,
+  coexistenteDaSincronizacao,
+  type AvisoDeSincronizacao,
+  type DesfechoDaSincronizacao,
+  tratarSincronizacao,
+} from "./avisos.ts";
+
 export {
   AGREGADO_DOS_EVENTOS,
   emitirAvisoDeInactividade,
@@ -108,10 +117,13 @@ export {
   SQL_CONVERSA_DO_ECHO,
   SQL_DESLIGAR_CANAL,
   SQL_FALHAR_VENCIDAS,
+  SQL_FECHAR_VENCIDAS,
   SQL_MARCAR_PASSO,
   SQL_MARCAR_SINCRONIZADO,
+  SQL_PEDIDO_ACEITE,
   SQL_POR_CANAL,
   SQL_REGISTAR_DESLIGAMENTO,
   SQL_REGISTAR_ECHO,
   SQL_REPOR_CANAL,
+  SQL_SOMAR_LOTE,
 } from "./consultas.ts";

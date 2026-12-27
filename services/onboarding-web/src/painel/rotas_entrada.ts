@@ -57,7 +57,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Hono } from "hono";
 
-import { FASE_DA_RELIGACAO, GuiaRecusadoError } from "@kamba/core-ts/guia";
+import { FASE_DA_RELIGACAO, FASES_POR_ABRIR, GuiaRecusadoError } from "@kamba/core-ts/guia";
 import {
   cabecalhoDoCookie,
   cabecalhoQueApaga,
@@ -106,6 +106,9 @@ export interface OpcoesDaReentrada {
    */
   readonly religar?: ((id: string) => Promise<unknown>) | undefined;
 }
+
+/** A loja ainda não abriu, e o `/ligar` abre sem passar pelo `religar` (KAM-093 e KAM-543). */
+const porAbrir = (fase: string): boolean => fase === "aguarda_es" || FASES_POR_ABRIR.includes(fase);
 
 /**
  * O canal do tenant caiu, e pode voltar? **KAM-207.** `true` só para `desligado`
@@ -186,12 +189,12 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
     // a sessão do painel diz **de que caso** é, e o OTP ao telefone do dono
     // prova a posse, como na entrada.
     //
-    // **E só para um caso no passo do ES** (`aguarda_es`), ou activo com o canal
+    // **E só para um caso no passo do ES** (`aguarda_es`, e até a loja abrir, KAM-543), ou activo com o canal
     // caído e não restrito (KAM-207): são os dois em que o `/ligar` do KAM-093
     // vai abrir. Mandar um SMS para uma página que recusa era gastar o código do
     // dono.
     const caso = await opcoes.casos.porId(sessao.s.dono);
-    let abre = caso !== null && caso.fase === "aguarda_es";
+    let abre = caso !== null && porAbrir(caso.fase);
     if (caso !== null && caso.fase === FASE_DA_RELIGACAO && r.religar !== undefined) {
       const religavel = await canalReligavel(opcoes.canal, sessao.s.tenantId, sessao.s.dono);
       if (religavel === null) {
@@ -321,7 +324,7 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       casoId === null ||
       caso === null ||
       !(FASES_COM_PAINEL as readonly string[]).includes(caso.fase) ||
-      (ligar && caso.fase !== "aguarda_es" && !religa)
+      (ligar && !porAbrir(caso.fase) && !religa)
     ) {
       falhou("verificar", "sem_sessao");
       return json({ erro: "codigo" }, 401);

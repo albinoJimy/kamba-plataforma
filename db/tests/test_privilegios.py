@@ -3517,7 +3517,7 @@ COLUNAS_POR_PAPEL = {
     # tenant, e o resto nasce pelos `DEFAULT`; o `UPDATE` da aplicacao sao as
     # transicoes, o instante do pre-voo e os dois factos do `verificado`. O
     # lote muda o estado, no abandono dos popups vencidos, e escreve o que a Meta
-    # disse do numero (KAM-541, 0182).
+    # disse do numero (KAM-541, 0182) e que a sincronizacao acabou (KAM-543, 0184).
     ("kamba_app", "onboarding_guia", "INSERT"): {"onboarding_id", "tenant_id"},
     ("kamba_app", "onboarding_guia", "UPDATE"): {
         "estado", "preflight_at", "iniciado_at", "motivo", "tentativa_id",
@@ -3525,7 +3525,11 @@ COLUNAS_POR_PAPEL = {
         "actualizado_at",
     },
     ("kamba_batch", "onboarding_guia", "UPDATE"): {
-        "estado", "actualizado_at", "numero_confirmado", "motivo", "numero_tentado_at",
+        "estado", "actualizado_at", "numero_confirmado", "motivo", "numero_tentado_at", "sincronizado",
+    },
+    # KAM-543 (0184): o lote abre a sincronizacao de uma loja.
+    ("kamba_batch", "channel_coexistence", "INSERT"): {
+        "tenant_id", "channel_id", "estado", "iniciado_em", "prazo_em",
     },
     # KAM-531 (revisao dos documentos da loja). A chave so se marca usada.
     ("kamba_batch", "onboarding_aviso", "INSERT"): {"onboarding_id", "tenant_id", "aviso", "motivo_publico"},

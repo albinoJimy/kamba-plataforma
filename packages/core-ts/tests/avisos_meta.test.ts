@@ -183,9 +183,9 @@ test("a explosão junta a gestão, e a hora distingue dois avisos iguais em dias
   assert.equal(de(HORA)?.eventKey, um?.eventKey);
   assert.notEqual(de(HORA + 86_400)?.eventKey, um?.eventKey);
   // Os outros campos ficam como estavam: a chave deles não muda com a hora.
-  const historico = (time: number) => explodir(corpo(time, "history", { x: 1 }), "a".repeat(64)).eventos[0];
-  assert.equal(historico(HORA)?.gestao, undefined);
-  assert.equal(historico(HORA)?.eventKey, historico(HORA + 1)?.eventKey);
+  const eco = (time: number) => explodir(corpo(time, "smb_message_echoes", { x: 1 }), "a".repeat(64)).eventos[0];
+  assert.equal(eco(HORA)?.gestao, undefined);
+  assert.equal(eco(HORA)?.eventKey, eco(HORA + 1)?.eventKey);
 });
 
 test("a carga da fila passa por JSON sem perder nada, e uma estragada levanta", () => {

@@ -208,20 +208,17 @@ describe("coexistencia: criterio 8 — o `channel_mode` manda", () => {
 });
 
 describe("coexistencia: criterios 1 e 2 — ingestao sem AGR, sem envio, sem corpos", () => {
-  it("um lote de historico alimenta contactos e contagens, e zero jobs", async () => {
+  it("um lote de historico alimenta as contagens, e zero jobs", async () => {
     const m = montar();
     const canal = await canalDe(m);
     await m.coex.abrir(m.bd, TENANT, canal);
     const r = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 1_240,
-      contactos: [
-        { bsuid: null, telefone: "+999100000001" },
-        { bsuid: null, telefone: "+999100000002" },
-      ],
+      completo: true,
       erros: [],
     });
     assert.equal(r.jobsParaOAgr, 0);
-    assert.equal(r.contactos, 2);
+    assert.equal(r.contactos, 0);
     assert.equal(r.mensagens, 1_240);
     assert.equal(r.passoConcluido, true);
     const linha = m.bd.ver(TENANT, CANAL);
@@ -229,19 +226,31 @@ describe("coexistencia: criterios 1 e 2 — ingestao sem AGR, sem envio, sem cor
     assert.deepEqual(linha?.passos_feitos, ["historico"]);
   });
 
-  it("os contactos passam pela porta do KAM-008 e nunca por telefone como chave", async () => {
+  it("os contactos do dono contam-se, e nenhum vai a porta do KAM-008 (KAM-543)", async () => {
     const m = montar();
     const canal = await canalDe(m);
     await m.coex.abrir(m.bd, TENANT, canal);
-    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, [
-      { bsuid: "bsuid-1", telefone: null },
-      { bsuid: null, telefone: "+999100000003" },
-      // Um contacto sem identificador nenhum **nao** vai a porta: o KAM-008
-      // levanta `PedidoSemIdentificadorError`, e um lote de seis meses nao se
-      // perde por uma linha mal formada.
-      { bsuid: null, telefone: null },
-    ]);
-    assert.equal(m.contactados.length, 2);
+    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, 2);
+    // Continuam a chegar depois do primeiro, e somam-se.
+    const r = await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, 1);
+    assert.deepEqual([r.entrou, r.passoConcluido], [true, false]);
+    assert.equal(m.bd.ver(TENANT, CANAL)?.contactos_vistos, 3);
+    assert.equal(m.contactados.length, 0);
+  });
+
+  it("o historico so acaba com o aviso que o diz, venha quando vier (KAM-543)", async () => {
+    const m = montar();
+    const canal = await canalDe(m);
+    await m.coex.abrir(m.bd, TENANT, canal);
+    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, 1);
+    const meio = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, { mensagens: 7, completo: false, erros: [] });
+    assert.deepEqual([meio.entrou, meio.passoConcluido, meio.estado], [true, false, "a_sincronizar"]);
+    const fim = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, { mensagens: 3, completo: true, erros: [] });
+    assert.equal(fim.estado, "sincronizado");
+    assert.equal(m.bd.ver(TENANT, CANAL)?.mensagens_vistas, 10);
+    // Um que chegue depois do fim ja nao entra, e nao desfaz nada.
+    const depois = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, { mensagens: 5, completo: false, erros: [] });
+    assert.deepEqual([depois.entrou, depois.estado], [false, "sincronizado"]);
   });
 
   it("nenhuma instrucao escreve corpo de mensagem: a tabela nao tem onde", async () => {
@@ -250,7 +259,7 @@ describe("coexistencia: criterios 1 e 2 — ingestao sem AGR, sem envio, sem cor
     await m.coex.abrir(m.bd, TENANT, canal);
     await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 3,
-      contactos: [{ bsuid: null, telefone: "+999100000001" }],
+      completo: true,
       erros: [],
     });
     // O criterio 2 pela forma: **nenhum parametro de nenhuma instrucao** e um
@@ -273,14 +282,12 @@ describe("coexistencia: criterios 1 e 2 — ingestao sem AGR, sem envio, sem cor
     const m = montar();
     const canal = await canalDe(m);
     await m.coex.abrir(m.bd, TENANT, canal);
-    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, [
-      { bsuid: null, telefone: "+999100000001" },
-    ]);
+    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, 1);
     assert.equal(m.bd.ver(TENANT, CANAL)?.estado, "a_sincronizar");
     m.relogio = new Date(T0.getTime() + 90 * 1_000);
     const r = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 10,
-      contactos: [],
+      completo: true,
       erros: [],
     });
     assert.equal(r.estado, "sincronizado");
@@ -302,7 +309,7 @@ describe("coexistencia: criterio 3 — o passo corre uma vez", () => {
     await m.coex.abrir(m.bd, TENANT, canal);
     const lote = {
       mensagens: 500,
-      contactos: [{ bsuid: null, telefone: "+999100000001" }],
+      completo: true,
       erros: [] as number[],
     };
     const primeiro = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, lote);
@@ -341,6 +348,45 @@ describe("coexistencia: criterio 3 — o passo corre uma vez", () => {
     assert.deepEqual(outra.falhados, []);
   });
 
+  it("as 24 h, com os dois pedidos aceites, fecha em vez de falhar (KAM-543)", async () => {
+    for (const [mensagens, estado] of [[0, "sincronizado_sem_historico"], [4, "sincronizado"]] as const) {
+      const m = montar();
+      const canal = await canalDe(m);
+      await m.coex.abrir(m.bd, TENANT, canal);
+      assert.equal(await m.coex.pedidoAceite(m.bd, TENANT, CANAL, "contactos", T0, "r-1"), true);
+      assert.equal(await m.coex.pedidoAceite(m.bd, TENANT, CANAL, "historico", T0, null), true);
+      if (mensagens > 0) await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, { mensagens, completo: false, erros: [] });
+      m.relogio = new Date(T0.getTime() + PRAZO_DE_SINCRONIZACAO_MS);
+      const r = await m.coex.varrerPrazos(m.bd);
+      assert.deepEqual([r.fechados, r.falhados], [[CANAL], []]);
+      assert.equal(m.bd.ver(TENANT, CANAL)?.estado, estado);
+      assert.ok(m.bd.canais.get(`${TENANT}|${CANAL}`)?.coexistence_synced_at !== null);
+    }
+  });
+
+  it("um so pedido aceite, ou o canal caido, falha as 24 h (KAM-543)", async () => {
+    for (const caido of [false, true]) {
+      const m = montar();
+      const canal = await canalDe(m);
+      await m.coex.abrir(m.bd, TENANT, canal);
+      await m.coex.pedidoAceite(m.bd, TENANT, CANAL, "contactos", T0, null);
+      if (caido) {
+        await m.coex.pedidoAceite(m.bd, TENANT, CANAL, "historico", T0, null);
+        await m.coex.tratarAccountUpdate(m.bd, TENANT, canal, { evento: "PARTNER_REMOVED", motivo: null });
+      }
+      m.relogio = new Date(T0.getTime() + PRAZO_DE_SINCRONIZACAO_MS);
+      assert.deepEqual((await m.coex.varrerPrazos(m.bd)).falhados, [CANAL]);
+    }
+  });
+
+  it("a resposta de um pedido antigo nao entra numa ligacao nova (KAM-543)", async () => {
+    const m = montar();
+    const canal = await canalDe(m);
+    await m.coex.abrir(m.bd, TENANT, canal, new Date(T0.getTime() + 60_000));
+    assert.equal(await m.coex.pedidoAceite(m.bd, TENANT, CANAL, "contactos", T0, null), false);
+    assert.deepEqual(m.bd.ver(TENANT, CANAL)?.passos_feitos, []);
+  });
+
   it("um lote que chegue depois do prazo nao ressuscita a sincronizacao", async () => {
     const m = montar();
     const canal = await canalDe(m);
@@ -349,7 +395,7 @@ describe("coexistencia: criterio 3 — o passo corre uma vez", () => {
     await m.coex.varrerPrazos(m.bd);
     const r = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 9,
-      contactos: [],
+      completo: true,
       erros: [],
     });
     assert.equal(r.passoConcluido, false);
@@ -365,7 +411,7 @@ describe("coexistencia: criterio 4 — o 2593109 e sucesso e nao falha", () => {
     m.relogio = new Date(T0.getTime() + 60 * 1_000);
     const r = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 0,
-      contactos: [],
+      completo: true,
       erros: [CODIGO_SEM_HISTORICO],
     });
     assert.equal(r.estado, "sincronizado_sem_historico");
@@ -386,7 +432,7 @@ describe("coexistencia: criterio 4 — o 2593109 e sucesso e nao falha", () => {
     m.relogio = new Date(T0.getTime() + 60 * 1_000);
     await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 0,
-      contactos: [],
+      completo: true,
       erros: [CODIGO_SEM_HISTORICO],
     });
     assert.ok(m.bd.canais.get(`${TENANT}|${CANAL}`)?.coexistence_synced_at !== null);
@@ -398,7 +444,7 @@ describe("coexistencia: criterio 4 — o 2593109 e sucesso e nao falha", () => {
     await m.coex.abrir(m.bd, TENANT, canal);
     const r = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 4,
-      contactos: [],
+      completo: true,
       erros: [131_049],
     });
     assert.equal(r.estado, "a_sincronizar");
@@ -493,10 +539,10 @@ describe("coexistencia: criterio 6 — o aviso aos 10 dias", () => {
     const m = montar();
     const canal = await canalDe(m);
     await m.coex.abrir(m.bd, TENANT, canal);
-    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, []);
+    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, 0);
     await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 0,
-      contactos: [],
+      completo: true,
       erros: [],
     });
     m.relogio = new Date(T0.getTime() + INACTIVIDADE_DO_DONO_MS + 1_000);
@@ -511,10 +557,10 @@ describe("coexistencia: criterio 6 — o aviso aos 10 dias", () => {
     const m = montar();
     const canal = await canalDe(m);
     await m.coex.abrir(m.bd, TENANT, canal);
-    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, []);
+    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, 0);
     await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 0,
-      contactos: [],
+      completo: true,
       erros: [],
     });
     assert.equal(m.bd.ver(TENANT, CANAL)?.ultimo_echo_em, null);
@@ -526,10 +572,10 @@ describe("coexistencia: criterio 6 — o aviso aos 10 dias", () => {
     const m = montar();
     const canal = await canalDe(m);
     await m.coex.abrir(m.bd, TENANT, canal);
-    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, []);
+    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, 0);
     await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 0,
-      contactos: [],
+      completo: true,
       erros: [],
     });
     m.relogio = new Date(T0.getTime() + INACTIVIDADE_DO_DONO_MS + 1_000);
@@ -557,10 +603,10 @@ describe("coexistencia: criterio 6 — o aviso aos 10 dias", () => {
     const m = montar();
     const canal = await canalDe(m);
     await m.coex.abrir(m.bd, TENANT, canal);
-    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, []);
+    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, 0);
     await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 0,
-      contactos: [],
+      completo: true,
       erros: [],
     });
     await m.coex.tratarAccountUpdate(m.bd, TENANT, canal, {
@@ -679,7 +725,7 @@ describe("coexistencia: criterio 9 — a reconexao nao duplica", () => {
     const m = montar();
     const canal = await canalDe(m);
     await m.coex.abrir(m.bd, TENANT, canal);
-    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, []);
+    await m.coex.ingerirStateSync(m.bd, TENANT, CANAL, 0);
     assert.deepEqual(m.bd.ver(TENANT, CANAL)?.passos_feitos, ["contactos"]);
     m.relogio = new Date(T0.getTime() + 30 * 24 * 60 * 60 * 1_000);
     await m.coex.abrir(m.bd, TENANT, canal);
@@ -706,6 +752,9 @@ describe("coexistencia: criterio 9 — a reconexao nao duplica", () => {
       motivo: "CHANGE_NUMBER",
     });
     assert.ok(m.bd.ver(TENANT, CANAL)?.desligado_em !== null);
+    // A mesma ligacao nao se reabre: so uma mais nova.
+    assert.equal(await m.coex.abrir(m.bd, TENANT, canal), null);
+    m.relogio = new Date(T0.getTime() + 60_000);
     await m.coex.abrir(m.bd, TENANT, canal);
     const linha = m.bd.ver(TENANT, CANAL);
     assert.equal(linha?.motivo_desligamento, null);
@@ -848,7 +897,7 @@ describe("coexistencia: os defeitos que a revisao adversarial encontrou", () => 
     m.relogio = new Date(T0.getTime() + PRAZO_DE_SINCRONIZACAO_MS + 6 * 60 * 60 * 1_000);
     const r = await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 9,
-      contactos: [],
+      completo: true,
       erros: [],
     });
     assert.equal(r.passoConcluido, false);
@@ -887,7 +936,7 @@ describe("coexistencia: isolamento de tenant", () => {
     await m.coex.abrir(m.bd, TENANT, canal);
     await m.coex.ingerirHistorico(m.bd, TENANT, CANAL, {
       mensagens: 1,
-      contactos: [],
+      completo: true,
       erros: [],
     });
     await m.coex.tratarEcho(m.bd, TENANT, canal, {
