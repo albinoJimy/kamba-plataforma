@@ -83,7 +83,7 @@ try {
     }
   }
   saida = { antes: await espera() };
-  const pins = await Promise.all(lojas.map(async (l) => cofre.get((await linha(l)).pin_ref)));
+  const pins = await Promise.all(lojas.map(async (l) => cofre.get((await linha(l)).pin_ref))); // kamba:secrets-inventory dinamico o pin_ref que o onboarding guardou; alcanca meta_pin_2fa, num cofre simulado
   saida.primeira = await volta(0);
   saida.motivo = (await linha(recusado)).registo_motivo;
   saida.cedo = await volta(1);
@@ -99,7 +99,7 @@ try {
   await pool.query("UPDATE platform.tenants SET estado = 'encerrado' WHERE id = $1", [aceite.tenant]);
   saida.apagados = await canal.apagarPinsDeEncerradas({ sql: pool, cofre, log });
   saida.refs = await Promise.all(lojas.map(async (l) => (await linha(l)).pin_ref !== null));
-  saida.no_cofre = await Promise.all(refs.map((r) => cofre.get(r).then(() => true, () => false)));
+  saida.no_cofre = await Promise.all(refs.map((r) => cofre.get(r).then(() => true, () => false))); // kamba:secrets-inventory dinamico as mesmas referencias; alcanca meta_pin_2fa, num cofre simulado
 } catch (e) {
   saida = { ...saida, erro: ['numero_a_espera', 'pin_por_apagar'].includes(e?.message) ? e.message : e?.code ?? e?.name ?? 'Error' };
 } finally {
