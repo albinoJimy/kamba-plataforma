@@ -75,6 +75,7 @@ import {
   MarcadorSql,
   RegistoDoTesteSql,
 } from "./sql.ts";
+import { CanaisSql, SinaisSql, SQL_LIGAR_CANAIS_ESQUECIDOS } from "./sinais.ts";
 import type { ClienteSql } from "../screening/sql.ts";
 import type { CofreDaLigacao } from "../secrets/atendimento.ts";
 
@@ -105,7 +106,7 @@ SELECT c.id::text AS onboarding_id, c.tenant_id::text AS tenant_id, c.fase
  ORDER BY c.id`;
 
 /** Os passos de uma volta, pelo nome. São os valores do `falhas` do resultado. */
-export const PASSOS_DA_ACTIVACAO = ["listagem", "catalogo", "teste", "activacao"] as const;
+export const PASSOS_DA_ACTIVACAO = ["listagem", "catalogo", "teste", "activacao", "canais"] as const;
 export type PassoDaActivacao = (typeof PASSOS_DA_ACTIVACAO)[number];
 
 export interface OpcoesDoCicloDaActivacao {
@@ -135,11 +136,11 @@ export interface OpcoesDoCicloDaActivacao {
   readonly minimo?: number;
 }
 
-/** O que falta a uma loja num dos dois gates, e se isso a impediu de se activar. */
+/** O que falta a uma loja com o teste passado, nos seis gates ou nos dois do go-live, e se isso a impediu de se activar. */
 export interface GoLiveDoCaso {
   readonly tenantId: string;
   readonly recusada: boolean;
-  /** Os códigos do `codigoDaFalta`, ou os do atendimento (`atendimento_conta`), sem repetição. */
+  /** Os códigos do `codigoDaFalta`, os do atendimento (`atendimento_conta`) e os dos gates (`gate_dpa`), sem repetição. */
   readonly faltas: readonly string[];
 }
 
@@ -152,6 +153,8 @@ export interface ResultadoDoCicloDaActivacao {
   readonly activados: number;
   /** Activações recusadas por um gate em falta: não são falhas, e repetem-se. */
   readonly recusadas: number;
+  /** Canais `pendente` de lojas que já vendem, ligados nesta volta (KAM-547). */
+  readonly canaisLigados: number;
   /** As faltas do go-live que ainda não se tinham dito. */
   readonly goLive: readonly GoLiveDoCaso[];
   /** Os passos que falharam, pelo nome, sem repetição. */
@@ -238,6 +241,7 @@ export class CicloDaActivacao {
   async #volta(): Promise<ResultadoDoCicloDaActivacao> {
     const falhas = new Set<PassoDaActivacao>();
     const r = { catalogos: 0, testes: 0, activados: 0, recusadas: 0 };
+    let canaisLigados = 0;
     const goLive: GoLiveDoCaso[] = [];
     const ditas = new Map<string, string>();
     let casos: { onboardingId: string; tenantId: string; fase: string }[] = [];
@@ -254,6 +258,7 @@ export class CicloDaActivacao {
       // Os contadores só sobem depois de a transacção do caso confirmar.
       const doCaso = { catalogos: 0, testes: 0, activados: 0, recusadas: 0 };
       let faltou: AvaliacaoDeGoLive | null = null;
+      let semGates: readonly string[] = [];
       let semAtendimento: AvaliacaoDoAtendimento | null = null;
       try {
         await this.#noCaso(caso.tenantId, async (lote) => {
@@ -283,6 +288,7 @@ export class CicloDaActivacao {
             // transacção do caso confirme o que o `verify` gravou.
             if (!(erro instanceof ActivacaoRecusadaError)) throw erro;
             doCaso.recusadas = 1;
+            if (erro.motivo === "gates_em_falta") semGates = erro.emFalta;
           }
         });
         r.catalogos += doCaso.catalogos;
@@ -293,12 +299,13 @@ export class CicloDaActivacao {
         const atendimento = semAtendimento as AvaliacaoDoAtendimento | null;
         const faltas = [
           ...new Set([
+            ...semGates.map((g) => `gate_${g}`),
             ...(visto?.faltas.map(codigoDaFalta) ?? []),
             ...(atendimento?.faltas.map((f) => `atendimento_${f}`) ?? []),
           ]),
         ];
         if (faltas.length > 0) {
-          const recusada = visto?.recusa === true || atendimento?.recusa === true;
+          const recusada = semGates.length > 0 || visto?.recusa === true || atendimento?.recusa === true;
           const dito = faltas.join(".");
           ditas.set(caso.onboardingId, dito);
           if (this.#ditas.get(caso.onboardingId) !== dito) goLive.push({ tenantId: caso.tenantId, recusada, faltas });
@@ -308,7 +315,12 @@ export class CicloDaActivacao {
       }
     }
     this.#ditas = ditas;
-    return { ...r, goLive, falhas: [...falhas] };
+    try {
+      canaisLigados = (await this.#o.lote.query(SQL_LIGAR_CANAIS_ESQUECIDOS)).rows.length;
+    } catch {
+      falhas.add("canais");
+    }
+    return { ...r, canaisLigados, goLive, falhas: [...falhas] };
   }
 
   #activacao(
@@ -336,6 +348,8 @@ export class CicloDaActivacao {
       catalogo,
       gates: new GatesSql(lote),
       maquina: new MaquinaSql(lote),
+      sinais: new SinaisSql(lote, this.#o.ambiente ?? "prod"),
+      canais: new CanaisSql(lote),
       goLive: new GoLiveSql({ leitura, ambiente: this.#o.ambiente ?? "prod", mapa: this.#o.mapa }),
       aoFaltarGoLive,
       atendimento: gateDoAtendimento({

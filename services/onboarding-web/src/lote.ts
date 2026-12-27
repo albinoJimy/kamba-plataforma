@@ -79,7 +79,7 @@ import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { conferenciaDosNumeros } from "./lote/numeros.ts";
-import { NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
@@ -292,6 +292,7 @@ async function principal(): Promise<void> {
       void RETIDOS.ler(lote, log);
       void SUSPENSAS.ler(lote, log);
       void NUMERO_POR_CONFIRMAR.ler(lote, log);
+      void ACTIVACAO_PARADA.ler(lote, log);
       // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };
