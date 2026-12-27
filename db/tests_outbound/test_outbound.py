@@ -316,7 +316,7 @@ TESTES_OBRIGATORIOS = (
     # `error_code` e a razao de o 2593109 nao poder ser registado.
     "os seis motivos passam a gramatica de `outcome` do logger",
     "o 2593109 e recusado pelo `outcome` **e** pelo `error_code`",
-    "um lote de historico alimenta contactos e contagens, e zero jobs",
+    "um lote de historico alimenta as contagens, e zero jobs",
     "nenhuma instrucao escreve corpo de mensagem: a tabela nao tem onde",
     "o mesmo lote duas vezes nao soma nem remarca",
     "falha e pede offboard as 24 h, com o relogio acelerado",
