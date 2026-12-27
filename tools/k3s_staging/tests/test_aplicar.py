@@ -451,7 +451,7 @@ class TestAplicar(Ensaio):
         self.assertEqual(
             set(SERVICOS) - esperam,
             {*gerar.ESTADO, "proxy-tls", "proxy-saida", "registo-pg", "prometheus", "alertmanager", "alertas-sms",
-             "privacidade"},
+             "privacidade", "conversor", "antivirus"},  # KAM-531: sem base
         )
 
     def test_quem_espera_pela_marca_espera_pela_rede_com_a_imagem_do_postgres(self):

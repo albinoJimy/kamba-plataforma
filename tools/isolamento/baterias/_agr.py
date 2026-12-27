@@ -97,6 +97,7 @@ async def _pedir(
     cabecalhos: dict[str, str] | None = None,
 ) -> tuple[int, dict[str, str], str]:
     """`(estado, cabecalhos, corpo)` de um pedido conduzido sobre o ASGI."""
+    caminho, _, consulta = caminho.partition("?")
     saida: list[dict] = []
     scope = {
         "type": "http",
@@ -106,7 +107,7 @@ async def _pedir(
         "scheme": "http",
         "path": caminho,
         "raw_path": caminho.encode(),
-        "query_string": b"",
+        "query_string": consulta.encode(),
         "root_path": "",
         "headers": [
             (chave.lower().encode(), valor.encode())
@@ -1015,4 +1016,57 @@ def atacar_metricas(ctx) -> list[str]:  # noqa: ANN001
             {"corpo": texto, "cabecalhos": cabecalhos, "logs": ctx.logs}
         )
     )
+    return achados
+
+
+def atacar_conversor(ctx) -> list[str]:  # noqa: ANN001
+    """O X-01 do conversor dos documentos de uma loja nova (KAM-531): tres rotas sem tenant nenhum.
+
+    O que ha a provar e que o ficheiro de um registo nao volta a quem mandou o seguinte, nem fica nos registos ou nos
+    argumentos do processo que o abre. O processo filho e um duplo: aqui mede-se a rota, e o filho verdadeiro (sem rede,
+    com tecto de memoria e de tempo) mede-se em `services/agr/tests/test_conversor.py`.
+    """
+    _no_caminho()
+    from unittest import mock  # noqa: PLC0415
+
+    from kamba_agr.conversor import __main__ as conversor  # noqa: PLC0415
+
+    canario = next(iter(ctx.oraculo.proibidos.values())).encode()
+    argumentos: list[str] = []
+    registo: list[str] = []
+    codigo_do_filho = 0
+
+    async def filho(args: tuple[str, ...], entrada: bytes, *_: Any) -> tuple[int, bytes]:
+        argumentos.extend(args)
+        return (codigo_do_filho if entrada == canario else 0), entrada
+
+    class _Log:
+        def __getattr__(self, _nivel: str) -> Any:
+            return lambda **campos: registo.append(json.dumps(campos))
+
+    achados: list[str] = []
+    with mock.patch.object(conversor, "correr", filho):
+        app = conversor.criar_app(_Log())
+        # Cada falha do filho, com o que ele tiver escrito antes de cair.
+        falhas = (conversor.SAIDA_INVALIDO, conversor.SAIDA_PAGINAS, conversor.SAIDA_SEM_FECHO, -9)
+        for caminho in ("/healthz", "/paginas?formato=pdf&maximo=3", "/tsv"):
+            metodo = "GET" if caminho == "/healthz" else "POST"
+            rotulo = f"rota:agr:kamba_agr/conversor:{metodo}:{caminho}"
+            for codigo_do_filho in () if metodo == "GET" else falhas:
+                estado, cabecalhos, texto, saida = _pedir_com_logs(app, metodo, caminho, canario)
+                ctx.logs.append(saida)
+                if estado not in (422, 503):
+                    achados.append(f"{rotulo}: um ficheiro que falhou respondeu {estado}, e nao 422 nem 503.")
+                achados.extend(f"{rotulo}: {f}" for f in ctx.oraculo.varrer_tudo({"corpo": texto, "cabecalhos": cabecalhos}))
+            # A seguir, o de A: a resposta e a dele, e so a dele.
+            estado, cabecalhos, texto, saida = _pedir_com_logs(app, metodo, caminho, b"" if metodo == "GET" else b"folha de A")
+            ctx.logs.append(saida)
+            if estado != 200 or (metodo == "POST" and texto != "folha de A"):
+                achados.append(f"{rotulo}: o pedido legitimo respondeu {estado}; o caso nao mediu a rota.")
+            achados.extend(f"{rotulo}: {f}" for f in ctx.oraculo.varrer_tudo({"corpo": texto, "cabecalhos": cabecalhos}))
+    if not registo:
+        achados.append("rota:agr:kamba_agr/conversor: nenhuma falha ficou no registo, e o varrimento dele nao mediu nada.")
+    # Os argumentos de um processo leem-se de fora, como um registo.
+    ctx.logs.extend([*registo, " ".join(argumentos)])
+    achados.extend(f"rota:agr:kamba_agr/conversor: {f}" for f in ctx.oraculo.varrer_tudo({"logs": ctx.logs}))
     return achados

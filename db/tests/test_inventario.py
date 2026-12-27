@@ -2510,6 +2510,31 @@ INVENTARIO["onboarding_case"] = {
     "chave_idem": ("text", SIM, None, "nao — identificador escolhido pelo cliente, sem pessoa"),
 }
 
+#: O aviso por dar ao dono de um registo (KAM-531): so codigos de listas fechadas.
+INVENTARIO["onboarding_aviso"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "onboarding_id": ("uuid", NAO, None, "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "aviso": ("text", NAO, None, "nao"),
+    "motivo_publico": ("text", SIM, None, "nao — um dos quatro motivos, nunca texto livre"),
+    "criado_at": ("timestamp with time zone", NAO, "clock_timestamp()", "nao"),
+    "enviado_at": ("timestamp with time zone", SIM, None, "nao"),
+    "tentativas": ("integer", NAO, "0", "nao"),
+    "tentado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: A chave de uma vez com que uma pessoa da KAMBA abre um documento (KAM-531): so o SHA-256 dela.
+INVENTARIO["kyc_acesso"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "token_sha256": ("bytea", NAO, None, "nao — SHA-256 de uma chave aleatoria, nunca a chave"),
+    "verificacao_id": ("uuid", NAO, None, "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "operador": ("text", NAO, None, "o codigo de quem abriu, como no `audit_log`; nunca um nome verdadeiro"),
+    "criado_at": ("timestamp with time zone", NAO, "clock_timestamp()", "nao"),
+    "expira_at": ("timestamp with time zone", NAO, None, "nao"),
+    "usado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: O desafio do OTP do registo (KAM-236, revisao da inscricao na base): um por
 #: caso, **so o HMAC do codigo**, preso ao caso. Marca-se usado (`usado_at`) no
 #: acerto e no esgotamento; nao se apaga.
@@ -4711,6 +4736,10 @@ class TestInventario(ComBase):
                         # KAM-239 (revisao do guia na base): o estado do guia
                         # aponta o caso pelo par, sem cascata.
                         "onboarding_guia_caso_fk",
+                        # KAM-531 (revisao dos documentos da loja): o aviso aponta o caso pelo
+                        # par, e a chave aponta o documento, as duas sem cascata.
+                        "onboarding_aviso_caso_fk",
+                        "kyc_acesso_verificacao_fk",
                         # KAM-096 (revisao da confianca gradual): o nivel aponta
                         # o tenant, sem cascata. Um tenant com nivel nao se apaga
                         # por arrasto.
@@ -5348,6 +5377,8 @@ class TestInventario(ComBase):
             # numero so os guias que ja o ligaram. Unico no numero nao pode ser:
             # dois guias com o mesmo numero e o caso que o criterio 4 do KAM-093
             # prende, e a base tem de o deixar escrever para o prender.
+            # KAM-531: a volta so le os avisos por dar.
+            "onboarding_aviso_por_dar_idx": False,
             "onboarding_guia_iniciado_idx": False,
             "onboarding_guia_phone_number_idx": False,
             "onboarding_nif_vivo": True,
@@ -5460,6 +5491,18 @@ class TestInventario(ComBase):
                     # **Seis.** A chave primaria, os dominios do estado e do
                     # motivo, e o tecto dos tres identificadores (a tentativa,
                     # o numero e a conta da Meta).
+                    # KAM-531 (revisao dos documentos da loja): nove. Os dominios e a forma do
+                    # aviso, e na chave o tamanho do resumo, quem abriu e os cinco minutos.
+                    "kyc_acesso_operador_ck",
+                    "kyc_acesso_pkey",
+                    "kyc_acesso_prazo_ck",
+                    "kyc_acesso_token_sha256_ck",
+                    "kyc_acesso_token_uq",
+                    "onboarding_aviso_aviso_ck",
+                    "onboarding_aviso_motivo_ck",
+                    "onboarding_aviso_motivo_publico_ck",
+                    "onboarding_aviso_pkey",
+                    "onboarding_aviso_tentativas_ck",
                     "onboarding_guia_estado_ck",
                     "onboarding_guia_motivo_ck",
                     "onboarding_guia_phone_number_ck",

@@ -123,6 +123,9 @@ import {
 import { createApp } from "./app.ts";
 import { exigirComunicacaoLimpa } from "./comunicacao.ts";
 import type { OpcoesDoGuia } from "./guia.ts";
+import { ClienteDosDocumentos } from "./documentos/cliente.ts";
+import type { OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
+import { documentosLigados, entregaFechada } from "./lote/documentos/configuracao.ts";
 import { ClienteDoLote, portasDoGuia } from "./guia_pelo_lote.ts";
 import { REF_DA_CREDENCIAL_DO_LOTE } from "./lote/interno.ts";
 import { LigadorPorHttp, REF_DA_CREDENCIAL_DOS_CANAIS } from "./ligador.ts";
@@ -486,6 +489,23 @@ const otp = new Otp({
   chave: pepper,
   alerta: alertaDoOtp,
 });
+/**
+ * O cliente dos documentos da loja nova (KAM-531), **só com a flag e a rota interna do lote**, e em produção só
+ * com o parecer: este processo recebe o ficheiro e passa-o. Sem isso as rotas não existem, a página de registo
+ * não as promete, e o arranque di-lo.
+ */
+const clienteDosDocumentos = ((): ClienteDosDocumentos | undefined => {
+  if (!documentosLigados(process.env)) return undefined;
+  const falta = entregaFechada(env, process.env);
+  if (!GUIA_PELO_LOTE || falta !== null) {
+    log.error({ outcome: "documentos_por_configurar", error_code: falta ?? VARIAVEL_DO_LOTE });
+    return undefined;
+  }
+  return new ClienteDosDocumentos({
+    base: URL_DO_LOTE,
+    credencial: () => secrets.get(REF_DA_CREDENCIAL_DO_LOTE), // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DO_LOTE do lote/interno.ts e a dona do nome; alcanca onboarding_lote_token
+  });
+})();
 const registo = new Registo({
   repositorio: casos,
   // **Sem `contadores`**: o `Registo` nao os toca. As duas quotas que ele
@@ -498,6 +518,8 @@ const registo = new Registo({
   anelDoPepper: [pepper, pepperAnterior],
   anelDoToken: [assinatura, assinaturaAnterior],
   anelDaSessao: [assinatura, assinaturaAnterior],
+  // Quem foi recusado volta ao mesmo registo, para ler porquê e recorrer.
+  ...(clienteDosDocumentos === undefined ? {} : { recusado: (nif: readonly string[]) => clienteDosDocumentos.recusado(nif) }),
 });
 const actividade = new Actividade({ repositorio: casos, contadores });
 
@@ -983,6 +1005,18 @@ const listenPort = port(DEFAULT_PORT);
 // todos os onboardings; o arranque di-lo numa linha.
 log.info({ outcome: "equipa_desligada" });
 
+/** As rotas dos documentos, com o `clienteDosDocumentos` de cima. */
+function montarDocumentos(): OpcoesDosDocumentosDoDono | undefined {
+  if (clienteDosDocumentos === undefined) return undefined;
+  const credencial = (): Promise<string> => secrets.get(REF_DA_CREDENCIAL_DO_LOTE); // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DO_LOTE do lote/interno.ts e a dona do nome; alcanca onboarding_lote_token
+  return {
+    cliente: clienteDosDocumentos,
+    anelDaAssinatura: [assinatura, assinaturaAnterior],
+    contadores,
+    aviso: { registo, sms, pepperDoDestino, credencial },
+  };
+}
+
 const opcoesDoGuia = montarGuia();
 const app = createApp(log, {
   registo,
@@ -992,7 +1026,7 @@ const app = createApp(log, {
   anelDaAssinatura: [assinatura, assinaturaAnterior],
   anelDoToken: [assinatura, assinaturaAnterior],
   proxiesDeConfianca: proxiesDeConfianca(),
-}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia));
+}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia), undefined, montarDocumentos());
 
 // KAM-521. A porta só abre depois de a base responder: numa instalação o servidor antigo pára quando este
 // diz que está pronto, e o `/healthz` não consulta a base. Uma base que caia **depois** não tira o servidor

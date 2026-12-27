@@ -1440,6 +1440,26 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: O aviso ao dono de um registo e a chave com que uma pessoa abre um documento (KAM-531, revisao dos
+#: documentos da loja). So o lote: escreve o aviso, gasta a chave e apaga os dois na purga. A chave escreve-a
+#: so a `revisao_documentos_abrir`.
+ESPERADO_POR_TABELA.update(
+    {
+        tabela: {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT", "DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        }
+        for tabela in ("onboarding_aviso", "kyc_acesso")
+    }
+)
+
 #: A decisao de screening (KAM-088, revisao `0044`). **Append-only por
 #: privilegio e por *trigger***: a aplicacao corre o `screen` e escreve, o
 #: lote le para a re-analise do catalogo, a auditoria le, e ninguem altera
@@ -3490,6 +3510,10 @@ COLUNAS_POR_PAPEL = {
         "actualizado_at",
     },
     ("kamba_batch", "onboarding_guia", "UPDATE"): {"estado", "actualizado_at"},
+    # KAM-531 (revisao dos documentos da loja). A chave so se marca usada.
+    ("kamba_batch", "onboarding_aviso", "INSERT"): {"onboarding_id", "tenant_id", "aviso", "motivo_publico"},
+    ("kamba_batch", "onboarding_aviso", "UPDATE"): {"enviado_at", "tentativas", "tentado_at"},
+    ("kamba_batch", "kyc_acesso", "UPDATE"): {"usado_at"},
     ("kamba_identity", "owner_phone_changes", "INSERT"): {
         "tenant_id", "pedido", "telefone_hmac", "owner_channel_wa", "prazo",
     },
@@ -3861,6 +3885,9 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "onboarding_otp",
     "painel_revogacao",
     "onboarding_guia",
+    # KAM-531: um `GRANT UPDATE (expira_at)` a mais dava ao lote uma chave que nao acaba.
+    "kyc_acesso",
+    "onboarding_aviso",
     # KAM-425: um `GRANT UPDATE (valor)` a mais reescrevia o historico de quem
     # mudou o que, e um `GRANT INSERT (criado_at)` deixava-o datar para tras.
     "tenant_settings",
@@ -4628,6 +4655,9 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.anomalia_marcar_vista": {"kamba_breakglass"},
     "platform.confirmadores_das_anomalias": {"kamba_batch"},
     "platform.projeccoes_divergentes": {"kamba_batch"},
+    "platform.revisao_documentos_ler": {"kamba_breakglass"},
+    "platform.revisao_documentos_abrir": {"kamba_breakglass"},
+    "platform.revisao_documentos_decidir": {"kamba_breakglass"},
     # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
     # perguntam se esta parada.
     "platform.confirmacao_parada": set(),

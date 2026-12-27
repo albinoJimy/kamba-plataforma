@@ -193,6 +193,10 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("platform.onboarding_otp"),
     # KAM-248 (decisao do fundador de 2026-12-09, P4 = A)
     Caminho("platform.onboarding_guia"),
+    # KAM-531: o aviso ao dono do registo e as chaves com que se abriram os documentos. So identificadores; quem
+    # viu o que fica no `audit_log`.
+    Caminho("platform.onboarding_aviso"),
+    Caminho("platform.kyc_acesso"),
     # KAM-248 (decisao do fundador de 2026-12-09, P4 = A)
     Caminho("platform.painel_revogacao"),
     # KAM-425: as definicoes da loja, com o historico delas.

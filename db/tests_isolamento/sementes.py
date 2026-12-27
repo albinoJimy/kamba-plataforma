@@ -2626,6 +2626,10 @@ SEM_RECEITA_COM_RAZAO = {
     # contexto de A, le com o de A (uma linha), com o de B e sem contexto
     # (zero), e recusa a escrita no tenant de outro.
     ("platform", "onboarding_guia"),
+    # KAM-531: o aviso ao dono de um registo e a chave de um documento. Nenhum papel sujeito a RLS os toca, nem a
+    # ler: `db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py` mede o `42501` da aplicacao e da identidade.
+    ("platform", "onboarding_aviso"),
+    ("platform", "kyc_acesso"),
     # KAM-097: os sinais e as sancoes de T&S, pela razao da
     # `screening_decision`: *append-only* por privilegio **e** por *trigger*
     # (`ts_imutavel`), que recusa tambem ao administrador o `DELETE` com que as

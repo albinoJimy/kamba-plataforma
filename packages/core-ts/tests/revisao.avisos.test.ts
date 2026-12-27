@@ -43,14 +43,14 @@ function combinacoes(): { aviso: Aviso; motivo: MotivoPublico | null }[] {
   for (const motivo of MOTIVOS_PUBLICOS) {
     todas.push({ aviso: "rejeitado", motivo }, { aviso: "pedir_info", motivo }, { aviso: "recurso_decidido", motivo });
   }
-  todas.push({ aviso: "recurso_decidido", motivo: null });
+  todas.push({ aviso: "recurso_decidido", motivo: null }, { aviso: "falta_aceitar", motivo: null });
   return todas;
 }
 
 describe("avisos: os modelos de SMS (criterio 5)", () => {
-  it("os cinco modelos da fila sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
+  it("os seis modelos da fila sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
     const daFila = NOMES_DE_MODELO.filter((n) => n.startsWith("revisao_"));
-    assert.equal(daFila.length, 5);
+    assert.equal(daFila.length, 6);
     for (const nome of daFila) {
       assert.equal(MODELOS[nome].finalidade, "aviso_de_servico");
       assert.ok(/^[\x20-\x7e]*$/.test(MODELOS[nome].corpo), nome);
@@ -110,7 +110,7 @@ describe("avisos: os modelos de SMS (criterio 5)", () => {
     assert.throws(() => mensagemDoAviso("rejeitado", "outro" as MotivoPublico), RangeError);
   });
 
-  it("os e-mails cobrem os quatro avisos e levam o texto fixo, sem nada do caso", () => {
+  it("os e-mails cobrem todos os avisos e levam o texto fixo, sem nada do caso", () => {
     const vistos = new Set<Aviso>();
     for (const { aviso, motivo } of combinacoes()) {
       const { email } = mensagemDoAviso(aviso, motivo);

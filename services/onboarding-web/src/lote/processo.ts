@@ -227,6 +227,9 @@ import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
+import { AvisoPelaBase } from "./documentos/avisos.ts";
+import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
+import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { SEM_DONO } from "./cofre.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
@@ -760,9 +763,8 @@ export function efeitosDoLote(lote: ConjuntoSql, opcoes: { readonly carenciaMs?:
  * aprovação (KAM-203, critério 3).
  *
  * O `aprovar` é a porta por onde passam as aprovações deste processo — a
- * decisão humana da fila e o varrimento do ciclo, e o `k1_ok` do KYC quando um
- * `ServicoKyc` for montado sobre o `aprovacaoDoKyc` daqui (hoje nenhum `src` o
- * monta) —, e é a mesma transacção que emite o `tenant.approved`. **Quem
+ * decisão humana da fila e o varrimento do ciclo, e o `k1_ok` do KYC do
+ * `documentos/montagem.ts`, que se monta sobre o `aprovacaoDoKyc` daqui (KAM-531) —, e é a mesma transacção que emite o `tenant.approved`. **Quem
  * aprovar por outro `OnboardingsSql`** (a consola `/equipa`, quando for ligada
  * à base) não passa por aqui: o tenant nasce na volta diária, e até lá não
  * cobra. Quando devolve `aprovado` a
@@ -825,6 +827,8 @@ export interface OpcoesDoProcesso {
   readonly metricasDoTrust?: MetricasDoTrust;
   /** O aviso de uma sanção. Por omissão, o que não tem via (ver a nota do módulo). */
   readonly avisoDeSancao?: AvisoDeSancao;
+  /** O aviso ao dono de um registo (KAM-531). Por omissão, sem via. */
+  readonly aviso?: AvisoAoDono;
   /** As métricas do recálculo da confiança. Por omissão, uma instância nova. */
   readonly metricasDaConfianca?: MetricasDaConfianca;
   /** As métricas do off-boarding. Por omissão, uma instância nova. */
@@ -974,7 +978,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     repositorio: new RevisaoSql(o.lote, { conjunto: o.lote }),
     onboardings,
     auditoria: new AuditoriaSql(o.lote),
-    aviso: new AvisoSemVia(),
+    aviso: o.aviso ?? new AvisoSemVia(),
     // Só o motivo: o caso e o tipo não estão na *allowlist* do registo, e quem
     // quer saber qual é lê a fila.
     alerta: (motivo) => o.log.warn({ outcome: motivo }),
@@ -1401,6 +1405,13 @@ export function criarApp(
         RETIDOS.exposicao() +
         // KAM-495: e a suspensão de confirmações mais antiga.
         SUSPENSAS.exposicao() +
+        // KAM-531: o registo de loja mais antigo por decidir, e o aviso mais antigo por dar.
+        REGISTO_PARADO.exposicao() +
+        AVISO_POR_DAR.exposicao() +
+        // E as assinaturas do antivírus, e a limpeza dos documentos.
+        ASSINATURAS.exposicao() +
+        LIMPEZA.exposicao() +
+        ENTREGA.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-514: as credenciais do cofre que nada na base aponta.
@@ -1453,6 +1464,8 @@ export interface Arranque {
    * métricas; `null` sem o guia configurado.
    */
   readonly interna: Hono | null;
+  /** Os documentos das lojas novas (KAM-531), ou `null` sem a flag. */
+  readonly documentos: MontagemDosDocumentos | null;
 }
 
 /** O guia configurado sem a credencial: a rota interna nunca se serve aberta. */
@@ -1514,7 +1527,7 @@ export function encerramentoDoLote(lote: ConjuntoSql, app: ConjuntoSql): { abrir
 export async function arrancar(o: {
   readonly lote: ConjuntoSql;
   readonly app: ConjuntoSql;
-  readonly log: Pick<Logger, "warn">;
+  readonly log: Pick<Logger, "info" | "warn" | "error">;
   readonly inicioDaAmostragem: Date | null;
   /** As portas do off-boarding (KAM-218). Por omissão, as sem adaptador. */
   readonly portasDoOffboarding?: PortasDoCiclo;
@@ -1530,6 +1543,8 @@ export async function arrancar(o: {
   readonly ambiente?: string | undefined;
   /** O armazenamento dos comprovativos (KAM-402). Só com a flag. */
   readonly comprovativos?: Pick<StorageProvider, "get">;
+  /** As portas dos documentos das lojas novas (KAM-531). Só com a flag, e com a rota interna. */
+  readonly documentos?: PortasDosDocumentos;
 }): Promise<Arranque> {
   if (o.guia !== undefined && o.guia.credencial.trim() === "") throw new CredencialDoGuiaEmFaltaError();
   await verificarPapeis(o.lote, o.app);
@@ -1544,7 +1559,21 @@ export async function arrancar(o: {
     ...(o.atendimento === undefined ? {} : { atendimento: o.atendimento }),
     ...(o.guia === undefined ? {} : { guia: { origem: o.guia.origem } }),
     ...(o.correlacao === undefined ? {} : { correlacao: o.correlacao }),
+    // Só com a entrega montada: sem ela ninguém manda o que se escrevesse.
+    ...(o.documentos === undefined || o.guia === undefined ? {} : { aviso: new AvisoPelaBase(o.lote) }),
   });
+  const documentos =
+    o.documentos === undefined || o.guia === undefined
+      ? null
+      : montarDocumentos({
+          portas: o.documentos,
+          lote: o.lote,
+          app: o.app,
+          revisao: processo.servico,
+          aprovacao: processo.aprovacaoDoKyc,
+          credencial: o.guia.credencial,
+          log: o.log,
+        });
   const interna =
     o.guia === undefined || processo.guia === null
       ? null
@@ -1557,11 +1586,13 @@ export async function arrancar(o: {
           ...(o.comprovativos === undefined
             ? {}
             : { comprovativo: comprovativoDoLote({ app: o.app as never, armazenamento: o.comprovativos }) }),
+          ...(documentos === null ? {} : { documentos: documentos.documentos }),
           log: o.log,
         });
   return {
     processo,
     interna,
+    documentos,
     app: criarApp(
       processo.ciclo.metricas,
       processo.metricasDoTrust,

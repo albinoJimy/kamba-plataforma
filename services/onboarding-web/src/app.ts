@@ -40,6 +40,7 @@ import { healthz } from "@kamba/core-ts";
 import type { Logger } from "@kamba/core-ts/logger";
 
 import { SERVICE, VERSION } from "./meta.ts";
+import { rotasDosDocumentosDoDono, type OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
 import { rotasDaEquipa, type OpcoesDaEquipa } from "./equipa/rotas.ts";
 import { rotasDoGuia, type OpcoesDoGuia } from "./guia.ts";
 import { MetricasDoPainel, TIPO_DE_CONTEUDO } from "./painel/metricas.ts";
@@ -52,6 +53,7 @@ export function createApp(
   guia?: OpcoesDoGuia,
   painel?: OpcoesDoPainel,
   equipa?: OpcoesDaEquipa,
+  documentos?: OpcoesDosDocumentosDoDono,
 ): Hono {
   const app = new Hono();
 
@@ -79,7 +81,11 @@ export function createApp(
     () => new Response(metricasDoPainel.exposicao(), { status: 200, headers: { "content-type": TIPO_DE_CONTEUDO } }),
   );
 
-  if (inscricao !== undefined) app.route("/", rotasDeInscricao({ ...inscricao, log }));
+  if (inscricao !== undefined) {
+    app.route("/", rotasDeInscricao({ ...inscricao, documentos: documentos !== undefined, log }));
+  }
+  // Os documentos da loja nova (KAM-531): só com a flag, e com a sessão que o OTP cunha.
+  if (inscricao !== undefined && documentos !== undefined) app.route("/", rotasDosDocumentosDoDono({ ...documentos, log }));
   // O passo guiado do ES (KAM-093) monta-se ao lado, e só com a inscrição: a
   // página exige a sessão que o OTP cunha.
   if (inscricao !== undefined && guia !== undefined) app.route("/", rotasDoGuia({ ...guia, log }));

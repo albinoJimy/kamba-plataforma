@@ -48,6 +48,8 @@ static_resources:
                         - "api.doppler.com:443"
                         - "api.sandbox.proxypay.co.ao"
                         - "api.sandbox.proxypay.co.ao:443"
+                        - "database.clamav.net"
+                        - "database.clamav.net:443"
                         - "graph.facebook.com"
                         - "graph.facebook.com:443"
                         - "lookaside.fbsbx.com"
@@ -107,6 +109,8 @@ static_resources:
                             port_value: 443
                           - address: api.sandbox.proxypay.co.ao
                             port_value: 443
+                          - address: database.clamav.net
+                            port_value: 443
                           - address: entrada.invalid
                             port_value: 443
                           - address: graph.facebook.com
@@ -136,6 +140,8 @@ static_resources:
               - address: api.doppler.com
                 port_value: 443
               - address: api.sandbox.proxypay.co.ao
+                port_value: 443
+              - address: database.clamav.net
                 port_value: 443
               - address: entrada.invalid
                 port_value: 443

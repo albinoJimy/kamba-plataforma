@@ -21,6 +21,8 @@
  */
 
 import type {
+  CasoDoKyc,
+  CasosDoKyc,
   Marca,
   RepositorioDeVerificacoes,
   Resultado,
@@ -59,6 +61,13 @@ export const SQL_INSERIR = `INSERT INTO platform.kyc_check
   RETURNING id, onboarding_id, tenant_id, doc_tipo, doc_ref, sha256, phash, extraido_enc, flags,
     score, resultado, versao_regras, custo_micro_usd, criado_at`;
 
+/** O mesmo ficheiro, noutro documento (KAM-531). Só um que estava ilegível: um lido não muda de sítio. */
+export const SQL_RELER = `UPDATE platform.kyc_check
+  SET doc_tipo = $2, extraido_enc = $3, flags = $4::text[], resultado = $5, criado_at = clock_timestamp()
+  WHERE id = $1 AND resultado = 'ilegivel'
+  RETURNING id, onboarding_id, tenant_id, doc_tipo, doc_ref, sha256, phash, extraido_enc, flags,
+    score, resultado, versao_regras, custo_micro_usd, criado_at`;
+
 export const SQL_DO_CASO = `SELECT id, onboarding_id, tenant_id, doc_tipo, doc_ref, sha256, phash,
   extraido_enc, flags, score, resultado, versao_regras, custo_micro_usd, criado_at
   FROM platform.kyc_check WHERE onboarding_id = $1 ORDER BY criado_at, id`;
@@ -69,6 +78,10 @@ export const SQL_PHASH_NOUTRO_CASO = `SELECT EXISTS (
      AND bit_count(('x' || encode(phash, 'hex'))::bit(64)
                    # ('x' || encode($2::bytea, 'hex'))::bit(64)) <= $3) AS visto`;
 
+/** O `shortcut:` do varrimento do cabeçalho vale também aqui: a unicidade começa pelo caso, e não pelo ficheiro. */
+export const SQL_FICHEIRO_NOUTRO_CASO = `SELECT EXISTS (
+  SELECT 1 FROM platform.kyc_check WHERE onboarding_id <> $1 AND sha256 = $2) AS visto`;
+
 /** Só o resultado e o *score*: as `flags` são do ficheiro (achado A1). */
 export const SQL_DECIDIR = `UPDATE platform.kyc_check
   SET resultado = $2, score = $3
@@ -77,9 +90,17 @@ export const SQL_DECIDIR = `UPDATE platform.kyc_check
 export const SQL_CUSTO_DO_CASO = `SELECT coalesce(sum(custo_micro_usd), 0)::bigint AS total
   FROM platform.kyc_check WHERE onboarding_id = $1`;
 
-/** Os casos mortos há mais de D+30, pelo `fase_at` que o *trigger* mantém. */
-export const SQL_MORTOS_ATE = `SELECT id AS onboarding_id, tenant_id FROM platform.onboarding_case
-  WHERE fase IN ('rejeitado', 'abandonado') AND fase_at <= $1`;
+/**
+ * Os casos mortos há mais de D+30, pelo `fase_at` que o *trigger* mantém. **Um recurso em curso espera**
+ * (KAM-531): quem o decide precisa de ver os documentos. Só os que ainda têm o que apagar, senão cada
+ * volta relia todos os registos recusados desde sempre.
+ */
+export const SQL_MORTOS_ATE = `SELECT c.id AS onboarding_id, c.tenant_id FROM platform.onboarding_case c
+  WHERE c.fase IN ('rejeitado', 'abandonado', 'cancelado') AND c.fase_at <= $1
+    AND NOT EXISTS (SELECT 1 FROM platform.review_case r
+                     WHERE r.onboarding_id = c.id AND r.estado = 'recurso_aberto')
+    AND EXISTS (SELECT 1 FROM platform.kyc_check k
+                 WHERE k.onboarding_id = c.id AND k.extraido_enc IS NOT NULL)`;
 
 export const SQL_ESQUECER = `UPDATE platform.kyc_check SET extraido_enc = NULL
   WHERE id = ANY($1::uuid[])`;
@@ -149,6 +170,12 @@ export class VerificacoesSql implements RepositorioDeVerificacoes {
     return { verificacao: ja, repetida: true };
   }
 
+  async reler(id: string, lido: Pick<VerificacaoNova, "tipo" | "extraidoCifrado" | "flags" | "resultado">): Promise<Verificacao> {
+    const l = (await this.#c.query<Linha>(SQL_RELER, [id, lido.tipo, lido.extraidoCifrado, [...lido.flags], lido.resultado])).rows[0];
+    if (l === undefined) throw new Error("a verificacao a reler ja nao esta ilegivel");
+    return verificacaoDe(l);
+  }
+
   async doCaso(onboardingId: string): Promise<readonly Verificacao[]> {
     return (await this.#c.query<Linha>(SQL_DO_CASO, [onboardingId])).rows.map(verificacaoDe);
   }
@@ -162,6 +189,11 @@ export class VerificacoesSql implements RepositorioDeVerificacoes {
     return r.rows[0]?.visto === true;
   }
 
+  async ficheiroVistoNoutroCaso(onboardingId: string, sha256: string): Promise<boolean> {
+    const r = await this.#c.query<{ visto: boolean }>(SQL_FICHEIRO_NOUTRO_CASO, [onboardingId, Buffer.from(sha256, "hex")]);
+    return r.rows[0]?.visto === true;
+  }
+
   async decidir(ids: readonly string[], resultado: Resultado, score: number): Promise<void> {
     await this.#c.query(SQL_DECIDIR, [[...ids], resultado, score]);
   }
@@ -169,6 +201,39 @@ export class VerificacoesSql implements RepositorioDeVerificacoes {
   async custoDoCaso(onboardingId: string): Promise<number> {
     const r = await this.#c.query<{ total: string | number }>(SQL_CUSTO_DO_CASO, [onboardingId]);
     return Number(r.rows[0]?.total ?? 0);
+  }
+}
+
+/** O que o KYC lê de um caso (KAM-531). Sem telefone nem NIF em claro. */
+export const SQL_CASO_DO_KYC = `SELECT id::text AS id, tenant_id::text AS tenant_id, fase, encode(nif_hmac, 'hex') AS nif_hmac, nome_negocio,
+  categoria_declarada FROM platform.onboarding_case WHERE id = $1`;
+
+/** Só de `kyc_pendente` se sai por aqui: um caso que entretanto mudou não volta para trás. */
+export const SQL_MARCAR_FASE_DO_KYC = `UPDATE platform.onboarding_case SET fase = $2
+  WHERE id = $1 AND fase = 'kyc_pendente' AND $2 IN ('rejeitado', 'em_revisao') RETURNING id`;
+
+export class CasosDoKycSql implements CasosDoKyc {
+  readonly #c: ClienteSql;
+
+  constructor(cliente: ClienteSql) {
+    this.#c = cliente;
+  }
+
+  async porId(id: string): Promise<CasoDoKyc | null> {
+    const l = (await this.#c.query<Record<string, string>>(SQL_CASO_DO_KYC, [id])).rows[0];
+    if (l === undefined) return null;
+    return {
+      id: l["id"]!,
+      tenantId: l["tenant_id"]!,
+      fase: l["fase"]!,
+      nifHmac: l["nif_hmac"]!,
+      nomeNegocio: l["nome_negocio"]!,
+      categoriaDeclarada: l["categoria_declarada"]!,
+    };
+  }
+
+  async marcarFase(id: string, fase: "rejeitado" | "em_revisao"): Promise<boolean> {
+    return (await this.#c.query(SQL_MARCAR_FASE_DO_KYC, [id, fase])).rows.length === 1;
   }
 }
 

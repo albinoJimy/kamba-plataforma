@@ -305,7 +305,25 @@ class TestSqlDoModulo(ComBase):
         self.lote.execute(f"SELECT count(*) FROM {KYC} WHERE onboarding_id = %s AND extraido_enc IS NULL", (self.caso,))
         self.assertEqual(self.lote.fetchone()[0], 1)
 
+    def test_o_mesmo_ficheiro_noutro_caso_e_a_mudanca_de_sitio(self) -> None:
+        """KAM-531: um PDF digital so se compara octeto a octeto, e um ilegivel passa para outro documento."""
+        soma = hashlib.sha256(b"extracto").digest()
+        self._inserir(self.outro, self.outro_tenant, soma, None)
+        q = ConsultaDoTypeScript("SQL_FICHEIRO_NOUTRO_CASO", SQL_TS)
+        for caso, visto in ((self.caso, True), (self.outro, False)):
+            self.lote.execute(q.sql, q.args(caso, soma))
+            self.assertIs(self.lote.fetchone()[0], visto)
+        [[verificacao, *_]] = self._inserir(self.caso, self.tenant, hashlib.sha256(b"trocado").digest(), None)
+        q = ConsultaDoTypeScript("SQL_RELER", SQL_TS)
+        novo = q.args(str(verificacao), "banco", b"cifra", [], "pendente")
+        self.lote.execute(q.sql, novo)
+        self.assertEqual(list(self.lote.fetchall()), [], "um que se leu nao muda de sitio")
+        self.lote.execute(f"UPDATE {KYC} SET resultado = 'ilegivel' WHERE id = %s", (verificacao,))
+        self.lote.execute(q.sql, novo)
+        self.assertEqual(len(self.lote.fetchall()), 1)
+
     def test_os_mortos_ate_o_limite(self) -> None:
+        self._inserir(self.caso, self.tenant, hashlib.sha256(b"m").digest(), None)
         conexao = ligacao.ligar("admin")
         try:
             c = conexao.cursor()
@@ -323,12 +341,14 @@ class TestSqlDoModulo(ComBase):
         self.lote.execute(q.sql, q.args(instante))
         self.assertIn(self.caso, [str(l[0]) for l in self.lote.fetchall()])
 
-    def test_abandonado_tambem_e_morto_e_cancelado_nao(self) -> None:
-        """As duas fases do criterio 10, no SQL e nao so no duplo (achado A6).
+    def test_abandonado_e_cancelado_tambem_sao_mortos(self) -> None:
+        """As duas fases do criterio 10, no SQL e nao so no duplo (achado A6), e o `cancelado`.
 
-        O `cancelado` fica de fora pela letra do criterio, que nomeia duas; e
-        a compensacao da saga (KAM-091), com retencao por decidir.
+        Este e a compensacao da saga (KAM-091): a loja nao chegou a nascer, e os
+        documentos nao servem para mais nada (KAM-531, *proposta*). So entram os que ainda tem o que apagar (KAM-531).
         """
+        for caso, tenant in ((self.caso, self.tenant), (self.outro, self.outro_tenant)):
+            self._inserir(caso, tenant, hashlib.sha256(b"m").digest(), None)
         conexao = ligacao.ligar("admin")
         try:
             c = conexao.cursor()
@@ -341,7 +361,7 @@ class TestSqlDoModulo(ComBase):
         self.lote.execute(q.sql, q.args("2999-01-01T00:00:00Z"))
         mortos = [str(l[0]) for l in self.lote.fetchall()]
         self.assertIn(self.caso, mortos)
-        self.assertNotIn(self.outro, mortos)
+        self.assertIn(self.outro, mortos)
 
 
 class TestPrivilegiosERls(unittest.TestCase):

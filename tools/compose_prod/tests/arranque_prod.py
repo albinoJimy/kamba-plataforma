@@ -638,6 +638,18 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         (servico, "KAMBA_INDICADORES"): ("interruptor do KAM-412: so «ligada» o liga, e `prod` nao o liga", None)
         for servico in ("com", "onboarding-web")
     },
+    # KAM-531: os dois lem o mesmo modulo; o `onboarding-web` so usa a bandeira e o parecer.
+    **{
+        (servico, variavel): ("so se le com a `KAMBA_DOCUMENTOS_DA_LOJA` do KAM-531 ligada, e `prod` nao a liga", None)
+        for servico in ("onboarding-web", "onboarding-lote")
+        for variavel in (
+            "KAMBA_DOCUMENTOS_DA_LOJA", "KAMBA_DOCUMENTOS_PARECER", "KAMBA_DOCUMENTOS_DIAS_DE_GUARDA",
+            "KAMBA_CONVERSOR_URL", "KAMBA_ANTIVIRUS", "KAMBA_ONBOARDING_WEB_URL",
+        )
+    },
+    ("onboarding-lote", "KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA"): (
+        "so se le com a `KAMBA_DOCUMENTOS_DA_LOJA` do KAM-531 ligada, e `prod` nao a liga", None,
+    ),
     ("com", "KAMBA_LEMBRETES"): ("interruptor do KAM-438: le-o o *job* `lembretes`, e nao o servico", None),
     ("onboarding-web", "KAMBA_LEMBRETES"): (
         "interruptor do KAM-438: so «ligada» o liga; espera pela vertical de Servicos (KAM-435)", None,

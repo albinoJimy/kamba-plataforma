@@ -669,6 +669,47 @@ metricas:
     ajuda: Segundos desde a ultima procura de anomalias de pagamento que correu bem.
     etiquetas: []
 
+  # ------------------------------------- os documentos das lojas novas (KAM-531)
+  - nome: registo_por_decidir_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do registo de loja mais antigo por decidir, em segundos.
+    etiquetas: []
+
+  - nome: registo_aviso_por_dar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do aviso mais antigo por dar ao dono de um registo, em segundos.
+    etiquetas: []
+
+  - nome: antivirus_assinaturas_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade das assinaturas do antivirus, em segundos.
+    etiquetas: []
+
+  - nome: registo_limpeza_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Ha quanto tempo a limpeza dos documentos nao acaba sem falhas, em segundos.
+    etiquetas: []
+
+  - nome: registo_documentos_ligado
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 com a entrega dos documentos ligada na configuracao.
+    etiquetas: []
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de

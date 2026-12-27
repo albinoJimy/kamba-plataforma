@@ -5,7 +5,8 @@
 #   acesso-de-excepcao.sh --ambiente staging --retirar
 #
 # Cada linha do ficheiro e `<pessoa> <tipo> <base64> [comentario]`: a chave PUBLICA, e um codigo de quem a
-# tem. Com `nomes:<pessoa>`, a chave so decide nomes de produtos; sem isso, decide pagamentos e nomes. Duas
+# tem. Com `nomes:<pessoa>`, a chave so decide nomes de produtos; sem isso, decide pagamentos e nomes. Com
+# `documentos:<pessoa>`, so ve os documentos dos registos e decide os casos deles (KAM-531). Duas
 # chaves da mesma pessoa levam o mesmo codigo. O ficheiro substitui a lista anterior toda.
 #
 # Corre como root, com a pilha no ar, e volta a correr-se quando a senha do `kamba_breakglass` rodar. So
@@ -49,13 +50,13 @@ if [ -n "$RETIRAR" ]; then
 fi
 
 [ -f "$CHAVES" ] || falhar "--chaves nao e um ficheiro" 2
-LINHA='^(nomes:)?([a-z][a-z0-9-]{1,31}) ((ssh|ecdsa|sk-ssh|sk-ecdsa)-[a-z0-9@.-]+ [A-Za-z0-9+/=]+)( .*)?$'
+LINHA='^((nomes|documentos):)?([a-z][a-z0-9-]{1,31}) ((ssh|ecdsa|sk-ssh|sk-ecdsa)-[a-z0-9@.-]+ [A-Za-z0-9+/=]+)( .*)?$'
 perfis="" autorizadas="" vistas=" "
 while IFS= read -r linha || [ -n "$linha" ]; do
   linha=${linha%$'\r'}
   case "$linha" in ''|'#'*) continue ;; esac
-  [[ $linha =~ $LINHA ]] || falhar "linha ilegivel: escreve-se [nomes:]<pessoa> <tipo> <base64>" 2
-  chave=${BASH_REMATCH[3]} pessoa=${BASH_REMATCH[2]} perfil=${BASH_REMATCH[1]:-pagamentos:}
+  [[ $linha =~ $LINHA ]] || falhar "linha ilegivel: escreve-se [nomes:|documentos:]<pessoa> <tipo> <base64>" 2
+  chave=${BASH_REMATCH[4]} pessoa=${BASH_REMATCH[3]} perfil=${BASH_REMATCH[1]:-pagamentos:}
   ssh-keygen -lf /dev/stdin <<<"$chave" >/dev/null 2>&1 || falhar "uma chave de $pessoa nao e valida" 2
   case "$vistas" in *" ${chave#* } "*) falhar "a mesma chave aparece duas vezes" 2 ;; esac
   vistas+="${chave#* } "

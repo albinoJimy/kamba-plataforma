@@ -69,6 +69,8 @@ export interface DadosDaPagina {
    * ficar é um registo de servidor de terceiro.
    */
   readonly token: string;
+  /** A entrega dos documentos está ligada (KAM-531): a seguir ao código, o dono vai para ela. */
+  readonly documentos?: boolean;
 }
 
 /**
@@ -240,7 +242,11 @@ g.addEventListener("submit", async (ev) => {
   });
   const json = await resposta.json().catch(() => ({}));
   if (json.veredicto === "acertou") {
-    estado.textContent = "Telefone confirmado. Vamos pedir-lhe os documentos.";
+    if (f.dataset.documentos === "1") {
+      location.assign("/entrar/documentos");
+      return;
+    }
+    estado.textContent = "Telefone confirmado. O seu pedido ficou registado. Fale com o seu contacto da KAMBA para entregar os documentos.";
     // A batida comeca DEPOIS do OTP, e nao antes: a rota de actividade so
     // aceita a sessao, pela razao escrita no rotas.ts.
     baterCoracao();
@@ -296,7 +302,7 @@ auditavel, e a factura emite-se com software certificado pela AGT. A partilha de
 com autoridades esta a confirmar por parecer juridico.
 </p>
 
-<form id="registo" data-desafio="${escapar(dados.desafio)}" data-dificuldade="${dados.dificuldade}" data-chave="${escapar(dados.chave)}" data-token="${escapar(dados.token)}">
+<form id="registo" data-desafio="${escapar(dados.desafio)}" data-dificuldade="${dados.dificuldade}" data-chave="${escapar(dados.chave)}" data-token="${escapar(dados.token)}" data-documentos="${dados.documentos === true ? "1" : "0"}">
 <label for="nome_negocio">Nome do negocio</label>
 <input id="nome_negocio" name="nome_negocio" required maxlength="120" autocomplete="organization">
 

@@ -389,6 +389,23 @@ componentes:
     ligacoes:
       - "npm:bullmq"
 
+  # KAM-531. Admitida por excepcao do fundador de 2026-12-27.
+  - componente: clamav
+    versao: "1.4"
+    licenca: GPL-2.0-only
+    data_verificacao: "2026-12-27"
+    fonte: "raw.githubusercontent.com/Cisco-Talos/clamav/clamav-1.4.7/README.md e COPYING.txt, lidos na etiqueta da versao que corre (`clamd --version`: 1.4.7)"
+    estado_verificacao: CONFIRMADO
+    estado: excepcao
+    excepcao_adr: ADR-L018
+    ligacoes:
+      - "imagem:clamav"
+    nota: >-
+      Corre num processo a parte e fala-se por TCP: nao se junta ao nosso codigo
+      nem se distribui. O projecto traz tambem codigo de terceiros com outras
+      licencas, entre elas a do UnRAR, que o README diz restrita e incompativel
+      com a GPL-2.0; a imagem usa-se como vem, sem a redistribuir.
+
   # ------------------------------------------------------- nao adoptados
   - componente: meilisearch
     versao: "1.54.3"

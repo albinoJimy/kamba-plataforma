@@ -247,6 +247,9 @@ class TestConvencoes(ComBase):
                 # registos a plataforma tem.
                 "kyc_check",
                 "onboarding_case",
+                # KAM-531 (revisao dos documentos da loja).
+                "kyc_acesso",
+                "onboarding_aviso",
                 # KAM-088: a decisao de screening. `uuid` aleatorio e **nao** o
                 # `bigserial` do bloco, pela razao da prova de aceite: o
                 # `kamba_app` le-a, e um sequencial dizia-lhe quantas decisoes
@@ -795,6 +798,8 @@ class TestConvencoes(ComBase):
                 # objecto mudar de molde.
                 # KAM-087 (0043): a verificacao K1, `uuid` gerada pela regra
                 # geral, antes de `manual_confirmations` («ky» < «ma»).
+                # KAM-531 («kyc_a» < «kyc_c»).
+                ("kyc_acesso", "id", "uuid", "gen_random_uuid()"),
                 ("kyc_check", "id", "uuid", "gen_random_uuid()"),
                 ("manual_confirmations", "id", "uuid", "gen_random_uuid()"),
                 ("media_assets", "asset_id", "uuid", "gen_random_uuid()"),
@@ -858,6 +863,8 @@ class TestConvencoes(ComBase):
                 # KAM-095 (revisao da lista de espera): o limite, de uma linha
                 # so, pela razao escrita no teste da coluna `id`. Antes do caso
                 # («onboarding_cap» < «onboarding_cas»).
+                # KAM-531 («_a» < «_c»).
+                ("onboarding_aviso", "id", "uuid", "gen_random_uuid()"),
                 ("onboarding_capacity", "unica", "boolean", "true"),
                 ("onboarding_case", "id", "uuid", "gen_random_uuid()"),
                 # KAM-236 (revisao da inscricao na base): os contadores do
@@ -1577,6 +1584,8 @@ class TestConvencoes(ComBase):
              # `tenant_id` pre-alocado; a verificacao K1, pelo indice
              # `kyc_check_tenant_idx`. Nenhuma tem FK para `tenants`.
              "kyc_check", "onboarding_case",
+             # KAM-531 (revisao dos documentos da loja). Pelos `..._tenant_idx (tenant_id)`.
+             "kyc_acesso", "onboarding_aviso",
              # KAM-088 (0044). Pelo indice `screening_decision_chave_idx`, que
              # comeca pelo `tenant_id` e e a pergunta do `assertPublishable`.
              # Sem FK para `tenants`: o caso tem o tenant pre-alocado.
@@ -2579,7 +2588,10 @@ class TestConvencoes(ComBase):
         #
         # **187** desde a revisao da verificacao dos pagamentos (KAM-533): a `payment_ledger_proofs_tenant_fk`
         # e a `payment_anomalies_tenant_fk`.
-        self.assertEqual(len(linhas), 187)
+        #
+        # **189** desde a revisao dos documentos da loja (KAM-531): a composta `onboarding_aviso_caso_fk` e a
+        # `kyc_acesso_verificacao_fk`, que so a funcao do portao escreve, com o tenant da propria verificacao.
+        self.assertEqual(len(linhas), 189)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

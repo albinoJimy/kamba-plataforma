@@ -760,6 +760,33 @@ funcoes:
       cobranca nem a loja, e deixa a linha de `audit_log`. So o tenant do contexto.
       `db/tests_pagamentos/test_uma_pessoa_ve_a_anomalia.py` mede as recusas, os papeis e os tenants.
 
+  - funcao: platform.revisao_documentos_ler()
+    adr: ADR-013
+    razao: >-
+      Os casos de um registo que esperam por uma pessoa da KAMBA (KAM-531). A `breakglass_ler` percorre a
+      `tenants`, e um registo por aprovar ainda la nao esta. A politica `documentos_por_decidir`, so de leitura e
+      so para o `kamba_migrator`, abre a `review_case` com a variavel que a funcao liga e desliga; o caso e os
+      documentos leem-se com o contexto da loja de cada um. Devolve o nome do negocio, a categoria, as razoes e as
+      referencias dos documentos, sem NIF, telefone nem conteudo. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py` mede os campos, os papeis e a variavel.
+
+  - funcao: platform.revisao_documentos_abrir(p_verificacao uuid, p_token_sha256 bytea, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Escreve no `audit_log` que uma pessoa vai ver um documento de um caso por decidir, e so depois guarda o
+      SHA-256 da chave com que o abre (KAM-531). Nenhum papel tem `INSERT` na `kyc_acesso`: com ele abria-se um
+      documento sem rasto. Cinco minutos no maximo, por `CHECK`, e so no tenant do contexto. `EXECUTE` so do
+      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py`.
+
+  - funcao: platform.revisao_documentos_decidir(p_caso uuid, p_decisao text, p_motivo text, p_documento text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA aprova, rejeita ou pede outro documento num caso de um registo (KAM-531), na forma da
+      `revisao_nome_decidir`: o `kamba_breakglass` nao toca na `review_case`, e o nome de quem decide vem da chave
+      com que entrou. Um caso de risco alto pede duas pessoas e um recurso pede outra, como no
+      `ServicoDeRevisao`. So marca o efeito, que o lote aplica, e so no tenant do contexto.
+      `db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py`.
+
   - funcao: platform.breakglass_ler(p_o_que text, p_alvo text)
     adr: ADR-013
     razao: >-

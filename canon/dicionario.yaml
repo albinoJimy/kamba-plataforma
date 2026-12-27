@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.295"
+versao_dicionario: "1.296"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -35707,6 +35707,290 @@ entradas:
       - "cofre_sem_dono"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Interruptor da entrega"
+    canonico: "KAMBA_DOCUMENTOS_DA_LOJA"
+    literais:
+      - "KAMBA_DOCUMENTOS_DA_LOJA"
+    nomes:
+      - "KAMBA_DOCUMENTOS_DA_LOJA"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "O que prod exige com ele ligado"
+    canonico: "KAMBA_DOCUMENTOS_PARECER, KAMBA_DOCUMENTOS_DIAS_DE_GUARDA"
+    literais:
+      - "KAMBA_DOCUMENTOS_PARECER"
+      - "KAMBA_DOCUMENTOS_DIAS_DE_GUARDA"
+    nomes:
+      - "prod"
+      - "KAMBA_DOCUMENTOS_PARECER"
+      - "KAMBA_DOCUMENTOS_DIAS_DE_GUARDA"
+    nomes_nota:
+      - "prod"
+      - "documentos_por_configurar"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Onde se abre um ficheiro"
+    canonico: "KAMBA_CONVERSOR_URL, serviço conversor"
+    literais:
+      - "KAMBA_CONVERSOR_URL"
+      - "conversor"
+    nomes:
+      - "KAMBA_CONVERSOR_URL"
+      - "conversor"
+    nomes_nota:
+      - "agr"
+      - "tesseract"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "O antivírus"
+    canonico: "KAMBA_ANTIVIRUS, serviço antivirus"
+    literais:
+      - "KAMBA_ANTIVIRUS"
+      - "antivirus"
+    nomes:
+      - "KAMBA_ANTIVIRUS"
+      - "antivirus"
+    nomes_nota:
+      - "anfitriao"
+      - "porta"
+      - "clamd"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Por onde sai o aviso ao dono"
+    canonico: "KAMBA_ONBOARDING_WEB_URL, rota POST /interno/aviso-do-registo"
+    literais:
+      - "KAMBA_ONBOARDING_WEB_URL"
+    nomes:
+      - "KAMBA_ONBOARDING_WEB_URL"
+    nomes_nota:
+      - "onboarding_lote_token"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Chave que cifra os documentos"
+    canonico: "kek_documentos_da_loja"
+    literais:
+      - "kek_documentos_da_loja"
+    nomes:
+      - "kek_documentos_da_loja"
+    nomes_nota:
+      - "kid"
+      - "base64"
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "O que há a dizer ao dono de um registo"
+    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar}"
+    literais:
+      - "platform.onboarding_aviso"
+      - "aviso"
+      - "aprovado"
+      - "rejeitado"
+      - "pedir_info"
+      - "recurso_decidido"
+      - "falta_aceitar"
+    nomes:
+      - "platform.onboarding_aviso"
+      - "aviso"
+      - "aprovado"
+      - "rejeitado"
+      - "pedir_info"
+      - "recurso_decidido"
+      - "falta_aceitar"
+    nomes_nota:
+      - "enviado_at"
+      - "falta_aceitar"
+      - "revisao_falta_aceitar"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Um PDF que já nasceu com texto"
+    canonico: "digital, na resposta do conversor"
+    literais:
+      - "digital"
+      - "conversor"
+    nomes:
+      - "digital"
+      - "conversor"
+    nomes_nota:
+      - "sha256"
+      - "phash"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Quando se desiste de um registo parado"
+    canonico: "DIAS_ATE_ABANDONAR, 30 dias"
+    literais:
+      - "DIAS_ATE_ABANDONAR"
+    nomes:
+      - "DIAS_ATE_ABANDONAR"
+    nomes_nota:
+      - "abandonado"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Porque foi, no aviso"
+    canonico: "onboarding_aviso.motivo_publico ∈ {nao_foi_possivel_validar, documento_expirado, categoria_nao_permitida, informacao_em_falta}"
+    literais:
+      - "onboarding_aviso.motivo_publico"
+      - "nao_foi_possivel_validar"
+      - "documento_expirado"
+      - "categoria_nao_permitida"
+      - "informacao_em_falta"
+    nomes:
+      - "onboarding_aviso.motivo_publico"
+      - "nao_foi_possivel_validar"
+      - "documento_expirado"
+      - "categoria_nao_permitida"
+      - "informacao_em_falta"
+    nomes_nota:
+      - "review_case.motivo_publico"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Última tentativa de o dar"
+    canonico: "onboarding_aviso.tentado_at"
+    literais:
+      - "onboarding_aviso.tentado_at"
+    nomes:
+      - "onboarding_aviso.tentado_at"
+    nomes_nota:
+      - "tentativas"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "A chave de abrir um documento"
+    canonico: "platform.kyc_acesso, com kyc_acesso.token_sha256 e kyc_acesso.verificacao_id"
+    literais:
+      - "platform.kyc_acesso"
+      - "kyc_acesso.token_sha256"
+      - "kyc_acesso.verificacao_id"
+    nomes:
+      - "platform.kyc_acesso"
+      - "kyc_acesso.token_sha256"
+      - "kyc_acesso.verificacao_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Os registos que esperam por uma pessoa"
+    canonico: "platform.revisao_documentos_ler()"
+    literais:
+      - "platform.revisao_documentos_ler()"
+    nomes:
+      - "platform.revisao_documentos_ler"
+    nomes_nota:
+      - "kamba_breakglass"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Abrir um documento"
+    canonico: "platform.revisao_documentos_abrir(p_verificacao, p_token_sha256, p_operador)"
+    literais:
+      - "platform.revisao_documentos_abrir(p_verificacao, p_token_sha256, p_operador)"
+    nomes:
+      - "platform.revisao_documentos_abrir"
+      - "p_verificacao"
+      - "p_token_sha256"
+      - "p_operador"
+    nomes_nota:
+      - "audit_log"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Decidir um registo"
+    canonico: "platform.revisao_documentos_decidir(p_caso, p_decisao, p_motivo, p_documento, p_operador)"
+    literais:
+      - "platform.revisao_documentos_decidir(p_caso, p_decisao, p_motivo, p_documento, p_operador)"
+    nomes:
+      - "platform.revisao_documentos_decidir"
+      - "p_caso"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_documento"
+      - "p_operador"
+    nomes_nota:
+      - "aprovar"
+      - "rejeitar"
+      - "pedir_info"
+      - "registo_incompleto"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Perfil de quem só vê documentos"
+    canonico: "documentos, na lista das chaves do host"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "A etapa do dono"
+    canonico: "etapa ∈ {documentos, avaliacao, pessoa, contratos, aprovado, recusado, recurso}"
+    literais:
+      - "etapa"
+      - "documentos"
+      - "avaliacao"
+      - "pessoa"
+      - "contratos"
+      - "aprovado"
+      - "recusado"
+      - "recurso"
+    nomes:
+      - "etapa"
+      - "documentos"
+      - "avaliacao"
+      - "pessoa"
+      - "contratos"
+      - "aprovado"
+      - "recusado"
+      - "recurso"
+    nomes_nota:
+      - "contratos"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "O registo mais antigo por decidir"
+    canonico: "registo_por_decidir_age_seconds"
+    literais:
+      - "registo_por_decidir_age_seconds"
+    nomes:
+      - "registo_por_decidir_age_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "O aviso mais antigo por dar"
+    canonico: "registo_aviso_por_dar_age_seconds"
+    literais:
+      - "registo_aviso_por_dar_age_seconds"
+    nomes:
+      - "registo_aviso_por_dar_age_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Idade das assinaturas do antivírus"
+    canonico: "antivirus_assinaturas_age_seconds"
+    literais:
+      - "antivirus_assinaturas_age_seconds"
+    nomes:
+      - "antivirus_assinaturas_age_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "A limpeza mais atrasada"
+    canonico: "registo_limpeza_age_seconds"
+    literais:
+      - "registo_limpeza_age_seconds"
+    nomes:
+      - "registo_limpeza_age_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "A entrega está ligada"
+    canonico: "registo_documentos_ligado"
+    literais:
+      - "registo_documentos_ligado"
+    nomes:
+      - "registo_documentos_ligado"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.170"
     conceito: "A verificação diária do registo"
     canonico: "job verificacao-dos-pagamentos"
@@ -38613,6 +38897,35 @@ tabelas:
     assinatura: "platform.loja_a_encerrar()"
     seccao: "3.164"
     conceito: "Uma loja a encerrar"
+  - nome: "revisao_documentos_ler"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.revisao_documentos_ler()"
+    seccao: "3.169"
+    conceito: "Os registos que esperam por uma pessoa"
+  - nome: "revisao_documentos_abrir"
+    esquema: "platform"
+    colunas:
+      - "p_verificacao"
+      - "p_token_sha256"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.revisao_documentos_abrir(p_verificacao, p_token_sha256, p_operador)"
+    seccao: "3.169"
+    conceito: "Abrir um documento"
+  - nome: "revisao_documentos_decidir"
+    esquema: "platform"
+    colunas:
+      - "p_caso"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_documento"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.revisao_documentos_decidir(p_caso, p_decisao, p_motivo, p_documento, p_operador)"
+    seccao: "3.169"
+    conceito: "Decidir um registo"
   - nome: "projeccoes_divergentes"
     esquema: "platform"
     colunas: []
@@ -41203,6 +41516,37 @@ dominios:
       - "advogado_externo"
     seccao: "3.165"
     conceito: "Quem aprova"
+    so_no_registo: false
+  - coluna: "aviso"
+    valores:
+      - "aprovado"
+      - "rejeitado"
+      - "pedir_info"
+      - "recurso_decidido"
+      - "falta_aceitar"
+    seccao: "3.169"
+    conceito: "O que há a dizer ao dono de um registo"
+    so_no_registo: false
+  - coluna: "onboarding_aviso.motivo_publico"
+    valores:
+      - "nao_foi_possivel_validar"
+      - "documento_expirado"
+      - "categoria_nao_permitida"
+      - "informacao_em_falta"
+    seccao: "3.169"
+    conceito: "Porque foi, no aviso"
+    so_no_registo: false
+  - coluna: "etapa"
+    valores:
+      - "documentos"
+      - "avaliacao"
+      - "pessoa"
+      - "contratos"
+      - "aprovado"
+      - "recusado"
+      - "recurso"
+    seccao: "3.169"
+    conceito: "A etapa do dono"
     so_no_registo: false
 
 variantes:
