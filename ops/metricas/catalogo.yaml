@@ -561,6 +561,39 @@ metricas:
     ajuda: Lojas a espera, ha tempo a mais, de que uma pessoa decida se ficam limitadas.
     etiquetas: []
 
+  # ------------------------------------- a verificacao dos pagamentos (KAM-533)
+  - nome: pay_anomalias_graves_por_ver
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Anomalias graves de pagamento que nenhuma pessoa viu.
+    etiquetas: []
+
+  - nome: pay_anomalias_por_ver_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da anomalia de pagamento mais antiga por ver, em segundos.
+    etiquetas: []
+
+  - nome: pay_registo_por_verificar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima verificacao do registo dos pagamentos que correu bem.
+    etiquetas: []
+
+  - nome: pay_anomalias_por_procurar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima procura de anomalias de pagamento que correu bem.
+    etiquetas: []
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de

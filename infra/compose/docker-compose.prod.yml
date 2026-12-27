@@ -1457,6 +1457,8 @@ services:
       # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
       # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
+      # KAM-533: se a verificacao dos pagamentos corre. Como a de cima, o manifesto de `staging` troca-o.
+      KAMBA_VERIFICACAO_DOS_PAGAMENTOS: desligada
       # KAM-233 (decisao do fundador de 2026-11-21, Q1 = A): a fase `revogacao`
       # apaga a chave do tenant no LiteLLM pelo alias e suspende a conta dele no
       # Chatwoot, um na rede `app` e o outro na `atendimento` (KAM-428), fora do

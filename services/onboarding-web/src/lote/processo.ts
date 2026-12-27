@@ -227,6 +227,7 @@ import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
+import { PAGAMENTOS } from "./pagamentos.ts";
 import { RELEITURA } from "./releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./retidos.ts";
 
@@ -1374,6 +1375,8 @@ export function criarApp(
         SUSPENSAS.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
+        // KAM-533: as anomalias de pagamento por ver, e a hora das duas tarefas.
+        PAGAMENTOS.map((m) => m.exposicao()).join("") +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
         METRICAS_DA_GUARDA.exposicao(),
       200,

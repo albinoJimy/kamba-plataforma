@@ -1171,6 +1171,138 @@ tests:
         alertname: limitacoes_por_decidir_paradas
         exp_alerts: []
 
+  # KAM-533.
+  - interval: 1m
+    name: "pagamento_anomalia_grave: uma por ver, TEM de disparar, e so se apaga depois de vista"
+    input_series:
+      - series: 'pay_anomalias_graves_por_ver{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x5 1x20 0x30'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: pagamento_anomalia_grave
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: pagamento_anomalia_grave
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: pay
+            exp_annotations:
+              resumo: "Ha anomalias graves de pagamento que ninguem viu: o registo mexido, dinheiro sem dono ou repetido, ou avisos falsos."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+      - eval_time: 25m
+        alertname: pagamento_anomalia_grave
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: pay
+            exp_annotations:
+              resumo: "Ha anomalias graves de pagamento que ninguem viu: o registo mexido, dinheiro sem dono ou repetido, ou avisos falsos."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+      - eval_time: 45m
+        alertname: pagamento_anomalia_grave
+        exp_alerts: []
+
+  - interval: 1m
+    name: "pagamento_anomalia_por_ver: mais de um dia, TEM de disparar"
+    input_series:
+      - series: 'pay_anomalias_por_ver_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0 86400 86401 0x30'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: pagamento_anomalia_por_ver
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: pagamento_anomalia_por_ver
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: pay
+            exp_annotations:
+              resumo: "Uma anomalia de pagamento espera ha mais de um dia que uma pessoa a veja."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+      - eval_time: 30m
+        alertname: pagamento_anomalia_por_ver
+        exp_alerts: []
+
+  - interval: 1m
+    name: "pagamentos_por_verificar: o registo ha mais de 30 h, TEM de disparar"
+    input_series:
+      - series: 'pay_registo_por_verificar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '107999 108001'
+      - series: 'pay_anomalias_por_procurar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: pagamentos_por_verificar
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: pagamentos_por_verificar
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: pay
+            exp_annotations:
+              resumo: "Os pagamentos deixaram de ser verificados: o registo ha mais de 30 h, ou as anomalias ha mais de 6 h."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+  - interval: 1m
+    name: "pagamentos_por_verificar: as anomalias ha mais de 6 h, TEM de disparar"
+    input_series:
+      - series: 'pay_registo_por_verificar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x5'
+      - series: 'pay_anomalias_por_procurar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '21600 21601'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: pagamentos_por_verificar
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: pagamentos_por_verificar
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: pay
+            exp_annotations:
+              resumo: "Os pagamentos deixaram de ser verificados: o registo ha mais de 30 h, ou as anomalias ha mais de 6 h."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+  - interval: 1m
+    name: "pagamentos_por_verificar: tarefas desligadas de proposito, NAO dispara"
+    input_series:
+      - series: 'pay_registo_por_verificar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x60'
+      - series: 'pay_anomalias_por_procurar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x60'
+      - series: 'pay_anomalias_graves_por_ver{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: pagamentos_por_verificar
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: pagamentos_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "pagamentos_por_medir: sem as series, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: pagamentos_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: pagamentos_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: pay
+            exp_annotations:
+              resumo: "Ninguem esta a ler o que a verificacao dos pagamentos encontrou; uma anomalia nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
   - interval: 1m
     name: "confirmacoes_suspensas_por_ler: sem serie, TEM de disparar"
     input_series:

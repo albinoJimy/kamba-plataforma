@@ -1580,6 +1580,8 @@ services:
       # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
       # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
+      # KAM-533: se a verificacao dos pagamentos corre. Como a de cima, o manifesto de `staging` troca-o.
+      KAMBA_VERIFICACAO_DOS_PAGAMENTOS: desligada
       # KAM-353, decisao D1 do fundador (2026-12-15): a pausa do assistente volta a `bot` 24 h
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).

@@ -558,6 +558,15 @@ diferencas:
     credor: KAM-411
   - eixo: variavel
     nomes:
+      - "onboarding-lote:KAMBA_VERIFICACAO_DOS_PAGAMENTOS"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-533: a verificação diária do registo dos pagamentos e a procura de anomalias. **Tem de se ligar antes da
+      primeira venda verdadeira.** Falta medir em `staging`, uma chave de pagamentos para quem as vê e a ordem do fundador.
+    credor: KAM-533
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_INDICADORES"
       - "com:KAMBA_INDICADORES"
       - "onboarding-web:KAMBA_INDICADORES"
@@ -727,6 +736,16 @@ diferencas:
       KAM-438: o manifesto de produção descreve-o parado e com a flag desligada. Falta a ordem do fundador para
       falar com clientes, e falta a vertical de Serviços ligada (KAM-435), sem a qual ninguém marca lembretes.
     credor: KAM-438
+  - eixo: job
+    nomes:
+      - "verificacao-dos-pagamentos"
+      - "anomalias-dos-pagamentos"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-533: a verificação diária do registo dos pagamentos e a procura de anomalias. **Tem de se ligar antes da
+      primeira venda verdadeira.** Falta medir em `staging`, uma chave de pagamentos para quem as vê e a ordem do fundador.
+    credor: KAM-533
   - eixo: job
     nomes:
       - "indicadores"

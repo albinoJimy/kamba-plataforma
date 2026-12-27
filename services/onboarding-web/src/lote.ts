@@ -71,6 +71,7 @@ import {
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
@@ -239,6 +240,8 @@ async function principal(): Promise<void> {
     const lerAEspera = (): void => {
       void RETIDOS.ler(lote, log);
       void SUSPENSAS.ler(lote, log);
+      // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
+      for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };
     const pararRetidos = setInterval(lerAEspera, config.intervaloMs);
     pararRetidos.unref();
