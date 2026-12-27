@@ -616,6 +616,10 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-542 | Uma decisão sobre uma loja limitada que falha sempre dá alerta | fix | S | P2 | 1 | KAM-529, KAM-540 |
 | KAM-543 | A sincronização do WhatsApp da loja acaba, e tem prazo | fix | M | P1 | 1 | KAM-017, KAM-541 |
 | KAM-544 | A KAMBÁ sabe se a loja tem como pagar à Meta | fix | M | P1 | 1 | KAM-093, KAM-239 |
+| KAM-547 | A loja que cumpre tudo activa-se, e responde | fix | L | P1 | 1 | KAM-202, KAM-442, KAM-541 |
+| KAM-548 | O número ligado fica registado na Meta para enviar | fix | M | P1 | 1 | KAM-443, KAM-541 |
+| KAM-549 | O catálogo mínimo conta os produtos que o dono mete à mão ou por ficheiro | fix | S | P1 | 1 | KAM-202, KAM-390 |
+| KAM-550 | Uma loja nova tem as mensagens-modelo na Meta, e o dono sabe em que passo está | fix | L | P1 | 1 | KAM-354, KAM-538, KAM-541 |
 
 ### EPIC-10 — Spikes, Validação e Gates
 

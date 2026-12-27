@@ -112,6 +112,10 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-542](tickets/KAM-542.md) | Uma decisão sobre uma loja limitada que falha sempre dá alerta | fix | S | P2 | KAM-529, KAM-540 |
 | [KAM-543](tickets/KAM-543.md) | A sincronização do WhatsApp da loja acaba, e tem prazo | fix | M | P1 | KAM-017, KAM-541 |
 | [KAM-544](tickets/KAM-544.md) | A KAMBÁ sabe se a loja tem como pagar à Meta | fix | M | P1 | KAM-093, KAM-239 |
+| [KAM-547](tickets/KAM-547.md) | A loja que cumpre tudo activa-se, e responde | fix | L | P1 | KAM-202, KAM-442, KAM-541 |
+| [KAM-548](tickets/KAM-548.md) | O número ligado fica registado na Meta para enviar | fix | M | P1 | KAM-443, KAM-541 |
+| [KAM-549](tickets/KAM-549.md) | O catálogo mínimo conta os produtos que o dono mete à mão ou por ficheiro | fix | S | P1 | KAM-202, KAM-390 |
+| [KAM-550](tickets/KAM-550.md) | Uma loja nova tem as mensagens-modelo na Meta, e o dono sabe em que passo está | fix | L | P1 | KAM-354, KAM-538, KAM-541 |
 
 ---
 

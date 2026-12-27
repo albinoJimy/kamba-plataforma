@@ -5037,7 +5037,7 @@ desistência em `staging`; os três alertas são o portão em produção.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-353 |
-| Bloqueia | — |
+| Bloqueia | KAM-550 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | KAM-353 (D4, «o *template* para a Meta»), `../canon/textos-ao-cliente.yaml` (`template_retomar_conversa`), `../packages/core-ts/src/outbound/decisao.ts`, `../packages/core-ts/src/entrada/explosao.ts`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` §2 |
 
