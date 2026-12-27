@@ -47,6 +47,7 @@ import {
   Registo,
   RegistoRecusado,
   SEGUNDOS_MINIMOS,
+  VOLTAS_POR_REDE,
   cunharToken,
   idSequencial,
   lerReferencia,
@@ -152,7 +153,10 @@ interface Montagem {
   readonly contadores: ContadoresEmMemoria;
 }
 
-function montar(recusado?: (nif: readonly string[]) => Promise<string | null>): Montagem {
+function montar(
+  recusado?: (nif: readonly string[]) => Promise<string | null>,
+  ultimo?: (nif: readonly string[]) => Promise<string | null>,
+): Montagem {
   const relogio = relogioFalso();
   const casos = new CasosEmMemoria(relogio.agora);
   const comRasto = new RepositorioComRasto(casos);
@@ -180,6 +184,7 @@ function montar(recusado?: (nif: readonly string[]) => Promise<string | null>): 
     anelDaSessao: [ASSINATURA, null],
     relogio: relogio.agora,
     ...(recusado === undefined ? {} : { recusado }),
+    ...(ultimo === undefined ? {} : { ultimo }),
   });
   const actividade = new Actividade({ repositorio: comRasto, contadores, relogio: relogio.agora });
   return { registo, otp, actividade, antiabuso, casos, comRasto, sms, relogio, contadores };
@@ -732,6 +737,76 @@ describe("inscricao: quem foi recusado volta ao mesmo registo para recorrer (KAM
     const erro = await capturarAsync(m.registo.inscrever(await pedido(m)));
     assert.ok(erro instanceof RegistoRecusado && erro.codigo === "indisponivel");
     assert.equal(m.casos.quantos, 0);
+  });
+});
+
+describe("inscricao: o dono volta dias depois para ver o estado (KAM-538)", () => {
+  const volta = async (m: Montagem, sobrepor: Record<string, unknown> = {}) => {
+    const { nif, desafio, solucao, ip, honeypot } = { ip: undefined, honeypot: undefined, ...(await pedido(m, sobrepor)) };
+    return { nif, desafio, solucao, ip, honeypot } as Parameters<Registo["voltar"]>[0];
+  };
+  /** Com um registo feito há tempo bastante para o código dele já não valer. */
+  async function comRegisto() {
+    const alvo: { id: string | null } = { id: null };
+    const m = montar(undefined, async () => alvo.id);
+    await m.registo.inscrever(await pedido(m));
+    alvo.id = m.casos.todos[0]!.id;
+    m.relogio.avancar(3 * 86_400_000);
+    return { m, alvo };
+  }
+
+  it("manda o código ao telefone registado, e a referência só serve para voltar", async () => {
+    const { m, alvo } = await comRegisto();
+    const antes = m.sms.enviados.length;
+    const r = await m.registo.voltar(await volta(m));
+    await r.envio;
+    assert.equal(m.sms.enviados.length, antes + 1);
+    assert.equal(m.sms.enviados.at(-1)!.destinoHmac, m.sms.enviados[0]!.destinoHmac);
+    assert.equal(lerReferencia("volta", r.referencia, [ASSINATURA, null], m.relogio.agora), alvo.id);
+    for (const fim of ["sessao", "ticket", "retoma"] as const) {
+      assert.throws(() => lerReferencia(fim, r.referencia, [ASSINATURA, null], m.relogio.agora), fim);
+    }
+  });
+
+  it("um NIF sem registo recebe a mesma resposta, e não sai SMS", async () => {
+    const { m, alvo } = await comRegisto();
+    const com = await m.registo.voltar(await volta(m));
+    await com.envio;
+    alvo.id = null;
+    const antes = m.sms.enviados.length;
+    const sem = await m.registo.voltar(await volta(m, { nif: OUTRO_NIF }));
+    await sem.envio;
+    assert.equal(m.sms.enviados.length, antes);
+    assert.equal(sem.referencia.length, com.referencia.length);
+    assert.deepEqual(Object.keys(sem), Object.keys(com));
+  });
+
+  it("um SMS que não sai não muda a resposta: fica na promessa do envio", async () => {
+    const { m, alvo } = await comRegisto();
+    alvo.id = "0b8e7a52-6a0f-4a86-9f7c-3f1d2c4b5a69"; // um caso cujo telefone não se lê
+    const r = await m.registo.voltar(await volta(m));
+    assert.match(r.referencia, /\./);
+    await assert.rejects(r.envio, (e) => e instanceof RegistoRecusado && e.codigo === "indisponivel");
+  });
+
+  it("a quota é por rede, conta pedidos, e não gasta a dos registos", async () => {
+    const { m } = await comRegisto();
+    const ip = "198.51.100.7";
+    for (let n = 0; n < VOLTAS_POR_REDE; n += 1) await (await m.registo.voltar(await volta(m, { ip }))).envio.catch(() => undefined);
+    const erro = await capturarAsync(m.registo.voltar(await volta(m, { ip })));
+    assert.ok(erro instanceof RegistoRecusado && erro.codigo === "limite");
+    await m.registo.inscrever(await pedido(m, { nif: OUTRO_NIF, telefone: OUTRO_TELEFONE, ip }));
+  });
+
+  it("sem prova de trabalho, com o campo escondido cheio, ou com um NIF errado, não se procura nada", async () => {
+    let perguntas = 0;
+    const m = montar(undefined, async () => ((perguntas += 1), null));
+    for (const [mau, codigo] of [[{ solucao: "x" }, "abuso"], [{ honeypot: "Lda" }, "abuso"], [{ nif: "12" }, "campo"]] as const) {
+      const erro = await capturarAsync(m.registo.voltar(await volta(m, mau)));
+      assert.ok(erro instanceof RegistoRecusado && erro.codigo === codigo, codigo);
+    }
+    assert.equal(perguntas, 0);
+    assert.equal(((await capturarAsync(montar().registo.voltar(await volta(m)))) as RegistoRecusado).codigo, "indisponivel");
   });
 });
 

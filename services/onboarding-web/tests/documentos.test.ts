@@ -6,14 +6,15 @@
 
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { cunharReferencia } from "@kamba/core-ts/inscricao";
+import { RegistoRecusado, cunharReferencia, lerReferencia } from "@kamba/core-ts/inscricao";
 import { politicaCorrente } from "@kamba/core-ts/screening";
 
 import { createApp } from "../src/app.ts";
 import { ClienteDosDocumentos, DocumentosIndisponiveisError } from "../src/documentos/cliente.ts";
-import { paginaDoDocumento, paginaDosDocumentos } from "../src/documentos/pagina.ts";
+import { paginaDeVolta, paginaDoDocumento, paginaDosDocumentos } from "../src/documentos/pagina.ts";
 import { ENVIOS_AO_MESMO_TEMPO, ENVIOS_POR_HORA, rotasDosDocumentosDoDono, type OpcoesDosDocumentosDoDono } from "../src/documentos/rotas.ts";
 import { soTermosPermitidos } from "../src/lote/documentos/categoria.ts";
 import { DocumentosPorConfigurarError, VARIAVEIS_DOS_DOCUMENTOS as V, entregaFechada, lerDocumentos } from "../src/lote/documentos/configuracao.ts";
@@ -28,9 +29,10 @@ const ESTADO: EstadoDoRegisto = {
   documentos: { nif: "em_falta", alvara: "em_falta", bi: "em_falta", banco: "em_falta" },
   motivo: null,
   podeRecorrer: false,
+  recurso: null,
 };
 
-function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown; prazo?: number } = {}) {
+function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown; prazo?: number; base?: "fora"; sms?: "fora"; ligar?: boolean } = {}) {
   const visto: string[] = [];
   const sms: unknown[][] = [];
   const app = rotasDosDocumentosDoDono({
@@ -45,10 +47,27 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
     contadores: { anotar: async () => o.notas ?? 1 },
     aviso: {
       registo: { telefoneDoCaso: async () => (o.telefone === undefined ? { revelar: () => "+244923000111" } : o.telefone) as never },
-      sms: { send: async (...x: unknown[]) => void sms.push(x) } as never,
+      sms: { send: async (...x: unknown[]) => { if (o.sms === "fora") throw new Error("PROVIDER_DOWN"); sms.push(x); } } as never,
       pepperDoDestino: Buffer.alloc(32, 9),
       credencial: async () => "a-credencial-do-lote",
+      enviado: async (id, onboardingId) => {
+        visto.push(`enviado:${id}:${onboardingId}`);
+        if (o.base === "fora") throw new Error("a base não responde");
+      },
     },
+  }, {
+    registo: {
+      desafioPara: async () => ({ desafio: "d.1", dificuldade: 4 }) as never,
+      voltar: async (p) => {
+        visto.push(`voltar:${String(p.nif)}`);
+        if (p.nif === "mau") throw new RegistoRecusado("campo", "nif_forma");
+        return { referencia: cunharReferencia("volta", REGISTO, CHAVE), envio: Promise.reject(new Error("sem SMS")) };
+      },
+      concluirOtp: async (id) => (visto.push(`concluir:${id}`), true),
+    },
+    otp: { verificar: async (_id, codigo) => (codigo === "123456" ? "acertou" : codigo === "000000" ? "sem_desafio" : "errou") as never },
+    ligar: o.ligar ?? true,
+    painel: true,
   });
   return { app, visto, sms };
 }
@@ -167,6 +186,16 @@ describe("KAM-531: o que se recusa aqui", () => {
 });
 
 describe("KAM-531: a pessoa que abre um documento e o aviso ao dono", () => {
+  it("com o fornecedor em baixo não responde que saiu, nem o escreve", async () => {
+    const { app, visto } = montar({ sms: "fora" });
+    // Quem o traduz num 503 é o `onError` da app inteira.
+    await assert.rejects(async () => app.request("/interno/aviso-do-registo", {
+      method: "POST", headers: { "x-kamba-interno": "a-credencial-do-lote" },
+      body: JSON.stringify({ id: REGISTO, onboarding_id: REGISTO, aviso: "cancelado", motivo: null }),
+    }));
+    assert.deepEqual(visto, []);
+  });
+
   it("só uma chave com a forma certa chega ao lote, e uma gasta é igual a uma errada", async () => {
     const { app, visto } = montar();
     const abrir = (chave: unknown) => app.request("/api/documento-aberto", { method: "POST", body: JSON.stringify({ chave }) });
@@ -178,7 +207,7 @@ describe("KAM-531: a pessoa que abre um documento e o aviso ao dono", () => {
   });
 
   it("o aviso pede a credencial do lote, e o mesmo aviso leva a mesma chave", async () => {
-    const { app, sms } = montar();
+    const { app, sms, visto } = montar();
     const corpo = { id: REGISTO, onboarding_id: REGISTO, aviso: "rejeitado", motivo: "documento_expirado" };
     const pedir = (c: unknown, credencial?: string) =>
       app.request("/interno/aviso-do-registo", {
@@ -192,15 +221,82 @@ describe("KAM-531: a pessoa que abre um documento e o aviso ao dono", () => {
     assert.equal(sms.length, 0);
     assert.equal((await pedir(corpo, "a-credencial-do-lote")).status, 200);
     assert.deepEqual([sms.length, sms[0]?.[1], sms[0]?.[3]], [1, "revisao_rejeitado", `registo:${REGISTO}`]);
+    // Quem manda escreve logo que saiu; se não conseguir, o SMS saiu na mesma e o lote fica a sabê-lo.
+    assert.deepEqual(visto, [`enviado:${REGISTO}:${REGISTO}`]);
+    const semBase = montar({ base: "fora" });
+    assert.equal((await semBase.app.request("/interno/aviso-do-registo", {
+      method: "POST", body: JSON.stringify(corpo), headers: { "x-kamba-interno": "a-credencial-do-lote" } })).status, 200);
+    assert.equal(semBase.sms.length, 1);
     assert.equal((await montar({ telefone: null }).app.request("/interno/aviso-do-registo", {
       method: "POST", body: JSON.stringify(corpo), headers: { "x-kamba-interno": "a-credencial-do-lote" } })).status, 409);
+  });
+});
+
+describe("KAM-538: o dono volta dias depois para ver o estado", () => {
+  const pedir = (app: ReturnType<typeof montar>["app"], caminho: string, corpo: unknown, tipo = "application/json") =>
+    app.request(caminho, { method: "POST", body: JSON.stringify(corpo), headers: { "content-type": tipo } });
+
+  it("só o código certo dá a sessão, e a sessão é a do registo da referência", async () => {
+    const { app, visto } = montar();
+    const { referencia } = (await (await pedir(app, "/api/voltar", { nif: "5410000123AB" })).json()) as { referencia: string };
+    const r = await pedir(app, "/api/voltar/codigo", { referencia, codigo: "123456" });
+    assert.deepEqual([r.status, await r.json()], [200, { certo: true }]);
+    const cookie = /kamba_onboarding=([^;]+)/.exec(r.headers.get("set-cookie") ?? "")?.[1];
+    assert.equal(lerReferencia("sessao", cookie, [CHAVE, null]), REGISTO);
+    assert.deepEqual(visto, ["voltar:5410000123AB", `concluir:${REGISTO}`]);
+  });
+
+  it("um código errado e um NIF sem registo respondem o mesmo, e não dão sessão", async () => {
+    const { app, visto } = montar();
+    const referencia = cunharReferencia("volta", REGISTO, CHAVE);
+    const respostas = await Promise.all(["999999", "000000", undefined].map(async (codigo) => {
+      const r = await pedir(app, "/api/voltar/codigo", { referencia, codigo });
+      return [r.status, await r.text(), r.headers.get("set-cookie")];
+    }));
+    for (const r of respostas) assert.deepEqual(r, [200, '{"certo":false}', null]);
+    assert.deepEqual(visto, []);
+  });
+
+  it("uma referência de outro fim, ou mexida, não chega ao código", async () => {
+    const { app } = montar();
+    for (const referencia of [undefined, "x", cunharReferencia("ticket", REGISTO, CHAVE), cunharReferencia("sessao", REGISTO, CHAVE), `${cunharReferencia("volta", REGISTO, CHAVE)}x`]) {
+      const r = await pedir(app, "/api/voltar/codigo", { referencia, codigo: "123456" });
+      assert.deepEqual([r.status, r.headers.get("set-cookie")], [403, null]);
+    }
+  });
+
+  it("o que o pedido tem de errado diz-se, e um formulário de outra página não entra", async () => {
+    const { app, visto } = montar();
+    const r = await pedir(app, "/api/voltar", { nif: "mau" });
+    assert.deepEqual([r.status, await r.json()], [400, { erro: "campo" }]);
+    assert.equal((await pedir(app, "/api/voltar", { nif: "x" }, "text/plain")).status, 415);
+    assert.equal((await pedir(app, "/api/voltar/codigo", {}, "text/plain")).status, 415);
+    assert.deepEqual(visto, ["voltar:mau"]);
+  });
+
+  it("sem sessão, a página diz por onde se volta", async () => {
+    const { app } = montar();
+    assert.match(await (await app.request("/entrar/documentos")).text(), /href="\/entrar\/voltar"/);
+    assert.equal((await app.request("/entrar/voltar")).status, 200);
+  });
+});
+
+describe("KAM-538: a página da equipa continua desligada", () => {
+  it("sem ela montada, nenhuma das suas rotas existe", async () => {
+    const fonte = readFileSync(new URL("../src/equipa/rotas.ts", import.meta.url), "utf8");
+    const rotas = [...fonte.matchAll(/app\.(get|post|put|patch|delete)\("(\/[^"]+)"/g)].map((m) => [m[1]!.toUpperCase(), m[2]!.replaceAll(/:[a-z]+/g, REGISTO)] as const);
+    assert.ok(rotas.length >= 9, "a leitura das rotas deixou de as achar");
+    const app = createApp();
+    for (const [method, caminho] of rotas) assert.equal((await app.request(caminho, { method })).status, 404, caminho);
+    // E o processo público não a monta: ligá-la é decisão do fundador (KAM-538, parte B).
+    assert.match(readFileSync(new URL("../src/server.ts", import.meta.url), "utf8"), /equipa_desligada/);
   });
 });
 
 describe("KAM-531: a flag e a configuração", () => {
   it("desligada, as rotas não existem e a página de registo não promete os documentos", async () => {
     const app = createApp();
-    for (const caminho of ["/entrar/documentos", "/api/documentos", "/entrar/documento"]) assert.equal((await app.request(caminho)).status, 404);
+    for (const caminho of ["/entrar/documentos", "/api/documentos", "/entrar/documento", "/entrar/voltar"]) assert.equal((await app.request(caminho)).status, 404);
   });
 
   const certa = {
@@ -250,10 +346,27 @@ describe("KAM-531: a categoria pela lista fechada", () => {
   });
 });
 
+/** Corre o guião da página com um DOM mínimo: só os `id` que o HTML tem, com o `hidden` que lá está. */
+async function desenhar(html: string, estado: EstadoDoRegisto | null): Promise<Record<string, { hidden: boolean; textContent: string }>> {
+  const no = (hidden = false): Record<string, unknown> => ({
+    hidden, textContent: "", dataset: {}, style: {}, append: () => undefined, appendChild: () => undefined, replaceChildren: () => undefined,
+    addEventListener: () => undefined, setAttribute: () => undefined, querySelector: () => no(), querySelectorAll: () => [],
+  });
+  const nos: Record<string, ReturnType<typeof no>> = {};
+  for (const [, atributos, id] of html.matchAll(/<([a-z]+ [^>]*?id="([a-z-]+)"[^>]*)>/g)) nos[id!] = no(/ hidden/.test(atributos!));
+  const guiao = /<script nonce="ab12">([\s\S]*)<\/script>/.exec(html)![1]!;
+  const documento = { getElementById: (id: string) => nos[id] ?? null, createElement: () => no(), addEventListener: () => undefined, createTextNode: () => no() };
+  new Function("document", "fetch", "setTimeout", "clearTimeout", "window", guiao)(
+    documento, async () => (estado === null ? Response.json({}, { status: 403 }) : Response.json(estado)), () => 0, () => undefined, { addEventListener: () => undefined },
+  );
+  await new Promise((r) => setTimeout(r, 5));
+  return nos as never;
+}
+
 describe("KAM-531: o que o dono vê", () => {
   const base: LeituraDoRegisto = {
     tenantId: REGISTO, fase: "kyc_pendente", documentos: {}, ficheiros: 0, pedidos: [], comPessoa: false, emFalta: ["kyc", "screening", "aceite"],
-    emRecurso: false, recorrivel: null, recusaAutomatica: true, apagado: false, motivo: null,
+    emRecurso: false, recorrivel: null, recusaAutomatica: true, apagado: false, motivo: null, recursoDecidido: null,
   };
   const lidos = { nif: "lido", alvara: "lido", bi: "lido", banco: "lido" } as const;
   const etapa = (r: Partial<LeituraDoRegisto>): string => estadoDoRegisto({ ...base, ...r }).etapa;
@@ -266,7 +379,21 @@ describe("KAM-531: o que o dono vê", () => {
     assert.equal(etapa({ documentos: lidos, emFalta: ["aceite"] }), "contratos");
     assert.equal(etapa({ fase: "rejeitado" }), "recusado");
     assert.equal(etapa({ fase: "rejeitado", emRecurso: true }), "recurso");
-    assert.equal(etapa({ fase: "aguarda_es" }), "aprovado");
+    for (const [fase, esperada] of [
+      ["aprovado", "aprovado"], ["provisionando", "aprovado"], ["lista_espera", "vaga"], ["aguarda_es", "ligar"],
+      ["aguarda_catalogo", "preparar"], ["aguarda_teste", "preparar"], ["activo", "aberta"], ["cancelado", "cancelado"], ["abandonado", "parado"],
+    ] as const) {
+      assert.equal(etapa({ fase }), esperada, fase);
+      assert.equal(estadoDoRegisto({ ...base, fase }).podeRecorrer, false, fase);
+      // Um recurso por decidir não esconde que o registo já acabou, nem que a loja já existe.
+      assert.equal(etapa({ fase, emRecurso: true }), esperada, fase);
+    }
+    const recurso = (r: Partial<LeituraDoRegisto>): string | null => estadoDoRegisto({ ...base, ...r }).recurso;
+    assert.equal(recurso({ fase: "rejeitado", recursoDecidido: "mantido" }), "mantido");
+    assert.equal(recurso({ fase: "aprovado", recursoDecidido: "aceite" }), "aceite");
+    assert.equal(recurso({ documentos: lidos, emFalta: ["aceite"], recursoDecidido: "aceite" }), "aceite");
+    for (const fase of ["aguarda_es", "activo", "cancelado"]) assert.equal(recurso({ fase, recursoDecidido: "aceite" }), null, fase);
+    assert.equal(recurso({ fase: "cancelado", recursoDecidido: "mantido" }), null);
     const pedido = estadoDoRegisto({ ...base, documentos: lidos, pedidos: ["bi", "nif"], comPessoa: true });
     assert.deepEqual([pedido.etapa, pedido.documentos.bi, pedido.documentos.nif], ["documentos", "pedido", "pedido"]);
     // O que uma pessoa aprovou não se volta a pedir, mesmo que a máquina não o tenha lido.
@@ -278,8 +405,36 @@ describe("KAM-531: o que o dono vê", () => {
     assert.equal(estadoDoRegisto({ ...base, fase: "rejeitado", apagado: true }).podeRecorrer, false);
   });
 
+  it("em cada etapa a página diz, à letra, o que aconteceu e o que fazer a seguir (KAM-538)", async () => {
+    const casos: readonly [Partial<EstadoDoRegisto>, string, readonly string[]][] = [
+      [{ etapa: "aprovado" }, "O seu pedido foi aprovado. Estamos a criar a sua loja, e não tem de fazer nada. Avisamos por SMS quando puder ligar o número do WhatsApp.", []],
+      [{ etapa: "ligar" }, "A sua loja está criada. Falta ligar o número do WhatsApp.", ["ligar"]],
+      [{ etapa: "vaga" }, "A sua loja está criada, e espera vez para ligar o número do WhatsApp: só podemos ligar algumas por semana. Volte a esta página para ver se já chegou a sua vez.", []],
+      [{ etapa: "preparar" }, "O número da sua loja está ligado. Falta ter produtos à venda e fazer uma mensagem de teste.", ["painel"]],
+      [{ etapa: "aberta" }, "A sua loja está aberta.", ["painel"]],
+      [{ etapa: "recusado", motivo: "documento_expirado", podeRecorrer: true }, "O seu pedido não foi aprovado.", ["motivo", "recurso", "contacto"]],
+      [{ etapa: "recusado", motivo: "documento_expirado", recurso: "mantido" }, "O seu pedido não foi aprovado.", ["motivo", "recurso-decidido"]],
+      [{ etapa: "contratos", recurso: "aceite" }, "", ["recurso-decidido"]],
+      [{ etapa: "cancelado" }, "O seu pedido foi cancelado, e a loja não abriu. Para saber porquê ou recomeçar, fale com o seu contacto da KAMBÁ.", []],
+      [{ etapa: "parado" }, "Este pedido parou, e já não segue. Para recomeçar, fale com o seu contacto da KAMBÁ.", []],
+    ];
+    for (const montado of [true, false]) {
+      for (const [e, texto, avista] of casos) {
+        const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: montado, painel: montado }), { ...ESTADO, documentos: { nif: "recebido", alvara: "recebido", bi: "recebido", banco: "recebido" }, ...e });
+        if (texto !== "") assert.equal(nos["etapa"]!.textContent, texto);
+        const esperados = avista.map((x) => (!montado && (x === "ligar" || x === "painel") ? "falar" : x)).filter((x) => x !== "contacto");
+        const a = ["ligar", "painel", "falar", "voltar", "motivo", "recurso", "recurso-decidido"].filter((id) => nos[id]?.hidden === false);
+        assert.deepEqual(a.sort(), [...esperados].sort(), `${e.etapa} ${montado}`);
+      }
+    }
+    const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true }), null);
+    assert.equal(nos["voltar"]!.hidden, false, "sem sessão, diz por onde se volta");
+  });
+
   it("os guiões das páginas são JavaScript válido, e nada neles vem de um pedido", () => {
-    for (const html of [paginaDosDocumentos("ab12"), paginaDoDocumento("ab12")]) {
+    const sem = paginaDosDocumentos("ab12", { ligar: false, painel: false });
+    assert.ok(!sem.includes('href="/ligar"') && !sem.includes('href="/painel/entrar"'), "o que não está montado não se oferece");
+    for (const html of [sem, paginaDosDocumentos("ab12", { ligar: true, painel: true }), paginaDoDocumento("ab12"), paginaDeVolta("ab12", "d.1", 4)]) {
       const guiao = /<script nonce="ab12">([\s\S]*)<\/script>/.exec(html)?.[1];
       assert.ok(guiao !== undefined && guiao.length > 200);
       assert.doesNotThrow(() => new Function(guiao));

@@ -123,17 +123,8 @@ function escapar(texto: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/**
- * O guião do cliente. **Literal, sem interpolação de nada que venha de fora.**
- *
- * O domínio da prova entra por `JSON.stringify` de uma constante do pacote — não
- * de um valor de pedido —, e é a única coisa que não é texto fixo. Ver a nota do
- * módulo.
- */
-function guiao(): string {
-  return `
-const f = document.getElementById("registo");
-const estado = document.getElementById("estado");
+/** A prova de trabalho, no navegador. Literal: serve a página de registo e a de quem volta (KAM-538). */
+export const GUIAO_DA_PROVA = `
 const DOMINIO = ${JSON.stringify(DOMINIO_DA_PROVA)};
 
 function bits(octetos) {
@@ -156,6 +147,20 @@ async function resolver(desafio, dificuldade) {
   }
   throw new Error("sem solucao");
 }
+`.trim();
+
+/**
+ * O guião do cliente. **Literal, sem interpolação de nada que venha de fora.**
+ *
+ * O domínio da prova entra por `JSON.stringify` de uma constante do pacote — não
+ * de um valor de pedido —, e é a única coisa que não é texto fixo. Ver a nota do
+ * módulo.
+ */
+function guiao(): string {
+  return `
+const f = document.getElementById("registo");
+const estado = document.getElementById("estado");
+${GUIAO_DA_PROVA}
 
 // Um device_hash grosseiro, dos Dados do bloco.
 //
@@ -324,7 +329,7 @@ com autoridades esta a confirmar por parecer juridico.
 </div>
 
 <button type="submit">Continuar</button>
-</form>
+</form>${dados.documentos === true ? '\n<p>Ja se registou? <a href="/entrar/voltar">Veja o estado do seu pedido</a>.</p>' : ""}
 
 <section id="passo-otp" hidden>
 <h2>Confirmar o telefone</h2>
@@ -355,13 +360,13 @@ ${guiao()}
  * três coisas aconteceu. Um texto que distinguisse «expirado» de «inválido»
  * dizia a quem forja que a chave esteve certa algum dia.
  */
-export function paginaDeRecusa(): string {
+export function paginaDeRecusa(comVolta = false): string {
   return `<!doctype html>
 <html lang="pt">
 <head><meta charset="utf-8"><title>KAMBA</title></head>
 <body>
 <h1>Esta ligacao nao esta valida</h1>
-<p>Pergunte ao seu contacto da KAMBA por uma ligacao nova.</p>
+<p>Pergunte ao seu contacto da KAMBA por uma ligacao nova.</p>${comVolta ? '\n<p>Ja se registou? <a href="/entrar/voltar">Veja o estado do seu pedido</a>.</p>' : ""}
 </body>
 </html>
 `;

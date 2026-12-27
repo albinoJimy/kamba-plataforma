@@ -10,12 +10,11 @@ import type { TipoDeDocumento } from "@kamba/core-ts/kyc";
 import { TIPOS_DE_DOCUMENTO } from "@kamba/core-ts/kyc";
 import { MOTIVOS_PUBLICOS } from "@kamba/core-ts/revisao";
 
-import type { EstadoDoRegisto, EtapaDoRegisto } from "../lote/documentos/estado.ts";
+import { ETAPAS_DO_REGISTO, type EstadoDoRegisto } from "../lote/documentos/estado.ts";
 import { CABECALHO_DO_DOCUMENTO, CABECALHO_DO_REGISTO, PREFIXO_DOS_DOCUMENTOS } from "../lote/documentos/rotas.ts";
 import type { RecusaDoFicheiro } from "../lote/documentos/servico.ts";
 import { CABECALHO_DO_LOTE } from "../lote/interno.ts";
 
-const ETAPAS: readonly EtapaDoRegisto[] = ["documentos", "avaliacao", "pessoa", "contratos", "recusado", "recurso", "aprovado"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ESTADOS = ["em_falta", "repetir", "pedido", "recebido"];
 const RECUSAS: readonly RecusaDoFicheiro[] = [
@@ -46,8 +45,9 @@ export interface OpcoesDoClienteDosDocumentos {
 function estadoDe(v: unknown): EstadoDoRegisto {
   const e = v as EstadoDoRegisto | null;
   const bom =
-    typeof e === "object" && e !== null && ETAPAS.includes(e.etapa) && typeof e.podeRecorrer === "boolean" &&
+    typeof e === "object" && e !== null && ETAPAS_DO_REGISTO.includes(e.etapa) && typeof e.podeRecorrer === "boolean" &&
     (e.motivo === null || MOTIVOS_PUBLICOS.includes(e.motivo)) &&
+    (e.recurso === null || e.recurso === "aceite" || e.recurso === "mantido") &&
     TIPOS_DE_DOCUMENTO.every((t) => ESTADOS.includes(e.documentos?.[t]));
   if (!bom) throw new DocumentosIndisponiveisError("estado fora do contrato");
   return {
@@ -55,6 +55,7 @@ function estadoDe(v: unknown): EstadoDoRegisto {
     documentos: Object.fromEntries(TIPOS_DE_DOCUMENTO.map((t) => [t, e.documentos[t]])) as EstadoDoRegisto["documentos"],
     motivo: e.motivo,
     podeRecorrer: e.podeRecorrer,
+    recurso: e.recurso,
   };
 }
 
@@ -98,7 +99,16 @@ export class ClienteDosDocumentos {
 
   /** O registo recusado de que quem tem este NIF ainda pode recorrer. Vai o HMAC, e não o NIF. */
   async recusado(nifHmacs: readonly string[]): Promise<string | null> {
-    const r = await this.#pedir("recusado", { "content-type": "application/json" }, JSON.stringify({ nif: nifHmacs }), 10_000);
+    return this.#registoDoNif("recusado", nifHmacs);
+  }
+
+  /** O registo a que este NIF pertence, vivo ou não. */
+  async ultimo(nifHmacs: readonly string[]): Promise<string | null> {
+    return this.#registoDoNif("ultimo", nifHmacs);
+  }
+
+  async #registoDoNif(operacao: "recusado" | "ultimo", nifHmacs: readonly string[]): Promise<string | null> {
+    const r = await this.#pedir(operacao, { "content-type": "application/json" }, JSON.stringify({ nif: nifHmacs }), 10_000);
     const registo = ((await this.#json(r)) as { registo?: unknown } | null)?.registo;
     if (registo === null) return null;
     if (typeof registo !== "string" || !UUID.test(registo)) throw new DocumentosIndisponiveisError("resposta fora do contrato");

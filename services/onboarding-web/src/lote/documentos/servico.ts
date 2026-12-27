@@ -101,6 +101,17 @@ export const SQL_RECUSADO_COM_O_NIF = `
    ORDER BY (c.fase = 'rejeitado'), c.fase_at DESC LIMIT 1
 `;
 
+/**
+ * O registo que o dono deste NIF quer ver (KAM-538): o vivo, ou o último que acabou. Um que nunca confirmou o
+ * telefone e se abandonou não conta: quem o abriu pode ter posto o NIF de outro.
+ */
+export const SQL_ULTIMO_COM_O_NIF = `
+  SELECT c.id::text AS id FROM platform.onboarding_case c
+   WHERE c.nif_hmac = ANY($1::bytea[])
+     AND (c.fase <> 'abandonado' OR EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id))
+   ORDER BY (c.fase IN ('rejeitado', 'cancelado', 'abandonado')), c.fase_at DESC LIMIT 1
+`;
+
 /** Só de um registo recusado sem que ninguém o visse. */
 export const SQL_REABRIR = `
   UPDATE platform.onboarding_case c SET fase = 'kyc_pendente'
@@ -247,6 +258,12 @@ export class DocumentosDoRegisto {
     const formato = detectarFormato(bytes);
     if (formato === null) throw new Error("documento guardado sem formato");
     return { tipo: l.doc_tipo, paginas: (await this.#o.rasterizador.rasterizar(bytes, formato)).paginas };
+  }
+
+  /** O registo a que este NIF pertence, vivo ou não, ou `null`. */
+  async ultimo(nifHmacs: readonly string[]): Promise<string | null> {
+    const l = (await this.#o.lote.query<{ id: string }>(SQL_ULTIMO_COM_O_NIF, [nifHmacs.map((h) => Buffer.from(h, "hex"))])).rows[0];
+    return l?.id ?? null;
   }
 
   /** O registo recusado de que o dono deste NIF ainda pode recorrer, ou `null`. */

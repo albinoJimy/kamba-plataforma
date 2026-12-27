@@ -5,7 +5,10 @@
  * GET  /entrar/documentos            a página do dono: o que falta, o que entrou, a resposta
  * GET  /api/documentos               o estado, em códigos
  * POST /api/documentos/:tipo         um ficheiro, no corpo
- * POST /api/recurso-do-registo       o recurso, uma vez
+ * POST /api/recurso-do-registo /entrar/voltar /api/voltar /api/voltar/codigo       o recurso, uma vez
+ * GET  /entrar/voltar                quem já se registou pede para ver o estado (KAM-538)
+ * POST /api/voltar                   manda um código ao telefone do registo desse NIF, se houver
+ * POST /api/voltar/codigo            confere-o, e só então dá a sessão
  * GET  /entrar/documento             a página onde uma pessoa da KAMBÁ abre um documento, com a chave da consola
  * POST /api/documento-aberto         gasta a chave e devolve as páginas em píxeis
  * POST /interno/aviso-do-registo     o SMS que o lote pede; não está na borda pública
@@ -22,9 +25,13 @@ import { Hono, type Context } from "hono";
 
 import {
   ReferenciaInvalidaError,
+  RegistoRecusado,
+  cabecalhoDoCookie,
   cookieDoCabecalho,
+  cunharReferencia,
   lerReferencia,
   type Contadores,
+  type Otp,
   type Registo,
 } from "@kamba/core-ts/inscricao";
 import type { Logger } from "@kamba/core-ts/logger";
@@ -36,8 +43,9 @@ import { CHAVE_DO_DOCUMENTO, OCTETOS_DO_FICHEIRO } from "../lote/documentos/rota
 import { eTipoDeDocumento } from "../lote/documentos/servico.ts";
 import { CABECALHO_DO_LOTE } from "../lote/interno.ts";
 import { cabecalhos } from "../pagina.ts";
+import { enderecoDaLigacao } from "../rotas.ts";
 import { DocumentosIndisponiveisError, type ClienteDosDocumentos } from "./cliente.ts";
-import { paginaDoDocumento, paginaDosDocumentos, paginaSemSessao } from "./pagina.ts";
+import { paginaDeVolta, paginaDoDocumento, paginaDosDocumentos, paginaSemSessao } from "./pagina.ts";
 
 /** Quantos ficheiros um registo pode tentar mandar numa hora, os recusados incluídos. *Proposta*. */
 export const ENVIOS_POR_HORA = 60;
@@ -61,10 +69,22 @@ export interface OpcoesDosDocumentosDoDono {
     readonly pepperDoDestino: Uint8Array;
     /** A credencial do lote, lida a cada pedido: roda. */
     readonly credencial: () => Promise<string>;
+    /** Escreve na linha do aviso que o SMS saiu. */
+    readonly enviado: (id: string, onboardingId: string) => Promise<void>;
   };
   readonly relogio?: () => Date;
   readonly prazoDoFicheiroMs?: number;
   readonly log?: Logger | undefined;
+}
+
+/** O que a app acrescenta: por onde o dono volta, e se há para onde o mandar a seguir. */
+export interface ContextoDosDocumentos {
+  readonly registo: Pick<Registo, "voltar" | "concluirOtp" | "desafioPara">;
+  readonly otp: Pick<Otp, "verificar">;
+  readonly proxiesDeConfianca?: number | undefined;
+  /** O passo guiado do número está montado (KAM-093). */
+  readonly ligar: boolean;
+  readonly painel: boolean;
 }
 
 function iguais(apresentada: string | undefined, nossa: string): boolean {
@@ -73,7 +93,7 @@ function iguais(apresentada: string | undefined, nossa: string): boolean {
 }
 
 /** Monta as rotas. **Escritas à mão, sem função nova entre elas**: ver a nota do `exigirLista` no `../guia.ts`. */
-export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono): Hono {
+export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: ContextoDosDocumentos): Hono {
   const app = new Hono();
   const relogio = o.relogio ?? ((): Date => new Date());
   const prazo = o.prazoDoFicheiroMs ?? PRAZO_DO_FICHEIRO_MS;
@@ -100,7 +120,7 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono): Hono {
   app.get("/entrar/documentos", (c) => {
     const nonce = randomBytes(12).toString("hex");
     if (registoDa(c) === null) return c.html(paginaSemSessao(), 403, cabecalhos(nonce));
-    return c.html(paginaDosDocumentos(nonce), 200, cabecalhos(nonce));
+    return c.html(paginaDosDocumentos(nonce, x), 200, cabecalhos(nonce));
   });
 
   app.get("/api/documentos", async (c) => {
@@ -159,6 +179,53 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono): Hono {
     return c.json({ aberto: await o.cliente.recorrer(id) }, 200);
   });
 
+  app.get("/entrar/voltar", async (c) => {
+    const nonce = randomBytes(12).toString("hex");
+    const { desafio, dificuldade } = await x.registo.desafioPara(enderecoDaLigacao(c, x.proxiesDeConfianca));
+    return c.html(paginaDeVolta(nonce, desafio, dificuldade), 200, cabecalhos(nonce));
+  });
+
+  app.post("/api/voltar", bodyLimit({ maxSize: 2_048 }), async (c) => {
+    if (c.req.header("content-type") !== "application/json") return c.json({ erro: "pedido" }, 415);
+    const corpo = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    try {
+      const { referencia, envio } = await x.registo.voltar({
+        nif: corpo["nif"],
+        desafio: corpo["desafio"],
+        solucao: corpo["solucao"],
+        honeypot: corpo["honeypot"],
+        ip: enderecoDaLigacao(c, x.proxiesDeConfianca),
+      });
+      // Só para o registo do processo: ao dono não se diz, porque diria se o NIF tem registo.
+      envio.catch((erro: unknown) =>
+        o.log?.warn({ outcome: "volta_sem_codigo", error_code: erro instanceof RegistoRecusado ? erro.codigo : erro instanceof Error ? erro.name : "desconhecido" }));
+      return c.json({ referencia }, 200);
+    } catch (erro) {
+      if (!(erro instanceof RegistoRecusado)) throw erro;
+      o.log?.info({ outcome: "volta_recusada", error_code: erro.codigo });
+      return c.json({ erro: erro.codigo }, erro.estadoHttp);
+    }
+  });
+
+  app.post("/api/voltar/codigo", bodyLimit({ maxSize: 1_024 }), async (c) => {
+    if (c.req.header("content-type") !== "application/json") return c.json({ erro: "pedido" }, 415);
+    const corpo = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    let id: string;
+    try {
+      id = lerReferencia("volta", corpo["referencia"], o.anelDaAssinatura, relogio);
+    } catch (erro) {
+      if (erro instanceof ReferenciaInvalidaError) return c.json({ erro: "token" }, 403);
+      throw erro;
+    }
+    // **Uma só resposta para tudo o que não acerta**: «sem desafio» dizia que o NIF não tem registo.
+    if ((await x.otp.verificar(id, corpo["codigo"])) !== "acertou") return c.json({ certo: false }, 200);
+    await x.registo.concluirOtp(id);
+    const chave = o.anelDaAssinatura[0];
+    if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);
+    c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, relogio)));
+    return c.json({ certo: true }, 200);
+  });
+
   // Sem sessão: a página não mostra nada sem a chave, que vai no fragmento e por isso não chega cá.
   app.get("/entrar/documento", (c) => {
     const nonce = randomBytes(12).toString("hex");
@@ -204,6 +271,9 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono): Hono {
       if (erro instanceof AvisoSemDestinoError) return c.json({ erro: "sem_destino" }, 409);
       throw erro;
     }
+    // O SMS saiu. Se isto falhar, escreve-o o lote com a resposta.
+    await o.aviso.enviado(id, onboardingId).catch((erro: unknown) =>
+      o.log?.warn({ outcome: "aviso_por_escrever", error_code: erro instanceof Error ? erro.name : "desconhecido" }));
     o.log?.info({ outcome: "aviso_do_registo_enviado" });
     return c.json({ enviado: true }, 200);
   });

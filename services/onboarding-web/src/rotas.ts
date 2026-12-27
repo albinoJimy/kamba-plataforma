@@ -120,6 +120,15 @@ export function enderecoDoPedido(
   return saltos[indice] ?? null;
 }
 
+/** O mesmo, de um pedido do Hono. */
+export function enderecoDaLigacao(
+  c: { req: { header: (nome: string) => string | undefined }; env?: unknown },
+  proxiesDeConfianca = 0,
+): string | null {
+  const ligacao = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
+  return enderecoDoPedido(c.req.header("x-forwarded-for"), ligacao, proxiesDeConfianca);
+}
+
 /** Levantado nunca: o tipo do corpo JSON que se aceita. */
 type Corpo = Record<string, unknown>;
 
@@ -139,15 +148,7 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
   const relogio = opcoes.relogio ?? ((): Date => new Date());
   const log = opcoes.log;
 
-  const ipDe = (c: {
-    req: { header: (nome: string) => string | undefined };
-    env?: unknown;
-  }): string | null => {
-    const ligacao = (
-      c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined
-    )?.incoming?.socket?.remoteAddress;
-    return enderecoDoPedido(c.req.header("x-forwarded-for"), ligacao, proxies);
-  };
+  const ipDe = (c: Parameters<typeof enderecoDaLigacao>[0]): string | null => enderecoDaLigacao(c, proxies);
 
   app.get("/entrar", async (c) => {
     const n = nonce();
@@ -159,7 +160,7 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
       // *token* **não** entra em nenhum deles, e a `recusa` é um valor de lista
       // fechada. Ver `../../../packages/core-ts/src/logger/politica.ts`.
       log?.info({ outcome: "entrar_recusado", error_code: erro.recusa });
-      return c.html(paginaDeRecusa(), 403, cabecalhos(n));
+      return c.html(paginaDeRecusa(opcoes.documentos === true), 403, cabecalhos(n));
     }
     // **Pelo `registo` e não pelo `antiabuso` directamente**, e a diferença era
     // o defeito mais grave deste ficheiro: o `emitir` quer um `redeHmac`, e esta
