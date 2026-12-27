@@ -14488,6 +14488,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_botao_do_painel",
     # KAM-415: idem, para as mutacoes `descricao:` do AGR.
     "test_pesquisa_por_descricao",
+    # KAM-432: idem, para as mutacoes `aprovacao:` do AGR.
+    "test_aprovacao_da_loja",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
@@ -14516,6 +14518,7 @@ FORA_DO_AGR_UNIT = (
     "test_fotos_nao_coalescem",
     "test_golden",
     "test_golden_dono",
+    "test_handoff_cofre_do_atendimento",
     "test_healthz",
     "test_idx",
     "test_idx_embeddings",

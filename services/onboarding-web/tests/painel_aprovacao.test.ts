@@ -6,10 +6,10 @@
  */
 
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import vm from "node:vm";
 
-import { CAUSA_ACEITE_SEM_STOCK, CAUSA_POR_MOTIVO, DESFECHOS_DA_APROVACAO, MOTIVOS_DA_RECUSA } from "../../com/src/aprovacao/contrato.ts";
 import {
   GUIAO_DA_APROVACAO,
   RAZOES_DA_RECUSA,
@@ -186,10 +186,15 @@ test("o adaptador HTTP fala com as duas rotas do COM, e lê o prazo da encomenda
   assert.equal(e.tipo === "ok" && e.valor.aprovacaoAte, ATE);
 });
 
-test("cada razão, desfecho e causa do COM tem um texto", () => {
-  assert.deepEqual(Object.keys(RAZOES_DA_RECUSA), [...MOTIVOS_DA_RECUSA]);
-  assert.deepEqual(Object.keys(TEXTOS_DO_DESFECHO).sort(), [...DESFECHOS_DA_APROVACAO].sort());
-  for (const causa of [...Object.values(CAUSA_POR_MOTIVO), CAUSA_ACEITE_SEM_STOCK]) assert.ok(causa in TEXTOS_DAS_CAUSAS, causa);
+// Lê-se o ficheiro em vez de o importar: importado, a cobertura media-o também como se fosse deste serviço.
+test("cada razão, desfecho e causa do COM tem um texto", async () => {
+  const fonte = await readFile(new URL("../../com/src/aprovacao/contrato.ts", import.meta.url), "utf8");
+  const entre = (de: RegExp) => de.exec(fonte)![1]!.match(/"([a-z_]+)"/g)!.map((m) => m.slice(1, -1));
+  assert.deepEqual(Object.keys(RAZOES_DA_RECUSA), entre(/MOTIVOS_DA_RECUSA = \[([^\]]*)\]/));
+  assert.deepEqual(Object.keys(TEXTOS_DO_DESFECHO).sort(), entre(/DESFECHOS_DA_APROVACAO = \[([^\]]*)\]/).sort());
+  const causas = [...entre(/CAUSA_POR_MOTIVO[^=]*= \{([^}]*)\}/), ...entre(/CAUSA_ACEITE_SEM_STOCK = ([^;]*);/)];
+  assert.equal(causas.length, Object.keys(RAZOES_DA_RECUSA).length + 1);
+  for (const causa of causas) assert.ok(causa in TEXTOS_DAS_CAUSAS, causa);
 });
 
 test("o guião só manda a resposta depois da confirmação, e a razão só ao recusar", async () => {
