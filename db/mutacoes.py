@@ -470,6 +470,8 @@ NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
 AVISOS_AO_DONO_DO_AGR = "services/agr/src/kamba_agr/eventos/ao_dono.py"
 TOOLS_DO_CATALOGO = "services/agr/src/kamba_agr/tls/catalogo_tools.py"
+#: KAM-531: os documentos de uma loja nova. O numero da revisao tambem e provisorio.
+REV_DOCUMENTOS_DA_LOJA = _revisao_por_glob("*_documentos_da_loja.py")
 #: KAM-500: o que ninguem leu. O numero da revisao tambem e provisorio.
 REV_POR_LER = _revisao_por_glob("*_por_ler_nao_e_recusado.py")
 PUBLICAR_OS_PEDIDOS = "services/com/src/releitura/publicar.ts"
@@ -11831,6 +11833,39 @@ export const MOVER_MORADAS =""",
      "r === REGRA_CLASSIFICADOR_INDISPONIVEL ? REGRA_CLASSIFICADOR_DESISTIU : r",
      "r",
      "tests_lote"),
+    # ------------------------------------------------------------- KAM-531
+    ("documentos: aprova-se sem os quatro documentos", REV_DOCUMENTOS_DA_LOJA,
+     "AND k.extraido_enc IS NOT NULL) < 4 THEN",
+     "AND k.extraido_enc IS NOT NULL) < 0 THEN",
+     "tests_pagamentos"),
+    ("documentos: um caso de risco alto aprova-se com uma pessoa", REV_DOCUMENTOS_DA_LOJA,
+     "IF p_decisao = 'aprovar' AND v_caso.prioridade <= 2 THEN",
+     "IF false THEN",
+     "tests_pagamentos"),
+    ("documentos: a mesma pessoa aprova as duas vezes", REV_DOCUMENTOS_DA_LOJA,
+     "AND l.revisor_id <> v_pessoa AND l.em > coalesce",
+     "AND l.em > coalesce",
+     "tests_pagamentos"),
+    ("documentos: um documento novo nao recomeca a contagem", REV_DOCUMENTOS_DA_LOJA,
+     "SELECT max(k.criado_at) FROM platform.kyc_check k",
+     "SELECT min(k.criado_at) FROM platform.kyc_check k",
+     "tests_pagamentos"),
+    ("documentos: quem recusou decide o recurso", REV_DOCUMENTOS_DA_LOJA,
+     "l.instancia = 'primeira' AND l.revisor_id = v_pessoa) THEN",
+     "l.instancia = 'primeira' AND false) THEN",
+     "tests_pagamentos"),
+    ("documentos: abre-se um documento de um caso ja decidido", REV_DOCUMENTOS_DA_LOJA,
+     "AND r.estado IN ('aberto', 'em_analise', 'recurso_aberto'));\n          IF NOT FOUND",
+     "AND true);\n          IF NOT FOUND",
+     "tests_pagamentos"),
+    ("documentos: a chave abre-se sem ficar escrito quem viu", REV_DOCUMENTOS_DA_LOJA,
+     "v_documento.id::text || ':' || 'documento', NULL",
+     "'nada', NULL",
+     "tests_pagamentos"),
+    ("documentos: um recurso ganho nao repoe o registo", "packages/core-ts/src/revisao/servico.ts",
+     'marcarFase(caso.onboardingId, kycAprovado ? "em_revisao" : "kyc_pendente")',
+     'marcarFase(caso.onboardingId, "rejeitado")',
+     "tests_integracao"),
     # ------------------------------------------------------------- KAM-503
     ("nome por rever: um nome que ninguem leu abre caso", REV_REVER_NOMES,
      "AND platform.oferta_publicavel(o.tenant_id, o.sku, o.nome) = 'por_rever') p",

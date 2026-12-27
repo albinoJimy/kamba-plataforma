@@ -1032,8 +1032,9 @@ export class ServicoDeRevisao {
     }
     // **Um recurso ganho repõe o registo** quando a aprovação ainda não pode sair (KAM-531): os contratos vêm
     // depois do KYC, e quem aprova quando chegarem é o varrimento, que não olha para `rejeitado`. Sem o KYC
-    // aprovado, volta à entrega dos documentos.
-    if (instancia === "recurso" && fase === "rejeitado" && !aprovado && !pendente && !rejeitadoPorOutro) {
+    // aprovado, volta à entrega dos documentos. Um registo que já foi loja fica como está: não se aprova duas vezes.
+    const jaFoiLoja = emFalta?.includes("ja_aprovado") === true;
+    if (!jaFoiLoja && instancia === "recurso" && fase === "rejeitado" && !aprovado && !pendente && !rejeitadoPorOutro) {
       await this.#d.onboardings.marcarFase(caso.onboardingId, kycAprovado ? "em_revisao" : "kyc_pendente");
     }
     if (instancia === "recurso") await this.#avisar(caso, "recurso_decidido", null);
