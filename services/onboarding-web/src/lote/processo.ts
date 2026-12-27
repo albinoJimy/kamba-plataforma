@@ -241,7 +241,7 @@ import { PAGAMENTOS } from "./pagamentos.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR } from "./modelos.ts";
-import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./retidos.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
 export const VARIAVEIS_DO_LOTE = {
@@ -1459,6 +1459,7 @@ export function criarApp(
         // KAM-541: o número de loja ligado há mais tempo e por confirmar.
         NUMERO_POR_CONFIRMAR.exposicao() +
         // KAM-543: a sincronização por pedir e a que ainda não acabou, e o que este processo fechou ou falhou.
+        NUMERO_POR_REGISTAR.exposicao() +
         SINCRONIZACAO_POR_PEDIR.exposicao() +
         SINCRONIZACAO_POR_ACABAR.exposicao() +
         METRICAS_DA_COEXISTENCIA.exposicao() +

@@ -297,6 +297,8 @@ export interface Graph {
   lerSubscricoes(wabaId: string, token: string): Promise<readonly string[]>;
   /** Anula a subscrição do WABA. A compensação do passo 4. */
   anularSubscricao(wabaId: string, token: string): Promise<void>;
+  /** Regista o número com o PIN, que fica a ser a verificação em dois passos dele (KAM-548). */
+  registar(phoneNumberId: string, pin: string, token: string): Promise<void>;
 }
 
 /**

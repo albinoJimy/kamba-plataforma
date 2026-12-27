@@ -563,6 +563,15 @@ metricas:
     ajuda: Idade da ligacao mais antiga com a sincronizacao por acabar, em segundos.
     etiquetas: []
 
+  # ------------------------------------- o numero novo por registar na Meta (KAM-548)
+  - nome: guia_numero_por_registar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do numero novo ligado ha mais tempo e por registar na Meta, em segundos.
+    etiquetas: []
+
   # ------------------------------------- a loja que passou o teste e nao se activou (KAM-547)
   - nome: onboarding_activacao_parada_age_seconds
     tipo: gauge

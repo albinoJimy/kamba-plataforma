@@ -62,10 +62,11 @@
  *
  * ## O que este módulo **não** faz, e é escopo e não esquecimento
  *
- * * **Não registra o número.** Em coexistência não se faz (CONFIRMADO, `E1` §3:
- *   «não se faz registo do número (já registado)»), e em `cloud_only` é o passo
- *   5′ do `01` §13.2 — verificação por SMS ou voz, com a entrega em Angola
- *   **NÃO VERIFICADA**. Este ticket guarda o PIN que esse passo vai usar.
+ * * **Não regista o número.** Em coexistência não se faz (CONFIRMADO, `E1` §3:
+ *   «não se faz registo do número (já registado)»), e em `cloud_only` fá-lo a
+ *   volta do `registo.ts` (KAM-548), **depois** de esta transacção confirmar o
+ *   `pin_ref`: pedido aqui dentro, um processo morto antes do `COMMIT` deixava o
+ *   número com um PIN que a base não conhecia.
  * * **Não sincroniza nada.** O `a_sincronizar` existe no domínio e nenhuma
  *   transição deste módulo o produz: a sincronização de contactos e histórico é
  *   KAM-017, e o `subscrito → a_sincronizar` é a porta por onde ele entra.
@@ -135,6 +136,7 @@ import {
   SQL_VOLTAR_AO_PONTO,
 } from "./consultas.ts";
 import { compararCampos } from "./graph.ts";
+import { SQL_PIN_DO_NUMERO } from "./registo.ts";
 import { METRICAS, type Metricas, type MotivoDeRecusa } from "./metricas.ts";
 
 /** O canal deste tenant que caiu, como o `SQL_CANAL_A_RELIGAR` o devolve. */
@@ -420,8 +422,8 @@ export class Onboarding {
    * os contactos que ele tem. Apagá-lo era o que a compensação fazia a um canal
    * da lista.
    *
-   * O *token* antigo — e o PIN da tentativa reaberta, em `cloud_only` —
-   * revogam-se depois de o canal mudar de referência, e a falha da revogação
+   * O *token* antigo revoga-se depois de o canal mudar de referência, e **o PIN
+   * não**: a Meta só regista outra vez com o mesmo (KAM-548). A falha da revogação
    * **não** desfaz a religação: um segredo por revogar é um órfão no cofre,
    * contado no log. **Dentro da transacção de quem chama**, que ainda não
    * confirmou: se o `COMMIT` falhar depois, o canal fica `desligado` a apontar
@@ -439,7 +441,9 @@ export class Onboarding {
       resumo,
     ]);
     let aberta = abertas.rows[0];
-    let pinAntigo: string | null = null;
+    // O número pode já estar registado na Meta com o PIN de uma ligação anterior, e com outro ela recusa-o (KAM-548).
+    const { rows: comPin } = await this.#d.sql.query<{ pin_ref: string }>(SQL_PIN_DO_NUMERO, [entrada.tenant_id, entrada.phone_number_id]);
+    const pinDoNumero = comPin[0]?.pin_ref ?? null;
     if (aberta === undefined) {
       const { rows } = await this.#d.sql.query<Tentativa>(SQL_TENTATIVA, [
         entrada.tenant_id,
@@ -454,7 +458,6 @@ export class Onboarding {
       }
       // Pela matriz, e não por cima dela: o `ativo` é terminal e o
       // `transitar` recusa-o com `TransicaoInvalidaError`.
-      pinAntigo = existente.pin_ref;
       if (existente.fase !== "falhado" && existente.fase !== "abandonado") {
         await this.transitar(existente.id, existente.tenant_id, existente.fase, "falhado", "canal desligado");
       }
@@ -464,7 +467,10 @@ export class Onboarding {
     let tentativa: Tentativa;
     try {
       const token = await this.#trocarEGuardar(aberta, entrada.code);
-      const pinRef = modo === "cloud_only" ? await this.#guardarPin(aberta) : null;
+      // Guarda-se também numa ligação em coexistência: é o que se sabe do PIN do número, e pode voltar a ser preciso.
+      // Não entra nos recursos: não foi esta volta que o criou, e desfazê-la não o pode apagar.
+      if (pinDoNumero !== null) await this.#d.sql.query(SQL_GUARDAR_PIN, [aberta.id, aberta.tenant_id, pinDoNumero]);
+      const pinRef = pinDoNumero ?? (modo === "cloud_only" ? await this.#guardarPin(aberta) : null);
       await this.#d.sql.query(SQL_LIGAR_CANAL, [aberta.id, aberta.tenant_id, canal.id]);
       await this.#subscrever(aberta, entrada.waba_id, token.claro);
       const religados = await this.#d.sql.query(SQL_RELIGAR_CANAL, [
@@ -488,7 +494,7 @@ export class Onboarding {
       await this.compensar(aberta.id, aberta.tenant_id, this.#motivoDe(erro));
       throw erro;
     }
-    await this.#revogarAntigos([canal.token_ref, pinAntigo], entrada.tenant_id, "onboarding_religado");
+    await this.#revogarAntigos([canal.token_ref], entrada.tenant_id, "onboarding_religado");
     this.#d.log?.info({ outcome: "onboarding_religado", tenant_id: entrada.tenant_id });
     return { tentativa, novo: true };
   }

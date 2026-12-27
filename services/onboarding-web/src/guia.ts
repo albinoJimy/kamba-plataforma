@@ -202,6 +202,8 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
         estado: g.estado,
         // Só o que o dono resolve sozinho (KAM-543). Um número de outra pessoa não se explica aqui: decide uma pessoa.
         motivo: g.estado === "falhado" && (g.motivo === "sincronizacao_vencida" || g.motivo === "ligacao_recusada") ? g.motivo : null,
+        // KAM-548: o único motivo do registo que o dono resolve.
+        pin_recusado: g.registoMotivo === "pin_recusado",
         preflight: g.preflight?.itens ?? null,
         rota: g.preflight?.rota ?? null,
       };

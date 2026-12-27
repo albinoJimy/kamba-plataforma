@@ -69,6 +69,7 @@ export class GuiaEmMemoria implements RepositorioDoGuia {
       wabaId: null,
       numeroConfirmado: false,
       sincronizado: false,
+      registoMotivo: null,
       actualizadoEm: this.#relogio(),
     };
     this.#linhas.set(onboardingId, nova);
