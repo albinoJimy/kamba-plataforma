@@ -38,11 +38,11 @@ class Falhou(Exception):
 
 
 class No:
-    """O no falso: a oferta presa, o COM que espera por ela, e o Assistente. `defeito` e o que se parte."""
+    """O no falso: a falha posta na base, o COM que ela para, e o Assistente. `defeito` e o que se parte."""
 
     def __init__(self, defeito: str = "", flag: str = "ligada") -> None:
         self.defeito, self.flag = defeito, flag
-        self.preso, self.solto = False, threading.Event()
+        self.preso, self.demora, self.solto = False, False, threading.Event()
         self.clientes: list = []
         self.todos: list = []
         self.emitidos: dict[str, bool] = {}
@@ -51,6 +51,7 @@ class No:
     def kubectl(self, *_args, entrada: str = "", **_):
         if "q:prender" in entrada and self.defeito != "nao prende":
             self.solto.clear()
+            self.demora = "medicao_440()" in entrada
             self.preso = True
             self.solto.wait(5)
         return mock.Mock(stdout=self.flag, returncode=0)
@@ -58,22 +59,12 @@ class No:
     def sql(self, texto: str):
         c = next((c for c in self.todos if f"'{c.contacto}'" in texto), self.actual)
         if "q:cortar" in texto:
-            self.actual.pendente = False
-            self.actual.ditas.append(("Já confirmei: o seu pedido não ficou registado.", ["confirm:c1"]))
-            if self.defeito == "outro botao":
-                self.actual.ditas[-1] = (self.actual.ditas[-1][0], ["confirm:c2"])
+            self.actual.pendente = 0
+            self.nao_ficou(self.actual)
             return []
         if "q:soltar" in texto:
             self.preso = self.defeito == "nao solta"
             self.solto.set()
-            if self.actual is not None and self.actual.pendente:
-                self.actual.pendente, self.actual.encomendas = False, 1
-                numero = "TROCADO1" if self.defeito == "outro numero" else self.actual.numero
-                dita = (f"Já confirmei: o seu pedido ficou registado. O número é {numero}.", [])
-                if self.defeito == "so o pagamento":
-                    self.actual.ditas.append((f"Pedido n.º {numero}: para pagar, transfira.", []))
-                elif self.defeito != "calado":
-                    self.actual.ditas += [dita] * (2 if self.defeito == "duas mensagens" else 1)
             return []
         if "q:cobrancas" in texto:
             return [[c.numero, "1", "0"]] if c.encomendas else []
@@ -84,9 +75,30 @@ class No:
     def um(self, texto: str) -> str:
         if "q:presa" in texto:
             return "1" if self.preso else "0"
+        if "q:restos" in texto:
+            return "3" if self.defeito == "deixa os trigger" else "0"
         if "q:a-espera" in texto:
-            return "1" if self.actual.pendente else "0"
+            # A meio da primeira vez que se pergunta; a segunda ja a encomenda se fechou.
+            self.actual.pendente -= 1
+            if self.actual.pendente == 0:
+                self.ficou(self.actual)
+            return "1" if self.actual.pendente > 0 else "0"
+        if "interval" in texto:
+            return "2026-12-27 21:00:00+00"
         return str(sum(c.encomendas for c in self.todos if f"'{c.contacto}'" in texto))
+
+    def ficou(self, c) -> None:
+        c.encomendas = 1
+        numero = "TROCADO1" if self.defeito == "outro numero" else c.numero
+        dita = (f"Já confirmei: o seu pedido ficou registado. O número é {numero}.", [])
+        if self.defeito == "so o pagamento":
+            c.ditas.append((f"Pedido n.º {numero}: para pagar, transfira.", []))
+        elif self.defeito != "calado":
+            c.ditas += [dita] * (2 if self.defeito == "duas mensagens" else 1)
+
+    def nao_ficou(self, c) -> None:
+        botao = "confirm:c2" if self.defeito == "outro botao" else "confirm:c1"
+        c.ditas.append(("Já confirmei: o seu pedido não ficou registado.", [botao]))
 
     def receber(self, c, mensagem) -> None:
         if mensagem["type"] == "text":
@@ -94,7 +106,12 @@ class No:
             return
         c.opcoes = []
         if self.preso:
-            c.pendente = self.defeito != "nao chega ao COM"
+            if self.demora:
+                c.pendente = 0 if self.defeito == "nao chega ao COM" else 2
+            elif self.defeito == "grava com a base presa":
+                c.encomendas = 1
+            elif self.defeito != "calado com a base presa":
+                self.nao_ficou(c)
             c.texto = A_CONFIRMAR if self.defeito != "passa a um colega" else "Vou passar a um colega."
         else:
             c.encomendas = 2 if self.defeito == "duplica" else 1
@@ -108,7 +125,7 @@ class No:
 
             def __init__(self):
                 self.contacto, self.escritas, self.numero = f"c{len(no.todos)}", [], f"K7Q2M9X{len(no.todos)}"
-                self.encomendas, self.pendente, self.ditas = 0, False, []
+                self.encomendas, self.pendente, self.ditas = 0, 0, []
                 self.texto, self.opcoes = "", []
                 no.clientes.append(self)
                 no.todos.append(self)
@@ -143,22 +160,24 @@ class No:
 
 
 class TestMedicao(unittest.TestCase):
-    def test_mede_as_duas_falhas_e_solta_a_oferta(self) -> None:
+    def test_mede_as_tres_falhas_e_tira_as(self) -> None:
         no = No()
         self.assertTrue(no.correr(), no.emitidos)
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
-        self.assertEqual(([c.encomendas for c in no.todos], no.clientes, no.preso), ([1, 1], [], False))
+        self.assertEqual(([c.encomendas for c in no.todos], no.clientes, no.preso), ([1, 1, 1], [], False))
 
     def test_o_numero_dito_so_pelas_instrucoes_para_pagar_tambem_serve(self) -> None:
         no = No("so o pagamento")
         self.assertTrue(no.correr(), no.emitidos)
 
-    def test_cada_defeito_reprova_no_seu_passo_e_a_oferta_solta_se(self) -> None:
+    def test_cada_defeito_reprova_no_seu_passo_e_a_falha_tira_se(self) -> None:
         for defeito, passo in (
-            ("passa a um colega", "depois da escrita: a duvida"), ("nao chega ao COM", "depois da escrita: a falha"),
+            ("passa a um colega", "a base presa: a duvida"), ("nao chega ao COM", "cortada a meio: a falha"),
             ("calado", "o numero sem o cliente escrever"), ("duas mensagens", "o numero sem o cliente escrever"),
-            ("outro numero", "o numero sem o cliente escrever"), ("outro botao", "nao ficou registado"),
-            ("duplica", "o mesmo carrinho confirmado"),
+            ("outro numero", "o numero sem o cliente escrever"), ("outro botao", "a base presa: nao ficou registado"),
+            ("duplica", "a base presa: o mesmo carrinho confirmado"),
+            ("grava com a base presa", "a base presa: o COM desistiu"),
+            ("calado com a base presa", "a base presa: nao ficou registado"),
         ):
             with self.subTest(defeito):
                 no = No(defeito)
@@ -166,15 +185,17 @@ class TestMedicao(unittest.TestCase):
                 self.assertEqual([p for p, ok in no.emitidos.items() if not ok], [passo])
                 self.assertFalse(no.preso)
 
-    def test_sem_a_flag_ou_sem_a_tranca_nao_se_confirma_nada(self) -> None:
+    def test_sem_a_flag_ou_sem_a_falha_nao_se_confirma_nada(self) -> None:
         for no in (No(flag=""), No("nao prende")):
             self.assertFalse(no.correr())
             self.assertEqual([c.encomendas for c in no.todos if c.encomendas], [])
 
-    def test_uma_oferta_que_nao_se_solta_reprova(self) -> None:
-        no = No("nao solta")
-        self.assertFalse(no.correr())
-        self.assertFalse(no.emitidos["a oferta solta"])
+    def test_uma_falha_que_nao_se_tira_reprova(self) -> None:
+        for defeito in ("nao solta", "deixa os trigger"):
+            with self.subTest(defeito):
+                no = No(defeito)
+                self.assertFalse(no.correr())
+                self.assertFalse(no.emitidos["a falha tirada"])
 
 
 if __name__ == "__main__":
