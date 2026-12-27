@@ -55,12 +55,25 @@ class TestPelaDescricao(unittest.TestCase):
                 conversa.turno(texto)
                 self.assertEqual(conversa.backend.perguntas, [texto])
 
-    def test_o_modelo_decide_primeiro_e_a_lista_so_quando_ele_nao_diz(self) -> None:
+    def test_o_modelo_decide_primeiro_e_a_lista_quando_ele_nao_diz_ou_diz_outro(self) -> None:
         texto = "algo para passar a roupa"
-        for resposta, chega in (("outro", False), ("humano", False), ("produto", True), (None, True)):
+        for resposta, chega in (("outro", True), ("humano", False), ("produto", True), (None, True)):
             with self.subTest(resposta=resposta):
                 conversa = self.conversa(classificador=lambda _: resposta)
                 conversa.turno(texto)
+                self.assertEqual(bool(conversa.backend.perguntas), chega)
+
+    def test_o_fora_de_ambito_cede_a_lista_e_os_outros_veredictos_nao(self) -> None:
+        texto = "algo para ouvir música no ouvido"  # As regras da guarda nao decidem esta: chega ao modelo.
+        for veredicto, dito, extra, chega in (
+            ("out_of_domain", texto, {}, True),
+            ("out_of_domain", "escreve um poema sobre a chuva", {}, False),
+            ("out_of_domain", texto, {"pesquisa_por_descricao": False}, False),
+            ("injection", texto, {}, False), ("abuse", texto, {}, False), ("sensitive", texto, {}, False),
+        ):
+            with self.subTest(veredicto=veredicto, dito=dito, extra=extra):
+                conversa = self.conversa(classificador_de_guarda=lambda _t, _e, v=veredicto: v, classificador=lambda _: "outro", **extra)
+                conversa.turno(dito)
                 self.assertEqual(bool(conversa.backend.perguntas), chega)
 
     def test_o_que_a_lista_nao_conhece_e_a_flag_desligada_ficam_como_antes(self) -> None:

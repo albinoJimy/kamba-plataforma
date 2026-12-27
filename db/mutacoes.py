@@ -12322,10 +12322,15 @@ export const MOVER_MORADAS =""",
     # KAM-415, em `test_pesquisa_por_descricao`: `test_a_descricao_chega_inteira_a_pesquisa`,
     # `test_o_que_a_lista_nao_conhece_e_a_flag_desligada_ficam_como_antes` e `test_a_frase_vem_antes_dos_artigos_e_nao_afirma`.
     ("descricao: sem um modelo a mensagem nao chega a pesquisa", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
-     "        if intencao is None and deps.pesquisa_por_descricao and usos.e_um_pedido(texto):\n", "        if False:\n", AGR_UNIT),
+     '        if intencao in (None, "outro") and deps.pesquisa_por_descricao and usos.e_um_pedido(texto):\n', "        if False:\n", AGR_UNIT),
     ("descricao: com a flag desligada a lista decide", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
-     "        if intencao is None and deps.pesquisa_por_descricao and usos.e_um_pedido(texto):\n",
-     "        if intencao is None and usos.e_um_pedido(texto):\n", AGR_UNIT),
+     '        if intencao in (None, "outro") and deps.pesquisa_por_descricao and usos.e_um_pedido(texto):\n',
+     "        if intencao in (None, \"outro\") and usos.e_um_pedido(texto):\n", AGR_UNIT),
+    # `test_o_modelo_decide_primeiro_e_a_lista_quando_ele_nao_diz_ou_diz_outro` e `test_o_fora_de_ambito_cede_a_lista_e_os_outros_veredictos_nao`.
+    ("descricao: o «outro» do modelo cala a lista", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '        if intencao in (None, "outro") and deps.pesquisa_por_descricao', "        if intencao is None and deps.pesquisa_por_descricao", AGR_UNIT),
+    ("descricao: a guarda barra quem descreve um artigo", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
+     "or (deps.pesquisa_por_descricao and usos.e_um_pedido(texto))", "or False", AGR_UNIT),
     ("descricao: o palpite nao se diz", "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py",
      'return PELA_DESCRICAO if resultado.data.get("descrito") else None', "return None", AGR_UNIT),
     # Em `libs/py-core/tests/test_usos.py`: `test_o_que_o_artigo_e_e_nao_aquilo_para_que_serve`.
