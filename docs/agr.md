@@ -1466,8 +1466,9 @@ na latência do IDX. Ler «material de construção» como categoria vale també
 
 - **Saúde.** Um sintoma não traz um medicamento: um medicamento só se acha pelo nome. Quem fala de uma alergia, de uma gravidez ou de um
   acidente não recebe palpites, e o artigo que traz no nome aquilo a que é alérgico não se mostra.
-- **O modelo decide primeiro.** Só quando nem as regras nem um modelo dizem o que o cliente quer é que a lista manda a mensagem à
-  pesquisa, e nunca uma queixa («a capa que comprei veio partida»).
+- **O modelo decide primeiro.** Só quando nem as regras nem um modelo dizem o que o cliente quer, ou o modelo responde «outro», é que a
+  lista manda a mensagem à pesquisa, e nunca uma queixa («a capa que comprei veio partida»). O «humano» do modelo manda sempre.
+- **O «fora de assunto» da guarda cede à lista**, como já cedia ao carrinho (KAM-392). Injecção, abuso e assunto sensível não cedem.
 
 **Limites:** o que a lista não conhece pesquisa-se como antes; um nome da lista com um erro de escrita não se lê; só há uma página,
 sem «ver mais»; e a leitura tem 500 ms no máximo, depois dos quais fica a pesquisa por palavras.
