@@ -222,6 +222,18 @@ class TestArranque(unittest.TestCase):
         self.assertNotIn(CREDENCIAL, self.saida.getvalue())
         self.assertNotIn("com_internal_token", self.saida.getvalue())
 
+    def test_com_o_pagamento_no_painel_a_credencial_do_painel_e_obrigatoria(self) -> None:
+        """KAM-507: sem ela o dono levava 401 em silencio, com a flag ligada e tudo verde."""
+        nome = "KAMBA_SECRET_AGR_PAINEL_TOKEN"
+        for flag, credencial, esperado in (("ligada", None, 2), ("ligada", CREDENCIAL, 0), ("", None, 0)):
+            with self.subTest(flag=flag, com_credencial=credencial is not None), mock.patch.dict(os.environ):
+                os.environ.pop(nome, None)
+                extra = {"KAMBA_CONFIRMAR_NO_PAINEL": flag} | ({nome: credencial} if credencial else {})
+                codigo, correr = self._correr(AMBIENTE_BASE | extra)
+                self.assertEqual(codigo, esperado)
+                self.assertEqual(correr.called, esperado == 0)
+        self.assertNotIn(CREDENCIAL, self.saida.getvalue())
+
     def test_sem_checkpointer_o_arranque_recusa(self) -> None:
         """O criterio 3 do KAM-026, e o codigo de saida e proprio."""
 

@@ -31957,6 +31957,7 @@ entradas:
       - "ligada"
       - "onboarding"
       - "web"
+      - "agr_painel_token"
       - "KAMBA_NUMERARIO"
     variantes_literais: []
   - seccao: "3.126"

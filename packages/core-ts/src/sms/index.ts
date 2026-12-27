@@ -179,7 +179,7 @@ export {
   type Subprocessador,
 } from "./fornecedor.ts";
 
-export { SemFornecedorDeSmsError, fornecedorDeSms } from "./escolha.ts";
+export { SemFornecedorDeSmsError, fornecedorDeSms, numerosAutorizados } from "./escolha.ts";
 
 export { REFERENCIAS, REF_CREDENCIAL, REF_DESTINOS, REF_PEPPER, REF_RECIBO } from "./refs.ts";
 
