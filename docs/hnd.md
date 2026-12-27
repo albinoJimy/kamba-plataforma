@@ -292,8 +292,16 @@ uma fila que o repetisse nunca drenava: o defeito ficava escondido atrás dela.
 dela no cofre. Antes caía na recusa e cancelava-se, com o cliente em `humano` à espera de ninguém. Agora:
 
 - a fila tenta de cinco em cinco minutos até às 23 h, e abre-a sozinha quando a configuração chegar;
-- a conversa espera em `pausada`, donde o cliente sai a escrever, e o texto que ele lê não promete resposta;
-- sai o `conversation.handoff_blocked`, com que o AGR avisa o dono, e conta a `hnd_por_configurar_total`.
+- a conversa espera em `pausada`, donde o cliente sai a escrever, mesmo depois das 23 h, e o texto que ele lê não
+  promete resposta; a quem ainda não aceitou o tratamento, o texto manda tocar em «Continuar»;
+- sai o `conversation.handoff_blocked`, com que o AGR avisa o dono, e conta a `hnd_por_configurar_total`. O evento sai no máximo uma vez
+  por hora e por conversa.
+
+É igual quando a falta só se descobre na reabertura: a passagem que degradou com o cofre em baixo passa a um *job*
+próprio, `abertura:por_configurar:<handoff_id>`.
+
+**Um limite:** só o Vendedor lê o evento. Numa loja que só tenha Serviços, que ainda não está ligado em lado nenhum, o
+dono não é avisado; a operação continua a ver o alerta.
 
 O cofre que não responde é o provedor em baixo, e não uma loja por configurar: o cliente lê o texto de sempre.
 

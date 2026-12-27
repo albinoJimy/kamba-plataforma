@@ -195,14 +195,15 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
     "limitacao_mantida": (
         "Uma pessoa da KAMBÁ reviu a sua loja, e a limitação mantém-se. Se tiver dúvidas, fale com a KAMBÁ."
     ),
-    # KAM-447, *proposta*. A configuracao e da KAMBA: ao dono diz-se com quem falar.
+    # KAM-447, *proposta*. A configuracao e da KAMBA: ao dono diz-se com quem falar. No passado, porque o aviso
+    # pode esperar pela janela dele, e daqui nao se ve o cofre: a loja pode ja estar configurada.
     "sem_atendimento_um": (
-        "Um cliente pediu para falar com uma pessoa da loja, e o pedido não chegou a ninguém: o atendimento da "
-        "sua loja ainda não está configurado. Fale com a KAMBÁ para o configurar."
+        "Um cliente pediu para falar com uma pessoa da loja, e o pedido não chegou a ninguém, porque o atendimento "
+        "da sua loja não estava configurado. Se ainda não tratou disso, fale com a KAMBÁ."
     ),
     "sem_atendimento": (
-        "{n} clientes pediram para falar com uma pessoa da loja, e os pedidos não chegaram a ninguém: o "
-        "atendimento da sua loja ainda não está configurado. Fale com a KAMBÁ para o configurar."
+        "{n} clientes pediram para falar com uma pessoa da loja, e os pedidos não chegaram a ninguém, porque o "
+        "atendimento da sua loja não estava configurado. Se ainda não tratou disso, fale com a KAMBÁ."
     ),
     "varios": "Tem {n} avisos da sua loja.",
     "mais_avisos": "E mais {n}. Veja tudo no painel da loja.",
@@ -216,12 +217,13 @@ SQL_POR_MARCAR: Final = """
    WHERE tenant_id = %s AND estado = 'paga' AND entregue_at IS NULL AND paga_at < %s::timestamptz - interval '7 days'
 """
 
-#: KAM-447. As conversas cujo pedido de uma pessoa nao chegou ao atendimento. A `timeout` conta: o cliente pediu na
+#: KAM-447. Das conversas destes avisos, as que ninguem chegou a atender. So as dos avisos: um Chatwoot em baixo
+#: tambem deixa passagens `degraded`, e nao e falta de configuracao. A `timeout` conta: o cliente pediu na
 #: mesma, e o dono pode ler isto no dia seguinte. A `cancelled` nao: o cliente voltou ao assistente. *Proposta*: os
 #: sete dias.
 SQL_SEM_ATENDIMENTO: Final = """
   SELECT count(DISTINCT conversation_id) FROM platform.handoffs
-   WHERE tenant_id = %s AND status IN ('degraded', 'timeout') AND external_id IS NULL
+   WHERE tenant_id = %s AND conversation_id = ANY(%s) AND status IN ('degraded', 'timeout') AND external_id IS NULL
      AND opened_at > %s::timestamptz - interval '7 days'
 """
 
@@ -638,16 +640,25 @@ def _da_limitacao(
 
 
 def _do_atendimento(
-    cursor: Any, tenant_id: str, avisos: list[PorDar], agora: datetime.datetime
+    cursor: Any, tenant_id: str, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool
 ) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
-    """Um so bloco com todos os clientes a quem ninguem respondeu (KAM-447), pelo estado de agora."""
+    """Um so bloco com os clientes a quem ninguem respondeu (KAM-447), pelo estado de agora."""
     if not avisos:
         return [], []
-    cursor.execute(SQL_SEM_ATENDIMENTO, (tenant_id, agora))
+    lidos = [(a, _payload(cursor, a.event_id)) for a in avisos]
+    por_ler = [a for a, payload in lidos if payload is None]
+    if any((agora - a.criado_at).total_seconds() <= PERIODO_S for a in por_ler):
+        if pode_esperar:
+            raise Adiar(ESPERA_DO_ARQUIVO_S, "o arquivo do evento ainda nao se le")
+        return [], []
+    calados = [(a, MOTIVO_SEM_ARQUIVO) for a in por_ler]
+    vivos = [a for a, payload in lidos if payload is not None]
+    conversas = [str(payload["conversation_id"]) for _, payload in lidos if payload is not None]
+    cursor.execute(SQL_SEM_ATENDIMENTO, (tenant_id, conversas, agora))
     n = int(cursor.fetchone()[0])
     if n == 0:
-        return [], [(a, MOTIVO_JA_NAO_E) for a in avisos]
-    return [(TEXTOS_AO_DONO["sem_atendimento_um" if n == 1 else "sem_atendimento"].format(n=n), avisos)], []
+        return [], calados + [(a, MOTIVO_JA_NAO_E) for a in vivos]
+    return [(TEXTOS_AO_DONO["sem_atendimento_um" if n == 1 else "sem_atendimento"].format(n=n), vivos)], calados
 
 
 def _mensagem(blocos: list[str], por_ler: int) -> tuple[str, int]:
@@ -737,7 +748,7 @@ def entregar(
         cursor, tenant_id, [a for a in por_dar if a.tipo == LIMITACAO], agora, pode_esperar=pode_esperar
     )
     do_atendimento, atendimento_calado = _do_atendimento(
-        cursor, tenant_id, [a for a in por_dar if a.tipo == SEM_ATENDIMENTO], agora
+        cursor, tenant_id, [a for a in por_dar if a.tipo == SEM_ATENDIMENTO], agora, pode_esperar=pode_esperar
     )
     sem_efeito += nomes_calados + limitacao_calada + atendimento_calado
     for aviso, motivo in (*calados, *sem_efeito):

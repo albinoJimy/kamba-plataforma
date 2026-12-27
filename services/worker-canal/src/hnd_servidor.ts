@@ -603,10 +603,10 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
     },
     segredoDoBot,
     // KAM-447: sem o `secret` do bot, a resposta do colega era recusada à entrada (`receber`).
-    conferirSegredos: async (t) => {
-      await p.cofre.get(`chatwoot_bot_token/${t}`); // kamba:secrets-inventory dinamico chatwoot_bot_token, uma instancia por conta, pelo tenant_id do pedido
-      await p.cofre.get(`chatwoot_user_token/${t}`); // kamba:secrets-inventory dinamico chatwoot_user_token, uma instancia por conta, pelo tenant_id do pedido
-      await segredoDoBot(t);
+    conferirSegredos: async (tenantId) => {
+      await p.cofre.get(`chatwoot_bot_token/${tenantId}`); // kamba:secrets-inventory dinamico chatwoot_bot_token, uma instancia por conta, pelo tenant_id do pedido
+      await p.cofre.get(`chatwoot_user_token/${tenantId}`); // kamba:secrets-inventory dinamico chatwoot_user_token, uma instancia por conta, pelo tenant_id do pedido
+      await segredoDoBot(tenantId);
     },
     retomar: clienteDaRetoma({ agr: p.agr, credencial: () => p.cofre.get(SEGREDO_DA_API), segredoDoBot }), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
     metricas: p.metricas,
@@ -1039,7 +1039,7 @@ export async function tratarDoEspelho(
   jobId: string,
   carga: Readonly<Record<string, unknown>>,
   com: Com,
-  p: Pick<Portas, "enviar" | "log">,
+  p: Pick<Portas, "enviar" | "fila" | "log">,
   abrir?: (pedido: PedidoDaPassagem) => Promise<HandoffAberto>,
 ): Promise<void> {
   const tenantId = texto(carga.tenant_id);
@@ -1179,10 +1179,10 @@ export async function tratarDoEspelho(
   ).catch(async (erro: unknown) => {
     // KAM-447: em `humano`, sem ninguém a chegar, o cliente ficava sem resposta até às 24 h. Vem para
     // aqui o pedido que a entrada pôs em `humano` com o HND em baixo (`passagem/<id>`).
-    if (erro instanceof AtendimentoPorConfigurarError && linha.mode === "humano") {
-      await esperarEmPausa(tenantId, linha.conversation_id, handoffId, com, p);
-    }
-    throw erro;
+    if (!(erro instanceof AtendimentoPorConfigurarError)) throw erro;
+    if (linha.mode === "humano") await esperarEmPausa(tenantId, linha.conversation_id, handoffId, com, p);
+    if (!erro.passouAOutroJob) throw erro;
+    return null;
   });
   if (externo === null) return;
   const alvo = { tenantId, conversationId: linha.conversation_id };
@@ -1212,8 +1212,8 @@ export async function tratarDoEspelho(
  * A passagem que a fila tratou numa loja sem o atendimento configurado (KAM-447): a conversa espera em
  * `pausada`, donde o cliente sai a escrever, e não em `humano`, donde ninguém o tirava antes das 24 h.
  *
- * De `humano` só se chega lá por `bot`: a tabela não tem a aresta directa, e as duas mudanças não têm
- * a mesma tranca. O cliente que escreva entre elas é atendido pelo assistente, que é onde ia dar.
+ * De `humano` só se chega lá por `bot`: a tabela não tem a aresta directa. As duas mudanças fazem-se com
+ * a mesma tranca, para uma mensagem que chegue a meio não ir ao assistente e perder a resposta.
  *
  * Sem botão: quem chega por aqui pode não ter visto o aviso de consentimento, e o «Continuar»
  * registava a prova dele.
@@ -1223,20 +1223,20 @@ async function esperarEmPausa(
   conversationId: string,
   handoffId: string,
   com: Com,
-  p: Pick<Portas, "enviar" | "log">,
+  p: Pick<Portas, "enviar" | "fila" | "log">,
 ): Promise<void> {
   const alvo = { tenantId, conversationId };
   await com(tenantId, async (m) => {
     const { rows } = await m.bd.query<{ mode: string }>(SQL_MODO_DA_CONVERSA, [tenantId, conversationId]);
-    if (rows[0]?.mode === "humano") await m.maquina.disparar(alvo, "handoff_resolvido");
-    await m.maquina.disparar(alvo, "pausa_do_assistente");
+    if (rows[0]?.mode === "humano") await m.maquina.disparar(alvo, "handoff_resolvido", "pausa_do_assistente");
+    else await m.maquina.disparar(alvo, "pausa_do_assistente");
   });
   const enviar = p.enviar;
   if (enviar === undefined) return;
-  const saiu = await com(tenantId, (m) =>
-    avisoAoCliente(alvo, TEXTOS_POR_CONFIGURAR.aoCliente, `hnd:${handoffId}:por_configurar`, m.bd, enviar),
+  const devida = { ...alvo, texto: TEXTOS_POR_CONFIGURAR.aoCliente, chave: `hnd:${handoffId}:por_configurar` };
+  await entregar(devida, "aviso_por_configurar", { ...p, enviar }, (mandar) =>
+    com(tenantId, (m) => avisoAoCliente(alvo, devida.texto, devida.chave, m.bd, mandar)),
   );
-  if (!saiu) p.log?.warn({ outcome: "aviso_por_configurar_nao_saiu", tenant_id: tenantId });
 }
 
 /** O contacto da passagem disse «PARAR» depois de ela abrir? */
@@ -1269,7 +1269,7 @@ export const RESUMO_DO_TECTO =
 async function tectoDosAvisos(
   alvo: { readonly tenantId: string; readonly contactId: string; readonly conversationId: string; readonly chave: string },
   com: Com,
-  p: Pick<Portas, "enviar" | "log">,
+  p: Pick<Portas, "enviar" | "fila" | "log">,
   abrir: (pedido: PedidoDaPassagem) => Promise<HandoffAberto>,
 ): Promise<void> {
   const { tenantId, contactId, conversationId, chave } = alvo;
@@ -1300,7 +1300,7 @@ async function repetirAviso(
   tenantId: string,
   carga: Readonly<Record<string, unknown>>,
   com: Com,
-  p: Pick<Portas, "enviar" | "log">,
+  p: Pick<Portas, "enviar" | "fila" | "log">,
   abrir?: (pedido: PedidoDaPassagem) => Promise<HandoffAberto>,
 ): Promise<void> {
   const conversationId = texto(carga.conversation_id);

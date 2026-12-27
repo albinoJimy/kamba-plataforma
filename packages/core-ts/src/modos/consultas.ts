@@ -113,6 +113,9 @@ export const SQL_CONTACTO_DA_CONVERSA = `
  * Uma `cancelled` conta como a `degraded` (KAM-459): o turno repetido do AGR volta com o mesmo
  * `handoff_id`, já cancelado, e pausa outra vez sem passagem nova. Sem isto o cliente que
  * escrevesse ficava preso nessa pausa.
+ *
+ * E a `timeout` que nunca chegou ao provedor (KAM-447): as 23 h acabaram sem ninguém a ver, e o aviso
+ * disse ao cliente que podia escrever.
  */
 export const SQL_PAUSA_POR_DEGRADACAO = `
   SELECT NOT EXISTS (
@@ -121,7 +124,7 @@ export const SQL_PAUSA_POR_DEGRADACAO = `
             WHERE tenant_id = $1 AND conversation_id = $2 AND status = 'waiting'
          )
      AND COALESCE((
-           SELECT h.status IN ('degraded', 'cancelled')
+           SELECT (h.status IN ('degraded', 'cancelled') OR (h.status = 'timeout' AND h.external_id IS NULL))
               AND NOT EXISTS (
                     SELECT 1
                       FROM platform.consent_event e

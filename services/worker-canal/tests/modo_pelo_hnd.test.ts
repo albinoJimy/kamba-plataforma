@@ -199,7 +199,7 @@ test("**numa loja sem o atendimento configurado a conversa espera em pausa, e o 
   await montada(503)(T, V, "humano", COM_CANAL);
   assert.deepEqual(modos, ["pausar:true"]);
   assert.deepEqual(avisos, [
-    { chave: "hnd:loja_quando_puder:wamid.X", texto: TEXTOS_POR_CONFIGURAR.aoCliente, botoes: ["continuar"] },
+    { chave: "hnd:loja_quando_puder:wamid.X", texto: TEXTOS_POR_CONFIGURAR.noConsentimento, botoes: ["continuar"] },
   ]);
   assert.deepEqual(jobs, [], "o HND ja a tem na fila");
 

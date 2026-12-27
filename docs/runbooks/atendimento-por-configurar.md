@@ -6,7 +6,7 @@
 |---|---|
 | Cenário | Um cliente carregou em «Falar com a loja», ou o assistente pediu uma pessoa, e à loja falta a conta no Chatwoot ou um dos três segredos dela. Ninguém recebe o pedido até alguém os pôr |
 | Severidade | P2 (*proposta*) |
-| Quem age | Quem opera a plataforma. O dono já foi avisado, e só pode falar connosco |
+| Quem age | Quem opera a plataforma. O dono já foi avisado, e só pode falar connosco. Numa loja só com Serviços não foi: ninguém lê o evento por essa vertical |
 | Prazo | 23 h a contar do pedido: depois disso a passagem fecha-se, e o cliente recebe as alternativas |
 | Alertas que apontam para aqui | `atendimento_por_configurar` (P2): houve uma tentativa falhada por isto nos últimos 15 minutos (*proposta*) |
 | Estado | **Esboço** |
@@ -14,7 +14,7 @@
 ## 1. O que o cliente e o dono já sabem
 
 O cliente leu que não o conseguimos passar a um colega, e que não sabemos quando será possível. Se escrever, o assistente volta a responder-lhe, e a passagem
-cancela-se. O dono recebeu um aviso no WhatsApp; se a janela de 24 h dele está fechada, o aviso espera na página «Avisos» do painel.
+cancela-se; se ainda não aceitou o tratamento, tem de tocar em «Continuar». O dono recebeu um aviso no WhatsApp; se a janela de 24 h dele está fechada, o aviso espera na página «Avisos» do painel.
 
 ## 2. Ver que loja é, e o que lhe falta
 

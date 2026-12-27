@@ -839,7 +839,7 @@ describe("uma loja sem o atendimento configurado (KAM-447)", () => {
     assert.deepEqual(r, { externalId: "", repetido: false, estado: "degraded", porConfigurar: true });
     assert.equal(bd.handoffs.get("h_abc")?.status, "degraded");
     assert.equal(provedor.conversasAbertas, 0);
-    assert.ok(fila.jobs.has("abertura:h_abc"));
+    assert.ok(fila.jobs.has("abertura:por_configurar:h_abc"));
     assert.ok(registo.some((l) => l["outcome"] === "handoff_por_configurar"));
     assert.equal(hnd.metricas.ler()[METRICA_POR_CONFIGURAR], 1);
   });
@@ -857,18 +857,40 @@ describe("uma loja sem o atendimento configurado (KAM-447)", () => {
     await hnd.ensureAccount(TENANT);
     segredos.erro = ausente();
     await hnd.openHandoff(pedido());
-    assert.deepEqual(fila.opcoes.get("abertura:h_abc"), { tentativas: 276, recuoFixoMs: 300_000 });
+    assert.deepEqual(fila.opcoes.get("abertura:por_configurar:h_abc"), { tentativas: 276, recuoFixoMs: 300_000 });
     assert.equal(TENTATIVAS_POR_CONFIGURAR * RECUO_POR_CONFIGURAR_MS, PRAZO_DA_PASSAGEM_MS);
   });
 
-  it("diz que ha um cliente a espera, uma vez por passagem", async () => {
-    const { hnd, bd, segredos } = montar();
+  it("**a falta que so se descobre na reabertura tambem avisa o dono, e passa ao job que espera as 23 h**", async () => {
+    const { hnd, bd, fila, segredos } = montar();
+    await hnd.ensureAccount(TENANT);
+    segredos.erro = new CofreInacessivelError("em-baixo", "ensaio");
+    await hnd.openHandoff(pedido());
+    assert.equal(bd.pedidos.includes("emitir_por_configurar"), false);
+
+    segredos.erro = ausente();
+    const reabrir = () =>
+      hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo").then(
+        () => assert.fail("abriu"),
+        (erro: unknown) => (erro instanceof AtendimentoPorConfigurarError ? erro.passouAOutroJob : assert.fail(String(erro))),
+      );
+    assert.equal(await reabrir(), true, "o job curto acaba");
+    assert.ok(bd.pedidos.includes("emitir_por_configurar"));
+    assert.deepEqual(fila.opcoes.get("abertura:por_configurar:h_abc"), { tentativas: 276, recuoFixoMs: 300_000 });
+    assert.equal(await reabrir(), false, "o job longo e o proprio, e tem de tentar outra vez");
+  });
+
+  it("**com a fila em baixo o dono e avisado na mesma, e a repeticao do pedido repoe a abertura**", async () => {
+    const { hnd, bd, fila, segredos } = montar();
     await hnd.ensureAccount(TENANT);
     segredos.erro = ausente();
-    await hnd.openHandoff(pedido());
-    await hnd.openHandoff(pedido());
-    await assert.rejects(hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), AtendimentoPorConfigurarError);
-    assert.equal(bd.pedidos.filter((p) => p === "emitir_por_configurar").length, 1);
+    const enfileirar = fila.enfileirar.bind(fila);
+    fila.enfileirar = async () => { throw new Error("redis"); };
+    await assert.rejects(hnd.openHandoff(pedido()), /redis/);
+    assert.ok(bd.pedidos.includes("emitir_por_configurar"));
+    fila.enfileirar = enfileirar;
+    assert.equal((await hnd.openHandoff(pedido())).repetido, true);
+    assert.ok(fila.jobs.has("abertura:por_configurar:h_abc"));
   });
 
   it("um evento que nao sai nao desfaz a passagem", async () => {
