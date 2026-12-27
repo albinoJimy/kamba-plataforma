@@ -69,6 +69,9 @@ WITH janelas AS (
     FROM platform.orders_mirror o LEFT JOIN fundidos f ON f.de = o.contact_id
    WHERE tenant_id = $1 AND deleted_at IS NULL AND criado_at >= (SELECT de FROM inicio)
      AND coalesce(f.para, o.contact_id) NOT IN (SELECT contact_id FROM da_casa)
+     -- A que o cliente trocou por uma versão corrigida (KAM-411) continua noutra: é uma venda só.
+     AND NOT EXISTS (SELECT 1 FROM platform.order_corrections k
+                      WHERE k.tenant_id = o.tenant_id AND k.order_id = o.id AND k.estado = 'aceite')
 ), consultas AS MATERIALIZED (
   SELECT coalesce(f.para, a.contact_id) AS contact_id, ts
     FROM platform.tool_audit a LEFT JOIN fundidos f ON f.de = a.contact_id

@@ -5,7 +5,7 @@
  * é para a que nasceu de um que o AGR não conseguiu guardar, e que tem outro rascunho. Esse
  * carrinho não se lembra **nem se volta a oferecer**: era pedir a mesma compra duas vezes.
  */
-const ENCOMENDOU_DEPOIS = `EXISTS (SELECT 1 FROM platform.orders_mirror e
+export const ENCOMENDOU_DEPOIS = `EXISTS (SELECT 1 FROM platform.orders_mirror e
                  WHERE e.tenant_id = c.tenant_id AND e.contact_id = c.contact_id AND e.criado_at >= c.mexido_at)`;
 
 /**

@@ -120,6 +120,7 @@ export const TEXTOS_DOS_MOTIVOS: Readonly<Record<string, string>> = {
   pagamento_apos_cancelamento: "O dinheiro chegou depois de a encomenda ser cancelada ou expirar.",
   disputa: "O pagamento desta encomenda é para devolver.",
   entrega_falhada: "A entrega falhou, e o pagamento é para devolver.",
+  correccao_da_loja: "A loja decidiu devolver uma parte desta encomenda.",
 };
 
 export const TEXTOS_DA_FALHA: Readonly<Record<string, string>> = {

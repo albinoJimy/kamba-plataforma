@@ -40,17 +40,19 @@ VERSOES_POR_TIPO = 2
 #: Os **ficheiros** de contrato. E o que o catalogo devolve, e nao o numero de
 #: tipos — distincao que so passou a existir no dia em que nasceu a primeira
 #: segunda versao.
-#: Os tipos com uma `v3`. **Tres**: o `conversation.mode_changed`, que troca o
+#: Os tipos com uma `v3`. **Quatro**: o `conversation.mode_changed`, que troca o
 #: `channel_mode` de tres valores pelo `modo` com os quatro modos da conversa
-#: (KAM-326), e o `payment.reference_failed`, que alarga o `motivo` com a
-#: `falha_tecnica` (KAM-343, decisao «avaria tecnica A»), e o `order.exception`, com o
-#: artigo em falta (KAM-406). Escrito a mao pela
-#: razao do `ESPERADOS`.
-COM_V3 = frozenset({"conversation.mode_changed", "order.exception", "payment.reference_failed"})
+#: (KAM-326), o `payment.reference_failed`, que alarga o `motivo` com a
+#: `falha_tecnica` (KAM-343, decisao «avaria tecnica A»), o `order.exception`, com o
+#: artigo em falta (KAM-406), e o `order.refund_requested`, com a correccao da loja (KAM-411). Escrito a mao
+#: pela razao do `ESPERADOS`.
+COM_V3 = frozenset({"conversation.mode_changed", "order.exception", "order.refund_requested", "payment.reference_failed"})
 #: E o que tem uma `v4`: o `order.exception`, com o cancelamento da encomenda (KAM-399).
 COM_V4 = frozenset({"order.exception"})
+#: E o que tem uma `v5`: o `order.exception`, com a correccao da loja e o prazo prolongado (KAM-411).
+COM_V5 = frozenset({"order.exception"})
 
-ESPERADOS_FICHEIROS = ESPERADOS * VERSOES_POR_TIPO + len(COM_V3) + len(COM_V4)
+ESPERADOS_FICHEIROS = ESPERADOS * VERSOES_POR_TIPO + len(COM_V3) + len(COM_V4) + len(COM_V5)
 
 #: Os nove que o `docs/tecnica/06` §5 **nao** tem, e porque e que estao no
 #: catalogo. Esta lista e o complemento exacto do §5: o que nao estiver aqui
@@ -160,6 +162,7 @@ class TestOCatalogoDoRepositorio(unittest.TestCase):
         self.assertEqual(len(por_tipo), ESPERADOS)
         for tipo, versoes in sorted(por_tipo.items()):
             esperadas = base | ({3} if tipo in COM_V3 else set()) | ({4} if tipo in COM_V4 else set())
+            esperadas |= {5} if tipo in COM_V5 else set()
             with self.subTest(tipo=tipo):
                 self.assertEqual(versoes, esperadas)
 

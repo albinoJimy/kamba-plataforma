@@ -35,6 +35,10 @@
  *                                   404 com a flag desligada — ver `./dia.ts`
  *     GET   /painel/indicadores     os indicadores de vendas de 7 e 30 dias (KAM-412); 404 com a
  *                                   flag desligada — ver `./indicadores.ts`
+ *           /painel/gestao          as reservas activas, as vendas perdidas e os carrinhos parados
+ *                                   (KAM-411); 404 com a flag desligada — ver `./gestao.ts`
+ *     GET   /painel/encomendas/:id/correccao  corrigir uma encomenda (KAM-411)
+ *     POST  /painel/encomendas/:id/cliente    a ficha do cliente dela — ver `./correccao.ts`
  *           /painel/encomendas/:id/pagamento  confirmar um pagamento com a regra do
  *                                   WhatsApp (KAM-410) — ver `./pagamento.ts`
  *           /painel/segunda-pessoa  quem dá a segunda confirmação dos pagamentos (KAM-433);
@@ -52,8 +56,10 @@ import { Hono } from "hono";
 import { rotasDosAvisosPorSms } from "./avisos_sms.ts";
 import { rotasDosComprovativos } from "./comprovativos.ts";
 import { rotasDaContaBancaria } from "./conta_bancaria.ts";
+import { rotasDaCorreccao } from "./correccao.ts";
 import { rotasDasDevolucoes } from "./devolucoes.ts";
 import { rotasDoDia } from "./dia.ts";
+import { rotasDaGestao } from "./gestao.ts";
 import { rotasDaImportacao } from "./importacao.ts";
 import { rotasDosIndicadores } from "./indicadores.ts";
 import type { RotaDoPainel } from "./metricas.ts";
@@ -105,6 +111,8 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDosAvisosPorSms(app, contexto);
   rotasDoDia(app, contexto);
   rotasDosIndicadores(app, contexto);
+  rotasDaGestao(app, contexto);
+  rotasDaCorreccao(app, contexto);
   rotasDoPagamento(app, contexto);
   rotasDosComprovativos(app, contexto);
   rotasDaContaBancaria(app, contexto);

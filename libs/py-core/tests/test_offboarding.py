@@ -169,7 +169,7 @@ class Cursor:
             self._linhas = list(b.linhas["clientes"]) if parametros[0] == A else []
         elif any(f"FROM platform.{t}" in sql for t in ("orders_mirror", "conversations", "consent_actual",
                                                          "offer_terms", "stock_points", "stock_levels", "delivery_zones", "pickup_points", "refund_cases", "bank_entries",
-                                                         "order_preparation_log", "order_missing_items", "order_cancel_requests",
+                                                         "order_preparation_log", "order_missing_items", "order_cancel_requests", "order_corrections",
                                                          "order_delivery_log",
                                                          "contract_acceptance")):
             assert "tenant_id = %s" in sql
@@ -269,7 +269,7 @@ class TestPacote(unittest.TestCase):
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])
             self.assertEqual(len(ficheiros[f["nome"]]), f["bytes"])
-        self.assertEqual(manifesto["versao"], "1.15.0")
+        self.assertEqual(manifesto["versao"], "1.16.0")
         self.assertEqual(manifesto["coleccoes"], {"clientes": 1, "encomendas": 1, "ficheiros": 2})
         self.assertEqual(manifesto["indisponiveis"], [{"coleccao": "catalogo", "razao": RAZAO_SEM_CATALOGO}])
 
@@ -575,6 +575,7 @@ class TestExportacao(unittest.TestCase):
         self.assertIn("preparacoes", r["manifesto"]["coleccoes"])
         self.assertIn("artigos_em_falta", r["manifesto"]["coleccoes"])
         self.assertIn("pedidos_de_cancelamento", r["manifesto"]["coleccoes"])
+        self.assertIn("correccoes", r["manifesto"]["coleccoes"])
         self.assertIn("entregas", r["manifesto"]["coleccoes"])
         self.assertIn("pontos_de_stock", r["manifesto"]["coleccoes"])
         self.assertIn("stock_por_ponto", r["manifesto"]["coleccoes"])
@@ -829,7 +830,7 @@ class TestExportacaoComBytes(unittest.TestCase):
         sto, refs = _sto_com_objectos((A, b"foto-de-a"), (B, b"foto-de-b"))
         base = BaseFalsa({A: com_telefones(sto, A, fases(pendentes="concluida"))})
         r = exportar(lambda: Ligacao(base), lambda: Ligacao(base), A, sto, D0 + timedelta(days=2))
-        self.assertEqual(r["manifesto"]["versao"], "1.15.0")
+        self.assertEqual(r["manifesto"]["versao"], "1.16.0")
         from kamba_core.storage.port import Ctx
 
         pacote = b"".join(sto.get(Ctx(A), r["ref"]))

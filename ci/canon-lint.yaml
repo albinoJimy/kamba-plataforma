@@ -845,6 +845,19 @@ dominios_historicos:
       entrada cobre. O passo de descida recusa-se se houver linhas com ela,
       porque o audit_log e append-only e nenhum papel tem DELETE. Renumerar a
       revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0159_painel_de_gestao.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-411"
+    data: "2026-12-27"
+    razao: >-
+      A 0159 (KAM-411) acrescenta ao dominio reservation.release,
+      reservation.extend, order.correct e customer.record_view, e o dicionario
+      §3.2 passa a declarar trinta e duas (emenda 1.280). O upgrade escreve as
+      trinta e duas; o downgrade repoe as vinte e oito da 0122, e e essa
+      declaracao que esta entrada cobre. O passo de descida recusa-se se houver
+      linhas com elas, porque o audit_log e append-only e nenhum papel tem
+      DELETE. Renumerar a revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0123_avisos_guardados.py"
     tabela: "held_notices"
     coluna: "motivo"

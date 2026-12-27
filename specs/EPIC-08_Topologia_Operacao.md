@@ -5051,6 +5051,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, que `prod` não liga | — |
 | `com` | `COM_PONTOS_DE_STOCK` | Bandeira do KAM-391, que `prod` não liga; pede a `COM_STOCK_DO_DONO` | — |
 | `com` | `COM_VARIANTES` | Bandeira do KAM-389, que `prod` não liga; pede a `COM_STOCK_DO_DONO` | — |
+| `com` | `COM_PAINEL_DE_GESTAO` | Bandeira do KAM-411, que `prod` não liga | — |
 | `com` | `KAMBA_CARRINHO_GUARDADO` | Interruptor do KAM-393, que `prod` não liga | — |
 | `com` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, que `prod` não liga; só vale com o de cima | — |
 | `com` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, que `prod` não liga; pede a `KAMBA_COM_IDENTITY_DB_URL`, sem a qual nenhum dado se guarda | — |
@@ -5083,6 +5084,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `COM_PONTOS_DE_STOCK` | Bandeira do KAM-391, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_VARIANTES` | Bandeira do KAM-389, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_SUGESTOES` | Interruptor do KAM-413, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
+| `onboarding-web` | `COM_PAINEL_DE_GESTAO` | Bandeira do KAM-411, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_CARRINHO_GUARDADO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, o mesmo do `com` e do `agr`: liga-se nos três | — |

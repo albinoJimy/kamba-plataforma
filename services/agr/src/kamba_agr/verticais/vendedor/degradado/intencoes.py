@@ -67,8 +67,10 @@ from typing import Final
 from ....escolhas import PREFIXO_DE_PAGO
 from ....saida import (
     PREFIXO_DA_CATEGORIA,
+    PREFIXO_DA_CORRECCAO,
     PREFIXO_DA_FALTA,
     PREFIXO_DO_NOVO_DIA,
+    RESPOSTAS_DA_CORRECCAO,
     dia_do_id,
     PREFIXO_DA_FORMA,
     PREFIXO_DE_COMPRAR,
@@ -144,6 +146,7 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DE_REFAZER: "comprar",  # KAM-398: o pedido que expirou volta como carrinho
     PREFIXO_DA_FALTA: "encomenda",  # KAM-406, para o mesmo no
     PREFIXO_DO_NOVO_DIA: "encomenda",  # KAM-408, para o mesmo no
+    PREFIXO_DA_CORRECCAO: "encomenda",  # KAM-411, para o mesmo no
     PREFIXO_DE_DESISTIR: "encomenda",  # KAM-399, para o mesmo no: escolher, confirmar ou manter
     PREFIXO_DO_COMPROVATIVO: "encomenda",  # KAM-407, para o mesmo no
 }
@@ -151,10 +154,11 @@ INTENCAO_DO_PREFIXO: Final = {
 #: O `numero_publico` num id: o alfabeto do `numero_do_pedido` (`apoio.py`).
 _NUMERO_DO_ID: Final = re.compile(r"[0-9A-HJKMNP-TV-Z]{8}")
 
+_UUID_DO_ID: Final = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 #: O id de um artigo em falta, a seguir a saida escolhida (KAM-406).
-_FALTA_DO_ID: Final = re.compile(
-    rf"(?:{'|'.join(TITULO_DA_SAIDA)}):[0-9a-f]{{8}}(?:-[0-9a-f]{{4}}){{3}}-[0-9a-f]{{12}}"
-)
+_FALTA_DO_ID: Final = re.compile(rf"(?:{'|'.join(TITULO_DA_SAIDA)}):{_UUID_DO_ID}")
+#: O de uma mudanca que a loja propos, a seguir a resposta (KAM-411).
+_CORRECCAO_DO_ID: Final = re.compile(rf"(?:{'|'.join(RESPOSTAS_DA_CORRECCAO)}):{_UUID_DO_ID}")
 
 #: Um `sku` num id de opcao: a mesma forma que o *renderer* exige para o montar
 #: (`render.FORMA_DO_SKU_NO_ID`). O id volta do cliente, e o que nao tiver a
@@ -197,6 +201,8 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             return (prefixo, valor) if valor in TITULO_DA_CATEGORIA else None
         if prefixo == PREFIXO_DA_FALTA:
             return (prefixo, valor) if _FALTA_DO_ID.fullmatch(valor) else None
+        if prefixo == PREFIXO_DA_CORRECCAO:
+            return (prefixo, valor) if _CORRECCAO_DO_ID.fullmatch(valor) else None
         if prefixo == PREFIXO_DO_NOVO_DIA:
             return (prefixo, valor) if dia_do_id(botao) is not None else None
         if prefixo == PREFIXO_DE_DESISTIR:

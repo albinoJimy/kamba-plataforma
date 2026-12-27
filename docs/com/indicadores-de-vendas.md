@@ -40,7 +40,7 @@ O dono lê isto resumido no fundo da página «Vendas» do painel. Aqui está in
 | Carrinhos criados | Carrinhos guardados que começaram nestes dias | Um carrinho que o cliente refez logo a seguir conta duas vezes |
 | Artigos nos carrinhos | As linhas que cada carrinho tem no fim, sem contar as quantidades | **Não são todos os artigos postos**: um que foi tirado não conta |
 | Carrinhos abandonados | Largados, expirados ou abertos já fora do prazo, sobre esses mais os que deram encomenda | Os que ainda estão abertos, os trocados por outro, e os que ficaram por fechar a quem encomendou a seguir, ficam de fora da conta. Um carrinho de ontem ainda pode acabar em encomenda |
-| Encomendas confirmadas | Encomendas criadas nestes dias. No Vendedor, a encomenda nasce quando o cliente confirma | — |
+| Encomendas confirmadas | Encomendas criadas nestes dias. No Vendedor, a encomenda nasce quando o cliente confirma | A que o cliente trocou por uma versão corrigida (KAM-411) não conta: conta a nova |
 | Canceladas, Expiradas sem pagamento | As que acabaram assim **sem terem sido pagas** | Porquê, e quem cancelou |
 | Ainda por pagar | Criadas menos pagas, canceladas e expiradas | — |
 | Valor médio | O total das encomendas pagas a dividir pelo número delas, ao cêntimo, com a entrega incluída | Não se mostra o valor do que está por pagar (KAM-403) |

@@ -25,6 +25,7 @@ GASTO_MINOR = {
     "cancelar-encomenda": 600_000,
     "entrega-ao-domicilio": 750_000,
     "fichas-juntas": 600_000,
+    "gestao": 600_000,
     "incompletos": 600_000,
     "numerario": 600_000,
     "pagamento": 1_200_000,

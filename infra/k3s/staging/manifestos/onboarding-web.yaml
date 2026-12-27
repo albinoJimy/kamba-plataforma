@@ -67,6 +67,8 @@ items:
                   value: "1"
                 - name: "COM_FICHA_DO_PRODUTO"
                   value: "1"
+                - name: "COM_PAINEL_DE_GESTAO"
+                  value: "1"
                 - name: "COM_PAINEL_DO_DIA"
                   value: "1"
                 - name: "COM_PONTOS_DE_LEVANTAMENTO"

@@ -83,6 +83,7 @@ import { revisaoLigada } from "./meios/prazos.ts";
 import { cancelamentoLigado, operacoesDoCancelamento } from "./cancelamento/index.ts";
 import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { BANDEIRA_DA_ENTREGA, operacoesDaSaida, saidaLigada } from "./saida/index.ts";
+import { gestaoLigada, operacoesDaGestao } from "./gestao/index.ts";
 import { indicadoresLigados, operacoesDosIndicadores } from "./indicadores/index.ts";
 import { BANDEIRA_DO_PAINEL_DO_DIA, operacoesDoDia } from "./dia/index.ts";
 import { operacoesDoStockPorPonto } from "./stock/index.ts";
@@ -500,6 +501,20 @@ const dia =
     ? operacoesDoDia(transaccaoDeTenant, preparacaoLigada(process.env), saidaLigada(process.env))
     : undefined;
 
+/** A gestão das vendas (KAM-411), só com a flag. */
+const gestao = gestaoLigada(process.env)
+  ? operacoesDaGestao({
+      comTenant: transaccaoDeTenant,
+      bandeiras: bandeirasDoAmbiente(),
+      meiosOferecidos: meios,
+      prazoDaLoja: comRevisao,
+      segundaPessoa: process.env[BANDEIRA_DA_SEGUNDA_PESSOA]?.trim() === "1",
+      reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
+      dados: comIdentificacao && cofre !== null ? leitorDosDados(cofre) : null,
+      falhouONome: () => log.error({ outcome: "ficha_do_cliente", error_code: "nao_abriu" }),
+    })
+  : undefined;
+
 /** Os indicadores de vendas (KAM-412), só com a flag. */
 const indicadores = indicadoresLigados(process.env) ? operacoesDosIndicadores(transaccaoDeTenant) : undefined;
 
@@ -521,7 +536,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, indicadores, fichas, variantes, stock, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, gestao, indicadores, fichas, variantes, stock, log }).fetch,
     hostname,
     port: listenPort,
   },

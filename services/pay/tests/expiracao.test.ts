@@ -351,6 +351,27 @@ describe("expiracao: a conta manual (KAM-401)", () => {
     assert.equal(c.cobranca.estado, "emitida");
   });
 
+  it("a loja da mais tempo enquanto se expira: rele-se depois da tranca dela, e nao expira (KAM-411)", async () => {
+    const c = await porPagar();
+    const { transaccao } = c.base;
+    // O prazo novo entra entre a primeira leitura e a tranca, que e quando a loja a larga.
+    const comEspera = (async (tenant: string, trabalho: Parameters<typeof transaccao>[1]) =>
+      transaccao(tenant, async (bd) =>
+        trabalho({
+          query: async (texto: string, valores?: readonly unknown[]) => {
+            if (texto === pagamentos.SQL_TRANCAR_COBRANCA_DA_ENCOMENDA) {
+              (c.cobranca as unknown as Record<string, unknown>)["em_conversa"] = true;
+            }
+            return bd.query(texto, valores);
+          },
+        }),
+      )) as typeof transaccao;
+    assert.deepEqual(await expirarManuais({
+      lojas: async () => [TENANT], transaccao: comEspera, alertar: () => undefined, agora: () => AGORA + 30 * DIA,
+    }), { vistas: 1, expiradas: 0 });
+    assert.equal(c.cobranca.estado, "emitida");
+  });
+
   it("em numerario tambem; a que espera pela confirmacao da loja nunca expira", async () => {
     const c = await porPagar("pendente_confirmacao");
     c.cobranca.metodo = "cod";

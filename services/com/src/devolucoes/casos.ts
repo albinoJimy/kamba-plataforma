@@ -44,8 +44,14 @@ export type MotivoDaFalha = (typeof MOTIVOS_DA_FALHA)[number];
 export const DESFECHOS_DO_DONO = ["reembolsado", "credito", "engano", "falhou"] as const;
 export type DesfechoDoDono = (typeof DESFECHOS_DO_DONO)[number];
 
-/** Os motivos de dinheiro a mais: a encomenda não muda, e pode ficar em crédito ou ser engano. */
+/** Os motivos de dinheiro a mais. Uma entrada do extracto só se junta a um caso destes. */
 export const MOTIVOS_DE_EXCEDENTE: readonly MotivoDeReembolso[] = ["pagamento_duplicado", "pagamento_apos_cancelamento"];
+
+/**
+ * Os motivos em que se devolve sem mexer na encomenda, e que podem ficar em crédito ou ser engano: o
+ * excedente, e a parte que a loja quis devolver ao corrigir uma encomenda paga (KAM-411).
+ */
+export const MOTIVOS_SEM_TRANSICAO: readonly MotivoDeReembolso[] = [...MOTIVOS_DE_EXCEDENTE, "correccao_da_loja"];
 
 /** Quantos casos se mostram. */
 export const CASOS_POR_PAGINA = 100;
@@ -160,7 +166,7 @@ function comoCaso(linha: Readonly<Record<string, unknown>>, prazoDias: number, a
     criadoAt,
     prazoAt: new Date(prazo).toISOString(),
     atrasado: desfecho === null && agora.getTime() > prazo,
-    podeCredito: MOTIVOS_DE_EXCEDENTE.includes(motivo),
+    podeCredito: MOTIVOS_SEM_TRANSICAO.includes(motivo),
     falha:
       desfecho !== null || linha["motivo_da_falha"] == null
         ? null
@@ -247,8 +253,8 @@ export async function resolverCaso(
     if (!(await decidirCaso(cliente, ctx, antes, desfecho, provaRef))) {
       return { feito: false, motivo: "caso_ja_resolvido" };
     }
-    // O excedente não é o dinheiro da encomenda: devolvê-lo não a muda.
-    if (!MOTIVOS_DE_EXCEDENTE.includes(antes.motivo)) {
+    // Devolver o excedente, ou uma parte, não muda a encomenda.
+    if (!MOTIVOS_SEM_TRANSICAO.includes(antes.motivo)) {
       await marcarReembolsada(cliente, ctx, antes, provaRef, bandeiras);
     }
   }

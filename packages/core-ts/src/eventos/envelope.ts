@@ -121,6 +121,8 @@ export const FINALIDADES_POR_VERSAO: ReadonlyMap<number, readonly string[]> = ne
   [3, FINALIDADES as readonly string[]],
   // KAM-399: a `v4` de `order.exception` tem as mesmas dez.
   [4, FINALIDADES as readonly string[]],
+  // KAM-411: e a `v5` dele também.
+  [5, FINALIDADES as readonly string[]],
 ]);
 
 export type Finalidade = (typeof FINALIDADES)[number];

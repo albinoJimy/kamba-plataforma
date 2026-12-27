@@ -1692,6 +1692,8 @@ INVENTARIO = {
         "meio_pagamento": ("text", SIM, None, "nao — por onde o cliente escolheu pagar, de uma lista de quatro"),
         # KAM-398 (revisao do prazo da reserva).
         "prazo_reserva_min": ("integer", SIM, None, "nao — os minutos que a loja da para pagar; nulo sao as 24 h"),
+        # KAM-411 (revisao do painel de gestao).
+        "prolongada_ate": ("timestamp with time zone", SIM, None, "nao — ate quando a loja deu mais tempo para pagar"),
         "expira_at": (
             "timestamp with time zone",
             SIM,
@@ -3524,6 +3526,31 @@ INVENTARIO["order_delivery_log"] = {
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
+INVENTARIO["order_corrections"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "tipo": ("text", NAO, None, "nao"),
+    "motivo": ("text", NAO, None, "nao — uma razao de uma lista de quatro, e nunca texto livre"),
+    "estado": ("text", NAO, None, "nao"),
+    "linhas": ("jsonb", SIM, None, "nao — as linhas da versao nova, na forma do `lines_snapshot`"),
+    "entrega_modo": ("text", SIM, None, "nao"),
+    "entrega_zona_id": ("uuid", SIM, None, "nao"),
+    "entrega_zona_nome": ("text", SIM, None, "como a coluna do mesmo nome da `orders_mirror`: diz o bairro, e nunca a morada"),
+    "entrega_minor": ("bigint", SIM, None, "nao"),
+    "levantamento_ponto_id": ("uuid", SIM, None, "nao"),
+    "levantamento_ponto_nome": ("text", SIM, None, "nao — o nome que a loja da ao sitio onde se levanta"),
+    "total_minor": ("bigint", SIM, None, "nao"),
+    "valor_minor": ("bigint", SIM, None, "nao — a parte a devolver de uma ja paga"),
+    "currency": ("text", NAO, None, "nao — dominio de um valor"),
+    "pedido_evento_id": ("uuid", SIM, None, "nao — o `order.refund_requested` que abriu o caso"),
+    "nova_order_id": ("uuid", SIM, None, "nao"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem corrigiu na plataforma, que e um UUID"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "resolvida_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
 #: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
 #: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
@@ -4533,6 +4560,10 @@ class TestInventario(ComBase):
                         # KAM-399: o pedido de cancelar aponta a encomenda pelo par.
                         "order_cancel_requests_tenant_fk",
                         "order_cancel_requests_order_fk",
+                        # KAM-411: a correccao aponta a encomenda e a que nasce dela, pelo par.
+                        "order_corrections_tenant_fk",
+                        "order_corrections_order_fk",
+                        "order_corrections_nova_order_fk",
                         # KAM-408: a entrega aponta a preparacao, e o registo dela a encomenda.
                         "order_deliveries_tenant_fk",
                         "order_deliveries_order_fk",
@@ -5137,6 +5168,9 @@ class TestInventario(ComBase):
             "order_missing_items_aberta_uq": True,
             # KAM-399 (revisao do cancelamento): **unico**, um por decidir de cada vez.
             "order_cancel_requests_aberto_uq": True,
+            # KAM-411 (revisao do painel de gestao): **unico**, uma proposta de cada vez.
+            "order_corrections_aberta_uq": True,
+            "order_corrections_nova_idx": False,
             # KAM-395 (revisao das moradas de entrega): **unico**, uma por usar por
             # contacto.
             "delivery_addresses_por_usar_uq": True,
@@ -5611,6 +5645,21 @@ class TestInventario(ComBase):
                     "order_cancel_requests_decisao_ck",
                     "order_cancel_requests_por_ck",
                     "order_cancel_requests_decidido_ck",
+                    # KAM-411 (revisao do painel de gestao).
+                    "order_corrections_pkey",
+                    "order_corrections_tipo_ck",
+                    "order_corrections_motivo_ck",
+                    "order_corrections_estado_ck",
+                    "order_corrections_modo_ck",
+                    "order_corrections_entrega_ck",
+                    "order_corrections_total_ck",
+                    "order_corrections_valor_ck",
+                    "order_corrections_currency_ck",
+                    "order_corrections_actor_ck",
+                    "order_corrections_actor_id_ck",
+                    "order_corrections_forma_ck",
+                    "order_corrections_resolvida_ck",
+                    "order_corrections_nova_ck",
                     # KAM-408 (revisao da saida e da entrega).
                     "order_deliveries_pkey",
                     "order_deliveries_estado_ck",

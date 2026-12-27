@@ -727,7 +727,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As cinquenta e tres rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As sessenta e cinco rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -739,8 +739,8 @@ registar_caso(
 #: guardado do KAM-393, as tres dos dados do cliente do KAM-394 as tres da preparacao da encomenda
 #: do KAM-406, as duas da morada do KAM-395, as duas da ficha do produto do KAM-388, as duas do
 #: cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os
-#: indicadores do KAM-412 e, no fim, as tres do stock por ponto do KAM-391 e a da encomenda incerta
-#: do KAM-440.
+#: indicadores do KAM-412 e, no fim, as tres do stock por ponto do KAM-391, a da encomenda incerta
+#: do KAM-440 e as dez da gestao das vendas do KAM-411.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -797,6 +797,16 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-stock-point",
     "rota:com:api/interna:apiInterna:POST:/internal/split-stock",
     "rota:com:api/interna:apiInterna:POST:/internal/order-by-intent",
+    "rota:com:api/interna:apiInterna:POST:/internal/active-reservations",
+    "rota:com:api/interna:apiInterna:POST:/internal/release-reservation",
+    "rota:com:api/interna:apiInterna:POST:/internal/extend-reservation",
+    "rota:com:api/interna:apiInterna:POST:/internal/propose-correction",
+    "rota:com:api/interna:apiInterna:POST:/internal/withdraw-correction",
+    "rota:com:api/interna:apiInterna:POST:/internal/answer-correction",
+    "rota:com:api/interna:apiInterna:POST:/internal/order-corrections",
+    "rota:com:api/interna:apiInterna:POST:/internal/request-partial-refund",
+    "rota:com:api/interna:apiInterna:POST:/internal/lost-sales",
+    "rota:com:api/interna:apiInterna:POST:/internal/customer-record",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -805,7 +815,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As cinquenta, com as metricas e a app sem API, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: Todas, com as metricas e a app sem API, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,
@@ -1236,6 +1246,11 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock",
     # KAM-389: as variantes de um produto.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes",
+    # KAM-411: a gestao das vendas, a correccao de uma encomenda e a ficha do cliente dela.
+    "rota:onboarding-web:painel/gestao:rotasDaGestao:GET:/painel/gestao",
+    "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
+    "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
+    "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1348,6 +1363,12 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento": (404,),
     # KAM-412: as contas sao as do tenant da sessao.
     "rota:onboarding-web:painel/indicadores:rotasDosIndicadores:GET:/painel/indicadores": (200,),
+    # KAM-411: libertar a encomenda de B da 409, porque para o COM ela nao existe no tenant da sessao; a
+    # correccao e a ficha do cliente dela respondem **so** 404.
+    "rota:onboarding-web:painel/gestao:rotasDaGestao:GET:/painel/gestao": (200,),
+    "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao": (409,),
+    "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao": (404,),
+    "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente": (404,),
 }
 
 #: Ataques por rota do painel.
@@ -1511,6 +1532,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "tenant",
                 "sessao",
                 "O pedido de cancelamento (KAM-399) decidiu-se noutro tenant que nao o da "
+                "sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith(("GET:/painel/gestao", "POST:/painel/gestao")):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "As reservas (KAM-411) leram-se ou libertaram-se noutro tenant que nao o da "
                 "sessao: o tenant do pedido foi lido.",
             )
         )

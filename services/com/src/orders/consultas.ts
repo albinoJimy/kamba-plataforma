@@ -588,16 +588,42 @@ export const clientePorAvisar = (o: string): string => `(NOT (${o}.estado IN ('e
                      WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL)
                    OR EXISTS (
                     SELECT 1 FROM platform.order_cancel_requests c
-                     WHERE c.tenant_id = h.tenant_id AND c.order_id = h.order_id AND c.decidido_at <= h.criado_at))))`;
+                     WHERE c.tenant_id = h.tenant_id AND c.order_id = h.order_id AND c.decidido_at <= h.criado_at)
+                   OR ${correccaoProposta(o)} OR (${o}.estado = 'aguarda_pagamento' AND ${o}.prolongada_ate > now()))))`;
+
+/** A loja propôs uma versão nova, e espera pelo cliente (KAM-411). */
+export const correccaoProposta = (o: string): string => `(${o}.estado IN ('criada', 'aguarda_pagamento') AND EXISTS (
+           SELECT 1 FROM platform.order_corrections k
+            WHERE k.tenant_id = ${o}.tenant_id AND k.order_id = ${o}.id AND k.estado = 'proposta'))`;
 
 /** O pedido do cliente para cancelar uma encomenda paga, à espera da loja (KAM-399). `null` se não há. */
 export const cancelamentoPedido = (o: string): string => `(SELECT r.id FROM platform.order_cancel_requests r
            WHERE r.tenant_id = ${o}.tenant_id AND r.order_id = ${o}.id AND r.decisao IS NULL)`;
 
-/** O que a loja já devolveu dos artigos que faltaram (KAM-406): quem aceita cancelar tem de o descontar. */
-export const devolvidoDosQueFaltaram = (o: string): string => `(SELECT coalesce(sum(m.valor_minor), 0) FROM platform.order_missing_items m
+const devolvidoEmFaltas = (o: string): string => `(SELECT coalesce(sum(m.valor_minor), 0) FROM platform.order_missing_items m
            WHERE m.tenant_id = ${o}.tenant_id AND m.order_id = ${o}.id
              AND m.resolucao = 'seguir_sem_ele' AND m.devolvida_at IS NOT NULL)`;
+
+/** As partes que a loja disse que devolvia ao corrigir a encomenda (KAM-411), menos as que foram engano. */
+export const devolucoesPedidas = (o: string): string => `(SELECT coalesce(sum(k.valor_minor), 0) FROM platform.order_corrections k
+           WHERE k.tenant_id = ${o}.tenant_id AND k.order_id = ${o}.id AND k.tipo = 'reembolso_parcial'
+             AND NOT EXISTS (
+                   SELECT 1 FROM platform.refund_cases r
+                     JOIN platform.refund_decisions d ON d.tenant_id = r.tenant_id AND d.refund_case_id = r.id
+                    WHERE r.tenant_id = k.tenant_id AND r.pedido_evento_id = k.pedido_evento_id AND d.desfecho = 'engano'))`;
+
+/**
+ * O que quem aceita cancelar tem de descontar: os artigos que faltaram e a loja já devolveu (KAM-406),
+ * e as partes pedidas ao corrigir, também as que ainda estão por devolver, porque o caso delas segue.
+ */
+export const aDescontar = (o: string): string => `(${devolvidoEmFaltas(o)} + ${devolucoesPedidas(o)})`;
+
+/** O que a loja já devolveu desta encomenda sem a desfazer. */
+export const jaDevolvido = (o: string): string => `(${devolvidoEmFaltas(o)}
+         + (SELECT coalesce(sum(k.valor_minor), 0) FROM platform.order_corrections k
+              JOIN platform.refund_cases r ON r.tenant_id = k.tenant_id AND r.pedido_evento_id = k.pedido_evento_id
+              JOIN platform.refund_decisions d ON d.tenant_id = r.tenant_id AND d.refund_case_id = r.id
+             WHERE k.tenant_id = ${o}.tenant_id AND k.order_id = ${o}.id AND d.desfecho IN ('reembolsado', 'credito')))`;
 
 /**
  * O que a loja já confirmou de um pagamento que ainda não fechou (KAM-510). `null` sem cobrança por
@@ -642,7 +668,7 @@ export const SQL_VISTA = `
          ${entregaDaEncomenda("orders_mirror")} AS entrega_estado,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
          ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
-         ${devolvidoDosQueFaltaram("orders_mirror")} AS devolvido_minor,
+         ${aDescontar("orders_mirror")} AS devolvido_minor,
          ${recebidoPorConcluir("orders_mirror")} AS recebido_por_concluir
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
@@ -663,7 +689,7 @@ export const SQL_VISTA_POR_NUMERO = `
          ${entregaDaEncomenda("orders_mirror")} AS entrega_estado,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
          ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
-         ${devolvidoDosQueFaltaram("orders_mirror")} AS devolvido_minor,
+         ${aDescontar("orders_mirror")} AS devolvido_minor,
          ${recebidoPorConcluir("orders_mirror")} AS recebido_por_concluir
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
@@ -717,7 +743,8 @@ export const SQL_VISTA_POR_NUMERO = `
  * A `situacao` e os três números dela são da última cobrança (KAM-403), e só enquanto a
  * encomenda não está paga.
  *
- * A `cobranca_vencida` olha para a última cobrança, e só com a encomenda por pagar. Em
+ * A `cobranca_vencida` olha para a última cobrança, e só com a encomenda por pagar. O tempo que a loja
+ * deu a mais (`prolongada_ate`, KAM-411) conta, como no `tentar_ate`. Em
  * numerário é sempre falsa: paga-se ao levantar ou ao receber. Conta a cobrança (`cod`) e a
  * escolha do cliente, que pode já ter mudado sem a cobrança a ter seguido.
  *
@@ -731,7 +758,8 @@ export const SQL_LISTAR = `
          estado = 'aguarda_pagamento'
          AND COALESCE(meio_pagamento, '') NOT IN ('numerario_loja', 'numerario_entrega')
          AND COALESCE((
-           SELECT c.estado = 'emitida' AND c.metodo <> 'cod' AND c.valid_until <= now()
+           SELECT c.estado = 'emitida' AND c.metodo <> 'cod'
+                  AND greatest(c.valid_until, CASE WHEN c.provider = 'manual' THEN orders_mirror.prolongada_ate END) <= now()
              FROM platform.payment_charges c
             WHERE c.tenant_id = orders_mirror.tenant_id AND c.order_id = orders_mirror.id
             ORDER BY c.tentativa DESC
@@ -742,11 +770,14 @@ export const SQL_LISTAR = `
          ${entregaDaEncomenda("orders_mirror")} AS entrega_estado,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
          ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
-         s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate
+         ${correccaoProposta("orders_mirror")} AS correccao_proposta,
+         s.situacao, s.recebido_minor, s.falta_minor, greatest(s.tentar_ate, s.dada) AS tentar_ate
     FROM platform.orders_mirror
     LEFT JOIN LATERAL (
-      SELECT x.situacao, x.recebido_minor, x.falta_minor, x.tentar_ate
-        FROM (SELECT p.id
+      SELECT x.situacao, x.recebido_minor, x.falta_minor, x.tentar_ate,
+             -- O prazo que a loja deu (KAM-411) não passa para uma referência.
+             CASE WHEN u.provider = 'manual' THEN orders_mirror.prolongada_ate END AS dada
+        FROM (SELECT p.id, p.provider
                 FROM platform.payment_charges p
                WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id
                ORDER BY p.tentativa DESC

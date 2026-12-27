@@ -268,6 +268,9 @@ async function _escrever(
 ): Promise<DesfechoDaExpiracao> {
   try {
     const escrita = await deps.transaccao(tenantId, async (bd): Promise<DesfechoDaExpiracao> => {
+      // A loja pode estar a dar mais tempo (KAM-411): relê-se com a tranca dela na mão, e não antes.
+      const antes = (await bd.query(SQL_ESTADO_DA_COBRANCA, [vencida.chargeId])).rows[0];
+      if (antes !== undefined) await bd.query(pagamentos.SQL_TRANCAR_COBRANCA_DA_ENCOMENDA, [antes.order_id]);
       const linha = (await bd.query(SQL_ESTADO_DA_COBRANCA, [vencida.chargeId])).rows[0];
       if (linha === undefined || String(linha.estado) !== "emitida") return "paga";
       if (linha.em_conversa === true) return "adiada";

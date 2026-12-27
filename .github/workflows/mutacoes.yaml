@@ -84,14 +84,14 @@ jobs:
   # A lista inteira, repartida por fatias
   # ---------------------------------------------------------------------------
   #
-  # `--fatia i/16` leva a i-esima fatia do `repartir` de `db/mutacoes.py`, que junta
+  # `--fatia i/18` leva a i-esima fatia do `repartir` de `db/mutacoes.py`, que junta
   # as mutacoes das suites de linha de base cara em poucas fatias e as equilibra pelo
   # tempo medido, e nao pelo numero.
   #
   # `fail-fast: false` porque o relatorio interessa todo: saber que duas fatias
   # tem sobreviventes vale mais do que parar na primeira.
   fatias:
-    name: "mutacoes — fatia ${{ matrix.fatia }}/16"
+    name: "mutacoes — fatia ${{ matrix.fatia }}/18"
     needs: aplicaveis
     runs-on: ubuntu-latest
     # **Medido no runner a 2026-10-26**, na primeira execucao que chegou a medir
@@ -129,16 +129,19 @@ jobs:
     # levaram 100 a 146. A linha de base da `tests_entrada` ja leva 17 minutos, e corria nas dezasseis.
     # Passa a correr em poucas (`repartir`): com os tempos dessa noite, a conta da 105 minutos por
     # fatia. **E uma conta**, como a de cima; o `test_mutacoes.py` avermelha quando ela passar dos 125.
+    #
+    # **Passou, a 2026-12-27** (KAM-411): com 2202 mutacoes a conta dava 126. O tecto e o limite do ensaio
+    # ficam, e as fatias passam a dezoito, nove de cada vez, que continuam a ser duas voltas: 114 minutos.
     timeout-minutes: 150
     permissions:
       contents: read
       packages: read
     strategy:
       fail-fast: false
-      # Oito de cada vez, para a prova nao ocupar os runners dos PRs da manha.
-      max-parallel: 8
+      # Nove de cada vez, para a prova nao ocupar os runners dos PRs da manha.
+      max-parallel: 9
       matrix:
-        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v5
       # A mesma preparacao dos gates 4, 6 e 8, e **nao** uma segunda receita.
@@ -190,7 +193,7 @@ jobs:
             fi
             reparticao="1/1"
           else
-            reparticao="${FATIA}/16"
+            reparticao="${FATIA}/18"
           fi
           # Caminho absoluto: o corredor corre algumas suites com o
           # directorio de trabalho dentro da copia, e um `.venv/...` relativo
