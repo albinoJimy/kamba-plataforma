@@ -69,12 +69,14 @@ KAM-064.
 from __future__ import annotations
 
 import functools
+import json
 import re
 import time
 from collections.abc import Callable
 from typing import Any, Final
 
 from kamba_core.idx import ajuda, pesquisa
+from kamba_core.idx import sugestoes as sugestoes_mod
 from kamba_core.idx.embeddings import ConsultaVectorial
 from kamba_core.idx.metricas import METRICAS as METRICAS_DO_IDX
 
@@ -103,6 +105,12 @@ FILTRO_DAS_CATEGORIAS: Final = "categorias"
 FILTRO_DAS_ALTERNATIVAS: Final = "alternativas_a"
 #: O artigo cuja referencia o texto diz, e mais nada: sem ele, nao pesquisa.
 FILTRO_DA_REFERENCIA: Final = "referencia"
+#: KAM-413. O que juntar a um carrinho: os `sku` dele em JSON, o que se acabou de juntar a frente.
+FILTRO_DAS_SUGESTOES: Final = "sugestoes_para"
+
+_DA_AJUDA: Final = frozenset(
+    (FILTRO_DAS_CATEGORIAS, FILTRO_DAS_ALTERNATIVAS, FILTRO_DA_REFERENCIA, FILTRO_DAS_SUGESTOES)
+)
 
 #: Quanto a leitura da referencia pode levar do tecto da pesquisa. *Proposta*.
 TECTO_DA_REFERENCIA_MS: Final = 300
@@ -175,6 +183,8 @@ def _ajudar(pedido: Pedido, filtros: dict[str, str], *, com_codigo: bool = False
     inicio = time.perf_counter()
     if FILTRO_DA_REFERENCIA in filtros:
         return Resposta(data={"candidatos": _pela_referencia(pedido, com_codigo)})
+    if FILTRO_DAS_SUGESTOES in filtros:
+        return Resposta(data={"candidatos": _sugestoes(pedido, filtros[FILTRO_DAS_SUGESTOES])})
     dados: dict[str, Any] = {"candidatos": (), "categorias": ()}
     sku = filtros.get(FILTRO_DAS_ALTERNATIVAS)
     try:
@@ -195,6 +205,25 @@ def _ajudar(pedido: Pedido, filtros: dict[str, str], *, com_codigo: bool = False
             raise TimeoutError(f"a ajuda da pesquisa passou do tecto de {pedido.timeout_ms} ms") from erro
         raise
     return Resposta(data=dados)
+
+
+def _sugestoes(pedido: Pedido, carrinho: str) -> tuple[dict[str, Any], ...]:
+    """O que juntar ao carrinho (KAM-413): nada, se a loja as desligou."""
+    try:
+        skus = json.loads(carrinho)
+    except ValueError:
+        skus = None
+    if not isinstance(skus, list) or not all(isinstance(s, str) for s in skus):
+        raise ErroDeBackend(VALIDATION_ERROR, f"`{FILTRO_DAS_SUGESTOES}` leva uma lista de `sku`")
+    try:
+        lidas = sugestoes_mod.sugestoes(
+            pedido.ligacao, pedido.ctx.tenant_id, skus, tecto_ms=pedido.timeout_ms
+        )
+    except Exception as erro:
+        if _e_cancelamento(erro):
+            raise TimeoutError(f"as sugestoes passaram do tecto de {pedido.timeout_ms} ms") from erro
+        raise
+    return tuple({**linha, "score": 1.0} for linha in lidas)
 
 
 def executar(
@@ -237,7 +266,7 @@ def executar(
             "de backend `idx` sem tomada e defeito de registo, nao resposta"
         )
     filtros = dict(pedido.args.filtros)
-    if {FILTRO_DAS_CATEGORIAS, FILTRO_DAS_ALTERNATIVAS, FILTRO_DA_REFERENCIA} & set(filtros):
+    if _DA_AJUDA & set(filtros):
         return _ajudar(pedido, filtros, com_codigo=com_codigo)
     tecto_de_preco = _tecto_de_preco(filtros)
     # O prazo do vector cabe no tecto da tool: quem o corta e o `procurar`,
@@ -456,6 +485,7 @@ __all__ = [
     "FILTRO_DAS_ALTERNATIVAS",
     "FILTRO_DA_REFERENCIA",
     "FILTRO_DAS_CATEGORIAS",
+    "FILTRO_DAS_SUGESTOES",
     "FILTRO_DE_PRECO",
     "LIMIAR_DO_RRF",
     "LigacaoVectorial",

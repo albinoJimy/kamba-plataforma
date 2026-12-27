@@ -48,6 +48,7 @@ from .arestas import (
 from .cancelar_encomenda import numero_do_toque
 from .entrega import em_falta
 from .leitura import e_saudacao
+from .sugestoes import sugeridos_no_turno
 
 ATENDIMENTO_INICIAL: Final = "atendimento_inicial"
 IDENTIFICACAO_DA_INTENCAO: Final = "identificacao_da_intencao"
@@ -204,6 +205,8 @@ def _do_carrinho(fim: Mapping[str, Any], avisos: tuple[str, ...]) -> str | None:
     """O que o turno fez ao carrinho que esta a espera, ou `None` se falou de outra coisa."""
     carrinho = fim["cart"]
     do_turno = fim.get("carrinho_do_turno") or {}
+    if sugeridos_no_turno(fim):
+        return CARRINHO  # KAM-413: mostrou-se o carrinho, e nao se perguntou nada para o fechar
     falta_a_entrega = em_falta(carrinho.get("entrega")) is not None
     if _mostrou_o_resumo(fim):
         por_escolher = carrinho.get("ponto_em_falta") or falta_a_entrega

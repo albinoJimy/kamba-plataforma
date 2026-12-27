@@ -1442,6 +1442,26 @@ tem de vir inteira e sem espaços; «quero a cam-001 e arroz» mostra só a cam-
 cliente escolher; com a flag desligada, tocar numa lista antiga de categorias ainda pesquisa; e as pesquisas pela referência não entram
 na latência do IDX. Ler «material de construção» como categoria vale também só com os filtros.
 
+**O que se sugere a quem junta um artigo (KAM-413, atrás de `KAMBA_SUGESTOES`, desligada; pede os filtros do KAM-386, a jornada, o
+tradutor de escolhas e o carrinho de várias linhas).** Uma vez por carrinho, a resposta ao artigo que entrou leva até três produtos da
+loja numa lista, com o preço, e «Não, obrigado» no fim. É o `vendedor/sugestoes.py`, chamado no fim do `cart_build`, sem nó nem aresta novos.
+
+- **A lista toma o lugar do «Confirmar» nessa resposta**, porque uma mensagem da Meta leva uma só acção. O total e as linhas saem na
+  mesma. «Não, obrigado» traz o carrinho com o que falta: a modalidade, o ponto ou o «Confirmar».
+- **Tocar num produto** abre-o, com «Ver o carrinho» no lugar de «Outro produto». O carrinho não muda até se escolher uma quantidade.
+- **Uma recusa escrita fala da sugestão, e nunca do carrinho** (`leitura_da_sugestao.py`). «Não quero», «não quero o cinto», «só isso»
+  e «deixa estar» seguem com o que lá está, também com um produto sugerido aberto. Só «cancela», «já não quero» e «esvazia o carrinho»
+  o largam, e «não quero a camisa» tira a camisa.
+- **O que vem ao lado da recusa**, na mesma mensagem ou no mesmo lote, segue o caminho de sempre: um colega, um pagamento, uma
+  pergunta, outra compra. Os nós lêem as mensagens sem as cláusulas recusadas, e no estado ficam só os índices delas.
+- **«Sim»** abre a única sugestão, e com várias pergunta qual, como «quero os três»; a lista repetida leva o preço de agora. Um número
+  é a quantidade do artigo que entrou. Uma morada escrita aqui lê-se como nas perguntas da entrega, e não chega ao modelo.
+- **Não sai** numa resposta com outro aviso ou pergunta, num carrinho guardado que volta, num pedido refeito, nem com a loja a dizer
+  que não (`carrinho.sugerir`). Fora do modo do bot o AGR não corre.
+- **Uma leitura que falha ou demora** deixa a resposta de sempre, e a sugestão fica para o artigo seguinte.
+
+**Limites:** a mesma categoria pode dar um substituto, e não um complemento; e as compras só pesam a partir de três pessoas.
+
 **A encomenda que ficou sem resposta (KAM-440, atrás de `KAMBA_ENCOMENDA_INCERTA`, desligada).** O COM não respondeu ao «Confirmar», e a
 encomenda pode existir. O cliente fica a saber como ficou sem escrever nada, e nunca há duas.
 
@@ -3100,3 +3120,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.82 | 2026-12-26 | KAM-510 | §7-F: a consulta diz a parte já recebida também enquanto a loja confirma o resto |
 | 1.83 | 2026-12-27 | KAM-440 | §7-F: a encomenda que ficou sem resposta confirma-se no COM, no turno e depois dele, atrás de flag desligada |
 | 1.84 | 2026-12-27 | KAM-389 | §7-F: a cor e o tamanho perguntam-se antes do carrinho, um de cada vez, atrás de flag desligada |
+| 1.85 | 2026-12-27 | KAM-413 | §7-F: até três produtos a quem junta um artigo ao carrinho, uma vez por carrinho, atrás de flag desligada |

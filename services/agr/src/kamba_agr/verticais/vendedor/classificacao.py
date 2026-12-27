@@ -16,16 +16,19 @@ from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
 from ...escolhas import Aberta, Opcao, frase_limpa
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import OPCAO_VER_O_MENU, PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER, PREFIXO_DO_MEIO
+from ...saida import OPCAO_VER_O_MENU, PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER, PREFIXO_DE_SEGUIR, PREFIXO_DO_MEIO
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.saida_da_encomenda import escreveu_um_dia
 from ...tls.preparacao import escreveu_uma_saida
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
+from . import leitura_da_sugestao as da_sugestao
+from . import sugestoes
 from .ajuda import escreveu_uma_referencia, quantas_do_codigo
 from .apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
     ORIGEM_SEM_DESTINO,
+    _avisos_com,
     _botao_do_turno,
     _fora_do_ciclo,
     _mensagens_deste_turno,
@@ -129,7 +132,7 @@ def classify(deps: Dependencias):
     """Linhas 11 a 17: a intencao. Regras primeiro, modelo so se preciso (§15.1)."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        aberta = None
+        aberta, recusas = None, ()
         botao = _botao_do_turno(estado)
         if deps.entrega and ja_respondeu(estado):
             # KAM-395. O `guard_in` ja leu a resposta: e o `cart_build` que mostra o passo seguinte.
@@ -147,7 +150,7 @@ def classify(deps: Dependencias):
                 estado, {"intent": "encomenda", "botao": escrito, "input_kind": "interactive"}
             )
         if deps.tradutor and botao:
-            contar(deps, estado, pergunta_do_id(botao), "toque")
+            contar(deps, estado, sugestoes.pergunta_do_toque(estado, botao), "toque")
             actual = _artigo_a_vista_de_uma_quantidade_antiga(deps, estado, botao)
             if actual is not None:
                 # KAM-458: a lista e de antes da flag e nao diz de que artigo e. Mostra-se o que
@@ -155,13 +158,17 @@ def classify(deps: Dependencias):
                 estado = dict(estado, botao=actual)
         elif deps.tradutor:
             aberta = await opcoes_abertas(deps, estado)
+            recusas = da_sugestao.ler_a_recusa(deps, estado, aberta)[1]
+            if recusas:
+                # KAM-413: «não quero» fala da sugestao, e o que vem ao lado segue o caminho de sempre.
+                estado = dict(estado, escolha_do_turno={"recusas": recusas})
         # KAM-393. O carrinho de outra conversa volta antes de a frase ir a qualquer regra.
         delta = await retomar_no_classify(deps, estado) or await _intencao(estado, aberta)
         if botao and estado.get("botao") != botao and estado.get("botao"):
             delta = dict(delta, botao=estado["botao"])
         if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
             pergunta = pergunta_dos_ids([o.id for o in aberta.opcoes])
-            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados", "artigo", "variante")
+            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados", "artigo", "variante", "sugestao")
             contar(deps, estado, pergunta, "escrito" if respondida else "sem_correspondencia")
         if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
             "intent"
@@ -174,6 +181,7 @@ def classify(deps: Dependencias):
         if (
             _separar_o_cancelamento(estado)[0]
             and estado.get("input_kind") != "interactive"
+            and not str(delta.get("botao") or "").startswith(PREFIXO_DE_SEGUIR)
             and not (deps.varias_linhas and pedido_escrito(deps, estado) is not None)
         ):
             # KAM-426: «cancela» e, no mesmo lote, outro pedido. O carrinho larga-se na
@@ -192,21 +200,27 @@ def classify(deps: Dependencias):
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
         if estado.get("variante") and (delta.get("cart", ...) is None or quer_outro_produto(estado)):
             delta = dict(delta, variante=None)  # KAM-389: largou a compra
+        if recusas:
+            delta["escolha_do_turno"] = {**(delta.get("escolha_do_turno") or {}), "recusas": recusas}
         return fechar_a_pergunta(estado, delta)
 
     async def _escolhida(
         estado: dict[str, Any], opcao: Opcao, como: str
     ) -> dict[str, Any]:
         """A resposta escrita vale pelo toque na opcao: o resto do grafo le o id (KAM-458)."""
-        contar(deps, estado, pergunta_do_id(opcao.id), como)
+        contar(deps, estado, sugestoes.pergunta_do_toque(estado, opcao.id), como)
         tocado = {"botao": opcao.id, "input_kind": "interactive"}
         return {**await _intencao(dict(estado, **tocado), None), **tocado}
 
     def _repetir(
         estado: dict[str, Any], opcoes: tuple[Opcao, ...], como: str, frase: str = "qual_das_opcoes"
     ) -> dict[str, Any]:
-        """As opcoes outra vez, sem adivinhar. As de artigo passam pelo `retrieve`, que as le de novo."""
+        """As opcoes outra vez, sem adivinhar. As de artigo passam pelo `retrieve`, que as le de novo.
+
+        As de uma sugestao (KAM-413) levam a saida delas, o «Não, obrigado».
+        """
         contar(deps, estado, pergunta_dos_ids([o.id for o in opcoes]), como)
+        seguir = next((o.id for o in opcoes if o.id.startswith(PREFIXO_DE_SEGUIR)), None)
         artigos = tuple(o for o in opcoes if pergunta_do_id(o.id) == "resultados")
         return {
             "intent": "produto" if artigos else "outro",
@@ -215,6 +229,7 @@ def classify(deps: Dependencias):
                     {"id": o.id, "rotulo": o.rotulo, "detalhe": o.detalhe} for o in artigos or opcoes
                 ),
                 "frase": frase,
+                **({"seguir": seguir} if seguir else {}),
             },
         }
 
@@ -279,6 +294,13 @@ def classify(deps: Dependencias):
         if deps.menu_de_entrada and not botao and not estado.get("degradado"):
             # KAM-383. Antes do «cancelar»: «não quero», a frente de um carrinho guardado, larga-o.
             escolhidas = o_que_a_resposta_escolhe(_texto_do_turno(estado), aberta)
+            if len(escolhidas) == 1:
+                return await _escolhida(estado, escolhidas[0], "escrito")
+            if escolhidas:
+                return _repetir(estado, escolhidas, "ambigua")
+        if deps.tradutor and not botao:
+            # KAM-413. Antes do «cancelar» e do carrinho escrito: «quero os três» fala da sugestao.
+            escolhidas = da_sugestao.o_que_a_resposta_escolhe(deps, estado, aberta)
             if len(escolhidas) == 1:
                 return await _escolhida(estado, escolhidas[0], "escrito")
             if escolhidas:
@@ -387,7 +409,7 @@ def classify(deps: Dependencias):
             # KAM-458. Antes da pesquisa e do modo degradado: as regras nao precisam de modelo.
             if len(achadas) == 1:
                 return await _escolhida(estado, achadas[0], "escrito")
-            return _repetir(estado, achadas, "ambigua")
+            return _repetir(estado, da_sugestao.com_a_saida(achadas, aberta), "ambigua")
         if ao_eixo is not None and aberta is not None and pergunta_dos_ids([o.id for o in aberta.opcoes]) == "variante":
             return {"intent": "comprar"}  # KAM-389: «sim» ao «Que cor quer?», e o `cart_build` volta a perguntar
         if estado.get("degradado"):

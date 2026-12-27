@@ -12,7 +12,7 @@
  */
 
 /** A versão do catálogo, a do ficheiro da política. */
-export const VERSAO_DO_CATALOGO = "1.3.0";
+export const VERSAO_DO_CATALOGO = "1.4.0";
 
 /** O valor de uma definição: sim ou não, um inteiro, ou o código de uma opção. */
 export type ValorDaDefinicao = boolean | number | string;
@@ -118,6 +118,13 @@ export const CARRINHO_LEMBRAR_APOS = {
   omissao: 120,
   minimo: 60,
   maximo: 720,
+} as const satisfies Definicao;
+
+/** Se a loja sugere produtos a quem junta um artigo ao carrinho (KAM-413). Lê-a o AGR. */
+export const CARRINHO_SUGERIR = {
+  chave: "carrinho.sugerir",
+  tipo: "booleano",
+  omissao: true,
 } as const satisfies Definicao;
 
 /** Se o Assistente pede um segundo contacto antes da encomenda (KAM-394). */
@@ -261,6 +268,7 @@ export const CATALOGO: readonly Definicao[] = [
   CARRINHO_GUARDAR_DIAS,
   CARRINHO_LEMBRAR,
   CARRINHO_LEMBRAR_APOS,
+  CARRINHO_SUGERIR,
   CLIENTE_SEGUNDO_CONTACTO,
   CLIENTE_EMAIL,
   CLIENTE_OBSERVACOES,

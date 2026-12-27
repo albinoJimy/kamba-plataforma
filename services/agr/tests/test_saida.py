@@ -304,6 +304,8 @@ class TestTitulosDosBotoes(unittest.TestCase):
             f"{saida.PREFIXO_DE_MANTER_ENCOMENDA}K7PX2QA9",
             # KAM-387: uma categoria da loja.
             f"{saida.PREFIXO_DA_CATEGORIA}moda",
+            # KAM-413: seguir com o carrinho.
+            f"{saida.PREFIXO_DE_SEGUIR}65082F18EF5FAFF61ADAF767D6",
             # KAM-383: o menu de entrada e a retoma.
             saida.OPCAO_COMPRAR,
             saida.OPCAO_PROCURAR,

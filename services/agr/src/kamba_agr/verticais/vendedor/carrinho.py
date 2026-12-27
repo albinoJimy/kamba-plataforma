@@ -194,7 +194,9 @@ def cart_build(deps: Dependencias):
         if not (delta.get("draft") or {}).get("variante"):
             # KAM-389: com outras combinacoes do mesmo produto, nao se oferecem outros produtos.
             delta = await na_compra(deps, estado, delta)
-        return com_a_escolha_de_agora(estado, delta)
+        from .sugestoes import com_sugestoes
+
+        return await com_sugestoes(deps, estado, com_a_escolha_de_agora(estado, delta))
 
     async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
         tocada = _opcao_do_turno(estado)

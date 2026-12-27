@@ -613,6 +613,16 @@ diferencas:
     credor: KAM-389
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_SUGESTOES"
+      - "onboarding-web:KAMBA_SUGESTOES"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-413: até três produtos para juntar ao carrinho. Falta medir em `staging`, aprovar os textos e a ordem do
+      fundador para produção. O `agr` só vale com a `KAMBA_FILTROS_DA_PESQUISA`; no painel, mostra a definição que as desliga.
+    credor: KAM-413
+  - eixo: variavel
+    nomes:
       - "com:COM_RESERVA_NA_CRIACAO"
     difere: só em staging
     estado: em_falta
