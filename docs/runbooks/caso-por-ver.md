@@ -74,7 +74,7 @@ SELECT tenant_id, caso_id, especie, causa, caso_estado, desde FROM platform.v_ca
 
 | O que se vê | O que é |
 |---|---|
-| `em_triagem_automatica` | o `onboarding-lote` não o pôs na fila: o registo dele diz `triagem` entre os passos que falharam |
+| `em_triagem_automatica` | o `onboarding-lote` não o pôs na fila: o registo dele diz `drenar` entre os passos que falharam |
 | `aberto` | ninguém respondeu a tempo (§2) |
 | `continua_parada` | levantou-se a suspensão, e a loja já estava restrita antes: é preciso pô-la a vender à mão (ticket) |
 | `por_aplicar` | a resposta não chegou à loja: o registo do `onboarding-lote` diz `reaplicar` |

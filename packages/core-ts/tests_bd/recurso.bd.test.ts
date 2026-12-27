@@ -376,6 +376,23 @@ describe("o recurso de uma loja limitada contra a base (KAM-529)", () => {
     assert.deepEqual(await eventos(tenant), ["avisada", "decidida", "levantada"]);
   });
 
+  it("uma decisão das vendas por aplicar continua à vista, mesmo que a loja se limite por outra razão (KAM-542)", async () => {
+    const tenant = await loja("vendas-por-aplicar");
+    await vendasPorMarcar(tenant);
+    await processo().fila.correr();
+    const limitarPorOutraRazao = async () => {
+      await sinal(tenant, "confirmacao_suspeita", "media");
+      await processo().trust.avaliarEscada(tenant, { id: randomUUID() } as never);
+      assert.equal(await processo().trust.passoEmVigor(tenant), "limitacao");
+    };
+    await decidir(tenant, "aprovar");
+    await limitarPorOutraRazao();
+    assert.deepEqual((await processo(naoSeUsa).fila.correr()).falhas, ["reaplicar"]);
+    assert.deepEqual((await pendentes(tenant)).map((p) => [p.origem, p.caso_estado]), [["vendas_por_marcar", "decidido"]]);
+    assert.deepEqual((await processo().fila.correr()).falhas, []);
+    assert.deepEqual(await pendentes(tenant), []);
+  });
+
   it("parado: por entrar na fila, por decidir e por aplicar", async () => {
     const tenant = await loja("parado");
     await limitar(tenant);
@@ -390,8 +407,13 @@ describe("o recurso de uma loja limitada contra a base (KAM-529)", () => {
     assert.equal(await parado(), false);
     await mexer("fila_at = now() - interval '9 days', sla_alerta_at = now() - interval '1 minute'");
     assert.equal(await parado(), true);
+    await admin.query(
+      `INSERT INTO platform.review_decision_log (case_id, tenant_id, revisor_id, decisao, regra, em)
+       SELECT id, tenant_id, gen_random_uuid(), 'escalar', 'ensaio', now() - interval '1 day' FROM platform.review_case WHERE tenant_id = $1 AND tipo = 'recurso'`,
+      [tenant],
+    );
     await decidir(tenant, "aprovar");
-    assert.equal(await parado(), false, "acabou de se decidir");
+    assert.equal(await parado(), false, "acabou de se decidir: conta a última decisão, e não a de ontem");
     await admin.query("BEGIN");
     await admin.query("SET LOCAL session_replication_role = replica");
     await admin.query("UPDATE platform.review_decision_log SET em = em - interval '61 minutes' WHERE tenant_id = $1", [tenant]);
