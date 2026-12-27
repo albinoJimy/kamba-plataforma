@@ -28,7 +28,7 @@
  */
 
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 
 import pg from "pg";
@@ -45,7 +45,9 @@ import { sha256Hex, tratarCorpo, type Encaminhador } from "../src/entrada/index.
 import { explodir } from "../src/entrada/explosao.ts";
 import { estagioDosStatuses } from "../src/outbound/index.ts";
 import { conteudoSha256, politicaCorrente } from "../src/screening/index.ts";
+import { SQL_GUARDAR_CONTA } from "../src/hnd/consultas.ts";
 import type { ConjuntoSql } from "../src/revisao/index.ts";
+import type { CofreDaLigacao } from "../src/secrets/index.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
 import { efeitosDoLote, montarProcesso } from "../../../services/onboarding-web/src/lote/processo.ts";
 import { goLiveDoPainel, testeDaActivacao } from "../../../services/onboarding-web/src/painel/teste.ts";
@@ -85,7 +87,7 @@ const tenants: string[] = [];
 /** Os ensaios dizem o mapa: com o da imagem, a primeira aprovação verdadeira partia-os. */
 const POR_APROVAR: MapaDeTratamentos = { aprovada: null, viva: "1.0+0123456789ab" };
 
-function processo(ambiente?: string, mapa: MapaDeTratamentos = POR_APROVAR) {
+function processo(ambiente?: string, mapa: MapaDeTratamentos = POR_APROVAR, atendimento?: Pick<CofreDaLigacao, "ler">) {
   return montarProcesso({
     lote: lote as unknown as ConjuntoSql,
     app: app as unknown as ConjuntoSql,
@@ -94,7 +96,17 @@ function processo(ambiente?: string, mapa: MapaDeTratamentos = POR_APROVAR) {
     relogio,
     ambiente,
     mapa,
+    ...(atendimento === undefined ? {} : { atendimento }),
   });
+}
+
+/** A conta do atendimento da loja, e um cofre com os três segredos dela (KAM-448). */
+async function comAtendimento(tenant: string): Promise<Pick<CofreDaLigacao, "ler">> {
+  const numero = randomInt(1, 2 ** 31);
+  await admin.query(SQL_GUARDAR_CONTA, [
+    tenant, "chatwoot", numero, numero, numero, numero, `chatwoot_bot_token/${tenant}`, `chatwoot_user_token/${tenant}`,
+  ]);
+  return { ler: async (refs) => new Map(refs.map((ref) => [ref, "valor-de-ensaio"])) };
 }
 
 /** Um caso na `fase`, com o tenant que o KAM-092 já teria provisionado. */
@@ -673,8 +685,9 @@ describe("a activação no lote contra a base", () => {
     agora = haPouco(5_000);
     const [, tenant] = await prontaParaActivar();
     const viva = "1.0+0123456789ab";
+    const atendimento = await comAtendimento(tenant);
     const volta = async (aprovada: string) =>
-      (await processo("prod", { aprovada, viva }).cicloDaActivacao.correr()).goLive.filter((g) => g.tenantId === tenant);
+      (await processo("prod", { aprovada, viva }, atendimento).cicloDaActivacao.correr()).goLive.filter((g) => g.tenantId === tenant);
     assert.deepEqual(await volta("1.0+ba9876543210"), [{ tenantId: tenant, recusada: true, faltas: ["mapa_desactualizado"] }]);
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });
     assert.deepEqual(await volta(viva), []);
