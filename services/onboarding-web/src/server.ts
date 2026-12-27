@@ -55,7 +55,7 @@
 
 import { serve } from "@hono/node-server";
 import pg from "pg";
-import { pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
+import { LIMITES_DA_CHAVE_DO_PEDIDO, LIMITES_DE_UM_PEDIDO, pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
 import type { GateDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados, cifraDoContacto, ContactoPorSms } from "@kamba/core-ts/avisos";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
@@ -657,13 +657,18 @@ const MOMENTO_DO_AVISO: Record<MomentoDoAviso, string> = {
 };
 
 /** Um *pool* `pg` com os dois ouvintes de `error` (ver o `montarTroca`). */
-function poolDe(url: string, nome: string, ligacoes: number): pg.Pool {
+function poolDe(
+  url: string,
+  nome: string,
+  ligacoes: number,
+  limites: { readonly [L in keyof typeof LIMITES_DE_UM_PEDIDO]: number } = LIMITES_DE_UM_PEDIDO,
+): pg.Pool {
   const pool = new pg.Pool({
     connectionString: url,
     max: ligacoes,
-    // ***Proposta***: uma base que não responde dá erro ao fim de 5 s, e o
-    // pedido recebe-o, em vez de ficar pendurado à espera de ligação.
-    connectionTimeoutMillis: 5_000,
+    // Uma base que não responde, ou uma tranca que não se solta, dá erro, e o
+    // pedido recebe-o em vez de ficar pendurado com a ligação na mão (KAM-539).
+    ...limites,
     application_name: `onboarding-web:${nome}`,
   });
   // Uma ligação que cai não pode derrubar o processo, e há dois sítios onde
@@ -864,7 +869,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     anelDaAssinatura: [assinatura, assinaturaAnterior],
     // Sem base, a das rotas, em memória: só em `dev` e `staging` (em `prod` a
     // base é obrigatória). Ver a nota do módulo.
-    idempotencia: NA_BASE ? new IdempotenciaNaBase(poolDe(URL_DA_APP, "idempotencia", LIGACOES_DA_IDEMPOTENCIA)) : undefined,
+    idempotencia: NA_BASE ? new IdempotenciaNaBase(poolDe(URL_DA_APP, "idempotencia", LIGACOES_DA_IDEMPOTENCIA, LIMITES_DA_CHAVE_DO_PEDIDO)) : undefined,
     precoMaximoKz: precoMaximoKz(process.env["PAINEL_PRECO_MAXIMO_KZ"]),
     // KAM-390: a mesma do COM. Só «1» a liga.
     stockDoDono: process.env["COM_STOCK_DO_DONO"]?.trim() === "1",

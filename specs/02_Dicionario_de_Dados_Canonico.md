@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.298 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.299 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7089,6 +7089,15 @@ desenho e os limites estão em `tickets/KAM-538.md` e em `../docs/evidencia/KAM-
 | O que deu o recurso | `recurso` ∈ {`aceite`, `mantido`} | — | *proposta*. Na resposta do `GET /api/documentos`; nulo se não houve, ou se já não explica a etapa. `aceite` numa recusa quer dizer que ela tem outra razão |
 | Voltar dias depois | `GET /entrar/voltar`, `POST /api/voltar`, `POST /api/voltar/codigo` | — | *proposta*. Com o NIF e um código mandado ao telefone **daquele registo**. A resposta é a mesma quando o NIF não tem registo, e a referência vai cifrada, com o domínio `kamba/onboarding/volta/v1`. Vinte pedidos e vinte conferências por rede e por hora |
 | O registo mais recente de um NIF | `POST /interno/documentos/ultimo` | — | *proposta*. Do `onboarding-lote`, com a `onboarding_lote_token`. Um registo vivo ganha a um morto, e um que não confirmou o telefone não conta |
+### 3.175 Quanto um pedido espera pela base (KAM-539)
+
+*Emenda 1.299, **proposta**.* Sem DDL. Os valores são *proposta*; de onde vêm está em `../docs/evidencia/KAM-539.md` §3.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Limites de um pedido ao `com`, ao `pay` e ao `onboarding-web` | `LIMITES_DE_UM_PEDIDO` | — | *proposta*. 3 s por uma tranca, 8 s por instrução, 5 s por uma ligação livre e 60 s de transacção parada |
+| Limites da chave de um pedido do painel | `LIMITES_DA_CHAVE_DO_PEDIDO` | — | *proposta*. Os de cima, com 30 s por uma tranca e 35 s por instrução: o segundo toque espera pela resposta do primeiro de propósito (KAM-240) |
+| A base está ocupada | `eBaseOcupada` | — | *proposta*. Esgotou-se a espera por uma tranca, por uma instrução ou por uma ligação livre. Responde-se 503, que se repete, e o registo leva `base_ocupada` |
 
 ## 4. Itens que continuam por decidir
 
@@ -7408,3 +7417,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.296 | Dezembro 2026 | **Emenda (*proposta*), KAM-531: os documentos da loja nova, e quem a avalia.** §3.169 nova: as tabelas `platform.onboarding_aviso` e `platform.kyc_acesso`, as funções `platform.revisao_documentos_ler`, `platform.revisao_documentos_abrir` e `platform.revisao_documentos_decidir`, o perfil de documentos da consola, a flag `KAMBA_DOCUMENTOS_DA_LOJA`, desligada por omissão, e o que `prod` exige com ela, os serviços `conversor` e `antivirus`, a `kek_documentos_da_loja` e cinco *gauges*. DDL na revisão `0172`. | Equipa KAMBÁ (redigido por agente) |
 | 1.297 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: o dono sabe sempre o que se decidiu.** §3.174 nova: as catorze etapas da página do registo, o `recurso`, as três rotas da volta dias depois, os avisos `ligar_numero`, `cancelado` e `abandonado`, e quem escreve que um aviso saiu. DDL na revisão `0178`. No §3.169, um registo cancelado ou abandonado do mesmo dono deixa de contar como repetido (decisão do fundador de 2026-12-27). | Equipa KAMBÁ (redigido por agente) |
 | 1.298 | Dezembro 2026 | **Emenda (*proposta*), KAM-453: a versão da política de guardas.** §3.51: `VERSAO_DA_POLITICA` 1.5.0 → 1.5.1. Sem nome novo e sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.299 | Dezembro 2026 | **Emenda (*proposta*), KAM-539: quanto um pedido espera pela base.** §3.175 nova: os limites do `com`, do `pay` e do `onboarding-web`, e a resposta 503 quando se esgotam. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

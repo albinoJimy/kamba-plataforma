@@ -1486,6 +1486,10 @@ test("sem ligação à base a criação lança, e não diz que o pedido não ser
     createOrder({ ...m, abrir: () => Promise.reject(new LigacaoIndisponivelError()) }, PEDIDO),
     LigacaoIndisponivelError,
   );
+  // KAM-539: uma tranca ou uma instrução que passou do prazo também não é recusa do pedido.
+  for (const code of ["55P03", "57014"]) {
+    await assert.rejects(createOrder({ ...m, abrir: () => Promise.reject(Object.assign(new Error("prazo"), { code })) }, PEDIDO), { code });
+  }
 });
 
 test("a conclusão que fica sem ligação tenta mais uma vez, e o recibo não fica em_curso", async () => {
@@ -1507,6 +1511,19 @@ test("a conclusão que fica sem ligação tenta mais uma vez, e o recibo não fi
   await assert.rejects(createOrder(duas.m, PEDIDO), LigacaoIndisponivelError);
   assert.equal(duas.aberturas(), 4);
   assert.equal(encomendas(duas.o).length, 0);
+});
+
+test("KAM-539: passados 4,5 s já não se repete a conclusão, porque o assistente desistiu", async (t) => {
+  const { m } = montar({ termos: [termos()] });
+  let [aberturas, agora] = [0, 0];
+  t.mock.method(performance, "now", () => agora);
+  const abrir: typeof m.abrir = (trabalho) => {
+    if ((aberturas += 1) !== 3) return m.abrir(trabalho);
+    agora = 8_000;
+    return Promise.reject(Object.assign(new Error("instrução"), { code: "57014" }));
+  };
+  await assert.rejects(createOrder({ ...m, abrir }, PEDIDO), { code: "57014" });
+  assert.equal(aberturas, 3);
 });
 
 test("a leitura do stock que falha a meio desfaz a criação: nem recibo nem encomenda", async () => {

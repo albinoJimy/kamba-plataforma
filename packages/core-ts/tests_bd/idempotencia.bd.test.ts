@@ -25,6 +25,7 @@ import pg from "pg";
 
 import { BASE_DESCARTAVEL } from "./apoio.ts";
 import type { PoolDaInscricao } from "../src/inscricao/index.ts";
+import { eBaseOcupada, LIMITES_DA_CHAVE_DO_PEDIDO } from "../src/ligacoes_pg.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
 import { Idempotencia, type Guardada } from "../../../services/onboarding-web/src/painel/idempotencia.ts";
 import { IdempotenciaNaBase } from "../../../services/onboarding-web/src/painel/idempotencia_sql.ts";
@@ -53,8 +54,8 @@ const pools: pg.Pool[] = [];
 const tenants: string[] = [];
 
 /** Um processo do `onboarding-web`: a idempotência sobre um *pool* seu. */
-function processo(nome = "app"): IdempotenciaNaBase {
-  const pool = new pg.Pool({ ...configuracao("app", nome), max: 4 });
+function processo(nome = "app", limites: pg.PoolConfig = LIMITES_DA_CHAVE_DO_PEDIDO): IdempotenciaNaBase {
+  const pool = new pg.Pool({ ...configuracao("app", nome), max: 4, ...limites });
   // A ligação que o ensaio da morte termina emite `error` no cliente emprestado:
   // sem ouvinte, era uma excepção por tratar (a mesma regra do `poolDe`).
   pool.on("error", () => undefined);
@@ -218,6 +219,30 @@ describe("a idempotência do painel na base (KAM-240)", () => {
     } finally {
       cliente.release();
     }
+  });
+
+  it("KAM-539: o segundo toque espera mais do que os 3 s de um pedido, porque o primeiro está à espera de outro serviço", async () => {
+    const [t, k, a] = [tenant(), chave(), processo()];
+    const p = patch(GRAVADO, 4_500);
+    const [um, dois] = await Promise.all([a.uma(t, k, "x", p.fazer), a.uma(t, k, "x", p.fazer)]);
+    assert.deepEqual([um.tipo, dois.tipo].sort(), ["nova", "repetida"]);
+    assert.equal(p.vezes(), 1);
+  });
+
+  it("KAM-539: um primeiro que nunca acaba não prende o segundo, que ouve «ocupado» sem gravar nada", async () => {
+    const [t, k] = [tenant(), chave()];
+    const a = processo("curto", { ...LIMITES_DA_CHAVE_DO_PEDIDO, lock_timeout: 300 });
+    let largar!: () => void;
+    const preso = new Promise<void>((r) => (largar = r));
+    const primeiro = a.uma(t, k, "x", async () => (await preso, GRAVADO));
+    await esperar(100);
+    const p = patch(GRAVADO, 0);
+    await assert.rejects(a.uma(t, k, "x", p.fazer), eBaseOcupada);
+    assert.equal(p.vezes(), 0);
+    largar();
+    assert.equal((await primeiro).tipo, "nova");
+    assert.equal((await a.uma(t, k, "x", p.fazer)).tipo, "repetida");
+    assert.equal(p.vezes(), 0, "a repetição devolve a resposta do primeiro");
   });
 
   it("KAM-240: uma chave vencida e por purgar reaproveita-se com outro conteúdo", async () => {

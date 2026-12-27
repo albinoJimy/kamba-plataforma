@@ -107,6 +107,7 @@ import { ligarMorada, moradaPronta, type RecusaDaMorada } from "../moradas/index
 import { prazoDaAprovacao } from "../aprovacao/prazo.ts";
 import { prazoAGravar, prazoDaEncomenda, prazoProvisorioMs } from "../meios/prazos.ts";
 import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
+import { eLimiteDeEspera } from "@kamba/core-ts";
 import {
   CHAVE_DO_TECTO_MANUAL,
   SQLSTATE_UNICIDADE,
@@ -1374,7 +1375,14 @@ export async function createOrder(
   return resultado;
 }
 
+/** Nada se gravou: ou não houve ligação, ou a base desistiu de esperar e desfez a transacção. */
+const baseIndisponivel = (erro: unknown): boolean => erro instanceof LigacaoIndisponivelError || eLimiteDeEspera(erro);
+
+/** Até quando ainda cabe uma segunda conclusão nos 8 s de quem chama. *Proposta*: chega para uma tranca de 3 s. */
+const TEMPO_PARA_CONCLUIR_MS = 4_500;
+
 async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao> {
+  const inicio = performance.now();
   const relogio = m.agora ?? (() => new Date());
   const agora = relogio();
 
@@ -1392,7 +1400,7 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
     );
   } catch (erro) {
     // Sem ligação não se validou nada: dizer que o pedido não serve calava a repetição.
-    if (erro instanceof LigacaoIndisponivelError) throw erro;
+    if (baseIndisponivel(erro)) throw erro;
     return recusar("VALIDATION_ERROR");
   }
   const chaveActual = chaves[0] as string;
@@ -1465,8 +1473,11 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
     return await concluir();
   } catch (erro) {
     // O recibo já está `em_curso`: desistir aqui fechava o carrinho dois minutos. Sem
-    // ligação esta transacção não chegou a abrir, e tenta-se mais uma vez (KAM-452).
-    if (!(erro instanceof LigacaoIndisponivelError)) throw erro;
+    // ligação esta transacção não chegou a abrir, e com uma tranca que não se soltou a
+    // tempo desfez-se inteira: tenta-se mais uma vez (KAM-452, KAM-539).
+    if (!baseIndisponivel(erro)) throw erro;
+    // Uma instrução inteira esgotada são 8 s, e o assistente já desistiu: não se repete.
+    if (performance.now() - inicio > TEMPO_PARA_CONCLUIR_MS) throw erro;
     if (pedido.rascunho.entregaZonaId !== undefined) m.avisoDaEntrega?.("tentativa");
     if (pedido.rascunho.levantamentoPontoId !== undefined) m.avisoDoLevantamento?.("tentativa");
     return await concluir();

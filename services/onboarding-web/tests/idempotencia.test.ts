@@ -20,7 +20,7 @@ describe("a idempotência do painel no server.ts (KAM-240)", () => {
   it("com base, o painel recebe a IdempotenciaNaBase num pool só seu; sem ela, a das rotas", () => {
     assert.match(
       SERVIDOR,
-      /\n {4}idempotencia: NA_BASE \? new IdempotenciaNaBase\(poolDe\(URL_DA_APP, "idempotencia", LIGACOES_DA_IDEMPOTENCIA\)\) : undefined,\n/,
+      /\n {4}idempotencia: NA_BASE \? new IdempotenciaNaBase\(poolDe\(URL_DA_APP, "idempotencia", LIGACOES_DA_IDEMPOTENCIA, LIMITES_DA_CHAVE_DO_PEDIDO\)\) : undefined,\n/,
     );
     assert.equal(SERVIDOR.match(/\bidempotencia:/g)?.length, 1, "uma só opção idempotencia no painel");
   });

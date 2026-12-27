@@ -196,6 +196,7 @@ function dispositivo() {
 }
 
 let referencia = null;
+const OCUPADO = "O servico esta ocupado neste momento. Tente outra vez daqui a um minuto.";
 
 f.addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -228,6 +229,10 @@ f.addEventListener("submit", async (ev) => {
     body: JSON.stringify(corpo),
   });
   const json = await resposta.json().catch(() => ({}));
+  if (resposta.status === 503) {
+    estado.textContent = OCUPADO;
+    return;
+  }
   if (!resposta.ok) {
     estado.textContent = "Nao foi possivel concluir o registo. Verifique os dados e tente novamente.";
     return;
@@ -255,6 +260,10 @@ g.addEventListener("submit", async (ev) => {
     // A batida comeca DEPOIS do OTP, e nao antes: a rota de actividade so
     // aceita a sessao, pela razao escrita no rotas.ts.
     baterCoracao();
+    return;
+  }
+  if (resposta.status === 503) {
+    estado.textContent = OCUPADO;
     return;
   }
   estado.textContent = "O codigo nao confere. Tente outra vez.";
