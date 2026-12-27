@@ -273,6 +273,8 @@ SELECT s.consumer, o.tipo, o.event_id
 A_REPOR = r'''
 #: O que uma medicao mudou na loja e nao conseguiu repor (KAM-470): o `lote` nao mede por cima disso.
 POR_REPOR = []
+#: O que uma medicao faz antes da limpeza, passe ou falhe (KAM-528). O G2 nao poe aqui nada.
+AO_FIM = []
 
 
 class a_repor:
@@ -509,6 +511,8 @@ def no_pod(deployment, codigo, entrada):
                    *(ESPEC["lancador"] + ["/bin/sh", "-c", NA_PASTA, codigo]), entrada=entrada, tempo=60)
 FINAIS = ("aceite", "recusado_pelo_destino")
 clientes = []
+#: Os ids de todos os contactos ficticios desta corrida: a `clientes` perde os que encomendaram, que a limpeza nao apaga.
+nascidos = []
 
 
 def de(linha):
@@ -543,6 +547,7 @@ class Cliente:
             self.contacto = esperar(self._novo, 30)
             if not self.contacto:
                 raise Falhou("a primeira mensagem nao criou contacto: a entrada nao a leu")
+            nascidos.append(self.contacto)
             emitir("primeira mensagem", True, contact_id=self.contacto)
 
     def escrever(self, texto):
@@ -949,6 +954,13 @@ except Falhou as erro:
     resultado, codigo = "falhou", 1
     print("jornada: " + str(erro), file=sys.stderr)
 finally:
+    for passo in AO_FIM:
+        try:
+            certo = passo()
+        except Falhou as erro:
+            certo = False
+            print("jornada: o fim da medicao falhou: " + str(erro), file=sys.stderr)
+        codigo = codigo if certo else 1
     try:
         limpeza = limpar()
     except Falhou as erro:

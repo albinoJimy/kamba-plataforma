@@ -39,7 +39,7 @@ GUIOES = (
     "menu", "filtros", "ajuda_na_pesquisa",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
-    "variantes", "sugestoes", "gestao",
+    "variantes", "sugestoes", "gestao", "encomendas_de_ensaio",
     "segunda_pessoa",
 )
 #: Os guioes que so `staging` responde, e porque.
@@ -96,6 +96,12 @@ def por_confirmar() -> list[tuple]:
                       jornada.TENANT)
 
 
+def pagas_por_entregar() -> list[str]:
+    """Sete dias depois, cada uma e um sinal `nao_entrega` na escada de risco da loja (KAM-528)."""
+    return [i for (i,) in _PILHA.ler("SELECT id::text FROM platform.orders_mirror WHERE tenant_id = %s AND estado = 'paga' "
+                                     "AND entregue_at IS NULL", jornada.TENANT)]
+
+
 def trocar(texto: str, padrao: str, novo: str) -> str:
     """Uma adaptacao ao ensaio. Estao todas no `guiao_de`; o resto do guiao corre como em `staging`."""
     texto, trocas = re.subn(padrao, novo, texto, flags=re.M)
@@ -109,6 +115,9 @@ def guiao_de(nome: str) -> str:
     base = {nome: os.environ[nome] for nome in ("POSTGRES_USER", "KAMBA_DB_NAME")}
     texto = importlib.import_module(f"k3s_staging.{nome}").guiao("staging", kubectl, {**valores.Configuracao(RAIZ).valores, **base})
     texto = trocar(texto, r"^SOSSEGO = \d+$", f"SOSSEGO = {SOSSEGO_AQUI}")
+    if "\nSEGUNDOS_ATE_CONFIRMAR = " in texto:
+        # Meio minuto por confirmacao nao cabe no prazo da parte; que cada uma o espera, ve-o o `test_limite`.
+        texto = trocar(texto, r"^SEGUNDOS_ATE_CONFIRMAR = \d+$", "SEGUNDOS_ATE_CONFIRMAR = 0")
     if nome in ("carrinho_guardado", "textos_da_compra"):
         # A espera junto as 08:00 e as 20:00 cobre as voltas de cinco minutos de `staging`; aqui sao de segundos.
         for hora in ("07", "19"):
@@ -151,6 +160,10 @@ class Medicoes(unittest.TestCase):
         self.assertIn("scale", feito.stderr)
 
     def correr(self, nome: str) -> None:
+        self.correr_o_texto(nome, guiao_de(nome))
+        self.assertEqual(pagas_por_entregar(), [], f"{nome} deixa encomendas pagas e por entregar")
+
+    def correr_o_texto(self, nome: str, texto: str) -> str:
         prazo = min(TEMPO_DE_UM_GUIAO, _FIM - time.monotonic())
         if prazo <= 0:
             self.fail(f"{nome} nao correu: o que veio antes gastou os {ORCAMENTO_S} s da parte")
@@ -162,7 +175,7 @@ class Medicoes(unittest.TestCase):
             env={**os.environ, "KAMBA_PILHA_DA_LOJA": _PILHA.estado(), "HOME": _CASA.name},
         ) as processo:
             try:
-                saida, erros = processo.communicate(guiao_de(nome), timeout=prazo)
+                saida, erros = processo.communicate(texto, timeout=prazo)
                 fim = f"saiu com {processo.returncode}"
             except subprocess.TimeoutExpired:
                 # Interrompido, o guiao ainda repoe a loja: morto, deixava a definicao dele aos que vem a seguir.
@@ -179,6 +192,7 @@ class Medicoes(unittest.TestCase):
         self.assertEqual(confirmado() - antes, limite.GASTO_MINOR.get(nome.replace("_", "-"), 0),
                          f"{nome} confirma outro valor: acerte o `GASTO_MINOR` do `limite.py`")
         self.assertEqual(por_confirmar(), [], f"{nome} deixa pagamentos por confirmar ao dono verdadeiro")
+        return saida
 
 
 def _ensaio(nome: str):
@@ -189,9 +203,26 @@ def _ensaio(nome: str):
     return correr
 
 
+def _as_antigas_fecham_se(self) -> None:
+    """Uma medicao de antes do KAM-528 deixa uma encomenda paga. So se entrega quando a Graph recusou o contacto dela."""
+    self.correr_o_texto("pagamento", trocar(guiao_de("pagamento"), r"^AO_FIM.append\(entregar_o_pago\)$", ""))
+    antigas = pagas_por_entregar()
+    self.assertTrue(antigas, "a `pagamento` ja nao deixa nada pago: este ensaio nao prova nada")
+    fechar = guiao_de("encomendas_de_ensaio")
+    # O WhatsApp falso aceita tudo, como o de um telefone verdadeiro.
+    self.assertIn(f'"ficam_de_fora": {len(antigas)}', self.correr_o_texto("encomendas_de_ensaio", fechar))
+    self.assertEqual(pagas_por_entregar(), antigas)
+    _PILHA.ler("UPDATE platform.outbound_messages SET state = 'failed', error_code = 100 WHERE contact_id IN "
+               "(SELECT contact_id FROM platform.orders_mirror WHERE id::text = ANY(%s)) RETURNING id", antigas)
+    self.assertIn(f'"entregues": {len(antigas)}', self.correr_o_texto("encomendas_de_ensaio", fechar))
+    self.assertEqual(pagas_por_entregar(), [])
+
+
 for _i, _nome in enumerate(GUIOES, 1):
     if corre_aqui(_nome, parte()):
         setattr(Medicoes, f"test_{_i:02d}_{_nome}", _ensaio(_nome))
+if corre_aqui("encomendas_de_ensaio", parte()):
+    setattr(Medicoes, "test_98_as_antigas_fecham_se", _as_antigas_fecham_se)
 
 
 def _o_modelo_foi_consultado(self) -> None:

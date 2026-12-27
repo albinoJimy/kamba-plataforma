@@ -22,9 +22,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import aplicar, conversa, jornada, valores
+from . import aplicar, conversa, fecho, jornada, valores
 
-MEDICAO = r'''
+MEDICAO = fecho.ENTREGA + r'''
 ACTOR = "medicao-KAM-390"
 DO_FICHEIRO = "stg-carregador"
 NOVO = "med-390-rascunho"
@@ -32,20 +32,6 @@ MAU = "med-390-mau"
 PESQUISA = "que peliculas tem?"
 FLAGS = (("com", "COM_STOCK_DO_DONO", "1"), ("onboarding-web", "COM_STOCK_DO_DONO", "1"),
          ("agr", "KAMBA_ESGOTADOS_NO_FIM", "ligada"))
-
-# No Pod do painel, pelo lancador: a chamada que o painel faz ao COM. A credencial nunca sai do Pod.
-NODE_COM = """
-let t = '';
-for await (const p of process.stdin) t += p;
-const e = JSON.parse(t);
-const r = await fetch(process.env.ONBOARDING_COM_INTERNO_URL.replace(/\\/+$/, '') + e.rota, {
-  method: 'POST', signal: AbortSignal.timeout(15000), body: JSON.stringify(e.corpo),
-  headers: { 'content-type': 'application/json', 'x-kamba-tenant': e.tenant,
-             'x-kamba-interno': process.env.KAMBA_SECRET_COM_INTERNAL_TOKEN },
-});
-process.stdout.write(JSON.stringify({ http: r.status, corpo: await r.json() }));
-"""
-
 
 def flag_do_pod(deployment, nome):
     feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/" + deployment, "-c", deployment, "--",
@@ -63,6 +49,18 @@ def no_com(rota, **corpo):
     if r["http"] != 200:
         raise Falhou("o COM recusou %s (HTTP %s)" % (rota, r["http"]))
     return r["corpo"].get("valor")  # publicar nao devolve nenhum
+
+
+#: Os segundos que uma encomenda tem de ter antes de a loja a confirmar. Duas confirmacoes a menos de 30 s da criacao sao
+#: um indicio de burla (`confirmacao_suspeita`), e uma pessoa demora mais do que isto (KAM-528).
+SEGUNDOS_ATE_CONFIRMAR = 35
+
+
+def dar_tempo(onde):
+    """O SQL que espera o que falta a encomenda mais nova de `onde`. Vai antes da confirmacao, no mesmo pedido a base."""
+    return ("DO $$ BEGIN PERFORM pg_sleep(greatest(0, %d - extract(epoch FROM clock_timestamp() - max(o.criado_at)))) "
+            "FROM platform.orders_mirror o WHERE o.tenant_id = '%s' AND %s; END $$; "
+            % (SEGUNDOS_ATE_CONFIRMAR, TENANT, onde))
 
 
 def oferta(sku):

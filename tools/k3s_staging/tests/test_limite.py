@@ -13,6 +13,7 @@ import re
 import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import k3s_staging
 from k3s_staging import aplicar, limite, lote
@@ -75,6 +76,35 @@ class TestGasto(unittest.TestCase):
 
     def test_o_lote_le_mesmo_a_base_por_omissao(self) -> None:
         self.assertIs(inspect.signature(lote.comando).parameters["falta"].default, limite.falta)
+
+
+class TestLimitada(unittest.TestCase):
+    def limitada(self, saida: str) -> bool:
+        opcoes = argparse.Namespace(ambiente="staging", ssh="no", chave=Path("k"))
+        return limite.limitada(RAIZ, opcoes, ["nada"], lambda *_, **__: subprocess.CompletedProcess([], 0, saida, ""))
+
+    def test_as_que_criam_produtos_estao_na_lista(self) -> None:
+        cria = re.compile(r"/internal/(upsert-product-draft|import-catalog)\b|INSERT INTO platform\.offer_terms\b")
+        modulos = {f.stem.replace("_", "-"): f.read_text(encoding="utf-8") for f in Path(limite.__file__).parent.glob("*.py")}
+        self.assertEqual({n for n, t in modulos.items() if n in guioes() and cria.search(t)}, limite.CRIAM_PRODUTOS)
+
+    def test_so_essas_param_com_a_loja_limitada(self) -> None:
+        self.assertIn("limitada", limite.porque_nao_cria("variantes", lambda: True))
+        self.assertEqual(limite.porque_nao_cria("variantes", lambda: False), "")
+        self.assertEqual(limite.porque_nao_cria("pagamento", mock.Mock(side_effect=AssertionError)), "")
+
+    def test_le_o_que_a_base_diz_e_sem_resposta_nao_mede(self) -> None:
+        self.assertIs(self.limitada("kamba-limitacao:t\n"), True)
+        self.assertIs(self.limitada("kamba-limitacao:f\n"), False)
+        with self.assertRaises(aplicar.Recusado):
+            self.limitada("kamba-limitacao:\n")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertIn("não se soube", limite.porque_nao_cria("stock", mock.Mock(side_effect=aplicar.Recusado("x"))))
+
+    def test_so_le(self) -> None:
+        self.assertTrue(limite.SQL_DA_LIMITACAO.strip().startswith("SELECT"))
+        self.assertIsNone(re.search(r"\b(INSERT|UPDATE|DELETE)\b", limite.SQL_DA_LIMITACAO))
+        self.assertIs(inspect.signature(lote.comando).parameters["limitada"].default, limite.limitada)
 
 
 class TestFalta(unittest.TestCase):

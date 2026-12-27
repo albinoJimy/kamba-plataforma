@@ -75,7 +75,8 @@ def encomendar_em_numerario(cliente, quantas):
 
 def confirmar_o_dinheiro(cobranca, valor, vez):
     """O que o WhatsApp do dono faz com o numero e o valor: a mesma funcao, com o confirmador da loja."""
-    return sql("/*q:recebido*/ SET app.tenant_id = '%s'; SELECT n.estado_novo, n.decisao, coalesce(n.motivo, '') "
+    return sql("/*q:recebido*/ " + dar_tempo("o.id = (SELECT c.order_id FROM platform.payment_charges c WHERE c.id = '%s')" % cobranca) +
+               "SET app.tenant_id = '%s'; SELECT n.estado_novo, n.decisao, coalesce(n.motivo, '') "
                "FROM platform.payment_confirmers p CROSS JOIN LATERAL platform.numerario_receber("
                "'%s', p.contact_id, 'medicao-401-%s-%d', %d) n WHERE p.tenant_id = '%s' AND p.ativo "
                "AND p.papel = 'dono' LIMIT 1;" % (TENANT, cobranca, TRACO, vez, valor, TENANT))

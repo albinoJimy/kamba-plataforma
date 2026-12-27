@@ -60,7 +60,7 @@ def exigir_estado(rotulo, encomenda, estado):
 def pagar(encomenda, total):
     payload = json.dumps({"order_id": encomenda, "valor_minor": int(total), "currency": "AOA",
                           "autenticacao": {"authn_method": "manual", "authn_ok": True}})
-    sql("/*q:pagar*/ SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
+    sql("/*q:pagar*/ " + dar_tempo("o.id = '%s'" % encomenda) + "SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
         "'%s'::jsonb, p_produtor => '%s');" % (TENANT, encomenda, payload, ACTOR))
 
 
