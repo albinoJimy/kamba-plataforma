@@ -18,7 +18,7 @@
  *     payment_events        o que o ledger registou, com `tipo_evento`
  *     payment_charges       o estado projectado, o `amount_minor`, o `payer_hmac`
  *     manual_confirmations  as confirmacoes humanas do KAM-054
- *     payment_inbox         os callbacks que nao se autenticaram (`hmac_invalido`)
+ *     payment_callbacks_inbox         os callbacks que nao se autenticaram (`hmac_invalido`)
  *     contacts.phone_hmac   quem e da casa, por HMAC e nunca por numero
  *
  * Um criterio que exigisse «o facilitador respondeu X» nao se finge: devolve-se
@@ -316,7 +316,7 @@ export const PLANO_DE_CALIBRACAO: Readonly<Record<IdDeRegra, string>> =
       "distribuicao de pagamento_divergente por conta e por hora nas primeiras " +
       "quatro semanas; o limiar fica no percentil 99 das contas sem incidente",
     "R-02":
-      "contagem de payment_inbox em hmac_invalido por conta e por hora; sem " +
+      "contagem de payment_callbacks_inbox em hmac_invalido por conta e por hora; sem " +
       "ataque, o esperado e zero e qualquer valor positivo e sinal",
     "R-03": "nao se calibra: um orfao e sempre um orfao (criterio 3)",
     "R-04": "nao se calibra: um duplicado e sempre um duplicado (G6)",
@@ -408,7 +408,7 @@ export type ConfirmacaoObservada = {
   readonly instante: Instant;
 };
 
-/** Um callback recusado: `payment_inbox` em `hmac_invalido` (R-02). */
+/** Um callback recusado: `payment_callbacks_inbox` em `hmac_invalido` (R-02). */
 export type RecusaDeCallback = {
   readonly accountId: Uuid;
   readonly instante: Instant;
@@ -423,7 +423,8 @@ export type RecusaDeCallback = {
  */
 export type ContactoDaCasa = {
   readonly contactId: Uuid;
-  readonly phoneHmac: string;
+  /** Nulo quando nao pagou nenhuma cobranca da fotografia: ver o `SQL_ANOMALIAS_CASA`. */
+  readonly phoneHmac: string | null;
 };
 
 /**
@@ -807,7 +808,7 @@ function _r02(foto: Fotografia, cfg: Configuracao): readonly Sinal[] {
   for (const [accountId, contagem] of porConta) {
     if (contagem < cfg.limiares["R-02"]) continue;
     // **Sem `tenantId` da conta, e e por isso que ele vem da cobranca.** A
-    // `payment_inbox` nao tem `tenant_id` (um callback forjado chega antes de
+    // `payment_callbacks_inbox` nao tem `tenant_id` (um callback forjado chega antes de
     // se saber de quem e), pelo que o tenant deriva da conta pelas cobrancas
     // que ela tem. Sem nenhuma, a recusa nao se consegue atribuir e o sinal
     // nao se escreve — dizê-lo e melhor do que inventar um tenant.
@@ -1697,6 +1698,7 @@ export const SQL_ANOMALIAS_EVENTOS = `
     FROM platform.payment_events
    WHERE tipo_evento = ANY($1)
      AND coalesce(ocorrido_at, recebido_at) >= $2
+     AND tenant_id = $3
    ORDER BY id
 `;
 
@@ -1715,6 +1717,7 @@ export const SQL_ANOMALIAS_COBRANCAS = `
     LEFT JOIN platform.orders_mirror o
       ON o.tenant_id = c.tenant_id AND o.id = c.order_id
    WHERE c.criado_at >= $1
+     AND c.tenant_id = $2
    ORDER BY c.id
 `;
 
@@ -1723,39 +1726,38 @@ export const SQL_ANOMALIAS_CONFIRMACOES = `
   SELECT charge_id, tenant_id, actor_contact_id, decisao, criado_at
     FROM platform.manual_confirmations
    WHERE criado_at >= $1
+     AND tenant_id = $2
    ORDER BY id
 `;
 
 /**
  * Os callbacks recusados por assinatura (R-02, F-05).
  *
- * **Sem `tenant_id`**, e nao e omissao: a `payment_inbox` da `0029` nao tem
- * nenhum, porque um callback forjado chega antes de se saber de quem e. O tenant
- * deriva da conta — ver o `_r02`.
+ * A `payment_callbacks_inbox` da `0029` nao tem `tenant_id`, porque um callback
+ * forjado chega antes de se saber de quem e: o tenant e o da conta. Ate ao
+ * KAM-533 isto lia uma tabela que nunca existiu, e so uma base imitada o aceitava.
  */
 export const SQL_ANOMALIAS_RECUSAS = `
-  SELECT account_id, recebido_at
-    FROM platform.payment_inbox
-   WHERE estado = 'hmac_invalido'
-     AND account_id IS NOT NULL
-     AND recebido_at >= $1
-   ORDER BY id
+  SELECT i.account_id, i.recebido_at
+    FROM platform.payment_callbacks_inbox i
+    JOIN platform.payment_accounts a ON a.id = i.account_id
+   WHERE i.estado = 'hmac_invalido'
+     AND i.recebido_at >= $1
+     AND a.tenant_id = $2
+   ORDER BY i.id
 `;
 
 /**
- * Quem e da casa de um tenant: os confirmadores, por HMAC de telefone.
+ * Quem e da casa do tenant do contexto: os confirmadores activos.
  *
  * A populacao e a `payment_confirmers` do KAM-054 — «o dono ou funcionarios», a
- * letra do criterio 5 — e nao uma lista a parte. Um HMAC nulo nao entra: sem
- * HMAC nao ha comparacao a fazer, e um `null` igual a outro `null` punha dois
- * contactos sem telefone a parecer a mesma pessoa.
+ * letra do criterio 5. O `phone_hmac` so vem quando e o de quem pagou uma
+ * cobranca: o `kamba_batch` nao le a `contacts`, e a funcao da revisao `0173`
+ * da-lhe so o que a R-05 compara.
  */
 export const SQL_ANOMALIAS_CASA = `
-  SELECT f.contact_id, encode(c.phone_hmac, 'hex') AS phone_hmac
-    FROM platform.payment_confirmers f
-    JOIN platform.contacts c ON c.contact_id = f.contact_id
-   WHERE f.tenant_id = $1 AND f.ativo AND c.phone_hmac IS NOT NULL
-   ORDER BY f.contact_id
+  SELECT contact_id, phone_hmac
+    FROM platform.confirmadores_das_anomalias($1)
 `;
 
 /**
@@ -1833,6 +1835,7 @@ export const SQL_ANOMALIAS_REEMBOLSOS = `
                       WHERE b.tenant_id = r.tenant_id AND b.pedido_evento_id = r.pedido_evento_id
                         AND b.abriu_caso)
      AND r.criado_at >= $1
+     AND r.tenant_id = $2
    ORDER BY r.id, c.id
 `;
 

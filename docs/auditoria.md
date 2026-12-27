@@ -233,7 +233,7 @@ mesma base no mesmo dia dava outra âncora. É em UTC, e há um teste que corre 
 | `kamba_batch` | `SELECT`, `INSERT` por coluna | `SELECT` |
 | `kamba_audit` | `SELECT` | `SELECT` |
 | `kamba_migrator` (dono) | tudo, e mesmo assim não altera nem apaga — o *trigger* recusa | idem |
-| `kamba_breakglass` | **nada** por tabela: só `EXECUTE` na `breakglass_registar`, que escreve `breakglass.open`, `breakglass.close` e `breakglass.action` sem tenant (revisões `0093` e `0099`, KAM-259 e KAM-263), e nas portas das decisões de pagamento, que escrevem a linha da loja com o código da pessoa (revisão `0142`, KAM-484), e na dos nomes de produtos (revisão `0151`, KAM-503) e na dos recursos de lojas limitadas (revisão `0163`, KAM-529) | **nada**: a `breakglass_ler` não mostra o `audit_log` |
+| `kamba_breakglass` | **nada** por tabela: só `EXECUTE` na `breakglass_registar`, que escreve `breakglass.open`, `breakglass.close` e `breakglass.action` sem tenant (revisões `0093` e `0099`, KAM-259 e KAM-263), e nas portas das decisões de pagamento, que escrevem a linha da loja com o código da pessoa (revisão `0142`, KAM-484), e na dos nomes de produtos (revisão `0151`, KAM-503) e na dos recursos de lojas limitadas (revisão `0163`, KAM-529) e na das anomalias de pagamento vistas (revisão `0173`, KAM-533) | **nada**: a `breakglass_ler` não mostra o `audit_log` |
 
 **Quem escreve não lê**, que é o critério 9 — e quem insere **não escolhe** a
 data nem os hashes, que é o que fecha o achado crítico. O `INSERT` por coluna

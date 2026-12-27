@@ -90,6 +90,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_SMS_PROVIDER"
                   value: "kassala"
+                - name: "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"
+                  value: "ligada"
                 - name: "LOTE_INTERNO_HOST"
                   value: "0.0.0.0"
                 - name: "LOTE_INTERNO_PORT"

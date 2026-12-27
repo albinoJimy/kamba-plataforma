@@ -740,6 +740,17 @@ diferencas:
     credor: KAM-438
   - eixo: job
     nomes:
+      - "verificacao-dos-pagamentos"
+      - "anomalias-dos-pagamentos"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-533: a verificação diária do registo dos pagamentos e a procura de anomalias. **Tem de se ligar antes da
+      primeira venda verdadeira.** Falta medir em `staging`, uma chave de pagamentos para quem as vê e a ordem do fundador.
+      Ao ligar, correm-se primeiro as duas tarefas à mão: sem uma volta feita, o alerta de paradas toca logo.
+    credor: KAM-533
+  - eixo: job
+    nomes:
       - "indicadores"
     difere: só em staging
     estado: em_falta

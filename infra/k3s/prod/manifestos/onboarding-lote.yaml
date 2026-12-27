@@ -80,6 +80,8 @@ items:
                   value: "http://litellm:4000"
                 - name: "KAMBA_RELEITURA_DOS_CONTEUDOS"
                   value: "desligada"
+                - name: "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"
+                  value: "desligada"
                 - name: "LOTE_INTERNO_HOST"
                   value: "0.0.0.0"
                 - name: "LOTE_INTERNO_PORT"

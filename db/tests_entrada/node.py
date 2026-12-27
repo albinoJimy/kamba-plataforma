@@ -260,8 +260,9 @@ def lancar(
     porta: int | None = None,
     porta_das_metricas: int | None = None,
     limites: tuple[str, str] | None = None,
+    argumentos: tuple[str, ...] = (),
 ) -> Processo:
-    """Lanca `node <guiao>` em `pasta` (relativa a raiz). Nao espera por ele.
+    """Lanca `node <guiao> <argumentos>` em `pasta` (relativa a raiz). Nao espera por ele.
 
     `porta` e a porta que o processo publica, quando tem servidor HTTP. Em
     contentor, publica-se **so em 127.0.0.1**: um `-p 3000:3000` sem anfitriao
@@ -284,7 +285,7 @@ def lancar(
         _ligar_modulos(("node_modules", f"{pasta}/node_modules"))
         return Processo(
             subprocess.Popen(
-                ["node", guiao],
+                ["node", guiao, *argumentos],
                 cwd=RAIZ / pasta,
                 env=ambiente,
                 stdout=aberto,
@@ -338,7 +339,7 @@ def lancar(
         valor = ambiente.get(nome)
         if valor is not None:
             comando += ["--env", f"{nome}={valor}"]
-    comando += [IMAGEM_NODE, "node", guiao]
+    comando += [IMAGEM_NODE, "node", guiao, *argumentos]
     return Processo(
         subprocess.Popen(
             comando, env=ambiente, stdout=aberto, stderr=subprocess.STDOUT

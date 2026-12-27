@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.29 |
+| Versão | 1.30 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -52,7 +52,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`limitacao-por-decidir.md`](limitacao-por-decidir.md), e o KAM-514 o
 [`credencial-sem-dono.md`](credencial-sem-dono.md) e, desde o KAM-447, o
 [`atendimento-por-configurar.md`](atendimento-por-configurar.md). O KAM-448 acrescentou o
-[`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), um procedimento sem alerta. **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), um procedimento sem alerta, e o KAM-533 o
+[`anomalia-de-pagamento.md`](anomalia-de-pagamento.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -215,6 +216,10 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `nomes_por_rever_parados` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `nomes_por_rever_por_medir` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; os 15 min são *proposta* |
 | `atendimento_por_configurar` | P2 | `atendimento-por-configurar.md` | sim | KAM-447. Não é do §9.2; a severidade e os 15 min são *proposta* |
+| `pagamento_anomalia_grave` | P1 | `anomalia-de-pagamento.md` | sim | KAM-533. A linha «sinal de anomalia de pagamento com severidade ≥ 3» do §9.2; apaga-se quando uma pessoa a marca como vista |
+| `pagamento_anomalia_por_ver` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; o dia é *proposta* |
+| `pagamentos_por_verificar` | P1 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; as 30 h, as 6 h e a severidade são *proposta* |
+| `pagamentos_por_medir` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; os 15 min são *proposta* |
 | `limitacoes_por_decidir_paradas` | P2 | `limitacao-por-decidir.md` | sim | KAM-529. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `cofre_sem_dono_por_tratar` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; a severidade e as 24 h são *proposta* |
 | `cofre_sem_dono_por_medir` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; as 13 h são *proposta* |
@@ -349,3 +354,4 @@ procedimento.
 | 1.27 | Dezembro 2026 | **KAM-514**: as duas regras das credenciais sem dono, com o [`credencial-sem-dono.md`](credencial-sem-dono.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.28 | Dezembro 2026 | **KAM-447**: a regra da loja sem o atendimento configurado, com o [`atendimento-por-configurar.md`](atendimento-por-configurar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.29 | Dezembro 2026 | **KAM-448**: o [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.30 | Dezembro 2026 | **KAM-533**: as quatro regras das anomalias de pagamento, com o [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

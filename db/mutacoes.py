@@ -469,6 +469,10 @@ REV_REVER_NOMES = "db/migrations/versions/0151_rever_nomes.py"
 #: KAM-529: a limitacao que uma pessoa decide. O numero da revisao e provisorio.
 REV_MENSAGEM_DA_PASSAGEM = "db/migrations/versions/0175_mensagem_da_passagem.py"
 REV_LIMITACAO = "db/migrations/versions/0163_recurso_da_limitacao.py"
+#: KAM-533: a verificacao dos pagamentos. O numero da revisao e provisorio.
+REV_VERIFICACAO = "db/migrations/versions/0173_verificacao_dos_pagamentos.py"
+VERIFICACAO_TS = "services/com/src/payments/verificacao.ts"
+ANOMALIAS_COM_TS = "services/com/src/payments/anomalias.ts"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
 AVISOS_AO_DONO_DO_AGR = "services/agr/src/kamba_agr/eventos/ao_dono.py"
@@ -12082,6 +12086,35 @@ export const MOVER_MORADAS =""",
      'return JSONResponse({"outcome": "consumidor_por_ligar"}, status_code=503)\n        try:\n            vale =',
      'return JSONResponse({"vale": True}, status_code=200)\n        try:\n            vale =',
      "agr_unit"),
+    # ------------------------------------------------------------- KAM-533
+    ("pagamentos: o lote nao consegue recalcular um elo", REV_VERIFICACAO,
+     'op.execute(f"GRANT EXECUTE ON FUNCTION {INSTANTE} TO kamba_batch")',
+     "pass",
+     "tests_entrada"),
+    ("pagamentos: uma cobranca paga sem eventos escapa", REV_VERIFICACAO,
+     "WHERE c.estado <> 'iniciada' OR EXISTS",
+     "WHERE EXISTS",
+     "tests_entrada"),
+    ("pagamentos: a prova para no primeiro corte", VERIFICACAO_TS,
+     "OR EXISTS (SELECT 1 FROM platform.payment_anomalies a",
+     "OR false AND EXISTS (SELECT 1 FROM platform.payment_anomalies a",
+     "tests_entrada"),
+    ("pagamentos: a segunda alteracao tem a chave da primeira", VERIFICACAO_TS,
+     'juntar("cadeia_partida", String(m["charge_id"]), String(m["marca"]))',
+     'juntar("cadeia_partida", String(m["charge_id"]), "")',
+     "tests_entrada"),
+    ("pagamentos: uma divergencia que volta fica calada", VERIFICACAO_TS,
+     "SET passou_at = now()",
+     "SET passou_at = NULL",
+     "tests_entrada"),
+    ("pagamentos: uma segunda rajada fica calada", ANOMALIAS_COM_TS,
+     "AND ($8::uuid IS NULL OR $9::int > CASE $2",
+     "AND (true OR $8::uuid IS NULL OR $9::int > CASE $2",
+     "tests_entrada"),
+    ("pagamentos: a anomalia vista continua por ver", REV_VERIFICACAO,
+     "SET vista_at = clock_timestamp(), vista_por = v_operador, vista_motivo = btrim(p_motivo)",
+     "SET ultima_at = clock_timestamp()",
+     "tests_pagamentos"),
     # ------------------------------------------------------------- KAM-529
     ("limitacao: o dono de uma loja levantada continua limitado", REV_LIMITACAO,
      "AND d.recurso_de = s.id AND d.recurso_estado = 'provido')",

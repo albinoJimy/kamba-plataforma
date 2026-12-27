@@ -145,12 +145,13 @@ class TestJobs(unittest.TestCase):
         self.assertGreater(len(cron()), 3)
         self.assertEqual(horas(OBJECTOS), horas(lint.ler(RAIZ)))
 
-    def test_so_a_purga_os_lembretes_os_indicadores_e_a_releitura_ficam_parados(self):
-        """Uma apaga por prazos em proposta, outra fala com clientes (KAM-438) e a ultima serve uma pagina
-        desligada (KAM-412): ligar e decisao do fundador."""
+    def test_so_a_purga_os_lembretes_os_indicadores_os_pagamentos_e_a_releitura_ficam_parados(self):
+        """Uma apaga por prazos em proposta, outra fala com clientes (KAM-438), outra serve uma pagina desligada
+        (KAM-412), e as duas dos pagamentos (KAM-533) esperam pela medicao: ligar e decisao do fundador."""
         parados = lambda objectos: {n for n, o in cron(objectos).items() if o["spec"].get("suspend")}
         releitura = lambda onde: {"reanalise-do-screening"} if onde in RELEITURA_PARADA_EM else set()
-        self.assertEqual(parados(OBJECTOS), {"retencao-e-purga", "lembretes", "indicadores"} | releitura("prod"))
+        self.assertEqual(parados(OBJECTOS), {"retencao-e-purga", "lembretes", "indicadores",
+                                            "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"} | releitura("prod"))
         self.assertEqual(parados(lint.ler(RAIZ)), releitura("staging"))
 
     def test_o_alerta_da_releitura_so_conta_onde_a_tarefa_corre(self):
@@ -160,6 +161,11 @@ class TestJobs(unittest.TestCase):
                 parada = cron(objectos)["reanalise-do-screening"]["spec"].get("suspend", False)
                 env = {e["name"]: e.get("value") for e in contentor("onboarding-lote", objectos)["env"]}
                 self.assertEqual(env["KAMBA_RELEITURA_DOS_CONTEUDOS"], "desligada" if parada else "ligada")
+                # KAM-533: a mesma regra. Parada e com quem mede a dizer que corre, o alerta tocava sempre; ao
+                # contrario, ninguem sabia que parou.
+                estados = {cron(objectos)[n]["spec"].get("suspend", False)
+                           for n in ("verificacao-dos-pagamentos", "anomalias-dos-pagamentos")}
+                self.assertEqual({"desligada" if p else "ligada" for p in estados}, {env["KAMBA_VERIFICACAO_DOS_PAGAMENTOS"]})
         # Um ambiente fora da lista: o que o manifesto passa a dizer quando se liga.
         self.assertEqual(_medida("ligado"), {("onboarding-lote", "KAMBA_RELEITURA_DOS_CONTEUDOS"): ("desligada", "ligada")})
 

@@ -142,7 +142,7 @@ function montar(inicial: Inicial = {}) {
   };
   const e: Encomendas = {
     ctx: { tenantId: TENANT, actor: { kind: "dono", id: DONO }, traceId: "t" },
-    repo: repoBase(cliente as never, TENANT, "m"),
+    repo: repoBase(cliente as never, TENANT),
     emitir: cliente as never,
     agora: () => AGORA,
   };

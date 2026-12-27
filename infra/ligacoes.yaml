@@ -76,6 +76,16 @@ servicos:
       maximo: 1
       ficheiro: services/com/src/indicadores/varrer.ts
       texto: "const cliente = new Client("
+  verificacao-dos-pagamentos:
+    - nome: a do lote
+      maximo: 1
+      ficheiro: services/com/src/payments/verificar.ts
+      texto: "const cliente = new Client("
+  anomalias-dos-pagamentos:
+    - nome: a do lote
+      maximo: 1
+      ficheiro: services/com/src/payments/verificar.ts
+      texto: "const cliente = new Client("
   reanalise-do-screening:
     - nome: a aplicacao e o lote
       maximo: 2
@@ -217,6 +227,8 @@ aberturas:
     quantas: 2
   - ficheiro: services/com/src/payments/consumidor.ts
     quantas: 2
+  - ficheiro: services/com/src/payments/verificar.ts
+    quantas: 1
   - ficheiro: services/com/src/releitura/varrer.ts
     quantas: 2
   - ficheiro: services/com/src/server.ts

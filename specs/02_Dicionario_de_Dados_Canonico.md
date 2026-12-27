@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.291 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.292 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6556,7 +6556,7 @@ Quem decidiu deixa de ser um nome escrito e passa a ser a pessoa da chave com qu
 | Descartar um evento de pagamento | `platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)` | — | *proposta*. Só o `kamba_breakglass`: `descartada`, `falta_outra_pessoa`, `ja_fechada` ou `desconhecida`. Duas pessoas diferentes |
 | Porquê | `evt_dlq_aprovacoes.motivo` | — | *proposta*. Como o `retained_payment_reviews.motivo`. Nulo nas aprovações antigas |
 | Um evento de pagamento só se descarta por essa função | `platform.dlq_pagamento_pela_porta()` | — | *proposta*. *Trigger* da `events_dlq` e da `evt_dlq_aprovacoes`: recusa a qualquer papel que não seja o dono descartar, aprovar ou inserir já descartado um evento de pagamento. Reprocessar, e apagar ao fim da retenção, continuam do `kamba_batch` |
-| Ver antes de decidir | `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. Só o `kamba_breakglass`: `retidos`, `paradas`, `mortos`, `nomes` (KAM-503), `limitacoes` (KAM-529), `lojas` ou `loja`, em JSON, sem telefones nem nomes de clientes |
+| Ver antes de decidir | `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. Só o `kamba_breakglass`: `retidos`, `paradas`, `mortos`, `nomes` (KAM-503), `limitacoes` (KAM-529), `anomalias` (KAM-533), `lojas` ou `loja`, em JSON, sem telefones nem nomes de clientes |
 | Que lojas há | `breakglass_lojas`, política de leitura da `tenants` | — | *proposta*. Só para o dono das funções, e só com a variável que a `breakglass_ler` liga e desliga |
 
 ### 3.134 O comprovativo de transferência e os dados bancários da loja (KAM-402)
@@ -6979,6 +6979,25 @@ e o cliente está por avisar.
 | Porque a volta parou | `sem_papel_de_lote`, `base_sem_referencias`, `cofre_incompleto` | — | *proposta*. `error_code` do registo. Nenhuma apaga nada |
 | Rasto de uma revogação | `secret.revoke`, por `kamba_batch:cofre_sem_dono` | — | *proposta*. Leva a família e um resumo do nome, e escreve-se antes de apagar |
 
+### 3.170 A verificação dos pagamentos e as anomalias (KAM-533)
+
+*Emenda 1.292, **proposta**.* DDL na revisão `0173`: três tabelas e três funções. As regras, os limiares e as acções do KAM-060 não mudam. O desenho, as
+razões e os limites estão em `tickets/KAM-533.md`, e o que fazer com cada anomalia em `../docs/runbooks/anomalia-de-pagamento.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A verificação diária do registo | *job* `verificacao-dos-pagamentos` | — | *proposta*. Todos os dias às 02:41 de Luanda: a cadeia de cada cobrança, o estado projectado e o último elo da véspera. Vê as cobranças com ou sem encomenda |
+| A procura de anomalias | *job* `anomalias-dos-pagamentos` | — | *proposta*. De quinze em quinze minutos, uma loja de cada vez, as regras R-01 a R-07. A R-08 é do extracto do dono (KAM-404) |
+| Ligar as duas | `KAMBA_VERIFICACAO_DOS_PAGAMENTOS` | — | *proposta*. No `onboarding-lote`: `ligada` ou `desligada`. Desligada em produção, com as duas tarefas paradas |
+| Quando correram | `platform.payment_checks` (`verificacao`, `ultima_at`, `ultima_ok_at`) | — | *proposta*. Uma linha por tarefa, `registo` ou `anomalias`. Encontrar uma anomalia não é falhar |
+| O último elo de cada cobrança | `platform.payment_ledger_proofs` (`charge_id`, `tenant_id`, `event_id`, `row_hash`, `provada_at`) | — | *proposta*. A volta seguinte exige que ele lá continue. Fica na mesma base: fora do servidor é o KAM-079 |
+| O que se encontrou | `platform.payment_anomalies` (`id`, `tenant_id`, `tipo`, `gravidade`, `chave`, `charge_id`, `signal_id`, `detectada_at`, `ultima_at`, `vista_at`, `vista_por`, `vista_motivo`, `passou_at`) | — | *proposta*. `tipo` ∈ {`cadeia_partida`, `projeccao_divergente`, `elo_desaparecido`, `pagamento_divergente_repetido`, `hmac_invalido_em_massa`, `pagamento_orfao`, `pagamento_duplicado`, `auto_compra`, `desvio_de_confirmacoes_manuais`, `cod_sem_pagamento_repetido`}: as três do registo e as regras R-01 a R-07. Uma linha por `chave` até alguém a ver. O `passou_at` diz que uma do registo, já vista, deixou de se encontrar: se voltar, abre outra. Sem contacto nem valores |
+| Os estados que não batem | `platform.projeccoes_divergentes()` | — | *proposta*. Só o `kamba_batch`. `ilegivel` quando os eventos não se conseguem seguir |
+| Quem confirma, para a R-05 | `platform.confirmadores_das_anomalias(p_desde)` | — | *proposta*. Só o `kamba_batch`, no tenant do contexto. O `phone_hmac` só sai quando é o de quem pagou uma cobrança da loja |
+| Marcar como vista | `platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)` | — | *proposta*. Só o `kamba_breakglass`, com o perfil de pagamentos (§3.133). `anomalia_vista`, `anomalia_ja_vista` ou `anomalia_desconhecida`. Fica no `audit_log`, e não muda o pagamento, a cobrança nem a loja |
+| O que falta ver | `pay_anomalias_graves_por_ver`, `pay_anomalias_por_ver_age_seconds` | — | *proposta*. *Gauges* do `onboarding-lote`, sem loja. Grave é gravidade 3 ou mais |
+| Se a verificação corre | `pay_registo_por_verificar_age_seconds`, `pay_anomalias_por_procurar_age_seconds` | — | *proposta*. *Gauges* do `onboarding-lote`: há quanto tempo cada uma acabou bem |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7290,3 +7309,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.289 | Dezembro 2026 | **Emenda (*proposta*), KAM-448: os segredos do atendimento de cada loja.** §3.159 nova: o projecto `kamba-atendimento`, as duas credenciais dele, o comando que liga uma loja e o motivo `atendimento_em_falta`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.290 | Dezembro 2026 | **Emenda (*proposta*), KAM-476: o texto de uma passagem que só abre mais tarde.** §3.162 nova: `handoffs.mensagem` e `handoffs.event_id`, o *trigger* que as larga, e o `POST /internal/handoff-message` do AGR. DDL na revisão `0175`. | Equipa KAMBÁ (redigido por agente) |
 | 1.291 | Dezembro 2026 | **Emenda (*proposta*), KAM-432: a loja aceita ou recusa uma encomenda antes de se cobrar.** §3.160 nova: as colunas `orders_mirror.confirmacao_dono_ate` e `confirmacao_dono_at`, o evento `order.owner_confirmed`, as definições `encomendas.aprovar` e `encomendas.aprovacao_prazo_min`, a flag `COM_APROVACAO_DO_DONO`, desligada por omissão, duas rotas internas e uma do painel, os botões `aprov:` e quatro causas de cancelamento. §3.2: a acção `order.owner_decide`. §3.5: os tipos do Piloto passam a cinquenta e sete. As rotas internas do COM passam a sessenta e sete, e o grafo do dono à 1.0.3. DDL na revisão `0166`. | Equipa KAMBÁ (redigido por agente) |
+| 1.292 | Dezembro 2026 | **Emenda (*proposta*), KAM-533: os pagamentos verificam-se todos os dias.** §3.170 nova: os *jobs* `verificacao-dos-pagamentos` e `anomalias-dos-pagamentos`, as tabelas `platform.payment_checks`, `platform.payment_ledger_proofs` e `platform.payment_anomalies`, três funções e quatro *gauges*. §3.133: a `breakglass_ler` ganha `anomalias`. O `kamba_batch` passa a executar a `platform.payment_instante`. DDL na revisão `0173`. As emendas entre a 1.284 e esta estão reservadas a outros tickets. | Equipa KAMBÁ (redigido por agente) |
