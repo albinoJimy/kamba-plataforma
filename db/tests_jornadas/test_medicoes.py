@@ -60,6 +60,7 @@ SO_EM_STAGING = {
     "activacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "numero_da_loja": "corre no Pod do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_numero_da_loja`",
     "templates_da_loja": "corre no Pod do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_templates_da_loja`",
+    "sincronizacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "canais": "mede os nomes de rede, a borda e a credencial do no; o percurso corre em `tests_integracao.test_gwy_canais`",
 }
 #: O sossego antes da limpeza: em `staging` cobre um consumidor atrasado; aqui a base deita-se fora.

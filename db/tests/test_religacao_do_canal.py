@@ -145,14 +145,38 @@ class TestReligacaoDoCanal(ComBase):
                 self.como_batch()
                 self.assertEqual(self.linhas(SQL_CANAL_A_RELIGAR, self.a, self.pnid_a), [])
 
-    def test_um_tenant_suspenso_ou_por_activar_nao_religa(self) -> None:
+    def test_uma_loja_por_abrir_religa_o_desligado_e_o_que_falhou_a_sincronizar(self) -> None:
+        """KAM-543: a loja ainda nao abriu, e o canal volta a `pendente`, que e a activacao que o liga."""
+        self.como_admin()
+        self.cursor.execute("UPDATE platform.tenants SET estado = 'onboarding' WHERE id = %s", (self.a,))
+        self.como_batch()
+        self.assertEqual([c["id"] for c in self.linhas(SQL_CANAL_A_RELIGAR, self.a, self.pnid_a)], [self.canal_a])
+        religar = (SQL_RELIGAR_CANAL, self.waba_a, "coexistencia", "ref-opaca-de-teste/r", self.canal_a, self.a)
+        self.assertEqual(len(self.linhas(*religar)), 1)
+        self.assertEqual(self.canal(self.canal_a)["estado"], "pendente")
+        # De pe e a sincronizar: e uma repeticao, e nao uma religacao.
+        self.como_admin()
+        self.cursor.execute(
+            "INSERT INTO platform.channel_coexistence (tenant_id, channel_id, estado, iniciado_em, prazo_em) "
+            "VALUES (%s, %s, 'a_sincronizar', now(), now() + interval '24 hours')",
+            (self.a, self.canal_a),
+        )
+        self.como_batch()
+        self.assertEqual(self.linhas(SQL_CANAL_A_RELIGAR, self.a, self.pnid_a), [])
+        self.como_admin()
+        self.cursor.execute(
+            "UPDATE platform.channel_coexistence SET estado = 'falhado' WHERE channel_id = %s", (self.canal_a,)
+        )
+        self.como_batch()
+        self.assertEqual([c["id"] for c in self.linhas(SQL_CANAL_A_RELIGAR, self.a, self.pnid_a)], [self.canal_a])
+        self.assertEqual(len(self.linhas(*religar)), 1)
+
+    def test_um_tenant_suspenso_nao_religa(self) -> None:
         """A suspensao vive em `tenants.estado`, e o canal fica como estava (achado 3)."""
-        for estado in ("suspenso", "onboarding"):
-            with self.subTest(estado=estado):
-                self.como_admin()
-                self.cursor.execute("UPDATE platform.tenants SET estado = %s WHERE id = %s", (estado, self.a))
-                self.como_batch()
-                self.assertEqual(self.linhas(SQL_CANAL_A_RELIGAR, self.a, self.pnid_a), [])
+        self.como_admin()
+        self.cursor.execute("UPDATE platform.tenants SET estado = 'suspenso' WHERE id = %s", (self.a,))
+        self.como_batch()
+        self.assertEqual(self.linhas(SQL_CANAL_A_RELIGAR, self.a, self.pnid_a), [])
         # O `restrito` (tecto de confianca) continua a religar: o tenant opera.
         self.como_admin()
         self.cursor.execute("UPDATE platform.tenants SET estado = 'restrito' WHERE id = %s", (self.a,))

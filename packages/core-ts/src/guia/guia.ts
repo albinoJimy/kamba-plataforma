@@ -61,6 +61,7 @@ import {
   type EstadoGuardado,
   ESTADOS_DA_RELIGACAO,
   FASE_DA_RELIGACAO,
+  FASES_POR_ABRIR,
   FEATURE_TYPE_CLOUD_ONLY,
   type FilaDeRevisao,
   type GatesDoOnboarding,
@@ -176,14 +177,18 @@ export class PassoGuiado {
    * criar: o `repositorio.abrir` punha em `pre_voo` um caso activo sem guia, e
    * o `pre_voo` leva a `iniciado` sem passar pelo `religar` — que é o passo que
    * só o painel dá, depois do código e de o COM dizer que o canal caiu.
+   *
+   * Entre os dois (`FASES_POR_ABRIR`, KAM-543) lê também sem criar, em qualquer estado: quem não deixa trocar um número
+   * já `verificado` é a matriz, que de lá não volta a `iniciado`.
    */
   async abrir(onboardingId: string): Promise<EstadoGuardado> {
     const caso = await this.#d.casos.porId(onboardingId);
     if (caso === null) throw new GuiaRecusadoError("sem_caso");
     if (caso.fase === "aguarda_es") return this.#d.repositorio.abrir(onboardingId);
-    if (caso.fase === FASE_DA_RELIGACAO) {
+    const religa = caso.fase === FASE_DA_RELIGACAO;
+    if (religa || FASES_POR_ABRIR.includes(caso.fase)) {
       const guia = await this.#d.repositorio.ler(onboardingId);
-      if (guia !== null && ESTADOS_DA_RELIGACAO.includes(guia.estado)) return guia;
+      if (guia !== null && (!religa || ESTADOS_DA_RELIGACAO.includes(guia.estado))) return guia;
     }
     throw new GuiaRecusadoError("fase_errada");
   }
@@ -236,7 +241,7 @@ export class PassoGuiado {
   }
 
   /**
-   * O caso passa pelo `CapacityGate`? **Não, numa religação** (KAM-207).
+   * O caso passa pelo `CapacityGate`? **Só em `aguarda_es`**: nem numa religação (KAM-207) nem a repetir a ligação (KAM-543).
    *
    * A lista de espera (KAM-095) é dos casos que ainda não ligaram — o `inserir`
    * recusa tudo fora do `aprovado` e do `aguarda_es` —, e um caso activo posto
@@ -245,7 +250,7 @@ export class PassoGuiado {
    * `tecto_da_meta`.
    */
   async #usaCapacidade(onboardingId: string): Promise<boolean> {
-    return (await this.#d.casos.porId(onboardingId))?.fase !== FASE_DA_RELIGACAO;
+    return (await this.#d.casos.porId(onboardingId))?.fase === "aguarda_es";
   }
 
   /** Avalia e grava o pré-voo. **O critério 2.** */
@@ -397,7 +402,7 @@ export class PassoGuiado {
       return { estado: agora?.estado ?? "iniciado", novo: false };
     }
     const rota = guia.preflight?.rota ?? "coexistencia";
-    const usaCapacidade = await this.#usaCapacidade(onboardingId);
+    const usaCapacidade = caso.fase === "aguarda_es";
     const resultado = await this.#d.ligador.ligar({
       tenant_id: caso.tenantId,
       code,
@@ -411,9 +416,10 @@ export class PassoGuiado {
     // entre o código e o `FINISH`, ou o popup trouxe outro número no mesmo WABA.
     // Aceitá-lo deixava o dono a ver sucesso com o canal em baixo. O `FINISH`
     // repetido da mesma religação não chega aqui: o `estado !== "iniciado"` de
-    // cima devolve-o antes de falar com o GWY.
+    // cima devolve-o antes de falar com o GWY. Numa loja por abrir é o contrário (KAM-543): o canal está de pé, e o que
+    // se perdeu foi a resposta da vez anterior.
     const recusado =
-      resultado.desfecho === "recusado" || (!usaCapacidade && resultado.desfecho === "repetido");
+      resultado.desfecho === "recusado" || (caso.fase === FASE_DA_RELIGACAO && resultado.desfecho === "repetido");
     if (resultado.desfecho === "lista_espera" || recusado) {
       await this.#falhar(
         onboardingId,

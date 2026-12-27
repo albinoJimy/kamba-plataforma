@@ -27,6 +27,7 @@ import {
   PassoGuiado,
   RevisaoEmMemoria,
   SQL_ABANDONAR_VENCIDOS,
+  type VoltaDaSincronizacao,
   SQL_PRESOS_SEM_REVISAO,
   SQL_RECONCILIAR_META_ES,
   type GateDoEs,
@@ -448,7 +449,7 @@ test("KAM-239: a volta do guia abandona como lote os popups vencidos há 30 minu
     revisao,
     relogio: () => agora,
   });
-  assert.deepEqual(await ciclo.correr(), { abandonados: 1, gatesReconciliados: 0, revisoesAbertas: 0, numerosConfirmados: 0, numerosDivergentes: 0, numerosPorLer: [], modelos: SEM_MODELOS, falhou: [] });
+  assert.deepEqual(await ciclo.correr(), { abandonados: 1, gatesReconciliados: 0, revisoesAbertas: 0, numerosConfirmados: 0, numerosDivergentes: 0, numerosPorLer: [], sincronizacao: null, modelos: SEM_MODELOS, falhou: [] });
   assert.equal(instrucoes[0]?.sql, SQL_ABANDONAR_VENCIDOS);
   assert.deepEqual(instrucoes[0]?.parametros, [new Date("2026-11-22T09:30:00.000Z")]);
   assert.deepEqual(
@@ -472,6 +473,7 @@ test("KAM-239: a volta do guia abandona como lote os popups vencidos há 30 minu
     numerosConfirmados: 0,
     numerosDivergentes: 0,
     numerosPorLer: [],
+    sincronizacao: null,
     modelos: SEM_MODELOS,
     falhou: ["abandono", "reconciliacao"],
   });
@@ -507,6 +509,7 @@ test("KAM-254: a volta reconcilia o meta_es e abre o es_falhado dos presos sem c
     numerosConfirmados: 0,
     numerosDivergentes: 0,
     numerosPorLer: [],
+    sincronizacao: null,
     modelos: SEM_MODELOS,
     falhou: ["reconciliacao"],
   });
@@ -536,6 +539,32 @@ test("KAM-541: a volta confere os números antes de reconciliar, e uma falha del
   assert.deepEqual([meia.falhou, meia.numerosPorLer], [["numero"], ["sem_canal", "recusada_500"]]);
   assert.deepEqual((await ciclo(async () => Promise.reject(new Error("base em baixo"))).correr()).falhou, ["numero"]);
   assert.deepEqual(ordem, ["conferir", "reconciliar", "conferir", "reconciliar", "conferir", "reconciliar"]);
+});
+
+test("KAM-543: a sincronização corre entre o número e a reconciliação, e o registo diz o que ela fez", async () => {
+  const ordem: string[] = [];
+  const ciclo = (sincronizar: () => Promise<VoltaDaSincronizacao>) =>
+    new CicloDoGuia({
+      lote: { query: async (sql: string) => { if (sql === SQL_RECONCILIAR_META_ES) ordem.push("reconciliar"); return { rows: [] }; } },
+      lista: { expirarVencidos: async () => 0, promover: async () => 0, medir: async () => {} },
+      revisao: { abrir: async () => {} },
+      conferir: async () => { ordem.push("conferir"); return { confirmados: 0, divergentes: 0, falhas: [] }; },
+      sincronizar: async () => { ordem.push("sincronizar"); return sincronizar(); },
+    });
+  const nada = { pedidos: 0, alertadas: 0, fechadas: 0, falhadas: 0, verificados: 0, falhas: [] };
+  const ditos = async (sincronizar: () => Promise<VoltaDaSincronizacao>): Promise<unknown[]> => {
+    const linhas: unknown[] = [];
+    const diz = (l: unknown): void => void linhas.push(l);
+    registarVoltaDoGuia({ info: diz, warn: diz, error: diz } as never, await ciclo(sincronizar).correr());
+    return linhas;
+  };
+  const daVolta = { outcome: "guia_volta_sincronizacao_falhou", error_code: "guia_volta_sincronizacao_falhou" };
+  assert.deepEqual(await ditos(async () => nada), []);
+  assert.deepEqual(await ditos(async () => ({ ...nada, pedidos: 2, verificados: 1, falhas: ["131000", "131000"] })), [
+    { outcome: "sincronizacao_pedida" }, { outcome: "es_sincronizado" }, { outcome: "sincronizacao_por_pedir", error_code: "131000" }, daVolta,
+  ]);
+  assert.deepEqual(await ditos(async () => Promise.reject(new Error("base em baixo"))), [daVolta]);
+  assert.deepEqual(ordem, Array.from({ length: 3 }, () => ["conferir", "sincronizar", "reconciliar"]).flat());
 });
 
 test("KAM-541: sem a chave do telefone nada se confere, e o registo di-lo pelo nome", async () => {

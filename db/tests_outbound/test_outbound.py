@@ -183,6 +183,8 @@ FICHEIROS = (
     # KAM-441. O aviso da Meta sobre o numero, do corpo do webhook ao que o envio deixa sair.
     "tests/avisos_meta.test.ts",
     "tests_bd/avisos_meta.bd.test.ts",
+    # KAM-543. A sincronizacao da loja, do pedido a Meta ao `verificado` no guia.
+    "tests_bd/sincronizacao.bd.test.ts",
 )
 
 #: Os grupos que **tem** de aparecer na saida, um por propriedade que a suite
@@ -291,6 +293,8 @@ GRUPOS = (
     "o envio tem fim (KAM-462)",
     # KAM-441, do `tests_bd/avisos_meta.bd.test.ts`.
     "os avisos da Meta contra a base",
+    # KAM-543, do `tests_bd/sincronizacao.bd.test.ts`.
+    "a sincronização da loja contra a base (KAM-543)",
 )
 
 #: Testes que **tem** de ter corrido e passado, pelo nome. Lista curta, com os

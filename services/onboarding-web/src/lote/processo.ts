@@ -161,6 +161,7 @@ import { CONSUMIDOR_DO_PAINEL, efeitoDoPainel } from "@kamba/core-ts/resposta";
 import { EscritorSql, LeitorSql, politicaCorrente, type EscritorDeDecisoes } from "@kamba/core-ts/screening";
 import { isAmbiente } from "@kamba/core-ts/secrets";
 import { estadoDaCorrelacao, type EstadoDaCorrelacao } from "@kamba/core-ts/identity";
+import { METRICAS_DA_COEXISTENCIA } from "@kamba/core-ts/coexistencia";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
 import {
   CANAL_SEM_ADAPTADOR,
@@ -211,7 +212,7 @@ import {
   type ResultadoDoCicloDoTrust,
 } from "@kamba/core-ts/trust";
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
-import { gatesDoGuiaNaBase, type Conferencia } from "@kamba/core-ts/guia";
+import { gatesDoGuiaNaBase, type Conferencia, type VoltaDaSincronizacao } from "@kamba/core-ts/guia";
 import {
   avisosPorSmsLigados,
   cifraDoContacto,
@@ -240,7 +241,7 @@ import { PAGAMENTOS } from "./pagamentos.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR } from "./modelos.ts";
-import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./retidos.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
 export const VARIAVEIS_DO_LOTE = {
@@ -847,6 +848,8 @@ export interface OpcoesDoProcesso {
   readonly conferirNumeros?: (() => Promise<Conferencia>) | null;
   /** As mensagens-modelo de cada loja, na volta do guia (KAM-550). `null` com o interruptor desligado. */
   readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
+  /** Pede e acaba a sincronização das lojas na volta do guia (KAM-543). */
+  readonly sincronizarLojas?: () => Promise<VoltaDaSincronizacao>;
   /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
   readonly ambiente?: string | undefined;
   /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
@@ -1099,7 +1102,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
       lista,
       gates: gatesDoGuiaNaBase(o.lote),
       revisao,
-      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, modelos: o.tratarModelos ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
+      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, sincronizar: o.sincronizarLojas, modelos: o.tratarModelos ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
     };
   }
   return {
@@ -1380,6 +1383,13 @@ export function registarVoltaDoGuia(log: Pick<Logger, "info" | "warn" | "error">
   if (r.modelos.parados > 0) log.warn({ outcome: "templates_da_loja_parados" });
   for (const motivo of new Set(r.modelos.falhas)) log.warn({ outcome: "template_da_loja_por_tratar", error_code: motivo });
   for (const motivo of r.numerosPorLer) log.warn({ outcome: "numero_da_loja_por_ler", error_code: motivo });
+  const s = r.sincronizacao;
+  if (s !== null) {
+    // O alerta, o fecho e a falha dos prazos di-los o `varrerPrazos`.
+    if (s.pedidos > 0) log.info({ outcome: "sincronizacao_pedida" });
+    if (s.verificados > 0) log.info({ outcome: "es_sincronizado" });
+    for (const motivo of new Set(s.falhas)) log.warn({ outcome: "sincronizacao_por_pedir", error_code: motivo });
+  }
   if (r.gatesReconciliados > 0 || r.revisoesAbertas > 0) log.warn({ outcome: "guia_efeitos_reconciliados" });
   for (const passo of r.falhou) log.error({ outcome: `guia_volta_${passo}_falhou`, error_code: `guia_volta_${passo}_falhou` });
 }
@@ -1448,6 +1458,10 @@ export function criarApp(
         SUSPENSAS.exposicao() +
         // KAM-541: o número de loja ligado há mais tempo e por confirmar.
         NUMERO_POR_CONFIRMAR.exposicao() +
+        // KAM-543: a sincronização por pedir e a que ainda não acabou, e o que este processo fechou ou falhou.
+        SINCRONIZACAO_POR_PEDIR.exposicao() +
+        SINCRONIZACAO_POR_ACABAR.exposicao() +
+        METRICAS_DA_COEXISTENCIA.exposicao() +
         // KAM-547: a loja que passou o teste há mais tempo e não se activou.
         ACTIVACAO_PARADA.exposicao() +
         // KAM-550: a loja à espera de uma mensagem-modelo há mais tempo, e as que não podem sair.
@@ -1592,6 +1606,8 @@ export async function arrancar(o: {
   readonly conferirNumeros?: (() => Promise<Conferencia>) | null;
   /** As mensagens-modelo de cada loja (KAM-550). `null` com o interruptor desligado. */
   readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
+  /** Pede e acaba a sincronização das lojas na volta do guia (KAM-543). */
+  readonly sincronizarLojas?: () => Promise<VoltaDaSincronizacao>;
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
   /** Os SMS ao dono (KAM-483), que o `lote.ts` conta. */
@@ -1618,6 +1634,7 @@ export async function arrancar(o: {
     ...(o.guia === undefined ? {} : { guia: { origem: o.guia.origem } }),
     ...(o.conferirNumeros === undefined ? {} : { conferirNumeros: o.conferirNumeros }),
     ...(o.tratarModelos === undefined ? {} : { tratarModelos: o.tratarModelos }),
+    ...(o.sincronizarLojas === undefined ? {} : { sincronizarLojas: o.sincronizarLojas }),
     ...(o.correlacao === undefined ? {} : { correlacao: o.correlacao }),
     // Só com a entrega montada: sem ela ninguém manda o que se escrevesse.
     ...(o.documentos === undefined || o.guia === undefined ? {} : { aviso: new AvisoPelaBase(o.lote) }),

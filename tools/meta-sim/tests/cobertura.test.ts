@@ -18,8 +18,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { CAMPOS, MOTIVOS_DE_REMOCAO, kindsDe } from "../src/campos.ts";
+import { CAMPOS, MOTIVOS_DE_REMOCAO, kindsDe, valorDe } from "../src/campos.ts";
 import { CATEGORIAS, ESTADOS, PRECO_USD, estado } from "../src/estados.ts";
+import { canalDe, interlocutorDe } from "../src/identificadores.ts";
 import { Gerador } from "../src/semente.ts";
 import { ITENS, emMarkdown, marcasEm, relatorio } from "../src/cobertura.ts";
 import { contagemPorItem, fixtureDe, todasAsFixtures } from "../src/fixtures.ts";
@@ -224,9 +225,13 @@ describe("cobertura: os onze campos", () => {
     assert.deepEqual(kindsDe("smb_message_echoes"), ["echo"]);
   });
 
-  it("[cobertura:campo:history] o lote de historico traz o erro 2593109", () => {
-    const lote = (daMarca("campo:history").history as Record<string, unknown>[])[0];
-    const erros = lote?.errors as Record<string, unknown>[];
+  it("[cobertura:campo:history] o historico traz mensagens ou o erro 2593109, e nunca os dois", () => {
+    const [lote] = daMarca("campo:history").history as Record<string, unknown>[];
+    assert.ok(Array.isArray(lote?.threads) && lote.errors === undefined);
+    const g = new Gerador(SEMENTE);
+    const [recusado] = valorDe(g, "history", { canal: canalDe(g), quem: interlocutorDe(g), semHistorico: true }).history as Record<string, unknown>[];
+    assert.equal(recusado?.threads, undefined);
+    const erros = recusado?.errors as Record<string, unknown>[];
     assert.equal(erros[0]?.code, 2593109, "o codigo CONFIRMADO de «nao partilhou historico»");
   });
 

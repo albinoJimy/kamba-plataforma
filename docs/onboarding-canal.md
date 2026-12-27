@@ -296,7 +296,7 @@ está na secção de verificação do bloco do ticket.
 | Fora de âmbito | Ticket |
 |---|---|
 | Business Verification, App Review, Tech Provider | `ext:KAM-102` |
-| Sincronização de contactos e histórico (`subscrito → a_sincronizar`) | KAM-017 |
+| Sincronização de contactos e histórico (`subscrito → a_sincronizar`) | KAM-017 e KAM-543 (`coexistencia.md` §9) |
 | Orquestrador da saga | KAM-091 |
 | Página do *popup* e *gate* de activação | KAM-093 |
 | Registo do número em `cloud_only` (passo 5′) | KAM-093 |

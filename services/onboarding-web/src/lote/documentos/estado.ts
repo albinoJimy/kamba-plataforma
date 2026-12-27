@@ -94,7 +94,12 @@ export const SQL_ESTADO_DO_REGISTO = `
               THEN 'suspenso'
               WHEN c.fase = 'aguarda_es' AND EXISTS (SELECT 1 FROM platform.waitlist_entry w
                                                       WHERE w.onboarding_id = c.id AND w.estado = 'aguardando')
-              THEN 'lista_espera' ELSE c.fase END AS fase,
+              THEN 'lista_espera'
+              -- KAM-543: a loja ja nasceu, e a ligacao do numero falhou, caiu ou ficou a meio.
+              WHEN c.fase IN ('aguarda_catalogo', 'aguarda_teste') AND EXISTS (SELECT 1 FROM platform.onboarding_guia g
+                    WHERE g.onboarding_id = c.id AND (g.estado IN ('desligado', 'iniciado', 'abandonado')
+                       OR (g.estado = 'falhado' AND g.motivo IS DISTINCT FROM 'numero_divergente')))
+              THEN 'aguarda_es' ELSE c.fase END AS fase,
          coalesce((SELECT jsonb_object_agg(u.doc_tipo, u.estado) FROM (
             SELECT DISTINCT ON (k.doc_tipo) k.doc_tipo,
                    CASE k.resultado WHEN 'ilegivel' THEN 'ilegivel' ELSE 'lido' END AS estado

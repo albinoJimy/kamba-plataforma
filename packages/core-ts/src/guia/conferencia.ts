@@ -105,7 +105,7 @@ export class LeituraDoNumeroError extends Error {
 }
 
 /** O código de uma falha, para o registo. O `motivo` do token e da leitura, o da base, ou o nome do erro. */
-function codigoDe(erro: unknown): string {
+export function codigoDe(erro: unknown): string {
   const e = erro as { motivo?: unknown; code?: unknown; name?: unknown } | null;
   for (const v of [e?.motivo, e?.code, e?.name]) if (typeof v === "string" && /^[\w-]{1,64}$/.test(v)) return v;
   return "desconhecido";

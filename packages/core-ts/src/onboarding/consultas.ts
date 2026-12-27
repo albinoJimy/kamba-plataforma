@@ -500,6 +500,10 @@ export const SQL_FASE = `
  * qualquer linha da `offboarding_run` que não esteja `cancelada`. Religar um
  * canal a meio do encerramento deixava um *token* e uma subscrição novos que a
  * fase `canal`, já concluída, não voltava a desfazer.
+ *
+ * **Uma loja por abrir também religa** (KAM-543): o dono desliga a KAMBÁ na app para repetir uma sincronização que falhou.
+ * Se o aviso da Meta ainda não chegou, o canal continua `pendente`, e é a sincronização `falhado` que diz que a ligação
+ * nova é para trocar. Sem isto o `ligar()` devolvia a tentativa velha, com o *token* velho.
  */
 export const SQL_CANAL_A_RELIGAR = `
   SELECT c.id::text AS id,
@@ -508,8 +512,10 @@ export const SQL_CANAL_A_RELIGAR = `
     JOIN platform.tenants AS t ON t.id = c.tenant_id
    WHERE c.tenant_id = $1::uuid
      AND c.phone_number_id = $2
-     AND c.estado = 'desligado'
-     AND t.estado IN ('ativo', 'restrito')
+     AND ((c.estado = 'desligado' AND t.estado IN ('ativo', 'restrito', 'onboarding'))
+          OR (c.estado = 'pendente' AND t.estado = 'onboarding'
+              AND EXISTS (SELECT 1 FROM platform.channel_coexistence AS x
+                           WHERE x.tenant_id = c.tenant_id AND x.channel_id = c.id AND x.estado = 'falhado')))
      AND NOT EXISTS (
            SELECT 1
              FROM platform.offboarding_run AS r
@@ -592,18 +598,20 @@ export const SQL_REABRIR = `
  *
  * **O que a Meta tinha dito do desligamento acaba aqui** (KAM-441), com a data de agora: um aviso atrasado, de antes
  * de o dono o religar, não volta a parar o número. Noutra conta, as restrições da antiga também não contam.
+ *
+ * **Numa loja por abrir volta a `pendente`** (KAM-543): quem lhe liga o canal é a activação (KAM-547).
  */
 export const SQL_RELIGAR_CANAL = `
   UPDATE platform.tenant_channels
      SET waba_id = $1,
          channel_mode = $2,
          token_ref = $3,
-         estado = CASE WHEN motivo_restricao IS NULL THEN 'ativo' ELSE 'restrito' END,
+         estado = CASE WHEN EXISTS (SELECT 1 FROM platform.tenants AS t WHERE t.id = tenant_channels.tenant_id AND t.estado = 'onboarding') THEN 'pendente' WHEN motivo_restricao IS NULL THEN 'ativo' ELSE 'restrito' END,
          avisos_meta = CASE WHEN waba_id = $1 THEN avisos_meta ELSE '{}'::jsonb END || (
            SELECT jsonb_object_agg(a, jsonb_build_object('activo', false, 'em', now(), 'ate', NULL, 'motivo', 'religado'))
              FROM unnest(ARRAY['parceria', 'ligacao', 'conta']) a)
    WHERE id = $4::uuid
      AND tenant_id = $5::uuid
-     AND estado = 'desligado'
+     AND (estado = 'desligado' OR (estado = 'pendente' AND EXISTS (SELECT 1 FROM platform.tenants AS t WHERE t.id = tenant_channels.tenant_id AND t.estado = 'onboarding')))
   RETURNING id::text AS id
 `;

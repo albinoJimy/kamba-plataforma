@@ -19,7 +19,7 @@ from . import (
     lint,
     lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, revisao,
-    saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -98,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(al)
     n = comandos.add_parser("numero-da-loja", help="o numero ligado a uma loja comparado com o do dono, em staging, no no: medicao, nao gate (KAM-541)")
     jornada.argumentos(n)
+    si = comandos.add_parser("sincronizacao-da-loja", help="a sincronizacao do WhatsApp de uma loja, do pedido ao guia, em staging, no no: medicao, nao gate (KAM-543)")
+    jornada.argumentos(si)
     f = comandos.add_parser("filtros", help="os filtros da pesquisa em staging, no no: medicao, nao gate (KAM-386)")
     jornada.argumentos(f)
     q = comandos.add_parser("ajuda-na-pesquisa", help="o que o cliente recebe quando a pesquisa falha em staging, no no: medicao, nao gate (KAM-387)")
@@ -237,6 +239,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return activacao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "numero-da-loja":
             return numero_da_loja.comando(raiz, opcoes)
+        if opcoes.comando == "sincronizacao-da-loja":
+            return sincronizacao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "canais":
             return canais.comando(raiz, opcoes)
         if opcoes.comando == "filtros":
