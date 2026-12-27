@@ -66,6 +66,15 @@ class TestDescricao(ComFicha):
         self.assertEqual(procura.linhas[0][0]["sku"], "leite")
         self.assertTrue(procura.so_parecidos)
 
+    def test_um_artigo_que_a_lista_nao_conhece_nao_passa_a_frente_do_que_ela_conhece(self) -> None:
+        self.produto("tempos", "Óleo 2 tempos 1L", 3_000)
+        self.produto("palma", "Óleo de palma 1L", 2_000)
+        texto = "óleo de dendém, quanto custa?"
+        antes = self.procurar(texto, esgotados_no_fim=True)
+        antes = replace(antes, linhas=tuple(sorted(antes.linhas, key=lambda l: l[0]["sku"] != "tempos")))
+        procura = descricao.completar(self.conexao, self.loja, texto, antes, tecto_ms=2_000)
+        self.assertEqual([l["sku"] for l, _ in procura.linhas], ["palma"])
+
     def test_o_que_a_loja_nao_tem_nao_mostra_outra_coisa(self) -> None:
         self.casa()
         # Um artigo que a lista nao conhece e partilha uma palavra: mostra-se, e deixa de sair como certo.
@@ -90,6 +99,16 @@ class TestDescricao(ComFicha):
         for texto, skus in (("quero alho", []), ("tem tomate?", ["tomate"]), ("algo para fazer sopa", ["batata", "tomate"])):
             with self.subTest(texto=texto):
                 self.assertEqual(self.achados(texto), skus)
+
+    def test_quem_fala_de_uma_alergia_nao_recebe_o_que_a_causa_nem_nada_como_certo(self) -> None:
+        self.produto("ginguba", "Manteiga de ginguba", 3_000)
+        self.produto("carcaca", "Pão carcaça", 100)
+        texto = "o meu filho é alérgico a amendoim, tem algo para pôr no pão? manteiga"
+        self.assertIn("ginguba", [l["sku"] for l, _ in self.procurar(texto).linhas])
+        procura = self.completa(texto)
+        self.assertEqual([l["sku"] for l, _ in procura.linhas], ["carcaca"])
+        self.assertTrue(procura.so_parecidos)
+        self.assertFalse(procura.descrito)
 
     def test_o_que_a_lista_nao_conhece_e_diz_o_mesmo_vem_a_frente(self) -> None:
         self.produto("branca", "Velas brancas", 500)

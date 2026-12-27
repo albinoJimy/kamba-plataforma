@@ -42,7 +42,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
         "computador",
     ),
     "ventoinha": (
-        "ventoinha; ventilador; ventoínha de pé",
+        "ventuinha; ventoinha; ventilador; ventoínha de pé",
         "refresc*/arrefec* quarto/casa/sala/escritorio/loja/ambiente; calor quarto/casa/sala/noite/dormir !roupa !vestir; "
         "fazer/dar vento; aliviar/passar calor !roupa; tirar calor; ar fresc* quarto/casa/sala",
         "computador; cpu; pc; portátil",
@@ -78,7 +78,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     ),
     "cafeteira": ("cafeteira; máquina de café", "maquina/aparelho cafe; fazer/preparar cafe", ""),
     "liquidificadora": (
-        "liquidificadora; liquidificador; blender; batedor de sumo; copo liquidificador; triturador; varinha mágica",
+        "batedeira de sumo; liquidificadora; liquidificador; blender; batedor de sumo; copo liquidificador; triturador; varinha mágica",
         "fazer/bater sumo* !beber; tritur* fruta*/legumes/alimentos/comida; bater/moer/tritur* fruta*; fazer batido*/vitamina*; moer tomate/cebola/tempero*/ginguba/milho; fazer/faca batido*/sumo*/vitamina* !beber !po",
         "",
     ),
@@ -475,7 +475,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
         "assad*/assadura* bebe/rabinho/fralda*; dar banho bebe; pele bebe; rabinho/rabo/pele bebe vermelh*/assad*/irritad*",
         "",
     ),
-    "biberao": ("biberão; chupeta; tetina; bomba tira-leite; biberon; biberão bebé", "dar leite/agua bebe; acalmar/calar/chorar/chora bebe; bebe chup*/mamar", ""),
+    "biberao": ("biberão; chupeta; tetina; bomba tira-leite; biberon; biberão bebé; mamadeira; chucha", "dar leite/agua bebe; acalmar/calar/chorar/chora bebe; bebe chup*/mamar", ""),
     "preservativos": ("preservativo; preservativos; camisinha; camisinhas; preservativos durex", "sexo/relacoes proteg*/segur*/evitar; evitar/nao engravidar/gravidez/sida/doenca*", ""),
     "algodao-cotonetes": ("algodão; cotonetes; discos de algodão; cotonete; discos desmaquilhantes", "limpar/tirar ouvido*/cera !musica; limpar ferida*/pele algodao; tirar/limpar maquilhagem/verniz", "camisa; camisola; toalha; lençol; cueca; meias; tecido; calças; vestido; boxer; blusa; t-shirt; doce"),
     "alcool-gel": (
@@ -485,7 +485,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     ),
     # ------------------------------------------------------------ saude
     "analgesico": ("paracetamol; ibuprofeno; aspirina; analgésico; brufen; ben-u-ron; comprimidos para dor", "", ""),
-    "primeiros-socorros": ("pensos rápidos; ligadura; betadine; água oxigenada; caixa de primeiros socorros; kit primeiros socorros; gaze; adesivo; band-aid", "tratar/tapar/desinfet*/desinfect*/limpar ferida*/corte*/golpe*; cort* dedo/mao/joelho sangr*/tapar/ferida; ferid*/machuc* tapar/tratar", "parede"),
+    "primeiros-socorros": ("pensos rápidos; ligadura; betadine; água oxigenada; caixa de primeiros socorros; kit primeiros socorros; gaze; adesivo; band-aid; band aid; adesivo para feridas", "tratar/tapar/desinfet*/desinfect*/limpar ferida*/corte*/golpe*; cort* dedo/mao/joelho sangr*/tapar/ferida; ferid*/machuc* tapar/tratar", "parede"),
     "termometro": (
         "termómetro; termómetro digital",
         "medir/ver/saber febre/temperatura; febre confirmar/saber/medir/ver/quente",
@@ -537,7 +537,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
         "cão",
     ),
     "pijama": ("pijama; camisa de noite; camisa de dormir; camisola de dormir; robe; roupão", "dormir/deitar vestir/roupa/confortavel !cama !lencol !colchao; roupa/vestir dormir/noite/cama !festa !lencol", ""),
-    "meias": ("meia; meias; collants; meia-calça; peúgas; pares de meias; meias de desporto", "por/calcar/usar pe*/sapato*/tenis !chulo dentro/baixo/antes; pe* fri*; bolha* pe*/sapato*", "elásticas"),
+    "meias": ("meia; meias; collants; meia-calça; peúgas; pares de meias; meias de desporto; soquetes; soquete", "por/calcar/usar pe*/sapato*/tenis !chulo dentro/baixo/antes; pe* fri*; bolha* pe*/sapato*", "elásticas"),
     "casaco": (
         "casaco; jaqueta; blusão; camisola de lã; sweat; hoodie; sweatshirt; cardigan; casaco de malha; camisola de malha; sobretudo; camisola gola alta; corta-vento; agasalho; casaco de ganga",
         "roupa/vestir/usar/agasalh* fri*/cacimbo/quente; agasalh*; proteg* frio/cacimbo !cama; frio/cacimbo manha/noite/huambo/lubango/viagem !casa !quarto !beb* !dormir",
@@ -660,7 +660,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     "ferro-varao": ("varão; ferro de construção; varão de aço; ferro; malha sol; varões; varão nervurado; ferro nervurado; rede electrossoldada; arame queimado; ferro 10; ferro 12; vergalhão", "armar/reforcar/fazer/amarrar laje/pilar*/viga*/sapata*/coluna*/betao; armadura laje/betao", "engomar; passar; cortina; cabelo; soldar; vapor; engomadeira; caixilho; toalheiro; tábua"),
     "tinta": ("tinta; tinta plástica; tinta de água; tinta de esmalte; tinta de parede; esmalte; primário; tinta plástica branca; tinta branca; tinta esmalte; verniz de madeira; tinta óleo", "pintar/mudar cor parede*/casa/quarto/sala/portao/grade*/muro/madeira/porta/fachada; parede* cor/branca/bonita/suja pint*; envernizar/proteger madeira/portao/ferro ferrugem/pint*", "cabelo; unhas; impressora; caneta; tecido; escolar; pincel; guache; tinteiro; carimbo; facial; rolo; capilar"),
     "pincel-rolo": (
-        "pincel; trincha; rolo de pintura; rolo de pintar; rolo pintura; rolo para pintar; tabuleiro de tinta; fita de pintor",
+        "brocha; pincel; trincha; rolo de pintura; rolo de pintar; rolo pintura; rolo para pintar; tabuleiro de tinta; fita de pintor",
         "pintar/passar/aplicar tinta/parede*/casa/quarto/sala/portao/muro; tinta parede* com/passar/aplicar/falta*",
         "maquilhagem; escolar; cozinha; base; barba; blush",
     ),
@@ -718,7 +718,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     "esfregona": ("esfregona; mopa; rodo; balde com esfregona; balde mopa", "esfregar/lavar/passar chao agua/pano/baixar/molhad*/mosaico*; passar/lavar chao", ""),
     "agrafador": ("agrafador; agrafos; furador; clips; clipes", "juntar/prender/agrafar/furar folha*/papeis/papel; agrafar", "madeira"),
     "cadeado": ("cadeado; cadeado de segurança; corrente com cadeado", "trancar/fechar/prender portao/corrente/bicicleta/mota/mala/gaveta*; roub*/ladr* portao/bicicleta/mota", ""),
-    "rebarbadora": ("rebarbadora; esmerilhadeira; disco de corte; disco corte; discos de corte", "cortar/serrar/desbastar ferro/metal/azulejo*/varao/chapa*/betao/mosaico* !mao", ""),
+    "rebarbadora": ("rebarbadora; esmerilhadeira; disco de corte; disco corte; discos de corte; disco de cortar", "cortar/serrar/desbastar ferro/metal/azulejo*/varao/chapa*/betao/mosaico* !mao", ""),
     "puzzle": ("puzzle; quebra-cabeça; quebra cabeças", "montar/juntar peca* crianca*/jogo/imagem", ""),
     "catana": ("catana; machete; machado; foice; facão", "capinar; cortar mato/capim/ramo*/lenha", "brinquedo"),
     "atacadores": ("atacadores; cordões de sapato; cordões; atacador", "", ""),
@@ -750,7 +750,7 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
         "cão; gato; pilhas; roupa",
     ),
     "bicicleta": ("bicicleta; triciclo; trotinete; bicicleta de criança; trotineta; patins; skate", "pedalar; andar/deslocar/passear rodas/pedal*/bicicleta", "bomba; capacete; câmara; pneu; suporte; cadeado; luz; corrente; ergométrica; estática; selim"),
-    "carrinho-bebe": ("carrinho de bebé; cadeira auto; cadeira de bebé; andarilho; porta-bebé; marsúpio; cadeira auto bebé; canguru; babete; alcofa; cadeira da papa; carrinho bebé; espreguiçadeira de bebé", "levar/passear/transportar/carreg* bebe !leite !fralda* rua/passeio/colo/carro/carrinho; bebe andar/comer/sentar/viajar carro/rua/cadeira/aprender", ""),
+    "carrinho-bebe": ("carrinho de bebé; cadeira auto; cadeira de bebé; andarilho; porta-bebé; marsúpio; cadeira auto bebé; canguru; babete; alcofa; cadeira da papa; carrinho bebé; espreguiçadeira de bebé; carrinho de passeio", "levar/passear/transportar/carreg* bebe !leite !fralda* rua/passeio/colo/carro/carrinho; bebe andar/comer/sentar/viajar carro/rua/cadeira/aprender", ""),
     "bola": ("bola; bola de futebol; bola de basquete; bola futebol; bola de voleibol; bola de futsal", "jogar/chutar/brincar bola/futebol/basquete/basket/volei !chuteira* !calc* !roupa !vestir !consola", "ecrã; tv; natal; golfe; pinball; sabão; espelhos; berlim"),
     "ginasio": ("halteres; peso de ginásio; tapete de ioga; corda de saltar; elásticos de treino; passadeira de correr; bicicleta ergométrica; caneleiras; luvas de ginásio; tapete de yoga; haltere; kettlebell; barra de pesos; bola de pilates; bicicleta estática; passadeira eléctrica", "treinar/exercicio*/musculac*/ginastica casa/braco*/barriga/peso*/ombro*/perna* !roupa !vestir !calc*; perder/tirar/emagrecer barriga/peso/casa exercicio*/treino/correr !cinta; saltar/alongar treino/exercicio*", ""),
     "comida-animal": ("ração; comida para cão; comida de gato; ração para cão; comida para gato; ração de cão; ração para gato; ração cão; ração gato; comida cão; ração galinhas; ração para galinhas", "alimentar/comida/comer/dar cao/caes/gato*/cachorro !quente/galinha*/animal/pintos/frangos/porcos", ""),

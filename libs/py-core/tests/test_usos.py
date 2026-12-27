@@ -128,13 +128,14 @@ class TestConjuntos(unittest.TestCase):
             conta[q.grupo] = (certos + bool(achados & set(q.certos)), errados + bool(achados and not q.certos))
         return conta
 
-    def test_os_tres_conjuntos(self) -> None:
+    def test_os_conjuntos(self) -> None:
         minhas = descricoes.ler()
         catalogos = {c: {str(p["sku"]): str(p["nome"]) for p in dataset.ler_catalogo(c)} for c in {q.catalogo for q in minhas}}
         for nome, (loja, perguntas), pisos in (
             ("proprias", (catalogos, minhas), PISOS[0]),
             ("cegas-1", descricoes.cegas(1), PISOS[1]),
             ("cegas-2", descricoes.cegas(2), PISOS[2]),
+            ("cegas-3", descricoes.cegas(3), PISOS[3]),
         ):
             conta = self._contar(loja, perguntas)
             with self.subTest(conjunto=nome, conta=conta):
@@ -144,7 +145,7 @@ class TestConjuntos(unittest.TestCase):
 
 
 #: (descricoes certas no minimo, nomes regionais certos no minimo, artigos que nao ha mostrados no maximo).
-PISOS = ((64, 24, 4), (66, 28, 16), (68, 25, 11))
+PISOS = ((64, 24, 4), (66, 28, 16), (68, 25, 11), (28, 24, 3))
 
 
 if __name__ == "__main__":

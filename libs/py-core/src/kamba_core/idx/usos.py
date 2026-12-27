@@ -27,7 +27,7 @@ from .usos_dados import DADOS
 _DEPOIS_DISTO: Final = frozenset("para p de do da dos das com c sem em no na".split())
 #: O que se poe antes do nome sem mudar o que o artigo e: «Mini frigorifico», «Kit 2 panelas».
 _ANTES_DO_NOME: Final = frozenset(
-    "mini kit conjunto jogo par caixa pacote saco lata garrafa frasco embalagem pack unidade novo nova super "
+    "mini kit conjunto jogo par caixa pacote saco lata garrafa frasco embalagem pack unidade balde novo nova super "
     "grande pequeno pequena bom boa barato barata melhor".split()
 )
 #: Um destes a frente diz que o artigo e outra coisa, ainda que a lista nao o conheca: «Suporte TV».
@@ -52,7 +52,8 @@ _ABERTURA: Final = _DE_CONVERSA | frozenset(
     "oi chefe mestre vizinho vizinha senhor senhora vcs vc tens tao bue tudo bem quantos arranje da dao noite "
     "voces voce ai aqui la nessa nesta loja amigo amiga mano mana kota favor porfavor estou esta to ando "
     "arranja arranjam arranjar ver mostra mostre mostrar interessa interessado preciso precisava necessito "
-    "vou vamos quer queres gostaria andava ainda vossa vosso meu minha tua seu sua um uma tens disponivel existe".split()
+    "vou vamos quer queres gostaria andava ainda vossa vosso meu minha tua seu sua um uma tens disponivel existe "
+    "qto qnto kuanto quanto fica ficam sai kero qro bom boa dia tarde vem vens traz troca".split()
 )
 
 
@@ -200,9 +201,13 @@ def _sem_os_de_fora(palavras: Sequence[str], i: int, comprido: int, tipos: Itera
         comprido -= palavras[fim] not in _LIGACOES
         fim += 1
     resto = [*palavras[:i], *palavras[fim:]]
-    if any(t in _DE_COMER for t in tipos) and (_alguma(_NAO_SE_COME, resto) or any(re.fullmatch(r"\d+w\d*", p) for p in resto)):
+    if any(t in _DE_COMER for t in tipos) and _nao_se_come(resto):
         tipos = tuple(t for t in tipos if t not in _DE_COMER)
     return tuple(t for t in tipos if not any(_contem(resto, f) for f in _tipos()[t].fora))
+
+
+def _nao_se_come(palavras: Sequence[str]) -> bool:
+    return _alguma(_NAO_SE_COME, palavras) or any(re.fullmatch(r"\d+w\d*", p) for p in palavras)
 
 
 def _contem(palavras: Sequence[str], frase: tuple[str, ...]) -> bool:
@@ -244,7 +249,9 @@ class Leitura:
     qual: str | None = None
     #: O nome que ele disse, quando esse tipo junta coisas diferentes: «alho», e nao «legumes».
     dito: tuple[str, ...] = field(default=(), repr=False)
-    #: O que ele recusou: «sem amendoim».
+    #: Fala de uma alergia, de uma gravidez ou de um acidente: nada sai como certo.
+    cuidado: bool = field(default=False, repr=False)
+    #: O que ele recusou, ou aquilo a que e alergico: «sem amendoim».
     recusadas: frozenset[str] = field(default=frozenset(), repr=False)
 
 
@@ -290,7 +297,8 @@ def _pelo_nome(cruas: Sequence[str], palavras: Sequence[str], i: int, comprido: 
         fim += 1
     outros = []
     for j in range(fim, len(cruas) - 1):
-        if cruas[j] == "e" or cruas[j] == "mais":
+        # Sem as virgulas, o segundo artigo ve-se pelo «e» ou pelo «uma»: «uma cola, uma borracha».
+        if cruas[j] in ("e", "mais", "um", "uma", "uns", "umas"):
             k = j + 1
             while k < len(cruas) and (cruas[k].isdigit() or cruas[k] in _ABERTURA):
                 k += 1
@@ -301,6 +309,21 @@ def _pelo_nome(cruas: Sequence[str], palavras: Sequence[str], i: int, comprido: 
     dito = tuple(p for p in palavras[i:fim] if p not in _LIGACOES) if set(tipos) <= _SO_O_QUE_SE_DISSE else ()
     # «Fruta» e «legumes» sao o nome do conjunto: vale qualquer um.
     return Leitura(tipos, qual=_qual(cruas, palavras, i, comprido), dito=() if dito in {(t,) for t in _SO_O_QUE_SE_DISSE} else dito)
+
+
+def _alergenios(palavras: Sequence[str]) -> frozenset[str]:
+    """Aquilo a que alguem e alergico, com os outros nomes que tem: «ginguba» e tambem «amendoim»."""
+    achados: set[str] = set()
+    for i, palavra in enumerate(palavras):
+        if palavra.startswith("alergi"):
+            seguinte = next((p for p in palavras[i + 1 :] if p not in _LIGACOES and p != "ao"), None)
+            if seguinte:
+                achados.add(seguinte)
+    outros = {
+        n[0] for t in _tipos().values() for n in t.nomes
+        if len(n) == 1 and any((a,) in t.nomes for a in achados) and len(t.nomes) <= 8
+    }
+    return frozenset(achados | outros)
 
 
 def ler(texto: str) -> Leitura:
@@ -317,6 +340,8 @@ def ler(texto: str) -> Leitura:
     """
     texto = texto[:_CARACTERES]
     leitura = _ler(texto)
+    if leitura.cuidado:
+        return replace(leitura, recusadas=frozenset(_singular(p) for p in negadas(texto)) | _alergenios(_palavras(texto)))
     if not leitura.tipos and not leitura.descreve:
         return leitura
     recusadas = frozenset(_singular(p) for p in negadas(texto))
@@ -328,7 +353,7 @@ def ler(texto: str) -> Leitura:
 def _ler(texto: str) -> Leitura:
     cruas, palavras = _cruas(texto), _palavras(texto)
     if _alguma(_NAO_SE_PALPITA, palavras):
-        return Leitura()
+        return Leitura(cuidado=True)
     if len(cruas) > 2 and cruas[-2] == "para" and cruas[-1] in _DE_SERVICO:
         cruas, palavras = cruas[:-2], palavras[:-2]
     # A primeira palavra que diz alguma coisa, e se antes dela ja se estava a descrever.
@@ -418,6 +443,8 @@ def serve(leitura: Leitura, nome: str) -> bool:
         )
         if not diz_que_nao_tem and (palavra in palavras or palavra in _DIETAS):
             return False
+    if _DE_COMER & set(leitura.tipos) and not tipos_do_artigo(nome) and _nao_se_come(palavras):
+        return False
     return not leitura.dito or _contem(palavras, leitura.dito)
 
 
