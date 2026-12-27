@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.311 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.312 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -3844,7 +3844,7 @@ de quem invoca, por FK composta e por `EXCLUDE`, e o
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Versão publicada de um documento | `platform.contract_document`, **sete** colunas | — | *proposta* (emenda 1.72, KAM-090). `document_id`, `tipo`, `versao`, `sha256`, `conteudo`, `vigente_desde`, `publicado_em`. **Sem `tenant_id`**, pela razão da `consent_texts` (§3.19): é texto de plataforma e não dado de tenant — fica fora do X-05 e do `../ci/rls_exceptions.yaml`. Imutável por *trigger* (`contract_document_imutavel`, `55000` também ao dono) e por privilégio (ninguém tem `UPDATE` nem `DELETE`); publica-a o `kamba_batch`, com `INSERT` **por coluna** e sem o `publicado_em` |
+| Versão publicada de um documento | `platform.contract_document`, **nove** colunas | — | *proposta* (emenda 1.72, KAM-090; as duas últimas, emenda 1.312, KAM-546). `document_id`, `tipo`, `versao`, `sha256`, `conteudo`, `vigente_desde`, `publicado_em`, `publicado_por`, `fundamento`. **Sem `tenant_id`**, pela razão da `consent_texts` (§3.19): é texto de plataforma e não dado de tenant — fica fora do X-05 e do `../ci/rls_exceptions.yaml`. Imutável por *trigger* (`contract_document_imutavel`, `55000` também ao dono) e por privilégio (ninguém tem `UPDATE` nem `DELETE`); publica-a uma pessoa, com a `contrato_publicar` do §3.183; o `kamba_batch` conserva o `INSERT` **por coluna**, sem o `publicado_em`, e só para a frase de ensaio das sementes |
 | Tipo de documento | `contract_document.tipo` ∈ {`dpa`, `privacidade`, `subprocessadores`, `tos`} | — | *proposta* (emenda 1.72, KAM-090). Lista **fechada**, **quatro**, os do critério 1. Um quinto documento é uma condição nova de activação, e entra por migração |
 | Versão de um documento | `contract_document.versao`, SemVer sem sufixos | — | *proposta* (emenda 1.72, KAM-090). `CHECK` por expressão regular e `UNIQUE (tipo, versao)`. Um texto com `-rc1` não é uma versão que alguém aceite |
 | Resumo do texto publicado | `contract_document.sha256` = `sha256(convert_to(conteudo, 'UTF8'))` | — | *proposta* (emenda 1.72, KAM-090). **A base confere-o** (`contract_document_sha256_ck`), e o conteúdo tem de estar na forma canónica: NFC e sem retorno de carro (`contract_document_canonico_ck`). O `canonizar` de `../packages/core-ts/src/contratos/versoes.ts` põe-no nessa forma antes de publicar |
@@ -3863,7 +3863,7 @@ de quem invoca, por FK composta e por `EXCLUDE`, e o
 | Verificação diária | `platform.dpa_em_falta()` | — | *proposta* (emenda 1.72, KAM-090). Os tenants `ativo` a que falta o aceite de alguma versão **vigente** — o critério 8. Depois de uma versão nova do DPA são todos os activos até aceitarem, e é assim que a notificação do critério 6 sabe a quem escrever sem que o gate os bloqueie. `EXECUTE` **só do lote**: a auditoria não lê `tenants` nem tem `BYPASSRLS`, e só daria erro ou todos os activos em falta |
 | Recibo de abertura | HMAC de `(onboarding_id, document_id, sha256)`, domínio `kamba/contratos/abertura/v1` | — | *proposta* (emenda 1.72, KAM-090). A prova de que o servidor **serviu** o texto integral àquele caso — o critério 2 («só activa o botão depois de abrir os 3 documentos») contra um cliente adulterado. Não cria estado: quem não abriu não tem o recibo, e não o fabrica sem a chave |
 | O módulo | `../packages/core-ts/src/contratos/` | — | *proposta* (emenda 1.72, KAM-090). Versões, recibos, o caso de uso do aceite e a exportação da prova em JSON. **O gate não está lá de propósito**: é da base, e uma segunda leitora da mesma pergunta em TypeScript era a forma de as duas divergirem |
-| Manifesto das versões publicáveis | `../gov/contratos/versoes.json` | — | *proposta* (emenda 1.72, KAM-090). Uma entrada por versão de cada tipo, com o `sha256` canónico; o ensaio `contratos.manifesto.test.ts` recusa que o texto de um ficheiro mude sem o manifesto mudar. **Não** apanha a reescrita do `sha256` de uma entrada já publicada: o histórico prende-o a base e o `git`. A lista de subprocessadores é a `../docs/publico/subprocessadores.md`, gerada do inventário do KAM-069 — e mudar o inventário pede versão nova da lista |
+| Manifesto das versões publicáveis | `../gov/contratos/versoes.json` | — | *proposta* (emenda 1.72, KAM-090). Uma entrada por versão de cada tipo, com o `sha256` canónico; o ensaio `contratos.manifesto.test.ts` recusa que o texto de um ficheiro mude sem o manifesto mudar. **Não** apanha a reescrita do `sha256` de uma entrada já publicada: o histórico prende-o a base e o `git`. A lista de subprocessadores é a `../gov/contratos/subprocessadores.md`, a cópia que vai na imagem da `../docs/publico/subprocessadores.md`, as duas geradas do inventário do KAM-069 — e mudar o inventário pede versão nova da lista |
 
 **O que esta emenda não decide, e a quem.** O **texto** dos três documentos
 jurídicos e o papel da KAMBÁ (D9) — **KAM-104**. A consequência de uma versão
@@ -7185,6 +7185,21 @@ e os limites estão em `tickets/KAM-541.md` e em `../docs/evidencia/KAM-541.md`.
 | As sessões de antes da troca | — | — | *proposta*. Acabam todas, do painel e do registo, também a de quem pediu a troca: uma sessão conta desde antes de o código ser conferido. Numa troca sem número guardado nenhuma serve, até o dono escrever o número novo em `/painel` |
 | O aviso ao número antigo | modelo de SMS `numero_do_dono_a_mudar` | — | *proposta*, com o texto por aprovar. Sai quando a troca começa a esperar as 72 horas. Um SMS que falha não desfaz a troca, e fica nos registos |
 
+### 3.183 Uma pessoa publica os textos dos contratos (KAM-546)
+
+*Emenda 1.312, **proposta**.* DDL na revisão `0187`: uma tabela, duas colunas, um *trigger*, uma política e duas funções. O procedimento está em
+`../docs/runbooks/publicar-contratos.md`, e o desenho e os limites em `tickets/KAM-546.md` e em `../docs/evidencia/KAM-546.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O texto que a versão instalada traz | `platform.contract_proposal` | — | *proposta*. Uma linha por tipo: `versao`, `sha256`, `conteudo` e `proposto_em`. Escreve-a o `kamba_batch`, depois de conferir os quatro com o manifesto. Propor não é publicar |
+| De que contrato é | `contract_proposal.tipo` ∈ {`dpa`, `privacidade`, `subprocessadores`, `tos`} | — | *proposta*. Os quatro do `contract_document.tipo` do §3.52 |
+| O que está por publicar | `platform.contratos_por_publicar()` | — | *proposta*. `SECURITY DEFINER`, só para o `kamba_breakglass`. Dá o texto, a última versão publicada, e quantas lojas e registos já aceitaram uma versão desse tipo |
+| Publicar | `platform.contrato_publicar(text, text, timestamptz, text, text, text)` | a escrita à mão | *proposta*. `SECURITY DEFINER`, só para o `kamba_breakglass`. Recusa sem gravar: outro texto na mesma versão, uma versão que recua, um texto de ensaio em produção, uma data no passado, a mais de 90 dias, ou antes da versão anterior |
+| Quem publicou, e com que parecer | `contract_document.publicado_por` e `contract_document.fundamento` | — | *proposta*. O código da pessoa, da chave dela, e a referência que escreveu. Nulos nas frases de ensaio. O `kamba_app` pode lê-los, e nenhuma página os mostra |
+| O que o lote ainda publica | `platform.contract_document_do_lote()` | o `INSERT` sem limite da `0040` | *proposta*. *Trigger*: só versões `0.x`, sem data futura, e enquanto não valer um texto a sério do mesmo tipo |
+| Política da contagem | `contratos_por_publicar` em `platform.contract_acceptance` | — | *proposta*. Só para o dono das funções, com a variável `app.leitura_contratos`, que a função liga e desliga |
+
 ### 3.184 A loja que cumpre tudo activa-se, e responde (KAM-547)
 
 *Emenda 1.309, **proposta**.* Sem DDL. O teste do KAM-094 pedia uma resposta do assistente a uma loja que, por não estar activa, não podia responder. O desenho e os limites
@@ -7566,3 +7581,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.309 | Dezembro 2026 | **Emenda (*proposta*), KAM-547: a loja que cumpre tudo activa-se, e responde.** §3.184 nova: a conversa do teste aberto, o direito ao módulo durante o teste, quem escreve os gates `dpa` e `consentimento`, o canal que se liga com a loja e a série `onboarding_activacao_parada_age_seconds`. O `PRAZO_DO_TESTE_S` passa de 60 a 300. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.310 | Dezembro 2026 | **Emenda (*proposta*), KAM-550: as mensagens-modelo de uma loja nova, e os avisos do guia ao dono.** §3.187 nova: as colunas `waba_id`, `tentado_at`, `motivo` e `pendente_at` da `message_templates`, a flag `KAMBA_TEMPLATES_DA_LOJA` e duas séries. O `onboarding_aviso.aviso` do §3.169 ganha três valores. DDL na revisão `0191`. | Equipa KAMBÁ (redigido por agente) |
 | 1.311 | Dezembro 2026 | **Emenda (*proposta*), KAM-552: os SMS da loja seguem o dono.** §3.189 nova: o estado `do_anterior`, a passagem para o número novo e o que conta como já avisado depois de uma troca. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.312 | Dezembro 2026 | **Emenda (*proposta*), KAM-546: uma pessoa publica os textos dos contratos.** §3.183 nova: `contract_proposal`, `contratos_por_publicar`, `contrato_publicar` e o limite do que o lote publica. O `contract_document` do §3.52 ganha `publicado_por` e `fundamento`. DDL na revisão `0187`. | Equipa KAMBÁ (redigido por agente) |

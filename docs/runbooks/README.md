@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.37 |
+| Versão | 1.38 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -58,8 +58,9 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`loja-por-nascer.md`](loja-por-nascer.md), com dois, o KAM-540 o
 [`caso-por-ver.md`](caso-por-ver.md), o KAM-541 o
 [`numero-por-confirmar.md`](numero-por-confirmar.md), o KAM-547 o
-[`activacao-parada.md`](activacao-parada.md), e o KAM-550 o
-[`templates-da-loja.md`](templates-da-loja.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`activacao-parada.md`](activacao-parada.md), o KAM-550 o
+[`templates-da-loja.md`](templates-da-loja.md), e o KAM-546 o
+[`publicar-contratos.md`](publicar-contratos.md), um procedimento sem alerta. **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -381,3 +382,4 @@ procedimento.
 | 1.35 | Dezembro 2026 | **KAM-541**: as duas regras do número ligado a uma loja, com o [`numero-por-confirmar.md`](numero-por-confirmar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.36 | Dezembro 2026 | **KAM-547**: as duas regras da loja que passou o teste e não se activou, com o [`activacao-parada.md`](activacao-parada.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.37 | Dezembro 2026 | **KAM-550**: as três regras das mensagens-modelo de cada loja, com o [`templates-da-loja.md`](templates-da-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.38 | Dezembro 2026 | **KAM-546**: o [`publicar-contratos.md`](publicar-contratos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
