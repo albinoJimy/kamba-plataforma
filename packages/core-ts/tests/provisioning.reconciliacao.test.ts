@@ -135,7 +135,7 @@ describe("a classificacao, pura e nas duas direccoes", () => {
       { recurso: "chave_llm", ref: "k-orfa", tenantId: null, nosso: true },
     ];
     const esperado: EsperadoDoTenant[] = [
-      { tenantId: TENANT_A, refs: [{ recurso: "canal_comercio", ref: "canal-em-falta" }] },
+      { tenantId: TENANT_A, refs: [{ recurso: "inbox", ref: "inbox-em-falta" }] },
     ];
     const divergencias = classificar(foraDeCa, esperado);
     assert.equal(divergencias.filter((d) => d.classe === "orfao_externo").length, 1);
@@ -304,7 +304,7 @@ describe("a reconciliacao nocturna inteira", () => {
   it("um recurso em falta e reportado e nunca compensado", async () => {
     const r = montarRec({
       foraDeCa: [],
-      esperado: [{ tenantId: TENANT_A, refs: [{ recurso: "canal_comercio", ref: "canal-1" }] }],
+      esperado: [{ tenantId: TENANT_A, refs: [{ recurso: "inbox", ref: "inbox-1" }] }],
       cancelados: [TENANT_A],
     });
     const relatorio = await reconciliar(r.dependencias as never);
@@ -322,7 +322,7 @@ describe("a reconciliacao nocturna inteira", () => {
     const r = montarRec({
       foraDeCa: [
         { recurso: "chave_llm", ref: "k-1", tenantId: TENANT_A, nosso: true },
-        { recurso: "canal_comercio", ref: "c-1", tenantId: TENANT_A, nosso: true },
+        { recurso: "inbox", ref: "i-1", tenantId: TENANT_A, nosso: true },
       ],
       esperado: [],
       cancelados: [TENANT_A],

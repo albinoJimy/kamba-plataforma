@@ -282,7 +282,7 @@ class TestDevolucoes(ComBase):
                 " CASE WHEN %s = 'recusado' THEN now() END) RETURNING id::text", (self.tenant, paga, estado, pedido, estado))
             ids[nome] = self.admin.fetchone()[0]
         self.admin.execute(ASSOCIAR, ("excedente", paga, pedido, True, entrada(self.admin, self.tenant)))
-        self.admin.execute(consulta.replace("$1", "now() - interval '1 hour'"))
+        self.admin.execute(consulta.replace("$1", "now() - interval '1 hour'").replace("$2", f"'{self.tenant}'"))
         self.assertEqual([str(l[0]) for l in self.admin.fetchall() if str(l[1]) == self.tenant], [ids["resposta"]])
 
     def test_cada_loja_ve_o_seu(self) -> None:

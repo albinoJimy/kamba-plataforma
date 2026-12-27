@@ -75,8 +75,11 @@ a quem le registos, com a contagem em `agr_admitted_rejected_total{motivo="ritmo
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import json
+import re
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any, Final
 
@@ -88,8 +91,11 @@ from .admissao import Admissao, TectoDoTenantCheioError
 from .contexto import (
     PERSONA_DONO,
     PREFIXO_DO_WAMID_DO_PAINEL,
+    TIPO_INTERACTIVO,
     InvocacaoInvalidaError,
+    assistente_no_painel_ligado,
     ler_invocacao,
+    resposta_do_botao_do_painel,
     wamid_da_foto_do_painel,
 )
 from .eventos import EntregaInvalidaError, EntregaPorRepetir, ler_entrega
@@ -117,10 +123,11 @@ SEGREDO_DA_API: Final = "agr_internal_token"
 #: (KAM-223): o turno de uma mensagem que o dono escreveu no painel. **Nao e a
 #: `agr_internal_token`**, pela regra do `agr_screening_token`: quem tem a do
 #: *shim* corre o turno de qualquer contacto de qualquer tenant, e o painel so
-#: precisa de correr o do dono, com uma mensagem que ele proprio gravou ou uma
-#: foto que ele proprio enviou (KAM-243). Por isso, com esta credencial, a
-#: invocacao **tem** de ser um desses dois turnos (`invocacao_do_painel_admitida`)
-#: — senao e a mesma 401 de uma credencial errada. Lida a cada
+#: precisa de correr o do dono, com uma mensagem que ele proprio gravou, uma foto
+#: que ele proprio enviou (KAM-243) ou um botao que o painel lhe mostrou (KAM-526).
+#: Por isso, com esta credencial, a invocacao **tem** de ser um desses tres turnos
+#: (`invocacao_do_painel_admitida`) —
+#: senao e a mesma 401 de uma credencial errada. Lida a cada
 #: pedido; uma referencia em falta no cofre fecha (401), nunca abre.
 SEGREDO_DO_PAINEL: Final = "agr_painel_token"
 
@@ -240,17 +247,10 @@ def _autenticado_ou_fechado(pedido: Request, credencial: Callable[[], str] | Non
 
 
 def invocacao_do_painel_admitida(invocacao: Any) -> bool:
-    """O que a credencial do painel pode correr: os dois turnos do dono.
+    """O que a credencial do painel pode correr: os tres turnos do dono.
 
-    Em **todos**, e basta faltar uma para recusar:
-
-    - a `persona` e `dono` (as tools do dono, e so as dele);
-    - **nao ha `botao`**: um `botao` com `type` `interactive` e o
-      `confirm:{action_id}` que confirma uma accao sensivel do dono (KAM-211), e
-      a confirmacao so chega pelo WhatsApp do dono, pelo CHR — nunca pela
-      credencial do painel.
-
-    E depois **um de dois**, sem mistura:
+    Em **todos** a `persona` e `dono` (as tools do dono, e so as dele). E depois
+    **um de tres**, sem mistura:
 
     - o turno de texto (KAM-223): ha `message_id` (o texto vem da fonte
       persistida), o `type` e `text`, nao ha `asset_id`, e o `wamid` e
@@ -260,16 +260,30 @@ def invocacao_do_painel_admitida(invocacao: Any) -> bool:
       `wamid` e `painel.{asset_id}.{envio}` (`wamid_da_foto_do_painel`), com
       um envio por pedido. A admissao so confere a forma: que a foto e do
       painel, desta conversa, e que o contacto e o dono le-o o executor
-      antes do grafo (`mensagens.ler_foto_do_painel_sincrono`).
+      antes do grafo (`mensagens.ler_foto_do_painel_sincrono`);
+    - o turno do botao (KAM-526), so com a `KAMBA_ASSISTENTE_NO_PAINEL`: ha
+      `botao`, o `type` e `interactive`, nao ha `message_id` nem `asset_id`, e o
+      `wamid` e `painel.{reply_id}.{envio}`. Um `confirm:{action_id}` confirma uma
+      accao sensivel, e a credencial sozinha nao chega: o executor so corre o
+      botao que a resposta `reply_id` levou ao painel deste dono
+      (`mensagens.ler_botao_do_painel_sincrono`).
 
     O `wamid` e o `turn_id` e a chave de idempotencia da resposta
     (`turn_id:seq`): um `wamid` escolhido por quem chama podia colidir com o de
     um turno do WhatsApp, e por isso nasce do identificador que o turno traz.
     """
-    if invocacao.persona != PERSONA_DONO or invocacao.botao is not None:
+    if invocacao.persona != PERSONA_DONO:
         return False
     message_id = invocacao.message_id
     asset_id = getattr(invocacao, "asset_id", None)
+    if invocacao.botao is not None:
+        return (
+            assistente_no_painel_ligado()
+            and message_id is None
+            and asset_id is None
+            and invocacao.type == TIPO_INTERACTIVO
+            and resposta_do_botao_do_painel(invocacao.wamid) is not None
+        )
     if message_id is not None and asset_id is None:
         return (
             invocacao.type == TIPO_DO_PAINEL
@@ -281,6 +295,19 @@ def invocacao_do_painel_admitida(invocacao: Any) -> bool:
             and wamid_da_foto_do_painel(invocacao.wamid, asset_id)
         )
     return False
+
+
+def _e_uma_conferencia(corpo: Any) -> bool:
+    """Os tres campos do `/internal/handoff-message`, e mais nenhum."""
+    if not isinstance(corpo, dict) or set(corpo) != {"tenant_id", "event_id", "mensagem_sha256"}:
+        return False
+    if not all(isinstance(valor, str) for valor in corpo.values()):
+        return False
+    try:
+        em_forma = all(str(uuid.UUID(corpo[c])) == corpo[c] for c in ("tenant_id", "event_id"))
+    except ValueError:
+        return False
+    return em_forma and re.fullmatch(r"[0-9a-f]{64}", corpo["mensagem_sha256"]) is not None
 
 
 async def _corpo(pedido: Request) -> Any:
@@ -305,7 +332,7 @@ def rotas(
     decidir: Callable[..., Awaitable[str]] | None = None,
     credencial_do_painel: Callable[[], str] | None = None,
 ) -> list[Route]:
-    """As tres rotas internas, com as portas que elas precisam.
+    """As rotas internas, com as portas que elas precisam.
 
     `executar` e o `ExecutorDeTurnos.correr`; `trancas` e o
     `TrancaDeConversas`, que a **retoma** precisa de tomar (§11 regra 3) — o
@@ -738,8 +765,40 @@ def rotas(
             status_code=200,
         )
 
+    async def mensagem_da_passagem(pedido: Request) -> JSONResponse:
+        """`POST /internal/handoff-message` — o texto de uma passagem que so agora abriu (KAM-476).
+
+        O HND guardou-o quando o provedor estava em baixo, e pergunta se ainda e verdade. O corpo leva
+        o resumo do texto e nunca o texto. 200 com `vale`; um evento de outro *tenant* le-se como um que
+        nao existe, e da `false`. 503 quando nao se consegue saber, e o HND manda o generico.
+        """
+        if not autenticado(pedido, credencial):
+            return _nao_autorizado()
+        try:
+            corpo = await _corpo(pedido)
+        except InvocacaoInvalidaError as erro:
+            return JSONResponse(
+                {"outcome": "corpo_invalido", "error_code": erro.codigo}, status_code=400
+            )
+        if not _e_uma_conferencia(corpo):
+            return JSONResponse(
+                {"outcome": "corpo_invalido", "error_code": "campos_da_mensagem"}, status_code=400
+            )
+        if eventos is None:
+            return JSONResponse({"outcome": "consumidor_por_ligar"}, status_code=503)
+        try:
+            vale = await asyncio.to_thread(eventos.mensagem_ainda_vale, **corpo)
+        except Exception as erro:  # noqa: BLE001 — o COM ou a base em baixo: nao se sabe, e nao se afirma
+            if aviso is not None:
+                aviso("mensagem_da_passagem_por_confirmar")
+            return JSONResponse(
+                {"outcome": "por_confirmar", "error_code": type(erro).__name__}, status_code=503
+            )
+        return JSONResponse({"vale": vale}, status_code=200)
+
     return [
         Route("/internal/turn", turno, methods=["POST"]),
+        Route("/internal/handoff-message", mensagem_da_passagem, methods=["POST"]),
         Route("/internal/resume", retoma, methods=["POST"]),
         Route("/internal/event", evento, methods=["POST"]),
         # KAM-114. **Por omissao a porta nao esta ligada e a rota levanta**, pelo

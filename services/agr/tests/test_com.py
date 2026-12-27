@@ -235,7 +235,7 @@ class TestExecutores(unittest.TestCase):
         A metade do critero 4 do KAM-042 que um *lint* nao consegue impor — «a
         TLS so chama a API interna do COM com `tenant_id` em cabecalho» — e uma
         regra sobre o **chamador**, e e esta a sua medicao. O lado do chamado
-        tem a sentinela do `lint_arch medusa`.
+        tem a sentinela do `lint_arch api-interna`.
         """
         from kamba_agr.tls.vendedor import ArgumentosDeGetPriceStock
 
@@ -275,7 +275,7 @@ class TestExecutores(unittest.TestCase):
 
         Vai no **corpo** e nao no cabecalho, ao contrario do tenant, e a razao
         esta no `ClienteDoCom`: o tenant e o que um proxy pode registar sem abrir
-        o corpo e e o que o `lint_arch medusa` verifica na rota; o contacto e do
+        o corpo e e o que o `lint_arch api-interna` verifica na rota; o contacto e do
         turno.
         """
         from kamba_agr.tls.vendedor import ArgumentosDeProposeCart, ItemDoCarrinho

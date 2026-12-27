@@ -134,6 +134,7 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.WEBHOOK_DO_GWY
             + x01_rotas.CALLBACK_DO_PAY
             + x01_rotas.CANAIS_DO_GWY
+            + x01_rotas.ROTAS_DOS_ALERTAS
             + x01_rotas.ROTAS_DA_API_INTERNA_DO_COM
             + x01_rotas.ROTAS_DA_INSCRICAO
             + x01_rotas.ROTAS_DO_GUIA
@@ -243,8 +244,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             "rota:com:payments/arranque:criarApp:GET:/metrics",
         }
         self.assertEqual(do_com, esperadas)
-        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 67)
-        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 67)
+        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 69)
+        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 69)
 
     def test_as_onze_tools(self) -> None:
         declaradas = set(x02_tools.TOOLS_LIGADAS) | set(x02_tools.TOOLS_DECLARADAS)

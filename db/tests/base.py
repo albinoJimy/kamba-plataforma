@@ -294,6 +294,8 @@ VISTAS = (
     "v_h11",
     "v_h12",
     "v_h12_pagantes",
+    # KAM-529: as lojas que uma pessoa tem de ver, so do `kamba_batch`.
+    "v_limitacoes_por_decidir",
     "v_module_cost_month",
     # KAM-503: os nomes de produtos a espera de uma pessoa, so do `kamba_batch`.
     "v_nomes_por_rever",
@@ -944,6 +946,20 @@ TABELAS_PONTOS_DE_STOCK = ("stock_levels", "stock_points")
 #: insere e resolve por coluna, e **ninguem apaga**).
 TABELAS_PAINEL_DE_GESTAO = ("order_corrections",)
 
+#: O que a revisao das credenciais sem dono (KAM-514) acrescenta, pelo nome.
+#:
+#: Uma tabela, **sem `tenant_id`**: os segredos do cofre que nada na base aponta, e por isso sem loja a quem os atribuir.
+#: Guarda nomes e nunca valores, e so o `kamba_batch` lhe chega.
+TABELAS_CREDENCIAIS_SEM_DONO = ("cofre_sem_dono",)
+
+#: O que a revisao da verificacao dos pagamentos (KAM-533) acrescenta, pelo nome.
+#:
+#: Tres tabelas: quando correu cada verificacao (`payment_checks`, sem tenant, duas linhas postas pela
+#: revisao), o ultimo elo do registo de cada cobranca (`payment_ledger_proofs`) e o que se encontrou
+#: (`payment_anomalies`), as duas de tenant com RLS `FORCE` pela `tenant_iso`. Escreve-as o
+#: `kamba_batch`; a visao de uma pessoa entra so pela `anomalia_marcar_vista`, e **ninguem apaga**.
+TABELAS_VERIFICACAO_DOS_PAGAMENTOS = ("payment_anomalies", "payment_checks", "payment_ledger_proofs")
+
 #: O que a revisao dos documentos da loja (KAM-531) acrescenta, pelo nome.
 #:
 #: Duas, com RLS `FORCE` pela `tenant_iso` e so do `kamba_batch`: o aviso por dar ao dono de um registo
@@ -996,6 +1012,8 @@ TABELAS = tuple(
         + TABELAS_COMPROVATIVO_DE_TRANSFERENCIA
         + TABELAS_PONTOS_DE_STOCK
         + TABELAS_PAINEL_DE_GESTAO
+        + TABELAS_CREDENCIAIS_SEM_DONO
+        + TABELAS_VERIFICACAO_DOS_PAGAMENTOS
         + TABELAS_DOCUMENTOS_DA_LOJA
     )
 )
@@ -1004,8 +1022,23 @@ TABELAS = tuple(
 #: desde ela.
 TABELAS_ANTES_DOS_DOCUMENTOS = tuple(sorted(set(TABELAS) - set(TABELAS_DOCUMENTOS_DA_LOJA)))
 
+#: O que existe em `platform` antes da revisao da verificacao dos pagamentos (KAM-533).
+#: Deriva do de cima desde o KAM-531.
+TABELAS_ANTES_DA_VERIFICACAO = tuple(
+    sorted(set(TABELAS_ANTES_DOS_DOCUMENTOS) - set(TABELAS_VERIFICACAO_DOS_PAGAMENTOS))
+)
+
+#: O que existe em `platform` antes da revisao das credenciais sem dono (KAM-514).
+#: Deriva do de cima desde o KAM-533.
+TABELAS_ANTES_DAS_CREDENCIAIS_SEM_DONO = tuple(
+    sorted(set(TABELAS_ANTES_DA_VERIFICACAO) - set(TABELAS_CREDENCIAIS_SEM_DONO))
+)
+
 #: O que existe em `platform` antes da revisao do painel de gestao (KAM-411).
-TABELAS_ANTES_DO_PAINEL_DE_GESTAO = tuple(sorted(set(TABELAS_ANTES_DOS_DOCUMENTOS) - set(TABELAS_PAINEL_DE_GESTAO)))
+#: Deriva do de cima desde o KAM-514.
+TABELAS_ANTES_DO_PAINEL_DE_GESTAO = tuple(
+    sorted(set(TABELAS_ANTES_DAS_CREDENCIAIS_SEM_DONO) - set(TABELAS_PAINEL_DE_GESTAO))
+)
 
 #: O que existe em `platform` antes da revisao dos pontos de stock (KAM-391).
 #: Deriva do de cima desde o KAM-411.

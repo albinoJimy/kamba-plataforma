@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — System Spec |
-| Versão | 1.2 |
+| Versão | 1.3 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/00_Arquitectura_Solucao.md`, `../docs/exploracao/14-tese-minima-e-plano-de-validacao.md` |
@@ -104,7 +104,7 @@ Versões fixadas por lockfile com *hash* ou por digest. Estado conforme `../docs
 | Base de dados | PostgreSQL 18.x, pgvector ≥ 0.8.7, pg_trgm | `iterative_scan` ou partição (ADR-006) |
 | Orquestração de agentes | LangGraph 1.2.x **biblioteca** + `langgraph-checkpoint-postgres` | Server proibido (Elastic-2.0) |
 | LLM gateway | LiteLLM ≥ 1.83.0 por digest | Ataque de supply chain em 2026-03-24 |
-| Registo de comércio | Medusa v2.x sujeito a spike | Mercur fora do Piloto |
+| Registo de comércio | Registo próprio no esquema `platform` (D3, opção C) | Medusa e Mercur fora do Piloto |
 | Consola humana | Chatwoot (core MIT) | Agent Bot API |
 | Fila e bus | BullMQ sobre Redis ou Valkey | D12 |
 | Storage | S3-compatível atrás de `StorageProvider` | SeaweedFS (D6, fechada a 2026-12-05 por SeaweedFS); MinIO excluído |
@@ -187,7 +187,7 @@ Os 20 ADRs canónicos (ADR-001 a ADR-020) estão em `../docs/tecnica/00_Arquitec
 | Fraude de registo em self-service | Base envenenada, quality rating | Confiança gradual, KYC K1 automático, T&S (EPIC-09) |
 | Custo de IA e de mensagens acima da assinatura | Margem negativa | Budgets, roteamento, monitorização (KAM-081) |
 | Qualidade em português de Angola | Handoff excessivo | Golden como gate; spike de voz (KAM-107) |
-| Falha de autorização entre vendedores (Medusa/Mercur) | Fuga entre PMEs | Spike com testes cruzados (KAM-041) |
+| Falha de isolamento entre lojas no registo de comércio | Fuga entre PMEs | RLS e filtro por `tenant_id`, com a suite de isolamento |
 | Ataque a dependência (LiteLLM, PyPI/npm) | Roubo de chaves | Digests, cosign, SBOM, egress (KAM-067) |
 | Paralisia analítica | Piloto nunca arranca | Gates com data; Carta §6 |
 | Módulos de entrada diluem o foco | Fase 0 derrapa | ADR-020: máx. 4, finos, fora do gate da Fase 0, cortáveis |
@@ -237,3 +237,4 @@ Os 20 ADRs canónicos (ADR-001 a ADR-020) estão em `../docs/tecnica/00_Arquitec
 | 1.0 | Outubro 2026 | Emissão inicial | Equipa KAMBÁ |
 | 1.1 | Outubro 2026 | KAM-130: **20** ADRs canónicos (ADR-001 a ADR-020) e decisões abertas `D1–D13`. A mesma linha afirmava dezanove e doze; os dois números foram contados na fonte (`../docs/tecnica/00` §8 e §13.3) e não copiados de outro índice, que é como o defeito se propagou. | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | KAM-257: a linha do *storage* deixa de dizer «SeaweedFS ou gerido»: a D6 fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `../docs/tecnica/00_Arquitectura_Solucao.md` §13.3). | Equipa KAMBÁ |
+| 1.3 | Dezembro 2026 | KAM-417: o registo de comércio é o próprio, no `platform` (D3, opção C), na tabela da pilha e no risco de isolamento. | Equipa KAMBÁ (redigido por agente) |

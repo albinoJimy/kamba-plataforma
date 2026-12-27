@@ -235,6 +235,35 @@ class Chamador {
   }
 }
 
+/** O que o Chatwoot tem não bate com o que a linha ou o nome diz. **Sem ids**: o motivo é uma etiqueta fixa. */
+export class ContaIncoerenteError extends Error {
+  readonly motivo: "utilizador" | "bot" | "duas_contas";
+
+  constructor(motivo: ContaIncoerenteError["motivo"]) {
+    super(`a conta de atendimento nao e coerente no provedor: ${motivo}`);
+    this.name = "ContaIncoerenteError";
+    this.motivo = motivo;
+  }
+}
+
+/** O que o `recolherConta` devolve. `criada`: a conta nasceu nesta chamada. */
+export interface ContaRecolhida extends ContaCriada {
+  readonly criada: boolean;
+}
+
+interface UtilizadorDoChatwoot {
+  readonly id: number;
+  readonly access_token: string;
+  readonly accounts?: readonly { readonly id: number; readonly name: string }[];
+}
+
+interface BotDoChatwoot {
+  readonly id: number;
+  readonly name: string;
+  readonly account_id: number | null;
+  readonly access_token: string;
+}
+
 export interface ConfiguracaoDoProvisionamento extends Transporte {
   /** O *token* da **Platform API**. Só o provisionamento o tem. */
   readonly tokenDaPlataforma: string;
@@ -394,6 +423,98 @@ export class ProvisionadorDoChatwoot implements ProvisionadorDoProvedor {
       throw new RespostaInesperadaError(caminho, 200, "o bot veio sem secret; sem ele nenhum callback se verifica");
     }
     return lido.secret;
+  }
+
+  /**
+   * A conta do *tenant* com os três segredos, lida do Chatwoot, **criando só o que
+   * faltar** (KAM-448). Correr duas vezes não cria uma segunda conta.
+   *
+   * Com a conta conhecida (a linha da `handoff_accounts`), só lê. Sem ela, retoma
+   * uma criação que ficou a meio pelos nomes, que derivam do *tenant*: o
+   * utilizador pelo *email* (o `POST /users` devolve o que já existe, sem lhe
+   * mudar a palavra-passe), a conta, a *inbox* e o bot pelo nome. CONFIRMADO no
+   * código do v4.18.0; NÃO VERIFICADO contra um Chatwoot a correr.
+   */
+  async recolherConta(tenantId: string, conhecida: ContaDeAtendimento | null): Promise<ContaRecolhida> {
+    return conhecida === null ? this.#retomarOuCriar(tenantId) : this.#lerConta(conhecida);
+  }
+
+  async #lerConta(conta: ContaDeAtendimento): Promise<ContaRecolhida> {
+    const utilizador = await this.#plataforma<UtilizadorDoChatwoot>("GET", `/users/${conta.providerUserId}`);
+    const bot = await this.#plataforma<BotDoChatwoot>("GET", `/agent_bots/${conta.botId}`);
+    // A linha pode apontar para o que já não é dela: gravar o segredo de outra conta
+    // punha uma loja a ler as conversas de outra.
+    if (!(utilizador.accounts ?? []).some((c) => c.id === conta.accountId)) throw new ContaIncoerenteError("utilizador");
+    if (bot.account_id !== conta.accountId) throw new ContaIncoerenteError("bot");
+    return { ...(await this.#comSegredos(conta, utilizador, bot)), criada: false };
+  }
+
+  async #retomarOuCriar(tenantId: string): Promise<ContaRecolhida> {
+    const nome = `kamba-${tenantId}`;
+    const utilizador = await this.#plataforma<UtilizadorDoChatwoot>("POST", "/users", {
+      name: `kamba-provisioner-${tenantId}`,
+      email: `${nome}@handoff.invalid`,
+      password: await this.#palavraPasse(),
+    });
+    const suas = (utilizador.accounts ?? []).filter((c) => c.name === nome);
+    if (suas.length > 1) throw new ContaIncoerenteError("duas_contas");
+    let accountId = suas[0]?.id;
+    let criada = false;
+    if (accountId === undefined) {
+      // Uma criação que parou antes de ligar o utilizador deixou a conta sem ninguém: usa-se essa.
+      const soltas = (await this.#plataforma<{ id: number; name: string }[]>("GET", "/accounts")).filter((c) => c.name === nome);
+      if (soltas.length > 1) throw new ContaIncoerenteError("duas_contas");
+      accountId = soltas[0]?.id;
+      if (accountId === undefined) {
+        accountId = (await this.#plataforma<{ id: number }>("POST", "/accounts", { name: nome })).id;
+        criada = true;
+      }
+      await this.#plataforma("POST", `/accounts/${accountId}/account_users`, {
+        user_id: utilizador.id,
+        role: PAPEL_DO_UTILIZADOR,
+      });
+    }
+
+    const daConta = `/api/v1/accounts/${accountId}`;
+    const caixas = await this.#chamador.json<{ payload: { id: number; name: string; channel_type: string }[] }>(
+      "GET", `${daConta}/inboxes`, utilizador.access_token, {},
+    );
+    const caixa =
+      caixas.payload.find((i) => i.name === nome && i.channel_type === "Channel::Api") ??
+      (await this.#chamador.json<{ id: number }>("POST", `${daConta}/inboxes`, utilizador.access_token, {
+        name: nome,
+        channel: { type: TIPO_DE_INBOX },
+      }));
+
+    const bots = await this.#plataforma<BotDoChatwoot[]>("GET", "/agent_bots");
+    const bot =
+      bots.find((b) => b.account_id === accountId && b.name === `kamba-bot-${tenantId}`) ??
+      (await this.#plataforma<BotDoChatwoot>("POST", "/agent_bots", {
+        name: `kamba-bot-${tenantId}`,
+        account_id: accountId,
+        bot_type: TIPO_DE_BOT,
+        outgoing_url: this.#urlDeSaida,
+      }));
+    await this.#chamador.vazio("POST", `${daConta}/inboxes/${caixa.id}/set_agent_bot`, utilizador.access_token, {
+      agent_bot: bot.id,
+    });
+    const conta = { accountId, inboxId: caixa.id, botId: bot.id, providerUserId: utilizador.id };
+    return { ...(await this.#comSegredos(conta, utilizador, bot)), criada };
+  }
+
+  async #comSegredos(conta: ContaDeAtendimento, utilizador: UtilizadorDoChatwoot, bot: BotDoChatwoot): Promise<ContaCriada> {
+    if (!utilizador.access_token) throw new RespostaInesperadaError("/platform/api/v1/users", 200, "utilizador sem access_token");
+    if (!bot.access_token) throw new RespostaInesperadaError("/platform/api/v1/agent_bots", 200, "bot sem access_token");
+    return {
+      conta,
+      tokenDoBot: bot.access_token,
+      tokenDoUtilizador: utilizador.access_token,
+      segredoDoBot: await this.lerSegredoDoBot(conta, utilizador.access_token),
+    };
+  }
+
+  #plataforma<T>(metodo: string, caminho: string, corpo: Readonly<Record<string, unknown>> = {}): Promise<T> {
+    return this.#chamador.json<T>(metodo, `/platform/api/v1${caminho}`, this.#tokenDaPlataforma, corpo);
   }
 }
 

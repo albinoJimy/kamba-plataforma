@@ -580,6 +580,8 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("onboarding-web", "COM_VARIANTES"): ("bandeira do KAM-389: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_PREPARACAO"): ("bandeira do KAM-406: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_PREPARACAO"): ("bandeira do KAM-406: so «1» a liga, e `prod` nao a liga", None),
+    ("com", "COM_APROVACAO_DO_DONO"): ("bandeira do KAM-432: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "COM_APROVACAO_DO_DONO"): ("bandeira do KAM-432: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_CANCELAMENTO"): ("bandeira do KAM-399: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_CANCELAMENTO"): ("bandeira do KAM-399: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_SAIDA_E_ENTREGA"): ("bandeira do KAM-408: so «1» a liga, e `prod` nao a liga", None),
@@ -667,6 +669,9 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ),
     ("onboarding-web", "KAMBA_SECRET_KEK_CONTACT_DEK"): ("idem: so se exige com a troca ligada", "por decidir"),
     ("onboarding-lote", "COM_SEGUNDA_PESSOA"): ("bandeira do KAM-433: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-lote", "KAMBA_COFRE_SEM_DONO"): (
+        "sem ela a volta so conta; `prod` recusa a revogacao (KAM-514)", None,
+    ),
     ("onboarding-lote", "KAMBA_CORRELACAO_ENTRE_TENANTS"): (
         "interruptor desligado por omissao, e trancado em `prod` (KAM-208)", None,
     ),

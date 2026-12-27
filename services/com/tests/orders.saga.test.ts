@@ -612,7 +612,6 @@ test("o recibo entra na tabela qualificada pelo esquema", async () => {
       },
     },
     TENANT,
-    "merch_A",
   );
   await r.inserirNoTenant({
     tabela: TABELA_DAS_INTENCOES,
@@ -1379,7 +1378,6 @@ test("as oito cadeias novas passam pelo repo-base a sério, e não por um duplo"
       },
     },
     TENANT,
-    "merch_A",
   );
   const cadeias: readonly [string, string][] = [
     ["SQL_LER_INTENCAO", SQL_LER_INTENCAO],
@@ -1410,7 +1408,6 @@ test("o canário: a mesma consulta sem o filtro de tenant é recusada", async ()
       },
     },
     TENANT,
-    "merch_A",
   );
   await assert.rejects(
     () =>

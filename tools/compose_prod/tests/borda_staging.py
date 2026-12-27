@@ -277,6 +277,7 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
     "onboarding-web": {
         "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",
         "/metrics": "so para o Prometheus, na rede `app`",
+        "/alerta": "do `alertas-sms`: so o Alertmanager o chama, na rede `ops` (KAM-527)",
         **dict.fromkeys(
             ("/equipa/entrar", "/equipa/sair", "/equipa/casos", "/equipa/casos/x",
              "/equipa/casos/x/revelar", "/equipa/casos/x/documentos/x", "/equipa/casos/x/decisao",
@@ -301,6 +302,7 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
 #: Os servicos da pilha a que a borda nao leva pedido nenhum.
 SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "agr": "API interna, com credencial, na rede `app`",
+    "alertas-sms": "so o Alertmanager o chama, na rede `ops` (KAM-527)",
     "alertmanager": "consola de operacao: sem rota pela borda (criterio 5 do KAM-076)",
     "antivirus": "so o onboarding-lote lhe fala, por TCP (KAM-531)",
     "chatwoot-worker": "nao serve HTTP",

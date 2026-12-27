@@ -90,6 +90,7 @@ function espias(): { portas: PortasDaPurgaExterna; chamadas: string[] } {
     portas: {
       chatwoot: { apagarConta: async (id) => (chamadas.push(`chatwoot:${id}`), "apagada") },
       fila: { removerDoTenant: async (t) => (chamadas.push(`fila:${t}`), 2) },
+      segredos: { apagarDoTenant: async (t) => void chamadas.push(`segredos:${t}`) },
     },
   };
 }
@@ -118,7 +119,7 @@ describe("o resto da purga contra a base", () => {
     const e = espias();
     const conta = (await admin.query("SELECT account_id FROM platform.handoff_accounts WHERE tenant_id = $1", [pronto])).rows[0]?.account_id;
     assert.equal(await purgarExternas(lote, { tenantId: pronto, portas: e.portas, agora: D31 }), "concluida");
-    assert.deepEqual(e.chamadas, [`chatwoot:${conta}`, `fila:${pronto}`], "a conta lida da handoff_accounts como kamba_batch");
+    assert.deepEqual(e.chamadas, [`chatwoot:${conta}`, `segredos:${pronto}`, `fila:${pronto}`], "a conta lida da handoff_accounts como kamba_batch");
     assert.deepEqual(await linhas(pronto), [`${UNIDADE_DO_CHATWOOT}:ok:1:relacao`, `${UNIDADE_DA_FILA}:ok:2:relacao`]);
     assert.deepEqual(await listados(D31), [], "com as duas em ok, sai da lista");
 
@@ -136,6 +137,7 @@ describe("o resto da purga contra a base", () => {
     const falha: PortasDaPurgaExterna = {
       chatwoot: { apagarConta: async () => assert.fail("sem conta, o Chatwoot não se chama") },
       fila: { removerDoTenant: async () => { throw new Error("fila em baixo"); } },
+      segredos: { apagarDoTenant: async () => {} },
     };
     assert.equal(await purgarExternas(lote, { tenantId: tenant, portas: falha, agora: D31 }), "falhou");
     assert.deepEqual(await linhas(tenant), [`${UNIDADE_DO_CHATWOOT}:ok:0:relacao`, `${UNIDADE_DA_FILA}:falhou:0:relacao`]);

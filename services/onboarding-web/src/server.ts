@@ -60,6 +60,7 @@ import type { GateDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados, cifraDoContacto, ContactoPorSms } from "@kamba/core-ts/avisos";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
+  assistenteNoPainelLigado,
   ConversaDoDono,
   conversaPeloPool,
   FotoDoDono,
@@ -141,6 +142,7 @@ import type {
 import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding";
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
+import { LimitacaoNaBase } from "./painel/limitacao.ts";
 import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
 import { CancelamentosNaBase } from "./painel/cancelamento.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
@@ -822,6 +824,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
       process.env["COM_CANCELAMENTO"]?.trim() === "1" && poolDaInscricao !== null
         ? new CancelamentosNaBase(poolDaInscricao, comercio)
         : undefined,
+    // KAM-432: sempre. A flag só decide se uma encomenda nasce à espera da loja, e a definição que se mostra.
+    aprovacoes: comercio,
     // KAM-410: a mesma do COM. Só «1» a liga.
     dia: process.env["COM_PAINEL_DO_DIA"]?.trim() === "1" ? comercio : undefined,
     // KAM-411: a mesma do COM. Só «1» a liga.
@@ -848,6 +852,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
         : undefined,
     contaBancaria: montarContaBancaria(),
     avisosPorSms: await montarAvisosPorSms(),
+    limitacao: poolDaInscricao === null ? undefined : new LimitacaoNaBase(poolDaInscricao),
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,
@@ -871,6 +876,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     troca: await montarTroca(guia !== undefined),
     conversa,
     foto,
+    // KAM-526: a mesma do AGR, que sem ela recusa os botões do painel. Só «ligada» a liga.
+    assistente: assistenteNoPainelLigado(process.env),
     // KAM-246: a página Social pede a lista e a ligação ao AGR, com a credencial
     // do painel, nas mesmas condições da conversa (Q2 = A: este serviço não lê o STO).
     social: CONVERSA_MONTA

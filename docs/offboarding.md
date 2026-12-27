@@ -24,7 +24,7 @@ uma fase que parou a meio retoma no passo seguinte.
 | `canal` | D1 | `desligarCanal` (TS) | Cancela a subscrição de *webhooks* de cada WABA e põe o canal `desligado`: o CHR deixa de encaminhar, e é isso que bloqueia encomendas novas. **O WABA e o número ficam do cliente** |
 | `pendentes` | D7 | `verificarPendentes` (TS) | Conta encomendas em curso, reservas activas e reembolsos abertos. Sem pendentes, conclui; uma encomenda em disputa não impede, e fica escrita para a purga |
 | `exportacao` | D7 | `exportar` (Python) | O pacote ao titular: clientes, encomendas, conversas, consentimentos, a lista de ficheiros e (KAM-210) os bytes até ao tecto, e (KAM-218) as ofertas e a prova de aceite, em JSON e CSV, com manifesto e `sha256`. Uma geração nova a cada pedido, cada uma auditada |
-| `revogacao` | D7 | `revogar` (TS) | Só no D7 e com a exportação concluída: a chave LiteLLM, o canal Medusa, a *inbox* do Chatwoot, os entitlements a `false`, os canais `encerrado` e o tenant `encerrado`, com o evento do encerramento |
+| `revogacao` | D7 | `revogar` (TS) | Só no D7 e com a exportação concluída: a chave LiteLLM, a *inbox* do Chatwoot, os entitlements a `false`, os canais `encerrado` e o tenant `encerrado`, com o evento do encerramento |
 | `purga` | D30 | `purgar` (Python) | Apaga os dados operacionais pelos caminhos medidos, com o `purge_log`. Uma disputa ou um *hold* legal suspendem-na |
 | `certificado` | D30 | `emitir_certificado` (Python) | O que saiu e o que ficou, com fundamento, assinado; entregue ao titular |
 
@@ -114,13 +114,12 @@ fundador fora do repositório. O STO na exportação e na purga (KAM-210). As
 ofertas e a prova de aceite do KAM-090 no pacote, e os contactos pelo cofre na purga (KAM-218).
 
 **A revogação, sem passo à mão (KAM-233).** Pela decisão do fundador de 2026-11-21 (Q1 = A), a fase
-`revogacao` corre oito passos, e cada um grava o desfecho (`concluido`, `inexistente` ou
+`revogacao` corre sete passos (eram oito: o do canal de comércio saiu no KAM-417), e cada um grava o desfecho (`concluido`, `inexistente` ou
 `sem_recurso`) no resultado:
 
 | Passo | O que faz | Por onde |
 |---|---|---|
 | `chave_llm` | apaga a chave do tenant no LiteLLM, sempre pelo alias `tenant-<uuid>`, e confirma-o pela listagem inteira | `ChaveDoLlmPeloProxy`, a `litellm_master_key` e o `KAMBA_LLM_PROXY_URL` |
-| `canal_comercio` | arquiva o canal da Medusa, só se a saga o criou | sem adaptador (D3) |
 | `inbox` | desliga a *inbox* do Chatwoot, só se a saga a criou | sem adaptador |
 | `conta_atendimento` | suspende a conta Chatwoot do tenant, lida da `handoff_accounts` | o `archiveAccount` do HND, o `chatwoot_platform_token` e o `KAMBA_CHATWOOT_URL` |
 | `entitlements`, `canais` | os módulos a `ativo = false`, os canais `encerrado` | a base |
@@ -201,8 +200,7 @@ Python **espera** pelas duas: sem a última linha de cada uma em `ok`, não apag
 da fase parada di-lo. A forma do `DELETE` do Chatwoot, e se ele apaga a conta de imediato, é NÃO VERIFICADO.
 
 **O que falta** (credor **KAM-332**, com a razão de cada um no bloco dele): o envio da ligação por e-mail e a
-entrega do certificado — não há fornecedor de e-mail escolhido (fundador, KAM-115); a Medusa na revogação e o
-catálogo dela no pacote (a D3 por ratificar); o projecto Doppler dos *tokens* de cada WABA e a infraestrutura de
+entrega do certificado — não há fornecedor de e-mail escolhido (fundador, KAM-115); o projecto Doppler dos *tokens* de cada WABA e a infraestrutura de
 `prod` que o lê (fundador); e o simulacro em *staging*, pelo guião do [`runbooks/offboarding.md`](runbooks/offboarding.md) §4. O
 pedido de eliminação aos fornecedores de LLM e STT é um acto do fundador. A fase `revogacao` medida em *staging* com
 o LiteLLM com base continua por medir (o KAM-247 mediu-a na pilha local). A assinatura do certificado é HMAC, e não
@@ -263,3 +261,4 @@ não duplica nada (KAM-098, critério 9).
 | 1.5 | Dezembro 2026 | KAM-248: o §6 diz as provas do titular na base (`0101`), o caminho do *token* de cada WABA (P1 = A, projecto Doppler), que o `onboarding_otp` e o `onboarding_guia` saem na purga (P4 = A), e passa o que falta ao KAM-332. | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | KAM-332: o §6 diz o pedido do titular de ponta a ponta (as duas rotas do painel e a operação interna do lote que abre o pedido, com as provas conferidas na base) e que o ramo do 404 da Graph saiu; o §3 tira a conta do Chatwoot e os trabalhos da fila do que não tem caminho, e o §6 diz o resto da purga (as duas unidades no processo de lote, e a purga dos dados à espera delas) e que o projecto Doppler dos *tokens* e a infraestrutura de `prod` que o lê são do fundador. | Equipa KAMBÁ |
 | 1.7 | Dezembro 2026 | KAM-391: o §3 diz que o stock por ponto fica, como as ofertas, e que vai no pacote do titular. | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro 2026 | KAM-417: a revogação passa a sete passos, sem o canal do Medusa. | Equipa KAMBÁ (redigido por agente) |

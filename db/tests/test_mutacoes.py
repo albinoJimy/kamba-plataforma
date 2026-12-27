@@ -254,21 +254,21 @@ class TestFatiar(unittest.TestCase):
         media. Media-se a distancia dela a mais **curta**: subia a cada lote (367 s com 1997
         mutacoes) por uma fatia ter sobrado meio vazia, com a mais longa a 1% da media.
         """
-        _, segundos = mutacoes.repartir(mutacoes.escolhidas(""), 18)
+        _, segundos = mutacoes.repartir(mutacoes.escolhidas(""), 20)
         self.assertLessEqual(max(segundos), 1.05 * sum(segundos) / len(segundos))
         # O tecto do `mutacoes.yaml` sao 150 min. Acima disto, medir outra vez ou abrir mais fatias.
         self.assertLessEqual(max(segundos) / 60, 125)
 
     def test_a_linha_de_base_cara_nao_corre_em_todas(self) -> None:
         """A noite de 2026-12-26 pagou-a dezasseis vezes, a dezassete minutos cada."""
-        fatias, _ = mutacoes.repartir(mutacoes.escolhidas(""), 18)
+        fatias, _ = mutacoes.repartir(mutacoes.escolhidas(""), 20)
         com_a_entrada = [f for f in fatias if any(mutacoes._suite(m) == "tests_entrada" for m in f)]
         self.assertLessEqual(len(com_a_entrada), 8)
 
     def test_a_reparticao_e_sempre_a_mesma(self) -> None:
         """Cada fatia calcula-a na sua maquina: se divergissem, perdiam-se mutacoes."""
         todas = mutacoes.escolhidas("")
-        self.assertEqual(mutacoes.repartir(todas, 18), mutacoes.repartir(list(todas), 18))
+        self.assertEqual(mutacoes.repartir(todas, 20), mutacoes.repartir(list(todas), 20))
 
     def test_as_suites_com_custo_existem(self) -> None:
         self.assertLessEqual(set(mutacoes.CUSTOS), {mutacoes._suite(m) for m in mutacoes.MUTACOES})

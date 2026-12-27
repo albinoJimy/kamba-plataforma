@@ -29,6 +29,8 @@ from tests_encomendas.consultas import (
 )
 
 LOTE = 100
+#: O prazo de sempre (KAM-280), o que vale numa encomenda sem prazo proprio.
+PRAZO_MIN = 15
 
 
 def _ha(minutos: int) -> datetime.datetime:
@@ -55,7 +57,9 @@ class TestPrazoDoDono(ComEncomendas):
         try:
             cursor = conexao.cursor()
             consulta = SQL_PRAZOS_DO_DONO_VENCIDOS
-            cursor.execute(consulta.sql, consulta.args((limite or self.limite).isoformat(), lote))
+            # A leitura recebe os minutos de sempre e o instante; o `limite` e a diferenca dos dois.
+            agora = (limite or self.limite) + datetime.timedelta(minutes=PRAZO_MIN)
+            cursor.execute(consulta.sql, consulta.args(PRAZO_MIN, agora.isoformat(), lote))
             linhas = list(cursor.fetchall())
             conexao.commit()
         finally:
@@ -84,6 +88,14 @@ class TestPrazoDoDono(ComEncomendas):
         )
         instante = self.semente.fetchone()[0]
         self.assertIn(exacta, self.ler(limite=instante))
+
+    def test_a_que_traz_o_prazo_da_loja_acaba_nesse_e_nao_nos_quinze_minutos(self) -> None:
+        """KAM-432: o prazo gravado na encomenda manda sobre a ultima escrita dela."""
+        no_prazo = self.pendente(self.a, 300, confirmacao_dono_ate=_ha(-60))
+        vencida = self.pendente(self.a, 1, confirmacao_dono_ate=_ha(20))
+        vistas = self.ler()
+        self.assertIn(vencida, vistas)
+        self.assertNotIn(no_prazo, vistas)
 
     def test_so_as_pendentes(self) -> None:
         confirmada = self.pendente(self.a, 30, confirmacao_dono="confirmada")

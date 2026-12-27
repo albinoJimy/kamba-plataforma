@@ -31,7 +31,8 @@ def fim(limpeza: dict | None = None, **mais) -> str:
 
 
 class TestLote(unittest.TestCase):
-    def correr(self, corridas: dict, pedidos: dict | None = None, medicoes: str = "a,b,c", reposicoes: tuple = (), faltas: tuple = ()):
+    def correr(self, corridas: dict, pedidos: dict | None = None, medicoes: str = "a,b,c", reposicoes: tuple = (), faltas: tuple = (),
+               limitada: bool = False):
         """`corridas`: nome -> (codigo, saida) ou excepcao. `pedidos`: accao -> lista de respostas, a ultima repete-se."""
         respostas = {"tomar": [OK], "renovar": [OK], "libertar": [OK]} | (pedidos or {})
         self.accoes, self.corridas, self.ids, self.ordem = [], [], set(), []
@@ -75,7 +76,8 @@ class TestLote(unittest.TestCase):
             saida = io.StringIO()
             try:
                 with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
-                    return lote.comando(Path("."), opcoes, CONHECIDAS, pedir, uma, iter(range(0, 1000, 10)).__next__, repor, falta)
+                    return lote.comando(Path("."), opcoes, CONHECIDAS, pedir, uma, iter(range(0, 1000, 10)).__next__, repor, falta,
+                                        lambda *_: limitada)
             finally:
                 self.texto = ficheiro.read_text(encoding="utf-8") if ficheiro.exists() else ""
 
@@ -182,6 +184,13 @@ class TestLote(unittest.TestCase):
                 self.correr({}, medicoes=medicoes)
             self.assertEqual(self.accoes, [])
 
+    def test_com_a_loja_limitada_so_param_as_que_criam_produtos(self) -> None:
+        with mock.patch.object(limite, "CRIAM_PRODUTOS", frozenset({"b"})):
+            self.assertEqual(self.correr({}, limitada=True), 1)
+        self.assertEqual(self.corridas, ["a", "c"])
+        self.assertEqual(self.resultados(), {"a": "passou", "b": "não correu", "c": "passou"})
+        self.assertIn("limitada por Trust & Safety", self.texto)
+
     def test_ocupado_nao_mede(self) -> None:
         with self.assertRaisesRegex(aplicar.Recusado, "nao comecou, x"):
             self.correr({}, {"tomar": [PERDIDA]})
@@ -195,6 +204,15 @@ class TestAsMedicoes(unittest.TestCase):
         conhecidas = pedido.call_args.args[2]
         self.assertLessEqual({"carrinho", "stock", "conversa", "passagem-falhada", "jornada"}, conhecidas)
         self.assertFalse(conhecidas & {"instalacao", "aplicar", "segredos", "atendimento", "reserva", "lote"})
+
+    def test_cada_uma_que_o_cli_conhece_corre_mesmo(self) -> None:
+        """Uma que se declare e nao se despache acaba no lint, e sai `conforme` sem ter medido nada (KAM-528)."""
+        with mock.patch.object(lote, "comando", return_value=0) as pedido:
+            cli.main(["lote", "--medicoes", "carrinho", "--ambiente", "staging", "--ssh", "no", "--chave", "k"])
+        for nome in sorted(pedido.call_args.args[2]):
+            with self.subTest(nome), mock.patch(f"k3s_staging.{nome.replace('-', '_')}.comando", return_value=7), \
+                    mock.patch.object(cli.lint, "varrer", return_value=[]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli._correr(Path("/r"), argparse.Namespace(comando=nome)), 7)
 
     def test_corre_o_mesmo_comando_com_a_reserva(self) -> None:
         opcoes = argparse.Namespace(ambiente="staging", ssh="no", chave=Path("/k"))

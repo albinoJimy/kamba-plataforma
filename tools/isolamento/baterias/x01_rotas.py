@@ -116,12 +116,13 @@ ACEITAVEIS_DA_INSCRICAO = {
     "rota:onboarding-web:rotas:ligacao:POST:/api/registo": (200,),
 }
 
-#: As quatro rotas internas do AGR. Levam identificadores no corpo.
+#: As rotas internas do AGR. Levam identificadores no corpo.
 ROTAS_INTERNAS_DO_AGR = (
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/turn",
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/resume",
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/event",
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/draft-decision",
+    "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/handoff-message",
 )
 
 #: A rota do classificador de screening do GOV (KAM-195). Leva o `tenant_id`
@@ -723,6 +724,32 @@ registar_caso(
     origens=("corpo", "cabecalhos", "erro"),
 )
 
+#: KAM-527: os alertas graves por SMS. Um item de cada rota do processo.
+ROTAS_DOS_ALERTAS = tuple(
+    f"rota:onboarding-web:alertas/processo:criarApp:{rota}" for rota in ("GET:/healthz", "GET:/metrics", "POST:/alerta")
+)
+
+
+def _afirmacoes_dos_alertas(item: str, entradas: list[dict]) -> list[str]:
+    """O condutor poe na nota os SMS e o registo, e o oraculo procura la o que e de B.
+
+    Sem um SMS na nota do `/alerta` nao havia onde procurar, e o caso passava em falso.
+    """
+    if item != ROTAS_DOS_ALERTAS[2] or all("KAMBA staging P1" in str(e.get("nota", "")) for e in entradas):
+        return []
+    return [f"{item}: o ataque nao produziu nenhum SMS, e o caso nao mediu o texto dele."]
+
+
+registar_caso(
+    id="X-01/ts/alertas",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DOS_ALERTAS,
+    fn=_caso_ts("alertas", ROTAS_DOS_ALERTAS, com_idor=False, afirmacoes=_afirmacoes_dos_alertas),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
 
 # ------------------------------------------------- a API interna do COM
 #
@@ -752,7 +779,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As sessenta e cinco rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As sessenta e sete rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -765,7 +792,7 @@ registar_caso(
 #: do KAM-406, as duas da morada do KAM-395, as duas da ficha do produto do KAM-388, as duas do
 #: cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os
 #: indicadores do KAM-412 e, no fim, as tres do stock por ponto do KAM-391, a da encomenda incerta
-#: do KAM-440 e as dez da gestao das vendas do KAM-411.
+#: do KAM-440, as dez da gestao das vendas do KAM-411 e as duas da confirmacao do dono do KAM-432.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -813,6 +840,8 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-variants",
+    "rota:com:api/interna:apiInterna:POST:/internal/pending-approvals",
+    "rota:com:api/interna:apiInterna:POST:/internal/decide-order",
     "rota:com:api/interna:apiInterna:POST:/internal/cancel-order",
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-cancellation",
     "rota:com:api/interna:apiInterna:POST:/internal/reschedule-delivery",
@@ -1257,8 +1286,12 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria",
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria",
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
+    # KAM-529: o recurso de uma loja limitada.
+    "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso",
     # KAM-399: a resposta da loja a um pedido de cancelamento.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
+    # KAM-432: a loja aceita ou recusa uma encomenda.
+    "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
     # KAM-410: o painel do dia, e o pagamento de uma encomenda.
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia",
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento",
@@ -1276,6 +1309,9 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
+    # KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1366,6 +1402,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao": (409,),
     # KAM-399: o pedido de B nao existe para o COM no tenant da sessao, e o painel da 409.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento": (409,),
+    # KAM-432: a encomenda de B nao existe para o COM no tenant da sessao, e o painel da 409.
+    "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao": (409,),
     # KAM-433. A pagina, o codigo e o cancelamento sao do tenant da sessao. Retirar a pessoa de
     # B responde **so** 404: no tenant da sessao ela nao existe.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa": (200,),
@@ -1377,6 +1415,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria": (200,),
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria": (200,),
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar": (200,),
+    # KAM-529: so a loja da sessao recorre.
+    "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso": (200,),
     # KAM-483: so ha o numero da loja da sessao; o tenant do pedido nao se le.
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos": (200,),
@@ -1394,6 +1434,9 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao": (409,),
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao": (404,),
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente": (404,),
+    # KAM-526: a pagina e a da loja da sessao, e o botao que a loja de B recebeu da **so** 404.
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente": (200,),
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao": (404,),
 }
 
 #: Ataques por rota do painel.
@@ -1591,6 +1634,16 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "O painel do dia (KAM-410) leu-se noutro tenant que nao o da sessao: o tenant "
                 "do pedido foi lido.",
+            )
+        )
+    if ":painel/limitacao:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O recurso da limitacao (KAM-529) pediu-se noutro tenant que nao o da sessao: o tenant do pedido foi lido.",
             )
         )
     if ":painel/comprovativos:" in item or ":painel/conta_bancaria:" in item:
@@ -2009,7 +2062,7 @@ registar_caso(
 # etiquetas sao dominios fechados. O oraculo varre o corpo; as marcas dizem que
 # havia o que encontrar (`canario-de-b=presente`), que a volta contou os dois
 # casos (`casos=contados`, e entao o zero de fugas nao e uma exposicao vazia) e
-# que as quatro series do dicionario §3.61 e a do §3.141 la estao (`series=5`).
+# que as quatro series do dicionario §3.61 a do §3.141 e a do §3.156 la estao (`series=6`).
 ROTAS_DO_LOTE = (
     "rota:onboarding-web:lote/processo:criarApp:GET:/healthz",
     "rota:onboarding-web:lote/processo:criarApp:GET:/metrics",
@@ -2039,8 +2092,8 @@ def _afirmacoes_do_lote(item: str, entradas: list[dict]) -> list[str]:
         ),
         (
             "series",
-            "5",
-            "As quatro series do dicionario §3.61, com a do §3.141, nao estao todas no `/metrics` "
+            "6",
+            "As quatro series do dicionario §3.61, com a do §3.141 e a do §3.156, nao estao todas no `/metrics` "
             "(criterio 3 do KAM-198).",
         ),
     ):

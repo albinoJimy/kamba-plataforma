@@ -550,6 +550,14 @@ INVENTARIO = {
         ),
         "opened_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "resumed_at": ("timestamp with time zone", SIM, None, "nao"),
+        "mensagem": (
+            "text",
+            SIM,
+            None,
+            "o texto ao cliente que espera por uma conversa no provedor (KAM-476); pode dizer o que "
+            "ele encomendou. Larga-se ao sair, e quando a passagem deixa de estar `degraded`",
+        ),
+        "event_id": ("uuid", SIM, None, "nao"),
         "resolver": (
             "text",
             SIM,
@@ -1694,6 +1702,9 @@ INVENTARIO = {
         "prazo_reserva_min": ("integer", SIM, None, "nao — os minutos que a loja da para pagar; nulo sao as 24 h"),
         # KAM-411 (revisao do painel de gestao).
         "prolongada_ate": ("timestamp with time zone", SIM, None, "nao — ate quando a loja deu mais tempo para pagar"),
+        # KAM-432 (revisao da confirmacao do dono).
+        "confirmacao_dono_ate": ("timestamp with time zone", SIM, None, "nao — ate quando a loja aceita ou recusa"),
+        "confirmacao_dono_at": ("timestamp with time zone", SIM, None, "nao — quando a loja aceitou"),
         "expira_at": (
             "timestamp with time zone",
             SIM,
@@ -3404,6 +3415,39 @@ INVENTARIO["payment_confirmation_suspensions"] = {
     "levantado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: Quando correu cada verificacao dos pagamentos (KAM-533): uma linha por tarefa, sem tenant.
+INVENTARIO["payment_checks"] = {
+    "verificacao": ("text", NAO, None, "nao"),
+    "ultima_at": ("timestamp with time zone", SIM, None, "nao"),
+    "ultima_ok_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: O ultimo elo do registo de cada cobranca (KAM-533).
+INVENTARIO["payment_ledger_proofs"] = {
+    "charge_id": ("uuid", NAO, None, "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "event_id": ("bigint", NAO, None, "nao"),
+    "row_hash": ("bytea", NAO, None, "nao — resumo da cadeia, que nao leva nada do titular"),
+    "provada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: O que a verificacao dos pagamentos encontrou (KAM-533). **Sem contacto**: a pessoa le-se no sinal.
+INVENTARIO["payment_anomalies"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "tipo": ("text", NAO, None, "nao"),
+    "gravidade": ("smallint", NAO, None, "nao"),
+    "chave": ("text", NAO, None, "nao — ids da plataforma, nunca telefone"),
+    "charge_id": ("uuid", SIM, None, "nao"),
+    "signal_id": ("bigint", SIM, None, "nao"),
+    "detectada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "ultima_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "vista_at": ("timestamp with time zone", SIM, None, "nao"),
+    "vista_por": ("text", SIM, None, "nao — nome de staff, nao do titular"),
+    "vista_motivo": ("text", SIM, None, "nao — texto da operacao, sem telefone nem IBAN"),
+    "passou_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: Os carrinhos guardados (KAM-393). **Sem texto e sem telefone**: o que o cliente
 #: escolheu, e o que foi feito disso.
 INVENTARIO["saved_carts"] = {
@@ -3549,6 +3593,14 @@ INVENTARIO["order_delivery_log"] = {
     "actor_kind": ("text", NAO, None, "nao"),
     "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: KAM-514. Sem `tenant_id`: nada na base diz de que loja sao.
+INVENTARIO["cofre_sem_dono"] = {
+    "nome": ("text", NAO, None, "nao; o nome de um segredo no cofre, com sufixo aleatorio, e nunca o valor"),
+    "visto_desde": ("timestamp with time zone", NAO, "now()", "nao"),
+    "visto_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "revogado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
 INVENTARIO["order_corrections"] = {
@@ -3738,6 +3790,18 @@ INVENTARIO["v_nomes_por_rever"] = {
     "chave": ("text", SIM, None, "nao"),
     "caso_id": ("uuid", SIM, None, "nao"),
     "caso_estado": ("text", SIM, None, "nao"),
+    "parado": ("boolean", SIM, None, "nao"),
+}
+
+#: As lojas que uma pessoa limita ou nao (KAM-529, revisao `0163`).
+INVENTARIO["v_limitacoes_por_decidir"] = {
+    "tenant_id": ("uuid", SIM, None, "nao"),
+    "caso_id": ("uuid", SIM, None, "nao"),
+    "origem": ("text", SIM, None, "nao"),
+    "caso_estado": ("text", SIM, None, "nao"),
+    "pedido_at": ("timestamp with time zone", SIM, None, "nao"),
+    "limitada_at": ("timestamp with time zone", SIM, None, "nao"),
+    "sinais": ("jsonb", SIM, None, "nao — quantos de cada tipo"),
     "parado": ("boolean", SIM, None, "nao"),
 }
 
@@ -4557,6 +4621,9 @@ class TestInventario(ComBase):
                         # KAM-495: a suspensao aponta a loja e, pelo par, a pessoa parada.
                         "payment_confirmation_suspensions_tenant_fk",
                         "payment_confirmation_suspensions_contact_fk",
+                        # KAM-533: a prova e a anomalia apontam so a loja.
+                        "payment_ledger_proofs_tenant_fk",
+                        "payment_anomalies_tenant_fk",
                         # KAM-402: o pedido aponta a loja e, pelo par, o dono que escreveu o codigo.
                         "payment_account_changes_tenant_fk",
                         "payment_account_changes_contact_fk",
@@ -5183,6 +5250,9 @@ class TestInventario(ComBase):
             # KAM-495 (revisao das confirmacoes paradas): **unico** e parcial, uma suspensao viva
             # por loja e por pessoa.
             "payment_confirmation_suspensions_viva_uq": True,
+            # KAM-533: **unico** e parcial, uma anomalia por ver de cada coisa; o outro so acelera.
+            "payment_anomalies_por_ver_uq": True,
+            "payment_anomalies_vistas_idx": False,
             # KAM-402: **unico** e parcial, uma mudanca de conta a espera por loja.
             "payment_account_changes_vivo_uq": True,
             # KAM-391 (revisao dos pontos de stock): **unicos**, um nome e um ponto de levantamento
@@ -5649,6 +5719,16 @@ class TestInventario(ComBase):
                     "payment_confirmation_suspensions_motivo_ck",
                     "payment_confirmation_suspensions_operador_ck",
                     "payment_confirmation_suspensions_pkey",
+                    # KAM-533 (revisao da verificacao dos pagamentos).
+                    "payment_checks_pkey",
+                    "payment_checks_verificacao_ck",
+                    "payment_ledger_proofs_pkey",
+                    "payment_ledger_proofs_row_hash_ck",
+                    "payment_anomalies_chave_ck",
+                    "payment_anomalies_gravidade_ck",
+                    "payment_anomalies_pkey",
+                    "payment_anomalies_tipo_ck",
+                    "payment_anomalies_vista_ck",
                     # KAM-394 (revisao dos dados do cliente).
                     "contact_details_campo_ck",
                     "contact_details_encomenda_ck",
@@ -5831,6 +5911,10 @@ class TestInventario(ComBase):
                     "churn_signal_episode_pkey",
                     "churn_signal_episode_reposicao_ck",
                     "churn_signal_episode_sinal_ck",
+                    # KAM-514: as credenciais sem dono, sem tenant.
+                    "cofre_sem_dono_nome_ck",
+                    "cofre_sem_dono_pkey",
+                    "cofre_sem_dono_visto_ck",
                     "commission_accruals_base_ck",
                     "commission_accruals_calculo_ck",
                     "commission_accruals_evento_uq",
@@ -6422,6 +6506,8 @@ class TestInventario(ComBase):
                     "orders_mirror_origem_ck",
                     "orders_mirror_estado_ck",
                     "orders_mirror_confirmacao_ck",
+                    "orders_mirror_confirmacao_ate_ck",
+                    "orders_mirror_confirmacao_at_ck",
                     "orders_mirror_total_ck",
                     "orders_mirror_currency_ck",
                     "orders_mirror_snapshot_ck",
@@ -6741,6 +6827,7 @@ class TestInventario(ComBase):
                     # que ninguem vai buscar.
                     "handoff_accounts_user_token_ck",
                     "handoff_accounts_utilizador_uq",
+                    "handoffs_mensagem_ck",
                     "handoffs_motivo_ck",
                     "handoffs_pkey",
                     "handoffs_status_ck",

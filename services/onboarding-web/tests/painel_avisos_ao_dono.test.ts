@@ -82,3 +82,9 @@ test("a base em baixo não tira a lista das encomendas", async () => {
   assert.match(html, /Não foi possível ver se há avisos/);
   assert.match(html, /name="estado"/);
 });
+
+test("o cliente a quem ninguém respondeu aparece sem ligação: não há página onde o resolver (KAM-447)", async () => {
+  const html = await pagina(com({ porDar: [{ ...STOCK, tipo: "conversation.handoff_blocked" }] }));
+  assert.match(html, /Cliente à espera de uma pessoa/);
+  assert.doesNotMatch(html, /<a [^>]*>Cliente à espera de uma pessoa/);
+});

@@ -31,7 +31,7 @@
 #
 # OS LIMITES E AS OMISSOES SAO PROPOSTA, a calibrar no Piloto.
 
-versao: "1.4.0"
+versao: "1.5.0"
 
 definicoes:
   # Quanto tempo sem o dono escrever devolve a conversa ao Assistente, quando o
@@ -221,6 +221,25 @@ definicoes:
   - chave: encomendas.cancelar_paga
     tipo: booleano
     omissao: false
+
+  # Se a loja aceita cada encomenda antes de o cliente a pagar (KAM-432). Desligada, a
+  # encomenda segue logo para o pagamento, menos a que leva um artigo «a confirmar com o
+  # dono»: essa espera sempre pela loja. As duas definicoes so tem efeito com a flag
+  # `COM_APROVACAO_DO_DONO` da plataforma ligada.
+  - chave: encomendas.aprovar
+    tipo: booleano
+    omissao: false
+
+  # Quanto tempo a loja tem para aceitar ou recusar. Sem resposta, a encomenda cancela-se e o
+  # cliente e avisado. O prazo grava-se na encomenda: mudar a definicao vale para as seguintes.
+  # A omissao de 12 h deixa uma encomenda feita a noite chegar a manha da loja. O maximo de
+  # 23 h cabe na janela de 24 h da Meta, para o cliente ainda ouvir como acabou.
+  - chave: encomendas.aprovacao_prazo_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 720
+    minimo: 15
+    maximo: 1380
 
   # Quantas horas a loja da a si propria para entregar uma encomenda que saiu (KAM-408). Passado
   # o prazo o painel avisa, e nada muda sozinho. O cliente nao o ve. Vale para as que sairem

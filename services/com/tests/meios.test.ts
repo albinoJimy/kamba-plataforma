@@ -165,7 +165,7 @@ test("o meio que a plataforma nao oferece nao aparece nem se grava", async () =>
     "carrinho.lembrar_apos_min", "carrinho.sugerir", "cliente.pedir_segundo_contacto", "cliente.pedir_email", "cliente.pedir_observacoes",
     "cliente.exigir_nif",
     "encomendas.conferencia", "encomendas.preparacao_prazo_h", "encomendas.falta_seguir", "encomendas.falta_reembolso",
-    "encomendas.cancelar_paga", "entregas.transito_prazo_h", "entregas.periodo_manha", "entregas.periodo_tarde",
+    "encomendas.cancelar_paga", "encomendas.aprovar", "encomendas.aprovacao_prazo_min", "entregas.transito_prazo_h", "entregas.periodo_manha", "entregas.periodo_tarde",
     "entregas.periodo_noite",
   ]);
   assert.deepEqual(await operacoes.alterar(DONO, { chave: "pagamento.numerario_loja", valor: true, versao: 0 }), {
@@ -232,6 +232,13 @@ test("uma encomenda de antes diz o meio pela cobranca que tem", async () => {
   }
 });
 
+test("por aceitar pela loja nao se muda, e diz-se porque", async () => {
+  const b = base([MANUAL, EXPRESS], {}, { estado: "criada", confirmacao_dono: "pendente" });
+  const r = await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" });
+  assert.deepEqual(r, { tipo: "erro", erro: "VALIDATION_ERROR", meio: { motivo: "por_aceitar", meios: [] } });
+  assert.deepEqual(b.emitidos, []);
+});
+
 for (const campos of [
   { estado: "paga" },
   { estado: "expirada" },
@@ -239,7 +246,6 @@ for (const campos of [
   { cobranca_estado: "paga" },
   { cobranca_vencida: true },
   { cobranca_com_recebido: true },
-  { confirmacao_dono: "pendente" },
   { paga_a_meio: true },
 ]) {
   test(`nao se muda com ${JSON.stringify(campos)}`, async () => {

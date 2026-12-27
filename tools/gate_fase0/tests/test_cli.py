@@ -48,7 +48,7 @@ class TestOsComandosQueSoImprimem(unittest.TestCase):
     def test_decisoes_sai_zero_com_o_manifesto_do_repositorio(self) -> None:
         codigo, saida, _ = _correr(["decisoes"])
         self.assertEqual(codigo, cli.SAIDA_CONFORME)
-        self.assertIn("7 linha(s), 0 `confirmada`(s)", saida)
+        self.assertIn("7 linha(s), 1 `confirmada`(s)", saida)
 
     def test_decisoes_com_prefixo_resolve_do_documento(self) -> None:
         """E o prefixo é o **real**, com os quatro níveis, não um qualquer.

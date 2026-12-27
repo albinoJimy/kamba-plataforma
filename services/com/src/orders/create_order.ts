@@ -20,13 +20,12 @@
  * 5 e a reconciliação do §10.3 descreviam um estado inalcançável — três
  * mecanismos a guardar uma porta que não existia.
  *
- * O §6.3 escreve a saga em três passos e o passo do meio é **fora da base**:
- * criar a encomenda no Registo. É por isso que o recibo confirma primeiro, só, e
- * o espelho depois: entre os dois há um sistema que pode falhar, e o recibo
- * `em_curso` é a prova de que alguém começou. Na Fase 0 não há Medusa em
- * `infra/compose/` (o KAM-042 registou-o, e o `medusa_order_id` é nulo em toda a
- * fase), pelo que o passo do meio não faz nada — e as duas transacções ficam de
- * propósito, porque é delas que sai a propriedade e não do que corre entre elas.
+ * O §6.3 escreveu a saga em três passos, com o do meio **fora da base**: criar a
+ * encomenda num Registo externo. O recibo confirma primeiro, só, e o espelho
+ * depois, e o recibo `em_curso` é a prova de que alguém começou. Com o registo
+ * próprio (D3, opção C) o passo do meio não existe — e as duas transacções ficam
+ * de propósito, porque é delas que sai a propriedade e não do que corria entre
+ * elas.
  *
  * ## O `ON CONFLICT DO NOTHING` é que serializa as cinquenta
  *
@@ -105,6 +104,7 @@ import {
 } from "../levantamento/index.ts";
 import { conferirMeio, type FaltaDoMeio, type MeioDePagamento, meiosActivos, meiosComQuemConfirme, recusaDoMeio } from "../meios/index.ts";
 import { ligarMorada, moradaPronta, type RecusaDaMorada } from "../moradas/index.ts";
+import { prazoDaAprovacao } from "../aprovacao/prazo.ts";
 import { prazoAGravar, prazoDaEncomenda, prazoProvisorioMs } from "../meios/prazos.ts";
 import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
 import {
@@ -341,6 +341,8 @@ export interface EncomendaCriada {
   readonly totalMinor: bigint;
   readonly currency: string;
   readonly confirmacaoDono: ConfirmacaoDoDono;
+  /** KAM-432. Até quando a loja responde, em ISO UTC. Ausente se a encomenda não espera por ela. */
+  readonly aprovacaoAte?: string;
   readonly linhas: readonly LinhaDaEncomenda[];
   /** `true` quando esta resposta repete uma criação anterior (critério 3). */
   readonly repeticao: boolean;
@@ -445,8 +447,8 @@ function doDominio(erroDaPorta: Erro): ErroDaCriacao {
  * O `OUT_OF_STOCK` do critério 6 pede uma autoridade que diga «já não há», e
  * essa autoridade é o Registo: a `offer_terms` do KAM-043 **não tem coluna de
  * quantidade** — o §5.4 põe o stock no Registo e dá àquela tabela o *modo* e o
- * instante da última conferência —, e o Registo da opção B é um Medusa que não
- * existe em `infra/compose/`.
+ * instante da última conferência —, e o Registo externo da opção B não existe
+ * (D3, opção C).
  *
  * Por isso a verificação é um *hook* e não uma consulta: a **passagem** do
  * código está implementada e medida (um *hook* que recusa devolve
@@ -519,6 +521,12 @@ export interface MontagemDaCriacao {
   readonly avisoDoMeio?: (desfecho: "meio_aceite" | FaltaDoMeio["motivo"]) => void;
   /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo é o que a loja escolheu. Senão, 24 h. */
   readonly prazoDaLoja?: boolean;
+  /**
+   * KAM-432 (`COM_APROVACAO_DO_DONO`): a loja pode querer aceitar cada encomenda, e tem o prazo
+   * dela para responder. **Desligado por omissão**: só espera o artigo «a confirmar com o dono»,
+   * e quinze minutos.
+   */
+  readonly aprovacaoDaLoja?: boolean;
   /**
    * KAM-393: corre na T2, depois de a encomenda escrita e antes de confirmar. O que lançar
    * desfaz a encomenda.
@@ -637,6 +645,13 @@ async function encomendaDaChave(
   return linha === undefined ? null : await comoCriada(e, linha, porPagar);
 }
 
+/** Até quando a loja responde, enquanto a encomenda espera por ela (KAM-432). */
+function aprovacaoPorDar(linha: Readonly<Record<string, unknown>>): { readonly aprovacaoAte?: string } {
+  const ate = linha["confirmacao_dono_ate"] ?? null;
+  const espera = linha["estado"] === "criada" && linha["confirmacao_dono"] === "pendente" && ate !== null;
+  return espera ? { aprovacaoAte: new Date(ate as string | Date).toISOString() } : {};
+}
+
 /** A encomenda que um recibo `concluida` aponta, na forma da resposta. */
 async function encomendaDoRecibo(
   e: Encomendas,
@@ -681,6 +696,7 @@ async function comoCriada(
     totalMinor,
     currency: String(linha["currency"]),
     confirmacaoDono: String(linha["confirmacao_dono"]) as ConfirmacaoDoDono,
+    ...aprovacaoPorDar(linha),
     linhas: snapshot.map((item) => ({
       sku: String(item["sku"]),
       nome: String(item["nome"] ?? ""),
@@ -1092,8 +1108,11 @@ export async function concluirIntencao(
   meio?: { readonly escolhido: MeioDePagamento | undefined; readonly oferecidos: readonly MeioDePagamento[] },
   prazoDaLoja = false,
   morada?: { readonly id: string | undefined; readonly exigida: boolean },
+  aprovacaoDaLoja = false,
 ): Promise<ResultadoDaCriacao> {
-  const confirmacao: ConfirmacaoDoDono = proposta.exigeConfirmacaoDoDono
+  // KAM-432: o prazo lê-se nesta transacção, e fica gravado na encomenda.
+  const ate = aprovacaoDaLoja ? await prazoDaAprovacao(e, proposta.exigeConfirmacaoDoDono, agora) : null;
+  const confirmacao: ConfirmacaoDoDono = proposta.exigeConfirmacaoDoDono || ate !== null
     ? "pendente"
     : "nao_aplicavel";
 
@@ -1153,10 +1172,7 @@ export async function concluirIntencao(
         origemPreco: linha.origemPreco,
       })),
       confirmacaoDono: confirmacao,
-      // Nulo em toda a Fase 0: não há Medusa em `infra/compose/` (KAM-042). É a
-      // `metadata.intent_key` do §6.3 que ficava do outro lado, e o lado existe
-      // quando o Registo existir.
-      medusaOrderId: null,
+      confirmacaoDonoAte: ate,
     });
   } catch (erro) {
     // **O `23505` da `orders_mirror_intent_uq` é a resposta, não uma avaria.**
@@ -1182,8 +1198,8 @@ export async function concluirIntencao(
   }
 
   // A reserva, **só** quando a encomenda não espera pelo dono: o critério 7 do
-  // KAM-046 deixa essa «sem referência nem reserva», e a confirmação do dono
-  // está fora da primeira onda (8A do KAM-277). Provisória: o prazo fixa-o o
+  // KAM-046 deixa essa «sem referência nem reserva», e quem a reserva é a resposta
+  // da loja (`../aprovacao/decidir.ts`, KAM-432). Provisória: o prazo fixa-o o
   // `payment.reference_issued`, no consumidor de pagamentos (`fixarPrazo`).
   // Até lá vive **o prazo da encomenda + 15 min** (24 h por omissão, KAM-398) e não
   // dois minutos (KAM-289, 2A): a
@@ -1257,6 +1273,7 @@ export async function concluirIntencao(
       totalMinor: estado.totalMinor,
       currency: estado.currency,
       confirmacaoDono: confirmacao,
+      ...(ate === null ? {} : { aprovacaoAte: ate.toISOString() }),
       linhas: proposta.linhas.map((linha) => ({
         sku: linha.sku,
         nome: linha.nome,
@@ -1439,6 +1456,7 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
       { escolhido: pedido.meioPagamento, oferecidos: m.meiosOferecidos ?? [] },
       m.prazoDaLoja === true,
       { id: pedido.moradaId, exigida: m.moradaDeEntrega === true },
+      m.aprovacaoDaLoja === true,
     );
     if (criada.tipo === "ok") await m.aoCriar?.(e, pedido.rascunho, criada.valor.orderId);
     return criada;

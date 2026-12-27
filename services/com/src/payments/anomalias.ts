@@ -28,6 +28,10 @@ import {
   ALERTA_DE_ESCRITA,
   ALERTA_DE_ORFAO,
   ALERTA_DE_SINAL,
+  JANELAS_PROPOSTAS,
+  LIMIARES_PROPOSTOS,
+  REGRAS,
+  REGRA_POR_ID,
   SQL_ANOMALIAS_AJUSTES_FEITOS,
   SQL_ANOMALIAS_CASA,
   SQL_ANOMALIAS_COBRANCAS,
@@ -81,6 +85,9 @@ export const TIPOS_QUE_O_MOTOR_LE: readonly TipoDeEventoDoLedger[] = [
   "pagamento_duplicado",
 ];
 
+/** A loja da transacção. `true` é `SET LOCAL`: morre com ela, e a loja seguinte não o herda. */
+export const SQL_CONTEXTO = "SELECT set_config('app.tenant_id', $1, true)";
+
 /** Quantas horas para trás a fotografia lê. A janela mais larga das regras. */
 export const HORAS_DA_FOTOGRAFIA = 720;
 
@@ -106,17 +113,10 @@ function _ouNulo(valor: unknown): string | null {
 }
 
 /**
- * A fotografia, lida numa ligação.
+ * A fotografia de **uma** loja, lida numa ligação e uma consulta de cada vez.
  *
- * **As seis leituras numa `Promise.all`**, e não em série: são independentes e
- * a janela é a mesma, pelo que a ordem não decide nada. Em série pagava-se seis
- * vezes a latência da base por uma fotografia que é uma.
- *
- * A `casa` é **por tenant**, ao contrário das outras cinco: o
- * `SQL_ANOMALIAS_CASA` junta `payment_confirmers` a `contacts` e essa junção só
- * faz sentido dentro de um tenant. Quem corre o motor sobre vários tenants
- * chama isto uma vez por tenant — que é o que o `kamba_batch` faz, e o que
- * mantém a consulta dentro do RLS em vez de a pedir a um papel que o atravesse.
+ * Quem a corre é o `kamba_batch`, que vê todas as lojas: cada consulta leva a loja. A
+ * `confirmadores_das_anomalias` lê-a do contexto, e por isso o contexto se define antes.
  */
 export function leituraSobre(
   bd: ClienteDeLeitura,
@@ -127,15 +127,13 @@ export function leituraSobre(
   return {
     async fotografar(): Promise<Fotografia> {
       const limite = desde(agora, horas);
-      const [eventos, cobrancas, confirmacoes, recusas, casa, reembolsos] =
-        await Promise.all([
-          bd.query(SQL_ANOMALIAS_EVENTOS, [[...TIPOS_QUE_O_MOTOR_LE], limite]),
-          bd.query(SQL_ANOMALIAS_COBRANCAS, [limite]),
-          bd.query(SQL_ANOMALIAS_CONFIRMACOES, [limite]),
-          bd.query(SQL_ANOMALIAS_RECUSAS, [limite]),
-          bd.query(SQL_ANOMALIAS_CASA, [tenantId]),
-          bd.query(SQL_ANOMALIAS_REEMBOLSOS, [limite]),
-        ]);
+      await bd.query(SQL_CONTEXTO, [tenantId]);
+      const eventos = await bd.query(SQL_ANOMALIAS_EVENTOS, [[...TIPOS_QUE_O_MOTOR_LE], limite, tenantId]);
+      const cobrancas = await bd.query(SQL_ANOMALIAS_COBRANCAS, [limite, tenantId]);
+      const confirmacoes = await bd.query(SQL_ANOMALIAS_CONFIRMACOES, [limite, tenantId]);
+      const recusas = await bd.query(SQL_ANOMALIAS_RECUSAS, [limite, tenantId]);
+      const casa = await bd.query(SQL_ANOMALIAS_CASA, [limite]);
+      const reembolsos = await bd.query(SQL_ANOMALIAS_REEMBOLSOS, [limite, tenantId]);
       return {
         eventos: eventos.rows.map(_evento),
         cobrancas: cobrancas.rows.map(_cobranca),
@@ -223,7 +221,7 @@ function _reembolso(linha: Record<string, unknown>): CasoDeReembolsoObservado {
 function _contacto(linha: Record<string, unknown>): ContactoDaCasa {
   return {
     contactId: String(linha["contact_id"]),
-    phoneHmac: String(linha["phone_hmac"]),
+    phoneHmac: _ouNulo(linha["phone_hmac"]),
   };
 }
 
@@ -272,8 +270,6 @@ export type DependenciasDaCorrida = {
    * omissao de ninguem.
    */
   readonly semEscrita?: boolean | undefined;
-  /** A janela de deduplicacao da porta. Ver o `JANELA_DA_ESCRITA_HORAS`. */
-  readonly janelaHoras?: number | undefined;
 };
 
 /**
@@ -285,12 +281,6 @@ export type DependenciasDaCorrida = {
  * zero para sempre, que é o defeito que o `ops/metricas/catalogo.yaml` nomeia
  * («um painel que cita uma métrica que ninguém expõe mostra um gráfico vazio
  * para sempre»).
- *
- * **Sem `escrita`**, e não é esquecimento: a `platform.fraud_signals` é
- * SELECT-only para os três papéis (revisão `0032`), pelo que não há porta de
- * escrita para ligar. O motor levanta o `ALERTA_DE_ESCRITA` quando calcula
- * sinais e não tem onde os pôr, o que é a leitura honesta do estado — e a caixa
- * fica por marcar no bloco, com credor.
  */
 export async function correrMotorDeAnomalias(
   deps: DependenciasDaCorrida,
@@ -303,30 +293,56 @@ export async function correrMotorDeAnomalias(
     // quer — e o que o ensaio da corrida sem escrita mede.
     ...(deps.semEscrita === true
       ? {}
-      : { escrita: escritaSobre(deps.bd, deps.tenantId, deps.janelaHoras) }),
+      : { escrita: escritaSobre(deps.bd, deps.tenantId) }),
     contar: (regra) => SINAIS.contar(regra),
     ...(deps.alertar === undefined ? {} : { alertar: deps.alertar }),
   });
 }
 
+/** A regra de cada sinal, pelo nome que a base guarda. */
+const REGRA_PELO_NOME = new Map(REGRAS.map((r) => [r.regra, r]));
+
 /**
- * A janela de deduplicação que a porta aplica, em horas.
+ * Durante quanto tempo a mesma anomalia é a mesma: a janela da **regra**.
  *
- * É a janela da **linha** e não a da regra: duas anomalias iguais dentro dela
- * dão uma linha e o `id` repetido. Uma hora é a cadência de um *job* periódico —
- * quem o correr de dez em dez minutos passa uma janela maior, e quem quiser uma
- * linha por corrida passa `0`.
+ * Um órfão vê-se em todas as corridas durante trinta dias. Com uma hora fixa, dava uma linha por
+ * hora, e uma pessoa que já o tivesse visto voltava a tê-lo à frente na hora seguinte.
  */
-export const JANELA_DA_ESCRITA_HORAS = 1;
+export function janelaDoSinal(sinal: Sinal): string {
+  const regra = REGRA_PELO_NOME.get(sinal.regra);
+  if (regra === undefined) throw new Error(`a regra ${sinal.regra} não é do motor`);
+  return `${JANELAS_PROPOSTAS[regra.id]} hours`;
+}
+
+/**
+ * O que faz de dois sinais a mesma anomalia: o evento, senão a cobrança, senão a pessoa, senão a conta.
+ *
+ * A R-01 é por conta: a cobrança que traz é a da divergência mais recente, e muda a cada uma.
+ */
+export function chaveDoSinal(sinal: Sinal): string {
+  const { event_id: evento, account_id: conta } = sinal.detalhe;
+  const quem =
+    evento ?? (sinal.regra === REGRA_POR_ID["R-01"].regra ? conta : (sinal.chargeId ?? sinal.contactId ?? conta));
+  return `${sinal.regra}:${String(quem)}`;
+}
+
+/** Uma regra que conta numa conta: quantas vezes chegam, para contar outra vez o que veio depois de alguém ver. */
+export function rajadaDoSinal(sinal: Sinal): Rajada | null {
+  const id = REGRA_PELO_NOME.get(sinal.regra)?.id;
+  if (id !== "R-01" && id !== "R-02") return null;
+  return { conta: String(sinal.detalhe["account_id"]), limiar: LIMIARES_PROPOSTOS[id] };
+}
+
+/** Uma corrida de cada vez por loja, até ao fim da transacção. */
+export const SQL_UMA_DE_CADA_VEZ = "SELECT pg_advisory_xact_lock(hashtextextended('payment_anomalies:' || $1::text, 0))";
 
 /**
  * O motor trouxe um sinal de um tenant que não é o desta corrida.
  *
  * Não é defensividade solta: o `correrMotorDeAnomalias` corre **por tenant**, e
- * a fotografia dele filtra por tenant só onde o tenant é dado — as leituras de
- * eventos, cobranças, confirmações e recusas correm sob a RLS da ligação. Um
- * sinal de outro tenant aqui significa que a ligação não tinha o contexto que se
- * supôs, e nesse caso escrever era pior do que recusar.
+ * cada leitura da fotografia leva a loja, porque o `kamba_batch` as vê todas. Um
+ * sinal de outro tenant aqui significa que uma leitura deixou de a levar, e nesse
+ * caso escrever era pior do que recusar.
  */
 export class SinalDeOutroTenant extends Error {
   override readonly name = "SinalDeOutroTenant";
@@ -353,11 +369,7 @@ export class SinalDeOutroTenant extends Error {
  * Conta os sinais que ficaram em linha nova. Um `id` que já existia não conta:
  * ver o `persistidos` do `RelatorioDeAnomalias`.
  */
-export function escritaSobre(
-  bd: ClienteDeLeitura,
-  tenantId: string,
-  janelaHoras: number = JANELA_DA_ESCRITA_HORAS,
-): EscritaDeSinais {
+export function escritaSobre(bd: ClienteDeLeitura, tenantId: string): EscritaDeSinais {
   return {
     async persistir(sinais: readonly Sinal[]): Promise<number> {
       // **Sem sinais nao se fala com a base.** O `detectarAnomalias` chama esta
@@ -377,7 +389,9 @@ export function escritaSobre(
       // `true` no terceiro argumento é `SET LOCAL`: morre com a transacção, que
       // é a disciplina desta casa — um contexto que sobrevivesse ao `COMMIT`
       // deixava a ligação seguinte a escrever no tenant anterior.
-      await bd.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      await bd.query(SQL_CONTEXTO, [tenantId]);
+      // Uma volta à mão ao lado da do `CronJob`: a segunda espera, e encontra os sinais da primeira.
+      await bd.query(SQL_UMA_DE_CADA_VEZ, [tenantId]);
       const vistos = new Set<string>();
       for (const sinal of sinais) {
         // **Fail-closed antes da base.** A RLS recusaria igual, e com `42501`;
@@ -395,14 +409,83 @@ export function escritaSobre(
           sinal.contactId,
           sinal.chargeId,
           JSON.stringify(sinal.detalhe),
-          `${janelaHoras} hours`,
+          janelaDoSinal(sinal),
         ]);
         const id = rows[0]?.["id"];
         if (id !== undefined && id !== null) vistos.add(String(id));
+        await abrirAnomalia(bd, {
+          tenantId,
+          tipo: sinal.regra,
+          gravidade: sinal.severidade,
+          chave: chaveDoSinal(sinal),
+          chargeId: sinal.chargeId,
+          sinalId: _ouNulo(id),
+          janela: janelaDoSinal(sinal),
+          rajada: rajadaDoSinal(sinal),
+        });
       }
       return vistos.size;
     },
   };
+}
+
+// --------------------------------------------- o que fica à frente de uma pessoa
+
+export interface Rajada {
+  readonly conta: string;
+  readonly limiar: number;
+}
+
+/** Uma anomalia por ver. `janela` nula: depois de vista, a mesma só volta se entretanto tiver passado. */
+export interface AnomaliaAAbrir {
+  /** Nulo: é o da cobrança. */
+  readonly tenantId: string | null;
+  readonly tipo: string;
+  readonly gravidade: number;
+  readonly chave: string;
+  readonly chargeId: string | null;
+  readonly sinalId: string | null;
+  readonly janela: string | null;
+  readonly rajada?: Rajada | null;
+}
+
+/**
+ * Uma linha por anomalia enquanto ninguém a vir, e nenhuma se alguém já a viu dentro da janela.
+ *
+ * O índice único parcial resolve duas corridas ao mesmo tempo: a segunda só lhe acerta a hora.
+ *
+ * A R-01 e a R-02 olham para uma hora, e calá-las outra hora depois de vistas perdia uma segunda rajada. Voltam se o que
+ * veio depois de alguém ver chega, sozinho, ao limiar da regra.
+ */
+export const SQL_ABRIR_ANOMALIA = `
+  WITH loja AS (
+    SELECT coalesce($1::uuid, (SELECT c.tenant_id FROM platform.payment_charges c WHERE c.id = $5::uuid)) AS tenant_id
+  )
+  INSERT INTO platform.payment_anomalies AS a (tenant_id, tipo, gravidade, chave, charge_id, signal_id)
+  SELECT l.tenant_id, $2, $3::smallint, $4, $5::uuid, $6::bigint
+    FROM loja l
+   WHERE NOT EXISTS (
+     SELECT 1 FROM platform.payment_anomalies v
+      WHERE v.tenant_id = l.tenant_id AND v.chave = $4 AND v.vista_at IS NOT NULL
+        AND CASE WHEN $7::interval IS NULL THEN v.passou_at IS NULL ELSE v.ultima_at > now() - $7::interval END
+        AND ($8::uuid IS NULL OR $9::int > CASE $2
+              WHEN 'hmac_invalido_em_massa' THEN (
+                SELECT count(*) FROM platform.payment_callbacks_inbox i
+                 WHERE i.account_id = $8::uuid AND i.estado = 'hmac_invalido' AND i.recebido_at > v.vista_at)
+              ELSE (
+                SELECT count(*) FROM platform.payment_events e
+                 WHERE e.tenant_id = l.tenant_id AND e.account_id = $8::uuid AND e.tipo_evento = 'pagamento_divergente'
+                   AND coalesce(e.ocorrido_at, e.recebido_at) > v.vista_at) END))
+  ON CONFLICT (tenant_id, chave) WHERE vista_at IS NULL DO UPDATE SET ultima_at = now()
+  RETURNING (xmax = 0) AS nova
+`;
+
+/** `true` se é nova: nem estava à espera, nem foi vista há pouco. */
+export async function abrirAnomalia(bd: ClienteDeLeitura, a: AnomaliaAAbrir): Promise<boolean> {
+  const { rows } = await bd.query(SQL_ABRIR_ANOMALIA, [
+    a.tenantId, a.tipo, a.gravidade, a.chave, a.chargeId, a.sinalId, a.janela, a.rajada?.conta ?? null, a.rajada?.limiar ?? null,
+  ]);
+  return rows[0]?.["nova"] === true;
 }
 
 // --------------------------------------------- a reconciliação diária (R-08)
@@ -421,6 +504,9 @@ export type ResultadoDaReconciliacao = {
  * índice único de `provider_event_id` da revisão `0029` é **parcial** e só cobre
  * o `pagamento_recebido` — está medido no `AjusteProposto.providerEventId`, com
  * o credor do índice que o tornaria estrutural.
+ *
+ * **Nenhum processo a chama, de propósito** (KAM-533): quem lê o extracto do banco é o dono, no
+ * painel, com as entradas do KAM-404.
  *
  * **Não escreve nada.** Devolver o que há a escrever e escrevê-lo são dois actos
  * e este módulo só faz o primeiro: o `ajuste_reconciliacao` entra no *ledger*

@@ -13,7 +13,7 @@ noutro sitio, de proposito:
 | 5 replicas, `/healthz`, portas | aqui | forma do ficheiro |
 | 6 compatibilidade da fila | `docs/adr/ADR-L009-ensaio-da-valkey.md` | exige a fila a correr |
 | 7 SeaweedFS (D6) | `docs/evidencia/KAM-076.md` §6 | a D6 esta aberta |
-| 8 *flags* de licenca | aqui (Chatwoot, Langfuse) e `lint_arch medusa` (Medusa) | — |
+| 8 *flags* de licenca | aqui (Chatwoot, Langfuse) | a do Medusa saiu com ele (KAM-417) |
 
 ## O QUE ESTE MODULO **NAO** VERIFICA, E JA ESTA VERIFICADO
 
@@ -35,11 +35,11 @@ Duas coisas do criterio 4 nao tem regra aqui, e a ausencia e deliberada:
 
 `admin-sem-vpn` (criterio 5: «Medusa admin e Grafana so por VPN») **ve zero
 servicos**: nem o `medusa` nem o `grafana` estao no compose de producao — o
-primeiro nao tem imagem publicada (KAM-042), os dois ultimos sao AGPL-3.0, que
+primeiro saiu do Piloto (D3, KAM-417), os dois ultimos sao AGPL-3.0, que
 o `ci/licenses.yaml` nega (KAM-080). E uma **sentinela**: fica verde sobre nada
 e dispara no dia em que um deles nascer com `ports:`. Esta nomeada como tal na
 verificacao dos criterios, e nao dada por cumprida — a forma e a mesma do
-`_rotas_internas_do_com` em `tools/lint_arch/medusa.py`.
+`_rotas_internas_do_com` em `tools/lint_arch/api_interna.py`.
 """
 
 from __future__ import annotations
@@ -259,8 +259,8 @@ FRACCAO_MAXIMA_PCT = 80
 META_NO_CHATWOOT = ("WHATSAPP_APP_ID", "WHATSAPP_CONFIGURATION_ID", "WHATSAPP_APP_SECRET")
 
 #: Criterio 8: as *flags* de edicao paga que tem de estar inactivas, por
-#: servico, e o valor que as desliga. O Medusa nao esta aqui: as cinco *flags*
-#: dele ja sao verificadas por `tools/lint_arch/medusa.py`, com canario.
+#: servico, e o valor que as desliga. As do Medusa sairam com ele
+#: (D2 do KAM-417).
 FLAGS_DE_LICENCA = {
     "chatwoot": ("DISABLE_ENTERPRISE", "true"),
     "chatwoot-worker": ("DISABLE_ENTERPRISE", "true"),
@@ -630,7 +630,7 @@ def r_denylist(dados: Dados) -> list[Achado]:
     `image:`, num `volumes:`, num `command:` ou numa variavel de ambiente punha
     o servico em producao tal como um `services:` o faria.
 
-    Os comentarios **saltam-se**, e e a mesma razao do `tools/lint_arch/medusa.py`:
+    Os comentarios **saltam-se**, e e a mesma razao do `tools/lint_arch/api_interna.py`:
     este ficheiro explica por escrito porque e que o Langfuse nao entra, e um
     *lint* que falhasse por isso proibia documentar a propria regra.
 
@@ -1271,7 +1271,7 @@ def r_meta_so_no_gwy(dados: Dados) -> list[Achado]:
 
 
 def r_flags_de_licenca(dados: Dados) -> list[Achado]:
-    """Criterio 8: `enterprise/` do Chatwoot inactivo (o Medusa e no lint_arch)."""
+    """Criterio 8: `enterprise/` do Chatwoot inactivo (o Medusa saiu, KAM-417)."""
     achados: list[Achado] = []
     for nome, (variavel, esperado) in sorted(FLAGS_DE_LICENCA.items()):
         if nome not in dados.prod.servicos:

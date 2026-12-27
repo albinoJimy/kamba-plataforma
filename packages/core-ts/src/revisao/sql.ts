@@ -188,6 +188,9 @@ export const SQL_VISTA_SLA = `SELECT case_id, tipo, estado, fila_at, sla_due_at,
  * `amostra:<onboarding>` são um motivo por caso. A decisão é a **última** da
  * instância mais alta; `null` para o caso ainda sem decisão.
  */
+/** As limitações que ninguém decidiu, ou cuja decisão ninguém aplicou, a tempo (KAM-529). */
+export const SQL_LIMITACOES_PARADAS = `SELECT count(*)::int AS n FROM platform.v_limitacoes_por_decidir WHERE parado`;
+
 export const SQL_CONTADORES = `SELECT r.tipo, split_part(r.motivo_codigo, ':', 1) AS motivo, d.decisao, count(*)::int AS n
   FROM platform.review_case r
   LEFT JOIN LATERAL (

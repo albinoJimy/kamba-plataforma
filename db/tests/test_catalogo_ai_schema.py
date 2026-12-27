@@ -369,6 +369,14 @@ class TestPipelineNaBase(ComBase):
                 (tenant, f"auto:{passo}:{uuid.uuid4()}", passo, motivo),
             )
         admin.commit()
+        # A sancao emite o `tenant.limitation_changed` (KAM-529), e a descida da `0004` recusa eventos por publicar.
+        self.addCleanup(self._sem_eventos, tenant)
+
+    def _sem_eventos(self, tenant: str) -> None:
+        admin = self.ligar("admin")
+        for tabela in ("events_outbox", "evt_agregado_seq"):
+            admin.cursor().execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (tenant,))
+        admin.commit()
 
     def test_com_limitacao_de_ts_a_foto_nova_e_uma_recusa_de_dominio(self) -> None:
         """KAM-200: o `23514` do *trigger* chega como `LojaLimitada`, e nao fica linha."""

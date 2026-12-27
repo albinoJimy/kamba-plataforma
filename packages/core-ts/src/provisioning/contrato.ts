@@ -3,7 +3,7 @@
  *
  * A saga corre quando o `tenant.approved` chega (ADR-009, e o canon §3.5 fixa
  * **este** nome como «gatilho do provisioning», com o `tenant.activated` em
- * `nomes_nota`). São oito passos, pela ordem do `docs/tecnica/10` §5.2, e cada
+ * `nomes_nota`). São sete passos, pela ordem do `docs/tecnica/10` §5.2, e cada
  * um é um *ensure* idempotente com chave natural derivada do caso.
  *
  * ## Onde vive a idempotência, e porque isso decide o desenho todo
@@ -31,15 +31,10 @@
  *
  * ## O que este módulo **não** tem, e com que credor
  *
- * - **Medusa.** Não há serviço `medusa` em compose nenhum (nem no
- *   `docker-compose.dev.yml`, nem no de produção do KAM-076), não há imagem
- *   publicada e não há `services/medusa/Dockerfile` — o
- *   `infra/compose/conjunto-reduzido.yaml` di-lo por escrito. E o
- *   `CommerceRegistry` (`services/com/src/port/contrato.ts:410`) tem doze
- *   métodos, **nenhum** dos quais cria *sales channel* ou *merchant*. O
- *   `RegistoDeCanalDeComercio` abaixo é a **forma de que a saga precisa**, não
- *   um adaptador: não há implementação real, e o que os ensaios provam é a
- *   máquina de estados, nunca o Medusa. Credor: **D3 / KAM-042**.
+ * - **O canal de comércio.** Era o terceiro passo, `canal_comercio`, e criava o
+ *   canal de vendas num Medusa. Com o registo próprio (D3, opção C) a loja existe
+ *   no `platform` desde o primeiro passo e não há nada a criar: o passo, a porta
+ *   e a coluna saíram no KAM-417. O `CHECK` da `0034` ainda aceita o valor.
  * - **`onboarding_case`.** Não existe em revisão nenhuma (37 tabelas criadas em
  *   `db/migrations/versions/*.py`, e não é uma delas), mas **tem credor com DDL
  *   escrito**: o bloco do KAM-086 em `specs/EPIC-09_Onboarding_Governanca.md`
@@ -73,22 +68,19 @@ export interface ClienteSql {
 }
 
 /**
- * Os oito passos, **pela ordem**, do `docs/tecnica/10` §5.2.
+ * Os sete passos, **pela ordem**, do `docs/tecnica/10` §5.2.
  *
  * A ordem não é decorativa: é ela que a compensação inverte, e o critério 3
  * mede-a. O `PASSOS.indexOf` é a única fonte de precedência no módulo — não há
  * segunda lista com a ordem repetida, porque duas listas divergem.
  *
  * Os nomes são os do passo e não os do recurso: `conta_atendimento` e não
- * `chatwoot`, `canal_comercio` e não `medusa`. O fornecedor por trás de cada um
- * é uma decisão aberta (D3 para o comércio) e um passo cujo nome traz o
- * fornecedor obrigava a renomear a coluna de uma tabela quando a decisão
- * mudasse.
+ * `chatwoot`. Um passo cujo nome traz o fornecedor obrigava a renomear a coluna
+ * de uma tabela quando ele mudasse.
  */
 export const PASSOS = [
   "tenant_e_caso",
   "chave_llm",
-  "canal_comercio",
   "conta_atendimento",
   "entitlements",
   "espera_es",
@@ -145,7 +137,7 @@ export const PASSOS_DE_ESPERA = [
 export type PassoDeEspera = (typeof PASSOS_DE_ESPERA)[number];
 
 /**
- * Qual espera corresponde a cada passo de espera. Os outros cinco não têm.
+ * Qual espera corresponde a cada passo de espera. Os outros quatro não têm.
  *
  * O tipo é `Record<PassoDeEspera, Espera>` e **não** `Partial<Record<Passo, …>>`:
  * com o `Partial`, cada leitura devolvia `Espera | undefined` e os sítios que a
@@ -171,7 +163,6 @@ export const ESPERA_DO_PASSO: Readonly<Record<PassoDeEspera, Espera>> = {
 export const RECURSOS = [
   "tenant",
   "chave_llm",
-  "canal_comercio",
   "conta_atendimento",
   "entitlement",
   "waba",
@@ -200,7 +191,6 @@ export const RECURSOS_DO_CLIENTE: readonly Recurso[] = ["waba", "phone_number"];
 /** O que uma compensação pede para ser feito. Declarativo, para ser inspeccionável. */
 export const TIPOS_DE_ACCAO = [
   "apagar",
-  "arquivar",
   "revogar",
   "cancelar_subscricao",
   "remover_rota",
@@ -215,8 +205,7 @@ export type TipoDeAccao = (typeof TIPOS_DE_ACCAO)[number];
  * `revogar` está aqui e `cancelar_subscricao` não, e a distinção é a do
  * critério 7: revogar uma chave virtual do LiteLLM destrói a chave (é nossa, e
  * é o que se quer); cancelar a subscrição de webhooks de um WABA deixa o WABA
- * intacto. `arquivar` não destrói — é o que o passo 3 faz ao canal, que só se
- * apaga se estiver vazio.
+ * intacto.
  */
 export const TIPOS_DESTRUTIVOS: readonly TipoDeAccao[] = ["apagar", "revogar"];
 
@@ -238,7 +227,6 @@ export const TIPOS_DESTRUTIVOS: readonly TipoDeAccao[] = ["apagar", "revogar"];
 export const ACCOES_POR_RECURSO: Readonly<Record<Recurso, readonly TipoDeAccao[]>> = {
   tenant: ["marcar_cancelado"],
   chave_llm: ["revogar"],
-  canal_comercio: ["arquivar", "apagar"],
   conta_atendimento: ["apagar"],
   entitlement: ["desactivar"],
   // As duas únicas que o critério 7 permite sobre o que é do cliente. O
@@ -475,26 +463,6 @@ export interface ChaveDeLlm {
 export interface CofreDeChaves {
   ler(ref: string): Promise<string | null>;
   gravar(ref: string, valor: string): Promise<void>;
-}
-
-/**
- * O canal e o *merchant* de comércio.
- *
- * **Não há implementação disto.** Ver a nota do módulo: credor D3 / KAM-042. O
- * `arquivar` e não o `apagar` é o critério 7 («o canal Medusa é arquivado, e só
- * apagado se vazio»), e o `vazio` pergunta-se antes.
- */
-export interface RegistoDeCanalDeComercio
-  extends Inventario<{ tenantId: string }, RefExterna> {
-  arquivar(id: string): Promise<void>;
-  /**
-   * Apaga **só se vazio**, e devolve se apagou.
-   *
-   * A pergunta é feita por dentro e não há `vazio()` separado: duas portas para
-   * a mesma decisão deixavam quem chama escolher entre perguntar e agir, e a
-   * resposta pode mudar entre as duas chamadas.
-   */
-  apagarSeVazio(id: string): Promise<boolean>;
 }
 
 /** Os entitlements, por `(tenant_id, modulo)` (critério 2, passo 5). */

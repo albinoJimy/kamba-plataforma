@@ -1,0 +1,36 @@
+# Aprovacao do mapa de tratamentos (KAM-513)
+#
+# Diz que versao do `mapa_tratamentos.md`, aqui ao lado, cada papel aprovou, e quando.
+# Escreve-se **depois** de os quatro papeis terem assinado (KAM-105), e so entao. Enquanto a
+# lista estiver vazia, ou lhe faltar um papel, nenhuma loja se activa em producao: e o gate
+# de go-live a funcionar, e nao um defeito a contornar aqui.
+#
+# ## O que se assina
+#
+# O `mapa_tratamentos.md`, com a versao que ele traz no cabecalho escrita junto da assinatura.
+# A tabela do `Mapa_Tratamentos_v1.md` **nao chega**: e outro documento, com outros destinos, e
+# nao diz esta versao. Uma assinatura que nao nomeia a versao nao se regista aqui.
+#
+# ## Como se preenche
+#
+#   version: 1
+#   aprovacoes:
+#     - papel: responsavel_de_seguranca
+#       versao: "<a que esta escrita junto da assinatura>"
+#       data: "AAAA-MM-DD"
+#
+# e o mesmo para `arquitecto_de_plataforma`, `responsavel_de_produto` e `advogado_externo`. So
+# ha referencia quando os quatro aprovaram **a mesma versao**. Com uma versao nova, cada linha
+# so muda quando esse papel voltar a assinar. **Os nomes das pessoas nao entram**: ficam no
+# documento assinado. Depois corre-se `python -m subprocessadores --root .`, que leva a versao para o
+# codigo que activa as lojas.
+#
+# ## Que versao se aprova
+#
+# A do inventario (`gov/subprocessadores.yaml`), que e a que o documento mostra. Mudar uma
+# linha do inventario muda a versao, e a aprovacao antiga deixa de servir ate haver outra. Um
+# destino que uma loja registe em `platform.tenant_destinations` **nao** a muda: esse e
+# conferido loja a loja, pela primeira condicao do gate.
+
+version: 1
+aprovacoes: []

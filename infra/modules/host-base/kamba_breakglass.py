@@ -66,7 +66,9 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
                e quem decide nao pode partilhar com ninguem o que corre antes
                da decisao. A linha da chave traz tambem o codigo da pessoa
                (`pagamentos:<pessoa>`): e ele que a base recebe, e duas chaves
-               da mesma pessoa levam o mesmo. Decide tambem os nomes.
+               da mesma pessoa levam o mesmo. Decide tambem os nomes e se
+               uma loja fica limitada (KAM-529), e marca como vistas as anomalias
+               dos pagamentos (KAM-533).
     nomes      so aprovar ou recusar o nome de um produto que ficou por rever
                (KAM-503): a mesma consola, e basta uma pessoa. A linha da chave
                e `nomes:<pessoa>`. Em `staging` e em `prod`.
@@ -98,8 +100,8 @@ ficheiro so de root, pela porta `platform.breakglass_registar`. O papel so
 escreve as tres accoes de *break-glass* na cadeia de plataforma, e liga pelas
 ligacoes que a base reserva (`reserved_connections`, KAM-308): com as dos
 servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
-tambem as decisoes de pagamento, e desde a `0151` a dos nomes (KAM-503), e mais
-ninguem as executa. Continua sem ler nem
+tambem as decisoes de pagamento, desde a `0151` a dos nomes (KAM-503) e desde a
+`0163` a das limitacoes (KAM-529), desde a `0173` marca as anomalias vistas (KAM-533), e mais ninguem as executa. Continua sem ler nem
 escrever tabela nenhuma.
 
 ## Estado
@@ -173,6 +175,11 @@ ACCOES_DE_PAGAMENTOS = {
     "retomar": "retomar <id>                duas pessoas, e por onde cada uma provou o numero",
     "mortos": "mortos                      os payment.* na fila de mortos",
     "descartar": "descartar <id>              duas pessoas",
+    "limitacoes": "limitacoes                  as lojas que uma pessoa tem de ver: limitar, ou nao",
+    "nao-limitar": "nao-limitar <id>            uma pessoa; levanta a limitacao, ou nao a aplica",
+    "limitar": "limitar <id>                uma pessoa; limita a loja, ou mante-na limitada",
+    "anomalias": "anomalias                   o que a verificacao dos pagamentos encontrou e ninguem viu",
+    "anomalia-vista": "anomalia-vista <id>         uma pessoa; so diz que a viu, nao muda o pagamento",
     **ACCOES_DE_NOMES,
 }
 ACCOES_DE_DOCUMENTOS = {
@@ -1249,6 +1256,9 @@ SQL_DECIDIR = {
     "descartar": _NA_LOJA.format("platform.dlq_descartar_pagamento(:'alvo'::bigint, :'motivo', :'pessoa')"),
     "aprovar-nome": _NA_LOJA.format("platform.revisao_nome_decidir(:'alvo'::uuid, 'aprovar', :'motivo', :'pessoa')"),
     "recusar-nome": _NA_LOJA.format("platform.revisao_nome_decidir(:'alvo'::uuid, 'rejeitar', :'motivo', :'pessoa')"),
+    "nao-limitar": _NA_LOJA.format("platform.revisao_limitacao_decidir(:'alvo'::uuid, 'aprovar', :'motivo', :'pessoa')"),
+    "limitar": _NA_LOJA.format("platform.revisao_limitacao_decidir(:'alvo'::uuid, 'rejeitar', :'motivo', :'pessoa')"),
+    "anomalia-vista": _NA_LOJA.format("platform.anomalia_marcar_vista(:'alvo'::uuid, :'motivo', :'pessoa')"),
     "aprovar-caso": _NA_LOJA.format(_CASO.format("aprovar")),
     "recusar-caso": _NA_LOJA.format(_CASO.format("rejeitar")),
     "pedir-documento": _NA_LOJA.format(_CASO.format("pedir_info")),
@@ -1257,8 +1267,10 @@ SQL_DECIDIR = {
 }
 #: A lista onde se procura a loja do que se decide.
 ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", "descartar": "mortos",
-             "aprovar-nome": "nomes", "recusar-nome": "nomes", "abrir": "documentos", "aprovar-caso": "documentos",
-             "recusar-caso": "documentos", "pedir-documento": "documentos"}
+             "aprovar-nome": "nomes", "recusar-nome": "nomes",
+             "nao-limitar": "limitacoes", "limitar": "limitacoes", "anomalia-vista": "anomalias",
+             "abrir": "documentos", "aprovar-caso": "documentos", "recusar-caso": "documentos",
+             "pedir-documento": "documentos"}
 
 #: O que se diz de cada desfecho da base.
 DESFECHOS = {
@@ -1308,6 +1320,24 @@ DESFECHOS = {
     "nome_ja_decidido": "este nome ja foi decidido, e nada mudou.",
     "nome_mudou": "o dono mudou o nome ou o produto entretanto, e nada mudou. `nomes` mostra os que esperam.",
     "nome_desconhecido": "nao ha nenhum nome a espera com este id. `nomes` mostra os que esperam.",
+    # revisao_limitacao_decidir
+    "limitacao_levantada":
+        "levantada: dentro de minutos a loja deixa de estar limitada. O dono le-o no WhatsApp, se os avisos "
+        "estiverem ligados, e na pagina «Canal» do painel. Os sinais que ja tinha deixam de contar contra ela.",
+    "limitacao_mantida":
+        "mantida: a loja continua limitada, sem outro recurso desta. O dono le-o no WhatsApp, se os "
+        "avisos estiverem ligados, e na pagina «Canal» do painel.",
+    "limitacao_dispensada": "a loja fica como esta, sem limitacao. Estas vendas nao abrem outro caso.",
+    "limitacao_decidida":
+        "limitada: dentro de minutos a loja deixa de poder por produtos novos a venda. O dono le-o no WhatsApp, se "
+        "os avisos estiverem ligados, e na pagina «Canal» do painel.",
+    "limitacao_ja_decidida": "isto ja foi decidido, ou foi passado a outra pessoa, e nada mudou.",
+    "limitacao_da_mesma_pessoa": "foste tu que limitaste esta loja: o recurso decide-o outra pessoa.",
+    "limitacao_desconhecida": "nao ha nada a espera com este id. `limitacoes` mostra as que esperam.",
+    # anomalia_marcar_vista
+    "anomalia_vista": "vista: deixa de contar para o alerta. O pagamento e a loja ficam como estavam.",
+    "anomalia_ja_vista": "outra pessoa ja a marcou, e nada mudou.",
+    "anomalia_desconhecida": "nao ha nenhuma anomalia por ver com este id. `anomalias` mostra as que ha.",
     # revisao_documentos_abrir
     "documento_aberto":
         "ficou escrito que viu este documento. No endereco do registo da KAMBA, abra {endereco}\n"
@@ -1337,8 +1367,24 @@ DESFECHOS = {
 FEITOS = (
     "pago", "falta_a_segunda_pessoa", "recusado", "recusado_expirada", "loja_suspensa", "pessoa_suspensa",
     "ja_suspensa", "aprovacao_anulada", "levantada", "descartada", "nome_aprovado", "nome_recusado",
+    "limitacao_levantada", "limitacao_mantida", "limitacao_dispensada", "limitacao_decidida",
+    "anomalia_vista",
     "documento_aberto", "registo_aprovado", "registo_recusado", "registo_documento_pedido",
 )
+
+#: Cada anomalia, em palavras de quem a le. O que fazer com ela esta em `docs/runbooks/anomalia-de-pagamento.md`.
+O_QUE_E_A_ANOMALIA = {
+    "cadeia_partida": "o registo deste pagamento foi alterado",
+    "elo_desaparecido": "falta uma linha que ontem estava no registo deste pagamento",
+    "projeccao_divergente": "o estado da cobranca nao e o que o registo dela da",
+    "pagamento_divergente_repetido": "tres ou mais pagamentos com o valor errado, na mesma conta e numa hora",
+    "hmac_invalido_em_massa": "dez ou mais avisos de pagamento falsos na conta desta loja, numa hora",
+    "pagamento_orfao": "dinheiro recebido que nao fecha nenhuma cobranca",
+    "pagamento_duplicado": "segundo pagamento de uma cobranca ja paga",
+    "auto_compra": "quem comprou e quem confirma pagamentos nesta loja",
+    "desvio_de_confirmacoes_manuais": "uma pessoa confirmou muito mais pagamentos do que as outras, esta semana",
+    "cod_sem_pagamento_repetido": "o mesmo cliente deixou tres ou mais entregas por pagar, em 30 dias",
+}
 
 _NOVE_ALGARISMOS = re.compile(r"([0-9][ .-]*){9}")
 
@@ -1363,7 +1409,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     partes = resto.split()
     if accao_ not in ACCOES_DA_CONSOLA:
         raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
-    if accao_ in ("retidos", "paradas", "mortos", "nomes", "documentos"):
+    if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes", "anomalias", "documentos"):
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
@@ -1392,9 +1438,9 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
         if prova not in PROVAS:
             raise PedidoInvalido("a prova e uma das tres; o proprio WhatsApp nao serve")
     motivo = perguntar_a_pessoa("motivo: ").strip()
-    # O motivo de um nome fica na `regra` da decisao, que leva 120.
+    # O motivo de um nome ou de um recurso fica na `regra` da decisao, que leva 120.
     # O de um registo fica la com o documento que se pede.
-    maximo = 120 if accao_ in ACCOES_DE_NOMES else 100 if accao_ in ACCOES_DE_DOCUMENTOS else 300
+    maximo = 120 if ONDE_ESTA.get(accao_) in ("nomes", "limitacoes") else 100 if accao_ in ACCOES_DE_DOCUMENTOS else 300
     if not 5 <= len(motivo) <= maximo or _NOVE_ALGARISMOS.search(motivo):
         raise PedidoInvalido(f"o motivo leva 5 a {maximo} letras, e nem telefone nem IBAN")
     return PedidoDeAccao(accao_, dados=(loja, alvo, motivo, prova))
@@ -1430,6 +1476,7 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
         return [{"loja": "nenhuma loja com este id.", "lojas": "nenhuma loja com este nome.",
                  "retidos": "nao ha pagamentos retidos.", "paradas": "nada parado.",
                  "mortos": "nenhum payment.* na fila de mortos.", "nomes": "nenhum nome por rever.",
+                 "limitacoes": "nenhuma loja a espera.", "anomalias": "nenhuma anomalia por ver.",
                  "documentos": "nenhum registo a espera de uma pessoa."}[o_que]]
     if o_que == "lojas":
         return [f"{l['loja']}  {l['estado']}  {l['nome']}" for l in linhas]
@@ -1455,6 +1502,21 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
         return [f"{l['id']}  ha {_idade(l['segundos'])}  «{_limpo(l['produto'])}»\n"
                 f"    loja {l['loja']} ({_limpo(l['nome'])}), categoria {l['categoria'] or 'por declarar'}\n"
                 f"    duvida: {', '.join(l['regras'] or [])}" for l in linhas]
+    if o_que == "anomalias":
+        return [f"{l['id']}  ha {_idade(l['segundos'])}  gravidade {l['gravidade']}  "
+                f"{O_QUE_E_A_ANOMALIA.get(l['tipo'], l['tipo'])}\n"
+                f"    loja {l['loja']} ({_limpo(l['nome'])}), vista pela ultima vez ha {_idade(l['ultima'])}"
+                + (f"\n    cobranca {l['cobranca']}, pedido {l['numero']}, {l['metodo'] or 'ja nao existe'}"
+                   if l["cobranca"] else "")
+                + (f", {l['valor_minor'] // 100},{l['valor_minor'] % 100:02d} {l['moeda']}" if l["valor_minor"] is not None else "")
+                + (f"\n    pessoa {l['pessoa']}" if l["pessoa"] else "")
+                for l in sorted(linhas, key=lambda l: (-l["gravidade"], -l["segundos"]))]
+    if o_que == "limitacoes":
+        return [f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})\n    "
+                + (f"o dono recorreu. Limitada ha {_idade(l['limitada_ha'])}" if l["origem"] == "recurso"
+                   else "nao esta limitada: tem vendas pagas que nao deu por entregues")
+                + ". Sinais nos ultimos 180 dias: "
+                + (", ".join(f"{n} {t}" for t, n in sorted(l["sinais"].items())) or "nenhum") for l in linhas]
     return [f"{l['id']}  ha {_idade(l['segundos'])}  {l['tipo']}  {l['consumidor']}  {l['falha'] or '-'}\n"
             f"    loja {l['loja']} ({l['nome']}){aprovou(l)}" for l in linhas]
 
@@ -1489,6 +1551,8 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                 if not achadas:
                     dizer(DESFECHOS[{"retidos": "nao_retido", "paradas": "nao_suspensa",
                                      "mortos": "desconhecida", "nomes": "nome_desconhecido",
+                                     "limitacoes": "limitacao_desconhecida",
+                                     "anomalias": "anomalia_desconhecida",
                                      "documentos": "documento_desconhecido" if pedido.accao == "abrir"
                                      else "registo_desconhecido"}[ONDE_ESTA[pedido.accao]]])
                     return 1

@@ -85,10 +85,12 @@ class TestPayEmProd(unittest.TestCase):
         ficheiros = [*(RAIZ / "infra/egress").glob("*.yaml"), *(RAIZ / "services").glob("*/egress.yaml")]
         com = {f.relative_to(RAIZ).as_posix() for f in ficheiros if re.search(r"(?m)^\s+so_em:", f.read_text(encoding="utf-8"))}
         self.assertEqual(
-            com, {
-                "services/pay/egress.yaml", "services/onboarding-web/egress.yaml", "infra/egress/onboarding-lote.yaml",
-                "infra/egress/antivirus.yaml",  # KAM-531: o antivirus so corre em `staging`
-            }
+            com,
+            {"services/pay/egress.yaml", "services/onboarding-web/egress.yaml", "infra/egress/onboarding-lote.yaml",
+             # KAM-527: o mesmo fornecedor, para os alertas graves.
+             "infra/egress/alertas-sms.yaml",
+             # KAM-531: o antivirus so corre em `staging`.
+             "infra/egress/antivirus.yaml"},
         )
 
 

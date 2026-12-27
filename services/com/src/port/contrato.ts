@@ -314,7 +314,7 @@ export interface ProductDraft {
 /** A referência opaca de um produto no Registo activo. */
 export interface ProductRef {
   readonly sku: string;
-  /** O id no Registo. `null` enquanto o Registo não o tiver atribuído. */
+  /** O id num Registo externo. Sempre `null` com o registo próprio, onde a chave é o `sku`. */
   readonly registoId: string | null;
 }
 
@@ -455,6 +455,8 @@ export interface OrderView extends OrderRef {
   readonly clientePorAvisar?: true;
   /** A loja propôs uma versão nova, e espera pela resposta do cliente (KAM-411). */
   readonly correccaoProposta?: true;
+  /** A encomenda espera que a loja a aceite, até este instante em ISO UTC (KAM-432). Ausente no resto. */
+  readonly aprovacaoAte?: string;
   /** O pedido do cliente para cancelar uma paga, à espera da loja (KAM-399). Ausente no resto. */
   readonly cancelamentoPedido?: string;
   /** O que a loja já devolveu dos artigos que faltaram (KAM-406). Só no `getOrder`, e ausente a zero. */

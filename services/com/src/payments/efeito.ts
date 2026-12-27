@@ -91,7 +91,7 @@ import {
   releaseReservation,
 } from "../reservations/reserve.ts";
 import { comecar, SQL_ABRIR_PREPARACAO, SQL_DESFAZER_PREPARACAO, SQL_FECHAR_PREPARACAO } from "../preparacao/index.ts";
-import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
+import { exigirTenant, repoBase } from "../repo-base/index.ts";
 import {
   acompanharPagamento,
   SQL_ABRIR_ACOMPANHAMENTO,
@@ -349,8 +349,8 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
       throw new PagamentoNaoAutenticadoError(tipo, orderId);
     }
 
-    const ids = await idsDoRegisto(bd, envelope.tenant_id);
-    const repo = repoBase(bd, envelope.tenant_id, ids.merchantId);
+    await exigirTenant(bd, envelope.tenant_id);
+    const repo = repoBase(bd, envelope.tenant_id);
     const e: Encomendas = {
       ctx: {
         tenantId: envelope.tenant_id,
@@ -548,8 +548,8 @@ async function aplicarReferencia(
   if (orderId !== envelope.agregado.id) {
     throw new PagamentoIncoerenteError(envelope, orderId);
   }
-  const ids = await idsDoRegisto(bd, envelope.tenant_id);
-  const repo = repoBase(bd, envelope.tenant_id, ids.merchantId);
+  await exigirTenant(bd, envelope.tenant_id);
+  const repo = repoBase(bd, envelope.tenant_id);
   const e: Encomendas = {
     ctx: {
       tenantId: envelope.tenant_id,
@@ -579,10 +579,11 @@ async function aplicarReferencia(
   }
   if (String(antes["estado"]) !== "criada") return;
 
-  if (String(antes["confirmacao_dono"]) !== "nao_aplicavel") {
+  // Só se cobra a que não espera pela loja, ou a que ela já aceitou (KAM-432).
+  if (!["nao_aplicavel", "confirmada"].includes(String(antes["confirmacao_dono"]))) {
     throw new EfeitoRecusadoError(
       "referencia",
-      "encomenda com confirmacao do dono: fora da primeira onda (8A do KAM-277)",
+      "encomenda que a loja ainda nao aceitou, ou que recusou",
     );
   }
   const valor = BigInt(String(envelope.payload["valor_minor"]));
@@ -686,8 +687,8 @@ async function aplicarExpiracao(
   if (orderId !== envelope.agregado.id) {
     throw new PagamentoIncoerenteError(envelope, orderId);
   }
-  const ids = await idsDoRegisto(bd, envelope.tenant_id);
-  const repo = repoBase(bd, envelope.tenant_id, ids.merchantId);
+  await exigirTenant(bd, envelope.tenant_id);
+  const repo = repoBase(bd, envelope.tenant_id);
   const e: Encomendas = {
     ctx: {
       tenantId: envelope.tenant_id,

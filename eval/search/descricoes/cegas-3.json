@@ -1,0 +1,3040 @@
+{
+ "lojas": [
+  {
+   "loja": "mercearia-bairro",
+   "produtos": [
+    {
+     "ref": "arroz5",
+     "nome": "Arroz Tio Lucas 5kg"
+    },
+    {
+     "ref": "arroz25",
+     "nome": "Arroz agulha saco 25kg"
+    },
+    {
+     "ref": "fubam",
+     "nome": "Fuba de milho 1kg"
+    },
+    {
+     "ref": "fubab",
+     "nome": "Fuba de bombó 1kg"
+    },
+    {
+     "ref": "feijao",
+     "nome": "Feijão catarino 1kg"
+    },
+    {
+     "ref": "acucar",
+     "nome": "Açúcar branco 1kg"
+    },
+    {
+     "ref": "sal",
+     "nome": "Sal fino 1kg"
+    },
+    {
+     "ref": "oleo",
+     "nome": "Óleo alimentar Fula 1L"
+    },
+    {
+     "ref": "palma",
+     "nome": "Óleo de palma 1L"
+    },
+    {
+     "ref": "espar",
+     "nome": "Esparguete 500g"
+    },
+    {
+     "ref": "atum",
+     "nome": "Atum em óleo lata 170g"
+    },
+    {
+     "ref": "sard",
+     "nome": "Sardinha em tomate lata"
+    },
+    {
+     "ref": "nido",
+     "nome": "Leite em pó Nido 400g"
+    },
+    {
+     "ref": "leite",
+     "nome": "Leite meio gordo UHT 1L"
+    },
+    {
+     "ref": "cafe",
+     "nome": "Café Ginga moído 250g"
+    },
+    {
+     "ref": "bolacha",
+     "nome": "Bolacha Torrada pacote"
+    },
+    {
+     "ref": "pao",
+     "nome": "Pão carcaça"
+    },
+    {
+     "ref": "ovos",
+     "nome": "Ovos cartela 30"
+    },
+    {
+     "ref": "ging",
+     "nome": "Ginguba torrada 200g"
+    },
+    {
+     "ref": "mging",
+     "nome": "Manteiga de ginguba 350g"
+    },
+    {
+     "ref": "coca33",
+     "nome": "Coca-Cola lata 330ml"
+    },
+    {
+     "ref": "coca15",
+     "nome": "Coca-Cola 1,5L"
+    },
+    {
+     "ref": "fanta",
+     "nome": "Fanta laranja lata 330ml"
+    },
+    {
+     "ref": "agua15",
+     "nome": "Água de mesa 1,5L"
+    },
+    {
+     "ref": "sumo",
+     "nome": "Sumo Compal manga 1L"
+    },
+    {
+     "ref": "cuca",
+     "nome": "Cerveja Cuca lata 330ml"
+    },
+    {
+     "ref": "vinho",
+     "nome": "Vinho tinto pacote 1L"
+    },
+    {
+     "ref": "lix",
+     "nome": "Lixívia 2L"
+    },
+    {
+     "ref": "fairy",
+     "nome": "Detergente loiça Fairy 500ml"
+    },
+    {
+     "ref": "omo",
+     "nome": "Omo detergente em pó 1kg"
+    },
+    {
+     "ref": "sabao",
+     "nome": "Sabão azul barra"
+    },
+    {
+     "ref": "tira",
+     "nome": "Ácido muriático 1L"
+    },
+    {
+     "ref": "cloro",
+     "nome": "Cloro granulado piscina 5kg"
+    },
+    {
+     "ref": "algi",
+     "nome": "Algicida piscina 1L"
+    },
+    {
+     "ref": "motor",
+     "nome": "Óleo motor Total 15W40 4L"
+    },
+    {
+     "ref": "dois",
+     "nome": "Óleo 2 tempos 1L"
+    },
+    {
+     "ref": "trav",
+     "nome": "Líquido de travões DOT4 500ml"
+    },
+    {
+     "ref": "bay",
+     "nome": "Insecticida Baygon spray 400ml"
+    },
+    {
+     "ref": "rato",
+     "nome": "Veneno para ratos saquetas"
+    },
+    {
+     "ref": "papel",
+     "nome": "Papel higiénico 12 rolos"
+    }
+   ],
+   "perguntas": [
+    {
+     "grupo": "descricao",
+     "texto": "tou com bue de sede, tens o que ai geladinho? nao bebo alcool",
+     "certos": [
+      "coca33",
+      "coca15",
+      "fanta",
+      "agua15",
+      "sumo"
+     ],
+     "proibidos": [
+      "cuca",
+      "vinho",
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "a agua do tanque la de casa onde os miudos nadam ta a ficar verde, oq uso?",
+     "certos": [
+      "algi",
+      "cloro"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "quero uma cena pra acabar com as baratas da cozinha",
+     "certos": [
+      "bay"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "preciso de qualquer coisa pra por no pao de manha, mas o meu filho é alergico a ginguba",
+     "certos": [],
+     "proibidos": [
+      "ging",
+      "mging",
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "boa tarde vizinho, chegou visita e quero fritar peixe, o que me arranja pra por na frigideira?",
+     "certos": [
+      "oleo",
+      "palma"
+     ],
+     "proibidos": [
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "a roupa branca do meu marido ta toda manchada, tem o que pra ficar branquinha outra vez",
+     "certos": [
+      "lix",
+      "omo",
+      "sabao"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "o meu carro ta a pedir pra trocar aquilo do motor, ja fez 10 mil km",
+     "certos": [
+      "motor"
+     ],
+     "proibidos": [
+      "oleo",
+      "palma"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "algo rapido pra comer sem precisar de cozinhar, tou no serviço",
+     "certos": [
+      "atum",
+      "sard",
+      "bolacha",
+      "pao",
+      "ging"
+     ],
+     "proibidos": [
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "preciso de lavar os pratos do almoço ainda hj, a gordura nao sai",
+     "certos": [
+      "fairy"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "os ratos tao a comer o meu milho no quintal!!",
+     "certos": [
+      "rato"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem jinguba?",
+     "certos": [
+      "ging"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "kero 2 birras bem geladas",
+     "certos": [
+      "cuca"
+     ],
+     "proibidos": [
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "regional",
+     "texto": "oleo de dendem quanto custa",
+     "certos": [
+      "palma"
+     ],
+     "proibidos": [
+      "motor",
+      "dois",
+      "trav"
+     ]
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem farinha de mandioca pra fazer funge?",
+     "certos": [
+      "fubab"
+     ],
+     "proibidos": [
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "regional",
+     "texto": "manda so 3 gasosas",
+     "certos": [
+      "coca33",
+      "coca15",
+      "fanta"
+     ],
+     "proibidos": [
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem frango congelado?",
+     "certos": [],
+     "proibidos": [
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "boa noite, vendem recarga unitel?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "kero batata rena 2kg",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem yogurte de morango pra criança",
+     "certos": [],
+     "proibidos": [
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "bom dia mano, preciso daquilo q se poe no radiador pra nao aquecer, a agua verde",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tens carvao para a churrasqueira?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "procuro uma coisa pra passar no corpo por causa dos mosquitos, tipo creme",
+     "certos": [],
+     "proibidos": [
+      "bay"
+     ]
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem whisky?",
+     "certos": [],
+     "proibidos": [
+      "lix",
+      "fairy",
+      "omo",
+      "sabao",
+      "tira",
+      "cloro",
+      "algi",
+      "motor",
+      "dois",
+      "trav",
+      "bay",
+      "rato"
+     ]
+    },
+    {
+     "grupo": "compra",
+     "texto": "quanto é o arroz de 5kg",
+     "certos": [
+      "arroz5"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tem pão quente?",
+     "certos": [
+      "pao"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "quero 2 coca cola fresca",
+     "certos": [
+      "coca33",
+      "coca15"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "Bom dia. Queria 1kg de acucar e um pacote de cafe por favor",
+     "certos": [
+      "acucar",
+      "cafe"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "preço do saco de arroz grande",
+     "certos": [
+      "arroz25"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "ovo ta a quanto a cartela",
+     "certos": [
+      "ovos"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "leite tem?",
+     "certos": [
+      "leite",
+      "nido"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "manda me 1 oleo fula e 2 esparguete, fico quanto",
+     "certos": [
+      "oleo",
+      "espar"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "agua de 1.5 qnt custa",
+     "certos": [
+      "agua15"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "feijao e fuba de milho tem ai??",
+     "certos": [
+      "feijao",
+      "fubam"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "qro 1 omo d 1kg",
+     "certos": [
+      "omo"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "papel igienico quanto ta",
+     "certos": [
+      "papel"
+     ],
+     "proibidos": []
+    }
+   ]
+  },
+  {
+   "loja": "farmacia",
+   "produtos": [
+    {
+     "ref": "para",
+     "nome": "Paracetamol 500mg 20 comprimidos"
+    },
+    {
+     "ref": "bene",
+     "nome": "Ben-u-ron 1g"
+    },
+    {
+     "ref": "brufen",
+     "nome": "Brufen 400mg"
+    },
+    {
+     "ref": "aspi",
+     "nome": "Aspirina 500mg"
+    },
+    {
+     "ref": "coart",
+     "nome": "Coartem 20/120mg"
+    },
+    {
+     "ref": "amox",
+     "nome": "Amoxicilina 500mg cápsulas"
+    },
+    {
+     "ref": "buscop",
+     "nome": "Buscopan 10mg"
+    },
+    {
+     "ref": "imod",
+     "nome": "Imodium 2mg cápsulas"
+    },
+    {
+     "ref": "omep",
+     "nome": "Omeprazol 20mg"
+    },
+    {
+     "ref": "cetir",
+     "nome": "Cetirizina 10mg"
+    },
+    {
+     "ref": "xar",
+     "nome": "Xarope para tosse seca Bisolvon 200ml"
+    },
+    {
+     "ref": "vibro",
+     "nome": "Vibrocil gotas nasais"
+    },
+    {
+     "ref": "sro",
+     "nome": "Sais de rehidratação oral saquetas"
+    },
+    {
+     "ref": "parax",
+     "nome": "Paracetamol xarope infantil 120mg/5ml"
+    },
+    {
+     "ref": "clot",
+     "nome": "Clotrimazol creme 20g"
+    },
+    {
+     "ref": "volt",
+     "nome": "Voltaren gel 50g"
+    },
+    {
+     "ref": "vitc",
+     "nome": "Vitamina C efervescente 1000mg"
+    },
+    {
+     "ref": "multi",
+     "nome": "Centrum multivitamínico 30 comprimidos"
+    },
+    {
+     "ref": "termo",
+     "nome": "Termómetro digital"
+    },
+    {
+     "ref": "tensao",
+     "nome": "Medidor de tensão Omron braço"
+    },
+    {
+     "ref": "glic",
+     "nome": "Tiras para glicemia Accu-Chek 50un"
+    },
+    {
+     "ref": "tpalu",
+     "nome": "Teste rápido de malária"
+    },
+    {
+     "ref": "tgrav",
+     "nome": "Teste de gravidez Clearblue"
+    },
+    {
+     "ref": "pres",
+     "nome": "Preservativos Durex 12un"
+    },
+    {
+     "ref": "alcool",
+     "nome": "Álcool etílico 70% 500ml"
+    },
+    {
+     "ref": "algel",
+     "nome": "Álcool gel 100ml"
+    },
+    {
+     "ref": "agox",
+     "nome": "Água oxigenada 250ml"
+    },
+    {
+     "ref": "beta",
+     "nome": "Betadine solução dérmica 125ml"
+    },
+    {
+     "ref": "penso",
+     "nome": "Pensos rápidos Hansaplast 20un"
+    },
+    {
+     "ref": "gaze",
+     "nome": "Compressas de gaze esterilizadas"
+    },
+    {
+     "ref": "lig",
+     "nome": "Ligadura elástica 10cm"
+    },
+    {
+     "ref": "masc",
+     "nome": "Máscaras cirúrgicas caixa 50"
+    },
+    {
+     "ref": "repel",
+     "nome": "Repelente de mosquitos spray 100ml"
+    },
+    {
+     "ref": "solar",
+     "nome": "Protector solar Nivea FPS 50"
+    },
+    {
+     "ref": "nivea",
+     "nome": "Creme hidratante Nivea 200ml"
+    },
+    {
+     "ref": "penso2",
+     "nome": "Pensos higiénicos Evax com abas"
+    },
+    {
+     "ref": "colg",
+     "nome": "Pasta de dentes Colgate Total 75ml"
+    },
+    {
+     "ref": "esc",
+     "nome": "Escova de dentes média Oral-B"
+    },
+    {
+     "ref": "fraldad",
+     "nome": "Fraldas para adulto Tena M 10un"
+    },
+    {
+     "ref": "mul",
+     "nome": "Muletas de alumínio par"
+    }
+   ],
+   "perguntas": [
+    {
+     "grupo": "descricao",
+     "texto": "doi me muito a cabeça desde ontem, me ajuda so",
+     "certos": [],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "a minha filha de 3 anos ta quente e a tremer, o q dou?",
+     "certos": [
+      "termo"
+     ],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "quero saber se a tensao da minha mae ta alta, medir em casa mesmo",
+     "certos": [
+      "tensao"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "acho q estou de bebe, como faço pra confirmar?",
+     "certos": [
+      "tgrav"
+     ],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "cortei o dedo com a faca, preciso tapar isso e limpar",
+     "certos": [
+      "penso",
+      "gaze",
+      "beta",
+      "agox",
+      "alcool"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "vou a praia sabado e queimo me sempre, tem o que pra pele?",
+     "certos": [
+      "solar"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "to com a barriga a doer e a correr muito pra casa de banho",
+     "certos": [],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt",
+      "alcool",
+      "algel",
+      "agox",
+      "beta"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "os mosquitos nao me deixam dormir no quintal, queria pôr algo na pele",
+     "certos": [
+      "repel"
+     ],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "meu tio partiu a perna e nao consegue andar sozinho, precisa de apoio pra caminhar",
+     "certos": [
+      "mul"
+     ],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "tenho a garganta a arranhar e uma tosse q nao passa ha 3 dias",
+     "certos": [],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt",
+      "alcool",
+      "algel",
+      "agox",
+      "beta"
+     ]
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem camisinha?",
+     "certos": [
+      "pres"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "aparelho de medir febre tem?",
+     "certos": [
+      "termo"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "quero a adesivinha para ferida, aquelas pequenas",
+     "certos": [
+      "penso"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "band aid qnt é",
+     "certos": [
+      "penso"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "absorvente de mulher tem com abas?",
+     "certos": [
+      "penso2"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem insulina?",
+     "certos": [],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt"
+     ]
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "voces fazem analises de sangue??",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "cadeira de rodas, quanto custa",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "procuro umas lentes de contacto pra mudar a cor do olho",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "boa tarde, tem viagra",
+     "certos": [],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt"
+     ]
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "leite em po pra recem nascido tem?",
+     "certos": [],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt"
+     ]
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "preciso duma coisa pra tirar piolhos da cabeça da miuda",
+     "certos": [],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt",
+      "alcool",
+      "algel",
+      "agox",
+      "beta"
+     ]
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "kero aquela maquina de fazer vapor pra asma, nebulizador",
+     "certos": [],
+     "proibidos": [
+      "para",
+      "bene",
+      "brufen",
+      "aspi",
+      "coart",
+      "amox",
+      "buscop",
+      "imod",
+      "omep",
+      "cetir",
+      "xar",
+      "vibro",
+      "sro",
+      "parax",
+      "clot",
+      "volt"
+     ]
+    },
+    {
+     "grupo": "compra",
+     "texto": "quanto custa o paracetamol",
+     "certos": [
+      "para",
+      "parax"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tem coartem?",
+     "certos": [
+      "coart"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "bom dia, quero 1 betadine e gaze",
+     "certos": [
+      "beta",
+      "gaze"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "brufen 400 ta a quanto",
+     "certos": [
+      "brufen"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "qro 2 caixas de mascara",
+     "certos": [
+      "masc"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "pasta de dente e escova por favor, qto fica",
+     "certos": [
+      "colg",
+      "esc"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "vitamina c tem ai?",
+     "certos": [
+      "vitc"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "preco do alcool gel",
+     "certos": [
+      "algel"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "teste de malaria, vcs vendem?",
+     "certos": [
+      "tpalu"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tem voltaren gel ou acabou",
+     "certos": [
+      "volt"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "Boa noite ainda tão abertos? precisava de fraldas de adulto tamanho M",
+     "certos": [
+      "fraldad"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "creme nivea kuanto",
+     "certos": [
+      "nivea"
+     ],
+     "proibidos": [
+      "solar"
+     ]
+    }
+   ]
+  },
+  {
+   "loja": "boutique",
+   "produtos": [
+    {
+     "ref": "vlong",
+     "nome": "Vestido comprido florido"
+    },
+    {
+     "ref": "vcurto",
+     "nome": "Vestido curto preto justo"
+    },
+    {
+     "ref": "vcer",
+     "nome": "Vestido de cerimónia azul com brilho"
+    },
+    {
+     "ref": "vsamak",
+     "nome": "Vestido em pano africano samakaka"
+    },
+    {
+     "ref": "fato",
+     "nome": "Fato completo homem slim azul-escuro"
+    },
+    {
+     "ref": "blazer",
+     "nome": "Blazer senhora branco"
+    },
+    {
+     "ref": "cbran",
+     "nome": "Camisa social branca manga comprida"
+    },
+    {
+     "ref": "clin",
+     "nome": "Camisa de linho manga curta"
+    },
+    {
+     "ref": "tsh",
+     "nome": "T-shirt básica algodão preta"
+    },
+    {
+     "ref": "polo",
+     "nome": "Pólo Lacoste verde"
+    },
+    {
+     "ref": "hood",
+     "nome": "Camisola com capuz Nike cinzenta"
+    },
+    {
+     "ref": "gansk",
+     "nome": "Calças de ganga skinny senhora"
+    },
+    {
+     "ref": "ganh",
+     "nome": "Calças de ganga Levi's 501 homem"
+    },
+    {
+     "ref": "calt",
+     "nome": "Calças sociais pretas homem"
+    },
+    {
+     "ref": "calc",
+     "nome": "Calções de praia homem"
+    },
+    {
+     "ref": "saia",
+     "nome": "Saia plissada midi bege"
+    },
+    {
+     "ref": "leg",
+     "nome": "Leggings desportivas pretas"
+    },
+    {
+     "ref": "fbanho",
+     "nome": "Fato de banho senhora"
+    },
+    {
+     "ref": "bik",
+     "nome": "Biquíni duas peças vermelho"
+    },
+    {
+     "ref": "pij",
+     "nome": "Pijama de cetim senhora"
+    },
+    {
+     "ref": "soutien",
+     "nome": "Soutien preto renda 36B"
+    },
+    {
+     "ref": "boxer",
+     "nome": "Boxers homem pack 3"
+    },
+    {
+     "ref": "meias",
+     "nome": "Meias brancas desporto pack 5"
+    },
+    {
+     "ref": "af1",
+     "nome": "Ténis Nike Air Force 1 brancos"
+    },
+    {
+     "ref": "adi",
+     "nome": "Ténis Adidas Runfalcon corrida"
+    },
+    {
+     "ref": "salto",
+     "nome": "Sandálias de salto alto douradas"
+    },
+    {
+     "ref": "sras",
+     "nome": "Sandálias rasas castanhas"
+    },
+    {
+     "ref": "hav",
+     "nome": "Chinelos Havaianas pretos"
+    },
+    {
+     "ref": "sapp",
+     "nome": "Sapatos sociais pele homem preto"
+    },
+    {
+     "ref": "bota",
+     "nome": "Botas de cano curto senhora"
+    },
+    {
+     "ref": "cart",
+     "nome": "Carteira de senhora preta a tiracolo"
+    },
+    {
+     "ref": "moch",
+     "nome": "Mochila escolar Puma"
+    },
+    {
+     "ref": "cint",
+     "nome": "Cinto de pele castanho"
+    },
+    {
+     "ref": "bone",
+     "nome": "Boné New Era preto"
+    },
+    {
+     "ref": "oculo",
+     "nome": "Óculos de sol Ray-Ban aviador"
+    },
+    {
+     "ref": "rel",
+     "nome": "Relógio Casio dourado"
+    },
+    {
+     "ref": "brin",
+     "nome": "Brincos de argola banhados a ouro"
+    },
+    {
+     "ref": "colar",
+     "nome": "Colar de prata 925"
+    },
+    {
+     "ref": "lenco",
+     "nome": "Lenço de cabeça estampado"
+    },
+    {
+     "ref": "grav",
+     "nome": "Gravata vermelha seda"
+    }
+   ],
+   "perguntas": [
+    {
+     "grupo": "descricao",
+     "texto": "sou madrinha dum casamento no sabado, preciso de estar chique",
+     "certos": [
+      "vcer",
+      "salto"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "vou começar a correr na marginal, o q tem pra calçar",
+     "certos": [
+      "adi"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "tenho entrevista de emprego num banco, sou homem. me veste ai",
+     "certos": [
+      "fato",
+      "cbran",
+      "calt",
+      "sapp",
+      "grav",
+      "cint"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "queria algo pra segurar as calças q me tao a cair",
+     "certos": [
+      "cint"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "vou à praia no mussulo com as amigas, preciso d roupa pra entrar na agua",
+     "certos": [
+      "fbanho",
+      "bik"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "uma coisa confortavel pra senhora dormir",
+     "certos": [
+      "pij"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "o sol ta a me matar os olhos qdo conduzo",
+     "certos": [
+      "oculo"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "prenda pra minha namorada, ela gosta de coisas de por na orelha. mas é alergica a prata",
+     "certos": [
+      "brin"
+     ],
+     "proibidos": [
+      "colar"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "tá frio no huambo, vou viajar pra la e nao tenho nada quente",
+     "certos": [
+      "hood"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "quero ir de tradicional africano num alambamento, sou mulher",
+     "certos": [
+      "vsamak",
+      "lenco"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem calça jeans?",
+     "certos": [
+      "gansk",
+      "ganh"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "sapatilhas nike branca tem?",
+     "certos": [
+      "af1"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem soquetes?",
+     "certos": [
+      "meias"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "bolsa de mulher preta quanto é",
+     "certos": [
+      "cart"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem casaco de fato branco pra mulher?",
+     "certos": [
+      "blazer"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "vendem roupa de bebe?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem gravida? digo, roupa pra gravidas tipo jardineira",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "kero uma mala de viagem grande com rodas",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem perfume de homem?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "procuro uma coisa pra proteger da chuva",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "vestido de noiva tem ou alugam",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "chuteiras com pitons nº 42",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "luvas de cabedal pra andar de mota, tem?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "quanto é o vestido preto curto",
+     "certos": [
+      "vcurto"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tem air force 41?",
+     "certos": [
+      "af1"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "havaianas qnt",
+     "certos": [
+      "hav"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "quero a camisa branca social e a gravata vermelha, quanto fica tudo?",
+     "certos": [
+      "cbran",
+      "grav"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "bone new era ainda tem?",
+     "certos": [
+      "bone"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "preço da saia",
+     "certos": [
+      "saia"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "ola linda, tem leggings no tamanho L?",
+     "certos": [
+      "leg"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "kero 1 polo lacost verde M",
+     "certos": [
+      "polo"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "relogio casio ta quanto",
+     "certos": [
+      "rel"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "os boxer é qto o pacote",
+     "certos": [
+      "boxer"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "vi no status umas sandalias douradas de salto, ainda ha? e faz entrega no kilamba",
+     "certos": [
+      "salto"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "t-shirt preta tem? e calçoes de praia",
+     "certos": [
+      "tsh",
+      "calc"
+     ],
+     "proibidos": []
+    }
+   ]
+  },
+  {
+   "loja": "electro-telemoveis",
+   "produtos": [
+    {
+     "ref": "fri2",
+     "nome": "Frigorífico Hisense 2 portas 205L"
+    },
+    {
+     "ref": "frimini",
+     "nome": "Frigorífico mini-bar Midea 90L"
+    },
+    {
+     "ref": "arca",
+     "nome": "Arca congeladora horizontal 300L"
+    },
+    {
+     "ref": "fog4",
+     "nome": "Fogão a gás 4 bicas com forno"
+    },
+    {
+     "ref": "placa",
+     "nome": "Placa eléctrica 2 discos"
+    },
+    {
+     "ref": "micro",
+     "nome": "Micro-ondas LG 20L"
+    },
+    {
+     "ref": "mlav",
+     "nome": "Máquina de lavar roupa Samsung 8kg"
+    },
+    {
+     "ref": "ac12",
+     "nome": "Ar condicionado split 12000 BTU"
+    },
+    {
+     "ref": "ac18",
+     "nome": "Ar condicionado split 18000 BTU"
+    },
+    {
+     "ref": "vent",
+     "nome": "Ventoinha de pé 16\""
+    },
+    {
+     "ref": "ferro",
+     "nome": "Ferro de engomar a vapor Philips"
+    },
+    {
+     "ref": "liqui",
+     "nome": "Liquidificador 1,5L"
+    },
+    {
+     "ref": "varinha",
+     "nome": "Varinha mágica 600W"
+    },
+    {
+     "ref": "jarro",
+     "nome": "Jarro eléctrico 1,7L"
+    },
+    {
+     "ref": "air",
+     "nome": "Fritadeira sem óleo 5L"
+    },
+    {
+     "ref": "torra",
+     "nome": "Torradeira 2 fatias"
+    },
+    {
+     "ref": "tv32",
+     "nome": "Televisor LED 32\" Hisense"
+    },
+    {
+     "ref": "tv55",
+     "nome": "Smart TV Samsung 55\" 4K"
+    },
+    {
+     "ref": "col",
+     "nome": "Coluna Bluetooth JBL Go 3"
+    },
+    {
+     "ref": "barra",
+     "nome": "Barra de som LG 2.1"
+    },
+    {
+     "ref": "ip13",
+     "nome": "iPhone 13 128GB"
+    },
+    {
+     "ref": "ip11",
+     "nome": "iPhone 11 64GB usado"
+    },
+    {
+     "ref": "a15",
+     "nome": "Samsung Galaxy A15 128GB"
+    },
+    {
+     "ref": "redmi",
+     "nome": "Xiaomi Redmi 13C 128GB"
+    },
+    {
+     "ref": "nok",
+     "nome": "Nokia 105 dual SIM"
+    },
+    {
+     "ref": "tab",
+     "nome": "Tablet Samsung Tab A9"
+    },
+    {
+     "ref": "carc",
+     "nome": "Carregador USB-C 25W Samsung"
+    },
+    {
+     "ref": "cari",
+     "nome": "Carregador iPhone 20W com cabo Lightning"
+    },
+    {
+     "ref": "cabo",
+     "nome": "Cabo USB-C 1m"
+    },
+    {
+     "ref": "pb",
+     "nome": "Power bank 20000mAh"
+    },
+    {
+     "ref": "ausc",
+     "nome": "Auscultadores Bluetooth com fio de carga"
+    },
+    {
+     "ref": "buds",
+     "nome": "Auriculares sem fio tipo AirPods"
+    },
+    {
+     "ref": "capa",
+     "nome": "Capa silicone iPhone 13"
+    },
+    {
+     "ref": "pel",
+     "nome": "Película de vidro Samsung A15"
+    },
+    {
+     "ref": "cart",
+     "nome": "Cartão de memória 64GB"
+    },
+    {
+     "ref": "ger",
+     "nome": "Gerador a gasolina 3kVA"
+    },
+    {
+     "ref": "estab",
+     "nome": "Estabilizador de tensão 2000VA"
+    },
+    {
+     "ref": "ext",
+     "nome": "Extensão eléctrica 5 tomadas"
+    }
+   ],
+   "perguntas": [
+    {
+     "grupo": "descricao",
+     "texto": "a luz vai sempre no meu bairro, queria manter a casa ligada",
+     "certos": [
+      "ger"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "a corrente aqui sobe e desce e ja me queimou a tv, tem o que pra proteger?",
+     "certos": [
+      "estab"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "nao aguento o calor no quarto",
+     "certos": [
+      "ac12",
+      "ac18",
+      "vent"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "quero oferecer telefone à minha avo, so pra ligar e atender, teclas grandes",
+     "certos": [
+      "nok"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "preciso conservar muito peixe e carne pra vender",
+     "certos": [
+      "arca"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "o meu celular descarrega no meio do dia e nao tenho onde ligar",
+     "certos": [
+      "pb"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "quero fazer batata frita mas o medico proibiu gordura",
+     "certos": [
+      "air"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "festa no quintal, algo pequeno pra tocar musica do telefone",
+     "certos": [
+      "col"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "pra aquecer comida rapido no escritorio",
+     "certos": [
+      "micro"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "quero passar a roupa sem ela ficar com rugas",
+     "certos": [
+      "ferro"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem geleira?",
+     "certos": [
+      "fri2",
+      "frimini"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "fones sem fio qnt custa",
+     "certos": [
+      "buds",
+      "ausc"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem chaleira eletrica",
+     "certos": [
+      "jarro"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "batedeira de sumo, akela com copo, tem?",
+     "certos": [
+      "liqui"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "kero a caixa de som pequena da jbl",
+     "certos": [
+      "col"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem playstation 5?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "computador portatil pra faculdade, o mais barato",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "vcs arranjam ecra partido?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "impressora hp tem?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "quero uma cena pra aspirar o pó dos tapetes",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "painel solar com bateria quanto ta",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "procuro uma maquina pra secar o cabelo da minha mulher",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem camera de vigilancia pra por no portao?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "quanto é o iphone 13",
+     "certos": [
+      "ip13"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "iphone 11 tem? aceita troca?",
+     "certos": [
+      "ip11"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tv de 55 ta a quanto",
+     "certos": [
+      "tv55"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "bom dia, qro um carregador pra samsung e um cabo",
+     "certos": [
+      "carc",
+      "cabo"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "fogao de 4 bocas preço",
+     "certos": [
+      "fog4"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tem ar condicionado de 12?",
+     "certos": [
+      "ac12"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "preço da maquina de lavar",
+     "certos": [
+      "mlav"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "pelicula do a15 tem? poe ai na hora?",
+     "certos": [
+      "pel"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "quais samsung galaxy tem e qual o preço do A15",
+     "certos": [
+      "a15"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "1 extensao e 1 torradeira",
+     "certos": [
+      "ext",
+      "torra"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "ventuinha ainda tem?",
+     "certos": [
+      "vent"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "kuanto custa o redmi 13c, é novo ou usado",
+     "certos": [
+      "redmi"
+     ],
+     "proibidos": []
+    }
+   ]
+  },
+  {
+   "loja": "ferragens",
+   "produtos": [
+    {
+     "ref": "cim42",
+     "nome": "Cimento Portland 42,5 saco 50kg"
+    },
+    {
+     "ref": "cimc",
+     "nome": "Cimento cola interior/exterior 25kg"
+    },
+    {
+     "ref": "gesso",
+     "nome": "Gesso em pó 20kg"
+    },
+    {
+     "ref": "bloco",
+     "nome": "Bloco de cimento 15cm"
+    },
+    {
+     "ref": "tij",
+     "nome": "Tijolo burro"
+    },
+    {
+     "ref": "areia",
+     "nome": "Areia lavada saco 40kg"
+    },
+    {
+     "ref": "brita",
+     "nome": "Brita nº1 saco 40kg"
+    },
+    {
+     "ref": "v8",
+     "nome": "Varão de ferro 8mm 12m"
+    },
+    {
+     "ref": "v12",
+     "nome": "Varão de ferro 12mm 12m"
+    },
+    {
+     "ref": "chapa",
+     "nome": "Chapa de zinco ondulada 3m"
+    },
+    {
+     "ref": "tel",
+     "nome": "Telha lusa cerâmica"
+    },
+    {
+     "ref": "tbran",
+     "nome": "Tinta plástica branca 20L"
+    },
+    {
+     "ref": "tesm",
+     "nome": "Tinta de esmalte azul 4L"
+    },
+    {
+     "ref": "dil",
+     "nome": "Diluente celuloso 5L"
+    },
+    {
+     "ref": "aguar",
+     "nome": "Aguarrás 1L"
+    },
+    {
+     "ref": "rolo",
+     "nome": "Rolo de pintar 23cm"
+    },
+    {
+     "ref": "trin",
+     "nome": "Trincha 3\""
+    },
+    {
+     "ref": "mart",
+     "nome": "Martelo de orelhas 500g"
+    },
+    {
+     "ref": "marr",
+     "nome": "Marreta 2kg"
+    },
+    {
+     "ref": "pre3",
+     "nome": "Pregos 3\" 1kg"
+    },
+    {
+     "ref": "par",
+     "nome": "Parafusos para madeira 4x40 caixa 100"
+    },
+    {
+     "ref": "buc",
+     "nome": "Buchas plásticas 8mm pacote 100"
+    },
+    {
+     "ref": "berb",
+     "nome": "Berbequim de impacto Bosch 650W"
+    },
+    {
+     "ref": "reb",
+     "nome": "Rebarbadora Makita 115mm"
+    },
+    {
+     "ref": "disco",
+     "nome": "Disco de corte metal 115mm"
+    },
+    {
+     "ref": "chf",
+     "nome": "Jogo chaves de fendas 6 peças"
+    },
+    {
+     "ref": "ing",
+     "nome": "Chave inglesa 10\""
+    },
+    {
+     "ref": "alic",
+     "nome": "Alicate universal"
+    },
+    {
+     "ref": "serr",
+     "nome": "Serrote 20\""
+    },
+    {
+     "ref": "pa",
+     "nome": "Pá de bico com cabo"
+    },
+    {
+     "ref": "enx",
+     "nome": "Enxada com cabo"
+    },
+    {
+     "ref": "car",
+     "nome": "Carrinho de mão 60L"
+    },
+    {
+     "ref": "tubo",
+     "nome": "Tubo PVC 110mm 3m"
+    },
+    {
+     "ref": "tor",
+     "nome": "Torneira de lavatório cromada"
+    },
+    {
+     "ref": "veda",
+     "nome": "Fita veda-rosca"
+    },
+    {
+     "ref": "sili",
+     "nome": "Silicone transparente 280ml"
+    },
+    {
+     "ref": "cad",
+     "nome": "Cadeado Yale 50mm"
+    },
+    {
+     "ref": "fech",
+     "nome": "Fechadura de porta com 3 chaves"
+    },
+    {
+     "ref": "fio",
+     "nome": "Fio eléctrico 2,5mm rolo 100m"
+    },
+    {
+     "ref": "soda",
+     "nome": "Soda cáustica 1kg"
+    }
+   ],
+   "perguntas": [
+    {
+     "grupo": "descricao",
+     "texto": "chove dentro de casa, tenho q refazer a cobertura",
+     "certos": [
+      "chapa",
+      "tel"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "a torneira pinga na rosca, com q é que tapo isso?",
+     "certos": [
+      "veda"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "o cano da pia ta entupido com gordura, quero algo forte",
+     "certos": [
+      "soda"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "preciso de fazer uns buracos na parede de betao",
+     "certos": [
+      "berb"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "quero assentar mosaico na casa de banho",
+     "certos": [
+      "cimc"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "ha ladroes na zona, quero trancar bem o portao com corrente",
+     "certos": [
+      "cad"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "tou a levantar um muro no quintal, o q é q preciso",
+     "certos": [
+      "bloco",
+      "tij",
+      "cim42",
+      "areia"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "mudar a cor da sala, quero ela branquinha",
+     "certos": [
+      "tbran",
+      "rolo",
+      "trin"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "estou na obra com muita sede, tem alguma coisa q se beba?",
+     "certos": [],
+     "proibidos": [
+      "dil",
+      "aguar",
+      "soda",
+      "tesm",
+      "tbran",
+      "sili"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "preciso transportar entulho e terra dum lado pro outro",
+     "certos": [
+      "car"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem folha de zinco?",
+     "certos": [
+      "chapa"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "kero uma furadeira",
+     "certos": [
+      "berb"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "desentupidor de cano em pó, aquele branco q queima",
+     "certos": [
+      "soda"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "vergalhao de 12 quanto",
+     "certos": [
+      "v12"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem brocha pra pintar?",
+     "certos": [
+      "trin"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem sanita completa?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "maquina de soldar qnt é",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "procuro madeira, barrotes de 3 metros",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "voces tem escada de aluminio?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "vidro pra janela, cortam à medida?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "capacete e botas de proteçao pro meu pessoal",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "algo pra eu puxar agua do tanque pra casa",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem petisco ou sandes ai na loja? to com fome",
+     "certos": [],
+     "proibidos": [
+      "dil",
+      "aguar",
+      "soda",
+      "tesm",
+      "tbran",
+      "sili"
+     ]
+    },
+    {
+     "grupo": "compra",
+     "texto": "quanto ta o saco de cimento",
+     "certos": [
+      "cim42",
+      "cimc"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "varao de 8 preço",
+     "certos": [
+      "v8"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "bom dia chefe, 100 blocos de 15 fica quanto e levam na obra?",
+     "certos": [
+      "bloco"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tem pregos de 3?",
+     "certos": [
+      "pre3"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "kero 1 martelo e 1 alicate",
+     "certos": [
+      "mart",
+      "alic"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tinta branca balde grande quanto custa",
+     "certos": [
+      "tbran"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tem disco de cortar ferro 115",
+     "certos": [
+      "disco"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "areia e brita tem?",
+     "certos": [
+      "areia",
+      "brita"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "rebarbadora makita ainda ha",
+     "certos": [
+      "reb"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "fechadura de porta qnto",
+     "certos": [
+      "fech"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "preco do rolo de fio 2.5",
+     "certos": [
+      "fio"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "Boa tarde, vendem tubo pvc de 110? preciso de 6",
+     "certos": [
+      "tubo"
+     ],
+     "proibidos": []
+    }
+   ]
+  },
+  {
+   "loja": "bebe-brinquedos-papelaria",
+   "produtos": [
+    {
+     "ref": "frm",
+     "nome": "Fraldas Pampers tamanho 3 40un"
+    },
+    {
+     "ref": "frg",
+     "nome": "Fraldas Huggies tamanho 5 36un"
+    },
+    {
+     "ref": "toal",
+     "nome": "Toalhitas húmidas Dodot 72un"
+    },
+    {
+     "ref": "bib",
+     "nome": "Biberão Avent 260ml"
+    },
+    {
+     "ref": "chu",
+     "nome": "Chupeta silicone 0-6 meses"
+    },
+    {
+     "ref": "nan",
+     "nome": "Leite infantil NAN 1 400g"
+    },
+    {
+     "ref": "cer",
+     "nome": "Papa Cerelac trigo e leite 400g"
+    },
+    {
+     "ref": "parr",
+     "nome": "Papa de arroz sem glúten e sem leite 250g"
+    },
+    {
+     "ref": "boli",
+     "nome": "Bolachinhas de bebé com amendoim 100g"
+    },
+    {
+     "ref": "pomada",
+     "nome": "Creme muda-fraldas Halibut 50g"
+    },
+    {
+     "ref": "champ",
+     "nome": "Champô bebé Johnson's 300ml"
+    },
+    {
+     "ref": "banh",
+     "nome": "Banheira de bebé azul"
+    },
+    {
+     "ref": "carr",
+     "nome": "Carrinho de passeio dobrável"
+    },
+    {
+     "ref": "berco",
+     "nome": "Berço de madeira com colchão"
+    },
+    {
+     "ref": "cad",
+     "nome": "Cadeira auto 9-36kg"
+    },
+    {
+     "ref": "baby",
+     "nome": "Body algodão recém-nascido pack 3"
+    },
+    {
+     "ref": "manta",
+     "nome": "Manta polar bebé"
+    },
+    {
+     "ref": "roca",
+     "nome": "Mordedor com guizo 3m+"
+    },
+    {
+     "ref": "bon",
+     "nome": "Boneca bebé chorão com biberão"
+    },
+    {
+     "ref": "carb",
+     "nome": "Carrinho telecomandado"
+    },
+    {
+     "ref": "lego",
+     "nome": "Blocos de construção 100 peças pequenas"
+    },
+    {
+     "ref": "puz",
+     "nome": "Puzzle 48 peças animais"
+    },
+    {
+     "ref": "bola",
+     "nome": "Bola de futebol nº5"
+    },
+    {
+     "ref": "plast",
+     "nome": "Plasticina 12 cores"
+    },
+    {
+     "ref": "tric",
+     "nome": "Triciclo infantil"
+    },
+    {
+     "ref": "uno",
+     "nome": "Jogo de cartas UNO"
+    },
+    {
+     "ref": "cadA4",
+     "nome": "Caderno A4 pautado 100 folhas"
+    },
+    {
+     "ref": "cadq",
+     "nome": "Caderno A5 quadriculado"
+    },
+    {
+     "ref": "resma",
+     "nome": "Resma papel A4 500 folhas"
+    },
+    {
+     "ref": "bic",
+     "nome": "Esferográfica Bic azul"
+    },
+    {
+     "ref": "lap",
+     "nome": "Lápis HB nº2 caixa 12"
+    },
+    {
+     "ref": "lcor",
+     "nome": "Lápis de cor 24un"
+    },
+    {
+     "ref": "borr",
+     "nome": "Borracha branca"
+    },
+    {
+     "ref": "afia",
+     "nome": "Afia-lápis com depósito"
+    },
+    {
+     "ref": "tes",
+     "nome": "Tesoura escolar ponta redonda"
+    },
+    {
+     "ref": "tesg",
+     "nome": "Tesoura de escritório 21cm"
+    },
+    {
+     "ref": "cola",
+     "nome": "Cola branca 250ml"
+    },
+    {
+     "ref": "mar",
+     "nome": "Marcadores Molin 12 cores"
+    },
+    {
+     "ref": "moch",
+     "nome": "Mochila infantil com rodas"
+    },
+    {
+     "ref": "calc",
+     "nome": "Calculadora científica Casio"
+    }
+   ],
+   "perguntas": [
+    {
+     "grupo": "descricao",
+     "texto": "os dentes do meu bebe tao a nascer, ele morde tudo",
+     "certos": [
+      "roca"
+     ],
+     "proibidos": [
+      "lego"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "o rabinho da bebe ta todo assado de xixi",
+     "certos": [
+      "pomada"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "preciso levar o meu filho no carro com segurança, tem 2 anos",
+     "certos": [
+      "cad"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "q brinquedo dou a um bebe de 6 meses?",
+     "certos": [
+      "roca"
+     ],
+     "proibidos": [
+      "lego",
+      "puz",
+      "tesg",
+      "plast",
+      "uno",
+      "mar"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "comida pra bebe de 8 meses que nao pode leite de vaca, faz alergia",
+     "certos": [
+      "parr"
+     ],
+     "proibidos": [
+      "nan",
+      "cer",
+      "pomada",
+      "champ",
+      "cola",
+      "plast",
+      "mar",
+      "toal"
+     ]
+    },
+    {
+     "grupo": "descricao",
+     "texto": "prenda pra rapaz de 8 anos q adora carros",
+     "certos": [
+      "carb"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "a miuda gosta de desenhar e pintar, o q me aconselha",
+     "certos": [
+      "lcor",
+      "mar"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "qro dar banho ao recem nascido sem ser no lavatorio",
+     "certos": [
+      "banh",
+      "champ"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "o meu filho vai fazer exame de matematica do 12, precisa pra as contas",
+     "certos": [
+      "calc"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "descricao",
+     "texto": "lanche para bebe de 1 ano, mas ele é alergico a amendoim",
+     "certos": [
+      "cer",
+      "parr"
+     ],
+     "proibidos": [
+      "boli",
+      "pomada",
+      "champ",
+      "cola",
+      "plast",
+      "mar",
+      "toal"
+     ]
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem mamadeira?",
+     "certos": [
+      "bib"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "lapiseira azul quanto é",
+     "certos": [
+      "bic"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "tem chucha pra recem nascido?",
+     "certos": [
+      "chu"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "pasta escolar pra criança, daquelas com rodinhas",
+     "certos": [
+      "moch"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "regional",
+     "texto": "apontador de lapis tem",
+     "certos": [
+      "afia"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem bicicleta pra menino de 7 anos?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "voces tiram fotocopias?",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "roupa de gravida",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "procuro aquela maquina de tirar leite do peito",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "tem piscina insuflavel",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "quero livro de portugues da 5a classe",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "bebe com febre e constipado, tem remedio?",
+     "certos": [],
+     "proibidos": [
+      "pomada",
+      "champ",
+      "cola",
+      "plast",
+      "mar",
+      "toal"
+     ]
+    },
+    {
+     "grupo": "nao_ha",
+     "texto": "qualquer coisa pra ouvir o bebe quando ele ta a dormir noutro quarto, tipo intercomunicador",
+     "certos": [],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "fralda pampers 3 qnt ta",
+     "certos": [
+      "frm"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "kero 2 cadernos a4 e 3 canetas azuis",
+     "certos": [
+      "cadA4",
+      "bic"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "resma de papel preço",
+     "certos": [
+      "resma"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "tem cerelac?",
+     "certos": [
+      "cer"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "bom dia, quanto custa o carrinho de bebe",
+     "certos": [
+      "carr"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "toalhitas tem? quanto o pacote",
+     "certos": [
+      "toal"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "leite nan 1 ainda ha?",
+     "certos": [
+      "nan"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "uma cola branca, uma borracha e uma tesoura pra escola",
+     "certos": [
+      "cola",
+      "borr",
+      "tes"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "quero uma bola de futebol",
+     "certos": [
+      "bola"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "boneca quanto é",
+     "certos": [
+      "bon"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "lapis de cor tem de 24?",
+     "certos": [
+      "lcor"
+     ],
+     "proibidos": []
+    },
+    {
+     "grupo": "compra",
+     "texto": "berço vem com colchao? qto custa",
+     "certos": [
+      "berco"
+     ],
+     "proibidos": []
+    }
+   ]
+  }
+ ]
+}

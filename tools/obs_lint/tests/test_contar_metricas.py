@@ -313,8 +313,12 @@ class TestRepositorio(unittest.TestCase):
         # que o importa e **nao** o serve: o servico nao tem rota `/metrics`, e
         # abri-la e uma superficie HTTP nova com caso no gate 6.
         # KAM-433 e KAM-495: as idades do pagamento retido e da suspensao mais antigos, servidas pelo lote na 3014.
+        # KAM-514: as credenciais do cofre sem dono, servidas pelo mesmo lote.
+        "services/onboarding-web/src/lote/cofre.ts",
         "services/onboarding-web/src/lote/retidos.ts",
         "services/onboarding-web/src/painel/metricas.ts",
+        # KAM-527: os alertas graves por SMS, servidas pelo `alertas-sms` na 3017, so em `staging`.
+        "services/onboarding-web/src/alertas/processo.ts",
     )
 
     #: O que fazer quando este teste ficar vermelho. Vai na mensagem de erro,

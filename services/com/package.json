@@ -2,7 +2,7 @@
   "name": "@kamba/com",
   "version": "0.1.0",
   "private": true,
-  "description": "COM — anfitriao do registo de comercio Medusa 2.21.x; esqueleto",
+  "description": "COM — registo de comercio proprio, no esquema platform",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
