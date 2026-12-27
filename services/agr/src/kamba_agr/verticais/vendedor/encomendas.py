@@ -18,6 +18,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...encomendas_abertas import EncomendaAberta
+from ...eventos.ao_dono import POR_PAGAR as ESTADOS_POR_PAGAR
 from ...encomenda_expirada import EXPIRADA
 from ...pagamento_por_concluir import EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, TEXTOS_EM_CURSO, botoes
 from ...saida import (
@@ -119,6 +120,10 @@ async def ler_abertas(
         return None
 
 
+#: Quanto uma resposta espera por saber se ainda ha o que pagar (*proposta*, a da retoma do menu).
+PRAZO_DO_ESTAGIO_S: Final = 1.5
+
+
 async def ler_as_abertas(
     deps: Dependencias, estado: Mapping[str, Any]
 ) -> tuple[EncomendaAberta, ...]:
@@ -155,6 +160,25 @@ async def ultima_com_comprovativo(
 def prazo_terminado(encomenda: EncomendaAberta) -> bool:
     """Por pagar, com o prazo da cobranca ja passado: ja nao ha pagamento a oferecer (KAM-471)."""
     return encomenda.estado == POR_PAGAR and encomenda.cobranca_vencida
+
+
+async def acerto_do_estagio(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, str]:
+    """O que muda no `stage` quando a encomenda por pagar ja nao o esta (KAM-508). `{}` se nada.
+
+    Quem a paga, entrega ou expira e o COM, fora da conversa, e ninguem o diz ao *checkpoint*. So se
+    pergunta nesse estagio, e **nunca levanta**: sem a leitura fica como estava, porque o texto de quem
+    tem um pedido por pagar serve tambem a quem ja o pagou.
+    """
+    if estado.get("stage") != "awaiting_payment" or deps.encomendas_abertas is None:
+        return {}
+    try:
+        lidas = await asyncio.wait_for(ler_as_abertas(deps, estado), PRAZO_DO_ESTAGIO_S)
+    except Exception:  # noqa: BLE001 — o COM em baixo ou lento
+        return {}
+    # A vencida conta: quem pagou no fim do prazo ainda tem de poder dizer «já paguei».
+    # Com a entrega em curso e numerario (KAM-408), e paga-se a porta.
+    por_pagar = any(e.estado in ESTADOS_POR_PAGAR and e.entrega is None for e in lidas)
+    return {} if por_pagar else {"stage": "done"}
 
 
 def rotulo_da_encomenda(encomenda: EncomendaAberta) -> str:
@@ -567,6 +591,7 @@ __all__ = [
     "frase_da_entrega",
     "frase_do_estado",
     "ler_abertas",
+    "acerto_do_estagio",
     "ler_as_abertas",
     "lista",
     "payment_resume",

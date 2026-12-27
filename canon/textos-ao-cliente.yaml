@@ -2084,5 +2084,7 @@ fora_do_registo:
     razao: "texto ao lojista, na pagina do guia"
   - copia: "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#AVISO_AO_DONO"
     razao: "aviso ao lojista de que chegou um comprovativo"
+  - copia: "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#AVISO_AO_DONO_SEM_PAINEL"
+    razao: "o mesmo aviso, na loja sem a pagina do pagamento no painel"
   - copia: "services/agr/src/kamba_agr/tls/dados_bancarios.py#MENSAGEM_COM_CODIGO"
     razao: "expressao que le a mensagem do dono, nao um texto"

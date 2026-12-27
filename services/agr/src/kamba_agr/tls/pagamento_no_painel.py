@@ -19,6 +19,7 @@ a mesma, e devolve o que ficou decidido.
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Callable
 from typing import Any, Final
@@ -35,6 +36,16 @@ ROTA: Final = "/internal/painel/confirmar-pagamento"
 
 #: A flag, no `agr` e no `onboarding-web`. So `ligada` a liga.
 VARIAVEL_DE_CONFIRMAR_NO_PAINEL: Final = "KAMBA_CONFIRMAR_NO_PAINEL"
+
+
+def ligado() -> bool:
+    """O dono tem a pagina do pagamento no painel? Sem ela, nenhum aviso o manda la (KAM-507).
+
+    Com a flag ligada o arranque exige a credencial do painel, e o `k3s_staging check` exige a ligacao
+    dos dois lados: por isso basta le-la.
+    """
+    return os.environ.get(VARIAVEL_DE_CONFIRMAR_NO_PAINEL, "") == "ligada"
+
 
 #: O `canal_msg_id` de uma confirmacao feita no painel.
 PREFIXO_DO_PAINEL: Final = "painel.pagamento."

@@ -712,6 +712,16 @@ export const INVENTARIO: readonly Entrada[] = [
     ocorrencias: 5,
     razao: "um codigo de artigo que se parece com um telefone, para a decisao do nome o aceitar (KAM-503)",
   },
+  {
+    ficheiro: "db/tests/test_loja_staging.py",
+    ocorrencias: 5,
+    razao: "um telefone inventado, para o ensaio provar que o comando nao o repete no ecra (KAM-498)",
+  },
+  {
+    ficheiro: "db/tests_lote/test_telefone_da_loja.py",
+    ocorrencias: 2,
+    razao: "dois telefones inventados, para confirmar e trocar o da loja de teste (KAM-498)",
+  },
 ];
 
 /** O que o *scan* mediu num ficheiro. */

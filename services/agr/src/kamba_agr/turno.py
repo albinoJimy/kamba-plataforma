@@ -134,9 +134,10 @@ class Palavra:
 TIPOS_IGNORADOS = ("reaction", "sticker")
 
 
-#: KAM-384, *proposta*, por calibrar. Uma imagem que chegue ate aqui depois da resposta a outra e
-#: do mesmo album: guarda-se, e a resposta que o cliente acabou de ler vale para as duas.
-INTERVALO_DO_ALBUM_S: Final = 10.0
+#: KAM-384, *proposta*, por calibrar. Uma imagem que chegue ate aqui depois do turno que respondeu a
+#: outra e do mesmo album: guarda-se, e a resposta que o cliente acabou de ler vale para as duas.
+#: Conta da primeira e nao se renova: na volta de 2026-12-26 a terceira de tres chegou 11,6 s depois.
+INTERVALO_DO_ALBUM_S: Final = 30.0
 
 
 def sem_nada_que_ler(invocacao: InvocacaoDoAgente) -> bool:
@@ -314,6 +315,7 @@ class ExecutorDeTurnos:
         separar_morada: Callable[[Any, str, list[str]], tuple[bool, ...]] | None = None,
         ao_acabar: Callable[[InvocacaoDoAgente, Any], Awaitable[None]] | None = None,
         comprovativos: Callable[[list[InvocacaoDoAgente], dict[str, str]], Awaitable[Any]] | None = None,
+        hora: Callable[[], float] = time.time,
     ) -> None:
         # KAM-402. O «Já paguei», e o ficheiro que o cliente manda para um pagamento: um `Tratado`
         # do `verticais/vendedor/comprovativo_do_cliente.py`. **Levanta** se a base falhar, e o turno repete-se.
@@ -321,10 +323,8 @@ class ExecutorDeTurnos:
         # KAM-416. Recebe o estado com que o grafo acabou, ainda dentro da tranca da conversa, e
         # **nao levanta**: a resposta ja saiu. `None` com a flag desligada.
         self._ao_acabar = ao_acabar
-        # KAM-384. A ultima imagem respondida de cada conversa, para um album nao dar uma resposta
-        # por fotografia. shortcut: vive na memoria do processo, e um arranque ou outra replica
-        # podem repetir uma resposta; revê-se quando o AGR tiver mais do que uma replica.
-        self._album: dict[str, float] = {}
+        # KAM-384. A hora do relogio, e nao o `relogio`: vai ao *checkpoint*, e outra replica le-a.
+        self._hora = hora
         # KAM-394. Quais dos textos do lote respondem a uma pergunta sobre os dados do cliente.
         # `None` com a flag desligada, e a janela fica como estava.
         self._separar_dados = separar_dados
@@ -514,14 +514,35 @@ class ExecutorDeTurnos:
         except BaseException:  # noqa: BLE001 — ver docstring
             pass
 
-    def _do_mesmo_album(self, thread_id: str, invocacoes: list[InvocacaoDoAgente]) -> bool:
-        """So imagens guardadas, logo a seguir a uma que ja teve resposta (KAM-384)."""
-        agora = self._agora()
-        self._album = {t: q for t, q in self._album.items() if agora - q <= INTERVALO_DO_ALBUM_S}
-        if thread_id not in self._album or any(i.asset_id is None for i in invocacoes):
+    async def _do_mesmo_album(
+        self, grafo: Any, config: dict[str, Any], invocacoes: list[InvocacaoDoAgente]
+    ) -> bool:
+        """So imagens guardadas, logo a seguir a uma que ja teve resposta (KAM-384).
+
+        Le-se do *checkpoint*, que as replicas partilham: cada fotografia pode calhar a uma.
+        shortcut: o que se responde fora do grafo («é um comprovativo») nao acaba o album, e um
+        rascunho recusado conta como resposta; ate `INTERVALO_DO_ALBUM_S`, revê-se ao calibra-lo.
+        """
+        ler = getattr(grafo, "aget_state", None)
+        if ler is None or any(i.asset_id is None for i in invocacoes):
             return False
-        self._album[thread_id] = agora
-        return True
+        foto = await ler(config)
+        guardado = foto.values or {}
+        respondida_em = guardado.get("imagem_em")
+        # A `thread_id` e do contacto, e ele pode escrever a loja por dois canais.
+        if guardado.get("conversation_id") != invocacoes[0].conversation_id:
+            return False
+        # Com `next` por correr, o turno da outra morreu a meio e ela nao teve resposta; parado num
+        # `interrupt`, a resposta e um rascunho a espera de quem o aprove (KAM-114), e serve as duas.
+        return (
+            respondida_em is not None
+            and (not foto.next or bool(foto.interrupts))
+            # O mesmo turno, entregue outra vez, nao pode voltar a contar o tempo.
+            and (
+                self._hora() - respondida_em <= INTERVALO_DO_ALBUM_S
+                or guardado.get("turn_id") == invocacoes[0].turn_id
+            )
+        )
 
     async def _sem_as_da_segunda_pessoa(
         self,
@@ -757,9 +778,7 @@ class ExecutorDeTurnos:
                     ]
                     if not resto:
                         desfecho = "executado"
-                    elif not por_responder or (
-                        not com_que_ler and self._do_mesmo_album(thread_id, por_responder)
-                    ):
+                    elif not por_responder:
                         desfecho = "ignorado"
                     else:
                         # Decide a escrita, depois a que tem o que ler: a imagem que veio com ela
@@ -775,6 +794,8 @@ class ExecutorDeTurnos:
                             (i.asset_id for i in (base, *resto) if i.asset_id is not None), None
                         )
                         estado["anexo"] = anexo
+                        if not com_que_ler and estado["asset_id"] is not None:
+                            estado["imagem_em"] = self._hora()
                         # KAM-223. **A janela enche-se aqui, e redigida, antes do
                         # `ainvoke`**: o LangGraph grava a entrada no *checkpoint*
                         # antes do primeiro no, e um PAN cru que entrasse aqui ficava
@@ -795,8 +816,15 @@ class ExecutorDeTurnos:
                         except VerticalRecusadaError:
                             grafo = None
                             desfecho = DESFECHO_SERVICO_INDISPONIVEL
+                        config = {"configurable": {"thread_id": thread_id}}
+                        if (
+                            grafo is not None
+                            and not com_que_ler
+                            and await self._do_mesmo_album(grafo, config, por_responder)
+                        ):
+                            grafo = None
+                            desfecho = "ignorado"
                         if grafo is not None:
-                            config = {"configurable": {"thread_id": thread_id}}
                             janela, por_guardar, moradas = await self._tirar_os_dados(
                                 grafo, config, base.turn_id, janela, textos
                             )
@@ -817,10 +845,6 @@ class ExecutorDeTurnos:
                             if self._ao_acabar is not None:
                                 await self._ao_acabar(base, fim)
                             desfecho = "executado"
-                            if not com_que_ler and estado["asset_id"] is not None:
-                                self._album[thread_id] = self._agora()
-                            else:
-                                self._album.pop(thread_id, None)
         except BaseException as erro:  # noqa: BLE001 — repassado a quem chama
             METRICAS.contar(METRICA_TURNOS, "falhou")
             METRICAS.medir(METRICA_DURACAO, (self._agora() - comecou) * 1_000)

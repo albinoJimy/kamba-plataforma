@@ -117,8 +117,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(w)
     w = comandos.add_parser("avisos-ao-dono", help="a encomenda nova dita ao dono em staging, no no: medicao, nao gate (KAM-434)")
     jornada.argumentos(w)
-    w = comandos.add_parser("avisos-por-sms", help="o SMS ao dono, com o fornecedor falso, em staging, no no: medicao, nao gate (KAM-483)")
-    jornada.argumentos(w)
+    w = comandos.add_parser("avisos-por-sms", help="o SMS ao dono em staging, com o fornecedor falso ou `--a-serio`, no no: medicao, nao gate (KAM-483)")
+    avisos_por_sms.argumentos(w)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
     reserva_cli.argumentos(v)
     # O lote conhece as que se correm sozinhas, e mais nenhuma: uma medicao nova entra sem se escrever outra vez.

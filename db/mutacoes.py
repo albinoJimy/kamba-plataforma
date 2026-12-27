@@ -474,6 +474,7 @@ REV_POR_LER = _revisao_por_glob("*_por_ler_nao_e_recusado.py")
 PUBLICAR_OS_PEDIDOS = "services/com/src/releitura/publicar.ts"
 REANALISE = "packages/core-ts/src/screening/reanalise.ts"
 RELEITURA = "packages/core-ts/src/screening/releitura.ts"
+LOJA_STAGING = "db/loja_staging.py"
 RETIRADA = "packages/core-ts/src/screening/retirada.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
@@ -5778,8 +5779,8 @@ MUTACOES = [
      AGR_UNIT),
     # `test_depois_de_uma_imagem_a_zona_escrita_ainda_se_percebe`.
     ('agr: uma imagem retira a pergunta da entrega', AG_VEN_ENVIO,
-     '        return {**resposta, **com_a_pergunta_de_pe(estado)}\n',
-     '        return resposta\n',
+     '        return {**resposta, **com_a_pergunta_de_pe(estado), **acerto}\n',
+     '        return {**resposta, **acerto}\n',
      AGR_UNIT),
     # `test_a_legenda_e_o_texto_do_turno` (KAM-384).
     ('agr: a legenda de uma imagem deixa de ser texto', AG_ESTADO,
@@ -5793,8 +5794,23 @@ MUTACOES = [
      AGR_UNIT),
     # `test_da_uma_so_resposta_ate_o_cliente_dizer_outra_coisa`.
     ('agr: um album volta a dar uma resposta por fotografia', AG_TURNO,
-     'INTERVALO_DO_ALBUM_S: Final = 10.0',
+     'INTERVALO_DO_ALBUM_S: Final = 30.0',
      'INTERVALO_DO_ALBUM_S: Final = -1.0',
+     AGR_UNIT),
+    # `test_a_primeira_que_morreu_a_meio_nao_cala_a_seguinte`.
+    ('agr: uma fotografia sem resposta entregue cala a seguinte', AG_TURNO,
+     '            and (not foto.next or bool(foto.interrupts))\n',
+     '',
+     AGR_UNIT),
+    # `test_paga_ou_entregue_a_imagem_ja_nao_fala_de_pagamento` (KAM-508).
+    ('agr: a venda paga continua por pagar na conversa', AG_VEN_ENCOMENDAS,
+     '    return {} if por_pagar else {"stage": "done"}\n',
+     '    return {}\n',
+     AGR_UNIT),
+    # `test_por_pagar_vencida_ou_sem_se_saber_continua` (KAM-508).
+    ('agr: um pedido por pagar da-se por pago', AG_VEN_ENCOMENDAS,
+     '    por_pagar = any(e.estado in ESTADOS_POR_PAGAR and e.entrega is None for e in lidas)\n',
+     '    por_pagar = False\n',
      AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
@@ -11231,6 +11247,28 @@ export const MOVER_MORADAS =""",
     ("ficha por corrigir: a pesquisa nao sabe que a ficha se calou", RETIRADA,
      'if (ficha.estado === "publicado") await emitirAlterado(',
      'if (ficha.estado === "") await emitirAlterado(',
+     "tests_lote"),
+    # KAM-498: o telefone de entrada da loja de `staging`, em `db/tests_lote/test_telefone_da_loja.py`.
+    ("telefone da loja: aceita um numero de fora da lista", LOJA_STAGING,
+     "  const numeros = [...porHmac.values()];",
+     "  const numeros = [...porHmac.values()];\n"
+     "  if (/^9[0-9]{8}$/.test(escolha)) numeros[Number(escolha) - 1] = new i.Telefone(escolha, pepper);",
+     "tests_lote"),
+    ("telefone da loja: com dois numeros escolhe o primeiro sem perguntar", LOJA_STAGING,
+     "else if (escolha === '' && numeros.length > 1)",
+     "else if (escolha === '' && numeros.length > 99)",
+     "tests_lote"),
+    ("telefone da loja: troca um telefone verdadeiro", LOJA_STAGING,
+     '" WHERE id = %s AND tenant_id = %s AND phone_enc = %s AND phone_hmac = %s"',
+     '" WHERE id = %s AND tenant_id = %s AND (phone_enc = %s OR phone_hmac <> %s)"',
+     "tests_lote"),
+    ("telefone da loja: a entrada aberta fica por fechar", LOJA_STAGING,
+     "            dlq.descartar(c, entrada, ACTOR)",
+     "            pass",
+     "tests_lote"),
+    ("telefone da loja: troca antes de o dono estar decidido", LOJA_STAGING,
+     "    while provisionamento_por_tratar(como):",
+     "    while False and provisionamento_por_tratar(como):",
      "tests_lote"),
     # KAM-499: a volta que chama a re-analise, em `packages/core-ts/tests_bd/releitura.bd.test.ts`.
     ("releitura: gasta o que e dos produtos novos", RELEITURA,

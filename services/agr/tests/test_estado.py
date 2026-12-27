@@ -114,6 +114,8 @@ CHAVES_DO_521 = (
     "asset_id",
     # KAM-402. O botao que junta essa imagem a uma cobranca, **do turno**, posto pelo `turno.py`.
     "anexo",
+    # KAM-384. A hora da imagem respondida, **do turno**, posta pelo `turno.py` para o album.
+    "imagem_em",
     # KAM-220. O contexto do «aceito» de um orcamento, **do turno**, pela razao
     # do `degradado`: nao esta no bloco do §5.3, vem do dicionario §3.79.
     "orcamento",

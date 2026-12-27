@@ -184,7 +184,10 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta novos.
 #: **1.25.1:** o aviso `PONTO_SEM_STOCK`, quando o ponto de levantamento nao tem o carrinho inteiro
 #: (KAM-391); *patch*, sem campo do estado, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.25.1"
+#: **1.26.0:** o campo `imagem_em` do estado, por onde as replicas sabem que uma fotografia e do album
+#: que ja teve resposta (KAM-384), e o `stage` que passa a `done` quando a encomenda ja nao esta por
+#: pagar (KAM-508). Um *checkpoint* de antes le-se igual. Sem no nem aresta novos.
+VERSAO_DO_GRAFO: Final = "1.26.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

@@ -625,35 +625,9 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-223: a conversa do dono com o Assistente, no painel. Sem o endereço e a credencial não se
-      monta. Hoje não muda nada: o `onboarding-web` recusa arrancar em produção (KAM-116).
+      monta, e a página do pagamento também não: o `k3s_staging check` recusa a `KAMBA_CONFIRMAR_NO_PAINEL`
+      ligada sem eles (KAM-507). Hoje não muda nada: o `onboarding-web` recusa arrancar em produção (KAM-116).
     credor: KAM-223
-  - eixo: variavel
-    nomes:
-      - "onboarding-web:ONBOARDING_APP_DB_URL"
-      - "onboarding-web:KAMBA_SECRET_KEK_TELEFONE_DO_CASO"
-      - "onboarding-web:KAMBA_SECRET_KEK_DADOS_DO_CASO"
-    difere: valor diferente
-    staging: "${*:-}"
-    producao: "${*:?}"
-    estado: aceite
-    razao: >-
-      KAM-236: o registo sobre a base é obrigatório em produção e opcional em `staging`, onde o processo
-      também arranca sem ele. Produção é a mais exigente das duas.
-    credor: KAM-236
-  - eixo: variavel
-    nomes:
-      - "onboarding-web:ONBOARDING_LOTE_INTERNO_URL"
-      - "onboarding-web:KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"
-      - "onboarding-lote:KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"
-      - "onboarding-lote:LOTE_INTERNO_HOST"
-      - "onboarding-lote:LOTE_INTERNO_PORT"
-      - "onboarding-lote:ONBOARDING_ORIGEM"
-    difere: só em produção
-    estado: em_falta
-    razao: >-
-      KAM-239: a rota interna do guia, entre o painel e o lote. **Falta em `staging`**, e não em
-      produção: a peça nunca correu no ambiente onde se mede.
-    credor: KAM-428
   - eixo: job
     nomes:
       - "retencao-e-purga"

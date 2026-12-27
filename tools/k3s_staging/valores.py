@@ -70,6 +70,11 @@ _INTERPOLACAO = re.compile(
 )
 
 
+def interpolados(modelo: str) -> list[tuple[str, str, str]]:
+    """Cada nome que o compose interpola num valor, com o operador (`:?`, `:-` ou nenhum) e o que o segue."""
+    return [(a["nome"], a["op"] or "", a["resto"] or "") for a in _INTERPOLACAO.finditer(modelo) if a.group(0) != "$$"]
+
+
 #: O que um cifrado diz, e a forma de cada campo: o guiao poe-nos num comando do no.
 _DO_CIFRADO = {
     # A variavel do ambiente do no com o valor em claro (a porta do Doppler).

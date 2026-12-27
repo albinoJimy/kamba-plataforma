@@ -69,5 +69,7 @@ cifrados:
 do_no:
   CHATWOOT_FRONTEND_URL: entrada
   KAMBA_STORAGE_ENDPOINT_PUBLICO: entrada
+  # KAM-507: o lote pede-a com a rota interna, para a ligação do convite.
+  ONBOARDING_ORIGEM: entrada
   KAMBA_STORAGE_DESTINO_COUNTRY: pais
   KAMBA_COMMIT_SHA: commit

@@ -504,7 +504,7 @@ class TestClassificacao(unittest.TestCase):
             tipos.setdefault(tipo, set()).add(nome)
         self.assertEqual(
             tipos["do_no"],
-            {"CHATWOOT_FRONTEND_URL", "KAMBA_STORAGE_ENDPOINT_PUBLICO", "KAMBA_STORAGE_DESTINO_COUNTRY", "KAMBA_COMMIT_SHA"},
+            {"CHATWOOT_FRONTEND_URL", "KAMBA_STORAGE_ENDPOINT_PUBLICO", "KAMBA_STORAGE_DESTINO_COUNTRY", "KAMBA_COMMIT_SHA", "ONBOARDING_ORIGEM"},
         )
         self.assertIn("KAMBA_SECRET_" + "DB_MIGRATOR_PASSWORD", tipos["gerado"])
         configuracao = valores.Configuracao(RAIZ)
