@@ -159,11 +159,11 @@ DADOS: Final[dict[str, tuple[str, str, str]]] = {
     ),
     "cartao-memoria": (
         "cartão de memória; cartão memória; microsd; micro sd",
-        "memoria/espaco telefone/telemovel/camara; guard* fotos/videos/musicas telefone/telemovel; telefone/telemovel cheio/memoria/espaco/tirar foto*/video*; android/iphone/telefone/telemovel/tel cheio/memoria/espaco; aumentar memoria/espaco",
+        "memoria/espaco telefone/telemovel/camara; guard* videos/fotos/musicas telefone/telemovel; telefone/telemovel cheio/memoria/espaco/tirar foto*/video*; android/iphone/telefone/telemovel/tel cheio/memoria/espaco; aumentar memoria/espaco",
         "",
     ),
     "pen": ("pen drive; pendrive; pen usb; pen; flash; memória usb", "guard*/passar/levar ficheiro*/documento*/trabalho*/musica*/filme* !papel !pasta", "caneta; marcador"),
-    "disco-externo": ("disco externo; disco rígido; hd externo; ssd", "guard* muit*/tudo ficheiro*/fotos/filme*/videos; copia/backup computador/ficheiro*", ""),
+    "disco-externo": ("disco externo; disco rígido; hd externo; ssd", "guard* muit*/tudo videos/ficheiro*/fotos/filme*; copia/backup computador/ficheiro*", ""),
     "computador": (
         "computador; portátil; laptop; notebook; pc; computador portátil; macbook",
         "trabalhar/escrever/fazer trabalho*/word/excel/programar computador; fazer trabalho* faculdade/escola/universidade word/digitar; estudar online",
