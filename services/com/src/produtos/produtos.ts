@@ -123,6 +123,7 @@ import {
 import {
   auditarCodigo,
   auditarPreco,
+  auditarProduto,
   auditarStock,
   type Instantaneo,
   type Origem,
@@ -347,11 +348,8 @@ async function actualizarTermos(
   const daCombinacao = (antes.varianteDe ?? null) !== null;
   if ((antes.comVariantes === true || daCombinacao) && antes.nome !== rascunho.nome) return erro("VALIDATION_ERROR");
   if (daCombinacao && antes.categoria !== categoria) return erro("VALIDATION_ERROR");
-  const mudouAlgo =
-    mudouOPreco ||
-    antes.nome !== rascunho.nome ||
-    antes.stockModo !== stockModo ||
-    antes.categoria !== categoria;
+  const mudouOProduto = antes.nome !== rascunho.nome || antes.categoria !== categoria;
+  const mudouAlgo = mudouOPreco || mudouOProduto || antes.stockModo !== stockModo;
 
   if (!mudouAlgo) {
     // Nada muda: sai sem escrever, sem auditar e sem emitir.
@@ -398,6 +396,16 @@ async function actualizarTermos(
       },
       origem,
     );
+  }
+  // KAM-454. As combinações seguem a categoria do produto, e a linha é a dele.
+  const { emitir, ctx } = r;
+  if (mudouOProduto) {
+    await auditarProduto(emitir, ctx.tenantId, ctx.actor, rascunho.sku, antes, { nome: rascunho.nome, categoria }, origem);
+  }
+  // O modo é um termo do stock, e a acção é a do `ajustarStock`, que também o leva no resumo.
+  if (antes.stockModo !== stockModo) {
+    const [era, fica] = [{ stock_modo: antes.stockModo }, { stock_modo: stockModo }];
+    await auditarStock(emitir, ctx.tenantId, ctx.actor, rascunho.sku, era, fica, origem);
   }
   await darPrecoDoProduto(r, acompanham, antes, { preco_tipo: rascunho.precoTipo, preco_minor: precoMinor }, origem);
   if (antes.comVariantes === true && antes.categoria !== categoria) {

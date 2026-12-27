@@ -12,6 +12,7 @@ As regras linha a linha estao em `services/com/tests/produtos.importacao.test.ts
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import secrets
 import subprocess
@@ -340,6 +341,97 @@ class TestImportacao(ComBase):
         fim = self.acabada()
         self.assertEqual(fim["recusadas"], [{"numero": 2, "sku": "ARR-5", "motivo": "mudou_entretanto"}])
         self.assertEqual({linha[0]: linha[5] for linha in self.catalogo()}, {"ARR-5": 40, "OLE-1": 7})
+
+    def auditadas(self) -> list[tuple]:
+        """O que entrou no registo desde a ultima leitura, por ordem: accao, produto e quem."""
+        self.cursor.execute(
+            "SELECT action, entity_id, actor_type, actor_id, payload_hash FROM platform.audit_log "
+            " WHERE tenant_id = %s ORDER BY id OFFSET %s",
+            (self.tenant, getattr(self, "lidas", 0)),
+        )
+        linhas = [tuple(linha) for linha in self.cursor.fetchall()]
+        self.lidas = getattr(self, "lidas", 0) + len(linhas)
+        self.resumos = [bytes(linha[4]) for linha in linhas]
+        return [linha[:4] for linha in linhas]
+
+    def test_mudar_o_nome_ou_a_categoria_deixa_linha(self) -> None:
+        """KAM-454: pela importacao e pela conversa, na transaccao da mudanca, com quem a fez."""
+
+        def linha(accao: str, sku: str = "ARR-5") -> tuple:
+            return (accao, sku, "owner", "dono-390")
+
+        def resumo(antes: str, depois: str, origem: str, sku: str = "ARR-5") -> bytes:
+            return hashlib.sha256("\x1f".join(["product.update", sku, antes, depois, origem]).encode()).digest()
+
+        self.importar(CSV)
+        self.acabada()
+        self.auditadas()
+
+        # So o nome, em dois produtos: uma linha por produto, e o resumo e o dos dois valores.
+        nomes = "sku;nome\nARR-5;Arroz agulha 5 kg\nOLE-1;Óleo de soja 1 L\n"
+        self.importar(nomes)
+        self.acabada()
+        self.assertEqual(self.auditadas(), [linha("product.update"), linha("product.update", "OLE-1")])
+        self.assertEqual(
+            self.resumos[0],
+            resumo(
+                'categoria=mercearia,nome="Arroz 5 kg"',
+                'categoria=mercearia,nome="Arroz agulha 5 kg"',
+                "importacao_do_dono",
+            ),
+        )
+        # O mesmo ficheiro outra vez: nada mudou, nada se regista.
+        self.importar(nomes, repetir=True)
+        self.assertEqual(self.acabada()["iguais"], 2)
+        self.assertEqual(self.auditadas(), [])
+
+        # So a categoria; os dois; e o nome com o preco.
+        for ficheiro, esperadas in (
+            ("sku;categoria\nARR-5;beleza\n", [linha("product.update")]),
+            ("sku;nome;categoria\nARR-5;Arroz 5 kg;mercearia\n", [linha("product.update")]),
+            (
+                "sku;nome;preco_tipo;preco_kz\nARR-5;Arroz carolino;fixo;13000\n",
+                [linha("price.update"), linha("product.update")],
+            ),
+            ("sku;preco_tipo;preco_kz\nARR-5;fixo;13500\n", [linha("price.update")]),
+            ("sku;stock\nARR-5;39\n", [linha("stock.adjust")]),
+        ):
+            with self.subTest(ficheiro=ficheiro):
+                self.importar(ficheiro)
+                self.assertEqual(self.acabada()["recusadas"], [])
+                self.assertEqual(self.auditadas(), esperadas)
+
+        # A linha que falha depois de escrever o nome desfaz os dois: o nome e o registo.
+        self.a_venda("ARR-5")
+        self.assertEqual(self.vender("ARR-5", 3)[0], 200)
+        self.auditadas()
+        self.importar("sku;nome;stock\nARR-5;Outro nome;1\n")
+        self.assertEqual([r["motivo"] for r in self.acabada()["recusadas"]], ["abaixo_do_reservado"])
+        self.assertEqual(self.catalogo()[0][1], "Arroz carolino")
+        self.assertEqual(self.auditadas(), [])
+
+        # Pela conversa do dono, com a origem dela; e so o modo do stock, que e um acerto do stock.
+        oleo = {"sku": "OLE-1", "nome": "Óleo 1 L", "preco_tipo": "fixo", "preco_minor": "230000"}
+        self.cursor.execute(
+            "SELECT stock_modo FROM platform.offer_terms WHERE tenant_id = %s AND sku = 'OLE-1'", (self.tenant,)
+        )
+        (modo,) = self.cursor.fetchone()
+        codigo, resposta = self.chamar("upsert-product-draft", {**oleo, "stock_modo": modo})
+        self.assertEqual(codigo, 200, resposta)
+        self.assertEqual(self.auditadas(), [linha("product.update", "OLE-1")])
+        self.assertEqual(
+            self.resumos[0],
+            resumo(
+                'categoria=mercearia,nome="Óleo de soja 1 L"',
+                'categoria=mercearia,nome="Óleo 1 L"',
+                "upsert_rascunho",
+                "OLE-1",
+            ),
+        )
+        self.assertEqual(self.chamar("upsert-product-draft", {**oleo, "stock_modo": modo})[0], 200)
+        self.assertEqual(self.auditadas(), [])
+        self.assertEqual(self.chamar("upsert-product-draft", {**oleo, "stock_modo": "confirmar_dono"})[0], 200)
+        self.assertEqual(self.auditadas(), [linha("stock.adjust", "OLE-1")])
 
     def codigos(self, tenant: str | None = None) -> dict[str, str | None]:
         self.cursor.execute(

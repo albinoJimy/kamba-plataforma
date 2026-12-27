@@ -117,6 +117,7 @@ ISO_C01 = "tools/isolamento/baterias/c01_contacto.py"
 ISO_TEXTO = "tools/isolamento/texto.py"
 COM_API_INTERNA = "services/com/src/api/interna.ts"
 COM_CONSULTAS_PRODUTOS = "services/com/src/produtos/consultas.ts"
+COM_PRODUTOS_TS = "services/com/src/produtos/produtos.ts"
 #: A leitura da referencia que o AGR manda ao cliente (KAM-284).
 COM_REFERENCIA = "services/com/src/payments/referencia_ao_cliente.ts"
 COMPROVATIVO_NO_AGR = "services/agr/src/kamba_agr/tls/comprovativo.py"
@@ -2247,8 +2248,23 @@ MUTACOES = [
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
     ("accao do registo: o dominio de action ganha um valor", REV_DA_ACCAO,
-     '    "\'order.owner_decide\'"\n',
-     '    "\'order.owner_decide\', \'tudo\'"\n'),
+     '    "\'product.update\'"\n',
+     '    "\'product.update\', \'tudo\'"\n'),
+    ("produto: mudar o nome ou a categoria deixa de deixar linha", COM_PRODUTOS_TS,
+     "if (mudouOProduto) {",
+     "if (mudouOProduto && mudouOPreco) {",
+     "tests_entrada"),
+    ("produto: qualquer escrita conta como mudanca do nome", COM_PRODUTOS_TS,
+     "if (mudouOProduto) {",
+     "if (mudouAlgo) {",
+     "tests_entrada"),
+    ("produto: mudar o modo do stock deixa de deixar linha", COM_PRODUTOS_TS,
+     "if (antes.stockModo !== stockModo) {",
+     "if (false) {",
+     "tests_entrada"),
+    ("produto: a descida deixa de contar as linhas da accao", REV_DA_ACCAO,
+     "    if auditadas:",
+     "    if False:"),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
