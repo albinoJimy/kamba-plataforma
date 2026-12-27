@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Poe num servidor de `staging` o portao das decisoes de pagamento (KAM-484).
+# Poe num servidor de `staging` o portao das decisoes de pagamento (KAM-484) e dos nomes de produtos (KAM-503).
 #
 #   acesso-de-excepcao.sh --ambiente staging --chaves <ficheiro>
 #   acesso-de-excepcao.sh --ambiente staging --retirar
 #
 # Cada linha do ficheiro e `<pessoa> <tipo> <base64> [comentario]`: a chave PUBLICA, e um codigo de quem a
-# tem. Duas chaves da mesma pessoa levam o mesmo codigo. O ficheiro substitui a lista anterior toda.
+# tem. Com `nomes:<pessoa>`, a chave so decide nomes de produtos; sem isso, decide pagamentos e nomes. Duas
+# chaves da mesma pessoa levam o mesmo codigo. O ficheiro substitui a lista anterior toda.
 #
 # Corre como root, com a pilha no ar, e volta a correr-se quando a senha do `kamba_breakglass` rodar. So
-# `staging`: um host de `prod` leva o portao pelo `infra/modules/host-base`. Aqui so entra o perfil de
-# pagamentos, porque as accoes dos outros sao de um host com Docker.
+# `staging`: um host de `prod` leva o portao pelo `infra/modules/host-base`. Aqui so entram os perfis
+# da consola, porque as accoes dos outros sao de um host com Docker.
 #
 # Sai com 3 quando recusa o ambiente, com 2 quando a lista nao serve e com 1 no resto.
 set -euo pipefail
@@ -48,17 +49,17 @@ if [ -n "$RETIRAR" ]; then
 fi
 
 [ -f "$CHAVES" ] || falhar "--chaves nao e um ficheiro" 2
-LINHA='^([a-z][a-z0-9-]{1,31}) ((ssh|ecdsa|sk-ssh|sk-ecdsa)-[a-z0-9@.-]+ [A-Za-z0-9+/=]+)( .*)?$'
+LINHA='^(nomes:)?([a-z][a-z0-9-]{1,31}) ((ssh|ecdsa|sk-ssh|sk-ecdsa)-[a-z0-9@.-]+ [A-Za-z0-9+/=]+)( .*)?$'
 perfis="" autorizadas="" vistas=" "
 while IFS= read -r linha || [ -n "$linha" ]; do
   linha=${linha%$'\r'}
   case "$linha" in ''|'#'*) continue ;; esac
-  [[ $linha =~ $LINHA ]] || falhar "linha ilegivel: escreve-se <pessoa> <tipo> <base64>" 2
-  chave=${BASH_REMATCH[2]}
-  ssh-keygen -lf /dev/stdin <<<"$chave" >/dev/null 2>&1 || falhar "uma chave de ${BASH_REMATCH[1]} nao e valida" 2
+  [[ $linha =~ $LINHA ]] || falhar "linha ilegivel: escreve-se [nomes:]<pessoa> <tipo> <base64>" 2
+  chave=${BASH_REMATCH[3]} pessoa=${BASH_REMATCH[2]} perfil=${BASH_REMATCH[1]:-pagamentos:}
+  ssh-keygen -lf /dev/stdin <<<"$chave" >/dev/null 2>&1 || falhar "uma chave de $pessoa nao e valida" 2
   case "$vistas" in *" ${chave#* } "*) falhar "a mesma chave aparece duas vezes" 2 ;; esac
   vistas+="${chave#* } "
-  perfis+="pagamentos:${BASH_REMATCH[1]} $chave"$'\n'
+  perfis+="$perfil$pessoa $chave"$'\n'
   autorizadas+="$chave"$'\n'
 done < "$CHAVES"
 [ -n "$perfis" ] || falhar "a lista nao tem chaves; para fechar o portao, --retirar" 2

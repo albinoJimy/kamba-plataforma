@@ -21,6 +21,8 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 import {
+  SQL_NOMES_PARADOS,
+  SQL_NOMES_SEM_CASO,
   AvisoSemDestinoError,
   ESPACO_DO_TRINCO_DA_QUOTA,
   METRICA_CASOS,
@@ -122,7 +124,8 @@ class ConjuntoFalso implements ConjuntoSql {
 
   async query<T = Record<string, unknown>>(texto: string, valores: readonly unknown[] = []) {
     this.consultas.push({ ligacao: "conjunto", texto, valores });
-    return (this.tratar(texto, valores) ?? { rows: [] }) as unknown as { readonly rows: readonly T[] };
+    const omissao = { rows: texto === SQL_NOMES_PARADOS ? [{ n: 0 }] : [] };
+    return (this.tratar(texto, valores) ?? omissao) as unknown as { readonly rows: readonly T[] };
   }
 
   async connect() {
@@ -411,6 +414,7 @@ test("o ciclo do processo corre os quatro passos sobre o lote e lê os efeitos d
   assert.deepEqual(pedidos, ["pendentes"]);
   assert.ok(lote.textos().some((t) => t.includes("FROM platform.v_review_sla")));
   assert.ok(lote.textos().some((t) => t.includes("estado = 'em_triagem_automatica' ORDER BY")));
+  assert.ok(lote.textos().includes(SQL_NOMES_SEM_CASO.trim()), "KAM-503: os nomes por rever são do processo, e não só da biblioteca");
 });
 
 test("o ciclo do processo avança o caso pela porta, como kamba_batch e sob o tenant do caso (KAM-215)", async () => {
@@ -463,6 +467,7 @@ test("registarVolta diz os passos que falharam pelo nome, e nada mais", () => {
   const linhas: unknown[] = [];
   const log = { info: (c: unknown) => linhas.push(["info", c]), error: (c: unknown) => linhas.push(["error", c]) };
   const volta = (falhas: ResultadoDoCiclo["falhas"]): ResultadoDoCiclo => ({
+    nomes: 0,
     entraram: 0,
     alertas: 0,
     reaplicados: 0,

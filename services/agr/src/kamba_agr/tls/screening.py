@@ -135,11 +135,15 @@ def _resultado(valor: Mapping[str, Any], *, do_produto: bool = False) -> Resulta
         if not isinstance(publicavel, bool):
             raise ScreeningIndisponivelError("publicavel em falta")
         sem_leitura = regras[-1:] == [SEM_LEITURA]
-        if sem_leitura and publicavel:
+        if publicavel:
+            # Uma pessoa pode ter aprovado o que o motor volta a achar duvidoso (KAM-503): a decisao dela vale.
             return ResultadoDoScreen(
-                decisao=PERMITIDA, regras=tuple(regras[:-1]), versao_politica=versao, confianca=float(confianca)
+                decisao=PERMITIDA,
+                regras=tuple(regras[:-1] if sem_leitura else regras),
+                versao_politica=versao,
+                confianca=float(confianca),
             )
-        if not publicavel and (decisao == PERMITIDA or (sem_leitura and valor.get("motivo") in ("bloqueada", "por_rever"))):
+        if decisao == PERMITIDA or (sem_leitura and valor.get("motivo") in ("bloqueada", "por_rever")):
             return ResultadoDoScreen(
                 decisao="condicional",
                 regras=(*regras, REGRA_REVISAO_PENDENTE),

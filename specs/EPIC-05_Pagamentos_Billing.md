@@ -72,6 +72,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-484](tickets/KAM-484.md) | Quem decide um pagamento retido identifica-se com credencial própria | feature | M | P1 | KAM-433 |
 | [KAM-495](tickets/KAM-495.md) | Quando roubam o WhatsApp de quem confirma pagamentos, a operação pára as confirmações dessa loja | feature | M | P1 | KAM-433 |
 | [KAM-497](tickets/KAM-497.md) | Quando o dono muda, ou muda de número, os pagamentos por confirmar chegam ao número novo | fix | M | P1 | KAM-495 |
+| [KAM-504](tickets/KAM-504.md) | A conta bancária confirmada pelo dono fica à vista de uma pessoa, e não limita a loja sozinha | fix | M | P1 | KAM-402 |
 
 ---
 

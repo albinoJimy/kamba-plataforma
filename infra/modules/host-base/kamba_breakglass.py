@@ -66,7 +66,10 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
                e quem decide nao pode partilhar com ninguem o que corre antes
                da decisao. A linha da chave traz tambem o codigo da pessoa
                (`pagamentos:<pessoa>`): e ele que a base recebe, e duas chaves
-               da mesma pessoa levam o mesmo.
+               da mesma pessoa levam o mesmo. Decide tambem os nomes.
+    nomes      so aprovar ou recusar o nome de um produto que ficou por rever
+               (KAM-503): a mesma consola, e basta uma pessoa. A linha da chave
+               e `nomes:<pessoa>`. Em `staging` e em `prod`.
 
 Cada chave da lista declara o seu perfil; uma chave sem perfil valido nao abre
 sessao, e uma chave de revisao em `prod` tambem nao.
@@ -86,7 +89,7 @@ Dentro da sessao, as accoes do perfil:
     /usr/local/sbin/kamba-breakglass reiniciar <servico>
     /usr/local/sbin/kamba-breakglass contentor <servico>
 
-No perfil de pagamentos escreve-se `ajuda`. O motivo pede-se a seguir ao comando.
+Na consola (pagamentos e nomes) escreve-se `ajuda`. O motivo pede-se a seguir ao comando.
 
 ## Quem escreve a linha
 
@@ -95,7 +98,8 @@ ficheiro so de root, pela porta `platform.breakglass_registar`. O papel so
 escreve as tres accoes de *break-glass* na cadeia de plataforma, e liga pelas
 ligacoes que a base reserva (`reserved_connections`, KAM-308): com as dos
 servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
-tambem as decisoes de pagamento, e mais ninguem as executa. Continua sem ler nem
+tambem as decisoes de pagamento, e desde a `0151` a dos nomes (KAM-503), e mais
+ninguem as executa. Continua sem ler nem
 escrever tabela nenhuma.
 
 ## Estado
@@ -144,6 +148,15 @@ AMBIENTES = ("staging", "prod")
 PERFIL_OPERACAO = "operacao"
 PERFIL_REVISAO = "revisao"
 PERFIL_PAGAMENTOS = "pagamentos"
+#: So os nomes de produtos que esperam por uma pessoa (KAM-503). Quem decide pagamentos tambem os decide.
+PERFIL_NOMES = "nomes"
+#: Os perfis da consola, em que a chave diz de que pessoa e.
+PERFIS_DA_CONSOLA = (PERFIL_PAGAMENTOS, PERFIL_NOMES)
+ACCOES_DE_NOMES = {
+    "nomes": "nomes                       os nomes de produtos por rever",
+    "aprovar-nome": "aprovar-nome <id>           uma pessoa; o dono recebe o aviso",
+    "recusar-nome": "recusar-nome <id>           uma pessoa; o dono recebe o aviso",
+}
 #: As accoes da consola de pagamentos (KAM-484), e o que cada uma leva.
 ACCOES_DE_PAGAMENTOS = {
     "retidos": "retidos                     os pagamentos retidos",
@@ -156,17 +169,20 @@ ACCOES_DE_PAGAMENTOS = {
     "retomar": "retomar <id>                duas pessoas, e por onde cada uma provou o numero",
     "mortos": "mortos                      os payment.* na fila de mortos",
     "descartar": "descartar <id>              duas pessoas",
+    **ACCOES_DE_NOMES,
 }
 ACCOES_DO_PERFIL = {
     PERFIL_OPERACAO: ("estado", "logs", "reiniciar"),
     PERFIL_REVISAO: ("contentor",),
     PERFIL_PAGAMENTOS: tuple(ACCOES_DE_PAGAMENTOS),
+    PERFIL_NOMES: tuple(ACCOES_DE_NOMES),
 }
 #: Onde cada perfil vale: o de revisao so em `staging`.
 AMBIENTES_DO_PERFIL = {
     PERFIL_OPERACAO: ("staging", "prod"),
     PERFIL_REVISAO: ("staging",),
     PERFIL_PAGAMENTOS: ("staging", "prod"),
+    PERFIL_NOMES: ("staging", "prod"),
 }
 #: Todas as accoes que se chamam de dentro da *shell* de uma sessao. So o `estado` nao leva servico.
 ACCOES_DA_SESSAO = ("estado", "logs", "reiniciar", "contentor")
@@ -364,7 +380,7 @@ def impressao_digital(info_de_autenticacao: str) -> str:
 def perfil_da_chave(perfis: str, actor: str) -> tuple[str, str]:
     """O perfil da chave `actor`, no ficheiro de perfis do host, e a pessoa.
 
-    A pessoa so existe no perfil de pagamentos, onde e obrigatoria, e e vazia
+    A pessoa so existe nos perfis da consola, onde e obrigatoria, e e vazia
     nos outros (KAM-484).
 
     Cada linha e `<perfil>[:<pessoa>] <tipo> <base64> [comentario]`, escrita pelo
@@ -430,10 +446,10 @@ def _validar_onde_e_quem(ambiente: str, host: str, actor: str, sessao: str, perf
         raise PedidoInvalido(f"perfil desconhecido: {perfil!r}")
     if ambiente not in AMBIENTES_DO_PERFIL[perfil]:
         raise PedidoInvalido(f"o perfil {perfil} nao vale em {ambiente}")
-    # Quem decide pagamentos tem de ter identidade; as outras chaves nao a declaram.
-    if perfil == PERFIL_PAGAMENTOS and not _PESSOA.fullmatch(pessoa or ""):
+    # Quem decide tem de ter identidade; as outras chaves nao a declaram.
+    if perfil in PERFIS_DA_CONSOLA and not _PESSOA.fullmatch(pessoa or ""):
         raise PedidoInvalido("a chave nao diz de que pessoa e")
-    if perfil != PERFIL_PAGAMENTOS and pessoa:
+    if perfil not in PERFIS_DA_CONSOLA and pessoa:
         raise PedidoInvalido(f"o perfil {perfil} nao leva pessoa")
 
 
@@ -1209,9 +1225,12 @@ SQL_DECIDIR = {
     "parar": _NA_LOJA.format("platform.confirmacoes_suspender(nullif(:'alvo', '')::uuid, :'motivo', :'pessoa')"),
     "retomar": _NA_LOJA.format("platform.confirmacoes_levantar(:'alvo'::uuid, :'motivo', :'prova', :'pessoa')"),
     "descartar": _NA_LOJA.format("platform.dlq_descartar_pagamento(:'alvo'::bigint, :'motivo', :'pessoa')"),
+    "aprovar-nome": _NA_LOJA.format("platform.revisao_nome_decidir(:'alvo'::uuid, 'aprovar', :'motivo', :'pessoa')"),
+    "recusar-nome": _NA_LOJA.format("platform.revisao_nome_decidir(:'alvo'::uuid, 'rejeitar', :'motivo', :'pessoa')"),
 }
 #: A lista onde se procura a loja do que se decide.
-ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", "descartar": "mortos"}
+ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", "descartar": "mortos",
+             "aprovar-nome": "nomes", "recusar-nome": "nomes"}
 
 #: O que se diz de cada desfecho da base.
 DESFECHOS = {
@@ -1255,6 +1274,12 @@ DESFECHOS = {
     "descartada": "descartada: o evento nao sera aplicado.",
     "ja_fechada": "esta entrada ja foi fechada, e nao se fecha outra vez.",
     "desconhecida": "nao ha nenhum payment.* aberto com este id. `mortos` mostra os que estao.",
+    # revisao_nome_decidir
+    "nome_aprovado": "aprovado: dentro de minutos o dono ja pode por o produto a venda. Le-o no WhatsApp, se a loja tiver os avisos ligados; senao, diga-lho.",
+    "nome_recusado": "recusado: o produto continua fora da venda. O dono le-o no WhatsApp, se a loja tiver os avisos ligados; senao, diga-lho.",
+    "nome_ja_decidido": "este nome ja foi decidido, e nada mudou.",
+    "nome_mudou": "o dono mudou o nome ou o produto entretanto, e nada mudou. `nomes` mostra os que esperam.",
+    "nome_desconhecido": "nao ha nenhum nome a espera com este id. `nomes` mostra os que esperam.",
     # as tres que pedem duas pessoas
     "falta_outra_pessoa":
         "a sua aprovacao ficou registada, e nada mudou ainda: falta outra pessoa, com a chave dela. A sua nao "
@@ -1263,7 +1288,7 @@ DESFECHOS = {
 #: Os desfechos em que se fez o que se pediu.
 FEITOS = (
     "pago", "falta_a_segunda_pessoa", "recusado", "recusado_expirada", "loja_suspensa", "pessoa_suspensa",
-    "ja_suspensa", "aprovacao_anulada", "levantada", "descartada",
+    "ja_suspensa", "aprovacao_anulada", "levantada", "descartada", "nome_aprovado", "nome_recusado",
 )
 
 _NOVE_ALGARISMOS = re.compile(r"([0-9][ .-]*){9}")
@@ -1289,7 +1314,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     partes = resto.split()
     if accao_ not in ACCOES_DE_PAGAMENTOS:
         raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
-    if accao_ in ("retidos", "paradas", "mortos"):
+    if accao_ in ("retidos", "paradas", "mortos", "nomes"):
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
@@ -1311,8 +1336,10 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
         if prova not in PROVAS:
             raise PedidoInvalido("a prova e uma das tres; o proprio WhatsApp nao serve")
     motivo = perguntar_a_pessoa("motivo: ").strip()
-    if not 5 <= len(motivo) <= 300 or _NOVE_ALGARISMOS.search(motivo):
-        raise PedidoInvalido("o motivo leva 5 a 300 letras, e nem telefone nem IBAN")
+    # O motivo de um nome fica na `regra` da decisao, que leva 120.
+    maximo = 120 if accao_ in ACCOES_DE_NOMES else 300
+    if not 5 <= len(motivo) <= maximo or _NOVE_ALGARISMOS.search(motivo):
+        raise PedidoInvalido(f"o motivo leva 5 a {maximo} letras, e nem telefone nem IBAN")
     return PedidoDeAccao(accao_, dados=(loja, alvo, motivo, prova))
 
 
@@ -1345,7 +1372,7 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
     if not linhas:
         return [{"loja": "nenhuma loja com este id.", "lojas": "nenhuma loja com este nome.",
                  "retidos": "nao ha pagamentos retidos.", "paradas": "nada parado.",
-                 "mortos": "nenhum payment.* na fila de mortos."}[o_que]]
+                 "mortos": "nenhum payment.* na fila de mortos.", "nomes": "nenhum nome por rever."}[o_que]]
     if o_que == "lojas":
         return [f"{l['loja']}  {l['estado']}  {l['nome']}" for l in linhas]
     linhas = sorted(linhas, key=lambda l: -l["segundos"])
@@ -1356,6 +1383,10 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
     if o_que == "paradas":
         return [f"{l['id']}  ha {_idade(l['segundos'])}  parado: {l['pessoa'] or 'a loja toda'}\n"
                 f"    loja {l['loja']} ({l['nome']})\n    parou: {l['parou']}{aprovou(l)}" for l in linhas]
+    if o_que == "nomes":
+        return [f"{l['id']}  ha {_idade(l['segundos'])}  «{_limpo(l['produto'])}»\n"
+                f"    loja {l['loja']} ({_limpo(l['nome'])}), categoria {l['categoria'] or 'por declarar'}\n"
+                f"    duvida: {', '.join(l['regras'] or [])}" for l in linhas]
     return [f"{l['id']}  ha {_idade(l['segundos'])}  {l['tipo']}  {l['consumidor']}  {l['falha'] or '-'}\n"
             f"    loja {l['loja']} ({l['nome']}){aprovou(l)}" for l in linhas]
 
@@ -1382,7 +1413,7 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                 achadas = [l for l in ler(ONDE_ESTA[pedido.accao]) if str(l["id"]) == alvo]
                 if not achadas:
                     dizer(DESFECHOS[{"retidos": "nao_retido", "paradas": "nao_suspensa",
-                                     "mortos": "desconhecida"}[ONDE_ESTA[pedido.accao]]])
+                                     "mortos": "desconhecida", "nomes": "nome_desconhecido"}[ONDE_ESTA[pedido.accao]]])
                     return 1
                 loja, numero = achadas[0]["loja"], achadas[0].get("numero", "-")
             desfecho = perguntar(SQL_DECIDIR[pedido.accao], {
@@ -1409,17 +1440,17 @@ def consola_de_pagamentos(
     """A sessao de pagamentos, em vez da *shell*: um comando por linha, cada um com a sua
     linha `breakglass.action` antes. Devolve o codigo do ultimo."""
     saida, erro = saida or sys.stdout, erro or sys.stderr
-    print(f"pagamentos: e {sessao_aberta.pessoa}. `ajuda` mostra os comandos, `sair` fecha.", file=saida, flush=True)
+    print(f"{sessao_aberta.perfil}: e {sessao_aberta.pessoa}. `ajuda` mostra os comandos, `sair` fecha.", file=saida, flush=True)
     correr = correr_pagamentos(sessao_aberta, perguntar, saida)
     codigo = 0
     while agora() < sessao_aberta.prazo:
         try:
-            linha = ler_linha("pagamentos> ").strip()
+            linha = ler_linha(f"{sessao_aberta.perfil}> ").strip()
             if linha in ("", "sair", "ajuda"):
                 if linha == "sair":
                     return codigo
                 if linha:
-                    print("\n".join(ACCOES_DE_PAGAMENTOS.values()), file=saida, flush=True)
+                    print("\n".join(ACCOES_DE_PAGAMENTOS[a] for a in ACCOES_DO_PERFIL[sessao_aberta.perfil]), file=saida, flush=True)
                 continue
             pedido = pedido_de_pagamentos(linha, ler_linha)
         except EOFError:
@@ -1614,7 +1645,7 @@ def _principal_da_sessao() -> int:  # pragma: no cover - host
         perfil=perfil,
         pessoa=pessoa,
     )
-    if perfil == PERFIL_PAGAMENTOS:
+    if perfil in PERFIS_DA_CONSOLA:
         return _sessao_de_pagamentos(pedido, base_do_host(config))
 
     def publicar(p: Pedido) -> None:

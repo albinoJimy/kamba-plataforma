@@ -295,6 +295,8 @@ VISTAS = (
     "v_h12",
     "v_h12_pagantes",
     "v_module_cost_month",
+    # KAM-503: os nomes de produtos a espera de uma pessoa, so do `kamba_batch`.
+    "v_nomes_por_rever",
     "v_oferta_viva",
     "v_onboarding_kpis",
     "v_onboarding_kpis_agregado",

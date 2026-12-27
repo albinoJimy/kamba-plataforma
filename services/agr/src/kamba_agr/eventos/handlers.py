@@ -385,9 +385,10 @@ TIPOS_PARA_O_DONO: Final = (
     "stock.low",
     "order.cancelled",
     "order.exception",
+    "catalog.name_reviewed",
 )
 
-#: KAM-399. Dos dois ultimos, so o que o cliente cancelou ou pediu para cancelar: as recusas e os
+#: KAM-399. Dos dois `order.*` do cancelamento, so o que o cliente cancelou ou pediu para cancelar: as recusas e os
 #: prazos sao da propria loja, e as outras excepcoes veem-se no painel. `(campo, valores)`.
 MOTIVOS_AO_DONO: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "order.cancelled": ("motivo", ("cliente_desiste",)),

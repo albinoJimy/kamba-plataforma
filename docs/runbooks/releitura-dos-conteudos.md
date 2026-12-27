@@ -73,7 +73,7 @@ SELECT sku, platform.oferta_publicavel(tenant_id, sku, nome) FROM platform.offer
 | Motivo | No painel | O que fazer |
 |---|---|---|
 | `por_ler` | «Nome por verificar» | ninguém o leu. A releitura lê-o; com ela parada (§6), o dono toca outra vez no botão do WhatsApp ou carrega o mesmo ficheiro, que só mexe no que está fora da venda |
-| `por_rever` | «Nome por rever» | uma pessoa tem de o ler. Hoje ninguém é avisado: procura-os com esta consulta |
+| `por_rever` | «Nome por rever» | uma pessoa tem de o ler: [`nome-por-rever.md`](nome-por-rever.md) |
 | `bloqueada` | «Nome recusado» | as regras não o aceitam |
 
 ## 5. Ninguém está a medir

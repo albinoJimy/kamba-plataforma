@@ -73,7 +73,7 @@ def pedir_o_carregador(cliente):
 
 
 def encomendar(cliente, quantas):
-    """Uma unidade do carregador, ate a cobranca nascer e as instrucoes sairem. Devolve os numeros de todas."""
+    """Uma unidade do carregador, ate a cobranca nascer. Devolve os numeros de todas."""
     r = pedir_o_carregador(cliente)
     exigir("o resumo da encomenda %d" % quantas, len(ids_de(r, "confirm:")) == 1, "nao chegou ao Confirmar",
            reply_id=r["id"])
@@ -82,7 +82,6 @@ def encomendar(cliente, quantas):
     vistas = cobrancas(cliente)
     exigir("a encomenda %d" % quantas, len(vistas) == quantas and encomendas(cliente) == quantas,
            "a encomenda nao nasceu com a cobranca dela", encomendas=encomendas(cliente), cobrancas=len(vistas))
-    time.sleep(5)  # as instrucoes de pagamento saem por evento, e podiam passar pela resposta seguinte
     return set(vistas)
 
 

@@ -1820,6 +1820,9 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.dlq_descartar_pagamento(p_dlq_id bigint, p_motivo text, p_operador text)",
     )
 
+    #: KAM-503: uma pessoa aprova ou recusa o nome de um produto, pelo acesso de excepcao.
+    NOMES_NA_ALLOWLIST = "platform.revisao_nome_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)"
+
     #: KAM-402: o comprovativo do cliente, e os dados bancarios da loja.
     TRANSFERENCIA_NA_ALLOWLIST = (
         "platform.manual_anexar(p_charge_id uuid, p_actor_contact_id uuid, p_asset_id uuid)",
@@ -1891,6 +1894,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.MARCA_DE_ACERTO_NA_ALLOWLIST}
             | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST)
             | {self.RETIDOS_NA_ALLOWLIST}
+            | {self.NOMES_NA_ALLOWLIST}
             | set(self.PARADAS_NA_ALLOWLIST)
             | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)
             | set(self.TRANSFERENCIA_NA_ALLOWLIST),

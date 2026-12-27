@@ -11,7 +11,7 @@
 |---|---|
 | Cenário | A loja confirmou um pagamento manual e um limite reteve-o: o dono ouviu que a KAMBÁ verifica, e a encomenda fica por pagar até alguém decidir. Ou o WhatsApp do dono, ou da segunda pessoa, está em mãos erradas (§6) |
 | Severidade | P2 (*proposta*) |
-| Quem age | Quem tem uma chave de pagamentos, cada pessoa com a sua. **Libertar um pagamento e retomar as confirmações pedem duas pessoas**; recusar e parar, uma |
+| Quem age | Quem tem uma chave de pagamentos (uma de nomes, do KAM-503, não serve aqui), cada pessoa com a sua. **Libertar um pagamento e retomar as confirmações pedem duas pessoas**; recusar e parar, uma |
 | Alertas que apontam para aqui | `pagamento_retido_por_decidir` (P2), com o mais antigo à espera há mais de 4 h (*proposta*); `pagamentos_retidos_por_ler` (P2), sem leitura há 15 min; `confirmacoes_suspensas_por_decidir` (P2), com uma suspensão há mais de um dia (*proposta*); `confirmacoes_suspensas_por_ler` (P2), sem leitura há 15 min |
 | Estado | **Esboço** |
 

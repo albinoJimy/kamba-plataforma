@@ -96,6 +96,13 @@
  * `imagem_nao_enviada:arte_inexistente`. Qualquer outra falha do STO (em baixo,
  * uma resposta sem forma) recua pela escada, como uma falha da base.
  *
+ * ## O botão da localização sai depois do texto (KAM-505)
+ *
+ * O WhatsApp do computador não mostra um pedido de localização: no lugar dele diz que se abra a
+ * mensagem no telemóvel. A pergunta sai por isso sempre como texto, com a chave do turno, e o botão
+ * numa segunda mensagem, com a `chaveDaLocalizacao(chave)`. O botão é um atalho: se não sair, não
+ * se reenvia, e a resposta está entregue na mesma.
+ *
  * ## O `Saida` corre noutra ligação, e porquê
  *
  * O `Saida` do KAM-015 grava a linha **antes** da rede, em *autocommit*, e é isso
@@ -169,6 +176,9 @@ export const DESFECHOS_DA_RESPOSTA = [
   "imagem_enviada",
   "imagem_nao_enviada",
   "arte_recusada",
+  // KAM-505: o botão da localização, que se conta à parte da pergunta.
+  "localizacao_enviada",
+  "localizacao_nao_enviada",
 ] as const;
 export type DesfechoDaResposta = (typeof DESFECHOS_DA_RESPOSTA)[number];
 
@@ -214,6 +224,17 @@ export function chaveDaImagem(chave: string): string {
   return `${chave}${SUFIXO_DA_IMAGEM}`;
 }
 
+/** O sufixo da chave do botão da localização de uma resposta (KAM-505). */
+export const SUFIXO_DA_LOCALIZACAO = ":localizacao";
+
+/** A chave do botão da localização de uma resposta. */
+export function chaveDaLocalizacao(chave: string): string {
+  return `${chave}${SUFIXO_DA_LOCALIZACAO}`;
+}
+
+/** O texto por cima do botão da localização. A pergunta já saiu, e quem não o vê não perde nada. *Proposta*. */
+export const TEXTO_DO_BOTAO_DA_LOCALIZACAO = "Se preferir, envie a localização neste botão.";
+
 /**
  * O processo não tem leitor do STO, e a resposta tem imagem. É configuração e
  * não desfecho: recua pela escada e vai à DLQ, e o texto não sai sem a imagem.
@@ -247,8 +268,8 @@ export class ReenvioAdiadoError extends Adiar {
 export interface OpcoesDoEfeito {
   /**
    * Chamado uma vez por mensagem tratada, com o desfecho: uma vez por evento
-   * aplicado, e duas numa resposta com imagem (a imagem e o texto). Sem tenant
-   * nem texto.
+   * aplicado, e duas numa resposta com imagem ou com o botão da localização. Sem
+   * tenant nem texto.
    */
   readonly aoTratar?: (desfecho: DesfechoDaResposta, motivo?: string) => void;
   /** O JPEG da arte (`arteDoSto`, em produção). Só o `outbound` o usa. */
@@ -352,11 +373,9 @@ export function pedidoDaResposta(tenantId: string, r: RespostaParaEnviar): Pedid
         }
       : r.lista !== null
         ? { tipo: "lista", texto: r.texto, titulo: r.lista.titulo, linhas: r.lista.linhas }
-        : r.pedeLocalizacao
-          ? { tipo: "localizacao", texto: r.texto }
-          : r.botoes.length === 0
-            ? { tipo: "texto", texto: r.texto }
-            : { tipo: "botoes", texto: r.texto, botoes: r.botoes };
+        : r.botoes.length === 0
+          ? { tipo: "texto", texto: r.texto }
+          : { tipo: "botoes", texto: r.texto, botoes: r.botoes };
   return {
     tenantId,
     channelId: r.channelId,
@@ -526,6 +545,33 @@ async function enviarImagem(
   return true;
 }
 
+/** O `Pedido` do botão da localização: o da pergunta, com o corpo e a chave dele. */
+export function pedidoDaLocalizacao(pedido: Pedido): Pedido {
+  return {
+    ...pedido,
+    idempotencyKey: chaveDaLocalizacao(pedido.idempotencyKey),
+    corpo: { tipo: "localizacao", texto: TEXTO_DO_BOTAO_DA_LOCALIZACAO },
+  };
+}
+
+/**
+ * O botão da localização, depois da pergunta. Uma só tentativa, e nada do que lhe aconteça chega à
+ * resposta, que já saiu: nem uma excepção. Só fala com a ligação do envio, e por isso um erro aqui
+ * não estraga a transacção do consumo.
+ */
+async function enviarLocalizacao(enviar: EnviarResposta, pedido: Pedido, opcoes: OpcoesDoEfeito): Promise<void> {
+  let saiu = false;
+  let motivo = "excepcao";
+  try {
+    const botao = await enviar(pedidoDaLocalizacao(pedido));
+    saiu = botao.ok;
+    motivo = botao.ok ? (botao.repetido ? "repetida" : "enviada") : botao.motivo;
+  } catch (erro) {
+    if (erro instanceof Error) motivo = erro.name;
+  }
+  opcoes.aoTratar?.(saiu ? "localizacao_enviada" : "localizacao_nao_enviada", motivo);
+}
+
 /**
  * O aviso de um evento que não saiu fica por dar, em vez de se perder (KAM-475). Calado pelo guarda
  * do modo, volta quando a conversa voltar ao assistente: o `conversation.notice_held` manda o AGR
@@ -602,6 +648,7 @@ export function efeitoDoOutbound(enviar: EnviarResposta, opcoes: OpcoesDoEfeito 
     }
     await bd.query(SQL_MARCAR_ENTREGUE, [tenantId, resposta.replyId]);
     opcoes.aoTratar?.(texto.desfecho);
+    if (resposta.pedeLocalizacao) await enviarLocalizacao(enviar, pedido, opcoes);
   };
 }
 

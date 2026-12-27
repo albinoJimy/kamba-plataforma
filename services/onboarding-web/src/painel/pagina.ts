@@ -267,7 +267,7 @@ function stockLegivel(o: Oferta): string {
  */
 const NOME_POR_APROVAR: Record<NomePorAprovar, readonly [string, string]> = {
   por_ler: ["Nome por verificar", "Ainda não está à venda, porque falta verificar o nome. Não foi recusado, e não precisa de o mudar."],
-  por_rever: ["Nome por rever", "Ainda não está à venda, porque o nome tem de ser visto por uma pessoa. Fale com a KAMBÁ."],
+  por_rever: ["Nome por rever", "Ainda não está à venda, porque uma pessoa da KAMBÁ tem de ver o nome. Já lhe foi pedido. Quando este aviso sair, já o pode pôr à venda."],
   bloqueada: ["Nome recusado", "Não está à venda, porque as regras de conteúdos não aceitam este nome. Se achar que é engano, fale com a KAMBÁ."],
 };
 

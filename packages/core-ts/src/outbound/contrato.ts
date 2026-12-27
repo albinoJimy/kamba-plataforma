@@ -173,7 +173,8 @@ export const MAXIMO_DO_PEDIDO_DE_LOCALIZACAO = 1024;
 
 /**
  * Um pedido de localização (KAM-395): o texto e o botão «Enviar localização», que é da Meta e
- * não leva título nem id nosso. A resposta chega como uma `message` `location`.
+ * não leva título nem id nosso. A resposta chega como uma `message` `location`. O WhatsApp do
+ * computador não o mostra (visto a 2026-12-26, KAM-505): nunca leva uma pergunta que só esteja aqui.
  */
 export interface CorpoDeLocalizacao {
   readonly tipo: "localizacao";

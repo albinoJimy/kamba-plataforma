@@ -231,6 +231,8 @@ class TestCriterio1Subscricoes(unittest.TestCase):
                 # KAM-399: a que o cliente cancelou, ou pediu para cancelar.
                 ("vendedor", "order.cancelled"),
                 ("vendedor", "order.exception"),
+                # KAM-503: uma pessoa decidiu o nome de um produto.
+                ("vendedor", "catalog.name_reviewed"),
             },
         )
 

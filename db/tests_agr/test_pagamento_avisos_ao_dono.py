@@ -551,6 +551,76 @@ class TestOQueJaNaoSeDiz(_ComLoja):
         self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_SEM_ARQUIVO))
 
 
+class TestONomeDecidido(_ComLoja):
+    """KAM-503. O dono sabe o que uma pessoa decidiu do nome, e o que fazer a seguir."""
+
+    def decidir(self, sku: str, nome: str, decisao: str, origem: str = "humano") -> None:
+        self.semente.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "versao_politica, origem, conteudo_sha256) VALUES (%s, 'produto', %s, %s, '{x}', '1.0.0+ensaio', %s, "
+            "platform.conteudo_sha256_do_produto('casa', %s))", (self.tenant, sku, decisao, origem, nome))
+
+    def produto(self, sku: str, decisao: str, nome: str = "Faca de mato") -> str:
+        self.semente.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "versao_politica, origem, conteudo_sha256) VALUES (%s, 'categoria', 'casa', 'permitida', '{}', "
+            "'1.0.0+ensaio', 'regra', sha256('x'))", (self.tenant,))
+        self.artigo(sku, stock=5, nome=nome)
+        self.semente.execute("UPDATE platform.offer_terms SET estado = 'rascunho' WHERE tenant_id = %s", (self.tenant,))
+        self.decidir(sku, nome, "condicional", "llm")
+        self.decidir(sku, nome, decisao)
+        return self.evento(ad.NOME_REVISTO, payload={"sku": sku, "decisao": decisao})
+
+    def test_cada_desfecho_diz_o_que_fazer(self) -> None:
+        for sku, decisao, chave in (("A", "permitida", "nome_aprovado"), ("B", "bloqueada", "nome_recusado")):
+            with self.subTest(decisao=decisao):
+                evento = self.produto(sku, decisao)
+                self.assertEqual(self.avisar(), ("dono", 1))
+                self.assertEqual(self.estado(evento)[0], "enviado")
+                self.assertEqual(self.mensagens()[-1], ad.TEXTOS_AO_DONO[chave].format(nome="Faca de mato"))
+                self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
+
+    def test_o_produto_que_nasceu_no_whatsapp_leva_a_referencia(self) -> None:
+        ingestao = str(uuid.uuid4())
+        self.semente.execute(
+            "INSERT INTO platform.catalog_ingestions (id, tenant_id, media_ref, media_id_meta, sku, estado, "
+            "categoria_restrita, extraido) VALUES (%s, %s, %s, 'm1', 'A', 'bloqueada_categoria', 'revisao_pendente', "
+            "'{\"nome\": {\"valor\": \"Faca de mato\"}}')", (ingestao, self.tenant, f"t/{self.tenant}/catalogo/2026/12/{uuid.uuid4()}"))
+        self.addCleanup(self.semente.execute, "DELETE FROM platform.catalog_ingestions WHERE id = %s", (ingestao,))
+        self.produto("A", "permitida")
+        self.avisar()
+        self.assertEqual(self.mensagens(), [ad.TEXTOS_AO_DONO["nome_aprovado_aqui"].format(
+            nome="Faca de mato", referencia=ad.referencia_do_produto(ingestao))])
+
+    def test_sem_resumo_por_confirmar_nao_se_manda_carregar_um_ficheiro_que_nao_ha(self) -> None:
+        ingestao = str(uuid.uuid4())
+        self.semente.execute(
+            "INSERT INTO platform.catalog_ingestions (id, tenant_id, media_ref, media_id_meta, sku, estado) "
+            "VALUES (%s, %s, %s, 'm1', 'A', 'descartada')",
+            (ingestao, self.tenant, f"t/{self.tenant}/catalogo/2026/12/{uuid.uuid4()}"))
+        self.addCleanup(self.semente.execute, "DELETE FROM platform.catalog_ingestions WHERE id = %s", (ingestao,))
+        self.produto("A", "permitida")
+        self.avisar()
+        self.assertEqual(self.mensagens(), [ad.TEXTOS_AO_DONO["nome_aprovado_a_mao"].format(nome="Faca de mato")])
+
+    def test_um_nome_novo_que_so_o_motor_aceitou_nao_se_diz_aprovado_por_uma_pessoa(self) -> None:
+        evento = self.produto("A", "bloqueada")
+        self.semente.execute("UPDATE platform.offer_terms SET nome = 'Canivete' WHERE tenant_id = %s", (self.tenant,))
+        self.decidir("A", "Canivete", "permitida", "llm")
+        self.assertEqual(self.avisar(), ("dono", 0))
+        self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_JA_NAO_E))
+
+    def test_o_nome_que_o_dono_mudou_e_o_que_ja_esta_a_venda_calam_se(self) -> None:
+        for sku, mudanca in (("A", "nome = 'Canivete'"), ("B", "estado = 'publicado'"), ("C", "deleted_at = now()")):
+            with self.subTest(mudanca=mudanca):
+                evento = self.produto(sku, "permitida")
+                self.semente.execute(
+                    f"UPDATE platform.offer_terms SET {mudanca} WHERE tenant_id = %s AND sku = %s", (self.tenant, sku))
+                self.assertEqual(self.avisar(), ("dono", 0))
+                self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_JA_NAO_E))
+        self.assertEqual(self.mensagens(), [])
+
+
 class TestOCancelamento(_ComLoja):
     """KAM-399. O que a loja ouve quando o cliente cancela, ou pede para cancelar uma paga."""
 

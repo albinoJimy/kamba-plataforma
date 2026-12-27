@@ -82,6 +82,7 @@ const NOMES_DOS_AVISOS: Readonly<Record<string, string>> = {
   "stock.low": "Stock baixo",
   "order.cancelled": "Encomenda cancelada pelo cliente",
   "order.exception": "Pedido de cancelamento",
+  "catalog.name_reviewed": "Nome de produto decidido",
 };
 
 function lista(avisos: readonly AvisoAoDono[]): string {

@@ -30,8 +30,10 @@ from kamba_agr.catalogo.montagem import TomadaDaInvocacao, repositorio_sobre  # 
 from kamba_agr.dono import accoes  # noqa: E402
 from kamba_agr.tls import catalogo_tools  # noqa: E402
 from kamba_core.catalogo import estados  # noqa: E402
+from kamba_core.catalogo.extraccao import Campo  # noqa: E402
 from kamba_core.catalogo.pipeline import REGRAS_RETOMAVEIS  # noqa: E402
 from kamba_core.catalogo.repositorio import Ingestao, novo_id  # noqa: E402
+from kamba_core.catalogo.screening import REGRA_REVISAO_PENDENTE  # noqa: E402
 from kamba_core.storage.chave import nova_chave  # noqa: E402
 from kamba_core.storage.port import Ctx  # noqa: E402
 
@@ -66,7 +68,7 @@ class TestLeiturasDoCatalogoDoDono(ComAgr):
 
     def _limpar_catalogo(self) -> None:
         for tenant in self._tenants:
-            for tabela in ("owner_actions", "catalog_ingestions"):
+            for tabela in ("owner_actions", "catalog_ingestions", "offer_terms"):
                 self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (tenant,))
 
     def _ingestao(self, tenant: str, estado: str, media: str, *, regra: str = "alcool", sobre: object = None) -> Ingestao:
@@ -127,6 +129,43 @@ class TestLeiturasDoCatalogoDoDono(ComAgr):
         _por_estado, pendentes = catalogo_tools.ler_estado(self.app, self.tenant)
         self.assertEqual({i for i, _e in pendentes}, {i.id for i in retomaveis})
         self.assertEqual({e for _i, e in pendentes}, {estados.BLOQUEADA_CATEGORIA})
+
+    def _parada_no_nome(self, media: str, nome: str = "Faca de mato", *, ler: str = "condicional") -> Ingestao:
+        """Uma ingestao que parou num nome por rever, com o produto e a decisao do motor que a pararam (KAM-503)."""
+        repo, sku = repositorio_sobre(self.app), f"cat-{media}"
+        linha = self._ingestao(self.tenant, estados.RASCUNHO, media)
+        linha = repo.gravar(linha, replace(
+            linha, estado=estados.BLOQUEADA_CATEGORIA, categoria_restrita=REGRA_REVISAO_PENDENTE, sku=sku,
+            campos={**linha.campos, "nome": Campo(nome, 1.0, "dono_texto")}))
+        self.semente.execute(
+            "INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, estado) "
+            "VALUES (%s, %s, %s, 'fixo', 100, 'rascunho')", (self.tenant, sku, nome))
+        self._decidir_o_nome(sku, nome, ler, "llm")
+        return linha
+
+    def _decidir_o_nome(self, sku: str, nome: str, decisao: str, origem: str) -> None:
+        self.semente.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "versao_politica, origem, conteudo_sha256) VALUES (%s, 'produto', %s, %s, '{x}', '1.0.0+ensaio', %s, "
+            "platform.conteudo_sha256_do_produto('casa', %s))", (self.tenant, sku, decisao, origem, nome))
+
+    def test_o_nome_que_uma_pessoa_aprovou_volta_a_esperar_pelo_dono(self) -> None:
+        """KAM-503: so a aprovacao solta a ingestao, so do nome que a pessoa viu, e so nesta loja."""
+        self.semente.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "versao_politica, origem, conteudo_sha256) VALUES (%s, 'categoria', 'casa', 'permitida', '{}', "
+            "'1.0.0+ensaio', 'regra', sha256('x'))", (self.tenant,))
+        por_ver, aprovada, recusada, mudada = (self._parada_no_nome(f"n{n}") for n in range(4))
+        for linha, decisao in ((aprovada, "permitida"), (recusada, "bloqueada"), (mudada, "permitida")):
+            self._decidir_o_nome(linha.sku, "Faca de mato", decisao, "humano")
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET nome = 'Outro' WHERE tenant_id = %s AND sku = %s", (self.tenant, mudada.sku))
+        self._decidir_o_nome(mudada.sku, "Outro", "permitida", "llm")
+        for linha, espera in ((por_ver, False), (aprovada, True), (recusada, False), (mudada, False)):
+            with self.subTest(sku=linha.sku):
+                self.assertIs(catalogo_tools.nome_aprovado(self.app, linha), espera)
+        self.assertEqual(catalogo_tools.ler_estado(self.app, self.tenant)[1], [(aprovada.id, estados.BLOQUEADA_CATEGORIA)])
+        self.assertIs(catalogo_tools.nome_aprovado(self.app, replace(aprovada, tenant_id=self.outro)), False)
 
     def _publicada(self, tenant: str, media: str) -> Ingestao:
         linha = self._ingestao(tenant, estados.RASCUNHO, media)

@@ -17,6 +17,7 @@ de tool sai de um modelo de linguagem.
 | uma foto com `asset_id` | o rascunho pela foto (`create_product_draft`, `asset_id`), KAM-231 |
 | uma foto sem `asset_id` | a foto nao chegou ao STO (o MED recusou, falhou ou nao esta montado): diz-se ao dono |
 | texto «nome: ...» (KAM-303) | o nome novo: no rascunho pelo `responder`, num publicado pelo Registo |
+| texto com a `PRD-…` de um nome que uma pessoa aprovou (KAM-503) | o resumo, com o botao de publicar |
 | texto, com rascunho a espera de resposta | a resposta as perguntas em aberto; o preco vai so ao eco |
 | texto sobre o catalogo, sem resposta a dar | o estado do catalogo (`get_catalog_status`) |
 
@@ -233,9 +234,9 @@ async def _responder(
     if senao is not None and not all(p.campo in CRITICOS for p in perguntas):
         return _resposta_do_estado(senao)
     if not perguntas:
-        if lida.data.get("estado") == "rascunho":
-            # O resumo outra vez, com um botao que serve: o anterior pode ter
-            # expirado, ou ser do telefone antigo do dono (achado 2 da revisao).
+        if lida.data.get("estado") == "rascunho" or lida.data.get("nome_aprovado"):
+            # O resumo outra vez, tambem de um nome que uma pessoa aprovou (KAM-503),
+            # com um botao que serve: o anterior pode ter expirado, ou ser do telefone antigo do dono (achado 2 da revisao).
             # Sem respostas, a ingestao nao muda; o executor propoe a accao.
             reaberto = await _invocar(deps, estado, "create_product_draft", {"ingestao": ingestao, "respostas": {}})
             if not reaberto.ok:
@@ -334,7 +335,7 @@ async def publicar(deps: Dependencias, estado: Mapping[str, Any], botao: str, ac
     if codigo == VALIDATION_ERROR and detalhe == "categoria_bloqueada":
         return MSG_CATEGORIA_RECUSADA
     if codigo == VALIDATION_ERROR and detalhe == "revisao_pendente":
-        return MSG_EM_REVISAO
+        return MSG_EM_REVISAO if deps.avisos_ao_dono else MSG_EM_REVISAO_SEM_AVISO
     if codigo == VALIDATION_ERROR and detalhe == "confirmacao_recusada":
         return MSG_RESUMO_DESACTUALIZADO
     if codigo == UPSTREAM_TIMEOUT:
@@ -483,7 +484,13 @@ MSG_STOCK_OUTRA_VEZ: Final = "Escreva o stock outra vez:"
 MSG_ECO_DO_STOCK: Final = "O stock fica assim?"
 MSG_BOTAO_ANTIGO: Final = "Esse botão já não vale: essa pergunta já foi respondida."
 MSG_EM_REVISAO: Final = (
-    "Este produto ficou para revisão da nossa equipa antes de ser publicado. Avisamos quando estiver decidido."
+    "Este produto ainda não está à venda: uma pessoa da nossa equipa vai ver o nome. Dizemos-lhe por aqui "
+    "quando houver resposta. Se não a receber, escreva «olá»."
+)
+#: Com a `KAMBA_AVISOS_AO_DONO` desligada ninguem lhe leva a resposta, e por isso nao se promete (KAM-503).
+MSG_EM_REVISAO_SEM_AVISO: Final = (
+    "Este produto ainda não está à venda: uma pessoa da nossa equipa vai ver o nome. Para saber a resposta, "
+    "fale com a KAMBÁ."
 )
 MSG_PUBLICACAO_EM_CURSO: Final = (
     "Ainda estou a publicar. Toque outra vez no mesmo botão daqui a pouco para ver se ficou."
@@ -531,7 +538,8 @@ MSG_NOME_RECUSADO: Final = (
     "Este nome não pode ser usado no catálogo. O produto continua publicado com o nome anterior."
 )
 MSG_NOME_EM_REVISAO: Final = (
-    "Este nome novo precisa de ser revisto pela nossa equipa. O produto continua publicado com o nome anterior."
+    "Não posso usar este nome sem uma pessoa o ver. O produto continua publicado com o nome anterior. "
+    "Se quiser, escreva outro nome."
 )
 MSG_NOME_POR_CONFIRMAR: Final = (
     "Não consegui confirmar a mudança do nome agora. Escreva outra vez daqui a pouco."

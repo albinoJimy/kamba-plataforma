@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from k3s_staging import aplicar, carrinho, conversa, jornada, stock
@@ -26,6 +28,14 @@ class TestGuiao(unittest.TestCase):
         with mock.patch.object(jornada, "guiao", return_value="outro guiao\n"):
             with self.assertRaises(aplicar.Recusado):
                 carrinho.guiao("staging", ["k"], CONFIGURACAO)
+
+    def test_o_que_sai_por_evento_nao_passa_por_resposta(self) -> None:
+        """Nos guioes que compram, as instrucoes de pagamento podem chegar entre a resposta e a leitura dela."""
+        fonte = Path(__file__).resolve().parents[3] / "services/agr/src/kamba_agr/eventos/notificacao.py"
+        accao = re.search(r'^ACCAO_AO_CLIENTE: Final = "(\w+)"$', fonte.read_text(encoding="utf-8"), re.M)
+        self.assertIsNotNone(accao, "a chave dos avisos mudou de sitio: reveja a `dizer`")
+        dizer = carrinho.MEDICAO.split("def dizer(")[1].split("\ndef ")[0]
+        self.assertIn(f"AND chave NOT LIKE '%%:{accao[1]}%%' ORDER BY criado_at DESC LIMIT 1", dizer)
 
     def test_so_staging(self) -> None:
         with self.assertRaises(aplicar.Recusado):

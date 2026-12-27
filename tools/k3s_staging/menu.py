@@ -76,7 +76,6 @@ def com_o_que_ficou_a_meio(cliente):
     esperar(lambda: len(cobrancas(cliente)) == 1, 60)
     exigir("a encomenda", len(cobrancas(cliente)) == 1 == encomendas(cliente), "nao nasceu com a cobranca dela")
     numero = list(cobrancas(cliente))[0]
-    time.sleep(5)  # as instrucoes de pagamento saem por evento, e podiam passar pela resposta seguinte
     r = abertura(cliente, "a retoma do pedido", ["pagar:" + numero, "menu:ver", "falar_com_humano"])
     exigir("a referencia do pedido", numero in r["texto"] and "Kz" in r["texto"], "nao diz qual, ou quanto", reply_id=r["id"])
     antes = cobrancas(cliente)

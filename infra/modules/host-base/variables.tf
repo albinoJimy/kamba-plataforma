@@ -115,6 +115,9 @@ variable "chaves_ssh_de_breakglass" {
                 2026-12-25). Leva tambem a `pessoa`, um codigo e nunca um nome
                 verdadeiro: e ele que conta quando a decisao pede duas pessoas.
                 **Duas chaves da mesma pessoa levam o mesmo codigo.**
+                Decide tambem os nomes;
+      nomes     so aprovar ou recusar o nome de um produto que ficou por
+                rever, na mesma consola e com a `pessoa` (KAM-503).
 
     Vazia por omissao, como a de administracao: nao ha host. As chaves ficam
     num ficheiro de root (`/etc/ssh/kamba-breakglass/authorized_keys`), e nao
@@ -130,8 +133,8 @@ variable "chaves_ssh_de_breakglass" {
   default = []
 
   validation {
-    condition     = alltrue([for c in var.chaves_ssh_de_breakglass : contains(["operacao", "revisao", "pagamentos"], c.perfil)])
-    error_message = "cada chave de break-glass tem o perfil operacao, revisao ou pagamentos (KAM-263, KAM-484)."
+    condition     = alltrue([for c in var.chaves_ssh_de_breakglass : contains(["operacao", "revisao", "pagamentos", "nomes"], c.perfil)])
+    error_message = "cada chave de break-glass tem o perfil operacao, revisao, pagamentos ou nomes (KAM-263, KAM-484, KAM-503)."
   }
 
   validation {
@@ -141,8 +144,8 @@ variable "chaves_ssh_de_breakglass" {
 
   validation {
     condition = alltrue([for c in var.chaves_ssh_de_breakglass :
-    c.perfil == "pagamentos" ? can(regex("^[a-z][a-z0-9-]{1,31}$", c.pessoa)) : c.pessoa == ""])
-    error_message = "uma chave de pagamentos leva a pessoa, um codigo em minusculas; as outras nao a levam (KAM-484)."
+    contains(["pagamentos", "nomes"], c.perfil) ? can(regex("^[a-z][a-z0-9-]{1,31}$", c.pessoa)) : c.pessoa == ""])
+    error_message = "uma chave de pagamentos ou de nomes leva a pessoa, um codigo em minusculas; as outras nao a levam (KAM-484)."
   }
 
   validation {

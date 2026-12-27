@@ -19,7 +19,8 @@ em ≤ 1 dia útil de Luanda, p90.
 | Quem abre | Tipo | Chave (`motivo_codigo`) |
 |---|---|---|
 | O KYC K1 (KAM-087), quando a decisão é fila | `kyc` | `kyc_k1` — um caso de K1 por onboarding |
-| O screening (KAM-088), numa `condicional` | `categoria` (a declarada) ou `catalogo` (um produto) | `screening:<sha256 do conteúdo>` |
+| O screening (KAM-088), numa `condicional` | `categoria` (a declarada) | `screening:<sha256 do conteúdo>` |
+| O processo de lote (KAM-503), num nome de produto por rever | `catalogo` | `nome:<sha256 do sku, da política e do conteúdo>`. Decide-se na consola do acesso de excepção: [`runbooks/nome-por-rever.md`](runbooks/nome-por-rever.md) |
 | O guia do Embedded Signup (KAM-093) | `es_falhado` | `es_falhado` |
 | A amostragem de aprovações automáticas | `auditoria` | `amostra:<onboarding_id>` |
 | A saga (KAM-091), o T&S (KAM-097) e o recurso de uma sanção | `saga`, `trust`, `recurso` | do chamador |
@@ -194,3 +195,4 @@ métricas `ts_*` no mesmo `/metrics`.
 | 1.1 | Novembro 2026 | **KAM-196**: a consola `/equipa` (§5, nova), a identidade da equipa e os avisos ao dono saem do §4; entram nele o IdP e as contas (fundador), o processo de lote (KAM-198), a via de e-mail e o motivo escolhido na decisão. | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-198**: o processo de lote do onboarding (§6, nova). Saem do §4 o processo de lote e a quota entre processos; entram nele o aviso ao dono, que não tem via no lote, e o `amostrar` do KAM-092 como item próprio. | Equipa KAMBÁ |
 | 1.3 | Novembro 2026 | **KAM-202**: a decisão humana de screening grava-se como `kamba_batch` (decisão do fundador de 2026-11-20), e a `KAMBA_LOTE_APP_DB_URL` passa a servir as leituras da activação e o consumidor de T&S (§6). | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | **KAM-503**: §1, o processo de lote abre os casos dos nomes de produtos, com chave própria, e uma pessoa decide-os pela chave dela. | Equipa KAMBÁ (redigido por agente) |

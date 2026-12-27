@@ -1374,10 +1374,16 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.escreva_o_bairro"
 
   - id: vendedor_entrega_referencia
-    texto: "Escreva a rua e um ponto de referência para a entrega, ou envie a localização no botão. Se a entrega é noutro sítio, escreva «outra zona»."
-    accao_seguinte: "escrever a rua e a referência, ou enviar a localização"
+    texto: "Escreva a rua e um ponto de referência para a entrega. Se a entrega é noutro sítio, escreva «outra zona»."
+    accao_seguinte: "escrever a rua e a referência"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.referencia"
+
+  - id: botao_da_localizacao
+    texto: "Se preferir, envie a localização neste botão."
+    accao_seguinte: "enviar a localização, ou escrever a rua que a mensagem anterior pede"
+    copias:
+      - "packages/core-ts/src/resposta/efeito.ts#TEXTO_DO_BOTAO_DA_LOCALIZACAO"
 
   - id: vendedor_entrega_morada_guardada
     texto: "A loja recebe a morada com o pedido. Se faltar alguma coisa, escreva-a antes de confirmar."

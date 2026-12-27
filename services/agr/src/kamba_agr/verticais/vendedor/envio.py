@@ -555,8 +555,7 @@ def send(deps: Dependencias):
         # A lista seleccionavel (KAM-375), pela mesma razao: so vai quando existe.
         lista = tuple(rascunho.get("lista") or ())
         final = com_apresentacao(deps, estado, texto)
-        # KAM-395: a Meta corta o texto deste pedido nos 1024 caracteres. Um maior sai como texto, que
-        # tambem pede a morada escrita.
+        # KAM-395: a base recusa o botao com um texto de mais de 1024 caracteres, e a pergunta sai so.
         pede = bool(rascunho.get("pede_localizacao")) and len(final) <= MAXIMO_DO_TEXTO_COM_BOTOES
         await deps.saida.enfileirar(
             estado,

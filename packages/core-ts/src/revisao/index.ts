@@ -44,11 +44,21 @@ export {
   METRICA_CASOS,
   METRICA_DECISOES,
   METRICA_FALSOS_APROVADOS,
+  METRICA_NOMES_PARADOS,
   METRICA_P90,
   MetricasDaRevisao,
   type Contador,
   type LinhaDaVista,
 } from "./metricas.ts";
+export {
+  NomesComFalhasError,
+  SQL_EMITIR_NOME_REVISTO,
+  SQL_NOMES_PARADOS,
+  SQL_NOMES_SEM_CASO,
+  TIPO_NOME_REVISTO,
+  abrirNomes,
+  emitirNomeRevisto,
+} from "./nomes.ts";
 export {
   FASES_ELEGIVEIS,
   ServicoDeRevisao,

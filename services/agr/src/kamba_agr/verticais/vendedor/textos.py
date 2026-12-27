@@ -616,7 +616,9 @@ TEXTOS_DO_LEVANTAMENTO: Final = {
     ),
 }
 
-#: KAM-395, aprovados pelo fundador a 2026-12-25: so saem com `KAMBA_ENTREGA_AO_DOMICILIO=ligada`.
+#: KAM-395, aprovados pelo fundador a 2026-12-25, menos a `referencia` (KAM-505, *proposta*): basta
+#: escrever, e o botao da localizacao sai noutra mensagem, que o WhatsApp do computador nao mostra.
+#: So saem com `KAMBA_ENTREGA_AO_DOMICILIO=ligada`.
 #: **Nenhum tem algarismos**: a zona e o preco saem na linha ao lado, de um *fact*.
 TEXTOS_DA_ENTREGA: Final = {
     "qual_modalidade": "Como quer receber o pedido?",
@@ -625,8 +627,8 @@ TEXTOS_DA_ENTREGA: Final = {
     "qual_bairro": "Em que bairro é a entrega? Escolha na lista.",
     "escreva_o_bairro": "Em que bairro é a entrega? Escreva o nome.",
     "referencia": (
-        "Escreva a rua e um ponto de referência para a entrega, ou envie a localização no "
-        "botão. Se a entrega é noutro sítio, escreva «outra zona»."
+        "Escreva a rua e um ponto de referência para a entrega. Se a entrega é noutro sítio, "
+        "escreva «outra zona»."
     ),
     "morada_guardada": (
         "A loja recebe a morada com o pedido. Se faltar alguma coisa, escreva-a antes de confirmar."

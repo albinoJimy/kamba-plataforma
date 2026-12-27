@@ -1381,6 +1381,7 @@ def main() -> int:
         "cancelamentos": None if cliente_do_com is None else CancelamentosPeloCom(cliente_do_com),
         "ultima_resposta": leitor_da_ultima_resposta(ligar_para_leitura, prazo_s=TTL_DO_CARRINHO_S),
         "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
+        "avisos_ao_dono": os.environ.get(VARIAVEL_DOS_AVISOS_AO_DONO, "") == "ligada",
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
         "carrinhos_guardados": CarrinhosGuardados(
             cliente_do_com,

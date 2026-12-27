@@ -707,6 +707,11 @@ export const INVENTARIO: readonly Entrada[] = [
     ocorrencias: 2,
     razao: "telefones que a pesquisa pelo codigo nao pode tomar por um artigo (KAM-385)",
   },
+  {
+    ficheiro: "packages/core-ts/tests_bd/nomes.bd.test.ts",
+    ocorrencias: 5,
+    razao: "um codigo de artigo que se parece com um telefone, para a decisao do nome o aceitar (KAM-503)",
+  },
 ];
 
 /** O que o *scan* mediu num ficheiro. */

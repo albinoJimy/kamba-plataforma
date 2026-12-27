@@ -5731,6 +5731,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
       vista: async () => casos.map(() => ({ tipo: "kyc", estado: "aberto", filaEm, primeiraDecisaoEm: null })),
       contadores: async () =>
         casos.map((c) => ({ tipo: "kyc", motivo: c.motivoCodigo.split(":")[0], decisao: null, n: 1 })),
+      nomesParados: async () => 1,
     };
     const servico = {
       drenarTriagem: async () => 0,
@@ -5763,6 +5764,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
           "review_casos",
           "review_decisoes",
           "review_falsos_aprovados_ratio",
+          "review_nomes_parados",
         ];
         const series = nomes.filter((n) => new RegExp(`^# TYPE ${n} gauge$`, "m").test(entrada.corpo)).length;
         const contados = /^review_casos\{tipo="kyc",estado="aberto"\} 2$/m.test(entrada.corpo);

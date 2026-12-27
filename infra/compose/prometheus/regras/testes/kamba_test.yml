@@ -949,6 +949,51 @@ tests:
         alertname: conteudos_por_medir
         exp_alerts: []
 
+  # KAM-503.
+  - interval: 1m
+    name: "nomes_por_rever_parados: um nome parado, TEM de disparar um quarto de hora depois"
+    input_series:
+      - series: 'review_nomes_parados{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0 1x20 0x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: nomes_por_rever_parados
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: nomes_por_rever_parados
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ha nomes de produtos a espera de uma pessoa ha tempo a mais. O dono foi avisado de que teria resposta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
+      - eval_time: 40m
+        alertname: nomes_por_rever_parados
+        exp_alerts: []
+
+  - interval: 1m
+    name: "nomes_por_rever_por_medir: sem serie, TEM de disparar"
+    input_series:
+      - series: 'review_nomes_parados{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '_x30 0x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: nomes_por_rever_por_medir
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: nomes_por_rever_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ninguem esta a medir os nomes de produtos por rever; um parado nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
+      - eval_time: 40m
+        alertname: nomes_por_rever_por_medir
+        exp_alerts: []
+
   - interval: 1m
     name: "confirmacoes_suspensas_por_ler: sem serie, TEM de disparar"
     input_series:

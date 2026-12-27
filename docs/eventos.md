@@ -545,6 +545,7 @@ emite é especulação.
 | `tenant.reactivated` | TEN | IDX, CHR, DAT | tenant | P0 | P | — *(o envelope diz tudo)* |
 | `tenant.closed` | TEN | IDX, CHR, DAT | tenant | P0 | P | `motivo` |
 | `catalog.product_changed` | COM | IDX | product | P0 | P | `sku`, `estado` |
+| `catalog.name_reviewed` | GOV (processo de lote) | AGR (avisa o dono) | sku | P0 | P | `sku`, `decisao` |
 | `catalog.price_changed` | COM | DAT | product | P0 | P | `sku`, `preco_tipo`, `preco_minor`?, `currency` |
 | `stock.reserved` | COM | DAT | sku | P0 | P | `sku`, `order_id`, `qty`, `expira_at` |
 | `stock.released` | COM | DAT | sku | P0 | P | `sku`, `order_id`, `qty`, `motivo` |
@@ -615,3 +616,4 @@ fica o que o envelope não traz e mais nada.
 | 1.17 | Dezembro 2026 | **KAM-399.** §10: o `order.exception` ganha a `v4`, com o pedido do cliente para cancelar uma encomenda paga e a decisão da loja, que o AGR lê para avisar o dono e o cliente. | Equipa KAMBÁ (redigido por agente) |
 | 1.18 | Dezembro 2026 | **KAM-408.** §10: entra o `order.delivery_changed`, a encomenda que saiu, foi entregue ou não se conseguiu entregar, que o AGR lê para avisar o cliente. | Equipa KAMBÁ (redigido por agente) |
 | 1.19 | Dezembro 2026 | **KAM-450.** Decisão aberta 11: a guarda de telefone deixa de recusar um UUID com hífenes. | Equipa KAMBÁ (redigido por agente) |
+| 1.20 | Dezembro 2026 | **KAM-503.** §10: entra o `catalog.name_reviewed`, o nome de um produto que uma pessoa da KAMBÁ aprovou ou recusou, que o AGR lê para avisar o dono. | Equipa KAMBÁ (redigido por agente) |
