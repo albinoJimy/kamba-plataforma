@@ -104,6 +104,8 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-520](tickets/KAM-520.md) | A página «Vendas» desconta o que a loja já devolveu aos clientes | fix | S | P2 | KAM-407, KAM-411, KAM-412 |
 | [KAM-530](tickets/KAM-530.md) | Um registo aprovado chega a loja: a saga corre em produção | feature | L | P1 | KAM-091, KAM-417, KAM-448 |
 | [KAM-531](tickets/KAM-531.md) | O dono entrega os documentos e a loja é avaliada | feature | L | P1 | KAM-087, KAM-088, KAM-089, KAM-484 |
+| [KAM-537](tickets/KAM-537.md) | O que ficou de fora da criação de lojas: a loja que pára no primeiro passo, os recursos órfãos e o abandono | feature | M | P2 | KAM-530 |
+| [KAM-538](tickets/KAM-538.md) | O dono sabe sempre o que se decidiu, e a consola `/equipa` | feature | M | P1 | KAM-196, KAM-530, KAM-531 |
 
 ---
 
@@ -2939,7 +2941,7 @@ Testes: os do AGR, os do core-ts e os de base de dados da revisão nova.
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-089 |
-| Bloqueia | KAM-092, KAM-198 |
+| Bloqueia | KAM-092, KAM-198, KAM-538 |
 | Responsável sugerido | Engenheiro de Plataforma (GOV), com o Responsável de Segurança |
 | Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (bloco KAM-089 e a sua verificação), `02_Dicionario_de_Dados_Canonico.md` (§3.61), `../docs/revisao.md`, `../docs/tecnica/08_Seguranca_Conformidade.md` (§6, MFA no acesso humano), ADR-015 |
 
