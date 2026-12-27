@@ -480,6 +480,7 @@ FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
 APOIO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
 AJUDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ajuda.py"
+VARIANTES_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/variantes.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
@@ -7886,6 +7887,15 @@ MUTACOES = [
     ("variantes: o EXECUTE vai para todos", REV_VARIANTES,
      'op.execute(f"REVOKE ALL ON FUNCTION {DEFINIR} FROM PUBLIC")', "pass  # sem REVOKE", PRODUTOS),
     ("variantes: a descida perde-as", REV_VARIANTES, "    if linhas:\n", "    if False:\n", PRODUTOS),
+    # As da conversa, em `test_variantes_na_conversa.py`.
+    ("variantes: o que o cliente recusa escolhe-se", VARIANTES_NO_AGR,
+     "        if _negado(palavras, frase, a.sitio):\n", "        if False:\n", "agr_unit"),
+    ("variantes: oferece-se uma combinacao esgotada", VARIANTES_NO_AGR,
+     "com_stock = [c for c in v.combinacoes if c.com_stock]", "com_stock = list(v.combinacoes)", "agr_unit"),
+    ("variantes: um tamanho que nao ha le-se como quantidade", VARIANTES_NO_AGR,
+     "            elif com_fracos and _TAMANHO", "            elif False and _TAMANHO", "agr_unit"),
+    ("variantes: depois de uma recusa escolhe-se pelo cliente", VARIANTES_NO_AGR,
+     "if len(valores) == 1 and eixo.chave not in recusados:", "if len(valores) == 1:", "agr_unit"),
     # ------------------------------------------- KAM-053, o ledger de pagamentos
     #
     # Nove, e cada uma ataca **uma** barreira do ticket. A ordem e a do que custa
@@ -13658,6 +13668,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_espera_pela_resposta",
     # KAM-440: idem, para as mutacoes `encomenda incerta:` do AGR.
     "test_encomenda_incerta",
+    # KAM-389: idem, para as mutacoes `variantes:` do AGR.
+    "test_variantes_na_conversa",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
