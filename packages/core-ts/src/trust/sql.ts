@@ -441,6 +441,46 @@ export const SQL_MUDANCAS_DE_CONTA_SEM_CASO = `
    LIMIT 500
 `;
 
+/**
+ * As mudanças de conta que o dono confirmou (KAM-504) e que ainda não estão em
+ * nenhum caso `trust`, com o caso da loja a que se juntam, se houver. Diz se um
+ * sinal já está num caso a **evidência** dele, e não a chave: um caso junta
+ * várias mudanças.
+ *
+ * Só se juntam a um caso que **ninguém abriu**: ver um caso passa-o a
+ * `em_analise`, e juntar-lhe uma mudança depois disso deixava decidir sem a ter
+ * visto. Nesse caso abre-se outro, a que as seguintes se juntam.
+ */
+export const SQL_CONTAS_CONFIRMADAS_SEM_CASO = `
+  SELECT s.id::text AS id, s.tenant_id::text AS tenant_id, s.ocorrido_em,
+         coalesce((s.detalhe ->> 'primeira_conta')::boolean, false) AS primeira,
+         (SELECT c.motivo_codigo FROM platform.review_case c
+           WHERE c.tenant_id = s.tenant_id AND c.tipo = 'trust'
+             AND starts_with(c.motivo_codigo, 'sancao_suspensao:conta_confirmada.')
+             AND c.estado IN ('em_triagem_automatica', 'aberto')
+           ORDER BY c.criado_at DESC, c.id LIMIT 1) AS caso
+    FROM platform.ts_signal s
+   WHERE s.tipo = 'mudanca_de_conta_confirmada'
+     AND NOT EXISTS (SELECT 1 FROM platform.review_case c
+                      WHERE c.tenant_id = s.tenant_id AND c.tipo = 'trust'
+                        AND c.evidencias @> jsonb_build_array(
+                              jsonb_build_object('tipo', 'ts_signal', 'ref', s.id::text)))
+   ORDER BY s.ocorrido_em, s.id
+   LIMIT 500
+`;
+
+/** As mudanças confirmadas que já estão num caso, para o motivo as dizer todas. */
+export const SQL_CONTAS_CONFIRMADAS_DO_CASO = `
+  SELECT s.id::text AS id, s.ocorrido_em,
+         coalesce((s.detalhe ->> 'primeira_conta')::boolean, false) AS primeira
+    FROM platform.review_case c
+    JOIN platform.ts_signal s
+      ON s.tenant_id = c.tenant_id AND s.tipo = 'mudanca_de_conta_confirmada'
+     AND c.evidencias @> jsonb_build_array(jsonb_build_object('tipo', 'ts_signal', 'ref', s.id::text))
+   WHERE c.tenant_id = $1 AND c.tipo = 'trust' AND c.motivo_codigo = $2
+   ORDER BY s.ocorrido_em, s.id
+`;
+
 // ------------------------------------------------------------------ adaptadores
 
 type Linha = Record<string, unknown>;

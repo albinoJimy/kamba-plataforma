@@ -40,11 +40,12 @@ import type { Passo, PoliticaDeRisco, Severidade, TipoDeSinal } from "./regras.t
 /**
  * As chaves que o `detalhe` de um sinal admite. A base fecha-as por `CHECK`
  * (`ts_signal_detalhe_ck`). A `fonte` é do KAM-209 (revisão `0088`): o nome e a
- * versão da fonte das referências do `preco_anomalo`.
+ * versão da fonte das referências do `preco_anomalo`. A `primeira_conta` é do
+ * KAM-504 (revisão `0156`): se a loja não tinha IBAN.
  */
-export const CHAVES_DO_DETALHE = ["order_id", "coincidencia", "contagem", "sku", "versao_politica", "pedidos", "fonte"] as const;
+export const CHAVES_DO_DETALHE = ["order_id", "coincidencia", "contagem", "sku", "versao_politica", "pedidos", "fonte", "primeira_conta"] as const;
 export type ChaveDoDetalhe = (typeof CHAVES_DO_DETALHE)[number];
-export type DetalheDoSinal = Readonly<Partial<Record<ChaveDoDetalhe, string | number | readonly string[]>>>;
+export type DetalheDoSinal = Readonly<Partial<Record<ChaveDoDetalhe, string | number | boolean | readonly string[]>>>;
 
 /** Um sinal por gravar. A severidade não vem de quem grava: é a do tipo. */
 export interface SinalNovo {
@@ -167,6 +168,8 @@ export interface LimiaresDoServico {
   readonly diasDoRecurso: number;
   /** Prioridade do caso de uma proposta grave (1 é a mais urgente). */
   readonly prioridadeDaProposta: number;
+  /** A de um caso de mudança de conta confirmada (KAM-504): vê-se, sem passar à frente das outras. */
+  readonly prioridadeDaContaConfirmada: number;
 }
 
 /**
@@ -176,6 +179,7 @@ export interface LimiaresDoServico {
 export const LIMIARES_DO_SERVICO: LimiaresDoServico = {
   diasDoRecurso: LIMIARES_POR_OMISSAO.diasDoRecursoDeTrust,
   prioridadeDaProposta: 3,
+  prioridadeDaContaConfirmada: 5,
 };
 
 export type Relogio = () => Date;

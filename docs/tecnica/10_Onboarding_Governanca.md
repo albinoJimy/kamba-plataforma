@@ -481,7 +481,7 @@ A lista é *policy-as-code* versionada (nome, palavras-chave, regras, fonte, dat
 
 | Ameaça | Sinais | Resposta |
 |---|---|---|
-| **Burlas** (PME que cobra e não entrega) | tenant novo com pedidos de valor alto; queixas; entregas não confirmadas; mudança de conta/NIF | limite de valor (`ManualProvider`, `00` §6.1); suspensão; investigação |
+| **Burlas** (PME que cobra e não entrega) | tenant novo com pedidos de valor alto; queixas; entregas não confirmadas; mudança de conta/NIF (a conta que o dono confirma no WhatsApp vai só a uma pessoa, KAM-504) | limite de valor (`ManualProvider`, `00` §6.1); suspensão; investigação |
 | **Listagens falsas** | fotos reutilizadas de outro tenant (*hash* perceptual); preços absurdos; fotografias de catálogos online | rejeição do produto; revisão do tenant |
 | **Auto-compra** (fabricar histórico/reviews) | comprador com o mesmo BSUID/HMAC, dispositivo ou conta de pagamento do dono; pagamento circular; reviews em rajada | review só de **pedido pago e entregue** (`00` §12); sem Score no Piloto; anulação de avaliação e de comissão |
 | **Reviews falsas / retaliação** | contas novas; textos duplicados | moderação; sem edição pelo vendedor; etiqueta de origem (E3 requisito 23) |

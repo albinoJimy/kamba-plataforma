@@ -164,6 +164,11 @@ class TestDominios(ComBase):
     def test_a_severidade_da_base_e_a_do_modulo_tipo_a_tipo(self) -> None:
         cursor = self.ligar("admin").cursor()
         tenant = factories.tenant(cursor)
+        # O dono da tabela: so ele grava uma `mudanca_de_conta_confirmada` (KAM-504).
+        factories.contexto(cursor, tenant)
+        cursor.execute("SELECT format('SET LOCAL ROLE %I', pg_get_userbyid(relowner)) "
+                       "FROM pg_class WHERE oid = 'platform.ts_signal'::regclass")
+        cursor.execute(cursor.fetchone()[0])
         for tipo, severidade in _severidades_ts().items():
             for tentada in ("baixa", "media", "alta"):
                 with self.subTest(tipo=tipo, severidade=tentada):

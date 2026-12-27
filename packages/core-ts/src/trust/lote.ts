@@ -6,7 +6,8 @@
  * nao_entrega     varrerNaoEntregas    pedidos pagos sem entrega há mais de N dias
  * fotos           varrerFotos          o mesmo phash noutro tenant (informativo)
  * encerramentos   fecharEncerramentos  o encerrado de quem não recorreu no prazo
- * mudancas_de_conta                    o caso `trust` de cada mudança de conta ou NIF
+ * mudancas_de_conta                    o caso `trust` de cada mudança de conta ou NIF,
+ *                                      e um por loja das que o dono confirmou (KAM-504)
  * compradores_do_dono  varrerCompradoresDoDono  o comprador noutro tenant do mesmo dono (KAM-208)
  * pseudonimos     purgarPseudonimos    a retenção do pseudónimo sem tenant (KAM-208)
  * precos          varrerPrecos         o `avaliarPreco` sobre cada oferta publicada (KAM-209)
@@ -51,7 +52,13 @@ import type { Passo, TipoDeSinal } from "./regras.ts";
 import { POLITICA_DE_RISCO, type PoliticaDeRisco } from "./regras.ts";
 import type { SinalGravado } from "./contrato.ts";
 import type { ServicoDeTrust } from "./servico.ts";
-import { RepositorioDeTrustSql, SQL_MUDANCAS_DE_CONTA_SEM_CASO, type ClienteSql } from "./sql.ts";
+import {
+  RepositorioDeTrustSql,
+  SQL_CONTAS_CONFIRMADAS_DO_CASO,
+  SQL_CONTAS_CONFIRMADAS_SEM_CASO,
+  SQL_MUDANCAS_DE_CONTA_SEM_CASO,
+  type ClienteSql,
+} from "./sql.ts";
 
 /** O actor das linhas de auditoria das varreduras: o processo, e não uma pessoa. */
 export const ACTOR_DAS_VARREDURAS = "onboarding-lote";
@@ -67,6 +74,28 @@ export const SQL_AUDITAR_VARREDURA = `
 export const MOTIVO_DA_MUDANCA_DE_CONTA = "mudanca de conta de pagamento ou de NIF depois da activacao";
 export const JUSTIFICACAO_DA_MUDANCA_DE_CONTA =
   "o destino do dinheiro de uma loja activa mudou; suspender ate a mudanca se confirmar e decisao do revisor";
+
+export const JUSTIFICACAO_DA_CONTA_CONFIRMADA =
+  "o dono confirmou a conta nova no WhatsApp dele; suspender e decisao do revisor, se a conta nao for da loja";
+
+/** Uma mudança de conta que o dono confirmou, como a varredura a lê. */
+interface ContaConfirmada {
+  readonly id: string;
+  readonly em: Date;
+  readonly primeira: boolean;
+}
+
+/** As datas que o motivo escreve. O caso leva todas como evidência; o texto tem tecto na base. */
+const DATAS_NO_MOTIVO = 20;
+
+/** O motivo interno: quantas foram, quando, e se a loja ainda não tinha conta. Nunca a conta. */
+export function motivoDaContaConfirmada(mudancas: readonly { readonly em: Date; readonly primeira: boolean }[]): string {
+  const datas = mudancas
+    .slice(-DATAS_NO_MOTIVO)
+    .map((m) => `${m.em.toISOString().slice(0, 16).replace("T", " ")}${m.primeira ? " (primeiro preenchimento)" : ""}`);
+  const antes = mudancas.length > DATAS_NO_MOTIVO ? ", as ultimas" : "";
+  return `mudancas de conta confirmadas pelo dono no WhatsApp: ${mudancas.length}${antes} (UTC): ${datas.join("; ")}`;
+}
 
 /** Uma volta a cada hora: o prazo mais curto que estas regras medem é de dias (*proposta*). */
 export const INTERVALO_DO_TRUST_POR_OMISSAO_MS = 3_600_000;
@@ -237,9 +266,13 @@ export class CicloDoTrust {
    * `suspensao`, com a justificação do salto escrita: o dinheiro de uma loja
    * activa passou a ir para outro sítio, e a **suspensão** é de um revisor
    * (*proposta*). A escada automática corre sobre este sinal como sobre
-   * qualquer outro, com os pesos da `POLITICA_DE_RISCO` do KAM-097: duas
-   * mudanças (peso 30 cada) chegam à `limitacao` antes de o revisor ver o caso.
-   * É a política, *proposta*, e calibra-se com ela.
+   * qualquer outro, com os pesos da `POLITICA_DE_RISCO` do KAM-097: sem outros
+   * sinais, a segunda mudança no mesmo dia dá o `aviso` e a terceira a
+   * `limitacao`, porque o risco decai logo e arredonda para baixo (uma dá 29, e
+   * não 30). É a política, *proposta*, e calibra-se com ela.
+   *
+   * **As que o dono confirmou são outras** (KAM-504, decisão do fundador de
+   * 2026-12-27): ver `#contasConfirmadas`.
    */
   async #mudancasDeConta(): Promise<number> {
     let n = 0;
@@ -276,7 +309,63 @@ export class CicloDoTrust {
         primeiraFalha ??= erro;
       }
     }
+    try {
+      n += await this.#contasConfirmadas();
+    } catch (erro) {
+      primeiraFalha ??= erro;
+    }
     await this.#o.lote.query(SQL_AUDITAR_VARREDURA, [ACTOR_DAS_VARREDURAS, "mudancas_de_conta", `mudancas_de_conta:${n}`]);
+    if (primeiraFalha !== undefined) throw primeiraFalha;
+    return n;
+  }
+
+  /**
+   * As mudanças que o dono confirmou no WhatsApp, com o mesmo dono há 30 dias:
+   * um caso por loja, para uma pessoa ver, e **nenhum passo automático**. A
+   * escada não corre, e o sinal pesa zero e é de severidade baixa: não soma ao
+   * risco dos outros nem desce o nível de confiança. Quem decide se um sinal é
+   * destes é a base (`ts_mudanca_de_conta`, revisão `0156`), e não este código.
+   *
+   * O caso continua a propor a `suspensao`: rejeitá-lo suspende a loja, como nas
+   * outras. Devolve quantos casos novos abriu.
+   *
+   * shortcut: uma mudança que se junte no instante em que alguém abre o caso
+   * fica nele sem essa pessoa a ter lido; revê-se se a decisão passar a levar a
+   * versão do caso que o revisor viu.
+   */
+  async #contasConfirmadas(): Promise<number> {
+    const porLoja = new Map<string, { caso: string | null; novas: ContaConfirmada[] }>();
+    for (const l of (await this.#o.lote.query(SQL_CONTAS_CONFIRMADAS_SEM_CASO)).rows) {
+      const tenantId = String(l["tenant_id"]);
+      const loja = porLoja.get(tenantId) ?? { caso: l["caso"] === null ? null : String(l["caso"]), novas: [] };
+      loja.novas.push(contaDaLinha(l));
+      porLoja.set(tenantId, loja);
+    }
+    let n = 0;
+    let primeiraFalha: unknown;
+    for (const [tenantId, { caso, novas }] of porLoja) {
+      try {
+        const juntas =
+          caso === null ? [] : (await this.#o.lote.query(SQL_CONTAS_CONFIRMADAS_DO_CASO, [tenantId, caso])).rows.map(contaDaLinha);
+        const todas = [...juntas, ...novas];
+        const r = await this.#o.servico.proporSancao({
+          tenantId,
+          passo: "suspensao",
+          motivoInterno: motivoDaContaConfirmada(todas),
+          sinais: todas.map((m) => m.id),
+          justificacaoDoSalto: JUSTIFICACAO_DA_CONTA_CONFIRMADA,
+          // A mais antiga por ver: duas voltas ao mesmo tempo pedem o mesmo caso.
+          chave: caso === null ? `conta_confirmada.${novas[0]!.id}` : caso.slice(caso.indexOf(":") + 1),
+          recomendar: false,
+        });
+        // Decidido entretanto: ficam por ver, e a volta seguinte abre outro.
+        if (r.estado === "nao_elegivel" || r.estado === "ja_decidido") continue;
+        if (!r.repetido) n++;
+        for (const _ of novas) this.#o.metricas.sinal("mudanca_de_conta_confirmada");
+      } catch (erro) {
+        primeiraFalha ??= erro;
+      }
+    }
     if (primeiraFalha !== undefined) throw primeiraFalha;
     return n;
   }
@@ -287,4 +376,9 @@ export class CicloDoTrust {
     await this.#o.lote.query(SQL_AUDITAR_VARREDURA, [ACTOR_DAS_VARREDURAS, "encerramentos", `encerramentos:${n}`]);
     return n;
   }
+}
+
+function contaDaLinha(l: Readonly<Record<string, unknown>>): ContaConfirmada {
+  const em = l["ocorrido_em"];
+  return { id: String(l["id"]), em: em instanceof Date ? em : new Date(String(em)), primeira: l["primeira"] === true };
 }

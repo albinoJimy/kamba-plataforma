@@ -4627,6 +4627,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.ts_limitacao_do_catalogo": set(),
     "platform.ts_mudanca_de_conta": set(),
     "platform.ts_sanction_regras": set(),
+    "platform.ts_signal_confirmada": set(),
     "platform.ts_signal_instante": set(),
     "platform.verify_ledger_chain": {"kamba_audit", "kamba_batch"},
     "platform.waitlist_entry_do_caso": set(),

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.277"
+versao_dicionario: "1.278"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -19527,11 +19527,12 @@ entradas:
       - "versao_politica"
       - "pedidos"
       - "fonte"
+      - "primeira_conta"
       - "CHECK"
     variantes_literais: []
   - seccao: "3.68"
     conceito: "Tipo de sinal"
-    canonico: "ts_signal.tipo ∈ {auto_compra, burla_provavel, confirmacao_suspeita, foto_repetida, preco_anomalo, queixa_recorrente, nao_entrega, mudanca_de_conta, violacao_de_categoria, comprador_noutra_loja_do_dono}"
+    canonico: "ts_signal.tipo ∈ {auto_compra, burla_provavel, confirmacao_suspeita, foto_repetida, preco_anomalo, queixa_recorrente, nao_entrega, mudanca_de_conta, violacao_de_categoria, comprador_noutra_loja_do_dono, mudanca_de_conta_confirmada}"
     literais:
       - "ts_signal.tipo"
       - "auto_compra"
@@ -19544,6 +19545,7 @@ entradas:
       - "mudanca_de_conta"
       - "violacao_de_categoria"
       - "comprador_noutra_loja_do_dono"
+      - "mudanca_de_conta_confirmada"
     nomes:
       - "ts_signal.tipo"
       - "auto_compra"
@@ -19556,7 +19558,9 @@ entradas:
       - "mudanca_de_conta"
       - "violacao_de_categoria"
       - "comprador_noutra_loja_do_dono"
+      - "mudanca_de_conta_confirmada"
     nomes_nota:
+      - "mudanca_de_conta_confirmada"
       - "comprador_noutra_loja_do_dono"
       - "mudanca_de_conta"
       - "preco_anomalo"
@@ -34150,6 +34154,58 @@ entradas:
       - "falhado"
       - "ligacao_recusada"
     variantes_literais: []
+  - seccao: "3.152"
+    conceito: "Mudança de conta confirmada"
+    canonico: "mudanca_de_conta_confirmada, um ts_signal.tipo de severidade baixa e peso 0"
+    literais:
+      - "mudanca_de_conta_confirmada"
+      - "ts_signal.tipo"
+      - "baixa"
+    nomes:
+      - "mudanca_de_conta_confirmada"
+      - "ts_signal.tipo"
+      - "baixa"
+    nomes_nota:
+      - "platform.conta_bancaria_confirmar"
+      - "mudanca_de_conta"
+    variantes_literais:
+      - "mudanca_de_conta"
+  - seccao: "3.152"
+    conceito: "Quem o grava"
+    canonico: "platform.ts_signal_confirmada(), no trigger ts_signal_confirmada"
+    literais:
+      - "platform.ts_signal_confirmada()"
+      - "ts_signal_confirmada"
+    nomes:
+      - "platform.ts_signal_confirmada"
+      - "ts_signal_confirmada"
+    nomes_nota:
+      - "platform.ts_mudanca_de_conta"
+    variantes_literais: []
+  - seccao: "3.152"
+    conceito: "Era o primeiro preenchimento"
+    canonico: "ts_signal.detalhe.primeira_conta"
+    literais:
+      - "ts_signal.detalhe.primeira_conta"
+    nomes:
+      - "ts_signal.detalhe.primeira_conta"
+    nomes_nota:
+      - "true"
+    variantes_literais: []
+  - seccao: "3.152"
+    conceito: "O caso dessas mudanças"
+    canonico: "sancao_suspensao:conta_confirmada.<sinal>, no review_case.motivo_codigo"
+    literais:
+      - "sancao_suspensao:conta_confirmada.<sinal>"
+      - "review_case.motivo_codigo"
+    nomes:
+      - "sancao_suspensao"
+      - "conta_confirmada"
+      - "sinal"
+      - "review_case.motivo_codigo"
+    nomes_nota:
+      - "investigar"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -36785,6 +36841,13 @@ tabelas:
     assinatura: "platform.variantes_definir(p_sku, p_eixos)"
     seccao: "3.148"
     conceito: "Passar a ter variantes, ou deixar de as ter"
+  - nome: "ts_signal_confirmada"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.ts_signal_confirmada()"
+    seccao: "3.152"
+    conceito: "Quem o grava"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -38385,6 +38448,7 @@ dominios:
       - "mudanca_de_conta"
       - "violacao_de_categoria"
       - "comprador_noutra_loja_do_dono"
+      - "mudanca_de_conta_confirmada"
     seccao: "3.68"
     conceito: "Tipo de sinal"
     so_no_registo: false
