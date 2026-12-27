@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.282 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.283 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6860,6 +6860,19 @@ razões estão em `tickets/KAM-504.md`.
 | Quem aprova | `papel` ∈ {`responsavel_de_seguranca`, `arquitecto_de_plataforma`, `responsavel_de_produto`, `advogado_externo`} | — | *proposta*. Os quatro da tabela do KAM-105. Cada linha leva a `versao` que esse papel assinou e a `data`, nunca o nome da pessoa. Só há aprovação com os quatro na mesma versão |
 | O que a activação lê | `MAPA_DE_TRATAMENTOS`, com `aprovada` e `viva` | — | *proposta*. Gerado, e vai na imagem. As duas versões têm de ser iguais; senão falta `mapa_desactualizado` (§3.147) |
 
+### 3.166 As credenciais do cofre sem dono (KAM-514)
+
+*Emenda 1.283, **proposta**.* DDL: `platform.cofre_sem_dono`, revisão `0169`. **Só conta**: ligar a revogação em produção é decisão do fundador.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Credencial que nada na base aponta | `cofre_sem_dono`, com `nome`, `visto_desde`, `visto_at`, `revogado_at` | — | *proposta*. Sem `tenant_id`: nada diz de que loja é. Guarda o nome do segredo, nunca o valor. `visto_desde` recomeça se alguém a apontou entretanto. Só o `kamba_batch` lhe chega |
+| Contar ou apagar | `KAMBA_COFRE_SEM_DONO`, com `revogar` | — | *proposta*. Sem ela conta. Em `prod` é recusada. Nenhum ambiente a põe |
+| Quantas há | `cofre_sem_dono`, `cofre_sem_dono_ligado` | — | *proposta*. Métricas do `onboarding-lote`, sem etiquetas. A primeira só conta as que passaram as 24 h, e falta quando a volta falha |
+| Alertas | `cofre_sem_dono_por_tratar`, `cofre_sem_dono_por_medir` | — | *proposta*. P3 |
+| Porque a volta parou | `sem_papel_de_lote`, `base_sem_referencias`, `cofre_incompleto` | — | *proposta*. `error_code` do registo. Nenhuma apaga nada |
+| Rasto de uma revogação | `secret.revoke`, por `kamba_batch:cofre_sem_dono` | — | *proposta*. Leva a família e um resumo do nome, e escreve-se antes de apagar |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7162,3 +7175,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.280 | Dezembro 2026 | **Emenda (*proposta*), KAM-411: a gestão das vendas pela loja.** §3.150 nova: a tabela `platform.order_corrections`, a coluna `orders_mirror.prolongada_ate`, a flag `COM_PAINEL_DE_GESTAO`, desligada por omissão, as dez rotas internas e as três páginas do painel, as causas `loja_liberta` e `correccao_aceite`, o motivo de reembolso `correccao_da_loja` e os dois botões da mudança. Contratos `order.exception` `v5` e `order.refund_requested` `v3`. §3.2: quatro acções auditadas. As rotas internas do COM passam a sessenta e cinco, e o grafo do Vendedor a 1.29.1. DDL na revisão `0159`. | Equipa KAMBÁ (redigido por agente) |
 | 1.281 | Dezembro 2026 | **Emenda (*proposta*), KAM-520: o que a loja devolveu sai do valor médio das vendas.** §3.153 nova: `devolvido_minor` e `pedidos_devolvidos` na `dat.agg_tenant_dia`. A `gmv_pago_minor` continua bruta. DDL na revisão `0160`. | Equipa KAMBÁ (redigido por agente) |
 | 1.282 | Dezembro 2026 | **Emenda (*proposta*), KAM-513: a versão do mapa de tratamentos que foi aprovada.** §3.165 nova: `mapa_aprovacao.yaml` e os quatro papéis. A §3.147 ganha `mapa_desactualizado`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.283 | Dezembro 2026 | **Emenda (*proposta*), KAM-514: as credenciais do cofre que nada na base aponta.** §3.166 nova. DDL na revisão `0169`. | Equipa KAMBÁ (redigido por agente) |

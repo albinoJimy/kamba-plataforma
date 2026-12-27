@@ -38,6 +38,7 @@ import {
   type ResultadoDoCiclo,
 } from "@kamba/core-ts/revisao";
 import { Logger } from "@kamba/core-ts/logger";
+import { SQL_REFERENCIAS_DO_COFRE, SQL_REGISTAR_SEM_DONO } from "@kamba/core-ts/onboarding";
 import { SQL_DECISOES, SQL_GRAVAR } from "@kamba/core-ts/screening";
 import {
   AvisoDeSancaoSemDestinoError,
@@ -87,6 +88,7 @@ import {
   depoisDoTrust,
   portasDoOffboarding,
 } from "../src/lote/processo.ts";
+import { MetricaDoSemDono, semDonoDoCofre } from "../src/lote/cofre.ts";
 import { politicaCorrente } from "@kamba/core-ts/screening";
 import { SQL_REGISTO_LOJAS, voltaDoRegisto } from "../src/lote/segunda_pessoa.ts";
 import { RELEITURA } from "../src/lote/releitura.ts";
@@ -1223,4 +1225,73 @@ test("KAM-499: o /metrics serve a espera, o gasto e os ilegíveis da releitura, 
   assert.match(corpo, /^screening_gasto_usd 2$/m);
   assert.match(corpo, /^screening_ilegiveis 3$/m);
   assert.match(corpo, /^screening_releitura_ligada 4$/m);
+});
+
+// --------------------------------------------------- as credenciais sem dono (KAM-514)
+
+const ORFA = "KAMBA_SECRET_META_CLIENT_TOKEN__" + "A".repeat(32);
+
+/** A volta contra um cofre e uma base de faz-de-conta. O que uma base real prova está em `tests_bd/sem_dono.bd.test.ts`. */
+async function semDono(env: Record<string, string>, ambiente: "staging" | "prod" = "staging", status = 200) {
+  const linhas: string[] = [];
+  const apagados: string[] = [];
+  const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
+  const lote = {
+    query: async (texto: string) => {
+      if (texto === SQL_REFERENCIAS_DO_COFRE) return { rows: [{ atravessa: true, vivos: [], refs: [] }] };
+      return { rows: texto === SQL_REGISTAR_SEM_DONO ? [{ nome: ORFA, maduro: true }] : [] };
+    },
+  };
+  const portas = await semDonoDoCofre({
+    lote: lote as never,
+    ambiente,
+    env,
+    log,
+    transporte: async () => ({ status, corpo: JSON.stringify({ names: [ORFA] }) }),
+    transporteDeEscrita: async (p) => {
+      apagados.push(p.metodo ?? "");
+      return { status: 204, corpo: "" };
+    },
+  });
+  const metrica = new MetricaDoSemDono();
+  if (portas !== null) await metrica.volta(portas, log);
+  return { portas, apagados, exposicao: metrica.exposicao(), registo: linhas.join("") };
+}
+
+const LEITURA = { KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: "x" };
+const ESCRITA = { ...LEITURA, KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA: "y" };
+
+test("sem o token de leitura, ninguém procura credenciais sem dono, e a métrica di-lo", async () => {
+  const r = await semDono({});
+  assert.equal(r.portas, null);
+  assert.match(r.exposicao, /^cofre_sem_dono_ligado 0$/m);
+  assert.doesNotMatch(r.exposicao, /^cofre_sem_dono \d/m);
+});
+
+test("por omissão só conta, mesmo com o token de escrita, e o registo não leva o nome", async () => {
+  const r = await semDono(ESCRITA);
+  assert.deepEqual(r.apagados, []);
+  assert.match(r.exposicao, /^cofre_sem_dono 1$/m);
+  assert.match(r.registo, /cofre_sem_dono_visto/);
+  assert.doesNotMatch(r.registo + r.exposicao, /AAAA|META_CLIENT_TOKEN/);
+});
+
+test("mandado revogar, em prod recusa e em staging pede o token de escrita", async () => {
+  const revogar = { KAMBA_COFRE_SEM_DONO: "revogar" };
+  const prod = await semDono({ ...ESCRITA, ...revogar }, "prod");
+  assert.deepEqual(prod.apagados, []);
+  assert.match(prod.registo, /revogar_por_ordenar/);
+  const semEscrita = await semDono({ ...LEITURA, ...revogar });
+  assert.deepEqual(semEscrita.apagados, []);
+  assert.match(semEscrita.registo, /sem_token_de_escrita/);
+  const staging = await semDono({ ...ESCRITA, ...revogar });
+  assert.deepEqual(staging.apagados, ["DELETE"]);
+  assert.match(staging.exposicao, /^cofre_sem_dono 0$/m);
+});
+
+test("uma volta que falha tira a contagem e fica ligada, para o alerta ver a falta", async () => {
+  const r = await semDono(LEITURA, "staging", 500);
+  assert.match(r.registo, /cofre_sem_dono_falhou/);
+  assert.doesNotMatch(r.exposicao, /^cofre_sem_dono \d/m);
+  assert.match(r.exposicao, /^cofre_sem_dono_ligado 1$/m);
 });

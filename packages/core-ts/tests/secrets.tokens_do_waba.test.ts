@@ -44,7 +44,8 @@ function projecto() {
       const nome = new URL(p.url).searchParams.get("name") ?? "";
       if (!(nome in segredos)) return { status: 404, corpo: "{}" };
       delete segredos[nome];
-      return { status: 200, corpo: "{}" };
+      // Sem corpo, como a referência da API diz (KAM-514).
+      return { status: 204, corpo: "" };
     }
     Object.assign(segredos, (JSON.parse(p.corpo) as { secrets: Record<string, string> }).secrets);
     return { status: 200, corpo: "{}" };
@@ -200,5 +201,24 @@ describe("KAM-332 — o token de cada WABA pelo projecto Doppler", () => {
     await c.revogar(ref);
     assert.deepEqual(p.segredos, {});
     await assert.rejects(c.cunhar("kek_token_cliente", "x"), FamiliaNaoGravavelError);
+  });
+});
+
+describe("os nomes do projecto, sem os valores (KAM-514)", () => {
+  it("pede só os nomes, e devolve-os", async () => {
+    const pedidos: PedidoHttp[] = [];
+    const nomes = await leitor(async (p) => {
+      pedidos.push(p);
+      return { status: 200, corpo: JSON.stringify({ names: ["A", "B"] }) };
+    }).nomes();
+    assert.deepEqual(nomes, ["A", "B"]);
+    assert.equal(new URL(pedidos[0]!.url).pathname, "/v3/configs/config/secrets/names");
+  });
+
+  it("uma resposta com outra forma levanta, e não se lê como um projecto vazio", async () => {
+    for (const corpo of ["{}", "null", "não é json", '{"names":{}}', '{"names":["A",1]}']) {
+      await assert.rejects(leitor(async () => ({ status: 200, corpo })).nomes(), CofreInacessivelError, corpo);
+    }
+    await assert.rejects(leitor(async () => ({ status: 500, corpo: '{"names":[]}' })).nomes(), CofreInacessivelError);
   });
 });

@@ -89,6 +89,8 @@ FICHEIROS = (
     "tests_bd/releitura.bd.test.ts",
     # KAM-503: o nome que fica por rever abre o caso, e a decisao chega ao produto.
     "tests_bd/nomes.bd.test.ts",
+    # KAM-514: as credenciais do cofre que nada na base aponta.
+    "tests_bd/sem_dono.bd.test.ts",
 )
 
 #: Os `describe` do ficheiro: os dezanove cenarios do processo de lote partilham as
@@ -120,6 +122,7 @@ GRUPOS = (
     "a re-analise da ficha contra a base",
     "a volta da releitura contra a base",
     "os nomes por rever contra a base (KAM-503)",
+    "as credenciais sem dono contra a base (KAM-514)",
 )
 
 #: Os testes que **tem** de ter corrido e passado, pelo nome. Sao a letra dos
@@ -212,6 +215,11 @@ TESTES_OBRIGATORIOS = (
     "KAM-442: em prod, com os seis gates verdes, a loja nao se activa sem o go-live, e diz-se uma vez o que falta",
     "KAM-442: sem ambiente dito, o processo decide como em prod",
     "KAM-442: em staging avisa e activa, e uma volta de prod nao desactiva a loja",
+    # KAM-514: so se revoga o que nada aponta ha um dia, e na duvida nada.
+    "um segredo sem dono ha um dia e revogado e auditado; os que alguem aponta ficam",
+    "uma ligacao que confirma na base entre as duas leituras, ou a seguir a elas, nao perde o segredo",
+    "uma leitura que falha ou vem incompleta nao revoga nada",
+    "acima do tecto nao se revoga nenhum, e diz-se",
     # KAM-513: a aprovacao do mapa, da versao viva e de outra.
     "KAM-513: em prod a loja activa-se com a aprovacao da versao viva, e nao com a de outra",
     # KAM-235: os *statuses* do simulador escrevem o `delivered_at` pelo estagio
