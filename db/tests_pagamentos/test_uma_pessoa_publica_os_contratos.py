@@ -85,6 +85,8 @@ class TestPublicarContratos(ComLedger):
         segundo = self.propor("1.10.0", "Outro texto.\n")
         self.assertEqual(self.publicar(segundo, quem="beatriz", fundamento="parecer 13/2027"), "contrato_publicado")
         self.assertEqual(self.publicadas()[1], ("1.10.0", segundo, "beatriz", "parecer 13/2027", True))
+        # A 1.9.0 e mais velha do que a 1.10.0: contam os numeros, e nao as letras.
+        self.assertEqual(self.publicar(self.propor("1.9.0", "Um texto velho.\n")), "contrato_recua")
 
     def test_conta_as_lojas_que_voltam_a_aceitar_e_diz_a_ultima(self) -> None:
         def lojas() -> tuple[int, int]:
@@ -194,10 +196,13 @@ class TestPublicarContratos(ComLedger):
                 conexao = ligacao.ligar(papel)
                 self.addCleanup(conexao.close)
                 for sql, valores in ((PUBLICAR, ("tos", resumo, None, PARECER, "armindo", "prod")), (gravar, ("1.0.0", "0"))):
-                    with self.assertRaises(Exception) as recusa:
-                        conexao.cursor().execute(sql, valores)
+                    try:
+                        with self.assertRaises(Exception) as recusa:
+                            conexao.cursor().execute(sql, valores)
+                    finally:
+                        # Se passou, a linha por confirmar prendia o resto deste ensaio.
+                        conexao.rollback()
                     self.assertIn("42501", str(recusa.exception))
-                    conexao.rollback()
         # O lote publica a frase das sementes, e so enquanto nao ha um texto a serio: ela passava-lhe a frente, e em
         # producao um texto de ensaio e como nao haver nenhum.
         lote = ligacao.ligar("batch")
