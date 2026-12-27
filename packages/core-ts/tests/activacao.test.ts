@@ -804,6 +804,15 @@ describe("KAM-442: a activacao passa pelo gate de go-live", () => {
     }
   });
 
+  it("achado da revisao: um teste passado nao se repete enquanto a loja espera pelo go-live", async () => {
+    const t = await prontaPara("prod", { ...GO_LIVE_COMPLETO, mapaRef: null });
+    await assert.rejects(t.activacao.activar(CASO_A), /golive_em_falta/);
+    await assert.rejects(t.probe.start(CASO_A), (e: unknown) => e instanceof ActivacaoRecusadaError && e.motivo === "teste_feito");
+    t.avancar(3600);
+    assert.deepEqual(await t.probe.verify(CASO_A), { ok: true });
+    assert.equal(t.gates.ler(CASO_A, "e2e")!.ok, true);
+  });
+
   it("uma loja ja activa continua activa, e o gate nem se consulta", async () => {
     const m = montar({ ambiente: "prod", goLive: { destinos: "ilegivel", dpaAceite: false, mapaRef: null } });
     m.maquina.semear({ onboardingId: CASO_A, tenantId: A, fase: "activo" });

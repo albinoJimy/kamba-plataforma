@@ -33858,6 +33858,15 @@ entradas:
       - "error_code"
     variantes_literais: []
   - seccao: "3.147"
+    conceito: "Repetir um teste que já passou"
+    canonico: "motivo teste_feito, resposta 409"
+    literais:
+      - "teste_feito"
+    nomes:
+      - "teste_feito"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.147"
     conceito: "O aviso, fora de prod"
     canonico: "registo activacao_com_aviso_de_go_live"
     literais:

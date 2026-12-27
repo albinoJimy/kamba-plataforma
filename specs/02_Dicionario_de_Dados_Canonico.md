@@ -6738,6 +6738,7 @@ decisão do fundador de 2026-12-26.
 |---|---|---|---|
 | Uma falta no gate de go-live | `destino_nao_autorizado`, `destino_sem_apd_ref`, `destino_ilegivel`, `dpa_em_falta`, `dpa_ilegivel`, `mapa_em_falta`, `mapa_sem_forma`, `mapa_ilegivel` | — | *proposta*. Lista fechada. Diz o que falta e nunca o valor. As `ilegivel` recusam em todos os ambientes |
 | A activação recusada pelo gate | motivo `golive_em_falta` da `ActivacaoRecusadaError`; registo `activacao_sem_go_live` | — | *proposta*. Uma linha por falta, com o `tenant_id` e a falta em `error_code`. Diz-se uma vez por loja enquanto as faltas forem as mesmas |
+| Repetir um teste que já passou | motivo `teste_feito`, resposta 409 | — | *proposta*. A loja espera pelo go-live com o teste feito, e repeti-lo só o podia estragar |
 | O aviso, fora de `prod` | registo `activacao_com_aviso_de_go_live` | — | *proposta*. A loja activou-se e em `prod` não se activava |
 | Os casos das duas linguagens | `policy/golive.casos.json` | — | *proposta*. Correm-nos o Python dos semeadores e o TypeScript da activação |
 

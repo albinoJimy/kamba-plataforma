@@ -22,7 +22,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { AvaliacaoDeGoLive, GateDeGoLive } from "@kamba/core-ts/activacao";
+import { ActivacaoRecusadaError, type AvaliacaoDeGoLive, type GateDeGoLive } from "@kamba/core-ts/activacao";
 
 import { CanalEmMemoria } from "../src/painel/canal.ts";
 import { ComercioEmMemoria } from "../src/painel/comercio.ts";
@@ -128,6 +128,19 @@ describe("KAM-202 — o inicio do teste pelo painel", () => {
     await post(app, "/painel/teste", { cookie: deA, "x-kamba-tenant": TENANT_B });
     assert.equal(chamadas.length, 3);
     assert.ok(chamadas.every((c) => c.onboardingId === CASO_A && c.tenantId === TENANT_A));
+  });
+
+  it("KAM-442: um teste que ja passou da 409, e nao se repete", async () => {
+    const teste: TesteDoPainel = {
+      iniciar: async () => {
+        throw new ActivacaoRecusadaError("teste_feito");
+      },
+    };
+    const { app, metricas } = montar(teste);
+    const r = await post(app, "/painel/teste", { cookie: cookie(TENANT_A, CASO_A) });
+    assert.equal(r.status, 409);
+    assert.deepEqual(await r.json(), { erro: "teste_feito" });
+    assert.equal(metricas.valor("teste", "conflito"), 1);
   });
 
   it("a base em baixo da 503, e o motivo nao sai", async () => {

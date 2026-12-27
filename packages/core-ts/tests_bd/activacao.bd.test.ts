@@ -644,7 +644,7 @@ describe("a activação no lote contra a base", () => {
 
   it("KAM-442: em prod, com os seis gates verdes, a loja nao se activa sem o go-live, e diz-se uma vez o que falta", async () => {
     agora = haPouco(5_000);
-    const [, tenant] = await prontaParaActivar();
+    const [onb, tenant] = await prontaParaActivar();
     // De outra loja, e nao conta para esta.
     await destino(randomUUID(), "openai");
     const { cicloDaActivacao } = processo("prod");
@@ -657,6 +657,7 @@ describe("a activação no lote contra a base", () => {
     assert.deepEqual(await daLoja(), [
       { tenantId: tenant, recusada: true, faltas: ["destino_nao_autorizado", "mapa_em_falta"] },
     ]);
+    await assert.rejects(testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant), /teste_feito/);
     // O painel, pela ligação da aplicação, vê o mesmo.
     const painel = await goLiveDoPainel(app as unknown as ConjuntoSql, "prod").avaliar(tenant);
     assert.deepEqual(painel.faltas.map((f) => f.condicao), ["destino", "mapa"]);

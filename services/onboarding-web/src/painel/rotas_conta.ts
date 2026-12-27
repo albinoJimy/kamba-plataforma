@@ -38,6 +38,7 @@
 
 import type { Hono } from "hono";
 
+import { ActivacaoRecusadaError } from "@kamba/core-ts/activacao";
 import type { NumeroDaTroca, TrocaDeTelefone } from "@kamba/core-ts/dono";
 import { IdentificadorInvalidoError, Telefone, type Contadores } from "@kamba/core-ts/inscricao";
 import { provasEmFalta, type ProvasNaBase, type RespostaDoPedido } from "@kamba/core-ts/offboarding";
@@ -376,7 +377,12 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
     let aberta: { readonly instrucoes: string; readonly expiraEm: Date };
     try {
       aberta = await t.iniciar(sessao.s.dono, sessao.s.tenantId);
-    } catch {
+    } catch (erro) {
+      // KAM-442: o teste já passou, e a página do canal diz o que falta à loja.
+      if (erro instanceof ActivacaoRecusadaError && erro.motivo === "teste_feito") {
+        falhou("teste", "conflito");
+        return json({ erro: "teste_feito" }, 409, sessao.renovar);
+      }
       // Sem a excepção no corpo nem no registo: o motivo de uma falha da base
       // não é do dono. A fase mudou entre a sessão e o `start` também cai aqui.
       falhou("teste", "indisponivel");
