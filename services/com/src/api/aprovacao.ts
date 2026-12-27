@@ -16,11 +16,13 @@ function contactoDe(corpo: Record<string, unknown>): { readonly contacto?: strin
   return typeof valor === "string" ? { contacto: valor } : null;
 }
 
-/** `POST /internal/pending-approvals`: as que esperam pela loja, da que acaba primeiro. */
+/** `POST /internal/pending-approvals`: `{ itens }`, as que esperam pela loja, da que acaba primeiro. */
 export const porAprovar: Tratador = async (ctx, corpo, deps) => {
   if (deps.aprovacao === undefined) return DESLIGADA;
   const quem = contactoDe(corpo);
-  return quem === null ? CORPO_INVALIDO : await deps.aprovacao.porAprovar(ctx, quem.contacto);
+  if (quem === null) return CORPO_INVALIDO;
+  const lidas = await deps.aprovacao.porAprovar(ctx, quem.contacto);
+  return lidas.tipo === "ok" ? { tipo: "ok", valor: { itens: lidas.valor } } : lidas;
 };
 
 /** `POST /internal/decide-order`: a loja aceita, ou recusa com um `motivo`. Repetir responde o que ficou. */

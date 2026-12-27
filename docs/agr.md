@@ -3143,3 +3143,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.86 | 2026-12-27 | KAM-411 | §7-F: a mudança que a loja propõe num pedido por pagar, com dois botões, e o aviso do prazo prolongado |
 | 1.87 | 2026-12-27 | KAM-523 | §7-F: um ficheiro com o pedido já pago tem saída, e uma só resposta por álbum |
 | 1.88 | 2026-12-27 | KAM-525 | §7-F: depois de confirmar no painel, um valor solto no WhatsApp não confirma o pedido de outro cliente |
+| 1.89 | 2026-12-27 | KAM-432 | §7-F: a loja aceita ou recusa um pedido no WhatsApp, por botão ou com o número escrito, e o cliente sabe que a loja ainda não respondeu |

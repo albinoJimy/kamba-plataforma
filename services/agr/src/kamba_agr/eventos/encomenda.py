@@ -165,6 +165,8 @@ class LeituraDaEncomenda:
     saida: LeituraDaEntrega | None = None
     #: KAM-411. A mudanca que a loja propos e espera pelo cliente. `None` sem ela.
     correccao: Correccao | None = None
+    #: KAM-432. A loja aceitou-a antes de se cobrar.
+    aceite_pela_loja: bool = False
 
     @property
     def cobranca_do_meio(self) -> bool:
@@ -316,6 +318,7 @@ def ler_resposta(
         preparacao=ler_preparacao(corpo.get("preparacao")),
         saida=ler_entrega(corpo.get("saida")),
         correccao=ler_correccao(corpo.get("correccao")),
+        aceite_pela_loja=corpo.get("aceitePelaLoja") is True,
     )
     if leitura.order_id.lower() != order_id.lower():
         raise EncomendaPorLer("resposta_de_outra_encomenda")

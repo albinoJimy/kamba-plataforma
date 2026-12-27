@@ -2176,6 +2176,55 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DA_LOJA_QUE_CANCELOU"
 
+  # --- Pedido por aceitar pela loja (KAM-432) ------------------------------------
+  - id: aprovacao_registado
+    texto: "O seu pedido ficou registado. Falta a loja aceitá-lo, e só depois se paga: aviso aqui da resposta e digo-lhe como pagar. Se a loja não responder a tempo, o pedido é cancelado."
+    accao_seguinte: "esperar pela resposta da loja, que chega aqui"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTOS_AO_CLIENTE.registado"
+
+  - id: aprovacao_ate
+    texto: "Resposta da loja até: {ate}"
+    parte_de: aprovacao_registado
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTOS_AO_CLIENTE.ate"
+
+  - id: aprovacao_a_espera
+    texto: "A loja ainda não respondeu ao seu pedido. Por agora não tem nada a pagar: aviso aqui da resposta e digo-lhe como pagar."
+    accao_seguinte: "esperar pela resposta da loja, que chega aqui"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTOS_AO_CLIENTE.a_espera"
+
+  - id: aprovacao_aceite
+    texto: "A loja aceitou o seu pedido."
+    parte_de: evento_referencia_de_pagamento
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTOS_AO_CLIENTE.aceite"
+
+  - id: evento_dono_recusa_sem_stock
+    texto: "A loja não aceitou o seu pedido, porque já não tem tudo o que pediu. Não tem nada a pagar. Se quiser, escreva o nome de outro produto."
+    accao_seguinte: "escrever o nome de outro produto"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTO_DO_MOTIVO.dono_recusa_sem_stock"
+
+  - id: evento_aceite_sem_stock
+    texto: "A loja já não tem tudo o que pediu, e o seu pedido foi cancelado. Não tem nada a pagar. Se quiser, escreva o nome de outro produto."
+    accao_seguinte: "escrever o nome de outro produto"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTO_DO_MOTIVO.aceite_sem_stock"
+
+  - id: evento_dono_recusa_loja_fechada
+    texto: "A loja está fechada, e não aceitou o seu pedido. Não tem nada a pagar. Se ainda o quiser, peça-o outra vez quando a loja abrir."
+    accao_seguinte: "pedir outra vez quando a loja abrir"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTO_DO_MOTIVO.dono_recusa_loja_fechada"
+
+  - id: evento_dono_recusa_entrega
+    texto: "A loja não consegue fazer esta entrega, e não aceitou o seu pedido. Não tem nada a pagar. Pode também falar com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTO_DO_MOTIVO.dono_recusa_entrega"
+
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:
   - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"

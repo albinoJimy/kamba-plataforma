@@ -117,6 +117,7 @@ from .encomenda_incerta import EncomendasIncertas
 from .encomendas_abertas import EncomendasAbertas
 from .ficha_do_produto import FichasDoProduto
 from .variantes_do_produto import VariantesDoProduto
+from .aprovacao_da_loja import AprovacoesPeloCom
 from .cancelamento_da_encomenda import CancelamentosPeloCom
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
@@ -1413,6 +1414,8 @@ def main() -> int:
         else EncomendasExpiradas(cliente_do_com),
         # KAM-399. Sem flag deste lado: so se oferece cancelar o que o COM diz que se cancela.
         "cancelamentos": None if cliente_do_com is None else CancelamentosPeloCom(cliente_do_com),
+        # KAM-432. Tambem sem flag: um pedido so espera pela loja se o COM lhe deu um prazo.
+        "aprovacoes": None if cliente_do_com is None else AprovacoesPeloCom(cliente_do_com),
         "ultima_resposta": leitor_da_ultima_resposta(ligar_para_leitura, prazo_s=TTL_DO_CARRINHO_S),
         "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
         "avisos_ao_dono": os.environ.get(VARIAVEL_DOS_AVISOS_AO_DONO, "") == "ligada",

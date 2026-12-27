@@ -17,6 +17,7 @@ import datetime
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
+from ...aprovacao_da_loja import ROTULO as ROTULO_DA_APROVACAO, TEXTOS_AO_CLIENTE as TEXTOS_DA_APROVACAO, ler_ate
 from ...encomendas_abertas import EncomendaAberta
 from ...eventos.ao_dono import POR_PAGAR as ESTADOS_POR_PAGAR
 from ...encomenda_expirada import EXPIRADA
@@ -247,6 +248,8 @@ def rotulo_da_encomenda(encomenda: EncomendaAberta) -> str:
         return ROTULO_DO_PRAZO_TERMINADO
     if encomenda.correccao:  # KAM-411: e o que espera por ele, e so se pergunta dentro das 24 h
         return ROTULO_DA_MUDANCA
+    if encomenda.aprovacao_ate is not None:
+        return ROTULO_DA_APROVACAO
     rotulo = ROTULO_DO_ESTADO[encomenda.estado]
     if encomenda.estado == POR_PAGAR and encomenda.pagamento is not None:
         rotulo = ROTULOS_POR_CONCLUIR.get(encomenda.pagamento.situacao, rotulo)
@@ -443,6 +446,14 @@ async def uma(
     if tem_comprovativo(deps, encomenda.estado):
         consulta["comprovativo"] = True
     preparacao, da_loja = await _preparacao(deps, estado, encomenda, pagou=pagou)
+    ate = ler_ate(encomenda.aprovacao_ate)
+    if ate is not None:
+        # KAM-432: por aceitar nao ha preparacao, entrega nem mudanca. A linha diz-se no lugar delas.
+        consulta["espera_pela_loja"] = True
+        lido_em = _agora(deps).isoformat()
+        linha = TEXTOS_DA_APROVACAO["ate"].format(ate=ate)
+        da_loja = factos_das_linhas((linha,), lambda: f"{encomenda.order_id}:ate", lido_em)
+        preparacao = {"linhas": tuple(f.fact_id for f in da_loja)}
     if preparacao:
         consulta["preparacao"] = preparacao
     return {

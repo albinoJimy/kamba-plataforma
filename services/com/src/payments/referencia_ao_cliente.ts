@@ -72,7 +72,7 @@ export const SQL_REFERENCIA_DA_ENCOMENDA = `
          pg.amount_minor AS pago_minor, o.currency AS moeda,
          a.manual_instrucoes AS instrucoes, o.numero_publico,
          s.situacao, s.recebido_minor, s.falta_minor, greatest(s.tentar_ate, CASE WHEN c.provider = 'manual' THEN o.prolongada_ate END) AS tentar_ate,
-         pg.metodo AS pago_metodo, o.lines_snapshot, o.total_minor, o.paga_at,
+         pg.metodo AS pago_metodo, o.lines_snapshot, o.total_minor, o.paga_at, o.confirmacao_dono_at,
          o.entrega_zona_nome, o.entrega_minor,
          a.banco, a.titular, a.iban
     FROM platform.orders_mirror o
@@ -191,6 +191,8 @@ export interface ReferenciaDaEncomenda {
    * expirada. `null` sem cobrança ou já paga.
    */
   readonly pagamento: PagamentoPorConcluir | null;
+  /** A loja aceitou-a antes de se cobrar (KAM-432): o cliente estava à espera dessa resposta. */
+  readonly aceitePelaLoja?: true;
   /** O instante da leitura, na base: o `retrieved_at` dos *facts* no AGR. */
   readonly lidoEm: string;
 }
@@ -264,6 +266,7 @@ export function comoReferencia(linha: Readonly<Record<string, unknown>>): Refere
         : { valorMinor: BigInt(String(linha["pago_minor"])), currency: String(linha["moeda"]) },
     comprovativo: comoComprovativo(linha),
     pagamento: pagamentoPorConcluir(linha).pagamento ?? null,
+    ...((linha["confirmacao_dono_at"] ?? null) === null ? {} : { aceitePelaLoja: true as const }),
     lidoEm: instante(linha["lido_em"]),
   };
 }

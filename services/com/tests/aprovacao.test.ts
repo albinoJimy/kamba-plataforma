@@ -308,12 +308,15 @@ test("as rotas validam o corpo, e sem a flag nao existem", async () => {
   const pedidos: unknown[] = [];
   const deps = {
     aprovacao: {
-      porAprovar: async (_c: unknown, contacto: unknown) => void pedidos.push(["porAprovar", contacto]),
+      porAprovar: async (_c: unknown, contacto: unknown) => {
+        pedidos.push(["porAprovar", contacto]);
+        return { tipo: "ok", valor: [] };
+      },
       decidir: async (_c: unknown, ...resto: unknown[]) => void pedidos.push(resto),
     },
   } as unknown as DependenciasDaApi;
   const ctx = {} as never;
-  await api.porAprovar(ctx, { contact_id: DONO }, deps);
+  assert.deepEqual(await api.porAprovar(ctx, { contact_id: DONO }, deps), { tipo: "ok", valor: { itens: [] } });
   await api.decidir(ctx, { order_id: ORDEM, aceite: true }, deps);
   await api.decidir(ctx, { order_id: ORDEM, aceite: false }, deps);
   await api.decidir(ctx, { order_id: ORDEM, aceite: false, motivo: "entrega", contact_id: DONO }, deps);
