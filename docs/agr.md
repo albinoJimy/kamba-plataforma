@@ -1464,6 +1464,11 @@ na latência do IDX. Ler «material de construção» como categoria vale també
 - **Quando o cliente diz qual** («feijão preto») e a loja só tem outro, sai «Não encontrei nada com tudo o que pediu».
 - **A lista** é o `idx/usos_dados.py`: cerca de 300 tipos, com os nomes e os usos. É *proposta* até dois falantes a reverem.
 
+- **Saúde.** Um sintoma não traz um medicamento: um medicamento só se acha pelo nome. Quem fala de uma alergia, de uma gravidez ou de um
+  acidente não recebe palpites, e o artigo que traz no nome aquilo a que é alérgico não se mostra.
+- **O modelo decide primeiro.** Só quando nem as regras nem um modelo dizem o que o cliente quer é que a lista manda a mensagem à
+  pesquisa, e nunca uma queixa («a capa que comprei veio partida»).
+
 **Limites:** o que a lista não conhece pesquisa-se como antes; um nome da lista com um erro de escrita não se lê; só há uma página,
 sem «ver mais»; e a leitura tem 500 ms no máximo, depois dos quais fica a pesquisa por palavras.
 
