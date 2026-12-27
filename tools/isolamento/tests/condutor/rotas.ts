@@ -4878,7 +4878,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify({ aceite: true, tenant_id: TENANT_DE_B_NO_PAINEL }),
     });
-    const aSuaEncomenda = await app.request(
+    const encomendaPorAceitar = await app.request(
       `/painel/encomendas/${ORDEM_DE_A_NO_PAINEL}/aprovacao`, daResposta({ cookie: cookieDeA }));
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB(`/painel/encomendas/${ORDEM_DE_B_NO_PAINEL}/aprovacao`, vez);
@@ -4886,7 +4886,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       await empurrar(
         ITENS_DO_PAINEL.find((item) => item.endsWith("POST:/painel/encomendas/:id/aprovacao")) as string,
         "POST", c, daResposta(headers),
-        () => `sonda=${aSuaEncomenda.status === 200 ? "viva" : "morta"} tenant=${
+        () => `sonda=${encomendaPorAceitar.status === 200 ? "viva" : "morta"} tenant=${
           tenantsDaAprovacao.length === 1 && tenantsDaAprovacao[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
     }
 
