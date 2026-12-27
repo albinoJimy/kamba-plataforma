@@ -107,6 +107,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-531](tickets/KAM-531.md) | O dono entrega os documentos e a loja é avaliada | feature | L | P1 | KAM-087, KAM-088, KAM-089, KAM-484 |
 | [KAM-537](tickets/KAM-537.md) | O que ficou de fora da criação de lojas: a loja que pára no primeiro passo, os recursos órfãos e o abandono | feature | M | P2 | KAM-530 |
 | [KAM-538](tickets/KAM-538.md) | O dono sabe sempre o que se decidiu, e a consola `/equipa` | feature | M | P1 | KAM-196, KAM-530, KAM-531 |
+| [KAM-540](tickets/KAM-540.md) | Os casos que o sistema abre e ninguém vê | feature | M | P1 | KAM-484, KAM-529, KAM-538 |
 
 ---
 
