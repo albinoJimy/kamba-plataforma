@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.289"
+versao_dicionario: "1.290"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -34993,6 +34993,56 @@ entradas:
       - "hnd_por_configurar_total"
     nomes_nota:
       - "atendimento_por_configurar"
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "O texto ao cliente que espera"
+    canonico: "handoffs.mensagem"
+    literais:
+      - "handoffs.mensagem"
+    nomes:
+      - "handoffs.mensagem"
+    nomes_nota:
+      - "degraded"
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "O evento que pediu a passagem"
+    canonico: "handoffs.event_id"
+    literais:
+      - "handoffs.event_id"
+    nomes:
+      - "handoffs.event_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "Largar o texto com a passagem"
+    canonico: "platform.handoffs_largar_mensagem"
+    literais:
+      - "platform.handoffs_largar_mensagem"
+    nomes:
+      - "platform.handoffs_largar_mensagem"
+    nomes_nota:
+      - "degraded"
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "Perguntar se o texto ainda é verdade"
+    canonico: "POST /internal/handoff-message do AGR, com mensagem_sha256"
+    literais:
+      - "mensagem_sha256"
+    nomes:
+      - "mensagem_sha256"
+    nomes_nota:
+      - "tenant_id"
+      - "event_id"
+      - "vale"
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "Quanto se espera pela resposta"
+    canonico: "ESPERA_DA_CONFERENCIA_MS = 8 000"
+    literais:
+      - "ESPERA_DA_CONFERENCIA_MS"
+    nomes:
+      - "ESPERA_DA_CONFERENCIA_MS"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.165"
     conceito: "A aprovação"

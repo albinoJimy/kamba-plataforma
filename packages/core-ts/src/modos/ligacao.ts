@@ -150,6 +150,9 @@ export interface PedidoDaPassagem {
   readonly handoffId: string;
   readonly motivo: string;
   readonly resumo: string;
+  /** O texto ao cliente, e o evento que pediu a passagem (KAM-476). Ver o `PedidoDeHandoff`. */
+  readonly mensagem?: string;
+  readonly eventId?: string;
 }
 
 /** O que o anfitrião do HND precisa de quem o monta. */
@@ -213,6 +216,8 @@ export function passagemPelaMaquina(d: DependenciasDaPassagem): {
       handoffId: p.handoffId,
       motivo: p.motivo,
       resumo: p.resumo,
+      ...(p.mensagem === undefined ? {} : { mensagem: p.mensagem }),
+      ...(p.eventId === undefined ? {} : { eventId: p.eventId }),
     });
   const transitar = async (p: PedidoDaPassagem, aberto: HandoffAberto): Promise<ResultadoDaMudanca | null> =>
     aberto.estado === "waiting"

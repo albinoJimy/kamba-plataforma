@@ -96,6 +96,8 @@ interface Linha {
   opened_at: Date;
   resumed_at: Date | null;
   resolver: string | null;
+  mensagem?: string | null;
+  event_id?: string | null;
 }
 
 /**
@@ -199,6 +201,8 @@ class BaseFalsa {
       const linha = this.handoffs.get(String(valores[1]));
       if (linha === undefined || linha.status !== "waiting") return linhas([]);
       linha.status = "degraded";
+      linha.mensagem = (valores[2] ?? null) as string | null;
+      linha.event_id = (valores[3] ?? null) as string | null;
       return linhas([{ handoff_id: linha.handoff_id, status: linha.status }]);
     }
     if (nome === "fechar") {
@@ -1003,6 +1007,18 @@ describe("o provedor em baixo degrada (criterio 9)", () => {
     // **A linha fica**, e e isso que faz o painel ver o atraso em vez de a
     // passagem desaparecer.
     assert.equal(bd.handoffs.size, 1);
+  });
+
+  it("**o texto ao cliente espera na base, e nunca na fila nem no registo** (KAM-476)", async () => {
+    const { hnd, bd, fila, provedor, registo } = montar();
+    await hnd.ensureAccount(TENANT);
+    provedor.emBaixo = true;
+    const mensagem = "Falta um artigo do seu pedido.";
+    const eventId = "44444444-4444-4444-8444-444444444444";
+    await hnd.openHandoff({ ...pedido(), mensagem, eventId });
+    const linha = bd.handoffs.get("h_abc");
+    assert.deepEqual([linha?.mensagem, linha?.event_id], [mensagem, eventId]);
+    assert.equal(JSON.stringify([...fila.jobs, registo]).includes("Falta um artigo"), false);
   });
 
   it("uma passagem degradada recupera quando a fila drena", async () => {

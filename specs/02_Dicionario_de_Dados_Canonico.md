@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.289 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.290 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -486,7 +486,7 @@ delas.
 
 | Conceito | Nome canónico | Notas |
 |---|---|---|
-| Passagem de uma conversa a um humano | `platform.handoffs` — `handoff_id`, `tenant_id`, `conversation_id`, `status`, `motivo`, `external_id`, `opened_at`, `resumed_at`, `resolver` | **Nove colunas, e o bloco do KAM-019 escreve sete.** As duas que se acrescentam são o `motivo` (o `openHandoff` recebe-o e sem ele a linha não diz porque é que alguém foi chamado) e o `external_id` (o identificador da conversa no provedor, que o `openHandoff` **devolve** e que não tinha onde ficar — sem ele, a segunda chamada não encontra o que a primeira criou fora da nossa base). «PRIMARY KEY (handoff_id)» e FK composta «(tenant_id, conversation_id)» para `conversations` «(tenant_id, id)», pela razão da `0009`: sem a composta, um handoff do *tenant* A podia apontar para uma conversa de B |
+| Passagem de uma conversa a um humano | `platform.handoffs` — `handoff_id`, `tenant_id`, `conversation_id`, `status`, `motivo`, `external_id`, `opened_at`, `resumed_at`, `resolver` | **Nove colunas, e o bloco do KAM-019 escreve sete** (mais duas desde a emenda 1.290, §3.162). As duas que se acrescentam são o `motivo` (o `openHandoff` recebe-o e sem ele a linha não diz porque é que alguém foi chamado) e o `external_id` (o identificador da conversa no provedor, que o `openHandoff` **devolve** e que não tinha onde ficar — sem ele, a segunda chamada não encontra o que a primeira criou fora da nossa base). «PRIMARY KEY (handoff_id)» e FK composta «(tenant_id, conversation_id)» para `conversations` «(tenant_id, id)», pela razão da `0009`: sem a composta, um handoff do *tenant* A podia apontar para uma conversa de B |
 | Identificador de uma passagem | `handoffs.handoff_id` = `id_estavel("handoff", thread_id:turn_id)` | **Desde o KAM-333 (decisão 1A do fundador, 2026-12-14) a semente é a mensagem do cliente que pediu a passagem, e não um ordinal:** o `hash(thread_id, ordinal_do_handoff)` repetia-se quando o contador do *checkpoint* reiniciava, e o id caía numa passagem já fechada. `id_estavel(dominio, semente)` = `sha256(dominio:semente)` em hexadecimal (`kamba_core.id_estavel`, *proposta*, o P1 do `ADR-L015`): a semente é imutável e nunca um `*_seq`. É a chave de idempotência, e o `../docs/tecnica/01` §11.1 fixa a fórmula. **Não é um UUID gerado por nós**: é derivado, para que duas chamadas concorrentes com a mesma conversa e o mesmo ordinal cheguem ao mesmo valor sem se falarem. O `../docs/tecnica/02` §11 diz porquê em uma frase: o `interrupt()` do LangGraph **re-executa o nó**, logo o `openHandoff` é chamado mais de uma vez por desenho |
 | Estado de uma passagem | `handoffs.status` ∈ {`waiting`, `resumed`, `timeout`, `cancelled`, `degraded`} | Cinco, e são **exactamente** os do `../docs/tecnica/02` §11: «Estados de `handoffs`: `waiting → resumed \| timeout \| cancelled \| degraded`, com `opened_at`, `resumed_at`, `resolver` (humano), para o SLA < 15 min por *tenant*». A primeira versão desta linha dizia que o `degraded` «só existe no bloco do KAM-019» e isso era **falso** — o documento que o define não estava na lista que a *discovery* leu, e foi uma segunda leitura, de origem, que o encontrou. O gatilho está na tabela de degradação do mesmo documento, **§14** e não §11: «HND/Chatwoot indisponível → `degraded` → mensagem ao cliente, conversa `pausada`, notificação ao dono por canal alternativo». Sem este estado, uma passagem degradada era indistinguível de uma à espera de humano |
 | Desfecho de um `close` | `resolved`, `timeout`, `cancelled` | **Três, contra os cinco do `status`, e a correspondência tem de estar escrita** porque a assinatura do §11.1 usa um vocabulário e a tabela usa outro: `resolved` → `status = resumed`, `timeout` → `timeout`, `cancelled` → `cancelled`. O `waiting` e o `degraded` não são desfechos (são estados de abertura) e o `resumed` não é desfecho de `close` (é o que o `resolved` escreve). Sem este mapeamento, o `close('resolved')` não sabia o que gravar |
@@ -6921,6 +6921,19 @@ provedor continua a cancelar.
 | O dono sabe | evento `conversation.handoff_blocked` | — | *proposta*. Agregado `conversation`, classe P0, só com o `conversation_id`. Emite-o o HND, no máximo uma vez por hora e por conversa; lê-o o AGR, só pelo Vendedor |
 | Quantas tentativas | `hnd_por_configurar_total` | — | *proposta*. Contador sem etiquetas, no `/metrics` do anfitrião do HND; lê-o o alerta `atendimento_por_configurar` |
 
+### 3.162 O texto de uma passagem que só abre mais tarde (KAM-476)
+
+*Emenda 1.290, **proposta**.* DDL na revisão `0175`: duas colunas em `platform.handoffs` e um *trigger*. O texto existe só enquanto a passagem está `degraded`
+e o cliente está por avisar.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O texto ao cliente que espera | `handoffs.mensagem` | — | *proposta*. Anulável, até 4 096 caracteres. Escreve-o o HND ao marcar `degraded` e larga-o depois de avisar o cliente. Nunca vai na carga da fila nem no registo |
+| O evento que pediu a passagem | `handoffs.event_id` | — | *proposta*. Anulável, e o nome é o do envelope (§3.5). Sem ele foi o cliente a pedir, e não há nada a confirmar |
+| Largar o texto com a passagem | `platform.handoffs_largar_mensagem` | — | *proposta*. *Trigger* que põe as duas colunas a nulo quando a passagem deixa de estar `degraded`, seja quem for que a feche |
+| Perguntar se o texto ainda é verdade | `POST /internal/handoff-message` do AGR, com `mensagem_sha256` | — | *proposta*. Leva o `tenant_id`, o `event_id` e o resumo do texto; responde `{vale}`. O AGR volta a ler a encomenda, compõe o texto e compara |
+| Quanto se espera pela resposta | `ESPERA_DA_CONFERENCIA_MS` = 8 000 | — | *proposta*. Sem resposta sai o genérico |
+
 ### 3.165 A aprovação do mapa de tratamentos (KAM-513)
 
 *Emenda 1.285, **proposta**.* Sem DDL. Quem aprova é decisão do fundador; aqui só se diz como fica escrito.
@@ -7253,3 +7266,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.287 | Dezembro 2026 | **Emenda (*proposta*), KAM-417: o Medusa sai dos nomes em uso.** §3.39: o filtro do repositório base passa a ser só o `tenant_id`, sai o módulo `merchant`, e os dois contadores ficam com uma etiqueta. Os passos da saga de provisioning e os da revogação passam a sete, sem o `canal_comercio`. As quatro colunas `medusa_*` ficam sem uso; apagam-se numa revisão de um lote seguinte. Sem DDL. Número provisório: reservada a 1.295. | Equipa KAMBÁ (redigido por agente) |
 | 1.288 | Dezembro 2026 | **Emenda (*proposta*), KAM-447: a passagem numa loja sem o atendimento configurado.** §3.161 nova: fica `degraded` em vez de `cancelled`, com o `por_configurar` no 503 do `POST /internal/handoff`, o evento `conversation.handoff_blocked` e a `hnd_por_configurar_total` (§3.15). Os tipos do Piloto passam a cinquenta e sete. DDL na revisão `0167`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
 | 1.289 | Dezembro 2026 | **Emenda (*proposta*), KAM-448: os segredos do atendimento de cada loja.** §3.159 nova: o projecto `kamba-atendimento`, as duas credenciais dele, o comando que liga uma loja e o motivo `atendimento_em_falta`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.290 | Dezembro 2026 | **Emenda (*proposta*), KAM-476: o texto de uma passagem que só abre mais tarde.** §3.162 nova: `handoffs.mensagem` e `handoffs.event_id`, o *trigger* que as larga, e o `POST /internal/handoff-message` do AGR. DDL na revisão `0175`. | Equipa KAMBÁ (redigido por agente) |

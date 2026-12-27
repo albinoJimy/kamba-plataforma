@@ -17,7 +17,7 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, pagamento, passagem_falhada, passagem_por_configurar, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli,
+    lote, menu, numerario, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli,
     resposta_no_painel, revisao,
     saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
 )
@@ -56,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(p)
     pc = comandos.add_parser("passagem-por-configurar", help="uma pessoa pedida a uma loja sem o atendimento configurado, no no: medicao, nao gate (KAM-447)")
     jornada.argumentos(pc)
+    pm = comandos.add_parser("passagem-com-motivo", help="um artigo em falta com o Chatwoot em baixo, no no: medicao, nao gate (KAM-476)")
+    jornada.argumentos(pm)
     z = comandos.add_parser("entregas", help="as zonas de entrega e a taxa em staging, no no: medicao, nao gate (KAM-396)")
     jornada.argumentos(z)
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
@@ -201,6 +203,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return passagem_falhada.comando(raiz, opcoes)
         if opcoes.comando == "passagem-por-configurar":
             return passagem_por_configurar.comando(raiz, opcoes)
+        if opcoes.comando == "passagem-com-motivo":
+            return passagem_com_motivo.comando(raiz, opcoes)
         if opcoes.comando == "entregas":
             return entregas.comando(raiz, opcoes)
         if opcoes.comando == "levantamento":

@@ -75,6 +75,7 @@ class PortaDoProvedor(Protocol):
         motivo: str,
         resumo: str,
         mensagem: str = "",
+        event_id: str | None = None,
     ) -> str: ...
 
 
