@@ -110,6 +110,13 @@ langgraph-checkpoint==4.3.0
 # `pip_lock.py` fixa o hash de todas.
 pillow==13.0.0             # MIT-CMU
 
+# --- O pypdfium2, os documentos da loja nova (KAM-531) ------------------------
+#
+# Decisao do fundador de 2026-12-27 (`docs/adr/ADR-L018-antivirus-e-leitor-de-pdf.md`): os PDF que o dono
+# manda abrem-se com ele, num processo isolado (`kamba_agr/conversor`). As rodas trazem o PDFium compilado
+# (BSD-3-Clause) e nao ha dependencias.
+pypdfium2==5.16.1          # BSD-3-Clause AND Apache-2.0
+
 langgraph==1.2.17
 langgraph-prebuilt==1.1.1  # MIT          <- langgraph
 langgraph-sdk==0.4.9       # MIT          <- langgraph
