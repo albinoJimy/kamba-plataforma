@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.310"
+versao_dicionario: "1.313"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -24462,9 +24462,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.81"
     conceito: "Troca de telefone persistida"
-    canonico: "platform.owner_phone_changes(change_id, tenant_id, pedido, telefone_hmac, owner_channel_wa, estado, prazo, contact_id, antigo_hmac, desafio_chave, desafio_hmac, desafio_expira_em, desafio_tentativas, criado_at, decidido_at)"
+    canonico: "platform.owner_phone_changes(change_id, tenant_id, pedido, telefone_hmac, owner_channel_wa, estado, prazo, contact_id, antigo_hmac, desafio_chave, desafio_hmac, desafio_expira_em, desafio_tentativas, criado_at, decidido_at, telefone_enc)"
     literais:
-      - "platform.owner_phone_changes(change_id, tenant_id, pedido, telefone_hmac, owner_channel_wa, estado, prazo, contact_id, antigo_hmac, desafio_chave, desafio_hmac, desafio_expira_em, desafio_tentativas, criado_at, decidido_at)"
+      - "platform.owner_phone_changes(change_id, tenant_id, pedido, telefone_hmac, owner_channel_wa, estado, prazo, contact_id, antigo_hmac, desafio_chave, desafio_hmac, desafio_expira_em, desafio_tentativas, criado_at, decidido_at, telefone_enc)"
     nomes:
       - "platform.owner_phone_changes"
       - "change_id"
@@ -24482,10 +24482,13 @@ entradas:
       - "desafio_tentativas"
       - "criado_at"
       - "decidido_at"
+      - "telefone_enc"
     nomes_nota:
+      - "telefone_enc"
       - "FORCE"
       - "kamba_identity"
       - "definir_dono"
+      - "kamba_app"
       - "desafio_"
       - "owner_channel_wa"
       - "canalDoDono"
@@ -25472,9 +25475,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.83"
     conceito: "Desafio do OTP do registo"
-    canonico: "platform.onboarding_otp(onboarding_id, tenant_id, codigo_hmac, expira_at, tentativas, usado_at, criado_at)"
+    canonico: "platform.onboarding_otp(onboarding_id, tenant_id, codigo_hmac, expira_at, tentativas, usado_at, criado_at, destinos)"
     literais:
-      - "platform.onboarding_otp(onboarding_id, tenant_id, codigo_hmac, expira_at, tentativas, usado_at, criado_at)"
+      - "platform.onboarding_otp(onboarding_id, tenant_id, codigo_hmac, expira_at, tentativas, usado_at, criado_at, destinos)"
     nomes:
       - "platform.onboarding_otp"
       - "onboarding_id"
@@ -25484,7 +25487,9 @@ entradas:
       - "tentativas"
       - "usado_at"
       - "criado_at"
+      - "destinos"
     nomes_nota:
+      - "destinos"
       - "FORCE"
       - "hmacDoCodigo"
       - "kamba_app"
@@ -36475,7 +36480,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.176"
     conceito: "Porque não se aceitou"
-    canonico: "sem_declaracao, sem_versao_vigente, documento_por_abrir, otp, fechado, texto_mudou, numero_mudou"
+    canonico: "sem_declaracao, sem_versao_vigente, documento_por_abrir, otp, fechado, texto_mudou"
     literais:
       - "sem_declaracao"
       - "sem_versao_vigente"
@@ -36483,7 +36488,6 @@ entradas:
       - "otp"
       - "fechado"
       - "texto_mudou"
-      - "numero_mudou"
     nomes:
       - "sem_declaracao"
       - "sem_versao_vigente"
@@ -36491,13 +36495,10 @@ entradas:
       - "otp"
       - "fechado"
       - "texto_mudou"
-      - "numero_mudou"
     nomes_nota:
       - "fechado"
       - "texto_mudou"
       - "numero_mudou"
-      - "owner_phone_changes"
-      - "feita"
     variantes_literais: []
   - seccao: "3.176"
     conceito: "Texto de ensaio"
@@ -36548,6 +36549,65 @@ entradas:
     nomes:
       - "signatario_ref"
       - "id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.182"
+    conceito: "O número de quem é o dono"
+    canonico: "owner_phone_changes.telefone_enc"
+    literais:
+      - "owner_phone_changes.telefone_enc"
+    nomes:
+      - "owner_phone_changes.telefone_enc"
+    nomes_nota:
+      - "phone_enc"
+    variantes_literais: []
+  - seccao: "3.182"
+    conceito: "A que número foi um código"
+    canonico: "onboarding_otp.destinos"
+    literais:
+      - "onboarding_otp.destinos"
+    nomes:
+      - "onboarding_otp.destinos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.182"
+    conceito: "De quem é este número hoje"
+    canonico: "platform.registo_casos_do_dono(text)"
+    literais:
+      - "platform.registo_casos_do_dono(text)"
+    nomes:
+      - "platform.registo_casos_do_dono"
+      - "text"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.182"
+    conceito: "Política da busca nas trocas"
+    canonico: "registo_busca em platform.owner_phone_changes"
+    literais:
+      - "registo_busca"
+      - "platform.owner_phone_changes"
+    nomes:
+      - "registo_busca"
+      - "platform.owner_phone_changes"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.182"
+    conceito: "As sessões de antes da troca"
+    canonico: "—"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.182"
+    conceito: "O aviso ao número antigo"
+    canonico: "modelo de SMS numero_do_dono_a_mudar"
+    literais:
+      - "numero_do_dono_a_mudar"
+    nomes:
+      - "numero_do_dono_a_mudar"
     nomes_nota: []
     variantes_literais: []
 
@@ -38199,8 +38259,9 @@ tabelas:
       - "desafio_tentativas"
       - "criado_at"
       - "decidido_at"
+      - "telefone_enc"
     aberta: false
-    assinatura: "platform.owner_phone_changes(change_id, tenant_id, pedido, telefone_hmac, owner_channel_wa, estado, prazo, contact_id, antigo_hmac, desafio_chave, desafio_hmac, desafio_expira_em, desafio_tentativas, criado_at, decidido_at)"
+    assinatura: "platform.owner_phone_changes(change_id, tenant_id, pedido, telefone_hmac, owner_channel_wa, estado, prazo, contact_id, antigo_hmac, desafio_chave, desafio_hmac, desafio_expira_em, desafio_tentativas, criado_at, decidido_at, telefone_enc)"
     seccao: "3.81"
     conceito: "Troca de telefone persistida"
   - nome: "brand_profile"
@@ -38337,8 +38398,9 @@ tabelas:
       - "tentativas"
       - "usado_at"
       - "criado_at"
+      - "destinos"
     aberta: false
-    assinatura: "platform.onboarding_otp(onboarding_id, tenant_id, codigo_hmac, expira_at, tentativas, usado_at, criado_at)"
+    assinatura: "platform.onboarding_otp(onboarding_id, tenant_id, codigo_hmac, expira_at, tentativas, usado_at, criado_at, destinos)"
     seccao: "3.83"
     conceito: "Desafio do OTP do registo"
   - nome: "onboarding_contador"
@@ -39343,6 +39405,14 @@ tabelas:
     assinatura: "platform.breakglass_ler('por-nascer', …)"
     seccao: "3.173"
     conceito: "A leitura da consola"
+  - nome: "registo_casos_do_dono"
+    esquema: "platform"
+    colunas:
+      - "text"
+    aberta: false
+    assinatura: "platform.registo_casos_do_dono(text)"
+    seccao: "3.182"
+    conceito: "De quem é este número hoje"
 
 dominios:
   - coluna: "consent_event.purpose"
