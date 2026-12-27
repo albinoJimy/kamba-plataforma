@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.277 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.276 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6757,7 +6757,7 @@ decisão do fundador de 2026-12-26.
 
 ### 3.149 O processo que liga o número, fora do *webhook* (KAM-515)
 
-*Emenda 1.277, **proposta**.* Sem DDL.
+*Emenda 1.276, **proposta**.* Sem DDL.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
@@ -7060,4 +7060,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.273 | Dezembro 2026 | **Emenda (*proposta*), KAM-440: a encomenda que ficou sem resposta.** §3.145 nova: a rota `/internal/order-by-intent`, o evento `conversation.order_uncertain`, a chave `cart.incerta` e a flag `KAMBA_ENCOMENDA_INCERTA`, desligada por omissão. Os tipos do Piloto passam a cinquenta e cinco, as rotas internas do COM a cinquenta e três e o grafo do Vendedor a 1.27.0. DDL na revisão `0152`, só uma subscrição. | Equipa KAMBÁ (redigido por agente) |
 | 1.274 | Dezembro 2026 | **Emenda (*proposta*), KAM-443: a rota que liga o número, no processo que corre.** §3.146 nova: a `KAMBA_GWY_CANAIS_DB_URL`, a credencial `gwy_canais_token` e os quatro desfechos do arranque do GWY. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.275 | Dezembro 2026 | **Emenda (*proposta*), KAM-442: o que falta a uma loja para abrir.** §3.147 nova: as oito faltas do gate de go-live, o motivo `golive_em_falta` e os dois registos da activação. As três condições não mudam. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
-| 1.277 | Dezembro 2026 | **Emenda (*proposta*), KAM-515: o processo que liga o número, fora do *webhook*.** §3.149 nova: o `gwy-canais` e a `GWY_CANAIS_PORT`. §3.146: sem configuração, o processo da rota sai com 1. O registo `canais_sem_resposta`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.276 | Dezembro 2026 | **Emenda (*proposta*), KAM-515: o processo que liga o número, fora do *webhook*.** §3.149 nova: o `gwy-canais` e a `GWY_CANAIS_PORT`. §3.146: sem configuração, o processo da rota sai com 1. O registo `canais_sem_resposta`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
