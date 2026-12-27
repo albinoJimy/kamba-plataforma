@@ -295,8 +295,10 @@ class TestDevolucoes(ComBase):
             " liquidacao_destino, estado) VALUES ('pme', %s, 'manual', gen_random_uuid()::text, "
             " 'conta_pme_fora_plataforma', 'ativo') RETURNING id", (self.tenant,))
         conta, ids = self.admin.fetchone()[0], {}
+        passos = {"cancelada": ("referencia_emitida", "cobranca_cancelada"),
+                  "paga": ("referencia_emitida", "pagamento_confirmado"), "viva": ()}
         # A cobranca a que a loja recebeu so uma parte nao se anula, e o caso dela e de outro dinheiro.
-        for estado in ("cancelada", "viva"):
+        for estado in ("cancelada", "paga", "viva"):
             pedido = encomenda(self.admin, self.tenant)
             self.admin.execute(
                 "INSERT INTO platform.payment_charges (tenant_id, order_id, account_id, provider, metodo, amount_minor, "
@@ -304,18 +306,20 @@ class TestDevolucoes(ComBase):
                 (self.tenant, pedido, conta))
             cobranca = self.admin.fetchone()[0]
             self.admin.execute("SELECT set_config('app.tenant_id', %s, true)", (self.tenant,))
-            for facto in ("referencia_emitida", "cobranca_cancelada") if estado == "cancelada" else ():
+            for facto in passos[estado]:
                 self.admin.execute(
                     "SELECT estado_novo FROM platform.append_payment_event(p_charge_id => %s, p_tipo_evento => %s, "
-                    "p_account_id => %s, p_valor_minor => 500000, p_authn_method => 'sistema', p_authn_ok => true, "
-                    "p_decisao => 'informativo', p_motivo => NULL, p_actor_kind => 'sistema')", (cobranca, facto, conta))
+                    "p_account_id => %s, p_valor_minor => 500000, p_authn_method => %s, p_authn_ok => true, "
+                    "p_decisao => %s, p_motivo => NULL, p_actor_kind => 'sistema')",
+                    (cobranca, facto, conta, *(("consulta", "aceite") if facto == "pagamento_confirmado"
+                                               else ("sistema", "informativo"))))
             self.admin.execute(
                 "INSERT INTO platform.refund_cases (tenant_id, order_id, motivo, valor_minor, estado, pedido_evento_id) "
                 "VALUES (%s, %s, 'pagamento_apos_cancelamento', 500000, 'aberto', %s) RETURNING id::text",
                 (self.tenant, pedido, str(uuid.uuid4())))
             ids[estado] = self.admin.fetchone()[0]
         self.admin.execute(consulta.replace("$1", "now() - interval '1 hour'").replace("$2", f"'{self.tenant}'"))
-        self.assertEqual([str(l[0]) for l in self.admin.fetchall()], [ids["cancelada"]])
+        self.assertEqual({str(l[0]) for l in self.admin.fetchall()}, {ids["cancelada"], ids["paga"]})
 
     def test_cada_loja_ve_o_seu(self) -> None:
         ident = caso(self.admin, self.outra)

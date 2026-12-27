@@ -104,7 +104,7 @@ def o_dinheiro_que_chega_depois(cliente, encomenda, numero):
     payload = json.dumps({"order_id": encomenda, "valor_minor": int(um(
         "/*q:total*/ SELECT total_minor FROM platform.orders_mirror WHERE id = '%s';" % encomenda)), "currency": "AOA",
         "autenticacao": {"authn_method": "manual", "authn_ok": True}})
-    sql("/*q:pagar*/ SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
+    sql("/*q:pagar*/ " + dar_tempo("o.id = '%s'" % encomenda) + "SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
         "'%s'::jsonb, p_produtor => '%s');" % (TENANT, encomenda, payload, ACTOR))
     avisado("o cliente sabe do dinheiro que chegou depois", cliente, desde, "j\u00e1 estava cancelado", numero,
             "fale com um colega da loja")

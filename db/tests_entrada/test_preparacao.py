@@ -500,6 +500,27 @@ class TestPreparacao(ComConsumidorDePagamentos):
         self.falta(encomenda, (SKU, 1))
         self.assertEqual(ve(), (True, True))
 
+    def test_o_dinheiro_a_mais_fica_por_avisar_ate_a_loja_resolver_a_devolucao(self) -> None:
+        """KAM-554: fora das 24 horas o aviso nao sai, e a loja tem de o dar. Tambem num pedido entregue."""
+        encomenda = self.paga()
+        self.pronta(encomenda)
+        self.valor("transition", {"order_id": encomenda, "para": "entregue", "causa": "entregue_pela_loja",
+                                  "expected_version": self.da_loja(encomenda)["version"]})
+
+        def ve() -> bool:
+            [linha] = [e for e in self.valor("list-orders", {"estado": "entregue"})["itens"] if e["orderId"] == encomenda]
+            return linha.get("clientePorAvisar") is True
+
+        self.cursor.execute(
+            "INSERT INTO platform.refund_cases (tenant_id, order_id, motivo, valor_minor, estado, pedido_evento_id) "
+            "VALUES (%s, %s, 'pagamento_duplicado', 5000, 'aberto', gen_random_uuid())", (self.tenant, encomenda))
+        self.assertFalse(ve(), "sem aviso por dar")
+        self.guardado(encomenda, "order.exception", "por_avisar")
+        self.assertTrue(ve())
+        self.cursor.execute(
+            "UPDATE platform.refund_cases SET estado = 'recusado', fechado_at = now() WHERE order_id = %s", (encomenda,))
+        self.assertFalse(ve(), "resolvida a devolucao")
+
     def test_falta_em_numerario_nao_oferece_saidas_e_a_loja_resolve(self) -> None:
         self.definir("falta_seguir", True)
         self.definir("falta_reembolso", True)

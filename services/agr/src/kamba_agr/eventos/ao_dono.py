@@ -159,7 +159,8 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
     # KAM-554, *proposta*. A regra 2 do pagamento tardio (`docs/tecnica/03` §6.6): o cliente ja leu que esta pago.
     "paga_sem_stock": (
         "Atenção: o pagamento do pedido {numero} chegou depois do prazo, e já não há stock que chegue para ele. O "
-        "pedido está pago. Veja se tem os artigos. Se faltar algum, registe-o no painel da loja, em «Preparação»."
+        "pedido está pago. Veja se tem os artigos. Se faltar algum, comece a preparar o pedido no painel da loja, em "
+        "«Preparação», e registe aí o que falta."
     ),
     "por_comecar": "Ainda não estava em preparação.",
     "a_preparar": "Estava em preparação: não continue, e arrume os artigos.",
@@ -473,8 +474,8 @@ def _linha_do_pagamento(cursor: Any, encomenda: _Encomenda, aviso: PorDar) -> st
 def _do_cancelamento(encomenda: _Encomenda, lido: tuple[Any, ...], *, por_pagar: bool) -> str | None:
     """O que o dono tem de saber do cancelamento, com o estado de agora, ou `None` se ja decidiu.
 
-    Ou da paga fora do prazo que ficou sem stock (KAM-554), que vem no mesmo tipo de evento. Cala-se
-    quando a loja comeca a prepara-la: ja a viu, e o artigo que faltar regista-o ai.
+    Ou da paga fora do prazo que ficou sem stock (KAM-554), que vem no mesmo tipo de evento. So se cala com
+    ela pronta: uma em preparacao pode ter comecado antes de o prazo acabar e de o stock ir para outro.
 
     `por_pagar` e a que o cliente cancelou antes de pagar, que nunca volta a seguir: a loja tem de
     parar de a preparar mesmo que entretanto chegue um pagamento.
@@ -490,11 +491,12 @@ def _do_cancelamento(encomenda: _Encomenda, lido: tuple[Any, ...], *, por_pagar:
         return t["cancelada_pela_regra"].format(**valores, devolvido=ja)
     if ha_pedido and decisao is None and encomenda.estado not in (*CAIDAS, "paga"):
         return t["pedido_de_cancelar_tarde"].format(**valores)
+    partes: list[str] = []
     if ha_pedido and decisao is None and encomenda.estado not in CAIDAS:
-        return t["pedido_de_cancelar"].format(**{**valores, "ponto": t[f"ponto_do_pedido_{ponto}"]})
-    if not ha_pedido and encomenda.sem_stock and encomenda.estado == "paga" and preparacao is None:
-        return t["paga_sem_stock"].format(numero=encomenda.numero)
-    return None
+        partes.append(t["pedido_de_cancelar"].format(**{**valores, "ponto": t[f"ponto_do_pedido_{ponto}"]}))
+    if encomenda.sem_stock and encomenda.estado == "paga" and preparacao != "pronta":
+        partes.append(t["paga_sem_stock"].format(numero=encomenda.numero))
+    return "\n".join(partes) or None
 
 
 def _ler_encomendas(cursor: Any, tenant_id: str, ids: list[str]) -> dict[str, _Encomenda]:

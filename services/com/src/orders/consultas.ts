@@ -580,20 +580,29 @@ export const DIAS_POR_AVISAR = 7;
 /**
  * O cliente está por avisar desta encomenda (KAM-475)? Há um aviso guardado, ou um que não pode
  * sair e que a loja tem de dar. Uma encomenda que terminou já não o pede, nem um artigo em falta
- * que se resolveu.
+ * que se resolveu. O dinheiro que entrou e não pagou a encomenda (KAM-554) pede-o em qualquer
+ * estado, enquanto a devolução dele estiver por resolver.
  */
-export const clientePorAvisar = (o: string): string => `(NOT (${o}.estado IN ('entregue', 'reembolsada')) AND EXISTS (
+export const clientePorAvisar = (o: string): string => `(EXISTS (
            SELECT 1 FROM platform.held_notices h
             WHERE h.tenant_id = ${o}.tenant_id AND h.order_id = ${o}.id AND h.destinatario = 'cliente'
               AND (h.estado = 'guardado'
                    OR (h.estado = 'por_avisar' AND h.mudado_at > now() - make_interval(days => ${DIAS_POR_AVISAR})))
-              AND (h.tipo <> 'order.exception' OR EXISTS (
+              AND ((h.tipo = 'order.exception' AND ${excedentePorResolver("h")})
+                   OR (NOT (${o}.estado IN ('entregue', 'reembolsada')) AND (h.tipo <> 'order.exception' OR EXISTS (
                     SELECT 1 FROM platform.order_missing_items m
                      WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL)
                    OR EXISTS (
                     SELECT 1 FROM platform.order_cancel_requests c
                      WHERE c.tenant_id = h.tenant_id AND c.order_id = h.order_id AND c.decidido_at <= h.criado_at)
-                   OR ${correccaoProposta(o)} OR (${o}.estado = 'aguarda_pagamento' AND ${o}.prolongada_ate > now()))))`;
+                   OR ${correccaoProposta(o)} OR (${o}.estado = 'aguarda_pagamento' AND ${o}.prolongada_ate > now()))))))`;
+
+/** O aviso `h` pode ser o de um pagamento a mais, ou depois de cancelar, e a loja ainda não resolveu a devolução. */
+const excedentePorResolver = (h: string): string => `EXISTS (
+                    SELECT 1 FROM platform.refund_cases f
+                     WHERE f.tenant_id = ${h}.tenant_id AND f.order_id = ${h}.order_id
+                       AND f.motivo IN ('pagamento_apos_cancelamento', 'pagamento_duplicado')
+                       AND f.fechado_at IS NULL AND f.criado_at <= ${h}.criado_at)`;
 
 /** A loja propôs uma versão nova, e espera pelo cliente (KAM-411). */
 export const correccaoProposta = (o: string): string => `(${o}.estado IN ('criada', 'aguarda_pagamento') AND EXISTS (

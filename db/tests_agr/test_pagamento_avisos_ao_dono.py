@@ -1004,16 +1004,35 @@ class TestOCancelamento(_ComLoja):
             self.assertEqual((self.mensagens(), self.estado(sem_ela)[0]), ([], "calado"))
             self.semente.execute(
                 "UPDATE platform.orders_mirror SET excepcao = 'pagamento_tardio_sem_stock' WHERE id = %s", (self.encomenda,))
+            self.semente.execute(
+                "INSERT INTO platform.manual_confirmations (tenant_id, charge_id, fase, actor_contact_id, canal_msg_id, "
+                " valor_declarado_minor, valor_bate, decisao) "
+                "VALUES (%s, %s, 'confirmacao', %s, %s, %s, true, 'confirma')",
+                (self.tenant, self.cobranca, self.dono, f"msg-{uuid.uuid4().hex}", VALOR))
+            dele = self.evento("payment.manual_confirmed", self.encomenda, {"order_id": self.encomenda, "valor_minor": VALOR})
             aviso = self.evento("order.exception", self.encomenda)
             self.assertEqual(self.avisar(), ("dono", 1), "nao espera pelos seguintes")
+            self.assertEqual(self.estado(dele), ("calado", "dono_ja_sabe"))
             [texto] = self.mensagens()
             self.assertIn("chegou depois do prazo, e já não há stock que chegue para ele", texto)
             self.assertEqual(self.estado(aviso), ("enviado", "avisado"))
-            # Quem ja a comecou a preparar viu-a.
+            # O cliente pede para cancelar: a loja decide a saber que nao tem os artigos.
+            self.pedido()
+            self.evento("order.exception", self.encomenda)
+            self.avisar()
+            self.assertIn("quer cancelar", self.mensagens()[-1])
+            self.assertIn("já não há stock", self.mensagens()[-1])
+            # Recusou, e ja tinha comecado antes de o prazo acabar: continua a precisar de o saber.
+            self._limpar_cancelamento()
+            self.pedido("recusado", "dono")
             self.preparacao("em_preparacao")
+            self.evento("order.exception", self.encomenda)
+            self.avisar()
+            self.assertEqual(self.mensagens()[-1], texto)
+            self.preparacao("pronta")
             depois = self.evento("order.exception", self.encomenda)
             self.avisar()
-            self.assertEqual((len(self.mensagens()), self.estado(depois)[0]), (1, "calado"))
+            self.assertEqual((len(self.mensagens()), self.estado(depois)[0]), (3, "calado"))
 
     def test_a_cancelada_pela_regra_diz_quanto_falta_devolver(self) -> None:
         self.preparacao("pronta")
