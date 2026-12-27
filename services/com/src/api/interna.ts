@@ -26,7 +26,7 @@
  *
  * A distinção é a que o §3.32 escreveu para o `x-kamba-hnd-bot`, e os dois são
  * necessários: o primeiro sozinho dava a quem o tivesse o acesso a **todos** os
- * tenants. O `lint_arch medusa` tem uma sentinela que exige o `x-kamba-tenant`
+ * tenants. O `lint_arch api-interna` tem uma sentinela que exige o `x-kamba-tenant`
  * em qualquer rota `/internal/*` do COM — **estava verde sobre zero rotas**, e
  * este ficheiro é o primeiro objecto dela.
  *
@@ -74,6 +74,7 @@ import { exposicao, TIPO_DE_CONTEUDO } from "../metricas.ts";
 import { BYTES_MAXIMOS_DO_EXTRACTO } from "../devolucoes/index.ts";
 import { BYTES_MAXIMOS_DA_FOLHA } from "../produtos/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
+import * as aprovacao from "./aprovacao.ts";
 import * as cancelamento from "./cancelamento.ts";
 import * as carrinhos from "./carrinhos.ts";
 import * as clientes from "./clientes.ts";
@@ -154,7 +155,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As sessenta e cinco rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As sessenta e sete rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -213,12 +214,13 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * **E as dez da gestão das vendas** (KAM-411): as reservas activas, com libertar e prolongar; a versão
  * nova de uma encomenda por pagar, com a resposta do cliente; o reembolso de uma parte; as vendas
  * perdidas; e a ficha de um cliente (`../gestao/index.ts`). Sem a `COM_PAINEL_DE_GESTAO` respondem 501.
+ * **E as duas da aprovação** (KAM-432): as encomendas que esperam pela loja, e a resposta dela
+ * (`../aprovacao/index.ts`). Respondem também sem a `COM_APROVACAO_DO_DONO`, que só decide as que nascem.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
  * catálogo, com o tenant no `x-kamba-tenant` e o `actor` `dono` no corpo, e a
- * escrita passa pelo CAS do módulo `produtos`. O Medusa Admin continua sem
- * superfície (DoD do KAM-099).
+ * escrita passa pelo CAS do módulo `produtos`.
  */
 export const ROTAS = [
   "/internal/offer-view",
@@ -267,6 +269,8 @@ export const ROTAS = [
   "/internal/save-product-details",
   "/internal/product-variants",
   "/internal/save-product-variants",
+  "/internal/pending-approvals",
+  "/internal/decide-order",
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
@@ -492,7 +496,7 @@ function responder(resultado: ResultadoDaRota): Response {
  * apanha é o `tests/api.rotas.test.ts`.
  *
  * Os caminhos escrevem-se aqui e não nos ficheiros por assunto, porque é aqui que
- * o `x-kamba-tenant` se exige — é o que o `lint_arch medusa` pede a quem nomeia uma
+ * o `x-kamba-tenant` se exige — é o que o `lint_arch api-interna` pede a quem nomeia uma
  * rota `/internal/*`.
  */
 const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
@@ -551,6 +555,8 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/save-stock-point": stock.gravarPonto,
   "/internal/split-stock": stock.repartir,
   "/internal/order-by-intent": encomendas.situacaoDaIntencao,
+  "/internal/pending-approvals": aprovacao.porAprovar,
+  "/internal/decide-order": aprovacao.decidir,
   "/internal/active-reservations": gestao.reservas,
   "/internal/release-reservation": gestao.libertar,
   "/internal/extend-reservation": gestao.prolongar,

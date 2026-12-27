@@ -55,7 +55,6 @@ const PASSOS_COM_ENSURE_NOSSO: readonly {
   criadas: (m: Montagem) => number;
 }[] = [
   { passo: "chave_llm", criadas: (m) => m.chaveDeLlm.criadas },
-  { passo: "canal_comercio", criadas: (m) => m.comercio.inventario.criadas },
   { passo: "inbox_e_rota", criadas: (m) => m.inbox.inventario.criadas },
 ];
 
@@ -208,8 +207,8 @@ describe("criterio 4 — a reconciliacao fecha o caso que a procura nao fecha", 
     m.armazem.falharNoConcluir = "chave_llm";
     // Uma passagem só do primeiro passo falhado: pára a saga antes da retoma,
     // injectando uma falha dura no passo seguinte para o desfecho não avançar.
-    m.comercio.procurar = async () => {
-      throw new Error("comercio_indisponivel");
+    m.handoff.ensureAccount = async () => {
+      throw new Error("chatwoot_indisponivel");
     };
     await sagaDe(m).correr(CASO);
 

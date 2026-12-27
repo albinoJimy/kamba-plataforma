@@ -165,7 +165,7 @@ PERTENCAS = (("pg_use_reserved_connections", "kamba_breakglass"),)
 
 
 #: O papel e a base do proxy de LLM (KAM-247). O mesmo nome nos dois, como a
-#: `kamba_chatwoot` e a `kamba_medusa` do `initdb`: a base e dele e de mais
+#: `kamba_chatwoot` do `initdb`: a base e dele e de mais
 #: ninguem.
 PAPEL_DO_LITELLM = "kamba_litellm"
 BASE_DO_LITELLM = "kamba_litellm"

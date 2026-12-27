@@ -112,17 +112,21 @@ class TestAdversarial(unittest.TestCase):
     """A visao e o screening nos seus tectos ao mesmo tempo."""
 
     def test_a_visao_e_o_screening_no_tecto_acabam_dentro_dos_vinte_e_cinco(self) -> None:
-        relogio = RelogioFake()
-        m = _com_prazo(montar(), relogio)
-        m.visao.demora_s = 18.0  # o TECTO_DA_VISAO_S do AGR
-        m.screening.demora_s = 20.0  # o TEMPO_MAXIMO_MS da ponte do COM
-        inicio = relogio.agora
-        r = m.servico.receber(A, "m1")
-        self.assertLessEqual(relogio.agora - inicio, TECTO_S - RESERVA_DEPOIS_DO_SCREENING_MS / 1000)
-        # A visao foi cortada no que sobrava; o screening nao decidiu: a
-        # ingestao fica bloqueada **sem decisao**, e isso retoma-se.
-        self.assertEqual(r.estado, estados.BLOQUEADA_CATEGORIA)
-        self.assertIn(r.ingestao.categoria_restrita, REGRAS_RETOMAVEIS)
+        # A visao no tecto do AGR e cortada no que sobrava: nada se leu, nada ha que classificar, e pergunta-se ao
+        # dono (KAM-526). Com ela a tempo e o screening no tecto da ponte do COM, ele nao decide: a ingestao fica
+        # bloqueada **sem decisao**, e isso retoma-se.
+        for visao, estado in ((18.0, estados.A_PERGUNTAR), (7.0, estados.BLOQUEADA_CATEGORIA)):
+            with self.subTest(visao=visao):
+                relogio = RelogioFake()
+                m = _com_prazo(montar(), relogio)
+                m.visao.demora_s = visao
+                m.screening.demora_s = 20.0  # o TEMPO_MAXIMO_MS da ponte do COM
+                inicio = relogio.agora
+                r = m.servico.receber(A, "m1")
+                self.assertLessEqual(relogio.agora - inicio, TECTO_S - RESERVA_DEPOIS_DO_SCREENING_MS / 1000)
+                self.assertEqual(r.estado, estado)
+                if estado == estados.BLOQUEADA_CATEGORIA:
+                    self.assertIn(r.ingestao.categoria_restrita, REGRAS_RETOMAVEIS)
 
     def test_o_corte_do_screening_retoma_ate_ao_resumo(self) -> None:
         """Um rascunho corrigido com o screening cortado volta ao resumo pelo `retomar`."""

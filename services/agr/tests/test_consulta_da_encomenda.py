@@ -88,7 +88,7 @@ class Tools:
             if self.declarar is None:
                 return falha(TOOL_NOT_ALLOWED)
             desfecho = self.declarar(argumentos) if callable(self.declarar) else self.declarar
-            return ToolResult(ok=True, data={"desfecho": desfecho})
+            return ToolResult(ok=True, data=desfecho if isinstance(desfecho, dict) else {"desfecho": desfecho})
         estado = self.estados.get(argumentos["order_id"])
         if estado == "em_baixo":
             return falha(UPSTREAM_DOWN)
@@ -559,6 +559,40 @@ class TestOPagueiComVariosPedidos(unittest.TestCase):
         c.diz("ja paguei")
         self.assertIn(T["sem_pedidos"], c.ecra)
         self.assertEqual(c.botoes, ("falar_com_humano",))
+
+    def test_o_pedido_que_ainda_esta_a_nascer_entra_na_lista(self) -> None:
+        """KAM-535: o segundo pedido acabou de se fazer, e ainda nao espera pagamento."""
+        # O 3HJKMNPQ tambem esta em `criada`, a espera da loja: sem cobranca, nao se pagou.
+        c, _tools = self._com_um_a_nascer(replace(C, estado="criada"), A)
+        c.diz("ja paguei")
+        self.assertIn(T["qual_pagou"], c.ecra)
+        self.assertEqual(
+            [l["id"] for l in c.lista], ["pago:K7Q2M9XA", "pago:12345KZS", "falar_com_humano"]
+        )
+
+    def _com_um_a_nascer(self, *outras: EncomendaAberta) -> tuple[Conversa, Tools]:
+        tools = Tools(lambda argumentos: DECLARADO if argumentos.get("pedido") == "K7Q2M9XA" else {
+            "desfecho": QUAL_PEDIDO, "a_nascer": ["12345KZS"]})
+        return Conversa(*outras, replace(B, estado="criada"), tools=tools), tools
+
+    def test_quem_escolhe_o_que_esta_a_nascer_volta_a_ser_perguntado(self) -> None:
+        """KAM-535: sem isto lia «a loja confirma o pagamento», e nada se tinha declarado."""
+        escolhe = {
+            "o toque": lambda c: c.toca("pago:12345KZS"),
+            "o numero": lambda c: c.diz("12345KZS"),
+        }
+        for como, faz in escolhe.items():
+            with self.subTest(como):
+                c, tools = self._com_um_a_nascer(A)
+                c.diz("ja paguei")
+                final = faz(c)
+                self.assertEqual(tools.de("declarar_pagamento")[-1], {"pedido": "12345KZS"})
+                self.assertIn(T["qual_pagou"], c.ecra)
+                self.assertNotIn("confirma o pagamento", c.ecra)
+                self.assertEqual(len(c.lista), 3)
+                self.assertIsNotNone(final["pedido_por_escolher"])
+                tools.declarar = DECLARADO
+                self.assertEqual(faz(c)["avisos"], (arestas.PAGAMENTO_DECLARADO,))
 
     def test_sem_dois_por_pagar_fica_a_pergunta_escrita(self) -> None:
         c = self._pagou(A, C)

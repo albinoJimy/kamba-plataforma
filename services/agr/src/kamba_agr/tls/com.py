@@ -71,6 +71,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Final
 
+from ..aprovacao_da_loja import TEXTOS_AO_CLIENTE, ler_ate
 from .erros import (
     NOT_FOUND,
     UPSTREAM_DOWN,
@@ -201,7 +202,7 @@ class ClienteDoCom:
 
         **O `tenant_id` vai no cabeçalho e o `actor`/`trace_id` no corpo**, que é
         a forma que o COM exige: o tenant é o que um proxy pode registar sem
-        abrir o corpo, e é o que o `lint_arch medusa` verifica na rota. Nenhum dos
+        abrir o corpo, e é o que o `lint_arch api-interna` verifica na rota. Nenhum dos
         três vem de texto do cliente — vêm do `ToolContext`, que se constrói do
         estado (§6.1, ADR-015).
 
@@ -502,11 +503,16 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             pedido.timeout_ms,
         )
         ponto = corpo.get("levantamento")
+        # KAM-432: ate quando a loja diz se aceita o pedido. So vem se ele espera por ela.
+        ate = ler_ate(corpo.get("aprovacaoAte"))
         linhas = (
             linhas_do_ponto(ponto, datetime.now(timezone.utc), com_contacto=True)
             if isinstance(ponto, Mapping)
             else ()
         )
+        if ate is not None:
+            # As instrucoes de pagamento, que costumam trazer o numero, so chegam depois da resposta.
+            linhas = (f"Pedido: {corpo.get('numeroPublico', '')}", TEXTOS_AO_CLIENTE["ate"].format(ate=ate), *linhas)
         return Resposta(
             facts=factos_das_linhas(linhas, proximo_fact, _agora()),
             data={
@@ -523,6 +529,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 # KAM-361: com a confirmacao do dono por fazer, o `pay` nao emite
                 # cobranca, e o `compose` nao anuncia as instrucoes de pagamento.
                 "confirmacao_dono": str(corpo.get("confirmacaoDono", "")),
+                **({"espera_pela_loja": True} if ate is not None else {}),
                 "total_minor": str(corpo.get("totalMinor", "")),
                 # KAM-400: o da encomenda, que numa repeticao pode nao ser o deste toque.
                 **({"meio_pagamento": meio} if (meio := corpo.get("meioPagamento")) else {}),

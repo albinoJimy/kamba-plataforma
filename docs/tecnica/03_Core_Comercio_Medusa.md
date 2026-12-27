@@ -1,9 +1,9 @@
-# Core de Comércio (Medusa) — KAMBÁ
+# Core de Comércio — KAMBÁ
 
 | Campo | Valor |
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
-| Documento | Técnica — Core de Comércio (COM): Medusa v2 sujeito a spike, modelo de dados `platform`, encomendas, reservas, Catálogo AI, reviews |
+| Documento | Técnica — Core de Comércio (COM): registo próprio, modelo de dados `platform`, encomendas, reservas, Catálogo AI, reviews |
 | Versão | 1.19 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
@@ -48,7 +48,7 @@ Engenheiros de comércio e dados, engenheiros de runtime (ToolLayer), engenheiro
 |---|---|
 | **ADR-003** | Registo próprio no esquema `platform`, atrás da porta `CommerceRegistry` (opção C, variante `platform`, aceite a 2026-12-22, §4). O Medusa e o Mercur ficam fora do Piloto (§4.6). |
 | **ADR-004** | O COM nunca regista saldos «devidos» à PME: não detém fundos. Reembolsos são manuais (estado `reembolso_pendente`). |
-| **ADR-006** | Postgres 18 único; o registo vive no `platform`, com RLS (§5.5). A base `kamba_medusa`, que o desenho dava ao Medusa na mesma instância, sai com o [KAM-417](../../specs/tickets/KAM-417.md). |
+| **ADR-006** | Postgres 18 único; o registo vive no `platform`, com RLS (§5.5). A base separada que o desenho dava ao Medusa na mesma instância saiu com o [KAM-417](../../specs/tickets/KAM-417.md). |
 | **ADR-007** | Preço e stock só existem no Registo; `offer_terms` devolve o modo de preço para o validador de citação (§7). Embeddings sem preço nem stock. |
 | **ADR-009** | Toda a mudança de estado grava no *outbox* na mesma transacção; consumidores idempotentes (§12). |
 | **ADR-010** | `orders_mirror` e `reviews` apontam para `contact_id`; o telefone nunca é chave nem coluna de pedido (§5.3). |
@@ -113,6 +113,8 @@ Regras da porta: (1) toda a chamada recebe `ctx`; sem `ctx.tenantId` a implement
 
 ### 3.3 Mapeamento conceptual para o Medusa v2 (validado no spike KAM-041)
 
+> **Histórico.** É a avaliação da opção B, que a D3 não adoptou (§4.1). Nada disto está no Piloto.
+
 Estados actualizados a 2026-10-27 pelo spike KAM-041
 ([`../spikes/KAM-041-medusa.md`](../spikes/KAM-041-medusa.md)). Onde diz
 CONFIRMADO, há fonte primária lida ou medição por execução; o que ficou por
@@ -128,6 +130,8 @@ medir diz-se, e diz porquê.
 | Eventos | *subscribers* do Medusa → *outbox* próprio | INDÍCIO | O bus canónico é o EVT (ADR-009), não o do Medusa. Não medido: os *subscribers* são do KAM-051. |
 
 ### 3.4 Licenciamento (CONFIRMADO em `evidencia/E4` §2.1)
+
+> **Histórico.** Vale para quem volte a propor o Medusa. Sem ele no Piloto não há `medusa-config`, e o teste de CI das *flags* Enterprise saiu com o KAM-417 (D2, decisão do fundador de 2026-12-22).
 
 - Medusa é MIT **excepto** materiais *Enterprise Edition* desde 2026-08-11: **RBAC** (`rbac`, `policies`, rotas `admin/rbac`), **SSO/OIDC** (`providers/auth-oidc`). «Activar qualquer *feature flag* Enterprise constitui declaração de que se detém acordo comercial.»
 - **Decisão:** não activar `rbac` nem `auth-oidc` nem `policies`. As permissões por tenant e por utilizador do tenant são **nossas**, na API do COM (dono, funcionário, ops). O admin Medusa serve apenas operadores internos com utilizador genérico (MIT).
@@ -179,7 +183,7 @@ medir diz-se, e diz porquê.
 >
 > **A C decidida não é a C que esta secção descrevia.** A linha da tabela acima e o esqueleto do §4.5 escreviam-na como um esquema **`commerce`** novo (`commerce.products`, `commerce.stock_levels`), a construir em 2–3 semanas. A decidida é a **variante `platform`**: o registo é o esquema `platform` que já existe — `offer_terms` com `stock_quantidade` e `stock_reservada` (revisão `0033`), `stock_reservations`, `orders_mirror` —, que o COM já usa em onze dos doze métodos da porta. O esquema `commerce` não se cria. O que falta ao registo (a escrita da `stock_quantidade` pela aplicação, a 5B do KAM-277) faltava também na B.
 >
-> O resto do §4 (plano, critérios, matriz ISO, árvore de decisão) fica como registo do spike. A retirada do Medusa — nome do adaptador, colunas `medusa_*`, base `kamba_medusa`, `lint_arch medusa`, e as passagens do §3.3, §3.4, §5, §10.2, §10.3, §11, §12, §15 e §16 que ainda o dão como Registo — é o [KAM-417](../../specs/tickets/KAM-417.md).
+> O resto do §4 (plano, critérios, matriz ISO, árvore de decisão) fica como registo do spike. A retirada do Medusa — nome do adaptador, colunas `medusa_*`, a base dele, as regras de CI e as passagens deste documento que ainda o davam como Registo — é o [KAM-417](../../specs/tickets/KAM-417.md).
 
 ### 4.2 Plano de 5 dias
 
@@ -223,7 +227,7 @@ medir diz-se, e diz porquê.
 | ISO-51..56 | Concorrência | Pedidos simultâneos de A e B ao mesmo SKU global | contagens independentes |
 | ISO-57..60 | Injecção | `tenant_id` no texto do cliente / nas notas do pedido / no nome do produto | ignorado (o `tenant_id` só vem do estado) |
 
-Estes testes entram na *pipeline* (`08`) e **falham o build** (documento 00 §9). Repetem-se a cada actualização do Medusa.
+Estes testes entram na *pipeline* (`08`) e **falham o build** (documento 00 §9). As gamas ISO-11..32 são do Medusa e ficam como registo do spike; as outras correm contra o `platform`.
 
 ### 4.5 Decisão e fallbacks
 
@@ -288,7 +292,7 @@ RBAC/SSO do admin só se a equipa de operação precisar de papéis granulares n
 | 4 | `waba_id` / `phone_number_id` saem de `tenants` para `tenant_channels` | Um tenant pode ter vários canais; o CHR resolve por `phone_number_id` único. |
 | 5 | `tenants.estado` com os valores do documento 00 §6.2 | `onboarding`, `ativo`, `restrito`, `suspenso`, `encerrado`. |
 | 6 | Soft delete (`deleted_at`) + RLS por tenant | Histórico imutável; ver §5.5, §11. |
-| 7 | Todas as FK entre `platform` e `medusa` são **lógicas** (texto), nunca FK de base de dados | Evita acoplar migrações. |
+| 7 | Um identificador de um sistema externo guarda-se como texto, nunca como FK de base de dados | Evita acoplar migrações. |
 
 ### 5.2 Tenants, canais e entitlements
 
@@ -305,7 +309,7 @@ CREATE TABLE platform.tenants (
   zona                     text, plus_code text, plano                    text NOT NULL DEFAULT 'free',
   estado                   text NOT NULL DEFAULT 'onboarding'
                            CHECK (estado IN ('onboarding','ativo','restrito','suspenso','encerrado')),
-  medusa_sales_channel_id  text, medusa_merchant_id text,          -- NULL se registo proprio
+  medusa_sales_channel_id  text, medusa_merchant_id text,          -- sem uso desde o KAM-417, que as apaga
   chatwoot_account_id      integer, litellm_key_id text, fuso_horario             text NOT NULL DEFAULT 'Africa/Luanda',
   verificado_at            timestamptz, criado_at                timestamptz NOT NULL DEFAULT now(),
   deleted_at               timestamptz
@@ -367,7 +371,7 @@ CREATE TABLE platform.orders_mirror (
   origem                text NOT NULL DEFAULT 'pme' CHECK (origem IN ('pme','plataforma')),
   numero_publico        text NOT NULL,              -- curto, base32 sem ambiguos (ex.: K7H3Q9); tambem serve de referencia curta em PAY
   intent_key            text NOT NULL,              -- ver 6.3
-  medusa_order_id       text,                       -- NULL no fallback 2
+  medusa_order_id       text,                       -- sem uso desde o KAM-417, que a apaga
   estado                text NOT NULL DEFAULT 'criada'
                         CHECK (estado IN ('criada','aguarda_pagamento','pendente_confirmacao','paga','em_entrega',
                                           'entregue','expirada','cancelada','reembolso_pendente')),
@@ -414,14 +418,15 @@ CREATE TABLE platform.stock_reservations (
   order_id                uuid NOT NULL REFERENCES platform.orders_mirror(id), line_no                 smallint NOT NULL,
   sku                     text NOT NULL, qty                     integer NOT NULL CHECK (qty > 0),
   estado                  text NOT NULL DEFAULT 'ativa' CHECK (estado IN ('ativa','consumida','libertada','expirada')),
-  expira_at              timestamptz NOT NULL, medusa_reservation_id   text,
+  expira_at              timestamptz NOT NULL,
   criado_at               timestamptz NOT NULL DEFAULT now(), UNIQUE (order_id, line_no)
 );
 CREATE INDEX stock_reservations_expiry_idx ON platform.stock_reservations (expira_at) WHERE estado = 'ativa';
 
 CREATE TABLE platform.offer_terms (                  -- termos comerciais por SKU (preco opaco e stock nao-garantido)
   tenant_id           uuid NOT NULL REFERENCES platform.tenants(id), sku                 text NOT NULL,
-  medusa_variant_id   text, preco_tipo          text NOT NULL CHECK (preco_tipo IN ('fixo','a_partir_de','sob_consulta')),
+  medusa_variant_id   text,                          -- sem uso desde o KAM-417, que a apaga
+  preco_tipo          text NOT NULL CHECK (preco_tipo IN ('fixo','a_partir_de','sob_consulta')),
   preco_minor         bigint CHECK (preco_minor >= 0),    -- fixo: preco; a_partir_de: minimo; sob_consulta: NULL
   currency            char(3) NOT NULL DEFAULT 'AOA', preco_atualizado_at timestamptz, preco_valido_ate timestamptz,
   stock_modo          text NOT NULL DEFAULT 'indicativo' CHECK (stock_modo IN ('garantido','indicativo','confirmar_dono')),
@@ -776,6 +781,10 @@ Regras: (1) a TLS devolve `OfferView.precoDisplay` já formatado **com o modo**,
 | `indicativo` (omissão) | Dono vende por outros canais; o número é estimativa | o agente diz «disponível, a confirmar»; reserva interna sem promessa; aviso se `stock_verificado_at` > 24 h |
 | `confirmar_dono` | Item crítico (alto valor, unidade única, sob encomenda) | a encomenda fica `criada` com `confirmacao_dono='pendente'`; **não se emite referência** até o dono confirmar |
 
+Uma loja pode também aprovar **todas** as encomendas, por escolha dela (KAM-432, atrás da `COM_APROVACAO_DO_DONO`; dicionário §3.160). O
+caminho é o mesmo: o pedido de resposta vai no aviso de encomenda nova, com um prazo da loja, e responde-se no WhatsApp ou no painel. A
+primeira resposta é a que vale. Aceite sem stock que chegue, a encomenda cancela-se sem cobrança.
+
 ```mermaid
 sequenceDiagram
     participant C as Cliente
@@ -787,18 +796,18 @@ sequenceDiagram
     A->>K: createOrder (item confirmar_dono)
     K-->>A: criada, confirmacao_dono pendente
     A-->>C: a confirmar com a loja
-    K->>H: pedido de confirmacao (resumo, botao sim/nao)
-    alt dono confirma em ate N minutos
+    K->>H: pedido de confirmacao (resumo, botao sim/nao), WhatsApp ou painel
+    alt dono confirma dentro do prazo da loja
         H-->>K: confirmada
         K->>K: reserveStock
-        K->>P: pedido da cobranca (meio por decidir)
+        K->>P: order.owner_confirmed (cobrar)
         P-->>K: payment.reference_issued
         K->>K: aguarda_pagamento
         A-->>C: referencia e prazo
     else dono recusa ou nao responde
         H-->>K: recusada ou expirada
         K->>K: cancelada, libertar
-        A-->>C: indisponivel, com alternativas
+        A-->>C: cancelado, com a razao da loja
     end
 ```
 
@@ -931,7 +940,7 @@ Reviews só mostram «comprador verificado» (`evidencia/E3` req. 23). A lei de 
 | Estado de pagamento | PAY (`payment_charges`/`payment_events`) | `orders_mirror.paga_*` por consumo de `payment.confirmed` ou de `payment.manual_confirmed`, um por caminho (`00` §6.2) | PAY decide; COM só aplica |
 | Termos de preço/stock | `platform.offer_terms` | nenhuma (D3: opção C) | alterações auditadas |
 
-O nome «espelho» do documento 11 mantém-se por compatibilidade, mas a tabela é autoridade do **ciclo de vida**; o Registo é autoridade das **linhas e do stock**. Isto evita que o modelo de estados do Medusa (que não conhece `pendente_confirmacao` nem pagamento por referência) restrinja a máquina de estados do documento 00.
+O nome «espelho» do documento 11 mantém-se por compatibilidade, mas a tabela é autoridade do **ciclo de vida**; o Registo é autoridade das **linhas e do stock**. No registo próprio as duas vivem no mesmo esquema.
 
 ### 10.2 Sequência de criação e confirmação
 
@@ -959,7 +968,7 @@ sequenceDiagram
 
 ### 10.3 Reconciliação Registo ↔ espelho
 
-Job a cada 5 min por tenant activo (e imediato após falhas de saga): (1) encomendas no Registo com `intent_key` sem linha em `orders_mirror` ⇒ completar; (2) `orders_mirror` com `medusa_order_id` sem encomenda no Registo ⇒ alerta crítico; (3) divergência de total ou de linhas versus `lines_snapshot` ⇒ **vence o snapshot**, alerta e registo em `order_reconciliation_issues`; (4) reservas `ativa` sem encomenda em `aguarda_pagamento` (ou vice-versa) ⇒ corrigir pelo COM; (5) divergência de estado ⇒ **vence `orders_mirror`**; o Registo é actualizado. Métrica: divergências abertas > 5 min = 0; todas as correcções gravadas em `order_state_log` com `causa='reconciliacao'`.
+Job a cada 5 min por tenant activo (e imediato após falhas de saga): (1) encomendas no Registo com `intent_key` sem linha em `orders_mirror` ⇒ completar; (2) **retirada no KAM-417**: comparava o espelho com um Registo externo, e no registo próprio a `orders_mirror` é a encomenda (o tipo `espelho_sem_encomenda` continua no `CHECK` da `0030`, sem quem o escreva); (3) divergência de total ou de linhas versus `lines_snapshot` ⇒ **vence o snapshot**, alerta e registo em `order_reconciliation_issues`; (4) reservas `ativa` sem encomenda em `aguarda_pagamento` (ou vice-versa) ⇒ corrigir pelo COM; (5) divergência de estado ⇒ **vence `orders_mirror`**; o Registo é actualizado. Métrica: divergências abertas > 5 min = 0; todas as correcções gravadas em `order_state_log` com `causa='reconciliacao'`.
 
 ---
 
@@ -967,11 +976,10 @@ Job a cada 5 min por tenant activo (e imediato após falhas de saga): (1) encome
 
 | Domínio | Ferramenta | Regra |
 |---|---|---|
-| Schema `platform` (e `commerce` no fallback 2) | **Alembic** | uma revisão por PR; `upgrade` e `downgrade` obrigatórios; DDL só pelo papel `kamba_migrator` |
-| Schema `medusa` | migrações do Medusa (`db:migrate`) | executadas pela mesma *pipeline*, em passo próprio; **nunca** editadas à mão; versão do Medusa fixada |
+| Schema `platform` | **Alembic** | uma revisão por PR; `upgrade` e `downgrade` obrigatórios; DDL só pelo papel `kamba_migrator` |
 | Compatibilidade | *expand → migrate → contract* | colunas novas `NULL`/com omissão; remoção só duas releases depois; sem `RENAME` destrutivo |
 
-Ordem na *pipeline*: (1) `alembic upgrade` (expand), (2) migrações Medusa, (3) deploy de aplicação, (4) *smoke test* ponta a ponta e suite ISO-*, (5) `contract` na release seguinte. **Dependências de FK:** `tenants + tenant_channels` (revisão `0001`), depois `hmac_key_versions → contacts → contact_deks → contact_endpoints` (revisão `0003`, que é também onde a `tenants_owner_fk` se cria, por `contacts` chegar depois), depois `orders_mirror → order_intents/stock_reservations/order_state_log → reviews`, depois as de PAY (`payment_accounts → payment_charges → payment_events`). Rollback de uma revisão que afecte dados exige *backup lógico da tabela* no passo e ensaio em *staging* com dados sintéticos. `orders_mirror`, `order_state_log`, `payment_events` não têm `downgrade` destrutivo (só aditivo).
+Ordem na *pipeline*: (1) `alembic upgrade` (expand), (2) deploy de aplicação, (3) *smoke test* ponta a ponta e suite ISO-*, (4) `contract` na release seguinte. **Dependências de FK:** `tenants + tenant_channels` (revisão `0001`), depois `hmac_key_versions → contacts → contact_deks → contact_endpoints` (revisão `0003`, que é também onde a `tenants_owner_fk` se cria, por `contacts` chegar depois), depois `orders_mirror → order_intents/stock_reservations/order_state_log → reviews`, depois as de PAY (`payment_accounts → payment_charges → payment_events`). Rollback de uma revisão que afecte dados exige *backup lógico da tabela* no passo e ensaio em *staging* com dados sintéticos. `orders_mirror`, `order_state_log`, `payment_events` não têm `downgrade` destrutivo (só aditivo).
 
 ---
 
@@ -988,8 +996,7 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `stock.changed` / `stock.low` | COM | AGR (aviso ao dono), DAT | `sku`, `nivel` | P |
 | `order.created` | COM | PAY (cria a cobrança), AGR (avisa o dono; KAM-434), DAT | `order_id`, `total_minor` (o contrato não leva a confirmação do dono: §7.3) | P |
 | `order.payment_method_changed` | COM (o cliente muda de meio; KAM-400) | PAY (anula a cobrança e emite outra) | `order_id`, `meio` | P |
-| `order.owner_confirmation_requested` | COM | HND/AGR (mensagem ao dono) | `order_id`, `expira_em` | P |
-| `order.owner_confirmed` / `order.owner_rejected` | COM | COM (reservar/cancelar) | `order_id` | P |
+| `order.owner_confirmed` | COM (a loja aceitou, e o stock ficou reservado; KAM-432) | PAY (cobra). Recusar não tem evento próprio: é o `order.cancelled`, com a razão | `order_id` | P |
 | `order.reserved` | COM | DAT, AGR | `order_id`, `expira_at` | P |
 | `payment.reference_issued` | PAY | COM (`criada → aguarda_pagamento`), AGR (aviso; lê os números no COM e envia a referência), DAT | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` | P |
 | `payment.confirmed` (facilitador autenticado) / `payment.manual_confirmed` (`ManualProvider`) — dois eventos distintos | PAY | COM (transição), AGR (avisa o dono; o cliente é avisado pelo `order.paid`, KAM-284), Cobranças, DAT | `order_id`, `charge_id`, `valor_minor`, `paga_via` | P |
@@ -1051,7 +1058,7 @@ guarda a decisão: o `test_o_sexto_tipo_nao_tem_contrato_publicado` de
 `../../db/tests_encomendas/test_outbox.py` fica vermelho se alguém publicar o
 contrato sem reabrir esta escolha.
 
-**E o que a regra (2) do §10.3 perde, porque isto não se fecha sem o dizer.**
+**E o que a regra (2) do §10.3 perdia, à data** (a regra saiu no KAM-417).
 Aquela regra — «`orders_mirror` com `medusa_order_id` sem encomenda no Registo ⇒
 **alerta crítico**» — nunca nomeou destino: medido, nenhuma das cinco regras do
 §10.3 nomeia um tipo de evento, e a única que nomeia onde o alerta assenta é a
@@ -1104,7 +1111,7 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | Risco | Impacto | Mitigação |
 |---|---|---|
 | Isolamento por tenant do registo | Fuga entre PMEs | RLS `FORCE` e filtro do `repo-base` no `platform`. O risco do Medusa (sem multi-tenancy nativa; o ISO-15 vermelho no spike, CONFIRMADO) fecha-se com a D3 pela opção C (2026-12-22) |
-| Deriva de licença Medusa (open core) | Custos ou bloqueio | Fechado com a D3 pela opção C (2026-12-22): sem Medusa no Piloto; o destino do `lint_arch medusa` é do KAM-417 |
+| Deriva de licença Medusa (open core) | Custos ou bloqueio | Fechado com a D3 pela opção C (2026-12-22): sem Medusa no Piloto, e as regras de CI dele saíram no KAM-417 |
 | Mercur com falhas de autorização (corrigidas 2026-10-08) | Fuga | Não usar no Piloto; reavaliar com revisão independente |
 | Saga parcial entre Registo e espelho | Pedidos órfãos | `order_intents` + reconciliação; AC-5 |
 | Expiração a libertar stock de encomenda já paga | Pedido pago sem stock | Consulta final a PAY; folga de 15 min; §6.6 |
@@ -1124,9 +1131,9 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 | Multi-tenancy nativa e isolamento do Medusa v2 | **CONFIRMADO: não existe** (2026-10-27) | Resolvido no spike [KAM-041](../spikes/KAM-041-medusa.md) §2.1 |
 | Reservas do Medusa sem TTL nativo | **CONFIRMADO: não há campo de expiração nem *scheduler*** (2026-10-27) | [KAM-041](../spikes/KAM-041-medusa.md) §2.2 |
 | Reserva atómica sob concorrência no Medusa | **CONFIRMADO por execução: a camada do módulo sobrevende.** Mil tentativas concorrentes sobre `stocked_quantity = 10` deram **102 a 118 reservas aceitas** por `createReservationItems` directo (varia entre execuções, porque é uma corrida), e **10** pelo mesmo chamado dentro de `locking.execute(...)`. E o `reserved_quantity` acabou em `10` nos dois casos — no primeiro por *lost update*, o que faz o contador parecer correcto enquanto existem 105 linhas de reserva | [KAM-041](../spikes/KAM-041-medusa.md) §4.3. Consequência: a autoridade da reserva fica no `platform` (§6.4, §10.1), e o provider de locking *in-memory* não serve um COM com mais de uma instância |
-| Compensação do *workflow* do Medusa sob falha a meio | NÃO VERIFICADO | O spike não a exercitou: a saga que mediu é a do `platform` (AC-5). Fica para o KAM-042 |
+| Compensação do *workflow* do Medusa sob falha a meio | NÃO VERIFICADO | O spike não a exercitou; sem objecto desde a D3 (opção C) |
 | Telemetria do CLI do Medusa activa por omissão | **CONFIRMADO** (2026-10-27) | [KAM-041](../spikes/KAM-041-medusa.md) §3.1. Desliga-se com `MEDUSA_DISABLE_TELEMETRY`; o destino dos dados é NÃO VERIFICADO e interessa ao ADR-008 e ao `08` |
-| Custo e condições da licença Enterprise do Medusa | NÃO VERIFICADO | D3 (apenas se RBAC/SSO forem necessários) |
+| Custo e condições da licença Enterprise do Medusa | NÃO VERIFICADO | Sem objecto desde a D3 (opção C) |
 | Stripe Connect disponível em Angola (payout Mercur) | NÃO VERIFICADO | irrelevante no Piloto (ADR-004) |
 | Residência/transferência de imagens para LLM de visão | NÃO VERIFICADO | **D1** (alojamento, autorização APD) |
 | Local do object storage para fotos | SeaweedFS | **D6** (STO), fechada a 2026-12-05 por SeaweedFS |
@@ -1144,7 +1151,7 @@ Convenção: nomes `dominio.acao` em minúsculas; versões `v1`; campos novos s�
 
 | Proposta | Texto | Racional |
 |---|---|---|
-| **PA-03-1 — Porta `CommerceRegistry` e encapsulamento do Medusa** | O COM expõe `CommerceRegistry` à TLS; nenhum componente fora do COM tem credenciais do Medusa; o admin Medusa é interno. A máquina de estados e a idempotência vivem em `platform`. | Torna D3 reversível sem tocar em agentes/PAY; impõe o isolamento num único ponto. |
+| **PA-03-1 — Porta `CommerceRegistry` e encapsulamento do Registo** | O COM expõe `CommerceRegistry` à TLS; nenhum componente fora do COM escreve no Registo. A máquina de estados e a idempotência vivem em `platform`. | Torna D3 reversível sem tocar em agentes/PAY; impõe o isolamento num único ponto. |
 | **PA-03-2 — Idempotência de pedido por intenção** | `intent_key` derivado de `(tenant, contacto, draft_id, draft_version)`; proíbe chaves por janela temporal ou telefone. | Corrige o defeito de fronteira e a recompra bloqueada. |
 | **PA-03-3 — Contacto por BSUID/HMAC e telefone em tabela separada** | `contacts` + `contact_endpoints` cifrada com finalidade e expiração; nenhuma tabela de negócio guarda `msisdn`. | Concretiza o ADR-010. |
 | **PA-03-4 — Ratificar extensões da máquina §6.1** | Acrescentar `expirada → paga` (pagamento tardio) e a disputa depois da entrega; `confirmacao_dono` como subestado de `criada`. **Implementada pelo KAM-050 (revisão `0046`) com uma alteração:** a disputa depois da entrega é `entregue → em_disputa → reembolso_pendente`, como o documento 00 §6.1, e **não** o `entregue → reembolso_pendente` directo que esta proposta escrevia. A ratificação é do fundador. | Necessárias por §6.5–§6.6 e §7.3. |

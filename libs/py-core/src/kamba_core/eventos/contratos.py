@@ -204,6 +204,16 @@ class PayloadContentApprovedV2(TypedDict):
     versao: int
 
 
+class PayloadConversationHandoffBlocked(TypedDict):
+    """Payload de `conversation.handoff_blocked` v1."""
+    conversation_id: str
+
+
+class PayloadConversationHandoffBlockedV2(TypedDict):
+    """Payload de `conversation.handoff_blocked` v2."""
+    conversation_id: str
+
+
 class PayloadConversationModeChanged(TypedDict):
     """Payload de `conversation.mode_changed` v1."""
     thread_id: str
@@ -373,6 +383,16 @@ class PayloadOrderExpiredV2(TypedDict):
     """Payload de `order.expired` v2."""
     order_id: str
     expira_at: str
+
+
+class PayloadOrderOwnerConfirmed(TypedDict):
+    """Payload de `order.owner_confirmed` v1."""
+    order_id: str
+
+
+class PayloadOrderOwnerConfirmedV2(TypedDict):
+    """Payload de `order.owner_confirmed` v2."""
+    order_id: str
 
 
 class PayloadOrderPaid(TypedDict):
@@ -813,6 +833,16 @@ class PayloadTenantClosedV2(TypedDict):
     motivo: str
 
 
+class PayloadTenantLimitationChanged(TypedDict):
+    """Payload de `tenant.limitation_changed` v1."""
+    mudanca: str
+
+
+class PayloadTenantLimitationChangedV2(TypedDict):
+    """Payload de `tenant.limitation_changed` v2."""
+    mudanca: str
+
+
 class PayloadTenantProvisioned(TypedDict):
     """Payload de `tenant.provisioned` v1."""
     vertical: str
@@ -1033,6 +1063,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             },
         },
     },
+    "conversation.handoff_blocked": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['conversation_id'],
+                "permitidos": ['conversation_id'],
+            },
+            2: {
+                "obrigatorios": ['conversation_id'],
+                "permitidos": ['conversation_id'],
+            },
+        },
+    },
     "conversation.mode_changed": {
         "versoes": [1, 2, 3],
         "formas": {
@@ -1163,6 +1206,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['expira_at', 'order_id'],
                 "permitidos": ['expira_at', 'order_id'],
+            },
+        },
+    },
+    "order.owner_confirmed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['order_id'],
+                "permitidos": ['order_id'],
+            },
+            2: {
+                "obrigatorios": ['order_id'],
+                "permitidos": ['order_id'],
             },
         },
     },
@@ -1548,6 +1604,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['motivo'],
                 "permitidos": ['motivo'],
+            },
+        },
+    },
+    "tenant.limitation_changed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['mudanca'],
+                "permitidos": ['mudanca'],
+            },
+            2: {
+                "obrigatorios": ['mudanca'],
+                "permitidos": ['mudanca'],
             },
         },
     },

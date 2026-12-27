@@ -214,8 +214,8 @@ def semear_base(como: Como, kid: str) -> None:
                 (tipo, conteudo, conteudo, tipo),
             )
         c.execute(
-            "INSERT INTO platform.tenants (id, tipo, nome, medusa_merchant_id, medusa_sales_channel_id) "
-            "VALUES (%s, 'pme', %s, 'mer_semente_dev', 'sc_semente_dev') ON CONFLICT (id) DO NOTHING",
+            "INSERT INTO platform.tenants (id, tipo, nome) "
+            "VALUES (%s, 'pme', %s) ON CONFLICT (id) DO NOTHING",
             (TENANT, NOME_DA_LOJA),
         )
     with como("app") as c:
@@ -310,7 +310,7 @@ def conferir_base(como: Como) -> None:
     """O que um `ON CONFLICT` deixaria passar calado: a loja tem de servir."""
     with como("batch") as c:
         c.execute(
-            "SELECT t.estado, t.medusa_merchant_id IS NOT NULL, ch.estado, ch.phone_number_id, "
+            "SELECT t.estado, ch.estado, ch.phone_number_id, "
             "       ch.token_ref, ch.vertical, "
             "       (SELECT jsonb_agg(jsonb_build_array(e.modulo, e.ativo, e.limites)) "
             "          FROM platform.entitlements e WHERE e.tenant_id = t.id), "
@@ -324,7 +324,7 @@ def conferir_base(como: Como) -> None:
         )
         linha = c.fetchone()
     esperado = {
-        "tenant": "ativo", "merchant": True, "canal": "ativo", "phone_number_id": PHONE_NUMBER_ID,
+        "tenant": "ativo", "canal": "ativo", "phone_number_id": PHONE_NUMBER_ID,
         "token_ref": REF_DO_CANAL, "vertical": "vendedor", "entitlements": [["vendedor", True, LIMITES]],
         "conta": "ativo manual", "confirmador": "true dono", "confianca": True,
     }

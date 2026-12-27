@@ -20,7 +20,7 @@
  *
  * Nenhum teste de `services/com/tests/` levanta base de dados, e este não é
  * excepção: o duplo da ligação devolve linhas com as **colunas reais** e lê o
- * texto do SQL antes de responder. O que precisa de motor — que a `payment_inbox`
+ * texto do SQL antes de responder. O que precisa de motor — que a `payment_callbacks_inbox`
  * tenha mesmo a coluna `estado`, que o `encode(payer_hmac, 'hex')` corra — fica
  * para `db/tests_pagamentos/`, e está dito na secção de verificação do bloco o
  * que daí não se mediu.
@@ -82,12 +82,18 @@ function ligacao(respostas: {
   const chamadas: { sql: string; parametros: readonly unknown[] }[] = [];
   const escritos: readonly unknown[][] = [];
   const contextos: string[] = [];
+  const abertas: readonly unknown[][] = [];
   return {
     chamadas,
+    abertas,
     escritos,
     contextos,
     async query(sql: string, parametros: readonly unknown[] = []) {
       chamadas.push({ sql, parametros });
+      if (/INSERT INTO platform\.payment_anomalies/.test(sql)) {
+        (abertas as unknown[][]).push([...parametros]);
+        return { rows: [{ nova: true }] };
+      }
       if (/FROM platform\.payment_events/.test(sql)) {
         if (/tipo_evento = 'ajuste_reconciliacao'/.test(sql)) {
           return { rows: respostas.ajustes ?? [] };
@@ -123,7 +129,7 @@ function ligacao(respostas: {
       if (/FROM platform\.manual_confirmations/.test(sql)) {
         return { rows: respostas.confirmacoes ?? [] };
       }
-      if (/FROM platform\.payment_inbox/.test(sql)) {
+      if (/FROM platform\.payment_callbacks_inbox/.test(sql)) {
         assert.match(
           sql,
           /estado = 'hmac_invalido'/,
@@ -131,10 +137,11 @@ function ligacao(respostas: {
         );
         return { rows: respostas.recusas ?? [] };
       }
-      if (/FROM platform\.payment_confirmers/.test(sql)) {
-        assert.match(sql, /\$1/, "a casa le-se por tenant");
+      if (/FROM platform\.confirmadores_das_anomalias/.test(sql)) {
+        assert.equal(contextos.length, 1, "a casa le-se com o contexto da loja, que ja tem de estar definido");
         return { rows: respostas.casa ?? [] };
       }
+      if (/pg_advisory_xact_lock/.test(sql)) return { rows: [] };
       if (/set_config\('app\.tenant_id'/.test(sql)) {
         // **O contexto é obrigatório antes de escrever**, e o duplo guarda-o
         // para o ensaio o poder afirmar: a `fraud_signals` tem
@@ -172,14 +179,15 @@ test("desde: a janela anda para tras e nao para a frente", () => {
 test("a fotografia lê as seis superfícies, e nenhuma a mais", async () => {
   const bd = ligacao({});
   await leituraSobre(bd, TENANT, AGORA).fotografar();
-  assert.equal(bd.chamadas.length, 6);
-  const tabelas = bd.chamadas.map((c) => /FROM (\S+)/.exec(c.sql)?.[1]);
+  assert.deepEqual(bd.contextos, [TENANT]);
+  assert.equal(bd.chamadas.length, 7);
+  const tabelas = bd.chamadas.slice(1).map((c) => /FROM (\S+)/.exec(c.sql)?.[1]);
   assert.deepEqual([...tabelas].sort(), [
+    "platform.confirmadores_das_anomalias($1)",
     "platform.manual_confirmations",
+    "platform.payment_callbacks_inbox",
     "platform.payment_charges",
-    "platform.payment_confirmers",
     "platform.payment_events",
-    "platform.payment_inbox",
     "platform.refund_cases",
   ]);
 });
@@ -420,7 +428,15 @@ test("LIGAÇÃO — a corrida persiste os sinais pela porta, e não por INSERT",
   assert.equal(bd.escritos[0]?.length, 8);
   assert.equal(bd.escritos[0]?.[0], TENANT);
   // E o contexto foi definido **antes** da escrita, com o tenant da corrida.
-  assert.deepEqual(bd.contextos, [TENANT]);
+  // Duas vezes: a leitura também o define, para a `confirmadores_das_anomalias`.
+  assert.deepEqual(bd.contextos, [TENANT, TENANT]);
+  // A janela é a da regra (uma hora), e não a mais larga: a `R-01` de amanhã é outra.
+  assert.equal(bd.escritos[0]?.[7], "1 hours");
+  // KAM-533: e o sinal chega a uma pessoa, uma anomalia por sinal.
+  assert.equal(bd.abertas.length, 1);
+  assert.equal(bd.abertas[0]?.[0], TENANT);
+  assert.equal(bd.abertas[0]?.[1], relatorio.sinais[0]?.regra);
+  assert.equal(bd.abertas[0]?.[5], "1");
   assert.equal(bd.escritos[0]?.[1], relatorio.sinais[0]?.regra);
   // **E o alerta de escrita não sai**, que é o par: ele existe para denunciar o
   // estado em que os sinais não têm onde ficar.
@@ -483,6 +499,7 @@ test("sem escrita, a corrida denuncia que os sinais não ficaram", async () => {
   });
   assert.equal(relatorio.persistidos, null);
   assert.equal(bd.escritos.length, 0);
+  assert.equal(bd.abertas.length, 0);
   assert.ok(alertas.includes(ALERTAS_DO_MOTOR[2]), alertas.join(", "));
 });
 

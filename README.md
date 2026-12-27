@@ -44,7 +44,7 @@ services/            os cinco serviços do Piloto (docs/tecnica/09 §3.1)
   gwy/               Node + Hono 4.13.x — único endpoint de webhook da Meta
   worker-canal/      Node — consumidor da fila de entrada
   agr/               Python 3.12 + Starlette — runtime de agentes
-  com/               Node — anfitrião do registo de comércio (Medusa 2.21.x)
+  com/               Node — registo de comércio próprio, no esquema `platform`
   onboarding-web/    Node — onboarding self-service
 packages/
   contracts/         JSON Schema: fonte única de contratos para TS e Python
@@ -63,7 +63,7 @@ docs/                conjunto documental (ver docs/INDICE.md)
   evidencia/         evidência de execução por ticket
   spikes/            relatórios de spike, com o resultado de cada critério
 spikes/              instrumentos de medição dos spikes — não é código de produção
-  medusa-d3/         KAM-041: harness do spike do Medusa (decisão D3)
+  medusa-d3/         KAM-041: harness do spike do Medusa (decisão D3); evidência, não corre em nenhum gate
 specs/               backlog executável (KAM-NNN) — na raiz, não é documentação
   tickets/           um ficheiro por ticket do EPIC-01 (43); os outros dez epics
                      mantêm os blocos no próprio ficheiro (KAM-155)
@@ -181,7 +181,7 @@ Isto foi verificado: o mesmo compose levantou Valkey 9.1.2 e Redis 8.10.2, ambos
 com `appendonly yes`. **Mas exige volume limpo** — o AOF de um não é legível pelo
 outro (`make nuke && make up`).
 
-Que o BullMQ, o Chatwoot e o Medusa funcionem sobre Valkey é **NÃO VERIFICADO** —
+Que o BullMQ e o Chatwoot funcionem sobre Valkey é **NÃO VERIFICADO** —
 verificou-se o servidor, não os clientes. É o teste em *staging* que D12 espera.
 
 ### Segredos
@@ -197,7 +197,7 @@ execução, e nomeia o que não serve sem alterar o que lá esteja. Segredos a s
 ## O que este repositório ainda não faz
 
 O KAM-001 entrega o esqueleto. Nenhum serviço tem comportamento: o GWY não
-verifica assinaturas, o AGR não tem grafo, o COM não arranca o Medusa.
+verifica assinaturas, o AGR não tem grafo.
 
 | O que falta | Ticket |
 |---|---|
@@ -220,7 +220,7 @@ verifica assinaturas, o AGR não tem grafo, o COM não arranca o Medusa.
 | Arquitectura, ADR-001…ADR-020, decisões abertas D1…D13 | [`docs/tecnica/00_Arquitectura_Solucao.md`](docs/tecnica/00_Arquitectura_Solucao.md) |
 | Como se chama cada coisa | [`specs/02_Dicionario_de_Dados_Canonico.md`](specs/02_Dicionario_de_Dados_Canonico.md) |
 | DoR, DoD, gates, convenções, template de PR | [`specs/01_Engineering_Standards_e_Handoff.md`](specs/01_Engineering_Standards_e_Handoff.md) |
-| Backlog mestre (529 tickets) | [`specs/INDICE.md`](specs/INDICE.md) §4 |
+| Backlog mestre (539 tickets) | [`specs/INDICE.md`](specs/INDICE.md) §4 |
 | Topologia, operação, CI/CD | [`docs/tecnica/09_Topologia_Operacao_Escala.md`](docs/tecnica/09_Topologia_Operacao_Escala.md) |
 | Segurança, conformidade, cadeia de abastecimento | [`docs/tecnica/08_Seguranca_Conformidade.md`](docs/tecnica/08_Seguranca_Conformidade.md) |
 | Licenças e versões verificadas | [`docs/tecnica/evidencia/E4_Stack_Licencas.md`](docs/tecnica/evidencia/E4_Stack_Licencas.md) |

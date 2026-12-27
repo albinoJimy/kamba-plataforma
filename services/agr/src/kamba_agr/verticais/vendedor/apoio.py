@@ -245,6 +245,9 @@ class Dependencias:
     #: chama. `None` enquanto ninguem a liga, e nesse caso **nada se confirma**
     #: — que e o lado seguro: uma accao sensivel por confirmar nao executa.
     accoes_do_dono: Any | None = None
+    #: KAM-432. A resposta do dono a um pedido por aceitar (`aprovacao_da_loja.AprovacoesPeloCom`), que
+    #: so o grafo do dono chama. `None` e nada se decide. **Nao e uma tool**: nenhum modelo a ve.
+    aprovacoes: Any | None = None
     #: KAM-123. O envio de uma proposta de orcamento depois de o botao dar
     #: `confirmada`: a `PortaDeOrcamento` de `kamba_agr/orcamento/porta.py`, que
     #: so o no `confirm` do grafo do dono chama. `None` e **nada se envia**, e o
@@ -383,6 +386,9 @@ class Dependencias:
     #: KAM-385. A flag `KAMBA_CODIGO_DO_ARTIGO`: um codigo de barras escrito e uma pesquisa, se a loja
     #: tiver o artigo. Conta com a `ajuda_na_pesquisa`. Desligada por omissao.
     codigo_do_artigo: bool = False
+    #: KAM-415. A flag `KAMBA_PESQUISA_POR_DESCRICAO`: «algo para passar a roupa» e uma pesquisa, ainda que
+    #: nenhum modelo o diga. O que se acha decide-se no `search_catalog`. Desligada por omissao.
+    pesquisa_por_descricao: bool = False
     #: KAM-413. A flag `KAMBA_SUGESTOES`: quem junta um artigo ao carrinho ve, uma vez, ate tres produtos
     #: da mesma loja. Conta com a `jornada`, o `tradutor`, que le a resposta escrita, e as `varias_linhas`,
     #: sem as quais um segundo artigo tomava o lugar do primeiro; e com os filtros do KAM-386, como a ajuda.

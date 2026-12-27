@@ -2109,6 +2109,9 @@ class TestArquitectura(_Base):
 
         **O `variantes_do_produto.py` (KAM-389) e o quinto**, pelos mesmos dois ficheiros e pela
         mesma razao.
+
+        **O `aprovacao_da_loja.py` (KAM-432) e o sexto**: so o `tls/erros.py`, para distinguir «nao
+        ha» de «nao respondeu».
         """
         import re
 
@@ -2122,7 +2125,10 @@ class TestArquitectura(_Base):
         )
         self.assertEqual(
             importadores,
-            ["__main__.py", "degradacao.py", "encomenda_expirada.py", "metricas.py", "variantes_do_produto.py"],
+            [
+                "__main__.py", "aprovacao_da_loja.py", "degradacao.py", "encomenda_expirada.py", "metricas.py",
+                "variantes_do_produto.py",
+            ],
         )
 
     def test_o_degradacao_so_importa_o_disjuntor_da_tls(self) -> None:

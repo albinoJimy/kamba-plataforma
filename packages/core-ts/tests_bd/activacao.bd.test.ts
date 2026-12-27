@@ -38,7 +38,7 @@ import { readFileSync } from "node:fs";
 import { Gerador, estado as estadoDoSimulador, interlocutorDe } from "@kamba/meta-sim";
 
 import { aceitarVigentes, BASE_DESCARTAVEL, criarCanal, ligar } from "./apoio.ts";
-import { GATES_DE_ACTIVACAO, ObservadorSql } from "../src/activacao/index.ts";
+import { GATES_DE_ACTIVACAO, ObservadorSql, type MapaDeTratamentos } from "../src/activacao/index.ts";
 import { ResolvedorDeCanal, SQL_ABRIR_CONVERSA, SQL_MARCAR_TESTE_RECEBIDO } from "../src/chr/index.ts";
 import { ConsentGate, resumoDoTexto } from "../src/consentimento/index.ts";
 import { sha256Hex, tratarCorpo, type Encaminhador } from "../src/entrada/index.ts";
@@ -82,7 +82,10 @@ let agora = T;
 const relogio = (): Date => agora;
 const tenants: string[] = [];
 
-function processo(ambiente?: string) {
+/** Os ensaios dizem o mapa: com o da imagem, a primeira aprovação verdadeira partia-os. */
+const POR_APROVAR: MapaDeTratamentos = { aprovada: null, viva: "1.0+0123456789ab" };
+
+function processo(ambiente?: string, mapa: MapaDeTratamentos = POR_APROVAR) {
   return montarProcesso({
     lote: lote as unknown as ConjuntoSql,
     app: app as unknown as ConjuntoSql,
@@ -90,6 +93,7 @@ function processo(ambiente?: string) {
     log: { warn: () => {} },
     relogio,
     ambiente,
+    mapa,
   });
 }
 
@@ -649,20 +653,32 @@ describe("a activação no lote contra a base", () => {
     await destino(randomUUID(), "openai");
     const { cicloDaActivacao } = processo("prod");
     const daLoja = async () => (await cicloDaActivacao.correr()).goLive.filter((g) => g.tenantId === tenant);
-    assert.deepEqual(await daLoja(), [{ tenantId: tenant, recusada: true, faltas: ["mapa_em_falta"] }]);
+    assert.deepEqual(await daLoja(), [{ tenantId: tenant, recusada: true, faltas: ["mapa_em_falta", "atendimento_sem_token_de_leitura"] }]);
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });
     assert.deepEqual(await daLoja(), [], "a segunda volta nao repete o mesmo");
 
     await destino(tenant, "anthropic");
     assert.deepEqual(await daLoja(), [
-      { tenantId: tenant, recusada: true, faltas: ["destino_nao_autorizado", "mapa_em_falta"] },
+      { tenantId: tenant, recusada: true, faltas: ["destino_nao_autorizado", "mapa_em_falta", "atendimento_sem_token_de_leitura"] },
     ]);
     await assert.rejects(testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant), /teste_feito/);
     // O painel, pela ligação da aplicação, vê o mesmo.
-    const painel = await goLiveDoPainel(app as unknown as ConjuntoSql, "prod").avaliar(tenant);
+    const painel = await goLiveDoPainel(app as unknown as ConjuntoSql, "prod", POR_APROVAR).avaliar(tenant);
     assert.deepEqual(painel.faltas.map((f) => f.condicao), ["destino", "mapa"]);
     assert.equal(painel.recusa, true);
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });
+  });
+
+  it("KAM-513: em prod a loja activa-se com a aprovacao da versao viva, e nao com a de outra", async () => {
+    agora = haPouco(5_000);
+    const [, tenant] = await prontaParaActivar();
+    const viva = "1.0+0123456789ab";
+    const volta = async (aprovada: string) =>
+      (await processo("prod", { aprovada, viva }).cicloDaActivacao.correr()).goLive.filter((g) => g.tenantId === tenant);
+    assert.deepEqual(await volta("1.0+ba9876543210"), [{ tenantId: tenant, recusada: true, faltas: ["mapa_desactualizado"] }]);
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });
+    assert.deepEqual(await volta(viva), []);
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
   });
 
   it("KAM-442: sem ambiente dito, o processo decide como em prod", async () => {
@@ -678,7 +694,7 @@ describe("a activação no lote contra a base", () => {
     const r = await processo("staging").cicloDaActivacao.correr();
     assert.deepEqual(
       r.goLive.filter((g) => g.tenantId === tenant),
-      [{ tenantId: tenant, recusada: false, faltas: ["mapa_em_falta"] }],
+      [{ tenantId: tenant, recusada: false, faltas: ["mapa_em_falta", "atendimento_sem_token_de_leitura"] }],
     );
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
     await processo("prod").cicloDaActivacao.correr();

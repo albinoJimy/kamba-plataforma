@@ -97,6 +97,17 @@ test("a referencia sai com os numeros da cobranca, a entidade com o zero a esque
   assert.deepEqual(pedidos, [{ sql: SQL_REFERENCIA_DA_ENCOMENDA, parametros: [ORDEM] }]);
 });
 
+test("«a loja aceitou» vai so na primeira cobranca", async () => {
+  for (const [mais, esperado] of [
+    [{}, undefined],
+    [{ confirmacao_dono_at: new Date() }, true],
+    [{ confirmacao_dono_at: new Date(), tentativa: 2 }, undefined],
+  ] as const) {
+    const r = await referenciaDaEncomenda(leitura(AGENTE, [{ ...LINHA, ...mais }]).l, ORDEM);
+    assert.equal(r.tipo === "ok" && r.valor.aceitePelaLoja, esperado);
+  }
+});
+
 test("sem cobranca emitida, a encomenda sai com a cobranca a nulo, e o estado decide no AGR", () => {
   const semCobranca = { ...LINHA, charge_id: null, referencia: null, amount_minor: null, currency: null, valid_until: null, entidade: null };
   assert.equal(comoReferencia(semCobranca).cobranca, null);

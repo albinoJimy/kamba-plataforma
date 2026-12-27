@@ -170,9 +170,9 @@ export async function mudarMeioDaEncomenda(
   throw new Error("a mudanca de meio nao assentou: o evento repete-se");
 }
 
-/** O fim do prazo que a encomenda tem gravado, a contar da criação. */
+/** O fim do prazo que a encomenda tem gravado, a contar da criação ou da aceitação da loja (KAM-432). */
 function _fimDoPrazo(encomenda: Readonly<Record<string, unknown>>): number {
-  return _instante(encomenda.criado_at) + pagamentos.prazoDaLinhaMs(encomenda.prazo_reserva_min);
+  return _instante(encomenda.cobravel_desde) + pagamentos.prazoDaLinhaMs(encomenda.prazo_reserva_min);
 }
 
 function _instante(valor: unknown): number {

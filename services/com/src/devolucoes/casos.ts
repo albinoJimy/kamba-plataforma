@@ -30,7 +30,7 @@ import {
 } from "../orders/index.ts";
 import type { ClienteSql } from "../orders/contrato.ts";
 import { type Ctx, eUuid } from "../port/index.ts";
-import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
+import { exigirTenant, repoBase } from "../repo-base/index.ts";
 import { referenciaServe } from "./extracto.ts";
 
 /** Porque uma devolução não se fez. O caso fica aberto. */
@@ -269,8 +269,8 @@ async function marcarReembolsada(
   provaRef: string | null,
   bandeiras: readonly string[],
 ): Promise<void> {
-  const ids = await idsDoRegisto(cliente, ctx.tenantId);
-  const e: Encomendas = { ctx, repo: repoBase(cliente, ctx.tenantId, ids.merchantId), emitir: cliente, bandeiras };
+  await exigirTenant(cliente, ctx.tenantId);
+  const e: Encomendas = { ctx, repo: repoBase(cliente, ctx.tenantId), emitir: cliente, bandeiras };
   const encomenda = await lerEncomenda(e, caso.orderId);
   if (encomenda?.["estado"] === REEMBOLSADA) return;
   const r = await transition(e, {

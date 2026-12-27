@@ -40,7 +40,7 @@ import { vigiarConjunto } from "@kamba/core-ts";
 import { MetricasDoSms } from "@kamba/core-ts/avisos";
 import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca";
 import { instalar } from "@kamba/core-ts/logger";
-import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, Secrets, cofreDeConferenciaDoAtendimento, cofreDeEscritaDoAtendimento, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
 import type { PortaDosTelefones } from "@kamba/core-ts/offboarding";
 import pg from "pg";
 
@@ -71,9 +71,11 @@ import {
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
 import { ENTREGA } from "./lote/documentos/ciclo.ts";
 import { documentosLigados } from "./lote/documentos/configuracao.ts";
 import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
+import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
@@ -121,6 +123,16 @@ async function principal(): Promise<void> {
             })
           ).get(REF_DA_CREDENCIAL_DO_LOTE);
     const metricasDoSms = new MetricasDoSms();
+    // KAM-448: os segredos do atendimento de cada loja, para a purga (o de escrita) e para o gate da activação (o de leitura).
+    const atendimento = await cofreDeEscritaDoAtendimento({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+    });
+    if (atendimento === null) log.info({ outcome: "atendimento_sem_projecto" });
+    const conferencia = await cofreDeConferenciaDoAtendimento({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+    });
     // KAM-531: os documentos das lojas novas. `null` sem a flag, ou com ela por configurar.
     ENTREGA.ligada = documentosLigados(process.env);
     const documentosDaLoja = await portasDosDocumentos({
@@ -137,6 +149,7 @@ async function principal(): Promise<void> {
       log,
       inicioDaAmostragem: config.inicioDaAmostragem,
       ambiente: config.ambiente,
+      atendimento: conferencia,
       // KAM-218: a Meta ligada, com o *token* de cada WABA lido do cofre.
       // KAM-233: o LiteLLM, o Chatwoot e os telefones da exportação.
       portasDoOffboarding: portasDoOffboarding({
@@ -144,6 +157,7 @@ async function principal(): Promise<void> {
         app,
         ambiente: config.ambiente,
         env: process.env,
+        atendimento,
         // KAM-332: o token de cada WABA pelo projecto Doppler dele (ADR-L002 §9);
         // sem o token de leitura no ambiente, o cofre do processo, como antes.
         cofre: (
@@ -252,6 +266,8 @@ async function principal(): Promise<void> {
     const lerAEspera = (): void => {
       void RETIDOS.ler(lote, log);
       void SUSPENSAS.ler(lote, log);
+      // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
+      for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };
     const pararRetidos = setInterval(lerAEspera, config.intervaloMs);
     pararRetidos.unref();
@@ -267,6 +283,15 @@ async function principal(): Promise<void> {
     const pararReleitura = setInterval(lerAReleitura, INTERVALO_DA_RELEITURA_MS);
     pararReleitura.unref();
     lerAReleitura();
+    // KAM-514: as credenciais do cofre que nada na base aponta. Uma volta de cada vez; por omissão só conta.
+    const semDono = await semDonoDoCofre({ lote, ambiente: config.ambiente, env: process.env, log });
+    let semDonoEmCurso: Promise<void> | null = null;
+    const procurarSemDono = (): void => {
+      if (semDono !== null) semDonoEmCurso ??= SEM_DONO.volta(semDono, log).finally(() => (semDonoEmCurso = null));
+    };
+    const pararSemDono = setInterval(procurarSemDono, INTERVALO_DO_SEM_DONO_MS);
+    pararSemDono.unref();
+    procurarSemDono();
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
@@ -333,6 +358,7 @@ async function principal(): Promise<void> {
     pararDocumentos();
     clearInterval(pararModos);
     clearInterval(pararSms);
+    clearInterval(pararSemDono);
     // Os *workers* e as ligações deles — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.

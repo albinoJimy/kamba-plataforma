@@ -10,7 +10,7 @@
  * cada um tem um facto que o prova, já escrito por quem o produz:
  *
  *     aprovado       --saga_iniciada-->   provisionando   a saga abriu um passo
- *     provisionando  --saga_concluida-->  aguarda_es      os cinco passos que não
+ *     provisionando  --saga_concluida-->  aguarda_es      os quatro passos que não
  *                                                         esperam estão concluídos
  *     aguarda_es     --es_concluido-->    aguarda_catalogo  um canal vivo, e só um
  *

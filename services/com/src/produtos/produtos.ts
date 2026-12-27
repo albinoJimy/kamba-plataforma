@@ -272,8 +272,7 @@ export async function upsertProductDraft(
           categoria: rascunho.categoria ?? null,
         },
         sufixo:
-          "ON CONFLICT (tenant_id, sku) DO NOTHING " +
-          "RETURNING sku, medusa_variant_id",
+          "ON CONFLICT (tenant_id, sku) DO NOTHING RETURNING sku",
       }),
     );
     if (linhas.tipo === "erro") return erro(linhas.erro);
@@ -294,12 +293,7 @@ export async function upsertProductDraft(
         { preco_tipo: rascunho.precoTipo, preco_minor: precoMinor },
         origem,
       );
-      return ok({
-        sku: rascunho.sku,
-        // `medusa_variant_id`, que é texto e não instante: nulo em toda a Fase
-        // 0, porque o Registo da opção B não existe em `infra/compose/`.
-        registoId: emTexto(linha["medusa_variant_id"]),
-      });
+      return ok({ sku: rascunho.sku, registoId: null });
     }
     // Zero linhas com `DO NOTHING`: outra transacção criou-a entre o
     // `lerParaEscrita` e o `INSERT`. Relê — agora com a tranca a servir — e

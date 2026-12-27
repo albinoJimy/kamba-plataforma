@@ -9,8 +9,14 @@ a recomendacao sobre a decisao aberta **D3**, esta em
 definitiva e o adaptador sao o **KAM-042**; o que esta aqui e o minimo que torna
 os dez criterios do §4.3 de
 [`docs/tecnica/03_Core_Comercio_Medusa.md`](../../docs/tecnica/03_Core_Comercio_Medusa.md)
-mensuraveis. Se a D3 fechar na opcao B, a suite ISO entra na *pipeline* pela mao
-do KAM-042, e e la que ganha um alvo `make ci-<n>`.
+mensuraveis.
+
+**Evidencia congelada (KAM-417).** A D3 fechou a 2026-12-22 pela opcao C, o registo
+proprio no `platform`, e o Medusa saiu do Piloto. Esta arvore fica como estava
+quando se mediu, porque o relatorio a cita linha a linha: **nao corre em nenhum
+*gate***, nao e implantada, e nenhuma ferramenta a actualiza (saiu a regra do
+`renovate.json5`). A entrada do `ci/supply-chain/imagens.yaml` fica, porque o
+inventario declara todo o ficheiro que chama o Docker.
 
 ## Como se corre
 

@@ -34,6 +34,7 @@ export const METRICA_CASOS = "review_casos";
 export const METRICA_DECISOES = "review_decisoes";
 export const METRICA_FALSOS_APROVADOS = "review_falsos_aprovados_ratio";
 export const METRICA_NOMES_PARADOS = "review_nomes_parados";
+export const METRICA_LIMITACOES_PARADAS = "review_limitacoes_paradas";
 
 /** Uma linha da `v_review_sla`, na forma que as métricas lêem. */
 export interface LinhaDaVista {
@@ -61,6 +62,8 @@ const AJUDA: Readonly<Record<string, readonly [string, string]>> = {
 export class MetricasDaRevisao {
   /** Os nomes de produtos à espera há tempo a mais (KAM-503). `null` enquanto não se leram: a série não sai. */
   nomesParados: number | null = null;
+  /** O mesmo, das lojas que uma pessoa limita ou não (KAM-529). */
+  limitacoesParadas: number | null = null;
   #p90: number | null = null;
   #falsos: number | null = null;
   readonly #casos = new Map<string, number>();
@@ -128,12 +131,11 @@ export class MetricasDaRevisao {
         }
       }
     }
-    if (this.nomesParados !== null) {
-      linhas.push(
-        `# HELP ${METRICA_NOMES_PARADOS} Nomes de produtos que esperam por uma pessoa ha tempo a mais.`,
-        `# TYPE ${METRICA_NOMES_PARADOS} gauge`,
-        `${METRICA_NOMES_PARADOS} ${this.nomesParados}`,
-      );
+    for (const [nome, ajuda, n] of [
+      [METRICA_NOMES_PARADOS, "Nomes de produtos que esperam por uma pessoa ha tempo a mais.", this.nomesParados],
+      [METRICA_LIMITACOES_PARADAS, "Lojas a espera, ha tempo a mais, de que uma pessoa decida se ficam limitadas.", this.limitacoesParadas],
+    ] as const) {
+      if (n !== null) linhas.push(`# HELP ${nome} ${ajuda}`, `# TYPE ${nome} gauge`, `${nome} ${n}`);
     }
     return `${linhas.join("\n")}\n`;
   }

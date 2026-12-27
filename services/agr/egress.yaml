@@ -51,5 +51,6 @@ destinos:
       A leitura das chaves virtuais do LiteLLM, do projecto Doppler delas, com o
       token so de leitura desse projecto (KAM-250). A forma da API e NAO
       VERIFICADO (nao ha conta); o adaptador e o `DopplerSecretProvider` do
-      `kamba_core.secrets`.
+      `kamba_core.secrets`. Desde o KAM-448, tambem o `chatwoot_bot_secret` de cada
+      loja, do projecto `kamba-atendimento` (*proposta*).
     ticket: KAM-250

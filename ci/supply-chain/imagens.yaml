@@ -761,6 +761,9 @@ fontes_adicionais:
       Chama `docker compose -f infra/compose/docker-compose.chatwoot.yml`, que e
       onde as imagens e os digests estao declarados. O spike nao
       constroi nem puxa nada por conta propria.
+  # KAM-417: o Medusa saiu do Piloto e o harness fica como evidencia congelada: nao
+  # corre em gate nenhum. A entrada fica porque este inventario declara todo o ficheiro
+  # do repositorio que chama o Docker, corra ou nao.
   # KAM-041: o harness do spike do Medusa levanta um PostgreSQL e corre o Medusa
   # num contentor Node. **Nao traz imagem nova**: importa `IMAGEM` de
   # `db/gate_bd.py` e `IMAGEM_NODE` de `db/tests_identidade/node.py`, que estao

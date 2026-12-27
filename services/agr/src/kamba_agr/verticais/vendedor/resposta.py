@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, Final
 
+from ...aprovacao_da_loja import TEXTOS_AO_CLIENTE as TEXTOS_DA_APROVACAO
 from ...encomenda_expirada import EXPIRADA
 from ...pagamento_por_concluir import TEXTOS_EM_CURSO, TEXTOS_NA_CONSULTA
 from ...saida import (
@@ -728,6 +729,8 @@ async def _frase_do_registo(
     leitura que falha nao tira o turno, e anunciar instrucoes que nao vem era
     pior do que o texto antigo.
     """
+    if dados.get("espera_pela_loja"):  # KAM-432: so se paga depois de ela aceitar
+        return TEXTOS_DA_APROVACAO["registado"]
     porta = deps.pagamentos_manuais
     total = str(dados.get("total_minor", ""))
     if (
@@ -768,6 +771,8 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
     por_concluir = bool(consulta.get("botoes"))
     if terminado:
         frase = None
+    elif consulta.get("espera_pela_loja"):  # KAM-432
+        frase = TEXTOS_DA_APROVACAO["a_espera"]
     elif consulta.get("entregue"):  # KAM-408
         frase = frase_do_estado("entregue")
     elif por_concluir:

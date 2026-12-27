@@ -73,10 +73,11 @@ class TestFonte(unittest.TestCase):
         # KAM-428: os tres que so `staging` tinha arrancam em `prod` como os outros.
         nossos = ("gwy", "com", "worker-canal-entrada", "worker-canal-hnd", "pay", "com-pagamentos")
         self.assertEqual({prod[n] for n in nossos}, {("/usr/local/bin/docker-entrypoint.sh",)})
-        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg", "com-reembolsos", "gwy-canais"})
+        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg", "com-reembolsos", "gwy-canais", "alertas-sms"})
         # KAM-404: so em `staging`, e da imagem do `com`, como o `com-pagamentos`.
         self.assertEqual(fonte.ENTRADAS["com-reembolsos"], prod["com-pagamentos"])
         self.assertEqual(fonte.ENTRADAS["gwy-canais"], prod["gwy"])  # KAM-515
+        self.assertEqual(fonte.ENTRADAS["alertas-sms"], prod["onboarding-web"])  # KAM-527
         self.assertEqual({prod["idx"], prod["offboarding-dados"]}, {fonte.ENTRADAS["registo-pg"]})
 
     def test_uma_forma_nova_levanta(self):
@@ -124,7 +125,7 @@ class TestSondaHttp(unittest.TestCase):
         self.assertEqual(com_http["agr"], ("/healthz", 8000))
         self.assertEqual(com_http["onboarding-provisionamento"], ("/healthz", 3015))
         self.assertEqual(com_http["worker-canal-ponte-agr"], ("/healthz", 3194))
-        self.assertEqual(len(com_http), 21)  # KAM-531: o `conversor`; os 18 do no, 21 contentores com as replicas, o `com-reembolsos` do KAM-404 e o `gwy-canais` do KAM-515
+        self.assertEqual(len(com_http), 22)  # KAM-531: o `conversor`; os 18 do no, 21 contentores com as replicas, o `com-reembolsos` do KAM-404, o `gwy-canais` do KAM-515 e o `alertas-sms` do KAM-527
         # Presos ao 127.0.0.1, ou sem GET: ficam com o `exec`.
         for nome in ("proxy-tls", "prometheus", "postgres", "queue", "chatwoot-worker"):
             self.assertIsNone(self.SERVICOS[nome].sonda_http, nome)
@@ -199,6 +200,8 @@ class TestGerar(unittest.TestCase):
             ("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2"),
             # KAM-499: a releitura corre em staging desde 2026-12-26, e o alerta tem de o saber.
             ("onboarding-lote", "KAMBA_RELEITURA_DOS_CONTEUDOS"): ("desligada", "ligada"),
+            # KAM-533: o mesmo, da verificacao dos pagamentos.
+            ("onboarding-lote", "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"): ("desligada", "ligada"),
             # KAM-507: a rota interna do lote, como em `prod`.
             ("onboarding-lote", "LOTE_INTERNO_HOST"): ("onboarding-lote-interno", "0.0.0.0"),
             ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"): (

@@ -62,7 +62,7 @@ RUNBOOKS = "docs/runbooks"
 #: As tres bases que o criterio 1 nomeia. Fixas no codigo e **nao** lidas do
 #: manifesto: um `cobertura.yaml` a que alguem apagasse a linha do `chatwoot`
 #: nao pode dar «tudo verde».
-BASES_EXIGIDAS = ("platform", "medusa", "chatwoot")
+BASES_EXIGIDAS = ("platform", "chatwoot")
 
 #: Os itens de cobertura que o bloco nomeia, alem das tres bases. Mesma razao.
 ITENS_EXIGIDOS = (
@@ -632,7 +632,7 @@ def r_repo_fora_do_host(dados: Dados) -> list[Achado]:
 
 
 def r_cobertura(dados: Dados) -> list[Achado]:
-    """As tres bases e os quatro itens, cada um com estado valido e credor."""
+    """As bases e os quatro itens, cada um com estado valido e credor."""
     achados: list[Achado] = []
     linhas = dados.cobertura["cobertura"]
     if not isinstance(linhas, list) or not linhas:
@@ -645,8 +645,8 @@ def r_cobertura(dados: Dados) -> list[Achado]:
                 Achado(
                     "base-em-falta",
                     COBERTURA,
-                    f"`base {base}` nao esta na cobertura. O criterio 1 nomeia as "
-                    "tres, e uma que falte nao e um esquecimento visivel em "
+                    f"`base {base}` nao esta na cobertura. O criterio 1 "
+                    "nomeia-as, e uma que falte nao e um esquecimento visivel em "
                     "sitio nenhum",
                 )
             )

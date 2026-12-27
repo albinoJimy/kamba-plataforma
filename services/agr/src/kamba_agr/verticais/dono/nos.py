@@ -88,6 +88,7 @@ from ..vendedor.resposta import _blocos_dos_dados
 from ..vendedor.textos import BOTAO_HUMANO, MSG_SO_TEXTO
 from ...orcamento import regras
 from ...orcamento.regras import NOME_NEUTRO
+from . import aprovacao
 from . import catalogo
 from . import social
 from .arestas import INTENCOES
@@ -209,6 +210,9 @@ def classify(deps: Dependencias):
         if botao == BOTAO_HUMANO:
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         texto = _texto_do_cliente(estado)
+        if await aprovacao.e_resposta(deps, estado, botao, texto):
+            # KAM-432: o botao do aviso, ou «aceitar» e o numero do pedido.
+            return {"intent": aprovacao.INTENCAO}
         if catalogo.e_do_catalogo(estado, texto):
             # KAM-119: um botao do catalogo, uma foto, ou uma referencia `PRD-…`.
             return {"intent": "catalogo"}
@@ -305,6 +309,9 @@ def classify(deps: Dependencias):
             # `tool_audit` por turno destes, e num tenant sem o modulo e um
             # `ENTITLEMENT_DENIED` — o preco de nao guardar estado proprio.
             resolvida = "catalogo"
+        if resolvida == "outro" and await aprovacao.fala_dos_pendentes(deps, estado, _sem_acentos(texto)):
+            # KAM-432: um «sim» sem numero mostra os pedidos por aceitar, e nao aceita nenhum.
+            resolvida = aprovacao.INTENCAO
         delta: dict[str, Any] = {"intent": resolvida}
         if resolvida == "humano":
             delta["handoff_motivo"] = MOTIVO_PEDIDO
@@ -572,6 +579,8 @@ def confirm(deps: Dependencias):
         if estado.get("intent") == "confirmar_pagamento":
             # KAM-318, aresta 39: o valor do dono a `manual_confirmar`.
             return await _confirmar_pagamento(deps, estado)
+        if estado.get("intent") == aprovacao.INTENCAO:
+            return await aprovacao.tratar(deps, estado, _botao_do_turno(estado), _texto_do_cliente(estado))
         porta = deps.accoes_do_dono
         if porta is None:
             return _resposta_estatica(MSG_CONFIRMACAO_INDISPONIVEL)

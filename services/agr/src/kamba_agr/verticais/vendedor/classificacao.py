@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from kamba_core.idx import usos
+
 from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
 from ...escolhas import Aberta, Opcao, frase_limpa
 from ...llm.erros import ErroDeLlm
@@ -549,6 +551,10 @@ def classify(deps: Dependencias):
             # mandava-o a `other` de qualquer maneira, e escrever no estado uma
             # intencao que o dicionario nao tem punha-a a viajar no checkpoint.
             intencao = escolhida if escolhida in INTENCOES else None
+        if intencao in (None, "outro") and deps.pesquisa_por_descricao and usos.e_um_pedido(texto):
+            # KAM-415: nem as regras nem um modelo decidiram, e a lista diz que artigo ele descreve. O «outro»
+            # do modelo tambem e nao decidir. O «humano» manda: ele le melhor uma queixa que fala de um artigo.
+            return {"intent": "produto"}
         return _com_motivo_de_humano({"intent": intencao or "outro"})
 
     return no

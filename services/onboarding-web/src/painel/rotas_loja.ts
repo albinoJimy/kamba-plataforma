@@ -17,6 +17,7 @@ import { definicaoDe, valorAceite } from "@kamba/core-ts/definicoes";
 import { canalNoPainel } from "@kamba/core-ts/dono";
 
 import { FORMA_DA_CHAVE, type Guardada } from "./idempotencia.ts";
+import { parteDaLimitacao } from "./limitacao.ts";
 import type { MotivoDeErro } from "./metricas.ts";
 import { paginaDasDefinicoes, paginaDoCanal, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { FASE_DO_TESTE } from "./rotas_conta.ts";
@@ -43,8 +44,10 @@ export function rotasDaLoja(app: Hono, { opcoes, log, idempotencia, metricas, fa
     // abrir. Fora de `prod` uma falta é aviso para a operação, e não para o dono.
     const goLive = sessao.fase === FASE_DO_TESTE ? await opcoes.goLive?.avaliar(sessao.s.tenantId) : undefined;
     const porAbrir = goLive?.recusa === true ? goLive.faltas : [];
+    // KAM-529. Uma falha aqui não tira a página ao dono: di-lo no lugar.
+    const limitacao = await parteDaLimitacao(opcoes.limitacao, sessao.s.tenantId, (erro) => log?.excepcao(erro, "limitacao"));
     return html(
-      paginaDoCanal(n, vista, canalNoPainel(vista.ownerChannelWa, vista.estado), porAbrir),
+      paginaDoCanal(n, vista, canalNoPainel(vista.ownerChannelWa, vista.estado), porAbrir, limitacao),
       200,
       n,
       sessao.renovar,

@@ -41,6 +41,8 @@ destinos:
       So sai com `KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA` no ambiente; vazio,
       o *token* le-se do ambiente, como antes. O Doppler e subprocessador «sem
       dados pessoais» (`docs/tecnica/08` §8.3); a forma da API e NAO VERIFICADO.
+      Desde o KAM-448, escreve, le e apaga os segredos do Chatwoot de cada loja no
+      projecto `kamba-atendimento` (*proposta*).
     ticket: KAM-332
 
   - fqdn: smsapi.sudomakes.com

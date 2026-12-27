@@ -32,9 +32,9 @@ A entrega do certificado (`entrega_sem_adaptador`): nao ha agregador de SMS nem
 fornecedor de e-mail escolhidos (fundador, KAM-116 e KAM-115). O certificado
 fica `pendente` (a entrega levanta antes de qualquer gravacao), o alerta
 `offboarding_fase_parada` dispara passado o prazo, e o *runbook*
-(`docs/offboarding.md` §7) diz como o entregar a mao. A fonte do catalogo da Medusa
-entra por argumento quando houver adaptador (a D3 por ratificar); sem ela a
-exportacao di-lo no manifesto.
+(`docs/offboarding.md` §7) diz como o entregar a mao. A fonte de um catalogo externo
+entra por argumento, e hoje nao ha nenhuma (D3, opcao C); sem ela a exportacao
+di-lo no manifesto.
 """
 
 from __future__ import annotations

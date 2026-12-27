@@ -173,7 +173,7 @@ Os **20** ADRs canónicos estão definidos em [`tecnica/00_Arquitectura_Solucao.
 |-----|---------|---------------|
 | ADR-01 | Cloud API oficial + coexistência; gateway não-oficial banido de produção | 08 §2 |
 | ADR-02 | Core conversacional em LangGraph próprio; Dify/n8n vedados a multi-tenant (licença) | 10 §3, 11 §4 |
-| ADR-03 | Medusa v2+Mercur como registo de comércio; índice de pesquisa custom | 11 §2 |
+| ADR-03 | Medusa v2+Mercur como registo de comércio; índice de pesquisa custom. Substituída a 2026-12-22 pelo registo próprio em Postgres (KAM-381) | 11 §2 |
 | ADR-04 | ProxyPay como adapter primário; liquidação sempre direta à PME | 08 §5 |
 | ADR-05 | APIs de LLM até >0,5–1M msgs/mês; LiteLLM desde o dia 1 | 08 §3, 11 §4 |
 | ADR-06 | Postgres único (registo+vetores) até aos gargalos mapeados | 11 §11 |

@@ -3,8 +3,8 @@
 **A decisao das cinco regras e funcao pura e mede-se em TypeScript**
 (`services/com/tests/orders.reconcile.test.ts`): recebe as duas fotografias e
 devolve as divergencias, sem base de dados e sem Registo — que e o que a torna
-mediavel, porque **nao ha Medusa em `infra/compose/`** (o KAM-042 registou-o ao
-deixar o `RegistoAdmin` sem cliente HTTP, e o KAM-043 repetiu-o).
+mediavel, porque nao ha outro Registo alem do `platform` (D3, opcao C). A regra 2 saiu
+com o Medusa no KAM-417; o tipo dela continua no `CHECK` da `0030`.
 
 O que se mede aqui e o que e da base e so da base:
 

@@ -58,7 +58,8 @@
 import { createHash } from "node:crypto";
 
 import { serve } from "@hono/node-server";
-import { LIMITES_DO_CONSUMO, LIGACOES_DE_UM_CONSUMIDOR_LEVE, healthz, sairQuandoCair } from "@kamba/core-ts";
+import { LIMITES_DA_ENTRADA, LIMITES_DO_CONSUMO, LIGACOES_DE_UM_CONSUMIDOR_LEVE, healthz, sairQuandoCair } from "@kamba/core-ts";
+import { ESPERA_MAXIMA_MS } from "@kamba/core-ts/agr";
 import {
   CONSUMIDOR_DO_CHR,
   Chr,
@@ -119,6 +120,7 @@ import { type Recuperar, criarFilaDeRecuperar, criarTrabalhadorDeRecuperar } fro
 import {
   type ClienteSql as ClienteSqlDosModos,
   type EntregaAoDono,
+  EsperaPorConversa,
   METRICAS_DOS_MODOS,
   MaquinaDeModos,
   consentimentoPelaMaquina,
@@ -151,6 +153,7 @@ import { CABECALHO_INTERNO as CABECALHO_DO_HND } from "./hnd.ts";
 
 import { baseDaGraphNoAmbiente } from "./graph_de_dev.ts";
 import { SERVICE, VERSION } from "./meta.ts";
+import { BOTOES_POR_CONFIGURAR, TEXTOS_POR_CONFIGURAR } from "./por_configurar.ts";
 
 const log = instalar(SERVICE);
 
@@ -462,6 +465,18 @@ function textoDoEspelho(mensagem: { readonly waType: string; readonly texto: str
 }
 
 /**
+ * Quanto a entrada espera pelo turno do assistente na mesma conversa (KAM-466). *Proposta*: o que o canal espera
+ * por um turno. Os 90 s do envio não servem aqui: as mensagens de todas as lojas passam uma a uma, e a fila repete.
+ */
+export const ESPERA_DA_ENTRADA_PELA_CONVERSA_MS = ESPERA_MAXIMA_MS;
+
+/**
+ * Quanto se espera por uma conversa que já esgotou esse prazo há pouco. *Proposta*. Sem isto, cinco mensagens de uma
+ * só conversa presa ocupavam a entrada o tempo todo, e as outras lojas não eram atendidas.
+ */
+export const ESPERA_POR_UMA_CONVERSA_PRESA_MS = 1_000;
+
+/**
  * A máquina de modos deste processo (KAM-327): uma só, sobre a ligação
  * `kamba_app`, a emitir o `conversation.mode_changed` v3 pela omissão
  * (`emitirModoMudado`) e a contar em `METRICAS_DOS_MODOS`, que o `/metrics`
@@ -476,6 +491,7 @@ export function maquinaDaEntrada(
 ): MaquinaDeModos {
   return new MaquinaDeModos({
     comTenant: (tenant, trabalho) => comTenant(bd, tenant, () => trabalho(bd)),
+    esperaPelaConversaMs: new EsperaPorConversa(ESPERA_DA_ENTRADA_PELA_CONVERSA_MS, ESPERA_POR_UMA_CONVERSA_PRESA_MS),
     metricas: METRICAS_DOS_MODOS,
     ...(definicoesLigadas(env) ? { silencioDoDonoMs: silencioDaLoja(log) } : {}),
     ...(log === undefined ? {} : { log }),
@@ -502,6 +518,9 @@ export function maquinaDaEntrada(
  * `abertura:<handoff_id>` que o HND enfileirou; com o HND inalcançável (sem
  * resposta, 5xx, recusa), a entrada enfileira o pedido inteiro em
  * `passagem:<handoff_id>`, e o consumidor do anfitrião do HND abre-o quando voltar.
+ *
+ * **Numa loja sem o atendimento configurado** (KAM-447, `por_configurar` no 503) ninguém vai
+ * responder até alguém o configurar: a conversa fica em `pausada`, e o texto di-lo com o «Continuar».
  */
 export function modoPeloHnd(d: {
   readonly hnd: string;
@@ -509,6 +528,8 @@ export function modoPeloHnd(d: {
   readonly porta: MudarModo;
   readonly buscar?: typeof fetch;
   readonly log?: Logger;
+  /** Põe a conversa em `pausada` quando falta à loja o atendimento configurado (KAM-447). */
+  readonly pausar?: (tenantId: string, conversationId: string) => Promise<void>;
   /** Para o aviso ao cliente quando a passagem não abre (critério 10). */
   readonly avisar?: EnviarAviso;
   /** A fila `hnd-espelho`, para o pedido que o HND não recebeu (critério 10). */
@@ -530,6 +551,7 @@ export function modoPeloHnd(d: {
         resumo: origem.pedido === "colega" ? RESUMO_DO_COLEGA : RESUMO_DA_LOJA,
       };
       const pedidoEm = new Date().toISOString();
+      let porConfigurar = false;
       const estado = await buscar(`${d.hnd}/internal/handoff`, {
         method: "POST",
         headers: { "content-type": "application/json", [CABECALHO_DO_HND]: await d.credencial() },
@@ -539,7 +561,8 @@ export function modoPeloHnd(d: {
         // Um 200 sem `external_id` e uma passagem repetida que nunca abriu no Chatwoot
         // (a linha ficou `waiting` sem conversa): nao e uma passagem aberta.
         async (r) => {
-          const corpo = (await r.json().catch(() => null)) as { external_id?: unknown } | null;
+          const corpo = (await r.json().catch(() => null)) as { external_id?: unknown; por_configurar?: unknown } | null;
+          porConfigurar = r.status === 503 && corpo?.por_configurar === true;
           const aberta = typeof corpo?.external_id === "string" && corpo.external_id !== "";
           return r.status === 200 && !aberta ? -1 : r.status;
         },
@@ -547,8 +570,10 @@ export function modoPeloHnd(d: {
       );
       if (estado === 200) return;
       d.log?.warn({ outcome: "passagem_do_consentimento_recaiu", error_code: `hnd_${estado}` });
-      // O modo primeiro: o assistente calado é o que o cliente pediu, mesmo que o aviso falhe.
-      await d.porta(tenantId, conversationId, modo, origem);
+      // O modo primeiro: o assistente calado é o que o cliente pediu, mesmo que o aviso falhe. Numa
+      // loja sem o atendimento configurado (KAM-447) espera em pausa: de lá sai quando escrever.
+      if (porConfigurar && d.pausar !== undefined) await d.pausar(tenantId, conversationId);
+      else await d.porta(tenantId, conversationId, modo, origem);
       // 503 é uma passagem degradada, já na fila; -1 uma que existe sem conversa lá fora.
       if (estado !== 503 && estado !== -1 && d.fila !== undefined) {
         // `pedido_em`: um «PARAR» depois dele cancela a abertura (achado 1 da revisão da fase 4).
@@ -568,7 +593,9 @@ export function modoPeloHnd(d: {
               phoneNumberId: origem.phoneNumberId,
               idempotencyKey: `hnd:loja_quando_puder:${origem.wamid}`,
             },
-            { texto: MSG_LOJA_RESPONDE_QUANDO_PUDER, botoes: [] },
+            porConfigurar
+              ? { texto: TEXTOS_POR_CONFIGURAR.noConsentimento, botoes: BOTOES_POR_CONFIGURAR }
+              : { texto: MSG_LOJA_RESPONDE_QUANDO_PUDER, botoes: [] },
           )
           .catch(() => null);
         if (saiu === null) d.log?.warn({ outcome: "aviso_da_loja_nao_saiu", tenant_id: tenantId });
@@ -991,7 +1018,9 @@ export function avisoPeloEnvio(enviar: EnviarResposta): EnviarAviso {
       if (erro instanceof CanalSemCredencialError) return null;
       throw erro;
     });
-    return r !== null && r.ok ? (r.wamid ?? r.id) : null;
+    // KAM-466: uma linha que já existia sem resposta da Meta não prova que saiu. Numa mensagem repetida a chave é a
+    // mesma, e dá-la por enviada deixava o cliente sem nada; `null` agenda a repetição, que confere o que já saiu.
+    return r !== null && r.ok && !(r.repetido && r.wamid === null) ? (r.wamid ?? r.id) : null;
   };
 }
 
@@ -1059,15 +1088,15 @@ async function principal(): Promise<void> {
 
   // O `application_name` e o `produtor` do `contact.merged` que esta ligacao
   // emite (KAM-282): sem ele o publicador bloqueia o evento.
-  const bd = new Client({ connectionString: urlDaBase, application_name: "worker-canal:entrada" });
+  const bd = new Client({ connectionString: urlDaBase, ...LIMITES_DA_ENTRADA, application_name: "worker-canal:entrada" });
   // As tres ligacoes vivem o processo inteiro e nao religam: se uma cair, sai-se
   // com o desfecho proprio, e nao pela `excepcao_nao_tratada` (KAM-322).
   sairQuandoCair(bd, "ligacao_da_base_caiu", log);
   await bd.connect();
-  const resolvedorBd = new Client({ connectionString: urlDoResolvedor });
+  const resolvedorBd = new Client({ connectionString: urlDoResolvedor, ...LIMITES_DA_ENTRADA });
   sairQuandoCair(resolvedorBd, "ligacao_do_resolvedor_caiu", log);
   await resolvedorBd.connect();
-  const identidadeBd = new Client({ connectionString: urlDaIdentidade });
+  const identidadeBd = new Client({ connectionString: urlDaIdentidade, ...LIMITES_DA_ENTRADA });
   sairQuandoCair(identidadeBd, "ligacao_da_identidade_caiu", log);
   await identidadeBd.connect();
 
@@ -1166,6 +1195,9 @@ async function principal(): Promise<void> {
         hnd,
         credencial: await credencialDoHnd(process.env),
         porta: maquina.portaDoConsentGate(),
+        pausar: async (tenantId, conversationId) => {
+          await maquina.disparar({ tenantId, conversationId }, "pausa_do_assistente");
+        },
         log,
         avisar: enviarAviso,
         fila: filaDoEspelho,

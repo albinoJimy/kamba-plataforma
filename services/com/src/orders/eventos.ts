@@ -47,6 +47,7 @@ import {
   TIPO_EXPIRED,
   TIPO_EXCEPTION,
   TIPO_PAID,
+  TIPO_OWNER_CONFIRMED,
   TIPO_PAYMENT_METHOD_CHANGED,
   TIPO_PREPARATION_CHANGED,
   TIPO_REFUND_REQUESTED,
@@ -61,6 +62,7 @@ import {
   VERSAO_EXCEPTION_DO_CANCELAMENTO,
   VERSAO_EXPIRED,
   VERSAO_PAID,
+  VERSAO_OWNER_CONFIRMED,
   VERSAO_PAYMENT_METHOD_CHANGED,
   VERSAO_PREPARATION_CHANGED,
   VERSAO_REFUND_REQUESTED,
@@ -249,6 +251,11 @@ export function payloadDeMeioMudado(orderId: string, meio: string): Record<strin
   return { order_id: orderId, meio };
 }
 
+/** O payload de `order.owner_confirmed` (KAM-432). Quem o consome relê a encomenda. */
+export function payloadDeAceitePelaLoja(orderId: string): Record<string, unknown> {
+  return { order_id: orderId };
+}
+
 /** O `payload` do `order.exception` de um artigo em falta (KAM-406). As linhas leem-se do COM. */
 export function payloadDeArtigoEmFalta(orderId: string, faltaId: string): Record<string, unknown> {
   return { order_id: orderId, excepcao: "artigo_em_falta", falta_id: faltaId };
@@ -348,5 +355,6 @@ export const EMISSOES = {
   reembolsoDaCorreccao: { tipo: TIPO_REFUND_REQUESTED, versao: VERSAO_REFUND_REQUESTED_DA_CORRECCAO },
   preparacao: { tipo: TIPO_PREPARATION_CHANGED, versao: VERSAO_PREPARATION_CHANGED },
   entrega: { tipo: TIPO_DELIVERY_CHANGED, versao: VERSAO_DELIVERY_CHANGED },
+  aceite: { tipo: TIPO_OWNER_CONFIRMED, versao: VERSAO_OWNER_CONFIRMED },
   meioMudado: { tipo: TIPO_PAYMENT_METHOD_CHANGED, versao: VERSAO_PAYMENT_METHOD_CHANGED },
 } as const;

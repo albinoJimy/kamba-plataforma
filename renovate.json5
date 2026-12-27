@@ -110,11 +110,6 @@
       allowedVersions: ">=1.83.0",
     },
     {
-      description: "Medusa fica em 2.21.x enquanto o spike de isolamento entre vendedores (KAM-041) nao fechar (ADR-003).",
-      matchPackageNames: ["@medusajs/medusa", "@medusajs/framework"],
-      allowedVersions: "<2.22.0",
-    },
-    {
       description: "Dependencias na lista de bloqueio nao se actualizam: nao existem aqui. Esta regra garante que um PR do Renovate nunca as reintroduz (tools/blocklist.yaml).",
       matchPackageNames: [
         "langgraph-api",

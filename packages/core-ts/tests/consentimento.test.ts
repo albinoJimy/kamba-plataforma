@@ -44,7 +44,6 @@ import {
   chaveDaRepeticao,
   type RepetirAviso,
   SQL_AVISOS_DO_TECTO,
-  SQL_AVISOS_ENVIADOS,
   SQL_ESTADO,
   SQL_INICIO_DA_PAUSA,
   SQL_REGISTAR,
@@ -83,6 +82,9 @@ const HORA = "2026-11-02T14:03:11.482Z";
 const TEXTO = `A ${MARCADOR_DA_LOJA} responde-lhe por um assistente automatico.`;
 const LOJA = "Loja de Ensaio";
 
+/** A chave do aviso a `WAMID`. O resumo vem de fora do módulo: `printf aviso:wamid.ENSAIO000001 | sha256sum`. */
+const CHAVE_DO_AVISO = `aviso:${CONVERSA}:06d16ff9c97b08d9178b197555f1cef7`;
+
 /**
  * Uma base falsa: responde o guião e guarda as instruções.
  *
@@ -114,9 +116,6 @@ class BaseFalsa {
     }
     if (texto === SQL_INICIO_DA_PAUSA) {
       return { rows: [{ desde: null }] as unknown as readonly T[] };
-    }
-    if (texto === SQL_AVISOS_ENVIADOS) {
-      return { rows: [{ avisos: this.avisos }] as unknown as readonly T[] };
     }
     if (texto === SQL_AVISOS_DO_TECTO) {
       const emPausa = String(valores?.[2] ?? "").endsWith(SUFIXO_EM_PAUSA);
@@ -566,8 +565,7 @@ describe("o gate: o primeiro contacto (criterio 1)", () => {
     const r = await gate.tratar(mensagem(LIVRE));
     // Com os dois de antes a contar, a conversa passava a humano sem o cliente ver o aviso novo.
     assert.equal(r.accao, "enviar_aviso");
-    // A chave continua numerada por todos: a terceira, e nao a primeira outra vez.
-    assert.equal(enviadas[0]?.destino.idempotencyKey, `aviso:${CONVERSA}:3`);
+    assert.equal(enviadas[0]?.destino.idempotencyKey, CHAVE_DO_AVISO);
     const pedido = bd.parametros[bd.pedidos.indexOf(SQL_AVISOS_DO_TECTO)];
     assert.equal(pedido?.[3], "2026-12-01T00:00:00.000Z");
     assert.ok(SQL_AVISOS_DO_TECTO.includes("state NOT IN ('failed', 'suppressed_by_human')"));
@@ -589,11 +587,16 @@ describe("o gate: o primeiro contacto (criterio 1)", () => {
     assert.equal(metricas.ler()[`${METRICA_BARRADAS}:enviar_aviso`], 1);
   });
 
-  it("**a chave do aviso leva a conversa e o numero do aviso**", async () => {
+  it("**a chave do aviso vem da mensagem, e nao de quantos ja sairam** (KAM-466)", async () => {
     const { gate, bd, enviadas } = montar();
+    await gate.tratar(mensagem(LIVRE));
     bd.avisos = 1;
     await gate.tratar(mensagem(LIVRE));
-    assert.equal(enviadas[0]?.destino.idempotencyKey, `aviso:${CONVERSA}:2`);
+    await gate.tratar(mensagem(LIVRE, { wamid: "wamid.OUTRA" }));
+    const [primeira, repetida, outra] = enviadas.map((e) => e.destino.idempotencyKey);
+    assert.equal(primeira, CHAVE_DO_AVISO);
+    assert.equal(repetida, primeira, "a mesma mensagem outra vez nao da um segundo aviso");
+    assert.notEqual(outra, primeira);
   });
 
   it("**sem versao vigente nao envia nada e nao autoriza**", async () => {
@@ -998,7 +1001,7 @@ describe("o gate com a conversa em `pausada` (KAM-329, criterio 4)", () => {
     const r = await gate.tratar(mensagem(LIVRE), { emPausa: true });
     assert.equal(r.accao, "enviar_aviso");
     assert.equal(r.invocaAgr, false);
-    assert.equal(enviadas[0]?.destino.idempotencyKey, `aviso:${CONVERSA}:2${SUFIXO_EM_PAUSA}`);
+    assert.equal(enviadas[0]?.destino.idempotencyKey, `${CHAVE_DO_AVISO}${SUFIXO_EM_PAUSA}`);
     // Fora da pausa, o mesmo texto segue: o comportamento do KAM-022 fica.
     assert.equal((await gate.tratar(mensagem(LIVRE))).accao, "seguir");
   });

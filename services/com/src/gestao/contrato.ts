@@ -62,6 +62,8 @@ export type RecusaDeProlongar = RecusaDeLibertar | "sem_cobranca" | "por_referen
 
 export type RecusaDeCorrigir =
   | RecusaPorEstado
+  /** KAM-432: espera que a loja a aceite. A proposta não parava esse prazo, e o cliente perdia as duas. */
+  | "por_aceitar"
   | "sem_mudanca"
   /** Um artigo que não se vende agora, ou que não tem unidades que cheguem. */
   | "artigo_indisponivel"

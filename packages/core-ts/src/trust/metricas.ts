@@ -54,6 +54,7 @@ export type MotivoDeNaoAvaliada = (typeof MOTIVOS_DE_NAO_AVALIADA)[number];
 /** As varreduras do lote. Domínio da etiqueta `varredura`. */
 export const VARREDURAS = [
   "nao_entrega",
+  "vendas_por_marcar",
   "fotos",
   "encerramentos",
   "mudancas_de_conta",

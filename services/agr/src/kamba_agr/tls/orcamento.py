@@ -574,6 +574,9 @@ def avisar_o_dono(
     chave: str,
     agora: datetime.datetime,
     suprimido: Callable[[str], None] | None = None,
+    *,
+    botoes: Sequence[str] = (),
+    lista: Sequence[Mapping[str, Any]] = (),
 ) -> str | None:
     """O `texto` ao dono na conversa dele, so com a janela aberta. Devolve o `reply_id`, ou `None`.
 
@@ -611,6 +614,8 @@ def avisar_o_dono(
         texto,
         chave=chave,
         turno_iniciado_em=agora,
+        botoes=botoes,
+        lista=lista,
     )
 
 

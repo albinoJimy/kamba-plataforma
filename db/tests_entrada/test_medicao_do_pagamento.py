@@ -246,12 +246,13 @@ class MedicaoNaBase(EncomendasDoCom):
         clientes: list[Cliente] = []
         espaco = {
             "json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": self.tenant,
-            "TRACO": uuid.uuid4().hex, "Falhou": Falhou, "Cliente": Cliente, "clientes": clientes, "sql": self.sql, "um": self.um,
+            "TRACO": uuid.uuid4().hex, "Falhou": Falhou, "Cliente": Cliente, "clientes": clientes, "nascidos": [], "sql": self.sql, "um": self.um,
             "kubectl": lambda *_, **__: types.SimpleNamespace(stdout="ligada", returncode=0), "pods_de": lambda _d: ["pod/agr-1"],
             "esperar": self.esperar, "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
         }
         exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + medicao, espaco)  # noqa: S102 - o guiao e nosso
-        espaco.update(no_com=self.no_com, flag_do_pod=lambda _d, nome: DO_POD.get(nome, "ligada"))
+        # A espera do KAM-528 prova-se na base, em `tests_pagamentos.test_limite_do_lote`: aqui eram 35 s por confirmacao.
+        espaco.update(no_com=self.no_com, flag_do_pod=lambda _d, nome: DO_POD.get(nome, "ligada"), dar_tempo=lambda _onde: "")
         return espaco
 
     def medir(self) -> None:

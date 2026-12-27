@@ -19,7 +19,7 @@ const V = "33333333-3333-4333-8333-333333333333";
 const FALHA = "44444444-4444-4444-8444-444444444444";
 const PEDIDO = { tenant_id: T, contact_id: C, conversation_id: V, handoff_id: "h1", motivo: "m", resumo: "r" };
 
-function app(estado: "waiting" | "degraded" | "resumed", aceite = true, mudou = true) {
+function app(estado: "waiting" | "degraded" | "resumed", aceite = true, mudou = true, porConfigurar = false) {
   const avisos: Record<string, unknown>[] = [];
   const avisados: unknown[] = [];
   const abertos: unknown[] = [];
@@ -44,7 +44,7 @@ function app(estado: "waiting" | "degraded" | "resumed", aceite = true, mudou = 
     passagem: {
       async abrir(p) {
         abertos.push(p);
-        return { aberto: { externalId: estado === "waiting" ? "cw-1" : "", repetido: false, estado }, modo: null };
+        return { aberto: { externalId: estado === "waiting" ? "cw-1" : "", repetido: false, estado, porConfigurar }, modo: null };
       },
       async receber(tenantId, segredo) {
         recebidos.push([tenantId, segredo]);
@@ -94,7 +94,13 @@ test("aceite: 200 com o external_id; degradado: 503, e o AGR degrada", async () 
   const ok = await post(app("waiting").hono, "/internal/handoff", PEDIDO, cab);
   assert.equal(ok.status, 200);
   assert.deepEqual(await ok.json(), { external_id: "cw-1", estado: "waiting" });
-  assert.equal((await post(app("degraded").hono, "/internal/handoff", PEDIDO, cab)).status, 503);
+  const degradada = await post(app("degraded").hono, "/internal/handoff", PEDIDO, cab);
+  assert.equal(degradada.status, 503);
+  assert.deepEqual(await degradada.json(), { estado: "degraded" });
+  // KAM-447: a entrada so diz outra coisa ao cliente porque isto vem no corpo.
+  const semConta = await post(app("degraded", true, true, true).hono, "/internal/handoff", PEDIDO, cab);
+  assert.equal(semConta.status, 503);
+  assert.deepEqual(await semConta.json(), { estado: "degraded", por_configurar: true });
 });
 
 test("cada recusa da passagem deixa o motivo no log, sem o corpo (KAM-333)", async () => {
@@ -189,6 +195,16 @@ test("a mensagem do AGR chega a passagem; acima do tecto fica de fora (KAM-333)"
   await post(a.hono, "/internal/handoff", { ...PEDIDO, mensagem: "x".repeat(TECTO_DA_MENSAGEM + 1) }, cab);
   assert.equal((a.abertos[0] as { mensagem?: string }).mensagem, "Vou passar.");
   assert.equal((a.abertos[1] as { mensagem?: string }).mensagem, undefined);
+});
+
+test("o evento que pediu a passagem chega com ela; o que nao e um UUID fica de fora (KAM-476)", async () => {
+  const cab = { [CABECALHO_INTERNO]: "certa" };
+  const a = app("waiting");
+  await post(a.hono, "/internal/handoff", { ...PEDIDO, event_id: T }, cab);
+  await post(a.hono, "/internal/handoff", { ...PEDIDO, event_id: null }, cab);
+  await post(a.hono, "/internal/handoff", { ...PEDIDO, event_id: "h_1" }, cab);
+  await post(a.hono, "/internal/handoff", PEDIDO, cab);
+  assert.deepEqual(a.abertos.map((p) => (p as { eventId?: string | null }).eventId), [T, null, undefined, undefined]);
 });
 
 test("a pausa por handoff_degradado avisa o cliente, e so quando mudou o modo (KAM-333)", async () => {

@@ -695,6 +695,12 @@ services:
       # no ambiente (runbook do off-boarding, a ordem de operacao).
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-448. Os segredos do Chatwoot de cada loja leem-se do projecto Doppler
+      # `kamba-atendimento` (*proposta*; o nome vazio e esse), com este token so de
+      # leitura dele. **Opcional e vazio por omissao**: sem ele leem-se do ambiente,
+      # como antes. Com ele, o que esta no ambiente deixa de contar.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
@@ -825,6 +831,9 @@ services:
       # KAM-410: confirmar um pagamento no painel. A mesma flag no `onboarding-web`, que tem a pagina.
       # Ligada so em staging; os textos sao proposta.
       KAMBA_CONFIRMAR_NO_PAINEL: ligada
+      # KAM-526: os botoes do Assistente carregados no painel. A mesma flag no `onboarding-web`, que tem a
+      # pagina. Ligada so em staging; os textos sao proposta.
+      KAMBA_ASSISTENTE_NO_PAINEL: ligada
       # KAM-416: guardar em que ponto esta a venda no fim de cada turno. Ligada so em staging, para
       # medir. O cliente nao ve diferenca nenhuma: quem a le e o painel e a retoma, que ainda nao existem.
       KAMBA_ESTADO_DA_VENDA: ligada
@@ -851,6 +860,9 @@ services:
       # KAM-385: o codigo de barras encontra o artigo, e a referencia tambem sem os hifenes. Ligada so em
       # staging, para medir. So vale com a `KAMBA_AJUDA_NA_PESQUISA`.
       KAMBA_CODIGO_DO_ARTIGO: ligada
+      # KAM-415: quem diz para que serve o artigo, ou lhe chama outro nome, encontra-o. Ligada so em staging, para
+      # medir; o texto e a lista de usos sao proposta. So vale com a `KAMBA_FILTROS_DA_PESQUISA`.
+      KAMBA_PESQUISA_POR_DESCRICAO: ligada
       # KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Ligada so em
       # staging, para medir; os textos sao proposta. Pede a revisao `0152` na base.
       KAMBA_ENCOMENDA_INCERTA: ligada
@@ -917,6 +929,12 @@ services:
       # falha, o turno degrada, o COM le `condicional` e as condicoes recusam.
       # Fecha, e nao abre (`services/agr/src/kamba_agr/llm/cofre_das_chaves.py`).
       KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA: ${KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA:-}
+      # KAM-448. Os segredos do Chatwoot de cada loja leem-se do projecto Doppler
+      # `kamba-atendimento` (*proposta*; o nome vazio e esse), com este token so de
+      # leitura dele. **Opcional e vazio por omissao**: sem ele leem-se do ambiente,
+      # como antes. Com ele, o que esta no ambiente deixa de contar.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       KAMBA_LLM_CHAVES_PROJECTO: ${KAMBA_LLM_CHAVES_PROJECTO:-kamba-llm-chaves}
       # KAM-275 (linha (j) do ADR-L013). Os aliases e os precos de `staging`, e nao
       # os de `prod` que a imagem traz: a mesma imagem, com a pasta montada por
@@ -1163,6 +1181,9 @@ services:
       # KAM-406: a preparacao das encomendas. A mesma flag no `onboarding-web` (a pagina) e
       # no `com-pagamentos` (o pagamento que a comeca).
       COM_PREPARACAO: "1"
+      # KAM-432: a loja aceita ou recusa uma encomenda antes de o cliente a pagar. A mesma flag no
+      # `onboarding-web`. O `agr` segue o que o `com` lhe diz, e o `pay` so cobra depois.
+      COM_APROVACAO_DO_DONO: "1"
       # KAM-399: o cliente cancela uma encomenda. A mesma flag no `onboarding-web`, onde a loja
       # responde ao pedido de uma ja paga. O `agr` segue o que o `com` lhe diz.
       COM_CANCELAMENTO: "1"
@@ -1421,6 +1442,8 @@ services:
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
       COM_PREPARACAO: "1"
+      # KAM-432: as encomendas por aceitar; a mesma flag do `com`.
+      COM_APROVACAO_DO_DONO: "1"
       # KAM-399: os pedidos de cancelamento por responder; a mesma flag do `com`.
       COM_CANCELAMENTO: "1"
       # KAM-408: a saida e a entrega, na pagina da preparacao; a mesma flag do `com`.
@@ -1428,6 +1451,8 @@ services:
       # KAM-410: a pagina do dia; a mesma flag do `com`. E a do pagamento; a mesma do `agr`.
       COM_PAINEL_DO_DIA: "1"
       KAMBA_CONFIRMAR_NO_PAINEL: ligada
+      # KAM-526: a pagina da conversa com o Assistente; a mesma flag do `agr`.
+      KAMBA_ASSISTENTE_NO_PAINEL: ligada
       # KAM-411: as paginas da gestao das vendas; a mesma flag do `com`.
       COM_PAINEL_DE_GESTAO: "1"
       # KAM-412: a pagina dos indicadores de vendas; a mesma flag do `com`.
@@ -1591,6 +1616,8 @@ services:
       # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
       # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
+      # KAM-533: se a verificacao dos pagamentos corre. Como a de cima, o manifesto de `staging` troca-o.
+      KAMBA_VERIFICACAO_DOS_PAGAMENTOS: desligada
       # KAM-353, decisao D1 do fundador (2026-12-15): a pausa do assistente volta a `bot` 24 h
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).
@@ -1631,6 +1658,13 @@ services:
       # no ambiente (runbook do off-boarding, a ordem de operacao).
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-448. O projecto dos segredos do Chatwoot de cada loja. O token de
+      # escrita: o comando que liga uma loja e a purga. O de leitura: o gate da
+      # activacao, que confere pelo token que o HND e o AGR usam. **Vazios por
+      # omissao**: em `prod`, sem os dois nenhuma loja se activa.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA:-}
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       # KAM-233 (decisao do fundador de 2026-11-21, Q1 = A): a fase `revogacao`
       # apaga a chave do tenant no LiteLLM pelo alias e suspende a conta dele no
       # Chatwoot, os dois na rede `app` e fora do `proxy-saida` (o `NO_PROXY`
@@ -1639,6 +1673,8 @@ services:
       # que confirma a revogacao responde: medido em `docs/evidencia/KAM-247.md`.
       KAMBA_LLM_PROXY_URL: http://litellm:4000
       KAMBA_CHATWOOT_URL: http://chatwoot:3000
+      # KAM-448: para onde o Chatwoot manda o que uma pessoa responde, ao ligar uma loja.
+      KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
       KAMBA_SECRET_LITELLM_MASTER_KEY: ${KAMBA_SECRET_LITELLM_MASTER_KEY:?do cofre (KAM-010), projecto staging}
       KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN: ${KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN:?do cofre (KAM-010), projecto staging}
       # KAM-233 (decisoes do fundador de 2026-11-21, Q2 = B, e 2026-11-22, Q2b = A):
@@ -2245,7 +2281,8 @@ services:
     <<: *endurecido
     user: "65534:65534"
     volumes:
-      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      # So aqui: o de `prod` nao leva o SMS (KAM-527).
+      - ./staging/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
     command:
       - "--config.file=/etc/alertmanager/alertmanager.yml"
@@ -2260,6 +2297,46 @@ services:
       interval: 15s
       timeout: 5s
       retries: 8
+      start_period: 300s
+
+  # KAM-527: os P1 do Alertmanager, por SMS, ao telefone do fundador. Na imagem do `onboarding-web`, que traz a
+  # Kassala, e num processo so dele: fora da `data`, nao espera pela base nem pela fila, que sao do que os P1
+  # falam. Sem a chave ou sem o numero arranca na mesma, e a `alertas_sms_pronto` fica a zero.
+  alertas-sms:
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/onboarding-web/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["node", "services/onboarding-web/src/alertas_sms.ts"]
+    environment:
+      <<: [*node-env, *saida]
+      KAMBA_AMBIENTE: staging
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
+      KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
+    volumes:
+      # A conta dos SMS: sem ela, um reinicio dava os tectos por gastar.
+      - alertas-sms-data:/var/lib/alertas-sms
+    networks:
+      - ops
+      # So para o `proxy-saida`.
+      - app
+    mem_limit: 192m
+    cpus: 0.25
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3017/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
       start_period: 300s
 
   # ================================================= perfil `staging-obs`
@@ -2359,3 +2436,4 @@ volumes:
   antivirus-data:
   prometheus-data:
   alertmanager-data:
+  alertas-sms-data:

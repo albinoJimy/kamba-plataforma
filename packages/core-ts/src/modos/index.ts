@@ -65,6 +65,8 @@ export {
   SQL_PAUSA_POR_DEGRADACAO,
   PASSAGEM_SUBSTITUIDA,
   SQL_CANCELAR_DEGRADADAS,
+  SQL_ESCRITO_NA_PASSAGEM,
+  SQL_PASSAGEM_A_ESPERA,
   SQL_PASSAGEM_POR_REABRIR,
   SQL_PAUSA_SEM_PARAR,
   SQL_PAROU_DURANTE_O_TURNO,
@@ -140,3 +142,4 @@ export {
   SufixoInvalidoError,
 } from "./metricas.ts";
 export type { Contador, MotivoDeSupressao } from "./metricas.ts";
+export { EsperaPorConversa } from "./trancar.ts";

@@ -57,9 +57,9 @@ diferencas:
     difere: só em staging
     estado: aceite
     razao: >-
-      Os segredos do Chatwoot da loja de ensaio, que não existe em produção. São um por loja, e a forma de
-      os dar a uma loja real está por fazer (`docs/evidencia/KAM-428.md`): até lá, a passagem a uma pessoa
-      só funciona na loja de ensaio.
+      Os segredos do Chatwoot da loja de ensaio, que não existe em produção. Em produção os de cada
+      loja lêem-se do projecto deles no Doppler, e o comando que lá os põe é o do KAM-448
+      (`docs/runbooks/atendimento-de-uma-loja.md`). Falta criar o projecto.
     credor: KAM-333
   - eixo: variavel
     nomes:
@@ -464,8 +464,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Falta
-      medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+      KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Medida
+      em `staging` a 2026-12-27. Falta aprovar os textos e a ordem do fundador para produção.
     credor: KAM-440
   - eixo: variavel
     nomes:
@@ -512,6 +512,17 @@ diferencas:
     credor: KAM-399
   - eixo: variavel
     nomes:
+      - "com:COM_APROVACAO_DO_DONO"
+      - "onboarding-web:COM_APROVACAO_DO_DONO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-432: a loja aceita ou recusa uma encomenda antes de o cliente a pagar. Pede a
+      `KAMBA_AVISOS_AO_DONO`, que é como o pedido lhe chega ao WhatsApp. Falta medir em `staging`, aprovar os
+      textos e a ordem do fundador para produção.
+    credor: KAM-432
+  - eixo: variavel
+    nomes:
       - "com:COM_SAIDA_E_ENTREGA"
       - "com-pagamentos:COM_SAIDA_E_ENTREGA"
       - "onboarding-web:COM_SAIDA_E_ENTREGA"
@@ -534,6 +545,17 @@ diferencas:
       KAM-410: o painel do dia e a confirmação de um pagamento no painel. É dinheiro: falta aprovar os
       textos e a ordem do fundador para produção.
     credor: KAM-410
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_ASSISTENTE_NO_PAINEL"
+      - "onboarding-web:KAMBA_ASSISTENTE_NO_PAINEL"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-526: o dono fala com o Assistente, envia fotografias e carrega nos botões numa página do painel. Quem só
+      tem o painel não tem outro sítio, e por isso liga-se antes de abrir a primeira loja. Pede o endereço do AGR e
+      a credencial do painel (KAM-223). Falta medir em `staging`, aprovar os textos e a ordem do fundador.
+    credor: KAM-526
   - eixo: variavel
     nomes:
       - "com:COM_PAINEL_DE_GESTAO"
@@ -563,8 +585,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono, e desde o KAM-503 a resposta a um
-      nome de produto por rever. Sem ela o assistente não promete essa resposta. Falta medir em `staging`,
-      aprovar os textos e a ordem do fundador para produção.
+      nome de produto por rever. Sem ela o assistente não promete essa resposta. Desde o KAM-529 também a limitação
+      da loja e a resposta ao recurso, que sem ela só se leem no painel. Falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
     credor: KAM-434
   - eixo: variavel
     nomes:
@@ -610,6 +632,16 @@ diferencas:
       KAM-391: o stock por loja ou armazém. Falta medir em `staging` e a ordem do fundador para produção; o
       `com` exige a `COM_STOCK_DO_DONO`.
     credor: KAM-391
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_PESQUISA_POR_DESCRICAO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-415: a pesquisa por aquilo que o artigo faz e pelos outros nomes dele. Falta medir em `staging`, dois
+      falantes reverem a lista de usos, aprovar o texto e a ordem do fundador para produção. Só vale com a
+      `KAMBA_FILTROS_DA_PESQUISA`.
+    credor: KAM-415
   - eixo: variavel
     nomes:
       - "com:COM_VARIANTES"
@@ -686,6 +718,15 @@ diferencas:
     razao: >-
       KAM-443: o endereço e a credencial do `gwy-canais`, que produção não corre.
     credor: KAM-102
+  - eixo: servico
+    nomes:
+      - "alertas-sms"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-527: os alertas graves por SMS. Em produção o Alertmanager continua sem notificador. Falta medir em
+      `staging`, um número que não venha da lista de ensaio, e a ordem do fundador.
+    credor: KAM-527
   - eixo: variavel
     nomes:
       - "onboarding-lote:NO_PROXY"
@@ -753,6 +794,17 @@ diferencas:
       KAM-438: o manifesto de produção descreve-o parado e com a flag desligada. Falta a ordem do fundador para
       falar com clientes, e falta a vertical de Serviços ligada (KAM-435), sem a qual ninguém marca lembretes.
     credor: KAM-438
+  - eixo: job
+    nomes:
+      - "verificacao-dos-pagamentos"
+      - "anomalias-dos-pagamentos"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-533: a verificação diária do registo dos pagamentos e a procura de anomalias. **Tem de se ligar antes da
+      primeira venda verdadeira.** Falta medir em `staging`, uma chave de pagamentos para quem as vê e a ordem do fundador.
+      Ao ligar, correm-se primeiro as duas tarefas à mão: sem uma volta feita, o alerta de paradas toca logo.
+    credor: KAM-533
   - eixo: job
     nomes:
       - "indicadores"

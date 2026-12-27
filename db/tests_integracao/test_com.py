@@ -90,8 +90,8 @@ class TestOComContraABase(ComServico):
 
     def test_a_lista_de_ofertas_le_a_base_no_contexto_do_tenant(self) -> None:
         cursor = self.cursor()
-        tenant = factories.tenant(cursor, medusa_merchant_id=f"mer-{uuid.uuid4().hex[:8]}")
-        outro = factories.tenant(cursor, medusa_merchant_id=f"mer-{uuid.uuid4().hex[:8]}")
+        tenant = factories.tenant(cursor)
+        outro = factories.tenant(cursor)
         sku = f"gate5-{secrets.token_hex(4)}"
         for dono in (tenant, outro):
             cursor.execute(

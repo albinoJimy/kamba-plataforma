@@ -76,6 +76,16 @@ servicos:
       maximo: 1
       ficheiro: services/com/src/indicadores/varrer.ts
       texto: "const cliente = new Client("
+  verificacao-dos-pagamentos:
+    - nome: a do lote
+      maximo: 1
+      ficheiro: services/com/src/payments/verificar.ts
+      texto: "const cliente = new Client("
+  anomalias-dos-pagamentos:
+    - nome: a do lote
+      maximo: 1
+      ficheiro: services/com/src/payments/verificar.ts
+      texto: "const cliente = new Client("
   reanalise-do-screening:
     - nome: a aplicacao e o lote
       maximo: 2
@@ -105,6 +115,10 @@ servicos:
       maximo: 3
       porque: uma fase de cada vez, com uma ligacao por papel
   onboarding-lote:
+    - nome: o comando do atendimento de uma loja, corrido a mao, uma de cada vez
+      maximo: 1
+      ficheiro: services/onboarding-web/src/atendimento.ts
+      texto: "const bd = new pg.Client("
     - nome: os conjuntos do lote, da aplicacao e da identidade
       vezes: 3
       ficheiro: services/onboarding-web/src/lote/processo.ts
@@ -213,11 +227,15 @@ aberturas:
     quantas: 2
   - ficheiro: services/com/src/payments/consumidor.ts
     quantas: 2
+  - ficheiro: services/com/src/payments/verificar.ts
+    quantas: 1
   - ficheiro: services/com/src/releitura/varrer.ts
     quantas: 2
   - ficheiro: services/com/src/server.ts
     quantas: 2
   - ficheiro: services/gwy/src/canais_internos.ts
+    quantas: 1
+  - ficheiro: services/onboarding-web/src/atendimento.ts
     quantas: 1
   - ficheiro: services/onboarding-web/src/lote.ts
     quantas: 3

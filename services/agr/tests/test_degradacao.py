@@ -728,9 +728,9 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         O KAM-440 a 1.27.0 (a encomenda que ficou sem resposta).
         O KAM-389 a 1.28.0 (o campo `variante`).
         O KAM-413 a 1.29.0 (as sugestoes, a chave `sugestao` do `cart` e do `draft`), e o KAM-411 so a
-        *correccao*, 1.29.1.
+        *correccao*, 1.29.1. O KAM-415 a 1.29.2 (o aviso do que se achou pela descricao).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.29.1")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.29.2")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

@@ -151,6 +151,7 @@ export const TEXTOS_DAS_RECUSAS_DA_GESTAO: Readonly<Record<string, string>> = {
   em_verificacao: "O pagamento desta encomenda está a ser confirmado. Espere pelo resultado.",
   com_recebido: "A loja já recebeu uma parte do dinheiro desta encomenda. Feche o pagamento primeiro.",
   em_entrega: "A encomenda já saiu da loja.",
+  por_aceitar: "A loja ainda não aceitou esta encomenda. Aceite-a primeiro, ou recuse-a, e só depois a corrija.",
   ja_fechada: "A encomenda já está fechada.",
   sem_reserva: "Os artigos desta encomenda já não estão reservados.",
   sem_cobranca: "O cliente ainda não recebeu os dados para pagar, e não há prazo para prolongar.",
@@ -180,6 +181,11 @@ export const TEXTOS_DAS_CAUSAS: Readonly<Record<string, string>> = {
   ttl: "Passou o prazo para confirmar",
   cliente_desiste: "O cliente desistiu",
   dono_recusa: "A loja recusou",
+  // KAM-432: as razões que a loja escolhe, e o aceite que já não tinha stock.
+  dono_recusa_sem_stock: "A loja recusou: sem stock",
+  dono_recusa_loja_fechada: "A loja recusou: estava fechada",
+  dono_recusa_entrega: "A loja recusou: não dava para entregar",
+  aceite_sem_stock: "Quando a loja aceitou, já não havia stock",
   loja_liberta: "A loja libertou a reserva",
 };
 

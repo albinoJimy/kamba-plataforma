@@ -324,7 +324,7 @@ class ToolResult:
 ```
 
 Pipeline de `invoke` (falha-fecha em cada passo): (1) a tool pertence à lista `allowed` da vertical; (2) entitlement activo e limites do TEN (`msgs_ai_mes`, `valor_max_pedido_minor`); (3) argumentos validados por Pydantic com `extra="forbid"`; (4) tools de classe `write`/`money` exigem `confirmation` com `cart_id` confirmado por botão no turno actual — **com uma excepção fechada**: as tools da lista `DISPENSAS_DO_PASSO_4` (`tls/especificacoes.py`), hoje a `submit_quote`, que **só grava** a resposta do dono e propõe o botão `confirm:{action_id}`, sem o qual nada sai para o cliente, o `create_product_draft` (KAM-119), que **só grava** o rascunho do catálogo, sem o qual nada publica, e as três de escrita do módulo `social` (KAM-121: `update_brand_profile`, `generate_calendar`, `generate_caption`), que **só gravam** o perfil de marca e os itens em rascunho, sem publicação nem envio a terceiros, e as quatro da arte e da entrega do mesmo módulo (KAM-122: `generate_art`, que grava a arte no STO do próprio tenant; `request_approval`, que grava o pedido de aprovação e propõe o botão `confirm:{action_id}` da acção `aprovar_conteudo`, sem o qual nada é aprovado; `reject_content`, que grava a rejeição do dono; `deliver_content`, que só marca entregue um item **já aprovado pelo botão** e devolve a mensagem ao próprio dono), e a `declarar_pagamento` (KAM-318, decisão 4 do fundador de 2026-12-07), que **só regista** o «paguei» do cliente pela `manual_declarar` e abre a acção do dono, sem pagar nada, e a `hold_slot` (KAM-436, decisão do fundador de 2026-12-23), que **só prende** por um prazo curto a hora que o cliente escolheu e propõe o botão `confirm:{hold_id}`, sem o qual não há marcação — a `approve_content` fica fora da lista e corre com esse botão; a dispensa vai na especificação com a razão escrita, nunca numa `money`, e acrescentar um nome à lista é emendar este passo (decisão do fundador de 2026-11-19, KAM-220, opção C);
-(5) chave de idempotência (§6.3); (6) chamada ao backend com `tenant_id` no cabeçalho **e** `SET LOCAL app.tenant_id` (RLS no Postgres das nossas tabelas — defesa em profundidade; as tabelas do Medusa são protegidas pelo adaptador COM); (7) linha em `tool_audit`; (8) devolução de `facts`.
+(5) chave de idempotência (§6.3); (6) chamada ao backend com `tenant_id` no cabeçalho **e** `SET LOCAL app.tenant_id` (RLS no Postgres — defesa em profundidade); (7) linha em `tool_audit`; (8) devolução de `facts`.
 
 ### 6.2 Catálogo de tools do Piloto
 
@@ -801,7 +801,7 @@ Estados de `handoffs`: `waiting → resumed | timeout | cancelled | degraded`, c
 | Item | Decisão |
 |---|---|
 | Pacote | `langgraph-checkpoint-postgres` 3.1.2 (MIT); `AsyncPostgresSaver` com *pool* próprio; ligações com `autocommit=True` e `row_factory=dict_row` quando se fornece ligação própria (requisito conhecido do saver); `await saver.setup()` em migração controlada, não em *runtime* |
-| Localização | Mesmo Postgres 18 (ADR-006), **esquema `lg`**, separado do `platform` e do Medusa; *role* próprio |
+| Localização | Mesmo Postgres 18 (ADR-006), **esquema `lg`**, separado do `platform`; *role* próprio |
 | `thread_id` | `f"{tenant_id}:{contact_id}"` — **correcção** do exploratório (`msisdn_hash+tenant`): telefone nunca é chave (ADR-010); a fusão de contactos migra o thread |
 | Conteúdo | Estado mínimo: janela de mensagens recortada (últimas K, K a calibrar) + `summary`; sem binários, sem catálogo completo, sem segredos; `facts` só do turno |
 | Durabilidade | Modo síncrono para os grafos com dinheiro/escrita (parâmetro de durabilidade do LangGraph; nome e semântica a confirmar na versão fixada) — o *checkpoint* precede o efeito seguinte |
@@ -999,7 +999,7 @@ Regras: (1) **asserções determinísticas primeiro**, juiz LLM só para qualida
 | L9 | Texto exacto dos Termos Meta §4.7 (treino/melhoria de IA) e uso de conversas para avaliação | NÃO VERIFICADO | L-G1; §16 |
 | L10 | Classificação como «AI Provider» e requisitos do âmbito comercial | NÃO VERIFICADO | D2; `01` |
 | L11 | Persistência da agenda do vertical Serviços (lacuna do doc 00) | Decisão aberta | `03`; D3 |
-| L12 | Comportamento do COM (Medusa/Mercur) sob testes de isolamento: a ToolLayer assume adaptador com `merchant_id` | Condicionado ao spike | D3 |
+| L12 | Comportamento do COM sob testes de isolamento | Fechado: registo próprio com RLS e filtro por `tenant_id` (D3, opção C, 2026-12-22) | D3 |
 | L13 | Facilitador e semântica de `createCharge` por PME | Decisão aberta | D4; `04` |
 | L14 | Alojamento do Postgres/checkpoints/Chatwoot e do proxy LLM | Decisão aberta | D1 (a D6, para mídia, fechada a 2026-12-05 por SeaweedFS) |
 | L15 | Lei de IA (projecto) e obrigações de transparência | INDÍCIO (projecto) | E3 §3 |
