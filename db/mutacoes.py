@@ -514,6 +514,8 @@ STOCK_POR_PONTO = "services/com/src/stock/pontos.ts"
 REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
 #: KAM-504: a conta que o dono confirmou.
 REV_CONTA_CONFIRMADA = _revisao_por_glob("*_conta_confirmada_pelo_dono.py")
+#: KAM-519: confirmar a conta tranca pela ordem de quem troca o dono e de quem para a loja.
+REV_TRANCAS_DA_CONTA = _revisao_por_glob("*_ordem_das_trancas_da_conta.py")
 COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
@@ -10846,6 +10848,13 @@ export const MOVER_MORADAS =""",
      "          soParaVer: true,\n",
      "",
      "tests_lote"),
+    ("519: confirmar a conta prende a loja antes da tranca", REV_TRANCAS_DA_CONTA,
+     # A ordem, e nao o `upgrade`: esse apanhava-o a descida, sem provar nada da corrida.
+     "          PERFORM pg_advisory_xact_lock_shared(hashtextextended('confirmacoes' || ':' || v_tenant::text, 0));\n"
+     "          PERFORM 1 FROM platform.tenants t WHERE t.id = v_tenant FOR UPDATE;",
+     "          PERFORM 1 FROM platform.tenants t WHERE t.id = v_tenant FOR UPDATE;\n"
+     "          PERFORM pg_advisory_xact_lock_shared(hashtextextended('confirmacoes' || ':' || v_tenant::text, 0));",
+     "tests_pagamentos"),
     ("402: o toque declara outra cobranca", COMPROVATIVO_DO_CLIENTE,
      '                cobranca=charge_id,\n',
      '',

@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import re
 import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -304,6 +305,96 @@ class TestDadosBancarios(ComContaBancaria):
         ):
             with self.subTest(papel=papel, sql=sql):
                 self.assertErroSql("42501", self.cursor_papel(papel, self.tenant), sql)
+
+
+class TestQuemEsperaPorQuem(ComContaBancaria):
+    """KAM-519: a tranca das confirmacoes antes da linha da loja, em todas as funcoes que pedem as duas."""
+
+    A_TRANCA = "SELECT pg_advisory_xact_lock(hashtextextended('confirmacoes' || ':' || %s, 0))"
+
+    def em_fundo(self, cursor, sql: str, argumentos: tuple) -> tuple[threading.Thread, list]:
+        """Corre noutro fio, e volta quando ja esta a espera de outra ligacao."""
+        cursor.execute("SET LOCAL statement_timeout = '15s'")
+        cursor.execute("SELECT pg_backend_pid()")
+        [quem] = cursor.fetchone()
+        saida: list = []
+
+        def correr() -> None:
+            try:
+                cursor.execute(sql, argumentos)
+                saida.append(cursor.fetchone()[0])
+                cursor.connection.commit()
+            except Exception as erro:  # noqa: BLE001 - o ensaio le-o
+                saida.append(erro.args[0]["C"])
+                cursor.connection.rollback()
+
+        fio = threading.Thread(target=correr)
+        fio.start()
+        limite = time.monotonic() + 10
+        while time.monotonic() < limite:
+            self.semente.execute("SELECT cardinality(pg_blocking_pids(%s))", (quem,))
+            if self.semente.fetchone()[0]:
+                return fio, saida
+            time.sleep(0.02)
+        fio.join(15)
+        self.fail(f"nao ficou a espera: {saida}")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.addCleanup(self.semente.execute, "UPDATE platform.tenants SET owner_contact_id = NULL WHERE id = %s", (self.tenant,))
+
+    def com_a_confirmacao_a_meio(self, cursor, sql: str, argumentos: tuple) -> tuple:
+        """`cursor` ja tem a tranca das confirmacoes quando o dono escreve o codigo, e so depois faz o resto."""
+        self.pedir()
+        cursor.execute(self.A_TRANCA, (self.tenant,))
+        fio, saida = self.em_fundo(
+            self.cursor_papel("app", self.tenant), "SELECT platform.conta_bancaria_confirmar(%s, %s)", (CODIGO, self.dono))
+        try:
+            cursor.execute(sql, argumentos)
+            [feito] = cursor.fetchone()
+            cursor.connection.commit()
+        finally:
+            cursor.connection.rollback()
+            fio.join(15)
+        return str(feito), saida
+
+    def test_trocar_o_dono_e_confirmar_a_conta_acabam_os_dois(self) -> None:
+        self.assertEqual(
+            self.com_a_confirmacao_a_meio(
+                self.cursor_papel("identity", self.tenant),
+                "SELECT platform.definir_dono(%s, 'troca_de_telefone', true)", (self.segundo,)),
+            (self.dono, ["invalido"]), "quem ja nao e o dono nao muda a conta")
+        self.assertEqual(self.na_conta(), (None, None, None))
+
+    def test_parar_a_loja_e_confirmar_a_conta_acabam_os_dois(self) -> None:
+        """Quem para as confirmacoes tem pressa: o telefone do dono pode estar roubado."""
+        parar = self.cursor_papel("breakglass", self.tenant)
+        self.assertEqual(
+            self.com_a_confirmacao_a_meio(
+                parar, "SELECT platform.confirmacoes_suspender(NULL, 'telefone roubado', 'ana')", ()),
+            ("loja_suspensa", ["paradas"]))
+        self.assertEqual(self.na_conta(), (None, None, None))
+
+    def test_nenhuma_funcao_prende_a_loja_antes_da_tranca(self) -> None:
+        """Le o corpo de todas as funcoes, e por isso apanha tambem uma nova. So ve a loja presa as claras: a que
+        um `INSERT` prende pela chave estrangeira, ou outra funcao por dentro, so a apanham os ensaios de cima."""
+        a_tranca = re.compile(r"hashtextextended\(\s*'confirmacoes'|confirmacoes_suspensas_trancar\(|confirmacao_parada\(")
+        a_loja = re.compile(
+            r"\b(FROM|JOIN)\s+(platform\.)?tenants\b[^;]*\bFOR\s+(NO\s+KEY\s+UPDATE|UPDATE|SHARE|KEY\s+SHARE)\b"
+            r"|\bUPDATE\s+(platform\.)?tenants\b", re.IGNORECASE)
+        self.semente.execute(
+            "SELECT oid::regprocedure::text, prosrc FROM pg_proc WHERE pronamespace = 'platform'::regnamespace")
+        ordens = {}
+        for nome, corpo in self.semente.fetchall():
+            corpo = re.sub(r"--[^\n]*|/\*.*?\*/", "", corpo, flags=re.DOTALL)
+            tranca, loja = a_tranca.search(corpo), a_loja.search(corpo)
+            if tranca and loja:
+                ordens[nome] = tranca.start() < loja.start()
+        self.assertEqual([nome for nome, certa in ordens.items() if not certa], [])
+        # As que ja pedem as duas: sem elas, as expressoes deixaram de as reconhecer.
+        self.assertLessEqual(
+            {"definir_dono", "confirmador_pedir", "conta_bancaria_confirmar"},
+            {nome.removeprefix("platform.").split("(")[0] for nome in ordens})
 
 
 class TestOSinalDaMudanca(ComContaBancaria):
