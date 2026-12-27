@@ -71,6 +71,7 @@ from .pagamento import _pedido_por_escolher, fala_de_pagar
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .pos_venda import da_o_numero_do_pedido
 from .refazer import pedido_a_refazer
+from .variantes import curto_a_frente_do_eixo, id_da_resposta, respondeu_ao_eixo
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
 
 
@@ -159,7 +160,7 @@ def classify(deps: Dependencias):
             delta = dict(delta, botao=estado["botao"])
         if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
             pergunta = pergunta_dos_ids([o.id for o in aberta.opcoes])
-            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados", "artigo")
+            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados", "artigo", "variante")
             contar(deps, estado, pergunta, "escrito" if respondida else "sem_correspondencia")
         if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
             "intent"
@@ -186,6 +187,8 @@ def classify(deps: Dependencias):
             ultima = dict(estado["ultima_oferta"])
             ultima.pop("quantidade_por_dizer")
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
+        if estado.get("variante") and (delta.get("cart", ...) is None or quer_outro_produto(estado)):
+            delta = dict(delta, variante=None)  # KAM-389: largou a compra
         return fechar_a_pergunta(estado, delta)
 
     async def _escolhida(
@@ -369,6 +372,13 @@ def classify(deps: Dependencias):
             for escreveu in (escreveu_uma_saida, escreveu_um_dia)
         ):
             return _repetir(estado, aberta.opcoes, "ambigua", "toque_para_escolher")
+        ao_eixo = None if botao else respondeu_ao_eixo(deps, estado, texto)
+        if ao_eixo is not None:
+            # KAM-389. Um valor so vale pelo toque; com a quantidade, ou com dois eixos, le-o o `cart_build`.
+            identificador = id_da_resposta(estado, ao_eixo)
+            if identificador is not None:
+                return await _escolhida(estado, Opcao(identificador, ""), "escrito")
+            return {"intent": "comprar"}
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
         if achadas:
             # KAM-458. Antes da pesquisa e do modo degradado: as regras nao precisam de modelo.
@@ -485,6 +495,9 @@ def classify(deps: Dependencias):
             desempatada = await _pelo_modelo(estado, texto, aberta)
             if desempatada is not None:
                 return desempatada
+        if intencao is None and curto_a_frente_do_eixo(deps, estado, texto):
+            # KAM-389: «verde» em resposta ao «Que cor quer?». Procura-se, e sem nada volta-se a perguntar.
+            return {"intent": "produto"}
         if intencao is None and deps.classificador is not None and not _sem_destino(estado):
             tenant_id = estado["tenant_id"]
             if not deps.degradacao.pode_chamar_o_llm(tenant_id):

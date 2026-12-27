@@ -149,6 +149,8 @@ PREFIXO_DO_PONTO: Final = "ponto:"
 #: As zonas de entrega e os bairros de uma (KAM-395, *proposta*). O id da zona e `zona:{id}`; o do
 #: bairro ja vem feito de quem pergunta.
 OPCOES_DA_ENTREGA: Final = ("zona", "bairro")
+#: Os valores de um eixo das variantes (KAM-389, *proposta*), com o id ja feito de quem pergunta.
+OPCOES_DAS_VARIANTES: Final = "variante"
 
 #: Os tectos da *interactive list* da Meta (CONFIRMADO, `E1` §5; o
 #: `MAXIMO_DE_LINHAS` de `packages/core-ts/src/outbound/contrato.ts`): dez linhas,
@@ -678,12 +680,16 @@ def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> l
         linhas = _lista_dos_pontos(bloco, facts)
     elif opcoes in OPCOES_DA_ENTREGA:
         linhas = _lista_da_entrega(bloco, facts)
+    elif opcoes == OPCOES_DAS_VARIANTES:
+        linhas = [
+            {"id": v["id"], "titulo": _titulo_de_linha(v["nome"], v["id"])} for v in bloco.get("valores") or ()
+        ]
     elif opcoes in OPCOES_DE_ENCOMENDAS:
         linhas = _lista_de_encomendas(bloco, facts)
     elif prefixo is None:
         raise BlocoInvalidoError(
             f"`opcoes` de uma `lista` e um de "
-            f"{[*OPCOES_DE_LISTA, *OPCOES_DO_CARRINHO, *OPCOES_DE_ENCOMENDAS, OPCOES_DO_LEVANTAMENTO, *OPCOES_DA_ENTREGA]}"
+            f"{[*OPCOES_DE_LISTA, *OPCOES_DO_CARRINHO, *OPCOES_DE_ENCOMENDAS, OPCOES_DO_LEVANTAMENTO, *OPCOES_DA_ENTREGA, OPCOES_DAS_VARIANTES]}"
         )
     elif prefixo == PREFIXO_DE_QUANTIDADE:
         sku = bloco.get("sku")

@@ -14,7 +14,6 @@ from ...saida import (
     MODO_DE_ENTREGA,
     MODO_DE_LEVANTAMENTO,
     PREFIXO_DE_ABRIR,
-    PREFIXO_DE_COMPRAR,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_MANTER,
     PREFIXO_DE_MUDAR,
@@ -60,7 +59,7 @@ from .arestas import (
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .encomendas import frase_da_entrega, frase_do_estado, tem_comprovativo
-from .ficha import linhas_da_ficha, perguntar_pelo_artigo, tocou_em, ver_detalhes
+from .ficha import linhas_da_ficha, perguntar_pelo_artigo, ver_detalhes
 from .identificacao import blocos_da_pergunta, notas_do_turno
 from .entrega import (
     BAIRRO,
@@ -78,6 +77,7 @@ from .linhas import AVISO_DO_PONTO, _da_para_mudar_a_entrega
 from .meios import meios_do_carrinho
 from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
 from .perguntas import perguntar
+from .variantes import blocos_da_variante, pergunta_do_turno, quer_a_quantidade
 from .textos import (
     BOTAO_CANCELAR,
     BOTAO_HUMANO,
@@ -245,6 +245,13 @@ def compose(deps: Dependencias):
             else:
                 blocos.append({"type": "text", "text": frase_das_categorias(ofertas)})
             blocos.append(lista_da_ajuda(ajuda))
+        # KAM-389: o eixo por escolher, por baixo do produto, ou a combinacao ja completa.
+        variante = pergunta_do_turno(estado)
+        por_escolher = bool(variante) and not variante.get("completa")
+        if variante and not tem_o_total:
+            da_variante, escritas = blocos_da_variante(variante)
+            blocos.extend(da_variante)
+            facts = (*(f for f in facts if f.fact_id not in {e.fact_id for e in escritas}), *escritas)
         for aviso in (a for a in avisos if a in _PERGUNTAS_DA_QUANTIDADE):
             da_lista = deps.tradutor and escolha is not None and aviso == QUANTIDADE_EM_FALTA
             blocos.append(
@@ -377,8 +384,8 @@ def compose(deps: Dependencias):
             # A confirmacao da encomenda, ou «onde fica a loja?».
             blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
 
-        delta: dict[str, Any] = {}
-        oferta = None if ajuda else _oferta_de_orcamento(deps, estado, ofertas, blocos)
+        delta: dict[str, Any] = {"facts": facts} if por_escolher else {}
+        oferta = None if ajuda or variante else _oferta_de_orcamento(deps, estado, ofertas, blocos)
         if oferta is not None and await _modulo_activo_ou_nao(deps, estado):
             blocos.append({"type": "text", "text": MSG_ORCAMENTO_OFERTA})
             blocos.append(
@@ -394,7 +401,11 @@ def compose(deps: Dependencias):
             delta["orcamento_oferecido"] = oferta
 
         if deps.jornada:
-            if varias is None and not {*_PERGUNTAS_DA_QUANTIDADE, OUT_OF_STOCK} & set(avisos):
+            if (
+                varias is None
+                and not por_escolher
+                and not {*_PERGUNTAS_DA_QUANTIDADE, OUT_OF_STOCK} & set(avisos)
+            ):
                 # KAM-426: com um destes, o `cart_build` ja guardou o artigo, com a
                 # pergunta por responder.
                 delta.update(
@@ -644,7 +655,7 @@ def _jornada(
         and not tem_o_total
         and not _tem_accao(blocos)
         # KAM-388: tocado o «Comprar», segue-se a lista de quantidades de sempre.
-        and not (com_stock and tocou_em(estado, PREFIXO_DE_COMPRAR))
+        and not (com_stock and quer_a_quantidade(estado))
         # Um preco que nao se leu diz-se com um colega, e nao com estes botoes.
         and not any(b["type"] == "text" and oferece_um_colega(b["text"]) for b in blocos)
     ):
@@ -654,7 +665,7 @@ def _jornada(
         # Um stock que a loja confirma a mao nao traz *fact*, e compra-se na mesma.
         esgotado = any(f.kind == "stock" and f.sku == ofertas[0]["sku"] and not f.value for f in facts)
         compravel = unico is not None and not esgotado
-        if not (compravel and tocou_em(estado, PREFIXO_DE_COMPRAR)):
+        if not (compravel and quer_a_quantidade(estado)):
             blocos.extend(perguntar_pelo_artigo(estado, ofertas[0], facts, compravel=compravel))
         else:
             # Sem o numero que ha, nao ha lista de quantidades: escreve-se.

@@ -187,7 +187,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.26.0:** o campo `imagem_em` do estado, por onde as replicas sabem que uma fotografia e do album
 #: que ja teve resposta (KAM-384), e o `stage` que passa a `done` quando a encomenda ja nao esta por
 #: pagar (KAM-508). Um *checkpoint* de antes le-se igual. Sem no nem aresta novos.
-VERSAO_DO_GRAFO: Final = "1.26.0"
+#: **1.27.0:** o campo `variante` do estado, com a escolha a meio de um produto com variantes, atras da
+#: flag `KAMBA_VARIANTES` (KAM-389). O toque `var:{sku}:{eixo}:{valor}` e uma compra e toma a aresta
+#: dela; a pergunta vai no `draft["variante"]`, que e so do turno. Um *checkpoint* de antes le-se igual.
+#: Sem no nem aresta novos.
+VERSAO_DO_GRAFO: Final = "1.27.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

@@ -500,6 +500,10 @@ class ConversaState(TypedDict, total=False):
     #: Acaba quando o COM responde a uma proposta, no turno a seguir a uma passagem
     #: (`entregue_em` e o `turn_id` dela) ou no prazo do carrinho.
     queda_do_carrinho: dict[str, Any] | None
+    #: KAM-389. A escolha a meio de um produto com variantes: `{"sku", "nome", "escolhas", "pergunta",
+    #: "escolhido", "eixos", "versao", "em", "turn_id"}`. **Atravessa turnos**, como o `ultima_oferta`,
+    #: e com o mesmo prazo. Larga-se quando o cliente fala de outro artigo.
+    variante: dict[str, Any] | None
     #: KAM-460. `{"pedidos", "por_confirmar", "carrinho", "incerta", "em", "turn_id"}` do ultimo
     #: «cancelar»: as referencias que continuam registadas no COM, se a leitura falhou, e se
     #: largou um carrinho. **Atravessa turnos**, como o `ultima_oferta`: o colega que receba a

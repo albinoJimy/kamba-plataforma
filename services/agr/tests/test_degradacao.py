@@ -725,8 +725,9 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         O KAM-387 a 1.25.0 (as categorias e as alternativas de uma pesquisa que falha).
         O KAM-391 a 1.25.1 (o aviso do ponto que nao tem o carrinho inteiro).
         O KAM-384 a 1.26.0 (o campo `imagem_em`), com o `stage` do KAM-508.
+        O KAM-389 a 1.27.0 (o campo `variante`).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.26.0")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.27.0")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

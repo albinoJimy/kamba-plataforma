@@ -347,6 +347,10 @@ class Dependencias:
     #: «Comprar», «Ver detalhes» e «Outro produto», e a quantidade pergunta-se depois. `None` com
     #: a `KAMBA_FICHA_DO_PRODUTO` desligada ou sem COM. So vale com a `jornada` e o `tradutor`.
     fichas: Any | None = None
+    #: KAM-389. As variantes de um produto (`variantes_do_produto.VariantesDoProduto`): pergunta-se um
+    #: eixo de cada vez, e compra-se a combinacao. `None` com a `KAMBA_VARIANTES` desligada ou sem COM. So
+    #: vale com as `fichas`: e o «Comprar» delas que abre a pergunta. **Nao e uma tool**.
+    variantes: Any | None = None
     #: KAM-458. O registo por loja: `(tenant_id, "{pergunta}_{como}")`.
     registar_escolha: Callable[[str, str], None] | None = None
     #: KAM-409. A cobranca de uma encomenda por pagar, a mesma leitura da mensagem da
@@ -389,6 +393,8 @@ class Dependencias:
             object.__setattr__(self, "entrega", False)
         if not (self.jornada and self.tradutor):
             object.__setattr__(self, "fichas", None)
+        if self.fichas is None:
+            object.__setattr__(self, "variantes", None)
         if self.relogio is None:
             import time
 

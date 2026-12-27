@@ -532,6 +532,15 @@ TEXTOS_DA_FICHA: Final = {
     "sem_detalhes": "Os detalhes deste produto não estão disponíveis de momento.",
 }
 
+#: KAM-389. *Proposta* ao fundador. Saem com a flag `KAMBA_VARIANTES`. O `{eixo}` e o nome que o dono
+#: escreveu («cor», «tamanho»), e por isso a pergunta vai num *fact*, e nao em prosa.
+TEXTOS_DAS_VARIANTES: Final = {
+    "qual": "Que {eixo} quer?",
+    "esgotado": "Essa opção está esgotada neste momento.",
+    "inexistente": "Este produto não tem essa opção.",
+    "so_desta": "A quantidade é só para esta opção.",
+}
+
 #: KAM-409. **Aprovados pelo fundador a 2026-12-24.** Saem com a flag
 #: `KAMBA_CONSULTA_DA_ENCOMENDA`.
 TEXTOS_DA_CONSULTA: Final = {
