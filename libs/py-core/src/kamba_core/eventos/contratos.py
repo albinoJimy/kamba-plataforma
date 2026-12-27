@@ -353,6 +353,16 @@ class PayloadOrderExceptionV4(TypedDict):
     cancelamento_id: NotRequired[str]
 
 
+class PayloadOrderExceptionV5(TypedDict):
+    """Payload de `order.exception` v5."""
+    order_id: str
+    excepcao: str
+    evento_pagamento_id: NotRequired[str]
+    falta_id: NotRequired[str]
+    cancelamento_id: NotRequired[str]
+    correccao_id: NotRequired[str]
+
+
 class PayloadOrderExpired(TypedDict):
     """Payload de `order.expired` v1."""
     order_id: str
@@ -417,6 +427,14 @@ class PayloadOrderRefundRequested(TypedDict):
 
 class PayloadOrderRefundRequestedV2(TypedDict):
     """Payload de `order.refund_requested` v2."""
+    order_id: str
+    motivo: str
+    valor_minor: int
+    currency: str
+
+
+class PayloadOrderRefundRequestedV3(TypedDict):
+    """Payload de `order.refund_requested` v3."""
     order_id: str
     motivo: str
     valor_minor: int
@@ -1111,7 +1129,7 @@ CATALOGO: dict[str, dict[str, object]] = {
         },
     },
     "order.exception": {
-        "versoes": [1, 2, 3, 4],
+        "versoes": [1, 2, 3, 4, 5],
         "formas": {
             1: {
                 "obrigatorios": ['evento_pagamento_id', 'excepcao', 'order_id'],
@@ -1128,6 +1146,10 @@ CATALOGO: dict[str, dict[str, object]] = {
             4: {
                 "obrigatorios": ['excepcao', 'order_id'],
                 "permitidos": ['cancelamento_id', 'evento_pagamento_id', 'excepcao', 'falta_id', 'order_id'],
+            },
+            5: {
+                "obrigatorios": ['excepcao', 'order_id'],
+                "permitidos": ['cancelamento_id', 'correccao_id', 'evento_pagamento_id', 'excepcao', 'falta_id', 'order_id'],
             },
         },
     },
@@ -1184,13 +1206,17 @@ CATALOGO: dict[str, dict[str, object]] = {
         },
     },
     "order.refund_requested": {
-        "versoes": [1, 2],
+        "versoes": [1, 2, 3],
         "formas": {
             1: {
                 "obrigatorios": ['currency', 'motivo', 'order_id', 'valor_minor'],
                 "permitidos": ['currency', 'motivo', 'order_id', 'valor_minor'],
             },
             2: {
+                "obrigatorios": ['currency', 'motivo', 'order_id', 'valor_minor'],
+                "permitidos": ['currency', 'motivo', 'order_id', 'valor_minor'],
+            },
+            3: {
                 "obrigatorios": ['currency', 'motivo', 'order_id', 'valor_minor'],
                 "permitidos": ['currency', 'motivo', 'order_id', 'valor_minor'],
             },

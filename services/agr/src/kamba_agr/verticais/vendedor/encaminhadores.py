@@ -41,6 +41,7 @@ from typing import Any, Final
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...estado import ENTRADA_SEM_TEXTO
 from ...saida import (
+    PREFIXO_DA_CORRECCAO,
     PREFIXO_DA_FALTA,
     PREFIXO_DO_NOVO_DIA,
     PREFIXO_DE_DESISTIR,
@@ -195,6 +196,7 @@ def r_intent(estado: dict[str, Any]) -> str:
             PREFIXO_DA_FORMA,
             PREFIXO_DO_MEIO,
             PREFIXO_DA_FALTA,
+            PREFIXO_DA_CORRECCAO,
             PREFIXO_DO_NOVO_DIA,
             PREFIXO_DE_TENTAR,
             PREFIXO_DO_RESTO,
@@ -207,7 +209,7 @@ def r_intent(estado: dict[str, Any]) -> str:
         # mudar o meio de um pedido ja registado e do mesmo no; e, desde o KAM-406, escolher o que
         # fazer com um artigo em falta. KAM-399: e cancelar a encomenda. O do KAM-407
         # mostra o comprovativo, que tambem sai ja escrito. KAM-408: e o novo dia de uma
-        # entrega que falhou.
+        # entrega que falhou. KAM-411: e responder a mudanca que a loja propos.
         return "pay"
     if (
         estado.get("degradado")

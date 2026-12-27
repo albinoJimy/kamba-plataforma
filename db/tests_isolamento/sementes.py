@@ -2711,6 +2711,9 @@ SEM_RECEITA_COM_RAZAO = {
     # `order_state_log`. O isolamento prova-se em
     # `db/tests/test_cancelamento_schema.py::test_a_loja_do_lado_nao_le_nem_escreve`.
     ("platform", "order_cancel_requests"),
+    # KAM-411: a correccao de uma encomenda, pela mesma razao. O isolamento prova-se em
+    # `db/tests/test_gestao_schema.py::test_a_loja_do_lado_nao_le_nem_escreve`.
+    ("platform", "order_corrections"),
     # KAM-408: a entrega e os passos dela, pela mesma razao: so sai uma encomenda preparada. O
     # isolamento prova-se em `db/tests/test_entrega_schema.py::test_a_loja_do_lado_nao_le_nem_escreve`.
     ("platform", "order_deliveries"),

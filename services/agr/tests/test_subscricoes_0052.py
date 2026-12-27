@@ -73,6 +73,8 @@ SUFIXO_DA_ENTREGA = "_saida_e_entrega.py"
 SUFIXO_DOS_NOMES = "_rever_nomes.py"
 #: E a da encomenda que ficou sem resposta (KAM-440).
 SUFIXO_DA_INCERTA = "_encomenda_incerta.py"
+#: E a do painel de gestao, que sobe o `order.exception` a `v5` (KAM-411).
+SUFIXO_DA_GESTAO = "_painel_de_gestao.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
@@ -89,6 +91,7 @@ def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
         SUFIXO_DA_ENTREGA,
         SUFIXO_DOS_NOMES,
         SUFIXO_DA_INCERTA,
+        SUFIXO_DA_GESTAO,
     ):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
@@ -209,7 +212,7 @@ class TestRevisaoDaReferencia(unittest.TestCase):
                 ("agr_vendedor", "order.cancelled", "1", "transacao", "false"),
                 ("agr_vendedor", "order.created", "1", "transacao", "false"),
                 ("agr_vendedor", "order.delivery_changed", "1", "transacao", "false"),
-                ("agr_vendedor", "order.exception", "4", "transacao", "false"),
+                ("agr_vendedor", "order.exception", "5", "transacao", "false"),
                 ("agr_vendedor", "order.paid", "1", "transacao", "false"),
                 ("agr_vendedor", "order.preparation_changed", "1", "transacao", "false"),
                 ("agr_vendedor", "payment.not_completed", "1", "transacao", "true"),

@@ -1619,7 +1619,7 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As cinquenta e tres rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As sessenta e cinco rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
@@ -1630,7 +1630,7 @@ async function lerPorContacto(
  * as duas da morada de entrega do KAM-395, as duas da ficha do produto do KAM-388, as duas do
  * cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os indicadores
  * do KAM-412 e as tres do stock por ponto do KAM-391,
- * e a da encomenda incerta do KAM-440.
+ * a da encomenda incerta do KAM-440 e as dez da gestao das vendas do KAM-411.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1688,9 +1688,19 @@ const ROTAS_DO_COM = [
   "/internal/save-stock-point",
   "/internal/split-stock",
   "/internal/order-by-intent",
+  "/internal/active-reservations",
+  "/internal/release-reservation",
+  "/internal/extend-reservation",
+  "/internal/propose-correction",
+  "/internal/withdraw-correction",
+  "/internal/answer-correction",
+  "/internal/order-corrections",
+  "/internal/request-partial-refund",
+  "/internal/lost-sales",
+  "/internal/customer-record",
 ] as const;
 
-/** O `item` enumerado de uma das cinquenta e tres. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das sessenta e cinco. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -2154,6 +2164,14 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
+  // KAM-411: a gestao das vendas, outra ainda.
+  const gestao: Record<string, unknown> = Object.fromEntries(
+    ["reservas", "libertar", "prolongar", "propor", "retirar", "responder", "correccoes", "reembolsar", "vendas", "ficha", "aoCliente"].map((nome) => [
+      nome,
+      async (ctx: unknown) => servir(`gestao.${nome}`, ctx, valorDeA({ feito: true })),
+    ]),
+  );
+
   // KAM-412: os indicadores de vendas, outra ainda.
   const indicadores: Record<string, unknown> = {
     async ler(ctx: unknown) {
@@ -2174,7 +2192,7 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, variantes, dia, indicadores, stock, registo };
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, variantes, dia, gestao, indicadores, stock, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2322,6 +2340,17 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     return null;
   }
 
+  /** Os corpos da gestao das vendas (KAM-411), com o `id` da encomenda, o do UUID e o artigo dados. */
+  function gestaoCom(rota: string, encomenda: string, id: string, sku: string): Record<string, unknown> | null {
+    if (rota === "/internal/active-reservations" || rota === "/internal/lost-sales") return {};
+    if (rota === "/internal/extend-reservation") return { order_id: encomenda, horas: 6, prazo: VERSAO_DE_A };
+    if (rota === "/internal/propose-correction") return { order_id: encomenda, motivo: "outro", linhas: [{ sku, qty: 1 }] };
+    if (rota === "/internal/withdraw-correction") return { correccao_id: id };
+    if (rota === "/internal/answer-correction") return { correccao_id: id, contact_id: id, aceite: true };
+    if (rota === "/internal/request-partial-refund") return { order_id: encomenda, motivo: "outro", valor_minor: "100", maximo_minor: "200" };
+    return null;
+  }
+
   /** O carrinho a guardar (KAM-393), com o contacto e os nomes dados. */
   function carrinhoCom(contacto: string, guardado: string, nome: string): Record<string, unknown> {
     return {
@@ -2426,7 +2455,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/reschedule-delivery") {
       return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, dia: "2026-12-28", periodo: "manha" };
     }
-    return { order_id: ORDER_DE_A };
+    return gestaoCom(rota, ORDER_DE_A, ORDER_DE_A, SKU_DE_A) ?? { order_id: ORDER_DE_A };
   }
 
   /**
@@ -2524,7 +2553,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/reschedule-delivery") {
       return { order_id: canario, contact_id: contactoDeB, dia: "2026-12-28", periodo: "manha" };
     }
-    return { order_id: canario };
+    return gestaoCom(rota, canario, contactoDeB, canario) ?? { order_id: canario };
   }
 
   /**
@@ -2584,6 +2613,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       fichas: recusa.fichas,
       variantes: recusa.variantes,
       dia: recusa.dia,
+      gestao: recusa.gestao,
       indicadores: recusa.indicadores,
       stock: recusa.stock,
       credencial: INTERNO_DE_ENSAIO,
@@ -2605,6 +2635,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       fichas: sonda.fichas,
       variantes: sonda.variantes,
       dia: sonda.dia,
+      gestao: sonda.gestao,
       indicadores: sonda.indicadores,
       stock: sonda.stock,
       credencial: INTERNO_DE_ENSAIO,
@@ -3671,6 +3702,11 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock",
   // KAM-389: as variantes de um produto.
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes",
+  // KAM-411: a gestao das vendas, a correccao de uma encomenda e a ficha do cliente dela.
+  "rota:onboarding-web:painel/gestao:rotasDaGestao:GET:/painel/gestao",
+  "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
+  "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
+  "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -4210,6 +4246,32 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         return { tipo: "ok", valor: { dia: "2026-12-24", contagens: { encomendas: 1, pagas: 1, porPagar: 0, emPreparacao: 0 }, fila, haMais: false } };
       },
     };
+    // KAM-411: as reservas de cada tenant, e o que se pediu ao COM. A encomenda de outro nao existe.
+    const tenantsDaGestao: string[] = [];
+    const ordemDo = (tenant: string) => (tenant === TENANT_DE_A_NO_PAINEL ? ORDEM_DE_A_NO_PAINEL : ORDEM_DE_B_NO_PAINEL);
+    const doTenantDaGestao = (tenant: string, orderId: string, valor: unknown) => {
+      tenantsDaGestao.push(tenant);
+      return orderId === ordemDo(tenant) ? { tipo: "ok", valor } : { tipo: "erro", erro: "NOT_FOUND" };
+    };
+    const gestao = {
+      reservasActivas: async (tenant: string) =>
+        doTenantDaGestao(tenant, ordemDo(tenant), {
+          linhas: [{
+            orderId: ordemDo(tenant), numeroPublico: marcadorDo(tenant), artigos: [], prazoAt: null,
+            limiteAt: "2026-12-26T10:00:00.000Z", naoLiberta: null, naoProlonga: "sem_cobranca", correccaoId: null,
+          }],
+          haMais: false,
+        }),
+      vendasPorFazer: async () => ({ tipo: "ok", valor: { perdidas: { linhas: [], haMais: false }, carrinhos: { linhas: [], haMais: false } } }),
+      libertarReserva: async (tenant: string, _actor: unknown, orderId: string) => doTenantDaGestao(tenant, orderId, { feito: true }),
+      correccoesDaEncomenda: async (tenant: string, _actor: unknown, orderId: string) =>
+        doTenantDaGestao(tenant, orderId, { correccoes: [], naoCorrige: "ja_fechada", maximoMinor: 0n }),
+      fichaDoCliente: async (tenant: string, _actor: unknown, orderId: string) =>
+        doTenantDaGestao(tenant, orderId, {
+          nome: marcadorDo(tenant), encomendas: { linhas: [], haMais: false },
+          totais: { encomendas: 1, pagas: 0, pagoMinor: 0n }, passagens: { linhas: [], haMais: false },
+        }),
+    };
     // KAM-412: as vendas de cada tenant, com o marcador dele no que se procurou.
     const tenantsDosIndicadores: string[] = [];
     const indicadores = {
@@ -4219,7 +4281,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           dia: "2026-12-24", conversas: 1, conversasDesde: "2026-11-01", consultas: 1, clientesConsulta: 1, consultasDesde: "2026-11-01",
           carrinhos: null, carrinhosItens: null, carrinhosEncomendados: null, carrinhosAbandonados: null, clientesCarrinho: null,
           carrinhosDesde: null, pedidosCriados: 1, clientesPedido: 1, pedidosPagos: 1, clientesPago: 1, pedidosCancelados: 0,
-          pedidosExpirados: 0, gmvPagoMinor: 100_000n, pagoMedianaS: 60,
+          pedidosExpirados: 0, gmvPagoMinor: 100_000n, devolvidoMinor: 0n, pedidosDevolvidos: 0, pagoMedianaS: 60,
         };
         const procura = { termos: [{ nome: marcadorDo(tenant), vezes: 3 }], produtos: [], mostrados: 3 };
         return {
@@ -4400,6 +4462,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       preparacao,
       cancelamentos: cancelamentosDaLoja,
       dia,
+      gestao,
       indicadores,
       pagamento,
       segundaPessoa,
@@ -5252,6 +5315,38 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       tenantsDosIndicadores.length = 0;
       await empurrar(ITENS_DO_PAINEL[osIndicadores] as string, "GET", c, { headers }, (corpo) =>
         `${sonda(corpo)} tenant=${tenantsDosIndicadores.length === 1 && tenantsDosIndicadores[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
+    }
+
+    // ---- KAM-411: as reservas com o tenant de B no pedido, libertar a encomenda de B (409), e a correccao
+    // e a ficha do cliente dela (404, e nada chega ao COM). As sondas, com a de A, vao fora das entradas.
+    const daGestao = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/gestao"));
+    const libertacao = (headers: Record<string, string>, encomenda: string, chaveDoPedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json", "idempotency-key": chaveDoPedido },
+      body: JSON.stringify({ accao: "libertar", encomenda, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    const aSuaLibertada = await app.request("/painel/gestao", libertacao({ cookie: cookieDeA }, ORDEM_DE_A_NO_PAINEL, "chave-x01-gestao-da-sonda-00"));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/gestao", vez);
+      const soA = (): string => `tenant=${tenantsDaGestao.length === 1 && tenantsDaGestao[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`;
+      tenantsDaGestao.length = 0;
+      await empurrar(ITENS_DO_PAINEL[daGestao] as string, "GET", c, { headers }, (corpo) => `${sonda(corpo)} ${soA()}`);
+      tenantsDaGestao.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[daGestao + 1] as string, "POST", c, libertacao(headers, ORDEM_DE_B_NO_PAINEL, `chave-x01-gestao-${vez}-000000`),
+        () => `sonda=${aSuaLibertada.status === 200 ? "viva" : "morta"} ${soA()}`,
+      );
+      tenantsDaGestao.length = 0;
+      const [p] = comTenantDeB(`/painel/encomendas/${ORDEM_DE_B_NO_PAINEL}/correccao`, vez);
+      await empurrar(ITENS_DO_PAINEL[daGestao + 2] as string, "GET", p, { headers }, () => "");
+      const [f] = comTenantDeB(`/painel/encomendas/${ORDEM_DE_B_NO_PAINEL}/cliente`, vez);
+      await empurrar(ITENS_DO_PAINEL[daGestao + 3] as string, "POST", f, { method: "POST", headers }, () => "");
+    }
+    const nadaPedido = tenantsDaGestao.length === 0;
+    for (const [passo, metodo, pagina] of [[2, "GET", "correccao"], [3, "POST", "cliente"]] as const) {
+      const r = await app.request(`/painel/encomendas/${ORDEM_DE_A_NO_PAINEL}/${pagina}`, { method: metodo, headers: { cookie: cookieDeA } });
+      const viva = nadaPedido && r.status === 200 && (await r.text()).includes(MARCADOR_DE_A);
+      marcarEm(daGestao + passo, viva ? "sonda=viva" : "sonda=morta");
     }
 
     // ---- KAM-391: os pontos de stock com o tenant de B no pedido, gravar o ponto de B e repartir o

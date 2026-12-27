@@ -630,7 +630,8 @@ class TestOCancelamento(_ComLoja):
         self.valor = ad.kz_display(VALOR)
 
     def _limpar_cancelamento(self) -> None:
-        for tabela in ("order_cancel_requests", "order_missing_items", "order_preparations"):
+        for tabela in ("refund_decisions", "refund_cases", "order_corrections", "order_cancel_requests",
+                       "order_missing_items", "order_preparations"):
             self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (self.tenant,))
 
     def em(self, estado: str):
@@ -759,11 +760,28 @@ class TestOCancelamento(_ComLoja):
             " now(), 'dono:1', 'dono', '1', 'seguir_sem_ele', now())",
             (str(uuid.uuid4()), self.tenant, self.encomenda),
         )
+        # KAM-411: das partes que a loja quis devolver ao corrigi-la, so nao conta a que foi engano.
+        for valor, desfecho in ((8000, "reembolsado"), (2000, "credito"), (7000, None), (4000, "engano")):
+            self.semente.execute(
+                "WITH k AS (INSERT INTO platform.order_corrections "
+                "  (tenant_id, order_id, tipo, motivo, estado, valor_minor, currency, pedido_evento_id, actor_kind, actor_id) "
+                "  VALUES (%s, %s, 'reembolso_parcial', 'outro', 'pedida', %s, 'AOA', gen_random_uuid(), 'dono', '1') "
+                "  RETURNING tenant_id, order_id, valor_minor, pedido_evento_id) "
+                "INSERT INTO platform.refund_cases (tenant_id, order_id, motivo, valor_minor, estado, pedido_evento_id) "
+                "SELECT tenant_id, order_id, 'correccao_da_loja', valor_minor, 'aberto', pedido_evento_id FROM k RETURNING id",
+                (self.tenant, self.encomenda, valor),
+            )
+            [caso] = self.semente.fetchone()
+            if desfecho is not None:
+                self.semente.execute(
+                    "INSERT INTO platform.refund_decisions (tenant_id, refund_case_id, desfecho, prova_ref, actor_type, actor_id) "
+                    "VALUES (%s, %s, %s, %s, 'owner', %s)",
+                    (self.tenant, caso, desfecho, "TRF1" if desfecho == "reembolsado" else None, self.tenant))
         self.evento("order.exception", self.encomenda)
         with self.em("reembolso_pendente"):
             self.avisar()
         [texto] = self.mensagens()
-        self.assertIn(f"Já devolveu {ad.kz_display(25000)} deste pedido: desconte-os.", texto)
+        self.assertIn(f"Já devolveu, ou tem por devolver, {ad.kz_display(42000)} deste pedido: desconte-os.", texto)
 
     def test_o_pedido_de_uma_que_ja_saiu_nao_diz_aceite(self) -> None:
         self.pedido()

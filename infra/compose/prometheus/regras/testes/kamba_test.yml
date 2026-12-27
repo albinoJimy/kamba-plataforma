@@ -144,6 +144,49 @@ tests:
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
 
   - interval: 1m
+    name: "ingress: o que chega antes da primeira leitura de um Pod novo conta, e so dez minutos (KAM-518)"
+    input_series:
+      - series: 'gwy_requests_total{job="gwy",instance="gwy-velho:3010"}'
+        values: '0+10x392 3920x8 stale'
+      # A ultima do velho foi ao minuto 392; as tres do novo, antes de o Prometheus o ler, ao 401.
+      - series: 'gwy_requests_total{job="gwy",instance="gwy-novo:3010"}'
+        values: '_x401 3x40'
+    alert_rule_test:
+      - eval_time: 403m
+        alertname: ingress_parado
+        exp_alerts: []
+      - eval_time: 410m
+        alertname: ingress_parado
+        exp_alerts: []
+      - eval_time: 413m
+        alertname: ingress_parado
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: gwy
+            exp_annotations:
+              resumo: Zero webhooks recebidos ha mais de 10 min em horario comercial.
+              limite: Sem a sonda externa, que exige producao. Horario em UTC (06-22 = 07-23 WAT).
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
+
+  - interval: 1m
+    name: "ingress: o Prometheus esteve parado e a entrada tambem — um Pod antigo nao passa por novo (KAM-518)"
+    input_series:
+      - series: 'gwy_requests_total{job="gwy",instance="gwy-1:3010"}'
+        values: '0+10x380 _x19 3800x40'
+    alert_rule_test:
+      - eval_time: 402m
+        alertname: ingress_parado
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: gwy
+            exp_annotations:
+              resumo: Zero webhooks recebidos ha mais de 10 min em horario comercial.
+              limite: Sem a sonda externa, que exige producao. Horario em UTC (06-22 = 07-23 WAT).
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
+
+  - interval: 1m
     name: "ingress: transito a correr — nao dispara"
     input_series:
       - series: 'gwy_requests_total{job="gwy",instance="gwy-1:3010"}'

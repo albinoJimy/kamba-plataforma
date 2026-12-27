@@ -137,6 +137,7 @@ from ..tls.saida_da_encomenda import (
     TIPO_DA_ENTREGA,
     aviso_da_entrega,
 )
+from ..tls.correccao import EXCEPCOES as EXCEPCOES_DA_GESTAO, aviso_da_gestao
 from ..tls.preparacao import (
     COLEGA,
     MOTIVO_DA_FALTA,
@@ -366,6 +367,14 @@ TEXTOS: Final[Mapping[tuple[str, str], str]] = {
         "Lembramos a sua marcação. Se precisar de mudar, diga-nos."
     ),
 }
+
+#: KAM-411, *proposta*. A loja libertou a reserva de um pedido por pagar, que e cancela-lo: aqui ela
+#: ja o tinha confirmado, e o texto geral do `order.cancelled` dizia que nao.
+CAUSA_DA_LOJA: Final = "loja_liberta"
+TEXTO_DA_LOJA_QUE_CANCELOU: Final = (
+    "A loja cancelou o seu pedido, e os artigos deixaram de estar reservados. Se ainda quiser, "
+    "podemos fazer outro. Se já o pagou, peça aqui para falar com um colega."
+)
 
 #: Os pares que notificam o **cliente**. Derivado do `TEXTOS` e nao escrito ao
 #: lado: um par com texto e sem entrada aqui — ou o contrario — era um *handler*
@@ -714,7 +723,8 @@ def contacto_do_evento(envelope: Envelope, contactos: PortaDeContacto) -> str:
 #: «aqui». O `sem_referencia` fica calado: a recusa do servico de pagamentos ja avisou
 #: pelo `payment.reference_failed` (decisao A), e o cancelamento so liberta o stock.
 MOTIVOS_AO_CLIENTE: Final[Mapping[str, tuple[str, ...]]] = {
-    "order.cancelled": ("dono_recusa", "ttl"),
+    # KAM-411: a `correccao_aceite` cala-se, porque o cliente acabou de a aceitar.
+    "order.cancelled": ("dono_recusa", "ttl", CAUSA_DA_LOJA),
 }
 
 
@@ -728,11 +738,11 @@ def motivo_calado(envelope: Envelope) -> bool:
     """`True` num tipo com `MOTIVOS_AO_CLIENTE` cujo motivo nao fala com ninguem.
 
     KAM-406: a preparacao que o pagamento comecou di-la o aviso do pagamento, e a conferencia e
-    da loja. Das excepcoes de uma encomenda, so o artigo em falta e a resposta a um pedido de
-    cancelamento (KAM-399) sao do cliente.
+    da loja. Das excepcoes de uma encomenda, sao do cliente o artigo em falta, a resposta a um pedido
+    de cancelamento (KAM-399), a mudanca que a loja propoe e o prazo que ela prolonga (KAM-411).
     """
     if envelope.tipo == TIPO_DA_FALTA:
-        return envelope.payload.get("excepcao") not in (MOTIVO_DA_FALTA, *TEXTOS_DA_DECISAO)
+        return envelope.payload.get("excepcao") not in (MOTIVO_DA_FALTA, *TEXTOS_DA_DECISAO, *EXCEPCOES_DA_GESTAO)
     if envelope.tipo == TIPO_DA_PREPARACAO:
         passo, causa = envelope.payload.get("preparacao"), envelope.payload.get("causa")
         return passo != PRONTA and (passo, causa) != ("em_preparacao", "loja")
@@ -822,6 +832,8 @@ def accoes_de(
     # O «Refazer pedido» e da flag do KAM-398, e a encomenda tambem se le com a do KAM-403.
     refazer = botoes_de_refazer(envelope.tipo, encomenda) if refaz else ()
     texto = TEXTO_DO_EXPIRADO if refazer else (texto_do_pagamento(encomenda) or TEXTOS[par])
+    if envelope.tipo == "order.cancelled" and envelope.payload.get("motivo") == CAUSA_DA_LOJA:
+        texto = TEXTO_DA_LOJA_QUE_CANCELOU
     if envelope.tipo in TIPOS_A_REFAZER and encomenda is not None:
         dinheiro = pagamento_por_concluir.dinheiro_do_expirado(encomenda.pagamento)
         texto = f"{texto}\n\n{dinheiro}" if dinheiro else texto
@@ -976,7 +988,8 @@ def _accoes_da_preparacao(
     dono_por: str | None,
 ) -> AccoesDoEvento:
     """O aviso de um passo, a pergunta do artigo em falta, ou a passagem a um colega (KAM-406); e a
-    resposta da loja a quem pediu para cancelar (KAM-399).
+    resposta da loja a quem pediu para cancelar (KAM-399), a mudanca que ela propoe e o prazo que
+    prolonga (KAM-411).
 
     O que a leitura ja nao confirma cala-se: a loja deu outro passo, ou resolveu a falta. Com
     saidas activas o cliente escolhe; sem nenhuma, a conversa vai para um colega, e e o HND que
@@ -995,6 +1008,16 @@ def _accoes_da_preparacao(
             return calado
         texto = TEXTOS_DA_DECISAO[decisao].format(pedido=encomenda.numero_publico)
         opcoes = (Opcao(COLEGA, titulo_do_botao(COLEGA)),)
+    elif decisao in EXCEPCOES_DA_GESTAO:
+        aviso = aviso_da_gestao(
+            encomenda,
+            decisao,
+            envelope.payload.get("correccao_id"),
+            ainda_paga=encomenda.cobranca is not None and _ainda_paga(encomenda.cobranca, encomenda.lido_em),
+        )
+        if aviso is None:
+            return calado
+        texto, opcoes = aviso.texto, aviso.opcoes
     else:
         falta = None if encomenda.preparacao is None else encomenda.preparacao.falta
         if (

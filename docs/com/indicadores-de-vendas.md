@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Documento | Indicadores de vendas por loja (KAM-412) |
-| Versão | 1.0, **PROPOSTA** |
+| Versão | 1.1, **PROPOSTA** |
 | Dono | Dono do painel e Dono do DAT |
-| Nomes | `../../specs/02_Dicionario_de_Dados_Canonico.md` §3.130 |
+| Nomes | `../../specs/02_Dicionario_de_Dados_Canonico.md` §3.130 e §3.153 |
 
 O dono lê isto resumido no fundo da página «Vendas» do painel. Aqui está inteiro, com a fonte de cada número.
 
@@ -40,10 +40,11 @@ O dono lê isto resumido no fundo da página «Vendas» do painel. Aqui está in
 | Carrinhos criados | Carrinhos guardados que começaram nestes dias | Um carrinho que o cliente refez logo a seguir conta duas vezes |
 | Artigos nos carrinhos | As linhas que cada carrinho tem no fim, sem contar as quantidades | **Não são todos os artigos postos**: um que foi tirado não conta |
 | Carrinhos abandonados | Largados, expirados ou abertos já fora do prazo, sobre esses mais os que deram encomenda | Os que ainda estão abertos, os trocados por outro, e os que ficaram por fechar a quem encomendou a seguir, ficam de fora da conta. Um carrinho de ontem ainda pode acabar em encomenda |
-| Encomendas confirmadas | Encomendas criadas nestes dias. No Vendedor, a encomenda nasce quando o cliente confirma | — |
+| Encomendas confirmadas | Encomendas criadas nestes dias. No Vendedor, a encomenda nasce quando o cliente confirma | A que o cliente trocou por uma versão corrigida (KAM-411) não conta: conta a nova |
 | Canceladas, Expiradas sem pagamento | As que acabaram assim **sem terem sido pagas** | Porquê, e quem cancelou |
 | Ainda por pagar | Criadas menos pagas, canceladas e expiradas | — |
-| Valor médio | O total das encomendas pagas a dividir pelo número delas, ao cêntimo, com a entrega incluída | Não se mostra o valor do que está por pagar (KAM-403) |
+| Valor médio | O total das encomendas pagas, menos o que a loja devolveu, a dividir pelas que não foram devolvidas por inteiro. Ao cêntimo, com a entrega incluída. Sem dados se todas foram devolvidas | Não se mostra o valor do que está por pagar (KAM-403) |
+| Devolvido aos clientes | Das encomendas pagas criadas nestes dias: o total das devolvidas por inteiro, mais os artigos em falta (KAM-406) e as partes (KAM-411) que a loja registou como devolvidas ou deixou em crédito | O que ainda está por devolver. O dinheiro recebido a mais também não entra: nunca fez parte do total. Conta no dia da encomenda, e uma devolução feita mais de trinta dias depois já não muda a conta |
 | Tempo até ao pagamento | A mediana dos segundos entre criar a encomenda e o pagamento, só das pagas | Conta até a loja confirmar. Uma loja que confirma tarde parece ter clientes lentos. No dinheiro à entrega inclui a entrega |
 | Palavras mais procuradas | Ver o §3 | O que se procura **e a loja não tem** |
 
@@ -79,3 +80,4 @@ carrinhos precisam também da `KAMBA_CARRINHO_GUARDADO`.
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | **KAM-412.** Primeira versão: como se calcula cada indicador, e o que ele não diz. | Equipa KAMBÁ (redigido por agente) |
+| 1.1 | Dezembro 2026 | **KAM-520.** O valor médio desconta o que a loja devolveu, e há uma linha nova, «Devolvido aos clientes». | Equipa KAMBÁ (redigido por agente) |

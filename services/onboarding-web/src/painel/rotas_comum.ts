@@ -28,6 +28,7 @@ import type { DevolucoesDoPainel } from "./devolucoes.ts";
 import type { LeitorDoDia } from "./dia.ts";
 import type { LeitorDosIndicadores } from "./indicadores.ts";
 import type { FichaDoPainel } from "./ficha.ts";
+import type { GestaoDoPainel } from "./gestao.ts";
 import { Idempotencia, type Deduplicacao } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
 import { cabecalhos } from "./pagina.ts";
@@ -103,6 +104,8 @@ export interface OpcoesDoPainel {
   readonly dia?: LeitorDoDia | undefined;
   /** KAM-412: os indicadores de vendas. Ausente com a flag desligada, e a rota dá 404. */
   readonly indicadores?: LeitorDosIndicadores | undefined;
+  /** KAM-411: a gestão das vendas. Ausente com a flag desligada: as quatro rotas dão 404 e nada se mostra. */
+  readonly gestao?: GestaoDoPainel | undefined;
   /** KAM-410: confirmar um pagamento no painel. Ausente com a flag desligada, e as duas rotas dão 404. */
   readonly pagamento?: PagamentoDoPainel | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e a rota dá 404. */

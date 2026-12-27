@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.279"
+versao_dicionario: "1.281"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -732,7 +732,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.2"
     conceito: "Acções auditadas"
-    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle, order.contact_number_view, order.address_view}"
+    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle, order.contact_number_view, order.address_view, reservation.release, reservation.extend, order.correct, customer.record_view}"
     literais:
       - "action"
       - "price.update"
@@ -763,6 +763,10 @@ entradas:
       - "bank_entry.settle"
       - "order.contact_number_view"
       - "order.address_view"
+      - "reservation.release"
+      - "reservation.extend"
+      - "order.correct"
+      - "customer.record_view"
     nomes:
       - "action"
       - "price.update"
@@ -793,10 +797,14 @@ entradas:
       - "bank_entry.settle"
       - "order.contact_number_view"
       - "order.address_view"
+      - "reservation.release"
+      - "reservation.extend"
+      - "order.correct"
+      - "customer.record_view"
     nomes_nota:
-      - "kamba_identity"
       - "order_id"
       - "entity_id"
+      - "kamba_identity"
       - "payload_hash"
       - "actor_id"
       - "breakglass.open"
@@ -1553,7 +1561,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Campos de payload dos eventos"
-    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho, meio, preparacao, causa, excepcao, falta_id, cancelamento_id, entrega, entrega_version"
+    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho, meio, preparacao, causa, excepcao, falta_id, cancelamento_id, entrega, entrega_version, correccao_id"
     literais:
       - "order_id"
       - "review_id"
@@ -1596,6 +1604,7 @@ entradas:
       - "cancelamento_id"
       - "entrega"
       - "entrega_version"
+      - "correccao_id"
     nomes:
       - "order_id"
       - "review_id"
@@ -1638,6 +1647,7 @@ entradas:
       - "cancelamento_id"
       - "entrega"
       - "entrega_version"
+      - "correccao_id"
     nomes_nota:
       - "meio"
       - "refund_case_id"
@@ -10106,11 +10116,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.29.0"
+    canonico: "1.29.1"
     literais:
-      - "1.29.0"
+      - "1.29.1"
     nomes: []
     nomes_nota:
+      - "corr"
       - "sugestao"
       - "cart"
       - "draft"
@@ -11097,7 +11108,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Cinquenta e cinco, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants"
+    canonico: "Sessenta e cinco, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record"
     literais:
       - "ROTAS"
     nomes:
@@ -12421,9 +12432,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Espelho da encomenda"
-    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min)"
+    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate)"
     literais:
-      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min)"
+      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate)"
     nomes:
       - "orders_mirror"
       - "id"
@@ -12456,6 +12467,7 @@ entradas:
       - "levantamento_ponto_nome"
       - "meio_pagamento"
       - "prazo_reserva_min"
+      - "prolongada_ate"
     nomes_nota:
       - "msisdn"
       - "contact_id"
@@ -17461,6 +17473,7 @@ entradas:
       - "paga"
       - "em_disputa"
       - "entrega_falhada"
+      - "correccao_da_loja"
     variantes_literais: []
   - seccao: "3.60"
     conceito: "Registo do reembolso"
@@ -34160,6 +34173,216 @@ entradas:
       - "falhado"
       - "ligacao_recusada"
     variantes_literais: []
+  - seccao: "3.150"
+    conceito: "O que a loja quer mudar"
+    canonico: "platform.order_corrections(id, tenant_id, order_id, tipo, motivo, estado, linhas, entrega_modo, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, total_minor, valor_minor, currency, pedido_evento_id, nova_order_id, actor_kind, actor_id, criado_at, resolvida_at)"
+    literais:
+      - "platform.order_corrections(id, tenant_id, order_id, tipo, motivo, estado, linhas, entrega_modo, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, total_minor, valor_minor, currency, pedido_evento_id, nova_order_id, actor_kind, actor_id, criado_at, resolvida_at)"
+    nomes:
+      - "platform.order_corrections"
+      - "id"
+      - "tenant_id"
+      - "order_id"
+      - "tipo"
+      - "motivo"
+      - "estado"
+      - "linhas"
+      - "entrega_modo"
+      - "entrega_zona_id"
+      - "entrega_zona_nome"
+      - "entrega_minor"
+      - "levantamento_ponto_id"
+      - "levantamento_ponto_nome"
+      - "total_minor"
+      - "valor_minor"
+      - "currency"
+      - "pedido_evento_id"
+      - "nova_order_id"
+      - "actor_kind"
+      - "actor_id"
+      - "criado_at"
+      - "resolvida_at"
+    nomes_nota:
+      - "linhas"
+      - "lines_snapshot"
+      - "proposta"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Tipo de correcção"
+    canonico: "order_corrections.tipo ∈ {versao_nova, reembolso_parcial}"
+    literais:
+      - "order_corrections.tipo"
+      - "versao_nova"
+      - "reembolso_parcial"
+    nomes:
+      - "order_corrections.tipo"
+      - "versao_nova"
+      - "reembolso_parcial"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Motivo da correcção"
+    canonico: "order_corrections.motivo ∈ {pedido_do_cliente, erro_no_pedido, sem_stock, outro}"
+    literais:
+      - "order_corrections.motivo"
+      - "pedido_do_cliente"
+      - "erro_no_pedido"
+      - "sem_stock"
+      - "outro"
+    nomes:
+      - "order_corrections.motivo"
+      - "pedido_do_cliente"
+      - "erro_no_pedido"
+      - "sem_stock"
+      - "outro"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Estado da correcção"
+    canonico: "order_corrections.estado ∈ {proposta, aceite, recusada, retirada, pedida}"
+    literais:
+      - "order_corrections.estado"
+      - "proposta"
+      - "aceite"
+      - "recusada"
+      - "retirada"
+      - "pedida"
+    nomes:
+      - "order_corrections.estado"
+      - "proposta"
+      - "aceite"
+      - "recusada"
+      - "retirada"
+      - "pedida"
+    nomes_nota:
+      - "pedida"
+      - "refund_decisions"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Prazo que a loja prolongou"
+    canonico: "orders_mirror.prolongada_ate"
+    literais:
+      - "orders_mirror.prolongada_ate"
+    nomes:
+      - "orders_mirror.prolongada_ate"
+    nomes_nota:
+      - "valid_until"
+      - "platform.cobranca_manual_em_conversa"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Causas na order_state_log"
+    canonico: "loja_liberta, correccao_aceite"
+    literais:
+      - "loja_liberta"
+      - "correccao_aceite"
+    nomes:
+      - "order_state_log"
+      - "loja_liberta"
+      - "correccao_aceite"
+    nomes_nota:
+      - "motivo"
+      - "order.cancelled"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Motivo de reembolso"
+    canonico: "correccao_da_loja"
+    literais:
+      - "correccao_da_loja"
+    nomes:
+      - "correccao_da_loja"
+    nomes_nota:
+      - "order.refund_requested"
+      - "v3"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Excepções da gestão"
+    canonico: "order.exception com excepcao ∈ {correccao_proposta, prazo_prolongado}"
+    literais:
+      - "order.exception"
+      - "excepcao"
+      - "correccao_proposta"
+      - "prazo_prolongado"
+    nomes:
+      - "order.exception"
+      - "excepcao"
+      - "correccao_proposta"
+      - "prazo_prolongado"
+    nomes_nota:
+      - "v5"
+      - "correccao_id"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Ver, libertar e prolongar reservas"
+    canonico: "/internal/active-reservations, /internal/release-reservation, /internal/extend-reservation"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "horas"
+      - "prazo"
+      - "mudou"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Corrigir"
+    canonico: "/internal/propose-correction, /internal/withdraw-correction, /internal/order-corrections, /internal/request-partial-refund"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "dono"
+      - "ops"
+      - "maximo_minor"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "O cliente responde"
+    canonico: "/internal/answer-correction"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "agente"
+      - "contact_id"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Vendas perdidas e ficha"
+    canonico: "/internal/lost-sales, /internal/customer-record"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "contact_id"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Páginas do painel"
+    canonico: "/painel/gestao, /painel/encomendas/:id/correccao, /painel/encomendas/:id/cliente"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "POST"
+      - "Idempotency"
+      - "Key"
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Resposta à mudança"
+    canonico: "corr:aceitar:{correccao_id}, corr:recusar:{correccao_id}"
+    literais:
+      - "corr:aceitar:{correccao_id}"
+      - "corr:recusar:{correccao_id}"
+    nomes:
+      - "corr"
+      - "aceitar"
+      - "correccao_id"
+      - "recusar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.150"
+    conceito: "Flag"
+    canonico: "COM_PAINEL_DE_GESTAO"
+    literais:
+      - "COM_PAINEL_DE_GESTAO"
+    nomes:
+      - "COM_PAINEL_DE_GESTAO"
+    nomes_nota:
+      - "com"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
   - seccao: "3.151"
     conceito: "Interruptor das sugestões"
     canonico: "KAMBA_SUGESTOES"
@@ -34311,6 +34534,29 @@ entradas:
       - "review_case.motivo_codigo"
     nomes_nota:
       - "investigar"
+    variantes_literais: []
+  - seccao: "3.153"
+    conceito: "Devolvido das encomendas pagas da janela"
+    canonico: "agg_tenant_dia.devolvido_minor"
+    literais:
+      - "agg_tenant_dia.devolvido_minor"
+    nomes:
+      - "agg_tenant_dia.devolvido_minor"
+    nomes_nota:
+      - "reembolsada"
+      - "devolvida_at"
+      - "reembolsado"
+      - "credito"
+    variantes_literais: []
+  - seccao: "3.153"
+    conceito: "Encomendas devolvidas por inteiro"
+    canonico: "agg_tenant_dia.pedidos_devolvidos"
+    literais:
+      - "agg_tenant_dia.pedidos_devolvidos"
+    nomes:
+      - "agg_tenant_dia.pedidos_devolvidos"
+    nomes_nota:
+      - "pedidos_pagos"
     variantes_literais: []
 
 tabelas:
@@ -35173,8 +35419,9 @@ tabelas:
       - "levantamento_ponto_nome"
       - "meio_pagamento"
       - "prazo_reserva_min"
+      - "prolongada_ate"
     aberta: false
-    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min)"
+    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate)"
     seccao: "3.43"
     conceito: "Espelho da encomenda"
   - nome: "order_intents"
@@ -36947,6 +37194,35 @@ tabelas:
     assinatura: "platform.variantes_definir(p_sku, p_eixos)"
     seccao: "3.148"
     conceito: "Passar a ter variantes, ou deixar de as ter"
+  - nome: "order_corrections"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "order_id"
+      - "tipo"
+      - "motivo"
+      - "estado"
+      - "linhas"
+      - "entrega_modo"
+      - "entrega_zona_id"
+      - "entrega_zona_nome"
+      - "entrega_minor"
+      - "levantamento_ponto_id"
+      - "levantamento_ponto_nome"
+      - "total_minor"
+      - "valor_minor"
+      - "currency"
+      - "pedido_evento_id"
+      - "nova_order_id"
+      - "actor_kind"
+      - "actor_id"
+      - "criado_at"
+      - "resolvida_at"
+    aberta: false
+    assinatura: "platform.order_corrections(id, tenant_id, order_id, tipo, motivo, estado, linhas, entrega_modo, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, total_minor, valor_minor, currency, pedido_evento_id, nova_order_id, actor_kind, actor_id, criado_at, resolvida_at)"
+    seccao: "3.150"
+    conceito: "O que a loja quer mudar"
   - nome: "ts_signal_confirmada"
     esquema: "platform"
     colunas: []
@@ -37046,6 +37322,10 @@ dominios:
       - "bank_entry.settle"
       - "order.contact_number_view"
       - "order.address_view"
+      - "reservation.release"
+      - "reservation.extend"
+      - "order.correct"
+      - "customer.record_view"
     seccao: "3.2"
     conceito: "Acções auditadas"
     so_no_registo: false
@@ -39453,6 +39733,39 @@ dominios:
       - "inexistente"
     seccao: "3.145"
     conceito: "O que se sabe dela"
+    so_no_registo: false
+  - coluna: "order_corrections.tipo"
+    valores:
+      - "versao_nova"
+      - "reembolso_parcial"
+    seccao: "3.150"
+    conceito: "Tipo de correcção"
+    so_no_registo: false
+  - coluna: "order_corrections.motivo"
+    valores:
+      - "pedido_do_cliente"
+      - "erro_no_pedido"
+      - "sem_stock"
+      - "outro"
+    seccao: "3.150"
+    conceito: "Motivo da correcção"
+    so_no_registo: false
+  - coluna: "order_corrections.estado"
+    valores:
+      - "proposta"
+      - "aceite"
+      - "recusada"
+      - "retirada"
+      - "pedida"
+    seccao: "3.150"
+    conceito: "Estado da correcção"
+    so_no_registo: false
+  - coluna: "excepcao"
+    valores:
+      - "correccao_proposta"
+      - "prazo_prolongado"
+    seccao: "3.150"
+    conceito: "Excepções da gestão"
     so_no_registo: false
 
 variantes:

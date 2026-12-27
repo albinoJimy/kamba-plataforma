@@ -84,8 +84,13 @@ groups:
       # deixava de receber, ficava dez minutos na janela sem subir, e isto dava um P1
       # com o novo a receber; e uma replica sem pedidos ao lado de outra com eles
       # tambem. A pergunta e «chegou alguma coisa?», e e uma so para todas.
+      #
+      # **E conta-se o que um Pod novo ja traz na primeira leitura** (KAM-518). O `increase`
+      # precisa de duas amostras: o que chegou entre o arranque e a primeira perdia-se, e a
+      # troca dava um P1 com mensagens a entrar. A parcela soma uma serie que nao existia ha
+      # 10 min. O `[1h]` e para um Prometheus que esteve parado nao tomar por nova uma antiga.
       - alert: ingress_parado
-        expr: '(sum(increase(gwy_requests_total[10m])) == 0 or absent(gwy_requests_total)) and on() ((hour() >= 6) and (hour() < 22))'
+        expr: '(sum(increase(gwy_requests_total[10m])) + (sum(gwy_requests_total unless last_over_time(gwy_requests_total[1h] offset 10m)) or vector(0)) == 0 or absent(gwy_requests_total)) and on() ((hour() >= 6) and (hour() < 22))'
         for: 0m
         labels:
           severity: P1

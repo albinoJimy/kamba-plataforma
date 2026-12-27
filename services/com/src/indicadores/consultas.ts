@@ -6,6 +6,7 @@
  * **A volta corre como `kamba_batch`, que passa por cima da RLS**: cada leitura de uma tabela leva o
  * `tenant_id = $1` dela. É o único papel que lê a `tool_audit`.
  */
+import { jaDevolvido } from "../orders/consultas.ts";
 
 /** As lojas de que se fazem contas: as que já abriram e não encerraram. */
 export const SQL_LOJAS = `
@@ -65,10 +66,16 @@ WITH janelas AS (
           UNION SELECT d::uuid FROM jsonb_array_elements_text($5::jsonb) d) x
     LEFT JOIN fundidos f ON f.de = x.contact_id
 ), pedidos AS MATERIALIZED (
-  SELECT coalesce(f.para, o.contact_id) AS contact_id, estado, total_minor, criado_at, paga_at
+  SELECT coalesce(f.para, o.contact_id) AS contact_id, estado, total_minor, criado_at, paga_at,
+         -- O que voltou para o cliente (KAM-520): tudo, ou as partes. O que a loja recebeu a mais e devolveu não é daqui.
+         CASE WHEN paga_at IS NULL THEN 0 WHEN estado = 'reembolsada' THEN total_minor
+              ELSE least(total_minor, ${jaDevolvido("o")}) END AS devolvido_minor
     FROM platform.orders_mirror o LEFT JOIN fundidos f ON f.de = o.contact_id
    WHERE tenant_id = $1 AND deleted_at IS NULL AND criado_at >= (SELECT de FROM inicio)
      AND coalesce(f.para, o.contact_id) NOT IN (SELECT contact_id FROM da_casa)
+     -- A que o cliente trocou por uma versão corrigida (KAM-411) continua noutra: é uma venda só.
+     AND NOT EXISTS (SELECT 1 FROM platform.order_corrections k
+                      WHERE k.tenant_id = o.tenant_id AND k.order_id = o.id AND k.estado = 'aceite')
 ), consultas AS MATERIALIZED (
   SELECT coalesce(f.para, a.contact_id) AS contact_id, ts
     FROM platform.tool_audit a LEFT JOIN fundidos f ON f.de = a.contact_id
@@ -105,7 +112,7 @@ INSERT INTO dat.agg_tenant_dia AS a (
   tenant_id, dia, dias, conversas, conversas_desde, consultas, clientes_consulta, consultas_desde,
   carrinhos, carrinhos_itens, carrinhos_encomendados, carrinhos_abandonados, clientes_carrinho, carrinhos_desde,
   pedidos_criados, clientes_pedido, pedidos_pagos, clientes_pago, pedidos_cancelados, pedidos_expirados,
-  gmv_pago_minor, pago_mediana_s)
+  gmv_pago_minor, pago_mediana_s, pedidos_devolvidos, devolvido_minor)
 SELECT $1::uuid, l.dia, l.dias,
        CASE WHEN d.conversas <= l.dia THEN v.n END, CASE WHEN d.conversas <= l.dia THEN d.conversas END,
        CASE WHEN d.consultas <= l.dia THEN q.n END, CASE WHEN d.consultas <= l.dia THEN q.pessoas END,
@@ -113,7 +120,7 @@ SELECT $1::uuid, l.dia, l.dias,
        CASE WHEN d.carrinhos <= l.dia THEN c.n END, CASE WHEN d.carrinhos <= l.dia THEN c.itens END,
        CASE WHEN d.carrinhos <= l.dia THEN c.encomendados END, CASE WHEN d.carrinhos <= l.dia THEN c.abandonados END,
        CASE WHEN d.carrinhos <= l.dia THEN c.pessoas END, CASE WHEN d.carrinhos <= l.dia THEN d.carrinhos END,
-       p.n, p.pessoas, p.pagos, p.pessoas_pagas, p.cancelados, p.expirados, p.pago_minor, p.mediana_s
+       p.n, p.pessoas, p.pagos, p.pessoas_pagas, p.cancelados, p.expirados, p.pago_minor, p.mediana_s, p.devolvidos, p.devolvido_minor
   FROM limites l CROSS JOIN desde d
  CROSS JOIN LATERAL (SELECT count(*)::int AS n FROM conversas x WHERE x.criado_at >= l.de AND x.criado_at < l.ate) v
  CROSS JOIN LATERAL (
@@ -132,7 +139,9 @@ SELECT $1::uuid, l.dia, l.dias,
           (count(*) FILTER (WHERE x.paga_at IS NULL AND x.estado = 'expirada'))::int AS expirados,
           coalesce(sum(x.total_minor) FILTER (WHERE x.paga_at IS NOT NULL), 0)::bigint AS pago_minor,
           percentile_disc(0.5) WITHIN GROUP (ORDER BY greatest(0, floor(extract(epoch FROM x.paga_at - x.criado_at)))::bigint)
-            FILTER (WHERE x.paga_at IS NOT NULL) AS mediana_s
+            FILTER (WHERE x.paga_at IS NOT NULL) AS mediana_s,
+          (count(*) FILTER (WHERE x.paga_at IS NOT NULL AND x.total_minor > 0 AND x.devolvido_minor = x.total_minor))::int AS devolvidos,
+          coalesce(sum(x.devolvido_minor), 0)::bigint AS devolvido_minor
      FROM pedidos x WHERE x.criado_at >= l.de AND x.criado_at < l.ate) p
 ON CONFLICT (tenant_id, dia, dias) DO UPDATE SET
   conversas = EXCLUDED.conversas, conversas_desde = EXCLUDED.conversas_desde,
@@ -143,7 +152,8 @@ ON CONFLICT (tenant_id, dia, dias) DO UPDATE SET
   pedidos_criados = EXCLUDED.pedidos_criados, clientes_pedido = EXCLUDED.clientes_pedido,
   pedidos_pagos = EXCLUDED.pedidos_pagos, clientes_pago = EXCLUDED.clientes_pago,
   pedidos_cancelados = EXCLUDED.pedidos_cancelados, pedidos_expirados = EXCLUDED.pedidos_expirados,
-  gmv_pago_minor = EXCLUDED.gmv_pago_minor, pago_mediana_s = EXCLUDED.pago_mediana_s, calculado_at = now()`;
+  gmv_pago_minor = EXCLUDED.gmv_pago_minor, pago_mediana_s = EXCLUDED.pago_mediana_s,
+  pedidos_devolvidos = EXCLUDED.pedidos_devolvidos, devolvido_minor = EXCLUDED.devolvido_minor, calculado_at = now()`;
 
 /** Os 36 meses do `docs/tecnica/06` §9.3 para o que é agregado. `$1` a loja, `$2` hoje. */
 export const SQL_LIMPAR = [
@@ -159,7 +169,8 @@ SELECT to_char(a.dia, 'YYYY-MM-DD') AS dia, a.dias, a.conversas, to_char(a.conve
        a.carrinhos, a.carrinhos_itens, a.carrinhos_encomendados, a.carrinhos_abandonados, a.clientes_carrinho,
        to_char(a.carrinhos_desde, 'YYYY-MM-DD') AS carrinhos_desde,
        a.pedidos_criados, a.clientes_pedido, a.pedidos_pagos, a.clientes_pago, a.pedidos_cancelados, a.pedidos_expirados,
-       a.gmv_pago_minor::text AS gmv_pago_minor, a.pago_mediana_s::text AS pago_mediana_s, a.calculado_at
+       a.gmv_pago_minor::text AS gmv_pago_minor, a.pago_mediana_s::text AS pago_mediana_s,
+       a.pedidos_devolvidos, a.devolvido_minor::text AS devolvido_minor, a.calculado_at
   FROM dat.agg_tenant_dia a JOIN ultima u ON a.dia BETWEEN u.dia - 29 AND u.dia
  WHERE a.tenant_id = $1 AND (a.dias = 1 OR (u.dia - a.dia) % 7 = 0) AND (a.dias < 30 OR a.dia = u.dia)
  ORDER BY a.dia DESC, a.dias`;

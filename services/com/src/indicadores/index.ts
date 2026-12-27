@@ -52,6 +52,9 @@ export interface Janela {
   readonly pedidosCancelados: number;
   readonly pedidosExpirados: number;
   readonly gmvPagoMinor: bigint;
+  /** O que a loja já devolveu das pagas, e quantas devolveu por inteiro (KAM-520). */
+  readonly devolvidoMinor: bigint;
+  readonly pedidosDevolvidos: number;
   /** Segundos entre a encomenda e o pagamento, a do meio. `null` sem nenhuma paga. */
   readonly pagoMedianaS: number | null;
 }
@@ -115,6 +118,8 @@ function comoJanela(l: Linha): Janela {
     pedidosCancelados: Number(l["pedidos_cancelados"]),
     pedidosExpirados: Number(l["pedidos_expirados"]),
     gmvPagoMinor: BigInt(String(l["gmv_pago_minor"])),
+    devolvidoMinor: BigInt(String(l["devolvido_minor"])),
+    pedidosDevolvidos: Number(l["pedidos_devolvidos"]),
     pagoMedianaS: numero(l["pago_mediana_s"]),
   };
 }

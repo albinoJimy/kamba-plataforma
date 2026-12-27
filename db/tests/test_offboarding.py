@@ -575,6 +575,12 @@ class TestExportacao(ComOffboarding):
                 (tenant, encomenda, f"falta-{sku}"))
             self.cur.execute(
                 "INSERT INTO platform.order_cancel_requests (tenant_id, order_id) VALUES (%s, %s)", (tenant, encomenda))
+            # KAM-411: uma correccao proposta ao cliente.
+            self.cur.execute(
+                "INSERT INTO platform.order_corrections (tenant_id, order_id, tipo, motivo, estado, linhas, entrega_modo, "
+                " entrega_minor, total_minor, currency, actor_kind, actor_id) VALUES (%s, %s, 'versao_nova', 'outro', "
+                " 'proposta', jsonb_build_array(jsonb_build_object('sku', %s::text)), 'levantamento', 0, 1, 'AOA', 'dono', 'ensaio')",
+                (tenant, encomenda, f"corrigida-{sku}"))
             # KAM-408: um passo da entrega.
             self.cur.execute(
                 "INSERT INTO platform.order_delivery_log (tenant_id, order_id, version, para, actor_kind, actor_id) "
@@ -587,7 +593,7 @@ class TestExportacao(ComOffboarding):
         self.pedido(a, pendentes="concluida")
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         conteudo = b"".join(self.ficheiros(r["ref"]).values())
-        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", "SKU-DE-A", "falta-sku-de-a", assinante_a):
+        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", "SKU-DE-A", "falta-sku-de-a", "corrigida-sku-de-a", assinante_a):
             self.assertIn(valor.encode(), conteudo)
         for valor in (b, sb["contacto"], sb["conversa"], sb["canal"], "sku-de-b", "SKU-DE-B", assinante_b):
             with self.subTest(valor=valor):
@@ -604,6 +610,7 @@ class TestExportacao(ComOffboarding):
         self.assertEqual(r["manifesto"]["coleccoes"]["preparacoes"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["artigos_em_falta"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["pedidos_de_cancelamento"], 1)
+        self.assertEqual(r["manifesto"]["coleccoes"]["correccoes"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["entregas"], 1)
         self.assertGreaterEqual(r["manifesto"]["coleccoes"]["aceites"], 1)
 
@@ -615,7 +622,7 @@ class TestExportacao(ComOffboarding):
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         ficheiros = self.ficheiros(r["ref"])
         manifesto = json.loads(ficheiros.pop("manifesto.json"))
-        self.assertEqual(manifesto["versao"], "1.15.0")
+        self.assertEqual(manifesto["versao"], "1.16.0")
         self.assertEqual(sorted(f["nome"] for f in manifesto["ficheiros"]), sorted(ficheiros))
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])

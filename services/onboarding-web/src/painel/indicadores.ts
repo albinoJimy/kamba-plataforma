@@ -37,6 +37,8 @@ export interface Janela {
   readonly pedidosCancelados: number;
   readonly pedidosExpirados: number;
   readonly gmvPagoMinor: bigint;
+  readonly devolvidoMinor: bigint;
+  readonly pedidosDevolvidos: number;
   readonly pagoMedianaS: number | null;
 }
 
@@ -105,11 +107,12 @@ function comDesde(valor: string, desde: string | null, j: Janela): string {
 
 const porPagar = (j: Janela): number => j.pedidosCriados - j.pedidosPagos - j.pedidosCancelados - j.pedidosExpirados;
 
+/** O que ficou na loja, a dividir pelas que não foram devolvidas por inteiro (KAM-520). */
 function valorMedio(j: Janela): string {
-  if (j.pedidosPagos === 0) return SEM_DADOS;
-  const n = BigInt(j.pedidosPagos);
+  const n = BigInt(j.pedidosPagos - j.pedidosDevolvidos);
+  if (n <= 0n) return SEM_DADOS;
   // Ao cêntimo mais próximo, em inteiros.
-  return escapar(kz((j.gmvPagoMinor * 2n + n) / (2n * n)));
+  return escapar(kz(((j.gmvPagoMinor - j.devolvidoMinor) * 2n + n) / (2n * n)));
 }
 
 function abandono(j: Janela): string {
@@ -134,6 +137,7 @@ const ENCOMENDAS: readonly LinhaDaTabela[] = [
   ["Canceladas", (j) => String(j.pedidosCancelados)],
   ["Expiradas sem pagamento", (j) => String(j.pedidosExpirados)],
   ["Valor médio das pagas", valorMedio],
+  ["Devolvido aos clientes", (j) => escapar(kz(j.devolvidoMinor))],
   ["Tempo até ao pagamento", (j) => (j.pagoMedianaS === null ? SEM_DADOS : duracao(j.pagoMedianaS))],
 ];
 
@@ -153,7 +157,8 @@ export const COMO_SE_CALCULA: readonly (readonly [string, string])[] = [
   ["Pesquisas", "Quantas vezes o Assistente procurou no catálogo a pedido de um cliente. Pedir para ver mais resultados conta outra vez."],
   ["Produtos encontrados", "Quantas vezes uma pesquisa encontrou o produto. O cliente nem sempre os vê todos: quando pede logo uma quantidade, só um vai para o carrinho."],
   ["Carrinhos", "Os que começaram nestes dias, com os artigos que tinham no fim. Um artigo tirado não conta. Abandonado é o que o cliente esvaziou ou deixou passar do prazo; os que ainda estão abertos e os trocados por outro não entram na percentagem."],
-  ["Valor médio", "Só das encomendas pagas, com a entrega incluída."],
+  ["Valor médio", "Só das encomendas pagas, com a entrega incluída e sem o que devolveu ou deixou em crédito. As devolvidas por inteiro não entram na conta."],
+  ["Devolvido aos clientes", "Das encomendas pagas destes dias, o que a loja já registou como devolvido ou deixado em crédito. O que ainda está por devolver não conta. O que recebeu a mais e devolveu também não, porque nunca fez parte do valor da encomenda."],
   ["Tempo até ao pagamento", "Metade das encomendas pagas levou menos do que isto, e a outra metade levou mais. Conta até a loja confirmar o dinheiro, e não até o cliente o enviar. No pagamento na entrega inclui o tempo da entrega."],
   ["Mais procurados", "Só palavras que estão no nome dos seus produtos, e só a partir de 3 vezes. O que os clientes procuram e a loja não tem não aparece aqui, porque era preciso mostrar-lhe o que eles escreveram."],
   ["Quem não conta", "As conversas e as encomendas do seu número, do que tinha antes se o trocou, e as do ensaio da loja."],

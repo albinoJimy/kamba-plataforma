@@ -46,7 +46,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 MODULO = RAIZ / "services" / "com" / "src" / "payments" / "reembolsos.ts"
 
 CONTRATO = (
-    RAIZ / "contratos" / "eventos" / "order.refund_requested" / "v1.schema.json"
+    RAIZ / "contratos" / "eventos" / "order.refund_requested" / "v3.schema.json"
 )
 
 #: A identidade do `db/ligacao.py` que corre o consumidor do PAY.

@@ -2006,6 +2006,8 @@ ESPERADO_POR_TABELA.update(
         for tabela in (
             "order_preparations", "order_preparation_log", "order_missing_items", "order_cancel_requests",
             "order_deliveries", "order_delivery_log",
+            # KAM-411: o que a loja quer mudar numa encomenda, pela mesma regra.
+            "order_corrections",
         )
     }
 )
@@ -3069,6 +3071,13 @@ COLUNAS_POR_PAPEL = {
         "tenant_id", "order_id", "decisao", "decidido_at", "decidido_por",
     },
     ("kamba_app", "order_cancel_requests", "UPDATE"): {"decisao", "decidido_at", "decidido_por"},
+    # KAM-411 (revisao do painel de gestao). O que se propos nao se muda: resolve-se.
+    ("kamba_app", "order_corrections", "INSERT"): {
+        "tenant_id", "order_id", "tipo", "motivo", "estado", "linhas", "entrega_modo", "entrega_zona_id",
+        "entrega_zona_nome", "entrega_minor", "levantamento_ponto_id", "levantamento_ponto_nome",
+        "total_minor", "valor_minor", "currency", "pedido_evento_id", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_corrections", "UPDATE"): {"estado", "resolvida_at", "nova_order_id"},
     # KAM-408 (revisao da saida e da entrega). As horas e a conta das falhas escreve-as o gatilho, e
     # do registo so se acrescenta.
     ("kamba_app", "order_deliveries", "INSERT"): {
@@ -3824,6 +3833,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "order_missing_items",
     # KAM-399: um `GRANT UPDATE (order_id)` a mais dava o pedido de uma encomenda a outra.
     "order_cancel_requests",
+    # KAM-411: um `GRANT UPDATE (total_minor)` a mais mudava o que o cliente ja leu.
+    "order_corrections",
     # KAM-408: um `GRANT UPDATE (falhas)` a mais apagava a segunda falha.
     "order_deliveries",
     "order_delivery_log",

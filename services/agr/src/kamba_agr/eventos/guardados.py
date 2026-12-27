@@ -39,6 +39,7 @@ from ..handoff.servico import TIMEOUT_DO_HND_S, Transporte, _transporte_httpx
 from ..pagamento_por_concluir import TEXTO_DE_QUEM_JA_PAGOU, PagamentoPorConcluir
 from ..saida import PREFIXO_DE_REFAZER, titulo_do_botao
 from ..tls.saida_da_encomenda import FALHADA, TEXTOS_DA_ENTREGA_FEITA, TIPO_DA_ENTREGA
+from ..tls.correccao import CORRECCAO_PROPOSTA, PRAZO_PROLONGADO
 from ..tls.preparacao import COLEGA, PRONTA, TEXTOS_DA_PREPARACAO, TIPO_DA_FALTA, TIPO_DA_PREPARACAO
 from . import handlers
 from .encomenda import LeituraDaEncomenda
@@ -451,7 +452,12 @@ def mensagem_por_responder(cursor: Any, *, tenant_id: str, conversation_id: str)
 
 def _e_do_cancelamento(aviso: Aviso) -> bool:
     """A resposta da loja a um cancelamento (KAM-399) viaja no mesmo tipo da falta."""
-    return aviso.envelope is not None and aviso.envelope.payload.get("excepcao") in handlers.TEXTOS_DA_DECISAO
+    return _excepcao(aviso) in handlers.TEXTOS_DA_DECISAO
+
+
+def _excepcao(aviso: Aviso) -> Any:
+    """A `excepcao` de um `order.exception`: a falta, a decisao, a mudanca e o prazo vem no mesmo tipo."""
+    return None if aviso.envelope is None else aviso.envelope.payload.get("excepcao")
 
 
 def _peso(aviso: Aviso) -> int:
@@ -459,7 +465,7 @@ def _peso(aviso: Aviso) -> int:
     if aviso.tipo == TIPO_DA_ENTREGA:
         return 2 if aviso.envelope is not None and aviso.envelope.payload.get("entrega") == FALHADA else 0
     if aviso.tipo == TIPO_DA_FALTA:
-        return 0 if _e_do_cancelamento(aviso) else 2
+        return 0 if _e_do_cancelamento(aviso) or _excepcao(aviso) == PRAZO_PROLONGADO else 2
     passo = None if aviso.envelope is None else aviso.envelope.payload.get("preparacao")
     return 1 if aviso.tipo == TIPO_DA_PREPARACAO and passo == PRONTA else 0
 
@@ -496,6 +502,8 @@ def _assunto(aviso: Aviso, encomenda: LeituraDaEncomenda | None = None) -> str:
     tipo = aviso.tipo
     if _e_do_cancelamento(aviso):
         return "cancelamento"  # nem cala o «pronto», nem se cala por ele
+    if _excepcao(aviso) in (CORRECCAO_PROPOSTA, PRAZO_PROLONGADO):
+        return str(_excepcao(aviso))  # KAM-411: cada um diz o que nenhum outro aviso diz
     if tipo == TIPO_DO_COMPROVATIVO and encomenda is not None and encomenda.comprovativo is not None:
         # KAM-407: um «pronto para levantar» diz que o pedido avancou, e nao o que se pagou.
         return ASSUNTO_DO_COMPROVATIVO

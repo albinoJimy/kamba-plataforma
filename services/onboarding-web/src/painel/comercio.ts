@@ -63,6 +63,18 @@ import type {
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
 import type { EncomendaDoDia, LeitorDoDia, PainelDoDia } from "./dia.ts";
+import type {
+  CorreccaoDaEncomenda,
+  CorreccoesDaEncomenda,
+  FeitoDaGestao,
+  PedidoDeDevolucao,
+  FichaDoCliente,
+  GestaoDoPainel,
+  Lista,
+  PedidoDeCorreccao,
+  ReservaActiva,
+  VendasPorFazer,
+} from "./gestao.ts";
 import type { Indicadores, LeitorDosIndicadores } from "./indicadores.ts";
 import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
 import type { CombinacaoDoPainel, DesfechoDasVariantes, GravacaoDasVariantes, LojaComVariantes, VariantesDoPainel } from "./variantes.ts";
@@ -190,6 +202,8 @@ export interface Oferta {
 
 /** Uma linha da encomenda, com o preço que o cliente aceitou. */
 export interface LinhaDaEncomenda {
+  /** Só a correcção a pede (KAM-411). */
+  readonly sku?: string;
   readonly nome: string;
   readonly qty: number;
   readonly precoMinor: bigint | null;
@@ -370,6 +384,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
 
 function linha(bruto: Record<string, unknown>): LinhaDaEncomenda {
   return {
+    ...(typeof bruto["sku"] === "string" ? { sku: bruto["sku"] } : {}),
     nome: String(bruto["nome"]),
     qty: Number(bruto["qty"]),
     precoMinor: minor(bruto["precoMinor"]),
@@ -470,7 +485,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * era dizer-lhe que acertou num identificador alheio.
  */
 export class ComercioPorHttp
-  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, StockPorPontoDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LojaComVariantes, LeitorDoDia, LeitorDosIndicadores
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, StockPorPontoDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LojaComVariantes, LeitorDoDia, LeitorDosIndicadores, GestaoDoPainel
 {
   readonly #base: string;
   readonly #credencial: string;
@@ -712,6 +727,62 @@ export class ComercioPorHttp
     return { tipo: "ok", valor: { ...v, fila } };
   }
 
+  /** A gestão das vendas (KAM-411). Ver o `./gestao.ts`. */
+  async reservasActivas(tenantId: string, a: Actor): Promise<Resposta<Lista<ReservaActiva>>> {
+    return (await this.#chamar("/internal/active-reservations", tenantId, a, {})) as Resposta<Lista<ReservaActiva>>;
+  }
+
+  async vendasPorFazer(tenantId: string, a: Actor): Promise<Resposta<VendasPorFazer>> {
+    return (await this.#chamar("/internal/lost-sales", tenantId, a, {})) as Resposta<VendasPorFazer>;
+  }
+
+  async libertarReserva(tenantId: string, a: Actor, orderId: string): Promise<Resposta<FeitoDaGestao>> {
+    return (await this.#chamar("/internal/release-reservation", tenantId, a, { order_id: orderId })) as Resposta<FeitoDaGestao>;
+  }
+
+  async prolongarReserva(tenantId: string, a: Actor, orderId: string, horas: number, prazoAt: string): Promise<Resposta<FeitoDaGestao>> {
+    return (await this.#chamar("/internal/extend-reservation", tenantId, a, { order_id: orderId, horas, prazo: prazoAt })) as Resposta<FeitoDaGestao>;
+  }
+
+  async proporCorreccao(tenantId: string, a: Actor, orderId: string, p: PedidoDeCorreccao): Promise<Resposta<FeitoDaGestao>> {
+    return (await this.#chamar("/internal/propose-correction", tenantId, a, { order_id: orderId, ...p })) as Resposta<FeitoDaGestao>;
+  }
+
+  async retirarCorreccao(tenantId: string, a: Actor, correccaoId: string): Promise<Resposta<FeitoDaGestao>> {
+    return (await this.#chamar("/internal/withdraw-correction", tenantId, a, { correccao_id: correccaoId })) as Resposta<FeitoDaGestao>;
+  }
+
+  async devolverParte(tenantId: string, a: Actor, orderId: string, p: PedidoDeDevolucao): Promise<Resposta<FeitoDaGestao>> {
+    const r = await this.#chamar("/internal/request-partial-refund", tenantId, a, {
+      order_id: orderId,
+      valor_minor: p.valorMinor.toString(),
+      motivo: p.motivo,
+      maximo_minor: p.maximoMinor.toString(),
+    });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Record<string, unknown>;
+    if (v["feito"] === true) return { tipo: "ok", valor: { feito: true } };
+    const maximoMinor = minor(v["maximoMinor"]);
+    return { tipo: "ok", valor: { feito: false, motivo: String(v["motivo"]), ...(maximoMinor === null ? {} : { maximoMinor }) } };
+  }
+
+  async correccoesDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<CorreccoesDaEncomenda>> {
+    const r = await this.#chamar("/internal/order-corrections", tenantId, a, { order_id: orderId });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Omit<CorreccoesDaEncomenda, "correccoes"> & { correccoes: Record<string, unknown>[] };
+    const correccoes = v.correccoes.map((c) => ({ ...c, valorMinor: minor(c["valorMinor"]) }) as unknown as CorreccaoDaEncomenda);
+    return { tipo: "ok", valor: { ...v, correccoes, maximoMinor: minor(v.maximoMinor) ?? 0n } };
+  }
+
+  async fichaDoCliente(tenantId: string, a: Actor, orderId: string): Promise<Resposta<FichaDoCliente>> {
+    const r = await this.#chamar("/internal/customer-record", tenantId, a, { order_id: orderId });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as FichaDoCliente;
+    const linhas = v.encomendas.linhas.map((e) => ({ ...e, totalMinor: minor(e.totalMinor) ?? 0n }));
+    const totais = { ...v.totais, pagoMinor: minor(v.totais.pagoMinor) ?? 0n };
+    return { tipo: "ok", valor: { ...v, encomendas: { ...v.encomendas, linhas }, totais } };
+  }
+
   /** Os indicadores de vendas (KAM-412). Ver o `./indicadores.ts`. */
   async lerIndicadores(tenantId: string, a: Actor): Promise<Resposta<Indicadores>> {
     const r = await this.#chamar("/internal/sales-indicators", tenantId, a, {});
@@ -719,10 +790,10 @@ export class ComercioPorHttp
     const v = r.valor as Omit<Indicadores, "janelas"> & { janelas: Record<string, unknown>[] };
     const janelas: Indicadores["janelas"][number][] = [];
     for (const j of v.janelas) {
-      const gmvPagoMinor = minor(j["gmvPagoMinor"]);
+      const [gmvPagoMinor, devolvidoMinor] = [minor(j["gmvPagoMinor"]), minor(j["devolvidoMinor"])];
       // Um valor que não se lê não passa a zero.
-      if (gmvPagoMinor === null || gmvPagoMinor === undefined) return { tipo: "erro", erro: "UPSTREAM_DOWN" };
-      janelas.push({ ...j, gmvPagoMinor } as unknown as Indicadores["janelas"][number]);
+      if (gmvPagoMinor == null || devolvidoMinor == null) return { tipo: "erro", erro: "UPSTREAM_DOWN" };
+      janelas.push({ ...j, gmvPagoMinor, devolvidoMinor } as unknown as Indicadores["janelas"][number]);
     }
     return { tipo: "ok", valor: { ...v, janelas } };
   }

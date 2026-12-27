@@ -2114,6 +2114,62 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DOS_DADOS_BANCARIOS"
 
+  # KAM-411: a mudança que a loja propõe, o prazo prolongado e a reserva libertada. ***Proposta* ao
+  # fundador**, por aprovar antes de ligar a `COM_PAINEL_DE_GESTAO` em producao.
+  - id: correccao_proposta
+    texto: "A loja propõe uma mudança no seu pedido. Ficaria assim:"
+    parte_de: correccao_pergunta
+    copias:
+      - "services/agr/src/kamba_agr/tls/correccao.py#TEXTOS_DA_CORRECCAO.proposta"
+
+  - id: correccao_pergunta
+    texto: "Se aceitar, o pedido passa a ter um número novo e envio-lhe como o pagar. Se não aceitar, fica como está. Se já pagou este pedido, não aceite, e escreva «já paguei». Aceita a mudança?"
+    accao_seguinte: "aceitar ou não a mudança"
+    copias:
+      - "services/agr/src/kamba_agr/tls/correccao.py#TEXTOS_DA_CORRECCAO.pergunta"
+
+  - id: correccao_aceite
+    texto: "Está feito. Este é o seu pedido novo, e envio-lhe noutra mensagem como o pagar. Não use os dados de pagamento do pedido anterior."
+    accao_seguinte: "pagar o pedido novo, com os dados que recebe a seguir"
+    copias:
+      - "services/agr/src/kamba_agr/tls/correccao.py#TEXTOS_DA_CORRECCAO.aceite"
+
+  - id: correccao_recusada
+    texto: "O seu pedido fica como estava. Pode também falar com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/correccao.py#TEXTOS_DA_CORRECCAO.recusada"
+
+  - id: correccao_sem_stock
+    texto: "Um dos artigos esgotou-se entretanto, e a mudança já não é possível. O seu pedido fica como estava. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/correccao.py#TEXTOS_DA_CORRECCAO.sem_stock"
+
+  - id: correccao_ja_nao_vale
+    texto: "Esta mudança já não está disponível. Pode perguntar pelo seu pedido aqui, ou falar com um colega da loja."
+    accao_seguinte: "perguntar pelo pedido, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/tls/correccao.py#TEXTOS_DA_CORRECCAO.ja_nao_vale"
+
+  - id: correccao_por_registar
+    texto: "Não consegui registar agora a sua resposta. Toque outra vez daqui a pouco. Pode também falar com um colega da loja."
+    accao_seguinte: "tocar outra vez, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/tls/correccao.py#TEXTOS_DA_CORRECCAO.por_registar"
+
+  - id: correccao_prazo
+    texto: "A loja deu-lhe mais tempo para pagar o seu pedido."
+    accao_seguinte: "pagar até ao prazo novo"
+    copias:
+      - "services/agr/src/kamba_agr/tls/correccao.py#TEXTOS_DA_CORRECCAO.prazo"
+
+  - id: evento_loja_cancelou
+    texto: "A loja cancelou o seu pedido, e os artigos deixaram de estar reservados. Se ainda quiser, podemos fazer outro. Se já o pagou, peça aqui para falar com um colega."
+    accao_seguinte: "pedir outra vez, ou falar com um colega se já pagou"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DA_LOJA_QUE_CANCELOU"
+
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:
   - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"

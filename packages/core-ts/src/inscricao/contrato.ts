@@ -351,6 +351,14 @@ export interface Contadores {
    * **obrigação do adaptador** e esta assinatura é onde ela fica escrita.
    */
   trocarUltimo(chave: string, em: Date): Promise<Date | null>;
+  /**
+   * Anota uma ocorrência **só se** a última foi há `intervaloMs` ou mais e se há
+   * menos de `maximo` na janela, e diz se anotou. A pergunta e a escrita são uma
+   * operação só: com `ultimo` e `contar` seguidos de `anotar`, cinco pedidos de
+   * código ao mesmo tempo mandavam cinco SMS (KAM-521). A atomicidade é obrigação
+   * do adaptador, como no `trocarUltimo`.
+   */
+  reservar(chave: string, em: Date, janelaMs: number, intervaloMs: number, maximo: number): Promise<boolean>;
 }
 
 /**

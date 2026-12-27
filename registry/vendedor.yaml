@@ -165,9 +165,10 @@ subscriptions:
       - cliente
   # KAM-406: o artigo em falta (`v3`) fala com o cliente, e pergunta-lhe o que prefere ou
   # passa a conversa a um colega. KAM-399 (`v4`): o pedido de cancelar uma encomenda paga vai ao
-  # dono, e a decisao dele ao cliente. As outras excepcoes calam-se.
+  # dono, e a decisao dele ao cliente. KAM-411 (`v5`): a mudanca que a loja propoe e o prazo que ela
+  # prolonga vao ao cliente. As outras excepcoes calam-se.
   - tipo: order.exception
-    versao: 4
+    versao: 5
     notifica:
       - cliente
       - dono

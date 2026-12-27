@@ -30,15 +30,17 @@ import gate_bd
 import k3s_staging  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
 from k3s_staging import jornada, limite, valores
 
-#: Pela ordem em que correm: o `levantamento` deixa o ponto de que as compras precisam.
+#: Pela ordem em que correm: o `levantamento` deixa o ponto de que as compras precisam, e a `segunda_pessoa` fica para
+#: o fim, porque levanta uma suspensao e durante 24 h nenhum pedido da loja expira (KAM-495): os que medem isso falhavam.
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
     "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos",
-    "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "segunda_pessoa", "revisao", "pontos_na_conversa", "ficha",
+    "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "revisao", "pontos_na_conversa", "ficha",
     "menu", "filtros", "ajuda_na_pesquisa",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
-    "variantes", "sugestoes",
+    "variantes", "sugestoes", "gestao",
+    "segunda_pessoa",
 )
 #: Os guioes que so `staging` responde, e porque.
 SO_EM_STAGING = {
@@ -138,6 +140,7 @@ class Medicoes(unittest.TestCase):
             self.assertEqual(len(em), len(PARTES) if guiao in EM_TODAS else 1, f"{guiao} corre nas partes {em}")
         self.assertEqual({*COM_AS_JORNADAS, *NA_TERCEIRA, *EM_TODAS} - set(GUIOES), set(), "um nome que ja nao existe")
         self.assertEqual({*COM_AS_JORNADAS} & {*NA_TERCEIRA}, set(), "um guiao em duas listas")
+        self.assertEqual(GUIOES[-1], "segunda_pessoa", "depois dela nenhum pedido da loja expira durante 24 h")
 
     def test_00_um_pedido_desconhecido_ao_kubectl_falha(self) -> None:
         feito = subprocess.run(

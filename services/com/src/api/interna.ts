@@ -87,6 +87,7 @@ import * as levantamento from "./levantamento.ts";
 import * as loja from "./loja.ts";
 import * as preparacao from "./preparacao.ts";
 import * as dia from "./dia.ts";
+import * as gestao from "./gestao.ts";
 import * as indicadores from "./indicadores.ts";
 import * as screening from "./screening.ts";
 import * as stock from "./stock.ts";
@@ -153,7 +154,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As cinquenta e três rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As sessenta e cinco rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -209,6 +210,9 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * respondem 501.
  * **E a da encomenda incerta** (KAM-440): o agente pergunta se existe a encomenda que pediu e ficou sem
  * resposta. Só lê (`../orders/situacao.ts`).
+ * **E as dez da gestão das vendas** (KAM-411): as reservas activas, com libertar e prolongar; a versão
+ * nova de uma encomenda por pagar, com a resposta do cliente; o reembolso de uma parte; as vendas
+ * perdidas; e a ficha de um cliente (`../gestao/index.ts`). Sem a `COM_PAINEL_DE_GESTAO` respondem 501.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -272,6 +276,16 @@ export const ROTAS = [
   "/internal/save-stock-point",
   "/internal/split-stock",
   "/internal/order-by-intent",
+  "/internal/active-reservations",
+  "/internal/release-reservation",
+  "/internal/extend-reservation",
+  "/internal/propose-correction",
+  "/internal/withdraw-correction",
+  "/internal/answer-correction",
+  "/internal/order-corrections",
+  "/internal/request-partial-refund",
+  "/internal/lost-sales",
+  "/internal/customer-record",
 ] as const;
 
 /**
@@ -537,6 +551,16 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/save-stock-point": stock.gravarPonto,
   "/internal/split-stock": stock.repartir,
   "/internal/order-by-intent": encomendas.situacaoDaIntencao,
+  "/internal/active-reservations": gestao.reservas,
+  "/internal/release-reservation": gestao.libertar,
+  "/internal/extend-reservation": gestao.prolongar,
+  "/internal/propose-correction": gestao.propor,
+  "/internal/withdraw-correction": gestao.retirar,
+  "/internal/answer-correction": gestao.responder,
+  "/internal/order-corrections": gestao.correccoes,
+  "/internal/request-partial-refund": gestao.reembolsar,
+  "/internal/lost-sales": gestao.vendas,
+  "/internal/customer-record": gestao.ficha,
 };
 
 /**

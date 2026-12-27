@@ -101,6 +101,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-513](tickets/KAM-513.md) | A activação de uma loja recebe a referência do mapa de tratamentos aprovado | feature | S | P1 | KAM-442, ext:KAM-105 |
 | [KAM-514](tickets/KAM-514.md) | As credenciais que ficam no cofre sem ninguém as apontar são encontradas e revogadas | feature | M | P2 | KAM-443 |
 | [KAM-517](tickets/KAM-517.md) | Uma volta do lote com duas falhas diz quais foram | fix | XS | P2 | — |
+| [KAM-520](tickets/KAM-520.md) | A página «Vendas» desconta o que a loja já devolveu aos clientes | fix | S | P2 | KAM-407, KAM-411, KAM-412 |
 
 ---
 
