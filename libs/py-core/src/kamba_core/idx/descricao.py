@@ -128,12 +128,26 @@ def _falta_o_qual(leitura: usos.Leitura, procura: Procura, nomes: Sequence[str])
     return not any(_sem_c(p) == qual for nome in ditos for p in passo_1(nome))
 
 
+def _com_cuidado(leitura: usos.Leitura, procura: Procura) -> Procura:
+    """A pesquisa pelas palavras de quem falou de uma alergia ou de um acidente: nada vai como certo, e o que ele nao pode sai."""
+    ficam = [i for i, (linha, _) in enumerate(procura.linhas) if usos.serve(leitura, linha["nome"])]
+    return replace(
+        procura,
+        linhas=tuple(procura.linhas[i] for i in ficam),
+        no_fim=tuple(procura.no_fim[i] for i in ficam) if procura.no_fim else (),
+        so_parecidos=bool(ficam),
+    )
+
+
 def sem_leitura(texto: str, procura: Procura) -> Procura:
     """A `procura` quando a leitura da base nao chegou a tempo: a trava nao precisa dela.
 
     «Para segurar as calças» continua a nao dar calças como certas.
     """
-    return replace(procura, so_parecidos=True) if procura.linhas and usos.ler(texto).descreve else procura
+    leitura = usos.ler(texto)
+    if leitura.cuidado:
+        return _com_cuidado(leitura, procura)
+    return replace(procura, so_parecidos=True) if procura.linhas and leitura.descreve else procura
 
 
 def _acrescentar(escolhidas: Sequence[Any], procura: Procura, tipos_achados: Sequence[set[str]], leitura: usos.Leitura) -> tuple:
@@ -163,12 +177,18 @@ def completar(
 ) -> Procura:
     """A `procura` do mesmo `texto`, com o que a descricao acha e sem o que ela desmente."""
     leitura = usos.ler(texto)
+    if leitura.cuidado:
+        return _com_cuidado(leitura, procura)
     if not leitura.tipos and not leitura.descreve:
         return procura
     tipos_achados = [set(usos.tipos_do_artigo(linha["nome"])) for linha, _ in procura.linhas]
     pedidos = set(leitura.tipos)
     certa = bool(procura.linhas) and not procura.so_parecidos
-    if certa and not leitura.descreve and (not tipos_achados[0] or tipos_achados[0] & pedidos):
+    # «Oleo de dendem»: um artigo que a lista nao conhece nao e o certo se a loja tiver um que ela conhece.
+    do_nome = not leitura.descreve and (
+        bool(tipos_achados and tipos_achados[0] & pedidos) or not any(t & pedidos for t in tipos_achados)
+    )
+    if certa and do_nome and (not tipos_achados[0] or tipos_achados[0] & pedidos):
         # O cliente disse o nome, e a loja chama-lhe o mesmo. Falta ver se e **aquele**: «feijao preto»
         # numa loja que so tem catarino mostra-se, e nao vai ao carrinho.
         do_tipo = [l["nome"] for (l, _), t in zip(procura.linhas, tipos_achados, strict=True) if t & pedidos]
@@ -185,7 +205,7 @@ def completar(
             largados = ("produto",)
         # shortcut: so uma pagina, sem «ver mais». Reve-se se as lojas tiverem muitos artigos do mesmo tipo.
         escolhidas = _um_de_cada(cumprem or lidas, leitura.tipos)
-        mostradas = _acrescentar(escolhidas, procura, tipos_achados, leitura)[:limite] if leitura.descreve else tuple(
+        mostradas = _acrescentar(escolhidas, procura, tipos_achados, leitura)[:limite] if leitura.descreve or len(pedidos) > 1 else tuple(
             map(_linha, escolhidas[:limite]))
         return replace(
             procura,

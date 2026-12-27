@@ -248,7 +248,7 @@ def ler() -> tuple[Descricao, ...]:
 
 
 def cegas(numero: int) -> tuple[dict[str, dict[str, str]], tuple[Descricao, ...]]:
-    """O conjunto cego 1 ou 2: `loja -> {ref: nome}`, e as perguntas."""
+    """O conjunto cego 1, 2 ou 3: `loja -> {ref: nome}`, e as perguntas."""
     lojas = json.loads((DADOS / "descricoes" / f"cegas-{numero}.json").read_text(encoding="utf-8"))["lojas"]
     catalogos = {l["loja"]: {p["ref"]: p["nome"] for p in l["produtos"]} for l in lojas}
     return catalogos, tuple(

@@ -80,7 +80,7 @@ def main() -> int:
         "proprias": (
             {c: {str(p["sku"]): str(p["nome"]) for p in dataset.ler_catalogo(c)} for c in {q.catalogo for q in minhas}}, minhas,
         ),
-        **{f"cegas-{n}": descricoes.cegas(n) for n in (1, 2)},
+        **{f"cegas-{n}": descricoes.cegas(n) for n in (1, 2, 3)},
     }
     for conjunto, (catalogos, perguntas) in conjuntos.items():
         app.autocommit = True
