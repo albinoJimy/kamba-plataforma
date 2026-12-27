@@ -29,7 +29,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0186"
-down_revision = "0177"
+down_revision = "0182"
 branch_labels = None
 depends_on = None
 # So alarga: a versao anterior nao le nem escreve as colunas, e a funcao e nova.
