@@ -349,16 +349,15 @@ export class Registo {
   /**
    * Manda um código ao telefone do registo deste NIF, para o dono lhe ver o estado dias depois (KAM-538).
    *
-   * **A resposta é a mesma quando o NIF não tem registo**: uma referência de um caso que não existe, da mesma
-   * forma. O envio corre depois de responder e o que ele deu não sai, porque o tempo de um SMS também o dizia.
+   * **O `onboardingId` não sai em claro**: quando o NIF não tem registo é um que não existe, novo em cada
+   * pedido, e dois pedidos bastavam para o distinguir. Quem chama cifra-o. O envio corre depois de responder e
+   * o que ele deu não sai, porque o tempo de um SMS também o dizia.
    * O `envio` é para quem chama o escrever no registo do processo.
    *
    * @throws {RegistoRecusado}
    */
-  async voltar(pedido: PedidoDeVolta): Promise<{ readonly referencia: string; readonly envio: Promise<void> }> {
+  async voltar(pedido: PedidoDeVolta): Promise<{ readonly onboardingId: string; readonly envio: Promise<void> }> {
     if (this.#ultimo === undefined) throw new RegistoRecusado("indisponivel", "sem_volta");
-    const chave = this.#anelDaSessao[0];
-    if (!(chave instanceof Uint8Array)) throw new RegistoRecusado("indisponivel", "sem_chave");
     let nif: Nif;
     try {
       nif = new Nif(pedido.nif, this.#anelDoPepper);
@@ -378,6 +377,8 @@ export class Registo {
       if (!(erro instanceof AbusoError)) throw erro;
       throw new RegistoRecusado(erro.recusa === "limite_de_rede" ? "limite" : "abuso", erro.recusa);
     }
+    // Global, e antes de se procurar o NIF: vale para todos, e por isso pode dizer-se.
+    if (await this.#otp.disjuntorAberto()) throw new RegistoRecusado("indisponivel", "orcamento");
     let id: string | null;
     try {
       id = await this.#ultimo(nif.hmacs);
@@ -385,9 +386,18 @@ export class Registo {
       throw new RegistoRecusado("indisponivel", "registo_por_ler");
     }
     return {
-      referencia: cunharReferencia("volta", id ?? randomUUID(), chave, this.#relogio),
+      onboardingId: id ?? randomUUID(),
       envio: id === null ? Promise.resolve() : this.#mandarCodigo(id),
     };
+  }
+
+  /**
+   * Quem vai conferir um código da volta ainda o pode fazer, desta rede? Sem isto, quem só sabe o NIF gastava
+   * as tentativas do código que o dono pediu, aqui ou no painel. **Encarece-o e não o fecha**: o código é um
+   * só por registo.
+   */
+  async podeConferirVolta(ip: unknown): Promise<boolean> {
+    return this.#antiabuso.contarConferencia(this.#redeHmac(ip));
   }
 
   async #mandarCodigo(id: string): Promise<void> {

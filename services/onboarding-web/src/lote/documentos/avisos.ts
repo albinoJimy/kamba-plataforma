@@ -33,7 +33,7 @@ export const SQL_ESCREVER_AVISO = `
 /**
  * As respostas que ninguém escreveu: a aprovação, a recusa sem pessoa (o terceiro ilegível, a categoria
  * proibida), os documentos certos à espera dos contratos, que é também onde fica quem uma pessoa aprovou, a
- * loja criada a que falta o número, e o registo cancelado (KAM-538). A criação e o cancelamento são da saga
+ * loja criada a que falta o número, e o registo cancelado ou abandonado (KAM-538). A criação e o cancelamento são da saga
  * (KAM-530), que só muda a fase: por isso o aviso não depende de ela o pedir.
  * Lê-se do estado, e por isso um processo que morra entre decidir e avisar não perde o aviso. **Só as de
  * sete dias, e só de quem já entregou aqui**: ligar a flag não avisa quem já lá estava.
@@ -51,9 +51,13 @@ export const SQL_ESCREVER_AVISOS_AUTOMATICOS = `
                                    WHEN c.fase IN ('kyc_pendente', 'em_revisao') THEN 'falta_aceitar'
                                    WHEN c.fase = 'aguarda_es' THEN 'ligar_numero'
                                    WHEN c.fase = 'cancelado' THEN 'cancelado'
+                                   WHEN c.fase = 'abandonado' THEN 'abandonado'
                                    ELSE 'aprovado' END AS aviso) x
-   WHERE c.fase IN ('kyc_pendente', 'em_revisao', 'rejeitado', 'aprovado', 'provisionando', 'aguarda_es', 'cancelado')
-     AND (x.aviso = 'falta_aceitar' OR c.fase_at > now() - interval '7 days')
+    -- Quem espera vez na fila da Meta so se avisa quando ela chega (KAM-095), e essa hora vale pela da fase.
+    LEFT JOIN platform.waitlist_entry w ON w.onboarding_id = c.id AND c.fase = 'aguarda_es'
+   WHERE c.fase IN ('kyc_pendente', 'em_revisao', 'rejeitado', 'aprovado', 'provisionando', 'aguarda_es', 'cancelado', 'abandonado')
+     AND (w.estado IS NULL OR w.estado <> 'aguardando')
+     AND (x.aviso = 'falta_aceitar' OR greatest(c.fase_at, w.convidado_em) > now() - interval '7 days')
      AND (EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id)
        OR (x.aviso = 'rejeitado' AND EXISTS (SELECT 1 FROM platform.screening_decision s
              WHERE s.onboarding_id = c.id AND s.sujeito_tipo = 'categoria' AND s.decisao = 'bloqueada')))
@@ -61,7 +65,8 @@ export const SQL_ESCREVER_AVISOS_AUTOMATICOS = `
      AND NOT EXISTS (SELECT 1 FROM platform.onboarding_aviso a
                       WHERE a.onboarding_id = c.id
                         AND (a.aviso = x.aviso OR (x.aviso = 'rejeitado' AND a.aviso = 'recurso_decidido'))
-                        AND (x.aviso <> 'rejeitado' OR a.criado_at >= c.fase_at))
+                        AND (x.aviso <> 'rejeitado' OR a.criado_at >= c.fase_at)
+                        AND a.criado_at >= coalesce(w.convidado_em, '-infinity'))
      AND (x.aviso <> 'falta_aceitar' OR (
            platform.aprovacao_em_falta(c.id) = ARRAY['aceite']
            AND NOT EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id AND ${SQL_CASO_QUE_BLOQUEIA})))
@@ -72,11 +77,24 @@ export const SQL_ESCREVER_AVISOS_AUTOMATICOS = `
 `;
 
 /**
- * Um aviso que falhou e que um mais novo do mesmo registo já desmente: sem isto, com o SMS em baixo, o «foi
- * aprovado» de ontem chegava depois do «foi cancelado» de hoje. O primeiro envio sai sempre, pela ordem.
+ * Um aviso que já não é verdade, e por isso não sai nem conta como por dar. São dois casos: falhou e há um mais
+ * novo do mesmo registo, ou o registo já não está onde o aviso diz. Sem isto, com o SMS em baixo, o «foi
+ * aprovado» de ontem chegava depois do «foi cancelado» de hoje, e o «falta ligar o número» a quem já o ligou.
  */
-export const SQL_AVISO_ULTRAPASSADO = `(a.tentativas > 0 AND EXISTS (
-  SELECT 1 FROM platform.onboarding_aviso n WHERE n.onboarding_id = a.onboarding_id AND n.criado_at > a.criado_at))`;
+export const SQL_AVISO_ULTRAPASSADO = `((a.tentativas > 0 AND EXISTS (
+  SELECT 1 FROM platform.onboarding_aviso n WHERE n.onboarding_id = a.onboarding_id AND n.criado_at > a.criado_at))
+  OR NOT EXISTS (SELECT 1 FROM platform.onboarding_case f WHERE f.id = a.onboarding_id AND CASE a.aviso
+       WHEN 'aprovado' THEN f.fase IN ('aprovado', 'provisionando')
+       WHEN 'falta_aceitar' THEN f.fase IN ('kyc_pendente', 'em_revisao')
+       WHEN 'ligar_numero' THEN f.fase = 'aguarda_es' AND NOT EXISTS (
+         SELECT 1 FROM platform.waitlist_entry w WHERE w.onboarding_id = f.id AND w.estado = 'aguardando')
+       WHEN 'rejeitado' THEN f.fase = 'rejeitado' AND NOT EXISTS (
+         SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = f.id AND r.estado = 'recurso_aberto')
+       WHEN 'pedir_info' THEN f.fase = 'kyc_pendente' AND NOT EXISTS (
+         SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = f.id AND k.criado_at > a.criado_at AND k.resultado <> 'ilegivel')
+       WHEN 'cancelado' THEN f.fase = 'cancelado'
+       WHEN 'abandonado' THEN f.fase = 'abandonado'
+       ELSE true END))`;
 
 /** Os que faltam mandar, com espera a dobrar entre tentativas, até uma hora. */
 export const SQL_AVISOS_POR_DAR = `

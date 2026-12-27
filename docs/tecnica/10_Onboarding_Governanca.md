@@ -517,6 +517,7 @@ documentos na página do registo, por fotografia ou PDF até 8 MiB e 3 páginas 
 
 Uma recusa dada por uma pessoa trava a aprovação automática até ser revertida em recurso. Um PDF que já traz texto só conta como repetido se for o mesmo
 ficheiro (decisão do fundador de 2026-12-27): dois extractos do mesmo banco são iguais à vista. As fotografias continuam a comparar-se pela imagem.
+Um registo cancelado ou abandonado do mesmo dono, com o NIF e o telefone iguais, não conta como repetição (decisão do fundador de 2026-12-27).
 
 Aprovado o K1 e a categoria, falta o aceite dos contratos (KAM-444); só depois sai o `tenant.approved`, e a loja nasce no §5. **Por calibrar:** com
 documentos desenhados por nós, o `tesseract` dá aos números uma confiança à volta dos 0,90 que a regra exige, e por isso conta-se com muitos casos a ir a

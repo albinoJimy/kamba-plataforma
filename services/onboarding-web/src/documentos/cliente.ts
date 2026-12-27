@@ -47,7 +47,7 @@ function estadoDe(v: unknown): EstadoDoRegisto {
   const bom =
     typeof e === "object" && e !== null && ETAPAS_DO_REGISTO.includes(e.etapa) && typeof e.podeRecorrer === "boolean" &&
     (e.motivo === null || MOTIVOS_PUBLICOS.includes(e.motivo)) &&
-    (e.recurso === null || e.recurso === "aceite" || e.recurso === "mantido") &&
+    ((e.recurso ?? null) === null || e.recurso === "aceite" || e.recurso === "mantido") &&
     TIPOS_DE_DOCUMENTO.every((t) => ESTADOS.includes(e.documentos?.[t]));
   if (!bom) throw new DocumentosIndisponiveisError("estado fora do contrato");
   return {
@@ -55,7 +55,7 @@ function estadoDe(v: unknown): EstadoDoRegisto {
     documentos: Object.fromEntries(TIPOS_DE_DOCUMENTO.map((t) => [t, e.documentos[t]])) as EstadoDoRegisto["documentos"],
     motivo: e.motivo,
     podeRecorrer: e.podeRecorrer,
-    recurso: e.recurso,
+    recurso: e.recurso ?? null,
   };
 }
 

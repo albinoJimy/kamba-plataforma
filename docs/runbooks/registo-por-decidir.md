@@ -50,7 +50,7 @@ O que olhar em cada razão:
 |---|---|
 | `nif_divergente` | o NIF do documento e o que o dono escreveu no registo |
 | `alvara_expirado` | a data de validade |
-| `imagem_reutilizada` | a mesma fotografia apareceu noutro registo. Dois BI parecidos também a dão |
+| `imagem_reutilizada` | a mesma fotografia apareceu noutro registo, que não é um cancelado ou abandonado do mesmo dono. Dois BI parecidos também a dão |
 | `software_de_edicao` | o ficheiro passou por um editor de imagens |
 | `iban_invalido`, `nome_titular_divergente` | a conta e o titular |
 | `actividade_incoerente` | a actividade do alvará e a categoria da loja |

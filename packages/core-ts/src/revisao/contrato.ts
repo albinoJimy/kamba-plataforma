@@ -466,8 +466,8 @@ export type ViaDoAviso = (typeof VIAS_DO_AVISO)[number];
 
 export const AVISOS = [
   "aprovado", "rejeitado", "pedir_info", "recurso_decidido", "falta_aceitar",
-  // KAM-538: a loja está criada e falta o dono ligar o número; o registo acabou sem loja.
-  "ligar_numero", "cancelado",
+  // KAM-538: a loja está criada e falta o dono ligar o número; o registo acabou sem loja, ou parou por falta de resposta dele.
+  "ligar_numero", "cancelado", "abandonado",
 ] as const;
 export type Aviso = (typeof AVISOS)[number];
 

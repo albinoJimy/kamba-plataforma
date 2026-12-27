@@ -102,13 +102,13 @@ export const SQL_RECUSADO_COM_O_NIF = `
 `;
 
 /**
- * O registo que o dono deste NIF quer ver (KAM-538): o vivo, ou o último que acabou. Um que nunca confirmou o
- * telefone e se abandonou não conta: quem o abriu pode ter posto o NIF de outro.
+ * O registo que o dono deste NIF quer ver (KAM-538): o vivo, ou o último que acabou. Um que não confirmou o
+ * telefone não conta, vivo ou abandonado: quem o abriu pode ter posto o NIF de outro, e escondia o do dono.
  */
 export const SQL_ULTIMO_COM_O_NIF = `
   SELECT c.id::text AS id FROM platform.onboarding_case c
    WHERE c.nif_hmac = ANY($1::bytea[])
-     AND (c.fase <> 'abandonado' OR EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id))
+     AND c.fase NOT IN ('registo', 'otp_pendente') AND (c.fase <> 'abandonado' OR EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id))
    ORDER BY (c.fase IN ('rejeitado', 'cancelado', 'abandonado')), c.fase_at DESC LIMIT 1
 `;
 

@@ -6423,6 +6423,10 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
     const estadoDe = (id: string): unknown => (chamadas.push(id), { etapa: "documentos", motivo: id === registoB ? canario : null });
     const assinatura = Buffer.alloc(32, OCTETO_DE_ASSINATURA);
     const cunhar = insc["cunharReferencia"] as (fim: string, id: string, chave: Uint8Array) => string;
+    const doPainel = await importarDoRepo("services/onboarding-web/src/painel/sessao.ts");
+    const daVolta = (id: string, chave: Uint8Array): string =>
+      (doPainel["cunharBilhete"] as (id: string, chave: Uint8Array, agora: Date, dominio: string) => string)(
+        id, chave, new Date(), doPainel["DOMINIO_DO_BILHETE_DA_VOLTA"] as string);
     const Recusado = insc["RegistoRecusado"] as new (codigo: string, detalhe: string) => Error;
     const app = (rotas["rotasDosDocumentosDoDono"] as (o: unknown, x: unknown) => AppHono)({
       cliente: {
@@ -6450,8 +6454,9 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
         voltar: async (p: { nif: string; solucao: unknown }) => {
           if (p.solucao !== "certa") throw new Recusado("abuso", "prova_invalida");
           chamadas.push(p.nif);
-          return { referencia: cunhar("volta", registoA, assinatura), envio: Promise.resolve() };
+          return { onboardingId: registoA, envio: Promise.resolve() };
         },
+        podeConferirVolta: async () => true,
         concluirOtp: async (id: string) => (chamadas.push(id), true),
       },
       otp: { verificar: async (id: string, codigo: unknown) => (chamadas.push(id), codigo === "123456" ? "acertou" : "errou") },
@@ -6527,9 +6532,9 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
       ],
       [[undefined, "", "errada", 7].map((solucao) => volta({ ...doB, nif: registoB, solucao })), volta({ nif: "de-a", solucao: "certa" }), ["de-a"]],
       [
-        [undefined, deB, cunhar("volta", registoB, Buffer.alloc(32, 0x11)), cunhar("volta", registoB, assinatura).slice(0, -4)].map((referencia) =>
+        [undefined, deB, daVolta(registoB, Buffer.alloc(32, 0x11)), daVolta(registoB, assinatura).slice(0, -4)].map((referencia) =>
           volta({ ...doB, referencia, codigo: "123456" }, "/codigo")),
-        volta({ ...doB, referencia: cunhar("volta", registoA, assinatura), codigo: "123456" }, "/codigo"),
+        volta({ ...doB, referencia: daVolta(registoA, assinatura), codigo: "123456" }, "/codigo"),
         [registoA, registoA],
       ],
     ];

@@ -103,6 +103,7 @@ export const CHAVES = {
   rede: (redeHmac: string): string => `abuso:rede:${redeHmac}`,
   dispositivo: (dispositivoHmac: string): string => `abuso:dispositivo:${dispositivoHmac}`,
   volta: (redeHmac: string): string => `abuso:volta:${redeHmac}`,
+  conferencia: (redeHmac: string): string => `abuso:volta-codigo:${redeHmac}`,
 } as const;
 
 /** Porque é que uma submissão foi recusada. Lista fechada; nenhum valor é um dado. */
@@ -397,6 +398,12 @@ export class AntiAbuso {
     if (submissao.redeHmac === null) return;
     const vezes = await this.#contadores.anotar(CHAVES.volta(submissao.redeHmac), this.#relogio(), JANELA_DA_REDE_MS);
     if (vezes > VOLTAS_POR_REDE) throw new AbusoError("limite_de_rede");
+  }
+
+  /** Conta uma conferência de código da volta. O mesmo tecto dos pedidos, noutra chave. */
+  async contarConferencia(redeHmac: string | null): Promise<boolean> {
+    if (redeHmac === null) return true;
+    return (await this.#contadores.anotar(CHAVES.conferencia(redeHmac), this.#relogio(), JANELA_DA_REDE_MS)) <= VOLTAS_POR_REDE;
   }
 
   /**

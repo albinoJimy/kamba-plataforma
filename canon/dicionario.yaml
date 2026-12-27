@@ -35575,7 +35575,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
-    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar}"
+    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar, ligar_numero, cancelado, abandonado}"
     literais:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -35584,6 +35584,9 @@ entradas:
       - "pedir_info"
       - "recurso_decidido"
       - "falta_aceitar"
+      - "ligar_numero"
+      - "cancelado"
+      - "abandonado"
     nomes:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -35592,6 +35595,9 @@ entradas:
       - "pedir_info"
       - "recurso_decidido"
       - "falta_aceitar"
+      - "ligar_numero"
+      - "cancelado"
+      - "abandonado"
     nomes_nota:
       - "enviado_at"
       - "falta_aceitar"
@@ -35609,6 +35615,21 @@ entradas:
     nomes_nota:
       - "sha256"
       - "phash"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Quando um documento repetido não levanta suspeita"
+    canonico: "registo anterior cancelado ou abandonado, com o mesmo nif_hmac e o mesmo phone_hmac"
+    literais:
+      - "cancelado"
+      - "abandonado"
+      - "nif_hmac"
+      - "phone_hmac"
+    nomes:
+      - "cancelado"
+      - "abandonado"
+      - "nif_hmac"
+      - "phone_hmac"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.169"
     conceito: "Quando se desiste de um registo parado"
@@ -35965,20 +35986,22 @@ entradas:
     variantes_literais: []
   - seccao: "3.174"
     conceito: "O que há a dizer depois da aprovação"
-    canonico: "onboarding_aviso.aviso ∈ {ligar_numero, cancelado}"
+    canonico: "ligar_numero, cancelado e abandonado, no onboarding_aviso.aviso do §3.169"
     literais:
-      - "onboarding_aviso.aviso"
       - "ligar_numero"
       - "cancelado"
+      - "abandonado"
+      - "onboarding_aviso.aviso"
     nomes:
-      - "onboarding_aviso.aviso"
       - "ligar_numero"
       - "cancelado"
+      - "abandonado"
+      - "onboarding_aviso.aviso"
     nomes_nota:
-      - "aguarda_es"
-      - "cancelado"
+      - "ligar_numero"
       - "revisao_ligar_numero"
       - "revisao_cancelado"
+      - "revisao_abandonado"
     variantes_literais: []
   - seccao: "3.174"
     conceito: "Quem escreve que o aviso saiu"
@@ -35996,13 +36019,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.174"
     conceito: "As etapas que faltavam"
-    canonico: "etapa ∈ {ligar, vaga, preparar, aberta, cancelado, parado}"
+    canonico: "etapa ∈ {ligar, vaga, preparar, aberta, suspensa, cancelado, parado}"
     literais:
       - "etapa"
       - "ligar"
       - "vaga"
       - "preparar"
       - "aberta"
+      - "suspensa"
       - "cancelado"
       - "parado"
     nomes:
@@ -36011,15 +36035,14 @@ entradas:
       - "vaga"
       - "preparar"
       - "aberta"
+      - "suspensa"
       - "cancelado"
       - "parado"
     nomes_nota:
-      - "aguarda_es"
-      - "waitlist_quota"
-      - "config_pendente"
-      - "activo"
-      - "cancelado"
-      - "abandonado"
+      - "vaga"
+      - "waitlist_entry.estado"
+      - "suspensa"
+      - "tenants.estado"
     variantes_literais: []
   - seccao: "3.174"
     conceito: "O que deu o recurso"
@@ -36032,22 +36055,14 @@ entradas:
       - "recurso"
       - "aceite"
       - "mantido"
-    nomes_nota: []
+    nomes_nota:
+      - "aceite"
     variantes_literais: []
   - seccao: "3.174"
     conceito: "Voltar dias depois"
     canonico: "GET /entrar/voltar, POST /api/voltar, POST /api/voltar/codigo"
     literais: []
     nomes: []
-    nomes_nota: []
-    variantes_literais: []
-  - seccao: "3.174"
-    conceito: "Para que serve a referência de quem volta"
-    canonico: "volta, o quarto fim da referência assinada da inscrição"
-    literais:
-      - "volta"
-    nomes:
-      - "volta"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.174"
@@ -41378,6 +41393,9 @@ dominios:
       - "pedir_info"
       - "recurso_decidido"
       - "falta_aceitar"
+      - "ligar_numero"
+      - "cancelado"
+      - "abandonado"
     seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
     so_no_registo: false
@@ -41402,19 +41420,13 @@ dominios:
     seccao: "3.169"
     conceito: "A etapa do dono"
     so_no_registo: false
-  - coluna: "onboarding_aviso.aviso"
-    valores:
-      - "ligar_numero"
-      - "cancelado"
-    seccao: "3.174"
-    conceito: "O que há a dizer depois da aprovação"
-    so_no_registo: false
   - coluna: "etapa"
     valores:
       - "ligar"
       - "vaga"
       - "preparar"
       - "aberta"
+      - "suspensa"
       - "cancelado"
       - "parado"
     seccao: "3.174"

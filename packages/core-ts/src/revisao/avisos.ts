@@ -121,6 +121,17 @@ export function mensagemDoAviso(aviso: Aviso, motivo: MotivoPublico | null): Men
             ASSINATURA,
         },
       };
+    case "abandonado":
+      return {
+        sms: { modelo: "revisao_abandonado", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: o seu pedido de adesão parou",
+          corpo:
+            "O seu pedido de adesão à KAMBÁ esteve parado demasiado tempo e já não segue.\n\n" +
+            "Para recomeçar, fale com o seu contacto da KAMBÁ." +
+            ASSINATURA,
+        },
+      };
     case "rejeitado": {
       const m = exigirMotivo(aviso, motivo);
       return {

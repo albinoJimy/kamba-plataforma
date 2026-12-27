@@ -17,11 +17,11 @@ export type EstadoDoDocumento = "em_falta" | "repetir" | "pedido" | "recebido";
  *
  * Depois da aprovação (KAM-538): `aprovado` a loja está a ser criada; `ligar` falta o dono ligar o número;
  * `vaga` a Meta só deixa ligar um certo número por semana, e a loja espera; `preparar` falta o catálogo ou o
- * teste; `aberta` já vende. `cancelado` acabou sem loja, e `parado` ninguém mandou nada durante o prazo.
+ * teste; `aberta` já vende; `suspensa` está parada ou encerrada. `cancelado` acabou sem loja, e `parado` ninguém mandou nada durante o prazo.
  */
 export const ETAPAS_DO_REGISTO = [
   "documentos", "avaliacao", "pessoa", "contratos", "recusado", "recurso",
-  "aprovado", "ligar", "vaga", "preparar", "aberta", "cancelado", "parado",
+  "aprovado", "ligar", "vaga", "preparar", "aberta", "suspensa", "cancelado", "parado",
 ] as const;
 export type EtapaDoRegisto = (typeof ETAPAS_DO_REGISTO)[number];
 
@@ -31,7 +31,10 @@ export interface EstadoDoRegisto {
   /** Só em `recusado`. */
   readonly motivo: MotivoPublico | null;
   readonly podeRecorrer: boolean;
-  /** O que deu o recurso, enquanto ainda explica a etapa: `aceite` até a loja estar criada, `mantido` só numa recusa. */
+  /**
+   * O que deu o recurso, enquanto ainda explica a etapa: `aceite` até a loja estar criada, `mantido` só numa
+   * recusa de que já não se pode recorrer. `aceite` numa recusa diz que a razão dela é outra.
+   */
   readonly recurso: "aceite" | "mantido" | null;
 }
 
@@ -59,7 +62,10 @@ export interface LeituraDoRegisto {
   readonly motivo: MotivoPublico | null;
 }
 
-/** O que se diz em cada fase depois da decisão. As de antes dependem do que falta, e vêem-se abaixo. */
+/**
+ * O que se diz em cada fase depois da decisão. As de antes dependem do que falta, e vêem-se abaixo. Duas não
+ * são fases do registo: a `lista_espera` lê-se da fila, porque nada põe lá o registo, e o `suspenso` da loja.
+ */
 const ETAPA_DA_FASE: Readonly<Record<string, EtapaDoRegisto>> = {
   rejeitado: "recusado",
   aprovado: "aprovado",
@@ -69,6 +75,7 @@ const ETAPA_DA_FASE: Readonly<Record<string, EtapaDoRegisto>> = {
   aguarda_catalogo: "preparar",
   aguarda_teste: "preparar",
   activo: "aberta",
+  suspenso: "suspensa",
   cancelado: "cancelado",
   abandonado: "parado",
 };
@@ -81,7 +88,13 @@ export const SQL_RECUSA_AUTOMATICA = `NOT EXISTS (SELECT 1 FROM platform.review_
              ORDER BY l.em DESC, l.id DESC LIMIT 1) = 'rejeitar'))`;
 
 export const SQL_ESTADO_DO_REGISTO = `
-  SELECT c.tenant_id::text AS tenant_id, c.fase,
+  SELECT c.tenant_id::text AS tenant_id,
+         CASE WHEN c.fase IN ('aguarda_es', 'aguarda_catalogo', 'aguarda_teste', 'activo')
+                   AND EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = c.tenant_id AND t.estado IN ('suspenso', 'encerrado'))
+              THEN 'suspenso'
+              WHEN c.fase = 'aguarda_es' AND EXISTS (SELECT 1 FROM platform.waitlist_entry w
+                                                      WHERE w.onboarding_id = c.id AND w.estado = 'aguardando')
+              THEN 'lista_espera' ELSE c.fase END AS fase,
          coalesce((SELECT jsonb_object_agg(u.doc_tipo, u.estado) FROM (
             SELECT DISTINCT ON (k.doc_tipo) k.doc_tipo,
                    CASE k.resultado WHEN 'ilegivel' THEN 'ilegivel' ELSE 'lido' END AS estado
@@ -175,17 +188,19 @@ export function estadoDoRegisto(r: LeituraDoRegisto): EstadoDoRegisto {
             : r.emFalta.length > 0 && r.emFalta.every((f) => f === "aceite")
               ? "contratos"
               : "avaliacao";
+  const podeRecorrer = etapa === "recusado" && !r.apagado && (r.recorrivel !== null || r.recusaAutomatica);
   const recurso =
     r.recursoDecidido === "mantido"
-      ? (etapa === "recusado" ? "mantido" : null)
-      : r.recursoDecidido === "aceite" && ["documentos", "avaliacao", "pessoa", "contratos", "aprovado"].includes(etapa)
+      // Com outra recusa de que ainda se recorre, «é final» era mentira.
+      ? (etapa === "recusado" && !podeRecorrer ? "mantido" : null)
+      : r.recursoDecidido === "aceite" && ["documentos", "avaliacao", "pessoa", "contratos", "aprovado", "recusado"].includes(etapa)
         ? "aceite"
         : null;
   return {
     etapa,
     documentos,
     motivo: etapa === "recusado" ? (r.motivo ?? "nao_foi_possivel_validar") : null,
-    podeRecorrer: etapa === "recusado" && !r.apagado && (r.recorrivel !== null || r.recusaAutomatica),
+    podeRecorrer,
     recurso,
   };
 }

@@ -5,7 +5,7 @@
  * GET  /entrar/documentos            a página do dono: o que falta, o que entrou, a resposta
  * GET  /api/documentos               o estado, em códigos
  * POST /api/documentos/:tipo         um ficheiro, no corpo
- * POST /api/recurso-do-registo /entrar/voltar /api/voltar /api/voltar/codigo       o recurso, uma vez
+ * POST /api/recurso-do-registo       o recurso, uma vez
  * GET  /entrar/voltar                quem já se registou pede para ver o estado (KAM-538)
  * POST /api/voltar                   manda um código ao telefone do registo desse NIF, se houver
  * POST /api/voltar/codigo            confere-o, e só então dá a sessão
@@ -43,6 +43,7 @@ import { CHAVE_DO_DOCUMENTO, OCTETOS_DO_FICHEIRO } from "../lote/documentos/rota
 import { eTipoDeDocumento } from "../lote/documentos/servico.ts";
 import { CABECALHO_DO_LOTE } from "../lote/interno.ts";
 import { cabecalhos } from "../pagina.ts";
+import { DOMINIO_DO_BILHETE_DA_VOLTA, cunharBilhete, lerBilhete } from "../painel/sessao.ts";
 import { enderecoDaLigacao } from "../rotas.ts";
 import { DocumentosIndisponiveisError, type ClienteDosDocumentos } from "./cliente.ts";
 import { paginaDeVolta, paginaDoDocumento, paginaDosDocumentos, paginaSemSessao } from "./pagina.ts";
@@ -79,7 +80,7 @@ export interface OpcoesDosDocumentosDoDono {
 
 /** O que a app acrescenta: por onde o dono volta, e se há para onde o mandar a seguir. */
 export interface ContextoDosDocumentos {
-  readonly registo: Pick<Registo, "voltar" | "concluirOtp" | "desafioPara">;
+  readonly registo: Pick<Registo, "voltar" | "podeConferirVolta" | "concluirOtp" | "desafioPara">;
   readonly otp: Pick<Otp, "verificar">;
   readonly proxiesDeConfianca?: number | undefined;
   /** O passo guiado do número está montado (KAM-093). */
@@ -188,8 +189,10 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
   app.post("/api/voltar", bodyLimit({ maxSize: 2_048 }), async (c) => {
     if (c.req.header("content-type") !== "application/json") return c.json({ erro: "pedido" }, 415);
     const corpo = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    const chave = o.anelDaAssinatura[0];
+    if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);
     try {
-      const { referencia, envio } = await x.registo.voltar({
+      const { onboardingId, envio } = await x.registo.voltar({
         nif: corpo["nif"],
         desafio: corpo["desafio"],
         solucao: corpo["solucao"],
@@ -199,7 +202,7 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
       // Só para o registo do processo: ao dono não se diz, porque diria se o NIF tem registo.
       envio.catch((erro: unknown) =>
         o.log?.warn({ outcome: "volta_sem_codigo", error_code: erro instanceof RegistoRecusado ? erro.codigo : erro instanceof Error ? erro.name : "desconhecido" }));
-      return c.json({ referencia }, 200);
+      return c.json({ referencia: cunharBilhete(onboardingId, chave, relogio(), DOMINIO_DO_BILHETE_DA_VOLTA) }, 200);
     } catch (erro) {
       if (!(erro instanceof RegistoRecusado)) throw erro;
       o.log?.info({ outcome: "volta_recusada", error_code: erro.codigo });
@@ -210,13 +213,9 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
   app.post("/api/voltar/codigo", bodyLimit({ maxSize: 1_024 }), async (c) => {
     if (c.req.header("content-type") !== "application/json") return c.json({ erro: "pedido" }, 415);
     const corpo = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
-    let id: string;
-    try {
-      id = lerReferencia("volta", corpo["referencia"], o.anelDaAssinatura, relogio);
-    } catch (erro) {
-      if (erro instanceof ReferenciaInvalidaError) return c.json({ erro: "token" }, 403);
-      throw erro;
-    }
+    if (!(await x.registo.podeConferirVolta(enderecoDaLigacao(c, x.proxiesDeConfianca)))) return c.json({ erro: "limite" }, 429);
+    const id = lerBilhete(corpo["referencia"], o.anelDaAssinatura, relogio(), DOMINIO_DO_BILHETE_DA_VOLTA);
+    if (id === null) return c.json({ erro: "token" }, 403);
     // **Uma só resposta para tudo o que não acerta**: «sem desafio» dizia que o NIF não tem registo.
     if ((await x.otp.verificar(id, corpo["codigo"])) !== "acertou") return c.json({ certo: false }, 200);
     await x.registo.concluirOtp(id);

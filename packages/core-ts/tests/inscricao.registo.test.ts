@@ -156,6 +156,7 @@ interface Montagem {
 function montar(
   recusado?: (nif: readonly string[]) => Promise<string | null>,
   ultimo?: (nif: readonly string[]) => Promise<string | null>,
+  orcamentoDiario?: number,
 ): Montagem {
   const relogio = relogioFalso();
   const casos = new CasosEmMemoria(relogio.agora);
@@ -174,6 +175,7 @@ function montar(
     provedor: new OtpPorSmsLocal({ sms, pepperDoDestino: PEPPER_DO_DESTINO }),
     chave: PEPPER,
     relogio: relogio.agora,
+    ...(orcamentoDiario === undefined ? {} : { orcamentoDiario }),
   });
   const registo = new Registo({
     repositorio: comRasto,
@@ -755,37 +757,39 @@ describe("inscricao: o dono volta dias depois para ver o estado (KAM-538)", () =
     return { m, alvo };
   }
 
-  it("manda o código ao telefone registado, e a referência só serve para voltar", async () => {
+  it("manda o código ao telefone registado", async () => {
     const { m, alvo } = await comRegisto();
     const antes = m.sms.enviados.length;
     const r = await m.registo.voltar(await volta(m));
     await r.envio;
     assert.equal(m.sms.enviados.length, antes + 1);
     assert.equal(m.sms.enviados.at(-1)!.destinoHmac, m.sms.enviados[0]!.destinoHmac);
-    assert.equal(lerReferencia("volta", r.referencia, [ASSINATURA, null], m.relogio.agora), alvo.id);
-    for (const fim of ["sessao", "ticket", "retoma"] as const) {
-      assert.throws(() => lerReferencia(fim, r.referencia, [ASSINATURA, null], m.relogio.agora), fim);
-    }
+    assert.equal(r.onboardingId, alvo.id);
   });
 
-  it("um NIF sem registo recebe a mesma resposta, e não sai SMS", async () => {
+  it("um NIF sem registo dá um que não existe, e não sai SMS", async () => {
     const { m, alvo } = await comRegisto();
-    const com = await m.registo.voltar(await volta(m));
-    await com.envio;
     alvo.id = null;
     const antes = m.sms.enviados.length;
     const sem = await m.registo.voltar(await volta(m, { nif: OUTRO_NIF }));
     await sem.envio;
     assert.equal(m.sms.enviados.length, antes);
-    assert.equal(sem.referencia.length, com.referencia.length);
-    assert.deepEqual(Object.keys(sem), Object.keys(com));
+    assert.match(sem.onboardingId, /^[0-9a-f-]{36}$/);
+  });
+
+  it("com o orçamento de SMS gasto di-lo a todos, antes de procurar o NIF", async () => {
+    let perguntas = 0;
+    const m = montar(undefined, async () => ((perguntas += 1), null), 0);
+    const erro = await capturarAsync(m.registo.voltar(await volta(m)));
+    assert.ok(erro instanceof RegistoRecusado && erro.codigo === "indisponivel");
+    assert.equal(perguntas, 0);
   });
 
   it("um SMS que não sai não muda a resposta: fica na promessa do envio", async () => {
     const { m, alvo } = await comRegisto();
     alvo.id = "0b8e7a52-6a0f-4a86-9f7c-3f1d2c4b5a69"; // um caso cujo telefone não se lê
     const r = await m.registo.voltar(await volta(m));
-    assert.match(r.referencia, /\./);
+    assert.equal(r.onboardingId, alvo.id);
     await assert.rejects(r.envio, (e) => e instanceof RegistoRecusado && e.codigo === "indisponivel");
   });
 
@@ -796,6 +800,13 @@ describe("inscricao: o dono volta dias depois para ver o estado (KAM-538)", () =
     const erro = await capturarAsync(m.registo.voltar(await volta(m, { ip })));
     assert.ok(erro instanceof RegistoRecusado && erro.codigo === "limite");
     await m.registo.inscrever(await pedido(m, { nif: OUTRO_NIF, telefone: OUTRO_TELEFONE, ip }));
+  });
+
+  it("conferir o código também tem tecto por rede", async () => {
+    const { m } = await comRegisto();
+    for (let n = 0; n < VOLTAS_POR_REDE; n += 1) assert.equal(await m.registo.podeConferirVolta("198.51.100.8"), true);
+    assert.equal(await m.registo.podeConferirVolta("198.51.100.8"), false);
+    assert.equal(await m.registo.podeConferirVolta("203.0.113.8"), true);
   });
 
   it("sem prova de trabalho, com o campo escondido cheio, ou com um NIF errado, não se procura nada", async () => {
