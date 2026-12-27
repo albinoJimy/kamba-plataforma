@@ -1174,6 +1174,54 @@ tests:
         alertname: nomes_por_rever_por_medir
         exp_alerts: []
 
+  # KAM-530.
+  - interval: 1m
+    name: "loja_aprovada_por_nascer: uma escalada, TEM de disparar dez minutos depois, com o motivo; os outros calam-se"
+    input_series:
+      - series: 'saga_lojas_paradas{job="onboarding-lote",instance="onboarding-lote:3014",motivo="escalada"}'
+        values: '0 1x20 0x30'
+      - series: 'saga_lojas_paradas{job="onboarding-lote",instance="onboarding-lote:3014",motivo="desligado"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: loja_aprovada_por_nascer
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: loja_aprovada_por_nascer
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+              motivo: escalada
+            exp_annotations:
+              resumo: "Ha lojas aprovadas que nao nascem, ou o que sobrou de uma desfeita por apagar. O motivo vai na etiqueta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/loja-por-nascer.md
+      - eval_time: 40m
+        alertname: loja_aprovada_por_nascer
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: lojas_por_nascer_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "lojas_por_nascer_por_medir: sem serie, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: lojas_por_nascer_por_medir
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: lojas_por_nascer_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ninguem esta a contar as lojas aprovadas que nao nascem; uma parada nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/loja-por-nascer.md
+
   # KAM-529.
   - interval: 1m
     name: "limitacoes_por_decidir_paradas: um caso parado, TEM de disparar um quarto de hora depois"

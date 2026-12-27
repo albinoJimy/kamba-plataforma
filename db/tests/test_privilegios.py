@@ -4549,6 +4549,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.loja_limitacao": {"kamba_app"},
     "platform.loja_recorrer_da_limitacao": {"kamba_app"},
     "platform.revisao_limitacao_decidir": {"kamba_breakglass"},
+    # KAM-530: uma pessoa repete ou desfaz a criacao de uma loja que parou.
+    "platform.revisao_saga_decidir": {"kamba_breakglass"},
     # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
     # perguntam se esta parada.
     "platform.confirmacao_parada": set(),

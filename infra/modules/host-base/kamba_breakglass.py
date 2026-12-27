@@ -66,8 +66,9 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
                e quem decide nao pode partilhar com ninguem o que corre antes
                da decisao. A linha da chave traz tambem o codigo da pessoa
                (`pagamentos:<pessoa>`): e ele que a base recebe, e duas chaves
-               da mesma pessoa levam o mesmo. Decide tambem os nomes e se
-               uma loja fica limitada (KAM-529).
+               da mesma pessoa levam o mesmo. Decide tambem os nomes, se
+               uma loja fica limitada (KAM-529), e se uma loja que parou
+               antes de nascer se repete ou se desfaz (KAM-530).
     nomes      so aprovar ou recusar o nome de um produto que ficou por rever
                (KAM-503): a mesma consola, e basta uma pessoa. A linha da chave
                e `nomes:<pessoa>`. Em `staging` e em `prod`.
@@ -100,7 +101,7 @@ escreve as tres accoes de *break-glass* na cadeia de plataforma, e liga pelas
 ligacoes que a base reserva (`reserved_connections`, KAM-308): com as dos
 servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
 tambem as decisoes de pagamento, desde a `0151` a dos nomes (KAM-503) e desde a
-`0163` a das limitacoes (KAM-529), e mais ninguem as executa. Continua sem ler nem
+`0163` a das limitacoes (KAM-529), desde a `0171` a das lojas por nascer (KAM-530), e mais ninguem as executa. Continua sem ler nem
 escrever tabela nenhuma.
 
 ## Estado
@@ -173,6 +174,9 @@ ACCOES_DE_PAGAMENTOS = {
     "limitacoes": "limitacoes                  as lojas que uma pessoa tem de ver: limitar, ou nao",
     "nao-limitar": "nao-limitar <id>            uma pessoa; levanta a limitacao, ou nao a aplica",
     "limitar": "limitar <id>                uma pessoa; limita a loja, ou mante-na limitada",
+    "por-nascer": "por-nascer                  as lojas aprovadas que pararam antes de nascer",
+    "repetir-loja": "repetir-loja <id>           uma pessoa; tenta outra vez criar a loja",
+    "desfazer-loja": "desfazer-loja <id>          uma pessoa; cancela o registo e apaga o que se criou",
     **ACCOES_DE_NOMES,
 }
 ACCOES_DO_PERFIL = {
@@ -1233,11 +1237,14 @@ SQL_DECIDIR = {
     "recusar-nome": _NA_LOJA.format("platform.revisao_nome_decidir(:'alvo'::uuid, 'rejeitar', :'motivo', :'pessoa')"),
     "nao-limitar": _NA_LOJA.format("platform.revisao_limitacao_decidir(:'alvo'::uuid, 'aprovar', :'motivo', :'pessoa')"),
     "limitar": _NA_LOJA.format("platform.revisao_limitacao_decidir(:'alvo'::uuid, 'rejeitar', :'motivo', :'pessoa')"),
+    "repetir-loja": _NA_LOJA.format("platform.revisao_saga_decidir(:'alvo'::uuid, 'repetir', :'motivo', :'pessoa')"),
+    "desfazer-loja": _NA_LOJA.format("platform.revisao_saga_decidir(:'alvo'::uuid, 'desfazer', :'motivo', :'pessoa')"),
 }
 #: A lista onde se procura a loja do que se decide.
 ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", "descartar": "mortos",
              "aprovar-nome": "nomes", "recusar-nome": "nomes",
-             "nao-limitar": "limitacoes", "limitar": "limitacoes"}
+             "nao-limitar": "limitacoes", "limitar": "limitacoes",
+             "repetir-loja": "por-nascer", "desfazer-loja": "por-nascer"}
 
 #: O que se diz de cada desfecho da base.
 DESFECHOS = {
@@ -1301,6 +1308,15 @@ DESFECHOS = {
     "limitacao_ja_decidida": "isto ja foi decidido, ou foi passado a outra pessoa, e nada mudou.",
     "limitacao_da_mesma_pessoa": "foste tu que limitaste esta loja: o recurso decide-o outra pessoa.",
     "limitacao_desconhecida": "nao ha nada a espera com este id. `limitacoes` mostra as que esperam.",
+    # revisao_saga_decidir
+    "loja_a_repetir":
+        "a repetir: dentro de minutos o passo que parou volta a tentar-se tres vezes. Se parar outra vez, volta a "
+        "aparecer em `por-nascer`.",
+    "loja_a_desfazer":
+        "cancelado: dentro de minutos apaga-se a chave, a conta de atendimento e os segredos que se criaram. O dono "
+        "nao e avisado: diga-lho. Para abrir a loja, tem de se registar outra vez.",
+    "loja_por_nascer_ja_decidida": "isto ja foi decidido, ou a loja ja seguiu, e nada mudou.",
+    "loja_por_nascer_desconhecida": "nao ha nenhuma loja parada com este id. `por-nascer` mostra as que estao.",
     # as tres que pedem duas pessoas
     "falta_outra_pessoa":
         "a sua aprovacao ficou registada, e nada mudou ainda: falta outra pessoa, com a chave dela. A sua nao "
@@ -1311,6 +1327,7 @@ FEITOS = (
     "pago", "falta_a_segunda_pessoa", "recusado", "recusado_expirada", "loja_suspensa", "pessoa_suspensa",
     "ja_suspensa", "aprovacao_anulada", "levantada", "descartada", "nome_aprovado", "nome_recusado",
     "limitacao_levantada", "limitacao_mantida", "limitacao_dispensada", "limitacao_decidida",
+    "loja_a_repetir", "loja_a_desfazer",
 )
 
 _NOVE_ALGARISMOS = re.compile(r"([0-9][ .-]*){9}")
@@ -1336,7 +1353,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     partes = resto.split()
     if accao_ not in ACCOES_DE_PAGAMENTOS:
         raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
-    if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes"):
+    if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes", "por-nascer"):
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
@@ -1359,7 +1376,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
             raise PedidoInvalido("a prova e uma das tres; o proprio WhatsApp nao serve")
     motivo = perguntar_a_pessoa("motivo: ").strip()
     # O motivo de um nome ou de um recurso fica na `regra` da decisao, que leva 120.
-    maximo = 120 if ONDE_ESTA.get(accao_) in ("nomes", "limitacoes") else 300
+    maximo = 120 if ONDE_ESTA.get(accao_) in ("nomes", "limitacoes", "por-nascer") else 300
     if not 5 <= len(motivo) <= maximo or _NOVE_ALGARISMOS.search(motivo):
         raise PedidoInvalido(f"o motivo leva 5 a {maximo} letras, e nem telefone nem IBAN")
     return PedidoDeAccao(accao_, dados=(loja, alvo, motivo, prova))
@@ -1395,7 +1412,7 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
         return [{"loja": "nenhuma loja com este id.", "lojas": "nenhuma loja com este nome.",
                  "retidos": "nao ha pagamentos retidos.", "paradas": "nada parado.",
                  "mortos": "nenhum payment.* na fila de mortos.", "nomes": "nenhum nome por rever.",
-                 "limitacoes": "nenhuma loja a espera."}[o_que]]
+                 "limitacoes": "nenhuma loja a espera.", "por-nascer": "nenhuma loja parada antes de nascer."}[o_que]]
     if o_que == "lojas":
         return [f"{l['loja']}  {l['estado']}  {l['nome']}" for l in linhas]
     linhas = sorted(linhas, key=lambda l: -l["segundos"])
@@ -1416,6 +1433,9 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                    else "nao esta limitada: tem vendas pagas que nao deu por entregues")
                 + ". Sinais nos ultimos 180 dias: "
                 + (", ".join(f"{n} {t}" for t, n in sorted(l["sinais"].items())) or "nenhum") for l in linhas]
+    if o_que == "por-nascer":
+        return [f"{l['id']}  ha {_idade(l['segundos'])}  parou em {l['passo']}, causa {l['causa']}\n"
+                f"    loja {l['loja']} ({_limpo(l['nome'])})" for l in linhas]
     return [f"{l['id']}  ha {_idade(l['segundos'])}  {l['tipo']}  {l['consumidor']}  {l['falha'] or '-'}\n"
             f"    loja {l['loja']} ({l['nome']}){aprovou(l)}" for l in linhas]
 
@@ -1443,7 +1463,8 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                 if not achadas:
                     dizer(DESFECHOS[{"retidos": "nao_retido", "paradas": "nao_suspensa",
                                      "mortos": "desconhecida", "nomes": "nome_desconhecido",
-                                     "limitacoes": "limitacao_desconhecida"}[ONDE_ESTA[pedido.accao]]])
+                                     "limitacoes": "limitacao_desconhecida",
+                                     "por-nascer": "loja_por_nascer_desconhecida"}[ONDE_ESTA[pedido.accao]]])
                     return 1
                 loja, numero = achadas[0]["loja"], achadas[0].get("numero", "-")
             desfecho = perguntar(SQL_DECIDIR[pedido.accao], {

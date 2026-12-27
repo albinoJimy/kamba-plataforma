@@ -1836,6 +1836,9 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.revisao_limitacao_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)",
     )
 
+    #: KAM-530: uma pessoa repete ou desfaz a criacao de uma loja que parou, pelo acesso de excepcao.
+    LOJA_POR_NASCER_NA_ALLOWLIST = "platform.revisao_saga_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)"
+
     #: KAM-389: da eixos a um produto. O `kamba_app` nao escreve a `stock_quantidade`, que ela poe a nulo ou a zero.
     VARIANTES_NA_ALLOWLIST = "platform.variantes_definir(p_sku text, p_eixos jsonb)"
 
@@ -1913,6 +1916,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.RETIDOS_NA_ALLOWLIST}
             | {self.NOMES_NA_ALLOWLIST}
             | set(self.LIMITACAO_NA_ALLOWLIST)
+            | {self.LOJA_POR_NASCER_NA_ALLOWLIST}
             | set(self.PARADAS_NA_ALLOWLIST)
             | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)
             | set(self.TRANSFERENCIA_NA_ALLOWLIST),

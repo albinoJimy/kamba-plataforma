@@ -54,6 +54,8 @@ terceiros:
   # KAM-448: o de escrita entra primeiro, liga-se a loja de teste, e só depois entra o de leitura. Ao contrário, a
   #   passagem a uma pessoa pára (docs/runbooks/atendimento-de-uma-loja.md §1).
   - KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA
+  # KAM-530: com ele e com o de cima, um registo aprovado chega a loja. Sem um dos dois, diz qual falta e não cria nada.
+  - KAMBA_SECRET_DOPPLER_LLM_CHAVES_ESCRITA
   - KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA
   - KAMBA_SECRET_CHATWOOT_BOT_TOKEN__00000000_0000_4000_8000_000000276001
   - KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001

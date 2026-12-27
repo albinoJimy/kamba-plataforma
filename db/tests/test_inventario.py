@@ -3728,6 +3728,15 @@ INVENTARIO["v_limitacoes_por_decidir"] = {
     "parado": ("boolean", SIM, None, "nao"),
 }
 
+#: As lojas aprovadas cuja criacao parou num passo (KAM-530, revisao `0171`).
+INVENTARIO["v_lojas_por_nascer"] = {
+    "tenant_id": ("uuid", SIM, None, "nao"),
+    "caso_id": ("uuid", SIM, None, "nao"),
+    "desde": ("timestamp with time zone", SIM, None, "nao"),
+    "passo": ("text", SIM, None, "nao"),
+    "causa": ("text", SIM, None, "nao — a classe do erro"),
+}
+
 INVENTARIO["v_onboarding_kpis"] = {
     "onboarding_id": ("uuid", SIM, None, "nao"),
     "tenant_id": ("uuid", SIM, None, "nao"),

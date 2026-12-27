@@ -624,6 +624,32 @@ groups:
           resumo: Ha lojas a espera ha tempo a mais de que uma pessoa decida se ficam limitadas.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/limitacao-por-decidir.md
 
+      # ---------------------------------- uma loja aprovada que nao nasce (KAM-530)
+      #
+      # O `motivo` diz o que fazer: `escalada`, `atrasada`, `por_desfazer`, `sem_configuracao` ou `desligado`. O
+      # atraso de meia hora ja esta na contagem, que vem da base. **Com a flag desligada tambem conta**: foi assim,
+      # sem ninguem saber, que nenhum registo aprovado chegou a loja.
+      - alert: loja_aprovada_por_nascer
+        expr: 'max by (motivo) (saga_lojas_paradas) > 0'
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha lojas aprovadas que nao nascem, ou o que sobrou de uma desfeita por apagar. O motivo vai na etiqueta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/loja-por-nascer.md
+
+      - alert: lojas_por_nascer_por_medir
+        expr: 'absent(saga_lojas_paradas)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ninguem esta a contar as lojas aprovadas que nao nascem; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/loja-por-nascer.md
+
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
       # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o

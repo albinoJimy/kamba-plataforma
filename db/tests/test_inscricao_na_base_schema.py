@@ -166,6 +166,10 @@ class TestInscricaoNaBase(ComBase):
                 ("registo_casos_vivos_por_telefone",),
                 ("registo_contar_por_dispositivo",),
                 ("registo_tenant_do_caso",),
+                # KAM-530: a pessoa que repete ou desfaz uma loja por nascer. So a executa o
+                # `kamba_breakglass`, e o que decide sai da `review_case`, que esta variavel nao abre:
+                # `tests_pagamentos`, `test_a_base_recusa_o_que_nao_e_uma_loja_parada`.
+                ("revisao_saga_decidir",),
             ],
         )
         # E nenhuma vista lê o caso com os direitos do dono: uma vista sem

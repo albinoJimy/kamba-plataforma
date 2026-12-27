@@ -71,6 +71,7 @@ import {
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
@@ -128,6 +129,13 @@ async function principal(): Promise<void> {
       base: new EnvSecretProvider({ ambiente: config.ambiente }),
       env: process.env,
     });
+    // KAM-530: de um caso aprovado a uma loja. Sem a flag, ou com alguma coisa em falta, só conta quem espera.
+    const provisionamento = await portasDoProvisionamento({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+      atendimento,
+      log,
+    });
     const { processo, app: http, interna } = await arrancar({
       metricasDoSms,
       lote,
@@ -136,6 +144,7 @@ async function principal(): Promise<void> {
       inicioDaAmostragem: config.inicioDaAmostragem,
       ambiente: config.ambiente,
       atendimento: conferencia,
+      provisionamento,
       // KAM-218: a Meta ligada, com o *token* de cada WABA lido do cofre.
       // KAM-233: o LiteLLM, o Chatwoot e os telefones da exportação.
       portasDoOffboarding: portasDoOffboarding({
@@ -227,6 +236,11 @@ async function principal(): Promise<void> {
       registarVoltaDaActivacao(log, r),
     );
     void processo.cicloDaActivacao.correr().then((r) => registarVoltaDaActivacao(log, r));
+    // KAM-530: uma volta por minuto. A primeira já, para apanhar os casos aprovados durante uma paragem.
+    const pararProvisionamento = processo.cicloDoProvisionamento.agendar(config.intervaloMs, (r) =>
+      registarVoltaDoProvisionamento(log, r),
+    );
+    void processo.cicloDoProvisionamento.correr().then((r) => registarVoltaDoProvisionamento(log, r));
     // KAM-325: o `restrito` dos canais projectado no tenant, ao ritmo da fila.
     // Uma volta de cada vez, como os outros ciclos: a seguinte não disputa o conjunto com ela.
     let projeccaoEmCurso: Promise<void> | null = null;
@@ -325,6 +339,7 @@ async function principal(): Promise<void> {
     pararDescidas();
     pararOffboarding();
     pararActivacao();
+    pararProvisionamento();
     clearInterval(pararProjeccao);
     clearInterval(pararRegisto);
     clearInterval(pararRetidos);
@@ -338,6 +353,7 @@ async function principal(): Promise<void> {
         consumo.fechar().catch(() => {}),
         painel.fechar().catch(() => {}),
         filaDoEspelho.fechar().catch(() => {}),
+        processo.cicloDoProvisionamento.parar(),
       ]),
       new Promise<void>((pronto) => setTimeout(pronto, 10_000).unref()),
     ]);

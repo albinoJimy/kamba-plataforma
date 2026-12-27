@@ -116,10 +116,12 @@ export type { LeitorDoProjecto } from "./tokens_do_waba.ts";
 export {
   FAMILIAS_DO_ATENDIMENTO,
   PROJECTO_DO_ATENDIMENTO_POR_OMISSAO,
+  REF_DA_ESCRITA_DAS_CHAVES,
   REF_DA_ESCRITA_DO_ATENDIMENTO,
   REF_DA_LEITURA_DO_ATENDIMENTO,
   VARIAVEL_DO_PROJECTO_DO_ATENDIMENTO,
   cofreDeConferenciaDoAtendimento,
+  cofreDeEscritaDasChavesDoLlm,
   cofreDeEscritaDoAtendimento,
   cofreDoAtendimento,
 } from "./atendimento.ts";

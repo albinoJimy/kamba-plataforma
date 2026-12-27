@@ -48,6 +48,7 @@ import {
   SmokeOwnerAssisted,
   TesteNaoIniciadoError,
   causaDosFactos,
+  abrirEncadeado,
   filaDoTeste,
   eMensagemDeTeste,
   identificaAssistenteELoja,
@@ -501,6 +502,22 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
     assert.equal(t.fila.abertos.length, 1);
   });
 
+  it("KAM-530: um caso novo com o mesmo motivo encadeia nos decididos, e pára ao fim de vinte", async () => {
+    const pedidos: string[] = [];
+    const servico = (decididos: number) => ({
+      abrir: async (p: { motivoCodigo: string }) => {
+        pedidos.push(p.motivoCodigo);
+        return { estado: pedidos.length <= decididos ? "ja_decidido" : "aberto", caso: { id: "c0ffee00-0000-4000-8000-000000000001" } } as never;
+      },
+    });
+    const pedido = { motivoCodigo: "saga:chave_llm" } as never;
+    await abrirEncadeado(servico(2) as never, pedido);
+    assert.deepEqual(pedidos, ["saga:chave_llm", "saga:chave_llm.c0ffee00", "saga:chave_llm.c0ffee00"]);
+    pedidos.length = 0;
+    await assert.rejects(abrirEncadeado(servico(99) as never, pedido));
+    assert.equal(pedidos.length, 20);
+  });
+
   it("a fila de producao abre o caso pelo servico da revisao, com o tenant do caso, e encadeia depois de decidido", async () => {
     const m = montar();
     const pedidos: { tipo: string; tenantId: string; motivoCodigo: string; motivoPublico: string }[] = [];
@@ -518,7 +535,7 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
       pedidos.map((p) => [p.tipo, p.tenantId, p.motivoCodigo, p.motivoPublico]),
       [
         ["saga", A, "smoke:sem_resposta", "nao_foi_possivel_validar"],
-        ["saga", A, "smoke:sem_resposta:c0ffee00", "nao_foi_possivel_validar"],
+        ["saga", A, "smoke:sem_resposta.c0ffee00", "nao_foi_possivel_validar"],
       ],
     );
     await assert.rejects(filaDoTeste(servico as never, m.maquina).abrir("nao-existe", "saga", "sem_resposta"));

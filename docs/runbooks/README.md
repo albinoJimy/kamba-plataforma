@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.28 |
+| Versão | 1.29 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -51,7 +51,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`alertas-por-sms.md`](alertas-por-sms.md), e, desde o KAM-529, o
 [`limitacao-por-decidir.md`](limitacao-por-decidir.md) e, desde o KAM-447, o
 [`atendimento-por-configurar.md`](atendimento-por-configurar.md). O KAM-448 acrescentou o
-[`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), um procedimento sem alerta. **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), um procedimento sem alerta, e o KAM-530 o
+[`loja-por-nascer.md`](loja-por-nascer.md), com dois. **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -215,6 +216,8 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `nomes_por_rever_por_medir` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; os 15 min são *proposta* |
 | `atendimento_por_configurar` | P2 | `atendimento-por-configurar.md` | sim | KAM-447. Não é do §9.2; a severidade e os 15 min são *proposta* |
 | `limitacoes_por_decidir_paradas` | P2 | `limitacao-por-decidir.md` | sim | KAM-529. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
+| `loja_aprovada_por_nascer` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; a severidade, a meia hora e os dez minutos são *proposta* |
+| `lojas_por_nascer_por_medir` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; os 15 min são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -345,3 +348,4 @@ procedimento.
 | 1.26 | Dezembro 2026 | **KAM-529**: a regra das limitações por decidir, com o [`limitacao-por-decidir.md`](limitacao-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.27 | Dezembro 2026 | **KAM-447**: a regra da loja sem o atendimento configurado, com o [`atendimento-por-configurar.md`](atendimento-por-configurar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.28 | Dezembro 2026 | **KAM-448**: o [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.29 | Dezembro 2026 | **KAM-530**: as duas regras das lojas aprovadas que não nascem, com o [`loja-por-nascer.md`](loja-por-nascer.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

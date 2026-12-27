@@ -25,7 +25,8 @@ em ≤ 1 dia útil de Luanda, p90.
 | O guia do Embedded Signup (KAM-093) | `es_falhado` | `es_falhado` |
 | A amostragem de aprovações automáticas | `auditoria` | `amostra:<onboarding_id>` |
 | O lote, por vendas que a loja não deu por entregues (KAM-529) | `trust` | `sancao_limitacao:entregas.<sinal>`. Decide-se na mesma consola |
-| A saga (KAM-091), o T&S (KAM-097) e o recurso de uma sanção | `saga`, `trust`, `recurso` | do chamador |
+| A criação de uma loja (KAM-530) | `saga` | `saga:<passo>`. Decide-se na consola do acesso de excepção: [`runbooks/loja-por-nascer.md`](runbooks/loja-por-nascer.md) |
+| O teste da activação (KAM-442), o T&S (KAM-097) e o recurso de uma sanção | `saga`, `trust`, `recurso` | do chamador |
 
 **O lixo não chega aqui.** Um onboarding sem OTP validado não abre caso (a porta recusa e a
 entrada falha fechada); o documento ilegível e o duplicado exacto resolvem-se no KYC; uma origem

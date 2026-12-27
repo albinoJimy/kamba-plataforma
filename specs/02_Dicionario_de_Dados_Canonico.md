@@ -6556,7 +6556,7 @@ Quem decidiu deixa de ser um nome escrito e passa a ser a pessoa da chave com qu
 | Descartar um evento de pagamento | `platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)` | — | *proposta*. Só o `kamba_breakglass`: `descartada`, `falta_outra_pessoa`, `ja_fechada` ou `desconhecida`. Duas pessoas diferentes |
 | Porquê | `evt_dlq_aprovacoes.motivo` | — | *proposta*. Como o `retained_payment_reviews.motivo`. Nulo nas aprovações antigas |
 | Um evento de pagamento só se descarta por essa função | `platform.dlq_pagamento_pela_porta()` | — | *proposta*. *Trigger* da `events_dlq` e da `evt_dlq_aprovacoes`: recusa a qualquer papel que não seja o dono descartar, aprovar ou inserir já descartado um evento de pagamento. Reprocessar, e apagar ao fim da retenção, continuam do `kamba_batch` |
-| Ver antes de decidir | `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. Só o `kamba_breakglass`: `retidos`, `paradas`, `mortos`, `nomes` (KAM-503), `limitacoes` (KAM-529), `lojas` ou `loja`, em JSON, sem telefones nem nomes de clientes |
+| Ver antes de decidir | `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. Só o `kamba_breakglass`: `retidos`, `paradas`, `mortos`, `nomes` (KAM-503), `limitacoes` (KAM-529), `por-nascer` (KAM-530), `lojas` ou `loja`, em JSON, sem telefones nem nomes de clientes |
 | Que lojas há | `breakglass_lojas`, política de leitura da `tenants` | — | *proposta*. Só para o dono das funções, e só com a variável que a `breakglass_ler` liga e desliga |
 
 ### 3.134 O comprovativo de transferência e os dados bancários da loja (KAM-402)
@@ -6921,6 +6921,22 @@ provedor continua a cancelar.
 | O dono sabe | evento `conversation.handoff_blocked` | — | *proposta*. Agregado `conversation`, classe P0, só com o `conversation_id`. Emite-o o HND, no máximo uma vez por hora e por conversa; lê-o o AGR, só pelo Vendedor |
 | Quantas tentativas | `hnd_por_configurar_total` | — | *proposta*. Contador sem etiquetas, no `/metrics` do anfitrião do HND; lê-o o alerta `atendimento_por_configurar` |
 
+### 3.168 De um registo aprovado a uma loja (KAM-530)
+
+*Emenda 1.290, **proposta**.* DDL na revisão `0171`: uma vista e uma função, sem colunas novas. O desenho está em `../docs/tecnica/10` §5.2.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A flag | `KAMBA_PROVISIONAMENTO` | — | *proposta*. `ligado` liga-a; a falta, `desligado` ou outro valor deixam-na desligada, e aí só conta quem espera |
+| O tecto de IA de uma loja nova | `KAMBA_LLM_MENSALIDADE_USD_FREE` | — | *proposta*. A mensalidade do plano em dólares; o tecto é 15 % dela, como no `infra/llm/chaves.py`. Sem ela, ou com zero, nenhuma loja se cria |
+| Uma loja que não nasce | `saga_lojas_paradas{motivo}` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a contagem falha. A etiqueta é uma de cinco: `escalada`, `atrasada`, `por_desfazer`, `sem_configuracao` e `desligado` |
+| O caso de revisão | `motivo_codigo` = `saga:<passo>` | — | *proposta*. Um caso seguinte do mesmo passo leva `.` e oito letras no fim. O do teste (`smoke:`) passa a usar o mesmo separador: a restrição da tabela só aceita um `:` |
+| As que esperam por uma pessoa | `platform.v_lojas_por_nascer` | — | *proposta*. `tenant_id`, `caso_id`, `desde`, `passo`, `causa`. Só o `kamba_batch` a lê |
+| A decisão | `platform.revisao_saga_decidir(uuid, text, text, text)`, com `repetir` ou `desfazer` | — | *proposta*. Só o `kamba_breakglass` a executa. Devolve `loja_a_repetir`, `loja_a_desfazer`, `loja_por_nascer_ja_decidida` ou `loja_por_nascer_desconhecida` |
+| Os comandos da consola | `por-nascer`, `repetir-loja`, `desfazer-loja` | — | *proposta* |
+| Cancelar a meio da criação | `provisionando` → `cancelado`, pelo evento `cancelar` | — | *proposta*. Não havia saída daquela fase |
+| As recusas novas | `conta_de_outra` ao desfazer, e `registo_fechado` ao ligar uma loja já desfeita, na `LigacaoRecusadaError` do §3.159 | — | *proposta* |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7228,3 +7244,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.285 | Dezembro 2026 | **Emenda (*proposta*), KAM-417: o Medusa sai dos nomes em uso.** §3.39: o filtro do repositório base passa a ser só o `tenant_id`, sai o módulo `merchant`, e os dois contadores ficam com uma etiqueta. Os passos da saga de provisioning e os da revogação passam a sete, sem o `canal_comercio`. As quatro colunas `medusa_*` ficam sem uso; apagam-se numa revisão de um lote seguinte. Sem DDL. Número provisório: reservada a 1.295. | Equipa KAMBÁ (redigido por agente) |
 | 1.287 | Dezembro 2026 | **Emenda (*proposta*), KAM-448: os segredos do atendimento de cada loja.** §3.159 nova: o projecto `kamba-atendimento`, as duas credenciais dele, o comando que liga uma loja e o motivo `atendimento_em_falta`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.289 | Dezembro 2026 | **Emenda (*proposta*), KAM-447: a passagem numa loja sem o atendimento configurado.** §3.161 nova: fica `degraded` em vez de `cancelled`, com o `por_configurar` no 503 do `POST /internal/handoff`, o evento `conversation.handoff_blocked` e a `hnd_por_configurar_total` (§3.15). Os tipos do Piloto passam a cinquenta e sete. DDL na revisão `0167`, sem colunas novas. Da 1.285 à 1.288 estão reservadas a outros tickets. | Equipa KAMBÁ (redigido por agente) |
+| 1.290 | Dezembro 2026 | **Emenda (*proposta*), KAM-530: de um registo aprovado a uma loja.** §3.168 nova: a flag `KAMBA_PROVISIONAMENTO`, a `KAMBA_LLM_MENSALIDADE_USD_FREE`, a `saga_lojas_paradas{motivo}`, a vista `platform.v_lojas_por_nascer`, a função `platform.revisao_saga_decidir` e a saída de `provisionando` para `cancelado`. DDL na revisão `0171`. | Equipa KAMBÁ (redigido por agente) |

@@ -314,6 +314,8 @@ class TestRepositorio(unittest.TestCase):
         # abri-la e uma superficie HTTP nova com caso no gate 6.
         # KAM-433 e KAM-495: as idades do pagamento retido e da suspensao mais antigos, servidas pelo lote na 3014.
         "services/onboarding-web/src/lote/retidos.ts",
+        # KAM-530: as lojas aprovadas que nao nascem, servidas pelo lote na 3014.
+        "services/onboarding-web/src/lote/provisionamento.ts",
         "services/onboarding-web/src/painel/metricas.ts",
         # KAM-527: os alertas graves por SMS, servidas pelo `alertas-sms` na 3017, so em `staging`.
         "services/onboarding-web/src/alertas/processo.ts",

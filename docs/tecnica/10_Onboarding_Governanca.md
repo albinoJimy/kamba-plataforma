@@ -262,6 +262,22 @@ async function rollback(c: Case) {                       // ordem inversa, só p
 }
 ```
 
+**Como corre desde o KAM-530** (*proposta*). O diagrama e o código acima são o desenho; o que corre é isto:
+
+| Troço | Quem o corre | O que o prova feito |
+|---|---|---|
+| De `aprovado` a `aguarda_es`: os passos 1, 2, 4 e 5 | o ciclo da criação de lojas, no `onboarding-lote` | quatro linhas `concluido` no `provisioning_step`, e o `varrerProvisionamentos` avança o caso |
+| De `aguarda_es` a `aguarda_catalogo`: os passos 6 e 7 | o KAM-443: o guia do dono, a caixa e a linha de `tenant_channels` | a linha do canal; o mesmo varrimento emite o `tenant.provisioned`, uma vez |
+| De `aguarda_catalogo` a `activo`: o passo 8 | o KAM-442: o catálogo mínimo, o teste e a activação | as linhas do teste e dos *gates* |
+
+Os passos 6 a 8 **não têm linha** no `provisioning_step`: seria uma segunda verdade sobre o canal e o teste, que já têm tabela.
+
+- **O gatilho é a fase, e não o evento.** O ciclo lê de minuto a minuto os casos em `aprovado` e `provisionando`. A fase escreve-se na transacção que emite o `tenant.approved`, por isso é o mesmo facto, e apanha os casos aprovados antes de isto existir.
+- **Uma tentativa por volta**, com 2 e 15 min de espera depois da primeira e da segunda falha. À terceira abre-se um caso `saga` na fila, com o passo e a causa, e uma pessoa manda repetir ou desfazer.
+- **Quem corre na base:** o `kamba_batch`, porque a fila atravessa lojas, a linha da loja ainda não existe quando se começa, e o `kamba_app` não escreve os direitos nem apaga a conta. Só o atendimento se liga como `kamba_app`, porque é a função do KAM-448, a mesma do comando.
+- **Que dados chegam ao processo:** do caso, só os dois identificadores e o nome do negócio. Nem o telefone, nem o NIF, nem os documentos.
+- **Desfazer não é compensar a meio.** Uma falha não desfaz nada. Só se desfaz um caso cancelado ou abandonado que não tenha canal nem loja aberta, pela ordem inversa, incluindo o que um passo deixou a meio, e repete-se até não sobrar nada. A linha da loja fica, em `onboarding`.
+
 ### 5.3 Pontos de atenção (E4, E1)
 
 - **Inbox no Chatwoot.** E4 lista a Platform API como `accounts`, `users`, `account_users`, `agent_bots`; a criação de *inbox* WhatsApp pode exigir a API de aplicação com *token* da conta ou o ES do próprio Chatwoot: **NÃO VERIFICADO** (a `../exploracao/11` §5.3 assume «Platform API cria conta + inbox»).

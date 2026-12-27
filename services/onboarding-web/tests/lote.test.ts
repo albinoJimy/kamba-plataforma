@@ -78,6 +78,7 @@ import {
   escritorHumanoDeScreening,
   lerConfiguracao,
   montarProcesso,
+  SQL_LOJA_EXISTE,
   registarVolta,
   registarVoltaDaConfianca,
   registarVoltaDoOffboarding,
@@ -821,8 +822,9 @@ const CASO_DA_CONFIANCA = "88888888-8888-4888-8888-888888888888";
  * existe, o agregador diz `falta` (vazio aprova), e o tenant tem K1 e nenhum
  * nível. Devolve os dois conjuntos.
  */
-function baseDaAprovacao(falta: string[]) {
+function baseDaAprovacao(falta: string[], comLoja = true) {
   const tratar: Tratador = (texto, valores) => {
+    if (texto === SQL_LOJA_EXISTE) return { rows: comLoja ? [{ "?column?": 1 }] : [] };
     if (/AS tenant_id FROM platform\.onboarding_case WHERE id = \$1/.test(texto)) return { rows: [{ tenant_id: TENANT_DA_CONFIANCA }] };
     if (/FOR UPDATE/.test(texto)) return { rows: [{ fase: "em_revisao" }] };
     if (/aprovacao_em_falta\(\$1\) AS falta/.test(texto)) return { rows: [{ falta }] };
@@ -881,6 +883,15 @@ test("uma aprovação repetida de um tenant que já tem nível não recalcula: s
   assert.equal((await p.aprovacaoDoKyc.aprovar(CASO_DA_CONFIANCA, TENANT_DA_CONFIANCA)).estado, "aprovado");
   assert.equal(comNivel.consultas.filter((c) => c.texto === SQL_TRANCAR).length, 0);
   assert.equal(comNivel.consultas.filter((c) => c.texto === SQL_DEFINIR_NIVEL).length, 0);
+});
+
+test("KAM-530: aprovar antes de a loja existir não recalcula nem avisa: o nível nasce com ela", async () => {
+  const { lote, app } = baseDaAprovacao([], false);
+  const avisos: unknown[] = [];
+  const p = montarProcesso({ lote, app, efeitos: efeitosVazios(), log: { ...semRegisto, warn: (c: unknown) => avisos.push(c) } as never });
+  assert.equal((await p.aprovacaoDoKyc.aprovar(CASO_DA_CONFIANCA, TENANT_DA_CONFIANCA)).estado, "aprovado");
+  assert.equal(lote.consultas.filter((c) => c.texto === SQL_TRANCAR).length, 0);
+  assert.deepEqual(avisos, []);
 });
 
 test("uma aprovação por preencher não recalcula nada", async () => {

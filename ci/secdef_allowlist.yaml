@@ -744,12 +744,21 @@ funcoes:
       e quem levanta a limitacao continua a ser o `kamba_batch`.
       `db/tests_pagamentos/test_uma_pessoa_decide_o_recurso.py` mede as recusas, os papeis e os tenants.
 
+  - funcao: platform.revisao_saga_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA manda repetir ou desfazer a criacao de uma loja que parou (KAM-530). A forma e as razoes
+      da `revisao_limitacao_decidir`: so um caso `saga` que o ciclo da criacao abriu, a espera, no tenant do
+      contexto. Repetir devolve as tentativas ao passo parado; desfazer cancela o caso. Quem cria e quem apaga
+      continua a ser o `kamba_batch`.
+      `db/tests_pagamentos/test_uma_pessoa_decide_a_loja_por_nascer.py` mede as recusas, os papeis e os tenants.
+
   - funcao: platform.breakglass_ler(p_o_que text, p_alvo text)
     adr: ADR-013
     razao: >-
       O que o portao do acesso de excepcao mostra a quem decide pagamentos (KAM-484): retidos, paradas,
       `payment.*` na fila de mortos, nomes de produtos por rever (KAM-503), lojas por
-      limitar ou soltar (KAM-529), e as lojas. **De todas as lojas**, uma a uma, porque quem decide
+      limitar ou soltar (KAM-529), lojas cuja criacao parou (KAM-530), e as lojas. **De todas as lojas**, uma a uma, porque quem decide
       ainda nao sabe qual e: a politica `breakglass_lojas` deixa o dono ler a `tenants` so com a variavel
       que a funcao liga e desliga. Devolve listas de colunas fechadas, sem o erro do evento. O
       `kamba_breakglass`, o unico com `EXECUTE`, nao le tabela nenhuma.
