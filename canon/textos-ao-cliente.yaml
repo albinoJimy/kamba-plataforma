@@ -2084,6 +2084,12 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.paga"
 
+  - id: comprovativo_ficheiro_ja_paga
+    texto: "O pedido {numero} já está pago, e não precisa de enviar o comprovativo. Se é outra coisa, escreva o que procura, ou toque numa destas opções."
+    accao_seguinte: "nada; ou escrever o que procura, «Procurar produto» ou «Falar com um colega»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.ficheiro_ja_paga"
+
   - id: comprovativo_fechada
     texto: "O pedido {numero} já não está à espera de pagamento, e por isso não registei nada. Se pagou, fale com um colega da loja."
     accao_seguinte: "falar com um colega, no botão da mesma mensagem"

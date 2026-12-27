@@ -39,13 +39,13 @@ def cobranca(**mudancas) -> enc.Cobranca:
 
 class TestOsTextos(unittest.TestCase):
     def test_nenhum_promete_o_pagamento_por_causa_do_ficheiro(self) -> None:
-        """So o `paga`, que le o estado da cobranca, diz que esta pago."""
+        """So os dois que leem o estado da cobranca dizem que esta pago."""
         ditos = {**cc.TEXTOS, "imagem": textos.MSG_IMAGEM_OU_COMPROVATIVO, "pede": cc.PEDE_O_COMPROVATIVO}
         prometem = {
             nome for nome, texto in ditos.items()
             if any(re.search(p, sem_acento(texto.lower())) for p in PROMESSA_PAGO)
         }
-        self.assertEqual(prometem, {"paga"})
+        self.assertEqual(prometem, {"paga", "ficheiro_ja_paga"})
 
     def test_a_frase_do_toque_e_a_do_paguei_escrito(self) -> None:
         escrito = " ".join(

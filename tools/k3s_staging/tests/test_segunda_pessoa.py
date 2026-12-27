@@ -53,6 +53,13 @@ class TestGuiao(unittest.TestCase):
             with self.assertRaises(aplicar.Recusado):
                 segunda_pessoa.guiao("staging", ["k"], CONFIGURACAO)
 
+    def test_so_com_o_telefone_o_aviso_do_registo_vai_ao_dono_verdadeiro(self) -> None:
+        """A 2026-12-27 a medicao mandou-lhe «Uma pessoa escreveu o codigo», que parecia um ataque."""
+        ramo = segunda_pessoa.MEDICAO.partition("            if COM_O_TELEFONE:\n                registar_a_segunda(segunda)\n")[2]
+        self.assertTrue(ramo)
+        self.assertEqual(segunda_pessoa.MEDICAO.count(" registar_a_segunda(segunda)\n"), 2)
+        self.assertIn("                with dono_desviado():\n                    registar_a_segunda(segunda)\n", ramo)
+
     def test_so_staging(self) -> None:
         with self.assertRaises(aplicar.Recusado):
             segunda_pessoa.comando(mock.Mock(), mock.Mock(ambiente="prod", ssh="x", chave="y"), transporte=["nada"])
