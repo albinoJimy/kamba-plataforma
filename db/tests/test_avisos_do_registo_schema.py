@@ -27,6 +27,18 @@ AVISOS = "platform.onboarding_aviso"
 INSERIR = f"INSERT INTO {AVISOS} (onboarding_id, tenant_id, aviso, motivo_publico) VALUES (%s, %s, %s, %s) RETURNING id::text"
 
 
+def ultrapassado() -> str:
+    """O `SQL_AVISO_ULTRAPASSADO` do servico, com as constantes que ele usa ja postas."""
+    texto = AVISOS_TS.read_text(encoding="utf-8")
+    achado = re.search(r"export const SQL_AVISO_ULTRAPASSADO = `(.*?)`;", texto, re.S)
+    do_guia = re.search(r"const AVISO_DO_GUIA = `(.*?)`;", texto, re.S)
+    horas = re.search(r"const HORAS_DO_LEMBRETE = (\d+);", texto)
+    fases = re.search(r'const FASES_DO_GUIA = "(.*?)";', texto)
+    assert achado is not None and do_guia is not None and horas is not None and fases is not None
+    consulta = achado.group(1).replace("${AVISO_DO_GUIA}", do_guia.group(1)).replace("${HORAS_DO_LEMBRETE}", horas.group(1))
+    return consulta.replace("${FASES_DO_GUIA}", fases.group(1))
+
+
 class TestAvisosDoRegisto(ComBase):
     def test_a_lista_e_a_do_codigo_e_so_dois_pedem_motivo(self) -> None:
         cursor = self.ligar("admin").cursor()
@@ -58,14 +70,7 @@ class TestAvisosDoRegisto(ComBase):
 
     def test_um_aviso_que_deixou_de_ser_verdade_nao_sai(self) -> None:
         """KAM-538: cada aviso so vale enquanto o registo estiver onde ele diz. Achado da revisao adversarial."""
-        texto = AVISOS_TS.read_text(encoding="utf-8")
-        achado = re.search(r"export const SQL_AVISO_ULTRAPASSADO = `(.*?)`;", texto, re.S)
-        do_guia = re.search(r"const AVISO_DO_GUIA = `(.*?)`;", texto, re.S)
-        horas = re.search(r"const HORAS_DO_LEMBRETE = (\d+);", texto)
-        fases = re.search(r'const FASES_DO_GUIA = "(.*?)";', texto)
-        assert achado is not None and do_guia is not None and horas is not None and fases is not None
-        consulta = achado.group(1).replace("${AVISO_DO_GUIA}", do_guia.group(1)).replace("${HORAS_DO_LEMBRETE}", horas.group(1))
-        consulta = consulta.replace("${FASES_DO_GUIA}", fases.group(1))
+        consulta = ultrapassado()
         cursor = self.ligar("admin").cursor()
         valem = {
             "aprovado": {"aprovado", "provisionando"}, "falta_aceitar": {"kyc_pendente", "em_revisao"}, "ligar_numero": {"aguarda_es"},
@@ -90,8 +95,7 @@ class TestAvisosDoRegisto(ComBase):
 
     def test_o_aviso_da_suspensao_so_sai_enquanto_a_loja_estiver_assim(self) -> None:
         """KAM-540. O «voltou» de ontem nao chega a quem foi suspenso outra vez hoje."""
-        achado = re.search(r"export const SQL_AVISO_ULTRAPASSADO = `(.*?)`;", AVISOS_TS.read_text(encoding="utf-8"), re.S)
-        assert achado is not None
+        consulta = ultrapassado()
         cursor = self.ligar("admin").cursor()
         registo, tenant = caso(cursor)
         cursor.execute("INSERT INTO platform.tenants (id, tipo, nome) VALUES (%s, 'pme', 'loja de ensaio')", (tenant,))
@@ -106,7 +110,7 @@ class TestAvisosDoRegisto(ComBase):
             if estado == "ativo":
                 cursor.execute(INSERIR, (registo, tenant, "loja_reposta", None))
             cursor.execute("UPDATE platform.tenants SET estado = %s WHERE id = %s", (estado, tenant))
-            cursor.execute(f"SELECT a.aviso FROM {AVISOS} a WHERE a.onboarding_id = %s AND NOT {achado.group(1)}", (registo,))
+            cursor.execute(f"SELECT a.aviso FROM {AVISOS} a WHERE a.onboarding_id = %s AND NOT {consulta}", (registo,))
             self.assertEqual([x[0] for x in cursor.fetchall()], sai, estado)
 
 
