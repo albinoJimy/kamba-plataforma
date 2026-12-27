@@ -1497,10 +1497,10 @@ async function envioDoHnd(
 ): Promise<EnviarResposta> {
   const identidades = new pg.Pool({
     connectionString: exigir("KAMBA_HND_IDENTITY_DB_URL"),
+    ...LIMITES_DO_HND,
     // Não emite eventos: o nome só identifica a ligação `kamba_identity`.
     application_name: "worker-canal:hnd-identidade",
     max: 2,
-    ...LIMITES_DO_HND,
     connectionTimeoutMillis: ESPERA_PELA_IDENTIDADE_MS,
   });
   vigiarConjunto(identidades, "ligacao_da_identidade_caiu", log);
@@ -1549,9 +1549,9 @@ async function principal(): Promise<void> {
   // cabe no do AGR com as tres chamadas ao Chatwoot (8,7 s + 1 s < 10 s).
   const pool = new pg.Pool({
     connectionString: exigir("KAMBA_HND_DB_URL"),
+    ...LIMITES_DO_HND,
     application_name: "worker-canal:hnd",
     max: LIGACOES,
-    ...LIMITES_DO_HND,
     connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
   });
   vigiarConjunto(pool, "ligacao_da_base_caiu", log);

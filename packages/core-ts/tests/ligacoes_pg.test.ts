@@ -337,6 +337,7 @@ const SEM_LIMITE = {
     "services/com/src/orders/varrer_prazo_do_dono.ts lote",
     "services/com/src/orders/varrer_sem_referencia.ts app",
     "services/com/src/orders/varrer_sem_referencia.ts lote",
+    "services/com/src/payments/verificar.ts cliente",
     "services/com/src/releitura/varrer.ts app",
     "services/com/src/releitura/varrer.ts batch",
   ],
@@ -351,7 +352,7 @@ const SEM_LIMITE = {
     "services/onboarding-web/src/provisionamento.ts app",
     "services/onboarding-web/src/provisionamento.ts identidadeBd",
   ],
-  "comando à mão": ["services/pay/src/sandbox_real.ts pool"],
+  "comando à mão": ["services/onboarding-web/src/atendimento.ts bd", "services/pay/src/sandbox_real.ts pool"],
 } as const;
 
 interface Ligacao {
