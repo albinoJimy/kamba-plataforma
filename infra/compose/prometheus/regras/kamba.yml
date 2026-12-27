@@ -556,6 +556,30 @@ groups:
           resumo: Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
 
+      # ---------------------------------- a loja que cumpriu tudo e nao se activa (KAM-547)
+      #
+      # Conta desde o teste passado. Uma hora e *proposta*. O registo do lote diz a loja e o que lhe falta.
+      - alert: activacao_parada
+        expr: 'max(onboarding_activacao_parada_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja que passou o teste ha mais de uma hora e nao se activou. Os clientes dela nao tem resposta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/activacao-parada.md
+
+      - alert: activacoes_por_medir
+        expr: 'absent(onboarding_activacao_parada_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as activacoes paradas; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/activacao-parada.md
+
       # ---------------------------------- reler os conteudos quando a politica muda (KAM-499)
       #
       # As series leem-se da base, e por isso tambem veem a tarefa avariada. **Parada de proposito**

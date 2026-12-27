@@ -42,6 +42,11 @@ import { MAPA_DE_TRATAMENTOS } from "./mapa.gerado.ts";
 /** Os ambientes em que uma falta é aviso. Os outros, conhecidos ou não, recusam. */
 const AMBIENTES_QUE_AVISAM: readonly string[] = ["dev", "staging"];
 
+/** `dev` e `staging`. Um ambiente desconhecido, ou a falta dele, é `prod`. */
+export function ambienteQueAvisa(ambiente: string): boolean {
+  return AMBIENTES_QUE_AVISAM.includes(ambiente);
+}
+
 const FORMA_DO_MAPA = /^[0-9]+\.[0-9]+\+[0-9a-f]{12}$/;
 
 export const CONDICOES_DO_GO_LIVE = ["destino", "dpa", "mapa"] as const;
@@ -143,7 +148,7 @@ export function avaliarGoLive(ambiente: string, s: SinaisDeGoLive): AvaliacaoDeG
   if (typeof s.dpaAceite !== "boolean") faltas.push({ condicao: "dpa", razao: "ilegivel" });
   else if (!s.dpaAceite) faltas.push({ condicao: "dpa", razao: "em_falta" });
   faltas.push(...faltasDoMapa(s.mapaRef, s.mapaEsperado));
-  const recusa = AMBIENTES_QUE_AVISAM.includes(ambiente) ? faltas.some((f) => f.razao === "ilegivel") : faltas.length > 0;
+  const recusa = ambienteQueAvisa(ambiente) ? faltas.some((f) => f.razao === "ilegivel") : faltas.length > 0;
   return { faltas, recusa };
 }
 

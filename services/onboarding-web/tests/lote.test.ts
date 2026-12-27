@@ -495,7 +495,7 @@ test("registarVolta diz os passos que falharam pelo nome, e nada mais", () => {
 test("KAM-442: registarVoltaDaActivacao diz a loja e cada falta do go-live, e o registo aceita-as", () => {
   const linhas: string[] = [];
   const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
-  const volta = { catalogos: 0, testes: 1, activados: 0, recusadas: 1, falhas: [] };
+  const volta = { catalogos: 0, testes: 1, activados: 0, recusadas: 1, canaisLigados: 0, falhas: [] };
   const tenantId = "11111111-1111-4111-8111-111111111111";
   registarVoltaDaActivacao(log, {
     ...volta,

@@ -1427,6 +1427,51 @@ tests:
               resumo: "Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
 
+  # KAM-547.
+  - interval: 1m
+    name: "activacao_parada: uma hora certa nao chega, mais de uma hora TEM de disparar"
+    input_series:
+      - series: 'onboarding_activacao_parada_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '3600x20 3601x20 0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: activacao_parada
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: activacao_parada
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ha uma loja que passou o teste ha mais de uma hora e nao se activou. Os clientes dela nao tem resposta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/activacao-parada.md
+      - eval_time: 75m
+        alertname: activacao_parada
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: activacoes_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "activacoes_por_medir: sem serie, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: activacoes_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: activacoes_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ninguem esta a medir as activacoes paradas; uma parada nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/activacao-parada.md
+
   # KAM-531.
   - interval: 1m
     name: "registo_por_decidir_parado: um dia certo nao chega, mais de um dia TEM de disparar"

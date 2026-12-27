@@ -4,6 +4,8 @@
  *     fecharCatalogo   conta, grava o gate `catalogo_minimo` (verde ou
  *                      vermelho, conforme a contagem de agora) e, verde e com o
  *                      caso em `aguarda_catalogo`, avança para `aguarda_teste`
+ *                      Escreve também o `dpa` e o `consentimento` (KAM-547,
+ *                      `./sinais.ts`), aqui e no `activar`
  *     activar          com os seis gates verdes, chama o `advance_case`
  *                      `activar` do KAM-092 — que muda o tenant e emite o
  *                      `tenant.activated` sob o `FOR UPDATE` do caso. Antes,
@@ -35,6 +37,7 @@ import {
   type GatesDaActivacao,
   type MaquinaDoCaso,
 } from "./contrato.ts";
+import type { CanaisDaLoja, SinaisDosGates } from "./sinais.ts";
 import type { AvaliacaoDoAtendimento, GateDoAtendimento } from "./atendimento.ts";
 import { codigoDaFalta, type AvaliacaoDeGoLive, type GateDeGoLive } from "./golive.ts";
 
@@ -45,6 +48,10 @@ export interface DependenciasDaActivacao {
   readonly catalogo: CatalogoMinimo;
   readonly gates: GatesDaActivacao;
   readonly maquina: MaquinaDoCaso;
+  /** O `dpa` e o `consentimento`. **Obrigatório**: sem quem os escreva nenhuma loja se activa. */
+  readonly sinais: SinaisDosGates;
+  /** Liga o canal da loja na transacção da activação. **Obrigatório**: activa e com ele por ligar, ficava muda. */
+  readonly canais: CanaisDaLoja;
   /** O gate de go-live. **Obrigatório**: uma activação montada sem ele não compila. */
   readonly goLive: GateDeGoLive;
   /** O que o gate respondeu, com faltas: a recusa em `prod`, o aviso fora dele. */
@@ -61,8 +68,8 @@ export class Activacao {
     this.#d = dependencias;
   }
 
-  /** Conta e grava o gate `catalogo_minimo` com o valor de agora, nos dois sentidos. */
-  async #recontar(onboardingId: string, tenantId: string): Promise<Contagem> {
+  /** Grava o `catalogo_minimo`, o `dpa` e o `consentimento` com o valor de agora, nos dois sentidos. */
+  async #medir(onboardingId: string, tenantId: string): Promise<Contagem> {
     const contagem = await this.#d.catalogo.contar(tenantId);
     await this.#d.gates.marcar(
       onboardingId,
@@ -70,13 +77,16 @@ export class Activacao {
       contagem.cumprido,
       `elegiveis:${contagem.elegiveis}/${contagem.minimo}`,
     );
+    for (const s of await this.#d.sinais.avaliar(tenantId)) {
+      await this.#d.gates.marcar(onboardingId, s.gate, s.ok, s.evidencia);
+    }
     return contagem;
   }
 
   async fecharCatalogo(onboardingId: string): Promise<{ contagem: Contagem; fase: FaseDoCaso }> {
     const caso = await this.#d.maquina.ler(onboardingId);
     if (caso === null) throw new ActivacaoRecusadaError("sem_caso");
-    const contagem = await this.#recontar(onboardingId, caso.tenantId);
+    const contagem = await this.#medir(onboardingId, caso.tenantId);
     if (!contagem.cumprido || caso.fase !== "aguarda_catalogo") return { contagem, fase: caso.fase };
     const fase = await this.#d.maquina.avancar(onboardingId, "catalogo_minimo", ACTOR_DA_ACTIVACAO);
     return { contagem, fase };
@@ -90,7 +100,7 @@ export class Activacao {
     // **Reconta antes de activar.** O gate gravado é o de quando o caso saiu de
     // `aguarda_catalogo`; um produto retirado depois (a re-análise, um nome novo)
     // deixava activar uma loja com quatro. A contagem de agora volta a escrevê-lo.
-    await this.#recontar(onboardingId, caso.tenantId);
+    await this.#medir(onboardingId, caso.tenantId);
     const emFalta = await this.#d.gates.emFalta(onboardingId);
     if (emFalta.includes("e2e")) throw new ActivacaoRecusadaError("teste_por_fazer", emFalta);
     if (emFalta.length > 0) throw new ActivacaoRecusadaError("gates_em_falta", emFalta);
@@ -101,6 +111,8 @@ export class Activacao {
     if (atendimento.faltas.length > 0) this.#d.aoFaltarAtendimento?.(atendimento);
     if (goLive.recusa) throw new ActivacaoRecusadaError("golive_em_falta", goLive.faltas.map(codigoDaFalta));
     if (atendimento.recusa) throw new ActivacaoRecusadaError("atendimento_em_falta", atendimento.faltas);
-    return this.#d.maquina.avancar(onboardingId, "activar", ACTOR_DA_ACTIVACAO);
+    const fase = await this.#d.maquina.avancar(onboardingId, "activar", ACTOR_DA_ACTIVACAO);
+    if (fase === "activo") await this.#d.canais.ligar(caso.tenantId);
+    return fase;
   }
 }

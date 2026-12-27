@@ -12,8 +12,9 @@
  * o teste           o «teste» de um corpo de webhook da o sinal (explosao), o CHR
  *                   grava-o com as instrucoes dele, e com a resposta, a entrega e
  *                   o consentimento o lote fecha ok, marca o e2e e o is_test, e o
- *                   activar e chamado — e recusa, porque os outros quatro gates
- *                   sao de outros tickets
+ *                   activar e chamado — e recusa, porque falta a ligacao da Meta
+ * os sinais         o lote escreve o dpa pelos aceites e o consentimento pelo aviso
+ *                   em vigor, e liga o canal na transaccao da activacao (KAM-547)
  * sem entrega       depois da janela, o lote fecha `falhou` com `sem_entrega`
  * o go-live         com o caso levado pela sequencia do KAM-092 ate aos seis gates
  *                   verdes, `prod` nao activa e diz o que falta, `staging` avisa
@@ -38,8 +39,8 @@ import { readFileSync } from "node:fs";
 import { Gerador, estado as estadoDoSimulador, interlocutorDe } from "@kamba/meta-sim";
 
 import { aceitarVigentes, BASE_DESCARTAVEL, criarCanal, ligar } from "./apoio.ts";
-import { GATES_DE_ACTIVACAO, ObservadorSql, type MapaDeTratamentos } from "../src/activacao/index.ts";
-import { ResolvedorDeCanal, SQL_ABRIR_CONVERSA, SQL_MARCAR_TESTE_RECEBIDO } from "../src/chr/index.ts";
+import { GATES_DE_ACTIVACAO, ObservadorSql, SQL_ACTIVACAO_PARADA, type MapaDeTratamentos } from "../src/activacao/index.ts";
+import { ResolvedorDeCanal, SQL_ABRIR_CONVERSA, SQL_MARCAR_TESTE_RECEBIDO, SQL_TESTE_ABERTO } from "../src/chr/index.ts";
 import { ConsentGate, resumoDoTexto } from "../src/consentimento/index.ts";
 import { sha256Hex, tratarCorpo, type Encaminhador } from "../src/entrada/index.ts";
 import { explodir } from "../src/entrada/explosao.ts";
@@ -452,7 +453,7 @@ describe("a activação no lote contra a base", () => {
     agora = T;
     const [onb, tenant] = await caso("aguarda_teste");
     const aberta = await testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant);
-    assert.equal(aberta.expiraEm.toISOString(), new Date(T.getTime() + 60_000).toISOString());
+    assert.equal(aberta.expiraEm.toISOString(), new Date(T.getTime() + 300_000).toISOString());
     assert.deepEqual(await linha("SELECT resultado FROM platform.onboarding_smoke WHERE onboarding_id = $1", [onb]), {
       resultado: "pendente",
     });
@@ -495,7 +496,7 @@ describe("a activação no lote contra a base", () => {
       resultado: "pendente",
     });
 
-    agora = new Date(T.getTime() + 61_000);
+    agora = new Date(T.getTime() + 301_000);
     await processo().cicloDaActivacao.correr();
     assert.deepEqual(await linha("SELECT resultado, causa FROM platform.onboarding_smoke WHERE onboarding_id = $1", [onb]), {
       resultado: "falhou",
@@ -581,7 +582,7 @@ describe("a activação no lote contra a base", () => {
     const { pnid } = await canalDa(conversa);
     assert.deepEqual((await entraOCorpo(corpoDoEstado(pnid, wamid, "delivered"))).desfechos, ["avancou"]);
 
-    agora = new Date(t.getTime() + 61_000);
+    agora = new Date(t.getTime() + 301_000);
     await processo().cicloDaActivacao.correr();
     assert.deepEqual(await linha("SELECT resultado, causa FROM platform.onboarding_smoke WHERE onboarding_id = $1", [onb]), {
       resultado: "falhou",
@@ -592,7 +593,8 @@ describe("a activação no lote contra a base", () => {
   // ---------------------------------------------- o gate de go-live (KAM-442)
 
   /** Uma loja com os seis gates verdes e o teste `ok`, levada pela sequência do KAM-092. */
-  async function prontaParaActivar(): Promise<[string, string]> {
+  async function prontaParaActivar(o: { fechadaHaMin?: number } = {}): Promise<[string, string]> {
+    await contratosDefinitivos();
     const c = await admin.query<{ id: string; tenant_id: string }>(
       `INSERT INTO platform.onboarding_case
          (fase, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac)
@@ -626,7 +628,7 @@ describe("a activação no lote contra a base", () => {
     };
     await avancar(["aprovar", "saga_iniciada", "saga_concluida"]);
     await admin.query("INSERT INTO platform.tenants (id, tipo, nome) VALUES ($1, 'pme', $2)", [tenant, LOJA]);
-    await criarCanal(admin, tenant);
+    await criarCanal(admin, tenant, { estado: "pendente" });
     await avancar(["es_concluido", "catalogo_minimo"]);
     await catalogo(tenant);
     for (const gate of GATES_DE_ACTIVACAO) {
@@ -638,8 +640,8 @@ describe("a activação no lote contra a base", () => {
     }
     await testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant);
     await admin.query(
-      "UPDATE platform.onboarding_smoke SET resultado = 'ok', fechada_em = now() WHERE onboarding_id = $1",
-      [onb],
+      "UPDATE platform.onboarding_smoke SET resultado = 'ok', fechada_em = now() - make_interval(mins => $2) WHERE onboarding_id = $1",
+      [onb, o.fechadaHaMin ?? 0],
     );
     return [onb, tenant];
   }
@@ -651,6 +653,24 @@ describe("a activação no lote contra a base", () => {
       [tenant, provider],
     );
   }
+
+  /** Versões definitivas dos quatro contratos: em `prod`, as de ensaio não contam (KAM-547). */
+  async function contratosDefinitivos(): Promise<void> {
+    for (const tipo of ["dpa", "privacidade", "subprocessadores", "tos"]) {
+      await admin.query(
+        `INSERT INTO platform.contract_document (tipo, versao, sha256, conteudo, vigente_desde, publicado_em)
+         VALUES ($1, '1.0.0', sha256(convert_to($2, 'UTF8')), $2, '2000-01-02T00:00:00Z', '2000-01-02T00:00:00Z')
+         ON CONFLICT DO NOTHING`,
+        [tipo, `Contrato definitivo do ensaio (${tipo}).\n`],
+      );
+    }
+  }
+
+  const gateDe = (onb: string, gate: string) =>
+    linha<{ ok: boolean; evidencia_ref: string }>(
+      "SELECT ok, evidencia_ref FROM platform.onboarding_gate WHERE onboarding_id = $1 AND gate = $2",
+      [onb, gate],
+    );
 
   const estadoDaLoja = (tenant: string) =>
     linha(
@@ -712,5 +732,129 @@ describe("a activação no lote contra a base", () => {
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
     await processo("prod").cicloDaActivacao.correr();
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
+  });
+
+  // ------------------------------------------- a activação que fecha (KAM-547)
+
+  const canaisDe = async (tenant: string) =>
+    (await admin.query<{ estado: string }>("SELECT estado FROM platform.tenant_channels WHERE tenant_id = $1 ORDER BY estado", [tenant])).rows.map((l) => l.estado);
+
+  /** Os contratos de ensaio voltam a ser os vigentes: publica-se uma versão `0.x` mais recente. */
+  async function contratosDeEnsaio(): Promise<() => Promise<void>> {
+    await admin.query(
+      `INSERT INTO platform.contract_document (tipo, versao, sha256, conteudo, vigente_desde, publicado_em)
+       VALUES ('dpa', '0.9.0', sha256(convert_to($1, 'UTF8')), $1, '2000-01-03T00:00:00Z', '2000-01-03T00:00:00Z')
+       ON CONFLICT DO NOTHING`,
+      ["DPA de ensaio do KAM-547.\n"],
+    );
+    return async () => {
+      // As duas tabelas só aceitam `INSERT`: para repor, publica-se uma definitiva mais recente.
+      await admin.query(
+        `INSERT INTO platform.contract_document (tipo, versao, sha256, conteudo, vigente_desde, publicado_em)
+         VALUES ('dpa', '1.1.0', sha256(convert_to($1, 'UTF8')), $1, '2000-01-04T00:00:00Z', '2000-01-04T00:00:00Z')
+         ON CONFLICT DO NOTHING`,
+        ["DPA definitivo do KAM-547.\n"],
+      );
+    };
+  }
+
+  it("KAM-547: o lote escreve o dpa e o consentimento, e a activacao liga o canal pendente", async () => {
+    agora = haPouco(5_000);
+    const [onb, tenant] = await prontaParaActivar();
+    await admin.query("DELETE FROM platform.onboarding_gate WHERE onboarding_id = $1 AND gate IN ('dpa', 'consentimento')", [onb]);
+    assert.deepEqual(await canaisDe(tenant), ["pendente"]);
+    await processo("staging").cicloDaActivacao.correr();
+    assert.deepEqual(await gateDe(onb, "dpa"), { ok: true, evidencia_ref: "contratos:aceites" });
+    assert.deepEqual(await gateDe(onb, "consentimento"), { ok: true, evidencia_ref: "aviso:em_vigor" });
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
+    assert.deepEqual(await canaisDe(tenant), ["ativo"]);
+  });
+
+  it("KAM-547: sem o aceite, o gate que estava verde fecha-se, a loja fica por activar, e diz-se o que falta uma vez", async () => {
+    agora = haPouco(5_000);
+    const [onb, tenant] = await prontaParaActivar();
+    const repor = await contratosDeEnsaio();
+    try {
+      const { cicloDaActivacao } = processo("staging");
+      const daLoja = async () => (await cicloDaActivacao.correr()).goLive.filter((g) => g.tenantId === tenant);
+      assert.deepEqual(await daLoja(), [{ tenantId: tenant, recusada: true, faltas: ["gate_dpa"] }]);
+      assert.deepEqual(await daLoja(), []);
+      assert.deepEqual(await gateDe(onb, "dpa"), { ok: false, evidencia_ref: "contratos:falta:dpa" });
+      assert.deepEqual(await canaisDe(tenant), ["pendente"]);
+      // Aceite a versao nova: em staging conta, em prod um texto de ensaio nao abre a activacao.
+      await aceitarVigentes(admin, tenant);
+      await processo("prod").cicloDaActivacao.correr();
+      assert.deepEqual(await gateDe(onb, "dpa"), { ok: false, evidencia_ref: "contratos:de_ensaio" });
+      await processo("staging").cicloDaActivacao.correr();
+      assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
+    } finally {
+      await repor();
+    }
+  });
+
+  it("KAM-547: um canal com restricao fica restrito, e um desligado nao se liga", async () => {
+    agora = haPouco(5_000);
+    const [, tenant] = await prontaParaActivar();
+    await criarCanal(admin, tenant, { estado: "desligado" });
+    await admin.query("UPDATE platform.tenant_channels SET motivo_restricao = 'quality' WHERE tenant_id = $1 AND estado = 'pendente'", [tenant]);
+    await processo("staging").cicloDaActivacao.correr();
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
+    assert.deepEqual(await canaisDe(tenant), ["desligado", "restrito"]);
+  });
+
+  it("KAM-547: a volta liga o canal esquecido de uma loja que ja vende, e nao o de outra nem o que falta confirmar", async () => {
+    agora = haPouco(5_000);
+    const [onb, tenant] = await prontaParaActivar();
+    await processo("staging").cicloDaActivacao.correr();
+    const [, porActivar] = await caso("aguarda_catalogo");
+    await criarCanal(admin, porActivar, { estado: "pendente" });
+    await admin.query("UPDATE platform.tenant_channels SET estado = 'pendente' WHERE tenant_id = $1", [tenant]);
+    await admin.query(
+      `INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, phone_number_id)
+       SELECT $1, $2, phone_number_id FROM platform.tenant_channels WHERE tenant_id = $2`,
+      [onb, tenant],
+    );
+    await processo("staging").cicloDaActivacao.correr();
+    assert.deepEqual(await canaisDe(tenant), ["pendente"], "o numero ainda nao se confirmou");
+    await admin.query("UPDATE platform.onboarding_guia SET numero_confirmado = true WHERE onboarding_id = $1", [onb]);
+    assert.ok((await processo("staging").cicloDaActivacao.correr()).canaisLigados >= 1);
+    assert.deepEqual(await canaisDe(tenant), ["ativo"]);
+    assert.deepEqual(await canaisDe(porActivar), ["pendente"]);
+  });
+
+  it("KAM-547: o CHR so ve o teste aberto na conversa de onde veio a palavra, e dentro da janela", async () => {
+    agora = haPouco(5_000);
+    const [onb, tenant] = await caso("aguarda_teste");
+    const [, outra] = await caso("aguarda_teste");
+    const antiga = await chegaOTeste(tenant, new Date(agora.getTime() - 60_000));
+    await testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant);
+    const { conversa } = await chegaOTeste(tenant, new Date(agora.getTime() + 1_000));
+    const aberto = async (loja: string, qual: string, s: number) => {
+      const ligacao = await app.connect();
+      try {
+        const r = await comTenant(ligacao, loja, () => ligacao.query(SQL_TESTE_ABERTO, [loja, qual, new Date(agora.getTime() + s * 1000)]));
+        return r.rows[0]!.aberto as boolean;
+      } finally {
+        ligacao.release();
+      }
+    };
+    assert.equal(await aberto(tenant, conversa, 2), true);
+    assert.equal(await aberto(tenant, conversa, 299), true);
+    assert.equal(await aberto(tenant, conversa, 301), false, "a janela fechou");
+    assert.equal(await aberto(tenant, antiga.conversa, 2), false, "um «teste» de antes desta tentativa");
+    assert.equal(await aberto(outra, conversa, 2), false, "outra loja");
+    await admin.query("UPDATE platform.onboarding_smoke SET resultado = 'ok', fechada_em = now() WHERE onboarding_id = $1", [onb]);
+    assert.equal(await aberto(tenant, conversa, 2), false, "o teste ja fechou");
+  });
+
+  it("KAM-547: a medicao conta desde o teste passado, e so de quem esta por activar", async () => {
+    const valor = async () => Number((await lote.query(SQL_ACTIVACAO_PARADA)).rows[0]!.valor);
+    assert.ok((await valor()) < 600);
+    agora = haPouco(5_000);
+    await prontaParaActivar({ fechadaHaMin: 120 });
+    const v = await valor();
+    assert.ok(v >= 7200 && v < 7300, String(v));
+    await processo("staging").cicloDaActivacao.correr();
+    assert.ok((await valor()) < 600);
   });
 });
