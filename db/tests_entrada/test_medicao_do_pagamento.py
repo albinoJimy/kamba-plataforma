@@ -141,6 +141,10 @@ class MedicaoNaBase(EncomendasDoCom):
             self.dizer(f"O seu pedido. {um_so}", "confirm:c1", "cart:mudar")
             return
         if mensagem["type"] == "image":
+            self.cursor.execute("SELECT estado FROM platform.payment_charges WHERE id = %s", (self.cobranca,))
+            if self.cursor.fetchone()[0] == "paga":
+                self.dizer(TEXTOS_DO_FICHEIRO["ficheiro_ja_paga"].format(numero=self.numero()), "img:procurar", "falar_com_humano")
+                return
             self.dizer(TEXTOS_DO_FICHEIRO["adiado"].format(numero=self.numero()))
             return
         toque = mensagem["interactive"]
@@ -262,7 +266,7 @@ class TestMedicaoDoPagamento(MedicaoNaBase):
         self.medir()
         self.assertTrue(all(self.passos.values()), self.passos)
         self.assertLessEqual({"um so meio", "a pergunta", "em numerario", "mudar de meio", "o meio desligado",
-                              "ja paguei", "o ficheiro nao prova", "o botao velho", "o dono confirma", "o aviso de pago", "o comprovativo no aviso",
+                              "ja paguei", "o ficheiro nao prova", "o botao velho", "a imagem depois de pago", "o dono confirma", "o aviso de pago", "o comprovativo no aviso",
                               "o comprovativo outra vez", "o comprovativo de outra pessoa", "reposicao"}, set(self.passos))
         self.assertEqual((self.do_numerario()["valor"], self.do_numerario()["daLoja"]), (False, False))
         self.cursor.execute("SELECT metodo, estado FROM platform.payment_charges WHERE tenant_id = %s ORDER BY tentativa",

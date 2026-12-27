@@ -1901,6 +1901,9 @@ cliente, com o modelo de fora:
 - **Fora disso pergunta-se.** A resposta à imagem leva «É um comprovativo» só se houver uma transferência aberta; com várias, o toque
   pergunta de que pedido é, e o número escrito a seguir vale o mesmo que o botão. Uma legenda de outro assunto segue para a conversa.
 - **Com o pedido dito, vale o que se disse.** «Já paguei o pedido N» ao lado do ficheiro escolhe esse, mesmo que outro já estivesse declarado.
+- **Um ficheiro sem legenda depois de o pedido estar pago**, na mesma hora, ouve que já está pago e leva «Procurar produto» e «Falar com um
+  colega», porque pode ser a fotografia de outro produto (KAM-523). Um álbum tem uma só resposta: as que chegam até 30 s depois dela, sem mais nada
+  dito entretanto, não têm outra. Se vier com uma pergunta, na legenda ou ao lado, responde a conversa.
 - **O dono é avisado uma vez por cobrança**, e não a cada ficheiro. Se o ficheiro ainda não chegou, junta-se na mesma.
 - **As instruções trazem o banco, o titular e o IBAN** que a loja escreveu, com o IBAN sozinho na linha para se copiar. Sem eles, vale o texto
   antigo da loja.
@@ -3134,3 +3137,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.84 | 2026-12-27 | KAM-389 | §7-F: a cor e o tamanho perguntam-se antes do carrinho, um de cada vez, atrás de flag desligada |
 | 1.85 | 2026-12-27 | KAM-413 | §7-F: até três produtos a quem junta um artigo ao carrinho, uma vez por carrinho, atrás de flag desligada |
 | 1.86 | 2026-12-27 | KAM-411 | §7-F: a mudança que a loja propõe num pedido por pagar, com dois botões, e o aviso do prazo prolongado |
+| 1.87 | 2026-12-27 | KAM-523 | §7-F: um ficheiro com o pedido já pago tem saída, e uma só resposta por álbum |

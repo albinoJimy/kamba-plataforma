@@ -42,6 +42,7 @@ from ...contacto_vigente import contacto_vigente
 from ...contexto import PERSONA_CLIENTE
 from ...consultas import SQL_CONTACTO_BLOQUEADO
 from ...saida import (
+    BOTAO_PROCURAR,
     INICIO_DO_TURNO,
     PREFIXO_DE_PAGO,
     PREFIXO_DE_PAGUEI,
@@ -92,6 +93,11 @@ TEXTOS_DO_COMPROVATIVO: Final = {
         "em fotografia ou em PDF."
     ),
     "paga": "O pedido {numero} já está pago. Não precisa de fazer mais nada.",
+    # KAM-523: ninguem perguntou pelo pedido, e o ficheiro pode ser a fotografia de outro produto.
+    "ficheiro_ja_paga": (
+        "O pedido {numero} já está pago, e não precisa de enviar o comprovativo. Se é outra coisa, "
+        "escreva o que procura, ou toque numa destas opções."
+    ),
     "fechada": (
         "O pedido {numero} já não está à espera de pagamento, e por isso não registei nada. Se pagou, "
         "fale com um colega da loja."
@@ -168,6 +174,12 @@ SQL_DO_MESMO_ALBUM: Final = (
 SQL_PERGUNTA: Final = (
     "SELECT botoes, criado_at > now() - make_interval(secs => %s) FROM ("
     "SELECT botoes, criado_at, texto FROM platform.agent_replies "
+    "WHERE tenant_id = %s AND conversation_id = %s ORDER BY criado_at DESC LIMIT 1) r "
+    "WHERE r.texto = %s AND r.criado_at > now() - make_interval(secs => %s)"
+)
+#: Se a ultima coisa que se disse nesta conversa foi isto, ha segundos.
+SQL_ACABOU_DE_DIZER: Final = (
+    "SELECT 1 FROM (SELECT texto, criado_at FROM platform.agent_replies "
     "WHERE tenant_id = %s AND conversation_id = %s ORDER BY criado_at DESC LIMIT 1) r "
     "WHERE r.texto = %s AND r.criado_at > now() - make_interval(secs => %s)"
 )
@@ -405,9 +417,7 @@ class _Lote:
         if not abertas:
             # Pagou, a loja respondeu, e o ficheiro chegou depois: diz-se em que ficou.
             recente = next((c for c in cobrancas if c.no_passo), None)
-            return (
-                not legenda and recente is not None and self._ja_nao_espera(invocacao, recente.charge_id)
-            )
+            return not legenda and recente is not None and self._ja_fechou(invocacao, recente)
         self.cursor.execute(SQL_FICHEIRO, (self.tenant_id, invocacao.wamid, self.contact_id))
         linha = self.cursor.fetchone()
         guardado = linha is not None and linha[1] in ("pendente", "armazenado")
@@ -438,6 +448,36 @@ class _Lote:
                 self._declarar(invocacao, alvo.charge_id, alvo.numero)
             return True
         return self._dizer(invocacao, alvo, desfecho, declara=declara)
+
+    def _ja_fechou(self, invocacao: Any, recente: _Cobranca) -> bool:
+        """Em que ficou o pedido, com saida para quem mandou outra coisa, e uma vez por album (KAM-523).
+
+        shortcut: noutro turno, a fotografia a seguir a uma com legenda tem esta resposta alem da dela, e
+        uma que se calou, entregue outra vez sozinha depois do intervalo, tambem. Revê-se se a volta no
+        telefone o mostrar.
+        """
+        outras = [i for i in self.invocacoes if i is not invocacao and i.wamid not in self.wamids]
+        if any(self.textos.get(i.message_id or "") for i in outras):
+            # A legenda ou o texto que vieram com ela respondem pelo lote, no grafo.
+            return False
+        for irma in self.invocacoes:
+            if irma is not invocacao and irma.type in TIPOS:
+                self.cursor.execute(SQL_JA_RESPONDIDA, (self.tenant_id, self._chave(irma)))
+                if self.cursor.fetchone() is not None:
+                    return True
+        paga = recente.estado == "paga"
+        texto = "ficheiro_ja_paga" if paga else "fechada"
+        self.cursor.execute(
+            SQL_ACABOU_DE_DIZER,
+            (
+                self.tenant_id, self.conversation_id, TEXTOS[texto].format(numero=recente.numero),
+                ALBUM.total_seconds(),
+            ),
+        )
+        if self.cursor.fetchone() is not None:
+            return True
+        botoes = (BOTAO_PROCURAR, BOTAO_HUMANO) if paga else (BOTAO_HUMANO, BOTAO_PROCURAR)
+        return self._responder(invocacao, texto, recente.numero, botoes=botoes)
 
     def _fora_do_passo(
         self, invocacao: Any, linha: Any, guardado: bool, legenda: str, abertas: list[_Cobranca]
