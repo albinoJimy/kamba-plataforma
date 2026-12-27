@@ -6720,7 +6720,7 @@ decisão do fundador de 2026-12-26.
 
 ### 3.146 A rota que liga o número, no processo que corre (KAM-443)
 
-*Emenda 1.270, **proposta**.* Sem DDL.
+*Emenda 1.273, **proposta**.* Sem DDL.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
