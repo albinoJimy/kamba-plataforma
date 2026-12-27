@@ -64,8 +64,8 @@
      "nome": "Café Ginga moído 250g"
     },
     {
-     "ref": "maria",
-     "nome": "Bolacha Maria pacote"
+     "ref": "bolacha",
+     "nome": "Bolacha Torrada pacote"
     },
     {
      "ref": "pao",
@@ -279,7 +279,7 @@
      "certos": [
       "atum",
       "sard",
-      "maria",
+      "bolacha",
       "pao",
       "ging"
      ],
