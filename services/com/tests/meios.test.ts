@@ -162,7 +162,7 @@ test("o meio que a plataforma nao oferece nao aparece nem se grava", async () =>
   assert.deepEqual(r.valor.itens.map((i) => i.chave), [
     "atendimento.silencio_dono_min", "pagamentos.prazo_devolucao_dias", "lembretes.marcacao",
     "lembretes.marcacao_antecedencia_h", "pagamento.transferencia", "carrinho.guardar_dias", "carrinho.lembrar",
-    "carrinho.lembrar_apos_min", "cliente.pedir_segundo_contacto", "cliente.pedir_email", "cliente.pedir_observacoes",
+    "carrinho.lembrar_apos_min", "carrinho.sugerir", "cliente.pedir_segundo_contacto", "cliente.pedir_email", "cliente.pedir_observacoes",
     "cliente.exigir_nif",
     "encomendas.conferencia", "encomendas.preparacao_prazo_h", "encomendas.falta_seguir", "encomendas.falta_reembolso",
     "encomendas.cancelar_paga", "entregas.transito_prazo_h", "entregas.periodo_manha", "entregas.periodo_tarde",
