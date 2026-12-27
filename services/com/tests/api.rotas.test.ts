@@ -21,7 +21,7 @@ import { createApp } from "../src/app.ts";
 import type { OperacoesDosCarrinhos } from "../src/carrinhos/index.ts";
 import type { OperacoesDosClientes } from "../src/clientes/index.ts";
 import type { OperacoesDoStockPorPonto } from "../src/stock/index.ts";
-import type { OperacoesDaFicha } from "../src/produtos/index.ts";
+import type { OperacoesDaFicha, OperacoesDasVariantes } from "../src/produtos/index.ts";
 import type { OperacoesDasDevolucoes } from "../src/devolucoes/index.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
 import type { OperacoesDasZonas } from "../src/entregas/index.ts";
@@ -118,6 +118,8 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/order-address", "moradaDaEncomenda", { order_id: UUID }],
   ["/internal/product-details", "fichas.ler", { sku: "s" }],
   ["/internal/save-product-details", "fichas.gravar", { sku: "s", garantia: "12 meses", versao: "v" }],
+  ["/internal/product-variants", "variantes.ler", { sku: "s" }],
+  ["/internal/save-product-variants", "variantes.gravar", { sku: "s", nome: "n", eixos: [], combinacoes: [], versao: "v" }],
   ["/internal/cancel-order", "cancelamento.cancelar", { order_id: UUID, contact_id: UUID }],
   ["/internal/resolve-cancellation", "cancelamento.decidir", { cancelamento_id: UUID, aceite: true }],
   [
@@ -158,6 +160,7 @@ function montar() {
     indicadores: duplo("indicadores.") as OperacoesDosIndicadores,
     moradas: duplo("moradas.") as OperacoesDasMoradas,
     fichas: duplo("fichas.") as OperacoesDaFicha,
+    variantes: duplo("variantes.") as OperacoesDasVariantes,
     stock: duplo("stock.") as OperacoesDoStockPorPonto,
   };
   return { aplicacao: createApp(log, api), chamadas };

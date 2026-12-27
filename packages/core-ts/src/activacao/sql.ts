@@ -61,7 +61,7 @@ SELECT o.tenant_id::text AS tenant_id, o.sku, o.nome, o.preco_tipo, o.estado,
      WHERE c.tenant_id = o.tenant_id AND c.sku = o.sku AND c.estado = 'publicada'
      ORDER BY c.confirmado_at DESC
      LIMIT 1) i ON true
- WHERE o.tenant_id = $1
+ WHERE o.tenant_id = $1 AND o.variante_de IS NULL
  ORDER BY o.sku`;
 
 export const SQL_CATEGORIA_DECLARADA = `

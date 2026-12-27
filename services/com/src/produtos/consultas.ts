@@ -77,14 +77,27 @@
  * operação mais chamada do módulo.
  *
  * O `deleted_at IS NULL` é o soft delete do §5.6: uma oferta apagada não se lê.
+ *
+ * **As variantes (KAM-389).** O preço e o stock de um produto que as tem são os do resumo das combinações.
+ * Uma combinação só está à venda com o produto dela: com ele fora, lê-se `pausado`, como ele sem nenhuma.
  */
 export const SQL_TERMOS = `
-  SELECT sku, nome, preco_tipo, preco_minor, currency,
-         preco_atualizado_at, preco_valido_ate,
-         stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, estado, categoria_restrita,
-         categoria, atualizado_at
-    FROM platform.offer_terms
-   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
+  SELECT o.sku, o.nome, coalesce(r.preco_tipo, o.preco_tipo) AS preco_tipo,
+         CASE WHEN r.preco_tipo IS NULL THEN o.preco_minor ELSE r.preco_minor END AS preco_minor, o.currency,
+         o.preco_atualizado_at, CASE WHEN r.preco_tipo IS NULL THEN o.preco_valido_ate END AS preco_valido_ate,
+         o.stock_modo, CASE WHEN o.eixos IS NULL THEN o.stock_quantidade ELSE r.stock_quantidade END AS stock_quantidade,
+         coalesce(r.stock_reservada, o.stock_reservada) AS stock_reservada, o.stock_verificado_at,
+         CASE WHEN o.eixos IS NOT NULL AND r.preco_tipo IS NULL THEN 'pausado'
+              WHEN o.estado = 'publicado' AND o.variante_de IS NOT NULL AND p.sku IS NULL THEN 'pausado'
+              ELSE o.estado END AS estado,
+         o.categoria_restrita, o.categoria, o.atualizado_at, o.eixos IS NOT NULL AS com_variantes, o.variante_de
+    FROM platform.offer_terms o
+    LEFT JOIN platform.offer_terms p
+      ON p.tenant_id = o.tenant_id AND p.sku = o.variante_de AND p.estado = 'publicado' AND p.deleted_at IS NULL
+     AND p.categoria_restrita IS NULL
+    LEFT JOIN LATERAL (
+         SELECT v.* FROM platform.resumo_das_variantes(o.tenant_id, o.sku) v WHERE o.eixos IS NOT NULL) r ON true
+   WHERE o.tenant_id = $1 AND o.sku = $2 AND o.deleted_at IS NULL
 `;
 
 /**
@@ -109,10 +122,43 @@ export const SQL_TERMOS_PARA_ESCRITA = `
   SELECT sku, nome, preco_tipo, preco_minor, currency,
          preco_atualizado_at, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, estado, categoria_restrita,
-         categoria, codigo_barras, atualizado_at
+         categoria, codigo_barras, atualizado_at, eixos IS NOT NULL AS com_variantes, variante_de
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
      FOR UPDATE
+`;
+
+/**
+ * As combinações que têm o preço do produto (KAM-389), trancadas pela ordem das reservas (KAM-501). Lê-se
+ * antes de o mudar, com o produto já trancado: são as que mudam com ele.
+ */
+export const SQL_COMBINACOES_COM_O_PRECO = `
+  SELECT f.sku
+    FROM platform.offer_terms f
+    JOIN platform.offer_terms p ON p.tenant_id = f.tenant_id AND p.sku = f.variante_de
+   WHERE f.tenant_id = $1 AND f.variante_de = $2 AND f.deleted_at IS NULL AND f.estado <> 'arquivado'
+     AND (f.preco_tipo, f.preco_minor, f.preco_valido_ate) IS NOT DISTINCT FROM (p.preco_tipo, p.preco_minor, p.preco_valido_ate)
+   ORDER BY f.sku COLLATE "C"
+     FOR UPDATE OF f
+`;
+
+/** Dá a uma combinação o preço que o produto acabou de ter. */
+export const SQL_PRECO_DO_PRODUTO = `
+  UPDATE platform.offer_terms f
+     SET preco_tipo = p.preco_tipo, preco_minor = p.preco_minor, preco_valido_ate = p.preco_valido_ate,
+         preco_atualizado_at = p.preco_atualizado_at, atualizado_at = clock_timestamp()
+    FROM platform.offer_terms p
+   WHERE f.tenant_id = $1 AND f.sku = $2 AND p.tenant_id = f.tenant_id AND p.sku = f.variante_de
+`;
+
+/** Dá a todas as combinações a categoria do produto. */
+export const SQL_CATEGORIA_DO_PRODUTO = `
+  UPDATE platform.offer_terms f SET categoria = p.categoria, atualizado_at = clock_timestamp()
+    FROM platform.offer_terms p,
+         (SELECT tenant_id, sku FROM platform.offer_terms
+           WHERE tenant_id = $1 AND variante_de = $2 AND deleted_at IS NULL ORDER BY sku COLLATE "C" FOR UPDATE) presas
+   WHERE f.tenant_id = presas.tenant_id AND f.sku = presas.sku
+     AND p.tenant_id = f.tenant_id AND p.sku = f.variante_de
 `;
 
 /**
@@ -275,16 +321,17 @@ export const SQL_ARTIGO_REPARTIDO = `
  * **Com a quantidade e a reserva da `0033`**, que a `offer_terms` tem e que
  * nenhuma outra leitura do módulo devolve. As arquivadas não entram: arquivar é
  * terminal, e uma linha que não se pode editar não pertence a uma lista de
- * edição. O `LIMIT $2` com uma linha a mais distingue «acabou» de «há mais».
+ * edição. As combinações de um produto (KAM-389) estão na página dele. O `LIMIT $2` com uma linha a mais distingue «acabou» de «há mais».
  */
 export const SQL_LISTAR_OFERTAS = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
          ficha_recusada_at IS NOT NULL AS ficha_por_corrigir,
          CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
+         eixos IS NOT NULL AS com_variantes,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
-   WHERE tenant_id = $1 AND deleted_at IS NULL AND estado <> 'arquivado'
+   WHERE tenant_id = $1 AND deleted_at IS NULL AND estado <> 'arquivado' AND variante_de IS NULL
    ORDER BY nome, sku
    LIMIT $2
 `;
@@ -294,6 +341,7 @@ export const SQL_OFERTA_DO_PAINEL = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
          CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
+         eixos IS NOT NULL AS com_variantes,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
@@ -370,7 +418,7 @@ export const SQL_PESQUISAR = `
     FROM platform.offer_terms
    WHERE tenant_id = $1
      AND estado = 'publicado'
-     AND deleted_at IS NULL
+     AND deleted_at IS NULL AND variante_de IS NULL
      AND nome % $2
    ORDER BY similarity(nome, $3) DESC, nome
    LIMIT $4

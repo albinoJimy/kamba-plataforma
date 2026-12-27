@@ -348,6 +348,9 @@ export const SQL_FOTOS_REPETIDAS = `
  * avaliam (a `outra`) e quem é referência decide-o o código (`./precos.ts`), e
  * não esta consulta: uma fonte.
  *
+ * Um produto com variantes (KAM-389) conta uma vez, com o preço mais baixo das combinações: cem combinações
+ * não podem ser cem referências da categoria.
+ *
  * Sem `LIMIT`, e é deliberado: a mediana de uma categoria precisa de todas as
  * ofertas dela, e um corte punha a referência a depender da ordem.
  * shortcut: a volta lê o catálogo publicado inteiro para a memória do processo
@@ -357,11 +360,13 @@ export const SQL_FOTOS_REPETIDAS = `
  * moeda e tenant excluído).
  */
 export const SQL_OFERTAS_COM_PRECO = `
-  SELECT o.tenant_id::text AS tenant_id, o.sku, o.categoria, o.currency, o.preco_tipo,
-         o.preco_minor::text AS preco_minor
+  SELECT o.tenant_id::text AS tenant_id, o.sku, o.categoria, o.currency, coalesce(r.preco_tipo, o.preco_tipo) AS preco_tipo,
+         coalesce(r.preco_minor, o.preco_minor)::text AS preco_minor
     FROM platform.offer_terms o
-   WHERE o.estado = 'publicado' AND o.deleted_at IS NULL
-     AND o.preco_tipo IN ('fixo', 'a_partir_de') AND o.categoria IS NOT NULL
+    LEFT JOIN LATERAL (
+         SELECT v.* FROM platform.resumo_das_variantes(o.tenant_id, o.sku) v WHERE o.eixos IS NOT NULL) r ON true
+   WHERE o.estado = 'publicado' AND o.deleted_at IS NULL AND o.variante_de IS NULL
+     AND coalesce(r.preco_tipo, o.preco_tipo) IN ('fixo', 'a_partir_de') AND o.categoria IS NOT NULL
    ORDER BY o.categoria, o.currency, o.tenant_id, o.sku
 `;
 
@@ -374,7 +379,7 @@ export const SQL_OFERTAS_COM_PRECO = `
 export const SQL_OFERTAS_SEM_CATEGORIA = `
   SELECT count(*)::int AS n
     FROM platform.offer_terms
-   WHERE estado = 'publicado' AND deleted_at IS NULL AND categoria IS NULL
+   WHERE estado = 'publicado' AND deleted_at IS NULL AND categoria IS NULL AND variante_de IS NULL
 `;
 
 /**

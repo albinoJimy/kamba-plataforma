@@ -79,6 +79,7 @@ export const TEXTOS_DA_LINHA: Readonly<Record<string, string>> = {
   abaixo_do_reservado: "A quantidade é menor do que a que já está reservada em encomendas.",
   codigo_barras_de_outro_produto: "Outro produto da loja já tem este código de barras. Tire-o de lá na página desse produto e ponha-o aqui.",
   stock_repartido: "Este produto tem o stock repartido por pontos. Mude a quantidade na página dele, ou volte lá a um só total.",
+  produto_com_variantes: "Este produto tem variantes, ou é uma delas. O nome e o stock mudam-se na página do produto.",
   mudou_entretanto: "A importação parou e foi retomada mais tarde, e este produto mudou entretanto. Confirme os valores e carregue só esta linha.",
   recusada_pela_base: "Não foi possível gravar este produto. Se repetir e continuar, fale com a equipa KAMBÁ.",
 };

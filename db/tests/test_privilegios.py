@@ -4548,6 +4548,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.confirmacao_manual_sem_resposta": {"kamba_pay_encomendas"},
     "platform.cobranca_com_recebido": {"kamba_pay_encomendas"},
     "platform.cobranca_situacao": {"kamba_app"},
+    "platform.offer_terms_variante_do_pai": set(),
     "platform.oferta_publicavel": {"kamba_app", "kamba_batch"},
     # KAM-339 (0102): o painel consome a ligacao e grava a marca de acerto.
     "platform.offboarding_acertar": {"kamba_app"},
@@ -4597,6 +4598,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.revisao_aprovada": {"kamba_batch"},
     "platform.screening_decision_humano_so_do_lote": set(),
     "platform.screening_decision_imutavel": set(),
+    "platform.resumo_das_variantes": {"kamba_app", "kamba_batch"},
     "platform.stock_consumir_reservas": {"kamba_app"},
     "platform.stock_declarar": {"kamba_app"},
     "platform.stock_points_auditar": set(),
@@ -4607,6 +4609,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.stock_reserva_transicao_valida": set(),
     "platform.ten_consumir": {"kamba_app", "kamba_batch"},
     "platform.ten_periodo": {"kamba_app", "kamba_batch"},
+    "platform.variantes_definir": {"kamba_app"},
     # KAM-318 (0100): o `pay` le o `manual_max_minor` do `ManualProvider`.
     "platform.ten_tecto": {"kamba_app", "kamba_batch", "kamba_pay_encomendas"},
     "platform.ten_usage_so_sobe": set(),

@@ -109,7 +109,11 @@ export const SQL_POR_LEMBRAR = `
                    FROM jsonb_array_elements(c.linhas) AS l(linha)
                    JOIN platform.offer_terms o
                      ON o.tenant_id = c.tenant_id AND o.sku = l.linha ->> 'sku'
-                  WHERE o.estado = 'publicado' AND o.deleted_at IS NULL
+                  WHERE o.estado = 'publicado' AND o.deleted_at IS NULL AND o.eixos IS NULL
+                    AND (o.variante_de IS NULL OR EXISTS (
+                      SELECT 1 FROM platform.offer_terms p
+                       WHERE p.tenant_id = o.tenant_id AND p.sku = o.variante_de
+                         AND p.estado = 'publicado' AND p.deleted_at IS NULL))
                     AND (o.stock_quantidade IS NULL OR o.stock_quantidade > o.stock_reservada)) AS vende_se,
          (SELECT max(v.last_inbound_at) FROM platform.conversations v
            WHERE v.tenant_id = c.tenant_id AND v.contact_id = c.contact_id) AS escreveu_at

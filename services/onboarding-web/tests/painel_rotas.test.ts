@@ -47,6 +47,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, RotaDoPainel, Exigencia])[] =
   ["GET /painel/pontos-de-stock", "pontos_de_stock", "painel"],
   ["POST /painel/pontos-de-stock", "ponto_de_stock_gravar", "painel"],
   ["POST /painel/produtos/:id/stock", "stock_gravar", "painel"],
+  ["POST /painel/produtos/:id/variantes", "variantes_gravar", "painel"],
   ["GET /painel/devolucoes", "devolucoes", "painel"],
   ["GET /painel/devolucoes/modelo", "devolucoes_modelo", "painel"],
   ["POST /painel/devolucoes", "devolucao_gravar", "painel"],

@@ -790,12 +790,12 @@ def semear_catalogo(como: Como, chamar: Chamar) -> None:
 
 
 def por_indexar(como: Como) -> list[str]:
-    """As ofertas publicadas sem linha visivel no indice."""
+    """As ofertas publicadas sem linha visivel no indice. Uma combinacao nao a tem (KAM-389)."""
     with como("app") as c:
         c.execute(
             "SELECT o.sku FROM platform.offer_terms o "
             " WHERE o.tenant_id = %s AND o.estado = 'publicado' AND o.deleted_at IS NULL "
-            "   AND NOT EXISTS (SELECT 1 FROM idx.search_doc d WHERE d.tenant_id = o.tenant_id "
+            "   AND o.variante_de IS NULL AND NOT EXISTS (SELECT 1 FROM idx.search_doc d WHERE d.tenant_id = o.tenant_id "
             "                      AND d.product_ref = o.sku AND d.visivel) ORDER BY o.sku",
             (TENANT,),
         )

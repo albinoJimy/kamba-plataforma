@@ -62,7 +62,7 @@ def no_com(rota, **corpo):
         raise Falhou("o Pod do painel nao respondeu (codigo %d)" % feito.returncode)
     if r["http"] != 200:
         raise Falhou("o COM recusou %s (HTTP %s)" % (rota, r["http"]))
-    return r["corpo"]["valor"]
+    return r["corpo"].get("valor")  # publicar nao devolve nenhum
 
 
 def oferta(sku):

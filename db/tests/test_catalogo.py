@@ -2549,7 +2549,9 @@ class TestConvencoes(ComBase):
         #
         # **181** desde a revisao dos pontos de stock (KAM-391): `stock_points_tenant_fk`,
         # `stock_levels_tenant_fk`, a `stock_levels_oferta_fk` e tres compostas para um ponto da mesma loja.
-        self.assertEqual(len(linhas), 181)
+        #
+        # **182** desde a revisao das variantes (KAM-389): a `offer_terms_variante_de_fk`, da combinacao para o produto.
+        self.assertEqual(len(linhas), 182)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

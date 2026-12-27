@@ -83,6 +83,7 @@ export const RECUSAS_AO_APLICAR = [
   "abaixo_do_reservado",
   "codigo_barras_de_outro_produto",
   "stock_repartido",
+  "produto_com_variantes",
   "mudou_entretanto",
   "recusada_pela_base",
 ] as const;
@@ -423,6 +424,15 @@ async function aplicarLinha(
   const nome = linha.nome ?? antes?.nome;
   const preco = linha.preco ?? (antes === null ? undefined : { tipo: antes.precoTipo, minor: antes.precoMinor });
   if (nome === undefined || preco === undefined) throw new LinhaRecusadaError("produto_novo_incompleto");
+  // KAM-389: o nome muda-se na página do produto, e o stock é o das combinações.
+  const daCombinacao = (antes?.varianteDe ?? null) !== null;
+  if (
+    ((antes?.comVariantes === true || daCombinacao) && antes?.nome !== nome) ||
+    (antes?.comVariantes === true && linha.stock !== undefined) ||
+    (daCombinacao && linha.categoria !== undefined && linha.categoria !== antes?.categoria)
+  ) {
+    throw new LinhaRecusadaError("produto_com_variantes");
+  }
   if (linha.stock !== undefined && antes !== null && BigInt(linha.stock) < antes.stockReservada) {
     throw new LinhaRecusadaError("abaixo_do_reservado", Number(antes.stockReservada));
   }

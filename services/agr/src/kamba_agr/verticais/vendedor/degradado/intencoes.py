@@ -161,6 +161,10 @@ _FALTA_DO_ID: Final = re.compile(
 #: forma nao e nosso.
 _SKU_DO_ID: Final = FORMA_DO_SKU_NO_ID
 
+#: O que vem depois do `sku` num valor de um eixo (KAM-389): o eixo e o valor na forma simples, ou a
+#: pagina a seguir a um valor.
+_VALOR_DO_ID: Final = re.compile(r"[a-z0-9-]{1,40}:\+?[a-z0-9-]{1,40}")
+
 
 def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
     """`(prefixo, valor)` de um id de conjunto dinamico, ou `None` (KAM-375).
@@ -186,6 +190,9 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             ):
                 return prefixo, f"{sku}:{int(n)}" if sku else str(int(n))
             return None
+        if prefixo == PREFIXO_DE_VARIANTE and ":" in valor:
+            sku, _, resto = valor.partition(":")
+            return (prefixo, valor) if _SKU_DO_ID.fullmatch(sku) and _VALOR_DO_ID.fullmatch(resto) else None
         if prefixo == PREFIXO_DA_CATEGORIA:
             return (prefixo, valor) if valor in TITULO_DA_CATEGORIA else None
         if prefixo == PREFIXO_DA_FALTA:
@@ -208,6 +215,8 @@ def intencao_da_opcao(botao: str) -> str | None:
     if botao in INTENCAO_DA_OPCAO:
         return INTENCAO_DA_OPCAO[botao]
     escolhida = opcao_seleccionada(botao)
+    if escolhida and escolhida[0] == PREFIXO_DE_VARIANTE and ":" in escolhida[1]:
+        return "comprar"  # KAM-389: escolher a cor e um passo da compra, e trata-o o `cart_build`
     return INTENCAO_DO_PREFIXO[escolhida[0]] if escolhida else None
 
 

@@ -116,6 +116,7 @@ from .encomenda_expirada import EncomendasExpiradas
 from .encomenda_incerta import EncomendasIncertas
 from .encomendas_abertas import EncomendasAbertas
 from .ficha_do_produto import FichasDoProduto
+from .variantes_do_produto import VariantesDoProduto
 from .cancelamento_da_encomenda import CancelamentosPeloCom
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
@@ -464,6 +465,10 @@ VARIAVEL_DA_CONSULTA_DA_ENCOMENDA = "KAMBA_CONSULTA_DA_ENCOMENDA"
 #: botoes. **O COM sobe antes com a `COM_FICHA_DO_PRODUTO`**: sem ela nenhum produto tem ficha.
 #: Desligada por omissao: os textos esperam pela aprovacao do fundador.
 VARIAVEL_DA_FICHA = "KAMBA_FICHA_DO_PRODUTO"
+#: KAM-389. Um produto com variantes pergunta a cor, o tamanho e o resto, um de cada vez, e compra-se a
+#: combinacao: so `ligada` a liga, com a `VARIAVEL_DA_FICHA`. **Liga-se antes da `COM_VARIANTES`**, que e a
+#: que deixa criar variantes no painel: sem ela o COM recusa a compra desses produtos.
+VARIAVEL_DAS_VARIANTES = "KAMBA_VARIANTES"
 #: KAM-397. O ponto de levantamento no carrinho, na confirmacao e na informacao da loja: so
 #: `ligada` o liga, e so com as duas flags de que precisa. Desligada por omissao: **uma loja sem
 #: ponto nenhum deixa de poder registar encomendas**, pelo que a loja configura-se antes, e os
@@ -1436,6 +1441,9 @@ def main() -> int:
         "encomenda_a_pagar": encomendas_pelo_com,
         "fichas": FichasDoProduto(cliente_do_com)
         if cliente_do_com is not None and os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada"
+        else None,
+        "variantes": VariantesDoProduto(cliente_do_com)
+        if cliente_do_com is not None and os.environ.get(VARIAVEL_DAS_VARIANTES, "") == "ligada"
         else None,
         "comprovativo": comprovativo,
         "comprovativo_de_transferencia": de_transferencia,

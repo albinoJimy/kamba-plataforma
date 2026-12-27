@@ -174,6 +174,8 @@ class TestEstadoInicial(unittest.TestCase):
             # KAM-460: o colega chega no turno seguinte ao do «cancelar».
             "cancelamento_pedido",
             "identificacao",
+            # KAM-389: responde-se a um eixo de cada vez, cada um no seu turno.
+            "variante",
         } | contadores_de_ids()
         for chave in fora:
             self.assertNotIn(chave, estado, chave)

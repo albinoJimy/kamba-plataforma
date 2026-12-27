@@ -333,6 +333,8 @@ class TestOsPrivilegios(ComOfertas):
                 "ficha_recusada_at",
                 # KAM-385: o codigo de barras, pelo `/internal/set-offer` e pela importacao.
                 "codigo_barras",
+                # KAM-389: muda-se o nome de um valor sem fazer outra combinacao.
+                "variante_valores",
             },
         }
         todas = {
@@ -381,6 +383,10 @@ class TestOsPrivilegios(ComOfertas):
                 "ficha_recusada_at",
                 # KAM-385 (0149).
                 "codigo_barras",
+                # KAM-389 (0153): os `eixos` escreve-os a `variantes_definir`.
+                "eixos",
+                "variante_de",
+                "variante_valores",
             ),
         }
         for tabela, colunas in todas.items():
