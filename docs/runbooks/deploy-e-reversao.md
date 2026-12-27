@@ -72,13 +72,14 @@ que com duas réplicas dá **uma réplica nova de cada vez e zero indisponíveis
 controlador sobe uma, espera pela sonda de prontidão (o `/healthz`), e só então manda
 `SIGTERM` a uma antiga, que tem o `terminationGracePeriodSeconds` (30 s) para esvaziar.
 Uma réplica nova que nunca fica pronta **nunca recebe tráfego**, e as antigas continuam a
-servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. Há três excepções. Uma é o
+servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. Há quatro excepções. Uma é o
 `com` (KAM-459, `SOBREPOEM` no `tools/k3s_staging/gerar.py`): sobe um novo antes de parar o
 antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e acaba os pedidos a meio dentro dos mesmos 30 s.
 A segunda é o `gwy-canais` (KAM-515), só em `staging`, que faz como o `com` e tem 180 s para acabar os pedidos a meio.
 A terceira é a entrada pública, o `proxy-tls` (KAM-490): o mesmo, com os 10 s num `preStop`, e o novo só fica pronto quando a rede
 dele já responde. Um `Caddyfile` que não carregue deixa o Pod novo em `CrashLoopBackOff` e o antigo a servir, e a reversão repõe o
-ficheiro das rotas antes dos Deployments.
+ficheiro das rotas antes dos Deployments. A quarta é o `onboarding-web`, o painel e o registo (KAM-521): faz como o `com`, e só abre a
+porta depois de a base lhe responder. O `onboarding-lote` e o `onboarding-provisionamento`, que correm as tarefas, continuam a parar.
 Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot e o LiteLLM só param
 quando a versão, a configuração ou os segredos deles mudam.
 Os serviços que respondem por HTTP têm também uma sonda só de arranque (KAM-469), de 3 em 3 s até à primeira
@@ -494,3 +495,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.4 | Dezembro 2026 | O KAM-469 no §3.1: a sonda só de arranque dos serviços que respondem por HTTP, e o reinício que ela pode causar | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | O KAM-470 no §6.4: o comando que corre as medições de um lote de seguida | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | O KAM-490 no §3.1: a entrada pública troca-se sem parar, e a reversão repõe-lhe o ficheiro das rotas | Equipa KAMBÁ |
+| 1.7 | Dezembro 2026 | O KAM-521 no §3.1: o painel e o registo trocam-se sem parar | Equipa KAMBÁ |

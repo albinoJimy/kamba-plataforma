@@ -259,6 +259,18 @@ export class Otp {
       await this.#alertarUmaVez(agora, onboardingId);
       return { enviado: false, recusa: "orcamento" };
     }
+    // **A vez do telefone reserva-se numa operação só, antes de guardar o desafio** (KAM-521).
+    // O `podeEnviar` de cima só lê: dois pedidos ao mesmo tempo passavam ambos por ele, saíam dois
+    // SMS, e o código do primeiro já não servia. Quem perde a reserva não gasta orçamento nem troca
+    // o código de quem a ganhou.
+    const reservou = await this.#contadores.reservar(
+      chaveDoTelefone,
+      agora,
+      JANELA_DE_ENVIOS_MS,
+      this.intervaloSegundos * 1000,
+      this.enviosPorJanela,
+    );
+    if (!reservou) return { enviado: false, recusa: (await this.podeEnviar(telefone)) ?? "intervalo" };
     await this.#contadores.anotar(CHAVES.orcamento, agora, JANELA_DO_ORCAMENTO_MS);
 
     const codigo = this.#gerar();
@@ -275,7 +287,6 @@ export class Otp {
       expiraEm,
       tentativas: 0,
     });
-    await this.#contadores.anotar(chaveDoTelefone, agora, JANELA_DE_ENVIOS_MS);
     try {
       await this.#provedor.enviar(
         telefone,

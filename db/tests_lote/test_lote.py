@@ -230,6 +230,10 @@ TESTES_OBRIGATORIOS = (
     "KAM-236: dois registos concorrentes do mesmo NIF dão um caso, e a mesma chave concorrente também",
     "KAM-236: vinte anotações de dois processos somam vinte, e o trocarUltimo concorrente devolve null uma vez",
     "KAM-236: uma sessão revogada continua revogada depois do reinício, e o corte de um tenant não toca o outro",
+    # KAM-521: os pedidos de codigo ao mesmo tempo, num servidor e em dois.
+    "KAM-521: cinco pedidos de código ao mesmo tempo mandam um só SMS, com 1 servidor(es)",
+    "KAM-521: cinco pedidos de código ao mesmo tempo mandam um só SMS, com 2 servidor(es)",
+    "KAM-521: a reserva não passa do máximo da janela, e uma vaga volta quando a janela anda",
     # KAM-209: o preço anómalo contra a base — as 19 e 20 referências e as
     # fronteiras (Testes Requeridos), a `outra` e as sem categoria, e o
     # isolamento: a mediana atravessa tenants só pelo `kamba_batch`.

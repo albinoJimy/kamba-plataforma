@@ -214,8 +214,8 @@ class TestGerar(unittest.TestCase):
         self.assertIn(f"namespaces {gerar.ESPACO}\n", gerar.COREFILE)
         self.assertIn("rcode NXDOMAIN", gerar.COREFILE)
 
-    def test_so_tres_se_sobrepoem_entre_os_de_uma_replica(self):
-        """KAM-459, KAM-490: o `com` e o `proxy-tls` nao param na troca, nem o `gwy-canais` (KAM-515), que so `staging` corre."""
+    def test_so_quatro_se_sobrepoem_entre_os_de_uma_replica(self):
+        """KAM-459, KAM-490, KAM-521: o `com`, o `proxy-tls` e o `onboarding-web` nao param, nem o `gwy-canais` (KAM-515), so de `staging`."""
         for amb in (STAGING, PROD):
             trocas = {}
             for caminho in sorted((RAIZ / amb.manifestos).glob("*.yaml")):
@@ -223,7 +223,7 @@ class TestGerar(unittest.TestCase):
                     if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS and o["spec"]["replicas"] == 1:
                         trocas[o["metadata"]["name"]] = o["spec"]["strategy"]
             with self.subTest(amb.nome):
-                for nome in ("com", "proxy-tls", *(("gwy-canais",) if amb is STAGING else ())):
+                for nome in ("com", "onboarding-web", "proxy-tls", *(("gwy-canais",) if amb is STAGING else ())):
                     self.assertEqual(
                         trocas.pop(nome), {"rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0}, "type": "RollingUpdate"}
                     )

@@ -11,7 +11,7 @@
 # ligacao usada gastou 2,4 MB no ensaio (394 ligacoes, 927 MB), e o limite de memoria da base e 5 GB.
 
 version: 1
-max_connections: 420
+max_connections: 450
 reserved_connections: 2
 superuser_reserved_connections: 3
 folga_por_cento: 20

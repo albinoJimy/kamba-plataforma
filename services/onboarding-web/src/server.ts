@@ -55,7 +55,7 @@
 
 import { serve } from "@hono/node-server";
 import pg from "pg";
-import { port, vigiarConjunto } from "@kamba/core-ts";
+import { pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
 import type { GateDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados, cifraDoContacto, ContactoPorSms } from "@kamba/core-ts/avisos";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
@@ -987,6 +987,18 @@ const app = createApp(log, {
   proxiesDeConfianca: proxiesDeConfianca(),
 }, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia));
 
+// KAM-521. A porta só abre depois de a base responder: numa instalação o servidor antigo pára quando este
+// diz que está pronto, e o `/healthz` não consulta a base. Uma base que caia **depois** não tira o servidor
+// de serviço, como até aqui.
+if (poolDaInscricao !== null) {
+  try {
+    await poolDaInscricao.query("SELECT 1");
+  } catch (erro) {
+    log.excepcao(erro, "arranque_sem_base");
+    throw new ArranqueAbortadoError(SERVICE, "a base não respondeu à ligação da inscrição");
+  }
+}
+
 const servidor = serve({ fetch: app.fetch, hostname, port: listenPort }, () => {
   // O anfitrião e a porta não estão na *allowlist* de `docs/tecnica/08` §7.3,
   // e por isso não saem: quem os quer saber lê a configuração do contentor.
@@ -994,5 +1006,6 @@ const servidor = serve({ fetch: app.fetch, hostname, port: listenPort }, () => {
 });
 
 // KAM-469. O Node é o processo 1 do contentor e, sem isto, ignora o `SIGTERM`: uma instalação
-// esperava 30 s até o matar, com o painel em baixo. Os pedidos a meio acabam, e o processo sai.
-process.once("SIGTERM", () => servidor.close(() => process.exit(0)));
+// esperava 30 s até o matar, com o painel em baixo. Desde o KAM-521 o novo já atende, e este continua uns
+// segundos por quem ainda tem o endereço dele; os pedidos a meio acabam, e o processo sai.
+process.once("SIGTERM", () => pararSemCortar(servidor, () => process.exit(0)));
