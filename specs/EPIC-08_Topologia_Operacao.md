@@ -123,6 +123,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-521](tickets/KAM-521.md) | O painel e o registo deixam de parar quando uma instalação troca o `onboarding-web` | fix | S | P2 | KAM-490 |
 | [KAM-522](tickets/KAM-522.md) | A entrada pública é sondada de minuto a minuto, e avisa quando deixa de responder | feat | S | P2 | KAM-490 |
 | [KAM-527](tickets/KAM-527.md) | Um alerta grave chega por SMS ao telefone de quem opera | feat | M | P1 | KAM-483 |
+| [KAM-528](tickets/KAM-528.md) | As medições em `staging` fecham as encomendas que pagam, para não limitarem a loja de teste | chore | S | P2 | KAM-493 |
 
 ---
 
