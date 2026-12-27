@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.314"
+versao_dicionario: "1.315"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -36685,6 +36685,14 @@ entradas:
       - "levantar"
       - "falhado"
       - "numero_divergente"
+      - "aguarda_catalogo"
+      - "aguarda_teste"
+      - "falhou"
+      - "onboarding_smoke"
+      - "e2e"
+      - "evidencia_ref"
+      - "smoke"
+      - "numero_solto"
     variantes_literais: []
   - seccao: "3.177"
     conceito: "Os comandos da consola"

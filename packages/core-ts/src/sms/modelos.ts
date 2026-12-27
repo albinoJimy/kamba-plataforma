@@ -283,13 +283,13 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
   guia_reconectar: {
     nome: "guia_reconectar",
     finalidade: "aviso_de_servico",
-    corpo: "KAMBA: o numero do WhatsApp da sua loja foi desligado. Para o ligar outra vez, fale com o seu contacto da KAMBA.",
+    corpo: "KAMBA: o numero do WhatsApp da sua loja foi desligado. Para o ligar outra vez, volte a pagina de registo.",
     parametros: [],
   },
   guia_sincronizacao_falhou: {
     nome: "guia_sincronizacao_falhou",
     finalidade: "aviso_de_servico",
-    corpo: "KAMBA: a ligacao do numero do WhatsApp nao acabou a tempo. Para a repetir, fale com o seu contacto da KAMBA.",
+    corpo: "KAMBA: a ligacao do numero do WhatsApp nao acabou a tempo. Para a repetir, volte a pagina de registo.",
     parametros: [],
   },
   guia_sincronizacao_lembrete: {
