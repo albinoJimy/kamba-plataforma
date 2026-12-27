@@ -280,9 +280,9 @@ class TestCiclo(unittest.TestCase):
         self.assertEqual(len(voltas), 2)
 
     def test_o_desfecho_diz_as_fases_que_falharam_e_nunca_o_tenant(self) -> None:
-        self.assertEqual(desfecho(ResultadoDaVolta()), ("offboarding_dados_volta_concluida", None))
+        self.assertEqual(desfecho(ResultadoDaVolta()), ("offboarding_dados_volta_concluida", ()))
         self.assertEqual(desfecho(ResultadoDaVolta(falhas=["purga", "certificado"])),
-                         ("offboarding_dados_volta_com_falhas", "purga,certificado"))
+                         ("offboarding_dados_volta_com_falhas", ("purga", "certificado")))
 
 
 class TestSonda(unittest.TestCase):

@@ -10,6 +10,8 @@ import type { Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 
+import { umaLinhaPorFalha } from "./falhas.ts";
+
 export const SQL_REGISTO_EXPIRAR = `
   UPDATE platform.payment_confirmer_requests SET estado = 'expirado', decidido_at = now()
    WHERE estado = 'pedido' AND prazo <= now()
@@ -81,7 +83,9 @@ export async function registarSegundasPessoas(lote: ConjuntoDoLote): Promise<Res
 export async function voltaDoRegisto(lote: ConjuntoDoLote, log: Pick<Logger, "info" | "error">): Promise<void> {
   try {
     const r = await registarSegundasPessoas(lote);
-    if (r.falhas.length > 0) log.error({ outcome: "segunda_pessoa_volta_com_falhas", error_code: r.falhas[0] ?? "" });
+    // Uma linha por código, e não por loja. O `40P01` escreve-se `40_P01`, a forma que o *logger* aceita.
+    const codigos = [...new Set(r.falhas.map((f) => f.replace(/^(\d+)([A-Z])/, "$1_$2")))];
+    if (codigos.length > 0) umaLinhaPorFalha(log, "segunda_pessoa_volta_com_falhas", codigos);
     else log.info({ outcome: "segunda_pessoa_volta_concluida" });
   } catch {
     log.error({ outcome: "segunda_pessoa_volta_falhou", error_code: "segunda_pessoa_volta_falhou" });
