@@ -141,7 +141,7 @@ export function rotasDosAvisosPorSms(app: Hono, { opcoes, log, relogio, metricas
     if (p instanceof Response) return p;
     const codigo = p.corpo["codigo"];
     if (typeof codigo !== "string") return recusar("avisos_sms_confirmar", "invalido", "corpo", 400, p.renovar);
-    if ((await p.o.contacto.confirmar(p.tenantId, codigo)) !== "acertou") {
+    if ((await p.o.contacto.confirmar(p.tenantId, codigo, new Date(p.emitida * 1000))) !== "acertou") {
       return recusar("avisos_sms_confirmar", "invalido", "codigo", 422, p.renovar);
     }
     log?.info({ outcome: "painel_sms_ligado" });
@@ -174,7 +174,7 @@ export function rotasDosAvisosPorSms(app: Hono, { opcoes, log, relogio, metricas
     }
     const corpo = await corpoDaReentrada(c);
     if (corpo === null) return recusar(rota, "invalido", "corpo", 400, renovar);
-    return { o, tenantId: s.tenantId, corpo, renovar };
+    return { o, tenantId: s.tenantId, emitida: s.emitida, corpo, renovar };
   }
 
   function recusar(rota: RotaDosAvisos, motivo: MotivoDeErro, erro: string, estado: number, renovar: Record<string, string> = {}) {

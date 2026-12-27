@@ -18,6 +18,7 @@
 
 import type { Contadores, OtpProvider, RepositorioDeOtp } from "../inscricao/contrato.ts";
 import type { Telefone } from "../inscricao/identificadores.ts";
+import { SQL_ESPERAR_PELA_TROCA } from "../inscricao/sql.ts";
 import { Otp, type RecusaDeEnvio, type Veredicto } from "../inscricao/otp.ts";
 import { TokenCifradoInvalidoError } from "../onboarding/cifra.ts";
 import type { ClienteSql } from "../tenant_guard/index.ts";
@@ -61,11 +62,16 @@ const SQL_APAGAR_DESAFIO = `
      SET confirmacao_hash = NULL, confirmacao_expira_em = NULL
    WHERE tenant_id = $1 AND canal = 'sms'`;
 
-/** Com o criptograma no predicado: um número trocado a meio não herda a prova do anterior. */
+/**
+ * Com o criptograma no predicado: um número trocado a meio não herda a prova do anterior. E só com a sessão ainda a valer
+ * (KAM-552): se o dono trocou de número depois de ela começar, quem está a provar já não é ele.
+ */
 const SQL_PROVAR = `
   UPDATE platform.owner_contacts
      SET verificado_at = $3, actualizado_at = $3
    WHERE tenant_id = $1 AND canal = 'sms' AND endereco_enc = $2
+     AND NOT EXISTS (SELECT 1 FROM platform.owner_phone_changes t
+                      WHERE t.tenant_id = $1 AND t.estado = 'feita' AND t.decidido_at >= $4)
    RETURNING id`;
 
 /** A linha fica sem o número: a aplicação não apaga linhas (dicionário §2). */
@@ -77,15 +83,18 @@ const SQL_RETIRAR = `
 
 /**
  * O número novo do dono entra no lugar do que lá está, se esse é de antes da troca. Sem número, os SMS estavam
- * desligados, e assim ficam. A hora é depois da da troca, senão a leitura recusava-o como ao outro.
+ * desligados, e assim ficam. A hora é depois da da troca, senão a leitura recusava-o como ao outro. O HMAC prende-o à
+ * última troca: uma passagem atrasada não repõe o número do meio.
  */
 const SQL_PASSAR = `
   UPDATE platform.owner_contacts c
      SET endereco_enc = $2, verificado_at = greatest($3::timestamptz, t.em + interval '1 millisecond'),
          confirmacao_hash = NULL, confirmacao_expira_em = NULL, confirmacao_tentativas = 0,
          invalido_at = NULL, motivo_invalido = NULL, actualizado_at = $3
-    FROM (SELECT max(decidido_at) AS em FROM platform.owner_phone_changes WHERE tenant_id = $1 AND estado = 'feita') t
+    FROM (SELECT decidido_at AS em, telefone_hmac FROM platform.owner_phone_changes WHERE tenant_id = $1 AND estado = 'feita'
+           ORDER BY decidido_at DESC, change_id DESC LIMIT 1) t
    WHERE c.tenant_id = $1 AND c.canal = 'sms' AND c.endereco_enc IS NOT NULL AND c.verificado_at <= t.em
+     AND t.telefone_hmac = ANY($4::text[])
    RETURNING c.id`;
 
 /**
@@ -152,20 +161,24 @@ export class ContactoPorSms {
     return r.enviado ? { enviado: true } : r;
   }
 
-  async confirmar(tenantId: string, codigo: string): Promise<Veredicto> {
+  /** `sessaoDesde`: quando começou a sessão de quem confirma. */
+  async confirmar(tenantId: string, codigo: string, sessaoDesde: Date): Promise<Veredicto> {
     // Lê-se o número antes do código: é a este que a prova diz respeito.
     const [c] = await this.#correr(tenantId, SQL_CONTACTO_POR_SMS, [tenantId]);
     if (c === undefined) return "sem_desafio";
     const veredicto = await this.#otp(tenantId).verificar(idDoDesafio(tenantId), codigo);
     if (veredicto !== "acertou") return veredicto;
-    const provado = await this.#correr(tenantId, SQL_PROVAR, [tenantId, c["endereco_enc"], this.#agora()]);
+    const provado = await naLoja(this.#o.app, tenantId, async (bd) => {
+      await bd.query(SQL_ESPERAR_PELA_TROCA, [tenantId]);
+      return linhas(bd, SQL_PROVAR, [tenantId, c["endereco_enc"], this.#agora(), sessaoDesde]);
+    });
     return provado.length === 1 ? "acertou" : "sem_desafio";
   }
 
-  /** Depois de uma troca, o número novo passa a receber o que o antigo recebia. Diz se mudou alguma coisa. */
+  /** Depois de uma troca, o número novo passa a receber o que o antigo recebia. Diz se mudou alguma coisa, e repetir não estraga. */
   async passarPara(tenantId: string, telefone: Telefone): Promise<boolean> {
     const cifrado = await this.#o.cifra.cifrar(tenantId, telefone.revelar());
-    return (await this.#correr(tenantId, SQL_PASSAR, [tenantId, cifrado, this.#agora()])).length === 1;
+    return (await this.#correr(tenantId, SQL_PASSAR, [tenantId, cifrado, this.#agora(), telefone.hmacs])).length === 1;
   }
 
   async retirar(tenantId: string): Promise<void> {
