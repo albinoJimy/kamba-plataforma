@@ -374,6 +374,20 @@ groups:
           qual_tenant: Le-se do campo tenant_id do registo; o runbook diz que linha procurar por motivo (OBS-I).
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 
+      # Uma passagem numa loja sem a conta ou sem os segredos do atendimento (KAM-447). A fila tenta de cinco em
+      # cinco minutos ate as 23 h, e cada tentativa conta: enquanto o cliente espera, a regra continua a tocar.
+      # A serie nao tem etiquetas e nasce a zero: nao leva o «nasceu». P2 porque o cliente ja foi avisado.
+      - alert: atendimento_por_configurar
+        expr: 'sum(increase(hnd_por_configurar_total[15m])) > 0'
+        for: 0m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: Um cliente pediu uma pessoa numa loja sem o atendimento configurado, e ninguem o recebeu.
+          qual_tenant: Le-se do campo tenant_id do registo `handoff_por_configurar` (OBS-I).
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/atendimento-por-configurar.md
+
       # ----------------------------------------------- a fila de mortos (KAM-465)
       #
       # As series sao lidas da `platform.events_dlq` pelo lider do `consumidor`, de

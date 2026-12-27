@@ -416,3 +416,14 @@ export const SQL_FORA_DO_SLA = `
      AND opened_at < now() - $2::interval
    ORDER BY opened_at DESC
 `;
+
+/**
+ * Diz que um cliente ficou à espera numa loja sem o atendimento configurado (KAM-447). O AGR
+ * avisa o dono; o evento leva só identificadores, e o texto faz-se com o estado de quando sai.
+ */
+export const SQL_EMITIR_POR_CONFIGURAR = `
+  SELECT platform.evt_emitir(
+           'conversation.handoff_blocked', 1::smallint, $1::uuid, 'conversation', $2::text,
+           jsonb_build_object('conversation_id', $2::text),
+           'P0', ARRAY['atendimento'])
+`;

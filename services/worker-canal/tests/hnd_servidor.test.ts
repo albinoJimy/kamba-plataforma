@@ -14,6 +14,7 @@ import { afterEach, test } from "node:test";
 
 import { MetricasDoHnd } from "@kamba/core-ts/hnd";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
+import { SecretAusenteError } from "@kamba/core-ts/secrets";
 import type pg from "pg";
 
 import {
@@ -27,6 +28,7 @@ import {
   mensagemDaPassagem,
   montagem,
 } from "../src/hnd_servidor.ts";
+import { TEXTOS_POR_CONFIGURAR } from "../src/por_configurar.ts";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const V = "33333333-3333-4333-8333-333333333333";
@@ -409,3 +411,43 @@ test("a paragem espera pela mensagem que esta a meio, e so ate ao tecto (KAM-487
   clearTimeout(vivo);
   assert.equal(saiu, true);
 });
+
+// ------------------------------------------------------------------ KAM-447
+
+for (const falta of ["chatwoot_bot_token", "chatwoot_user_token", "chatwoot_bot_secret"]) {
+  test(`sem o ${falta} no cofre a passagem fica degradada, sem falar com o Chatwoot, e o aviso nao promete a loja (KAM-447)`, async () => {
+    globalThis.fetch = (async () => assert.fail("nao ha com que falar com o Chatwoot")) as typeof fetch;
+    const { cliente, estado } = ligacao();
+    const original = cliente.query.bind(cliente) as (t: string) => Promise<unknown>;
+    (cliente as unknown as { query: (t: string) => Promise<unknown> }).query = (t: string) =>
+      t.includes("tc.phone_number_id")
+        ? Promise.resolve({ rows: [{ channel_id: "c-1", phone_number_id: "p-1", contact_id: PEDIDO.contactId }] })
+        : original(t);
+    const { p: base, enfileirados } = portas();
+    const corpos: unknown[] = [];
+    const p: Portas = {
+      ...base,
+      cofre: {
+        get: async (ref) => {
+          if (ref === `${falta}/${T}`) throw new SecretAusenteError(ref, "ensaio");
+          return "valor-do-cofre";
+        },
+      },
+      enviar: async (pedido) => {
+        corpos.push(pedido.corpo);
+        return { ok: true, id: "o-1", wamid: "w-1", repetido: false } as never;
+      },
+    };
+    const m = montagem({ connect: async () => cliente }, p);
+    const { aberto } = await m.passagem.abrir(PEDIDO);
+    assert.equal(aberto.estado, "degraded");
+    assert.equal(aberto.porConfigurar, true);
+    assert.deepEqual(enfileirados, [`abertura:${PEDIDO.handoffId}`]);
+    assert.ok(estado.sql.some((s) => s.includes("conversation.handoff_blocked")), "o dono nao foi avisado");
+
+    await m.avisarPausa!({ tenantId: T, conversationId: V, motivo: "handoff_degradado" });
+    assert.deepEqual(corpos, [
+      { tipo: "botoes", texto: TEXTOS_POR_CONFIGURAR.aoCliente, botoes: [{ id: "continuar", titulo: "Continuar" }] },
+    ]);
+  });
+}

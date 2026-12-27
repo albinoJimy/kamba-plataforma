@@ -151,6 +151,7 @@ import { CABECALHO_INTERNO as CABECALHO_DO_HND } from "./hnd.ts";
 
 import { baseDaGraphNoAmbiente } from "./graph_de_dev.ts";
 import { SERVICE, VERSION } from "./meta.ts";
+import { BOTOES_POR_CONFIGURAR, TEXTOS_POR_CONFIGURAR } from "./por_configurar.ts";
 
 const log = instalar(SERVICE);
 
@@ -502,6 +503,9 @@ export function maquinaDaEntrada(
  * `abertura:<handoff_id>` que o HND enfileirou; com o HND inalcançável (sem
  * resposta, 5xx, recusa), a entrada enfileira o pedido inteiro em
  * `passagem:<handoff_id>`, e o consumidor do anfitrião do HND abre-o quando voltar.
+ *
+ * **Numa loja sem o atendimento configurado** (KAM-447, `por_configurar` no 503) ninguém vai
+ * responder até alguém o configurar: a conversa fica em `pausada`, e o texto di-lo com o «Continuar».
  */
 export function modoPeloHnd(d: {
   readonly hnd: string;
@@ -509,6 +513,8 @@ export function modoPeloHnd(d: {
   readonly porta: MudarModo;
   readonly buscar?: typeof fetch;
   readonly log?: Logger;
+  /** Põe a conversa em `pausada` quando falta à loja o atendimento configurado (KAM-447). */
+  readonly pausar?: (tenantId: string, conversationId: string) => Promise<void>;
   /** Para o aviso ao cliente quando a passagem não abre (critério 10). */
   readonly avisar?: EnviarAviso;
   /** A fila `hnd-espelho`, para o pedido que o HND não recebeu (critério 10). */
@@ -530,6 +536,7 @@ export function modoPeloHnd(d: {
         resumo: origem.pedido === "colega" ? RESUMO_DO_COLEGA : RESUMO_DA_LOJA,
       };
       const pedidoEm = new Date().toISOString();
+      let porConfigurar = false;
       const estado = await buscar(`${d.hnd}/internal/handoff`, {
         method: "POST",
         headers: { "content-type": "application/json", [CABECALHO_DO_HND]: await d.credencial() },
@@ -539,7 +546,8 @@ export function modoPeloHnd(d: {
         // Um 200 sem `external_id` e uma passagem repetida que nunca abriu no Chatwoot
         // (a linha ficou `waiting` sem conversa): nao e uma passagem aberta.
         async (r) => {
-          const corpo = (await r.json().catch(() => null)) as { external_id?: unknown } | null;
+          const corpo = (await r.json().catch(() => null)) as { external_id?: unknown; por_configurar?: unknown } | null;
+          porConfigurar = r.status === 503 && corpo?.por_configurar === true;
           const aberta = typeof corpo?.external_id === "string" && corpo.external_id !== "";
           return r.status === 200 && !aberta ? -1 : r.status;
         },
@@ -547,8 +555,10 @@ export function modoPeloHnd(d: {
       );
       if (estado === 200) return;
       d.log?.warn({ outcome: "passagem_do_consentimento_recaiu", error_code: `hnd_${estado}` });
-      // O modo primeiro: o assistente calado é o que o cliente pediu, mesmo que o aviso falhe.
-      await d.porta(tenantId, conversationId, modo, origem);
+      // O modo primeiro: o assistente calado é o que o cliente pediu, mesmo que o aviso falhe. Numa
+      // loja sem o atendimento configurado (KAM-447) espera em pausa: de lá sai quando escrever.
+      if (porConfigurar && d.pausar !== undefined) await d.pausar(tenantId, conversationId);
+      else await d.porta(tenantId, conversationId, modo, origem);
       // 503 é uma passagem degradada, já na fila; -1 uma que existe sem conversa lá fora.
       if (estado !== 503 && estado !== -1 && d.fila !== undefined) {
         // `pedido_em`: um «PARAR» depois dele cancela a abertura (achado 1 da revisão da fase 4).
@@ -568,7 +578,9 @@ export function modoPeloHnd(d: {
               phoneNumberId: origem.phoneNumberId,
               idempotencyKey: `hnd:loja_quando_puder:${origem.wamid}`,
             },
-            { texto: MSG_LOJA_RESPONDE_QUANDO_PUDER, botoes: [] },
+            porConfigurar
+              ? { texto: TEXTOS_POR_CONFIGURAR.aoCliente, botoes: BOTOES_POR_CONFIGURAR }
+              : { texto: MSG_LOJA_RESPONDE_QUANDO_PUDER, botoes: [] },
           )
           .catch(() => null);
         if (saiu === null) d.log?.warn({ outcome: "aviso_da_loja_nao_saiu", tenant_id: tenantId });
@@ -1166,6 +1178,9 @@ async function principal(): Promise<void> {
         hnd,
         credencial: await credencialDoHnd(process.env),
         porta: maquina.portaDoConsentGate(),
+        pausar: async (tenantId, conversationId) => {
+          await maquina.disparar({ tenantId, conversationId }, "pausa_do_assistente");
+        },
         log,
         avisar: enviarAviso,
         fila: filaDoEspelho,

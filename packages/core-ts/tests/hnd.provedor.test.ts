@@ -31,15 +31,21 @@ import { describe, it } from "node:test";
 
 import { Logger } from "../src/logger/index.ts";
 import type { ChannelContext } from "../src/chr/index.ts";
+import { CofreInacessivelError, SecretAusenteError } from "../src/secrets/index.ts";
+import { PRAZO_DA_PASSAGEM_MS } from "../src/modos/index.ts";
 import {
+  AtendimentoPorConfigurarError,
   ClienteDoChatwoot,
   Handoff,
   METRICA_HANDOFFS,
   METRICA_PENDENTES,
+  METRICA_POR_CONFIGURAR,
   METRICA_RECUSAS,
   ProvedorIndisponivelError,
+  RECUO_POR_CONFIGURAR_MS,
   SQL_ABRIR_HANDOFF,
   SQL_CONTA,
+  SQL_EMITIR_POR_CONFIGURAR,
   SQL_FECHAR,
   NOTA_SEM_EFEITO,
   SQL_GRAVAR_CONVERSA,
@@ -56,6 +62,7 @@ import {
   RetomaIndisponivelError,
   RetomaRecusadaError,
   SemPrivilegioError,
+  TENTATIVAS_POR_CONFIGURAR,
   EVENTOS_SEM_EFEITO,
   estadoDe,
   lerAcontecimento,
@@ -131,6 +138,7 @@ class BaseFalsa {
       [SQL_MARCAR_ABERTA, "marcar_aberta"],
       [SQL_MARCAR_DEGRADADA, "marcar_degradada"],
       [SQL_CANCELAR_FALHADA, "cancelar_falhada"],
+      [SQL_EMITIR_POR_CONFIGURAR, "emitir_por_configurar"],
       [SQL_FECHAR, "fechar"],
       [SQL_GUARDAR_CONTA, "guardar_conta"],
       [SQL_CONTA, "conta"],
@@ -331,7 +339,7 @@ class ProvedorFalso {
   fechos = 0;
   emBaixo = false;
   readonly aberturas: AberturaNoProvedor[] = [];
-  /** KAM-378: a conta que não se cria (o `SemPrivilegioError` do anfitrião). */
+  /** KAM-378: a conta que não se cria. O `SemPrivilegioError` do anfitrião é a loja por configurar (KAM-447). */
   recusaDaConta: Error | null = null;
   /** KAM-378: uma recusa que não é indisponibilidade (o 422 do contacto), antes de criar nada. */
   recusa: Error | null = null;
@@ -489,10 +497,16 @@ class AgrFalso {
 /** A fila por porta, com a de-duplicação por `jobId` que a torna idempotente. */
 class FilaFalsa implements FilaDoEspelho {
   readonly jobs = new Map<string, Readonly<Record<string, unknown>>>();
+  readonly opcoes = new Map<string, Parameters<FilaDoEspelho["enfileirar"]>[2]>();
 
-  async enfileirar(jobId: string, carga: Readonly<Record<string, unknown>>): Promise<boolean> {
+  async enfileirar(
+    jobId: string,
+    carga: Readonly<Record<string, unknown>>,
+    opcoes?: Parameters<FilaDoEspelho["enfileirar"]>[2],
+  ): Promise<boolean> {
     if (this.jobs.has(jobId)) return false;
     this.jobs.set(jobId, carga);
+    this.opcoes.set(jobId, opcoes);
     return true;
   }
 
@@ -510,6 +524,8 @@ interface Montagem {
   readonly registo: Record<string, unknown>[];
   readonly cofre: { ref: string; segredo: string }[];
   readonly cofreConsultado: string[];
+  /** O que o cofre responde aos segredos da conta (KAM-447). */
+  readonly segredos: { erro: Error | null };
 }
 
 /**
@@ -579,6 +595,7 @@ function montar(chatwoot?: ChatwootFalso): Montagem {
   // provedor so mostra uma vez, e ha teste a afirmar que os dois entram.
   const cofre: { ref: string; segredo: string }[] = [];
   const cofreConsultado: string[] = [];
+  const segredos: { erro: Error | null } = { erro: null };
   // KAM-379: com um `ChatwootFalso`, a abertura e o fecho passam pelo cliente verdadeiro.
   const cliente =
     chatwoot === undefined
@@ -609,10 +626,13 @@ function montar(chatwoot?: ChatwootFalso): Montagem {
       cofreConsultado.push(tenantId);
       return SEGREDO;
     },
+    conferirSegredos: async () => {
+      if (segredos.erro !== null) throw segredos.erro;
+    },
     retomar: agr.retomar,
     log,
   });
-  return { hnd, bd, provedor, fila, agr, registo, cofre, cofreConsultado };
+  return { hnd, bd, provedor, fila, agr, registo, cofre, cofreConsultado, segredos };
 }
 
 function pedido(troca: Partial<PedidoDeHandoff> = {}): PedidoDeHandoff {
@@ -783,8 +803,8 @@ describe("a recusa do provedor fecha a passagem (KAM-378)", () => {
 
   it("**uma conta que nao se obtem tambem fecha a passagem** (o ensureAccount dentro do try)", async () => {
     const { hnd, bd, provedor } = montar();
-    provedor.recusaDaConta = new Error("sem privilegio para criar a conta");
-    await assert.rejects(hnd.openHandoff(pedido()), /sem privilegio/);
+    provedor.recusaDaConta = new RecusaDoProvedor(422, "conta");
+    await assert.rejects(hnd.openHandoff(pedido()), /respondeu 422/);
     assert.equal(bd.handoffs.get("h_abc")?.status, "cancelled");
   });
 
@@ -803,6 +823,107 @@ describe("a recusa do provedor fecha a passagem (KAM-378)", () => {
     provedor.recusa = new TypeError("forma inesperada");
     await assert.rejects(hnd.openHandoff(pedido()), TypeError);
     assert.equal(registo.find((l) => l["outcome"] === "handoff_falhou")?.["error_code"], "TypeError");
+  });
+});
+
+describe("uma loja sem o atendimento configurado (KAM-447)", () => {
+  const ausente = () => new SecretAusenteError(`chatwoot_bot_token/${TENANT}`, "ensaio");
+
+  it("**um segredo que falta deixa a passagem degraded, e nao cancelled**: nada chega ao provedor", async () => {
+    const { hnd, bd, provedor, fila, segredos, registo } = montar();
+    await hnd.ensureAccount(TENANT);
+    segredos.erro = ausente();
+
+    const r = await hnd.openHandoff(pedido());
+
+    assert.deepEqual(r, { externalId: "", repetido: false, estado: "degraded", porConfigurar: true });
+    assert.equal(bd.handoffs.get("h_abc")?.status, "degraded");
+    assert.equal(provedor.conversasAbertas, 0);
+    assert.ok(fila.jobs.has("abertura:h_abc"));
+    assert.ok(registo.some((l) => l["outcome"] === "handoff_por_configurar"));
+    assert.equal(hnd.metricas.ler()[METRICA_POR_CONFIGURAR], 1);
+  });
+
+  it("a conta por criar e a mesma falta", async () => {
+    const { hnd, bd, provedor } = montar();
+    provedor.recusaDaConta = new SemPrivilegioError("criarConta", "so no provisionamento");
+    const r = await hnd.openHandoff(pedido());
+    assert.equal(r.porConfigurar, true);
+    assert.equal(bd.handoffs.get("h_abc")?.status, "degraded");
+  });
+
+  it("**a fila tenta de cinco em cinco minutos ate ao fim da passagem**, e nao so uma hora", async () => {
+    const { hnd, fila, segredos } = montar();
+    await hnd.ensureAccount(TENANT);
+    segredos.erro = ausente();
+    await hnd.openHandoff(pedido());
+    assert.deepEqual(fila.opcoes.get("abertura:h_abc"), { tentativas: 276, recuoFixoMs: 300_000 });
+    assert.equal(TENTATIVAS_POR_CONFIGURAR * RECUO_POR_CONFIGURAR_MS, PRAZO_DA_PASSAGEM_MS);
+  });
+
+  it("diz que ha um cliente a espera, uma vez por passagem", async () => {
+    const { hnd, bd, segredos } = montar();
+    await hnd.ensureAccount(TENANT);
+    segredos.erro = ausente();
+    await hnd.openHandoff(pedido());
+    await hnd.openHandoff(pedido());
+    await assert.rejects(hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), AtendimentoPorConfigurarError);
+    assert.equal(bd.pedidos.filter((p) => p === "emitir_por_configurar").length, 1);
+  });
+
+  it("um evento que nao sai nao desfaz a passagem", async () => {
+    const { hnd, bd, segredos, registo } = montar();
+    await hnd.ensureAccount(TENANT);
+    segredos.erro = ausente();
+    const consultar = bd.query.bind(bd);
+    bd.query = (async (texto: string, valores?: readonly unknown[]) => {
+      if (texto === SQL_EMITIR_POR_CONFIGURAR) throw new Error("outbox");
+      return consultar(texto, valores);
+    }) as typeof bd.query;
+    assert.equal((await hnd.openHandoff(pedido())).estado, "degraded");
+    assert.ok(registo.some((l) => l["outcome"] === "por_configurar_nao_dito"));
+  });
+
+  it("**o segredo aparece entre duas tentativas: abre uma conversa, e nao duas**", async () => {
+    const chatwoot = new ChatwootFalso();
+    const { hnd, bd, segredos } = montar(chatwoot);
+    await hnd.ensureAccount(TENANT);
+    segredos.erro = ausente();
+    await hnd.openHandoff(pedido());
+    await assert.rejects(hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), ProvedorIndisponivelError);
+    assert.equal(chatwoot.conversas.length, 0);
+
+    segredos.erro = null;
+    const externo = await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo");
+    assert.equal(await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), externo);
+
+    assert.equal(chatwoot.conversas.length, 1);
+    assert.equal(bd.handoffs.get("h_abc")?.external_id, externo);
+  });
+
+  it("o cofre em baixo degrada como o provedor em baixo, e ninguem diz que falta configurar", async () => {
+    const { hnd, bd, fila, segredos } = montar();
+    await hnd.ensureAccount(TENANT);
+    segredos.erro = new CofreInacessivelError("em-baixo", "ensaio");
+    const r = await hnd.openHandoff(pedido());
+    assert.deepEqual([r.estado, r.porConfigurar], ["degraded", false]);
+    assert.equal(fila.opcoes.get("abertura:h_abc"), undefined);
+    assert.equal(bd.pedidos.includes("emitir_por_configurar"), false);
+    assert.equal(await hnd.porConfigurar(TENANT), false);
+  });
+
+  it("a repeticao do pedido diz o que falta agora, e nao o que faltava", async () => {
+    const { hnd, segredos } = montar();
+    await hnd.ensureAccount(TENANT);
+    segredos.erro = ausente();
+    await hnd.openHandoff(pedido());
+    assert.equal((await hnd.openHandoff(pedido())).porConfigurar, true);
+    segredos.erro = null;
+    assert.equal((await hnd.openHandoff(pedido())).porConfigurar, false);
+  });
+
+  it("sem conta nenhuma, falta configurar", async () => {
+    assert.equal(await montar().hnd.porConfigurar(TENANT), true);
   });
 });
 
