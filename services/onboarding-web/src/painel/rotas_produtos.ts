@@ -29,6 +29,7 @@ import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
 import { paginaDeProdutos, paginaDoProduto, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, canonico, corpoDaReentrada, CORPO_MAXIMO_DO_PAINEL, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
 import { GUIAO_DO_STOCK, lerReparticao, recusaDaReparticao, repartido, respostaDaReparticao, seccaoDoStock, type Reparticao } from "./stock_por_ponto.ts";
+import { faixaDaTroca } from "./telefone.ts";
 import { lerPedido, pedeConfirmacao, variacaoPct } from "./validacao.ts";
 import {
   CORPO_MAXIMO_DAS_VARIANTES, GUIAO_DAS_VARIANTES, lerGravacaoDasVariantes, recusaDasVariantes, respostaDasVariantes, seccaoDasVariantes,
@@ -53,7 +54,7 @@ interface Seccao<P> {
   readonly corpoMaximo?: number;
 }
 
-export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotencia, metricas, maximoKz, stockDoDono, codigoDeBarras, falhou, sessaoDe }: ContextoDoPainel): void {
+export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotencia, metricas, maximoKz, stockDoDono, codigoDeBarras, relogio, falhou, sessaoDe }: ContextoDoPainel): void {
   app.get("/painel/produtos", async (c) => {
     metricas.pedido("produtos");
     const n = nonce();
@@ -67,7 +68,8 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       falhou("produtos", "indisponivel");
       return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
-    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono, opcoes.ficha !== undefined), 200, n, sessao.renovar);
+    const faixa = await faixaDaTroca(opcoes.troca, sessao.s.tenantId, relogio(), (erro) => log?.excepcao(erro, "troca_do_dono"));
+    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono, opcoes.ficha !== undefined, faixa), 200, n, sessao.renovar);
   });
 
   // **Um produto, pelo `get-offer`** (KAM-206): o formulário do preço saiu da

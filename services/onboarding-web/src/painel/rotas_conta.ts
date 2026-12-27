@@ -1,7 +1,8 @@
 /**
  * A conta do dono: a troca de telefone, o teste ponta a ponta e o encerramento (KAM-430).
  *
- *     GET   /painel/telefone        a troca viva do tenant, se há (KAM-223)
+ *     GET   /painel/telefone        a troca viva do tenant, se há (KAM-223); a um navegador, a página
+ *                                   dela (KAM-551, `./telefone.ts`)
  *     POST  /painel/telefone        a troca de telefone do dono (KAM-211): um
  *                                   número e qual é (`numero`: `novo`, por
  *                                   omissão, ou `antigo`), e o código vai a ele
@@ -44,16 +45,20 @@ import { IdentificadorInvalidoError, Telefone, type Contadores } from "@kamba/co
 import { provasEmFalta, type ProvasNaBase, type RespostaDoPedido } from "@kamba/core-ts/offboarding";
 
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
+import { paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import {
   corpoDaReentrada,
+  html,
   JANELA_DO_LIMITE_MS,
   json,
   LIMITE_POR_REDE,
+  nonce,
   redeDoPedido,
   type ContextoDoPainel,
   type Corpo,
 } from "./rotas_comum.ts";
 import type { SessaoDoPainel } from "./sessao.ts";
+import { paginaDoTelefone } from "./telefone.ts";
 
 /**
  * O que a troca de telefone precisa (KAM-211). Sem ela, as duas rotas
@@ -234,21 +239,24 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
   app.get("/painel/telefone", async (c) => {
     metricas.pedido("troca_estado");
     const t = opcoes.troca;
+    // Um navegador recebe a página, e o resto o estado em JSON.
+    const n = (c.req.header("accept") ?? "").includes("text/html") ? nonce() : null;
     if (t === undefined) {
       falhou("troca_estado", "indisponivel");
-      return json({ erro: "indisponivel" }, 503);
+      return n === null ? json({ erro: "indisponivel" }, 503) : html(paginaNaoEncontrada(n), 503, n);
     }
     const sessao = await sessaoDe(c.req.header("cookie"));
     if (sessao === null) {
       falhou("troca_estado", "sem_sessao");
-      return json({ erro: "sessao" }, 401);
+      return n === null ? json({ erro: "sessao" }, 401) : html(paginaSemSessao(n), 401, n);
     }
     if (sessao.fase !== FASE_DA_TROCA) {
       falhou("troca_estado", "conflito");
-      return json({ erro: "fase" }, 409, sessao.renovar);
+      return n === null ? json({ erro: "fase" }, 409, sessao.renovar) : html(paginaDoTelefone(n, undefined, relogio()), 409, n, sessao.renovar);
     }
     // Sem numero nenhum: so o estado e o prazo da troca viva do tenant.
-    const vista = await t.troca.estado(sessao.s.tenantId);
+    const vista = await t.troca.estado(sessao.s.tenantId, pedidoDaTroca(sessao.s));
+    if (n !== null) return html(paginaDoTelefone(n, vista, relogio()), 200, n, sessao.renovar);
     return json(
       { troca: vista === null ? null : { estado: vista.estado, prazo: vista.prazo.toISOString() } },
       200,

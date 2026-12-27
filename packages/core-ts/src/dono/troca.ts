@@ -273,6 +273,8 @@ export type DesfechoDaTroca =
 export interface VistaDaTroca {
   readonly estado: "pedida" | "pendente";
   readonly prazo: Date;
+  /** Pediu-a esta sessão? Só ela pode escrever o código do número novo (KAM-551). */
+  readonly daqui: boolean;
 }
 
 /** Os HMAC de um telefone conferem com o guardado? O anel inteiro procura. */
@@ -305,11 +307,11 @@ export class TrocaDeTelefone {
     this.#espera = portas.esperaMs ?? ESPERA_DA_TROCA_MS;
   }
 
-  /** A troca viva do tenant, para o painel. */
-  async estado(tenantId: string): Promise<VistaDaTroca | null> {
+  /** A troca viva do tenant, para o painel. `pedido` é a chave da sessão que pergunta. */
+  async estado(tenantId: string, pedido?: string): Promise<VistaDaTroca | null> {
     const viva = await this.#repositorio.viva(tenantId, this.#relogio());
     if (viva === null || (viva.estado !== "pedida" && viva.estado !== "pendente")) return null;
-    return { estado: viva.estado, prazo: viva.prazo };
+    return { estado: viva.estado, prazo: viva.prazo, daqui: viva.pedido === pedido };
   }
 
   /**

@@ -24,6 +24,7 @@ import { parteDaGestao } from "./correccao.ts";
 import { type OpcoesDaEncomenda, paginaDaEncomenda, paginaDeEncomendas, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { faixaDaLimitacao, faixaDasVendasPorMarcar } from "./limitacao.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
+import { faixaDaTroca } from "./telefone.ts";
 
 /** O fuso de apresentação (§2): `Africa/Luanda`, UTC+1 sem hora de Verão. */
 export const DESVIO_DE_LUANDA_MS = 3_600_000;
@@ -102,7 +103,7 @@ async function mostrarDaEncomenda(
 }
 
 export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void {
-  const { opcoes, comercio, log, metricas, falhou, sessaoDe } = contexto;
+  const { opcoes, comercio, log, relogio, metricas, falhou, sessaoDe } = contexto;
   rotaDoCancelamento(app, contexto);
   rotaDaAprovacao(app, contexto);
   app.get("/painel/encomendas", async (c) => {
@@ -162,6 +163,7 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
     // KAM-529. Se a loja está limitada (o que fazer está na página «Canal»), e as vendas por marcar.
     const semLer: (erro: unknown) => void = (erro) => log?.excepcao(erro, "limitacao");
     const limitada = [
+      await faixaDaTroca(opcoes.troca, sessao.s.tenantId, relogio(), (erro) => log?.excepcao(erro, "troca_do_dono")),
       await faixaDaLimitacao(opcoes.limitacao, sessao.s.tenantId, semLer),
       await faixaDasVendasPorMarcar(opcoes.limitacao, sessao.s.tenantId, semLer),
     ].join("");

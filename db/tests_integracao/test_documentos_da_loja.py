@@ -861,6 +861,9 @@ class TestDocumentosDaLoja(ComServico):
         self.pedir_troca(quem_pede, novo)
         # O dono sabe pelo numero que ainda e o dele: sem este aviso, quem tivesse a sessao roubada esperava em silencio.
         self.assertIn("painel_troca_aviso_enviado", self.web.diagnostico())
+        # KAM-551: outro aparelho do dono ve a troca por onde entra, e o estado continua a ser JSON para quem o pede.
+        self.assertEqual(self.pedir("GET", "/painel/telefone", dono=outro_aparelho)[1]["troca"]["estado"], "pendente")
+        self.assertIn('data-troca="pendente"', self.pedir("GET", "/painel/produtos", dono=outro_aparelho)[1].decode())
         # Enquanto espera, nada muda: o antigo entra, e o novo nao.
         self.assertEqual(self.entrar_no_painel(antigo)[1], [self.do_telefone(antigo)])
         self.assertEqual(self.entrar_no_painel(novo), (None, []))

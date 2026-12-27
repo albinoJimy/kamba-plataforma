@@ -15,6 +15,7 @@
 
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import vm from "node:vm";
 
 import {
   ESPERA_DA_TROCA_MS,
@@ -33,6 +34,9 @@ import {
 } from "@kamba/core-ts/inscricao";
 import { FakeSmsProvider } from "@kamba/core-ts/sms";
 
+import type { LeitorDoDia } from "../src/painel/dia.ts";
+import { moldura } from "../src/painel/pagina.ts";
+import { GUIAO_DO_TELEFONE } from "../src/painel/telefone.ts";
 import { CanalEmMemoria, SEM_CANAL } from "../src/painel/canal.ts";
 import { ComercioEmMemoria } from "../src/painel/comercio.ts";
 import { MetricasDoPainel } from "../src/painel/metricas.ts";
@@ -717,5 +721,132 @@ describe("KAM-216 — o canal do dono: a troca guarda-o e o painel mostra-o", ()
     await trocarPara(NUMERO_NOVO);
     const corpo = await (await m.app.request("/painel/canal", { headers: { cookie: deA } })).text();
     assert.doesNotMatch(corpo, /999\s*000\s*4\d\d/);
+  });
+});
+
+describe("KAM-551 — a página da troca", () => {
+  let m: Montagem;
+  let deA: string;
+  beforeEach(() => {
+    m = montar();
+    deA = cookie(TENANT_A, CASO_A, m);
+  });
+
+  const pagina = async (sessao: string | undefined, caminho = "/painel/telefone"): Promise<[number, string]> => {
+    const r = await m.app.request(caminho, { headers: { accept: "text/html,*/*;q=0.8", ...(sessao === undefined ? {} : { cookie: sessao }) } });
+    assert.match(r.headers.get("content-type") ?? "", /^text\/html/);
+    return [r.status, await r.text()];
+  };
+  const semNumeros = (corpo: string): void => assert.doesNotMatch(corpo, /999\s*000|\b4[0-9]{2}\b/);
+
+  it("diz o que muda antes de pedir, e não mostra número nenhum", async () => {
+    const [estado, corpo] = await pagina(deA);
+    assert.equal(estado, 200);
+    for (const frase of [/só com o número novo/, /avisos da loja por SMS/, /Durante um dia, não pode confirmar pagamentos/, /O número da loja no WhatsApp não muda/, /Entra outra vez/, /espera 72 horas/]) {
+      assert.match(corpo, frase);
+    }
+    assert.match(corpo, /<form id="pedir" class="cartao">/);
+    assert.match(corpo, /<form id="confirmar" class="cartao" hidden>/);
+    assert.doesNotMatch(corpo, /id="(cancelar|concluir|pedir-antigo)"/);
+    semNumeros(corpo);
+  });
+
+  it("à espera do código: quem pediu escreve-o, e a outra sessão só pode cancelar", async () => {
+    await post(m, "/painel/telefone", { telefone: NUMERO_NOVO }, deA);
+    const [, minha] = await pagina(deA);
+    // 09:15 em UTC são 10:15 em Luanda.
+    assert.match(minha, /até às 10:15, hora de Luanda/);
+    assert.match(minha, /<form id="confirmar" class="cartao">/);
+    assert.match(minha, /<form id="pedir" class="cartao" hidden>/);
+    const [, outra] = await pagina(cookie(TENANT_A, CASO_A, m));
+    assert.match(outra, /noutro telemóvel ou computador/);
+    assert.match(outra, /id="cancelar"/);
+    assert.doesNotMatch(outra, /id="(pedir|confirmar)"/);
+    for (const corpo of [minha, outra]) semNumeros(corpo);
+  });
+
+  it("à espera das 72 horas, e depois pronta a concluir", async () => {
+    await pendente(m, deA);
+    const [, espera] = await pagina(deA);
+    assert.match(espera, /a partir de 21\/11\/2026 às 10:00, hora de Luanda/);
+    assert.match(espera, /não se faz sozinha/);
+    assert.match(espera, /id="pedir-antigo"/);
+    assert.match(espera, /id="cancelar"/);
+    assert.doesNotMatch(espera, /id="concluir"/);
+    avancar(m, ESPERA_DA_TROCA_MS);
+    const [, pronta] = await pagina(deA);
+    assert.match(pronta, /Já pode mudar para o número novo/);
+    assert.match(pronta, /<form id="concluir"><p>A sua sessão acaba nesse momento/);
+    assert.match(pronta, /id="cancelar"/);
+    for (const corpo of [espera, pronta]) semNumeros(corpo);
+  });
+
+  it("um dono que não a pediu vê a troca nas páginas por onde entra, e a de outra loja não aparece", async () => {
+    const deB = cookie(TENANT_B, CASO_B, m);
+    for (const caminho of ["/painel/produtos", "/painel/encomendas"]) {
+      assert.doesNotMatch((await pagina(deA, caminho))[1], /data-troca/, caminho);
+    }
+    await pendente(m, deA);
+    const outra = cookie(TENANT_A, CASO_A, m);
+    for (const caminho of ["/painel/produtos", "/painel/encomendas"]) {
+      const [estado, corpo] = await pagina(outra, caminho);
+      assert.equal(estado, 200);
+      assert.match(corpo, /data-troca="pendente">.*a partir de 21\/11\/2026 às 10:00.*href="\/painel\/telefone"/, caminho);
+      semNumeros(corpo);
+      assert.doesNotMatch((await pagina(deB, caminho))[1], /data-troca/, caminho);
+    }
+    assert.match((await pagina(deB))[1], /<form id="pedir" class="cartao">/);
+    avancar(m, ESPERA_DA_TROCA_MS);
+    assert.match((await pagina(outra, "/painel/produtos"))[1], /Já pode concluir-se/);
+  });
+
+  it("a página do dia também a mostra, e uma falha a ler não tira a página ao dono", async () => {
+    const dia = { lerODia: async () => ({ tipo: "ok", valor: { dia: "2026-11-18", contagens: { encomendas: 0, pagas: 0, porPagar: 0, emPreparacao: null }, fila: [], haMais: false } }) } as unknown as LeitorDoDia;
+    const com = (estado: () => Promise<never>) =>
+      rotasDoPainel({
+        comercio: new ComercioEmMemoria(),
+        canal: m.canal,
+        dia,
+        revogacoes: new RevogacoesEmMemoria(),
+        casos: { porId: async (id) => m.casos.get(id) ?? null },
+        anelDaAssinatura: [CHAVE, null],
+        relogio: () => m.agora,
+        troca: { troca: { estado } as never, anelDoPepper: [PEPPER, null], contadores: m.contadores },
+      });
+    const pendenteAgora = async () => ({ estado: "pendente", prazo: m.agora, daqui: false }) as never;
+    const r = await com(pendenteAgora).request("/painel/dia", { headers: { cookie: deA } });
+    assert.match(await r.text(), /data-troca="pendente"/);
+    const falha = com(async () => {
+      throw new Error("base em baixo");
+    });
+    for (const caminho of ["/painel/dia", "/painel/produtos", "/painel/encomendas"]) {
+      const f = await falha.request(caminho, { headers: { cookie: deA } });
+      assert.deepEqual([f.status, (await f.text()).includes("Não foi possível ver se há uma troca")], [200, true], caminho);
+    }
+  });
+
+  it("sem sessão pede para entrar, e com a loja por abrir diz porquê", async () => {
+    const [estado, corpo] = await pagina(undefined);
+    assert.equal(estado, 401);
+    assert.match(corpo, /Entrar no painel/);
+    m.casos.set(CASO_A, { tenantId: TENANT_A, fase: "aguarda_teste" });
+    const [cedo, porque] = await pagina(deA);
+    assert.equal(cedo, 409);
+    assert.match(porque, /depois de a loja abrir/);
+    assert.doesNotMatch(porque, /<form id=/);
+  });
+
+  it("o guião compila, e o menu só a mostra onde a troca está montada", () => {
+    assert.doesNotThrow(() => new vm.Script(GUIAO_DO_TELEFONE));
+    const antes = process.env["ONBOARDING_IDENTITY_DB_URL"];
+    try {
+      delete process.env["ONBOARDING_IDENTITY_DB_URL"];
+      assert.doesNotMatch(moldura("n", "x", ""), /painel\/telefone/);
+      process.env["ONBOARDING_IDENTITY_DB_URL"] = "postgresql://x";
+      assert.match(moldura("n", "x", ""), /<a href="\/painel\/telefone">Número do dono<\/a>/);
+    } finally {
+      if (antes === undefined) delete process.env["ONBOARDING_IDENTITY_DB_URL"];
+      else process.env["ONBOARDING_IDENTITY_DB_URL"] = antes;
+    }
   });
 });
