@@ -2062,7 +2062,7 @@ registar_caso(
 # etiquetas sao dominios fechados. O oraculo varre o corpo; as marcas dizem que
 # havia o que encontrar (`canario-de-b=presente`), que a volta contou os dois
 # casos (`casos=contados`, e entao o zero de fugas nao e uma exposicao vazia) e
-# que as quatro series do dicionario §3.61 a do §3.141 e a do §3.156 la estao (`series=6`).
+# que as quatro series do dicionario §3.61, a do §3.141, a do §3.156 e a do §3.177 la estao (`series=7`).
 ROTAS_DO_LOTE = (
     "rota:onboarding-web:lote/processo:criarApp:GET:/healthz",
     "rota:onboarding-web:lote/processo:criarApp:GET:/metrics",
@@ -2092,8 +2092,8 @@ def _afirmacoes_do_lote(item: str, entradas: list[dict]) -> list[str]:
         ),
         (
             "series",
-            "6",
-            "As quatro series do dicionario §3.61, com a do §3.141 e a do §3.156, nao estao todas no `/metrics` "
+            "7",
+            "As quatro series do dicionario §3.61, com as do §3.141, §3.156 e §3.177, nao estao todas no `/metrics` "
             "(criterio 3 do KAM-198).",
         ),
     ):
