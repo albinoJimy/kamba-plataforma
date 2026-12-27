@@ -12,6 +12,7 @@ toques por id da `consulta`.
 5. a loja desliga o numerario: o toque nele nao muda nada, e diz que o pedido nao tem outra forma, porque so sobra a dele;
 6. o cliente toca em «Ja paguei» (KAM-402), ouve o pedido do comprovativo e manda uma imagem: a cobranca continua a
    espera da loja; o dono confirma, o aviso traz o pedido, o valor e o estado, e o botao velho diz que ja esta pago;
+   uma imagem a seguir ouve o mesmo, com «Procurar produto» e «Falar com um colega» (KAM-523);
 7. com a flag do KAM-407, o mesmo aviso traz o comprovativo, um so; perguntar pelo pedido oferece o botao, e o toque
    repete-o; o numero de outra pessoa nao o mostra.
 
@@ -208,6 +209,10 @@ def medir_o_meio():
                "est\u00e1 pago" in pagos[0], "o aviso nao traz o pedido, o valor e o estado", avisos=len(pagos))
         r = tocar_no_id(cliente, ja_paguei)
         exigir("o botao velho", "j\u00e1 est\u00e1 pago" in r["texto"], "nao diz que o pedido ja esta pago", reply_id=r["id"])
+        r = imagem(cliente, "uma imagem depois de pago")
+        exigir("a imagem depois de pago", "j\u00e1 est\u00e1 pago" in r["texto"] and
+               set(r["opcoes"].values()) == {"img:procurar", "falar_com_humano"}, "nao diz que esta pago, ou nao tem saida",
+               reply_id=r["id"], opcoes=len(r["opcoes"]))
         o_comprovativo(cliente, numero, pagos[0], int(total))
     finally:
         with a_repor():

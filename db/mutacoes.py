@@ -10871,6 +10871,18 @@ export const MOVER_MORADAS =""",
      '        if primeiro and not declara and',
      '        if not declara and',
      "tests_agr"),
+    ("523: cada fotografia do album tem resposta", COMPROVATIVO_DO_CLIENTE,
+     'WHERE r.texto = %s AND r.criado_at > now() - make_interval(secs => %s)"\n)\nSQL_ANEXAR',
+     'WHERE false AND r.texto = %s AND r.criado_at > now() - make_interval(secs => %s)"\n)\nSQL_ANEXAR',
+     "tests_agr"),
+    ("523: cala tambem quem fez outra coisa", COMPROVATIVO_DO_CLIENTE,
+     'WHERE tenant_id = %s AND conversation_id = %s ORDER BY criado_at DESC LIMIT 1) r "\n    "WHERE r.texto = %s AND r.criado_at > now() - make_interval(secs => %s)"\n)\nSQL_ANEXAR',
+     'WHERE tenant_id = %s AND conversation_id = %s ORDER BY criado_at DESC) r "\n    "WHERE r.texto = %s AND r.criado_at > now() - make_interval(secs => %s) LIMIT 1"\n)\nSQL_ANEXAR',
+     "tests_agr"),
+    ("523: a quem mandou outra coisa nao se da saida", COMPROVATIVO_DO_CLIENTE,
+     'botoes = (BOTAO_PROCURAR, BOTAO_HUMANO) if paga else (BOTAO_HUMANO,)',
+     'botoes = ()',
+     "tests_agr"),
     # ------------------------------ KAM-495 (parar as confirmacoes de uma loja)
     #
     # Uma por porta, pelos `a_porta_recusa` de `TestNinguemConfirma`.
