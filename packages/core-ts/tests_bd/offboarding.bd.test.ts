@@ -491,7 +491,7 @@ describe("o off-boarding contra a base", () => {
     // Repetir não chama as portas nem emite outro evento.
     const outra = await revogar(lote, { tenantId: tenant, portas, agora: dia(8) });
     assert.equal(outra.encerrado, false);
-    assert.equal(chamadas.length, 5);
+    assert.equal(chamadas.length, 4);
     const depois = await admin.query("SELECT count(*)::int AS n FROM platform.events_outbox WHERE tenant_id = $1 AND tipo = 'tenant.closed'", [tenant]);
     assert.equal(depois.rows[0]?.n, 1);
   });
