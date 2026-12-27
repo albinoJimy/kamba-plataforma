@@ -2727,9 +2727,9 @@ alarmes, e a promoção a bloqueante volta ao fundador com a medição.
 
 #### As medições de `staging` dentro do G1 (KAM-473)
 
-O G1 corre em **duas partes ao mesmo tempo**, cada uma com a sua base e a sua pilha: a 1 leva as
-jornadas e as medições de `COM_AS_JORNADAS` (`db/tests_jornadas/partes.py`), a 2 as outras. Só o
-`levantamento` corre nas duas. O `make ci-g1` corre-as a seguir, e `PARTE_G1=1` ou `2` corre uma. O detalhe de
+O G1 corre em **três partes ao mesmo tempo**, cada uma com a sua base e a sua pilha: a 1 leva as
+jornadas e as medições de `COM_AS_JORNADAS` (`db/tests_jornadas/partes.py`), a 3 as de
+`NA_TERCEIRA`, a 2 as outras. Só o `levantamento` corre em todas. O `make ci-g1` corre-as a seguir, e `PARTE_G1=1`, `2` ou `3` corre uma. O detalhe de
 cada falha sai na hora, e não só no fim: uma suite cortada pelo limite de 1500 s guarda o que já tinha dito.
 
 O `test_medicoes.py` corre os guiões de `tools/k3s_staging` contra uma segunda pilha
@@ -2741,7 +2741,7 @@ compose e do `jobs.yaml` de `staging`: ligar uma lá liga-a aqui.
 **Uma medição nova de `k3s_staging` entra no mesmo PR** no `GUIOES` do `test_medicoes.py`,
 ou no `SO_EM_STAGING` com a razão: as que param ou trocam um Pod, e a `conversa`, que mede o
 modelo real. Sem nenhum dos dois, o primeiro ensaio falha. Entra na parte 2 sem mais nada; passa-se uma
-para a parte 1 quando a 2 for a mais lenta.
+para outra parte quando a 2 for a mais lenta.
 
 Verde aqui **não prova** a entrega pela Meta, a resposta do modelo, o Chatwoot real, uma
 instalação, a carga, o painel (só se usa o ambiente dele), nem as flags que estão nos Pods. O modelo falso barra

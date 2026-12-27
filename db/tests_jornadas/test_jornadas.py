@@ -45,8 +45,8 @@ CONTADOR_DA_SAIDA = "outbound_window_closed_total"
 
 
 def load_tests(_carregador, ensaios, _padrao):
-    """Na parte 2 do G1 nao ha jornadas, nem a pilha delas."""
-    return unittest.TestSuite() if parte() == "2" else ensaios
+    """Nas partes 2 e 3 do G1 nao ha jornadas, nem a pilha delas."""
+    return unittest.TestSuite() if parte() in ("2", "3") else ensaios
 
 
 def setUpModule() -> None:  # noqa: N802
