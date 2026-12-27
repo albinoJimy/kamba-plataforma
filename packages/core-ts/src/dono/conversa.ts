@@ -167,15 +167,38 @@ export interface DesfechoDaEntrega {
   readonly desfecho: DesfechoDoAgr | "desconhecido";
 }
 
+/** Porque o AGR não vai responder a um turno do painel. */
+export type SemResposta = "ocupado" | "com_pessoa" | "agr";
+
+/**
+ * Um 200 do AGR também diz «não corri» (KAM-526). Aqui não há fila que repita, e quem espera é o dono:
+ * sem isto a página prometia uma resposta que nunca chegava, e o botão desaparecia. `null` é um turno que
+ * correu; o `ignorado` fica do lado dele, porque a outra foto do mesmo álbum já teve resposta.
+ */
+export function semResposta(entrega: DesfechoDaEntrega): SemResposta | null {
+  if (entrega.estado < 200 || entrega.estado >= 300) return "agr";
+  switch (entrega.desfecho) {
+    case "descartado":
+      return "ocupado";
+    case "entregue_ao_hnd":
+      return "com_pessoa";
+    case "executado":
+    case "ignorado":
+      return null;
+    default:
+      return "agr";
+  }
+}
+
 /** O resultado de um envio. */
 export type ResultadoDoEnvio =
   | { readonly enviado: true; readonly messageId: string; readonly desfecho: DesfechoDoAgr | "desconhecido" }
-  | { readonly enviado: false; readonly motivo: "texto" | SemContexto | "agr"; readonly messageId?: string };
+  | { readonly enviado: false; readonly motivo: "texto" | SemContexto | SemResposta; readonly messageId?: string };
 
 /** O resultado de carregar num botão. */
 export type ResultadoDoBotao =
   | { readonly carregado: true; readonly desfecho: DesfechoDoAgr | "desconhecido" }
-  | { readonly carregado: false; readonly motivo: "campo" | "nao_encontrado" | SemContexto | "agr" };
+  | { readonly carregado: false; readonly motivo: "campo" | "nao_encontrado" | SemContexto | SemResposta };
 
 /** O texto de uma mensagem do painel, ou `null` se não serve. */
 export function textoDaMensagem(bruto: unknown): string | null {
@@ -265,9 +288,8 @@ export class ConversaDoDono {
       texto,
     });
     const entrega = await this.#portas.invocar(invocacaoDoPainel(tenantId, contexto, messageId));
-    if (entrega.estado < 200 || entrega.estado >= 300) {
-      return { enviado: false, motivo: "agr", messageId };
-    }
+    const falha = semResposta(entrega);
+    if (falha !== null) return { enviado: false, motivo: falha, messageId };
     return { enviado: true, messageId, desfecho: entrega.desfecho };
   }
 
@@ -290,7 +312,8 @@ export class ConversaDoDono {
     });
     if (!mostrou) return { carregado: false, motivo: "nao_encontrado" };
     const entrega = await this.#portas.invocar(invocacaoDoBotao(tenantId, contexto, replyId, botao));
-    if (entrega.estado < 200 || entrega.estado >= 300) return { carregado: false, motivo: "agr" };
+    const falha = semResposta(entrega);
+    if (falha !== null) return { carregado: false, motivo: falha };
     return { carregado: true, desfecho: entrega.desfecho };
   }
 

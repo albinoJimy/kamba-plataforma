@@ -1900,6 +1900,9 @@ O texto e a fotografia já tinham rota (KAM-223, KAM-243). Faltavam a página e 
 - **Uma vez e em 15 minutos**, pela `owner_actions`, como no WhatsApp. Escrever «sim», ou o `id` do botão, continua a ser texto.
 - **Um botão de uma resposta que saiu no WhatsApp não serve no painel.**
 - **O nome por rever** segue o KAM-503: o produto só fica à venda depois de uma pessoa o ver.
+- **Pedir uma pessoa não abre a passagem pelo painel**: nem a frase dela nem quem responde aparecem ali. O Assistente di-lo e continua.
+- **Uma arte do social não leva o botão de aprovar no painel**, porque a conversa não mostra imagens.
+- **Um 200 que não correu o turno é uma falha para o painel** (`semResposta` do core-ts): aqui não há fila que repita.
 
 **O comprovativo de transferência (KAM-402, atrás de `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada; a mesma no
 `worker-canal-entrada`, no `onboarding-web` e no `onboarding-lote`).** Uma porta antes do grafo (`verticais/vendedor/comprovativo_do_cliente.py`), só para o

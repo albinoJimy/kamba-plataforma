@@ -23,7 +23,7 @@ from apoio import CREDENCIAL, TrancaFalsa, como_json, invocacao_crua, pedir
 from test_catalogo_dono import A, CONTACTO_A, Mundo, _ate_ao_rascunho
 from test_foto_do_painel import foto_do_painel
 from test_mensagens import CREDENCIAL_DO_PAINEL, GrafoQueRegista, aplicacao, correr_lote, invocacao_do_painel
-from test_vendedor import PERSONA
+from test_vendedor import PERSONA, estado_de
 
 from kamba_agr.admissao import Admissao, Tectos
 from kamba_agr.api_interna import invocacao_do_painel_admitida
@@ -34,6 +34,7 @@ from kamba_agr.contexto import (
 )
 from kamba_agr.mensagens import CODIGO_BOTAO_NAO_ENCONTRADO, LeituraDeMensagensPorLigarError
 from kamba_agr.metricas import METRICAS
+from kamba_agr.saida import CANAL_DO_TURNO, CANAL_PAINEL, CANAL_WHATSAPP
 from kamba_agr.turno import ExecutorDeTurnos, Palavra, turno_do_botao_do_painel
 from kamba_agr.verticais.dono import build_graph as grafo_do_dono
 from kamba_agr.verticais.dono import nos as nos_do_dono
@@ -208,6 +209,32 @@ class TestDoBotaoAoProduto(unittest.IsolatedAsyncioTestCase):
         ingestao = mundo.invocar("create_product_draft", {"media_id": "m1"}).data["ingestao"]
         self.accao = _ate_ao_rascunho(mundo, ingestao).data["action_id"]
         return mundo
+
+
+class TestPedirUmaPessoa(unittest.TestCase):
+    def test_pedir_uma_pessoa_no_painel_responde_e_a_conversa_continua(self) -> None:
+        """Quem so tem o painel nao via a passagem nem quem lhe respondesse, e ficava sem o Assistente."""
+        for canal, abertas in ((CANAL_PAINEL, 0), (CANAL_WHATSAPP, 1)):
+            with self.subTest(canal):
+                mundo, hnd = Mundo(), mock.Mock()
+                self.addCleanup(mundo.fechar)
+                hnd.abrir.return_value = "ref"
+                grafo = grafo_do_dono(nos_mod.Dependencias(
+                    tools=mundo.camada, saida=mundo.saida, persona=PERSONA, hnd=hnd,
+                    tools_permitidas=nos_do_dono.TOOLS_DO_DONO,
+                ))
+                marca = CANAL_DO_TURNO.set(canal)
+                try:
+                    fim = asyncio.run(grafo.ainvoke(
+                        estado_de("quero falar com uma pessoa", persona="dono", tenant_id=A, contact_id=CONTACTO_A),
+                        {"configurable": {"thread_id": "t"}},
+                    ))
+                finally:
+                    CANAL_DO_TURNO.reset(marca)
+                self.assertEqual(hnd.abrir.call_count, abertas)
+                if canal == CANAL_PAINEL:
+                    self.assertNotIn("__interrupt__", fim)
+                    self.assertIn("só responde o assistente", mundo.saida.enviadas[-1][0])
 
 
 if __name__ == "__main__":

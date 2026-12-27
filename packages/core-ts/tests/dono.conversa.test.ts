@@ -241,6 +241,19 @@ describe("KAM-526 — um botao que o dono carrega no painel", () => {
     assert.deepEqual(await new ConversaDoDono(m.p).carregar(TENANT, RESPOSTA, BOTAO), { carregado: false, motivo: "agr" });
   });
 
+  it("um 200 que nao correu o turno nao conta como enviado, nem no texto nem no botao", async () => {
+    for (const [desfecho, motivo] of [
+      ["descartado", "ocupado"], ["entregue_ao_hnd", "com_pessoa"], ["sem_conversa", "agr"],
+      ["servico_indisponivel", "agr"], ["desconhecido", "agr"],
+    ] as const) {
+      const c = new ConversaDoDono(portas({ invocar: async () => ({ estado: 200, desfecho }) }).p);
+      assert.deepEqual(await c.enviar(TENANT, "ola"), { enviado: false, motivo, messageId: MENSAGEM });
+      assert.deepEqual(await c.carregar(TENANT, RESPOSTA, BOTAO), { carregado: false, motivo });
+    }
+    const ignorado = new ConversaDoDono(portas({ invocar: async () => ({ estado: 200, desfecho: "ignorado" }) }).p);
+    assert.equal((await ignorado.enviar(TENANT, "ola")).enviado, true);
+  });
+
   it("so «ligada» liga a pagina", () => {
     for (const [valor, esperado] of [["ligada", true], [" ligada ", true], ["1", false], ["", false], [undefined, false]] as const) {
       assert.equal(assistenteNoPainelLigado({ KAMBA_ASSISTENTE_NO_PAINEL: valor }), esperado, String(valor));
