@@ -205,6 +205,10 @@ TITULO_DE_LARGAR: Final = "Esvaziar carrinho"
 #: chama-se «Manter», e o `cart:retomar:` e o de um carrinho guardado.
 PREFIXO_DE_ABRIR: Final = "cart:abrir:"
 
+#: KAM-413, *proposta*. A ultima linha das sugestoes: segue com o carrinho que se tem.
+PREFIXO_DE_SEGUIR: Final = "cart:seguir:"
+TITULO_DE_SEGUIR: Final = "Não, obrigado"
+
 #: KAM-398. O resumo final leva «Alterar» no lugar do «Mudar carrinho», e abre a lista do que se
 #: muda no pedido: `cart:rever:` e nao `cart:alterar:`, que e o das quantidades (KAM-392). Os
 #: titulos sao *proposta* ao fundador.
@@ -442,6 +446,8 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_VER_O_CARRINHO
     if identificador.startswith(PREFIXO_DE_ABRIR) and len(identificador) > len(PREFIXO_DE_ABRIR):
         return TITULO_DE_VER_O_CARRINHO
+    if identificador.startswith(PREFIXO_DE_SEGUIR) and len(identificador) > len(PREFIXO_DE_SEGUIR):
+        return TITULO_DE_SEGUIR
     if identificador.startswith(PREFIXO_DE_LARGAR) and len(identificador) > len(PREFIXO_DE_LARGAR):
         return TITULO_DE_LARGAR
     if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):

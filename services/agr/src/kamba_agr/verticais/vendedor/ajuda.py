@@ -133,6 +133,33 @@ def _mostra_se(oferta: Mapping[str, Any]) -> bool:
     return True
 
 
+async def com_o_preco_de_agora(
+    deps: Dependencias, estado: Mapping[str, Any], candidatas: Mapping[str, Mapping[str, Any]], inicio: float
+) -> tuple[tuple[Any, ...], tuple[Any, ...]] | None:
+    """`(ofertas, facts)` das candidatas que ainda se vendem, ou `None` sem nenhuma, ou sem tempo."""
+    candidatas = {sku: c for sku, c in candidatas.items() if sku_cabe_no_id(sku)}
+    if not candidatas or time.monotonic() - inicio > PRAZO_DA_AJUDA_S:
+        return None
+    # O preco e o stock de agora: a que esgotou entretanto nao se oferece.
+    precos = await _invocar(deps, estado, "get_price_stock", {"skus": tuple(candidatas)})
+    if not precos.ok:
+        return None
+    com_preco = {f.sku for f in precos.facts if f.kind == "price"}
+    sem_stock = {f.sku for f in precos.facts if f.kind == "stock" and not f.value}
+    ofertas = []
+    for linha in precos.data.get("linhas") or ():
+        sku = str(linha["sku"])
+        ditos = {campo: valor for campo, valor in linha.items() if valor not in (None, "")}
+        oferta = _oferta_crua({**candidatas[sku], **ditos})
+        oferta.pop("media_ref", None)
+        if sku not in sem_stock and _mostra_se(oferta) and (sku in com_preco or oferta["preco_tipo"] == "sob_consulta"):
+            ofertas.append(oferta)
+    if not ofertas:
+        return None
+    skus = {o["sku"] for o in ofertas}
+    return tuple(ofertas), tuple(f for f in precos.facts if f.sku in skus)
+
+
 async def _em_vez_de(
     deps: Dependencias, estado: Mapping[str, Any], esgotado: Mapping[str, Any]
 ) -> tuple[dict[str, Any], tuple[Any, ...], tuple[Any, ...]] | None:
@@ -155,26 +182,11 @@ async def _em_vez_de(
     if not candidatas:
         categorias = _conhecidas(lido)
         return ({"categorias": categorias}, (), ()) if categorias else None
-    if time.monotonic() - inicio > PRAZO_DA_AJUDA_S:
+    achado = await com_o_preco_de_agora(deps, estado, candidatas, inicio)
+    if achado is None:
         return None
-    # O preco e o stock de agora: a que esgotou entretanto nao se oferece.
-    precos = await _invocar(deps, estado, "get_price_stock", {"skus": tuple(candidatas)})
-    if not precos.ok:
-        return None
-    com_preco = {f.sku for f in precos.facts if f.kind == "price"}
-    sem_stock = {f.sku for f in precos.facts if f.kind == "stock" and not f.value}
-    ofertas = []
-    for linha in precos.data.get("linhas") or ():
-        sku = str(linha["sku"])
-        ditos = {campo: valor for campo, valor in linha.items() if valor not in (None, "")}
-        oferta = _oferta_crua({**candidatas[sku], **ditos})
-        oferta.pop("media_ref", None)
-        if sku not in sem_stock and _mostra_se(oferta) and (sku in com_preco or oferta["preco_tipo"] == "sob_consulta"):
-            ofertas.append(oferta)
-    if not ofertas:
-        return None
-    skus = tuple(o["sku"] for o in ofertas)
-    return {"alternativas": skus}, tuple(ofertas), tuple(f for f in precos.facts if f.sku in skus)
+    ofertas, facts = achado
+    return {"alternativas": tuple(o["sku"] for o in ofertas)}, ofertas, facts
 
 
 async def com_alternativas(
@@ -289,6 +301,7 @@ __all__ = [
     "anuncia_os_resultados",
     "com_alternativas",
     "com_categorias",
+    "com_o_preco_de_agora",
     "escreveu_uma_referencia",
     "frase_das_categorias",
     "lista_da_ajuda",

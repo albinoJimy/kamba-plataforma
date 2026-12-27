@@ -77,6 +77,7 @@ from .linhas import AVISO_DO_PONTO, _da_para_mudar_a_entrega
 from .meios import meios_do_carrinho
 from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
 from .perguntas import perguntar
+from .sugestoes import blocos_da_sugestao, carrinho_a_que_voltar, sugeridos_no_turno
 from .variantes import blocos_da_variante, pergunta_do_turno, quer_a_quantidade
 from .textos import (
     BOTAO_CANCELAR,
@@ -149,7 +150,9 @@ def compose(deps: Dependencias):
         # KAM-387: o que se oferece em vez do que falta, por baixo dele.
         ajuda = ajuda_do_turno(estado)
         alternativas = ajuda.get("alternativas") or ()
-        do_pedido = tuple(o for o in ofertas if o["sku"] not in alternativas)
+        # KAM-413: o que se sugere vai na lista do fim, e nao entre as linhas do carrinho.
+        sugeridos = sugeridos_no_turno(estado)
+        do_pedido = tuple(o for o in ofertas if o["sku"] not in (*alternativas, *sugeridos))
         # **O `total` so se cita se o *fact* dele for deste turno.** O carrinho
         # sobrevive ao turno (tem de: o fluxo de dois turnos depende disso) e os
         # *facts* **nao** (§5.3: «so deste turno»), pelo que um `total` do turno
@@ -166,9 +169,13 @@ def compose(deps: Dependencias):
         em_espera = tem_o_total and estado.get("stage") == "awaiting_confirm"
         # KAM-400: sem forma de pagar tambem nao ha «Confirmar».
         meios = meios_do_carrinho(deps, carrinho)
-        por_entregar = entrega_em_falta(deps, carrinho) if em_espera else None
+        por_entregar = entrega_em_falta(deps, carrinho) if em_espera and not sugeridos else None
         com_o_botao = (
-            em_espera and not carrinho.get("ponto_em_falta") and meios != () and por_entregar is None
+            em_espera
+            and not sugeridos
+            and not carrinho.get("ponto_em_falta")
+            and meios != ()
+            and por_entregar is None
         )
         # KAM-397: a morada, o horario e o contacto que as tools deste turno leram. Quando falta o
         # ponto, sao o detalhe das opcoes, e nao linhas.
@@ -287,7 +294,10 @@ def compose(deps: Dependencias):
                 )
             if not so_a_pergunta:
                 blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
-            if por_entregar is not None:
+            if sugeridos:
+                # O que falta para confirmar vem no passo seguinte: uma mensagem leva uma accao.
+                blocos.extend(blocos_da_sugestao(sugeridos, str(carrinho["cart_id"])))
+            elif por_entregar is not None:
                 blocos.extend(_o_que_falta_da_entrega(por_entregar, carrinho, entrega, avisos))
             elif em_espera and not com_o_botao:
                 if carrinho.get("ponto_em_falta"):
@@ -668,7 +678,8 @@ def _jornada(
         esgotado = any(f.kind == "stock" and f.sku == ofertas[0]["sku"] and not f.value for f in facts)
         compravel = unico is not None and not esgotado
         if not (compravel and quer_a_quantidade(estado)):
-            blocos.extend(perguntar_pelo_artigo(estado, ofertas[0], facts, compravel=compravel))
+            voltar = carrinho_a_que_voltar(deps, estado, ofertas[0]["sku"])
+            blocos.extend(perguntar_pelo_artigo(estado, ofertas[0], facts, compravel=compravel, carrinho=voltar))
         else:
             # Sem o numero que ha, nao ha lista de quantidades: escreve-se.
             blocos.append({"type": "text", "text": TEXTOS_DA_JORNADA["passo_seguinte"]})

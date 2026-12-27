@@ -34,6 +34,7 @@ type Flag =
   | "KAMBA_LEMBRETES"
   | "KAMBA_CARRINHO_GUARDADO"
   | "KAMBA_LEMBRETE_DO_CARRINHO"
+  | "KAMBA_SUGESTOES"
   | "KAMBA_IDENTIFICACAO_DO_CLIENTE"
   | "KAMBA_REVISAO_DA_ENCOMENDA"
   | "COM_PREPARACAO"
@@ -101,6 +102,13 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
     titulo: "Quanto tempo depois sai o lembrete do carrinho",
     ajuda: "Conta desde a última mensagem do cliente. Vale para os carrinhos a que o cliente mexer depois de gravar.",
     flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
+  },
+  "carrinho.sugerir": {
+    titulo: "Sugerir outros produtos",
+    ajuda:
+      "Com «Sim», quem junta um artigo ao carrinho vê até três produtos da sua loja que costumam ser comprados com ele " +
+      "ou são da mesma categoria, uma só vez por carrinho. Com «Não», o Assistente não sugere nada.",
+    flags: ["KAMBA_SUGESTOES"],
   },
   "cliente.pedir_segundo_contacto": {
     titulo: "Pedir um segundo contacto",
@@ -275,6 +283,7 @@ export function corpoDasDefinicoes(
     KAMBA_LEMBRETES: ambiente["KAMBA_LEMBRETES"],
     KAMBA_CARRINHO_GUARDADO: ambiente["KAMBA_CARRINHO_GUARDADO"],
     KAMBA_LEMBRETE_DO_CARRINHO: ambiente["KAMBA_LEMBRETE_DO_CARRINHO"],
+    KAMBA_SUGESTOES: ambiente["KAMBA_SUGESTOES"],
     KAMBA_IDENTIFICACAO_DO_CLIENTE: ambiente["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
     KAMBA_REVISAO_DA_ENCOMENDA: ambiente["KAMBA_REVISAO_DA_ENCOMENDA"],
     // As flags do COM ligam-se com «1».

@@ -387,6 +387,7 @@ Porque não federar já: (1) sem densidade, o federado devolve menos valor do qu
 | Contexto | Fase | Sinais |
 |---|---|---|
 | Intra-tenant (AGR no Fluxo A) | P | Relevância (RRF) → filtro vivo (publicado, stock, preço) → desempate por preço ascendente. **Sem reputação**: é constante dentro de um tenant (defeito D9). *Destaques* escolhidos pela própria PME (`destaque` no catálogo) como desempate explícito e visível ao dono |
+| Sugestões a quem junta um artigo ao carrinho (KAM-413, *proposta*, atrás da `KAMBA_SUGESTOES`) | P | Só desta loja. Primeiro o que pelo menos três pessoas compraram na mesma encomenda, e por quantas; depois os da mesma categoria. Desempate: stock declarado, mais vendidos, preço mais perto. Nunca o que já está no carrinho, um esgotado ou um preço sob consulta. O preço e o stock lêem-se depois, na resposta |
 | Inter-tenant (vitrine, federado) | C | Relevância, reputação, proximidade, responsividade (fórmula §9.2) |
 | Posições patrocinadas | D | **Fora** do *score* orgânico; slot próprio e rotulado (§12) |
 

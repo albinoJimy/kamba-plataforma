@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.3.0"
+VERSAO: Final = "1.4.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -88,6 +88,9 @@ CARRINHO_LEMBRAR_APOS: Final = Inteiro(
     chave="carrinho.lembrar_apos_min", unidade="minutos", omissao=120, minimo=60, maximo=720
 )
 
+#: Se a loja sugere produtos a quem junta um artigo ao carrinho (KAM-413). Le-a o `search_catalog`.
+CARRINHO_SUGERIR: Final = Booleano(chave="carrinho.sugerir", omissao=True)
+
 #: O que a loja quer saber do cliente antes da encomenda (KAM-394). Le-os o COM.
 CLIENTE_SEGUNDO_CONTACTO: Final = Booleano(chave="cliente.pedir_segundo_contacto", omissao=False)
 CLIENTE_EMAIL: Final = Booleano(chave="cliente.pedir_email", omissao=False)
@@ -146,6 +149,7 @@ CATALOGO: Final[tuple[Definicao, ...]] = (
     CARRINHO_GUARDAR_DIAS,
     CARRINHO_LEMBRAR,
     CARRINHO_LEMBRAR_APOS,
+    CARRINHO_SUGERIR,
     CLIENTE_SEGUNDO_CONTACTO,
     CLIENTE_EMAIL,
     CLIENTE_OBSERVACOES,

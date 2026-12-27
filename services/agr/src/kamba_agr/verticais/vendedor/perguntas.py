@@ -13,7 +13,7 @@ from typing import Any, Final
 
 from ... import metricas as metricas_mod
 from ...escolhas import LISTA, SAIDAS, TEXTO, Aberta, Pergunta
-from ...saida import OPCAO_VER_O_MENU, PREFIXO_DE_MANTER, PREFIXO_DE_MUDAR
+from ...saida import OPCAO_VER_O_MENU, PREFIXO_DE_MANTER, PREFIXO_DE_MUDAR, PREFIXO_DE_SEGUIR
 from .apoio import Dependencias
 
 _DECLARADAS: Final = (
@@ -21,6 +21,13 @@ _DECLARADAS: Final = (
         "resultados",
         LISTA,
         "cada linha leva o preço, que um botão não mostra",
+    ),
+    # KAM-413. O que juntar ao carrinho, uma vez por carrinho.
+    Pergunta(
+        "sugestao",
+        LISTA,
+        "cada linha leva o preço, que um botão não mostra",
+        textos=("juntar",),
     ),
     # KAM-387. Quando a pesquisa nao da nada: ate tres, e o colega no fim.
     Pergunta(
@@ -299,6 +306,7 @@ _DO_ID: Final = {
     "cart:remover:": "carrinho_remover",
     "cart:ver:": "tirar_ou_manter",
     "cart:abrir:": "ver_o_carrinho",
+    "cart:seguir:": "sugestao",
     "cart:rever:": "confirmar",
     "cart:nome:": "alterar_o_pedido",
     "cart:ponto:": "alterar_o_pedido",
@@ -363,6 +371,8 @@ def pergunta_dos_ids(ids: Sequence[str]) -> str | None:
         return "carrinho_mudar"
     if any(i.startswith(PREFIXO_DE_MANTER) for i in ids):
         return "tirar_ou_manter"  # o «Tirar» ao lado leva o id de uma linha da lista
+    if any(i.startswith(PREFIXO_DE_SEGUIR) for i in ids):
+        return "sugestao"  # as linhas de cima sao artigos, como as de uma pesquisa
     if OPCAO_VER_O_MENU in ids:
         return "retoma"  # KAM-383: antes dele vem o botao do pedido, ou o do carrinho
     proprias = [i for i in ids if not i.startswith(SAIDAS)] or list(ids)
