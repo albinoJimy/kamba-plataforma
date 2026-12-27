@@ -331,6 +331,8 @@ test("**a resposta do colega conta como actividade humana** (KAM-343): a volta d
  */
 function baseDaFase4(o: {
   saiuDepois?: boolean;
+  /** KAM-524: a conversa ou o contacto ja nao existem. */
+  semContacto?: boolean;
   parou?: boolean;
   vigente?: string;
   passagemExiste?: boolean;
@@ -354,7 +356,9 @@ function baseDaFase4(o: {
     bd: {
       query: async (sql: string, valores: unknown[] = []) => {
         consultas.push([sql, valores]);
-        if (sql === SQL_REPETICAO_DISPENSADA) return { rows: [{ saiu: o.saiuDepois === true, parou: o.parou === true }] };
+        if (sql === SQL_REPETICAO_DISPENSADA) {
+          return { rows: [{ saiu: o.saiuDepois === true, parou: o.parou === true, sem_contacto: o.semContacto === true }] };
+        }
         if (sql === SQL_TEXTO_VIGENTE) return { rows: o.vigente === undefined ? [] : [{ version: o.vigente }] };
         if (sql === SQL_PAROU_DESDE) return { rows: [{ parou: (o.parouNaConversa ?? o.parou) === true }] };
         if (sql === SQL_PASSAGEM_EXISTE) return { rows: o.passagemExiste === true ? [{ "?column?": 1 }] : [] };
@@ -439,6 +443,29 @@ test("**a ultima repeticao que falha e o que o painel ve: aviso_esgotado** (crit
   const meio = registo();
   await tratarDoEspelho("repeticao/2/x", REPETICAO, com, { enviar: falha, log: meio.log });
   assert.deepEqual(meio.linhas, [{ nivel: "warn", outcome: "repeticao_do_aviso_falhou" }]);
+});
+
+test("**a repeticao a um contacto que ja nao existe acaba a primeira, sem envio nem passagem** (KAM-524)", async () => {
+  // A ultima, com um tecto ja cheio: e a que abria uma passagem de quem foi apagado.
+  const { com, consultas } = baseDaFase4({ semContacto: true, vigente: "v1", esgotados: 2, modo: "bot" });
+  const levanta = async (): Promise<Resultado> => {
+    throw new Error("ContactoDesconhecidoError");
+  };
+  const abertos: unknown[] = [];
+  const r = registo();
+  const ultima = { ...REPETICAO, repeticao: 3, ultima: true };
+  await tratarDoEspelho("repeticao/3/x", ultima, com, { enviar: levanta, log: r.log }, async (p) => (abertos.push(p), ABERTA));
+  assert.deepEqual(r.linhas, [{ nivel: "info", outcome: "repeticao_dispensada_sem_contacto" }]);
+  assert.equal(abertos.length, 0);
+  assert.equal(consultas.length, 1);
+});
+
+test("**uma falha verdadeira da repeticao sobe para a fila, que volta a tentar** (KAM-524)", async () => {
+  const { com } = baseDaFase4({ vigente: "v1" });
+  const emBaixo = async (): Promise<Resultado> => {
+    throw new Error("connection timeout");
+  };
+  await assert.rejects(tratarDoEspelho("repeticao/2/x", REPETICAO, com, { enviar: emBaixo }), /connection timeout/);
 });
 
 /** Uma passagem que abriu no Chatwoot. */

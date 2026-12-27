@@ -234,7 +234,11 @@ export const SQL_PAROU_NA_PASSAGEM = `
  * - `parou`: o contacto revogou o `marketing` depois dela (achado 6 da revisão da fase 4).
  *
  * Sem a linha original (o canal sem credencial não a deixa nascer) as duas são falsas, e a
- * repetição tenta.
+ * repetição tenta. E uma terceira, que se pergunta à conversa e não à linha:
+ *
+ * - `sem_contacto`: a conversa já não existe, ou o contacto dela pediu para o apagarem (KAM-524).
+ *   Não há a quem repetir, nem quem passar a um colega. Segue as fusões, como a identidade: o
+ *   apagamento data só quem ficou.
  */
 export const SQL_REPETICAO_DISPENSADA = `
   WITH original AS (
@@ -262,7 +266,25 @@ export const SQL_REPETICAO_DISPENSADA = `
               AND e.purpose = 'marketing'
               AND NOT e.accepted
               AND e.registado_em >= original.created_at
-         ) AS parou
+         ) AS parou,
+         NOT EXISTS (
+           WITH RECURSIVE cadeia(contacto, passos) AS (
+                  SELECT c.contact_id, 0
+                    FROM platform.conversations c
+                   WHERE c.tenant_id = $1
+                     AND c.id = $2
+                  UNION ALL
+                  SELECT k.merged_into, f.passos + 1
+                    FROM cadeia f
+                    JOIN platform.contacts k ON k.tenant_id = $1 AND k.contact_id = f.contacto
+                   WHERE k.merged_into IS NOT NULL AND f.passos < 8
+                )
+           SELECT 1
+             FROM cadeia f
+             JOIN platform.contacts k ON k.tenant_id = $1 AND k.contact_id = f.contacto
+            WHERE k.merged_into IS NULL
+              AND k.erased_at IS NULL
+         ) AS sem_contacto
 `;
 
 /**

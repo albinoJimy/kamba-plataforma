@@ -1013,7 +1013,7 @@ async function repetirMensagem(
  *   por passagem. Uma repetição depois de ela fechar volta a mandá-las (a chave de-duplica).
  * - `repeticao/<k>/<chave>`, critério 8: a repetição `k` de uma mensagem do gate que não
  *   saiu (decisão 4A, ao fim de 1, 5 e 15 min). Não sai se alguma coisa já chegou ao cliente
- *   depois da falha; se a última falhar, o painel vê `aviso_esgotado`. Ao 2.º aviso de
+ *   depois da falha, nem a um contacto que já não existe (KAM-524); se a última falhar, o painel vê `aviso_esgotado`. Ao 2.º aviso de
  *   consentimento esgotado na conversa (decisão 6A), abre a passagem como o «Falar com a loja».
  * - `mensagem/<chave>`, KAM-487: uma mensagem do HND que levantou à primeira (o «humano a caminho»,
  *   os avisos da pausa e do fim). Não sai se outra já chegou ao cliente ou se ele disse «PARAR».
@@ -1266,11 +1266,13 @@ async function repetirAviso(
   const enviar = p.enviar;
   if (enviar === undefined) return;
   const motivo = await com(tenantId, async (m) => {
-    const { rows } = await m.bd.query<{ saiu: boolean; parou: boolean }>(SQL_REPETICAO_DISPENSADA, [
+    const { rows } = await m.bd.query<{ saiu: boolean; parou: boolean; sem_contacto: boolean }>(SQL_REPETICAO_DISPENSADA, [
       tenantId,
       conversationId,
       original,
     ]);
+    // KAM-524: sem isto, a identidade levantava, e cada repetição gastava as oito tentativas da fila.
+    if (rows[0]?.sem_contacto === true) return "sem_contacto";
     if (rows[0]?.parou === true) return "parou";
     if (rows[0]?.saiu === true) return "saiu";
     if (versao === null) return null;
