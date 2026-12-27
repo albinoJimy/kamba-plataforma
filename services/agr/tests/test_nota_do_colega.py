@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import unittest
 from dataclasses import replace
 from typing import Any
+from unittest import mock
 
 from kamba_agr import pagamento_por_concluir as pc
 from kamba_agr.encomendas_abertas import EncomendaAberta, EncomendasPorLer
 from kamba_agr.nota_do_colega import FRASE_DO_MOTIVO, FRASE_SEM_MOTIVO, frase_do_motivo, nota_do_pedido
 from kamba_agr.tls.preparacao import MOTIVO_DA_FALTA
 from kamba_agr.tls.saida_da_encomenda import MOTIVO_DA_PASSAGEM
-from kamba_agr.verticais.vendedor import nos
+from kamba_agr.verticais.vendedor import encomendas, nos
 from kamba_agr.verticais.vendedor.apoio import MOTIVOS_DE_HANDOFF, Dependencias
 
 N = "M87ARMRH"
@@ -24,14 +26,18 @@ def pedido(numero: str = N, estado: str = "aguarda_pagamento", **mais: Any) -> E
 
 
 class Com:
-    def __init__(self, *pedidos: EncomendaAberta, falha: bool = False) -> None:
-        self.pedidos, self.falha, self.lidas = pedidos, falha, []
+    """O filtro e a pagina do COM: sem `com_concluidas` so vem as por concluir, e nunca mais de vinte."""
+
+    def __init__(self, *pedidos: EncomendaAberta, falha: bool = False, demora: float = 0) -> None:
+        self.pedidos, self.falha, self.demora, self.lidas = pedidos, falha, demora, []
 
     def ler(self, **quais: Any) -> tuple[EncomendaAberta, ...]:
         self.lidas.append(quais)
         if self.falha:
             raise EncomendasPorLer("com_indisponivel")
-        return self.pedidos
+        time.sleep(self.demora)
+        fechados = () if quais.get("com_concluidas") else ("entregue", "cancelada", "expirada", "reembolsada")
+        return tuple(p for p in self.pedidos if p.estado not in fechados)[:20]
 
 
 def nota(com: Com | None = None, **estado: Any) -> str:
@@ -48,7 +54,16 @@ class TestANota(unittest.TestCase):
         """26/12: «motivo=pedido_humano; intencao=humano; estagio=awaiting_payment», com o pedido entregue."""
         com = Com(pedido(estado="entregue"), pedido("AAAA2222", "cancelada"))
         self.assertEqual(nota(com), f"{PEDIU}\nÚltimo pedido, {N}: entregue.")
-        self.assertEqual(com.lidas, [{"tenant_id": "t", "contact_id": "c", "turn_id": "m", "com_concluidas": True}])
+        quem = {"tenant_id": "t", "contact_id": "c", "turn_id": "m"}
+        self.assertEqual(com.lidas, [quem, {**quem, "com_concluidas": True}])
+
+    def test_um_por_concluir_atras_de_vinte_fechados_aparece(self) -> None:
+        com = Com(*(pedido(f"AAAA22{i}", "cancelada") for i in range(22, 42)), pedido(estado="paga"))
+        self.assertEqual(nota(com), f"{PEDIU}\nPedido {N}: pago.")
+
+    def test_um_com_lento_nao_trava_a_passagem(self) -> None:
+        with mock.patch.object(encomendas, "PRAZO_DA_NOTA_S", 0.02):
+            self.assertIn("não conseguiu ver os pedidos", nota(Com(pedido(), demora=0.2)))
 
     def test_diz_o_ponto_de_cada_pedido_por_concluir(self) -> None:
         parte = pc.PagamentoPorConcluir("parcial", 250_000, 500_000, "2099-01-01T00:00:00Z")
@@ -87,6 +102,8 @@ class TestANota(unittest.TestCase):
             Com(pedido()), handoff_motivo="orcamento_aceite", orcamento={"referencia": "ORC-ABCD"},
             cancelamento_pedido={"em": 999.0, "quer": True, "pedidos": [N]},
         )
+        varios = nota(Com(), cancelamento_pedido={"em": 999.0, "quer": True, "pedidos": ["A", "B", "C"]})
+        self.assertIn("O cliente quer cancelar os pedidos A, B e C.", varios)
         self.assertEqual(
             dita.split("\n"),
             [FRASE_DO_MOTIVO["orcamento_aceite"], "Orçamento: ORC-ABCD.", f"O cliente quer cancelar o pedido {N}.",
@@ -96,11 +113,17 @@ class TestANota(unittest.TestCase):
     def test_o_dono_e_os_servicos_nao_leem_pedidos(self) -> None:
         com = Com(pedido())
         self.assertEqual(nota(com, persona="dono"), "O dono da loja pediu, no assistente, para falar com uma pessoa.")
+        for motivo in FRASE_DO_MOTIVO:
+            self.assertNotIn("cliente", nota(com, persona="dono", handoff_motivo=motivo))
         self.assertEqual(nota(com, vertical="servicos"), PEDIU)
         self.assertEqual(com.lidas, [])
 
 
 class TestAsFrases(unittest.TestCase):
+    def test_um_assunto_recusado_nao_passa_por_saude(self) -> None:
+        """O motivo `saude` e tambem o da cerveja, das apostas e do credito."""
+        self.assertNotIn("saúde", nota(Com(), handoff_motivo="saude"))
+
     def test_cada_motivo_tem_a_dele_e_nenhuma_leva_codigos(self) -> None:
         self.assertEqual(set(FRASE_DO_MOTIVO), {*MOTIVOS_DE_HANDOFF, MOTIVO_DA_FALTA, MOTIVO_DA_PASSAGEM})
         self.assertEqual(frase_do_motivo("outro"), FRASE_SEM_MOTIVO)

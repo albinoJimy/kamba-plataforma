@@ -279,7 +279,8 @@ def para_o_colega(estado: Mapping[str, Any], agora: float) -> str | None:
     # Sem um pedido claro de cancelar, a loja sabe de que encomenda se falou, e nao que a cancele.
     quer = bool(pedido.get("quer"))
     if numeros := pedido.get("pedidos"):
-        quais = f"{'o pedido' if len(numeros) == 1 else 'os pedidos'} {' e '.join(numeros)}"
+        nomes = " e ".join(filter(None, (", ".join(numeros[:-1]), numeros[-1])))
+        quais = f"{'o pedido' if len(numeros) == 1 else 'os pedidos'} {nomes}"
         return f"O cliente quer cancelar {quais}." if quer else f"A conversa era sobre {quais}."
     if not (pedido.get("por_confirmar") or pedido.get("por_achar")):
         return None

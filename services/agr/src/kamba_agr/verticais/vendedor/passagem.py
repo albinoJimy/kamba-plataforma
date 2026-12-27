@@ -128,8 +128,11 @@ async def _nota(deps: Dependencias, estado: Mapping[str, Any]) -> str:
     por um campo que o §6.4 nao cobre.
     """
     motivo = str(estado.get("handoff_motivo") or MOTIVO_PEDIDO)
-    if estado.get("persona") == "dono" and motivo == MOTIVO_PEDIDO:
-        return "O dono da loja pediu, no assistente, para falar com uma pessoa."
+    if estado.get("persona") == "dono":
+        # Quem fala e o dono: nenhuma das frases sobre «o cliente» lhe serve.
+        if motivo == MOTIVO_PEDIDO:
+            return "O dono da loja pediu, no assistente, para falar com uma pessoa."
+        return "O assistente não conseguiu responder ao dono da loja."
     linhas = [frase_do_motivo(motivo)]
     # KAM-220: a referencia `ORC-…` do «aceito», para o dono saber que proposta se aceitou.
     orcamento = estado.get("orcamento")
@@ -139,7 +142,7 @@ async def _nota(deps: Dependencias, estado: Mapping[str, Any]) -> str:
     cancelar = para_o_colega(estado, deps.relogio())
     if cancelar is not None:
         linhas.append(cancelar)
-    if estado.get("persona", "cliente") == "cliente" and estado.get("vertical") == "vendedor":
+    if estado.get("vertical") == "vendedor":
         linhas.extend(await pedidos_para_o_colega(deps, estado))
         if carrinho_vivo(deps, estado) is not None:
             linhas.append("Tem artigos no carrinho, ainda por pedir.")
