@@ -34,7 +34,7 @@ import {
 import { Logger } from "@kamba/core-ts/logger";
 
 import { createApp, criarAppDeMetricas } from "../src/app.ts";
-import { CABECALHO_DOS_CANAIS, CAMINHO_DOS_CANAIS, type ComTransaccao, SemMetaError } from "../src/canais.ts";
+import { CABECALHO_DOS_CANAIS, CAMINHO_DOS_CANAIS, type ComTransaccao, SemMetaError, criarAppDosCanais } from "../src/canais.ts";
 import { CAMINHO } from "../src/webhook.ts";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
@@ -118,7 +118,7 @@ function pedido(corpo: unknown, credencial: string | null = CREDENCIAL): Request
   });
 }
 
-describe("a rota vive na app interna, e nao na publica", () => {
+describe("a rota vive na app dos canais, e em nenhuma do webhook (KAM-515)", () => {
   /**
    * **É a afirmação mais importante desta bateria.** Esta rota cria canais e o
    * `tenant_id` vem no corpo; na porta pública — alcançável da Internet por
@@ -139,18 +139,16 @@ describe("a rota vive na app interna, e nao na publica", () => {
     assert.equal(resposta.status, 404);
   });
 
-  it("sem dependencias, a app interna tambem responde 404 e nao 200", async () => {
-    // É a mesma escolha do `createApp` para o webhook: sem dependências a rota
-    // não existe, **e isso é visível**. Um GWY sem base que aceitasse pedidos
-    // era pior do que um que os recusa.
-    const resposta = await criarAppDeMetricas().request(pedido(CORPO));
-    assert.equal(resposta.status, 404);
+  it("a app das metricas do webhook tambem responde 404", async () => {
+    // Viveu ali até ao KAM-515, no mesmo processo que recebe a Internet.
+    assert.equal((await criarAppDeMetricas().request(pedido(CORPO))).status, 404);
   });
 
-  it("a app interna continua a servir o /metrics e o /healthz", async () => {
-    const app = criarAppDeMetricas(undefined, montar());
+  it("a app dos canais serve a sonda, e nao o /metrics", async () => {
+    // As métricas são as do webhook: um segundo alvo a zeros disparava os alertas dele.
+    const app = criarAppDosCanais(montar());
     assert.equal((await app.request("/healthz")).status, 200);
-    assert.equal((await app.request("/metrics")).status, 200);
+    assert.equal((await app.request("/metrics")).status, 404);
   });
 });
 
@@ -160,7 +158,7 @@ describe("a credencial interna (KAM-443)", () => {
     for (const credencial of [null, "", "outra", CREDENCIAL.slice(0, -1), `${CREDENCIAL}x`]) {
       const d = montar();
       // Um corpo que não é JSON: com o corpo lido primeiro, a resposta era 400.
-      const resposta = await criarAppDeMetricas(undefined, d).request(pedido("nao sou json", credencial));
+      const resposta = await criarAppDosCanais(d).request(pedido("nao sou json", credencial));
       assert.equal(resposta.status, 401, String(credencial));
       assert.equal(d.transaccoes(), 0);
       corpos.push(await resposta.text());
@@ -170,28 +168,22 @@ describe("a credencial interna (KAM-443)", () => {
 
   it("uma credencial vazia do nosso lado recusa toda a gente", async () => {
     const d = { ...montar(), credencial: "" };
-    assert.equal((await criarAppDeMetricas(undefined, d).request(pedido(CORPO, ""))).status, 401);
-    assert.equal((await criarAppDeMetricas(undefined, d).request(pedido(CORPO, null))).status, 401);
-  });
-
-  it("o /healthz e o /metrics continuam sem credencial", async () => {
-    const app = criarAppDeMetricas(undefined, montar());
-    assert.equal((await app.request("/healthz")).status, 200);
-    assert.equal((await app.request("/metrics")).status, 200);
+    assert.equal((await criarAppDosCanais(d).request(pedido(CORPO, ""))).status, 401);
+    assert.equal((await criarAppDosCanais(d).request(pedido(CORPO, null))).status, 401);
   });
 });
 
 describe("os codigos de resposta", () => {
   it("503 quando o processo nao tem com que falar com a Meta (KAM-443)", async () => {
     const d = montar({ ligar: async () => Promise.reject(new SemMetaError()) });
-    const resposta = await criarAppDeMetricas(new Logger("gwy"), d).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(d, new Logger("gwy")).request(pedido(CORPO));
     assert.equal(resposta.status, 503);
     assert.equal(d.recusas(), 0);
   });
 
   it("201 quando o canal foi criado nesta chamada", async () => {
     const d = montar();
-    const resposta = await criarAppDeMetricas(undefined, d).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(d).request(pedido(CORPO));
     assert.equal(resposta.status, 201);
     const corpo = (await resposta.json()) as Record<string, unknown>;
     assert.equal(corpo.onboarding_id, TENTATIVA.id);
@@ -207,7 +199,7 @@ describe("os codigos de resposta", () => {
    */
   it("200 quando a tentativa ja existia (criterio 2)", async () => {
     const d = montar({ ligar: async () => ({ tentativa: TENTATIVA, novo: false }) });
-    const resposta = await criarAppDeMetricas(undefined, d).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(d).request(pedido(CORPO));
     assert.equal(resposta.status, 200);
   });
 
@@ -217,7 +209,7 @@ describe("os codigos de resposta", () => {
         throw new NumeroJaUsadoError(CORPO.phone_number_id);
       },
     });
-    const resposta = await criarAppDeMetricas(new Logger("gwy"), d).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(d, new Logger("gwy")).request(pedido(CORPO));
     assert.equal(resposta.status, 409);
     // **Duas transacções**: a que reverteu e a do registo de auditoria.
     assert.equal(d.transaccoes(), 2);
@@ -235,7 +227,7 @@ describe("os codigos de resposta", () => {
         throw new NumeroJaUsadoError(CORPO.phone_number_id);
       },
     });
-    const resposta = await criarAppDeMetricas(undefined, d).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(d).request(pedido(CORPO));
     const corpo = JSON.stringify(await resposta.json());
     assert.ok(!corpo.includes("tenant_id"));
     assert.ok(!corpo.includes(TENANT));
@@ -267,7 +259,7 @@ describe("os codigos de resposta", () => {
         return corpo(servico);
       },
     };
-    const resposta = await criarAppDeMetricas(new Logger("gwy"), d).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(d, new Logger("gwy")).request(pedido(CORPO));
     assert.equal(resposta.status, 409);
     // As duas transacções abriram-se: a que reverteu e a do registo que falhou.
     assert.equal(transaccoes, 2);
@@ -279,7 +271,7 @@ describe("os codigos de resposta", () => {
         throw new LimiteDeOnboardingsError(10);
       },
     });
-    const resposta = await criarAppDeMetricas(undefined, d).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(d).request(pedido(CORPO));
     assert.equal(resposta.status, 429);
     const corpo = (await resposta.json()) as Record<string, unknown>;
     assert.equal(corpo.contagem, 10);
@@ -294,7 +286,7 @@ describe("os codigos de resposta", () => {
         throw new EsNaoEV4Error("sessionInfoVersion é \"2\" e v4 exige \"3\"");
       },
     });
-    const resposta = await criarAppDeMetricas(undefined, d).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(d).request(pedido(CORPO));
     assert.equal(resposta.status, 400);
   });
 
@@ -304,7 +296,7 @@ describe("os codigos de resposta", () => {
         throw new Error("a Graph respondeu 500 ao parametro code=AQB-segredo");
       },
     });
-    const resposta = await criarAppDeMetricas(new Logger("gwy"), d).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(d, new Logger("gwy")).request(pedido(CORPO));
     assert.equal(resposta.status, 502);
     const corpo = JSON.stringify(await resposta.json());
     assert.ok(!corpo.includes("AQB-segredo"));
@@ -319,7 +311,7 @@ describe("a leitura do corpo", () => {
     for (const campo of ["tenant_id", "code", "waba_id", "phone_number_id", "session_info"]) {
       const d = montar();
       const { [campo]: _, ...resto } = CORPO as Record<string, unknown>;
-      const resposta = await criarAppDeMetricas(undefined, d).request(pedido(resto));
+      const resposta = await criarAppDosCanais(d).request(pedido(resto));
       assert.equal(resposta.status, 400, `sem ${campo} devia dar 400`);
       assert.equal(d.transaccoes(), 0, `sem ${campo} nao devia abrir transaccao`);
     }
@@ -328,7 +320,7 @@ describe("a leitura do corpo", () => {
   it("400 quando o corpo nao e JSON, ou nao e um objecto", async () => {
     for (const corpo of ["nao sou json", "[]", '"cadeia"', "null"]) {
       const d = montar();
-      const resposta = await criarAppDeMetricas(undefined, d).request(pedido(corpo));
+      const resposta = await criarAppDosCanais(d).request(pedido(corpo));
       assert.equal(resposta.status, 400, `${corpo} devia dar 400`);
       assert.equal(d.transaccoes(), 0);
     }
@@ -337,7 +329,7 @@ describe("a leitura do corpo", () => {
   it("400 quando um campo vem vazio ou so com espacos", async () => {
     for (const valor of ["", "   "]) {
       const d = montar();
-      const resposta = await criarAppDeMetricas(undefined, d).request(
+      const resposta = await criarAppDosCanais(d).request(
         pedido({ ...CORPO, waba_id: valor }),
       );
       assert.equal(resposta.status, 400);
@@ -351,7 +343,7 @@ describe("a leitura do corpo", () => {
    */
   it("a mensagem de 400 nomeia o campo e nao repete o valor", async () => {
     const d = montar();
-    const resposta = await criarAppDeMetricas(undefined, d).request(
+    const resposta = await criarAppDosCanais(d).request(
       pedido({ ...CORPO, code: 12345 }),
     );
     assert.equal(resposta.status, 400);
@@ -375,7 +367,7 @@ describe("a leitura do corpo", () => {
       credencial: CREDENCIAL,
       comTransaccao: async (corpo) => corpo(servico),
     };
-    await criarAppDeMetricas(undefined, d).request(
+    await criarAppDosCanais(d).request(
       pedido({ ...CORPO, waba_id: "  102  ", code: " AQB-com-espaco " }),
     );
     assert.equal(capturado.entrada?.waba_id, "102");
@@ -393,7 +385,7 @@ describe("o que a resposta nao leva", () => {
    * duas e não tem o que fazer com elas.
    */
   it("a resposta nao leva referencias de segredo", async () => {
-    const resposta = await criarAppDeMetricas(undefined, montar()).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(montar()).request(pedido(CORPO));
     const corpo = JSON.stringify(await resposta.json());
     assert.ok(!corpo.includes("meta_client_token/"));
     assert.ok(!corpo.includes("meta_pin_2fa/"));
@@ -403,7 +395,7 @@ describe("o que a resposta nao leva", () => {
   });
 
   it("a resposta nao leva o code nem o session_info", async () => {
-    const resposta = await criarAppDeMetricas(undefined, montar()).request(pedido(CORPO));
+    const resposta = await criarAppDosCanais(montar()).request(pedido(CORPO));
     const corpo = JSON.stringify(await resposta.json());
     assert.ok(!corpo.includes(CORPO.code));
     assert.ok(!corpo.includes("sessionInfoVersion"));

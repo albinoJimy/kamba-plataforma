@@ -1,12 +1,12 @@
-"""A rota que liga o numero de uma loja, pedida pelo `onboarding-web` ao GWY em `staging` (KAM-443).
+"""A rota que liga o numero de uma loja, pedida pelo `onboarding-web` ao `gwy-canais` em `staging` (KAM-443, KAM-515).
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2, sem abrir conversa nenhuma. De dentro do Pod do `onboarding-web`,
 com o `LigadorPorHttp` e o ambiente dele:
 
 1. um resultado do Embedded Signup que nao e v4 passa a credencial, chega a base e volta com 400;
-2. um de v4 da 503, porque o GWY nao tem ainda com que falar com a Meta, e o `code` nao sai;
+2. um de v4 da 503, porque o `gwy-canais` nao tem ainda com que falar com a Meta, e o `code` nao sai;
 3. sem a credencial da 401;
-4. a porta publica do GWY, com a credencial, e a borda (`proxy-tls`), sem a mostrar, dao 404.
+4. as duas portas do `gwy`, que recebe a Internet, e a borda (`proxy-tls`) dao 404, sem se lhes mostrar a credencial.
 
 **Nada fica escrito**: a contagem das tentativas da loja de ensaio tem de ser a mesma no fim. Com a app da Meta ligada, o
 passo 2 deixa de dar 503 e a medicao reprova: revê-se nessa altura, com a troca verdadeira.
@@ -45,14 +45,14 @@ const pedir = async (quem, com, info) => {
     return { estado, desfecho: (e && e.name) || 'Error' };
   }
 };
-const publica = new URL(base);
-publica.port = '3000';
 process.stdout.write(JSON.stringify({
   nao_v4: await pedir(base, credencial, { sessionInfoVersion: '2' }),
   v4: await pedir(base, credencial, V4),
   sem_credencial: await pedir(base, '', V4),
-  porta_publica: await pedir(publica.origin, credencial, V4),
-  // Sem a credencial a serio: o Caddy escreve os cabecalhos no registo. Uma rota aberta dava 401, e nao 404.
+  // Sem a credencial a serio: o processo do webhook nao a tem, e o Caddy escreve os cabecalhos no registo.
+  // Uma rota aberta dava 401, e nao 404.
+  webhook: await pedir('http://gwy:3000', 'medicao-sem-valor', V4),
+  webhook_interna: await pedir('http://gwy:3010', 'medicao-sem-valor', V4),
   borda: await pedir('http://proxy-tls:8443', 'medicao-sem-valor', V4),
 }) + '\n');
 """
@@ -75,9 +75,9 @@ def medir_os_canais():
         lidos = json.loads(feito.stdout.strip().splitlines()[-1])
     except (IndexError, ValueError):
         raise Falhou("o onboarding-web nao fez os pedidos (codigo %d)" % feito.returncode)
-    for rotulo, passo, estado in (("nao_v4", "o pedido chega ao GWY e a base", 400), ("v4", "sem a Meta, o code nao sai", 503),
-                                  ("sem_credencial", "sem a credencial", 401), ("porta_publica", "a porta publica nao tem a rota", 404),
-                                  ("borda", "a borda nao tem a rota", 404)):
+    for rotulo, passo, estado in (("nao_v4", "o pedido chega ao gwy-canais e a base", 400), ("v4", "sem a Meta, o code nao sai", 503),
+                                  ("sem_credencial", "sem a credencial", 401), ("webhook", "o processo do webhook nao tem a rota", 404),
+                                  ("webhook_interna", "nem na porta interna dele", 404), ("borda", "a borda nao tem a rota", 404)):
         visto = lidos.get(rotulo) or {}
         exigir(passo, visto.get("estado") == estado, "a resposta nao e a esperada", esperado=estado, visto=visto.get("estado"),
                desfecho=visto.get("desfecho"))

@@ -474,6 +474,14 @@ describe("KAM-093: o LigadorPorHttp traduz os codigos do GWY", () => {
       assert.equal(r.tentativaId, estado === 200 || estado === 201 ? "t-9" : null);
     });
   }
+
+  it("KAM-515: sem resposta => recusado, e a falha fica dita", async () => {
+    const ditos: unknown[] = [];
+    const caiu = new TypeError("fetch failed");
+    const ligador = new LigadorPorHttp("http://gwy-canais:3016", async () => "c", () => Promise.reject(caiu), (e) => ditos.push(e));
+    assert.deepEqual(await ligador.ligar(entrada), { desfecho: "recusado", tentativaId: null });
+    assert.deepEqual(ditos, [caiu]);
+  });
 });
 
 // --------------------------------------------------------------- KAM-095

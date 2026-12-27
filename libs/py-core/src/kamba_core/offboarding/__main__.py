@@ -59,11 +59,11 @@ def main(ambiente: Any = None) -> int:
     log.info(outcome="offboarding_entrega", error_code="entrega_sem_adaptador")
 
     def ao_terminar(r: Any) -> None:
-        outcome, codigo = desfecho(r)
-        if codigo is None:
+        outcome, falhas = desfecho(r)
+        if not falhas:
             log.info(outcome=outcome)
-        else:
-            log.error(outcome=outcome, error_code=codigo)
+        for falha in falhas:
+            log.error(outcome=outcome, error_code=falha)
 
     http = servidor(config.porta, ambiente, anfitriao=ambiente.get("HOST", "127.0.0.1"))
     parar = threading.Event()

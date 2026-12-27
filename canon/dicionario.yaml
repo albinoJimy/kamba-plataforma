@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.275"
+versao_dicionario: "1.276"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -33866,6 +33866,8 @@ entradas:
       - "canais_internos_mal_configurados"
     nomes_nota:
       - "error_code"
+      - "gwy"
+      - "canais"
     variantes_literais: []
   - seccao: "3.146"
     conceito: "O GWY não tem com que falar com a Meta"
@@ -33960,6 +33962,43 @@ entradas:
     literais: []
     nomes: []
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.149"
+    conceito: "Processo da rota que liga o número"
+    canonico: "gwy-canais"
+    literais:
+      - "gwy-canais"
+    nomes:
+      - "gwy"
+      - "canais"
+    nomes_nota:
+      - "gwy"
+      - "KAMBA_GWY_CANAIS_DB_URL"
+      - "kek_token_cliente"
+      - "doppler_meta_tokens_escrita"
+    variantes_literais:
+      - "gwy"
+  - seccao: "3.149"
+    conceito: "Porta dele"
+    canonico: "GWY_CANAIS_PORT"
+    literais:
+      - "GWY_CANAIS_PORT"
+    nomes:
+      - "GWY_CANAIS_PORT"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.149"
+    conceito: "Processo dos canais que não atende"
+    canonico: "registo canais_sem_resposta"
+    literais:
+      - "canais_sem_resposta"
+    nomes:
+      - "canais_sem_resposta"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "falhado"
+      - "ligacao_recusada"
     variantes_literais: []
 
 tabelas:

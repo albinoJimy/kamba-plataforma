@@ -224,6 +224,7 @@ import pg from "pg";
 
 import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
+import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { RELEITURA } from "./releitura.ts";
@@ -1152,13 +1153,13 @@ export function consumidorDoPainel(o: {
  */
 export function registarVolta(log: Pick<Logger, "info" | "error">, r: ResultadoDoCiclo): void {
   if (r.falhas.length === 0) log.info({ outcome: "ciclo_concluido" });
-  else log.error({ outcome: "ciclo_com_falhas", error_code: r.falhas.join(",") });
+  else umaLinhaPorFalha(log, "ciclo_com_falhas", r.falhas);
 }
 
 /** A linha de registo de uma volta do off-boarding: pelo nome da fase, nunca pelo tenant. */
 export function registarVoltaDoOffboarding(log: Pick<Logger, "info" | "error">, r: ResultadoDoCicloDoOffboarding): void {
   if (r.falhas.length === 0) log.info({ outcome: "offboarding_volta_concluida" });
-  else log.error({ outcome: "offboarding_volta_com_falhas", error_code: r.falhas.join(",") });
+  else umaLinhaPorFalha(log, "offboarding_volta_com_falhas", r.falhas);
 }
 
 /**
@@ -1319,13 +1320,13 @@ export function registarVoltaDaActivacao(log: Pick<Logger, "info" | "warn" | "er
     }
   }
   if (r.falhas.length === 0) log.info({ outcome: "activacao_volta_concluida" });
-  else log.error({ outcome: "activacao_volta_com_falhas", error_code: r.falhas.join(",") });
+  else umaLinhaPorFalha(log, "activacao_volta_com_falhas", r.falhas);
 }
 
 /** A linha de registo de uma volta das varreduras de T&S: pelo nome da varredura. */
 export function registarVoltaDoTrust(log: Pick<Logger, "info" | "error">, r: ResultadoDoCicloDoTrust): void {
   if (r.falhas.length === 0) log.info({ outcome: "trust_varreduras_concluidas" });
-  else log.error({ outcome: "trust_varreduras_com_falhas", error_code: r.falhas.join(",") });
+  else umaLinhaPorFalha(log, "trust_varreduras_com_falhas", r.falhas);
 }
 
 /** A linha de registo de uma volta da confiança: o que correu e falhou, em números. */

@@ -1,23 +1,15 @@
 /**
  * `POST /internal/channels` — a rota interna do Embedded Signup v4 (KAM-016).
  *
- * ## Vai na app **interna** e não na pública, e isso é a decisão deste ficheiro
+ * ## Vai num processo só dela, e não no do *webhook* (KAM-515)
  *
- * Os *Detalhes Técnicos* do bloco dizem «GWY (rotas internas)», e o nome é
- * literal. A `createApp` do `app.ts` serve o `/wa/webhook`, que é por definição
- * alcançável da Internet (ADR-001); a `criarAppDeMetricas` serve numa porta
- * interna, e o `docstring` dela explica porquê — a revisão adversarial do
- * KAM-013 tirou o `/metrics` da porta pública porque qualquer pessoa que lhe
- * chegasse lia a profundidade da fila.
- *
- * Esta rota **cria canais**. Numa porta pública, quem lhe chegasse podia ligar um
- * número a um tenant à escolha: o `tenant_id` vem no corpo, como o critério 1
- * manda, e não há aqui autenticação de tenant nenhuma — não a há porque a rota é
- * de **plataforma** e não de loja. É a mesma diferença que o `docstring` da
- * `criarAppDeMetricas` escreve: «não é defesa suficiente por si — a porta interna
- * também é uma porta —, mas é a diferença entre "exposto a quem alcança a
- * Internet" e "exposto a quem alcança a rede interna", e é a que está nas mãos
- * deste ticket. Fechar a rede é KAM-077.»
+ * Esta rota **cria canais**, e o `tenant_id` vem no corpo, como o critério 1 manda. Não
+ * há autenticação de tenant porque a rota é de **plataforma** e não de loja: numa porta
+ * pública, quem lhe chegasse ligava um número a um tenant à escolha. Viveu primeiro na
+ * app interna do GWY, noutra porta do processo que recebe a Internet (KAM-016, KAM-443).
+ * A porta separava os pedidos e não separava as chaves: a base como `kamba_batch`, a KEK
+ * e o *token* de escrita no cofre estavam no ambiente do *webhook*. Agora serve-a a
+ * `criarAppDosCanais`, no `gwy-canais`.
  *
  * **E o `tenant_id` do corpo não contradiz a regra do ADR-010.** «`tenant_id` vem
  * sempre do contexto e nunca do texto do utilizador» — e este corpo não é texto
@@ -58,8 +50,8 @@
  *
  * ## A credencial (KAM-443)
  *
- * A porta interna é a primeira barreira e não chega: qualquer contentor da rede
- * `app` lhe chega, e o corpo escolhe o tenant. Quem chama apresenta a
+ * A rede interna é a primeira barreira e não chega: qualquer contentor da rede
+ * `app` a alcança, e o corpo escolhe o tenant. Quem chama apresenta a
  * `gwy_canais_token` no cabeçalho `x-kamba-interno`, o da API interna do COM e do
  * lote. Confere-se **antes de ler o corpo**, em tempo constante, e a ausente e a
  * errada têm a mesma resposta.
@@ -67,7 +59,8 @@
 
 import { timingSafeEqual } from "node:crypto";
 
-import type { Hono } from "hono";
+import { healthz } from "@kamba/core-ts";
+import { Hono } from "hono";
 import {
   EsNaoEV4Error,
   LimiteDeOnboardingsError,
@@ -78,6 +71,8 @@ import {
   type Tentativa,
 } from "@kamba/core-ts/onboarding";
 import type { Logger } from "@kamba/core-ts/logger";
+
+import { SERVICE, VERSION } from "./meta.ts";
 
 /** O caminho, numa constante: é o que o critério 1 nomeia. */
 export const CAMINHO_DOS_CANAIS = "/internal/channels";
@@ -274,4 +269,17 @@ export function montarCanais(
       return c.json({ error: "onboarding falhou" }, 502);
     }
   });
+}
+
+/** A app do `gwy-canais` (KAM-515): a sonda e a rota, e mais nada. */
+export function criarAppDosCanais(dependencias: DependenciasDosCanais, log?: Logger): Hono {
+  const app = new Hono();
+  // Sem isto, a mensagem e a pilha de um erro iam em claro para o `stderr` (KAM-068).
+  app.onError((erro, c) => {
+    log?.excepcao(erro, "tratador_falhou");
+    return c.json({ error: "internal" }, 500);
+  });
+  app.get("/healthz", (c) => c.json(healthz(SERVICE, VERSION)));
+  montarCanais(app, dependencias, log);
+  return app;
 }

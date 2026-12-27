@@ -72,10 +72,11 @@ que com duas réplicas dá **uma réplica nova de cada vez e zero indisponíveis
 controlador sobe uma, espera pela sonda de prontidão (o `/healthz`), e só então manda
 `SIGTERM` a uma antiga, que tem o `terminationGracePeriodSeconds` (30 s) para esvaziar.
 Uma réplica nova que nunca fica pronta **nunca recebe tráfego**, e as antigas continuam a
-servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. Há duas excepções. Uma é o
+servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. Há três excepções. Uma é o
 `com` (KAM-459, `SOBREPOEM` no `tools/k3s_staging/gerar.py`): sobe um novo antes de parar o
 antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e acaba os pedidos a meio dentro dos mesmos 30 s.
-A outra é a entrada pública, o `proxy-tls` (KAM-490): o mesmo, com os 10 s num `preStop`, e o novo só fica pronto quando a rede
+A segunda é o `gwy-canais` (KAM-515), só em `staging`, que faz como o `com` e tem 180 s para acabar os pedidos a meio.
+A terceira é a entrada pública, o `proxy-tls` (KAM-490): o mesmo, com os 10 s num `preStop`, e o novo só fica pronto quando a rede
 dele já responde. Um `Caddyfile` que não carregue deixa o Pod novo em `CrashLoopBackOff` e o antigo a servir, e a reversão repõe o
 ficheiro das rotas antes dos Deployments.
 Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot e o LiteLLM só param

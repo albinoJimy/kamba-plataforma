@@ -169,6 +169,8 @@ SONDAS_TS = (
     "rota:gwy:app:createApp:GET:/healthz",
     "rota:gwy:app:criarAppDeMetricas:GET:/healthz",
     "rota:gwy:app:criarAppDeMetricas:GET:/metrics",
+    # KAM-515: a sonda do processo que liga o numero.
+    "rota:gwy:canais:criarAppDosCanais:GET:/healthz",
     "rota:onboarding-web:app:createApp:GET:/healthz",
     # KAM-190: as series do painel do dono, `painel_pedidos_total{rota}` e
     # `painel_erros_total{rota,motivo}`, de dominios fechados e sem tenant.

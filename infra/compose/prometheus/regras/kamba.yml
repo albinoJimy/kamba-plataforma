@@ -79,8 +79,13 @@ groups:
       # LIMITE: o `absent()` so e verdade quando **todas** as replicas
       # desaparecem. Uma replica morta de duas e invisivel a esta regra — e o
       # `alvo_em_baixo` que a apanha.
+      #
+      # **Soma-se antes de comparar** (KAM-518). Por serie, o Pod antigo de uma troca
+      # deixava de receber, ficava dez minutos na janela sem subir, e isto dava um P1
+      # com o novo a receber; e uma replica sem pedidos ao lado de outra com eles
+      # tambem. A pergunta e «chegou alguma coisa?», e e uma so para todas.
       - alert: ingress_parado
-        expr: '(increase(gwy_requests_total[10m]) == 0 or absent(gwy_requests_total)) and on() ((hour() >= 6) and (hour() < 22))'
+        expr: '(sum(increase(gwy_requests_total[10m])) == 0 or absent(gwy_requests_total)) and on() ((hour() >= 6) and (hour() < 22))'
         for: 0m
         labels:
           severity: P1
@@ -139,8 +144,11 @@ groups:
       # `publicador`), e o KAM-005 fundiu — mas aquela serie e o atraso do
       # *outbox*, e nao a idade do *job* mais antigo da `wa-inbound`: nao
       # responde a esta linha, e a idade continua sem serie que a sirva.
+      #
+      # So conta uma leitura com menos de 60 s (KAM-518), como no `alvo_em_baixo`: a
+      # ultima de um Pod ja trocado valia mais 5 min, e passava os 2 do `for`.
       - alert: fila_de_entrada_a_crescer
-        expr: 'inbound_queue_depth > 0'
+        expr: 'inbound_queue_depth > 0 and time() - timestamp(inbound_queue_depth) < 60'
         for: 2m
         labels:
           severity: P2
@@ -151,7 +159,7 @@ groups:
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
 
       - alert: fila_do_agente_a_crescer
-        expr: 'agr_queue_depth > 0'
+        expr: 'agr_queue_depth > 0 and time() - timestamp(agr_queue_depth) < 60'
         for: 2m
         labels:
           severity: P2
