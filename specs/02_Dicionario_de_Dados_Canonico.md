@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.281 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.282 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6749,7 +6749,7 @@ decisão do fundador de 2026-12-26.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Uma falta no gate de go-live | `destino_nao_autorizado`, `destino_sem_apd_ref`, `destino_ilegivel`, `dpa_em_falta`, `dpa_ilegivel`, `mapa_em_falta`, `mapa_sem_forma`, `mapa_ilegivel` | — | *proposta*. Lista fechada. Diz o que falta e nunca o valor. As `ilegivel` recusam em todos os ambientes |
+| Uma falta no gate de go-live | `destino_nao_autorizado`, `destino_sem_apd_ref`, `destino_ilegivel`, `dpa_em_falta`, `dpa_ilegivel`, `mapa_em_falta`, `mapa_sem_forma`, `mapa_desactualizado`, `mapa_ilegivel` | — | *proposta*. Lista fechada. A `mapa_desactualizado` é do KAM-513 (§3.165). Diz o que falta e nunca o valor. As `ilegivel` recusam em todos os ambientes |
 | A activação recusada pelo gate | motivo `golive_em_falta` da `ActivacaoRecusadaError`; registo `activacao_sem_go_live` | — | *proposta*. Uma linha por falta, com o `tenant_id` e a falta em `error_code`. Diz-se uma vez por loja enquanto as faltas forem as mesmas |
 | Repetir um teste que já passou | motivo `teste_feito`, resposta 409 | — | *proposta*. A loja espera pelo go-live com o teste feito, e repeti-lo só o podia estragar |
 | O aviso, fora de `prod` | registo `activacao_com_aviso_de_go_live` | — | *proposta*. A loja activou-se e em `prod` não se activava |
@@ -6849,6 +6849,16 @@ razões estão em `tickets/KAM-504.md`.
 |---|---|---|---|
 | Devolvido das encomendas pagas da janela | `agg_tenant_dia.devolvido_minor` | — | *proposta*. O total das `reembolsada`; nas outras, os artigos em falta com `devolvida_at` e as correcções cujo caso acabou em `reembolsado` ou `credito`, até ao total de cada uma. O que está por devolver e o que se recebeu a mais não entram |
 | Encomendas devolvidas por inteiro | `agg_tenant_dia.pedidos_devolvidos` | — | *proposta*. Das pagas da janela. Continuam na `pedidos_pagos` |
+
+### 3.165 A aprovação do mapa de tratamentos (KAM-513)
+
+*Emenda 1.282, **proposta**.* Sem DDL. Quem aprova é decisão do fundador; aqui só se diz como fica escrito.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A aprovação | `docs/seguranca/mapa_aprovacao.yaml`, com `versao` e `aprovacoes` | — | *proposta*. Escrito à mão depois das assinaturas. Nasce com `versao: null` e a lista vazia |
+| Quem aprova | `papel` ∈ {`responsavel_de_seguranca`, `arquitecto_de_plataforma`, `responsavel_de_produto`, `advogado_externo`} | — | *proposta*. Os quatro da tabela do KAM-105. Falta um, e não há aprovação. Leva a `data` e nunca o nome da pessoa |
+| O que a activação lê | `MAPA_DE_TRATAMENTOS`, com `aprovada` e `viva` | — | *proposta*. Gerado, e vai na imagem. As duas versões têm de ser iguais; senão falta `mapa_desactualizado` (§3.147) |
 
 ## 4. Itens que continuam por decidir
 
@@ -7151,3 +7161,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.279 | Dezembro 2026 | **Emenda (*proposta*), KAM-504: a conta bancária que o dono confirmou.** §3.152 nova: o sinal `mudanca_de_conta_confirmada`, a função `platform.ts_signal_confirmada`, a chave `primeira_conta` do detalhe e o caso que junta as mudanças de uma loja. §3.68: os tipos de sinal passam a onze. DDL na revisão `0156`. | Equipa KAMBÁ (redigido por agente) |
 | 1.280 | Dezembro 2026 | **Emenda (*proposta*), KAM-411: a gestão das vendas pela loja.** §3.150 nova: a tabela `platform.order_corrections`, a coluna `orders_mirror.prolongada_ate`, a flag `COM_PAINEL_DE_GESTAO`, desligada por omissão, as dez rotas internas e as três páginas do painel, as causas `loja_liberta` e `correccao_aceite`, o motivo de reembolso `correccao_da_loja` e os dois botões da mudança. Contratos `order.exception` `v5` e `order.refund_requested` `v3`. §3.2: quatro acções auditadas. As rotas internas do COM passam a sessenta e cinco, e o grafo do Vendedor a 1.29.1. DDL na revisão `0159`. | Equipa KAMBÁ (redigido por agente) |
 | 1.281 | Dezembro 2026 | **Emenda (*proposta*), KAM-520: o que a loja devolveu sai do valor médio das vendas.** §3.153 nova: `devolvido_minor` e `pedidos_devolvidos` na `dat.agg_tenant_dia`. A `gmv_pago_minor` continua bruta. DDL na revisão `0160`. | Equipa KAMBÁ (redigido por agente) |
+| 1.282 | Dezembro 2026 | **Emenda (*proposta*), KAM-513: a versão do mapa de tratamentos que foi aprovada.** §3.165 nova: `mapa_aprovacao.yaml` e os quatro papéis. A §3.147 ganha `mapa_desactualizado`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

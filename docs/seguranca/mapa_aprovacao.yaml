@@ -1,0 +1,32 @@
+# Aprovacao do mapa de tratamentos (KAM-513)
+#
+# Diz que versao do `mapa_tratamentos.md`, aqui ao lado, foi aprovada, por que papeis e quando.
+# Escreve-se **depois** de os quatro papeis terem assinado (KAM-105), e so entao. Enquanto a
+# lista estiver vazia, ou lhe faltar um papel, nenhuma loja se activa em producao: e o gate
+# de go-live a funcionar, e nao um defeito a contornar aqui.
+#
+# ## Como se preenche
+#
+#   version: 1
+#   versao: "<a que `python -m subprocessadores --versao` imprime>"
+#   aprovacoes:
+#     - papel: responsavel_de_seguranca
+#       data: "AAAA-MM-DD"
+#     - papel: arquitecto_de_plataforma
+#     - papel: responsavel_de_produto
+#     - papel: advogado_externo
+#
+# Cada linha leva o papel e a data. **Os nomes das pessoas nao entram**: ficam no documento
+# assinado. Depois corre-se `python -m subprocessadores --root .`, que leva a versao para o
+# codigo que activa as lojas.
+#
+# ## Que versao se aprova
+#
+# A do inventario (`gov/subprocessadores.yaml`), que e a que o documento mostra. Mudar uma
+# linha do inventario muda a versao, e a aprovacao antiga deixa de servir ate haver outra. Um
+# destino que uma loja registe em `platform.tenant_destinations` **nao** a muda: esse e
+# conferido loja a loja, pela primeira condicao do gate.
+
+version: 1
+versao: null
+aprovacoes: []

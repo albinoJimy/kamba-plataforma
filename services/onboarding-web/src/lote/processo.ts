@@ -107,6 +107,7 @@ import { LIGACOES_DE_UM_CONSUMIDOR_LEVE, LIMITES_DO_CONSUMO, healthz } from "@ka
 import {
   CicloDaActivacao,
   filaDoTeste,
+  type MapaDeTratamentos,
   type ResultadoDoCicloDaActivacao,
 } from "@kamba/core-ts/activacao";
 import type { Logger } from "@kamba/core-ts/logger";
@@ -819,6 +820,8 @@ export interface OpcoesDoProcesso {
   readonly guia?: { readonly origem: string };
   /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
   readonly ambiente?: string | undefined;
+  /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
+  readonly mapa?: MapaDeTratamentos | undefined;
 }
 
 /**
@@ -1015,6 +1018,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     fila: (maquina) => filaDoTeste(servico, maquina),
     // KAM-442: em `prod`, sem o gate de go-live a loja não se activa.
     ambiente: o.ambiente,
+    mapa: o.mapa,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
   });
   // KAM-239: a lista sobre a base, os dois gates do guia e o `es_falhado` na
