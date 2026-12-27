@@ -93,8 +93,10 @@ async def _qual_pagou(
     """
     guarda = {"pedido_por_escolher": {"em": deps.relogio()}} if deps.paguei_escolhe_o_pedido else {}
     if deps.consulta_da_encomenda:
-        abertas = await ler_abertas(deps, estado) or ()
-        por_pagar = [e for e in abertas if e.estado == POR_PAGAR or e.numero_publico in a_nascer]
+        por_pagar = [
+            e for e in await ler_abertas(deps, estado) or ()
+            if e.estado == POR_PAGAR or e.numero_publico in a_nascer
+        ]
         if len(por_pagar) > 1:
             # A mesma lista outra vez sem explicacao («paguei os dois») parecia avaria. A quem escolheu
             # um so, o «um de cada vez» mandava-o escolher o outro.
