@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.303 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.304 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7138,6 +7138,14 @@ O que fazer com cada caso está em `../docs/runbooks/caso-por-ver.md`.
 | O que se diz ao dono | `loja_suspensa` e `loja_reposta`, no `onboarding_aviso.aviso` | — | *proposta*. Os modelos do SMS são `revisao_loja_suspensa` e `revisao_loja_reposta`. Alternam, saem só enquanto a loja estiver como eles dizem, e ao fim de sete dias já não saem |
 | Quantos estão parados | `review_casos_parados` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. O alerta é o `casos_por_ver_parados` |
 
+### 3.186 O que falta a um produto para estar à venda (KAM-549)
+
+*Emenda 1.304, **proposta**.* Sem DDL. Um produto só conta para activar a loja se estiver à venda, venha de uma fotografia ou de um ficheiro.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O que falta, no painel do dono | `faltaParaVender` ∈ {`categoria_restrita`, `sem_categoria`, `por_publicar`} | — | *proposta*. Diz-se a primeira, por esta ordem. O nome por aprovar continua no `nomePorAprovar` (§3.140), e com ele não se diz `por_publicar`. «Não se pode vender», «Falta a categoria» e «Por pôr à venda» |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7461,3 +7469,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.301 | Dezembro 2026 | **Emenda (*proposta*), KAM-537: a loja que parou antes de existir.** §3.173 nova: a leitura `por-nascer` mostra também os registos sem linha em `tenants`. DDL na revisão `0177`, só o corpo de uma função. | Equipa KAMBÁ (redigido por agente) |
 | 1.302 | Dezembro 2026 | **Emenda (*proposta*), KAM-454: a mudança do nome ou da categoria de um produto fica no registo.** §3.2: a acção `product.update`, a trigésima quarta, por revisão. DDL na revisão `0180`. Número provisório: reservada a 1.305. | Equipa KAMBÁ (redigido por agente) |
 | 1.303 | Dezembro 2026 | **Emenda (*proposta*), KAM-540: os casos que o sistema abre e ninguém via.** §3.177 nova: a vista `platform.v_casos_por_ver`, a função `platform.revisao_caso_responder`, os comandos da consola, os avisos `loja_suspensa` e `loja_reposta` e a métrica `review_casos_parados`. DDL na revisão `0181`. | Equipa KAMBÁ (redigido por agente) |
+| 1.304 | Dezembro 2026 | **Emenda (*proposta*), KAM-549: o que falta a um produto para estar à venda.** §3.186 nova: o campo `faltaParaVender` do painel do dono. Sem DDL. Número provisório: reservada a 1.317. | Equipa KAMBÁ (redigido por agente) |

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.303"
+versao_dicionario: "1.304"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -36611,6 +36611,23 @@ entradas:
       - "lote"
       - "casos_por_ver_parados"
     variantes_literais: []
+  - seccao: "3.186"
+    conceito: "O que falta, no painel do dono"
+    canonico: "faltaParaVender ∈ {categoria_restrita, sem_categoria, por_publicar}"
+    literais:
+      - "faltaParaVender"
+      - "categoria_restrita"
+      - "sem_categoria"
+      - "por_publicar"
+    nomes:
+      - "faltaParaVender"
+      - "categoria_restrita"
+      - "sem_categoria"
+      - "por_publicar"
+    nomes_nota:
+      - "nomePorAprovar"
+      - "por_publicar"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -42052,6 +42069,14 @@ dominios:
       - "outro"
     seccao: "3.177"
     conceito: "O que é cada um"
+    so_no_registo: false
+  - coluna: "faltaParaVender"
+    valores:
+      - "categoria_restrita"
+      - "sem_categoria"
+      - "por_publicar"
+    seccao: "3.186"
+    conceito: "O que falta, no painel do dono"
     so_no_registo: false
 
 variantes:
