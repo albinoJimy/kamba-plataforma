@@ -149,6 +149,8 @@ export interface JobDeEntrada {
   readonly data: unknown;
   readonly timestamp: number;
   readonly attemptsMade: number;
+  /** Conta também as voltas adiadas, que o `attemptsMade` não conta. */
+  readonly attemptsStarted: number;
   readonly opts: { readonly attempts?: number };
   moveToDelayed(quando: number, token?: string): Promise<unknown>;
 }
@@ -156,7 +158,8 @@ export interface JobDeEntrada {
 /**
  * Trata um *job*. **Uma espera esgotada na base não perde a mensagem** (KAM-466): o GWY já respondeu 200 e a Meta
  * não a volta a entregar, por isso, no fim da escada, o *job* volta à fila com hora, até a mensagem ter
- * `PRAZO_DO_CORPO_S`, que é também quando a janela do cliente fecha. Os outros erros seguem a escada, como antes.
+ * `PRAZO_DO_CORPO_S`, que é também quando a janela do cliente fecha. Os outros erros seguem a escada, como antes;
+ * depois de um adiamento já não há escada, e por isso voltam também: senão, a primeira falha passageira perdia-a.
  */
 export async function tratarOTrabalho(
   opcoes: Pick<OpcoesDoTrabalhadorDeEntrada, "tratar" | "aoFalhar" | "fila">,
@@ -182,7 +185,9 @@ export async function tratarOTrabalho(
     const tentativa = job.attemptsMade + 1;
     const recebidoEm = trabalho.recebidoEm > 0 ? trabalho.recebidoEm : job.timestamp;
     const cabeNoPrazo = agora() + ESPERA_PELA_BASE_MS < recebidoEm + PRAZO_DO_CORPO_S * 1_000;
-    if (!eLimiteDeEspera(erro) || tentativa < (job.opts.attempts ?? 1) || !cabeNoPrazo) throw erro;
+    const tentativas = job.opts.attempts ?? 1;
+    const volta = eLimiteDeEspera(erro) || job.attemptsStarted > tentativas;
+    if (!volta || tentativa < tentativas || !cabeNoPrazo) throw erro;
     // O BullMQ não dá o adiamento por falha: sem isto não ficava rasto.
     opcoes.aoFalhar?.(erro, tentativa);
     await job.moveToDelayed(agora() + ESPERA_PELA_BASE_MS, token);

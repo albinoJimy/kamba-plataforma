@@ -6976,8 +6976,10 @@ e o cliente está por avisar.
 | Limites da entrada das mensagens | `LIMITES_DA_ENTRADA` | — | *proposta*. 5 s por uma tranca, 15 s por instrução e 10 s por ligar |
 | Limites do anfitrião do HND | `LIMITES_DO_HND` | — | *proposta*. Os de uma instrução do envio, com 10 s por uma tranca e 60 s de transacção parada |
 | Quanto a entrada espera pelo turno do assistente | `ESPERA_DA_ENTRADA_PELA_CONVERSA_MS` = 30 000 | — | *proposta*. Só para a tranca da conversa. O HND espera `ESPERA_PELA_CONVERSA_MS` = 90 000, como o envio |
+| Quanto espera por uma conversa que já esgotou esse prazo | `ESPERA_POR_UMA_CONVERSA_PRESA_MS` = 1 000 | — | *proposta*. Durante três minutos, só para essa conversa, na memória do processo |
 | Quando volta a mensagem que esgotou a espera | `ESPERA_PELA_BASE_MS` = 120 000 | — | *proposta*. Depois da escada, de dois em dois minutos, até a mensagem ter 24 h |
 | O modo que ficou por mudar | *job* `modo:<handoff_id>` na `hnd-espelho` | — | *proposta*. A passagem abriu e a conversa não chegou a `humano`. Só tem efeito com a passagem em `waiting`, a mais nova, e a conversa em `bot` |
+| O «resolvido» que ficou por cumprir | *job* `modo:resolvido:<handoff_id>` na `hnd-espelho` | — | *proposta*. O colega fechou a passagem e a conversa não chegou a sair de `humano` |
 | O aviso que responde a uma mensagem | `outbound_messages.idempotency_key` = `aviso:{conversation_id}:{resumo do wamid}` | `aviso:{conversation_id}:{n}` | *proposta*. 32 caracteres de `id_estavel("aviso", wamid)`, com `:pausa` no fim quando a conversa está em pausa |
 
 ### 3.165 A aprovação do mapa de tratamentos (KAM-513)

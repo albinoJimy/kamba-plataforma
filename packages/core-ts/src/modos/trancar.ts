@@ -5,6 +5,7 @@
  * prazo de uma tranca qualquer cortava essa espera: por isso esta tem prazo próprio, só para ela.
  */
 
+import { eLimiteDeEspera } from "../ligacoes_pg.ts";
 import type { ClienteSql } from "./contrato.ts";
 import { SQL_TRANCAR_CONVERSA } from "./consultas.ts";
 
@@ -19,13 +20,15 @@ const SQL_PRAZO_DA_CONVERSA = `
 const SQL_REPOR_A_TRANCA = "SET LOCAL lock_timeout TO DEFAULT";
 const SQL_REPOR_A_INSTRUCAO = "SET LOCAL statement_timeout TO DEFAULT";
 
-/** Toma a tranca, dentro de uma transacção. Sem `esperaMs`, espera o que a ligação deixar. */
+/** Toma a tranca, dentro de uma transacção. Sem `espera`, espera o que a ligação deixar. */
 export async function trancarConversa(
   cliente: ClienteSql,
   tenantId: string,
   contactId: string,
-  esperaMs?: number,
+  espera?: number | EsperaPorConversa,
 ): Promise<void> {
+  if (espera instanceof EsperaPorConversa) return espera.trancar(cliente, tenantId, contactId);
+  const esperaMs = espera;
   if (esperaMs !== undefined) {
     await cliente.query(SQL_PRAZO_DA_CONVERSA, [String(esperaMs), String(esperaMs + FOLGA_DA_INSTRUCAO_MS)]);
   }
@@ -33,5 +36,38 @@ export async function trancarConversa(
   if (esperaMs !== undefined) {
     await cliente.query(SQL_REPOR_A_TRANCA);
     await cliente.query(SQL_REPOR_A_INSTRUCAO);
+  }
+}
+
+/** Durante quanto tempo se lembra que uma conversa estava presa: mais do que o intervalo entre duas voltas da fila. */
+const MEMORIA_DE_UMA_PRESA_MS = 180_000;
+
+/**
+ * Quanto se espera por cada conversa, num processo que as trata uma a uma (KAM-466). A que esgotou o prazo há pouco
+ * só tem direito a uma espera curta: cada mensagem dela volta à fila, e o prazo inteiro por cada uma parava as outras.
+ */
+export class EsperaPorConversa {
+  readonly #presas = new Map<string, number>();
+  readonly #esperaMs: number;
+  readonly #curtaMs: number;
+  readonly #agora: () => number;
+
+  constructor(esperaMs: number, curtaMs: number, agora: () => number = Date.now) {
+    this.#esperaMs = esperaMs;
+    this.#curtaMs = curtaMs;
+    this.#agora = agora;
+  }
+
+  async trancar(cliente: ClienteSql, tenantId: string, contactId: string): Promise<void> {
+    const chave = `${tenantId}:${contactId}`;
+    const agora = this.#agora();
+    for (const [outra, ate] of this.#presas) if (ate <= agora) this.#presas.delete(outra);
+    try {
+      await trancarConversa(cliente, tenantId, contactId, this.#presas.has(chave) ? this.#curtaMs : this.#esperaMs);
+      this.#presas.delete(chave);
+    } catch (erro) {
+      if (eLimiteDeEspera(erro)) this.#presas.set(chave, this.#agora() + MEMORIA_DE_UMA_PRESA_MS);
+      throw erro;
+    }
   }
 }

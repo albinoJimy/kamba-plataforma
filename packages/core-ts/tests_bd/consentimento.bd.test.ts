@@ -888,6 +888,17 @@ describe("o consentimento contra a base", () => {
       assert.equal((await gate.tratar(mensagem(texto, quem, "F4"))).accao, "passar_a_humano");
     });
 
+    it("o «Saber mais» nao gasta um dos dois avisos", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const quem = { tenant: tenantA, contacto, conversa, canal: canalA, pnid: pnidA };
+      const { gate } = gateDe(tenantA);
+      const texto: Entrada = { tipo: "texto", texto: "ola" };
+      await gate.tratar(mensagem(texto, quem, "S1"));
+      assert.equal((await gate.tratar(mensagem({ tipo: "botao", id: "saber_mais" }, quem, "S2"))).accao, "enviar_politica");
+      assert.equal((await gate.tratar(mensagem(texto, quem, "S3"))).accao, "enviar_aviso");
+    });
+
     for (const emPausa of [false, true]) {
       it(`**a mensagem repetida da um so aviso e a mesma decisao** (KAM-466), ${emPausa ? "em pausa" : "fora da pausa"}`, async () => {
         const contacto = await criarContacto(tenantA);
@@ -915,6 +926,39 @@ describe("o consentimento contra a base", () => {
         assert.equal((await gate.tratar(mensagem(texto, quem, "R3"), { emPausa })).accao, "passar_a_humano");
       });
     }
+
+    it("**um «PARAR» que se aplica tarde nao desfaz o que o cliente fez depois** (KAM-466)", async () => {
+      const parar: Entrada = { tipo: "texto", texto: "PARAR" };
+      const depois: readonly (readonly [string, (quem: { contacto: string; conversa: string }) => Promise<unknown>, boolean])[] = [
+        ["nada", async () => {}, true],
+        ["um «Continuar» de antes", async ({ contacto }) => admin.query("UPDATE platform.consent_event SET registado_em = registado_em - interval '1 hour' WHERE contact_id = $1 AND accepted", [contacto]), true],
+        ["pediu uma pessoa", async ({ conversa }) => admin.query(
+          "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status) VALUES ($1, $2, $3, 'm', 'waiting')",
+          [`hid-parar-${conversa}`, tenantA, conversa],
+        ), false],
+      ];
+      for (const [nome, fazer, pausa] of depois) {
+        const contacto = await criarContacto(tenantA);
+        const conversa = await abrirConversa(tenantA, canalA, contacto);
+        const quem = { tenant: tenantA, contacto, conversa, canal: canalA, pnid: pnidA };
+        const { gate, modos } = gateDe(tenantA);
+        await gate.tratar(mensagem({ tipo: "botao", id: "continuar" }, quem, "P0"));
+        const dita = mensagem(parar, quem, "P1");
+        assert.equal((await gate.tratar(dita)).pausaAConversa, true);
+        await fazer({ contacto, conversa });
+        modos.length = 0;
+        const repetida = await gate.tratar(dita);
+        assert.deepEqual([repetida.pausaAConversa, repetida.invocaAgr, modos.length], [pausa, false, pausa ? 1 : 0], nome);
+      }
+      // E o «Continuar» que veio a seguir ao «PARAR».
+      const contacto = await criarContacto(tenantA);
+      const quem = { tenant: tenantA, contacto, conversa: await abrirConversa(tenantA, canalA, contacto), canal: canalA, pnid: pnidA };
+      const { gate } = gateDe(tenantA);
+      const dita = mensagem(parar, quem, "P2");
+      await gate.tratar(dita);
+      await gate.tratar(mensagem({ tipo: "botao", id: "continuar" }, quem, "P3"));
+      assert.equal((await gate.tratar(dita)).pausaAConversa, false);
+    });
 
     it("**o tecto e o «Continuar» contam so os avisos da pausa corrente**", async () => {
       const contacto = await criarContacto(tenantA);

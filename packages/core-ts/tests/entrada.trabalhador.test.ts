@@ -17,13 +17,14 @@ const TRANCADA = Object.assign(new Error("canceling statement due to lock timeou
 const DEMORADA = Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" });
 const OUTRO = Object.assign(new Error("duplicate key"), { code: "23505" });
 
-function job(attemptsMade: number, recebidoEm = AGORA - 60_000) {
+function job(attemptsMade: number, recebidoEm = AGORA - 60_000, attemptsStarted = attemptsMade + 1) {
   const adiado: (readonly [number, string | undefined])[] = [];
   return {
     adiado,
     data: { corpo: "e30=", recebidoEm },
     timestamp: AGORA - 60_000,
     attemptsMade,
+    attemptsStarted,
     opts: { attempts: 6 },
     moveToDelayed: async (quando: number, token?: string) => void adiado.push([quando, token]),
   };
@@ -65,6 +66,12 @@ describe("a última tentativa de uma mensagem", () => {
     const j = job(5);
     await assert.rejects(correr(j, OUTRO), OUTRO);
     assert.deepEqual(j.adiado, []);
+  });
+
+  it("depois de um adiamento, uma falha passageira também volta: já não há escada que a repita", async () => {
+    const adiada = job(5, undefined, 7);
+    await assert.rejects(correr(adiada, OUTRO), DelayedError);
+    assert.equal(adiada.adiado.length, 1);
   });
 
   it("com 24 h acaba, contadas de quando o GWY a recebeu ou, sem isso, de quando entrou na fila", async () => {
