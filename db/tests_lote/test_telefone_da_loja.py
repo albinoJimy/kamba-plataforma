@@ -1,0 +1,203 @@
+"""O telefone de entrada da loja de `staging` (KAM-498): o codigo do painel cifra, a base guarda, o painel le.
+
+O `db/loja_staging.py` pede ao `onboarding-web` em execucao que leia a lista autorizada dos SMS e cifre um dos
+numeros. Aqui corre-se esse mesmo programa contra a base do gate, com chaves geradas nesta corrida, troca-se o
+telefone com o papel verdadeiro, e le-se o resultado pelas portas com que o painel deixa entrar. Esta nesta suite
+porque e a que tem o Node, o `@kamba/core-ts` e a base ao mesmo tempo.
+
+**O que aqui nao se mede:** o SMS a chegar e a entrada num navegador, que se veem em `staging`.
+
+Os numeros sao ficticios, com 999.
+"""
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import json
+import os
+import re
+import secrets
+import shutil
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+import ligacao
+import loja_staging as loja
+from tests.base import BASE_DESCARTAVEL, ComBase
+from tests_lote import node
+
+PRIMEIRO, SEGUNDO = "+244999000498", "999000489"
+
+#: As duas portas da entrada: o caso pelo HMAC do numero que se escreve, e o telefone que o caso tem.
+ENTRAR = """
+const [tenantId, onboardingId, escrito] = process.argv.slice(1);
+const { EnvSecretProvider } = await import('@kamba/core-ts/secrets');
+const i = await import('@kamba/core-ts/inscricao');
+const pg = (await import('pg')).default;
+const cofre = new EnvSecretProvider({ ambiente: 'staging' });
+const telefone = new i.Telefone(escrito, await i.anelDoPepper(cofre));
+const bd = new pg.Client({ connectionString: process.env.ONBOARDING_APP_DB_URL });
+await bd.connect();
+const { rows } = await bd.query('SELECT id::text FROM platform.registo_casos_vivos_por_telefone($1)', [telefone.hmac]);
+await bd.query('BEGIN');
+await bd.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+const fase = (await bd.query('SELECT fase FROM platform.onboarding_case WHERE id = $1', [onboardingId])).rows[0]?.fase;
+const lido = await i.lerTelefoneDoCaso(await i.lerAnelDoTelefone(cofre))(bd, { tenantId, onboardingId });
+await bd.query('COMMIT');
+await bd.end();
+process.stdout.write(JSON.stringify({ fase, casos: rows.map((l) => l.id), igual: lido?.revelar() === telefone.revelar() }));
+"""
+
+
+def _anel(kid: str) -> str:
+    return f"{kid}:{base64.b64encode(secrets.token_bytes(32)).decode()}"
+
+
+class TestTelefoneDaLoja(ComBase):
+    LOJAS = [loja.TENANT, loja.OUTRO_TENANT]
+
+    def setUp(self) -> None:
+        super().setUp()
+        # Sem `node` no PATH o ensaio corre na rede do contentor da base, onde a porta e a dela.
+        onde = (os.environ["KAMBA_DB_HOST"], os.environ["KAMBA_DB_PORT"]) if shutil.which("node") else (
+            "127.0.0.1", "5432")
+        remendo = mock.patch.dict(os.environ, {
+            "ONBOARDING_APP_DB_URL": "postgresql://kamba_app:{}@{}:{}/{}".format(
+                os.environ["KAMBA_SECRET_DB_APP_PASSWORD"], *onde, BASE_DESCARTAVEL),
+            "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT": base64.b64encode(secrets.token_bytes(32)).decode(),
+            "KAMBA_SECRET_KEK_TELEFONE_DO_CASO": _anel("tel-1"),
+            "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS": PRIMEIRO,
+        })
+        remendo.start()
+        self.addCleanup(remendo.stop)
+        self.admin = self.ligar("admin")
+        self.admin.autocommit = True
+        self.limpar()
+        self.sql("INSERT INTO platform.tenants (id, tipo, nome) VALUES (%s, 'pme', 'Loja de ensaio')", loja.TENANT)
+        self.sql("INSERT INTO platform.onboarding_case (id, tenant_id, origem, nome_negocio, categoria_declarada, "
+                 " nif_enc, nif_hmac, phone_enc, phone_hmac, fase) VALUES (%s, %s, 'convite', 'Loja de ensaio', %s, "
+                 " %s, %s, %s, %s, 'activo')", loja.CASO, loja.TENANT, loja.CATEGORIA, b"\x00", loja._octetos("nif"),
+                 *loja.TELEFONE_INVENTADO)
+
+    def tearDown(self) -> None:
+        # Antes do `super`, que fecha as ligacoes: a base e a mesma para a suite toda.
+        self.limpar()
+        super().tearDown()
+
+    def sql(self, texto: str, *parametros) -> list:
+        cursor = self.admin.cursor()
+        cursor.execute(texto, parametros)
+        return [list(x) for x in cursor.fetchall()] if cursor.description else []
+
+    def limpar(self) -> None:
+        self.sql("DELETE FROM platform.evt_dlq_aprovacoes a USING platform.events_dlq d "
+                 " WHERE a.dlq_id = d.id AND d.tenant_id = ANY(%s)", self.LOJAS)
+        self.sql("DELETE FROM platform.events_dlq WHERE tenant_id = ANY(%s)", self.LOJAS)
+        self.sql("DELETE FROM platform.onboarding_case WHERE tenant_id = ANY(%s)", self.LOJAS)
+        self.sql("DELETE FROM platform.tenants WHERE id = ANY(%s)", self.LOJAS)
+
+    def tratar_o_provisionamento(self, estado: str = "aberta") -> None:
+        self.sql("INSERT INTO platform.events_dlq (consumer, event_id, tipo, versao, tenant_id, envelope, erro, "
+                 " tentativas, estado, resolvido_at, resolvido_por) VALUES ('dono', gen_random_uuid(), "
+                 " 'tenant.provisioned', 2, %s, '{}', 'x', 6, %s, CASE WHEN %s <> 'aberta' THEN now() END, "
+                 " CASE WHEN %s <> 'aberta' THEN 'ensaio' END)", loja.TENANT, estado, estado, estado)
+
+    def entradas(self) -> list:
+        return [x[0] for x in self.sql("SELECT estado FROM platform.events_dlq WHERE tenant_id = %s", loja.TENANT)]
+
+    def no_node(self, programa: str, *args: str) -> dict:
+        with tempfile.TemporaryDirectory() as pasta:
+            r = node.correr(["--input-type=module", "-e", programa, loja.TENANT, loja.CASO, *args],
+                            Path(pasta) / "saida")
+        self.saida = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        return json.loads(r.stdout.strip().splitlines()[-1])
+
+    def perguntar(self, escolha: str = "") -> dict:
+        r = self.no_node(loja.TELEFONE, escolha)
+        for numero in (PRIMEIRO, SEGUNDO):
+            self.assertNotIn(numero[-9:], self.saida)
+        return r
+
+    @contextlib.contextmanager
+    def como(self, papel: str):
+        """O `ligacoes()` do passo de dentro: uma ligacao do papel, com o tenant no contexto."""
+        conexao = ligacao.ligar(papel)
+        try:
+            cursor = conexao.cursor()
+            cursor.execute("SELECT set_config('app.tenant_id', %s, true)", (loja.TENANT,))
+            yield cursor
+            conexao.commit()
+        finally:
+            conexao.close()
+
+    def telefone(self) -> list:
+        return [bytes(x) for x in self.sql(
+            "SELECT phone_enc, phone_hmac FROM platform.onboarding_case WHERE id = %s", loja.CASO)[0]]
+
+    def test_o_telefone_da_lista_entra_e_o_segundo_semear_deixa_o_como_esta(self) -> None:
+        self.tratar_o_provisionamento()
+        r = self.perguntar()
+        self.assertEqual(r["estado"], "cifrado")
+        self.assertIs(r["noutra_loja"], False)
+        self.assertEqual(loja.trocar_telefone(self.como, r["cifra"], r["hmac"], 0), {"trocado": True})
+        # Uma entrada aberta reprocessava-se, e o consumidor punha este telefone como dono da conversa.
+        self.assertEqual(self.entradas(), ["descartada"])
+        # Escrito como uma pessoa o escreve, da a loja; outro numero nao da nenhuma.
+        self.assertEqual(self.no_node(ENTRAR, "999 000 498"), {"fase": "activo", "casos": [loja.CASO], "igual": True})
+        self.assertEqual(self.no_node(ENTRAR, SEGUNDO), {"fase": "activo", "casos": [], "igual": False})
+        # Repetir: o painel ja diz que e verdadeiro, mesmo com outra escolha, e a troca nao lhe mexe.
+        posto = self.telefone()
+        self.assertEqual(self.perguntar("1"), {"estado": "verdadeiro"})
+        self.assertEqual(loja.trocar_telefone(self.como, "11" * 80, "22" * 32, 0), {"trocado": False})
+        self.assertEqual(self.telefone(), posto)
+
+    def test_com_dois_numeros_escolhe_se_pela_posicao_e_de_fora_nao_ha(self) -> None:
+        self.tratar_o_provisionamento()
+        os.environ["KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"] = f"{PRIMEIRO}, {SEGUNDO}"
+        self.assertEqual(self.perguntar(), {"estado": "por_escolher", "numeros": 2})
+        for fora in ("0", "3", "-1", "1.5", "999000477", "x"):
+            with self.subTest(fora=fora):
+                self.assertEqual(self.perguntar(fora), {"estado": "fora_da_lista", "numeros": 2})
+        r = self.perguntar("2")
+        loja.trocar_telefone(self.como, r["cifra"], r["hmac"], 0)
+        self.assertEqual(self.no_node(ENTRAR, SEGUNDO), {"fase": "activo", "casos": [loja.CASO], "igual": True})
+
+    def test_sem_lista_sem_chave_ou_com_um_numero_estragado(self) -> None:
+        for lista in ("", " , "):
+            os.environ["KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"] = lista
+            self.assertEqual(self.perguntar(), {"estado": "sem_lista"})
+        # Um numero que nao serve: o nome do erro, e nenhum algarismo dele.
+        # Tambem quando o escolhido serve: o envio recusa a lista inteira, e nenhum SMS saia.
+        for lista, escolha in (("99900049", ""), (f"{PRIMEIRO} 99900049", "1")):
+            os.environ["KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"] = lista
+            self.assertEqual(self.perguntar(escolha), {"estado": "erro", "erro": "IdentificadorInvalidoError"})
+            self.assertIsNone(re.search(r"\d", self.saida), self.saida)
+        os.environ["KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"] = PRIMEIRO
+        del os.environ["KAMBA_SECRET_KEK_TELEFONE_DO_CASO"]
+        self.assertEqual(self.perguntar(), {"estado": "sem_chave", "falta": ["kek_telefone_do_caso"]})
+
+    def test_o_mesmo_numero_escrito_de_duas_maneiras_e_um_so_e_noutra_loja_avisa(self) -> None:
+        self.tratar_o_provisionamento()
+        os.environ["KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"] = f"{PRIMEIRO}, {PRIMEIRO[1:]}, {PRIMEIRO[-9:]}"
+        r = self.perguntar()
+        self.assertEqual(r["estado"], "cifrado")
+        self.sql("INSERT INTO platform.tenants (id, tipo, nome) VALUES (%s, 'pme', 'Outra')", loja.OUTRO_TENANT)
+        self.sql("INSERT INTO platform.onboarding_case (tenant_id, origem, nome_negocio, categoria_declarada, nif_enc, "
+                 " nif_hmac, phone_enc, phone_hmac) VALUES (%s, 'convite', 'Outra', %s, %s, %s, %s, %s)",
+                 loja.OUTRO_TENANT, loja.CATEGORIA, b"\x00", loja._octetos("outro"), b"\x00", bytes.fromhex(r["hmac"]))
+        self.assertIs(self.perguntar()["noutra_loja"], True)
+
+    def test_antes_do_provisionamento_tratado_nao_troca(self) -> None:
+        r = self.perguntar()
+        # Uma `reprocessada` ainda volta ao consumidor: tambem nao chega.
+        for estado in (None, "reprocessada"):
+            if estado:
+                self.tratar_o_provisionamento(estado)
+            with self.subTest(estado=estado), self.assertRaisesRegex(loja.Falha, "o dono da conversa"):
+                loja.trocar_telefone(self.como, r["cifra"], r["hmac"], 0)
+        self.assertEqual(self.telefone(), list(loja.TELEFONE_INVENTADO))
+        with self.assertRaises(loja.Recusa):
+            loja.trocar_telefone(self.como, "", r["hmac"], 0)

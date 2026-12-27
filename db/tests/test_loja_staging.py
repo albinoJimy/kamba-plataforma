@@ -201,7 +201,7 @@ class TestTravas(Ensaio):
         self.assertEqual(self.cluster.pedidos, [])
 
     def test_controlo_com_as_duas_chega_a_base(self) -> None:
-        self.cluster = Falso(registo=json.dumps({"platform.tenants": 1}))
+        self.cluster = ComPainel({"estado": "sem_lista"})
         codigo, saida, erro = self.correr("semear")
         self.assertEqual(codigo, 0, erro)
         (primeiro, segundo) = self.trabalhos()
@@ -248,7 +248,7 @@ class TestTravas(Ensaio):
         self.assertIn(f"{loja.VARIAVEL_DA_MARCA}={loja.MARCA}", texto.replace("'", ""))
 
     def test_os_trabalhos_tem_nome_proprio_e_saem_no_fim(self) -> None:
-        self.cluster = Falso(registo=json.dumps({"platform.tenants": 1}))
+        self.cluster = ComPainel({"estado": "sem_lista"})
         self.assertEqual(self.correr("semear")[0], 0)
         nomes = [o["metadata"]["name"] for o in self.trabalhos()]
         self.assertEqual(nomes, ["loja-1", "loja-2"])
@@ -452,6 +452,105 @@ class TestContaManualEDono(Ensaio):
                     codigo, _, _ = self.correr(comando, env=self.env_file(KAMBA_ENV=ambiente))
                     self.assertEqual(codigo, 2)
                     self.assertEqual(self.cluster.pedidos, [])
+
+
+class ComPainel(Falso):
+    """O cluster falso, com o `onboarding-web` a responder `painel` a pergunta do telefone (KAM-498)."""
+
+    def __init__(self, painel: object, trocado: bool = True) -> None:
+        super().__init__(registo='{"platform.tenants": 1}')
+        self.painel, self.trocado = painel, trocado
+
+    def correr(self, *args: str, entrada: str | None = None, tempo: float = 0):
+        r = super().correr(*args, entrada=entrada, tempo=tempo)
+        if args[0] == "exec":
+            if self.painel is None:
+                return subprocess.CompletedProcess(args, 1, "+244999000498", "rebentou com +244999000498")
+            return subprocess.CompletedProcess(args, 0, json.dumps(self.painel), "")
+        if args[0] == "logs" and self.passos()[-1] == "telefone":
+            return subprocess.CompletedProcess(args, 0, json.dumps({"trocado": self.trocado}), "")
+        return r
+
+    def trabalhos(self) -> list[dict]:
+        return [o for o in self.aplicados if o["kind"] == "Job"]
+
+    def passos(self) -> list[str]:
+        comandos = [json.dumps(o) for o in self.trabalhos()]
+        return [re.search(r'"--dentro", "([a-z-]+)"', c).group(1) for c in comandos]
+
+
+class TestTelefoneDeEntrada(Ensaio):
+    """KAM-498: o telefone com que se entra no painel da loja de teste, sem nunca se ver um."""
+
+    CIFRADO = {"estado": "cifrado", "cifra": "ab" * 70, "hmac": "cd" * 32}
+
+    def test_o_da_lista_troca_se_no_fim_e_a_saida_nao_o_diz(self) -> None:
+        self.cluster = ComPainel(self.CIFRADO)
+        codigo, saida, erro = self.correr("semear")
+        self.assertEqual(codigo, 0, erro)
+        self.assertEqual(self.cluster.passos(), ["semear", "indice", "telefone"])
+        self.assertEqual(json.loads(saida)["telefone_de_entrada"], loja.TELEFONE_DE_ENTRADA["posto"])
+        for valor in (self.CIFRADO["cifra"], self.CIFRADO["hmac"]):
+            self.assertNotIn(valor, saida + erro)
+            self.assertNotIn(valor, json.dumps(self.cluster.pedidos))
+            self.assertNotIn(valor, json.dumps(self.cluster.trabalhos()))
+        # A senha do dono da tabela monta-se no passo que troca o telefone, e em mais nenhum.
+        senha = ligacao.VARIAVEL_DA_SENHA["migrator"]
+        self.assertEqual([senha in json.dumps(t) for t in self.cluster.trabalhos()], [False, False, True])
+        self.cluster = ComPainel(self.CIFRADO | {"noutra_loja": True})
+        _, saida, _ = self.correr("semear")
+        self.assertEqual(json.loads(saida)["telefone_de_entrada"], loja.TELEFONE_DE_ENTRADA["noutra_loja"])
+        self.cluster = ComPainel(self.CIFRADO, trocado=False)
+        _, saida, _ = self.correr("semear")
+        self.assertEqual(json.loads(saida)["telefone_de_entrada"], loja.TELEFONE_DE_ENTRADA["verdadeiro"])
+
+    def test_a_espera_do_provisionamento_cobre_a_escada_do_consumidor(self) -> None:
+        texto = (RAIZ / "packages" / "core-ts" / "src" / "eventos" / "consumo.ts").read_text(encoding="utf-8")
+        escada = re.search(r"ESCADA_DO_CONSUMIDOR = \[([^\]]+)\]", texto).group(1)
+        self.assertGreater(loja.ESPERA_DO_PROVISIONAMENTO, sum(int(x.replace("_", "")) for x in escada.split(",")) / 1000)
+
+    def test_sem_lista_ou_com_um_verdadeiro_semeia_e_nao_troca(self) -> None:
+        for estado in ("sem_lista", "verdadeiro"):
+            with self.subTest(estado=estado):
+                self.cluster = ComPainel({"estado": estado})
+                codigo, saida, erro = self.correr("semear")
+                self.assertEqual(codigo, 0, erro)
+                self.assertEqual(self.cluster.passos(), ["semear", "indice"])
+                self.assertEqual(json.loads(saida)["telefone_de_entrada"], loja.TELEFONE_DE_ENTRADA[estado])
+
+    def test_as_recusas_vem_antes_de_escrever(self) -> None:
+        casos = (
+            ({"estado": "por_escolher", "numeros": 2}, 2, "de 1 a 2"),
+            ({"estado": "fora_da_lista", "numeros": 2}, 2, "nao existe"),
+            ({"estado": "sem_chave", "falta": ["kek_telefone_do_caso"]}, 2, "kek_telefone_do_caso"),
+            ({"estado": "erro", "erro": "IdentificadorInvalidoError"}, 1, "IdentificadorInvalidoError"),
+            # O Pod que rebenta com o numero na saida: nada dela passa.
+            (None, 1, "nao respondeu"),
+        )
+        for painel, esperado, texto in casos:
+            with self.subTest(painel=painel):
+                self.cluster = ComPainel(painel)
+                codigo, saida, erro = self.correr("semear", "--telefone-da-lista", "9")
+                self.assertEqual((codigo, texto in erro), (esperado, True), erro)
+                self.assertNotIn("999000498", saida + erro)
+                self.assertEqual(self.cluster.trabalhos(), [])
+
+    def test_a_escolha_e_uma_posicao_e_so_do_semear_que_activa(self) -> None:
+        self.cluster = ComPainel(self.CIFRADO)
+        self.correr("semear", "--telefone-da-lista", "2")
+        (pedido,) = [p for p in self.cluster.pedidos if p[0] == "exec"]
+        self.assertEqual((pedido[1], pedido[-1]), (f"deployment/{loja.PAINEL}", "2"))
+        # O engano provavel: o telefone no lugar da posicao. Nem chega ao cluster, nem se repete no ecra.
+        for escrito in (["999 000 498"], ["999", "000", "498"], ["+244999000498"], ["999000498"]):
+            self.cluster = ComPainel(self.CIFRADO)
+            ecra = io.StringIO()
+            with self.subTest(escrito=escrito), contextlib.redirect_stderr(ecra), self.assertRaises(SystemExit):
+                loja.main(["semear", "--telefone-da-lista", *escrito], cluster_de=lambda *_: self.cluster)
+            self.assertIsNone(re.search(r"999|000|498", ecra.getvalue()), ecra.getvalue())
+            self.assertEqual(self.cluster.pedidos, [])
+        self.cluster = ComPainel(self.CIFRADO)
+        codigo, _, erro = self.correr("semear", "--sem-activar", "--telefone-da-lista", "2")
+        self.assertEqual((codigo, self.cluster.trabalhos()), (2, []), erro)
 
 
 class TestCredencial(Ensaio):
