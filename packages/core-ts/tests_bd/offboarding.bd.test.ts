@@ -176,9 +176,8 @@ after(async () => {
     try {
       await admin.query("DELETE FROM platform.ts_sanction WHERE tenant_id = ANY($1::uuid[])", [meus]);
     } finally {
-      // Os dois gatilhos da `ts_sanction` estao em modo de origem (`O`), e nao `ALWAYS`.
-      await admin.query("ALTER TABLE platform.ts_sanction ENABLE TRIGGER ts_sanction_imutavel");
-      await admin.query("ALTER TABLE platform.ts_sanction ENABLE TRIGGER ts_sanction_regras");
+      // Os gatilhos da `ts_sanction` estao todos em modo de origem (`O`), e nao `ALWAYS`.
+      await admin.query("ALTER TABLE platform.ts_sanction ENABLE TRIGGER USER");
     }
   }
   await lote?.end();

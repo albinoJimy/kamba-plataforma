@@ -813,6 +813,16 @@ class PayloadTenantClosedV2(TypedDict):
     motivo: str
 
 
+class PayloadTenantLimitationChanged(TypedDict):
+    """Payload de `tenant.limitation_changed` v1."""
+    mudanca: str
+
+
+class PayloadTenantLimitationChangedV2(TypedDict):
+    """Payload de `tenant.limitation_changed` v2."""
+    mudanca: str
+
+
 class PayloadTenantProvisioned(TypedDict):
     """Payload de `tenant.provisioned` v1."""
     vertical: str
@@ -1548,6 +1558,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['motivo'],
                 "permitidos": ['motivo'],
+            },
+        },
+    },
+    "tenant.limitation_changed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['mudanca'],
+                "permitidos": ['mudanca'],
+            },
+            2: {
+                "obrigatorios": ['mudanca'],
+                "permitidos": ['mudanca'],
             },
         },
     },

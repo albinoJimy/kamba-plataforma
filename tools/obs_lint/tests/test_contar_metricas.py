@@ -315,6 +315,8 @@ class TestRepositorio(unittest.TestCase):
         # KAM-433 e KAM-495: as idades do pagamento retido e da suspensao mais antigos, servidas pelo lote na 3014.
         "services/onboarding-web/src/lote/retidos.ts",
         "services/onboarding-web/src/painel/metricas.ts",
+        # KAM-527: os alertas graves por SMS, servidas pelo `alertas-sms` na 3017, so em `staging`.
+        "services/onboarding-web/src/alertas/processo.ts",
     )
 
     #: O que fazer quando este teste ficar vermelho. Vai na mensagem de erro,

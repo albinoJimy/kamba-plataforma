@@ -92,7 +92,7 @@ Com a pilha no ar, como root, num servidor:
 ```
 
 O ficheiro fica **fora do repositório**: uma linha `<pessoa> <tipo> <base64>` por chave pública. Com `nomes:<pessoa>`, a chave só decide nomes de
-produtos (KAM-503); sem isso, decide também pagamentos. Substitui a lista anterior toda, e
+produtos (KAM-503); sem isso, decide também pagamentos e se uma loja fica limitada (KAM-529). Substitui a lista anterior toda, e
 duas chaves da mesma pessoa levam o mesmo código. Corre-se outra vez **quando a senha do `kamba_breakglass` rodar**, porque o servidor guarda uma
 cópia. O `--retirar` fecha o portão. O script precisa da pasta do repositório: lê o programa de `../../modules/host-base/`.
 

@@ -450,7 +450,8 @@ class TestAplicar(Ensaio):
         esperam = {n for n, s in SERVICOS.items() if gerar.espera_pela_base(s)}
         self.assertEqual(
             set(SERVICOS) - esperam,
-            {*gerar.ESTADO, "proxy-tls", "proxy-saida", "registo-pg", "prometheus", "alertmanager", "privacidade"},
+            {*gerar.ESTADO, "proxy-tls", "proxy-saida", "registo-pg", "prometheus", "alertmanager", "alertas-sms",
+             "privacidade"},
         )
 
     def test_quem_espera_pela_marca_espera_pela_rede_com_a_imagem_do_postgres(self):

@@ -273,6 +273,8 @@ SELECT s.consumer, o.tipo, o.event_id
 A_REPOR = r'''
 #: O que uma medicao mudou na loja e nao conseguiu repor (KAM-470): o `lote` nao mede por cima disso.
 POR_REPOR = []
+#: O que uma medicao faz antes da limpeza, passe ou falhe (KAM-528). O G2 nao poe aqui nada.
+AO_FIM = []
 
 
 class a_repor:
@@ -299,7 +301,7 @@ ESPERA_DOS_AVISOS_AO_DONO = 330
 TENTATIVAS_DE_REPOR = 6
 #: Os eventos que avisam o dono: o `TIPOS_PARA_O_DONO` do AGR. Um ensaio confere os dois.
 AVISAM_O_DONO = ("order.created", "payment.confirmed", "payment.manual_confirmed", "stock.low", "order.cancelled", "order.exception",
-                 "catalog.name_reviewed")
+                 "catalog.name_reviewed", "tenant.limitation_changed")
 #: O que o `onboarding-lote` faz de minuto a minuto: quem tem o papel passa a ser quem confirma pagamentos.
 CONFIRMADOR_DO_DONO = "SELECT set_config('app.tenant_id', '%s', true); SELECT platform.confirmador_do_dono(); " % ESPEC["tenant"]
 
@@ -509,6 +511,8 @@ def no_pod(deployment, codigo, entrada):
                    *(ESPEC["lancador"] + ["/bin/sh", "-c", NA_PASTA, codigo]), entrada=entrada, tempo=60)
 FINAIS = ("aceite", "recusado_pelo_destino")
 clientes = []
+#: Os ids de todos os contactos ficticios desta corrida: a `clientes` perde os que encomendaram, que a limpeza nao apaga.
+nascidos = []
 
 
 def de(linha):
@@ -543,6 +547,7 @@ class Cliente:
             self.contacto = esperar(self._novo, 30)
             if not self.contacto:
                 raise Falhou("a primeira mensagem nao criou contacto: a entrada nao a leu")
+            nascidos.append(self.contacto)
             emitir("primeira mensagem", True, contact_id=self.contacto)
 
     def escrever(self, texto):
@@ -949,6 +954,16 @@ except Falhou as erro:
     resultado, codigo = "falhou", 1
     print("jornada: " + str(erro), file=sys.stderr)
 finally:
+    # Nada daqui impede a limpeza: um `print` com o `ssh` caido tambem levanta, e por isso o erro so se diz depois dela.
+    falhas = []
+    for passo in AO_FIM:
+        try:
+            if not passo():
+                falhas.append(passo.__name__)
+        except Exception as erro:  # noqa: BLE001
+            falhas.append("%s: %s" % (passo.__name__, erro))
+    if falhas:
+        resultado, codigo = "falhou", 1
     try:
         limpeza = limpar()
     except Falhou as erro:
@@ -956,6 +971,8 @@ finally:
         print("jornada: a limpeza falhou: " + str(erro), file=sys.stderr)
     if limpeza.get("contactos_restantes") or "erro" in limpeza or "erro" in limpeza.get("chatwoot", {}):
         codigo = 1
+    if falhas:
+        print("jornada: antes da limpeza falhou " + "; ".join(falhas), file=sys.stderr)
     emitir("fim", codigo == 0, resultado=resultado, limpeza=limpeza, reposto=not POR_REPOR, duracao_s=round(time.monotonic() - INICIO, 1))
 sys.exit(codigo)
 '''

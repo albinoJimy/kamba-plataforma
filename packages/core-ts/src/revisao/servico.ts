@@ -684,8 +684,10 @@ export class ServicoDeRevisao {
     const desde = inicioDoDiaEmLuanda(agora);
     let entraram = 0;
     for (const caso of await this.#d.repositorio.emTriagem(limite)) {
-      let quota: Quota;
-      if (caso.onboardingId === null) quota = { tipo: "tenant", tenantId: caso.tenantId };
+      let quota: Quota | null;
+      // A mesma regra da abertura: um `recurso` que o dono pediu no painel (KAM-529) não espera pela quota.
+      if (SEM_QUOTA.includes(caso.tipo)) quota = null;
+      else if (caso.onboardingId === null) quota = { tipo: "tenant", tenantId: caso.tenantId };
       else {
         const o = await this.#d.onboardings.porId(caso.onboardingId);
         quota = { tipo: "origem", origem: o === null ? null : (o.redeHmac ?? o.dispositivoHmac) };
@@ -693,10 +695,10 @@ export class ServicoDeRevisao {
       // A mesma chave e o mesmo trinco da abertura: drenar um caso para a vista
       // humana conta contra a quota como abri-lo, e um processo a drenar
       // enquanto outro abre passavam os dois no limite (KAM-198).
-      const chave = quota.tipo === "origem" ? `o:${quota.origem}` : `t:${quota.tenantId}`;
+      const chave = quota === null ? `sem_quota:${caso.tenantId}` : quota.tipo === "origem" ? `o:${quota.origem}` : `t:${quota.tenantId}`;
       const entrou = await this.#emSerie(chave, () =>
         this.#trancado(chave, async (repositorio) => {
-          if ((await this.#contar(repositorio, quota, desde)) >= this.#l.quotaPorOrigemPorDia) return false;
+          if (quota !== null && (await this.#contar(repositorio, quota, desde)) >= this.#l.quotaPorOrigemPorDia) return false;
           const sla = calcularSla(agora, this.#f, this.#l.diasUteisDoSla, this.#l.fracaoDoAlerta);
           return repositorio.transitar(caso.id, "em_triagem_automatica", "aberto", { ...sla, filaEm: agora });
         }),

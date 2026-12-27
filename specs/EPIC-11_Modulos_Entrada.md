@@ -82,6 +82,7 @@ Estado da evidência (E5): **CONFIRMADO** — preços e termos publicados dos fo
 | KAM-255 | STO: o endpoint https público para os URLs assinados que o navegador abre, ou a imagem pela origem do painel | feature | M | P1 | KAM-246, KAM-011 |
 | KAM-256 | Social AI: a entrega concorrente que já foi feita devolve a legenda ao dono, em vez de um `KeyError` no turno | fix | S | P1 | KAM-122 |
 | KAM-303 | Catálogo do dono: mudar o nome de um artigo pelo chat depois de o rascunho estar gravado | feature | M | P2 | KAM-119, KAM-301 |
+| [KAM-526](tickets/KAM-526.md) | O dono fala com o Assistente e envia fotografias de produtos numa página do painel | feature | M | P2 | KAM-223, KAM-243, KAM-507 |
 
 ---
 
@@ -2237,7 +2238,7 @@ Uma revisão independente recebeu o diff e os requisitos, e não o raciocínio d
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-217, KAM-224 |
-| Bloqueia | KAM-232 |
+| Bloqueia | KAM-232, KAM-526 |
 | Responsável sugerido | Engenheiro de Runtime/IA (AGR) com Engenheiro de Plataforma (`onboarding-web`) e Responsável de Segurança |
 | Documentos de referência | `EPIC-11_Modulos_Entrada.md` (blocos KAM-211, KAM-217 e KAM-224; as decisões do fundador no bloco do KAM-217), `EPIC-03_Agent_Runtime_Verticais.md` (bloco KAM-186), `EPIC-09_Onboarding_Governanca.md` (blocos KAM-086 e KAM-190), `02_Dicionario_de_Dados_Canonico.md` (§3.13 e §3.78), `../ops/secrets-inventory.yaml` |
 
@@ -3941,7 +3942,7 @@ Regras: o pico do processo não sai dos 54 MiB; se a raspagem o mudar, mede com 
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-231 |
-| Bloqueia | KAM-252 |
+| Bloqueia | KAM-252, KAM-526 |
 | Responsável sugerido | Engenheiro de Plataforma com Engenheiro de Runtime/IA |
 | Documentos de referência | `EPIC-11_Modulos_Entrada.md` (blocos KAM-223 e KAM-231), `02_Dicionario_de_Dados_Canonico.md` (§3.16 e §3.81) |
 
@@ -4005,7 +4006,7 @@ Testes: integração, isolamento e adversarial.
 - **O corpo são os bytes**, com o `Content-Type` `image/jpeg` ou `image/png` — que um `<form>` de outra origem não manda sem *preflight*, pela razão do JSON das outras rotas do painel —, e o tipo que vale é o da assinatura. O tecto lê-se aos pedaços: acima dele a leitura pára e a resposta é 413, sem o corpo inteiro em memória.
 - **O STO é obrigatório em `staging` e `prod` mesmo que a foto não monte** (sem a ligação `kamba_app` ou sem o AGR), que é a letra do critério 3. Em `prod` o processo ainda recusa pelo SMS falso (KAM-236), antes de chegar ao STO; a regra fica escrita para o dia em que isso mudar, e o *compose* de produção já passa as variáveis.
 - **A foto não entra na `agent_messages`.** A conversa do painel mostra o «estou a preparar» e o resumo pelo canal `painel`, mas não uma entrada do dono para a foto: a fonte persistida é de texto (`CHECK` de 1 a 4096 caracteres), e uma entrada «[foto]» era texto inventado na conversa.
-- **A página do painel não ganha botão**: a conversa do KAM-223 também é só API, e a interface do dono é a do canal. A rota é a superfície.
+- **A página do painel não ganha botão**: a conversa do KAM-223 também é só API, e a interface do dono é a do canal. A rota é a superfície. *Revisto: quem só tem o painel fica sem interface, e a página é o KAM-526.*
 
 ### Verificação dos Critérios de Aceitação
 

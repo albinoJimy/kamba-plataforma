@@ -4545,6 +4545,10 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.pagamentos_retidos": {"kamba_batch"},
     "platform.retido_decidir": {"kamba_breakglass"},
     "platform.revisao_nome_decidir": {"kamba_breakglass"},
+    # KAM-529: o dono ve e recorre pelo painel, e uma pessoa decide.
+    "platform.loja_limitacao": {"kamba_app"},
+    "platform.loja_recorrer_da_limitacao": {"kamba_app"},
+    "platform.revisao_limitacao_decidir": {"kamba_breakglass"},
     # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
     # perguntam se esta parada.
     "platform.confirmacao_parada": set(),
@@ -4636,6 +4640,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.ts_compradores_noutra_loja_do_dono": {"kamba_batch"},
     "platform.ts_imutavel": set(),
     "platform.ts_limitacao_do_catalogo": set(),
+    "platform.ts_limitacao_mudou": set(),
     "platform.ts_mudanca_de_conta": set(),
     "platform.ts_sanction_regras": set(),
     "platform.ts_signal_confirmada": set(),

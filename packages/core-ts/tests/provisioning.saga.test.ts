@@ -217,6 +217,24 @@ describe("criterio 3 — a compensacao corre em ordem inversa e so dos `done`", 
     );
   });
 
+  /**
+   * Um caso aberto antes do KAM-417 tem na base a linha do `canal_comercio`, um
+   * passo que já não existe. A saga acaba os sete, a compensação salta essa
+   * linha, e os outros passos desfazem-se todos.
+   */
+  it("uma linha `canal_comercio` de um caso antigo nao trava nem a saga nem a compensacao", async () => {
+    const antigo = "canal_comercio" as Passo;
+    await m.armazem.abrir(CASO, antigo);
+    await m.armazem.marcarConcluido(CASO.onboardingId, antigo, "sc_antigo");
+    const saga = sagaDe(m);
+    assert.equal((await saga.correr(CASO)).estado, "concluida");
+
+    await saga.compensar(CASO, "ensaio");
+    assert.equal(m.armazem.estadoDe(antigo), "concluido", "a linha antiga mudou de estado");
+    assert.deepEqual(m.registoDoCaso.cancelados, [CASO.onboardingId]);
+    assert.equal(m.chaveDeLlm.revogadas.length, 1);
+  });
+
   it("as compensacoes dos passos 1 e 2 chegam as portas certas", async () => {
     m.handoff.ensureAccount = async () => {
       throw new Error("chatwoot_indisponivel");

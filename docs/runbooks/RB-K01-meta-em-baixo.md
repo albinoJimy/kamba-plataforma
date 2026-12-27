@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K01** |
-| Versão | 1.6 |
+| Versão | 1.7 |
 | Cenário | A Cloud API da Meta não aceita envios, ou deixámos de receber *webhooks* |
 | Severidade | **P1** |
 | Alertas que o activam | `ingress_parado` (P1), `entrada_publica_em_baixo` (P1), `sonda_da_entrada_ausente` (P2) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por fazer:** a sonda de fora do servidor (D1/KAM-105) |
@@ -34,8 +34,8 @@ Quatro factos medidos que mudam o que este runbook consegue fazer hoje:
 3. **Não há métrica por código de erro da Meta** (`ops/metricas/catalogo.yaml`,
    série «erros 130429/131049», estado `inexistente`). A separação «Meta» contra
    «nós» faz-se pelos logs e pelo `up`, não por um gráfico.
-4. **O Alertmanager não notifica ninguém** ([`README.md`](README.md) §6): o alerta
-   vê-se se alguém for ver.
+4. **O Alertmanager só avisa dos P1, por SMS e só em `staging`** ([`README.md`](README.md) §6):
+   os outros vêem-se se alguém for ver.
 
 ## 1. Cenário e gatilho
 
@@ -272,3 +272,4 @@ correr** — em `prod` hoje não há: em `prod` o `entrada.ts` não arranca — 
 | 1.4 | Dezembro 2026 | **KAM-518**: o `ingress_parado` soma os pedidos de todas as réplicas antes de comparar com zero, e as consultas do §2 e do §4 também | KAM-518 |
 | 1.5 | Dezembro 2026 | **KAM-518**: o que uma réplica nova recebe antes da primeira leitura do Prometheus passa a contar no `ingress_parado` | KAM-518 |
 | 1.6 | Dezembro 2026 | **KAM-522**: a sonda da entrada pública, com o §2.1 para ler a causa e o que ela não vê | KAM-522 |
+| 1.7 | Dezembro 2026 | **KAM-527**: em `staging` os P1 saem por SMS; em `prod` ninguém é avisado | KAM-527 |

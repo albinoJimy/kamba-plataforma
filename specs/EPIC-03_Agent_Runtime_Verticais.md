@@ -7448,7 +7448,7 @@ EOF
 **Fora do âmbito, e ainda por fazer:**
 
 - O «preco sob consulta» do painel em `services/onboarding-web/src/painel/pagina.ts`, que o PR #371 deixou de seguimento.
-- O `TEXTOS` de `libs/py-core/src/kamba_core/catalogo/completude.py`, com as perguntas sobre o produto («Qual e o preco, em Kz?»), continua sem acentos. Não está na lista de ficheiros do critério 1. Chega ao dono pelo `catalogo/regras.py` e pelo `tls/catalogo_tools.py`, mas passa pelo modelo, que compõe a mensagem. Fica como resíduo, sem ticket.
+- O `TEXTOS` de `libs/py-core/src/kamba_core/catalogo/completude.py`, com as perguntas sobre o produto («Qual e o preco, em Kz?»), continua sem acentos. Não está na lista de ficheiros do critério 1. Chega ao dono pelo `catalogo/regras.py` e pelo `tls/catalogo_tools.py`, mas passa pelo modelo, que compõe a mensagem. Ficou como resíduo, e o KAM-526 corrigiu-o.
 
 
 ---

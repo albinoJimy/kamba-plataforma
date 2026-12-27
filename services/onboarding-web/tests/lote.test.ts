@@ -23,6 +23,7 @@ import { test } from "node:test";
 import {
   SQL_NOMES_PARADOS,
   SQL_NOMES_SEM_CASO,
+  SQL_LIMITACOES_PARADAS,
   AvisoSemDestinoError,
   ESPACO_DO_TRINCO_DA_QUOTA,
   METRICA_CASOS,
@@ -128,7 +129,7 @@ class ConjuntoFalso implements ConjuntoSql {
 
   async query<T = Record<string, unknown>>(texto: string, valores: readonly unknown[] = []) {
     this.consultas.push({ ligacao: "conjunto", texto, valores });
-    const omissao = { rows: texto === SQL_NOMES_PARADOS ? [{ n: 0 }] : [] };
+    const omissao = { rows: texto === SQL_NOMES_PARADOS || texto === SQL_LIMITACOES_PARADAS ? [{ n: 0 }] : [] };
     return (this.tratar(texto, valores) ?? omissao) as unknown as { readonly rows: readonly T[] };
   }
 
@@ -615,44 +616,50 @@ test("cada ligação tem limites de tempo, para uma espera presa não congelar o
 // ------------------------------------------------------------ Trust & Safety (KAM-200)
 
 test("o T&S está ligado à fila: rejeitar um caso trust grava a sanção no lote, e o aviso sem via fica por reaplicar", async () => {
-  const marcas: string[] = [];
-  const efeitos: EfeitosPorReaplicar = {
-    marcar: async (id) => void marcas.push(id),
-    pendentes: async () => [],
-    resolver: async () => {},
-  };
-  const caso = "77777777-7777-4777-8777-777777777777";
-  const tenant = "88888888-8888-4888-8888-888888888888";
-  const agora = new Date("2026-11-17T10:00:00Z");
-  const linhaDoCaso = {
-    id: caso, tipo: "trust", onboarding_id: null, tenant_id: tenant, motivo_codigo: "sancao_limitacao:p1",
-    motivo_interno: "queixas", motivo_publico: "nao_foi_possivel_validar",
-    evidencias: [{ tipo: "ts_proposta", ref: JSON.stringify({ passo: "limitacao", justificacao: null }) }],
-    recomendacao: "rejeitar", estado: "aberto", prioridade: 3, fila_at: agora, sla_alerta_at: agora,
-    sla_due_at: agora, sla_alertado_at: null, criado_at: agora,
-  };
-  const lote = new ConjuntoFalso((t) => {
-    if (t.includes("FROM platform.review_case WHERE id = $1")) return { rows: [linhaDoCaso] };
-    if (t.startsWith("UPDATE platform.review_case SET estado")) return { rows: [{ id: caso }] };
-    if (t.includes("INSERT INTO platform.review_decision_log")) {
-      return { rows: [{ id: "d", case_id: caso, revisor_id: "r", decisao: "rejeitar", instancia: "primeira", regra: "R1", nota_enc: null, em: agora }] };
-    }
-    if (t === SQL_GRAVAR_SANCAO) return { rows: [{ id: "99999999-9999-4999-8999-999999999999", em: agora }] };
-    return undefined;
-  });
-  const p = montarProcesso({ lote, app: new ConjuntoFalso(), efeitos, log: semRegisto, relogio: () => agora });
-  const revisor = { id: "66666666-6666-4666-8666-666666666666", papeis: ["ts_revisor" as const], mfa: true, nifHmac: null, telefoneHmac: null };
-  // A sanção grava-se, e o aviso — o último efeito — falha sem via: a decisão
-  // sobe como efeito por aplicar, com a causa, e o caso fica marcado.
-  await assert.rejects(
-    p.servico.decidir(revisor, caso, "rejeitar", { regra: "R1" }),
-    (e: unknown) => e instanceof Error && e.name === "EfeitoPorAplicarError" && e.cause instanceof AvisoDeSancaoSemDestinoError,
-  );
-  const sancao = lote.consultas.find((c) => c.texto === SQL_GRAVAR_SANCAO);
-  assert.ok(sancao !== undefined, "a decisao nao chegou ao T&S: o `trust` das dependencias da fila nao esta ligado");
-  assert.deepEqual(sancao.valores.slice(0, 4), [tenant, `caso:${caso}`, "limitacao", "humana"]);
-  assert.deepEqual(marcas, [caso], "o aviso sem via deixa o efeito por reaplicar");
-  assert.match(p.metricasDoTrust.exposicao(), /^ts_sancoes_total\{passo="limitacao",origem="humana"\} 1$/m);
+  // O de uma limitação sai da base, com a linha da sanção (KAM-529): a decisão não fica por reaplicar.
+  for (const passo of ["aviso", "limitacao"] as const) {
+    const marcas: string[] = [];
+    const resolvidos: string[] = [];
+    const efeitos: EfeitosPorReaplicar = {
+      marcar: async (id) => void marcas.push(id),
+      pendentes: async () => [],
+      resolver: async (id) => void resolvidos.push(id),
+    };
+    const caso = "77777777-7777-4777-8777-777777777777";
+    const tenant = "88888888-8888-4888-8888-888888888888";
+    const agora = new Date("2026-11-17T10:00:00Z");
+    const linhaDoCaso = {
+      id: caso, tipo: "trust", onboarding_id: null, tenant_id: tenant, motivo_codigo: `sancao_${passo}:p1`,
+      motivo_interno: "queixas", motivo_publico: "nao_foi_possivel_validar",
+      evidencias: [{ tipo: "ts_proposta", ref: JSON.stringify({ passo, justificacao: null }) }],
+      recomendacao: "rejeitar", estado: "aberto", prioridade: 3, fila_at: agora, sla_alerta_at: agora,
+      sla_due_at: agora, sla_alertado_at: null, criado_at: agora,
+    };
+    const lote = new ConjuntoFalso((t) => {
+      if (t.includes("FROM platform.review_case WHERE id = $1")) return { rows: [linhaDoCaso] };
+      if (t.startsWith("UPDATE platform.review_case SET estado")) return { rows: [{ id: caso }] };
+      if (t.includes("INSERT INTO platform.review_decision_log")) {
+        return { rows: [{ id: "d", case_id: caso, revisor_id: "r", decisao: "rejeitar", instancia: "primeira", regra: "R1", nota_enc: null, em: agora }] };
+      }
+      if (t === SQL_GRAVAR_SANCAO) return { rows: [{ id: "99999999-9999-4999-8999-999999999999", em: agora }] };
+      return undefined;
+    });
+    const p = montarProcesso({ lote, app: new ConjuntoFalso(), efeitos, log: semRegisto, relogio: () => agora });
+    const revisor = { id: "66666666-6666-4666-8666-666666666666", papeis: ["ts_revisor" as const], mfa: true, nifHmac: null, telefoneHmac: null };
+    // A sanção grava-se, e o aviso — o último efeito — falha sem via: a decisão
+    // sobe como efeito por aplicar, com a causa, e o caso fica marcado.
+    const decisao = p.servico.decidir(revisor, caso, "rejeitar", { regra: "R1" });
+    if (passo === "limitacao") await decisao;
+    else await assert.rejects(
+      decisao,
+      (e: unknown) => e instanceof Error && e.name === "EfeitoPorAplicarError" && e.cause instanceof AvisoDeSancaoSemDestinoError,
+    );
+    const sancao = lote.consultas.find((c) => c.texto === SQL_GRAVAR_SANCAO);
+    assert.ok(sancao !== undefined, "a decisao nao chegou ao T&S: o `trust` das dependencias da fila nao esta ligado");
+    assert.deepEqual(sancao.valores.slice(0, 4), [tenant, `caso:${caso}`, passo, "humana"]);
+    assert.deepEqual([marcas, resolvidos], [[caso], passo === "aviso" ? [] : [caso]], "o aviso sem via deixa o efeito por reaplicar");
+    assert.match(p.metricasDoTrust.exposicao(), new RegExp(`^ts_sancoes_total\\{passo="${passo}",origem="humana"\\} 1$`, "m"));
+  }
 });
 
 test("o aviso de uma sanção não tem via neste processo: levanta", async () => {
