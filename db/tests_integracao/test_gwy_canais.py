@@ -153,6 +153,19 @@ class TestOsCanaisNoProcessoDoGwy(ComServico):
         self.assertEqual(processo.popen.wait(timeout=30), 0, processo.diagnostico())
 
     def test_o_caminho_inteiro_com_a_graph_falsa(self) -> None:
+        # O registo e o guia do numero novo (KAM-548) sao do `onboarding-web`: a ligacao do `gwy-canais` nao os escreve.
+        numero = f"123{secrets.randbelow(10**12):012d}"
+        waba = f"9{secrets.randbelow(10**14):014d}"
+        cursor = self.admin.cursor()
+        cursor.execute(
+            "WITH c AS (INSERT INTO platform.onboarding_case (tenant_id, fase, origem, nome_negocio, categoria_declarada, "
+            "  nif_enc, nif_hmac, phone_enc, phone_hmac) "
+            "  VALUES (%s, 'aguarda_es', 'convite', 'Loja de ensaio', 'mercearia', '\\x01', sha256(convert_to(%s, 'UTF8')), '\\x01', sha256(convert_to(%s, 'UTF8'))) "
+            "  RETURNING id, tenant_id) "
+            "INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, phone_number_id, waba_id, numero_confirmado, numero_ligado_at) "
+            "SELECT id, tenant_id, 'verificado', %s, %s, true, now() FROM c",
+            (self.tenants[0], waba, waba, numero, waba),
+        )
         processo = node.lancar(
             "services/gwy",
             "tests_bd/canais_internos.bd.test.ts",
@@ -161,6 +174,8 @@ class TestOsCanaisNoProcessoDoGwy(ComServico):
                 "ENSAIO_URL_APP": url_da_base("app"),
                 "ENSAIO_TENANT_A": self.tenants[0],
                 "ENSAIO_TENANT_B": self.tenants[1],
+                "ENSAIO_NUMERO_NOVO": numero,
+                "ENSAIO_WABA_NOVO": waba,
             },
             "gwy-canais-bd",
         )
