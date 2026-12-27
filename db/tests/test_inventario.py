@@ -3379,6 +3379,38 @@ INVENTARIO["payment_confirmation_suspensions"] = {
     "levantado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: Quando correu cada verificacao dos pagamentos (KAM-533): uma linha por tarefa, sem tenant.
+INVENTARIO["payment_checks"] = {
+    "verificacao": ("text", NAO, None, "nao"),
+    "ultima_at": ("timestamp with time zone", SIM, None, "nao"),
+    "ultima_ok_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: O ultimo elo do registo de cada cobranca (KAM-533).
+INVENTARIO["payment_ledger_proofs"] = {
+    "charge_id": ("uuid", NAO, None, "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "event_id": ("bigint", NAO, None, "nao"),
+    "row_hash": ("bytea", NAO, None, "nao — resumo da cadeia, que nao leva nada do titular"),
+    "provada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: O que a verificacao dos pagamentos encontrou (KAM-533). **Sem contacto**: a pessoa le-se no sinal.
+INVENTARIO["payment_anomalies"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "tipo": ("text", NAO, None, "nao"),
+    "gravidade": ("smallint", NAO, None, "nao"),
+    "chave": ("text", NAO, None, "nao — ids da plataforma, nunca telefone"),
+    "charge_id": ("uuid", SIM, None, "nao"),
+    "signal_id": ("bigint", SIM, None, "nao"),
+    "detectada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "ultima_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "vista_at": ("timestamp with time zone", SIM, None, "nao"),
+    "vista_por": ("text", SIM, None, "nao — nome de staff, nao do titular"),
+    "vista_motivo": ("text", SIM, None, "nao — texto da operacao, sem telefone nem IBAN"),
+}
+
 #: Os carrinhos guardados (KAM-393). **Sem texto e sem telefone**: o que o cliente
 #: escolheu, e o que foi feito disso.
 INVENTARIO["saved_carts"] = {
@@ -4544,6 +4576,9 @@ class TestInventario(ComBase):
                         # KAM-495: a suspensao aponta a loja e, pelo par, a pessoa parada.
                         "payment_confirmation_suspensions_tenant_fk",
                         "payment_confirmation_suspensions_contact_fk",
+                        # KAM-533: a prova e a anomalia apontam so a loja.
+                        "payment_ledger_proofs_tenant_fk",
+                        "payment_anomalies_tenant_fk",
                         # KAM-402: o pedido aponta a loja e, pelo par, o dono que escreveu o codigo.
                         "payment_account_changes_tenant_fk",
                         "payment_account_changes_contact_fk",
@@ -5166,6 +5201,9 @@ class TestInventario(ComBase):
             # KAM-495 (revisao das confirmacoes paradas): **unico** e parcial, uma suspensao viva
             # por loja e por pessoa.
             "payment_confirmation_suspensions_viva_uq": True,
+            # KAM-533: **unico** e parcial, uma anomalia por ver de cada coisa; o outro so acelera.
+            "payment_anomalies_por_ver_uq": True,
+            "payment_anomalies_vistas_idx": False,
             # KAM-402: **unico** e parcial, uma mudanca de conta a espera por loja.
             "payment_account_changes_vivo_uq": True,
             # KAM-391 (revisao dos pontos de stock): **unicos**, um nome e um ponto de levantamento
@@ -5618,6 +5656,16 @@ class TestInventario(ComBase):
                     "payment_confirmation_suspensions_motivo_ck",
                     "payment_confirmation_suspensions_operador_ck",
                     "payment_confirmation_suspensions_pkey",
+                    # KAM-533 (revisao da verificacao dos pagamentos).
+                    "payment_checks_pkey",
+                    "payment_checks_verificacao_ck",
+                    "payment_ledger_proofs_pkey",
+                    "payment_ledger_proofs_row_hash_ck",
+                    "payment_anomalies_chave_ck",
+                    "payment_anomalies_gravidade_ck",
+                    "payment_anomalies_pkey",
+                    "payment_anomalies_tipo_ck",
+                    "payment_anomalies_vista_ck",
                     # KAM-394 (revisao dos dados do cliente).
                     "contact_details_campo_ck",
                     "contact_details_encomenda_ck",

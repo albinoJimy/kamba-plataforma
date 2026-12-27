@@ -70,7 +70,10 @@ export const SQL_MARCAR_VOLTA = `
    WHERE verificacao = $1
 `;
 
-/** As lojas com cobranças: sem nenhuma, o motor não tem o que ler. */
+/**
+ * As lojas com cobranças: sem nenhuma, o motor não tem o que ler. Também não vê avisos falsos a uma conta que não cobrou
+ * nada nos últimos trinta dias (R-02), porque é pela cobrança que sabe de que loja é a conta.
+ */
 export const SQL_LOJAS_COM_COBRANCAS = "SELECT DISTINCT tenant_id FROM platform.payment_charges ORDER BY tenant_id";
 
 interface Achado {

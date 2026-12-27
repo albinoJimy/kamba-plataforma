@@ -946,6 +946,14 @@ TABELAS_PONTOS_DE_STOCK = ("stock_levels", "stock_points")
 #: insere e resolve por coluna, e **ninguem apaga**).
 TABELAS_PAINEL_DE_GESTAO = ("order_corrections",)
 
+#: O que a revisao da verificacao dos pagamentos (KAM-533) acrescenta, pelo nome.
+#:
+#: Tres tabelas: quando correu cada verificacao (`payment_checks`, sem tenant, duas linhas postas pela
+#: revisao), o ultimo elo do registo de cada cobranca (`payment_ledger_proofs`) e o que se encontrou
+#: (`payment_anomalies`), as duas de tenant com RLS `FORCE` pela `tenant_iso`. Escreve-as o
+#: `kamba_batch`; a visao de uma pessoa entra so pela `anomalia_marcar_vista`, e **ninguem apaga**.
+TABELAS_VERIFICACAO_DOS_PAGAMENTOS = ("payment_anomalies", "payment_checks", "payment_ledger_proofs")
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -991,12 +999,19 @@ TABELAS = tuple(
         + TABELAS_COMPROVATIVO_DE_TRANSFERENCIA
         + TABELAS_PONTOS_DE_STOCK
         + TABELAS_PAINEL_DE_GESTAO
+        + TABELAS_VERIFICACAO_DOS_PAGAMENTOS
     )
 )
 
-#: O que existe em `platform` antes da revisao do painel de gestao (KAM-411), que e o topo da cadeia
-#: desde ela.
-TABELAS_ANTES_DO_PAINEL_DE_GESTAO = tuple(sorted(set(TABELAS) - set(TABELAS_PAINEL_DE_GESTAO)))
+#: O que existe em `platform` antes da revisao da verificacao dos pagamentos (KAM-533), que e o topo da
+#: cadeia desde ela.
+TABELAS_ANTES_DA_VERIFICACAO = tuple(sorted(set(TABELAS) - set(TABELAS_VERIFICACAO_DOS_PAGAMENTOS)))
+
+#: O que existe em `platform` antes da revisao do painel de gestao (KAM-411).
+#: Deriva do de cima desde o KAM-533.
+TABELAS_ANTES_DO_PAINEL_DE_GESTAO = tuple(
+    sorted(set(TABELAS_ANTES_DA_VERIFICACAO) - set(TABELAS_PAINEL_DE_GESTAO))
+)
 
 #: O que existe em `platform` antes da revisao dos pontos de stock (KAM-391).
 #: Deriva do de cima desde o KAM-411.

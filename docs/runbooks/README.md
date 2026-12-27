@@ -49,7 +49,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`pagamento-retido.md`](pagamento-retido.md), o KAM-494 o [`base-sem-ligacoes.md`](base-sem-ligacoes.md), e o KAM-499 o
 [`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), [`nome-por-rever.md`](nome-por-rever.md), e o KAM-527 o
 [`alertas-por-sms.md`](alertas-por-sms.md), e, desde o KAM-529, o
-[`limitacao-por-decidir.md`](limitacao-por-decidir.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`limitacao-por-decidir.md`](limitacao-por-decidir.md), e o KAM-533 o
+[`anomalia-de-pagamento.md`](anomalia-de-pagamento.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -211,6 +212,10 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `conteudos_por_ler` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; as 12 h e a meia hora são *proposta* |
 | `nomes_por_rever_parados` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `nomes_por_rever_por_medir` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; os 15 min são *proposta* |
+| `pagamento_anomalia_grave` | P1 | `anomalia-de-pagamento.md` | sim | KAM-533. A linha «sinal de anomalia de pagamento com severidade ≥ 3» do §9.2; apaga-se quando uma pessoa a marca como vista |
+| `pagamento_anomalia_por_ver` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; o dia é *proposta* |
+| `pagamentos_por_verificar` | P1 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; as 30 h, as 6 h e a severidade são *proposta* |
+| `pagamentos_por_medir` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; os 15 min são *proposta* |
 | `limitacoes_por_decidir_paradas` | P2 | `limitacao-por-decidir.md` | sim | KAM-529. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
@@ -340,3 +345,4 @@ procedimento.
 | 1.24 | Dezembro 2026 | **KAM-522**: as duas regras da sonda da entrada pública, no [`RB-K01`](RB-K01-meta-em-baixo.md). | Equipa KAMBÁ (redigido por agente) |
 | 1.25 | Dezembro 2026 | **KAM-527**: os três alertas do [`alertas-por-sms.md`](alertas-por-sms.md), e o §6: em `staging` os P1 saem por SMS. | Equipa KAMBÁ (redigido por agente) |
 | 1.26 | Dezembro 2026 | **KAM-529**: a regra das limitações por decidir, com o [`limitacao-por-decidir.md`](limitacao-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.27 | Dezembro 2026 | **KAM-533**: as quatro regras das anomalias de pagamento, com o [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

@@ -19,6 +19,7 @@ projeccoes_divergentes       as cobrancas cujo estado nao e o que os eventos dao
 confirmadores_das_anomalias  quem confirma pagamentos na loja, para a regra da auto-compra; o telefone nao sai
 anomalia_marcar_vista        uma pessoa diz que a viu, pelo acesso de excepcao (0142)
 breakglass_ler               ganha a leitura `anomalias`
+payment_instante             o `kamba_batch` passa a poder recalcular um elo; sem ela a verificacao nunca tinha corrido
 ```
 
 **Nenhuma regra, limiar ou accao muda**, e ver uma anomalia nao toca no pagamento, na cobranca nem na loja.
@@ -26,8 +27,8 @@ breakglass_ler               ganha a leitura `anomalias`
 **A prova fica na mesma base.** Apanha quem mexa na `payment_events`, e nao quem mexa nas duas. Fora do servidor, espera
 pelo KAM-079, como a ancora da auditoria.
 
-A `payment_ledger_proofs` e a `payment_anomalies` nao tem chave estrangeira para a cobranca: uma cobranca que desapareceu
-e uma das coisas que tem de se conseguir dizer.
+A `payment_ledger_proofs` e a `payment_anomalies` nao tem chave estrangeira para a cobranca nem para o sinal: uma
+cobranca que desapareceu e uma das coisas que tem de se conseguir dizer.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ VOLTAS = "platform.payment_checks"
 PROVAS = "platform.payment_ledger_proofs"
 ANOMALIAS = "platform.payment_anomalies"
 PROJECCOES = "platform.projeccoes_divergentes()"
+INSTANTE = "platform.payment_instante(timestamptz)"
 CONFIRMADORES = "platform.confirmadores_das_anomalias(timestamptz)"
 VISTA = "platform.anomalia_marcar_vista(uuid, text, text)"
 LER = "platform.breakglass_ler(text, text)"
@@ -153,15 +155,12 @@ def _anomalias() -> None:
             -- Nem telefone nem IBAN, como na retained_payment_reviews.
             AND (vista_motivo IS NULL OR (length(btrim(vista_motivo)) BETWEEN 5 AND 300
                                           AND vista_motivo !~ '([0-9][ .-]*){{9}}'))),
-          CONSTRAINT payment_anomalies_tenant_fk FOREIGN KEY (tenant_id) REFERENCES platform.tenants (id),
-          CONSTRAINT payment_anomalies_signal_fk FOREIGN KEY (signal_id)
-            REFERENCES platform.fraud_signals (id) ON DELETE SET NULL
+          CONSTRAINT payment_anomalies_tenant_fk FOREIGN KEY (tenant_id) REFERENCES platform.tenants (id)
         )
         """
     )
     op.execute(f"CREATE UNIQUE INDEX payment_anomalies_por_ver_uq ON {ANOMALIAS} (tenant_id, chave) WHERE vista_at IS NULL")
     op.execute(f"CREATE INDEX payment_anomalies_vistas_idx ON {ANOMALIAS} (tenant_id, chave, ultima_at) WHERE vista_at IS NOT NULL")
-    op.execute(f"CREATE INDEX payment_anomalies_signal_idx ON {ANOMALIAS} (signal_id) WHERE signal_id IS NOT NULL")
     op.execute(
         f"COMMENT ON TABLE {ANOMALIAS} IS "
         "'O que a verificacao dos pagamentos encontrou, e que pessoa da KAMBA o viu e porque (KAM-533). Sem contacto nem "
@@ -235,6 +234,9 @@ def _leituras() -> None:
         "e o payer_hmac de uma cobranca da loja, que quem chama ja le. SECURITY DEFINER porque o kamba_batch nao le a "
         "contacts.'"
     )
+    # A `verify_ledger_chain` recalcula cada elo por ela. Ate aqui o `kamba_batch` tinha a da formula e nao esta, e a
+    # verificacao dava `42501` na primeira cobranca que encontrasse.
+    op.execute(f"GRANT EXECUTE ON FUNCTION {INSTANTE} TO kamba_batch")
     for funcao in (PROJECCOES, CONFIRMADORES):
         op.execute(f"REVOKE ALL ON FUNCTION {funcao} FROM PUBLIC")
         op.execute(f"GRANT EXECUTE ON FUNCTION {funcao} TO kamba_batch")
@@ -304,6 +306,7 @@ def _trocar(funcao: str, antes: str, depois: str) -> None:
 def downgrade() -> None:
     _trocar(LER, RAMO_NOVO + RAMO_SEGUINTE, RAMO_SEGUINTE)
     _trocar(LER, LISTA_NOVA, LISTA)
+    op.execute(f"REVOKE EXECUTE ON FUNCTION {INSTANTE} FROM kamba_batch")
     for funcao in (VISTA, CONFIRMADORES, PROJECCOES):
         op.execute(f"DROP FUNCTION {funcao}")
     for tabela in (ANOMALIAS, PROVAS, VOLTAS):

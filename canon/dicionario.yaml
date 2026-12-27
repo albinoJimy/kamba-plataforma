@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.284"
+versao_dicionario: "1.298"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -32875,6 +32875,7 @@ entradas:
       - "mortos"
       - "nomes"
       - "limitacoes"
+      - "anomalias"
       - "lojas"
       - "loja"
     variantes_literais: []
@@ -34826,6 +34827,181 @@ entradas:
       - "review_limitacoes_paradas"
     nomes:
       - "review_limitacoes_paradas"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "A verificação diária do registo"
+    canonico: "job verificacao-dos-pagamentos"
+    literais:
+      - "verificacao-dos-pagamentos"
+    nomes:
+      - "verificacao"
+      - "dos"
+      - "pagamentos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "A procura de anomalias"
+    canonico: "job anomalias-dos-pagamentos"
+    literais:
+      - "anomalias-dos-pagamentos"
+    nomes:
+      - "anomalias"
+      - "dos"
+      - "pagamentos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Ligar as duas"
+    canonico: "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"
+    literais:
+      - "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"
+    nomes:
+      - "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "ligada"
+      - "desligada"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Quando correram"
+    canonico: "platform.payment_checks (verificacao, ultima_at, ultima_ok_at)"
+    literais:
+      - "platform.payment_checks"
+      - "verificacao"
+      - "ultima_at"
+      - "ultima_ok_at"
+    nomes:
+      - "platform.payment_checks"
+      - "verificacao"
+      - "ultima_at"
+      - "ultima_ok_at"
+    nomes_nota:
+      - "registo"
+      - "anomalias"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "O último elo de cada cobrança"
+    canonico: "platform.payment_ledger_proofs (charge_id, tenant_id, event_id, row_hash, provada_at)"
+    literais:
+      - "platform.payment_ledger_proofs"
+      - "charge_id"
+      - "tenant_id"
+      - "event_id"
+      - "row_hash"
+      - "provada_at"
+    nomes:
+      - "platform.payment_ledger_proofs"
+      - "charge_id"
+      - "tenant_id"
+      - "event_id"
+      - "row_hash"
+      - "provada_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "O que se encontrou"
+    canonico: "platform.payment_anomalies (id, tenant_id, tipo, gravidade, chave, charge_id, signal_id, detectada_at, ultima_at, vista_at, vista_por, vista_motivo)"
+    literais:
+      - "platform.payment_anomalies"
+      - "id"
+      - "tenant_id"
+      - "tipo"
+      - "gravidade"
+      - "chave"
+      - "charge_id"
+      - "signal_id"
+      - "detectada_at"
+      - "ultima_at"
+      - "vista_at"
+      - "vista_por"
+      - "vista_motivo"
+    nomes:
+      - "platform.payment_anomalies"
+      - "id"
+      - "tenant_id"
+      - "tipo"
+      - "gravidade"
+      - "chave"
+      - "charge_id"
+      - "signal_id"
+      - "detectada_at"
+      - "ultima_at"
+      - "vista_at"
+      - "vista_por"
+      - "vista_motivo"
+    nomes_nota:
+      - "tipo"
+      - "cadeia_partida"
+      - "projeccao_divergente"
+      - "elo_desaparecido"
+      - "chave"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Os estados que não batem"
+    canonico: "platform.projeccoes_divergentes()"
+    literais:
+      - "platform.projeccoes_divergentes()"
+    nomes:
+      - "platform.projeccoes_divergentes"
+    nomes_nota:
+      - "kamba_batch"
+      - "ilegivel"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Quem confirma, para a R-05"
+    canonico: "platform.confirmadores_das_anomalias(p_desde)"
+    literais:
+      - "platform.confirmadores_das_anomalias(p_desde)"
+    nomes:
+      - "platform.confirmadores_das_anomalias"
+      - "p_desde"
+    nomes_nota:
+      - "kamba_batch"
+      - "phone_hmac"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Marcar como vista"
+    canonico: "platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)"
+    literais:
+      - "platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)"
+    nomes:
+      - "platform.anomalia_marcar_vista"
+      - "p_anomalia"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "anomalia_vista"
+      - "anomalia_ja_vista"
+      - "anomalia_desconhecida"
+      - "audit_log"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "O que falta ver"
+    canonico: "pay_anomalias_graves_por_ver, pay_anomalias_por_ver_age_seconds"
+    literais:
+      - "pay_anomalias_graves_por_ver"
+      - "pay_anomalias_por_ver_age_seconds"
+    nomes:
+      - "pay_anomalias_graves_por_ver"
+      - "pay_anomalias_por_ver_age_seconds"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Se a verificação corre"
+    canonico: "pay_registo_por_verificar_age_seconds, pay_anomalias_por_procurar_age_seconds"
+    literais:
+      - "pay_registo_por_verificar_age_seconds"
+      - "pay_anomalias_por_procurar_age_seconds"
+    nomes:
+      - "pay_registo_por_verificar_age_seconds"
+      - "pay_anomalias_por_procurar_age_seconds"
     nomes_nota:
       - "onboarding"
       - "lote"
@@ -37527,6 +37703,31 @@ tabelas:
     assinatura: "platform.revisao_limitacao_decidir(p_caso, p_decisao, p_motivo, p_operador)"
     seccao: "3.156"
     conceito: "Decidir"
+  - nome: "projeccoes_divergentes"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.projeccoes_divergentes()"
+    seccao: "3.170"
+    conceito: "Os estados que não batem"
+  - nome: "confirmadores_das_anomalias"
+    esquema: "platform"
+    colunas:
+      - "p_desde"
+    aberta: false
+    assinatura: "platform.confirmadores_das_anomalias(p_desde)"
+    seccao: "3.170"
+    conceito: "Quem confirma, para a R-05"
+  - nome: "anomalia_marcar_vista"
+    esquema: "platform"
+    colunas:
+      - "p_anomalia"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)"
+    seccao: "3.170"
+    conceito: "Marcar como vista"
 
 dominios:
   - coluna: "consent_event.purpose"

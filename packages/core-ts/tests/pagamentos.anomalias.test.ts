@@ -330,7 +330,7 @@ describe("R-02 — HMAC invalido em massa (criterio 2, F-05)", () => {
   });
 
   it("sem cobranca que atribua a conta a um tenant, nao se escreve sinal", () => {
-    // A `payment_inbox` nao tem `tenant_id` — um callback forjado chega antes de
+    // A `payment_callbacks_inbox` nao tem `tenant_id` — um callback forjado chega antes de
     // se saber de quem e. Inventar um tenant era pior do que nao escrever.
     assert.deepEqual(daRegra(avaliar(foto({ recusas: recusas(10) })), "R-02"), []);
   });

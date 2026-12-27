@@ -50,15 +50,18 @@ async function principal(argumentos: readonly string[]): Promise<number> {
       comBatch(cliente as unknown as ClienteDaGuarda, job, () => trabalho(cliente as unknown as ClienteDeLeitura));
     const opcoes: OpcoesDaVolta = {
       contar,
-      falhou: (erro, tenantId) =>
-        tenantId === null
-          ? log.excepcao(erro, "verificacao_dos_pagamentos_incompleta")
-          : log.excepcao(erro, "verificacao_dos_pagamentos_incompleta", { tenant_id: tenantId }),
+      // O SQLSTATE, que a classe do erro não diz: distingue um privilégio que falta de um prazo que acabou.
+      falhou: (erro, tenantId) => {
+        const outcome = "verificacao_dos_pagamentos_incompleta";
+        const error_code = (erro as { code?: string }).code ?? (erro as Error).name;
+        if (tenantId === null) log.error({ outcome, error_code });
+        else log.error({ outcome, error_code, tenant_id: tenantId });
+      },
     };
     const { vistas, falhas } =
       qual === "registo" ? await verificarRegisto(noLote, opcoes) : await procurarAnomalias(noLote, new Date(), opcoes);
     // Sem loja nem cobrança: isso lê-se na consola.
-    for (const [tipo, quantas] of vistas) log.warn({ outcome: `${contar ? "contadas" : "vistas"}:${tipo}:${quantas}` });
+    for (const [tipo, quantas] of vistas) log.warn({ outcome: `${contar ? "contadas" : "vistas"}_${tipo}_${quantas}` });
     log.info({ outcome: falhas > 0 ? `${qual}_com_falhas` : `${qual}_ok`, latency_ms: Date.now() - inicio });
     return falhas > 0 ? 1 : 0;
   } finally {
