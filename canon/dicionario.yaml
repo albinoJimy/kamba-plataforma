@@ -34990,6 +34990,15 @@ entradas:
       - "ESPERA_PELA_CONVERSA_MS"
     variantes_literais: []
   - seccao: "3.163"
+    conceito: "Quanto espera por uma conversa que já esgotou esse prazo"
+    canonico: "ESPERA_POR_UMA_CONVERSA_PRESA_MS = 1 000"
+    literais:
+      - "ESPERA_POR_UMA_CONVERSA_PRESA_MS"
+    nomes:
+      - "ESPERA_POR_UMA_CONVERSA_PRESA_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.163"
     conceito: "Quando volta a mensagem que esgotou a espera"
     canonico: "ESPERA_PELA_BASE_MS = 120 000"
     literais:
@@ -35013,6 +35022,21 @@ entradas:
       - "humano"
       - "waiting"
       - "bot"
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "O «resolvido» que ficou por cumprir"
+    canonico: "job modo:resolvido:<handoff_id> na hnd-espelho"
+    literais:
+      - "modo:resolvido:<handoff_id>"
+      - "hnd-espelho"
+    nomes:
+      - "modo"
+      - "resolvido"
+      - "handoff_id"
+      - "hnd"
+      - "espelho"
+    nomes_nota:
+      - "humano"
     variantes_literais: []
   - seccao: "3.163"
     conceito: "O aviso que responde a uma mensagem"

@@ -123,6 +123,9 @@ caminho normal: a mensagem segue para o assistente, que tem «falar com humano»
 em todas as conversas (§9.2). É o tipo de decisão que um parecer pode mandar
 mudar, e o critério vizinho já diz «comportamento a confirmar por parecer».
 
+**O «PARAR» que se cumpre tarde** (KAM-466). Quando a base está presa, a mensagem volta à fila e pode cumprir-se horas depois. A revogação fica sempre registada,
+com a hora da mensagem; a pausa não se faz se o cliente, depois dela, aceitou ou pediu uma pessoa (`SQL_PARAR_ULTRAPASSADO`).
+
 ## 5. As métricas
 
 | Métrica | Tipo | Etiqueta | Porque assim |
@@ -296,4 +299,4 @@ de `db/loja_staging.py`. Sem tirar essa quebra, o *hash* do ficheiro é outro.
 | 1.0 | Outubro 2026 | Primeira versão, KAM-022. A revisão `0015` (duas tabelas e **a primeira vista do esquema**), o `ConsentGate` com a matriz de dezoito células, o «PARAR», o `evidence_hash` reprodutível e as cinco métricas. A `consent_texts` nasce vazia e o gate falha fechada: o texto está a confirmar por parecer (KAM-104). | Equipa KAMBÁ |
 | 1.1 | Outubro 2026 | **KAM-018: a porta `MudarModo` está ligada.** A §7 dizia que ela ficava por ligar porque «este módulo não tem o privilégio»; a revisão `0016` concede-o a `kamba_app` e o `portaDoConsentGate` do `MaquinaDeModos` liga-a, traduzindo o modo que a porta pede no gatilho da tabela de transições. Nada do `ConsentGate` muda: ele já chamava a porta quando ela existisse, e o que faltava era quem a implementasse. | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | **KAM-343, critério 13: a publicação do texto em `prod`, em proposta (§9).** Quem o semeia (o operador do *deploy*), por que comando (um passo `consentimento` no `db/preparar_prod.py`, com o *hash* aprovado) e com que prova, mais as três decisões do fundador e os limites. A revisão adversarial juntou o *hash* esperado, conferido contra o original, e trocou a prova pela métrica pelo registo. Nada corrido em `prod`. | Equipa KAMBÁ |
-| 1.3 | Dezembro 2026 | **KAM-466: a chave do aviso deriva do `wamid`** (§2), e o aviso da própria mensagem não conta para o tecto quando ela se repete. | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | Dezembro 2026 | **KAM-466: a chave do aviso deriva do `wamid`** (§2), e o aviso da própria mensagem não conta para o tecto quando ela se repete. Um «PARAR» repetido não pára quem depois aceitou ou pediu uma pessoa (§4). | Equipa KAMBÁ (redigido por agente) |

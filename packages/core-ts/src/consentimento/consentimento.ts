@@ -81,6 +81,7 @@ import {
 import {
   SQL_AVISOS_DO_TECTO,
   SQL_INICIO_DA_PAUSA,
+  SQL_PARAR_ULTRAPASSADO,
   SQL_ESTADO,
   SQL_NOME_DA_LOJA,
   SQL_REGISTAR,
@@ -283,6 +284,14 @@ export class ConsentGate {
       mensagem.hora,
     ]);
     return linhas.rows.length > 0;
+  }
+
+  /** Este «PARAR» já estava registado, e o cliente fez outra coisa depois dele (KAM-466)? */
+  async #pararUltrapassado(mensagem: Mensagem, textoMostrado: string): Promise<boolean> {
+    const { tenantId, contactId, conversationId, wamid, hora } = mensagem;
+    const prova = provaDeConsentimento({ textoMostrado, contactId, wamid, hora });
+    const { rows } = await this.#bd.query(SQL_PARAR_ULTRAPASSADO, [tenantId, contactId, conversationId, prova]);
+    return rows.length > 0;
   }
 
   /**
@@ -493,7 +502,10 @@ export class ConsentGate {
     if (!invoca) this.#metricas.contar(METRICA_BARRADAS, accao);
 
     const passa = accao === "passar_a_humano";
-    const pausa = accao === "registar_revogacao";
+    const ultrapassado =
+      accao === "registar_revogacao" && !registou && (await this.#pararUltrapassado(mensagem, textoMostrado));
+    if (ultrapassado) this.#log?.info({ outcome: "parar_ultrapassado" });
+    const pausa = accao === "registar_revogacao" && !ultrapassado;
     if (passa || pausa) {
       await this.#modo?.(
         mensagem.tenantId,

@@ -414,6 +414,10 @@ describe("avisoPeloEnvio (KAM-329)", () => {
       throw new CanalSemCredencialError("sem_segredo");
     });
     assert.equal(await semCredencial(destino, { texto: "x", botoes: [] }), null);
+    // KAM-466: a linha já existia e a Meta nunca respondeu. Não se dá por enviado, e a repetição fica agendada.
+    const repetido = (wamid: string | null) => avisoPeloEnvio(async () => ({ ok: true, id: "o-3", wamid, kind: "service", repetido: true }) as never);
+    assert.equal(await repetido(null)(destino, { texto: "x", botoes: [] }), null);
+    assert.equal(await repetido("wamid.Y")(destino, { texto: "x", botoes: [] }), "wamid.Y");
     const outro = avisoPeloEnvio(async () => {
       throw new Error("rede");
     });

@@ -186,6 +186,15 @@ export const SQL_PASSAGEM_POR_REABRIR = `
      AND NOT ${PASSAGEM_SUBSTITUIDA}
 `;
 
+/** O que o cliente escreveu desde que a passagem `$2` abriu (KAM-466), pela ordem. */
+export const SQL_ESCRITO_NA_PASSAGEM = `
+  SELECT m.message_id::text AS id, m.texto, m.criado_at
+    FROM platform.handoffs h
+    JOIN platform.agent_messages m
+      ON m.tenant_id = h.tenant_id AND m.conversation_id = h.conversation_id AND m.canal = 'whatsapp'
+   WHERE h.tenant_id = $1 AND h.handoff_id = $2 AND m.criado_at > h.opened_at
+   ORDER BY m.criado_at LIMIT 50`;
+
 /** O colega ainda espera por esta passagem, e é a mais nova da conversa (KAM-466)? **Só com o *lock* tomado.** */
 export const SQL_PASSAGEM_A_ESPERA = `
   SELECT 1

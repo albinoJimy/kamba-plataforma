@@ -120,6 +120,7 @@ import { type Recuperar, criarFilaDeRecuperar, criarTrabalhadorDeRecuperar } fro
 import {
   type ClienteSql as ClienteSqlDosModos,
   type EntregaAoDono,
+  EsperaPorConversa,
   METRICAS_DOS_MODOS,
   MaquinaDeModos,
   consentimentoPelaMaquina,
@@ -470,6 +471,12 @@ function textoDoEspelho(mensagem: { readonly waType: string; readonly texto: str
 export const ESPERA_DA_ENTRADA_PELA_CONVERSA_MS = ESPERA_MAXIMA_MS;
 
 /**
+ * Quanto se espera por uma conversa que já esgotou esse prazo há pouco. *Proposta*. Sem isto, cinco mensagens de uma
+ * só conversa presa ocupavam a entrada o tempo todo, e as outras lojas não eram atendidas.
+ */
+export const ESPERA_POR_UMA_CONVERSA_PRESA_MS = 1_000;
+
+/**
  * A máquina de modos deste processo (KAM-327): uma só, sobre a ligação
  * `kamba_app`, a emitir o `conversation.mode_changed` v3 pela omissão
  * (`emitirModoMudado`) e a contar em `METRICAS_DOS_MODOS`, que o `/metrics`
@@ -484,7 +491,7 @@ export function maquinaDaEntrada(
 ): MaquinaDeModos {
   return new MaquinaDeModos({
     comTenant: (tenant, trabalho) => comTenant(bd, tenant, () => trabalho(bd)),
-    esperaPelaConversaMs: ESPERA_DA_ENTRADA_PELA_CONVERSA_MS,
+    esperaPelaConversaMs: new EsperaPorConversa(ESPERA_DA_ENTRADA_PELA_CONVERSA_MS, ESPERA_POR_UMA_CONVERSA_PRESA_MS),
     metricas: METRICAS_DOS_MODOS,
     ...(definicoesLigadas(env) ? { silencioDoDonoMs: silencioDaLoja(log) } : {}),
     ...(log === undefined ? {} : { log }),
@@ -1011,7 +1018,9 @@ export function avisoPeloEnvio(enviar: EnviarResposta): EnviarAviso {
       if (erro instanceof CanalSemCredencialError) return null;
       throw erro;
     });
-    return r !== null && r.ok ? (r.wamid ?? r.id) : null;
+    // KAM-466: uma linha que já existia sem resposta da Meta não prova que saiu. Numa mensagem repetida a chave é a
+    // mesma, e dá-la por enviada deixava o cliente sem nada; `null` agenda a repetição, que confere o que já saiu.
+    return r !== null && r.ok && !(r.repetido && r.wamid === null) ? (r.wamid ?? r.id) : null;
   };
 }
 

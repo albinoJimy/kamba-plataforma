@@ -3211,7 +3211,7 @@ MUTACOES = [
      '   WHERE c.phone_number_id = $1\n',
      '   WHERE $1 IS NOT NULL\n', CHR),
     ('chr: o SQL da conversa deixa de empurrar a janela', CHR_SQL,
-     '     SET last_inbound_at   = EXCLUDED.last_inbound_at,\n         window_expires_at = EXCLUDED.window_expires_at\n',
+     '     SET last_inbound_at   = GREATEST(conversations.last_inbound_at, EXCLUDED.last_inbound_at),\n         window_expires_at = GREATEST(conversations.window_expires_at, EXCLUDED.window_expires_at)\n',
      '     SET last_inbound_at   = platform.conversations.last_inbound_at,\n         window_expires_at = platform.conversations.window_expires_at\n', CHR),
     # ----------------------------------------------- KAM-023 (free tier)
     #
@@ -3528,9 +3528,7 @@ MUTACOES = [
     ('consentimento: a contagem de avisos passa a contar a conversa toda', CS_SQL,
      "     AND idempotency_key LIKE $3\n     AND idempotency_key NOT LIKE $6\n",
      "     AND $3::text IS NOT NULL\n     AND idempotency_key NOT LIKE $6\n", SAIDA),
-    ('consentimento: a contagem de avisos deixa de filtrar a conversa', CS_SQL,
-     "     AND conversation_id = $2\n     AND idempotency_key LIKE $3\n     AND idempotency_key NOT LIKE $6\n",
-     "     AND $2::text IS NOT NULL\n     AND idempotency_key LIKE $3\n     AND idempotency_key NOT LIKE $6\n", SAIDA),
+    # O filtro da conversa nao tem mutacao: a chave ja a leva, e tira-lo nao muda nada.
     # KAM-466: a mensagem repetida depois de um limite nao gasta um aviso, nem sai outra vez.
     ('esperas: o aviso da propria mensagem conta para o tecto', CS_SQL,
      "     AND idempotency_key NOT LIKE $6\n", "     AND $6::text IS NOT NULL\n", SAIDA),
@@ -6014,6 +6012,21 @@ MUTACOES = [
     # KAM-466: a entrada e o HND.
     ('esperas: a entrada deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
      '  lock_timeout: LIMITES_DE_UMA_INSTRUCAO.lock_timeout,\n', '  lock_timeout: 0,\n', "tests_modos"),
+    # KAM-466, revisao: o que a repeticao tardia nao pode fazer.
+    ('esperas: a conversa presa volta a ter o prazo inteiro', MO_TRANCAR,
+     'this.#presas.has(chave) ? this.#curtaMs : this.#esperaMs', 'this.#esperaMs', "tests_modos"),
+    ('esperas: o resolvido com a conversa presa perde-se', 'packages/core-ts/src/modos/ligacao.ts',
+     '        await d.aoNaoResolver({ tenantId, handoffId: e.handoffId, externalId: e.externalId });\n', '', "tests_modos"),
+    ('esperas: o colega recebe o que o cliente escreveu antes da passagem', MO_SQL,
+     " AND m.criado_at > h.opened_at\n", "\n", "tests_modos"),
+    ('esperas: o PARAR tardio passa por cima do Continuar', CS_SQL,
+     "AND d.accepted AND d.registado_em > p.registado_em)", "AND false)", SAIDA),
+    ('esperas: o PARAR tardio passa por cima de quem pediu uma pessoa', CS_SQL,
+     "AND h.status <> 'cancelled' AND h.opened_at > p.registado_em))", "AND false))", SAIDA),
+    ('esperas: um Continuar antigo anula o PARAR', CS_SQL,
+     "AND d.accepted AND d.registado_em > p.registado_em)", "AND d.accepted)", SAIDA),
+    ('esperas: uma repeticao encurta a janela da conversa', 'packages/core-ts/src/chr/consultas.ts',
+     "GREATEST(conversations.window_expires_at, EXCLUDED.window_expires_at)", "EXCLUDED.window_expires_at", "tests_chr"),
     ('esperas: o HND deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
      '  lock_timeout: 10_000,\n', '  lock_timeout: 0,\n', "tests_modos"),
     ('envio: a chave com a marca por gravar volta a enviar', RESPOSTA_ENVIO,

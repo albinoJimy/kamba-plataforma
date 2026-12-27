@@ -77,7 +77,7 @@ import {
   METRICA_TRANSICOES,
   MetricasDosModos,
 } from "./metricas.ts";
-import { trancarConversa } from "./trancar.ts";
+import { type EsperaPorConversa, trancarConversa } from "./trancar.ts";
 import { origensDe, transitar } from "./transicoes.ts";
 
 /**
@@ -183,7 +183,7 @@ export interface Dependencias {
   /** O relógio, por parâmetro. Os testes da tabela precisam de o fixar. */
   readonly agora?: () => Date;
   /** O prazo da tranca da conversa, numa ligação com limites (KAM-466). Esgotado, o erro da base sobe. */
-  readonly esperaPelaConversaMs?: number;
+  readonly esperaPelaConversaMs?: number | EsperaPorConversa;
 }
 
 /** O resultado do *job* das 24 h. */
@@ -204,7 +204,7 @@ export class MaquinaDeModos {
   readonly #log: Logger | undefined;
   readonly #agora: () => Date;
   readonly #silencioDoDonoMs: Dependencias["silencioDoDonoMs"];
-  readonly #esperaPelaConversaMs: number | undefined;
+  readonly #esperaPelaConversaMs: number | EsperaPorConversa | undefined;
 
   constructor(dependencias: Dependencias) {
     this.#comTenant = dependencias.comTenant;

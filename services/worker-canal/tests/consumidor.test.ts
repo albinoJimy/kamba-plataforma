@@ -85,8 +85,10 @@ describe("quanto a entrada e o HND esperam pelo turno do assistente (KAM-466)", 
   it("a entrada espera o que o canal espera, e o HND o mesmo que o envio", () => {
     // Como acima: o que o prazo faz está em `tests_bd/modos.bd.test.ts`.
     const fonte = (nome: string) => readFileSync(new URL(`../src/${nome}`, import.meta.url), "utf8");
-    assert.match(fonte("entrada.ts"), /esperaPelaConversaMs: ESPERA_DA_ENTRADA_PELA_CONVERSA_MS/);
+    assert.match(fonte("entrada.ts"), /esperaPelaConversaMs: new EsperaPorConversa\(ESPERA_DA_ENTRADA_PELA_CONVERSA_MS, ESPERA_POR_UMA_CONVERSA_PRESA_MS\)/);
     assert.match(fonte("hnd_servidor.ts"), /esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS/);
+    // O «resolvido» que esgota a espera vai para a fila; quem o repete está em `hnd_espelho.test.ts`.
+    assert.match(fonte("hnd_servidor.ts"), /aoNaoResolver: async [^\n]+\n\s+await p\.fila\.enfileirar\(`modo:resolvido:\$\{handoffId\}`/);
     assert.equal(ESPERA_DA_ENTRADA_PELA_CONVERSA_MS, ESPERA_MAXIMA_MS);
     assert.ok(ESPERA_PELA_CONVERSA_MS > ESPERA_MAXIMA_MS, "acima do turno mais longo que o canal admite");
   });

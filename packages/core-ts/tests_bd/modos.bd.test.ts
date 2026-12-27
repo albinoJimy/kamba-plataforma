@@ -64,11 +64,13 @@ import {
 } from "../src/chr/index.ts";
 import type { EventoDeEntrada } from "../src/entrada/index.ts";
 import {
+  EsperaPorConversa,
   MaquinaDeModos,
   MetricasDosModos,
   METRICA_SUPRIMIDAS,
   PRAZO_DA_ORFA_MS,
   PRAZO_DA_PASSAGEM_MS,
+  SQL_ESCRITO_NA_PASSAGEM,
   SQL_AVISOS_PARADOS,
   PRAZO_DE_DESISTIR_MS,
   PRAZO_DO_AVISO_PARADO_MS,
@@ -468,7 +470,7 @@ describe("os modos da conversa contra a base", () => {
       }
     }
 
-    function comPrazo(cliente: pg.Client, esperaPelaConversaMs?: number): MaquinaDeModos {
+    function comPrazo(cliente: pg.Client, esperaPelaConversaMs?: number | EsperaPorConversa): MaquinaDeModos {
       return new MaquinaDeModos({
         comTenant: comTenantDe(cliente) as never,
         ...(esperaPelaConversaMs === undefined ? {} : { esperaPelaConversaMs }),
@@ -489,11 +491,15 @@ describe("os modos da conversa contra a base", () => {
       const livre = await abrir(tenantA, canalA);
       const ligacao = await ligar("app", LIMITES_DA_ENTRADA);
       try {
-        const modos = comPrazo(ligacao, 400);
+        const modos = comPrazo(ligacao, new EsperaPorConversa(1_000, 50));
         await comTurno(presa.contactId, async (largar) => {
-          const inicio = Date.now();
-          await assert.rejects(modos.disparar({ tenantId: tenantA, conversationId: presa.id }, "opt_out"), eLimiteDeEspera);
-          assert.ok(Date.now() - inicio >= 390 && Date.now() - inicio < 3_000, `${Date.now() - inicio} ms`);
+          // A primeira espera o prazo inteiro; as mensagens seguintes da mesma conversa, quase nada.
+          for (const [minimo, maximo] of [[990, 3_000], [40, 700]] as const) {
+            const inicio = Date.now();
+            await assert.rejects(modos.disparar({ tenantId: tenantA, conversationId: presa.id }, "opt_out"), eLimiteDeEspera);
+            const durou = Date.now() - inicio;
+            assert.ok(durou >= minimo && durou < maximo, `${durou} ms`);
+          }
           assert.equal((await modos.disparar({ tenantId: tenantA, conversationId: livre.id }, "opt_out")).modo, "pausada");
           assert.equal((await estadoDe(presa.id)).mode, "bot");
           await largar();
@@ -550,6 +556,23 @@ describe("os modos da conversa contra a base", () => {
       } finally {
         await ligacao.end();
       }
+    });
+
+    it("lê o que o cliente escreveu desde que a passagem abriu, por ordem, e só dessa conversa", async () => {
+      const [conversa, outra] = [await abrir(tenantA, canalA), await abrir(tenantA, canalA)];
+      const handoffId = await passagem(conversa.id, "waiting");
+      const escrever = (c: typeof conversa, texto: string, minutos: number, canal = "whatsapp") =>
+        admin.query(
+          "INSERT INTO platform.agent_messages (tenant_id, contact_id, conversation_id, canal, texto, criado_at) " +
+            "VALUES ($1, $2, $3, $4, $5, now() + make_interval(mins => $6))",
+          [tenantA, c.contactId, c.id, canal, texto, minutos],
+        );
+      await escrever(conversa, "o pedido", -1);
+      await escrever(conversa, "a segunda", 2);
+      await escrever(conversa, "a primeira", 1);
+      await escrever(outra, "de outra conversa", 1);
+      const { rows } = await comTenantDe(app)(tenantA, (bd) => bd.query(SQL_ESCRITO_NA_PASSAGEM, [tenantA, handoffId]));
+      assert.deepEqual(rows.map((r) => (r as { texto: string }).texto), ["a primeira", "a segunda"]);
     });
 
     it("a passagem que chega tarde só muda a conversa que ainda está em `bot`, com o colega ainda à espera", async () => {
@@ -1573,6 +1596,36 @@ describe("os modos da conversa contra a base", () => {
       await passagem.receber(tenantB, "segredo", resolvido(handoffId, "cw-7"));
       assert.equal((await estadoDe(conversa.id)).mode, "humano");
       assert.deepEqual(await modosEmitidos(conversa.id), [[3, "humano"]]);
+    });
+
+    it("**um `resolved` com a conversa presa fica para depois, e entao cumpre-se** (KAM-466)", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      const handoffId = `hid-466-res-${conversa.id}`;
+      const ligacao = await ligar("app", LIMITES_DO_HND);
+      const dono = await ligar("admin");
+      const porResolver: { tenantId: string; handoffId: string; externalId: string }[] = [];
+      const montar = (aoNaoResolver?: (alvo: (typeof porResolver)[number]) => Promise<void>) =>
+        passagemPelaMaquina({
+          bd: ligacao,
+          handoff: hnd("waiting", "cw-5") as never,
+          maquina: new MaquinaDeModos({ comTenant: comTenantDe(ligacao) as never, esperaPelaConversaMs: 300 }),
+          ...(aoNaoResolver === undefined ? {} : { aoNaoResolver }),
+        });
+      const passagem = montar(async (alvo) => void porResolver.push(alvo));
+      try {
+        await passagem.abrir({ tenantId: tenantA, contactId: conversa.contactId, conversationId: conversa.id, handoffId, motivo: "m", resumo: "r" });
+        await dono.query("SELECT pg_advisory_lock(hashtextextended($1::text || ':' || $2::text, 0))", [tenantA, conversa.contactId]);
+        await assert.rejects(montar().receber(tenantA, "s", resolvido(handoffId, "cw-5")), eLimiteDeEspera);
+        await passagem.receber(tenantA, "s", resolvido(handoffId, "cw-5"));
+        assert.deepEqual(porResolver, [{ tenantId: tenantA, handoffId, externalId: "cw-5" }]);
+        assert.equal((await estadoDe(conversa.id)).mode, "humano");
+        await dono.query("SELECT pg_advisory_unlock_all()");
+        await passagem.resolvido(tenantA, handoffId, "cw-5");
+        assert.equal((await estadoDe(conversa.id)).mode, "bot");
+      } finally {
+        await dono.end();
+        await ligacao.end();
+      }
     });
 
     it("um `resolved` atrasado de uma passagem antiga nao devolve a `bot` a conversa da passagem actual", async () => {

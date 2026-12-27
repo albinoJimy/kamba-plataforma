@@ -175,6 +175,28 @@ export const SQL_PAROU_DESDE = `
          ) AS parou
 `;
 
+/**
+ * O cliente já fez outra coisa depois do «PARAR» de prova `$4` (KAM-466)? Tocou num botão do aviso, ou pediu uma
+ * pessoa. Um «PARAR» que esperou pela tranca aplica-se tarde, e não pode desfazer o que veio a seguir.
+ */
+export const SQL_PARAR_ULTRAPASSADO = `
+  SELECT 1
+    FROM platform.consent_event p
+   WHERE p.tenant_id = $1
+     AND p.contact_id = $2
+     AND p.purpose = 'marketing'
+     AND NOT p.accepted
+     AND p.evidence_hash = $4
+     AND (EXISTS (
+            SELECT 1 FROM platform.consent_event d
+             WHERE d.tenant_id = p.tenant_id AND d.contact_id = p.contact_id
+               AND d.accepted AND d.registado_em > p.registado_em)
+          OR EXISTS (
+            SELECT 1 FROM platform.handoffs h
+             WHERE h.tenant_id = p.tenant_id AND h.conversation_id = $3
+               AND h.status <> 'cancelled' AND h.opened_at > p.registado_em))
+`;
+
 /** O mesmo, desde que a passagem `$2` abriu: a reabertura e as alternativas não lhe vão. */
 export const SQL_PAROU_NA_PASSAGEM = `
   SELECT EXISTS (

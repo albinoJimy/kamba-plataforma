@@ -372,7 +372,8 @@ levou 2,13 s no Chatwoot e caiu nos 2,5 s.
 
 **Quanto espera pela base** (KAM-466, *proposta*): 10 s por uma tranca qualquer e 90 s pela da conversa, que o AGR segura o turno inteiro. Quando nem assim
 o modo muda, a passagem já está aberta: o cliente lê a mensagem na mesma, e o *job* `modo/<handoff_id>` muda-o depois, se o colega ainda esperar e a
-conversa ainda estiver em `bot`. A lista das ligações sem limite está em [`evidencia/KAM-466.md`](evidencia/KAM-466.md) §4.
+conversa ainda estiver em `bot`; o que o cliente escreveu entretanto segue para o colega. O «resolvido» que esgote o prazo vai pelo `modo/resolvido/<handoff_id>`.
+Uma passagem recuperada cuja pausa nunca chegou a entrar abre-se a partir do `bot`, passados três minutos. A lista das ligações sem limite está em [`evidencia/KAM-466.md`](evidencia/KAM-466.md) §4.
 
 ### Porque é que isto é no HND e não no GWY
 

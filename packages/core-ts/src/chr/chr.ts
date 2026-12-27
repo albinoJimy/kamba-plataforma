@@ -300,6 +300,18 @@ function saidaAutomatica(
   return null;
 }
 
+/** A partir de quanto atraso conta a hora da Meta: abaixo disto, a diferença é do segundo e da rede. *Proposta*. */
+const ATRASO_DE_UMA_REPETICAO_MS = 60_000;
+
+/**
+ * Quando a mensagem chegou, para a janela de 24 h (KAM-466). É agora, menos numa que esperou na fila: a janela da
+ * Meta conta de quando o cliente escreveu, e com a hora da repetição julgava-se aberta uma que já fechou.
+ */
+export function quandoChegou(hora: string | undefined, agora: Date): Date {
+  const daMeta = hora === undefined ? Number.NaN : Date.parse(hora);
+  return agora.getTime() - daMeta > ATRASO_DE_UMA_REPETICAO_MS ? new Date(daMeta) : agora;
+}
+
 /**
  * O CHR. Uma instância por processo.
  *
@@ -489,7 +501,7 @@ export class Chr {
       contexto.tenant_id,
       async (cliente): Promise<{ conversa: Conversa; persona: Persona }> => {
         const agora = this.#agora();
-        const aberta = await abrirConversa(cliente, alvo, agora);
+        const aberta = await abrirConversa(cliente, alvo, quandoChegou(evento.hora, agora));
         // KAM-202: o sinal do teste, e só o instante. Antes de qualquer decisão
         // sobre o modo ou o estado: o observador precisa dele mesmo quando a
         // mensagem não vai ao AGR, e é isso que o faz dar a causa certa.
