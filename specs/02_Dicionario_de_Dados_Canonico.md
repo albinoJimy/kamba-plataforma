@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.308 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.309 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -4862,7 +4862,7 @@ restrição da base na `offer_terms` não é desta emenda (KAM-202).
 | Causa de um teste falhado | `onboarding_smoke.causa` ∈ {`sem_inbound`, `sem_resposta`, `sem_entrega`, `sem_consentimento`} | — | *proposta* (emenda 1.105, KAM-094). Lista **fechada**, **quatro**, a da porta do bloco e pela ordem em que se verificam. O dono vê uma mensagem genérica, igual para as quatro |
 | Falha que foi à fila | `onboarding_smoke.levou_a_fila` | — | *proposta* (emenda 1.105, KAM-094). Marca a terceira falha seguida, a que abriu o `review_case`; a contagem recomeça depois dela, e a marca não se desfaz |
 | Porta do teste | `SmokeProbe`, com o início e a verificação; remetente ∈ {`owner_assisted`, `prober_number`} | — | *proposta* (emenda 1.105, KAM-094). A interface dos Detalhes Técnicos do bloco, à letra. `owner_assisted` por omissão; `prober_number` recusa sempre, porque a KAMBÁ não tem número operacional (D10) |
-| Limiares da activação | `CATALOGO_MINIMO` = 5, `PRAZO_DO_TESTE_S` = 300, `FALHAS_ATE_A_FILA` = 3 | — | *proposta* (emenda 1.105, KAM-094). Os do bloco; o primeiro é configurável por quem constrói o serviço. O prazo era de 60 s até à emenda 1.315 (KAM-547) |
+| Limiares da activação | `CATALOGO_MINIMO` = 5, `PRAZO_DO_TESTE_S` = 300, `FALHAS_ATE_A_FILA` = 3 | — | *proposta* (emenda 1.105, KAM-094). Os do bloco; o primeiro é configurável por quem constrói o serviço. O prazo era de 60 s até à emenda 1.309 (KAM-547) |
 
 **O que esta emenda não decide, e a quem.** A restrição de BD na publicação da `offer_terms` e o
 caminho de escrita do COM que grave a decisão de screening antes de publicar (**KAM-202**). O
@@ -4884,7 +4884,7 @@ KAM-202, e os nomes abaixo são os que elas pedem.
 | Marca do teste na entrada | `EventoDeEntrada.eTeste`, `true` ou ausente | — | *proposta* (emenda 1.130, KAM-202). Uma `message` de texto cujo corpo é a palavra do teste (`eMensagemDeTeste`). O corpo compara-se na explosão e não segue |
 | Observador de produção do teste | `ObservadorSql`, sobre `SQL_FACTOS_DO_TESTE` | — | *proposta* (emenda 1.130, KAM-202). Os quatro factos pela ligação da aplicação: o sinal na janela, uma `agent_replies` que nomeia o assistente e a loja, um `outbound_messages.delivered_at`, um `consent_event` aceite. **Falha fechado**: sem os *statuses* e o `ConsentGate` ligados, dá `sem_entrega` ou `sem_consentimento` |
 | Como o assistente se identifica | `ASSISTENTE_DO_TESTE` = `assistente automatico` | — | *proposta* (emenda 1.130, KAM-202). A expressão da `apresentacao` do vendedor (`../registry/vendedor.yaml`); a loja é o `tenants.nome` |
-| Activação no processo de lote | `CicloDaActivacao`; passos ∈ {`listagem`, `catalogo`, `teste`, `activacao`, `canais`} | — | *proposta* (emenda 1.130, KAM-202; `canais` desde a 1.315, KAM-547). Lista **fechada**, **cinco**. Em cada volta: `fecharCatalogo` nos casos em `aguarda_catalogo`, e o `verify` e o `activar` nos casos em `aguarda_teste` com a última tentativa `pendente` ou `ok`. Uma transacção do `kamba_batch` por caso; as leituras pela aplicação |
+| Activação no processo de lote | `CicloDaActivacao`; passos ∈ {`listagem`, `catalogo`, `teste`, `activacao`, `canais`} | — | *proposta* (emenda 1.130, KAM-202; `canais` desde a 1.309, KAM-547). Lista **fechada**, **cinco**. Em cada volta: `fecharCatalogo` nos casos em `aguarda_catalogo`, e o `verify` e o `activar` nos casos em `aguarda_teste` com a última tentativa `pendente` ou `ok`. Uma transacção do `kamba_batch` por caso; as leituras pela aplicação |
 | Início do teste pela página | `POST /painel/teste`; `TesteDoPainel`; `ONBOARDING_APP_DB_URL` | — | *proposta* (emenda 1.130, KAM-202). Só na fase `aguarda_teste`, com o caso e o tenant **da sessão**. A tentativa abre-se pela ligação do `kamba_app`, opcional: sem ela, 503 |
 | Decisão humana só do lote | *trigger* `screening_decision_humano_so_do_lote` | — | *proposta* (emenda 1.130, KAM-202; decisão do fundador de 2026-11-20). A `origem = 'humano'` só se grava como `kamba_batch` (`42501` nos outros papéis de serviço). O escritor da decisão humana do lote passou à ligação do lote. A `permitida` de `regra` e `llm` que a aplicação grava fica **aceite**: o COM é o único motor do `screen` |
 | Leitores sem a conversa de teste | `churn_sinais` (o `cliente_at`), `SQL_CLIENTES_NA_JANELA`, `v_draft_metrics`, `SQL_CANDIDATOS` da golden, `SQL_QUEIXAS` do `risco_ts` | — | *proposta* (emenda 1.130, KAM-202; decisão do fundador de 2026-11-20). **Cinco**, e só estes. O custo e o H6, o *metering* e a qualidade **contam-na**: a Meta factura-a. Os contadores Prometheus em memória contam-na também, porque o `is_test` marca-se depois. O Score não existe (D11). A `conversations` é única por contacto e canal: a marca fica na conversa do telefone do teste com a loja, para sempre |
