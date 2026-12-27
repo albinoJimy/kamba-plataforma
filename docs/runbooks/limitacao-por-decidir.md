@@ -57,8 +57,11 @@ Em minutos, o `onboarding-lote` aplica a decisão. O histórico não se apaga: f
 
 O dono lê a resposta na página «Canal». Com a `KAMBA_AVISOS_AO_DONO` ligada, lê-a também no WhatsApp, dentro da janela de 24 h dele.
 
-**Não limitar não apaga os sinais.** Eles perdem peso com o tempo, mas numa loja que também teve sinais de outro tipo basta **mais um**, até uma venda por
-marcar, para a limitar outra vez. Diz à loja que marque cada entrega: a página das encomendas do painel diz-lhe quantas faltam.
+**Levantar uma limitação põe a loja a zero.** Os sinais que já tinha deixam de contar para a escada (decisão do fundador de 2026-12-27), e só os seguintes a
+podem limitar outra vez. Ficam guardados, e tu continuas a vê-los na lista. **Se te enganares numa loja que burla, ela recomeça do princípio.** Nas vendas por
+marcar não é assim: não limitar deixa-as a contar, se aparecer um sinal de outro tipo.
+
+Diz à loja que marque cada entrega: a página das encomendas do painel diz-lhe quantas faltam.
 
 ## 4. Quando o alerta toca
 

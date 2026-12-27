@@ -6854,7 +6854,8 @@ razões estão em `tickets/KAM-504.md`.
 
 *Emenda 1.284, **proposta**.* DDL na revisão `0163`: três funções, uma vista, um *trigger* e uma subscrição, sem colunas novas. Os pesos e os limiares da
 escada não mudam. Muda uma regra, por decisão do fundador de 2026-12-27: vendas pagas que a loja não deu por entregues, sozinhas, param no `aviso` e abrem
-um caso para uma pessoa (política `1.1.0`, `soVendasPorMarcar`). O desenho, as razões e os limites estão em `tickets/KAM-529.md`.
+um caso para uma pessoa (política `1.1.0`, `soVendasPorMarcar`). E outra, do mesmo dia: os sinais de até um
+recurso aceite deixam de contar para a escada (`porJulgar`). O desenho, as razões e os limites estão em `tickets/KAM-529.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
