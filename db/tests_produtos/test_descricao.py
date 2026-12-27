@@ -173,7 +173,10 @@ class TestDescricao(ComFicha):
         self.casa()
         lenta = descricao.SQL_DO_TIPO.replace("  SELECT v.sku", "  SELECT pg_sleep(1), v.sku", 1)
         with mock.patch.object(descricao, "SQL_DO_TIPO", lenta), mock.patch.object(_agr().idx, "TECTO_DA_DESCRICAO_MS", 50):
-            dados = self._pedir("algo para segurar as calças", por_descricao=True)
+            avisos: list[str] = []
+            dados = self._pedir(
+                "algo para segurar as calças", por_descricao=True, descricao_sem_tempo=lambda: avisos.append("sem tempo"))
+        self.assertEqual(avisos, ["sem tempo"])
         self.assertEqual([c["sku"] for c in dados["candidatos"]], ["calcas"])
         self.assertNotIn("descrito", dados)
         self.assertTrue(dados["so_parecidos"], "a trava nao precisa da base: as calcas nao saem como certas")

@@ -70,7 +70,6 @@ from __future__ import annotations
 
 import functools
 import json
-import logging
 import re
 import time
 from collections.abc import Callable
@@ -85,8 +84,6 @@ from .erros import VALIDATION_ERROR
 from .especificacoes import ErroDeBackend, Pedido, Resposta
 from .get_store_info import _e_cancelamento
 from .procura_do_dia import TECTO_MS, contar
-
-log = logging.getLogger("kamba.agr.idx")
 
 #: O limiar do `retrieve` contra o `score` normalizado deste modulo. *Proposta*;
 #: calibra-se no KAM-064 (ver a nota do modulo).
@@ -241,6 +238,7 @@ def executar(
     com_referencia: bool = False,
     com_codigo: bool = False,
     por_descricao: bool = False,
+    descricao_sem_tempo: Callable[[], None] | None = None,
     contar_procura: Callable[[str], None] | None = None,
 ) -> Resposta:
     """`search_catalog(query, filtros)`: ate tres candidatos, com `score` em [0, 1].
@@ -264,7 +262,8 @@ def executar(
     ou a referencia sem os hifenes.
 
     Com `por_descricao` (KAM-415), quem diz para que serve o artigo, ou lhe chama outro nome, recebe os
-    desse tipo, com `descrito`; e o que so partilha uma palavra com a descricao vai como parecido.
+    desse tipo, com `descrito`; e o que so partilha uma palavra com a descricao vai como parecido. O
+    `descricao_sem_tempo` diz a quem opera que a leitura passou do tecto, sem o texto do cliente.
 
     Com `contar_procura` (KAM-412), a pesquisa soma ao que se procurou na loja
     (`procura_do_dia`), e e ele quem recebe o nome do erro de uma contagem
@@ -331,7 +330,7 @@ def executar(
     if por_descricao and not (pedido.paginacao or {}).get("cursor"):
         procura = _pela_descricao(
             pedido, procura, limite=extra.get("limite", pesquisa.LIMITE_DA_RESPOSTA),
-            tecto_ms=int(tecto_ms - (time.perf_counter() - inicio) * 1_000),
+            tecto_ms=int(tecto_ms - (time.perf_counter() - inicio) * 1_000), sem_tempo=descricao_sem_tempo,
         )
     # KAM-386: o que casa com o produto, a marca ou outra coisa pedida serve, ainda que haja muitos
     # a frente dele pelas palavras: a posicao no RRF so diz a ordem.
@@ -447,7 +446,9 @@ def _pela_referencia(pedido: Pedido, com_codigo: bool) -> tuple[dict[str, Any], 
     return tuple({**linha, "score": 1.0} for linha in linhas)
 
 
-def _pela_descricao(pedido: Pedido, procura: pesquisa.Procura, *, limite: int, tecto_ms: int) -> pesquisa.Procura:
+def _pela_descricao(
+    pedido: Pedido, procura: pesquisa.Procura, *, limite: int, tecto_ms: int, sem_tempo: Callable[[], None] | None
+) -> pesquisa.Procura:
     """A pesquisa com o que a descricao acha (KAM-415). Uma leitura demorada deixa a que ja havia."""
     texto = pedido.args.query
     if tecto_ms <= 0:
@@ -459,7 +460,8 @@ def _pela_descricao(pedido: Pedido, procura: pesquisa.Procura, *, limite: int, t
         )
     except Exception as erro:
         if _e_cancelamento(erro):
-            log.warning("pesquisa por descricao: a leitura passou do tecto de %s ms", TECTO_DA_DESCRICAO_MS)
+            if sem_tempo is not None:
+                sem_tempo()
             return descricao.sem_leitura(texto, procura)
         raise
 
@@ -498,6 +500,7 @@ def executores_do_idx(
     com_referencia: bool = False,
     com_codigo: bool = False,
     por_descricao: bool = False,
+    descricao_sem_tempo: Callable[[], None] | None = None,
     contar_procura: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """O executor do `search_catalog`, pelo nome canonico da tool."""
@@ -512,6 +515,7 @@ def executores_do_idx(
             com_referencia=com_referencia,
             com_codigo=com_codigo,
             por_descricao=por_descricao,
+            descricao_sem_tempo=descricao_sem_tempo,
             contar_procura=contar_procura,
         )
     }
