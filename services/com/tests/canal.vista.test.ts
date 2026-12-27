@@ -85,9 +85,9 @@ function base(t: Tabelas): { cliente: ClienteSql; lidas: string[] } {
   const lidas: string[] = [];
   const cliente: ClienteSql = {
     async query(sql: string, parametros: readonly unknown[] = []) {
-      // O canal do painel junta a `tenants` desde o KAM-216, e nao e a leitura do merchant.
+      // O canal do painel junta a `tenants` desde o KAM-216, e nao e a conferencia do tenant.
       if (sql.includes("platform.tenants") && sql !== SQL_CANAL_DO_PAINEL) {
-        return { rows: [{ medusa_merchant_id: "merch", medusa_sales_channel_id: null }] };
+        return { rows: [{ existe: 1 }] };
       }
       const doTenant = (linhas: Linha[]): Linha[] =>
         /tenant_id\s*=\s*\$1/.test(sql) ? linhas.filter((l) => l.tenant_id === parametros[0]) : linhas;
@@ -200,17 +200,15 @@ test("KAM-190: um recurso provido tira a sancao dos avisos", async () => {
   assert.deepEqual(r.tipo === "ok" && r.valor.avisos, ["conduta_em_analise"]);
 });
 
-test("KAM-190: pelas operacoes, o channel-view nao pede o merchant do Medusa", async () => {
-  // Um tenant em `aguarda_es` pode ainda nao ter loja no Medusa, e e o que mais
-  // precisa da pagina do canal. O `comRegisto` levantava `MerchantEmFaltaError`.
+test("KAM-190: pelas operacoes, o channel-view faz so a consulta do canal", async () => {
   const { cliente } = base(tabelas());
-  const semMerchant: ClienteSql = {
+  const soOCanal: ClienteSql = {
     async query(sql: string, parametros?: readonly unknown[]) {
-      if (sql.includes("platform.tenants") && sql !== SQL_CANAL_DO_PAINEL) throw new Error("a leitura do canal foi ao merchant");
+      if (sql.includes("platform.tenants") && sql !== SQL_CANAL_DO_PAINEL) throw new Error("a leitura do canal conferiu o tenant a parte");
       return cliente.query(sql, parametros);
     },
   };
-  const r = await operacoesDoCom(deps(semMerchant)).vistaDoCanal(ctx());
+  const r = await operacoesDoCom(deps(soOCanal)).vistaDoCanal(ctx());
   assert.equal(r.tipo, "ok");
   assert.equal(r.tipo === "ok" && r.valor.escalao, "TIER_250");
 });

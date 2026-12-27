@@ -42,7 +42,7 @@ arquitectural e de conformidade (APD/BNA/AGT).
 | 00 | **Arquitectura da Solução** | Âncora: camadas; fluxo dual; catálogo de componentes; 20 ADRs; NFRs; vista de qualidade; maturidade | 13, 10, 11, 12, 01–03 (contexto) | [00_Arquitectura_Solucao.md](00_Arquitectura_Solucao.md) |
 | 01 | **Canais WhatsApp e Fluxo Dual** | Cloud API + coexistência; WABA plataforma vs PME; ChannelResolver; Chatwoot HITL; Typebot; quality rating | 05, 08, 12, 07 (ponto 3) | [01_Canais_WhatsApp_Fluxo_Dual.md](01_Canais_WhatsApp_Fluxo_Dual.md) |
 | 02 | **Agent Runtime e Verticais** | LangGraph como serviço; AgentRegistry; grafos por módulo; guardrails; validador de citação; handoff; pipeline de voz | 08, 10, 11, 02 (módulos) | [02_Agent_Runtime_Verticais.md](02_Agent_Runtime_Verticais.md) |
-| 03 | **Core de Comércio (Medusa)** | Medusa v2+Mercur; encomendas; reserva de inventário 72h; pipeline Catálogo AI; reviews por order_id | 05, 08, 11, 06 (reputação) | [03_Core_Comercio_Medusa.md](03_Core_Comercio_Medusa.md) |
+| 03 | **Core de Comércio** | Registo próprio em Postgres; encomendas; reserva de inventário 72h; pipeline Catálogo AI; reviews por order_id | 05, 08, 11, 06 (reputação) | [03_Core_Comercio_Medusa.md](03_Core_Comercio_Medusa.md) |
 | 04 | **Pagamentos, Liquidação e Anti-Fraude** | PaymentProvider; ProxyPay/AppyPay/PayPay; HMAC server-side; ledger imutável; payouts; BNA; comprovativo falso | 08, 11, 07 (ponto 5), 03 (linhas de receita) | [04_Pagamentos_Liquidacao_AntiFraude.md](04_Pagamentos_Liquidacao_AntiFraude.md) |
 | 05 | **Índice Federado, Pesquisa e Motor de Atenção** | Pesquisa híbrida; normalização PT-AO; assistente de consumo; AdsEngine e placements; opacidade de preços | 03, 05, 06, 13, 07 (ponto 1) | [05_Indice_Pesquisa_Motor_Atencao.md](05_Indice_Pesquisa_Motor_Atencao.md) |
 | 06 | **Dados, Eventos e Analytics** | Contratos de evento; outbox; ClickHouse; Kambá Score; sinal de procura; índice de preços; linhagem e consentimento | 06, 10, 11, 13, 04 | [06_Dados_Eventos_Analytics.md](06_Dados_Eventos_Analytics.md) |
@@ -171,7 +171,7 @@ e referenciados por código ao longo de todos os documentos.
 |-----|---------|--------|---------------|
 | ADR-001 | Cloud API oficial + coexistência; gateway não-oficial banido de produção | Ratificado* | 01 |
 | ADR-002 | Core conversacional em LangGraph próprio; Dify/n8n vedados a multi-tenant | Ratificado | 02 |
-| ADR-003 | Medusa v2+Mercur como registo de comércio; índice de pesquisa custom | Ratificado (Mercur: spike) | 03, 05 |
+| ADR-003 | Registo de comércio próprio em Postgres, atrás da porta `CommerceRegistry` (opção C da D3, 2026-12-22, KAM-381; antes, Medusa v2+Mercur); índice de pesquisa custom | Ratificado | 03, 05 |
 | ADR-004 | Pagamentos via facilitador (ProxyPay); liquidação sempre directa à PME | Ratificado* | 04 |
 | ADR-005 | APIs de LLM até ao break-even; LiteLLM desde o dia 1 | Ratificado | 02 |
 | ADR-006 | Postgres único (registo+vectores) até aos gargalos mapeados | Ratificado | 06 |

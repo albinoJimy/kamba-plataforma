@@ -20,7 +20,7 @@
 #
 # O criterio 5 reparte a borda em tres: o GWY e o unico que fala com a Meta
 # (ADR-001), o Chatwoot e exposto a operadores e PMEs, e o `onboarding-web` e
-# publico (ADR-019). O Medusa admin e o Grafana **nao** estao aqui, de
+# publico (ADR-019). O Grafana **nao** esta aqui, de
 # proposito: «so por VPN», e o que nao tem rota pela borda nao se expoe por
 # esquecimento.
 

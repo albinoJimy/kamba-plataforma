@@ -118,7 +118,6 @@ metricas:
       - nome: filtro
         dominio:
           - tenant
-          - merchant
 
   - nome: com_repo_filtro_em_falta_total
     tipo: counter
@@ -130,7 +129,6 @@ metricas:
       - nome: filtro
         dominio:
           - tenant
-          - merchant
 
   # -------------------------------------------------------------- AGR (8000)
   #

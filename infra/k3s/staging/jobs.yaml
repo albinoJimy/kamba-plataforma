@@ -367,8 +367,8 @@ jobs:
     corre_hoje: em lado nenhum
     quem_chama: ninguém
     razao: >-
-      Compara o Registo com o espelho, e o Registo (Medusa) não existe em staging; agendá-la era comparar o espelho com
-      nada. Credor KAM-044 (critério 7).
+      Compara o Registo com o espelho, e o registo próprio (D3, opção C) é o espelho; agendá-la era comparar o espelho
+      consigo. Credor KAM-044 (critério 7).
   - nome: reconciliacao-do-proxypay
     estado: ciclo_proprio
     servico: pay
@@ -451,7 +451,7 @@ jobs:
       onboarding-lote
     quem_chama: ninguém
     razao: >-
-      Compensa recursos no Chatwoot, no LiteLLM e no Medusa, que em staging não estão ligados (lista.yaml) ou não
+      Compensa recursos no Chatwoot e no LiteLLM, que em staging não estão ligados (lista.yaml) ou não
       existem; sem ponto de entrada. Credor KAM-091.
   - nome: restauro-mensal
     estado: por_agendar

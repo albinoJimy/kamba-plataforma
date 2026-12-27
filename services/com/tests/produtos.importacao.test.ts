@@ -92,7 +92,7 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
   };
 
   function responder(sql: string, p: readonly unknown[]): Linha[] {
-    if (sql.includes("platform.tenants")) return [{ medusa_merchant_id: "merch", medusa_sales_channel_id: null }];
+    if (sql.includes("platform.tenants")) return [{ existe: 1 }];
     if (sql.includes("audit_append")) { base.auditorias.push([...p]); return [{}]; }
     if (sql.includes("evt_emitir")) { base.eventos.push(String(p[0])); return [{ event_id: "e" }]; }
     assert.equal(p[0], TENANT, "uma consulta saiu sem o tenant");
@@ -140,7 +140,7 @@ function montar(ofertas: Linha[] = [], opcoes: Opcoes = {}) {
       const v = valores(sql, p);
       if (base.ofertas.has(String(v["sku"]))) return [];
       base.ofertas.set(String(v["sku"]), oferta(String(v["sku"]), { ...v, estado: "rascunho" }));
-      return [{ sku: v["sku"], medusa_variant_id: null }];
+      return [{ sku: v["sku"] }];
     }
     if (sql === SQL_CODIGO_EM_USO) {
       return [...base.ofertas.values()].filter((o) => o["sku"] !== p[1] && o["codigo_barras"] === p[2]);

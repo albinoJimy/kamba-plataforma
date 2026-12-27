@@ -13,7 +13,7 @@
 import type { ClienteSql } from "../orders/contrato.ts";
 import type { Encomendas } from "../orders/transition.ts";
 import { type ComTenant, type Ctx, erro, eUuid, exigirCtx, ok, type Resultado } from "../port/index.ts";
-import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
+import { exigirTenant, repoBase } from "../repo-base/index.ts";
 import { cancelar } from "./cancelar.ts";
 import type { RespostaDaDecisao, RespostaDoCancelamento } from "./contrato.ts";
 import { decidir } from "./decidir.ts";
@@ -36,8 +36,8 @@ export function operacoesDoCancelamento(
   const correr = async <T>(ctx: Ctx, trabalho: (e: Encomendas) => Promise<T | null>): Promise<Resultado<T>> => {
     const valor = await comTenant(ctx.tenantId, async (cliente) => {
       const sql = cliente as unknown as ClienteSql;
-      const ids = await idsDoRegisto(sql, ctx.tenantId);
-      return await trabalho({ ctx, repo: repoBase(sql, ctx.tenantId, ids.merchantId), emitir: sql, bandeiras, agora });
+      await exigirTenant(sql, ctx.tenantId);
+      return await trabalho({ ctx, repo: repoBase(sql, ctx.tenantId), emitir: sql, bandeiras, agora });
     });
     return valor === null ? erro("NOT_FOUND") : ok(valor);
   };

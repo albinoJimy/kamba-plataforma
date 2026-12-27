@@ -312,13 +312,12 @@ class TestBase(ComBase):
         semente.semear_base(self.como, KID)
         self.assertEqual(
             self._ler(
-                "SELECT c.tenant_id::text, c.id::text, c.estado, t.estado, c.origem, t.tipo, "
-                "       t.medusa_merchant_id IS NOT NULL "
+                "SELECT c.tenant_id::text, c.id::text, c.estado, t.estado, c.origem, t.tipo "
                 "  FROM platform.tenant_channels c JOIN platform.tenants t ON t.id = c.tenant_id "
                 " WHERE c.phone_number_id = %s",
                 (semente.PHONE_NUMBER_ID,),
             ),
-            [[semente.TENANT, semente.CANAL, "ativo", "ativo", "pme", "pme", True]],
+            [[semente.TENANT, semente.CANAL, "ativo", "ativo", "pme", "pme"]],
         )
         for limite in (
             "manual_max_minor", "manual_daily_max_minor",

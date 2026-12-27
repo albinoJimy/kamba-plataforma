@@ -5,7 +5,7 @@
  * A saga é dirigida por eventos (`tenant.approved`, ADR-009) e o consumidor é
  * idempotente por `event_id` (`events_consumed`, KAM-006) — essa parte é do
  * KAM-092 e não daqui. O que está aqui é a máquina de estados, e é ela que se
- * pode provar inteira sem Chatwoot, sem LiteLLM e sem Medusa a correr:
+ * pode provar inteira sem Chatwoot e sem LiteLLM a correr:
  *
  * - **idempotência por passo** (critérios 1 e 4),
  * - **ordem inversa da compensação** (critério 3),
@@ -36,7 +36,6 @@ import {
   type InboxDeAtendimento,
   type LinhaDePasso,
   type Passo,
-  type RegistoDeCanalDeComercio,
   type RegistoDoCaso,
 } from "./contrato.ts";
 import { executarNoCanalDoCliente, verificar } from "./compensacao.ts";
@@ -101,7 +100,7 @@ export interface Desfecho {
    * duas — um campo que mentia e que ninguém lia. Agora leva o número real.
    */
   readonly tentativa: number;
-  /** `true` quando os oito passos passaram **todos à primeira tentativa**. */
+  /** `true` quando os sete passos passaram **todos à primeira tentativa**. */
   readonly primeiraTentativa: boolean;
 }
 
@@ -115,7 +114,7 @@ export interface Dependencias extends DependenciasDosPassos {
   /** O relógio da `saga_step_duration_ms`. Injectável para a duração ser medível. */
   readonly agora?: () => number;
   /**
-   * Os oito passos. Por omissão, `montarPassos(dependencias)`.
+   * Os sete passos. Por omissão, `montarPassos(dependencias)`.
    *
    * **Existe para o guarda do critério 7 ser medível**, e isso é a correcção de
    * um achado: o `verificar` do `#executar` era um **mutante sobrevivente**.
@@ -157,7 +156,7 @@ export class Saga {
    *
    * **Saltar o `concluido` é a idempotência do critério 1**: entregar o
    * `tenant.approved` duas vezes corre isto duas vezes, e na segunda passagem
-   * os oito passos já estão `concluido` — nenhum *ensure* é chamado e não há
+   * os sete passos já estão `concluido` — nenhum *ensure* é chamado e não há
    * segunda conta, segunda chave nem segundo canal. A contagem está presa num
    * ensaio que afirma sobre os contadores dos inventários.
    *
@@ -265,7 +264,7 @@ export class Saga {
           this.#m.contar(METRICA_ESCALADO, nome);
           // **Só os campos da lista branca** (`docs/tecnica/08` §7.3, imposta
           // pelo `SoCampos` do *logger*): o passo vai no `outcome`, que é um
-          // domínio fechado de oito valores, e o `attempt` não vai a sítio
+          // domínio fechado de sete valores, e o `attempt` não vai a sítio
           // nenhum — a coluna `provisioning_step.attempt` já o tem, e é lá que
           // ele pertence. O `error_code` leva o código opaco do `codigoDoErro`.
           this.#d.log?.excepcao(erro, codigo, {
@@ -367,15 +366,6 @@ export class Saga {
         return;
       case "chave_llm":
         await this.#d.chaveDeLlm.revogar(accao.ref);
-        return;
-      case "canal_comercio":
-        if (accao.tipo === "arquivar") {
-          await this.#d.comercio.arquivar(accao.ref);
-          return;
-        }
-        // «só apagado se vazio» (critério 7). A porta pergunta antes, e um
-        // canal com encomendas fica arquivado — o que é o desfecho correcto.
-        await this.#d.comercio.apagarSeVazio(accao.ref);
         return;
       case "conta_atendimento":
         // A conta é **nossa** (criada pela nossa chave da Platform API), e por

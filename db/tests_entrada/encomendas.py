@@ -73,7 +73,7 @@ class EncomendasDoCom(ComBase):
 
     def nova_loja(self) -> None:
         """Uma loja com uma unidade em stock. Os pedidos seguintes sao dela."""
-        self.tenant = factories.tenant(self.cursor, medusa_merchant_id=f"mer-{uuid.uuid4().hex[:8]}")
+        self.tenant = factories.tenant(self.cursor)
         factories.entitlement(self.cursor, self.tenant, modulo="pagamentos", limites={"manual_max_minor": TECTO})
         self.contacto = factories.contacto(self.cursor, self.tenant)
         self.cursor.execute(

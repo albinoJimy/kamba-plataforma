@@ -158,10 +158,10 @@ pendentes_de_decisao:
 # ------------------------------------------------------------ desconhecidas
 # `NOASSERTION` e `UNKNOWN` tratam-se como negadas, com mensagem propria.
 #
-# Nao e pedantismo: o Medusa v2 — o Registo de Comercio do Piloto (ADR-003) — tem
-# `NOASSERTION` no SPDX do GitHub, porque o repositorio e MIT **excepto** a
-# Enterprise Edition. "Nao sei" sobre a licenca do componente central do comercio
-# nao pode passar em silencio (E4 §1, linha do Medusa v2).
+# Nao e pedantismo: o Medusa v2, que esteve para ser o Registo de Comercio e saiu
+# do Piloto (ADR-003), tem `NOASSERTION` no SPDX do GitHub, porque o repositorio e
+# MIT **excepto** a Enterprise Edition. "Nao sei" sobre a licenca de um componente
+# central nao pode passar em silencio (E4 §1, linha do Medusa v2).
 # A POLITICA E FALHAR, E NAO E CONFIGURAVEL (KAM-134). Estavam aqui tres chaves
 # — `desconhecidas`, `desconhecidas.politica: falha` e `desconhecidas.razao` —
 # que **nenhum codigo lia**: o `tools/sbom/cli.py` transforma em achado qualquer

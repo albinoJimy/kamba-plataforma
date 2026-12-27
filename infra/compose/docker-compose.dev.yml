@@ -118,7 +118,7 @@ services:
   queue:
     # Fila BullMQ (ADR-009). **Decisao D12 em aberto**: Redis >= 7.4 mudou de
     # licenca (RSAL/SSPL) e propoe-se Valkey (BSD-3), a validar em staging com
-    # BullMQ, Chatwoot e Medusa (`docs/tecnica/09` §3.1, §20).
+    # BullMQ e Chatwoot (`docs/tecnica/09` §3.1, §20).
     #
     # O servico chama-se `queue` e nao `redis` nem `valkey`, de proposito: o nome
     # do servico e a cadeia de ligacao nao podem carregar a decisao que ainda nao

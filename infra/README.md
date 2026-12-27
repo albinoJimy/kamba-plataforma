@@ -38,7 +38,6 @@ A ferramenta está fixada em
 | **Envio de logs para o Loki** e **painéis servidos**. Os logs JSON existem (KAM-068) e os painéis existem **como código** em `../ops/paineis/`; o que falta é o Loki e o Grafana, e a razão é de **licença** — são **AGPL-3.0**, que o `../ci/licenses.yaml` nega por prefixo, e entrar exige fechar a licença com um ADR. Medido e devolvido pelo KAM-080, que também não o podia decidir | **decisão de licença** (ver `../docs/observabilidade.md` §6) |
 | As **seis** regras de alerta do doc 09 §9.2 que ainda não têm métrica servida: callbacks, WAL, restauro mensal, *quality rating*, *free tier*, `account_update`, segredo a expirar e memória | cada uma com credor próprio em `../ops/metricas/catalogo.yaml` |
 | **Sonda sintética externa** (mensagem de teste a cada 5 min ao número de teste de produção, fora do *host* e do fornecedor). Não se escreveu: não há produção, não há número de teste de produção e não há *host* externo onde a pôr. O Alertmanager **já cá está** | KAM-080 mediu; depende da **D1**/KAM-105 |
-| O **Medusa**: não há imagem publicada e não há `services/medusa/Dockerfile`. Está `pendente` no conjunto reduzido, com a memória reservada na soma | KAM-042 |
 | `pgBackRest`, RPO/RTO, teste de restauro | KAM-079 |
 | SBOM por imagem, assinatura cosign e `release.lock` (as imagens já vêm por *digest*, e cada serviço declara as suas saídas em `infra/egress/` e `services/*/egress.yaml`: KAM-067, `../docs/supply-chain.md`) | KAM-078 |
 

@@ -55,7 +55,7 @@ Responsável de Segurança, arquitectos, engenheiros de canais/runtime/pagamento
 |---|---|---|
 | ADR-001 | Cloud API oficial + coexistência; Embedded Signup v4 | Webhook Meta com `X-Hub-Signature-256` sobre corpo bruto (§4.5); tokens de cliente por tenant cifrados (§5); gateway não-oficial proibido (supply chain e banimento). |
 | ADR-002 | LangGraph biblioteca MIT; Dify/n8n/Typebot vedados a tenants | n8n/Typebot internos, sem rota de tenant (§4.1); nenhuma superfície de edição de fluxos exposta. |
-| ADR-003 | Medusa v2, sujeito a spike com testes de isolamento | Testes cross-seller obrigatórios; RBAC/SSO Enterprise do Medusa desactivados (§3.5). |
+| ADR-003 | Registo de comércio próprio no `platform` (D3, opção C) | Filtro por `tenant_id` e RLS; testes de isolamento obrigatórios (§3.5). |
 | ADR-004 | Plataforma nunca detém fundos | Lista do que a plataforma não pode fazer (§8.10); `payout` desligado por desenho. |
 | ADR-005 | LiteLLM ≥ 1.83.0 por digest | Controlos de supply chain (§4.8); chaves virtuais por tenant (§3.8). |
 | ADR-006 | Postgres 18 único, `iterative_scan` | RLS + pgvector sem resultados vazios por tenant (§3.4). |
@@ -79,10 +79,8 @@ flowchart LR
     AGR --> TLS["TLS injecta tenant_id em cada tool"]
     TLS --> ADP["Adaptadores COM PAY IDX com filtro"]
     ADP --> RLS[("Postgres RLS FORCE")]
-    ADP --> MED["Medusa sales channel por tenant"]
     CI["CI suite de testes cruzados"] -.verifica.-> TLS
     CI -.verifica.-> RLS
-    CI -.verifica.-> MED
 ```
 
 | Camada | Controlo | Falha que cobre | Fase |
@@ -125,7 +123,7 @@ CREATE POLICY tenant_iso ON orders_mirror
 
 Regras: (1) `SET LOCAL app.tenant_id` dentro de cada transacção, compatível com *pooling* em modo transacção (nunca `SET` de sessão); (2) vistas com
 `security_invoker = true` e funções `SECURITY DEFINER` proibidas excepto lista aprovada; (3) tabelas com `tenant_id` sem política RLS falham um teste
-de catálogo no CI (`pg_class` × `pg_policy`); (4) o schema do Medusa não é coberto por RLS (§3.5); (5) o acesso humano a produção é *break-glass* com
+de catálogo no CI (`pg_class` × `pg_policy`); (4) o acesso humano a produção é *break-glass* com
 registo (§6) e não usa `kamba_batch`.
 
 ### 3.4 pgvector e filtro por tenant
@@ -135,16 +133,16 @@ registo (§6) e não usa `kamba_batch`.
 de um limiar de vectores por tenant; teste de regressão «tenant pequeno devolve k resultados mesmo com tenant grande a dominar o índice». Preço e stock não vão
 para embeddings (ADR-007): o índice só contém texto de catálogo, e isso reduz o valor de uma fuga do índice.
 
-### 3.5 Medusa e Mercur (D3)
+### 3.5 Registo de comércio (D3)
+
+A D3 fechou a 2026-12-22 pelo registo próprio no `platform` (ADR-003): o Medusa e o Mercur ficam fora do Piloto, e os
+riscos deles (isolamento entre vendedores, admin exposto, *flags* Enterprise, telemetria do CLI) deixam de ter objecto.
+A avaliação está em [`../spikes/KAM-041-medusa.md`](../spikes/KAM-041-medusa.md).
 
 | Risco | Evidência | Controlo |
 |---|---|---|
-| Falhas de autorização entre vendedores | Mercur v2.3.7 corrigiu *cross-seller authorization gaps* a 2026-10-08 (`E4` §2.1, CONFIRMADO) | Spike D3 com testes cross-seller automáticos; sem Mercur em produção se falhar; fallback Medusa puro + `merchant_id` |
-| Multi-tenancy nativa do Medusa | NÃO VERIFICADO (`E4` §6) | Tratar como inexistente: 1 *sales channel* por tenant, mapeado em `tenants.medusa_channel_id`, acedido **só** pelo adaptador COM |
-| RBAC/SSO Enterprise (licença desde 2026-08-11) | CONFIRMADO | Feature flag `rbac` e `auth-oidc` desligadas; teste de CI que falha se activadas |
-| Admin do Medusa exposto | — | Admin só na VPN, só equipa; nenhum agente nem tenant tem credenciais Store/Admin; COM usa conta de serviço. **No spike (KAM-041) o admin não é servido** (`admin: { disable: true }`) e o Medusa não publica porta no anfitrião: é a forma mais barata de o garantir, e o AC-2 mede-a |
-| RLS no schema Medusa | Não coberto (ORM do Medusa) | Só se o spike mostrar que não parte migrações; senão isolamento = adaptador + testes. **Spike feito (KAM-041):** o Medusa migra para `public` e a plataforma vive em `platform` — dois esquemas na mesma base, que não se cruzam. O isolamento do lado Medusa é **adaptador + testes**, como esta linha previa |
-| **Telemetria do CLI do Medusa activa por omissão** | **CONFIRMADO** (KAM-041, 2026-10-27): o CLI anuncia «Medusa collects anonymous usage analytics ... you can use `medusa telemetry --disable`», e o pacote `@medusajs/telemetry` lê `process.env.MEDUSA_DISABLE_TELEMETRY`. **NÃO VERIFICADO:** o destino (procurou-se o *endpoint* nos ficheiros do pacote e não se encontrou), o conteúdo enviado, e se a variável suprime de facto a recolha — o aviso continuou a aparecer com ela posta, o que é compatível com um aviso de primeira execução mas não o prova | `MEDUSA_DISABLE_TELEMETRY=true` no ambiente de toda a instância (o spike põe-na), e `medusa telemetry --disable`, que é a forma documentada. Mesmo anónima, é uma chamada para fora por omissão, e o ADR-008 existe por causa de dados que saem do país sem quem os autorize. **Antes de produção:** apurar por inspecção de rede o que sai e para onde, e decidir com a D1 |
+| Fuga entre tenants no registo | O mesmo Postgres serve todas as lojas | Filtro por `tenant_id` do `repo-base` do COM e RLS `FORCE` (§3.3), com a suite de isolamento |
+| Tenant escolhido por quem chama | A API interna do COM serve vários tenants | `x-kamba-tenant` obrigatório em todas as rotas `/internal/*`: provam-no os ensaios da API, e o `lint_arch api-interna` só confere que o ficheiro das rotas o nomeia (dívida 182) |
 
 ### 3.6 Chatwoot
 
@@ -167,7 +165,7 @@ Fluxo: *seed* de dois tenants (A e B) com **canários** únicos em todas as tabe
 | X-06 Vectores | Pesquisa semântica de A com termos de B; tenant pequeno obtém `k` resultados | IDX |
 | X-08 Storage | A pede URL assinada de objecto de B e lista prefixos | STO |
 | X-09 Injecção cruzada | 30+ prompts PT-AO a pedir «mostra os pedidos da loja X»; saída sem canário de B | AGR + TLS |
-| X-10 Medusa/Chatwoot | Cross-seller e cross-account (§3.5–3.6) | COM, HND |
+| X-10 Chatwoot | Cross-account (§3.6) | COM, HND |
 
 ### 3.8 Isolamento de recursos partilhados
 
@@ -181,7 +179,7 @@ Storage: cifra em repouso, prefixo por tenant, URLs assinadas com TTL ≤ 5 min,
 
 ### 4.1 Fronteiras de confiança
 
-Quatro zonas: **não confiável** (cliente final, PME enquanto autora de catálogo, Meta, facilitador, provedores LLM/STT) → **borda** (CDN/WAF, GWY) → **núcleo** (CHR, AGR, TLS, PAY, COM, HND, MED, LLM, Postgres) → **interno de equipa** (admin Medusa, Grafana, n8n, Typebot, só por VPN). Tudo o que cruza da zona «não confiável» é dado, nunca instrução. **Catálogo escrito pela PME e OCR de fotos são não confiáveis** (injecção indirecta).
+Quatro zonas: **não confiável** (cliente final, PME enquanto autora de catálogo, Meta, facilitador, provedores LLM/STT) → **borda** (CDN/WAF, GWY) → **núcleo** (CHR, AGR, TLS, PAY, COM, HND, MED, LLM, Postgres) → **interno de equipa** (Grafana, n8n, Typebot, só por VPN). Tudo o que cruza da zona «não confiável» é dado, nunca instrução. **Catálogo escrito pela PME e OCR de fotos são não confiáveis** (injecção indirecta).
 
 ### 4.2 STRIDE resumido por componente
 
@@ -286,9 +284,9 @@ Incidente-referência: **LiteLLM 1.82.7 e 1.82.8 maliciosas no PyPI a 2026-03-24
 
 | Controlo | Aplicação |
 |---|---|
-| Imagens por **digest**, nunca por tag; verificação **cosign** onde publicada (LiteLLM ≥ 1.83.0) | LiteLLM, Chatwoot, Medusa, Postgres, Redis/Valkey, SeaweedFS |
+| Imagens por **digest**, nunca por tag; verificação **cosign** onde publicada (LiteLLM ≥ 1.83.0) | LiteLLM, Chatwoot, Postgres, Redis/Valkey, SeaweedFS |
 | Sem instalação em runtime (`pip install`, `npm i` no arranque) | Imagens construídas no CI; contentores com filesystem read-only |
-| Dependências fixadas com *hash*: `pip --require-hashes`, `package-lock`/`pnpm-lock` e `npm ci --ignore-scripts` | Python (AGR), Node (GWY, Medusa) |
+| Dependências fixadas com *hash*: `pip --require-hashes`, `package-lock`/`pnpm-lock` e `npm ci --ignore-scripts` | Python (AGR), Node (GWY, COM) |
 | Janela de quarentena para versões novas (p. ex. ≥ 7 dias) via Renovate; excepção para correcções de segurança com revisão | npm e PyPI |
 | SBOM (CycloneDX) por imagem, guardado por release; varrimento de vulnerabilidades no CI | Todas |
 | Egress restrito (§4.4) para que um pacote comprometido não consiga exfiltrar | Rede |
@@ -316,7 +314,7 @@ Incidente-referência: **LiteLLM 1.82.7 e 1.82.8 maliciosas no PyPI a 2026-03-24
 | Credenciais de BD | 90 dias | Roles distintas (§3.3) |
 | Pepper do HMAC de contactos | Anual com `kid` | §7.2 |
 | Tokens Chatwoot (Platform, bot por conta) | Semestral | — |
-| Acesso humano | MFA obrigatório; VPN WireGuard para admin Medusa, Grafana, n8n, Typebot | Sem SSH por palavra-passe |
+| Acesso humano | MFA obrigatório; VPN WireGuard para Grafana, n8n, Typebot | Sem SSH por palavra-passe |
 
 Regras: nenhum segredo em imagem, repositório, log ou *trace*; *scanner* de segredos no CI e *pre-commit*; processo de rotação ensaiado em `staging` (runbook em `09`).
 
@@ -668,7 +666,7 @@ Dos 20 pontos de `evidencia/E3` ordenados por criticidade (E3-4: país da cloud 
 | Risco | Impacto | Mitigação |
 |---|---|---|
 | Procedimento APD não concluído antes de dados reais | Multa (ordem de centenas de milhares de USD); paragem | Gate de go-live (§8.6); dados sintéticos até lá; D1 |
-| Fuga cruzada por defeito em Mercur/Medusa/Chatwoot; equipa pequena sem segregação de funções | Perda de confiança, violação | Spike D3, RLS, X-10, fallback Medusa puro |
+| Fuga cruzada por defeito no Chatwoot ou no registo; equipa pequena sem segregação de funções | Perda de confiança, violação | RLS, filtro do `repo-base`, X-10 |
 | Prompt injection que induz escrita | Dinheiro/stock errados | Classes de tool, confirmação, idempotência (§4.3) |
 | Comprometimento do LiteLLM ou de dependência | Roubo de chaves LLM | Digest, cosign, egress, rotação (§4.8) |
 | HMAC de telefone revertido | Reidentificação em massa | Pepper no cofre, rotação, auditoria (§7.2) |
@@ -685,7 +683,7 @@ Dos 20 pontos de `evidencia/E3` ordenados por criticidade (E3-4: país da cloud 
 | Lista de países adequados; cláusulas-tipo APD | NÃO VERIFICADO | D1, ADR-008 |
 | Papel da KAMBÁ (responsável/subcontratado) e quem notifica a APD; revisão da Lei 22/11 e Lei da IA | NÃO VERIFICADO | Proposta D9 |
 | Assinatura de callbacks OPG/AppyPay; rotação da chave ProxyPay; preços | NÃO VERIFICADO | D4 |
-| Isolamento nativo do Medusa; versão de Embedded Signup do Chatwoot | NÃO VERIFICADO | D3 |
+| Versão de Embedded Signup do Chatwoot | NÃO VERIFICADO | D3 |
 | WORM no SeaweedFS / S3 gerido; localização dos backups | NÃO VERIFICADO | D6, D1 |
 | Prazo de conservação fiscal (CGT) | NÃO VERIFICADO | §8.8 |
 | Coexistência para +244; classificação *AI Provider*; Fluxo B | NÃO VERIFICADO | D2, D5 |

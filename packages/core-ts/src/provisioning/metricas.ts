@@ -28,7 +28,7 @@
  * `exposicao()`, e **nenhuma etiqueta de tenant** — o `OBS-I` de
  * `docs/seguranca/ameacas_stride.md` recusa identificadores em etiquetas e a
  * gramática abaixo recusa-os por construção. As etiquetas que existem são
- * domínios **fechados**: oito passos, onze recursos, duas classes de
+ * domínios **fechados**: sete passos, oito recursos, duas classes de
  * divergência, dois valores de `passou`. Nenhum cresce com o tráfego.
  */
 

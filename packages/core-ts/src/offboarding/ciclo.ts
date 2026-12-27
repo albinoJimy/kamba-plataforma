@@ -167,8 +167,7 @@ export const CANAL_SEM_ADAPTADOR: CanalDaMeta = {
 };
 
 /**
- * As portas da revogação sem adaptador. As da saga (o `revogar` da chave, o
- * canal da Medusa e a *inbox*) **só se chamam quando a saga deixou o recurso**
+ * As portas da revogação sem adaptador. A da *inbox* **só se chama quando a saga deixou o recurso**
  * (`external_id` no `provisioning_step`); sem ele, o passo é `sem_recurso`. As
  * três do KAM-233 chamam-se **sempre**: a chave pelo alias, a conta de
  * atendimento e as sessões do painel não dependem da saga. Um processo montado
@@ -177,7 +176,6 @@ export const CANAL_SEM_ADAPTADOR: CanalDaMeta = {
  */
 export const REVOGACAO_SEM_ADAPTADOR: PortasDaRevogacao = {
   chaveDeLlm: { revogarDoTenant: semAdaptador("litellm") },
-  canalDeComercio: { arquivar: semAdaptador("medusa") },
   inbox: { desligar: semAdaptador("chatwoot") },
   contaDeAtendimento: { archiveAccount: semAdaptador("chatwoot") },
   sessoesDoPainel: { revogarDoTenant: semAdaptador("painel") },

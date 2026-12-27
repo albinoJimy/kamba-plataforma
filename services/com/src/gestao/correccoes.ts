@@ -217,7 +217,6 @@ async function trocar(
     linhas,
     // Quem a propôs foi a loja: não há o que lhe perguntar.
     confirmacaoDono: "nao_aplicavel",
-    medusaOrderId: null,
   });
   if (m.reservarNaCriacao) {
     const reservada = await reserveStock(

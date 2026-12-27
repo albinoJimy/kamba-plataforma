@@ -38,9 +38,8 @@ ate a purga, igual a que o ZIP ja leva.
   tomar (a confirmar por parecer), e o credor esta no ticket.
 * **As moradas de entrega** (`platform.delivery_addresses`, KAM-395), pela mesma razao e com o
   mesmo credor.
-* **O catalogo da Medusa**, quando nao ha fonte: o registo de produtos da opcao
-  B da D3 nao existe (o KAM-042 deixou o `RegistoAdmin` sem cliente, e a D3 esta
-  por ratificar). Com `fonte_do_catalogo`, entra; sem ela, o manifesto diz
+* **Um catalogo externo**, quando nao ha fonte: a D3 fechou pelo registo proprio
+  (opcao C, 2026-12-22) e nao ha outro registo de produtos. Com `fonte_do_catalogo`, entra; sem ela, o manifesto diz
   `indisponivel` com a razao, em vez de um ficheiro vazio que parecia um
   catalogo sem produtos. **O que a plataforma guarda do catalogo sai sempre**
   (KAM-218): as `ofertas` (a `offer_terms`, termos comerciais por SKU), as
@@ -190,8 +189,8 @@ COLECCOES: Final[Mapping[str, str]] = {
        ORDER BY contact_id, purpose
     """,
     # KAM-218: as ofertas do tenant — o que a plataforma guarda do catalogo
-    # (os termos comerciais por SKU, a revisao `0028`). O registo de produtos
-    # da opcao B da D3 (a Medusa) nao existe, e continua `indisponivel` no
+    # (os termos comerciais por SKU, a revisao `0028`). Um registo de produtos
+    # externo nao existe (D3, opcao C), e continua `indisponivel` no
     # manifesto (`RAZAO_SEM_CATALOGO`): estas linhas nao fingem ser ele. As
     # apagadas e as arquivadas saem tambem, com a coluna que o diz — sao
     # dados do titular.
@@ -305,7 +304,7 @@ COLECCOES: Final[Mapping[str, str]] = {
 
 #: A razao do catalogo em falta, quando nao ha fonte.
 RAZAO_SEM_CATALOGO: Final = (
-    "o registo de produtos da opcao B da D3 (a Medusa) nao existe nesta plataforma; "
+    "esta plataforma nao tem um catalogo externo de produtos; "
     "os termos comerciais por SKU saem em ofertas"
 )
 

@@ -23,8 +23,8 @@
 # A LEITURA É DE 2026-11-06, SOBRE `publico/main` EM `fe40048`. Os estados aqui
 # são os que as secções «Verificação dos Critérios de Aceitação» dos tickets
 # declaram nessa ponta, transcritos e não interpretados. «O ticket fundiu» não é
-# «a decisão está tomada»: os sete tickets de baixo estão fundidos e nenhuma das
-# sete linhas está `confirmada`.
+# «a decisão está tomada»: os sete tickets de baixo estavam fundidos e nenhuma das
+# sete linhas estava `confirmada`. A D3 passou a `confirmada` a 2026-12-22 (KAM-417).
 #
 # NOTA DE FORMA: lido pelo `tools/kamba_yaml.py`, que não aceita listas de fluxo
 # (`[a, b]`). As listas escrevem-se em bloco.
@@ -78,19 +78,17 @@ linhas:
       - "KAM-041"
     onde: "docs/spikes/KAM-041-medusa.md"
     seccao: "§8"
-    estado: "inconclusiva"
+    estado: "confirmada"
     plano_ou_pivo: >-
-      O spike está FEITO (2026-10-27) com recomendação fundamentada — opção B,
-      com a autoridade da reserva no `platform`. O que falta é a assinatura do
-      Arquitecto de Plataforma e do Responsável de Segurança, e a ratificação do
-      fundador. E dois bloqueantes do spike não se mediram (AC-5, AC-6) e um
-      passe indevido real ficou medido (AC-1, ISO-15 na API Store do Medusa),
-      pelo que a D3 não fecha sobre eles.
+      Opção C, variante `platform`: o registo de comércio próprio em Postgres,
+      atrás da porta `CommerceRegistry`. O spike recomendara a B. O Medusa saiu
+      do Piloto (KAM-417).
     evidencia: >-
-      Secção de verificação do KAM-041: o harness sai `1`; AC-1 e AC-8
-      vermelhos, AC-5, AC-6, AC-9 e AC-10 não verificados, e as duas caixas de
-      Critérios de Aceitação vazias por não haver assinaturas.
-    credor: "Arquitecto de Plataforma e Responsável de Segurança (assinaturas); fundador (ratificação)"
+      Decisão do fundador de 2026-12-22 («ratifico a opção C do KAM-381»), que
+      assinou também os dois papéis («Assumo os dois papéis»). Está no bloco do
+      KAM-381, na Carta §4.2 e no ADR-003. Linha lida a 2026-12-27; as outras
+      seis continuam com a leitura de 2026-11-06.
+    credor: "nenhum: decidida"
 
   - id: "D4"
     assunto: "Facilitador (ProxyPay ou AppyPay) e onboarding bancário por PME"
