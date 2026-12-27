@@ -665,13 +665,12 @@ describe("o consentimento contra a base", () => {
       );
     }
 
-    async function dispensada(conversa: string, original: string): Promise<{ saiu: boolean; parou: boolean }> {
-      const { rows } = await bdDe(tenantA).query<{ saiu: boolean; parou: boolean }>(SQL_REPETICAO_DISPENSADA, [
-        tenantA,
-        conversa,
-        original,
-      ]);
-      return rows[0] ?? { saiu: false, parou: false };
+    type Dispensa = { saiu: boolean; parou: boolean; sem_contacto: boolean };
+    const NADA: Dispensa = { saiu: false, parou: false, sem_contacto: false };
+
+    async function dispensada(conversa: string, original: string, tenant = tenantA): Promise<Dispensa> {
+      const { rows } = await bdDe(tenant).query<Dispensa>(SQL_REPETICAO_DISPENSADA, [tenant, conversa, original]);
+      return rows[0] ?? NADA;
     }
 
     it("**a repeticao: so conta o que chegou depois da linha falhada, nesta conversa**", async () => {
@@ -687,7 +686,7 @@ describe("o consentimento contra a base", () => {
       await saida(conversa, contacto, `${original}:r1`, "failed", em(60_000));
       await saida(conversa, contacto, `calada:${conversa}`, "suppressed_by_human", em(90_000));
       await saida(outra, outroContacto, `outra:${outra}`, "sent", em(120_000));
-      assert.deepEqual(await dispensada(conversa, original), { saiu: false, parou: false });
+      assert.deepEqual(await dispensada(conversa, original), NADA);
       // Uma repeticao que chegou ao cliente dispensa as seguintes.
       await saida(conversa, contacto, `${original}:r2`, "sent", em(300_000));
       assert.equal((await dispensada(conversa, original)).saiu, true);
@@ -700,10 +699,31 @@ describe("o consentimento contra a base", () => {
       await saida(conversa, contacto, original, "failed", T);
       await prova(contacto, "marketing", false, em(-60_000));
       await prova(contacto, "transacao", false, em(30_000));
-      assert.deepEqual(await dispensada(conversa, original), { saiu: false, parou: false });
+      assert.deepEqual(await dispensada(conversa, original), NADA);
       await prova(contacto, "marketing", false, em(30_000));
       assert.equal((await dispensada(conversa, original)).parou, true);
-      assert.deepEqual(await dispensada(conversa, `aviso:${conversa}:9`), { saiu: false, parou: false });
+      assert.deepEqual(await dispensada(conversa, `aviso:${conversa}:9`), NADA);
+    });
+
+    it("**a repeticao: sem a conversa, com o contacto apagado, ou de outro tenant, nao ha a quem repetir (KAM-524)**", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const original = `aviso:${conversa}:1`;
+      await saida(conversa, contacto, original, "failed", T);
+      assert.equal((await dispensada(conversa, original)).sem_contacto, false);
+      assert.equal((await dispensada(conversa, original, tenantB)).sem_contacto, true);
+      // O contacto que pediu para ser apagado fica na base, com a data.
+      await admin.query("UPDATE platform.contacts SET phone_hmac = NULL, hmac_kid = NULL, erased_at = now() WHERE contact_id = $1", [contacto]);
+      assert.equal((await dispensada(conversa, original)).sem_contacto, true);
+      // Fundido noutro, vale quem ficou: vivo, repete-se; apagado, nao.
+      const [absorvido, ficou] = [await criarContacto(tenantA), await criarContacto(tenantA)];
+      const pendurada = await abrirConversa(tenantA, canalA, absorvido);
+      await admin.query("UPDATE platform.contacts SET merged_into = $2, merged_at = now() WHERE contact_id = $1", [absorvido, ficou]);
+      assert.equal((await dispensada(pendurada, original)).sem_contacto, false);
+      await admin.query("UPDATE platform.contacts SET phone_hmac = NULL, hmac_kid = NULL, erased_at = now() WHERE contact_id = $1", [ficou]);
+      assert.equal((await dispensada(pendurada, original)).sem_contacto, true);
+      // A conversa que ja nao existe: a limpeza das medicoes, ou a purga de uma loja que saiu.
+      assert.equal((await dispensada(randomUUID(), original)).sem_contacto, true);
     });
 
     it("**a mensagem devida: dispensa-a outra que chegou, um «PARAR», ou a passagem fechada (KAM-487)**", async () => {
