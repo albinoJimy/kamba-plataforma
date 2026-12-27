@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.308"
+versao_dicionario: "1.309"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -21391,7 +21391,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.74"
     conceito: "Limiares da activação"
-    canonico: "CATALOGO_MINIMO = 5, PRAZO_DO_TESTE_S = 60, FALHAS_ATE_A_FILA = 3"
+    canonico: "CATALOGO_MINIMO = 5, PRAZO_DO_TESTE_S = 300, FALHAS_ATE_A_FILA = 3"
     literais:
       - "CATALOGO_MINIMO"
       - "PRAZO_DO_TESTE_S"
@@ -21505,20 +21505,23 @@ entradas:
     variantes_literais: []
   - seccao: "3.74"
     conceito: "Activação no processo de lote"
-    canonico: "CicloDaActivacao; passos ∈ {listagem, catalogo, teste, activacao}"
+    canonico: "CicloDaActivacao; passos ∈ {listagem, catalogo, teste, activacao, canais}"
     literais:
       - "CicloDaActivacao"
       - "listagem"
       - "catalogo"
       - "teste"
       - "activacao"
+      - "canais"
     nomes:
       - "CicloDaActivacao"
       - "listagem"
       - "catalogo"
       - "teste"
       - "activacao"
+      - "canais"
     nomes_nota:
+      - "canais"
       - "fecharCatalogo"
       - "aguarda_catalogo"
       - "verify"
@@ -36840,6 +36843,112 @@ entradas:
       - "numero_do_dono_a_mudar"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.184"
+    conceito: "A conversa do teste aberto"
+    canonico: "SQL_TESTE_ABERTO, no CHR"
+    literais:
+      - "SQL_TESTE_ABERTO"
+    nomes:
+      - "SQL_TESTE_ABERTO"
+    nomes_nota:
+      - "onboarding"
+      - "pendente"
+      - "mensagem_de_teste"
+    variantes_literais: []
+  - seccao: "3.184"
+    conceito: "O direito ao módulo durante o teste"
+    canonico: "permitido, no SQL_ENTITLEMENT (§3.2)"
+    literais:
+      - "permitido"
+      - "SQL_ENTITLEMENT"
+    nomes:
+      - "permitido"
+      - "SQL_ENTITLEMENT"
+    nomes_nota:
+      - "onboarding"
+    variantes_literais: []
+  - seccao: "3.184"
+    conceito: "Quem escreve os gates dpa e consentimento"
+    canonico: "a volta da activação do onboarding-lote, e só ela"
+    literais:
+      - "onboarding-lote"
+    nomes:
+      - "dpa"
+      - "consentimento"
+      - "onboarding"
+      - "lote"
+    nomes_nota:
+      - "dpa"
+      - "platform.contrato_em_falta"
+      - "consentimento"
+      - "transacao"
+    variantes_literais: []
+  - seccao: "3.184"
+    conceito: "A evidência deles"
+    canonico: "onboarding_gate.evidencia_ref ∈ {contratos:aceites, contratos:falta:<tipos>, contratos:de_ensaio, aviso:em_vigor, aviso:em_falta, aviso:de_ensaio}"
+    literais:
+      - "onboarding_gate.evidencia_ref"
+      - "contratos:aceites"
+      - "contratos:falta:<tipos>"
+      - "contratos:de_ensaio"
+      - "aviso:em_vigor"
+      - "aviso:em_falta"
+      - "aviso:de_ensaio"
+    nomes:
+      - "onboarding_gate.evidencia_ref"
+      - "contratos"
+      - "aceites"
+      - "falta"
+      - "tipos"
+      - "de_ensaio"
+      - "aviso"
+      - "em_vigor"
+      - "em_falta"
+    nomes_nota:
+      - "x"
+      - "dev"
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.184"
+    conceito: "O canal liga-se com a loja"
+    canonico: "pendente → ativo, ou restrito se houver motivo_restricao"
+    literais:
+      - "pendente"
+      - "ativo"
+      - "restrito"
+      - "motivo_restricao"
+    nomes:
+      - "pendente"
+      - "ativo"
+      - "restrito"
+      - "motivo_restricao"
+    nomes_nota:
+      - "pendente"
+    variantes_literais: []
+  - seccao: "3.184"
+    conceito: "O que falta a uma loja com o teste passado"
+    canonico: "gate_<nome>, no error_code do registo activacao_sem_go_live"
+    literais:
+      - "gate_<nome>"
+      - "error_code"
+      - "activacao_sem_go_live"
+    nomes:
+      - "gate_"
+      - "nome"
+      - "error_code"
+      - "activacao_sem_go_live"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.184"
+    conceito: "A loja parada há mais tempo"
+    canonico: "onboarding_activacao_parada_age_seconds"
+    literais:
+      - "onboarding_activacao_parada_age_seconds"
+    nomes:
+      - "onboarding_activacao_parada_age_seconds"
+    nomes_nota:
+      - "ok"
+    variantes_literais: []
   - seccao: "3.186"
     conceito: "O que falta, no painel do dono"
     canonico: "faltaParaVender ∈ {categoria_restrita, sem_categoria, por_publicar}"
@@ -42315,6 +42424,17 @@ dominios:
       - "outro"
     seccao: "3.177"
     conceito: "O que é cada um"
+    so_no_registo: false
+  - coluna: "onboarding_gate.evidencia_ref"
+    valores:
+      - "contratos:aceites"
+      - "contratos:falta:<tipos>"
+      - "contratos:de_ensaio"
+      - "aviso:em_vigor"
+      - "aviso:em_falta"
+      - "aviso:de_ensaio"
+    seccao: "3.184"
+    conceito: "A evidência deles"
     so_no_registo: false
   - coluna: "faltaParaVender"
     valores:

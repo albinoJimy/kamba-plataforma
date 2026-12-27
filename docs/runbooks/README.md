@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.35 |
+| Versão | 1.36 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -56,8 +56,9 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), e o KAM-531 o
 [`registo-por-decidir.md`](registo-por-decidir.md), o KAM-530 o
 [`loja-por-nascer.md`](loja-por-nascer.md), com dois, o KAM-540 o
-[`caso-por-ver.md`](caso-por-ver.md), e o KAM-541 o
-[`numero-por-confirmar.md`](numero-por-confirmar.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`caso-por-ver.md`](caso-por-ver.md), o KAM-541 o
+[`numero-por-confirmar.md`](numero-por-confirmar.md), e o KAM-547 o
+[`activacao-parada.md`](activacao-parada.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -237,6 +238,8 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `lojas_por_nascer_por_medir` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; os 15 min são *proposta* |
 | `numero_da_loja_por_confirmar` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; a hora é *proposta* |
 | `numeros_das_lojas_por_medir` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; os 15 min são *proposta* |
+| `activacao_parada` | P2 | `activacao-parada.md` | sim | KAM-547. Não é do §9.2; a hora é *proposta* |
+| `activacoes_por_medir` | P2 | `activacao-parada.md` | sim | KAM-547. Não é do §9.2; os 15 min são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -372,3 +375,4 @@ procedimento.
 | 1.33 | Dezembro 2026 | **KAM-530**: as duas regras das lojas aprovadas que não nascem, com o [`loja-por-nascer.md`](loja-por-nascer.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.34 | Dezembro 2026 | **KAM-540**: a regra dos casos por ver, com o [`caso-por-ver.md`](caso-por-ver.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.35 | Dezembro 2026 | **KAM-541**: as duas regras do número ligado a uma loja, com o [`numero-por-confirmar.md`](numero-por-confirmar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.36 | Dezembro 2026 | **KAM-547**: as duas regras da loja que passou o teste e não se activou, com o [`activacao-parada.md`](activacao-parada.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
