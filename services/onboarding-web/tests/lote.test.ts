@@ -37,6 +37,7 @@ import {
   type EfeitosPorReaplicar,
   type ResultadoDoCiclo,
 } from "@kamba/core-ts/revisao";
+import { Logger } from "@kamba/core-ts/logger";
 import { SQL_DECISOES, SQL_GRAVAR } from "@kamba/core-ts/screening";
 import {
   AvisoDeSancaoSemDestinoError,
@@ -61,6 +62,7 @@ import {
   ConfiguracaoDoLoteError,
   consumidorDoPainel,
   consumidorDoTrust,
+  registarVoltaDaActivacao,
   registarVoltaDoTrust,
   voltaDaProjeccao,
   voltaDosModos,
@@ -482,6 +484,28 @@ test("registarVolta diz os passos que falharam pelo nome, e nada mais", () => {
     ["info", { outcome: "ciclo_concluido" }],
     ["error", { outcome: "ciclo_com_falhas", error_code: "drenar,reaplicar" }],
   ]);
+});
+
+test("KAM-442: registarVoltaDaActivacao diz a loja e cada falta do go-live, e o registo aceita-as", () => {
+  const linhas: string[] = [];
+  const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
+  const volta = { catalogos: 0, testes: 1, activados: 0, recusadas: 1, falhas: [] };
+  const tenantId = "11111111-1111-4111-8111-111111111111";
+  registarVoltaDaActivacao(log, {
+    ...volta,
+    goLive: [{ tenantId, recusada: true, faltas: ["destino_sem_apd_ref", "mapa_em_falta"] }],
+  });
+  registarVoltaDaActivacao(log, { ...volta, goLive: [{ tenantId, recusada: false, faltas: ["dpa_em_falta"] }] });
+  registarVoltaDaActivacao(log, { ...volta, goLive: [] });
+  const lidas = linhas.map((l) => JSON.parse(l) as Record<string, unknown>).filter((l) => l["error_code"] !== undefined);
+  assert.deepEqual(
+    lidas.map((l) => [l["tenant_id"], l["outcome"], l["error_code"]]),
+    [
+      [tenantId, "activacao_sem_go_live", "destino_sem_apd_ref"],
+      [tenantId, "activacao_sem_go_live", "mapa_em_falta"],
+      [tenantId, "activacao_com_aviso_de_go_live", "dpa_em_falta"],
+    ],
+  );
 });
 
 // ---------------------------------------------------------------- o arranque

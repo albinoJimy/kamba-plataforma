@@ -151,6 +151,10 @@ export class SmokeOwnerAssisted implements SmokeProbe {
     if (caso.fase !== "aguarda_teste") throw new ActivacaoRecusadaError("fase_errada");
     const agora = this.#relogio();
     const corrente = await this.#d.registo.corrente(onboardingId);
+    // **Um teste que passou não se repete** (KAM-442): a loja pode ficar dias à
+    // espera do go-live, e uma repetição falhada punha o `e2e` a vermelho e
+    // tirava-a da lista do ciclo. Já não se activava quando a condição chegasse.
+    if (corrente?.resultado === "ok") throw new ActivacaoRecusadaError("teste_feito");
     // Um `start` repetido dentro da janela devolve a mesma janela: dois cliques
     // não são duas tentativas.
     const t =

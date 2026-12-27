@@ -369,7 +369,8 @@ class TestBorda(unittest.TestCase):
         bloco = re.search(r"const VARIAVEIS_DO_GUIA = \{([^}]*)\}", texto)
         quatro = re.findall(r": \"([A-Z_]+)\"", bloco[1])
         self.assertEqual(len(quatro), 4)
-        self.assertEqual([n for n in quatro if n in dado], [])
+        # KAM-443: a do GWY ja la esta, para medir a rota dos canais. Sozinha nao monta o guia: faltam as outras tres.
+        self.assertEqual([n for n in quatro if n in dado], ["ONBOARDING_GWY_INTERNO_URL"])
 
     def test_staging_monta_a_sua_borda_e_prod_a_dela(self):
         self.assertIn("      - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro\n", COMPOSE)

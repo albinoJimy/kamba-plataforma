@@ -262,7 +262,7 @@ def rotas_de(pasta: Path) -> set[str]:
 # ------------------------------------------------------ o que fica de fora
 
 _EQUIPA = "a consola da equipa nao se monta sem o fornecedor de identidade (KAM-196)"
-_GUIA = "o guia so se monta com as quatro variaveis dele, que staging nao passa; quem o ligar poe-no na borda"
+_GUIA = "o guia so se monta com as quatro variaveis dele, e staging so passa uma; quem o ligar poe-no na borda"
 #: KAM-332: o pedido de encerramento do titular. Sem fornecedor de e-mail, a ligacao nao sai e
 #: o primeiro passo responde 503; a borda leva as duas quando o criterio 1 fechar (KAM-115).
 _ENCERRAMENTO = "o pedido do titular espera o fornecedor de e-mail (KAM-332, criterio 1); quem o ligar poe-no na borda"

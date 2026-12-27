@@ -206,7 +206,7 @@ export interface RegistoDoTeste {
 /** A activação foi pedida sem as condições. `motivo` é um identificador fechado. */
 export class ActivacaoRecusadaError extends Error {
   override readonly name = "ActivacaoRecusadaError";
-  readonly motivo: "sem_caso" | "fase_errada" | "gates_em_falta" | "teste_por_fazer";
+  readonly motivo: "sem_caso" | "fase_errada" | "gates_em_falta" | "teste_por_fazer" | "teste_feito" | "golive_em_falta";
   readonly emFalta: readonly string[];
 
   constructor(motivo: ActivacaoRecusadaError["motivo"], emFalta: readonly string[] = []) {

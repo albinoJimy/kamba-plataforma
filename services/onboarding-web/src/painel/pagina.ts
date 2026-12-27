@@ -31,6 +31,7 @@
  * das 23h30 de Luanda no dia seguinte da lista e no dia certo do filtro.
  */
 
+import { CONDICOES_DO_GO_LIVE, type CondicaoDoGoLive, type FaltaDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados } from "@kamba/core-ts/avisos";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import type { CanalDoDono } from "@kamba/core-ts/dono";
@@ -550,6 +551,30 @@ const TEXTOS_DO_CANAL_DO_DONO: Readonly<Record<CanalDoDono["canal"], string>> = 
   painel: "Fale com o assistente da loja aqui no painel.",
 };
 
+const TEXTOS_DO_QUE_NAO_SE_LEU: Readonly<Record<CondicaoDoGoLive, string>> = {
+  destino: "Não conseguimos confirmar os serviços que tratam dados da loja. Tentamos outra vez sozinhos.",
+  dpa: "Não conseguimos confirmar o contrato de tratamento de dados. Tentamos outra vez sozinhos.",
+  mapa: "Não conseguimos confirmar o registo do tratamento de dados. Tentamos outra vez sozinhos.",
+};
+
+const TEXTOS_DO_QUE_FALTA: Readonly<Record<CondicaoDoGoLive, string>> = {
+  destino: "Falta autorizar um dos serviços que guardam ou tratam dados da loja. A equipa KAMBÁ trata disto.",
+  dpa: "Falta aceitar o contrato de tratamento de dados com a KAMBÁ.",
+  mapa: "Falta a KAMBÁ concluir o registo do tratamento de dados. A equipa KAMBÁ trata disto.",
+};
+
+/** O que falta para a loja abrir (KAM-442). Uma frase por condição; nada, se nada falta. */
+function oQueFaltaParaAbrir(faltas: readonly FaltaDeGoLive[]): string {
+  if (faltas.length === 0) return "";
+  const frases = CONDICOES_DO_GO_LIVE.filter((c) => faltas.some((f) => f.condicao === c)).map((c) =>
+    // Só com o que falta de facto: o que não se leu não se afirma em falta.
+    faltas.some((f) => f.condicao === c && f.razao !== "ilegivel")
+      ? TEXTOS_DO_QUE_FALTA[c]
+      : TEXTOS_DO_QUE_NAO_SE_LEU[c],
+  );
+  return `<h2>O que falta para a loja abrir</h2><ul>${frases.map((f) => `<li class="aviso">${escapar(f)}</li>`).join("")}</ul>`;
+}
+
 /**
  * O estado do canal (critério 7), e o canal do dono (KAM-216).
  *
@@ -557,7 +582,12 @@ const TEXTOS_DO_CANAL_DO_DONO: Readonly<Record<CanalDoDono["canal"], string>> = 
  * KAM-093: este exige a sessão do registo, de 24 h, e um dono que só tinha a do
  * painel recebia 403. A rota do painel cunha a do registo e reencaminha.
  */
-export function paginaDoCanal(nonce: string, v: VistaDoCanal, dono: CanalDoDono = PAINEL_DO_DONO): string {
+export function paginaDoCanal(
+  nonce: string,
+  v: VistaDoCanal,
+  dono: CanalDoDono = PAINEL_DO_DONO,
+  porAbrir: readonly FaltaDeGoLive[] = [],
+): string {
   const religar =
     (v.estado === "desligado" || v.estado === "sem_canal") && !v.restrito
       ? '<p><a href="/painel/ligar">Ligar o número de WhatsApp</a></p>'
@@ -580,7 +610,7 @@ export function paginaDoCanal(nonce: string, v: VistaDoCanal, dono: CanalDoDono 
 <p>Nível de confiança: ${v.nivel === null ? "—" : escapar(String(v.nivel))}</p>
 <p>Tecto por pedido: ${v.tectoPedidoMinor === null ? "—" : escapar(kz(v.tectoPedidoMinor))}</p>
 <p data-canal-do-dono="${dono.canal}">${TEXTOS_DO_CANAL_DO_DONO[dono.canal]}</p>${religar}</div>
-<h2>Avisos</h2>${avisos}`,
+${oQueFaltaParaAbrir(porAbrir)}<h2>Avisos</h2>${avisos}`,
   );
 }
 

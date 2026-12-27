@@ -39,6 +39,11 @@
  * recusa da activação (`ActivacaoRecusadaError`: um gate de outro ticket ainda
  * vermelho) não é falha: conta-se à parte, e a volta seguinte tenta outra vez.
  *
+ * **O gate de go-live é a excepção ao «nunca pelo tenant»** (KAM-442): a operação
+ * tem de saber a que loja falta o quê. O `goLive` do resultado leva o tenant, que
+ * o registo aceita, e nunca vai para uma métrica. Diz-se uma vez por loja
+ * enquanto as faltas forem as mesmas, e não de minuto a minuto.
+ *
  * ## O que este ciclo não faz
  *
  * Não escreve na oferta: publicar, retirar e renomear são do COM. O
@@ -58,6 +63,7 @@ import {
   type ObservadorDoTeste,
 } from "./contrato.ts";
 import { Activacao } from "./gates.ts";
+import { codigoDaFalta, GoLiveSql, type AvaliacaoDeGoLive } from "./golive.ts";
 import { ObservadorSql } from "./observador_sql.ts";
 import { SmokeOwnerAssisted } from "./smoke.ts";
 import {
@@ -114,8 +120,23 @@ export interface OpcoesDoCicloDaActivacao {
   readonly fila: (maquina: MaquinaDoCaso) => FilaDoTeste;
   readonly politica?: PoliticaCompilada;
   readonly relogio?: () => Date;
+  /**
+   * O ambiente do gate de go-live (KAM-442). Só `dev` e `staging` avisam;
+   * **qualquer outro valor, e a falta dele, é `prod`**.
+   */
+  readonly ambiente?: string | undefined;
+  /** A referência do mapa de tratamentos vivo. Hoje ninguém a dá (KAM-513). */
+  readonly mapaRef?: (() => Promise<string | null>) | undefined;
   /** O catálogo mínimo. `CATALOGO_MINIMO` por omissão. */
   readonly minimo?: number;
+}
+
+/** O que falta a uma loja no gate de go-live, e se isso a impediu de se activar. */
+export interface GoLiveDoCaso {
+  readonly tenantId: string;
+  readonly recusada: boolean;
+  /** Os códigos do `codigoDaFalta`, sem repetição. */
+  readonly faltas: readonly string[];
 }
 
 export interface ResultadoDoCicloDaActivacao {
@@ -127,6 +148,8 @@ export interface ResultadoDoCicloDaActivacao {
   readonly activados: number;
   /** Activações recusadas por um gate em falta: não são falhas, e repetem-se. */
   readonly recusadas: number;
+  /** As faltas do go-live que ainda não se tinham dito. */
+  readonly goLive: readonly GoLiveDoCaso[];
   /** Os passos que falharam, pelo nome, sem repetição. */
   readonly falhas: readonly PassoDaActivacao[];
 }
@@ -161,7 +184,7 @@ class CatalogoQueSoLe implements CatalogoDoTenant {
  * `app.tenant_id` dado. Só para leituras: duas consultas não se vêem uma à outra
  * dentro de uma transacção.
  */
-function leituraDaApp(app: ConjuntoSql, tenantId: string): ClienteSql {
+export function leituraDaApp(app: ConjuntoSql, tenantId: string): ClienteSql {
   return {
     async query<T = Record<string, unknown>>(texto: string, valores?: readonly unknown[]) {
       const ligacao = await app.connect();
@@ -182,6 +205,8 @@ export class CicloDaActivacao {
   readonly #o: OpcoesDoCicloDaActivacao;
   readonly #politica: PoliticaCompilada;
   #aCorrer: Promise<ResultadoDoCicloDaActivacao> | null = null;
+  /** O que já se disse de cada caso. Vive no processo: um arranque volta a dizê-lo. */
+  #ditas = new Map<string, string>();
 
   constructor(o: OpcoesDoCicloDaActivacao) {
     this.#o = o;
@@ -209,6 +234,8 @@ export class CicloDaActivacao {
   async #volta(): Promise<ResultadoDoCicloDaActivacao> {
     const falhas = new Set<PassoDaActivacao>();
     const r = { catalogos: 0, testes: 0, activados: 0, recusadas: 0 };
+    const goLive: GoLiveDoCaso[] = [];
+    const ditas = new Map<string, string>();
     let casos: { onboardingId: string; tenantId: string; fase: string }[] = [];
     try {
       const { rows } = await this.#o.lote.query<{ onboarding_id: string; tenant_id: string; fase: string }>(
@@ -222,9 +249,12 @@ export class CicloDaActivacao {
       let passo: PassoDaActivacao = caso.fase === "aguarda_catalogo" ? "catalogo" : "teste";
       // Os contadores só sobem depois de a transacção do caso confirmar.
       const doCaso = { catalogos: 0, testes: 0, activados: 0, recusadas: 0 };
+      let faltou: AvaliacaoDeGoLive | null = null;
       try {
         await this.#noCaso(caso.tenantId, async (lote) => {
-          const activacao = this.#activacao(lote, caso.tenantId);
+          const activacao = this.#activacao(lote, caso.tenantId, (a) => {
+            faltou = a;
+          });
           if (caso.fase === "aguarda_catalogo") {
             const { fase } = await activacao.fecharCatalogo(caso.onboardingId);
             if (fase !== "aguarda_catalogo") doCaso.catalogos = 1;
@@ -247,14 +277,22 @@ export class CicloDaActivacao {
         r.testes += doCaso.testes;
         r.activados += doCaso.activados;
         r.recusadas += doCaso.recusadas;
+        const visto = faltou as AvaliacaoDeGoLive | null;
+        if (visto !== null) {
+          const faltas = [...new Set(visto.faltas.map(codigoDaFalta))];
+          const dito = faltas.join(".");
+          ditas.set(caso.onboardingId, dito);
+          if (this.#ditas.get(caso.onboardingId) !== dito) goLive.push({ tenantId: caso.tenantId, recusada: visto.recusa, faltas });
+        }
       } catch {
         falhas.add(passo);
       }
     }
-    return { ...r, falhas: [...falhas] };
+    this.#ditas = ditas;
+    return { ...r, goLive, falhas: [...falhas] };
   }
 
-  #activacao(lote: ClienteSql, tenantId: string): Activacao {
+  #activacao(lote: ClienteSql, tenantId: string, aoFaltarGoLive: (a: AvaliacaoDeGoLive) => void): Activacao {
     const leitura = leituraDaApp(this.#o.app, tenantId);
     const catalogo = new CatalogoMinimo({
       catalogo: new CatalogoQueSoLe(leitura),
@@ -270,7 +308,13 @@ export class CicloDaActivacao {
       leitor: new LeitorSql(leitura),
       ...(this.#o.minimo === undefined ? {} : { minimo: this.#o.minimo }),
     });
-    return new Activacao({ catalogo, gates: new GatesSql(lote), maquina: new MaquinaSql(lote) });
+    return new Activacao({
+      catalogo,
+      gates: new GatesSql(lote),
+      maquina: new MaquinaSql(lote),
+      goLive: new GoLiveSql({ leitura, ambiente: this.#o.ambiente ?? "prod", mapaRef: this.#o.mapaRef }),
+      aoFaltarGoLive,
+    });
   }
 
   #teste(lote: ClienteSql, tenantId: string): SmokeOwnerAssisted {

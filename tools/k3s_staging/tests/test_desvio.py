@@ -21,6 +21,7 @@ NAO_DESVIAM = {
     "avisos_por_sms": "poe o seu proprio ficticio no lugar do dono",
     "segunda_pessoa": "o aviso do registo tem de chegar ao WhatsApp: desvia so a compra",
     "numerario": "com `--telefone` o dono e o verdadeiro; sem ele, desvia",
+    "canais": "nao compra: nem abre conversa",
     "conversa": "nao compra",
     "dados_do_cliente": "nao compra",
     "definicoes": "mede o dono verdadeiro da loja, e nao compra",

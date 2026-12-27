@@ -89,6 +89,10 @@ servicos:
     - nome: o lote
       maximo: 1
       porque: uma volta em serie
+  gwy:
+    - nome: a rota interna dos canais (KAM-443)
+      ficheiro: services/gwy/src/canais_internos.ts
+      texto: "const LIGACOES_DOS_CANAIS = #;"
   idx:
     - nome: a entrega
       ficheiro: libs/py-core/src/kamba_core/idx/processo.py
@@ -213,6 +217,8 @@ aberturas:
     quantas: 2
   - ficheiro: services/com/src/server.ts
     quantas: 2
+  - ficheiro: services/gwy/src/canais_internos.ts
+    quantas: 1
   - ficheiro: services/onboarding-web/src/lote.ts
     quantas: 3
   - ficheiro: services/onboarding-web/src/lote/processo.ts
