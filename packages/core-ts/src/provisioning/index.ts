@@ -18,12 +18,9 @@
  * este módulo entrega é a máquina de estados, a compensação em ordem inversa e
  * a reconciliação.
  *
- * **O que aqui não tem implementação, com credor nomeado** — ver a nota do
- * `contrato.ts`: a `onboarding_case` (KAM-086, com DDL no bloco), a
- * `review_case` (KAM-089) e o apagar da conta de atendimento (KAM-019, cuja
- * porta não tem essa operação). Os ensaios deste módulo provam a máquina de
- * estados contra inventários em memória e **não** provam nada sobre o Chatwoot
- * ou o LiteLLM a correr.
+ * **Em produção corre-a o `CicloDoProvisionamento`** (KAM-530), no processo de lote: os quatro passos de
+ * antes do Embedded Signup, com os adaptadores verdadeiros. Os três seguintes, a reconciliação e o
+ * `compensar` continuam sem quem os chame; a nota do `ciclo.ts` diz de quem é cada coisa.
  */
 
 export {
@@ -135,3 +132,20 @@ export {
   varrerProvisionamentos,
   type ConjuntoDoLote,
 } from "./avanco.ts";
+
+export {
+  ATRASO_S,
+  CASOS_POR_VOLTA,
+  CicloDoProvisionamento,
+  ESPERA_DEPOIS_DA_FALHA_S,
+  MOTIVOS_DE_PARAGEM,
+  type FalhaDoProvisionamento,
+  type MotivoDeParagem,
+  type OpcoesDoCicloDoProvisionamento,
+  type PortasDoProvisionamento,
+  type ResultadoDoProvisionamento,
+} from "./ciclo.ts";
+
+export { DIREITOS_DO_PLANO, PLANO_INICIAL, orcamentoDoPlano, variavelDaMensalidade } from "./planos.ts";
+
+export { ArmazemSql, EntitlementsSql } from "./sql.ts";

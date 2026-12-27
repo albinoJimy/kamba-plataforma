@@ -296,6 +296,8 @@ VISTAS = (
     "v_h12_pagantes",
     # KAM-529: as lojas que uma pessoa tem de ver, so do `kamba_batch`.
     "v_limitacoes_por_decidir",
+    # KAM-530: as lojas aprovadas cuja criacao parou, so do `kamba_batch`.
+    "v_lojas_por_nascer",
     "v_module_cost_month",
     # KAM-503: os nomes de produtos a espera de uma pessoa, so do `kamba_batch`.
     "v_nomes_por_rever",

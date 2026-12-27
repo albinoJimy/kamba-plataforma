@@ -14,17 +14,19 @@ import { describe, it } from "node:test";
 import { gateDoAtendimento } from "../src/activacao/atendimento.ts";
 import {
   ContaIncoerenteError,
+  ArquivoDoChatwoot,
   LigacaoRecusadaError,
   ProvisionadorDoChatwoot,
   RespostaInesperadaError,
   apagarSegredosDoAtendimento,
+  desfazerAtendimento,
   ligarAtendimento,
   retirarSegredos,
   verificarAtendimento,
   type ClienteSql,
 } from "../src/hnd/index.ts";
 import { SQL_CONTA, SQL_GUARDAR_CONTA } from "../src/hnd/consultas.ts";
-import { SQL_LOJA_DO_ATENDIMENTO, SQL_TRANCAR_ATENDIMENTO, SQL_DESTRANCAR_ATENDIMENTO } from "../src/hnd/ligacao.ts";
+import { SQL_APAGAR_CONTA, SQL_LOJA_DO_ATENDIMENTO, SQL_TRANCAR_ATENDIMENTO, SQL_DESTRANCAR_ATENDIMENTO } from "../src/hnd/ligacao.ts";
 import { ChatwootFalso, ProjectoFalso, nomesDaLoja } from "./atendimento.apoio.ts";
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -52,6 +54,7 @@ class BaseFalsa {
         const l = this.lojas.get(tenant);
         return { rows: l === undefined ? [] : [l], rowCount: 1 };
       }
+      if (sql === SQL_APAGAR_CONTA) this.linhas.delete(tenant);
       if (sql === SQL_GUARDAR_CONTA) this.linhas.set(tenant, v);
       if (sql === SQL_CONTA) {
         const l = this.linhas.get(tenant);
@@ -255,5 +258,46 @@ describe("KAM-448 — o gate do atendimento na activacao", () => {
     m.projecto.emBaixo = true;
     assert.deepEqual(await gate(m, "prod").avaliar(A), { faltas: ["ilegivel"], recusa: true });
     assert.deepEqual(await gate(m, "staging").avaliar(A), { faltas: ["ilegivel"], recusa: false });
+  });
+});
+
+describe("KAM-530 — desfazer o atendimento de uma loja que não abriu", () => {
+  async function duas() {
+    const m = await montar();
+    await m.ligar(A);
+    await m.ligar(B);
+    const arquivo = new ArquivoDoChatwoot({ base: "http://chatwoot:3000", tokenDaPlataforma: "plataforma", buscar: m.chatwoot.buscar });
+    return { ...m, desfazer: (tenantId: string) => desfazerAtendimento({ bd: m.base.cliente, cofre: m.cofre, arquivo, tenantId }) };
+  }
+
+  it("apaga a conta, os segredos e a linha dela, não toca na outra, e repete-se sem efeito", async () => {
+    const m = await duas();
+    await m.desfazer(A);
+    await m.desfazer(A);
+    assert.deepEqual(m.chatwoot.contas.map((c) => c.name), [`kamba-${B}`]);
+    assert.deepEqual(m.projecto.nomes(), nomesDaLoja(B));
+    assert.deepEqual([...m.base.linhas.keys()], [B]);
+  });
+
+  it("acha pelo nome a conta de uma ligação que parou antes de a guardar", async () => {
+    const m = await duas();
+    m.base.linhas.delete(A);
+    await m.desfazer(A);
+    assert.deepEqual(m.chatwoot.contas.map((c) => c.name), [`kamba-${B}`]);
+  });
+
+  it("com a linha a apontar para a conta de outra loja, recusa e não apaga nada", async () => {
+    const m = await duas();
+    m.base.linhas.set(A, m.base.linhas.get(B)!);
+    await assert.rejects(m.desfazer(A), /conta_de_outra/);
+    assert.equal(m.chatwoot.contas.length, 2);
+    assert.equal(m.projecto.nomes().length, 6);
+  });
+
+  it("uma loja já aberta não se desfaz", async () => {
+    const m = await duas();
+    m.base.lojas.set(A, { estado: "ativo", apagada: false });
+    await assert.rejects(m.desfazer(A), /loja_em_uso/);
+    assert.equal(m.chatwoot.contas.length, 2);
   });
 });

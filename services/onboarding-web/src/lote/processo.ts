@@ -151,7 +151,12 @@ import { METRICAS, MaquinaNaBase, filasDe, type Envelope } from "@kamba/core-ts/
 // Só os tipos: o `bullmq` e o `ioredis` carregam-se na casca, **depois** de a
 // porta abrir (ver o `consumidorDoTrust`).
 import type { criarTrabalhadores, Trabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
-import { varrerProvisionamentos } from "@kamba/core-ts/provisioning";
+import {
+  CicloDoProvisionamento,
+  METRICAS as METRICAS_DA_SAGA,
+  varrerProvisionamentos,
+  type OpcoesDoCicloDoProvisionamento,
+} from "@kamba/core-ts/provisioning";
 import { CONSUMIDOR_DO_PAINEL, efeitoDoPainel } from "@kamba/core-ts/resposta";
 import { EscritorSql, LeitorSql, politicaCorrente, type EscritorDeDecisoes } from "@kamba/core-ts/screening";
 import { isAmbiente } from "@kamba/core-ts/secrets";
@@ -233,6 +238,7 @@ import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos 
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { SEM_DONO } from "./cofre.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
+import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./retidos.ts";
 
@@ -758,6 +764,9 @@ export function efeitosDoLote(lote: ConjuntoSql, opcoes: { readonly carenciaMs?:
   return new EfeitosPorReaplicarSql(lote, opcoes);
 }
 
+/** Uma aprovação vem antes da loja: até a criação dela correr, não há a quem dar nível (KAM-530). */
+export const SQL_LOJA_EXISTE = "SELECT 1 FROM platform.tenants WHERE id = $1";
+
 /**
  * Os onboardings da fila, com o recálculo da confiança **depois** de cada
  * aprovação (KAM-203, critério 3).
@@ -766,8 +775,8 @@ export function efeitosDoLote(lote: ConjuntoSql, opcoes: { readonly carenciaMs?:
  * decisão humana da fila e o varrimento do ciclo, e o `k1_ok` do KYC do
  * `documentos/montagem.ts`, que se monta sobre o `aprovacaoDoKyc` daqui (KAM-531) —, e é a mesma transacção que emite o `tenant.approved`. **Quem
  * aprovar por outro `OnboardingsSql`** (a consola `/equipa`, quando for ligada
- * à base) não passa por aqui: o tenant nasce na volta diária, e até lá não
- * cobra. Quando devolve `aprovado` a
+ * à base) não passa por aqui: o nível nasce com a loja (KAM-530) ou na volta
+ * diária, e até lá não cobra. Quando devolve `aprovado` a
  * transacção já confirmou, e o recálculo dá ao tenant o nível 0 antes de
  * qualquer cobrança: até ele correr não há nível, e sem nível o *trigger* da
  * cobrança recusa (KAM-096) — falha fechada, e nunca um tecto por omissão.
@@ -849,6 +858,8 @@ export interface OpcoesDoProcesso {
   readonly ambiente?: string | undefined;
   /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
   readonly mapa?: MapaDeTratamentos | undefined;
+  /** A criação de lojas (KAM-530). Por omissão, desligada: conta quem espera e mais nada. */
+  readonly provisionamento?: OpcoesDoCicloDoProvisionamento["portas"];
 }
 
 /**
@@ -907,6 +918,8 @@ export interface ProcessoDeLote {
   readonly metricasDoOffboarding: MetricasDoOffboarding;
   /** A activação dos casos, para a casca agendar (KAM-202, critério 2). */
   readonly cicloDaActivacao: CicloDaActivacao;
+  /** De um caso aprovado a uma loja, para a casca agendar (KAM-530). */
+  readonly cicloDoProvisionamento: CicloDoProvisionamento;
   /**
    * **O ponto onde o KAM-092 chama o `amostrar`** sobre cada aprovação
    * automática, que é ele quem conhece (critério 4). Corre neste processo, com
@@ -941,22 +954,30 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     metricas: metricasDaConfianca,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
   });
-  const onboardings: OnboardingsSql = new OnboardingsQueRecalculam(o.lote, async (onboardingId) => {
+  // O nível com que uma loja nasce (KAM-203). Chama-o a aprovação, se a linha da loja já existir, e a
+  // criação dela (KAM-530), que é quando passa a existir.
+  const darNivel = async (tenantId: string): Promise<void> => {
     try {
-      const ob = await onboardings.porId(onboardingId);
-      if (ob === null) return;
+      if ((await o.lote.query(SQL_LOJA_EXISTE, [tenantId])).rows.length === 0) return;
       // **Só faz nascer.** A aprovação repete-se — a fila reaplica a decisão de
       // um caso já `aprovado` em cada volta enquanto o aviso ao dono não tiver
       // via —, e um recálculo por minuto e por caso só para dizer «sem mudança»
       // era tranca e duas ligações por nada (achado 5 da revisão adversarial).
       // Quem já tem nível é da volta diária e da varredura das descidas.
-      if ((await o.lote.query(SQL_NIVEL_DO_TENANT, [ob.tenantId])).rows.length > 0) return;
-      await recalculo.recalcular(ob.tenantId, "aprovacao");
+      if ((await o.lote.query(SQL_NIVEL_DO_TENANT, [tenantId])).rows.length > 0) return;
+      await recalculo.recalcular(tenantId, "aprovacao");
     } catch {
       // A falha do recálculo já contou (`desfecho="falhou"`); só o nome do
       // passo vai para o registo, como no ciclo.
       o.log.warn({ outcome: "confianca_aprovacao_falhou" });
     }
+  };
+  const onboardings: OnboardingsSql = new OnboardingsQueRecalculam(o.lote, async (onboardingId) => {
+    const ob = await onboardings.porId(onboardingId).catch(() => {
+      o.log.warn({ outcome: "confianca_aprovacao_falhou" });
+      return null;
+    });
+    if (ob !== null) await darNivel(ob.tenantId);
   });
   const metricasDoTrust = o.metricasDoTrust ?? new MetricasDoTrust();
   // O T&S propõe sanções **à** fila e a fila aplica as decisões **pelo** T&S: um
@@ -1050,6 +1071,15 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     atendimento: o.atendimento,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
   });
+  // KAM-530: de um caso aprovado a uma loja.
+  const cicloDoProvisionamento = new CicloDoProvisionamento({
+    lote: o.lote,
+    app: o.app,
+    portas: o.provisionamento ?? "desligado",
+    servico,
+    aoNascer: darNivel,
+    metricas: METRICAS_DA_SAGA,
+  });
   // KAM-239: a lista sobre a base, os dois gates do guia e o `es_falhado` na
   // fila deste processo, todos como `kamba_batch`; e a volta que saiu do
   // `onboarding-web` (os 30 minutos e a lista).
@@ -1083,6 +1113,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     cicloDoOffboarding,
     metricasDoOffboarding,
     cicloDaActivacao,
+    cicloDoProvisionamento,
     aprovacaoAutomatica,
     aprovacaoDoKyc: aprovacaoDoKyc(onboardings, aprovacaoAutomatica),
   };
@@ -1412,6 +1443,9 @@ export function criarApp(
         ASSINATURAS.exposicao() +
         LIMPEZA.exposicao() +
         ENTREGA.exposicao() +
+        // KAM-530: as lojas aprovadas que não nascem, e os passos da criação.
+        LOJAS_PARADAS.exposicao() +
+        METRICAS_DA_SAGA.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-514: as credenciais do cofre que nada na base aponta.
@@ -1533,6 +1567,8 @@ export async function arrancar(o: {
   readonly portasDoOffboarding?: PortasDoCiclo;
   /** O cofre dos segredos do atendimento (KAM-448). */
   readonly atendimento?: Pick<CofreDaLigacao, "ler"> | null;
+  /** A criação de lojas (KAM-530). Por omissão, desligada. */
+  readonly provisionamento?: OpcoesDoCicloDoProvisionamento["portas"];
   /** O guia do ES (KAM-239): a origem e a credencial da rota interna. */
   readonly guia?: { readonly origem: string; readonly credencial: string };
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
@@ -1555,6 +1591,7 @@ export async function arrancar(o: {
     log: o.log,
     inicioDaAmostragem: o.inicioDaAmostragem,
     ambiente: o.ambiente,
+    ...(o.provisionamento === undefined ? {} : { provisionamento: o.provisionamento }),
     ...(o.portasDoOffboarding === undefined ? {} : { portasDoOffboarding: o.portasDoOffboarding }),
     ...(o.atendimento === undefined ? {} : { atendimento: o.atendimento }),
     ...(o.guia === undefined ? {} : { guia: { origem: o.guia.origem } }),
