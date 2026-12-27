@@ -340,8 +340,23 @@ class TestAVolta(ComGuardados):
         self.aviso(a_mais, leitura("reembolso_pendente"))
         self.passa_a("bot")
         self.assertEqual({estado for estado, _ in self.linhas}, {"enviado"})
-        self.assertEqual(sorted(t.split("\n")[0] for t in self.textos), [
+        self.assertEqual([t.split("\n")[0] for t in self.textos], [
             "A loja aceitou cancelar o seu pedido.", "Recebemos mais um pagamento de um pedido que já estava pago."])
+
+    def test_o_dinheiro_a_mais_sai_depois_do_pago_e_nao_o_cala(self) -> None:
+        """KAM-554: ao contrario, o cliente lia «confirmado» como se fosse o pagamento a mais."""
+        a_mais = simples("order.exception", 5, excepcao="pagamento_duplicado", evento_pagamento_id=str(uuid.uuid4()))
+        for voltou_antes in (False, True):
+            with self.subTest(voltou_antes=voltou_antes):
+                self.setUp()
+                self.aviso(*AVISOS["pago"])
+                if voltou_antes:  # o aviso novo chega antes de se tratar a volta
+                    self.servidor.conversas[0].modo = "bot"
+                self.aviso(a_mais, leitura("paga"))
+                self.passa_a("bot")
+                self.assertEqual({estado for estado, _ in self.linhas}, {"enviado"})
+                self.assertEqual(len(self.textos), 2)
+                self.assertEqual("mais um pagamento" in self.textos[-1], not voltou_antes)
 
     def test_o_dinheiro_a_mais_nao_apaga_o_pronto(self) -> None:
         """KAM-554: sai a seguir a ele, e nao em vez dele."""
