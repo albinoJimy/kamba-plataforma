@@ -2553,6 +2553,7 @@ INVENTARIO["onboarding_guia"] = {
     "phone_number_id": ("text", SIM, None, "nao — identificador da Meta do numero ligado, nunca o numero"),
     "numero_ligado_at": ("timestamp with time zone", SIM, None, "nao"),
     "waba_id": ("text", SIM, None, "nao — identificador da conta de negocio na Meta"),
+    "numero_tentado_at": ("timestamp with time zone", SIM, None, "nao"),
     "numero_confirmado": ("boolean", NAO, "false", "nao"),
     "sincronizado": ("boolean", NAO, "false", "nao"),
     "actualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),

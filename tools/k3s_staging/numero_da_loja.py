@@ -11,8 +11,10 @@ credenciais, a base e o codigo instalados:
 **Limites.** O dono de uma loja verdadeira a ligar o numero dele fica por provar ate a aplicacao da Meta estar aprovada
 (KAM-102).
 
-**O que muda em `staging`.** Nada fica: os tres registos, os canais e as lojas ficticias apagam-se no fim. Se a corrida
-for morta a meio, as lojas chamam-se `Medicao KAM-541`.
+**O que muda em `staging`.** Os tres registos, os canais e as lojas ficticias apagam-se no fim. Um numero verdadeiro
+que esteja por confirmar nesse momento le-se dez minutos mais tarde, e nada mais lhe acontece. Uma corrida morta a meio
+deixa lojas `Medicao KAM-541`, um caso na lista de quem decide e, uma hora depois, o alerta
+`numero_da_loja_por_confirmar`: correr a medicao outra vez apaga-os.
 
 `python -m k3s_staging --root .. numero-da-loja --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -144,7 +146,8 @@ def medir_o_numero_da_loja():
         visto = visto_no_guia(calado[0])
         exigir("sem resposta nada muda", visto == ["subscrito", "", "f", "", "0"], "mudou", visto=visto)
     finally:
-        apagar_os_ficticios()
+        with a_repor():
+            apagar_os_ficticios()
     ficaram = um("/*q:ficaram*/ SELECT count(*) FROM platform.tenants WHERE nome = '%s';" % LOJA_DA_MEDICAO)
     exigir("nada fica", ficaram == "0", "ficaram lojas ficticias", ficaram=ficaram)
 '''

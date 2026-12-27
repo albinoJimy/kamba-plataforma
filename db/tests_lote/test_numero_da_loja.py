@@ -6,6 +6,7 @@ A leitura verdadeira da Meta e a unica parte simulada. A volta instalada e o `ar
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
 import secrets
@@ -95,7 +96,7 @@ class TestNumeroDaLoja(ComBase):
         espaco = {
             "json": json, "Falhou": Falhou, "TRACO": secrets.token_hex(4), "WABA": "w", "TELEFONE_ID": "1", "NODE_DO_NUMERO": "",
             "sql": self.sql, "um": lambda t: (self.sql(t) or [[""]])[0][0], "no_pod": no_pod, "esperar": esperar,
-            "emitir": lambda passo, ok, **_: self.passos.append((passo, ok)),
+            "a_repor": contextlib.nullcontext, "emitir": lambda passo, ok, **_: self.passos.append((passo, ok)),
         }
         exec(numero_da_loja.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         espaco["medir_o_numero_da_loja"]()
@@ -109,6 +110,10 @@ class TestNumeroDaLoja(ComBase):
         self.assertEqual(len(self.passos), 5)
         self.assertTrue(all(ok for _, ok in self.passos), self.passos)
         self.assertEqual(self.ficaram(), "0")
+
+    def test_a_consulta_do_runbook_corre(self) -> None:
+        texto = (node.RAIZ / "docs/runbooks/numero-por-confirmar.md").read_text(encoding="utf-8")
+        self.sql(texto.split("```sql\n")[1].split("```")[0])
 
     def test_reprova_sem_a_meta_e_com_o_errado_por_prender(self) -> None:
         with self.assertRaises(Falhou):
