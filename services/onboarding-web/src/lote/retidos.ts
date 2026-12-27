@@ -19,7 +19,7 @@
  */
 
 import { SQL_ACTIVACAO_PARADA } from "@kamba/core-ts/activacao";
-import { SQL_NUMERO_POR_CONFIRMAR } from "@kamba/core-ts/guia";
+import { SQL_NUMERO_POR_CONFIRMAR, SQL_SINCRONIZACAO_POR_ACABAR, SQL_SINCRONIZACAO_POR_PEDIR } from "@kamba/core-ts/guia";
 import type { Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 
@@ -75,6 +75,12 @@ export const RETIDOS = new MetricaDaEspera(
 );
 export const NUMERO_POR_CONFIRMAR = new MetricaDaEspera(
   "guia_numero_por_confirmar_age_seconds", "Idade do numero de loja ligado ha mais tempo e por confirmar, em segundos.", SQL_NUMERO_POR_CONFIRMAR, "numeros_por_ler",
+);
+export const SINCRONIZACAO_POR_PEDIR = new MetricaDaEspera(
+  "guia_sincronizacao_por_pedir_age_seconds", "Idade da ligacao mais antiga com a sincronizacao por aceitar pela Meta, em segundos.", SQL_SINCRONIZACAO_POR_PEDIR, "sincronizacoes_por_ler",
+);
+export const SINCRONIZACAO_POR_ACABAR = new MetricaDaEspera(
+  "guia_sincronizacao_por_acabar_age_seconds", "Idade da ligacao mais antiga com a sincronizacao por acabar, em segundos.", SQL_SINCRONIZACAO_POR_ACABAR, "sincronizacoes_por_ler",
 );
 export const ACTIVACAO_PARADA = new MetricaDaEspera(
   "onboarding_activacao_parada_age_seconds", "Idade do teste passado mais antigo de uma loja por activar, em segundos.", SQL_ACTIVACAO_PARADA, "activacao_parada_por_ler",

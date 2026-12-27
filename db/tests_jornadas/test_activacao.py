@@ -31,7 +31,7 @@ from tests_jornadas.partes import parte
 from tests_jornadas.pilha import RAIZ, TEXTO_DO_AVISO, Pilha
 from tests_jornadas.pilha_da_loja import PilhaDaLoja
 
-from k3s_staging import activacao_da_loja, jornada, valores  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
+from k3s_staging import activacao_da_loja, jornada, sincronizacao_da_loja, valores  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
 
 FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
@@ -63,6 +63,10 @@ def _loja_por_activar():
 class PilhaPorActivar(Pilha):
     LOJA = _loja_por_activar()
     CONTA = {"account_id": 547, "inbox_id": 547, "bot_id": 547, "provider_user_id": 547}
+
+    def _flags(self, rotulo: str) -> dict[str, str]:
+        # KAM-543: os avisos da sincronizacao vao pela fila dos avisos da Meta, ligada em `staging`.
+        return {**super()._flags(rotulo), **({"KAMBA_AVISOS_DA_META": "ligada"} if rotulo == "entrada" else {})}
 
     def _semear_a_loja(self, como, kid: str) -> None:
         loja = self.LOJA
@@ -232,20 +236,30 @@ class ActivacaoDaLoja(unittest.TestCase):
             raise InvarianteViolada("I1: a loja activa nao respondeu a um cliente")
         cliente.exigir_substitutas()
 
-    def test_02_a_medicao_de_staging_passa_e_repoe_a_loja(self) -> None:
-        """O texto que corre em `staging` (`activacao-da-loja`), contra a loja que o ensaio de cima activou."""
-        loja = self.pilha.LOJA
+    def _medir(self, medicao, segundos: int, **constantes: int) -> str:
+        """O texto que corre em `staging`, contra a loja que o primeiro ensaio activou. Devolve o que ele escreveu."""
         base = {nome: os.environ[nome] for nome in ("POSTGRES_USER", "KAMBA_DB_NAME")}
-        with mock.patch.object(jornada, "TENANT", loja.TENANT):
-            texto = activacao_da_loja.guiao("staging", [sys.executable, str(FALSO)], {**valores.Configuracao(RAIZ).valores, **base})
-        for constante, aqui in (("SOSSEGO", 2), ("SILENCIO", 5)):
+        with mock.patch.object(jornada, "TENANT", self.pilha.LOJA.TENANT):
+            texto = medicao.guiao("staging", [sys.executable, str(FALSO)], {**valores.Configuracao(RAIZ).valores, **base})
+        for constante, aqui in constantes.items():
             texto, trocas = re.subn(rf"^{constante} = \d+$", f"{constante} = {aqui}", texto, flags=re.M)
             self.assertEqual(trocas, 1, constante)
         feito = subprocess.run(
-            [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=420,
+            [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=segundos,
             env={**os.environ, "KAMBA_PILHA_DA_LOJA": PilhaDaLoja.estado(self.pilha)},
         )
         self.assertEqual(feito.returncode, 0, f"{feito.stdout[-3000:]}\n{feito.stderr[-1500:]}")
-        self.assertIn('"passo": "a loja activou-se e o canal ligou-se"', feito.stdout)
+        return feito.stdout
+
+    def test_02_a_medicao_de_staging_passa_e_repoe_a_loja(self) -> None:
+        """O texto que corre em `staging` (`activacao-da-loja`), contra a loja que o ensaio de cima activou."""
+        saida = self._medir(activacao_da_loja, 420, SOSSEGO=2, SILENCIO=5)
+        self.assertIn('"passo": "a loja activou-se e o canal ligou-se"', saida)
         self.assertEqual(self._estado(), ("activo", "ativo", "ativo"))
         self.assertEqual(self.pilha.ler("SELECT count(*) FROM platform.catalog_ingestions WHERE confirmado_por = 'medicao-547'"), [[0]])
+
+    def test_03_a_sincronizacao_acaba_do_aviso_assinado_ao_guia(self) -> None:
+        """A `sincronizacao-da-loja` (KAM-543): GWY, fila, entrada, base e lote de verdade. So a resposta da Meta e simulada."""
+        saida = self._medir(sincronizacao_da_loja, 300, SOSSEGO=2)
+        self.assertIn('"passo": "sem historico, o guia tambem fecha"', saida)
+        self.assertEqual(self.pilha.ler("SELECT count(*) FROM platform.inbound_events WHERE waba_id LIKE 'medicao-543-%'"), [[0]])

@@ -203,7 +203,13 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
   app.get("/api/es/estado", async (c) => {
     const r = await comSessao(c.req.header("cookie"), async (id) => {
       const g = await guia.abrir(id);
-      return { estado: g.estado, preflight: g.preflight?.itens ?? null, rota: g.preflight?.rota ?? null };
+      return {
+        estado: g.estado,
+        // Só o que o dono resolve sozinho (KAM-543). Um número de outra pessoa não se explica aqui: decide uma pessoa.
+        motivo: g.estado === "falhado" && g.motivo === "sincronizacao_vencida" ? g.motivo : null,
+        preflight: g.preflight?.itens ?? null,
+        rota: g.preflight?.rota ?? null,
+      };
     });
     return c.json(r.corpo, r.estado);
   });

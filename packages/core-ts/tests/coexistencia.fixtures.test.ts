@@ -34,6 +34,7 @@ import {
   Coexistente,
   MOTIVOS_DE_DESLIGAMENTO,
   MetricasDaCoexistencia,
+  lerSincronizacao,
   traduzirMotivo,
 } from "../src/coexistencia/index.ts";
 import {
@@ -142,7 +143,7 @@ describe("as fixtures do KAM-024 contra o tratador da coexistencia", () => {
 
   it("o history do simulador traz o 2593109 que o criterio 4 nomeia", () => {
     const { g, canal, quem } = montar();
-    const v = valor(g, "history", canal, quem);
+    const v = valor(g, "history", canal, quem, { semHistorico: true });
     const lotes = v["history"] as Record<string, unknown>[];
     const erros = lotes[0]?.["errors"] as Record<string, unknown>[];
     assert.equal(erros[0]?.["code"], CODIGO_SEM_HISTORICO);
@@ -152,7 +153,7 @@ describe("as fixtures do KAM-024 contra o tratador da coexistencia", () => {
 
   it("o lote de history com o 2593109 fecha em sincronizado_sem_historico", async () => {
     const { g, canal, quem, bd, coex } = montar();
-    const v = valor(g, "history", canal, quem);
+    const v = valor(g, "history", canal, quem, { semHistorico: true });
     const lotes = v["history"] as Record<string, unknown>[];
     const erros = (lotes[0]?.["errors"] as Record<string, unknown>[]).map(
       (e) => Number(e["code"]),
@@ -162,7 +163,7 @@ describe("as fixtures do KAM-024 contra o tratador da coexistencia", () => {
     await coex.abrir(bd, TENANT, resolvido);
     const r = await coex.ingerirHistorico(bd, TENANT, CANAL, {
       mensagens: 0,
-      contactos: [],
+      completo: true,
       erros,
     });
     assert.equal(r.estado, "sincronizado_sem_historico");
@@ -215,24 +216,36 @@ describe("as fixtures do KAM-024 contra o tratador da coexistencia", () => {
     );
   });
 
-  it("um history **sem** o 2593109 nao existe na fixture, e isso fica dito", () => {
-    // **O achado desta bateria.** O `history` do simulador traz, no mesmo lote,
-    // `threads` com uma mensagem **e** `errors` com o 2593109 — isto e, diz ao
-    // mesmo tempo «aqui esta o historico» e «o cliente nao partilhou
-    // historico». A Meta nao manda as duas coisas juntas.
-    //
-    // **Nao se corrige o simulador neste ticket**, e a razao e a que o KAM-016
-    // escreveu pelo outro lado: alargar o simulador para servir o cliente e
-    // provar o cliente contra uma superficie alargada para lhe servir. O que
-    // se faz e declarar, e o tratador le a lista de erros **do lote** — pelo
-    // que o caminho «com historico» exercita-se com a lista vazia, que e o que
-    // o `coexistencia.test.ts` faz.
-    //
-    // Fica em `docs/dividas-documentais.md` como divida do KAM-024.
+  it("do corpo do simulador sai so o que a sincronizacao precisa, sem textos nem telefones (KAM-543)", () => {
     const { g, canal, quem } = montar();
-    const v = valor(g, "history", canal, quem);
-    const lotes = v["history"] as Record<string, unknown>[];
-    assert.ok(Array.isArray(lotes[0]?.["threads"]));
-    assert.ok(Array.isArray(lotes[0]?.["errors"]));
+    const casos = [
+      ["history", { progresso: 40 }, { contactos: 0, mensagens: 1, completo: false, erros: [] }],
+      ["history", {}, { contactos: 0, mensagens: 1, completo: true, erros: [] }],
+      ["history", { semHistorico: true }, { contactos: 0, mensagens: 0, completo: false, erros: [CODIGO_SEM_HISTORICO] }],
+      ["smb_app_state_sync", {}, { contactos: 1, mensagens: 0, completo: false, erros: [] }],
+    ] as const;
+    for (const [campo, extra, esperado] of casos) {
+      const [evento] = explodir(corpo(g, { canal, mudancas: [{ campo, opcoes: { canal, quem, ...extra } }] }), "resumo").eventos;
+      const { ocorridoEm, ...resto } = evento?.sincronizacao ?? { ocorridoEm: null };
+      assert.deepEqual(resto, esperado);
+      assert.ok(ocorridoEm !== null);
+      const texto = JSON.stringify(evento);
+      for (const pessoal of [quem.waId, quem.nome, "Mensagem antiga"]) assert.ok(!texto.includes(pessoal));
+    }
+  });
+
+  it("um corpo estranho le-se a zeros, e nao acaba nada (KAM-543)", () => {
+    for (const valorEstranho of [null, 7, [], {}, { history: 3 }, { history: [null, { threads: {}, errors: [{ code: "x" }] }] }]) {
+      assert.deepEqual(lerSincronizacao("history", "x", valorEstranho), {
+        ocorridoEm: null, contactos: 0, mensagens: 0, completo: false, erros: [],
+      });
+    }
+  });
+
+  it("a mesma recusa em duas ligacoes sao dois avisos, e a reentrega e um so (KAM-543)", () => {
+    const chave = (time: number) =>
+      explodir({ entry: [{ id: "waba", time, changes: [{ field: "history", value: { metadata: { phone_number_id: "1" }, history: [{ errors: [{ code: CODIGO_SEM_HISTORICO }] }] } }] }] }, "r").eventos[0]?.eventKey;
+    assert.equal(chave(1_800_000_000), chave(1_800_000_000));
+    assert.notEqual(chave(1_800_000_000), chave(1_800_090_000));
   });
 });

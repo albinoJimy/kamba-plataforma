@@ -78,7 +78,8 @@ import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { conferenciaDosNumeros } from "./lote/numeros.ts";
-import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
+import { sincronizacaoDasLojas } from "./lote/sincronizacao.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
@@ -158,6 +159,8 @@ async function principal(): Promise<void> {
         env: process.env,
         log,
       }),
+      // KAM-543: os contactos e o histórico de quem ligou o número que já usa.
+      sincronizarLojas: sincronizacaoDasLojas({ lote, cofreDosTokens, env: process.env, log }),
       metricasDoSms,
       lote,
       app,
@@ -278,6 +281,8 @@ async function principal(): Promise<void> {
       void RETIDOS.ler(lote, log);
       void SUSPENSAS.ler(lote, log);
       void NUMERO_POR_CONFIRMAR.ler(lote, log);
+      void SINCRONIZACAO_POR_PEDIR.ler(lote, log);
+      void SINCRONIZACAO_POR_ACABAR.ler(lote, log);
       void ACTIVACAO_PARADA.ler(lote, log);
       // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);

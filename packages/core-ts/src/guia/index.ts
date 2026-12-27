@@ -83,6 +83,19 @@ export {
   lerNumeroNaMeta,
 } from "./conferencia.ts";
 export type { Conferencia, LeituraDoNumero, OpcoesDaConferencia } from "./conferencia.ts";
+export {
+  MINUTOS_ENTRE_PEDIDOS,
+  PedidoDeSincronizacaoError,
+  pedirSincronizacaoAMeta,
+  SINCRONIZACOES_POR_VOLTA,
+  sincronizarLojas,
+  SQL_DERIVAR_GUIA,
+  SQL_LIGACOES_POR_ABRIR,
+  SQL_RECLAMAR_POR_PEDIR,
+  SQL_SINCRONIZACAO_POR_ACABAR,
+  SQL_SINCRONIZACAO_POR_PEDIR,
+} from "./sincronizacao.ts";
+export type { OpcoesDaSincronizacao, PedidoDeSincronizacao, VoltaDaSincronizacao } from "./sincronizacao.ts";
 export { numeroCoincide } from "./numero.ts";
 export { avaliarPreflight, lerVersao, normalizarNome, versaoPeloMenos } from "./preflight.ts";
 export type { Factos } from "./preflight.ts";

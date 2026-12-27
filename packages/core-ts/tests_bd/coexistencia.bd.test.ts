@@ -76,6 +76,9 @@ describe("a coexistencia contra a base", () => {
   // saem em serie pela mesma conexao e o teste prova que o JavaScript e
   // sequencial.
   let app2: pg.Client;
+  /** O papel que abre a sincronização, em duas ligações para a corrida. */
+  let lote: pg.Client;
+  let lote2: pg.Client;
   let tenantA = "";
   let tenantB = "";
   let canalA = "";
@@ -102,6 +105,8 @@ describe("a coexistencia contra a base", () => {
     admin = await ligar("admin");
     app = await ligar("app");
     app2 = await ligar("app");
+    lote = await ligar("batch");
+    lote2 = await ligar("batch");
     tenantA = await criarTenant(admin, `coex-A ${BASE_DESCARTAVEL}`);
     tenantB = await criarTenant(admin, `coex-B ${BASE_DESCARTAVEL}`);
     const a = await criarCanal(admin, tenantA, { channelMode: "coexistencia" });
@@ -119,6 +124,8 @@ describe("a coexistencia contra a base", () => {
     await admin.end();
     await app.end();
     await app2.end();
+    await lote.end();
+    await lote2.end();
   });
 
   async function limpar(): Promise<void> {
@@ -129,9 +136,11 @@ describe("a coexistencia contra a base", () => {
     );
   }
 
+  // Abre-se com o papel do lote, que é quem abre em produção (KAM-543): o
+  // `kamba_app` não tem as colunas do pedido.
   async function abrir(cliente: pg.Client, canal: string): Promise<void> {
     await cliente.query(SQL_ABRIR, [
-      cliente === app2 ? tenantA : tenantA,
+      tenantA,
       canal,
       T0,
       new Date(T0.getTime() + PRAZO_DE_SINCRONIZACAO_MS),
@@ -142,7 +151,7 @@ describe("a coexistencia contra a base", () => {
 
   it("[bd] duas ligacoes a marcar o mesmo passo: uma escreve, a outra zero", async () => {
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     // As duas pela mesma ordem, em paralelo. O que decide e o predicado.
     const resultados = await Promise.all([
       app.query(SQL_MARCAR_PASSO, [tenantA, canalA, "historico", 1, 100, T0]),
@@ -167,7 +176,7 @@ describe("a coexistencia contra a base", () => {
 
   it("[bd] os dois passos diferentes passam os dois", async () => {
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     await Promise.all([
       app.query(SQL_MARCAR_PASSO, [tenantA, canalA, "contactos", 2, 0, T0]),
       app2.query(SQL_MARCAR_PASSO, [tenantA, canalA, "historico", 0, 50, T0]),
@@ -189,7 +198,7 @@ describe("a coexistencia contra a base", () => {
     // agendador, essa diferenca e a unica coisa entre «o prazo e duro» e «o
     // prazo e duro a partir do momento em que alguem se lembrar».
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     const depois = new Date(T0.getTime() + PRAZO_DE_SINCRONIZACAO_MS + 1_000);
     const r = await app.query(SQL_MARCAR_PASSO, [
       tenantA,
@@ -215,7 +224,7 @@ describe("a coexistencia contra a base", () => {
     // — e a `0018` negava o `UPDATE` ao unico papel que o tem. Respondiam
     // `42501`, e os criterios 3 e 6 nao tinham caminho executavel.
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     const batch = await ligar("batch");
     try {
       const depois = new Date(T0.getTime() + PRAZO_DE_SINCRONIZACAO_MS + 1_000);
@@ -232,7 +241,7 @@ describe("a coexistencia contra a base", () => {
     const { coex, metricas } = montar();
     const canal = await coex.canal(app, tenantA, pnidA);
     assert.ok(canal !== null);
-    await coex.abrir(app, tenantA, canal);
+    await coex.abrir(lote, tenantA, canal);
     const depois = new Date(T0.getTime() + PRAZO_DE_SINCRONIZACAO_MS + 1_000);
     const { coex: varredor } = montar(() => depois);
     // A varredura corre com `kamba_batch`? Nao: corre com o administrador
@@ -262,7 +271,7 @@ describe("a coexistencia contra a base", () => {
     // depois do *offboard* voltava a mexer numa sincronização encerrada — e os
     // passos «só podem ser executados uma vez» (`E1` §2, CONFIRMADO).
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     await admin.query(
       "UPDATE platform.channel_coexistence SET estado = 'falhado' " +
         "WHERE tenant_id = $1 AND channel_id = $2",
@@ -300,7 +309,7 @@ describe("a coexistencia contra a base", () => {
     // varredura — e o prazo tem de morder na própria instrução. Achado da
     // revisão adversarial do ticket, e sem teste até agora.
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     for (const passo of ["contactos", "historico"]) {
       await app.query(SQL_MARCAR_PASSO, [tenantA, canalA, passo, 1, 10, T0]);
     }
@@ -315,7 +324,7 @@ describe("a coexistencia contra a base", () => {
     // `AND passos_feitos @> ARRAY['contactos','historico']`. Com um passo só, a
     // sincronização não acabou — e é o `@>` que o diz, não um `if`.
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     await app.query(SQL_MARCAR_PASSO, [tenantA, canalA, "contactos", 1, 0, T0]);
     const dentro = new Date(T0.getTime() + 1_000);
     assert.equal((await app.query(SQL_CONCLUIR, [tenantA, canalA, dentro])).rows.length, 0);
@@ -328,7 +337,7 @@ describe("a coexistencia contra a base", () => {
     // mesmo canal — e as varreduras correm em série, pelo que o dono levava um
     // alerta por passagem.
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     const depois = new Date(T0.getTime() + ALERTA_DE_SINCRONIZACAO_MS + 1_000);
     const { coex } = montar(() => depois);
     const primeira = await coex.varrerPrazos(admin);
@@ -350,7 +359,7 @@ describe("a coexistencia contra a base", () => {
     // frente do que o `iniciado_em` implicaria, e mede às 24 h — com a instrução
     // a ler o arranque, o canal falhava; a ler a coluna, não falha.
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     await admin.query(
       "UPDATE platform.channel_coexistence SET prazo_em = $3 " +
         "WHERE tenant_id = $1 AND channel_id = $2",
@@ -371,7 +380,7 @@ describe("a coexistencia contra a base", () => {
     // coexistência: a segunda passagem devolve zero linhas, e é isso que o
     // módulo lê para decidir se avisa de desalinhamento.
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     const agora = new Date(T0.getTime() + 1_000);
     const primeiro = await app.query(SQL_REGISTAR_DESLIGAMENTO, [
       tenantA,
@@ -460,7 +469,7 @@ describe("a coexistencia contra a base", () => {
     // não um `if`. Sem o `avisado_em IS NULL`, a segunda passagem voltava a
     // devolver o canal e o dono levava um aviso por cada varredura.
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     // Põe o canal num estado de sucesso: o aviso só olha para esses.
     await admin.query(
       "UPDATE platform.channel_coexistence SET estado = 'sincronizado' " +
@@ -493,7 +502,7 @@ describe("a coexistencia contra a base", () => {
       ["falhado", []],
     ] as const) {
       await limpar();
-      await abrir(app, canalA);
+      await abrir(lote, canalA);
       await admin.query(
         "UPDATE platform.channel_coexistence SET estado = $3 " +
           "WHERE tenant_id = $1 AND channel_id = $2",
@@ -513,7 +522,7 @@ describe("a coexistencia contra a base", () => {
     //
     // O ciclo inteiro, na base: avisa, o dono escreve, avisa outra vez.
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     await admin.query(
       "UPDATE platform.channel_coexistence SET estado = 'sincronizado' " +
         "WHERE tenant_id = $1 AND channel_id = $2",
@@ -546,7 +555,7 @@ describe("a coexistencia contra a base", () => {
     // papel que o tem. Sem a concessão da `0018` respondia `42501`, e o critério
     // 6 não tinha caminho executável.
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     await admin.query(
       "UPDATE platform.channel_coexistence SET estado = 'sincronizado' " +
         "WHERE tenant_id = $1 AND channel_id = $2",
@@ -566,7 +575,7 @@ describe("a coexistencia contra a base", () => {
 
   it("[bd] duas aberturas concorrentes deixam **uma** linha", async () => {
     await limpar();
-    await Promise.all([abrir(app, canalA), abrir(app2, canalA)]);
+    await Promise.all([abrir(lote, canalA), abrir(lote2, canalA)]);
     const { rows } = await admin.query<{ quantas: string }>(
       "SELECT count(*)::text AS quantas FROM platform.channel_coexistence " +
         "WHERE tenant_id = $1 AND channel_id = $2",
@@ -580,12 +589,12 @@ describe("a coexistencia contra a base", () => {
     const { coex } = montar();
     const canal = await coex.canal(app, tenantA, pnidA);
     assert.ok(canal !== null);
-    await coex.abrir(app, tenantA, canal);
+    await coex.abrir(lote, tenantA, canal);
     await app.query(SQL_MARCAR_PASSO, [tenantA, canalA, "contactos", 5, 0, T0]);
     await app.query(SQL_MARCAR_PASSO, [tenantA, canalA, "historico", 0, 900, T0]);
     const maisTarde = new Date(T0.getTime() + 30 * 24 * 60 * 60 * 1_000);
     const { coex: outra } = montar(() => maisTarde);
-    await outra.abrir(app, tenantA, canal);
+    await outra.abrir(lote, tenantA, canal);
     const { rows } = await admin.query<{
       quantas: string;
       passos_feitos: string[];
@@ -613,7 +622,7 @@ describe("a coexistencia contra a base", () => {
     const { coex: dois, metricas: m2 } = montar();
     const canal = await um.canal(app, tenantA, pnidA);
     assert.ok(canal !== null);
-    await um.abrir(app, tenantA, canal);
+    await um.abrir(lote, tenantA, canal);
     const bruto = { evento: "PARTNER_REMOVED", motivo: "PRIMARY_INACTIVITY" };
     const [a, b] = await Promise.all([
       um.tratarAccountUpdate(app, tenantA, canal, bruto),
@@ -649,7 +658,7 @@ describe("a coexistencia contra a base", () => {
     const { coex } = montar(() => instante);
     const canal = await coex.canal(app, tenantA, pnidA);
     assert.ok(canal !== null);
-    await coex.abrir(app, tenantA, canal);
+    await coex.abrir(lote, tenantA, canal);
     await coex.tratarAccountUpdate(app, tenantA, canal, {
       evento: "PARTNER_REMOVED",
       motivo: "CHANGE_NUMBER",
@@ -685,7 +694,7 @@ describe("a coexistencia contra a base", () => {
     const { coex } = montar();
     const canal = await coex.canal(app, tenantA, pnidA);
     assert.ok(canal !== null);
-    await coex.abrir(app, tenantA, canal);
+    await coex.abrir(lote, tenantA, canal);
     const tarde = new Date(T0.getTime() + 10_000);
     const cedo = new Date(T0.getTime() + 5_000);
     const { coex: primeiro } = montar(() => tarde);
@@ -706,7 +715,7 @@ describe("a coexistencia contra a base", () => {
     const { coex, metricas } = montar();
     const canal = await coex.canal(app, tenantA, pnidA);
     assert.ok(canal !== null);
-    await coex.abrir(app, tenantA, canal);
+    await coex.abrir(lote, tenantA, canal);
     // Uma mensagem **nossa**, com o `wamid` preenchido. A `outbound_messages`
     // tem `contact_id` e `conversation_id` `NOT NULL` com FK compostas (a
     // `0010`), pelo que a linha precisa de um contacto e de uma conversa a
@@ -758,7 +767,7 @@ describe("a coexistencia contra a base", () => {
 
   it("[bd] com o contexto de A, a coexistencia de B nao se le", async () => {
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     await admin.query(
       "INSERT INTO platform.channel_coexistence (tenant_id, channel_id, prazo_em) " +
         "VALUES ($1, $2, now() + interval '24 hours')",
@@ -795,7 +804,7 @@ describe("a coexistencia contra a base", () => {
 
   it("[bd] sem contexto, o kamba_app ve zero linhas (falha fechada)", async () => {
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     const sem = await ligar("app");
     try {
       const { rows } = await sem.query(
@@ -809,7 +818,7 @@ describe("a coexistencia contra a base", () => {
 
   it("[bd] o kamba_app nao consegue apagar, e e um privilegio e nao uma politica", async () => {
     await limpar();
-    await abrir(app, canalA);
+    await abrir(lote, canalA);
     await assert.rejects(
       app.query("DELETE FROM platform.channel_coexistence WHERE channel_id = $1", [
         canalA,
@@ -825,10 +834,10 @@ describe("a coexistencia contra a base", () => {
     const { coex } = montar();
     const canal = await coex.canal(app, tenantA, pnidA);
     assert.ok(canal !== null);
-    await coex.abrir(app, tenantA, canal);
+    await coex.abrir(lote, tenantA, canal);
     await coex.ingerirHistorico(app, tenantA, canalA, {
       mensagens: 0,
-      contactos: [],
+      completo: true,
       erros: [CODIGO_SEM_HISTORICO],
     });
     const { rows } = await admin.query<{

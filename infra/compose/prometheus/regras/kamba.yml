@@ -556,6 +556,41 @@ groups:
           resumo: Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
 
+      # ---------------------------------- a sincronizacao do WhatsApp de uma loja (KAM-543)
+      #
+      # A Meta so aceita os pedidos nas 24 horas a seguir a ligacao. Uma hora e *proposta*; as 12 horas sao do KAM-017.
+      - alert: sincronizacao_por_pedir
+        expr: 'max(guia_sincronizacao_por_pedir_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com o numero ligado ha mais de uma hora, e a Meta ainda nao aceitou pedir-lhe a sincronizacao. As 24 horas falha.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
+
+      - alert: sincronizacao_por_acabar
+        expr: 'max(guia_sincronizacao_por_acabar_age_seconds) > 43200'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P3
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com a sincronizacao do WhatsApp por acabar ha mais de 12 horas, ou que passou do prazo e precisa de ligar outra vez.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
+
+      - alert: sincronizacoes_por_medir
+        expr: 'absent(guia_sincronizacao_por_pedir_age_seconds) or absent(guia_sincronizacao_por_acabar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as sincronizacoes das lojas; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
+
       # ---------------------------------- a loja que cumpriu tudo e nao se activa (KAM-547)
       #
       # Conta desde o teste passado. Uma hora e *proposta*. O registo do lote diz a loja e o que lhe falta.
