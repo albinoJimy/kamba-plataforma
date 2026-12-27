@@ -65,7 +65,8 @@ import {
   SQL_LARGAR_O_PONTO,
   SQL_LIGAR_CANAL,
   SQL_LIMPAR_RECURSOS,
-  SQL_PIN_DO_NUMERO,
+  SQL_REGISTO_ANTERIOR,
+  SQL_HERDAR_REGISTO,
   SQL_PONTO_DE_SALVAGUARDA,
   SQL_REABRIR,
   SQL_RECURSOS,
@@ -293,9 +294,13 @@ class BaseFalsa implements ClienteSql {
       this.pinRef = null;
       return { rows: [{ channel_id: null }] as T[] };
     }
-    if (texto === SQL_PIN_DO_NUMERO) {
+    if (texto === SQL_HERDAR_REGISTO) {
+      this.pinRef = String(valores[2]);
+      return { rows: [] };
+    }
+    if (texto === SQL_REGISTO_ANTERIOR) {
       const comPin = [...this.linhas.values()].find((l) => l.tenant_id === valores[0] && l.phone_number_id === valores[1] && l.pin_ref !== null);
-      return { rows: (comPin === undefined ? [] : [{ pin_ref: comPin.pin_ref }]) as T[] };
+      return { rows: (comPin === undefined ? [] : [{ pin_ref: comPin.pin_ref, registo_pedidos: [] }]) as T[] };
     }
     if (texto === SQL_GUARDAR_PIN) {
       this.pinRef = String(valores[2]);

@@ -83,6 +83,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import type { Logger } from "../logger/index.ts";
+import { SecretAusenteError } from "../secrets/index.ts";
 import {
   CAMPOS_DE_WEBHOOK,
   type ClienteSql,
@@ -136,13 +137,19 @@ import {
   SQL_VOLTAR_AO_PONTO,
 } from "./consultas.ts";
 import { compararCampos } from "./graph.ts";
-import { SQL_PIN_DO_NUMERO } from "./registo.ts";
+import { SQL_HERDAR_REGISTO, SQL_REGISTO_ANTERIOR } from "./registo.ts";
 import { METRICAS, type Metricas, type MotivoDeRecusa } from "./metricas.ts";
 
 /** O canal deste tenant que caiu, como o `SQL_CANAL_A_RELIGAR` o devolve. */
 interface CanalCaido {
   readonly id: string;
   readonly token_ref: string;
+}
+
+/** O PIN de uma ligação anterior deste número, e as horas a que se pediu o registo (KAM-548). */
+interface RegistoAnterior {
+  readonly pin_ref: string;
+  readonly registo_pedidos: readonly Date[];
 }
 
 /** O código SQLSTATE de violação de unicidade. */
@@ -442,8 +449,7 @@ export class Onboarding {
     ]);
     let aberta = abertas.rows[0];
     // O número pode já estar registado na Meta com o PIN de uma ligação anterior, e com outro ela recusa-o (KAM-548).
-    const { rows: comPin } = await this.#d.sql.query<{ pin_ref: string }>(SQL_PIN_DO_NUMERO, [entrada.tenant_id, entrada.phone_number_id]);
-    const pinDoNumero = comPin[0]?.pin_ref ?? null;
+    const anterior = await this.#registoAnterior(entrada);
     if (aberta === undefined) {
       const { rows } = await this.#d.sql.query<Tentativa>(SQL_TENTATIVA, [
         entrada.tenant_id,
@@ -469,8 +475,10 @@ export class Onboarding {
       const token = await this.#trocarEGuardar(aberta, entrada.code);
       // Guarda-se também numa ligação em coexistência: é o que se sabe do PIN do número, e pode voltar a ser preciso.
       // Não entra nos recursos: não foi esta volta que o criou, e desfazê-la não o pode apagar.
-      if (pinDoNumero !== null) await this.#d.sql.query(SQL_GUARDAR_PIN, [aberta.id, aberta.tenant_id, pinDoNumero]);
-      const pinRef = pinDoNumero ?? (modo === "cloud_only" ? await this.#guardarPin(aberta) : null);
+      if (anterior !== null) {
+        await this.#d.sql.query(SQL_HERDAR_REGISTO, [aberta.id, aberta.tenant_id, anterior.pin_ref, anterior.registo_pedidos]);
+      }
+      const pinRef = anterior?.pin_ref ?? (modo === "cloud_only" ? await this.#guardarPin(aberta) : null);
       await this.#d.sql.query(SQL_LIGAR_CANAL, [aberta.id, aberta.tenant_id, canal.id]);
       await this.#subscrever(aberta, entrada.waba_id, token.claro);
       const religados = await this.#d.sql.query(SQL_RELIGAR_CANAL, [
@@ -497,6 +505,20 @@ export class Onboarding {
     await this.#revogarAntigos([canal.token_ref], entrada.tenant_id, "onboarding_religado");
     this.#d.log?.info({ outcome: "onboarding_religado", tenant_id: entrada.tenant_id });
     return { tentativa, novo: true };
+  }
+
+  /** O que se sabe do registo deste número na Meta, ou `null`. Um PIN que o cofre perdeu não serve: cunha-se outro. */
+  async #registoAnterior(entrada: ResultadoDoEs): Promise<RegistoAnterior | null> {
+    const { rows } = await this.#d.sql.query<RegistoAnterior>(SQL_REGISTO_ANTERIOR, [entrada.tenant_id, entrada.phone_number_id]);
+    const anterior = rows[0];
+    if (anterior === undefined) return null;
+    try {
+      await this.#d.cofre.get(anterior.pin_ref); // kamba:secrets-inventory dinamico o pin_ref que o onboarding guardou; alcanca meta_pin_2fa, instancia do tenant
+      return anterior;
+    } catch (erro) {
+      if (erro instanceof SecretAusenteError) return null;
+      throw erro;
+    }
   }
 
   /** A tentativa parada deste WABA, de volta a `iniciado`. Levanta se não reabrir. */

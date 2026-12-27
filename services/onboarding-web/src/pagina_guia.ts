@@ -106,7 +106,7 @@ const GUIAO = `
   var RECUSADA='O número não ficou ligado. Espere uns minutos e toque outra vez em «Ligar o WhatsApp», com o número que deu no registo. Se voltar a falhar, fale com o seu contacto da KAMBÁ.';
   var CAIU='O número da loja foi desligado da KAMBÁ. Para o ligar outra vez, toque em «Ligar o WhatsApp».';
   // KAM-548. Quem desliga a confirmação é o dono, na conta dele: o PIN nunca se pede.
-  var PIN='O número está ligado, mas ainda não consegue enviar mensagens, porque tem na Meta uma confirmação em dois passos com outro PIN. No Gestor do WhatsApp, abra as definições do número, escolha «Confirmação em dois passos» e desligue-a. Tentamos outra vez sozinhos, no máximo dentro de 24 horas. Se não conseguir desligá-la, fale com o seu contacto da KAMBÁ.';
+  var PIN='O número está ligado, mas ainda não consegue enviar mensagens, porque tem na Meta uma confirmação em dois passos com outro PIN. No Gestor do WhatsApp, abra as definições do número, escolha «Confirmação em dois passos» e desligue-a. Depois não precisa de fazer mais nada: tentamos outra vez sozinhos, e pode demorar um dia ou mais. Se não conseguir desligá-la, fale com o seu contacto da KAMBÁ.';
   function desenharItens(itens){
     lista.textContent='';
     (itens||[]).forEach(function(i){
