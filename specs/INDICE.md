@@ -612,6 +612,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-537 | O que ficou de fora da criação de lojas: a loja que pára no primeiro passo, os recursos órfãos e o abandono | feature | M | P2 | 1 | KAM-530 |
 | KAM-538 | O dono sabe sempre o que se decidiu, e a consola `/equipa` | feature | M | P1 | 1 | KAM-196, KAM-530, KAM-531 |
 | KAM-540 | Os casos que o sistema abre e ninguém vê | feature | M | P1 | 1 | KAM-484, KAM-529, KAM-538 |
+| KAM-541 | O número ligado a uma loja é mesmo o do dono | fix | M | P1 | 1 | KAM-093, KAM-239 |
 | KAM-542 | Uma decisão sobre uma loja limitada que falha sempre dá alerta | fix | S | P2 | 1 | KAM-529, KAM-540 |
 
 ### EPIC-10 — Spikes, Validação e Gates
