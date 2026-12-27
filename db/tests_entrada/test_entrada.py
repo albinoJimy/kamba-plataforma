@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
@@ -313,20 +314,20 @@ class ComEntrada(unittest.TestCase):
 
     def post(self, corpo: bytes, assinatura: str | None, *, porta: int | None = None):
         """Devolve `(codigo, corpo)`. Um 4xx/5xx nao e excepcao: e o resultado."""
-        cabecalhos = {"content-type": "application/json"}
+        cabecalhos = {"content-type": "application/json", "connection": "close"}
         if assinatura is not None:
             cabecalhos["x-hub-signature-256"] = assinatura
-        pedido = urllib.request.Request(
-            f"http://127.0.0.1:{porta or self.gwy.porta}/wa/webhook",
-            data=corpo,
-            headers=cabecalhos,
-            method="POST",
-        )
+        cliente = http.client.HTTPConnection("127.0.0.1", porta or self.gwy.porta, timeout=30)
+        self.addCleanup(cliente.close)
+        self.escrita_partida = False
         try:
-            with urllib.request.urlopen(pedido, timeout=30) as resposta:
-                return resposta.status, resposta.read().decode("utf-8", "replace")
-        except urllib.error.HTTPError as erro:
-            return erro.code, erro.read().decode("utf-8", "replace")
+            cliente.request("POST", "/wa/webhook", corpo, cabecalhos)
+        except (BrokenPipeError, ConnectionResetError):
+            # O servidor respondeu sem esperar pelo resto do corpo, e fechou (KAM-502). A resposta
+            # ja ca esta e le-se a seguir; se nao houver nenhuma, o `getresponse` levanta.
+            self.escrita_partida = True
+        resposta = cliente.getresponse()
+        return resposta.status, resposta.read().decode("utf-8", "replace")
 
     def get_verificacao(self, token: str, desafio: str, modo: str = "subscribe"):
         from urllib.parse import urlencode
@@ -496,6 +497,26 @@ class TestAssinatura(ComEntrada):
         codigo, _ = self.post(grande, assinar(grande, APP_SECRET_ACTUAL))
         self.assertEqual(codigo, 413)
         self.assertEqual(self.jobs_na_fila(), set())
+
+    def test_o_413_le_se_com_o_corpo_ainda_a_meio(self) -> None:
+        """KAM-502: o GWY responde e fecha sem ler o corpo, e quem ainda o escrevia tem de saber porque.
+
+        Dezasseis mebibytes nao cabem nas filas do nucleo: a escrita parte-se sempre, e nao so com a
+        maquina ocupada, que era o que fazia falhar o ensaio de cima de vez em quando.
+        """
+        codigo, corpo = self.post(b"{" + b" " * (16 * 1_048_576), None)
+        self.assertEqual((codigo, corpo), (413, "payload too large"))
+        self.assertTrue(self.escrita_partida, "o corpo saiu inteiro: o ensaio nao provou nada")
+        self.assertEqual(self.jobs_na_fila(), set())
+
+    def test_o_413_nao_espera_pelo_corpo(self) -> None:
+        """O tecto confere-se no cabecalho: com o corpo por mandar, a resposta ja saiu."""
+        with socket.create_connection(("127.0.0.1", self.gwy.porta), timeout=10) as ligacao:
+            ligacao.sendall(
+                b"POST /wa/webhook HTTP/1.1\r\nHost: gwy\r\nContent-Type: application/json\r\n"
+                b"Content-Length: 1048578\r\n\r\n{"
+            )
+            self.assertIn(b" 413 ", ligacao.recv(4096).split(b"\r\n")[0])
 
     def test_o_gwy_conta_as_falhas_de_assinatura(self) -> None:
         # O **delta**, e nao o valor: o processo e partilhado pela classe, e um

@@ -94,6 +94,27 @@ export const SQL_PONTOS_ACTIVOS = `
    ORDER BY lower(nome), id
 `;
 
+/**
+ * Os activos, e se cada um tem o carrinho todo (KAM-391). Um artigo por repartir há em qualquer um;
+ * de um repartido conta o que está livre no ponto de stock ligado a este.
+ */
+export const SQL_PONTOS_DO_CARRINHO = `
+  SELECT p.*, t.tem_tudo
+    FROM (SELECT ${COLUNAS} FROM platform.pickup_points WHERE tenant_id = $1 AND activo) p
+   CROSS JOIN LATERAL (
+     SELECT coalesce(bool_and(d.pontos = 0 OR d.livres >= c.qty), true) AS tem_tudo
+       FROM (SELECT sku, sum(qty) AS qty FROM unnest($2::text[], $3::bigint[]) AS u (sku, qty) GROUP BY sku) c
+      CROSS JOIN LATERAL (
+        SELECT count(*) AS pontos,
+               coalesce(sum(n.quantidade - n.reservada) FILTER (WHERE s.levantamento_ponto_id = p.id), 0) AS livres
+          FROM platform.stock_levels n
+          JOIN platform.stock_points s ON s.tenant_id = n.tenant_id AND s.id = n.ponto_id
+         WHERE n.tenant_id = $1 AND n.sku = c.sku
+      ) d
+   ) t
+   ORDER BY lower(p.nome), p.id
+`;
+
 /** Todos, com os desligados no fim. É a página do dono. */
 export const SQL_PONTOS_DA_LOJA = `
   SELECT ${COLUNAS}

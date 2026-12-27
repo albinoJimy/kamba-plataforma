@@ -194,7 +194,16 @@ class TestGerar(unittest.TestCase):
         """O que o manifesto diz diferente do compose e o que esta em duas tabelas, e mais nada."""
         self.assertEqual(set(STAGING.comandos), {("prometheus", "--storage.tsdb.retention.time=15d")})
         # O valor, e nao so a chave: e o que diz que endereco conta para os limites de pedidos.
-        self.assertEqual(STAGING.literais, {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2")})
+        self.assertEqual(STAGING.literais, {
+            ("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2"),
+            # KAM-499: a releitura corre em staging desde 2026-12-26, e o alerta tem de o saber.
+            ("onboarding-lote", "KAMBA_RELEITURA_DOS_CONTEUDOS"): ("desligada", "ligada"),
+            # KAM-507: a rota interna do lote, como em `prod`.
+            ("onboarding-lote", "LOTE_INTERNO_HOST"): ("onboarding-lote-interno", "0.0.0.0"),
+            ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"): (
+                "http://onboarding-lote-interno:3015", "http://onboarding-lote:3015",
+            ),
+        })
         texto = (RAIZ / gerar.MANIFESTOS / "onboarding-web.yaml").read_text(encoding="utf-8")
         self.assertIn('name: "ONBOARDING_PROXIES_DE_CONFIANCA"\n                  value: "2"\n', texto)
         self.assertEqual(set(STAGING.trocados), {"./envoy/envoy.yaml", "./staging/Caddyfile"})

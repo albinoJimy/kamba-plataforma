@@ -65,6 +65,7 @@ interface Decisoes {
   sha: Buffer;
   decisao: Decisao;
   origem: Origem;
+  regras: readonly string[];
 }
 
 interface Opcoes {
@@ -99,7 +100,7 @@ function base(opcoes: Opcoes = {}) {
         return {
           rows: decisoes
             .filter((d) => d.sujeitoTipo === tipo && d.sujeitoRef === ref && d.versao === versao && d.sha.equals(sha))
-            .map((d) => ({ decisao: d.decisao, origem: d.origem })),
+            .map((d) => ({ decisao: d.decisao, origem: d.origem, regras: d.regras })),
         };
       }
       if (sql === SQL_GRAVAR) {
@@ -109,6 +110,7 @@ function base(opcoes: Opcoes = {}) {
           decisao: parametros[4] as Decisao,
           versao: String(parametros[6]),
           origem: parametros[7] as Origem,
+          regras: parametros[5] as string[],
           sha: Buffer.from(parametros[8] as Uint8Array),
         });
         return { rows: [] };
@@ -186,6 +188,7 @@ function base(opcoes: Opcoes = {}) {
       sha: Buffer.from(conteudoSha256({ categoria_declarada: categoria, textos: [nome] })),
       decisao,
       origem,
+      regras: [],
     });
   return {
     comTenant,

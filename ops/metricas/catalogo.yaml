@@ -510,6 +510,15 @@ metricas:
     ajuda: 1 se a tarefa que rele os conteudos corre neste ambiente.
     etiquetas: []
 
+  # ------------------------------------- os nomes por rever (KAM-503)
+  - nome: review_nomes_parados
+    tipo: gauge
+    fonte: packages/core-ts/src/revisao/metricas.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Nomes de produtos a espera de uma pessoa ha mais tempo do que o prometido.
+    etiquetas: []
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de

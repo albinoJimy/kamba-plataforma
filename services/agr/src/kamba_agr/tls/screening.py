@@ -51,7 +51,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from kamba_core.catalogo.screening import DECISOES, PERMITIDA, REGRA_REVISAO_PENDENTE, ResultadoDoScreen
+from kamba_core.catalogo.screening import (
+    DECISOES,
+    PERMITIDA,
+    REGRA_REVISAO_PENDENTE,
+    SEM_LEITURA,
+    ResultadoDoScreen,
+)
 from kamba_core.destinos import FINALIDADE_CLASSIFICACAO, FINALIDADE_CONDICOES, FINALIDADE_CONTEUDO
 
 from .com import ClienteDoCom
@@ -107,6 +113,10 @@ def _resultado(valor: Mapping[str, Any], *, do_produto: bool = False) -> Resulta
     publicavel — uma `condicional` anterior do mesmo texto espera por humano —
     chega ao pipeline como `condicional` com a `revisao_pendente` no fim, que e
     o que o `publish-product` vai recusar. Sem o campo, levanta.
+
+    **Sem leitura do classificador** (KAM-500) a resposta e o que ja la estava: um
+    texto aprovado antes continua aprovado, uma recusa anterior continua a ser uma
+    recusa, e so sem nenhuma das duas e que falta ler.
     """
     decisao = valor.get("decisao")
     regras = valor.get("regras")
@@ -124,7 +134,16 @@ def _resultado(valor: Mapping[str, Any], *, do_produto: bool = False) -> Resulta
         publicavel = valor.get("publicavel")
         if not isinstance(publicavel, bool):
             raise ScreeningIndisponivelError("publicavel em falta")
-        if decisao == PERMITIDA and not publicavel:
+        sem_leitura = regras[-1:] == [SEM_LEITURA]
+        if publicavel:
+            # Uma pessoa pode ter aprovado o que o motor volta a achar duvidoso (KAM-503): a decisao dela vale.
+            return ResultadoDoScreen(
+                decisao=PERMITIDA,
+                regras=tuple(regras[:-1] if sem_leitura else regras),
+                versao_politica=versao,
+                confianca=float(confianca),
+            )
+        if decisao == PERMITIDA or (sem_leitura and valor.get("motivo") in ("bloqueada", "por_rever")):
             return ResultadoDoScreen(
                 decisao="condicional",
                 regras=(*regras, REGRA_REVISAO_PENDENTE),

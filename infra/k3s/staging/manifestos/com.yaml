@@ -65,6 +65,8 @@ items:
               env:
                 - name: "COM_CANCELAMENTO"
                   value: "1"
+                - name: "COM_CODIGO_DE_BARRAS"
+                  value: "1"
                 - name: "COM_DELIVERY_ENABLED"
                   value: "1"
                 - name: "COM_FICHA_DO_PRODUTO"
@@ -76,6 +78,8 @@ items:
                 - name: "COM_PAINEL_DO_DIA"
                   value: "1"
                 - name: "COM_PONTOS_DE_LEVANTAMENTO"
+                  value: "1"
+                - name: "COM_PONTOS_DE_STOCK"
                   value: "1"
                 - name: "COM_PREPARACAO"
                   value: "1"

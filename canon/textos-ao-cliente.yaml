@@ -539,6 +539,25 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.ponto_indisponivel"
 
+  # KAM-391, propostas: a loja reparte o stock por pontos, e nem todos têm o carrinho inteiro.
+  - id: vendedor_ponto_sem_tudo
+    texto: "Nesse ponto não há tudo o que pediu. Escolha outro na lista."
+    accao_seguinte: "escolher outro ponto na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.ponto_sem_tudo"
+
+  - id: vendedor_nenhum_ponto_com_tudo
+    texto: "Nenhum ponto de levantamento tem, sozinho, tudo o que pediu. O que quer mudar no carrinho?"
+    accao_seguinte: "alterar ou remover um artigo, ou falar com um colega, na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.nenhum_com_tudo"
+
+  - id: vendedor_nenhum_ponto_com_o_artigo
+    texto: "Nenhum ponto de levantamento tem agora este artigo nessa quantidade. Pode mudar o carrinho ou falar com um colega da loja."
+    accao_seguinte: "mudar o carrinho ou falar com um colega, na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.nenhum_com_o_artigo"
+
   - id: vendedor_sem_pontos
     texto: "A loja ainda não indicou onde se levantam os pedidos, e por isso não consigo registar o seu por aqui. Prefere falar com um colega da loja?"
     accao_seguinte: "falar com um colega, no botão da mesma mensagem"
@@ -1355,10 +1374,16 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.escreva_o_bairro"
 
   - id: vendedor_entrega_referencia
-    texto: "Escreva a rua e um ponto de referência para a entrega, ou envie a localização no botão. Se a entrega é noutro sítio, escreva «outra zona»."
-    accao_seguinte: "escrever a rua e a referência, ou enviar a localização"
+    texto: "Escreva a rua e um ponto de referência para a entrega. Se a entrega é noutro sítio, escreva «outra zona»."
+    accao_seguinte: "escrever a rua e a referência"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.referencia"
+
+  - id: botao_da_localizacao
+    texto: "Se preferir, envie a localização neste botão."
+    accao_seguinte: "enviar a localização, ou escrever a rua que a mensagem anterior pede"
+    copias:
+      - "packages/core-ts/src/resposta/efeito.ts#TEXTO_DO_BOTAO_DA_LOCALIZACAO"
 
   - id: vendedor_entrega_morada_guardada
     texto: "A loja recebe a morada com o pedido. Se faltar alguma coisa, escreva-a antes de confirmar."
@@ -1502,7 +1527,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.alterar_o_que"
 
   - id: vendedor_revisao_ponto_unico
-    texto: "A loja só tem este ponto de levantamento."
+    texto: "Este é o único ponto onde pode levantar este pedido."
     parte_de: vendedor_revisao_refeito
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.ponto_unico"
@@ -1970,8 +1995,8 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.recebido"
 
   - id: comprovativo_adiado
-    texto: "Recebi o comprovativo do pedido {numero}, que ainda está a ser guardado. Não precisa de esperar nem de o enviar outra vez. Quem confirma o pagamento é a loja, na conta dela, e a resposta chega-lhe aqui."
-    accao_seguinte: "esperar pela resposta da loja, sem enviar outra vez"
+    texto: "O comprovativo do pedido {numero} ainda não ficou guardado, e continuo a tentar. Se ele não chegar à loja, ela pode pedir-lhe que o envie outra vez. Quem confirma o pagamento é a loja, na conta dela, e a resposta chega-lhe aqui."
+    accao_seguinte: "esperar pela resposta da loja, e enviar outra vez se ela o pedir"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#TEXTOS_DO_COMPROVATIVO.adiado"
 
@@ -2059,5 +2084,7 @@ fora_do_registo:
     razao: "texto ao lojista, na pagina do guia"
   - copia: "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#AVISO_AO_DONO"
     razao: "aviso ao lojista de que chegou um comprovativo"
+  - copia: "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py#AVISO_AO_DONO_SEM_PAINEL"
+    razao: "o mesmo aviso, na loja sem a pagina do pagamento no painel"
   - copia: "services/agr/src/kamba_agr/tls/dados_bancarios.py#MENSAGEM_COM_CODIGO"
     razao: "expressao que le a mensagem do dono, nao um texto"

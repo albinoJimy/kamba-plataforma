@@ -463,11 +463,21 @@ ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_d
 REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
 REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
+#: KAM-503: o nome que espera por uma pessoa. O numero da revisao e provisorio.
+REV_REVER_NOMES = "db/migrations/versions/0151_rever_nomes.py"
+NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
+PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
+AVISOS_AO_DONO_DO_AGR = "services/agr/src/kamba_agr/eventos/ao_dono.py"
+TOOLS_DO_CATALOGO = "services/agr/src/kamba_agr/tls/catalogo_tools.py"
+#: KAM-500: o que ninguem leu. O numero da revisao tambem e provisorio.
+REV_POR_LER = _revisao_por_glob("*_por_ler_nao_e_recusado.py")
+PUBLICAR_OS_PEDIDOS = "services/com/src/releitura/publicar.ts"
 REANALISE = "packages/core-ts/src/screening/reanalise.ts"
 RELEITURA = "packages/core-ts/src/screening/releitura.ts"
 RETIRADA = "packages/core-ts/src/screening/retirada.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
+APOIO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
 AJUDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ajuda.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
@@ -491,6 +501,10 @@ REV_DONO_NOVO = _revisao_por_glob("*_o_que_esperava_pelo_dono.py")
 #: KAM-484: quem decide pagamentos identifica-se pela chave.
 REV_QUEM_DECIDE = _revisao_por_glob("*_quem_decide_pagamentos.py")
 PORTAO = "infra/modules/host-base/kamba_breakglass.py"
+#: KAM-391: o stock por ponto da loja.
+REV_PONTOS_DE_STOCK = _revisao_por_glob("*_pontos_de_stock.py")
+REV_ORDEM_DAS_TRANCAS = _revisao_por_glob("*_ordem_das_trancas_do_stock.py")
+STOCK_POR_PONTO = "services/com/src/stock/pontos.ts"
 #: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
 REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
 COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py"
@@ -515,6 +529,8 @@ REV_CONSUMO_DE_STOCK = _revisao_por_glob("*_stock_consumir_reservas.py")
 
 #: KAM-390: o stock escrito pelo dono e a importacao. Pelo nome, como as de cima.
 REV_STOCK_DO_DONO = _revisao_por_glob("*_stock_do_dono_e_importacao.py")
+#: KAM-385: o codigo de barras. Pelo nome, como as de cima.
+REV_CODIGO_DE_BARRAS = _revisao_por_glob("*_codigo_de_barras.py")
 AUDITORIA = "db/auditoria.py"
 #: KAM-009: a revisao do consumo de limites e a suite que a prova.
 REV7 = "db/migrations/versions/0007_ten_uso_e_limites.py"
@@ -5762,8 +5778,8 @@ MUTACOES = [
      AGR_UNIT),
     # `test_depois_de_uma_imagem_a_zona_escrita_ainda_se_percebe`.
     ('agr: uma imagem retira a pergunta da entrega', AG_VEN_ENVIO,
-     '        return {**resposta, **com_a_pergunta_de_pe(estado)}\n',
-     '        return resposta\n',
+     '        return {**resposta, **com_a_pergunta_de_pe(estado), **acerto}\n',
+     '        return {**resposta, **acerto}\n',
      AGR_UNIT),
     # `test_a_legenda_e_o_texto_do_turno` (KAM-384).
     ('agr: a legenda de uma imagem deixa de ser texto', AG_ESTADO,
@@ -5777,8 +5793,23 @@ MUTACOES = [
      AGR_UNIT),
     # `test_da_uma_so_resposta_ate_o_cliente_dizer_outra_coisa`.
     ('agr: um album volta a dar uma resposta por fotografia', AG_TURNO,
-     'INTERVALO_DO_ALBUM_S: Final = 10.0',
+     'INTERVALO_DO_ALBUM_S: Final = 30.0',
      'INTERVALO_DO_ALBUM_S: Final = -1.0',
+     AGR_UNIT),
+    # `test_a_primeira_que_morreu_a_meio_nao_cala_a_seguinte`.
+    ('agr: uma fotografia sem resposta entregue cala a seguinte', AG_TURNO,
+     '            and (not foto.next or bool(foto.interrupts))\n',
+     '',
+     AGR_UNIT),
+    # `test_paga_ou_entregue_a_imagem_ja_nao_fala_de_pagamento` (KAM-508).
+    ('agr: a venda paga continua por pagar na conversa', AG_VEN_ENCOMENDAS,
+     '    return {} if por_pagar else {"stage": "done"}\n',
+     '    return {}\n',
+     AGR_UNIT),
+    # `test_por_pagar_vencida_ou_sem_se_saber_continua` (KAM-508).
+    ('agr: um pedido por pagar da-se por pago', AG_VEN_ENCOMENDAS,
+     '    por_pagar = any(e.estado in ESTADOS_POR_PAGAR and e.entrega is None for e in lidas)\n',
+     '    por_pagar = False\n',
      AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
@@ -5896,6 +5927,16 @@ MUTACOES = [
     ('resposta: o reenvio usa a chave do turno', RESPOSTA_EFEITO,
      '      return reenviar(bd, enviar, { ...pedido, idempotencyKey: chaveDoReenvio(pedido.idempotencyKey) });',
      '      return reenviar(bd, enviar, pedido);',
+     SAIDA),
+    # KAM-505: «a pergunta da morada sai como texto, e o botão da localização a seguir».
+    ('resposta: a pergunta da morada volta para dentro do botao', RESPOSTA_EFEITO,
+     '          ? { tipo: "texto", texto: r.texto }\n',
+     '          ? { tipo: r.pedeLocalizacao ? "localizacao" : "texto", texto: r.texto }\n',
+     SAIDA),
+    # KAM-505: «um erro no envio do botão da localização não desfaz a entrega da pergunta».
+    ('resposta: um erro do botao da localizacao desfaz a entrega', RESPOSTA_EFEITO,
+     '    if (erro instanceof Error) motivo = erro.name;\n',
+     '    throw erro;\n',
      SAIDA),
     # KAM-227: o token e o do primeiro canal do tenant, e nao o do pedido:
     # «um canal que não é o do pedido não serve: sem_canal».
@@ -7766,6 +7807,15 @@ MUTACOES = [
      "pass  # sem RLS",
      "tests_produtos"),
     # O `test_a_outra_loja_nao_a_le_nem_a_avanca` tem de morder.
+    # KAM-385, em `tests/test_codigo_de_barras_schema.py`: `test_e_unico_por_loja_tambem_com_o_zero_a_frente`,
+    # `test_um_arquivado_ou_apagado_larga_o_codigo`, `test_recusa_o_que_nao_e_um_codigo` e o do `downgrade`.
+    ("codigo: dois produtos com o mesmo", REV_CODIGO_DE_BARRAS,
+     "CREATE UNIQUE INDEX offer_terms_codigo_barras_uq", "CREATE INDEX offer_terms_codigo_barras_uq", "tests"),
+    ("codigo: o arquivado nao o larga", REV_CODIGO_DE_BARRAS,
+     " AND deleted_at IS NULL AND estado <> 'arquivado'", " AND deleted_at IS NULL", "tests"),
+    ("codigo: o algarismo de controlo nao conta", REV_CODIGO_DE_BARRAS,
+     "THEN ({SOMA}) % 10 = 0", "THEN ({SOMA}) % 10 >= 0", "tests"),
+    ("codigo: a descida apaga os codigos", REV_CODIGO_DE_BARRAS, "    if linhas:\n", "    if False:\n", "tests"),
     # ------------------------------------------- KAM-053, o ledger de pagamentos
     #
     # Nove, e cada uma ataca **uma** barreira do ticket. A ordem e a do que custa
@@ -8638,8 +8688,8 @@ MUTACOES = [
     # `test_o_lote_ve_os_publicados_sem_decisao_com_a_categoria_mais_recente`
     # tem de a matar.
     ('screening: a re-analise deixa de comparar o conteudo decidido', SCREENING_SQL,
-     "AND d.conteudo_sha256 = sha256(convert_to(",
-     "AND d.conteudo_sha256 = d.conteudo_sha256 OR NULL = sha256(convert_to(",
+     "AND l.conteudo_sha256 = sha256(convert_to(",
+     "AND l.conteudo_sha256 = l.conteudo_sha256 OR NULL = sha256(convert_to(",
      "tests"),
     # KAM-119: uma decisao sobre outro texto voltava a esconder o publicado da
     # re-analise (achado 1 da revisao adversarial do KAM-222). O
@@ -9033,6 +9083,15 @@ MUTACOES = [
      "     AND v.publicado\n     AND {_ACTIVA}\n   GROUP BY", PRODUTOS),
     ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
      "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
+    # KAM-385, em `tests_produtos/test_ajuda.py`: `test_um_artigo_pausado_nao_se_encontra_pelo_codigo`,
+    # `test_a_igual_ganha_a_que_so_difere_nos_hifenes` e `test_o_codigo_de_doze_e_o_de_treze_com_o_zero_sao_o_mesmo`.
+    ("codigo: mostra um artigo pausado", IDX_AJUDA,
+     "     WHERE v.tenant_id = {_DO_TENANT} AND v.publicado AND {_ACTIVA}\n  ), n AS",
+     "     WHERE v.tenant_id = {_DO_TENANT} AND {_ACTIVA}\n  ), n AS", PRODUTOS),
+    ("codigo: a referencia igual nao ganha a parecida", IDX_AJUDA, "   WHERE grau = melhor\n", "   WHERE true\n", PRODUTOS),
+    ("codigo: o de doze nao e o de treze com o zero", IDX_AJUDA,
+     "        ON lower(v.sku) = d.dita OR lpad(o.codigo_barras, 14, '0') = d.codigo\n",
+     "        ON lower(v.sku) = d.dita OR o.codigo_barras = d.codigo\n", PRODUTOS),
     ("ajuda: uma loja suspensa continua a oferecer", IDX_AJUDA,
      " AND t.estado = 'ativo')", ")", PRODUTOS),
     ("ajuda: material de construcao deixa de ser uma categoria", "libs/py-core/src/kamba_core/idx/filtros.py",
@@ -9589,6 +9648,134 @@ MUTACOES = [
      "    levantamento = ponto;",
      "    if (!semPonto(ponto)) levantamento = ponto;",
      "tests_entrada"),
+    # ------------------------------ KAM-391 (stock por ponto)
+    #
+    # A tabela dos niveis trava a sobrevenda na mesma: o que se perde e a recusa quando o ponto nao tem linha.
+    ("stock por ponto: um artigo sem linha no ponto reserva-se", REV_PONTOS_DE_STOCK,
+     "          IF NOT FOUND THEN\n            RAISE EXCEPTION 'stock_reservations: o ponto nao tem",
+     "          IF false THEN\n            RAISE EXCEPTION 'stock_reservations: o ponto nao tem",
+     "tests_encomendas"),
+    # Uma imagem do COM anterior reserva sem dizer o ponto, e ninguem da por isso.
+    ("stock por ponto: o total pode nao ser a soma", REV_PONTOS_DE_STOCK,
+     "             WHERE s.pontos > 0\n",
+     "             WHERE false\n",
+     "tests_encomendas"),
+    ("stock por ponto: reparte-se com um so ponto", REV_PONTOS_DE_STOCK,
+     "WHERE p.tenant_id = v_tenant AND p.activo) < 2\n             OR",
+     "WHERE p.tenant_id = v_tenant AND p.activo) < 1\n             OR",
+     "tests_encomendas"),
+    ("stock por ponto: reparte-se por um ponto desligado", REV_PONTOS_DE_STOCK,
+     "WHERE p.tenant_id = v_tenant AND p.activo AND p.id = ANY (p_pontos)",
+     "WHERE p.tenant_id = v_tenant AND p.id = ANY (p_pontos)",
+     "tests_encomendas"),
+    # A reparticao fica a espera da libertacao, e a libertacao dela.
+    ("stock por ponto: a reparticao espera pela reserva", REV_PONTOS_DE_STOCK,
+     "AND r.estado = 'ativa' FOR UPDATE NOWAIT;",
+     "AND r.estado = 'ativa' FOR UPDATE;",
+     "tests_encomendas"),
+    ("stock por ponto: a encomenda de uma loja ganha outro ponto", REV_PONTOS_DE_STOCK,
+     "(v_reserva.so_deste IS NULL OR m.ponto_id = v_reserva.so_deste)",
+     "true",
+     "tests_encomendas"),
+    ("stock por ponto: desliga-se um ponto com stock", REV_PONTOS_DE_STOCK,
+     "AND n.ponto_id = NEW.id AND n.quantidade > 0",
+     "AND n.ponto_id = NEW.id AND false",
+     "tests_encomendas"),
+    ("stock por ponto: onze activos", REV_PONTOS_DE_STOCK,
+     "          ) >= 10 THEN",
+     "          ) >= 11 THEN",
+     "tests_encomendas"),
+    ("stock por ponto: declara-se outro total num artigo repartido", REV_PONTOS_DE_STOCK,
+     "            ELSIF p_quantidade IS DISTINCT FROM (",
+     "            ELSIF false AND p_quantidade IS DISTINCT FROM (",
+     "tests_encomendas"),
+    ("stock por ponto: a descida perde a segunda parte da linha", REV_PONTOS_DE_STOCK,
+     "sum(qty) AS qty\n            FROM {RESERVAS}",
+     "min(qty) AS qty\n            FROM {RESERVAS}",
+     "tests_encomendas"),
+    # Quem levanta numa loja recebia uma unidade que esta noutra.
+    ("stock por ponto: a reserva sai de um ponto qualquer", "services/com/src/reservations/reserve.ts",
+     'ponto["serve"] === true ? ',
+     'ponto["serve"] !== null ? ',
+     "tests_entrada"),
+    ("stock por ponto: uma linha so sai de um ponto", "services/com/src/reservations/reserve.ts",
+     "    if (falta === 0) return partes;\n",
+     "    return falta === 0 ? partes : null;\n",
+     "tests_entrada"),
+    ("stock por ponto: propoe-se uma loja sem o artigo", "services/com/src/levantamento/escolha.ts",
+     'linha["tem_tudo"] !== false',
+     'linha["tem_tudo"] !== null',
+     "tests_entrada"),
+    # O dono conta por cima de uma venda que nao viu.
+    ("stock por ponto: grava-se sobre uma leitura velha", STOCK_POR_PONTO,
+     "  if (antes.versao !== pedido.versao) return conflito(",
+     "  if (antes.versao === null) return conflito(",
+     "tests_entrada"),
+    ("stock por ponto: desligar o penultimo deixa o artigo repartido", STOCK_POR_PONTO,
+     "agora.filter((p) => p.activo).length < 2",
+     "agora.filter((p) => p.activo).length < 0",
+     "tests_entrada"),
+    ("stock por ponto: o assistente reparte", STOCK_POR_PONTO,
+     'if (validado.actor.kind !== "dono" || !reparticaoValida(pedido))',
+     "if (!reparticaoValida(pedido))",
+     "tests_entrada"),
+    # Sem nenhuma loja com tudo, mandava escolher «outro na lista», e nao ha lista.
+    ("stock por ponto: o aviso manda escolher numa lista vazia",
+     "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "    if aviso == PONTO_SEM_STOCK and not pontos:\n",
+     "    if False:\n",
+     "agr_unit"),
+    # Os achados da revisao adversarial do KAM-391.
+    ("stock por ponto: o tardio so volta a reservar uma parte", "services/com/src/orders/late_payment.ts",
+     "pedida?.sku === libertada.sku ? Number(pedida.qty) : libertada.qty;",
+     "1;",
+     "tests_entrada"),
+    ("stock por ponto: o tardio nao larga a parte ainda activa", "services/com/src/orders/late_payment.ts",
+     "  if (linhas.some((linha) => linha.emParte)) {",
+     "  if (linhas.length === 0) {",
+     "tests_entrada"),
+    ("stock por ponto: libertar tranca as ofertas pela ordem da tabela", "services/com/src/reservations/consultas.ts",
+     'IN (SELECT sku FROM activas)\n   ORDER BY sku COLLATE "C" FOR UPDATE\n',
+     'IN (SELECT sku FROM activas)\n   ORDER BY sku FOR UPDATE\n',
+     "tests_encomendas"),
+    # KAM-501: a ordem das trancas. Com a da lingua da base, duas vias dos mesmos artigos matam-se.
+    ("ordem das trancas: o consumo segue a da lingua da base", REV_ORDEM_DAS_TRANCAS,
+     """DEPOIS = 'ORDER BY o.sku COLLATE "C"\\n'""",
+     """DEPOIS = 'ORDER BY o.sku COLLATE "en_US"\\n'""",
+     "tests_encomendas"),
+    ("ordem das trancas: a reserva segue a do carrinho", "services/com/src/reservations/reserve.ts",
+     "of pelaOrdemDasTrancas(pedido.linhas)) {",
+     "of pedido.linhas) {",
+     "tests_entrada"),
+    ("ordem das trancas: a reserva compara o texto e nao os bytes", "services/com/src/reservations/reserve.ts",
+     "Buffer.compare(Buffer.from(a.sku), Buffer.from(b.sku)) ||",
+     "(a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0) ||",
+     "tests_entrada"),
+    ("ordem das trancas: o tardio prende os artigos antes da encomenda", "services/com/src/orders/late_payment.ts",
+     "  await e.repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);\n",
+     "",
+     "tests_entrada"),
+    ("ordem das trancas: a do tardio e a da lingua da base", "services/com/src/reservations/consultas.ts",
+     'AND order_id = $2)\n   ORDER BY sku COLLATE "C" FOR UPDATE\n',
+     'AND order_id = $2)\n   ORDER BY sku FOR UPDATE\n',
+     "tests_encomendas"),
+    ("ordem das trancas: juntar todos segue a da lingua da base", "services/com/src/stock/pontos.ts",
+     'GROUP BY sku ORDER BY sku COLLATE "C") s',
+     "GROUP BY sku ORDER BY sku) s",
+     "tests_encomendas"),
+    ("stock por ponto: sem ponto com tudo a loja so entrega", "services/com/src/adapters/registo_proprio/index.ts",
+     "opcoesDeEntrega(lidas, pontos?.length !== 0, porEscolher)",
+     'opcoesDeEntrega(lidas, pontos?.some((p) => p["tem_tudo"] !== false) !== false, porEscolher)',
+     "tests_entrada"),
+    ("stock por ponto: reparte-se com o reservado errado", REV_PONTOS_DE_STOCK,
+     "IS DISTINCT FROM (SELECT o.stock_reservada FROM platform.offer_terms o",
+     "IS NULL AND 0 <> (SELECT o.stock_reservada FROM platform.offer_terms o",
+     "tests_encomendas"),
+    ("stock por ponto: a recusa da reserva desmente a dos pontos",
+     "services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py",
+     "            if sem_ponto or (delta",
+     "            if (delta",
+     "agr_unit"),
     # ------------------------------ KAM-474 (dias marcados num ponto)
     #
     # Dois periodos com o mesmo dia: a previsao e a conversa podem ler cada uma o seu.
@@ -10504,7 +10691,7 @@ export const MOVER_MORADAS =""",
      "tests_pagamentos"),
     # `test_sem_saber_quem_e_a_sessao_nao_abre_nem_escreve`.
     ("quem decide: sem identidade entra", PORTAO,
-     '    if perfil == PERFIL_PAGAMENTOS and not _PESSOA.fullmatch(pessoa or ""):\n',
+     '    if perfil in PERFIS_DA_CONSOLA and not _PESSOA.fullmatch(pessoa or ""):\n',
      '    if False:\n',
      "tests_pagamentos"),
     # `test_duas_chaves_da_mesma_pessoa_contam_uma_vez`.
@@ -11110,8 +11297,8 @@ export const MOVER_MORADAS =""",
      "          .filter(() => true),",
      "tests_lote"),
     ("releitura: uma venda recomeca a idade", RELEITURA,
-     "         v.desde,\n",
-     "         v.desde, (SELECT max(o.atualizado_at) FROM platform.offer_terms o WHERE o.tenant_id = por_ler.tenant_id::uuid),\n",
+     "         v.desde, por_ler.tentada_at,\n",
+     "         v.desde, por_ler.tentada_at, (SELECT max(o.atualizado_at) FROM platform.offer_terms o WHERE o.tenant_id = por_ler.tenant_id::uuid),\n",
      "tests_lote"),
     ("releitura: desiste de textos sem limite", RELEITURA,
      "if (desistencias >= limites.desistencias)",
@@ -11156,6 +11343,199 @@ export const MOVER_MORADAS =""",
     ("releitura: desistir diz que falhou agora", REANALISE,
      "r === REGRA_CLASSIFICADOR_INDISPONIVEL ? REGRA_CLASSIFICADOR_DESISTIU : r",
      "r",
+     "tests_lote"),
+    # ------------------------------------------------------------- KAM-503
+    ("nome por rever: um nome que ninguem leu abre caso", REV_REVER_NOMES,
+     "AND platform.oferta_publicavel(o.tenant_id, o.sku, o.nome) = 'por_rever') p",
+     'AND platform.oferta_publicavel(o.tenant_id, o.sku, o.nome) IS NOT NULL) p',
+     "tests_lote"),
+    ("nome por rever: dois produtos com o mesmo nome sao um caso", REV_REVER_NOMES,
+     'p.sku || chr(31) || s.versao_politica',
+     's.versao_politica',
+     "tests_lote"),
+    ("nome por rever: um nome sem caso nunca fica parado", REV_REVER_NOMES,
+     "CASE WHEN r.id IS NULL THEN d.desde < now() - interval '1 hour'",
+     'CASE WHEN r.id IS NULL THEN false',
+     "tests_lote"),
+    ("nome por rever: um caso por decidir nunca fica parado", REV_REVER_NOMES,
+     'ELSE r.sla_alerta_at < now() END AS parado',
+     'ELSE false END AS parado',
+     "tests_lote"),
+    ("nome por rever: uma decisao por aplicar nunca fica parada", REV_REVER_NOMES,
+     "                        < now() - interval '1 hour'\n",
+     "                        < now() - interval '100 years'\n",
+     "tests_lote"),
+    ("nome por rever: um caso na triagem nunca fica parado", REV_REVER_NOMES,
+     "r.criado_at < now() - interval '3 days'",
+     'false',
+     "tests_lote"),
+    ("nome por rever: um produto arquivado continua a espera", REV_REVER_NOMES,
+     "WHERE o.estado IN ('rascunho', 'pausado') AND o.deleted_at IS NULL\n                   AND EXISTS",
+     'WHERE o.deleted_at IS NULL\n                   AND EXISTS',
+     "tests_lote"),
+    ("nome por rever: o processo de lote nao abre casos", PROCESSO_DE_LOTE_TS,
+     '    nomes: (limite) => abrirNomes({ cliente: o.lote, servico, limite, versaoPolitica: politicaCorrente().versao }),\n',
+     '',
+     "tests_lote"),
+    ("nome por rever: a decisao aplica-se e o dono nao sabe", PROCESSO_DE_LOTE_TS,
+     'if (linha.sujeitoTipo === "produto") {\n            await emitirNomeRevisto',
+     'if (false) {\n            await emitirNomeRevisto',
+     "tests_lote"),
+    ("nome por rever: decide-se um nome que o dono ja mudou", REV_REVER_NOMES,
+     'ELSIF NOT EXISTS (SELECT 1 FROM {VISTA} n WHERE n.caso_id = p_caso) THEN',
+     'ELSIF false THEN',
+     "tests_pagamentos"),
+    ("nome por rever: decide-se duas vezes", REV_REVER_NOMES,
+     "ELSIF v_caso.estado NOT IN ('aberto', 'em_analise') THEN",
+     'ELSIF false THEN',
+     "tests_pagamentos"),
+    ("nome por rever: ninguem aplica a decisao", REV_REVER_NOMES,
+     "SET estado = 'decidido', efeito_pendente_at = clock_timestamp()",
+     "SET estado = 'decidido'",
+     "tests_pagamentos"),
+    ("nome por rever: a aplicacao decide", REV_REVER_NOMES,
+     'TO kamba_breakglass")',
+     'TO kamba_breakglass, kamba_app")',
+     "tests_pagamentos"),
+    ("nome por rever: qualquer papel le a vista", REV_REVER_NOMES,
+     'GRANT SELECT ON {VISTA} TO kamba_batch',
+     'GRANT SELECT ON {VISTA} TO kamba_batch, kamba_app',
+     "tests_pagamentos"),
+    ("nome por rever: sem dizer quem decide", REV_REVER_NOMES,
+     'ELSIF v_operador IS NULL OR',
+     'ELSIF false AND',
+     "tests_pagamentos"),
+    ("nome por rever: a descida deixa a leitura", REV_REVER_NOMES,
+     '    _trocar(LER, LISTA_COM_NOMES, LISTA)\n',
+     '',
+     "tests_pagamentos"),
+    ("nome por rever: uma chave de nomes liberta pagamentos", PORTAO,
+     '    PERFIL_NOMES: tuple(ACCOES_DE_NOMES),',
+     '    PERFIL_NOMES: tuple(ACCOES_DE_PAGAMENTOS),',
+     "tests_pagamentos"),
+    ("nome por rever: uma ingestao por rever retoma-se sem ninguem a aprovar", TOOLS_DO_CATALOGO,
+     '    "AND platform.oferta_publicavel(o.tenant_id, o.sku, o.nome) IS NULL)"',
+     '    ")"',
+     "tests_agr"),
+    ("nome por rever: a aprovacao de um nome serve para outro", TOOLS_DO_CATALOGO,
+     'AND o.nome = i.extraido -> \'nome\' ->> \'valor\' "',
+     '"',
+     "tests_agr"),
+    ("nome por rever: o dono le uma resposta sobre um produto a venda", AVISOS_AO_DONO_DO_AGR,
+     'AND o.deleted_at IS NULL AND o.estado IN (\'rascunho\', \'pausado\')\n"""',
+     'AND o.deleted_at IS NULL\n"""',
+     "tests_agr"),
+    ("nome por rever: o aviso de um produto do WhatsApp manda ao painel", AVISOS_AO_DONO_DO_AGR,
+     "AND i.extraido -> 'nome' ->> 'valor' = o.nome",
+     'AND false',
+     "tests_agr"),
+    ("nome por rever: a loja nao espera pela triagem dela", NOMES_POR_REVER,
+     "AND t.estado = 'em_triagem_automatica'",
+     'AND false',
+     "tests_lote"),
+    ("nome por rever: uma loja abre tudo de uma vez", NOMES_POR_REVER,
+     'WHERE na_loja <= ${NOMES_POR_LOJA_E_VOLTA}',
+     'WHERE true',
+     "tests_lote"),
+    ("nome por rever: abre caso de uma politica antiga", NOMES_POR_REVER,
+     'AND n.versao_politica = $2',
+     'AND $2::text IS NOT NULL',
+     "tests_lote"),
+    ("nome por rever: um codigo com forma de telefone prende a decisao", NOMES_POR_REVER,
+     'if (padraoDeTelefoneEm(JSON.stringify(payload)) !== null) return;',
+     '',
+     "tests_lote"),
+    ("nome por rever: quem espera pela triagem da alerta", REV_REVER_NOMES,
+     "                                         AND t.estado = 'em_triagem_automatica' AND t.motivo_codigo LIKE 'nome:%')\n",
+     '                                         AND false)\n',
+     "tests_lote"),
+    ("nome por rever: o dono le uma aprovacao que ninguem deu", AVISOS_AO_DONO_DO_AGR,
+     "AND s.origem = 'humano'",
+     '',
+     "tests_agr"),
+    ("nome por rever: manda carregar um ficheiro que nao ha", AVISOS_AO_DONO_DO_AGR,
+     'elif motivo is None and do_whatsapp:',
+     'elif False:',
+     "tests_agr"),
+    ("nome por rever: a releitura esquece a duvida da politica antiga", SCREENING_SQL,
+     "OR d.por_ler OR d.por_rever END",
+     "OR d.por_ler END",
+     "tests_lote"),
+    # ------------------------------------------------------------- KAM-500
+    #
+    # Uma linha com `classificador_indisponivel` nao e uma decisao. Na base,
+    # `TestPorLer`; na tarefa, «o nome que se tentou publicar e ninguem leu».
+    ("por ler: volta a pesar como uma decisao na base", REV_POR_LER,
+     "d.decisao <> 'permitida'\n                AND NOT 'classificador_indisponivel' = ANY (d.regras)) THEN\n    RETURN 'por_rever'",
+     "d.decisao <> 'permitida') THEN\n    RETURN 'por_rever'",
+     "tests"),
+    ("por ler: publica o que ninguem leu", REV_POR_LER,
+     "    RETURN 'por_ler';",
+     "    RETURN NULL;",
+     "tests"),
+    ("por ler: a versao salta a linha por ler, e publica com a politica antiga", REV_POR_LER,
+     "     AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n   ORDER BY (d.origem",
+     "     AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha AND NOT 'classificador_indisponivel' = ANY (d.regras)\n   ORDER BY (d.origem",
+     "tests"),
+    ("por ler: a descida nao desce", REV_POR_LER,
+     "    op.execute(ANTES + POR_REVER_COM_TUDO + DEPOIS)",
+     "    op.execute(ANTES + POR_REVER_SEM_AS_POR_LER + DEPOIS)",
+     "tests"),
+    ("por ler: a releitura le rascunhos que ninguem tentou publicar", SCREENING_SQL,
+     "p.estado = 'publicado' OR d.por_ler OR d.por_rever END",
+     "true END",
+     "tests_lote"),
+    ("por ler: a releitura nao le o rascunho por ler", SCREENING_SQL,
+     "p.estado = 'publicado' OR d.por_ler OR d.por_rever END",
+     "p.estado = 'publicado' OR d.por_rever END",
+     "tests_lote"),
+    ("por ler: a releitura toma a falha por uma decisao", SCREENING_SQL,
+     "FILTER (WHERE l.versao_politica = $1 AND NOT l.sem_leitura) END AS recusada",
+     "FILTER (WHERE l.versao_politica = $1) END AS recusada",
+     "tests_lote"),
+    ("por ler: a idade conta desde a politica", RELEITURA,
+     "         v.desde, por_ler.tentada_at,\n",
+     "         v.desde,\n",
+     "tests_lote"),
+    ("por ler: um rascunho recusado conta como violacao da loja", REANALISE,
+     "if (produto.foraDaVenda === true && !saiu) return false;",
+     "",
+     "tests_lote"),
+    ("por ler: poe a venda o que nao veio de um ficheiro", PUBLICAR_OS_PEDIDOS,
+     "d.criado_at BETWEEN m.criado_at AND m.concluida_at",
+     "true",
+     "tests_lote"),
+    ("por ler: poe a venda a linha que o ficheiro recusou", PUBLICAR_OS_PEDIDOS,
+     "n.criado_at >= i.criado_at",
+     "false",
+     "tests_lote"),
+    ("por ler: um ficheiro mais novo que recusou a linha nao trava", PUBLICAR_OS_PEDIDOS,
+     "n.criado_at >= i.criado_at",
+     "n.criado_at = i.criado_at",
+     "tests_lote"),
+    ("por ler: publica com a importacao a meio", PUBLICAR_OS_PEDIDOS,
+     "AND m.concluida_at\n",
+     "AND coalesce(m.concluida_at, 'infinity')\n",
+     "tests_lote"),
+    ("por ler: a releitura esquece o que a politica antiga aprovou e nao se publicou", SCREENING_SQL,
+     "bool_or(l.sem_leitura) AS por_ler",
+     "(array_agg(l.sem_leitura ORDER BY l.criado_at DESC, l.id DESC))[1] AS por_ler",
+     "tests_lote"),
+    ("por ler: publica sem conferir a politica em vigor", PUBLICAR_OS_PEDIDOS,
+     "    politica,\n    publicar: (ctx",
+     "    politica: { ...politica, versao: \"0.0.1+antiga\" },\n    publicar: (ctx",
+     "tests_lote"),
+    ("por ler: poe a venda o que foi proibido depois", PUBLICAR_OS_PEDIDOS,
+     "AND b.decisao = 'bloqueada' AND b.criado_at > i.falhou_at",
+     "AND b.decisao = 'bloqueada' AND b.criado_at < i.falhou_at",
+     "tests_lote"),
+    ("por ler: poe a venda o do WhatsApp sem o botao do dono", PUBLICAR_OS_PEDIDOS,
+     "AND g.estado <> 'publicada')",
+     "AND false)",
+     "tests_lote"),
+    ("por ler: a tarefa le e nao poe a venda", "services/com/src/releitura/varrer.ts",
+     "await publicarOsPedidos(noLote, naLoja, politica);",
+     "{ publicados: 0, falha: null as unknown };",
      "tests_lote"),
     # `test_uma_ficha_recusada_deixa_de_responder_e_o_produto_continua_pelo_nome`.
     ("ficha por corrigir: a pesquisa responde pela ficha recusada", IDX_CONSUMIDOR,
@@ -11230,6 +11610,13 @@ export const MOVER_MORADAS =""",
      "    return novos <= _NAO_HA\n", "    return True\n", AGR_UNIT),
     ("ajuda: a guarda barra a referencia que a pergunta pede", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
      "                    or await escreveu_uma_referencia(deps, estado, texto)\n", "", AGR_UNIT),
+    # KAM-385: `test_o_codigo_ganha_ao_artigo_que_esta_a_vista`, `test_com_a_flag_desligada_nem_se_repara_nele` e
+    # `test_uma_reclamacao_com_o_codigo_nao_e_uma_pesquisa`.
+    ("codigo: compra o artigo a vista em vez do codigo", APOIO_NO_AGR,
+     "    return marcar_codigos(texto) if deps.codigo_do_artigo else texto\n", "    return texto\n", AGR_UNIT),
+    ("codigo: le-se com a flag desligada", APOIO_NO_AGR,
+     "    return marcar_codigos(texto) if deps.codigo_do_artigo else texto\n", "    return marcar_codigos(texto)\n", AGR_UNIT),
+    ("codigo: uma reclamacao vira uma pesquisa", AJUDA_NO_AGR, "if so_ele else None", "or None", AGR_UNIT),
     # E, por esta ordem: `test_quem_fala_de_pagar_nao_procura_um_artigo`,
     # `test_um_numero_escolhe_a_categoria_e_nao_unidades_do_esgotado` e
     # `test_um_nome_que_a_guarda_recusa_nao_cala_a_resposta`.
@@ -11473,6 +11860,10 @@ export const MOVER_MORADAS =""",
      "tests_entrada"),
     # ------------------------------ KAM-395 (morada de entrega)
     #
+    # KAM-505, `test_a_pergunta_da_rua_nao_guarda_outra_conversa`.
+    ("morada: nao consigo ver a mensagem fica como morada",
+     "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
+     ' or ("?" not in texto and _DO_ECRA.fullmatch(dito)):', ":", AGR_UNIT),
     # Duas por usar do mesmo cliente: o pin nao saberia a qual se juntar.
     ("morada: um contacto fica com duas por usar", REV_MORADAS,
      "CREATE UNIQUE INDEX delivery_addresses_por_usar_uq",
@@ -11566,8 +11957,8 @@ export const MOVER_MORADAS =""",
     # `test_timeout_os_pontos_presos_leem_se_uma_so_vez`: a medicao dos textos da compra e que o apanhou.
     ("morada: os pontos presos leem-se duas vezes",
      "services/com/src/levantamento/escolha.ts",
-     "const linhas = lidos === undefined ? await lerComPrazo(l, SQL_PONTOS_ACTIVOS) : lidos;",
-     "const linhas = await lerComPrazo(l, SQL_PONTOS_ACTIVOS); void lidos;",
+     "const linhas = lidos === undefined ? await lerPontosDoCarrinho(l, rascunho) : lidos;",
+     "const linhas = await lerPontosDoCarrinho(l, rascunho); void lidos;",
      "tests_entrada"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
@@ -11923,17 +12314,18 @@ export const MOVER_MORADAS =""",
      "",
      "tests"),
     # A versao le a decisao de outro tenant: `test_o_lote_que_ignora_a_rls_nao_le_a_decisao_nem_a_categoria_de_outro_tenant`.
-    ('publicacao segura: a versao de outro tenant', REV_PUBLICACAO_SEGURA,
-     "           WHERE d.tenant_id = p_tenant_id AND d.sujeito_tipo = 'produto'\n"
-     "             AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n"
-     "           ORDER BY (d.origem = 'humano')",
-     "           WHERE d.sujeito_tipo = 'produto'\n"
-     "             AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n"
-     "           ORDER BY (d.origem = 'humano')",
+    # Desde o KAM-500 quem define a funcao e a revisao dele.
+    ('publicacao segura: a versao de outro tenant', REV_POR_LER,
+     "   WHERE d.tenant_id = p_tenant_id AND d.sujeito_tipo = 'produto'\n"
+     "     AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n"
+     "   ORDER BY (d.origem = 'humano')",
+     "   WHERE d.sujeito_tipo = 'produto'\n"
+     "     AND d.sujeito_ref = p_sku AND d.conteudo_sha256 = v_sha\n"
+     "   ORDER BY (d.origem = 'humano')",
      "tests"),
     # A versao e a da linha mais recente, e uma humana antiga levanta a bloqueada:
     # `test_uma_humana_numa_versao_antiga_nao_levanta_a_bloqueada_da_versao_do_motor`.
-    ('publicacao segura: a versao da humana', REV_PUBLICACAO_SEGURA,
+    ('publicacao segura: a versao da humana', REV_POR_LER,
      "ORDER BY (d.origem = 'humano'), d.criado_at DESC",
      "ORDER BY d.criado_at DESC",
      "tests"),

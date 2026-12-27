@@ -49,9 +49,10 @@ from ...saida import (
     gravar_resposta,
 )
 from ...validador.normalizacao import sem_acento
-from ...tls import confirmacoes_paradas, orcamento
+from ...tls import confirmacoes_paradas, orcamento, pagamento_no_painel
 from ...tls import pagamento_manual as pm
 from ...tls.segunda_pessoa import SQL_JA_RESPONDIDA
+from ...turno import INTERVALO_DO_ALBUM_S
 
 VERTICAL: Final = "vendedor"
 BOTAO_HUMANO: Final = "falar_com_humano"
@@ -60,7 +61,7 @@ TIPOS: Final = ("image", "document")
 #: Quanto dura o passo do pagamento depois de o cliente dizer que pagou (*proposta*).
 PASSO_DO_PAGAMENTO: Final = datetime.timedelta(hours=1)
 #: Um album chega em segundos: o primeiro ficheiro responde pelos outros (o `INTERVALO_DO_ALBUM_S`).
-ALBUM: Final = datetime.timedelta(seconds=10)
+ALBUM: Final = datetime.timedelta(seconds=INTERVALO_DO_ALBUM_S)
 #: O tecto de uma ida a base. Passado ele, o turno repete-se.
 PRAZO_S: Final = 10.0
 
@@ -74,10 +75,11 @@ TEXTOS_DO_COMPROVATIVO: Final = {
         "Recebi o comprovativo do pedido {numero} e deixei-o à vista da loja. Quem confirma o pagamento "
         "é a loja, na conta dela, e a resposta chega-lhe aqui."
     ),
+    # Pode nunca chegar a guardar-se, e ninguem o avisa depois: nao promete que esta feito.
     "adiado": (
-        "Recebi o comprovativo do pedido {numero}, que ainda está a ser guardado. Não precisa de "
-        "esperar nem de o enviar outra vez. Quem confirma o pagamento é a loja, na conta dela, e a "
-        "resposta chega-lhe aqui."
+        "O comprovativo do pedido {numero} ainda não ficou guardado, e continuo a tentar. Se ele não "
+        "chegar à loja, ela pode pedir-lhe que o envie outra vez. Quem confirma o pagamento é a loja, "
+        "na conta dela, e a resposta chega-lhe aqui."
     ),
     "cheio": (
         "A loja já tem vários comprovativos do pedido {numero}, e não juntei este. Quem confirma o "
@@ -109,6 +111,11 @@ TEXTOS: Final = {
 AVISO_AO_DONO: Final = (
     "O cliente do pedido {numero} enviou um comprovativo. Pode vê-lo no painel, na página deste "
     "pagamento. Não é prova: confirme sempre pela app do banco."
+)
+#: KAM-507. A loja sem a pagina do pagamento no painel nao tem onde o ver.
+AVISO_AO_DONO_SEM_PAINEL: Final = (
+    "O cliente do pedido {numero} enviou um comprovativo. Não é prova: confirme sempre pela app do "
+    "banco."
 )
 
 #: As cobrancas por transferencia do contacto: as abertas, e as que declarou ha pouco.
@@ -483,10 +490,11 @@ class _Lote:
         if confirmacoes_paradas.paradas(self.cursor):
             self.suprimido("confirmacoes_paradas")
             return
+        aviso = AVISO_AO_DONO if pagamento_no_painel.ligado() else AVISO_AO_DONO_SEM_PAINEL
         orcamento.avisar_o_dono(
             self.cursor,
             self.tenant_id,
-            AVISO_AO_DONO.format(numero=alvo.numero),
+            aviso.format(numero=alvo.numero),
             f"pagamento:{alvo.charge_id}:comprovativo:aviso_ao_dono",
             self.agora,
             self.suprimido,

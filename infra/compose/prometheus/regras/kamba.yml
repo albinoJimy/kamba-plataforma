@@ -523,6 +523,32 @@ groups:
           resumo: Ninguem esta a medir a releitura dos conteudos; uma parada ou cara nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/releitura-dos-conteudos.md
 
+      # ---------------------------------- os nomes que esperam por uma pessoa (KAM-503)
+      #
+      # Parado (a `v_nomes_por_rever` da `0151`): um nome sem caso ha uma hora, um caso que passou 80 % do prazo
+      # sem decisao, ou uma decisao que nao chegou ao produto numa hora. Os prazos sao *proposta*.
+      - alert: nomes_por_rever_parados
+        expr: 'max(review_nomes_parados) > 0'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha nomes de produtos a espera de uma pessoa ha tempo a mais. O dono foi avisado de que teria resposta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
+
+      # A serie sai quando a leitura falha, e falta com o `onboarding-lote` em baixo.
+      - alert: nomes_por_rever_por_medir
+        expr: 'absent(review_nomes_parados)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ninguem esta a medir os nomes de produtos por rever; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
+
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
       # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o

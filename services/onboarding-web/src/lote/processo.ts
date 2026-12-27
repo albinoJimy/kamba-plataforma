@@ -113,7 +113,9 @@ import type { Logger } from "@kamba/core-ts/logger";
 import {
   AuditoriaSql,
   AvisoSemDestinoError,
+  abrirNomes,
   CicloDaFila,
+  emitirNomeRevisto,
   EfeitosPorReaplicarSql,
   FERIADOS_POR_OMISSAO,
   LeitorDaFilaSql,
@@ -151,7 +153,7 @@ import { METRICAS, MaquinaNaBase, filasDe, type Envelope } from "@kamba/core-ts/
 import type { criarTrabalhadores, Trabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { varrerProvisionamentos } from "@kamba/core-ts/provisioning";
 import { CONSUMIDOR_DO_PAINEL, efeitoDoPainel } from "@kamba/core-ts/resposta";
-import { EscritorSql, LeitorSql, type EscritorDeDecisoes } from "@kamba/core-ts/screening";
+import { EscritorSql, LeitorSql, politicaCorrente, type EscritorDeDecisoes } from "@kamba/core-ts/screening";
 import { isAmbiente } from "@kamba/core-ts/secrets";
 import { estadoDaCorrelacao, type EstadoDaCorrelacao } from "@kamba/core-ts/identity";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
@@ -701,6 +703,10 @@ export function escritorHumanoDeScreening(lote: ConjuntoSql): EscritorDeDecisoes
           ).at(-1);
           if (ultima !== undefined && ultima.origem === linha.origem && ultima.decisao === linha.decisao) return;
           await new EscritorSql(ligacao).gravar(linha);
+          // KAM-503: o dono sabe-o pelo assistente. Na mesma transacção: sem o aviso a decisão não fica, e a volta seguinte repete as duas.
+          if (linha.sujeitoTipo === "produto") {
+            await emitirNomeRevisto(ligacao, { tenantId: linha.tenantId, sku: linha.sujeitoRef, decisao: linha.decisao });
+          }
         });
       } catch (erro) {
         // O `comTenant` engole uma falha do `ROLLBACK`, e então não se sabe se
@@ -980,6 +986,8 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     // KAM-215: o caso avança até `es_concluido` pela porta da base, como
     // `kamba_batch`, e é aí que sai o `tenant.provisioned`.
     provisionar: (limite) => varrerProvisionamentos({ lote: o.lote, limite }),
+    // KAM-503: o COM não abre o caso de um nome que fica por rever, porque corre como `kamba_app`.
+    nomes: (limite) => abrirNomes({ cliente: o.lote, servico, limite, versaoPolitica: politicaCorrente().versao }),
     ...(o.limite === undefined ? {} : { limite: o.limite }),
   });
   const aprovacaoAutomatica = (onboardingId: string, tenantId: string) =>

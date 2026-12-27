@@ -41,7 +41,9 @@ import {
   arteDoSto,
   botoesDaLinha,
   chaveDaArte,
+  TEXTO_DO_BOTAO_DA_LOCALIZACAO,
   chaveDaImagem,
+  chaveDaLocalizacao,
   chaveDoReenvio,
   decidirEnvio,
   templateDaLinha,
@@ -464,13 +466,54 @@ describe("efeitoDoOutbound", () => {
     assert.equal(linha.entregue_at, null);
   });
 
-  it("um pedido de localização sai com o corpo dele (KAM-395)", async () => {
+  it("a pergunta da morada sai como texto, e o botão da localização a seguir (KAM-505)", async () => {
     const bd = new BaseFalsa();
     const linha = bd.nova({ texto: "Onde é a entrega?", pede_localizacao: true });
     const saida = outbound();
-    await efeitoDoOutbound(saida.enviar)(bd, envelope(payload(linha)));
-    assert.deepEqual(saida.pedidos[0]!.corpo, { tipo: "localizacao", texto: "Onde é a entrega?" });
+    const desfechos: string[] = [];
+    await efeitoDoOutbound(saida.enviar, { aoTratar: (d) => desfechos.push(d) })(bd, envelope(payload(linha)));
+    assert.deepEqual(
+      saida.pedidos.map((p) => [p.idempotencyKey, p.corpo, p.doBot]),
+      [
+        [linha.chave, { tipo: "texto", texto: "Onde é a entrega?" }, true],
+        [chaveDaLocalizacao(linha.chave), { tipo: "localizacao", texto: TEXTO_DO_BOTAO_DA_LOCALIZACAO }, true],
+      ],
+    );
     assert.notEqual(linha.entregue_at, null);
+    assert.deepEqual(desfechos, ["enviada", "localizacao_enviada"]);
+  });
+
+  it("um botão da localização que não sai não adia a pergunta, nem a deixa por entregar (KAM-505)", async () => {
+    for (const motivo of ["SEND_FAILED", "RATE_LIMITED", "GUARD_REFUSED"] as const) {
+      const bd = new BaseFalsa();
+      const linha = bd.nova({ pede_localizacao: true });
+      const recusado: Resultado = { ok: false, motivo, codigo: motivo === "SEND_FAILED" ? 131009 : null, esperarS: 0 };
+      const saida = outboundEmSequencia(ENVIADO, recusado);
+      const desfechos: string[] = [];
+      await efeitoDoOutbound(saida.enviar, { aoTratar: (d) => desfechos.push(d) })(bd, envelope(payload(linha)));
+      assert.equal(saida.pedidos.length, 2, motivo);
+      assert.notEqual(linha.entregue_at, null);
+      assert.deepEqual(desfechos, ["enviada", "localizacao_nao_enviada"]);
+    }
+  });
+
+  it("um erro no envio do botão da localização não desfaz a entrega da pergunta (KAM-505)", async () => {
+    const bd = new BaseFalsa();
+    const linha = bd.nova({ pede_localizacao: true });
+    const saida = outboundEmSequencia(ENVIADO, new Error("a base recusou"));
+    const desfechos: string[] = [];
+    await efeitoDoOutbound(saida.enviar, { aoTratar: (d) => desfechos.push(d) })(bd, envelope(payload(linha)));
+    assert.notEqual(linha.entregue_at, null);
+    assert.deepEqual(desfechos, ["enviada", "localizacao_nao_enviada"]);
+  });
+
+  it("sem a pergunta, o botão da localização não sai sozinho (KAM-505)", async () => {
+    const bd = new BaseFalsa();
+    const linha = bd.nova({ pede_localizacao: true });
+    const saida = outbound({ ok: false, motivo: "GUARD_REFUSED", codigo: null, esperarS: 0 });
+    await efeitoDoOutbound(saida.enviar)(bd, envelope(payload(linha)));
+    assert.equal(saida.pedidos.length, 1);
+    assert.equal(linha.entregue_at, null);
   });
 
   it("um pedido de localização com outro corpo, ou comprido de mais, não sai (KAM-395)", async () => {

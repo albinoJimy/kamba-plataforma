@@ -8,20 +8,23 @@ forma do COM no `TestAPorta`.
 from __future__ import annotations
 
 import asyncio
+import time
 import unittest
 from dataclasses import replace
 from typing import Any
+from unittest.mock import patch
 
 from kamba_agr import encomendas_abertas as porta, escolhas
 from kamba_agr.degradacao import DetectorDeDegradacao
 from kamba_agr.encomendas_abertas import EncomendaAberta, EncomendasAbertas, EncomendasPorLer
+from kamba_agr.estado import ENTRADA_SEM_TEXTO
 from kamba_agr.eventos import encomenda as enc
 from kamba_agr.saida import MAXIMO_DO_TITULO, titulo_do_botao
 from kamba_agr.tls.erros import NOT_FOUND, TOOL_NOT_ALLOWED, UPSTREAM_DOWN, Fact, ToolResult, falha
 from kamba_agr.tls.pagamento_manual import DECLARADO, QUAL_PEDIDO
 from kamba_agr.validador import render
 from kamba_agr.validador.veredicto import validar
-from kamba_agr.verticais.vendedor import arestas, escolha, pos_venda, textos
+from kamba_agr.verticais.vendedor import arestas, encomendas as modulo, escolha, pos_venda, textos
 from kamba_agr.verticais.vendedor import leitura as leitura_do_texto
 from kamba_agr.verticais.vendedor.apoio import Dependencias
 from kamba_agr.verticais.vendedor.grafo import build_graph
@@ -145,6 +148,9 @@ class Conversa:
         """Como em producao: o toque traz o id e nenhum texto."""
         return self.diz("", "interactive", botao=botao)
 
+    def estado(self) -> dict[str, Any]:
+        return dict(asyncio.run(self.grafo.aget_state({"configurable": {"thread_id": "conversa"}})).values)
+
     @property
     def ecra(self) -> str:
         return self.saida.textos[-1]
@@ -156,6 +162,58 @@ class Conversa:
     @property
     def lista(self) -> tuple[dict[str, str], ...]:
         return self.saida.listas[-1]
+
+
+class TestOEstagioDepoisDePaga(unittest.TestCase):
+    """KAM-508: a encomenda paga-se e entrega-se fora da conversa, e o `stage` nao pode ficar atras."""
+
+    def depois_da_imagem(self, *lidas: EncomendaAberta, em_baixo: bool = False, **mais: Any) -> Conversa:
+        c = Conversa(*lidas)
+        if em_baixo:
+            c.encomendas.lidas = None
+        c.diz("", input_kind=ENTRADA_SEM_TEXTO, stage="awaiting_payment", asset_id="a-1", **mais)
+        return c
+
+    def test_paga_ou_entregue_a_imagem_ja_nao_fala_de_pagamento(self) -> None:
+        a_caminho = replace(A, entrega="em_transito")
+        for lidas in ((), (C,), (a_caminho,)):
+            with self.subTest(lidas=lidas):
+                c = self.depois_da_imagem(*lidas)
+                self.assertIn(textos.MSG_IMAGEM_RECEBIDA, c.ecra)
+                self.assertEqual(c.estado()["stage"], "done")
+
+    def test_por_pagar_vencida_ou_sem_se_saber_continua(self) -> None:
+        criada, por_confirmar = replace(A, estado="criada"), replace(A, estado="pendente_confirmacao")
+        for lidas, em_baixo in (
+            ((A,), False), ((C, A), False), ((VENCIDA,), False), ((criada,), False), ((por_confirmar,), False), ((), True)
+        ):
+            with self.subTest(lidas=lidas, em_baixo=em_baixo):
+                c = self.depois_da_imagem(*lidas, em_baixo=em_baixo)
+                self.assertIn(textos.MSG_IMAGEM_POR_PAGAR, c.ecra)
+                self.assertEqual(c.estado()["stage"], "awaiting_payment")
+
+    def test_uma_leitura_pendurada_nao_prende_a_resposta(self) -> None:
+        c = Conversa(A)
+        with patch.object(modulo, "PRAZO_DO_ESTAGIO_S", 0.01), patch.object(
+            c.encomendas, "ler", side_effect=lambda **_: time.sleep(0.2) or ()
+        ):
+            c.diz("", input_kind=ENTRADA_SEM_TEXTO, stage="awaiting_payment", asset_id="a-1")
+        self.assertIn(textos.MSG_IMAGEM_POR_PAGAR, c.ecra)
+
+    def test_sem_nada_por_pagar_nao_se_pergunta_ao_com(self) -> None:
+        c = Conversa(A)
+        c.diz("", input_kind=ENTRADA_SEM_TEXTO, stage="browsing", asset_id="a-1")
+        self.assertIn(textos.MSG_IMAGEM_RECEBIDA, c.ecra)
+        self.assertEqual(c.encomendas.pedidos, [])
+
+    def test_a_mensagem_sem_texto_e_a_legenda_tambem(self) -> None:
+        c = Conversa(C)
+        c.diz("", input_kind=ENTRADA_SEM_TEXTO, stage="awaiting_payment")
+        self.assertIn(textos.MSG_SO_TEXTO, c.ecra)
+        c = Conversa(C)
+        c.diz("aqui está", stage="awaiting_payment", asset_id="a-1")
+        self.assertIn(textos.MSG_IMAGEM_RECEBIDA, c.ecra)
+        self.assertEqual(c.estado()["stage"], "done")
 
 
 class TestConsulta(unittest.TestCase):

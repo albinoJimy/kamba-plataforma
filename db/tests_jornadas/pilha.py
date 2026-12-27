@@ -269,6 +269,8 @@ class Pilha:
             "KAMBA_SECRET_KEK_TOKEN_CLIENTE": _chave("kek-token-jornadas"),
             "KAMBA_SECRET_AGR_INTERNAL_TOKEN": secrets.token_hex(16),
             "KAMBA_SECRET_HND_INTERNAL_TOKEN": secrets.token_hex(16),
+            # KAM-507: o AGR exige-a com a `KAMBA_CONFIRMAR_NO_PAINEL`, que `staging` liga.
+            "KAMBA_SECRET_AGR_PAINEL_TOKEN": secrets.token_hex(16),
             "KAMBA_SECRET_COM_INTERNAL_TOKEN": secrets.token_hex(16),
             _segredo(f"chatwoot_bot_token/{self.LOJA.TENANT}"): secrets.token_hex(16),
             _segredo(f"chatwoot_user_token/{self.LOJA.TENANT}"): secrets.token_hex(16),

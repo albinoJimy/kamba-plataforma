@@ -138,6 +138,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-483](tickets/KAM-483.md) | Um SMS ao dono quando há pedidos ou pagamentos à espera dele e o WhatsApp não deixa avisá-lo | feature | M | P1 | KAM-115, KAM-434 |
 | [KAM-487](tickets/KAM-487.md) | O cliente que pede uma pessoa recebe sempre a mensagem de que um colega vai responder | fix | S | P1 | KAM-333 |
 | [KAM-488](tickets/KAM-488.md) | Um alerta avisa quando uma mensagem da passagem a uma pessoa se perde de vez | feature | S | P1 | KAM-487 |
+| [KAM-502](tickets/KAM-502.md) | O ensaio do corpo grande demais lê a resposta, e deixa de falhar com a máquina ocupada | fix | S | P2 | KAM-013 |
 
 ---
 
@@ -151,7 +152,7 @@ constante interpolada no nome, e não como texto literal.
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-001, KAM-005, KAM-010 |
-| Bloqueia | KAM-014, KAM-015, KAM-016, KAM-020, KAM-021, KAM-024, KAM-056, KAM-072, KAM-084, KAM-187 |
+| Bloqueia | KAM-014, KAM-015, KAM-016, KAM-020, KAM-021, KAM-024, KAM-056, KAM-072, KAM-084, KAM-187, KAM-502 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§5), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§5), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.5), ADR-001, ADR-009, ADR-010 |
 

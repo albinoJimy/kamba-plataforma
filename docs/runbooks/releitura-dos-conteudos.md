@@ -31,8 +31,9 @@ k3s kubectl -n kamba-staging logs job/<o último> -c reanalise-do-screening
 | `releitura_gasto` | o classificador já gastou 3 USD em 30 dias | §2 |
 | `releitura_classificador_em_baixo` | não respondeu para uma loja ou mais; com três seguidas a volta pára | [`RB-K03`](RB-K03-llm-em-baixo-ou-sem-budget.md) |
 | `releitura_com_textos_por_ler` | leu o resto, e sobram textos: os de lojas sem destino autorizado para o fornecedor, ou uma avaria que só apanha alguns | §3; para o destino, ver `agr_llm_destino_negado_total` |
+| `releitura_nao_publicou` | leu, e não conseguiu pôr à venda um produto já aprovado; a volta seguinte tenta outra vez | se se repetir, o erro está na mesma linha, e o produto vê-se no §4 |
 | `releitura_falhou` | a base, uma variável ou um defeito; as outras linhas leram-se na mesma | o erro está na mesma linha |
-| nenhum *job* | a tarefa está parada de propósito, e o `conteudos_por_ler` não conta | §5 |
+| nenhum *job* | a tarefa está parada de propósito, e o `conteudos_por_ler` não conta | §6 |
 
 ## 2. O gasto
 
@@ -60,13 +61,28 @@ lê-o tu, e se não devia estar à venda fala com a loja. O alerta cala-se ao fi
 Desiste-se de três textos por dia, no máximo. **Três num dia é provavelmente uma avaria, e não três textos estranhos**: vê o registo do `agr` antes de falar
 com os donos. Os outros textos ficam por decidir e voltam a tentar-se.
 
-## 4. Ninguém está a medir
+## 4. Um produto novo que não fica à venda
+
+O dono vê no painel uma de três coisas (KAM-500), e a base diz a mesma:
+
+```sql
+SELECT sku, platform.oferta_publicavel(tenant_id, sku, nome) FROM platform.offer_terms
+ WHERE tenant_id = '<loja>' AND estado = 'rascunho';
+```
+
+| Motivo | No painel | O que fazer |
+|---|---|---|
+| `por_ler` | «Nome por verificar» | ninguém o leu. A releitura lê-o; com ela parada (§6), o dono toca outra vez no botão do WhatsApp ou carrega o mesmo ficheiro, que só mexe no que está fora da venda |
+| `por_rever` | «Nome por rever» | uma pessoa tem de o ler: [`nome-por-rever.md`](nome-por-rever.md) |
+| `bloqueada` | «Nome recusado» | as regras não o aceitam |
+
+## 5. Ninguém está a medir
 
 Com o `conteudos_por_medir`, o `onboarding-lote` está em baixo ou não consegue ler a base: o registo dele diz qual, com `outcome` da leitura falhada.
 
-## 5. Ligar a tarefa
+## 6. Ligar a tarefa
 
-Está **parada em `staging` e em produção**: gasta com o classificador de 15 em 15 minutos, e isso é ordem do fundador. Enquanto está parada, o que as regras
+Está ligada em `staging` desde o lote 14 (decisão do fundador de 2026-12-26, até 3 USD por mês) e **parada em produção**: gasta com o classificador de 15 em 15 minutos, e isso é ordem do fundador. Enquanto está parada, o que as regras
 de uma política nova proíbem também não sai sozinho.
 
 1. Tirar o ambiente de `RELEITURA_PARADA_EM`, em `tools/k3s_staging/ambiente.py`. É a única linha a mudar.

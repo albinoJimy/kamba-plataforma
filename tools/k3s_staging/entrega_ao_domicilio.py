@@ -7,7 +7,8 @@ seis minutos, a qualquer hora.
 2. o cliente compra: pergunta-se levantar ou receber, sem «Confirmar»;
 3. «Entrega ao domicílio»: a lista das zonas, com «Outra zona»;
 4. um sitio que a loja nao serve: diz-se, e oferece-se levantar ou um colega;
-5. a zona escolhida: diz-se a taxa e pede-se a morada;
+5. a zona escolhida: diz-se a taxa e pede-se a morada; quem nao ve a mensagem ouve-a outra vez, e na segunda morada
+   basta a rua escrita (KAM-505). O botao da localizacao nao se mede aqui: a Graph recusa o cliente sintetico;
 6. a localizacao do WhatsApp e a rua escrita ficam na **mesma** morada, cifradas;
 7. a rua nao esta na conversa guardada do AGR nem nos registos;
 8. o resumo leva a marca da morada, que so o envio troca (KAM-398); «Alterar» muda para levantar, sem marca, e volta a
@@ -56,6 +57,9 @@ def da_escolha_a_morada(cliente, norte):
     r = tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
     exigir("a taxa, e pede a morada", kz(int(norte["precoMinor"])) in r["texto"] and "ponto de refer" in r["texto"] and
            not ids_de(r, "confirm:"), "nao disse a taxa, ou nao pediu a morada", reply_id=r["id"])
+    r = escrever(cliente, "nao consigo ver a mensagem")
+    exigir("quem nao ve ouve outra vez", "ponto de refer" in r["texto"] and [m[1:3] for m in moradas(cliente)] == [["f", "f"]],
+           "nao repetiu a pergunta, ou guardou a frase como morada", reply_id=r["id"])
     r = dizer(cliente, "a localizacao", {"type": "location", "location": PIN})
     exigir("a localizacao guarda-se", [m[2] for m in moradas(cliente)] == ["t"] and len(ids_de(r, "confirm:")) == 1,
            "nao guardou o pin, ou o carrinho nao voltou", reply_id=r["id"], moradas=len(moradas(cliente)))
@@ -91,8 +95,10 @@ def mudar_a_entrega(cliente, norte, r):
     pelo_alterar(r)
     tocar_no_id(cliente, "modo:entrega")
     tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
-    dizer(cliente, "a localizacao", {"type": "location", "location": PIN})
     r = escrever(cliente, "Rua " + NOVA + ", portao verde")
+    exigir("so a rua escrita chega", [m[1:3] for m in moradas(cliente)][-1:] == [["t", "f"]] and len(ids_de(r, "confirm:")) == 1,
+           "sem a localizacao nao ha Confirmar", reply_id=r["id"])
+    r = dizer(cliente, "a localizacao", {"type": "location", "location": PIN})
     exigir("a morada mudada no resumo", marcas(r) == 1 and RUA not in r["texto"] and len(ids_de(r, "confirm:")) == 1 and
            encomendas(cliente) == 0, "nao voltou ao resumo, repetiu a rua, ou encomendou", reply_id=r["id"], marcas=marcas(r))
     return r

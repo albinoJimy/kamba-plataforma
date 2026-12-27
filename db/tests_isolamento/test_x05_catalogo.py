@@ -443,6 +443,9 @@ class TestCatalogoReal(ComBase):
                 ("platform", "saved_carts", "tenant_id"),
                 # KAM-088: a decisao de screening («ref» < «scr» < «sto»).
                 ("platform", "screening_decision", "tenant_id"),
+                # KAM-391: os pontos de stock («scr» < «stock_l» < «stock_p» < «stock_r»).
+                ("platform", "stock_levels", "tenant_id"),
+                ("platform", "stock_points", "tenant_id"),
                 # KAM-045: a reserva de stock, entre o caso de reembolso e o
                 # canal («ref» < «sto» < «ten»). A nota do KAM-044 mais abaixo
                 # vale outra vez: sao **tres** as listas deste ficheiro que
@@ -897,6 +900,9 @@ class TestCatalogoReal(ComBase):
                 # e antes de `services` («scr» < «sea» < «ser»).
                 ("search_doc", "tenant_iso", "ALL", "{public}"),
                 ("services", "tenant_iso", "ALL", "{public}"),
+                # KAM-391: os pontos de stock, a do `db/rls.py`.
+                ("stock_levels", "tenant_iso", "ALL", "{public}"),
+                ("stock_points", "tenant_iso", "ALL", "{public}"),
                 # KAM-045: **uma** politica, a `tenant_iso`, como as outras
                 # tabelas de `platform` que nao sao lidas pelo resolvedor. Entre
                 # `services` e `tenant_channels` pela colacao `C` («ser» <
@@ -1184,6 +1190,9 @@ class TestCatalogoReal(ComBase):
              "saved_carts",
              # KAM-088: a decisao de screening.
              "screening_decision",
+             # KAM-391: os pontos de stock.
+             "stock_levels",
+             "stock_points",
              # KAM-045: a reserva de stock, entre o caso de reembolso e o canal.
              "stock_reservations",
              # KAM-059: a subscricao, depois da reserva («st» < «su»).
@@ -1765,6 +1774,11 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.stock_declarar(p_sku text, p_quantidade bigint)"
     )
 
+    #: O stock que o dono reparte por pontos (KAM-391). A mesma razao da de cima.
+    STOCK_POR_PONTO_NA_ALLOWLIST = (
+        "platform.stock_repartir(p_sku text, p_pontos uuid[], p_quantidades bigint[])"
+    )
+
     #: As lojas a reconciliar (KAM-288, decisao 2A do fundador de 2026-12-03),
     #: na forma da D1-A do KAM-236: devolve so o tenant, e o `EXECUTE` e so do
     #: `kamba_pay_encomendas`. `../tests_pagamentos/test_papel_do_pay.py` mede-o.
@@ -1805,6 +1819,9 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.breakglass_ler(p_o_que text, p_alvo text)",
         "platform.dlq_descartar_pagamento(p_dlq_id bigint, p_motivo text, p_operador text)",
     )
+
+    #: KAM-503: uma pessoa aprova ou recusa o nome de um produto, pelo acesso de excepcao.
+    NOMES_NA_ALLOWLIST = "platform.revisao_nome_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)"
 
     #: KAM-402: o comprovativo do cliente, e os dados bancarios da loja.
     TRANSFERENCIA_NA_ALLOWLIST = (
@@ -1872,10 +1889,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.BREAKGLASS_NA_ALLOWLIST}
             | {self.STOCK_NA_ALLOWLIST}
             | {self.STOCK_DO_DONO_NA_ALLOWLIST}
+            | {self.STOCK_POR_PONTO_NA_ALLOWLIST}
             | {self.PAY_NA_ALLOWLIST}
             | {self.MARCA_DE_ACERTO_NA_ALLOWLIST}
             | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST)
             | {self.RETIDOS_NA_ALLOWLIST}
+            | {self.NOMES_NA_ALLOWLIST}
             | set(self.PARADAS_NA_ALLOWLIST)
             | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)
             | set(self.TRANSFERENCIA_NA_ALLOWLIST),

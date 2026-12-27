@@ -46,6 +46,7 @@ import {
   type MoradaDaEncomenda,
   type NumeroDeixado,
   type Encomenda,
+  type NomePorAprovar,
   type Oferta,
   type LinhaDaEncomenda,
 } from "./comercio.ts";
@@ -148,6 +149,8 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const zonas = process.env["COM_ZONAS_DE_ENTREGA"]?.trim() === "1" ? '<a href="/painel/zonas">Entregas</a>' : "";
   // KAM-397: e com a dos pontos de levantamento.
   const pontos = process.env["COM_PONTOS_DE_LEVANTAMENTO"]?.trim() === "1" ? '<a href="/painel/pontos">Levantamento</a>' : "";
+  // KAM-391: e com a dos pontos de stock.
+  const stock = process.env["COM_PONTOS_DE_STOCK"]?.trim() === "1" ? '<a href="/painel/pontos-de-stock">Pontos de stock</a>' : "";
   // KAM-404: o mesmo, com a página das devoluções.
   const devolucoes =
     process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? '<a href="/painel/devolucoes">Devoluções</a>' : "";
@@ -168,7 +171,7 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${conta}${segunda}${avisos}${definicoes}
+<body><nav>${dia}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -191,20 +194,27 @@ const GUIAO_DOS_PRODUTOS = [
   "    var campo = f.elements.stock;",
   "    var stock = campo ? campo.value.trim() : '';",
   "    var mudaStock = !!campo && stock !== f.dataset.stock;",
-  "    if (!mudaPreco && !mudaStock) { saida.textContent = 'Sem alteracoes.'; return; }",
+  "    var campoDoCodigo = f.elements.codigo_barras;",
+  "    var codigo = campoDoCodigo ? campoDoCodigo.value.trim() : '';",
+  "    var mudaCodigo = !!campoDoCodigo && codigo !== f.dataset.codigo;",
+  "    if (!mudaPreco && !mudaStock && !mudaCodigo) { saida.textContent = 'Sem alterações.'; return; }",
   "    var resumo = [];",
   "    if (mudaPreco) {",
   "      corpo.preco_tipo = tipo;",
   "      if (tipo !== 'sob_consulta') {",
-  "        if (!/^[0-9]+$/.test(kz)) { saida.textContent = 'Escreva o preco em Kz, so com algarismos.'; return; }",
+  "        if (!/^[0-9]+$/.test(kz)) { saida.textContent = 'Escreva o preço em Kz, só com algarismos.'; return; }",
   "        corpo.preco_minor = kz.replace(/^0+(?=.)/, '') + '00';",
   "      }",
   "      resumo.push(tipo === 'sob_consulta' ? 'preco sob consulta' : kz + ' Kz');",
   "    }",
   "    if (mudaStock) {",
-  "      if (!/^[0-9]{1,7}$/.test(stock)) { saida.textContent = 'Escreva a quantidade so com algarismos. Se esgotou, escreva 0.'; return; }",
+  "      if (!/^[0-9]{1,7}$/.test(stock)) { saida.textContent = 'Escreva a quantidade só com algarismos. Se esgotou, escreva 0.'; return; }",
   "      corpo.stock = Number(stock);",
   "      resumo.push(corpo.stock + ' em stock');",
+  "    }",
+  "    if (mudaCodigo) {",
+  "      corpo.codigo_barras = codigo;",
+  "      resumo.push(codigo ? 'o código de barras ' + codigo : 'sem código de barras');",
   "    }",
   "    if (!window.confirm('Gravar ' + resumo.join(' e ') + '?')) return;",
   "    async function enviar(c) {",
@@ -216,7 +226,7 @@ const GUIAO_DOS_PRODUTOS = [
   "    var r = await enviar(corpo);",
   "    var j = await r.json().catch(function () { return {}; });",
   "    if (r.status === 422 && j.erro === 'confirmacao') {",
-  "      if (!window.confirm('O preco muda mais de 50%. Confirma?')) return;",
+  "      if (!window.confirm('O preço muda mais de 50%. Confirma?')) return;",
   "      corpo.confirmar_variacao = true;",
   "      r = await enviar(corpo);",
   "      j = await r.json().catch(function () { return {}; });",
@@ -225,12 +235,15 @@ const GUIAO_DOS_PRODUTOS = [
   "      document.querySelectorAll('form[data-versao]').forEach(function (x) { x.dataset.versao = j.versao; });",
   "      if (mudaPreco) { f.dataset.tipo = tipo; f.dataset.kz = kz; }",
   "      if (mudaStock) f.dataset.stock = stock;",
+  "      if (mudaCodigo) f.dataset.codigo = codigo;",
   "      saida.textContent = 'Gravado.'; return;",
   "    }",
-  "    if (r.status === 409 && j.erro === 'stock_reservado') { saida.textContent = 'Ha ' + j.minimo + ' unidades reservadas em encomendas. A quantidade nao pode ser menor.'; return; }",
-  "    if (r.status === 409) { saida.textContent = 'Outra alteracao chegou primeiro. Recarregue a pagina.'; return; }",
-  "    if (r.status === 401) { saida.textContent = 'A sessao terminou. Entre outra vez.'; return; }",
-  "    saida.textContent = 'Nao foi possivel gravar (' + (j.erro || r.status) + ').';",
+  "    if (r.status === 409 && j.erro === 'stock_reservado') { saida.textContent = 'Há ' + j.minimo + ' unidades reservadas em encomendas. A quantidade não pode ser menor.'; return; }",
+  "    if (r.status === 409 && j.erro === 'codigo_repetido') { saida.textContent = 'Outro produto da loja já tem esse código de barras. Tire-o de lá primeiro.'; return; }",
+  "    if (r.status === 400 && j.campo === 'codigo_barras') { saida.textContent = 'Esse código de barras não está certo. Confira todos os algarismos.'; return; }",
+  "    if (r.status === 409) { saida.textContent = 'Outra alteração chegou primeiro. Recarregue a página.'; return; }",
+  "    if (r.status === 401) { saida.textContent = 'A sessão terminou. Entre outra vez.'; return; }",
+  "    saida.textContent = 'Não foi possível gravar (' + (j.erro || r.status) + ').';",
   "  });",
   "});",
 ].join("\n");
@@ -249,6 +262,16 @@ function stockLegivel(o: Oferta): string {
 }
 
 /**
+ * Porque o nome não deixa o produto estar à venda (KAM-500). *Proposta*. «Por verificar» não é uma recusa, e di-lo:
+ * o dono não fez nada de errado, e mudar o nome não ajuda.
+ */
+const NOME_POR_APROVAR: Record<NomePorAprovar, readonly [string, string]> = {
+  por_ler: ["Nome por verificar", "Ainda não está à venda, porque falta verificar o nome. Não foi recusado, e não precisa de o mudar."],
+  por_rever: ["Nome por rever", "Ainda não está à venda, porque uma pessoa da KAMBÁ tem de ver o nome. Já lhe foi pedido. Quando este aviso sair, já o pode pôr à venda."],
+  bloqueada: ["Nome recusado", "Não está à venda, porque as regras de conteúdos não aceitam este nome. Se achar que é engano, fale com a KAMBÁ."],
+};
+
+/**
  * A lista de produtos (critério 2 do KAM-099), **sem formulários e sem guião**
  * (KAM-206).
  *
@@ -262,7 +285,7 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
   const linhas = ofertas
     .map(
       (o) =>
-        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
+        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}${o.nomePorAprovar === undefined ? "" : `<br><strong>${NOME_POR_APROVAR[o.nomePorAprovar][0]}</strong>`}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
     )
     .join("\n");
   const tabela =
@@ -276,28 +299,44 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
 
 /**
  * Um produto, com o formulário do preço (critério 2 do KAM-099; KAM-206) e, com a
- * `COM_STOCK_DO_DONO`, o da quantidade (KAM-390).
+ * `COM_STOCK_DO_DONO`, o da quantidade (KAM-390); com a `COM_CODIGO_DE_BARRAS`, o do código
+ * de barras (KAM-385).
  *
  * A quantidade é a que o COM guarda: inclui o reservado por encomendas por pagar, e
  * o pago já saiu dela. A frase ao lado do campo di-lo, porque o dono conta caixas
  * na prateleira e as pagas por levantar ainda lá estão.
  *
- * `ficha` e o guião dela vêm do `./ficha.ts`, vazios com a `COM_FICHA_DO_PRODUTO` desligada.
+ * `seccoes` são as que se gravam à parte (`./ficha.ts` e `./stock_por_ponto.ts`), e `guioes` os guiões delas.
+ * Vazios com as flags desligadas.
  */
-export function paginaDoProduto(nonce: string, o: Oferta, stockDoDono = false, ficha = "", guiaoDaFicha = ""): string {
+export function paginaDoProduto(nonce: string, o: Oferta, campos: CamposDoProduto = {}, seccoes = "", guioes = ""): string {
+  const { stockDoDono = false, codigoDeBarras = false } = campos;
   // **Um preço com cêntimos não se pré-preenche.** O campo é em Kz inteiros
   // (critério 5), e pôr lá o valor arredondado fazia uma gravação qualquer
   // cortar os cêntimos sem o dono ver. Fica vazio, e o preço exacto está no
   // texto ao lado. Achado da revisão adversarial.
   const kzActual = o.precoMinor === null || o.precoMinor % 100n !== 0n ? "" : (o.precoMinor / 100n).toString();
-  const formulario = `<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}>
+  const aviso = o.nomePorAprovar === undefined ? "" : `<p class="aviso">${NOME_POR_APROVAR[o.nomePorAprovar][1]}</p>\n`;
+  const formulario = `${aviso}<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}${codigoDeBarras ? ` data-codigo="${escapar(o.codigoBarras ?? "")}"` : ""}>
 <p>${escapar(precoLegivel(o))} · ${stockLegivel(o)}</p>
 <label>Modo do preço <select name="preco_tipo">${opcoesDoModo(o.precoTipo)}</select></label>
-<label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}
+<label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}${codigoDeBarras ? campoDoCodigo(o) : ""}
 <button type="submit">Gravar</button> <span class="saida" role="status"></span></form>
-${ficha}
+${seccoes}
 <p><a href="/painel/produtos">Voltar aos produtos</a></p>`;
-  return moldura(nonce, o.nome, formulario, `<script nonce="${escapar(nonce)}">${GUIAO_DOS_PRODUTOS}\n${guiaoDaFicha}</script>`);
+  return moldura(nonce, o.nome, formulario, `<script nonce="${escapar(nonce)}">${GUIAO_DOS_PRODUTOS}\n${guioes}</script>`);
+}
+
+/** Os campos do produto que uma bandeira liga. */
+export interface CamposDoProduto {
+  readonly stockDoDono?: boolean;
+  readonly codigoDeBarras?: boolean;
+}
+
+function campoDoCodigo(o: Oferta): string {
+  return `
+<label>Código de barras <input name="codigo_barras" inputmode="numeric" maxlength="20" value="${escapar(o.codigoBarras ?? "")}"></label>
+<p>Os algarismos por baixo das barras. O cliente que os escrever encontra este produto. Se não tem, deixe vazio.</p>`;
 }
 
 function campoDoStock(o: Oferta): string {
@@ -553,16 +592,16 @@ const GUIAO_DA_REENTRADA = [
   "  ev.preventDefault();",
   "  var x = await enviar('/painel/codigo', { telefone: ev.target.elements.telefone.value });",
   "  if (x.r.status === 429) { saida.textContent = 'Muitos pedidos desta rede. Tente daqui a uma hora.'; return; }",
-  "  if (!x.r.ok) { saida.textContent = 'Verifique o numero de telefone.'; return; }",
+  "  if (!x.r.ok) { saida.textContent = 'Verifique o número de telefone.'; return; }",
   "  bilhete = x.j.referencia;",
   "  document.getElementById('conferir').hidden = false;",
-  "  saida.textContent = 'Se o numero tiver painel, recebe um codigo por SMS.';",
+  "  saida.textContent = 'Se o número tiver painel, recebe um código por SMS.';",
   "});",
   "document.getElementById('conferir').addEventListener('submit', async function (ev) {",
   "  ev.preventDefault();",
   "  var x = await enviar('/painel/verificar', { referencia: bilhete, codigo: ev.target.elements.codigo.value });",
   "  if (x.r.ok) { window.location.assign('/painel/produtos'); return; }",
-  "  saida.textContent = 'O codigo nao serve. Peca outro.';",
+  "  saida.textContent = 'O código não está certo, ou já passou o prazo. Peça outro.';",
   "});",
 ].join("\n");
 
@@ -599,7 +638,7 @@ const GUIAO_DA_LIGACAO = [
   "    body: JSON.stringify({ referencia: f.dataset.bilhete, codigo: f.elements.codigo.value, destino: 'ligar' }) });",
   "  var j = await r.json().catch(function () { return {}; });",
   "  if (r.ok && j.seguinte === '/ligar') { window.location.assign('/ligar'); return; }",
-  "  saida.textContent = r.status === 429 ? 'Muitas tentativas desta rede. Tente daqui a uma hora.' : 'O codigo nao serve. Recarregue a pagina para receber outro.';",
+  "  saida.textContent = r.status === 429 ? 'Muitas tentativas desta rede. Tente daqui a uma hora.' : 'O código não está certo, ou já passou o prazo. Recarregue a página para receber outro.';",
   "});",
 ].join("\n");
 

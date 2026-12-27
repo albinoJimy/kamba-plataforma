@@ -533,6 +533,15 @@ def ajuda_na_pesquisa_ligada() -> bool:
     return ligada and os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
 
 
+#: KAM-385. O codigo de barras encontra o artigo, e a referencia tambem sem os hifenes: so `ligada` a
+#: liga, e so com a ajuda na pesquisa, que e quem le a referencia. A base tem de levar a `0149`.
+VARIAVEL_DO_CODIGO_DO_ARTIGO = "KAMBA_CODIGO_DO_ARTIGO"
+
+
+def codigo_do_artigo_ligado() -> bool:
+    return ajuda_na_pesquisa_ligada() and os.environ.get(VARIAVEL_DO_CODIGO_DO_ARTIGO, "") == "ligada"
+
+
 #: KAM-361. A referencia de pagamento espera pelo pedido registado, e o registo de
 #: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
 VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
@@ -850,6 +859,7 @@ def main() -> int:
                 esgotados_no_fim=os.environ.get(VARIAVEL_DOS_ESGOTADOS_NO_FIM, "") == "ligada",
                 com_filtros=os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada",
                 com_referencia=ajuda_na_pesquisa_ligada(),
+                com_codigo=codigo_do_artigo_ligado(),
                 # KAM-412: o que se procurou, sem o texto do cliente.
                 contar_procura=(
                     (lambda erro: log.warn(outcome="procura_do_dia", error_code=codigo_com_classe("contagem_perdida", erro)))
@@ -948,6 +958,9 @@ def main() -> int:
             # inventario a declara obrigatoria (`staging` e `prod`).
             + ([] if ambiente == "dev" else [painel_social.SEGREDO_DA_LIGACAO]),
         )
+        if pagamento_no_painel.ligado():
+            # KAM-507: sem a credencial, a pagina do pagamento respondia 401 ao dono, em silencio.
+            segredos.get(SEGREDO_DO_PAINEL)  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_PAINEL do api_interna.py e o dono do nome em codigo
     except Exception as exc:  # noqa: BLE001 — qualquer falha de cofre aborta
         log.excepcao(exc, "cofre_indisponivel")
         return 2
@@ -1371,6 +1384,7 @@ def main() -> int:
         "cancelamentos": None if cliente_do_com is None else CancelamentosPeloCom(cliente_do_com),
         "ultima_resposta": leitor_da_ultima_resposta(ligar_para_leitura, prazo_s=TTL_DO_CARRINHO_S),
         "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
+        "avisos_ao_dono": os.environ.get(VARIAVEL_DOS_AVISOS_AO_DONO, "") == "ligada",
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
         "carrinhos_guardados": CarrinhosGuardados(
             cliente_do_com,
@@ -1391,6 +1405,7 @@ def main() -> int:
             log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
         ),
         "ajuda_na_pesquisa": ajuda_na_pesquisa_ligada(),
+        "codigo_do_artigo": codigo_do_artigo_ligado(),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.
         "pagamento_depois_do_registo": pagamento_depois_do_registo,
@@ -1628,8 +1643,8 @@ def main() -> int:
                 decidir=decisor_de_rascunhos.decidir,
                 # KAM-223. A credencial propria do `onboarding-web`, so para o
                 # `/internal/turn` e so para o turno do dono com `message_id`.
-                # Nao e obrigatoria no arranque: lida a cada pedido, e sem ela no
-                # cofre o painel leva 401 — fecha, nunca abre.
+                # Obrigatoria no arranque so com o pagamento no painel (KAM-507).
+                # Le-se a cada pedido: sem ela o painel leva 401 — fecha, nunca abre.
                 credencial_do_painel=lambda: segredos.get(SEGREDO_DO_PAINEL),  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_PAINEL do api_interna.py e o dono do nome em codigo
             ),
             # As duas da pagina Social do painel (KAM-246), com a credencial do

@@ -14,6 +14,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final, Protocol
 
+from kamba_core.idx.ajuda import marcar_codigos
+
 from ...concierge.politica import SemPolitica
 from ...degradacao import SemDegradacao
 from ...tls.contexto import Confirmation, ToolContext
@@ -280,6 +282,9 @@ class Dependencias:
     #: carrinho em vez de o substituir, e o resumo leva a lista de o alterar. Desligada por
     #: omissao: liga-se com os textos aprovados pelo fundador e depois de medida em `staging`.
     varias_linhas: bool = False
+    #: KAM-503. A flag `KAMBA_AVISOS_AO_DONO` (KAM-434): sem ela, a conversa do dono nao lhe promete
+    #: um aviso que ninguem envia.
+    avisos_ao_dono: bool = False
     #: KAM-397. A flag `KAMBA_PONTOS_DE_LEVANTAMENTO`: o carrinho diz onde se levanta, e pergunta
     #: se a loja tiver mais do que um ponto. Conta com as `varias_linhas` e o `tradutor`: e no
     #: `linhas.py` que se propoe outra vez com o ponto, e e o tradutor que le a resposta escrita.
@@ -366,6 +371,9 @@ class Dependencias:
     #: resposta escrita; e com os filtros do KAM-386, que escrevem a categoria no indice: sem eles nao
     #: ha o que oferecer, e sai a resposta de sempre. Desligada por omissao.
     ajuda_na_pesquisa: bool = False
+    #: KAM-385. A flag `KAMBA_CODIGO_DO_ARTIGO`: um codigo de barras escrito e uma pesquisa, se a loja
+    #: tiver o artigo. Conta com a `ajuda_na_pesquisa`. Desligada por omissao.
+    codigo_do_artigo: bool = False
     #: KAM-383. O registo por loja: `(tenant_id, acontecimento)`, um dos `ACONTECIMENTOS_DA_ENTRADA`.
     registar_entrada: Callable[[str, str], None] | None = None
 
@@ -373,6 +381,8 @@ class Dependencias:
         if not (self.jornada and self.tradutor):
             object.__setattr__(self, "menu_de_entrada", False)
             object.__setattr__(self, "ajuda_na_pesquisa", False)
+        if not self.ajuda_na_pesquisa:
+            object.__setattr__(self, "codigo_do_artigo", False)
         if not self.varias_linhas:
             object.__setattr__(self, "carrinhos_guardados", None)
         if self.moradas is None or not self.varias_linhas:
@@ -423,6 +433,14 @@ def _texto_do_cliente(estado: Mapping[str, Any]) -> str:
             )
             return conteudo if isinstance(conteudo, str) else ""
     return ""
+
+
+def com_codigos(deps: Dependencias, texto: str) -> str:
+    """O texto como as regras o leem: com a flag do KAM-385, um codigo de barras e o nome de um artigo.
+
+    So para ler. A pesquisa leva o que o cliente escreveu.
+    """
+    return marcar_codigos(texto) if deps.codigo_do_artigo else texto
 
 
 def _mensagens_deste_turno(estado: Mapping[str, Any]) -> list[str]:

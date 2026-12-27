@@ -153,8 +153,8 @@ class TestAdversarial(unittest.TestCase):
         self.assertNotIn(bloqueada.ingestao.categoria_restrita, REGRAS_RETOMAVEIS)
         self.assertEqual(m.servico.retomar(A, r.ingestao.id).estado, estados.BLOQUEADA_CATEGORIA)
 
-    def test_o_classificador_sem_resposta_nao_e_retomavel(self) -> None:
-        """O COM grava-o como `condicional` a espera de humano: tentar outra vez nunca resulta."""
+    def test_o_classificador_sem_resposta_e_retomavel(self) -> None:
+        """KAM-500: ninguem leu o texto, e tentar outra vez le-o."""
         m = montar()
         m.screening.decisao_forcada = ResultadoDoScreen(
             "condicional", ("moda", "classificador_indisponivel"), "1.0.0+m.2", 0.0
@@ -162,7 +162,18 @@ class TestAdversarial(unittest.TestCase):
         r = m.servico.receber(A, "m1")
         self.assertEqual(r.estado, estados.BLOQUEADA_CATEGORIA)
         self.assertEqual(r.ingestao.categoria_restrita, "classificador_indisponivel")
-        self.assertNotIn(r.ingestao.categoria_restrita, REGRAS_RETOMAVEIS)
+        self.assertIn(r.ingestao.categoria_restrita, REGRAS_RETOMAVEIS)
+        m.screening.decisao_forcada = None
+        self.assertNotEqual(m.servico.retomar(A, r.ingestao.id).estado, estados.BLOQUEADA_CATEGORIA)
+
+    def test_o_que_espera_por_um_humano_nao_e_retomavel(self) -> None:
+        for regra in ("classificador_parcial", "classificador_desistiu", "classificador", "revisao_pendente"):
+            with self.subTest(regra):
+                m = montar()
+                m.screening.decisao_forcada = ResultadoDoScreen("condicional", ("moda", regra), "1.0.0+m.2", 0.0)
+                r = m.servico.receber(A, "m1")
+                self.assertEqual(r.ingestao.categoria_restrita, regra)
+                self.assertNotIn(r.ingestao.categoria_restrita, REGRAS_RETOMAVEIS)
 
 
 class _Repositorio(RepositorioEmMemoria):

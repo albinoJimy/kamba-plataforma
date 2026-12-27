@@ -1777,9 +1777,9 @@ class TestOModuloDoHost(unittest.TestCase):
     def test_a_pessoa_e_do_perfil_de_pagamentos_nos_dois_lados(self) -> None:
         """KAM-484: a mesma forma do codigo, e a linha que o portao sabe ler."""
         variaveis = (self.MODULO / "variables.tf").read_text(encoding="utf-8")
-        self.assertIn('contains(["operacao", "revisao", "pagamentos"], c.perfil)', variaveis)
-        self.assertEqual(set(bg.ACCOES_DO_PERFIL), {"operacao", "revisao", "pagamentos"})
-        self.assertIn(f'c.perfil == "pagamentos" ? can(regex("^{bg._PESSOA.pattern}$", c.pessoa)) : c.pessoa == ""', variaveis)
+        self.assertIn('contains(["operacao", "revisao", "pagamentos", "nomes"], c.perfil)', variaveis)
+        self.assertEqual(set(bg.ACCOES_DO_PERFIL), {"operacao", "revisao", "pagamentos", "nomes"})
+        self.assertIn(f'contains(["pagamentos", "nomes"], c.perfil) ? can(regex("^{bg._PESSOA.pattern}$", c.pessoa)) : c.pessoa == ""', variaveis)
         modelo = (self.MODULO / "cloud-init.yaml.tftpl").read_text(encoding="utf-8")
         self.assertIn('"${chave.perfil}:${chave.pessoa}"} ${chave.chave}', modelo)
 

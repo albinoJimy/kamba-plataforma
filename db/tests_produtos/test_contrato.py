@@ -331,6 +331,8 @@ class TestOsPrivilegios(ComOfertas):
                 "ficha_origem",
                 # KAM-479 (0145): a politica nova cala-a.
                 "ficha_recusada_at",
+                # KAM-385: o codigo de barras, pelo `/internal/set-offer` e pela importacao.
+                "codigo_barras",
             },
         }
         todas = {
@@ -377,6 +379,8 @@ class TestOsPrivilegios(ComOfertas):
                 "ficha_origem",
                 # KAM-479 (0145): a politica nova cala-a.
                 "ficha_recusada_at",
+                # KAM-385 (0149).
+                "codigo_barras",
             ),
         }
         for tabela, colunas in todas.items():

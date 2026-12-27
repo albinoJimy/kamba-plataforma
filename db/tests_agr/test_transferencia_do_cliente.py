@@ -18,6 +18,7 @@ dois ficam, por ordem alfabetica, depois dos ensaios de descida: deixam encomend
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import unittest
 import uuid
@@ -31,6 +32,7 @@ import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.verticais.vendedor import comprovativo_do_cliente as cc  # noqa: E402
 from kamba_core import tenant_guard  # noqa: E402
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
+from kamba_agr.tls import pagamento_no_painel as pn  # noqa: E402
 from tests_agr.test_segunda_pessoa import _ComDuasPessoas
 from tests_pagamentos.base import VALOR
 
@@ -62,6 +64,13 @@ class _ComCliente(_ComDuasPessoas):
         self.conversas[self.comprador] = self.conversa(self.comprador)
         self.escritos: dict[str, str] = {}
         self.avisos: list[str] = []
+        self.painel("ligada")
+
+    def painel(self, valor: str) -> None:
+        """A `KAMBA_CONFIRMAR_NO_PAINEL`: sem ela o dono nao tem a pagina do pagamento."""
+        troca = mock.patch.dict(os.environ, {pn.VARIAVEL_DE_CONFIRMAR_NO_PAINEL: valor})
+        troca.start()
+        self.addCleanup(troca.stop)
 
     def mensagem(self, tipo: str = "text", *, texto: str | None = None, botao: str | None = None,
                  contacto: str | None = None) -> Mensagem:
@@ -181,6 +190,25 @@ class TestNoPasso(_ComCliente):
         self.assertEqual(self.ultima(), self.dito_com("recebido"))
         self.assertEqual(self.textos(self.dono)[-1], cc.AVISO_AO_DONO.format(numero=self.numero))
 
+    def test_sem_a_pagina_no_painel_nenhum_aviso_o_manda_la(self) -> None:
+        """KAM-507: a 2026-12-26 o aviso mandava o dono a uma pagina que respondia 404."""
+        for valor in ("", "desligada"):
+            with self.subTest(valor=valor):
+                self.painel(valor)
+                antes = len(self.textos(self.dono))
+                self.paguei()
+                self.tratar(self.ficheiro()[0])
+                self.envelhecer(1)
+                self.tratar(self.ficheiro("segue o comprovativo")[0])
+                novos = self.textos(self.dono)[antes:]
+                self.assertEqual([a for a in novos if "painel" in a], [])
+        self.assertIn(cc.AVISO_AO_DONO_SEM_PAINEL.format(numero=self.numero), self.textos(self.dono))
+
+    def test_sem_a_pagina_no_painel_a_declaracao_com_ficheiro_tambem_nao(self) -> None:
+        self.painel("")
+        self.tratar(self.ficheiro("segue o comprovativo")[0])
+        self.assertIn(pm.HA_COMPROVATIVO_SEM_PAINEL, self.textos(self.dono)[-1])
+
     def test_o_dono_continua_a_ter_de_escrever_o_valor(self) -> None:
         self.paguei()
         self.tratar(self.ficheiro()[0])
@@ -207,6 +235,9 @@ class TestNoPasso(_ComCliente):
         m, asset = self.ficheiro(estado="pendente")
         self.tratar(m)
         self.assertEqual((self.juntos(), self.ultima()), ([asset], self.dito_com("adiado")))
+        # Pode perder-se uma hora depois sem mais nenhuma mensagem: a resposta nao o da por entregue.
+        self.assertIn("ainda não ficou guardado", self.ultima())
+        self.assertIn("envie outra vez", self.ultima())
         self.assertEqual(self.avisos, ["associacao_adiada"])
 
     def test_dois_ficheiros_ficam_os_dois_e_um_album_tem_uma_resposta(self) -> None:

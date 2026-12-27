@@ -692,6 +692,26 @@ export const INVENTARIO: readonly Entrada[] = [
     razao:
       "o numero inventado da medicao `avisos-por-sms` (KAM-483), que termina no numero do ticket. Nunca recebe um SMS: nao esta na lista dos autorizados, e o envio vai ao fornecedor falso",
   },
+  {
+    ficheiro: "libs/py-core/tests/test_idx_ajuda.py",
+    ocorrencias: 3,
+    razao: "telefones que a leitura do codigo de barras nao pode tomar por um codigo (KAM-385)",
+  },
+  {
+    ficheiro: "packages/core-ts/tests/trust.codigo_de_barras.test.ts",
+    ocorrencias: 1,
+    razao: "um codigo de barras com o sinal de mais, que se parece com um telefone (KAM-385)",
+  },
+  {
+    ficheiro: "services/agr/tests/test_ajuda_na_pesquisa.py",
+    ocorrencias: 2,
+    razao: "telefones que a pesquisa pelo codigo nao pode tomar por um artigo (KAM-385)",
+  },
+  {
+    ficheiro: "packages/core-ts/tests_bd/nomes.bd.test.ts",
+    ocorrencias: 5,
+    razao: "um codigo de artigo que se parece com um telefone, para a decisao do nome o aceitar (KAM-503)",
+  },
 ];
 
 /** O que o *scan* mediu num ficheiro. */

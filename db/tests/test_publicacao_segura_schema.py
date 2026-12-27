@@ -91,11 +91,12 @@ def sha(cursor, categoria: str, nome: str) -> bytes:
 
 
 def decidir(cursor, tenant: str, sujeito_tipo: str, ref: str, decisao: str, *,
-            origem: str = "regra", conteudo: bytes | None = None, versao: str = VERSAO) -> None:
+            origem: str = "regra", conteudo: bytes | None = None, versao: str = VERSAO,
+            regras: tuple[str, ...] = ()) -> None:
     cursor.execute(
         f"INSERT INTO {DECISAO} (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
-        "versao_politica, origem, conteudo_sha256) VALUES (%s, %s, %s, %s, ARRAY[]::text[], %s, %s, %s)",
-        (tenant, sujeito_tipo, ref, decisao, versao, origem,
+        "versao_politica, origem, conteudo_sha256) VALUES (%s, %s, %s, %s, %s::text[], %s, %s, %s)",
+        (tenant, sujeito_tipo, ref, decisao, list(regras), versao, origem,
          conteudo if conteudo is not None else hashlib.sha256(ref.encode()).digest()),
     )
 
@@ -241,6 +242,8 @@ class TestPublicacao(_Oferta):
                 conteudo=sha(self.admin, "moda", "Camisola de malha"))
         lote = self.como("kamba_batch")
         self.assertEqual(com(lote, "SQL_PUBLICAR", self.tenant, sku), 0, "a decisao de outro tenant nao serve")
+        self.admin.execute("SELECT platform.oferta_publicavel(%s, %s, %s)", (self.tenant, sku, "Camisola de malha"))
+        self.assertEqual(self.admin.fetchone()[0], "sem_decisao")
         self.admin.execute("RESET ROLE")
         # A categoria tambem e a do tenant: uma decisao de categoria mais recente
         # noutro tenant nao muda o conteudo deste.
@@ -262,6 +265,49 @@ class TestPublicacao(_Oferta):
         correr(app, SCREENING, "SQL_GRAVAR", self.tenant, None, "produto", sku, "permitida", [],
                VERSAO, "regra", conteudo)
         self.assertEqual(com(app, "SQL_PUBLICAR", self.tenant, sku), 1)
+
+
+class TestPorLer(_Oferta):
+    """KAM-500: uma linha com `classificador_indisponivel` nao e uma decisao.
+
+    Os casos sao os do `assertPublishable` no `packages/core-ts/tests/screening.test.ts`.
+    """
+
+    def _decidir(self, sku: str, decisao: str, *regras: str, **campos) -> None:
+        decidir(self.admin, self.tenant, "produto", sku, decisao, regras=regras,
+                conteudo=sha(self.admin, "moda", "Camisola de malha"), **campos)
+
+    def _motivo(self, sku: str) -> str | None:
+        self.admin.execute("SELECT platform.oferta_publicavel(%s, %s, %s)", (self.tenant, sku, "Camisola de malha"))
+        return self.admin.fetchone()[0]
+
+    def test_os_motivos_sao_os_do_assert_publishable(self) -> None:
+        casos = (
+            ("por_ler", ()),
+            (None, (("permitida", "llm"),)),
+            ("por_rever", (("condicional", "llm"),)),
+            ("bloqueada", (("bloqueada", "regra"),)),
+            ("bloqueada", (("bloqueada", "humano"), ("permitida", "llm"))),
+        )
+        for i, (esperado, outras) in enumerate(casos):
+            with self.subTest(esperado=esperado, outras=outras):
+                sku = self.produto(None, sku=f"sku-{i}")
+                self._decidir(sku, "condicional", "moda", "classificador_indisponivel", origem="llm")
+                for decisao, origem in outras:
+                    self._decidir(sku, decisao, "moda", origem=origem)
+                self._decidir(sku, "condicional", "moda", "classificador_indisponivel", origem="llm")
+                self.assertEqual(self._motivo(sku), esperado)
+                self.admin.execute("SAVEPOINT p")
+                self.assertEqual(com(self.como("kamba_app"), "SQL_PUBLICAR", self.tenant, sku), int(esperado is None))
+                self.admin.execute("ROLLBACK TO SAVEPOINT p")
+                self.admin.execute("RESET ROLE")
+
+    def test_aprovado_pela_politica_antiga_e_por_ler_na_nova_nao_se_publica(self) -> None:
+        sku = self.produto(None)
+        self._decidir(sku, "permitida", "moda", versao="1.0.0+m.1")
+        self.assertIsNone(self._motivo(sku))
+        self._decidir(sku, "condicional", "moda", "classificador_indisponivel", versao="1.0.0+m.2")
+        self.assertEqual(self._motivo(sku), "por_ler")
 
 
 class TestCaminhosDoCom(_Oferta):
@@ -570,3 +616,44 @@ class TestDowngradeDaPublicacaoSegura(unittest.TestCase):
         finally:
             alembic_ok("upgrade", "head")
         self.assertEqual(self._objectos(), 7)
+
+
+class TestDowngradeDoPorLer(unittest.TestCase):
+    """KAM-500: descer volta a tratar a linha por ler como uma decisao, e nao toca nela."""
+
+    REVISAO = next((_RAIZ / "db" / "migrations" / "versions").glob("*_por_ler_nao_e_recusado.py"))
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        exigir_base_descartavel()
+        if not em_head():
+            alembic_ok("upgrade", "head")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if not em_head():
+            alembic_ok("upgrade", "head")
+
+    def test_desce_e_volta(self) -> None:
+        conexao = ligacao.ligar("admin")
+        self.addCleanup(conexao.close)
+        conexao.autocommit = True
+        c = conexao.cursor()
+        tenant = factories.tenant(c)
+        decidir(c, tenant, "categoria", "moda", "permitida")
+        decidir(c, tenant, "produto", "a", "condicional", regras=("moda", "classificador_indisponivel"),
+                conteudo=sha(c, "moda", "Camisola"))
+
+        def motivo() -> str:
+            c.execute("SELECT platform.oferta_publicavel(%s, 'a', 'Camisola')", (tenant,))
+            return c.fetchone()[0]
+
+        self.assertEqual(motivo(), "por_ler")
+        anterior = re.search(r'^down_revision = "(\d{4})"$', self.REVISAO.read_text(encoding="utf-8"), re.M)
+        assert anterior is not None
+        alembic_ok("downgrade", anterior.group(1))
+        try:
+            self.assertEqual(motivo(), "por_rever")
+        finally:
+            alembic_ok("upgrade", "head")
+        self.assertEqual(motivo(), "por_ler")

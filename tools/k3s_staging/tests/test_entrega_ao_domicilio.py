@@ -124,6 +124,12 @@ class No:
             return self.diz("Como quer receber?", *modos, *([CONFIRMAR] if self.falha == "modalidade" else []))
         if "Nenhum" in dito:
             return self.diz("Não percebi." if self.falha == "fora" else "Esse sítio não está nas zonas de entrega da loja.", *modos[:1])
+        if "nao consigo ver" in dito:
+            self.moradas[-1]["referencia"] = dito if self.falha == "nao_ve" else ""
+            return self.diz("Escreva a rua e um ponto de referência.")
+        if dito.startswith("Rua") and self.falha == "so_a_rua" and not self.moradas[-1]["pin"]:
+            self.moradas[-1]["referencia"] = dito
+            return self.diz("Envie a localização.")
         if dito.startswith("Rua"):
             if self.falha == "outra_morada":
                 self.moradas.append(dict(self.moradas[-1], pin=None))
@@ -199,7 +205,8 @@ class TestMedicao(unittest.TestCase):
 
     def test_cada_defeito_reprova_e_as_zonas_desligam_se(self) -> None:
         for falha, passo in (
-            ("modalidade", "pergunta levantar ou receber"), ("fora", "fora das zonas"), ("pin", "a localizacao guarda-se"),
+            ("modalidade", "pergunta levantar ou receber"), ("fora", "fora das zonas"),
+            ("nao_ve", "quem nao ve ouve outra vez"), ("so_a_rua", "so a rua escrita chega"), ("pin", "a localizacao guarda-se"),
             ("outra_morada", "a rua junta-se ao pin"), ("conversa", "a rua nao fica na conversa"),
             ("registos", "a rua nao sai nos registos"), ("taxa", "uma encomenda de entrega com a taxa"),
             ("sem_marca", "a morada no resumo, so a marca"), ("alterar", "o Alterar tem a entrega"),

@@ -126,3 +126,30 @@ test("KAM-390: o ficheiro inteiro recusa-se com o motivo", () => {
   const muitas = Array.from({ length: LINHAS_MAXIMAS_DA_FOLHA + 1 }, (_, i) => `A${i};1`).join("\n");
   assert.equal(recusa(ler(`sku;stock\n${muitas}`)), "linhas_a_mais");
 });
+
+test("KAM-385: o codigo de barras le-se so com a bandeira, sem espacos nem hifenes", () => {
+  const comCodigo = (texto: string): LeituraDaFolha => lerFolha(new TextEncoder().encode(texto), MAXIMO, true);
+  const folha = "sku;codigo_barras\nA;4 006381-333931\nB;036000291452\n";
+  const desligada = ler(folha);
+  assert.deepEqual(desligada, { tipo: "recusada", motivo: "coluna_desconhecida", coluna: "codigo_barras" });
+  assert.deepEqual(lida(comCodigo(folha)).linhas, [
+    { numero: 2, sku: "A", codigoBarras: "4006381333931" },
+    { numero: 3, sku: "B", codigoBarras: "036000291452" },
+  ]);
+  for (const [celula, porque] of [
+    ["4006381333930", "codigo_barras_invalido"],
+    ["36000291452", "codigo_barras_invalido"],
+    ["CAM-1", "codigo_barras_invalido"],
+    ["4,00638E+12", "codigo_barras_em_notacao_cientifica"],
+    ["", "nada_a_mudar"],
+  ]) {
+    assert.deepEqual(lida(comCodigo(`sku;codigo_barras\nA;${celula}\n`)).recusadas, [{ numero: 2, sku: "A", motivo: porque }], celula);
+  }
+});
+
+test("KAM-385: o mesmo codigo em dois produtos recusa os dois, tambem com o zero a frente", () => {
+  const texto = "sku;codigo_barras;stock\nA;036000291452;1\nB;0036000291452;2\nC;;3\nD;;4\n";
+  const l = lida(lerFolha(new TextEncoder().encode(texto), MAXIMO, true));
+  assert.deepEqual(l.recusadas.map((r) => [r.sku, r.motivo]), [["A", "codigo_barras_repetido"], ["B", "codigo_barras_repetido"]]);
+  assert.deepEqual(l.linhas.map((x) => x.sku), ["C", "D"]);
+});

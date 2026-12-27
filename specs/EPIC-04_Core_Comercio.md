@@ -92,7 +92,11 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-474](tickets/KAM-474.md) | Um ponto de levantamento conhece os dias em que a loja não abre, e a conversa deixa de prometer um feriado | fix | M | P1 | KAM-397 |
 | [KAM-479](tickets/KAM-479.md) | Quando a política de conteúdos muda, a ficha do produto também se relê, e não só o nome | fix | M | P1 | KAM-388 |
 | [KAM-499](tickets/KAM-499.md) | Quando a política de conteúdos muda, a releitura corre sozinha até acabar, sem gastar o que é dos produtos novos | feature | M | P1 | KAM-275, KAM-479 |
+| [KAM-500](tickets/KAM-500.md) | Um produto novo que o classificador não conseguiu ler fica por ler, e não recusado para sempre | fix | M | P1 | KAM-499 |
 | [KAM-491](tickets/KAM-491.md) | O número de um pedido novo deixa de poder ser lido como parte de um cartão | fix | S | P1 | — |
+| [KAM-501](tickets/KAM-501.md) | Encomendas simultâneas dos mesmos artigos deixam de se bloquear umas às outras | fix | S | P1 | KAM-279 |
+| [KAM-505](tickets/KAM-505.md) | Quem compra pelo WhatsApp do computador vê a pergunta da morada e acaba a compra só a escrever | fix | S | P1 | KAM-395 |
+| [KAM-506](tickets/KAM-506.md) | Uma marcação que acaba no dia seguinte não entra fora do horário da loja | fix | S | P2 | KAM-047 |
 
 ---
 
@@ -1223,7 +1227,7 @@ Testes: concorrência, saga com falha, fluxo do dono, isolamento. PR com o templ
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-003, KAM-004, KAM-005 |
-| Bloqueia | KAM-035, KAM-048, KAM-184 |
+| Bloqueia | KAM-035, KAM-048, KAM-184, KAM-506 |
 | Responsável sugerido | Engenheiro de Comércio |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§8.2, §8.3, §6.2), `../docs/tecnica/00_Arquitectura_Solucao.md` (§4 COM), ADR-009, ADR-012, ADR-015 |
 
@@ -3400,7 +3404,7 @@ e correm na suite `tests_encomendas` do *gate* 8, contra um PostgreSQL real, sob
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-277, KAM-278, KAM-272, KAM-282 |
-| Bloqueia | KAM-280, KAM-281, KAM-284, KAM-289 |
+| Bloqueia | KAM-280, KAM-281, KAM-284, KAM-289, KAM-501 |
 | Responsável sugerido | Equipa de Comércio e Pagamentos |
 | Documentos de referência | `../services/com/src/orders/create_order.ts`, `../services/com/src/api/interna.ts`, `../services/com/src/payments/consumidor.ts`, `../services/com/src/payments/efeito.ts`, `../services/com/src/reservations/`, `../db/migrations/versions/0030_encomendas_e_estados.py`, `../db/migrations/versions/0032_confirmacao_manual_auditada.py` |
 

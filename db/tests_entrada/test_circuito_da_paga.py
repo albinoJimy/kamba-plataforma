@@ -354,6 +354,95 @@ class TestOCircuitoDaPaga(ComLojaEEncomenda):
         time.sleep(PUBLICACAO / 4)
         self.assertEqual(self._fotografia(tenant, encomenda), fim)
 
+    def _em_dois_pontos(self, tenant: str) -> None:
+        """KAM-391: uma unidade em cada ponto, e a linha de `QTY` sai dos dois."""
+        self.cursor.execute(
+            "INSERT INTO platform.stock_points (tenant_id, nome, actor_type, actor_id) "
+            "VALUES (%s, 'Loja', 'owner', 'dono-1'), (%s, 'Armazem', 'owner', 'dono-1')", (tenant, tenant))
+        self.cursor.execute(
+            "SELECT count(*) FROM (SELECT set_config('app.tenant_id', %s, false)) c, platform.stock_repartir(%s, "
+            "ARRAY(SELECT id FROM platform.stock_points WHERE tenant_id = %s::uuid), '{1,1}'::bigint[])",
+            (tenant, SKU, tenant))
+
+    def _pagar_tarde(self, tenant: str, encomenda: str, referencia: str) -> dict:
+        self._emitir(tenant, encomenda, "payment.confirmed", {
+            "provider": "proxypay", "referencia": referencia, "valor_minor": TOTAL, "currency": "AOA",
+            "autenticacao": {"authn_method": "hmac", "authn_ok": True},
+        })
+        self.exigir_publicado(tenant, "order.paid", "com:pagamentos")
+        fim = self._fotografia(tenant, encomenda)
+        self.assertEqual(self._estado(encomenda), "paga", fim)
+        self.assertNotIn("order.exception", fim["eventos"], fim)
+        self.assertEqual(sum(q for estado, q, _ in fim["reservas"] if estado == "consumida"), QTY, fim)
+        self.assertEqual(fim["stock"], (0, 0), fim)
+        return fim
+
+    def test_o_tardio_de_uma_linha_em_dois_pontos_leva_a_linha_inteira(self) -> None:
+        """KAM-391: so se voltava a reservar uma das partes, e as outras unidades pagas ficavam a venda."""
+        tenant, contacto = self._loja()
+        self._em_dois_pontos(tenant)
+        encomenda = self._criar_encomenda(tenant, contacto)
+        self.assertEqual(self._fotografia(tenant, encomenda)["reservas"], [("ativa", 1, False)] * 2)
+        self._referencia(tenant, encomenda, "000000391")
+        self._emitir(tenant, encomenda, "payment.expired", {
+            "provider": "proxypay", "referencia": "000000391",
+            "expira_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time())),
+        })
+        self.exigir_publicado(tenant, "order.expired", "com:pagamentos")
+        self._pagar_tarde(tenant, encomenda, "000000391")
+
+    def test_o_tardio_com_uma_so_parte_libertada_leva_a_linha_inteira(self) -> None:
+        """KAM-391: o varrimento liberta reserva a reserva, e a outra parte ainda esta activa."""
+        tenant, contacto = self._loja()
+        self._em_dois_pontos(tenant)
+        encomenda = self._criar_encomenda(tenant, contacto)
+        self._referencia(tenant, encomenda, "000000392")
+        self.cursor.execute(
+            "WITH r AS (UPDATE platform.stock_reservations SET estado = 'libertada', motivo = 'expirada', "
+            "  libertada_at = now(), version = version + 1 WHERE order_id = %s AND parte = 0 RETURNING tenant_id, sku, qty) "
+            "UPDATE platform.offer_terms o SET stock_reservada = o.stock_reservada - r.qty "
+            "  FROM r WHERE o.tenant_id = r.tenant_id AND o.sku = r.sku", (encomenda,))
+        self.cursor.execute(
+            "WITH o AS (UPDATE platform.orders_mirror SET estado = 'expirada', version = version + 1 "
+            "  WHERE id = %s RETURNING tenant_id, id, version) "
+            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, causa, actor_kind, actor_id, version) "
+            "SELECT tenant_id, id, 'aguarda_pagamento', 'expirada', 'ensaio', 'sistema', 'ensaio', version FROM o",
+            (encomenda,))
+        self._pagar_tarde(tenant, encomenda, "000000392")
+
+    def test_o_tardio_espera_pela_encomenda_antes_de_prender_os_artigos(self) -> None:
+        """KAM-501: o cancelamento e a expiracao prendem a encomenda e depois os artigos. Ao contrario, matavam-se."""
+        tenant, contacto = self._loja()
+        encomenda = self._criar_encomenda(tenant, contacto)
+        self._referencia(tenant, encomenda, "000000501")
+        self.cursor.execute(
+            "WITH r AS (UPDATE platform.stock_reservations SET estado = 'libertada', motivo = 'expirada', "
+            "  libertada_at = now(), version = version + 1 WHERE order_id = %s RETURNING tenant_id, sku, qty) "
+            "UPDATE platform.offer_terms o SET stock_reservada = o.stock_reservada - r.qty "
+            "  FROM r WHERE o.tenant_id = r.tenant_id AND o.sku = r.sku", (encomenda,))
+        outra = ligacao.ligar("admin")
+        self.addCleanup(outra.close)
+        outra.cursor().execute("SELECT 1 FROM platform.orders_mirror WHERE id = %s FOR UPDATE", (encomenda,))
+
+        def a_espera() -> bool:
+            self.cursor.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'com:pagamentos' AND wait_event_type = 'Lock'")
+            return self.cursor.fetchone()[0] > 0
+
+        try:
+            self._emitir(tenant, encomenda, "payment.confirmed", {
+                "provider": "proxypay", "referencia": "000000501", "valor_minor": TOTAL, "currency": "AOA",
+                "autenticacao": {"authn_method": "hmac", "authn_ok": True},
+            })
+            self.assertTrue(esperar_por(a_espera, PUBLICACAO), f"o pagamento nao ficou a espera{self._registos()}")
+            self.cursor.execute(
+                "SELECT 1 FROM platform.offer_terms WHERE tenant_id = %s AND sku = %s FOR UPDATE SKIP LOCKED", (tenant, SKU))
+            self.assertEqual(len(self.cursor.fetchall()), 1, "prendeu o artigo antes da encomenda")
+        finally:
+            outra.rollback()
+        self.exigir_publicado(tenant, "order.paid", "com:pagamentos")
+        self.assertEqual(self._fotografia(tenant, encomenda)["stock"], (STOCK - QTY, 0))
+
     def test_a_paragem_a_meio_nao_deixa_a_reserva_libertada_com_a_encomenda_por_expirar(self) -> None:
         """KAM-289, criterio 2: a libertacao e a transicao na mesma transaccao, contra a base.
 

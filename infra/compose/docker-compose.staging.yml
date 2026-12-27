@@ -789,6 +789,9 @@ services:
       # KAM-387: categorias e alternativas quando a pesquisa falha. Ligada so em staging, para medir; os
       # textos sao proposta. So vale com a `KAMBA_FILTROS_DA_PESQUISA`.
       KAMBA_AJUDA_NA_PESQUISA: ligada
+      # KAM-385: o codigo de barras encontra o artigo, e a referencia tambem sem os hifenes. Ligada so em
+      # staging, para medir. So vale com a `KAMBA_AJUDA_NA_PESQUISA`.
+      KAMBA_CODIGO_DO_ARTIGO: ligada
       # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
       # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
       # fundador a 2026-12-16, D1). Ligada so em staging; prod espera pela medicao.
@@ -832,9 +835,9 @@ services:
       KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA: ${KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA:?o cofre entrega a chave da ligacao de descarga}
       KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA_ANTERIOR: ${KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA_ANTERIOR:-}
       # KAM-223. O AGR verifica a credencial do painel do dono no `/internal/turn`,
-      # so num turno do dono com `message_id`; lida a cada pedido, e em falta a
-      # rota recusa. O `onboarding-web` apresenta-a.
-      KAMBA_SECRET_AGR_PAINEL_TOKEN: ${KAMBA_SECRET_AGR_PAINEL_TOKEN:-}
+      # so num turno do dono com `message_id`. Com a `KAMBA_CONFIRMAR_NO_PAINEL`
+      # o AGR nao arranca sem ela (KAM-507). O `onboarding-web` apresenta-a.
+      KAMBA_SECRET_AGR_PAINEL_TOKEN: ${KAMBA_SECRET_AGR_PAINEL_TOKEN:?o cofre entrega a credencial do painel no AGR}
       # KAM-228. O AGR verifica a credencial do `POST /internal/screening`, que o
       # classificador do `screen` do COM apresenta. Tem de ser o mesmo valor.
       KAMBA_SECRET_AGR_SCREENING_TOKEN: ${KAMBA_SECRET_AGR_SCREENING_TOKEN:?o cofre entrega a credencial da rota do classificador do AGR}
@@ -1068,6 +1071,8 @@ services:
       # KAM-390: o dono escreve o stock e importa por CSV. A mesma flag no
       # `onboarding-web`; exige a de cima, e sem ela o COM nao arranca.
       COM_STOCK_DO_DONO: "1"
+      # KAM-385: o dono escreve o codigo de barras, no painel e por CSV. A mesma flag no `onboarding-web`.
+      COM_CODIGO_DE_BARRAS: "1"
       # KAM-396: as zonas de entrega e a taxa no total. A mesma flag no
       # `onboarding-web`, que mostra a pagina onde o dono as escreve.
       COM_ZONAS_DE_ENTREGA: "1"
@@ -1079,6 +1084,9 @@ services:
       # KAM-397: os pontos de levantamento. A mesma flag no `onboarding-web`. A do agr
       # e a `KAMBA_PONTOS_DE_LEVANTAMENTO`, e pede um ponto em cada loja activa.
       COM_PONTOS_DE_LEVANTAMENTO: "1"
+      # KAM-391: os pontos de stock e o stock por ponto. A mesma flag no `onboarding-web`, e pede a
+      # `COM_STOCK_DO_DONO`. So abre as paginas do dono: quem reserva por ponto sao os dados.
+      COM_PONTOS_DE_STOCK: "1"
       # KAM-404: as devolucoes e o extracto do banco. A mesma flag no `onboarding-web`, e
       # pede o `com-reembolsos` a correr: sem ele um caso nao abre nem fecha.
       COM_REEMBOLSOS_DO_DONO: "1"
@@ -1323,10 +1331,14 @@ services:
       KAMBA_DEFINICOES_DA_LOJA: ligada
       # KAM-390: o campo do stock e a pagina da importacao; a mesma flag do `com`.
       COM_STOCK_DO_DONO: "1"
+      # KAM-385: o campo do codigo de barras e a coluna do CSV; a mesma flag do `com`.
+      COM_CODIGO_DE_BARRAS: "1"
       # KAM-396: a pagina das zonas de entrega; a mesma flag do `com`.
       COM_ZONAS_DE_ENTREGA: "1"
       # KAM-397: a pagina dos pontos de levantamento; a mesma flag do `com`.
       COM_PONTOS_DE_LEVANTAMENTO: "1"
+      # KAM-391: a pagina dos pontos de stock; a mesma flag do `com`.
+      COM_PONTOS_DE_STOCK: "1"
       # KAM-404: a pagina das devolucoes; a mesma flag do `com`.
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
@@ -1375,18 +1387,24 @@ services:
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
       KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
       KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
-      # KAM-223: a conversa do dono com o Assistente. **Opcional**, como a troca:
+      # KAM-223: a conversa do dono com o Assistente. Opcional no codigo, ligada aqui (KAM-507):
       # so monta com o painel, com esta cadeia (`kamba_app`) e com o AGR, e entao
-      # a credencial do painel passa a obrigatoria no arranque.
-      ONBOARDING_APP_DB_URL: ${ONBOARDING_APP_DB_URL:-}
+      # a credencial do painel passa a obrigatoria no arranque. A rota do lote, abaixo,
+      # tambem pede esta cadeia: sem ela o processo recusa arrancar.
+      ONBOARDING_APP_DB_URL: ${ONBOARDING_APP_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
       # KAM-236: com a ligacao, o registo corre sobre a base e as duas KEK do
       # caso passam a obrigatorias no arranque; sem ela, nenhuma se pede.
-      KAMBA_SECRET_KEK_TELEFONE_DO_CASO: ${KAMBA_SECRET_KEK_TELEFONE_DO_CASO:-}
+      KAMBA_SECRET_KEK_TELEFONE_DO_CASO: ${KAMBA_SECRET_KEK_TELEFONE_DO_CASO:?o cofre entrega a KEK do telefone do caso}
       KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR: ${KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR:-}
-      KAMBA_SECRET_KEK_DADOS_DO_CASO: ${KAMBA_SECRET_KEK_DADOS_DO_CASO:-}
+      KAMBA_SECRET_KEK_DADOS_DO_CASO: ${KAMBA_SECRET_KEK_DADOS_DO_CASO:?o cofre entrega a KEK do NIF e do e-mail do caso}
       KAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR: ${KAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR:-}
-      KAMBA_AGR_URL: ${ONBOARDING_AGR_URL:-}
-      KAMBA_SECRET_AGR_PAINEL_TOKEN: ${KAMBA_SECRET_AGR_PAINEL_TOKEN:-}
+      # KAM-507: sem ela a pagina do pagamento nao monta, e a `KAMBA_CONFIRMAR_NO_PAINEL` ligada promete-a.
+      KAMBA_AGR_URL: http://agr:8000
+      # KAM-507: a rota interna do lote, como em `prod` (KAM-239). E ele que le o ficheiro do comprovativo; sem
+      # isto a pagina do pagamento abre e nao mostra nenhum. O estado do guia do ES passa tambem para a base.
+      ONBOARDING_LOTE_INTERNO_URL: http://onboarding-lote-interno:3015
+      KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
+      KAMBA_SECRET_AGR_PAINEL_TOKEN: ${KAMBA_SECRET_AGR_PAINEL_TOKEN:?o cofre entrega a credencial do painel no AGR}
       # KAM-243 (pela forma da decisao do fundador de 2026-11-21, P4 opcao A): o
       # STO da foto do dono pelo painel. O `server.ts` guarda-a pelo MED na
       # classe `media_imagem` do tenant da sessao, e fora de `dev` nao arranca
@@ -1400,17 +1418,17 @@ services:
       KAMBA_STORAGE_DESTINO_APD_REF: ${KAMBA_STORAGE_DESTINO_APD_REF:-}
       KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do painel no armazenamento}
       KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?o cofre entrega o segredo do painel no armazenamento}
-      # KAM-217: a troca de telefone do dono, como `kamba_identity`. **Opcional**:
-      # o processo so a monta com o painel (`ONBOARDING_COM_INTERNO_URL`) e com
-      # esta cadeia, e sem ela as duas rotas da troca respondem 503. O compose
+      # KAM-217: a troca de telefone do dono, como `kamba_identity`. Opcional no codigo,
+      # ligada aqui desde o KAM-507: sem esta cadeia nao montam as paginas da conta
+      # bancaria (KAM-402) e da segunda pessoa (KAM-433), com as flags delas ligadas. O compose
       # de producao nao a tem: o `server.ts` recusa `prod` (falta o adaptador SQL
       # do `onboarding_case`), e ligar um processo publico a rede `data` antes de
       # ele correr la era abrir topologia por nada.
       KAMBA_ENV: staging
-      ONBOARDING_IDENTITY_DB_URL: ${ONBOARDING_IDENTITY_DB_URL:-}
-      KAMBA_SECRET_PEPPER_CONTACT_HMAC: ${KAMBA_SECRET_PEPPER_CONTACT_HMAC:-}
+      ONBOARDING_IDENTITY_DB_URL: ${ONBOARDING_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
+      KAMBA_SECRET_PEPPER_CONTACT_HMAC: ${KAMBA_SECRET_PEPPER_CONTACT_HMAC:?o cofre entrega o pepper do HMAC de contacto}
       KAMBA_SECRET_PEPPER_CONTACT_HMAC_ANTERIOR: ${KAMBA_SECRET_PEPPER_CONTACT_HMAC_ANTERIOR:-}
-      KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:-}
+      KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?do cofre (KAM-010), projecto staging}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
     networks:
       - app
@@ -1467,6 +1485,11 @@ services:
       NODE_USE_ENV_PROXY: "1"
       KAMBA_AMBIENTE: staging
       LOTE_PORT: "3014"
+      # KAM-507: a rota interna, noutra porta que a das metricas, como em `prod` (KAM-239).
+      LOTE_INTERNO_PORT: "3015"
+      LOTE_INTERNO_HOST: onboarding-lote-interno
+      ONBOARDING_ORIGEM: ${ONBOARDING_ORIGEM:?o deploy passa a origem publica do onboarding-web, para o convite da lista}
+      KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
       # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
       # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
@@ -1539,9 +1562,11 @@ services:
       KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
       KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
     networks:
-      - app
-      - data
-      - atendimento
+      app:
+        aliases:
+          - onboarding-lote-interno
+      data: {}
+      atendimento: {}
     # KAM-360: a G2 corre a volta dos modos num segundo Node neste contentor. Medido no
     # servidor em 2026-12-16: o lote sozinho ocupa ~80MiB do cgroup (anon 71MiB), e com a volta
     # passou os 128MiB (OOMKilled no Job puxar-29957050). 256m e so de staging.

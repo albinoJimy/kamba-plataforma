@@ -273,6 +273,8 @@ export interface TermosDaOferta {
    * publicar sem ela.
    */
   readonly categoria: CategoriaDeProduto | null;
+  /** O código de barras (KAM-385). Só a leitura para escrita o traz: não vai para a vista do cliente. */
+  readonly codigoBarras?: string | null;
   readonly atualizadoAt: string;
 }
 
@@ -366,12 +368,20 @@ export interface OfertaDoPainel {
   readonly stockQuantidade: number | null;
   readonly stockReservada: number;
   readonly stockVerificadoAt: string | null;
+  /** O código de barras (KAM-385). `null` sem código. */
+  readonly codigoBarras: string | null;
   readonly estado: EstadoDaOferta;
   /** O `atualizado_at` com microssegundos: a versão optimista. */
   readonly versao: string;
   /** Só na lista: uma política nova recusou a ficha (KAM-479). */
   readonly fichaPorCorrigir?: true;
+  /** Porque o nome não deixa pôr o produto à venda, se alguém já o tentou (KAM-500). */
+  readonly nomePorAprovar?: NomePorAprovar;
 }
+
+/** Os motivos da `platform.oferta_publicavel`, sem o `sem_decisao`: ninguém tentou, e não há nada a dizer. */
+export const NOMES_POR_APROVAR = ["por_ler", "por_rever", "bloqueada"] as const;
+export type NomePorAprovar = (typeof NOMES_POR_APROVAR)[number];
 
 /** A lista do painel. `truncada` quando havia mais do que `LIMITE_DO_PAINEL`. */
 export interface ListaDoPainel {
@@ -394,6 +404,8 @@ export interface AlteracaoDeOferta {
    */
   readonly preco: { readonly tipo: PrecoTipo; readonly minor: bigint | null } | null;
   readonly stock?: number | undefined;
+  /** O código de barras (KAM-385): `null` tira o que lá está, e ausente não lhe mexe. */
+  readonly codigoBarras?: string | null | undefined;
   /** A versão que o dono viu. Com outra na linha, a resposta é `conflito`. */
   readonly versao: string;
 }

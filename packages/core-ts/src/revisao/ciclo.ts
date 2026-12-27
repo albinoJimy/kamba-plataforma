@@ -56,6 +56,7 @@ import {
 } from "./contrato.ts";
 import { VarrimentoComFalhasError } from "./entradas.ts";
 import { MetricasDaRevisao, type Contador, type LinhaDaVista } from "./metricas.ts";
+import { SQL_NOMES_PARADOS } from "./nomes.ts";
 import type { ResultadoDaAbertura, ServicoDeRevisao } from "./servico.ts";
 import { SQL_CONTADORES, SQL_VISTA_SLA, type ClienteSql } from "./sql.ts";
 
@@ -63,6 +64,8 @@ import { SQL_CONTADORES, SQL_VISTA_SLA, type ClienteSql } from "./sql.ts";
 export interface LeitorDaFila {
   vista(): Promise<readonly LinhaDaVista[]>;
   contadores(): Promise<readonly Contador[]>;
+  /** Os nomes de produtos à espera há tempo a mais (KAM-503). */
+  nomesParados(): Promise<number>;
 }
 
 /**
@@ -87,10 +90,12 @@ export class EfeitosPorReaplicarEmMemoria implements EfeitosPorReaplicar {
 }
 
 /** Os passos de uma volta. É por estes nomes que uma falha se diz. */
-export const PASSOS_DO_CICLO = ["drenar", "alertar", "reaplicar", "aprovar", "provisionar", "medir"] as const;
+export const PASSOS_DO_CICLO = ["nomes", "drenar", "alertar", "reaplicar", "aprovar", "provisionar", "medir"] as const;
 export type PassoDoCiclo = (typeof PASSOS_DO_CICLO)[number];
 
 export interface ResultadoDoCiclo {
+  /** Casos abertos para nomes de produtos que esperam por uma pessoa (KAM-503). */
+  readonly nomes: number;
   readonly entraram: number;
   readonly alertas: number;
   readonly reaplicados: number;
@@ -114,6 +119,8 @@ export interface OpcoesDoCiclo {
   readonly feriados?: Feriados;
   /** Quantos casos da triagem, e quantos efeitos, numa volta. */
   readonly limite?: number;
+  /** Abre os casos dos nomes de produtos por rever (KAM-503, `abrirNomes`). Sem ele, o passo não faz nada. */
+  readonly nomes?: (limite: number) => Promise<number>;
   /**
    * O varrimento das aprovações (KAM-201, `varrerAprovacoes`): corre depois da
    * reaplicação e devolve quantos aprovou. Sem ele, o passo não faz nada.
@@ -160,6 +167,12 @@ export class CicloDaFila {
     let porReaplicar = 0;
     let aprovados = 0;
     let provisionados = 0;
+    let nomes = 0;
+    try {
+      if (this.#o.nomes !== undefined) nomes = await this.#o.nomes(limite);
+    } catch {
+      falhas.push("nomes");
+    }
     try {
       entraram = await this.#o.servico.drenarTriagem(limite);
     } catch {
@@ -213,12 +226,16 @@ export class CicloDaFila {
       falhas.push("provisionar");
     }
     try {
-      const [vista, contadores] = await Promise.all([this.#o.leitor.vista(), this.#o.leitor.contadores()]);
+      const { leitor } = this.#o;
+      const [vista, contadores, parados] = await Promise.all([leitor.vista(), leitor.contadores(), leitor.nomesParados()]);
       this.metricas.actualizar(vista, contadores, this.#o.feriados ?? FERIADOS_POR_OMISSAO);
+      this.metricas.nomesParados = parados;
     } catch {
+      // Sem leitura a série sai, e o alerta dá pela falta dela.
+      this.metricas.nomesParados = null;
       falhas.push("medir");
     }
-    return { entraram, alertas, reaplicados, porReaplicar, aprovados, provisionados, falhas };
+    return { nomes, entraram, alertas, reaplicados, porReaplicar, aprovados, provisionados, falhas };
   }
 
   /** Marca um caso cujo efeito falhou depois de ele fechar. */
@@ -286,6 +303,10 @@ export class LeitorDaFilaSql implements LeitorDaFila {
       filaEm: data(l.fila_at),
       primeiraDecisaoEm: l.primeira_decisao_at === null ? null : data(l.primeira_decisao_at),
     }));
+  }
+
+  async nomesParados(): Promise<number> {
+    return Number((await this.#cliente.query<{ n: number }>(SQL_NOMES_PARADOS)).rows[0]!.n);
   }
 
   async contadores(): Promise<readonly Contador[]> {
