@@ -467,6 +467,7 @@ REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
 #: KAM-503: o nome que espera por uma pessoa. O numero da revisao e provisorio.
 REV_REVER_NOMES = "db/migrations/versions/0151_rever_nomes.py"
 #: KAM-529: a limitacao que uma pessoa decide. O numero da revisao e provisorio.
+REV_MENSAGEM_DA_PASSAGEM = "db/migrations/versions/0175_mensagem_da_passagem.py"
 REV_LIMITACAO = "db/migrations/versions/0163_recurso_da_limitacao.py"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
@@ -10518,8 +10519,8 @@ export const MOVER_MORADAS =""",
      AGR_UNIT),
     # `test_uma_duvida_mais_nova_do_mesmo_rascunho_cala_esta`.
     ("encomenda incerta: duas duvidas dao duas respostas", "services/agr/src/kamba_agr/eventos/consumo.py",
-     '        if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):\n',
-     '        if False:\n',
+     '        if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):\n            return incertas.Plano()\n',
+     '',
      AGR_UNIT),
     # `test_o_numero_que_ja_se_disse_nao_se_repete`.
     ("encomenda incerta: o numero repete-se", "services/agr/src/kamba_agr/eventos/consumo.py",
@@ -11911,6 +11912,44 @@ export const MOVER_MORADAS =""",
      "     AND opened_at > %s::timestamptz - interval '7 days'\n",
      '     AND %s::timestamptz IS NOT NULL\n',
      "tests_agr"),
+    # ------------------------------------------------------------- KAM-476
+    #
+    # `o texto de uma passagem que so abre mais tarde` (handoff.bd.test.ts). As do `hnd_servidor.ts` estao em
+    # `docs/evidencia/KAM-476.md` §4: o corredor nao tem suite do `worker-canal`.
+    ("motivo da passagem: o texto larga-se ao degradar", HND_PROVEDOR,
+     '        pedido.mensagem ?? null,\n',
+     '        null,\n',
+     "tests_handoff"),
+    ("motivo da passagem: o evento que a pediu perde-se", HND_PROVEDOR,
+     '        pedido.eventId ?? null,\n',
+     '        null,\n',
+     "tests_handoff"),
+    ("motivo da passagem: o texto fica na passagem fechada", REV_MENSAGEM_DA_PASSAGEM,
+     '          NEW.mensagem := NULL;\n',
+     '',
+     "tests_handoff"),
+    ("motivo da passagem: o texto fica depois de sair", HND_SQL,
+     '     SET mensagem = NULL, event_id = NULL\n',
+     '     SET event_id = NULL\n',
+     "tests_handoff"),
+    # `TestOArtigoEmFalta` (test_preparacao_da_encomenda.py), `TestAVerificacao` (test_encomenda_incerta.py) e
+    # `TestMensagemDaPassagem` (test_api_interna.py).
+    ("motivo da passagem: qualquer texto vale", CONSUMO_NO_AGR,
+     'hashlib.sha256(passagem.mensagem.encode("utf-8")).hexdigest() == mensagem_sha256\n',
+     'bool(passagem.mensagem)\n',
+     "agr_unit"),
+    ("motivo da passagem: vale depois de uma duvida mais nova", CONSUMO_NO_AGR,
+     '            if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):\n                return []\n',
+     '',
+     "agr_unit"),
+    ("motivo da passagem: o pedido nao diz o evento", CONSUMO_NO_AGR,
+     '                event_id=envelope.id,\n            )\n        except ConversaPausadaPelaPlataforma:',
+     '            )\n        except ConversaPausadaPelaPlataforma:',
+     "agr_unit"),
+    ("motivo da passagem: sem se saber diz-se que vale", AG_API,
+     'return JSONResponse({"outcome": "consumidor_por_ligar"}, status_code=503)\n        try:\n            vale =',
+     'return JSONResponse({"vale": True}, status_code=200)\n        try:\n            vale =',
+     "agr_unit"),
     # ------------------------------------------------------------- KAM-529
     ("limitacao: o dono de uma loja levantada continua limitado", REV_LIMITACAO,
      "AND d.recurso_de = s.id AND d.recurso_estado = 'provido')",

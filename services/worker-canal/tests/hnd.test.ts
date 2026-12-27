@@ -197,6 +197,14 @@ test("a mensagem do AGR chega a passagem; acima do tecto fica de fora (KAM-333)"
   assert.equal((a.abertos[1] as { mensagem?: string }).mensagem, undefined);
 });
 
+test("o evento que pediu a passagem chega com ela; o que nao e um UUID fica de fora (KAM-476)", async () => {
+  const cab = { [CABECALHO_INTERNO]: "certa" };
+  const a = app("waiting");
+  await post(a.hono, "/internal/handoff", { ...PEDIDO, event_id: T }, cab);
+  await post(a.hono, "/internal/handoff", { ...PEDIDO, event_id: "h_1" }, cab);
+  assert.deepEqual(a.abertos.map((p) => (p as { eventId?: string }).eventId), [T, undefined]);
+});
+
 test("a pausa por handoff_degradado avisa o cliente, e so quando mudou o modo (KAM-333)", async () => {
   const cab = { [CABECALHO_INTERNO]: "certa" };
   const corpo = { tenant_id: T, conversation_id: V, motivo: "handoff_degradado" };

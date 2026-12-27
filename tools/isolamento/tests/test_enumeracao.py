@@ -408,13 +408,14 @@ class TestORepositorio(unittest.TestCase):
             with self.subTest(tipo=tipo):
                 self.assertTrue(lista, f"nenhum item de tipo {tipo}")
 
-    def test_as_cinco_rotas_do_agr_estao_enumeradas(self) -> None:
+    def test_as_rotas_internas_do_agr_estao_enumeradas(self) -> None:
         ids = {item.id for item in enumeracao.rotas(self.RAIZ)}
         for caminho in (
             "/internal/turn",
             "/internal/resume",
             "/internal/event",
             "/internal/draft-decision",
+            "/internal/handoff-message",
         ):
             with self.subTest(caminho=caminho):
                 self.assertIn(

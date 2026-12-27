@@ -87,10 +87,12 @@ import {
   SQL_GRAVAR_CONVERSA,
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
+  SQL_LARGAR_MENSAGEM,
   SQL_MARCAR_ABERTA,
   SQL_CANCELAR_FALHADA,
   SQL_MARCAR_DEGRADADA,
   SQL_MARCAR_RESOLVER,
+  SQL_MENSAGEM_DA_PASSAGEM,
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_PASSAGEM_E_PEDIDO,
   SQL_THREAD_DA_PASSAGEM,
@@ -536,6 +538,22 @@ export class Handoff implements HandoffProvider {
     return { conversationId: linha.conversation_id, estado: depois?.status ?? linha.status };
   }
 
+  /** O texto que espera com a passagem degradada (KAM-476), ou `null` se ela não tem um próprio. */
+  async mensagemGuardada(
+    tenantId: string,
+    handoffId: string,
+  ): Promise<{ readonly mensagem: string; readonly eventId: string | null } | null> {
+    const linha = (
+      await this.#bd.query<{ mensagem: string | null; event_id: string | null }>(SQL_MENSAGEM_DA_PASSAGEM, [tenantId, handoffId])
+    ).rows[0];
+    return linha?.mensagem ? { mensagem: linha.mensagem, eventId: linha.event_id } : null;
+  }
+
+  /** O cliente já foi avisado: o texto não fica guardado à espera do fecho (KAM-476). */
+  async largarMensagem(tenantId: string, handoffId: string): Promise<void> {
+    await this.#bd.query(SQL_LARGAR_MENSAGEM, [tenantId, handoffId]);
+  }
+
   /** Uma nota privada na conversa do provedor (KAM-343). `false` quando não há como. */
   async notaNaConversa(tenantId: string, externalId: string, texto: string): Promise<boolean> {
     const conta = await this.#conta(tenantId);
@@ -623,7 +641,12 @@ export class Handoff implements HandoffProvider {
         throw erro;
       }
       const porConfigurar = erro instanceof AtendimentoPorConfigurarError;
-      await this.#bd.query(SQL_MARCAR_DEGRADADA, [pedido.tenantId, pedido.handoffId]);
+      await this.#bd.query(SQL_MARCAR_DEGRADADA, [
+        pedido.tenantId,
+        pedido.handoffId,
+        pedido.mensagem ?? null,
+        pedido.eventId ?? null,
+      ]);
       if (porConfigurar) await this.#esperarConfiguracao(pedido);
       else await this.#fila.enfileirar(`abertura:${pedido.handoffId}`, this.#cargaDaAbertura(pedido));
       this.#metricas.contar(METRICA_HANDOFFS, "degraded");

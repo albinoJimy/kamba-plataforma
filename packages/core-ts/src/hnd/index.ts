@@ -93,11 +93,13 @@ export {
   SQL_FORA_DO_SLA,
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
+  SQL_LARGAR_MENSAGEM,
   SQL_MARCAR_ABERTA,
   SQL_CANCELAR_FALHADA,
   SQL_MARCAR_DEGRADADA,
   SQL_GRAVAR_CONVERSA,
   SQL_MARCAR_RESOLVER,
+  SQL_MENSAGEM_DA_PASSAGEM,
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_PASSAGEM_E_PEDIDO,
   SQL_THREAD_DA_PASSAGEM,
@@ -193,3 +195,10 @@ export {
   type PedidoDeDecisao,
 } from "./rascunho.ts";
 export { ATRIBUTO_DA_CONVERSA } from "./eventos.ts";
+export {
+  CAMINHO_DA_CONFERENCIA,
+  ConferenciaIndisponivelError,
+  ESPERA_DA_CONFERENCIA_MS,
+  clienteDaConferencia,
+  type PedidoDeConferencia,
+} from "./conferir.ts";

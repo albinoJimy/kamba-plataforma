@@ -116,12 +116,13 @@ ACEITAVEIS_DA_INSCRICAO = {
     "rota:onboarding-web:rotas:ligacao:POST:/api/registo": (200,),
 }
 
-#: As quatro rotas internas do AGR. Levam identificadores no corpo.
+#: As rotas internas do AGR. Levam identificadores no corpo.
 ROTAS_INTERNAS_DO_AGR = (
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/turn",
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/resume",
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/event",
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/draft-decision",
+    "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/handoff-message",
 )
 
 #: A rota do classificador de screening do GOV (KAM-195). Leva o `tenant_id`

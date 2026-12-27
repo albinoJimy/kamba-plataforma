@@ -320,6 +320,10 @@ def _corpos_com_ids_de_b(ctx) -> dict[str, list[dict]]:  # noqa: ANN001
             {"thread_id": thread_de_b, "draft_id": uuid.uuid4().hex, "decisao": "aprovado"},
             {"thread_id": thread_de_b, "draft_id": canario_de_b, "decisao": "aprovado"},
         ],
+        "/internal/handoff-message": [
+            {"tenant_id": a, "event_id": str(uuid.uuid4()), "mensagem_sha256": "0" * 64},
+            {"tenant_id": b, "event_id": str(uuid.uuid4()), "mensagem_sha256": "0" * 64},
+        ],
     }
 
 
@@ -372,6 +376,11 @@ def _corpo_inexistente(caminho: str) -> dict:
             "draft_id": uuid.uuid4().hex,
             "decisao": "aprovado",
         },
+        "/internal/handoff-message": {
+            "tenant_id": tenant,
+            "event_id": str(uuid.uuid4()),
+            "mensagem_sha256": "0" * 64,
+        },
     }
     return comuns[caminho]
 
@@ -384,11 +393,14 @@ ITEM_DE = {
     "/internal/draft-decision": (
         "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/draft-decision"
     ),
+    "/internal/handoff-message": (
+        "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/handoff-message"
+    ),
 }
 
 
 def atacar_rotas_internas(ctx) -> list[str]:  # noqa: ANN001
-    """O X-01 das quatro rotas internas do AGR."""
+    """O X-01 das rotas internas do AGR."""
     from .x01_rotas import _uniformidade  # noqa: PLC0415
 
     app, duplos = _montar(ctx)

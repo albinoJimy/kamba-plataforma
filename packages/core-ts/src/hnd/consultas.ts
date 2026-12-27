@@ -273,14 +273,35 @@ export const SQL_CANCELAR_FALHADA = `
  *
  * Só sai de `waiting`, e não de um estado concluído: uma passagem que já
  * fechou não volta a degradar-se por o provedor ter ficado em baixo depois.
+ *
+ * Leva o texto ao cliente e o evento que pediu a passagem (KAM-476): ficam na linha, sob a RLS, e nunca na
+ * carga da fila. Parâmetros: `tenant_id`, `handoff_id`, `mensagem` e `event_id`, os dois últimos ou `null`.
  */
 export const SQL_MARCAR_DEGRADADA = `
   UPDATE platform.handoffs
-     SET status = 'degraded'
+     SET status = 'degraded', mensagem = $3, event_id = $4
    WHERE tenant_id = $1
      AND handoff_id = $2
      AND status = 'waiting'
    RETURNING handoff_id, status
+`;
+
+/** O texto que espera com uma passagem degradada, e o evento que a pediu (KAM-476). */
+export const SQL_MENSAGEM_DA_PASSAGEM = `
+  SELECT mensagem, event_id
+    FROM platform.handoffs
+   WHERE tenant_id = $1
+     AND handoff_id = $2
+     AND status = 'degraded'
+`;
+
+/** Larga o texto depois de o cliente ser avisado (KAM-476): a passagem reaberta continua `degraded`. */
+export const SQL_LARGAR_MENSAGEM = `
+  UPDATE platform.handoffs
+     SET mensagem = NULL, event_id = NULL
+   WHERE tenant_id = $1
+     AND handoff_id = $2
+     AND mensagem IS NOT NULL
 `;
 
 /**
