@@ -236,6 +236,28 @@ class PayloadConversationNoticeHeldV2(TypedDict):
     contact_id: str
 
 
+class PayloadConversationOrderUncertain(TypedDict):
+    """Payload de `conversation.order_uncertain` v1."""
+    thread_id: str
+    conversation_id: str
+    contact_id: str
+    tentativa_id: str
+    draft_id: str
+    draft_version: int
+    cart_id: str
+
+
+class PayloadConversationOrderUncertainV2(TypedDict):
+    """Payload de `conversation.order_uncertain` v2."""
+    thread_id: str
+    conversation_id: str
+    contact_id: str
+    tentativa_id: str
+    draft_id: str
+    draft_version: int
+    cart_id: str
+
+
 class PayloadOrderCancelled(TypedDict):
     """Payload de `order.cancelled` v1."""
     order_id: str
@@ -1020,6 +1042,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['contact_id', 'conversation_id', 'thread_id'],
                 "permitidos": ['contact_id', 'conversation_id', 'thread_id'],
+            },
+        },
+    },
+    "conversation.order_uncertain": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['cart_id', 'contact_id', 'conversation_id', 'draft_id', 'draft_version', 'tentativa_id', 'thread_id'],
+                "permitidos": ['cart_id', 'contact_id', 'conversation_id', 'draft_id', 'draft_version', 'tentativa_id', 'thread_id'],
+            },
+            2: {
+                "obrigatorios": ['cart_id', 'contact_id', 'conversation_id', 'draft_id', 'draft_version', 'tentativa_id', 'thread_id'],
+                "permitidos": ['cart_id', 'contact_id', 'conversation_id', 'draft_id', 'draft_version', 'tentativa_id', 'thread_id'],
             },
         },
     },

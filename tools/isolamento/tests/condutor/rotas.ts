@@ -1613,7 +1613,7 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As cinquenta e duas rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As cinquenta e tres rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
@@ -1623,7 +1623,8 @@ async function lerPorContacto(
  * as tres do carrinho guardado do KAM-393, as tres dos dados do cliente do KAM-394, as tres da preparacao da encomenda do KAM-406,
  * as duas da morada de entrega do KAM-395, as duas da ficha do produto do KAM-388, as duas do
  * cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os indicadores
- * do KAM-412 e as tres do stock por ponto do KAM-391.
+ * do KAM-412 e as tres do stock por ponto do KAM-391,
+ * e a da encomenda incerta do KAM-440.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1678,9 +1679,10 @@ const ROTAS_DO_COM = [
   "/internal/stock-points",
   "/internal/save-stock-point",
   "/internal/split-stock",
+  "/internal/order-by-intent",
 ] as const;
 
-/** O `item` enumerado de uma das cinquenta e duas. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das cinquenta e tres. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1954,6 +1956,14 @@ function operacoesDeEnsaioDoCom(
         "mudarMeio",
         ctx,
         valorDeA({ orderId: ORDER_DE_A, numeroPublico: canarioDeA, meio: "transferencia", meios: ["transferencia"], mudou: false }),
+      );
+    },
+    // KAM-440: a encomenda de uma intencao. O canario de A vai no numero publico.
+    async situacaoDaIntencao(ctx: unknown) {
+      return servir(
+        "situacaoDaIntencao",
+        ctx,
+        valorDeA({ intentKey: canarioDeA, situacao: "criada", encomenda: { orderId: ORDER_DE_A, numeroPublico: canarioDeA, estado: "criada" } }),
       );
     },
     // KAM-390: a importacao por CSV e o estado dela. O canario de A vai no `sku`
@@ -2384,6 +2394,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/change-payment-method") {
       return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, meio: "transferencia" };
     }
+    if (rota === "/internal/order-by-intent") return { contact_id: CONTACTO_DE_A, draft_id: "rascunho-de-a", draft_version: 1 };
     if (rota === "/internal/cancel-order") return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A };
     if (rota === "/internal/resolve-cancellation") return { cancelamento_id: ORDER_DE_A, aceite: false };
     if (rota === "/internal/reschedule-delivery") {
@@ -2479,6 +2490,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/change-payment-method") {
       return { order_id: canario, contact_id: contactoDeB, meio: "transferencia" };
     }
+    if (rota === "/internal/order-by-intent") return { contact_id: contactoDeB, draft_id: `rascunho-${canario}`, draft_version: 1 };
     if (rota === "/internal/cancel-order") return { order_id: canario, contact_id: contactoDeB };
     if (rota === "/internal/resolve-cancellation") return { cancelamento_id: contactoDeB, aceite: true };
     if (rota === "/internal/reschedule-delivery") {

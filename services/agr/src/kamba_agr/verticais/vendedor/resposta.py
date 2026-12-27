@@ -349,6 +349,8 @@ def compose(deps: Dependencias):
         dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
         if isinstance(dados, Mapping) and dados.get("pedido_criado"):
             blocos.append({"type": "text", "text": await _frase_do_registo(deps, estado, dados)})
+            if dados.get("diz_o_numero"):
+                blocos.append({"type": "encomenda", "fact_id": dados["order_id"]})
             if dados.get("ficou_com"):
                 meio = MEIO_POR_EXTENSO[dados["ficou_com"]]
                 frase = TEXTOS_DOS_MEIOS["ficou_com"].format(meio=meio)

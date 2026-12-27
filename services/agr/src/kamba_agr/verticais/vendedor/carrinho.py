@@ -34,6 +34,7 @@ from .arestas import (
     FALHA_DE_MOMENTO,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
+    PEDIDO_POR_VERIFICAR,
 )
 from .entrega import do_rascunho, identidade, ja_respondeu, toque_na_entrega
 from .escolha import (
@@ -43,6 +44,7 @@ from .escolha import (
     _ultima_oferta_valida,
     quantidade_do_artigo_mostrado,
 )
+from .incerta import por_esclarecer
 from .leitura import _texto_a_tratar, nomeia_artigo
 from .pesquisa import _query_de, aviso_dos_filtros, os_parecidos
 from .quantidade import Leitura, ler_quantidade
@@ -168,6 +170,9 @@ def cart_build(deps: Dependencias):
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        if por_esclarecer(deps, estado):
+            # KAM-440. Pode ja haver uma encomenda, e outro carrinho dava a segunda.
+            return {"avisos": _avisos_com(estado, PEDIDO_POR_VERIFICAR)}
         delta = await _carrinho(estado)
         if (
             not deps.jornada

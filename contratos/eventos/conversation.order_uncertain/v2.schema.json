@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contratos.kamba.ao/eventos/conversation.order_uncertain/v2.schema.json",
+  "title": "conversation.order_uncertain v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tipo",
+    "versao",
+    "tenant_id",
+    "ocorrido_em",
+    "registado_em",
+    "produtor",
+    "agregado",
+    "correlacao_id",
+    "causa_id",
+    "trace_id",
+    "classe_pii",
+    "finalidades",
+    "payload"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUIDv7 do evento. Chave global de idempotencia."
+    },
+    "tipo": {
+      "type": "string",
+      "const": "conversation.order_uncertain"
+    },
+    "versao": {
+      "type": "integer",
+      "const": 2
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "ocorrido_em": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "registado_em": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "produtor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "agregado": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tipo",
+        "id",
+        "seq"
+      ],
+      "properties": {
+        "tipo": {
+          "type": "string",
+          "const": "conversation"
+        },
+        "id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "correlacao_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "causa_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "trace_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "classe_pii": {
+      "type": "string",
+      "enum": [
+        "P0"
+      ]
+    },
+    "finalidades": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "transacao",
+          "atendimento",
+          "marketing",
+          "analytics_agregado",
+          "melhoria_servico",
+          "sugestoes_patrocinadas",
+          "partilha_loja",
+          "partilha_parceiros",
+          "partilha_estafeta",
+          "notificacao_dono"
+        ]
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "thread_id",
+        "conversation_id",
+        "contact_id",
+        "tentativa_id",
+        "draft_id",
+        "draft_version",
+        "cart_id"
+      ],
+      "properties": {
+        "thread_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "A conversa, {tenant_id}:{contact_id}."
+        },
+        "conversation_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A conversa em que o pedido foi confirmado. E tambem o agregado.id."
+        },
+        "contact_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "O cliente que confirmou, o da chave da intencao. Identificador opaco, nunca o telefone."
+        },
+        "tentativa_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "A confirmacao que ficou sem resposta, derivada do turno. O id da mensagem do WhatsApp nao entra: leva o telefone dentro."
+        },
+        "draft_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "O rascunho que se tentou criar, com a draft_version: as partes da intent_key, que so o COM deriva."
+        },
+        "draft_version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A versao do rascunho."
+        },
+        "cart_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "O carrinho que o cliente confirmou, para o botao Confirmar."
+        }
+      }
+    }
+  }
+}

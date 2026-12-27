@@ -6,7 +6,7 @@
  */
 
 import { eUuid, ok, type OrderFilter, type OrderState, type OrderView } from "../port/index.ts";
-import type { PedidoDeCriacao, RascunhoDoCarrinho } from "../orders/index.ts";
+import { DRAFT_ID_MAXIMO, type PedidoDeCriacao, type RascunhoDoCarrinho } from "../orders/index.ts";
 import { quemCancela, type QuemCancela } from "../cancelamento/index.ts";
 import { semPonto } from "../levantamento/index.ts";
 import { eMeio } from "../meios/index.ts";
@@ -370,4 +370,38 @@ export const mudarMeioDePagamento: Tratador = async (ctx, corpo, deps) => {
   if (resultado.valor.mudou) deps.log?.info({ outcome: "meio_mudado" });
   const { orderId: id, numeroPublico, meio: actual, meios, mudou } = resultado.valor;
   return { tipo: "ok", valor: { order_id: id, numero_publico: numeroPublico, meio: actual, meios, mudou } };
+};
+
+/**
+ * `POST /internal/order-by-intent`: a encomenda que se pediu e ficou sem resposta existe? (KAM-440)
+ *
+ * Só lê. Com o contacto de outro cliente a chave é outra, e a resposta é `inexistente`.
+ */
+export const situacaoDaIntencao: Tratador = async (ctx, corpo, deps) => {
+  const { contact_id: contactId, draft_id: draftId, draft_version: draftVersion } = corpo;
+  if (
+    !eUuid(contactId) ||
+    typeof draftId !== "string" ||
+    draftId.length === 0 ||
+    draftId.length > DRAFT_ID_MAXIMO ||
+    !Number.isInteger(draftVersion) ||
+    (draftVersion as number) < 1
+  ) {
+    return CORPO_INVALIDO;
+  }
+  const lida = await deps.operacoes.situacaoDaIntencao(ctx, {
+    contactId: contactId.toLowerCase(),
+    draftId,
+    draftVersion: draftVersion as number,
+  });
+  if (lida.tipo === "erro") return lida;
+  const { intentKey, situacao, encomenda } = lida.valor;
+  deps.log?.info({ outcome: "encomenda_incerta", error_code: situacao });
+  return ok({
+    situacao,
+    intent_key: intentKey,
+    order_id: encomenda?.orderId ?? null,
+    numero_publico: encomenda?.numeroPublico ?? null,
+    estado: encomenda?.estado ?? null,
+  });
 };

@@ -61,6 +61,7 @@ import {
   createOrder,
   draftHash,
   intentKey,
+  situacaoDaIntencao,
   type AbrirTransaccao,
   type Encomendas,
   type MontagemDaCriacao,
@@ -1887,3 +1888,70 @@ for (const [nome, prazo, gravado, minutos] of [
     );
   });
 }
+
+// ------------------------------------------------- a encomenda incerta (KAM-440)
+
+const PERGUNTA = { contactId: CONTACTO, draftId: RASCUNHO.draftId, draftVersion: RASCUNHO.draftVersion };
+
+function perguntar(m: MontagemDaCriacao, pergunta: Partial<typeof PERGUNTA> = {}) {
+  return m.abrir((e) => situacaoDaIntencao(e, m.anel, { ...PERGUNTA, ...pergunta }, m.agora?.() ?? new Date()));
+}
+
+/** Perguntar não pode escrever, reabrir nem fechar nada. */
+const SO_LE: readonly string[] = [SQL_LER_INTENCAO, SQL_ENCOMENDA_DA_CHAVE];
+
+test("KAM-440: falhou depois de escrever — a encomenda existe, com o número e o estado, e só se leu", async () => {
+  const { m, o } = montar({ termos: [termos()] });
+  const criada = await createOrder(m, PEDIDO);
+  assert.ok(criada.tipo === "ok");
+  o.consultas.length = 0;
+  assert.deepEqual(await perguntar(m), {
+    intentKey: intentKey(ACTUAL, PARTES),
+    situacao: "criada",
+    encomenda: { orderId: criada.valor.orderId, numeroPublico: criada.valor.numeroPublico, estado: "criada" },
+  });
+  assert.deepEqual(o.consultas.filter((sql) => !SO_LE.includes(sql)), []);
+  assert.equal(o.orders.size, 1);
+});
+
+test("KAM-440: falhou antes de escrever — não existe, e perguntar não a cria nem deixa recibo", async () => {
+  const { m, o } = montar({ termos: [termos()] });
+  assert.deepEqual(await perguntar(m), {
+    intentKey: intentKey(ACTUAL, PARTES), situacao: "inexistente", encomenda: null,
+  });
+  assert.deepEqual([o.intents.size, o.orders.size, o.inseridas.length, o.emitidos.length], [0, 0, 0, 0]);
+});
+
+for (const [nome, pergunta] of [
+  ["outro contacto", { contactId: "0b6a1c2d-3e4f-4a5b-8c7d-9e0f1a2b3c4d" }],
+  ["outra versão do rascunho", { draftVersion: 2 }],
+] as const) {
+  test(`KAM-440: com ${nome} a chave é outra, e não se encontra a encomenda`, async () => {
+    const { m } = montar({ termos: [termos()] });
+    assert.equal((await createOrder(m, PEDIDO)).tipo, "ok");
+    const lida = await perguntar(m, pergunta);
+    assert.deepEqual([lida.situacao, lida.encomenda], ["inexistente", null]);
+    assert.notEqual(lida.intentKey, intentKey(ACTUAL, PARTES));
+  });
+}
+
+for (const [estado, minutos, situacao] of [
+  ["em_curso", 0, "a_decorrer"],
+  ["em_curso", 2, "a_decorrer"],
+  ["em_curso", 3, "inexistente"],
+  ["falhada", 0, "inexistente"],
+] as const) {
+  test(`KAM-440: um recibo ${estado} de há ${minutos} min lê-se ${situacao}, e fica como estava`, async () => {
+    const chave = intentKey(ACTUAL, PARTES);
+    const { m, o } = montar({ recibos: [recibo(chave, estado, minutos)] });
+    assert.equal((await perguntar(m)).situacao, situacao);
+    assert.equal(o.intents.get(chave)?.estado, estado);
+  });
+}
+
+test("KAM-440: com o segredo rodado encontra a encomenda pela chave anterior, e é essa que diz", async () => {
+  const antiga = intentKey(ANTERIOR, PARTES);
+  const { m } = montar({ anel: ANEL_RODADO, encomendas: [{ intentKey: antiga, numero: "K7Q2M9XA" }] });
+  const lida = await perguntar(m);
+  assert.deepEqual([lida.situacao, lida.intentKey, lida.encomenda?.numeroPublico], ["criada", antiga, "K7Q2M9XA"]);
+});

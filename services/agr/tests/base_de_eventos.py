@@ -40,7 +40,8 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any
 
-from kamba_agr.eventos import guardados
+from kamba_agr.encomenda_incerta import TIPO_DA_INCERTA
+from kamba_agr.eventos import guardados, incertas
 from kamba_agr.eventos.consultas import SQL_ABRIR_DLQ, SQL_CONTACTO_VIGENTE, SQL_CONVERSA_DO_CONTACTO
 from kamba_core.eventos.consumo import SQL_MARCAR_CONSUMIDO, SQL_ULTIMO_SEQ
 from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
@@ -103,6 +104,8 @@ class Servidor:
     mensagem_por_responder: bool = False
     #: Os contactos que se fundiram: `antigo -> o que ficou` (KAM-482).
     fundidos: dict[str, str] = field(default_factory=dict)
+    #: O que ja se disse ao cliente, para o numero que nao se repete (KAM-440): `(quando, texto)`.
+    ditas: list[tuple[str, str]] = field(default_factory=list)
     trinco: threading.Lock = field(default_factory=threading.Lock)
 
     def abrir(self) -> "LigacaoFalsa":
@@ -154,6 +157,14 @@ class CursorFalso:
             return
         if texto.startswith(_DOS_GUARDADOS):
             self._dos_guardados(texto, tuple(parametros))
+            return
+        if texto == incertas.SQL_NUMERO_DITO.strip():
+            _, _, desde, numero = parametros
+            ditas = self._ligacao.servidor.ditas
+            self._uma_linha([("exists",)], [(any(q >= desde and numero in t for q, t in ditas),)])
+            return
+        if texto == incertas.SQL_HA_MAIS_NOVA.strip():
+            self._ha_mais_nova(parametros)
             return
         if "platform.entitlements" in texto or "entitlement" in texto.lower():
             self._entitlement(parametros)
@@ -250,6 +261,20 @@ class CursorFalso:
                     escolhida.janela_fechada,
                 )
             ],
+        )
+
+    def _ha_mais_nova(self, p: tuple) -> None:
+        tenant, desde, conversa, seq, *_, draft, versao = p
+        self._uma_linha(
+            [("exists",)],
+            [(
+                any(
+                    e["tipo"] == TIPO_DA_INCERTA and e["tenant_id"] == tenant and e["ocorrido_em"] >= desde
+                    and e["agregado"]["id"] == conversa and e["agregado"]["seq"] > seq
+                    and (e["payload"]["draft_id"], str(e["payload"]["draft_version"])) == (draft, versao)
+                    for e in self._ligacao.servidor.arquivo.values()
+                ),
+            )],
         )
 
     def _dos_guardados(self, texto: str, p: tuple) -> None:

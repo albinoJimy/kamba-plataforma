@@ -46,6 +46,7 @@ from .arestas import (
     CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
     CONTINUAR_A_COMPRAR,
+    ENCOMENDA_POR_CONFIRMAR,
     FALHA_DE_MOMENTO,
     LISTA_ANTIGA,
     MOEDA_ESTRANGEIRA,
@@ -506,6 +507,15 @@ TEXTOS_DO_CARRINHO: Final = {
     ),
 }
 
+#: KAM-440. *Proposta* ao fundador. So sai com `KAMBA_ENCOMENDA_INCERTA=ligada`. As que dizem como ficou
+#: estao no `eventos/incertas.py`, e sao elas que cumprem o «digo-lhe aqui».
+TEXTOS_DA_INCERTA: Final = {
+    "a_confirmar": (
+        "O sistema da loja não me respondeu a tempo. Estou a confirmar se o seu pedido ficou registado, e "
+        "digo-lhe aqui dentro de alguns minutos. Não precisa de o fazer outra vez."
+    ),
+}
+
 #: KAM-458. **Aprovados pelo fundador a 2026-12-24.** So saem com
 #: `KAMBA_TRADUTOR_DE_ESCOLHAS=ligada`. Os quatro primeiros saem por cima da lista de
 #: quantidades, no lugar do `passo_seguinte` e do `quantas_unidades`, que mandavam escrever. A
@@ -881,6 +891,7 @@ FRASE_DO_AVISO: Final = {
     PEDIDO_NAO_ENCONTRADO: TEXTOS_DA_ENCOMENDA["pedido_nao_encontrado"],
     COMPRA_POR_REPETIR: TEXTOS_DA_ENCOMENDA["compra_por_repetir"],
     FALHA_DE_MOMENTO: TEXTOS_DA_ENCOMENDA["falha_de_momento"],
+    ENCOMENDA_POR_CONFIRMAR: TEXTOS_DA_INCERTA["a_confirmar"],
     # KAM-356: o «ver mais» velho. Nasce no `retrieve`, mostra-se no `unknown_reply`.
     PESQUISA_EXPIRADA: TEXTOS_DA_JORNADA["pesquisa_expirou"],
     NADA_NESSE_PRECO: TEXTOS_DA_JORNADA["nada_nesse_preco"],

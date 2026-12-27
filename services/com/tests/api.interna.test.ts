@@ -331,6 +331,14 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
       contar("mudarMeio");
       return ok({ orderId, numeroPublico: "K7Q2M9XA", meio: "transferencia" as const, meios: [], mudou: false });
     },
+    async situacaoDaIntencao() {
+      contar("situacaoDaIntencao");
+      return ok({
+        intentKey: "0123456789ABCDEFGHJKMNPQRS",
+        situacao: "criada" as const,
+        encomenda: { orderId: "o-1", numeroPublico: "K7Q2M9XA", estado: "criada" as const },
+      });
+    },
     // KAM-390: a importação. O duplo guarda o que chegou ao módulo.
     async importarCatalogo(ctx: Ctx, pedido: PedidoDeImportacao) {
       contar("importarCatalogo");
@@ -382,7 +390,7 @@ const BONS = {
 // ------------------------------------------------------------------- a credencial
 
 test("criterio 2: todas as rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 52);
+  assert.equal(ROTAS.length, 53);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(
