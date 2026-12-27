@@ -126,7 +126,7 @@ export const SQL_AVISO_ULTRAPASSADO = `((a.tentativas > 0 AND EXISTS (
        WHEN 'falta_aceitar' THEN f.fase IN ('kyc_pendente', 'em_revisao')
        WHEN 'ligar_numero' THEN (f.fase = 'aguarda_es' AND NOT EXISTS (
          SELECT 1 FROM platform.waitlist_entry w WHERE w.onboarding_id = f.id AND w.estado = 'aguardando'))
-         -- Depois desse passo só falta o número a quem uma pessoa o soltou, e o guia fica sem ele até ligar outro (KAM-540).
+         -- Depois desse passo só falta o número a quem uma pessoa o soltou ou está a meio de ligar outro: o guia fica sem ele (KAM-540).
          OR (f.fase IN ('aguarda_catalogo', 'aguarda_teste') AND EXISTS (
          SELECT 1 FROM platform.onboarding_guia g WHERE g.onboarding_id = f.id AND g.phone_number_id IS NULL))
        WHEN 'rejeitado' THEN f.fase = 'rejeitado' AND NOT EXISTS (

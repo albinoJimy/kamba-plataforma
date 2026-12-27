@@ -35,9 +35,8 @@ import { Onboarding, REF_DA_KEK } from "../src/onboarding/index.ts";
 import { varrerProvisionamentos } from "../src/provisioning/index.ts";
 import { OpenBaoFakeProvider } from "../src/secrets/index.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
-import { SQL_CASOS_DA_ACTIVACAO } from "../src/activacao/index.ts";
+import { MaquinaSql, RegistoDoTesteSql, SQL_CASOS_DA_ACTIVACAO, SmokeOwnerAssisted } from "../src/activacao/index.ts";
 import { lerRegisto } from "../../../services/onboarding-web/src/lote/documentos/estado.ts";
-import { testeDaActivacao } from "../../../services/onboarding-web/src/painel/teste.ts";
 import { apagarTenant, ligar, poolDe } from "./apoio.ts";
 
 const H = 3_600_000;
@@ -568,7 +567,7 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
         `INSERT INTO platform.review_case (tipo, tenant_id, onboarding_id, motivo_codigo, motivo_interno, motivo_publico, estado, fila_at, sla_alerta_at, sla_due_at)
          VALUES ('es_falhado', $1, $2, 'es_falhado:1', 'ensaio', 'nao_foi_possivel_validar', 'aberto', now(), now() + interval '2 days', now() + interval '3 days') RETURNING id::text`,
         [r.l.tenant, r.l.caso])).rows[0]!.id;
-      await assert.rejects(r.guia.iniciar(r.l.caso), "preso no número errado, o dono não consegue ligar outro");
+      await assert.rejects(r.guia.iniciar(r.l.caso), { motivo: "preso_em_revisao" }, "preso no número errado, o dono não consegue ligar outro");
 
       const versao = (await admin.query("SELECT versao FROM platform.v_casos_por_ver WHERE caso_id = $1", [revisao])).rows[0]!.versao;
       await admin.query("BEGIN");
@@ -585,19 +584,33 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
       assert.equal(await r.popup("code-2"), "subscrito");
       const canais = await admin.query("SELECT phone_number_id AS n, estado FROM platform.tenant_channels WHERE tenant_id = $1 ORDER BY estado", [r.l.tenant]);
       assert.deepEqual(canais.rows, [{ n: errado, estado: "desligado" }, { n: r.l.numero, estado: "pendente" }]);
-      // Com o número certo verificado, só falta o teste, e a volta da activação nem a lista.
+      // Com o número certo verificado, a volta da activação não a lista: falta o teste dele.
       await admin.query("UPDATE platform.onboarding_guia SET estado = 'verificado' WHERE onboarding_id = $1", [r.l.caso]);
       await admin.query(
         "INSERT INTO platform.onboarding_gate (onboarding_id, tenant_id, gate, ok, evidencia_ref) VALUES ($1, $2, 'meta_es', true, 'ensaio')", [r.l.caso, r.l.tenant]);
       const emFalta = async () => (await admin.query("SELECT platform.onboarding_gates_em_falta($1) AS f", [r.l.caso])).rows[0]!.f;
       const listada = async () => (await lote.query<{ onboarding_id: string }>(SQL_CASOS_DA_ACTIVACAO)).rows.some((x) => x.onboarding_id === r.l.caso);
-      assert.deepEqual([await emFalta(), await listada()], [["e2e"], false]);
+      assert.deepEqual([await emFalta(), await listada()], [[], false], "o gate do teste antigo está verde, e mesmo assim não abre");
 
       // O dono repete o teste, que um `ok` recusava com `teste_feito`, e a loja volta a poder abrir.
-      const pApp = poolDe("app", 2);
-      pools.push(pApp);
-      await testeDaActivacao(pApp as never).iniciar(r.l.caso, r.l.tenant);
+      const testar = () =>
+        comTenant(app, r.l.tenant, () =>
+          new SmokeOwnerAssisted({ maquina: new MaquinaSql(app as never), registo: new RegistoDoTesteSql(app as never) } as never).start(r.l.caso));
+      await testar();
       assert.equal(await listada(), true);
+
+      // Trocar de número sem ninguém o soltar dá o mesmo: as falhas do anterior também não contam para este.
+      await admin.query("UPDATE platform.onboarding_smoke SET resultado = 'falhou', causa = 'sem_resposta', fechada_em = now() WHERE onboarding_id = $1 AND resultado = 'pendente'", [r.l.caso]);
+      const falhas = () => new RegistoDoTesteSql(lote as never).falhasSeguidas(r.l.caso, new Date());
+      assert.equal(await falhas(), 1);
+      await testar();
+      await admin.query("UPDATE platform.onboarding_smoke SET resultado = 'ok', fechada_em = now() WHERE onboarding_id = $1 AND resultado = 'pendente'", [r.l.caso]);
+      await assert.rejects(testar(), { motivo: "teste_feito" });
+      await admin.query("UPDATE platform.onboarding_guia SET estado = 'desligado' WHERE onboarding_id = $1", [r.l.caso]);
+      (r.l as { numero: string }).numero = `12${errado.slice(2)}`;
+      await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [r.l.tenant]);
+      assert.equal(await r.popup("code-3"), "subscrito");
+      assert.deepEqual([await listada(), await falhas()], [false, 0]);
     });
 
     it("a resposta do gwy que se perdeu: repetir encontra o canal de pé e segue", async () => {
