@@ -4,8 +4,8 @@
  * O lote decide e não tem o telefone, nem a chave dele (decisão do fundador de 2026-11-20). Por isso
  * escreve o que há a dizer na `platform.onboarding_aviso`, só com códigos, e pede ao `onboarding-web`,
  * que tem a chave, que mande o SMS. Um pedido que falha repete-se, com espera cada vez maior. A chave do
- * envio é a linha, e o mesmo pedido repetido não é outro SMS **enquanto o `onboarding-web` não reiniciar**,
- * que guarda as chaves em memória: se o SMS sair, a resposta se perder e ele reiniciar, o dono recebe dois.
+ * envio é a linha: quem manda o SMS escreve logo nela que saiu (KAM-538), e o lote só pede as que não o dizem.
+ * Fica um caso: o `onboarding-web` morrer entre o SMS sair e a escrita, e aí o dono recebe dois.
  */
 
 import { SQL_CASO_QUE_BLOQUEIA, type Aviso, type AvisoAoDono, type ConjuntoSql, type MotivoPublico } from "@kamba/core-ts/revisao";
@@ -32,7 +32,9 @@ export const SQL_ESCREVER_AVISO = `
 
 /**
  * As respostas que ninguém escreveu: a aprovação, a recusa sem pessoa (o terceiro ilegível, a categoria
- * proibida), e os documentos certos à espera dos contratos, que é também onde fica quem uma pessoa aprovou.
+ * proibida), os documentos certos à espera dos contratos, que é também onde fica quem uma pessoa aprovou, a
+ * loja criada a que falta o número, e o registo cancelado (KAM-538). A criação e o cancelamento são da saga
+ * (KAM-530), que só muda a fase: por isso o aviso não depende de ela o pedir.
  * Lê-se do estado, e por isso um processo que morra entre decidir e avisar não perde o aviso. **Só as de
  * sete dias, e só de quem já entregou aqui**: ligar a flag não avisa quem já lá estava.
  */
@@ -47,9 +49,10 @@ export const SQL_ESCREVER_AVISOS_AUTOMATICOS = `
     FROM platform.onboarding_case c
    CROSS JOIN LATERAL (SELECT CASE WHEN c.fase = 'rejeitado' THEN 'rejeitado'
                                    WHEN c.fase IN ('kyc_pendente', 'em_revisao') THEN 'falta_aceitar'
+                                   WHEN c.fase = 'aguarda_es' THEN 'ligar_numero'
+                                   WHEN c.fase = 'cancelado' THEN 'cancelado'
                                    ELSE 'aprovado' END AS aviso) x
-   WHERE c.fase IN ('kyc_pendente', 'em_revisao', 'rejeitado',
-                    'aprovado', 'provisionando', 'lista_espera', 'aguarda_es', 'aguarda_catalogo')
+   WHERE c.fase IN ('kyc_pendente', 'em_revisao', 'rejeitado', 'aprovado', 'provisionando', 'aguarda_es', 'cancelado')
      AND (x.aviso = 'falta_aceitar' OR c.fase_at > now() - interval '7 days')
      AND (EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id)
        OR (x.aviso = 'rejeitado' AND EXISTS (SELECT 1 FROM platform.screening_decision s
@@ -68,11 +71,18 @@ export const SQL_ESCREVER_AVISOS_AUTOMATICOS = `
   RETURNING id
 `;
 
+/**
+ * Um aviso que falhou e que um mais novo do mesmo registo já desmente: sem isto, com o SMS em baixo, o «foi
+ * aprovado» de ontem chegava depois do «foi cancelado» de hoje. O primeiro envio sai sempre, pela ordem.
+ */
+export const SQL_AVISO_ULTRAPASSADO = `(a.tentativas > 0 AND EXISTS (
+  SELECT 1 FROM platform.onboarding_aviso n WHERE n.onboarding_id = a.onboarding_id AND n.criado_at > a.criado_at))`;
+
 /** Os que faltam mandar, com espera a dobrar entre tentativas, até uma hora. */
 export const SQL_AVISOS_POR_DAR = `
   SELECT a.id::text AS id, a.onboarding_id::text AS onboarding_id, a.aviso, a.motivo_publico
     FROM platform.onboarding_aviso a
-   WHERE a.enviado_at IS NULL
+   WHERE a.enviado_at IS NULL AND NOT ${SQL_AVISO_ULTRAPASSADO}
      AND (a.tentado_at IS NULL OR a.tentado_at < now() - make_interval(mins => least(60, 2 ^ least(a.tentativas, 6))::int))
    ORDER BY a.criado_at LIMIT $1
 `;

@@ -39,8 +39,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Relogio } from "./contrato.ts";
 import { OCTETOS_DE_HMAC } from "./identificadores.ts";
 
-/** Os três fins de uma referência. Lista fechada — ver a nota do módulo. */
-export const FINS = ["ticket", "sessao", "retoma"] as const;
+/** Os quatro fins de uma referência. Lista fechada — ver a nota do módulo. */
+export const FINS = ["ticket", "sessao", "retoma", "volta"] as const;
 
 export type Fim = (typeof FINS)[number];
 
@@ -49,6 +49,7 @@ export const DOMINIOS_DE_REFERENCIA: Readonly<Record<Fim, string>> = {
   ticket: "kamba/onboarding/ticket/v1",
   sessao: "kamba/onboarding/sessao/v1",
   retoma: "kamba/onboarding/retoma/v1",
+  volta: "kamba/onboarding/volta/v1",
 };
 
 /** Nome do cookie de sessão. */
@@ -107,6 +108,9 @@ export const VALIDADES: Readonly<Record<Fim, number>> = {
   ticket: VALIDADE_DO_BILHETE_S,
   sessao: VALIDADE_DA_SESSAO_S,
   retoma: VALIDADE_DA_RETOMA_S,
+  // Quem quer ver o estado de um registo (KAM-538). Um fim próprio porque a resposta não pode dizer se o NIF
+  // existe: as rotas do bilhete distinguem «sem desafio» de «errou», e a da volta não.
+  volta: VALIDADE_DO_BILHETE_S,
 };
 
 /**

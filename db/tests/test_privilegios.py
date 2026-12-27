@@ -3447,6 +3447,9 @@ COLUNAS_POR_PAPEL = {
     # KAM-531 (revisao dos documentos da loja). A chave so se marca usada.
     ("kamba_batch", "onboarding_aviso", "INSERT"): {"onboarding_id", "tenant_id", "aviso", "motivo_publico"},
     ("kamba_batch", "onboarding_aviso", "UPDATE"): {"enviado_at", "tentativas", "tentado_at"},
+    # KAM-538 (0178): quem manda o SMS escreve que ele saiu, e mais nada. Sem ler o aviso nem o motivo.
+    ("kamba_app", "onboarding_aviso", "SELECT"): {"id", "onboarding_id", "tenant_id", "enviado_at"},
+    ("kamba_app", "onboarding_aviso", "UPDATE"): {"enviado_at"},
     ("kamba_batch", "kyc_acesso", "UPDATE"): {"usado_at"},
     ("kamba_identity", "owner_phone_changes", "INSERT"): {
         "tenant_id", "pedido", "telefone_hmac", "owner_channel_wa", "prazo",

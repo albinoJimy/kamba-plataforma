@@ -229,7 +229,12 @@ export interface OpcoesDeRegisto {
    * vazio, e a recusa ficava sem saída. O código vai para o telefone **registado**, como em qualquer retoma.
    */
   readonly recusado?: (nifHmacs: readonly string[]) => Promise<string | null>;
+  /** O registo mais recente deste NIF, vivo ou não, para o dono lhe ver o estado (KAM-538). Sem isto, a `voltar` recusa. */
+  readonly ultimo?: (nifHmacs: readonly string[]) => Promise<string | null>;
 }
+
+/** Um pedido para ver o estado de um registo. Só o NIF: o código vai para o telefone que lá está. */
+export type PedidoDeVolta = Pick<PedidoDeRegisto, "nif" | "desafio" | "solucao" | "honeypot" | "ip">;
 
 /** O registo. */
 export class Registo {
@@ -242,6 +247,7 @@ export class Registo {
   readonly #anelDaSessao: readonly (Uint8Array | null)[];
   readonly #relogio: Relogio;
   readonly #recusado: OpcoesDeRegisto["recusado"];
+  readonly #ultimo: OpcoesDeRegisto["ultimo"];
 
   constructor(opcoes: OpcoesDeRegisto) {
     this.#repositorio = opcoes.repositorio;
@@ -259,6 +265,7 @@ export class Registo {
     this.#anelDaSessao = opcoes.anelDaSessao;
     this.#relogio = opcoes.relogio ?? ((): Date => new Date());
     this.#recusado = opcoes.recusado;
+    this.#ultimo = opcoes.ultimo;
   }
 
   /** O desafio anti-bot que a página precisa, para esta rede. */
@@ -337,6 +344,56 @@ export class Registo {
     return existente === null
       ? this.#criar(origem, campos, redeHmac, dispositivoHmac)
       : this.#recuperar(existente, campos.chave, redeHmac, dispositivoHmac);
+  }
+
+  /**
+   * Manda um código ao telefone do registo deste NIF, para o dono lhe ver o estado dias depois (KAM-538).
+   *
+   * **A resposta é a mesma quando o NIF não tem registo**: uma referência de um caso que não existe, da mesma
+   * forma. O envio corre depois de responder e o que ele deu não sai, porque o tempo de um SMS também o dizia.
+   * O `envio` é para quem chama o escrever no registo do processo.
+   *
+   * @throws {RegistoRecusado}
+   */
+  async voltar(pedido: PedidoDeVolta): Promise<{ readonly referencia: string; readonly envio: Promise<void> }> {
+    if (this.#ultimo === undefined) throw new RegistoRecusado("indisponivel", "sem_volta");
+    const chave = this.#anelDaSessao[0];
+    if (!(chave instanceof Uint8Array)) throw new RegistoRecusado("indisponivel", "sem_chave");
+    let nif: Nif;
+    try {
+      nif = new Nif(pedido.nif, this.#anelDoPepper);
+    } catch (erro) {
+      if (!(erro instanceof IdentificadorInvalidoError)) throw erro;
+      throw new RegistoRecusado("campo", `${erro.campo}_${erro.motivo}`);
+    }
+    try {
+      await this.#antiabuso.verificarVolta({
+        desafio: typeof pedido.desafio === "string" ? pedido.desafio : "",
+        solucao: typeof pedido.solucao === "string" ? pedido.solucao : "",
+        honeypot: typeof pedido.honeypot === "string" ? pedido.honeypot : undefined,
+        redeHmac: this.#redeHmac(pedido.ip),
+        dispositivoHmac: null,
+      });
+    } catch (erro) {
+      if (!(erro instanceof AbusoError)) throw erro;
+      throw new RegistoRecusado(erro.recusa === "limite_de_rede" ? "limite" : "abuso", erro.recusa);
+    }
+    let id: string | null;
+    try {
+      id = await this.#ultimo(nif.hmacs);
+    } catch {
+      throw new RegistoRecusado("indisponivel", "registo_por_ler");
+    }
+    return {
+      referencia: cunharReferencia("volta", id ?? randomUUID(), chave, this.#relogio),
+      envio: id === null ? Promise.resolve() : this.#mandarCodigo(id),
+    };
+  }
+
+  async #mandarCodigo(id: string): Promise<void> {
+    const telefone = await this.#repositorio.telefoneDe(id);
+    if (telefone === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
+    await this.#garantirDesafio(id, telefone);
   }
 
   /** O caminho de NIF novo. */

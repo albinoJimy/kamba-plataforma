@@ -94,6 +94,7 @@ import {
   anelDaAssinatura,
   anelDoPepper,
   anelDosDados,
+  avisoEnviadoNaBase,
   casosNaBase,
   cifraDoCaso,
   contadoresNaBase,
@@ -517,7 +518,11 @@ const registo = new Registo({
   anelDoToken: [assinatura, assinaturaAnterior],
   anelDaSessao: [assinatura, assinaturaAnterior],
   // Quem foi recusado volta ao mesmo registo, para ler porquê e recorrer.
-  ...(clienteDosDocumentos === undefined ? {} : { recusado: (nif: readonly string[]) => clienteDosDocumentos.recusado(nif) }),
+  ...(clienteDosDocumentos === undefined ? {} : {
+    recusado: (nif: readonly string[]) => clienteDosDocumentos.recusado(nif),
+    // E quem se registou volta dias depois, para ver o estado.
+    ultimo: (nif: readonly string[]) => clienteDosDocumentos.ultimo(nif),
+  }),
 });
 const actividade = new Actividade({ repositorio: casos, contadores });
 
@@ -1006,7 +1011,11 @@ function montarDocumentos(): OpcoesDosDocumentosDoDono | undefined {
     cliente: clienteDosDocumentos,
     anelDaAssinatura: [assinatura, assinaturaAnterior],
     contadores,
-    aviso: { registo, sms, pepperDoDestino, credencial },
+    aviso: {
+      registo, sms, pepperDoDestino, credencial,
+      // Sem base não há linha onde o escrever.
+      enviado: poolDaInscricao === null ? async () => undefined : avisoEnviadoNaBase(poolDaInscricao),
+    },
   };
 }
 

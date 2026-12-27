@@ -381,6 +381,27 @@ export function casosNaBase(o: OpcoesDosCasos): RepositorioDeCasos {
   };
 }
 
+// ------------------------------------------------------------------ o aviso que saiu
+
+export const SQL_AVISO_ENVIADO = `
+  UPDATE platform.onboarding_aviso SET enviado_at = clock_timestamp()
+   WHERE id = $1 AND onboarding_id = $2 AND enviado_at IS NULL
+`;
+
+/**
+ * Escreve que o SMS de um aviso saiu, no processo que o mandou e logo a seguir (KAM-538). Quem pede o SMS é o
+ * lote, e se a resposta se perdesse pedia-o outra vez: a chave do envio só está na memória deste processo, e um
+ * reinício entretanto dava dois SMS. Falhar aqui não é falhar o envio, e por isso o lote também o escreve.
+ */
+export function avisoEnviadoNaBase(pool: PoolDaInscricao): (id: string, onboardingId: string) => Promise<void> {
+  return (id, onboardingId) =>
+    numaLigacaoDaInscricao(pool, async (bd) => {
+      const [l] = await linhas(bd, SQL_TENANT_DO_CASO, [onboardingId]);
+      const tenant = textoOuNulo(l?.["tenant_id"]);
+      if (tenant !== null) await comTenant(bd, tenant, (tx) => linhas(tx, SQL_AVISO_ENVIADO, [id, onboardingId]));
+    });
+}
+
 // ------------------------------------------------------------------ o desafio do OTP
 
 /** Guarda o desafio, substituindo o que lá estiver e voltando a pô-lo por usar. */

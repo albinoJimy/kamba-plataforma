@@ -86,6 +86,9 @@ export const VALIDADE_DO_DESAFIO_S = 600;
 /** Casos por hora e por prefixo de IP. *Proposta* do ensaio adversarial (a). */
 export const CASOS_POR_REDE = 5;
 
+/** Quantas vezes por hora se pede, de um prefixo de IP, para ver o estado de um registo (KAM-538). *Proposta*. */
+export const VOLTAS_POR_REDE = 20;
+
 /** A janela do limite por rede, em milissegundos. Uma hora. */
 export const JANELA_DA_REDE_MS = 3_600_000;
 
@@ -99,6 +102,7 @@ export const JANELA_DO_DISPOSITIVO_MS = 86_400_000;
 export const CHAVES = {
   rede: (redeHmac: string): string => `abuso:rede:${redeHmac}`,
   dispositivo: (dispositivoHmac: string): string => `abuso:dispositivo:${dispositivoHmac}`,
+  volta: (redeHmac: string): string => `abuso:volta:${redeHmac}`,
 } as const;
 
 /** Porque é que uma submissão foi recusada. Lista fechada; nenhum valor é um dado. */
@@ -327,6 +331,16 @@ export class AntiAbuso {
    * sem criar caso nenhum, que é uma recusa de serviço a um bairro.
    */
   async verificar(submissao: Submissao): Promise<DesafioLido> {
+    const lido = await this.#provar(submissao);
+    if (submissao.redeHmac !== null) {
+      const naRede = await this.#contadores.contar(CHAVES.rede(submissao.redeHmac), this.#relogio(), JANELA_DA_REDE_MS);
+      if (naRede >= this.casosPorRede) throw new AbusoError("limite_de_rede");
+    }
+    return lido;
+  }
+
+  /** O *honeypot*, o desafio e a prova de trabalho. */
+  async #provar(submissao: Submissao): Promise<DesafioLido> {
     if (typeof submissao.honeypot === "string" && submissao.honeypot.trim() !== "") {
       throw new AbusoError("honeypot");
     }
@@ -344,15 +358,6 @@ export class AntiAbuso {
     }
     const bits = zerosACabeca(resumoDaProva(submissao.desafio, submissao.solucao));
     if (bits < lido.dificuldade) throw new AbusoError("prova_invalida");
-
-    if (submissao.redeHmac !== null) {
-      const naRede = await this.#contadores.contar(
-        CHAVES.rede(submissao.redeHmac),
-        agora,
-        JANELA_DA_REDE_MS,
-      );
-      if (naRede >= this.casosPorRede) throw new AbusoError("limite_de_rede");
-    }
     return lido;
   }
 
@@ -382,7 +387,18 @@ export class AntiAbuso {
     return { naRede, noDispositivo };
   }
 
-  /** Lê e autentica um desafio, ou lança. */
+  /**
+   * O mesmo, para quem quer ver o estado de um registo que já fez (KAM-538). **A quota é outra**: com a do
+   * registo, um bairro que já abriu cinco lojas nessa hora deixava os donos delas sem saber a resposta.
+   * Conta-se o pedido e não o caso, porque cada um pode mandar um SMS ao dono de um NIF.
+   */
+  async verificarVolta(submissao: Submissao): Promise<void> {
+    await this.#provar(submissao);
+    if (submissao.redeHmac === null) return;
+    const vezes = await this.#contadores.anotar(CHAVES.volta(submissao.redeHmac), this.#relogio(), JANELA_DA_REDE_MS);
+    if (vezes > VOLTAS_POR_REDE) throw new AbusoError("limite_de_rede");
+  }
+
   /**
    * Lê e autentica um desafio, ou lança.
    *

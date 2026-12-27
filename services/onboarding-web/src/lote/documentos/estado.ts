@@ -14,8 +14,16 @@ export type EstadoDoDocumento = "em_falta" | "repetir" | "pedido" | "recebido";
 /**
  * `documentos` falta o dono mandar; `avaliacao` lê-se sozinho; `pessoa` uma pessoa da KAMBÁ vai ver;
  * `contratos` está tudo certo e falta aceitar os contratos; `recurso` outra pessoa vai ver.
+ *
+ * Depois da aprovação (KAM-538): `aprovado` a loja está a ser criada; `ligar` falta o dono ligar o número;
+ * `vaga` a Meta só deixa ligar um certo número por semana, e a loja espera; `preparar` falta o catálogo ou o
+ * teste; `aberta` já vende. `cancelado` acabou sem loja, e `parado` ninguém mandou nada durante o prazo.
  */
-export type EtapaDoRegisto = "documentos" | "avaliacao" | "pessoa" | "contratos" | "recusado" | "recurso" | "aprovado";
+export const ETAPAS_DO_REGISTO = [
+  "documentos", "avaliacao", "pessoa", "contratos", "recusado", "recurso",
+  "aprovado", "ligar", "vaga", "preparar", "aberta", "cancelado", "parado",
+] as const;
+export type EtapaDoRegisto = (typeof ETAPAS_DO_REGISTO)[number];
 
 export interface EstadoDoRegisto {
   readonly etapa: EtapaDoRegisto;
@@ -23,6 +31,8 @@ export interface EstadoDoRegisto {
   /** Só em `recusado`. */
   readonly motivo: MotivoPublico | null;
   readonly podeRecorrer: boolean;
+  /** O que deu o recurso, enquanto ainda explica a etapa: `aceite` até a loja estar criada, `mantido` só numa recusa. */
+  readonly recurso: "aceite" | "mantido" | null;
 }
 
 /** O que a base diz de um registo. */
@@ -38,6 +48,8 @@ export interface LeituraDoRegisto {
   /** As condições da aprovação por cumprir, da `platform.aprovacao_em_falta`: `kyc`, `screening`, `aceite`. */
   readonly emFalta: readonly string[];
   readonly emRecurso: boolean;
+  /** Como acabou o último recurso, já aplicado. */
+  readonly recursoDecidido: "aceite" | "mantido" | null;
   /** O caso recusado de que ainda se pode recorrer, uma vez. */
   readonly recorrivel: string | null;
   /** Nenhuma pessoa o recusou, nem viu os documentos: se está recusado, foi sozinho. */
@@ -47,8 +59,19 @@ export interface LeituraDoRegisto {
   readonly motivo: MotivoPublico | null;
 }
 
-/** As fases em que o registo já está aprovado. */
-const APROVADAS = ["aprovado", "provisionando", "lista_espera", "aguarda_es", "aguarda_catalogo", "aguarda_teste", "activo"];
+/** O que se diz em cada fase depois da decisão. As de antes dependem do que falta, e vêem-se abaixo. */
+const ETAPA_DA_FASE: Readonly<Record<string, EtapaDoRegisto>> = {
+  rejeitado: "recusado",
+  aprovado: "aprovado",
+  provisionando: "aprovado",
+  aguarda_es: "ligar",
+  lista_espera: "vaga",
+  aguarda_catalogo: "preparar",
+  aguarda_teste: "preparar",
+  activo: "aberta",
+  cancelado: "cancelado",
+  abandonado: "parado",
+};
 
 /** Nenhuma pessoa recusou o registo `c`, e nenhuma viu os documentos dele: o recurso abre o primeiro caso. */
 export const SQL_RECUSA_AUTOMATICA = `NOT EXISTS (SELECT 1 FROM platform.review_case r
@@ -76,8 +99,15 @@ export const SQL_ESTADO_DO_REGISTO = `
          EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id
                     AND r.tipo IN ('kyc', 'categoria', 'duplicado')
                     AND r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado')) AS com_pessoa,
+         -- Um recurso decidido e por aplicar ainda espera: a fase so muda na volta do lote.
          EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id
-                    AND r.estado = 'recurso_aberto') AS em_recurso,
+                    AND (r.estado = 'recurso_aberto'
+                      OR (r.estado = 'decidido_final' AND r.efeito_pendente_at IS NOT NULL))) AS em_recurso,
+         (SELECT CASE l.decisao WHEN 'aprovar' THEN 'aceite' ELSE 'mantido' END
+            FROM platform.review_case r JOIN platform.review_decision_log l ON l.case_id = r.id
+           WHERE r.onboarding_id = c.id AND r.estado = 'decidido_final' AND l.instancia = 'recurso'
+             AND l.decisao IN ('aprovar', 'rejeitar')
+           ORDER BY l.em DESC, l.id DESC LIMIT 1) AS recurso_decidido,
          ${SQL_RECUSA_AUTOMATICA} AS recusa_automatica,
          EXISTS (SELECT 1 FROM platform.kyc_check k WHERE k.onboarding_id = c.id)
            AND NOT EXISTS (SELECT 1 FROM platform.kyc_check k
@@ -111,6 +141,7 @@ export async function lerRegisto(lote: ConjuntoSql, onboardingId: string): Promi
     comPessoa: l["com_pessoa"] === true,
     emFalta: l["em_falta"] as string[],
     emRecurso: l["em_recurso"] === true,
+    recursoDecidido: (l["recurso_decidido"] as LeituraDoRegisto["recursoDecidido"] | undefined) ?? null,
     recorrivel: (l["recorrivel"] as string | null) ?? null,
     recusaAutomatica: l["recusa_automatica"] === true,
     apagado: l["apagado"] === true,
@@ -128,12 +159,13 @@ export function estadoDoRegisto(r: LeituraDoRegisto): EstadoDoRegisto {
     }),
   ) as Record<TipoDeDocumento, EstadoDoDocumento>;
   const falta = Object.values(documentos).some((e) => e !== "recebido");
-  const etapa: EtapaDoRegisto = r.emRecurso
-    ? "recurso"
-    : r.fase === "rejeitado"
-      ? "recusado"
-      : APROVADAS.includes(r.fase)
-        ? "aprovado"
+  const daFase = ETAPA_DA_FASE[r.fase];
+  const etapa: EtapaDoRegisto =
+    // Só quem está por decidir ou recusado espera por um recurso: um cancelado já não tem por que esperar.
+    r.emRecurso && (daFase === undefined || daFase === "recusado")
+      ? "recurso"
+      : daFase !== undefined
+        ? daFase
         // Sem `kyc` em falta, os documentos já passaram: ou sozinhos, ou porque uma pessoa os viu e aprovou,
         // o que a máquina não leu incluído. Pedi-los outra vez desfazia a decisão dela.
         : r.fase === "kyc_pendente" && falta && r.emFalta.includes("kyc")
@@ -143,11 +175,18 @@ export function estadoDoRegisto(r: LeituraDoRegisto): EstadoDoRegisto {
             : r.emFalta.length > 0 && r.emFalta.every((f) => f === "aceite")
               ? "contratos"
               : "avaliacao";
+  const recurso =
+    r.recursoDecidido === "mantido"
+      ? (etapa === "recusado" ? "mantido" : null)
+      : r.recursoDecidido === "aceite" && ["documentos", "avaliacao", "pessoa", "contratos", "aprovado"].includes(etapa)
+        ? "aceite"
+        : null;
   return {
     etapa,
     documentos,
     motivo: etapa === "recusado" ? (r.motivo ?? "nao_foi_possivel_validar") : null,
     podeRecorrer: etapa === "recusado" && !r.apagado && (r.recorrivel !== null || r.recusaAutomatica),
+    recurso,
   };
 }
 

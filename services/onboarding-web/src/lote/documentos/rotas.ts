@@ -6,6 +6,7 @@
  * POST /interno/documentos/enviar     um ficheiro, no corpo; o registo e o tipo vão nos cabeçalhos
  * POST /interno/documentos/recorrer   o recurso do dono
  * POST /interno/documentos/recusado   o registo recusado de que o dono de um NIF ainda pode recorrer
+ * POST /interno/documentos/ultimo     o registo a que um NIF pertence, para o dono lhe ver o estado
  * POST /interno/documentos/abrir      as páginas de um documento, com a chave de uma vez só
  * ```
  *
@@ -38,6 +39,13 @@ export function empacotar(paginas: readonly Pagina[]): Uint8Array {
   const tamanho = Buffer.alloc(4);
   tamanho.writeUInt32BE(cabeca.length, 0);
   return Buffer.concat([tamanho, cabeca, ...paginas.map((p) => p.cinzento)]);
+}
+
+/** Os HMAC de um NIF, um por chave do anel, ou `null` se o corpo não serve. */
+function nifsDe(corpo: unknown): string[] | null {
+  const nif = (corpo as { nif?: unknown } | null)?.nif;
+  const bom = Array.isArray(nif) && nif.length > 0 && nif.length <= 4 && nif.every((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h));
+  return bom ? (nif as string[]) : null;
 }
 
 /** Monta-as na app interna. Sem os documentos (a flag desligada), respondem 503. */
@@ -73,11 +81,14 @@ export function rotasDosDocumentos(documentos: DocumentosDoRegisto | null): Hono
 
   app.post("/interno/documentos/recusado", async (c) => {
     if (documentos === null) return c.json({ erro: "indisponivel" }, 503);
-    const nif = ((await c.req.json().catch(() => null)) as { nif?: unknown } | null)?.nif;
-    if (!Array.isArray(nif) || nif.length === 0 || nif.length > 4 || !nif.every((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h))) {
-      return c.json({ erro: "pedido" }, 400);
-    }
-    return c.json({ registo: await documentos.recusado(nif as string[]) }, 200);
+    const nif = nifsDe(await c.req.json().catch(() => null));
+    return nif === null ? c.json({ erro: "pedido" }, 400) : c.json({ registo: await documentos.recusado(nif) }, 200);
+  });
+
+  app.post("/interno/documentos/ultimo", async (c) => {
+    if (documentos === null) return c.json({ erro: "indisponivel" }, 503);
+    const nif = nifsDe(await c.req.json().catch(() => null));
+    return nif === null ? c.json({ erro: "pedido" }, 400) : c.json({ registo: await documentos.ultimo(nif) }, 200);
   });
 
   app.post("/interno/documentos/abrir", async (c) => {

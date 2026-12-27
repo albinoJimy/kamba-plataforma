@@ -177,9 +177,10 @@ describe("inscricao: o token de /entrar (criterio 1)", () => {
 });
 
 describe("inscricao: o bilhete e a sessao (modulo sessao)", () => {
-  it("sao tres fins, e os separadores de dominio sao todos diferentes", () => {
+  it("sao quatro fins, e os separadores de dominio sao todos diferentes", () => {
     // O terceiro, `retoma`, e do KAM-093: a ligacao que vai num SMS ao dono.
-    assert.deepEqual([...FINS], ["ticket", "sessao", "retoma"]);
+    // O quarto, `volta`, e do KAM-538: quem pede para ver o estado, antes de provar o telefone.
+    assert.deepEqual([...FINS], ["ticket", "sessao", "retoma", "volta"]);
     const dominios = FINS.map((fim) => DOMINIOS_DE_REFERENCIA[fim]);
     assert.equal(new Set(dominios).size, FINS.length);
   });
@@ -227,7 +228,7 @@ describe("inscricao: o bilhete e a sessao (modulo sessao)", () => {
     assert.equal(VALIDADE_DO_BILHETE_S, 1_800);
     assert.equal(VALIDADE_DA_SESSAO_S, 86_400);
     assert.equal(VALIDADE_DA_RETOMA_S, 2_592_000);
-    assert.deepEqual(VALIDADES, { ticket: 1_800, sessao: 86_400, retoma: 2_592_000 });
+    assert.deepEqual(VALIDADES, { ticket: 1_800, sessao: 86_400, retoma: 2_592_000, volta: 1_800 });
 
     for (const fim of FINS) {
       const referencia = cunharReferencia(fim, CASO, CHAVE, AGORA);

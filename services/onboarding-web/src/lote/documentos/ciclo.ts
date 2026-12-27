@@ -11,7 +11,7 @@ import type { Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoSql } from "@kamba/core-ts/revisao";
 
 import { MetricaDaEspera } from "../retidos.ts";
-import { darAvisos, type MandarAviso } from "./avisos.ts";
+import { SQL_AVISO_ULTRAPASSADO, darAvisos, type MandarAviso } from "./avisos.ts";
 import type { DocumentosDoRegisto } from "./servico.ts";
 
 /** Os registos com a categoria por avaliar, ou com os quatro documentos legíveis e algum por decidir. */
@@ -86,7 +86,7 @@ export const SQL_REGISTO_PARADO = `
 
 export const SQL_AVISO_POR_DAR = `
   SELECT coalesce(max(extract(epoch FROM now() - a.criado_at)), 0)::float8 AS valor
-    FROM platform.onboarding_aviso a WHERE a.enviado_at IS NULL
+    FROM platform.onboarding_aviso a WHERE a.enviado_at IS NULL AND NOT ${SQL_AVISO_ULTRAPASSADO}
 `;
 
 /** Só se escrevem com a flag ligada: desligada, a série não existe, e a regra que dá pela falta dela também não toca. */
