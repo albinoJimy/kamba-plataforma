@@ -113,7 +113,7 @@ function mostrar(e) {
     }
     nos.push(s);
   }
-  lista.replaceChildren(...nos);
+  lista.replaceChildren(...(["documentos", "avaliacao", "pessoa"].includes(e.etapa) ? nos : []));
   clearTimeout(relogio);
   if (e.etapa === "avaliacao") relogio = setTimeout(() => void actualizar(), 5000);
   else if (e.etapa === "pessoa" || e.etapa === "recurso") relogio = setTimeout(() => void actualizar(), 60000);
@@ -155,6 +155,8 @@ async function enviar(tipo, ficheiro) {
   try {
     aviso.textContent = "A enviar: " + NOMES[tipo] + ". Pode demorar um minuto. Não feche a página.";
     const corpo = await encolher(ficheiro);
+    // Acima do limite o servidor fecha a ligacao a meio do envio, e a resposta podia nao chegar.
+    if (corpo.size > ${8 * 1024 * 1024}) throw new RangeError();
     for (let vez = 0; vez < 12; vez += 1) {
       const r = await fetch("/api/documentos/" + tipo, {
         method: "POST",
@@ -174,7 +176,7 @@ async function enviar(tipo, ficheiro) {
       aviso.textContent = "Há outros documentos à frente. A tentar de novo...";
       await espera(5000);
     }
-  } catch {}
+  } catch (erro) { if (erro instanceof RangeError) texto = RECUSAS.tamanho; }
   aEnviar = false;
   aviso.textContent = texto;
   if (novo !== null) mostrar(novo);

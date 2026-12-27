@@ -289,6 +289,15 @@ describe("ilegivel (criterio 6)", () => {
     assert.deepEqual(await m.servico.receber(GENUINO.id, "nif", GENUINO.documentos.nif), { estado: "recusado", motivo: "caso" });
   });
 
+  it("com uma pessoa a ver o caso, o terceiro ilegivel pede outro e nao recusa (KAM-531)", async () => {
+    const m = montar();
+    m.juntar(GENUINO);
+    const pedidos = [];
+    for (const semente of [1, 2, 3, 4]) pedidos.push(await m.servico.receber(GENUINO.id, "bi", ilegivel(semente), { comPessoa: true }));
+    assert.deepEqual(pedidos.map((r) => (r.estado === "novo_carregamento" ? r.restantes : r.estado)), [2, 1, 0, 0]);
+    assert.equal((await m.casos.porId(GENUINO.id))?.fase, "kyc_pendente");
+  });
+
   it("o mesmo ficheiro ilegivel reenviado nao conta duas vezes", async () => {
     const m = montar();
     m.juntar(GENUINO);

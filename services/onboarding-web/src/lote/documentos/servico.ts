@@ -44,6 +44,7 @@ import {
 import { ArmazenamentoIndisponivelError, type StorageProvider } from "@kamba/core-ts/storage";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 
+import { classificadorPelaLista } from "./categoria.ts";
 import { aceita, estadoDoRegisto, lerRegisto, type EstadoDoRegisto } from "./estado.ts";
 
 /** Quantos ficheiros um registo pode mandar, contando os que não se leram. *Proposta*. */
@@ -247,7 +248,7 @@ export class DocumentosDoRegisto {
       const r = await screen(
         { tenantId, onboardingId, sujeitoTipo: "categoria", sujeitoRef: categoria },
         { categoria_declarada: categoria, textos: [] },
-        { politica: politicaCorrente(), classificador: null, escritor: escritorComFila(this.#escritor(), this.#o.revisao) },
+        { politica: politicaCorrente(), classificador: classificadorPelaLista(politicaCorrente()), escritor: escritorComFila(this.#escritor(), this.#o.revisao) },
       );
       decisao = r.decisao;
     } else if (decisao === "condicional" && l["com_caso"] !== true) {

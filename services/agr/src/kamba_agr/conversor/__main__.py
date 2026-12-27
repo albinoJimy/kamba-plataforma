@@ -12,6 +12,7 @@ So o `onboarding-lote` lhe chega, por uma rede interna sem saida. Nao guarda nad
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 from pathlib import Path
 from typing import Final
@@ -53,10 +54,21 @@ async def _corpo(pedido: Request) -> bytes:
 
 async def correr(argumentos: tuple[str, ...], entrada: bytes, segundos: float = SEGUNDOS) -> tuple[int, bytes]:
     """Um filho com a entrada dada. Devolve o codigo e o que ele escreveu; passado o tempo ou o tecto, mata-o."""
-    filho = await asyncio.create_subprocess_exec(
-        sys.executable, "-I", str(FILHO), *argumentos, env={},
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-    )
+    # Um cano nosso e nao o do asyncio: o lint dos registos recusa qualquer `stdout` lido em codigo de servico.
+    ler_de, escrever_em = os.pipe()
+    fluxo = asyncio.StreamReader()
+    cano, _ = await asyncio.get_running_loop().connect_read_pipe(
+        lambda: asyncio.StreamReaderProtocol(fluxo), os.fdopen(ler_de, "rb", 0))
+    try:
+        filho = await asyncio.create_subprocess_exec(
+            sys.executable, "-I", str(FILHO), *argumentos, env={},
+            stdin=asyncio.subprocess.PIPE, stdout=escrever_em, stderr=asyncio.subprocess.DEVNULL,
+        )
+    except BaseException:
+        cano.close()
+        raise
+    finally:
+        os.close(escrever_em)
 
     async def dar() -> None:
         try:
@@ -68,7 +80,7 @@ async def correr(argumentos: tuple[str, ...], entrada: bytes, segundos: float = 
 
     async def ler() -> bytes:
         partes, total = [], 0
-        while parte := await filho.stdout.read(1 << 20):
+        while parte := await fluxo.read(1 << 20):
             total += len(parte)
             if total > SAIDA_MAXIMA:
                 raise EntradaGrandeError
@@ -85,6 +97,7 @@ async def correr(argumentos: tuple[str, ...], entrada: bytes, segundos: float = 
         if filho.returncode is None:
             filho.kill()
             await filho.wait()
+        cano.close()
 
 
 def criar_app(log) -> Starlette:

@@ -78,9 +78,12 @@ export const SQL_ESTADO_DO_REGISTO = `
                    ORDER BY l.em DESC LIMIT 1) = 'rejeitar'
            ORDER BY r.fila_at DESC, r.id LIMIT 1) AS recorrivel,
          platform.aprovacao_em_falta(c.id) AS em_falta,
-         (SELECT a.motivo_publico FROM platform.onboarding_aviso a WHERE a.onboarding_id = c.id
+         -- O da recusa automatica da categoria nao espera pelo aviso, que a volta seguinte escreve.
+         coalesce((SELECT a.motivo_publico FROM platform.onboarding_aviso a WHERE a.onboarding_id = c.id
              AND a.motivo_publico IS NOT NULL AND a.aviso IN ('rejeitado', 'recurso_decidido')
-           ORDER BY a.criado_at DESC LIMIT 1) AS motivo
+           ORDER BY a.criado_at DESC LIMIT 1),
+           (SELECT 'categoria_nao_permitida' FROM platform.screening_decision s WHERE s.onboarding_id = c.id
+               AND s.sujeito_tipo = 'categoria' AND s.decisao = 'bloqueada' LIMIT 1)) AS motivo
     FROM platform.onboarding_case c WHERE c.id = $1
 `;
 
