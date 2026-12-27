@@ -40,10 +40,13 @@ _DECLARADAS: Final = (
             "quantas_na_lista_ou_mais",
             "quantas_do_artigo",
             "quantas_do_artigo_ou_mais",
+            "so_desta",
         ),
     ),
     # KAM-388. O artigo escolhido. Com uma opcao so, seguir por ela era decidir pelo cliente.
     Pergunta("artigo", efeito=True, textos=("o_que_fazer", "sem_detalhes")),
+    # KAM-389. Um eixo de cada vez. Uma opcao so e a ultima pagina, ou o que resta de uma recusa.
+    Pergunta("variante", efeito=True, textos=("qual", "esgotado", "inexistente")),
     # KAM-384. Uma imagem que nenhum passo usa.
     Pergunta("imagem", textos=("MSG_IMAGEM_RECEBIDA", "MSG_IMAGEM_POR_PAGAR", "MSG_IMAGEM_OU_COMPROVATIVO")),
     Pergunta(
@@ -348,6 +351,8 @@ COMO: Final = (
 def pergunta_do_id(identificador: str) -> str | None:
     if identificador.startswith(("cart:alterar:", "cart:remover:")) and identificador.count(":") == 2:
         return "carrinho_mudar"  # sem o indice da linha: e a opcao que abre a lista
+    if identificador.startswith("var:") and identificador.count(":") > 1:
+        return "variante"  # KAM-389: `var:{sku}:{eixo}:{valor}`; o `var:{sku}` antigo e um artigo
     casam = [p for p in _DO_ID if identificador.startswith(p)]
     return _DO_ID[max(casam, key=len)] if casam else None
 

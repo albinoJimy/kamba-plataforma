@@ -8,6 +8,7 @@
  *                                   com `Idempotency-Key` e versão
  *     POST  /painel/produtos/:id/ficha   a ficha, com a `COM_FICHA_DO_PRODUTO` (KAM-388)
  *     POST  /painel/produtos/:id/stock   o stock por ponto, com a `COM_PONTOS_DE_STOCK` (KAM-391)
+ *     POST  /painel/produtos/:id/variantes   as cores e os tamanhos, com a `COM_VARIANTES` (KAM-389)
  *
  * ## A revogação vê-se duas vezes num `PATCH`
  *
@@ -29,6 +30,10 @@ import { paginaDeProdutos, paginaDoProduto, paginaNaoEncontrada, paginaSemSessao
 import { actor, canonico, corpoDaReentrada, CORPO_MAXIMO_DO_PAINEL, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
 import { GUIAO_DO_STOCK, lerReparticao, recusaDaReparticao, repartido, respostaDaReparticao, seccaoDoStock, type Reparticao } from "./stock_por_ponto.ts";
 import { lerPedido, pedeConfirmacao, variacaoPct } from "./validacao.ts";
+import {
+  CORPO_MAXIMO_DAS_VARIANTES, GUIAO_DAS_VARIANTES, lerGravacaoDasVariantes, recusaDasVariantes, respostaDasVariantes, seccaoDasVariantes,
+  type GravacaoDasVariantes,
+} from "./variantes.ts";
 
 /** Um `bigint` sai como cadeia de dígitos. */
 function semBigInt(valor: unknown): unknown {
@@ -45,6 +50,7 @@ interface Seccao<P> {
   /** O corpo lido, ou a chave do texto que diz o que está mal. */
   readonly ler: (corpo: Corpo | null) => P | string;
   readonly gravar: ((tenantId: string, a: Actor, sku: string, pedido: P) => Promise<Guardada>) | undefined;
+  readonly corpoMaximo?: number;
 }
 
 export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotencia, metricas, maximoKz, stockDoDono, codigoDeBarras, falhou, sessaoDe }: ContextoDoPainel): void {
@@ -77,24 +83,32 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       return html(paginaSemSessao(n), 401, n);
     }
     const sku = c.req.param("id");
-    const [r, lida, porPonto] = await Promise.all([
+    const [r, lida, porPonto, comVariantes] = await Promise.all([
       comercio.obterOferta(sessao.s.tenantId, actor(sessao.s), sku),
       opcoes.ficha?.lerFicha(sessao.s.tenantId, actor(sessao.s), sku),
       opcoes.stockPorPonto?.lerStock(sessao.s.tenantId, actor(sessao.s), sku),
+      opcoes.variantes?.lerVariantes(sessao.s.tenantId, actor(sessao.s), sku),
     ]);
     if (r.tipo === "ok") {
       const seccoes: string[] = [];
       const guioes: string[] = [];
       const stock = porPonto?.tipo === "ok" ? porPonto.valor : null;
-      if (porPonto !== undefined) {
+      const variantes = comVariantes?.tipo === "ok" ? comVariantes.valor : null;
+      // Um produto com variantes não tem stock, e a ficha de uma combinação é a do produto.
+      const combinacao = variantes !== null && variantes.sku !== sku;
+      if (comVariantes !== undefined) {
+        seccoes.push(seccaoDasVariantes(sku, variantes, r.valor.precoTipo === "fixo" ? r.valor.precoMinor : null));
+        guioes.push(GUIAO_DAS_VARIANTES);
+      }
+      if (porPonto !== undefined && r.valor.comVariantes !== true) {
         seccoes.push(seccaoDoStock(sku, stock));
         guioes.push(GUIAO_DO_STOCK);
       }
-      if (lida !== undefined) {
+      if (lida !== undefined && !combinacao) {
         seccoes.push(seccaoDaFicha(sku, lida.tipo === "ok" ? lida.valor : null));
         guioes.push(GUIAO_DA_FICHA);
       }
-      const campos = { stockDoDono: stockDoDono && !repartido(stock), codigoDeBarras };
+      const campos = { stockDoDono: stockDoDono && r.valor.comVariantes !== true && !repartido(stock), codigoDeBarras };
       const pagina = paginaDoProduto(n, r.valor, campos, seccoes.join("\n"), guioes.join("\n"));
       return html(pagina, 200, n, sessao.renovar);
     }
@@ -224,7 +238,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     const { gravar } = x;
     if (gravar === undefined) return responder(x.recusa(404, "nao_encontrado"), renovar);
     const chave = c.req.header("idempotency-key") ?? "";
-    const lido = FORMA_DA_CHAVE.test(chave) ? x.ler(await corpoDaReentrada(c)) : "corpo";
+    const lido = FORMA_DA_CHAVE.test(chave) ? x.ler(await corpoDaReentrada(c, x.corpoMaximo)) : "corpo";
     if (typeof lido === "string") return responder(x.recusa(400, lido), renovar);
     const sku = c.req.param("id") ?? "";
     const desfecho = await idempotencia.uma(s.tenantId, chave, `${rota}\u0000${sku}\u0000${canonico(lido)}`, async () => {
@@ -236,7 +250,7 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     return responder(desfecho.resposta, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
   };
 
-  const { ficha, stockPorPonto } = opcoes;
+  const { ficha, stockPorPonto, variantes } = opcoes;
   app.post("/painel/produtos/:id/ficha", daSeccao<GravacaoDaFicha>("ficha_gravar", "painel_ficha_gravada", {
     recusa: recusaDaFicha,
     ler: lerGravacaoDaFicha,
@@ -246,5 +260,11 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     recusa: recusaDaReparticao,
     ler: lerReparticao,
     gravar: stockPorPonto && (async (t, a, sku, x) => respostaDaReparticao(await stockPorPonto.repartirStock(t, a, sku, x))),
+  }));
+  app.post("/painel/produtos/:id/variantes", daSeccao<GravacaoDasVariantes>("variantes_gravar", "painel_variantes_gravadas", {
+    recusa: recusaDasVariantes,
+    ler: (corpo) => lerGravacaoDasVariantes(corpo, maximoKz),
+    gravar: variantes && (async (t, a, sku, g) => respostaDasVariantes(await variantes.gravarVariantes(t, a, sku, g))),
+    corpoMaximo: CORPO_MAXIMO_DAS_VARIANTES,
   }));
 }

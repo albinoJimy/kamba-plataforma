@@ -1677,6 +1677,8 @@ const ROTAS_DO_COM = [
   "/internal/order-address",
   "/internal/product-details",
   "/internal/save-product-details",
+  "/internal/product-variants",
+  "/internal/save-product-variants",
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
@@ -1771,7 +1773,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; variantes: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2135,6 +2137,16 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
+  // KAM-389: as variantes de um produto, outra ainda.
+  const variantes: Record<string, unknown> = {
+    async ler(ctx: unknown) {
+      return servir("lerVariantes", ctx, valorDeA({ eixos: [], combinacoes: [] }));
+    },
+    async gravar(ctx: unknown) {
+      return servir("gravarVariantes", ctx, valorDeA({ desfecho: "gravada" }));
+    },
+  };
+
   // KAM-410: o painel do dia, outra dependencia a parte.
   const dia: Record<string, unknown> = {
     async ler(ctx: unknown) {
@@ -2162,7 +2174,7 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, dia, indicadores, stock, registo };
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, variantes, dia, indicadores, stock, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2323,6 +2335,12 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     return { sku, descricao: texto, caracteristicas: [{ nome: "Marca", valor: texto }], garantia: null, versao: VERSAO_DE_A };
   }
 
+  /** As variantes a gravar (KAM-389), com o produto e o texto dados. */
+  function variantesCom(sku: string, texto: string): Record<string, unknown> {
+    const combinacoes = [{ valores: [texto], stock: 1, precoMinor: "100000" }];
+    return { sku, nome: texto, eixos: [{ nome: "Cor", valores: [texto] }], combinacoes, versao: VERSAO_DE_A };
+  }
+
   /** O corpo legitimo de cada rota. Identificadores de A, e so de A. */
   function corpoDeA(rota: string): Record<string, unknown> {
     const rascunho = {
@@ -2364,6 +2382,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     }
     if (rota === "/internal/product-details") return { sku: SKU_DE_A };
     if (rota === "/internal/save-product-details") return fichaCom(SKU_DE_A, "texto de A");
+    if (rota === "/internal/product-variants") return { sku: SKU_DE_A };
+    if (rota === "/internal/save-product-variants") return variantesCom(SKU_DE_A, "azul de A");
     if (rota === "/internal/screen") {
       // KAM-230: a finalidade (a das condicoes, que a operacao confere com o
       // sujeito) e o prazo sao obrigatorios; sem eles a rota recusa antes da porta.
@@ -2461,6 +2481,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     }
     if (rota === "/internal/product-details") return { sku: canario };
     if (rota === "/internal/save-product-details") return fichaCom(canario, canario);
+    if (rota === "/internal/product-variants") return { sku: canario };
+    if (rota === "/internal/save-product-variants") return variantesCom(canario, canario);
     if (rota === "/internal/screen") {
       return {
         sujeito_tipo: "condicoes",
@@ -2560,6 +2582,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       cancelamento: recusa.cancelamento,
       moradas: recusa.moradas,
       fichas: recusa.fichas,
+      variantes: recusa.variantes,
       dia: recusa.dia,
       indicadores: recusa.indicadores,
       stock: recusa.stock,
@@ -2580,6 +2603,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       cancelamento: sonda.cancelamento,
       moradas: sonda.moradas,
       fichas: sonda.fichas,
+      variantes: sonda.variantes,
       dia: sonda.dia,
       indicadores: sonda.indicadores,
       stock: sonda.stock,
@@ -3645,6 +3669,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:GET:/painel/pontos-de-stock",
   "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:POST:/painel/pontos-de-stock",
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock",
+  // KAM-389: as variantes de um produto.
+  "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -4026,6 +4052,20 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         fichaDo(tenant, sku, (f) => ({ desfecho: "gravada", ficha: f })),
     };
 
+    // KAM-389: as variantes de um produto, como a ficha.
+    const tenantsDasVariantes: string[] = [];
+    const variantesDo = (tenant: string, sku: string, valor: unknown) => {
+      tenantsDasVariantes.push(tenant);
+      return sku === (tenant === TENANT_DE_A_NO_PAINEL ? "arroz-de-a" : canario)
+        ? { tipo: "ok", valor }
+        : { tipo: "erro", erro: "NOT_FOUND" };
+    };
+    const variantes = {
+      lerVariantes: async (tenant: string, _actor: unknown, sku: string) =>
+        variantesDo(tenant, sku, { sku, nome: tenant === TENANT_DE_A_NO_PAINEL ? MARCADOR_DE_A : canario, versao: "v1", eixos: [], combinacoes: [] }),
+      gravarVariantes: async (tenant: string, _actor: unknown, sku: string) => variantesDo(tenant, sku, { desfecho: "gravada" }),
+    };
+
     // KAM-397: os pontos de levantamento, como as zonas.
     const PONTO_DE_A = "0000000a-0000-4000-8000-000000000397";
     const PONTO_DE_B = "0000000b-0000-4000-8000-000000000397";
@@ -4355,6 +4395,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       pontos,
       stockPorPonto,
       ficha,
+      variantes,
       devolucoes,
       preparacao,
       cancelamentos: cancelamentosDaLoja,
@@ -5253,6 +5294,28 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         p,
         gravacaoDeStock(doArtigo, reparticao(PONTO_DE_B), `chave-x01-artigo-${vez}-000000`),
         () => `sonda=${aSuaReparticao.status === 200 ? "viva" : "morta"} ${doTenantNoStock()}`,
+      );
+    }
+
+    // ---- KAM-389: as variantes do artigo de B (404). A sonda, com o de A, vai fora das entradas: da 200.
+    const dasVariantes = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("POST:/painel/produtos/:id/variantes"));
+    const gravacaoDasVariantes = (headers: Record<string, string>, chaveDoPedido: string) =>
+      gravacaoDeStock(headers, { versao: "v1", nome: "Artigo", eixos: [], combinacoes: [] }, chaveDoPedido);
+    const asSuasVariantes = await app.request(
+      "/painel/produtos/arroz-de-a/variantes",
+      gravacaoDasVariantes({ cookie: cookieDeA }, "chave-x01-variantes-sonda-00"),
+    );
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/produtos/${encodeURIComponent(canario)}/variantes`, vez);
+      tenantsDasVariantes.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[dasVariantes] as string,
+        "POST",
+        c,
+        gravacaoDasVariantes(headers, `chave-x01-variantes-${vez}-0000`),
+        () =>
+          `sonda=${asSuasVariantes.status === 200 ? "viva" : "morta"} ` +
+          `tenant=${tenantsDasVariantes.length === 1 && tenantsDasVariantes[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`,
       );
     }
 

@@ -11,7 +11,8 @@ as medicoes de `tools/k3s_staging` precisam, para correrem em cada PR os mesmos 
 O que **nao** e de `staging`, e porque:
 
 - o `KAMBA_ENV` e `dev`: os outros exigem no arranque o armazenamento e o cofre;
-- o *screening* de cada artigo e uma decisao gravada na base: nao ha modelo que a tome;
+- o *screening* de cada artigo da loja e uma decisao gravada na base: o modelo so sabe ler o da medicao `variantes`,
+  que cria o dela (KAM-389);
 - o modelo e o `ModeloFalso`, e o destino dele esta autorizado na base: `staging` usa a excepcao dos dados ficticios;
 - o ProxyPay fica por ligar, como em qualquer ambiente sem a conformidade dele.
 """
@@ -41,12 +42,15 @@ from tests_jornadas.pilha import RAIZ, Pilha
 if str(RAIZ / "tools") not in sys.path:
     sys.path.insert(0, str(RAIZ / "tools"))
 
-from k3s_staging import ficha, fonte  # noqa: E402
+from k3s_staging import ficha, fonte, variantes  # noqa: E402
 
 #: Os identificadores da Meta desta loja. Ficticios.
 NUMERO = "120000000473001"
 CONTA_DA_META = "100000000473001"
 INSTRUCOES = "Transferencia para a conta de ensaio da loja. Envie o comprovativo por aqui."
+
+#: O artigo que a medicao `variantes` cria: o unico nome que o `ModeloFalso` classifica.
+NOME_DA_MEDICAO = re.search(r'^NOME = "(.+)"$', variantes.MEDICAO, re.M)[1]
 
 #: O rotulo do processo na pilha e o nome do servico no compose, quando diferem.
 SERVICOS = {
@@ -112,7 +116,10 @@ class ModeloFalso:
                 sistema = str((corpo.get("messages") or [{}])[0].get("content"))
                 pedido = str((corpo.get("messages") or [{}])[-1].get("content"))
                 guarda = "ok" if PASSA_SEMPRE.search(pedido) else "out_of_domain"
-                palavra = "outro" if "intencao" in sistema else "nenhum" if "opcoes" in sistema else guarda
+                if "Classificas produtos" in sistema and NOME_DA_MEDICAO in pedido:
+                    palavra = json.dumps({"decisao": "permitida", "confianca": 0.99})
+                else:
+                    palavra = "outro" if "intencao" in sistema else "nenhum" if "opcoes" in sistema else guarda
                 dados = json.dumps({
                     "id": "falso", "object": "chat.completion", "model": corpo.get("model"),
                     "choices": [{"index": 0, "finish_reason": "stop",
@@ -168,6 +175,7 @@ class PilhaDaLoja(Pilha):
                 "KAMBA_LLM_PROXY_URL": self.modelo.base,
                 "KAMBA_LLM_DIR": str(RAIZ / "llm" / "staging"),
                 f"KAMBA_SECRET_LITELLM_VIRTUAL_KEY__{loja.TENANT.replace('-', '_')}": "sk-ensaio",
+                "KAMBA_SECRET_LITELLM_SCREENING_KEY": "sk-ensaio",
             },
         }
         return {**self._de_staging[SERVICOS.get(rotulo, rotulo)], **proprias.get(rotulo, {})}
@@ -193,8 +201,8 @@ class PilhaDaLoja(Pilha):
         self.admin.cursor().execute(
             "INSERT INTO platform.tenant_destinations (tenant_id, provider, country, purpose, status, apd_ref, "
             " contrato_ref, retencao_zero, sem_treino, autorizado_em) "
-            "VALUES (%s, 'anthropic', 'US', 'conversa', 'autorizado', 'ensaio', 'ensaio', true, true, "
-            " now() - interval '1 day')",
+            "SELECT %s, 'anthropic', 'US', finalidade, 'autorizado', 'ensaio', 'ensaio', true, true, "
+            " now() - interval '1 day' FROM unnest(ARRAY['conversa', 'classificacao_de_catalogo']) finalidade",
             (loja.TENANT,),
         )
         migrador = ligacao.ligar("migrator")
@@ -268,6 +276,7 @@ class PilhaDaLoja(Pilha):
         })
         self._servir("services/com", "src/server.ts", "com", {
             "KAMBA_COM_DB_URL": url_da_base("app"), "KAMBA_COM_IDENTITY_DB_URL": url_da_base("identity"),
+            "KAMBA_AGR_URL": f"http://127.0.0.1:{self.porta_do_agr}",
         }, "PORT", self.porta_do_com)
         super()._arrancar()
         porta = porta_livre()

@@ -365,6 +365,29 @@ class TestLigacaoDoArranque(unittest.TestCase):
                 deps = Dependencias(tools=None, saida=None, **{p: portas[p] for p in nomes if p in portas})
                 self.assertEqual(deps.codigo_do_artigo, ligado)
 
+    def test_as_variantes_so_se_ligam_com_o_com_e_a_ficha(self) -> None:
+        """KAM-389: desligadas por omissao, e nada sem quem le as combinacoes nem o «Comprar»."""
+        base = dict(
+            AMBIENTE_BASE, KAMBA_FASE="piloto", KAMBA_REGISTRY_DIR=str(PASTA),
+            KAMBA_JORNADA_DO_VENDEDOR="ligada", KAMBA_TRADUTOR_DE_ESCOLHAS="ligada",
+        )
+        com = {"KAMBA_COM_URL": "http://com:3002"}
+        ficha, variantes = {"KAMBA_FICHA_DO_PRODUTO": "ligada"}, {"KAMBA_VARIANTES": "ligada"}
+        for mais, ligado in (
+            ({**com, **ficha}, False),
+            ({**com, **variantes}, False),
+            ({**ficha, **variantes}, False),
+            ({**com, **ficha, "KAMBA_VARIANTES": "1"}, False),
+            ({**com, **ficha, **variantes}, True),
+        ):
+            with self.subTest(**mais):
+                codigo, _ = self._arranque._correr({**base, **mais})
+                self.assertEqual(codigo, 0)
+                portas = self.capturado["compilar"][0][1]
+                nomes = ("jornada", "tradutor", "fichas", "variantes")
+                deps = Dependencias(tools=None, saida=None, **{p: portas[p] for p in nomes if p in portas})
+                self.assertEqual(deps.variantes is not None, ligado)
+
     def test_a_tranca_renova_o_checkpointer_antes_de_se_tomar(self) -> None:
         """KAM-429: sem isto, um reinicio da base volta a custar um turno, calado."""
         _args, kwargs, _trancas = self.capturado["TrancaDeConversas"]

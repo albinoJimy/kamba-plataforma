@@ -72,6 +72,7 @@ from .pagamento import _pedido_por_escolher, fala_de_pagar
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .pos_venda import da_o_numero_do_pedido
 from .refazer import pedido_a_refazer
+from .variantes import id_da_resposta, respondeu_ao_eixo
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
 
 
@@ -160,7 +161,7 @@ def classify(deps: Dependencias):
             delta = dict(delta, botao=estado["botao"])
         if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
             pergunta = pergunta_dos_ids([o.id for o in aberta.opcoes])
-            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados", "artigo")
+            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados", "artigo", "variante")
             contar(deps, estado, pergunta, "escrito" if respondida else "sem_correspondencia")
         if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
             "intent"
@@ -189,6 +190,8 @@ def classify(deps: Dependencias):
             ultima = dict(estado["ultima_oferta"])
             ultima.pop("quantidade_por_dizer")
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
+        if estado.get("variante") and (delta.get("cart", ...) is None or quer_outro_produto(estado)):
+            delta = dict(delta, variante=None)  # KAM-389: largou a compra
         return fechar_a_pergunta(estado, delta)
 
     async def _escolhida(
@@ -313,6 +316,14 @@ def classify(deps: Dependencias):
                     "input_kind": "interactive",
                 }
         texto_do_turno = _texto_do_turno(estado)
+        ao_eixo = None if botao else respondeu_ao_eixo(deps, estado, texto_do_turno)
+        if ao_eixo is not None and (ao_eixo.escolhas or ao_eixo.por_dizer):
+            # KAM-389. Antes do cancelar: «não quero azul» responde ao «Que cor quer?», e nao larga tudo.
+            # Um valor so vale pelo toque; com a quantidade, ou com dois eixos, le-o o `cart_build`.
+            identificador = id_da_resposta(estado, ao_eixo)
+            if identificador is not None:
+                return await _escolhida(estado, Opcao(identificador, ""), "escrito")
+            return {"intent": "comprar"}
         if not botao and larga_a_lista(estado):
             # KAM-399. «deixa estar» a «Qual quer cancelar?»: nao cancela, e nao volta a perguntar.
             return {"intent": "outro", "cancelamento_pedido": nada_a_cancelar(estado)}
@@ -377,6 +388,8 @@ def classify(deps: Dependencias):
             if len(achadas) == 1:
                 return await _escolhida(estado, achadas[0], "escrito")
             return _repetir(estado, achadas, "ambigua")
+        if ao_eixo is not None and aberta is not None and pergunta_dos_ids([o.id for o in aberta.opcoes]) == "variante":
+            return {"intent": "comprar"}  # KAM-389: «sim» ao «Que cor quer?», e o `cart_build` volta a perguntar
         if estado.get("degradado"):
             # KAM-037. **O turno ja nasceu degradado** (disjuntor aberto,
             # contrapressao): nao se vai ao modelo nem para tentar. A intencao

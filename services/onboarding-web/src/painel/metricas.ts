@@ -79,6 +79,8 @@ export const ROTAS_DO_PAINEL = [
   "pontos_de_stock",
   "ponto_de_stock_gravar",
   "stock_gravar",
+  // KAM-389: a gravação das variantes de um produto.
+  "variantes_gravar",
   // KAM-404: a página das devoluções, o modelo do extracto, uma acção e o ficheiro.
   "devolucoes",
   "devolucoes_modelo",

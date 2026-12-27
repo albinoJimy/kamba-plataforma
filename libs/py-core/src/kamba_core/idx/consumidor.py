@@ -34,6 +34,13 @@ do KAM-388, e a marca que elas dizem ganha a do lexico. Um documento escrito com
 `caracteristicas_canon` nao nula, ainda que vazia: e por ela que o `reindexar` sabe quais faltam
 quando a flag se liga, e quais limpar quando se desliga.
 
+## Os produtos com variantes (KAM-389)
+
+Uma combinacao **nao tem documento**: dez cores do mesmo polo enchiam a lista do cliente com o mesmo
+artigo. O evento dela reescreve o do produto, que leva nas caracteristicas os valores das que estao
+publicadas, e e assim que «polo azul» o acha. Dois eventos do mesmo produto tem o `sku` diferente e correm
+ao mesmo tempo: prende-se o documento **antes** de ler, senao o que leu primeiro podia escrever por ultimo.
+
 ## O que **nao** esta aqui
 
 * O **processo** que subscreve a fila e chama `consumir_evento` (a entrada em
@@ -97,7 +104,12 @@ TIPOS: Final = (PRODUTO_ALTERADO, *EVENTOS_DO_TENANT)
 _LER_OFERTA: Final = """
   SELECT v.product_ref, v.nome, v.publicado, o.categoria,
          CASE WHEN o.ficha_recusada_at IS NULL THEN o.descricao END AS descricao,
-         CASE WHEN o.ficha_recusada_at IS NULL THEN o.caracteristicas END AS caracteristicas
+         CASE WHEN o.ficha_recusada_at IS NULL THEN o.caracteristicas END AS caracteristicas,
+         v.variante_de, o.eixos IS NOT NULL AS com_variantes,
+         (SELECT array_agg(DISTINCT (e.eixo ->> 'nome') || ': ' || f.variante_valores[e.n])
+            FROM jsonb_array_elements(o.eixos) WITH ORDINALITY AS e(eixo, n)
+            JOIN platform.offer_terms f ON f.tenant_id = o.tenant_id AND f.variante_de = o.sku
+             AND f.estado = 'publicado' AND f.deleted_at IS NULL AND f.categoria_restrita IS NULL) AS das_variantes
     FROM platform.v_oferta_viva v
     JOIN platform.offer_terms o ON o.tenant_id = v.tenant_id AND o.sku = v.sku
    WHERE v.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
@@ -109,6 +121,13 @@ SQL_LER_OFERTA: Final = _LER_OFERTA + "     AND v.product_ref = %s\n"
 
 #: As ofertas vivas de um lote de documentos, numa so leitura (o *worker*).
 SQL_LER_OFERTAS: Final = _LER_OFERTA + "     AND v.product_ref = ANY(%s::text[])\n"
+
+#: Prende o documento de um produto com variantes ate ao fim da transaccao.
+SQL_PRENDER_DOCUMENTO: Final = """
+  SELECT 1 FROM idx.search_doc
+   WHERE tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid AND product_ref = %s
+     FOR UPDATE
+"""
 
 #: As colunas do texto de embedding que a instrucao de escrita **escreve**
 #: (KAM-063, criterio 5). Se o texto nao mudou, o vector fica; se mudou, fica
@@ -242,6 +261,11 @@ def escrever_documento(
     if oferta is _POR_LER:
         lidas = bd.executar(SQL_LER_OFERTA, (sku,)).linhas
         oferta = lidas[0] if lidas else None
+        if oferta is not None and (oferta["variante_de"] or oferta["com_variantes"]):
+            sku = str(oferta["variante_de"] or sku)
+            bd.executar(SQL_PRENDER_DOCUMENTO, (sku,))
+            lidas = bd.executar(SQL_LER_OFERTA, (sku,)).linhas
+            oferta = lidas[0] if lidas else None
     if oferta is None:
         bd.executar(SQL_ESCONDER_DOCUMENTO, (sku,))
         return
@@ -261,7 +285,9 @@ def _linha_do_documento(
     marca, categoria, descr, caracteristicas = documento.marca_canon, None, "", None
     if com_ficha:
         ficha = normalizar_ficha(
-            linha["descricao"], linha["caracteristicas"] or (), lexico  # type: ignore[arg-type]
+            linha["descricao"],  # type: ignore[arg-type]
+            [*(linha["caracteristicas"] or ()), *(linha["das_variantes"] or ())],  # type: ignore[misc]
+            lexico,
         )
         marca = ficha.marca or marca
         categoria = linha["categoria"]

@@ -39,12 +39,13 @@ SQL_CATEGORIAS: Final = f"""
 
 #: Da mesma categoria do artigo, sem ele e sem os esgotados: primeiro os que a loja diz ter, depois
 #: os de nome mais parecido, e entre eles os de preco mais perto. A parecenca vai a uma casa decimal:
-#: por inteiro, uma letra a mais no nome decidia antes do preco.
+#: por inteiro, uma letra a mais no nome decidia antes do preco. Uma combinacao (KAM-389) procura pelo
+#: documento do produto dela, que e o que existe.
 SQL_ALTERNATIVAS: Final = f"""
   WITH a AS (
     SELECT d.product_ref, d.nome_norm, d.categoria_canon, v.preco_minor
       FROM platform.v_oferta_viva v
-      JOIN idx.search_doc d ON d.tenant_id = v.tenant_id AND d.product_ref = v.product_ref
+      JOIN idx.search_doc d ON d.tenant_id = v.tenant_id AND d.product_ref = coalesce(v.variante_de, v.product_ref)
      WHERE v.tenant_id = {_DO_TENANT} AND v.sku = %s AND d.categoria_canon <> '{OUTRA}'
      LIMIT 1
   )

@@ -260,6 +260,7 @@ function opcoesDoModo(actual: string): string {
 }
 
 function stockLegivel(o: Oferta): string {
+  if (o.comVariantes === true) return "stock por variante";
   return o.stockQuantidade === null
     ? `stock ${escapar(o.stockModo)}, sem quantidade declarada`
     : `${o.stockQuantidade} em stock (${o.stockReservada} reservadas)`;

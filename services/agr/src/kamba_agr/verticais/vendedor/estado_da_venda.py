@@ -149,6 +149,8 @@ def passo_do_turno(fim: Any, agora: float) -> PassoDaVenda | None:
             if aviso == QUAL_DAS_OPCOES and ha_carrinho and _mostrou_o_resumo(fim):
                 break  # A duvida e entre zonas ou bairros, e nao entre artigos.
             return PassoDaVenda(passo, so_a_partir_de=_SEM_ENCOMENDA if aviso == ARTIGO_EM_FALTA else None)
+    if (fim.get("draft") or {}).get("variante"):  # KAM-389: a cor, o tamanho, ou quantas dessa
+        return PassoDaVenda(CONFIGURACAO_DE_PRODUTO)
     passo = _do_carrinho(fim, avisos) if ha_carrinho else None
     if passo is None and CARRINHO_VENCIDO not in avisos:
         passo = _da_pesquisa(fim, avisos)

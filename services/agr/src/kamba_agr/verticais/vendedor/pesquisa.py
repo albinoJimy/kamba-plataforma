@@ -36,6 +36,7 @@ from .arestas import (
 from .ficha import ler_ficha
 from .leitura import _texto_a_tratar, e_saudacao
 from .perguntas import opcoes_abertas
+from .variantes import ao_comprar, com_a_escolha_de_agora
 
 
 def _query_de(texto: str) -> str:
@@ -181,6 +182,7 @@ def retrieve(deps: Dependencias):
 
     async def com_a_jornada(estado: dict[str, Any]) -> dict[str, Any]:
         delta = await com_categorias(deps, estado, await no(estado))
+        delta = com_a_escolha_de_agora(estado, delta)
         if deps.jornada:
             if "paginacao" not in delta:
                 # KAM-356: um turno que nao listou (pergunta, falha, negociacao)
@@ -320,7 +322,8 @@ def tools_read(deps: Dependencias):
     """Linha 20: preco e stock das ofertas do turno, como *facts*; e, esgotadas todas, o que ha em vez delas."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        return await com_alternativas(deps, estado, await _ler_as_ofertas(deps, estado))
+        delta = await com_alternativas(deps, estado, await _ler_as_ofertas(deps, estado))
+        return await ao_comprar(deps, estado, delta)
 
     return no
 

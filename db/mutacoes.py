@@ -480,6 +480,7 @@ FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
 APOIO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
 AJUDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ajuda.py"
+VARIANTES_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/variantes.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
@@ -532,6 +533,7 @@ REV_CONSUMO_DE_STOCK = _revisao_por_glob("*_stock_consumir_reservas.py")
 REV_STOCK_DO_DONO = _revisao_por_glob("*_stock_do_dono_e_importacao.py")
 #: KAM-385: o codigo de barras. Pelo nome, como as de cima.
 REV_CODIGO_DE_BARRAS = _revisao_por_glob("*_codigo_de_barras.py")
+REV_VARIANTES = _revisao_por_glob("*_variantes.py")
 AUDITORIA = "db/auditoria.py"
 #: KAM-009: a revisao do consumo de limites e a suite que a prova.
 REV7 = "db/migrations/versions/0007_ten_uso_e_limites.py"
@@ -7835,9 +7837,9 @@ MUTACOES = [
      "pass  # sem REVOKE",
      "tests_produtos"),
     # O `test_os_outros_papeis_nao_a_executam` tem de morder.
-    ("stock do dono: o reservado conta como disponivel", REV_STOCK_DO_DONO,
-     "WHEN o.stock_quantidade > o.stock_reservada THEN 'com_stock'",
-     "WHEN o.stock_quantidade > 0 THEN 'com_stock'",
+    ("stock do dono: o reservado conta como disponivel", REV_VARIANTES,
+     "WHEN CASE WHEN o.eixos IS NULL THEN o.stock_quantidade - o.stock_reservada\n",
+     "WHEN CASE WHEN o.eixos IS NULL THEN o.stock_quantidade\n",
      "tests_produtos"),
     # O `test_a_vista_diz_o_nivel_e_nunca_o_numero` tem de morder.
     ("importacao: duas em curso na mesma loja", REV_STOCK_DO_DONO,
@@ -7864,6 +7866,36 @@ MUTACOES = [
     ("codigo: o algarismo de controlo nao conta", REV_CODIGO_DE_BARRAS,
      "THEN ({SOMA}) % 10 = 0", "THEN ({SOMA}) % 10 >= 0", "tests"),
     ("codigo: a descida apaga os codigos", REV_CODIGO_DE_BARRAS, "    if linhas:\n", "    if False:\n", "tests"),
+    # KAM-389, em `tests_produtos/test_variantes.py`.
+    ("variantes: o produto com eixos pode ter stock", REV_VARIANTES,
+     "AND variante_de IS NULL AND stock_quantidade IS NULL AND stock_reservada = 0 END", "AND variante_de IS NULL END", PRODUTOS),
+    ("variantes: duas combinacoes com os mesmos valores", REV_VARIANTES,
+     "CREATE UNIQUE INDEX offer_terms_variante_uq", "CREATE INDEX offer_terms_variante_uq", PRODUTOS),
+    ("variantes: uma combinacao com valores a menos", REV_VARIANTES,
+     "              AND jsonb_array_length(p.eixos) = cardinality(NEW.variante_valores)\n",
+     "              AND p.eixos IS NOT NULL\n", PRODUTOS),
+    ("variantes: o preco esgotado e o que se mostra", REV_VARIANTES,
+     "           WHERE f.com_stock OR NOT f.algum\n", "", PRODUTOS),
+    ("variantes: a combinacao vende-se com o produto fora de venda", REV_VARIANTES,
+     "AND p.sku = o.variante_de AND p.estado = 'publicado'", "AND p.sku = o.variante_de", PRODUTOS),
+    ("variantes: sem contexto a funcao cala-se", REV_VARIANTES,
+     "          IF v_tenant IS NULL THEN", "          IF false THEN", PRODUTOS),
+    ("variantes: um produto reservado passa a ter eixos", REV_VARIANTES,
+     "            IF v_pai.stock_reservada > 0\n               OR EXISTS", "            IF EXISTS", PRODUTOS),
+    ("variantes: o produto volta a simples a vender sem numero", REV_VARIANTES,
+     "stock_quantidade = CASE WHEN p_eixos IS NULL THEN 0 END", "stock_quantidade = NULL", PRODUTOS),
+    ("variantes: o EXECUTE vai para todos", REV_VARIANTES,
+     'op.execute(f"REVOKE ALL ON FUNCTION {DEFINIR} FROM PUBLIC")', "pass  # sem REVOKE", PRODUTOS),
+    ("variantes: a descida perde-as", REV_VARIANTES, "    if linhas:\n", "    if False:\n", PRODUTOS),
+    # As da conversa, em `test_variantes_na_conversa.py`.
+    ("variantes: o que o cliente recusa escolhe-se", VARIANTES_NO_AGR,
+     "        if _negado(palavras, frase, a.sitio):\n", "        if False:\n", "agr_unit"),
+    ("variantes: oferece-se uma combinacao esgotada", VARIANTES_NO_AGR,
+     "com_stock = [c for c in v.combinacoes if c.com_stock]", "com_stock = list(v.combinacoes)", "agr_unit"),
+    ("variantes: um tamanho que nao ha le-se como quantidade", VARIANTES_NO_AGR,
+     "            elif com_fracos and _TAMANHO", "            elif False and _TAMANHO", "agr_unit"),
+    ("variantes: depois de uma recusa escolhe-se pelo cliente", VARIANTES_NO_AGR,
+     "if len(valores) == 1 and eixo.chave not in recusados:", "if len(valores) == 1:", "agr_unit"),
     # ------------------------------------------- KAM-053, o ledger de pagamentos
     #
     # Nove, e cada uma ataca **uma** barreira do ticket. A ordem e a do que custa
@@ -8220,9 +8252,9 @@ MUTACOES = [
     # Cinco mutacoes sobre a `v_oferta_viva`, e a **primeira e a da ligacao**:
     # uma vista correcta ligada ao sitio errado passa todos os ensaios dela, e e
     # por isso que ela vem antes das outras quatro, que atacam predicados.
-    ('revisao 0108: o product_ref passa a ser o id do Registo', REV_STOCK_DO_DONO,
-     "                 o.sku     AS product_ref,",
-     "                 o.medusa_variant_id AS product_ref,", PRODUTOS),
+    ('oferta viva: o product_ref passa a ser o id do Registo', REV_VARIANTES,
+     "                 o.sku     AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE",
+     "                 o.medusa_variant_id AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE", PRODUTOS),
     # **A mutacao que mede a ligacao e nao a funcao.** A coluna continua a
     # existir, continua a chamar-se `product_ref`, continua a ser `text` e
     # continua a ler-se sem erro — e um ensaio que fizesse
@@ -8235,9 +8267,9 @@ MUTACOES = [
     # `test_o_join_e_por_product_ref_e_nao_pelo_id_do_registo` tem de a matar,
     # e ele semeia o `medusa_variant_id` **preenchido e diferente do `sku`**,
     # que e a unica forma de a distinguir do caso em que os dois sao nulos.
-    ('revisao 0108: a vista deixa de correr como quem a consulta', REV_STOCK_DO_DONO,
-     "          WITH (security_invoker = true) AS {COLUNAS_DA_0037},",
-     "          AS {COLUNAS_DA_0037},", PRODUTOS),
+    ('oferta viva: a vista deixa de correr como quem a consulta', REV_VARIANTES,
+     "        CREATE OR REPLACE VIEW {VISTA}\n          WITH (security_invoker = true) AS",
+     "        CREATE OR REPLACE VIEW {VISTA} AS", PRODUTOS),
     # A vista volta a correr com os privilegios do **dono**. Matam-na o
     # `test_a_vista_tem_security_invoker` (pela opcao) e o
     # `test_so_o_kamba_app_le_a_vista_e_so_por_cima_do_privilegio` (pelo
@@ -8255,20 +8287,29 @@ MUTACOES = [
     # **privilegio**: so com `security_invoker` e que a leitura da vista exige
     # `SELECT` na tabela a quem a consulta. E a mesma forma que a `0015` usa, que
     # nomeia o `verificar_vistas` em vez de inventar um comportamento.
-    ('revisao 0108: o sob_consulta tambem degrada para a_partir_de', REV_STOCK_DO_DONO,
-     """                   WHEN o.preco_tipo = 'fixo'
+    ('oferta viva: o sob_consulta tambem degrada para a_partir_de', REV_VARIANTES,
+     """THEN coalesce(r.preco_tipo, 'sob_consulta')
+                   WHEN o.preco_tipo = 'fixo'
                         AND o.preco_valido_ate IS NOT NULL
 """,
-     "                   WHEN o.preco_valido_ate IS NOT NULL\n", PRODUTOS),
+     """THEN coalesce(r.preco_tipo, 'sob_consulta')
+                   WHEN o.preco_valido_ate IS NOT NULL
+""", PRODUTOS),
     # Sem a guarda do modo, um `sob_consulta` fora de validade sai como
     # `a_partir_de` — e afirma um **minimo que ninguem cotou**, sobre um
     # `preco_minor` que o `offer_terms_preco_ck` garante **nulo**. E o mesmo
     # defeito que aquele `CHECK` recusa do outro lado, e o validador de citacao
     # do KAM-032 passava a ler um modo com numero onde nao ha numero. O
     # `test_um_sob_consulta_caducado_nao_passa_a_a_partir_de` tem de a matar.
-    ('revisao 0108: a validade do preco le-se ao contrario', REV_STOCK_DO_DONO,
-     "                        AND o.preco_valido_ate < now()",
-     "                        AND o.preco_valido_ate > now()", PRODUTOS),
+    ('oferta viva: a validade do preco le-se ao contrario', REV_VARIANTES,
+     """THEN coalesce(r.preco_tipo, 'sob_consulta')
+                   WHEN o.preco_tipo = 'fixo'
+                        AND o.preco_valido_ate IS NOT NULL
+                        AND o.preco_valido_ate < now()""",
+     """THEN coalesce(r.preco_tipo, 'sob_consulta')
+                   WHEN o.preco_tipo = 'fixo'
+                        AND o.preco_valido_ate IS NOT NULL
+                        AND o.preco_valido_ate > now()""", PRODUTOS),
     # A regra 2 do `docs/tecnica/03` secao 7.1 inverte-se: um preco **dentro** da
     # validade passa a ler-se como `a_partir_de` e um **caducado** continua
     # `fixo`. E a forma mais caro de errar isto, porque o agente cita como preco
@@ -8276,9 +8317,15 @@ MUTACOES = [
     # **dois** casos para morrer — o `test_um_fixo_fora_de_validade_sai_como_a_partir_de`
     # e o `test_um_fixo_dentro_da_validade_sai_fixo` —, e e por isso que o
     # controlo positivo nao e decorativo.
-    ('revisao 0108: o rascunho passa a publicado', REV_STOCK_DO_DONO,
-     "                 (o.estado = 'publicado'",
-     "                 (o.estado <> 'pausado'", PRODUTOS),
+    ('oferta viva: o rascunho passa a publicado', REV_VARIANTES,
+     """                 (o.estado = 'publicado'
+                  AND o.deleted_at IS NULL
+                  AND o.categoria_restrita IS NULL
+                  AND (o.eixos""",
+     """                 (o.estado <> 'pausado'
+                  AND o.deleted_at IS NULL
+                  AND o.categoria_restrita IS NULL
+                  AND (o.eixos""", PRODUTOS),
     # **A mutacao que a primeira versao desta lista nao tinha, e que a revisao
     # adversarial mediu.** O `rascunho` e a **omissao** do `offer_terms.estado`
     # (`DEFAULT 'rascunho'`, revisao `0028`): e o estado de toda a oferta que o
@@ -8294,9 +8341,12 @@ MUTACOES = [
     # `test_cada_condicao_sozinha_tira_o_publicado` tem de a matar no valor da
     # coluna, e o `test_a_leitura_do_indice_devolve_zero_linhas_para_cada_uma` na
     # leitura composta.
-    ('revisao 0108: o publicado deixa de olhar para o soft delete', REV_STOCK_DO_DONO,
-     "                  AND o.deleted_at IS NULL\n",
-     "", PRODUTOS),
+    ('oferta viva: o publicado deixa de olhar para o soft delete', REV_VARIANTES,
+     """                  AND o.deleted_at IS NULL
+                  AND o.categoria_restrita IS NULL
+                  AND (o.eixos""",
+     """                  AND o.categoria_restrita IS NULL
+                  AND (o.eixos""", PRODUTOS),
     # Um produto **apagado** volta a `publicado = true` e chega ao indice: o
     # *soft delete* do secao 5.6 deixa de ter efeito na leitura, e em
     # `offer_terms` apagar **e** escrever o `deleted_at` — nao ha `DELETE` para o
@@ -13618,6 +13668,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_espera_pela_resposta",
     # KAM-440: idem, para as mutacoes `encomenda incerta:` do AGR.
     "test_encomenda_incerta",
+    # KAM-389: idem, para as mutacoes `variantes:` do AGR.
+    "test_variantes_na_conversa",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:

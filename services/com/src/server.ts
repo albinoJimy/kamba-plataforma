@@ -75,7 +75,7 @@ import { identificacaoLigada, leitorDosDados, operacoesDosClientes, type CofreDo
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
-import { operacoesDaFicha } from "./produtos/index.ts";
+import { operacoesDaFicha, operacoesDasVariantes } from "./produtos/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
 import { BANDEIRA_DA_SEGUNDA_PESSOA, meiosOferecidos } from "./meios/index.ts";
 import { cofrePelaIdentidade, operacoesDasMoradas } from "./moradas/index.ts";
@@ -203,6 +203,13 @@ export const BANDEIRA_DA_FICHA_DO_PRODUTO = "COM_FICHA_DO_PRODUTO";
  * deixa de se poder repartir, e o que está repartido continua a reservar-se por ponto.
  */
 export const BANDEIRA_DOS_PONTOS_DE_STOCK = "COM_PONTOS_DE_STOCK";
+
+/**
+ * KAM-389: o dono dá eixos e combinações a um produto. Só `"1"` liga, e pede a `COM_STOCK_DO_DONO`. O
+ * `onboarding-web` lê o mesmo nome para mostrar a secção. Desligada deixa de se poder criar ou mudar, e as
+ * que existem continuam a ler-se e a vender-se.
+ */
+export const BANDEIRA_DAS_VARIANTES = "COM_VARIANTES";
 
 /** As bandeiras ligadas, lidas do ambiente. Vazio no Piloto. */
 function bandeirasDoAmbiente(): readonly string[] {
@@ -386,6 +393,12 @@ if (comPontosDeStock && process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() !== "1") 
   throw new Error(`${BANDEIRA_DOS_PONTOS_DE_STOCK}=1 pede ${BANDEIRA_DO_STOCK_DO_DONO}=1`);
 }
 
+// Uma combinação nasce com o número que o dono escreveu.
+const comVariantes = process.env[BANDEIRA_DAS_VARIANTES]?.trim() === "1";
+if (comVariantes && process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() !== "1") {
+  throw new Error(`${BANDEIRA_DAS_VARIANTES}=1 pede ${BANDEIRA_DO_STOCK_DO_DONO}=1`);
+}
+
 const comZonas = process.env[BANDEIRA_DAS_ZONAS_DE_ENTREGA]?.trim() === "1";
 const comCarrinhos = carrinhosGuardados(process.env);
 const comIdentificacao = identificacaoLigada(process.env);
@@ -500,12 +513,15 @@ const fichas =
       )
     : undefined;
 
+/** As variantes dos produtos (KAM-389). Lê-las não depende da flag: as que há têm de se poder vender. */
+const variantes = operacoesDasVariantes(transaccaoDeTenant, operacoes.screen, comVariantes);
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, indicadores, fichas, stock, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, indicadores, fichas, variantes, stock, log }).fetch,
     hostname,
     port: listenPort,
   },

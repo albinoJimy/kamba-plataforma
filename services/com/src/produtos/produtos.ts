@@ -90,6 +90,7 @@ import {
   type OfertaDoPainel,
   type EstadoDaOferta,
   type PedidoDeCotacao,
+  type PrecoTipo,
   type RascunhoDeProduto,
   type Relogio,
   type ResultadoDaPesquisa,
@@ -105,13 +106,16 @@ import {
   SQL_ALTERAR_OFERTA,
   SQL_AJUSTAR_STOCK,
   SQL_ARTIGO_REPARTIDO,
+  SQL_CATEGORIA_DO_PRODUTO,
   SQL_CODIGO_EM_USO,
+  SQL_COMBINACOES_COM_O_PRECO,
   SQL_COTACAO_VALIDA,
   SQL_DECLARAR_STOCK,
   SQL_GRAVAR_CODIGO_DE_BARRAS,
   SQL_LISTAR_OFERTAS,
   SQL_OFERTA_DO_PAINEL,
   SQL_PESQUISAR,
+  SQL_PRECO_DO_PRODUTO,
   SQL_PUBLICAR,
   SQL_TERMOS,
   SQL_TERMOS_PARA_ESCRITA,
@@ -169,6 +173,8 @@ function lerTermos(linha: Readonly<Record<string, unknown>>): TermosDaOferta {
     // e se chegasse lia-se como nenhuma: nula não publica, e não se inventa.
     categoria: eCategoriaDeProduto(linha["categoria"]) ? linha["categoria"] : null,
     codigoBarras: emCodigo(linha["codigo_barras"]),
+    comVariantes: linha["com_variantes"] === true,
+    varianteDe: emTexto(linha["variante_de"]),
     atualizadoAt: emInstante(linha["atualizado_at"]) ?? "",
   };
 }
@@ -343,6 +349,10 @@ async function actualizarTermos(
     antes.precoTipo !== rascunho.precoTipo ||
     antes.precoMinor !== precoMinor ||
     antes.precoValidoAte !== validoAte;
+  // KAM-389: o nome das combinações sai do nome do produto, e só a secção das variantes muda os dois.
+  const daCombinacao = (antes.varianteDe ?? null) !== null;
+  if ((antes.comVariantes === true || daCombinacao) && antes.nome !== rascunho.nome) return erro("VALIDATION_ERROR");
+  if (daCombinacao && antes.categoria !== categoria) return erro("VALIDATION_ERROR");
   const mudouAlgo =
     mudouOPreco ||
     antes.nome !== rascunho.nome ||
@@ -362,6 +372,7 @@ async function actualizarTermos(
     ? new Date().toISOString()
     : antes.precoAtualizadoAt;
 
+  const acompanham = mudouOPreco ? await comOPrecoDoProduto(r, antes, rascunho.precoTipo) : [];
   const escrita = await comRecusaDeDominio(() =>
     r.repo.noTenant(SQL_ACTUALIZAR_TERMOS, [
       rascunho.sku,
@@ -394,6 +405,10 @@ async function actualizarTermos(
       origem,
     );
   }
+  await darPrecoDoProduto(r, acompanham, antes, { preco_tipo: rascunho.precoTipo, preco_minor: precoMinor }, origem);
+  if (antes.comVariantes === true && antes.categoria !== categoria) {
+    await r.repo.noTenant(SQL_CATEGORIA_DO_PRODUTO, [antes.sku]);
+  }
   // O evento de produto sai com o estado que a linha **tem depois** da escrita,
   // lido do `RETURNING`. Esta operação não escreve o `estado`, mas a base pode
   // mudá-lo (KAM-202): um nome novo num publicado, sem decisão de screening que
@@ -407,6 +422,27 @@ async function actualizarTermos(
     typeof estadoDepois === "string" ? (estadoDepois as TermosDaOferta["estado"]) : antes.estado,
   );
   return ok({ sku: rascunho.sku, registoId: null });
+}
+
+/** As combinações que têm agora o preço do produto, e por isso mudam com ele (KAM-389). */
+async function comOPrecoDoProduto(r: Registo, produto: TermosDaOferta, novo: PrecoTipo): Promise<readonly string[]> {
+  // Só um preço fixo se cobra: com outro, as combinações deixavam de se vender sem o dono dar por isso.
+  if (produto.comVariantes !== true || novo !== "fixo") return [];
+  return (await r.repo.noTenant(SQL_COMBINACOES_COM_O_PRECO, [produto.sku])).map((linha) => String(linha["sku"]));
+}
+
+/** Dá-lhes o preço novo, com a auditoria e o evento de cada uma. */
+async function darPrecoDoProduto(
+  r: Registo,
+  combinacoes: readonly string[],
+  antes: TermosDaOferta,
+  depois: Instantaneo & { preco_tipo: string; preco_minor: bigint | null },
+  origem: "upsert_rascunho" | "importacao_do_dono" | "painel_do_dono",
+): Promise<void> {
+  for (const sku of combinacoes) {
+    await r.repo.noTenant(SQL_PRECO_DO_PRODUTO, [sku]);
+    await registarAlteracaoDePreco(r, sku, { preco_tipo: antes.precoTipo, preco_minor: antes.precoMinor }, depois, origem);
+  }
 }
 
 /**
@@ -669,6 +705,7 @@ export async function vistaDaOfertaCompleta(
  *                            sem evento
  * outra quantidade           grava, audita e emite
  * outra, repartido           VALIDATION_ERROR: a quantidade diz-se por ponto (KAM-391)
+ * com variantes              VALIDATION_ERROR: diz-se por combinação (KAM-389), com e sem a flag
  * ```
  *
  * ## Desligada
@@ -687,6 +724,8 @@ export async function ajustarStock(
   }
   const antes = await lerParaEscrita(r, ajuste.sku);
   if (antes === null) return erro("NOT_FOUND");
+  // KAM-389: o stock de um produto com variantes é o das combinações.
+  if (antes.comVariantes === true) return erro("VALIDATION_ERROR");
 
   const modo = stockModo ?? antes.stockModo;
 
@@ -1061,7 +1100,8 @@ export async function alterarOferta(
   // Antes do CAS, porque depois dele uma recusa do stock já só se desfaz lançando.
   // Com a versão velha a resposta é o `conflito`: o dono viu outro reservado.
   const mudaOStock = r.stockDoDono === true && a.stock !== undefined && antes.stockQuantidade !== BigInt(a.stock);
-  if (mudaOStock && (BigInt(a.stock) < antes.stockReservada || (await repartidoPorPontos(r, a.sku)))) {
+  const stockAlheio = a.stock !== undefined && antes.comVariantes === true;
+  if (stockAlheio || (mudaOStock && (BigInt(a.stock) < antes.stockReservada || (await repartidoPorPontos(r, a.sku))))) {
     const actual = await lerOfertaDoPainel(r, a.sku);
     if (actual === null) return erro("NOT_FOUND");
     return actual.versao === a.versao ? erro("VALIDATION_ERROR") : conflito(actual);
@@ -1084,6 +1124,7 @@ export async function alterarOferta(
     return actual.versao === a.versao ? ok(actual) : conflito(actual);
   }
 
+  const acompanham = mudouOPreco ? await comOPrecoDoProduto(r, antes, preco.tipo) : [];
   const escrita = await comRecusaDeDominio(() =>
     r.repo.noTenant(SQL_ALTERAR_OFERTA, [a.sku, preco.tipo, preco.minor, a.versao, mudouOPreco]),
   );
@@ -1103,6 +1144,7 @@ export async function alterarOferta(
       { preco_tipo: preco.tipo, preco_minor: preco.minor, preco_valido_ate: null },
       "painel_do_dono",
     );
+    await darPrecoDoProduto(r, acompanham, antes, { preco_tipo: preco.tipo, preco_minor: preco.minor }, "painel_do_dono");
   }
   if (a.stock !== undefined) {
     const ajuste = await ajustarStock(r, { sku: a.sku, qty: a.stock, motivo: "ajuste_do_dono" });
@@ -1167,6 +1209,7 @@ function lerOferta(linha: Readonly<Record<string, unknown>>): OfertaDoPainel {
     versao: String(linha["versao"]),
     ...(linha["ficha_por_corrigir"] === true ? { fichaPorCorrigir: true as const } : {}),
     ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
+    ...(linha["com_variantes"] === true ? { comVariantes: true as const } : {}),
   };
 }
 

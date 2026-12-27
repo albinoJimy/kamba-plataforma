@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.276"
+versao_dicionario: "1.277"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10054,6 +10054,8 @@ entradas:
       - "resumo"
       - "desistir"
       - "sim"
+      - "eixo"
+      - "valor"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -10100,11 +10102,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.27.0"
+    canonico: "1.28.0"
     literais:
-      - "1.27.0"
+      - "1.28.0"
     nomes: []
     nomes_nota:
+      - "variante"
       - "incerta"
       - "cart"
       - "ENCOMENDA_POR_CONFIRMAR"
@@ -11088,7 +11091,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Cinquenta e três, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent"
+    canonico: "Cinquenta e cinco, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants"
     literais:
       - "ROTAS"
     nomes:
@@ -26777,7 +26780,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.91"
     conceito: "Recusa de uma linha, ao aplicar"
-    canonico: "{produto_novo_incompleto, produto_arquivado, variacao_por_confirmar, abaixo_do_reservado, mudou_entretanto, codigo_barras_de_outro_produto, stock_repartido, recusada_pela_base}"
+    canonico: "{produto_novo_incompleto, produto_arquivado, variacao_por_confirmar, abaixo_do_reservado, mudou_entretanto, codigo_barras_de_outro_produto, stock_repartido, produto_com_variantes, recusada_pela_base}"
     literais:
       - "produto_novo_incompleto"
       - "produto_arquivado"
@@ -26786,6 +26789,7 @@ entradas:
       - "mudou_entretanto"
       - "codigo_barras_de_outro_produto"
       - "stock_repartido"
+      - "produto_com_variantes"
       - "recusada_pela_base"
     nomes:
       - "produto_novo_incompleto"
@@ -26795,10 +26799,12 @@ entradas:
       - "mudou_entretanto"
       - "codigo_barras_de_outro_produto"
       - "stock_repartido"
+      - "produto_com_variantes"
       - "recusada_pela_base"
     nomes_nota:
       - "stock_repartido"
       - "codigo_barras_de_outro_produto"
+      - "produto_com_variantes"
       - "mudou_entretanto"
     variantes_literais: []
   - seccao: "3.91"
@@ -33963,6 +33969,150 @@ entradas:
     nomes: []
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.148"
+    conceito: "Os eixos de um produto"
+    canonico: "offer_terms.eixos"
+    literais:
+      - "offer_terms.eixos"
+    nomes:
+      - "offer_terms.eixos"
+    nomes_nota:
+      - "jsonb"
+      - "nome"
+      - "valores"
+      - "stock_quantidade"
+    variantes_literais: []
+  - seccao: "3.148"
+    conceito: "O produto de uma combinação"
+    canonico: "offer_terms.variante_de"
+    literais:
+      - "offer_terms.variante_de"
+    nomes:
+      - "offer_terms.variante_de"
+    nomes_nota:
+      - "sku"
+    variantes_literais: []
+  - seccao: "3.148"
+    conceito: "Os valores de uma combinação"
+    canonico: "offer_terms.variante_valores"
+    literais:
+      - "offer_terms.variante_valores"
+    nomes:
+      - "offer_terms.variante_valores"
+    nomes_nota:
+      - "text"
+    variantes_literais:
+      - "medusa_variant_id"
+  - seccao: "3.148"
+    conceito: "Preço e stock que se mostram do produto"
+    canonico: "platform.resumo_das_variantes(p_tenant_id, p_sku)"
+    literais:
+      - "platform.resumo_das_variantes(p_tenant_id, p_sku)"
+    nomes:
+      - "platform.resumo_das_variantes"
+      - "p_tenant_id"
+      - "p_sku"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.148"
+    conceito: "Passar a ter variantes, ou deixar de as ter"
+    canonico: "platform.variantes_definir(p_sku, p_eixos)"
+    literais:
+      - "platform.variantes_definir(p_sku, p_eixos)"
+    nomes:
+      - "platform.variantes_definir"
+      - "p_sku"
+      - "p_eixos"
+    nomes_nota:
+      - "definido"
+      - "reservado"
+      - "repartido"
+      - "inexistente"
+      - "SECURITY"
+      - "DEFINER"
+    variantes_literais: []
+  - seccao: "3.148"
+    conceito: "Ler as combinações"
+    canonico: "/internal/product-variants"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "COM_VARIANTES"
+    variantes_literais: []
+  - seccao: "3.148"
+    conceito: "Gravar as combinações"
+    canonico: "/internal/save-product-variants"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.148"
+    conceito: "Recusa no ficheiro de produtos"
+    canonico: "produto_com_variantes"
+    literais:
+      - "produto_com_variantes"
+    nomes:
+      - "produto_com_variantes"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.148"
+    conceito: "Criar variantes no painel"
+    canonico: "COM_VARIANTES"
+    literais:
+      - "COM_VARIANTES"
+    nomes:
+      - "COM_VARIANTES"
+    nomes_nota:
+      - "com"
+      - "onboarding"
+      - "web"
+      - "KAMBA_VARIANTES"
+    variantes_literais: []
+  - seccao: "3.148"
+    conceito: "Perguntar as variantes na conversa"
+    canonico: "KAMBA_VARIANTES"
+    literais:
+      - "KAMBA_VARIANTES"
+    nomes:
+      - "KAMBA_VARIANTES"
+    nomes_nota:
+      - "agr"
+      - "KAMBA_FICHA_DO_PRODUTO"
+    variantes_literais: []
+  - seccao: "3.148"
+    conceito: "Escolha de um valor"
+    canonico: "var:{sku}:{eixo}:{valor}"
+    literais:
+      - "var:{sku}:{eixo}:{valor}"
+    nomes:
+      - "var"
+      - "sku"
+      - "eixo"
+      - "valor"
+    nomes_nota:
+      - "sku"
+      - "var"
+      - "eixo"
+      - "valor"
+    variantes_literais:
+      - "var:{sku}"
+  - seccao: "3.148"
+    conceito: "A escolha a meio"
+    canonico: "state.variante"
+    literais:
+      - "state.variante"
+    nomes:
+      - "state.variante"
+    nomes_nota:
+      - "sku"
+      - "nome"
+      - "eixos"
+      - "escolhas"
+      - "pergunta"
+      - "escolhido"
+      - "versao"
+      - "em"
+    variantes_literais: []
   - seccao: "3.149"
     conceito: "Processo da rota que liga o número"
     canonico: "gwy-canais"
@@ -36617,6 +36767,24 @@ tabelas:
     assinatura: "platform.revisao_nome_decidir(p_caso, p_decisao, p_motivo, p_operador)"
     seccao: "3.141"
     conceito: "Decidir"
+  - nome: "resumo_das_variantes"
+    esquema: "platform"
+    colunas:
+      - "p_tenant_id"
+      - "p_sku"
+    aberta: false
+    assinatura: "platform.resumo_das_variantes(p_tenant_id, p_sku)"
+    seccao: "3.148"
+    conceito: "Preço e stock que se mostram do produto"
+  - nome: "variantes_definir"
+    esquema: "platform"
+    colunas:
+      - "p_sku"
+      - "p_eixos"
+    aberta: false
+    assinatura: "platform.variantes_definir(p_sku, p_eixos)"
+    seccao: "3.148"
+    conceito: "Passar a ter variantes, ou deixar de as ter"
 
 dominios:
   - coluna: "consent_event.purpose"

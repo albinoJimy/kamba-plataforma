@@ -48,6 +48,15 @@ from .incerta import por_esclarecer
 from .leitura import _texto_a_tratar, nomeia_artigo
 from .pesquisa import _query_de, aviso_dos_filtros, os_parecidos
 from .quantidade import Leitura, ler_quantidade
+from .variantes import (
+    a_combinacao,
+    com_a_escolha_de_agora,
+    e_um_valor,
+    outra_combinacao,
+    responder_ao_eixo,
+    respondeu_ao_eixo,
+    tocar_no_valor,
+)
 
 #: KAM-459. Quanto tempo, desde a primeira queda do `cart_build` numa conversa, se pede ao
 #: cliente que tente outra vez antes de o passar a uma pessoa. ***Proposta***: cerca do dobro
@@ -181,7 +190,11 @@ def cart_build(deps: Dependencias):
         ):
             # A pergunta ficou respondida, ou o cliente nomeou outro artigo.
             delta = dict(delta, ultima_oferta=None)
-        return await na_compra(deps, estado, _com_a_queda(deps, estado, delta))
+        delta = await outra_combinacao(deps, estado, _com_a_queda(deps, estado, delta))
+        if not (delta.get("draft") or {}).get("variante"):
+            # KAM-389: com outras combinacoes do mesmo produto, nao se oferecem outros produtos.
+            delta = await na_compra(deps, estado, delta)
+        return com_a_escolha_de_agora(estado, delta)
 
     async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
         tocada = _opcao_do_turno(estado)
@@ -220,6 +233,8 @@ def cart_build(deps: Dependencias):
             if pedido is not None:
                 return await tratar_escrito(deps, estado, pedido)
         escolhida = _opcao_do_turno(estado)
+        if escolhida is not None and e_um_valor(*escolhida):
+            return await tocar_no_valor(deps, estado, escolhida[1])
         if escolhida is not None and escolhida[0] == PREFIXO_DE_QUANTIDADE:
             # KAM-375 (*select-first*): uma quantidade tocada numa `lista` e a
             # compra do artigo mostrado, com o `n` do id — nem pesquisa, nem
@@ -248,21 +263,25 @@ def cart_build(deps: Dependencias):
             )
         escrito = _texto_a_tratar(estado)
         texto = com_codigos(deps, escrito)
+        resposta = respondeu_ao_eixo(deps, estado, texto)
+        if resposta is not None:
+            # KAM-389. Antes de qualquer quantidade: «42» responde ao «Que tamanho quer?».
+            delta, combinacao, variante = await responder_ao_eixo(deps, estado, resposta)
+            if combinacao is None:
+                return delta or {}
+            leitura = ler_quantidade(resposta.resto, combinacao["nome"], resposta=True)
+            return {**variante, **await _carrinho_de(deps, estado, combinacao, leitura.valor)}
         perguntado = _pergunta_da_quantidade(deps, estado)
         if perguntado is not None and _so_fala_do_artigo(texto, perguntado["nome"]):
             # A resposta ao «quantas unidades?». **Nao se pesquisa**: «200» encontrava o
             # «Caderno 200 folhas».
             leitura = ler_quantidade(texto, perguntado["nome"], resposta=True)
-            if leitura.valor is None:
-                return _perguntar_a_quantidade(deps, estado, perguntado, leitura)
-            return await _carrinho_de(deps, estado, perguntado, leitura.valor, do_mostrado=True)
+            return await _comprar(estado, perguntado, texto, leitura, do_mostrado=True, perguntar=True)
         mostrado = quantidade_do_artigo_mostrado(deps, estado, texto)
         if mostrado is not None:
             # KAM-426: «2 unidades» depois do carrinho. Tambem nao se pesquisa.
             artigo, leitura = mostrado
-            if leitura.valor is None:
-                return _perguntar_a_quantidade(deps, estado, artigo, leitura)
-            return await _carrinho_de(deps, estado, artigo, leitura.valor, do_mostrado=True)
+            return await _comprar(estado, artigo, texto, leitura, do_mostrado=True, perguntar=True)
         pesquisa = await _com_retry(
             lambda: _invocar(deps, estado, "search_catalog", {"query": _query_de(escrito)})
         )
@@ -295,16 +314,36 @@ def cart_build(deps: Dependencias):
         escolhido = candidatos[0]
         # Com o nome do artigo: o «13» de «quero o iPhone 13» e dele, e nao unidades.
         leitura = ler_quantidade(texto, str(escolhido.get("nome") or ""))
-        if leitura.duvida and escolhido.get("preco_tipo") != "sob_consulta":
+        return await _comprar(estado, escolhido, texto, leitura, do_mostrado=do_mostrado)
+
+    async def _comprar(
+        estado: dict[str, Any],
+        escolhido: Mapping[str, Any],
+        texto: str,
+        leitura: Leitura,
+        *,
+        do_mostrado: bool,
+        perguntar: bool = False,
+    ) -> dict[str, Any]:
+        """O carrinho do artigo, ou o que falta saber: a combinacao (KAM-389) e depois a quantidade.
+
+        `perguntar`: sem numero nenhum a quantidade pergunta-se, em vez de ser uma.
+        """
+        artigo, variante, falta, resto = await a_combinacao(deps, estado, escolhido, texto)
+        if falta is not None:
+            return falta
+        if artigo is not escolhido and texto:
+            # Sem os valores: o «42» de «quero 2 do tamanho 42» nao e uma quantidade.
+            leitura = ler_quantidade(resto, str(artigo["nome"]))
+        if (leitura.duvida and artigo.get("preco_tipo") != "sob_consulta") or (perguntar and leitura.valor is None):
             # Um `sob_consulta` nao vai a carrinho, e perguntar era prometer que ia.
-            return _perguntar_a_quantidade(deps, estado, escolhido, leitura)
+            return {**variante, **_perguntar_a_quantidade(deps, estado, artigo, leitura)}
         quantidade = leitura.valor
         if quantidade is None and do_mostrado and not deps.varias_linhas:
             # KAM-471: «sim, quero pedir» com tres no carrinho confirma as tres, e nao uma.
-            quantidade = _unidades_no_carrinho(deps, estado, str(escolhido.get("sku")))
-        return await _carrinho_de(
-            deps, estado, escolhido, quantidade, do_mostrado=do_mostrado
-        )
+            quantidade = _unidades_no_carrinho(deps, estado, str(artigo.get("sku")))
+        carrinho = await _carrinho_de(deps, estado, artigo, quantidade, do_mostrado=do_mostrado)
+        return {**variante, **carrinho}
 
     return no
 

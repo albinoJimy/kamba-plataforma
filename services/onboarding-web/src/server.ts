@@ -789,6 +789,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     pontos: process.env["COM_PONTOS_DE_LEVANTAMENTO"]?.trim() === "1" ? comercio : undefined,
     // KAM-391: a mesma do COM. Só «1» a liga.
     stockPorPonto: process.env["COM_PONTOS_DE_STOCK"]?.trim() === "1" ? comercio : undefined,
+    // KAM-389: a mesma do COM. Só «1» a liga.
+    variantes: process.env["COM_VARIANTES"]?.trim() === "1" ? comercio : undefined,
     // KAM-404: a mesma do COM. Só «1» a liga.
     devolucoes: process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? comercio : undefined,
     // KAM-406: a mesma do COM. Só «1» a liga.

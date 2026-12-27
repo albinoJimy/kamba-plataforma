@@ -227,6 +227,7 @@ interface Termos {
   /** Quantidade menos reservada, ou `null` sem quantidade declarada (revisão `0033`). */
   readonly livre: number | null;
   readonly estado: string;
+  readonly comVariantes: boolean;
 }
 
 /** Um valor em unidade menor, como `bigint`. A mesma guarda do `produtos`. */
@@ -265,6 +266,7 @@ function lerTermos(linha: Readonly<Record<string, unknown>>): Termos {
         ? null
         : Number(linha["stock_quantidade"]) - Number(linha["stock_reservada"] ?? 0),
     estado: String(linha["estado"]),
+    comVariantes: linha["com_variantes"] === true,
   };
 }
 
@@ -343,6 +345,8 @@ export async function resolverLinha(
   // põe, e pela mesma razão: um preço à frente de um cliente sem o dono o ter
   // publicado é o que o critério 4 daquele ticket existe para impedir.
   if (termos.estado !== "publicado") return erro("NOT_FOUND");
+  // KAM-389: vende-se uma combinação, e nunca o produto que as tem.
+  if (termos.comVariantes) return erro("VALIDATION_ERROR");
   if (por !== undefined && !haUnidades(termos, pedido.qty, por)) {
     return erro("OUT_OF_STOCK");
   }

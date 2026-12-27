@@ -34,6 +34,7 @@ import { cabecalhos } from "./pagina.ts";
 import type { PagamentoDoPainel } from "./pagamento.ts";
 import type { PontosDoPainel } from "./pontos.ts";
 import type { StockPorPontoDoPainel } from "./stock_por_ponto.ts";
+import type { LojaComVariantes } from "./variantes.ts";
 import type { LeitorDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./avisos_sms.ts";
 import type { CancelamentosDoPainel } from "./cancelamento.ts";
@@ -90,6 +91,8 @@ export interface OpcoesDoPainel {
   readonly pontos?: PontosDoPainel | undefined;
   /** KAM-391: o stock por ponto. Ausente com a flag desligada: as três rotas dão 404 e nada se mostra. */
   readonly stockPorPonto?: StockPorPontoDoPainel | undefined;
+  /** KAM-389: as variantes de um produto. Ausente com a flag desligada, e a rota dá 404. */
+  readonly variantes?: LojaComVariantes | undefined;
   /** KAM-404: as devoluções e o extracto. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly devolucoes?: DevolucoesDoPainel | undefined;
   /** KAM-406: a preparação das encomendas. Ausente com a flag desligada, e as duas rotas dão 404. */

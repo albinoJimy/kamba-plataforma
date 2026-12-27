@@ -183,17 +183,21 @@ SQL_CICLOS_PAGOS: Final = """
 
 #: O universo do sorteio de H8: o que a PME tem no catalogo, publicado ou
 #: pausado. «Disponivel» no sistema e publicado e com stock, ou sem quantidade
-#: declarada (*proposta*, do protocolo).
+#: declarada (*proposta*, do protocolo). Um produto com variantes nao se vende, e por isso nao sai: saem as
+#: combinacoes, disponiveis so com ele publicado (KAM-389).
 SQL_PRODUTOS: Final = """
   SELECT o.sku,
          o.nome,
          o.preco_minor,
          (o.estado = 'publicado'
+          AND coalesce(p.estado, 'publicado') = 'publicado'
           AND (o.stock_quantidade IS NULL
                OR o.stock_quantidade - o.stock_reservada > 0))
     FROM platform.offer_terms o
+    LEFT JOIN platform.offer_terms p ON p.tenant_id = o.tenant_id AND p.sku = o.variante_de
    WHERE o.tenant_id = %s::uuid
      AND o.deleted_at IS NULL
+     AND o.eixos IS NULL
      AND o.estado IN ('publicado', 'pausado')
    ORDER BY o.sku
 """

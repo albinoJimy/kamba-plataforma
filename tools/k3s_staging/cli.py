@@ -18,7 +18,7 @@ from . import (
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli, revisao,
-    saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, textos_da_compra, valores, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, textos_da_compra, valores, variantes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -87,6 +87,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(i)
     b = comandos.add_parser("codigo-do-artigo", help="o codigo de barras e a referencia em staging, no no: medicao, nao gate (KAM-385)")
     jornada.argumentos(b)
+    w = comandos.add_parser("variantes", help="um produto por cor e tamanho em staging, no no: medicao, nao gate (KAM-389)")
+    jornada.argumentos(w)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
@@ -200,6 +202,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return encomenda_incerta.comando(raiz, opcoes)
         if opcoes.comando == "codigo-do-artigo":
             return codigo_do_artigo.comando(raiz, opcoes)
+        if opcoes.comando == "variantes":
+            return variantes.comando(raiz, opcoes)
         if opcoes.comando == "dias-marcados":
             return dias_marcados.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":

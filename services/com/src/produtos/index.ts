@@ -188,6 +188,23 @@ export {
 } from "./importacao.ts";
 
 export {
+  arrumarVariantes,
+  chaveSimples,
+  LIMITES_DAS_VARIANTES,
+  operacoesDasVariantes,
+  type CampoDasVariantes,
+  type Combinacao,
+  type CombinacaoDoDono,
+  type DesfechoDasVariantes,
+  type Eixo,
+  type GravacaoDeVariantes,
+  type OperacoesDasVariantes,
+  type RecusaDasVariantes,
+  type Variantes,
+  type VariantesDoDono,
+} from "./variantes.ts";
+
+export {
   LIMITES_DA_FICHA,
   arrumarFicha,
   operacoesDaFicha,

@@ -162,6 +162,10 @@ def opcoes_que_o_texto_escolhe(
 
 async def escolheu_por_escrito(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
     """Se a frase escolhe uma opcao do ecra: a guarda, que a ve sem a conversa, cede."""
+    from .variantes import respondeu_ao_eixo
+
+    if respondeu_ao_eixo(deps, estado, texto) is not None:
+        return True
     aberta = await opcoes_abertas(deps, estado)
     return escreveu_um_meio(deps, estado, aberta, texto) or bool(
         opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)

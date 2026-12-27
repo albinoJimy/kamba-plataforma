@@ -532,6 +532,19 @@ funcoes:
       `EXECUTE` so do `kamba_app`. `db/tests_produtos/test_stock_do_dono.py` mede
       o reservado, os tenants e o `42501` dos outros papeis.
 
+  - funcao: platform.variantes_definir(p_sku text, p_eixos jsonb)
+    adr: ADR-013
+    razao: >-
+      Um produto passa a ter variantes, ou deixa de as ter (KAM-389), e o stock
+      dele passa a nulo ou volta a zero. O `kamba_app` nao tem `UPDATE` na
+      `stock_quantidade`, e com `SECURITY INVOKER` era preciso dar-lho (a 6C do
+      KAM-277, recusada). Escreve so os `eixos`, essa quantidade e o
+      `atualizado_at` de um `sku` sem reservas e sem stock por ponto. O
+      `DEFINER` nao atravessa o `FORCE`: so ve o tenant do contexto e levanta
+      sem ele; nenhuma politica nova. `EXECUTE` so do `kamba_app`.
+      `db/tests_produtos/test_variantes.py` mede as recusas, os tenants e o
+      `42501` dos outros papeis.
+
   - funcao: platform.stock_repartir(p_sku text, p_pontos uuid[], p_quantidades bigint[])
     adr: ADR-013
     razao: >-

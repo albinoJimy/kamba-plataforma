@@ -854,6 +854,8 @@ services:
       # KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Ligada so em
       # staging, para medir; os textos sao proposta. Pede a revisao `0152` na base.
       KAMBA_ENCOMENDA_INCERTA: ligada
+      # KAM-389: perguntar a cor e o tamanho antes do carrinho. So vale com a ficha do produto.
+      KAMBA_VARIANTES: ligada
       # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
       # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
       # fundador a 2026-12-16, D1). Ligada so em staging; prod espera pela medicao.
@@ -1149,6 +1151,9 @@ services:
       # KAM-391: os pontos de stock e o stock por ponto. A mesma flag no `onboarding-web`, e pede a
       # `COM_STOCK_DO_DONO`. So abre as paginas do dono: quem reserva por ponto sao os dados.
       COM_PONTOS_DE_STOCK: "1"
+      # KAM-389: o dono da cores e tamanhos a um produto. A mesma flag no `onboarding-web`, e pede a
+      # `COM_STOCK_DO_DONO`. O agr liga-se com ela: sem ele, um produto com variantes nao se compra na conversa.
+      COM_VARIANTES: "1"
       # KAM-404: as devolucoes e o extracto do banco. A mesma flag no `onboarding-web`, e
       # pede o `com-reembolsos` a correr: sem ele um caso nao abre nem fecha.
       COM_REEMBOLSOS_DO_DONO: "1"
@@ -1405,6 +1410,8 @@ services:
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-391: a pagina dos pontos de stock; a mesma flag do `com`.
       COM_PONTOS_DE_STOCK: "1"
+      # KAM-389: a seccao das variantes na pagina do produto; a mesma flag do `com`.
+      COM_VARIANTES: "1"
       # KAM-404: a pagina das devolucoes; a mesma flag do `com`.
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.

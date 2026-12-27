@@ -145,6 +145,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_VALIDACAO_DESTINO_LLM"
                   value: "anthropic"
+                - name: "KAMBA_VARIANTES"
+                  value: "ligada"
                 - name: "NO_PROXY"
                   value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,.internal"
                 - name: "PORT"

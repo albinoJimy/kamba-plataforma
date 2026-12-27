@@ -65,6 +65,7 @@ import type {
 import type { EncomendaDoDia, LeitorDoDia, PainelDoDia } from "./dia.ts";
 import type { Indicadores, LeitorDosIndicadores } from "./indicadores.ts";
 import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
+import type { CombinacaoDoPainel, DesfechoDasVariantes, GravacaoDasVariantes, LojaComVariantes, VariantesDoPainel } from "./variantes.ts";
 import type { DecisaoFeita } from "./cancelamento.ts";
 import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
 import { pedidoDaEntrega } from "./saida.ts";
@@ -181,6 +182,8 @@ export interface Oferta {
   readonly versao: string;
   /** Só na lista: os detalhes deixaram de sair ao cliente (KAM-479). */
   readonly fichaPorCorrigir?: boolean;
+  /** Vende-se em combinações, que têm o stock (KAM-389). */
+  readonly comVariantes?: boolean;
   /** Fora da venda por causa do nome: por ler, por rever por uma pessoa, ou recusado (KAM-500). */
   readonly nomePorAprovar?: NomePorAprovar;
 }
@@ -333,6 +336,8 @@ export const LIMITE_DA_PAGINA_DE_ENCOMENDAS = 100;
 export const TECTO_DO_COM_MS = 5_000;
 /** O da gravação da ficha (KAM-388): o COM manda o texto ao classificador, com 6 s para isso. */
 export const TECTO_DA_FICHA_MS = 8_000;
+/** O das variantes (KAM-389): os mesmos 6 s, e até cem combinações para escrever. ***Proposta***. */
+export const TECTO_DAS_VARIANTES_MS = 12_000;
 
 type Buscar = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -358,6 +363,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
     estado: String(bruto["estado"]),
     versao: String(bruto["versao"]),
     ...(bruto["fichaPorCorrigir"] === true ? { fichaPorCorrigir: true } : {}),
+    ...(bruto["comVariantes"] === true ? { comVariantes: true } : {}),
     ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
   };
 }
@@ -464,7 +470,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * era dizer-lhe que acertou num identificador alheio.
  */
 export class ComercioPorHttp
-  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, StockPorPontoDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LeitorDoDia, LeitorDosIndicadores
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, StockPorPontoDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LojaComVariantes, LeitorDoDia, LeitorDosIndicadores
 {
   readonly #base: string;
   readonly #credencial: string;
@@ -589,6 +595,20 @@ export class ComercioPorHttp
   async gravarFicha(tenantId: string, a: Actor, sku: string, g: GravacaoDaFicha): Promise<Resposta<DesfechoDaFicha>> {
     const r = await this.#chamar("/internal/save-product-details", tenantId, a, { sku, ...g }, TECTO_DA_FICHA_MS);
     return r as Resposta<DesfechoDaFicha>;
+  }
+
+  /** As variantes de um produto (KAM-389). Ver o `./variantes.ts`. */
+  async lerVariantes(tenantId: string, a: Actor, sku: string): Promise<Resposta<VariantesDoPainel>> {
+    const r = await this.#chamar("/internal/product-variants", tenantId, a, { sku });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Omit<VariantesDoPainel, "combinacoes"> & { combinacoes: Record<string, unknown>[] };
+    const combinacoes = v.combinacoes.map((c) => ({ ...c, precoMinor: minor(c["precoMinor"]) }) as unknown as CombinacaoDoPainel);
+    return { tipo: "ok", valor: { ...v, combinacoes } };
+  }
+
+  async gravarVariantes(tenantId: string, a: Actor, sku: string, g: GravacaoDasVariantes): Promise<Resposta<DesfechoDasVariantes>> {
+    const r = await this.#chamar("/internal/save-product-variants", tenantId, a, { sku, ...g }, TECTO_DAS_VARIANTES_MS);
+    return r as Resposta<DesfechoDasVariantes>;
   }
 
   /** O stock por ponto da loja (KAM-391). Ver o `./stock_por_ponto.ts`. */
