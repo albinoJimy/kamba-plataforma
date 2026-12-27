@@ -36687,12 +36687,7 @@ entradas:
       - "numero_divergente"
       - "aguarda_catalogo"
       - "aguarda_teste"
-      - "falhou"
-      - "onboarding_smoke"
-      - "e2e"
-      - "evidencia_ref"
-      - "smoke"
-      - "numero_solto"
+      - "onboarding_guia.numero_ligado_at"
     variantes_literais: []
   - seccao: "3.177"
     conceito: "Os comandos da consola"

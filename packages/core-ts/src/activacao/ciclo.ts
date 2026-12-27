@@ -76,6 +76,7 @@ import {
   MaquinaSql,
   MarcadorSql,
   RegistoDoTesteSql,
+  TESTE_DO_NUMERO_DE_AGORA,
 } from "./sql.ts";
 import { CanaisSql, SinaisSql, SQL_LIGAR_CANAIS_ESQUECIDOS } from "./sinais.ts";
 import type { ClienteSql } from "../screening/sql.ts";
@@ -106,7 +107,7 @@ SELECT c.id::text AS onboarding_id, c.tenant_id::text AS tenant_id, c.fase
  WHERE c.fase = 'aguarda_catalogo'
     OR (c.fase = 'aguarda_teste'
         AND (SELECT s.resultado FROM platform.onboarding_smoke s
-              WHERE s.onboarding_id = c.id
+              WHERE s.onboarding_id = c.id AND ${TESTE_DO_NUMERO_DE_AGORA}
               ORDER BY s.iniciada_em DESC, s.id DESC LIMIT 1) IN ('pendente', 'ok'))
  ORDER BY c.id`;
 

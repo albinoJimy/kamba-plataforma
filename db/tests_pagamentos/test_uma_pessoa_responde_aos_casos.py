@@ -198,42 +198,9 @@ class TestResponderAosCasos(ComLedger):
                 self.assertEqual(self.guia(reg), ("falhado", "ligacao_recusada", True, True))
                 self.assertEqual(self.avisos(loja), ["ligar_numero"])
 
-    def test_o_teste_feito_com_o_numero_solto_deixa_de_contar(self) -> None:
-        """Um teste que passou nao se repete (KAM-442): sem isto a loja abria com um numero que ninguem experimentou."""
-        esperado = {"ok": ["ok", "falhou"], "pendente": ["pendente", "falhou"], "falhou": ["falhou"], None: []}
-        for ultimo, ficam in esperado.items():
-            with self.subTest(ultimo=ultimo):
-                loja, reg, caso = self.preso("aguarda_teste")
-                if ultimo is not None:
-                    self.semente.execute(
-                        "INSERT INTO platform.onboarding_smoke (onboarding_id, tenant_id, iniciada_em, expira_em, resultado, causa, fechada_em) "
-                        "VALUES (%s, %s, now(), now() + interval '5 minutes', %s, %s, %s)",
-                        (reg, loja, ultimo, "sem_resposta" if ultimo == "falhou" else None, None if ultimo == "pendente" else "now"))
-                self.semente.execute(
-                    "INSERT INTO platform.onboarding_gate (onboarding_id, tenant_id, gate, ok, evidencia_ref) VALUES (%s, %s, 'e2e', %s, 'smoke:x')",
-                    (reg, loja, ultimo == "ok"))
-                self.assertEqual(self.responde(loja, caso, "soltar", "ana"), "numero_solto")
-                self.semente.execute(
-                    "SELECT resultado, levou_a_fila FROM platform.onboarding_smoke WHERE onboarding_id = %s ORDER BY iniciada_em, id", (reg,))
-                linhas = self.semente.fetchall()
-                self.assertEqual([x[0] for x in linhas], ficam)
-                # A que se escreve aqui nao conta para as tres falhas seguidas.
-                self.assertEqual([x[1] for x in linhas[1:]], [True] * (len(ficam) - 1 if ficam else 0))
-                self.semente.execute("SELECT ok FROM platform.onboarding_gate WHERE onboarding_id = %s AND gate = 'e2e'", (reg,))
-                self.assertEqual(self.semente.fetchone()[0], False)
-
-    def test_soltar_uma_loja_aberta_nao_lhe_mexe_no_teste(self) -> None:
-        loja, reg, caso = self.preso("activo")
-        self.semente.execute(
-            "INSERT INTO platform.onboarding_smoke (onboarding_id, tenant_id, iniciada_em, expira_em, resultado, fechada_em) "
-            "VALUES (%s, %s, now(), now() + interval '5 minutes', 'ok', now())", (reg, loja))
-        self.semente.execute(
-            "INSERT INTO platform.onboarding_gate (onboarding_id, tenant_id, gate, ok, evidencia_ref) VALUES (%s, %s, 'e2e', true, 'smoke:x')", (reg, loja))
+    def test_soltar_uma_loja_aberta_nao_escreve_o_aviso(self) -> None:
+        loja, _, caso = self.preso("activo")
         self.assertEqual(self.responde(loja, caso, "soltar", "ana"), "numero_solto")
-        self.semente.execute(
-            "SELECT (SELECT array_agg(resultado) FROM platform.onboarding_smoke WHERE onboarding_id = %s), "
-            "(SELECT ok FROM platform.onboarding_gate WHERE onboarding_id = %s AND gate = 'e2e')", (reg, reg))
-        self.assertEqual(tuple(self.semente.fetchone()), (["ok"], True))
         self.assertEqual(self.avisos(loja), [])
 
     def test_quem_nao_esta_num_passo_de_ligar_nao_se_solta_em_vao(self) -> None:

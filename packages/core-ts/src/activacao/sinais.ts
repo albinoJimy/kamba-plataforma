@@ -15,6 +15,7 @@
  * parecer que falta. É a regra do `Documento.ensaio` do KAM-444.
  */
 
+import { TESTE_DO_NUMERO_DE_AGORA } from "./sql.ts";
 import type { ClienteSql } from "../screening/sql.ts";
 import type { GateDoKam094 } from "./contrato.ts";
 import { ambienteQueAvisa } from "./golive.ts";
@@ -130,6 +131,6 @@ export class CanaisSql implements CanaisDaLoja {
 export const SQL_ACTIVACAO_PARADA = `
   SELECT coalesce(max(extract(epoch FROM now() - s.fechada_em)), 0)::float8 AS valor
     FROM platform.onboarding_case c
-    JOIN LATERAL (SELECT resultado, fechada_em FROM platform.onboarding_smoke
-                   WHERE onboarding_id = c.id ORDER BY iniciada_em DESC, id DESC LIMIT 1) s ON s.resultado = 'ok'
+    JOIN LATERAL (SELECT resultado, fechada_em FROM platform.onboarding_smoke s
+                   WHERE s.onboarding_id = c.id AND ${TESTE_DO_NUMERO_DE_AGORA} ORDER BY iniciada_em DESC, id DESC LIMIT 1) s ON s.resultado = 'ok'
    WHERE c.fase = 'aguarda_teste'`;
