@@ -79,8 +79,65 @@ tests:
           - exp_labels:
               severity: P1
               componente: gwy
-              job: gwy
-              instance: gwy-1:3010
+            exp_annotations:
+              resumo: Zero webhooks recebidos ha mais de 10 min em horario comercial.
+              limite: Sem a sonda externa, que exige producao. Horario em UTC (06-22 = 07-23 WAT).
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
+
+  - interval: 1m
+    name: "ingress: um Pod trocado, com o novo a receber — nao dispara (KAM-518)"
+    input_series:
+      - series: 'gwy_requests_total{job="gwy",instance="gwy-velho:3010"}'
+        values: '0+10x400 4000 4000 4000 stale'
+      - series: 'gwy_requests_total{job="gwy",instance="gwy-novo:3010"}'
+        values: '_x400 0+10x40'
+    alert_rule_test:
+      - eval_time: 411m
+        alertname: ingress_parado
+        exp_alerts: []
+      - eval_time: 412m
+        alertname: ingress_parado
+        exp_alerts: []
+
+  - interval: 1m
+    name: "ingress: trocado o Pod, a entrada para mesmo — dispara no prazo de sempre (KAM-518)"
+    input_series:
+      - series: 'gwy_requests_total{job="gwy",instance="gwy-velho:3010"}'
+        values: '0+10x395 stale'
+      - series: 'gwy_requests_total{job="gwy",instance="gwy-novo:3010"}'
+        values: '_x394 0+10x5 50x40'
+    alert_rule_test:
+      - eval_time: 405m
+        alertname: ingress_parado
+        exp_alerts: []
+      - eval_time: 411m
+        alertname: ingress_parado
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: gwy
+            exp_annotations:
+              resumo: Zero webhooks recebidos ha mais de 10 min em horario comercial.
+              limite: Sem a sonda externa, que exige producao. Horario em UTC (06-22 = 07-23 WAT).
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K01-meta-em-baixo.md
+
+  - interval: 1m
+    name: "ingress: para no momento da troca — dispara dez minutos depois da ultima mensagem (KAM-518)"
+    input_series:
+      - series: 'gwy_requests_total{job="gwy",instance="gwy-velho:3010"}'
+        values: '0+10x400 stale'
+      - series: 'gwy_requests_total{job="gwy",instance="gwy-novo:3010"}'
+        values: '_x400 0x40'
+    alert_rule_test:
+      - eval_time: 408m
+        alertname: ingress_parado
+        exp_alerts: []
+      - eval_time: 411m
+        alertname: ingress_parado
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: gwy
             exp_annotations:
               resumo: Zero webhooks recebidos ha mais de 10 min em horario comercial.
               limite: Sem a sonda externa, que exige producao. Horario em UTC (06-22 = 07-23 WAT).
@@ -257,6 +314,60 @@ tests:
       - eval_time: 10m
         alertname: fila_do_agente_a_crescer
         exp_alerts: []
+
+  - interval: 1m
+    name: "fila: a ultima leitura de um Pod ja trocado nao dispara, e a do novo dispara aos 2 min (fila_de_entrada_a_crescer, KAM-518)"
+    input_series:
+      - series: 'inbound_queue_depth{job="gwy",instance="gwy-velho:3010"}'
+        values: '0x5 3 _x20'
+      - series: 'inbound_queue_depth{job="gwy",instance="gwy-novo:3010"}'
+        values: '0x12 3x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: fila_de_entrada_a_crescer
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: fila_de_entrada_a_crescer
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: fila_de_entrada_a_crescer
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: gwy
+              job: gwy
+              instance: gwy-novo:3010
+            exp_annotations:
+              resumo: Trabalho parado na fila de entrada ha mais de 2 min.
+              limite: Mede profundidade, nao a idade do mais antigo.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+
+  - interval: 1m
+    name: "fila: a ultima leitura de um Pod ja trocado nao dispara, e a do novo dispara aos 2 min (fila_do_agente_a_crescer, KAM-518)"
+    input_series:
+      - series: 'agr_queue_depth{job="agr",instance="agr-velho:8000"}'
+        values: '0x5 3 _x20'
+      - series: 'agr_queue_depth{job="agr",instance="agr-novo:8000"}'
+        values: '0x12 3x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: fila_do_agente_a_crescer
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: fila_do_agente_a_crescer
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: fila_do_agente_a_crescer
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+              job: agr
+              instance: agr-novo:8000
+            exp_annotations:
+              resumo: Turnos a espera na admissao do agente ha mais de 2 min.
+              limite: Mede profundidade, nao a idade do mais antigo.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
 
   # ===================================================== latencia
   #
