@@ -117,12 +117,54 @@ export const LIMITES_DO_HND = {
   idle_in_transaction_session_timeout: 60_000,
 } as const;
 
+/**
+ * Um pedido ao `com`, ao `pay` ou ao `onboarding-web` (KAM-539), *proposta*.
+ *
+ * - **3 s por uma tranca.** Acima do `deadlock_timeout` (1 s), e curto porque a criação de uma encomenda tenta a
+ *   segunda transacção duas vezes: as duas têm de caber nos 8 s do assistente (`TIMEOUT_ESCRITA_POR_OMISSAO_MS`).
+ * - **8 s por instrução.** São esses mesmos 8 s: depois deles já ninguém espera pela resposta.
+ * - **5 s por uma ligação livre.** Acima da tranca, para que quem espera atrás de pedidos presos ainda seja servido.
+ *
+ * Sem `query_timeout`, pela razão da `LIMITES_DA_ENTRADA` e por outra: um corte do lado do cliente não diz se o
+ * `COMMIT` se fez. Um limite do servidor diz sempre que não, e por isso repetir não duplica.
+ */
+export const LIMITES_DE_UM_PEDIDO = {
+  lock_timeout: 3_000,
+  statement_timeout: 8_000,
+  idle_in_transaction_session_timeout: 60_000,
+  connectionTimeoutMillis: 5_000,
+} as const;
+
+/**
+ * A chave de um pedido do painel (KAM-240): o segundo toque espera pelo primeiro **de propósito**, para devolver a
+ * resposta dele. O primeiro segura a chave enquanto fala com outro serviço, no máximo 12 s (`TECTO_DAS_VARIANTES_MS`).
+ */
+export const LIMITES_DA_CHAVE_DO_PEDIDO = {
+  ...LIMITES_DE_UM_PEDIDO,
+  lock_timeout: 20_000,
+  statement_timeout: 25_000,
+} as const;
+
 /** O `lock_timeout` e o `statement_timeout` do PostgreSQL. */
 const CODIGOS_DE_ESPERA: readonly unknown[] = ["55P03", "57014"];
 
 /** A base desistiu de esperar? É atraso, e não defeito da mensagem: tentar mais tarde resolve. */
 export function eLimiteDeEspera(erro: unknown): boolean {
   return typeof erro === "object" && erro !== null && CODIGOS_DE_ESPERA.includes((erro as { code?: unknown }).code);
+}
+
+/** O que o `pg` diz quando o `connectionTimeoutMillis` se esgota. Não traz código: um ensaio prende os dois textos. */
+const SEM_LIGACAO_LIVRE: readonly string[] = [
+  "timeout exceeded when trying to connect",
+  "Connection terminated due to connection timeout",
+];
+
+/**
+ * Esgotou-se um dos limites acima, também o de esperar por uma ligação livre? Nada se gravou, e repetir é seguro.
+ * Quem atende pedidos responde 503, e nunca a uma recusa.
+ */
+export function eBaseOcupada(erro: unknown): boolean {
+  return eLimiteDeEspera(erro) || (erro instanceof Error && SEM_LIGACAO_LIVRE.includes(erro.message));
 }
 
 /** O bocado de um `pg.Client` de que os ouvintes precisam. */

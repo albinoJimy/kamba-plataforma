@@ -122,25 +122,65 @@ class TestEncomendasEmSimultaneo(EncomendasDoCom):
         for codigo, resposta in self.respostas(presas):
             self.assertEqual(codigo, 200, resposta)
 
-    def test_timeout_e_transitoria_o_conjunto_ocupado_recusa_a_tempo_e_depois_serve(self) -> None:
-        a_mais = self.confirmacao()
-        corpos = [self.confirmacao() for _ in range(CONJUNTO)]
+    def envelhecer_os_recibos(self) -> None:
+        """Um recibo `em_curso` so se retoma passados dois minutos: o ensaio nao os espera."""
+        self.cursor.execute(
+            "UPDATE platform.order_intents SET criado_at = criado_at - interval '3 minutes' WHERE tenant_id = %s",
+            (self.tenant,),
+        )
+
+    def test_timeout_a_tranca_que_nunca_se_solta_nao_para_as_outras_lojas(self) -> None:
+        """KAM-539: mais pedidos presos do que ligacoes. Cada um desiste a tempo, e outra loja e servida."""
+        presa, corpos = self.tenant, [self.confirmacao() for _ in range(CONJUNTO + 5)]
+        with self.tranca(TRANCAR_A_OFERTA, (presa, SKU)):
+            inicio = time.monotonic()
+            pedidos = self.prender(CONJUNTO, corpos)
+            self.nova_loja()
+            outra = self.fios.submit(self.chamar, "offer-view", {"sku": SKU})
+            self.assertEqual(outra.result(timeout=FOLGA)[0], 200)
+            # A tranca continua presa: as respostas sao todas de «ocupado», e nenhuma de recusa.
+            respostas = self.respostas(pedidos)
+            self.assertEqual({(c, r.get("erro")) for c, r in respostas}, {(503, "UPSTREAM_DOWN")})
+            self.assertGreater(time.monotonic() - inicio, 5, "a criacao tenta a segunda transaccao duas vezes")
+            self.tenant = presa
+            self.assert_o_com_responde()
+            self.assertEqual(self.contar("orders_mirror"), 0)
+        self.envelhecer_os_recibos()
+        for corpo in corpos:
+            self.assertFalse(self.criar(corpo)["repeticao"])
+            self.assertTrue(self.criar(corpo)["repeticao"])
+        self.assertEqual((self.contar("orders_mirror"), self.contar("stock_reservations")), (len(corpos),) * 2)
+
+    def test_transitoria_a_tranca_solta_se_entre_as_duas_tentativas(self) -> None:
+        corpo = self.confirmacao()
         with self.tranca(TRANCAR_A_OFERTA, (self.tenant, SKU)):
-            presas = self.prender(CONJUNTO, corpos)
+            [pedido] = self.prender(1, [corpo])
+            time.sleep(4)
+        self.assertEqual([codigo for codigo, _ in self.respostas([pedido])], [200])
+        self.assertTrue(self.criar(corpo)["repeticao"])
+        self.assertEqual((self.contar("orders_mirror"), self.recibos()), (1, ["concluida"]))
+
+    def test_timeout_o_conjunto_ocupado_recusa_a_tempo_e_depois_serve(self) -> None:
+        """KAM-452: quem nao chega a ter ligacao em 5 s ouve «ocupado», e nao fica recibo dele."""
+        corpos = [self.confirmacao() for _ in range(4 * CONJUNTO)]
+        with self.tranca(TRANCAR_A_OFERTA, (self.tenant, SKU)):
             escrito = len(self.com.linhas())
-            for rota, corpo in (("create-order", a_mais), ("offer-view", {"sku": SKU})):
-                inicio = time.monotonic()
-                pedido = self.fios.submit(self.chamar, rota, corpo)
-                self.assertEqual(pedido.result(timeout=FOLGA), (503, {"erro": "UPSTREAM_DOWN"}), rota)
-                self.assertGreater(time.monotonic() - inicio, 4, rota)
-            registo = [linha.get("error_code", "") for linha in self.com.linhas()[escrito:]]
-            self.assertEqual([c.split(":")[0] for c in registo], ["ligacao_da_base_indisponivel"] * 2)
-            self.assertEqual(self.recibos().count("em_curso"), CONJUNTO, "a recusada deixou recibo")
-        for codigo, resposta in self.respostas(presas):
-            self.assertEqual(codigo, 200, resposta)
-        self.assertFalse(self.criar(a_mais)["repeticao"])
-        self.assertTrue(self.criar(a_mais)["repeticao"])
-        self.assertEqual(self.contar("orders_mirror"), CONJUNTO + 1)
+            respostas = self.respostas(self.prender(CONJUNTO, corpos))
+        self.assertEqual({(c, r.get("erro")) for c, r in respostas}, {(503, "UPSTREAM_DOWN")})
+        registo = {str(linha.get("error_code", "")).split(":")[0] for linha in self.com.linhas()[escrito:]}
+        self.assertLessEqual({"ligacao_da_base_indisponivel", "base_ocupada"}, registo)
+        self.assertEqual(self.contar("orders_mirror"), 0)
+        self.envelhecer_os_recibos()
+        self.assertFalse(self.criar(corpos[-1])["repeticao"])
+        self.assert_o_com_responde()
+
+    def test_a_primeira_transaccao_presa_nao_se_le_como_pedido_invalido(self) -> None:
+        """KAM-539: a leitura da oferta parada responde «ocupado», e nada fica escrito."""
+        corpo = self.confirmacao()
+        with self.tranca(TRANCAR_A_TABELA):
+            self.assertEqual(self.chamar("create-order", corpo), (503, {"erro": "UPSTREAM_DOWN"}))
+        self.assertEqual((self.contar("orders_mirror"), self.recibos()), (0, []))
+        self.assertFalse(self.criar(corpo)["repeticao"])
 
     def test_validacao_o_preco_muda_durante_o_pico(self) -> None:
         corpos = [self.confirmacao() for _ in range(30)]
@@ -194,7 +234,7 @@ class TestEncomendasEmSimultaneo(EncomendasDoCom):
                 "SELECT pg_cancel_backend(pid) FROM pg_stat_activity "
                 "WHERE application_name = 'com' AND wait_event_type = 'Lock'"
             )
-            self.assertEqual({codigo for codigo, _ in self.respostas(pedidos)}, {500})
+            self.assertEqual({codigo for codigo, _ in self.respostas(pedidos)}, {503})
         self.assertEqual((self.contar("orders_mirror"), self.recibos()), (0, []))
         self.assert_o_com_responde()
         self.assertFalse(self.criar(corpos[0])["repeticao"])

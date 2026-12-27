@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.294"
+versao_dicionario: "1.296"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -35678,6 +35678,38 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.175"
+    conceito: "Limites de um pedido ao com, ao pay e ao onboarding-web"
+    canonico: "LIMITES_DE_UM_PEDIDO"
+    literais:
+      - "LIMITES_DE_UM_PEDIDO"
+    nomes:
+      - "com"
+      - "pay"
+      - "onboarding"
+      - "web"
+      - "LIMITES_DE_UM_PEDIDO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.175"
+    conceito: "Limites da chave de um pedido do painel"
+    canonico: "LIMITES_DA_CHAVE_DO_PEDIDO"
+    literais:
+      - "LIMITES_DA_CHAVE_DO_PEDIDO"
+    nomes:
+      - "LIMITES_DA_CHAVE_DO_PEDIDO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.175"
+    conceito: "A base está ocupada"
+    canonico: "eBaseOcupada"
+    literais:
+      - "eBaseOcupada"
+    nomes:
+      - "eBaseOcupada"
+    nomes_nota:
+      - "base_ocupada"
     variantes_literais: []
 
 tabelas:

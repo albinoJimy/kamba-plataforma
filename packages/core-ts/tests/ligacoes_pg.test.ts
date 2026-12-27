@@ -14,13 +14,21 @@
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join, sep } from "node:path";
 import { describe, it } from "node:test";
 
 import pg from "pg";
 
 import { conjuntoDoConsumo } from "../src/eventos/trabalhador_bullmq.ts";
-import { SAIDA_DA_LIGACAO_QUE_CAIU, sairQuandoCair, vigiarConjunto } from "../src/ligacoes_pg.ts";
+import {
+  eBaseOcupada,
+  LIMITES_DA_CHAVE_DO_PEDIDO,
+  LIMITES_DE_UM_PEDIDO,
+  SAIDA_DA_LIGACAO_QUE_CAIU,
+  sairQuandoCair,
+  vigiarConjunto,
+} from "../src/ligacoes_pg.ts";
 
 /** Um *logger* que guarda os códigos que lhe chegam. */
 function registo(): { codigos: string[]; excepcao(erro: unknown, codigo?: string): void } {
@@ -38,6 +46,45 @@ describe("o veículo dos ensaios", () => {
 
   it("e um pg.Pool também", () => {
     assert.throws(() => new pg.Pool().emit("error", QUEDA), /terminating connection/);
+  });
+});
+
+describe("os limites de um pedido (KAM-539)", () => {
+  /** O valor que outro ficheiro declara, lido de lá: se ele mudar, a conta refaz-se aqui. */
+  const lido = (ficheiro: string, nome: string): number => {
+    const achado = new RegExp(`${nome}(?:: Final)? = ([\\d_]+)`).exec(readFileSync(join(RAIZ, ficheiro), "utf8"));
+    return Number(achado?.[1]?.replaceAll("_", ""));
+  };
+
+  it("cabem no prazo de quem faz o pedido", () => {
+    const doAssistente = lido("services/agr/src/kamba_agr/tls/camada.py", "TIMEOUT_ESCRITA_POR_OMISSAO_MS");
+    const doPainel = lido("services/onboarding-web/src/painel/comercio.ts", "TECTO_DO_COM_MS");
+    const p = LIMITES_DE_UM_PEDIDO;
+    assert.ok(p.lock_timeout > 1_000, "acima do deadlock_timeout");
+    assert.ok(2 * p.lock_timeout < doAssistente, "as duas tentativas do createOrder");
+    assert.ok(p.lock_timeout < doPainel);
+    assert.ok(p.statement_timeout <= doAssistente);
+    assert.ok(p.connectionTimeoutMillis > p.lock_timeout, "quem espera por uma ligação ainda é servido");
+  });
+
+  it("o segundo toque no painel espera mais do que o primeiro pode demorar", () => {
+    const maior = Math.max(
+      ...["TECTO_DO_COM_MS", "TECTO_DA_FICHA_MS", "TECTO_DAS_VARIANTES_MS"].map((n) => lido("services/onboarding-web/src/painel/comercio.ts", n)),
+      lido("services/onboarding-web/src/painel/pagamento.ts", "ESPERA_DA_CONFIRMACAO_MS"),
+    );
+    assert.ok(LIMITES_DA_CHAVE_DO_PEDIDO.lock_timeout > maior + LIMITES_DE_UM_PEDIDO.connectionTimeoutMillis);
+    assert.ok(LIMITES_DA_CHAVE_DO_PEDIDO.idle_in_transaction_session_timeout > LIMITES_DA_CHAVE_DO_PEDIDO.lock_timeout);
+  });
+
+  it("só os limites contam como «a base está ocupada», e o pg ainda diz as duas frases que se lêem", () => {
+    for (const code of ["55P03", "57014"]) assert.ok(eBaseOcupada(Object.assign(new Error("x"), { code })), code);
+    for (const code of ["23505", "42501", "P0001"]) assert.ok(!eBaseOcupada(Object.assign(new Error("x"), { code })), code);
+    assert.ok(!eBaseOcupada(new Error("outra coisa")) && !eBaseOcupada(null));
+    const doPg = readFileSync(createRequire(createRequire(import.meta.url).resolve("pg")).resolve("pg-pool"), "utf8");
+    for (const frase of ["timeout exceeded when trying to connect", "Connection terminated due to connection timeout"]) {
+      assert.ok(doPg.includes(`'${frase}'`), frase);
+      assert.ok(eBaseOcupada(new Error(frase)), frase);
+    }
   });
 });
 
@@ -320,14 +367,6 @@ type Excepcao = (typeof EXCEPCOES)[number];
  * falha, e uma que o ganhe também, para sair daqui. As dos serviços em Python estão em `docs/evidencia/KAM-466.md`.
  */
 const SEM_LIMITE = {
-  /** Servem pedidos HTTP: quem chama desiste no prazo dele, mas a ligação fica presa até a tranca se soltar. */
-  "pedidos, com prazo de quem chama": [
-    "services/com/src/server.ts pool",
-    "services/com/src/server.ts poolDaIdentidade",
-    "services/onboarding-web/src/server.ts pool",
-    "services/pay/src/server.ts poolDaApp",
-    "services/pay/src/server.ts poolDosHooks",
-  ],
   /** Um CronJob: o prazo da tarefa mata o Pod, e a volta seguinte recomeça. */
   "uma volta, com prazo da tarefa": [
     "services/com/src/indicadores/varrer.ts cliente",
@@ -447,7 +486,7 @@ describe("o inventário dos new Client( e new Pool(", () => {
   it("cada ligação tem limite de espera, ou está na lista das que não o têm, com a razão (KAM-466)", () => {
     const sem = fontes().flatMap(({ ficheiro, texto }) =>
       [...texto.matchAll(/^(?!\s*(?:\*|\/\/|\/\*)).*?(\w+)\s*=[^=;\n]*\n?[^=;\n]*new (?:pg\.)?(?:Client|Pool)\(([\s\S]*?)\);/gm)]
-        .filter((m) => !/\.\.\.LIMITES_|\block_timeout:|opcoesDoConjunto\(/.test(m[2] ?? ""))
+        .filter((m) => !/\.\.\.(?:LIMITES_|limites\b)|\block_timeout:|opcoesDoConjunto\(/.test(m[2] ?? ""))
         .map((m) => `${ficheiro} ${m[1]}`),
     );
     assert.deepEqual(sem.sort(), Object.values(SEM_LIMITE).flat().sort());

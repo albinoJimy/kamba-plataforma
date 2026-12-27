@@ -36,7 +36,7 @@
 
 import { SmsError } from "@kamba/core-ts/sms";
 import { Hono } from "hono";
-import { healthz } from "@kamba/core-ts";
+import { eBaseOcupada, healthz } from "@kamba/core-ts";
 import type { Logger } from "@kamba/core-ts/logger";
 
 import { SERVICE, VERSION } from "./meta.ts";
@@ -63,6 +63,11 @@ export function createApp(
     // O fornecedor de SMS recusou, ou não respondeu: é tentar mais tarde, e não um defeito.
     if (erro instanceof SmsError) {
       log?.info({ outcome: "sms_indisponivel", error_code: erro.codigo.toLowerCase() });
+      return c.json({ erro: "indisponivel" }, 503);
+    }
+    // A base não respondeu a tempo (KAM-539): nada se gravou nessa transacção, e é tentar outra vez.
+    if (eBaseOcupada(erro)) {
+      log?.excepcao(erro, "base_ocupada");
       return c.json({ erro: "indisponivel" }, 503);
     }
     log?.excepcao(erro, "tratador_falhou");

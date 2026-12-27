@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.294 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.296 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7024,6 +7024,16 @@ razões e os limites estão em `tickets/KAM-533.md`, e o que fazer com cada anom
 | O que falta ver | `pay_anomalias_graves_por_ver`, `pay_anomalias_por_ver_age_seconds` | — | *proposta*. *Gauges* do `onboarding-lote`, sem loja. Grave é gravidade 3 ou mais |
 | Se a verificação corre | `pay_registo_por_verificar_age_seconds`, `pay_anomalias_por_procurar_age_seconds` | — | *proposta*. *Gauges* do `onboarding-lote`: há quanto tempo cada uma acabou bem |
 
+### 3.175 Quanto um pedido espera pela base (KAM-539)
+
+*Emenda 1.296, **proposta**.* Sem DDL. Os valores são *proposta*; de onde vêm está em `../docs/evidencia/KAM-539.md` §3.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Limites de um pedido ao `com`, ao `pay` e ao `onboarding-web` | `LIMITES_DE_UM_PEDIDO` | — | *proposta*. 3 s por uma tranca, 8 s por instrução, 5 s por uma ligação livre e 60 s de transacção parada |
+| Limites da chave de um pedido do painel | `LIMITES_DA_CHAVE_DO_PEDIDO` | — | *proposta*. Os de cima, com 20 s por uma tranca e 25 s por instrução: o segundo toque espera pela resposta do primeiro de propósito (KAM-240) |
+| A base está ocupada | `eBaseOcupada` | — | *proposta*. Esgotou-se um destes limites. Responde-se 503, que se repete, e o registo leva `base_ocupada` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7338,3 +7348,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.292 | Dezembro 2026 | **Emenda (*proposta*), KAM-533: os pagamentos verificam-se todos os dias.** §3.170 nova: os *jobs* `verificacao-dos-pagamentos` e `anomalias-dos-pagamentos`, as tabelas `platform.payment_checks`, `platform.payment_ledger_proofs` e `platform.payment_anomalies`, três funções e quatro *gauges*. §3.133: a `breakglass_ler` ganha `anomalias`. O `kamba_batch` passa a executar a `platform.payment_instante`. DDL na revisão `0173`. As emendas entre a 1.284 e esta estão reservadas a outros tickets. | Equipa KAMBÁ (redigido por agente) |
 | 1.293 | Dezembro 2026 | **Emenda (*proposta*), KAM-415: a pesquisa por aquilo que o artigo faz.** §3.158 nova: a flag `KAMBA_PESQUISA_POR_DESCRICAO`, desligada por omissão, o tipo de artigo, o `descrito` do `search_catalog` e o aviso `PELA_DESCRICAO`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.294 | Dezembro 2026 | **Emenda (*proposta*), KAM-466: quanto a entrada e a passagem esperam pela base.** §3.163 nova: os limites, a espera pela conversa, o *job* `modo:<handoff_id>` e a volta à fila. A chave do aviso de consentimento deriva do `wamid` e não de um número. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.291 | Dezembro 2026 | **Emenda (*proposta*), KAM-466: quanto a entrada e a passagem esperam pela base.** §3.163 nova: os limites, a espera pela conversa, o *job* `modo:<handoff_id>` e a volta à fila. A chave do aviso de consentimento deriva do `wamid` e não de um número. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.296 | Dezembro 2026 | **Emenda (*proposta*), KAM-539: quanto um pedido espera pela base.** §3.175 nova: os limites do `com`, do `pay` e do `onboarding-web`, e a resposta 503 quando se esgotam. Sem DDL. A 1.295 está reservada ao KAM-531. | Equipa KAMBÁ (redigido por agente) |

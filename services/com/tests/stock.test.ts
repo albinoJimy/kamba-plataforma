@@ -245,6 +245,14 @@ test("as recusas da base saem com o desfecho, e o que está ocupado repete-se", 
   await assert.rejects(() => base([A, B], [], [{ code: "08006" }]).operacoes.repartir(ctx(), pedido(4, 6)));
 });
 
+test("quem já esperou os 3 s por uma tranca não recomeça: o painel desiste aos 5 s (KAM-539)", async (t) => {
+  let agora = 0;
+  t.mock.method(performance, "now", () => (agora += 3_000));
+  const presa = base([A, B], [], [{ code: "55P03" }]);
+  assert.deepEqual(await presa.operacoes.repartir(ctx(), pedido(4, 6)), { tipo: "erro", erro: "UPSTREAM_DOWN" });
+  assert.deepEqual(presa.visto.esperas, []);
+});
+
 test("um pedido sem forma, ou de quem não é o dono, não chega à base", async () => {
   const b = base([A, B]);
   assert.deepEqual(await b.operacoes.repartir(ctx("agente"), pedido(1, 1)), RECUSADO);

@@ -33,6 +33,8 @@ from tests_integracao.base import url_da_base
 REENTREGA = 120
 #: Quanto se olha para uma encomenda que nao se pode mexer, com o servico parado.
 QUIETA = 3
+#: Acima dos 3 s de um pedido e dos 5 s do consumo (`ligacoes_pg.ts`).
+ALEM_DOS_LIMITES = 7
 
 
 class TestAParagemDosPagamentos(ComLojaEEncomenda):
@@ -225,6 +227,25 @@ class TestAParagemDosPagamentos(ComLojaEEncomenda):
         presa.rollback()
         self.assertEqual(self.consumidor.popen.wait(timeout=30), 0, self.consumidor.diagnostico())
         self.assertEqual(self._estado(encomenda), "paga", self.consumidor.diagnostico())
+        self._exigir_uma_paga(tenant, encomenda)
+
+    def test_presos_alem_do_prazo_desistem_e_fazem_se_uma_vez(self) -> None:
+        """KAM-539: a base presa mais tempo do que os limites. A fila repete, e o dinheiro conta uma vez."""
+        tenant, contacto = self._loja_manual()
+        presa = self._prender_ledger()
+        encomenda = self._criar_encomenda(tenant, contacto)
+        self._exigir_a_meio("pay")
+        time.sleep(ALEM_DOS_LIMITES)
+        presa.rollback()
+        self._exigir_estado(tenant, encomenda, "aguarda_pagamento", REENTREGA)
+        self._exigir_uma_cobranca(tenant, encomenda)
+
+        presa = self._prender_encomenda(encomenda)
+        self._confirmar(tenant, encomenda)
+        self._exigir_a_meio("com:pagamentos")
+        time.sleep(ALEM_DOS_LIMITES)
+        presa.rollback()
+        self._exigir_estado(tenant, encomenda, "paga", REENTREGA)
         self._exigir_uma_paga(tenant, encomenda)
 
     def test_mortos_antes_de_gravar_a_fila_torna_a_entregar(self) -> None:

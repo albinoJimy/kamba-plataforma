@@ -133,3 +133,15 @@ test("sem logger, o erro de um tratador continua a não ir para a consola", asyn
   assert.equal(response.status, 500);
   assert.deepEqual(consola, []);
 });
+
+test("a base ocupada responde 503 `indisponivel`, e não um defeito (KAM-539)", async () => {
+  let escrito = "";
+  const app = createApp(new Logger(SERVICE, { destino: { write: (p: string) => (escrito += p) }, estrito: true }));
+  app.get("/presa", () => {
+    throw new Error("timeout exceeded when trying to connect");
+  });
+  const resposta = await app.request("/presa");
+  assert.equal(resposta.status, 503);
+  assert.deepEqual(await resposta.json(), { erro: "indisponivel" });
+  assert.match(escrito, /"error_code":"base_ocupada:/);
+});
