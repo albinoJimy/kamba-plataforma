@@ -1294,7 +1294,7 @@ DESFECHOS = {
     # revisao_limitacao_decidir
     "limitacao_levantada":
         "levantada: dentro de minutos a loja deixa de estar limitada. O dono le-o no WhatsApp, se os avisos "
-        "estiverem ligados, e na pagina «Canal» do painel. Os sinais que ja tinha continuam a contar.",
+        "estiverem ligados, e na pagina «Canal» do painel. Os sinais que ja tinha deixam de contar contra ela.",
     "limitacao_mantida":
         "mantida: a loja continua limitada, sem outro recurso desta. O dono le-o no WhatsApp, se os "
         "avisos estiverem ligados, e na pagina «Canal» do painel.",
