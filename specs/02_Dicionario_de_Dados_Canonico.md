@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.273 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.274 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6730,6 +6730,17 @@ decisão do fundador de 2026-12-26.
 | O GWY não tem com que falar com a Meta | registo `canal_sem_meta`, resposta 503 | — | *proposta*. Falta o `KAMBA_META_APP_ID`, a `doppler_meta_tokens_escrita` ou a `kek_token_cliente`. O `code` do dono não chega a sair |
 | Uma ligação que falhou a meio | linha `falhado` da `channel_onboarding`, com `recursos_criados` | — | *proposta*. Conta para a janela dos sete dias, e a lista diz o que ficou por desfazer fora da base. Volta a `iniciado` com um `code` novo; até aqui era devolvida como repetição, sem canal |
 
+### 3.147 O que falta a uma loja para abrir (KAM-442)
+
+*Emenda 1.274, **proposta**.* Sem DDL. As três condições são as do KAM-069 (§3.49) e não mudam.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Uma falta no gate de go-live | `destino_nao_autorizado`, `destino_sem_apd_ref`, `destino_ilegivel`, `dpa_em_falta`, `dpa_ilegivel`, `mapa_em_falta`, `mapa_sem_forma`, `mapa_ilegivel` | — | *proposta*. Lista fechada. Diz o que falta e nunca o valor. As `ilegivel` recusam em todos os ambientes |
+| A activação recusada pelo gate | motivo `golive_em_falta` da `ActivacaoRecusadaError`; registo `activacao_sem_go_live` | — | *proposta*. Uma linha por falta, com o `tenant_id` e a falta em `error_code`. Diz-se uma vez por loja enquanto as faltas forem as mesmas |
+| O aviso, fora de `prod` | registo `activacao_com_aviso_de_go_live` | — | *proposta*. A loja activou-se e em `prod` não se activava |
+| Os casos das duas linguagens | `policy/golive.casos.json` | — | *proposta*. Correm-nos o Python dos semeadores e o TypeScript da activação |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7023,3 +7034,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.271 | Dezembro 2026 | **Emenda (*proposta*), KAM-507: o que o pagamento no painel exige.** §3.126: com a `KAMBA_CONFIRMAR_NO_PAINEL` ligada, a credencial do painel é obrigatória no arranque do AGR. Sem nomes novos nem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.272 | Dezembro 2026 | **Emenda (*proposta*), KAM-510: a parte já recebida de um pagamento.** §3.117: o rótulo `Valor por confirmar` no bloco `total`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.273 | Dezembro 2026 | **Emenda (*proposta*), KAM-443: a rota que liga o número, no processo que corre.** §3.146 nova: a `KAMBA_GWY_CANAIS_DB_URL`, a credencial `gwy_canais_token` e os quatro desfechos do arranque do GWY. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.274 | Dezembro 2026 | **Emenda (*proposta*), KAM-442: o que falta a uma loja para abrir.** §3.147 nova: as oito faltas do gate de go-live, o motivo `golive_em_falta` e os dois registos da activação. As três condições não mudam. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

@@ -56,6 +56,7 @@
 import { serve } from "@hono/node-server";
 import pg from "pg";
 import { port, vigiarConjunto } from "@kamba/core-ts";
+import type { GateDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados, cifraDoContacto, ContactoPorSms } from "@kamba/core-ts/avisos";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
@@ -148,7 +149,7 @@ import { contaBancariaPeloPool, type ContaBancariaDoPainel } from "./painel/cont
 import { comprovativosLigados } from "./lote/comprovativo.ts";
 import { segundaPessoaPeloPool, type SegundaPessoaDoPainel } from "./painel/segunda_pessoa.ts";
 import { RevogacoesEmMemoria, type Revogacoes } from "./painel/sessao.ts";
-import { testeDaActivacao } from "./painel/teste.ts";
+import { goLiveDoPainel, testeDaActivacao } from "./painel/teste.ts";
 import { precoMaximoKz } from "./painel/validacao.ts";
 import { DEFAULT_PORT, SERVICE } from "./meta.ts";
 import { paginaDeRegisto } from "./pagina.ts";
@@ -854,7 +855,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
           aceitarHttp: env === "dev",
         })
       : undefined,
-    teste: montarTeste(),
+    ...montarTeste(),
     encerramento: montarEncerramento(),
   };
 }
@@ -943,12 +944,14 @@ function montarEncerramento(): EncerramentoDoPainel | undefined {
  * contra a base em `packages/core-ts/tests_bd/activacao.bd.test.ts`, e o
  * reinício em `packages/core-ts/tests_bd/inscricao.bd.test.ts`.
  */
-function montarTeste(): TesteDoPainel | undefined {
+function montarTeste(): { readonly teste?: TesteDoPainel; readonly goLive?: GateDeGoLive } {
   if (URL_DA_APP === "") {
     log.info({ outcome: "painel_teste_desligado" });
-    return undefined;
+    return {};
   }
-  return testeDaActivacao(poolDe(URL_DA_APP, "teste", LIGACOES_DO_TESTE));
+  const app = poolDe(URL_DA_APP, "teste", LIGACOES_DO_TESTE);
+  // KAM-442: o que falta para a loja abrir, na página do canal, pelo mesmo conjunto.
+  return { teste: testeDaActivacao(app), goLive: goLiveDoPainel(app, env) };
 }
 
 // **A política de comunicação verifica-se no arranque**, e não só por resposta:

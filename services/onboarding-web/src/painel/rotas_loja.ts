@@ -19,6 +19,7 @@ import { canalNoPainel } from "@kamba/core-ts/dono";
 import { FORMA_DA_CHAVE, type Guardada } from "./idempotencia.ts";
 import type { MotivoDeErro } from "./metricas.ts";
 import { paginaDasDefinicoes, paginaDoCanal, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { FASE_DO_TESTE } from "./rotas_conta.ts";
 import { actor, canonico, CORPO_MAXIMO_DO_PAINEL, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
 
 export function rotasDaLoja(app: Hono, { opcoes, log, idempotencia, metricas, falhou, sessaoDe }: ContextoDoPainel): void {
@@ -38,7 +39,16 @@ export function rotasDaLoja(app: Hono, { opcoes, log, idempotencia, metricas, fa
     }
     // O canal do dono (KAM-216): o que a troca guardou, que o COM lê na mesma
     // linha do canal e com o mesmo tenant da sessão.
-    return html(paginaDoCanal(n, vista, canalNoPainel(vista.ownerChannelWa, vista.estado)), 200, n, sessao.renovar);
+    // KAM-442: só na fase em que o lote activa, e só o que impede mesmo a loja de
+    // abrir. Fora de `prod` uma falta é aviso para a operação, e não para o dono.
+    const goLive = sessao.fase === FASE_DO_TESTE ? await opcoes.goLive?.avaliar(sessao.s.tenantId) : undefined;
+    const porAbrir = goLive?.recusa === true ? goLive.faltas : [];
+    return html(
+      paginaDoCanal(n, vista, canalNoPainel(vista.ownerChannelWa, vista.estado), porAbrir),
+      200,
+      n,
+      sessao.renovar,
+    );
   });
 
   // --------------------------------------------- as definições da loja (KAM-425)

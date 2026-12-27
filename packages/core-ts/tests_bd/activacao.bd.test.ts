@@ -15,12 +15,14 @@
  *                   activar e chamado — e recusa, porque os outros quatro gates
  *                   sao de outros tickets
  * sem entrega       depois da janela, o lote fecha `falhou` com `sem_entrega`
+ * o go-live         com o caso levado pela sequencia do KAM-092 ate aos seis gates
+ *                   verdes, `prod` nao activa e diz o que falta, `staging` avisa
+ *                   e activa (KAM-442)
  * ```
  *
- * **O que não se mede aqui, e onde se mede.** Chegar a `activo` pede a sequência
- * inteira do KAM-092 (KYC, aprovação, saga, ES), e mede-se em
- * `db/tests/test_eventos_do_tenant.py`; o `activar` com os seis gates sobre os
- * duplos em `tests/activacao.test.ts`. O `delivered_at` e o `consent_event` são
+ * **O que não se mede aqui, e onde se mede.** A sequência do KAM-092 em
+ * `db/tests/test_eventos_do_tenant.py`; cada falta do go-live, uma a uma, em
+ * `tests/activacao.test.ts` e `tests/golive.test.ts`. O `delivered_at` e o `consent_event` são
  * semeados pelo administrador: em produção, hoje, ninguém os escreve (credor no
  * bloco do KAM-202), e é por isso que o observador falha fechado.
  */
@@ -35,8 +37,8 @@ import { readFileSync } from "node:fs";
 
 import { Gerador, estado as estadoDoSimulador, interlocutorDe } from "@kamba/meta-sim";
 
-import { BASE_DESCARTAVEL, criarCanal, ligar } from "./apoio.ts";
-import { ObservadorSql } from "../src/activacao/index.ts";
+import { aceitarVigentes, BASE_DESCARTAVEL, criarCanal, ligar } from "./apoio.ts";
+import { GATES_DE_ACTIVACAO, ObservadorSql } from "../src/activacao/index.ts";
 import { ResolvedorDeCanal, SQL_ABRIR_CONVERSA, SQL_MARCAR_TESTE_RECEBIDO } from "../src/chr/index.ts";
 import { ConsentGate, resumoDoTexto } from "../src/consentimento/index.ts";
 import { sha256Hex, tratarCorpo, type Encaminhador } from "../src/entrada/index.ts";
@@ -46,7 +48,7 @@ import { conteudoSha256, politicaCorrente } from "../src/screening/index.ts";
 import type { ConjuntoSql } from "../src/revisao/index.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
 import { efeitosDoLote, montarProcesso } from "../../../services/onboarding-web/src/lote/processo.ts";
-import { testeDaActivacao } from "../../../services/onboarding-web/src/painel/teste.ts";
+import { goLiveDoPainel, testeDaActivacao } from "../../../services/onboarding-web/src/painel/teste.ts";
 
 const T = new Date("2026-11-20T10:00:00.000Z");
 const LOJA = "Loja Kamba de Ensaio";
@@ -80,13 +82,14 @@ let agora = T;
 const relogio = (): Date => agora;
 const tenants: string[] = [];
 
-function processo() {
+function processo(ambiente?: string) {
   return montarProcesso({
     lote: lote as unknown as ConjuntoSql,
     app: app as unknown as ConjuntoSql,
     efeitos: efeitosDoLote(lote as unknown as ConjuntoSql, { carenciaMs: 0 }),
     log: { warn: () => {} },
     relogio,
+    ambiente,
   });
 }
 
@@ -568,5 +571,116 @@ describe("a activação no lote contra a base", () => {
       resultado: "falhou",
       causa: "sem_consentimento",
     });
+  });
+
+  // ---------------------------------------------- o gate de go-live (KAM-442)
+
+  /** Uma loja com os seis gates verdes e o teste `ok`, levada pela sequência do KAM-092. */
+  async function prontaParaActivar(): Promise<[string, string]> {
+    const c = await admin.query<{ id: string; tenant_id: string }>(
+      `INSERT INTO platform.onboarding_case
+         (fase, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac)
+       VALUES ('kyc_pendente', 'convite', 'Loja de ensaio', $1, $2, $3, $2, $4)
+       RETURNING id::text AS id, tenant_id::text AS tenant_id`,
+      [CATEGORIA, randomBytes(40), randomBytes(32), randomBytes(32)],
+    );
+    const [onb, tenant] = [c.rows[0]!.id, c.rows[0]!.tenant_id];
+    tenants.push(tenant);
+    await admin.query(
+      `INSERT INTO platform.kyc_check (onboarding_id, tenant_id, doc_tipo, doc_ref, sha256, resultado, versao_regras)
+       VALUES ($1, $2, 'bi', $3, $4, 'k1_ok', '1.0.0')`,
+      [onb, tenant, `t/${tenant}/kyc_documento/2026/12/${randomUUID()}`, randomBytes(32)],
+    );
+    await admin.query(
+      `INSERT INTO platform.screening_decision (tenant_id, onboarding_id, sujeito_tipo, sujeito_ref, decisao,
+         regras, versao_politica, origem, conteudo_sha256)
+       VALUES ($1, $2, 'categoria', $3, 'permitida', ARRAY[]::text[], '1.0.0+ensaio', 'regra', $4)`,
+      [tenant, onb, CATEGORIA, randomBytes(32)],
+    );
+    await aceitarVigentes(admin, tenant);
+    const avancar = async (eventos: readonly string[]) => {
+      const ligacao = await lote.connect();
+      try {
+        for (const evento of eventos) {
+          await comTenant(ligacao, tenant, () => ligacao.query("SELECT platform.advance_case($1, $2, 'ensaio')", [onb, evento]));
+        }
+      } finally {
+        ligacao.release();
+      }
+    };
+    await avancar(["aprovar", "saga_iniciada", "saga_concluida"]);
+    await admin.query("INSERT INTO platform.tenants (id, tipo, nome) VALUES ($1, 'pme', $2)", [tenant, LOJA]);
+    await criarCanal(admin, tenant);
+    await avancar(["es_concluido", "catalogo_minimo"]);
+    await catalogo(tenant);
+    for (const gate of GATES_DE_ACTIVACAO) {
+      await admin.query(
+        `INSERT INTO platform.onboarding_gate (onboarding_id, tenant_id, gate, ok, evidencia_ref)
+         VALUES ($1, $2, $3, true, 'ensaio')`,
+        [onb, tenant, gate],
+      );
+    }
+    await testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant);
+    await admin.query(
+      "UPDATE platform.onboarding_smoke SET resultado = 'ok', fechada_em = now() WHERE onboarding_id = $1",
+      [onb],
+    );
+    return [onb, tenant];
+  }
+
+  async function destino(tenant: string, provider: string): Promise<void> {
+    await admin.query(
+      `INSERT INTO platform.tenant_destinations (tenant_id, provider, country, purpose, status, retencao_zero, sem_treino)
+       VALUES ($1, $2, 'US', 'conversa', 'pendente', false, false)`,
+      [tenant, provider],
+    );
+  }
+
+  const estadoDaLoja = (tenant: string) =>
+    linha(
+      `SELECT t.estado, c.fase FROM platform.tenants t JOIN platform.onboarding_case c ON c.tenant_id = t.id WHERE t.id = $1`,
+      [tenant],
+    );
+
+  it("KAM-442: em prod, com os seis gates verdes, a loja nao se activa sem o go-live, e diz-se uma vez o que falta", async () => {
+    agora = haPouco(5_000);
+    const [, tenant] = await prontaParaActivar();
+    // De outra loja, e nao conta para esta.
+    await destino(randomUUID(), "openai");
+    const { cicloDaActivacao } = processo("prod");
+    const daLoja = async () => (await cicloDaActivacao.correr()).goLive.filter((g) => g.tenantId === tenant);
+    assert.deepEqual(await daLoja(), [{ tenantId: tenant, recusada: true, faltas: ["mapa_em_falta"] }]);
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });
+    assert.deepEqual(await daLoja(), [], "a segunda volta nao repete o mesmo");
+
+    await destino(tenant, "anthropic");
+    assert.deepEqual(await daLoja(), [
+      { tenantId: tenant, recusada: true, faltas: ["destino_nao_autorizado", "mapa_em_falta"] },
+    ]);
+    // O painel, pela ligação da aplicação, vê o mesmo.
+    const painel = await goLiveDoPainel(app as unknown as ConjuntoSql, "prod").avaliar(tenant);
+    assert.deepEqual(painel.faltas.map((f) => f.condicao), ["destino", "mapa"]);
+    assert.equal(painel.recusa, true);
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });
+  });
+
+  it("KAM-442: sem ambiente dito, o processo decide como em prod", async () => {
+    agora = haPouco(5_000);
+    const [, tenant] = await prontaParaActivar();
+    await processo().cicloDaActivacao.correr();
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });
+  });
+
+  it("KAM-442: em staging avisa e activa, e uma volta de prod nao desactiva a loja", async () => {
+    agora = haPouco(5_000);
+    const [, tenant] = await prontaParaActivar();
+    const r = await processo("staging").cicloDaActivacao.correr();
+    assert.deepEqual(
+      r.goLive.filter((g) => g.tenantId === tenant),
+      [{ tenantId: tenant, recusada: false, faltas: ["mapa_em_falta"] }],
+    );
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
+    await processo("prod").cicloDaActivacao.correr();
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
   });
 });

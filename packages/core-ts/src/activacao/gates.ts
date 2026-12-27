@@ -6,7 +6,8 @@
  *                      caso em `aguarda_catalogo`, avança para `aguarda_teste`
  *     activar          com os seis gates verdes, chama o `advance_case`
  *                      `activar` do KAM-092 — que muda o tenant e emite o
- *                      `tenant.activated` sob o `FOR UPDATE` do caso
+ *                      `tenant.activated` sob o `FOR UPDATE` do caso. Antes,
+ *                      consulta o gate de go-live (KAM-442, `./golive.ts`)
  *
  * O gate `e2e` grava-o o `./smoke.ts`, no `verify`.
  *
@@ -33,6 +34,7 @@ import {
   type GatesDaActivacao,
   type MaquinaDoCaso,
 } from "./contrato.ts";
+import { codigoDaFalta, type AvaliacaoDeGoLive, type GateDeGoLive } from "./golive.ts";
 
 /** O `actor` que fica no `tenant_state_log`. */
 export const ACTOR_DA_ACTIVACAO = "kamba_batch:activacao";
@@ -41,6 +43,10 @@ export interface DependenciasDaActivacao {
   readonly catalogo: CatalogoMinimo;
   readonly gates: GatesDaActivacao;
   readonly maquina: MaquinaDoCaso;
+  /** O gate de go-live. **Obrigatório**: uma activação montada sem ele não compila. */
+  readonly goLive: GateDeGoLive;
+  /** O que o gate respondeu, com faltas: a recusa em `prod`, o aviso fora dele. */
+  readonly aoFaltarGoLive?: (a: AvaliacaoDeGoLive) => void;
 }
 
 export class Activacao {
@@ -83,6 +89,9 @@ export class Activacao {
     const emFalta = await this.#d.gates.emFalta(onboardingId);
     if (emFalta.includes("e2e")) throw new ActivacaoRecusadaError("teste_por_fazer", emFalta);
     if (emFalta.length > 0) throw new ActivacaoRecusadaError("gates_em_falta", emFalta);
+    const goLive = await this.#d.goLive.avaliar(caso.tenantId);
+    if (goLive.faltas.length > 0) this.#d.aoFaltarGoLive?.(goLive);
+    if (goLive.recusa) throw new ActivacaoRecusadaError("golive_em_falta", goLive.faltas.map(codigoDaFalta));
     return this.#d.maquina.avancar(onboardingId, "activar", ACTOR_DA_ACTIVACAO);
   }
 }

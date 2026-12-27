@@ -27,6 +27,10 @@ import { Gerador, canalDe, estado, interlocutorDe, valorDe } from "@kamba/meta-s
 import {
   Activacao,
   ActivacaoRecusadaError,
+  avaliarGoLive,
+  codigoDaFalta,
+  type AvaliacaoDeGoLive,
+  type SinaisDeGoLive,
   CATALOGO_MINIMO,
   CatalogoEmMemoria,
   CatalogoMinimo,
@@ -114,7 +118,14 @@ function rascunho(tenantId: string, sku: string, nome: string, extra: Partial<Pr
 
 const MODA = ["Camisola de malha", "Calcas de ganga", "Vestido de capulana", "Saia plissada", "Casaco de chuva"];
 
-function montar(opcoes: { minimo?: number } = {}) {
+/** As três condições do go-live satisfeitas, com a referência do mapa injectada. */
+const GO_LIVE_COMPLETO: SinaisDeGoLive = {
+  destinos: [{ provider: "anthropic", purpose: "conversa", status: "autorizado", tem_apd_ref: true }],
+  dpaAceite: true,
+  mapaRef: "1.0+0123456789ab",
+};
+
+function montar(opcoes: { minimo?: number; goLive?: SinaisDeGoLive; ambiente?: string } = {}) {
   const catalogo = new CatalogoEmMemoria();
   const categoria = new CategoriaEmMemoria();
   categoria.semear(A, "moda");
@@ -134,8 +145,15 @@ function montar(opcoes: { minimo?: number } = {}) {
   const maquina = new MaquinaEmMemoria(gates);
   maquina.semear({ onboardingId: CASO_A, tenantId: A, fase: "aguarda_catalogo" });
   for (const g of ["meta_es", "meta_pagamento", "consentimento", "dpa"] as const) gates.semear(CASO_A, g, true);
-  const activacao = new Activacao({ catalogo: minimo, gates, maquina });
-  return { catalogo, categoria, decisoes: d, classificador, minimo, gates, maquina, activacao };
+  const vistos: AvaliacaoDeGoLive[] = [];
+  const activacao = new Activacao({
+    catalogo: minimo,
+    gates,
+    maquina,
+    goLive: { avaliar: async () => avaliarGoLive(opcoes.ambiente ?? "prod", opcoes.goLive ?? GO_LIVE_COMPLETO) },
+    aoFaltarGoLive: (a) => void vistos.push(a),
+  });
+  return { vistos, catalogo, categoria, decisoes: d, classificador, minimo, gates, maquina, activacao };
 }
 
 async function publicarModa(m: ReturnType<typeof montar>, tenantId = A, nomes = MODA) {
@@ -734,5 +752,62 @@ describe("adversarial", () => {
       (e: unknown) => e instanceof ActivacaoRecusadaError && e.motivo === "gates_em_falta" && e.emFalta.join() === "dpa",
     );
     assert.deepEqual(t.maquina.eventos, []);
+  });
+});
+
+// ------------------------------------------------ o gate de go-live (KAM-442)
+
+describe("KAM-442: a activacao passa pelo gate de go-live", () => {
+  async function prontaPara(ambiente: string, goLive: SinaisDeGoLive) {
+    const t = montarTeste(montar({ ambiente, goLive }));
+    await emAguardaTeste(t);
+    await t.probe.start(CASO_A);
+    tudoCerto(t);
+    assert.deepEqual(await t.probe.verify(CASO_A), { ok: true });
+    return t;
+  }
+  const CADA_FALTA: readonly [string, SinaisDeGoLive][] = [
+    ["destino_nao_autorizado", { ...GO_LIVE_COMPLETO, destinos: [{ provider: "a", purpose: "conversa", status: "pendente", tem_apd_ref: false }] }],
+    ["dpa_em_falta", { ...GO_LIVE_COMPLETO, dpaAceite: false }],
+    ["mapa_em_falta", { ...GO_LIVE_COMPLETO, mapaRef: null }],
+    ["destino_ilegivel", { ...GO_LIVE_COMPLETO, destinos: "ilegivel" }],
+  ];
+
+  it("em prod, cada condicao em falta, uma de cada vez, nao activa e diz qual", async () => {
+    for (const [falta, sinais] of CADA_FALTA) {
+      const t = await prontaPara("prod", sinais);
+      await assert.rejects(
+        t.activacao.activar(CASO_A),
+        (e: unknown) => e instanceof ActivacaoRecusadaError && e.motivo === "golive_em_falta" && e.emFalta.join() === falta,
+      );
+      assert.deepEqual(t.maquina.eventos, [], falta);
+      assert.equal((await t.maquina.ler(CASO_A))!.fase, "aguarda_teste");
+      assert.deepEqual(t.vistos.map((v) => v.recusa), [true]);
+    }
+  });
+
+  it("em prod, com as tres satisfeitas, activa e nao ha nada a dizer", async () => {
+    const t = await prontaPara("prod", GO_LIVE_COMPLETO);
+    assert.equal(await t.activacao.activar(CASO_A), "activo");
+    assert.deepEqual(t.vistos, []);
+  });
+
+  it("em staging avisa e activa; o que nao se leu recusa", async () => {
+    for (const [falta, sinais] of CADA_FALTA) {
+      const t = await prontaPara("staging", sinais);
+      if (falta === "destino_ilegivel") {
+        await assert.rejects(t.activacao.activar(CASO_A), /golive_em_falta/);
+        continue;
+      }
+      assert.equal(await t.activacao.activar(CASO_A), "activo", falta);
+      assert.deepEqual(t.vistos.map((v) => [v.recusa, v.faltas.map(codigoDaFalta).join()]), [[false, falta]]);
+    }
+  });
+
+  it("uma loja ja activa continua activa, e o gate nem se consulta", async () => {
+    const m = montar({ ambiente: "prod", goLive: { destinos: "ilegivel", dpaAceite: false, mapaRef: null } });
+    m.maquina.semear({ onboardingId: CASO_A, tenantId: A, fase: "activo" });
+    assert.equal(await m.activacao.activar(CASO_A), "activo");
+    assert.deepEqual(m.vistos, []);
   });
 });
