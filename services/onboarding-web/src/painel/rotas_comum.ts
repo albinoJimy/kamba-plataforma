@@ -126,6 +126,8 @@ export interface OpcoesDoPainel {
   readonly avisosPorSms?: OpcoesDosAvisosPorSms | undefined;
   /** KAM-529: a limitação da loja, e o recurso do dono. Ausente sem base: nada se mostra, e o pedido dá 404. */
   readonly limitacao?: LimitacaoDoPainel | undefined;
+  /** Há uma versão nova dos contratos por aceitar? (KAM-444) */
+  readonly contratos?: { readonly versaoNova: (casoId: string) => Promise<boolean> } | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**

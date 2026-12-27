@@ -70,6 +70,7 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
     otp: { verificar: async (_id, codigo) => (codigo === "123456" ? "acertou" : codigo === "000000" ? "sem_desafio" : "errou") as never },
     ligar: o.ligar ?? true,
     painel: true,
+    contratos: true,
   });
   return { app, visto, sms };
 }
@@ -426,16 +427,16 @@ describe("KAM-531: o que o dono vê", () => {
       [{ etapa: "recusado", motivo: "documento_expirado", podeRecorrer: true }, "O seu pedido não foi aprovado.", ["motivo", "recurso", "contacto"]],
       [{ etapa: "recusado", motivo: "documento_expirado", recurso: "mantido" }, "O seu pedido não foi aprovado.", ["motivo", "recurso-decidido"]],
       [{ etapa: "suspensa" }, "A sua loja está parada, e os clientes não conseguem comprar. Para saber porquê, fale com o seu contacto da KAMBÁ.", []],
-      [{ etapa: "contratos", recurso: "aceite" }, "", ["recurso-decidido"]],
+      [{ etapa: "contratos", recurso: "aceite" }, "Os seus documentos estão certos. Falta ler e aceitar os contratos.", ["contratos", "recurso-decidido"]],
       [{ etapa: "cancelado" }, "O seu pedido foi cancelado, e a loja não abriu. Para saber porquê ou recomeçar, fale com o seu contacto da KAMBÁ.", []],
       [{ etapa: "parado" }, "Este pedido parou, e já não segue. Para recomeçar, fale com o seu contacto da KAMBÁ.", []],
     ];
     for (const montado of [true, false]) {
       for (const [e, texto, avista] of casos) {
-        const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: montado, painel: montado }), { ...ESTADO, documentos: { nif: "recebido", alvara: "recebido", bi: "recebido", banco: "recebido" }, ...e });
+        const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: montado, painel: montado, contratos: montado }), { ...ESTADO, documentos: { nif: "recebido", alvara: "recebido", bi: "recebido", banco: "recebido" }, ...e });
         if (texto !== "") assert.equal(nos["etapa"]!.textContent, texto);
-        const esperados = avista.map((x) => (!montado && (x === "ligar" || x === "painel") ? "falar" : x)).filter((x) => x !== "contacto");
-        const a = ["ligar", "painel", "falar", "voltar", "motivo", "recurso", "recurso-decidido"].filter((id) => nos[id]?.hidden === false);
+        const esperados = avista.map((x) => (!montado && ["contratos", "ligar", "painel"].includes(x) ? "falar" : x)).filter((x) => x !== "contacto");
+        const a = ["contratos", "ligar", "painel", "falar", "voltar", "motivo", "recurso", "recurso-decidido"].filter((id) => nos[id]?.hidden === false);
         assert.deepEqual(a.sort(), [...esperados].sort(), `${e.etapa} ${montado}`);
       }
     }
@@ -444,17 +445,17 @@ describe("KAM-531: o que o dono vê", () => {
       [{ etapa: "recusado", motivo: "categoria_nao_permitida", recurso: "mantido" }, "Uma pessoa da KAMBÁ viu o seu recurso, e a decisão mantém-se. É final."],
       [{ etapa: "aprovado", recurso: "aceite" }, "O seu recurso foi aceite."],
     ] as const) {
-      const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true }), { ...ESTADO, ...e });
+      const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true, contratos: true }), { ...ESTADO, ...e });
       assert.equal(nos["recurso-decidido"]!.textContent, texto);
     }
-    const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true }), null);
+    const nos = await desenhar(paginaDosDocumentos("ab12", { ligar: true, painel: true, contratos: true }), null);
     assert.equal(nos["voltar"]!.hidden, false, "sem sessão, diz por onde se volta");
   });
 
   it("os guiões das páginas são JavaScript válido, e nada neles vem de um pedido", () => {
-    const sem = paginaDosDocumentos("ab12", { ligar: false, painel: false });
+    const sem = paginaDosDocumentos("ab12", { ligar: false, painel: false, contratos: false });
     assert.ok(!sem.includes('href="/ligar"') && !sem.includes('href="/painel/entrar"'), "o que não está montado não se oferece");
-    for (const html of [sem, paginaDosDocumentos("ab12", { ligar: true, painel: true }), paginaDoDocumento("ab12"), paginaDeVolta("ab12", "d.1", 4)]) {
+    for (const html of [sem, paginaDosDocumentos("ab12", { ligar: true, painel: true, contratos: true }), paginaDoDocumento("ab12"), paginaDeVolta("ab12", "d.1", 4)]) {
       const guiao = /<script nonce="ab12">([\s\S]*)<\/script>/.exec(html)?.[1];
       assert.ok(guiao !== undefined && guiao.length > 200);
       assert.doesNotThrow(() => new Function(guiao));

@@ -535,7 +535,8 @@ Uma recusa dada por uma pessoa trava a aprovação automática até ser revertid
 ficheiro (decisão do fundador de 2026-12-27): dois extractos do mesmo banco são iguais à vista. As fotografias continuam a comparar-se pela imagem.
 Um registo cancelado ou abandonado do mesmo dono, com o NIF e o telefone iguais, não conta como repetição (decisão do fundador de 2026-12-27).
 
-Aprovado o K1 e a categoria, falta o aceite dos contratos (KAM-444); só depois sai o `tenant.approved`, e a loja nasce no §5. **Por calibrar:** com
+Aprovado o K1 e a categoria, falta o aceite dos contratos, em `/entrar/contratos` (KAM-444, atrás da `KAMBA_CONTRATOS_DA_LOJA`, desligada em produção): o dono abre cada texto em vigor,
+marca-o e confirma com um código por SMS. Em produção, um texto por confirmar por parecer é como se não existisse. Só depois sai o `tenant.approved`, e a loja nasce no §5. **Por calibrar:** com
 documentos desenhados por nós, o `tesseract` dá aos números uma confiança à volta dos 0,90 que a regra exige, e por isso conta-se com muitos casos a ir a
 uma pessoa. Com os documentos reais angolanos é NÃO VERIFICADO.
 

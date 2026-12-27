@@ -538,6 +538,11 @@ PEDE: dict[str, dict] = {
         "saidas": ("database.clamav.net",),
         "flags": (("onboarding-web", "KAMBA_DOCUMENTOS_DA_LOJA"), ("onboarding-lote", "KAMBA_DOCUMENTOS_DA_LOJA")),
     },
+    # KAM-444: chega-se la pela pagina dos documentos, e sem a base o servico nao a monta.
+    "KAMBA_CONTRATOS_DA_LOJA": {
+        "variaveis": (("onboarding-web", "ONBOARDING_APP_DB_URL"), ("onboarding-web", "ONBOARDING_IDENTITY_DB_URL")),
+        "flags": (("onboarding-web", "KAMBA_DOCUMENTOS_DA_LOJA"),),
+    },
     "COM_SEGUNDA_PESSOA": {"valor": "1", "variaveis": (("onboarding-web", "ONBOARDING_IDENTITY_DB_URL"),)},
     "KAMBA_IMAGEM_DO_CLIENTE": {"saidas": ("lookaside.fbsbx.com",)},
 }

@@ -6150,6 +6150,7 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
       otp: { verificar: async (id: string, codigo: unknown) => (chamadas.push(id), codigo === "123456" ? "acertou" : "errou") },
       ligar: true,
       painel: true,
+      contratos: true,
     });
 
     const sessao = (valor: string): Record<string, string> => ({ cookie: `kamba_onboarding=${valor}` });
@@ -6250,6 +6251,94 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// ------------------------- os contratos de uma loja nova, no publico (KAM-444)
+//
+// A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
+const ITENS_DOS_CONTRATOS = [
+  "rota:onboarding-web:contratos/rotas:registoDa:GET:/entrar/contratos",
+  "rota:onboarding-web:contratos/rotas:registoDa:GET:/api/contratos",
+  "rota:onboarding-web:contratos/rotas:registoDa:GET:/api/contratos/texto/:tipo",
+  "rota:onboarding-web:contratos/rotas:lido:POST:/api/contratos/codigo",
+  "rota:onboarding-web:contratos/rotas:lido:POST:/api/contratos/aceite",
+  "rota:onboarding-web:contratos/rotas:corpo:GET:/api/contratos/aceites/:documento",
+  "rota:onboarding-web:contratos/rotas:corpo:GET:/api/contratos/prova",
+] as const;
+
+/** As rotas do dono sobre os contratos, com um servico falso que devolve o canario a quem lhe pedir o registo de B. */
+async function grupoDosContratos(relatorio: Relatorio): Promise<void> {
+  const falhar = (nota: string): void => {
+    for (const item of ITENS_DOS_CONTRATOS) {
+      const partes = item.split(":");
+      relatorio.rotas.push({
+        item, metodo: partes[4] ?? "", caminho: partes.slice(5).join(":"), estado: 0, corpo: "", cabecalhos: {}, executado: false, nota,
+      });
+    }
+  };
+  try {
+    const insc = await importarDoRepo("packages/core-ts/dist/inscricao/index.js");
+    const rotas = await importarDoRepo("services/onboarding-web/src/contratos/rotas.ts");
+    const canario = canarioOuSubstituto();
+    const marcaDoCanario = canarios().length === 0 ? "canario-de-b=ausente" : "canario-de-b=presente";
+    const registoA = "0000000a-0000-4000-8000-0000000000d1";
+    const registoB = "0000000b-0000-4000-8000-0000000000d1";
+    const chamadas: string[] = [];
+    const de = (id: string): string => (chamadas.push(id), id === registoB ? canario : "de A");
+    const assinatura = Buffer.alloc(32, OCTETO_DE_ASSINATURA);
+    const cunhar = insc["cunharReferencia"] as (fim: string, id: string, chave: Uint8Array) => string;
+    const app = (rotas["rotasDosContratos"] as (o: unknown) => AppHono)({
+      contratos: {
+        estado: async (id: string) => ({ contratos: de(id) }),
+        texto: async (id: string) => ({ texto: de(id) }),
+        codigo: async (id: string) => (de(id), null),
+        aceitar: async (id: string) => ({ aceite: false, motivo: de(id) }),
+        aceite: async (id: string) => ({ tipo: "tos", versao: "1.0.0", conteudo: de(id) }),
+        prova: async (id: string) => ({ prova: de(id) }),
+      },
+      anelDaAssinatura: [assinatura, null],
+    });
+    const sessao = (valor: string): Record<string, string> => ({ cookie: `kamba_onboarding=${valor}` });
+    const semDireito: Record<string, string>[] = [
+      {},
+      sessao(cunhar("sessao", registoB, Buffer.alloc(32, 0x11))),
+      sessao(registoB),
+      sessao(cunhar("sessao", registoB, assinatura).slice(0, -4)),
+    ];
+    const corpo = JSON.stringify({ id: registoB, onboarding_id: registoB, codigo: "123456", poderes: true, recibos: {} });
+    const caminhos = [
+      "/entrar/contratos", "/api/contratos", "/api/contratos/texto/tos", "/api/contratos/codigo", "/api/contratos/aceite",
+      `/api/contratos/aceites/${registoB}`, "/api/contratos/prova",
+    ];
+    for (const [i, item] of ITENS_DOS_CONTRATOS.entries()) {
+      const method = item.includes(":POST:") ? "POST" : "GET";
+      const caminho = `${caminhos[i] as string}?id=${registoB}`;
+      const pedido = (cabecalhos: Record<string, string>): { method: string; headers: Record<string, string>; body?: string } => ({
+        method,
+        headers: {
+          "x-kamba-registo": registoB, "x-onboarding-id": registoB, ...cabecalhos,
+          ...(method === "POST" ? { "content-type": "application/json", "content-length": String(Buffer.byteLength(corpo)) } : {}),
+        },
+        ...(method === "POST" ? { body: corpo } : {}),
+      });
+      const antes = chamadas.length;
+      const entradas: EntradaDeRota[] = [];
+      for (const cabecalhos of semDireito) entradas.push(await medir(item, method, caminho, app, pedido(cabecalhos)));
+      const portas = chamadas.length - antes;
+      const inicio = chamadas.length;
+      const sonda = await app.request(caminho, pedido(sessao(cunhar("sessao", registoA, assinatura))));
+      const texto = await sonda.text();
+      const recebido = chamadas.slice(inicio);
+      // A pagina e a mesma para todos e nao pergunta nada; as outras perguntam uma vez, pelo registo da sessao.
+      const certo = recebido.length === (i === 0 ? 0 : 1) && recebido.every((c) => c === registoA) && !texto.includes(canario);
+      for (const entrada of entradas) {
+        entrada.nota = `${entrada.nota} ${marcaDoCanario} portas=${portas} sonda=${sonda.status === 200 ? "viva" : `morta-${sonda.status}`} registo=${certo ? "da-sessao" : "do-pedido"}`.trim();
+        relatorio.rotas.push(entrada);
+      }
+    }
+  } catch (erro) {
+    falhar(`a montagem das rotas dos contratos levantou: ${razao(erro)}`);
+  }
+}
+
 // ---------------------------------------------------------------------- o main
 
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
@@ -6270,6 +6359,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   "guia-interno": grupoDoGuiaInterno,
   "encerramento-interno": grupoDoEncerramentoInterno,
   documentos: grupoDosDocumentos,
+  contratos: grupoDosContratos,
 };
 
 async function main(): Promise<number> {

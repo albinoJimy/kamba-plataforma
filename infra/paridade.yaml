@@ -793,6 +793,7 @@ diferencas:
   - eixo: variavel
     nomes:
       - "onboarding-web:KAMBA_DOCUMENTOS_DA_LOJA"
+      - "onboarding-web:KAMBA_CONTRATOS_DA_LOJA"
       - "onboarding-lote:KAMBA_DOCUMENTOS_DA_LOJA"
       - "onboarding-lote:KAMBA_CONVERSOR_URL"
       - "onboarding-lote:KAMBA_ANTIVIRUS"

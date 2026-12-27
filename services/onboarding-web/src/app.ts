@@ -42,6 +42,7 @@ import type { Logger } from "@kamba/core-ts/logger";
 
 import { SERVICE, VERSION } from "./meta.ts";
 import { rotasDosDocumentosDoDono, type OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
+import { rotasDosContratos, type OpcoesDosContratosDoDono } from "./contratos/rotas.ts";
 import { rotasDoGuia, type OpcoesDoGuia } from "./guia.ts";
 import { MetricasDoPainel, TIPO_DE_CONTEUDO } from "./painel/metricas.ts";
 import { rotasDoPainel, type OpcoesDoPainel } from "./painel/rotas.ts";
@@ -53,6 +54,7 @@ export function createApp(
   guia?: OpcoesDoGuia,
   painel?: OpcoesDoPainel,
   documentos?: OpcoesDosDocumentosDoDono,
+  contratos?: OpcoesDosContratosDoDono,
 ): Hono {
   const app = new Hono();
 
@@ -96,7 +98,10 @@ export function createApp(
       proxiesDeConfianca: inscricao.proxiesDeConfianca,
       ligar: guia !== undefined,
       painel: painel !== undefined,
+      contratos: contratos !== undefined,
     }));
+    // Os contratos (KAM-444): o passo a seguir aos documentos, com a mesma sessão.
+    if (contratos !== undefined) app.route("/", rotasDosContratos({ ...contratos, log }));
   }
   // O passo guiado do ES (KAM-093) monta-se ao lado, e só com a inscrição: a
   // página exige a sessão que o OTP cunha.

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.305 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.307 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7489,3 +7489,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.304 | Dezembro 2026 | **Emenda (*proposta*), KAM-549: o que falta a um produto para estar à venda.** §3.186 nova: o campo `faltaParaVender` do painel do dono. Sem DDL. Número provisório: reservada a 1.317. | Equipa KAMBÁ (redigido por agente) |
 | 1.305 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: a consola `/equipa` sai.** §3.65: retirados as nove rotas, a porta de identidade e a sessão dela. Sem DDL. Número provisório. | Equipa KAMBÁ (redigido por agente) |
 | 1.306 | Dezembro 2026 | **Emenda (*proposta*), KAM-541: o número ligado a uma loja é o do dono.** §3.178 nova: a coluna `onboarding_guia.numero_tentado_at`, o que o lote passa a escrever no guia, e a série `guia_numero_por_confirmar_age_seconds`. DDL na revisão `0182`. | Equipa KAMBÁ (redigido por agente) |
+| 1.307 | Dezembro 2026 | **Emenda (*proposta*), KAM-444: o dono lê e aceita os contratos.** §3.176 nova: a flag, as sete rotas, os estados de cada contrato, os motivos de recusa, o texto de ensaio que não vale em produção, e o que se cita como desafio e signatário. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

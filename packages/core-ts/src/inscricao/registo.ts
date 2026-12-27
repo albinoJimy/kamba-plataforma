@@ -105,7 +105,7 @@ import {
   normalizarTexto,
   prefixoDeIp,
 } from "./identificadores.ts";
-import type { Otp } from "./otp.ts";
+import type { Otp, RecusaDeEnvio } from "./otp.ts";
 import { cunharReferencia } from "./sessao.ts";
 import { TokenInvalidoError, verificarToken } from "./token.ts";
 
@@ -404,6 +404,19 @@ export class Registo {
     return this.#antiabuso.contarConferencia(this.#redeHmac(ip));
   }
 
+  /**
+   * Um código **novo** para quem já entrou confirmar um acto, como o aceite dos contratos (KAM-444); `null` se saiu.
+   * Sai mesmo com outro ainda válido: quem o pede outra vez não recebeu o primeiro. O intervalo e o tecto por hora
+   * são os do `Otp`, e a recusa diz-se, porque quem pergunta é o dono deste telefone.
+   *
+   * @throws {RegistoRecusado}
+   */
+  async pedirCodigo(id: string): Promise<RecusaDeEnvio | null> {
+    const telefone = await this.#repositorio.telefoneDe(id);
+    if (telefone === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
+    return this.#enviarCodigo(id, telefone);
+  }
+
   async #mandarCodigo(id: string): Promise<void> {
     const telefone = await this.#repositorio.telefoneDe(id);
     if (telefone === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
@@ -567,6 +580,10 @@ export class Registo {
   async #garantirDesafio(id: string, destino: Telefone): Promise<void> {
     const vivo = await this.#otp.validade(id);
     if (vivo !== null) return;
+    await this.#enviarCodigo(id, destino);
+  }
+
+  async #enviarCodigo(id: string, destino: Telefone): Promise<RecusaDeEnvio | null> {
     let resultado;
     try {
       resultado = await this.#otp.enviar(id, destino);
@@ -581,7 +598,7 @@ export class Registo {
         ? new RegistoRecusado("campo", "telefone_recusado")
         : new RegistoRecusado("indisponivel", erro.codigo.toLowerCase());
     }
-    if (resultado.enviado) return;
+    if (resultado.enviado) return null;
     // **Só o orçamento sobe ao cliente.** O `intervalo` e a `frequencia` são do
     // telefone de destino, e o destino difere entre os dois caminhos: devolvê-los
     // era o oráculo de enumeração do critério 9, pela porta do lado. Eles já
@@ -595,6 +612,7 @@ export class Registo {
     if (resultado.recusa === "orcamento") {
       throw new RegistoRecusado("limite", resultado.recusa);
     }
+    return resultado.recusa;
   }
 
   #aceite(id: string): Aceite {

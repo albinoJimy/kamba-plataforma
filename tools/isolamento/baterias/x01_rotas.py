@@ -2181,3 +2181,36 @@ registar_caso(
     precisa="node",
     origens=("corpo", "cabecalhos", "erro"),
 )
+
+# ------------------------- os contratos de uma loja nova, no publico (KAM-444)
+#
+# As sete rotas do `services/onboarding-web/src/contratos/rotas.ts`. O registo sai
+# da sessao: sem ela, com uma assinada por outra chave, com o registo de B em claro
+# e com a de B cortada, 403, e o servico nao chega a ser chamado (`portas=0`). Com a
+# sessao de A e o registo de B na consulta, num cabecalho e no corpo, o servico so
+# recebe o de A (`registo=da-sessao`).
+ROTAS_DOS_CONTRATOS = (
+    "rota:onboarding-web:contratos/rotas:registoDa:GET:/entrar/contratos",
+    "rota:onboarding-web:contratos/rotas:registoDa:GET:/api/contratos",
+    "rota:onboarding-web:contratos/rotas:registoDa:GET:/api/contratos/texto/:tipo",
+    "rota:onboarding-web:contratos/rotas:lido:POST:/api/contratos/codigo",
+    "rota:onboarding-web:contratos/rotas:lido:POST:/api/contratos/aceite",
+    "rota:onboarding-web:contratos/rotas:corpo:GET:/api/contratos/aceites/:documento",
+    "rota:onboarding-web:contratos/rotas:corpo:GET:/api/contratos/prova",
+)
+
+registar_caso(
+    id="X-01/ts/contratos",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DOS_CONTRATOS,
+    fn=_caso_ts(
+        "contratos",
+        ROTAS_DOS_CONTRATOS,
+        com_idor=True,
+        aceitaveis_por_item={item: (403,) for item in ROTAS_DOS_CONTRATOS},
+        afirmacoes=_afirmacoes_dos_documentos,
+    ),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
