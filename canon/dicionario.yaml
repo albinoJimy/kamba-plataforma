@@ -36885,17 +36885,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.184"
     conceito: "A evidência deles"
-    canonico: "onboarding_gate.evidencia_ref ∈ {contratos:aceites, contratos:falta:<tipos>, contratos:de_ensaio, aviso:em_vigor, aviso:em_falta, aviso:de_ensaio}"
+    canonico: "onboarding_gate.evidencia_ref"
     literais:
       - "onboarding_gate.evidencia_ref"
-      - "contratos:aceites"
-      - "contratos:falta:<tipos>"
-      - "contratos:de_ensaio"
-      - "aviso:em_vigor"
-      - "aviso:em_falta"
-      - "aviso:de_ensaio"
     nomes:
       - "onboarding_gate.evidencia_ref"
+    nomes_nota:
       - "contratos"
       - "aceites"
       - "falta"
@@ -36904,7 +36899,6 @@ entradas:
       - "aviso"
       - "em_vigor"
       - "em_falta"
-    nomes_nota:
       - "x"
       - "dev"
       - "staging"
@@ -42441,17 +42435,6 @@ dominios:
       - "outro"
     seccao: "3.177"
     conceito: "O que é cada um"
-    so_no_registo: false
-  - coluna: "onboarding_gate.evidencia_ref"
-    valores:
-      - "contratos:aceites"
-      - "contratos:falta:<tipos>"
-      - "contratos:de_ensaio"
-      - "aviso:em_vigor"
-      - "aviso:em_falta"
-      - "aviso:de_ensaio"
-    seccao: "3.184"
-    conceito: "A evidência deles"
     so_no_registo: false
   - coluna: "faltaParaVender"
     valores:
