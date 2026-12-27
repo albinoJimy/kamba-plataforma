@@ -36480,6 +36480,119 @@ entradas:
     nomes_nota:
       - "base_ocupada"
     variantes_literais: []
+  - seccao: "3.176"
+    conceito: "Interruptor do ecrã"
+    canonico: "KAMBA_CONTRATOS_DA_LOJA"
+    literais:
+      - "KAMBA_CONTRATOS_DA_LOJA"
+    nomes:
+      - "KAMBA_CONTRATOS_DA_LOJA"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "contratos_por_configurar"
+    variantes_literais: []
+  - seccao: "3.176"
+    conceito: "As rotas"
+    canonico: "GET /entrar/contratos, GET /api/contratos, GET /api/contratos/texto/:tipo, POST /api/contratos/codigo, POST /api/contratos/aceite, GET /api/contratos/aceites/:documento, GET /api/contratos/prova"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.176"
+    conceito: "Em que ponto está cada contrato"
+    canonico: "sem_texto, por_aceitar, versao_nova, aceite"
+    literais:
+      - "sem_texto"
+      - "por_aceitar"
+      - "versao_nova"
+      - "aceite"
+    nomes:
+      - "sem_texto"
+      - "por_aceitar"
+      - "versao_nova"
+      - "aceite"
+    nomes_nota:
+      - "tipo"
+    variantes_literais: []
+  - seccao: "3.176"
+    conceito: "Porque não se aceitou"
+    canonico: "sem_declaracao, sem_versao_vigente, documento_por_abrir, otp, fechado, texto_mudou, numero_mudou"
+    literais:
+      - "sem_declaracao"
+      - "sem_versao_vigente"
+      - "documento_por_abrir"
+      - "otp"
+      - "fechado"
+      - "texto_mudou"
+      - "numero_mudou"
+    nomes:
+      - "sem_declaracao"
+      - "sem_versao_vigente"
+      - "documento_por_abrir"
+      - "otp"
+      - "fechado"
+      - "texto_mudou"
+      - "numero_mudou"
+    nomes_nota:
+      - "fechado"
+      - "texto_mudou"
+      - "numero_mudou"
+      - "owner_phone_changes"
+      - "feita"
+    variantes_literais: []
+  - seccao: "3.176"
+    conceito: "Texto de ensaio"
+    canonico: "ensaio, e MARCADOR_DE_ENSAIO = «a confirmar por parecer»"
+    literais:
+      - "ensaio"
+      - "MARCADOR_DE_ENSAIO"
+    nomes:
+      - "ensaio"
+      - "MARCADOR_DE_ENSAIO"
+    nomes_nota:
+      - "x"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.176"
+    conceito: "O que mudou desde a versão aceite"
+    canonico: "mudou.desde, mudou.linhas[].o ∈ {nova, tirada}"
+    literais:
+      - "mudou.desde"
+      - "mudou.linhas[].o"
+      - "nova"
+      - "tirada"
+    nomes:
+      - "mudou.desde"
+      - "mudou.linhas"
+      - "o"
+      - "nova"
+      - "tirada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.176"
+    conceito: "O desafio que a prova cita"
+    canonico: "otp_challenge_id (§3.52) = UUID v8 de sha256 do domínio kamba/onboarding/desafio/v1, do caso e da validade"
+    literais:
+      - "otp_challenge_id"
+      - "sha256"
+    nomes:
+      - "otp_challenge_id"
+      - "sha256"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.176"
+    conceito: "O signatário"
+    canonico: "signatario_ref (§3.52) = o id do registo"
+    literais:
+      - "signatario_ref"
+      - "id"
+    nomes:
+      - "signatario_ref"
+      - "id"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.177"
     conceito: "Os casos por ver"
     canonico: "platform.v_casos_por_ver"
@@ -42110,6 +42223,13 @@ dominios:
       - "mantido"
     seccao: "3.174"
     conceito: "O que deu o recurso"
+    so_no_registo: false
+  - coluna: "mudou.linhas"
+    valores:
+      - "nova"
+      - "tirada"
+    seccao: "3.176"
+    conceito: "O que mudou desde a versão aceite"
     so_no_registo: false
   - coluna: "especie"
     valores:

@@ -7127,6 +7127,21 @@ desenho e os limites estão em `tickets/KAM-538.md` e em `../docs/evidencia/KAM-
 | Limites da chave de um pedido do painel | `LIMITES_DA_CHAVE_DO_PEDIDO` | — | *proposta*. Os de cima, com 30 s por uma tranca e 35 s por instrução: o segundo toque espera pela resposta do primeiro de propósito (KAM-240) |
 | A base está ocupada | `eBaseOcupada` | — | *proposta*. Esgotou-se a espera por uma tranca, por uma instrução ou por uma ligação livre. Responde-se 503, que se repete, e o registo leva `base_ocupada` |
 
+### 3.176 O dono lê e aceita os contratos (KAM-444)
+
+*Emenda 1.307, **proposta**.* Sem DDL: usa as tabelas do §3.52. O desenho e os limites estão em `tickets/KAM-444.md` e em `../docs/evidencia/KAM-444.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor do ecrã | `KAMBA_CONTRATOS_DA_LOJA` | — | *proposta*. Só `ligada` o liga, no `onboarding-web`; **desligado por omissão**. Pede a página dos documentos (§3.169), a ligação da aplicação e a da identidade. Sem elas o ecrã não se monta e o registo do processo diz `contratos_por_configurar` |
+| As rotas | `GET /entrar/contratos`, `GET /api/contratos`, `GET /api/contratos/texto/:tipo`, `POST /api/contratos/codigo`, `POST /api/contratos/aceite`, `GET /api/contratos/aceites/:documento`, `GET /api/contratos/prova` | — | *proposta*. O registo sai da sessão, e nunca do pedido |
+| Em que ponto está cada contrato | `sem_texto`, `por_aceitar`, `versao_nova`, `aceite` | — | *proposta*. Na resposta do `GET /api/contratos`, um por `tipo` do §3.52 |
+| Porque não se aceitou | `sem_declaracao`, `sem_versao_vigente`, `documento_por_abrir`, `otp`, `fechado`, `texto_mudou`, `numero_mudou` | — | *proposta*. Na resposta do `POST /api/contratos/aceite`. Os quatro primeiros já eram do módulo. `fechado`: o registo acabou sem loja. `texto_mudou`: a base recusou, porque entrou outra versão. `numero_mudou`: houve uma troca de telefone (`owner_phone_changes` em `feita`), e o código ia para o número antigo |
+| Texto de ensaio | `ensaio`, e `MARCADOR_DE_ENSAIO` = «a confirmar por parecer» | — | *proposta*. Um texto da versão `0.x`, ou que diga o marcador, com maiúsculas ou sem elas. **Em `prod` é como se não estivesse publicado**; fora de `prod` aceita-se, e a página diz que é de ensaio |
+| O que mudou desde a versão aceite | `mudou.desde`, `mudou.linhas[].o` ∈ {`nova`, `tirada`} | — | *proposta*. Linha a linha. Acima de 250 000 comparações o trecho inteiro sai como trocado: mostra-se a mais, nunca a menos |
+| O desafio que a prova cita | `otp_challenge_id` (§3.52) = UUID v8 de `sha256` do domínio `kamba/onboarding/desafio/v1`, do caso e da validade | — | *proposta*. Não leva nada do código |
+| O signatário | `signatario_ref` (§3.52) = o `id` do registo | — | *proposta*. Quem o registo identifica, pelo NIF, pelo BI e pelo telefone |
+
 ### 3.177 Os casos que nenhuma outra lista mostra (KAM-540)
 
 *Emenda 1.303, **proposta**.* DDL na revisão `0181`: uma vista, uma função, uma leitura do acesso de excepção e dois valores no `onboarding_aviso.aviso` do §3.169. Nenhuma tabela.
