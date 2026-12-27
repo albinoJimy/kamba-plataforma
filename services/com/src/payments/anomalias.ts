@@ -29,6 +29,7 @@ import {
   ALERTA_DE_ORFAO,
   ALERTA_DE_SINAL,
   JANELAS_PROPOSTAS,
+  LIMIARES_PROPOSTOS,
   REGRAS,
   REGRA_POR_ID,
   SQL_ANOMALIAS_AJUSTES_FEITOS,
@@ -325,14 +326,23 @@ export function chaveDoSinal(sinal: Sinal): string {
   return `${sinal.regra}:${String(quem)}`;
 }
 
+/** Uma regra que conta numa conta: quantas vezes chegam, para contar outra vez o que veio depois de alguém ver. */
+export function rajadaDoSinal(sinal: Sinal): Rajada | null {
+  const id = REGRA_PELO_NOME.get(sinal.regra)?.id;
+  if (id !== "R-01" && id !== "R-02") return null;
+  return { conta: String(sinal.detalhe["account_id"]), limiar: LIMIARES_PROPOSTOS[id] };
+}
+
+/** Uma corrida de cada vez por loja, até ao fim da transacção. */
+export const SQL_UMA_DE_CADA_VEZ = "SELECT pg_advisory_xact_lock(hashtextextended('payment_anomalies:' || $1::text, 0))";
+
 /**
  * O motor trouxe um sinal de um tenant que não é o desta corrida.
  *
  * Não é defensividade solta: o `correrMotorDeAnomalias` corre **por tenant**, e
- * a fotografia dele filtra por tenant só onde o tenant é dado — as leituras de
- * eventos, cobranças, confirmações e recusas correm sob a RLS da ligação. Um
- * sinal de outro tenant aqui significa que a ligação não tinha o contexto que se
- * supôs, e nesse caso escrever era pior do que recusar.
+ * cada leitura da fotografia leva a loja, porque o `kamba_batch` as vê todas. Um
+ * sinal de outro tenant aqui significa que uma leitura deixou de a levar, e nesse
+ * caso escrever era pior do que recusar.
  */
 export class SinalDeOutroTenant extends Error {
   override readonly name = "SinalDeOutroTenant";
@@ -380,6 +390,8 @@ export function escritaSobre(bd: ClienteDeLeitura, tenantId: string): EscritaDeS
       // é a disciplina desta casa — um contexto que sobrevivesse ao `COMMIT`
       // deixava a ligação seguinte a escrever no tenant anterior.
       await bd.query(SQL_CONTEXTO, [tenantId]);
+      // Uma volta à mão ao lado da do `CronJob`: a segunda espera, e encontra os sinais da primeira.
+      await bd.query(SQL_UMA_DE_CADA_VEZ, [tenantId]);
       const vistos = new Set<string>();
       for (const sinal of sinais) {
         // **Fail-closed antes da base.** A RLS recusaria igual, e com `42501`;
@@ -409,6 +421,7 @@ export function escritaSobre(bd: ClienteDeLeitura, tenantId: string): EscritaDeS
           chargeId: sinal.chargeId,
           sinalId: _ouNulo(id),
           janela: janelaDoSinal(sinal),
+          rajada: rajadaDoSinal(sinal),
         });
       }
       return vistos.size;
@@ -418,7 +431,12 @@ export function escritaSobre(bd: ClienteDeLeitura, tenantId: string): EscritaDeS
 
 // --------------------------------------------- o que fica à frente de uma pessoa
 
-/** Uma anomalia por ver. `janela` nula: depois de vista, a mesma nunca volta. */
+export interface Rajada {
+  readonly conta: string;
+  readonly limiar: number;
+}
+
+/** Uma anomalia por ver. `janela` nula: depois de vista, a mesma só volta se entretanto tiver passado. */
 export interface AnomaliaAAbrir {
   /** Nulo: é o da cobrança. */
   readonly tenantId: string | null;
@@ -428,12 +446,16 @@ export interface AnomaliaAAbrir {
   readonly chargeId: string | null;
   readonly sinalId: string | null;
   readonly janela: string | null;
+  readonly rajada?: Rajada | null;
 }
 
 /**
  * Uma linha por anomalia enquanto ninguém a vir, e nenhuma se alguém já a viu dentro da janela.
  *
  * O índice único parcial resolve duas corridas ao mesmo tempo: a segunda só lhe acerta a hora.
+ *
+ * A R-01 e a R-02 olham para uma hora, e calá-las outra hora depois de vistas perdia uma segunda rajada. Voltam se o que
+ * veio depois de alguém ver chega, sozinho, ao limiar da regra.
  */
 export const SQL_ABRIR_ANOMALIA = `
   WITH loja AS (
@@ -445,7 +467,15 @@ export const SQL_ABRIR_ANOMALIA = `
    WHERE NOT EXISTS (
      SELECT 1 FROM platform.payment_anomalies v
       WHERE v.tenant_id = l.tenant_id AND v.chave = $4 AND v.vista_at IS NOT NULL
-        AND ($7::interval IS NULL OR v.ultima_at > now() - $7::interval))
+        AND CASE WHEN $7::interval IS NULL THEN v.passou_at IS NULL ELSE v.ultima_at > now() - $7::interval END
+        AND ($8::uuid IS NULL OR $9::int > CASE $2
+              WHEN 'hmac_invalido_em_massa' THEN (
+                SELECT count(*) FROM platform.payment_callbacks_inbox i
+                 WHERE i.account_id = $8::uuid AND i.estado = 'hmac_invalido' AND i.recebido_at > v.vista_at)
+              ELSE (
+                SELECT count(*) FROM platform.payment_events e
+                 WHERE e.tenant_id = l.tenant_id AND e.account_id = $8::uuid AND e.tipo_evento = 'pagamento_divergente'
+                   AND coalesce(e.ocorrido_at, e.recebido_at) > v.vista_at) END))
   ON CONFLICT (tenant_id, chave) WHERE vista_at IS NULL DO UPDATE SET ultima_at = now()
   RETURNING (xmax = 0) AS nova
 `;
@@ -453,7 +483,7 @@ export const SQL_ABRIR_ANOMALIA = `
 /** `true` se é nova: nem estava à espera, nem foi vista há pouco. */
 export async function abrirAnomalia(bd: ClienteDeLeitura, a: AnomaliaAAbrir): Promise<boolean> {
   const { rows } = await bd.query(SQL_ABRIR_ANOMALIA, [
-    a.tenantId, a.tipo, a.gravidade, a.chave, a.chargeId, a.sinalId, a.janela,
+    a.tenantId, a.tipo, a.gravidade, a.chave, a.chargeId, a.sinalId, a.janela, a.rajada?.conta ?? null, a.rajada?.limiar ?? null,
   ]);
   return rows[0]?.["nova"] === true;
 }

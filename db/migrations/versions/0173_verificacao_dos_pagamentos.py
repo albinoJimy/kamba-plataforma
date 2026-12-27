@@ -149,6 +149,8 @@ def _anomalias() -> None:
           vista_at     timestamptz,
           vista_por    text,
           vista_motivo text,
+          -- Do registo, e ja vista: a primeira volta que deixou de a encontrar. Se voltar, e outra vez.
+          passou_at    timestamptz,
           CONSTRAINT payment_anomalies_vista_ck CHECK (
             num_nonnulls(vista_at, vista_por, vista_motivo) IN (0, 3)
             AND (vista_por IS NULL OR vista_por ~ '^[a-z][a-z0-9-]{{1,31}}$')
@@ -169,7 +171,7 @@ def _anomalias() -> None:
     rls.enable_tenant_rls("payment_anomalies")
     op.execute(f"REVOKE ALL ON {ANOMALIAS} FROM PUBLIC")
     op.execute(
-        f"GRANT SELECT, INSERT (tenant_id, tipo, gravidade, chave, charge_id, signal_id), UPDATE (ultima_at) "
+        f"GRANT SELECT, INSERT (tenant_id, tipo, gravidade, chave, charge_id, signal_id), UPDATE (ultima_at, passou_at) "
         f"ON {ANOMALIAS} TO kamba_batch"
     )
     op.execute(f"GRANT SELECT ON {ANOMALIAS} TO kamba_audit")
@@ -188,7 +190,9 @@ def _leituras() -> None:
         BEGIN
           FOR v_c IN
             SELECT c.id, c.estado FROM platform.payment_charges c
-             WHERE EXISTS (SELECT 1 FROM platform.payment_events e WHERE e.charge_id = c.id) ORDER BY c.id
+             -- Sem eventos, uma cobranca so pode estar `iniciada`: `paga` sem nenhum e a divergencia mais grave que ha.
+             WHERE c.estado <> 'iniciada' OR EXISTS (SELECT 1 FROM platform.payment_events e WHERE e.charge_id = c.id)
+             ORDER BY c.id
           LOOP
             BEGIN
               reconstruido := platform.rebuild_charge_state(v_c.id);

@@ -57,22 +57,36 @@ motivo: compra de ensaio do dono
 ```
 
 O motivo leva 5 a 300 letras, sem telefone nem IBAN, e fica no registo com o teu nome. **Não muda o pagamento, a cobrança nem a loja:** só tira a anomalia
-da lista e do alerta. Uma igual, mais tarde, volta a aparecer; o mesmo registo mexido, não.
+da lista e do alerta. Volta a aparecer se acontecer outra vez: outra alteração no mesmo registo, um estado
+que se corrigiu e voltou a divergir, ou mais três divergências (dez avisos falsos) depois de a teres visto. Enquanto nada mudar, não volta.
 
 ## 5. Os pagamentos por verificar
 
 | O que se vê | O que se faz |
 |---|---|
 | `verificacao-dos-pagamentos` ou `anomalias-dos-pagamentos` sem *Jobs* novos | `kubectl -n kamba-staging get cronjob`: está parado (`SUSPEND`)? |
-| *Jobs* que falham | O registo diz `verificacao_dos_pagamentos_incompleta` com o código do PostgreSQL. `42501` é um privilégio que falta, `57014` um prazo que acabou. A loja vem ao lado, quando é uma só |
-| `pagamentos_por_medir` | O `onboarding-lote` não lê a base, ou não corre ([`nome-por-rever.md`](nome-por-rever.md) §5 tem os mesmos passos) |
+| *Jobs* que falham | O registo diz `verificacao_dos_pagamentos_incompleta` com o código do PostgreSQL. `42501` é um privilégio que falta, `57014` um prazo que acabou. A loja não vem no registo |
+| `pagamentos_por_medir` | O `onboarding-lote` não lê a base, ou não corre ([`nome-por-rever.md`](nome-por-rever.md) §4) |
 
-Correr uma volta à mão não estraga nada: `kubectl -n kamba-staging create job --from=cronjob/verificacao-dos-pagamentos <nome>`. Para só contar, sem gravar,
-junta `--contar` ao comando.
+Correr uma volta à mão não estraga nada: `kubectl -n kamba-staging create job --from=cronjob/verificacao-dos-pagamentos <nome>`. Para só contar, sem gravar
+(**não ensaiado em `staging`**; o número fica no registo do *Job*, em `contadas_<o que é>_<quantas>`):
+
+```bash
+kubectl -n kamba-staging create job --from=cronjob/verificacao-dos-pagamentos contar-pagamentos --dry-run=client -o json |
+  kubectl patch --local -f - --type=json -o json \
+    -p '[{"op":"add","path":"/spec/template/spec/containers/0/command/-","value":"--contar"}]' |
+  kubectl create -f -
+```
+
+**Ao ligar num ambiente novo, corre as duas tarefas à mão antes de ligar a variável no `onboarding-lote`.** Os relógios contam desde a migração, e sem uma
+volta feita o `pagamentos_por_verificar` toca logo.
 
 ## 6. Limites
 
 - O último elo de cada cobrança guarda-se **na mesma base**. Quem mexer no registo e nessa tabela não é apanhado até haver um destino fora do servidor (KAM-079).
+- Uma paragem da procura entre uma e seis horas não toca, e as duas regras da última hora (avisos falsos e valores errados) não vêem o que se passou nela.
+- Na conta da própria KAMBÁ, os valores errados contam-se loja a loja: três lojas com um cada não chegam.
+- Um segundo pagamento a mais na mesma cobrança abre outra anomalia, mas o sinal guardado é o do primeiro. O evento está no registo dos pagamentos.
 - Avisos falsos a uma conta que não cobrou nada nos últimos trinta dias não se vêem (R-02), nem os que chegarem à conta da própria KAMBÁ.
 - A comparação com o extracto (R-08) só corre quando o dono o envia (KAM-404).
 - **Uma anomalia não retém nada sozinha.** A acção sugerida pela regra fica escrita no sinal, e quem decide é uma pessoa.

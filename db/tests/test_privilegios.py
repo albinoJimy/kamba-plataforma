@@ -3081,7 +3081,7 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "procura_dia", "UPDATE"): {"vezes"},
     # KAM-533 (revisao da verificacao dos pagamentos). O lote abre uma anomalia e acerta-lhe a hora; quem a viu nao.
     ("kamba_batch", "payment_anomalies", "INSERT"): {"tenant_id", "tipo", "gravidade", "chave", "charge_id", "signal_id"},
-    ("kamba_batch", "payment_anomalies", "UPDATE"): {"ultima_at"},
+    ("kamba_batch", "payment_anomalies", "UPDATE"): {"ultima_at", "passou_at"},
     ("kamba_batch", "payment_checks", "UPDATE"): {"ultima_at", "ultima_ok_at"},
     ("kamba_batch", "payment_ledger_proofs", "UPDATE"): {"event_id", "row_hash", "provada_at"},
     # KAM-475 (revisao dos avisos guardados). De quem e o aviso, e de que evento, nao muda.

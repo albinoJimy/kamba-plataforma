@@ -179,7 +179,67 @@ class TestVerificacaoDosPagamentos(ComBilling):
         self.correr(REGISTO)
         self.assertEqual({x[2] for x in self.anomalias() if x[0] == "projeccao_divergente"}, {ilegivel, desviada})
 
+    def elos(self, cobranca: str) -> list[int]:
+        self.semente.execute("SELECT id FROM platform.payment_events WHERE charge_id = %s ORDER BY id", (cobranca,))
+        return [linha[0] for linha in self.semente.fetchall()]
+
+    def por_ver(self) -> list[str]:
+        """O que a volta de agora poe a frente de uma pessoa; e a pessoa ve-o."""
+        self.correr(REGISTO)
+        tipos = [tipo for tipo, _, _, vista in self.anomalias() if not vista]
+        self.marcar_vista(self.loja)
+        return tipos
+
+    def test_quem_viu_uma_alteracao_nao_viu_a_seguinte(self) -> None:
+        mexer = "UPDATE platform.payment_events SET valor_minor = valor_minor + 1 WHERE id = %s"
+        primeiro, *_, ultimo = self.elos(self.cobranca(estado="paga"))
+        self.assertNotEqual(primeiro, ultimo)
+        for elo in (primeiro, ultimo, ultimo):
+            self.estragar(mexer, elo)
+            self.assertEqual(self.por_ver(), ["cadeia_partida"])
+            self.assertEqual(self.por_ver(), [])
+
+    def test_o_fim_do_registo_continua_provado_depois_de_se_ver_um_corte(self) -> None:
+        cobranca = self.cobranca(estado="paga")
+        for _ in range(2):
+            self.evento(cobranca, "pagamento_duplicado", p_decisao="informativo")
+        self.assertEqual(self.por_ver(), [])
+        for _ in range(2):
+            self.estragar("DELETE FROM platform.payment_events WHERE id = %s", self.elos(cobranca)[-1])
+            self.assertEqual(self.por_ver(), ["elo_desaparecido"])
+            self.evento(cobranca, "pagamento_duplicado", p_decisao="informativo")
+            self.assertEqual(self.por_ver(), [])
+
+    def test_uma_divergencia_que_volta_aparece_outra_vez(self) -> None:
+        cobranca, por = self.cobranca(estado="paga"), "UPDATE platform.payment_charges SET estado = %s WHERE id = %s"
+        for _ in range(2):
+            self.estragar(por, "expirada", cobranca)
+            self.assertEqual(self.por_ver(), ["projeccao_divergente"])
+            self.assertEqual(self.por_ver(), [])
+            self.estragar(por, "paga", cobranca)
+            self.assertEqual(self.por_ver(), [])
+
+    def test_uma_cobranca_paga_sem_nenhum_evento_aparece(self) -> None:
+        cobranca = self.cobranca(estado="iniciada")
+        self.assertEqual(self.elos(cobranca), [])
+        self.assertEqual(self.por_ver(), [])
+        self.estragar("UPDATE platform.payment_charges SET estado = 'paga' WHERE id = %s", cobranca)
+        self.assertEqual(self.por_ver(), ["projeccao_divergente"])
+
     # ------------------------------------------------------------- o motor
+
+    def test_uma_segunda_rajada_aparece_sem_esperar_pela_hora(self) -> None:
+        def divergem(quantas: int) -> list[str]:
+            for _ in range(quantas):
+                self.evento(self.cobranca(), "pagamento_divergente", p_motivo="valor_divergente", p_decisao="rejeitada")
+            self.correr(ANOMALIAS)
+            return [tipo for tipo, _, _, vista in self.anomalias() if not vista]
+
+        self.assertEqual(divergem(3), ["pagamento_divergente_repetido"])
+        self.marcar_vista(self.loja)
+        # Duas a mais nao sao outra rajada: a regra conta tres.
+        self.assertEqual(divergem(2), [])
+        self.assertEqual(divergem(1), ["pagamento_divergente_repetido"])
 
     def test_o_motor_ve_cada_loja_e_poe_o_que_encontra_a_frente_de_uma_pessoa(self) -> None:
         orfa, dupla = self.cobranca(), self.cobranca(estado="paga")
@@ -206,6 +266,8 @@ class TestVerificacaoDosPagamentos(ComBilling):
         vistas = [(tipo, cobranca, vista) for tipo, _, cobranca, vista in self.anomalias()]
         self.assertEqual(vistas, [("pagamento_duplicado", dupla, False), ("pagamento_orfao", orfa, False)])
         self.assertEqual([x[0] for x in self.anomalias(forjada)], ["hmac_invalido_em_massa"])
+        self.semente.execute("SELECT count(*) FROM platform.fraud_signals WHERE tenant_id = %s", (self.loja,))
+        self.assertEqual(self.semente.fetchone()[0], 2, "um sinal de cada, e nao um por volta")
         self.assertEqual(self.anomalias(self.vizinha), [])
         self.semente.execute(
             "SELECT a.tipo, s.regra, s.charge_id::text FROM platform.payment_anomalies a JOIN platform.fraud_signals s "
@@ -247,6 +309,7 @@ class TestVerificacaoDosPagamentos(ComBilling):
         finally:
             self.semente.execute("GRANT EXECUTE ON FUNCTION platform.projeccoes_divergentes() TO kamba_batch")
         self.assertIn("registo_com_falhas", dito)
+        self.assertNotIn(self.loja, dito)
         self.assertEqual([x[0] for x in self.anomalias()], ["cadeia_partida"])
         depois = self.ultima_ok("registo")
         self.assertGreater(depois[0], antes[0])

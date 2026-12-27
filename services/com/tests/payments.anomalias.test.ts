@@ -141,6 +141,7 @@ function ligacao(respostas: {
         assert.equal(contextos.length, 1, "a casa le-se com o contexto da loja, que ja tem de estar definido");
         return { rows: respostas.casa ?? [] };
       }
+      if (/pg_advisory_xact_lock/.test(sql)) return { rows: [] };
       if (/set_config\('app\.tenant_id'/.test(sql)) {
         // **O contexto é obrigatório antes de escrever**, e o duplo guarda-o
         // para o ensaio o poder afirmar: a `fraud_signals` tem

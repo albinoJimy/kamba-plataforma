@@ -40,19 +40,25 @@ test("uma loja que falha não esconde as outras, e a volta não conta como boa",
     }
     return /registar_sinal/.test(sql) ? [{ id: "1" }] : [];
   });
-  const falharam: (string | null)[] = [];
-  const volta = await procurarAnomalias(noLote, AGORA, { contar: false, falhou: (_, t) => falharam.push(t) });
+  const falharam: unknown[] = [];
+  const volta = await procurarAnomalias(noLote, AGORA, { contar: false, falhou: (e) => falharam.push((e as { code: string }).code) });
   assert.deepEqual([...volta.vistas], [["pagamento_orfao", 2]]);
-  assert.deepEqual([volta.falhas, falharam], [1, [LOJAS[1]]]);
+  assert.deepEqual([volta.falhas, falharam], [1, ["57014"]]);
   assert.deepEqual(voltas(), [["anomalias", false]]);
 });
 
 test("uma anomalia que não se consegue guardar conta como falha, e as outras guardam-se", async () => {
   const abertas: unknown[] = [];
+  const escritas: string[] = [];
   const { noLote, voltas } = base((sql, valores) => {
+    escritas.push(sql);
     if (/verify_ledger_chain/.test(sql)) {
-      // Dois elos da mesma cobrança são uma anomalia: o segundo está partido porque o primeiro está.
       return [["a", 1], ["a", 2], ["b", 3]].map(([charge_id, event_id]) => ({ charge_id, event_id, sequencia: 1, falha: "x" }));
+    }
+    // Dois elos da mesma cobrança são uma anomalia, com a marca dos dois.
+    if (/string_agg/.test(sql)) {
+      assert.deepEqual(valores[0], ["1", "2", "3"]);
+      return [["a", "aa"], ["b", "bb"]].map(([charge_id, marca]) => ({ charge_id, marca }));
     }
     if (/INSERT INTO platform\.payment_anomalies/.test(sql)) {
       if (valores[4] === "a") throw new Error("x");
@@ -62,14 +68,17 @@ test("uma anomalia que não se consegue guardar conta como falha, e as outras gu
   });
   const volta = await verificarRegisto(noLote, { contar: false, falhou: () => undefined });
   assert.deepEqual([...volta.vistas], [["cadeia_partida", 2]]);
-  assert.deepEqual(abertas, ["cadeia_partida:b:3"]);
+  assert.deepEqual(abertas, ["cadeia_partida:b:bb"]);
+  assert.equal(escritas.some((sql) => /passou_at = now/.test(sql)), false);
   assert.equal(volta.falhas, 1);
   assert.deepEqual(voltas(), [["registo", false]]);
 });
 
 test("contar não escreve nada", async () => {
   const { feitas, noLote } = base((sql) =>
-    /verify_ledger_chain/.test(sql) ? [{ charge_id: "a", event_id: 1, sequencia: 1, falha: "x" }] : [],
+    /verify_ledger_chain/.test(sql)
+      ? [{ charge_id: "a", event_id: 1, sequencia: 1, falha: "x" }]
+      : /string_agg/.test(sql) ? [{ charge_id: "a", marca: "aa" }] : [],
   );
   const volta = await verificarRegisto(noLote, { contar: true, falhou: () => undefined });
   assert.deepEqual([...volta.vistas], [["cadeia_partida", 1]]);

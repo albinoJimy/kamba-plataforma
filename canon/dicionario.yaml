@@ -34904,7 +34904,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.170"
     conceito: "O que se encontrou"
-    canonico: "platform.payment_anomalies (id, tenant_id, tipo, gravidade, chave, charge_id, signal_id, detectada_at, ultima_at, vista_at, vista_por, vista_motivo)"
+    canonico: "platform.payment_anomalies (id, tenant_id, tipo, gravidade, chave, charge_id, signal_id, detectada_at, ultima_at, vista_at, vista_por, vista_motivo, passou_at)"
     literais:
       - "platform.payment_anomalies"
       - "id"
@@ -34919,6 +34919,7 @@ entradas:
       - "vista_at"
       - "vista_por"
       - "vista_motivo"
+      - "passou_at"
     nomes:
       - "platform.payment_anomalies"
       - "id"
@@ -34933,12 +34934,14 @@ entradas:
       - "vista_at"
       - "vista_por"
       - "vista_motivo"
+      - "passou_at"
     nomes_nota:
       - "tipo"
       - "cadeia_partida"
       - "projeccao_divergente"
       - "elo_desaparecido"
       - "chave"
+      - "passou_at"
     variantes_literais: []
   - seccao: "3.170"
     conceito: "Os estados que não batem"

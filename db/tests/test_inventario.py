@@ -3409,6 +3409,7 @@ INVENTARIO["payment_anomalies"] = {
     "vista_at": ("timestamp with time zone", SIM, None, "nao"),
     "vista_por": ("text", SIM, None, "nao — nome de staff, nao do titular"),
     "vista_motivo": ("text", SIM, None, "nao — texto da operacao, sem telefone nem IBAN"),
+    "passou_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
 #: Os carrinhos guardados (KAM-393). **Sem texto e sem telefone**: o que o cliente

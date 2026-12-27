@@ -51,12 +51,11 @@ async function principal(argumentos: readonly string[]): Promise<number> {
     const opcoes: OpcoesDaVolta = {
       contar,
       // O SQLSTATE, que a classe do erro não diz: distingue um privilégio que falta de um prazo que acabou.
-      falhou: (erro, tenantId) => {
-        const outcome = "verificacao_dos_pagamentos_incompleta";
-        const error_code = (erro as { code?: string }).code ?? (erro as Error).name;
-        if (tenantId === null) log.error({ outcome, error_code });
-        else log.error({ outcome, error_code, tenant_id: tenantId });
-      },
+      falhou: (erro) =>
+        log.error({
+          outcome: "verificacao_dos_pagamentos_incompleta",
+          error_code: (erro as { code?: string }).code ?? (erro as Error).name,
+        }),
     };
     const { vistas, falhas } =
       qual === "registo" ? await verificarRegisto(noLote, opcoes) : await procurarAnomalias(noLote, new Date(), opcoes);
