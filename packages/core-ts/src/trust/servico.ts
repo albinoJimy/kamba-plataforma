@@ -38,6 +38,7 @@ import {
   passoAutomatico,
   recusaDaSancao,
   risco,
+  porJulgar,
   soVendasPorMarcar,
   type Passo,
   type PoliticaDeRisco,
@@ -135,7 +136,7 @@ export class ServicoDeTrust implements EfeitosDeTrust {
    * a disparou, pelo que a mesma avaliação repetida não grava duas vezes.
    */
   async avaliarEscada(tenantId: string, gatilho: SinalGravado): Promise<readonly SancaoGravada[]> {
-    const sinais = await this.#d.repositorio.sinaisDoTenant(tenantId);
+    const sinais = porJulgar(await this.#d.repositorio.sinaisDoTenant(tenantId), await this.#d.repositorio.sancoesDoTenant(tenantId));
     const agora = this.#agora();
     const r = risco(sinais, agora, this.#p);
     const soVendas = soVendasPorMarcar(sinais, agora, this.#p);
