@@ -33,8 +33,8 @@ Os que começam por `RESPONDIDO` já tiveram resposta, e ficam à vista porque �
 
 | O que aconteceu | O comando |
 |---|---|
-| **Ligou outro número**, e foi engano | `soltar-numero <id>`: o número errado fica desligado, e ele volta a poder ligar o certo. Se ligar outro número errado, abre-se outro caso |
-| Ligou outro número, e a consola diz que **a loja já passou o passo** | `manter-numero <id>`, e abre um ticket com o id: a página não deixa voltar atrás |
+| **Ligou outro número**, e foi engano | `soltar-numero <id>`: o número errado fica desligado, e ele volta a poder ligar o certo. Se ligar outro número errado, abre-se outro caso. Se já tinha feito o teste com o número errado, repete-o com o certo |
+| Ligou outro número, e a consola diz que **o registo não está num passo em que se ligue um número** | `manter-numero <id>`, e abre um ticket com o id: o registo parou (cancelado, abandonado) ou ainda não chegou lá |
 | Ligou outro número, e **é esse que ele quer** | `manter-numero <id>`, e abre um ticket: o número confirmado no registo é o outro, e soltá-lo não chega |
 | Ligou outro número, e não sabes de quem é | `manter-numero <id>`: continua preso, e soltas depois com `soltar-numero` |
 | **O teste falhou** três vezes | Vê a causa com ele (§3), e depois `visto <id>`. Ele pode repetir o teste sem ti |

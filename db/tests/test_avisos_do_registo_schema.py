@@ -93,6 +93,25 @@ class TestAvisosDoRegisto(ComBase):
                     vale.add(fase)
             self.assertEqual(vale, certas, aviso)
 
+    def test_ligar_o_numero_depois_do_passo_so_vale_a_quem_o_soltaram(self) -> None:
+        """KAM-540. O guia fica sem numero quando uma pessoa o solta, e volta a te-lo quando o dono liga outro."""
+        consulta = ultrapassado()
+        cursor = self.ligar("admin").cursor()
+        registo, tenant = caso(cursor)
+        cursor.execute(INSERIR, (registo, tenant, "ligar_numero", None))
+        cursor.execute(
+            "INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, motivo) VALUES (%s, %s, 'falhado', 'ligacao_recusada')",
+            (registo, tenant))
+        for numero, certas in ((None, {"aguarda_es", "aguarda_catalogo", "aguarda_teste"}), ("100000000000001", {"aguarda_es"})):
+            cursor.execute("UPDATE platform.onboarding_guia SET phone_number_id = %s WHERE onboarding_id = %s", (numero, registo))
+            vale = set()
+            for fase in ("aguarda_es", "aguarda_catalogo", "aguarda_teste", "activo", "abandonado"):
+                cursor.execute("UPDATE platform.onboarding_case SET fase = %s WHERE id = %s", (fase, registo))
+                cursor.execute(f"SELECT NOT {consulta} FROM {AVISOS} a WHERE a.onboarding_id = %s", (registo,))
+                if cursor.fetchone()[0]:
+                    vale.add(fase)
+            self.assertEqual(vale, certas, numero)
+
     def test_o_aviso_da_suspensao_so_sai_enquanto_a_loja_estiver_assim(self) -> None:
         """KAM-540. O «voltou» de ontem nao chega a quem foi suspenso outra vez hoje."""
         consulta = ultrapassado()

@@ -1373,10 +1373,11 @@ DESFECHOS = {
     # revisao_caso_responder
     "numero_solto":
         "solto: o numero errado ficou desligado, e o dono pode ligar o certo na pagina. Se o registo dele ainda esta a "
-        "meio, recebe um SMS, se estiverem ligados; se a loja ja abriu, diga-lho.",
+        "meio, recebe um SMS, se estiverem ligados; se a loja ja abriu, diga-lho. Um "
+        "teste ja feito com o numero errado repete-se com o certo.",
     "numero_fora_do_passo":
-        "nada mudou: a loja ja passou o passo de ligar o numero, e a pagina nao a deixa voltar atras. Abra um ticket "
-        "com este id. `manter-numero` tira-o da espera ate la.",
+        "nada mudou: este registo nao esta num passo em que se ligue um numero (parou, ou ainda nao chegou la). Abra "
+        "um ticket com este id. `manter-numero` tira-o da espera ate la.",
     "caso_mudou":
         "nada mudou: este caso ja nao e o que viu, ha uma mudanca mais recente. Veja outra vez `casos` antes de responder.",
     "caso_por_ver": "nada mudou: veja primeiro `casos`, nesta sessao. So se responde ao que se viu.",

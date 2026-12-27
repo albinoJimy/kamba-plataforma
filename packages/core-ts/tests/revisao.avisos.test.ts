@@ -97,6 +97,15 @@ describe("avisos: os modelos de SMS (criterio 5)", () => {
     assert.equal(sms("loja_reposta"), "KAMBA: a suspensao da sua loja foi levantada. Os clientes ja conseguem comprar.");
   });
 
+  it("o que o dono le quando o numero cai antes de a loja abrir manda-o a pagina, que o deixa ligar outra vez (KAM-540)", () => {
+    const sms = (aviso: Aviso) => {
+      const m = mensagemDoAviso(aviso, null);
+      return construir(m.sms.modelo, m.sms.parametros);
+    };
+    assert.equal(sms("reconectar"), "KAMBA: o numero do WhatsApp da sua loja foi desligado. Para o ligar outra vez, volte a pagina de registo.");
+    assert.equal(sms("sincronizacao_falhou"), "KAMBA: a ligacao do numero do WhatsApp nao acabou a tempo. Para a repetir, volte a pagina de registo.");
+  });
+
   it("cada causa e o comeco exacto do seu texto", () => {
     for (const m of MOTIVOS_PUBLICOS) {
       assert.ok(TEXTO_DO_MOTIVO_PUBLICO[m].startsWith(CAUSA_DO_MOTIVO_PUBLICO[m]), m);

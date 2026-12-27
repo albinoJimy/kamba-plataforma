@@ -97,7 +97,7 @@ const FASES_DO_GUIA = "('aguarda_es', 'aguarda_catalogo', 'aguarda_teste')";
  * não os perde. **Um por tentativa de ligação**, que começa no `iniciado_at`.
  *
  * Só até a loja abrir. A uma loja aberta que perca o número avisa o KAM-441 (`numero_parado`), e dois SMS sobre o mesmo
- * eram um a mais. **Os textos não mandam o dono à página para ligar outra vez**: fora de `aguarda_es` ela recusa.
+ * eram um a mais. Nas três a página do registo deixa ligar outra vez (KAM-543), e é para lá que os textos mandam o dono.
  */
 export const SQL_ESCREVER_AVISOS_DO_GUIA = `
   INSERT INTO platform.onboarding_aviso (onboarding_id, tenant_id, aviso)
@@ -124,8 +124,11 @@ export const SQL_AVISO_ULTRAPASSADO = `((a.tentativas > 0 AND EXISTS (
   OR NOT EXISTS (SELECT 1 FROM platform.onboarding_case f WHERE f.id = a.onboarding_id AND CASE a.aviso
        WHEN 'aprovado' THEN f.fase IN ('aprovado', 'provisionando')
        WHEN 'falta_aceitar' THEN f.fase IN ('kyc_pendente', 'em_revisao')
-       WHEN 'ligar_numero' THEN f.fase = 'aguarda_es' AND NOT EXISTS (
-         SELECT 1 FROM platform.waitlist_entry w WHERE w.onboarding_id = f.id AND w.estado = 'aguardando')
+       WHEN 'ligar_numero' THEN (f.fase = 'aguarda_es' AND NOT EXISTS (
+         SELECT 1 FROM platform.waitlist_entry w WHERE w.onboarding_id = f.id AND w.estado = 'aguardando'))
+         -- Depois desse passo só falta o número a quem uma pessoa o soltou, e o guia fica sem ele até ligar outro (KAM-540).
+         OR (f.fase IN ('aguarda_catalogo', 'aguarda_teste') AND EXISTS (
+         SELECT 1 FROM platform.onboarding_guia g WHERE g.onboarding_id = f.id AND g.phone_number_id IS NULL))
        WHEN 'rejeitado' THEN f.fase = 'rejeitado' AND NOT EXISTS (
          SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = f.id AND r.estado = 'recurso_aberto')
        WHEN 'pedir_info' THEN f.fase = 'kyc_pendente' AND NOT EXISTS (
