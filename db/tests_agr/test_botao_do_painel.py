@@ -72,6 +72,19 @@ class TestAProvaDoBotao(ComAgr):
     def test_o_botao_que_o_painel_mostrou_ao_dono(self) -> None:
         self.assertTrue(self.le(self.responder()))
 
+    def test_a_linha_de_uma_lista_conta_como_botao(self) -> None:
+        """KAM-432: as razoes de recusar um pedido saem em lista, e no painel mostram-se como botoes."""
+        c = self.conversa
+        self.semente.execute(
+            "INSERT INTO platform.agent_replies (tenant_id, contact_id, conversation_id, chave, canal, texto, "
+            " lista, lista_titulo, entregue_at) "
+            "VALUES (%s, %s, %s, %s, 'painel', 'Porque?', %s::jsonb, 'Ver opções', now()) RETURNING reply_id::text",
+            (c.tenant_id, c.contact_id, c.conversation_id, f"painel.{uuid.uuid4()}:1",
+             json.dumps([{"id": "aprov:outro:x", "titulo": "Outra razão"}])))
+        reply = self.semente.fetchone()[0]
+        self.assertTrue(self.le(reply, botao="aprov:outro:x"))
+        self.assertFalse(self.le(reply, botao="aprov:sim:x"))
+
     def test_um_botao_que_a_resposta_nao_tem(self) -> None:
         reply = self.responder()
         for botao in (f"confirm:{uuid.uuid4()}", "Publicar", "editar", None):
