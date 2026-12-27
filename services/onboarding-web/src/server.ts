@@ -1007,14 +1007,6 @@ exigirComunicacaoLimpa(
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
-// **A consola da fila de revisão (KAM-196) não se monta aqui**, e não é
-// esquecimento: ela só existe atrás da identidade da equipa com MFA, e o IdP
-// que a serve não está escolhido — a escolha e as contas de staff são do
-// fundador (critério 1 do bloco). O único IdP que existe é o falso dos ensaios,
-// que não entra num processo. Montá-la sem ele era uma porta para os dados de
-// todos os onboardings; o arranque di-lo numa linha.
-log.info({ outcome: "equipa_desligada" });
-
 /** As rotas dos documentos, com o `clienteDosDocumentos` de cima. */
 function montarDocumentos(): OpcoesDosDocumentosDoDono | undefined {
   if (clienteDosDocumentos === undefined) return undefined;
@@ -1040,7 +1032,7 @@ const app = createApp(log, {
   anelDaAssinatura: [assinatura, assinaturaAnterior],
   anelDoToken: [assinatura, assinaturaAnterior],
   proxiesDeConfianca: proxiesDeConfianca(),
-}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia), undefined, montarDocumentos());
+}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia), montarDocumentos());
 
 // KAM-521. A porta só abre depois de a base responder: numa instalação o servidor antigo pára quando este
 // diz que está pronto, e o `/healthz` não consulta a base. Uma base que caia **depois** não tira o servidor

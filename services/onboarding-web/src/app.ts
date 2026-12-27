@@ -4,8 +4,9 @@
  * Substitui a vitrine Next.js no Piloto (ADR-019). O registo, o OTP e o
  * anti-abuso são o KAM-086 e vivem em `./rotas.ts`; a página guiada do Embedded
  * Signup v4 é o KAM-093 e vive em `./guia.ts`; o painel do dono é o KAM-099 e
- * vive em `./painel/`; a consola da fila de revisão é o KAM-196 e vive em
- * `./equipa/`. A troca do `code` é o KAM-016, no GWY, e não está aqui.
+ * vive em `./painel/`. A troca do `code` é o KAM-016, no GWY, e não está aqui.
+ * Quem decide um registo usa a consola por chave: a página da equipa (KAM-196)
+ * foi retirada por decisão do fundador (KAM-538).
  *
  * Hono 4.13.x por decisão de `docs/tecnica/09` §3.1: o 5.0.0-rc.0 saiu a 2026-10-08 e
  * um *release candidate* não entra em produção (E4 §2.13).
@@ -41,7 +42,6 @@ import type { Logger } from "@kamba/core-ts/logger";
 
 import { SERVICE, VERSION } from "./meta.ts";
 import { rotasDosDocumentosDoDono, type OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
-import { rotasDaEquipa, type OpcoesDaEquipa } from "./equipa/rotas.ts";
 import { rotasDoGuia, type OpcoesDoGuia } from "./guia.ts";
 import { MetricasDoPainel, TIPO_DE_CONTEUDO } from "./painel/metricas.ts";
 import { rotasDoPainel, type OpcoesDoPainel } from "./painel/rotas.ts";
@@ -52,7 +52,6 @@ export function createApp(
   inscricao?: OpcoesDasRotas,
   guia?: OpcoesDoGuia,
   painel?: OpcoesDoPainel,
-  equipa?: OpcoesDaEquipa,
   documentos?: OpcoesDosDocumentosDoDono,
 ): Hono {
   const app = new Hono();
@@ -107,9 +106,6 @@ export function createApp(
   if (inscricao !== undefined && painel !== undefined) {
     app.route("/", rotasDoPainel({ ...painel, metricas: metricasDoPainel, log }));
   }
-  // A consola da fila de revisão (KAM-196) **não** depende da inscrição: entra-se
-  // nela pela identidade da equipa, e não pelo OTP de um dono.
-  if (equipa !== undefined) app.route("/", rotasDaEquipa({ ...equipa, log }));
 
   return app;
 }

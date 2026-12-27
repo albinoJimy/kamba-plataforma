@@ -301,18 +301,6 @@ describe("KAM-538: o dono volta dias depois para ver o estado", () => {
   });
 });
 
-describe("KAM-538: a página da equipa continua desligada", () => {
-  it("sem ela montada, nenhuma das suas rotas existe", async () => {
-    const fonte = readFileSync(new URL("../src/equipa/rotas.ts", import.meta.url), "utf8");
-    const rotas = [...fonte.matchAll(/app\.(get|post|put|patch|delete)\("(\/[^"]+)"/g)].map((m) => [m[1]!.toUpperCase(), m[2]!.replaceAll(/:[a-z]+/g, REGISTO)] as const);
-    assert.ok(rotas.length >= 9, "a leitura das rotas deixou de as achar");
-    const app = createApp();
-    for (const [method, caminho] of rotas) assert.equal((await app.request(caminho, { method })).status, 404, caminho);
-    // E o processo público não a monta: ligá-la é decisão do fundador (KAM-538, parte B).
-    assert.match(readFileSync(new URL("../src/server.ts", import.meta.url), "utf8"), /equipa_desligada/);
-  });
-});
-
 describe("KAM-531: a flag e a configuração", () => {
   it("desligada, as rotas não existem e a página de registo não promete os documentos", async () => {
     const app = createApp();

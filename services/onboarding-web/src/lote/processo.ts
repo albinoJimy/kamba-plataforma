@@ -659,7 +659,7 @@ export class OperacaoForaDoLoteError extends Error {
   override readonly name = "OperacaoForaDoLoteError";
 
   constructor(operacao: string) {
-    super(`${operacao} nao corre no processo de lote: e da consola da equipa`);
+    super(`${operacao} nao corre no processo de lote: e de quem decide na consola por chave`);
   }
 }
 
@@ -762,8 +762,7 @@ export const SQL_LOJA_EXISTE = "SELECT 1 FROM platform.tenants WHERE id = $1";
  * O `aprovar` é a porta por onde passam as aprovações deste processo — a
  * decisão humana da fila e o varrimento do ciclo, e o `k1_ok` do KYC do
  * `documentos/montagem.ts`, que se monta sobre o `aprovacaoDoKyc` daqui (KAM-531) —, e é a mesma transacção que emite o `tenant.approved`. **Quem
- * aprovar por outro `OnboardingsSql`** (a consola `/equipa`, quando for ligada
- * à base) não passa por aqui: o nível nasce com a loja (KAM-530) ou na volta
+ * aprovar por outro `OnboardingsSql`** não passa por aqui: o nível nasce com a loja (KAM-530) ou na volta
  * diária, e até lá não cobra. Quando devolve `aprovado` a
  * transacção já confirmou, e o recálculo dá ao tenant o nível 0 antes de
  * qualquer cobrança: até ele correr não há nível, e sem nível o *trigger* da

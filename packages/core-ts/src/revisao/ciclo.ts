@@ -24,9 +24,8 @@
  *
  * A decisão e os efeitos não são uma transacção (ver `reaplicarEfeitos` no
  * `./servico.ts`): o caso fecha, e depois a fase do onboarding, o screening e o
- * aviso podem falhar. Quem sabe disso é quem chamou `decidir` e viu o erro — a
- * consola (`services/onboarding-web/src/equipa/rotas.ts`) —, e marca o caso
- * aqui. O ciclo reaplica-o; um caso que afinal não fechou (`estado_invalido`)
+ * aviso podem falhar. Quem sabe disso é quem chamou `decidir` e viu o erro, e
+ * marca o caso aqui. O ciclo reaplica-o; um caso que afinal não fechou (`estado_invalido`)
  * ou que não existe sai da lista, porque não há efeito a reaplicar; qualquer
  * outro erro deixa-o na lista para a volta seguinte.
  *
