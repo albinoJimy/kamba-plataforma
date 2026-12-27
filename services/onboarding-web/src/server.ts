@@ -693,11 +693,15 @@ function poolDe(
   return pool;
 }
 
-/** Os SMS da loja, se os havia, passam para o número novo do dono (KAM-552). Se falhar, param: o de antes já não recebe nada. */
+/**
+ * Os SMS da loja, se os havia, passam para o número novo do dono (KAM-552). Se falhar, param: o de antes já não recebe
+ * nada. Tenta-se quando a troca se faz e, outra vez, sempre que o dono pede o código para entrar.
+ */
 async function passarOsAvisos(tenantId: string, telefone?: Telefone): Promise<void> {
   try {
+    if (!avisosPorSmsLigados(process.env) || poolDaInscricao === null) return;
     const contacto = avisosPorSms?.contacto;
-    if (contacto === undefined || poolDaInscricao === null) return;
+    if (contacto === undefined) return log.error({ outcome: "painel_sms_por_passar", error_code: "sem_chave" });
     let novo = telefone ?? null;
     if (novo === null) {
       const casoId = await registoDaLoja(poolDaInscricao)(tenantId);
@@ -779,10 +783,11 @@ async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefi
   };
 }
 
-/** Guardado o número de uma troca do código anterior, os SMS da loja seguem-no como nas outras (KAM-552). */
+/** O número com que o dono entra é o dele: se os SMS da loja ficaram no de antes, seguem-no agora (KAM-552). */
 function aoCompletar(completar: ReturnType<typeof completarTroca>): (tenantId: string, telefone: Telefone) => Promise<void> {
   return async (tenantId, telefone) => {
-    if (await completar(tenantId, telefone)) await passarOsAvisos(tenantId, telefone);
+    await completar(tenantId, telefone);
+    await passarOsAvisos(tenantId, telefone);
   };
 }
 

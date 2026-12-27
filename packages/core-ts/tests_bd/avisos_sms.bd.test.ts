@@ -19,6 +19,7 @@ import {
   SQL_EPISODIOS_PARA_LEMBRETE,
   SQL_HISTORICO,
   SQL_LOJAS_COM_SMS,
+  SQL_NUMERO_PARADO,
   SQL_SITUACAO,
   SQL_TENANTS_SEM_CONTACTO,
   voltaDoSmsAoDono,
@@ -34,6 +35,8 @@ const NUMERO = "+244923456789";
 const MEIO_DIA = new Date(`${new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}T11:00:00.000Z`);
 
 const DIA = 86_400_000;
+/** Quando começou a sessão de quem confirma. */
+const SESSAO = new Date(MEIO_DIA.getTime() - 3_600_000);
 
 const cifra = cifraDoContacto({ versions: async () => ["k1"], getRing: async () => [KEK, null] });
 
@@ -146,7 +149,7 @@ describe("o SMS ao dono contra a base", () => {
 
   async function provar(): Promise<void> {
     assert.deepEqual(await contacto.pedir(loja, telefone()), { enviado: true });
-    assert.equal(await contacto.confirmar(loja, codigos.at(-1) ?? ""), "acertou");
+    assert.equal(await contacto.confirmar(loja, codigos.at(-1) ?? "", new Date(agora.getTime() - 1_000)), "acertou");
   }
 
   before(async () => {
@@ -222,11 +225,11 @@ describe("o SMS ao dono contra a base", () => {
     const { rows } = await admin.query("SELECT * FROM platform.owner_contacts WHERE tenant_id = $1", [loja]);
     const gravado = JSON.stringify(rows.map((r) => ({ ...r, endereco_enc: r.endereco_enc.toString("latin1") })));
     assert.ok(!gravado.includes("923456789") && !gravado.includes(codigos[0] ?? "x"), "o número ou o código em claro");
-    assert.equal(await contacto.confirmar(loja, codigos[0] === "000000" ? "111111" : "000000"), "errou");
-    assert.equal(await contacto.confirmar(loja, codigos[0] ?? ""), "acertou");
+    assert.equal(await contacto.confirmar(loja, codigos[0] === "000000" ? "111111" : "000000", SESSAO), "errou");
+    assert.equal(await contacto.confirmar(loja, codigos[0] ?? "", SESSAO), "acertou");
     assert.equal((await contacto.estado(loja)).estado, "provado");
     // Gasto o código, não prova outra vez.
-    assert.equal(await contacto.confirmar(loja, codigos[0] ?? ""), "sem_desafio");
+    assert.equal(await contacto.confirmar(loja, codigos[0] ?? "", SESSAO), "sem_desafio");
     await contacto.retirar(loja);
     assert.deepEqual(await contacto.estado(loja), { estado: "nenhum" });
     const resto = await admin.query("SELECT endereco_enc, verificado_at FROM platform.owner_contacts WHERE tenant_id = $1", [loja]);
@@ -239,20 +242,20 @@ describe("o SMS ao dono contra a base", () => {
 
   it("o código passa do prazo, esgota-se à quinta, e não serve a outra loja nem a outro número", async () => {
     await contacto.pedir(loja, telefone());
-    assert.equal(await contacto.confirmar(outra, codigos[0] ?? ""), "sem_desafio");
+    assert.equal(await contacto.confirmar(outra, codigos[0] ?? "", SESSAO), "sem_desafio");
     mais(5 * 60_000);
-    assert.equal(await contacto.confirmar(loja, codigos[0] ?? ""), "expirado");
+    assert.equal(await contacto.confirmar(loja, codigos[0] ?? "", SESSAO), "expirado");
     await contacto.pedir(loja, telefone());
     const certo = codigos[1] ?? "";
     const errado = certo === "000000" ? "111111" : "000000";
     const vistos = [];
-    for (let i = 0; i < 5; i += 1) vistos.push(await contacto.confirmar(loja, errado));
+    for (let i = 0; i < 5; i += 1) vistos.push(await contacto.confirmar(loja, errado, SESSAO));
     assert.deepEqual(vistos, ["errou", "errou", "errou", "errou", "tentativas"]);
-    assert.equal(await contacto.confirmar(loja, certo), "sem_desafio");
+    assert.equal(await contacto.confirmar(loja, certo, SESSAO), "sem_desafio");
     mais(61_000);
     await contacto.pedir(loja, telefone());
     await contacto.pedir(loja, telefone("+244911111111"));
-    assert.equal(await contacto.confirmar(loja, codigos[2] ?? ""), "errou");
+    assert.equal(await contacto.confirmar(loja, codigos[2] ?? "", SESSAO), "errou");
     assert.equal((await contacto.estado(loja)).estado, "por_provar");
   });
 
@@ -286,8 +289,8 @@ describe("o SMS ao dono contra a base", () => {
     };
     await contacto.pedir(loja, telefone(a));
     assert.deepEqual(await contacto.estado(loja), { estado: "por_provar", numeroMascarado: "••• ••• 111" });
-    assert.equal(await contacto.confirmar(loja, dosNumeros.get(a) ?? ""), "errou");
-    assert.equal(await contacto.confirmar(loja, dosNumeros.get(b) ?? ""), "acertou");
+    assert.equal(await contacto.confirmar(loja, dosNumeros.get(a) ?? "", SESSAO), "errou");
+    assert.equal(await contacto.confirmar(loja, dosNumeros.get(b) ?? "", SESSAO), "acertou");
   });
 
   it("um número que a chave já não abre diz-se ilegível, e pode trocar-se", async () => {
@@ -407,7 +410,7 @@ describe("o SMS ao dono contra a base", () => {
     await guardado(await encomenda());
     await contacto.pedir(loja, telefone());
     assert.deepEqual(await volta(), { lojas: 0, enviados: 0, falhas: 0 });
-    await contacto.confirmar(loja, codigos[0] ?? "");
+    await contacto.confirmar(loja, codigos[0] ?? "", SESSAO);
     assert.equal((await batch.query(SQL_LOJAS_COM_SMS)).rows.length, 1);
     const daApp = await app.query(SQL_LOJAS_COM_SMS);
     assert.equal(daApp.rows.length, 0);
@@ -514,12 +517,12 @@ describe("o SMS ao dono contra a base", () => {
 
   describe("KAM-552: o dono troca de número", () => {
     const NOVO = "+244933333333";
-    const trocar = (tenant: string, estado: "pendente" | "feita" | "cancelada", em = agora) =>
+    const trocar = (tenant: string, estado: "pendente" | "feita" | "cancelada", em = agora, numero = NOVO, guardado = true) =>
       admin.query(
-        "INSERT INTO platform.owner_phone_changes (tenant_id, pedido, telefone_hmac, owner_channel_wa, prazo, estado, contact_id, decidido_at) " +
-          "SELECT $1, $2, repeat('ab', 32), true, $4, $3, contact_id, CASE WHEN $3 = 'pendente' THEN NULL ELSE $4::timestamptz END " +
+        "INSERT INTO platform.owner_phone_changes (tenant_id, pedido, telefone_hmac, owner_channel_wa, prazo, estado, contact_id, decidido_at, telefone_enc) " +
+          "SELECT $1, $2, $5, true, $4, $3, contact_id, CASE WHEN $3 = 'pendente' THEN NULL ELSE $4::timestamptz END, $6 " +
           "FROM platform.contacts WHERE tenant_id = $1 LIMIT 1",
-        [tenant, `troca:${randomUUID()}`, estado, em],
+        [tenant, `troca:${randomUUID()}`, estado, em, telefone(numero).hmac, guardado ? Buffer.from([1]) : null],
       );
     const limpar = () => admin.query("DELETE FROM platform.owner_phone_changes WHERE tenant_id = ANY($1::uuid[])", [[loja, outra]]);
     const pedidoPorVer = async () => guardado(await encomenda());
@@ -575,6 +578,69 @@ describe("o SMS ao dono contra a base", () => {
       await contacto.retirar(loja);
       await trocar(loja, "feita", new Date(agora.getTime() + 1_000));
       assert.equal(await contacto.passarPara(loja, telefone(NOVO)), false, "retirado não volta");
+    });
+
+    it("o novo ouve falar do que já se tinha dito ao de antes, um pedido ou o número da loja parado", async () => {
+      await provar();
+      await pedidoPorVer();
+      assert.equal((await volta()).enviados, 1);
+      mais(INTERVALO_MS);
+      assert.equal((await volta()).enviados, 0, "ao mesmo dono não se repete");
+      await trocar(loja, "feita");
+      await contacto.passarPara(loja, telefone(NOVO));
+      mais(1_000);
+      assert.equal((await volta()).enviados, 1);
+      mais(INTERVALO_MS);
+      assert.equal((await volta()).enviados, 0);
+      const parado = async () => {
+        const c = await app.connect();
+        try {
+          return (await comTenant(c, loja, () => c.query(SQL_NUMERO_PARADO, [loja, agora]))).rows[0]?.avisado;
+        } finally {
+          c.release();
+        }
+      };
+      const canal = (await admin.query("SELECT id, avisos_meta FROM platform.tenant_channels WHERE tenant_id = $1 LIMIT 1", [loja])).rows[0];
+      await admin.query("UPDATE platform.tenant_channels SET avisos_meta = jsonb_build_object('conta', jsonb_build_object('activo', true, 'em', $2::text)) WHERE id = $1", [canal.id, agora.toISOString()]);
+      try {
+        await admin.query("INSERT INTO platform.owner_notices (tenant_id, gatilho, episodio, chave, lembrete, canal, criado_at, actualizado_at) VALUES ($1, 'canal_desligado', 'e', $2, 0, 'sms', $3, $3)", [loja, randomBytes(32).toString("hex"), agora]);
+        assert.equal(await parado(), true);
+        mais(1_000);
+        await trocar(loja, "feita");
+        assert.equal(await parado(), false);
+      } finally {
+        await admin.query("UPDATE platform.tenant_channels SET avisos_meta = $2 WHERE id = $1", [canal.id, canal.avisos_meta]);
+      }
+    });
+
+    it("quem confirma com uma sessão de antes da troca não prova nada, mesmo que ela se faça a meio", async () => {
+      await contacto.pedir(loja, telefone());
+      mais(1_000);
+      await trocar(loja, "feita");
+      mais(1_000);
+      assert.equal(await contacto.confirmar(loja, codigos.at(-1) ?? "", SESSAO), "sem_desafio");
+      assert.equal((await contacto.estado(loja)).estado, "por_provar");
+      await pedidoPorVer();
+      assert.equal((await volta()).lojas, 0);
+    });
+
+    it("enquanto uma troca do código anterior não tiver o número guardado, nenhum número recebe", async () => {
+      await trocar(loja, "feita", new Date(SESSAO.getTime() - 1_000), NOVO, false);
+      await provar();
+      await pedidoPorVer();
+      assert.equal((await volta()).enviados, 0);
+      assert.deepEqual(await contacto.estado(loja), { estado: "do_anterior" });
+    });
+
+    it("uma passagem atrasada não repõe o número do meio de duas trocas", async () => {
+      await provar();
+      mais(1_000);
+      await trocar(loja, "feita");
+      mais(1_000);
+      await trocar(loja, "feita", agora, "+244944444444");
+      assert.equal(await contacto.passarPara(loja, telefone(NOVO)), false);
+      assert.deepEqual(await contacto.estado(loja), { estado: "do_anterior" });
+      assert.equal(await contacto.passarPara(loja, telefone("+244944444444")), true);
     });
 
     it("a troca de uma loja não mexe nos avisos de outra", async () => {
