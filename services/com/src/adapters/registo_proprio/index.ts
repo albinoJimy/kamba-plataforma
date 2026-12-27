@@ -30,14 +30,10 @@
  * O que **não** é adiado, porque é a costura e não a funcionalidade:
  *
  *   1. o `ctx` verifica-se nas doze, antes de qualquer outra coisa (ISO-09);
- *   2. o `merchant_id` resolve-se de `platform.tenants` e nunca de um
- *      argumento, e um tenant sem ele **falha** em vez de consultar o Registo
- *      inteiro (critério 5);
- *   3. nenhuma consulta ao Registo sai sem `merchant_id = $1` — e isso é do
- *      repo-base, que recusa a consulta que não o nomeie (critério 4).
- *
- * As colunas `medusa_*` que este adaptador ainda lê e escreve apagam-se no
- * KAM-417 (critérios 3 e 4), e até lá o `merchant_id` continua a ser exigido.
+ *   2. um tenant que não existe em `platform.tenants` **falha** em vez de ler
+ *      uma loja vazia;
+ *   3. nenhuma consulta sai sem `tenant_id = $1` — e isso é do repo-base, que
+ *      recusa a consulta que não o nomeie (critério 4).
  */
 
 import {
@@ -105,9 +101,8 @@ import {
   reserveStock as reserveStockDoModulo,
 } from "../../reservations/index.ts";
 import {
-  idsDoRegisto,
+  exigirTenant,
   repoBase,
-  type IdsDoRegisto,
   type RepoBase,
 } from "../../repo-base/index.ts";
 import { SQL_TRANCAR_COBRANCA_DA_ENCOMENDA } from "@kamba/core-ts/pagamentos";
@@ -284,7 +279,7 @@ export class ChamadaNaoPermitidaError extends Error {
         "SQL — e a porta estreita para as duas chamadas de funcao que o " +
         "repo-base nao pode verificar, porque nao tem WHERE. Uma leitura de " +
         "tabela por aqui saia sem filtro de tenant, sem o contador de recusas " +
-        "e, no Registo da opcao B, sem RLS atras (KAM-043; KAM-042 criterio 4). " +
+        "e so com a RLS atras (KAM-043; KAM-042 criterio 4). " +
         `Usa o r.repo. SQL recusado: ${sql.replace(/\s+/g, " ").trim().slice(0, 120)}`,
     );
   }
@@ -426,9 +421,6 @@ function emMinorDoAtributo(valor: unknown): bigint | null {
   throw new TypeError("preco_minor nao e um inteiro em unidade menor");
 }
 
-/** O nome do módulo `merchant` do §3.3. Sai com as colunas `medusa_*` (KAM-417). */
-export const MODULO_MERCHANT = "merchant";
-
 /** O que o adaptador precisa que lhe dêem. */
 export interface Dependencias {
   /**
@@ -508,6 +500,8 @@ export interface Dependencias {
   readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
   /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo para pagar é o que a loja escolheu. */
   readonly prazoDaLoja?: boolean;
+  /** KAM-432 (`COM_APROVACAO_DO_DONO`): a encomenda pode nascer à espera de que a loja a aceite. */
+  readonly aprovacaoDaLoja?: boolean;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly falhouAFicha?: () => void;
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
@@ -550,13 +544,11 @@ export interface Dependencias {
  * O que uma operação do Registo recebe, já com as barreiras postas.
  *
  * Quem a escrever — KAM-043, KAM-044, KAM-045 — recebe um `repo` que **não
- * consegue** emitir uma consulta sem filtro, e um `ids` que só existe se o
- * provisionamento tiver corrido. Não há caminho por onde uma implementação
+ * consegue** emitir uma consulta sem filtro. Não há caminho por onde uma implementação
  * futura chegue à base sem passar por aqui, e é essa a forma do critério 4.
  */
 export interface Registo {
   readonly repo: RepoBase;
-  readonly ids: IdsDoRegisto;
   readonly ctx: ReturnType<typeof exigirCtx>;
   /** A `COM_STOCK_DO_DONO`. Ver o `stockDoDono` das `Dependencias`. */
   readonly stockDoDono?: boolean;
@@ -584,10 +576,10 @@ export interface Registo {
    * «esta nota e a revisão» — e a revisão adversarial respondeu o que era
    * preciso responder: um ticket futuro escreve
    * `r.emitir.query("SELECT * FROM product WHERE sku = $1", [sku])`, sem filtro
-   * de tenant, sem o contador `com_repo_filtro_em_falta_total` a disparar e,
-   * no Registo da opção B, **sem RLS atrás**. Era reabrir com outro nome o
-   * caminho que a revisão adversarial do KAM-042 fechou — «uma barreira que é
-   * uma frase não é uma barreira», e esta era uma frase.
+   * de tenant, sem o contador `com_repo_filtro_em_falta_total` a disparar e
+   * só com a RLS atrás. Era reabrir com outro nome o caminho
+   * que a revisão adversarial do KAM-042 fechou — «uma barreira que é uma frase
+   * não é uma barreira», e esta era uma frase.
    *
    * Agora o `comRegisto` passa um `ClienteSql` **embrulhado** que recusa
    * qualquer SQL que não seja uma das duas constantes (`chamadasDeFuncao`), e a
@@ -609,13 +601,13 @@ export interface Registo {
  * tem de o pedir ao `comTenant`, que é uma linha visível em revisão.
  *
  * O que fica ao alcance é o `repoBase`, exportado do `repo-base/` porque os
- * testes dele o constroem. Chamá-lo com um `merchant_id` que não venha do
- * `idsDoRegisto` é possível e é o que a prosa daquele ficheiro proíbe — e isso
- * é disciplina, não tipo. Fica dito em vez de ser dado por fechado.
+ * testes dele o constroem. Chamá-lo com um `tenant_id` que não venha do `ctx` é
+ * possível — e isso é disciplina, não tipo. Fica dito em vez de ser dado por
+ * fechado.
  */
 
 /**
- * Abre uma operação: valida o `ctx`, entra na transacção, resolve o Registo.
+ * Abre uma operação: valida o `ctx`, entra na transacção, confere o tenant.
  *
  * **Esta é a função que torna o critério 1 e o critério 5 executáveis.** O
  * `exigirCtx` corre **fora** do `comTenant`, de propósito: um `ctx` sem
@@ -639,13 +631,12 @@ export async function comRegisto<T>(
 ): Promise<T> {
   const validado = exigirCtx(ctx);
   return deps.comTenant(validado.tenantId, async (cliente) => {
-    const ids = await idsDoRegisto(cliente, validado.tenantId);
+    await exigirTenant(cliente, validado.tenantId);
     return trabalho({
-      ids,
       ctx: validado,
       stockDoDono: deps.stockDoDono === true,
       codigoDeBarras: deps.codigoDeBarras === true,
-      repo: repoBase(cliente, validado.tenantId, ids.merchantId),
+      repo: repoBase(cliente, validado.tenantId),
       emitir: chamadasDeFuncao(cliente),
     });
   });
@@ -659,7 +650,7 @@ export async function comRegisto<T>(
  * cerimónia:** sem ela, um chamador que montasse o `ctx` mal descobria-o como um
  * resultado errado em vez de uma excepção.
  *
- * A resolução do `merchant_id` **não** corre no método vazio: custava uma ida
+ * A conferência do tenant **não** corre no método vazio: custava uma ida
  * à base para devolver um erro que não depende dela. Corre no `comRegisto`, que
  * é por onde cada implementação entra, e prova-se no seu próprio teste.
  */
@@ -1080,7 +1071,7 @@ export function adaptadorRegisto(
     ): Promise<Resultado<Page<OrderView>>> {
       // **Os três casos do ISO-10 recusam-se aqui, antes da transacção**, e é
       // uma correcção que um caso vermelho apanhou: com a validação só dentro
-      // do módulo, um filtro vazio pagava uma ida à base (o `idsDoRegisto` do
+      // do módulo, um filtro vazio pagava uma ida à base (o `exigirTenant` do
       // `comRegisto`) para devolver um erro que não depende dela. O `filtroLido`
       // é puro e precisa só do anel e do tenant, que existem antes de haver
       // ligação.
@@ -1228,13 +1219,6 @@ export interface OperacoesDoCom {
   /** A importação mais recente do tenant, ou `null`. */
   obterImportacao(ctx: Ctx): Promise<ResultadoFinal<EstadoDaImportacao | null>>;
 }
-
-/**
- * O `merchant` do repo-base da leitura do canal (KAM-190). **Não é um
- * identificador**: o `vistaDoCanal` só chama o `noTenant`, e um `noMerchant` com
- * este valor não casava nenhuma linha do Registo.
- */
-const MERCHANT_QUE_O_CANAL_NAO_LE = "sem-merchant:leitura-do-canal";
 
 /**
  * As operações do COM, montadas sobre o adaptador do registo próprio.
@@ -1386,6 +1370,7 @@ export function operacoesDoCom(
         ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
         meiosOferecidos: deps.meiosOferecidos ?? [],
         prazoDaLoja: deps.prazoDaLoja === true,
+        aprovacaoDaLoja: deps.aprovacaoDaLoja === true,
         segundaPessoa: deps.segundaPessoa === true,
         ...(deps.avisoDoMeio === undefined ? {} : { avisoDoMeio: deps.avisoDoMeio }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
@@ -1423,16 +1408,11 @@ export function operacoesDoCom(
     },
 
     async vistaDoCanal(ctx: Ctx) {
-      // **Pelo `comTenant` e não pelo `comRegisto`**: este resolve o
-      // `medusa_merchant_id`, e levanta `MerchantEmFaltaError` sem ele — e o
-      // caso que mais precisa da página do canal (`aguarda_es`, antes de ligar o
-      // número) é o que ainda pode não ter loja no Medusa. A leitura do canal não
-      // toca no Registo: o repo-base daqui recebe um `merchant` que nenhuma
-      // consulta usa, e o `noMerchant` não é chamado. Achado 4 da revisão
-      // adversarial.
+      // **Pelo `comTenant` e não pelo `comRegisto`** (KAM-190): a consulta do canal
+      // já junta a `tenants`, e conferir o tenant antes era outra ida à base.
       const validado = exigirCtx(ctx);
       return deps.comTenant(validado.tenantId, (cliente) =>
-        vistaDoCanalDoModulo({ repo: repoBase(cliente, validado.tenantId, MERCHANT_QUE_O_CANAL_NAO_LE) }),
+        vistaDoCanalDoModulo({ repo: repoBase(cliente, validado.tenantId) }),
       );
     },
 

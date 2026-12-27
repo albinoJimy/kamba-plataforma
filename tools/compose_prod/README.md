@@ -31,7 +31,7 @@ Pelo `make`: `make compose-prod-lint` (gate 2), `make compose-prod-egress` e
 | 5 — réplicas, `/healthz`, portas | `lint` | forma do ficheiro |
 | 6 — compatibilidade da fila | [`../../docs/adr/ADR-L009-ensaio-da-valkey.md`](../../docs/adr/ADR-L009-ensaio-da-valkey.md) | exige a fila e os consumidores a correr |
 | 7 — SeaweedFS (D6) | [`../../docs/evidencia/KAM-076.md`](../../docs/evidencia/KAM-076.md) §6 | a **D6 está aberta** e este ticket não a decide |
-| 8 — *flags* de licença | `lint` (Chatwoot, Langfuse) e `lint_arch medusa` (Medusa) | o Medusa já tinha *lint* próprio (KAM-042) |
+| 8 — *flags* de licença | `lint` (Chatwoot, Langfuse) | a parte do Medusa saiu com ele (KAM-417) |
 | KAM-249 — a fila exige credencial e todos a apresentam | `lint` (`r_fila_com_credencial`, em `prod` e `staging`) | a credencial é uma forma no ficheiro (`${KAMBA_SECRET_QUEUE_PASSWORD:?...}`); que a fila recuse sem ela mede-se em [`../../docs/evidencia/KAM-249.md`](../../docs/evidencia/KAM-249.md) §2 |
 | KAM-249 — o S3 do `seaweedfs` exige assinatura e só ele se alcança | `lint` (`r_armazenamento_com_credencial`) | a 18333, que a 4.48 não deixa fechar, **não** se lê no ficheiro: está no anexo, §3.4, com o credor KAM-257 |
 | KAM-260 — o `docker inspect` de `prod` não mostra valores de segredo, e os segredos chegam ao processo | `inspeccao` (o facto) e `tests/test_inspeccao.py` (a forma) | o que o Docker grava num contentor só se lê criando-o; o ficheiro de cada serviço escreve-o `segredos` (ADR-L002 §1, emenda *proposta*) |
@@ -106,10 +106,10 @@ não diz, ao falhar, que foi o compose de produção que o quebrou.
 
 `admin-sem-vpn` (critério 5: «Medusa admin e Grafana só por VPN») **vê zero
 serviços**: nem o `medusa` nem o `grafana` estão no compose de produção — o
-primeiro não tem imagem publicada (KAM-042), os dois últimos são AGPL-3.0, que
+primeiro saiu do Piloto (D3, KAM-417), os dois últimos são AGPL-3.0, que
 o `ci/licenses.yaml` nega (KAM-080). É uma **sentinela**: fica verde sobre nada
 e dispara no dia em que um deles nascer com `ports:`. A forma é a mesma do
-`_rotas_internas_do_com` em [`../lint_arch/medusa.py`](../lint_arch/medusa.py),
+`_rotas_internas_do_com` em [`../lint_arch/api_interna.py`](../lint_arch/api_interna.py),
 e o canário prova que morde — o caso `admin-sem-vpn` faz nascer um Grafana com
 porta publicada.
 

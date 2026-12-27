@@ -135,14 +135,16 @@ export async function cancelarSemReferencia(
   if (
     antes === null ||
     String(antes["estado"]) !== "criada" ||
-    String(antes["confirmacao_dono"]) !== "nao_aplicavel"
+    !["nao_aplicavel", "confirmada"].includes(String(antes["confirmacao_dono"]))
   ) {
     return "fora";
   }
   // Mudar de meio estica o prazo sem subir a `version` (KAM-398): quem o fez entre a leitura do
   // lote e esta tranca ainda tem tempo de pagar.
   const agora = (e.agora?.() ?? new Date()).getTime();
-  const fim = new Date(antes["criado_at"] as string | Date).getTime() + prazoDaLinhaMs(antes["prazo_reserva_min"]) + FOLGA_DA_EXPIRACAO_MS;
+  // KAM-432: a que a loja aceitou conta de quando ela aceitou.
+  const desde = antes["confirmacao_dono_at"] ?? antes["criado_at"];
+  const fim = new Date(desde as string | Date).getTime() + prazoDaLinhaMs(antes["prazo_reserva_min"]) + FOLGA_DA_EXPIRACAO_MS;
   if (fim > agora) return "fora";
   const t = await transition(e, {
     orderId,

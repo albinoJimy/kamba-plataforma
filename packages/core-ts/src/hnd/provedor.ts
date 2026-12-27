@@ -19,6 +19,8 @@
  * 3. **O provedor em baixo degrada, não falha.** Se o `abrirConversa` levantar
  *    `ProvedorIndisponivelError`, a passagem fica `degraded` e a abertura vai
  *    para a fila: a linha existe, o painel vê o atraso, e o critério 9 é isso.
+ *    Uma loja sem a conta ou sem os segredos do atendimento faz o mesmo (KAM-447), e o
+ *    dono é avisado; só uma recusa do provedor cancela (KAM-378).
  * 4. **Uma passagem resolvida não se fecha aqui: pede-se a retoma.** É a emenda
  *    1.42 do dicionário (§3.32), e é a ordem outra vez — a pior possível, desta
  *    vez entre dois **serviços**. Até ela, o `receber` escrevia `resumed` antes
@@ -39,6 +41,7 @@
 
 import { Logger } from "../logger/index.ts";
 import type { ChannelContext } from "../chr/index.ts";
+import { CofreInacessivelError, SecretAusenteError } from "../secrets/port.ts";
 import {
   ESTADO_DE_RECUSA,
   avaliar,
@@ -46,6 +49,7 @@ import {
   type Veredicto,
 } from "./assinatura.ts";
 import {
+  AtendimentoPorConfigurarError,
   PROVEDORES,
   ProvedorIndisponivelError,
   SemPrivilegioError,
@@ -71,20 +75,24 @@ import { ESTADOS_QUE_FECHAM, concluido, estadoDe, outcomeDoProvedor } from "./es
 import {
   METRICA_HANDOFFS,
   METRICA_PENDENTES,
+  METRICA_POR_CONFIGURAR,
   METRICA_RECUSAS,
   MetricasDoHnd,
 } from "./metricas.ts";
 import {
   SQL_ABRIR_HANDOFF,
   SQL_CONTA,
+  SQL_EMITIR_POR_CONFIGURAR,
   SQL_FECHAR,
   SQL_GRAVAR_CONVERSA,
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
+  SQL_LARGAR_MENSAGEM,
   SQL_MARCAR_ABERTA,
   SQL_CANCELAR_FALHADA,
   SQL_MARCAR_DEGRADADA,
   SQL_MARCAR_RESOLVER,
+  SQL_MENSAGEM_DA_PASSAGEM,
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_PASSAGEM_E_PEDIDO,
   SQL_THREAD_DA_PASSAGEM,
@@ -104,15 +112,24 @@ export interface FilaDoEspelho {
   /**
    * `atrasoMs`: o *job* só fica disponível depois disto (KAM-343, as repetições do aviso).
    * `tentativas`: no lugar das `TENTATIVAS` da fila (o pedido que o HND não recebeu).
+   * `recuoFixoMs`: entre tentativas, no lugar do recuo exponencial (KAM-447).
    */
   enfileirar(
     jobId: string,
     carga: Readonly<Record<string, unknown>>,
-    opcoes?: { readonly atrasoMs?: number; readonly tentativas?: number },
+    opcoes?: { readonly atrasoMs?: number; readonly tentativas?: number; readonly recuoFixoMs?: number },
   ): Promise<boolean>;
   /** Quantas mensagens estão à espera. Alimenta a `hnd_mirror_pendentes`. */
   pendentes(): Promise<number>;
 }
+
+/**
+ * A abertura de uma passagem numa loja sem o atendimento configurado (KAM-447): de cinco em cinco
+ * minutos, até às 23 h da passagem (`PRAZO_DA_PASSAGEM_MS`). O recuo exponencial das outras parava ao
+ * fim de uma hora, e a configuração chega quando uma pessoa a põe. *Proposta*.
+ */
+export const RECUO_POR_CONFIGURAR_MS = 300_000;
+export const TENTATIVAS_POR_CONFIGURAR = 276;
 
 /**
  * Os motivos de uma passagem que o grafo do AGR não pediu, e por isso não espera
@@ -167,6 +184,13 @@ export interface Dependencias {
   /** O `secret` do bot de um *tenant*, para verificar os *callbacks*. */
   readonly segredoDoBot: (tenantId: string) => Promise<string>;
   /**
+   * Lê os segredos da conta de um *tenant*, sem os devolver, antes de falar com o provedor (KAM-447).
+   * Levanta o `SecretAusenteError` do cofre quando falta um, e o `CofreInacessivelError` quando ele não
+   * responde. Os três, e não só os que abrem a conversa: sem o `secret` do bot, a resposta do colega é
+   * recusada à entrada e o cliente nunca a recebe.
+   */
+  readonly conferirSegredos: (tenantId: string) => Promise<void>;
+  /**
    * Pede ao AGR que retome o grafo. O `clienteDaRetoma` do `retoma.ts`.
    *
    * **Obrigatória, e isso é a decisão.** Uma porta por omissão que não fizesse
@@ -206,6 +230,7 @@ export class Handoff implements HandoffProvider {
   readonly #refDoTokenDoUtilizador: (tenantId: string) => string;
   readonly #guardarSegredo: (ref: string, segredo: string) => Promise<void>;
   readonly #segredoDoBot: (tenantId: string) => Promise<string>;
+  readonly #conferirSegredos: (tenantId: string) => Promise<void>;
   readonly #retomar: (pedido: PedidoDeRetoma) => Promise<DesfechoDaRetoma>;
   readonly #log: Logger | undefined;
   readonly #metricas: MetricasDoHnd;
@@ -222,6 +247,7 @@ export class Handoff implements HandoffProvider {
     this.#refDoTokenDoUtilizador = dependencias.refDoTokenDoUtilizador;
     this.#guardarSegredo = dependencias.guardarSegredo;
     this.#segredoDoBot = dependencias.segredoDoBot;
+    this.#conferirSegredos = dependencias.conferirSegredos;
     this.#retomar = dependencias.retomar;
     this.#log = dependencias.log;
     this.#metricas = dependencias.metricas ?? new MetricasDoHnd();
@@ -298,6 +324,36 @@ export class Handoff implements HandoffProvider {
   }
 
   /**
+   * A conta de um *tenant* com que se pode mesmo atender (KAM-447): existe, e os segredos dela estão no
+   * cofre. O que falta é configuração por fazer, e não uma recusa do provedor: levanta
+   * `AtendimentoPorConfigurarError`, e a passagem espera em vez de se cancelar. O cofre que não responde
+   * é o provedor em baixo.
+   */
+  async #contaPronta(tenantId: string): Promise<ContaDeAtendimento> {
+    try {
+      const conta = await this.ensureAccount(tenantId);
+      await this.#conferirSegredos(tenantId);
+      return conta;
+    } catch (erro) {
+      if (erro instanceof CofreInacessivelError) throw new ProvedorIndisponivelError("o cofre nao responde");
+      const falta =
+        erro instanceof SemPrivilegioError ? "a conta" : erro instanceof SecretAusenteError ? "um segredo da conta" : null;
+      if (falta === null) throw erro;
+      this.#metricas.contar(METRICA_POR_CONFIGURAR);
+      throw new AtendimentoPorConfigurarError(falta);
+    }
+  }
+
+  /** Falta alguma coisa a esta loja para se atender? Uma dúvida (o cofre em baixo) não é uma falta. */
+  async porConfigurar(tenantId: string): Promise<boolean> {
+    if ((await this.#conta(tenantId)) === null) return true;
+    return this.#conferirSegredos(tenantId).then(
+      () => false,
+      (erro: unknown) => erro instanceof SecretAusenteError,
+    );
+  }
+
+  /**
    * Espelha uma mensagem no provedor. Idempotente por `wamid`.
    *
    * Enfileira e devolve; não chama o provedor. A fila é a idempotência (o
@@ -368,7 +424,15 @@ export class Handoff implements HandoffProvider {
     const linha = await this.#porId(tenantId, handoffId);
     if (linha === null || linha.status !== "degraded") return null;
     if (linha.external_id) return linha.external_id;
-    const conta = await this.ensureAccount(tenantId);
+    const conta = await this.#contaPronta(tenantId).catch(async (erro: unknown) => {
+      // Também se chega aqui de uma passagem que degradou com o cofre ou o Chatwoot em baixo.
+      if (erro instanceof AtendimentoPorConfigurarError) {
+        erro.passouAOutroJob = await this.#esperarConfiguracao({
+          tenantId, handoffId, conversationId: linha.conversation_id, chaveDoContacto, resumo,
+        });
+      }
+      throw erro;
+    });
     // O `abrirConversa` reencontra a conversa de uma tentativa anterior pelo atributo `handoffId`
     // (KAM-379): a nota que falhou a meio não dá segunda conversa.
     const externalId = await this.#provedor.abrirConversa({ conta, handoffId, chaveDoContacto, resumo, reencontrar: true });
@@ -474,6 +538,22 @@ export class Handoff implements HandoffProvider {
     return { conversationId: linha.conversation_id, estado: depois?.status ?? linha.status };
   }
 
+  /** O texto que espera com a passagem degradada (KAM-476), ou `null` se ela não tem um próprio. */
+  async mensagemGuardada(
+    tenantId: string,
+    handoffId: string,
+  ): Promise<{ readonly mensagem: string; readonly eventId: string | null } | null> {
+    const linha = (
+      await this.#bd.query<{ mensagem: string | null; event_id: string | null }>(SQL_MENSAGEM_DA_PASSAGEM, [tenantId, handoffId])
+    ).rows[0];
+    return linha?.mensagem ? { mensagem: linha.mensagem, eventId: linha.event_id } : null;
+  }
+
+  /** O cliente já foi avisado: o texto não fica guardado à espera do fecho (KAM-476). */
+  async largarMensagem(tenantId: string, handoffId: string): Promise<void> {
+    await this.#bd.query(SQL_LARGAR_MENSAGEM, [tenantId, handoffId]);
+  }
+
   /** Uma nota privada na conversa do provedor (KAM-343). `false` quando não há como. */
   async notaNaConversa(tenantId: string, externalId: string, texto: string): Promise<boolean> {
     const conta = await this.#conta(tenantId);
@@ -530,17 +610,17 @@ export class Handoff implements HandoffProvider {
     if (nova.rows.length === 0) {
       // A passagem já existia: **sem chamada ao provedor**. Devolve o que está.
       const linha = await this.#porId(pedido.tenantId, pedido.handoffId);
-      return {
-        externalId: linha?.external_id ?? "",
-        repetido: true,
-        estado: (linha?.status as EstadoDeHandoff | undefined) ?? "waiting",
-      };
+      const estado = (linha?.status as EstadoDeHandoff | undefined) ?? "waiting";
+      const porConfigurar = estado === "degraded" && !linha?.external_id && (await this.porConfigurar(pedido.tenantId));
+      // A primeira volta pode ter morrido com a fila em baixo, antes de lá pôr a abertura.
+      if (porConfigurar) await this.#esperarConfiguracao(pedido);
+      return { externalId: linha?.external_id ?? "", repetido: true, estado, porConfigurar };
     }
 
     let externalId: string;
     try {
       // Dentro do `try` (KAM-378): uma conta que não se obtém deixava a linha `waiting` sem conversa.
-      const conta = await this.ensureAccount(pedido.tenantId);
+      const conta = await this.#contaPronta(pedido.tenantId);
       externalId = await this.#provedor.abrirConversa({
         conta,
         handoffId: pedido.handoffId,
@@ -560,19 +640,18 @@ export class Handoff implements HandoffProvider {
         });
         throw erro;
       }
-      await this.#bd.query(SQL_MARCAR_DEGRADADA, [pedido.tenantId, pedido.handoffId]);
-      await this.#fila.enfileirar(`abertura:${pedido.handoffId}`, {
-        tenant_id: pedido.tenantId,
-        handoff_id: pedido.handoffId,
-        // A chave **opaca** e nunca o nosso `contact_id`. Ver a nota do
-        // `PedidoDeHandoff`: a carga de uma fila e um sitio de onde um
-        // identificador sai mais facilmente do que entrou.
-        chave_do_contacto: pedido.chaveDoContacto,
-        resumo: pedido.resumo,
-      });
+      const porConfigurar = erro instanceof AtendimentoPorConfigurarError;
+      await this.#bd.query(SQL_MARCAR_DEGRADADA, [
+        pedido.tenantId,
+        pedido.handoffId,
+        pedido.eventId === undefined ? null : (pedido.mensagem ?? null),
+        pedido.eventId ?? null,
+      ]);
+      if (porConfigurar) await this.#esperarConfiguracao(pedido);
+      else await this.#fila.enfileirar(`abertura:${pedido.handoffId}`, this.#cargaDaAbertura(pedido));
       this.#metricas.contar(METRICA_HANDOFFS, "degraded");
-      this.#log?.warn({ outcome: "handoff_degradado", tenant_id: pedido.tenantId });
-      return { externalId: "", repetido: false, estado: "degraded" };
+      this.#log?.warn({ outcome: porConfigurar ? "handoff_por_configurar" : "handoff_degradado", tenant_id: pedido.tenantId });
+      return { externalId: "", repetido: false, estado: "degraded", porConfigurar };
     }
 
     // **O resultado le-se, e a primeira versao descartava-o.** O
@@ -616,6 +695,35 @@ export class Handoff implements HandoffProvider {
     this.#log?.info({ outcome: "handoff_aberto", tenant_id: pedido.tenantId });
     await this.#depoisDeAbrir(pedido.tenantId, pedido.handoffId);
     return { externalId, repetido: false, estado: "waiting" };
+  }
+
+  #cargaDaAbertura(pedido: Omit<PedidoDeHandoff, "motivo" | "conversationId">): Readonly<Record<string, unknown>> {
+    return {
+      tenant_id: pedido.tenantId,
+      handoff_id: pedido.handoffId,
+      // A chave **opaca** e nunca o nosso `contact_id`. Ver a nota do
+      // `PedidoDeHandoff`: a carga de uma fila e um sitio de onde um
+      // identificador sai mais facilmente do que entrou.
+      chave_do_contacto: pedido.chaveDoContacto,
+      resumo: pedido.resumo,
+    };
+  }
+
+  /**
+   * Avisa o dono e deixa na fila a abertura que espera pela configuração (KAM-447). Pode repetir-se. O
+   * aviso primeiro: só precisa da base, e a fila em baixo levanta. Uma falha dele não desfaz a passagem:
+   * fica no registo, e a `hnd_por_configurar_total` continua a dizê-lo à operação. Devolve se o *job* é novo.
+   */
+  async #esperarConfiguracao(pedido: Omit<PedidoDeHandoff, "motivo">): Promise<boolean> {
+    await this.#bd
+      .query(SQL_EMITIR_POR_CONFIGURAR, [pedido.tenantId, pedido.conversationId])
+      .catch((erro: unknown) => {
+        this.#log?.warn({ outcome: "por_configurar_nao_dito", tenant_id: pedido.tenantId, error_code: codigoDoErro(erro) });
+      });
+    return this.#fila.enfileirar(`abertura:por_configurar:${pedido.handoffId}`, this.#cargaDaAbertura(pedido), {
+      tentativas: TENTATIVAS_POR_CONFIGURAR,
+      recuoFixoMs: RECUO_POR_CONFIGURAR_MS,
+    });
   }
 
   /** **Levanta.** Ver a nota do módulo e a do `contrato.ts`. */

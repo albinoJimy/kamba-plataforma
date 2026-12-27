@@ -40,6 +40,8 @@
  * lêem-se **dentro** desse tenant (`app.tenant_id`), e nenhum vem do pedido.
  */
 
+import { randomUUID } from "node:crypto";
+
 import type { AgentInvocation, Modo } from "../chr/contrato.ts";
 import { threadIdDe } from "../chr/contrato.ts";
 import {
@@ -49,6 +51,16 @@ import {
   desfechoDe,
   type DesfechoDoAgr,
 } from "../agr/contrato.ts";
+
+/**
+ * A flag da página do Assistente (KAM-526), no `onboarding-web` e no `agr`. Só `ligada` a liga. Igual à
+ * `VARIAVEL_DO_ASSISTENTE_NO_PAINEL` do `contexto.py`.
+ */
+export const VARIAVEL_DO_ASSISTENTE_NO_PAINEL = "KAMBA_ASSISTENTE_NO_PAINEL";
+
+export function assistenteNoPainelLigado(ambiente: Readonly<Record<string, string | undefined>>): boolean {
+  return ambiente[VARIAVEL_DO_ASSISTENTE_NO_PAINEL]?.trim() === "ligada";
+}
 
 /** O canal da resposta e da mensagem que entram pelo painel. */
 export const CANAL_DO_PAINEL = "painel";
@@ -82,6 +94,12 @@ const FORMA_DO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 /** O `wa_type` com que a mensagem do painel entra: é texto, sempre. */
 export const TIPO_DA_MENSAGEM_DO_PAINEL = "text";
+
+/** O `wa_type` de um botão que o dono carrega no painel (KAM-526). */
+export const TIPO_DO_BOTAO_DO_PAINEL = "interactive";
+
+/** A forma do `id` de um botão: a do `BOTAO_MAXIMO` e do `_BOTAO` do `contexto.py` do AGR. */
+const FORMA_DO_BOTAO_DO_PAINEL = /^[A-Za-z0-9_.:-]{1,256}$/;
 
 /** O contexto do dono no seu tenant, lido como `kamba_app`. */
 export interface ContextoDoDono {
@@ -117,6 +135,16 @@ export interface PortasDaConversa {
     readonly conversationId: string;
     readonly texto: string;
   }): Promise<string>;
+  /**
+   * Esta resposta, **entregue no painel** nesta conversa, mostrou este botão? (KAM-526) O AGR volta a
+   * conferi-lo antes do grafo: aqui responde-se cedo ao dono.
+   */
+  mostrou(pedido: {
+    readonly tenantId: string;
+    readonly conversationId: string;
+    readonly replyId: string;
+    readonly botao: string;
+  }): Promise<boolean>;
   /** Entrega a invocação ao AGR (`InvocarAgr`, abaixo). */
   invocar(invocacao: AgentInvocation): Promise<DesfechoDaEntrega>;
   /**
@@ -139,10 +167,38 @@ export interface DesfechoDaEntrega {
   readonly desfecho: DesfechoDoAgr | "desconhecido";
 }
 
+/** Porque o AGR não vai responder a um turno do painel. */
+export type SemResposta = "ocupado" | "com_pessoa" | "agr";
+
+/**
+ * Um 200 do AGR também diz «não corri» (KAM-526). Aqui não há fila que repita, e quem espera é o dono:
+ * sem isto a página prometia uma resposta que nunca chegava, e o botão desaparecia. `null` é um turno que
+ * correu; o `ignorado` fica do lado dele, porque a outra foto do mesmo álbum já teve resposta.
+ */
+export function semResposta(entrega: DesfechoDaEntrega): SemResposta | null {
+  if (entrega.estado < 200 || entrega.estado >= 300) return "agr";
+  switch (entrega.desfecho) {
+    case "descartado":
+      return "ocupado";
+    case "entregue_ao_hnd":
+      return "com_pessoa";
+    case "executado":
+    case "ignorado":
+      return null;
+    default:
+      return "agr";
+  }
+}
+
 /** O resultado de um envio. */
 export type ResultadoDoEnvio =
   | { readonly enviado: true; readonly messageId: string; readonly desfecho: DesfechoDoAgr | "desconhecido" }
-  | { readonly enviado: false; readonly motivo: "texto" | SemContexto | "agr"; readonly messageId?: string };
+  | { readonly enviado: false; readonly motivo: "texto" | SemContexto | SemResposta; readonly messageId?: string };
+
+/** O resultado de carregar num botão. */
+export type ResultadoDoBotao =
+  | { readonly carregado: true; readonly desfecho: DesfechoDoAgr | "desconhecido" }
+  | { readonly carregado: false; readonly motivo: "campo" | "nao_encontrado" | SemContexto | SemResposta };
 
 /** O texto de uma mensagem do painel, ou `null` se não serve. */
 export function textoDaMensagem(bruto: unknown): string | null {
@@ -157,7 +213,7 @@ export function textoDaMensagem(bruto: unknown): string | null {
  *
  * Sem `botao`, e é o ensaio adversarial «texto que imita um botão»: um
  * `confirm:{id}` escrito no painel é texto, e o `confirmar` do AGR só lê o
- * `botao`, que só existe num `interactive` do WhatsApp.
+ * `botao`, que só existe num `interactive` (`invocacaoDoBotao`, abaixo).
  */
 export function invocacaoDoPainel(tenantId: string, contexto: ContextoDoDono, messageId: string): AgentInvocation {
   return {
@@ -172,6 +228,35 @@ export function invocacaoDoPainel(tenantId: string, contexto: ContextoDoDono, me
     vertical: contexto.vertical,
     persona: "dono",
     message_id: messageId,
+  };
+}
+
+/**
+ * A invocação de um botão que o dono carregou no painel (KAM-526). O `wamid` leva a resposta que o
+ * mostrou, e o AGR só corre um botão que essa resposta tenha.
+ *
+ * **O envio é de cada pedido**, pela razão da foto: o `turn_id` é a chave das respostas, e com o mesmo
+ * a segunda não saía. Quem garante uma só execução é a `owner_actions`, como no WhatsApp.
+ */
+export function invocacaoDoBotao(
+  tenantId: string,
+  contexto: ContextoDoDono,
+  replyId: string,
+  botao: string,
+  envio: string = randomUUID().replace(/-/g, ""),
+): AgentInvocation {
+  return {
+    tenant_id: tenantId,
+    contact_id: contexto.contactId,
+    conversation_id: contexto.conversationId,
+    channel_id: contexto.channelId,
+    wamid: `${PREFIXO_DO_TURNO_DO_PAINEL}${replyId}.${envio}`,
+    type: TIPO_DO_BOTAO_DO_PAINEL,
+    modo: contexto.modo,
+    thread_id: threadIdDe(tenantId, contexto.contactId),
+    vertical: contexto.vertical,
+    persona: "dono",
+    botao,
   };
 }
 
@@ -203,14 +288,37 @@ export class ConversaDoDono {
       texto,
     });
     const entrega = await this.#portas.invocar(invocacaoDoPainel(tenantId, contexto, messageId));
-    if (entrega.estado < 200 || entrega.estado >= 300) {
-      return { enviado: false, motivo: "agr", messageId };
-    }
+    const falha = semResposta(entrega);
+    if (falha !== null) return { enviado: false, motivo: falha, messageId };
     return { enviado: true, messageId, desfecho: entrega.desfecho };
   }
 
   /**
-   * As entradas da conversa do dono, depois da entrada `depois`. O cursor é um
+   * Carrega num botão de uma resposta do Assistente (KAM-526). Nada se grava na conversa: o que
+   * aconteceu diz-o a resposta seguinte. Um botão que esta conversa não mostrou é `nao_encontrado`,
+   * seja de outra loja ou inventado.
+   */
+  async carregar(tenantId: string, replyId: unknown, botao: unknown): Promise<ResultadoDoBotao> {
+    if (
+      typeof replyId !== "string" || !FORMA_DO_ID.test(replyId) ||
+      typeof botao !== "string" || !FORMA_DO_BOTAO_DO_PAINEL.test(botao)
+    ) {
+      return { carregado: false, motivo: "campo" };
+    }
+    const contexto = await this.#portas.contexto(tenantId);
+    if (typeof contexto === "string") return { carregado: false, motivo: contexto };
+    const mostrou = await this.#portas.mostrou({
+      tenantId, conversationId: contexto.conversationId, replyId, botao,
+    });
+    if (!mostrou) return { carregado: false, motivo: "nao_encontrado" };
+    const entrega = await this.#portas.invocar(invocacaoDoBotao(tenantId, contexto, replyId, botao));
+    const falha = semResposta(entrega);
+    if (falha !== null) return { carregado: false, motivo: falha };
+    return { carregado: true, desfecho: entrega.desfecho };
+  }
+
+  /**
+   * As entradas da conversa do dono, depois da entrada `depois`; sem ela, **as últimas**. O cursor é um
    * `id` da conversa e não um instante, e é de propósito: um `id` que não é
    * desta conversa dá `nao_encontrado`, que o painel diz 404 — a sessão de A
    * com uma mensagem de B não aprende nada sobre ela.

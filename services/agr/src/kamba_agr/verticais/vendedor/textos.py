@@ -71,6 +71,7 @@ from .arestas import (
     PONTO_POR_LER,
     PONTO_SEM_STOCK,
     NADA_COM_TUDO,
+    PELA_DESCRICAO,
     NADA_NESSE_PRECO,
     PESQUISA_EXPIRADA,
     QUAL_DAS_OPCOES,
@@ -162,6 +163,11 @@ MSG_HUMANO_A_CAMINHO: Final = (
 MSG_DEGRADADO: Final = (
     "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui "
     "assim que puder."
+)
+#: Ao dono, no painel (KAM-526). Nao e um texto ao cliente.
+MSG_SEM_PESSOA_NO_PAINEL: Final = (
+    "Aqui no painel só responde o assistente. Para falar com uma pessoa, fale com a KAMBÁ. "
+    "Pode continuar a escrever aqui."
 )
 
 #: As alternativas do `handoff_close` ao fim das 24 h (`01` §11.4 regra 4, e o
@@ -271,6 +277,8 @@ TEXTOS_DA_JORNADA: Final = {
     # KAM-386, por aprovar. A lista dos parecidos vem logo a seguir.
     "nada_nesse_preco": "Não encontrei nada dentro desse preço. O mais parecido que a loja tem:",
     "nada_com_tudo": "Não encontrei nada com tudo o que pediu. O mais parecido que a loja tem:",
+    # KAM-415, por aprovar. O cliente disse para que serve, ou outro nome: e um palpite, e diz-se.
+    "pela_descricao": "Pelo que escreveu, pode ser isto:",
 }
 
 #: KAM-387, *proposta*. Quando a pesquisa nao da nada, ou so da artigos esgotados: o que se oferece em
@@ -735,6 +743,11 @@ TEXTOS_DOS_MEIOS: Final = {
         "Já não consigo mudar a forma de pagamento deste pedido. Prefere falar com um colega "
         "da loja?"
     ),
+    # KAM-432, *proposta*. Muda-se depois de a loja aceitar, com os dados de pagamento na mao.
+    "por_aceitar": (
+        "A loja ainda não respondeu ao seu pedido. Depois de ela o aceitar, já pode mudar a forma de "
+        "pagamento. Pode também falar com um colega da loja."
+    ),
     "por_mudar": (
         "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco. Pode "
         "também falar com um colega da loja."
@@ -914,6 +927,7 @@ FRASE_DO_AVISO: Final = {
     PESQUISA_EXPIRADA: TEXTOS_DA_JORNADA["pesquisa_expirou"],
     NADA_NESSE_PRECO: TEXTOS_DA_JORNADA["nada_nesse_preco"],
     NADA_COM_TUDO: TEXTOS_DA_JORNADA["nada_com_tudo"],
+    PELA_DESCRICAO: TEXTOS_DA_JORNADA["pela_descricao"],
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do
     # turno (`unknown_reply`), e por isso perguntas e nao avisos.
     TERMO_AMBIGUO: (

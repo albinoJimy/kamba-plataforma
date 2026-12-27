@@ -65,8 +65,9 @@ mais provável enquanto a política não estiver calibrada:
   pelo lote) e procurar um padrão comum.
 - **A política de risco está a limitar lojas honestas.** Os pesos, a meia-vida e os dois limiares
   são *proposta* (`POLITICA_DE_RISCO`, `../../packages/core-ts/src/trust/regras.ts`). Uma
-  `limitacao` automática bloqueia produtos novos, e cada uma é recorrível: um surto delas enche a
-  fila de recursos.
+  `limitacao` automática bloqueia produtos novos, e cada uma é recorrível no painel desde o KAM-529: um surto delas enche a
+  fila de recursos ([`limitacao-por-decidir.md`](limitacao-por-decidir.md)). Desde a versão 1.1.0, as vendas
+  pagas que a loja não deu por entregues, sozinhas, param no aviso e abrem um caso para uma pessoa.
 
 **Não se desliga a escada à mão.** Mudar a política é mudar a versão dela, e isso é uma alteração
 de código revista — não uma operação.
@@ -186,3 +187,4 @@ dizer que o servidor deixou de escrever o `jsonlog`. **Enquanto dura, a regra do
 | 0.3 | Novembro 2026 | KAM-219: o §5, a regra `confianca_tecto_escrita_recusada` | Equipa KAMBÁ |
 | 0.4 | Novembro 2026 | KAM-225: o §6 e o §7, as regras `confianca_tecto_recusado_no_registo` e `registo_pg_registo_parado`, e o fim do §5 a apontar para o §6 | Equipa KAMBÁ |
 | 0.5 | Novembro 2026 | KAM-251: o `onboarding_provisionamento` na lista dos processos que servem a `tenant_guard_tecto_recusado_total` | Equipa KAMBÁ |
+| 0.6 | Dezembro 2026 | KAM-529: o §3 aponta para o recurso que o dono pede no painel, e diz o que fazem as vendas por marcar | Equipa KAMBÁ (redigido por agente) |

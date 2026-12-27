@@ -1,14 +1,15 @@
 /**
- * O repositório base — a injecção de `tenant_id`/`merchant_id` (KAM-042).
+ * O repositório base — a injecção de `tenant_id` (KAM-042).
  *
  * **A primeira barreira de isolamento do COM vive aqui**, e a RLS do esquema
  * `platform` é a segunda (`docs/tecnica/03` §5.5). A ordem importa: a RLS
  * protege de um `WHERE` esquecido, **não** de código que escolha o tenant
- * errado — é textualmente o RR-01 —, e no Registo da opção B não há RLS
- * nenhuma, porque o Medusa não é multi-tenant nativo e os seus *links*
- * «store only the IDs of the linked records and do not hold a foreign key
- * constraint» (§3.3, CONFIRMADO no KAM-041). Logo, no lado do Registo, **esta é
- * a única barreira que existe**.
+ * errado — é textualmente o RR-01.
+ *
+ * **Houve um segundo filtro, o `merchant_id`**, para o Registo num Medusa, onde
+ * não havia RLS atrás. A D3 fechou pelo registo próprio, no `platform`, e o
+ * filtro, a coluna e o erro dele saíram no KAM-417. Os exemplos abaixo são da
+ * altura dele, e as regras que ensinaram valem para o `tenant_id`.
  *
  * ## O desenho, e a razão de ter mudado
  *
@@ -98,20 +99,15 @@ export const METRICA_CONSULTAS = "com_repo_consultas_total";
  */
 
 /**
- * Os dois filtros, e porque são dois e não um.
- *
- * `tenant`   o esquema `platform`, onde a coluna é `tenant_id` e há RLS atrás.
- * `merchant` o Registo da opção B, onde a coluna é `merchant_id` e **não há
- *            nada atrás**. É o `platform.tenants.medusa_merchant_id` do tenant,
- *            resolvido uma vez por operação — e nunca um valor do chamador.
+ * O filtro, que é também a etiqueta das duas métricas: o esquema `platform`,
+ * onde a coluna é `tenant_id` e há RLS atrás.
  */
-export const FILTROS = ["tenant", "merchant"] as const;
+export const FILTROS = ["tenant"] as const;
 export type Filtro = (typeof FILTROS)[number];
 
-/** A coluna que cada filtro exige no predicado. */
+/** A coluna que o filtro exige no predicado. */
 export const COLUNA_DO_FILTRO: Readonly<Record<Filtro, string>> = {
   tenant: "tenant_id",
-  merchant: "merchant_id",
 };
 
 /** Identificadores SQL que o `inserir` aceita. Sem aspas, sem esquisitices. */
@@ -183,24 +179,10 @@ export class FiltroEmFaltaError extends Error {
   override readonly name = "FiltroEmFaltaError";
   constructor(filtro: Filtro, razao: string, sql: string) {
     super(
-      `o repo-base recusou a consulta: ${razao}. No Registo da opcao B nao ha ` +
-        "RLS atras desta barreira, pelo que uma consulta sem filtro nao " +
-        "devolve zero linhas — devolve as de todos os tenants " +
-        `(KAM-042, criterio 4). Exige-se "${COLUNA_DO_FILTRO[filtro]} = $1" ` +
+      `o repo-base recusou a consulta: ${razao}. A RLS e a segunda barreira ` +
+        "e nao dispensa esta: nao protege de codigo que escolha o tenant " +
+        `errado (KAM-042, criterio 4). Exige-se "${COLUNA_DO_FILTRO[filtro]} = $1" ` +
         `depois do WHERE. SQL recusado: ${resumir(sql)}`,
-    );
-  }
-}
-
-/** O `merchant_id` do tenant não está provisionado. Falha fechada. */
-export class MerchantEmFaltaError extends Error {
-  override readonly name = "MerchantEmFaltaError";
-  constructor(tenantId: string) {
-    super(
-      `o tenant ${tenantId} nao tem medusa_merchant_id em platform.tenants: ` +
-        "o provisionamento do criterio 5 nao correu para ele, e uma consulta " +
-        "ao Registo sem merchant_id devolvia as linhas de todos os tenants " +
-        "(KAM-042, criterio 5)",
     );
   }
 }
@@ -208,11 +190,7 @@ export class MerchantEmFaltaError extends Error {
 /**
  * O tenant não existe em `platform.tenants`, ou está `deleted_at`.
  *
- * **Distinto do `MerchantEmFaltaError`**, e a distinção é do critério 1, que
- * nomeia «tenant inexistente» à parte: um tenant que não existe é um `ctx`
- * montado contra um id que ninguém criou — um defeito de quem chama —, e um
- * tenant sem `merchant_id` é um provisionamento que falta. Com um erro só, quem
- * opera o *script* da Fase 0 não sabia qual dos dois tinha.
+ * É um `ctx` montado contra um id que ninguém criou — um defeito de quem chama.
  */
 export class TenantDesconhecidoError extends Error {
   override readonly name = "TenantDesconhecidoError";
@@ -281,25 +259,16 @@ export interface Insercao {
 /**
  * O que o repo-base devolve a quem o usa.
  *
- * Quatro operações, e a separação é a barreira:
+ * Duas operações, e a separação é a barreira:
  *
- *   `noTenant`/`noMerchant`      `SELECT`, `UPDATE` e `DELETE`, com o predicado
- *                                verificado **depois do `WHERE`**
- *   `inserirNoTenant`/`…Merchant` o `INSERT`, cujo SQL é **construído** aqui com
- *                                a coluna do filtro — não há como o esquecer
- *
- * Com um método só e um parâmetro de filtro, o sítio onde se escolhe o filtro
- * era o sítio onde se podia escolher o errado, e ficava invisível na chamada.
+ *   `noTenant`          `SELECT`, `UPDATE` e `DELETE`, com o predicado verificado
+ *                       **depois do `WHERE`**
+ *   `inserirNoTenant`   o `INSERT`, cujo SQL é **construído** aqui com a coluna do
+ *                       filtro — não há como o esquecer
  */
 export interface RepoBase {
   /** `SELECT`/`UPDATE`/`DELETE` no `platform`, com `tenant_id = $1` no `WHERE`. */
   noTenant(
-    sql: string,
-    parametros?: readonly unknown[],
-  ): Promise<readonly Readonly<Record<string, unknown>>[]>;
-
-  /** O mesmo no Registo, com `merchant_id = $1` no `WHERE`. */
-  noMerchant(
     sql: string,
     parametros?: readonly unknown[],
   ): Promise<readonly Readonly<Record<string, unknown>>[]>;
@@ -309,57 +278,32 @@ export interface RepoBase {
     insercao: Insercao,
   ): Promise<readonly Readonly<Record<string, unknown>>[]>;
 
-  /** `INSERT` no Registo. O `merchant_id` é escrito pelo repo-base. */
-  inserirNoMerchant(
-    insercao: Insercao,
-  ): Promise<readonly Readonly<Record<string, unknown>>[]>;
-
   /** O `tenant_id` que este repo-base injecta. Para o *log* e as métricas. */
   readonly tenantId: string;
 }
 
-/** A consulta que resolve o `merchant_id` de um tenant. Lida pelo gate 8. */
-export const SQL_MERCHANT_DO_TENANT =
-  "SELECT medusa_merchant_id, medusa_sales_channel_id " +
-  "FROM platform.tenants WHERE id = $1 AND deleted_at IS NULL";
+/** O tenant existe e não foi apagado? */
+export const SQL_TENANT_EXISTE =
+  "SELECT 1 FROM platform.tenants WHERE id = $1 AND deleted_at IS NULL";
 
 /**
- * O par de identificadores do Registo, para um tenant.
+ * Falha fechada para um tenant que não existe (KAM-042, critério 1).
  *
- * Lê-se **de `platform.tenants`**, uma vez por operação, e nunca de um
- * argumento. A razão é o RR-01 do `seguranca/riscos_residuais.md`, citado no
- * §5.4: «a RLS protege de um `WHERE` esquecido, não de código que escolha o
- * tenant errado». Com o `merchant_id` a vir do chamador, a porta aceitava o do
- * tenant B com o `ctx` de A e **nada o impedia** — o *link* do Medusa não tem
- * FK (§3.3). O ISO-58 do spike é a mesma classe de defeito noutra coluna (a FK
- * do `contact_id`, que a PK de `contacts` satisfaz sem o tenant) e é de lá que
- * vem a lição, não a medição desta.
+ * Uma vez por operação, dentro da transacção dela. Sem isto, um `ctx` com um id
+ * bem formado e inventado lia zero linhas, que é a mesma resposta de uma loja
+ * vazia.
  */
-export interface IdsDoRegisto {
-  readonly merchantId: string;
-  readonly salesChannelId: string | null;
-}
-
-export async function idsDoRegisto(
+export async function exigirTenant(
   cliente: ClienteSql,
   tenantId: string,
-): Promise<IdsDoRegisto> {
+): Promise<void> {
   if (!eUuid(tenantId)) throw new TenantInvalidoError(tenantId);
-  const { rows } = await cliente.query(SQL_MERCHANT_DO_TENANT, [tenantId]);
+  const { rows } = await cliente.query(SQL_TENANT_EXISTE, [tenantId]);
   if (rows.length === 0) throw new TenantDesconhecidoError(tenantId);
-  const merchantId = rows[0]?.["medusa_merchant_id"];
-  if (typeof merchantId !== "string" || merchantId.length === 0) {
-    throw new MerchantEmFaltaError(tenantId);
-  }
-  const canal = rows[0]?.["medusa_sales_channel_id"];
-  return {
-    merchantId,
-    salesChannelId: typeof canal === "string" && canal.length > 0 ? canal : null,
-  };
 }
 
 /**
- * Um repo-base ligado a um cliente, a um tenant e a um `merchant_id`.
+ * Um repo-base ligado a um cliente e a um tenant.
  *
  * Recebe o cliente **já dentro** de uma transacção com `app.tenant_id`
  * definido: quem o monta é o adaptador, dentro do `comTenant`. O repo-base não
@@ -371,12 +315,8 @@ export async function idsDoRegisto(
 export function repoBase(
   cliente: ClienteSql,
   tenantId: string,
-  merchantId: string,
 ): RepoBase {
   if (!eUuid(tenantId)) throw new TenantInvalidoError(tenantId);
-  if (typeof merchantId !== "string" || merchantId.length === 0) {
-    throw new MerchantEmFaltaError(tenantId);
-  }
 
   function recusar(filtro: Filtro, razao: string, sql: string): never {
     CONTADORES.contar(CONTADORES.filtroEmFalta, filtro);
@@ -395,9 +335,7 @@ export function repoBase(
     if (/^\s*insert\b/i.test(limpo)) {
       recusar(
         filtro,
-        `um INSERT nao se verifica, constroi-se: usa inserirNo${
-          filtro === "tenant" ? "Tenant" : "Merchant"
-        }, que escreve a coluna ${coluna}`,
+        `um INSERT nao se verifica, constroi-se: usa inserirNoTenant, que escreve a coluna ${coluna}`,
         sql,
       );
     }
@@ -456,7 +394,7 @@ export function repoBase(
         throw new IdentificadorInvalidoError(nome);
       }
       if (nome === coluna) {
-        // Dar o filtro nos valores era a mesma porta que o `merchant_id` do
+        // Dar o filtro nos valores era aceitar o tenant do
         // chamador: recusa-se, e a coluna continua a ser escrita por esta casa.
         throw new IdentificadorInvalidoError(
           `${nome} (a coluna do filtro e escrita pelo repo-base)`,
@@ -482,9 +420,6 @@ export function repoBase(
     tenantId,
     noTenant: (sql, parametros = []) =>
       consultar("tenant", tenantId, sql, parametros),
-    noMerchant: (sql, parametros = []) =>
-      consultar("merchant", merchantId, sql, parametros),
     inserirNoTenant: (insercao) => inserir("tenant", tenantId, insercao),
-    inserirNoMerchant: (insercao) => inserir("merchant", merchantId, insercao),
   };
 }

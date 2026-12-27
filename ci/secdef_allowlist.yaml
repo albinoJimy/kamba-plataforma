@@ -720,6 +720,46 @@ funcoes:
       o efeito, e quem grava a decisao do screening continua a ser o `kamba_batch` (`0073`).
       `db/tests_pagamentos/test_uma_pessoa_decide_o_nome.py` mede as recusas, os papeis e os tenants.
 
+  - funcao: platform.loja_limitacao()
+    adr: ADR-013
+    razao: >-
+      A limitacao em vigor, como o dono a pode ver no painel (KAM-529): desde quando, se foi automatica e em que
+      ponto esta o recurso. O `kamba_app` nao le a `review_case`. Nunca devolve sinais, risco nem o motivo interno
+      (KAM-097, criterio 9). So o tenant do contexto. `EXECUTE` so do `kamba_app`.
+      `db/tests_pagamentos/test_uma_pessoa_decide_o_recurso.py`.
+
+  - funcao: platform.loja_recorrer_da_limitacao()
+    adr: ADR-013
+    razao: >-
+      O dono pede que uma pessoa reveja a limitacao em vigor (KAM-529). O `kamba_app` nao escreve na
+      `review_case`, e continua a nao escrever: aqui so entra um caso `recurso`, sem argumentos, uma vez por
+      limitacao, no tenant do contexto. `EXECUTE` so do `kamba_app`.
+      `db/tests_pagamentos/test_uma_pessoa_decide_o_recurso.py`.
+
+  - funcao: platform.revisao_limitacao_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA decide se uma loja fica limitada (KAM-529). A forma e as razoes da
+      `revisao_nome_decidir`: so um caso `recurso` de uma sancao, ou o das vendas por marcar, a espera, no tenant do contexto. Marca o efeito,
+      e quem levanta a limitacao continua a ser o `kamba_batch`.
+      `db/tests_pagamentos/test_uma_pessoa_decide_o_recurso.py` mede as recusas, os papeis e os tenants.
+
+  - funcao: platform.confirmadores_das_anomalias(p_desde timestamp with time zone)
+    adr: ADR-013
+    razao: >-
+      Quem confirma pagamentos na loja, para a regra da auto-compra do motor de anomalias (KAM-533). O
+      `kamba_batch` nao le a `contacts`, e continua a nao ler: recebe os ids, e o `phone_hmac` so quando ele
+      ja e o `payer_hmac` de uma cobranca da loja, que o papel le. So o tenant do contexto. `EXECUTE` so do
+      `kamba_batch`. `db/tests_pagamentos/test_uma_pessoa_ve_a_anomalia.py`.
+
+  - funcao: platform.anomalia_marcar_vista(p_anomalia uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA diz que viu uma anomalia de pagamento, e porque (KAM-533). O `kamba_breakglass`, o
+      unico com `EXECUTE`, nao toca na tabela, e o nome vem da chave com que se entrou. Nao muda o pagamento, a
+      cobranca nem a loja, e deixa a linha de `audit_log`. So o tenant do contexto.
+      `db/tests_pagamentos/test_uma_pessoa_ve_a_anomalia.py` mede as recusas, os papeis e os tenants.
+
   - funcao: platform.revisao_documentos_ler()
     adr: ADR-013
     razao: >-
@@ -751,7 +791,8 @@ funcoes:
     adr: ADR-013
     razao: >-
       O que o portao do acesso de excepcao mostra a quem decide pagamentos (KAM-484): retidos, paradas,
-      `payment.*` na fila de mortos, nomes de produtos por rever (KAM-503), e as lojas. **De todas as lojas**, uma a uma, porque quem decide
+      `payment.*` na fila de mortos, nomes de produtos por rever (KAM-503), lojas por
+      limitar ou soltar (KAM-529), anomalias de pagamento por ver (KAM-533), e as lojas. **De todas as lojas**, uma a uma, porque quem decide
       ainda nao sabe qual e: a politica `breakglass_lojas` deixa o dono ler a `tenants` so com a variavel
       que a funcao liga e desliga. Devolve listas de colunas fechadas, sem o erro do evento. O
       `kamba_breakglass`, o unico com `EXECUTE`, nao le tabela nenhuma.

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.297"
+versao_dicionario: "1.295"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -732,7 +732,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.2"
     conceito: "Acções auditadas"
-    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle, order.contact_number_view, order.address_view, reservation.release, reservation.extend, order.correct, customer.record_view}"
+    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle, order.contact_number_view, order.address_view, reservation.release, reservation.extend, order.correct, customer.record_view, order.owner_decide}"
     literais:
       - "action"
       - "price.update"
@@ -767,6 +767,7 @@ entradas:
       - "reservation.extend"
       - "order.correct"
       - "customer.record_view"
+      - "order.owner_decide"
     nomes:
       - "action"
       - "price.update"
@@ -801,6 +802,7 @@ entradas:
       - "reservation.extend"
       - "order.correct"
       - "customer.record_view"
+      - "order.owner_decide"
     nomes_nota:
       - "order_id"
       - "entity_id"
@@ -1374,7 +1376,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain, tenant.limitation_changed, conversation.handoff_blocked, order.owner_confirmed"
     literais:
       - "order.created"
       - "order.paid"
@@ -1431,6 +1433,9 @@ entradas:
       - "order.delivery_changed"
       - "catalog.name_reviewed"
       - "conversation.order_uncertain"
+      - "tenant.limitation_changed"
+      - "conversation.handoff_blocked"
+      - "order.owner_confirmed"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1487,15 +1492,22 @@ entradas:
       - "order.delivery_changed"
       - "catalog.name_reviewed"
       - "conversation.order_uncertain"
+      - "tenant.limitation_changed"
+      - "conversation.handoff_blocked"
+      - "order.owner_confirmed"
     nomes_nota:
-      - "conversation.order_uncertain"
+      - "order.owner_confirmed"
+      - "order"
+      - "order_id"
+      - "conversation.handoff_blocked"
       - "conversation"
+      - "tenant.limitation_changed"
+      - "tenant"
+      - "conversation.order_uncertain"
       - "catalog.name_reviewed"
       - "sku"
       - "order.delivery_changed"
-      - "order"
       - "payment.not_completed"
-      - "order_id"
       - "desfecho"
       - "conversation.notice_held"
       - "order.preparation_changed"
@@ -1988,7 +2000,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.6"
     conceito: "Esquemas"
-    canonico: "platform, lg, dat, idx, servicos, esquemas do Medusa"
+    canonico: "platform, lg, dat, idx, servicos"
     literais:
       - "platform"
       - "lg"
@@ -3567,18 +3579,21 @@ entradas:
     variantes_literais: []
   - seccao: "3.15"
     conceito: "Métricas do handoff"
-    canonico: "hnd_handoff_total, hnd_callback_rejeitado_total, hnd_mirror_pendentes, hnd_mensagem_perdida_total"
+    canonico: "hnd_handoff_total, hnd_callback_rejeitado_total, hnd_mirror_pendentes, hnd_mensagem_perdida_total, hnd_por_configurar_total"
     literais:
       - "hnd_handoff_total"
       - "hnd_callback_rejeitado_total"
       - "hnd_mirror_pendentes"
       - "hnd_mensagem_perdida_total"
+      - "hnd_por_configurar_total"
     nomes:
       - "hnd_handoff_total"
       - "hnd_callback_rejeitado_total"
       - "hnd_mirror_pendentes"
       - "hnd_mensagem_perdida_total"
+      - "hnd_por_configurar_total"
     nomes_nota:
+      - "hnd_por_configurar_total"
       - "hnd_mensagem_perdida_total"
       - "motivo"
       - "esgotada"
@@ -4380,7 +4395,9 @@ entradas:
       - "humano"
       - "aviso"
       - "conversation_id"
-      - "n"
+      - "resumo"
+      - "do"
+      - "wamid"
       - "count"
       - "tenant_id"
       - "idempotency_key"
@@ -8320,7 +8337,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA, SEM_ENTREGA, SEM_LEVANTAMENTO, ZONA_INDISPONIVEL, ZONA_POR_ESCOLHER, FORA_DAS_ZONAS, BAIRRO_DE_OUTRA_ZONA, MORADA_ANTES_DA_ZONA, PIN_ANTES_DA_ZONA, PIN_POR_LER, ENTREGA_POR_LER, ENTREGA_OUTRA_MENSAGEM, MORADA_POR_REPETIR, PEDIDO_POR_CANCELAR, NADA_NESSE_PRECO, NADA_COM_TUDO}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA, SEM_ENTREGA, SEM_LEVANTAMENTO, ZONA_INDISPONIVEL, ZONA_POR_ESCOLHER, FORA_DAS_ZONAS, BAIRRO_DE_OUTRA_ZONA, MORADA_ANTES_DA_ZONA, PIN_ANTES_DA_ZONA, PIN_POR_LER, ENTREGA_POR_LER, ENTREGA_OUTRA_MENSAGEM, MORADA_POR_REPETIR, PEDIDO_POR_CANCELAR, NADA_NESSE_PRECO, NADA_COM_TUDO, PELA_DESCRICAO}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8402,6 +8419,7 @@ entradas:
       - "PEDIDO_POR_CANCELAR"
       - "NADA_NESSE_PRECO"
       - "NADA_COM_TUDO"
+      - "PELA_DESCRICAO"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8484,6 +8502,7 @@ entradas:
       - "PEDIDO_POR_CANCELAR"
       - "NADA_NESSE_PRECO"
       - "NADA_COM_TUDO"
+      - "PELA_DESCRICAO"
     nomes_nota:
       - "retrieve"
       - "cart_build"
@@ -9947,7 +9966,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, cart:seguir:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, comprovativo:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, dia:{numero_publico}:{AAAA-MM-DD}:{periodo}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, cart:seguir:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, comprovativo:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, aprov:sim:{order_id}, aprov:nao:{order_id}, aprov:{motivo}:{order_id}, dia:{numero_publico}:{AAAA-MM-DD}:{periodo}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9974,6 +9993,9 @@ entradas:
       - "desistir:{numero_publico}"
       - "desistir:sim:{numero_publico}"
       - "desistir:nao:{numero_publico}"
+      - "aprov:sim:{order_id}"
+      - "aprov:nao:{order_id}"
+      - "aprov:{motivo}:{order_id}"
       - "dia:{numero_publico}:{AAAA-MM-DD}:{periodo}"
       - "ponto:{id}"
       - "meio:{meio}:{cart_id}"
@@ -10021,6 +10043,9 @@ entradas:
       - "desistir"
       - "sim"
       - "nao"
+      - "aprov"
+      - "order_id"
+      - "motivo"
       - "dia"
       - "AAAA"
       - "MM"
@@ -10116,11 +10141,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.29.1"
+    canonico: "1.29.2"
     literais:
-      - "1.29.1"
+      - "1.29.2"
     nomes: []
     nomes_nota:
+      - "PELA_DESCRICAO"
       - "corr"
       - "sugestao"
       - "cart"
@@ -11089,6 +11115,8 @@ entradas:
       - "hnd"
       - "bot"
       - "lint_arch"
+      - "api"
+      - "interna"
       - "medusa"
     variantes_literais: []
   - seccao: "3.39"
@@ -11108,7 +11136,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Sessenta e cinco, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record"
+    canonico: "Sessenta e sete, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants, /internal/active-reservations, /internal/release-reservation, /internal/extend-reservation, /internal/propose-correction, /internal/withdraw-correction, /internal/answer-correction, /internal/order-corrections, /internal/request-partial-refund, /internal/lost-sales, /internal/customer-record, /internal/pending-approvals, /internal/decide-order"
     literais:
       - "ROTAS"
     nomes:
@@ -11152,29 +11180,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "O filtro que o repositório base injecta"
-    canonico: "merchant_id no Registo, tenant_id no platform"
+    canonico: "tenant_id"
     literais:
-      - "merchant_id"
       - "tenant_id"
-      - "platform"
     nomes:
-      - "merchant_id"
       - "tenant_id"
-      - "platform"
     nomes_nota:
-      - "merchant_id"
-      - "platform.tenants.medusa_merchant_id"
       - "ctx"
-    variantes_literais: []
-  - seccao: "3.39"
-    conceito: "O módulo custom do Medusa"
-    canonico: "merchant"
-    literais:
-      - "merchant"
-    nomes:
-      - "merchant"
-    nomes_nota: []
-    variantes_literais: []
+      - "platform.tenants"
+      - "merchant_id"
+    variantes_literais:
+      - "merchant_id"
   - seccao: "3.39"
     conceito: "Contadores da barreira do repo-base"
     canonico: "com_repo_filtro_em_falta_total, com_repo_consultas_total"
@@ -12432,9 +12448,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Espelho da encomenda"
-    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate)"
+    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate, confirmacao_dono_ate, confirmacao_dono_at)"
     literais:
-      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate)"
+      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate, confirmacao_dono_ate, confirmacao_dono_at)"
     nomes:
       - "orders_mirror"
       - "id"
@@ -12468,6 +12484,8 @@ entradas:
       - "meio_pagamento"
       - "prazo_reserva_min"
       - "prolongada_ate"
+      - "confirmacao_dono_ate"
+      - "confirmacao_dono_at"
     nomes_nota:
       - "msisdn"
       - "contact_id"
@@ -13954,10 +13972,10 @@ entradas:
       - "inbox_e_rota"
       - "teste_ponta_a_ponta"
     nomes_nota:
+      - "CHECK"
+      - "canal_comercio"
       - "conta_atendimento"
       - "chatwoot"
-      - "canal_comercio"
-      - "medusa"
     variantes_literais: []
   - seccao: "3.47"
     conceito: "Estado de um passo da saga"
@@ -16108,6 +16126,9 @@ entradas:
       - "pagamento"
       - "pagamento_confirmar"
       - "indicadores"
+      - "assistente"
+      - "conversa_botao"
+      - "limitacao_recorrer"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -19608,10 +19629,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.68"
     conceito: "Risco composto"
-    canonico: "risco_ts = min(100, Σ peso × 0,5^(idade/meia-vida)), POLITICA_DE_RISCO versão 1.0.0"
+    canonico: "risco_ts = min(100, Σ peso × 0,5^(idade/meia-vida)), POLITICA_DE_RISCO versão 1.1.0"
     literais:
       - "POLITICA_DE_RISCO"
-      - "1.0.0"
+      - "1.1.0"
     nomes:
       - "POLITICA_DE_RISCO"
     nomes_nota:
@@ -19911,6 +19932,7 @@ entradas:
       - "pseudonimos"
       - "compradores_do_dono"
       - "precos"
+      - "vendas_por_marcar"
     variantes_literais: []
   - seccao: "3.68"
     conceito: "Comprador noutra loja do mesmo dono"
@@ -22268,11 +22290,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os passos da revogação"
-    canonico: "PASSOS_DA_REVOGACAO: chave_llm, canal_comercio, inbox, conta_atendimento, entitlements, canais, sessoes_do_painel, encerramento"
+    canonico: "PASSOS_DA_REVOGACAO: chave_llm, inbox, conta_atendimento, entitlements, canais, sessoes_do_painel, encerramento"
     literais:
       - "PASSOS_DA_REVOGACAO"
       - "chave_llm"
-      - "canal_comercio"
       - "inbox"
       - "conta_atendimento"
       - "entitlements"
@@ -22282,7 +22303,6 @@ entradas:
     nomes:
       - "PASSOS_DA_REVOGACAO"
       - "chave_llm"
-      - "canal_comercio"
       - "inbox"
       - "conta_atendimento"
       - "entitlements"
@@ -22808,7 +22828,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.78"
     conceito: "Intenções do Assistente do Dono"
-    canonico: "intent ∈ {modulos, info_loja, humano, confirmar, orcamento, responder_orcamento, confirmar_pagamento, catalogo, social, outro}"
+    canonico: "intent ∈ {modulos, info_loja, humano, confirmar, orcamento, responder_orcamento, confirmar_pagamento, aprovar_pedido, catalogo, social, outro}"
     literais:
       - "intent"
       - "modulos"
@@ -22818,6 +22838,7 @@ entradas:
       - "orcamento"
       - "responder_orcamento"
       - "confirmar_pagamento"
+      - "aprovar_pedido"
       - "catalogo"
       - "social"
       - "outro"
@@ -22830,6 +22851,7 @@ entradas:
       - "orcamento"
       - "responder_orcamento"
       - "confirmar_pagamento"
+      - "aprovar_pedido"
       - "catalogo"
       - "social"
       - "outro"
@@ -24214,7 +24236,6 @@ entradas:
     nomes_nota:
       - "wamid"
       - "turn_id"
-      - "botao"
       - "PREFIXO_DO_WAMID_DO_PAINEL"
       - "contexto.py"
     variantes_literais: []
@@ -28346,15 +28367,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.101"
     conceito: "Porque um meio não serve"
-    canonico: "{meio_inactivo, loja_sem_meios, pagamento_em_curso}"
+    canonico: "{meio_inactivo, loja_sem_meios, pagamento_em_curso, por_aceitar}"
     literais:
       - "meio_inactivo"
       - "loja_sem_meios"
       - "pagamento_em_curso"
+      - "por_aceitar"
     nomes:
       - "meio_inactivo"
       - "loja_sem_meios"
       - "pagamento_em_curso"
+      - "por_aceitar"
     nomes_nota:
       - "motivo"
       - "VALIDATION_ERROR"
@@ -32867,6 +32890,8 @@ entradas:
       - "paradas"
       - "mortos"
       - "nomes"
+      - "limitacoes"
+      - "anomalias"
       - "lojas"
       - "loja"
     variantes_literais: []
@@ -33928,7 +33953,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.147"
     conceito: "Uma falta no gate de go-live"
-    canonico: "destino_nao_autorizado, destino_sem_apd_ref, destino_ilegivel, dpa_em_falta, dpa_ilegivel, mapa_em_falta, mapa_sem_forma, mapa_ilegivel"
+    canonico: "destino_nao_autorizado, destino_sem_apd_ref, destino_ilegivel, dpa_em_falta, dpa_ilegivel, mapa_em_falta, mapa_sem_forma, mapa_desactualizado, mapa_ilegivel"
     literais:
       - "destino_nao_autorizado"
       - "destino_sem_apd_ref"
@@ -33937,6 +33962,7 @@ entradas:
       - "dpa_ilegivel"
       - "mapa_em_falta"
       - "mapa_sem_forma"
+      - "mapa_desactualizado"
       - "mapa_ilegivel"
     nomes:
       - "destino_nao_autorizado"
@@ -33946,8 +33972,10 @@ entradas:
       - "dpa_ilegivel"
       - "mapa_em_falta"
       - "mapa_sem_forma"
+      - "mapa_desactualizado"
       - "mapa_ilegivel"
     nomes_nota:
+      - "mapa_desactualizado"
       - "ilegivel"
     variantes_literais: []
   - seccao: "3.147"
@@ -34558,6 +34586,914 @@ entradas:
     nomes_nota:
       - "pedidos_pagos"
     variantes_literais: []
+  - seccao: "3.154"
+    conceito: "Interruptor da página"
+    canonico: "KAMBA_ASSISTENTE_NO_PAINEL"
+    literais:
+      - "KAMBA_ASSISTENTE_NO_PAINEL"
+    nomes:
+      - "KAMBA_ASSISTENTE_NO_PAINEL"
+    nomes_nota:
+      - "ligada"
+      - "agr"
+      - "onboarding"
+      - "web"
+      - "agr_painel_token"
+    variantes_literais: []
+  - seccao: "3.154"
+    conceito: "A página e o botão"
+    canonico: "GET /painel/assistente, POST /painel/conversa/botao"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "resposta"
+      - "botao"
+    variantes_literais: []
+  - seccao: "3.154"
+    conceito: "O turno do botão"
+    canonico: "wamid = painel.{reply_id}.{envio}, type = interactive, persona = dono, com botao e sem message_id nem asset_id"
+    literais:
+      - "wamid"
+      - "painel.{reply_id}.{envio}"
+      - "type"
+      - "interactive"
+      - "persona"
+      - "dono"
+      - "botao"
+      - "message_id"
+      - "asset_id"
+    nomes:
+      - "wamid"
+      - "painel"
+      - "reply_id"
+      - "envio"
+      - "type"
+      - "interactive"
+      - "persona"
+      - "dono"
+      - "botao"
+      - "message_id"
+      - "asset_id"
+    nomes_nota:
+      - "reply_id"
+    variantes_literais:
+      - "botao"
+  - seccao: "3.154"
+    conceito: "A prova do botão"
+    canonico: "ler_botao_do_painel_sincrono, SQL_LER_BOTAO_DO_PAINEL, porta ler_botao_do_painel do ExecutorDeTurnos, turno_do_botao_do_painel"
+    literais:
+      - "ler_botao_do_painel_sincrono"
+      - "SQL_LER_BOTAO_DO_PAINEL"
+      - "ler_botao_do_painel"
+      - "ExecutorDeTurnos"
+      - "turno_do_botao_do_painel"
+    nomes:
+      - "ler_botao_do_painel_sincrono"
+      - "SQL_LER_BOTAO_DO_PAINEL"
+      - "ler_botao_do_painel"
+      - "ExecutorDeTurnos"
+      - "turno_do_botao_do_painel"
+    nomes_nota:
+      - "painel"
+      - "owner_actions"
+    variantes_literais: []
+  - seccao: "3.154"
+    conceito: "Botão recusado pelo AGR"
+    canonico: "botao_do_painel_nao_encontrado"
+    literais:
+      - "botao_do_painel_nao_encontrado"
+    nomes:
+      - "botao_do_painel_nao_encontrado"
+    nomes_nota:
+      - "invocacao_invalida"
+      - "FotoDoPainelNaoEncontradaError"
+    variantes_literais: []
+  - seccao: "3.154"
+    conceito: "Abrir a conversa"
+    canonico: "SQL_ULTIMAS_ENTRADAS"
+    literais:
+      - "SQL_ULTIMAS_ENTRADAS"
+    nomes:
+      - "SQL_ULTIMAS_ENTRADAS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.155"
+    conceito: "Processo que manda os alertas graves"
+    canonico: "alertas-sms"
+    literais:
+      - "alertas-sms"
+    nomes:
+      - "alertas"
+      - "sms"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.155"
+    conceito: "O que se fez de cada chamada"
+    canonico: "alertas_sms_total"
+    literais:
+      - "alertas_sms_total"
+    nomes:
+      - "alertas_sms_total"
+    nomes_nota:
+      - "enviado"
+      - "incerto"
+      - "falhado"
+      - "repetido"
+      - "tecto"
+    variantes_literais: []
+  - seccao: "3.155"
+    conceito: "Se há com que mandar, e se um tecto está a calar"
+    canonico: "alertas_sms_pronto, alertas_sms_no_tecto"
+    literais:
+      - "alertas_sms_pronto"
+      - "alertas_sms_no_tecto"
+    nomes:
+      - "alertas_sms_pronto"
+      - "alertas_sms_no_tecto"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.155"
+    conceito: "Os alertas deste caminho"
+    canonico: "alertas_sms_a_falhar, alertas_sms_tecto_atingido, alertas_sms_parado"
+    literais:
+      - "alertas_sms_a_falhar"
+      - "alertas_sms_tecto_atingido"
+      - "alertas_sms_parado"
+    nomes:
+      - "alertas_sms_a_falhar"
+      - "alertas_sms_tecto_atingido"
+      - "alertas_sms_parado"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "O que o dono sabe"
+    canonico: "platform.loja_limitacao()"
+    literais:
+      - "platform.loja_limitacao()"
+    nomes:
+      - "platform.loja_limitacao"
+    nomes_nota:
+      - "kamba_app"
+      - "sancao_id"
+      - "desde"
+      - "automatica"
+      - "recurso"
+      - "por_pedir"
+      - "pedido"
+      - "mantido"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Recorrer"
+    canonico: "platform.loja_recorrer_da_limitacao()"
+    literais:
+      - "platform.loja_recorrer_da_limitacao()"
+    nomes:
+      - "platform.loja_recorrer_da_limitacao"
+    nomes_nota:
+      - "kamba_app"
+      - "pedido"
+      - "ja_pedido"
+      - "sem_limitacao"
+      - "review_case"
+      - "recurso"
+      - "sancao"
+      - "id"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Os que esperam"
+    canonico: "platform.v_limitacoes_por_decidir"
+    literais:
+      - "platform.v_limitacoes_por_decidir"
+    nomes:
+      - "platform.v_limitacoes_por_decidir"
+    nomes_nota:
+      - "origem"
+      - "recurso"
+      - "vendas_por_marcar"
+      - "parado"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Decidir"
+    canonico: "platform.revisao_limitacao_decidir(p_caso, p_decisao, p_motivo, p_operador)"
+    literais:
+      - "platform.revisao_limitacao_decidir(p_caso, p_decisao, p_motivo, p_operador)"
+    nomes:
+      - "platform.revisao_limitacao_decidir"
+      - "p_caso"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "limitacao_levantada"
+      - "limitacao_mantida"
+      - "limitacao_dispensada"
+      - "limitacao_decidida"
+      - "limitacao_ja_decidida"
+      - "limitacao_desconhecida"
+      - "limitacao_da_mesma_pessoa"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "O caso das vendas por marcar"
+    canonico: "review_case do tipo trust, motivo_codigo sancao_limitacao:entregas.<sinal>"
+    literais:
+      - "review_case"
+      - "trust"
+      - "motivo_codigo"
+      - "sancao_limitacao:entregas.<sinal>"
+    nomes:
+      - "review_case"
+      - "trust"
+      - "motivo_codigo"
+      - "sancao_limitacao"
+      - "entregas"
+      - "sinal"
+    nomes_nota:
+      - "vendas_por_marcar"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "O dono sabe a mudança"
+    canonico: "evento tenant.limitation_changed"
+    literais:
+      - "tenant.limitation_changed"
+    nomes:
+      - "tenant.limitation_changed"
+    nomes_nota:
+      - "tenant"
+      - "mudanca"
+      - "avisada"
+      - "aplicada"
+      - "decidida"
+      - "levantada"
+      - "mantida"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Pedir no painel"
+    canonico: "POST /painel/limitacao/recurso"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "limitacao_recorrer"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Quantos estão parados"
+    canonico: "review_limitacoes_paradas"
+    literais:
+      - "review_limitacoes_paradas"
+    nomes:
+      - "review_limitacoes_paradas"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.158"
+    conceito: "Interruptor da pesquisa por descrição"
+    canonico: "KAMBA_PESQUISA_POR_DESCRICAO"
+    literais:
+      - "KAMBA_PESQUISA_POR_DESCRICAO"
+    nomes:
+      - "KAMBA_PESQUISA_POR_DESCRICAO"
+    nomes_nota:
+      - "ligada"
+      - "agr"
+      - "KAMBA_FILTROS_DA_PESQUISA"
+    variantes_literais: []
+  - seccao: "3.158"
+    conceito: "Tipo de artigo"
+    canonico: "os id de libs/py-core/src/kamba_core/idx/usos_dados.py"
+    literais:
+      - "id"
+    nomes:
+      - "id"
+    nomes_nota:
+      - "frigorifico"
+    variantes_literais: []
+  - seccao: "3.158"
+    conceito: "Achou-se pelo tipo"
+    canonico: "descrito"
+    literais:
+      - "descrito"
+    nomes:
+      - "descrito"
+    nomes_nota:
+      - "search_catalog"
+      - "so_parecidos"
+    variantes_literais: []
+  - seccao: "3.158"
+    conceito: "Aviso ao cliente"
+    canonico: "PELA_DESCRICAO"
+    literais:
+      - "PELA_DESCRICAO"
+    nomes:
+      - "PELA_DESCRICAO"
+    nomes_nota:
+      - "state.avisos"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "O projecto dos segredos"
+    canonico: "kamba-atendimento; KAMBA_ATENDIMENTO_PROJECTO"
+    literais:
+      - "kamba-atendimento"
+      - "KAMBA_ATENDIMENTO_PROJECTO"
+    nomes:
+      - "kamba"
+      - "atendimento"
+      - "KAMBA_ATENDIMENTO_PROJECTO"
+    nomes_nota:
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "As credenciais dele"
+    canonico: "doppler_atendimento_escrita, doppler_atendimento_leitura"
+    literais:
+      - "doppler_atendimento_escrita"
+      - "doppler_atendimento_leitura"
+    nomes:
+      - "doppler_atendimento_escrita"
+      - "doppler_atendimento_leitura"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "worker"
+      - "canal"
+      - "hnd"
+      - "agr"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "O comando"
+    canonico: "ligar, verificar e retirar, em services/onboarding-web/src/atendimento.ts"
+    literais:
+      - "ligar"
+      - "verificar"
+      - "retirar"
+    nomes:
+      - "ligar"
+      - "verificar"
+      - "retirar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "O que falta a uma loja"
+    canonico: "conta, chatwoot_bot_token, chatwoot_user_token, chatwoot_bot_secret, sem_token_de_leitura, ilegivel"
+    literais:
+      - "conta"
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+      - "sem_token_de_leitura"
+      - "ilegivel"
+    nomes:
+      - "conta"
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+      - "sem_token_de_leitura"
+      - "ilegivel"
+    nomes_nota:
+      - "atendimento_"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "A activação recusada"
+    canonico: "motivo atendimento_em_falta da ActivacaoRecusadaError"
+    literais:
+      - "atendimento_em_falta"
+      - "ActivacaoRecusadaError"
+    nomes:
+      - "atendimento_em_falta"
+      - "ActivacaoRecusadaError"
+    nomes_nota:
+      - "prod"
+      - "dev"
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "A recusa de ligar ou retirar"
+    canonico: "loja_desconhecida, loja_encerrada, loja_em_uso, outra_corrida"
+    literais:
+      - "loja_desconhecida"
+      - "loja_encerrada"
+      - "loja_em_uso"
+      - "outra_corrida"
+    nomes:
+      - "loja_desconhecida"
+      - "loja_encerrada"
+      - "loja_em_uso"
+      - "outra_corrida"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Interruptor"
+    canonico: "COM_APROVACAO_DO_DONO"
+    literais:
+      - "COM_APROVACAO_DO_DONO"
+    nomes:
+      - "COM_APROVACAO_DO_DONO"
+    nomes_nota:
+      - "com"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "A loja aprova as encomendas"
+    canonico: "encomendas.aprovar"
+    literais:
+      - "encomendas.aprovar"
+    nomes:
+      - "encomendas.aprovar"
+    nomes_nota:
+      - "booleano"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Prazo para a loja responder"
+    canonico: "encomendas.aprovacao_prazo_min"
+    literais:
+      - "encomendas.aprovacao_prazo_min"
+    nomes:
+      - "encomendas.aprovacao_prazo_min"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Até quando a loja responde"
+    canonico: "orders_mirror.confirmacao_dono_ate"
+    literais:
+      - "orders_mirror.confirmacao_dono_ate"
+    nomes:
+      - "orders_mirror.confirmacao_dono_ate"
+    nomes_nota:
+      - "UPDATE"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Quando a loja aceitou"
+    canonico: "orders_mirror.confirmacao_dono_at"
+    literais:
+      - "orders_mirror.confirmacao_dono_at"
+    nomes:
+      - "orders_mirror.confirmacao_dono_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "A loja aceitou"
+    canonico: "evento order.owner_confirmed"
+    literais:
+      - "order.owner_confirmed"
+    nomes:
+      - "order.owner_confirmed"
+    nomes_nota:
+      - "order"
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Ver e responder"
+    canonico: "/internal/pending-approvals, /internal/decide-order"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "dono"
+      - "ops"
+      - "agente"
+      - "contact_id"
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Como ficou"
+    canonico: "desfecho ∈ {aceite, sem_stock, recusada, expirada, cancelada}, com mudou"
+    literais:
+      - "desfecho"
+      - "aceite"
+      - "sem_stock"
+      - "recusada"
+      - "expirada"
+      - "cancelada"
+      - "mudou"
+    nomes:
+      - "desfecho"
+      - "aceite"
+      - "sem_stock"
+      - "recusada"
+      - "expirada"
+      - "cancelada"
+      - "mudou"
+    nomes_nota:
+      - "mudou"
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Razão da recusa"
+    canonico: "sem_stock, loja_fechada, entrega, outro"
+    literais:
+      - "sem_stock"
+      - "loja_fechada"
+      - "entrega"
+      - "outro"
+    nomes:
+      - "sem_stock"
+      - "loja_fechada"
+      - "entrega"
+      - "outro"
+    nomes_nota:
+      - "motivo"
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Causas na order_state_log"
+    canonico: "dono_recusa_sem_stock, dono_recusa_loja_fechada, dono_recusa_entrega, aceite_sem_stock"
+    literais:
+      - "dono_recusa_sem_stock"
+      - "dono_recusa_loja_fechada"
+      - "dono_recusa_entrega"
+      - "aceite_sem_stock"
+    nomes:
+      - "order_state_log"
+      - "dono_recusa_sem_stock"
+      - "dono_recusa_loja_fechada"
+      - "dono_recusa_entrega"
+      - "aceite_sem_stock"
+    nomes_nota:
+      - "motivo"
+      - "order.cancelled"
+      - "dono_recusa"
+      - "ttl"
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Página do painel"
+    canonico: "/painel/encomendas/:id/aprovacao"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Botões do dono"
+    canonico: "aprov:sim:{order_id}, aprov:nao:{order_id}, aprov:{motivo}:{order_id}"
+    literais:
+      - "aprov:sim:{order_id}"
+      - "aprov:nao:{order_id}"
+      - "aprov:{motivo}:{order_id}"
+    nomes:
+      - "aprov"
+      - "sim"
+      - "order_id"
+      - "nao"
+      - "motivo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.160"
+    conceito: "Intenção do dono"
+    canonico: "aprovar_pedido"
+    literais:
+      - "aprovar_pedido"
+    nomes:
+      - "aprovar_pedido"
+    nomes_nota:
+      - "confirm"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "Atendimento por configurar"
+    canonico: "AtendimentoPorConfigurarError"
+    literais:
+      - "AtendimentoPorConfigurarError"
+    nomes:
+      - "AtendimentoPorConfigurarError"
+    nomes_nota:
+      - "handoff_accounts"
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "Dizê-lo à entrada"
+    canonico: "por_configurar no corpo do 503 do POST /internal/handoff"
+    literais:
+      - "por_configurar"
+    nomes:
+      - "por_configurar"
+    nomes_nota:
+      - "true"
+      - "pausada"
+      - "humano"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "A abertura repete-se"
+    canonico: "RECUO_POR_CONFIGURAR_MS = 300 000, TENTATIVAS_POR_CONFIGURAR = 276"
+    literais:
+      - "RECUO_POR_CONFIGURAR_MS"
+      - "TENTATIVAS_POR_CONFIGURAR"
+    nomes:
+      - "RECUO_POR_CONFIGURAR_MS"
+      - "TENTATIVAS_POR_CONFIGURAR"
+    nomes_nota:
+      - "hnd"
+      - "espelho"
+      - "abertura"
+      - "por_configurar"
+      - "handoff_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "A pausa que o cliente larga a escrever"
+    canonico: "SQL_PAUSA_POR_DEGRADACAO"
+    literais:
+      - "SQL_PAUSA_POR_DEGRADACAO"
+    nomes:
+      - "SQL_PAUSA_POR_DEGRADACAO"
+    nomes_nota:
+      - "timeout"
+      - "external_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "O dono sabe"
+    canonico: "evento conversation.handoff_blocked"
+    literais:
+      - "conversation.handoff_blocked"
+    nomes:
+      - "conversation.handoff_blocked"
+    nomes_nota:
+      - "conversation"
+      - "conversation_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "Quantas tentativas"
+    canonico: "hnd_por_configurar_total"
+    literais:
+      - "hnd_por_configurar_total"
+    nomes:
+      - "hnd_por_configurar_total"
+    nomes_nota:
+      - "atendimento_por_configurar"
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "O texto ao cliente que espera"
+    canonico: "handoffs.mensagem"
+    literais:
+      - "handoffs.mensagem"
+    nomes:
+      - "handoffs.mensagem"
+    nomes_nota:
+      - "degraded"
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "O evento que pediu a passagem"
+    canonico: "handoffs.event_id"
+    literais:
+      - "handoffs.event_id"
+    nomes:
+      - "handoffs.event_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "Largar o texto com a passagem"
+    canonico: "platform.handoffs_largar_mensagem"
+    literais:
+      - "platform.handoffs_largar_mensagem"
+    nomes:
+      - "platform.handoffs_largar_mensagem"
+    nomes_nota:
+      - "degraded"
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "Perguntar se o texto ainda é verdade"
+    canonico: "POST /internal/handoff-message do AGR, com mensagem_sha256"
+    literais:
+      - "mensagem_sha256"
+    nomes:
+      - "mensagem_sha256"
+    nomes_nota:
+      - "tenant_id"
+      - "event_id"
+      - "vale"
+    variantes_literais: []
+  - seccao: "3.162"
+    conceito: "Quanto se espera pela resposta"
+    canonico: "ESPERA_DA_CONFERENCIA_MS = 8 000"
+    literais:
+      - "ESPERA_DA_CONFERENCIA_MS"
+    nomes:
+      - "ESPERA_DA_CONFERENCIA_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "Limites da entrada das mensagens"
+    canonico: "LIMITES_DA_ENTRADA"
+    literais:
+      - "LIMITES_DA_ENTRADA"
+    nomes:
+      - "LIMITES_DA_ENTRADA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "Limites do anfitrião do HND"
+    canonico: "LIMITES_DO_HND"
+    literais:
+      - "LIMITES_DO_HND"
+    nomes:
+      - "LIMITES_DO_HND"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "Quanto a entrada espera pelo turno do assistente"
+    canonico: "ESPERA_DA_ENTRADA_PELA_CONVERSA_MS = 30 000"
+    literais:
+      - "ESPERA_DA_ENTRADA_PELA_CONVERSA_MS"
+    nomes:
+      - "ESPERA_DA_ENTRADA_PELA_CONVERSA_MS"
+    nomes_nota:
+      - "ESPERA_PELA_CONVERSA_MS"
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "Quanto espera por uma conversa que já esgotou esse prazo"
+    canonico: "ESPERA_POR_UMA_CONVERSA_PRESA_MS = 1 000"
+    literais:
+      - "ESPERA_POR_UMA_CONVERSA_PRESA_MS"
+    nomes:
+      - "ESPERA_POR_UMA_CONVERSA_PRESA_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "Quando volta a mensagem que esgotou a espera"
+    canonico: "ESPERA_PELA_BASE_MS = 120 000"
+    literais:
+      - "ESPERA_PELA_BASE_MS"
+    nomes:
+      - "ESPERA_PELA_BASE_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "O modo que ficou por mudar"
+    canonico: "job modo:<handoff_id> na hnd-espelho"
+    literais:
+      - "modo:<handoff_id>"
+      - "hnd-espelho"
+    nomes:
+      - "modo"
+      - "handoff_id"
+      - "hnd"
+      - "espelho"
+    nomes_nota:
+      - "humano"
+      - "waiting"
+      - "bot"
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "O «resolvido» que ficou por cumprir"
+    canonico: "job modo:resolvido:<handoff_id> na hnd-espelho"
+    literais:
+      - "modo:resolvido:<handoff_id>"
+      - "hnd-espelho"
+    nomes:
+      - "modo"
+      - "resolvido"
+      - "handoff_id"
+      - "hnd"
+      - "espelho"
+    nomes_nota:
+      - "humano"
+    variantes_literais: []
+  - seccao: "3.163"
+    conceito: "O aviso que responde a uma mensagem"
+    canonico: "outbound_messages.idempotency_key = aviso:{conversation_id}:{resumo do wamid}"
+    literais:
+      - "outbound_messages.idempotency_key"
+      - "aviso:{conversation_id}:{resumo do wamid}"
+    nomes:
+      - "outbound_messages.idempotency_key"
+      - "aviso"
+      - "conversation_id"
+      - "resumo"
+      - "do"
+      - "wamid"
+    nomes_nota:
+      - "id_estavel"
+      - "aviso"
+      - "wamid"
+      - "pausa"
+    variantes_literais:
+      - "aviso:{conversation_id}:{n}"
+  - seccao: "3.165"
+    conceito: "A aprovação"
+    canonico: "docs/seguranca/mapa_aprovacao.yaml, com aprovacoes"
+    literais:
+      - "aprovacoes"
+    nomes:
+      - "aprovacoes"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.165"
+    conceito: "Quem aprova"
+    canonico: "papel ∈ {responsavel_de_seguranca, arquitecto_de_plataforma, responsavel_de_produto, advogado_externo}"
+    literais:
+      - "papel"
+      - "responsavel_de_seguranca"
+      - "arquitecto_de_plataforma"
+      - "responsavel_de_produto"
+      - "advogado_externo"
+    nomes:
+      - "papel"
+      - "responsavel_de_seguranca"
+      - "arquitecto_de_plataforma"
+      - "responsavel_de_produto"
+      - "advogado_externo"
+    nomes_nota:
+      - "versao"
+      - "data"
+    variantes_literais: []
+  - seccao: "3.165"
+    conceito: "O que a activação lê"
+    canonico: "MAPA_DE_TRATAMENTOS, com aprovada e viva"
+    literais:
+      - "MAPA_DE_TRATAMENTOS"
+      - "aprovada"
+      - "viva"
+    nomes:
+      - "MAPA_DE_TRATAMENTOS"
+      - "aprovada"
+      - "viva"
+    nomes_nota:
+      - "mapa_desactualizado"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Credencial que nada na base aponta"
+    canonico: "cofre_sem_dono, com nome, visto_desde, visto_at, revogado_at"
+    literais:
+      - "cofre_sem_dono"
+      - "nome"
+      - "visto_desde"
+      - "visto_at"
+      - "revogado_at"
+    nomes:
+      - "cofre_sem_dono"
+      - "nome"
+      - "visto_desde"
+      - "visto_at"
+      - "revogado_at"
+    nomes_nota:
+      - "tenant_id"
+      - "visto_desde"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Contar ou apagar"
+    canonico: "KAMBA_COFRE_SEM_DONO, com revogar"
+    literais:
+      - "KAMBA_COFRE_SEM_DONO"
+      - "revogar"
+    nomes:
+      - "KAMBA_COFRE_SEM_DONO"
+      - "revogar"
+    nomes_nota:
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Quantas há"
+    canonico: "cofre_sem_dono, cofre_sem_dono_ligado"
+    literais:
+      - "cofre_sem_dono"
+      - "cofre_sem_dono_ligado"
+    nomes:
+      - "cofre_sem_dono"
+      - "cofre_sem_dono_ligado"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Alertas"
+    canonico: "cofre_sem_dono_por_tratar, cofre_sem_dono_por_medir"
+    literais:
+      - "cofre_sem_dono_por_tratar"
+      - "cofre_sem_dono_por_medir"
+    nomes:
+      - "cofre_sem_dono_por_tratar"
+      - "cofre_sem_dono_por_medir"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Porque a volta parou"
+    canonico: "sem_papel_de_lote, base_sem_referencias, cofre_incompleto"
+    literais:
+      - "sem_papel_de_lote"
+      - "base_sem_referencias"
+      - "cofre_incompleto"
+    nomes:
+      - "sem_papel_de_lote"
+      - "base_sem_referencias"
+      - "cofre_incompleto"
+    nomes_nota:
+      - "error_code"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Rasto de uma revogação"
+    canonico: "secret.revoke, por kamba_batch:cofre_sem_dono"
+    literais:
+      - "secret.revoke"
+      - "kamba_batch:cofre_sem_dono"
+    nomes:
+      - "secret.revoke"
+      - "kamba_batch"
+      - "cofre_sem_dono"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.169"
     conceito: "Interruptor da entrega"
     canonico: "KAMBA_DOCUMENTOS_DA_LOJA"
@@ -34841,6 +35777,191 @@ entradas:
     nomes:
       - "registo_documentos_ligado"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "A verificação diária do registo"
+    canonico: "job verificacao-dos-pagamentos"
+    literais:
+      - "verificacao-dos-pagamentos"
+    nomes:
+      - "verificacao"
+      - "dos"
+      - "pagamentos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "A procura de anomalias"
+    canonico: "job anomalias-dos-pagamentos"
+    literais:
+      - "anomalias-dos-pagamentos"
+    nomes:
+      - "anomalias"
+      - "dos"
+      - "pagamentos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Ligar as duas"
+    canonico: "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"
+    literais:
+      - "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"
+    nomes:
+      - "KAMBA_VERIFICACAO_DOS_PAGAMENTOS"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "ligada"
+      - "desligada"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Quando correram"
+    canonico: "platform.payment_checks (verificacao, ultima_at, ultima_ok_at)"
+    literais:
+      - "platform.payment_checks"
+      - "verificacao"
+      - "ultima_at"
+      - "ultima_ok_at"
+    nomes:
+      - "platform.payment_checks"
+      - "verificacao"
+      - "ultima_at"
+      - "ultima_ok_at"
+    nomes_nota:
+      - "registo"
+      - "anomalias"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "O último elo de cada cobrança"
+    canonico: "platform.payment_ledger_proofs (charge_id, tenant_id, event_id, row_hash, provada_at)"
+    literais:
+      - "platform.payment_ledger_proofs"
+      - "charge_id"
+      - "tenant_id"
+      - "event_id"
+      - "row_hash"
+      - "provada_at"
+    nomes:
+      - "platform.payment_ledger_proofs"
+      - "charge_id"
+      - "tenant_id"
+      - "event_id"
+      - "row_hash"
+      - "provada_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "O que se encontrou"
+    canonico: "platform.payment_anomalies (id, tenant_id, tipo, gravidade, chave, charge_id, signal_id, detectada_at, ultima_at, vista_at, vista_por, vista_motivo, passou_at)"
+    literais:
+      - "platform.payment_anomalies"
+      - "id"
+      - "tenant_id"
+      - "tipo"
+      - "gravidade"
+      - "chave"
+      - "charge_id"
+      - "signal_id"
+      - "detectada_at"
+      - "ultima_at"
+      - "vista_at"
+      - "vista_por"
+      - "vista_motivo"
+      - "passou_at"
+    nomes:
+      - "platform.payment_anomalies"
+      - "id"
+      - "tenant_id"
+      - "tipo"
+      - "gravidade"
+      - "chave"
+      - "charge_id"
+      - "signal_id"
+      - "detectada_at"
+      - "ultima_at"
+      - "vista_at"
+      - "vista_por"
+      - "vista_motivo"
+      - "passou_at"
+    nomes_nota:
+      - "tipo"
+      - "cadeia_partida"
+      - "projeccao_divergente"
+      - "elo_desaparecido"
+      - "pagamento_divergente_repetido"
+      - "hmac_invalido_em_massa"
+      - "pagamento_orfao"
+      - "pagamento_duplicado"
+      - "auto_compra"
+      - "desvio_de_confirmacoes_manuais"
+      - "cod_sem_pagamento_repetido"
+      - "chave"
+      - "passou_at"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Os estados que não batem"
+    canonico: "platform.projeccoes_divergentes()"
+    literais:
+      - "platform.projeccoes_divergentes()"
+    nomes:
+      - "platform.projeccoes_divergentes"
+    nomes_nota:
+      - "kamba_batch"
+      - "ilegivel"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Quem confirma, para a R-05"
+    canonico: "platform.confirmadores_das_anomalias(p_desde)"
+    literais:
+      - "platform.confirmadores_das_anomalias(p_desde)"
+    nomes:
+      - "platform.confirmadores_das_anomalias"
+      - "p_desde"
+    nomes_nota:
+      - "kamba_batch"
+      - "phone_hmac"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Marcar como vista"
+    canonico: "platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)"
+    literais:
+      - "platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)"
+    nomes:
+      - "platform.anomalia_marcar_vista"
+      - "p_anomalia"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "anomalia_vista"
+      - "anomalia_ja_vista"
+      - "anomalia_desconhecida"
+      - "audit_log"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "O que falta ver"
+    canonico: "pay_anomalias_graves_por_ver, pay_anomalias_por_ver_age_seconds"
+    literais:
+      - "pay_anomalias_graves_por_ver"
+      - "pay_anomalias_por_ver_age_seconds"
+    nomes:
+      - "pay_anomalias_graves_por_ver"
+      - "pay_anomalias_por_ver_age_seconds"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.170"
+    conceito: "Se a verificação corre"
+    canonico: "pay_registo_por_verificar_age_seconds, pay_anomalias_por_procurar_age_seconds"
+    literais:
+      - "pay_registo_por_verificar_age_seconds"
+      - "pay_anomalias_por_procurar_age_seconds"
+    nomes:
+      - "pay_registo_por_verificar_age_seconds"
+      - "pay_anomalias_por_procurar_age_seconds"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
     variantes_literais: []
 
 tabelas:
@@ -35704,8 +36825,10 @@ tabelas:
       - "meio_pagamento"
       - "prazo_reserva_min"
       - "prolongada_ate"
+      - "confirmacao_dono_ate"
+      - "confirmacao_dono_at"
     aberta: false
-    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate)"
+    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate, confirmacao_dono_ate, confirmacao_dono_at)"
     seccao: "3.43"
     conceito: "Espelho da encomenda"
   - nome: "order_intents"
@@ -37514,6 +38637,31 @@ tabelas:
     assinatura: "platform.ts_signal_confirmada()"
     seccao: "3.152"
     conceito: "Quem o grava"
+  - nome: "loja_limitacao"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.loja_limitacao()"
+    seccao: "3.156"
+    conceito: "O que o dono sabe"
+  - nome: "loja_recorrer_da_limitacao"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.loja_recorrer_da_limitacao()"
+    seccao: "3.156"
+    conceito: "Recorrer"
+  - nome: "revisao_limitacao_decidir"
+    esquema: "platform"
+    colunas:
+      - "p_caso"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.revisao_limitacao_decidir(p_caso, p_decisao, p_motivo, p_operador)"
+    seccao: "3.156"
+    conceito: "Decidir"
   - nome: "revisao_documentos_ler"
     esquema: "platform"
     colunas: []
@@ -37543,6 +38691,31 @@ tabelas:
     assinatura: "platform.revisao_documentos_decidir(p_caso, p_decisao, p_motivo, p_documento, p_operador)"
     seccao: "3.169"
     conceito: "Decidir um registo"
+  - nome: "projeccoes_divergentes"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.projeccoes_divergentes()"
+    seccao: "3.170"
+    conceito: "Os estados que não batem"
+  - nome: "confirmadores_das_anomalias"
+    esquema: "platform"
+    colunas:
+      - "p_desde"
+    aberta: false
+    assinatura: "platform.confirmadores_das_anomalias(p_desde)"
+    seccao: "3.170"
+    conceito: "Quem confirma, para a R-05"
+  - nome: "anomalia_marcar_vista"
+    esquema: "platform"
+    colunas:
+      - "p_anomalia"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)"
+    seccao: "3.170"
+    conceito: "Marcar como vista"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -37639,6 +38812,7 @@ dominios:
       - "reservation.extend"
       - "order.correct"
       - "customer.record_view"
+      - "order.owner_decide"
     seccao: "3.2"
     conceito: "Acções auditadas"
     so_no_registo: false
@@ -39423,6 +40597,7 @@ dominios:
       - "orcamento"
       - "responder_orcamento"
       - "confirmar_pagamento"
+      - "aprovar_pedido"
       - "catalogo"
       - "social"
       - "outro"
@@ -40079,6 +41254,25 @@ dominios:
       - "prazo_prolongado"
     seccao: "3.150"
     conceito: "Excepções da gestão"
+    so_no_registo: false
+  - coluna: "desfecho"
+    valores:
+      - "aceite"
+      - "sem_stock"
+      - "recusada"
+      - "expirada"
+      - "cancelada"
+    seccao: "3.160"
+    conceito: "Como ficou"
+    so_no_registo: false
+  - coluna: "papel"
+    valores:
+      - "responsavel_de_seguranca"
+      - "arquitecto_de_plataforma"
+      - "responsavel_de_produto"
+      - "advogado_externo"
+    seccao: "3.165"
+    conceito: "Quem aprova"
     so_no_registo: false
   - coluna: "aviso"
     valores:

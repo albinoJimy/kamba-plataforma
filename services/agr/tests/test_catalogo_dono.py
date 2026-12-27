@@ -301,7 +301,7 @@ class TestRegras(unittest.TestCase):
         self.assertEqual([p["campo"] for p in r.data["perguntas"]], ["preco_tipo"])
         _ate_ao_preco(m, r.data["ingestao"])
         lida = m.invocar("ask_missing_fields", {"ingestao": r.data["ingestao"]})
-        self.assertEqual(lida.data["perguntas"], [{"campo": "preco", "texto": "Qual e o preco, em Kz?", "sugestao": "12 000 Kz"}])
+        self.assertEqual(lida.data["perguntas"], [{"campo": "preco", "texto": "Qual é o preço, em Kz?", "sugestao": "12 000 Kz"}])
         m.fechar()
 
     def test_a_resposta_reparte_se_por_linhas_e_nunca_da_o_preco(self) -> None:

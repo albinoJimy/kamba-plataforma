@@ -72,6 +72,7 @@ export type {
   CondicaoDoGoLive,
   FaltaDeGoLive,
   GateDeGoLive,
+  MapaDeTratamentos,
   OpcoesDoGoLiveSql,
   RazaoDaFalta,
   SinaisDeGoLive,
@@ -122,3 +123,6 @@ export {
   MarcadorEmMemoria,
   RegistoDoTesteEmMemoria,
 } from "./memoria.ts";
+
+export { gateDoAtendimento } from "./atendimento.ts";
+export type { AvaliacaoDoAtendimento, GateDoAtendimento } from "./atendimento.ts";

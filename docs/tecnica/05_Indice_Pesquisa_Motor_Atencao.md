@@ -39,7 +39,7 @@ Engenheiros de dados, pesquisa e runtime (tool `search_products`), responsáveis
 ## 2. Princípios e decisões aplicáveis (ADRs)
 | ADR | Decisão (doc 00 §8) | Aplicação neste documento |
 |---|---|---|
-| ADR-003 | Medusa v2 sujeito a spike; **índice de pesquisa próprio** | O IDX não depende do modelo interno do Medusa: recebe `catalog.product_changed` (doc 06) e referencia produtos por `product_ref` opaco. Mudar de D3 não muda o índice. |
+| ADR-003 | Registo de comércio próprio no `platform` (D3, opção C); **índice de pesquisa próprio** | O IDX não depende do modelo interno do Registo: recebe `catalog.product_changed` (doc 06) e referencia produtos por `product_ref` opaco. Mudar de D3 não muda o índice. |
 | ADR-006 | Postgres 18 único; pgvector ≥ 0.8.7; filtro por tenant com `iterative_scan` ou partição | §7: Piloto sem índice ANN (busca exacta por tenant); Clusters com partição + `hnsw.iterative_scan`. |
 | ADR-007 | Preço e stock nunca em embeddings nem prompts; validador de citação | §4.2 (colunas proibidas), §6.3 (*join* vivo), §6.1 defeito D4. Acrescenta-se a verificação por `sku` citado, como pede o ADR. |
 | ADR-008 | Nenhum dado pessoal de produção sai de Angola sem procedimento APD | O **texto da consulta do cliente** enviado a um fornecedor de embeddings é transferência (INDÍCIO, `evidencia/E3` §2): o modo lexical é obrigatório (§6.5). |
@@ -287,6 +287,8 @@ LIMIT 3;
 **A ajuda quando não há resposta (KAM-387, *proposta*).** Com a `KAMBA_AJUDA_NA_PESQUISA`, o `search_catalog` responde a mais duas perguntas, cada uma numa consulta por chave de loja, fora do RRF e da contagem das procuras. **As categorias** da loja com artigos por vender: primeiro a que o pedido nomeia, depois as que têm mais artigos. **As alternativas** a um artigo esgotado, da mesma categoria: primeiro as que têm stock declarado, depois as de nome mais parecido (trigramas, a uma casa decimal) e de preço mais perto. São parecidas pelo nome e pelo preço, e não pelo uso: o índice não sabe que uma capa serve num telemóvel. **A referência** escrita por inteiro procura-se antes do RRF, por igualdade com o `sku`, em 300 ms no máximo; sem artigo, segue a pesquisa. A mesma consulta confirma ao AGR que o que o cliente escreveu é a referência de um artigo, e não um código de pagamento. Uma loja que não esteja activa não devolve nada.
 
 **O código de barras e a referência sem hífenes (KAM-385, *proposta*).** Com a `KAMBA_CODIGO_DO_ARTIGO`, a leitura da referência procura também o `offer_terms.codigo_barras` (dicionário §3.139) e a referência sem olhar aos hífenes, na mesma consulta por loja, antes do RRF. De cada coisa escrita fica só o que casa melhor: a referência igual, depois o código, depois a que só difere nos hífenes. O código lê-se da `offer_terms`, com a RLS de quem lê, e não da `v_oferta_viva`, porque a vista é o que se pode citar ao cliente. Não usa o índice único: varre as ofertas da loja, e com 20 000 artigos o p95 local foi de 57 ms para um código (o prazo é de 300 ms).
+
+**A pesquisa por descrição (KAM-415, *proposta*).** Com a `KAMBA_PESQUISA_POR_DESCRICAO`, uma lista da KAMBÁ com cerca de 300 tipos de artigo, os nomes deles em Angola e aquilo para que servem lê os dois lados: a mensagem e o nome de cada artigo. Só se mostra o que dá o mesmo tipo dos dois lados. Corre depois do RRF e numa segunda consulta, pelo `fts` do nome, com o tecto de preço e a marca do pedido; não toca no índice nem grava nada. É determinista: a mesma pergunta dá a mesma resposta, e cada erro corrige-se numa linha da lista. **Porque não um vector:** em 300 perguntas às cegas, a lista acertou no primeiro artigo em 96 de 204 e o melhor de cinco modelos locais em 90; e, quando a loja não tinha o que se pediu, a lista mostrou outra coisa em 32 de 96 e o modelo em 55 (`docs/evidencia/KAM-415.md`). O ramo `sem` fica como está, à espera de um modelo que o justifique (KAM-063, critério 8).
 
 **As variantes (KAM-389, *proposta*).** Uma combinação («Sapato (preto, 42)») não tem documento no índice: o evento dela reescreve o do produto, que leva os valores nas características. O produto aparece uma vez, com o preço mais baixo do que se vende. Pela referência ou pelo código de barras encontra-se a própria combinação, que se compra sem perguntas.
 
@@ -674,7 +676,7 @@ Por tenant e por dia (`dat.metricas_pesquisa`, doc 06): consultas, `resultado` (
 | Transferência dos textos de consulta para embeddings; pseudonimização como saída | **INDÍCIO** (`evidencia/E3` §2) (a confirmar por parecer) | **D1** |
 | Meta Termos §4.7 (não treinar com dados da plataforma) — aplicação a dicionário/avaliação | CONFIRMADO com ressalva de leitura automática (`evidencia/E1`) | §14.1; verificar texto EN |
 | Dados do pagador no callback do facilitador (regra R8) | **NÃO VERIFICADO** | **D4** |
-| Integração com subscritores do Medusa (`catalog.product_changed`) | depende do spike | **D3** |
+| Quem emite o `catalog.product_changed` | Fechado: o COM, pelo *outbox* (D3, opção C) | **D3** |
 | Indexação e tráfego SEO em Angola | **NÃO VERIFICADO** | §13.3 |
 
 ## 18. Propostas de ADR

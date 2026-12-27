@@ -57,19 +57,21 @@ import {
   SQL_CONVERSA_PARA_MODO,
   SQL_PAROU_DURANTE_O_TURNO,
   SQL_SUPRIMIR_ENVIO,
-  SQL_TRANCAR_CONVERSA,
 } from "./consultas.ts";
 import {
   METRICA_SUPRIMIDAS,
   MetricasDosModos,
   type MotivoDeSupressao,
 } from "./metricas.ts";
+import { trancarConversa } from "./trancar.ts";
 
 /** O que a guarda precisa para funcionar. */
 export interface DependenciasDaGuarda {
   readonly comTenant: ComTenant;
   readonly metricas?: MetricasDosModos;
   readonly log?: Logger;
+  /** O prazo da tranca da conversa, numa ligação com limites (`ESPERA_PELA_CONVERSA_MS`). */
+  readonly esperaPelaConversaMs?: number;
 }
 
 /**
@@ -130,7 +132,7 @@ export async function avaliar(
     // O `contact_id` vem no `Pedido` (o KAM-015 põe-no lá), pelo que a chave do
     // *lock* não precisa de leitura nenhuma: trancar é a **primeira** coisa que
     // acontece, e tudo o que se lê a seguir é lido dentro da secção crítica.
-    await cliente.query(SQL_TRANCAR_CONVERSA, [pedido.tenantId, pedido.contactId]);
+    await trancarConversa(cliente, pedido.tenantId, pedido.contactId, dependencias.esperaPelaConversaMs);
     const lido = await cliente.query(SQL_CONVERSA_PARA_MODO, [
       pedido.tenantId,
       pedido.conversationId,

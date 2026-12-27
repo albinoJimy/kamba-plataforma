@@ -23,6 +23,7 @@ import { test } from "node:test";
 import {
   SQL_NOMES_PARADOS,
   SQL_NOMES_SEM_CASO,
+  SQL_LIMITACOES_PARADAS,
   AvisoSemDestinoError,
   ESPACO_DO_TRINCO_DA_QUOTA,
   METRICA_CASOS,
@@ -38,6 +39,7 @@ import {
   type ResultadoDoCiclo,
 } from "@kamba/core-ts/revisao";
 import { Logger } from "@kamba/core-ts/logger";
+import { SQL_REFERENCIAS_DO_COFRE, SQL_REGISTAR_SEM_DONO } from "@kamba/core-ts/onboarding";
 import { SQL_DECISOES, SQL_GRAVAR } from "@kamba/core-ts/screening";
 import {
   AvisoDeSancaoSemDestinoError,
@@ -87,6 +89,7 @@ import {
   depoisDoTrust,
   portasDoOffboarding,
 } from "../src/lote/processo.ts";
+import { MetricaDoSemDono, semDonoDoCofre } from "../src/lote/cofre.ts";
 import { politicaCorrente } from "@kamba/core-ts/screening";
 import { SQL_REGISTO_LOJAS, voltaDoRegisto } from "../src/lote/segunda_pessoa.ts";
 import { RELEITURA } from "../src/lote/releitura.ts";
@@ -128,7 +131,7 @@ class ConjuntoFalso implements ConjuntoSql {
 
   async query<T = Record<string, unknown>>(texto: string, valores: readonly unknown[] = []) {
     this.consultas.push({ ligacao: "conjunto", texto, valores });
-    const omissao = { rows: texto === SQL_NOMES_PARADOS ? [{ n: 0 }] : [] };
+    const omissao = { rows: texto === SQL_NOMES_PARADOS || texto === SQL_LIMITACOES_PARADAS ? [{ n: 0 }] : [] };
     return (this.tratar(texto, valores) ?? omissao) as unknown as { readonly rows: readonly T[] };
   }
 
@@ -615,44 +618,50 @@ test("cada ligação tem limites de tempo, para uma espera presa não congelar o
 // ------------------------------------------------------------ Trust & Safety (KAM-200)
 
 test("o T&S está ligado à fila: rejeitar um caso trust grava a sanção no lote, e o aviso sem via fica por reaplicar", async () => {
-  const marcas: string[] = [];
-  const efeitos: EfeitosPorReaplicar = {
-    marcar: async (id) => void marcas.push(id),
-    pendentes: async () => [],
-    resolver: async () => {},
-  };
-  const caso = "77777777-7777-4777-8777-777777777777";
-  const tenant = "88888888-8888-4888-8888-888888888888";
-  const agora = new Date("2026-11-17T10:00:00Z");
-  const linhaDoCaso = {
-    id: caso, tipo: "trust", onboarding_id: null, tenant_id: tenant, motivo_codigo: "sancao_limitacao:p1",
-    motivo_interno: "queixas", motivo_publico: "nao_foi_possivel_validar",
-    evidencias: [{ tipo: "ts_proposta", ref: JSON.stringify({ passo: "limitacao", justificacao: null }) }],
-    recomendacao: "rejeitar", estado: "aberto", prioridade: 3, fila_at: agora, sla_alerta_at: agora,
-    sla_due_at: agora, sla_alertado_at: null, criado_at: agora,
-  };
-  const lote = new ConjuntoFalso((t) => {
-    if (t.includes("FROM platform.review_case WHERE id = $1")) return { rows: [linhaDoCaso] };
-    if (t.startsWith("UPDATE platform.review_case SET estado")) return { rows: [{ id: caso }] };
-    if (t.includes("INSERT INTO platform.review_decision_log")) {
-      return { rows: [{ id: "d", case_id: caso, revisor_id: "r", decisao: "rejeitar", instancia: "primeira", regra: "R1", nota_enc: null, em: agora }] };
-    }
-    if (t === SQL_GRAVAR_SANCAO) return { rows: [{ id: "99999999-9999-4999-8999-999999999999", em: agora }] };
-    return undefined;
-  });
-  const p = montarProcesso({ lote, app: new ConjuntoFalso(), efeitos, log: semRegisto, relogio: () => agora });
-  const revisor = { id: "66666666-6666-4666-8666-666666666666", papeis: ["ts_revisor" as const], mfa: true, nifHmac: null, telefoneHmac: null };
-  // A sanção grava-se, e o aviso — o último efeito — falha sem via: a decisão
-  // sobe como efeito por aplicar, com a causa, e o caso fica marcado.
-  await assert.rejects(
-    p.servico.decidir(revisor, caso, "rejeitar", { regra: "R1" }),
-    (e: unknown) => e instanceof Error && e.name === "EfeitoPorAplicarError" && e.cause instanceof AvisoDeSancaoSemDestinoError,
-  );
-  const sancao = lote.consultas.find((c) => c.texto === SQL_GRAVAR_SANCAO);
-  assert.ok(sancao !== undefined, "a decisao nao chegou ao T&S: o `trust` das dependencias da fila nao esta ligado");
-  assert.deepEqual(sancao.valores.slice(0, 4), [tenant, `caso:${caso}`, "limitacao", "humana"]);
-  assert.deepEqual(marcas, [caso], "o aviso sem via deixa o efeito por reaplicar");
-  assert.match(p.metricasDoTrust.exposicao(), /^ts_sancoes_total\{passo="limitacao",origem="humana"\} 1$/m);
+  // O de uma limitação sai da base, com a linha da sanção (KAM-529): a decisão não fica por reaplicar.
+  for (const passo of ["aviso", "limitacao"] as const) {
+    const marcas: string[] = [];
+    const resolvidos: string[] = [];
+    const efeitos: EfeitosPorReaplicar = {
+      marcar: async (id) => void marcas.push(id),
+      pendentes: async () => [],
+      resolver: async (id) => void resolvidos.push(id),
+    };
+    const caso = "77777777-7777-4777-8777-777777777777";
+    const tenant = "88888888-8888-4888-8888-888888888888";
+    const agora = new Date("2026-11-17T10:00:00Z");
+    const linhaDoCaso = {
+      id: caso, tipo: "trust", onboarding_id: null, tenant_id: tenant, motivo_codigo: `sancao_${passo}:p1`,
+      motivo_interno: "queixas", motivo_publico: "nao_foi_possivel_validar",
+      evidencias: [{ tipo: "ts_proposta", ref: JSON.stringify({ passo, justificacao: null }) }],
+      recomendacao: "rejeitar", estado: "aberto", prioridade: 3, fila_at: agora, sla_alerta_at: agora,
+      sla_due_at: agora, sla_alertado_at: null, criado_at: agora,
+    };
+    const lote = new ConjuntoFalso((t) => {
+      if (t.includes("FROM platform.review_case WHERE id = $1")) return { rows: [linhaDoCaso] };
+      if (t.startsWith("UPDATE platform.review_case SET estado")) return { rows: [{ id: caso }] };
+      if (t.includes("INSERT INTO platform.review_decision_log")) {
+        return { rows: [{ id: "d", case_id: caso, revisor_id: "r", decisao: "rejeitar", instancia: "primeira", regra: "R1", nota_enc: null, em: agora }] };
+      }
+      if (t === SQL_GRAVAR_SANCAO) return { rows: [{ id: "99999999-9999-4999-8999-999999999999", em: agora }] };
+      return undefined;
+    });
+    const p = montarProcesso({ lote, app: new ConjuntoFalso(), efeitos, log: semRegisto, relogio: () => agora });
+    const revisor = { id: "66666666-6666-4666-8666-666666666666", papeis: ["ts_revisor" as const], mfa: true, nifHmac: null, telefoneHmac: null };
+    // A sanção grava-se, e o aviso — o último efeito — falha sem via: a decisão
+    // sobe como efeito por aplicar, com a causa, e o caso fica marcado.
+    const decisao = p.servico.decidir(revisor, caso, "rejeitar", { regra: "R1" });
+    if (passo === "limitacao") await decisao;
+    else await assert.rejects(
+      decisao,
+      (e: unknown) => e instanceof Error && e.name === "EfeitoPorAplicarError" && e.cause instanceof AvisoDeSancaoSemDestinoError,
+    );
+    const sancao = lote.consultas.find((c) => c.texto === SQL_GRAVAR_SANCAO);
+    assert.ok(sancao !== undefined, "a decisao nao chegou ao T&S: o `trust` das dependencias da fila nao esta ligado");
+    assert.deepEqual(sancao.valores.slice(0, 4), [tenant, `caso:${caso}`, passo, "humana"]);
+    assert.deepEqual([marcas, resolvidos], [[caso], passo === "aviso" ? [] : [caso]], "o aviso sem via deixa o efeito por reaplicar");
+    assert.match(p.metricasDoTrust.exposicao(), new RegExp(`^ts_sancoes_total\\{passo="${passo}",origem="humana"\\} 1$`, "m"));
+  }
 });
 
 test("o aviso de uma sanção não tem via neste processo: levanta", async () => {
@@ -1112,7 +1121,6 @@ test("as portas do off-boarding: a Meta ligada pelo cofre e pela Graph de produ�
   // adaptador: a fase pára nelas, e nunca dá a chave por revogada.
   assert.equal(portas.revogacao.chaveDeLlm, REVOGACAO_SEM_ADAPTADOR.chaveDeLlm);
   assert.equal(portas.revogacao.contaDeAtendimento, REVOGACAO_SEM_ADAPTADOR.contaDeAtendimento);
-  assert.equal(portas.revogacao.canalDeComercio, REVOGACAO_SEM_ADAPTADOR.canalDeComercio);
   await portas.canal.cancelarSubscricao("w1");
   assert.deepEqual(pedidos, [
     { url: "https://graph.facebook.com/v21.0/w1/subscribed_apps", method: "DELETE", auth: "Bearer EAAG-ensaio" },
@@ -1223,4 +1231,73 @@ test("KAM-499: o /metrics serve a espera, o gasto e os ilegíveis da releitura, 
   assert.match(corpo, /^screening_gasto_usd 2$/m);
   assert.match(corpo, /^screening_ilegiveis 3$/m);
   assert.match(corpo, /^screening_releitura_ligada 4$/m);
+});
+
+// --------------------------------------------------- as credenciais sem dono (KAM-514)
+
+const ORFA = "KAMBA_SECRET_META_CLIENT_TOKEN__" + "A".repeat(32);
+
+/** A volta contra um cofre e uma base de faz-de-conta. O que uma base real prova está em `tests_bd/sem_dono.bd.test.ts`. */
+async function semDono(env: Record<string, string>, ambiente: "staging" | "prod" = "staging", status = 200) {
+  const linhas: string[] = [];
+  const apagados: string[] = [];
+  const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
+  const lote = {
+    query: async (texto: string) => {
+      if (texto === SQL_REFERENCIAS_DO_COFRE) return { rows: [{ atravessa: true, vivos: [], refs: [] }] };
+      return { rows: texto === SQL_REGISTAR_SEM_DONO ? [{ nome: ORFA, maduro: true }] : [] };
+    },
+  };
+  const portas = await semDonoDoCofre({
+    lote: lote as never,
+    ambiente,
+    env,
+    log,
+    transporte: async () => ({ status, corpo: JSON.stringify({ names: [ORFA] }) }),
+    transporteDeEscrita: async (p) => {
+      apagados.push(p.metodo ?? "");
+      return { status: 204, corpo: "" };
+    },
+  });
+  const metrica = new MetricaDoSemDono();
+  if (portas !== null) await metrica.volta(portas, log);
+  return { portas, apagados, exposicao: metrica.exposicao(), registo: linhas.join("") };
+}
+
+const LEITURA = { KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: "x" };
+const ESCRITA = { ...LEITURA, KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA: "y" };
+
+test("sem o token de leitura, ninguém procura credenciais sem dono, e a métrica di-lo", async () => {
+  const r = await semDono({});
+  assert.equal(r.portas, null);
+  assert.match(r.exposicao, /^cofre_sem_dono_ligado 0$/m);
+  assert.doesNotMatch(r.exposicao, /^cofre_sem_dono \d/m);
+});
+
+test("por omissão só conta, mesmo com o token de escrita, e o registo não leva o nome", async () => {
+  const r = await semDono(ESCRITA);
+  assert.deepEqual(r.apagados, []);
+  assert.match(r.exposicao, /^cofre_sem_dono 1$/m);
+  assert.match(r.registo, /cofre_sem_dono_visto/);
+  assert.doesNotMatch(r.registo + r.exposicao, /AAAA|META_CLIENT_TOKEN/);
+});
+
+test("mandado revogar, em prod recusa e em staging pede o token de escrita", async () => {
+  const revogar = { KAMBA_COFRE_SEM_DONO: "revogar" };
+  const prod = await semDono({ ...ESCRITA, ...revogar }, "prod");
+  assert.deepEqual(prod.apagados, []);
+  assert.match(prod.registo, /revogar_por_ordenar/);
+  const semEscrita = await semDono({ ...LEITURA, ...revogar });
+  assert.deepEqual(semEscrita.apagados, []);
+  assert.match(semEscrita.registo, /sem_token_de_escrita/);
+  const staging = await semDono({ ...ESCRITA, ...revogar });
+  assert.deepEqual(staging.apagados, ["DELETE"]);
+  assert.match(staging.exposicao, /^cofre_sem_dono 0$/m);
+});
+
+test("uma volta que falha tira a contagem e fica ligada, para o alerta ver a falta", async () => {
+  const r = await semDono(LEITURA, "staging", 500);
+  assert.match(r.registo, /cofre_sem_dono_falhou/);
+  assert.doesNotMatch(r.exposicao, /^cofre_sem_dono \d/m);
+  assert.match(r.exposicao, /^cofre_sem_dono_ligado 1$/m);
 });

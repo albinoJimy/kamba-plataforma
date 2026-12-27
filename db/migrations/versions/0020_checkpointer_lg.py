@@ -186,10 +186,9 @@ def upgrade() -> None:
     #
     # **O `kamba_agr` nao leva `USAGE` no `platform`, e e esse o criterio 4.**
     # Nao ha nada a revogar aqui: ele nunca o teve, e um papel sem `USAGE` no
-    # esquema nao chega as tabelas mesmo com privilegio nelas. O acesso ao
-    # Medusa fica de fora pelo mesmo mecanismo um nivel acima: o Medusa e uma
-    # **base** separada (`kamba_medusa`) e o `bootstrap.py` so da `CONNECT` na
-    # base da plataforma.
+    # esquema nao chega as tabelas mesmo com privilegio nelas. As
+    # outras **bases** ficam de fora um nivel acima: o `bootstrap.py` so da
+    # `CONNECT` na base da plataforma.
     op.execute(f"GRANT USAGE ON SCHEMA {ESQUEMA} TO {PAPEL_DO_AGR}, {PAPEL_DO_LOTE}")
     # O `UPDATE` e para o `put_writes`: uma tarefa que repete uma escrita faz
     # `ON CONFLICT DO UPDATE` em vez de uma linha nova.

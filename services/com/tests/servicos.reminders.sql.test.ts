@@ -114,7 +114,7 @@ test("o custo soma na entrega e a contagem soma na criacao", () => {
   assert.match(SQL_CUSTO_DOS_LEMBRETES, /delivered_at < \$3/);
   // A contagem de **tentativas**, essa, e por `created_at` de proposito: a
   // pergunta e «quantos lembretes tentamos», e uma mensagem em `queued` e uma
-  // tentativa — a mesma leitura que o `SQL_AVISOS_ENVIADOS` do KAM-022 faz.
+  // tentativa — a mesma leitura que o `SQL_AVISOS_DO_TECTO` do KAM-022 faz.
   assert.match(SQL_LEMBRETES_DO_TENANT, /created_at >= \$2/);
   assert.ok(!/delivered_at/.test(SQL_LEMBRETES_DO_TENANT));
 });

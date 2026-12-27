@@ -281,6 +281,8 @@ class TestConvencoes(ComBase):
                 "payment_account_changes",
                 # KAM-495: as confirmacoes que a KAMBA parou.
                 "payment_confirmation_suspensions",
+                # KAM-533: as anomalias dos pagamentos.
+                "payment_anomalies",
                 # KAM-404: as entradas do extracto e o que o dono decidiu de cada caso.
                 "bank_entries",
                 "refund_decisions",
@@ -624,6 +626,8 @@ class TestConvencoes(ComBase):
                 ("channel_quality_log", "id", "uuid", "gen_random_uuid()"),
                 # KAM-117: o episodio de churn («cha» < «chu»).
                 ("churn_signal_episode", "id", "uuid", "gen_random_uuid()"),
+                # KAM-514: o nome do segredo no cofre.
+                ("cofre_sem_dono", "nome", "text", None),
                 # KAM-115: as duas do aviso ao dono. A posicao e **depois** da
                 # `message_templates` e antes da `tenant_channels`, porque a
                 # lista esta ordenada e 'o' fica entre 'm' e 't'. As duas tem
@@ -984,8 +988,11 @@ class TestConvencoes(ComBase):
                 # identificador que nenhuma consulta citaria. O `ORDER BY 1, 2`
                 # poe o `authn_method` antes do `tipo_evento`, e nao a ordem da
                 # chave.
+                # KAM-533: a anomalia, `uuid` gerada pela regra geral. As outras duas tem a chave do que descrevem.
+                ("payment_anomalies", "id", "uuid", "gen_random_uuid()"),
                 ("payment_callbacks_inbox", "id", "bigint", None),
                 ("payment_charges", "id", "uuid", "gen_random_uuid()"),
+                ("payment_checks", "verificacao", "text", None),
                 # KAM-495: a suspensao, `uuid` gerada pela regra geral.
                 ("payment_confirmation_suspensions", "id", "uuid", "gen_random_uuid()"),
                 # KAM-433: o pedido da segunda pessoa, `uuid` gerada pela regra geral.
@@ -993,6 +1000,7 @@ class TestConvencoes(ComBase):
                 ("payment_confirmers", "contact_id", "uuid", None),
                 ("payment_confirmers", "tenant_id", "uuid", None),
                 ("payment_events", "id", "bigint", None),
+                ("payment_ledger_proofs", "charge_id", "uuid", None),
                 ("payment_outbox_map", "authn_method", "text", None),
                 ("payment_outbox_map", "tipo_evento", "text", None),
                 # KAM-397: o ponto de levantamento («pay» < «pi» < «pr»).
@@ -1750,6 +1758,10 @@ class TestConvencoes(ComBase):
              # KAM-495 (revisao das confirmacoes paradas). Pelo
              # `payment_confirmation_suspensions_tenant_idx (tenant_id, levantado_at)`. **Com** FK.
              "payment_confirmation_suspensions",
+             # KAM-533 (revisao da verificacao dos pagamentos). Pelo indice parcial
+             # `payment_anomalies_por_ver_uq (tenant_id, chave)` e pelo
+             # `payment_ledger_proofs_tenant_idx (tenant_id, charge_id)`. **Com** FK.
+             "payment_anomalies", "payment_ledger_proofs",
              # KAM-402 (revisao do comprovativo de transferencia). Pelo
              # `payment_account_changes_tenant_idx (tenant_id, criado_at)`. **Com** FK.
              "payment_account_changes",
@@ -2574,9 +2586,12 @@ class TestConvencoes(ComBase):
         # **185** desde a revisao do painel de gestao (KAM-411): a `order_corrections_tenant_fk` e duas
         # compostas para a encomenda corrigida e para a nova.
         #
-        # **187** desde a revisao dos documentos da loja (KAM-531): a composta `onboarding_aviso_caso_fk` e a
+        # **187** desde a revisao da verificacao dos pagamentos (KAM-533): a `payment_ledger_proofs_tenant_fk`
+        # e a `payment_anomalies_tenant_fk`.
+        #
+        # **189** desde a revisao dos documentos da loja (KAM-531): a composta `onboarding_aviso_caso_fk` e a
         # `kyc_acesso_verificacao_fk`, que so a funcao do portao escreve, com o tenant da propria verificacao.
-        self.assertEqual(len(linhas), 187)
+        self.assertEqual(len(linhas), 189)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

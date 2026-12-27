@@ -58,8 +58,9 @@
  */
 
 import { createHash, createHmac, randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync, writeSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -1220,13 +1221,6 @@ async function grupoDoContacto(relatorio: Relatorio): Promise<void> {
 
 /**
  * O repo-base do COM, ligado a esta transaccao.
- *
- * `merchantId` e um sentinela e nao um identificador do Registo: as tres
- * leituras usam **so** o `noTenant`, e o `merchantId` do repo-base e lido apenas
- * pelo `noMerchant` e pelo `inserirNoMerchant`. Resolve-lo por
- * `SQL_MERCHANT_DO_TENANT` era ir a base buscar um valor que nada nesta
- * transaccao chega a usar. O que **nao** se faz e passa-lo vazio: o repo-base
- * recusa-o (`MerchantEmFaltaError`), e com razao.
  */
 async function repoDoTenant(
   dentro: ClienteDePg,
@@ -1236,9 +1230,8 @@ async function repoDoTenant(
   const repoBase = base["repoBase"] as (
     cliente: unknown,
     tenantId: string,
-    merchantId: string,
   ) => Record<string, unknown>;
-  return repoBase(dentro, tenantA, "x01-merchant-nao-usado");
+  return repoBase(dentro, tenantA);
 }
 
 /**
@@ -1626,7 +1619,7 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As sessenta e cinco rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As sessenta e sete rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
@@ -1637,7 +1630,8 @@ async function lerPorContacto(
  * as duas da morada de entrega do KAM-395, as duas da ficha do produto do KAM-388, as duas do
  * cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os indicadores
  * do KAM-412 e as tres do stock por ponto do KAM-391,
- * a da encomenda incerta do KAM-440 e as dez da gestao das vendas do KAM-411.
+ * a da encomenda incerta do KAM-440, as dez da gestao das vendas do KAM-411 e as duas da
+ * confirmacao do dono do KAM-432.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1686,6 +1680,8 @@ const ROTAS_DO_COM = [
   "/internal/save-product-details",
   "/internal/product-variants",
   "/internal/save-product-variants",
+  "/internal/pending-approvals",
+  "/internal/decide-order",
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
@@ -1707,7 +1703,7 @@ const ROTAS_DO_COM = [
   "/internal/customer-record",
 ] as const;
 
-/** O `item` enumerado de uma das sessenta e cinco. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das sessenta e sete. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1790,7 +1786,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; variantes: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; aprovacao: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; variantes: Record<string, unknown>; dia: Record<string, unknown>; stock: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2123,6 +2119,16 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
+  // KAM-432: a confirmacao do dono, outra ainda.
+  const aprovacao: Record<string, unknown> = {
+    async porAprovar(ctx: unknown) {
+      return servir("aprovacao.porAprovar", ctx, valorDeA({ pedidos: [], haMais: false }));
+    },
+    async decidir(ctx: unknown) {
+      return servir("aprovacao.decidir", ctx, valorDeA({ desfecho: "aceite", mudou: false }));
+    },
+  };
+
   // KAM-394: os dados do cliente, outra dependencia a parte.
   const clientes: Record<string, unknown> = {
     async falta(ctx: unknown) {
@@ -2199,7 +2205,7 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, variantes, dia, gestao, indicadores, stock, registo };
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, aprovacao, moradas, fichas, variantes, dia, gestao, indicadores, stock, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2347,8 +2353,10 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     return null;
   }
 
-  /** Os corpos da gestao das vendas (KAM-411), com o `id` da encomenda, o do UUID e o artigo dados. */
+  /** Os corpos da gestao das vendas (KAM-411) e da confirmacao do dono (KAM-432), com o `id` da encomenda, o do UUID e o artigo dados. */
   function gestaoCom(rota: string, encomenda: string, id: string, sku: string): Record<string, unknown> | null {
+    if (rota === "/internal/pending-approvals") return { contact_id: id };
+    if (rota === "/internal/decide-order") return { order_id: encomenda, contact_id: id, aceite: true };
     if (rota === "/internal/active-reservations" || rota === "/internal/lost-sales") return {};
     if (rota === "/internal/extend-reservation") return { order_id: encomenda, horas: 6, prazo: VERSAO_DE_A };
     if (rota === "/internal/propose-correction") return { order_id: encomenda, motivo: "outro", linhas: [{ sku, qty: 1 }] };
@@ -2616,6 +2624,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       preparacao: recusa.preparacao,
       saida: recusa.saida,
       cancelamento: recusa.cancelamento,
+      aprovacao: recusa.aprovacao,
       moradas: recusa.moradas,
       fichas: recusa.fichas,
       variantes: recusa.variantes,
@@ -2638,6 +2647,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       preparacao: sonda.preparacao,
       saida: sonda.saida,
       cancelamento: sonda.cancelamento,
+      aprovacao: sonda.aprovacao,
       moradas: sonda.moradas,
       fichas: sonda.fichas,
       variantes: sonda.variantes,
@@ -2747,8 +2757,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     const repoBase = base["repoBase"] as (
       cliente: unknown,
       tenantId: string,
-      merchantId: string,
-    ) => unknown;
+      ) => unknown;
     const repo = repoBase(
       {
         async query() {
@@ -2756,7 +2765,6 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
         },
       },
       tenantA,
-      "x01-merchant-nao-usado",
     ) as { noTenant(sql: string, parametros: unknown[]): Promise<unknown> };
     await repo.noTenant("SELECT 1", []).catch(() => undefined);
     await repo.noTenant("SELECT 1 WHERE tenant_id = $1", []);
@@ -3690,6 +3698,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria",
   "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria",
   "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
+  // KAM-529: o recurso de uma loja limitada.
+  "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso",
   // KAM-483: o numero do dono para SMS.
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
@@ -3714,6 +3724,11 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
   "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
   "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
+  // KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
+  "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
+  "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
+  // KAM-432: a loja aceita ou recusa uma encomenda. No fim: ha quem leia esta lista pela posicao.
+  "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3978,6 +3993,9 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           vertical: "vendedor",
           modo: "bot",
         }),
+        // KAM-526: cada loja so mostrou o botao dela.
+        mostrou: async ({ tenantId, replyId, botao }: { tenantId: string; replyId: string; botao: string }) =>
+          replyId === (tenantId === TENANT_DE_A_NO_PAINEL ? ENTRADA_DE_A : ENTRADA_DE_B) && botao === `confirm:${replyId}`,
         gravar: async ({ tenantId }: { tenantId: string }) => {
           mensagensGravadas.push(tenantId);
           return `${tenantId.slice(0, 8)}-0000-4000-8000-0000000000f2`;
@@ -4241,6 +4259,21 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-432: as encomendas por aceitar. Responder a de outro da o que o COM da: `NOT_FOUND`.
+    const tenantsDaAprovacao: string[] = [];
+    const aprovacoes = {
+      porAceitar: async (tenant: string) => ({
+        tipo: "ok",
+        valor: [{ orderId: ordemDo(tenant), numeroPublico: marcadorDo(tenant), linhas: [], ate: "2026-12-28T10:00:00.000Z" }],
+      }),
+      responderEncomenda: async (tenant: string, _actor: unknown, ordem: string) => {
+        tenantsDaAprovacao.push(tenant);
+        return ordem === ordemDo(tenant)
+          ? { tipo: "ok", valor: { desfecho: "aceite", mudou: true } }
+          : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
     // KAM-410: o dia de cada tenant, e o que se confirmou no AGR.
     const tenantsDoDia: string[] = [];
     const dia = {
@@ -4445,9 +4478,19 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         return true;
       },
     };
+    // KAM-529: o mesmo, para o recurso da limitacao.
+    const tenantsDaLimitacao: string[] = [];
+    const limitacao = {
+      ler: async () => null,
+      async recorrer(t: string) {
+        tenantsDaLimitacao.push(t);
+        return "pedido";
+      },
+    };
 
     const app = (rotas["rotasDoPainel"] as (o: unknown) => AppHono)({
       comercio,
+      limitacao,
       canal: canalEspiao,
       revogacoes,
       casos: { porId: async (id: string) => casos.get(id) ?? null },
@@ -4456,6 +4499,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       reentrada,
       troca,
       conversa,
+      assistente: true,
       foto,
       teste,
       social,
@@ -4468,6 +4512,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       devolucoes,
       preparacao,
       cancelamentos: cancelamentosDaLoja,
+      aprovacoes,
       dia,
       gestao,
       indicadores,
@@ -4837,6 +4882,24 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           tenantsDoCancelamento.length === 1 && tenantsDoCancelamento[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
     }
 
+    // ---- KAM-432: aceitar a encomenda de B com a sessao de A, e o tenant de B no corpo.
+    const daResposta = (headers: Record<string, string>) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ aceite: true, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    const encomendaPorAceitar = await app.request(
+      `/painel/encomendas/${ORDEM_DE_A_NO_PAINEL}/aprovacao`, daResposta({ cookie: cookieDeA }));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/encomendas/${ORDEM_DE_B_NO_PAINEL}/aprovacao`, vez);
+      tenantsDaAprovacao.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL.find((item) => item.endsWith("POST:/painel/encomendas/:id/aprovacao")) as string,
+        "POST", c, daResposta(headers),
+        () => `sonda=${encomendaPorAceitar.status === 200 ? "viva" : "morta"} tenant=${
+          tenantsDaAprovacao.length === 1 && tenantsDaAprovacao[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
+    }
+
     // ---- KAM-433: a segunda pessoa, com o tenant de B no pedido, e a retirada da pessoa de B
     // (404). A sonda da retirada (a pessoa de A retira-se com a sessao de A) vai fora das
     // entradas, porque da 200.
@@ -4889,6 +4952,21 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           return `sonda=${viva ? "viva" : "morta"} tenant=${so ? "sessao" : "alheio"}`;
         });
       }
+    }
+
+    // ---- KAM-529: o recurso da limitacao, com a sessao de A e o tenant de B no pedido.
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/limitacao/recurso", vez);
+      tenantsDaLimitacao.length = 0;
+      const init = {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ tenant_id: TENANT_DE_B_NO_PAINEL }),
+      };
+      await empurrar(itemDaSegunda("POST:/painel/limitacao/recurso"), "POST", c, init, () => {
+        const so = tenantsDaLimitacao.length === 1 && tenantsDaLimitacao[0] === TENANT_DE_A_NO_PAINEL;
+        return `sonda=viva tenant=${so ? "sessao" : "alheio"}`;
+      });
     }
 
     // ---- KAM-483: o numero para SMS, com a sessao de A e o tenant de B na consulta, no
@@ -5245,6 +5323,28 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           !("botao" in i),
       );
     marcarEm(16, conversaDeA ? "conversa=a" : "conversa=alheia");
+
+    // ---- KAM-526: a pagina do Assistente com o tenant de B no pedido, e o botao que a loja de B recebeu:
+    // 404, e nada chega ao AGR. As sondas, com o que e de A, vao fora das entradas do botao.
+    const doAssistente = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/assistente"));
+    const toque = (headers: Record<string, string>, resposta: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ resposta, botao: `confirm:${resposta}`, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    invocacoesDoAgr.length = 0;
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/assistente", vez);
+      await empurrar(ITENS_DO_PAINEL[doAssistente] as string, "GET", c, { headers }, (corpo) =>
+        `sonda=${corpo.includes('id="conversa"') ? "viva" : "morta"}`);
+      const [b] = comTenantDeB("/painel/conversa/botao", vez);
+      await empurrar(ITENS_DO_PAINEL[doAssistente + 1] as string, "POST", b, toque(headers, ENTRADA_DE_B), () => "");
+    }
+    const nenhumToqueDeB = invocacoesDoAgr.length === 0;
+    const oToqueDeA = await app.request("/painel/conversa/botao", toque({ cookie: cookieDeA }, ENTRADA_DE_A));
+    const soODeA =
+      oToqueDeA.status === 200 && invocacoesDoAgr.length === 1 && invocacoesDoAgr[0]?.["tenant_id"] === TENANT_DE_A_NO_PAINEL;
+    marcarEm(doAssistente + 1, nenhumToqueDeB && soODeA ? "sonda=viva" : "sonda=morta");
 
     // ---- POST /painel/teste (KAM-202): a sessao de A com o caso e o tenant de B
     // no corpo, na consulta e no cabecalho. A tentativa abre-se so no caso e no
@@ -5915,6 +6015,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
       contadores: async () =>
         casos.map((c) => ({ tipo: "kyc", motivo: c.motivoCodigo.split(":")[0], decisao: null, n: 1 })),
       nomesParados: async () => 1,
+      limitacoesParadas: async () => 1,
     };
     const servico = {
       drenarTriagem: async () => 0,
@@ -5948,6 +6049,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
           "review_decisoes",
           "review_falsos_aprovados_ratio",
           "review_nomes_parados",
+          "review_limitacoes_paradas",
         ];
         const series = nomes.filter((n) => new RegExp(`^# TYPE ${n} gauge$`, "m").test(entrada.corpo)).length;
         const contados = /^review_casos\{tipo="kyc",estado="aberto"\} 2$/m.test(entrada.corpo);
@@ -6221,6 +6323,52 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// --------------------------------------------------- os alertas por SMS (KAM-527)
+
+/**
+ * O processo que manda os alertas graves, com o que se sabe de B em cada campo que um alerta traz.
+ *
+ * Quem chama está na rede `ops` e não tem credencial. O que se prova é que nada de B passa do pedido
+ * para o SMS nem para o registo: os dois vão na `nota`, que o oráculo varre.
+ */
+async function grupoDosAlertas(relatorio: Relatorio): Promise<void> {
+  const deB = [...canarios(), ambiente("KAMBA_X01_TENANT_B") || "sem-tenant-b"].join(" ");
+  const { criarApp } = (await importarDoRepo("services/onboarding-web/src/alertas/processo.ts")) as {
+    criarApp: (o: unknown) => AppHono;
+  };
+  const saiu: string[] = [];
+  const registar = (campos: unknown): void => void saiu.push(JSON.stringify(campos));
+  const pasta = mkdtempSync(join(tmpdir(), "x01-alertas-"));
+  try {
+    const app = criarApp({
+      ambiente: "staging",
+      mandar: async (texto: string) => {
+        saiu.push(texto);
+        return null;
+      },
+      ficheiro: join(pasta, "envios.json"),
+      log: { info: registar, error: registar },
+    });
+    const etiquetas = { alertname: deB, componente: deB, job: deB, instance: deB, tenant_id: deB, severity: "P1" };
+    const body = JSON.stringify({
+      status: "firing",
+      externalURL: deB,
+      commonAnnotations: { resumo: deB },
+      alerts: [{ status: "firing", labels: etiquetas, annotations: { resumo: deB }, startsAt: new Date().toISOString(), generatorURL: deB }],
+    });
+    const item = "rota:onboarding-web:alertas/processo:criarApp:";
+    const headers = { "content-length": String(Buffer.byteLength(body)) };
+    const medida = await medir(`${item}POST:/alerta`, "POST", "/alerta", app, { method: "POST", body, headers });
+    relatorio.rotas.push(
+      medida.executado ? { ...medida, nota: saiu.join("\n") } : medida,
+      await medir(`${item}GET:/healthz`, "GET", "/healthz", app),
+      await medir(`${item}GET:/metrics`, "GET", "/metrics", app),
+    );
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+}
+
 // ------------------------- os documentos de uma loja nova, no publico (KAM-531)
 //
 // A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
@@ -6384,6 +6532,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   "callback-pay": grupoDoCallbackDoPay,
   hnd: grupoDoHnd,
   canais: grupoDosCanais,
+  alertas: grupoDosAlertas,
   contacto: grupoDoContacto,
   // O nome tem de ser o mesmo do `GRUPOS` do `condutor/ponte.py`: um grupo que
   // so exista num dos lados e um caso que nunca corre.

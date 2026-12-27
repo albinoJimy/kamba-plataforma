@@ -61,6 +61,12 @@ export interface PortasDaPurgaExterna {
   readonly chatwoot: { apagarConta(accountId: number): Promise<"apagada" | "inexistente"> };
   /** Remove os trabalhos com o tenant, e devolve quantos. Levanta se algum ficou. */
   readonly fila: { removerDoTenant(tenantId: string): Promise<number> };
+  /**
+   * Os segredos do atendimento da loja no cofre (KAM-448): apagam-se com a conta,
+   * na mesma unidade, que só fica `ok` com os dois feitos. Mesmo sem linha: uma
+   * ligação que parou a meio deixa segredos sem ela.
+   */
+  readonly segredos: { apagarDoTenant(tenantId: string, temConta: boolean): Promise<void> };
 }
 
 /**
@@ -196,6 +202,7 @@ async function apagarAConta(
   o: { readonly tenantId: string; readonly portas: PortasDaPurgaExterna },
 ): Promise<number> {
   const linha = (await bd.query(SQL_CONTA_DO_CHATWOOT, [o.tenantId])).rows[0];
-  if (linha === undefined) return 0;
-  return (await o.portas.chatwoot.apagarConta(Number(linha.account_id))) === "apagada" ? 1 : 0;
+  const apagada = linha !== undefined && (await o.portas.chatwoot.apagarConta(Number(linha.account_id))) === "apagada";
+  await o.portas.segredos.apagarDoTenant(o.tenantId, linha !== undefined);
+  return apagada ? 1 : 0;
 }

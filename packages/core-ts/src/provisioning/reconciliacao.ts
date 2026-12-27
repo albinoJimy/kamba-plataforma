@@ -3,7 +3,7 @@
  * critério 8).
  *
  * Compara `tenants` com estado ≠ `encerrado` contra o que está lá fora — contas
- * de atendimento, chaves do LiteLLM, canais de comércio e `tenant_channels` — e
+ * de atendimento, chaves do LiteLLM e `tenant_channels` — e
  * classifica cada divergência numa de duas classes:
  *
  * - **`orfao_externo`**: está lá fora e nenhum tenant vivo o reclama.

@@ -27,6 +27,7 @@ import type { Contacto, ModoDoCanal } from "../coexistencia/contrato.ts";
 import { emitirAvisoDeInactividade, emitirCanalActualizado } from "../coexistencia/eventos.ts";
 import type { MetricasDaCoexistencia } from "../coexistencia/metricas.ts";
 import { lerDefinicoes, SILENCIO_DO_DONO } from "../definicoes/index.ts";
+import { eLimiteDeEspera } from "../ligacoes_pg.ts";
 import type { Logger } from "../logger/index.ts";
 import { type ClienteSql as ClienteDoTenant, comTenant } from "../tenant_guard/index.ts";
 import type { ClienteSql as ClienteDosModos, ResultadoDaMudanca } from "./contrato.ts";
@@ -150,6 +151,9 @@ export interface PedidoDaPassagem {
   readonly handoffId: string;
   readonly motivo: string;
   readonly resumo: string;
+  /** O texto ao cliente, e o evento que pediu a passagem (KAM-476). Ver o `PedidoDeHandoff`. */
+  readonly mensagem?: string;
+  readonly eventId?: string | null;
 }
 
 /** O que o anfitrião do HND precisa de quem o monta. */
@@ -167,6 +171,11 @@ export interface DependenciasDaPassagem {
     readonly conversationId: string;
     readonly handoffId: string;
   }) => Promise<void>;
+  /**
+   * O `resolved` chegou e a tranca da conversa não se largou a tempo (KAM-466): o provedor não repete o *callback*,
+   * e quem monta volta a chamar o `resolvido`. Sem isto, o erro sobe.
+   */
+  readonly aoNaoResolver?: (alvo: { readonly tenantId: string; readonly handoffId: string; readonly externalId: string }) => Promise<void>;
 }
 
 /**
@@ -204,6 +213,7 @@ export function passagemPelaMaquina(d: DependenciasDaPassagem): {
   abrirNoProvedor(p: PedidoDaPassagem): Promise<HandoffAberto>;
   transitar(p: PedidoDaPassagem, aberto: HandoffAberto): Promise<ResultadoDaMudanca | null>;
   receber(tenantId: string, segredo: string | null, corpo: Corpo): Promise<Veredicto>;
+  resolvido(tenantId: string, handoffId: string, externalId: string): Promise<void>;
 } {
   const abrirNoProvedor = (p: PedidoDaPassagem): Promise<HandoffAberto> =>
     d.handoff.openHandoff({
@@ -213,11 +223,25 @@ export function passagemPelaMaquina(d: DependenciasDaPassagem): {
       handoffId: p.handoffId,
       motivo: p.motivo,
       resumo: p.resumo,
+      ...(p.mensagem === undefined ? {} : { mensagem: p.mensagem }),
+      ...(p.eventId === undefined ? {} : { eventId: p.eventId }),
     });
   const transitar = async (p: PedidoDaPassagem, aberto: HandoffAberto): Promise<ResultadoDaMudanca | null> =>
     aberto.estado === "waiting"
       ? d.maquina.disparar({ tenantId: p.tenantId, conversationId: p.conversationId }, "handoff_pedido")
       : null;
+  const resolvido = async (tenantId: string, handoffId: string, externalId: string): Promise<void> => {
+    const conversa = await comTenant(d.bd, tenantId, async () => {
+      const r = (await d.bd.query(SQL_CONVERSA_DA_PASSAGEM, [tenantId, handoffId, externalId])) as {
+        readonly rows: readonly { readonly conversation_id?: unknown }[];
+      };
+      const id = r.rows[0]?.conversation_id;
+      return typeof id === "string" ? id : null;
+    });
+    if (conversa === null) return;
+    const r = await d.maquina.disparar({ tenantId, conversationId: conversa }, "handoff_resolvido");
+    if (r.mudou && r.modo === "bot") await d.aoVoltarAoBot?.({ tenantId, conversationId: conversa, handoffId });
+  };
   return {
     async abrir(p) {
       const aberto = await abrirNoProvedor(p);
@@ -253,21 +277,16 @@ export function passagemPelaMaquina(d: DependenciasDaPassagem): {
       if (e?.acontecimento !== "estado_mudou" || e.estado === null || outcomeDoProvedor(e.estado) !== "resolved") {
         return veredicto;
       }
-      const conversa = await comTenant(d.bd, tenantId, async () => {
-        const r = (await d.bd.query(SQL_CONVERSA_DA_PASSAGEM, [tenantId, e.handoffId, e.externalId])) as {
-          readonly rows: readonly { readonly conversation_id?: unknown }[];
-        };
-        const id = r.rows[0]?.conversation_id;
-        return typeof id === "string" ? id : null;
-      });
-      if (conversa !== null) {
-        const r = await d.maquina.disparar({ tenantId, conversationId: conversa }, "handoff_resolvido");
-        if (r.mudou && r.modo === "bot") {
-          await d.aoVoltarAoBot?.({ tenantId, conversationId: conversa, handoffId: e.handoffId });
-        }
+      try {
+        await resolvido(tenantId, e.handoffId, e.externalId);
+      } catch (erro) {
+        if (!eLimiteDeEspera(erro) || d.aoNaoResolver === undefined) throw erro;
+        await d.aoNaoResolver({ tenantId, handoffId: e.handoffId, externalId: e.externalId });
       }
       return veredicto;
     },
+
+    resolvido,
   };
 }
 

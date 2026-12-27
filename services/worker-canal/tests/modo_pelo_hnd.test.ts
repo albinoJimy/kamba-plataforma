@@ -8,6 +8,7 @@ import { test } from "node:test";
 
 import { MSG_LOJA_RESPONDE_QUANDO_PUDER, RESUMO_DO_COLEGA, RESUMO_DA_LOJA, modoPeloHnd } from "../src/entrada.ts";
 import { MSG_DEGRADADO } from "../src/hnd_servidor.ts";
+import { TEXTOS_POR_CONFIGURAR } from "../src/por_configurar.ts";
 import { TENTATIVAS_DA_PASSAGEM } from "@kamba/core-ts/hnd";
 
 const T = "11111111-1111-4111-8111-111111111111";
@@ -173,4 +174,38 @@ test("**o «Falar com um colega» em pausa leva o resumo proprio, e o da loja o 
   // O mesmo motivo: as duas nascem na entrada, sem grafo do AGR (`MOTIVOS_SEM_GRAFO`).
   assert.equal(resumos[0]?.motivo, "falar_com_a_loja");
   assert.doesNotMatch(RESUMO_DO_COLEGA, /aviso/);
+});
+
+// ------------------------------------------------------------------ KAM-447
+
+test("**numa loja sem o atendimento configurado a conversa espera em pausa, e o texto nao promete a loja** (KAM-447)", async () => {
+  const avisos: { chave: string; texto: string; botoes: readonly string[] }[] = [];
+  const jobs: string[] = [];
+  const modos: string[] = [];
+  const resposta = JSON.stringify({ estado: "degraded", por_configurar: true });
+  const montada = (estado: number) =>
+    modoPeloHnd({
+      hnd: "http://hnd.invalid",
+      credencial: async () => "certa",
+      porta: async (_t, _v, modo) => void modos.push(modo),
+      pausar: async (t, v) => void modos.push(`pausar:${t === T && v === V}`),
+      buscar: (async () => new Response(resposta, { status: estado })) as typeof fetch,
+      avisar: async (destino, corpo) => {
+        avisos.push({ chave: destino.idempotencyKey, texto: corpo.texto, botoes: corpo.botoes });
+        return "wamid.saiu";
+      },
+      fila: { enfileirar: async (id) => (jobs.push(id), true) },
+    });
+  await montada(503)(T, V, "humano", COM_CANAL);
+  assert.deepEqual(modos, ["pausar:true"]);
+  assert.deepEqual(avisos, [
+    { chave: "hnd:loja_quando_puder:wamid.X", texto: TEXTOS_POR_CONFIGURAR.noConsentimento, botoes: ["continuar"] },
+  ]);
+  assert.deepEqual(jobs, [], "o HND ja a tem na fila");
+
+  // So o 503 do HND o diz: um erro qualquer com o mesmo corpo e o HND em baixo.
+  modos.length = 0;
+  await montada(500)(T, V, "humano", COM_CANAL);
+  assert.deepEqual(modos, ["humano"]);
+  assert.equal(avisos[1]?.texto, MSG_LOJA_RESPONDE_QUANDO_PUDER);
 });

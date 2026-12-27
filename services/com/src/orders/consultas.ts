@@ -64,7 +64,7 @@ export const contactoVigente = (o: string): string => `(
 export const SQL_LER = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          contact_id, origem, entrega_modo, expira_at, paga_at, paga_via,
-         entregue_at, entrega_confirmada_por, confirmacao_dono, lines_snapshot,
+         entregue_at, entrega_confirmada_por, confirmacao_dono, confirmacao_dono_ate, confirmacao_dono_at, lines_snapshot,
          entrega_zona_id, entrega_zona_nome, entrega_minor,
          levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, criado_at,
          prazo_reserva_min
@@ -484,8 +484,9 @@ export const SQL_LER_CONFIRMACAO = `
  * subestado e o da `version` — por isso esta leitura não tranca linhas, e dois
  * varrimentos ao mesmo tempo dão uma escrita e um conflito.
  *
- * **O instante do pedido é o `atualizado_at`**, porque não há coluna própria e o
- * ticket não muda o esquema. É um limite inferior seguro: a omissão da coluna
+ * **O prazo é o que a encomenda traz** (`confirmacao_dono_ate`, KAM-432), que é o que a loja escolheu
+ * e o que o cliente leu. Sem ele, na encomenda que nasceu com a flag desligada, são os quinze minutos
+ * desde o `atualizado_at`. Esse é um limite inferior seguro: a omissão da coluna
  * (`now()`, revisão `0030`) no `INSERT` do `createOrder` e o
  * `SQL_CONFIRMACAO_DO_DONO` escrevem-no no instante em que a confirmação fica
  * `pendente`, pelo que uma encomenda nunca expira **antes** do prazo; pode
@@ -493,12 +494,14 @@ export const SQL_LER_CONFIRMACAO = `
  * pedido ao dono sobe-o, e recomeça a contar).
  */
 export const SQL_PRAZOS_DO_DONO_VENCIDOS = `
-  SELECT id, tenant_id, version, atualizado_at
-    FROM platform.orders_mirror
-   WHERE estado = 'criada' AND confirmacao_dono = 'pendente'
-     AND deleted_at IS NULL AND atualizado_at <= $1::timestamptz
-   ORDER BY atualizado_at
-   LIMIT $2
+  SELECT v.id, v.tenant_id, v.version, v.ate
+    FROM (SELECT id, tenant_id, version,
+                 coalesce(confirmacao_dono_ate, atualizado_at + make_interval(mins => $1)) AS ate
+            FROM platform.orders_mirror
+           WHERE estado = 'criada' AND confirmacao_dono = 'pendente' AND deleted_at IS NULL) v
+   WHERE v.ate <= $2::timestamptz
+   ORDER BY v.ate, v.id
+   LIMIT $3
 `;
 
 /**
@@ -509,15 +512,16 @@ export const SQL_PRAZOS_DO_DONO_VENCIDOS = `
  * chama já subtraiu ao `$1`) e não do
  * `atualizado_at`: nenhuma escrita sobre uma encomenda `criada` sem cobrança
  * deve adiar o fim dela. Fica de fora a que espera pelo dono, que tem o prazo
- * dela (`SQL_PRAZOS_DO_DONO_VENCIDOS`). O `NOT EXISTS` só poupa trabalho: quem
+ * dela (`SQL_PRAZOS_DO_DONO_VENCIDOS`). A que a loja aceitou conta de quando ela aceitou
+ * (KAM-432). O `NOT EXISTS` só poupa trabalho: quem
  * decide é a releitura, com a tranca, na transacção que cancela.
  */
 export const SQL_ENCOMENDAS_SEM_REFERENCIA = `
   SELECT o.id, o.tenant_id, o.version, o.criado_at
     FROM platform.orders_mirror o
-   WHERE o.estado = 'criada' AND o.confirmacao_dono = 'nao_aplicavel'
+   WHERE o.estado = 'criada' AND o.confirmacao_dono IN ('nao_aplicavel', 'confirmada')
      AND o.deleted_at IS NULL
-     AND o.criado_at <= $1::timestamptz - make_interval(mins => coalesce(o.prazo_reserva_min, 1440))
+     AND coalesce(o.confirmacao_dono_at, o.criado_at) <= $1::timestamptz - make_interval(mins => coalesce(o.prazo_reserva_min, 1440))
      AND NOT EXISTS (
        SELECT 1 FROM platform.payment_charges c WHERE c.order_id = o.id
      )
@@ -561,7 +565,7 @@ export const SQL_COBRANCA_DA_ENCOMENDA_EXISTE = `
  */
 export const SQL_ENCOMENDA_DA_CHAVE = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
-         confirmacao_dono, lines_snapshot,
+         confirmacao_dono, confirmacao_dono_ate, lines_snapshot,
          entrega_zona_id, entrega_zona_nome, entrega_minor,
          levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, criado_at
     FROM platform.orders_mirror
@@ -636,6 +640,10 @@ export const recebidoPorConcluir = (o: string): string => `(SELECT x.recebido_mi
                    ORDER BY p.tentativa DESC LIMIT 1) u
            CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x WHERE x.situacao <> 'expirado')`;
 
+/** Até quando a loja responde, enquanto a encomenda espera por ela (KAM-432). `null` no resto. */
+export const aprovacaoAte = (o: string): string => `(CASE WHEN ${o}.estado = 'criada' AND ${o}.confirmacao_dono = 'pendente'
+           THEN ${o}.confirmacao_dono_ate END)`;
+
 /** Onde vai a entrega (KAM-408): `em_transito`, `falhada` ou `entregue`. `null` se ainda não saiu. */
 export const entregaDaEncomenda = (o: string): string => `(SELECT d.estado FROM platform.order_deliveries d
            WHERE d.tenant_id = ${o}.tenant_id AND d.order_id = ${o}.id)`;
@@ -669,7 +677,8 @@ export const SQL_VISTA = `
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
          ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
          ${aDescontar("orders_mirror")} AS devolvido_minor,
-         ${recebidoPorConcluir("orders_mirror")} AS recebido_por_concluir
+         ${recebidoPorConcluir("orders_mirror")} AS recebido_por_concluir,
+         ${aprovacaoAte("orders_mirror")} AS aprovacao_ate
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
 `;
@@ -690,7 +699,8 @@ export const SQL_VISTA_POR_NUMERO = `
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
          ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
          ${aDescontar("orders_mirror")} AS devolvido_minor,
-         ${recebidoPorConcluir("orders_mirror")} AS recebido_por_concluir
+         ${recebidoPorConcluir("orders_mirror")} AS recebido_por_concluir,
+         ${aprovacaoAte("orders_mirror")} AS aprovacao_ate
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
 `;
@@ -771,6 +781,7 @@ export const SQL_LISTAR = `
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
          ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
          ${correccaoProposta("orders_mirror")} AS correccao_proposta,
+         ${aprovacaoAte("orders_mirror")} AS aprovacao_ate,
          s.situacao, s.recebido_minor, s.falta_minor, greatest(s.tentar_ate, s.dada) AS tentar_ate
     FROM platform.orders_mirror
     LEFT JOIN LATERAL (

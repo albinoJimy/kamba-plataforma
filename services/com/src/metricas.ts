@@ -27,9 +27,9 @@
  *      dados» não distingue «ninguém foi recusado» de «o processo não arrancou»;
  *   2. **o `tenant_id` não entra em etiqueta nenhuma** (`OBS-I` de
  *      `docs/seguranca/ameacas_stride.md`): a única etiqueta é o `filtro`, cujo
- *      domínio é fechado em dois (`tenant`, `merchant`) pelos `FILTROS` do
- *      repo-base. Com um domínio fechado em dois não há tecto de séries a
- *      impor — é a diferença face ao `ten`, cujas chaves crescem com os
+ *      domínio é fechado pelos `FILTROS` do repo-base: só o `tenant`, desde que
+ *      o `merchant` do Medusa saiu (KAM-417). Com um domínio fechado não há tecto
+ *      de séries a impor — é a diferença face ao `ten`, cujas chaves crescem com os
  *      tickets;
  *   3. **o corpo é texto e não JSON.** O `Content-Type` do formato de exposição
  *      é `text/plain; version=0.0.4`, e um `application/json` fazia o
@@ -71,7 +71,7 @@ function mapaDe(metrica: string): Map<Filtro, number> {
 /**
  * As duas métricas no formato de exposição do Prometheus.
  *
- * Quatro séries sempre — duas métricas × dois filtros —, porque os `FILTROS`
+ * Uma série por métrica e por filtro, sempre, porque os `FILTROS`
  * são uma lista fechada e um painel precisa de ver o zero.
  */
 export function exposicao(): string {

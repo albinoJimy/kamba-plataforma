@@ -46,6 +46,7 @@ def aplicacao(
     avisos=None,
     trancas=None,
     verificar_bot=_POR_OMISSAO,
+    eventos=None,
 ):
     admissao = Admissao(tectos=tectos or Tectos())
     trancas = trancas if trancas is not None else TrancaFalsa()
@@ -69,6 +70,7 @@ def aplicacao(
             retomar=retomar,
             verificar_bot=verificar_bot,
             aviso=(avisos.append if avisos is not None else None),
+            eventos=eventos,
         )
     ), admissao
 
@@ -551,6 +553,62 @@ class TestEncerramento(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await app({"type": "lifespan", "asgi": {"version": "3.0"}}, receive, send)
         self.assertEqual(fechou["vezes"], 1)
+
+
+class TestMensagemDaPassagem(unittest.IsolatedAsyncioTestCase):
+    """KAM-476: o HND pergunta se o texto de uma passagem recuperada ainda e verdade."""
+
+    CORPO = {
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "event_id": "44444444-4444-4444-8444-444444444444",
+        "mensagem_sha256": "a" * 64,
+    }
+
+    async def perguntar(self, resposta=None, corpo=None, credencial=CREDENCIAL, **mais):
+        pedidos = []
+
+        class Eventos:
+            def mensagem_ainda_vale(self, **pedido):
+                pedidos.append(pedido)
+                if isinstance(resposta, Exception):
+                    raise resposta
+                return resposta
+
+        app, _ = aplicacao(eventos=None if resposta is None else Eventos(), **mais)
+        estado, _, texto = await pedir(
+            app,
+            "/internal/handoff-message",
+            "POST",
+            json.dumps(self.CORPO if corpo is None else corpo).encode(),
+            {CABECALHO: credencial, "content-type": "application/json"},
+        )
+        return estado, json.loads(texto), pedidos
+
+    async def test_diz_se_vale(self) -> None:
+        for vale in (True, False):
+            self.assertEqual(await self.perguntar(vale), (200, {"vale": vale}, [self.CORPO]))
+
+    async def test_sem_se_saber_nao_se_afirma(self) -> None:
+        avisos = []
+        self.assertEqual((await self.perguntar(RuntimeError("x"), avisos=avisos))[0], 503)
+        self.assertEqual(avisos, ["mensagem_da_passagem_por_confirmar"])
+        self.assertEqual((await self.perguntar(None))[0], 503)
+
+    async def test_uma_forma_errada_e_uma_credencial_errada_nao_chegam_ao_consumidor(self) -> None:
+        maus = (
+            [],
+            {**self.CORPO, "mensagem": "Falta um artigo."},
+            {**self.CORPO, "tenant_id": "loja"},
+            {**self.CORPO, "event_id": 1},
+            {**self.CORPO, "mensagem_sha256": "A" * 64},
+        )
+        for corpo in maus:
+            with self.subTest(corpo):
+                estado, _, pedidos = await self.perguntar(True, corpo)
+                self.assertEqual((estado, pedidos), (400, []))
+        estado, _, pedidos = await self.perguntar(True, credencial="errada")
+        self.assertEqual((estado, pedidos), (401, []))
+
 
 class TestNomes(unittest.TestCase):
     def test_o_id_do_segredo_esta_no_inventario(self) -> None:

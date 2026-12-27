@@ -10,7 +10,9 @@ from ..saida import MEIOS_DE_PAGAMENTO
 MEIO_INACTIVO: Final = "meio_inactivo"
 LOJA_SEM_MEIOS: Final = "loja_sem_meios"
 PAGAMENTO_EM_CURSO: Final = "pagamento_em_curso"
-MOTIVOS_DO_MEIO: Final = (MEIO_INACTIVO, LOJA_SEM_MEIOS, PAGAMENTO_EM_CURSO)
+#: KAM-432: a loja ainda nao aceitou a encomenda.
+POR_ACEITAR: Final = "por_aceitar"
+MOTIVOS_DO_MEIO: Final = (MEIO_INACTIVO, LOJA_SEM_MEIOS, PAGAMENTO_EM_CURSO, POR_ACEITAR)
 
 
 def meios_de(lidos: Any) -> tuple[str, ...]:

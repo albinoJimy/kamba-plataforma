@@ -57,7 +57,7 @@ export const A_CONFIRMAR_ESCRITA = {
   nomes:
     "a regra de nomes de segredo; o gravador escreve o nome em maiúsculas (o hex do tenant_id incluído) e o leitor Python aceita as duas caixas — docs.doppler.com",
   apagar:
-    "caminho, método e parâmetros do pedido que apaga um segredo; `apagar` assume DELETE /v3/configs/config/secret?project=&config=&name= e aceita 200 e 404 — docs.doppler.com (KAM-332)",
+    "o que o cofre responde a um segredo que já não existe; `apagar` aceita 404. O caminho, o método, os parâmetros e o sucesso com 204 leram-se em docs.doppler.com/reference/secrets-delete a 2026-12-27 (KAM-514)",
   limiteDoToken:
     "que um service token de escrita fica limitado ao projecto e à configuração para que foi emitido — E4 §2.14 di-lo em resumo",
 } as const;
@@ -201,8 +201,8 @@ export class DopplerGravador implements GravadorDeSegredo {
 
   /**
    * Apaga o segredo de `ref` (KAM-332). **Idempotente**: um segredo que já não
-   * existe (404) resolve, pela razão do `SecretWriter.revogar`. **NÃO VERIFICADO**
-   * (`A_CONFIRMAR_ESCRITA.apagar`).
+   * existe (404) resolve, pela razão do `SecretWriter.revogar`. O sucesso é o 204
+   * (KAM-514); o 200 fica aceite. Por confirmar: `A_CONFIRMAR_ESCRITA.apagar`.
    */
   async apagar(ref: SecretRef): Promise<void> {
     const r = validarRef(ref);
@@ -229,7 +229,8 @@ export class DopplerGravador implements GravadorDeSegredo {
         `credencial de escrita recusada (HTTP ${resposta.status}) para ${this.projecto}/${this.config}`,
       );
     }
-    if (resposta.status !== 200 && resposta.status !== 404) {
+    // Qualquer 2xx: um `DELETE` responde muitas vezes 204 (KAM-448).
+    if ((resposta.status < 200 || resposta.status > 299) && resposta.status !== 404) {
       throw new CofreInacessivelError(this.nome, `apagar falhou: HTTP ${resposta.status}`);
     }
   }

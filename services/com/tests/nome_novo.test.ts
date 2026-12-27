@@ -71,7 +71,7 @@ function base(opcoes: Opcoes = {}) {
         return { rows: [] };
       }
       if (sql.includes("platform.tenants")) {
-        return { rows: [{ medusa_merchant_id: "merch", medusa_sales_channel_id: null }] };
+        return { rows: [{ existe: 1 }] };
       }
       if (sql.includes("audit_append")) return { rows: [{}] };
       if (sql.includes("evt_emitir")) {

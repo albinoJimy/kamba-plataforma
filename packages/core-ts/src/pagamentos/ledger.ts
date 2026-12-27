@@ -301,19 +301,13 @@ export const SQL_ELOS_PARTIDOS = `
 /**
  * A projecção contra a reconstrução, numa consulta só.
  *
- * Numa consulta e não numa por cobrança: o *job* é nocturno e a base pode ter
- * dezenas de milhares de cobranças, e uma ida à base por cada uma transforma
- * uma verificação de segundos em minutos de latência de rede. O `WHERE` filtra
- * as cobranças **com eventos** — uma cobrança sem ledger reconstrói para
- * `iniciada`, e compará-la com a projecção não diz nada sobre a porta.
+ * Pela função da revisão `0173`, que corre a `rebuild_charge_state` cobrança a cobrança: ela **levanta** num *ledger*
+ * que não reproduz, e uma cobrança assim escondia as divergências de todas as outras. Essa vem como `ilegivel`.
  */
 export const SQL_PROJECCOES_DIVERGENTES = `
-  SELECT c.id, c.estado, platform.rebuild_charge_state(c.id)
-    FROM platform.payment_charges c
-   WHERE EXISTS (
-           SELECT 1 FROM platform.payment_events e WHERE e.charge_id = c.id)
-     AND platform.rebuild_charge_state(c.id) <> c.estado
-   ORDER BY c.id
+  SELECT charge_id, projectado, reconstruido
+    FROM platform.projeccoes_divergentes()
+   ORDER BY charge_id
 `;
 
 /** A cabeça da cadeia de cada cobrança, para a âncora. */

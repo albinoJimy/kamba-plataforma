@@ -67,6 +67,7 @@ VOLUMES = {
     "postgres-data": "20Gi", "postgres-log": "2Gi", "queue-data": "2Gi",
     "seaweedfs-data": "20Gi", "antivirus-data": "1Gi",
     "prometheus-data": "10Gi", "alertmanager-data": "1Gi",
+    "alertas-sms-data": "1Gi",
 }
 
 DNS_IMAGEM = (

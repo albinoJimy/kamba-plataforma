@@ -160,6 +160,8 @@ ACCOES = (
     "reservation.extend",
     "order.correct",
     "customer.record_view",
+    # A loja aceitou ou recusou uma encomenda (KAM-432).
+    "order.owner_decide",
 )
 
 #: O dominio de `actor_type`.

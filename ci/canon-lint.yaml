@@ -67,12 +67,10 @@ superficies:
 #     `EPIC-06` manda por o schema `idx` em `migrations/NNNN_idx_schema.sql`:
 #     no dia em que esse ficheiro nascer, o gate falha ate o caminho entrar em
 #     `superficies.migracoes`.
-#   * `*/migrations/*` apanha as migracoes TypeScript do Medusa
-#     (`docs/tecnica/03` §11). O gate 3b NAO le TypeScript. Quando o spike D3
-#     as criar, o gate falha, e quem as declarar em `fora_de_ambito` escreve
-#     nesse momento porque e que o schema do Medusa fica fora do dicionario
-#     (os «esquemas do Medusa» do §3.6) — em vez de ficarem de fora por ninguem
-#     ter reparado.
+#   * `*/migrations/*` apanha tambem migracoes TypeScript, que o gate 3b NAO
+#     le. Se nascer uma, o gate falha, e quem a declarar em `fora_de_ambito`
+#     escreve nesse momento porque e que o schema dela fica fora do dicionario
+#     — em vez de ficar de fora por ninguem ter reparado.
 #   * um schema de evento com outro nome (`packages/contracts/x.v1.json`) so e
 #     apanhado se estiver numa pasta `eventos/` ou `events/`, ou se acabar em
 #     `.schema.json`. E limite dito.
@@ -270,8 +268,8 @@ fora_de_ambito:
 
   - caminho: "infra/compose/postgres/initdb/01-bases-e-extensoes.sql"
     razao: >-
-      Arranque do Postgres de desenvolvimento (KAM-001): cria as bases
-      `kamba_medusa` e `kamba_chatwoot`, as extensoes `vector` e `pg_trgm`, e
+      Arranque do Postgres de desenvolvimento (KAM-001): cria a base
+      `kamba_chatwoot`, as extensoes `vector` e `pg_trgm`, e
       verifica versoes. Nao cria esquema, tabela nem coluna do dominio KAMBA —
       esses nascem so pelas revisoes do Alembic.
 
@@ -857,6 +855,18 @@ dominios_historicos:
       trinta e duas; o downgrade repoe as vinte e oito da 0122, e e essa
       declaracao que esta entrada cobre. O passo de descida recusa-se se houver
       linhas com elas, porque o audit_log e append-only e nenhum papel tem
+      DELETE. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0166_confirmacao_do_dono.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-432"
+    data: "2026-12-27"
+    razao: >-
+      A 0166 (KAM-432) acrescenta ao dominio order.owner_decide, e o dicionario
+      §3.2 passa a declarar trinta e tres (emenda 1.288). O upgrade escreve as
+      trinta e tres; o downgrade repoe as trinta e duas da 0159, e e essa
+      declaracao que esta entrada cobre. O passo de descida recusa-se se houver
+      linhas com ela, porque o audit_log e append-only e nenhum papel tem
       DELETE. Renumerar a revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0123_avisos_guardados.py"
     tabela: "held_notices"

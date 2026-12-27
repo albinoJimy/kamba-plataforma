@@ -98,6 +98,8 @@ GRUPOS = (
     # credencial e o *callback* com o tenant de B no caminho.
     "hnd",
     "canais",
+    # KAM-527: os alertas graves por SMS, com o que se sabe de B no alerta. Sem base.
+    "alertas",
     "contacto",
     "com-interna",
     "inscricao",

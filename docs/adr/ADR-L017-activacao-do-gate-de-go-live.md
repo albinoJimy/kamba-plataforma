@@ -62,7 +62,7 @@ A activação automática das lojas é TypeScript e passa a consultar o mesmo *g
 (`packages/core-ts/src/activacao/golive.ts`). **A decisão não muda**: as três condições, a recusa em `prod` e o aviso fora
 dele são os de cima. A regra passa a existir em duas linguagens, e os casos são um só ficheiro, `policy/golive.casos.json`,
 que as duas baterias correm; as consultas comparam-se letra a letra. Chamar o Python a partir do lote pedia uma rota nova
-entre serviços para uma função pura. O `mapa_ref` continua `None`, com o KAM-513 por credor.
+entre serviços para uma função pura. Desde o KAM-513 a referência vem de `docs/seguranca/mapa_aprovacao.yaml`, pela imagem, e tem de ser a da versão viva; enquanto ninguém aprovar, continua nula.
 
 ## Alternativas consideradas e mortas
 
@@ -111,3 +111,4 @@ entre serviços para uma função pura. O `mapa_ref` continua `None`, com o KAM-
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Primeira versão, no PR do KAM-371: o *gate* de go-live ganha consumidor em runtime no semeador da activação, pela opção A do fundador de 2026-12-17; alternativas B (`onboarding_gate` na base) e C (serviço dedicado) mortas | Equipa KAMBÁ |
 | 1.1 | Dezembro 2026 | **KAM-442:** adenda da activação automática, que passa a consultar o mesmo *gate* em TypeScript, com os casos partilhados pelas duas linguagens. A decisão não muda | Equipa KAMBÁ (redigido por agente) |
+| 1.2 | Dezembro 2026 | **KAM-513:** de onde vem a referência do mapa na activação automática. A decisão não muda | Equipa KAMBÁ (redigido por agente) |

@@ -27,8 +27,10 @@
  * linha de registo a escrever (e bem: aquela tabela tem `CHECK (de <> para)` e
  * aqui não há `de`).
  *
- * ## O «sim» do dono **não** chega a emitir `charge.requested`, e o credor está
- * nomeado
+ * ## O «sim» do dono, desde o KAM-432
+ *
+ * A resposta da loja vive no `../aprovacao/`: reserva, e emite o `order.owner_confirmed`, que o
+ * serviço de pagamentos consome. O resto desta secção é a história de porque não havia essa metade.
  *
  * O critério 7 continua: «sim do dono → reserva e `charge.requested`». Nenhuma
  * das duas metades é alcançável neste ticket, e as razões são diferentes:
@@ -208,14 +210,11 @@ export async function requestOwnerConfirmation(
 }
 
 /**
- * O «sim» do dono: `pendente` → `confirmada`.
+ * O «sim» do dono: `pendente` → `confirmada`, **só a coluna**.
  *
- * O que **devia** vir a seguir — a reserva e o `charge.requested` — não é
- * alcançável neste ticket, e a nota do módulo diz porquê e de quem é. Esta
- * função escreve a coluna e pára aí, de propósito: o passo seguinte do §6.2 é
- * `criada → aguarda_pagamento` com «`reserveStock` e depois `charge.issued`», e
- * fazer essa transição sem reserva deixava uma encomenda à espera de pagamento
- * com stock que ninguém guardou.
+ * Quem responde pela loja é o `decidir` do `../aprovacao/` (KAM-432), que na mesma transacção
+ * reserva o stock e emite o `order.owner_confirmed`. Esta não reserva nem emite: uma encomenda
+ * confirmada só por aqui não chega a cobrar-se, e cancela-se pelo prazo (`./sem_referencia.ts`).
  */
 export async function confirmarPeloDono(
   e: Encomendas,
@@ -250,7 +249,7 @@ export interface CancelamentoPeloDono {
  * razão, e cancelar uma encomenda cujo subestado não se conseguiu mudar é
  * cancelar sem saber por que estado ela estava.
  */
-async function fecharECancelar(
+export async function fecharECancelar(
   e: Encomendas,
   orderId: string,
   para: Extract<ConfirmacaoDoDono, "recusada" | "expirada">,

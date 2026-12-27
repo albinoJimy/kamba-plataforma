@@ -83,7 +83,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | KAM-358 | O Vendedor responde mal a «olá», a «quero comprar 1» e acaba o artigo sem passo seguinte | fix | M | P1 | KAM-031, KAM-341 |
 | KAM-359 | Os dois classificadores LLM do Vendedor ligados ao processo do AGR | feature | L | P1 | KAM-030, KAM-033, KAM-037 |
 | KAM-361 | No fim da compra, as instruções de pagamento chegam antes do «pedido registado», e o registo contradiz-as | fix | M | P1 | KAM-284, KAM-318 |
-| KAM-362 | A imagem do produto do catálogo não chega ao cliente pelo Outbound | feature | L | P2 | KAM-051, KAM-061, KAM-246, KAM-357, ext:D3 |
+| KAM-362 | A imagem do produto do catálogo não chega ao cliente pelo Outbound | feature | L | P2 | KAM-051, KAM-061, KAM-246, KAM-357 |
 | KAM-364 | Um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, sem degradar o turno | fix | S | P1 | KAM-359, KAM-037 |
 | KAM-373 | O construtor de grafo partilhado das verticais: `montar_grafo` monta o esqueleto fixo uma só vez e valida ao construir | chore | M | P2 | KAM-031, KAM-035 |
 | KAM-374 | O catálogo fechado dos tipos de nó de trabalho do grafo, com as arestas derivadas | feature | M | P2 | KAM-373 |
@@ -5513,7 +5513,7 @@ As opções foram medidas antes da escolha e levadas pela coordenação; os núm
 **O que «estar na rede `data`» quer dizer, medido no compose depois da decisão** (achado da
 revisão adversarial): o proxy alcança tudo o que lá vive, como os quinze serviços de aplicação
 que já lá estavam. Alcança o `postgres`, de que o separa o papel e não a rede, e onde o PUBLIC
-ainda tem `CONNECT` nas bases `postgres`, `kamba_chatwoot` e `kamba_medusa` (dívida 95 de
+ainda tem `CONNECT` nas bases `postgres` e `kamba_chatwoot` (dívida 95 de
 `../docs/dividas-documentais.md`). Alcança a `queue`, que não pede credencial nenhuma. E alcança o
 `seaweedfs`, quando o perfil `sto-proprio` o levanta. Fica escrito no `docker-compose.prod.yml`. O
 fundador confirmou a A1 com este custo (acima), e o credor da fila e do S3 é o **KAM-249**.
@@ -7448,7 +7448,7 @@ EOF
 **Fora do âmbito, e ainda por fazer:**
 
 - O «preco sob consulta» do painel em `services/onboarding-web/src/painel/pagina.ts`, que o PR #371 deixou de seguimento.
-- O `TEXTOS` de `libs/py-core/src/kamba_core/catalogo/completude.py`, com as perguntas sobre o produto («Qual e o preco, em Kz?»), continua sem acentos. Não está na lista de ficheiros do critério 1. Chega ao dono pelo `catalogo/regras.py` e pelo `tls/catalogo_tools.py`, mas passa pelo modelo, que compõe a mensagem. Fica como resíduo, sem ticket.
+- O `TEXTOS` de `libs/py-core/src/kamba_core/catalogo/completude.py`, com as perguntas sobre o produto («Qual e o preco, em Kz?»), continua sem acentos. Não está na lista de ficheiros do critério 1. Chega ao dono pelo `catalogo/regras.py` e pelo `tls/catalogo_tools.py`, mas passa pelo modelo, que compõe a mensagem. Ficou como resíduo, e o KAM-526 corrigiu-o.
 
 
 ---
@@ -8055,7 +8055,7 @@ Testes: a suite do AGR, o gate 8 (db/tests_agr) e o lint_cliente.
 | Tipo | feature |
 | Prioridade | P2 |
 | Estimativa | L |
-| Dependências | KAM-051, KAM-061, KAM-246, KAM-357, ext:D3 |
+| Dependências | KAM-051, KAM-061, KAM-246, KAM-357 |
 | Bloqueia | — |
 | Responsável sugerido | Equipa do AGR com Engenheiro de Canais |
 | Documentos de referência | `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`compose`, `send`), `../packages/core-ts/src/resposta/efeito.ts`, `../packages/core-ts/src/resposta/arte.ts`, `../libs/py-core/src/kamba_core/idx/pesquisa.py` (`CAMPOS_DO_CONTRATO`), `../db/tests_produtos` (contrato, gate 8), `specs/02_Dicionario_de_Dados_Canonico.md` (§3.16, §3.80), `../docs/tecnica/05` §6.3; `platform.v_oferta_viva` (KAM-051), KAM-061 (índice e contrato de leitura), KAM-020 (mídia, `signUrl`), KAM-246 (a arte como imagem), KAM-357 (o bloco `media`), ADR-007, ADR-008 |
@@ -8516,7 +8516,7 @@ Os ids com dígitos nos rótulos só saem por fact citado (ADR-007).
 | R4 | Classificação como «AI Provider» pela Meta; requisitos do âmbito comercial | NÃO VERIFICADO (L10) | D2; KAM-033 | Guardrail de domínio e prova de âmbito em métricas agregadas; perguntas escritas (KAM-101) |
 | R5 | Termos Meta §4.7 (treino/melhoria de ML) e uso de conversas reais em avaliação | NÃO VERIFICADO (L9, L-G1) | D9; KAM-040, KAM-104 | Golden sintético; real só com consentimento e parecer |
 | R6 | Persistência da agenda do vertical Serviços (`../docs/tecnica/03` não a especifica) | Decisão aberta (L11) | D3; KAM-035, KAM-047 | Contrato via módulo `servicos`; ratificar o DDL em `../docs/tecnica/03` |
-| R7 | Comportamento do COM (Medusa) sob testes de isolamento; adaptador com `merchant_id` | Condicionado ao spike (L12) | D3; KAM-028, KAM-041 | TLS usa a porta `CommerceRegistry` com *fakes* até ao adaptador real |
+| R7 | Comportamento do COM sob testes de isolamento | Fechado (D3, opção C, 2026-12-22): registo próprio, RLS e filtro por `tenant_id` | D3; KAM-028, KAM-041 | TLS usa a porta `CommerceRegistry` com *fakes* até ao adaptador real |
 | R8 | Facilitador e semântica de `createCharge` por PME | Decisão aberta (L13) | D4; KAM-031, KAM-046 | `criar_pedido` depende de PAY por interface; `ManualProvider` com limites |
 | R9 | Garantias de entrega do BullMQ; consumidor Python | NÃO VERIFICADO (L6) | D12 (licença do Redis); KAM-025, KAM-038 | Handlers idempotentes, DLQ, alternativa de *shim* TS registada em ADR local |
 | R10 | Nomes e semântica exactos na versão fixada: telemetria do LangGraph, modo de durabilidade, API de remoção de *thread*, parâmetros do LiteLLM | A confirmar na integração (L5) | KAM-025, KAM-026, KAM-030 | Confirmar e registar na PR; testes falham se o nome divergir |
