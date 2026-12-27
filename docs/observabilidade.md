@@ -334,4 +334,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.36 | Dezembro 2026 | **KAM-499**: o `onboarding-lote` serve a `screening_por_ler_age_seconds`, a `screening_gasto_usd` e a `screening_ilegiveis`, com quatro regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.37 | Dezembro 2026 | **KAM-504**: o domínio do `ts_sinais_total{tipo}` passa a onze, com o `mudanca_de_conta_confirmada`. Nenhum módulo nem nome novo. | Equipa KAMBÁ (redigido por agente) |
 | 1.38 | Dezembro 2026 | **KAM-522**: a entrada pública passa a ser sondada, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
-| 1.39 | Dezembro 2026 | **KAM-527**: em `staging` os P1 saem por SMS (§4.1), com três regras P2 para esse caminho. | Equipa KAMBÁ (redigido por agente) |
+| 1.39 | Dezembro 2026 | **KAM-527**: em `staging` os P1 saem por SMS (§4.1), com três regras P2 para esse caminho. As contagens do §2 não se remediram. | Equipa KAMBÁ (redigido por agente) |

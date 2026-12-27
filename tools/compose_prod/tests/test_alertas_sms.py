@@ -11,9 +11,11 @@ import copy
 import unittest
 from pathlib import Path
 
+from compose_prod import lint
 from kamba_yaml import load_file
 
-COMPOSE = Path(__file__).resolve().parents[3] / "infra" / "compose"
+RAIZ = Path(__file__).resolve().parents[3]
+COMPOSE = RAIZ / "infra" / "compose"
 AVISO = [{"url": "http://alertas-sms:3017/alerta", "send_resolved": True}]
 
 
@@ -31,15 +33,14 @@ class OsAlertasPorSms(unittest.TestCase):
 
     def test_em_prod_ninguem_e_avisado(self) -> None:
         self.assertEqual([set(r) for r in self.prod["receivers"]], [{"name"}] * 3)
-        self.assertNotIn("alertas-sms", load_file(COMPOSE / "docker-compose.prod.yml")["services"])
+        self.assertNotIn("alertas-sms", lint.ler(RAIZ).prod.servicos)
 
     def test_cada_ambiente_monta_a_sua(self) -> None:
-        def montada(ficheiro: str) -> list[str]:
-            volumes = load_file(COMPOSE / ficheiro)["services"]["alertmanager"]["volumes"]
-            return [str(v).split(":")[0] for v in volumes if "alertmanager.yml" in str(v)]
-
-        self.assertEqual(montada("docker-compose.staging.yml"), ["./staging/alertmanager.yml"])
-        self.assertEqual(montada("docker-compose.prod.yml"), ["./alertmanager/alertmanager.yml"])
+        dados = lint.ler(RAIZ)
+        for ficheiro, esperada in ((dados.staging, "./staging/alertmanager.yml"), (dados.prod, "./alertmanager/alertmanager.yml")):
+            with self.subTest(esperada):
+                volumes = lint._lista(ficheiro, ficheiro.servicos["alertmanager"][1], "volumes")
+                self.assertEqual([v.split(":")[0] for v in volumes if "alertmanager.yml" in v], [esperada])
 
 
 if __name__ == "__main__":
