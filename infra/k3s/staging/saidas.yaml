@@ -39,6 +39,11 @@ destinos:
     protocolo: https
     razao: De onde a Meta serve as imagens e os PDF dos clientes, só pelo worker-canal-entrada (KAM-384 e KAM-402). As fotografias do catálogo continuam fora, pela linha (i) do ADR-L013.
     ticket: KAM-384
+  - fqdn: entrada.invalid
+    porta: 443
+    protocolo: https
+    razao: A nossa própria entrada, só pelo prometheus, para a sonda do KAM-522. O nome público não se versiona; o `aplicar` lê-o do `Ingress` e escreve-o neste lugar.
+    ticket: KAM-522
 sem_destino:
   - fqdn: api.openai.com
     razao: Um só fornecedor de LLM nesta onda, e o fundador escolheu a Anthropic a 2026-12-02 (KAM-275).

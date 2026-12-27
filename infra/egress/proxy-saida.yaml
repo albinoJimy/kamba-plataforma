@@ -102,3 +102,11 @@ destinos:
       `kamba-meta-tokens` (decisao do fundador de 2026-12-10). Desde o KAM-443,
       quem liga um numero grava-o tambem: o `gwy-canais` (KAM-515).
     ticket: KAM-250
+
+  - fqdn: entrada.invalid
+    porta: 443
+    protocolo: https
+    razao: >-
+      Declarado por `prometheus`: a nossa entrada publica, para a sonda do
+      KAM-522. O nome nao existe, e o `aplicar` troca-o pelo verdadeiro.
+    ticket: KAM-522

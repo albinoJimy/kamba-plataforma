@@ -12,6 +12,8 @@ import { test } from "node:test";
 import type { HealthzResponseV1 } from "@kamba/contracts";
 import { Logger } from "@kamba/core-ts/logger";
 
+import { METRICAS } from "@kamba/core-ts/entrada";
+
 import { createApp } from "../src/app.ts";
 import { SERVICE } from "../src/meta.ts";
 
@@ -64,6 +66,16 @@ test("uma rota desconhecida não responde 200", async () => {
     const response = await sonda(path);
     assert.notEqual(response.status, 200, `${path} devia recusar`);
   }
+});
+
+// KAM-522. O Prometheus só dá a volta por boa se o tipo for o dele: uma página de erro com 200 falha.
+test("GET /sonda é uma exposição válida e vazia, e não conta como um webhook", async () => {
+  const antes = METRICAS.exposicao();
+  const resposta = await sonda("/sonda");
+  assert.equal(resposta.status, 200);
+  assert.match(resposta.headers.get("content-type") ?? "", /^text\/plain; version=0\.0\.4/);
+  assert.equal(await resposta.text(), "");
+  assert.equal(METRICAS.exposicao(), antes);
 });
 
 // --- KAM-068: o erro de um tratador não sai pela consola ---------------------

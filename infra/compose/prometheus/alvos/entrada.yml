@@ -1,0 +1,7 @@
+# O alvo da sonda da entrada publica (KAM-522). O nome publico nao se versiona: no cluster, o `aplicar`
+# le-o do `Ingress` `entrada` e escreve-o no lugar deste texto. A porta e sempre a 443.
+#
+# Vazio, o alerta `sonda_da_entrada_ausente` diz que ninguem esta a olhar. **No compose ninguem o
+# preenche**, e la o alerta fica aceso de proposito: quem expuser uma pilha assim escreve aqui
+# `- targets: ["o.nome.publico"]`, e o mesmo nome na lista do proxy de saida.
+[]

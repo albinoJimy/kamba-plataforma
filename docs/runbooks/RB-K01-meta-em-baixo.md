@@ -3,10 +3,10 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K01** |
-| Versão | 1.5 |
+| Versão | 1.6 |
 | Cenário | A Cloud API da Meta não aceita envios, ou deixámos de receber *webhooks* |
 | Severidade | **P1** |
-| Alertas que o activam | `ingress_parado` (P1) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por escrever:** a metade «sonda falha 2×» do §9.2, que exige a sonda externa (D1/KAM-105) |
+| Alertas que o activam | `ingress_parado` (P1), `entrada_publica_em_baixo` (P1), `sonda_da_entrada_ausente` (P2) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por fazer:** a sonda de fora do servidor (D1/KAM-105) |
 | Gatilho manual | Uma PME diz que o bot não responde; erros de envio vistos nos logs; aviso da Meta |
 | Nível de degradação | **N3** (envio falha) ou **N6** (ingress inoperante) — doc 09 §12 |
 | Dono | Plataforma/SRE |
@@ -42,6 +42,8 @@ Quatro factos medidos que mudam o que este runbook consegue fazer hoje:
 | Alerta | Condição exacta | O que quer dizer |
 |---|---|---|
 | `ingress_parado` | `sum(increase(gwy_requests_total[10m]))`, mais o que uma réplica nova já trazia na primeira leitura, `== 0` **ou** `absent(gwy_requests_total)`, entre as 06:00 e as 22:00 UTC (07:00–23:00 WAT) | Nenhum *webhook* contado em 10 min em horário comercial. **Não distingue** «a Meta não envia» de «o GWY não recebe» — o §2 distingue |
+| `entrada_publica_em_baixo` | nenhuma resposta boa nas duas últimas sondas, uma por minuto, a qualquer hora | A nossa entrada não responde a quem chega pelo nome público. **É nossa, e não da Meta:** ir ao §2.1. Não vê a falha do servidor nem a da rede dele |
+| `sonda_da_entrada_ausente` | a sonda sem alvo durante 10 min | Ninguém está a olhar para a entrada. A entrada pode estar boa: ver o fim do §2.1 |
 | `alvo_em_baixo` | `up == 0` durante 2 min, com leituras de menos de 60 s, para **qualquer** alvo | Um processo que o Prometheus **descobre** não responde ao `/metrics`. **Não apanha um contentor parado:** os alvos descobrem-se por DNS (`dns_sd_configs`), e uma réplica parada sai do DNS do Docker — medido a 2026-11-09 —, pelo que deixa de ter série `up` em vez de a ter a 0. O §2, ponto 1, conta os alvos por isso |
 
 **O `alvo_em_baixo` não é só deste runbook.** Ler a etiqueta `job` e encaminhar:
@@ -120,6 +122,36 @@ em `prod` — o compose corre o consumidor desde o KAM-187, mas em `prod` o `ent
 - o `proxy-saida` deixa sair? `docker logs --since 30m kamba-prod-proxy-saida-1`
   (`não verificado`): pedidos a `graph.facebook.com` recusados ou sem resposta são
   problema de saída nosso (egress ou DNS), não da Meta.
+
+### 2.1 A entrada pública não responde (KAM-522)
+
+A sonda sai do Prometheus, passa pelo proxy de saída, e entra pelo nome público como um cliente. A causa vê-se no erro da última volta:
+
+```bash
+kubectl -n kamba-staging exec deploy/prometheus -- wget -qO- 'http://127.0.0.1:9090/api/v1/targets?scrapePool=entrada_publica'
+```
+`verificado` num cluster de ensaio, a 2026-12-27. O `lastError`:
+
+| O erro diz | A causa provável | Onde ver |
+|---|---|---|
+| `failed to verify certificate` | O certificado acabou, ou o Traefik está a dar o dele por não ter o nosso | `kubectl -n kamba-staging get certificate` |
+| `Service Unavailable` | Nada atende na porta (o Traefik parou), ou o proxy de saída nunca conseguiu resolver o nome | `kubectl -n kube-system get pods`, e o `motivo` no registo do `proxy-saida` |
+| `502 Bad Gateway` | A borda está bem e o GWY não | `kubectl -n kamba-staging get pods`, os `gwy` |
+| `404` | Nenhuma borda está pronta, e o Traefik não tem para onde mandar; ou a borda ou o GWY são de uma versão sem a rota `/sonda` | os Pods `proxy-tls` e `gwy`, e a imagem deles |
+| `Forbidden` | O proxy de saída não tem o nome na lista: o nome mudou, e o proxy ainda é o antigo | `kubectl -n kamba-staging get pods`, a idade do `proxy-saida` |
+| `context deadline exceeded` | Alguém aceita a ligação e não responde em 10 s | os registos do Traefik, da borda e do GWY, por esta ordem |
+| `lookup proxy-saida` ou `proxyconnect` | **O proxy de saída parou.** A entrada pode estar boa, mas as respostas aos clientes também não saem | `kubectl -n kamba-staging get pods`, o `proxy-saida` |
+
+A resposta traz o nome público: não se cola num ticket nem num canal.
+
+**Na instalação que traz a sonda, um P1 de poucos minutos é de esperar**, enquanto houver um GWY antigo, sem a rota, a responder. Se passar disso, é verdadeiro.
+
+**Um nome público apagado não se vê aqui:** o proxy de saída guarda o último endereço bom até reiniciar.
+
+**Sem alerta não quer dizer que se chega cá de fora.** Se a rede do servidor cair, a sonda pode continuar a responder. Com queixas de clientes, abre-se o endereço num telefone, fora da rede do servidor.
+
+**O `sonda_da_entrada_ausente`** quer dizer que a última instalação não leu o nome público. O registo dela diz porquê, na linha «a entrada publica fica sem sonda». Se foi por falta de
+licença, o operador aplica o `infra/k3s/release/puxar.yaml` e a instalação seguinte põe-na.
 
 ## 3. Mitigação
 
@@ -239,3 +271,4 @@ correr** — em `prod` hoje não há: em `prod` o `entrada.ts` não arranca — 
 | 1.3 | Dezembro 2026 | **KAM-463**: o `alvo_em_baixo` só conta leituras com menos de 60 s, para um Pod já substituído não dar um P1 falso. | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | **KAM-518**: o `ingress_parado` soma os pedidos de todas as réplicas antes de comparar com zero, e as consultas do §2 e do §4 também | KAM-518 |
 | 1.5 | Dezembro 2026 | **KAM-518**: o que uma réplica nova recebe antes da primeira leitura do Prometheus passa a contar no `ingress_parado` | KAM-518 |
+| 1.6 | Dezembro 2026 | **KAM-522**: a sonda da entrada pública, com o §2.1 para ler a causa e o que ela não vê | KAM-522 |

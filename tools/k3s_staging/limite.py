@@ -30,6 +30,7 @@ GASTO_MINOR = {
     "numerario": 600_000,
     "pagamento": 1_200_000,
     "preparacao": 600_000,
+    "resposta-no-painel": 1_200_000,
     "saida-e-entrega": 1_350_000,
     "segunda-pessoa": 2_400_000,
     "textos-da-compra": 600_000,

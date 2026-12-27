@@ -47,6 +47,14 @@ PORTA = 3128
 #: `healthcheck` do compose le `/ready`.
 PORTA_ADMIN = 9901
 
+#: O lugar do nome publico da nossa entrada, que a sonda do KAM-522 pede; o `aplicar` troca-o no no.
+ENTRADA_POR_ESCREVER = "entrada.invalid"
+#: Quanto um tunel da sonda pode ficar parado. **Tem de ser menos do que o minuto entre duas sondas.** O
+#: Prometheus guarda a ligacao aberta e nao deixa pedir o contrario: com ela, um certificado estragado nao
+#: se via enquanto a ligacao durasse (medido, `docs/evidencia/KAM-522.md`). Um nome apagado continua a nao se
+#: ver: o Envoy guarda o ultimo endereco bom.
+TUNEL_DA_SONDA_S = 30
+
 _CABECALHO = """\
 # Proxy de saida de producao — KAM-076, criterio 3.
 #
@@ -115,7 +123,10 @@ def compor(raiz: Path) -> str:
     destinos = _destinos(raiz)
     nao_verificados = _nao_verificados(raiz)
     dominios: list[str] = []
+    da_entrada = [f for fqdn, porta in destinos if fqdn == ENTRADA_POR_ESCREVER for f in (fqdn, f"{fqdn}:{porta}")]
     for fqdn, porta in destinos:
+        if fqdn == ENTRADA_POR_ESCREVER:
+            continue
         # Com e sem porta: ver a nota do cabecalho deste modulo.
         dominios.append(fqdn)
         dominios.append(f"{fqdn}:{porta}")
@@ -185,6 +196,19 @@ def compor(raiz: Path) -> str:
     linhas.append("                            upgrade_configs:")
     linhas.append("                              - upgrade_type: CONNECT")
     linhas.append("                                connect_config: {}")
+    if da_entrada:
+        linhas.append("                    - name: entrada")
+        linhas.append("                      domains:")
+        linhas += [f'                        - "{d}"' for d in da_entrada]
+        linhas.append("                      routes:")
+        linhas.append("                        - match:")
+        linhas.append("                            connect_matcher: {}")
+        linhas.append("                          route:")
+        linhas.append("                            cluster: saida-dinamica")
+        linhas.append(f"                            idle_timeout: {TUNEL_DA_SONDA_S}s")
+        linhas.append("                            upgrade_configs:")
+        linhas.append("                              - upgrade_type: CONNECT")
+        linhas.append("                                connect_config: {}")
     linhas.append("                    - name: negados")
     linhas.append("                      domains:")
     linhas.append('                        - "*"')

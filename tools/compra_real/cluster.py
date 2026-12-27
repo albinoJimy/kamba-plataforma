@@ -160,8 +160,8 @@ def forma(objecto: dict) -> list:
     return json.loads(json.dumps([contentores, volumes, spec.get("hostNetwork", False)]))
 
 
-def versionado(raiz: Path, imagens: Mapping[str, str]) -> Versionado:
-    """As cargas e os ConfigMaps da arvore, com a imagem que o `aplicar` lhes da."""
+def versionado(raiz: Path, imagens: Mapping[str, str], cluster=None) -> Versionado:
+    """As cargas e os ConfigMaps da arvore, com a imagem e o nome publico (KAM-522) que o `aplicar` lhes da."""
     cargas: dict[tuple[str, str], list] = {}
     configmaps: dict[str, dict] = {}
     servicos = fonte.ler(raiz)
@@ -180,7 +180,10 @@ def versionado(raiz: Path, imagens: Mapping[str, str]) -> Versionado:
                 # KAM-459: a espera corre na imagem do `postgres`, como no `aplicar.completar`.
                 entrada["image"] = servicos["postgres"].imagem
             cargas[(o["kind"], nome)] = forma(o)
-    for nome, mapa in aplicar.configuracoes(raiz, servicos).items():
+    mapas = aplicar.configuracoes(raiz, servicos)
+    if cluster is not None:
+        aplicar.escrever_a_entrada(cluster, mapas)
+    for mapa in mapas.values():
         configmaps[mapa["metadata"]["name"]] = dict(mapa.get("data") or {})
     return Versionado(cargas, configmaps)
 
@@ -277,10 +280,10 @@ def ler_do_cluster(cluster, tipo: str) -> list[dict]:
     return json.loads(cluster.exigir("get", tipo, "-o", "json"))["items"]
 
 
-def esperado_da_arvore(raiz: Path, imagens_de: Path | None) -> Versionado:
+def esperado_da_arvore(raiz: Path, imagens_de: Path | None, cluster) -> Versionado:
     servicos = fonte.ler(raiz)
     try:
-        return versionado(raiz, aplicar.ler_imagens(raiz, imagens_de, servicos.values()))
+        return versionado(raiz, aplicar.ler_imagens(raiz, imagens_de, servicos.values()), cluster)
     except aplicar.Recusado as erro:
         raise Recusado(str(erro)) from None
 
@@ -289,7 +292,7 @@ def conferencia(raiz: Path, cluster, imagens_de: Path | None) -> list[dict]:
     """A conferencia inteira, lida do cluster agora."""
     achados = conferir(
         {tipo: ler_do_cluster(cluster, tipo) for tipo in CARGAS}, ler_do_cluster(cluster, "configmaps"),
-        ler_do_cluster(cluster, "pods"), esperado_da_arvore(raiz, imagens_de), base_do_facilitador(raiz),
+        ler_do_cluster(cluster, "pods"), esperado_da_arvore(raiz, imagens_de, cluster), base_do_facilitador(raiz),
     )
     return [a.como_dict() for a in achados]
 

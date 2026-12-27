@@ -209,6 +209,16 @@ items:
                   - "172.16.0.0/12"
                   - "192.168.0.0/16"
         - ports:
+            - port: 8443
+              protocol: "TCP"
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: "kube-system"
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: "traefik"
+        - ports:
             - port: 53
               protocol: "UDP"
             - port: 53

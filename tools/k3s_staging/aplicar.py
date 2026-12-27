@@ -41,7 +41,7 @@ import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from compose_prod import segredos
+from compose_prod import envoy, segredos
 
 from . import fonte, gerar, jobs, lint
 from . import valores as valores_mod
@@ -271,6 +271,31 @@ def configuracoes(raiz: Path, servicos: dict[str, fonte.Servico]) -> dict[str, d
         if dados:
             resultado[f"{nome}-ficheiros"] = _configuracao(f"{nome}-ficheiros", dados)
     return resultado
+
+
+_NOME_PUBLICO = re.compile(r"([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]*[a-z0-9]")
+
+
+def escrever_a_entrada(cluster: Cluster, mapas: dict[str, dict]) -> bool:
+    """O nome publico, lido do `Ingress`, no alvo da sonda e na lista do proxy de saida (KAM-522).
+
+    Nunca trava uma instalacao: sem o nome a sonda fica sem alvo, e o alerta `sonda_da_entrada_ausente` di-lo. O nome
+    nao se imprime. A conta do `puxar` so o le com a `Role` do `infra/k3s/release/puxar.yaml`, que o operador aplica.
+    """
+    lido = cluster.tentar("get", "ingress", "entrada", "--ignore-not-found", "-o", "jsonpath={.spec.rules[0].host}")
+    nome = lido.stdout.strip() if lido is not None and lido.returncode == 0 else ""
+    if not _NOME_PUBLICO.fullmatch(nome):
+        porque = "o cluster nao deixou ler o Ingress" if lido is None or lido.returncode else "o Ingress nao tem um nome"
+        print(f"k3s_staging: aviso: a entrada publica fica sem sonda ({porque})", file=sys.stderr)
+        return False
+    for mapa, fim, texto in (
+        ("prometheus-ficheiros", "-entrada.yml", lambda _: json.dumps([{"targets": [nome]}]) + "\n"),
+        (f"{gerar.PROXY}-ficheiros", "-envoy.yaml", lambda antes: antes.replace(envoy.ENTRADA_POR_ESCREVER, nome)),
+    ):
+        dados = mapas[mapa]["data"]
+        chave = next(c for c in dados if c.endswith(fim))
+        dados[chave] = texto(dados[chave])
+    return True
 
 
 def resumo(*partes: object) -> str:
@@ -682,6 +707,7 @@ def correr(raiz: Path, opcoes: argparse.Namespace, cluster_de: Callable[..., Clu
     try:
         exigir_cluster_de_staging(cluster)
         versao = exigir_valores_no_cluster(cluster, classificacao)
+        escrever_a_entrada(cluster, mapas)
         feito = _aplicar(raiz, cluster, objectos, servicos, imagens, mapas, classificacao, versao)
     except Falhou as erro:
         # A ultima linha da saida, redigida, diz porque (KAM-423): o `puxar` so dizia «apply saiu com 1».

@@ -47,6 +47,7 @@ items:
             app.kubernetes.io/name: "prometheus"
             kamba/rede-ops: "sim"
             kamba/rede-app: "sim"
+            kamba/saida: "sim"
         spec:
           automountServiceAccountToken: false
           containers:
@@ -58,6 +59,13 @@ items:
                 - "--storage.tsdb.path=/prometheus"
                 - "--storage.tsdb.retention.time=31d"
                 - "--web.listen-address=127.0.0.1:9090"
+              env:
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "HTTP_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "NO_PROXY"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,.internal"
               readinessProbe:
                 exec:
                   command:
@@ -95,6 +103,10 @@ items:
                 - mountPath: "/etc/prometheus/regras"
                   name: "ficheiros-1"
                   readOnly: true
+                - mountPath: "/etc/prometheus/alvos/entrada.yml"
+                  name: "ficheiros-2"
+                  readOnly: true
+                  subPath: "entrada.yml"
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:
@@ -126,3 +138,9 @@ items:
                     path: "kamba.yml"
                 name: "prometheus-ficheiros"
               name: "ficheiros-1"
+            - configMap:
+                items:
+                  - key: "2-entrada.yml"
+                    path: "entrada.yml"
+                name: "prometheus-ficheiros"
+              name: "ficheiros-2"

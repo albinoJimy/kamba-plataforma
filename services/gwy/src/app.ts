@@ -41,6 +41,11 @@ export function createApp(log?: Logger, dependencias?: DependenciasDoWebhook): H
 
   app.get("/healthz", (c) => c.json(healthz(SERVICE, VERSION)));
 
+  // KAM-522. O que o Prometheus pede de minuto a minuto pela entrada pública. O corpo vazio é uma
+  // exposição válida, e o tipo é o que a distingue de uma página de erro com 200. Nada se diz aqui:
+  // a rota é pública. Não conta no `gwy_requests_total`, senão a sonda calava o `ingress_parado`.
+  app.get("/sonda", (c) => c.body("", 200, { "content-type": "text/plain; version=0.0.4; charset=utf-8" }));
+
   if (dependencias !== undefined) montarWebhook(app, dependencias, log);
 
   return app;

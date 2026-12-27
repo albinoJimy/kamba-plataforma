@@ -51,6 +51,7 @@ class Porta:
     def __init__(self, pendentes: list[pm.Pendente], numerario: Any = None, erro: Exception | None = None) -> None:
         self._pendentes, self._numerario, self._erro = pendentes, numerario, erro
         self.confirmados: list[tuple[Any, ...]] = []
+        self.ditos: list[tuple[Any, ...]] = []
 
     async def pendentes(self, _tenant: str, _contacto: str) -> list[pm.Pendente]:
         return self._pendentes
@@ -63,6 +64,9 @@ class Porta:
             raise self._erro
         self.confirmados.append(argumentos)
         return pm.Confirmacao("confirma", None, NUMERO, estado="paga")
+
+    async def respondido_no_painel(self, *argumentos: Any) -> None:
+        self.ditos.append(argumentos)
 
 
 ALVO = pm.Pendente("a1", "c1", NUMERO)
@@ -88,6 +92,8 @@ class TestConfirmarNoPainel(unittest.TestCase):
         self.assertEqual(estado, 200)
         self.assertEqual((corpo["outcome"], corpo["decisao"], corpo["estado"]), ("decidido", "confirma", "paga"))
         self.assertEqual(porta.confirmados, [(A, DONO, ALVO, f"painel.pagamento.{CHAVE}", 2_500_000)])
+        # KAM-525: a pergunta que ficou no WhatsApp fecha-se com a mesma chave.
+        self.assertEqual(porta.ditos, [(A, DONO, ALVO, "confirma", f"painel.pagamento.{CHAVE}")])
 
     def test_o_valor_le_se_como_no_whatsapp(self) -> None:
         for escrito, minor in (("25000", 2_500_000), ("25.000 Kz", 2_500_000), ("12 500,00", 1_250_000)):

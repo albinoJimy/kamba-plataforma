@@ -175,6 +175,13 @@
 			}
 		}
 
+		# KAM-522: a sonda da entrada, que o Prometheus pede pelo nome publico. Responde vazio.
+		handle /sonda {
+			reverse_proxy gwy:3000 {
+				lb_policy round_robin
+			}
+		}
+
 		# O painel de atendimento, para operadores e PMEs.
 		handle /app/* {
 			reverse_proxy chatwoot:3000

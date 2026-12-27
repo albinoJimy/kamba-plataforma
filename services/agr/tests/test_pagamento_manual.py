@@ -22,6 +22,7 @@ from typing import Any
 from unittest import mock
 
 from kamba_agr.tls import pagamento_manual as pm
+from kamba_agr.tls import resposta_no_painel
 from kamba_agr.tls.camada import ToolLayer
 from kamba_agr.tls.catalogo import catalogo_do_piloto, get_store_info
 from kamba_agr.tls.especificacoes import DISPENSAS_DO_PASSO_4, Catalogo, EspecificacaoDeTool
@@ -844,6 +845,11 @@ class PortaEmMemoria:
         #: KAM-401: o que a loja tem em numerario, por numero. Vazio, a flag esta desligada.
         self.em_numerario: dict[str, pm.NumerarioDoPedido] = {}
         self.em_baixo = False
+        #: KAM-525: o pagamento que o dono respondeu no painel.
+        self.no_painel: resposta_no_painel.Respondida | None = None
+
+    async def ja_respondida_no_painel(self, _tenant_id: str, _contact_id: str, _charge_id: str | None):
+        return self.no_painel
 
     async def numerario(self, tenant_id: str, contact_id: str, numero: str):
         if self.em_baixo:
@@ -917,6 +923,27 @@ class TestODonoConfirma(unittest.TestCase):
         self.assertEqual(texto, nos_do_dono.MSG_QUAL_PAGAMENTO)
         self.assertIn("<número do pedido> <valor>", texto)
         self.assertEqual(porta.confirmacoes, [])
+
+    def test_depois_do_painel_um_valor_solto_nao_confirma_o_que_sobra(self) -> None:
+        """KAM-525. Com o numero do pedido, confirma."""
+        porta = PortaEmMemoria([_pendente(OUTRO_NUMERO)])
+        porta.no_painel = resposta_no_painel.Respondida(NUMERO, "confirma")
+        _final, texto = self._turno(porta, "25000")
+        self.assertIn(f"{OUTRO_NUMERO} <valor>", texto)
+        self.assertIn(NUMERO, texto)
+        self.assertEqual(porta.confirmacoes, [])
+        self._turno(porta, f"{OUTRO_NUMERO} 25000")
+        self.assertEqual([c[2].numero_publico for c in porta.confirmacoes], [OUTRO_NUMERO])
+
+    def test_depois_do_painel_e_sem_nada_a_espera_o_dono_ouve_que_ja_respondeu(self) -> None:
+        porta = PortaEmMemoria([])
+        porta.no_painel = resposta_no_painel.Respondida(NUMERO, "confirma")
+        esperado = f"{resposta_no_painel.NADA_MUDOU} {resposta_no_painel.DE_QUALQUER_OUTRO}"
+        self.assertEqual(self._turno(porta, "25000")[1], esperado.format(respondido=NUMERO))
+        porta.no_painel = resposta_no_painel.Respondida(NUMERO, "parcial")
+        self.assertIn(f"{NUMERO} <valor>", self._turno(porta, "25000")[1])
+        # Um orcamento a espera de um valor fica com ele.
+        self.assertEqual(self._turno(porta, "25000", _OrcamentosPendentes())[0]["intent"], "responder_orcamento")
 
     def test_duas_pendentes_com_o_pedido_confirma_esse(self) -> None:
         outra = _pendente(OUTRO_NUMERO)

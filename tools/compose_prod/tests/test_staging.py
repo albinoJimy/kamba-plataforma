@@ -327,7 +327,7 @@ class TestBorda(unittest.TestCase):
     def test_le_as_rotas_todas(self):
         self.assertEqual(
             borda.chamadas_de(borda.GWY),
-            {("GET", "/wa/webhook"), ("POST", "/wa/webhook"), ("GET", "/healthz"), ("GET", "/metrics"),
+            {("GET", "/wa/webhook"), ("POST", "/wa/webhook"), ("GET", "/healthz"), ("GET", "/sonda"), ("GET", "/metrics"),
              ("POST", "/internal/channels")},
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
