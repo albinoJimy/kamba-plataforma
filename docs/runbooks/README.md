@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.26 |
+| Versão | 1.28 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -32,7 +32,7 @@
 | RB-K09 | [`RB-K09-flood-e-denial-of-wallet.md`](RB-K09-flood-e-denial-of-wallet.md) | Pico de um contacto ou IP; custo de LLM anómalo | P3 → P1 | `llm_sem_budget` (via RB-K03); manual | N2 |
 | RB-K10 | [`RB-K10-incidente-de-seguranca.md`](RB-K10-incidente-de-seguranca.md) | Incidente de segurança | P1 | **manual**, por desenho | — |
 
-Fora da lista fechada do §13 há mais onze: quatro que alertas reais apontam,
+Fora da lista fechada do §13 há mais doze: quatro que alertas reais apontam,
 [`degradacao-do-agr.md`](degradacao-do-agr.md) (KAM-037),
 [`orcamento-de-erro.md`](orcamento-de-erro.md) (KAM-082),
 [`trust-e-safety.md`](trust-e-safety.md) (KAM-200) e
@@ -49,7 +49,9 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`pagamento-retido.md`](pagamento-retido.md), o KAM-494 o [`base-sem-ligacoes.md`](base-sem-ligacoes.md), e o KAM-499 o
 [`releitura-dos-conteudos.md`](releitura-dos-conteudos.md), [`nome-por-rever.md`](nome-por-rever.md), e o KAM-527 o
 [`alertas-por-sms.md`](alertas-por-sms.md), e, desde o KAM-529, o
-[`limitacao-por-decidir.md`](limitacao-por-decidir.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`limitacao-por-decidir.md`](limitacao-por-decidir.md) e, desde o KAM-447, o
+[`atendimento-por-configurar.md`](atendimento-por-configurar.md). O KAM-448 acrescentou o
+[`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), um procedimento sem alerta. **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -211,6 +213,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `conteudos_por_ler` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; as 12 h e a meia hora são *proposta* |
 | `nomes_por_rever_parados` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `nomes_por_rever_por_medir` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; os 15 min são *proposta* |
+| `atendimento_por_configurar` | P2 | `atendimento-por-configurar.md` | sim | KAM-447. Não é do §9.2; a severidade e os 15 min são *proposta* |
 | `limitacoes_por_decidir_paradas` | P2 | `limitacao-por-decidir.md` | sim | KAM-529. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
@@ -340,3 +343,5 @@ procedimento.
 | 1.24 | Dezembro 2026 | **KAM-522**: as duas regras da sonda da entrada pública, no [`RB-K01`](RB-K01-meta-em-baixo.md). | Equipa KAMBÁ (redigido por agente) |
 | 1.25 | Dezembro 2026 | **KAM-527**: os três alertas do [`alertas-por-sms.md`](alertas-por-sms.md), e o §6: em `staging` os P1 saem por SMS. | Equipa KAMBÁ (redigido por agente) |
 | 1.26 | Dezembro 2026 | **KAM-529**: a regra das limitações por decidir, com o [`limitacao-por-decidir.md`](limitacao-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.27 | Dezembro 2026 | **KAM-447**: a regra da loja sem o atendimento configurado, com o [`atendimento-por-configurar.md`](atendimento-por-configurar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.28 | Dezembro 2026 | **KAM-448**: o [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

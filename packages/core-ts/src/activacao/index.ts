@@ -122,3 +122,6 @@ export {
   MarcadorEmMemoria,
   RegistoDoTesteEmMemoria,
 } from "./memoria.ts";
+
+export { gateDoAtendimento } from "./atendimento.ts";
+export type { AvaliacaoDoAtendimento, GateDoAtendimento } from "./atendimento.ts";

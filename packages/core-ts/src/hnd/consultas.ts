@@ -416,3 +416,25 @@ export const SQL_FORA_DO_SLA = `
      AND opened_at < now() - $2::interval
    ORDER BY opened_at DESC
 `;
+
+/**
+ * Diz que um cliente ficou à espera numa loja sem o atendimento configurado (KAM-447). O AGR
+ * avisa o dono; o evento leva só identificadores, e o texto faz-se com o estado de quando sai.
+ *
+ * Uma vez por hora e por conversa (*proposta*): quem chama pode repetir, e um cliente que volte a
+ * pedir a cada mensagem não enche o outbox.
+ */
+export const SQL_EMITIR_POR_CONFIGURAR = `
+  SELECT platform.evt_emitir(
+           'conversation.handoff_blocked', 1::smallint, $1::uuid, 'conversation', $2::text,
+           jsonb_build_object('conversation_id', $2::text),
+           'P0', ARRAY['atendimento'])
+   WHERE NOT EXISTS (
+           SELECT 1
+             FROM platform.events_outbox
+            WHERE tenant_id = $1
+              AND tipo = 'conversation.handoff_blocked'
+              AND agregado_id = $2
+              AND criado_at > now() - interval '1 hour'
+         )
+`;

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.285"
+versao_dicionario: "1.289"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1374,7 +1374,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain, tenant.limitation_changed"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain, tenant.limitation_changed, conversation.handoff_blocked"
     literais:
       - "order.created"
       - "order.paid"
@@ -1432,6 +1432,7 @@ entradas:
       - "catalog.name_reviewed"
       - "conversation.order_uncertain"
       - "tenant.limitation_changed"
+      - "conversation.handoff_blocked"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1489,11 +1490,13 @@ entradas:
       - "catalog.name_reviewed"
       - "conversation.order_uncertain"
       - "tenant.limitation_changed"
+      - "conversation.handoff_blocked"
     nomes_nota:
+      - "conversation.handoff_blocked"
+      - "conversation"
       - "tenant.limitation_changed"
       - "tenant"
       - "conversation.order_uncertain"
-      - "conversation"
       - "catalog.name_reviewed"
       - "sku"
       - "order.delivery_changed"
@@ -3571,18 +3574,21 @@ entradas:
     variantes_literais: []
   - seccao: "3.15"
     conceito: "Métricas do handoff"
-    canonico: "hnd_handoff_total, hnd_callback_rejeitado_total, hnd_mirror_pendentes, hnd_mensagem_perdida_total"
+    canonico: "hnd_handoff_total, hnd_callback_rejeitado_total, hnd_mirror_pendentes, hnd_mensagem_perdida_total, hnd_por_configurar_total"
     literais:
       - "hnd_handoff_total"
       - "hnd_callback_rejeitado_total"
       - "hnd_mirror_pendentes"
       - "hnd_mensagem_perdida_total"
+      - "hnd_por_configurar_total"
     nomes:
       - "hnd_handoff_total"
       - "hnd_callback_rejeitado_total"
       - "hnd_mirror_pendentes"
       - "hnd_mensagem_perdida_total"
+      - "hnd_por_configurar_total"
     nomes_nota:
+      - "hnd_por_configurar_total"
       - "hnd_mensagem_perdida_total"
       - "motivo"
       - "esgotada"
@@ -34817,6 +34823,173 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "O projecto dos segredos"
+    canonico: "kamba-atendimento; KAMBA_ATENDIMENTO_PROJECTO"
+    literais:
+      - "kamba-atendimento"
+      - "KAMBA_ATENDIMENTO_PROJECTO"
+    nomes:
+      - "kamba"
+      - "atendimento"
+      - "KAMBA_ATENDIMENTO_PROJECTO"
+    nomes_nota:
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "As credenciais dele"
+    canonico: "doppler_atendimento_escrita, doppler_atendimento_leitura"
+    literais:
+      - "doppler_atendimento_escrita"
+      - "doppler_atendimento_leitura"
+    nomes:
+      - "doppler_atendimento_escrita"
+      - "doppler_atendimento_leitura"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "worker"
+      - "canal"
+      - "hnd"
+      - "agr"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "O comando"
+    canonico: "ligar, verificar e retirar, em services/onboarding-web/src/atendimento.ts"
+    literais:
+      - "ligar"
+      - "verificar"
+      - "retirar"
+    nomes:
+      - "ligar"
+      - "verificar"
+      - "retirar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "O que falta a uma loja"
+    canonico: "conta, chatwoot_bot_token, chatwoot_user_token, chatwoot_bot_secret, sem_token_de_leitura, ilegivel"
+    literais:
+      - "conta"
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+      - "sem_token_de_leitura"
+      - "ilegivel"
+    nomes:
+      - "conta"
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+      - "sem_token_de_leitura"
+      - "ilegivel"
+    nomes_nota:
+      - "atendimento_"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "A activação recusada"
+    canonico: "motivo atendimento_em_falta da ActivacaoRecusadaError"
+    literais:
+      - "atendimento_em_falta"
+      - "ActivacaoRecusadaError"
+    nomes:
+      - "atendimento_em_falta"
+      - "ActivacaoRecusadaError"
+    nomes_nota:
+      - "prod"
+      - "dev"
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "A recusa de ligar ou retirar"
+    canonico: "loja_desconhecida, loja_encerrada, loja_em_uso, outra_corrida"
+    literais:
+      - "loja_desconhecida"
+      - "loja_encerrada"
+      - "loja_em_uso"
+      - "outra_corrida"
+    nomes:
+      - "loja_desconhecida"
+      - "loja_encerrada"
+      - "loja_em_uso"
+      - "outra_corrida"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "Atendimento por configurar"
+    canonico: "AtendimentoPorConfigurarError"
+    literais:
+      - "AtendimentoPorConfigurarError"
+    nomes:
+      - "AtendimentoPorConfigurarError"
+    nomes_nota:
+      - "handoff_accounts"
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "Dizê-lo à entrada"
+    canonico: "por_configurar no corpo do 503 do POST /internal/handoff"
+    literais:
+      - "por_configurar"
+    nomes:
+      - "por_configurar"
+    nomes_nota:
+      - "true"
+      - "pausada"
+      - "humano"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "A abertura repete-se"
+    canonico: "RECUO_POR_CONFIGURAR_MS = 300 000, TENTATIVAS_POR_CONFIGURAR = 276"
+    literais:
+      - "RECUO_POR_CONFIGURAR_MS"
+      - "TENTATIVAS_POR_CONFIGURAR"
+    nomes:
+      - "RECUO_POR_CONFIGURAR_MS"
+      - "TENTATIVAS_POR_CONFIGURAR"
+    nomes_nota:
+      - "hnd"
+      - "espelho"
+      - "abertura"
+      - "por_configurar"
+      - "handoff_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "A pausa que o cliente larga a escrever"
+    canonico: "SQL_PAUSA_POR_DEGRADACAO"
+    literais:
+      - "SQL_PAUSA_POR_DEGRADACAO"
+    nomes:
+      - "SQL_PAUSA_POR_DEGRADACAO"
+    nomes_nota:
+      - "timeout"
+      - "external_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "O dono sabe"
+    canonico: "evento conversation.handoff_blocked"
+    literais:
+      - "conversation.handoff_blocked"
+    nomes:
+      - "conversation.handoff_blocked"
+    nomes_nota:
+      - "conversation"
+      - "conversation_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "Quantas tentativas"
+    canonico: "hnd_por_configurar_total"
+    literais:
+      - "hnd_por_configurar_total"
+    nomes:
+      - "hnd_por_configurar_total"
+    nomes_nota:
+      - "atendimento_por_configurar"
     variantes_literais: []
 
 tabelas:

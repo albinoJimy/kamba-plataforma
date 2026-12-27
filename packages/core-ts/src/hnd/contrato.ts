@@ -206,6 +206,8 @@ export interface HandoffAberto {
   readonly repetido: boolean;
   /** `degraded` quando o provedor não respondeu e a abertura ficou em fila. */
   readonly estado: EstadoDeHandoff;
+  /** `true` numa degradada de uma loja a que falta a conta ou um segredo do atendimento (KAM-447). */
+  readonly porConfigurar?: boolean;
 }
 
 /**
@@ -373,5 +375,21 @@ export class ProvedorIndisponivelError extends Error {
   constructor(causa: string) {
     super(`provedor de atendimento indisponivel: ${causa}`);
     this.name = "ProvedorIndisponivelError";
+  }
+}
+
+/**
+ * A loja não tem a conta de atendimento, ou falta-lhe um dos segredos dela (KAM-447).
+ *
+ * É uma indisponibilidade e não uma recusa: ninguém disse que não, e a passagem abre-se quando a
+ * configuração chegar. À parte do provedor em baixo porque ninguém vai responder ao cliente até lá.
+ */
+export class AtendimentoPorConfigurarError extends ProvedorIndisponivelError {
+  /** Quem espera pela configuração é agora um *job* próprio, e o que a descobriu pode acabar. */
+  passouAOutroJob = false;
+
+  constructor(falta: string) {
+    super(`atendimento por configurar: falta ${falta}`);
+    this.name = "AtendimentoPorConfigurarError";
   }
 }

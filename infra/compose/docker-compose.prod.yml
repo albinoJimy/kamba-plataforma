@@ -813,6 +813,12 @@ services:
       # KAM-332: como no `worker-canal-entrada`. Vazio, o token le-se do ambiente.
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-448. Os segredos do Chatwoot de cada loja leem-se do projecto Doppler
+      # `kamba-atendimento` (*proposta*; o nome vazio e esse), com este token so de
+      # leitura dele. **Opcional e vazio por omissao**: sem ele leem-se do ambiente,
+      # como antes. Com ele, o que esta no ambiente deixa de contar.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       KAMBA_SECRET_AGR_INTERNAL_TOKEN: ${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do AGR}
@@ -933,6 +939,12 @@ services:
       # falha, o turno degrada, o COM le `condicional` e as condicoes recusam.
       # Fecha, e nao abre (`services/agr/src/kamba_agr/llm/cofre_das_chaves.py`).
       KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA: ${KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA:-}
+      # KAM-448. Os segredos do Chatwoot de cada loja leem-se do projecto Doppler
+      # `kamba-atendimento` (*proposta*; o nome vazio e esse), com este token so de
+      # leitura dele. **Opcional e vazio por omissao**: sem ele leem-se do ambiente,
+      # como antes. Com ele, o que esta no ambiente deixa de contar.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
     entrypoint: ["/bin/sh", "/run/kamba/lancador.sh"]
     command: ["python", "-m", "kamba_agr"]
     volumes:
@@ -1465,6 +1477,8 @@ services:
       # que confirma a revogacao responde: medido em `docs/evidencia/KAM-247.md`.
       KAMBA_LLM_PROXY_URL: http://litellm:4000
       KAMBA_CHATWOOT_URL: http://chatwoot:3000
+      # KAM-448: para onde o Chatwoot manda o que uma pessoa responde, ao ligar uma loja.
+      KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
       # KAM-233 (decisoes do fundador de 2026-11-21, Q2 = B, e 2026-11-22, Q2b = A):
       # no fecho da fase `pendentes`, os telefones dos clientes decifrados como
       # `kamba_identity` (so o `lerEndpoints`, auditado na transaccao da decifra)
@@ -1508,6 +1522,13 @@ services:
       # no ambiente (runbook do off-boarding, a ordem de operacao).
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-448. O projecto dos segredos do Chatwoot de cada loja. O token de
+      # escrita: o comando que liga uma loja e a purga. O de leitura: o gate da
+      # activacao, que confere pelo token que o HND e o AGR usam. **Vazios por
+      # omissao**: em `prod`, sem os dois nenhuma loja se activa.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA:-}
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       KAMBA_SECRET_LITELLM_MASTER_KEY: ${KAMBA_SECRET_LITELLM_MASTER_KEY:?do cofre (KAM-010)}
       KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN: ${KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN:?do cofre (KAM-010)}
       KAMBA_LOTE_IDENTITY_DB_URL: ${KAMBA_LOTE_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
@@ -1537,8 +1558,10 @@ services:
     # shortcut: 128m sem medicao com os dezasseis *workers* BullMQ do consumidor
     # de T&S (KAM-200), que o `worker-canal-consumidor` tem em 192m; reve-se com
     # a primeira medicao de repouso do processo em `staging`.
-    mem_limit: 128m
-    memswap_limit: 128m
+    # KAM-448: 192 e nao 128. O comando que liga uma loja corre aqui dentro, num segundo Node
+    # de 55 MiB (anon, medido), e o lote ocupa ~80 (KAM-360): com 128 morriam os dois.
+    mem_limit: 192m
+    memswap_limit: 192m
     cpus: 0.25
     healthcheck:
       test:

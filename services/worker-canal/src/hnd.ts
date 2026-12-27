@@ -6,7 +6,8 @@
  *   `x-kamba-interno` (a credencial de rede do KAM-025). O HND abre a passagem
  *   no provedor e, **só se ele aceitou** (`waiting`), a máquina dispara
  *   `handoff_pedido`. Responde 200 com o `external_id`, ou 503 numa passagem
- *   `degraded` — e o AGR degrada (§11.5).
+ *   `degraded` — e o AGR degrada (§11.5). Leva `por_configurar: true` quando à loja
+ *   falta a conta ou um segredo do atendimento (KAM-447).
  * - `POST /hnd/callback/:tenantId` — o *agent bot* do Chatwoot. Autenticada pela
  *   assinatura do Chatwoot com o `secret` do bot deste tenant (KAM-333; o `receber`
  *   do HND, §3.15); com `resolved`, a
@@ -205,7 +206,8 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
     const { aberto } = await m.passagem.abrir(pedido);
     if (aberto.estado !== "waiting") {
       m.log?.warn({ outcome: "passagem_recusada", error_code: `estado_${aberto.estado}`, tenant_id: pedido.tenantId });
-      return c.json({ estado: aberto.estado }, 503);
+      // KAM-447: a entrada diz outra coisa ao cliente quando a loja não tem quem o atenda.
+      return c.json({ estado: aberto.estado, ...(aberto.porConfigurar === true ? { por_configurar: true } : {}) }, 503);
     }
     return c.json({ external_id: aberto.externalId, estado: aberto.estado }, 200);
   });

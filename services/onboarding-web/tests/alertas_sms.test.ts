@@ -242,7 +242,7 @@ describe("um reinício, e o disco", () => {
     await acender(novo());
     writeFileSync(ficheiro, '{"envios":[{"chave":1}],"grupos":{}}');
     await acender(novo());
-    const app = novo({ ficheiro: "/proc/nao/ha.json" });
+    const app = novo({ ficheiro: join(ficheiro, "ha.json") });
     await acender(app);
     await acender(app);
     assert.equal(textos.length, 3);
