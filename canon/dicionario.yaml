@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.316"
+versao_dicionario: "1.317"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -37237,6 +37237,96 @@ entradas:
       - "onboarding_activacao_parada_age_seconds"
     nomes_nota:
       - "ok"
+    variantes_literais: []
+  - seccao: "3.185"
+    conceito: "Quando a Meta aceitou o registo"
+    canonico: "channel_onboarding.registado_em"
+    literais:
+      - "channel_onboarding.registado_em"
+    nomes:
+      - "channel_onboarding.registado_em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.185"
+    conceito: "Quantas vezes falhou nesta ligação"
+    canonico: "channel_onboarding.registo_tentativas"
+    literais:
+      - "channel_onboarding.registo_tentativas"
+    nomes:
+      - "channel_onboarding.registo_tentativas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.185"
+    conceito: "Os pedidos já feitos por este número"
+    canonico: "channel_onboarding.registo_pedidos"
+    literais:
+      - "channel_onboarding.registo_pedidos"
+    nomes:
+      - "channel_onboarding.registo_pedidos"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.185"
+    conceito: "A hora da próxima tentativa"
+    canonico: "channel_onboarding.registo_proxima_em"
+    literais:
+      - "channel_onboarding.registo_proxima_em"
+    nomes:
+      - "channel_onboarding.registo_proxima_em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.185"
+    conceito: "Porque é que não se registou"
+    canonico: "channel_onboarding.registo_motivo"
+    literais:
+      - "channel_onboarding.registo_motivo"
+    nomes:
+      - "channel_onboarding.registo_motivo"
+    nomes_nota:
+      - "_"
+      - "pin_recusado"
+      - "limite_da_meta"
+      - "pin_perdido"
+      - "cofre"
+      - "token_"
+      - "motivo"
+      - "meta_sem_resposta"
+      - "meta_"
+      - "c"
+      - "digo"
+      - "meta_http_"
+      - "estado"
+    variantes_literais: []
+  - seccao: "3.185"
+    conceito: "Quem regista"
+    canonico: "a volta do registo do gwy-canais, de minuto a minuto"
+    literais:
+      - "gwy-canais"
+    nomes:
+      - "gwy"
+      - "canais"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.185"
+    conceito: "O PIN e o fim da loja"
+    canonico: "channel_onboarding.pin_ref a NULL numa loja encerrado"
+    literais:
+      - "channel_onboarding.pin_ref"
+      - "NULL"
+      - "encerrado"
+    nomes:
+      - "channel_onboarding.pin_ref"
+      - "NULL"
+      - "encerrado"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.185"
+    conceito: "O número por registar há mais tempo"
+    canonico: "guia_numero_por_registar_age_seconds"
+    literais:
+      - "guia_numero_por_registar_age_seconds"
+    nomes:
+      - "guia_numero_por_registar_age_seconds"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.186"
     conceito: "O que falta, no painel do dono"

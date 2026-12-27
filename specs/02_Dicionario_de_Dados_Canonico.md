@@ -7238,6 +7238,22 @@ estão em `tickets/KAM-547.md` e em `../docs/evidencia/KAM-547.md`.
 | A resposta do teste que chegou | `entregue`, no `SQL_FACTOS_DO_TESTE` | o `delivered_at` de qualquer mensagem da conversa | *proposta*. Só conta a entrega de uma `agent_replies` da janela, ou do reenvio dela. O aviso de primeiro contacto não conta |
 | A loja parada há mais tempo | `onboarding_activacao_parada_age_seconds` | — | *proposta*. *Gauge*. Conta desde o fecho do teste `ok` |
 
+### 3.185 O número novo fica registado na Meta (KAM-548)
+
+*Emenda 1.317, **proposta**.* Revisão `0189`. Um número ligado em `cloud_only` só envia depois de a KAMBÁ pedir à Meta o registo dele, com um PIN. O desenho e os limites
+estão em `tickets/KAM-548.md` e em `../docs/evidencia/KAM-548.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Quando a Meta aceitou o registo | `channel_onboarding.registado_em` | — | *proposta*. Vazio enquanto o número não envia. Volta a vazio quando o dono liga outra vez |
+| Quantas vezes falhou nesta ligação | `channel_onboarding.registo_tentativas` | — | *proposta*. Dita a espera: 5 min, 30 min, 2 h, 6 h, 12 h e depois um dia |
+| Os pedidos já feitos por este número | `channel_onboarding.registo_pedidos` | — | *proposta*. As horas das últimas 72. Com oito não se pede mais: a Meta bloqueia ao décimo. Uma ligação nova herda-as, também noutra conta da Meta |
+| A hora da próxima tentativa | `channel_onboarding.registo_proxima_em` | — | *proposta* |
+| Porque é que não se registou | `channel_onboarding.registo_motivo` | — | *proposta*. Coluna livre, só com letras minúsculas, algarismos e `_`: `pin_recusado`, `limite_da_meta`, `pin_perdido`, `cofre`, `token_<motivo>`, `meta_sem_resposta`, `meta_<código>` ou `meta_http_<estado>`. O `pin_recusado` fica até o número se registar ou o dono ligar outra vez |
+| Quem regista | a volta do registo do `gwy-canais`, de minuto a minuto | o passo 5′ do `../docs/tecnica/01` §13.2, que nenhum código fazia | *proposta*. Só com o número confirmado, e nunca o de uma loja encerrada ou a encerrar |
+| O PIN e o fim da loja | `channel_onboarding.pin_ref` a `NULL` numa loja `encerrado` | — | *proposta*. A mesma volta apaga o PIN do cofre antes. O número continua a ser do dono, que desliga ele a confirmação em dois passos |
+| O número por registar há mais tempo | `guia_numero_por_registar_age_seconds` | — | *proposta*. *Gauge*. Conta desde a ligação |
+
 ### 3.186 O que falta a um produto para estar à venda (KAM-549)
 
 *Emenda 1.304, **proposta**.* Sem DDL. Um produto só conta para activar a loja se estiver à venda, venha de uma fotografia ou de um ficheiro.
@@ -7629,3 +7645,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.314 | Dezembro 2026 | **Emenda (*proposta*), KAM-543: a sincronização do WhatsApp da loja acaba, e tem prazo.** §3.180 nova, com as cinco colunas da revisão `0184` na `channel_coexistence`, quem a abre, quando cada passo acaba e as duas séries. O `kamba_batch` ganha o `INSERT` por coluna nesta tabela e o `UPDATE` do `onboarding_guia.sincronizado`. | Equipa KAMBÁ (redigido por agente) |
 | 1.315 | Dezembro 2026 | **Emenda (*proposta*), KAM-540: solta-se um número errado em qualquer passo antes de a loja abrir.** §3.177: o `soltar` da `platform.revisao_caso_responder` vale também em `aguarda_catalogo` e `aguarda_teste`, e um teste anterior à ligação do número de agora deixa de contar. Os SMS `guia_reconectar` e `guia_sincronizacao_falhou` mandam o dono à página de registo. Só o corpo de uma função, na revisão `0195`. O número ficou reservado: as emendas entre esta e a anterior são de tickets noutros ramos. | Equipa KAMBÁ (redigido por agente) |
 | 1.316 | Dezembro 2026 | **Emenda (*proposta*), KAM-555: quem paga a referência antiga paga a encomenda.** §3.192 nova: a aresta `cancelada → paga`, o `order.paid` lido pelo `pay` e dois alertas. O §3.101 deixa de dizer que a encomenda fica por pagar. DDL na revisão `0196`, só o corpo de três funções. | Equipa KAMBÁ (redigido por agente) |
+| 1.317 | Dezembro 2026 | **Emenda (*proposta*), KAM-548: o número novo fica registado na Meta.** §3.185 nova, com as cinco colunas da revisão `0189` na `channel_onboarding`, quem regista, quando se repete, o limite por número e a série `guia_numero_por_registar_age_seconds`. O `pin_ref` passa a usar-se, e apaga-se com a loja. | Equipa KAMBÁ (redigido por agente) |
