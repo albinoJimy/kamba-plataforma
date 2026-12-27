@@ -6223,6 +6223,28 @@ MUTACOES = [
      AGR_UNIT),
     # Um prefixo de pais com digitos colado a um codigo passa a ser conta: o
     # falso rejeito que o Luhn evita do lado do PAN (criterio 2).
+    ('guardas: dois telefones voltam a ser um cartao', AG_GUA_REGRAS,
+     '_TELEFONE.match(junto, posicao) or _REFERENCIA.match(junto, posicao)',
+     '_REFERENCIA.match(junto, posicao)',
+     AGR_UNIT),
+    ('guardas: a entidade com a referencia volta a ser um cartao', AG_GUA_REGRAS,
+     '_TELEFONE.match(junto, posicao) or _REFERENCIA.match(junto, posicao)',
+     '_TELEFONE.match(junto, posicao)',
+     AGR_UNIT),
+    # Basta um grupo conhecido para a corrida inteira passar: o cartao colado a
+    # um telefone, com o que sobra, sai em claro. E o alargamento do KAM-453.
+    ('guardas: um telefone absolve a corrida onde esta', AG_GUA_REGRAS,
+     'not conhecidos.issuperset(range(i, j + 1))',
+     'conhecidos.isdisjoint(range(i, j + 1))',
+     AGR_UNIT),
+    ('guardas: a referencia aceita o inicio de um Diners', AG_GUA_REGRAS,
+     '(?!3[0689])[0-9]{{5}} ',
+     '[0-9]{{5}} ',
+     AGR_UNIT),
+    ('guardas: o IBAN deixa de exigir o comprimento do pais', AG_GUA_REGRAS,
+     '    if len(compacto) != COMPRIMENTO_DO_IBAN.get(compacto[:2]):',
+     '    if not 15 <= len(compacto) <= 34:',
+     AGR_UNIT),
     ('guardas: o PAN volta a procurar-se so a partir do primeiro grupo', AG_GUA_REGRAS,
      '        for i in range(len(grupos)):',
      '        for i in range(min(1, len(grupos))):',

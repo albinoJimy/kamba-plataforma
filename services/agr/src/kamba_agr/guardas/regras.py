@@ -71,10 +71,34 @@ _GRUPO: Final = re.compile(r"[0-9]+")
 #: em quatro (Visa, Mastercard) ou 4-6-5 (Amex): um grupo de um ou dois digitos
 #: e o «2 camisas», e junta-lo era inventar um cartao com o resto da frase.
 _GRUPO_MINIMO: Final = 3
-#: Um IBAN candidato: duas letras, dois digitos de controlo, e o BBAN, com ou
-#: sem espaco, ponto ou hifen de quatro em quatro. Corre sobre o texto em
-#: maiusculas.
-_IBAN: Final = re.compile(r"\b[A-Z]{2}[0-9]{2}(?:[ .\-]?[A-Z0-9]{4}){2,7}(?:[ .\-]?[A-Z0-9]{1,4})?\b")
+#: Quantos caracteres tem um IBAN de cada pais (KAM-453). Sem isto bastava o *mod 97*, que um codigo qualquer passa uma vez
+#: em 97. Primeiro o registo da SWIFT, versao 103, de Setembro de 2026.
+COMPRIMENTO_DO_IBAN: Final[dict[str, int]] = {
+    "AD": 24, "AE": 23, "AL": 28, "AT": 20, "AZ": 28, "BA": 20, "BE": 16, "BG": 22, "BH": 22, "BI": 27,
+    "BR": 29, "BY": 28, "CH": 21, "CR": 22, "CY": 28, "CZ": 24, "DE": 22, "DJ": 27, "DK": 18, "DO": 28,
+    "EE": 20, "EG": 29, "ES": 24, "FI": 18, "FK": 18, "FO": 18, "FR": 27, "GB": 22, "GE": 22, "GI": 23,
+    "GL": 18, "GR": 27, "GT": 28, "HN": 28, "HR": 21, "HU": 28, "IE": 22, "IL": 23, "IQ": 23, "IS": 26,
+    "IT": 27, "JO": 30, "KW": 30, "KZ": 20, "LB": 28, "LC": 32, "LI": 21, "LT": 20, "LU": 20, "LV": 21,
+    "LY": 25, "MC": 27, "MD": 24, "ME": 22, "MK": 19, "MN": 20, "MR": 27, "MT": 31, "MU": 30, "NI": 28,
+    "NL": 18, "NO": 15, "OM": 23, "PK": 24, "PL": 28, "PS": 29, "PT": 25, "QA": 29, "RO": 24, "RS": 22,
+    "RU": 33, "SA": 24, "SC": 31, "SD": 18, "SE": 24, "SI": 19, "SK": 24, "SM": 27, "SO": 23, "ST": 25,
+    "SV": 28, "TL": 23, "TN": 24, "TR": 26, "UA": 29, "VA": 22, "VG": 24, "XK": 20, "YE": 30,
+    # Os que usam a forma sem estarem no registo, **Angola incluida**, pela lista parcial do iban.com.
+    "AO": 25, "BF": 28, "BJ": 28, "CF": 27, "CG": 27, "CI": 28, "CM": 27, "CV": 25, "DZ": 24, "GA": 27,
+    "GQ": 27, "GW": 25, "IR": 26, "KM": 27, "MA": 28, "MG": 27, "ML": 28, "MZ": 25, "NE": 28, "SN": 28,
+    "TD": 27, "TG": 28,
+}
+#: O inicio de um IBAN. O resto conta-se pelo comprimento do pais, com ou sem um espaco, ponto ou hifen entre
+#: caracteres: por grupos de quatro, a palavra a seguir entrava na conta e o IBAN escapava.
+_INICIO_DO_IBAN: Final = re.compile(r"\b([A-Z]{2})[0-9]{2}")
+_RESTO_DO_IBAN: Final = "(?:[ .\\-]?[A-Z0-9]){%d}(?![A-Z0-9])"
+#: O que se reconhece antes de procurar um cartao (KAM-453), lido nos grupos de uma sequencia juntos por espacos. Um
+#: telefone angolano: nove algarismos comecados por 9 ou por 2, juntos ou de tres em tres, com ou sem indicativo.
+_NOVE: Final = "[0-9]{9}|[0-9]{3} [0-9]{3} [0-9]{3}"
+_TELEFONE: Final = re.compile(rf"(?:(?:00)?244 ?)?(?=[29])(?:{_NOVE})(?![0-9])")
+#: Uma entidade e a referencia: cinco algarismos e nove. O ProxyPay limita a entidade a cinco e da referencias de nove.
+#: Fora o que comece como um cartao de catorze (Diners: 30, 36, 38 e 39): na duvida, troca-se.
+_REFERENCIA: Final = re.compile(rf"(?!3[0689])[0-9]{{5}} (?:{_NOVE})(?![0-9])")
 _BI: Final = re.compile(politica.BI)
 _CONTA: Final = re.compile(politica.CONTA_BANCARIA)
 
@@ -83,7 +107,11 @@ ASSINATURA: Final = (
     "regras",
     _SEPARADOR,
     _GRUPO_MINIMO,
-    _IBAN.pattern,
+    _INICIO_DO_IBAN.pattern,
+    _RESTO_DO_IBAN,
+    tuple(COMPRIMENTO_DO_IBAN.items()),
+    _TELEFONE.pattern,
+    _REFERENCIA.pattern,
     MARCA_CARTAO,
     MARCA_CONTA,
     MARCA_DOCUMENTO,
@@ -136,9 +164,9 @@ def luhn(digitos: str) -> bool:
 
 
 def iban_valido(candidato: str) -> bool:
-    """O *mod 97* da ISO 13616: o resto tem de ser 1."""
+    """O comprimento do pais e o *mod 97* da ISO 13616: o resto tem de ser 1."""
     compacto = re.sub(r"[ .\-]", "", candidato).upper()
-    if not 15 <= len(compacto) <= 34:
+    if len(compacto) != COMPRIMENTO_DO_IBAN.get(compacto[:2]):
         return False
     rodado = compacto[4:] + compacto[:4]
     try:
@@ -146,6 +174,24 @@ def iban_valido(candidato: str) -> bool:
     except ValueError:
         return False
     return int(numero) % 97 == 1
+
+
+def _conhecidos(grupos: list[str]) -> set[int]:
+    """Os indices dos grupos que sao de um telefone, ou de uma entidade com a referencia."""
+    junto = " ".join(grupos)
+    inicios, posicao = {}, 0
+    for indice, grupo in enumerate(grupos):
+        inicios[posicao] = indice
+        posicao += len(grupo) + 1
+    conhecidos: set[int] = set()
+    posicao = 0
+    while posicao < len(junto):
+        achado = _TELEFONE.match(junto, posicao) or _REFERENCIA.match(junto, posicao)
+        fim = achado.end() if achado else posicao + len(grupos[inicios[posicao]])
+        if achado:
+            conhecidos |= {i for p, i in inicios.items() if posicao <= p < fim}
+        posicao = fim + 1
+    return conhecidos
 
 
 def _pans(texto: str) -> list[tuple[int, int]]:
@@ -158,6 +204,9 @@ def _pans(texto: str) -> list[tuple[int, int]]:
     sequencia parte-se pelos separadores e experimenta-se cada corrida de grupos
     consecutivos com treze a dezanove digitos. Uma corrida de digitos **sem**
     separadores com mais de dezanove nao e um PAN.
+
+    Uma corrida feita so de telefones, ou de entidades com a referencia, nao e um
+    cartao (KAM-453). Basta um grupo de fora para voltar a contar.
     """
     intervalos: list[tuple[int, int]] = []
     for sequencia in _SEQUENCIA.finditer(texto):
@@ -165,6 +214,7 @@ def _pans(texto: str) -> list[tuple[int, int]]:
             (g.start() + sequencia.start(), g.end() + sequencia.start(), g.group(0))
             for g in _GRUPO.finditer(sequencia.group(0))
         ]
+        conhecidos = _conhecidos([g[2] for g in grupos])
         for i in range(len(grupos)):
             digitos = ""
             for j in range(i, len(grupos)):
@@ -173,7 +223,7 @@ def _pans(texto: str) -> list[tuple[int, int]]:
                 digitos += grupos[j][2]
                 if len(digitos) > 19:
                     break
-                if len(digitos) >= 13 and luhn(digitos):
+                if len(digitos) >= 13 and luhn(digitos) and not conhecidos.issuperset(range(i, j + 1)):
                     intervalos.append((grupos[i][0], grupos[j][1]))
     # Intervalos sobrepostos fundem-se: a redaccao troca cada um por uma marca.
     fundidos: list[tuple[int, int]] = []
@@ -190,7 +240,15 @@ def _ibans(texto: str) -> list[tuple[int, int]]:
     # `upper()` preserva o comprimento** para os caracteres de um IBAN, que sao
     # ASCII; os intervalos valem no original.
     maiusculas = texto.upper()
-    return [a.span() for a in _IBAN.finditer(maiusculas) if iban_valido(a.group(0))]
+    intervalos: list[tuple[int, int]] = []
+    for inicio in _INICIO_DO_IBAN.finditer(maiusculas):
+        comprimento = COMPRIMENTO_DO_IBAN.get(inicio[1])
+        if comprimento is None or (intervalos and inicio.start() < intervalos[-1][1]):
+            continue
+        resto = re.compile(_RESTO_DO_IBAN % (comprimento - 4)).match(maiusculas, inicio.end())
+        if resto and iban_valido(maiusculas[inicio.start() : resto.end()]):
+            intervalos.append((inicio.start(), resto.end()))
+    return intervalos
 
 
 def _documentos(texto: str) -> list[tuple[int, int]]:
