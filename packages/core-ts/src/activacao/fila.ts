@@ -4,7 +4,7 @@
  *
  * A forma é a do `filaDoGuia` de `../revisao/entradas.ts`: **um** caso pendente
  * por onboarding e motivo; depois de a revisão o decidir, uma ida nova à fila é
- * um caso novo, com a chave `smoke:<causa>:<oito primeiros do anterior>` — senão
+ * um caso novo, com a chave `smoke:<causa>.<oito primeiros do anterior>` (a base só aceita um `:`) — senão
  * a terceira falha seguinte caía no caso já decidido e ninguém a via.
  *
  * O `aguarda_teste` é uma das fases elegíveis do serviço (`FASES_ELEGIVEIS`), e
@@ -39,7 +39,7 @@ export function filaDoTeste(servico: Pick<ServicoDeRevisao, "abrir">, maquina: M
         });
         if (r.estado === "nao_elegivel") throw new CasoNaoElegivelError(r.fase);
         if (r.estado !== "ja_decidido") return;
-        motivoCodigo = `smoke:${causa}:${r.caso.id.slice(0, 8)}`;
+        motivoCodigo = `smoke:${causa}.${r.caso.id.slice(0, 8)}`;
       }
       throw new CasoJaDecididoError();
     },

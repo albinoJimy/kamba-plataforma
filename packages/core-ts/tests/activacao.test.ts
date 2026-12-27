@@ -519,7 +519,7 @@ describe("integracao: rascunhos, screening, publicacao, teste e activacao unica"
       pedidos.map((p) => [p.tipo, p.tenantId, p.motivoCodigo, p.motivoPublico]),
       [
         ["saga", A, "smoke:sem_resposta", "nao_foi_possivel_validar"],
-        ["saga", A, "smoke:sem_resposta:c0ffee00", "nao_foi_possivel_validar"],
+        ["saga", A, "smoke:sem_resposta.c0ffee00", "nao_foi_possivel_validar"],
       ],
     );
     await assert.rejects(filaDoTeste(servico as never, m.maquina).abrir("nao-existe", "saga", "sem_resposta"));

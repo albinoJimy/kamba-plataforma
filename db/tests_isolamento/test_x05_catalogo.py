@@ -1863,6 +1863,11 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.revisao_limitacao_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)",
     )
 
+    #: KAM-540: uma pessoa responde a um caso que nenhuma outra lista mostra.
+    CASOS_NA_ALLOWLIST = (
+        "platform.revisao_caso_responder(p_caso uuid, p_resposta text, p_motivo text, p_operador text)",
+    )
+
     #: KAM-533: quem confirma pagamentos na loja, para a regra da auto-compra, e uma pessoa diz que viu a anomalia.
     ANOMALIAS_NA_ALLOWLIST = (
         "platform.confirmadores_das_anomalias(p_desde timestamp with time zone)",
@@ -1954,6 +1959,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.RETIDOS_NA_ALLOWLIST}
             | {self.NOMES_NA_ALLOWLIST}
             | set(self.LIMITACAO_NA_ALLOWLIST)
+            | set(self.CASOS_NA_ALLOWLIST)
             | set(self.ANOMALIAS_NA_ALLOWLIST)
             | set(self.DOCUMENTOS_NA_ALLOWLIST)
             | set(self.PARADAS_NA_ALLOWLIST)

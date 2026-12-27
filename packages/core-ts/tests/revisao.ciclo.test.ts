@@ -52,7 +52,7 @@ function leitorDaMemoria(m: ReturnType<typeof montarRevisao>): LeitorDaFila {
     async contadores(): Promise<readonly Contador[]> {
       return [];
     },
-    nomesParados: async () => 0, limitacoesParadas: async () => 0,
+    nomesParados: async () => 0, limitacoesParadas: async () => 0, casosParados: async () => 0,
   };
 }
 

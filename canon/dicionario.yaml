@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.296"
+versao_dicionario: "1.297"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -35575,7 +35575,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
-    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar, ligar_numero, cancelado, abandonado}"
+    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar, ligar_numero, cancelado, abandonado, loja_suspensa, loja_reposta}"
     literais:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -35587,6 +35587,8 @@ entradas:
       - "ligar_numero"
       - "cancelado"
       - "abandonado"
+      - "loja_suspensa"
+      - "loja_reposta"
     nomes:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -35598,7 +35600,12 @@ entradas:
       - "ligar_numero"
       - "cancelado"
       - "abandonado"
+      - "loja_suspensa"
+      - "loja_reposta"
     nomes_nota:
+      - "ligar_numero"
+      - "cancelado"
+      - "abandonado"
       - "enviado_at"
       - "falta_aceitar"
       - "revisao_falta_aceitar"
@@ -36074,6 +36081,118 @@ entradas:
       - "onboarding"
       - "lote"
       - "onboarding_lote_token"
+    variantes_literais: []
+  - seccao: "3.177"
+    conceito: "Os casos por ver"
+    canonico: "platform.v_casos_por_ver"
+    literais:
+      - "platform.v_casos_por_ver"
+    nomes:
+      - "platform.v_casos_por_ver"
+    nomes_nota:
+      - "review_case"
+      - "parado"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.177"
+    conceito: "O que é cada um"
+    canonico: "especie ∈ {numero_divergente, numero_preso, teste_falhado, conta_por_confirmar, conta_confirmada, por_aplicar, loja_suspensa, outro}"
+    literais:
+      - "especie"
+      - "numero_divergente"
+      - "numero_preso"
+      - "teste_falhado"
+      - "conta_por_confirmar"
+      - "conta_confirmada"
+      - "por_aplicar"
+      - "loja_suspensa"
+      - "outro"
+    nomes:
+      - "especie"
+      - "numero_divergente"
+      - "numero_preso"
+      - "teste_falhado"
+      - "conta_por_confirmar"
+      - "conta_confirmada"
+      - "por_aplicar"
+      - "loja_suspensa"
+      - "outro"
+    nomes_nota:
+      - "outro"
+      - "numero_preso"
+      - "loja_suspensa"
+    variantes_literais: []
+  - seccao: "3.177"
+    conceito: "Responder"
+    canonico: "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador)"
+    literais:
+      - "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador)"
+    nomes:
+      - "platform.revisao_caso_responder"
+      - "p_caso"
+      - "p_resposta"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "p_resposta"
+      - "soltar"
+      - "manter"
+      - "visto"
+      - "suspender"
+      - "nao_suspender"
+      - "levantar"
+    variantes_literais: []
+  - seccao: "3.177"
+    conceito: "Os comandos da consola"
+    canonico: "casos, soltar-numero, manter-numero, visto, suspender-loja, nao-suspender, levantar-suspensao"
+    literais:
+      - "casos"
+      - "soltar-numero"
+      - "manter-numero"
+      - "visto"
+      - "suspender-loja"
+      - "nao-suspender"
+      - "levantar-suspensao"
+    nomes:
+      - "casos"
+      - "soltar"
+      - "numero"
+      - "manter"
+      - "visto"
+      - "suspender"
+      - "loja"
+      - "nao"
+      - "levantar"
+      - "suspensao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.177"
+    conceito: "O que se diz ao dono"
+    canonico: "loja_suspensa e loja_reposta, no onboarding_aviso.aviso"
+    literais:
+      - "loja_suspensa"
+      - "loja_reposta"
+      - "onboarding_aviso.aviso"
+    nomes:
+      - "loja_suspensa"
+      - "loja_reposta"
+      - "onboarding_aviso.aviso"
+    nomes_nota:
+      - "revisao_loja_suspensa"
+      - "revisao_loja_reposta"
+    variantes_literais: []
+  - seccao: "3.177"
+    conceito: "Quantos estão parados"
+    canonico: "review_casos_parados"
+    literais:
+      - "review_casos_parados"
+    nomes:
+      - "review_casos_parados"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "casos_por_ver_parados"
     variantes_literais: []
 
 tabelas:
@@ -38828,6 +38947,17 @@ tabelas:
     assinatura: "platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)"
     seccao: "3.170"
     conceito: "Marcar como vista"
+  - nome: "revisao_caso_responder"
+    esquema: "platform"
+    colunas:
+      - "p_caso"
+      - "p_resposta"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador)"
+    seccao: "3.177"
+    conceito: "Responder"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -41396,6 +41526,8 @@ dominios:
       - "ligar_numero"
       - "cancelado"
       - "abandonado"
+      - "loja_suspensa"
+      - "loja_reposta"
     seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
     so_no_registo: false
@@ -41438,6 +41570,19 @@ dominios:
       - "mantido"
     seccao: "3.174"
     conceito: "O que deu o recurso"
+    so_no_registo: false
+  - coluna: "especie"
+    valores:
+      - "numero_divergente"
+      - "numero_preso"
+      - "teste_falhado"
+      - "conta_por_confirmar"
+      - "conta_confirmada"
+      - "por_aplicar"
+      - "loja_suspensa"
+      - "outro"
+    seccao: "3.177"
+    conceito: "O que é cada um"
     so_no_registo: false
 
 variantes:

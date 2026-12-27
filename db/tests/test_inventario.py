@@ -3805,6 +3805,18 @@ INVENTARIO["v_limitacoes_por_decidir"] = {
     "parado": ("boolean", SIM, None, "nao"),
 }
 
+#: Os casos que nenhuma outra lista mostra (KAM-540, revisao `0181`).
+INVENTARIO["v_casos_por_ver"] = {
+    "tenant_id": ("uuid", SIM, None, "nao"),
+    "caso_id": ("uuid", SIM, None, "nao"),
+    "tipo": ("text", SIM, None, "nao"),
+    "caso_estado": ("text", SIM, None, "nao"),
+    "especie": ("text", SIM, None, "nao"),
+    "causa": ("text", SIM, None, "nao — um codigo, ou contagens e datas"),
+    "desde": ("timestamp with time zone", SIM, None, "nao"),
+    "parado": ("boolean", SIM, None, "nao"),
+}
+
 INVENTARIO["v_onboarding_kpis"] = {
     "onboarding_id": ("uuid", SIM, None, "nao"),
     "tenant_id": ("uuid", SIM, None, "nao"),

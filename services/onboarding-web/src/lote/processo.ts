@@ -194,7 +194,6 @@ import { GraphHttp, versaoDaGraph } from "@kamba/core-ts/onboarding";
 import { ANFITRIAO_DA_GRAPH } from "@kamba/core-ts/outbound";
 import { EnvSecretProvider, type CofreDaLigacao } from "@kamba/core-ts/secrets";
 import {
-  AvisoDeSancaoSemDestinoError,
   CONSUMIDOR_DE_TRUST,
   CicloDoTrust,
   EstadoDosTenantsSql,
@@ -204,7 +203,6 @@ import {
   ServicoDeTrust,
   efeitoDeTrust,
   type AvisoDeSancao,
-  type MotivoPublicoDaSancao,
   type ResultadoDoCicloDoTrust,
 } from "@kamba/core-ts/trust";
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
@@ -227,7 +225,7 @@ import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
-import { AvisoPelaBase } from "./documentos/avisos.ts";
+import { AvisoDeSancaoPelaBase, AvisoPelaBase } from "./documentos/avisos.ts";
 import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
@@ -650,16 +648,6 @@ export class AvisoSemVia implements AvisoAoDono {
   }
 }
 
-/**
- * O aviso de uma sanção ao dono, **sem via**, pela razão do `AvisoSemVia`: o
- * `ServicoDeTrust` avisa por último, e o efeito fica por reaplicar.
- */
-export class AvisoDeSancaoSemVia implements AvisoDeSancao {
-  async avisar(_pedido: { readonly tenantId: string; readonly motivo: MotivoPublicoDaSancao }): Promise<void> {
-    throw new AvisoDeSancaoSemDestinoError();
-  }
-}
-
 /** O que o lote nunca faz: decidir com nota, ler um dado pessoal, abrir um documento. */
 export class OperacaoForaDoLoteError extends Error {
   override readonly name = "OperacaoForaDoLoteError";
@@ -825,7 +813,7 @@ export interface OpcoesDoProcesso {
   readonly limite?: number;
   /** As métricas de T&S. Por omissão, uma instância nova. */
   readonly metricasDoTrust?: MetricasDoTrust;
-  /** O aviso de uma sanção. Por omissão, o que não tem via (ver a nota do módulo). */
+  /** O aviso de uma sanção. Por omissão, o que a escreve na base, para a volta dos documentos a mandar (KAM-540). */
   readonly avisoDeSancao?: AvisoDeSancao;
   /** O aviso ao dono de um registo (KAM-531). Por omissão, sem via. */
   readonly aviso?: AvisoAoDono;
@@ -966,7 +954,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
   const trust = new ServicoDeTrust({
     repositorio: new RepositorioDeTrustSql(o.lote, "lote"),
     tenants: new EstadoDosTenantsSql(o.lote),
-    aviso: o.avisoDeSancao ?? new AvisoDeSancaoSemVia(),
+    aviso: o.avisoDeSancao ?? new AvisoDeSancaoPelaBase(o.lote),
     fila: {
       abrir: (p) => exigirRevisao(revisao).abrir(p),
       abrirRecurso: (casoId) => exigirRevisao(revisao).abrirRecurso(casoId),

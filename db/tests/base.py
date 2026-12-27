@@ -288,6 +288,8 @@ TABELAS_IDX = ("eval_relatorio", "norm_versao", "search_doc", "termo_canonico")
 #: **Por ordem alfabetica**, que e a que o `_vistas` devolve.
 VISTAS = (
     "consent_actual",
+    # KAM-540: os casos que nenhuma outra lista mostra, so do `kamba_batch`.
+    "v_casos_por_ver",
     "v_churn_signals",
     "v_draft_metrics",
     "v_h10",
