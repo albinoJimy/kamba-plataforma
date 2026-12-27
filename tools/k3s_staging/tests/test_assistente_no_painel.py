@@ -41,7 +41,7 @@ class Painel:
     def __init__(self, defeito: str = "", flag: str = "ligada", modulo: str = "f") -> None:
         self.defeito, self.flag, self.antes = defeito, flag, modulo
         self.respostas: list[dict] = []
-        self.estado, self.ofertas, self.modulo = "", 0, modulo
+        self.estado, self.ofertas, self.marca, self.modulo = "", 0, 0, modulo
         self.emitidos: dict[str, bool] = {}
 
     def responder(self, texto: str, *botoes: str) -> None:
@@ -49,8 +49,9 @@ class Painel:
                                "botoes": [{"id": b, "titulo": b} for b in botoes]})
 
     def publicar(self) -> None:
-        self.ofertas = 1 if self.defeito != "duas ofertas" else self.ofertas + 1
-        self.estado = "publicada"
+        if self.estado != "publicada" or self.defeito == "publica outra vez":
+            self.marca += 1
+        self.ofertas, self.estado = 1, "publicada"
 
     def pedir(self, faz: str, a: str | None = None, b: str | None = None) -> object:
         if faz == "ler":
@@ -93,7 +94,8 @@ class Painel:
         if "q:por_acabar" in texto:
             self.estado = "a_perguntar"
             return "i"
-        return {"q:ingestao": self.estado, "q:ofertas": str(self.ofertas), "q:do_whatsapp": "do-whatsapp"}[
+        return {"q:ingestao": self.estado, "q:ofertas": str(self.ofertas), "q:marca": str(self.marca),
+                "q:do_whatsapp": "" if self.defeito == "sem botao no WhatsApp" else "eco:certo"}[
             texto.split("/*")[1].split("*/")[0]]
 
     def correr(self) -> bool:
@@ -106,7 +108,7 @@ class Painel:
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, bool(ok))}
         exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + assistente_no_painel.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         espaco.update(flag_do_pod=lambda *_: self.flag, painel=self.pedir, sql=self.sql, um=self.um,
-                      escrever=lambda *_: None, esperar=lambda condicao, _s=0: condicao())
+                      escrever=lambda *_: {"id": "do-whatsapp", "texto": ""}, esperar=lambda condicao, _s=0: condicao())
         try:
             espaco["medir_o_assistente_no_painel"]()
         except Falhou:
@@ -134,7 +136,8 @@ class TestMedicao(unittest.TestCase):
             ("um botao inventado", "aceita o inventado"),
             ("o botao do WhatsApp", "aceita o do WhatsApp"),
             ("publicado", "nao publica"),
-            ("carregar outra vez", "duas ofertas"),
+            ("carregar outra vez", "publica outra vez"),
+            (None, "sem botao no WhatsApp"),
         ):
             with self.subTest(defeito):
                 p = Painel(defeito)

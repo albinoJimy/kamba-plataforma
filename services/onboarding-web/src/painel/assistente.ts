@@ -46,6 +46,8 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
     tipo: 'Esta fotografia não se consegue ler. Envie uma em JPEG ou PNG.',
     tamanho: 'A fotografia é grande demais. Envie uma até 5 MB.',
     a_tratar: 'Esta fotografia ainda está a ser guardada. Espere um minuto e envie-a outra vez.',
+    ocupado: 'Já enviou muitas mensagens seguidas. Espere uns minutos e tente outra vez.',
+    com_pessoa: 'Esta conversa passou para uma pessoa, e o assistente está parado. Fale com a KAMBÁ.',
     rede: 'Sem ligação. Tente outra vez.'
   };
   var SEM_ASSISTENTE = {
@@ -105,7 +107,7 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
     if (aLer || fim) return;
     aLer = true;
     try {
-      var r = await fetch('/painel/conversa' + (ultima === null ? '' : '?depois=' + ultima), { credentials: 'same-origin' });
+      var r = await fetch('/painel/conversa' + (ultima === null ? '' : '?depois=' + ultima), { credentials: 'same-origin', signal: AbortSignal.timeout(10000) });
       var j = await r.json().catch(function () { return {}; });
       if (r.status === 401) { parar('sessao'); return; }
       if (r.status === 409 && ERROS[j.erro]) { parar(j.erro); return; }
@@ -125,7 +127,8 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
     } finally { aLer = false; marcar(); }
   }
 
-  // Devolve true se o assistente recebeu. A resposta pode chegar antes de este pedido acabar.
+  // Devolve true se o assistente recebeu. A resposta pode chegar antes de este pedido acabar, e então um erro
+  // dele já não interessa: dizer «não respondeu» com a resposta à vista fazia o dono enviar outra vez.
   async function enviar(rota, tipo, corpo, que) {
     porResponder = true;
     rapidoAte = Date.now() + 60000;
@@ -142,7 +145,11 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
       var j = await r.json().catch(function () { return {}; });
       if (r.status === 401) { parar('sessao'); return false; }
       erro = j.erro === 'agr' ? SEM_ASSISTENTE[que] : (ERROS[j.erro] || 'Não foi possível enviar agora. Tente outra vez daqui a pouco.');
-    } catch (x) { erro = ERROS.rede; }
+      if (!porResponder && r.status === 502) return true;
+    } catch (x) {
+      if (!porResponder) return true;
+      erro = ERROS.rede;
+    }
     porResponder = false;
     dizer(erro);
     return false;
@@ -166,7 +173,8 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
     if (texto === '') return;
     var botao = f.querySelector('button');
     prender([botao], true);
-    if (await enviar('/painel/conversa', 'application/json', JSON.stringify({ texto: texto }), 'texto')) f.elements.texto.value = '';
+    if (await enviar('/painel/conversa', 'application/json', JSON.stringify({ texto: texto }), 'texto') &&
+      f.elements.texto.value.trim() === texto) f.elements.texto.value = '';
     prender([botao], false);
   });
 
@@ -192,7 +200,8 @@ export const GUIAO_DO_ASSISTENTE = String.raw`
     prender([foto], true);
     var pronta = await reduzir(ficheiro);
     // A fotografia não é uma mensagem na base (KAM-243): esta linha é só da página.
-    if (await enviar('/painel/foto', pronta.type, pronta, 'foto')) falar('dono', 'Enviou uma fotografia.', Date.now());
+    var linha = falar('dono', 'Enviou uma fotografia.', Date.now());
+    if (!(await enviar('/painel/foto', pronta.type, pronta, 'foto'))) linha.remove();
     foto.value = '';
     prender([foto], false);
   });
@@ -282,7 +291,7 @@ export function rotasDoAssistente(app: Hono, { opcoes, log, metricas, falhou, se
         return json({ erro: "agr" }, 502, sessao.renovar);
       default:
         falhou("conversa_botao", "conflito");
-        return json({ erro: r.motivo }, 409, sessao.renovar);
+        return json({ erro: r.motivo }, r.motivo === "ocupado" ? 429 : 409, sessao.renovar);
     }
   });
 }

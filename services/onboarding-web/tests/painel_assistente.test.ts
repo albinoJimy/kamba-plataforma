@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import vm from "node:vm";
 
+import type { DesfechoDoAgr } from "@kamba/core-ts/agr";
 import type { AgentInvocation } from "@kamba/core-ts/chr";
 import { ConversaDoDono, type PortasDaConversa } from "@kamba/core-ts/dono";
 
@@ -31,7 +32,7 @@ const BOTAO = "confirm:88888888-8888-4888-8888-888888888888";
 
 function montar(sobre: Partial<OpcoesDoPainel> = {}) {
   const invocacoes: AgentInvocation[] = [];
-  const estado = { agr: 200, semCanal: false };
+  const estado = { agr: 200, desfecho: "executado" as DesfechoDoAgr, semCanal: false };
   const portas: PortasDaConversa = {
     contexto: async (t) =>
       estado.semCanal
@@ -47,7 +48,7 @@ function montar(sobre: Partial<OpcoesDoPainel> = {}) {
     mostrou: async (p) => p.tenantId === TENANT_A && p.replyId === RESPOSTA && p.botao === BOTAO,
     invocar: async (i) => {
       invocacoes.push(i);
-      return { estado: estado.agr, desfecho: "executado" };
+      return { estado: estado.agr, desfecho: estado.desfecho };
     },
     ler: async () => [],
   };
@@ -70,7 +71,7 @@ function montar(sobre: Partial<OpcoesDoPainel> = {}) {
       body: JSON.stringify(corpo),
     });
   const abrir = () => app.request("/painel/assistente", { headers: { cookie: cookie(TENANT_A) } });
-  return { app, carregar, abrir, invocacoes, estado };
+  return { app, cookie, carregar, abrir, invocacoes, estado };
 }
 
 describe("KAM-526 — carregar num botão", () => {
@@ -106,6 +107,17 @@ describe("KAM-526 — carregar num botão", () => {
     m.estado.semCanal = false;
     m.estado.agr = 503;
     assert.equal((await m.carregar({ resposta: RESPOSTA, botao: BOTAO })).status, 502);
+    m.estado.agr = 200;
+    for (const [desfecho, status, erro] of [["descartado", 429, "ocupado"], ["entregue_ao_hnd", 409, "com_pessoa"]] as const) {
+      m.estado.desfecho = desfecho;
+      const r = await m.carregar({ resposta: RESPOSTA, botao: BOTAO });
+      assert.deepEqual([r.status, await r.json()], [status, { erro }]);
+      const escrita = await m.app.request("/painel/conversa", {
+        method: "POST", headers: { cookie: m.cookie(TENANT_A), "content-type": "application/json" }, body: JSON.stringify({ texto: "ola" }),
+      });
+      assert.deepEqual([escrita.status, await escrita.json()], [status, { erro }]);
+      assert.ok(GUIAO_DO_ASSISTENTE.includes(`${erro}: '`), "a página diz o que fazer");
+    }
   });
 
   it("sem a flag, ou sem a conversa montada, as duas rotas dão 404", async () => {

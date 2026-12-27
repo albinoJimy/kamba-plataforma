@@ -503,7 +503,7 @@ describe("KAM-223 — a conversa do dono pelo painel, contra a base", () => {
         "SELECT $1, $2, $3, 'painel', 'm' || n, now() - make_interval(hours => 100 - n) FROM generate_series(1, 60) n",
       [t.tenant, t.dono, linha?.id],
     );
-    const lidas = (await c.ler(t.tenant, null)) as { texto: string }[];
+    const lidas = (await c.ler(t.tenant, null)) as readonly { texto: string }[];
     assert.equal(lidas.length, 50);
     assert.equal(lidas[0]?.texto, "m12");
     assert.equal(lidas.at(-1)?.texto, "abre");

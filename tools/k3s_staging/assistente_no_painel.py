@@ -14,7 +14,8 @@ sinteticas (KAM-049), e o produto por acabar poe-se na base, como a fotografia o
 verdadeiro.
 
 **O que muda em `staging`.** O modulo `catalogo` da loja fica activo enquanto dura, e volta ao que estava. O produto fica
-arquivado e a ingestao fica na base. Nao corras isto durante uma instalacao.
+arquivado e a ingestao fica na base. **Se o processo morrer a meio**, a medicao seguinte devolve o dono, mas o modulo fica ligado e
+o produto a venda: corre-a outra vez ate ao fim, e desliga o modulo no painel de operacao. Nao corras isto durante uma instalacao.
 
 `python -m k3s_staging --root .. assistente-no-painel --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -90,10 +91,15 @@ def ofertas_vivas(ingestao):
                   "ON i.tenant_id = v.tenant_id AND i.sku = v.sku WHERE i.id = '%s' AND v.publicado;" % ingestao))
 
 
+def marca_da(ingestao):
+    """O instante da confirmacao e a versao da oferta: uma segunda publicacao mudava um dos dois."""
+    return um("/*q:marca*/ SELECT i.confirmado_at::text || '/' || i.versao || '/' || o.atualizado_at::text FROM platform.catalog_ingestions i "
+              "JOIN platform.offer_terms o ON o.tenant_id = i.tenant_id AND o.sku = i.sku WHERE i.id = '%s';" % ingestao)
+
+
 def publicar_pelo_painel(ingestao):
     r = no_painel("enviar", "ola")
     exigir("a conversa do painel", r["texto"] != "", "a resposta veio vazia", reply_id=r["id"])
-    no_painel("enviar", "fixo")
     r = no_painel("enviar", "15 mil")
     exigir("o eco do preco", "15.000" in r["texto"] or "15 000" in r["texto"], "nao repetiu o preco", reply_id=r["id"])
     no_painel("carregar", r["id"], botao_de(r, ""))
@@ -110,17 +116,24 @@ def publicar_pelo_painel(ingestao):
     exigir("escrever nao confirma", estado_da(ingestao) == "rascunho", "o texto publicou o produto", estado=estado_da(ingestao))
     inventado = painel("carregar", r["id"], "confirm:" + "0" * 8 + "-0000-4000-8000-" + "0" * 12)
     exigir("um botao inventado", inventado.get("motivo") == "nao_encontrado", "o painel aceitou-o", resposta=inventado)
-    do_whatsapp = um("/*q:do_whatsapp*/ SELECT reply_id FROM platform.agent_replies WHERE tenant_id = '%s' AND canal = 'whatsapp' "
-                     "AND jsonb_array_length(botoes) > 0 ORDER BY criado_at DESC LIMIT 1;" % TENANT)
-    if do_whatsapp:
-        recusado = painel("carregar", do_whatsapp, confirmar)
-        exigir("o botao do WhatsApp", recusado.get("motivo") == "nao_encontrado", "o painel aceitou-o", resposta=recusado)
 
     no_painel("carregar", r["id"], confirmar)
     exigir("publicado", estado_da(ingestao) == "publicada" and ofertas_vivas(ingestao) == 1, "o produto nao ficou a venda",
            estado=estado_da(ingestao))
+    antes = marca_da(ingestao)
     no_painel("carregar", r["id"], confirmar)
-    exigir("carregar outra vez", ofertas_vivas(ingestao) == 1, "ha mais do que um", ofertas=ofertas_vivas(ingestao))
+    exigir("carregar outra vez", antes != "" and marca_da(ingestao) == antes, "a segunda vez voltou a publicar")
+
+
+def recusa_o_do_whatsapp(dono):
+    """O eco do preco chega ao dono no WhatsApp, e ele carrega no botao dele pelo painel: a mesma conversa, outro canal."""
+    escrever(dono, "fixo")
+    r = escrever(dono, "15 mil")
+    botao = um("/*q:do_whatsapp*/ SELECT botoes->0->>'id' FROM platform.agent_replies WHERE reply_id = '%s' AND canal = 'whatsapp';" % r["id"])
+    if not botao:
+        raise Falhou("o dono nao recebeu nenhum botao no WhatsApp")
+    recusado = painel("carregar", r["id"], botao)
+    exigir("o botao do WhatsApp", recusado.get("motivo") == "nao_encontrado", "o painel aceitou-o", resposta=recusado)
 
 
 def medir_o_assistente_no_painel():
@@ -136,6 +149,7 @@ def medir_o_assistente_no_painel():
             ingestao = um("/*q:por_acabar*/ INSERT INTO platform.catalog_ingestions (tenant_id, media_ref, estado, campos_em_falta, perguntas_feitas) "
                           "VALUES ('%s', 't/%s/catalogo/medicao-KAM-526', 'a_perguntar', '{preco_tipo,preco,stock_modo,stock,nome,categoria,entrega}', 1) "
                           "RETURNING id;" % (TENANT, TENANT))
+            recusa_o_do_whatsapp(desvio.ficticio)
             publicar_pelo_painel(ingestao)
         finally:
             with a_repor():
