@@ -6,7 +6,7 @@ com o `LigadorPorHttp` e o ambiente dele:
 1. um resultado do Embedded Signup que nao e v4 passa a credencial, chega a base e volta com 400;
 2. um de v4 da 503, porque o GWY nao tem ainda com que falar com a Meta, e o `code` nao sai;
 3. sem a credencial da 401;
-4. com a credencial, a porta publica do GWY e a borda (`proxy-tls`) dao 404.
+4. a porta publica do GWY, com a credencial, e a borda (`proxy-tls`), sem a mostrar, dao 404.
 
 **Nada fica escrito**: a contagem das tentativas da loja de ensaio tem de ser a mesma no fim. Com a app da Meta ligada, o
 passo 2 deixa de dar 503 e a medicao reprova: revê-se nessa altura, com a troca verdadeira.
@@ -52,7 +52,8 @@ process.stdout.write(JSON.stringify({
   v4: await pedir(base, credencial, V4),
   sem_credencial: await pedir(base, '', V4),
   porta_publica: await pedir(publica.origin, credencial, V4),
-  borda: await pedir('http://proxy-tls:8443', credencial, V4),
+  // Sem a credencial a serio: o Caddy escreve os cabecalhos no registo. Uma rota aberta dava 401, e nao 404.
+  borda: await pedir('http://proxy-tls:8443', 'medicao-sem-valor', V4),
 }) + '\n');
 """
 

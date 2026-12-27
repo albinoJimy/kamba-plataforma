@@ -107,6 +107,11 @@ class TestCodigoDoPod(unittest.TestCase):
                          {"nao_v4": 400, "v4": 503, "sem_credencial": 401})
         self.assertIsNone(re.search("segredo-de-ensaio", feito.stdout + feito.stderr))
 
+    def test_a_borda_nao_ve_a_credencial(self) -> None:
+        """O Caddy escreve os cabecalhos de cada pedido no registo, e so esconde os que conhece."""
+        pedido = re.search(r"pedir\('http://proxy-tls:8443', ([^,]+),", canais.NODE)
+        self.assertEqual(pedido[1], "'medicao-sem-valor'")
+
 
 if __name__ == "__main__":
     unittest.main()
