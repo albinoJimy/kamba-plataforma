@@ -2767,6 +2767,8 @@ COLUNAS_POR_PAPEL = {
     # o template ser outro — e o `body_hash` e o que permite dizer «o corpo
     # aprovado nao e o corpo que estamos a enviar».
     ("kamba_app", "message_templates", "UPDATE"): {
+        # KAM-550: o motivo de uma recusa chega nos avisos da Meta. A conta e a hora da tentativa sao do lote.
+        "motivo",
         "status",
         "category",
         "quality",

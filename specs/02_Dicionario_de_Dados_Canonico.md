@@ -7040,7 +7040,7 @@ KAM-021 não mudam: passam a ter quem as chame, atrás de uma flag desligada por
 | O antivírus | `KAMBA_ANTIVIRUS`, serviço `antivirus` | — | *proposta*. `anfitriao:porta` do `clamd` (ADR-L018). Sem resposta dele nenhum documento entra |
 | Por onde sai o aviso ao dono | `KAMBA_ONBOARDING_WEB_URL`, rota `POST /interno/aviso-do-registo` | — | *proposta*. Com a `onboarding_lote_token`. Leva só o caso e o aviso; o telefone e o texto põe-nos o `onboarding-web` |
 | Chave que cifra os documentos | `kek_documentos_da_loja` | — | *proposta*. Anel, `<kid>:<base64>`. Só o `onboarding-lote` a tem |
-| O que há a dizer ao dono de um registo | `platform.onboarding_aviso`, com `aviso` ∈ {`aprovado`, `rejeitado`, `pedir_info`, `recurso_decidido`, `falta_aceitar`, `ligar_numero`, `cancelado`, `abandonado`} | — | *proposta*. Os três últimos são da emenda 1.296 (§3.174). Só códigos de listas fechadas, sem telefone nem texto. `enviado_at` é a hora em que o SMS saiu. O `falta_aceitar` diz que os documentos estão certos e faltam os contratos; o modelo do SMS é o `revisao_falta_aceitar` |
+| O que há a dizer ao dono de um registo | `platform.onboarding_aviso`, com `aviso` ∈ {`aprovado`, `rejeitado`, `pedir_info`, `recurso_decidido`, `falta_aceitar`, `ligar_numero`, `cancelado`, `abandonado`, `reconectar`, `sincronizacao_falhou`, `sincronizacao_lembrete`} | — | *proposta*. Três são da emenda 1.296 (§3.174) e os três últimos da 1.318 (§3.187). Só códigos de listas fechadas, sem telefone nem texto. `enviado_at` é a hora em que o SMS saiu. O `falta_aceitar` diz que os documentos estão certos e faltam os contratos; o modelo do SMS é o `revisao_falta_aceitar` |
 | Um PDF que já nasceu com texto | `digital`, na resposta do `conversor` | — | **Decisão do fundador de 2026-12-27.** Só conta como repetido se for o mesmo ficheiro (`sha256`), e o `phash` fica vazio. Uma fotografia, ou um PDF feito de uma, continua a comparar-se pela imagem |
 | Quando um documento repetido não levanta suspeita | registo anterior `cancelado` ou `abandonado`, com o mesmo `nif_hmac` e o mesmo `phone_hmac` | — | **Decisão do fundador de 2026-12-27.** Um recusado conta sempre, e outro telefone também |
 | Quando se desiste de um registo parado | `DIAS_ATE_ABANDONAR`, 30 dias | — | *proposta*. Passa a `abandonado` o que espera pelo dono. O que espera pela KAMBÁ, não |
@@ -7119,6 +7119,23 @@ estão em `tickets/KAM-547.md` e em `../docs/evidencia/KAM-547.md`.
 | O que falta a uma loja com o teste passado | `gate_<nome>` e `erro_ao_activar`, no `error_code` do registo `activacao_sem_go_live` | — | *proposta*. Juntam-se aos códigos do KAM-442 e do KAM-448. Dizem-se quando mudam e, sem mudança, de hora a hora. Um erro ao activar não desfaz o teste passado |
 | A resposta do teste que chegou | `entregue`, no `SQL_FACTOS_DO_TESTE` | o `delivered_at` de qualquer mensagem da conversa | *proposta*. Só conta a entrega de uma `agent_replies` da janela, ou do reenvio dela. O aviso de primeiro contacto não conta |
 | A loja parada há mais tempo | `onboarding_activacao_parada_age_seconds` | — | *proposta*. *Gauge*. Conta desde o fecho do teste `ok` |
+
+### 3.187 As mensagens-modelo de uma loja nova, e os avisos do guia (KAM-550)
+
+*Emenda 1.318, **proposta**.* DDL na revisão `0191`: quatro colunas, um privilégio e três valores de um domínio. O desenho e os limites estão em `tickets/KAM-550.md` e em
+`../docs/evidencia/KAM-550.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O interruptor | `KAMBA_TEMPLATES_DA_LOJA` | — | *proposta*. Só `ligada` o liga, e só o fundador o decide: faz a Meta analisar textos em nome de cada loja. Desligado, as duas medidas lêem-se na mesma |
+| O que se cria em cada loja | `MODELOS_DA_META` | — | *proposta*. Só entra um texto aprovado como mensagem-modelo. Hoje é o `retomar_conversa`. Mudar um texto é criar um nome novo |
+| A conta da Meta de que a linha fala | `message_templates.waba_id` | — | *proposta*. Nula nas linhas escritas à mão. Uma loja que muda de conta recomeça |
+| A última vez que se perguntou | `message_templates.tentado_at` | — | *proposta*. Escreve-se antes de falar com a Meta. Repete-se 10 minutos depois sem resposta, 60 à espera da Meta e 24 horas depois de decidida |
+| Porque é que não foi aceite | `message_templates.motivo` | — | *proposta*. O `rejected_reason` da Meta em minúsculas, ou `apagada_na_meta`. Nulo fora disso |
+| Desde quando se espera pela Meta | `message_templates.pendente_at` | — | *proposta*. Só o lote a escreve. Nula quando não se espera |
+| Os avisos do guia | `reconectar`, `sincronizacao_falhou` e `sincronizacao_lembrete`, no `onboarding_aviso.aviso` do §3.169 | — | *proposta*. Lêem-se do estado do guia, um por tentativa de ligação, e só até a loja abrir. Quem põe o guia nesses estados é o KAM-543. Os modelos do SMS são `guia_reconectar`, `guia_sincronizacao_falhou` e `guia_sincronizacao_lembrete` |
+| A loja à espera da Meta há mais tempo | `loja_template_por_aprovar_age_seconds` | — | *proposta*. *Gauge*. Conta também a mensagem que ninguém pediu, e essa conta desde que o número se ligou |
+| As mensagens que não podem sair | `loja_templates_parados`, com a etiqueta `motivo` | — | *proposta*. *Gauge*. Lista fechada: os motivos da Meta, os nossos (`em_pausa`, `desactivada`, `marketing`, `texto_diferente`, `sem_motivo`) e `outro` |
 
 ## 4. Itens que continuam por decidir
 
@@ -7439,3 +7456,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.297 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: o dono sabe sempre o que se decidiu.** §3.174 nova: as catorze etapas da página do registo, o `recurso`, as três rotas da volta dias depois, os avisos `ligar_numero`, `cancelado` e `abandonado`, e quem escreve que um aviso saiu. DDL na revisão `0178`. No §3.169, um registo cancelado ou abandonado do mesmo dono deixa de contar como repetido (decisão do fundador de 2026-12-27). | Equipa KAMBÁ (redigido por agente) |
 | 1.308 | Dezembro 2026 | **Emenda (*proposta*), KAM-541: o número ligado a uma loja é o do dono.** §3.178 nova: a coluna `onboarding_guia.numero_tentado_at`, o que o lote passa a escrever no guia, e a série `guia_numero_por_confirmar_age_seconds`. DDL na revisão `0182`. O número ficou reservado: as emendas entre esta e a anterior são de tickets noutros ramos. | Equipa KAMBÁ (redigido por agente) |
 | 1.315 | Dezembro 2026 | **Emenda (*proposta*), KAM-547: a loja que cumpre tudo activa-se, e responde.** §3.184 nova: a conversa do teste aberto, o direito ao módulo durante o teste, quem escreve os gates `dpa` e `consentimento`, o canal que se liga com a loja e a série `onboarding_activacao_parada_age_seconds`. O `PRAZO_DO_TESTE_S` passa de 60 a 300. Sem DDL. O número ficou reservado: as emendas entre esta e a anterior são de tickets noutros ramos. | Equipa KAMBÁ (redigido por agente) |
+| 1.318 | Dezembro 2026 | **Emenda (*proposta*), KAM-550: as mensagens-modelo de uma loja nova, e os avisos do guia ao dono.** §3.187 nova: as colunas `waba_id`, `tentado_at`, `motivo` e `pendente_at` da `message_templates`, a flag `KAMBA_TEMPLATES_DA_LOJA` e duas séries. O `onboarding_aviso.aviso` do §3.169 ganha três valores. DDL na revisão `0191`. O número ficou reservado: as emendas entre esta e a anterior são de tickets noutros ramos. | Equipa KAMBÁ (redigido por agente) |

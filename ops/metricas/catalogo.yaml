@@ -555,6 +555,38 @@ metricas:
     ajuda: Idade do teste passado mais antigo de uma loja por activar, em segundos.
     etiquetas: []
 
+  # ------------------------------------- as mensagens-modelo das lojas (KAM-550)
+  #
+  # Lidas tambem com a `KAMBA_TEMPLATES_DA_LOJA` desligada. Faltam as duas quando a leitura falha.
+  - nome: loja_template_por_aprovar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/modelos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da loja ligada ha mais tempo a espera da resposta da Meta a uma mensagem-modelo, em segundos.
+    etiquetas: []
+  - nome: loja_templates_parados
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/modelos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Mensagens-modelo de lojas que nao podem sair, por motivo.
+    etiquetas:
+      - nome: motivo
+        dominio:
+          - abusive_content
+          - incorrect_category
+          - invalid_format
+          - promotional
+          - scam
+          - tag_content_mismatch
+          - apagada_na_meta
+          - em_pausa
+          - desactivada
+          - marketing
+          - texto_diferente
+          - sem_motivo
+          - outro
   # ------------------------------------- a releitura dos conteudos (KAM-499)
   #
   # Do mesmo processo, de cinco em cinco minutos, porque percorrem o catalogo.

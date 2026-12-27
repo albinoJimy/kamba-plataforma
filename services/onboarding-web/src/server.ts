@@ -73,7 +73,6 @@ import {
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { AvisosDaListaEmMemoria, ListaDeEspera, ListaEmMemoria, MetricasDaLista } from "@kamba/core-ts/capacidade";
 import {
-  AvisosEmMemoria,
   GatesEmMemoria,
   GuiaEmMemoria,
   PassoGuiado,
@@ -536,7 +535,7 @@ const actividade = new Actividade({ repositorio: casos, contadores });
  * navegador; não a montar é a página dar 404, e o arranque di-lo numa linha.
  * Com a rota interna do lote, o estado vive na base e a lista, os *gates* e a
  * fila correm no lote (KAM-239); sem ela, fora de `prod`, em memória. O aviso
- * ao dono continua em memória (o canal é do KAM-115), e o detector de pagamento
+ * ao dono é do lote, que o lê do estado do guia (KAM-550), e o detector de pagamento
  * responde `desconhecido`, que deixa o `meta_pagamento` vermelho: **não há fonte
  * CONFIRMADA** de que a Graph diga se o WABA tem cartão antes do primeiro envio
  * (credor: KAM-023 / ext:KAM-102).
@@ -591,7 +590,8 @@ function montarGuia(): OpcoesDoGuia | undefined {
     gates: portas.gates,
     revisao: portas.revisao,
     pagamento: { verificar: async () => "desconhecido" },
-    aviso: new AvisosEmMemoria(),
+    // Quem avisa o dono é o lote, a partir do estado do guia (KAM-550): este processo não guarda o que há a dizer.
+    aviso: { avisar: async () => undefined },
     anelDoPepper: [pepper, pepperAnterior],
     chaveDaAssinatura: assinatura,
     origem: valores.origem,

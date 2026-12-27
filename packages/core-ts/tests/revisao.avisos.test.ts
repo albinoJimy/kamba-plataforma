@@ -45,13 +45,14 @@ function combinacoes(): { aviso: Aviso; motivo: MotivoPublico | null }[] {
   }
   todas.push({ aviso: "recurso_decidido", motivo: null }, { aviso: "falta_aceitar", motivo: null });
   todas.push({ aviso: "ligar_numero", motivo: null }, { aviso: "cancelado", motivo: null }, { aviso: "abandonado", motivo: null });
+  todas.push({ aviso: "reconectar", motivo: null }, { aviso: "sincronizacao_falhou", motivo: null }, { aviso: "sincronizacao_lembrete", motivo: null });
   return todas;
 }
 
 describe("avisos: os modelos de SMS (criterio 5)", () => {
-  it("os nove modelos da fila sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
-    const daFila = NOMES_DE_MODELO.filter((n) => n.startsWith("revisao_"));
-    assert.equal(daFila.length, 9);
+  it("os doze modelos do registo sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
+    const daFila = NOMES_DE_MODELO.filter((n) => n.startsWith("revisao_") || n.startsWith("guia_"));
+    assert.equal(daFila.length, 12);
     for (const nome of daFila) {
       assert.equal(MODELOS[nome].finalidade, "aviso_de_servico");
       assert.ok(/^[\x20-\x7e]*$/.test(MODELOS[nome].corpo), nome);

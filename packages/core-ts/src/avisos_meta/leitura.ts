@@ -54,7 +54,8 @@ export type ConteudoDeGestao =
   | { readonly de: "ilegivel" };
 
 export type MudancaDeTemplate =
-  | { readonly que: "estado"; readonly valor: string }
+  /** `motivo` é o `reason`, tal e qual: só uma recusa o traz (KAM-550). */
+  | { readonly que: "estado"; readonly valor: string; readonly motivo: string | null }
   | { readonly que: "qualidade"; readonly valor: string }
   /** `feita` é `false` no aviso prévio, que chega antes da mudança e traz a `correct_category`. */
   | { readonly que: "categoria"; readonly valor: string; readonly feita: boolean };
@@ -143,7 +144,7 @@ function doTemplate(kind: KindDeGestao, v: Mapa): ConteudoDeGestao {
   const antecipada = curto(v["correct_category"]);
   const mudanca: MudancaDeTemplate | null =
     kind === "message_template_status_update"
-      ? comValor(v["event"], (valor) => ({ que: "estado", valor }))
+      ? comValor(v["event"], (valor) => ({ que: "estado", valor, motivo: curto(v["reason"]) }))
       : kind === "message_template_quality_update"
         ? comValor(v["new_quality_score"], (valor) => ({ que: "qualidade", valor }))
         : // No aviso prévio a `new_category` é a de agora, e a que aí vem é a `correct_category`.

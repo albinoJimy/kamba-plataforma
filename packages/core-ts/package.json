@@ -139,6 +139,10 @@
       "types": "./dist/sms/index.d.ts",
       "default": "./dist/sms/index.js"
     },
+    "./modelos_da_meta": {
+      "types": "./dist/modelos_da_meta/index.d.ts",
+      "default": "./dist/modelos_da_meta/index.js"
+    },
     "./guia": {
       "types": "./dist/guia/index.d.ts",
       "default": "./dist/guia/index.js"

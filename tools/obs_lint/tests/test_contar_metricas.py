@@ -318,6 +318,7 @@ class TestRepositorio(unittest.TestCase):
         # KAM-514: as credenciais do cofre sem dono, servidas pelo mesmo lote.
         "services/onboarding-web/src/lote/cofre.ts",
         "services/onboarding-web/src/lote/documentos/ciclo.ts",
+        "services/onboarding-web/src/lote/modelos.ts",
         "services/onboarding-web/src/lote/retidos.ts",
         "services/onboarding-web/src/painel/metricas.ts",
         # KAM-527: os alertas graves por SMS, servidas pelo `alertas-sms` na 3017, so em `staging`.

@@ -58,29 +58,39 @@ class TestAvisosDoRegisto(ComBase):
 
     def test_um_aviso_que_deixou_de_ser_verdade_nao_sai(self) -> None:
         """KAM-538: cada aviso so vale enquanto o registo estiver onde ele diz. Achado da revisao adversarial."""
-        achado = re.search(r"export const SQL_AVISO_ULTRAPASSADO = `(.*?)`;", AVISOS_TS.read_text(encoding="utf-8"), re.S)
-        assert achado is not None
+        texto = AVISOS_TS.read_text(encoding="utf-8")
+        achado = re.search(r"export const SQL_AVISO_ULTRAPASSADO = `(.*?)`;", texto, re.S)
+        do_guia = re.search(r"const AVISO_DO_GUIA = `(.*?)`;", texto, re.S)
+        horas = re.search(r"const HORAS_DO_LEMBRETE = (\d+);", texto)
+        fases = re.search(r'const FASES_DO_GUIA = "(.*?)";', texto)
+        assert achado is not None and do_guia is not None and horas is not None and fases is not None
+        consulta = achado.group(1).replace("${AVISO_DO_GUIA}", do_guia.group(1)).replace("${HORAS_DO_LEMBRETE}", horas.group(1))
+        consulta = consulta.replace("${FASES_DO_GUIA}", fases.group(1))
         cursor = self.ligar("admin").cursor()
         valem = {
             "aprovado": {"aprovado", "provisionando"}, "falta_aceitar": {"kyc_pendente", "em_revisao"}, "ligar_numero": {"aguarda_es"},
             "rejeitado": {"rejeitado"}, "pedir_info": {"kyc_pendente"}, "cancelado": {"cancelado"}, "abandonado": {"abandonado"},
+            # KAM-550: os do guia ate a loja abrir.
+            "reconectar": {"aguarda_es", "aguarda_catalogo", "aguarda_teste"},
         }
-        fases = set().union(*valem.values()) | {"aguarda_catalogo", "activo"}
+        fases = set().union(*valem.values()) | {"activo"}
         for aviso, certas in valem.items():
             registo, tenant = caso(cursor)
             motivo = "nao_foi_possivel_validar" if aviso in ("rejeitado", "pedir_info") else None
             cursor.execute(INSERIR, (registo, tenant, aviso, motivo))
+            if aviso == "reconectar":
+                cursor.execute("INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado) VALUES (%s, %s, 'desligado')", (registo, tenant))
             vale = set()
             for fase in fases:
                 cursor.execute("UPDATE platform.onboarding_case SET fase = %s WHERE id = %s", (fase, registo))
-                cursor.execute(f"SELECT NOT {achado.group(1)} FROM {AVISOS} a WHERE a.onboarding_id = %s", (registo,))
+                cursor.execute(f"SELECT NOT {consulta} FROM {AVISOS} a WHERE a.onboarding_id = %s", (registo,))
                 if cursor.fetchone()[0]:
                     vale.add(fase)
             self.assertEqual(vale, certas, aviso)
 
 
 class TestDescida(unittest.TestCase):
-    """Desce com linhas dos tres avisos novos, que a regra de antes nao admite, e volta a subir."""
+    """Desce com linhas dos avisos da `0178` e da `0191`, que a regra de antes nao admite, e volta a subir."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -98,7 +108,7 @@ class TestDescida(unittest.TestCase):
         try:
             cursor = conexao.cursor()
             registo, tenant = caso(cursor)
-            for aviso in ("aprovado", "ligar_numero", "cancelado", "abandonado"):
+            for aviso in ("aprovado", "ligar_numero", "cancelado", "abandonado", "reconectar", "sincronizacao_falhou", "sincronizacao_lembrete"):
                 cursor.execute(INSERIR, (registo, tenant, aviso, None))
             conexao.commit()
             alembic_ok("downgrade", "0172")

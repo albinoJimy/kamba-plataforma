@@ -1107,7 +1107,16 @@ dominios_historicos:
     data: "2026-12-27"
     razao: >-
       O upgrade escreve os oito; o downgrade repoe os cinco da 0172, depois de apagar as
-      linhas dos tres novos. E a segunda declaracao que esta entrada cobre.
+      linhas dos tres novos. E a segunda declaracao que esta entrada cobre. A 0191 (KAM-550)
+      acrescenta reconectar, sincronizacao_falhou e sincronizacao_lembrete da mesma maneira.
+  - revisao: "db/migrations/versions/0191_templates_da_loja.py"
+    tabela: "onboarding_aviso"
+    coluna: "aviso"
+    ticket: "KAM-550"
+    data: "2026-12-27"
+    razao: >-
+      O upgrade escreve os onze; o downgrade repoe os oito da 0178, depois de apagar as
+      linhas dos tres novos.
 
 # ------------------------------------------------ unicidades que o §3 proibe
 #

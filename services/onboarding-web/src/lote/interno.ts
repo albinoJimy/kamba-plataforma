@@ -76,6 +76,7 @@ import {
   type MotivoDeFalha,
   type Conferencia,
 } from "@kamba/core-ts/guia";
+import type { VoltaDosModelos } from "@kamba/core-ts/modelos_da_meta";
 import {
   ConfirmacaoIncompletaError,
   EstadoDoTenantError,
@@ -319,7 +320,7 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
 }
 
 /** Os passos de uma volta do guia, pelo nome com que a falha se regista. */
-export type PassoDaVoltaDoGuia = "abandono" | "lista" | "numero" | "reconciliacao";
+export type PassoDaVoltaDoGuia = "abandono" | "lista" | "numero" | "reconciliacao" | "modelos";
 
 /** O que uma volta do guia fez. */
 export interface ResultadoDoCicloDoGuia {
@@ -334,6 +335,8 @@ export interface ResultadoDoCicloDoGuia {
   readonly numerosDivergentes: number;
   /** Porque é que cada número ficou por ler, sem repetir. */
   readonly numerosPorLer: readonly string[];
+  /** As mensagens-modelo das lojas (KAM-550). */
+  readonly modelos: VoltaDosModelos;
   /** O passo que falhou, se algum: os outros correm na mesma. */
   readonly falhou: readonly PassoDaVoltaDoGuia[];
 }
@@ -365,6 +368,7 @@ export class CicloDoGuia {
   readonly #lista: ListaDaVolta;
   readonly #revisao: FilaDeRevisao;
   readonly #conferir: (() => Promise<Conferencia>) | null;
+  readonly #modelos: (() => Promise<VoltaDosModelos>) | null;
   readonly #agora: () => Date;
   readonly #prazoMin: number;
 
@@ -375,6 +379,8 @@ export class CicloDoGuia {
     readonly revisao: FilaDeRevisao;
     /** Confere os números ligados (KAM-541). Sem ela, nenhum se confirma, e o alerta toca. */
     readonly conferir?: (() => Promise<Conferencia>) | undefined;
+    /** Pede e relê as mensagens-modelo das lojas (KAM-550). Sem ela, nenhuma loja nova as tem, e o alerta toca. */
+    readonly modelos?: (() => Promise<VoltaDosModelos>) | undefined;
     readonly relogio?: () => Date;
     /** O prazo do popup, em minutos. Por omissão, o `PRAZO_DE_ABANDONO_MIN` do KAM-016. */
     readonly prazoMin?: number;
@@ -383,6 +389,7 @@ export class CicloDoGuia {
     this.#lista = o.lista;
     this.#revisao = o.revisao;
     this.#conferir = o.conferir ?? null;
+    this.#modelos = o.modelos ?? null;
     this.#agora = o.relogio ?? ((): Date => new Date());
     this.#prazoMin = o.prazoMin ?? PRAZO_DE_ABANDONO_MIN;
   }
@@ -437,7 +444,17 @@ export class CicloDoGuia {
       reconciliacaoFalhou = true;
     }
     if (reconciliacaoFalhou) falhou.push("reconciliacao");
-    return { abandonados, gatesReconciliados, revisoesAbertas, numerosConfirmados, numerosDivergentes, numerosPorLer, falhou };
+    // Depois do número, porque só uma loja com ele confirmado as recebe. No fim, para a espera pela Meta não atrasar o resto.
+    let modelos: VoltaDosModelos = { pedidos: 0, parados: 0, falhas: [] };
+    if (this.#modelos !== null) {
+      try {
+        modelos = await this.#modelos();
+        if (modelos.falhas.length > 0) falhou.push("modelos");
+      } catch {
+        falhou.push("modelos");
+      }
+    }
+    return { abandonados, gatesReconciliados, revisoesAbertas, numerosConfirmados, numerosDivergentes, numerosPorLer, modelos, falhou };
   }
 
   /** Agenda a volta; devolve como a parar. Uma volta não começa sem a anterior acabar. */

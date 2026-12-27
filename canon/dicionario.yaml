@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.315"
+versao_dicionario: "1.318"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -35791,7 +35791,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
-    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar, ligar_numero, cancelado, abandonado}"
+    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar, ligar_numero, cancelado, abandonado, reconectar, sincronizacao_falhou, sincronizacao_lembrete}"
     literais:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -35803,6 +35803,9 @@ entradas:
       - "ligar_numero"
       - "cancelado"
       - "abandonado"
+      - "reconectar"
+      - "sincronizacao_falhou"
+      - "sincronizacao_lembrete"
     nomes:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -35814,6 +35817,9 @@ entradas:
       - "ligar_numero"
       - "cancelado"
       - "abandonado"
+      - "reconectar"
+      - "sincronizacao_falhou"
+      - "sincronizacao_lembrete"
     nomes_nota:
       - "enviado_at"
       - "falta_aceitar"
@@ -36469,6 +36475,108 @@ entradas:
       - "onboarding_activacao_parada_age_seconds"
     nomes_nota:
       - "ok"
+    variantes_literais: []
+  - seccao: "3.187"
+    conceito: "O interruptor"
+    canonico: "KAMBA_TEMPLATES_DA_LOJA"
+    literais:
+      - "KAMBA_TEMPLATES_DA_LOJA"
+    nomes:
+      - "KAMBA_TEMPLATES_DA_LOJA"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.187"
+    conceito: "O que se cria em cada loja"
+    canonico: "MODELOS_DA_META"
+    literais:
+      - "MODELOS_DA_META"
+    nomes:
+      - "MODELOS_DA_META"
+    nomes_nota:
+      - "retomar_conversa"
+    variantes_literais: []
+  - seccao: "3.187"
+    conceito: "A conta da Meta de que a linha fala"
+    canonico: "message_templates.waba_id"
+    literais:
+      - "message_templates.waba_id"
+    nomes:
+      - "message_templates.waba_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.187"
+    conceito: "A última vez que se perguntou"
+    canonico: "message_templates.tentado_at"
+    literais:
+      - "message_templates.tentado_at"
+    nomes:
+      - "message_templates.tentado_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.187"
+    conceito: "Porque é que não foi aceite"
+    canonico: "message_templates.motivo"
+    literais:
+      - "message_templates.motivo"
+    nomes:
+      - "message_templates.motivo"
+    nomes_nota:
+      - "rejected_reason"
+      - "apagada_na_meta"
+    variantes_literais: []
+  - seccao: "3.187"
+    conceito: "Desde quando se espera pela Meta"
+    canonico: "message_templates.pendente_at"
+    literais:
+      - "message_templates.pendente_at"
+    nomes:
+      - "message_templates.pendente_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.187"
+    conceito: "Os avisos do guia"
+    canonico: "reconectar, sincronizacao_falhou e sincronizacao_lembrete, no onboarding_aviso.aviso do §3.169"
+    literais:
+      - "reconectar"
+      - "sincronizacao_falhou"
+      - "sincronizacao_lembrete"
+      - "onboarding_aviso.aviso"
+    nomes:
+      - "reconectar"
+      - "sincronizacao_falhou"
+      - "sincronizacao_lembrete"
+      - "onboarding_aviso.aviso"
+    nomes_nota:
+      - "guia_reconectar"
+      - "guia_sincronizacao_falhou"
+      - "guia_sincronizacao_lembrete"
+    variantes_literais: []
+  - seccao: "3.187"
+    conceito: "A loja à espera da Meta há mais tempo"
+    canonico: "loja_template_por_aprovar_age_seconds"
+    literais:
+      - "loja_template_por_aprovar_age_seconds"
+    nomes:
+      - "loja_template_por_aprovar_age_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.187"
+    conceito: "As mensagens que não podem sair"
+    canonico: "loja_templates_parados, com a etiqueta motivo"
+    literais:
+      - "loja_templates_parados"
+      - "motivo"
+    nomes:
+      - "loja_templates_parados"
+      - "motivo"
+    nomes_nota:
+      - "em_pausa"
+      - "desactivada"
+      - "marketing"
+      - "texto_diferente"
+      - "sem_motivo"
+      - "outro"
     variantes_literais: []
 
 tabelas:
@@ -41821,6 +41929,9 @@ dominios:
       - "ligar_numero"
       - "cancelado"
       - "abandonado"
+      - "reconectar"
+      - "sincronizacao_falhou"
+      - "sincronizacao_lembrete"
     seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
     so_no_registo: false

@@ -1427,6 +1427,78 @@ tests:
               resumo: "Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
 
+  # KAM-550.
+  - interval: 1m
+    name: "template_da_loja_recusado: diz o motivo, e so o dele"
+    input_series:
+      - series: 'loja_templates_parados{job="onboarding-lote",instance="onboarding-lote:3014",motivo="invalid_format"}'
+        values: '0x9 1x30 0x20'
+      - series: 'loja_templates_parados{job="onboarding-lote",instance="onboarding-lote:3014",motivo="scam"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: template_da_loja_recusado
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: template_da_loja_recusado
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+              motivo: invalid_format
+            exp_annotations:
+              resumo: "A Meta recusou ou parou uma mensagem-modelo de uma loja, ou o texto dela nao e o aprovado. Motivo: invalid_format."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/templates-da-loja.md
+      - eval_time: 55m
+        alertname: template_da_loja_recusado
+        exp_alerts: []
+
+  - interval: 1m
+    name: "template_da_loja_por_aprovar: dois dias certos nao chegam, mais de dois TEM de disparar"
+    input_series:
+      - series: 'loja_template_por_aprovar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '172800x20 172801x20 0x30'
+      - series: 'loja_templates_parados{job="onboarding-lote",instance="onboarding-lote:3014",motivo="scam"}'
+        values: '0x75'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: template_da_loja_por_aprovar
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: template_da_loja_por_aprovar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ha uma loja ligada ha mais de dois dias sem resposta da Meta a uma mensagem-modelo. Fora das 24 horas nao fala com os clientes."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/templates-da-loja.md
+      - eval_time: 75m
+        alertname: template_da_loja_por_aprovar
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: templates_das_lojas_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "templates_das_lojas_por_medir: basta faltar uma das duas"
+    input_series:
+      - series: 'loja_template_por_aprovar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: templates_das_lojas_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: templates_das_lojas_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ninguem esta a medir as mensagens-modelo das lojas; uma recusada nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/templates-da-loja.md
+
   # KAM-547.
   - interval: 1m
     name: "activacao_parada: uma hora certa nao chega, mais de uma hora TEM de disparar"
