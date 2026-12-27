@@ -28,6 +28,7 @@ A hora é a de Luanda. O nome é o do alerta em [`kamba.yml`](../../infra/compos
 | Resolvido, e aceso outra vez em menos de 30 min | Espera pelos 30 min |
 | Mais de 4 do mesmo alerta, ou 12 ao todo, em 24 h | Nenhum. O último diz «ULTIMO SMS: tecto atingido» |
 | Um alvo resolvido, com outro do mesmo alerta ainda aceso | Nenhum: o «resolvido» sai quando estiverem todos |
+| O `ingress_parado` (dez minutos de dia sem webhooks) | Nenhum em `staging`: uma loja de teste parada não é avaria. Continua à vista no Alertmanager |
 | P2 e P3 | Nunca |
 
 Os valores são *proposta*, e estão em [`regras.ts`](../../services/onboarding-web/src/alertas/regras.ts). Cada SMS custa entre 13 e 420 Kz, conforme a rede (INDÍCIO, KAM-483).
@@ -36,8 +37,7 @@ Os valores são *proposta*, e estão em [`regras.ts`](../../services/onboarding-
 
 ## 2. Os alertas deste caminho
 
-São P2 e vêem-se só no Alertmanager: um P1 ia pelo caminho que falhou. Com o `ingress_parado` aceso ficam inibidos,
-como todos os P2, e só aparecem com `amtool alert query -i`.
+São P2 e vêem-se só no Alertmanager: um P1 ia pelo caminho que falhou.
 
 | Alerta | O que ver |
 |---|---|
@@ -55,6 +55,7 @@ Para calar um alerta conhecido, põe-se um silêncio no Alertmanager, com prazo:
 | O Prometheus ou o Alertmanager | Nem alerta nem SMS | **Ninguém** |
 | O `alertas-sms` | O alerta só se vê no Alertmanager | **Ninguém** em tempo útil: o `alertas_sms_parado` também só se vê lá |
 | O `proxy-saida` | O SMS não sai. A `entrada_publica_em_baixo` dispara, mas só se vê no Alertmanager | **Ninguém**: a vigia de fora vê a entrada, que continua boa |
+| A Meta deixa de entregar os webhooks, com a entrada de pé | O `ingress_parado` acende e não dá SMS em `staging`: não se distingue de uma loja sem clientes | **Ninguém**, em `staging` |
 | A Kassala a responder mal (5xx, ou sem resposta) | Não se sabe se o SMS saiu, por isso conta para o tecto e tenta-se na chamada seguinte. Com três P1 acesos, pouco mais de uma hora disto gasta as 24 h | **Ninguém**: o `alertas_sms_a_falhar` e o `alertas_sms_tecto_atingido` só se vêem no Alertmanager |
 | A Kassala, o saldo ou a rede do telemóvel | O SMS não sai, ou sai e não chega. A Kassala não diz se chegou | **Ninguém** |
 
