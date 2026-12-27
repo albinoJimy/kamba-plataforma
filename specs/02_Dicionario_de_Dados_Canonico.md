@@ -7100,7 +7100,8 @@ e os limites estão em `tickets/KAM-541.md` e em `../docs/evidencia/KAM-541.md`.
 | Quem confere o número | a volta do guia do `onboarding-lote` | — | *proposta*. Pergunta o `display_phone_number` à Meta com o *token* da própria loja e compara-o por HMAC com o `onboarding_case.phone_hmac`. Nenhum serviço exposto ganha chaves |
 | A última vez que se perguntou | `onboarding_guia.numero_tentado_at` | — | *proposta*. Só o `kamba_batch` a escreve, antes de falar com a Meta. Repete-se dez minutos depois, até dez lojas por volta |
 | O que o lote escreve no guia | `onboarding_guia.numero_confirmado` e `onboarding_guia.motivo` | — | *proposta*. Só a partir de uma resposta com número. Um número certo com a sincronização acabada passa o guia a `verificado`; outro prende-o em `numero_divergente` |
-| O número por confirmar há mais tempo | `guia_numero_por_confirmar_age_seconds` | — | *proposta*. *Gauge*. Não conta os casos mortos nem as lojas encerradas |
+| O número por confirmar há mais tempo | `guia_numero_por_confirmar_age_seconds` | — | *proposta*. *Gauge*. Conta também o confirmado que ficou em `es_concluido`. Não conta os casos mortos nem as lojas encerradas |
+| Vários números diferentes e nenhum certo na mesma volta | o motivo `chave_suspeita`, no registo `numero_da_loja_por_ler` | — | *proposta*. Ninguém fica preso: é o sinal de uma chave do telefone errada |
 
 ## 4. Itens que continuam por decidir
 

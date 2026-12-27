@@ -36330,6 +36330,18 @@ entradas:
       - "guia_numero_por_confirmar_age_seconds"
     nomes:
       - "guia_numero_por_confirmar_age_seconds"
+    nomes_nota:
+      - "es_concluido"
+    variantes_literais: []
+  - seccao: "3.178"
+    conceito: "Vários números diferentes e nenhum certo na mesma volta"
+    canonico: "o motivo chave_suspeita, no registo numero_da_loja_por_ler"
+    literais:
+      - "chave_suspeita"
+      - "numero_da_loja_por_ler"
+    nomes:
+      - "chave_suspeita"
+      - "numero_da_loja_por_ler"
     nomes_nota: []
     variantes_literais: []
 

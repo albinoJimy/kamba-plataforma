@@ -61,8 +61,8 @@ import { REF_DA_KEK } from "../onboarding/segredos.ts";
 import { SecretAusenteError, SecretRefInvalidaError, type SecretProvider } from "../secrets/port.ts";
 import type { CanalDaMeta } from "./contrato.ts";
 
-/** Devolve o *token* de cliente em claro de um WABA. Nunca vai a registo. */
-export type TokenDoWaba = (wabaId: string) => Promise<string>;
+/** Devolve o *token* de cliente em claro de um WABA; com `daLoja`, só o que essa loja lá tem. Nunca vai a registo. */
+export type TokenDoWaba = (wabaId: string, daLoja?: string) => Promise<string>;
 
 /** Uma operação que este adaptador não faz, e porquê. Nada sai para a rede. */
 export class OperacaoForaDoOffboardingError extends Error {
@@ -172,8 +172,10 @@ export type CofreDoToken = Pick<SecretProvider, "get" | "getRing" | "versions">;
  * deste WABA: é configuração do processo, e sobe como o erro do cofre.
  */
 export function tokenDoWabaPeloCofre(o: { readonly bd: LeitorSql; readonly cofre: CofreDoToken }): TokenDoWaba {
-  return async (wabaId) => {
-    const { rows } = await o.bd.query(SQL_TOKENS_DO_WABA, [wabaId]);
+  return async (wabaId, daLoja) => {
+    const lidas = (await o.bd.query(SQL_TOKENS_DO_WABA, [wabaId])).rows;
+    // Quem já sabe de que loja fala pede só o dela: duas lojas na mesma conta não a impedem.
+    const rows = daLoja === undefined ? lidas : lidas.filter((r) => String(r.tenant_id) === daLoja);
     if (rows.length === 0) throw new WabaSemTokenError("sem_canal");
     const tenants = new Set(rows.map((r) => String(r.tenant_id)));
     if (tenants.size > 1) throw new WabaSemTokenError("ambiguo");

@@ -758,6 +758,7 @@ describe("o número ligado é o do dono (KAM-541)", () => {
       diz(""),
       diz(null),
       diz("indisponível"),
+      diz("\u2068+244 900 000 002\u2069"),
       () => Response.json({ id: "outro", display_phone_number: "+244 900 000 002" }),
     ];
     const falhadas = [];
@@ -799,13 +800,24 @@ describe("o número ligado é o do dono (KAM-541)", () => {
     for (const l of [intrusa, morta, encerrada]) assert.equal((await efeitos(l.id)).confirmado, false);
   });
 
-  it("a mesma conta da Meta em duas lojas não se lê", async () => {
+  it("a mesma conta da Meta em duas lojas lê-se em cada uma com o token dela", async () => {
     const primeira = await loja({ resposta: diz(DO_DONO) });
     const segunda = await loja({ resposta: diz(DO_DONO), waba: primeira.waba });
-    const antes = pedidos.length;
-    assert.deepEqual((await volta.correr()).numerosPorLer, ["ambiguo"]);
-    assert.equal(pedidos.length, antes);
-    for (const l of [primeira, segunda]) assert.deepEqual(await efeitos(l.id), POR_CONFERIR);
+    assert.equal((await volta.correr()).numerosConfirmados, 2);
+    for (const l of [primeira, segunda]) {
+      assert.equal(pedidos.find((p) => p.numero === l.numero)?.token, `Bearer token-de-${l.tenant}`);
+    }
+  });
+
+  it("vários números diferentes e nenhum certo não prendem ninguém: a chave é que pode estar errada", async () => {
+    const lojas = [await loja({ resposta: diz("+244 900 000 002") }), await loja({ resposta: diz("+244 900 000 003") })];
+    const r = await volta.correr();
+    assert.deepEqual([r.numerosConfirmados, r.numerosDivergentes, r.numerosPorLer], [0, 0, ["chave_suspeita"]]);
+    for (const l of lojas) assert.deepEqual(await efeitos(l.id), POR_CONFERIR);
+    // Com um certo ao lado, a chave está provada e os outros prendem-se.
+    await loja({ resposta: diz(DO_DONO) });
+    for (const l of lojas) await outraVez(l.id);
+    assert.equal((await volta.correr()).numerosDivergentes, 2);
   });
 
   it("uma resposta que chega depois de o dono recomeçar não escreve sobre a ligação nova, e a nova lê-se logo", async () => {
