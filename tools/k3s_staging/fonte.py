@@ -28,7 +28,8 @@ BASE_DO_COMPOSE = "infra/compose"
 CHAVES = frozenset({
     "image", "build", "command", "entrypoint", "environment", "user", "group_add", "tmpfs", "volumes",
     "networks", "mem_limit", "memswap_limit", "cpus", "deploy", "healthcheck", "depends_on", "cap_add", "cap_drop",
-    "security_opt", "read_only", "restart", "logging", "ports", "profiles", "init", segredos.CHAVE,
+    "security_opt", "read_only", "restart", "logging", "ports", "profiles", "init", "stop_grace_period",
+    segredos.CHAVE,
 })
 
 #: Os utilizadores por nome: o uid e o gid das imagens oficiais do Node e do Python.
@@ -86,6 +87,8 @@ class Servico:
     sem_novos_privilegios: bool
     perfis: tuple[str, ...]
     porta_publica: int | None
+    #: O `stop_grace_period`: quanto se espera entre o `SIGTERM` e a morte. `None` sao os 30 s do Kubernetes.
+    prazo_de_saida: int | None = None
 
     @property
     def com_lancador(self) -> bool:
@@ -298,6 +301,7 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
         retira=tuple(leitor.lista(chaves, "cap_drop")),
         sem_novos_privilegios="no-new-privileges:true" in leitor.lista(chaves, "security_opt"),
         perfis=tuple(leitor.lista(chaves, "profiles")), porta_publica=8443 if portas else None,
+        prazo_de_saida=_segundos(texto("stop_grace_period")) if "stop_grace_period" in chaves else None,
     )
 
 

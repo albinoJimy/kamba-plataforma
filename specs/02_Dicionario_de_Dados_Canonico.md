@@ -6750,6 +6750,7 @@ decisão do fundador de 2026-12-26.
 |---|---|---|---|
 | Processo da rota que liga o número | `gwy-canais` | a app interna do `gwy` | *proposta*. Da imagem do `gwy`, só na rede interna e com uma réplica. É o único dos dois com a `KAMBA_GWY_CANAIS_DB_URL`, a `kek_token_cliente` e a `doppler_meta_tokens_escrita` |
 | Porta dele | `GWY_CANAIS_PORT` | — | *proposta*. 3016 por omissão. Serve o `/healthz` e a rota, sem `/metrics` |
+| Processo dos canais que não atende | registo `canais_sem_resposta` | um erro 500 ao dono | *proposta*. Do `onboarding-web`. O guia passa a `falhado` com `ligacao_recusada`, e a vaga volta |
 
 ## 4. Itens que continuam por decidir
 
@@ -7045,4 +7046,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.272 | Dezembro 2026 | **Emenda (*proposta*), KAM-510: a parte já recebida de um pagamento.** §3.117: o rótulo `Valor por confirmar` no bloco `total`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.273 | Dezembro 2026 | **Emenda (*proposta*), KAM-443: a rota que liga o número, no processo que corre.** §3.146 nova: a `KAMBA_GWY_CANAIS_DB_URL`, a credencial `gwy_canais_token` e os quatro desfechos do arranque do GWY. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.274 | Dezembro 2026 | **Emenda (*proposta*), KAM-442: o que falta a uma loja para abrir.** §3.147 nova: as oito faltas do gate de go-live, o motivo `golive_em_falta` e os dois registos da activação. As três condições não mudam. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
-| 1.275 | Dezembro 2026 | **Emenda (*proposta*), KAM-515: o processo que liga o número, fora do *webhook*.** §3.149 nova: o `gwy-canais` e a `GWY_CANAIS_PORT`. §3.146: sem configuração, o processo da rota sai com 1. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.275 | Dezembro 2026 | **Emenda (*proposta*), KAM-515: o processo que liga o número, fora do *webhook*.** §3.149 nova: o `gwy-canais` e a `GWY_CANAIS_PORT`. §3.146: sem configuração, o processo da rota sai com 1. O registo `canais_sem_resposta`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

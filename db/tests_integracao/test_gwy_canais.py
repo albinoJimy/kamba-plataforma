@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 import secrets
+import signal
+import time
 import uuid
 
 from tests_entrada import node
@@ -137,6 +139,18 @@ class TestOsCanaisNoProcessoDoGwy(ComServico):
                 processo, _ = self._canais(rotulo, extra)
                 self.assertEqual(processo.popen.wait(timeout=30), 1, processo.diagnostico())
                 self.assertTrue(esperar_por(lambda: outcome in processo.texto(), 5), processo.diagnostico())  # noqa: B023
+
+    def test_depois_do_sinal_ainda_atende_e_sai_com_zero(self) -> None:
+        """Na troca de Pods, quem resolveu o nome ha instantes ainda chega a este processo."""
+        processo, porta = self._canais(
+            "canais-a-sair",
+            {"KAMBA_GWY_CANAIS_DB_URL": url_da_base("batch"), "KAMBA_SECRET_GWY_CANAIS_TOKEN": CREDENCIAL},
+        )
+        self.esperar_que_responda(processo, porta)
+        processo.popen.send_signal(signal.SIGTERM)
+        time.sleep(1)
+        self.assertEqual(self._pedir(porta, V4)[0], 503, processo.diagnostico())
+        self.assertEqual(processo.popen.wait(timeout=30), 0, processo.diagnostico())
 
     def test_o_caminho_inteiro_com_a_graph_falsa(self) -> None:
         processo = node.lancar(

@@ -40,7 +40,10 @@ items:
         matchLabels:
           app.kubernetes.io/name: "gwy-canais"
       strategy:
-        type: "Recreate"
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: 0
+        type: "RollingUpdate"
       template:
         metadata:
           labels:
@@ -157,6 +160,7 @@ items:
                 name: "base-preparada"
                 optional: false
               name: "base"
+          terminationGracePeriodSeconds: 180
           initContainers:
             - name: "espera-pela-base"
               imagePullPolicy: "IfNotPresent"

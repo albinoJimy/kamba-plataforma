@@ -214,8 +214,8 @@ class TestGerar(unittest.TestCase):
         self.assertIn(f"namespaces {gerar.ESPACO}\n", gerar.COREFILE)
         self.assertIn("rcode NXDOMAIN", gerar.COREFILE)
 
-    def test_so_o_com_e_a_entrada_se_sobrepoem_entre_os_de_uma_replica(self):
-        """KAM-459, KAM-490: nos dois ambientes o `com` e o `proxy-tls` nao param na troca; os outros de uma replica param."""
+    def test_so_tres_se_sobrepoem_entre_os_de_uma_replica(self):
+        """KAM-459, KAM-490: o `com` e o `proxy-tls` nao param na troca, nem o `gwy-canais` (KAM-515), que so `staging` corre."""
         for amb in (STAGING, PROD):
             trocas = {}
             for caminho in sorted((RAIZ / amb.manifestos).glob("*.yaml")):
@@ -223,12 +223,21 @@ class TestGerar(unittest.TestCase):
                     if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS and o["spec"]["replicas"] == 1:
                         trocas[o["metadata"]["name"]] = o["spec"]["strategy"]
             with self.subTest(amb.nome):
-                for nome in ("com", "proxy-tls"):
+                for nome in ("com", "proxy-tls", *(("gwy-canais",) if amb is STAGING else ())):
                     self.assertEqual(
                         trocas.pop(nome), {"rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0}, "type": "RollingUpdate"}
                     )
                 self.assertGreater(len(trocas), 5)
                 self.assertEqual({t["type"] for t in trocas.values()}, {"Recreate"})
+
+    def test_quem_liga_um_numero_tem_tempo_de_acabar(self):
+        """KAM-515: o `code` da Meta so serve uma vez; aos 30 s do Kubernetes, uma ligacao a meio perdia-se. So ele o pede."""
+        prazos = {}
+        for caminho in sorted((RAIZ / STAGING.manifestos).glob("*.yaml")):
+            for o in yaml_estrito.ler(caminho.read_text(encoding="utf-8")).get("items", []):
+                if o["kind"] == "Deployment" and "terminationGracePeriodSeconds" in o["spec"]["template"]["spec"]:
+                    prazos[o["metadata"]["name"]] = o["spec"]["template"]["spec"]["terminationGracePeriodSeconds"]
+        self.assertEqual(prazos, {"gwy-canais": 180})
 
     def test_a_entrada_nova_espera_pela_rede_e_a_antiga_pelo_traefik(self):
         """KAM-490: sem a primeira, o Pod novo fica pronto sem rede; sem a segunda, o antigo recusa o que o Traefik ainda manda."""

@@ -259,8 +259,8 @@ services:
     # KAM-515: a rota interna que liga o numero de uma loja (`/internal/channels`), na imagem
     # do `gwy` e num processo so dela. O `gwy` recebe a Internet, e nao pode ter a ligacao
     # `kamba_batch`, a KEK dos *tokens* nem o *token* que os escreve: o
-    # `tools/compose_prod/tests/test_staging.py` recusa que voltem. Uma replica: e um pedido
-    # por loja nova, e a troca de Pods e por sobreposicao.
+    # `tools/compose_prod/tests/test_webhook_sem_chaves.py` recusa que voltem. Uma replica: e um
+    # pedido por loja nova, e na troca o novo sobe antes de o antigo parar (`SOBREPOEM`).
     <<: *node
     build:
       context: ../..
@@ -268,6 +268,10 @@ services:
       args:
         KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
     command: ["node", "services/gwy/src/canais_servidor.ts"]
+    # O `code` so serve uma vez, e uma ligacao morta a meio deixa um *token* sem dono no cofre.
+    # O pior pedido: 10 s a atender depois do sinal, 55 s a espera da tranca, cinco chamadas
+    # de 10 s, e quatro para desfazer.
+    stop_grace_period: 180s
     environment:
       <<: [*node-env, *saida]
       GWY_CANAIS_PORT: "3016"

@@ -8,7 +8,7 @@
  *
  * Por isso nenhum dos dois importa o outro, e o `server.ts` não alcança o `pg` nem o
  * `canais_internos.ts`: o `tests/fronteira.test.ts` percorre os `import`, e o
- * `tools/compose_prod/tests/test_staging.py` lê as variáveis de cada um.
+ * `tools/compose_prod/tests/test_webhook_sem_chaves.py` lê as variáveis de cada um.
  *
  * **Sem configuração, sai com 1.** Quando a rota vivia no processo do *webhook*, uma
  * variável em falta só podia desligá-la. Aqui não há mais nada para servir.
@@ -27,6 +27,11 @@ const log = instalar(SERVICE);
 
 /** A porta, só na rede interna. */
 export const PORTA_DOS_CANAIS = 3016;
+/**
+ * Quanto se atende depois do `SIGTERM` (*proposta*, a mesma do `com`, KAM-459): na troca, quem
+ * resolveu o nome há instantes ainda tem o endereço deste processo.
+ */
+const ATENDER_DEPOIS_DO_SINAL_MS = 10_000;
 const VARIAVEL_DA_PORTA = "GWY_CANAIS_PORT";
 
 function porta(): number {
@@ -68,7 +73,9 @@ async function principal(): Promise<void> {
   await new Promise<void>((resolver) => {
     for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => resolver());
   });
-  // Um pedido a meio fala com a Meta e com o cofre: deixa-se acabar antes de fechar a base.
+  await new Promise<void>((resolver) => setTimeout(resolver, ATENDER_DEPOIS_DO_SINAL_MS));
+  // Um pedido a meio fala com a Meta e com o cofre: deixa-se acabar antes de fechar a base. O
+  // tempo para isso é o `stop_grace_period` do compose, onde cabe o pior pedido.
   await new Promise<void>((resolver) => servidor.close(() => resolver()));
   await internos.fechar();
 }

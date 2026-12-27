@@ -33910,6 +33910,19 @@ entradas:
       - "GWY_CANAIS_PORT"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.149"
+    conceito: "Processo dos canais que não atende"
+    canonico: "registo canais_sem_resposta"
+    literais:
+      - "canais_sem_resposta"
+    nomes:
+      - "canais_sem_resposta"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "falhado"
+      - "ligacao_recusada"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"

@@ -148,6 +148,7 @@ class TestPropriedades(unittest.TestCase):
             "o cpu": lambda i, m, c: c["resources"]["limits"].update(cpu="64"),
             "as replicas": lambda i, m, c: i["spec"].update(replicas=7),
             "a troca": lambda i, m, c: i["spec"].update(strategy={"type": "OnDelete"}),
+            "o prazo de saida": lambda i, m, c: m["spec"].update(terminationGracePeriodSeconds=7),
             "o ambiente": lambda i, m, c: c.update(env=[{"name": "X", "value": "y"}]),
             "a entrada": lambda i, m, c: c.update(command=["/bin/false"]),
             "o comando": lambda i, m, c: c.update(args=["outro"]),
