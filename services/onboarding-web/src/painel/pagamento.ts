@@ -22,7 +22,7 @@ import type { Encomenda, Resposta } from "./comercio.ts";
 import { parteDosComprovativos } from "./comprovativos.ts";
 import type { Guardada } from "./idempotencia.ts";
 import type { MotivoDeErro } from "./metricas.ts";
-import { CONFIRMACOES_PARADAS, escapar, moldura, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { CONFIRMACOES_PARADAS, escapar, jaRecebido, moldura, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, corpoDaReentrada, html, json, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 import { CABECALHO_DA_CREDENCIAL } from "./social.ts";
 
@@ -222,7 +222,7 @@ export function paginaDoPagamento(n: string, e: Encomenda, comprovativos = ""): 
     n,
     "Confirmar o pagamento",
     `<p>Encomenda <a href="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}">${escapar(e.numeroPublico)}</a></p>
-${comprovativos}
+${comprovativos}${e.recebidoMinor === undefined ? "" : `<p>${jaRecebido(e.recebidoMinor)} Escreva só o que recebeu depois disso.</p>`}
 <form class="pagamento cartao"><p>Veja primeiro na sua app do banco se o dinheiro entrou. Um comprovativo enviado pelo cliente não é prova. Se recebeu em dinheiro, conte-o.</p>
 <label>Valor que recebeu, em kwanzas <input name="valor" inputmode="decimal" autocomplete="off" maxlength="40" required></label>
 <button type="submit">Confirmar</button><div class="saida" role="status"></div></form>

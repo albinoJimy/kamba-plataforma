@@ -19,7 +19,7 @@ import { comTenant } from "@kamba/core-ts/tenant_guard";
 import type { Hono } from "hono";
 
 import type { Comprovativo, LerComprovativo } from "../lote/comprovativo.ts";
-import { diaEmLuanda, escapar, horaEmLuanda, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { dataEmLuanda, escapar, horaEmLuanda, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 
 /** Os quatro estados da `media_assets`, e `apagado` quando a linha já saiu. */
@@ -90,7 +90,7 @@ export function parteDosComprovativos(orderId: string, lista: readonly Comprovat
   }
   if (lista.length === 0) return "";
   const linhas = lista.map((c) => {
-    const quando = `${escapar(diaEmLuanda(c.recebidoAt))} às ${escapar(horaEmLuanda(c.recebidoAt))}`;
+    const quando = `${escapar(dataEmLuanda(c.recebidoAt))} às ${escapar(horaEmLuanda(c.recebidoAt))}`;
     if (c.estado !== "armazenado") return `<li>${quando}. ${SEM_FICHEIRO[c.estado]}</li>`;
     const caminho = `/painel/encomendas/${encodeURIComponent(orderId)}/comprovativos/${encodeURIComponent(c.assetId)}`;
     const texto = c.pdf ? "Descarregar o PDF" : "Ver a imagem";

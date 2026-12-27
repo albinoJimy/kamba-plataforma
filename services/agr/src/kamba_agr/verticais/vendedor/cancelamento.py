@@ -272,13 +272,18 @@ def com_o_aviso_do_cancelar(estado: Mapping[str, Any], texto: str) -> str:
 
 
 def para_o_colega(estado: Mapping[str, Any], agora: float) -> str | None:
-    """O que o cliente quis cancelar, para o resumo da passagem; `None` se nao pediu ha pouco."""
+    """O que o cliente quis cancelar, para a nota da passagem; `None` se nao pediu ha pouco."""
     pedido = estado.get("cancelamento_pedido") or {}
     if agora - float(pedido.get("em") or 0) > PRAZO_PARA_O_COLEGA_S:
         return None
     # Sem um pedido claro de cancelar, a loja sabe de que encomenda se falou, e nao que a cancele.
-    nome = "quer_cancelar_o_pedido" if pedido.get("quer") else "pedido_de_que_se_falou"
-    if pedido.get("pedidos"):
-        return f"{nome}=" + ",".join(pedido["pedidos"])
-    por_ver = pedido.get("por_confirmar") or pedido.get("por_achar")
-    return f"{nome}=por_confirmar_no_sistema" if por_ver else None
+    quer = bool(pedido.get("quer"))
+    if numeros := pedido.get("pedidos"):
+        nomes = " e ".join(filter(None, (", ".join(numeros[:-1]), numeros[-1])))
+        quais = f"{'o pedido' if len(numeros) == 1 else 'os pedidos'} {nomes}"
+        return f"O cliente quer cancelar {quais}." if quer else f"A conversa era sobre {quais}."
+    if not (pedido.get("por_confirmar") or pedido.get("por_achar")):
+        return None
+    if quer:
+        return "O cliente quer cancelar um pedido, e o assistente não conseguiu ver qual."
+    return "A conversa era sobre um pedido que o assistente não conseguiu ver."

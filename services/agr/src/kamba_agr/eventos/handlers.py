@@ -154,6 +154,7 @@ from .envelope import Envelope
 from ..encomenda_expirada import EXPIRADA
 from .. import pagamento_por_concluir
 from ..escolhas import Opcao
+from ..nota_do_colega import nota_do_pedido
 from ..saida import PREFIXO_DE_PAGUEI, PREFIXO_DE_REFAZER, titulo_do_botao
 from .notificacao import Notificacao
 
@@ -1006,7 +1007,7 @@ def _accoes_da_preparacao(
                     contact_id=contact_id,
                     conversation_id=conversation_id,
                     motivo=MOTIVO_DA_FALTA,
-                    resumo=f"motivo={MOTIVO_DA_FALTA}; pedido={encomenda.numero_publico}",
+                    resumo=nota_do_pedido(MOTIVO_DA_FALTA, encomenda.numero_publico),
                     mensagem=texto,
                 ),
             )
@@ -1050,7 +1051,7 @@ def _accoes_da_entrega(
                 contact_id=contact_id,
                 conversation_id=conversation_id,
                 motivo=MOTIVO_DA_ENTREGA,
-                resumo=f"motivo={MOTIVO_DA_ENTREGA}; pedido={encomenda.numero_publico}",
+                resumo=nota_do_pedido(MOTIVO_DA_ENTREGA, encomenda.numero_publico),
                 mensagem=aviso.texto,
             ),
         )

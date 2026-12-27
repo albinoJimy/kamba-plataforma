@@ -599,6 +599,17 @@ export const devolvidoDosQueFaltaram = (o: string): string => `(SELECT coalesce(
            WHERE m.tenant_id = ${o}.tenant_id AND m.order_id = ${o}.id
              AND m.resolucao = 'seguir_sem_ele' AND m.devolvida_at IS NOT NULL)`;
 
+/**
+ * O que a loja já confirmou de um pagamento que ainda não fechou (KAM-510). `null` sem cobrança por
+ * fechar, ou com ela expirada: aí já não se confirma o resto. É o que o dono escreveu, e por isso pode mostrar-se-lhe; o que falta diria o total (KAM-403).
+ */
+export const recebidoPorConcluir = (o: string): string => `(SELECT x.recebido_minor
+            FROM (SELECT p.id FROM platform.payment_charges p
+                   WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id
+                     AND ${o}.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
+                   ORDER BY p.tentativa DESC LIMIT 1) u
+           CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x WHERE x.situacao <> 'expirado')`;
+
 /** Onde vai a entrega (KAM-408): `em_transito`, `falhada` ou `entregue`. `null` se ainda não saiu. */
 export const entregaDaEncomenda = (o: string): string => `(SELECT d.estado FROM platform.order_deliveries d
            WHERE d.tenant_id = ${o}.tenant_id AND d.order_id = ${o}.id)`;
@@ -631,7 +642,8 @@ export const SQL_VISTA = `
          ${entregaDaEncomenda("orders_mirror")} AS entrega_estado,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
          ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
-         ${devolvidoDosQueFaltaram("orders_mirror")} AS devolvido_minor
+         ${devolvidoDosQueFaltaram("orders_mirror")} AS devolvido_minor,
+         ${recebidoPorConcluir("orders_mirror")} AS recebido_por_concluir
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
 `;
@@ -651,7 +663,8 @@ export const SQL_VISTA_POR_NUMERO = `
          ${entregaDaEncomenda("orders_mirror")} AS entrega_estado,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
          ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
-         ${devolvidoDosQueFaltaram("orders_mirror")} AS devolvido_minor
+         ${devolvidoDosQueFaltaram("orders_mirror")} AS devolvido_minor,
+         ${recebidoPorConcluir("orders_mirror")} AS recebido_por_concluir
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
 `;

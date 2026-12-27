@@ -1512,6 +1512,10 @@ azul», «deixa a azul» e «a azul não» perguntam, em dois botões. Fora da l
 fala dos outros ou de ficar com este («não tires a azul», «tira tudo menos a azul», «fico com a azul, tira as outras»). «Não quero tirar
 nada» mostra o carrinho. Vale com e sem o tradutor de escolhas.
 
+**A nota ao colega (KAM-509).** A nota privada que a loja lê no Chatwoot diz o motivo numa frase (`nota_do_colega.py`), e não em códigos. O
+`pedidos_para_o_colega` lê no COM os pedidos do cliente e diz o número e o ponto de até três por concluir, ou o último fechado. Não lê o `stage`, que
+não sabe o que a loja fez entretanto. Com o COM em baixo, a passagem abre na mesma e a nota manda ver no painel. Nunca leva o texto do cliente (§6.4).
+
 **A consulta das encomendas (KAM-409, atrás de `KAMBA_CONSULTA_DA_ENCOMENDA`, desligada).** «A minha encomenda?»
 sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por concluir do contacto nesta loja
 (`vendedor/encomendas.py`), em vez de pedir a referência:
@@ -3059,3 +3063,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.78 | 2026-12-26 | KAM-505 | §7-F: a pergunta da morada sai em texto, com o botão da localização à parte, e «não consigo ver a mensagem» não é uma morada |
 | 1.79 | 2026-12-26 | KAM-384, KAM-508 | §7-F: um álbum tem uma só resposta também com duas réplicas, e uma imagem depois de o pedido estar pago já não fala de pagamento |
 | 1.80 | 2026-12-26 | KAM-507 | §7-F: com o pagamento no painel ligado, a credencial do painel é obrigatória no arranque, e sem ele nenhum aviso manda o dono ao painel |
+| 1.81 | 2026-12-26 | KAM-509 | §7-F: a nota ao colega em frases, com o número e o ponto dos pedidos lidos no COM |
+| 1.82 | 2026-12-26 | KAM-510 | §7-F: a consulta diz a parte já recebida também enquanto a loja confirma o resto |

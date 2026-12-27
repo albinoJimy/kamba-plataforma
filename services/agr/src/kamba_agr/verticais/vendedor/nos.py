@@ -83,7 +83,7 @@ from .leitura import (
 from .orcamento import PREFIXO_DO_ACEITO_ORCAMENTO, _id_da_oferta, pediu_para_aceitar, quote_request
 from .passagem import (
     _handoff_id,
-    _resumo,
+    _nota,
     draft_prepare,
     draft_wait,
     handoff_close,
