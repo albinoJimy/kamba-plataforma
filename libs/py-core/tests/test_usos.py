@@ -64,6 +64,16 @@ class TestArtigo(unittest.TestCase):
                 self.assertNotIn(tipo, usos.tipos_do_artigo(nome))
 
 
+    def test_o_que_nao_se_come_nunca_e_de_comer(self) -> None:
+        """Cada um destes saia como bebida, comida ou doce."""
+        for nome in ("Pastilhas de cloro piscina", "Pastilhas para moscas", "Água raz 1L", "Óleo Castrol 20W50", "Óleo WD-40",
+                     "Óleo 2 tempos", "Leite de magnésia", "Óleo essencial de lavanda", "Sal de banho", "Vinagre de limpeza",
+                     "Água destilada bateria", "Leite de limpeza facial", "Massa consistente", "Gás R410"):
+            with self.subTest(nome=nome):
+                self.assertFalse(set(usos.tipos_do_artigo(nome)) & (usos._DE_COMER | {"gas-cozinha"}))
+        self.assertLessEqual(usos._DE_COMER | usos._SO_O_QUE_SE_DISSE | usos._COM_ALCOOL, set(DADOS))
+
+
 class TestMensagem(unittest.TestCase):
     def test_o_que_nao_e_pedido_de_um_artigo_nao_se_le(self) -> None:
         for texto in ("quero esse", "sim", "2", "obrigado", "quero mais", "", "👍", "quanto custa?"):
@@ -74,6 +84,25 @@ class TestMensagem(unittest.TestCase):
         leitura = usos.ler("tem alguma coisa para adoçar o café que não seja açúcar?")
         self.assertNotIn("acucar", leitura.tipos)
 
+    def test_um_sintoma_uma_alergia_ou_um_acidente_nao_dao_um_palpite(self) -> None:
+        for texto in ("algo para dor de cabeça", "algo para a febre do bebé", "estou grávida e com dor de cabeça", "dor de barriga",
+                      "sou alérgico a amendoim, tem algo para barrar no pão?", "o meu filho engoliu uma pilha", "o bebé bebeu lixívia"):
+            with self.subTest(texto=texto):
+                self.assertEqual(usos.ler(texto).tipos, ())
+        self.assertEqual(usos.ler("tem paracetamol?").tipos, ("analgesico",))
+
+    def test_a_pele_nao_se_limpa_com_lixivia_nem_quem_nao_bebe_recebe_cerveja(self) -> None:
+        for texto in ("algo para tirar manchas da pele", "nódoas da pele", "manchas do rosto", "tirar o bolor do pão"):
+            self.assertNotIn("lixivia", usos.ler(texto).tipos)
+        self.assertFalse(usos._COM_ALCOOL & set(usos.ler("bebidas para a festa sem álcool").tipos))
+
+    def test_dois_artigos_na_mesma_mensagem_valem_os_dois(self) -> None:
+        self.assertEqual(usos.ler("quero arroz e uma coca cola").tipos, ("arroz", "refrigerante"))
+        self.assertEqual(usos.ler("caderno e 2 canetas").tipos, ("caderno", "caneta-lapis"))
+
+    def test_uma_mensagem_enorme_le_se_como_a_pesquisa_a_corta(self) -> None:
+        self.assertEqual(usos.ler("x " * 2_000 + "geleira"), usos.Leitura())
+
     def test_o_nome_de_outra_coisa_nao_e_o_do_artigo(self) -> None:
         self.assertNotIn("leite", usos.ler("leite de coco").tipos)
         self.assertIn("meias", usos.ler("umas meias pretas").tipos)
@@ -81,7 +110,7 @@ class TestMensagem(unittest.TestCase):
     def test_qual_so_quando_diz_qual(self) -> None:
         for texto, qual in (
             ("feijão preto", "preto"), ("capa para iphone", "iphone"), ("vinho para o jantar", None),
-            ("tinta brnca", None), ("frigorífico até 200 mil", None), ("camisa", None),
+            ("tinta brnca", None), ("coca cola fresca", None), ("carregador para o telefone", None), ("frigorífico até 200 mil", None), ("camisa", None),
         ):
             with self.subTest(texto=texto):
                 self.assertEqual(usos.ler(texto).qual, qual)

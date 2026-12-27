@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import functools
 import json
+import logging
 import re
 import time
 from collections.abc import Callable
@@ -84,6 +85,8 @@ from .erros import VALIDATION_ERROR
 from .especificacoes import ErroDeBackend, Pedido, Resposta
 from .get_store_info import _e_cancelamento
 from .procura_do_dia import TECTO_MS, contar
+
+log = logging.getLogger("kamba.agr.idx")
 
 #: O limiar do `retrieve` contra o `score` normalizado deste modulo. *Proposta*;
 #: calibra-se no KAM-064 (ver a nota do modulo).
@@ -446,16 +449,18 @@ def _pela_referencia(pedido: Pedido, com_codigo: bool) -> tuple[dict[str, Any], 
 
 def _pela_descricao(pedido: Pedido, procura: pesquisa.Procura, *, limite: int, tecto_ms: int) -> pesquisa.Procura:
     """A pesquisa com o que a descricao acha (KAM-415). Uma leitura demorada deixa a que ja havia."""
+    texto = pedido.args.query
     if tecto_ms <= 0:
-        return procura
+        return descricao.sem_leitura(texto, procura)
     try:
         return descricao.completar(
-            pedido.ligacao, pedido.ctx.tenant_id, pedido.args.query, procura,
+            pedido.ligacao, pedido.ctx.tenant_id, texto, procura,
             limite=limite, tecto_ms=min(tecto_ms, TECTO_DA_DESCRICAO_MS),
         )
     except Exception as erro:
         if _e_cancelamento(erro):
-            return procura
+            log.warning("pesquisa por descricao: a leitura passou do tecto de %s ms", TECTO_DA_DESCRICAO_MS)
+            return descricao.sem_leitura(texto, procura)
         raise
 
 

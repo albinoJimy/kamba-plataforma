@@ -50,6 +50,11 @@ SQL_DO_TIPO: Final = f"""
 """
 
 
+#: So nesta transaccao. Numa loja acabada de importar, ainda sem estatisticas, o PostgreSQL cruzava as duas tabelas
+#: linha a linha, e a leitura passava sempre do tecto.
+SQL_SEM_CICLOS: Final = "SELECT set_config('enable_nestloop', 'off', true)"
+
+
 def _nomes(tipos: Sequence[str]) -> str:
     """Os nomes destes tipos, com os plurais, na sintaxe do `to_tsquery` e presos ao nome do artigo."""
     return " | ".join(
@@ -72,6 +77,7 @@ def _do_tipo(conexao: Any, tenant: object, leitura: usos.Leitura, procura: Procu
     ditas = procura.normalizacao.q_norm.split() if procura.normalizacao else ()
     with tx(conexao, tenant) as cursor:
         cursor.execute(SQL_TECTO, (str(max(1, int(tecto_ms))),))
+        cursor.execute(SQL_SEM_CICLOS)
         cursor.execute(
             SQL_DO_TIPO,
             (
@@ -84,7 +90,11 @@ def _do_tipo(conexao: Any, tenant: object, leitura: usos.Leitura, procura: Procu
         )
         lidas = list(cursor.fetchall())
     pedidos = set(leitura.tipos)
-    return [linha for linha in lidas if pedidos & set(usos.tipos_do_artigo(_linha(linha)["nome"]))]
+    nomes = [_linha(linha)["nome"] for linha in lidas]
+    return [
+        linha for linha, nome in zip(lidas, nomes, strict=True)
+        if pedidos & set(usos.tipos_do_artigo(nome)) and usos.serve(leitura, nome)
+    ]
 
 
 def _campo(linha: Any, nome: str, posicao: int) -> Any:
@@ -116,6 +126,30 @@ def _falta_o_qual(leitura: usos.Leitura, procura: Procura, nomes: Sequence[str])
     if procura.filtros is not None:
         ditos += [*procura.filtros.marcas, *(f for g in procura.filtros.caracteristicas for f in g)]
     return not any(_sem_c(p) == qual for nome in ditos for p in passo_1(nome))
+
+
+def sem_leitura(texto: str, procura: Procura) -> Procura:
+    """A `procura` quando a leitura da base nao chegou a tempo: a trava nao precisa dela.
+
+    «Para segurar as calças» continua a nao dar calças como certas.
+    """
+    return replace(procura, so_parecidos=True) if procura.linhas and usos.ler(texto).descreve else procura
+
+
+def _acrescentar(escolhidas: Sequence[Any], procura: Procura, tipos_achados: Sequence[set[str]], leitura: usos.Leitura) -> tuple:
+    """Os do tipo, com os que a pesquisa por palavras achou e a lista nao conhece.
+
+    Vai a frente um que traz no nome duas palavras do pedido («Vela de aniversario»); os outros vao atras, ate dois.
+    """
+    ja = {_linha(l)["sku"] for l in escolhidas}
+    ditas = {_sem_c(p) for p in procura.normalizacao.q_norm.split()} if procura.normalizacao else set()
+    frente, atras = [], []
+    for (linha, _), tipos in zip(procura.linhas, tipos_achados, strict=True):
+        if linha["sku"] in ja or tipos - set(leitura.tipos) or not usos.serve(leitura, linha["nome"]):
+            continue
+        em_comum = ditas & {_sem_c(p) for p in passo_1(linha["nome"]) if len(p) > 2}
+        (frente if len(em_comum) > 1 else atras).append(linha)
+    return (*frente, *(_linha(l) for l in escolhidas), *atras[:2])
 
 
 def completar(
@@ -150,11 +184,13 @@ def completar(
         if not largados and _falta_o_qual(leitura, procura, [_linha(l)["nome"] for l in lidas]):
             largados = ("produto",)
         # shortcut: so uma pagina, sem «ver mais». Reve-se se as lojas tiverem muitos artigos do mesmo tipo.
-        escolhidas = _um_de_cada(cumprem or lidas, leitura.tipos)[:limite]
+        escolhidas = _um_de_cada(cumprem or lidas, leitura.tipos)
+        mostradas = _acrescentar(escolhidas, procura, tipos_achados, leitura)[:limite] if leitura.descreve else tuple(
+            map(_linha, escolhidas[:limite]))
         return replace(
             procura,
-            linhas=tuple((_linha(l), 0.0) for l in escolhidas),
-            no_fim=(False,) * len(escolhidas),
+            linhas=tuple((l, 0.0) for l in mostradas),
+            no_fim=(False,) * len(mostradas),
             ha_mais=False,
             proximo_cursor=None,
             largados=largados,
@@ -169,8 +205,8 @@ def completar(
         # que traz o nome pedido («manteiga» e «Manteiga de amendoim») e parecido. O resto e outra coisa.
         ficam = [
             i for i, (linha, _) in enumerate(procura.linhas)
-            if not tipos_achados[i]
-            or (not leitura.descreve and usos.diz_o_nome(leitura.tipos, linha["nome"]))
+            if usos.serve(leitura, linha["nome"])
+            and (not tipos_achados[i] or (not leitura.descreve and usos.diz_o_nome(leitura.tipos, linha["nome"])))
         ]
         if len(ficam) < len(tipos_achados):
             ficam = ficam[:limite]
