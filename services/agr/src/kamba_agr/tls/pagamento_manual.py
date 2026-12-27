@@ -180,8 +180,12 @@ AVISO_DO_PAINEL_FALHOU: Final = "aviso_ao_dono_do_painel_falhou"
 # importa-as e corre **estas**.
 
 #: KAM-535. Um pedido acabado de fazer: a cobranca ja nasceu, e o COM ainda nao passou a encomenda a
-#: `aguarda_pagamento`. Sem cobranca nao conta: esse espera pela loja, e pode esperar horas.
-A_NASCER: Final = "(c.estado IN ('iniciada', 'emitida') AND o.estado = 'criada')"
+#: `aguarda_pagamento`. Sem cobranca nao conta: esse espera pela loja, e pode esperar horas. Passados
+#: dez minutos (*proposta*) tambem nao: ficou preso, e fazia perguntar para sempre.
+A_NASCER: Final = (
+    "(c.estado IN ('iniciada', 'emitida') AND o.estado = 'criada' "
+    "AND c.criado_at > now() - interval '10 minutes')"
+)
 #: As cobrancas manuais do contacto a espera de pagamento. A `emitida` espera a
 #: declaracao; a `pendente_confirmacao` ja a teve. As que estao a nascer vem na mesma leitura: em
 #: duas, a encomenda mudava de estado entre elas e nao aparecia em nenhuma.
@@ -372,6 +376,8 @@ class Declaracao:
     order_id: str | None = None
     #: O pedido paga-se em numerario, e nao ha comprovativo a pedir (KAM-402).
     numerario: bool = False
+    #: So num `qual_pedido`: os numeros dos pedidos ainda a nascer, para a lista os trazer (KAM-535).
+    a_nascer: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -496,7 +502,7 @@ def declarar_no_cursor(
     candidatos = [
         (_texto(c), str(n), e, m == METODO_EM_NUMERARIO) for c, n, e, m, nasce in lidas if not nasce
     ]
-    outro_a_nascer = cobranca is None and any(linha[4] for linha in lidas)
+    a_nascer = tuple(str(linha[1]) for linha in lidas if linha[4] and cobranca is None)
     if cobranca is not None:
         candidatos = [c for c in candidatos if c[0] == cobranca]
     escolhidos = [c for c in candidatos if pedido and c[1] == pedido.upper()]
@@ -514,8 +520,8 @@ def declarar_no_cursor(
             return Declaracao(FORA_DO_PRAZO, str(fechado[1]), order_id=_texto(fechado[0]))
     if not candidatos:
         raise PagamentoManualRecusadoError(SEM_COBRANCA_MANUAL)
-    if not pedido and outro_a_nascer:
-        return Declaracao(QUAL_PEDIDO)
+    if not pedido and a_nascer:
+        return Declaracao(QUAL_PEDIDO, a_nascer=a_nascer)
     if not escolhidos and escolher_por_declarar and not pedido:
         # So **sem** `pedido` (achado 1 da revisao): um numero que nao casa
         # nao escolhe por si a outra `emitida` — era declarar o pedido que o
@@ -534,11 +540,11 @@ def declarar_no_cursor(
         if do_contacto is not None:
             if do_contacto[0] == ESTADO_PAGO:
                 return Declaracao(JA_PAGO, pedido.upper())
-            return Declaracao(QUAL_PEDIDO)
-    if not escolhidos and len(candidatos) == 1 and not outro_a_nascer:
+            return Declaracao(QUAL_PEDIDO, a_nascer=a_nascer)
+    if not escolhidos and len(candidatos) == 1 and not a_nascer:
         escolhidos = candidatos
     if len(escolhidos) != 1:
-        return Declaracao(QUAL_PEDIDO)
+        return Declaracao(QUAL_PEDIDO, a_nascer=a_nascer)
     charge_id, numero, estado, numerario = escolhidos[0]
     dono = _dono(cursor, tenant_id)
     if not dono:
@@ -1127,9 +1133,11 @@ def executores(
                 "numero_publico": declaracao.numero_publico,
             })
         pede = comprovativo and declaracao.desfecho in (DECLARADO, JA_DECLARADO) and not declaracao.numerario
-        return Resposta(
-            data={"desfecho": declaracao.desfecho, **({"pede_comprovativo": True} if pede else {})}
-        )
+        return Resposta(data={
+            "desfecho": declaracao.desfecho,
+            **({"pede_comprovativo": True} if pede else {}),
+            **({"a_nascer": list(declaracao.a_nascer)} if declaracao.a_nascer else {}),
+        })
 
     return {"declarar_pagamento": declarar_pagamento}
 

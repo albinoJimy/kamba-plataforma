@@ -289,7 +289,7 @@ class TestAEscolhaDaCobranca(_ComCursor):
                         declaracao, cursor = self._declarar(
                             [nascente, (COBRANCA, NUMERO, estado)], pedido=pedido, escolher=escolher
                         )
-                        self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO))
+                        self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO, a_nascer=(OUTRO_NUMERO,)))
                         self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
         declaracao, _cursor = self._declarar([nascente, (COBRANCA, NUMERO, "emitida")], pedido=NUMERO)
         self.assertEqual((declaracao.desfecho, declaracao.numero_publico), (pm.DECLARADO, NUMERO))

@@ -272,7 +272,7 @@ class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
     def _outro_pedido(self, contacto: str, *, a_nascer: bool = False) -> tuple[str, str]:
         """Uma segunda encomenda do `contacto` a espera, com cobranca manual `emitida`.
 
-        `a_nascer` (KAM-535): fica em `criada`, como antes de o COM ler o `charge.issued`.
+        `a_nascer` (KAM-535): fica em `criada`, como antes de o COM saber da cobranca.
         """
         self.semente.execute(
             "INSERT INTO platform.orders_mirror "
@@ -324,13 +324,17 @@ class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
     def test_com_outro_pedido_a_nascer_pergunta_qual(self) -> None:
         """KAM-535: a cobranca do segundo ja nasceu, e a encomenda ainda nao espera pagamento."""
         tarde, numero = self._outro_pedido(self.comprador, a_nascer=True)
-        self.assertEqual(self._declarar(), pm.Declaracao(pm.QUAL_PEDIDO))
-        self.assertEqual(self._declarar(pedido=numero), pm.Declaracao(pm.QUAL_PEDIDO), "ainda nao se declara")
+        qual = pm.Declaracao(pm.QUAL_PEDIDO, a_nascer=(numero,))
+        # O PAY grava a `iniciada` numa transaccao e a `emitida` noutra.
+        for estado in ("iniciada", "emitida"):
+            self.semente.execute("UPDATE platform.payment_charges SET estado = %s WHERE id = %s", (estado, tarde))
+            self.assertEqual(self._declarar(), qual, estado)
+        self.assertEqual(self._declarar(pedido=numero), qual, "ainda nao se declara")
         self.assertEqual((self._estado(self.cobranca), self._estado(tarde)), ("emitida", "emitida"))
         # Quem diz o numero do primeiro declara esse; depois disso, sem numero, volta-se a perguntar.
         self.semente.execute("SELECT numero_publico FROM platform.orders_mirror WHERE id = %s", (self.encomenda,))
         self.assertEqual(self._declarar(pedido=self.semente.fetchone()[0]).desfecho, pm.DECLARADO)
-        self.assertEqual(self._declarar(canal="wamid.outra"), pm.Declaracao(pm.QUAL_PEDIDO))
+        self.assertEqual(self._declarar(canal="wamid.outra"), qual)
         self._aguardar_pagamento(self.nova)
         declaracao = self._declarar(canal="wamid.fim")
         self.assertEqual((declaracao.desfecho, declaracao.numero_publico), (pm.DECLARADO, numero))
@@ -346,6 +350,13 @@ class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
         self.semente.execute("UPDATE platform.payment_charges SET estado = 'cancelada' WHERE id = %s", (fechada,))
         self.assertEqual(self._declarar().desfecho, pm.DECLARADO)
         self.assertEqual(self._estado(self.cobranca), "pendente_confirmacao")
+
+    def test_um_pedido_preso_deixa_de_fazer_perguntar(self) -> None:
+        presa, _numero = self._outro_pedido(self.comprador, a_nascer=True)
+        self.semente.execute(
+            "UPDATE platform.payment_charges SET criado_at = now() - interval '11 minutes' WHERE id = %s", (presa,)
+        )
+        self.assertEqual(self._declarar().desfecho, pm.DECLARADO)
 
     def test_o_que_fechou_por_prazo_nao_responde_pelo_que_esta_a_nascer(self) -> None:
         self.semente.execute(

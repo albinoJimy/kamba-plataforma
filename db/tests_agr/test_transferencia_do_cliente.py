@@ -430,6 +430,19 @@ class TestComOutroPedidoANascer(_ComCliente):
         self.assertEqual(self.ultima(), cc.TEXTOS["de_que_pedido"])
         self.assertEqual(self.botoes(), [f"anexo:{asset}:{self.nova_cobranca}"])
 
+    def test_com_o_primeiro_ja_pago_nao_se_responde_por_ele(self) -> None:
+        self.paguei()
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR)
+        self.dono_confirma()
+        m, asset = self.ficheiro()
+        self.assertEqual(self.tratar(m), cc.Tratado(anexo=f"anexo:{asset}:{self.nova_cobranca}"))
+
+    def test_os_que_ja_se_podem_escolher_vem_primeiro(self) -> None:
+        abertas = {self.cobranca, self.outra_encomenda()[0], self.outra_encomenda()[0]}
+        m, asset = self.ficheiro("segue o comprovativo")
+        self.tratar(m)
+        self.assertEqual(set(self.botoes()), {f"anexo:{asset}:{c}" for c in abertas})
+
     def test_quem_acabou_de_declarar_o_primeiro_junta_a_esse(self) -> None:
         self.paguei()
         m, asset = self.ficheiro()

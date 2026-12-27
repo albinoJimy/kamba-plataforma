@@ -422,7 +422,7 @@ class _Lote:
         cobrancas = self._cobrancas()
         abertas = [c for c in cobrancas if c.aberta]
         possiveis = [c for c in cobrancas if c.aberta or c.a_nascer]
-        if not abertas:
+        if not possiveis:
             # Pagou, a loja respondeu, e o ficheiro chegou depois: diz-se em que ficou.
             recente = next((c for c in cobrancas if c.no_passo), None)
             return not legenda and recente is not None and self._ja_fechou(invocacao, recente)
@@ -516,7 +516,8 @@ class _Lote:
             "de_que_pedido",
             botoes=tuple(
                 {"id": f"{PREFIXO_DO_ANEXO}{asset_id}:{c.charge_id}", "titulo": f"Pedido {c.numero}"}
-                for c in alvos[:3]
+                # Primeiro os que ja se podem escolher (KAM-535).
+                for c in sorted(alvos, key=lambda c: c.a_nascer)[:3]
             ),
         )
 
