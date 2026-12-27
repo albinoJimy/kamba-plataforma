@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...encomendas_abertas import EncomendaAberta
@@ -16,11 +16,13 @@ from .apoio import (
     _avisos_com,
     _com_retry,
     _invocar,
+    _ultima_resposta,
     chave_do_turno,
     numero_do_pedido,
 )
 from .arestas import PAGAMENTO_DECLARADO, PAGAMENTO_JA_PAGO, PAGAMENTO_QUAL_PEDIDO, PEDE_COMPROVATIVO
-from .encomendas import POR_PAGAR, ler_abertas, uma
+from .encomendas import POR_PAGAR, ler_abertas, lista, uma
+from .textos import TEXTOS_DA_CONSULTA
 
 #: O «paguei» do cliente (KAM-318), sobre o texto sem acentos. **Curto de
 #: proposito**: e a forma da declaracao, e e a base que decide se ha cobranca
@@ -81,6 +83,31 @@ def _pedido_por_escolher(deps: Dependencias, estado: Mapping[str, Any], texto: s
     return achado.group(1) if achado is not None else None
 
 
+async def _qual_pagou(
+    deps: Dependencias, estado: Mapping[str, Any], a_nascer: Sequence[str], *, escolheu_o_que_nasce: bool
+) -> dict[str, Any]:
+    """«Qual deles pagou?», com a lista quando ha mais do que um, ou com a pergunta escrita.
+
+    O `pedido_por_escolher` fica: a referencia escrita continua a responder. Os que estao `a_nascer`
+    (KAM-535) vem na lista: quem os escolhe antes de tempo ouve a mesma pergunta outra vez.
+    """
+    guarda = {"pedido_por_escolher": {"em": deps.relogio()}} if deps.paguei_escolhe_o_pedido else {}
+    if deps.consulta_da_encomenda:
+        por_pagar = [
+            e for e in await ler_abertas(deps, estado) or ()
+            if e.estado == POR_PAGAR or e.numero_publico in a_nascer
+        ]
+        if len(por_pagar) > 1:
+            # A mesma lista outra vez sem explicacao («paguei os dois») parecia avaria. A quem escolheu
+            # um so, o «um de cada vez» mandava-o escolher o outro.
+            ultima = _ultima_resposta(estado)
+            repetida = not escolheu_o_que_nasce and any(
+                TEXTOS_DA_CONSULTA[t] in ultima for t in ("qual_pagou", "um_de_cada_vez")
+            )
+            return {**guarda, **lista(deps, por_pagar, pagou=True, repetida=repetida)}
+    return {"avisos": _avisos_com(estado, PAGAMENTO_QUAL_PEDIDO), **guarda}
+
+
 async def _declarar_pagamento(
     deps: Dependencias, estado: Mapping[str, Any], texto: str, *, so_o_pedido: bool = False, tocado: str | None = None
 ) -> dict[str, Any] | None:
@@ -89,7 +116,7 @@ async def _declarar_pagamento(
     Com `so_o_pedido` o turno e a resposta a um «qual pedido?», sem «paguei»: um
     `qual_pedido` outra vez quer dizer que a referencia nao e de nenhum pedido do
     contacto a espera, e o turno segue o fluxo de sempre em vez de perguntar de
-    novo. Com `tocado` o numero e o da linha que o cliente escolheu na lista (KAM-409).
+    novo, menos se for de um que ainda esta a nascer (KAM-535). Com `tocado` o numero e o da linha que o cliente escolheu na lista (KAM-409).
 
     **Por regra, e nao pelo modelo**, como o «aceito» do orcamento: a declaracao
     e um acto de pagamento, e as palavras que a dizem ja trazem o turno ao
@@ -110,11 +137,10 @@ async def _declarar_pagamento(
     )
     if resultado.ok:
         desfecho = resultado.data.get("desfecho")
-        if desfecho == QUAL_PEDIDO and not so_o_pedido:
-            delta: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_QUAL_PEDIDO)}
-            if deps.paguei_escolhe_o_pedido:
-                delta["pedido_por_escolher"] = {"em": deps.relogio()}
-            return delta
+        a_nascer = tuple(resultado.data.get("a_nascer") or ())
+        escolheu_o_que_nasce = pedido is not None and pedido.upper() in a_nascer
+        if desfecho == QUAL_PEDIDO and (escolheu_o_que_nasce or not so_o_pedido):
+            return await _qual_pagou(deps, estado, a_nascer, escolheu_o_que_nasce=escolheu_o_que_nasce)
         if desfecho == JA_PAGO:
             # So nasce com a flag (`declarar`), e fecha a pergunta como o declarado.
             # O estado que a tool leu vai no `draft.dados`: e o que a guarda de

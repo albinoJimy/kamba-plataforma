@@ -144,20 +144,31 @@ export class EscritorPeloGravador implements SecretWriter {
  * porquê (uma etiqueta fixa, para o registo): é o estado de hoje, em que a fase
  * `canal` pára com `sem_segredo`. Nenhum valor nem nome de projecto sai daqui.
  */
-export async function cofreDosTokensDoWaba(o: {
+export async function cofreDosTokensDoWaba(
+  o: OpcoesDoProjectoDoWaba,
+): Promise<{ readonly cofre: SecretProvider; readonly semProjecto: "sem_token_de_leitura" | null }> {
+  const leitor = await leitorDoProjectoDoWaba(o);
+  if (leitor === null) return { cofre: o.base, semProjecto: "sem_token_de_leitura" };
+  return { cofre: new CofrePorFamilia({ base: o.base, projecto: leitor, familias: FAMILIAS_DOS_TOKENS_DO_WABA }), semProjecto: null };
+}
+
+export interface OpcoesDoProjectoDoWaba {
   readonly base: SecretProvider;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly transporte?: Transporte;
-}): Promise<{ readonly cofre: SecretProvider; readonly semProjecto: "sem_token_de_leitura" | null }> {
+}
+
+/** O leitor do projecto dos *tokens*, ou `null` sem o *token* de leitura no `base`. */
+export async function leitorDoProjectoDoWaba(o: OpcoesDoProjectoDoWaba): Promise<DopplerSecretProvider | null> {
   let token: string;
   try {
     token = await o.base.get(REF_DA_LEITURA_DO_WABA); // kamba:secrets-inventory dinamico a constante REF_DA_LEITURA_DO_WABA deste ficheiro e a dona do nome; alcanca doppler_meta_tokens_leitura
   } catch (erro) {
-    if (erro instanceof SecretAusenteError) return { cofre: o.base, semProjecto: "sem_token_de_leitura" };
+    if (erro instanceof SecretAusenteError) return null;
     throw erro;
   }
   const projecto = o.env[VARIAVEL_DO_PROJECTO_DO_WABA]?.trim() || PROJECTO_DO_WABA_POR_OMISSAO;
-  const leitor = new DopplerSecretProvider({
+  return new DopplerSecretProvider({
     ambiente: o.base.ambiente,
     projecto,
     // O *slug* do Doppler (`stg`, `prd`), e não o nome do ambiente: o projecto
@@ -166,7 +177,6 @@ export async function cofreDosTokensDoWaba(o: {
     tokenServico: token,
     transporte: o.transporte ?? transportePorFetch,
   });
-  return { cofre: new CofrePorFamilia({ base: o.base, projecto: leitor, familias: FAMILIAS_DOS_TOKENS_DO_WABA }), semProjecto: null };
 }
 
 /**

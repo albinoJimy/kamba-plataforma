@@ -20,7 +20,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from subprocessadores import cli, documentos
+from subprocessadores import aprovacao, cli, documentos
 from subprocessadores.inventario import CAMINHO
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -32,9 +32,10 @@ class Base(unittest.TestCase):
     def setUp(self) -> None:
         self.temporaria = tempfile.TemporaryDirectory()
         self.raiz = Path(self.temporaria.name)
-        destino = self.raiz / CAMINHO
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(RAIZ / CAMINHO, destino)
+        for relativo in (CAMINHO, aprovacao.CAMINHO):
+            destino = self.raiz / relativo
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(RAIZ / relativo, destino)
         self.addCleanup(self.temporaria.cleanup)
 
     def correr(self, *argumentos: str) -> tuple[int, str, str]:
@@ -48,7 +49,7 @@ class TestEscrever(Base):
     def test_escreve_os_dois_documentos_e_sai_com_zero(self) -> None:
         codigo, saida, _ = self.correr()
         self.assertEqual(codigo, 0)
-        for relativo in (documentos.CAMINHO_PUBLICO, documentos.CAMINHO_MAPA):
+        for relativo in (documentos.CAMINHO_PUBLICO, documentos.CAMINHO_MAPA, aprovacao.CAMINHO_GERADO):
             with self.subTest(documento=relativo):
                 self.assertTrue((self.raiz / relativo).is_file())
                 self.assertIn(relativo, saida)

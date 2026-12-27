@@ -39,7 +39,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0168"
-down_revision = "0163"
+down_revision = "0169"
 branch_labels = None
 depends_on = None
 # So acrescenta e so alarga listas: a versao anterior da aplicacao nao le a coluna nem chama as funcoes.

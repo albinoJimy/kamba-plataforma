@@ -139,7 +139,7 @@ function montar(inicial: Inicial = {}) {
   };
   const e: Encomendas = {
     ctx: { tenantId: TENANT, actor: { kind: inicial.actor ?? "agente", id: "a-1" }, traceId: "t" },
-    repo: repoBase(cliente as never, TENANT, "m"),
+    repo: repoBase(cliente as never, TENANT),
     emitir: cliente as never,
     agora: () => new Date("2026-12-25T10:00:00Z"),
   };

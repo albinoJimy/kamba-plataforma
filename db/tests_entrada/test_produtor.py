@@ -168,7 +168,7 @@ class TestOrderPaid(ComConsumidorDePagamentos):
 
     def _encomenda(self) -> tuple[str, str]:
         """Um tenant com registo de comercio e uma encomenda em `aguarda_pagamento`."""
-        tenant = factories.tenant(self.cursor, medusa_merchant_id=f"mer-{uuid.uuid4().hex[:8]}")
+        tenant = factories.tenant(self.cursor)
         contacto = factories.contacto(self.cursor, tenant)
         linhas = [{"sku": "ensaio", "nome": "Ensaio", "qty": 1, "preco_minor": TOTAL,
                    "preco_tipo": "fixo", "origem_preco": "offer_terms"}]

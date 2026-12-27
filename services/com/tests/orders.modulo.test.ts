@@ -530,7 +530,6 @@ function fotografiaConsistente(): Fotografia {
       {
         orderId: ENCOMENDA,
         intentKey: "ik-1",
-        medusaOrderId: "ord_1",
         estado: "aguarda_pagamento",
         version: 2,
         totalMinor: 1_250_000n,
@@ -553,13 +552,8 @@ test("regra 1: encomenda no Registo sem linha no espelho", () => {
   assert.equal(divergencias[0]?.orderId, null, "o espelho ainda não tem linha");
 });
 
-test("regra 2: espelho com id do Registo que o Registo não tem", () => {
-  const base = fotografiaConsistente();
-  const foto: Fotografia = { ...base, registo: [] };
-  const tipos = reconciliar(foto).map((d) => d.tipo);
-  assert.ok(tipos.includes("espelho_sem_encomenda"));
-  const critica = reconciliar(foto).find((d) => d.tipo === "espelho_sem_encomenda");
-  assert.equal(critica?.detalhe["critico"], true, "alerta crítico e não correcção");
+test("a regra 2 saiu: um espelho que o Registo não tem não abre divergência (KAM-417)", () => {
+  assert.deepEqual(reconciliar({ ...fotografiaConsistente(), registo: [] }), []);
 });
 
 test("regra 3: total ou linhas divergentes — vence o `lines_snapshot`", () => {
@@ -680,7 +674,7 @@ test("o Registo sem estado projectado não dá divergência de estado", () => {
 test("`aplicar` abre uma linha por divergência, e não corrige nada", async () => {
   // **O achado 2 da revisão adversarial**: `grep aplicar` nos ensaios devolvia
   // zero, pelo que o ramo morto do `corrigir` não era visível de lado nenhum.
-  // O que `aplicar` faz hoje é abrir a divergência — e nenhuma das cinco regras
+  // O que `aplicar` faz hoje é abrir a divergência — e nenhuma das quatro regras
   // tem correcção local, com o credor de cada uma escrito no módulo.
   const base = fotografiaConsistente();
   const foto: Fotografia = { ...base, espelho: [], reservas: [] };
@@ -723,7 +717,6 @@ test("nenhum `detalhe` de divergência leva dado pessoal", () => {
   const foto: Fotografia = {
     ...base,
     registo: [{ ...base.registo[0]!, estado: "cancelada", totalMinor: 1n }],
-    espelho: [{ ...base.espelho[0]!, medusaOrderId: "ord_fantasma" }],
     reservas: [],
   };
   const proibidos = ["telefone", "nome", "morada", "texto", "email", "msisdn", "bsuid"];

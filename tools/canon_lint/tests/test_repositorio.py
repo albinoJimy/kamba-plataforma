@@ -519,9 +519,12 @@ class TestMutacoes(ComCopia):
 
     def test_divida_vencida_falha(self) -> None:
         self.trocar(DOC03, "kamba_batch (BYPASSRLS, auditado)", "kamba_ops (BYPASSRLS, auditado)")
-        self.com_divida(DOC03, "kamba_ops", 1, criado_em="2026-10-17", expira_em="2026-11-16")
-        self.assertEqual(self.achados(datetime.date(2026, 11, 16)), [])
-        vencidas = self.achados(datetime.date(2026, 11, 17))
+        # Relativas a hoje: com datas fixas, uma extensao nova do canone ficava
+        # «no futuro» e o leitor recusava-a antes de avaliar a divida (KAM-417).
+        prazo = HOJE + datetime.timedelta(days=30)
+        self.com_divida(DOC03, "kamba_ops", 1, criado_em=HOJE.isoformat(), expira_em=prazo.isoformat())
+        self.assertEqual(self.achados(prazo), [])
+        vencidas = self.achados(prazo + datetime.timedelta(days=1))
         self.assertEqual({a.classe for a in vencidas}, {REGRA})
         self.assertIn("venceu", vencidas[0].mensagem)
 

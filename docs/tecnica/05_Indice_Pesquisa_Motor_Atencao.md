@@ -39,7 +39,7 @@ Engenheiros de dados, pesquisa e runtime (tool `search_products`), responsáveis
 ## 2. Princípios e decisões aplicáveis (ADRs)
 | ADR | Decisão (doc 00 §8) | Aplicação neste documento |
 |---|---|---|
-| ADR-003 | Medusa v2 sujeito a spike; **índice de pesquisa próprio** | O IDX não depende do modelo interno do Medusa: recebe `catalog.product_changed` (doc 06) e referencia produtos por `product_ref` opaco. Mudar de D3 não muda o índice. |
+| ADR-003 | Registo de comércio próprio no `platform` (D3, opção C); **índice de pesquisa próprio** | O IDX não depende do modelo interno do Registo: recebe `catalog.product_changed` (doc 06) e referencia produtos por `product_ref` opaco. Mudar de D3 não muda o índice. |
 | ADR-006 | Postgres 18 único; pgvector ≥ 0.8.7; filtro por tenant com `iterative_scan` ou partição | §7: Piloto sem índice ANN (busca exacta por tenant); Clusters com partição + `hnsw.iterative_scan`. |
 | ADR-007 | Preço e stock nunca em embeddings nem prompts; validador de citação | §4.2 (colunas proibidas), §6.3 (*join* vivo), §6.1 defeito D4. Acrescenta-se a verificação por `sku` citado, como pede o ADR. |
 | ADR-008 | Nenhum dado pessoal de produção sai de Angola sem procedimento APD | O **texto da consulta do cliente** enviado a um fornecedor de embeddings é transferência (INDÍCIO, `evidencia/E3` §2): o modo lexical é obrigatório (§6.5). |
@@ -674,7 +674,7 @@ Por tenant e por dia (`dat.metricas_pesquisa`, doc 06): consultas, `resultado` (
 | Transferência dos textos de consulta para embeddings; pseudonimização como saída | **INDÍCIO** (`evidencia/E3` §2) (a confirmar por parecer) | **D1** |
 | Meta Termos §4.7 (não treinar com dados da plataforma) — aplicação a dicionário/avaliação | CONFIRMADO com ressalva de leitura automática (`evidencia/E1`) | §14.1; verificar texto EN |
 | Dados do pagador no callback do facilitador (regra R8) | **NÃO VERIFICADO** | **D4** |
-| Integração com subscritores do Medusa (`catalog.product_changed`) | depende do spike | **D3** |
+| Quem emite o `catalog.product_changed` | Fechado: o COM, pelo *outbox* (D3, opção C) | **D3** |
 | Indexação e tráfego SEO em Angola | **NÃO VERIFICADO** | §13.3 |
 
 ## 18. Propostas de ADR

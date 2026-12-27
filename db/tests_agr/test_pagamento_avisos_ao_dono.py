@@ -710,6 +710,47 @@ class TestALimitacao(_ComLoja):
         self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_SEM_ARQUIVO))
 
 
+class TestSemAtendimento(_ComLoja):
+    """KAM-447. Um cliente pediu uma pessoa, e a loja nao tem o atendimento configurado."""
+
+    def passagem(self, status: str = "degraded", externo: str | None = None, ha_dias: int = 0, conversa: str | None = None) -> None:
+        self.semente.execute(
+            "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, status, motivo, external_id, opened_at) "
+            "VALUES (%s, %s, %s, %s, 'falar_com_a_loja', %s, %s)",
+            (str(uuid.uuid4()), self.tenant, conversa or self.conversa_do_cliente, status, externo,
+             self.agora - datetime.timedelta(days=ha_dias)))
+        self.addCleanup(self.semente.execute, "DELETE FROM platform.handoffs WHERE tenant_id = %s", (self.tenant,))
+
+    def test_o_dono_sabe_quantos_clientes_nao_chegaram_a_ninguem_numa_so_mensagem(self) -> None:
+        primeiro = self.evento(ad.SEM_ATENDIMENTO, payload={"conversation_id": self.conversa_do_cliente})
+        self.passagem()
+        # O mesmo cliente outra vez, e um pedido cujo prazo acabou sem ninguem, contam uma conversa.
+        self.passagem("timeout")
+        # Uma passagem que degradou por outra razao nao e falta de configuracao: nao traz este aviso.
+        self.passagem(conversa=self.conversa(factories.contacto(self.semente, self.tenant)))
+        self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertEqual(self.mensagens()[-1], ad.TEXTOS_AO_DONO["sem_atendimento_um"])
+        self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
+        outra = self.conversa(factories.contacto(self.semente, self.tenant))
+        self.passagem("timeout", conversa=outra)
+        segundo, terceiro = (
+            self.evento(ad.SEM_ATENDIMENTO, payload={"conversation_id": c}) for c in (outra, self.conversa_do_cliente)
+        )
+        self.assertEqual(self.avisar(), ("dono", 2))
+        self.assertEqual(self.mensagens()[-1], ad.TEXTOS_AO_DONO["sem_atendimento"].format(n=2))
+        for evento in (primeiro, segundo, terceiro):
+            self.assertEqual(self.estado(evento)[0], "enviado")
+
+    def test_o_que_ja_se_abriu_o_que_o_cliente_deixou_e_o_antigo_calam_se(self) -> None:
+        for nome, passagem in (("aberta", {"externo": "cw-1"}), ("cancelada", {"status": "cancelled"}), ("antiga", {"ha_dias": 8})):
+            with self.subTest(nome):
+                self.passagem(**passagem)
+                evento = self.evento(ad.SEM_ATENDIMENTO, payload={"conversation_id": self.conversa_do_cliente})
+                self.assertEqual(self.avisar(), ("dono", 0))
+                self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_JA_NAO_E))
+        self.assertEqual(self.mensagens(), [])
+
+
 class TestONumero(_ComLoja):
     """KAM-441. A Meta mexeu no numero da loja, e o dono le como ele esta agora."""
 

@@ -160,6 +160,18 @@ describe("a maquina de modos", () => {
     assert.equal(metricas.ler()[`${METRICA_TRANSICOES}:handoff_resolvido`], 1);
   });
 
+  it("**o segundo gatilho corre com a mesma tranca** (KAM-447): ninguem ve o modo do meio", async () => {
+    bd.semear(CONVERSA, { contact_id: CONTACTO, mode: "humano", last_human_activity_at: null });
+    const r = await maquina().disparar(
+      { tenantId: TENANT, conversationId: CONVERSA },
+      "handoff_resolvido",
+      "pausa_do_assistente",
+    );
+    assert.equal(r.modo, "pausada");
+    assert.equal(bd.vistas.filter((v) => v.sql === SQL_TRANCAR_CONVERSA).length, 1);
+    assert.equal(bd.vistas.filter((v) => v.sql === SQL_MUDAR_MODO).length, 2);
+  });
+
   it("o UPDATE leva o predicado da tabela, e nao «qualquer modo menos o destino»", async () => {
     bd.semear(CONVERSA, { contact_id: CONTACTO, mode: "humano", last_human_activity_at: null });
     await maquina().disparar(

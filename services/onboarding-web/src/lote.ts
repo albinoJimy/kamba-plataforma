@@ -71,6 +71,7 @@ import {
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
@@ -253,6 +254,15 @@ async function principal(): Promise<void> {
     const pararReleitura = setInterval(lerAReleitura, INTERVALO_DA_RELEITURA_MS);
     pararReleitura.unref();
     lerAReleitura();
+    // KAM-514: as credenciais do cofre que nada na base aponta. Uma volta de cada vez; por omissão só conta.
+    const semDono = await semDonoDoCofre({ lote, ambiente: config.ambiente, env: process.env, log });
+    let semDonoEmCurso: Promise<void> | null = null;
+    const procurarSemDono = (): void => {
+      if (semDono !== null) semDonoEmCurso ??= SEM_DONO.volta(semDono, log).finally(() => (semDonoEmCurso = null));
+    };
+    const pararSemDono = setInterval(procurarSemDono, INTERVALO_DO_SEM_DONO_MS);
+    pararSemDono.unref();
+    procurarSemDono();
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
@@ -318,6 +328,7 @@ async function principal(): Promise<void> {
     clearInterval(pararRetidos);
     clearInterval(pararModos);
     clearInterval(pararSms);
+    clearInterval(pararSemDono);
     // Os *workers* e as ligações deles — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.

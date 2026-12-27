@@ -1795,8 +1795,8 @@ services:
     # de ataque da pilha (E4) passa a alcancar pela rede **tudo** o que la vive,
     # como os outros quinze servicos de aplicacao que ja la estavam —
     #   * o `postgres`: separado da plataforma pelo papel, e nao pela rede; o
-    #     PUBLIC ainda tem CONNECT nas bases `postgres`, `kamba_chatwoot` e
-    #     `kamba_medusa` (divida 95 de `docs/dividas-documentais.md`);
+    #     PUBLIC ainda tem CONNECT nas bases `postgres` e `kamba_chatwoot`
+    #     (divida 95 de `docs/dividas-documentais.md`);
     #   * a `queue`, que desde o KAM-249 exige credencial: o `litellm` nao a
     #     recebe, e leva `NOAUTH`;
     #   * o `seaweedfs`, quando o perfil `sto-proprio` o levanta.
@@ -1886,7 +1886,7 @@ services:
 
   # ================================================================== dados
   postgres:
-    # PostgreSQL 18.6 + pgvector 0.8.7 (ADR-006). Bases `platform`, `medusa` e
+    # PostgreSQL 18.6 + pgvector 0.8.7 (ADR-006). Bases `platform` e
     # `chatwoot` criadas pelo `initdb`; a RLS e o KAM-004.
     image: pgvector/pgvector:0.8.7-pg18@sha256:2358fcba361ed2233a5ed81b5fe4ca779ccb304120ce531a3bf51c0ed7e2bc11
     <<: *endurecido

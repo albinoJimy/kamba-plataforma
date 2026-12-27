@@ -123,6 +123,7 @@ const GO_LIVE_COMPLETO: SinaisDeGoLive = {
   destinos: [{ provider: "anthropic", purpose: "conversa", status: "autorizado", tem_apd_ref: true }],
   dpaAceite: true,
   mapaRef: "1.0+0123456789ab",
+  mapaEsperado: "1.0+0123456789ab",
 };
 
 function montar(opcoes: { minimo?: number; goLive?: SinaisDeGoLive; ambiente?: string } = {}) {
@@ -770,6 +771,7 @@ describe("KAM-442: a activacao passa pelo gate de go-live", () => {
     ["destino_nao_autorizado", { ...GO_LIVE_COMPLETO, destinos: [{ provider: "a", purpose: "conversa", status: "pendente", tem_apd_ref: false }] }],
     ["dpa_em_falta", { ...GO_LIVE_COMPLETO, dpaAceite: false }],
     ["mapa_em_falta", { ...GO_LIVE_COMPLETO, mapaRef: null }],
+    ["mapa_desactualizado", { ...GO_LIVE_COMPLETO, mapaRef: "1.0+ba9876543210" }],
     ["destino_ilegivel", { ...GO_LIVE_COMPLETO, destinos: "ilegivel" }],
   ];
 
@@ -814,7 +816,7 @@ describe("KAM-442: a activacao passa pelo gate de go-live", () => {
   });
 
   it("uma loja ja activa continua activa, e o gate nem se consulta", async () => {
-    const m = montar({ ambiente: "prod", goLive: { destinos: "ilegivel", dpaAceite: false, mapaRef: null } });
+    const m = montar({ ambiente: "prod", goLive: { destinos: "ilegivel", dpaAceite: false, mapaRef: null, mapaEsperado: null } });
     m.maquina.semear({ onboardingId: CASO_A, tenantId: A, fase: "activo" });
     assert.equal(await m.activacao.activar(CASO_A), "activo");
     assert.deepEqual(m.vistos, []);

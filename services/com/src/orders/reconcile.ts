@@ -1,25 +1,28 @@
 /**
- * A reconciliação Registo ↔ espelho: as cinco regras de §10.3 (critério 7).
+ * A reconciliação Registo ↔ espelho: quatro das cinco regras de §10.3 (critério 7).
  *
  * ```text
  * 1 orfao_no_registo        encomenda no Registo sem linha no espelho  -> completar
- * 2 espelho_sem_encomenda   espelho com medusa_order_id sem Registo    -> alerta critico
  * 3 divergencia_de_linhas   total ou linhas != lines_snapshot          -> vence o snapshot
  * 4 reserva_sem_encomenda   reserva activa sem aguarda_pagamento       -> corrigir pelo COM
  * 5 estado_divergente       estado do Registo != estado do espelho     -> vence o espelho
  * ```
  *
+ * ## A regra 2 saiu com o Medusa (KAM-417)
+ *
+ * Era `espelho_sem_encomenda`: um espelho com o id de um Registo externo que esse
+ * Registo não tinha. Com o registo próprio (D3, opção C) não há Registo externo
+ * nem id dele, e a regra ficou sem objecto. Os números das outras não mudam, e a
+ * base continua a aceitar o tipo (`CHECK` da `0030`), que ninguém escreve.
+ *
  * ## A decisão é **pura** e a escrita é separada
  *
  * `reconciliar` não toca na base nem no Registo: recebe as duas fotografias e
- * devolve as divergências. É o que torna as cinco regras mediáveis sem
- * PostgreSQL e sem Medusa — e **não haver Medusa é um facto**, não uma
- * conveniência: o KAM-042 registou que «o Registo da opção B é um Medusa que não
- * existe em `infra/compose/`», e o KAM-043 repetiu-o. Uma regra escrita dentro
- * de um cliente HTTP que ninguém pode correr era uma regra não medida.
+ * devolve as divergências. É o que torna as regras mediáveis sem
+ * PostgreSQL.
  *
  * `aplicar` escreve o que é **local**: abre a divergência em
- * `order_reconciliation_issues`. **E hoje é só isso**, em todas as cinco
+ * `order_reconciliation_issues`. **E hoje é só isso**, em todas as
  * regras.
  *
  * ## Nenhuma regra tem correcção local, e a razão é por regra
@@ -39,9 +42,6 @@
  *                         Inventá-la aqui era escrever um `lines_snapshot` que
  *                         nenhum cliente confirmou, e o snapshot é imutável a
  *                         partir daí
- * 2 espelho_sem_encomenda alerta crítico, e **não** correcção: apagar o espelho
- *                         porque o Registo não o tem era deixar o Registo
- *                         decidir o que o §10.1 lhe recusa
  * 3 divergencia_de_linhas vence o `lines_snapshot`, que já está escrito: a
  *                         correcção é do lado do Registo
  * 4 reserva_sem_encomenda libertar ou refazer a reserva é `releaseReservation` /
@@ -50,10 +50,9 @@
  *                         actualiza é o **Registo**
  * ```
  *
- * As quatro correcções que sobram tocam todas o Registo, passam pela porta
- * `CommerceRegistry` e ficam **NÃO VERIFICADAS** enquanto não houver Medusa em
- * `infra/compose/` contra o que as correr. O que este ticket entrega da AC-7 é
- * a **decisão** das cinco regras (medida, função pura), a escrita da
+ * As correcções tocam todas o Registo e passam pela porta `CommerceRegistry`.
+ * **Ninguém chama este ficheiro fora dos ensaios.** O que existe da AC-7 é
+ * a **decisão** das regras (medida, função pura), a escrita da
  * divergência e a consulta da métrica.
  *
  * ## E a reconciliação nunca poderia escrever `paga`
@@ -79,10 +78,9 @@ import type { Encomendas } from "./transition.ts";
  */
 export const TABELA_DAS_DIVERGENCIAS = "platform.order_reconciliation_issues";
 
-/** Os cinco tipos, pela ordem em que o §10.3 escreve as regras. */
+/** Os tipos que se escrevem, pela ordem em que o §10.3 escreve as regras. */
 export const TIPOS_DE_DIVERGENCIA = [
   "orfao_no_registo",
-  "espelho_sem_encomenda",
   "divergencia_de_linhas",
   "reserva_sem_encomenda",
   "estado_divergente",
@@ -116,7 +114,6 @@ export interface EncomendaNoRegisto {
 export interface EncomendaNoEspelho {
   readonly orderId: string;
   readonly intentKey: string;
-  readonly medusaOrderId: string | null;
   readonly estado: OrderState;
   readonly version: number;
   readonly totalMinor: bigint;
@@ -184,16 +181,15 @@ function assinaturaDasLinhas(
 }
 
 /**
- * As cinco regras, sobre as duas fotografias. Função pura.
+ * As regras, sobre as duas fotografias. Função pura.
  *
  * A ordem das divergências devolvidas é a das regras, e não a dos dados: quem
  * as aplica trata primeiro o que completa o espelho (regra 1), porque as outras
- * quatro falam de linhas que já existem.
+ * falam de linhas que já existem.
  */
 export function reconciliar(foto: Fotografia): readonly Divergencia[] {
   const divergencias: Divergencia[] = [];
   const porIntentKey = new Map(foto.espelho.map((o) => [o.intentKey, o]));
-  const registoPorId = new Map(foto.registo.map((o) => [o.registoId, o]));
   const porOrderId = new Map(foto.espelho.map((o) => [o.orderId, o]));
 
   // Regra 1: no Registo e não no espelho.
@@ -206,27 +202,6 @@ export function reconciliar(foto: Fotografia): readonly Divergencia[] {
           intent_key: encomenda.intentKey,
           registo_id: encomenda.registoId,
           estado_no_registo: encomenda.estado,
-        },
-      });
-    }
-  }
-
-  // Regra 2: no espelho, com id do Registo, e o Registo não a tem. **Alerta
-  // crítico** e não correcção: o espelho é a autoridade do ciclo de vida, e
-  // apagá-lo por o Registo não a ter era deixar o Registo decidir o que o §10.1
-  // lhe recusa.
-  for (const encomenda of foto.espelho) {
-    if (
-      encomenda.medusaOrderId !== null &&
-      !registoPorId.has(encomenda.medusaOrderId)
-    ) {
-      divergencias.push({
-        tipo: "espelho_sem_encomenda",
-        orderId: encomenda.orderId,
-        detalhe: {
-          medusa_order_id: encomenda.medusaOrderId,
-          estado: encomenda.estado,
-          critico: true,
         },
       });
     }
@@ -323,7 +298,7 @@ export interface Aplicacao {
  *
  * As correcções que tocam o Registo passam pela porta e **não** estão aqui: ver
  * a nota do módulo. O que fica garantido é o que o critério 7 pede por escrito —
- * as cinco regras cobertas, a divergência registada, e a causa
+ * as regras cobertas, a divergência registada, e a causa
  * `reconciliacao` em toda a transição que a reconciliação provoque.
  */
 export async function aplicar(

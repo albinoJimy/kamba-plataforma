@@ -26,7 +26,7 @@
  *
  * A distinção é a que o §3.32 escreveu para o `x-kamba-hnd-bot`, e os dois são
  * necessários: o primeiro sozinho dava a quem o tivesse o acesso a **todos** os
- * tenants. O `lint_arch medusa` tem uma sentinela que exige o `x-kamba-tenant`
+ * tenants. O `lint_arch api-interna` tem uma sentinela que exige o `x-kamba-tenant`
  * em qualquer rota `/internal/*` do COM — **estava verde sobre zero rotas**, e
  * este ficheiro é o primeiro objecto dela.
  *
@@ -217,8 +217,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
  * catálogo, com o tenant no `x-kamba-tenant` e o `actor` `dono` no corpo, e a
- * escrita passa pelo CAS do módulo `produtos`. O Medusa Admin continua sem
- * superfície (DoD do KAM-099).
+ * escrita passa pelo CAS do módulo `produtos`.
  */
 export const ROTAS = [
   "/internal/offer-view",
@@ -492,7 +491,7 @@ function responder(resultado: ResultadoDaRota): Response {
  * apanha é o `tests/api.rotas.test.ts`.
  *
  * Os caminhos escrevem-se aqui e não nos ficheiros por assunto, porque é aqui que
- * o `x-kamba-tenant` se exige — é o que o `lint_arch medusa` pede a quem nomeia uma
+ * o `x-kamba-tenant` se exige — é o que o `lint_arch api-interna` pede a quem nomeia uma
  * rota `/internal/*`.
  */
 const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {

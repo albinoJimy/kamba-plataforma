@@ -84,6 +84,7 @@ const NOMES_DOS_AVISOS: Readonly<Record<string, string>> = {
   "order.exception": "Pedido de cancelamento",
   "catalog.name_reviewed": "Nome de produto decidido",
   "tenant.limitation_changed": "Limitação da loja",
+  "conversation.handoff_blocked": "Cliente à espera de uma pessoa",
   "channel.updated": "Mudança no número de WhatsApp da loja",
 };
 
@@ -93,6 +94,8 @@ const A_PAGINA_DO_CANAL: ReadonlySet<string> = new Set(["tenant.limitation_chang
 function lista(avisos: readonly AvisoAoDono[]): string {
   const linhas = avisos.map((a) => {
     const nome = escapar(NOMES_DOS_AVISOS[a.tipo] ?? "Aviso");
+    // KAM-447: não há página do painel que o resolva, e o aviso sai sem ligação.
+    if (a.tipo === "conversation.handoff_blocked") return `<li>${nome}, ${escapar(dataEmLuanda(a.criadoAt))}</li>`;
     const que =
       a.orderId === null || a.numeroPublico === null
         ? `<a href="/painel/${A_PAGINA_DO_CANAL.has(a.tipo) ? "canal" : "produtos"}">${nome}</a>`

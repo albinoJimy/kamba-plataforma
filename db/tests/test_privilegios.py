@@ -2012,6 +2012,22 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: KAM-514: so o lote, que a escreve, a le e esquece o que ganhou dono. Nem o `kamba_app` le: diz que nomes ha no cofre.
+ESPERADO_POR_TABELA.update(
+    {
+        "cofre_sem_dono": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT", "INSERT", "UPDATE", "DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+        }
+    }
+)
+
 #: As importacoes por CSV (KAM-390). **Da aplicacao**, por coluna: o COM cria,
 #: avanca e fecha como `kamba_app`, e nao apaga. Quem apaga e a purga do
 #: encerramento, como `kamba_batch`, que so le o `tenant_id`.

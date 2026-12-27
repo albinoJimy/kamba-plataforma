@@ -81,8 +81,7 @@
  * (`tokenDoWabaPeloCofre`, a `kek_token_cliente` e o ambiente que o lançador
  * do cofre enche, ADR-L002), pelo `proxy-saida`. **A revogação está ligada
  * desde o KAM-233** ao LiteLLM (a chave pelo alias) e ao Chatwoot (a conta
- * suspensa), na rede interna; a Medusa continua sem adaptador (D3), e a saga
- * não lhe deixa recurso. Uma fase que precise de uma porta sem adaptador falha
+ * suspensa), na rede interna. Uma fase que precise de uma porta sem adaptador falha
  * pelo nome e fica parada, com alerta — nunca «feita» sem o lado de fora saber.
  * **Um LiteLLM sem base também**: um proxy que arranque sem a `kamba_litellm`
  * (a base dele desde o KAM-247) responde 500 ao `/key/list` (medido), e a fase
@@ -107,6 +106,7 @@ import { LIGACOES_DE_UM_CONSUMIDOR_LEVE, LIMITES_DO_CONSUMO, healthz } from "@ka
 import {
   CicloDaActivacao,
   filaDoTeste,
+  type MapaDeTratamentos,
   type ResultadoDoCicloDaActivacao,
 } from "@kamba/core-ts/activacao";
 import type { Logger } from "@kamba/core-ts/logger";
@@ -227,6 +227,7 @@ import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
+import { SEM_DONO } from "./cofre.ts";
 import { RELEITURA } from "./releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./retidos.ts";
 
@@ -441,9 +442,8 @@ export const VARIAVEIS_DA_REVOGACAO = {
  * o *token* do WABA, para que uma rotação não peça reinício. A conta lê-se da
  * `handoff_accounts` pela ligação do lote (`arquivarContaDoTenant`, a mesma
  * função do `archiveAccount` do `HandoffProvider`). Sem a base de um deles no
- * ambiente, essa porta fica sem adaptador e a fase pára nela, com alerta. O
- * canal da Medusa e a *inbox* continuam sem adaptador (D3, e a saga não os
- * cria), e só se chamam quando a saga os registou. **As sessões do painel**
+ * ambiente, essa porta fica sem adaptador e a fase pára nela, com alerta. A
+ * *inbox* continua sem adaptador, e só se chama quando a saga a registou. **As sessões do painel**
  * cortam-se na `platform.painel_revogacao` da `0084` (KAM-236), pela ligação do
  * `kamba_app` e sob a RLS do tenant que sai (`RevogacoesNaBase`, a mesma do
  * painel): o `kamba_batch` não tem `INSERT` nela.
@@ -819,6 +819,8 @@ export interface OpcoesDoProcesso {
   readonly guia?: { readonly origem: string };
   /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
   readonly ambiente?: string | undefined;
+  /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
+  readonly mapa?: MapaDeTratamentos | undefined;
 }
 
 /**
@@ -1015,6 +1017,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     fila: (maquina) => filaDoTeste(servico, maquina),
     // KAM-442: em `prod`, sem o gate de go-live a loja não se activa.
     ambiente: o.ambiente,
+    mapa: o.mapa,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
   });
   // KAM-239: a lista sobre a base, os dois gates do guia e o `es_falhado` na
@@ -1374,6 +1377,8 @@ export function criarApp(
         SUSPENSAS.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
+        // KAM-514: as credenciais do cofre que nada na base aponta.
+        SEM_DONO.exposicao() +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
         METRICAS_DA_GUARDA.exposicao(),
       200,

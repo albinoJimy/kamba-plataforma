@@ -165,7 +165,7 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 | `query.resolved` / `query.unresolved` / `query.handoff` | AGR | DAT (`assistant_queries`, sinal de procura), IDX (dicionário), Ops | conversa | P1 | P |
 | `tenant.approved` | TEN | Provisioning (gatilho da saga; `10` §5.1) | tenant | P0 | P |
 | `tenant.activated` / `.suspended` / `.reactivated` / `.closed` | TEN | IDX (`visivel`), CHR (cache de estado), DAT | tenant | P0 | P |
-| `catalog.product_changed` | COM (subscritor Medusa — **D3**) | IDX (reindexa) | product | P0 | P |
+| `catalog.product_changed` | COM | IDX (reindexa) | product | P0 | P |
 | `catalog.price_changed` | COM | DAT (`preco_obs`, D) | product | P0 | P |
 | `stock.reserved` / `.released` / `.adjusted` / `.low` | COM | DAT; `.low` → AGR (avisa dono) | sku | P0 | P |
 | `consent.recorded` / `consent.withdrawn` | CHR | DAT, `ads` (D), IDX | contact | P1 | P |
@@ -653,7 +653,7 @@ O Score tem contrato próprio com consentimento da PME por exportação, versão
 | Agregados anónimos entre tenants compatíveis com a política Meta | **NÃO VERIFICADO** | D2 |
 | Enquadramento do Score como informação de crédito; papel do BNA | **NÃO VERIFICADO** | D8 e **decisão nova D11** (proposta) |
 | Dados do pagador/instrumento no callback do facilitador (anti-circularidade) | **NÃO VERIFICADO** | D4 |
-| Subscritores do Medusa para `catalog.*` e `stock.*` | depende do spike | D3 |
+| Quem emite `catalog.*` e `stock.*` | Fechado: o COM, pelo *outbox* (D3, opção C, 2026-12-22) | D3 |
 | Langfuse (Cloud ou self-host) e residência dos *traces* | depende de D1 | §14 |
 | Volume do Piloto (nº de eventos/dia) para dimensionar partições e filas | desconhecido | medir nas primeiras 4 semanas |
 | Meta Termos §4.7 e uso de dados para Score/ML | CONFIRMADO com ressalva de leitura automática | verificar texto EN |

@@ -22,7 +22,7 @@
  * também. Estão aqui como números, e o dicionário diz que são proposta.
  */
 
-import type { InboxDeAtendimento, RegistoDeCanalDeComercio, CanalDoCliente } from "../provisioning/contrato.ts";
+import type { InboxDeAtendimento, CanalDoCliente } from "../provisioning/contrato.ts";
 
 /** As sete fases, pela ordem do bloco. O `CHECK` da revisão tem as mesmas. */
 export const FASES = [
@@ -55,7 +55,7 @@ export type EstadoDaFase = (typeof ESTADOS_DA_FASE)[number];
  *   canal        D1    o CHR deixa de encaminhar, a subscrição cancela-se
  *   pendentes    D7    encomendas, reservas e reembolsos fechados
  *   exportacao   D7    o pacote ao titular
- *   revogacao    D7    chave, conta, canal Medusa, entitlements; `tenant.closed`
+ *   revogacao    D7    chave, conta, entitlements; `tenant.closed`
  *   purga        D30   os dados operacionais
  *   certificado  D30   o certificado de eliminação
  */
@@ -163,7 +163,6 @@ export interface PortasDaRevogacao {
      */
     revogarDoTenant(tenantId: string): Promise<"revogada" | "inexistente">;
   };
-  readonly canalDeComercio: Pick<RegistoDeCanalDeComercio, "arquivar">;
   readonly inbox: Pick<InboxDeAtendimento, "desligar">;
   /** A conta do Chatwoot do tenant, arquivada: o `archiveAccount` do `HandoffProvider`. */
   readonly contaDeAtendimento: {

@@ -11,6 +11,7 @@
 
 export {
   ACONTECIMENTOS,
+  AtendimentoPorConfigurarError,
   DIRECCOES,
   ESTADOS,
   OUTCOMES,
@@ -76,6 +77,7 @@ export {
   METRICA_HANDOFFS,
   METRICA_PENDENTES,
   METRICA_PERDIDAS,
+  METRICA_POR_CONFIGURAR,
   MOTIVOS_DA_PERDA,
   METRICA_RECUSAS,
   MetricaDesconhecidaError,
@@ -86,6 +88,7 @@ export {
 export {
   SQL_ABRIR_HANDOFF,
   SQL_CONTA,
+  SQL_EMITIR_POR_CONFIGURAR,
   SQL_FECHAR,
   SQL_FORA_DO_SLA,
   SQL_GUARDAR_CONTA,
@@ -123,7 +126,17 @@ export {
   type PedidoDeRetoma,
 } from "./retoma.ts";
 
-export { Handoff, MOTIVOS_SEM_GRAFO, NOTA_SEM_EFEITO, codigoDoErro, type Dependencias, type DesfechoDoEspelho, type FilaDoEspelho } from "./provedor.ts";
+export {
+  Handoff,
+  MOTIVOS_SEM_GRAFO,
+  NOTA_SEM_EFEITO,
+  RECUO_POR_CONFIGURAR_MS,
+  TENTATIVAS_POR_CONFIGURAR,
+  codigoDoErro,
+  type Dependencias,
+  type DesfechoDoEspelho,
+  type FilaDoEspelho,
+} from "./provedor.ts";
 export {
   FILA_DO_ESPELHO,
   JOB_DO_ESPELHO,

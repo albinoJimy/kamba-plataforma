@@ -83,7 +83,7 @@ class TestImportacao(ComBase):
         self.tenant = self.loja()
 
     def loja(self) -> str:
-        tenant = factories.tenant(self.cursor, medusa_merchant_id=f"mer-{uuid.uuid4().hex[:8]}")
+        tenant = factories.tenant(self.cursor)
         factories.entitlement(self.cursor, tenant, modulo="pagamentos", limites={"manual_max_minor": 10**9})
         return tenant
 

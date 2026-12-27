@@ -662,6 +662,7 @@ POLITICA: Final[tuple[Classe, ...]] = (
 SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.entitlements": "limites do plano",
     "platform.evt_subscricoes": "configuracao de consumidores",
+    "platform.cofre_sem_dono": "nomes de segredos com sufixo aleatorio, sem valor e sem tenant (KAM-514)",
     "platform.evt_agregado_seq": "contador por agregado",
     "platform.hmac_key_versions": "versoes de chave, sem chave",
     "platform.order_state_graph": "grafo de estados, sem tenant",

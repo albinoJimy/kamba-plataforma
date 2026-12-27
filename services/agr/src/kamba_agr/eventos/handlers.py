@@ -398,6 +398,7 @@ TIPOS_PARA_O_DONO: Final = (
     "order.exception",
     "catalog.name_reviewed",
     "tenant.limitation_changed",
+    "conversation.handoff_blocked",
     "channel.updated",
 )
 

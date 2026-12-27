@@ -946,6 +946,12 @@ TABELAS_PONTOS_DE_STOCK = ("stock_levels", "stock_points")
 #: insere e resolve por coluna, e **ninguem apaga**).
 TABELAS_PAINEL_DE_GESTAO = ("order_corrections",)
 
+#: O que a revisao das credenciais sem dono (KAM-514) acrescenta, pelo nome.
+#:
+#: Uma tabela, **sem `tenant_id`**: os segredos do cofre que nada na base aponta, e por isso sem loja a quem os atribuir.
+#: Guarda nomes e nunca valores, e so o `kamba_batch` lhe chega.
+TABELAS_CREDENCIAIS_SEM_DONO = ("cofre_sem_dono",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -991,12 +997,19 @@ TABELAS = tuple(
         + TABELAS_COMPROVATIVO_DE_TRANSFERENCIA
         + TABELAS_PONTOS_DE_STOCK
         + TABELAS_PAINEL_DE_GESTAO
+        + TABELAS_CREDENCIAIS_SEM_DONO
     )
 )
 
-#: O que existe em `platform` antes da revisao do painel de gestao (KAM-411), que e o topo da cadeia
+#: O que existe em `platform` antes da revisao das credenciais sem dono (KAM-514), que e o topo da cadeia
 #: desde ela.
-TABELAS_ANTES_DO_PAINEL_DE_GESTAO = tuple(sorted(set(TABELAS) - set(TABELAS_PAINEL_DE_GESTAO)))
+TABELAS_ANTES_DAS_CREDENCIAIS_SEM_DONO = tuple(sorted(set(TABELAS) - set(TABELAS_CREDENCIAIS_SEM_DONO)))
+
+#: O que existe em `platform` antes da revisao do painel de gestao (KAM-411).
+#: Deriva do de cima desde o KAM-514.
+TABELAS_ANTES_DO_PAINEL_DE_GESTAO = tuple(
+    sorted(set(TABELAS_ANTES_DAS_CREDENCIAIS_SEM_DONO) - set(TABELAS_PAINEL_DE_GESTAO))
+)
 
 #: O que existe em `platform` antes da revisao dos pontos de stock (KAM-391).
 #: Deriva do de cima desde o KAM-411.

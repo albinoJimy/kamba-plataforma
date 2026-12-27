@@ -5,9 +5,8 @@
 # de FQDN). `make supply-chain` falha se o ficheiro faltar, se `por_omissao`
 # deixar de ser `negar`, ou se um destino nao tiver nome (`*`, IP, CIDR).
 #
-# Hoje o servico e o esqueleto do KAM-001 (`/healthz`) e nao abre ligacao
-# nenhuma para fora. O adaptador de comercio fala com o Medusa na rede
-# interna (KAM-042).
+# O servico nao abre ligacao nenhuma para fora: o registo de comercio e o esquema
+# `platform`, na base da pilha (ADR-003).
 #
 # Cada destino: `fqdn`, `porta`, `protocolo`, `razao` e `ticket` (KAM-NNN).
 # Ligacoes a outros servicos da pilha (base de dados, fila) nao sao saidas: sao

@@ -200,14 +200,15 @@ class TestOManifestoDasDecisoes(unittest.TestCase):
             [linha.id for linha in linhas], ["H3", "H4", "D3", "D4", "D5", "D1", "P0"]
         )
 
-    def test_nenhuma_linha_esta_confirmada_e_isso_e_o_resultado(self) -> None:
-        """A leitura de 2026-11-06: sete tickets fundidos, zero `confirmada`.
+    def test_so_a_d3_esta_confirmada_e_isso_e_o_resultado(self) -> None:
+        """Sete tickets fundidos, uma `confirmada`: a D3, decidida pelo fundador a 2026-12-22 (KAM-381).
 
         Prende o número para que ninguém o leia como «ainda não medimos»: foi
         medido, e o resultado é este.
         """
         linhas, _ = recolha.ler_decisoes(RAIZ)
-        self.assertEqual([linha.estado for linha in linhas], ["inconclusiva"] * 7)
+        self.assertEqual([linha.id for linha in linhas if linha.estado == "confirmada"], ["D3"])
+        self.assertEqual([linha.estado for linha in linhas].count("inconclusiva"), 6)
 
     def test_cada_ponteiro_existe_na_arvore(self) -> None:
         linhas, _ = recolha.ler_decisoes(RAIZ)

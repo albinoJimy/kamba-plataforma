@@ -1850,8 +1850,11 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.conta_bancaria_confirmar(p_codigo_resumo text, p_contact_id uuid)",
     )
 
-    #: KAM-441: os canais de uma conta da Meta, e a contagem dos avisos em vigor. So o `kamba_resolver`.
-    AVISOS_DA_META_NA_ALLOWLIST = ("platform.canais_do_waba(p_waba_id text)", "platform.canais_com_aviso()")
+    #: KAM-441: os canais de uma conta da Meta e a contagem dos avisos em vigor, so do `kamba_resolver`; e se a loja do
+    #: contexto esta a encerrar, so do `kamba_app`.
+    AVISOS_DA_META_NA_ALLOWLIST = (
+        "platform.canais_do_waba(p_waba_id text)", "platform.canais_com_aviso()", "platform.loja_a_encerrar()",
+    )
 
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("

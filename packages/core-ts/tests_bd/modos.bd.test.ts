@@ -957,12 +957,15 @@ describe("os modos da conversa contra a base", () => {
     it("**so a pausa da passagem degradada sai quando o cliente escreve** (KAM-333, decisao 2A)", async () => {
       // A revisao adversarial: o «PARAR» e o abuso nao deixam passagem `degraded`, e em `bot`
       // o gate le a finalidade `transacao`, que o PARAR nao revoga — o AGR respondia.
-      type Passagem = { readonly status: string; readonly ha: number };
+      type Passagem = { readonly status: string; readonly ha: number; readonly externo?: string };
       const casos: Record<string, { readonly passagens: readonly Passagem[]; readonly parou?: number; readonly sai: boolean }> = {
         degradada: { passagens: [{ status: "degraded", ha: 3600_000 }], sai: true },
         // KAM-459: o turno repetido do AGR pausa com a passagem que o cliente ja cancelou.
         cancelada: { passagens: [{ status: "cancelled", ha: 3600_000 }], sai: true },
         canceladaEParou: { passagens: [{ status: "cancelled", ha: 3600_000 }], parou: 60_000, sai: false },
+        // KAM-447: as 23 h acabaram, e a passagem nunca chegou a ninguem.
+        expirouSemNinguem: { passagens: [{ status: "timeout", ha: 24 * 3600_000 }], sai: true },
+        expirouComUmColega: { passagens: [{ status: "timeout", ha: 24 * 3600_000, externo: "cw-1" }], sai: false },
         semPassagem: { passagens: [], sai: false },
         parouDepois: { passagens: [{ status: "degraded", ha: 3600_000 }], parou: 60_000, sai: false },
         parouAntes: { passagens: [{ status: "degraded", ha: 3600_000 }], parou: 2 * 3600_000, sai: true },
@@ -974,9 +977,9 @@ describe("os modos da conversa contra a base", () => {
         await forcar(conversa.id, "pausada", null);
         for (const [i, p] of caso.passagens.entries()) {
           await admin.query(
-            "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status, opened_at) " +
-              "VALUES ($1, $2, $3, 'ensaio', $4, $5)",
-            [`h-2a-${nome}-${i}-${conversa.id}`, tenantA, conversa.id, p.status, new Date(T0.getTime() - p.ha)],
+            "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status, opened_at, external_id) " +
+              "VALUES ($1, $2, $3, 'ensaio', $4, $5, $6)",
+            [`h-2a-${nome}-${i}-${conversa.id}`, tenantA, conversa.id, p.status, new Date(T0.getTime() - p.ha), p.externo ?? null],
           );
         }
         if (caso.parou !== undefined) {

@@ -62,12 +62,11 @@ import {
   SQL_RESERVAR,
   SQL_TRANCAR_OFERTAS_DA_ENCOMENDA,
 } from "../src/reservations/consultas.ts";
-import { SQL_MERCHANT_DO_TENANT, repoBase } from "../src/repo-base/index.ts";
+import { SQL_TENANT_EXISTE, repoBase } from "../src/repo-base/index.ts";
 
 const TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60";
 const ORDEM = "9b2f6c1a-7e3d-4c80-b5a1-2d9e8f7a6b50";
 const EVENTO = "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d44";
-const MERCHANT = "merch-de-ensaio";
 const TOTAL = 24_500_000;
 const AGORA = new Date("2026-11-10T10:00:05.000Z");
 /** O `now()` da transacção, que a base falsa escreve como o `order_entrega_presa`. */
@@ -154,9 +153,9 @@ function baseFalsa(inicial: Inicial) {
       vistas.push({ sql, valores });
       const vazio = { rows: [] as Record<string, unknown>[], rowCount: 0 };
 
-      if (sql === SQL_MERCHANT_DO_TENANT) {
+      if (sql === SQL_TENANT_EXISTE) {
         return {
-          rows: [{ medusa_merchant_id: MERCHANT, medusa_sales_channel_id: null }],
+          rows: [{ existe: 1 }],
           rowCount: 1,
         };
       }
@@ -600,7 +599,7 @@ function encomendas(base: ReturnType<typeof baseFalsa>, kind: string, id: string
       actor: { kind: kind as "dono", id },
       traceId: "t-1",
     },
-    repo: repoBase(base.cliente, TENANT, MERCHANT),
+    repo: repoBase(base.cliente, TENANT),
     emitir: base.cliente,
     agora: () => AGORA,
   };
