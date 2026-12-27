@@ -27,7 +27,7 @@ import { explodir } from "../src/entrada/explosao.ts";
 import { SQL_RELIGAR_CANAL } from "../src/onboarding/consultas.ts";
 import { decidir } from "../src/outbound/decisao.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
-import { apagarTenant, criarCanal, criarTenant, ligar } from "./apoio.ts";
+import { activarTenant, apagarTenant, criarCanal, criarTenant, ligar } from "./apoio.ts";
 
 const H = 3_600_000;
 const T0 = new Date("2026-12-27T12:00:00.000Z");
@@ -114,6 +114,8 @@ describe("os avisos da Meta contra a base", () => {
     invalidados = [];
     loja = await criarTenant(admin, `meta-a ${randomUUID()}`);
     outra = await criarTenant(admin, `meta-b ${randomUUID()}`);
+    // Uma loja que já vende: numa por abrir, religar deixa o canal `pendente` até à activação (KAM-543).
+    await activarTenant(admin, loja);
     const novo = async (tenantId: string) => {
       const c = await criarCanal(admin, tenantId);
       const waba = `W${randomUUID().slice(0, 18)}`;

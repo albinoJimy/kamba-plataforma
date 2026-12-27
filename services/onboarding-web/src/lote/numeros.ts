@@ -30,11 +30,11 @@ export async function conferenciaDosNumeros(o: {
     return null;
   }
   const versao = versaoDaGraph(o.env);
-  const tokenDoWaba = tokenDoWabaPeloCofre({ bd: o.lote, cofre: o.cofreDosTokens });
+  const doWaba = tokenDoWabaPeloCofre({ bd: o.lote, cofre: o.cofreDosTokens });
   return () =>
     conferirNumeros({
       lote: o.lote,
-      tokenDoWaba,
+      tokenDoWaba: doWaba,
       anelDoPepper: anel,
       versao,
       ...(o.buscar === undefined ? {} : { buscar: o.buscar }),

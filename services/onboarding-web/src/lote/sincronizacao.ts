@@ -16,12 +16,12 @@ export function sincronizacaoDasLojas(o: {
   readonly buscar?: typeof fetch;
   readonly agora?: () => Date;
 }): () => Promise<VoltaDaSincronizacao> {
-  const tokenDoWaba = tokenDoWabaPeloCofre({ bd: o.lote, cofre: o.cofreDosTokens });
+  const doWaba = tokenDoWabaPeloCofre({ bd: o.lote, cofre: o.cofreDosTokens });
   const versao = versaoDaGraph(o.env);
   return () =>
     sincronizarLojas({
       lote: o.lote,
-      tokenDoWaba,
+      tokenDoWaba: doWaba,
       versao,
       log: o.log,
       metricas: METRICAS_DA_COEXISTENCIA,

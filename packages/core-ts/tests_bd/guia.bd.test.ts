@@ -667,6 +667,7 @@ describe("o número ligado é o do dono (KAM-541)", () => {
     lote = novoPool("batch");
     const app = novoPool("app");
     repositorio = guiaNaBase({ pool: app as unknown as PoolDaInscricao });
+    const doWaba = tokenDoWabaPeloCofre({ bd: lote as unknown as ConjuntoSql, cofre: cofreDosTokens });
     const { processo } = await arrancar({
       lote: lote as unknown as ConjuntoSql,
       app: app as unknown as ConjuntoSql,
@@ -677,7 +678,7 @@ describe("o número ligado é o do dono (KAM-541)", () => {
       conferirNumeros: () =>
         conferirNumeros({
           lote: lote as unknown as ConjuntoSql,
-          tokenDoWaba: tokenDoWabaPeloCofre({ bd: lote as unknown as ConjuntoSql, cofre: cofreDosTokens }),
+          tokenDoWaba: doWaba,
           anelDoPepper: [PEPPER, null],
           buscar: naGraph,
         }),
