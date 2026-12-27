@@ -57,7 +57,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`registo-por-decidir.md`](registo-por-decidir.md), e o KAM-541 o
 [`numero-por-confirmar.md`](numero-por-confirmar.md), e o KAM-547 o
 [`activacao-parada.md`](activacao-parada.md), e o KAM-543 o
-[`sincronizacao-da-loja.md`](sincronizacao-da-loja.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`sincronizacao-da-loja.md`](sincronizacao-da-loja.md), e o KAM-548 o
+[`numero-por-registar.md`](numero-por-registar.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -239,6 +240,8 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `sincronizacao_por_pedir` | P2 | `sincronizacao-da-loja.md` | sim | KAM-543. Não é do §9.2; a hora é *proposta* |
 | `sincronizacao_por_acabar` | P3 | `sincronizacao-da-loja.md` | sim | KAM-543. Não é do §9.2; as 12 h são do KAM-017 |
 | `sincronizacoes_por_medir` | P2 | `sincronizacao-da-loja.md` | sim | KAM-543. Não é do §9.2; os 15 min são *proposta* |
+| `numero_por_registar` | P2 | `numero-por-registar.md` | sim | KAM-548. Não é do §9.2; a hora é *proposta* |
+| `numeros_por_registar_por_medir` | P2 | `numero-por-registar.md` | sim | KAM-548. Não é do §9.2; os 15 min são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -374,3 +377,4 @@ procedimento.
 | 1.33 | Dezembro 2026 | **KAM-541**: as duas regras do número ligado a uma loja, com o [`numero-por-confirmar.md`](numero-por-confirmar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.34 | Dezembro 2026 | **KAM-547**: as duas regras da loja que passou o teste e não se activou, com o [`activacao-parada.md`](activacao-parada.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.35 | Dezembro 2026 | **KAM-543**: as três regras da sincronização do WhatsApp de uma loja, com o [`sincronizacao-da-loja.md`](sincronizacao-da-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.36 | Dezembro 2026 | **KAM-548**: as duas regras do número novo por registar na Meta, com o [`numero-por-registar.md`](numero-por-registar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

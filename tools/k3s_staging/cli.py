@@ -17,7 +17,7 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli,
+    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, registo_do_numero, releitura, reserva_cli,
     resposta_no_painel, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
 )
@@ -98,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(n)
     si = comandos.add_parser("sincronizacao-da-loja", help="a sincronizacao do WhatsApp de uma loja, do pedido ao guia, em staging, no no: medicao, nao gate (KAM-543)")
     jornada.argumentos(si)
+    rn = comandos.add_parser("registo-do-numero", help="o registo na Meta de um numero novo, da ligacao ao PIN apagado, em staging, no no: medicao, nao gate (KAM-548)")
+    jornada.argumentos(rn)
     f = comandos.add_parser("filtros", help="os filtros da pesquisa em staging, no no: medicao, nao gate (KAM-386)")
     jornada.argumentos(f)
     q = comandos.add_parser("ajuda-na-pesquisa", help="o que o cliente recebe quando a pesquisa falha em staging, no no: medicao, nao gate (KAM-387)")
@@ -237,6 +239,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return numero_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "sincronizacao-da-loja":
             return sincronizacao_da_loja.comando(raiz, opcoes)
+        if opcoes.comando == "registo-do-numero":
+            return registo_do_numero.comando(raiz, opcoes)
         if opcoes.comando == "canais":
             return canais.comando(raiz, opcoes)
         if opcoes.comando == "filtros":
