@@ -503,7 +503,8 @@ export const SQL_FASE = `
  *
  * **Uma loja por abrir também religa** (KAM-543): o dono desliga a KAMBÁ na app para repetir uma sincronização que falhou.
  * Se o aviso da Meta ainda não chegou, o canal continua `pendente`, e é a sincronização `falhado` que diz que a ligação
- * nova é para trocar. Sem isto o `ligar()` devolvia a tentativa velha, com o *token* velho.
+ * nova é para trocar. Sem isto o `ligar()` devolvia a tentativa velha, com o *token* velho. **O número errado que uma
+ * pessoa soltou não volta** (KAM-540): também está `desligado`, e só se religa o canal que a tentativa ainda tem.
  */
 export const SQL_CANAL_A_RELIGAR = `
   SELECT c.id::text AS id,
@@ -512,7 +513,10 @@ export const SQL_CANAL_A_RELIGAR = `
     JOIN platform.tenants AS t ON t.id = c.tenant_id
    WHERE c.tenant_id = $1::uuid
      AND c.phone_number_id = $2
-     AND ((c.estado = 'desligado' AND t.estado IN ('ativo', 'restrito', 'onboarding'))
+     AND ((c.estado = 'desligado' AND t.estado IN ('ativo', 'restrito'))
+          OR (c.estado = 'desligado' AND t.estado = 'onboarding'
+              AND EXISTS (SELECT 1 FROM platform.channel_onboarding AS o
+                           WHERE o.tenant_id = c.tenant_id AND o.channel_id = c.id AND o.motivo IS DISTINCT FROM 'numero_divergente'))
           OR (c.estado = 'pendente' AND t.estado = 'onboarding'
               AND EXISTS (SELECT 1 FROM platform.channel_coexistence AS x
                            WHERE x.tenant_id = c.tenant_id AND x.channel_id = c.id AND x.estado = 'falhado')))

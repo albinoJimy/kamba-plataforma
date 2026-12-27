@@ -1830,7 +1830,7 @@ def _com_os_moldes(sql: str, texto: str) -> str:
 
     Duas formas, as que os modulos usam: `${molde("alias")}`, de um
     `export const molde = (o: string): string => `…`;`, e `${CONSTANTE}`, de um
-    numero (KAM-475) ou de um texto simples (KAM-547). Qualquer outra falha aqui com o nome: chegava ao motor
+    numero (KAM-475), de um texto simples (KAM-547) ou de um trecho de SQL (KAM-540). Qualquer outra falha aqui com o nome: chegava ao motor
     como `syntax error at or near "$"`, que nao diz qual e.
     """
     def resolver(achado: re.Match[str]) -> str:
@@ -1843,6 +1843,10 @@ def _com_os_moldes(sql: str, texto: str) -> str:
             cadeia = re.search(rf"""export const {nome} = "([^"'\\\n]*)";""", texto)
             if cadeia:
                 return cadeia.group(1)
+            # Uma condicao partilhada por varias consultas (KAM-540), que pode ter outras dentro.
+            trecho = re.search(rf"export const {nome} = `([^`]*)`;", texto)
+            if trecho:
+                return _com_os_moldes(trecho.group(1), texto)
         else:
             molde = re.search(rf"(?:export )?const {nome} = \((\w+): string\): string => `(.*?)`;", texto, re.S)
             if molde:
