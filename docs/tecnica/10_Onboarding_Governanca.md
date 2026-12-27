@@ -511,7 +511,9 @@ documentos na página do registo, por fotografia ou PDF até 8 MiB e 3 páginas 
 5. Com os quatro lidos, as regras aprovam sozinhas ou mandam o caso a uma pessoa da KAMBÁ, que abre cada documento uma vez com a chave dela
    ([`../runbooks/registo-por-decidir.md`](../runbooks/registo-por-decidir.md)).
 6. O dono lê a resposta na página e por SMS, e recorre uma vez. Com um documento que se leu mal três vezes, o recurso leva-o a uma pessoa. Para voltar,
-   abre o mesmo convite e escreve os mesmos dados, mesmo depois de recusado.
+   escreve o NIF em `/entrar/voltar` e o código que vai ao telefone do registo (KAM-538).
+7. Depois da aprovação a mesma página continua a dizer em que ponto está a loja: em criação, à espera de vez, pronta para ligar o número, por preparar, aberta
+   ou cancelada. Um SMS chama-o quando pode ligar o número e quando o registo é cancelado (KAM-538).
 
 Uma recusa dada por uma pessoa trava a aprovação automática até ser revertida em recurso. Um PDF que já traz texto só conta como repetido se for o mesmo
 ficheiro (decisão do fundador de 2026-12-27): dois extractos do mesmo banco são iguais à vista. As fotografias continuam a comparar-se pela imagem.

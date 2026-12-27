@@ -49,5 +49,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute(f"REVOKE SELECT (id, onboarding_id, tenant_id, enviado_at), UPDATE (enviado_at) ON {AVISOS} FROM kamba_app")
+    # Com a RLS `FORCE` o dono da tabela tambem nao ve linhas: sem isto o `DELETE` apagava zero, e a regra nao entrava.
+    op.execute(f"ALTER TABLE {AVISOS} NO FORCE ROW LEVEL SECURITY")
     op.execute(f"DELETE FROM {AVISOS} WHERE aviso IN ({_lista(NOVOS)})")
+    op.execute(f"ALTER TABLE {AVISOS} FORCE ROW LEVEL SECURITY")
     _regras(ANTES, SEM_MOTIVO)

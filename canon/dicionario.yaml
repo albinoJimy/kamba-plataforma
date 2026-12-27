@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.295"
+versao_dicionario: "1.296"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -35963,6 +35963,103 @@ entradas:
       - "onboarding"
       - "lote"
     variantes_literais: []
+  - seccao: "3.174"
+    conceito: "O que há a dizer depois da aprovação"
+    canonico: "onboarding_aviso.aviso ∈ {ligar_numero, cancelado}"
+    literais:
+      - "onboarding_aviso.aviso"
+      - "ligar_numero"
+      - "cancelado"
+    nomes:
+      - "onboarding_aviso.aviso"
+      - "ligar_numero"
+      - "cancelado"
+    nomes_nota:
+      - "aguarda_es"
+      - "cancelado"
+      - "revisao_ligar_numero"
+      - "revisao_cancelado"
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "Quem escreve que o aviso saiu"
+    canonico: "onboarding_aviso.enviado_at, também pelo kamba_app"
+    literais:
+      - "onboarding_aviso.enviado_at"
+      - "kamba_app"
+    nomes:
+      - "onboarding_aviso.enviado_at"
+      - "kamba_app"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "As etapas que faltavam"
+    canonico: "etapa ∈ {ligar, vaga, preparar, aberta, cancelado, parado}"
+    literais:
+      - "etapa"
+      - "ligar"
+      - "vaga"
+      - "preparar"
+      - "aberta"
+      - "cancelado"
+      - "parado"
+    nomes:
+      - "etapa"
+      - "ligar"
+      - "vaga"
+      - "preparar"
+      - "aberta"
+      - "cancelado"
+      - "parado"
+    nomes_nota:
+      - "aguarda_es"
+      - "waitlist_quota"
+      - "config_pendente"
+      - "activo"
+      - "cancelado"
+      - "abandonado"
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "O que deu o recurso"
+    canonico: "recurso ∈ {aceite, mantido}"
+    literais:
+      - "recurso"
+      - "aceite"
+      - "mantido"
+    nomes:
+      - "recurso"
+      - "aceite"
+      - "mantido"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "Voltar dias depois"
+    canonico: "GET /entrar/voltar, POST /api/voltar, POST /api/voltar/codigo"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "Para que serve a referência de quem volta"
+    canonico: "volta, o quarto fim da referência assinada da inscrição"
+    literais:
+      - "volta"
+    nomes:
+      - "volta"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "O registo mais recente de um NIF"
+    canonico: "POST /interno/documentos/ultimo"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "onboarding_lote_token"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -41304,6 +41401,31 @@ dominios:
       - "recurso"
     seccao: "3.169"
     conceito: "A etapa do dono"
+    so_no_registo: false
+  - coluna: "onboarding_aviso.aviso"
+    valores:
+      - "ligar_numero"
+      - "cancelado"
+    seccao: "3.174"
+    conceito: "O que há a dizer depois da aprovação"
+    so_no_registo: false
+  - coluna: "etapa"
+    valores:
+      - "ligar"
+      - "vaga"
+      - "preparar"
+      - "aberta"
+      - "cancelado"
+      - "parado"
+    seccao: "3.174"
+    conceito: "As etapas que faltavam"
+    so_no_registo: false
+  - coluna: "recurso"
+    valores:
+      - "aceite"
+      - "mantido"
+    seccao: "3.174"
+    conceito: "O que deu o recurso"
     so_no_registo: false
 
 variantes:

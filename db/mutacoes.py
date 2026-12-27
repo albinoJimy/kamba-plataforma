@@ -481,6 +481,8 @@ AVISOS_AO_DONO_DO_AGR = "services/agr/src/kamba_agr/eventos/ao_dono.py"
 TOOLS_DO_CATALOGO = "services/agr/src/kamba_agr/tls/catalogo_tools.py"
 #: KAM-531: os documentos de uma loja nova. O numero da revisao tambem e provisorio.
 REV_DOCUMENTOS_DA_LOJA = _revisao_por_glob("*_documentos_da_loja.py")
+#: KAM-538: os avisos ao dono depois da aprovacao. O numero da revisao tambem e provisorio.
+REV_AVISOS_DO_REGISTO = _revisao_por_glob("*_avisos_depois_da_aprovacao.py")
 #: KAM-500: o que ninguem leu. O numero da revisao tambem e provisorio.
 REV_POR_LER = _revisao_por_glob("*_por_ler_nao_e_recusado.py")
 PUBLICAR_OS_PEDIDOS = "services/com/src/releitura/publicar.ts"
@@ -12343,6 +12345,35 @@ export const MOVER_MORADAS =""",
     ("documentos: um recurso ganho nao repoe o registo", "packages/core-ts/src/revisao/servico.ts",
      'marcarFase(caso.onboardingId, kycAprovado ? "em_revisao" : "kyc_pendente")',
      'marcarFase(caso.onboardingId, "rejeitado")',
+     "tests_integracao"),
+    # ------------------------------------------------------------- KAM-538
+    ("avisos do registo: a aplicacao muda o aviso todo", REV_AVISOS_DO_REGISTO,
+     "UPDATE (enviado_at) ON {AVISOS} TO kamba_app",
+     "UPDATE ON {AVISOS} TO kamba_app",
+     "tests"),
+    ("avisos do registo: a descida deixa linhas que a regra recusa", REV_AVISOS_DO_REGISTO,
+     '    op.execute(f"ALTER TABLE {AVISOS} NO FORCE ROW LEVEL SECURITY")\n',
+     "",
+     "tests"),
+    ("avisos do registo: o velho sai depois do novo", "services/onboarding-web/src/lote/documentos/avisos.ts",
+     "(a.tentativas > 0 AND EXISTS (",
+     "(false AND EXISTS (",
+     "tests_integracao"),
+    ("avisos do registo: quem manda nao escreve que saiu", "services/onboarding-web/src/documentos/rotas.ts",
+     "await o.aviso.enviado(id, onboardingId).catch(",
+     "await Promise.resolve().catch(",
+     "tests_integracao"),
+    ("avisos do registo: um cancelado diz-se aprovado", "services/onboarding-web/src/lote/documentos/avisos.ts",
+     "WHEN c.fase = 'cancelado' THEN 'cancelado'",
+     "WHEN c.fase = 'cancelado' THEN 'aprovado'",
+     "tests_integracao"),
+    ("voltar: o dono entra no registo de outro", "services/onboarding-web/src/lote/documentos/servico.ts",
+     "WHERE c.nif_hmac = ANY($1::bytea[])\n     AND (c.fase <> 'abandonado'",
+     "WHERE $1::bytea[] IS NOT NULL\n     AND (c.fase <> 'abandonado'",
+     "tests_integracao"),
+    ("estado: um recurso decidido e por aplicar deixa de esperar", "services/onboarding-web/src/lote/documentos/estado.ts",
+     "OR (r.estado = 'decidido_final' AND r.efeito_pendente_at IS NOT NULL)",
+     "OR false",
      "tests_integracao"),
     # ------------------------------------------------------------- KAM-503
     ("nome por rever: um nome que ninguem leu abre caso", REV_REVER_NOMES,
