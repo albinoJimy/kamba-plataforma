@@ -179,6 +179,8 @@ export {
   type Subprocessador,
 } from "./fornecedor.ts";
 
+export { pedirNaKassala, transporteDaKassala, type MotivoDaKassala, type Resposta, type Transporte } from "./kassala.ts";
+
 export { SemFornecedorDeSmsError, fornecedorDeSms, numerosAutorizados } from "./escolha.ts";
 
 export { REFERENCIAS, REF_CREDENCIAL, REF_DESTINOS, REF_PEPPER, REF_RECIBO } from "./refs.ts";

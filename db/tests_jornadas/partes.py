@@ -14,7 +14,7 @@ import os
 COM_AS_JORNADAS = (
     "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente", "cancelar", "consulta",
     "pagamento", "preparacao", "pontos_na_conversa", "avisos_ao_dono", "menu", "gestao",
-    "resposta_no_painel",
+    "resposta_no_painel", "assistente_no_painel",
 )
 #: As medicoes da parte 3, escolhidas pelo tempo medido no lote 20: numa maquina lenta do GitHub, a parte 2 gastou
 #: os 1350 s e deixou tres por provar.

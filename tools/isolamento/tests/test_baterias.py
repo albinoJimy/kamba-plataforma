@@ -133,6 +133,7 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.WEBHOOK_DO_GWY
             + x01_rotas.CALLBACK_DO_PAY
             + x01_rotas.CANAIS_DO_GWY
+            + x01_rotas.ROTAS_DOS_ALERTAS
             + x01_rotas.ROTAS_DA_API_INTERNA_DO_COM
             + x01_rotas.ROTAS_DA_INSCRICAO
             + x01_rotas.ROTAS_DO_GUIA

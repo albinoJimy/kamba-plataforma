@@ -3719,6 +3719,18 @@ INVENTARIO["v_nomes_por_rever"] = {
     "parado": ("boolean", SIM, None, "nao"),
 }
 
+#: As lojas que uma pessoa limita ou nao (KAM-529, revisao `0163`).
+INVENTARIO["v_limitacoes_por_decidir"] = {
+    "tenant_id": ("uuid", SIM, None, "nao"),
+    "caso_id": ("uuid", SIM, None, "nao"),
+    "origem": ("text", SIM, None, "nao"),
+    "caso_estado": ("text", SIM, None, "nao"),
+    "pedido_at": ("timestamp with time zone", SIM, None, "nao"),
+    "limitada_at": ("timestamp with time zone", SIM, None, "nao"),
+    "sinais": ("jsonb", SIM, None, "nao — quantos de cada tipo"),
+    "parado": ("boolean", SIM, None, "nao"),
+}
+
 INVENTARIO["v_onboarding_kpis"] = {
     "onboarding_id": ("uuid", SIM, None, "nao"),
     "tenant_id": ("uuid", SIM, None, "nao"),

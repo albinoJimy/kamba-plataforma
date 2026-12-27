@@ -60,14 +60,16 @@ class TestOTodo(unittest.TestCase):
     def test_ha_o_que_conferir(self):
         """Um verde sobre nada nao prova nada."""
         # KAM-310: de 27 para 28, com o `privacidade`; KAM-333: 29, com o `worker-canal-hnd`; KAM-404: 30, com o `com-reembolsos`;
-        # KAM-515: 31, com o `gwy-canais`.
-        self.assertEqual(len(SERVICOS), 31)
+        # KAM-515: 31, com o `gwy-canais`; KAM-527: 32, com o `alertas-sms`.
+        self.assertEqual(len(SERVICOS), 32)
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
             {"gwy", "gwy-canais", "agr", "litellm", "onboarding-lote", "onboarding-web", "worker-canal-entrada", "worker-canal-consumidor", "worker-canal-hnd", "pay",
              # KAM-522: a sonda da entrada publica.
-             "prometheus"},
+             "prometheus",
+             # KAM-527: os alertas graves por SMS.
+             "alertas-sms"},
         )
 
 
@@ -507,6 +509,11 @@ class TestFlags(unittest.TestCase):
             ([(web, "ONBOARDING_IDENTITY_DB_URL", None)], f"COM_SEGUNDA_PESSOA: ligada, e `{web}` pode ficar sem `ONBOARDING_IDENTITY_DB_URL`"),
             ([(web, url, " ")], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `{url}`"),
         )
+        assistente = "KAMBA_ASSISTENTE_NO_PAINEL"  # KAM-526
+        casos += tuple(
+            ([(servico, assistente, valor)], f"{assistente}: ligada, e `{servico}` nao liga a `{assistente}`")
+            for servico in (agr, web) for valor in (None, "1")
+        ) + (([(web, url, None)], f"{assistente}: ligada, e `{web}` pode ficar sem `{url}`"),)
         self.assertEqual(self.flags(), [])
         self.assertEqual(self.flags((web, url, "${ONBOARDING_AGR_URL:-http://agr:8000}")), [])
         for mudancas, achado in casos:

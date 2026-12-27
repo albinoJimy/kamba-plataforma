@@ -46,6 +46,9 @@ export const ROTAS_DO_PAINEL = [
   "troca_cancelar",
   "conversa",
   "conversa_enviar",
+  // KAM-526: a página do Assistente, e um botão de uma resposta dele.
+  "assistente",
+  "conversa_botao",
   // KAM-202: o início do teste ponta a ponta.
   "teste",
   // KAM-206: a página de um produto, com o formulário que saiu da lista, e o
@@ -121,6 +124,7 @@ export const ROTAS_DO_PAINEL = [
   "conta_bancaria",
   "conta_bancaria_pedir",
   "conta_bancaria_cancelar",
+  "limitacao_recorrer",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

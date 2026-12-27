@@ -104,6 +104,8 @@ items:
                   value: "http://agr:8000"
                 - name: "KAMBA_AMBIENTE"
                   value: "staging"
+                - name: "KAMBA_ASSISTENTE_NO_PAINEL"
+                  value: "ligada"
                 - name: "KAMBA_AVISOS_AO_DONO"
                   value: "ligada"
                 - name: "KAMBA_AVISOS_POR_SMS"

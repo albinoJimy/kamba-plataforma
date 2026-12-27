@@ -122,6 +122,8 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-518](tickets/KAM-518.md) | Trocar um servidor deixa de dar os alertas de entrada parada e de fila a crescer | fix | S | P2 | KAM-512 |
 | [KAM-521](tickets/KAM-521.md) | O painel e o registo deixam de parar quando uma instalação troca o `onboarding-web` | fix | S | P2 | KAM-490 |
 | [KAM-522](tickets/KAM-522.md) | A entrada pública é sondada de minuto a minuto, e avisa quando deixa de responder | feat | S | P2 | KAM-490 |
+| [KAM-527](tickets/KAM-527.md) | Um alerta grave chega por SMS ao telefone de quem opera | feat | M | P1 | KAM-483 |
+| [KAM-528](tickets/KAM-528.md) | As medições em `staging` fecham as encomendas que pagam, para não limitarem a loja de teste | chore | S | P2 | KAM-493 |
 
 ---
 
@@ -5070,6 +5072,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `COM_PAINEL_DO_DIA` | Bandeira do KAM-410, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_INDICADORES` | Interruptor do KAM-412, o mesmo do `com`, do `agr` e do *job* `indicadores`: liga-se nos quatro | — |
 | `onboarding-web` | `KAMBA_CONFIRMAR_NO_PAINEL` | Interruptor do KAM-410, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
+| `onboarding-web` | `KAMBA_ASSISTENTE_NO_PAINEL` | Interruptor do KAM-526, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_AVISOS_AO_DONO` | Interruptor do KAM-434, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: a página que regista a segunda pessoa | — |
 | `onboarding-web` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |

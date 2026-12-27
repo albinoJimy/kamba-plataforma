@@ -1892,6 +1892,18 @@ sessão:
 **Limites:** «não recebi» continua só no WhatsApp. Por pagar, o painel não mostra o valor, mas o
 aviso de encomenda nova no WhatsApp leva-o (KAM-434).
 
+**O dono fala com o Assistente no painel (KAM-526, atrás de `KAMBA_ASSISTENTE_NO_PAINEL`, desligada; a mesma no `onboarding-web`).**
+O texto e a fotografia já tinham rota (KAM-223, KAM-243). Faltavam a página e os botões, e sem botões nada sensível se confirmava lá:
+
+- **Um botão só corre se o painel o mostrou.** O `wamid` leva a resposta que o tinha, e o executor confere na base, antes do grafo, que
+  essa resposta foi entregue no painel ao dono vivo desta conversa. A credencial do painel, sozinha, não confirma uma acção inventada.
+- **Uma vez e em 15 minutos**, pela `owner_actions`, como no WhatsApp. Escrever «sim», ou o `id` do botão, continua a ser texto.
+- **Um botão de uma resposta que saiu no WhatsApp não serve no painel.**
+- **O nome por rever** segue o KAM-503: o produto só fica à venda depois de uma pessoa o ver.
+- **Pedir uma pessoa não abre a passagem pelo painel**: nem a frase dela nem quem responde aparecem ali. O Assistente di-lo e continua.
+- **Uma arte do social não leva o botão de aprovar no painel**, porque a conversa não mostra imagens.
+- **Um 200 que não correu o turno é uma falha para o painel** (`semResposta` do core-ts): aqui não há fila que repita.
+
 **O comprovativo de transferência (KAM-402, atrás de `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada; a mesma no
 `worker-canal-entrada`, no `onboarding-web` e no `onboarding-lote`).** Uma porta antes do grafo (`verticais/vendedor/comprovativo_do_cliente.py`), só para o
 cliente, com o modelo de fora:
@@ -3143,4 +3155,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.86 | 2026-12-27 | KAM-411 | §7-F: a mudança que a loja propõe num pedido por pagar, com dois botões, e o aviso do prazo prolongado |
 | 1.87 | 2026-12-27 | KAM-523 | §7-F: um ficheiro com o pedido já pago tem saída, e uma só resposta por álbum |
 | 1.88 | 2026-12-27 | KAM-525 | §7-F: depois de confirmar no painel, um valor solto no WhatsApp não confirma o pedido de outro cliente |
-| 1.89 | 2026-12-27 | KAM-432 | §7-F: a loja aceita ou recusa um pedido no WhatsApp, por botão ou com o número escrito, e o cliente sabe que a loja ainda não respondeu |
+| 1.89 | 2026-12-27 | KAM-526 | §7-F: o dono carrega nos botões do Assistente numa página do painel, atrás de flag desligada |
+| 1.90 | 2026-12-27 | KAM-432 | §7-F: a loja aceita ou recusa um pedido no WhatsApp, por botão ou com o número escrito, e o cliente sabe que a loja ainda não respondeu |

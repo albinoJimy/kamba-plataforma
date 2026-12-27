@@ -103,7 +103,7 @@ function montar(o: { avisoFalha?: boolean } = {}) {
     screening: { gravar: async () => {} },
     relogio,
   });
-  const ciclo = new CicloDaFila({ servico, leitor: { vista: async () => [], contadores: async () => [], nomesParados: async () => 0 } });
+  const ciclo = new CicloDaFila({ servico, leitor: { vista: async () => [], contadores: async () => [], nomesParados: async () => 0, limitacoesParadas: async () => 0 } });
   const idp = new IdpFalso();
   const revogacoes = new RevogacoesDaEquipaEmMemoria();
   const app = createApp(undefined, undefined, undefined, undefined, {

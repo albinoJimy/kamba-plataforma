@@ -98,7 +98,8 @@ def ate_ao_resumo(cliente):
 
 def confirmar_como_o_dono(cliente):
     """O que o WhatsApp do dono faz quando ele confirma: a mesma funcao, com o confirmador da loja."""
-    linhas = sql("/*q:confirmar*/ SET app.tenant_id = '%s'; SELECT m.decisao, coalesce(m.motivo, '') "
+    linhas = sql("/*q:confirmar*/ " + dar_tempo("o.contact_id = '%s'" % cliente.contacto) +
+                 "SET app.tenant_id = '%s'; SELECT m.decisao, coalesce(m.motivo, '') "
                  "FROM (SELECT c.id, c.amount_minor, (SELECT p.contact_id FROM platform.payment_confirmers p "
                  "WHERE p.tenant_id = c.tenant_id AND p.ativo AND p.papel = 'dono' LIMIT 1) AS dono "
                  "FROM platform.payment_charges c JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id "

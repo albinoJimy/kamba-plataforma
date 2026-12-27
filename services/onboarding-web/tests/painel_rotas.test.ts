@@ -62,6 +62,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, RotaDoPainel, Exigencia])[] =
   ["GET /painel/conta-bancaria", "conta_bancaria", "painel"],
   ["POST /painel/conta-bancaria", "conta_bancaria_pedir", "painel"],
   ["POST /painel/conta-bancaria/cancelar", "conta_bancaria_cancelar", "painel"],
+  ["POST /painel/limitacao/recurso", "limitacao_recorrer", "painel"],
   ["GET /painel/avisos", "avisos_sms", "painel"],
   ["POST /painel/avisos", "avisos_sms_pedir", "painel"],
   ["POST /painel/avisos/confirmar", "avisos_sms_confirmar", "painel"],
@@ -96,6 +97,8 @@ const ROTAS_ESPERADAS: readonly (readonly [string, RotaDoPainel, Exigencia])[] =
   ["GET /painel/conversa", "conversa", "painel"],
   ["POST /painel/conversa", "conversa_enviar", "painel"],
   ["POST /painel/foto", "foto", "painel"],
+  ["GET /painel/assistente", "assistente", "painel"],
+  ["POST /painel/conversa/botao", "conversa_botao", "painel"],
 ];
 
 const TENANT = "0000000a-0000-4000-8000-0000000000a1";
@@ -135,6 +138,7 @@ function montar(fase?: string) {
   const opcoes = {
     comercio: duplo("comercio"),
     definicoes: duplo("definicoes"),
+    limitacao: duplo("limitacao"),
     zonas: duplo("zonas"),
     pontos: duplo("pontos"),
     stockPorPonto: duplo("stockPorPonto"),
@@ -150,6 +154,7 @@ function montar(fase?: string) {
     encerramento: duplo("encerramento"),
     conversa: { conversa: duplo("conversa") },
     foto: { foto: duplo("foto") },
+    assistente: true,
     troca: { ...comum, troca: duplo("troca") },
     reentrada: { ...comum, otp: duplo("otp"), casosPorTelefone: async () => [], telefoneDoCaso: async () => null },
     revogacoes: new RevogacoesEmMemoria(),

@@ -421,6 +421,37 @@ export const SQL_PURGAR_PSEUDONIMOS = `
            $1) AS apagados
 `;
 
+/** A chave dos casos das vendas por marcar. A `v_limitacoes_por_decidir` da revisão `0163` procura-os por ela. */
+export const CHAVE_DAS_VENDAS = "entregas.";
+
+/**
+ * As lojas que as vendas pagas por dar por entregues limitavam até ao KAM-529 (`$1` agora, `$2` o peso, `$3` a
+ * meia-vida, `$4` o limiar), com os sinais que ninguém viu: nem estão num caso destes, nem são de antes de um recurso
+ * aceite. Fora as que já estão limitadas, e as que tiveram um caso nos últimos `$5` dias: uma loja que nunca marca
+ * abria um por semana.
+ */
+export const SQL_VENDAS_POR_MARCAR_SEM_CASO = `
+  SELECT s.tenant_id::text AS tenant_id, array_agg(s.id::text ORDER BY s.ocorrido_em, s.id) AS sinais
+    FROM platform.ts_signal s
+   WHERE s.tipo = 'nao_entrega'
+     AND NOT EXISTS (SELECT 1 FROM platform.review_case c
+                      WHERE c.tenant_id = s.tenant_id AND c.tipo = 'trust'
+                        AND starts_with(c.motivo_codigo, 'sancao_limitacao:${CHAVE_DAS_VENDAS}')
+                        AND (c.criado_at > $1::timestamptz - make_interval(days => $5::int)
+                             OR c.evidencias @> jsonb_build_array(jsonb_build_object('tipo', 'ts_signal', 'ref', s.id::text))))
+     AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction d
+                      WHERE d.tenant_id = s.tenant_id AND d.recurso_estado = 'provido' AND d.em >= s.ocorrido_em)
+     AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction v
+                      WHERE v.tenant_id = s.tenant_id AND v.recurso_de IS NULL AND v.passo <> 'aviso'
+                        AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction d
+                                         WHERE d.tenant_id = v.tenant_id AND d.recurso_de = v.id
+                                           AND d.recurso_estado = 'provido'))
+   GROUP BY s.tenant_id
+  HAVING floor(sum($2::float8 * power(0.5, greatest(0, extract(epoch FROM $1::timestamptz - s.ocorrido_em)) / 86400 / $3::float8))) >= $4::float8
+   ORDER BY min(s.ocorrido_em), s.tenant_id
+   LIMIT 500
+`;
+
 /**
  * Os sinais `mudanca_de_conta` que ainda não têm caso `trust` (KAM-200,
  * critério 5). Os sinais nascem nos *triggers* da revisão `0067`, sobre a

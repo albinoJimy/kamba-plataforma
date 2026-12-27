@@ -69,6 +69,12 @@ export const SQL_GRAVAR_MENSAGEM = `
   RETURNING message_id::text AS message_id`;
 
 /**
+ * O que se escolhe numa resposta: os botões, ou as linhas da lista (KAM-432). No painel são todos
+ * botões; só com os botões, «porque recusa este pedido?» aparecia sem nenhuma razão para escolher.
+ */
+const OPCOES = "(coalesce(r.botoes, '[]'::jsonb) || coalesce(r.lista, '[]'::jsonb))";
+
+/**
  * As mensagens do dono pelo painel e as respostas **entregues** pelo canal
  * `painel` (o `entregue_at` é o que o consumidor `painel` do KAM-224 escreve:
  * a resposta volta pelo evento, e não por uma leitura directa do que o AGR
@@ -80,7 +86,7 @@ const ENTRADAS = `
       FROM platform.agent_messages m
      WHERE m.tenant_id = $1 AND m.conversation_id = $2 AND m.canal = '${CANAL_DO_PAINEL}'
     UNION ALL
-    SELECT r.reply_id::text, 'assistente', r.texto, r.botoes, r.entregue_at
+    SELECT r.reply_id::text, 'assistente', r.texto, ${OPCOES}, r.entregue_at
       FROM platform.agent_replies r
      WHERE r.tenant_id = $1 AND r.conversation_id = $2 AND r.canal = '${CANAL_DO_PAINEL}'
        AND r.entregue_at IS NOT NULL`;
@@ -90,7 +96,7 @@ export const SQL_CURSOR_DA_CONVERSA = `
   SELECT em FROM (${ENTRADAS}) AS entradas WHERE id = $3`;
 
 /**
- * As entradas desde o cursor, ou desde o início, **com uma margem para trás**
+ * As entradas desde o cursor, **com uma margem para trás**
  * (`MARGEM_DO_CURSOR_MS`, *proposta*). O `em` de uma resposta é o `entregue_at`,
  * que é o `now()` do **início** da transacção do consumidor: uma resposta cuja
  * entrega começou antes de uma mensagem do dono e acabou depois dela tinha um
@@ -101,10 +107,25 @@ export const SQL_CURSOR_DA_CONVERSA = `
  */
 export const SQL_LER_CONVERSA = `
   SELECT id, autor, texto, botoes, em FROM (${ENTRADAS}) AS entradas
-   WHERE $3::timestamptz IS NULL
-      OR em > $3::timestamptz - make_interval(secs => ${MARGEM_DO_CURSOR_MS / 1000})
+   WHERE em > $3::timestamptz - make_interval(secs => ${MARGEM_DO_CURSOR_MS / 1000})
    ORDER BY em, id
    LIMIT $4`;
+
+/**
+ * As últimas entradas, pela ordem em que se leem: o que mostra quem abre a página (KAM-526). Sem isto,
+ * uma conversa comprida abria no princípio.
+ */
+export const SQL_ULTIMAS_ENTRADAS = `
+  SELECT * FROM (
+    SELECT id, autor, texto, botoes, em FROM (${ENTRADAS}) AS entradas ORDER BY em DESC, id DESC LIMIT $3
+  ) AS ultimas ORDER BY em, id`;
+
+/** O botão está numa resposta entregue no painel, nesta conversa? (KAM-526) */
+export const SQL_MOSTROU_O_BOTAO = `
+  SELECT 1 FROM platform.agent_replies r
+   WHERE r.tenant_id = $1 AND r.conversation_id = $2 AND r.reply_id = $3
+     AND r.canal = '${CANAL_DO_PAINEL}' AND r.entregue_at IS NOT NULL
+     AND ${OPCOES} @> jsonb_build_array(jsonb_build_object('id', $4::text))`;
 
 type Linha = Readonly<Record<string, unknown>>;
 
@@ -150,7 +171,7 @@ function botoesDe(valor: unknown): EntradaDaConversa["botoes"] {
     .map((b) => ({ id: String(b.id), titulo: String(b.titulo) }));
 }
 
-/** As três portas de base da `ConversaDoDono`, sobre um *pool* do `kamba_app`. */
+/** As quatro portas de base da `ConversaDoDono`, sobre um *pool* do `kamba_app`. */
 export function conversaPeloPool(pool: PoolDaApp): Omit<PortasDaConversa, "invocar"> {
   return {
     contexto: (tenantId) => numaLigacao(pool, (bd) => contextoNaBase(bd, tenantId)),
@@ -163,6 +184,12 @@ export function conversaPeloPool(pool: PoolDaApp): Omit<PortasDaConversa, "invoc
           return id;
         }),
       ),
+    mostrou: ({ tenantId, conversationId, replyId, botao }) =>
+      numaLigacao(pool, (bd) =>
+        comTenant(bd, tenantId, async (tx) =>
+          (await linhas(tx, SQL_MOSTROU_O_BOTAO, [tenantId, conversationId, replyId, botao])).length > 0,
+        ),
+      ),
     ler: ({ tenantId, conversationId, depois, limite }) =>
       numaLigacao(pool, (bd) =>
         comTenant(bd, tenantId, async (tx) => {
@@ -172,7 +199,10 @@ export function conversaPeloPool(pool: PoolDaApp): Omit<PortasDaConversa, "invoc
             if (cursor === undefined) return null;
             instante = cursor["em"];
           }
-          const lidas = await linhas(tx, SQL_LER_CONVERSA, [tenantId, conversationId, instante, limite]);
+          const lidas =
+            depois === null
+              ? await linhas(tx, SQL_ULTIMAS_ENTRADAS, [tenantId, conversationId, limite])
+              : await linhas(tx, SQL_LER_CONVERSA, [tenantId, conversationId, instante, limite]);
           return lidas.map((l) => ({
             id: String(l["id"]),
             autor: l["autor"] === "dono" ? ("dono" as const) : ("assistente" as const),
