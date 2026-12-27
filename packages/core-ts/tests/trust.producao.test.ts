@@ -32,6 +32,7 @@ import {
   SQL_GRAVAR_SINAL,
   SQL_SINAL_POR_CHAVE,
   SQL_MUDANCAS_DE_CONTA_SEM_CASO,
+  motivoDaContaConfirmada,
   SQL_NAO_ENTREGUES,
   SQL_PURGAR_PSEUDONIMOS,
   SQL_TRUST_DE_ONDE_VEIO,
@@ -305,6 +306,18 @@ describe("o ciclo das varreduras no lote (critério 2)", () => {
     assert.equal(p.motivoCodigo, `sancao_suspensao:conta.${SINAL}`);
     assert.deepEqual(p.evidencias[0], { tipo: "ts_signal", ref: SINAL });
     assert.match(String(p.evidencias[1]?.ref), new RegExp(JUSTIFICACAO_DA_MUDANCA_DE_CONTA.slice(0, 20)));
+  });
+
+  it("o motivo de uma conta confirmada diz quantas foram e as vinte últimas, dentro do tecto da base (KAM-504)", () => {
+    const em = (dia: number) => new Date(Date.UTC(2026, 10, dia, 9, 5));
+    assert.equal(
+      motivoDaContaConfirmada([{ em: em(1), primeira: true }, { em: em(2), primeira: false }]),
+      "mudancas de conta confirmadas pelo dono no WhatsApp: 2 (UTC): 2026-11-01 09:05 (sem conta antes); 2026-11-02 09:05",
+    );
+    const muitas = motivoDaContaConfirmada(Array.from({ length: 500 }, (_, i) => ({ em: em(i + 1), primeira: true })));
+    assert.match(muitas, /WhatsApp: 500, as ultimas \(UTC\)/);
+    assert.equal(muitas.split("; ").length, 20);
+    assert.ok(muitas.length <= 2000);
   });
 
   it("duas voltas pedidas ao mesmo tempo são uma", async () => {

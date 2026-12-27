@@ -142,11 +142,17 @@ export interface PedidoDeAbertura {
   readonly evidencias: readonly Evidencia[];
   readonly recomendacao: Recomendacao | null;
   readonly prioridade: number;
+  /**
+   * `true`: só acrescenta evidências a um caso que **ninguém abriu** (KAM-504).
+   * Se alguém já o leu, não escreve nada e devolve `ja_lido`. Por omissão,
+   * reforça qualquer caso pendente.
+   */
+  readonly soPorLer?: boolean;
 }
 
 export type ResultadoDaAbertura =
   | {
-      readonly estado: "aberto" | "em_triagem_automatica" | "ja_decidido";
+      readonly estado: "aberto" | "em_triagem_automatica" | "ja_decidido" | "ja_lido";
       readonly caso: CasoDeRevisao;
       readonly repetido: boolean;
     }
@@ -286,12 +292,17 @@ export class ServicoDeRevisao {
         for (const e of p.evidencias) {
           if (!evidencias.some((x) => x.tipo === e.tipo && x.ref === e.ref)) evidencias.push(e);
         }
-        await repositorio.reforcar(caso.id, {
+        const reforco = {
           prioridade: Math.min(caso.prioridade, p.prioridade),
           motivoInterno: p.motivoInterno,
           evidencias,
           recomendacao: p.recomendacao,
-        });
+        };
+        if (p.soPorLer !== true) {
+          await repositorio.reforcar(caso.id, reforco);
+        } else if (evidencias.length > caso.evidencias.length && !(await repositorio.reforcarPorLer(caso.id, reforco))) {
+          return { estado: "ja_lido", caso, repetido: true };
+        }
         caso = (await repositorio.porId(caso.id)) ?? caso;
       } else if (caso.estado === "em_triagem_automatica") {
         this.#d.alerta("quota_da_origem", { casoId: caso.id, tipo: caso.tipo });

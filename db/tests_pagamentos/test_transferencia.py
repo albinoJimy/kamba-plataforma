@@ -207,7 +207,7 @@ class TestComprovativo(ComTransferencia):
         self.assertEqual((antes, retirar()), ("com_retidos", "com_retidos"))
 
 
-class TestDadosBancarios(ComTransferencia):
+class ComContaBancaria(ComTransferencia):
     def setUp(self) -> None:
         super().setUp()
         self.semente.execute(
@@ -231,6 +231,8 @@ class TestDadosBancarios(ComTransferencia):
         self.semente.execute("SELECT banco, titular, iban FROM platform.payment_accounts WHERE id = %s", (self.conta,))
         return tuple(self.semente.fetchone())
 
+
+class TestDadosBancarios(ComContaBancaria):
     def test_so_muda_com_o_codigo_escrito_pelo_dono(self) -> None:
         self.assertEqual(self.pedir(), "pedido")
         self.assertEqual(self.na_conta(), (None, None, None), "pedir nao muda nada")
@@ -302,6 +304,110 @@ class TestDadosBancarios(ComTransferencia):
         ):
             with self.subTest(papel=papel, sql=sql):
                 self.assertErroSql("42501", self.cursor_papel(papel, self.tenant), sql)
+
+
+class TestOSinalDaMudanca(ComContaBancaria):
+    """KAM-504: so a mudanca que o dono confirmou, com o mesmo dono ha 30 dias, e `mudanca_de_conta_confirmada`."""
+
+    CONFIRMADA = "mudanca_de_conta_confirmada"
+    OUTRA = "mudanca_de_conta"
+
+    def setUp(self) -> None:
+        super().setUp()
+        factories.contexto(self.semente, self.tenant)
+        factories.aceitar_contratos_vigentes(self.semente, self.tenant)
+        self.semente.execute("UPDATE platform.tenants SET estado = 'ativo' WHERE id = %s", (self.tenant,))
+        self.addCleanup(self.repor_a_base)
+
+    def repor_a_base(self) -> None:
+        """Os ensaios de descida da suite correm depois: a `0143` recusa com um IBAN, e a `0156` com um destes sinais.
+        A `ts_signal` e append-only: os *triggers* desligam-se e voltam, como estavam, na mesma instrucao."""
+        self.cursor.connection.rollback()
+        self.identidade.connection.rollback()
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET banco = NULL, titular = NULL, iban = NULL WHERE id = %s", (self.conta,))
+        self.semente.execute(
+            "DO $$ BEGIN ALTER TABLE platform.ts_signal DISABLE TRIGGER USER; "
+            f"DELETE FROM platform.ts_signal WHERE tenant_id = '{self.tenant}'; "
+            "ALTER TABLE platform.ts_signal ENABLE TRIGGER USER; "
+            "ALTER TABLE platform.ts_signal ENABLE ALWAYS TRIGGER ts_signal_confirmada; END $$")
+
+    def sinais(self) -> list[tuple]:
+        self.semente.execute(
+            "SELECT tipo, severidade, detalhe FROM platform.ts_signal WHERE tenant_id = %s ORDER BY criado_at, id",
+            (self.tenant,))
+        return [tuple(linha) for linha in self.semente.fetchall()]
+
+    def mudar(self, iban: str = IBAN) -> None:
+        codigo = hashlib.sha256(uuid.uuid4().bytes).hexdigest()
+        self.assertEqual((self.pedir(iban, codigo), self.escrever(codigo=codigo)), ("pedido", "aplicado"))
+
+    def test_o_sinal_diz_que_foi_o_dono_e_nada_da_conta(self) -> None:
+        self.semente.execute("UPDATE platform.payment_accounts SET manual_instrucoes = NULL WHERE id = %s", (self.conta,))
+        self.mudar()
+        self.mudar(OUTRO_IBAN)
+        self.assertEqual(self.sinais(), [
+            (self.CONFIRMADA, "baixa", {"primeira_conta": True}), (self.CONFIRMADA, "baixa", {"primeira_conta": False})])
+
+    def test_quem_ja_recebia_pelas_instrucoes_nao_e_a_primeira_conta(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET manual_instrucoes = 'IBAN antigo' WHERE id = %s", (self.conta,))
+        self.mudar()
+        self.assertIn((self.CONFIRMADA, "baixa", {"primeira_conta": False}), self.sinais())
+
+    def test_o_dono_mudou_ha_menos_de_30_dias(self) -> None:
+        for dias, tipo in ((29, self.OUTRA), (31, self.CONFIRMADA)):
+            with self.subTest(dias=dias):
+                self.semente.execute(
+                    "UPDATE platform.contacts SET papel_mudou_at = now() - make_interval(days => %s) WHERE contact_id = %s",
+                    (dias, self.dono))
+                self.mudar(iban_de_ensaio(dias))
+                self.assertEqual(self.sinais()[-1][0], tipo)
+
+    def test_conta_a_saida_do_dono_anterior(self) -> None:
+        """A saga da ao dono novo um `papel_mudou_at` vazio: a data da troca fica so no contacto que saiu."""
+        self.semente.execute(
+            "UPDATE platform.contacts SET papel_mudou_at = now() - interval '2 days' WHERE contact_id = %s", (self.segundo,))
+        self.mudar()
+        self.assertEqual(self.sinais(), [(self.OUTRA, "alta", {})])
+
+    def test_por_outro_caminho_e_como_antes(self) -> None:
+        self.semente.execute("UPDATE platform.payment_accounts SET banco = 'BAI', titular = 'Ana', iban = %s WHERE id = %s",
+                             (IBAN, self.conta))
+        self.semente.execute("UPDATE platform.tenants SET nif = '5000000009' WHERE id = %s", (self.tenant,))
+        self.assertEqual(self.sinais(), [(self.OUTRA, "alta", {})] * 2)
+
+    def test_o_que_mais_mudar_na_mesma_transaccao_nao_vai_a_boleia(self) -> None:
+        """Depois da confirmada, na mesma transaccao, outro destino do dinheiro e outra conta."""
+        self.pedir()
+        cursor = self.ligar("admin").cursor()
+        cursor.execute("SELECT set_config('app.tenant_id', %s, true)", (self.tenant,))
+        cursor.execute("SELECT platform.conta_bancaria_confirmar(%s, %s)", (CODIGO, self.dono))
+        self.assertEqual(cursor.fetchone()[0], "aplicado")
+        cursor.execute("UPDATE platform.payment_accounts SET iec = 'outro' WHERE id = %s", (self.conta,))
+        cursor.execute("UPDATE platform.payment_accounts SET iban = %s WHERE id = %s", (OUTRO_IBAN, self.conta))
+        cursor.execute("UPDATE platform.tenants SET nif = '5000000008' WHERE id = %s", (self.tenant,))
+        cursor.connection.commit()
+        self.assertEqual(sorted(s[0] for s in self.sinais()), [self.OUTRA] * 3 + [self.CONFIRMADA])
+
+    def test_um_pedido_aplicado_antes_nao_serve_de_prova(self) -> None:
+        self.mudar()
+        self.mudar(OUTRO_IBAN)
+        lote = self.cursor_papel("batch")
+        lote.execute("UPDATE platform.payment_accounts SET iban = %s WHERE id = %s", (IBAN, self.conta))
+        lote.connection.commit()
+        self.assertEqual([s[0] for s in self.sinais()], [self.CONFIRMADA] * 2 + [self.OUTRA])
+
+    def test_nenhum_papel_grava_um_sinal_confirmado(self) -> None:
+        for papel in ("app", "batch"):
+            with self.subTest(papel=papel):
+                self.assertErroSql(
+                    "42501", self.cursor_papel(papel, self.tenant),
+                    "INSERT INTO platform.ts_signal (tenant_id, tipo, severidade, ref_evento, detalhe, ocorrido_em) "
+                    "VALUES (%s, %s, 'baixa', gen_random_uuid(), '{}', now())", (self.tenant, self.CONFIRMADA))
+                for sql in ("UPDATE platform.payment_account_changes SET aplicado_at = now()",
+                            "INSERT INTO platform.payment_account_changes (tenant_id) VALUES (NULL)"):
+                    self.assertErroSql("42501", self.cursor_papel(papel, self.tenant), sql)
 
 
 def sql_do_painel(ficheiro: str, nome: str) -> str:
