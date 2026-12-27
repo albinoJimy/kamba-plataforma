@@ -614,6 +614,8 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-540 | Os casos que o sistema abre e ninguém vê | feature | M | P1 | 1 | KAM-484, KAM-529, KAM-538 |
 | KAM-541 | O número ligado a uma loja é mesmo o do dono | fix | M | P1 | 1 | KAM-093, KAM-239 |
 | KAM-542 | Uma decisão sobre uma loja limitada que falha sempre dá alerta | fix | S | P2 | 1 | KAM-529, KAM-540 |
+| KAM-543 | A sincronização do WhatsApp da loja acaba, e tem prazo | fix | M | P1 | 1 | KAM-017, KAM-541 |
+| KAM-544 | A KAMBÁ sabe se a loja tem como pagar à Meta | fix | M | P1 | 1 | KAM-093, KAM-239 |
 
 ### EPIC-10 — Spikes, Validação e Gates
 

@@ -110,6 +110,8 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-540](tickets/KAM-540.md) | Os casos que o sistema abre e ninguém vê | feature | M | P1 | KAM-484, KAM-529, KAM-538 |
 | [KAM-541](tickets/KAM-541.md) | O número ligado a uma loja é mesmo o do dono | fix | M | P1 | KAM-093, KAM-239 |
 | [KAM-542](tickets/KAM-542.md) | Uma decisão sobre uma loja limitada que falha sempre dá alerta | fix | S | P2 | KAM-529, KAM-540 |
+| [KAM-543](tickets/KAM-543.md) | A sincronização do WhatsApp da loja acaba, e tem prazo | fix | M | P1 | KAM-017, KAM-541 |
+| [KAM-544](tickets/KAM-544.md) | A KAMBÁ sabe se a loja tem como pagar à Meta | fix | M | P1 | KAM-093, KAM-239 |
 
 ---
 
@@ -1187,7 +1189,7 @@ Não reimplementes KYC, saga nem catálogo. Testes: unit, integração, contrato
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-016, KAM-017, KAM-086 |
-| Bloqueia | KAM-094, KAM-095, KAM-207, KAM-541 |
+| Bloqueia | KAM-094, KAM-095, KAM-207, KAM-541, KAM-544 |
 | Responsável sugerido | Engenheiro de Canais (WhatsApp) |
 | Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§4.1 passo 7, §6.2–§6.4), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§4.3, §10.4–§10.5, §13), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md`, ADR-001, ADR-019 |
 
@@ -4895,7 +4897,7 @@ Regras: papéis mínimos por ligação; nenhum repositório em memória em prod.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-236 |
-| Bloqueia | KAM-254, KAM-541 |
+| Bloqueia | KAM-254, KAM-541, KAM-544 |
 | Responsável sugerido | Engenheiro de Plataforma (TEN) |
 | Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (blocos KAM-093, KAM-095, KAM-198 e KAM-236), `../services/onboarding-web/src/server.ts`, `../services/onboarding-web/src/lote/processo.ts` |
 
