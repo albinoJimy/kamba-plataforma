@@ -74,7 +74,9 @@ RAMO_NOVO = """
 def upgrade() -> None:
     _voltas()
     _provas()
+    rls.enable_tenant_rls("payment_ledger_proofs")
     _anomalias()
+    rls.enable_tenant_rls("payment_anomalies")
     _leituras()
     _marcar_vista()
     _trocar(LER, LISTA, LISTA_NOVA)
@@ -122,7 +124,6 @@ def _provas() -> None:
         "'O ultimo elo do registo de cada cobranca, na ultima verificacao (KAM-533). A verificacao seguinte exige que ele "
         "la continue, com o mesmo row_hash: o verify_ledger_chain nao ve um elo que desapareceu do fim.'"
     )
-    rls.enable_tenant_rls("payment_ledger_proofs")
     op.execute(f"REVOKE ALL ON {PROVAS} FROM PUBLIC")
     op.execute(f"GRANT SELECT, INSERT, UPDATE (event_id, row_hash, provada_at) ON {PROVAS} TO kamba_batch")
 
@@ -168,7 +169,6 @@ def _anomalias() -> None:
         "'O que a verificacao dos pagamentos encontrou, e que pessoa da KAMBA o viu e porque (KAM-533). Sem contacto nem "
         "valores: o sinal e a cobranca tem-nos. Marca-se vista so pela anomalia_marcar_vista.'"
     )
-    rls.enable_tenant_rls("payment_anomalies")
     op.execute(f"REVOKE ALL ON {ANOMALIAS} FROM PUBLIC")
     op.execute(
         f"GRANT SELECT, INSERT (tenant_id, tipo, gravidade, chave, charge_id, signal_id), UPDATE (ultima_at, passou_at) "
