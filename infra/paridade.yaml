@@ -537,6 +537,17 @@ diferencas:
     credor: KAM-410
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_ASSISTENTE_NO_PAINEL"
+      - "onboarding-web:KAMBA_ASSISTENTE_NO_PAINEL"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-526: o dono fala com o Assistente, envia fotografias e carrega nos botões numa página do painel. Quem só
+      tem o painel não tem outro sítio, e por isso liga-se antes de abrir a primeira loja. Pede o endereço do AGR e
+      a credencial do painel (KAM-223). Falta medir em `staging`, aprovar os textos e a ordem do fundador.
+    credor: KAM-526
+  - eixo: variavel
+    nomes:
       - "com:COM_PAINEL_DE_GESTAO"
       - "onboarding-web:COM_PAINEL_DE_GESTAO"
     difere: só em staging

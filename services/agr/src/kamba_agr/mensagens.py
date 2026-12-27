@@ -54,13 +54,14 @@ uma tomada guardada pedia um trinco. A ida a base corre fora da *event loop*
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final
 
 from kamba_core import tenant_guard
 
-from .contexto import InvocacaoDoAgente, InvocacaoInvalidaError
+from .contexto import InvocacaoDoAgente, InvocacaoInvalidaError, resposta_do_botao_do_painel
 
 #: A leitura da mensagem de um turno. Parametros: `message_id`, `tenant_id`,
 #: `contact_id`, `conversation_id` e `persona` — os cinco da invocacao, por esta
@@ -203,10 +204,68 @@ def ler_foto_do_painel_sincrono(ligacao: Any, invocacao: InvocacaoDoAgente) -> b
         return cursor.fetchone() is not None
 
 
+# ---------------------------------------------------------------------------
+# O botao do dono pelo painel (KAM-526)
+#
+# Um `confirm:{action_id}` confirma uma accao sensivel. Quem tem o `agr_painel_token` nao escolhe o
+# botao: so vale o que uma resposta **entregue** no painel, desta conversa do dono vivo, lhe mostrou.
+# O prazo, a execucao unica e o bloqueio depois da troca de telefone sao da `owner_actions`.
+
+#: Parametros: o `reply_id` do `wamid`, os tres da invocacao, e o `botao` em JSON.
+SQL_LER_BOTAO_DO_PAINEL: Final = """
+  SELECT 1
+    FROM platform.agent_replies r
+   WHERE r.reply_id = %s::uuid
+     AND r.tenant_id = %s::uuid
+     AND r.contact_id = %s::uuid
+     AND r.conversation_id = %s::uuid
+     AND r.canal = 'painel'
+     AND r.entregue_at IS NOT NULL
+     AND r.botoes @> %s::jsonb
+     AND EXISTS (
+       SELECT 1
+         FROM platform.contacts c
+        WHERE c.tenant_id = r.tenant_id
+          AND c.contact_id = r.contact_id
+          AND c.papel = 'dono'
+          AND c.erased_at IS NULL
+          AND c.merged_into IS NULL
+     )
+"""
+
+CODIGO_BOTAO_NAO_ENCONTRADO: Final = "botao_do_painel_nao_encontrado"
+
+
+class BotaoDoPainelNaoEncontradoError(InvocacaoInvalidaError):
+    """O botao nao esta numa resposta que o painel mostrou a este dono. 400, como a foto."""
+
+    def __init__(self) -> None:
+        super().__init__(CODIGO_BOTAO_NAO_ENCONTRADO)
+
+
+def ler_botao_do_painel_sincrono(ligacao: Any, invocacao: InvocacaoDoAgente) -> bool:
+    """`True` se a resposta do `wamid` mostrou este botao, no painel, ao dono desta conversa."""
+    resposta = resposta_do_botao_do_painel(invocacao.wamid)
+    if resposta is None or invocacao.botao is None:
+        return False
+    with tenant_guard.tx(ligacao, invocacao.tenant_id) as cursor:
+        cursor.execute(
+            SQL_LER_BOTAO_DO_PAINEL,
+            (
+                resposta,
+                invocacao.tenant_id,
+                invocacao.contact_id,
+                invocacao.conversation_id,
+                json.dumps([{"id": invocacao.botao}]),
+            ),
+        )
+        return cursor.fetchone() is not None
+
+
 class LeitorDeMensagens:
-    """As portas `ler_mensagem` e `ler_foto_do_painel` do `ExecutorDeTurnos`: uma
-    ligacao `kamba_app` por leitura (`ligacao.ligar_para_mensagens`), fechada no
-    fim."""
+    """As portas `ler_mensagem`, `ler_foto_do_painel` e `ler_botao_do_painel` do
+    `ExecutorDeTurnos`: uma ligacao `kamba_app` por leitura
+    (`ligacao.ligar_para_mensagens`), fechada no fim."""
 
     __slots__ = ("_abrir",)
 
@@ -233,8 +292,14 @@ class LeitorDeMensagens:
         """KAM-243. A foto do turno e a que o painel guardou para o dono?"""
         return await asyncio.to_thread(self._numa_ligacao, ler_foto_do_painel_sincrono, invocacao)
 
+    async def botao_do_painel(self, invocacao: InvocacaoDoAgente) -> bool:
+        """KAM-526. O botao do turno esta numa resposta que o painel mostrou ao dono?"""
+        return await asyncio.to_thread(self._numa_ligacao, ler_botao_do_painel_sincrono, invocacao)
+
 
 __all__ = [
+    "BotaoDoPainelNaoEncontradoError",
+    "CODIGO_BOTAO_NAO_ENCONTRADO",
     "CODIGO_FOTO_NAO_ENCONTRADA",
     "CODIGO_NAO_ENCONTRADA",
     "FotoDoPainelNaoEncontradaError",
@@ -242,8 +307,10 @@ __all__ = [
     "LeituraDeMensagensPorLigarError",
     "MensagemLida",
     "MensagemNaoEncontradaError",
+    "SQL_LER_BOTAO_DO_PAINEL",
     "SQL_LER_FOTO_DO_PAINEL",
     "SQL_LER_MENSAGEM",
+    "ler_botao_do_painel_sincrono",
     "ler_foto_do_painel_sincrono",
     "ler_mensagem_sincrono",
 ]

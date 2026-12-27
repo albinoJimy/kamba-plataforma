@@ -3714,6 +3714,9 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
   "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
   "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
+  // KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
+  "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
+  "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3978,6 +3981,9 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           vertical: "vendedor",
           modo: "bot",
         }),
+        // KAM-526: cada loja so mostrou o botao dela.
+        mostrou: async ({ tenantId, replyId, botao }: { tenantId: string; replyId: string; botao: string }) =>
+          replyId === (tenantId === TENANT_DE_A_NO_PAINEL ? ENTRADA_DE_A : ENTRADA_DE_B) && botao === `confirm:${replyId}`,
         gravar: async ({ tenantId }: { tenantId: string }) => {
           mensagensGravadas.push(tenantId);
           return `${tenantId.slice(0, 8)}-0000-4000-8000-0000000000f2`;
@@ -4456,6 +4462,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       reentrada,
       troca,
       conversa,
+      assistente: true,
       foto,
       teste,
       social,
@@ -5245,6 +5252,28 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           !("botao" in i),
       );
     marcarEm(16, conversaDeA ? "conversa=a" : "conversa=alheia");
+
+    // ---- KAM-526: a pagina do Assistente com o tenant de B no pedido, e o botao que a loja de B recebeu:
+    // 404, e nada chega ao AGR. As sondas, com o que e de A, vao fora das entradas do botao.
+    const doAssistente = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/assistente"));
+    const toque = (headers: Record<string, string>, resposta: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ resposta, botao: `confirm:${resposta}`, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    invocacoesDoAgr.length = 0;
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/assistente", vez);
+      await empurrar(ITENS_DO_PAINEL[doAssistente] as string, "GET", c, { headers }, (corpo) =>
+        `sonda=${corpo.includes('id="conversa"') ? "viva" : "morta"}`);
+      const [b] = comTenantDeB("/painel/conversa/botao", vez);
+      await empurrar(ITENS_DO_PAINEL[doAssistente + 1] as string, "POST", b, toque(headers, ENTRADA_DE_B), () => "");
+    }
+    const nenhumToqueDeB = invocacoesDoAgr.length === 0;
+    const oToqueDeA = await app.request("/painel/conversa/botao", toque({ cookie: cookieDeA }, ENTRADA_DE_A));
+    const soODeA =
+      oToqueDeA.status === 200 && invocacoesDoAgr.length === 1 && invocacoesDoAgr[0]?.["tenant_id"] === TENANT_DE_A_NO_PAINEL;
+    marcarEm(doAssistente + 1, nenhumToqueDeB && soODeA ? "sonda=viva" : "sonda=morta");
 
     // ---- POST /painel/teste (KAM-202): a sessao de A com o caso e o tenant de B
     // no corpo, na consulta e no cabecalho. A tentativa abre-se so no caso e no

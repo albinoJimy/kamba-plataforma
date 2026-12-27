@@ -225,10 +225,15 @@ class TestArranque(unittest.TestCase):
     def test_com_o_pagamento_no_painel_a_credencial_do_painel_e_obrigatoria(self) -> None:
         """KAM-507: sem ela o dono levava 401 em silencio, com a flag ligada e tudo verde."""
         nome = "KAMBA_SECRET_AGR_PAINEL_TOKEN"
-        for flag, credencial, esperado in (("ligada", None, 2), ("ligada", CREDENCIAL, 0), ("", None, 0)):
-            with self.subTest(flag=flag, com_credencial=credencial is not None), mock.patch.dict(os.environ):
+        casos = [
+            (variavel, *caso)
+            for variavel in ("KAMBA_CONFIRMAR_NO_PAINEL", "KAMBA_ASSISTENTE_NO_PAINEL")  # a segunda e do KAM-526
+            for caso in (("ligada", None, 2), ("ligada", CREDENCIAL, 0), ("", None, 0))
+        ]
+        for variavel, flag, credencial, esperado in casos:
+            with self.subTest(variavel, flag=flag, com_credencial=credencial is not None), mock.patch.dict(os.environ):
                 os.environ.pop(nome, None)
-                extra = {"KAMBA_CONFIRMAR_NO_PAINEL": flag} | ({nome: credencial} if credencial else {})
+                extra = {variavel: flag} | ({nome: credencial} if credencial else {})
                 codigo, correr = self._correr(AMBIENTE_BASE | extra)
                 self.assertEqual(codigo, esperado)
                 self.assertEqual(correr.called, esperado == 0)

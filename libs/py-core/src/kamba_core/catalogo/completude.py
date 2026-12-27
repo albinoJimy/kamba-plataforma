@@ -105,19 +105,19 @@ _PALAVRAS_DO_PERFIL: Final[Mapping[str, frozenset[str]]] = {
 #: parte, em `Pergunta.sugestao`, para quem compoe a mensagem a mostrar como
 #: dado e nao como instrucao.
 TEXTOS: Final[Mapping[str, str]] = {
-    "preco_tipo": "O preco e fixo, «a partir de», ou sob consulta?",
-    "preco": "Qual e o preco, em Kz?",
-    "stock_modo": "O stock e garantido, indicativo, ou confirmas a cada pedido?",
-    "stock": "Quantas unidades tens?",
+    "preco_tipo": "O preço é fixo, «a partir de», ou sob consulta?",
+    "preco": "Qual é o preço, em Kz?",
+    "stock_modo": "O stock é garantido, indicativo, ou confirma a cada pedido?",
+    "stock": "Quantas unidades tem?",
     "nome": "Como se chama o produto?",
-    "categoria": "Em que categoria esta?",
-    "variantes": "Que variantes ha (tamanho, cor, sabor, modelo)?",
-    "marca": "Qual e a marca?",
-    "entrega": "Fazes entrega, levantamento, ou os dois?",
+    "categoria": "Em que categoria está?",
+    "variantes": "Que variantes há (tamanho, cor, sabor, modelo)?",
+    "marca": "Qual é a marca?",
+    "entrega": "Faz entrega, levantamento, ou os dois?",
     "garantia": "Tem garantia? Quanto tempo?",
-    "duracao": "Quanto tempo dura o servico?",
-    "local": "Onde se faz o servico?",
-    "pre_aviso": "Com quanta antecedencia se marca?",
+    "duracao": "Quanto tempo dura o serviço?",
+    "local": "Onde se faz o serviço?",
+    "pre_aviso": "Com quanta antecedência se marca?",
 }
 
 

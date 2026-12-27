@@ -825,6 +825,9 @@ services:
       # KAM-410: confirmar um pagamento no painel. A mesma flag no `onboarding-web`, que tem a pagina.
       # Ligada so em staging; os textos sao proposta.
       KAMBA_CONFIRMAR_NO_PAINEL: ligada
+      # KAM-526: os botoes do Assistente carregados no painel. A mesma flag no `onboarding-web`, que tem a
+      # pagina. Ligada so em staging; os textos sao proposta.
+      KAMBA_ASSISTENTE_NO_PAINEL: ligada
       # KAM-416: guardar em que ponto esta a venda no fim de cada turno. Ligada so em staging, para
       # medir. O cliente nao ve diferenca nenhuma: quem a le e o painel e a retoma, que ainda nao existem.
       KAMBA_ESTADO_DA_VENDA: ligada
@@ -1428,6 +1431,8 @@ services:
       # KAM-410: a pagina do dia; a mesma flag do `com`. E a do pagamento; a mesma do `agr`.
       COM_PAINEL_DO_DIA: "1"
       KAMBA_CONFIRMAR_NO_PAINEL: ligada
+      # KAM-526: a pagina da conversa com o Assistente; a mesma flag do `agr`.
+      KAMBA_ASSISTENTE_NO_PAINEL: ligada
       # KAM-411: as paginas da gestao das vendas; a mesma flag do `com`.
       COM_PAINEL_DE_GESTAO: "1"
       # KAM-412: a pagina dos indicadores de vendas; a mesma flag do `com`.

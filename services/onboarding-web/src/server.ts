@@ -60,6 +60,7 @@ import type { GateDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados, cifraDoContacto, ContactoPorSms } from "@kamba/core-ts/avisos";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
+  assistenteNoPainelLigado,
   ConversaDoDono,
   conversaPeloPool,
   FotoDoDono,
@@ -849,6 +850,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     troca: await montarTroca(guia !== undefined),
     conversa,
     foto,
+    // KAM-526: a mesma do AGR, que sem ela recusa os botões do painel. Só «ligada» a liga.
+    assistente: assistenteNoPainelLigado(process.env),
     // KAM-246: a página Social pede a lista e a ligação ao AGR, com a credencial
     // do painel, nas mesmas condições da conversa (Q2 = A: este serviço não lê o STO).
     social: CONVERSA_MONTA
