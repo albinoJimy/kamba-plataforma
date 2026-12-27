@@ -187,11 +187,14 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.26.0:** o campo `imagem_em` do estado, por onde as replicas sabem que uma fotografia e do album
 #: que ja teve resposta (KAM-384), e o `stage` que passa a `done` quando a encomenda ja nao esta por
 #: pagar (KAM-508). Um *checkpoint* de antes le-se igual. Sem no nem aresta novos.
-#: **1.27.0:** o campo `variante` do estado, com a escolha a meio de um produto com variantes, atras da
+#: **1.27.0:** a encomenda que ficou sem resposta acrescenta a chave `incerta` ao `cart` e o aviso
+#: `ENCOMENDA_POR_CONFIRMAR`, atras da flag `KAMBA_ENCOMENDA_INCERTA` (KAM-440). Um *checkpoint* de antes
+#: le-se sem ela. Sem nos nem arestas novos: o aviso nao toma a 26.
+#: **1.28.0:** o campo `variante` do estado, com a escolha a meio de um produto com variantes, atras da
 #: flag `KAMBA_VARIANTES` (KAM-389). O toque `var:{sku}:{eixo}:{valor}` e uma compra e toma a aresta
 #: dela; a pergunta vai no `draft["variante"]`, que e so do turno. Um *checkpoint* de antes le-se igual.
 #: Sem no nem aresta novos.
-VERSAO_DO_GRAFO: Final = "1.27.0"
+VERSAO_DO_GRAFO: Final = "1.28.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -367,6 +370,10 @@ COMPRA_POR_REPETIR: Final = "COMPRA_POR_REPETIR"
 #: ao cliente que tente outra vez. **Nao e um `UPSTREAM_*`**: esse vai a uma pessoa pela
 #: aresta 22.
 FALHA_DE_MOMENTO: Final = "FALHA_DE_MOMENTO"
+
+#: KAM-440. O COM nao respondeu ao «Confirmar» nem a pergunta que se fez a seguir, e a duvida ficou
+#: escrita: ha quem volte a perguntar. **Nao e um `UPSTREAM_*`**: esse vai a uma pessoa pela aresta 26.
+ENCOMENDA_POR_CONFIRMAR: Final = "ENCOMENDA_POR_CONFIRMAR"
 
 #: Os do carrinho de varias linhas (KAM-392), so com a flag dele. Nascem no `linhas.py`, pela
 #: razao do `STALE_CONFIRMATION`:
@@ -589,6 +596,7 @@ AVISOS: Final = (
     *AVISOS_DA_REVISAO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
+    ENCOMENDA_POR_CONFIRMAR,
     CARRINHO_LARGADO,
     PEDIDO_CONTINUA_REGISTADO,
     PEDIDO_POR_CANCELAR,

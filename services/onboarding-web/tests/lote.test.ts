@@ -37,6 +37,7 @@ import {
   type EfeitosPorReaplicar,
   type ResultadoDoCiclo,
 } from "@kamba/core-ts/revisao";
+import { Logger } from "@kamba/core-ts/logger";
 import { SQL_DECISOES, SQL_GRAVAR } from "@kamba/core-ts/screening";
 import {
   AvisoDeSancaoSemDestinoError,
@@ -61,6 +62,7 @@ import {
   ConfiguracaoDoLoteError,
   consumidorDoPainel,
   consumidorDoTrust,
+  registarVoltaDaActivacao,
   registarVoltaDoTrust,
   voltaDaProjeccao,
   voltaDosModos,
@@ -77,6 +79,7 @@ import {
   montarProcesso,
   registarVolta,
   registarVoltaDaConfianca,
+  registarVoltaDoOffboarding,
   verificarPapeis,
   OnboardingsQueRecalculam,
   SUBSCRICAO_DO_PAINEL,
@@ -85,6 +88,7 @@ import {
   portasDoOffboarding,
 } from "../src/lote/processo.ts";
 import { politicaCorrente } from "@kamba/core-ts/screening";
+import { SQL_REGISTO_LOJAS, voltaDoRegisto } from "../src/lote/segunda_pessoa.ts";
 import { RELEITURA } from "../src/lote/releitura.ts";
 import { RETIDOS, SUSPENSAS } from "../src/lote/retidos.ts";
 import { LIMITES_DO_CONSUMO } from "@kamba/core-ts";
@@ -480,8 +484,56 @@ test("registarVolta diz os passos que falharam pelo nome, e nada mais", () => {
   registarVolta(log as never, volta(["drenar", "reaplicar"]));
   assert.deepEqual(linhas, [
     ["info", { outcome: "ciclo_concluido" }],
-    ["error", { outcome: "ciclo_com_falhas", error_code: "drenar,reaplicar" }],
+    ["error", { outcome: "ciclo_com_falhas", error_code: "drenar" }],
+    ["error", { outcome: "ciclo_com_falhas", error_code: "reaplicar" }],
   ]);
+});
+
+test("KAM-442: registarVoltaDaActivacao diz a loja e cada falta do go-live, e o registo aceita-as", () => {
+  const linhas: string[] = [];
+  const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
+  const volta = { catalogos: 0, testes: 1, activados: 0, recusadas: 1, falhas: [] };
+  const tenantId = "11111111-1111-4111-8111-111111111111";
+  registarVoltaDaActivacao(log, {
+    ...volta,
+    goLive: [{ tenantId, recusada: true, faltas: ["destino_sem_apd_ref", "mapa_em_falta"] }],
+  });
+  registarVoltaDaActivacao(log, { ...volta, goLive: [{ tenantId, recusada: false, faltas: ["dpa_em_falta"] }] });
+  registarVoltaDaActivacao(log, { ...volta, goLive: [] });
+  const lidas = linhas.map((l) => JSON.parse(l) as Record<string, unknown>).filter((l) => l["error_code"] !== undefined);
+  assert.deepEqual(
+    lidas.map((l) => [l["tenant_id"], l["outcome"], l["error_code"]]),
+    [
+      [tenantId, "activacao_sem_go_live", "destino_sem_apd_ref"],
+      [tenantId, "activacao_sem_go_live", "mapa_em_falta"],
+      [tenantId, "activacao_com_aviso_de_go_live", "dpa_em_falta"],
+    ],
+  );
+});
+
+test("com duas falhas na mesma volta, o logger verdadeiro escreve o nome de cada uma (KAM-517)", () => {
+  const texto: string[] = [];
+  const log = new Logger("onboarding", { estrito: true, destino: { write: (t) => texto.push(t) } });
+  registarVolta(log, { nomes: 0, entraram: 0, alertas: 0, reaplicados: 0, porReaplicar: 0, aprovados: 0, provisionados: 0, falhas: ["drenar", "medir"] });
+  registarVoltaDoOffboarding(log, { feitas: {}, falhas: ["purga", "contagem"] } as never);
+  registarVoltaDaActivacao(log, { goLive: [], falhas: ["listagem", "canal"] } as never);
+  registarVoltaDoTrust(log, { feitas: {}, falhas: ["fotos", "encerramentos"] });
+  assert.deepEqual(
+    texto.map((t) => (JSON.parse(t) as { error_code?: string }).error_code),
+    ["drenar", "medir", "purga", "contagem", "listagem", "canal", "fotos", "encerramentos"],
+  );
+});
+
+test("a volta da segunda pessoa diz cada código que falhou, uma vez, e na forma que o logger aceita (KAM-517)", async () => {
+  const texto: string[] = [];
+  const log = new Logger("onboarding", { estrito: true, destino: { write: (t) => texto.push(t) } });
+  const codigos = ["40P01", "23505", "40P01"];
+  const lote = {
+    query: async (sql: string) => ({ rows: sql === SQL_REGISTO_LOJAS ? codigos.map((_, n) => ({ tenant_id: `loja-${n}` })) : [] }),
+    connect: async () => { throw Object.assign(new Error("x"), { code: codigos.shift() }); },
+  };
+  await voltaDoRegisto(lote as never, log);
+  assert.deepEqual(texto.map((t) => (JSON.parse(t) as { error_code?: string }).error_code), ["40_P01", "23505"]);
 });
 
 // ---------------------------------------------------------------- o arranque
@@ -680,7 +732,8 @@ test("registarVoltaDoTrust diz as varreduras que falharam pelo nome, e nada mais
   registarVoltaDoTrust(log as never, { feitas: {}, falhas: ["fotos", "encerramentos"] });
   assert.deepEqual(linhas, [
     ["info", { outcome: "trust_varreduras_concluidas" }],
-    ["error", { outcome: "trust_varreduras_com_falhas", error_code: "fotos,encerramentos" }],
+    ["error", { outcome: "trust_varreduras_com_falhas", error_code: "fotos" }],
+    ["error", { outcome: "trust_varreduras_com_falhas", error_code: "encerramentos" }],
   ]);
 });
 

@@ -158,8 +158,11 @@ class TestFechoPorAlvo(unittest.TestCase):
     #: processo de lote do onboarding (`src/lote.ts`) abrir as ligacoes do
     #: `kamba_batch` e do `kamba_app`. Declara agora o mesmo que o `com` e o
     #: `worker-canal`, e carrega o mesmo.
+    #:
+    #: **E o `services/gwy` passou de 27 a 44 pelo KAM-443**, com a mesma conta: declarou o
+    #: `pg` (e o `@types/pg`) para a rota interna dos canais correr no `server.ts`.
     DEPENDENCIAS_POR_SERVICO = {
-        "services/gwy": 27,
+        "services/gwy": 44,
         "services/worker-canal": 44,
         "services/com": 44,
         "services/onboarding-web": 44,

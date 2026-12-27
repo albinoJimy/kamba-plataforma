@@ -41,6 +41,7 @@ from .entrega import com_o_que_se_tirou, espera_localizacao, ler_a_resposta
 from .frases_do_carrinho import pedido_escrito
 from .guardado import pede_o_carrinho, resposta_ao_lembrete
 from .identificacao import fala_dos_dados, so_dados
+from .incerta import acertar_o_carrinho
 from .leitura import cancela_na_loja
 
 
@@ -163,6 +164,8 @@ def ingest(deps: Dependencias):
             return delta
         delta.update(_recorte_da_janela(estado))
         delta.update(_degradacao_antes_do_turno(deps, estado))
+        # KAM-440: o carrinho que ficou em duvida, se o COM ja souber dizer como ficou.
+        delta.update(await acertar_o_carrinho(deps, estado))
         return delta
 
     return no

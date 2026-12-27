@@ -136,7 +136,7 @@ PREFIXO_DO_CARRINHO: Final = "cart:"
 
 #: O que um bloco `total` diz que o valor e (KAM-403, *proposta*). Fechada: um rotulo livre deixava
 #: chamar «Total» ao que falta.
-ROTULOS_DO_TOTAL: Final = ("Total", "Valor recebido", "Valor em falta")
+ROTULOS_DO_TOTAL: Final = ("Total", "Valor recebido", "Valor em falta", "Valor por confirmar")
 #: As encomendas do contacto numa `lista` (KAM-409, *proposta*), pela accao do toque: ver o
 #: pedido, ou dizer que foi esse que se pagou. O id leva o numero publico.
 PREFIXO_DE_ENCOMENDA: Final = "enc:"

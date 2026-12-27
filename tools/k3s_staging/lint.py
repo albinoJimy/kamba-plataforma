@@ -78,7 +78,7 @@ TIPOS = frozenset({
 VOLUMES = frozenset({"configMap", "emptyDir", "persistentVolumeClaim", "projected"})
 DO_POD = frozenset({
     "automountServiceAccountToken", "containers", "dnsPolicy", "enableServiceLinks", "securityContext", "volumes",
-    "shareProcessNamespace", "serviceAccountName", "initContainers",
+    "shareProcessNamespace", "terminationGracePeriodSeconds", "serviceAccountName", "initContainers",
 })
 DO_CONTENTOR = frozenset({
     "name", "image", "imagePullPolicy", "command", "args", "env", "ports", "readinessProbe", "livenessProbe", "startupProbe",
@@ -243,6 +243,7 @@ def _como_no_compose(
         "o cpu": limites.get("cpu") == f"{round(float(servico.cpus) * 1000)}m",
         "as replicas": implantacao["spec"].get("replicas") == servico.replicas,
         "a troca": implantacao["spec"].get("strategy") == gerar.troca(servico),
+        "o prazo de saida": especificacao.get("terminationGracePeriodSeconds") == servico.prazo_de_saida,
         "o ambiente": ambiente == esperado,
         "a entrada": tuple(contentor.get("command", ())) == servico.entrada,
         "o comando": tuple(contentor.get("args", ()))

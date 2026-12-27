@@ -25,6 +25,7 @@ divergencia que e do `pnpm list` e nao nossa.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import unittest
@@ -90,7 +91,11 @@ class TestOraculoPnpm(unittest.TestCase):
         **E eram dois e e um: o `services/onboarding-web` saiu pelo KAM-198**, pela
         mesma razao e para o mesmo sitio — declarou o `pg` para o processo de lote
         do onboarding, e passou para o `test_quem_declara_o_pg_continua_a_leva_lo`.
-        O `gwy` fica, e e nele que a aresta do *peer* opcional continua medida.
+
+        **E o ultimo, o `gwy`, passou a declara-lo pelo KAM-443** (a ligacao da rota
+        interna dos canais). Ja nenhum importador traz o `bullmq` sem declarar o `pg`,
+        pelo que a aresta se mede no `gwy` de hoje **sem a declaracao**: o mesmo
+        *lockfile*, com o `bullmq` e o `core-ts` no lugar, e so essa linha tirada.
         """
         arrastados = {
             "pg", "pg-cloudflare", "pg-connection-string", "pg-int8", "pg-pool",
@@ -101,10 +106,15 @@ class TestOraculoPnpm(unittest.TestCase):
         self.assertEqual(len(arrastados), 14)
         for servico in ("services/gwy",):
             with self.subTest(servico=servico):
+                declaradas = self.grafo.directas[servico]
+                sem_pg = {x for x in declaradas if x.rsplit("@", 1)[0] not in ("pg", "@types/pg")}
+                self.assertEqual(len(declaradas - sem_pg), 2, "o servico deixou de declarar o pg")
+                grafo = dataclasses.replace(self.grafo, directas={**self.grafo.directas, servico: sem_pg})
                 nomes = {
                     x.rsplit("@", 1)[0]
-                    for x in pnpm_lock.fecho(servico, self.grafo).terceiros
+                    for x in pnpm_lock.fecho(servico, grafo).terceiros
                 }
+                self.assertIn("bullmq", nomes)
                 self.assertEqual(nomes & arrastados, set(), sorted(nomes & arrastados))
 
     def test_o_ioredis_continua_la_e_pela_razao_certa(self) -> None:
@@ -153,9 +163,9 @@ class TestOraculoPnpm(unittest.TestCase):
         era uma medicao perdida em silencio.
 
         **O `services/onboarding-web` entra pelo KAM-198**, pela mesma razao: saiu
-        do caso de cima porque passou a declarar o `pg`.
+        do caso de cima porque passou a declarar o `pg`. E o `services/gwy` pelo KAM-443.
         """
-        for alvo in ("services/com", "services/worker-canal", "services/onboarding-web", "packages/core-ts"):
+        for alvo in ("services/gwy", "services/com", "services/worker-canal", "services/onboarding-web", "packages/core-ts"):
             with self.subTest(alvo=alvo):
                 nomes = {
                     x.rsplit("@", 1)[0]

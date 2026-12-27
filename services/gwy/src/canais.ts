@@ -1,23 +1,15 @@
 /**
  * `POST /internal/channels` — a rota interna do Embedded Signup v4 (KAM-016).
  *
- * ## Vai na app **interna** e não na pública, e isso é a decisão deste ficheiro
+ * ## Vai num processo só dela, e não no do *webhook* (KAM-515)
  *
- * Os *Detalhes Técnicos* do bloco dizem «GWY (rotas internas)», e o nome é
- * literal. A `createApp` do `app.ts` serve o `/wa/webhook`, que é por definição
- * alcançável da Internet (ADR-001); a `criarAppDeMetricas` serve numa porta
- * interna, e o `docstring` dela explica porquê — a revisão adversarial do
- * KAM-013 tirou o `/metrics` da porta pública porque qualquer pessoa que lhe
- * chegasse lia a profundidade da fila.
- *
- * Esta rota **cria canais**. Numa porta pública, quem lhe chegasse podia ligar um
- * número a um tenant à escolha: o `tenant_id` vem no corpo, como o critério 1
- * manda, e não há aqui autenticação de tenant nenhuma — não a há porque a rota é
- * de **plataforma** e não de loja. É a mesma diferença que o `docstring` da
- * `criarAppDeMetricas` escreve: «não é defesa suficiente por si — a porta interna
- * também é uma porta —, mas é a diferença entre "exposto a quem alcança a
- * Internet" e "exposto a quem alcança a rede interna", e é a que está nas mãos
- * deste ticket. Fechar a rede é KAM-077.»
+ * Esta rota **cria canais**, e o `tenant_id` vem no corpo, como o critério 1 manda. Não
+ * há autenticação de tenant porque a rota é de **plataforma** e não de loja: numa porta
+ * pública, quem lhe chegasse ligava um número a um tenant à escolha. Viveu primeiro na
+ * app interna do GWY, noutra porta do processo que recebe a Internet (KAM-016, KAM-443).
+ * A porta separava os pedidos e não separava as chaves: a base como `kamba_batch`, a KEK
+ * e o *token* de escrita no cofre estavam no ambiente do *webhook*. Agora serve-a a
+ * `criarAppDosCanais`, no `gwy-canais`.
  *
  * **E o `tenant_id` do corpo não contradiz a regra do ADR-010.** «`tenant_id` vem
  * sempre do contexto e nunca do texto do utilizador» — e este corpo não é texto
@@ -40,12 +32,14 @@
  *
  * ## Os códigos de resposta, e o que cada um diz a quem chama
  *
+ *     401  falta a credencial interna, ou não é a nossa (KAM-443)
  *     201  o canal foi criado nesta chamada
  *     200  a tentativa já existia; devolve-se a que está lá (critério 2)
  *     400  o `session_info` não é de v4 (critério 1), ou o corpo não tem a forma
  *     409  o `phone_number_id` é de outro tenant (critério 4)
  *     429  o tecto de dez clientes por sete dias está gasto (critério 8)
  *     502  a Meta recusou ou não respondeu
+ *     503  este processo não tem com que falar com a Meta (KAM-443)
  *
  * O **200 e não 201** na repetição não é cosmética: é a diferença que diz a quem
  * chamou se a chamada dele fez alguma coisa, e é a forma de o critério 2 se
@@ -53,21 +47,59 @@
  *
  * O **429 e não 403** no tecto: é um limite de ritmo, e a lista de espera que o
  * resolve é KAM-095. Um 403 dizia «nunca», e a resposta certa é «ainda não».
+ *
+ * ## A credencial (KAM-443)
+ *
+ * A rede interna é a primeira barreira e não chega: qualquer contentor da rede
+ * `app` a alcança, e o corpo escolhe o tenant. Quem chama apresenta a
+ * `gwy_canais_token` no cabeçalho `x-kamba-interno`, o da API interna do COM e do
+ * lote. Confere-se **antes de ler o corpo**, em tempo constante, e a ausente e a
+ * errada têm a mesma resposta.
  */
 
-import type { Hono } from "hono";
+import { timingSafeEqual } from "node:crypto";
+
+import { healthz } from "@kamba/core-ts";
+import { Hono } from "hono";
 import {
   EsNaoEV4Error,
   LimiteDeOnboardingsError,
   NumeroJaUsadoError,
   type Onboarding,
+  type RecursoCriado,
   type ResultadoDoEs,
   type Tentativa,
 } from "@kamba/core-ts/onboarding";
 import type { Logger } from "@kamba/core-ts/logger";
 
+import { SERVICE, VERSION } from "./meta.ts";
+
 /** O caminho, numa constante: é o que o critério 1 nomeia. */
 export const CAMINHO_DOS_CANAIS = "/internal/channels";
+
+/** O cabeçalho da credencial. O nome é o da API interna do COM e o do lote. */
+export const CABECALHO_DOS_CANAIS = "x-kamba-interno";
+
+/**
+ * Este processo serve a rota e não tem com que falar com a Meta: falta o `app_id`, o
+ * *token* de escrita do projecto dos *tokens* ou a KEK. Levanta-se **antes** de o
+ * `code` sair, que só serve uma vez.
+ */
+export class SemMetaError extends Error {
+  override readonly name = "SemMetaError";
+
+  constructor() {
+    super("o GWY nao tem a configuracao da Meta para trocar o code");
+  }
+}
+
+/** A credencial apresentada é a nossa? Em tempo constante; o comprimento sai cedo, e só ele. */
+function credencialValida(apresentada: string | undefined, nossa: string): boolean {
+  if (apresentada === undefined || apresentada === "" || nossa === "") return false;
+  const a = Buffer.from(apresentada, "utf8");
+  const b = Buffer.from(nossa, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * Como esta rota obtém uma transacção.
@@ -88,6 +120,8 @@ export type ComTransaccao = <T>(corpo: (servico: Onboarding) => Promise<T>) => P
 export interface DependenciasDosCanais {
   /** Abre uma transacção e dá o serviço ligado a ela. */
   readonly comTransaccao: ComTransaccao;
+  /** A `gwy_canais_token`, já lida do cofre. Vazia, a rota recusa toda a gente. */
+  readonly credencial: string;
 }
 
 /** Os cinco campos do critério 1, já validados. */
@@ -146,6 +180,11 @@ export function montarCanais(
   log?: Logger,
 ): void {
   app.post(CAMINHO_DOS_CANAIS, async (c) => {
+    if (!credencialValida(c.req.header(CABECALHO_DOS_CANAIS), dependencias.credencial)) {
+      log?.warn({ outcome: "canal_sem_credencial" });
+      return c.json({ error: "credencial" }, 401);
+    }
+
     let entrada: ResultadoDoEs;
     try {
       entrada = lerCorpo(await c.req.json());
@@ -160,10 +199,15 @@ export function montarCanais(
       );
     }
 
+    let porDesfazer: readonly RecursoCriado[] = [];
     try {
-      const { tentativa, novo } = await dependencias.comTransaccao((servico) =>
-        servico.ligar(entrada),
-      );
+      const { tentativa, novo } = await dependencias.comTransaccao(async (servico) => {
+        try {
+          return await servico.ligar(entrada);
+        } finally {
+          porDesfazer = servico.porDesfazer;
+        }
+      });
       return c.json(corpoDaResposta(tentativa), novo ? 201 : 200);
     } catch (erro) {
       if (erro instanceof NumeroJaUsadoError) {
@@ -179,9 +223,11 @@ export function montarCanais(
         // critério promete nunca saía. O registo é importante; a resposta certa
         // é mais.
         try {
-          await dependencias.comTransaccao((servico) =>
-            servico.registarRecusa(entrada, "phone_number_id de outro tenant"),
-          );
+          await dependencias.comTransaccao(async (servico) => {
+            await servico.registarRecusa(entrada, "phone_number_id de outro tenant");
+            // A recusa limpa a lista; o que a compensação não desfez volta a entrar nela.
+            if (porDesfazer.length > 0) await servico.registarFalha(entrada, erro, porDesfazer);
+          });
         } catch (falha) {
           log?.excepcao(falha, "canal_recusa_sem_registo", {
             tenant_id: entrada.tenant_id,
@@ -205,11 +251,35 @@ export function montarCanais(
         log?.warn({ outcome: "canal_es_nao_e_v4", tenant_id: entrada.tenant_id });
         return c.json({ error: erro.motivo }, 400);
       }
+      if (erro instanceof SemMetaError) {
+        log?.warn({ outcome: "canal_sem_meta", tenant_id: entrada.tenant_id });
+        return c.json({ error: "sem configuracao da meta" }, 503);
+      }
       // O que sobra é a Meta ou a base. **A classe sai pelo `error_code` e a
       // mensagem não sai**: um erro da Graph pode repetir o parâmetro que
       // recusou, e o parâmetro recusado pode ser o `code`.
       log?.excepcao(erro, "canal_falhou", { tenant_id: entrada.tenant_id });
+      // A transacção reverteu, e a Meta pode já ter contado esta ligação: a janela dos sete
+      // dias conta-a também, e o que ficou por desfazer lá fora fica escrito (KAM-443).
+      try {
+        await dependencias.comTransaccao((servico) => servico.registarFalha(entrada, erro, porDesfazer));
+      } catch (falha) {
+        log?.excepcao(falha, "canal_falha_sem_registo", { tenant_id: entrada.tenant_id, outcome: "canal_falhou" });
+      }
       return c.json({ error: "onboarding falhou" }, 502);
     }
   });
+}
+
+/** A app do `gwy-canais` (KAM-515): a sonda e a rota, e mais nada. */
+export function criarAppDosCanais(dependencias: DependenciasDosCanais, log?: Logger): Hono {
+  const app = new Hono();
+  // Sem isto, a mensagem e a pilha de um erro iam em claro para o `stderr` (KAM-068).
+  app.onError((erro, c) => {
+    log?.excepcao(erro, "tratador_falhou");
+    return c.json({ error: "internal" }, 500);
+  });
+  app.get("/healthz", (c) => c.json(healthz(SERVICE, VERSION)));
+  montarCanais(app, dependencias, log);
+  return app;
 }

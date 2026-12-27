@@ -32,7 +32,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0153"
-down_revision = "0151"
+down_revision = "0152"
 branch_labels = None
 depends_on = None
 # So acrescenta: sem variantes criadas, a versao anterior da aplicacao le o mesmo.

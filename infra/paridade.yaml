@@ -460,6 +460,15 @@ diferencas:
     credor: KAM-385
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_ENCOMENDA_INCERTA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Falta
+      medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-440
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"
@@ -639,6 +648,24 @@ diferencas:
       monta, e a página do pagamento também não: o `k3s_staging check` recusa a `KAMBA_CONFIRMAR_NO_PAINEL`
       ligada sem eles (KAM-507). Hoje não muda nada: o `onboarding-web` recusa arrancar em produção (KAM-116).
     credor: KAM-223
+  - eixo: servico
+    nomes:
+      - "gwy-canais"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-443 e KAM-515: o processo da rota interna que liga o número de uma loja. Em produção ninguém o
+      corre: ligá-lo é decisão do fundador, e só serve com a app da Meta aprovada.
+    credor: KAM-102
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:ONBOARDING_GWY_INTERNO_URL"
+      - "onboarding-web:KAMBA_SECRET_GWY_CANAIS_TOKEN"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-443: o endereço e a credencial do `gwy-canais`, que produção não corre.
+    credor: KAM-102
   - eixo: job
     nomes:
       - "retencao-e-purga"

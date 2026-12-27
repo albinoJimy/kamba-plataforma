@@ -193,7 +193,10 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-404: de 82 para 83.** O `com-reembolsos` (o mesmo processo do
         # `com-pagamentos`, noutro modo), **+1 so em *staging***.
-        self.assertEqual(resumo["servicos"], 83)
+        #
+        # **KAM-515: de 83 para 84.** O `gwy-canais` (imagem do `gwy`, a rota que liga
+        # um numero), **+1 so em *staging***.
+        self.assertEqual(resumo["servicos"], 84)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -249,7 +252,8 @@ class TestRepositorioReal(unittest.TestCase):
         # KAM-328: o 38.o e o `infra/release/egress.yaml`.
         # KAM-333: o 39.o e o `worker-canal-hnd`, com a Graph API (a mensagem da passagem).
         # KAM-404: o 40.o e o `com-reembolsos` (`infra/egress/`), com `destinos: []`.
-        self.assertEqual(resumo["servicos"], 40)
+        # KAM-515: o 41.o e o `gwy-canais` (`infra/egress/`), com a Graph API e o Doppler.
+        self.assertEqual(resumo["servicos"], 41)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a
@@ -298,7 +302,11 @@ class TestRepositorioReal(unittest.TestCase):
         # **KAM-483: de 25 para 27.** O `onboarding-web` e o `onboarding-lote` declaram
         # `smsapi.sudomakes.com`, o fornecedor de SMS (contratado pelo fundador a 2026-12-25):
         # um FQDN novo, `so_em` *staging*, que o proxy de producao nao abre.
-        self.assertEqual(resumo["destinos"], 27)
+        # **KAM-443: de 27 para 28.** O `gwy` declara `api.doppler.com` (escreve o *token* de
+        # cada numero novo no projecto `kamba-meta-tokens`): um destino que o proxy ja abria.
+        # **KAM-515: de 28 para 29.** O `api.doppler.com` passa do `gwy` para o `gwy-canais`,
+        # que declara tambem a Graph API: nenhum FQDN novo.
+        self.assertEqual(resumo["destinos"], 29)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12

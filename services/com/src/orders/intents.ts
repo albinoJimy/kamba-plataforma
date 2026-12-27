@@ -191,7 +191,7 @@ const UUID_CANONICO =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** O tecto do `draft_id`. O `sha256` hexadecimal do §3.34 tem 64 caracteres. */
-const DRAFT_ID_MAXIMO = 128;
+export const DRAFT_ID_MAXIMO = 128;
 
 /** O tecto do `sku`. O `offer_terms_sku_ck` da `0028` só exige não-vazio. */
 const SKU_MAXIMO = 128;

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.273"
+versao_dicionario: "1.277"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1366,7 +1366,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain"
     literais:
       - "order.created"
       - "order.paid"
@@ -1422,6 +1422,7 @@ entradas:
       - "payment.not_completed"
       - "order.delivery_changed"
       - "catalog.name_reviewed"
+      - "conversation.order_uncertain"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1477,7 +1478,10 @@ entradas:
       - "payment.not_completed"
       - "order.delivery_changed"
       - "catalog.name_reviewed"
+      - "conversation.order_uncertain"
     nomes_nota:
+      - "conversation.order_uncertain"
+      - "conversation"
       - "catalog.name_reviewed"
       - "sku"
       - "order.delivery_changed"
@@ -1486,7 +1490,6 @@ entradas:
       - "order_id"
       - "desfecho"
       - "conversation.notice_held"
-      - "conversation"
       - "order.preparation_changed"
       - "order.exception"
       - "v3"
@@ -10099,12 +10102,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.27.0"
+    canonico: "1.28.0"
     literais:
-      - "1.27.0"
+      - "1.28.0"
     nomes: []
     nomes_nota:
       - "variante"
+      - "incerta"
+      - "cart"
+      - "ENCOMENDA_POR_CONFIRMAR"
       - "imagem_em"
       - "stage"
       - "done"
@@ -10127,7 +10133,6 @@ entradas:
       - "PEDIDO_POR_CANCELAR"
       - "por_cancelar"
       - "cancelamento_pedido"
-      - "cart"
       - "nome"
       - "art"
       - "tools_read"
@@ -11086,7 +11091,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Cinquenta e quatro, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/product-variants, /internal/save-product-variants"
+    canonico: "Cinquenta e cinco, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators, /internal/stock-points, /internal/save-stock-point, /internal/split-stock, /internal/order-by-intent, /internal/product-variants, /internal/save-product-variants"
     literais:
       - "ROTAS"
     nomes:
@@ -33755,6 +33760,215 @@ entradas:
       - "onboarding"
       - "lote"
     variantes_literais: []
+  - seccao: "3.145"
+    conceito: "Perguntar se existe"
+    canonico: "POST /internal/order-by-intent"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "contact_id"
+      - "draft_id"
+      - "draft_version"
+      - "intent_key"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "O que se sabe dela"
+    canonico: "situacao ∈ {criada, a_decorrer, inexistente}"
+    literais:
+      - "situacao"
+      - "criada"
+      - "a_decorrer"
+      - "inexistente"
+    nomes:
+      - "situacao"
+      - "criada"
+      - "a_decorrer"
+      - "inexistente"
+    nomes_nota:
+      - "criada"
+      - "order_id"
+      - "numero_publico"
+      - "estado"
+      - "a_decorrer"
+      - "inexistente"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "A dúvida que fica escrita"
+    canonico: "evento conversation.order_uncertain"
+    literais:
+      - "conversation.order_uncertain"
+    nomes:
+      - "conversation.order_uncertain"
+    nomes_nota:
+      - "conversation"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "Uma confirmação"
+    canonico: "tentativa_id"
+    literais:
+      - "tentativa_id"
+    nomes:
+      - "tentativa_id"
+    nomes_nota:
+      - "turn_id"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "O carrinho em dúvida"
+    canonico: "cart.incerta no checkpoint"
+    literais:
+      - "cart.incerta"
+    nomes:
+      - "cart.incerta"
+    nomes_nota:
+      - "criacao_incerta"
+    variantes_literais: []
+  - seccao: "3.145"
+    conceito: "Interruptor"
+    canonico: "KAMBA_ENCOMENDA_INCERTA"
+    literais:
+      - "KAMBA_ENCOMENDA_INCERTA"
+    nomes:
+      - "KAMBA_ENCOMENDA_INCERTA"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.146"
+    conceito: "Ligação da rota à base"
+    canonico: "KAMBA_GWY_CANAIS_DB_URL"
+    literais:
+      - "KAMBA_GWY_CANAIS_DB_URL"
+    nomes:
+      - "KAMBA_GWY_CANAIS_DB_URL"
+    nomes_nota:
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.146"
+    conceito: "Credencial da rota"
+    canonico: "gwy_canais_token, no cabeçalho x-kamba-interno"
+    literais:
+      - "gwy_canais_token"
+      - "x-kamba-interno"
+    nomes:
+      - "gwy_canais_token"
+      - "x"
+      - "kamba"
+      - "interno"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.146"
+    conceito: "O que o arranque diz"
+    canonico: "canais_internos_montados, canais_internos_sem_meta, canais_internos_desligados, canais_internos_mal_configurados"
+    literais:
+      - "canais_internos_montados"
+      - "canais_internos_sem_meta"
+      - "canais_internos_desligados"
+      - "canais_internos_mal_configurados"
+    nomes:
+      - "canais_internos_montados"
+      - "canais_internos_sem_meta"
+      - "canais_internos_desligados"
+      - "canais_internos_mal_configurados"
+    nomes_nota:
+      - "error_code"
+      - "gwy"
+      - "canais"
+    variantes_literais: []
+  - seccao: "3.146"
+    conceito: "O GWY não tem com que falar com a Meta"
+    canonico: "registo canal_sem_meta, resposta 503"
+    literais:
+      - "canal_sem_meta"
+    nomes:
+      - "canal_sem_meta"
+    nomes_nota:
+      - "KAMBA_META_APP_ID"
+      - "doppler_meta_tokens_escrita"
+      - "kek_token_cliente"
+      - "code"
+    variantes_literais: []
+  - seccao: "3.146"
+    conceito: "Uma ligação que falhou a meio"
+    canonico: "linha falhado da channel_onboarding, com recursos_criados"
+    literais:
+      - "falhado"
+      - "channel_onboarding"
+      - "recursos_criados"
+    nomes:
+      - "falhado"
+      - "channel_onboarding"
+      - "recursos_criados"
+    nomes_nota:
+      - "iniciado"
+      - "code"
+    variantes_literais: []
+  - seccao: "3.147"
+    conceito: "Uma falta no gate de go-live"
+    canonico: "destino_nao_autorizado, destino_sem_apd_ref, destino_ilegivel, dpa_em_falta, dpa_ilegivel, mapa_em_falta, mapa_sem_forma, mapa_ilegivel"
+    literais:
+      - "destino_nao_autorizado"
+      - "destino_sem_apd_ref"
+      - "destino_ilegivel"
+      - "dpa_em_falta"
+      - "dpa_ilegivel"
+      - "mapa_em_falta"
+      - "mapa_sem_forma"
+      - "mapa_ilegivel"
+    nomes:
+      - "destino_nao_autorizado"
+      - "destino_sem_apd_ref"
+      - "destino_ilegivel"
+      - "dpa_em_falta"
+      - "dpa_ilegivel"
+      - "mapa_em_falta"
+      - "mapa_sem_forma"
+      - "mapa_ilegivel"
+    nomes_nota:
+      - "ilegivel"
+    variantes_literais: []
+  - seccao: "3.147"
+    conceito: "A activação recusada pelo gate"
+    canonico: "motivo golive_em_falta da ActivacaoRecusadaError; registo activacao_sem_go_live"
+    literais:
+      - "golive_em_falta"
+      - "ActivacaoRecusadaError"
+      - "activacao_sem_go_live"
+    nomes:
+      - "golive_em_falta"
+      - "ActivacaoRecusadaError"
+      - "activacao_sem_go_live"
+    nomes_nota:
+      - "tenant_id"
+      - "error_code"
+    variantes_literais: []
+  - seccao: "3.147"
+    conceito: "Repetir um teste que já passou"
+    canonico: "motivo teste_feito, resposta 409"
+    literais:
+      - "teste_feito"
+    nomes:
+      - "teste_feito"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.147"
+    conceito: "O aviso, fora de prod"
+    canonico: "registo activacao_com_aviso_de_go_live"
+    literais:
+      - "activacao_com_aviso_de_go_live"
+    nomes:
+      - "prod"
+      - "activacao_com_aviso_de_go_live"
+    nomes_nota:
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.147"
+    conceito: "Os casos das duas linguagens"
+    canonico: "policy/golive.casos.json"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.148"
     conceito: "Os eixos de um produto"
     canonico: "offer_terms.eixos"
@@ -33898,6 +34112,43 @@ entradas:
       - "escolhido"
       - "versao"
       - "em"
+    variantes_literais: []
+  - seccao: "3.149"
+    conceito: "Processo da rota que liga o número"
+    canonico: "gwy-canais"
+    literais:
+      - "gwy-canais"
+    nomes:
+      - "gwy"
+      - "canais"
+    nomes_nota:
+      - "gwy"
+      - "KAMBA_GWY_CANAIS_DB_URL"
+      - "kek_token_cliente"
+      - "doppler_meta_tokens_escrita"
+    variantes_literais:
+      - "gwy"
+  - seccao: "3.149"
+    conceito: "Porta dele"
+    canonico: "GWY_CANAIS_PORT"
+    literais:
+      - "GWY_CANAIS_PORT"
+    nomes:
+      - "GWY_CANAIS_PORT"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.149"
+    conceito: "Processo dos canais que não atende"
+    canonico: "registo canais_sem_resposta"
+    literais:
+      - "canais_sem_resposta"
+    nomes:
+      - "canais_sem_resposta"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "falhado"
+      - "ligacao_recusada"
     variantes_literais: []
 
 tabelas:
@@ -39024,6 +39275,14 @@ dominios:
       - "bloqueada"
     seccao: "3.140"
     conceito: "O nome, no painel do dono"
+    so_no_registo: false
+  - coluna: "situacao"
+    valores:
+      - "criada"
+      - "a_decorrer"
+      - "inexistente"
+    seccao: "3.145"
+    conceito: "O que se sabe dela"
     so_no_registo: false
 
 variantes:

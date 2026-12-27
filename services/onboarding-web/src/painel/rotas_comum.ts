@@ -40,6 +40,7 @@ import type { OpcoesDosAvisosPorSms } from "./avisos_sms.ts";
 import type { CancelamentosDoPainel } from "./cancelamento.ts";
 import type { PreparacaoDoPainel } from "./preparacao.ts";
 import type { EncerramentoDoPainel, OpcoesDaTroca, TesteDoPainel } from "./rotas_conta.ts";
+import type { GateDeGoLive } from "@kamba/core-ts/activacao";
 import type { OpcoesDaConversa, OpcoesDaFoto } from "./rotas_conversa.ts";
 import type { OpcoesDaReentrada } from "./rotas_entrada.ts";
 import {
@@ -144,6 +145,11 @@ export interface OpcoesDoPainel {
    * 503 e o resto do painel serve igual.
    */
   readonly teste?: TesteDoPainel | undefined;
+  /**
+   * O gate de go-live, lido pela ligação da aplicação (KAM-442): a página do canal
+   * diz ao dono o que falta para a loja abrir. **Só mostra**; quem decide é o lote.
+   */
+  readonly goLive?: GateDeGoLive | undefined;
   /**
    * A página Social (KAM-246): a lista e a ligação, pedidas ao AGR
    * (`socialPeloAgr`). **Opcional**: sem ela, as duas rotas respondem 503 e o

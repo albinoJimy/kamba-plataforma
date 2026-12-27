@@ -56,6 +56,14 @@ Para o *gate* (em `kamba_core`) correr no semeador, a imagem `db/Dockerfile`
 passa a trazer o pacote por **`PYTHONPATH`** (como o `services/agr/Dockerfile`),
 **sem dependências novas** — `kamba_core.destinos` é só biblioteca-padrão.
 
+### Adenda de 2026-12-27 (KAM-442): a activação automática
+
+A activação automática das lojas é TypeScript e passa a consultar o mesmo *gate* antes do `activar`
+(`packages/core-ts/src/activacao/golive.ts`). **A decisão não muda**: as três condições, a recusa em `prod` e o aviso fora
+dele são os de cima. A regra passa a existir em duas linguagens, e os casos são um só ficheiro, `policy/golive.casos.json`,
+que as duas baterias correm; as consultas comparam-se letra a letra. Chamar o Python a partir do lote pedia uma rota nova
+entre serviços para uma função pura. O `mapa_ref` continua `None`, com o KAM-513 por credor.
+
 ## Alternativas consideradas e mortas
 
 - **B — modelar o go-live como mais um `onboarding_gate` na base.** O
@@ -102,3 +110,4 @@ passa a trazer o pacote por **`PYTHONPATH`** (como o `services/agr/Dockerfile`),
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Primeira versão, no PR do KAM-371: o *gate* de go-live ganha consumidor em runtime no semeador da activação, pela opção A do fundador de 2026-12-17; alternativas B (`onboarding_gate` na base) e C (serviço dedicado) mortas | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | **KAM-442:** adenda da activação automática, que passa a consultar o mesmo *gate* em TypeScript, com os casos partilhados pelas duas linguagens. A decisão não muda | Equipa KAMBÁ (redigido por agente) |

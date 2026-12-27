@@ -277,6 +277,8 @@ class Pilha:
             _segredo(f"chatwoot_bot_secret/{self.LOJA.TENANT}"): self.segredo_do_bot,
         }
         try:
+            # Antes da semente: o COM da `PilhaDaLoja` arranca primeiro e ja a leva.
+            self.porta_do_agr = porta_livre()
             self._semear(pepper.split(":", 1)[0])
             self._arrancar()
         except BaseException:
@@ -368,7 +370,6 @@ class Pilha:
         self._esperar(graph, self.porta_do_graph)
         base_do_graph = f"http://127.0.0.1:{self.porta_do_graph}"
 
-        self.porta_do_agr = porta_livre()
         self.porta_do_hnd = porta_livre()
         hnd = f"http://127.0.0.1:{self.porta_do_hnd}"
         self._hnd = hnd

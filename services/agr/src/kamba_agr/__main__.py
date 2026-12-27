@@ -113,6 +113,7 @@ from .mensagens import LeitorDeMensagens
 from .carrinhos_guardados import CarrinhosGuardados
 from .dados_do_cliente import DadosDoCliente
 from .encomenda_expirada import EncomendasExpiradas
+from .encomenda_incerta import EncomendasIncertas
 from .encomendas_abertas import EncomendasAbertas
 from .ficha_do_produto import FichasDoProduto
 from .variantes_do_produto import VariantesDoProduto
@@ -546,6 +547,10 @@ VARIAVEL_DO_CODIGO_DO_ARTIGO = "KAMBA_CODIGO_DO_ARTIGO"
 def codigo_do_artigo_ligado() -> bool:
     return ajuda_na_pesquisa_ligada() and os.environ.get(VARIAVEL_DO_CODIGO_DO_ARTIGO, "") == "ligada"
 
+
+#: KAM-440. A encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa: so `ligada`
+#: a liga. O COM tem de levar a `/internal/order-by-intent`, e a base a `0152`.
+VARIAVEL_DA_ENCOMENDA_INCERTA = "KAMBA_ENCOMENDA_INCERTA"
 
 #: KAM-361. A referencia de pagamento espera pelo pedido registado, e o registo de
 #: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
@@ -1311,6 +1316,15 @@ def main() -> int:
             aviso=lambda motivo: log.warn(outcome="comprovativo", error_code=motivo),
         )
     )
+    encomendas_incertas = (
+        None
+        if cliente_do_com is None
+        else EncomendasIncertas(
+            cliente_do_com,
+            ligar_para_eventos,
+            aviso=lambda motivo: log.info(outcome="encomenda_incerta", error_code=motivo),
+        )
+    )
     portas_do_grafo = {
         "tools": tools,
         # KAM-224: a resposta do turno grava-se na `agent_replies` e sai como
@@ -1397,6 +1411,9 @@ def main() -> int:
         )
         if cliente_do_com is not None
         and os.environ.get(VARIAVEL_DO_CARRINHO_GUARDADO, "") == "ligada"
+        else None,
+        "incertas": encomendas_incertas
+        if os.environ.get(VARIAVEL_DA_ENCOMENDA_INCERTA, "") == "ligada"
         else None,
         "dados_do_cliente": dados_do_cliente,
         **portas_do_tradutor(
@@ -1557,6 +1574,7 @@ def main() -> int:
         else None,
         hnd=portas_do_grafo["hnd"],
         nota=_nota_do_hnd(credencial_do_hnd),
+        por_confirmar=encomendas_incertas,
     )
 
     mensagens_com_codigo = (

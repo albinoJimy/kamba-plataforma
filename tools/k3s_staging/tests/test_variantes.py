@@ -10,7 +10,7 @@ from k3s_staging import aplicar, conversa, jornada, pontos_na_conversa, variante
 from k3s_staging.tests.test_pontos_na_conversa import No
 
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
-SKU = "med-389-pulseira"
+SKU = "med-389-camisola"
 
 
 class TestGuiao(unittest.TestCase):
@@ -48,8 +48,11 @@ class NoComVariantes(No):
         valor = {"versao": "1"}
         if rota == "upsert-product-draft":
             self.estado = "rascunho"
+        elif rota == "screen":
+            valor = {"publicavel": self.defeito != "nao deixa publicar", "regras": []}
         elif rota == "publish-product":
             self.estado = "publicado"
+            return mock.Mock(stdout=json.dumps({"http": 200, "corpo": {"tipo": "ok"}}), returncode=0)
         elif rota == "save-product-variants":
             self.gravacoes += 1
             recusa = self.defeito == "nao grava" or (self.defeito == "nao repoe" and not corpo["eixos"])
@@ -60,7 +63,7 @@ class NoComVariantes(No):
         return mock.Mock(stdout=json.dumps({"http": 200, "corpo": {"valor": valor}}), returncode=0)
 
     def sql(self, texto):
-        if "q:pulseira" in texto:
+        if "q:camisola" in texto:
             return [[self.estado]] if self.estado else []
         return super().sql(texto)
 
@@ -72,16 +75,16 @@ class NoComVariantes(No):
 
     def escolhida(self, cor: str, tamanho: str) -> None:
         stock, _ = self.combinacoes[(cor, tamanho)]
-        self.texto = f"Pulseira desportiva ({cor.capitalize()}, {tamanho.upper()})"
+        self.texto = f"Camisola de algodao ({cor.capitalize()}, {tamanho.upper()})"
         self.opcoes = [f"qty:{SKU}-{cor}-{tamanho}:{n}" for n in range(1, stock + 1)]
 
     def receber(self, contacto, mensagem) -> None:
-        self.texto, self.opcoes = "Pulseira desportiva", []
+        self.texto, self.opcoes = "Camisola de algodao", []
         if mensagem["type"] == "text":
             if mensagem["text"]["body"] == "42":
                 self.escolhida(self.cor[contacto], "m" if self.defeito == "le mal" else "42")
             elif self.defeito == "tudo na pesquisa":
-                self.texto = "Pulseira desportiva\nPulseira desportiva (Azul, M)"
+                self.texto = "Camisola de algodao\nCamisola de algodao (Azul, M)"
             return
         toque = mensagem["interactive"]
         ident = toque[toque["type"]]["id"]
@@ -95,14 +98,15 @@ class NoComVariantes(No):
             else:
                 self.opcoes = self.valores("tamanho", self.ha(cor))
         elif ":tamanho:" in ident:
-            self.texto = "Que tamanho quer?" if self.defeito == "cala o porque" else "Essa opção está esgotada."
-            self.opcoes = self.valores("tamanho", self.ha(self.cor[contacto]))
+            self.texto = "Tamanho: 42"
+            self.opcoes = self.valores("cor", ["azul", "preto"] if self.defeito == "oferece a que nao ha" else ["azul"])
         else:
             stock, preco = self.combinacoes[("azul", "42")]
             if stock or self.defeito == "vende a esgotada":
                 preco = 150000 if self.defeito == "outro preco" else preco
                 self.texto, self.opcoes = f"(Azul, 42) Total: 1 {preco // 100 - 1000} Kz", ["confirm:c1"]
             else:
+                self.texto = "Que tamanho quer?" if self.defeito == "cala o porque" else "Não há unidades suficientes."
                 self.opcoes = self.valores("tamanho", self.ha("azul"))
 
     def correr(self) -> bool:
@@ -125,7 +129,7 @@ class TestMedicao(unittest.TestCase):
     def test_cada_defeito_reprova_no_seu_passo_e_o_produto_repoe_se(self) -> None:
         for defeito, passo in (("nao grava", "o dono grava as combinacoes"), ("salta a cor", "a cor"),
                                ("le mal", "a quantidade da combinacao"), ("outro preco", "o resumo"),
-                               ("pergunta sempre", "um so tamanho"), ("cala o porque", "a esgotada"),
+                               ("pergunta sempre", "um so tamanho"), ("oferece a que nao ha", "a troca"), ("cala o porque", "esgotou entretanto"),
                                ("vende a esgotada", "esgotou entretanto"), ("tudo na pesquisa", "aparece uma vez"),
                                ("nao repoe", "reposicao")):
             with self.subTest(defeito):
@@ -133,6 +137,11 @@ class TestMedicao(unittest.TestCase):
                 self.assertFalse(no.correr())
                 self.assertFalse(no.emitidos[passo], no.emitidos)
                 self.assertEqual(bool(no.combinacoes), defeito == "nao repoe")
+
+    def test_com_o_nome_recusado_nao_se_publica(self) -> None:
+        no = NoComVariantes("nao deixa publicar")
+        self.assertFalse(no.correr())
+        self.assertEqual((no.emitidos["o nome do produto"], no.estado, no.gravacoes), (False, "rascunho", 0))
 
     def test_sem_as_flags_nao_escreve_nada(self) -> None:
         for no in (NoComVariantes(flags=("ligada", "")), NoComVariantes(com_as_flags="")):

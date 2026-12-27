@@ -700,6 +700,29 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.a_ser_preparado"
 
+  # KAM-440: a encomenda que ficou sem resposta. *Proposta*, por aprovar pelo fundador. Saem so com
+  # KAMBA_ENCOMENDA_INCERTA ligada.
+  - id: encomenda_a_confirmar
+    texto: "O sistema da loja não me respondeu a tempo. Estou a confirmar se o seu pedido ficou registado, e digo-lhe aqui dentro de alguns minutos. Não precisa de o fazer outra vez."
+    accao_seguinte: "esperar pela resposta nesta conversa, que sai sozinha"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_INCERTA.a_confirmar"
+  - id: encomenda_registada
+    texto: "Já confirmei: o seu pedido ficou registado. O número é {numero_publico}."
+    accao_seguinte: "seguir as instruções de pagamento, que saem noutra mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/incertas.py#TEXTOS_DA_INCERTA.registado"
+  - id: encomenda_nao_registada
+    texto: "Já confirmei: o seu pedido não ficou registado, e nada foi cobrado. Se ainda o quiser, toque em «Confirmar»."
+    accao_seguinte: "tocar em Confirmar, ou no botão do colega"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/incertas.py#TEXTOS_DA_INCERTA.nao_registado"
+  - id: encomenda_passa_ao_colega
+    texto: "Ainda não consegui confirmar se o seu pedido ficou registado. Um colega da loja vai ver isso e responde-lhe aqui. Não precisa de fazer o pedido outra vez."
+    accao_seguinte: "esperar pelo colega nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/incertas.py#TEXTOS_DA_INCERTA.passa_ao_colega"
+
   - id: preparacao_em_preparacao
     texto: "O seu pedido está a ser preparado."
     accao_seguinte: null

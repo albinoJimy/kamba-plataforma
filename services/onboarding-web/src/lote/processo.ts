@@ -224,6 +224,7 @@ import pg from "pg";
 
 import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
+import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { RELEITURA } from "./releitura.ts";
@@ -816,6 +817,8 @@ export interface OpcoesDoProcesso {
    * volta do guia.
    */
   readonly guia?: { readonly origem: string };
+  /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
+  readonly ambiente?: string | undefined;
 }
 
 /**
@@ -1010,6 +1013,8 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     lote: o.lote,
     app: o.app,
     fila: (maquina) => filaDoTeste(servico, maquina),
+    // KAM-442: em `prod`, sem o gate de go-live a loja não se activa.
+    ambiente: o.ambiente,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
   });
   // KAM-239: a lista sobre a base, os dois gates do guia e o `es_falhado` na
@@ -1148,13 +1153,13 @@ export function consumidorDoPainel(o: {
  */
 export function registarVolta(log: Pick<Logger, "info" | "error">, r: ResultadoDoCiclo): void {
   if (r.falhas.length === 0) log.info({ outcome: "ciclo_concluido" });
-  else log.error({ outcome: "ciclo_com_falhas", error_code: r.falhas.join(",") });
+  else umaLinhaPorFalha(log, "ciclo_com_falhas", r.falhas);
 }
 
 /** A linha de registo de uma volta do off-boarding: pelo nome da fase, nunca pelo tenant. */
 export function registarVoltaDoOffboarding(log: Pick<Logger, "info" | "error">, r: ResultadoDoCicloDoOffboarding): void {
   if (r.falhas.length === 0) log.info({ outcome: "offboarding_volta_concluida" });
-  else log.error({ outcome: "offboarding_volta_com_falhas", error_code: r.falhas.join(",") });
+  else umaLinhaPorFalha(log, "offboarding_volta_com_falhas", r.falhas);
 }
 
 /**
@@ -1307,15 +1312,21 @@ export function registarVoltaDoGuia(log: Pick<Logger, "info" | "warn" | "error">
   for (const passo of r.falhou) log.error({ outcome: `guia_volta_${passo}_falhou`, error_code: `guia_volta_${passo}_falhou` });
 }
 
-export function registarVoltaDaActivacao(log: Pick<Logger, "info" | "error">, r: ResultadoDoCicloDaActivacao): void {
+export function registarVoltaDaActivacao(log: Pick<Logger, "info" | "warn" | "error">, r: ResultadoDoCicloDaActivacao): void {
+  // KAM-442: uma linha por falta, com a loja, para a operação saber qual falta.
+  for (const g of r.goLive) {
+    for (const falta of g.faltas) {
+      log.warn({ tenant_id: g.tenantId, outcome: g.recusada ? "activacao_sem_go_live" : "activacao_com_aviso_de_go_live", error_code: falta });
+    }
+  }
   if (r.falhas.length === 0) log.info({ outcome: "activacao_volta_concluida" });
-  else log.error({ outcome: "activacao_volta_com_falhas", error_code: r.falhas.join(",") });
+  else umaLinhaPorFalha(log, "activacao_volta_com_falhas", r.falhas);
 }
 
 /** A linha de registo de uma volta das varreduras de T&S: pelo nome da varredura. */
 export function registarVoltaDoTrust(log: Pick<Logger, "info" | "error">, r: ResultadoDoCicloDoTrust): void {
   if (r.falhas.length === 0) log.info({ outcome: "trust_varreduras_concluidas" });
-  else log.error({ outcome: "trust_varreduras_com_falhas", error_code: r.falhas.join(",") });
+  else umaLinhaPorFalha(log, "trust_varreduras_com_falhas", r.falhas);
 }
 
 /** A linha de registo de uma volta da confiança: o que correu e falhou, em números. */
@@ -1480,6 +1491,8 @@ export async function arrancar(o: {
   readonly correlacao?: EstadoDaCorrelacao;
   /** Os SMS ao dono (KAM-483), que o `lote.ts` conta. */
   readonly metricasDoSms?: MetricasDoSms;
+  /** O ambiente do gate de go-live (KAM-442). Sem ele, `prod`. */
+  readonly ambiente?: string | undefined;
   /** O armazenamento dos comprovativos (KAM-402). Só com a flag. */
   readonly comprovativos?: Pick<StorageProvider, "get">;
 }): Promise<Arranque> {
@@ -1491,6 +1504,7 @@ export async function arrancar(o: {
     efeitos: efeitosDoLote(o.lote),
     log: o.log,
     inicioDaAmostragem: o.inicioDaAmostragem,
+    ambiente: o.ambiente,
     ...(o.portasDoOffboarding === undefined ? {} : { portasDoOffboarding: o.portasDoOffboarding }),
     ...(o.guia === undefined ? {} : { guia: { origem: o.guia.origem } }),
     ...(o.correlacao === undefined ? {} : { correlacao: o.correlacao }),

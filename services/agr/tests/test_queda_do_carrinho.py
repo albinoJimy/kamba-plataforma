@@ -64,7 +64,7 @@ class Queda(unittest.TestCase):
         self.assertEqual(len(self.hnd.abertos), 1)
         self.assertEqual(final["handoff_motivo"], "upstream")
         self.assertEqual(self.hnd.recebido[-1]["motivo"], "upstream")
-        self.assertIn("motivo=upstream", self.hnd.recebido[-1]["resumo"])
+        self.assertIn("por uma falha no sistema.", self.hnd.recebido[-1]["resumo"])
 
     def test_a_queda_curta_diz_se_e_nao_abre_passagem(self) -> None:
         for codigo in (UPSTREAM_DOWN, UPSTREAM_TIMEOUT):

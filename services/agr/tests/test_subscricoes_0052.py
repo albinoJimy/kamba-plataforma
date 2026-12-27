@@ -71,6 +71,8 @@ SUFIXO_DO_CANCELAMENTO_DA_ENCOMENDA = "_cancelamento_da_encomenda.py"
 SUFIXO_DA_ENTREGA = "_saida_e_entrega.py"
 #: E a do nome de um produto que uma pessoa decidiu (KAM-503).
 SUFIXO_DOS_NOMES = "_rever_nomes.py"
+#: E a da encomenda que ficou sem resposta (KAM-440).
+SUFIXO_DA_INCERTA = "_encomenda_incerta.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
@@ -86,6 +88,7 @@ def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
         SUFIXO_DO_CANCELAMENTO_DA_ENCOMENDA,
         SUFIXO_DA_ENTREGA,
         SUFIXO_DOS_NOMES,
+        SUFIXO_DA_INCERTA,
     ):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
@@ -202,6 +205,7 @@ class TestRevisaoDaReferencia(unittest.TestCase):
                 ("agr_vendedor", "catalog.name_reviewed", "1", "atendimento", "false"),
                 ("agr_vendedor", "conversation.mode_changed", "3", "transacao", "false"),
                 ("agr_vendedor", "conversation.notice_held", "1", "transacao", "false"),
+                ("agr_vendedor", "conversation.order_uncertain", "1", "transacao", "false"),
                 ("agr_vendedor", "order.cancelled", "1", "transacao", "false"),
                 ("agr_vendedor", "order.created", "1", "transacao", "false"),
                 ("agr_vendedor", "order.delivery_changed", "1", "transacao", "false"),

@@ -194,6 +194,149 @@ tests:
           - labels: 'slo_caminho_de_venda_mau'
             value: 1
 
+  # ================================ uma leitura velha nao conta (KAM-512)
+  #
+  # O `_` do `promtool` e uma leitura que falta, **sem** marca de fim: e o que um
+  # Prometheus reiniciado a meio de uma troca deixa. Aqui a leitura e a cada 30 s,
+  # a de producao, para os 60 s se medirem dos dois lados: aos 60 ja nao conta, e
+  # no caso a seguir, aos 30, ainda conta.
+  - interval: 30s
+    name: "o ultimo 0 de um Pod ja substituido deixa de contar aos 60 s, e o alerta fica calado"
+    input_series:
+      - series: 'up{job="gwy",instance="gwy-velho:3010"}'
+        values: '1+0x59 0 _x140'
+      - series: 'up{job="gwy",instance="gwy-novo:3010"}'
+        values: '1+0x200'
+      - series: 'up{job="agr",instance="agr-1:8000"}'
+        values: '1+0x200'
+      - series: 'up{job="entrada",instance="worker-canal-entrada-1:3013"}'
+        values: '1+0x200'
+      - series: 'up{job="agr_shim",instance="worker-canal-agr-shim-1:3025"}'
+        values: '1+0x200'
+    promql_expr_test:
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 30m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 0
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 31m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 1
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 33m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 1
+    alert_rule_test:
+      - eval_time: 36m
+        alertname: orcamento_de_erro_burn_rapido
+        exp_alerts: []
+
+  - interval: 30s
+    name: "uma leitura com 30 s ainda conta: uma so que falhe nao muda nada"
+    input_series:
+      - series: 'up{job="gwy",instance="gwy-velho:3010"}'
+        values: '1+0x60 0 _x140'
+      - series: 'up{job="gwy",instance="gwy-novo:3010"}'
+        values: '1+0x200'
+      - series: 'up{job="agr",instance="agr-1:8000"}'
+        values: '1+0x200'
+      - series: 'up{job="entrada",instance="worker-canal-entrada-1:3013"}'
+        values: '1+0x200'
+      - series: 'up{job="agr_shim",instance="worker-canal-agr-shim-1:3025"}'
+        values: '1+0x200'
+    promql_expr_test:
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 31m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 0
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 32m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 1
+
+  - interval: 30s
+    name: "um servico que fica sem Pods conta como mau, mesmo que a ultima leitura fosse 1"
+    input_series:
+      - series: 'up{job="gwy",instance="gwy-velho:3010"}'
+        values: '1+0x60 _x140'
+      - series: 'up{job="agr",instance="agr-1:8000"}'
+        values: '1+0x200'
+      - series: 'up{job="entrada",instance="worker-canal-entrada-1:3013"}'
+        values: '1+0x200'
+      - series: 'up{job="agr_shim",instance="worker-canal-agr-shim-1:3025"}'
+        values: '1+0x200'
+    promql_expr_test:
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 30m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 1
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 31m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 0
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 34m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 0
+
+  - interval: 30s
+    name: "um 1 velho nao esconde o 0 da outra replica"
+    input_series:
+      - series: 'up{job="gwy",instance="gwy-velho:3010"}'
+        values: '1+0x60 _x140'
+      - series: 'up{job="gwy",instance="gwy-novo:3010"}'
+        values: '1+0x59 0 _x140'
+      - series: 'up{job="agr",instance="agr-1:8000"}'
+        values: '1+0x200'
+      - series: 'up{job="entrada",instance="worker-canal-entrada-1:3013"}'
+        values: '1+0x200'
+      - series: 'up{job="agr_shim",instance="worker-canal-agr-shim-1:3025"}'
+        values: '1+0x200'
+    promql_expr_test:
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 31m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 0
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 34m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 0
+
+  - interval: 30s
+    name: "uma replica viva em baixo conta sempre, ao lado de uma leitura velha"
+    input_series:
+      - series: 'up{job="gwy",instance="gwy-velho:3010"}'
+        values: '1+0x59 0 _x140'
+      - series: 'up{job="gwy",instance="gwy-novo:3010"}'
+        values: '1+0x61 0+0x100'
+      - series: 'up{job="agr",instance="agr-1:8000"}'
+        values: '1+0x200'
+      - series: 'up{job="entrada",instance="worker-canal-entrada-1:3013"}'
+        values: '1+0x200'
+      - series: 'up{job="agr_shim",instance="worker-canal-agr-shim-1:3025"}'
+        values: '1+0x200'
+    promql_expr_test:
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 34m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 0
+      - expr: slo_caminho_de_venda_bom
+        eval_time: 60m
+        exp_samples:
+          - labels: 'slo_caminho_de_venda_bom'
+            value: 0
+
   # ============================================= o AGR no numerador do SLI
   #
   # **Todos os outros casos derrubam o GWY**, pelo que uma gralha no *regex* que

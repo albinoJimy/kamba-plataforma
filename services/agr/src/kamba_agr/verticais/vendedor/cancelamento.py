@@ -37,6 +37,7 @@ from .cancelar_encomenda import (
 )
 from .guardado import largar
 from .identificacao import largar_observacoes
+from .incerta import por_esclarecer
 from .leitura import _texto_do_turno, largou_o_carrinho, quer_cancelar, sem_acento_minusculo
 from .textos import (
     FRASE_DO_AVISO,
@@ -100,14 +101,17 @@ async def ler_o_que_continua(
 ) -> dict[str, Any]:
     """`{"cancelamento_pedido": …}` deste «cancelar»: o carrinho que largou e as encomendas que ficam.
 
-    `larga=False` e o do carrinho de varias linhas, que so tira um artigo.
+    `larga=False` e o do carrinho de varias linhas, que so tira um artigo. Um carrinho de que ainda se
+    pergunta se ficou encomendado (KAM-440) tambem nao se larga, e diz-se que nao se sabe.
     """
+    em_duvida = larga and por_esclarecer(deps, estado)
+    larga = larga and not em_duvida
     carrinho = estado.get("cart")
     carrinho = carrinho if larga and isinstance(carrinho, Mapping) else {}
     anterior = _do_turno(estado)
     textos = [] if estado.get("input_kind") == "interactive" else _mensagens_deste_turno(estado)
     # A encomenda pode ter nascido sem o assistente o saber.
-    incerta = bool(carrinho.get("criacao_incerta") or anterior.get("incerta"))
+    incerta = bool(em_duvida or carrinho.get("criacao_incerta") or anterior.get("incerta"))
     abertas = await _encomendas_abertas(deps, estado)
     # O cliente disse qual, ou quais. Se nao e nenhuma das abertas, diz-se isso, e nao «cancelada».
     responde = diz_qual_cancelar(estado)
@@ -272,13 +276,18 @@ def com_o_aviso_do_cancelar(estado: Mapping[str, Any], texto: str) -> str:
 
 
 def para_o_colega(estado: Mapping[str, Any], agora: float) -> str | None:
-    """O que o cliente quis cancelar, para o resumo da passagem; `None` se nao pediu ha pouco."""
+    """O que o cliente quis cancelar, para a nota da passagem; `None` se nao pediu ha pouco."""
     pedido = estado.get("cancelamento_pedido") or {}
     if agora - float(pedido.get("em") or 0) > PRAZO_PARA_O_COLEGA_S:
         return None
     # Sem um pedido claro de cancelar, a loja sabe de que encomenda se falou, e nao que a cancele.
-    nome = "quer_cancelar_o_pedido" if pedido.get("quer") else "pedido_de_que_se_falou"
-    if pedido.get("pedidos"):
-        return f"{nome}=" + ",".join(pedido["pedidos"])
-    por_ver = pedido.get("por_confirmar") or pedido.get("por_achar")
-    return f"{nome}=por_confirmar_no_sistema" if por_ver else None
+    quer = bool(pedido.get("quer"))
+    if numeros := pedido.get("pedidos"):
+        nomes = " e ".join(filter(None, (", ".join(numeros[:-1]), numeros[-1])))
+        quais = f"{'o pedido' if len(numeros) == 1 else 'os pedidos'} {nomes}"
+        return f"O cliente quer cancelar {quais}." if quer else f"A conversa era sobre {quais}."
+    if not (pedido.get("por_confirmar") or pedido.get("por_achar")):
+        return None
+    if quer:
+        return "O cliente quer cancelar um pedido, e o assistente não conseguiu ver qual."
+    return "A conversa era sobre um pedido que o assistente não conseguiu ver."

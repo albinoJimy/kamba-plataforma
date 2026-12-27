@@ -136,7 +136,7 @@ class TestOsAvisos(ComEventos):
                 [pedido] = self.passagens.pedidos
                 self.assertEqual(pedido["mensagem"], f"{T[frase]}\n{PEDIDO}\n\n{T['passa_ao_colega']}")
                 self.assertEqual(pedido["motivo"], "entrega_falhada")
-                self.assertEqual(pedido["resumo"], "motivo=entrega_falhada; pedido=K7Q2M9XA")
+                self.assertEqual(pedido["resumo"], "A entrega deste pedido falhou. Combine com o cliente como fazer.\nPedido K7Q2M9XA.")
 
     def test_o_que_a_leitura_ja_nao_confirma_cala_se(self) -> None:
         casos = {

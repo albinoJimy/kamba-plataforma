@@ -456,12 +456,15 @@ describe("KAM-093: o LigadorPorHttp traduz os codigos do GWY", () => {
     [429, "lista_espera"],
     [409, "recusado"],
     [400, "recusado"],
+    [401, "recusado"],
     [502, "recusado"],
+    [503, "recusado"],
   ] as const) {
     it(`${estado} => ${desfecho}`, async () => {
       let url = "";
-      const ligador = new LigadorPorHttp("http://gwy:3100/", async (u, init) => {
+      const ligador = new LigadorPorHttp("http://gwy:3100/", async () => "credencial-de-ensaio", async (u, init) => {
         url = u;
+        assert.equal(new Headers(init.headers).get("x-kamba-interno"), "credencial-de-ensaio");
         assert.equal(init.method, "POST");
         return new Response(JSON.stringify({ onboarding_id: "t-9" }), { status: estado });
       });
@@ -471,6 +474,14 @@ describe("KAM-093: o LigadorPorHttp traduz os codigos do GWY", () => {
       assert.equal(r.tentativaId, estado === 200 || estado === 201 ? "t-9" : null);
     });
   }
+
+  it("KAM-515: sem resposta => recusado, e a falha fica dita", async () => {
+    const ditos: unknown[] = [];
+    const caiu = new TypeError("fetch failed");
+    const ligador = new LigadorPorHttp("http://gwy-canais:3016", async () => "c", () => Promise.reject(caiu), (e) => ditos.push(e));
+    assert.deepEqual(await ligador.ligar(entrada), { desfecho: "recusado", tentativaId: null });
+    assert.deepEqual(ditos, [caiu]);
+  });
 });
 
 // --------------------------------------------------------------- KAM-095

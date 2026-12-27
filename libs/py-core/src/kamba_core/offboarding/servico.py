@@ -245,11 +245,14 @@ def portas_de_producao(
     )
 
 
-def desfecho(r: ResultadoDaVolta) -> tuple[str, str | None]:
-    """O `outcome` e o `error_code` de uma volta: as fases que falharam, pelo nome."""
+def desfecho(r: ResultadoDaVolta) -> tuple[str, tuple[str, ...]]:
+    """O `outcome` de uma volta e as fases que falharam, pelo nome: uma linha de registo por cada.
+
+    O `error_code` leva um codigo so. Juntos com virgula o *logger* deitava-os fora (KAM-517).
+    """
     if not r.falhas:
-        return "offboarding_dados_volta_concluida", None
-    return "offboarding_dados_volta_com_falhas", ",".join(r.falhas)
+        return "offboarding_dados_volta_concluida", ()
+    return "offboarding_dados_volta_com_falhas", tuple(r.falhas)
 
 
 class Ciclo:

@@ -1,15 +1,16 @@
 """Um produto com variantes em `staging` (KAM-389): o dono escreve as combinacoes, e o cliente escolhe a cor e o tamanho.
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as mensagens da `consulta`. Leva cerca de um minuto. **Usa um
-artigo so dela**, o `med-389-pulseira`, que cria na primeira vez; no fim volta a ser um produto simples com stock zero.
+artigo so dela**, o `med-389-camisola`, que cria na primeira vez; no fim volta a ser um produto simples com stock zero.
 
 1. a flag esta ligada em cada Pod do AGR, no `com` e no `onboarding-web`;
 2. o dono grava duas cores e dois tamanhos, com uma das quatro combinacoes esgotada;
 3. um cliente toca em «Comprar»: pergunta-se a cor, e ainda nao a quantidade;
 4. toca no azul: pergunta-se o tamanho, com os dois; escreve «42»: a lista de quantidades e da combinacao;
 5. toca numa quantidade: o resumo traz o nome da combinacao e o preco dela, que e outro;
-6. toca no preto: o tamanho que resta diz-se, e nao se pergunta; um toque no que esta esgotado diz porque;
-7. o dono esgota a que o cliente ia levar: um toque antigo na quantidade nao a poe no carrinho, e oferece a outra;
+6. toca no preto: o tamanho que resta diz-se, e nao se pergunta; troca para o 42, que em preto se esgotou:
+   pergunta-se a cor, e so ha azul;
+7. o dono esgota a que o cliente ia levar: um toque antigo na quantidade nao a poe no carrinho, diz porque e oferece a outra;
 8. perguntado pelo nome, o produto aparece uma so vez.
 
 **Nao fica encomenda nenhuma**, e o contacto limpa-se no fim. Nao corras isto durante uma instalacao.
@@ -25,20 +26,23 @@ from . import aplicar, carrinho, consulta, conversa, jornada, stock, valores
 
 MEDICAO = r'''
 ACTOR = "medicao-KAM-389"
-SKU = "med-389-pulseira"
-NOME = "Pulseira desportiva"
+SKU = "med-389-camisola"
+NOME = "Camisola de algodao"
 PRECO, PRECO_DO_AZUL_42 = 150000, 180000
 EIXOS = [{"nome": "Cor", "valores": ["Azul", "Preto"]}, {"nome": "Tamanho", "valores": ["M", "42"]}]
 
 
 def o_produto():
     """O produto a venda. Cria-se uma vez, e o classificador da loja le-lhe o nome como a qualquer outro."""
-    linhas = sql("/*q:pulseira*/ SELECT estado FROM platform.offer_terms WHERE tenant_id = '%s' AND sku = '%s';" % (TENANT, SKU))
+    linhas = sql("/*q:camisola*/ SELECT estado FROM platform.offer_terms WHERE tenant_id = '%s' AND sku = '%s';" % (TENANT, SKU))
     existe = linhas[0][0] if linhas else ""
     if not existe:
         no_com("/internal/upsert-product-draft", sku=SKU, nome=NOME, preco_tipo="fixo", preco_minor=str(PRECO),
                stock_modo="garantido", categoria="electronica")
     if existe != "publicado":
+        visto = no_com("/internal/screen", sujeito_tipo="produto", sujeito_ref=SKU, textos=[NOME],
+                       finalidade="classificacao_de_catalogo", prazo_ms=20000)
+        exigir("o nome do produto", visto["publicavel"], "o classificador nao o deixou publicar", regras=visto["regras"])
         em = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         no_com("/internal/publish-product", sku=SKU, confirmacao={"actor_id": ACTOR, "em": em}, stock=0)
 
@@ -94,14 +98,15 @@ def medir_as_variantes():
         exigir("um so tamanho", bool(ids_de(r, "qty:")) and "(Preto, M)" in r["texto"] and not ids_de(r, "var:"),
                "perguntou o tamanho que so podia ser um", reply_id=r["id"])
         r = tocar_no_id(outro, valor % ("tamanho", "42"))
-        exigir("a esgotada", "esgotada" in r["texto"] and ids_de(r, "var:") == [valor % ("tamanho", "m")],
-               "nao disse que esta esgotada, ou nao ofereceu a outra", reply_id=r["id"], opcoes=ids_de(r, "var:"))
+        exigir("a troca", "Tamanho: 42" in r["texto"] and ids_de(r, "var:") == [valor % ("cor", "azul")] and not ids_de(r, "qty:"),
+               "ofereceu a cor que nao ha nesse tamanho, ou escolheu-a pelo cliente", reply_id=r["id"], opcoes=ids_de(r, "var:"))
         desfecho = gravar(EIXOS, com_azul_42(0))
         exigir("o dono esgota uma", desfecho == "gravada", "nao gravou", desfecho=desfecho)
         r = tocar_no_id(outro, lidos[0], "list_reply")
-        exigir("esgotou entretanto", not ids_de(r, "confirm:") and ids_de(r, "var:") == [valor % ("tamanho", "m")],
-               "deixou-a no carrinho, ou nao ofereceu a outra", reply_id=r["id"], opcoes=ids_de(r, "var:"))
-        r = escrever(outro, "quanto custa a pulseira desportiva?")
+        exigir("esgotou entretanto", not ids_de(r, "confirm:") and "unidades suficientes" in r["texto"]
+               and ids_de(r, "var:") == [valor % ("tamanho", "m")],
+               "deixou-a no carrinho, ou nao disse porque com a outra", reply_id=r["id"], opcoes=ids_de(r, "var:"))
+        r = escrever(outro, "quanto custa a camisola de algodao?")
         exigir("aparece uma vez", r["texto"].count(NOME) == 1 and len(ids_de(r, "opt:")) == 0, "as combinacoes aparecem na pesquisa",
                reply_id=r["id"], vezes=r["texto"].count(NOME))
         exigir("nenhuma encomenda", encomendas(cliente) + encomendas(outro) == 0, "a medicao deixou uma encomenda")

@@ -1542,8 +1542,9 @@ class TestOutrosNos(unittest.TestCase):
             "handoff_motivo": "pedido_humano",
             "intent": "humano",
         }
-        resumo = nos_mod._resumo(estado, 0.0)
-        self.assertIn("motivo=pedido_humano", resumo)
+        deps = Dependencias(tools=None, saida=Saida())
+        resumo = asyncio.run(nos_mod._nota(deps, estado))
+        self.assertEqual(resumo, "O cliente pediu para falar com uma pessoa.")
         self.assertNotIn("923456789", resumo)
 
 

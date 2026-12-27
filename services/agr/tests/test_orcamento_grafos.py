@@ -121,7 +121,7 @@ class TestOAceitoDoCliente(unittest.TestCase):
         self.assertEqual(len(hnd.recebido), 1)
         recebido = hnd.recebido[0]
         self.assertEqual(recebido["motivo"], nos_mod.MOTIVO_ORCAMENTO_ACEITE)
-        self.assertIn(f"orcamento={ultimo.referencia}", recebido["resumo"])
+        self.assertIn(f"Orçamento: {ultimo.referencia}.", recebido["resumo"])
         # O contexto nao leva o valor, nem o `quote_id`, nem o texto do cliente.
         self.assertNotIn(ultimo.quote_id, recebido["resumo"])
         self.assertIsNone(re.search(r"\d", recebido["resumo"]))
@@ -1171,7 +1171,7 @@ class TestOBotaoDaPropostaAdversarial(unittest.TestCase):
         porta = PortaPorContacto({self.CLIENTE: [q1, q2]})
         hnd, _saida, backend = self._tocar(porta, regras.botao_aceitar(q1.quote_id))
         self.assertEqual([r["motivo"] for r in hnd.recebido], [nos_mod.MOTIVO_ORCAMENTO_ACEITE])
-        self.assertIn(f"orcamento={q1.referencia}", hnd.recebido[0]["resumo"])
+        self.assertIn(f"Orçamento: {q1.referencia}.", hnd.recebido[0]["resumo"])
         self.assertNotIn(q2.referencia, hnd.recebido[0]["resumo"])
         self.assertEqual(backend.chamadas, {})
 

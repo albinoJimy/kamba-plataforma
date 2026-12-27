@@ -20,7 +20,7 @@ from .apoio import (
     numero_do_pedido,
 )
 from .arestas import PAGAMENTO_DECLARADO, PAGAMENTO_JA_PAGO, PAGAMENTO_QUAL_PEDIDO, PEDE_COMPROVATIVO
-from .encomendas import POR_PAGAR, uma
+from .encomendas import POR_PAGAR, ler_abertas, uma
 
 #: O «paguei» do cliente (KAM-318), sobre o texto sem acentos. **Curto de
 #: proposito**: e a forma da declaracao, e e a base que decide se ha cobranca
@@ -126,11 +126,14 @@ async def _declarar_pagamento(
             }
         if desfecho == FORA_DO_PRAZO:
             # KAM-401: o pedido, que o prazo passou, e o botao do colega.
+            abertas = await ler_abertas(deps, estado) or ()
             fechado = EncomendaAberta(
                 str(resultado.data["order_id"]),
                 str(resultado.data["numero_publico"]),
                 POR_PAGAR,
                 cobranca_vencida=True,
+                # KAM-510: a parte que a loja ja recebeu diz-se tambem aqui. Sem a leitura, fica so o prazo.
+                pagamento=next((e.pagamento for e in abertas if e.order_id == str(resultado.data["order_id"])), None),
             )
             return {**await uma(deps, estado, fechado), "pedido_por_escolher": None}
         if desfecho in (DECLARADO, JA_DECLARADO):

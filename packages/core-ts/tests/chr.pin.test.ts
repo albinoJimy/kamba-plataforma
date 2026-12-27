@@ -94,9 +94,18 @@ function chr(opcoes: { modo?: string; papel?: string; estado?: string; pnid?: st
   return { instancia, pedidos, visto, ordem };
 }
 
-const semCoordenadas = (visto: unknown) => assert.doesNotMatch(JSON.stringify(visto), /8\.83|13\.23/);
+/** Sem os instantes: `00:38:38.834Z` tem um `8.83`, e o ensaio falhava conforme a hora (KAM-516). */
+const semCoordenadas = (visto: unknown) =>
+  assert.doesNotMatch(JSON.stringify(visto).replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g, ""), /8\.83|13\.23/);
 
 describe("o pin do cliente (KAM-395)", () => {
+  it("a procura das coordenadas não confunde uma hora com uma coordenada, e apanha-as também cortadas", () => {
+    semCoordenadas([{ em: new Date("2026-12-27T00:38:38.834Z") }, "2026-12-27T00:13:13.234Z"]);
+    for (const fuga of [PIN, { t: "2026-12-27T00:38:38.834Z", lat: -8.83 }, "13.23", "geo:-8.838333,13.234444"]) {
+      assert.throws(() => semCoordenadas([fuga]));
+    }
+  });
+
   it("guarda-se com o tenant e o contacto, antes de o turno ir ao AGR, que não leva coordenadas", async () => {
     const { instancia, pedidos, visto, ordem } = chr();
     assert.equal((await instancia.tratar(evento())).desfecho, "encaminhado");

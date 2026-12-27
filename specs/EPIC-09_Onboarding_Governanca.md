@@ -98,6 +98,9 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-503](tickets/KAM-503.md) | O nome que fica para a equipa rever abre um caso, alguém o decide e o dono sabe a resposta | fix | M | P1 | KAM-484, KAM-500 |
 | [KAM-444](tickets/KAM-444.md) | O ecrã em que o dono lê e aceita os contratos no onboarding | feature | M | P1 | KAM-090, ext:KAM-104 |
 | [KAM-511](tickets/KAM-511.md) | A entrada no painel escreve-se com acentos e diz que o código pode ter passado do prazo | fix | S | P3 | KAM-483 |
+| [KAM-513](tickets/KAM-513.md) | A activação de uma loja recebe a referência do mapa de tratamentos aprovado | feature | S | P1 | KAM-442, ext:KAM-105 |
+| [KAM-514](tickets/KAM-514.md) | As credenciais que ficam no cofre sem ninguém as apontar são encontradas e revogadas | feature | M | P2 | KAM-443 |
+| [KAM-517](tickets/KAM-517.md) | Uma volta do lote com duas falhas diz quais foram | fix | XS | P2 | — |
 
 ---
 

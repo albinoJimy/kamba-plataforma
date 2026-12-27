@@ -262,7 +262,7 @@ def rotas_de(pasta: Path) -> set[str]:
 # ------------------------------------------------------ o que fica de fora
 
 _EQUIPA = "a consola da equipa nao se monta sem o fornecedor de identidade (KAM-196)"
-_GUIA = "o guia so se monta com as quatro variaveis dele, que staging nao passa; quem o ligar poe-no na borda"
+_GUIA = "o guia so se monta com as quatro variaveis dele, e staging so passa uma; quem o ligar poe-no na borda"
 #: KAM-332: o pedido de encerramento do titular. Sem fornecedor de e-mail, a ligacao nao sai e
 #: o primeiro passo responde 503; a borda leva as duas quando o criterio 1 fechar (KAM-115).
 _ENCERRAMENTO = "o pedido do titular espera o fornecedor de e-mail (KAM-332, criterio 1); quem o ligar poe-no na borda"
@@ -305,6 +305,7 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "com": "API interna, com credencial; o callback do facilitador vai ao `pay` (KAM-278)",
     "com-pagamentos": "so a sonda e as metricas (o consumidor de pagamentos do COM, KAM-279)",
     "com-reembolsos": "so a sonda e as metricas (o consumidor de reembolsos do COM, KAM-404)",
+    "gwy-canais": "liga o numero de uma loja: API interna, com credencial, na rede `app` (KAM-515)",
     "idx": "API interna, com credencial, na rede `app`",
     "langfuse": "so no perfil `staging-obs`, que nao arranca inteiro (cabecalho do compose)",
     "litellm": "so os servicos da rede `app` o chamam",

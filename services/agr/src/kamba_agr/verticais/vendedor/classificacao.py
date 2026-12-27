@@ -47,6 +47,7 @@ from .frases_do_carrinho import pedido_escrito
 from .entrega import ja_respondeu, toque_na_entrega
 from .guardado import botao_do_lembrete, retomar_no_classify
 from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
+from .incerta import largar_o_carrinho
 from .leitura import (
     DEIXAM_O_COMPROVATIVO,
     _COMPRA_DA_OFERTA,
@@ -177,7 +178,9 @@ def classify(deps: Dependencias):
         ):
             # KAM-426: «cancela» e, no mesmo lote, outro pedido. O carrinho larga-se na
             # mesma: o botao dele continua no ecra.
-            delta = {"cart": None, "stage": "browsing", **await ler_o_que_continua(deps, estado), **delta}
+            delta = {
+                **largar_o_carrinho(deps, estado), **await ler_o_que_continua(deps, estado), **delta
+            }
             delta["avisos"] = avisos_do_cancelar(estado, delta)
         if _pergunta_da_quantidade(deps, estado) is not None and (
             delta.get("cart", ...) is None or delta.get("intent") not in ("comprar", "outro", "info_loja")
@@ -340,8 +343,7 @@ def classify(deps: Dependencias):
             # Le-se, e o `safe_reply` diz que ela continua.
             return {
                 "intent": "outro",
-                "cart": None,
-                "stage": "browsing",
+                **largar_o_carrinho(deps, estado),
                 **await ler_o_que_continua(deps, estado),
             }
 

@@ -6,8 +6,10 @@ A confirmacao e o botao, nunca o texto: e dinheiro.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from typing import Any
 
+from ...encomenda_incerta import CRIADA
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO, Confirmation
 from ...tls.erros import (
     NOT_FOUND,
@@ -15,6 +17,7 @@ from ...tls.erros import (
     PRICE_CHANGED,
     UPSTREAM_DOWN,
     UPSTREAM_TIMEOUT,
+    Fact,
 )
 from ...tls.entrega import LEVANTAMENTO, MORADA_EM_FALTA, TAXA_MUDADA
 from ...tls.levantamento import PONTO_SEM_STOCK, factos_das_linhas
@@ -30,6 +33,7 @@ from .apoio import (
     chave_do_turno,
 )
 from .arestas import (
+    ENCOMENDA_POR_CONFIRMAR,
     MEIO_INDISPONIVEL,
     MEIO_POR_ESCOLHER,
     MORADA_POR_REPETIR,
@@ -39,6 +43,7 @@ from .arestas import (
 from .carrinho import _o_carrinho_outra_vez
 from .identificacao import antes_da_encomenda, tratar
 from .entrega import entrega_em_falta, escolha_de
+from .incerta import MARCAS_DA_DUVIDA, deixar_anotada, perguntar_ao_com
 from .meios import meios_do_carrinho, toque_no_meio
 from .textos import MEIO_POR_EXTENSO
 
@@ -191,7 +196,15 @@ def create_order(deps: Dependencias):
             return feito
 
         resultado = await _com_retry(criar)
-        if deps.varias_linhas and caida and not resultado.ok:
+        por_saber = bool(carrinho.get("criacao_incerta"))
+        if caida and not resultado.ok and deps.incertas is not None:
+            # KAM-440. Pergunta-se ja, sem criar. Se existe, pedi-la outra vez devolve-a, com tudo o que
+            # a confirmacao normal mostra.
+            por_saber = True
+            lida = await perguntar_ao_com(deps, estado)
+            if lida is not None and lida.situacao == CRIADA:
+                resultado = await criar()
+        if (deps.varias_linhas or deps.incertas is not None) and caida and not resultado.ok:
             # KAM-392. A primeira volta pode ter criado a encomenda **e reservado o stock**, e
             # a segunda recebe entao `OUT_OF_STOCK` da propria reserva. Propor o carrinho outra
             # vez era pedir a segunda encomenda: trata-se como a queda que foi. Desde o KAM-451 o
@@ -245,6 +258,11 @@ def create_order(deps: Dependencias):
         if not resultado.ok:
             delta = {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
             if _e_upstream(resultado):
+                anotado = await deixar_anotada(deps, estado)
+                if anotado is not None:
+                    # KAM-440. O evento volta a perguntar, e e ele que diz ao cliente como ficou, ou
+                    # que passa a conversa a uma pessoa.
+                    return {"avisos": _avisos_com(estado, ENCOMENDA_POR_CONFIRMAR), "cart": anotado}
                 delta["handoff_motivo"] = MOTIVO_UPSTREAM
                 # A encomenda pode ter nascido no COM sem o AGR o saber: o
                 # carrinho fica marcado, e nao se propoe outra vez (KAM-290).
@@ -267,7 +285,7 @@ def create_order(deps: Dependencias):
             # O `turn_id` que o gastou, e nao `True`: e por ele que o `confirm_gate`
             # distingue a repeticao do mesmo turno de um toque novo.
             "cart": {
-                **carrinho,
+                **{c: v for c, v in carrinho.items() if c not in MARCAS_DA_DUVIDA},
                 "draft_gasto": estado["turn_id"],
                 # KAM-400: para o toque noutro meio da mesma pergunta mudar esta encomenda.
                 **({"encomenda_id": resultado.data.get("order_id")} if deps.meios else {}),
@@ -278,13 +296,25 @@ def create_order(deps: Dependencias):
                 "dados": {
                     **dict(resultado.data),
                     "pedido_criado": True,
+                    # KAM-440: quem esperou por saber leva o numero.
+                    **({"diz_o_numero": True} if por_saber and deps.incertas is not None else {}),
                     **_ficou_com(resultado.data, rascunho.get("meio_pagamento")),
                 }
             },
-            **_onde_se_levanta(resultado),
+            **_factos_da_criada(resultado, com_numero=por_saber and deps.incertas is not None),
         }
 
     return no
+
+
+def _factos_da_criada(resultado: Any, *, com_numero: bool) -> dict[str, Any]:
+    """Onde se levanta, e o numero do pedido se o cliente esteve a espera de saber dele (KAM-440)."""
+    dados = resultado.data
+    facts = tuple(_onde_se_levanta(resultado).get("facts") or ())
+    if com_numero and dados.get("order_id") and dados.get("numero_publico"):
+        lido_em = datetime.now(timezone.utc).isoformat()
+        facts = (*facts, Fact(dados["order_id"], "order_number", dados["numero_publico"], lido_em))
+    return {"facts": facts} if facts else {}
 
 
 def _ficou_com(dados: Mapping[str, Any], pedido: str | None) -> dict[str, str]:

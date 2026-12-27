@@ -220,6 +220,8 @@ export interface Encomenda {
   readonly cancelamentoPedido?: string;
   /** O que a loja já devolveu dela, dos artigos que faltaram (KAM-406). Ausente a zero. */
   readonly devolvidoMinor?: bigint;
+  /** O que a loja já confirmou de um pagamento por fechar (KAM-510). Ausente a zero, e na lista. */
+  readonly recebidoMinor?: bigint;
 }
 
 /** Se o painel oferece o contacto e a morada. Como a lista, é cópia da regra do COM, e quem decide é ele. */
@@ -394,6 +396,7 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     ...(bruto["clientePorAvisar"] === true ? { clientePorAvisar: true as const } : {}),
     ...(typeof bruto["cancelamentoPedido"] === "string" ? { cancelamentoPedido: bruto["cancelamentoPedido"] } : {}),
     ...((minor(bruto["devolvidoMinor"]) ?? 0n) > 0n ? { devolvidoMinor: minor(bruto["devolvidoMinor"]) ?? 0n } : {}),
+    ...((minor(bruto["recebidoMinor"]) ?? 0n) > 0n ? { recebidoMinor: minor(bruto["recebidoMinor"]) ?? 0n } : {}),
   };
 }
 
@@ -705,7 +708,7 @@ export class ComercioPorHttp
     const r = await this.#chamar("/internal/day-board", tenantId, a, {});
     if (r.tipo !== "ok") return r as Resposta<never>;
     const v = r.valor as Omit<PainelDoDia, "fila"> & { fila: Record<string, unknown>[] };
-    const fila = v.fila.map((e) => ({ ...e, totalMinor: minor(e["totalMinor"]) ?? 0n }) as unknown as EncomendaDoDia);
+    const fila = v.fila.map((e) => ({ ...e, totalMinor: minor(e["totalMinor"]) ?? 0n, recebidoMinor: minor(e["recebidoMinor"]) }) as unknown as EncomendaDoDia);
     return { tipo: "ok", valor: { ...v, fila } };
   }
 
