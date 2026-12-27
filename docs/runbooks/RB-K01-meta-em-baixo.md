@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K01** |
-| Versão | 1.4 |
+| Versão | 1.5 |
 | Cenário | A Cloud API da Meta não aceita envios, ou deixámos de receber *webhooks* |
 | Severidade | **P1** |
 | Alertas que o activam | `ingress_parado` (P1) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por escrever:** a metade «sonda falha 2×» do §9.2, que exige a sonda externa (D1/KAM-105) |
@@ -41,7 +41,7 @@ Quatro factos medidos que mudam o que este runbook consegue fazer hoje:
 
 | Alerta | Condição exacta | O que quer dizer |
 |---|---|---|
-| `ingress_parado` | `sum(increase(gwy_requests_total[10m])) == 0` **ou** `absent(gwy_requests_total)`, entre as 06:00 e as 22:00 UTC (07:00–23:00 WAT) | Nenhum *webhook* contado em 10 min em horário comercial. **Não distingue** «a Meta não envia» de «o GWY não recebe» — o §2 distingue |
+| `ingress_parado` | `sum(increase(gwy_requests_total[10m]))`, mais o que uma réplica nova já trazia na primeira leitura, `== 0` **ou** `absent(gwy_requests_total)`, entre as 06:00 e as 22:00 UTC (07:00–23:00 WAT) | Nenhum *webhook* contado em 10 min em horário comercial. **Não distingue** «a Meta não envia» de «o GWY não recebe» — o §2 distingue |
 | `alvo_em_baixo` | `up == 0` durante 2 min, com leituras de menos de 60 s, para **qualquer** alvo | Um processo que o Prometheus **descobre** não responde ao `/metrics`. **Não apanha um contentor parado:** os alvos descobrem-se por DNS (`dns_sd_configs`), e uma réplica parada sai do DNS do Docker — medido a 2026-11-09 —, pelo que deixa de ter série `up` em vez de a ter a 0. O §2, ponto 1, conta os alvos por isso |
 
 **O `alvo_em_baixo` não é só deste runbook.** Ler a etiqueta `job` e encaminhar:
@@ -238,3 +238,4 @@ correr** — em `prod` hoje não há: em `prod` o `entrada.ts` não arranca — 
 | 1.2 | Dezembro 2026 | **KAM-293:** o facto 1 do §0 deixa de dizer que o GWY não arranca: os três compose dão-lhe o que o arranque exige (o de `prod` pelo ficheiro de segredos do KAM-260). | Equipa KAMBÁ |
 | 1.3 | Dezembro 2026 | **KAM-463**: o `alvo_em_baixo` só conta leituras com menos de 60 s, para um Pod já substituído não dar um P1 falso. | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | **KAM-518**: o `ingress_parado` soma os pedidos de todas as réplicas antes de comparar com zero, e as consultas do §2 e do §4 também | KAM-518 |
+| 1.5 | Dezembro 2026 | **KAM-518**: o que uma réplica nova recebe antes da primeira leitura do Prometheus passa a contar no `ingress_parado` | KAM-518 |
