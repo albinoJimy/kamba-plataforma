@@ -47,6 +47,7 @@ import {
   type SessaoDoPainel,
 } from "../src/painel/sessao.ts";
 import { lerPedido, pedeConfirmacao, precoMaximoKz, variacaoPct } from "../src/painel/validacao.ts";
+import { registoDeEnsaio } from "./apoio/sessao_do_registo.ts";
 
 const TENANT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TENANT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -124,6 +125,7 @@ function montar(extra: Partial<OpcoesDoPainel> = {}): Montagem {
     revogacoes,
     metricas,
     casos: { porId: async (id) => casos.get(id) ?? null },
+    casoDoRegisto: (cookie) => registoDeEnsaio([CHAVE, null], { relogio: () => m.agora }).casoDaSessao(cookie),
     anelDaAssinatura: [CHAVE, null],
     relogio: () => m.agora,
     ...extra,
@@ -187,6 +189,20 @@ test("criterio 1: com a sessao do OTP de um caso activo, a entrada cunha a sessa
   const lida = lerSessao(valor, [CHAVE], INICIO);
   assert.equal(lida?.tenantId, TENANT_A);
   assert.equal(lida?.dono, CASO_A);
+});
+
+test("KAM-545: a sessao do registo aberta antes de o dono trocar de numero nao abre o painel, e sem quem a leia tambem nao", async () => {
+  const doOtp = cunharReferencia("sessao", CASO_A, CHAVE, () => INICIO);
+  const entrar = async (casoDoRegisto: OpcoesDoPainel["casoDoRegisto"]): Promise<number> =>
+    (await montar({ casoDoRegisto }).app.fetch(get("/painel/entrar", `${NOME_DO_COOKIE}=${doOtp}`))).status;
+  const com = (trocouEm: Date): OpcoesDoPainel["casoDoRegisto"] => {
+    const registo = registoDeEnsaio([CHAVE, null], { relogio: () => INICIO, trocouEm });
+    return (cookie) => registo.casoDaSessao(cookie);
+  };
+  assert.equal(await entrar(com(new Date(INICIO.getTime() + 1000))), 401);
+  assert.equal(await entrar(com(INICIO)), 401, "no mesmo instante, a sessao e a de antes");
+  assert.equal(await entrar(com(new Date(INICIO.getTime() - 1000))), 303);
+  assert.equal(await entrar(undefined), 401);
 });
 
 test("KAM-521: a sessao aberta num servidor vale noutro, com a mesma chave", async () => {
@@ -1153,7 +1169,7 @@ function reentrada(): Reentrada {
         return id === CASO_A && codigo === r.codigo ? ("acertou" as const) : id === CASO_A ? ("errou" as const) : ("sem_desafio" as const);
       },
     },
-    casosPorTelefone: async (hmac: string) => (telA.hmacs.includes(hmac) ? [{ id: CASO_A, fase: "activo" }] : []),
+    casosPorTelefone: async (hmac: string) => (telA.hmacs.includes(hmac) ? [{ id: CASO_A, tenantId: TENANT_A, fase: "activo" }] : []),
     anelDoPepper: [PEPPER, null],
     contadores: {
       async anotar(chave: string) {
@@ -1192,6 +1208,25 @@ test("KAM-190: reentrada — o telefone com painel recebe o codigo, e o certo cu
   assert.equal(s?.dono, CASO_A);
   // E a sessao abre o painel.
   assert.equal((await m.app.fetch(get("/painel/produtos", painel.split(";")[0] ?? ""))).status, 200);
+});
+
+test("KAM-545: reentrada — o numero novo fica guardado sem atrasar o pedido, e uma falha a guarda-lo nao trava o codigo", async () => {
+  const re = reentrada();
+  const guardados: unknown[][] = [];
+  const m = montar({
+    reentrada: {
+      ...re.opcoes,
+      completar: async (tenant, telefone) => {
+        guardados.push([tenant, telefone.revelar()]);
+        throw new Error("a base nao responde");
+      },
+    },
+  });
+  assert.equal((await m.app.fetch(post("/painel/codigo", { telefone: TELEFONE_A }))).status, 200);
+  assert.equal((await m.app.fetch(post("/painel/codigo", { telefone: TELEFONE_SEM_PAINEL }))).status, 200);
+  await new Promise((resolver) => setImmediate(resolver));
+  assert.deepEqual(guardados, [[TENANT_A, TELEFONE_A.replaceAll(" ", "")]]);
+  assert.deepEqual(re.enviados, [CASO_A]);
 });
 
 test("KAM-190: reentrada — um telefone sem painel tem a mesma resposta, e o codigo da o mesmo 401", async () => {

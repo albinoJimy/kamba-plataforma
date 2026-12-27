@@ -69,7 +69,7 @@ import {
   trocaPeloPool,
   type DestinoDoAviso,
   type MomentoDoAviso,
-  trocouDeNumero,
+  completarTroca,
 } from "@kamba/core-ts/dono";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { AvisosDaListaEmMemoria, ListaDeEspera, ListaEmMemoria, MetricasDaLista } from "@kamba/core-ts/capacidade";
@@ -456,17 +456,17 @@ const [pepperDoDestino] = await anelDoPepperDoSms(provider);
  */
 const poolDaInscricao = NA_BASE ? poolDe(URL_DA_APP, "inscricao", LIGACOES_DA_INSCRICAO) : null;
 
-const casos: RepositorioDeCasos =
+const cifra =
   poolDaInscricao === null
+    ? null
+    : cifraDoCaso(
+        await lerAnelDoTelefone(secrets),
+        anelDosDados(REF_KEK_DOS_DADOS, await secrets.getRing(REF_KEK_DOS_DADOS)), // kamba:secrets-inventory dinamico a constante REF_KEK_DOS_DADOS deste ficheiro e a dona do nome; alcanca kek_dados_do_caso
+      );
+const casos: RepositorioDeCasos =
+  poolDaInscricao === null || cifra === null
     ? new CasosEmMemoria()
-    : casosNaBase({
-        pool: poolDaInscricao,
-        cifra: cifraDoCaso(
-          await lerAnelDoTelefone(secrets),
-          anelDosDados(REF_KEK_DOS_DADOS, await secrets.getRing(REF_KEK_DOS_DADOS)), // kamba:secrets-inventory dinamico a constante REF_KEK_DOS_DADOS deste ficheiro e a dona do nome; alcanca kek_dados_do_caso
-        ),
-        anelDoPepper: [pepper, pepperAnterior],
-      });
+    : casosNaBase({ pool: poolDaInscricao, cifra, anelDoPepper: [pepper, pepperAnterior] });
 const contadores: Contadores = poolDaInscricao === null ? new ContadoresEmMemoria() : contadoresNaBase(poolDaInscricao);
 const repositorioDoOtp: RepositorioDeOtp = poolDaInscricao === null ? new OtpEmMemoria() : otpNaBase(poolDaInscricao);
 const revogacoes: Revogacoes =
@@ -706,7 +706,8 @@ function poolDe(
  * ligação da aplicação, ficam em memória por processo.
  */
 async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefined> {
-  if (URL_DA_IDENTIDADE === "") {
+  // Sem a cifra, o número novo não tinha onde se guardar, e ninguém entrava depois da troca (KAM-545).
+  if (URL_DA_IDENTIDADE === "" || cifra === null) {
     log.info({ outcome: "painel_troca_desligada" });
     return undefined;
   }
@@ -716,6 +717,7 @@ async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefi
     troca: trocaPeloPool({
       pool,
       identidade,
+      cifrar: cifra.telefone,
       otp: (repositorio) =>
         new Otp({ repositorio, contadores, provedor: provedorDoOtp, chave: pepper, alerta: alertaDoOtp }),
       // **Não entrega nada** (KAM-115 sem canal): a espera das 72 h não avisa
@@ -882,7 +884,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     reentrada: {
       otp,
       telefoneDoCaso: (id) => registo.telefoneDoCaso(id),
-      casosPorTelefone: (hmac) => casos.porTelefoneHmac(hmac),
+      casosPorTelefone: (hmac) => casos.casosDoDono(hmac),
+      completar: URL_DA_IDENTIDADE === "" || cifra === null ? undefined : completarTroca(paginasDoDono(), cifra.telefone),
       anelDoPepper: [pepper, pepperAnterior],
       contadores,
       proxiesDeConfianca: proxiesDeConfianca(),
@@ -1029,12 +1032,12 @@ function montarDocumentos(): OpcoesDosDocumentosDoDono | undefined {
 }
 
 /**
- * O ecrã dos contratos (KAM-444): com a flag, com a página dos documentos, que é por onde se lá chega, com a base,
- * que é onde o aceite se guarda, e com a identidade, que diz se o dono mudou de número. Sem isso, a página do registo manda falar com o contacto da KAMBÁ, como antes.
+ * O ecrã dos contratos (KAM-444): com a flag, com a página dos documentos, que é por onde se lá chega, e com a
+ * base, que é onde o aceite se guarda. Sem isso, a página do registo manda falar com o contacto da KAMBÁ, como antes.
  */
 function montarContratos(): (OpcoesDosContratosDoDono & { readonly contratos: ContratosDoDono }) | undefined {
   if (!contratosLigados(process.env)) return undefined;
-  if (clienteDosDocumentos === undefined || poolDaInscricao === null || URL_DA_IDENTIDADE === "") {
+  if (clienteDosDocumentos === undefined || poolDaInscricao === null) {
     log.error({ outcome: "contratos_por_configurar", error_code: "contratos_por_configurar" });
     return undefined;
   }
@@ -1042,9 +1045,8 @@ function montarContratos(): (OpcoesDosContratosDoDono & { readonly contratos: Co
   return {
     contratos: new ContratosDoDono({
       pool: poolDaInscricao, registo, otp, anel: anelDaAssinatura, chaveDoIp: pepper, producao: env === "prod",
-      trocouDeNumero: (tenantId) => trocouDeNumero(paginasDoDono(), tenantId),
     }),
-    anelDaAssinatura,
+    registo,
     proxiesDeConfianca: proxiesDeConfianca(),
   };
 }

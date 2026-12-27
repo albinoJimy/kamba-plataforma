@@ -5,7 +5,8 @@
  *                                   sessão do painel; 401 sem ela
  *     POST  /painel/sair            revoga a sessão do painel
  *     POST  /painel/codigo          a reentrada (KAM-190): o telefone, e o código
- *                                   vai por SMS ao telefone registado
+ *                                   vai por SMS ao telefone do dono, que depois
+ *                                   de uma troca é o novo (KAM-545)
  *     POST  /painel/verificar       o código: acertou, e a sessão do painel é
  *                                   cunhada sem passar pela do registo
  *     GET   /painel/ligar           a reconexão (KAM-190): manda o código ao
@@ -18,7 +19,7 @@
  *
  * O dono que só tem a sessão do painel — ou nenhuma, num telemóvel novo — entra
  * outra vez pelo telefone: `POST /painel/codigo` procura o caso **pelo HMAC do
- * telefone** e manda o código ao número **registado** (que é o submetido, por
+ * telefone** e manda o código ao número do dono (que é o submetido, por
  * construção do HMAC); `POST /painel/verificar` confere-o e cunha a sessão do
  * painel. As duas respostas não dizem se o telefone tem painel:
  *
@@ -60,11 +61,8 @@ import { FASE_DA_RELIGACAO, GuiaRecusadoError } from "@kamba/core-ts/guia";
 import {
   cabecalhoDoCookie,
   cabecalhoQueApaga,
-  cookieDoCabecalho,
   cunharReferencia,
   IdentificadorInvalidoError,
-  lerReferencia,
-  ReferenciaInvalidaError,
   Telefone,
   type Contadores,
   type Otp,
@@ -89,10 +87,14 @@ import { cabecalhoDaSessao, cabecalhoQueApagaASessao, cunharBilhete, cunharSessa
 /** O que a reentrada por código precisa (KAM-190). Sem ela, as duas rotas respondem 503. */
 export interface OpcoesDaReentrada {
   readonly otp: Pick<Otp, "enviar" | "verificar">;
-  /** O telefone registado de um caso (`Registo.telefoneDoCaso`), para o código da ligação. */
+  /** O telefone do dono de um caso (`Registo.telefoneDoCaso`), para o código da ligação. */
   readonly telefoneDoCaso: (id: string) => Promise<Telefone | null>;
-  /** Os casos vivos com este HMAC de telefone (`RepositorioDeCasos.porTelefoneHmac`). */
-  readonly casosPorTelefone: (hmac: string) => Promise<readonly { readonly id: string; readonly fase: string }[]>;
+  /** Os casos vivos cujo dono tem hoje este telefone (`RepositorioDeCasos.casosDoDono`, KAM-545). */
+  readonly casosPorTelefone: (
+    hmac: string,
+  ) => Promise<readonly { readonly id: string; readonly tenantId: string; readonly fase: string }[]>;
+  /** Guarda cifrado o número de uma troca feita antes de ele se guardar (`completarTroca`, KAM-545). */
+  readonly completar?: ((tenantId: string, telefone: Telefone) => Promise<void>) | undefined;
   /** O anel do `pepper_onboarding_ident`: cunha o HMAC do telefone e o da rede. */
   readonly anelDoPepper: readonly (Uint8Array | null)[];
   readonly contadores: Pick<Contadores, "anotar">;
@@ -120,16 +122,10 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
   app.get("/painel/entrar", async (c) => {
     metricas.pedido("entrar");
     const n = nonce();
-    const bruto = cookieDoCabecalho(c.req.header("cookie"));
-    let casoId: string | null = null;
-    try {
-      casoId = bruto === null ? null : lerReferencia("sessao", bruto, opcoes.anelDaAssinatura, relogio);
-    } catch (erro) {
-      if (!(erro instanceof ReferenciaInvalidaError)) throw erro;
-    }
-    const caso = casoId === null ? null : await opcoes.casos.porId(casoId);
+    const casoId = await opcoes.casoDoRegisto?.(c.req.header("cookie"));
+    const caso = typeof casoId === "string" ? await opcoes.casos.porId(casoId) : null;
     const chave = opcoes.anelDaAssinatura[0];
-    if (caso === null || casoId === null || !(FASES_COM_PAINEL as readonly string[]).includes(caso.fase) || !(chave instanceof Uint8Array)) {
+    if (caso === null || typeof casoId !== "string" || !(FASES_COM_PAINEL as readonly string[]).includes(caso.fase) || !(chave instanceof Uint8Array)) {
       falhou("entrar", "sem_sessao");
       return html(paginaSemSessao(n), 401, n);
     }
@@ -250,18 +246,20 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       falhou("codigo", "invalido");
       return json({ erro: "campo", campo: "telefone" }, 400);
     }
-    let casoId: string | null = null;
+    let achado: { readonly id: string; readonly tenantId: string } | null = null;
     for (const hmac of telefone.hmacs) {
       for (const caso of await r.casosPorTelefone(hmac)) {
-        if ((FASES_COM_PAINEL as readonly string[]).includes(caso.fase)) casoId ??= caso.id;
+        if ((FASES_COM_PAINEL as readonly string[]).includes(caso.fase)) achado ??= caso;
       }
     }
-    if (casoId !== null) {
+    const casoId = achado?.id ?? null;
+    if (achado !== null) {
       // **Fora do pedido**: o envio é o único trabalho que só um telefone com
       // painel faz, e esperar por ele punha a diferença no tempo de resposta. Os
       // limites por destino do `Otp` recusam em silêncio, como no registo.
+      void r.completar?.(achado.tenantId, telefone).catch((erro: unknown) => log?.excepcao(erro, "painel_troca_por_completar"));
       void r.otp
-        .enviar(casoId, telefone)
+        .enviar(achado.id, telefone)
         .then((e) => {
           if (!e.enviado) log?.info({ outcome: "painel_codigo_nao_enviado", error_code: e.recusa });
         })

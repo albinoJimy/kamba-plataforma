@@ -34,9 +34,10 @@
  *
  * Tudo o que decide: a troca, o estado, o prazo, e o desafio do OTP de cada
  * número (`RepositorioDaTroca`, revisão `0077`). Nada fica em memória do
- * processo. O telefone em claro **não** se guarda: só o HMAC, e quem verifica
- * escreve o número outra vez ao lado do código — é com ele que o contacto se
- * resolve, depois da prova.
+ * processo. O telefone em claro **não** se guarda: até à prova só o HMAC, e quem
+ * verifica escreve o número outra vez ao lado do código — é com ele que o contacto
+ * se resolve, depois da prova. Provado, guarda-se cifrado (KAM-545): feita a troca,
+ * é para ele que vão os códigos de entrada e os avisos.
  *
  * ## Duas réplicas, o mesmo pedido
  *
@@ -223,10 +224,11 @@ export interface RepositorioDaTroca {
   viva(tenantId: string, agora: Date): Promise<TrocaGuardada | null>;
   /** Uma `pedida` cujo código não chegou a sair deixa de contar. */
   desistir(tenantId: string, changeId: string): Promise<void>;
-  /** `pedida` → `pendente`, com o contacto novo e o prazo das 72 h. */
+  /** `pedida` → `pendente`, com o contacto novo, o número provado (que se guarda cifrado) e o prazo das 72 h. */
   pender(pedido: {
     readonly tenantId: string;
     readonly changeId: string;
+    readonly telefone: Telefone;
     readonly contactId: string;
     readonly prazo: Date;
   }): Promise<boolean>;
@@ -396,7 +398,7 @@ export class TrocaDeTelefone {
       }
       const { contactId } = await this.#contacto({ tenantId, telefone });
       const prazo = new Date(agora.getTime() + this.#espera);
-      if (!(await this.#repositorio.pender({ tenantId, changeId: viva.changeId, contactId, prazo }))) {
+      if (!(await this.#repositorio.pender({ tenantId, changeId: viva.changeId, telefone, contactId, prazo }))) {
         return { estado: "recusada", veredicto: "sem_pedido" };
       }
       await this.#avisarTodos(tenantId, "pendente");

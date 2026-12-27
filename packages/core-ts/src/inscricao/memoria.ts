@@ -89,6 +89,15 @@ export class CasosEmMemoria implements RepositorioDeCasos {
     return [...this.#porId.values()].filter((c) => c.telefoneHmac === hmac && faseViva(c.fase));
   }
 
+  /** Em memória não há trocas: vivem na `owner_phone_changes`. */
+  async casosDoDono(hmac: string): Promise<readonly Caso[]> {
+    return this.porTelefoneHmac(hmac);
+  }
+
+  async trocouDesde(): Promise<boolean> {
+    return false;
+  }
+
   async contarPorDispositivo(hmac: string, desde: Date): Promise<number> {
     return [...this.#porId.values()].filter(
       (c) => c.dispositivoHmac === hmac && c.criadoEm.getTime() >= desde.getTime(),

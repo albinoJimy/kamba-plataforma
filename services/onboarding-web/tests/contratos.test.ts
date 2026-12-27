@@ -8,20 +8,21 @@ import { Buffer } from "node:buffer";
 import { describe, it } from "node:test";
 
 import { TIPOS, sha256DoConteudo } from "@kamba/core-ts/contratos";
-import { RegistoRecusado, cunharReferencia, type PoolDaInscricao } from "@kamba/core-ts/inscricao";
+import { RegistoRecusado, cunharReferencia, type PoolDaInscricao, type Registo } from "@kamba/core-ts/inscricao";
 
 import { contratosLigados } from "../src/contratos/configuracao.ts";
 import { paginaDosContratos } from "../src/contratos/pagina.ts";
 import { rotasDosContratos } from "../src/contratos/rotas.ts";
 import { ContratosDoDono, RegistoSemCasoError } from "../src/contratos/servico.ts";
 import { paginaDosDocumentos } from "../src/documentos/pagina.ts";
+import { registoDeEnsaio } from "./apoio/sessao_do_registo.ts";
 
 const CHAVE = Buffer.alloc(32, 7);
 const REGISTO = "0b8e7a52-6a0f-4a86-9f7c-3f1d2c4b5a69";
 const COOKIE = { cookie: `kamba_onboarding=${cunharReferencia("sessao", REGISTO, CHAVE)}` };
 const JSON_COM_SESSAO = { ...COOKIE, "content-type": "application/json" };
 
-function montar(o: { codigo?: () => Promise<never>; semCaso?: boolean } = {}) {
+function montar(o: { codigo?: () => Promise<never>; semCaso?: boolean; registo?: Registo } = {}) {
   const visto: unknown[][] = [];
   const app = rotasDosContratos({
     contratos: {
@@ -32,7 +33,7 @@ function montar(o: { codigo?: () => Promise<never>; semCaso?: boolean } = {}) {
       aceite: async (id, documento) => (visto.push(["aceite", id, documento]), { tipo: "tos", versao: "1.0.0", conteudo: "Olá\n" }),
       prova: async (id) => (visto.push(["prova", id]), null),
     },
-    anelDaAssinatura: [CHAVE, null],
+    registo: o.registo ?? registoDeEnsaio([CHAVE, null]),
   });
   return { app, visto };
 }
@@ -52,6 +53,19 @@ describe("KAM-444: as rotas dos contratos", () => {
       }
     }
     assert.deepEqual(visto, []);
+  });
+
+  it("KAM-545: a sessão aberta antes de o dono trocar de número já não serve em nenhuma rota, e a de depois serve", async () => {
+    const pedidos = async (trocouEm: Date): Promise<{ estados: number[]; visto: unknown[][] }> => {
+      const { app, visto } = montar({ registo: registoDeEnsaio([CHAVE, null], { trocouEm }) });
+      const estados: number[] = [];
+      for (const [method, caminho] of ROTAS) {
+        estados.push((await app.request(caminho, { method, headers: JSON_COM_SESSAO, ...(method === "POST" ? { body: "{}" } : {}) })).status);
+      }
+      return { estados, visto };
+    };
+    assert.deepEqual(await pedidos(new Date(Date.now() + 1000)), { estados: ROTAS.map(() => 403), visto: [] });
+    assert.ok(!(await pedidos(new Date(Date.now() - 60_000))).estados.includes(403));
   });
 
   it("um formulário de outra página não pede código nem aceita", async () => {
@@ -125,7 +139,7 @@ const TENANT = "1b8e7a52-6a0f-4a86-9f7c-3f1d2c4b5a69";
 const VALE_DESDE = new Date("2026-12-01T00:00:00Z");
 
 /** O serviço verdadeiro sobre uma base que responde por comando: o que aqui se mede é o que ele decide antes e depois dela. */
-function servico(o: { producao?: boolean; ensaio?: boolean; trocou?: boolean; aoGravar?: object; aceites?: string[]; agora?: Date } = {}) {
+function servico(o: { producao?: boolean; ensaio?: boolean; aoGravar?: object; aceites?: string[]; agora?: Date } = {}) {
   const visto = { codigos: 0, conferidos: 0, gravados: 0 };
   const documentos = TIPOS.map((tipo, i) => ({
     document_id: `0000000${i}-0000-4000-8000-000000000000`, tipo, versao: "1.0.0", sha256: sha256DoConteudo(tipo), vigente_desde: VALE_DESDE, ensaio: o.ensaio ?? false,
@@ -148,7 +162,6 @@ function servico(o: { producao?: boolean; ensaio?: boolean; trocou?: boolean; ao
     otp: { conferir: async () => ((visto.conferidos += 1), { veredicto: "acertou", desafioId: REGISTO }) },
     anel: [CHAVE, null],
     chaveDoIp: CHAVE,
-    trocouDeNumero: async (tenant) => (assert.equal(tenant, TENANT), o.trocou ?? false),
     producao: o.producao ?? false,
   });
   const aceitar = async () => {
@@ -170,13 +183,6 @@ describe("KAM-444: o serviço", () => {
     const ensaio = servico({ ensaio: true });
     assert.equal((await ensaio.contratos.texto(REGISTO, "tos"))?.ensaio, true);
     assert.deepEqual(await ensaio.aceitar(), { aceite: true });
-  });
-
-  it("quem ficou com o número antigo do dono não recebe código nem aceita", async () => {
-    const { contratos, visto, aceitar } = servico({ trocou: true });
-    assert.equal(await contratos.codigo(REGISTO), "numero_mudou");
-    assert.deepEqual(await aceitar(), { aceite: false, motivo: "numero_mudou" });
-    assert.deepEqual(visto, { codigos: 0, conferidos: 0, gravados: 0 });
   });
 
   it("uma versão nova no último instante diz-se, e um defeito da base não se disfarça de versão nova", async () => {
