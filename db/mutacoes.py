@@ -14243,6 +14243,7 @@ FORA_DO_AGR_UNIT = (
     "test_fotos_nao_coalescem",
     "test_golden",
     "test_golden_dono",
+    "test_handoff_cofre_do_atendimento",
     "test_healthz",
     "test_idx",
     "test_idx_embeddings",
