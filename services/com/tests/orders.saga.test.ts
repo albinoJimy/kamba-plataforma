@@ -1486,6 +1486,10 @@ test("sem ligação à base a criação lança, e não diz que o pedido não ser
     createOrder({ ...m, abrir: () => Promise.reject(new LigacaoIndisponivelError()) }, PEDIDO),
     LigacaoIndisponivelError,
   );
+  // KAM-539: uma tranca ou uma instrução que passou do prazo também não é recusa do pedido.
+  for (const code of ["55P03", "57014"]) {
+    await assert.rejects(createOrder({ ...m, abrir: () => Promise.reject(Object.assign(new Error("prazo"), { code })) }, PEDIDO), { code });
+  }
 });
 
 test("a conclusão que fica sem ligação tenta mais uma vez, e o recibo não fica em_curso", async () => {
