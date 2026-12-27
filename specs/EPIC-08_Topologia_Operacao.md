@@ -121,6 +121,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-512](tickets/KAM-512.md) | Reiniciar o Prometheus numa instalação deixa de dar um alerta falso de falha na venda | fix | S | P2 | KAM-459 |
 | [KAM-518](tickets/KAM-518.md) | Trocar um servidor deixa de dar os alertas de entrada parada e de fila a crescer | fix | S | P2 | KAM-512 |
 | [KAM-521](tickets/KAM-521.md) | O painel e o registo deixam de parar quando uma instalação troca o `onboarding-web` | fix | S | P2 | KAM-490 |
+| [KAM-522](tickets/KAM-522.md) | A entrada pública é sondada de minuto a minuto, e avisa quando deixa de responder | feat | S | P2 | KAM-490 |
 
 ---
 
