@@ -679,6 +679,8 @@ class TestConvencoes(ComBase):
                 # `ORDER BY 1, 2`: «contr» depois de «conta» e antes de «conv».
                 ("contract_acceptance", "id", "uuid", "gen_random_uuid()"),
                 ("contract_document", "document_id", "uuid", "gen_random_uuid()"),
+                # KAM-546: uma linha por tipo, que o lote reescreve.
+                ("contract_proposal", "tipo", "text", None),
                 # KAM-014: a chave da conversa e um `uuid` gerado, e a
                 # unicidade de negocio — uma conversa por (tenant, contacto,
                 # canal) — e uma `UNIQUE` ao lado. A chave composta era a

@@ -3706,6 +3706,18 @@ INVENTARIO["contract_document"] = {
     "conteudo": ("text", NAO, None, "nao: texto juridico de plataforma"),
     "vigente_desde": ("timestamp with time zone", NAO, None, "nao"),
     "publicado_em": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-546 (`0187`): nulas nas frases de ensaio, que nenhuma pessoa publica.
+    "publicado_por": ("text", SIM, None, "nao: o codigo de uma pessoa da KAMBA"),
+    "fundamento": ("text", SIM, None, "nao: a referencia do parecer"),
+}
+
+#: O texto que a versao instalada traz, por publicar (KAM-546, revisao `0187`).
+INVENTARIO["contract_proposal"] = {
+    "tipo": ("text", NAO, None, "nao"),
+    "versao": ("text", NAO, None, "nao"),
+    "sha256": ("bytea", NAO, None, "nao"),
+    "conteudo": ("text", NAO, None, "nao: texto juridico de plataforma"),
+    "proposto_em": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
 #: A prova de um aceite (KAM-090, revisao `0040`). **Onze colunas**, as do
@@ -6219,6 +6231,10 @@ class TestInventario(ComBase):
                     "contract_document_versao_ck",
                     "contract_document_versao_uq",
                     "contract_document_vigencia_uq",
+                    "contract_proposal_pkey",
+                    "contract_proposal_sha256_ck",
+                    "contract_proposal_tipo_ck",
+                    "contract_proposal_versao_ck",
                     # --------------------------------------- KAM-070 (0038)
                     #
                     # **Doze: nove do pedido e tres do ledger.** No pedido sao a

@@ -516,6 +516,9 @@ TABELAS_0038 = ("dsar_requests", "erasure_ledger")
 #: `UPDATE` ao dono — a imutabilidade do texto publicado e criterio do bloco.
 TABELAS_0040 = ("contract_acceptance", "contract_document")
 
+#: KAM-546 (`0187`): o texto de cada contrato que a versao instalada traz, por publicar. Texto de plataforma, sem `tenant_id`.
+TABELAS_CONTRATOS_POR_PUBLICAR = ("contract_proposal",)
+
 #: O que a revisao 0042 (KAM-071) acrescenta: o registo da purga.
 #:
 #: **Uma tabela, com `tenant_id` anulavel e sem FK.** Anulavel porque um `DROP`
@@ -1019,12 +1022,17 @@ TABELAS = tuple(
         + TABELAS_CREDENCIAIS_SEM_DONO
         + TABELAS_VERIFICACAO_DOS_PAGAMENTOS
         + TABELAS_DOCUMENTOS_DA_LOJA
+        + TABELAS_CONTRATOS_POR_PUBLICAR
     )
 )
 
-#: O que existe em `platform` antes da revisao dos documentos da loja (KAM-531), que e o topo da cadeia
+#: O que existe em `platform` antes da revisao dos contratos por publicar (KAM-546), que e o topo da cadeia
 #: desde ela.
-TABELAS_ANTES_DOS_DOCUMENTOS = tuple(sorted(set(TABELAS) - set(TABELAS_DOCUMENTOS_DA_LOJA)))
+TABELAS_ANTES_DOS_CONTRATOS_POR_PUBLICAR = tuple(sorted(set(TABELAS) - set(TABELAS_CONTRATOS_POR_PUBLICAR)))
+
+#: O que existe em `platform` antes da revisao dos documentos da loja (KAM-531).
+#: Deriva do de cima desde o KAM-546.
+TABELAS_ANTES_DOS_DOCUMENTOS = tuple(sorted(set(TABELAS_ANTES_DOS_CONTRATOS_POR_PUBLICAR) - set(TABELAS_DOCUMENTOS_DA_LOJA)))
 
 #: O que existe em `platform` antes da revisao da verificacao dos pagamentos (KAM-533).
 #: Deriva do de cima desde o KAM-531.

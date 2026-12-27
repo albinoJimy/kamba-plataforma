@@ -657,6 +657,8 @@ class TestCatalogoReal(ComBase):
                 ("content_calendar", "tenant_iso", "ALL", "{public}"),
                 ("content_items", "tenant_iso", "ALL", "{public}"),
                 # KAM-090: so a `tenant_iso`, como as do KAM-070.
+                # KAM-546: a contagem de quem volta a aceitar, so para o dono das funcoes.
+                ("contract_acceptance", "contratos_por_publicar", "SELECT", "{kamba_migrator}"),
                 ("contract_acceptance", "tenant_iso", "ALL", "{public}"),
                 # KAM-014: a primeira tabela do caminho do webhook com
                 # `tenant_id`, e por isso a primeira com politica.
@@ -1875,6 +1877,13 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.revisao_caso_responder(p_caso uuid, p_resposta text, p_motivo text, p_operador text, p_versao text)",
     )
 
+    #: KAM-546: uma pessoa ve os textos dos contratos por publicar, e publica-os.
+    CONTRATOS_NA_ALLOWLIST = (
+        "platform.contratos_por_publicar()",
+        "platform.contrato_publicar(p_tipo text, p_sha256 text, p_vigente_desde timestamp with time zone, p_fundamento text, "
+        "p_operador text, p_ambiente text)",
+    )
+
     #: KAM-533: quem confirma pagamentos na loja, para a regra da auto-compra, e uma pessoa diz que viu a anomalia.
     ANOMALIAS_NA_ALLOWLIST = (
         "platform.confirmadores_das_anomalias(p_desde timestamp with time zone)",
@@ -1975,6 +1984,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.NOMES_NA_ALLOWLIST}
             | set(self.LIMITACAO_NA_ALLOWLIST)
             | set(self.CASOS_NA_ALLOWLIST)
+            | set(self.CONTRATOS_NA_ALLOWLIST)
             | set(self.ANOMALIAS_NA_ALLOWLIST)
             | set(self.DOCUMENTOS_NA_ALLOWLIST)
             | {self.LOJA_POR_NASCER_NA_ALLOWLIST}
