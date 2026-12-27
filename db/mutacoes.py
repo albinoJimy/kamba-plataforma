@@ -11802,7 +11802,7 @@ export const MOVER_MORADAS =""",
      AGR_UNIT),
     # `test_uma_mudanca_trocada_por_outra_so_pergunta_pela_ultima`.
     ('gestao: a mudanca cala o pronto', "services/agr/src/kamba_agr/eventos/guardados.py",
-     '        return str(_excepcao(aviso))  #',
+     '        return str(excepcao_de(aviso))  #',
      '        return "pedido"  #',
      AGR_UNIT),
     # `test_a_cancelada_pela_regra_desconta_o_que_ja_se_devolveu`.
@@ -11924,7 +11924,7 @@ export const MOVER_MORADAS =""",
      AGR_UNIT),
     # `test_uma_decisao_que_a_encomenda_ja_nao_confirma_cala_se`.
     ("cancelar a encomenda: a decisao que ja nao vale sai", "services/agr/src/kamba_agr/eventos/handlers.py",
-     "        if encomenda.estado not in _AINDA_DECIDIDO[decisao] or not encomenda.numero_publico:\n",
+     "        if encomenda.estado not in _AINDA_DECIDIDO.get(decisao, (encomenda.estado,)) or not encomenda.numero_publico:\n",
      "        if not encomenda.numero_publico:\n",
      AGR_UNIT),
     # `test_o_pedido_que_a_loja_ja_decidiu_cala_se`.
