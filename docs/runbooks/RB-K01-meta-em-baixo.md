@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K01** |
-| Versão | 1.5 |
+| Versão | 1.6 |
 | Cenário | A Cloud API da Meta não aceita envios, ou deixámos de receber *webhooks* |
 | Severidade | **P1** |
 | Alertas que o activam | `ingress_parado` (P1), `entrada_publica_em_baixo` (P1), `sonda_da_entrada_ausente` (P2) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por fazer:** a sonda de fora do servidor (D1/KAM-105) |

@@ -167,6 +167,8 @@ SONDAS_TS = (
     "rota:com:payments/arranque:criarApp:GET:/healthz",
     "rota:com:payments/arranque:criarApp:GET:/metrics",
     "rota:gwy:app:createApp:GET:/healthz",
+    # KAM-522: a sonda da entrada publica, de corpo vazio e sem ler nada do pedido.
+    "rota:gwy:app:createApp:GET:/sonda",
     "rota:gwy:app:criarAppDeMetricas:GET:/healthz",
     "rota:gwy:app:criarAppDeMetricas:GET:/metrics",
     # KAM-515: a sonda do processo que liga o numero.

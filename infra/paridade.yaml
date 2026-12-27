@@ -91,6 +91,7 @@ diferencas:
       - "litellm:NO_PROXY"
       - "onboarding-lote:NO_PROXY"
       - "onboarding-web:NO_PROXY"
+      - "prometheus:NO_PROXY"
       - "worker-canal-consumidor:NO_PROXY"
       - "worker-canal-entrada:NO_PROXY"
       - "worker-canal-hnd:NO_PROXY"
