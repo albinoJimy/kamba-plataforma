@@ -1148,6 +1148,29 @@ tests:
         alertname: nomes_por_rever_por_medir
         exp_alerts: []
 
+  # KAM-529.
+  - interval: 1m
+    name: "limitacoes_por_decidir_paradas: um caso parado, TEM de disparar um quarto de hora depois"
+    input_series:
+      - series: 'review_limitacoes_paradas{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0 1x20 0x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: limitacoes_por_decidir_paradas
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: limitacoes_por_decidir_paradas
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ha lojas a espera ha tempo a mais de que uma pessoa decida se ficam limitadas."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/limitacao-por-decidir.md
+      - eval_time: 40m
+        alertname: limitacoes_por_decidir_paradas
+        exp_alerts: []
+
   - interval: 1m
     name: "confirmacoes_suspensas_por_ler: sem serie, TEM de disparar"
     input_series:

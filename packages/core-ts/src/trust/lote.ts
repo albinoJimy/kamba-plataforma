@@ -4,6 +4,7 @@
  *
  * ```text
  * nao_entrega     varrerNaoEntregas    pedidos pagos sem entrega há mais de N dias
+ * vendas_por_marcar                    o caso `trust` das lojas que só têm vendas dessas (KAM-529)
  * fotos           varrerFotos          o mesmo phash noutro tenant (informativo)
  * encerramentos   fecharEncerramentos  o encerrado de quem não recorreu no prazo
  * mudancas_de_conta                    o caso `trust` de cada mudança de conta ou NIF,
@@ -56,7 +57,9 @@ import {
   RepositorioDeTrustSql,
   SQL_CONTAS_CONFIRMADAS_DO_CASO,
   SQL_CONTAS_CONFIRMADAS_SEM_CASO,
+  CHAVE_DAS_VENDAS,
   SQL_MUDANCAS_DE_CONTA_SEM_CASO,
+  SQL_VENDAS_POR_MARCAR_SEM_CASO,
   type ClienteSql,
 } from "./sql.ts";
 
@@ -77,6 +80,11 @@ export const JUSTIFICACAO_DA_MUDANCA_DE_CONTA =
 
 export const JUSTIFICACAO_DA_CONTA_CONFIRMADA =
   "o dono confirmou a conta nova no WhatsApp dele; suspender e decisao do revisor, se a conta nao for da loja";
+
+/** Um caso por loja em cada tantos dias (*proposta*). Os sinais de entretanto vão todos no seguinte. */
+export const DIAS_ENTRE_CASOS_DAS_VENDAS = 30;
+export const JUSTIFICACAO_DAS_VENDAS =
+  "vendas pagas ha mais de sete dias que a loja nao deu por entregues; limitar e decisao do revisor, se os clientes nao receberam";
 
 /** Uma mudança de conta que o dono confirmou, como a varredura a lê. */
 interface ContaConfirmada {
@@ -185,6 +193,7 @@ export class CicloDoTrust {
     });
     const passos: readonly (readonly [Varredura, () => Promise<number>])[] = [
       ["nao_entrega", () => this.#numaTransaccao("nao_entrega", (bd, c) => varrerNaoEntregas(bd, opcoes(c)))],
+      ["vendas_por_marcar", () => this.#vendasPorMarcar()],
       ["fotos", () => this.#numaTransaccao("fotos", (bd, c) => varrerFotos(bd, opcoes(c)))],
       ["encerramentos", () => this.#encerramentos()],
       ["mudancas_de_conta", () => this.#mudancasDeConta()],
@@ -258,6 +267,39 @@ export class CicloDoTrust {
     } finally {
       ligacao.release(estragada);
     }
+  }
+
+  /**
+   * As lojas que só têm vendas por dar por entregues, quando elas somam o que as limitava: um caso para uma pessoa ver,
+   * que propõe a `limitacao` (decisão do fundador de 2026-12-27, KAM-529). A escada, sozinha, parou no `aviso`.
+   */
+  async #vendasPorMarcar(): Promise<number> {
+    const p = this.#o.politica ?? POLITICA_DE_RISCO;
+    const agora = (this.#o.relogio ?? (() => new Date()))();
+    const valores = [agora, p.pesos.nao_entrega, p.meiaVidaDias, p.limiarDaLimitacao, DIAS_ENTRE_CASOS_DAS_VENDAS];
+    let n = 0;
+    let primeiraFalha: unknown;
+    for (const l of (await this.#o.lote.query(SQL_VENDAS_POR_MARCAR_SEM_CASO, valores)).rows) {
+      const sinais = (l["sinais"] as readonly unknown[]).map(String);
+      try {
+        const r = await this.#o.servico.proporSancao({
+          tenantId: String(l["tenant_id"]),
+          passo: "limitacao",
+          motivoInterno: `vendas pagas que a loja nao deu por entregues: ${sinais.length}`,
+          sinais,
+          justificacaoDoSalto: JUSTIFICACAO_DAS_VENDAS,
+          // A mais antiga por ver: duas voltas ao mesmo tempo pedem o mesmo caso.
+          chave: `${CHAVE_DAS_VENDAS}${sinais[0]!}`,
+          soParaVer: true,
+        });
+        if (r.estado !== "nao_elegivel" && r.estado !== "ja_decidido" && r.estado !== "ja_lido" && !r.repetido) n++;
+      } catch (erro) {
+        primeiraFalha ??= erro;
+      }
+    }
+    await this.#o.lote.query(SQL_AUDITAR_VARREDURA, [ACTOR_DAS_VARREDURAS, "vendas_por_marcar", `vendas_por_marcar:${n}`]);
+    if (primeiraFalha !== undefined) throw primeiraFalha;
+    return n;
   }
 
   /**

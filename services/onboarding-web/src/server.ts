@@ -139,6 +139,7 @@ import type {
 import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding";
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
+import { LimitacaoNaBase } from "./painel/limitacao.ts";
 import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
 import { CancelamentosNaBase } from "./painel/cancelamento.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
@@ -827,6 +828,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
         : undefined,
     contaBancaria: montarContaBancaria(),
     avisosPorSms: await montarAvisosPorSms(),
+    limitacao: poolDaInscricao === null ? undefined : new LimitacaoNaBase(poolDaInscricao),
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,

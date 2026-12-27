@@ -59,6 +59,7 @@ import { rotasDoAssistente } from "./assistente.ts";
 import { rotasDosAvisosPorSms } from "./avisos_sms.ts";
 import { rotasDosComprovativos } from "./comprovativos.ts";
 import { rotasDaContaBancaria } from "./conta_bancaria.ts";
+import { rotasDaLimitacao } from "./limitacao.ts";
 import { rotasDaCorreccao } from "./correccao.ts";
 import { rotasDasDevolucoes } from "./devolucoes.ts";
 import { rotasDoDia } from "./dia.ts";
@@ -120,6 +121,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDoPagamento(app, contexto);
   rotasDosComprovativos(app, contexto);
   rotasDaContaBancaria(app, contexto);
+  rotasDaLimitacao(app, contexto);
 
   /** O que as rotas de outro ficheiro recebem daqui: a sessão já verificada, e as contagens. */
   const partilhadas = {

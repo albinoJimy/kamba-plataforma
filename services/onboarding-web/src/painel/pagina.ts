@@ -599,6 +599,7 @@ export function paginaDoCanal(
   v: VistaDoCanal,
   dono: CanalDoDono = PAINEL_DO_DONO,
   porAbrir: readonly FaltaDeGoLive[] = [],
+  limitacao = "",
 ): string {
   const religar =
     (v.estado === "desligado" || v.estado === "sem_canal") && !v.restrito
@@ -622,9 +623,33 @@ export function paginaDoCanal(
 <p>Nível de confiança: ${v.nivel === null ? "—" : escapar(String(v.nivel))}</p>
 <p>Tecto por pedido: ${v.tectoPedidoMinor === null ? "—" : escapar(kz(v.tectoPedidoMinor))}</p>
 <p data-canal-do-dono="${dono.canal}">${ondeFalaODono(dono.canal)}</p>${religar}</div>
-${oQueFaltaParaAbrir(porAbrir)}<h2>Avisos</h2>${avisos}`,
+${oQueFaltaParaAbrir(porAbrir)}${limitacao}<h2>Avisos</h2>${avisos}`,
+    limitacao === "" ? "" : `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIMITACAO}</script>`,
   );
 }
+
+/** O guião do recurso de uma loja limitada (KAM-529). **Literal**, pela razão do dos produtos. */
+export const GUIAO_DA_LIMITACAO = [
+  "document.querySelectorAll('form.limitacao').forEach(function (f) {",
+  "  f.addEventListener('submit', async function (ev) {",
+  "    ev.preventDefault();",
+  "    var botao = f.querySelector('button');",
+  "    var saida = f.querySelector('.saida');",
+  "    botao.disabled = true;",
+  "    saida.textContent = 'A enviar...';",
+  "    try {",
+  "      var r = await fetch('/painel/limitacao/recurso', { method: 'POST', credentials: 'same-origin',",
+  "        headers: { 'content-type': 'application/json' }, body: '{}' });",
+  "      if (r.ok) { window.location.reload(); return; }",
+  "      var j = await r.json().catch(function () { return {}; });",
+  "      saida.textContent = r.status === 401 ? 'A sessão terminou. Entre outra vez.' : j.texto || 'Não foi possível enviar. Tente outra vez daqui a pouco.';",
+  "    } catch (x) {",
+  "      saida.textContent = 'Sem ligação. Tente outra vez.';",
+  "    }",
+  "    botao.disabled = false;",
+  "  });",
+  "});",
+].join("\n");
 
 /**
  * O guião da reentrada (KAM-190). **Literal**, pela razão do dos produtos: pede
