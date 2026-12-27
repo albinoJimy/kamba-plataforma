@@ -82,7 +82,7 @@ describe("as credenciais sem dono contra a base (KAM-514)", () => {
     (await admin.query<{ n: number }>("SELECT count(*)::int AS n FROM platform.audit_log WHERE action = 'secret.revoke' AND actor_id = 'kamba_batch:cofre_sem_dono'")).rows[0]!.n;
 
   async function canal(tokenRef: string, estado = "ativo"): Promise<string> {
-    const t = await criarTenant(admin);
+    const t = await criarTenant(admin, "sem dono");
     tenants.push(t);
     const { rows } = await admin.query<{ id: string }>(
       `INSERT INTO platform.tenant_channels (tenant_id, waba_id, phone_number_id, channel_mode, vertical, origem, estado, token_ref)
@@ -93,7 +93,7 @@ describe("as credenciais sem dono contra a base (KAM-514)", () => {
   }
 
   async function tentativa(fase: string, o: { pin?: string; recursos?: readonly { recurso: string; ref: string }[] } = {}): Promise<void> {
-    const t = await criarTenant(admin);
+    const t = await criarTenant(admin, "sem dono");
     tenants.push(t);
     await admin.query(
       `INSERT INTO platform.channel_onboarding (tenant_id, waba_id, phone_number_id, code_hash, fase, pin_ref, recursos_criados, motivo)
@@ -226,6 +226,11 @@ describe("as credenciais sem dono contra a base (KAM-514)", () => {
     const vivo = await canal(`${DO_CANAL}/${randomBytes(16).toString("hex")}`);
     await parou(motivo("cofre_incompleto"));
     await admin.query("DELETE FROM platform.tenant_channels WHERE id = $1", [vivo]);
+
+    // Um canal desligado não: a religação que falhou no fim deixa-o a apontar um token já revogado.
+    const desligado = await canal(`${DO_CANAL}/${randomBytes(16).toString("hex")}`, "desligado");
+    assert.equal((await voltaDoSemDono(portas({ revogar: false }))).maduros, 1);
+    await admin.query("DELETE FROM platform.tenant_channels WHERE id = $1", [desligado]);
 
     // A RLS esconde tudo a outro papel, sem erro. Aqui o `kamba_app` nem lê a tabela.
     await parou(motivo("sem_papel_de_lote"), { sql: app });

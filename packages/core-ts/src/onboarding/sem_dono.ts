@@ -44,11 +44,12 @@ const NOME = new RegExp(`^KAMBA_SECRET_(${FAMILIA_DO_TOKEN}|${FAMILIA_DO_PIN})__
 
 /**
  * Tudo o que aponta para o cofre, numa instrução só: os canais e as tentativas em qualquer estado,
- * e o que a compensação deixou por desfazer.
+ * e o que a compensação deixou por desfazer. Um canal `desligado` não conta como vivo: uma religação
+ * que falha no fim deixa-o a apontar um *token* já revogado, e a volta parava até alguém o religar.
  */
 export const SQL_REFERENCIAS_DO_COFRE = `
   SELECT (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user) AS atravessa,
-         ARRAY(SELECT token_ref FROM platform.tenant_channels WHERE estado <> 'encerrado') AS vivos,
+         ARRAY(SELECT token_ref FROM platform.tenant_channels WHERE estado NOT IN ('encerrado','desligado')) AS vivos,
          ARRAY(SELECT token_ref FROM platform.tenant_channels
                 UNION SELECT pin_ref FROM platform.channel_onboarding WHERE pin_ref IS NOT NULL
                 UNION SELECT r ->> 'ref' FROM platform.channel_onboarding, jsonb_array_elements(recursos_criados) r

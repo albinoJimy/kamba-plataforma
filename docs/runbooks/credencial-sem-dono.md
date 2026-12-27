@@ -20,8 +20,11 @@ passo está ratificado.
 O registo e as métricas só dão contagens. Os nomes estão na base, e lêem-se com o administrador dela:
 
 ```sql
-SELECT nome, visto_desde, visto_at FROM platform.cofre_sem_dono WHERE revogado_at IS NULL ORDER BY visto_desde;
+SELECT nome, visto_desde, visto_at FROM platform.cofre_sem_dono
+ WHERE revogado_at IS NULL AND visto_desde <= now() - interval '24 hours' ORDER BY visto_desde;
 ```
+
+Não olhes para os mais novos: podem ser de uma loja que se está a ligar agora.
 
 O `visto_desde` é a primeira vez que a volta o viu sem dono, e não a data em que nasceu: o cofre não a diz. A do registo de
 alterações do projecto `kamba-meta-tokens`, no painel do Doppler, é a verdadeira. Compara-a com as tentativas dessa hora:
@@ -38,7 +41,15 @@ exemplar com que o podíamos revogar. Por isso a ordem é esta:
 1. Descobrir a loja pela hora (§1). O valor está cifrado com uma chave que depende dela, e sem a loja não se abre.
 2. Se ela voltou a ligar-se, o *token* antigo pode ainda servir na Meta. Se não voltou, o dono pode tirar o acesso da
    aplicação nas definições da conta dele. NÃO VERIFICADO: se isso invalida o *token* deste fluxo, e quanto tempo ele dura.
-3. Só depois apagar a cópia, no painel do Doppler, uma de cada vez e com o nome exacto. A volta seguinte deixa de a contar.
+3. Perguntar outra vez à base, porque a lista pode ter seis horas. Com os 32 caracteres do fim do nome, tem de dar zero:
+
+   ```sql
+   SELECT (SELECT count(*) FROM platform.tenant_channels WHERE token_ref ILIKE '%<os 32>')
+        + (SELECT count(*) FROM platform.channel_onboarding
+            WHERE pin_ref ILIKE '%<os 32>' OR recursos_criados::text ILIKE '%<os 32>%') AS apontam;
+   ```
+
+4. Só depois apagar a cópia, no painel do Doppler, uma de cada vez e com o nome exacto. A volta seguinte deixa de a contar.
 
 Um `META_PIN_2FA` sem dono não dá acesso a nada sozinho. Se a loja ficou sem PIN conhecido, guarda-o até ela se ligar.
 
