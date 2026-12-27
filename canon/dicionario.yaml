@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.311"
+versao_dicionario: "1.312"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -14991,7 +14991,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.52"
     conceito: "Versão publicada de um documento"
-    canonico: "platform.contract_document, sete colunas"
+    canonico: "platform.contract_document, nove colunas"
     literais:
       - "platform.contract_document"
     nomes:
@@ -15004,11 +15004,14 @@ entradas:
       - "conteudo"
       - "vigente_desde"
       - "publicado_em"
+      - "publicado_por"
+      - "fundamento"
       - "tenant_id"
       - "consent_texts"
       - "contract_document_imutavel"
       - "UPDATE"
       - "DELETE"
+      - "contrato_publicar"
       - "kamba_batch"
       - "INSERT"
     variantes_literais: []
@@ -36849,6 +36852,100 @@ entradas:
       - "numero_do_dono_a_mudar"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.183"
+    conceito: "O texto que a versão instalada traz"
+    canonico: "platform.contract_proposal"
+    literais:
+      - "platform.contract_proposal"
+    nomes:
+      - "platform.contract_proposal"
+    nomes_nota:
+      - "versao"
+      - "sha256"
+      - "conteudo"
+      - "proposto_em"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.183"
+    conceito: "De que contrato é"
+    canonico: "contract_proposal.tipo ∈ {dpa, privacidade, subprocessadores, tos}"
+    literais:
+      - "contract_proposal.tipo"
+      - "dpa"
+      - "privacidade"
+      - "subprocessadores"
+      - "tos"
+    nomes:
+      - "contract_proposal.tipo"
+      - "dpa"
+      - "privacidade"
+      - "subprocessadores"
+      - "tos"
+    nomes_nota:
+      - "contract_document.tipo"
+    variantes_literais: []
+  - seccao: "3.183"
+    conceito: "O que está por publicar"
+    canonico: "platform.contratos_por_publicar()"
+    literais:
+      - "platform.contratos_por_publicar()"
+    nomes:
+      - "platform.contratos_por_publicar"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_breakglass"
+    variantes_literais: []
+  - seccao: "3.183"
+    conceito: "Publicar"
+    canonico: "platform.contrato_publicar(text, text, timestamptz, text, text, text)"
+    literais:
+      - "platform.contrato_publicar(text, text, timestamptz, text, text, text)"
+    nomes:
+      - "platform.contrato_publicar"
+      - "text"
+      - "timestamptz"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_breakglass"
+    variantes_literais: []
+  - seccao: "3.183"
+    conceito: "Quem publicou, e com que parecer"
+    canonico: "contract_document.publicado_por e contract_document.fundamento"
+    literais:
+      - "contract_document.publicado_por"
+      - "contract_document.fundamento"
+    nomes:
+      - "contract_document.publicado_por"
+      - "contract_document.fundamento"
+    nomes_nota:
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.183"
+    conceito: "O que o lote ainda publica"
+    canonico: "platform.contract_document_do_lote()"
+    literais:
+      - "platform.contract_document_do_lote()"
+    nomes:
+      - "platform.contract_document_do_lote"
+    nomes_nota:
+      - "x"
+    variantes_literais:
+      - "INSERT"
+      - "0040"
+  - seccao: "3.183"
+    conceito: "Política da contagem"
+    canonico: "contratos_por_publicar em platform.contract_acceptance"
+    literais:
+      - "contratos_por_publicar"
+      - "platform.contract_acceptance"
+    nomes:
+      - "contratos_por_publicar"
+      - "platform.contract_acceptance"
+    nomes_nota:
+      - "app.leitura_contratos"
+    variantes_literais: []
   - seccao: "3.184"
     conceito: "A conversa do teste aberto"
     canonico: "SQL_TESTE_ABERTO, no CHR"
@@ -39929,6 +40026,33 @@ tabelas:
     assinatura: "platform.registo_casos_do_dono(text)"
     seccao: "3.182"
     conceito: "De quem é este número hoje"
+  - nome: "contratos_por_publicar"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.contratos_por_publicar()"
+    seccao: "3.183"
+    conceito: "O que está por publicar"
+  - nome: "contrato_publicar"
+    esquema: "platform"
+    colunas:
+      - "text"
+      - "text"
+      - "timestamptz"
+      - "text"
+      - "text"
+      - "text"
+    aberta: false
+    assinatura: "platform.contrato_publicar(text, text, timestamptz, text, text, text)"
+    seccao: "3.183"
+    conceito: "Publicar"
+  - nome: "contract_document_do_lote"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.contract_document_do_lote()"
+    seccao: "3.183"
+    conceito: "O que o lote ainda publica"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -42575,6 +42699,15 @@ dominios:
       - "outro"
     seccao: "3.177"
     conceito: "O que é cada um"
+    so_no_registo: false
+  - coluna: "contract_proposal.tipo"
+    valores:
+      - "dpa"
+      - "privacidade"
+      - "subprocessadores"
+      - "tos"
+    seccao: "3.183"
+    conceito: "De que contrato é"
     so_no_registo: false
   - coluna: "faltaParaVender"
     valores:

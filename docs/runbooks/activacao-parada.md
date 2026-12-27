@@ -21,7 +21,7 @@ kubectl -n kamba logs deploy/onboarding-lote --since=3h | grep -E 'activacao_sem
 
 | O que diz | O que é | O que fazer |
 |---|---|---|
-| `gate_dpa` | A loja não aceitou os contratos em vigor, ou os publicados são de ensaio e em produção não contam. Qual dos dois está na evidência do §2 | `contratos:falta`: o dono aceita-os na página de registo (KAM-444). `contratos:de_ensaio`: publicar os definitivos é decisão do fundador, com o parecer (KAM-104) |
+| `gate_dpa` | A loja não aceitou os contratos em vigor, ou os publicados são de ensaio e em produção não contam. Qual dos dois está na evidência do §2 | `contratos:falta`: o dono aceita-os na página de registo (KAM-444). `contratos:de_ensaio`: publicar os definitivos é decisão do fundador, com o parecer (KAM-104), e faz-se com o [`publicar-contratos.md`](publicar-contratos.md) |
 | `gate_consentimento` | Não há texto do aviso ao cliente em vigor, ou é de ensaio | O mesmo: publicar o texto é decisão do fundador, com o parecer (KAM-104) |
 | `gate_meta_es` | O número ainda não está confirmado ou sincronizado | [`numero-por-confirmar.md`](numero-por-confirmar.md) |
 | `gate_meta_pagamento` | A conta da Meta não tem método de pagamento | O dono junta-o na conta da Meta (KAM-544) |

@@ -49,10 +49,9 @@ ACEITES = "platform.contract_acceptance"
 LISTA = "platform.contratos_por_publicar()"
 PUBLICAR = "platform.contrato_publicar(text, text, timestamptz, text, text, text)"
 
-#: A regra do `SQL_PUBLICADOS` (KAM-444): em producao, um texto destes e como se nao existisse.
-ENSAIO = "({0}.versao LIKE '0.%' OR {0}.conteudo ILIKE '%a confirmar por parecer%')"
-#: SemVer sem sufixos: comparam-se os tres numeros, e nao as letras.
-NUMEROS = "string_to_array({}, '.')::numeric[]"
+#: A regra do `SQL_PUBLICADOS` (KAM-444): em producao, um texto destes e como se nao existisse. O mesmo, em cada funcao.
+ENSAIO_NA_LISTA = "(p.versao LIKE '0.%' OR p.conteudo ILIKE '%a confirmar por parecer%')"
+ENSAIO_A_PUBLICAR = "(v_proposta.versao LIKE '0.%' OR v_proposta.conteudo ILIKE '%a confirmar por parecer%')"
 #: Ate quando se marca uma versao (*proposta*): uma data errada nao se desfaz, e so depois dela se publica outra.
 PRAZO = "interval '90 days'"
 
@@ -151,11 +150,11 @@ def _lista() -> None:
              GROUP BY d.tipo)
           SELECT jsonb_agg(jsonb_build_object(
                    'tipo', q.tipo, 'versao', p.versao, 'sha256', encode(p.sha256, 'hex'), 'texto', p.conteudo,
-                   'ensaio', coalesce({ENSAIO.format('p')}, false), 'ultima', u.versao, 'ultima_desde', u.vigente_desde,
+                   'ensaio', coalesce({ENSAIO_NA_LISTA}, false), 'ultima', u.versao, 'ultima_desde', u.vigente_desde,
                    'lojas', coalesce(c.lojas, 0), 'registos', coalesce(c.registos, 0),
                    'problema', CASE WHEN p.tipo IS NULL THEN 'contrato_por_propor'
                                     WHEN m.versao IS NOT NULL THEN 'contrato_outro_texto'
-                                    WHEN {NUMEROS.format('p.versao')} < {NUMEROS.format('u.versao')} THEN 'contrato_recua' END
+                                    WHEN string_to_array(p.versao, '.')::numeric[] < string_to_array(u.versao, '.')::numeric[] THEN 'contrato_recua' END
                  ) ORDER BY q.tipo)
             INTO v_tudo
             FROM (VALUES ('dpa'), ('privacidade'), ('subprocessadores'), ('tos')) AS q (tipo)
@@ -163,7 +162,7 @@ def _lista() -> None:
             LEFT JOIN {DOCUMENTOS} m ON m.tipo = p.tipo AND m.versao = p.versao
             LEFT JOIN aceites c ON c.tipo = q.tipo
             LEFT JOIN LATERAL (SELECT d.versao, d.vigente_desde FROM {DOCUMENTOS} d WHERE d.tipo = q.tipo
-                                ORDER BY {NUMEROS.format('d.versao')} DESC LIMIT 1) u ON true
+                                ORDER BY string_to_array(d.versao, '.')::numeric[] DESC LIMIT 1) u ON true
            WHERE p.tipo IS NULL OR m.sha256 IS DISTINCT FROM p.sha256;
           PERFORM set_config('app.leitura_breakglass', 'off', true), set_config('app.leitura_contratos', 'off', true);
           RETURN coalesce(v_tudo, '[]'::jsonb);
@@ -211,9 +210,9 @@ def _publicar() -> None:
           IF FOUND THEN
             RETURN CASE WHEN v_sha = v_proposta.sha256 THEN 'contrato_ja_publicado' ELSE 'contrato_outro_texto' END;
           ELSIF EXISTS (SELECT 1 FROM {DOCUMENTOS} d WHERE d.tipo = p_tipo
-                           AND {NUMEROS.format('d.versao')} > {NUMEROS.format('v_proposta.versao')}) THEN
+                           AND string_to_array(d.versao, '.')::numeric[] > string_to_array(v_proposta.versao, '.')::numeric[]) THEN
             RETURN 'contrato_recua';
-          ELSIF p_ambiente = 'prod' AND {ENSAIO.format('v_proposta')} THEN
+          ELSIF p_ambiente = 'prod' AND {ENSAIO_A_PUBLICAR} THEN
             RETURN 'contrato_de_ensaio';
           ELSIF v_desde < now() THEN
             RETURN 'contrato_no_passado';
