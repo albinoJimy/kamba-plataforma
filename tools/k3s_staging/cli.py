@@ -254,6 +254,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_ao_dono.comando(raiz, opcoes)
         if opcoes.comando == "avisos-por-sms":
             return avisos_por_sms.comando(raiz, opcoes)
+        if opcoes.comando == "encomendas-de-ensaio":
+            return encomendas_de_ensaio.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:
