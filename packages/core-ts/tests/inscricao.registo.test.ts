@@ -834,7 +834,7 @@ describe("inscricao: o dono volta dias depois para ver o estado (KAM-538)", () =
   it("sem prova de trabalho, com o campo escondido cheio, ou com um NIF errado, não se procura nada", async () => {
     let perguntas = 0;
     const m = montar(undefined, async () => ((perguntas += 1), null));
-    for (const [mau, codigo] of [[{ solucao: "x" }, "abuso"], [{ honeypot: "Lda" }, "abuso"], [{ nif: "12" }, "campo"]] as const) {
+    for (const [mau, codigo] of [[{ solucao: "x".repeat(65) }, "abuso"], [{ honeypot: "Lda" }, "abuso"], [{ nif: "12" }, "campo"]] as const) {
       const erro = await capturarAsync(m.registo.voltar(await volta(m, mau)));
       assert.ok(erro instanceof RegistoRecusado && erro.codigo === codigo, codigo);
     }
