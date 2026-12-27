@@ -22,12 +22,14 @@ kubectl -n kamba logs deploy/worker-canal-entrada --since=1h | grep sincronizaca
 
 | O que diz | O que é | O que fazer |
 |---|---|---|
-| `sincronizacao_por_pedir`, com um número | O código de erro da Meta. Não há lista confirmada para este pedido | Procurar o código na documentação dela. Um pedido repetido dentro da mesma ligação pode ser recusado (NÃO VERIFICADO): §3 |
+| `sincronizacao_por_pedir`, com `fora_das_24h` | A Meta recusou por já terem passado as 24 horas (código 2593108 dela) | §3 |
+| `sincronizacao_por_pedir`, com `190` | O *token* da loja já não serve | [`RB-K06`](RB-K06-token-ou-ligacao-invalidados.md) |
+| `sincronizacao_por_pedir`, com outro número | O código de erro da Meta | Procurar o código na [lista dela](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes) |
 | `sincronizacao_por_pedir`, com `recusada_401` ou `recusada_403`, `sem_canal`, `sem_segredo` ou `nao_abre` | A loja não tem *token* que sirva | [`RB-K06`](RB-K06-token-ou-ligacao-invalidados.md) |
 | `sincronizacao_por_pedir`, com `TypeError`, `TimeoutError` ou `recusada_5…` | A Meta não respondeu. Repete-se sozinho | [`RB-K01`](RB-K01-meta-em-baixo.md) se durar |
 | `sincronizacao_em_atraso` | Passaram 12 horas | §2 |
 | `sincronizacao_sem_fim_dito` | Passaram 24 horas com os pedidos aceites, e a Meta não disse que acabou. A loja seguiu em frente | Nada. É o normal numa loja sem mensagens |
-| `sincronizacao_falhada` | Passaram 24 horas com um pedido por aceitar, ou o número desligou-se | §3 |
+| `sincronizacao_falhada` | Passaram 24 horas com um pedido por aceitar | §3 |
 | `sincronizacao_atrasado`, no `worker-canal` | Chegou um aviso de uma ligação anterior | Nada |
 | `sincronizacoes_por_ler` | A base não respondeu à medição | [`base-sem-ligacoes.md`](base-sem-ligacoes.md) |
 | nada | O processo está em baixo | `kubectl -n kamba get pods` |
@@ -43,8 +45,10 @@ SELECT g.onboarding_id, g.estado, g.numero_confirmado, g.numero_ligado_at, k.est
   FROM platform.onboarding_guia g
   JOIN platform.tenant_channels k ON k.tenant_id = g.tenant_id AND k.phone_number_id = g.phone_number_id
   LEFT JOIN platform.channel_coexistence x ON x.tenant_id = k.tenant_id AND x.channel_id = k.id
- WHERE k.channel_mode = 'coexistencia' AND NOT g.sincronizado
-   AND g.estado IN ('subscrito', 'a_sincronizar', 'falhado')
+  JOIN platform.onboarding_case c ON c.id = g.onboarding_id
+ WHERE k.channel_mode = 'coexistencia' AND k.estado <> 'encerrado' AND NOT g.sincronizado
+   AND c.fase NOT IN ('rejeitado', 'abandonado', 'cancelado')
+   AND (g.estado IN ('subscrito', 'a_sincronizar') OR (g.estado = 'falhado' AND g.motivo = 'sincronizacao_vencida'))
  ORDER BY g.numero_ligado_at;
 ```
 
@@ -54,18 +58,19 @@ SELECT g.onboarding_id, g.estado, g.numero_confirmado, g.numero_ligado_at, k.est
 | `sincronizacao` vazia | A volta do `onboarding-lote` não corre: §1 |
 | Um dos `…_pedidos_em` vazio, com o `pedido_tentado_em` recente | A Meta está a recusar: o código está no registo do §1 |
 | Os dois preenchidos, sem mensagens | A Meta aceitou e ainda não mandou nada. Às 24 horas fecha sozinha. Se há mais lojas assim, ver se o `worker-canal-entrada` corre e tem a `KAMBA_AVISOS_DA_META` ligada |
-| `canal` em `desligado` | O dono, ou a Meta, desligou o número: §3 |
 
 **Não mudes estes estados à mão.** O `sincronizado` abre a activação da loja.
 
 ## 3. Quando falhou
 
-O guia da loja fica em `falhado` com `sincronizacao_vencida`, e a página de registo diz ao dono o que fazer:
+O guia da loja fica em `falhado` com `sincronizacao_vencida`. Se o número se desligou entretanto fica em `desligado`, sem este alerta. Nos dois casos a página de registo volta a abrir, também com a loja já criada, e diz ao dono o que fazer:
 
 1. no WhatsApp Business, abrir **Definições → Conta → Business Platform** e desligar a KAMBÁ;
 2. voltar à página de registo e tocar em «Ligar o WhatsApp».
 
-**O dono não recebe SMS desta falha, e nenhum caso se abre.** Telefona-lhe: o `sincronizacao_por_acabar` fica ligado até ele repetir a ligação, ou até o registo se cancelar. A Meta manda desligar na app antes de repetir (CONFIRMADO na documentação dela, lida a 2026-12-27); com um número verdadeiro o caminho inteiro está NÃO VERIFICADO, à espera da aprovação da aplicação (KAM-102).
+A ligação nova usa o mesmo canal, com um *token* novo, e pede tudo outra vez. Numa loja já aberta nada disto acontece: o número dela funciona, e segue sem o histórico.
+
+**Nenhum caso se abre.** Se o dono não repetir sozinho, telefona-lhe: o `sincronizacao_por_acabar` fica ligado até ele repetir a ligação, ou até o registo se cancelar. A Meta manda desligar na app antes de repetir (CONFIRMADO na documentação dela, lida a 2026-12-27); com um número verdadeiro o caminho inteiro está NÃO VERIFICADO, à espera da aprovação da aplicação (KAM-102).
 
 ## 4. Controlo de versões
 

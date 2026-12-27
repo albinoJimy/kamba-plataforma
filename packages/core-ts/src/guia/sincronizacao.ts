@@ -6,10 +6,11 @@
  * `onboarding-lote`, como `kamba_batch`, sobre todas as lojas:
  *
  * ```text
+ * seguir     o canal: o guia de uma loja por abrir cai e volta com ele
  * abrir      a `channel_coexistence` de cada ligação nova, com o prazo de 24 h a contar da hora em que se ligou
  * pedir      os contactos e depois o histórico, uma vez cada, com o token da própria loja
  * varrer     12 h alerta; 24 h fecha ou falha (`Coexistente.varrerPrazos`)
- * derivar    o guia, do que a `channel_coexistence` diz
+ * derivar    o guia, do que o canal e a `channel_coexistence` dizem
  * ```
  *
  * Os avisos que a Meta manda a seguir trata-os o `worker-canal` (`../coexistencia/avisos.ts`), que só escreve na
@@ -19,7 +20,7 @@
  * prazo corre na mesma, porque o da Meta também corre.
  *
  * O endereço e a forma do pedido estão CONFIRMADOS na documentação da Meta (2026-12-27) e NÃO VERIFICADOS com o número
- * de uma loja, que espera pela aprovação da aplicação (KAM-102). O que a Meta responde a um pedido repetido também.
+ * de uma loja, que espera pela aprovação da aplicação (KAM-102).
  */
 
 import { coexistenteDaSincronizacao, type MetricasDaCoexistencia } from "../coexistencia/index.ts";
@@ -45,15 +46,21 @@ const A_ESPERA = `platform.onboarding_guia g
    AND k.channel_mode = 'coexistencia' AND k.estado <> 'encerrado'`;
 const EM_ABERTO = `g.numero_ligado_at IS NOT NULL
    AND c.fase NOT IN ('rejeitado', 'abandonado', 'cancelado')
-   AND NOT EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = c.tenant_id AND t.estado = 'encerrado')`;
+   AND NOT EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = c.tenant_id AND t.estado = 'encerrado')
+   AND NOT EXISTS (SELECT 1 FROM platform.offboarding_run r WHERE r.tenant_id = c.tenant_id AND r.estado <> 'cancelada')`;
 const VIVO = `g.estado IN ('subscrito', 'a_sincronizar') AND NOT g.sincronizado AND ${EM_ABERTO}`;
 
 /** A hora da ligação, como o Node a guarda: ao milissegundo. Sem isto, a mesma ligação parecia sempre mais nova. */
 const LIGADO_EM = "date_trunc('milliseconds', g.numero_ligado_at)";
 
-/** Falta um pedido: nem a Meta o aceitou, nem chegou um aviso que prove que o aceitou. */
-const POR_PEDIR = `(NOT 'contactos' = ANY (x.passos_feitos)
-        OR (x.historico_pedido_em IS NULL AND x.mensagens_vistas = 0 AND NOT 'historico' = ANY (x.passos_feitos)))`;
+/**
+ * Falta um pedido: nem a Meta o aceitou, nem chegou um aviso que prove que o aceitou. **Um aviso só prova depois de se
+ * tentar pedir**: a Meta também avisa quando o dono muda um contacto.
+ */
+const FALTAM_OS_CONTACTOS = "(x.pedido_tentado_em IS NULL OR NOT 'contactos' = ANY (x.passos_feitos))";
+const FALTA_O_HISTORICO = `(x.historico_pedido_em IS NULL
+        AND (x.pedido_tentado_em IS NULL OR (x.mensagens_vistas = 0 AND NOT 'historico' = ANY (x.passos_feitos))))`;
+const POR_PEDIR = `x.estado = 'a_sincronizar' AND (${FALTAM_OS_CONTACTOS} OR ${FALTA_O_HISTORICO})`;
 
 /** As ligações que ainda não têm sincronização aberta, ou têm a da ligação anterior. */
 export const SQL_LIGACOES_POR_ABRIR = `
@@ -66,34 +73,57 @@ export const SQL_LIGACOES_POR_ABRIR = `
 /** Reclama as que têm um pedido por fazer e escreve a hora **antes** de falar com a Meta, como na conferência do número. */
 export const SQL_RECLAMAR_POR_PEDIR = `
 UPDATE platform.channel_coexistence y SET pedido_tentado_em = $1
-  FROM (SELECT x.id, k.waba_id, k.phone_number_id
+  FROM (SELECT x.id, k.waba_id, k.phone_number_id, ${FALTAM_OS_CONTACTOS} AS contactos, ${FALTA_O_HISTORICO} AS historico
           FROM ${A_ESPERA}
           JOIN platform.channel_coexistence x ON x.tenant_id = k.tenant_id AND x.channel_id = k.id
          WHERE ${VIVO} AND g.numero_confirmado AND k.estado <> 'desligado'
-           AND x.estado = 'a_sincronizar' AND x.prazo_em > $1 AND x.iniciado_em >= ${LIGADO_EM} AND ${POR_PEDIR}
+           AND x.prazo_em > $1 AND x.iniciado_em >= ${LIGADO_EM} AND ${POR_PEDIR}
            AND (x.pedido_tentado_em IS NULL OR x.pedido_tentado_em <= $1::timestamptz - make_interval(mins => $3))
          ORDER BY x.pedido_tentado_em NULLS FIRST, x.prazo_em
          LIMIT $2
            FOR UPDATE OF x SKIP LOCKED) p
  WHERE y.id = p.id
 RETURNING y.tenant_id::text AS tenant_id, y.channel_id::text AS channel_id, y.iniciado_em, p.waba_id, p.phone_number_id,
-          NOT 'contactos' = ANY (y.passos_feitos) AS contactos,
-          y.historico_pedido_em IS NULL AND y.mensagens_vistas = 0 AND NOT 'historico' = ANY (y.passos_feitos) AS historico`;
+          p.contactos, p.historico`;
+
+/**
+ * O guia de uma loja por abrir segue o canal: cai com ele para `desligado`, de onde o dono liga outra vez, e volta se a
+ * Meta o repuser sozinha. Vale também num número novo. Uma loja aberta não passa por aqui: reabre pelo painel, com o
+ * código (KAM-207), e só cai a que estava a meio de uma religação.
+ */
+export const SQL_SEGUIR_O_CANAL = `
+UPDATE platform.onboarding_guia y
+   SET estado = CASE WHEN NOT d.vivo THEN 'desligado' WHEN y.numero_confirmado AND y.sincronizado THEN 'verificado' ELSE 'subscrito' END,
+       motivo = NULL, actualizado_at = now()
+  FROM (SELECT g.onboarding_id, k.estado <> 'desligado' AS vivo
+          FROM platform.onboarding_guia g
+          JOIN platform.onboarding_case c ON c.id = g.onboarding_id
+          JOIN platform.tenant_channels k ON k.tenant_id = g.tenant_id AND k.phone_number_id = g.phone_number_id AND k.waba_id = g.waba_id
+           AND k.estado <> 'encerrado'
+         WHERE ${EM_ABERTO}
+           AND CASE WHEN g.estado = 'desligado' THEN k.estado <> 'desligado' AND c.fase <> 'activo'
+                    WHEN k.estado = 'desligado' THEN g.estado IN ('subscrito', 'a_sincronizar')
+                      OR (g.estado IN ('verificado', 'pronto') AND c.fase <> 'activo') END
+           FOR UPDATE OF g SKIP LOCKED) d
+ WHERE y.onboarding_id = d.onboarding_id
+RETURNING y.estado`;
 
 /**
  * Põe o guia igual ao que a sincronização diz, e só onde difere. Com o número por confirmar fica em `a_sincronizar` já
- * `sincronizado`, e é a conferência que o passa a `verificado`. Um canal desligado não passa: falha no
- * prazo dele, mesmo com a sincronização acabada, para o dono poder ligar outra vez.
+ * `sincronizado`, e é a conferência que o passa a `verificado`.
+ *
+ * **Uma loja aberta não falha por isto.** O número dela funciona, e o histórico não se usa: mandar o dono desligá-lo era
+ * parar uma loja que vende. A `channel_coexistence` guarda que falhou.
  */
 export const SQL_DERIVAR_GUIA = `
 UPDATE platform.onboarding_guia y
-   SET sincronizado = d.acabou AND NOT d.falhou, actualizado_at = now(),
+   SET sincronizado = NOT d.falhou AND d.acabou, actualizado_at = now(),
        estado = CASE WHEN d.falhou THEN 'falhado' WHEN d.acabou AND y.numero_confirmado THEN 'verificado' ELSE 'a_sincronizar' END,
        motivo = CASE WHEN d.falhou THEN 'sincronizacao_vencida' ELSE y.motivo END
-  FROM (SELECT g.onboarding_id, x.estado = 'falhado' OR k.estado = 'desligado' AS falhou, x.estado IN ('sincronizado', 'sincronizado_sem_historico') AS acabou
+  FROM (SELECT g.onboarding_id, x.estado = 'falhado' AND c.fase <> 'activo' AS falhou, x.estado <> 'a_sincronizar' AS acabou
           FROM ${A_ESPERA}
           JOIN platform.channel_coexistence x ON x.tenant_id = k.tenant_id AND x.channel_id = k.id
-         WHERE ${VIVO} AND x.iniciado_em >= ${LIGADO_EM} AND (x.estado = 'falhado' OR k.estado <> 'desligado' OR x.prazo_em <= $1)
+         WHERE ${VIVO} AND x.iniciado_em >= ${LIGADO_EM} AND k.estado <> 'desligado'
            AND (x.estado <> 'a_sincronizar' OR g.estado = 'subscrito')
            FOR UPDATE OF g SKIP LOCKED) d
  WHERE y.onboarding_id = d.onboarding_id
@@ -108,7 +138,7 @@ export const SQL_SINCRONIZACAO_POR_PEDIR = `
 
 /**
  * Há quanto tempo espera a sincronização mais antiga por acabar; 0 sem nenhuma. Conta também a que ninguém abriu, e a que
- * passou do prazo até o dono ligar outra vez: não recebe SMS, e sem isto ninguém lhe telefonava.
+ * passou do prazo até o dono ligar outra vez.
  */
 export const SQL_SINCRONIZACAO_POR_ACABAR = `
   SELECT coalesce(max(extract(epoch FROM now() - g.numero_ligado_at)), 0)::float8 AS valor
@@ -135,7 +165,14 @@ export interface PedidoDeSincronizacao {
   readonly buscar?: typeof fetch;
 }
 
-/** Pede um passo. Devolve o `request_id`, ou `null` se a Meta aceitou sem o dizer. Levanta se ela recusar. */
+/**
+ * O pedido já tinha sido aceite: a Meta só aceita um de cada, e a resposta do primeiro perdeu-se. CONFIRMADO na lista de
+ * códigos dela, tal como o 2593108, que recusa por já terem passado as 24 h.
+ */
+const JA_PEDIDO = "2593107";
+const FORA_DAS_24H = "2593108";
+
+/** Pede um passo. Devolve o `request_id`, ou `null` se a Meta aceitou sem o dizer, ou já o tinha aceitado. Levanta se ela recusar. */
 export async function pedirSincronizacaoAMeta(o: PedidoDeSincronizacao): Promise<string | null> {
   const url = `${o.base ?? ANFITRIAO_DA_GRAPH}/${o.versao ?? VERSAO_DA_GRAPH}/${encodeURIComponent(o.phoneNumberId)}/smb_app_data`;
   const resposta = await (o.buscar ?? fetch)(url, {
@@ -148,6 +185,8 @@ export async function pedirSincronizacaoAMeta(o: PedidoDeSincronizacao): Promise
   if (!resposta.ok) {
     // O código da Meta diz mais do que o HTTP. O registo só leva até seis algarismos.
     const codigo = String(corpo?.error?.code ?? "");
+    if (codigo === JA_PEDIDO) return null;
+    if (codigo === FORA_DAS_24H) throw new PedidoDeSincronizacaoError("fora_das_24h");
     throw new PedidoDeSincronizacaoError(/^\d{1,6}$/.test(codigo) ? codigo : `recusada_${resposta.status}`);
   }
   const id = corpo?.request_id;
@@ -193,6 +232,7 @@ export async function sincronizarLojas(o: OpcoesDaSincronizacao): Promise<VoltaD
     }
   };
 
+  await passo(() => linhas(o.lote, SQL_SEGUIR_O_CANAL, []), []);
   await passo(async () => {
     for (const l of await linhas(o.lote, SQL_LIGACOES_POR_ABRIR, [])) {
       const canal = { channelId: String(l["channel_id"]), channelMode: "coexistencia" as const };
@@ -206,26 +246,27 @@ export async function sincronizarLojas(o: OpcoesDaSincronizacao): Promise<VoltaD
   const pedidos = await Promise.all(
     reclamadas.map(async (l) => {
       let aceites = 0;
-      await passo(async () => {
-        const [tenantId, channelId, phoneNumberId] = [String(l["tenant_id"]), String(l["channel_id"]), String(l["phone_number_id"])];
-        const token = await o.tokenDoWaba(String(l["waba_id"]), tenantId);
-        // Os contactos primeiro, como a Meta manda. Um recusado deixa o seguinte para a próxima tentativa.
-        for (const qual of ["contactos", "historico"] as const) {
-          if (l[qual] !== true) continue;
+      const [tenantId, channelId, phoneNumberId] = [String(l["tenant_id"]), String(l["channel_id"]), String(l["phone_number_id"])];
+      const token = await passo(() => o.tokenDoWaba(String(l["waba_id"]), tenantId), null);
+      if (token === null) return 0;
+      // Os contactos primeiro, como a Meta manda. Um recusado não prende o outro: cada um só tem 24 horas.
+      for (const qual of ["contactos", "historico"] as const) {
+        if (l[qual] !== true) continue;
+        await passo(async () => {
           const requestId = await pedirSincronizacaoAMeta({
             token, phoneNumberId, passo: qual,
             ...(o.versao === undefined ? {} : { versao: o.versao }),
             ...(o.buscar === undefined ? {} : { buscar: o.buscar }),
           });
           if (await coex.pedidoAceite(o.lote, tenantId, channelId, qual, l["iniciado_em"] as Date, requestId)) aceites += 1;
-        }
-      }, undefined);
+        }, undefined);
+      }
       return aceites;
     }),
   );
 
   const prazos = await passo(() => coex.varrerPrazos(o.lote), { alertados: [], fechados: [], falhados: [], offboards: [] });
-  const derivados = await passo(() => linhas(o.lote, SQL_DERIVAR_GUIA, [agora()]), []);
+  const derivados = await passo(() => linhas(o.lote, SQL_DERIVAR_GUIA, []), []);
   return {
     pedidos: pedidos.reduce((a, b) => a + b, 0),
     alertadas: prazos.alertados.length,

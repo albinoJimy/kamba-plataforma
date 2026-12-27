@@ -206,7 +206,7 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
       return {
         estado: g.estado,
         // Só o que o dono resolve sozinho (KAM-543). Um número de outra pessoa não se explica aqui: decide uma pessoa.
-        motivo: g.estado === "falhado" && g.motivo === "sincronizacao_vencida" ? g.motivo : null,
+        motivo: g.estado === "falhado" && (g.motivo === "sincronizacao_vencida" || g.motivo === "ligacao_recusada") ? g.motivo : null,
         preflight: g.preflight?.itens ?? null,
         rota: g.preflight?.rota ?? null,
       };
@@ -269,7 +269,7 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
     if (id === null) return c.json({ erro: "token" }, 403);
     // A chave **antes** do envio: um 503 depois de mandar o SMS era um código
     // gasto que ninguém podia usar. E o caso tem de estar no passo do ES — uma
-    // ligação de retoma de um caso que já não está em `aguarda_es` não tem
+    // ligação de retoma de um caso em que o guia já não abre não tem
     // página a que voltar, e não serve para mandar SMS ao dono.
     const chave = opcoes.anelDaAssinatura[0];
     if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);

@@ -12,20 +12,30 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 
-import { Gerador, corpo, interlocutorDe, type OpcoesDeCampo } from "@kamba/meta-sim";
+import { GraphFalso, Gerador, corpo, interlocutorDe, type OpcoesDeCampo } from "@kamba/meta-sim";
 import type pg from "pg";
 
 import { avisoDeSincronizacao, tratarSincronizacao, type DesfechoDaSincronizacao } from "../src/coexistencia/index.ts";
 import { explodir } from "../src/entrada/explosao.ts";
 import {
+  AvisosEmMemoria,
+  CapacidadeEmMemoria,
+  GatesEmMemoria,
+  PassoGuiado,
+  RevisaoEmMemoria,
   SQL_CONFIRMAR_NUMERO,
   SQL_SINCRONIZACAO_POR_ACABAR,
   SQL_SINCRONIZACAO_POR_PEDIR,
+  guiaNaBase,
   sincronizarLojas,
   type VoltaDaSincronizacao,
 } from "../src/guia/index.ts";
+import { casosNaBase, type CifraDoCaso, type PoolDaInscricao } from "../src/inscricao/index.ts";
+import { Onboarding, REF_DA_KEK } from "../src/onboarding/index.ts";
+import { varrerProvisionamentos } from "../src/provisioning/index.ts";
+import { OpenBaoFakeProvider } from "../src/secrets/index.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
-import { apagarTenant, ligar } from "./apoio.ts";
+import { apagarTenant, ligar, poolDe } from "./apoio.ts";
 
 const H = 3_600_000;
 const T0 = new Date("2026-12-27T12:00:00.000Z");
@@ -77,7 +87,7 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
   }
 
   /** Uma loja que acabou de ligar o número que já usa, como o `gwy` e o guia a deixam. */
-  async function loja(o: { readonly confirmado?: boolean; readonly modo?: string; readonly estadoDoCanal?: string } = {}): Promise<Loja> {
+  async function loja(o: { readonly confirmado?: boolean; readonly modo?: string; readonly estadoDoCanal?: string; readonly porLigar?: boolean } = {}): Promise<Loja> {
     const c = await admin.query<{ id: string; tenant_id: string }>(
       `INSERT INTO platform.onboarding_case (fase, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac)
        VALUES ('aguarda_es', 'convite', 'Loja de ensaio', 'mercearia', $1, $2, $1, $3) RETURNING id::text, tenant_id::text`,
@@ -87,6 +97,7 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
     const l = { caso, tenant, numero: `10${String(Math.floor(Math.random() * 1e12)).padStart(12, "0")}`, waba: `W${randomUUID().slice(0, 18)}` };
     criadas.push(l);
     await admin.query("INSERT INTO platform.tenants (id, tipo, nome, estado) VALUES ($1, 'pme', 'Loja de ensaio', 'onboarding')", [tenant]);
+    if (o.porLigar === true) return l;
     await admin.query(
       `INSERT INTO platform.tenant_channels (tenant_id, phone_number_id, waba_id, token_ref, channel_mode, estado, vertical)
        VALUES ($1, $2, $3, $4, $5, $6, 'vendedor')`,
@@ -119,6 +130,7 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
     for (const l of criadas.splice(0)) {
       await admin.query("DELETE FROM platform.onboarding_guia WHERE onboarding_id = $1", [l.caso]);
       await admin.query("DELETE FROM platform.channel_coexistence WHERE tenant_id = $1", [l.tenant]);
+      await admin.query("DELETE FROM platform.channel_onboarding WHERE tenant_id = $1", [l.tenant]);
       await admin.query("DELETE FROM platform.tenant_channels WHERE tenant_id = $1", [l.tenant]);
       await admin.query("DELETE FROM platform.onboarding_case WHERE id = $1", [l.caso]);
       await apagarTenant(admin, l.tenant);
@@ -176,7 +188,7 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
   it("fora de ordem: o fim antes dos outros lotes e dos contactos", async () => {
     const l = await loja();
     // A Meta aceitou os contactos, e o processo morreu antes de o escrever.
-    recusar = (passo) => (passo === "smb_app_state_sync" ? new Response("{}", { status: 500 }) : null);
+    recusar = () => new Response("{}", { status: 500 });
     await volta();
     assert.equal(await aviso(l, "history"), "aplicado");
     assert.equal(await aviso(l, "history", { progresso: 30 }), "aplicado", "os outros lotes ainda contam");
@@ -187,18 +199,18 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
     assert.equal(await emQue(l), "verificado/sincronizado");
     // E um fim repetido não soma outra vez.
     assert.equal((await ver(l)).mensagens, 2);
-    assert.deepEqual(dela(l), ["smb_app_state_sync"], "o histórico já chegou: não se pede");
+    assert.deepEqual(dela(l), OS_DOIS, "o que já chegou não se volta a pedir");
   });
 
-  it("uma recusa da Meta não escreve nada, não pára as outras, e repete-se dez minutos depois", async () => {
+  it("uma recusa da Meta não escreve nada, não pára os outros pedidos, e repete-se dez minutos depois", async () => {
     const [ma, boa, morta] = [await loja(), await loja(), await loja()];
     recusar = (_p, numero) =>
       numero === ma.numero
         ? Response.json({ error: { code: 131000, message: `o numero ${numero}` } }, { status: 400 })
         : numero === morta.numero ? Promise.reject(new TypeError("fetch failed")) : null;
     const v = await volta();
-    assert.deepEqual([v.pedidos, [...v.falhas].sort()], [2, ["131000", "TypeError"]]);
-    assert.deepEqual([dela(ma), dela(boa)], [["smb_app_state_sync"], OS_DOIS], "recusados os contactos, o histórico não se pede");
+    assert.deepEqual([v.pedidos, [...v.falhas].sort()], [2, ["131000", "131000", "TypeError", "TypeError"]]);
+    assert.deepEqual([dela(ma), dela(boa)], [OS_DOIS, OS_DOIS], "recusados os contactos, o histórico pede-se na mesma");
     assert.deepEqual((await ver(ma)).passos, []);
     recusar = () => null;
     agora = new Date(T0.getTime() + 9 * 60_000);
@@ -213,6 +225,42 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
     agora = new Date(T0.getTime() + 20 * 60_000);
     await volta();
     assert.deepEqual(dela(meia), [...OS_DOIS, "history"]);
+  });
+
+  it("a resposta perdida: a Meta diz que já tinha aceitado, e o pedido conta como feito", async () => {
+    const [l, tarde] = [await loja(), await loja()];
+    recusar = (passo, numero) => {
+      if (numero === tarde.numero) return Response.json({ error: { code: 2593108 } }, { status: 400 });
+      return passo === "smb_app_state_sync" ? Promise.reject(new TypeError("fetch failed")) : null;
+    };
+    assert.deepEqual([...(await volta()).falhas].sort(), ["TypeError", "fora_das_24h", "fora_das_24h"]);
+    assert.deepEqual((await ver(l)).passos, []);
+    recusar = (_p, numero) => (numero === l.numero ? Response.json({ error: { code: 2593107 } }, { status: 400 }) : null);
+    agora = new Date(T0.getTime() + 10 * 60_000);
+    await volta();
+    const v = await ver(l);
+    assert.deepEqual([v.passos, v.rc, v.rh !== null], [["contactos"], null, true]);
+    assert.deepEqual(dela(l), [...OS_DOIS, "smb_app_state_sync"]);
+  });
+
+  it("um contacto mudado antes do primeiro pedido não conta como pedido aceite", async () => {
+    const l = await loja({ confirmado: false });
+    await volta();
+    assert.equal(await aviso(l, "smb_app_state_sync"), "aplicado");
+    await lote.query(SQL_CONFIRMAR_NUMERO, [l.caso, l.numero, T0]);
+    await volta();
+    assert.deepEqual(dela(l), OS_DOIS);
+  });
+
+  it("uma loja aberta não falha por falta do histórico: o número dela funciona", async () => {
+    const l = await loja();
+    await admin.query("UPDATE platform.onboarding_case SET fase = 'activo' WHERE id = $1", [l.caso]);
+    recusar = () => new Response("{}", { status: 400 });
+    await volta();
+    agora = mais(24);
+    await volta();
+    assert.equal(await emQue(l), "verificado/falhado");
+    assert.equal(await medida(SQL_SINCRONIZACAO_POR_ACABAR), 0);
   });
 
   it("sem o token da loja diz-se, e nada se pede", async () => {
@@ -298,22 +346,38 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
     assert.deepEqual(dela(l), OS_DOIS, "a segunda volta não a abriu de novo");
   });
 
-  it("um canal que caiu não acaba nem se pede, e falha no prazo", async () => {
-    const [antes, depois, acabada] = [await loja({ estadoDoCanal: "desligado" }), await loja(), await loja()];
+  it("um canal que cai leva o guia a desligado, e o que a Meta repõe trá-lo de volta", async () => {
+    const [antes, aMeio, acabada, aberta, religa] = [await loja({ estadoDoCanal: "desligado" }), await loja(), await loja(), await loja(), await loja()];
     await volta();
     await aviso(acabada, "history");
-    await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [acabada.tenant]);
-    assert.equal((await volta()).verificados, 0);
-    assert.equal(await emQue(acabada), "a_sincronizar/sincronizado", "a Meta ainda o pode repor");
-    assert.deepEqual(dela(antes), []);
-    await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [depois.tenant]);
-    await admin.query("UPDATE platform.channel_coexistence SET desligado_em = $2, motivo_desligamento = 'account_disconnected' WHERE tenant_id = $1", [depois.tenant, T0]);
-    assert.equal(await aviso(depois, "history"), "sem_efeito");
-    agora = mais(24);
+    await aviso(aberta, "history");
     await volta();
-    for (const l of [antes, depois]) assert.equal(await emQue(l), "falhado/falhado");
-    assert.equal(await emQue(acabada), "falhado/sincronizado");
-    assert.equal((await ver(acabada)).sincronizado, false);
+    assert.deepEqual([await emQue(antes), dela(antes)], ["desligado/null", []]);
+    assert.equal(await emQue(acabada), "verificado/sincronizado");
+    for (const l of [aberta, religa]) await admin.query("UPDATE platform.onboarding_case SET fase = 'activo' WHERE id = $1", [l.caso]);
+    const canais = (estado: string) =>
+      admin.query("UPDATE platform.tenant_channels SET estado = $2 WHERE tenant_id = ANY ($1)", [[aMeio, acabada, aberta, religa].map((l) => l.tenant), estado]);
+    await canais("desligado");
+    await volta();
+    assert.equal(await emQue(aMeio), "desligado/a_sincronizar");
+    assert.equal(await emQue(acabada), "desligado/sincronizado");
+    assert.equal(await emQue(aberta), "verificado/sincronizado", "uma loja aberta reabre pelo painel");
+    assert.equal(await emQue(religa), "desligado/a_sincronizar", "a que estava a meio de uma religação volta ao princípio");
+    await canais("pendente");
+    await volta();
+    assert.equal(await emQue(aMeio), "a_sincronizar/a_sincronizar");
+    assert.equal(await emQue(acabada), "verificado/sincronizado");
+  });
+
+  it("uma loja a encerrar não se segue", async () => {
+    const l = await loja({ estadoDoCanal: "desligado" });
+    await admin.query("INSERT INTO platform.offboarding_run (tenant_id, fase, estado, prazo_at) VALUES ($1, 'canal', 'concluida', now() + interval '1 day')", [l.tenant]);
+    try {
+      await volta();
+      assert.equal(await emQue(l), "subscrito/null");
+    } finally {
+      await admin.query("DELETE FROM platform.offboarding_run WHERE tenant_id = $1", [l.tenant]);
+    }
   });
 
   it("não toca num número novo, num registo cancelado nem numa loja encerrada, e um aviso sem canal diz-se", async () => {
@@ -371,6 +435,123 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
     await antiga;
     const v = await ver(l);
     assert.deepEqual([v.passos, v.rc], [[], null]);
+  });
+
+  describe("o dono repete a ligação que não acabou, com o guia, o serviço do gwy e o provisionamento", () => {
+    const pools: pg.Pool[] = [];
+    after(async () => {
+      for (const p of pools) await p.end();
+    });
+
+    /** O registo do dono sobre a base. Só a Graph, o cofre e os avisos são de ensaio. */
+    async function registo() {
+      const [pApp, pLote] = [poolDe("app", 2), poolDe("batch", 3)];
+      pools.push(pApp, pLote);
+      const l = await loja({ porLigar: true });
+      const falso = new GraphFalso(g);
+      const subscrever = (metodo: "POST" | "DELETE", waba: string, campos?: readonly string[]) =>
+        void falso.responder({ metodo, caminho: `/v21.0/${waba}/subscribed_apps`, consulta: {}, corpo: campos ? { subscribed_fields: campos.join(",") } : null, cabecalhos: {} });
+      const trocados: string[] = [];
+      const graph = {
+        trocarCode: async (code: string) => (trocados.push(code), `token-de-${code}`),
+        subscrever: async (waba: string, campos: readonly string[]) => subscrever("POST", waba, campos),
+        lerSubscricoes: async (waba: string) => falso.subscricoes(waba),
+        anularSubscricao: async (waba: string) => subscrever("DELETE", waba),
+      };
+      const cofre = new OpenBaoFakeProvider({ ambiente: "dev", dados: { [REF_DA_KEK]: [Buffer.alloc(32, 11).toString("base64")] } });
+      const desfechos: string[] = [];
+      const casos = casosNaBase({ pool: pApp as unknown as PoolDaInscricao, cifra: {} as unknown as CifraDoCaso, anelDoPepper: [randomBytes(32), null] });
+      const guia = new PassoGuiado({
+        casos: { ...casos, telefoneDe: async () => ({ linha: "movel" }) as never },
+        repositorio: guiaNaBase({ pool: pApp as unknown as PoolDaInscricao }),
+        capacidade: new CapacidadeEmMemoria({}),
+        ligador: {
+          ligar: async (entrada) => {
+            const c = await pLote.connect();
+            try {
+              await c.query("BEGIN");
+              const r = await new Onboarding({ sql: c as never, graph: graph as never, cofre, vertical: "vendedor" }).ligar(entrada);
+              await c.query("COMMIT");
+              desfechos.push(r.novo ? "criado" : "repetido");
+              return { desfecho: r.novo ? "criado" : "repetido", tentativaId: r.tentativa.id };
+            } catch (erro) {
+              await c.query("ROLLBACK");
+              throw erro;
+            } finally {
+              c.release();
+            }
+          },
+        },
+        gates: new GatesEmMemoria(),
+        revisao: new RevisaoEmMemoria(),
+        pagamento: { verificar: async () => "desconhecido" },
+        aviso: new AvisosEmMemoria(),
+        anelDoPepper: [randomBytes(32), null],
+        chaveDaAssinatura: randomBytes(32),
+        origem: "https://onboarding.exemplo.test",
+        configId: "config-de-ensaio",
+      });
+      await guia.abrir(l.caso);
+      await guia.preflight(l.caso, { versaoDaApp: "2.24.17", appAbertaRecentemente: true, numeroEmWhatsAppPessoal: false, cartaoInternacional: true, donoPresente: true });
+      const popup = async (code: string): Promise<string> => {
+        assert.equal((await guia.iniciar(l.caso)).desfecho, "popup");
+        const { estado } = await guia.concluir(l.caso, { code, waba_id: l.waba, phone_number_id: l.numero });
+        await admin.query("UPDATE platform.onboarding_guia SET numero_confirmado = true WHERE onboarding_id = $1", [l.caso]);
+        agora = new Date();
+        return estado;
+      };
+      const canal = async () =>
+        (await admin.query<{ id: string; estado: string; token_ref: string }>("SELECT id::text, estado, token_ref FROM platform.tenant_channels WHERE tenant_id = $1", [l.tenant])).rows;
+      const fase = async () => (await admin.query<{ fase: string }>("SELECT fase FROM platform.onboarding_case WHERE id = $1", [l.caso])).rows[0]!.fase;
+      return { l, guia, popup, canal, fase, desfechos, trocados, avancar: () => varrerProvisionamentos({ lote: pLote as never, limite: 10 }) };
+    }
+
+    for (const chegou of [true, false]) {
+      it(`depois da falha, ${chegou ? "com" : "sem"} o aviso da Meta de que ele desligou a KAMBÁ`, async () => {
+        const r = await registo();
+        assert.equal(await r.popup("code-1"), "subscrito");
+        // A volta do provisionamento tira o registo de `aguarda_es` muito antes de a sincronização acabar.
+        await r.avancar();
+        assert.equal(await r.fase(), "aguarda_catalogo");
+        const [antes] = await r.canal();
+        recusar = () => new Response("{}", { status: 400 });
+        await volta();
+        agora = new Date(Date.now() + 25 * H);
+        await volta();
+        assert.equal(await emQue(r.l), "falhado/falhado");
+        assert.equal((await r.guia.abrir(r.l.caso)).motivo, "sincronizacao_vencida");
+        if (chegou) {
+          await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [r.l.tenant]);
+          await volta();
+        }
+
+        recusar = () => null;
+        pedidos = [];
+        assert.equal(await r.popup("code-2"), "subscrito");
+        const canais = await r.canal();
+        assert.deepEqual([canais.length, canais[0]!.id, canais[0]!.estado], [1, antes!.id, "pendente"], "o mesmo canal, por activar");
+        assert.notEqual(canais[0]!.token_ref, antes!.token_ref);
+        assert.deepEqual([r.desfechos, r.trocados], [["criado", "criado"], ["code-1", "code-2"]]);
+        await volta();
+        assert.deepEqual(dela(r.l), OS_DOIS);
+        assert.equal(await aviso(r.l, "history"), "aplicado");
+        await volta();
+        assert.equal(await emQue(r.l), "verificado/sincronizado");
+        // Verificado, a página abre e já não deixa trocar o número.
+        await assert.rejects(r.guia.iniciar(r.l.caso), { motivo: "estado_errado" });
+      });
+    }
+
+    it("a resposta do gwy que se perdeu: repetir encontra o canal de pé e segue", async () => {
+      const r = await registo();
+      await r.popup("code-1");
+      await r.avancar();
+      await admin.query("UPDATE platform.onboarding_guia SET estado = 'falhado', motivo = 'ligacao_recusada' WHERE onboarding_id = $1", [r.l.caso]);
+      assert.equal(await r.popup("code-2"), "subscrito");
+      assert.deepEqual(r.desfechos, ["criado", "repetido"]);
+      await volta();
+      assert.deepEqual(dela(r.l), OS_DOIS);
+    });
   });
 
   it("a aplicação não escreve os pedidos: só o lote", async () => {

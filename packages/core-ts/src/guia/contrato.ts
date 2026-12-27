@@ -247,6 +247,12 @@ export const MOTIVOS_QUE_PRENDEM: readonly MotivoDeFalha[] = ["numero_divergente
 export const FASE_DA_RELIGACAO = "activo";
 
 /**
+ * As fases em que a loja já nasceu e ainda não abriu (KAM-543). O caso sai de `aguarda_es` na volta a seguir a nascer o
+ * canal, muito antes de a ligação acabar: a página continua a abrir, para o dono a ver acabar ou a repetir se ela falhar.
+ */
+export const FASES_POR_ABRIR: readonly string[] = ["aguarda_catalogo", "aguarda_teste"];
+
+/**
  * Os estados do guia em que um caso `activo` abre a página (KAM-207).
  *
  * São os de uma religação **em curso**: o `desligado` de onde ela parte, as

@@ -103,6 +103,8 @@ const GUIAO = `
   // KAM-543. A Meta manda desligar na app antes de repetir.
   var A_ESPERA='O número está ligado. A Meta ainda está a preparar a conta da loja, e pode demorar até 24 horas. Não precisa de fazer nada.';
   var PRAZO='A ligação não acabou a tempo. No WhatsApp Business, abra Definições, Conta e Business Platform, e desligue a KAMBÁ. Depois volte aqui e toque em «Ligar o WhatsApp».';
+  var RECUSADA='O número não ficou ligado. Espere uns minutos e toque outra vez em «Ligar o WhatsApp». Se voltar a falhar, fale com o seu contacto da KAMBÁ.';
+  var CAIU='O número da loja foi desligado da KAMBÁ. Para o ligar outra vez, toque em «Ligar o WhatsApp».';
   function desenharItens(itens){
     lista.textContent='';
     (itens||[]).forEach(function(i){
@@ -116,7 +118,7 @@ const GUIAO = `
     return api('/api/es/estado').then(function(r){
       if(r.estado!==200){mostrar('Sessão expirada. Entre outra vez com o código SMS.');return;}
       var c=r.corpo;
-      mostrar(c.motivo==='sincronizacao_vencida'?PRAZO:c.estado==='a_sincronizar'?A_ESPERA:'Estado: '+c.estado);desenharItens(c.preflight);
+      mostrar(c.motivo==='sincronizacao_vencida'?PRAZO:c.motivo==='ligacao_recusada'?RECUSADA:c.estado==='desligado'?CAIU:c.estado==='subscrito'||c.estado==='a_sincronizar'?A_ESPERA:'Estado: '+c.estado);desenharItens(c.preflight);
     });
   }
   document.getElementById('preflight').addEventListener('submit',function(ev){
