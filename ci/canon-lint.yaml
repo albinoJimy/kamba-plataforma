@@ -948,6 +948,44 @@ dominios_historicos:
       O upgrade da 0132 acrescenta avisos_por_dar; o downgrade repoe a lista da 0019, e e
       essa declaracao que esta entrada cobre. A descida recusa-se com numeros
       gravados. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0014_qualidade_de_canal.py"
+    tabela: "channel_quality_log"
+    coluna: "evento"
+    ticket: "KAM-441"
+    data: "2026-12-27"
+    razao: >-
+      A 0014 (KAM-021) criou o dominio com os quatro da gestao de canal. A 0168
+      (KAM-441) acrescenta tres, por DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo
+      nome, e o dicionario §3.18 declara-os (emenda 1.294). A declaracao da 0014 fica
+      a dizer o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0168_avisos_da_meta.py"
+    tabela: "channel_quality_log"
+    coluna: "evento"
+    ticket: "KAM-441"
+    data: "2026-12-27"
+    razao: >-
+      O upgrade da 0168 acrescenta tres; o downgrade repoe a lista de antes, e e
+      essa declaracao que esta entrada cobre. Renumerar a revisao e mudar tambem
+      o caminho desta entrada.
+  - revisao: "db/migrations/versions/0018_coexistencia.py"
+    tabela: "channel_coexistence"
+    coluna: "motivo_desligamento"
+    ticket: "KAM-441"
+    data: "2026-12-27"
+    razao: >-
+      A 0018 (KAM-017) criou o dominio com os seis motivos do PARTNER_REMOVED. A 0168
+      (KAM-441) acrescenta cinco, por DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo
+      nome, e o dicionario §3.22 declara-os (emenda 1.294). A declaracao da 0018 fica
+      a dizer o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0168_avisos_da_meta.py"
+    tabela: "channel_coexistence"
+    coluna: "motivo_desligamento"
+    ticket: "KAM-441"
+    data: "2026-12-27"
+    razao: >-
+      O upgrade da 0168 acrescenta cinco; o downgrade repoe a lista de antes, e e
+      essa declaracao que esta entrada cobre. Renumerar a revisao e mudar tambem
+      o caminho desta entrada.
   - revisao: "db/migrations/versions/0070_canal_do_dono.py"
     tabela: "owner_actions"
     coluna: "tipo"

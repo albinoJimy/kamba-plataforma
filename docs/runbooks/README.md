@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.30 |
+| Versão | 1.31 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -24,9 +24,9 @@
 | RB-K01 | [`RB-K01-meta-em-baixo.md`](RB-K01-meta-em-baixo.md) | A Meta não aceita envios, ou a ingestão parou | P1 | `ingress_parado`, `alvo_em_baixo`; manual | N3, N6 |
 | RB-K02 | [`RB-K02-facilitador-em-baixo.md`](RB-K02-facilitador-em-baixo.md) | O facilitador de pagamentos falha ou cala-se | P1 | `avisos_de_pagamento_recusados`, `pagamento_sem_aviso`, `reconciliacao_a_falhar`; manual | N4 |
 | RB-K03 | [`RB-K03-llm-em-baixo-ou-sem-budget.md`](RB-K03-llm-em-baixo-ou-sem-budget.md) | LLM lento, em baixo ou sem *budget* | P2, P3 | `fila_de_entrada_a_crescer`, `fila_do_agente_a_crescer`, `latencia_de_resposta_alta`, `llm_sem_budget`; manual | N1, N2 |
-| RB-K04 | [`RB-K04-quality-rating-vermelho.md`](RB-K04-quality-rating-vermelho.md) | A Meta baixou a qualidade do número ou de um *template* | P1, P3 | **manual** | — |
+| RB-K04 | [`RB-K04-quality-rating-vermelho.md`](RB-K04-quality-rating-vermelho.md) | A Meta baixou a qualidade do número ou de um *template* | P1, P2, P3 | `qualidade_do_numero_vermelha`, `qualidade_do_numero_por_ler`, `qualidade_do_numero_amarela` (só `staging`, KAM-441); manual | — |
 | RB-K05 | [`RB-K05-free-tier-esgotado.md`](RB-K05-free-tier-esgotado.md) | As 1.000 *service messages* grátis do mês aproximam-se do fim | P2, P3 | **manual** | — |
-| RB-K06 | [`RB-K06-token-ou-ligacao-invalidados.md`](RB-K06-token-ou-ligacao-invalidados.md) | `account_update` de desligação, ou token inválido | P2 | **manual** | N3 |
+| RB-K06 | [`RB-K06-token-ou-ligacao-invalidados.md`](RB-K06-token-ou-ligacao-invalidados.md) | A Meta parou ou desligou o número (`account_update`), ou token inválido | P1, P2 | `numero_parado_pela_meta`, `numero_com_aviso_da_meta`, `aviso_da_meta_por_tratar`, `avisos_da_meta_por_medir` (só `staging`, KAM-441); manual | N3 |
 | RB-K07 | [`RB-K07-rotacao-de-segredos.md`](RB-K07-rotacao-de-segredos.md) | Rotação de um segredo, planeada ou em incidente | P3 (P1 em incidente) | **manual** (calendário do inventário) | — |
 | RB-K08 | [`RB-K08-base-de-dados-e-restauro.md`](RB-K08-base-de-dados-e-restauro.md) | BD indisponível ou corrompida; restauro PITR | P1, P2 | **manual** (as regras estão por escrever) | N5 |
 | RB-K09 | [`RB-K09-flood-e-denial-of-wallet.md`](RB-K09-flood-e-denial-of-wallet.md) | Pico de um contacto ou IP; custo de LLM anómalo | P3 → P1 | `llm_sem_budget` (via RB-K03); manual | N2 |
@@ -263,16 +263,14 @@ falta. Credor: o fundador (um runbook novo fora do §13, ou o COM dentro de um d
 
 ### 5.3 Lista B — runbooks sem alerta
 
-**Sete dos dez RB-K** não têm regra nenhuma a apontar para eles — os da tabela, menos o
+**Cinco dos dez RB-K** não têm regra nenhuma a apontar para eles — os da tabela, menos o
 RB-K02 (tem três desde o KAM-463 e faltam-lhe duas), e o RB-K09 (abaixo). Cada um declara o **gatilho manual** no cabeçalho, que é o que
 o critério 3 aceita como alternativa.
 
 | Runbook | Porque não tem alerta | Regra que falta, e credor |
 |---|---|---|
 | RB-K02 | Tem as três do KAM-463; a da DLQ de `payment.*` (KAM-465) aponta para o `evento-na-fila-de-mortos.md` | duas: anomalia de pagamento ≥ 3 e órfão > 24 h — KAM-080 |
-| RB-K04 | `channel_quality` sem serviço que a sirva | *quality rating* — o ticket que ligar o módulo `qualidade` |
 | RB-K05 | `meta_free_tier_used_ratio` sem serviço | *free tier* — KAM-023 |
-| RB-K06 | `channel_disconnected_total` sem serviço | `account_update` — o ticket que ligar o módulo `coexistencia` |
 | RB-K07 | nada publica a idade dos segredos | segredo a expirar — KAM-072 |
 | RB-K08 | o pgBackRest não corre em compose nenhum (D1) | WAL e restauro mensal — KAM-079, KAM-071/KAM-078, D1/KAM-105 |
 | RB-K10 | **por desenho**: um incidente de segurança não se detecta por limiar | nenhuma |
@@ -355,3 +353,4 @@ procedimento.
 | 1.28 | Dezembro 2026 | **KAM-447**: a regra da loja sem o atendimento configurado, com o [`atendimento-por-configurar.md`](atendimento-por-configurar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.29 | Dezembro 2026 | **KAM-448**: o [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.30 | Dezembro 2026 | **KAM-533**: as quatro regras das anomalias de pagamento, com o [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.31 | Dezembro 2026 | **KAM-441**: sete regras dos avisos da Meta, três no [`RB-K04`](RB-K04-quality-rating-vermelho.md) e quatro no [`RB-K06`](RB-K06-token-ou-ligacao-invalidados.md), que saem da lista B. | Equipa KAMBÁ (redigido por agente) |

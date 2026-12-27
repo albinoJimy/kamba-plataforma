@@ -14,23 +14,24 @@
  *    encaixa. A decisão toda está em `@kamba/core-ts/entrada`; aqui monta-se.
  * 3. Serve `/healthz` e `/metrics`, como os outros dois.
  *
- * ## Dois dos quatro destinos já encaminham; os outros dois continuam costura
+ * ## Três dos quatro destinos já encaminham; o outro continua costura
  *
  * O braço `chr` é o **CHR** (KAM-014): resolve o canal, aplica a guarda do
  * ADR-011 e a matriz de estados, resolve o contacto, abre a conversa e entrega
  * ao AGR ou ao dono. O braço `outbound` é o **estágio dos `statuses`**
  * (KAM-235): o `Saida.ingerir` do KAM-015 escreve o estado da mensagem e o
- * `delivered_at`. Os outros dois continuam a existir como costura — a ingestão
- * de coexistência é KAM-017 e a gestão de canal está repartida entre KAM-016 e
- * KAM-021 —, e o que o KAM-013
+ * `delivered_at`. O braço da **gestão de canal** (KAM-441), com
+ * `KAMBA_AVISOS_DA_META=ligada`, põe o aviso na fila `wa-gestao`, que outro
+ * trabalhador deste processo trata com as regras do KAM-017 e do KAM-021. A
+ * ingestão de coexistência continua costura, e o que o KAM-013
  * entregou e continua a valer é a decisão de **para onde** cada `kind` vai,
  * incluindo as duas propriedades negativas que importam: um `statuses` nunca
  * vai ao AGR, e um `history` nunca dispara resposta.
  *
  * O `EncaminhadorQueSoRegista` fica, e é com ele que o teste do critério 8 do
  * KAM-013 continua a correr. Em produção o que se monta é o
- * `EncaminhadorDoCanal`, que delega `chr` no CHR e `outbound` no estágio dos
- * `statuses`, e mantém os outros dois a contar.
+ * `EncaminhadorDoCanal`, que delega `chr` no CHR, `outbound` no estágio dos
+ * `statuses` e a gestão na fila dela, e mantém a ingestão a contar.
  *
  * ## Quatro ligações, três papéis, e nenhuma faz o trabalho de outra
  *
@@ -59,6 +60,8 @@ import { createHash } from "node:crypto";
 
 import { serve } from "@hono/node-server";
 import { LIMITES_DA_ENTRADA, LIMITES_DO_CONSUMO, LIGACOES_DE_UM_CONSUMIDOR_LEVE, healthz, sairQuandoCair } from "@kamba/core-ts";
+import { type AvisoDaMeta, AvisosDaMeta, METRICAS_DOS_AVISOS_DA_META, eDeGestao, lerQualidadeDoNumero } from "@kamba/core-ts/avisos_meta";
+import { criarFilaDeGestao, criarTrabalhadorDeGestao } from "@kamba/core-ts/avisos_meta/fila_bullmq";
 import { ESPERA_MAXIMA_MS } from "@kamba/core-ts/agr";
 import {
   CONSUMIDOR_DO_CHR,
@@ -135,6 +138,8 @@ import {
   comTenantPorInstrucao,
   destinatarioPelaIdentidade,
   envioPeloSaida,
+  tokenPorCanal,
+  VARIAVEL_DOS_AVISOS_DA_META,
 } from "@kamba/core-ts/resposta";
 import {
   type Ambiente,
@@ -190,6 +195,8 @@ const BANDEIRA_DA_MORADA = "COM_MORADA_DE_ENTREGA";
 const VARIAVEL_DA_IMAGEM_DO_CLIENTE = "KAMBA_IMAGEM_DO_CLIENTE";
 /** KAM-402: com a de cima, guarda o PDF do cliente e insiste na descarga. `ligada` também no AGR e no painel. */
 const VARIAVEL_DO_COMPROVATIVO = "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA";
+/** De quanto em quanto tempo se conta quantos numeros tem um aviso em vigor. */
+const INTERVALO_DA_MEDIDA_MS = 60_000;
 /** A credencial que o HND aceita so no `POST /internal/handoff` (decisao «3A», KAM-333). */
 const SEGREDO_DO_HND = "hnd_internal_token";
 /** O tecto do pedido ao HND: o pior caso dele, três chamadas de 2,5 s. */
@@ -243,7 +250,7 @@ export class EncaminhadorQueSoRegista implements Encaminhador {
 
 /**
  * O encaminhador de producao: o braco `chr` e o CHR, o `outbound` e o estagio
- * dos `statuses` (KAM-235), os outros dois contam.
+ * dos `statuses` (KAM-235), a gestao vai a fila dela (KAM-441), e a ingestao conta.
  *
  * Herda do esqueleto de proposito, e nao o substitui: os destinos que ainda
  * nao tem tratador continuam a contar exactamente como contavam, e o teste do
@@ -254,6 +261,7 @@ export class EncaminhadorDoCanal extends EncaminhadorQueSoRegista {
   readonly #chr: Chr;
   readonly #statuses: ((evento: EventoDeEntrada) => Promise<unknown>) | null;
   readonly #estatica: SaidaDoEstado | null;
+  readonly #gestao: ((evento: EventoDeEntrada) => Promise<unknown>) | null;
 
   /**
    * `statuses` é o braço `outbound` (KAM-235): o `estagioDosStatuses`, que
@@ -264,11 +272,13 @@ export class EncaminhadorDoCanal extends EncaminhadorQueSoRegista {
     chr: Chr,
     statuses?: (evento: EventoDeEntrada) => Promise<unknown>,
     estatica?: SaidaDoEstado,
+    gestao?: (evento: EventoDeEntrada) => Promise<unknown>,
   ) {
     super();
     this.#chr = chr;
     this.#statuses = statuses ?? null;
     this.#estatica = estatica ?? null;
+    this.#gestao = gestao ?? null;
   }
 
   override async chr(evento: EventoDeEntrada): Promise<void> {
@@ -283,6 +293,25 @@ export class EncaminhadorDoCanal extends EncaminhadorQueSoRegista {
     this.entregues.push(evento);
     await this.#statuses?.(evento);
   }
+
+  override async gestaoDeCanal(evento: EventoDeEntrada): Promise<void> {
+    this.entregues.push(evento);
+    await this.#gestao?.(evento);
+  }
+}
+
+/**
+ * O braço da gestão de canal (KAM-441): põe o aviso na fila `wa-gestao` e mais nada, para que tratá-lo não atrase a
+ * mensagem seguinte. Uma fila em baixo levanta, e a entrada repete o corpo.
+ */
+export function gestaoPelaFila(
+  enfileirar: (aviso: AvisoDaMeta) => Promise<void>,
+  agora: () => Date = () => new Date(),
+): (evento: EventoDeEntrada) => Promise<void> {
+  return async ({ kind, eventKey, gestao }) => {
+    if (gestao === undefined || !eDeGestao(kind)) return;
+    await enfileirar({ kind, eventKey, recebidoEm: agora().toISOString(), gestao });
+  };
 }
 
 /** A saída automática de um resultado do CHR (KAM-343, critério 11). */
@@ -343,6 +372,8 @@ export interface MontagemDaEntrada {
   readonly log: Logger;
   /** A saída automática de um tenant ou canal `suspenso` (KAM-343, critério 11). */
   readonly estatica?: SaidaDoEstado;
+  /** O braço da gestão de canal (KAM-441). Sem ele, conta e mais nada, como antes. */
+  readonly gestao?: (evento: EventoDeEntrada) => Promise<unknown>;
 }
 
 type ClienteSqlDoTenant = Parameters<typeof comTenant>[0];
@@ -370,6 +401,7 @@ export function encaminhadorDaEntrada(m: MontagemDaEntrada): EncaminhadorDoCanal
       m.log.info({ outcome: `estado_${await estagio(evento)}` });
     },
     m.estatica,
+    m.gestao,
   );
 }
 
@@ -658,7 +690,7 @@ export function criarApp(registo?: Logger): Hono {
     // KAM-231: e as do MED, que corre neste processo desde que recebe a foto do dono.
     // KAM-327: e as da maquina de modos e da coexistencia, que correm aqui.
     // KAM-329: e as do `ConsentGate`, cujo `consent_blocked_total` diz «sem texto».
-    c.text(`${METRICAS_DO_WORKER.exposicao()}${METRICAS_DO_CHR.exposicao()}${METRICAS_DA_GUARDA.exposicao()}${METRICAS_DA_MIDIA.exposicao()}${METRICAS_DOS_MODOS.exposicao()}${METRICAS_DA_COEXISTENCIA.exposicao()}${METRICAS_DO_CONSENTIMENTO.exposicao()}${METRICAS_DA_SAIDA.exposicao()}`, 200, {
+    c.text(`${METRICAS_DO_WORKER.exposicao()}${METRICAS_DO_CHR.exposicao()}${METRICAS_DA_GUARDA.exposicao()}${METRICAS_DA_MIDIA.exposicao()}${METRICAS_DOS_MODOS.exposicao()}${METRICAS_DA_COEXISTENCIA.exposicao()}${METRICAS_DO_CONSENTIMENTO.exposicao()}${METRICAS_DA_SAIDA.exposicao()}${METRICAS_DOS_AVISOS_DA_META.exposicao()}`, 200, {
       "content-type": "text/plain; version=0.0.4; charset=utf-8",
     }),
   );
@@ -1079,6 +1111,83 @@ export async function envioDaEntrada(a: ArranqueDoAviso): Promise<EnviarResposta
     });
 }
 
+/**
+ * O tratamento dos avisos da Meta (KAM-441): a fila, quem a trata, a volta de hora a hora e a medida de cada minuto.
+ *
+ * Cada transacção tem a sua ligação, como a do ficheiro do cliente: a do processo é a da entrada, e um canal trancado
+ * por outro parava as mensagens de todas as lojas.
+ */
+async function gestaoDaEntrada(o: {
+  readonly urlDaBase: string;
+  readonly urlDaFila: string;
+  readonly resolvedorBd: Client;
+  readonly resolvedor: Pick<ResolvedorDeCanal, "invalidarCanal">;
+  readonly log: Logger;
+  readonly env: NodeJS.ProcessEnv;
+}): Promise<{ encaminhar(evento: EventoDeEntrada): Promise<void>; fechar(): Promise<void> }> {
+  const fabrica = {
+    ligar: async () => {
+      const deUmAviso = new Client({
+        ...LIMITES_DO_CONSUMO,
+        connectionString: o.urlDaBase,
+        application_name: "worker-canal:entrada-gestao",
+      });
+      deUmAviso.on("error", () => {});
+      await deUmAviso.connect();
+      return deUmAviso;
+    },
+  };
+  const comLigacao = async <T>(trabalho: (bd: Client) => Promise<T>): Promise<T> => {
+    const bd = await fabrica.ligar();
+    try {
+      return await trabalho(bd);
+    } finally {
+      await bd.end().catch(() => {});
+    }
+  };
+  const avisos = new AvisosDaMeta({
+    resolvedor: o.resolvedorBd,
+    naLoja: (tenantId, trabalho) => comLigacao((bd) => comTenant(bd, tenantId, () => trabalho(bd))),
+    invalidar: (channelId) => o.resolvedor.invalidarCanal(channelId),
+    log: o.log,
+    metricasDaCoexistencia: METRICAS_DA_COEXISTENCIA,
+  });
+  const ambiente = ambienteDaMidia(o.env);
+  const base = baseDaGraphNoAmbiente(ambiente, o.env);
+  // O mesmo cofre do envio: o token de cada WABA pode viver no projecto Doppler dele (KAM-332).
+  const { cofre } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente, env: o.env }), env: o.env });
+  const tokenDe = tokenPorCanal(cofre);
+  const fila = criarFilaDeGestao(o.urlDaFila);
+  await fila.marcarVolta();
+  const trabalhador = criarTrabalhadorDeGestao(o.urlDaFila, {
+    aviso: (aviso) => avisos.tratar(aviso),
+    volta: () =>
+      avisos.volta(async (canal) =>
+        lerQualidadeDoNumero({
+          token: await comLigacao((bd) => tokenDe(bd, canal)),
+          phoneNumberId: canal.phoneNumberId,
+          ...(base === undefined ? {} : { base }),
+        }),
+      ),
+    aoFalhar: (erro, carga, ultima) => {
+      o.log.excepcao(erro, ultima ? "aviso_da_meta_por_tratar" : "aviso_da_meta_tentativa");
+      const kind = (carga as Partial<AvisoDaMeta> | undefined)?.kind;
+      if (ultima && kind !== undefined && eDeGestao(kind)) METRICAS_DOS_AVISOS_DA_META.contarAviso(kind, "por_tratar");
+    },
+  });
+  await avisos.medir();
+  const medida = setInterval(() => void avisos.medir(), INTERVALO_DA_MEDIDA_MS);
+  o.log.info({ outcome: "avisos_da_meta_ligados" });
+  return {
+    encaminhar: gestaoPelaFila((aviso) => fila.enfileirar(aviso)),
+    async fechar() {
+      clearInterval(medida);
+      await trabalhador.fechar();
+      await fila.fechar().catch(() => {});
+    },
+  };
+}
+
 async function principal(): Promise<void> {
   const urlDaBase = exigir(VARIAVEL_DA_BASE);
   const urlDaFila = exigir(VARIAVEL_DA_FILA);
@@ -1306,12 +1415,19 @@ async function principal(): Promise<void> {
     }),
   });
 
+  // KAM-441: com a flag desligada nao ha fila nem trabalhador.
+  const gestao =
+    process.env[VARIAVEL_DOS_AVISOS_DA_META]?.trim() === "ligada"
+      ? await gestaoDaEntrada({ urlDaBase, urlDaFila, resolvedorBd, resolvedor, log, env: process.env })
+      : undefined;
+
   const encaminhador = encaminhadorDaEntrada({
     chr,
     resolvedor,
     bd,
     log,
     ...(envio === null ? {} : { estatica: mensagemEstatica(envio, log) }),
+    ...(gestao === undefined ? {} : { gestao: gestao.encaminhar }),
   });
   // O `log` da biblioteca tem *allowlist* de campos (`docs/tecnica/08` §7.3), e
   // é o `tratarCorpo` que escolhe o que lá cabe: o `outcome`, o `msg_id` já
@@ -1382,6 +1498,7 @@ async function principal(): Promise<void> {
   await consumo.fechar();
   await activacoes.fechar();
   await recuperacao?.fechar();
+  await gestao?.fechar();
   servidor.close();
   await filaDoAgr.fechar().catch(() => {});
   await filaDoEspelho.fechar().catch(() => {});

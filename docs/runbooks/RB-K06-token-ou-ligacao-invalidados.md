@@ -1,12 +1,12 @@
-# Runbook RB-K06 — Token invalidado, ou a conta desligou-se
+# Runbook RB-K06 — Token invalidado, a conta desligou-se, ou a Meta parou o número
 
 | Campo | Valor |
 |---|---|
 | ID | **RB-K06** |
-| Versão | 1.1 |
-| Cenário | Chega um `account_update` com `PARTNER_REMOVED` (`PRIMARY_INACTIVITY`, `ACCOUNT_DISCONNECTED`, `CHANGE_NUMBER`…), ou uma chamada à Graph API falha por token inválido |
-| Severidade | **P2** |
-| Alertas que o activam | **Nenhum, hoje.** A regra do §9.2 está por escrever: `channel_disconnected_total{motivo}` existe (`packages/core-ts/src/coexistencia/metricas.ts`) e nenhum serviço importa o módulo `coexistencia`. Credor: o ticket que ligar o módulo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
+| Versão | 1.2 |
+| Cenário | Chega um `account_update` com `PARTNER_REMOVED` (`PRIMARY_INACTIVITY`, `ACCOUNT_DISCONNECTED`, `CHANGE_NUMBER`…), com `ACCOUNT_OFFBOARDED`, com `DISABLED_UPDATE` ou com `ACCOUNT_RESTRICTION`, ou uma chamada à Graph API falha por token inválido |
+| Severidade | **P1** (o número não pode responder), **P2** (o resto) |
+| Alertas que o activam | `numero_parado_pela_meta` (P1), `numero_com_aviso_da_meta`, `aviso_da_meta_por_tratar` e `avisos_da_meta_por_medir` (P2), desde o KAM-441 e só onde a `KAMBA_AVISOS_DA_META` está ligada, que hoje é `staging`. Em `prod`, nenhum |
 | Gatilho manual | A PME diz que o bot deixou de responder ou que mudou de telemóvel/número; a consulta do §2; aviso da Meta |
 | Nível de degradação | **N3** para esse *tenant* — o canal não envia; o resto da plataforma não é afectado |
 | Dono | Ops/Trust & Safety |
@@ -19,11 +19,9 @@
 
 ## 0. Antes de começar
 
-- **Nada trata o `account_update` em produção.** O tratador
-  (`Coexistente.tratarAccountUpdate`, `packages/core-ts/src/coexistencia/`) existe e não
-  está ligado; e em `prod` hoje nenhum consumidor lê a `wa-inbound` — o compose corre-o
-  desde o KAM-187, mas em `prod` o `entrada.ts` não arranca — o KAM-008 recusa as chaves de identidade vindas do ambiente e não há cofre (`../identidade.md` §8, linha 2) —, pelo que **nem o
-  registo em `platform.inbound_events` acontece**. A detecção é, por agora, a PME a dizer.
+- **Em `staging`, o `account_update` já se trata** (KAM-441, atrás da
+  `KAMBA_AVISOS_DA_META`): o canal muda, o envio pára e o dono sabe-o. **Em `prod` não**: a flag
+  está desligada, e a detecção é a PME a dizer.
 - **O token inválido não tem tratamento específico** (procurado: nenhum tratamento de
   `OAuthException` ou do código 190 da Graph API). Uma chamada com token inválido falharia
   como envio falhado genérico.
@@ -31,7 +29,7 @@
   [RB-K04](RB-K04-quality-rating-vermelho.md) §3, passo 5, por decisão registada.
 - **O aviso automático ao dono por e-mail** (`avisos`, gatilho `canal_desligado`, KAM-115)
   existe e não está ligado; o fornecedor de e-mail está `pendente` no inventário de
-  subprocessadores.
+  subprocessadores. Em `staging`, com o número parado, o dono recebe um SMS (KAM-441).
 
 ## 1. Cenário e gatilho
 
@@ -43,10 +41,25 @@ O que o módulo `coexistencia` faz quando ligado, e por isso o que este runbook 
 | `COMPANION_INACTIVITY` | `desligado` | um dispositivo associado ~30 dias inactivo |
 | `CHANGE_NUMBER`, `USER_RE_REGISTERED` | `desligado` | a PME mudou ou registou de novo o número |
 | `ACCOUNT_DISCONNECTED`, `BUSINESS_DOWNGRADE` | `desligado` | a PME desligou a ligação, ou a conta perdeu capacidade |
-| outro valor | **nada muda** | um motivo desconhecido não desliga — regista-se e revê-se à mão |
+| outro valor, ou nenhum | `desligado`, com `partner_removed` | a Meta diz que a ligação acabou, e não diz porquê (KAM-441; antes, nada mudava) |
+
+E o que os outros avisos da conta fazem, desde o KAM-441:
+
+| Aviso | Canal passa a | O que deixa de sair | Volta quando |
+|---|---|---|---|
+| `ACCOUNT_OFFBOARDED` | `desligado` | tudo | chega `ACCOUNT_RECONNECTED`, ou a loja refaz a ligação |
+| `DISABLED_UPDATE` com `DISABLE`, `ACCOUNT_DELETED` | `desligado` | tudo | `REINSTATE` (a conta apagada não volta) |
+| `ACCOUNT_RESTRICTION` de começar conversas | `restrito`, motivo `policy` | os *templates* | passa o prazo que a Meta deu |
+| `ACCOUNT_RESTRICTION` de responder | `restrito`, motivo `policy` | tudo | passa o prazo que a Meta deu |
+| `ACCOUNT_VIOLATION`, `SCHEDULE_FOR_DISABLE` | fica como está | nada: é um aviso | passam sete dias sem outro |
+
+**A Meta não avisa quando uma restrição acaba.** Vale a hora que ela deu; sem hora, sete dias
+(*proposta*), e depois disso o número tenta outra vez. Se a Meta ainda recusar, o envio falha
+e vê-se nos erros de envio.
+
 
 Só desliga canais em `pendente`, `ativo` ou `restrito`; um canal já `suspenso` ou
-`encerrado` fica como está.
+`encerrado` fica como está. Numa loja a encerrar, um aviso da Meta não volta a ligar o número.
 
 **O passo que não se pode esquecer:** o aviso ao dono vai por **canal alternativo**. O
 canal que falhou é o WhatsApp, e mandar por WhatsApp o aviso de que o WhatsApp caiu é uma
@@ -83,6 +96,30 @@ quer dizer que o evento foi registado e ninguém o tratou.
 WhatsApp Business no telemóvel principal está instalada e aberta?
 
 ## 3. Mitigação
+
+**Pelo alerta, primeiro:**
+
+| Alerta | O que quer dizer | O que se faz |
+|---|---|---|
+| `numero_parado_pela_meta`, `tipo="conta_desactivada"` | a Meta desactivou a conta da loja | falar com o dono; o recurso faz-se no Business Manager dele. **Não** refazer a ligação: não resolve |
+| `numero_parado_pela_meta`, `tipo="respostas_bloqueadas"` | a loja recebe e não pode responder | dizer ao dono que responda por telefone; esperar pelo prazo. As respostas por entregar saem quando o número volta, a quem ainda tiver a janela aberta |
+| `numero_com_aviso_da_meta`, `tipo="desligado"` | os passos 1 a 5, abaixo | |
+| `numero_com_aviso_da_meta`, `tipo="inicio_bloqueado"` | não saem *templates* | rever com o dono o que ele enviou; esperar pelo prazo |
+| `numero_com_aviso_da_meta`, `tipo="conta_em_risco"` | a Meta avisou de uma infracção | ler a razão no Business Manager com o dono, antes que passe a restrição |
+| `aviso_da_meta_por_tratar` | chegou um tipo de aviso que o código não conhece | ler o nome dele no `channel_quality_log` (`evento = 'account_update'`) e na documentação da Meta; abrir ticket |
+| `avisos_da_meta_por_medir` | o processo dos avisos não publica nada | ver se o `worker-canal-entrada` está de pé e com a flag |
+
+O alerta é por tipo e não por loja: um segundo número no mesmo estado não acende outro.
+
+**Um aviso que não teve efeito** pode estar parado na fila `wa-gestao`: repete-se sozinho, e
+sem base disponível espera por ela. Os avisos têm fila própria para não atrasar as mensagens.
+
+**Ligar ou voltar atrás com esta função:** a migração `0168` antes do código; para voltar,
+o código antes da migração. A flag tem de estar igual nos três processos que enviam
+(`worker-canal-entrada`, `-consumidor` e `-hnd`).
+
+**Desligação, passo a passo:**
+
 
 1. **Avisar o dono pelo canal alternativo** (§6) — por e-mail, enviado à mão a partir do
    canal operacional até o envio automático estar ligado.
@@ -153,3 +190,4 @@ WhatsApp.
 |---|---|---|---|
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**): o que o módulo `coexistencia` faz por motivo, as duas consultas à base verificadas, reconexão e re-sincronização com o prazo de 24 h, suspensão como acto humano, e o texto à PME por aprovar | KAM-083 |
 | 1.1 | Novembro 2026 | **KAM-187**, integrado depois deste: a causa da falta de registo em `prod` é o `entrada.ts` não arrancar (`../identidade.md` §8, linha 2), e não a falta do serviço | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | **KAM-441**: os quatro alertas e o que fazer com cada um, os avisos da conta que não são desligações, o motivo desconhecido que passa a desligar, e o prazo de sete dias sem hora da Meta | Equipa KAMBÁ (redigido por agente) |

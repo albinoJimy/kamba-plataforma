@@ -52,6 +52,8 @@ TECTO_DE_CODIGOS = 32
 #: As colunas de `tenant_channels` que o `kamba_app` pode alterar depois da
 #: `0013`. E a lista da `0001` mais as duas novas.
 COLUNAS_DA_APP = (
+    # KAM-441, revisao 0168: os avisos da Meta, por assunto.
+    "avisos_meta",
     "channel_mode",
     "coexistence_synced_at",
     "estado",
@@ -82,6 +84,7 @@ COLUNAS_DA_0001 = tuple(
         # A da `0014`: o `downgrade` da `0013` corre com a `0014` ja descida,
         # pelo que esta coluna tambem ja nao existe.
         "max_phone_numbers_per_business",
+        "avisos_meta",
     )
 )
 

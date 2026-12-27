@@ -327,6 +327,29 @@ export const SQL_DESLIGAR_CANAL = `
 `;
 
 /**
+ * Põe um canal `desligado` a andar outra vez, quando é a Meta que o repõe (KAM-441).
+ *
+ * Parâmetros: `$1` o *tenant*, `$2` o canal, `$3` o estado em que estava (`pendente` ou `ativo`), `$4` o instante.
+ * Uma restrição que o canal já tivesse continua, como no `SQL_RELIGAR_CANAL` do onboarding. E, como no
+ * `SQL_CANAL_A_RELIGAR` dele, uma loja a encerrar não volta: quem lhe desligou os canais fomos nós.
+ */
+export const SQL_REPOR_CANAL = `
+  UPDATE platform.tenant_channels
+     SET estado                 = CASE WHEN $3 = 'ativo' AND motivo_restricao IS NOT NULL THEN 'restrito' ELSE $3 END,
+         last_account_update_at = GREATEST(COALESCE(last_account_update_at, $4), $4)
+   WHERE tenant_id = $1 AND id = $2 AND estado = 'desligado'
+     AND NOT platform.loja_a_encerrar()
+  RETURNING phone_number_id AS phone_number_id
+`;
+
+/** Apaga o desligamento da coexistência: as duas metades, que o `CHECK` da `0018` quer juntas. */
+export const SQL_APAGAR_DESLIGAMENTO = `
+  UPDATE platform.channel_coexistence
+     SET motivo_desligamento = NULL, desligado_em = NULL, actualizado_at = now()
+   WHERE tenant_id = $1 AND channel_id = $2 AND desligado_em IS NOT NULL
+`;
+
+/**
  * Escreve o `coexistence_synced_at` do canal.
  *
  * Parâmetros: `$1` o *tenant*, `$2` o canal, `$3` o instante.

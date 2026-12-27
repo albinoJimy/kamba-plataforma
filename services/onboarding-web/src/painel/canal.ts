@@ -39,6 +39,8 @@ export interface VistaDoCanal {
   readonly estado: EstadoDoCanal;
   /** O canal está ligado e limitado pela Meta ou pela plataforma. */
   readonly restrito: boolean;
+  /** O que a Meta disse do número e está em vigor (KAM-441): o código, e até quando. */
+  readonly aviso: { readonly que: string; readonly ate: string | null } | null;
   /** A qualidade do número (KAM-021), ou `null` se ainda não há. */
   readonly qualidade: string | null;
   /** O escalão de conversas iniciadas que a Meta anunciou, ou `null`. */
@@ -65,6 +67,7 @@ export interface LeitorDoCanal {
 export const SEM_CANAL: VistaDoCanal = {
   estado: "sem_canal",
   restrito: false,
+  aviso: null,
   qualidade: null,
   escalao: null,
   nivel: null,

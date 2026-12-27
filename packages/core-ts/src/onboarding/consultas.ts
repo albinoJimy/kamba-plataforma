@@ -586,13 +586,19 @@ export const SQL_REABRIR = `
  * canal com motivo volta a `restrito` e não a `ativo`: em `ativo` com motivo, o
  * `SQL_REPOR` do KAM-021 (que só repõe de `restrito`) nunca mais o via, e a
  * restrição que a Meta pôs desaparecia por o dono ter religado o número.
+ *
+ * **O que a Meta tinha dito do desligamento acaba aqui** (KAM-441), com a data de agora: um aviso atrasado, de antes
+ * de o dono o religar, não volta a parar o número. Noutra conta, as restrições da antiga também não contam.
  */
 export const SQL_RELIGAR_CANAL = `
   UPDATE platform.tenant_channels
      SET waba_id = $1,
          channel_mode = $2,
          token_ref = $3,
-         estado = CASE WHEN motivo_restricao IS NULL THEN 'ativo' ELSE 'restrito' END
+         estado = CASE WHEN motivo_restricao IS NULL THEN 'ativo' ELSE 'restrito' END,
+         avisos_meta = CASE WHEN waba_id = $1 THEN avisos_meta ELSE '{}'::jsonb END || (
+           SELECT jsonb_object_agg(a, jsonb_build_object('activo', false, 'em', now(), 'ate', NULL, 'motivo', 'religado'))
+             FROM unnest(ARRAY['parceria', 'ligacao', 'conta']) a)
    WHERE id = $4::uuid
      AND tenant_id = $5::uuid
      AND estado = 'desligado'

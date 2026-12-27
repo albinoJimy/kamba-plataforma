@@ -3,11 +3,11 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K04** |
-| Versão | 1.1 |
+| Versão | 1.2 |
 | Cenário | A Meta baixou a classificação de qualidade de um número ou de um *template* |
-| Severidade | **P1** (vermelho), **P3** (amarelo) |
-| Alertas que o activam | **Nenhum, hoje.** A regra do §9.2 está por escrever: `channel_quality{rating}` existe (`packages/core-ts/src/qualidade/metricas.ts`) e nenhum serviço importa o módulo `qualidade`. Credor: o ticket que ligar o módulo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
-| Gatilho manual | Aviso no Business Manager ou por e-mail da Meta; uma PME diz que os *templates* deixaram de sair; um `phone_number_quality_update` ou `message_template_quality_update` visto no registo de entrada |
+| Severidade | **P1** (vermelho), **P2** (a qualidade deixou de se ler), **P3** (amarelo) |
+| Alertas que o activam | `qualidade_do_numero_vermelha` (P1), `qualidade_do_numero_por_ler` (P2), `qualidade_do_numero_amarela` (P3), desde o KAM-441 e só onde a `KAMBA_AVISOS_DA_META` está ligada, que hoje é `staging`. Em `prod`, nenhum |
+| Gatilho manual | Aviso no Business Manager ou por e-mail da Meta; uma PME diz que os *templates* deixaram de sair; um `message_template_status_update` ou `message_template_quality_update` visto no registo de entrada |
 | Nível de degradação | — (o envio de *templates* pausados falha; as respostas dentro da janela continuam) |
 | Dono | Ops/Trust & Safety, com Plataforma/SRE |
 | Última revisão | 2026-11-09 (KAM-083) |
@@ -19,11 +19,14 @@
 
 ## 0. Antes de começar
 
-- **Nada trata os eventos de qualidade em produção.** O módulo `qualidade`
-  (`GestaoDeCanal`) existe e não está importado por nenhum serviço; o `account_update`
-  e os eventos de qualidade ficam só registados em `platform.inbound_events`, e hoje
-  **nem isso** em `prod`: o compose corre o consumidor desde o KAM-187, mas em `prod` o `entrada.ts` não arranca — o KAM-008 recusa as chaves de identidade vindas do ambiente e não há cofre (`../identidade.md` §8, linha 2). O que o módulo
-  faria, quando ligado, está no §1 — e o operador faz à mão o que ele não faz.
+- **Em `staging`, o sistema já faz a primeira parte sozinho** (KAM-441, atrás da
+  `KAMBA_AVISOS_DA_META`): lê a qualidade de cada número de hora a hora, limita o canal, pára o
+  *template* que a Meta parou, avisa o dono e acende o alerta. **Em `prod` não**: a flag está
+  desligada, e o operador faz à mão o que o §1 descreve.
+- **A qualidade não chega por aviso.** A Meta só a dá a quem a pergunta. Uma leitura falhada não
+  muda nada: fica a última conhecida.
+- **O alerta é por cor e não por loja.** Com um número já vermelho, um segundo não acende outro.
+  A consulta do §2 diz quais são.
 - **Não há transição automática do *tenant* para `suspenso`.** O `kamba_app` não pode
   escrever `platform.tenants.estado` (revisão 0007); só o papel `kamba_batch`. A
   suspensão é um acto humano (§3, passo 5).
@@ -34,12 +37,15 @@
 
 ## 1. Cenário e gatilho
 
-| Evento da Meta | Qualidade | Severidade | O que o módulo `qualidade` faria (quando ligado) |
+| O que se soube | Valor | Severidade | O que o sistema faz (com a flag ligada) |
 |---|---|---|---|
-| `phone_number_quality_update` | **RED** | **P1** | canal → `restrito`, `motivo_restricao = 'quality'`; conta `channel_restricted_total` |
-| `phone_number_quality_update` | YELLOW | P3 | marca a qualidade dos *templates* aprovados; **não** pausa |
-| `phone_number_quality_update` | GREEN ou YELLOW depois de RED | — | repõe `ativo`, **só** se o motivo da restrição era `quality` |
-| `message_template_quality_update` | qualquer | P3 (P1 se o *template* é o de pagamento ou de recibo) | *template* → `status = 'paused'` — **com qualquer valor recebido**, não só RED (ver §7) |
+| a leitura horária na Graph | **RED** | **P1** | canal → `restrito`, `motivo_restricao = 'quality'`: não começa conversas, continua a responder dentro da janela; avisa o dono |
+| a leitura horária na Graph | YELLOW | P3 | marca a qualidade dos *templates* aprovados; não pára nada |
+| a leitura horária na Graph | GREEN ou YELLOW depois de RED | — | repõe `ativo`, **só** se o motivo era `quality` e a Meta não tem outra restrição em vigor |
+| `message_template_quality_update` | RED | P3 (P1 se o *template* é o de pagamento ou de recibo) | *template* → `paused`; volta quando a cor melhora, **menos** se a última palavra da Meta foi pará-lo |
+| `message_template_status_update` | PAUSED, DISABLED, REJECTED, APPROVED | P3 | o *template* fica no estado que a Meta disse |
+| `phone_number_quality_update`, `business_capability_update` | o limite de conversas | — | guarda o limite; não muda o canal |
+| a leitura falha durante 3 h | — | **P2** | nada muda. Quase sempre é o *token* da loja: ver o [RB-K06](RB-K06-token-ou-ligacao-invalidados.md) |
 
 A assimetria de severidade é deliberada: amarelo é uma tendência a corrigir com calma;
 vermelho é o estado em que a Meta pode pausar *templates*.
@@ -71,7 +77,7 @@ docker exec kamba-prod-postgres-1 \
 
 `verificado` contra uma base com as migrações do repositório aplicadas (ver
 [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) §2); `não verificado` contra
-produção. Hoje as tabelas ficam por preencher, pela razão do §0.
+produção. Em `prod` as tabelas ficam por preencher enquanto a flag estiver desligada (§0).
 
 **Depois, a causa** — no Business Manager da PME, com ela:
 
@@ -154,7 +160,8 @@ alternativo; envio manual até o fornecedor de e-mail estar aprovado — ver RB-
 | Qualidade baixa **já não reduz** o limite de mensagens (desde 7 Out 2025) | **CONFIRMADO** | `E1`, linha do estado «Flagged» |
 | A Meta pode rever, pausar e rejeitar *templates* a qualquer momento | **CONFIRMADO** | `E1`, linha dos *templates* |
 | O *Tech Provider* (o tipo de parceiro do ADR-001) tem *Direct Support* | **CONFIRMADO** | `E1`, linha dos três tipos de parceiro |
-| O módulo pausa um *template* com **qualquer** `message_template_quality_update`, sem olhar ao valor | do código (`qualidade/qualidade.ts`) — achado, ver [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) §5 | — |
+| O `phone_number_quality_update` traz o **limite** de conversas, e não a qualidade; a qualidade só se lê, em `GET /{PHONE_NUMBER_ID}?fields=quality_rating` | **CONFIRMADO** a 2026-12-27 | `E1`, linhas do KAM-441 |
+| Que forma tem o campo num número verdadeiro da KAMBÁ | **NÃO VERIFICADO** — pede a aplicação aprovada (KAM-102) | — |
 
 ---
 
@@ -164,3 +171,4 @@ alternativo; envio manual até o fornecedor de e-mail estar aprovado — ver RB-
 |---|---|---|---|
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**): o que o módulo `qualidade` faria e o que fica à mão, consultas à base, mitigação por cor, suspensão como acto humano registado, e o texto à PME por aprovar | KAM-083 |
 | 1.1 | Novembro 2026 | **KAM-187**, integrado depois deste: a causa da falta de registo em `prod` é o `entrada.ts` não arrancar (`../identidade.md` §8, linha 2), e não a falta do serviço | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | **KAM-441**: os três alertas, de onde vem a qualidade, o que o sistema já faz sozinho em `staging`, e o que fazer quando ela deixa de se ler. O *template* deixa de parar com qualquer cor | Equipa KAMBÁ (redigido por agente) |

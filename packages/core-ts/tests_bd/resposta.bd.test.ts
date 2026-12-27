@@ -47,6 +47,7 @@ import { iniciarMorada, juntarPin, type Identidade } from "../src/identity/index
 import { ESPERA_PELA_CONVERSA_MS, LIMITES_DO_CONSUMO, LIMITES_DO_ENVIO } from "../src/ligacoes_pg.ts";
 import { SQL_TRANCAR_CONVERSA } from "../src/modos/consultas.ts";
 import { cifrarToken } from "../src/onboarding/cifra.ts";
+import { SQL_RESPOSTAS_POR_SAIR } from "../src/avisos_meta/index.ts";
 import { ClienteDaGraph, type ClienteDaMeta, type Destinatario } from "../src/outbound/index.ts";
 import {
   CONSUMIDOR_DO_OUTBOUND,
@@ -66,7 +67,9 @@ import {
   nomePelaIdentidade,
   type DesfechoDaResposta,
 } from "../src/resposta/index.ts";
+import { VARIAVEL_DOS_AVISOS_DA_META } from "../src/resposta/envio.ts";
 import { EnvSecretProvider, nomeDaVariavel } from "../src/secrets/index.ts";
+import { comTenant } from "../src/tenant_guard/index.ts";
 import { criarStorageFake, novaChave, type StorageProvider } from "../src/storage/index.ts";
 import {
   BASE_DESCARTAVEL,
@@ -208,7 +211,7 @@ describe("a resposta do AGR contra a base", () => {
   };
 
   const desfechos: DesfechoDaResposta[] = [];
-  function outbound() {
+  function outbound(flags?: Readonly<Record<string, string>>) {
     return efeitoDoOutbound(
       envioPeloSaida({
         tomar: async () => envios.connect(),
@@ -216,15 +219,16 @@ describe("a resposta do AGR contra a base", () => {
         meta: async () => meta,
         // O destinatário entra por porta: só `kamba_identity` lê os endpoints.
         destinatario: async (): Promise<Destinatario> => ({ bsuid: "AO.ENSAIOENSAIOENSAIO0224", telefone: null }),
+        ...(flags === undefined ? {} : { ambiente: flags }),
       }),
       { aoTratar: (d) => desfechos.push(d) },
     );
   }
 
-  function consumir(consumer: string, envelope: Envelope, tentativa = 1) {
+  function consumir(consumer: string, envelope: Envelope, tentativa = 1, flags?: Readonly<Record<string, string>>) {
     return processar(
       { bd: consumo, consumer, envelope, exigeOrdem: false, tentativa },
-      consumer === CONSUMIDOR_DO_OUTBOUND ? outbound() : efeitoDoPainel({ aoTratar: (d) => desfechos.push(d) }),
+      consumer === CONSUMIDOR_DO_OUTBOUND ? outbound(flags) : efeitoDoPainel({ aoTratar: (d) => desfechos.push(d) }),
     );
   }
 
@@ -328,6 +332,42 @@ describe("a resposta do AGR contra a base", () => {
       const outro = { ...envelope!, id: randomUUID() };
       assert.equal((await consumir(CONSUMIDOR_DO_OUTBOUND, outro)).desfecho, "aplicado");
       assert.equal(graph.envios - antes, 0);
+    });
+
+    it("KAM-441: com o número proibido de responder nada sai, e a resposta sai uma vez quando ele volta", async () => {
+      const c = await conversaNova("resposta-parado");
+      const proibir = (activo: boolean) =>
+        admin.query("UPDATE platform.tenant_channels SET avisos_meta = $2::jsonb WHERE tenant_id = $1", [
+          c.tenant, JSON.stringify({ responder: { activo, em: new Date().toISOString(), ate: null, motivo: "account_restriction" } }),
+        ]);
+      const ligada = { [VARIAVEL_DOS_AVISOS_DA_META]: "ligada" };
+      await proibir(true);
+      const reply = await turno(c, "wamid.parado:0");
+      const [envelope] = await envelopes(c.tenant);
+      const antes = graph.envios;
+      assert.equal((await consumir(CONSUMIDOR_DO_OUTBOUND, envelope!, 1, ligada)).desfecho, "aplicado");
+      assert.equal(graph.envios - antes, 0);
+      assert.deepEqual(await enviadas(c.tenant), []);
+      assert.equal(await entregue(reply!), false);
+
+      await proibir(false);
+      const { rows } = await admin.query("SELECT id::text AS id FROM platform.tenant_channels WHERE tenant_id = $1", [c.tenant]);
+      const repor = () => comTenant(produtor, c.tenant, () => produtor.query(SQL_RESPOSTAS_POR_SAIR, [c.tenant, rows[0].id]));
+      await repor();
+      await repor();
+      const novos = (await envelopes(c.tenant)).filter((e) => e.id !== envelope!.id);
+      assert.equal(novos.length, 2);
+      for (const e of novos) await consumir(CONSUMIDOR_DO_OUTBOUND, e, 1, ligada);
+      assert.equal(graph.envios - antes, 1, "dois eventos da mesma resposta, um so envio");
+      assert.equal(await entregue(reply!), true);
+      assert.equal((await repor()).rows.length, 0);
+
+      // Sem a flag, o envio é o de antes.
+      await proibir(true);
+      await turno(c, "wamid.parado:1");
+      const ultimo = (await envelopes(c.tenant)).at(-1);
+      await consumir(CONSUMIDOR_DO_OUTBOUND, ultimo!);
+      assert.equal(graph.envios - antes, 2);
     });
 
     it("uma resposta com a validade passada não chama a Meta e fica por entregar (KAM-438)", async () => {

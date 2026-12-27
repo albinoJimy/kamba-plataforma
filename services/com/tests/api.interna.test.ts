@@ -253,7 +253,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
       leiturasDoPainel.push({ metodo: "vistaDoCanal", tenantId: ctx.tenantId });
       return ok({
         estado: "ativo" as const,
-        restrito: false,
+        restrito: false, aviso: null,
         qualidade: "verde",
         escalao: "TIER_1K",
         nivel: 1,
