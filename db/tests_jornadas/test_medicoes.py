@@ -49,6 +49,7 @@ SO_EM_STAGING = {
     "instalacao": "compra enquanto os Pods se trocam",
     "passagem_falhada": "para o Chatwoot",
     "passagem_por_configurar": "tira um segredo do Chatwoot ao molde do HND e troca os Pods",
+    "passagem_com_motivo": "para o Chatwoot",
     "lembretes": "troca o Pod do `com`",
     "conversa": "mede o que o modelo real responde",
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",
