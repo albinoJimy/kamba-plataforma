@@ -152,7 +152,7 @@ export interface PedidoDaPassagem {
   readonly resumo: string;
   /** O texto ao cliente, e o evento que pediu a passagem (KAM-476). Ver o `PedidoDeHandoff`. */
   readonly mensagem?: string;
-  readonly eventId?: string;
+  readonly eventId?: string | null;
 }
 
 /** O que o anfitrião do HND precisa de quem o monta. */

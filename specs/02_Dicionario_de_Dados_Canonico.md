@@ -6917,7 +6917,7 @@ e o cliente está por avisar.
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | O texto ao cliente que espera | `handoffs.mensagem` | — | *proposta*. Anulável, até 4 096 caracteres. Escreve-o o HND ao marcar `degraded` e larga-o depois de avisar o cliente. Nunca vai na carga da fila nem no registo |
-| O evento que pediu a passagem | `handoffs.event_id` | — | *proposta*. Anulável, e o nome é o do envelope (§3.5). Sem ele foi o cliente a pedir, e não há nada a confirmar |
+| O evento que pediu a passagem | `handoffs.event_id` | — | *proposta*. Anulável, e o nome é o do envelope (§3.5). Nulo quando foi o cliente a pedir, e não há nada a confirmar. Se o AGR não diz quem a pediu, o texto não se guarda |
 | Largar o texto com a passagem | `platform.handoffs_largar_mensagem` | — | *proposta*. *Trigger* que põe as duas colunas a nulo quando a passagem deixa de estar `degraded`, seja quem for que a feche |
 | Perguntar se o texto ainda é verdade | `POST /internal/handoff-message` do AGR, com `mensagem_sha256` | — | *proposta*. Leva o `tenant_id`, o `event_id` e o resumo do texto; responde `{vale}`. O AGR volta a ler a encomenda, compõe o texto e compara |
 | Quanto se espera pela resposta | `ESPERA_DA_CONFERENCIA_MS` = 8 000 | — | *proposta*. Sem resposta sai o genérico |

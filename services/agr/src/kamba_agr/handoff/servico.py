@@ -178,8 +178,8 @@ class ProvedorDoHnd:
                 # KAM-333, criterio 5: o HND envia-a depois de aceitar a passagem.
                 "mensagem": mensagem,
                 # KAM-476: se a passagem so abrir mais tarde, o HND pergunta por este evento se a
-                # mensagem ainda e verdade.
-                **({} if event_id is None else {"event_id": event_id}),
+                # mensagem ainda e verdade. Nulo quando foi o cliente a pedir, e vai sempre.
+                "event_id": event_id,
             },
             TIMEOUT_DO_HND_S,
         )

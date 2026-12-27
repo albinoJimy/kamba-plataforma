@@ -1018,6 +1018,9 @@ describe("o provedor em baixo degrada (criterio 9)", () => {
     await hnd.openHandoff({ ...pedido(), mensagem, eventId });
     const linha = bd.handoffs.get("h_abc");
     assert.deepEqual([linha?.mensagem, linha?.event_id], [mensagem, eventId]);
+    // Sem se saber quem a pediu (o AGR de antes), o texto não se guarda: ninguém o podia confirmar.
+    await hnd.openHandoff({ ...pedido(), handoffId: "h_antigo", mensagem });
+    assert.deepEqual([bd.handoffs.get("h_antigo")?.status, bd.handoffs.get("h_antigo")?.mensagem], ["degraded", null]);
     assert.equal(JSON.stringify([...fila.jobs, registo]).includes("Falta um artigo"), false);
   });
 

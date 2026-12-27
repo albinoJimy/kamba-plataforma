@@ -92,15 +92,18 @@ function montagemFalsa(
   modo: string | null,
   desfechoDoEspelho = "espelhada",
   expirada: { conversationId: string; estado: string } | null = { conversationId: V, estado: "timeout" },
-  { ganhou = true, substituida = false, aoReabrir, guardada = null, parou = () => false }: {
+  { ganhou = true, substituida = false, aoReabrir, guardada = null, parou = () => false, depois }: {
     ganhou?: boolean;
     substituida?: boolean;
     aoReabrir?: Error;
     guardada?: { mensagem: string; eventId: string | null } | null;
     parou?: () => boolean;
+    /** O que se lê na segunda leitura, depois de perguntar ao AGR. */
+    depois?: { modo?: string | null; substituida?: boolean };
   } = {},
 ) {
   let texto = guardada;
+  let leituras = 0;
   const feito: string[] = [];
   const alvos: unknown[] = [];
   const m = {
@@ -146,7 +149,13 @@ function montagemFalsa(
     },
     bd: {
       query: async (sql: string) => {
-        if (sql.includes("c.mode")) return { rows: modo === null ? [] : [{ conversation_id: V, contact_id: C, mode: modo, substituida }] };
+        if (sql.includes("c.mode")) {
+          leituras += 1;
+          const segunda = leituras > 1;
+          const agora = !segunda ? modo : depois?.modo !== undefined ? depois.modo : "humano";
+          const outra = segunda && depois?.substituida !== undefined ? depois.substituida : substituida;
+          return { rows: agora === null ? [] : [{ conversation_id: V, contact_id: C, mode: agora, substituida: outra }] };
+        }
         if (sql === SQL_MODO_DA_CONVERSA) return { rows: [{ mode: modo }] };
         if (sql === SQL_PAROU_NA_PASSAGEM) return { rows: [{ parou: parou() }] };
         if (sql.includes("tc.phone_number_id")) return { rows: [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] };
@@ -255,6 +264,16 @@ test("**quem disse PARAR enquanto o AGR confirmava nao recebe o texto** (KAM-476
   const { enviados, enviar } = enviador();
   await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir: async () => (parou = true) });
   assert.equal(enviados.length, 0);
+});
+
+test("**o que mudou enquanto o AGR confirmava tambem cala o texto** (KAM-476)", async () => {
+  const casos = { "o colega fechou": { modo: null }, "voltou ao assistente": { modo: "bot" }, "pediu outra": { substituida: true } };
+  for (const [nome, depois] of Object.entries(casos)) {
+    const { com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: EVENTO }, depois });
+    const { enviados, enviar } = enviador();
+    await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir: async () => true });
+    assert.equal(enviados.length, 0, nome);
+  }
 });
 
 test("**com a janela fechada o colega le que o cliente nao foi avisado** (KAM-476)", async () => {

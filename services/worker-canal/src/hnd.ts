@@ -162,8 +162,9 @@ function lerPedido(corpo: unknown): PedidoDaPassagem | null {
     ...(typeof c.mensagem === "string" && c.mensagem.length > 0 && c.mensagem.length <= TECTO_DA_MENSAGEM
       ? { mensagem: c.mensagem }
       : {}),
-    // KAM-476: o evento que pediu a passagem, com que o AGR confirma o texto se ela só abrir mais tarde.
-    ...(typeof c.event_id === "string" && UUID.test(c.event_id) ? { eventId: c.event_id } : {}),
+    // KAM-476: o evento que pediu a passagem, com que o AGR confirma o texto se ela só abrir mais tarde. Sem o
+    // campo (o AGR de antes) ou com outra coisa nele, não se sabe quem a pediu, e o texto não se guarda.
+    ...(c.event_id === null || (typeof c.event_id === "string" && UUID.test(c.event_id)) ? { eventId: c.event_id } : {}),
   };
 }
 
