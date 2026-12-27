@@ -36,6 +36,7 @@ import {
   personaDe,
   trocaNaBase,
   trocaPeloPool,
+  trocouDeNumero,
   type DestinoDoAviso,
   type MomentoDoAviso,
   type PoolDeIdentidade,
@@ -197,8 +198,11 @@ describe("KAM-223 — a troca com prova de posse, contra a base", () => {
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS - 1);
     assert.deepEqual(await m.troca.concluir(tenant), { estado: "recusada", veredicto: "cedo" });
     assert.equal(await donoDoTenant(tenant), dono);
+    // KAM-444: enquanto espera, o dono ainda é o do telefone do registo; feita a troca, já não.
+    assert.equal(await trocouDeNumero(pool, tenant), false);
     m.relogio.agora = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
     assert.deepEqual(await m.troca.concluir(tenant), { estado: "feita", contactId: contactoNovo, anterior: dono });
+    assert.equal(await trocouDeNumero(pool, tenant), true);
     const depois = await papeis(tenant);
     assert.deepEqual(depois.get(contactoNovo), { papel: "dono", mudou: true });
     assert.deepEqual(depois.get(dono), { papel: "cliente", mudou: true });

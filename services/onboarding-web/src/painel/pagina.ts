@@ -617,6 +617,9 @@ function avisoDoNumero(a: NonNullable<VistaDoCanal["aviso"]>): string {
   return `<p class="aviso" data-numero="${escapar(a.que)}">${escapar(texto)}</p>`;
 }
 
+const CONTRATOS_NOVOS =
+  '<div class="cartao"><h2>Contratos</h2><p>Há uma versão nova dos contratos da sua loja por ler e aceitar. A loja continua a vender. <a href="/entrar/contratos">Ver os contratos</a></p></div>';
+
 /**
  * O estado do canal (critério 7), e o canal do dono (KAM-216).
  *
@@ -630,6 +633,7 @@ export function paginaDoCanal(
   dono: CanalDoDono = PAINEL_DO_DONO,
   porAbrir: readonly FaltaDeGoLive[] = [],
   limitacao = "",
+  contratos = false,
 ): string {
   const religar =
     (v.estado === "desligado" || v.estado === "sem_canal") && !v.restrito
@@ -655,7 +659,7 @@ export function paginaDoCanal(
 <p>Nível de confiança: ${v.nivel === null ? "—" : escapar(String(v.nivel))}</p>
 <p>Tecto por pedido: ${v.tectoPedidoMinor === null ? "—" : escapar(kz(v.tectoPedidoMinor))}</p>
 <p data-canal-do-dono="${dono.canal}">${ondeFalaODono(dono.canal)}</p>${religar}</div>
-${oQueFaltaParaAbrir(porAbrir)}${limitacao}<h2>Avisos</h2>${avisos}`,
+${oQueFaltaParaAbrir(porAbrir)}${limitacao}${contratos ? CONTRATOS_NOVOS : ""}<h2>Avisos</h2>${avisos}`,
     limitacao === "" ? "" : `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIMITACAO}</script>`,
   );
 }

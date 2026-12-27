@@ -514,6 +514,12 @@ class TestFlags(unittest.TestCase):
             ([(web, "ONBOARDING_IDENTITY_DB_URL", None)], f"COM_SEGUNDA_PESSOA: ligada, e `{web}` pode ficar sem `ONBOARDING_IDENTITY_DB_URL`"),
             ([(web, url, " ")], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `{url}`"),
         )
+        contratos = "KAMBA_CONTRATOS_DA_LOJA"  # KAM-444
+        casos += (
+            ([(web, "ONBOARDING_IDENTITY_DB_URL", None)], f"{contratos}: ligada, e `{web}` pode ficar sem `ONBOARDING_IDENTITY_DB_URL`"),
+            ([(web, self.DOCUMENTOS, None)], f"{contratos}: ligada, e `{web}` nao liga a `{self.DOCUMENTOS}`"),
+            ([(web, "ONBOARDING_APP_DB_URL", None)], f"{contratos}: ligada, e `{web}` pode ficar sem `ONBOARDING_APP_DB_URL`"),
+        )
         assistente = "KAMBA_ASSISTENTE_NO_PAINEL"  # KAM-526
         casos += tuple(
             ([(servico, assistente, valor)], f"{assistente}: ligada, e `{servico}` nao liga a `{assistente}`")

@@ -86,6 +86,8 @@ export interface ContextoDosDocumentos {
   /** O passo guiado do número está montado (KAM-093). */
   readonly ligar: boolean;
   readonly painel: boolean;
+  /** A página dos contratos está montada (KAM-444). */
+  readonly contratos: boolean;
 }
 
 function iguais(apresentada: string | undefined, nossa: string): boolean {

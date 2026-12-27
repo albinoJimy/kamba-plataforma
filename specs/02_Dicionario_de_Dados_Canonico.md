@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.301 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.310 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7114,6 +7114,21 @@ desenho e os limites estão em `tickets/KAM-538.md` e em `../docs/evidencia/KAM-
 | Voltar dias depois | `GET /entrar/voltar`, `POST /api/voltar`, `POST /api/voltar/codigo` | — | *proposta*. Com o NIF e um código mandado ao telefone **daquele registo**. A resposta é a mesma quando o NIF não tem registo, e a referência vai cifrada, com o domínio `kamba/onboarding/volta/v1`. Vinte pedidos e vinte conferências por rede e por hora |
 | O registo mais recente de um NIF | `POST /interno/documentos/ultimo` | — | *proposta*. Do `onboarding-lote`, com a `onboarding_lote_token`. Um registo vivo ganha a um morto, e um que não confirmou o telefone não conta |
 
+### 3.176 O dono lê e aceita os contratos (KAM-444)
+
+*Emenda 1.310, **proposta**.* Sem DDL: usa as tabelas do §3.52. O desenho e os limites estão em `tickets/KAM-444.md` e em `../docs/evidencia/KAM-444.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor do ecrã | `KAMBA_CONTRATOS_DA_LOJA` | — | *proposta*. Só `ligada` o liga, no `onboarding-web`; **desligado por omissão**. Pede a página dos documentos (§3.169), a ligação da aplicação e a da identidade. Sem elas o ecrã não se monta e o registo do processo diz `contratos_por_configurar` |
+| As rotas | `GET /entrar/contratos`, `GET /api/contratos`, `GET /api/contratos/texto/:tipo`, `POST /api/contratos/codigo`, `POST /api/contratos/aceite`, `GET /api/contratos/aceites/:documento`, `GET /api/contratos/prova` | — | *proposta*. O registo sai da sessão, e nunca do pedido |
+| Em que ponto está cada contrato | `sem_texto`, `por_aceitar`, `versao_nova`, `aceite` | — | *proposta*. Na resposta do `GET /api/contratos`, um por `tipo` do §3.52 |
+| Porque não se aceitou | `sem_declaracao`, `sem_versao_vigente`, `documento_por_abrir`, `otp`, `fechado`, `texto_mudou`, `numero_mudou` | — | *proposta*. Na resposta do `POST /api/contratos/aceite`. Os quatro primeiros já eram do módulo. `fechado`: o registo acabou sem loja. `texto_mudou`: a base recusou, porque entrou outra versão. `numero_mudou`: houve uma troca de telefone (`owner_phone_changes` em `feita`), e o código ia para o número antigo |
+| Texto de ensaio | `ensaio`, e `MARCADOR_DE_ENSAIO` = «a confirmar por parecer» | — | *proposta*. Um texto da versão `0.x`, ou que diga o marcador, com maiúsculas ou sem elas. **Em `prod` é como se não estivesse publicado**; fora de `prod` aceita-se, e a página diz que é de ensaio |
+| O que mudou desde a versão aceite | `mudou.desde`, `mudou.linhas[].o` ∈ {`nova`, `tirada`} | — | *proposta*. Linha a linha. Acima de 250 000 comparações o trecho inteiro sai como trocado: mostra-se a mais, nunca a menos |
+| O desafio que a prova cita | `otp_challenge_id` (§3.52) = UUID v8 de `sha256` do domínio `kamba/onboarding/desafio/v1`, do caso e da validade | — | *proposta*. Não leva nada do código |
+| O signatário | `signatario_ref` (§3.52) = o `id` do registo | — | *proposta*. Quem o registo identifica, pelo NIF, pelo BI e pelo telefone |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7433,3 +7448,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.297 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: o dono sabe sempre o que se decidiu.** §3.174 nova: as catorze etapas da página do registo, o `recurso`, as três rotas da volta dias depois, os avisos `ligar_numero`, `cancelado` e `abandonado`, e quem escreve que um aviso saiu. DDL na revisão `0178`. No §3.169, um registo cancelado ou abandonado do mesmo dono deixa de contar como repetido (decisão do fundador de 2026-12-27). | Equipa KAMBÁ (redigido por agente) |
 | 1.300 | Dezembro 2026 | **Emenda (*proposta*), KAM-530: de um registo aprovado a uma loja.** §3.168 nova: a flag `KAMBA_PROVISIONAMENTO`, a `KAMBA_LLM_MENSALIDADE_USD_FREE`, a `saga_lojas_paradas{motivo}`, a vista `platform.v_lojas_por_nascer`, a função `platform.revisao_saga_decidir` e a saída de `provisionando` para `cancelado`. DDL na revisão `0171`. | Equipa KAMBÁ (redigido por agente) |
 | 1.301 | Dezembro 2026 | **Emenda (*proposta*), KAM-537: a loja que parou antes de existir.** §3.173 nova: a leitura `por-nascer` mostra também os registos sem linha em `tenants`. DDL na revisão `0177`, só o corpo de uma função. | Equipa KAMBÁ (redigido por agente) |
+| 1.310 | Dezembro 2026 | **Emenda (*proposta*), KAM-444: o dono lê e aceita os contratos.** §3.176 nova: a flag, as sete rotas, os estados de cada contrato, os motivos de recusa, o texto de ensaio que não vale em produção, e o que se cita como desafio e signatário. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

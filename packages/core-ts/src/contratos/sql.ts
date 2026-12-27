@@ -13,7 +13,7 @@
  */
 
 import type { LinhaDaProva } from "./prova.ts";
-import type { Documento, Tipo } from "./versoes.ts";
+import { MARCADOR_DE_ENSAIO, type Documento, type Tipo } from "./versoes.ts";
 import type { EscritorDeAceites, LeitorDeDocumentos, LinhaDeAceite } from "./aceite.ts";
 
 /** O cliente de SQL que este módulo precisa. */
@@ -25,7 +25,8 @@ export interface ClienteSql {
 }
 
 export const SQL_PUBLICADOS =
-  "SELECT document_id::text AS document_id, tipo, versao, sha256, vigente_desde " +
+  "SELECT document_id::text AS document_id, tipo, versao, sha256, vigente_desde, " +
+  `(versao LIKE '0.%' OR conteudo ILIKE '%${MARCADOR_DE_ENSAIO}%') AS ensaio ` +
   "FROM platform.contract_document WHERE vigente_desde <= now() " +
   "ORDER BY tipo, vigente_desde DESC";
 
@@ -51,6 +52,7 @@ interface LinhaPublicada {
   readonly versao: string;
   readonly sha256: Uint8Array;
   readonly vigente_desde: Date;
+  readonly ensaio: boolean;
 }
 
 /** As versões que já vigoram ou vigoraram. As futuras não interessam a um aceite de hoje. */
@@ -69,6 +71,7 @@ export class LeitorSql implements LeitorDeDocumentos {
       versao: linha.versao,
       sha256: linha.sha256,
       vigenteDesde: new Date(linha.vigente_desde),
+      ensaio: linha.ensaio,
     }));
   }
 }
@@ -130,4 +133,49 @@ export async function lerProva(cliente: ClienteSql, onboardingId: string): Promi
     aceiteEmMicros: BigInt(linha.aceite_em_micros),
     evidenceHash: linha.evidence_hash,
   }));
+}
+
+/** O que um caso já aceitou, do mais recente para o mais antigo (KAM-444). */
+export interface AceiteDoCaso {
+  readonly documentId: string;
+  readonly tipo: Tipo;
+  readonly versao: string;
+  readonly aceiteEm: Date;
+}
+
+export const SQL_ACEITES_DO_CASO =
+  "SELECT a.document_id::text AS document_id, d.tipo, a.versao, a.aceite_em " +
+  "FROM platform.contract_acceptance a " +
+  "JOIN platform.contract_document d ON d.document_id = a.document_id " +
+  "WHERE a.onboarding_id = $1 ORDER BY d.vigente_desde DESC";
+
+export const SQL_TEXTO_PUBLICADO =
+  "SELECT conteudo FROM platform.contract_document WHERE document_id = $1 AND vigente_desde <= now()";
+
+/** Só o texto de um documento que **este** caso aceitou. */
+export const SQL_TEXTO_ACEITE =
+  "SELECT d.tipo, d.versao, d.conteudo FROM platform.contract_acceptance a " +
+  "JOIN platform.contract_document d ON d.document_id = a.document_id " +
+  "WHERE a.onboarding_id = $1 AND a.document_id = $2";
+
+export async function lerAceites(cliente: ClienteSql, onboardingId: string): Promise<AceiteDoCaso[]> {
+  const { rows } = await cliente.query<{ document_id: string; tipo: Tipo; versao: string; aceite_em: Date }>(
+    SQL_ACEITES_DO_CASO,
+    [onboardingId],
+  );
+  return rows.map((l) => ({ documentId: l.document_id, tipo: l.tipo, versao: l.versao, aceiteEm: new Date(l.aceite_em) }));
+}
+
+export async function lerTextoPublicado(cliente: ClienteSql, documentId: string): Promise<string | null> {
+  const { rows } = await cliente.query<{ conteudo: string }>(SQL_TEXTO_PUBLICADO, [documentId]);
+  return rows[0]?.conteudo ?? null;
+}
+
+export async function lerTextoAceite(
+  cliente: ClienteSql,
+  onboardingId: string,
+  documentId: string,
+): Promise<{ readonly tipo: Tipo; readonly versao: string; readonly conteudo: string } | null> {
+  const { rows } = await cliente.query<{ tipo: Tipo; versao: string; conteudo: string }>(SQL_TEXTO_ACEITE, [onboardingId, documentId]);
+  return rows[0] ?? null;
 }

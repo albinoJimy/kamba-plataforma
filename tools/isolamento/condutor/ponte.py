@@ -116,6 +116,7 @@ GRUPOS = (
     # KAM-531: os documentos de uma loja nova no servidor publico, com a sessao de
     # outro registo, sem sessao e com o registo de B em todos os sitios que nao se leem.
     "documentos",
+    "contratos",
 )
 
 #: A imagem usada quando nao ha `node` no `PATH`. A mesma versao de

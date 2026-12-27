@@ -69,6 +69,7 @@ import {
   trocaPeloPool,
   type DestinoDoAviso,
   type MomentoDoAviso,
+  trocouDeNumero,
 } from "@kamba/core-ts/dono";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { AvisosDaListaEmMemoria, ListaDeEspera, ListaEmMemoria, MetricasDaLista } from "@kamba/core-ts/capacidade";
@@ -124,6 +125,9 @@ import {
 import { createApp } from "./app.ts";
 import { exigirComunicacaoLimpa } from "./comunicacao.ts";
 import type { OpcoesDoGuia } from "./guia.ts";
+import { contratosLigados } from "./contratos/configuracao.ts";
+import type { OpcoesDosContratosDoDono } from "./contratos/rotas.ts";
+import { ContratosDoDono } from "./contratos/servico.ts";
 import { ClienteDosDocumentos } from "./documentos/cliente.ts";
 import type { OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
 import { documentosLigados, entregaFechada } from "./lote/documentos/configuracao.ts";
@@ -858,6 +862,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     contaBancaria: montarContaBancaria(),
     avisosPorSms: await montarAvisosPorSms(),
     limitacao: poolDaInscricao === null ? undefined : new LimitacaoNaBase(poolDaInscricao),
+    contratos: contratosDoDono?.contratos,
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,
@@ -1026,7 +1031,29 @@ function montarDocumentos(): OpcoesDosDocumentosDoDono | undefined {
   };
 }
 
+/**
+ * O ecrã dos contratos (KAM-444): com a flag, com a página dos documentos, que é por onde se lá chega, com a base,
+ * que é onde o aceite se guarda, e com a identidade, que diz se o dono mudou de número. Sem isso, a página do registo manda falar com o contacto da KAMBÁ, como antes.
+ */
+function montarContratos(): (OpcoesDosContratosDoDono & { readonly contratos: ContratosDoDono }) | undefined {
+  if (!contratosLigados(process.env)) return undefined;
+  if (clienteDosDocumentos === undefined || poolDaInscricao === null || URL_DA_IDENTIDADE === "") {
+    log.error({ outcome: "contratos_por_configurar", error_code: "contratos_por_configurar" });
+    return undefined;
+  }
+  const anelDaAssinatura = [assinatura, assinaturaAnterior];
+  return {
+    contratos: new ContratosDoDono({
+      pool: poolDaInscricao, registo, otp, anel: anelDaAssinatura, chaveDoIp: pepper, producao: env === "prod",
+      trocouDeNumero: (tenantId) => trocouDeNumero(paginasDoDono(), tenantId),
+    }),
+    anelDaAssinatura,
+    proxiesDeConfianca: proxiesDeConfianca(),
+  };
+}
+
 const opcoesDoGuia = montarGuia();
+const contratosDoDono = montarContratos();
 const app = createApp(log, {
   registo,
   otp,
@@ -1035,7 +1062,7 @@ const app = createApp(log, {
   anelDaAssinatura: [assinatura, assinaturaAnterior],
   anelDoToken: [assinatura, assinaturaAnterior],
   proxiesDeConfianca: proxiesDeConfianca(),
-}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia), undefined, montarDocumentos());
+}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia), undefined, montarDocumentos(), contratosDoDono);
 
 // KAM-521. A porta só abre depois de a base responder: numa instalação o servidor antigo pára quando este
 // diz que está pronto, e o `/healthz` não consulta a base. Uma base que caia **depois** não tira o servidor

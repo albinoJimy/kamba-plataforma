@@ -253,6 +253,17 @@ function naTroca<T>(pool: PoolDeIdentidade, tenantId: string, trabalho: (tx: Cli
   return numaLigacao(pool, (ligacao) => comTenant(ligacao, tenantId, trabalho));
 }
 
+/**
+ * O dono desta loja já não é o do telefone do registo? O `phone_enc` do caso escreve-se uma vez, e uma troca feita
+ * (KAM-223) não o muda: um código mandado para lá prova a posse do número antigo (KAM-444).
+ */
+export const SQL_TROCOU_DE_NUMERO = `SELECT EXISTS (SELECT 1 FROM ${TROCAS} WHERE tenant_id = $1 AND estado = 'feita') AS trocou`;
+
+export async function trocouDeNumero(pool: PoolDeIdentidade, tenantId: string): Promise<boolean> {
+  const [linha] = await naTroca(pool, tenantId, (tx) => linhas(tx, SQL_TROCOU_DE_NUMERO, [tenantId]));
+  return linha?.["trocou"] !== false;
+}
+
 /** O `RepositorioDaTroca` sobre a `owner_phone_changes`, como `kamba_identity`. */
 export function trocasNaBase(pool: PoolDeIdentidade): RepositorioDaTroca {
   return {
