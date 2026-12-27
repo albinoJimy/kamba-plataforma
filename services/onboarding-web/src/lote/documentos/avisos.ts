@@ -84,6 +84,10 @@ export const SQL_ESCREVER_AVISOS_AUTOMATICOS = `
  */
 export const SQL_AVISO_ULTRAPASSADO = `((a.tentativas > 0 AND EXISTS (
   SELECT 1 FROM platform.onboarding_aviso n WHERE n.onboarding_id = a.onboarding_id AND n.criado_at > a.criado_at))
+  -- Suspensa e reposta desmentem-se uma à outra: só a última vale, e só enquanto é notícia (KAM-540).
+  OR (a.aviso IN ('loja_suspensa', 'loja_reposta') AND (a.criado_at < now() - interval '7 days' OR EXISTS (
+       SELECT 1 FROM platform.onboarding_aviso n WHERE n.onboarding_id = a.onboarding_id
+          AND n.aviso IN ('loja_suspensa', 'loja_reposta') AND n.criado_at > a.criado_at)))
   OR NOT EXISTS (SELECT 1 FROM platform.onboarding_case f WHERE f.id = a.onboarding_id AND CASE a.aviso
        WHEN 'aprovado' THEN f.fase IN ('aprovado', 'provisionando')
        WHEN 'falta_aceitar' THEN f.fase IN ('kyc_pendente', 'em_revisao')
@@ -96,6 +100,9 @@ export const SQL_AVISO_ULTRAPASSADO = `((a.tentativas > 0 AND EXISTS (
        WHEN 'cancelado' THEN f.fase = 'cancelado'
        WHEN 'abandonado' THEN f.fase = 'abandonado'
        WHEN 'loja_suspensa' THEN EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = f.tenant_id AND t.estado = 'suspenso')
+         AND EXISTS (SELECT 1 FROM platform.ts_sanction s WHERE s.tenant_id = f.tenant_id AND s.passo = 'suspensao' AND s.recurso_de IS NULL
+           AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction d
+                            WHERE d.tenant_id = s.tenant_id AND d.recurso_de = s.id AND d.recurso_estado = 'provido'))
        WHEN 'loja_reposta' THEN EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = f.tenant_id AND t.estado = 'ativo')
        ELSE true END))`;
 
@@ -128,16 +135,20 @@ export class AvisoPelaBase implements AvisoAoDono {
 }
 
 /**
- * O aviso da suspensão de uma loja, e do fim dela, por uma pessoa (KAM-540). Um por decisão: o lote reaplica efeitos, e o
- * mesmo aviso escrito depois da última sanção da loja é o mesmo aviso. Uma loja sem registo não tem para onde se avisar.
+ * O aviso da suspensão de uma loja, e do fim dela, por uma pessoa (KAM-540). **Alternam**: o lote reaplica efeitos, e o que
+ * repete o último não se escreve outra vez. A `loja_reposta` só responde a uma `loja_suspensa`, e só com a loja a vender: o
+ * recurso aceite de uma limitação, ou uma loja que a mensalidade ainda pára, não dizem «voltou». Uma loja sem registo não tem
+ * para onde se avisar.
  */
 export const SQL_ESCREVER_AVISO_DA_SANCAO = `
   INSERT INTO platform.onboarding_aviso (onboarding_id, tenant_id, aviso)
-  SELECT c.id, c.tenant_id, $2 FROM platform.onboarding_case c
-   WHERE c.tenant_id = $1 AND NOT EXISTS (
-     SELECT 1 FROM platform.onboarding_aviso a
-      WHERE a.onboarding_id = c.id AND a.aviso = $2
-        AND a.criado_at >= coalesce((SELECT max(s.em) FROM platform.ts_sanction s WHERE s.tenant_id = c.tenant_id), '-infinity'))
+  SELECT c.id, c.tenant_id, $2::text FROM platform.onboarding_case c
+   CROSS JOIN LATERAL (SELECT (SELECT a.aviso FROM platform.onboarding_aviso a
+                                WHERE a.onboarding_id = c.id AND a.aviso IN ('loja_suspensa', 'loja_reposta')
+                                ORDER BY a.criado_at DESC, a.id DESC LIMIT 1) AS aviso) ultimo
+   WHERE c.tenant_id = $1 AND CASE $2::text
+     WHEN 'loja_suspensa' THEN ultimo.aviso IS DISTINCT FROM 'loja_suspensa'
+     ELSE ultimo.aviso = 'loja_suspensa' AND EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = c.tenant_id AND t.estado = 'ativo') END
 `;
 
 const AVISO_DA_SANCAO: Readonly<Partial<Record<MotivoPublicoDaSancao, Aviso>>> = {

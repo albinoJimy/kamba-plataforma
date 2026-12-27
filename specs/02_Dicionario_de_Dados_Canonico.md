@@ -7075,11 +7075,12 @@ O que fazer com cada caso está em `../docs/runbooks/caso-por-ver.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Os casos por ver | `platform.v_casos_por_ver` | — | *proposta*. Tudo o que espera na `review_case` e nenhuma outra lista mostra, mais as respostas daqui que continuam em vigor. `parado` tem as três medidas do §3.156. Só o `kamba_batch` a lê |
-| O que é cada um | `especie` ∈ {`numero_divergente`, `numero_preso`, `teste_falhado`, `conta_por_confirmar`, `conta_confirmada`, `por_aplicar`, `loja_suspensa`, `outro`} | — | *proposta*. Um caso de que o código nada sabe sai como `outro`, sem comando. O `numero_preso` e a `loja_suspensa` já tiveram resposta |
-| Responder | `platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador)` | — | *proposta*. Só o `kamba_breakglass`, com o perfil de pagamentos (§3.133). `p_resposta` ∈ {`soltar`, `manter`, `visto`, `suspender`, `nao_suspender`, `levantar`} |
+| Os casos por ver | `platform.v_casos_por_ver` | — | *proposta*. Tudo o que espera na `review_case` e nenhuma outra lista mostra, mais as respostas daqui que continuam em vigor. `parado` tem as medidas do §3.156, e a resposta por aplicar conta desde que se deu. Só o `kamba_batch` a lê |
+| O que é cada um | `especie` ∈ {`numero_divergente`, `numero_preso`, `teste_falhado`, `conta_por_confirmar`, `conta_confirmada`, `por_aplicar`, `loja_suspensa`, `continua_parada`, `adormecido`, `outro`} | — | *proposta*. Um caso de que o código nada sabe sai como `outro`, sem comando. O `numero_preso` e a `loja_suspensa` já tiveram resposta. `continua_parada`: levantou-se a suspensão, e a loja já estava `restrito` antes. `adormecido`: é de outra lista, que já o não mostra porque o nome mudou ou a loja está limitada |
+| O que se viu de um caso | `v_casos_por_ver.versao` | — | *proposta*. O resumo do que o caso diz. A resposta leva-a, e a função recusa-a se entretanto se juntou outra mudança |
+| Responder | `platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador, p_versao)` | — | *proposta*. Só o `kamba_breakglass`, com o perfil de pagamentos (§3.133). `p_resposta` ∈ {`soltar`, `manter`, `visto`, `suspender`, `nao_suspender`, `levantar`}. `soltar` desliga também o canal do número errado e deixa a tentativa em `falhado`, com o motivo `numero_divergente` |
 | Os comandos da consola | `casos`, `soltar-numero`, `manter-numero`, `visto`, `suspender-loja`, `nao-suspender`, `levantar-suspensao` | — | *proposta*. Quem suspende não levanta |
-| O que se diz ao dono | `loja_suspensa` e `loja_reposta`, no `onboarding_aviso.aviso` | — | *proposta*. Os modelos do SMS são `revisao_loja_suspensa` e `revisao_loja_reposta`. Saem só enquanto a loja estiver como eles dizem |
+| O que se diz ao dono | `loja_suspensa` e `loja_reposta`, no `onboarding_aviso.aviso` | — | *proposta*. Os modelos do SMS são `revisao_loja_suspensa` e `revisao_loja_reposta`. Alternam, saem só enquanto a loja estiver como eles dizem, e ao fim de sete dias já não saem |
 | Quantos estão parados | `review_casos_parados` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. O alerta é o `casos_por_ver_parados` |
 
 ## 4. Itens que continuam por decidir

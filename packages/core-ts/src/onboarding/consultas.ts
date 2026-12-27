@@ -158,7 +158,8 @@ export const SQL_REGISTAR_FALHA = `
        VALUES ($1::uuid, $2, $3, $4, $5::bytea, 'falhado', $6, $7::jsonb)
   ON CONFLICT (tenant_id, waba_id) DO UPDATE
      SET fase = 'falhado',
-         motivo = $6,
+         -- Um número errado que uma pessoa soltou continua à espera de outro, por muitas ligações que falhem.
+         motivo = CASE WHEN o.motivo = 'numero_divergente' THEN o.motivo ELSE $6 END,
          recursos_criados = o.recursos_criados || $7::jsonb,
          actualizado_at = clock_timestamp()
    WHERE o.fase IN ('falhado', 'abandonado')
@@ -420,17 +421,17 @@ export const SQL_ABANDONAR = `
  * construção**: o conflito é a primeira escrita que toca fora desta tabela.
  */
 export const SQL_REGISTAR_RECUSA = `
-  INSERT INTO platform.channel_onboarding
+  INSERT INTO platform.channel_onboarding AS o
               (tenant_id, waba_id, waac_id, phone_number_id, code_hash,
                fase, motivo)
        VALUES ($1::uuid, $2, $3, $4, $5::bytea, 'falhado', $6)
   ON CONFLICT (tenant_id, waba_id) DO UPDATE
      SET fase = 'falhado',
-         motivo = $6,
+         motivo = CASE WHEN o.motivo = 'numero_divergente' THEN o.motivo ELSE $6 END,
          channel_id = NULL,
-         recursos_criados = '[]'::jsonb,
+         recursos_criados = CASE WHEN o.motivo = 'numero_divergente' THEN o.recursos_criados ELSE '[]'::jsonb END,
          actualizado_at = clock_timestamp()
-   RETURNING id::text AS id
+   RETURNING o.id::text AS id
 `;
 
 /**
@@ -533,7 +534,8 @@ export const SQL_CANAL_A_RELIGAR = `
  *   depois de uma religação falhada é um *code* gasto, e não se troca duas vezes;
  * * `phone_number_id = $4` — a mesma tentativa, o mesmo número. Outro número no
  *   mesmo WABA é o caminho novo que o dicionário §3.21 deixa por abrir, e não se
- *   abre por aqui;
+ *   abre por aqui. **A excepção é o número errado que uma pessoa soltou** (KAM-540):
+ *   o motivo `numero_divergente` diz que a tentativa espera por outro número;
  * * a lista de recursos e o PIN voltam a vazio: a compensação desta volta só
  *   pode desfazer o que esta volta criar. O PIN da tentativa anterior (em
  *   `cloud_only`) não fica esquecido por isso: quem chama leu-o antes e
@@ -543,6 +545,7 @@ export const SQL_REABRIR = `
   UPDATE platform.channel_onboarding
      SET fase = 'iniciado',
          code_hash = $3::bytea,
+         phone_number_id = $4,
          recursos_criados = '[]'::jsonb,
          pin_ref = NULL,
          motivo = NULL,
@@ -551,7 +554,7 @@ export const SQL_REABRIR = `
      AND waba_id = $2
      AND fase IN ('falhado', 'abandonado')
      AND code_hash <> $3::bytea
-     AND phone_number_id = $4
+     AND (phone_number_id = $4 OR motivo = 'numero_divergente')
   RETURNING id::text            AS id,
             tenant_id::text     AS tenant_id,
             channel_id::text    AS channel_id,

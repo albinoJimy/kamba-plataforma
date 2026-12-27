@@ -85,11 +85,16 @@ class TestAvisosDoRegisto(ComBase):
         cursor = self.ligar("admin").cursor()
         registo, tenant = caso(cursor)
         cursor.execute("INSERT INTO platform.tenants (id, tipo, nome) VALUES (%s, 'pme', 'loja de ensaio')", (tenant,))
-        for aviso in ("loja_suspensa", "loja_reposta"):
-            cursor.execute(INSERIR, (registo, tenant, aviso, None))
+        cursor.execute(INSERIR, (registo, tenant, "loja_suspensa", None))
         # So o estado se mede: as transicoes dele tem ensaio proprio.
         cursor.execute("SET LOCAL session_replication_role = replica")
-        for estado, sai in (("suspenso", ["loja_suspensa"]), ("ativo", ["loja_reposta"]), ("encerrado", [])):
+        cursor.execute(
+            "INSERT INTO platform.ts_sanction (tenant_id, chave, passo, origem, motivo_interno, motivo_publico, autor, case_id, "
+            "justificacao_salto) SELECT %s, 'caso:' || g, 'suspensao', 'humana', 'x', 'loja_suspensa', g::text, g, 'x' "
+            "FROM gen_random_uuid() g", (tenant,))
+        for estado, sai in (("suspenso", ["loja_suspensa"]), ("encerrado", []), ("ativo", ["loja_reposta"]), ("suspenso", [])):
+            if estado == "ativo":
+                cursor.execute(INSERIR, (registo, tenant, "loja_reposta", None))
             cursor.execute("UPDATE platform.tenants SET estado = %s WHERE id = %s", (estado, tenant))
             cursor.execute(f"SELECT a.aviso FROM {AVISOS} a WHERE a.onboarding_id = %s AND NOT {achado.group(1)}", (registo,))
             self.assertEqual([x[0] for x in cursor.fetchall()], sai, estado)

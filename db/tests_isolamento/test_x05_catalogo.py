@@ -1865,7 +1865,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
 
     #: KAM-540: uma pessoa responde a um caso que nenhuma outra lista mostra.
     CASOS_NA_ALLOWLIST = (
-        "platform.revisao_caso_responder(p_caso uuid, p_resposta text, p_motivo text, p_operador text)",
+        "platform.revisao_caso_responder(p_caso uuid, p_resposta text, p_motivo text, p_operador text, p_versao text)",
     )
 
     #: KAM-533: quem confirma pagamentos na loja, para a regra da auto-compra, e uma pessoa diz que viu a anomalia.

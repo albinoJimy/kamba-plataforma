@@ -70,6 +70,7 @@ class TestDecidirUmNome(ComLedger):
         self.assertEqual(codigo, 0, texto)
         for pedaco in (sim, nao, "«Faca de chefe»", self.loja, "categoria casa", "duvida: classificador_condicional"):
             self.assertIn(pedaco, texto)
+        self.assertNotIn(sim, na_consola("ana", "casos")[1], "um nome por rever esta so numa lista (KAM-540)")
         self.assertNotIn("\x1b", texto, "o nome do produto nao manda no terminal de quem decide")
         for comando, caso, dito in (("aprovar-nome", sim, "aprovado:"), ("recusar-nome", nao, "recusado:")):
             codigo, texto = na_consola("ana", f"{comando} {caso}", MOTIVO)

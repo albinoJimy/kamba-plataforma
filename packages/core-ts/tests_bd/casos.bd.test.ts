@@ -14,6 +14,9 @@ import type pg from "pg";
 
 import { activarTenant, criarTenant, ligar, poolDe } from "./apoio.ts";
 import { filaDoTeste } from "../src/activacao/fila.ts";
+import { FEATURE_TYPE_DE_COEXISTENCIA } from "../src/onboarding/contrato.ts";
+import { CAMPOS_DE_WEBHOOK, NumeroJaUsadoError, Onboarding, REF_DA_KEK, SESSION_INFO_VERSION, type Graph, type ResultadoDoEs } from "../src/onboarding/index.ts";
+import { varrerProvisionamentos } from "../src/provisioning/index.ts";
 import {
   AuditoriaSql,
   CicloDaFila,
@@ -24,8 +27,9 @@ import {
   ServicoDeRevisao,
   type ConjuntoSql,
 } from "../src/revisao/index.ts";
+import { OpenBaoFakeProvider } from "../src/secrets/index.ts";
 import { EstadoDosTenantsSql, RepositorioDeTrustSql, ServicoDeTrust } from "../src/trust/index.ts";
-import { AvisoDeSancaoPelaBase } from "../../../services/onboarding-web/src/lote/documentos/avisos.ts";
+import { AvisoDeSancaoPelaBase, SQL_AVISO_ULTRAPASSADO } from "../../../services/onboarding-web/src/lote/documentos/avisos.ts";
 
 let admin: pg.Client;
 let lote: pg.Pool;
@@ -57,11 +61,12 @@ function processo() {
   return { trust, servico, fila };
 }
 
-/** Uma loja activa, com o registo dela na fase dada. */
+/** Uma loja com o registo dela na fase dada, e activa se já ligou o número. */
 async function loja(rotulo: string, fase = "activo"): Promise<{ tenant: string; registo: string }> {
   const tenant = await criarTenant(admin, `casos-${rotulo}`);
   lojas.push(tenant);
-  await activarTenant(admin, tenant);
+  // Antes de ligar o número a loja ainda está em `onboarding`, e um canal desligado não se religa.
+  if (fase !== "aguarda_es") await activarTenant(admin, tenant);
   const { rows } = await admin.query<{ id: string }>(
     `INSERT INTO platform.onboarding_case
        (tenant_id, fase, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac)
@@ -72,11 +77,12 @@ async function loja(rotulo: string, fase = "activo"): Promise<{ tenant: string; 
 }
 
 async function responder(tenant: string, caso: string, resposta: string, quem: string): Promise<string> {
+  const versao = (await admin.query("SELECT versao FROM platform.v_casos_por_ver WHERE caso_id = $1", [caso])).rows[0]?.versao ?? null;
   await admin.query("BEGIN");
   try {
     await admin.query("SET LOCAL ROLE kamba_breakglass");
     await admin.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
-    const r = await admin.query<{ d: string }>("SELECT platform.revisao_caso_responder($1, $2, 'falei com o dono', $3) AS d", [caso, resposta, quem]);
+    const r = await admin.query<{ d: string }>("SELECT platform.revisao_caso_responder($1, $2, 'falei com o dono', $3, $4) AS d", [caso, resposta, quem, versao]);
     return r.rows[0]!.d;
   } finally {
     await admin.query("COMMIT");
@@ -90,6 +96,66 @@ const estado = async (tenant: string) =>
 const avisos = async (tenant: string) =>
   (await admin.query<{ aviso: string }>("SELECT aviso FROM platform.onboarding_aviso WHERE tenant_id = $1 ORDER BY criado_at", [tenant])).rows.map((x) => x.aviso);
 
+/** Muda o estado da loja pela porta da base, por quem não é T&S. */
+async function passar(tenant: string, para: string): Promise<void> {
+  await admin.query("BEGIN");
+  await admin.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
+  await admin.query("SELECT platform.transition_tenant($1::uuid, $2, 'ensaio', 'ensaio')", [tenant, para]);
+  await admin.query("COMMIT");
+}
+
+/** Os avisos que ainda saíam, pelo predicado que a volta dos avisos usa. */
+const porMandar = async (tenant: string) =>
+  (await admin.query<{ aviso: string }>(
+    `SELECT a.aviso FROM platform.onboarding_aviso a WHERE a.tenant_id = $1 AND NOT ${SQL_AVISO_ULTRAPASSADO} ORDER BY a.criado_at`, [tenant],
+  )).rows.map((x) => x.aviso);
+
+/** Uma suspensão proposta, vista por uma pessoa e aplicada pelo lote. Devolve o caso. */
+async function suspensa(tenant: string, chave: string): Promise<string> {
+  await processo().trust.proporSancao({
+    tenantId: tenant, passo: "suspensao", motivoInterno: "mudanca de conta", sinais: [], justificacaoDoSalto: "a conta mudou", chave: `conta.${chave}`,
+  });
+  await processo().fila.correr();
+  const caso = (await vista(tenant)).find((x) => x.especie === "conta_por_confirmar")!.id;
+  assert.equal(await responder(tenant, caso, "suspender", "ana"), "loja_a_suspender");
+  assert.deepEqual((await processo().fila.correr()).falhas, []);
+  return caso;
+}
+
+/** O serviço que liga um número, com uma Meta que aceita tudo, ou que falha ao subscrever. */
+function ligacao(meta: { falha: boolean }) {
+  const cofre = new OpenBaoFakeProvider({ ambiente: "dev", dados: { [REF_DA_KEK]: [Buffer.alloc(32, 11).toString("base64")] } });
+  const graph: Graph = {
+    trocarCode: async () => "ensaio-token",
+    subscrever: async () => {
+      if (meta.falha) throw new Error("a Meta falhou");
+    },
+    lerSubscricoes: async () => CAMPOS_DE_WEBHOOK,
+    anularSubscricao: async () => {},
+  };
+  return async (tenant: string, waba: string, numero: string): Promise<"ligado" | "repetido" | "falhou"> => {
+    const l = await lote.connect();
+    const servico = new Onboarding({ sql: l, graph, cofre: cofre as never, vertical: "vendedor" });
+    const entrada: ResultadoDoEs = {
+      tenant_id: tenant, code: `AQB-${randomBytes(8).toString("hex")}`, waba_id: waba, phone_number_id: numero,
+      session_info: { sessionInfoVersion: SESSION_INFO_VERSION, extras: { featureType: FEATURE_TYPE_DE_COEXISTENCIA } },
+    };
+    try {
+      await l.query("BEGIN");
+      const r = await servico.ligar(entrada);
+      await l.query("COMMIT");
+      return r.novo ? "ligado" : "repetido";
+    } catch (erro) {
+      await l.query("ROLLBACK");
+      if (erro instanceof NumeroJaUsadoError) await servico.registarRecusa(entrada, "phone_number_id de outro tenant");
+      else await servico.registarFalha(entrada, erro, []);
+      return "falhou";
+    } finally {
+      l.release();
+    }
+  };
+}
+
 describe("os casos que nenhuma outra lista mostra, contra a base (KAM-540)", () => {
   before(async () => {
     admin = await ligar("admin");
@@ -97,7 +163,7 @@ describe("os casos que nenhuma outra lista mostra, contra a base (KAM-540)", () 
   });
   after(async () => {
     try {
-      for (const tabela of ["ts_sanction", "review_decision_log", "review_case", "onboarding_aviso", "onboarding_case"]) {
+      for (const tabela of ["ts_sanction", "review_decision_log", "review_case", "onboarding_aviso", "channel_onboarding", "tenant_channels", "onboarding_guia", "onboarding_case"]) {
         await admin.query(`ALTER TABLE platform.${tabela} DISABLE TRIGGER USER`);
         try {
           await admin.query(`DELETE FROM platform.${tabela} WHERE tenant_id = ANY($1::uuid[])`, [lojas]);
@@ -137,6 +203,85 @@ describe("os casos que nenhuma outra lista mostra, contra a base (KAM-540)", () 
     assert.equal(await estado(tenant), "ativo");
     assert.deepEqual(await avisos(tenant), ["loja_suspensa", "loja_reposta"]);
     assert.deepEqual(await vista(tenant), []);
+  });
+
+  it("uma suspensão desfeita e refeita diz ao dono só a última, e só enquanto é notícia", async () => {
+    const { tenant } = await loja("ultima");
+    const primeiro = await suspensa(tenant, "p");
+    assert.deepEqual(await porMandar(tenant), ["loja_suspensa"]);
+    await responder(tenant, primeiro, "levantar", "rui");
+    await processo().fila.correr();
+    assert.deepEqual(await porMandar(tenant), ["loja_reposta"]);
+    await suspensa(tenant, "q");
+    assert.deepEqual(await avisos(tenant), ["loja_suspensa", "loja_reposta", "loja_suspensa"]);
+    assert.deepEqual(await porMandar(tenant), ["loja_suspensa"]);
+    await admin.query("UPDATE platform.onboarding_aviso SET criado_at = criado_at - interval '8 days' WHERE tenant_id = $1", [tenant]);
+    assert.deepEqual(await porMandar(tenant), []);
+  });
+
+  it("uma loja que já estava restrita fica parada depois de levantada: vê-se, e o dono não lê que voltou", async () => {
+    const { tenant } = await loja("restrita");
+    await passar(tenant, "restrito");
+    const caso = await suspensa(tenant, "r");
+    assert.equal(await estado(tenant), "suspenso");
+    await responder(tenant, caso, "levantar", "rui");
+    await processo().fila.correr();
+    assert.equal(await estado(tenant), "suspenso");
+    assert.deepEqual(await vista(tenant), [{ id: caso, especie: "continua_parada" }]);
+    assert.deepEqual(await avisos(tenant), ["loja_suspensa"]);
+    assert.deepEqual(await porMandar(tenant), [], "já não há suspensão de uma pessoa");
+    assert.equal(await responder(tenant, caso, "levantar", "eva"), "caso_de_outra_especie");
+    await passar(tenant, "ativo");
+    assert.deepEqual(await vista(tenant), []);
+  });
+
+  it("o recurso aceite de uma loja que nunca foi suspensa não diz que ela voltou", async () => {
+    const { tenant } = await loja("limitada");
+    await new AvisoDeSancaoPelaBase(lote as unknown as ConjuntoSql).avisar({ tenantId: tenant, motivo: "recurso_aceite" });
+    assert.deepEqual(await avisos(tenant), []);
+  });
+
+  it("solto do número errado, o dono liga o certo na mesma conta da Meta, e o registo segue", async () => {
+    const { tenant, registo } = await loja("numero", "aguarda_es");
+    // O tecto da Meta conta sete dias de todas as lojas, e as outras baterias deixam cá as delas.
+    await admin.query("UPDATE platform.channel_onboarding SET criado_at = criado_at - interval '8 days'");
+    const meta = { falha: false };
+    const ligarNumero = ligacao(meta);
+    const [waba, errado, certo] = [`w-${registo}`, `e-${registo}`, `c-${registo}`] as const;
+    const fase = async () => (await admin.query("SELECT fase FROM platform.onboarding_case WHERE id = $1", [registo])).rows[0]!.fase;
+    const varrer = () => varrerProvisionamentos({ lote: lote as never, limite: 100 });
+    const canais = async () =>
+      (await admin.query("SELECT phone_number_id AS n, estado FROM platform.tenant_channels WHERE tenant_id = $1 ORDER BY 1 DESC", [tenant])).rows;
+
+    assert.equal(await ligarNumero(tenant, waba, errado), "ligado");
+    await admin.query(
+      `INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, motivo, phone_number_id, waba_id, numero_ligado_at)
+       VALUES ($1, $2, 'falhado', 'numero_divergente', $3, $4, now() - interval '1 minute')`,
+      [registo, tenant, errado, waba],
+    );
+    await admin.query(
+      `INSERT INTO platform.review_case (tipo, tenant_id, onboarding_id, motivo_codigo, motivo_interno, motivo_publico, estado, fila_at, sla_alerta_at, sla_due_at)
+       VALUES ('es_falhado', $1, $2, 'es_falhado', 'ensaio', 'nao_foi_possivel_validar', 'aberto', now(), now() + interval '1 day', now() + interval '2 days')`,
+      [tenant, registo],
+    );
+    await varrer();
+    assert.equal(await fase(), "aguarda_es", "com o dono preso, o canal do número errado não conta");
+    assert.equal(await ligarNumero(tenant, waba, certo), "repetido", "antes de solto, a mesma conta da Meta não traz outro número");
+
+    const [caso] = await vista(tenant);
+    assert.equal(await responder(tenant, caso!.id, "soltar", "ana"), "numero_solto");
+    assert.deepEqual(await canais(), [{ n: errado, estado: "desligado" }]);
+    await varrer();
+    assert.equal(await fase(), "aguarda_es", "sem o número certo, não segue");
+
+    assert.equal(await ligarNumero(tenant, waba, errado), "falhou", "o número errado não volta a entrar");
+    meta.falha = true;
+    assert.equal(await ligarNumero(tenant, waba, certo), "falhou");
+    meta.falha = false;
+    assert.equal(await ligarNumero(tenant, waba, certo), "ligado", "as que falharam não a trancam outra vez");
+    assert.deepEqual(await canais(), [{ n: errado, estado: "desligado" }, { n: certo, estado: "pendente" }]);
+    await varrer();
+    assert.equal(await fase(), "aguarda_catalogo");
   });
 
   it("não suspender não muda a loja nem avisa o dono", async () => {

@@ -36096,7 +36096,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.177"
     conceito: "O que é cada um"
-    canonico: "especie ∈ {numero_divergente, numero_preso, teste_falhado, conta_por_confirmar, conta_confirmada, por_aplicar, loja_suspensa, outro}"
+    canonico: "especie ∈ {numero_divergente, numero_preso, teste_falhado, conta_por_confirmar, conta_confirmada, por_aplicar, loja_suspensa, continua_parada, adormecido, outro}"
     literais:
       - "especie"
       - "numero_divergente"
@@ -36106,6 +36106,8 @@ entradas:
       - "conta_confirmada"
       - "por_aplicar"
       - "loja_suspensa"
+      - "continua_parada"
+      - "adormecido"
       - "outro"
     nomes:
       - "especie"
@@ -36116,23 +36118,38 @@ entradas:
       - "conta_confirmada"
       - "por_aplicar"
       - "loja_suspensa"
+      - "continua_parada"
+      - "adormecido"
       - "outro"
     nomes_nota:
       - "outro"
       - "numero_preso"
       - "loja_suspensa"
+      - "continua_parada"
+      - "restrito"
+      - "adormecido"
+    variantes_literais: []
+  - seccao: "3.177"
+    conceito: "O que se viu de um caso"
+    canonico: "v_casos_por_ver.versao"
+    literais:
+      - "v_casos_por_ver.versao"
+    nomes:
+      - "v_casos_por_ver.versao"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.177"
     conceito: "Responder"
-    canonico: "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador)"
+    canonico: "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador, p_versao)"
     literais:
-      - "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador)"
+      - "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador, p_versao)"
     nomes:
       - "platform.revisao_caso_responder"
       - "p_caso"
       - "p_resposta"
       - "p_motivo"
       - "p_operador"
+      - "p_versao"
     nomes_nota:
       - "kamba_breakglass"
       - "p_resposta"
@@ -36142,6 +36159,8 @@ entradas:
       - "suspender"
       - "nao_suspender"
       - "levantar"
+      - "falhado"
+      - "numero_divergente"
     variantes_literais: []
   - seccao: "3.177"
     conceito: "Os comandos da consola"
@@ -38954,8 +38973,9 @@ tabelas:
       - "p_resposta"
       - "p_motivo"
       - "p_operador"
+      - "p_versao"
     aberta: false
-    assinatura: "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador)"
+    assinatura: "platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador, p_versao)"
     seccao: "3.177"
     conceito: "Responder"
 
@@ -41580,6 +41600,8 @@ dominios:
       - "conta_confirmada"
       - "por_aplicar"
       - "loja_suspensa"
+      - "continua_parada"
+      - "adormecido"
       - "outro"
     seccao: "3.177"
     conceito: "O que é cada um"

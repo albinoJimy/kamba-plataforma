@@ -440,11 +440,11 @@ describe("o guia na base (KAM-239)", () => {
 
     // **KAM-540: uma pessoa solta o dono.** O número errado esquece-se: o aviso seguinte da Meta já não o prende.
     const responder = async (id: string, resposta: string): Promise<string> => {
-      const c = (await admin.query("SELECT id, tenant_id FROM platform.review_case WHERE onboarding_id = $1 ORDER BY criado_at DESC LIMIT 1", [id])).rows[0]!;
+      const c = (await admin.query("SELECT r.id, r.tenant_id, v.versao FROM platform.review_case r JOIN platform.v_casos_por_ver v ON v.caso_id = r.id WHERE r.onboarding_id = $1 ORDER BY r.criado_at DESC LIMIT 1", [id])).rows[0]!;
       await admin.query("BEGIN");
       await admin.query("SET LOCAL ROLE kamba_breakglass");
       await admin.query("SELECT set_config('app.tenant_id', $1, true)", [c.tenant_id]);
-      const r = await admin.query("SELECT platform.revisao_caso_responder($1, $2, 'falei com o dono', 'ana') AS d", [c.id, resposta]);
+      const r = await admin.query("SELECT platform.revisao_caso_responder($1, $2, 'falei com o dono', 'ana', $3) AS d", [c.id, resposta, c.versao]);
       await admin.query("COMMIT");
       return r.rows[0]!.d as string;
     };

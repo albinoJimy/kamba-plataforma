@@ -23,7 +23,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 [ANTES] = re.findall(r'^down_revision = "(\d+)"$', REVISAO.read_text(encoding="utf-8"), re.M)
 CONTRATO = RAIZ / "packages" / "core-ts" / "src" / "revisao" / "contrato.ts"
 
-RESPONDER = "SELECT platform.revisao_caso_responder(%s, %s, %s, %s)"
+RESPONDER = "SELECT platform.revisao_caso_responder(%s, %s, %s, %s, %s)"
 MOTIVO = "falei com o dono hoje"
 CONTA = "sancao_suspensao:conta.x"
 CONFIRMADA = "sancao_suspensao:conta_confirmada.x"
@@ -37,7 +37,8 @@ class TestResponderAosCasos(ComLedger):
 
     def _limpar(self) -> None:
         # Os casos e as sancoes ficam na base partilhada, e outros ensaios contam-nos.
-        for tabela in ("ts_sanction", "review_decision_log", "review_case", "onboarding_aviso", "onboarding_guia"):
+        for tabela in ("ts_sanction", "review_decision_log", "review_case", "onboarding_aviso", "onboarding_guia",
+                       "channel_onboarding", "tenant_channels"):
             self.semente.execute(f"ALTER TABLE platform.{tabela} DISABLE TRIGGER USER")
             self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = ANY(%s::uuid[])", (self.lojas,))
             self.semente.execute(f"ALTER TABLE platform.{tabela} ENABLE TRIGGER USER")
@@ -90,6 +91,12 @@ class TestResponderAosCasos(ComLedger):
             "SELECT caso_id::text, especie, parado FROM platform.v_casos_por_ver WHERE tenant_id = %s", (loja,))
         return {x[0]: (x[1], x[2]) for x in self.semente.fetchall()}
 
+    def responde(self, loja: str, caso: str, resposta: str | None, quem: str | None, motivo: str | None = MOTIVO) -> str:
+        """Pela funcao, com a versao que a lista da agora."""
+        self.semente.execute("SELECT versao FROM platform.v_casos_por_ver WHERE caso_id = %s", (caso,))
+        versao = (self.semente.fetchone() or [None])[0]
+        return na_base(loja, RESPONDER, caso, resposta, motivo, quem, versao)
+
     def estado(self, caso: str) -> tuple:
         self.semente.execute(
             "SELECT r.estado, r.efeito_pendente_at IS NOT NULL, ARRAY(SELECT l.instancia || ':' || l.decisao FROM "
@@ -111,10 +118,12 @@ class TestResponderAosCasos(ComLedger):
             ("trust", "sancao_limitacao:x", None): "outro",
             ("auditoria", "amostra:x", reg): "outro",
             ("catalogo", "outra:x", None): "outro",
+            # A lista deles ja os nao mostra: o nome mudou, e nao ha nada a responder.
+            ("catalogo", "nome:que-ja-mudou", None): "adormecido",
             ("recurso", "sancao:x", None): "outro",
         }
         # O que as outras listas mostram: `documentos`, `nomes`, `limitacoes` e `por-nascer`.
-        noutra = [("kyc", "k", reg), ("categoria", "k", reg), ("duplicado", "k", reg), ("catalogo", "nome:x", None),
+        noutra = [("kyc", "k", reg), ("categoria", "k", reg), ("duplicado", "k", reg),
                   ("trust", "sancao_limitacao:entregas.x", None), ("saga", "saga:criar", reg)]
         ids = {self.caso(loja, t, m, registo_=r): e for (t, m, r), e in aqui.items()}
         fora = [self.caso(loja, t, m, registo_=r) for t, m, r in noutra]
@@ -131,27 +140,89 @@ class TestResponderAosCasos(ComLedger):
         for caso in fora[:3]:
             self.assertNotIn(caso, texto)
 
+    def test_as_vendas_por_marcar_de_uma_loja_ja_limitada_nao_pedem_resposta(self) -> None:
+        loja = self.loja()
+        caso = self.caso(loja, "trust", "sancao_limitacao:entregas.x")
+        self.assertEqual(self.vista(loja), {})
+        self.semente.execute(
+            "INSERT INTO platform.ts_sanction (tenant_id, chave, passo, origem, motivo_interno, motivo_publico, autor, "
+            "case_id, justificacao_salto) VALUES (%s, %s, 'limitacao', 'humana', 'x', 'actividade_limitada', md5('pessoa:ana')::uuid::text, %s, 'x')",
+            (loja, f"caso:{caso}", caso))
+        self.semente.execute("UPDATE platform.review_case SET fila_at = now() - interval '9 days', "
+                             "sla_alerta_at = now() - interval '1 day' WHERE id = %s", (caso,))
+        self.assertEqual(self.vista(loja), {caso: ("adormecido", False)})
+        self.assertIn("nao ha nada a responder", na_consola("ana", "casos")[1])
+        self.assertEqual(self.responde(loja, caso, "visto", "ana"), "caso_de_outra_especie")
+
     def test_soltar_o_numero_deixa_o_dono_ligar_outra_vez(self) -> None:
         loja, reg, caso = self.preso()
         self.assertIn("ligou um numero diferente", na_consola("ana", "casos")[1])
-        codigo, texto = na_consola("ana", f"soltar-numero {caso}", MOTIVO)
+        codigo, texto = na_consola("ana", "casos", f"soltar-numero {caso}", MOTIVO)
         self.assertEqual((codigo, "solto:" in texto), (0, True), texto)
         self.assertEqual(self.guia(reg), ("falhado", "ligacao_recusada", True, True))
         self.assertEqual((self.avisos(loja), self.vista(loja)), (["ligar_numero"], {}))
         self.assertEqual(self.estado(caso), ("decidido", False, ["primeira:aprovar"]))
-        self.assertEqual(na_base(loja, RESPONDER, caso, "manter", MOTIVO, "rui"), "caso_ja_respondido")
+        self.assertEqual(self.responde(loja, caso, "manter", "rui"), "caso_ja_respondido")
         self.semente.execute(
             "SELECT actor_type, actor_id, action, entity_id FROM platform.audit_log WHERE tenant_id = %s "
             "AND entity = 'review_case'", (loja,))
         self.assertEqual([tuple(x) for x in self.semente.fetchall()], [("staff", "ana", "review.acesso", f"{caso}:soltar")])
 
+    def canal(self, loja: str, numero: str, waba: str) -> None:
+        self.semente.execute(
+            "WITH c AS (INSERT INTO platform.tenant_channels (tenant_id, waba_id, phone_number_id, channel_mode, vertical, "
+            "token_ref, estado) VALUES (%s, %s, %s, 'coexistencia', 'vendedor', 'mem://ensaio/x', 'ativo') RETURNING id) "
+            "INSERT INTO platform.channel_onboarding (tenant_id, channel_id, waba_id, phone_number_id, code_hash, fase) "
+            "SELECT %s, id, %s, %s, sha256(convert_to(%s, 'UTF8')), 'subscrito' FROM c", (loja, waba, numero, loja, waba, numero, numero))
+
+    def test_soltar_desliga_so_o_canal_do_numero_errado(self) -> None:
+        loja, reg, caso = self.preso("activo")
+        self.semente.execute("SELECT phone_number_id FROM platform.onboarding_guia WHERE onboarding_id = %s", (reg,))
+        errado, outro = self.semente.fetchone()[0], str(uuid.uuid4().int)[:15]
+        self.canal(loja, errado, "waba-errada")
+        self.canal(loja, outro, "waba-outra")
+        self.assertEqual(self.responde(loja, caso, "soltar", "ana"), "numero_solto")
+        self.semente.execute(
+            "SELECT c.phone_number_id, c.estado, o.fase, o.motivo FROM platform.tenant_channels c "
+            "JOIN platform.channel_onboarding o ON o.channel_id = c.id WHERE c.tenant_id = %s", (loja,))
+        self.assertEqual({x[0]: tuple(x[1:]) for x in self.semente.fetchall()}, {
+            errado: ("desligado", "falhado", "numero_divergente"), outro: ("ativo", "subscrito", None)})
+
+    def test_quem_ja_passou_o_passo_nao_se_solta_em_vao(self) -> None:
+        loja, reg, caso = self.preso("aguarda_catalogo")
+        codigo, texto = na_consola("ana", "casos", f"soltar-numero {caso}", MOTIVO)
+        self.assertEqual((codigo, "ja passou o passo" in texto), (1, True), texto)
+        self.assertEqual((self.guia(reg)[1], self.estado(caso)), ("numero_divergente", ("aberto", False, [])))
+        self.assertEqual(self.responde(loja, caso, "manter", "ana"), "numero_mantido_preso")
+
+    def test_so_se_responde_ao_que_se_viu(self) -> None:
+        loja = self.loja()
+        caso = self.caso(loja, "trust", CONFIRMADA, interno="uma mudanca")
+        codigo, texto = na_consola("ana", f"nao-suspender {caso}", MOTIVO)
+        self.assertEqual((codigo, "veja primeiro" in texto), (1, True), texto)
+
+        def outra_mudanca(coluna: str, valor: str):
+            """Entre a lista e a resposta, na mesma sessao, o lote junta outra mudanca ao caso."""
+            vezes = iter(range(9))
+            def gravar(*_: object) -> None:
+                if next(vezes) == 1:
+                    self.semente.execute(f"UPDATE platform.review_case SET {coluna} = %s WHERE id = %s", (valor, caso))
+            return gravar
+
+        for coluna, valor in (("motivo_interno", "duas mudancas"), ("evidencias", '[{"ref": "sinal:2"}]')):
+            with self.subTest(coluna=coluna):
+                codigo, texto = na_consola("ana", "casos", f"nao-suspender {caso}", MOTIVO, gravar=outra_mudanca(coluna, valor))
+                self.assertEqual((codigo, "mudanca mais recente" in texto), (1, True), texto)
+                self.assertEqual(self.estado(caso), ("aberto", False, []))
+        self.assertEqual(na_consola("ana", "casos", f"nao-suspender {caso}", MOTIVO)[0], 0)
+
     def test_um_numero_mantido_continua_a_vista_e_solta_se_depois(self) -> None:
         loja, reg, caso = self.preso("activo")
-        self.assertEqual(na_consola("ana", f"manter-numero {caso}", MOTIVO)[0], 0)
+        self.assertEqual(na_consola("ana", "casos", f"manter-numero {caso}", MOTIVO)[0], 0)
         self.assertEqual(self.guia(reg)[1], "numero_divergente")
         self.assertEqual(self.vista(loja), {caso: ("numero_preso", False)})
-        self.assertEqual(na_base(loja, RESPONDER, caso, "manter", MOTIVO, "ana"), "caso_de_outra_especie")
-        self.assertEqual(na_base(loja, RESPONDER, caso, "soltar", MOTIVO, "ana"), "numero_solto")
+        self.assertEqual(self.responde(loja, caso, "manter", "ana"), "caso_de_outra_especie")
+        self.assertEqual(self.responde(loja, caso, "soltar", "ana"), "numero_solto")
         self.assertEqual(self.guia(reg)[1], "ligacao_recusada")
         # Numa loja que ja abriu o SMS de «ligue o numero» nao se escreve.
         self.assertEqual((self.vista(loja), self.avisos(loja)), ({}, []))
@@ -159,7 +230,7 @@ class TestResponderAosCasos(ComLedger):
 
     def test_um_numero_preso_que_volta_a_prender_se_ve_se_uma_so_vez(self) -> None:
         loja, reg, antigo = self.preso()
-        na_base(loja, RESPONDER, antigo, "manter", MOTIVO, "ana")
+        self.responde(loja, antigo, "manter", "ana")
         novo = self.caso(loja, "es_falhado", "es_falhado:2", registo_=reg)
         self.assertEqual(self.vista(loja), {novo: ("numero_divergente", False)})
 
@@ -167,33 +238,33 @@ class TestResponderAosCasos(ComLedger):
         loja = self.loja()
         caso = self.caso(loja, "saga", "smoke:sem_entrega")
         for outra in ("soltar", "suspender", "levantar"):
-            self.assertEqual(na_base(loja, RESPONDER, caso, outra, MOTIVO, "ana"), "caso_de_outra_especie")
-        self.assertEqual(na_consola("ana", f"visto {caso}", MOTIVO)[0], 0)
+            self.assertEqual(self.responde(loja, caso, outra, "ana"), "caso_de_outra_especie")
+        self.assertEqual(na_consola("ana", "casos", f"visto {caso}", MOTIVO)[0], 0)
         self.assertEqual((self.estado(caso), self.vista(loja)), (("decidido", False, ["primeira:aprovar"]), {}))
 
     def test_suspender_marca_o_efeito_e_levantar_e_de_outra_pessoa(self) -> None:
         loja = self.loja()
         caso, aceite = self.caso(loja, "trust", CONTA, interno="mudanca de conta"), self.caso(loja, "trust", CONFIRMADA)
         self.assertIn("mudanca de conta", na_consola("ana", "casos")[1])
-        self.assertEqual(na_consola("ana", f"nao-suspender {aceite}", MOTIVO)[0], 0)
+        self.assertEqual(na_consola("ana", "casos", f"nao-suspender {aceite}", MOTIVO)[0], 0)
         self.assertEqual(self.estado(aceite), ("decidido", False, ["primeira:aprovar"]))
-        codigo, texto = na_consola("ana", f"suspender-loja {caso}", MOTIVO)
+        codigo, texto = na_consola("ana", "casos", f"suspender-loja {caso}", MOTIVO)
         self.assertEqual((codigo, "suspensa:" in texto), (0, True), texto)
         self.assertEqual(self.estado(caso), ("decidido", True, ["primeira:rejeitar"]))
         # Enquanto o lote a nao aplica, nao ha o que levantar, e uma que fica por aplicar da alerta.
         self.assertEqual(self.vista(loja), {caso: ("por_aplicar", False)})
         self.assertNotIn(caso, na_consola("rui", "casos")[1])
-        self.assertEqual(na_base(loja, RESPONDER, caso, "levantar", MOTIVO, "rui"), "caso_ja_respondido")
+        self.assertEqual(self.responde(loja, caso, "levantar", "rui"), "caso_ja_respondido")
         self.semente.execute(
             "INSERT INTO platform.ts_sanction (tenant_id, chave, passo, origem, motivo_interno, motivo_publico, autor, "
             "case_id, justificacao_salto) VALUES (%s, %s, 'suspensao', 'humana', 'x', 'loja_suspensa', md5('pessoa:ana')::uuid::text, %s, 'x')",
             (loja, f"caso:{caso}", caso))
         self.semente.execute("UPDATE platform.review_case SET efeito_pendente_at = NULL WHERE id = %s", (caso,))
         self.assertEqual(self.vista(loja), {caso: ("loja_suspensa", False)})
-        codigo, texto = na_consola("ana", f"levantar-suspensao {caso}", MOTIVO)
+        codigo, texto = na_consola("ana", "casos", f"levantar-suspensao {caso}", MOTIVO)
         self.assertEqual((codigo, "foste tu" in texto), (1, True), texto)
-        self.assertEqual(na_base(loja, RESPONDER, caso, "levantar", MOTIVO, " Ana "), "caso_da_mesma_pessoa")
-        self.assertEqual(na_consola("rui", f"levantar-suspensao {caso}", MOTIVO)[0], 0)
+        self.assertEqual(self.responde(loja, caso, "levantar", " Ana "), "caso_da_mesma_pessoa")
+        self.assertEqual(na_consola("rui", "casos", f"levantar-suspensao {caso}", MOTIVO)[0], 0)
         self.assertEqual(self.estado(caso), ("decidido_final", True, ["primeira:rejeitar", "recurso:aprovar"]))
 
     def test_parado_por_entrar_na_fila_por_ver_e_por_aplicar(self) -> None:
@@ -209,26 +280,29 @@ class TestResponderAosCasos(ComLedger):
         self.assertTrue(mexer("criado_at = now() - interval '61 minutes'"))
         self.assertFalse(mexer("estado = 'aberto'"))
         self.assertTrue(mexer("fila_at = now() - interval '9 days', sla_alerta_at = now() - interval '1 minute'"))
-        self.assertFalse(mexer("estado = 'decidido', efeito_pendente_at = now()"))
-        self.assertTrue(mexer("efeito_pendente_at = now() - interval '61 minutes'"))
+        # Uma resposta por aplicar conta desde que se deu: o lote reescreve o `efeito_pendente_at` a cada tentativa.
+        self.assertFalse(mexer("estado = 'decidido', efeito_pendente_at = now(), criado_at = now() - interval '59 minutes'"))
+        self.assertNotIn(caso, na_consola("ana", "casos")[1])
+        self.assertTrue(mexer("criado_at = now() - interval '61 minutes'"))
+        self.assertIn("ainda nao chegou a loja", na_consola("ana", "casos")[1])
 
     def test_a_base_recusa_o_que_nao_e_uma_resposta(self) -> None:
         loja = self.loja()
-        caso, alheio = self.caso(loja, "trust", CONTA), self.caso(loja, "catalogo", "nome:x")
+        caso, alheio = self.caso(loja, "trust", CONTA), self.caso(loja, "saga", "saga:criar")
         for resposta, motivo, quem in (("aprovar", MOTIVO, "ana"), (None, MOTIVO, "ana"), ("suspender", "ok", "ana"),
                                        ("suspender", None, "ana"), ("suspender", "x" * 121, "ana"),
                                        ("suspender", MOTIVO, None), ("suspender", MOTIVO, "Ana Maria")):
             with self.subTest(resposta=resposta, motivo=motivo, quem=quem), self.assertRaisesRegex(Exception, "23514"):
-                na_base(loja, RESPONDER, caso, resposta, motivo, quem)
+                self.responde(loja, caso, resposta, quem, motivo)
         for onde, qual in ((loja, str(uuid.uuid4())), (loja, alheio), (self.loja(), caso)):
-            self.assertEqual(na_base(onde, RESPONDER, qual, "suspender", MOTIVO, "ana"), "caso_desconhecido")
+            self.assertEqual(self.responde(onde, qual, "suspender", "ana"), "caso_desconhecido")
         self.assertEqual(self.estado(caso), ("aberto", False, []))
 
     def test_so_o_acesso_de_excepcao_responde_e_so_com_a_chave_de_pagamentos(self) -> None:
         loja = self.loja()
         caso = self.caso(loja, "trust", CONTA)
-        for papel, sql, valores in (("app", RESPONDER, (caso, "suspender", MOTIVO, "ana")),
-                                    ("batch", RESPONDER, (caso, "suspender", MOTIVO, "ana")),
+        for papel, sql, valores in (("app", RESPONDER, (caso, "suspender", MOTIVO, "ana", "x")),
+                                    ("batch", RESPONDER, (caso, "suspender", MOTIVO, "ana", "x")),
                                     ("app", "SELECT 1 FROM platform.v_casos_por_ver", ()),
                                     ("breakglass", "SELECT 1 FROM platform.v_casos_por_ver", ())):
             conexao = ligacao.ligar(papel)
@@ -247,17 +321,17 @@ class TestResponderAosCasos(ComLedger):
         corpo = self.semente.fetchone()[0]
         desfechos = set(re.findall(r"RETURN '([a-z_]+)'", corpo)) | set(re.findall(r"(?:THEN|ELSE) '([a-z]+_[a-z_]+)'", corpo))
         desfechos -= {"decidido_final"}
-        self.assertEqual(len(desfechos), 10, desfechos)
+        self.assertEqual(len(desfechos), 12, desfechos)
         self.assertEqual(desfechos - set(bg.DESFECHOS), set())
         self.semente.execute("SELECT pg_get_viewdef('platform.v_casos_por_ver'::regclass)")
-        especies = set(re.findall(r"'([a-z_]+)'::text", self.semente.fetchone()[0])) & {*bg.CASOS, "por_aplicar"}
-        self.assertEqual(especies, {*bg.CASOS, "por_aplicar"})
+        especies = set(re.findall(r"'([a-z_]+)'::text", self.semente.fetchone()[0])) & set(bg.CASOS)
+        self.assertEqual(especies, set(bg.CASOS))
         self.assertEqual(set(bg.CAUSAS_DO_TESTE), set(_lista_ts(
             RAIZ / "packages" / "core-ts" / "src" / "activacao" / "contrato.ts", "CAUSAS_DO_TESTE")))
 
     def test_a_descida_tira_so_o_que_acrescentou(self) -> None:
         loja, reg, caso = self.preso()
-        na_base(loja, RESPONDER, caso, "soltar", MOTIVO, "ana")
+        self.responde(loja, caso, "soltar", "ana")
         self.semente.execute(
             "INSERT INTO platform.onboarding_aviso (onboarding_id, tenant_id, aviso) VALUES (%s, %s, 'loja_suspensa')", (reg, loja))
         self.addCleanup(alembic_ok, "upgrade", "head")
