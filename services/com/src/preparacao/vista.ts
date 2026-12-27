@@ -34,6 +34,8 @@ export interface EncomendaAPreparar {
   readonly linhas: readonly LinhaEmFalta[];
   /** O que faltou, e o cliente aceitou não levar. */
   readonly semEle: readonly LinhaEmFalta[];
+  /** De que ponto de stock sai cada artigo repartido (KAM-391). Vazio sem nenhum. */
+  readonly saiDe: readonly { readonly ponto: string; readonly sku: string; readonly qty: number }[];
   /** `null` enquanto a preparação não começou. */
   readonly preparacao: {
     readonly estado: EstadoDaPreparacao;
@@ -103,6 +105,11 @@ export function comoEntrega(l: Readonly<Record<string, unknown>>, agora: Date): 
   };
 }
 
+function saidasDe(bruto: unknown): EncomendaAPreparar["saiDe"] {
+  const lidas = (typeof bruto === "string" ? JSON.parse(bruto) : (bruto ?? [])) as readonly Readonly<Record<string, unknown>>[];
+  return lidas.map((s) => ({ ponto: String(s["ponto"]), sku: String(s["sku"]), qty: Number(s["qty"]) }));
+}
+
 function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): EncomendaAPreparar {
   const estado = textoOuNulo(l["estado"]) as EstadoDaPreparacao | null;
   const prazoAt = instante(l["prazo_at"]);
@@ -119,6 +126,7 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): Encom
     criadoAt: instante(l["criado_at"]),
     linhas: semAsFaltas(linhasDe(l["lines_snapshot"]), semEle),
     semEle,
+    saiDe: saidasDe(l["sai_de"]),
     preparacao:
       estado === null
         ? null

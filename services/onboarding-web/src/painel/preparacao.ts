@@ -51,6 +51,8 @@ export interface EncomendaAPreparar {
   /** O que há a preparar, já sem o que o cliente aceitou não levar. */
   readonly linhas: readonly LinhaAPreparar[];
   readonly semEle: readonly LinhaAPreparar[];
+  /** De que ponto de stock sai cada artigo repartido (KAM-391). */
+  readonly saiDe?: readonly { readonly ponto: string; readonly sku: string; readonly qty: number }[];
   /** `null` enquanto a preparação não começou. */
   readonly preparacao: {
     readonly estado: string;
@@ -267,6 +269,20 @@ function blocoDaParada(e: EncomendaAPreparar): string {
     : `<p class="aviso">Não a prepare nem a entregue. ${razao}</p>`;
 }
 
+/** «2 × Arroz»; com o stock por pontos, também onde se vai buscar cada parte (KAM-391). */
+function linhasAPreparar(e: EncomendaAPreparar): string {
+  const ditos = new Set<string>();
+  return e.linhas
+    .map((l) => {
+      // O mesmo artigo em duas linhas sai dos mesmos pontos: diz-se uma vez.
+      const partes = ditos.has(l.sku) ? [] : (e.saiDe ?? []).filter((s) => s.sku === l.sku);
+      ditos.add(l.sku);
+      const deOnde = partes.length === 0 ? "" : ` <small>Tirar de: ${escapar(partes.map((s) => `${s.ponto} (${s.qty})`).join(", "))}</small>`;
+      return `<li>${l.qty} × ${escapar(l.nome)}${deOnde}</li>`;
+    })
+    .join("");
+}
+
 function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
   const { preparacao: p } = e;
   const saiu = jaSaiu(e);
@@ -279,7 +295,7 @@ function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
       : p.atrasada
         ? `<p class="aviso">Passou do prazo da loja (${quando(p.prazoAt)}) e ainda não está pronta.</p>`
         : `<p>Preparar até ${quando(p.prazoAt)}.</p>`;
-  const linhas = e.linhas.map((l) => `<li>${l.qty} × ${escapar(l.nome)}</li>`).join("");
+  const linhas = linhasAPreparar(e);
   const semEle = e.semEle.length === 0 ? "" : `<p>Segue sem: ${escapar(linhasEmTexto(e.semEle))}.</p>`;
   const passo = saiu ? "" : `Preparação: <strong>${escapar(estado)}</strong><br>`;
   const daSaida = saidaLigada() ? blocoDaEntrega(e) + blocoDaSaida(e) : "";

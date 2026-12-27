@@ -207,6 +207,9 @@ class TestNoPasso(_ComCliente):
         m, asset = self.ficheiro(estado="pendente")
         self.tratar(m)
         self.assertEqual((self.juntos(), self.ultima()), ([asset], self.dito_com("adiado")))
+        # Pode perder-se uma hora depois sem mais nenhuma mensagem: a resposta nao o da por entregue.
+        self.assertIn("ainda não ficou guardado", self.ultima())
+        self.assertIn("envie outra vez", self.ultima())
         self.assertEqual(self.avisos, ["associacao_adiada"])
 
     def test_dois_ficheiros_ficam_os_dois_e_um_album_tem_uma_resposta(self) -> None:

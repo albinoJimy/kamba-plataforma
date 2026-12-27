@@ -194,7 +194,7 @@ export async function fichaRecusada(
   politica: PoliticaCompilada,
 ): Promise<boolean | null> {
   const porque = await motivo(cliente, tenantId, sku, textos, politica);
-  return porque === "sem_decisao" ? null : porque !== null;
+  return porque === "sem_decisao" || porque === "por_ler" ? null : porque !== null;
 }
 
 /** A ficha de agora, com a linha trancada. A tranca é a das escritas da ficha. */

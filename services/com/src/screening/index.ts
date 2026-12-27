@@ -221,7 +221,14 @@ export interface DependenciasDoScreenDoCom {
  * gravar a ingestão como `publicada`, que é final — senão uma recusa do COM
  * deixava a ingestão a dizer `publicada` e o Registo não.
  */
-export type ResultadoDoScreenDoCom = ResultadoDoScreen & { readonly publicavel?: boolean };
+export type ResultadoDoScreenDoCom = ResultadoDoScreen & {
+  readonly publicavel?: boolean;
+  /**
+   * Porque não é publicável, contando o que já lá estava (KAM-500). `por_ler` só quando ninguém decidiu nada: uma
+   * recusa anterior pesa mais do que o classificador que agora não respondeu.
+   */
+  readonly motivo?: NaoPublicavelError["motivo"];
+};
 
 export type OperacaoDeScreen = (
   ctx: Ctx,
@@ -278,19 +285,10 @@ export function operacaoDeScreen(deps: DependenciasDoScreenDoCom): OperacaoDeScr
       if ((sujeitoTipo as string) !== SUJEITO_DO_PRODUTO) return ok(resultado);
       // KAM-119: a mesma pergunta que o `publish-product` faz, numa terceira
       // transacção curta, depois de a decisão estar gravada.
-      const publicavel = await deps.comTenant(tenantId, async (cliente) => {
-        try {
-          await assertPublishable(
-            { tenantId, ref: pedido.sujeitoRef, entrada },
-            { politica: deps.politica, leitor: new LeitorSql(leitorDe(cliente)) },
-          );
-          return true;
-        } catch (excepcao) {
-          if (excepcao instanceof NaoPublicavelError) return false;
-          throw excepcao;
-        }
-      });
-      return ok({ ...resultado, publicavel });
+      const motivo = await deps.comTenant(tenantId, (cliente) =>
+        motivoDeNaoPublicar(cliente, tenantId, pedido.sujeitoRef, entrada, deps.politica),
+      );
+      return ok({ ...resultado, publicavel: motivo === null, ...(motivo === null ? {} : { motivo }) });
     } catch {
       // Sem a excepção no corpo nem no registo: a mensagem de um erro do
       // `pg` pode citar o valor de uma coluna, e a coluna aqui é texto do dono.
@@ -433,7 +431,8 @@ export type OperacaoDePublicar = (ctx: Ctx, pedido: PedidoDePublicacao) => Promi
  * ```text
  * confirmacao invalida                 VALIDATION_ERROR, sem ligacao
  * oferta inexistente neste tenant      NOT_FOUND
- * sem decisao, bloqueada, por rever    VALIDATION_ERROR (o motivo nao sai)
+ * sem decisao, por ler, bloqueada,
+ *   por rever                          VALIDATION_ERROR (o motivo nao sai)
  * base em baixo, ao ler ou a conferir  UPSTREAM_DOWN
  * nome mudou antes da tranca           conflito (409): passa o texto novo
  *                                      pelo screen e tenta outra vez
@@ -479,8 +478,8 @@ export function operacaoDePublicar(deps: DependenciasDaPublicacao): OperacaoDePu
         return lida;
       });
     } catch (excepcao) {
-      // O motivo (`sem_decisao`, `bloqueada`, `por_rever`) não sai no corpo:
-      // a recusa é a mesma para os três, como a do `screen` para o sujeito.
+      // O motivo (`sem_decisao`, `por_ler`, `bloqueada`, `por_rever`) não sai no corpo:
+      // a recusa é a mesma para todos, como a do `screen` para o sujeito.
       if (excepcao instanceof NaoPublicavelError) return erro("VALIDATION_ERROR");
       // Sem a excepção no corpo nem no registo, pela razão do `screen`.
       return erro("UPSTREAM_DOWN");

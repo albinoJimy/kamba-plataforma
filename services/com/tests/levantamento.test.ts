@@ -358,6 +358,8 @@ test("KAM-474: a lista não leva o que já passou, e diz ao dono quantas encomen
 
 const MAIANGA = ponto("Maianga");
 const TALATONA = ponto("Talatona");
+const VAZIO = ponto("Viana");
+const LINHAS = [{ sku: "A", qty: 1 }, { sku: "B", qty: 2 }];
 
 for (const [caso, lidos, pedido, esperado] of [
   ["um só ponto não se pergunta", [MAIANGA], undefined, "Maianga"],
@@ -366,18 +368,23 @@ for (const [caso, lidos, pedido, esperado] of [
   ["um desligado volta com os activos, mesmo que só haja um", [MAIANGA], TALATONA.id, "ponto_indisponivel:1"],
   ["loja sem pontos", [], undefined, "loja_sem_pontos:0"],
   ["a leitura passa o prazo", "57014", undefined, "prazo:0"],
+  ["só um tem o carrinho todo: vem escolhido", [MAIANGA, VAZIO], undefined, "Maianga"],
+  ["o escolhido já não tem tudo, e volta com os que têm", [MAIANGA, VAZIO], VAZIO.id, "ponto_sem_stock:1"],
+  ["nenhum tem tudo", [VAZIO], undefined, "ponto_sem_stock:0"],
+  ["um desligado sem outro que sirva", [VAZIO], TALATONA.id, "ponto_indisponivel:0"],
 ] as readonly [string, readonly PontoDeLevantamento[] | string, string | undefined, string][]) {
-  test(`KAM-397: ${caso}`, async () => {
+  test(`KAM-397 e KAM-391: ${caso}`, async () => {
     const leitura = {
       repo: {
-        async noTenant() {
+        async noTenant(_sql: string, valores?: readonly unknown[]) {
           if (typeof lidos === "string") throw Object.assign(new Error(), { code: lidos });
-          return lidos.map((p) => ({ ...p, contacto_publico: null, preparacao_min: 60, dias_marcados: [] }));
+          assert.deepEqual(valores, [["A", "B"], [1, 2]]);
+          return lidos.map((p) => ({ ...p, contacto_publico: null, preparacao_min: 60, dias_marcados: [], tem_tudo: p !== VAZIO }));
         },
       },
       emitir: { query: async () => undefined },
     };
-    const r = await pontoDoRascunho(leitura, pedido, luanda("2026-12-21T10:00"));
+    const r = await pontoDoRascunho(leitura, { levantamentoPontoId: pedido, linhas: LINHAS }, luanda("2026-12-21T10:00"));
     assert.equal("motivo" in r ? `${r.motivo}:${r.pontos.length}` : r.nome, esperado);
   });
 }

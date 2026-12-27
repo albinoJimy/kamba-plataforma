@@ -543,6 +543,13 @@ class TestExportacao(ComOffboarding):
                 "INSERT INTO platform.pickup_points (tenant_id, nome, endereco, horario, preparacao_min, actor_type, actor_id) "
                 "VALUES (%s, %s, 'Rua de ensaio', '{08:00-18:00,\"\",\"\",\"\",\"\",\"\",\"\"}', 0, 'owner', 'ensaio')",
                 (tenant, f"ponto {sku}"))
+            # KAM-391: dois sitios com stock, e o artigo repartido por eles.
+            self.cur.execute(
+                "WITH p AS (INSERT INTO platform.stock_points (tenant_id, nome, actor_type, actor_id) "
+                "  VALUES (%s, %s, 'owner', 'ensaio'), (%s, %s, 'owner', 'ensaio') "
+                "  RETURNING tenant_id, id) "
+                "INSERT INTO platform.stock_levels (tenant_id, sku, ponto_id, quantidade) SELECT tenant_id, %s, id, 0 FROM p",
+                (tenant, f"armazem {sku}", tenant, f"loja {sku}", sku))
             self.cur.execute(
                 "INSERT INTO platform.bank_entries (tenant_id, data_movimento, valor_minor, referencia, origem, "
                 "actor_type, actor_id) VALUES (%s, '2026-12-24', 100, upper(%s), 'escrita', 'owner', 'ensaio')",
@@ -590,6 +597,8 @@ class TestExportacao(ComOffboarding):
         self.assertEqual(r["manifesto"]["coleccoes"]["ofertas"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["zonas_de_entrega"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["pontos_de_levantamento"], 1)
+        self.assertEqual(r["manifesto"]["coleccoes"]["pontos_de_stock"], 2)
+        self.assertEqual(r["manifesto"]["coleccoes"]["stock_por_ponto"], 2)
         self.assertEqual(r["manifesto"]["coleccoes"]["entradas_do_banco"], 1)
         self.assertIn("devolucoes", r["manifesto"]["coleccoes"])
         self.assertEqual(r["manifesto"]["coleccoes"]["preparacoes"], 1)
@@ -606,7 +615,7 @@ class TestExportacao(ComOffboarding):
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         ficheiros = self.ficheiros(r["ref"])
         manifesto = json.loads(ficheiros.pop("manifesto.json"))
-        self.assertEqual(manifesto["versao"], "1.12.0")
+        self.assertEqual(manifesto["versao"], "1.14.0")
         self.assertEqual(sorted(f["nome"] for f in manifesto["ficheiros"]), sorted(ficheiros))
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])

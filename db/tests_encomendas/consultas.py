@@ -119,9 +119,12 @@ SQL_LIGAR_ENTREGA = exigir("SQL_LIGAR_ENTREGA")
 # `test_reservas.py`, `test_expiracao.py` e `test_idempotencia_de_reservas.py`.
 SQL_LER_OFERTA = exigir_das_reservas("SQL_LER_OFERTA")
 SQL_RESERVAR = exigir_das_reservas("SQL_RESERVAR")
+SQL_LIVRES_POR_PONTO = exigir_das_reservas("SQL_LIVRES_POR_PONTO")
 SQL_DEVOLVER_STOCK = exigir_das_reservas("SQL_DEVOLVER_STOCK")
 SQL_LER_RESERVAS = exigir_das_reservas("SQL_LER_RESERVAS")
 SQL_CONSUMIR = exigir_das_reservas("SQL_CONSUMIR")
+SQL_TRANCAR_PARA_LIBERTAR = exigir_das_reservas("SQL_TRANCAR_PARA_LIBERTAR")
+SQL_TRANCAR_OFERTAS_DA_ENCOMENDA = exigir_das_reservas("SQL_TRANCAR_OFERTAS_DA_ENCOMENDA")
 SQL_LIBERTAR = exigir_das_reservas("SQL_LIBERTAR")
 SQL_LIBERTAR_UMA = exigir_das_reservas("SQL_LIBERTAR_UMA")
 SQL_CONFIRMAR = exigir_das_reservas("SQL_CONFIRMAR")
@@ -136,9 +139,12 @@ SQL_ATRASO_DA_LIBERTACAO = exigir_das_reservas("SQL_ATRASO_DA_LIBERTACAO")
 EXERCITADAS_DAS_RESERVAS = (
     "SQL_LER_OFERTA",
     "SQL_RESERVAR",
+    "SQL_LIVRES_POR_PONTO",
     "SQL_DEVOLVER_STOCK",
     "SQL_LER_RESERVAS",
     "SQL_CONSUMIR",
+    "SQL_TRANCAR_OFERTAS_DA_ENCOMENDA",
+    "SQL_TRANCAR_PARA_LIBERTAR",
     "SQL_LIBERTAR",
     "SQL_LIBERTAR_UMA",
     "SQL_CONFIRMAR",

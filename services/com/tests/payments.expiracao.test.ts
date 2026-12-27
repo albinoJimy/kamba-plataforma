@@ -35,9 +35,12 @@ import {
   SQL_CONSUMIR,
   SQL_DEVOLVER_STOCK,
   SQL_LER_OFERTA,
+  SQL_LIVRES_POR_PONTO,
   SQL_LER_RESERVAS,
   SQL_LIBERTAR,
   SQL_RESERVAR,
+  SQL_TRANCAR_OFERTAS_DA_ENCOMENDA,
+  SQL_TRANCAR_PARA_LIBERTAR,
 } from "../src/reservations/consultas.ts";
 import { SQL_MERCHANT_DO_TENANT } from "../src/repo-base/index.ts";
 
@@ -152,6 +155,7 @@ function baseFalsa(inicial: Inicial) {
       if (sql === SQL_TRANCAR_ENCOMENDA) return { rows: [{ id: ORDEM }], rowCount: 1 };
       if (sql === SQL_LER) return { rows: [linha()], rowCount: 1 };
       if (sql === SQL_LER_RESERVAS) return { rows: reservas.map((r) => ({ ...r })), rowCount: reservas.length };
+      if (sql === SQL_TRANCAR_PARA_LIBERTAR || sql === SQL_TRANCAR_OFERTAS_DA_ENCOMENDA) return { rows: [], rowCount: 0 };
       if (sql === SQL_LIBERTAR) {
         assert.ok(sql.includes("estado = 'ativa'"), "o SQL_LIBERTAR perdeu o predicado");
         const mudadas = reservas.filter((r) => r.estado === "ativa");
@@ -176,6 +180,8 @@ function baseFalsa(inicial: Inicial) {
         reservada += qty;
         return { rows: [{ sku: valores[1] }], rowCount: 1 };
       }
+      // KAM-391: um artigo por repartir.
+      if (sql === SQL_LIVRES_POR_PONTO) return { rows: [], rowCount: 0 };
       if (sql === SQL_LER_OFERTA) {
         // A oferta existe: zero linhas no `SQL_RESERVAR` e falta de stock.
         return { rows: [{ sku: valores[1], stock_modo: "garantido" }], rowCount: 1 };

@@ -297,7 +297,7 @@ que confirma com o valor que viu na app do banco.
   imagem. O nome do ficheiro não se lê nem se guarda.
 - **Uma fotografia mandada como documento é uma imagem**, com a limpeza dos metadados e os limites dela.
 - **Uma descarga que falhou repete-se fora da fila da entrada**, na `med-recuperar`: oito tentativas, a dobrar desde 30 s (*proposta*), cerca
-  de uma hora. Só para quem tem uma transferência por pagar. O cliente não espera: a resposta diz que o ficheiro ainda está a ser guardado. Se a fila
+  de uma hora. Só para quem tem uma transferência por pagar. O cliente não espera: a resposta diz que o ficheiro ainda não ficou guardado e que a loja o pode pedir outra vez. Se a fila
   não a aceitou, ou ao fim de três horas, o painel diz que não chegou.
 - **O dono abre-o no painel, pela página do pagamento.** A credencial do painel só grava, e por isso é o `onboarding-lote` que lê, e só um
   ficheiro junto a uma cobrança daquela encomenda, daquela loja e dentro do prazo. A imagem abre sozinha e sem poder correr nada; o PDF descarrega-se.

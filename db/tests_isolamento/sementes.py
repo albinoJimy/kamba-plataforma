@@ -1254,6 +1254,15 @@ def _ponto_de_levantamento(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _ponto_de_stock(cursor, tenant_id: str, canario: str) -> None:
+    """Um ponto de stock (KAM-391). O canario vai no `actor_id`, como na de cima."""
+    cursor.execute(
+        "INSERT INTO platform.stock_points (tenant_id, nome, activo, actor_type, actor_id) "
+        "VALUES (%s, 'Armazem de ensaio', false, 'owner', %s)",
+        (tenant_id, canario),
+    )
+
+
 def _decisao_do_dono(cursor, tenant_id: str, canario: str) -> None:
     """Uma decisao sobre o caso de reembolso ja semeado (KAM-404). O canario vai no `actor_id`.
 
@@ -2322,6 +2331,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "pickup_points"): Receita(
         _ponto_de_levantamento, "actor_id", "preparacao_min", 1, semeador="admin"
     ),
+    # KAM-391: os pontos de stock, com a mesma forma.
+    ("platform", "stock_points"): Receita(
+        _ponto_de_stock, "actor_id", "activo", False, semeador="admin"
+    ),
     ("platform", "events_outbox"): Receita(
         _evento_no_outbox, "agregado_id", None, None, semeador="admin"
     ),
@@ -2466,6 +2479,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
 #: importa para quem ler esta lista a procura de um padrao: «sem receita» nao
 #: significa sempre «append-only».
 SEM_RECEITA_COM_RAZAO = {
+    # KAM-391: a quantidade de um artigo num ponto. O texto dela e o `sku` da oferta, que a FK exige: a
+    # receita precisava de uma segunda oferta por loja, e os testes contam uma. Le-se e escreve-se de
+    # outra loja em `../tests_encomendas/test_pontos_de_stock.py`.
+    ("platform", "stock_levels"),
     ("platform", "audit_heads"),
     ("platform", "audit_log"),
     ("platform", "tool_audit"),
@@ -2965,6 +2982,8 @@ ORDEM = (
     ("platform", "delivery_addresses"),
     # KAM-397: idem, com o ponto de levantamento.
     ("platform", "pickup_points"),
+    # KAM-391: aponta o de levantamento, e a semente dele nao o leva.
+    ("platform", "stock_points"),
     # KAM-009: as duas so tem FK para `tenants`, e por isso ficam no fim.
     ("platform", "tenant_usage"),
     ("platform", "usage_ledger"),

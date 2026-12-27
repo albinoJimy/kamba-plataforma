@@ -68,6 +68,7 @@ from .arestas import (
     PONTO_INDISPONIVEL,
     PONTO_POR_ESCOLHER,
     PONTO_POR_LER,
+    PONTO_SEM_STOCK,
     NADA_COM_TUDO,
     NADA_NESSE_PRECO,
     PESQUISA_EXPIRADA,
@@ -589,6 +590,17 @@ TEXTOS_DO_LEVANTAMENTO: Final = {
     "ponto_indisponivel": (
         "Esse ponto de levantamento já não está disponível. Escolha outro na lista."
     ),
+    # KAM-391, *propostas*: nem todos os pontos tem o carrinho inteiro. A segunda sai com a lista
+    # do «Mudar carrinho».
+    "ponto_sem_tudo": "Nesse ponto não há tudo o que pediu. Escolha outro na lista.",
+    "nenhum_com_tudo": (
+        "Nenhum ponto de levantamento tem, sozinho, tudo o que pediu. O que quer mudar no carrinho?"
+    ),
+    # Um so artigo: ou so ha menos do que pediu, ou esta num armazem onde ninguem levanta.
+    "nenhum_com_o_artigo": (
+        "Nenhum ponto de levantamento tem agora este artigo nessa quantidade. Pode mudar o carrinho "
+        "ou falar com um colega da loja."
+    ),
     # Estas duas oferecem o colega: o `compose` poe o botao dele ao lado (KAM-341).
     "sem_pontos": (
         "A loja ainda não indicou onde se levantam os pedidos, e por isso não consigo "
@@ -814,7 +826,8 @@ TEXTOS_DA_REVISAO: Final = {
     "desistir": "Se desistir, basta não pagar: não tem custos.",
     "desistir_na_entrega": "Se desistir, avise a loja antes da entrega.",
     "alterar_o_que": "O que quer alterar no pedido? O carrinho fica guardado.",
-    "ponto_unico": "A loja só tem este ponto de levantamento.",
+    # KAM-391: a loja pode ter outros, sem tudo o que o pedido leva.
+    "ponto_unico": "Este é o único ponto onde pode levantar este pedido.",
     # Com o carrinho e o botao; a segunda, quando nenhum artigo sobrou.
     "refeito": "Este é o pedido que expirou, com os preços de agora. Pode confirmá-lo já a seguir.",
     "refeito_sem_artigos": "Fui ver o pedido que expirou.",
@@ -938,6 +951,7 @@ FRASE_DO_AVISO: Final = {
     SEM_PEDIDOS_POR_CONCLUIR: TEXTOS_DA_CONSULTA["sem_pedidos"],
     PONTO_POR_ESCOLHER: TEXTOS_DO_LEVANTAMENTO["qual_ponto"],
     PONTO_INDISPONIVEL: TEXTOS_DO_LEVANTAMENTO["ponto_indisponivel"],
+    PONTO_SEM_STOCK: TEXTOS_DO_LEVANTAMENTO["ponto_sem_tudo"],
     LOJA_SEM_PONTOS: TEXTOS_DO_LEVANTAMENTO["sem_pontos"],
     PONTO_POR_LER: TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"],
     SEM_ENTREGA: TEXTOS_DA_ENTREGA["sem_entrega"],

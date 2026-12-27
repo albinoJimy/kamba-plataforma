@@ -12,6 +12,8 @@
  * ARR-5;Arroz 5 kg;mercearia;fixo;12500;40
  * ```
  *
+ * Com a `COM_CODIGO_DE_BARRAS` ligada (KAM-385), aceita-se também a coluna `codigo_barras`.
+ *
  * Só o `sku` é obrigatório, e a ordem das colunas é livre. **Uma célula vazia ou
  * uma coluna ausente quer dizer «não mexer»**, nunca zero: o dono que só quer
  * actualizar o stock manda `sku;stock`, e um stock por preencher não esgota o
@@ -25,7 +27,7 @@
  * - O «CSV» simples do Excel sai em Windows-1252, e o «CSV UTF-8» traz BOM.
  *   Tenta-se UTF-8 estrito e, se não for, Windows-1252.
  * - Um código de barras numa célula numérica sai `5,60123E+12`: os algarismos do
- *   fim perderam-se. Esse `sku` recusa-se, porque dois produtos diferentes
+ *   fim perderam-se. Esse `sku`, ou esse código, recusa-se, porque dois produtos diferentes
  *   passavam a ter o mesmo.
  *
  * ## O preço escreve-se em Kz inteiros e sai em unidade menor
@@ -38,16 +40,19 @@
  * ## Um `sku` repetido recusa todas as linhas em que aparece
  *
  * O ficheiro diz duas coisas sobre o mesmo produto e nada diz qual vale. Ficar
- * com a primeira (ou a última) era escolher pelo dono em silêncio.
+ * com a primeira (ou a última) era escolher pelo dono em silêncio. O mesmo código de barras em
+ * dois produtos recusa os dois, pela mesma razão.
  */
 
-import { CATEGORIAS_DE_PRODUTO, eCategoriaDeProduto } from "@kamba/core-ts/trust";
+import { CATEGORIAS_DE_PRODUTO, codigoComparavel, eCategoriaDeProduto, lerCodigoDeBarras } from "@kamba/core-ts/trust";
 
 import { PRECO_TIPOS, SOB_CONSULTA, type CategoriaDeProduto, type PrecoTipo } from "./contrato.ts";
 
 /** As colunas do modelo publicado. *Proposta*. */
 export const COLUNAS_DA_FOLHA = ["sku", "nome", "categoria", "preco_tipo", "preco_kz", "stock"] as const;
-export type ColunaDaFolha = (typeof COLUNAS_DA_FOLHA)[number];
+/** A coluna que só existe com a `COM_CODIGO_DE_BARRAS` (KAM-385). */
+export const COLUNA_DO_CODIGO = "codigo_barras";
+export type ColunaDaFolha = (typeof COLUNAS_DA_FOLHA)[number] | typeof COLUNA_DO_CODIGO;
 
 /** O tecto do ficheiro, em octetos. ***Proposta***: 1 MiB. */
 export const BYTES_MAXIMOS_DA_FOLHA = 1024 * 1024;
@@ -89,6 +94,9 @@ export const RECUSAS_DA_LINHA = [
   "preco_em_falta",
   "preco_em_sob_consulta",
   "stock_invalido",
+  "codigo_barras_invalido",
+  "codigo_barras_em_notacao_cientifica",
+  "codigo_barras_repetido",
   "nada_a_mudar",
 ] as const;
 export type RecusaDaLinha = (typeof RECUSAS_DA_LINHA)[number];
@@ -102,6 +110,7 @@ export interface LinhaDaFolha {
   readonly categoria?: CategoriaDeProduto;
   readonly preco?: { readonly tipo: PrecoTipo; readonly minor: bigint | null };
   readonly stock?: number;
+  readonly codigoBarras?: string;
 }
 
 export interface LinhaRecusada {
@@ -123,8 +132,11 @@ function cortar(texto: string, maximo: number): string {
   return Array.from(texto).slice(0, maximo).join("");
 }
 
+/** Um número que a folha de cálculo encurtou: os algarismos do fim perderam-se. */
+const EM_NOTACAO_CIENTIFICA = /^\d+([.,]\d+)?E\+?\d+$/i;
+
 /** Lê a folha. `precoMaximoMinor` é o do painel (`PAINEL_PRECO_MAXIMO_KZ`). */
-export function lerFolha(bytes: Uint8Array, precoMaximoMinor: bigint): LeituraDaFolha {
+export function lerFolha(bytes: Uint8Array, precoMaximoMinor: bigint, codigoDeBarras = false): LeituraDaFolha {
   if (bytes.byteLength > BYTES_MAXIMOS_DA_FOLHA) return { tipo: "recusada", motivo: "demasiado_grande" };
   const texto = descodificar(bytes);
   if (texto === null) return { tipo: "recusada", motivo: "nao_e_csv" };
@@ -139,7 +151,7 @@ export function lerFolha(bytes: Uint8Array, precoMaximoMinor: bigint): LeituraDa
   const nomeadas = cabecalho.celulas.slice(0, cabecalho.celulas.findLastIndex((c) => c.trim() !== "") + 1);
   for (const celula of nomeadas) {
     const nome = celula.trim().toLowerCase();
-    if (!(COLUNAS_DA_FOLHA as readonly string[]).includes(nome)) {
+    if (!(COLUNAS_DA_FOLHA as readonly string[]).includes(nome) && !(codigoDeBarras && nome === COLUNA_DO_CODIGO)) {
       return { tipo: "recusada", motivo: "coluna_desconhecida", coluna: cortar(celula.trim(), 40) };
     }
     if (colunas.includes(nome as ColunaDaFolha)) return { tipo: "recusada", motivo: "coluna_repetida", coluna: nome };
@@ -150,6 +162,7 @@ export function lerFolha(bytes: Uint8Array, precoMaximoMinor: bigint): LeituraDa
   if (dados.length > LINHAS_MAXIMAS_DA_FOLHA) return { tipo: "recusada", motivo: "linhas_a_mais" };
 
   const vezes = new Map<string, number>();
+  const vezesDoCodigo = new Map<string, number>();
   const lidas = dados.map((registo) => {
     const valores: Partial<Record<ColunaDaFolha, string>> = {};
     colunas.forEach((coluna, i) => {
@@ -159,14 +172,24 @@ export function lerFolha(bytes: Uint8Array, precoMaximoMinor: bigint): LeituraDa
     // Conta-se antes de validar: uma linha recusada por outra razão continua a
     // contradizer a linha boa com o mesmo `sku`.
     if (valores.sku !== undefined) vezes.set(valores.sku, (vezes.get(valores.sku) ?? 0) + 1);
-    return { numero: registo.numero, valores, aMais: registo.celulas.slice(colunas.length).some((c) => c.trim() !== "") };
+    const codigo = lerCodigoDeBarras(valores.codigo_barras ?? "");
+    const comparavel = codigo === null ? "" : codigoComparavel(codigo);
+    if (codigo !== null) vezesDoCodigo.set(comparavel, (vezesDoCodigo.get(comparavel) ?? 0) + 1);
+    return { numero: registo.numero, valores, comparavel, aMais: registo.celulas.slice(colunas.length).some((c) => c.trim() !== "") };
   });
 
   const linhas: LinhaDaFolha[] = [];
   const recusadas: LinhaRecusada[] = [];
-  for (const { numero, valores, aMais } of lidas) {
+  for (const { numero, valores, comparavel, aMais } of lidas) {
     const repetido = valores.sku !== undefined && (vezes.get(valores.sku) ?? 0) > 1;
-    const lida = aMais ? "colunas_a_mais" : repetido ? "sku_repetido" : lerLinha(numero, valores, precoMaximoMinor);
+    const codigoRepetido = (vezesDoCodigo.get(comparavel) ?? 0) > 1;
+    const lida = aMais
+      ? "colunas_a_mais"
+      : repetido
+        ? "sku_repetido"
+        : codigoRepetido
+          ? "codigo_barras_repetido"
+          : lerLinha(numero, valores, precoMaximoMinor);
     if (typeof lida === "string") {
       recusadas.push({ numero, sku: valores.sku === undefined ? null : cortar(valores.sku, CARACTERES_MAXIMOS_DO_SKU), motivo: lida });
     } else {
@@ -182,7 +205,7 @@ function lerLinha(
   precoMaximoMinor: bigint,
 ): LinhaDaFolha | RecusaDaLinha {
   if (v.sku === undefined) return "sku_em_falta";
-  if (/^\d+([.,]\d+)?E\+?\d+$/i.test(v.sku)) return "sku_em_notacao_cientifica";
+  if (EM_NOTACAO_CIENTIFICA.test(v.sku)) return "sku_em_notacao_cientifica";
   if (v.sku.length > CARACTERES_MAXIMOS_DO_SKU || TEM_CONTROLO.test(v.sku)) return "sku_invalido";
   if (v.nome !== undefined && (v.nome.length > CARACTERES_MAXIMOS_DO_NOME || TEM_CONTROLO.test(v.nome))) {
     return "nome_invalido";
@@ -199,7 +222,14 @@ function lerLinha(
     if (inteiro === null || inteiro > BigInt(STOCK_MAXIMO_DA_FOLHA)) return "stock_invalido";
     stock = Number(inteiro);
   }
-  if (v.nome === undefined && categoria === undefined && preco === null && stock === undefined) return "nada_a_mudar";
+  let codigoBarras: string | undefined;
+  if (v.codigo_barras !== undefined) {
+    if (EM_NOTACAO_CIENTIFICA.test(v.codigo_barras)) return "codigo_barras_em_notacao_cientifica";
+    codigoBarras = lerCodigoDeBarras(v.codigo_barras) ?? undefined;
+    if (codigoBarras === undefined) return "codigo_barras_invalido";
+  }
+  const mudancas = [v.nome, categoria, preco ?? undefined, stock, codigoBarras];
+  if (mudancas.every((m) => m === undefined)) return "nada_a_mudar";
   return {
     numero,
     sku: v.sku,
@@ -207,6 +237,7 @@ function lerLinha(
     ...(categoria === undefined ? {} : { categoria }),
     ...(preco === null ? {} : { preco }),
     ...(stock === undefined ? {} : { stock }),
+    ...(codigoBarras === undefined ? {} : { codigoBarras }),
   };
 }
 

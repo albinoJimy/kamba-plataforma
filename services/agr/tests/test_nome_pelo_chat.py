@@ -361,10 +361,21 @@ class TestNoPublicado(_ComOMundo):
         ingestao, sku, _botao = self._publicado()
         antes, rascunhos = self._oferta(sku), len(self.m.registo.rascunhos)
         self.m.screening.decisao_forcada = ResultadoDoScreen(
-            "condicional", ("moda", "classificador_indisponivel"), "1.0.0+m.2", 0.0
+            "condicional", ("moda", "classificador_parcial"), "1.0.0+m.2", 0.0
         )
         _f, texto, _ = self.m.turno(f"{regras.referencia_do_produto(ingestao)} nome: Camisa de linho")
         self._diz(texto, conversa.MSG_NOME_EM_REVISAO)
+        self.assertEqual(len(self.m.registo.rascunhos), rascunhos)
+        self.assertEqual(self._oferta(sku), antes)
+
+    def test_o_classificador_sem_resposta_nao_escreve_e_pede_para_repetir(self) -> None:
+        ingestao, sku, _botao = self._publicado()
+        antes, rascunhos = self._oferta(sku), len(self.m.registo.rascunhos)
+        self.m.screening.decisao_forcada = ResultadoDoScreen(
+            "condicional", ("moda", "classificador_indisponivel"), "1.0.0+m.2", 0.0
+        )
+        _f, texto, _ = self.m.turno(f"{regras.referencia_do_produto(ingestao)} nome: Camisa de linho")
+        self._diz(texto, conversa.MSG_NOME_POR_CONFIRMAR)
         self.assertEqual(len(self.m.registo.rascunhos), rascunhos)
         self.assertEqual(self._oferta(sku), antes)
 

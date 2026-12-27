@@ -533,6 +533,15 @@ def ajuda_na_pesquisa_ligada() -> bool:
     return ligada and os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
 
 
+#: KAM-385. O codigo de barras encontra o artigo, e a referencia tambem sem os hifenes: so `ligada` a
+#: liga, e so com a ajuda na pesquisa, que e quem le a referencia. A base tem de levar a `0149`.
+VARIAVEL_DO_CODIGO_DO_ARTIGO = "KAMBA_CODIGO_DO_ARTIGO"
+
+
+def codigo_do_artigo_ligado() -> bool:
+    return ajuda_na_pesquisa_ligada() and os.environ.get(VARIAVEL_DO_CODIGO_DO_ARTIGO, "") == "ligada"
+
+
 #: KAM-361. A referencia de pagamento espera pelo pedido registado, e o registo de
 #: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
 VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
@@ -850,6 +859,7 @@ def main() -> int:
                 esgotados_no_fim=os.environ.get(VARIAVEL_DOS_ESGOTADOS_NO_FIM, "") == "ligada",
                 com_filtros=os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada",
                 com_referencia=ajuda_na_pesquisa_ligada(),
+                com_codigo=codigo_do_artigo_ligado(),
                 # KAM-412: o que se procurou, sem o texto do cliente.
                 contar_procura=(
                     (lambda erro: log.warn(outcome="procura_do_dia", error_code=codigo_com_classe("contagem_perdida", erro)))
@@ -1391,6 +1401,7 @@ def main() -> int:
             log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
         ),
         "ajuda_na_pesquisa": ajuda_na_pesquisa_ligada(),
+        "codigo_do_artigo": codigo_do_artigo_ligado(),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.
         "pagamento_depois_do_registo": pagamento_depois_do_registo,

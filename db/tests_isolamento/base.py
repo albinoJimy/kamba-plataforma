@@ -105,6 +105,16 @@ class ComDoisTenants(ComBase):
             if sementes.RECEITAS[(schema, tabela)].leitura_do_papel
         ]
 
+    def uma_a_uma(self, tabelas):
+        """As mesmas, e fecha as ligacoes de cada uma antes de passar a seguinte.
+
+        Uma ligacao por tabela ate ao fim do teste passou das que a base da a um papel comum, quando
+        a KAM-391 trouxe mais duas tabelas.
+        """
+        for tabela in tabelas:
+            yield tabela
+            self._fechar_conexoes()
+
     def por_tabela_sem_leitura(self):
         """As tabelas que o papel escreve e **nao** le."""
         return [

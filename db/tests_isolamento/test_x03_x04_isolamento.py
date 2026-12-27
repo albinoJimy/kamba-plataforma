@@ -58,7 +58,7 @@ class TestX03LeituraCruzada(ComDoisTenants):
                 self.assertIn("42501", str(apanhado.exception))
 
     def test_a_ve_as_suas_linhas_e_nenhuma_de_b(self) -> None:
-        for schema, tabela, coluna, receita in self.por_tabela():
+        for schema, tabela, coluna, receita in self.uma_a_uma(self.por_tabela()):
             with self.subTest(tabela=f"{schema}.{tabela}"):
                 cursor = self.cursor_de(receita.papel, self.a.id)
                 linhas = _linhas(cursor, f"SELECT * FROM {schema}.{tabela}")
@@ -78,7 +78,7 @@ class TestX03LeituraCruzada(ComDoisTenants):
 
     def test_e_simetrico(self) -> None:
         """B tambem nao ve A: uma politica que so funcionasse num sentido passava acima."""
-        for schema, tabela, _, receita in self.por_tabela():
+        for schema, tabela, _, receita in self.uma_a_uma(self.por_tabela()):
             with self.subTest(tabela=f"{schema}.{tabela}"):
                 cursor = self.cursor_de(receita.papel, self.b.id)
                 texto = " ".join(
@@ -91,7 +91,7 @@ class TestX03LeituraCruzada(ComDoisTenants):
 
     def test_procurar_o_canario_de_b_por_valor_nao_o_encontra(self) -> None:
         """Um `WHERE` que nomeia a linha de B nao a traz: a politica soma-se por E."""
-        for schema, tabela, _, receita in self.por_tabela():
+        for schema, tabela, _, receita in self.uma_a_uma(self.por_tabela()):
             with self.subTest(tabela=f"{schema}.{tabela}"):
                 cursor = self.cursor_de(receita.papel, self.a.id)
                 consulta = (
@@ -109,7 +109,7 @@ class TestX03LeituraCruzada(ComDoisTenants):
                 self.assertEqual(encontradas, [(0,)])
 
     def test_um_contexto_de_tenant_inexistente_nao_ve_ninguem(self) -> None:
-        for schema, tabela, _, receita in self.por_tabela():
+        for schema, tabela, _, receita in self.uma_a_uma(self.por_tabela()):
             with self.subTest(tabela=f"{schema}.{tabela}"):
                 cursor = self.cursor_de(receita.papel, str(uuid.uuid4()))
                 self.assertEqual(
@@ -167,7 +167,7 @@ class TestX04SemContexto(ComDoisTenants):
     """Sem `SET LOCAL`, zero linhas e nenhuma escrita. Falha fechada."""
 
     def test_sem_contexto_cada_tabela_devolve_zero_linhas(self) -> None:
-        for schema, tabela, _, receita in self.por_tabela():
+        for schema, tabela, _, receita in self.uma_a_uma(self.por_tabela()):
             with self.subTest(tabela=f"{schema}.{tabela}"):
                 cursor = self.cursor_de(receita.papel)
                 self.assertEqual(
@@ -176,7 +176,7 @@ class TestX04SemContexto(ComDoisTenants):
 
     def test_com_o_contexto_vazio_tambem(self) -> None:
         """`''` e o que a variavel vale depois de um `SET LOCAL` expirar."""
-        for schema, tabela, _, receita in self.por_tabela():
+        for schema, tabela, _, receita in self.uma_a_uma(self.por_tabela()):
             with self.subTest(tabela=f"{schema}.{tabela}"):
                 cursor = self.cursor_de(receita.papel)
                 definir_contexto(cursor, None)
@@ -191,7 +191,7 @@ class TestX04SemContexto(ComDoisTenants):
         `events_dlq` do `WITH CHECK`: a unica tabela em que `kamba_app`
         escreve as cegas ficava sem teste de escrita cruzada nenhum.
         """
-        for schema, tabela, _, receita in self.por_tabela_que_escreve():
+        for schema, tabela, _, receita in self.uma_a_uma(self.por_tabela_que_escreve()):
             with self.subTest(tabela=f"{schema}.{tabela}"):
                 cursor = self.cursor_de(receita.papel)
                 self._inserir_tem_de_falhar(cursor, receita, self.a.id)
@@ -213,7 +213,7 @@ class TestX04SemContexto(ComDoisTenants):
 
     def test_um_contexto_que_nao_e_uuid_e_erro_e_nao_linhas(self) -> None:
         """Falha fechada pelo lado ruidoso: o `::uuid` da politica rebenta."""
-        for schema, tabela, _, receita in self.por_tabela():
+        for schema, tabela, _, receita in self.uma_a_uma(self.por_tabela()):
             with self.subTest(tabela=f"{schema}.{tabela}"):
                 cursor = self.cursor_de(receita.papel)
                 definir_contexto(cursor, "nao-e-um-uuid")
@@ -241,7 +241,7 @@ class TestEscritaCruzada(ComDoisTenants):
         ler precisa deste teste **mais** do que as outras, porque nela a
         politica e a unica coisa entre o produtor e a linha do vizinho.
         """
-        for schema, tabela, _, receita in self.por_tabela_que_escreve():
+        for schema, tabela, _, receita in self.uma_a_uma(self.por_tabela_que_escreve()):
             with self.subTest(tabela=f"{schema}.{tabela}"):
                 cursor = self.cursor_de(receita.papel, self.a.id)
                 alvo = str(uuid.uuid4()) if tabela == "tenants" else self.b.id

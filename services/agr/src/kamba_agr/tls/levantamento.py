@@ -22,9 +22,11 @@ from .erros import Fact
 #: Porque e que o COM nao deu um ponto. Lista **fechada**: a do `levantamento/escolha.ts`.
 PONTO_EM_FALTA: Final = "ponto_em_falta"
 PONTO_INDISPONIVEL: Final = "ponto_indisponivel"
+#: KAM-391. O pedido, ou todos, nao tem o carrinho inteiro. Os `pontos` sao os que o tem.
+PONTO_SEM_STOCK: Final = "ponto_sem_stock"
 LOJA_SEM_PONTOS: Final = "loja_sem_pontos"
 PRAZO: Final = "prazo"
-MOTIVOS: Final = (PONTO_EM_FALTA, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PRAZO)
+MOTIVOS: Final = (PONTO_EM_FALTA, PONTO_INDISPONIVEL, PONTO_SEM_STOCK, LOJA_SEM_PONTOS, PRAZO)
 
 MESES: Final = (
     "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -204,6 +206,7 @@ __all__ = [
     "MOTIVOS",
     "PONTO_EM_FALTA",
     "PONTO_INDISPONIVEL",
+    "PONTO_SEM_STOCK",
     "PRAZO",
     "ROTULO_DO_CONTACTO",
     "detalhe",

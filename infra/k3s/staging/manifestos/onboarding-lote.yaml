@@ -85,7 +85,7 @@ items:
                 - name: "KAMBA_PAUSA_COM_PRAZO"
                   value: "ligada"
                 - name: "KAMBA_RELEITURA_DOS_CONTEUDOS"
-                  value: "desligada"
+                  value: "ligada"
                 - name: "KAMBA_SMS_PROVIDER"
                   value: "kassala"
                 - name: "LOTE_PORT"

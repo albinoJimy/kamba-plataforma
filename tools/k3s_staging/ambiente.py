@@ -83,8 +83,8 @@ _DOIS_SALTOS = {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2"
 
 #: KAM-499: onde a releitura dos conteudos esta parada. **Liga-se tirando daqui o ambiente** e gerando os
 #: manifestos: a tarefa arranca, e o alerta da espera passa a contar. Gasta com o classificador, e liga-la e
-#: ordem do fundador, nos dois.
-RELEITURA_PARADA_EM = ("staging", "prod")
+#: ordem do fundador, nos dois. Em `staging` deu-a a 2026-12-26, ate 3 USD por mes.
+RELEITURA_PARADA_EM = ("prod",)
 
 
 def _parada(nome: str) -> dict[str, str]:

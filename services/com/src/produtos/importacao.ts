@@ -60,11 +60,20 @@ import {
   SQL_RECUSAR_LINHA_DA_IMPORTACAO,
   SQL_TRANCAR_IMPORTACAO,
   SQL_ULTIMA_IMPORTACAO,
+  SQL_SKUS_EM_RASCUNHO,
   SQL_ULTIMA_IMPORTACAO_DO_FICHEIRO,
 } from "./consultas.ts";
 import type { EstadoDaOferta } from "./contrato.ts";
 import { lerFolha, type LinhaDaFolha, type RecusaDaFolha, type RecusaDaLinha } from "./folha.ts";
-import { ajustarStock, lerParaEscrita, publishProduct, upsertProductDraft } from "./produtos.ts";
+import {
+  ajustarStock,
+  codigoEmUso,
+  gravarCodigoDeBarras,
+  lerParaEscrita,
+  publishProduct,
+  repartidoPorPontos,
+  upsertProductDraft,
+} from "./produtos.ts";
 
 /** Porque se recusa uma linha ao aplicá-la. Lista fechada, ao lado das `RECUSAS_DA_LINHA`. */
 export const RECUSAS_AO_APLICAR = [
@@ -72,6 +81,8 @@ export const RECUSAS_AO_APLICAR = [
   "produto_arquivado",
   "variacao_por_confirmar",
   "abaixo_do_reservado",
+  "codigo_barras_de_outro_produto",
+  "stock_repartido",
   "mudou_entretanto",
   "recusada_pela_base",
 ] as const;
@@ -125,6 +136,8 @@ export type RespostaDaImportacao =
   | { readonly resultado: "em_curso" | "repetida" | "aceite"; readonly importacao: EstadoDaImportacao };
 
 export interface DependenciasDaImportacao {
+  /** A `COM_CODIGO_DE_BARRAS`: a folha aceita a coluna `codigo_barras` (KAM-385). */
+  readonly codigoDeBarras?: boolean;
   /** Uma transacção com o contexto do tenant (`comRegisto`). Lançar desfaz. */
   readonly abrir: <T>(ctx: Ctx, trabalho: (r: Registo) => Promise<T>) => Promise<T>;
   /** Passa um nome pelo screening e diz se se pode publicar. Lança com a base em baixo. */
@@ -206,7 +219,7 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
   async function iniciar(ctx: Ctx, pedido: PedidoDeImportacao): Promise<ResultadoFinal<RespostaDaImportacao>> {
     // O dono é quem responde pelos preços e pela publicação, como no `alterarOferta`.
     if (ctx.actor.kind !== "dono") return erro("VALIDATION_ERROR");
-    const folha = lerFolha(pedido.conteudo, pedido.precoMaximoMinor);
+    const folha = lerFolha(pedido.conteudo, pedido.precoMaximoMinor, deps.codigoDeBarras === true);
     if (folha.tipo === "recusada") {
       return ok({ resultado: "recusada", motivo: folha.motivo, coluna: folha.coluna ?? null });
     }
@@ -226,11 +239,18 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
       if (igual !== null) {
         const outrasOpcoes =
           igual["publicar"] !== pedido.publicar || igual["confirmar_variacao"] !== pedido.confirmarVariacao;
-        if (igual["id"] !== anterior?.["id"] || !outrasOpcoes) {
-          return ok({ resultado: "repetida", importacao: lerEstado(igual) });
+        const repetida = { resultado: "repetida" as const, importacao: lerEstado(igual) };
+        if (igual["id"] !== anterior?.["id"]) return ok(repetida);
+        const porEntrar = new Set(repetida.importacao.recusadas.map((l) => l.numero));
+        if (!outrasOpcoes) {
+          // KAM-500: o mesmo pedido outra vez só serve ao que ficou por publicar, e não toca no resto.
+          if (!pedido.publicar || repetida.importacao.porPublicar === 0) return ok(repetida);
+          const fora = await deps.abrir(ctx, (r) => r.repo.noTenant(SQL_SKUS_EM_RASCUNHO));
+          const emRascunho = new Set(fora.map((o) => String(o["sku"])));
+          linhasPorAplicar = folha.linhas.filter((l) => emRascunho.has(l.sku) && !porEntrar.has(l.numero));
+          if (linhasPorAplicar.length === 0) return ok(repetida);
         }
-        const porEntrar = new Set(lerEstado(igual).recusadas.map((l) => l.numero));
-        linhasPorAplicar = folha.linhas.map((l) => (porEntrar.has(l.numero) ? l : semStock(l)));
+        linhasPorAplicar = linhasPorAplicar.map((l) => (porEntrar.has(l.numero) ? l : semStock(l)));
       }
     }
 
@@ -242,7 +262,7 @@ export function importacoes(deps: DependenciasDaImportacao): Importacoes {
           publicar: pedido.publicar,
           confirmar_variacao: pedido.confirmarVariacao,
           linhas: JSON.stringify(linhasPorAplicar, (_chave, valor) => (typeof valor === "bigint" ? valor.toString() : valor)),
-          total: folha.linhas.length,
+          total: linhasPorAplicar.length,
           relatorio: JSON.stringify(folha.recusadas),
           criado_por: ctx.actor.id,
         },
@@ -406,8 +426,16 @@ async function aplicarLinha(
   if (linha.stock !== undefined && antes !== null && BigInt(linha.stock) < antes.stockReservada) {
     throw new LinhaRecusadaError("abaixo_do_reservado", Number(antes.stockReservada));
   }
+  if (linha.stock !== undefined && antes !== null && antes.stockQuantidade !== BigInt(linha.stock)) {
+    if (await repartidoPorPontos(r, linha.sku)) throw new LinhaRecusadaError("stock_repartido");
+  }
   if (!t.confirmarVariacao && antes !== null && variaDemais(antes.precoMinor, preco.minor)) {
     throw new LinhaRecusadaError("variacao_por_confirmar");
+  }
+  // A flag tambem conta na retoma de um ficheiro que entrou com ela ligada.
+  const mudaOCodigo = r.codigoDeBarras === true && linha.codigoBarras !== undefined && linha.codigoBarras !== antes?.codigoBarras;
+  if (mudaOCodigo && (await codigoEmUso(r, linha.sku, linha.codigoBarras!))) {
+    throw new LinhaRecusadaError("codigo_barras_de_outro_produto");
   }
 
   const categoria = linha.categoria ?? antes?.categoria ?? undefined;
@@ -434,6 +462,9 @@ async function aplicarLinha(
     const ajuste = await ajustarStock(r, { sku: linha.sku, qty: linha.stock, motivo: "ajuste_do_dono" });
     if (ajuste.tipo !== "ok") throw new LinhaRecusadaError("recusada_pela_base");
   }
+  if (mudaOCodigo) {
+    await gravarCodigoDeBarras(r, linha.sku, antes?.codigoBarras ?? null, linha.codigoBarras!, "importacao_do_dono");
+  }
   if (aPublicar !== null) {
     const publicada = await publishProduct(
       r,
@@ -454,7 +485,8 @@ async function aplicarLinha(
     antes.precoMinor !== preco.minor ||
     (linha.preco !== undefined && antes.precoValidoAte !== null) ||
     antes.categoria !== (categoria ?? null) ||
-    (linha.stock !== undefined && antes.stockQuantidade !== BigInt(linha.stock));
+    (linha.stock !== undefined && antes.stockQuantidade !== BigInt(linha.stock)) ||
+    mudaOCodigo;
   return { efeito: mudou ? "actualizada" : "igual", publicada };
 }
 

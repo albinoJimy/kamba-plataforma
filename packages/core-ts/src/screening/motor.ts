@@ -27,7 +27,10 @@ import {
 import { avaliarRegras, type DecisaoDasRegras, LIMIAR_DE_CONFIANCA, maxRestricao, type PoliticaCompilada } from "./regras.ts";
 import type { Decisao, EntradaDoScreen, Origem, ResultadoDoScreen, SujeitoTipo } from "./tipos.ts";
 
-/** A regra que diz que o classificador falhou e a decisão ficou `condicional`. */
+/**
+ * O classificador falhou. A linha é `condicional`, e nada se publica com ela, mas **não é uma decisão** (KAM-500): diz
+ * que alguém tentou publicar este texto e ninguém o leu. Quem lê decisões salta-a, e a releitura volta a ler.
+ */
 export const REGRA_CLASSIFICADOR_INDISPONIVEL = "classificador_indisponivel";
 /** O classificador responde a outros textos, e nunca a este (KAM-499): decide-se sem ele, e não se pergunta mais. */
 export const REGRA_CLASSIFICADOR_DESISTIU = "classificador_desistiu";
@@ -57,8 +60,18 @@ export interface EscritorDeDecisoes {
 
 /** As decisões gravadas para uma chave, pela ordem em que foram gravadas. */
 export interface LeitorDeDecisoes {
-  decisoes(chave: ChaveDaDecisao): Promise<readonly { readonly decisao: Decisao; readonly origem: Origem }[]>;
+  decisoes(chave: ChaveDaDecisao): Promise<readonly DecisaoGravada[]>;
 }
+
+export interface DecisaoGravada {
+  readonly decisao: Decisao;
+  readonly origem: Origem;
+  readonly regras: readonly string[];
+}
+
+/** Se a linha só diz que ninguém leu o texto. O mesmo na base: a `oferta_publicavel` e o `SQL_POR_REANALISAR`. */
+const semLeitura = (l: DecisaoGravada): boolean =>
+  l.origem !== "humano" && l.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL);
 
 export interface ChaveDaDecisao {
   readonly tenantId: string;
@@ -170,7 +183,8 @@ export async function screen(
 
 /** O produto não pode ser publicado. `motivo` é um identificador fechado, sem texto do produto. */
 export class NaoPublicavelError extends Error {
-  readonly motivo: "sem_decisao" | "bloqueada" | "por_rever";
+  /** `por_ler`: tentou-se, e o classificador não respondeu. Os outros dois são decisões. */
+  readonly motivo: "sem_decisao" | "por_ler" | "bloqueada" | "por_rever";
 
   constructor(motivo: NaoPublicavelError["motivo"]) {
     super(`produto nao publicavel: ${motivo}`);
@@ -199,19 +213,23 @@ export interface ProdutoAPublicar {
  * uma `condicional` pendente (achado F03) — repetir até o modelo dizer que sim
  * não é revisão. Um erro do leitor sobe: não ter conseguido ler não é ter lido
  * «pode».
+ *
+ * Uma linha sem leitura do classificador não conta (KAM-500): até lá, uma falha de um
+ * instante recusava o texto para sempre, mesmo depois de alguém o ler e aprovar.
  */
 export async function assertPublishable(
   produto: ProdutoAPublicar,
   dependencias: { readonly politica: PoliticaCompilada; readonly leitor: LeitorDeDecisoes },
 ): Promise<void> {
-  const linhas = await dependencias.leitor.decisoes({
+  const gravadas = await dependencias.leitor.decisoes({
     tenantId: produto.tenantId,
     sujeitoTipo: "produto",
     sujeitoRef: produto.ref,
     versaoPolitica: dependencias.politica.versao,
     conteudoSha256: conteudoSha256(produto.entrada),
   });
-  if (linhas.length === 0) throw new NaoPublicavelError("sem_decisao");
+  const linhas = gravadas.filter((l) => !semLeitura(l));
+  if (linhas.length === 0) throw new NaoPublicavelError(gravadas.length === 0 ? "sem_decisao" : "por_ler");
   const humanas = linhas.filter((l) => l.origem === "humano");
   if (humanas.length > 0) {
     const ultima = humanas[humanas.length - 1]!.decisao;

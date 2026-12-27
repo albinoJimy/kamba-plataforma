@@ -4,7 +4,7 @@
  *     GET    os cartões da loja, e um vazio no fim
  *     POST   grava um: sem `id` é novo, com `id` pede a versão lida
  *
- * As zonas de entrega e os pontos de levantamento são duas destas. Cada uma traz a leitura do
+ * As zonas de entrega, os pontos de levantamento e os de stock são destas. Cada uma traz a leitura do
  * corpo, os textos e o desenho, e regista as duas rotas pelo caminho escrito, que é o que os
  * leitores de rotas da borda e do isolamento lêem. As barreiras e a tradução das respostas do
  * COM estão aqui.
@@ -47,20 +47,21 @@ const TEXTOS_COMUNS = {
   indisponivel: "Não foi possível gravar. Tente outra vez daqui a pouco.",
 } as const;
 
-export interface ListaDaLoja<T extends { readonly id: string; readonly versao: number }, G extends { readonly id?: string | null }, E extends string> {
+/** `L` é o que a leitura devolve: a lista, ou a lista com o que a página diz à volta dela. */
+export interface ListaDaLoja<T extends { readonly id: string; readonly versao: number }, G extends { readonly id?: string | null }, E extends string, L = readonly T[]> {
   readonly rotas: { readonly ler: RotaDoPainel; readonly gravar: RotaDoPainel };
   readonly corpoMaximo: number;
   readonly textos: TextosDaLista & Readonly<Record<E, string>>;
   /** Ausente com a flag desligada, e as duas rotas dão 404. */
   readonly operacoes:
     | {
-        listar(tenantId: string, a: Actor): Promise<Resposta<readonly T[]>>;
+        listar(tenantId: string, a: Actor): Promise<Resposta<L>>;
         gravar(tenantId: string, a: Actor, g: G): Promise<Resposta<T>>;
       }
     | undefined;
   /** O corpo do `POST`, ou a chave do texto que diz o que está mal. */
   ler(corpo: unknown): G | "campos" | E;
-  desenhar(nonce: string, itens: readonly T[]): string;
+  desenhar(nonce: string, lido: L): string;
 }
 
 /**
@@ -119,7 +120,8 @@ export function tratadoresDaLista<
   T extends { readonly id: string; readonly versao: number },
   G extends { readonly id?: string | null },
   E extends string,
->(o: OpcoesDaLista, l: ListaDaLoja<T, G, E>): Record<"pagina" | "gravar", (c: Context) => Promise<Response>> {
+  L = readonly T[],
+>(o: OpcoesDaLista, l: ListaDaLoja<T, G, E, L>): Record<"pagina" | "gravar", (c: Context) => Promise<Response>> {
   const textos: Readonly<Record<string, string>> = { ...TEXTOS_COMUNS, ...l.textos };
 
   const daPagina = async (c: Context): Promise<Response> => {

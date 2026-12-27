@@ -51,8 +51,10 @@ import { TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import {
   commitReservation,
   lerReservas,
+  releaseReservation,
   reserveStock,
 } from "../reservations/reserve.ts";
+import { SQL_TRANCAR_OFERTAS_DA_ENCOMENDA } from "../reservations/consultas.ts";
 import type { LinhaAReservar } from "../reservations/contrato.ts";
 import { emitirStockBaixo } from "../produtos/eventos.ts";
 import {
@@ -66,6 +68,7 @@ import {
   SQL_DESFAZER_RERESERVA,
   SQL_FECHAR_RERESERVA,
   SQL_MARCAR_EXCEPCAO,
+  SQL_TRANCAR_ENCOMENDA,
 } from "./consultas.ts";
 import {
   EMISSOES,
@@ -74,6 +77,7 @@ import {
   payloadDeReembolsoPedido,
 } from "./eventos.ts";
 import {
+  lerEncomenda,
   transition,
   type Encomendas,
   type ResultadoDaTransicao,
@@ -137,32 +141,46 @@ export class ReReservaRecusadaError extends Error {
   }
 }
 
+/** Uma linha a re-reservar, e se ainda há dela uma parte viva (KAM-391). */
+interface LinhaARefazer extends LinhaAReservar {
+  readonly emParte: boolean;
+}
+
 /**
- * As linhas a re-reservar: as que **não** têm reserva viva.
+ * As linhas a re-reservar: as que **não** têm a reserva viva inteira.
  *
- * Lê as reservas da encomenda e devolve, por `line_no`, a linha das que só têm
- * reservas `libertada`. Uma linha com reserva `ativa` não se re-reserva — o
- * `commitReservation` consome-a —, e uma encomenda sem reserva nenhuma (uma
- * venda de serviço, ou uma encomenda que nunca chegou a reservar) devolve zero
- * linhas: não há stock a re-reservar, e a regra 1 aplica-se sem ele.
+ * Uma linha inteira com reserva viva não se re-reserva — o `commitReservation` consome-a —, e uma
+ * encomenda sem reserva nenhuma (uma venda de serviço, ou uma encomenda que nunca chegou a
+ * reservar) devolve zero linhas: não há stock a re-reservar, e a regra 1 aplica-se sem ele.
+ *
+ * **A quantidade é a da encomenda, e não a das reservas libertadas** (KAM-391): uma linha pode ter
+ * saído de dois pontos de stock, em duas reservas, e pode ter sido libertada mais do que uma vez.
  */
 export async function linhasARefazer(
   e: Encomendas,
   orderId: string,
-): Promise<readonly LinhaAReservar[]> {
+): Promise<readonly LinhaARefazer[]> {
   const reservas = await lerReservas({ repo: e.repo }, orderId);
-  const vivas = new Set<number>();
+  const vivas = new Map<number, number>();
   const libertadas = new Map<number, LinhaAReservar>();
   for (const r of reservas) {
     if (r.estado === "libertada") {
-      libertadas.set(r.lineNo, { lineNo: r.lineNo, sku: r.sku, qty: r.qty });
-    } else {
-      vivas.add(r.lineNo);
-    }
+      libertadas.set(r.lineNo, { lineNo: r.lineNo, sku: r.sku, qty: (libertadas.get(r.lineNo)?.qty ?? 0) + r.qty });
+    } else vivas.set(r.lineNo, (vivas.get(r.lineNo) ?? 0) + r.qty);
   }
+  if (libertadas.size === 0) return [];
+  const bruto = (await lerEncomenda(e, orderId))?.["lines_snapshot"] ?? [];
+  const pedidas = (typeof bruto === "string" ? JSON.parse(bruto) : bruto) as readonly { sku: string; qty: number }[];
   return [...libertadas.values()]
-    .filter((linha) => !vivas.has(linha.lineNo))
-    .sort((a, b) => a.lineNo - b.lineNo);
+    .map((libertada) => {
+      const pedida = pedidas[libertada.lineNo];
+      // Sem a linha na encomenda, o que se libertou: pode ser demais, e nunca trava um pagamento.
+      const qty = pedida?.sku === libertada.sku ? Number(pedida.qty) : libertada.qty;
+      const viva = vivas.get(libertada.lineNo) ?? 0;
+      return { ...libertada, qty, emParte: viva > 0, inteira: viva >= qty };
+    })
+    .filter((linha) => !linha.inteira)
+    .map(({ inteira: _, ...linha }) => linha);
 }
 
 /**
@@ -173,9 +191,20 @@ export async function linhasARefazer(
  * encomenda era prometer stock a uma encomenda que vai ser resolvida à mão.
  */
 async function reReservar(e: Encomendas, orderId: string): Promise<boolean> {
-  const linhas = await linhasARefazer(e, orderId);
+  // A encomenda primeiro, como o cancelamento e a expiração: reservar também a prende.
+  await e.repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
+  let linhas = await linhasARefazer(e, orderId);
   if (linhas.length === 0) return true;
   await e.emitir.query(SQL_ABRIR_RERESERVA);
+  // Todas, e não só as que faltam: a seguir consome-se a encomenda inteira (KAM-501).
+  await e.repo.noTenant(SQL_TRANCAR_OFERTAS_DA_ENCOMENDA, [orderId]);
+  if (linhas.some((linha) => linha.emParte)) {
+    // O varrimento liberta reserva a reserva, e apanhou só uma parte da linha. Larga-se o resto,
+    // e a linha volta a reservar-se inteira, com as partes numeradas de novo.
+    const largadas = await releaseReservation({ repo: e.repo }, orderId, "expirada");
+    if (largadas.tipo === "erro") throw new ReReservaRecusadaError(orderId, largadas.erro);
+    linhas = await linhasARefazer(e, orderId);
+  }
   const r = await reserveStock(
     {
       repo: e.repo,
@@ -184,7 +213,7 @@ async function reReservar(e: Encomendas, orderId: string): Promise<boolean> {
     },
     {
       orderId,
-      linhas,
+      linhas: linhas.map(({ lineNo, sku, qty }) => ({ lineNo, sku, qty })),
       // O prazo cheio e não o provisório: a reserva consome-se já a seguir,
       // na mesma transacção, e um prazo de dois minutos à espera de um
       // `charge.issued` que não vem não descreve nada.

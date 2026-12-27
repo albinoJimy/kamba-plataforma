@@ -71,7 +71,7 @@ function base() {
             l.versaoPolitica === c.versaoPolitica &&
             Buffer.from(l.conteudoSha256).equals(Buffer.from(c.conteudoSha256)),
         )
-        .map((l) => ({ decisao: l.decisao, origem: l.origem })),
+        .map((l) => ({ decisao: l.decisao, origem: l.origem, regras: l.regras })),
   };
   return { linhas, escritor, leitor };
 }
@@ -495,14 +495,14 @@ describe("assertPublishable", () => {
   const entrada = { categoria_declarada: "moda", textos: ["camisola azul"] };
   const produto = { tenantId: TENANT, ref: "sku-1", entrada };
 
-  async function gravar(b: ReturnType<typeof base>, decisao: Decisao, origem: Origem, e = entrada, versao = politica.versao) {
+  async function gravar(b: ReturnType<typeof base>, decisao: Decisao, origem: Origem, e = entrada, versao = politica.versao, regras: string[] = []) {
     await b.escritor.gravar({
       tenantId: TENANT,
       onboardingId: null,
       sujeitoTipo: "produto",
       sujeitoRef: "sku-1",
       decisao,
-      regras: [],
+      regras,
       versaoPolitica: versao,
       origem,
       conteudoSha256: conteudoSha256(e),
@@ -542,6 +542,26 @@ describe("assertPublishable", () => {
     await gravar(b, "condicional", "llm");
     await gravar(b, "permitida", "regra");
     await assert.rejects(assertPublishable(produto, { politica, leitor: b.leitor }), (e: NaoPublicavelError) => e.motivo === "por_rever");
+  });
+  it("(KAM-500) uma linha que ninguem leu nao e uma decisao: so ela, fica por ler; com outra, vale a outra", async () => {
+    const motivo = async (...outras: [Decisao, Origem][]) => {
+      const b = base();
+      const semLer = () => gravar(b, "condicional", "llm", entrada, politica.versao, ["moda", REGRA_CLASSIFICADOR_INDISPONIVEL]);
+      await semLer();
+      for (const [decisao, origem] of outras) await gravar(b, decisao, origem);
+      await semLer();
+      return assertPublishable(produto, { politica, leitor: b.leitor }).then(() => null, (e: NaoPublicavelError) => e.motivo);
+    };
+    assert.equal(await motivo(), "por_ler");
+    assert.equal(await motivo(["permitida", "llm"]), null);
+    assert.equal(await motivo(["condicional", "llm"]), "por_rever");
+    assert.equal(await motivo(["bloqueada", "regra"]), "bloqueada");
+    assert.equal(await motivo(["bloqueada", "humano"], ["permitida", "llm"]), "bloqueada");
+  });
+  it("(KAM-500) o que uma pessoa decidiu conta sempre, mesmo que copie as regras do caso", async () => {
+    const b = base();
+    await gravar(b, "bloqueada", "humano", entrada, politica.versao, [REGRA_CLASSIFICADOR_INDISPONIVEL]);
+    await assert.rejects(assertPublishable(produto, { politica, leitor: b.leitor }), (e: NaoPublicavelError) => e.motivo === "bloqueada");
   });
   it("um erro do leitor sobe", async () => {
     await assert.rejects(

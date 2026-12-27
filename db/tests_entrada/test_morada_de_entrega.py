@@ -352,6 +352,27 @@ class TestMoradaComPontos(EncomendasDoCom):
         self.assertTrue(0.9 < demorou < 1.9, f"o prazo e de um segundo, e demorou {demorou:.2f}")
 
 
+    def test_sem_ponto_com_o_carrinho_a_loja_continua_a_dar_a_levantar(self) -> None:
+        """KAM-391: tirar o levantamento das modalidades fazia o cliente ouvir que a loja so entrega."""
+        self.gravar_zona("Kilamba")
+        base = self.confirmacao()
+        rascunho = {c: base[c] for c in ("contact_id", "draft_id", "draft_version", "entrega_modo", "linhas")}
+        codigo, lida = self.chamar("save-pickup-point", {
+            "id": None, "versao": 0, "nome": "Maianga", "endereco": "Rua de ensaio", "contacto_publico": None,
+            "horario": ["08:00-18:00"] * 7, "preparacao_min": 0, "activo": True}, actor="dono")
+        self.assertEqual(codigo, 200, lida)
+        self.cursor.execute(
+            "INSERT INTO platform.stock_points (tenant_id, nome, actor_type, actor_id) "
+            "VALUES (%s, 'Armazem', 'owner', 'dono-1'), (%s, 'Outro', 'owner', 'dono-1')", (self.tenant, self.tenant))
+        self.cursor.execute(
+            "SELECT count(*) FROM (SELECT set_config('app.tenant_id', %s, false)) c, platform.stock_repartir(%s, "
+            "ARRAY(SELECT id FROM platform.stock_points WHERE tenant_id = %s::uuid AND nome = 'Armazem'), '{9}'::bigint[])",
+            (self.tenant, rascunho["linhas"][0]["sku"], self.tenant))
+        _, lida = self.chamar("propose-cart", {**rascunho, "com_ponto": True, "com_opcoes_de_entrega": True})
+        self.assertEqual(lida["valor"]["opcoes_de_entrega"]["modalidades"], ["levantamento", "entrega"])
+        self.assertEqual(lida["valor"]["levantamento"], {"motivo": "ponto_sem_stock", "pontos": []})
+
+
 # A base herda-se para correr os ensaios das zonas **com a morada ligada**; no modulo dela correm sem.
 del TestZonasDeEntrega
 

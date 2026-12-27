@@ -14,22 +14,24 @@ resposta**: sai a de sempre.
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from kamba_core.idx.ajuda import referencias, so_uma_referencia
+from kamba_core.idx.ajuda import CODIGO_MARCADO, codigos_de_barras, marcar_codigos, referencias, so_uma_referencia
 
 from ...saida import PREFIXO_DA_CATEGORIA, PREFIXO_DE_DETALHES, PREFIXO_DE_MAIS, TITULO_DA_CATEGORIA
 from ...tls.erros import NOT_FOUND, OUT_OF_STOCK
 from ...tls.idx import FILTRO_DA_REFERENCIA, FILTRO_DAS_ALTERNATIVAS, FILTRO_DAS_CATEGORIAS
 from ...validador.render import Oferta, sku_cabe_no_id
-from .apoio import Dependencias, _botao_do_turno, _invocar, _oferta_crua
+from .apoio import Dependencias, _botao_do_turno, _invocar, _oferta_crua, com_codigos
 from .arestas import ARTIGO_RETIRADO_SEM_STOCK, TERMO_DESCONHECIDO
 from .ficha import tocou_em
-from .leitura import _texto_a_tratar, _texto_do_turno, nomeia_artigo
+from .leitura import _SEM_ARTIGO, _texto_a_tratar, _texto_do_turno, nomeia_artigo, sem_acento_minusculo
 from .pagamento import declarou_pagamento, fala_de_pagar
 from .perguntas import perguntar
+from .quantidade import ler_quantidade
 from .textos import BOTAO_HUMANO, TEXTOS_DA_AJUDA
 
 #: Passado isto a procurar alternativas, ja nao se le o preco delas: sai a resposta de sempre. *Proposta*.
@@ -51,12 +53,32 @@ async def escreveu_uma_referencia(
     if not deps.ajuda_na_pesquisa or estado.get("input_kind") == "interactive":
         return False
     pela_palavra = intencao == "pagamento_estado" and not declarou_pagamento(texto) and not fala_de_pagar(texto)
-    if not (referencias(texto) if pela_palavra else intencao is None and so_uma_referencia(texto)):
+    # «2 5601234567892» e uma compra, e segue para ela.
+    codigo = deps.codigo_do_artigo and quantas_do_codigo(texto) == 1
+    sozinha = intencao is None and (so_uma_referencia(texto) or codigo)
+    if not (referencias(texto) or codigo if pela_palavra else sozinha):
         return False
     lido = await _invocar(
         deps, estado, "search_catalog", {"query": _query(texto), "filtros": {FILTRO_DA_REFERENCIA: "texto"}}
     )
     return lido.ok and bool(lido.data.get("candidatos"))
+
+
+#: O que se escreve a volta de um codigo para o procurar, alem do `_SEM_ARTIGO`.
+_A_VOLTA_DO_CODIGO: Final = frozenset("tem teem ha codigo codigos barras ref referencia ean numero procuro ver boa bom dia tarde noite ola".split())
+
+
+def quantas_do_codigo(texto: str) -> int | None:
+    """Quantas unidades pede uma mensagem que so traz um codigo de barras; `None` se conta outra coisa.
+
+    «o … veio rasgado» conta outra coisa. Sem quantidade, ou com uma por perguntar, e uma: mostra-se.
+    """
+    lido = marcar_codigos(texto)
+    so_ele = bool(codigos_de_barras(texto)) and all(
+        p.isdigit() or re.fullmatch(r"x\d+|\d+x", p) or p.startswith(CODIGO_MARCADO) or p in _SEM_ARTIGO | _A_VOLTA_DO_CODIGO
+        for p in re.findall(r"\w+", sem_acento_minusculo(lido))
+    )
+    return (ler_quantidade(lido).valor or 1) if so_ele else None
 
 
 def _query(texto: str) -> str:
@@ -96,7 +118,7 @@ async def com_categorias(
     if not deps.ajuda_na_pesquisa or not _so_nao_ha(estado, delta):
         return delta
     escrito = _texto_do_turno(estado)
-    if escrito and not nomeia_artigo(escrito):
+    if escrito and not nomeia_artigo(com_codigos(deps, escrito)):
         return delta  # «quero esse» nao procurou nada
     categorias = await _categorias(deps, estado)
     return dict(delta, draft={"ajuda": {"categorias": categorias}}) if categorias else delta

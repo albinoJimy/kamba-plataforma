@@ -243,6 +243,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
         stockQuantidade: null,
         stockReservada: 0,
         stockVerificadoAt: null,
+        codigoBarras: null,
         estado: "publicado" as const,
         versao: "2026-11-02T11:00:00.000001Z",
       });
@@ -276,6 +277,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
         stockQuantidade: null,
         stockReservada: 0,
         stockVerificadoAt: null,
+        codigoBarras: null,
         estado: "publicado" as const,
         versao: "2026-11-02T11:00:00.000002Z",
       });
@@ -380,7 +382,7 @@ const BONS = {
 // ------------------------------------------------------------------- a credencial
 
 test("criterio 2: todas as rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 49);
+  assert.equal(ROTAS.length, 52);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(
@@ -865,6 +867,18 @@ test("KAM-390: o update-offer so com o stock nao leva preco nenhum", async () =>
   };
   assert.equal((await aplicacao.fetch(pedido("/internal/update-offer", corpo, BONS))).status, 200);
   assert.deepEqual([alteracoes[0]?.preco, alteracoes[0]?.stock], [null, 7]);
+});
+
+test("KAM-385: o update-offer le o codigo de barras, e o null que o tira", async () => {
+  const { aplicacao } = app();
+  for (const codigo of ["4006381333931", null]) {
+    alteracoes.length = 0;
+    const corpo = { sku: "arroz-5kg", versao: "2026-11-02T11:00:00.000001Z", codigo_barras: codigo, actor: { kind: "dono", id: "d" }, trace_id: "t" };
+    assert.equal((await aplicacao.fetch(pedido("/internal/update-offer", corpo, BONS))).status, 200);
+    assert.deepEqual([alteracoes[0]?.preco, alteracoes[0]?.codigoBarras], [null, codigo]);
+  }
+  const numero = { sku: "arroz-5kg", versao: "v", codigo_barras: 4006381333931, actor: { kind: "dono", id: "d" }, trace_id: "t" };
+  assert.equal((await aplicacao.fetch(pedido("/internal/update-offer", numero, BONS))).status, 400);
 });
 
 test("KAM-099: o update-offer sem versao, com preco fracionario ou stock nao inteiro e 400", async () => {

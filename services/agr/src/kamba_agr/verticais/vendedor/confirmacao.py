@@ -17,7 +17,7 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
 )
 from ...tls.entrega import LEVANTAMENTO, MORADA_EM_FALTA, TAXA_MUDADA
-from ...tls.levantamento import factos_das_linhas
+from ...tls.levantamento import PONTO_SEM_STOCK, factos_das_linhas
 from ...tls.meios import MOTIVOS_DO_MEIO
 from .apoio import (
     Dependencias,
@@ -234,7 +234,10 @@ def create_order(deps: Dependencias):
             # KAM-392. A *saga* recusa a encomenda inteira e nao diz por que linha. A
             # proposta diz: sai a que falta, e o cliente confirma o resto com outro botao.
             delta = await _o_carrinho_outra_vez(deps, estado, _aviso_do_erro(resultado))
-            if (delta.get("carrinho_do_turno") or {}).get("recusadas"):
+            # KAM-391. O artigo ha, mas nao no ponto escolhido: a proposta ja diz isso, e as duas
+            # frases desmentiam-se.
+            sem_ponto = (delta.get("cart") or {}).get("ponto_em_falta") == PONTO_SEM_STOCK
+            if sem_ponto or (delta.get("carrinho_do_turno") or {}).get("recusadas"):
                 delta["avisos"] = tuple(
                     a for a in delta["avisos"] if a != _aviso_do_erro(resultado)
                 )

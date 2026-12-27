@@ -31,7 +31,7 @@ import {
 import { SQL_EMITIR, SQL_GRAFO, SQL_LER, SQL_TRANSITAR } from "../src/orders/consultas.ts";
 import { transition, type Encomendas } from "../src/orders/transition.ts";
 import { repoBase } from "../src/repo-base/index.ts";
-import { SQL_DEVOLVER_STOCK, SQL_LIBERTAR } from "../src/reservations/consultas.ts";
+import { SQL_DEVOLVER_STOCK, SQL_LIBERTAR, SQL_TRANCAR_PARA_LIBERTAR } from "../src/reservations/consultas.ts";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const CONTACTO = "22222222-2222-4222-8222-222222222222";
@@ -118,6 +118,8 @@ function montar(inicial: Inicial = {}) {
         case SQL_EMITIR:
           emitidos.push({ tipo: `${valores[0]}@${valores[1]}`, payload: JSON.parse(String(valores[5])) });
           return uma({ event_id: "e" });
+        case SQL_TRANCAR_PARA_LIBERTAR:
+          return uma(null);
         case SQL_LIBERTAR:
           libertadas += 1;
           return uma({ id: "r", line_no: 0, sku: "arroz", qty: 2, estado: "libertada", expira_at: "x", version: 2 });

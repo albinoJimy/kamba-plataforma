@@ -7,6 +7,7 @@
 export * from "./contrato.ts";
 export * from "./regras.ts";
 export * from "./categorias.ts";
+export { codigoComparavel, lerCodigoDeBarras } from "./codigo_de_barras.ts";
 export {
   DIAS_DA_JANELA_DO_PRECO,
   FONTE_DAS_REFERENCIAS,

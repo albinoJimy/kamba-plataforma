@@ -190,7 +190,7 @@ describe("a re-analise montada pela dependenciasDaReanalise", () => {
    */
   function montar(falharTipo: string | null) {
     const consultas: Consulta[] = [];
-    const gravadas: { ref: string; decisao: unknown; origem: unknown; sha: Buffer }[] = [];
+    const gravadas: { ref: string; decisao: unknown; origem: unknown; regras: unknown; sha: Buffer }[] = [];
     const c: ClienteSql = {
       query: async <T,>(sql: string, valores: readonly unknown[] = []) => {
         consultas.push({ sql, valores });
@@ -199,7 +199,7 @@ describe("a re-analise montada pela dependenciasDaReanalise", () => {
           if (valores[0] === falharTipo) throw new Error("evt_emitir recusou");
           linhas = [{ event_id: "e1" }];
         } else if (sql === SQL_GRAVAR) {
-          gravadas.push({ ref: String(valores[3]), decisao: valores[4], origem: valores[7], sha: valores[8] as Buffer });
+          gravadas.push({ ref: String(valores[3]), decisao: valores[4], origem: valores[7], regras: valores[5], sha: valores[8] as Buffer });
         } else if (sql === SQL_PUBLICADO_SOB_TRANCA) {
           // O tenant e o sku: uma tranca com o tenant errado nao encontra nada.
           linhas = produtos
@@ -210,7 +210,7 @@ describe("a re-analise montada pela dependenciasDaReanalise", () => {
         } else if (sql === SQL_DECISOES) {
           linhas = gravadas
             .filter((g) => g.ref === valores[2] && g.sha.equals(valores[4] as Buffer))
-            .map((g) => ({ decisao: g.decisao, origem: g.origem }));
+            .map((g) => ({ decisao: g.decisao, origem: g.origem, regras: g.regras }));
         } else if (sql === SQL_DESPUBLICAR) {
           linhas = produtos.filter((p) => p.tenantId === valores[0] && p.sku === valores[1]).map((p) => ({ sku: p.sku }));
         }

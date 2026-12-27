@@ -17,6 +17,7 @@ import concurrent.futures
 import contextlib
 import time
 import unittest
+import uuid
 
 import ligacao
 from tests_entrada.encomendas import PRECO, SKU, EncomendasDoCom
@@ -158,6 +159,32 @@ class TestEncomendasEmSimultaneo(EncomendasDoCom):
         self.assertEqual((recebidas.count(200), recebidas.count("OUT_OF_STOCK")), (4, 26))
         self.assertEqual((self.contar("orders_mirror"), self.contar("stock_reservations")), (4, 4))
         self.assert_o_com_responde()
+
+    def test_uma_encomenda_prende_os_artigos_pela_ordem_dos_bytes(self) -> None:
+        """KAM-501: a do consumo e a da libertacao. Com outra, duas encomendas dos mesmos artigos matam-se."""
+        # Nos bytes, `Zebra` vem antes de `abacate` e o `A` largo antes da maca. No carrinho vao ao contrario.
+        skus = ["\U0001f34e", "abacate", "\uff21gua", "Zebra"]
+        for sku in skus:
+            self.cursor.execute(
+                "INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, stock_modo, "
+                "  stock_quantidade, estado) VALUES (%s, %s, 'Produto', 'fixo', %s, 'garantido', 9, 'publicado')",
+                (self.tenant, sku, PRECO),
+            )
+        for primeiro, segundo in (("Zebra", "abacate"), ("\uff21gua", "\U0001f34e")):
+            with self.subTest(primeiro=primeiro):
+                rascunho = {
+                    "contact_id": self.contacto, "draft_id": f"d-{uuid.uuid4().hex[:12]}", "draft_version": 1,
+                    "entrega_modo": "levantamento", "linhas": [{"sku": sku, "qty": 1} for sku in (segundo, primeiro)],
+                }
+                codigo, proposta = self.chamar("propose-cart", rascunho)
+                self.assertEqual(codigo, 200, proposta)
+                corpo = {**rascunho, "cart_id": proposta["valor"]["cart_id"],
+                         "total_esperado_minor": proposta["valor"]["total_minor"]}
+                with self.tranca(TRANCAR_A_OFERTA, (self.tenant, primeiro)):
+                    pedidos = self.prender(1, [corpo])
+                    self.cursor.execute(f"{TRANCAR_A_OFERTA} SKIP LOCKED", (self.tenant, segundo))
+                    self.assertEqual(len(self.cursor.fetchall()), 1, "prendeu o segundo antes do primeiro")
+                self.assertEqual([codigo for codigo, _ in self.respostas(pedidos)], [200])
 
     def test_parcial_a_leitura_falha_a_meio_e_a_ligacao_volta(self) -> None:
         corpos = [self.confirmacao() for _ in range(CONJUNTO)]

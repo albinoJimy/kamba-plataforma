@@ -128,7 +128,7 @@ export const SQL_LISTAR_PREPARACOES = `
          ${clientePorAvisar("o")} AS cliente_por_avisar,
          ${cancelamentoPedido("o")} AS cancelamento_pedido,
          f.id AS falta_id, f.resolucao, f.linhas AS linhas_em_falta,
-         coalesce(d.diferenca, 0) AS diferenca, coalesce(d.devolvido, 0) AS devolvido, d.sem_ele,
+         coalesce(d.diferenca, 0) AS diferenca, coalesce(d.devolvido, 0) AS devolvido, d.sem_ele, s.sai_de,
          ${colunasDaEntrega("e")}
     FROM platform.orders_mirror o
     LEFT JOIN platform.order_preparations p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
@@ -143,6 +143,13 @@ export const SQL_LISTAR_PREPARACOES = `
                   jsonb_agg(m.linhas ORDER BY m.criada_at, m.id) AS sem_ele
              FROM platform.order_missing_items m
             WHERE m.tenant_id = o.tenant_id AND m.order_id = o.id AND m.resolucao = 'seguir_sem_ele') d ON true
+    LEFT JOIN LATERAL (
+           SELECT jsonb_agg(jsonb_build_object('ponto', sp.nome, 'sku', r.sku, 'qty', r.qty) ORDER BY sp.nome, r.sku) AS sai_de
+             FROM (SELECT ponto_id, sku, sum(qty) AS qty
+                     FROM platform.stock_reservations
+                    WHERE tenant_id = o.tenant_id AND order_id = o.id AND ponto_id IS NOT NULL AND estado <> 'libertada'
+                    GROUP BY ponto_id, sku) r
+             JOIN platform.stock_points sp ON sp.tenant_id = o.tenant_id AND sp.id = r.ponto_id) s ON true
    WHERE o.tenant_id = $1 AND o.deleted_at IS NULL
      AND (d.diferenca > 0
           OR (e.order_id IS NOT NULL AND o.estado IN ('em_entrega', 'entrega_falhada'))

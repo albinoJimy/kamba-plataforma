@@ -134,7 +134,7 @@ export class CatalogoMinimo {
   /** O `assertPublishable`, depois de um `screen` se ainda não houver decisão para este conteúdo. */
   async #avaliar(tenantId: string, sku: string, entrada: EntradaDoScreen): Promise<NaoPublicavelError["motivo"] | null> {
     const antes = await this.#veredicto(tenantId, sku, entrada);
-    if (antes !== "sem_decisao") return antes;
+    if (antes !== "sem_decisao" && antes !== "por_ler") return antes;
     await screen(
       { tenantId, sujeitoTipo: "produto", sujeitoRef: sku },
       entrada,

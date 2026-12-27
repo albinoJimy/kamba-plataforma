@@ -109,7 +109,7 @@ export const SQL_TERMOS_PARA_ESCRITA = `
   SELECT sku, nome, preco_tipo, preco_minor, currency,
          preco_atualizado_at, preco_valido_ate,
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, estado, categoria_restrita,
-         categoria, atualizado_at
+         categoria, codigo_barras, atualizado_at
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
      FOR UPDATE
@@ -222,6 +222,35 @@ export const SQL_DECLARAR_STOCK = `
    WHERE tenant_id = $1
 `;
 
+/**
+ * O dono escreve ou tira o código de barras (KAM-385). Corre depois de a linha estar trancada
+ * e de o `SQL_CODIGO_EM_USO` não achar outro produto com ele.
+ */
+export const SQL_GRAVAR_CODIGO_DE_BARRAS = `
+  UPDATE platform.offer_terms
+     SET codigo_barras = $3,
+         atualizado_at = clock_timestamp()
+   WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
+  RETURNING sku
+`;
+
+/**
+ * O outro produto da loja que já tem este código. É o predicado do índice único da `0149`,
+ * que decide se dois pedidos chegarem ao mesmo tempo.
+ */
+export const SQL_CODIGO_EM_USO = `
+  SELECT sku
+    FROM platform.offer_terms
+   WHERE tenant_id = $1 AND sku <> $2
+     AND lpad(codigo_barras, 14, '0') = lpad($3::text, 14, '0')
+     AND deleted_at IS NULL AND estado <> 'arquivado'
+`;
+
+/** O artigo está repartido por pontos de stock (KAM-391)? O total dele só muda com os pontos. */
+export const SQL_ARTIGO_REPARTIDO = `
+  SELECT 1 FROM platform.stock_levels WHERE tenant_id = $1 AND sku = $2 LIMIT 1
+`;
+
 // ------------------------------------------------- KAM-099: o painel do dono
 
 /*
@@ -250,8 +279,9 @@ export const SQL_DECLARAR_STOCK = `
  */
 export const SQL_LISTAR_OFERTAS = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
-         stock_modo, stock_quantidade, stock_reservada, stock_verificado_at,
+         stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
          ficha_recusada_at IS NOT NULL AS ficha_por_corrigir,
+         CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND deleted_at IS NULL AND estado <> 'arquivado'
@@ -262,7 +292,8 @@ export const SQL_LISTAR_OFERTAS = `
 /** Uma oferta, na mesma forma da lista. Para a releitura de um conflito. */
 export const SQL_OFERTA_DO_PAINEL = `
   SELECT sku, nome, preco_tipo, preco_minor, currency, preco_valido_ate,
-         stock_modo, stock_quantidade, stock_reservada, stock_verificado_at,
+         stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
+         CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
@@ -502,6 +533,10 @@ export const SQL_ULTIMA_IMPORTACAO_DO_FICHEIRO = SQL_ULTIMA_IMPORTACAO.replace(
   "WHERE tenant_id = $1",
   "WHERE tenant_id = $1 AND ficheiro_sha256 = $2",
 );
+
+/** Os produtos que não estão à venda, para o mesmo ficheiro só tratar desses (KAM-500). */
+export const SQL_SKUS_EM_RASCUNHO = `
+  SELECT sku FROM platform.offer_terms WHERE tenant_id = $1 AND estado = 'rascunho' AND deleted_at IS NULL`;
 
 /**
  * O que falta aplicar de uma importação em curso. Lê-se uma vez por retoma.
