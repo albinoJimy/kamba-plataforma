@@ -1,4 +1,4 @@
-"""De um registo aprovado a uma loja, contra a base e pelo processo verdadeiro (KAM-530).
+"""De um registo aprovado a uma loja, contra a base e pelo processo verdadeiro (KAM-530, KAM-537).
 
 O ensaio e o `packages/core-ts/tests_bd/ciclo_do_provisionamento.bd.test.ts`. Corre num modulo seu, e o nome conta: vem
 antes do `test_lote.py`, com a base ainda sem casos aprovados de outros ensaios.
@@ -21,6 +21,7 @@ OBRIGATORIOS = (
     "um processo morto entre o efeito e o registo dele não duplica nada, em cada passo",
     "um passo que falha espera, à terceira abre um caso com o passo e a causa, e uma pessoa repete-o",
     "desfazer apaga a chave, a conta e os segredos de uma loja a meio, e não toca na outra",
+    "uma loja que falha antes de existir abre caso; repetida nasce, e desfeita não deixa nada",
     "uma loja rejeitada depois de aprovada desfaz-se, e o recurso ganho volta a criá-la",
     "a parar, a volta em curso acaba e não começa outro caso; e uma recusa ao desfazer diz a causa",
     "uma loja com canal, ou já aberta, nunca se cria nem se desfaz",
@@ -41,4 +42,4 @@ class TestCicloDoProvisionamento(ComBase):
         self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-6000:])
         for nome in OBRIGATORIOS:
             with self.subTest(teste=nome):
-                self.assertRegex(r.stdout, rf"(?m)^\s*ok \d+ - KAM-530: {re.escape(nome)}$")
+                self.assertRegex(r.stdout, rf"(?m)^\s*ok \d+ - KAM-(?:530|537): {re.escape(nome)}$")

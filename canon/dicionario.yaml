@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.297"
+versao_dicionario: "1.301"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -25430,6 +25430,10 @@ entradas:
       - "app.registo_busca"
       - "SECURITY"
       - "DEFINER"
+      - "revisao_saga_decidir"
+      - "breakglass_ler"
+      - "por"
+      - "nascer"
     variantes_literais: []
   - seccao: "3.83"
     conceito: "Buscas do registo"
@@ -32907,6 +32911,8 @@ entradas:
       - "mortos"
       - "nomes"
       - "limitacoes"
+      - "por"
+      - "nascer"
       - "anomalias"
       - "lojas"
       - "loja"
@@ -35707,6 +35713,132 @@ entradas:
       - "cofre_sem_dono"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.168"
+    conceito: "A flag"
+    canonico: "KAMBA_PROVISIONAMENTO"
+    literais:
+      - "KAMBA_PROVISIONAMENTO"
+    nomes:
+      - "KAMBA_PROVISIONAMENTO"
+    nomes_nota:
+      - "ligado"
+      - "desligado"
+    variantes_literais: []
+  - seccao: "3.168"
+    conceito: "O tecto de IA de uma loja nova"
+    canonico: "KAMBA_LLM_MENSALIDADE_USD_FREE"
+    literais:
+      - "KAMBA_LLM_MENSALIDADE_USD_FREE"
+    nomes:
+      - "KAMBA_LLM_MENSALIDADE_USD_FREE"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.168"
+    conceito: "Uma loja que não nasce"
+    canonico: "saga_lojas_paradas{motivo}"
+    literais:
+      - "saga_lojas_paradas{motivo}"
+    nomes:
+      - "saga_lojas_paradas"
+      - "motivo"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "escalada"
+      - "atrasada"
+      - "por_desfazer"
+      - "sem_configuracao"
+      - "desligado"
+    variantes_literais: []
+  - seccao: "3.168"
+    conceito: "O caso de revisão"
+    canonico: "motivo_codigo = saga:<passo>"
+    literais:
+      - "motivo_codigo"
+      - "saga:<passo>"
+    nomes:
+      - "motivo_codigo"
+      - "saga"
+      - "passo"
+    nomes_nota:
+      - "smoke"
+    variantes_literais: []
+  - seccao: "3.168"
+    conceito: "As que esperam por uma pessoa"
+    canonico: "platform.v_lojas_por_nascer"
+    literais:
+      - "platform.v_lojas_por_nascer"
+    nomes:
+      - "platform.v_lojas_por_nascer"
+    nomes_nota:
+      - "tenant_id"
+      - "caso_id"
+      - "desde"
+      - "passo"
+      - "causa"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.168"
+    conceito: "A decisão"
+    canonico: "platform.revisao_saga_decidir(uuid, text, text, text), com repetir ou desfazer"
+    literais:
+      - "platform.revisao_saga_decidir(uuid, text, text, text)"
+      - "repetir"
+      - "desfazer"
+    nomes:
+      - "platform.revisao_saga_decidir"
+      - "uuid"
+      - "text"
+      - "repetir"
+      - "desfazer"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "loja_a_repetir"
+      - "loja_a_desfazer"
+      - "loja_por_nascer_ja_decidida"
+      - "loja_por_nascer_desconhecida"
+    variantes_literais: []
+  - seccao: "3.168"
+    conceito: "Os comandos da consola"
+    canonico: "por-nascer, repetir-loja, desfazer-loja"
+    literais:
+      - "por-nascer"
+      - "repetir-loja"
+      - "desfazer-loja"
+    nomes:
+      - "por"
+      - "nascer"
+      - "repetir"
+      - "loja"
+      - "desfazer"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.168"
+    conceito: "Cancelar a meio da criação"
+    canonico: "provisionando → cancelado, pelo evento cancelar"
+    literais:
+      - "provisionando"
+      - "cancelado"
+      - "cancelar"
+    nomes:
+      - "provisionando"
+      - "cancelado"
+      - "cancelar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.168"
+    conceito: "As recusas novas"
+    canonico: "conta_de_outra ao desfazer, e registo_fechado ao ligar uma loja já desfeita, na LigacaoRecusadaError do §3.159"
+    literais:
+      - "conta_de_outra"
+      - "registo_fechado"
+      - "LigacaoRecusadaError"
+    nomes:
+      - "conta_de_outra"
+      - "registo_fechado"
+      - "LigacaoRecusadaError"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.169"
     conceito: "Interruptor da entrega"
     canonico: "KAMBA_DOCUMENTOS_DA_LOJA"
@@ -36196,6 +36328,23 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.173"
+    conceito: "A leitura da consola"
+    canonico: "platform.breakglass_ler('por-nascer', …), do §3.168"
+    literais:
+      - "platform.breakglass_ler('por-nascer', …)"
+    nomes:
+      - "platform.breakglass_ler"
+      - "por"
+      - "nascer"
+    nomes_nota:
+      - "aprovado"
+      - "provisionando"
+      - "platform.tenants"
+      - "registo_busca"
+      - "nome"
+      - "nome_negocio"
     variantes_literais: []
   - seccao: "3.174"
     conceito: "O que há a dizer depois da aprovação"
@@ -39009,6 +39158,17 @@ tabelas:
     assinatura: "platform.loja_a_encerrar()"
     seccao: "3.164"
     conceito: "Uma loja a encerrar"
+  - nome: "revisao_saga_decidir"
+    esquema: "platform"
+    colunas:
+      - "uuid"
+      - "text"
+      - "text"
+      - "text"
+    aberta: false
+    assinatura: "platform.revisao_saga_decidir(uuid, text, text, text)"
+    seccao: "3.168"
+    conceito: "A decisão"
   - nome: "revisao_documentos_ler"
     esquema: "platform"
     colunas: []
@@ -39063,6 +39223,13 @@ tabelas:
     assinatura: "platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)"
     seccao: "3.170"
     conceito: "Marcar como vista"
+  - nome: "breakglass_ler"
+    esquema: "platform"
+    colunas: []
+    aberta: true
+    assinatura: "platform.breakglass_ler('por-nascer', …)"
+    seccao: "3.173"
+    conceito: "A leitura da consola"
 
 dominios:
   - coluna: "consent_event.purpose"

@@ -38,7 +38,7 @@ Mostra o id, há quanto tempo parou, o passo, a causa e a loja.
 
 | O passo | O que cria | Onde ver a causa |
 |---|---|---|
-| `tenant_e_caso` | a loja na nossa base | a base; não aparece nesta lista (§5) |
+| `tenant_e_caso` | a loja na nossa base | a base. A loja ainda não existe: o nome é o do registo |
 | `chave_llm` | a chave de LLM da loja, no LiteLLM e no Doppler | o LiteLLM; o projecto `kamba-llm-chaves` |
 | `conta_atendimento` | a conta do Chatwoot e os três segredos dela | o Chatwoot; o projecto `kamba-atendimento`; [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md) |
 | `entitlements` | os limites do plano | a base |
@@ -81,7 +81,6 @@ uma conta do Chatwoot que não tem o nome dela: **não apagues nada à mão**, a
 
 ## 5. O que fica por cobrir
 
-- Uma loja que parou em `tenant_e_caso` conta no alerta e tem caso na fila, mas a consola não a mostra, porque só procura nas lojas que existem (KAM-537).
 - O utilizador do Chatwoot de uma loja desfeita fica lá, sem conta nenhuma, como na purga.
 - Uma loja com o canal já ligado e o registo cancelado não se desfaz por aqui nem conta no alerta: é do encerramento.
 - Um recurso criado fora deste caminho não se encontra sozinho: a reconciliação nocturna é do KAM-537.

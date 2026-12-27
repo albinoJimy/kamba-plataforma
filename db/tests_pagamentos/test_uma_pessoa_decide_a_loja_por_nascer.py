@@ -21,6 +21,8 @@ from tests_pagamentos.base import ComLedger
 
 [REVISAO] = (Path(__file__).resolve().parents[1] / "migrations" / "versions").glob("*_loja_por_nascer.py")
 [ANTES] = re.findall(r'^down_revision = "(\d+)"$', REVISAO.read_text(encoding="utf-8"), re.M)
+[PRIMEIRO_PASSO] = REVISAO.parent.glob("*_loja_no_primeiro_passo.py")
+[ANTES_DO_PRIMEIRO_PASSO] = re.findall(r'^down_revision = "(\d+)"$', PRIMEIRO_PASSO.read_text(encoding="utf-8"), re.M)
 
 DECIDIR = "SELECT platform.revisao_saga_decidir(%s, %s, %s, %s)"
 MOTIVO = "o proxy da IA estava em baixo"
@@ -91,6 +93,84 @@ class TestDecidirUmaLojaPorNascer(ComLedger):
             "WHERE tenant_id = ANY(%s::uuid[]) AND entity = 'review_case' ORDER BY id", ([uma, outra],))
         self.assertEqual({tuple(x) for x in self.semente.fetchall()}, {
             ("staff", "ana", "review.acesso", f"{ca}:repetir"), ("staff", "ana", "review.acesso", f"{cb}:desfazer")})
+
+    def sem_loja(self, status: str = "escalado", fase: str = "provisionando") -> tuple[str, str, str]:
+        """Um registo cuja loja ainda nao existe: o primeiro passo falhou. Devolve a loja, o registo e o caso."""
+        loja, registo = str(uuid.uuid4()), str(uuid.uuid4())
+        self._tenants.append(loja)
+        self.casos.append(registo)
+        self.semente.execute(
+            "INSERT INTO platform.onboarding_case (id, tenant_id, fase, origem, nome_negocio, categoria_declarada, "
+            "nif_enc, nif_hmac, phone_enc, phone_hmac) VALUES (%s, %s, %s, 'convite', %s, 'alimentar', %s, %s, %s, %s)",
+            (registo, loja, fase, f"Mercearia {registo[:8]}", os.urandom(40), os.urandom(32), os.urandom(40), os.urandom(32)))
+        self.semente.execute(
+            "INSERT INTO platform.provisioning_step (onboarding_id, tenant_id, step, status, attempt, error_code) "
+            "VALUES (%s, %s, 'tenant_e_caso', %s, 3, 'sql_53300')", (registo, loja, status))
+        self.semente.execute(
+            "INSERT INTO platform.review_case (tipo, tenant_id, onboarding_id, motivo_codigo, motivo_interno, "
+            "motivo_publico, estado, sla_alerta_at, sla_due_at) VALUES ('saga', %s, %s, 'saga:tenant_e_caso', 'ensaio', "
+            "'nao_foi_possivel_validar', 'aberto', now(), now() + interval '1 day') RETURNING id::text", (loja, registo))
+        return loja, registo, self.semente.fetchone()[0]
+
+    def test_uma_loja_que_ainda_nao_existe_ve_se_repete_se_e_desfaz_se(self) -> None:
+        (uma, ra, ca), (outra, rb, cb), (com_linha, _rc, cc) = self.sem_loja(), self.sem_loja(), self.parada()
+        # Um registo que nao parou, e um que ja saiu da criacao: nem o nome deles aparece.
+        calados = [self.sem_loja(status="falhado"), self.sem_loja(fase="aguarda_es")]
+        codigo, texto = na_consola("ana", "por-nascer")
+        self.assertEqual(codigo, 0, texto)
+        for pedaco in (ca, cb, cc, uma, outra, com_linha, "parou em tenant_e_caso, causa sql_53300", f"Mercearia {ra[:8]}"):
+            self.assertIn(pedaco, texto)
+        self.assertEqual([texto.count(c) for c in (ca, cb, cc)], [1, 1, 1])
+        for loja, registo, caso in calados:
+            for pedaco in (loja, caso, f"Mercearia {registo[:8]}"):
+                self.assertNotIn(pedaco, texto)
+            self.assertEqual(na_consola("ana", f"desfazer-loja {caso}", MOTIVO)[0], 1)
+            self.assertEqual(na_base(loja, DECIDIR, caso, "desfazer", MOTIVO, "ana"), "loja_por_nascer_ja_decidida")
+        for comando, caso, dito in (("repetir-loja", ca, "a repetir:"), ("desfazer-loja", cb, "cancelado:")):
+            codigo, texto = na_consola("ana", f"{comando} {caso}", MOTIVO)
+            self.assertEqual((codigo, dito in texto), (0, True), texto)
+        self.semente.execute(
+            "SELECT c.id::text, c.fase, p.status, (SELECT l.decisao || ':' || l.regra FROM platform.review_decision_log l "
+            "JOIN platform.review_case r ON r.id = l.case_id WHERE r.onboarding_id = c.id), "
+            "(SELECT a.actor_id || ':' || a.entity_id FROM platform.audit_log a WHERE a.tenant_id = c.tenant_id AND a.entity = 'review_case') "
+            "FROM platform.onboarding_case c JOIN platform.provisioning_step p ON p.onboarding_id = c.id "
+            "WHERE c.id = ANY(%s::uuid[])", ([ra, rb],))
+        self.assertEqual({tuple(x) for x in self.semente.fetchall()}, {
+            (ra, "provisionando", "falhado", f"aprovar:{MOTIVO}", f"ana:{ca}:repetir"),
+            (rb, "cancelado", "escalado", f"rejeitar:{MOTIVO}", f"ana:{cb}:desfazer")})
+        texto = na_consola("rui", "por-nascer")[1]
+        self.assertNotIn(ca, texto)
+        self.assertNotIn(cb, texto)
+
+    def test_as_outras_leituras_nao_passam_a_ver_registos(self) -> None:
+        loja, registo, caso = self.sem_loja()
+        conexao = ligacao.ligar("breakglass")
+        self.addCleanup(conexao.close)
+        cursor = conexao.cursor()
+        for o_que, alvo in (("lojas", "Mercearia"), ("loja", loja), ("retidos", ""), ("paradas", ""), ("mortos", ""),
+                            ("nomes", ""), ("limitacoes", "")):
+            with self.subTest(o_que=o_que):
+                cursor.execute("SELECT platform.breakglass_ler(%s, %s)::text", (o_que, alvo))
+                texto = cursor.fetchone()[0]
+                self.assertNotIn(loja, texto)
+                self.assertNotIn(registo[:8], texto)
+        cursor.execute("SELECT platform.breakglass_ler('por-nascer', '')::text, "
+                       "current_setting('app.registo_busca', true), current_setting('app.leitura_breakglass', true)")
+        texto, busca, leitura = cursor.fetchone()
+        self.assertIn(caso, texto)
+        self.assertEqual((busca, leitura), ("off", "off"))
+        with self.assertRaisesRegex(Exception, "42501"):
+            cursor.execute("SELECT 1 FROM platform.onboarding_case")
+
+    def test_a_descida_do_primeiro_passo_deixa_o_resto(self) -> None:
+        nova, velha = self.sem_loja()[2], self.parada()[2]
+        self.addCleanup(alembic_ok, "upgrade", "head")
+        alembic_ok("downgrade", ANTES_DO_PRIMEIRO_PASSO)
+        texto = na_consola("ana", "por-nascer")[1]
+        self.assertIn(velha, texto)
+        self.assertNotIn(nova, texto)
+        alembic_ok("upgrade", "head")
+        self.assertIn(nova, na_consola("ana", "por-nascer")[1])
 
     def test_a_base_recusa_o_que_nao_e_uma_loja_parada(self) -> None:
         loja, registo, caso = self.parada()
