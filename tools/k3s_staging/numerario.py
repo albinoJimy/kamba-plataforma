@@ -134,12 +134,14 @@ def preparar_para_o_telefone(cliente):
 
 def conferir_o_telefone():
     """O ultimo pedido em numerario da loja, e o que o dono escreveu sobre ele: nada disto o guiao confirmou."""
-    linhas = sql("/*q:do-telefone*/ SELECT o.numero_publico, o.estado, c.estado, "
+    linhas = sql("/*q:do-telefone*/ SELECT o.contact_id, o.estado, c.estado, "
                  "(SELECT string_agg(m.fase || ':' || coalesce(m.motivo, ''), ',' ORDER BY m.criado_at) "
                  "FROM platform.manual_confirmations m WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id "
                  "AND m.canal_msg_id NOT LIKE 'medicao-%%') FROM platform.payment_charges c "
                  "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
                  "WHERE c.tenant_id = '%s' AND c.metodo = 'cod' ORDER BY o.criado_at DESC, c.tentativa DESC LIMIT 1;" % TENANT)
+    # O cliente e o ficticio do `preparar`, noutra corrida: a encomenda que ele pagou tambem se entrega no fim (KAM-528).
+    nascidos.extend(l[0] for l in linhas)
     exigir("o dono confirmou no telefone",
            [l[1:] for l in linhas] == [["paga", "paga", "rejeicao:valor_nao_bate,confirmacao:"]],
            "o pedido nao ficou pago com um valor recusado e o certo aceite", visto=linhas)

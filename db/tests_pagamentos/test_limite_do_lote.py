@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -13,7 +14,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 if str(RAIZ / "tools") not in sys.path:
     sys.path.insert(0, str(RAIZ / "tools"))
 
-from k3s_staging import jornada, limite  # noqa: E402
+from k3s_staging import jornada, limite, stock  # noqa: E402
 
 MEIA_NOITE = "(date_trunc('day', now() AT TIME ZONE 'Africa/Luanda') AT TIME ZONE 'Africa/Luanda')"
 
@@ -44,6 +45,18 @@ class TestLimiteDoLote(ComConfirmacaoManual):
     def test_sem_limite_nao_ha_numero(self) -> None:
         self.dar_limites(self.tenant, manual_daily_max_minor=None)
         self.assertIsNone(self.falta())
+
+    def test_antes_de_confirmar_espera_o_que_falta_a_encomenda(self) -> None:
+        """O `dar_tempo` do guiao: a encomenda nova espera, e a que ja tem idade nao."""
+        texto = stock.MEDICAO
+        espaco = {"TENANT": self.tenant}
+        exec(texto[texto.index("def dar_tempo("):texto.index("def oferta(")], espaco)  # noqa: S102 - o guiao e nosso
+        encomenda = self.criar_encomenda(self.tenant)
+        for segundos, minimo, maximo in ((3, 2, 4), (0, 0, 1)):
+            espaco["SEGUNDOS_ATE_CONFIRMAR"] = segundos
+            inicio = time.monotonic()
+            self.semente.execute(espaco["dar_tempo"]("o.id = '%s'" % encomenda))
+            self.assertTrue(minimo <= time.monotonic() - inicio <= maximo, segundos)
 
     def limitada(self) -> bool:
         self.semente.execute(limite.SQL_DA_LIMITACAO.replace(jornada.TENANT, self.tenant))

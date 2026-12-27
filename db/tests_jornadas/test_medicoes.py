@@ -28,7 +28,7 @@ from tests_jornadas.pilha_da_loja import PilhaDaLoja
 
 import gate_bd
 import k3s_staging  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
-from k3s_staging import jornada, limite, valores
+from k3s_staging import encomendas_de_ensaio, jornada, limite, valores
 
 #: Pela ordem em que correm: o `levantamento` deixa o ponto de que as compras precisam, e a `segunda_pessoa` fica para
 #: o fim, porque levanta uma suspensao e durante 24 h nenhum pedido da loja expira (KAM-495): os que medem isso falhavam.
@@ -116,7 +116,7 @@ def guiao_de(nome: str) -> str:
     texto = importlib.import_module(f"k3s_staging.{nome}").guiao("staging", kubectl, {**valores.Configuracao(RAIZ).valores, **base})
     texto = trocar(texto, r"^SOSSEGO = \d+$", f"SOSSEGO = {SOSSEGO_AQUI}")
     if "\nSEGUNDOS_ATE_CONFIRMAR = " in texto:
-        # Meio minuto por confirmacao nao cabe no prazo da parte; que cada uma o espera, ve-o o `test_limite`.
+        # Meio minuto por confirmacao nao cabe no prazo da parte; que cada uma o espera, ve-o o `test_fecho`, e o SQL o `test_limite_do_lote`.
         texto = trocar(texto, r"^SEGUNDOS_ATE_CONFIRMAR = \d+$", "SEGUNDOS_ATE_CONFIRMAR = 0")
     if nome in ("carrinho_guardado", "textos_da_compra"):
         # A espera junto as 08:00 e as 20:00 cobre as voltas de cinco minutos de `staging`; aqui sao de segundos.
@@ -209,11 +209,27 @@ def _as_antigas_fecham_se(self) -> None:
     antigas = pagas_por_entregar()
     self.assertTrue(antigas, "a `pagamento` ja nao deixa nada pago: este ensaio nao prova nada")
     fechar = guiao_de("encomendas_de_ensaio")
+    espaco = {"TENANT": jornada.TENANT, "ESPEC": {"aceites": jornada.ACEITES}, "sql": _PILHA.ler}
+    exec(encomendas_de_ensaio.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+    ficticias = lambda: {f for _, f in espaco["antigas"]()}  # noqa: E731
+    contactos = [c for (c,) in _PILHA.ler("SELECT DISTINCT contact_id::text FROM platform.orders_mirror WHERE id::text = ANY(%s)", antigas)]
+    mensagens = "UPDATE platform.outbound_messages SET state = %s, error_code = %s WHERE contact_id::text = ANY(%s) RETURNING id"
     # O WhatsApp falso aceita tudo, como o de um telefone verdadeiro.
+    self.assertEqual(ficticias(), {False})
+    uma = _PILHA.ler(mensagens, "failed", 100, contactos)[0][0]
+    self.assertEqual(ficticias(), {True})
+    for estado, codigo in (("delivered", None), ("failed", 131030)):
+        _PILHA.ler("UPDATE platform.outbound_messages SET state = %s, error_code = %s WHERE id = %s RETURNING id", estado, codigo, uma)
+        self.assertEqual(ficticias(), {False}, f"uma {estado} {codigo} e de um telefone")
+    ((outro,),) = _PILHA.ler("SELECT owner_contact_id::text FROM platform.tenants WHERE id = %s", jornada.TENANT)
+    _PILHA.ler(mensagens, "failed", 100, contactos)
+    fundir = ("UPDATE platform.contacts SET merged_into = %s, merged_at = %s, phone_hmac = NULL, hmac_kid = NULL "
+              "WHERE contact_id::text = ANY(%s) RETURNING 1")
+    _PILHA.ler(fundir, outro, "now", contactos)
+    self.assertEqual(ficticias(), {False}, "quem recebe os avisos e a ficha que ficou")
     self.assertIn(f'"ficam_de_fora": {len(antigas)}', self.correr_o_texto("encomendas_de_ensaio", fechar))
     self.assertEqual(pagas_por_entregar(), antigas)
-    _PILHA.ler("UPDATE platform.outbound_messages SET state = 'failed', error_code = 100 WHERE contact_id IN "
-               "(SELECT contact_id FROM platform.orders_mirror WHERE id::text = ANY(%s)) RETURNING id", antigas)
+    _PILHA.ler(fundir, None, None, contactos)
     self.assertIn(f'"entregues": {len(antigas)}', self.correr_o_texto("encomendas_de_ensaio", fechar))
     self.assertEqual(pagas_por_entregar(), [])
 

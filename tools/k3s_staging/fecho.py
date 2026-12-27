@@ -20,15 +20,28 @@ const r = await fetch(process.env.ONBOARDING_COM_INTERNO_URL.replace(/\\/+$/, ''
 });
 process.stdout.write(JSON.stringify({ http: r.status, corpo: await r.json() }));
 """
+
 A_PREPARAR = ("em_preparacao", "em_conferencia", "pronta")
 #: *Proposta*: o `com-pagamentos` marca a encomenda como paga segundos depois de o pagamento se confirmar.
 ESPERA_DO_PAGO = 60
 
 
+#: O que a loja resolve antes de a encomenda andar, se uma medicao parou a meio: a consulta, a rota e o corpo dela.
+POR_RESOLVER = {
+    "artigo_em_falta": ("SELECT id FROM platform.order_missing_items WHERE order_id = '%s' AND resolucao IS DISTINCT FROM 'loja_resolveu';",
+                        "/internal/resolve-missing-item", lambda i: {"falta_id": i}),
+    "cancelamento_pedido": ("SELECT id FROM platform.order_cancel_requests WHERE order_id = '%s' AND decisao IS NULL;",
+                            "/internal/resolve-cancellation", lambda i: {"cancelamento_id": i, "aceite": False}),
+}
+
+
 def por_marcar_como_pagas(lista):
-    return um("/*q:por_marcar_como_pagas*/ SELECT count(*) FROM platform.orders_mirror o JOIN platform.payment_charges c "
-              "ON c.tenant_id = o.tenant_id AND c.order_id = o.id AND c.estado = 'paga' WHERE o.tenant_id = '%s' "
-              "AND o.contact_id IN (%s) AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao');" % (TENANT, lista))
+    """As que ja se confirmaram, pela cobranca ou pelo evento que duas medicoes escrevem sem ela, e ainda nao estao `paga`."""
+    return int(um("/*q:por_marcar_como_pagas*/ SELECT count(*) FROM platform.orders_mirror o WHERE o.tenant_id = '%s' "
+                  "AND o.contact_id IN (%s) AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao') AND (EXISTS (SELECT 1 "
+                  "FROM platform.payment_charges c WHERE c.tenant_id = o.tenant_id AND c.order_id = o.id AND c.estado = 'paga') "
+                  "OR EXISTS (SELECT 1 FROM platform.events_outbox e WHERE e.tenant_id = o.tenant_id "
+                  "AND e.tipo = 'payment.manual_confirmed' AND e.envelope->'payload'->>'order_id' = o.id::text));" % (TENANT, lista)) or 0)
 
 
 def pagas_por_entregar(lista):
@@ -38,9 +51,24 @@ def pagas_por_entregar(lista):
                               "AND o.deleted_at IS NULL ORDER BY o.criado_at;" % (TENANT, lista))]
 
 
+def pelo_painel(rota, corpo):
+    """`(o que o COM respondeu, porque recusou)`: um dos dois vem vazio."""
+    corpo = dict(corpo, actor={"kind": "dono", "id": "medicao-KAM-528"}, trace_id="medicao-" + TRACO)
+    feito = no_pod("onboarding-web", NODE_COM, json.dumps({"rota": rota, "tenant": TENANT, "corpo": corpo}))
+    try:
+        r = json.loads(feito.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        return None, "o painel nao respondeu"
+    valor = r["corpo"].get("valor") or {}
+    if r["http"] != 200 or not valor.get("feito"):
+        return None, valor.get("motivo") or "HTTP %s" % r["http"]
+    return valor, ""
+
+
 def entregar(encomenda):
     """Os passos que a loja da no painel, do que falta ate `entregue`. Devolve porque parou, ou vazio."""
-    for _ in range(6):
+    resolvidas = set()
+    for _ in range(8):
         estado, modo, preparada, vp, entrega, ve = sql(
             "/*q:andamento*/ SELECT o.estado, o.entrega_modo, coalesce(p.estado, ''), coalesce(p.version, 0), "
             "coalesce(d.estado, ''), coalesce(d.version, 0) FROM platform.orders_mirror o "
@@ -55,15 +83,14 @@ def entregar(encomenda):
             passo = {"entrega": "entregue", "recebido_por": "cliente", "expected_version": int(ve)}
         else:
             passo = {"entrega": "em_transito", "expected_version": int(ve)}
-        passo.update(order_id=encomenda, actor={"kind": "dono", "id": "medicao-KAM-528"}, trace_id="medicao-" + TRACO)
-        feito = no_pod("onboarding-web", NODE_COM, json.dumps({"rota": "/internal/transition", "tenant": TENANT, "corpo": passo}))
-        try:
-            r = json.loads(feito.stdout.strip().splitlines()[-1])
-        except (IndexError, ValueError):
-            return "o painel nao respondeu"
-        valor = r["corpo"].get("valor") or {}
-        if r["http"] != 200 or not valor.get("feito"):
-            return valor.get("motivo") or "HTTP %s" % r["http"]
+        _, porque = pelo_painel("/internal/transition", dict(passo, order_id=encomenda))
+        if porque in POR_RESOLVER and porque not in resolvidas:
+            resolvidas.add(porque)
+            consulta, rota, corpo = POR_RESOLVER[porque]
+            for (i,) in sql("/*q:por_resolver*/ " + consulta % encomenda):
+                pelo_painel(rota, corpo(i))
+        elif porque:
+            return porque
     return "nao chegou a entregue"
 
 
@@ -72,17 +99,18 @@ def entregar_o_pago():
     if not nascidos:
         return True
     lista = ", ".join("'%s'" % c for c in nascidos)
-    esperar(lambda: por_marcar_como_pagas(lista) in ("", "0"), ESPERA_DO_PAGO)
-    pagas = pagas_por_entregar(lista)
-    if not pagas:
+    esperar(lambda: por_marcar_como_pagas(lista) == 0, ESPERA_DO_PAGO)
+    atrasadas, pagas = por_marcar_como_pagas(lista), pagas_por_entregar(lista)
+    if not pagas and not atrasadas:
         return True
     recusas = {}
     for encomenda in pagas:
         porque = entregar(encomenda)
         if porque:
             recusas[encomenda] = porque
-    emitir("as encomendas pagas entregues", not recusas, entregues=len(pagas) - len(recusas), recusas=recusas)
-    return not recusas
+    certo = not recusas and not atrasadas
+    emitir("as encomendas pagas entregues", certo, entregues=len(pagas) - len(recusas), recusas=recusas, por_marcar_como_pagas=atrasadas)
+    return certo
 
 
 AO_FIM.append(entregar_o_pago)

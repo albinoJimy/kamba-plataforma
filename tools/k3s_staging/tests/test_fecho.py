@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from k3s_staging import aplicar, conversa, encomendas_de_ensaio, fecho, jornada, stock
+from k3s_staging import aplicar, conversa, encomendas_de_ensaio, fecho, jornada, numerario, stock
 
 AQUI = Path(jornada.__file__).parent
 RAIZ = AQUI.parents[1]
@@ -24,10 +24,11 @@ class Loja:
     """As encomendas e as regras do COM que interessam: um passo de cada vez, com a versao certa."""
 
     def __init__(self, **encomendas: dict) -> None:
-        base = {"estado": "paga", "modo": "levantamento", "preparada": "", "vp": 0, "entrega": "", "ve": 0, "recusa": None, "ficticia": "t"}
+        base = {"estado": "paga", "modo": "levantamento", "preparada": "", "vp": 0, "entrega": "", "ve": 0, "recusa": None, "ficticia": "t", "falta": False}
         self.encomendas = {i: {**base, **e} for i, e in encomendas.items()}
         self.passos: list[tuple[str, str]] = []
         self.por_marcar = 0
+        self.resolvidas: list[tuple] = []
         self.emitidos: dict[str, tuple[bool, dict]] = {}
 
     def sql(self, texto: str) -> list[list[str]]:
@@ -38,6 +39,8 @@ class Loja:
         if rotulo == "pagas_por_entregar":
             assert "'cliente'" in texto
             return [[i] for i, e in self.encomendas.items() if e["estado"] == "paga"]
+        if rotulo == "por_resolver":
+            return [["f1"]]
         if rotulo == "antigas":
             return [[i, e["ficticia"]] for i, e in self.encomendas.items() if e["estado"] == "paga"]
         e = self.encomendas[re.search(r"o\.id = '(\w+)'", texto).group(1)]
@@ -46,7 +49,12 @@ class Loja:
     def no_pod(self, pod: str, _codigo: str, entrada: str) -> mock.Mock:
         pedido = json.loads(entrada)
         corpo = pedido["corpo"]
-        assert (pod, pedido["rota"]) == ("onboarding-web", "/internal/transition")
+        assert pod == "onboarding-web"
+        if pedido["rota"] != "/internal/transition":
+            self.resolvidas.append((pedido["rota"], corpo.get("falta_id") or corpo["cancelamento_id"], corpo.get("aceite")))
+            for e in self.encomendas.values():
+                e["recusa"] = None if e["falta"] else e["recusa"]
+            return self.dizer(200, {"valor": {"feito": True}})
         e = self.encomendas[corpo["order_id"]]
         if e["recusa"] == "nada":
             return mock.Mock(stdout="", returncode=1)
@@ -89,7 +97,7 @@ class TestEntregar(unittest.TestCase):
         loja = Loja(a={})
         self.assertTrue(self.fechar(loja))
         self.assertEqual([p for _, p in loja.passos], [*PASSOS, "entregue"])
-        self.assertEqual(loja.emitidos["as encomendas pagas entregues"], (True, {"entregues": 1, "recusas": {}}))
+        self.assertEqual(loja.emitidos["as encomendas pagas entregues"], (True, {"entregues": 1, "recusas": {}, "por_marcar_como_pagas": 0}))
 
     def test_uma_entrega_sai_e_entrega_se_do_ponto_em_que_ia(self) -> None:
         loja = Loja(a={"modo": "entrega", "preparada": "em_conferencia", "vp": 2})
@@ -100,7 +108,23 @@ class TestEntregar(unittest.TestCase):
         loja = Loja()
         loja.por_marcar = 3
         self.fechar(loja)
-        self.assertEqual(loja.por_marcar, 0)
+        self.assertLessEqual(loja.por_marcar, 0)
+        self.assertEqual(loja.emitidos, {})
+
+    def test_uma_que_nunca_chega_a_paga_reprova(self) -> None:
+        loja = Loja()
+        loja.por_marcar = 100
+        self.assertFalse(self.fechar(loja))
+        self.assertFalse(loja.emitidos["as encomendas pagas entregues"][0])
+
+    def test_o_que_uma_medicao_deixou_a_meio_resolve_se(self) -> None:
+        for recusa, rota, aceite in (("artigo_em_falta", "/internal/resolve-missing-item", None),
+                                     ("cancelamento_pedido", "/internal/resolve-cancellation", False)):
+            with self.subTest(recusa=recusa):
+                loja = Loja(a={"recusa": recusa, "falta": True})
+                self.assertTrue(self.fechar(loja))
+                self.assertEqual(loja.resolvidas, [(rota, "f1", aceite)])
+                self.assertEqual(loja.encomendas["a"]["estado"], "entregue")
 
     def test_uma_recusa_reprova_e_nao_para_as_outras(self) -> None:
         for recusa, motivo in (("artigo_em_falta", "artigo_em_falta"), ("conflito", "HTTP 409"), ("nada", "o painel nao respondeu")):
@@ -108,7 +132,7 @@ class TestEntregar(unittest.TestCase):
                 loja = Loja(a={"recusa": recusa}, b={})
                 self.assertFalse(self.fechar(loja))
                 self.assertEqual(loja.encomendas["b"]["estado"], "entregue")
-                self.assertEqual(loja.emitidos["as encomendas pagas entregues"], (False, {"entregues": 1, "recusas": {"a": motivo}}))
+                self.assertEqual(loja.emitidos["as encomendas pagas entregues"], (False, {"entregues": 1, "recusas": {"a": motivo}, "por_marcar_como_pagas": 0}))
 
     def test_sem_clientes_ou_sem_nada_pago_nao_diz_nada(self) -> None:
         self.assertTrue(self.fechar(Loja(a={}), nascidos=()))
@@ -122,23 +146,42 @@ class TestNoGuiao(unittest.TestCase):
         """Mudar o que um gate faz e decisao do fundador."""
         self.assertNotIn("AO_FIM.append", jornada.guiao("staging", ["k"], CONFIGURACAO))
 
-    def test_corre_antes_da_limpeza_e_reprova_a_medicao(self) -> None:
-        fim = jornada.CORPO[jornada.CORPO.index("\nfinally:\n    for passo in AO_FIM:") + 1:jornada.CORPO.index("    try:\n        limpeza = limpar()")]
-        for passo, codigo in ((lambda: True, 0), (lambda: False, 1), (mock.Mock(side_effect=Falhou("x")), 1)):
-            espaco = {"AO_FIM": [passo], "codigo": 0, "Falhou": Falhou, "print": mock.Mock(), "sys": mock.Mock()}
-            exec("try:\n    pass\n" + fim, espaco)  # noqa: S102 - o guiao e nosso
-            self.assertEqual(espaco["codigo"], codigo)
+    def test_corre_antes_da_limpeza_e_nada_a_impede(self) -> None:
+        inicio = jornada.CORPO.index("    falhas = []\n    for passo in AO_FIM:")
+        fim = jornada.CORPO[inicio:jornada.CORPO.index("    try:\n        limpeza = limpar()")]
+
+        def certo():
+            return True
+
+        def recusada():
+            return False
+
+        def sem_ssh():
+            raise BrokenPipeError("caiu")
+
+        for passo, esperado in ((certo, ("passou", 0, [])), (recusada, ("falhou", 1, ["recusada"])), (sem_ssh, ("falhou", 1, ["sem_ssh: caiu"]))):
+            espaco = {"AO_FIM": [passo], "resultado": "passou", "codigo": 0}
+            exec("if True:\n" + fim, espaco)  # noqa: S102 - o guiao e nosso
+            self.assertEqual((espaco["resultado"], espaco["codigo"], espaco["falhas"]), esperado)
+
+    def test_o_pago_no_telefone_tambem_se_entrega(self) -> None:
+        """O `numerario --telefone conferir` nao cria clientes: o dele nasceu no `preparar`."""
+        espaco = {"nascidos": [], "TENANT": "t", "sql": lambda _t: [["cliente", "paga", "paga", "x"]], "exigir": lambda *_, **__: None}
+        texto = numerario.MEDICAO
+        exec(texto[texto.index("def conferir_o_telefone"):texto.index("def medir_o_numerario")], espaco)  # noqa: S102
+        espaco["conferir_o_telefone"]()
+        self.assertEqual(espaco["nascidos"], ["cliente"])
 
     def test_quem_confirma_da_tempo_a_encomenda(self) -> None:
         """A menos de 30 s da criacao, duas confirmacoes sao um sinal de burla da loja de ensaio."""
-        confirma = re.compile(r"platform\.(manual_confirmar|numerario_receber)\(|evt_emitir\('payment\.manual_confirmed'")
+        confirma = re.compile(r"platform\.(manual_confirmar|numerario_receber|pagamento_manual_receber)\(|evt_emitir\('payment\.manual_confirmed'")
         vistas = 0
         for ficheiro in AQUI.glob("*.py"):
             for funcao in re.split(r"(?m)^def ", ficheiro.read_text(encoding="utf-8")):
                 if confirma.search(funcao):
                     vistas += 1
-                    self.assertIn("dar_tempo(", funcao, f"{ficheiro.name}: {funcao[:40]}")
-        self.assertEqual(vistas, 4)
+                    self.assertIn("dar_tempo(", funcao[:confirma.search(funcao).start()], f"{ficheiro.name}: {funcao[:40]}")
+        self.assertEqual(vistas, 5)
         regras = (RAIZ / "packages/core-ts/src/trust/regras.ts").read_text(encoding="utf-8")
         limiar = int(re.search(r"segundosDeConfirmacao: (\d+)", regras).group(1))
         self.assertGreater(int(re.search(r"(?m)^SEGUNDOS_ATE_CONFIRMAR = (\d+)$", stock.MEDICAO).group(1)), limiar)

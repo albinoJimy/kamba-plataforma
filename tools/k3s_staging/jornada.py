@@ -954,13 +954,16 @@ except Falhou as erro:
     resultado, codigo = "falhou", 1
     print("jornada: " + str(erro), file=sys.stderr)
 finally:
+    # Nada daqui impede a limpeza: um `print` com o `ssh` caido tambem levanta, e por isso o erro so se diz depois dela.
+    falhas = []
     for passo in AO_FIM:
         try:
-            certo = passo()
-        except Falhou as erro:
-            certo = False
-            print("jornada: o fim da medicao falhou: " + str(erro), file=sys.stderr)
-        codigo = codigo if certo else 1
+            if not passo():
+                falhas.append(passo.__name__)
+        except Exception as erro:  # noqa: BLE001
+            falhas.append("%s: %s" % (passo.__name__, erro))
+    if falhas:
+        resultado, codigo = "falhou", 1
     try:
         limpeza = limpar()
     except Falhou as erro:
@@ -968,6 +971,8 @@ finally:
         print("jornada: a limpeza falhou: " + str(erro), file=sys.stderr)
     if limpeza.get("contactos_restantes") or "erro" in limpeza or "erro" in limpeza.get("chatwoot", {}):
         codigo = 1
+    if falhas:
+        print("jornada: antes da limpeza falhou " + "; ".join(falhas), file=sys.stderr)
     emitir("fim", codigo == 0, resultado=resultado, limpeza=limpeza, reposto=not POR_REPOR, duracao_s=round(time.monotonic() - INICIO, 1))
 sys.exit(codigo)
 '''

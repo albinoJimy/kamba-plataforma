@@ -3,8 +3,8 @@
 Ferramenta de `staging`, com o guiao do G2, para correr uma vez: desde o KAM-528 cada medicao entrega o que paga. Sem isto,
 ao fim de sete dias cada uma dava um sinal `nao_entrega`, e a escada de risco limitava a loja de ensaio.
 
-**So toca em quem se prova ficticio**: um contacto a quem a Graph recusou o destinatario e nunca aceitou uma mensagem. Assim
-nenhum aviso destas entregas chega a um telefone, porque tambem ele e recusado. As outras ficam como estao, e contam-se: sao
+**So toca em quem se prova ficticio**: um contacto a quem a Graph so respondeu que o destinatario nao existe, e nunca
+aceitou uma mensagem. Assim nenhum aviso destas entregas chega a um telefone, porque tambem ele e recusado. As outras ficam como estao, e contam-se: sao
 de quem escreveu de um telefone verdadeiro, ou de quem ja nao se sabe.
 
 **Nao levanta uma limitacao**, nem apaga os sinais que ja nasceram.
@@ -18,36 +18,41 @@ from pathlib import Path
 
 from . import aplicar, conversa, fecho, jornada, valores
 
-#: Cada encomenda sao ate cinco passos, de poucos segundos cada um.
-TEMPO_S = 3600
+#: Cada encomenda sao quatro ou cinco passos, de segundos. Mais do que isto passava do prazo da reserva; o que faltar fica para outra corrida.
+TEMPO_S = 2400
 
 MEDICAO = r'''
+#: O que a Graph responde a um BSUID inventado (`bsuid_sintetico`). As outras recusas tambem as da a um telefone verdadeiro:
+#: um que esta fora da lista de teste (131030) pode entrar nela amanha, e ouvia os avisos.
+RECUSA_DO_FICTICIO = 100
+
+
 def antigas():
-    """`[encomenda, e de um contacto ficticio]` de cada uma paga e por entregar. Uma ficha fundida conta pela ficha que ficou,
-    que e quem recebe os avisos, e as duas tem de ser ficticias."""
-    recusas = ", ".join("'%s'" % c for c in ESPEC["recusas"])
-    aceites = ", ".join("'%s'" % c for c in ESPEC["aceites"])
-    return sql("/*q:antigas*/ WITH RECURSIVE fichas AS (SELECT o.id AS encomenda, o.criado_at, o.contact_id FROM platform.orders_mirror o "
-               "WHERE o.tenant_id = '%s' AND o.estado = 'paga' AND o.entregue_at IS NULL AND o.deleted_at IS NULL "
-               "UNION SELECT f.encomenda, f.criado_at, k.merged_into FROM fichas f JOIN platform.contacts k "
-               "ON k.contact_id = f.contact_id WHERE k.merged_into IS NOT NULL) "
-               "SELECT f.encomenda, coalesce(bool_or(m.state = 'failed' AND m.error_code::text IN (%s)) "
-               "AND NOT bool_or(m.state IN (%s)), false) FROM fichas f LEFT JOIN platform.outbound_messages m "
-               "ON m.contact_id = f.contact_id GROUP BY f.encomenda ORDER BY min(f.criado_at);" % (TENANT, recusas, aceites))
+    """`[encomenda, e ficticia]` de cada uma paga e por entregar. A ficha que encomendou e as que a receberam numa fusao, que
+    sao quem ouve os avisos, tem de ser todas ficticias: so recusas do BSUID que a Meta nunca atribui, e mais nada."""
+    return [[l[0], l[1] in ("t", True)] for l in sql(
+        "/*q:antigas*/ WITH RECURSIVE fichas AS (SELECT o.id AS encomenda, o.criado_at, o.contact_id FROM platform.orders_mirror o "
+        "WHERE o.tenant_id = '%s' AND o.estado = 'paga' AND o.entregue_at IS NULL AND o.deleted_at IS NULL "
+        "UNION SELECT f.encomenda, f.criado_at, k.merged_into FROM fichas f JOIN platform.contacts k "
+        "ON k.contact_id = f.contact_id WHERE k.merged_into IS NOT NULL) "
+        "SELECT f.encomenda, bool_and(coalesce((SELECT bool_or(m.error_code = %d) "
+        "AND NOT bool_or(m.state IN (%s) OR m.error_code <> %d) FROM platform.outbound_messages m "
+        "WHERE m.contact_id = f.contact_id), false)) FROM fichas f GROUP BY f.encomenda ORDER BY min(f.criado_at);"
+        % (TENANT, RECUSA_DO_FICTICIO, ", ".join("'%s'" % a for a in ESPEC["aceites"]), RECUSA_DO_FICTICIO))]
 
 
 def fechar_as_antigas():
     vistas = antigas()
     recusas, entregues = {}, 0
     for encomenda, ficticia in vistas:
-        if ficticia != "t":
+        if not ficticia:
             continue
         porque = entregar(encomenda)
         if porque:
             recusas[encomenda] = porque
         entregues += not porque
     emitir("as antigas entregues", not recusas, entregues=entregues, recusas=recusas,
-           ficam_de_fora=len([v for v in vistas if v[1] != "t"]))
+           ficam_de_fora=len([v for v in vistas if not v[1]]))
     if recusas:
         raise Falhou("%d encomenda(s) de ensaio por entregar" % len(recusas))
 '''
