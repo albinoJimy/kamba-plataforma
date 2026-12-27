@@ -21,6 +21,8 @@
  */
 
 import type {
+  CasoDoKyc,
+  CasosDoKyc,
   Marca,
   RepositorioDeVerificacoes,
   Resultado,
@@ -77,9 +79,17 @@ export const SQL_DECIDIR = `UPDATE platform.kyc_check
 export const SQL_CUSTO_DO_CASO = `SELECT coalesce(sum(custo_micro_usd), 0)::bigint AS total
   FROM platform.kyc_check WHERE onboarding_id = $1`;
 
-/** Os casos mortos há mais de D+30, pelo `fase_at` que o *trigger* mantém. */
-export const SQL_MORTOS_ATE = `SELECT id AS onboarding_id, tenant_id FROM platform.onboarding_case
-  WHERE fase IN ('rejeitado', 'abandonado') AND fase_at <= $1`;
+/**
+ * Os casos mortos há mais de D+30, pelo `fase_at` que o *trigger* mantém. **Um recurso em curso espera**
+ * (KAM-531): quem o decide precisa de ver os documentos. Só os que ainda têm o que apagar, senão cada
+ * volta relia todos os registos recusados desde sempre.
+ */
+export const SQL_MORTOS_ATE = `SELECT c.id AS onboarding_id, c.tenant_id FROM platform.onboarding_case c
+  WHERE c.fase IN ('rejeitado', 'abandonado') AND c.fase_at <= $1
+    AND NOT EXISTS (SELECT 1 FROM platform.review_case r
+                     WHERE r.onboarding_id = c.id AND r.estado = 'recurso_aberto')
+    AND EXISTS (SELECT 1 FROM platform.kyc_check k
+                 WHERE k.onboarding_id = c.id AND k.extraido_enc IS NOT NULL)`;
 
 export const SQL_ESQUECER = `UPDATE platform.kyc_check SET extraido_enc = NULL
   WHERE id = ANY($1::uuid[])`;
@@ -169,6 +179,39 @@ export class VerificacoesSql implements RepositorioDeVerificacoes {
   async custoDoCaso(onboardingId: string): Promise<number> {
     const r = await this.#c.query<{ total: string | number }>(SQL_CUSTO_DO_CASO, [onboardingId]);
     return Number(r.rows[0]?.total ?? 0);
+  }
+}
+
+/** O que o KYC lê de um caso (KAM-531). Sem telefone nem NIF em claro. */
+export const SQL_CASO_DO_KYC = `SELECT id::text AS id, tenant_id::text AS tenant_id, fase, encode(nif_hmac, 'hex') AS nif_hmac, nome_negocio,
+  categoria_declarada FROM platform.onboarding_case WHERE id = $1`;
+
+/** Só de `kyc_pendente` se sai por aqui: um caso que entretanto mudou não volta para trás. */
+export const SQL_MARCAR_FASE_DO_KYC = `UPDATE platform.onboarding_case SET fase = $2
+  WHERE id = $1 AND fase = 'kyc_pendente' AND $2 IN ('rejeitado', 'em_revisao') RETURNING id`;
+
+export class CasosDoKycSql implements CasosDoKyc {
+  readonly #c: ClienteSql;
+
+  constructor(cliente: ClienteSql) {
+    this.#c = cliente;
+  }
+
+  async porId(id: string): Promise<CasoDoKyc | null> {
+    const l = (await this.#c.query<Record<string, string>>(SQL_CASO_DO_KYC, [id])).rows[0];
+    if (l === undefined) return null;
+    return {
+      id: l["id"]!,
+      tenantId: l["tenant_id"]!,
+      fase: l["fase"]!,
+      nifHmac: l["nif_hmac"]!,
+      nomeNegocio: l["nome_negocio"]!,
+      categoriaDeclarada: l["categoria_declarada"]!,
+    };
+  }
+
+  async marcarFase(id: string, fase: "rejeitado" | "em_revisao"): Promise<boolean> {
+    return (await this.#c.query(SQL_MARCAR_FASE_DO_KYC, [id, fase])).rows.length === 1;
   }
 }
 

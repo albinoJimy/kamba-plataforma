@@ -122,6 +122,9 @@ import {
 import { createApp } from "./app.ts";
 import { exigirComunicacaoLimpa } from "./comunicacao.ts";
 import type { OpcoesDoGuia } from "./guia.ts";
+import { ClienteDosDocumentos } from "./documentos/cliente.ts";
+import type { OpcoesDosDocumentosDoDono } from "./documentos/rotas.ts";
+import { documentosLigados } from "./lote/documentos/configuracao.ts";
 import { ClienteDoLote, portasDoGuia } from "./guia_pelo_lote.ts";
 import { REF_DA_CREDENCIAL_DO_LOTE } from "./lote/interno.ts";
 import { LigadorPorHttp, REF_DA_CREDENCIAL_DOS_CANAIS } from "./ligador.ts";
@@ -976,6 +979,25 @@ const listenPort = port(DEFAULT_PORT);
 // todos os onboardings; o arranque di-lo numa linha.
 log.info({ outcome: "equipa_desligada" });
 
+/**
+ * Os documentos da loja nova (KAM-531), **só com a flag e a rota interna do lote**: este processo recebe o
+ * ficheiro e passa-o. Sem uma das duas as rotas não existem, e a página de registo não as promete.
+ */
+function montarDocumentos(): OpcoesDosDocumentosDoDono | undefined {
+  if (!documentosLigados(process.env)) return undefined;
+  if (!GUIA_PELO_LOTE) {
+    log.error({ outcome: "documentos_sem_lote", error_code: "documentos_sem_lote" });
+    return undefined;
+  }
+  const credencial = (): Promise<string> => secrets.get(REF_DA_CREDENCIAL_DO_LOTE); // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DO_LOTE do lote/interno.ts e a dona do nome; alcanca onboarding_lote_token
+  return {
+    cliente: new ClienteDosDocumentos({ base: URL_DO_LOTE, credencial }),
+    anelDaAssinatura: [assinatura, assinaturaAnterior],
+    contadores,
+    aviso: { registo, sms, pepperDoDestino, credencial },
+  };
+}
+
 const opcoesDoGuia = montarGuia();
 const app = createApp(log, {
   registo,
@@ -985,7 +1007,7 @@ const app = createApp(log, {
   anelDaAssinatura: [assinatura, assinaturaAnterior],
   anelDoToken: [assinatura, assinaturaAnterior],
   proxiesDeConfianca: proxiesDeConfianca(),
-}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia));
+}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia), undefined, montarDocumentos());
 
 // KAM-521. A porta só abre depois de a base responder: numa instalação o servidor antigo pára quando este
 // diz que está pronto, e o `/healthz` não consulta a base. Uma base que caia **depois** não tira o servidor

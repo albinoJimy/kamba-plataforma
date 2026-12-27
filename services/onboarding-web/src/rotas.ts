@@ -70,6 +70,8 @@ export interface OpcoesDasRotas {
   readonly antiabuso: AntiAbuso;
   /** O anel da chave de assinatura: actual primeiro. */
   readonly anelDaAssinatura: readonly (Uint8Array | null)[];
+  /** A entrega dos documentos está montada (KAM-531): a página de registo segue para ela. */
+  readonly documentos?: boolean;
   /** O anel do `segredo_onboarding_assinatura` para o *token* de `/entrar`. */
   readonly anelDoToken: readonly (Uint8Array | null)[];
   /**
@@ -176,6 +178,7 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
         nonce: n,
         chave: nonce(),
         token: c.req.query("c") ?? "",
+        documentos: opcoes.documentos === true,
       }),
       200,
       cabecalhos(n),

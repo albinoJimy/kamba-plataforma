@@ -281,6 +281,11 @@ def _decidir() -> None:
             RETURN 'registo_ja_decidido';
           ELSIF p_decisao = 'pedir_info' AND (v_caso.tipo <> 'kyc' OR v_caso.estado = 'recurso_aberto') THEN
             RETURN 'registo_sem_documento_a_pedir';
+          -- Um recurso de um ilegivel abre o caso com o que houver: aprova-se com os quatro a vista.
+          ELSIF p_decisao = 'aprovar' AND v_caso.tipo = 'kyc'
+                AND (SELECT count(DISTINCT k.doc_tipo) FROM platform.kyc_check k
+                      WHERE k.onboarding_id = v_caso.onboarding_id AND k.extraido_enc IS NOT NULL) < 4 THEN
+            RETURN 'registo_incompleto';
           END IF;
           v_instancia := CASE v_caso.estado WHEN 'recurso_aberto' THEN 'recurso' ELSE 'primeira' END;
           -- O recurso existe para outra pessoa olhar.

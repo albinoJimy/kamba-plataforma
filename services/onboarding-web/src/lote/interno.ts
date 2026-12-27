@@ -14,6 +14,7 @@
  *                               o pedido de encerramento do titular (KAM-332)
  * POST /interno/comprovativo/ler
  *                               o ficheiro que um cliente mandou, para o painel (KAM-402)
+ * POST /interno/documentos/*    os documentos de uma loja nova (KAM-531, `documentos/rotas.ts`)
  * ```
  *
  * **A do encerramento lê o `tenant_id` do corpo**, e é a única: o pedido é do
@@ -82,6 +83,8 @@ import {
 import type { ClienteSql } from "@kamba/core-ts/tenant_guard";
 
 import type { LerComprovativo } from "./comprovativo.ts";
+import { rotasDosDocumentos } from "./documentos/rotas.ts";
+import type { DocumentosDoRegisto } from "./documentos/servico.ts";
 
 /** O cabeçalho da credencial. O nome é o da API interna do COM. */
 export const CABECALHO_DO_LOTE = "x-kamba-interno";
@@ -133,6 +136,8 @@ export interface OpcoesDaRotaInterna {
   readonly encerramento?: { abrir(tenantId: string): Promise<RespostaDoPedido> };
   /** O ficheiro de um cliente (KAM-402). Sem a flag não há, e a operação responde 503. */
   readonly comprovativo?: LerComprovativo;
+  /** Os documentos de uma loja nova (KAM-531). Sem a flag não há, e as operações respondem 503. */
+  readonly documentos?: DocumentosDoRegisto;
   readonly log?: Pick<Logger, "warn">;
 }
 
@@ -208,6 +213,8 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
     }
     await seguinte();
   });
+
+  app.route("/", rotasDosDocumentos(o.documentos ?? null));
 
   app.post("/interno/guia/reservar", async (c) => {
     const id = casoDe(await corpoDe(c.req.raw));

@@ -5,7 +5,16 @@
 
 export * from "./contrato.ts";
 export { AntivirusClamd, AntivirusIndisponivelError, PEDACO, veredictoDe } from "./antivirus.ts";
-export { CifraAesGcm } from "./cifra.ts";
+export { ArmazemCifrado, DocumentoSemUrlError } from "./armazem.ts";
+export { ChaveDoDocumentoError, CifraAesGcm, CifraComAnel, type AnelDaCifra } from "./cifra.ts";
+export {
+  ConversorIndisponivelError,
+  ConversorIsolado,
+  LADO_MAXIMO_DA_PAGINA,
+  PaginasAMaisError,
+  paginasDe,
+  type OpcoesDoConversor,
+} from "./conversor.ts";
 export {
   FORMAS_POR_OMISSAO,
   OcrLocal,
@@ -58,7 +67,10 @@ export {
   type Recebido,
 } from "./servico.ts";
 export {
+  CasosDoKycSql,
   CasosMortosSql,
+  SQL_CASO_DO_KYC,
+  SQL_MARCAR_FASE_DO_KYC,
   SQL_CUSTO_DO_CASO,
   SQL_DECIDIR,
   SQL_DO_CASO,

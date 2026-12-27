@@ -1324,6 +1324,8 @@ DESFECHOS = {
         "o dono recorreu de uma decisao em que participou, e nada mudou. O recurso tem de ser visto por outra pessoa.",
     "registo_sem_documento_a_pedir":
         "neste caso nao se pede um documento, e nada mudou: ou e um recurso, ou nao e dos documentos.",
+    "registo_incompleto":
+        "falta pelo menos um dos quatro documentos, e nada mudou. Peca-o com `pedir-documento`.",
     # as tres que pedem duas pessoas, e um caso de risco alto
     "falta_outra_pessoa":
         "a sua aprovacao ficou registada, e nada mudou ainda: falta outra pessoa, com a chave dela. A sua nao "

@@ -19,6 +19,7 @@ import { novaChave, type StorageProvider } from "../storage/index.ts";
 
 import { detectarFormato, dhash, softwareDeEdicao, softwareDoJpeg } from "./forense.ts";
 import { validarCampos, type Formas, FORMAS_POR_OMISSAO } from "./extracao.ts";
+import { PaginasAMaisError } from "./conversor.ts";
 import { descodificarPng, FicheiroInvalidoError } from "./png.ts";
 import { avaliar, motivoPublico, type Avaliacao, type DocumentoLido, type MotivoPublico } from "./regras.ts";
 import {
@@ -182,8 +183,18 @@ export class ServicoKyc {
     this.#agora = d.relogio ?? (() => new Date());
   }
 
-  /** Recebe um documento. Ver a nota do módulo. */
-  async receber(onboardingId: string, tipo: TipoDeDocumento, bytes: Uint8Array): Promise<Recebido> {
+  /**
+   * Recebe um documento. Ver a nota do módulo.
+   *
+   * `comPessoa`: há uma pessoa da KAMBÁ com o caso aberto, e pediu este documento (KAM-531). Um terceiro
+   * ilegível não rejeita então o registo sozinho: quem decide é ela.
+   */
+  async receber(
+    onboardingId: string,
+    tipo: TipoDeDocumento,
+    bytes: Uint8Array,
+    o: { readonly comPessoa?: boolean } = {},
+  ): Promise<Recebido> {
     const d = this.#d;
     const caso = await d.casos.porId(onboardingId);
     if (caso === null || !FASES_QUE_RECEBEM.includes(caso.fase)) return { estado: "recusado", motivo: "caso" };
@@ -200,7 +211,7 @@ export class ServicoKyc {
       return {
         estado: "novo_carregamento",
         verificacao: ja,
-        restantes: this.#l.pedidosDeNovoCarregamento + 1 - (await this.#ilegiveis(onboardingId, tipo)),
+        restantes: Math.max(0, this.#l.pedidosDeNovoCarregamento + 1 - (await this.#ilegiveis(onboardingId, tipo))),
         motivoPublico: "ilegivel",
       };
     }
@@ -214,6 +225,7 @@ export class ServicoKyc {
       r = await d.rasterizador.rasterizar(bytes, formato);
     } catch (e) {
       if (e instanceof FicheiroInvalidoError) return { estado: "recusado", motivo: "formato" };
+      if (e instanceof PaginasAMaisError) return { estado: "recusado", motivo: "paginas" };
       throw e;
     }
     if (r.paginas.length === 0) return { estado: "recusado", motivo: "formato" };
@@ -295,14 +307,14 @@ export class ServicoKyc {
     if (!ilegivel) return { estado: "lido", verificacao, repetido: false };
 
     const ilegiveis = await this.#ilegiveis(onboardingId, tipo);
-    if (ilegiveis > this.#l.pedidosDeNovoCarregamento) {
+    if (ilegiveis > this.#l.pedidosDeNovoCarregamento && o.comPessoa !== true) {
       await d.casos.marcarFase(onboardingId, "rejeitado");
       return { estado: "rejeitado", verificacao, motivoPublico: "ilegivel" };
     }
     return {
       estado: "novo_carregamento",
       verificacao,
-      restantes: this.#l.pedidosDeNovoCarregamento - ilegiveis + 1,
+      restantes: Math.max(0, this.#l.pedidosDeNovoCarregamento - ilegiveis + 1),
       motivoPublico: "ilegivel",
     };
   }
@@ -353,11 +365,9 @@ export class ServicoKyc {
       (v) => v.resultado === avaliacao.resultado && v.score === avaliacao.score,
     );
     if (!igual) {
-      await d.verificacoes.decidir(
-        verificacoes.map((v) => v.id),
-        avaliacao.resultado,
-        avaliacao.score,
-      );
+      // A decisão grava-se **depois** de o caso estar na fila (KAM-531): ao contrário, uma fila que
+      // falhasse deixava os documentos decididos e ninguém a olhar para eles, porque a volta seguinte só
+      // pega no que está por decidir. Repetir o envio não abre segundo caso.
       if (avaliacao.resultado === "fila") {
         await d.fila.enviar({
           onboardingId,
@@ -367,6 +377,11 @@ export class ServicoKyc {
         });
         await d.casos.marcarFase(onboardingId, "em_revisao");
       }
+      await d.verificacoes.decidir(
+        verificacoes.map((v) => v.id),
+        avaliacao.resultado,
+        avaliacao.score,
+      );
     }
     // **Um `k1_ok` pede a aprovação à base, sempre** (KAM-092) — também quando
     // as verificações já diziam `k1_ok` (`igual`): o agregador pode ter faltado

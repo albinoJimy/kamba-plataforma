@@ -34,6 +34,7 @@ const CONHECIDOS: Record<string, string[]> = {
   "pagina.ts": ["setTimeout(", "setInterval("],
   "pagina_guia.ts": ["setTimeout("],
   "painel/importacao.ts": ["setTimeout("],
+  "documentos/pagina.ts": ["setTimeout(", "setTimeout(", "setTimeout(", "setTimeout(", "setTimeout("],
 };
 
 function carregados(entrada: string): string[] {
