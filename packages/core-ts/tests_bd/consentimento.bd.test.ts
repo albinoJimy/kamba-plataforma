@@ -303,8 +303,8 @@ describe("o consentimento contra a base", () => {
       // E a chave do aviso ficou na base, que e o que a contagem le.
       const { rows } = await admin.query<{ n: string }>(
         "SELECT count(*)::text AS n FROM platform.outbound_messages " +
-          "WHERE tenant_id = $1 AND idempotency_key = $2",
-        [tenantA, `aviso:${conversaA}:1`],
+          "WHERE tenant_id = $1 AND idempotency_key LIKE $2",
+        [tenantA, `aviso:${conversaA}:%`],
       );
       assert.equal(rows[0]?.n, "1");
       // E **nenhuma prova** foi escrita: o aviso nao e um consentimento.
@@ -312,18 +312,17 @@ describe("o consentimento contra a base", () => {
     });
 
     it("**a contagem de avisos vem da base, pelo prefixo da chave**", async () => {
-      // A segunda mensagem livre: o aviso repete-se e a chave e a `:2`.
-      const { gate, enviadas } = gateDe(tenantA);
+      // A segunda mensagem livre: o aviso repete-se, e a terceira ja o conta.
+      const { gate } = gateDe(tenantA);
       const r = await gate.tratar(
-        mensagem({ tipo: "texto", texto: "esta aberto?" }, de(true)),
+        mensagem({ tipo: "texto", texto: "esta aberto?" }, de(true), "M2"),
       );
       assert.equal(r.accao, "enviar_aviso");
-      assert.equal(enviadas[0]?.destino.idempotencyKey, `aviso:${conversaA}:2`);
     });
 
     it("**ao terceiro, passa a uma pessoa e nao envia aviso** (criterio 3)", async () => {
       const { gate, enviadas, modos } = gateDe(tenantA);
-      const r = await gate.tratar(mensagem({ tipo: "outro" }, de(true)));
+      const r = await gate.tratar(mensagem({ tipo: "outro" }, de(true), "M3"));
 
       assert.equal(r.accao, "passar_a_humano");
       assert.equal(r.invocaAgr, false);
@@ -864,7 +863,7 @@ describe("o consentimento contra a base", () => {
       ]);
     }
 
-    it("**um aviso que falhou nao conta para o tecto, e a chave continua a numerar todos** (KAM-343, decisao 2A)", async () => {
+    it("**um aviso que falhou nao conta para o tecto** (KAM-343, decisao 2A)", async () => {
       const contacto = await criarContacto(tenantA);
       const conversa = await abrirConversa(tenantA, canalA, contacto);
       const quem = { tenant: tenantA, contacto, conversa, canal: canalA, pnid: pnidA };
@@ -874,19 +873,48 @@ describe("o consentimento contra a base", () => {
       await gate.tratar(mensagem(texto, quem, "F2"));
       // O primeiro aviso nao chegou ao cliente: a Meta recusou-o.
       await admin.query(
-        "UPDATE platform.outbound_messages SET state = 'failed' WHERE tenant_id = $1 AND idempotency_key = $2",
-        [tenantA, `aviso:${conversa}:1`],
+        "UPDATE platform.outbound_messages SET state = 'failed' WHERE id = (SELECT id FROM platform.outbound_messages " +
+          "WHERE tenant_id = $1 AND conversation_id = $2 ORDER BY created_at LIMIT 1)",
+        [tenantA, conversa],
       );
       const r = await gate.tratar(mensagem(texto, quem, "F3"));
       assert.equal(r.accao, "enviar_aviso", "com o falhado a contar, passava a humano sem o cliente ver dois avisos");
       const { rows } = await admin.query<{ n: string }>(
-        "SELECT count(*)::text AS n FROM platform.outbound_messages WHERE tenant_id = $1 AND idempotency_key = $2",
-        [tenantA, `aviso:${conversa}:3`],
+        "SELECT count(*)::text AS n FROM platform.outbound_messages WHERE tenant_id = $1 AND conversation_id = $2",
+        [tenantA, conversa],
       );
-      assert.equal(rows[0]?.n, "1");
+      assert.equal(rows[0]?.n, "3");
       // Com dois que chegaram, a mensagem seguinte passa a uma pessoa (o tecto do criterio 3).
       assert.equal((await gate.tratar(mensagem(texto, quem, "F4"))).accao, "passar_a_humano");
     });
+
+    for (const emPausa of [false, true]) {
+      it(`**a mensagem repetida da um so aviso e a mesma decisao** (KAM-466), ${emPausa ? "em pausa" : "fora da pausa"}`, async () => {
+        const contacto = await criarContacto(tenantA);
+        const conversa = await abrirConversa(tenantA, canalA, contacto);
+        const quem = { tenant: tenantA, contacto, conversa, canal: canalA, pnid: pnidA };
+        if (emPausa) await pausar(tenantA, conversa);
+        const { gate, modos } = gateDe(tenantA);
+        const texto: Entrada = { tipo: "texto", texto: "ola" };
+        // Em pausa, um «Continuar» sem aviso recebe o aviso: repetido, nao pode reactivar com o aviso dele proprio.
+        const entradas: readonly (readonly [Entrada, string])[] = [[emPausa ? { tipo: "botao", id: "continuar" } : texto, "R1"], [texto, "R2"]];
+        for (const [entrada, marca] of entradas) {
+          const recebida = mensagem(entrada, quem, marca);
+          for (let vez = 1; vez <= 3; vez += 1) {
+            const r = await gate.tratar(recebida, { emPausa });
+            assert.equal(r.accao, "enviar_aviso", `${marca}, vez ${vez}`);
+          }
+        }
+        const { rows } = await admin.query<{ n: string }>(
+          "SELECT count(*)::text AS n FROM platform.outbound_messages WHERE conversation_id = $1",
+          [conversa],
+        );
+        assert.equal(rows[0]?.n, "2", "um aviso por mensagem");
+        assert.deepEqual(modos, [], "o aviso da propria mensagem nao a leva a uma pessoa");
+        // E a terceira mensagem, essa, vai a uma pessoa: os dois de antes contam.
+        assert.equal((await gate.tratar(mensagem(texto, quem, "R3"), { emPausa })).accao, "passar_a_humano");
+      });
+    }
 
     it("**o tecto e o «Continuar» contam so os avisos da pausa corrente**", async () => {
       const contacto = await criarContacto(tenantA);
@@ -913,8 +941,8 @@ describe("o consentimento contra a base", () => {
         [conversa],
       );
       assert.deepEqual(
-        chaves.rows.map((l) => l.k),
-        [1, 2, 3, 4].map((n) => `aviso:${conversa}:${n}${n > 2 ? ":pausa" : ""}`),
+        chaves.rows.map((l) => l.k.replace(/[0-9a-f]{32}/, "#")),
+        ["#", "#", "#:pausa", "#:pausa"].map((fim) => `aviso:${conversa}:${fim}`),
       );
 
       // Depois do aviso em pausa, o «Continuar» autoriza.

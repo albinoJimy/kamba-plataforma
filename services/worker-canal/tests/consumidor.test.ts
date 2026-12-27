@@ -25,10 +25,13 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { ESPERA_PELA_CONVERSA_MS } from "@kamba/core-ts";
+import { ESPERA_MAXIMA_MS } from "@kamba/core-ts/agr";
 import { ChavesDeIdentidadeEmFaltaError } from "@kamba/core-ts/identity";
 import { cifrarToken } from "@kamba/core-ts/onboarding";
 import { ArranqueAbortadoError, nomeDaVariavel } from "@kamba/core-ts/secrets";
 
+import { ESPERA_DA_ENTRADA_PELA_CONVERSA_MS } from "../src/entrada.ts";
 import {
   ArranqueRecusadoError,
   BaseDaGraphRecusadaError,
@@ -75,6 +78,17 @@ describe("as ligações do consumidor têm limites (KAM-462)", () => {
     assert.deepEqual(semLimites, ["{ connectionString: urlDaOperacao }"]);
     assert.match(fonte, /esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS/);
     assert.match(fonte, /^    marcas,$/m);
+  });
+});
+
+describe("quanto a entrada e o HND esperam pelo turno do assistente (KAM-466)", () => {
+  it("a entrada espera o que o canal espera, e o HND o mesmo que o envio", () => {
+    // Como acima: o que o prazo faz está em `tests_bd/modos.bd.test.ts`.
+    const fonte = (nome: string) => readFileSync(new URL(`../src/${nome}`, import.meta.url), "utf8");
+    assert.match(fonte("entrada.ts"), /esperaPelaConversaMs: ESPERA_DA_ENTRADA_PELA_CONVERSA_MS/);
+    assert.match(fonte("hnd_servidor.ts"), /esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS/);
+    assert.equal(ESPERA_DA_ENTRADA_PELA_CONVERSA_MS, ESPERA_MAXIMA_MS);
+    assert.ok(ESPERA_PELA_CONVERSA_MS > ESPERA_MAXIMA_MS, "acima do turno mais longo que o canal admite");
   });
 });
 

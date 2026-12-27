@@ -87,6 +87,7 @@ import {
   voltaDaInactividade,
 } from "../src/modos/index.ts";
 import type { Pedido } from "../src/outbound/index.ts";
+import { ESPERA_PELA_CONVERSA_MS, LIMITES_DA_ENTRADA, LIMITES_DO_HND, eLimiteDeEspera } from "../src/ligacoes_pg.ts";
 import { comTenant as comTenantReal } from "../src/tenant_guard/index.ts";
 import {
   BASE_DESCARTAVEL,
@@ -452,6 +453,130 @@ describe("os modos da conversa contra a base", () => {
   });
 
   // ---------------------------------------------------------------------------
+  describe("a tranca que ninguém solta (KAM-466)", () => {
+    /** Uma sessão que fica com a tranca da conversa, como o assistente durante um turno, até se largar. */
+    async function comTurno<T>(contactId: string, f: (largar: () => Promise<void>) => Promise<T>): Promise<T> {
+      const dono = await ligar("admin");
+      const largar = async (): Promise<void> => {
+        await dono.query("SELECT pg_advisory_unlock_all()");
+      };
+      try {
+        await dono.query("SELECT pg_advisory_lock(hashtextextended($1::text || ':' || $2::text, 0))", [tenantA, contactId]);
+        return await f(largar);
+      } finally {
+        await dono.end();
+      }
+    }
+
+    function comPrazo(cliente: pg.Client, esperaPelaConversaMs?: number): MaquinaDeModos {
+      return new MaquinaDeModos({
+        comTenant: comTenantDe(cliente) as never,
+        ...(esperaPelaConversaMs === undefined ? {} : { esperaPelaConversaMs }),
+      });
+    }
+
+    async function passagem(conversationId: string, status: string): Promise<string> {
+      const handoffId = `hid-466-${status}-${conversationId}`;
+      await admin.query(
+        "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status) VALUES ($1, $2, $3, 'pedido_do_cliente', $4)",
+        [handoffId, tenantA, conversationId, status],
+      );
+      return handoffId;
+    }
+
+    it("a entrada desiste da conversa presa no prazo, e a seguinte anda na mesma ligação", async () => {
+      const presa = await abrir(tenantA, canalA);
+      const livre = await abrir(tenantA, canalA);
+      const ligacao = await ligar("app", LIMITES_DA_ENTRADA);
+      try {
+        const modos = comPrazo(ligacao, 400);
+        await comTurno(presa.contactId, async (largar) => {
+          const inicio = Date.now();
+          await assert.rejects(modos.disparar({ tenantId: tenantA, conversationId: presa.id }, "opt_out"), eLimiteDeEspera);
+          assert.ok(Date.now() - inicio >= 390 && Date.now() - inicio < 3_000, `${Date.now() - inicio} ms`);
+          assert.equal((await modos.disparar({ tenantId: tenantA, conversationId: livre.id }, "opt_out")).modo, "pausada");
+          assert.equal((await estadoDe(presa.id)).mode, "bot");
+          await largar();
+          assert.equal((await modos.disparar({ tenantId: tenantA, conversationId: presa.id }, "opt_out")).modo, "pausada");
+        });
+      } finally {
+        await ligacao.end();
+      }
+    });
+
+    for (const [nome, limites] of [["a entrada", LIMITES_DA_ENTRADA], ["o HND", LIMITES_DO_HND]] as const) {
+      it(`${nome}: uma linha presa solta a instrução no prazo dela, e a ligação continua a servir`, async () => {
+        const conversa = await abrir(tenantA, canalA);
+        const ligacao = await ligar("app", limites);
+        const dono = await ligar("admin");
+        try {
+          await dono.query("BEGIN");
+          await dono.query("SELECT 1 FROM platform.conversations WHERE id = $1 FOR UPDATE", [conversa.id]);
+          const inicio = Date.now();
+          // Com o prazo da conversa longo: o da tranca não pode ficar para o `UPDATE` que vem a seguir.
+          const presa = comPrazo(ligacao, ESPERA_PELA_CONVERSA_MS)
+            .disparar({ tenantId: tenantA, conversationId: conversa.id }, "opt_out")
+            .then(() => "passou", (erro: unknown) => (eLimiteDeEspera(erro) ? "desistiu" : "outro erro"));
+          const parado = new Promise<string>((r) => setTimeout(() => r("parado"), limites.lock_timeout + 4_000).unref());
+          assert.equal(await Promise.race([presa, parado]), "desistiu");
+          assert.ok(Date.now() - inicio >= limites.lock_timeout - 50);
+          await dono.query("ROLLBACK");
+          const { rows } = await ligacao.query<{ t: string }>("SELECT current_setting('statement_timeout') AS t");
+          assert.equal(rows[0]?.t, "15s");
+        } finally {
+          await dono.query("ROLLBACK").catch(() => {});
+          await dono.end();
+          await ligacao.end();
+        }
+      });
+    }
+
+    it("a passagem espera por um turno mais longo do que o prazo das outras trancas, e passa", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      const ligacao = await ligar("app", { ...LIMITES_DO_HND, lock_timeout: 200, statement_timeout: 300 });
+      try {
+        await comTurno(conversa.contactId, async (largar) => {
+          const pedida = comPrazo(ligacao, ESPERA_PELA_CONVERSA_MS).disparar({ tenantId: tenantA, conversationId: conversa.id }, "handoff_pedido");
+          const cedo = await Promise.race([pedida.then(() => "passou", () => "desistiu"), new Promise((r) => setTimeout(() => r("espera"), 1_500))]);
+          assert.equal(cedo, "espera");
+          await largar();
+          assert.equal((await pedida).modo, "humano");
+        });
+        // O controlo: sem o prazo próprio, o turno cortava a passagem.
+        const outra = await abrir(tenantA, canalA);
+        await comTurno(outra.contactId, () =>
+          assert.rejects(comPrazo(ligacao).disparar({ tenantId: tenantA, conversationId: outra.id }, "handoff_pedido"), eLimiteDeEspera),
+        );
+      } finally {
+        await ligacao.end();
+      }
+    });
+
+    it("a passagem que chega tarde só muda a conversa que ainda está em `bot`, com o colega ainda à espera", async () => {
+      const casos: readonly (readonly [string, string, string, boolean])[] = [
+        ["bot", "waiting", "humano", true],
+        // Disse «PARAR» enquanto se esperava pela tranca.
+        ["pausada", "waiting", "pausada", false],
+        ["bot", "resumed", "bot", false],
+        ["bot", "timeout", "bot", false],
+      ];
+      for (const [antes, status, depois, ganhou] of casos) {
+        const conversa = await abrir(tenantA, canalA);
+        const passagemAEspera = await passagem(conversa.id, status);
+        if (antes !== "bot") await forcar(conversa.id, antes, null);
+        const r = await maquina(app).disparar({ tenantId: tenantA, conversationId: conversa.id, passagemAEspera }, "handoff_pedido");
+        assert.deepEqual([r.ganhou, (await estadoDe(conversa.id)).mode], [ganhou, depois], `${antes} ${status}`);
+      }
+      // Uma passagem mais nova já a representa, e é ela que muda o modo.
+      const conversa = await abrir(tenantA, canalA);
+      const antiga = await passagem(conversa.id, "waiting");
+      await admin.query("UPDATE platform.handoffs SET opened_at = opened_at - interval '1 minute' WHERE handoff_id = $1", [antiga]);
+      await passagem(conversa.id, "resumed");
+      const r = await maquina(app).disparar({ tenantId: tenantA, conversationId: conversa.id, passagemAEspera: antiga }, "handoff_pedido");
+      assert.equal(r.ganhou, false, "substituída");
+    });
+  });
+
   describe("critério 3 — a corrida echo vs resposta do bot", () => {
     it("turno em t0, echo em t0+1s, resposta em t0+2s: 0 enviadas e 1 suprimida", async () => {
       const conversa = await abrir(tenantA, canalA);

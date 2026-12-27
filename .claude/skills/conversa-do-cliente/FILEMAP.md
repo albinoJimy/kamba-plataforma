@@ -56,6 +56,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/hnd/arquivo.ts` | Arquivar a conta de atendimento de um *tenant* (KAM-233): a conta que o |
 | `packages/core-ts/src/hnd/assinatura.ts` | A autenticação dos *callbacks* do provedor (KAM-019, critério 5). |
 | `packages/core-ts/src/hnd/chatwoot.ts` | O provedor de atendimento sobre a API do Chatwoot (KAM-019). |
+| `packages/core-ts/src/hnd/conferir.ts` | O HND pergunta ao AGR se o texto de uma passagem recuperada ainda é verdade (KAM-476). |
 | `packages/core-ts/src/hnd/consultas.ts` | O SQL do HND, em constantes (KAM-019). |
 | `packages/core-ts/src/hnd/contrato.ts` | O contrato do HND: a porta `HandoffProvider` e os seus tipos (KAM-019). |
 | `packages/core-ts/src/hnd/estados.ts` | A correspondência entre os desfechos do `close` e os estados da tabela. |
@@ -192,6 +193,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/incerta.py` | A encomenda que ficou sem resposta, do lado do turno (KAM-440). |
 | `services/agr/src/kamba_agr/verticais/vendedor/leitura.py` | O que a mensagem do cliente quer dizer, por regras e sem modelo. |
 | `services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py` | O que uma mensagem diz sobre a entrega, por regras e sem estado (KAM-395). |
+| `services/agr/src/kamba_agr/verticais/vendedor/leitura_da_sugestao.py` | O que uma resposta escrita quer dizer com a sugestao a vista (KAM-413): recusa, uma opcao, ou outra coisa. |
 | `services/agr/src/kamba_agr/verticais/vendedor/linhas.py` | Etapa **linhas**: o carrinho de varias linhas (KAM-392), atras de flag. |
 | `services/agr/src/kamba_agr/verticais/vendedor/meios.py` | O meio de pagamento: escolhe-lo ao confirmar, e muda-lo enquanto nao se pagou (KAM-400). |
 | `services/agr/src/kamba_agr/verticais/vendedor/menu.py` | O menu de entrada, e a retoma do que o cliente deixou a meio (KAM-383). |
@@ -205,7 +207,9 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/quantidade.py` | Quantas unidades o cliente pediu (KAM-426). Puro: texto a entrada, leitura a saida. |
 | `services/agr/src/kamba_agr/verticais/vendedor/refazer.py` | «Refazer pedido»: a encomenda que expirou sem pagamento volta como carrinho (KAM-398). |
 | `services/agr/src/kamba_agr/verticais/vendedor/resposta.py` | O no `compose`: junta os *facts* do turno numa resposta. |
+| `services/agr/src/kamba_agr/verticais/vendedor/sugestoes.py` | Etapa **sugestoes**: o que mais a loja tem, a quem acabou de juntar um artigo ao carrinho (KAM-413). |
 | `services/agr/src/kamba_agr/verticais/vendedor/textos.py` | As frases fixas do Vendedor e os botoes partilhados. |
+| `services/agr/src/kamba_agr/verticais/vendedor/variantes.py` | Etapa **variantes**: a combinacao de um produto que se vende por cor, tamanho e parecidos (KAM-389). |
 
 ## services/agr/src/kamba_agr/dono/
 
@@ -337,6 +341,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/worker-canal/src/hnd_servidor.ts` | O processo do anfitrião do HND (KAM-333): serve o `criarAppDoHnd` do KAM-329. |
 | `services/worker-canal/src/meta.ts` | Identidade do serviço, lida do seu próprio `package.json`. |
 | `services/worker-canal/src/ponte.ts` | O processo da ponte fila → consumidor Python (KAM-194). |
+| `services/worker-canal/src/por_configurar.ts` | O que o cliente lê quando pede uma pessoa e a loja não tem o atendimento configurado (KAM-447). |
 | `services/worker-canal/src/publicador.ts` | Processo do publicador de eventos (KAM-005). |
 | `services/worker-canal/src/server.ts` | Arranque do worker-canal. |
 

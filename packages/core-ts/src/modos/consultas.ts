@@ -186,6 +186,17 @@ export const SQL_PASSAGEM_POR_REABRIR = `
      AND NOT ${PASSAGEM_SUBSTITUIDA}
 `;
 
+/** O colega ainda espera por esta passagem, e é a mais nova da conversa (KAM-466)? **Só com o *lock* tomado.** */
+export const SQL_PASSAGEM_A_ESPERA = `
+  SELECT 1
+    FROM platform.handoffs h
+   WHERE h.tenant_id = $1
+     AND h.conversation_id = $2
+     AND h.handoff_id = $3
+     AND h.status = 'waiting'
+     AND NOT ${PASSAGEM_SUBSTITUIDA}
+`;
+
 /**
  * A pausa não veio de um «PARAR» (KAM-343, decisão 10, *proposta*): nenhuma revogação de
  * `marketing` do contacto desde que a última passagem da conversa abriu. Pelo `registado_em`,

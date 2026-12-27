@@ -52,7 +52,6 @@
  */
 
 import type { Logger } from "../logger/index.ts";
-import { SQL_TRANCAR_CONVERSA } from "../modos/consultas.ts";
 import { criarGuarda } from "../modos/guarda.ts";
 import type { MetricasDosModos } from "../modos/metricas.ts";
 import { Saida, type MarcaPorGravar } from "../outbound/adapter.ts";
@@ -88,28 +87,6 @@ export function comTenantPorInstrucao(ligacao: LigacaoDoEnvio, tenantId: string)
  * pelo tempo que a Meta pediu (`ReenvioAdiadoError`).
  */
 export const MAXIMO_DO_RETRY_AFTER_S = 60;
-
-/** O prazo de uma instrução, só nesta transacção: o da tranca, e o da instrução com folga. */
-export const SQL_PRAZO_DA_CONVERSA = `
-  SELECT set_config('lock_timeout', $1::text, true), set_config('statement_timeout', $2::text, true)`;
-
-/** Repõe os da ligação: o `DEFAULT` de um valor dado ao ligar é esse valor. */
-export const SQL_REPOR_A_TRANCA = "SET LOCAL lock_timeout TO DEFAULT";
-export const SQL_REPOR_A_INSTRUCAO = "SET LOCAL statement_timeout TO DEFAULT";
-
-/** A ligação do guarda, com o prazo da conversa **só** na tranca da conversa. */
-function comPrazoDaConversa(ligacao: LigacaoDoEnvio, esperaMs: number): ClienteSql {
-  return {
-    query: async <T = Record<string, unknown>>(texto: string, valores?: readonly unknown[]) => {
-      if (texto !== SQL_TRANCAR_CONVERSA) return ligacao.query<T>(texto, valores);
-      await ligacao.query(SQL_PRAZO_DA_CONVERSA, [String(esperaMs), String(esperaMs + 5_000)]);
-      const tomada = await ligacao.query<T>(texto, valores);
-      await ligacao.query(SQL_REPOR_A_TRANCA);
-      await ligacao.query(SQL_REPOR_A_INSTRUCAO);
-      return tomada;
-    },
-  };
-}
 
 /**
  * A flag do template da janela fechada (KAM-354): `<nome>:<idioma>`, por exemplo
@@ -203,12 +180,8 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
       if (lerNome !== undefined) corpo = await comONome(corpo, () => lerNome(pedido.tenantId, pedido.contactId));
       if (lerMorada !== undefined) corpo = await comAMorada(corpo, () => lerMorada(pedido.tenantId, pedido.contactId));
       const guarda = criarGuarda({
-        comTenant: (tenantId, trabalho) =>
-          comTenant(ligacao, tenantId, () =>
-            trabalho(
-              o.esperaPelaConversaMs === undefined ? ligacao : comPrazoDaConversa(ligacao, o.esperaPelaConversaMs),
-            ),
-          ),
+        comTenant: (tenantId, trabalho) => comTenant(ligacao, tenantId, () => trabalho(ligacao)),
+        ...(o.esperaPelaConversaMs === undefined ? {} : { esperaPelaConversaMs: o.esperaPelaConversaMs }),
         ...(o.metricasDosModos === undefined ? {} : { metricas: o.metricasDosModos }),
         ...(o.log === undefined ? {} : { log: o.log }),
       });

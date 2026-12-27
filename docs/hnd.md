@@ -370,6 +370,10 @@ degradada respondia 500 ao AGR, e o AGR punha a conversa em pausa. O tecto de ca
 Chatwoot passou a 2,9 s e a espera pela ligação a 1 s (*proposta*): o primeiro `POST /contacts`
 levou 2,13 s no Chatwoot e caiu nos 2,5 s.
 
+**Quanto espera pela base** (KAM-466, *proposta*): 10 s por uma tranca qualquer e 90 s pela da conversa, que o AGR segura o turno inteiro. Quando nem assim
+o modo muda, a passagem já está aberta: o cliente lê a mensagem na mesma, e o *job* `modo/<handoff_id>` muda-o depois, se o colega ainda esperar e a
+conversa ainda estiver em `bot`. A lista das ligações sem limite está em [`evidencia/KAM-466.md`](evidencia/KAM-466.md) §4.
+
 ### Porque é que isto é no HND e não no GWY
 
 O `docs/tecnica/08` §3.6 diz «verificados **pelo GWY**» e o `docs/tecnica/02`
@@ -502,3 +506,4 @@ pede, e o que ela responde está em
 | 1.9 | 2026-12-25 | **KAM-488: a mensagem que se perde de vez conta** na `hnd_mensagem_perdida_total{motivo}` (`esgotada`, `sem_credencial`, `recusada`, `por_confirmar`), e o alerta `mensagem_ao_cliente_perdida` lê-a. |
 | 1.10 | 2026-12-27 | **KAM-447: a loja sem o atendimento configurado degrada em vez de cancelar** (§6): a fila espera pela configuração até às 23 h, o cliente lê um texto que não promete resposta, e o dono é avisado. |
 | 1.11 | 2026-12-27 | **KAM-476: a passagem que só abre mais tarde diz o motivo** (§6): o texto espera na base, o AGR confirma se ainda é verdade, e com a janela fechada o colega sabe que o cliente não foi avisado. |
+| 1.12 | 2026-12-27 | **KAM-466: o HND deixa de poder esperar pela base sem fim** (§7): 10 s por uma tranca, 90 s pelo turno do assistente, e o modo que ficou por mudar vai para a fila. |

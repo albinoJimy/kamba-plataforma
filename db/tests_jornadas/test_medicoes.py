@@ -47,6 +47,8 @@ SO_EM_STAGING = {
     "escolhas": "para o `litellm` e le o registo dos Pods",
     "instalacao": "compra enquanto os Pods se trocam",
     "passagem_falhada": "para o Chatwoot",
+    "passagem_com_motivo": "para o Chatwoot",
+    "passagem_por_configurar": "tira um segredo ao anfitriao do HND e troca os Pods dele",
     "lembretes": "troca o Pod do `com`",
     "conversa": "mede o que o modelo real responde",
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",

@@ -96,52 +96,19 @@ export const SQL_REGISTAR = `
 `;
 
 /**
- * Quantos avisos já saíram nesta conversa (critério 3).
+ * Quantos avisos contam para o tecto (critério 3: «repete o aviso até 2 vezes e depois encaminha a `humano`»).
  *
- * Parâmetros: `$1` o *tenant*, `$2` a conversa, `$3` o padrão da chave.
+ * Não há coluna para isto: o aviso sai com uma `idempotency_key` que **nós** derivamos,
+ * `aviso:{conversation_id}:{resumo do wamid}`, e contam-se pelo prefixo, que entra como parâmetro e se resolve
+ * pelo índice `outbound_messages_idempotency_uq`. O que está na fila (`queued`) conta: é uma tentativa.
  *
- * ## A contagem sai da chave de idempotência, e não de uma coluna nova
+ * Só os do texto vigente, enviados desde o `vigente_desde` dele, `$4`, e só os que podiam ter chegado ao cliente
+ * (KAM-343, decisão 2A do fundador de 2026-12-13): um aviso `failed` ou `suppressed_by_human` não foi visto, e
+ * contá-lo mandava a conversa a humano sem o cliente ter lido aviso nenhum. Em pausa, `$5` é o início da pausa
+ * (KAM-329) e `$3` o padrão com o sufixo dela.
  *
- * «Texto livre em vez de botão repete o aviso até 2 vezes e depois encaminha a
- * `humano`.» Isso precisa de saber quantos avisos já foram enviados — e não há
- * coluna para isso em sítio nenhum do esquema.
- *
- * A alternativa óbvia era criar uma: uma coluna `avisos_enviados` em
- * `conversations`, que o KAM-018 teria de aprender a não mexer, ou uma tabela de
- * contagem. A que se escolheu não acrescenta DDL: o aviso sai com uma
- * `idempotency_key` que **nós** derivamos,
- * `aviso:{conversation_id}:{n}`, e contá-las é um `count(*)` com prefixo. A
- * mesma chave que impede o aviso de sair duas vezes é a que diz quantas vezes
- * saiu.
- *
- * O prefixo entra como **parâmetro** e não interpolado, e o `LIKE` resolve-se
- * pelo índice `outbound_messages_idempotency_uq`, que é
- * `(tenant_id, idempotency_key)`: com o `tenant_id` fixo, o prefixo é um
- * varrimento de intervalo e não da tabela.
- *
- * **Conta o que saiu e o que está na fila**, ao contrário do medidor do
- * KAM-021: ali a pergunta é «quantas pessoas contactámos» e uma mensagem em
- * `queued` não contactou ninguém; aqui a pergunta é «quantas vezes já tentámos
- * avisar», e uma tentativa na fila é uma tentativa — contá-la de menos fazia o
- * gate avisar uma terceira vez.
- */
-export const SQL_AVISOS_ENVIADOS = `
-  SELECT count(*)::bigint AS avisos
-    FROM platform.outbound_messages
-   WHERE tenant_id = $1
-     AND conversation_id = $2
-     AND idempotency_key LIKE $3
-`;
-
-/**
- * Os avisos que contam para o tecto (KAM-343, decisão 2A do fundador de 2026-12-13): só os
- * do texto vigente — os enviados desde o `vigente_desde` dele, `$4` — e só os que podiam ter
- * chegado ao cliente: um aviso `failed` ou `suppressed_by_human` não foi visto, e contá-lo
- * mandava a conversa a humano sem o cliente ter lido aviso nenhum. Em pausa, `$5` é o início
- * da pausa (KAM-329) e `$3` o padrão com o sufixo dela.
- *
- * A numeração da chave continua a ser o `SQL_AVISOS_ENVIADOS`, que conta todos: a chave tem
- * de ser única na conversa, e um aviso antigo com o mesmo número calava o novo.
+ * **O aviso desta mesma mensagem não conta**, `$6` (KAM-466): numa repetição do *job*, o que a primeira tentativa
+ * enviou decidia outra coisa, um segundo aviso ou uma passagem que ninguém pediu.
  */
 export const SQL_AVISOS_DO_TECTO = `
   SELECT count(*)::bigint AS avisos
@@ -149,6 +116,7 @@ export const SQL_AVISOS_DO_TECTO = `
    WHERE tenant_id = $1
      AND conversation_id = $2
      AND idempotency_key LIKE $3
+     AND idempotency_key NOT LIKE $6
      AND created_at >= GREATEST($4::timestamptz, coalesce($5::timestamptz, '-infinity'))
      AND state NOT IN ('failed', 'suppressed_by_human')
 `;

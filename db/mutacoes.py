@@ -671,6 +671,7 @@ REV15 = "db/migrations/versions/0015_consentimento.py"
 MO_SQL = "packages/core-ts/src/modos/consultas.ts"
 MO_TRANSICOES = "packages/core-ts/src/modos/transicoes.ts"
 MO_CONTRATO = "packages/core-ts/src/modos/contrato.ts"
+MO_TRANCAR = "packages/core-ts/src/modos/trancar.ts"
 MO_GUARDA = "packages/core-ts/src/modos/guarda.ts"
 MO_EVENTOS = "packages/core-ts/src/modos/eventos.ts"
 MO_MODULO = "packages/core-ts/src/modos/modos.ts"
@@ -3525,11 +3526,14 @@ MUTACOES = [
      "      ON CONFLICT (tenant_id, contact_id, purpose, evidence_hash) DO UPDATE\n            SET accepted = EXCLUDED.accepted",
      SAIDA),
     ('consentimento: a contagem de avisos passa a contar a conversa toda', CS_SQL,
-     "     AND idempotency_key LIKE $3\n`;",
-     "     AND idempotency_key IS NOT NULL\n`;", SAIDA),
+     "     AND idempotency_key LIKE $3\n     AND idempotency_key NOT LIKE $6\n",
+     "     AND $3::text IS NOT NULL\n     AND idempotency_key NOT LIKE $6\n", SAIDA),
     ('consentimento: a contagem de avisos deixa de filtrar a conversa', CS_SQL,
-     "   WHERE tenant_id = $1\n     AND conversation_id = $2\n     AND idempotency_key LIKE $3\n`;",
-     "   WHERE tenant_id = $1\n     AND idempotency_key LIKE $3\n`;", SAIDA),
+     "     AND conversation_id = $2\n     AND idempotency_key LIKE $3\n     AND idempotency_key NOT LIKE $6\n",
+     "     AND $2::text IS NOT NULL\n     AND idempotency_key LIKE $3\n     AND idempotency_key NOT LIKE $6\n", SAIDA),
+    # KAM-466: a mensagem repetida depois de um limite nao gasta um aviso, nem sai outra vez.
+    ('esperas: o aviso da propria mensagem conta para o tecto', CS_SQL,
+     "     AND idempotency_key NOT LIKE $6\n", "     AND $6::text IS NOT NULL\n", SAIDA),
     # KAM-343, fase 4: o PARAR com um colega passa pelo gate e chega ao Chatwoot em `humano`
     # (criterio 9, achado 1); o colega em pausa abre a passagem fora do gate (3A, achado 3).
     ('consentimento: o PARAR com um colega a responder deixa de passar pelo gate', CHR_MODULO,
@@ -3649,7 +3653,20 @@ MUTACOES = [
      "     AND h.handoff_id = $3\n     AND h.status = 'degraded'\n",
      "     AND h.handoff_id = $3\n", "tests_modos"),
     ('modos: a passagem degradada antiga volta a abrir-se ao lado da nova', MO_SQL,
-     "     AND NOT ${PASSAGEM_SUBSTITUIDA}\n", "", "tests_modos"),
+     "     AND h.status = 'degraded'\n     AND NOT ${PASSAGEM_SUBSTITUIDA}\n",
+     "     AND h.status = 'degraded'\n", "tests_modos"),
+    # KAM-466: o modo que se perdeu num limite so se repoe enquanto a passagem for a da conversa.
+    ('esperas: o modo repoe-se por uma passagem substituida', MO_SQL,
+     "     AND h.status = 'waiting'\n     AND NOT ${PASSAGEM_SUBSTITUIDA}\n",
+     "     AND h.status = 'waiting'\n", "tests_modos"),
+    ('esperas: o modo repoe-se por uma passagem ja fechada', MO_SQL,
+     "     AND h.status = 'waiting'\n     AND NOT ${PASSAGEM_SUBSTITUIDA}\n",
+     "     AND NOT ${PASSAGEM_SUBSTITUIDA}\n", "tests_modos"),
+    ('esperas: o modo repoe-se fora do assistente', MO_MODULO,
+     'alvo.passagemAEspera !== undefined && lido.mode !== "bot"', 'false', "tests_modos"),
+    ('esperas: a maquina dos modos perde o prazo da conversa', MO_MODULO,
+     'trancarConversa(cliente, tenantId, contactId, this.#esperaPelaConversaMs)',
+     'trancarConversa(cliente, tenantId, contactId)', "tests_modos"),
     ('modos: a pausa do turno repetido volta a prender o cliente', MO_SQL,
      "(h.status IN ('degraded', 'cancelled') OR", "(h.status = 'degraded' OR", "tests_modos"),
     # KAM-343, decisao 6A: o humano sem passagem tem prazo.
@@ -3895,7 +3912,7 @@ MUTACOES = [
      "instante.getTime() > pedido.turnoIniciadoEm.getTime()",
      "instante.getTime() >= pedido.turnoIniciadoEm.getTime()", "tests_modos"),
     ('modos: a guarda passa a ler antes de trancar', MO_GUARDA,
-     "    await cliente.query(SQL_TRANCAR_CONVERSA, [pedido.tenantId, pedido.contactId]);\n    const lido = await cliente.query(SQL_CONVERSA_PARA_MODO, [",
+     "    await trancarConversa(cliente, pedido.tenantId, pedido.contactId, dependencias.esperaPelaConversaMs);\n    const lido = await cliente.query(SQL_CONVERSA_PARA_MODO, [",
      "    const lido = await cliente.query(SQL_CONVERSA_PARA_MODO, [", "tests_modos"),
     # **Esta e a mutacao de um fail-open de um caracter**, e a revisao
     # adversarial deste PR foi quem o apanhou: um `new Date("lixo")` da um `Date`
@@ -5987,11 +6004,18 @@ MUTACOES = [
     # mensagem: grupo «o envio tem fim (KAM-462)».
     ('envio: o consumidor deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
      '  lock_timeout: 5_000,\n', '  lock_timeout: 0,\n', SAIDA),
-    ('envio: a tranca da conversa perde o prazo proprio', RESPOSTA_ENVIO,
-     '      if (texto !== SQL_TRANCAR_CONVERSA) return',
-     '      if (texto !== "") return', SAIDA),
-    ('envio: o prazo da conversa fica para as outras trancas', RESPOSTA_ENVIO,
-     '      await ligacao.query(SQL_REPOR_A_TRANCA);\n', '', SAIDA),
+    ('envio: a tranca da conversa perde o prazo proprio', MO_TRANCAR,
+     '    await cliente.query(SQL_PRAZO_DA_CONVERSA, [String(esperaMs), String(esperaMs + FOLGA_DA_INSTRUCAO_MS)]);\n',
+     '', SAIDA),
+    ('envio: o prazo da conversa fica para as outras trancas', MO_TRANCAR,
+     '    await cliente.query(SQL_REPOR_A_TRANCA);\n', '', SAIDA),
+    ('envio: a guarda perde o prazo da conversa', RESPOSTA_ENVIO,
+     '{ esperaPelaConversaMs: o.esperaPelaConversaMs }', '{}', SAIDA),
+    # KAM-466: a entrada e o HND.
+    ('esperas: a entrada deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  lock_timeout: LIMITES_DE_UMA_INSTRUCAO.lock_timeout,\n', '  lock_timeout: 0,\n', "tests_modos"),
+    ('esperas: o HND deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  lock_timeout: 10_000,\n', '  lock_timeout: 0,\n', "tests_modos"),
     ('envio: a chave com a marca por gravar volta a enviar', RESPOSTA_ENVIO,
      '      await o.marcas?.gravar(bd, pedido.tenantId, pedido.idempotencyKey);\n', '', SAIDA),
     ('envio: a marca recusada perde-se', RESPOSTA_ENVIO,

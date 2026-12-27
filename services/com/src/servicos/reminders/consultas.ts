@@ -136,7 +136,7 @@ export const SQL_DESTINO = `
  * ## O que distingue um lembrete das outras linhas da tabela é o prefixo da chave
  *
  * `idempotency_key LIKE $4` com o prefixo `%:reminder:%`. É o mesmo mecanismo
- * que o `SQL_AVISOS_ENVIADOS` do KAM-022 usa para contar avisos sem coluna
+ * que o `SQL_AVISOS_DO_TECTO` do KAM-022 usa para contar avisos sem coluna
  * nova, e pela mesma razão: a chave que impede o lembrete de sair duas vezes é
  * a que diz quais linhas são lembretes. Uma coluna `origem` em
  * `outbound_messages` era DDL para uma informação que a chave já carrega — e
