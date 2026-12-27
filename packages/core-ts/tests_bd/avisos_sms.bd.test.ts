@@ -512,6 +512,82 @@ describe("o SMS ao dono contra a base", () => {
     }
   });
 
+  describe("KAM-552: o dono troca de número", () => {
+    const NOVO = "+244933333333";
+    const trocar = (tenant: string, estado: "pendente" | "feita" | "cancelada", em = agora) =>
+      admin.query(
+        "INSERT INTO platform.owner_phone_changes (tenant_id, pedido, telefone_hmac, owner_channel_wa, prazo, estado, contact_id, decidido_at) " +
+          "SELECT $1, $2, repeat('ab', 32), true, $4, $3, contact_id, CASE WHEN $3 = 'pendente' THEN NULL ELSE $4::timestamptz END " +
+          "FROM platform.contacts WHERE tenant_id = $1 LIMIT 1",
+        [tenant, `troca:${randomUUID()}`, estado, em],
+      );
+    const limpar = () => admin.query("DELETE FROM platform.owner_phone_changes WHERE tenant_id = ANY($1::uuid[])", [[loja, outra]]);
+    const pedidoPorVer = async () => guardado(await encomenda());
+    beforeEach(limpar);
+    after(limpar);
+
+    it("à espera ou cancelada nada muda; feita, o de antes não recebe mais nada, e a página di-lo", async () => {
+      await provar();
+      mais(1_000);
+      await trocar(loja, "cancelada");
+      await trocar(loja, "pendente");
+      await pedidoPorVer();
+      assert.equal((await contacto.estado(loja)).estado, "provado");
+      assert.equal((await volta()).enviados, 1);
+      await limpar();
+      await trocar(loja, "feita");
+      mais(INTERVALO_MS);
+      await pedidoPorVer();
+      assert.equal((await volta()).enviados, 0);
+      assert.equal((await avisos()).length, 1);
+      assert.deepEqual(await contacto.estado(loja), { estado: "do_anterior" });
+    });
+
+    it("o novo entra no lugar do de antes sem outro código, mesmo que o fornecedor tenha recusado o de antes", async () => {
+      for (const recusado of [false, true]) {
+        await limpar();
+        mais(INTERVALO_MS);
+        await provar();
+        if (recusado) {
+          await admin.query("UPDATE platform.owner_contacts SET invalido_at = $2, motivo_invalido = 'rejeitado' WHERE tenant_id = $1", [loja, agora]);
+        }
+        mais(1_000);
+        await trocar(loja, "feita");
+        assert.equal(await contacto.passarPara(loja, telefone(NOVO)), true, "no mesmo instante da troca");
+        assert.deepEqual(await contacto.estado(loja), { estado: "provado", numeroMascarado: "••• ••• 333" });
+        // Outra vez não muda nada.
+        assert.equal(await contacto.passarPara(loja, telefone("+244944444444")), false);
+        assert.equal((await contacto.estado(loja) as { numeroMascarado: string }).numeroMascarado, "••• ••• 333");
+        await pedidoPorVer();
+        mais(1_000);
+        assert.equal((await volta()).enviados, 1);
+      }
+    });
+
+    it("quem não tinha SMS continua sem eles, e um número confirmado depois da troca fica", async () => {
+      await trocar(loja, "feita");
+      assert.equal(await contacto.passarPara(loja, telefone(NOVO)), false);
+      assert.deepEqual(await contacto.estado(loja), { estado: "nenhum" });
+      mais(61_000);
+      await provar();
+      assert.equal(await contacto.passarPara(loja, telefone(NOVO)), false);
+      assert.deepEqual(await contacto.estado(loja), { estado: "provado", numeroMascarado: "••• ••• 789" });
+      await contacto.retirar(loja);
+      await trocar(loja, "feita", new Date(agora.getTime() + 1_000));
+      assert.equal(await contacto.passarPara(loja, telefone(NOVO)), false, "retirado não volta");
+    });
+
+    it("a troca de uma loja não mexe nos avisos de outra", async () => {
+      await provar();
+      mais(1_000);
+      await admin.query("INSERT INTO platform.contacts (tenant_id, papel) VALUES ($1, 'cliente')", [outra]);
+      await trocar(outra, "feita");
+      assert.equal((await contacto.estado(loja)).estado, "provado");
+      assert.equal(await contacto.passarPara(outra, telefone(NOVO)), false);
+      assert.equal(await contacto.passarPara(loja, telefone(NOVO)), false);
+    });
+  });
+
   it("uma loja que falha não pára as outras", async () => {
     await admin.query(
       "INSERT INTO platform.owner_contacts (tenant_id, canal, endereco_enc, verificado_at) SELECT t, 'sms', $2, now() FROM unnest($1::uuid[]) t",

@@ -67,6 +67,8 @@ class TestDocumentosDaLoja(ComServico):
             # O painel do dono, para a troca de numero (KAM-545). Nenhum caso daqui fala com o `com`: a porta esta fechada.
             "ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{porta_livre()}",
             "KAMBA_SECRET_COM_INTERNAL_TOKEN": secrets.token_urlsafe(32), **node.chaves_de_identidade(),
+            # O numero dos SMS da loja, que a troca leva consigo (KAM-552).
+            "KAMBA_AVISOS_POR_SMS": "ligada", "KAMBA_SECRET_KEK_CONTACTO_DONO": _kek("doc-sms"),
             # Cada dono do ensaio vem da sua rede: o limite de registos por rede e o verdadeiro.
             "ONBOARDING_PROXIES_DE_CONFIANCA": "1",
             "PORT": str(cls.p_web),
@@ -826,6 +828,14 @@ class TestDocumentosDaLoja(ComServico):
         self.por_a_fase(registo, "activo")
         return registo, dono, papel.nif, f"+2449{papel.semente:08d}"
 
+    def ligar_sms(self, registo: str, sessao: str, numero: str) -> None:
+        self.sem_codigos()
+        self.assertEqual(self.pedir("POST", "/painel/avisos", {"telefone": numero}, sessao)[0], 200, self.web.diagnostico())
+        tenant, guardado = self.uma("SELECT c.tenant_id::text, encode(c.confirmacao_hash, 'hex') FROM platform.owner_contacts c "
+                                    "JOIN platform.onboarding_case o ON o.tenant_id = c.tenant_id WHERE o.id = %s", registo)
+        codigo = self.do_codigo(f"sms:{tenant}", guardado)
+        self.assertEqual(self.pedir("POST", "/painel/avisos/confirmar", {"codigo": codigo}, sessao)[0], 200, self.web.diagnostico())
+
     def pedir_troca(self, sessao: str, novo: str) -> None:
         self.sem_codigos()
         # A versao da chave com que o processo procura contactos: em instalacao, poe-na a cerimonia das chaves.
@@ -847,6 +857,7 @@ class TestDocumentosDaLoja(ComServico):
         novo = f"+2449{secrets.randbelow(10**7) + 5 * 10**7:08d}"
         quem_pede, _ = self.entrar_no_painel(antigo)
         outro_aparelho, _ = self.entrar_no_painel(antigo)
+        self.ligar_sms(registo, quem_pede, antigo)
         self.pedir_troca(quem_pede, novo)
         # O dono sabe pelo numero que ainda e o dele: sem este aviso, quem tivesse a sessao roubada esperava em silencio.
         self.assertIn("painel_troca_aviso_enviado", self.web.diagnostico())
@@ -876,6 +887,10 @@ class TestDocumentosDaLoja(ComServico):
             esperar_por(lambda: self.para_onde_foi() != [], 5)
             self.assertEqual(self.para_onde_foi(), [self.do_telefone(novo)])
             self.por_a_fase(registo, "activo")
+        with self.subTest("os SMS da loja (KAM-552)"):
+            pagina = self.pedir("GET", "/painel/avisos", dono=sessao)[1].decode()
+            self.assertIn("Os avisos por SMS estão ligados.", pagina)
+            self.assertIn(f"••• ••• {novo[-3:]}", pagina)
         with self.subTest("as sessoes de antes"):
             self.assertEqual([self.troca(s) for s in (quem_pede, outro_aparelho)], [401, 401])
             self.assertEqual([self.troca(sessao), self.pedir("GET", "/api/documentos", dono=de_volta)[0]], [200, 200])

@@ -275,18 +275,19 @@ const SQL_COMPLETAR_TROCA = `
 
 /**
  * Guarda cifrado o número de uma troca feita pelo código anterior (KAM-545), quando o dono o escreve para entrar.
- * Sem prova nova: o HMAC é o do número que já a deu. Um número que não é esse não muda nada.
+ * Sem prova nova: o HMAC é o do número que já a deu. Um número que não é esse não muda nada, e devolve `false`.
  *
  * **A hora da troca passa a ser esta.** Até aqui o número antigo ainda entrava, e o que ele abriu depois da troca
  * verdadeira só cai com uma hora posterior. Quando o papel mudou fica no `contacts.papel_mudou_at`.
  */
 export function completarTroca(pool: PoolDeIdentidade, cifrar: CifrarTelefone, relogio: () => Date = () => new Date()) {
-  return (tenantId: string, telefone: Telefone): Promise<void> =>
+  return (tenantId: string, telefone: Telefone): Promise<boolean> =>
     naTroca(pool, tenantId, async (tx) => {
       await tx.query(SQL_TRANCAR_A_ENTRADA, [tenantId]);
       const changeId = opcional((await linhas(tx, SQL_FEITA_POR_COMPLETAR, [tenantId, telefone.hmacs]))[0]?.["change_id"]);
-      if (changeId === null) return;
+      if (changeId === null) return false;
       await tx.query(SQL_COMPLETAR_TROCA, [tenantId, changeId, cifrar({ tenantId, onboardingId: changeId }, telefone), relogio()]);
+      return true;
     });
 }
 

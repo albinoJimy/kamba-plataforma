@@ -69,6 +69,7 @@ export const GUIAO_DOS_AVISOS = [
 ].join("\n");
 
 const FRASES = {
+  do_anterior: "O dono desta loja mudou de número, e por isso os SMS para o número de antes pararam. Escreva o número onde os quer receber.",
   ilegivel: "Já não conseguimos ler o número que nos deu. Escreva-o outra vez para voltar a receber SMS.",
   por_provar: "Falta confirmar este número. Escreva o código que lhe mandámos por SMS.",
   provado: "Os avisos por SMS estão ligados.",
@@ -79,7 +80,7 @@ export function paginaDosAvisos(n: string, c: EstadoDoContacto): string {
   const numero =
     c.estado === "nenhum"
       ? "<p>Ainda não há nenhum número. Sem ele, não mandamos SMS.</p>"
-      : `<div class="cartao">${c.estado === "ilegivel" ? "" : `<p>Número: <strong>${escapar(c.numeroMascarado)}</strong></p>`}<p>${FRASES[c.estado]}</p>${
+      : `<div class="cartao">${"numeroMascarado" in c ? `<p>Número: <strong>${escapar(c.numeroMascarado)}</strong></p>` : ""}<p>${FRASES[c.estado]}</p>${
           c.estado === "por_provar"
             ? `<form id="codigo"><label>Código <input name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
 <button type="submit">Confirmar</button> <span class="saida" role="status"></span></form>`
