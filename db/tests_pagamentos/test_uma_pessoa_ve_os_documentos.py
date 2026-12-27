@@ -247,9 +247,18 @@ class TestDocumentosDeUmRegisto(ComBase):
             conexao = ligacao.ligar(papel)
             self.addCleanup(conexao.close)
             conexao.autocommit = True
-            for tabela in ("kyc_acesso", "onboarding_aviso"):
-                with self.subTest(papel=papel, tabela=tabela), self.assertRaisesRegex(Exception, "42501"):
-                    conexao.cursor().execute(f"SELECT 1 FROM platform.{tabela}")
+            proibidos = ["SELECT 1 FROM platform.kyc_acesso"]
+            if papel == "app":
+                # Desde a 0178 a aplicacao escreve que o SMS saiu, e so isso: nao le o que o aviso diz, nem o muda.
+                proibidos += [f"SELECT {coluna} FROM platform.onboarding_aviso"
+                              for coluna in ("aviso", "motivo_publico", "tentativas", "tentado_at", "criado_at")]
+                proibidos += ["UPDATE platform.onboarding_aviso SET aviso = 'aprovado'",
+                              "INSERT INTO platform.onboarding_aviso DEFAULT VALUES", "DELETE FROM platform.onboarding_aviso"]
+            else:
+                proibidos.append("SELECT 1 FROM platform.onboarding_aviso")
+            for sql in proibidos:
+                with self.subTest(papel=papel, sql=sql), self.assertRaisesRegex(Exception, "42501"):
+                    conexao.cursor().execute(sql)
         # A chave escreve-a so a funcao, depois do rasto: o lote gasta-a, e nao a cria nem a prolonga.
         lote = ligacao.ligar("batch")
         self.addCleanup(lote.close)
