@@ -60,14 +60,19 @@ test("KAM-529: a página do canal diz desde quando, o que muda e como recorrer, 
 
 test("KAM-529: cada estado do recurso tem o seu texto, e só o que está por pedir tem botão", async () => {
   for (const [muda, dito] of [
-    [{ recurso: "pedido" }, /Já pediu que uma pessoa a reveja/],
+    [{ recurso: "pedido" }, /Já pediu que a revejam/],
     [{ recurso: "mantido" }, /manteve a limitação/],
-    [{ automatica: false }, /Foi uma pessoa da KAMBÁ que a decidiu/],
   ] as const) {
     const { texto } = await montar({ ler: async () => ({ ...LIMITADA, ...muda }) }).pagina("/painel/canal");
     assert.match(texto, dito);
     assert.doesNotMatch(texto, /class="limitacao"/);
   }
+});
+
+test("KAM-529: da limitação que uma pessoa decidiu também se recorre, e vê-a outra", async () => {
+  const { texto } = await montar({ ler: async () => ({ ...LIMITADA, automatica: false }) }).pagina("/painel/canal");
+  assert.match(texto, /Foi uma pessoa da KAMBÁ que a decidiu\.<\/p><form class="limitacao">[\s\S]*Pedir que outra pessoa reveja/);
+  assert.doesNotMatch(texto, /medida automática/);
 });
 
 test("KAM-529: a página das encomendas avisa e leva ao canal; sem limitação, ou sem a porta, não se diz nada", async () => {
@@ -114,7 +119,7 @@ test("KAM-529: o pedido é da loja da sessão, e o segundo toque responde o mesm
 });
 
 test("KAM-529: o que não se pode pedir diz porquê", async () => {
-  for (const [desfecho, texto] of [["decidida_por_pessoa", /Foi uma pessoa/], ["sem_limitacao", /já não está limitada/]] as const) {
+  for (const [desfecho, texto] of [["sem_limitacao", /já não está limitada/]] as const) {
     const r = await montar({ recorrer: async () => desfecho }).recorrer();
     const corpo = (await r.json()) as { erro: string; texto: string };
     assert.deepEqual([r.status, corpo.erro], [409, desfecho]);

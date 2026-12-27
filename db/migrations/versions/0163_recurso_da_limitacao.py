@@ -56,6 +56,12 @@ TRIGGER = "ts_sanction_limitacao_mudou"
 TIPO = "tenant.limitation_changed"
 #: Os casos que o lote abre pelas vendas que a loja nao deu por entregues (`CHAVE_DAS_VENDAS` no `trust/lote.ts`).
 DAS_VENDAS = "starts_with(r.motivo_codigo, 'sancao_limitacao:entregas.')"
+#: A loja ja esta limitada: as vendas por marcar deixam de ser pergunta, e quem decide e o recurso.
+JA_LIMITADA = """EXISTS (SELECT 1 FROM platform.ts_sanction v
+                         WHERE v.tenant_id = r.tenant_id AND v.recurso_de IS NULL AND v.passo <> 'aviso'
+                           AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction d
+                                            WHERE d.tenant_id = v.tenant_id AND d.recurso_de = v.id
+                                              AND d.recurso_estado = 'provido'))"""
 #: O que o AGR passa a receber, na forma da `0052`.
 LINHAS = (("agr_vendedor", "tenant.limitation_changed", "1", "atendimento", "false"),)
 
@@ -124,8 +130,6 @@ def _do_dono() -> None:
           SELECT * INTO v_l FROM {ESTADO};
           IF NOT FOUND THEN
             RETURN 'sem_limitacao';
-          ELSIF NOT v_l.automatica THEN
-            RETURN 'decidida_por_pessoa';
           ELSIF v_l.recurso <> 'por_pedir' THEN
             RETURN 'ja_pedido';
           END IF;
@@ -133,7 +137,7 @@ def _do_dono() -> None:
           INSERT INTO platform.review_case (tipo, tenant_id, motivo_codigo, motivo_interno, motivo_publico,
                                             evidencias, estado, prioridade, sla_alerta_at, sla_due_at)
           VALUES ('recurso', NULLIF(current_setting('app.tenant_id', true), '')::uuid,
-                  'sancao:' || v_l.sancao_id::text, 'recurso do passo automatico limitacao',
+                  'sancao:' || v_l.sancao_id::text, 'recurso de uma limitacao, pedido no painel',
                   'nao_foi_possivel_validar',
                   jsonb_build_array(jsonb_build_object('tipo', 'ts_sanction', 'ref', v_l.sancao_id::text)),
                   'em_triagem_automatica', 5, now(), now())
@@ -144,8 +148,8 @@ def _do_dono() -> None:
     )
     op.execute(
         f"COMMENT ON FUNCTION {RECORRER} IS "
-        "'O dono pede que uma pessoa da KAMBA reveja a limitacao automatica em vigor, uma vez por limitacao "
-        "(KAM-529). Devolve pedido, ja_pedido, decidida_por_pessoa ou sem_limitacao. SECURITY DEFINER porque o "
+        "'O dono pede que uma pessoa da KAMBA reveja a limitacao em vigor, uma vez por limitacao "
+        "(KAM-529). Devolve pedido, ja_pedido ou sem_limitacao. SECURITY DEFINER porque o "
         "kamba_app nao escreve na review_case; so abre este caso, e so no tenant do contexto.'"
     )
     for funcao in (ESTADO, RECORRER):
@@ -162,17 +166,16 @@ def _vista() -> None:
                r.estado AS caso_estado, r.criado_at AS pedido_at, s.em AS limitada_at,
                (SELECT coalesce(jsonb_object_agg(g.tipo, g.n), '{{}}'::jsonb)
                   FROM (SELECT x.tipo, count(*) AS n FROM platform.ts_signal x
-                         WHERE x.tenant_id = r.tenant_id AND x.ocorrido_em <= coalesce(s.em, r.criado_at)
-                           AND x.ocorrido_em > coalesce(s.em, r.criado_at) - interval '180 days'
+                         WHERE x.tenant_id = r.tenant_id AND x.ocorrido_em > now() - interval '180 days'
                          GROUP BY x.tipo) g) AS sinais,
                CASE WHEN r.estado = 'em_triagem_automatica' THEN r.criado_at < now() - interval '1 hour'
-                    WHEN r.estado IN ('aberto', 'em_analise') THEN r.sla_alerta_at < now()
+                    WHEN r.estado IN ('aberto', 'em_analise', 'escalado') THEN r.sla_alerta_at < now()
                     ELSE r.efeito_pendente_at < now() - interval '1 hour' END AS parado
           FROM platform.review_case r
           LEFT JOIN platform.ts_sanction s
             ON s.tenant_id = r.tenant_id AND r.tipo = 'recurso' AND 'sancao:' || s.id::text = r.motivo_codigo
-         WHERE (s.passo = 'limitacao' OR (r.tipo = 'trust' AND {DAS_VENDAS}))
-           AND (r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise') OR r.efeito_pendente_at IS NOT NULL)
+         WHERE (s.passo = 'limitacao' OR (r.tipo = 'trust' AND {DAS_VENDAS} AND NOT {JA_LIMITADA}))
+           AND (r.estado IN ('em_triagem_automatica', 'aberto', 'em_analise', 'escalado') OR r.efeito_pendente_at IS NOT NULL)
         """
     )
     op.execute(
@@ -195,6 +198,9 @@ def _decidir() -> None:
         SET search_path = pg_catalog, platform AS $func$
         DECLARE
           v_operador text := lower(btrim(p_operador));
+          -- O `revisor_id` e um uuid: o da pessoa tira-se do codigo dela, sempre o mesmo. O codigo fica no
+          -- `audit_log`.
+          v_revisor  uuid := md5('pessoa:' || lower(btrim(p_operador)))::uuid;
           v_caso     platform.review_case;
         BEGIN
           IF p_decisao IS NULL OR p_decisao NOT IN ('aprovar', 'rejeitar') THEN
@@ -206,16 +212,18 @@ def _decidir() -> None:
           END IF;
           SELECT * INTO v_caso FROM platform.review_case r
            WHERE r.id = p_caso AND ((r.tipo = 'recurso' AND starts_with(r.motivo_codigo, 'sancao:'))
-                                    OR (r.tipo = 'trust' AND {DAS_VENDAS})) FOR UPDATE;
+                                    OR (r.tipo = 'trust' AND {DAS_VENDAS} AND NOT {JA_LIMITADA})) FOR UPDATE;
           IF NOT FOUND THEN
             RETURN 'limitacao_desconhecida';
           ELSIF v_caso.estado NOT IN ('aberto', 'em_analise') THEN
             RETURN 'limitacao_ja_decidida';
+          ELSIF EXISTS (SELECT 1 FROM platform.ts_sanction s
+                         WHERE s.tenant_id = v_caso.tenant_id AND v_caso.motivo_codigo = 'sancao:' || s.id::text
+                           AND s.autor = v_revisor::text) THEN
+            RETURN 'limitacao_da_mesma_pessoa';
           END IF;
-          -- O `revisor_id` e um uuid: o da pessoa tira-se do codigo dela, sempre o mesmo. O codigo fica no
-          -- `audit_log`.
           INSERT INTO platform.review_decision_log (case_id, tenant_id, revisor_id, decisao, regra)
-          VALUES (v_caso.id, v_caso.tenant_id, md5('pessoa:' || v_operador)::uuid, p_decisao, btrim(p_motivo));
+          VALUES (v_caso.id, v_caso.tenant_id, v_revisor, p_decisao, btrim(p_motivo));
           UPDATE platform.review_case SET estado = 'decidido', efeito_pendente_at = clock_timestamp()
            WHERE id = v_caso.id;
           PERFORM platform.audit_append(
@@ -232,7 +240,8 @@ def _decidir() -> None:
         f"COMMENT ON FUNCTION {DECIDIR} IS "
         "'Uma pessoa da KAMBA decide se uma loja fica limitada, com o motivo (KAM-529): aprovar solta-a, rejeitar "
         "limita-a. Num recurso devolve limitacao_levantada ou limitacao_mantida, e num caso de vendas por marcar "
-        "limitacao_dispensada ou limitacao_decidida; e limitacao_ja_decidida ou limitacao_desconhecida. O lote "
+        "limitacao_dispensada ou limitacao_decidida; e limitacao_ja_decidida, limitacao_desconhecida ou "
+        "limitacao_da_mesma_pessoa: quem limitou nao decide o recurso. O lote "
         "aplica a decisao na volta seguinte. SECURITY DEFINER porque o kamba_breakglass nao toca nas tabelas; so "
         "ele a executa, e so no tenant do contexto.'"
     )

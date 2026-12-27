@@ -23,7 +23,7 @@ ssh -t breakglass@<servidor> '2026-12-28T18:00:00+01:00 lojas limitadas por reve
 pagamentos> limitacoes
 ```
 
-Mostra os que esperam, os mais antigos primeiro: o id, a loja, se recorreu ou se tem vendas por marcar, e quantos sinais de cada tipo teve nos 180 dias antes.
+Mostra os que esperam, os mais antigos primeiro: o id, a loja, se recorreu ou se tem vendas por marcar, e quantos sinais de cada tipo teve nos últimos 180 dias.
 
 | O sinal | O que quer dizer |
 |---|---|
@@ -42,8 +42,8 @@ Mostra os que esperam, os mais antigos primeiro: o id, a loja, se recorreu ou se
 **Fala com a loja primeiro**: o recurso não traz texto dela, para não trazer dados de clientes. O motivo leva 5 a 120 letras, sem telefone nem IBAN;
 fica no registo e o dono não o lê. **Não lhe digas que contas a regra faz** (KAM-097, critério 9).
 
-**Antes de limitar, pensa duas vezes.** Cada limitação só tem um recurso, e a consola não levanta depois uma que se manteve: hoje só um ticket o faz. A que
-tu decides aqui não tem o botão do painel: o dono fala com a KAMBÁ (§5).
+**Antes de limitar, pensa duas vezes.** Cada limitação só tem um recurso, e a consola não levanta depois uma que se manteve: hoje só um ticket o faz. Da que
+tu decides aqui o dono também recorre, e **quem a decide é outra pessoa** (§5).
 
 ## 3. O que acontece a seguir
 
@@ -76,6 +76,9 @@ SELECT tenant_id, caso_id, caso_estado, pedido_at FROM platform.v_limitacoes_por
 
 Se o `onboarding-lote` estiver em baixo não há contagem nenhuma: quem o diz é o `nomes_por_rever_por_medir` ([`nome-por-rever.md`](nome-por-rever.md)).
 
-## 5. Uma limitação que uma pessoa decidiu
+## 5. O recurso de uma limitação que uma pessoa decidiu
 
-Não tem o botão do dono: o painel diz ao dono que fale com a KAMBÁ. Regista-se pela equipa, no caso dela ([`trust-e-safety.md`](trust-e-safety.md) §1).
+O dono pede-o no mesmo botão, e aparece na mesma lista. A consola recusa-o a quem limitou a loja (`foste tu que limitaste`): **com uma só chave de pagamentos
+activa, este recurso não tem quem o decida**, e o alerta do §4 toca.
+
+Uma loja com vendas por marcar que entretanto ficou limitada só aparece uma vez, pelo recurso. Levantada a limitação, o caso das vendas volta à lista.

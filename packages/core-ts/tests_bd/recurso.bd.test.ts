@@ -179,12 +179,13 @@ interface Pendente {
 const pendentes = async (tenant: string): Promise<Pendente[]> =>
   (await lote.query<Pendente>("SELECT origem, caso_id::text, caso_estado, sinais, parado FROM platform.v_limitacoes_por_decidir WHERE tenant_id = $1", [tenant])).rows;
 
-async function decidir(tenant: string, decisao: "aprovar" | "rejeitar"): Promise<string> {
+async function decidir(tenant: string, decisao: "aprovar" | "rejeitar", quem = "ana"): Promise<string> {
   const [p] = await pendentes(tenant);
   return (
-    await noTenant<{ r: string }>(admin as never, tenant, "SELECT platform.revisao_limitacao_decidir($1, $2, 'visto por uma pessoa', 'ana') AS r", [
+    await noTenant<{ r: string }>(admin as never, tenant, "SELECT platform.revisao_limitacao_decidir($1, $2, 'visto por uma pessoa', $3) AS r", [
       p!.caso_id,
       decisao,
+      quem,
     ])
   )[0]!.r;
 }
@@ -255,6 +256,9 @@ describe("o recurso de uma loja limitada contra a base (KAM-529)", () => {
     const [p] = await pendentes(tenant);
     assert.equal(p!.origem, "recurso");
     assert.deepEqual(Object.keys(p!.sinais).sort(), ["confirmacao_suspeita", "nao_entrega"]);
+    // As que chegam entre a limitação e a decisão também se veem: aceite o recurso, já não abrem caso.
+    await sinal(tenant, "nao_entrega", "media");
+    assert.equal((await pendentes(tenant))[0]!.sinais["nao_entrega"], p!.sinais["nao_entrega"]! + 1);
     await decidir(tenant, "rejeitar");
     assert.deepEqual((await processo().fila.correr()).falhas, []);
     assert.equal(await processo().trust.passoEmVigor(tenant), "limitacao");
@@ -356,7 +360,13 @@ describe("o recurso de uma loja limitada contra a base (KAM-529)", () => {
     assert.equal(await processo().trust.passoEmVigor(tenant), "limitacao");
     assert.deepEqual(await pendentes(tenant), []);
     assert.deepEqual(await eventos(tenant), ["avisada", "decidida"]);
-    assert.equal(await recorrer(tenant), "decidida_por_pessoa");
+    // O dono recorre dela também, e a decisão chega à escada.
+    assert.equal(await recorrer(tenant), "pedido");
+    await processo().fila.correr();
+    assert.equal(await decidir(tenant, "aprovar", "rui"), "limitacao_levantada");
+    assert.deepEqual((await processo().fila.correr()).falhas, []);
+    assert.equal(await processo().trust.passoEmVigor(tenant), "aviso");
+    assert.deepEqual(await eventos(tenant), ["avisada", "decidida", "levantada"]);
   });
 
   it("parado: por entrar na fila, por decidir e por aplicar", async () => {

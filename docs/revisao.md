@@ -21,7 +21,7 @@ em ≤ 1 dia útil de Luanda, p90.
 | O KYC K1 (KAM-087), quando a decisão é fila | `kyc` | `kyc_k1` — um caso de K1 por onboarding |
 | O screening (KAM-088), numa `condicional` | `categoria` (a declarada) | `screening:<sha256 do conteúdo>` |
 | O processo de lote (KAM-503), num nome de produto por rever | `catalogo` | `nome:<sha256 do sku, da política e do conteúdo>`. Decide-se na consola do acesso de excepção: [`runbooks/nome-por-rever.md`](runbooks/nome-por-rever.md) |
-| O dono, no painel, numa limitação automática (KAM-529) | `recurso` | `sancao:<id da sanção>`. Decide-se na consola do acesso de excepção: [`runbooks/limitacao-por-decidir.md`](runbooks/limitacao-por-decidir.md) |
+| O dono, no painel, numa limitação da loja (KAM-529) | `recurso` | `sancao:<id da sanção>`. Decide-se na consola do acesso de excepção: [`runbooks/limitacao-por-decidir.md`](runbooks/limitacao-por-decidir.md) |
 | O guia do Embedded Signup (KAM-093) | `es_falhado` | `es_falhado` |
 | A amostragem de aprovações automáticas | `auditoria` | `amostra:<onboarding_id>` |
 | O lote, por vendas que a loja não deu por entregues (KAM-529) | `trust` | `sancao_limitacao:entregas.<sinal>`. Decide-se na mesma consola |

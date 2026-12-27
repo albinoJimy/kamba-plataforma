@@ -624,11 +624,22 @@ class TestONomeDecidido(_ComLoja):
 class TestALimitacao(_ComLoja):
     """KAM-529. O dono sabe que a loja ficou limitada, e o que uma pessoa decidiu do recurso."""
 
+    #: Como a loja esta quando o aviso sai: o que a `loja_limitacao` devolve.
+    ESTADOS = {"avisada": None, "levantada": None, "aplicada": (True, "por_pedir"), "decidida": (False, "por_pedir"),
+               "mantida": (True, "mantido")}
+
+    def loja(self, mudanca: str):
+        linha = self.ESTADOS[mudanca]
+        valores = "false" if linha is None else "true"
+        automatica, recurso = linha or (True, "")
+        return mock.patch.object(ad, "SQL_LIMITACAO", f"SELECT {automatica}, '{recurso}' WHERE {valores}")
+
     def test_cada_mudanca_tem_o_seu_texto_e_nenhum_diz_o_que_a_regra_mediu(self) -> None:
         for mudanca in ("avisada", "aplicada", "decidida", "mantida", "levantada"):
             with self.subTest(mudanca=mudanca):
                 evento = self.evento(ad.LIMITACAO, payload={"mudanca": mudanca})
-                self.assertEqual(self.avisar(), ("dono", 1))
+                with self.loja(mudanca):
+                    self.assertEqual(self.avisar(), ("dono", 1))
                 self.assertEqual(self.estado(evento)[0], "enviado")
                 texto = self.mensagens()[-1]
                 self.assertEqual(texto, ad.TEXTOS_AO_DONO[f"limitacao_{mudanca}"])
@@ -640,7 +651,8 @@ class TestALimitacao(_ComLoja):
         aviso = mock.Mock(event_id="e")
         for n, dito in ((0, ""), (1, " Tem um pedido antigo,"), (4, " Tem 4 pedidos antigos, já pagos,")):
             cursor.fetchone.return_value = (n,)
-            with mock.patch.object(ad, "_payload", return_value={"mudanca": "avisada"}):
+            with (mock.patch.object(ad, "_payload", return_value={"mudanca": "avisada"}),
+                  mock.patch.object(ad, "_limitacao_em_vigor", return_value=("levantada", "avisada"))):
                 [(texto, _)], _calados = ad._da_limitacao(cursor, self.tenant, [aviso], self.agora, pode_esperar=False)
             self.assertTrue(texto.startswith(ad.TEXTOS_AO_DONO["limitacao_avisada"] + dito), texto)
 
@@ -659,13 +671,32 @@ class TestALimitacao(_ComLoja):
                 (estado, self.agora if estado == "paga" else None, self.encomenda))
         self.assertEqual((contar(6), contar(8)), (0, 1))
 
-    def test_de_duas_mudancas_por_dizer_sai_a_ultima(self) -> None:
-        antiga = self.evento(ad.LIMITACAO, payload={"mudanca": "aplicada"}, ha_s=60)
-        nova = self.evento(ad.LIMITACAO, payload={"mudanca": "levantada"})
-        self.assertEqual(self.avisar(), ("dono", 1))
-        self.assertEqual(self.mensagens(), [ad.TEXTOS_AO_DONO["limitacao_levantada"]])
-        self.assertEqual(self.estado(antiga), ("calado", g.MOTIVO_SUBSTITUIDO))
-        self.assertEqual(self.estado(nova)[0], "enviado")
+    def test_diz_se_como_a_loja_esta_e_nao_a_ultima_que_chegou(self) -> None:
+        # A fila entrega-as em qualquer ordem: registada por ultimo, a `avisada` dizia «Nada mudou» a uma limitada.
+        for certa, outra in (("aplicada", "avisada"), ("levantada", "aplicada"), ("levantada", "avisada"),
+                             ("mantida", "aplicada")):
+            with self.subTest(certa=certa, outra=outra):
+                primeira = self.evento(ad.LIMITACAO, payload={"mudanca": certa}, ha_s=60)
+                segunda = self.evento(ad.LIMITACAO, payload={"mudanca": outra})
+                with self.loja(certa):
+                    self.assertEqual(self.avisar(), ("dono", 1))
+                self.assertEqual(self.mensagens()[-1], ad.TEXTOS_AO_DONO[f"limitacao_{certa}"])
+                self.assertEqual(self.estado(segunda), ("calado", g.MOTIVO_SUBSTITUIDO))
+                self.assertEqual(self.estado(primeira)[0], "enviado")
+                self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
+
+    def test_a_que_ja_nao_e_verdade_nao_se_diz(self) -> None:
+        evento = self.evento(ad.LIMITACAO, payload={"mudanca": "levantada"})
+        with self.loja("aplicada"):
+            self.avisar()
+        self.assertEqual((self.mensagens(), self.estado(evento)), ([], ("calado", g.MOTIVO_SUBSTITUIDO)))
+
+    def test_o_agr_le_a_limitacao_com_o_papel_dele(self) -> None:
+        conexao = ligacao_mod.ligar("app")
+        self.addCleanup(conexao.close)
+        cursor = conexao.cursor()
+        cursor.execute("SELECT set_config('app.tenant_id', %s, true)", (self.tenant,))
+        self.assertEqual(ad._limitacao_em_vigor(cursor), ("levantada", "avisada"))
 
     def test_sem_arquivo_espera_e_depois_desiste(self) -> None:
         evento = self.evento(ad.LIMITACAO)

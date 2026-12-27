@@ -25,11 +25,11 @@ import { corpoDaReentrada, json, type ContextoDoPainel } from "./rotas_comum.ts"
 
 export interface Limitacao {
   readonly desde: Date;
-  /** `false`: decidiu-a uma pessoa, e o recurso dessa não se pede aqui. */
+  /** `false`: decidiu-a uma pessoa, e o recurso decide-o outra. */
   readonly automatica: boolean;
   readonly recurso: "por_pedir" | "pedido" | "mantido";
 }
-export type DesfechoDoPedido = "pedido" | "ja_pedido" | "decidida_por_pessoa" | "sem_limitacao";
+export type DesfechoDoPedido = "pedido" | "ja_pedido" | "sem_limitacao";
 
 export interface LimitacaoDoPainel {
   /** `null`: a loja não está limitada. */
@@ -78,12 +78,12 @@ export class LimitacaoNaBase implements LimitacaoDoPainel {
 
 // *Proposta*, todos os textos: o Armando vê-os antes de produção.
 const POR_LER = '<p class="aviso">Não foi possível ver se a loja está limitada. Recarregue a página.</p>';
-const RECURSO: Readonly<Record<Limitacao["recurso"], string>> = {
-  por_pedir: `<form class="limitacao"><p>Se acha que é engano, peça que uma pessoa da KAMBÁ a reveja.</p>
-<button type="submit">Pedir que uma pessoa reveja</button> <span class="saida" role="status"></span></form>`,
-  pedido: "<p><strong>Já pediu que uma pessoa a reveja.</strong> A resposta aparece aqui.</p>",
+const oRecurso = (automatica: boolean): Readonly<Record<Limitacao["recurso"], string>> => ({
+  por_pedir: `<form class="limitacao"><p>Se acha que é engano, peça que ${automatica ? "uma" : "outra"} pessoa da KAMBÁ a reveja.</p>
+<button type="submit">Pedir que ${automatica ? "uma" : "outra"} pessoa reveja</button> <span class="saida" role="status"></span></form>`,
+  pedido: "<p><strong>Já pediu que a revejam.</strong> A resposta aparece aqui.</p>",
   mantido: "<p><strong>Uma pessoa da KAMBÁ reviu a loja e manteve a limitação.</strong> Se tiver dúvidas, fale com a KAMBÁ.</p>",
-};
+});
 
 /** A parte da página «Canal». Vazia se a loja não está limitada. */
 export async function parteDaLimitacao(
@@ -101,12 +101,12 @@ export async function parteDaLimitacao(
   }
   if (l === null) return "";
   const quem = l.automatica
-    ? `<p>Foi uma medida automática, porque o programa que protege os clientes contra fraudes viu sinais de risco na actividade da loja. Nenhuma pessoa a decidiu.</p>${RECURSO[l.recurso]}`
-    : "<p>Foi uma pessoa da KAMBÁ que a decidiu. Para a rever, fale com a KAMBÁ.</p>";
-  return `<div class="cartao" data-limitacao="${l.automatica ? l.recurso : "por_pessoa"}"><h2>A loja está limitada</h2>
+    ? `<p>Foi uma medida automática, porque o programa que protege os clientes contra fraudes viu sinais de risco na actividade da loja. Nenhuma pessoa a decidiu.</p>`
+    : "<p>Foi uma pessoa da KAMBÁ que a decidiu.</p>";
+  return `<div class="cartao" data-limitacao="${l.recurso}"><h2>A loja está limitada</h2>
 <p>Desde ${escapar(dataEmLuanda(l.desde.toISOString()))}, não pode pôr produtos novos à venda, e cada pedido tem o valor máximo de uma loja nova.</p>
 <p>Os produtos que já estão à venda continuam, e os clientes podem comprar e pagar.</p>
-${quem}</div>
+${quem}${oRecurso(l.automatica)[l.recurso]}</div>
 `;
 }
 
@@ -140,7 +140,6 @@ export async function faixaDasVendasPorMarcar(
 }
 
 const TEXTOS_DA_RECUSA: Readonly<Record<Exclude<DesfechoDoPedido, "pedido" | "ja_pedido">, string>> = {
-  decidida_por_pessoa: "Foi uma pessoa da KAMBÁ que decidiu esta limitação. Fale com a KAMBÁ.",
   sem_limitacao: "A loja já não está limitada. Recarregue a página.",
 };
 

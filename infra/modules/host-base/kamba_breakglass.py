@@ -1292,13 +1292,14 @@ DESFECHOS = {
         "levantada: dentro de minutos a loja deixa de estar limitada. O dono le-o no WhatsApp, se os avisos "
         "estiverem ligados, e na pagina «Canal» do painel. Os sinais que ja tinha continuam a contar.",
     "limitacao_mantida":
-        "mantida: a loja continua limitada, sem outro recurso desta limitacao. O dono le-o no WhatsApp, se os "
+        "mantida: a loja continua limitada, sem outro recurso desta. O dono le-o no WhatsApp, se os "
         "avisos estiverem ligados, e na pagina «Canal» do painel.",
     "limitacao_dispensada": "a loja fica como esta, sem limitacao. Estas vendas nao abrem outro caso.",
     "limitacao_decidida":
         "limitada: dentro de minutos a loja deixa de poder por produtos novos a venda. O dono le-o no WhatsApp, se "
         "os avisos estiverem ligados, e na pagina «Canal» do painel.",
-    "limitacao_ja_decidida": "isto ja foi decidido, e nada mudou.",
+    "limitacao_ja_decidida": "isto ja foi decidido, ou foi passado a outra pessoa, e nada mudou.",
+    "limitacao_da_mesma_pessoa": "foste tu que limitaste esta loja: o recurso decide-o outra pessoa.",
     "limitacao_desconhecida": "nao ha nada a espera com este id. `limitacoes` mostra as que esperam.",
     # as tres que pedem duas pessoas
     "falta_outra_pessoa":
@@ -1413,7 +1414,7 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
         return [f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})\n    "
                 + (f"o dono recorreu. Limitada ha {_idade(l['limitada_ha'])}" if l["origem"] == "recurso"
                    else "nao esta limitada: tem vendas pagas que nao deu por entregues")
-                + ". Sinais nos 180 dias antes: "
+                + ". Sinais nos ultimos 180 dias: "
                 + (", ".join(f"{n} {t}" for t, n in sorted(l["sinais"].items())) or "nenhum") for l in linhas]
     return [f"{l['id']}  ha {_idade(l['segundos'])}  {l['tipo']}  {l['consumidor']}  {l['falha'] or '-'}\n"
             f"    loja {l['loja']} ({l['nome']}){aprovou(l)}" for l in linhas]

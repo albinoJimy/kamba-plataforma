@@ -731,7 +731,7 @@ funcoes:
   - funcao: platform.loja_recorrer_da_limitacao()
     adr: ADR-013
     razao: >-
-      O dono pede que uma pessoa reveja a limitacao automatica em vigor (KAM-529). O `kamba_app` nao escreve na
+      O dono pede que uma pessoa reveja a limitacao em vigor (KAM-529). O `kamba_app` nao escreve na
       `review_case`, e continua a nao escrever: aqui so entra um caso `recurso`, sem argumentos, uma vez por
       limitacao, no tenant do contexto. `EXECUTE` so do `kamba_app`.
       `db/tests_pagamentos/test_uma_pessoa_decide_o_recurso.py`.

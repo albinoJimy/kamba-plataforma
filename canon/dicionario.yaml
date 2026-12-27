@@ -34593,7 +34593,6 @@ entradas:
       - "kamba_app"
       - "pedido"
       - "ja_pedido"
-      - "decidida_por_pessoa"
       - "sem_limitacao"
       - "review_case"
       - "recurso"
@@ -34633,6 +34632,7 @@ entradas:
       - "limitacao_decidida"
       - "limitacao_ja_decidida"
       - "limitacao_desconhecida"
+      - "limitacao_da_mesma_pessoa"
     variantes_literais: []
   - seccao: "3.156"
     conceito: "O caso das vendas por marcar"

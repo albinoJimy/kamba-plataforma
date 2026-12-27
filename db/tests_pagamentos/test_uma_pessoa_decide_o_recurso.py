@@ -102,7 +102,7 @@ class TestDecidirUmRecurso(ComLedger):
             "SELECT %s, 'nao_entrega', 'media', gen_random_uuid(), now() - interval '1 hour' FROM generate_series(1, 2)", (uma,))
         codigo, texto = na_consola("ana", "limitacoes")
         self.assertEqual(codigo, 0, texto)
-        for pedaco in (sim, nao, uma, outra, "Sinais nos 180 dias antes: 2 nao_entrega", "antes: nenhum"):
+        for pedaco in (sim, nao, uma, outra, "Sinais nos ultimos 180 dias: 2 nao_entrega", "dias: nenhum"):
             self.assertIn(pedaco, texto)
         for comando, caso, dito in (("nao-limitar", sim, "levantada:"), ("limitar", nao, "mantida:")):
             codigo, texto = na_consola("ana", f"{comando} {caso}", MOTIVO)
@@ -132,7 +132,7 @@ class TestDecidirUmRecurso(ComLedger):
         self.assertEqual((escritas, dito.getvalue().count("nao e do perfil")), ([], 3), dito.getvalue())
         self.assertEqual(self.caso(caso)[0], "aberto")
 
-    def test_o_dono_so_recorre_da_limitacao_automatica_em_vigor(self) -> None:
+    def test_o_dono_so_recorre_da_limitacao_em_vigor(self) -> None:
         loja = self.limitada()
         self.assertEqual(self.no_painel(loja, ESTADO), (True, "por_pedir"))
         self.assertEqual(self.no_painel(self.criar_tenant(), ESTADO), None)
@@ -140,7 +140,6 @@ class TestDecidirUmRecurso(ComLedger):
             self.assertEqual(self.no_painel(sem, RECORRER), ("sem_limitacao",))
         por_pessoa = self.limitada(origem="humana")
         self.assertEqual(self.no_painel(por_pessoa, ESTADO), (False, "por_pedir"))
-        self.assertEqual(self.no_painel(por_pessoa, RECORRER), ("decidida_por_pessoa",))
         self.pedido(loja)
         self.assertEqual(self.no_painel(loja, RECORRER), ("ja_pedido",))
         self.assertEqual(self.no_painel(loja, ESTADO), (True, "pedido"))
@@ -161,6 +160,34 @@ class TestDecidirUmRecurso(ComLedger):
         self.semente.execute("UPDATE platform.review_case SET tipo = 'catalogo' WHERE id = %s", (caso,))
         self.assertEqual(na_base(loja, DECIDIR, caso, "aprovar", MOTIVO, "ana"), "limitacao_desconhecida")
         self.assertEqual(self.caso(caso), ("aberto", False, []))
+
+    def test_o_recurso_de_uma_pessoa_decide_o_outra(self) -> None:
+        loja = self.limitada(origem="humana")
+        self.semente.execute("SELECT 'pessoa:ana', md5('pessoa:ana')::uuid::text")
+        ana = self.semente.fetchone()[1]
+        self.semente.execute("ALTER TABLE platform.ts_sanction DISABLE TRIGGER USER")
+        self.semente.execute("UPDATE platform.ts_sanction SET autor = %s WHERE tenant_id = %s", (ana, loja))
+        self.semente.execute("ALTER TABLE platform.ts_sanction ENABLE TRIGGER USER")
+        _loja, caso = self.pedido(loja)
+        self.assertEqual(na_base(loja, DECIDIR, caso, "aprovar", MOTIVO, "Ana"), "limitacao_da_mesma_pessoa")
+        self.assertEqual(self.caso(caso), ("aberto", False, []))
+        self.assertEqual(na_base(loja, DECIDIR, caso, "aprovar", MOTIVO, "rui"), "limitacao_levantada")
+
+    def test_as_vendas_por_marcar_de_uma_loja_ja_limitada_esperam_pelo_recurso(self) -> None:
+        loja = self.criar_tenant()
+        self.lojas.append(loja)
+        self.semente.execute(
+            "INSERT INTO platform.review_case (tipo, tenant_id, motivo_codigo, motivo_interno, motivo_publico, estado, "
+            "fila_at, sla_alerta_at, sla_due_at) VALUES ('trust', %s, 'sancao_limitacao:entregas.x', 'ensaio', "
+            "'nao_foi_possivel_validar', 'aberto', now(), now() + interval '2 days', now() + interval '3 days') "
+            "RETURNING id::text", (loja,))
+        caso = self.semente.fetchone()[0]
+        self.assertIn(caso, na_consola("ana", "limitacoes")[1])
+        sancao = self.sancao(loja)
+        self.assertNotIn(caso, na_consola("ana", "limitacoes")[1])
+        self.assertEqual(na_base(loja, DECIDIR, caso, "rejeitar", MOTIVO, "ana"), "limitacao_desconhecida")
+        self.sancao(loja, "humana", recurso_de=sancao, estado="provido")
+        self.assertIn(caso, na_consola("ana", "limitacoes")[1])
 
     def test_as_vendas_por_marcar_veem_se_e_decidem_se_na_mesma_consola(self) -> None:
         loja = self.criar_tenant()
@@ -198,7 +225,7 @@ class TestDecidirUmRecurso(ComLedger):
     def test_todos_os_desfechos_tem_texto(self) -> None:
         self.semente.execute("SELECT prosrc FROM pg_proc WHERE proname = 'revisao_limitacao_decidir'")
         devolvidos = set(re.findall(r"'(limitacao_[a-z_]+)'", self.semente.fetchone()[0]))
-        self.assertEqual(len(devolvidos), 6)
+        self.assertEqual(len(devolvidos), 7)
         self.assertEqual(devolvidos - set(bg.DESFECHOS), set())
 
     def test_o_dono_sabe_cada_mudanca_menos_o_aviso_de_uma_pessoa(self) -> None:

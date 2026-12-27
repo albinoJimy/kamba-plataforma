@@ -173,8 +173,8 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
     ),
     "limitacao_decidida": (
         "A sua loja está limitada: por agora não pode pôr produtos novos à venda, e cada pedido tem o valor "
-        "máximo de uma loja nova. O que já está à venda continua. Foi uma pessoa da KAMBÁ que o decidiu. Para "
-        "a rever, fale com a KAMBÁ."
+        "máximo de uma loja nova. O que já está à venda continua. Foi uma pessoa da KAMBÁ que o decidiu. No "
+        "painel da loja, em «Canal», pode pedir que outra pessoa a reveja."
     ),
     "limitacao_avisada": (
         "O programa que protege os clientes está a acompanhar a actividade da sua loja. Nada mudou: pode "
@@ -197,6 +197,8 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
     "varios": "Tem {n} avisos da sua loja.",
     "mais_avisos": "E mais {n}. Veja tudo no painel da loja.",
 }
+
+SQL_LIMITACAO: Final = "SELECT automatica, recurso FROM platform.loja_limitacao()"
 
 #: Os sete dias sao os do `diasParaNaoEntrega` da politica de risco (KAM-097), e nao se dizem ao dono.
 SQL_POR_MARCAR: Final = """
@@ -573,28 +575,47 @@ def _dos_nomes(
     return blocos, calados
 
 
+def _limitacao_em_vigor(cursor: Any) -> tuple[str, ...]:
+    """As mudancas que dizem como a loja esta agora, por ordem de preferencia."""
+    cursor.execute(SQL_LIMITACAO)
+    linha = cursor.fetchone()
+    if linha is None:
+        return ("levantada", "avisada")
+    automatica, recurso = linha
+    base = "aplicada" if automatica else "decidida"
+    return ("mantida", base) if recurso == "mantido" else (base,)
+
+
 def _da_limitacao(
     cursor: Any, tenant_id: str, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool
 ) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
-    """So a ultima mudanca da limitacao da loja (KAM-529): e a que vale, porque saem todas juntas."""
+    """Uma so mudanca da limitacao da loja (KAM-529): a que diz como ela esta agora.
+
+    A ordem do registo nao serve: a fila entrega dois eventos ao mesmo tempo, e o dono lia «Nada mudou» de uma loja
+    limitada. As que ja nao sao verdade calam-se, e a que o for traz o seu proprio evento.
+    """
     if not avisos:
         return [], []
-    calados = [(a, MOTIVO_SUBSTITUIDO) for a in avisos[:-1]]
-    ultimo = avisos[-1]
-    payload = _payload(cursor, ultimo.event_id)
-    if payload is not None:
-        texto = TEXTOS_AO_DONO[f"limitacao_{payload['mudanca']}"]
-        if payload["mudanca"] == "avisada":
-            cursor.execute(SQL_POR_MARCAR, (tenant_id, agora))
-            n = int(cursor.fetchone()[0])
-            if n:
-                texto += " " + TEXTOS_AO_DONO["por_marcar_um" if n == 1 else "por_marcar"].format(n=n)
-        return [(texto, [ultimo])], calados
-    if (agora - ultimo.criado_at).total_seconds() > PERIODO_S:
-        return [], [*calados, (ultimo, MOTIVO_SEM_ARQUIVO)]
-    if pode_esperar:
-        raise Adiar(ESPERA_DO_ARQUIVO_S, "o arquivo do evento ainda nao se le")
-    return [], calados
+    lidos = [(a, _payload(cursor, a.event_id)) for a in avisos]
+    por_ler = [a for a, payload in lidos if payload is None]
+    if any((agora - a.criado_at).total_seconds() <= PERIODO_S for a in por_ler):
+        if pode_esperar:
+            raise Adiar(ESPERA_DO_ARQUIVO_S, "o arquivo do evento ainda nao se le")
+        return [], []
+    calados = [(a, MOTIVO_SEM_ARQUIVO) for a in por_ler]
+    vivos = {payload["mudanca"]: a for a, payload in lidos if payload is not None}
+    dita = next((m for m in _limitacao_em_vigor(cursor) if m in vivos), None)
+    escolhido = None if dita is None else vivos[dita]
+    calados += [(a, MOTIVO_SUBSTITUIDO) for a, payload in lidos if payload is not None and a is not escolhido]
+    if escolhido is None:
+        return [], calados
+    texto = TEXTOS_AO_DONO[f"limitacao_{dita}"]
+    if dita == "avisada":
+        cursor.execute(SQL_POR_MARCAR, (tenant_id, agora))
+        n = int(cursor.fetchone()[0])
+        if n:
+            texto += " " + TEXTOS_AO_DONO["por_marcar_um" if n == 1 else "por_marcar"].format(n=n)
+    return [(texto, [escolhido])], calados
 
 
 def _mensagem(blocos: list[str], por_ler: int) -> tuple[str, int]:
