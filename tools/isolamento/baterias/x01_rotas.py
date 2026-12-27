@@ -1234,6 +1234,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria",
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria",
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
+    # KAM-529: o recurso de uma loja limitada.
+    "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso",
     # KAM-399: a resposta da loja a um pedido de cancelamento.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
     # KAM-410: o painel do dia, e o pagamento de uma encomenda.
@@ -1354,6 +1356,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria": (200,),
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria": (200,),
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar": (200,),
+    # KAM-529: so a loja da sessao recorre.
+    "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso": (200,),
     # KAM-483: so ha o numero da loja da sessao; o tenant do pedido nao se le.
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos": (200,),
@@ -1568,6 +1572,16 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "O painel do dia (KAM-410) leu-se noutro tenant que nao o da sessao: o tenant "
                 "do pedido foi lido.",
+            )
+        )
+    if ":painel/limitacao:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O recurso da limitacao (KAM-529) pediu-se noutro tenant que nao o da sessao: o tenant do pedido foi lido.",
             )
         )
     if ":painel/comprovativos:" in item or ":painel/conta_bancaria:" in item:
@@ -1986,7 +2000,7 @@ registar_caso(
 # etiquetas sao dominios fechados. O oraculo varre o corpo; as marcas dizem que
 # havia o que encontrar (`canario-de-b=presente`), que a volta contou os dois
 # casos (`casos=contados`, e entao o zero de fugas nao e uma exposicao vazia) e
-# que as quatro series do dicionario §3.61 e a do §3.141 la estao (`series=5`).
+# que as quatro series do dicionario §3.61 a do §3.141 e a do §3.156 la estao (`series=6`).
 ROTAS_DO_LOTE = (
     "rota:onboarding-web:lote/processo:criarApp:GET:/healthz",
     "rota:onboarding-web:lote/processo:criarApp:GET:/metrics",
@@ -2016,8 +2030,8 @@ def _afirmacoes_do_lote(item: str, entradas: list[dict]) -> list[str]:
         ),
         (
             "series",
-            "5",
-            "As quatro series do dicionario §3.61, com a do §3.141, nao estao todas no `/metrics` "
+            "6",
+            "As quatro series do dicionario §3.61, com a do §3.141 e a do §3.156, nao estao todas no `/metrics` "
             "(criterio 3 do KAM-198).",
         ),
     ):

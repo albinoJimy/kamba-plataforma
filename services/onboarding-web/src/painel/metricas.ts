@@ -119,6 +119,7 @@ export const ROTAS_DO_PAINEL = [
   "conta_bancaria",
   "conta_bancaria_pedir",
   "conta_bancaria_cancelar",
+  "limitacao_recorrer",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

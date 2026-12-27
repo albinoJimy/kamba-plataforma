@@ -38,6 +38,7 @@ import {
   passoAutomatico,
   recusaDaSancao,
   risco,
+  soVendasPorMarcar,
   type Passo,
   type PoliticaDeRisco,
 } from "./regras.ts";
@@ -134,11 +135,14 @@ export class ServicoDeTrust implements EfeitosDeTrust {
    * a disparou, pelo que a mesma avaliação repetida não grava duas vezes.
    */
   async avaliarEscada(tenantId: string, gatilho: SinalGravado): Promise<readonly SancaoGravada[]> {
-    const r = risco(await this.#d.repositorio.sinaisDoTenant(tenantId), this.#agora(), this.#p);
+    const sinais = await this.#d.repositorio.sinaisDoTenant(tenantId);
+    const agora = this.#agora();
+    const r = risco(sinais, agora, this.#p);
+    const soVendas = soVendasPorMarcar(sinais, agora, this.#p);
     const novas: SancaoGravada[] = [];
     for (let i = 0; i < PASSOS.length; i++) {
       const vigor = emVigor(await this.#d.repositorio.sancoesDoTenant(tenantId)).passo;
-      const passo = passoAutomatico(r, vigor, this.#p);
+      const passo = passoAutomatico(r, vigor, this.#p, soVendas);
       if (passo === null) break;
       const g = await this.#d.repositorio.gravarSancao({
         tenantId,
@@ -239,8 +243,8 @@ export class ServicoDeTrust implements EfeitosDeTrust {
 
   /**
    * O efeito de uma decisão final da fila. Idempotente: a linha da sanção tem
-   * chave, e as transições do tenant são CAS. O aviso ao dono é o último efeito,
-   * como na fila: se falhar, a fila guarda o caso para reaplicar.
+   * chave, e as transições do tenant são CAS. O aviso ao dono (o de uma
+   * limitação sai da base, KAM-529) é o último efeito, como na fila: se falhar, a fila guarda o caso para reaplicar.
    */
   async aplicarDecisao(d: DecisaoParaTrust): Promise<void> {
     if (d.decisao !== "aprovar" && d.decisao !== "rejeitar") return;
@@ -286,7 +290,7 @@ export class ServicoDeTrust implements EfeitosDeTrust {
       if (proposta.passo === "suspensao" || proposta.passo === "encerramento") {
         await this.#exigirTenants().transitar(caso.tenantId, SUSPENDIVEIS, "suspenso", d.revisorId);
       }
-      await this.#avisar(caso.tenantId, g.sancao.motivoPublico);
+      if (proposta.passo !== "limitacao") await this.#avisar(caso.tenantId, g.sancao.motivoPublico);
       return;
     }
     const sancao = (await this.#d.repositorio.sancoesDoTenant(caso.tenantId)).find((x) => x.chave === `caso:${caso.id}`);
@@ -327,7 +331,8 @@ export class ServicoDeTrust implements EfeitosDeTrust {
     } else if (sancao.passo === "encerramento" && !provido) {
       await this.#exigirTenants().transitar(sancao.tenantId, ["suspenso"], "encerrado", d.revisorId);
     }
-    await this.#avisar(sancao.tenantId, motivo);
+    // Uma limitação di-la ao dono o `tenant.limitation_changed`, que sai da linha acima (KAM-529).
+    if (sancao.passo !== "limitacao") await this.#avisar(sancao.tenantId, motivo);
   }
 
   /**

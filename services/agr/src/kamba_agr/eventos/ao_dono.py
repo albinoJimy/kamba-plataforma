@@ -1,5 +1,5 @@
 """Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), cancelamento (KAM-399), e o nome
-de um produto que uma pessoa da KAMBA decidiu (KAM-503).
+de um produto que uma pessoa da KAMBA decidiu (KAM-503), e a limitacao da loja (KAM-529).
 
 O `notifica: [dono]` do `registry/` diz que eventos avisam o dono. Cada um grava uma linha `dono`
 na `platform.held_notices` (KAM-475) **antes** de se tentar o envio, numa transaccao propria: um
@@ -58,7 +58,9 @@ from .notificacao import (
     chave_da_accao,
 )
 
-ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO, NOME_REVISTO = TIPOS_PARA_O_DONO
+ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO, NOME_REVISTO, LIMITACAO = (
+    TIPOS_PARA_O_DONO
+)
 #: Os do cliente que cancelou, ou pediu para cancelar. A loja pode estar a preparar a encomenda:
 #: nunca esperam pelos seguintes.
 CANCELAMENTOS: Final = (CANCELADA, EXCEPCAO)
@@ -163,9 +165,44 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
         "A KAMBÁ não aceitou o nome «{nome}», e o produto continua fora da venda. Para o vender, envie-o "
         "outra vez com outro nome."
     ),
+    # KAM-529, *proposta*. Nunca dizem o que a regra mediu (KAM-097, criterio 9).
+    "limitacao_aplicada": (
+        "A sua loja está limitada: por agora não pode pôr produtos novos à venda, e cada pedido tem o valor "
+        "máximo de uma loja nova. O que já está à venda continua. Foi uma medida automática, para proteger os "
+        "clientes. No painel da loja, em «Canal», pode pedir que uma pessoa da KAMBÁ a reveja."
+    ),
+    "limitacao_decidida": (
+        "A sua loja está limitada: por agora não pode pôr produtos novos à venda, e cada pedido tem o valor "
+        "máximo de uma loja nova. O que já está à venda continua. Foi uma pessoa da KAMBÁ que o decidiu. Para "
+        "a rever, fale com a KAMBÁ."
+    ),
+    "limitacao_avisada": (
+        "O programa que protege os clientes está a acompanhar a actividade da sua loja. Nada mudou: pode "
+        "continuar a vender e a receber."
+    ),
+    "por_marcar_um": (
+        "Tem um pedido antigo, já pago, por marcar como entregue. Se já o entregou, marque-o no painel da loja, "
+        "em «Preparação»."
+    ),
+    "por_marcar": (
+        "Tem {n} pedidos antigos, já pagos, por marcar como entregues. Se já os entregou, marque-os no painel "
+        "da loja, em «Preparação»."
+    ),
+    "limitacao_levantada": (
+        "Uma pessoa da KAMBÁ reviu a sua loja e levantou a limitação. Já pode pôr produtos novos à venda."
+    ),
+    "limitacao_mantida": (
+        "Uma pessoa da KAMBÁ reviu a sua loja, e a limitação mantém-se. Se tiver dúvidas, fale com a KAMBÁ."
+    ),
     "varios": "Tem {n} avisos da sua loja.",
     "mais_avisos": "E mais {n}. Veja tudo no painel da loja.",
 }
+
+#: Os sete dias sao os do `diasParaNaoEntrega` da politica de risco (KAM-097), e nao se dizem ao dono.
+SQL_POR_MARCAR: Final = """
+  SELECT count(*) FROM platform.orders_mirror
+   WHERE tenant_id = %s AND estado = 'paga' AND entregue_at IS NULL AND paga_at < %s::timestamptz - interval '7 days'
+"""
 
 #: Um evento ja consumido (com a flag desligada, por exemplo) que volte da fila nao da aviso.
 SQL_REGISTAR: Final = """
@@ -536,6 +573,30 @@ def _dos_nomes(
     return blocos, calados
 
 
+def _da_limitacao(
+    cursor: Any, tenant_id: str, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool
+) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
+    """So a ultima mudanca da limitacao da loja (KAM-529): e a que vale, porque saem todas juntas."""
+    if not avisos:
+        return [], []
+    calados = [(a, MOTIVO_SUBSTITUIDO) for a in avisos[:-1]]
+    ultimo = avisos[-1]
+    payload = _payload(cursor, ultimo.event_id)
+    if payload is not None:
+        texto = TEXTOS_AO_DONO[f"limitacao_{payload['mudanca']}"]
+        if payload["mudanca"] == "avisada":
+            cursor.execute(SQL_POR_MARCAR, (tenant_id, agora))
+            n = int(cursor.fetchone()[0])
+            if n:
+                texto += " " + TEXTOS_AO_DONO["por_marcar_um" if n == 1 else "por_marcar"].format(n=n)
+        return [(texto, [ultimo])], calados
+    if (agora - ultimo.criado_at).total_seconds() > PERIODO_S:
+        return [], [*calados, (ultimo, MOTIVO_SEM_ARQUIVO)]
+    if pode_esperar:
+        raise Adiar(ESPERA_DO_ARQUIVO_S, "o arquivo do evento ainda nao se le")
+    return [], calados
+
+
 def _mensagem(blocos: list[str], por_ler: int) -> tuple[str, int]:
     """O texto, e quantos blocos leva. Um aviso sai como e; varios levam uma linha a abrir.
 
@@ -619,10 +680,13 @@ def entregar(
         agora,
         pode_esperar=pode_esperar,
     )
-    sem_efeito += nomes_calados
+    da_limitacao, limitacao_calada = _da_limitacao(
+        cursor, tenant_id, [a for a in por_dar if a.tipo == LIMITACAO], agora, pode_esperar=pode_esperar
+    )
+    sem_efeito += nomes_calados + limitacao_calada
     for aviso, motivo in (*calados, *sem_efeito):
         _mudar(cursor, tenant_id, (aviso,), CALADO, motivo)
-    blocos = das_encomendas + do_stock + dos_nomes
+    blocos = da_limitacao + das_encomendas + do_stock + dos_nomes
     if not blocos:
         ficou = len(calados) + len(sem_efeito) < len(por_dar)
         return (DESFECHO_DO_DONO_PENDENTE, 1) if ficou else (DESFECHO_DO_DONO, 0)

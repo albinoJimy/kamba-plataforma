@@ -83,6 +83,7 @@ const NOMES_DOS_AVISOS: Readonly<Record<string, string>> = {
   "order.cancelled": "Encomenda cancelada pelo cliente",
   "order.exception": "Pedido de cancelamento",
   "catalog.name_reviewed": "Nome de produto decidido",
+  "tenant.limitation_changed": "Limitação da loja",
 };
 
 function lista(avisos: readonly AvisoAoDono[]): string {
@@ -90,7 +91,7 @@ function lista(avisos: readonly AvisoAoDono[]): string {
     const nome = escapar(NOMES_DOS_AVISOS[a.tipo] ?? "Aviso");
     const que =
       a.orderId === null || a.numeroPublico === null
-        ? `<a href="/painel/produtos">${nome}</a>`
+        ? `<a href="/painel/${a.tipo === "tenant.limitation_changed" ? "canal" : "produtos"}">${nome}</a>`
         : `${nome} <a href="/painel/encomendas/${encodeURIComponent(a.orderId)}">${escapar(a.numeroPublico)}</a>`;
     return `<li>${que}, ${escapar(dataEmLuanda(a.criadoAt))}</li>`;
   });

@@ -332,7 +332,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 96)  # KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 97)  # KAM-529: o recurso da limitacao; KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

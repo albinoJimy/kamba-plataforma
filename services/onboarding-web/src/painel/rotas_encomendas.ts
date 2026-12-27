@@ -19,6 +19,7 @@ import { parteDaDecisao, parteDosPedidos, rotaDoCancelamento } from "./cancelame
 import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type Encomenda, type EstadoDaEncomenda } from "./comercio.ts";
 import { parteDaGestao } from "./correccao.ts";
 import { type OpcoesDaEncomenda, paginaDaEncomenda, paginaDeEncomendas, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { faixaDaLimitacao, faixaDasVendasPorMarcar } from "./limitacao.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 
 /** O fuso de apresentação (§2): `Africa/Luanda`, UTC+1 sem hora de Verão. */
@@ -154,6 +155,11 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
               return null;
             }),
           );
+    // KAM-529. Se a loja está limitada (o que fazer está na página «Canal»), e as vendas por marcar.
+    const semLer = (erro: unknown) => log?.excepcao(erro, "limitacao");
+    const limitada =
+      (await faixaDaLimitacao(opcoes.limitacao, sessao.s.tenantId, semLer)) +
+      (await faixaDasVendasPorMarcar(opcoes.limitacao, sessao.s.tenantId, semLer));
     // KAM-399. A mesma regra: sem a leitura, a lista serve-se e a página di-lo.
     const pedidos =
       opcoes.cancelamentos === undefined
@@ -164,7 +170,7 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
               return null;
             }),
           );
-    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo, `${pedidos}${avisos}`, opcoesDaEncomenda(opcoes).escondeOValor), 200, n, sessao.renovar);
+    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo, `${limitada}${pedidos}${avisos}`, opcoesDaEncomenda(opcoes).escondeOValor), 200, n, sessao.renovar);
   });
 
   app.get("/painel/encomendas/:id", async (c) => {

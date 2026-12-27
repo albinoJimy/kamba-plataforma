@@ -564,8 +564,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono, e desde o KAM-503 a resposta a um
-      nome de produto por rever. Sem ela o assistente não promete essa resposta. Falta medir em `staging`,
-      aprovar os textos e a ordem do fundador para produção.
+      nome de produto por rever. Sem ela o assistente não promete essa resposta. Desde o KAM-529 também a limitação
+      da loja e a resposta ao recurso, que sem ela só se leem no painel. Falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
     credor: KAM-434
   - eixo: variavel
     nomes:

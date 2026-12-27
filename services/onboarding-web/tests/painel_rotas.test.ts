@@ -62,6 +62,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, RotaDoPainel, Exigencia])[] =
   ["GET /painel/conta-bancaria", "conta_bancaria", "painel"],
   ["POST /painel/conta-bancaria", "conta_bancaria_pedir", "painel"],
   ["POST /painel/conta-bancaria/cancelar", "conta_bancaria_cancelar", "painel"],
+  ["POST /painel/limitacao/recurso", "limitacao_recorrer", "painel"],
   ["GET /painel/avisos", "avisos_sms", "painel"],
   ["POST /painel/avisos", "avisos_sms_pedir", "painel"],
   ["POST /painel/avisos/confirmar", "avisos_sms_confirmar", "painel"],
@@ -134,6 +135,7 @@ function montar(fase?: string) {
   const opcoes = {
     comercio: duplo("comercio"),
     definicoes: duplo("definicoes"),
+    limitacao: duplo("limitacao"),
     zonas: duplo("zonas"),
     pontos: duplo("pontos"),
     stockPorPonto: duplo("stockPorPonto"),

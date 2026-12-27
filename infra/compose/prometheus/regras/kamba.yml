@@ -594,6 +594,22 @@ groups:
           resumo: Ninguem esta a medir os nomes de produtos por rever; um parado nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
 
+      # ---------------------------------- as lojas limitadas que pediram revisao (KAM-529)
+      #
+      # Parado (a `v_limitacoes_por_decidir` da `0163`): um pedido por entrar na fila ha uma hora, um que passou
+      # 80 % do prazo sem decisao, ou uma decisao por aplicar ha uma hora. A falta da serie da-a a
+      # `nomes_por_rever_por_medir`: as duas leem-se na mesma volta, e faltam juntas.
+      - alert: limitacoes_por_decidir_paradas
+        expr: 'max(review_limitacoes_paradas) > 0'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha lojas a espera ha tempo a mais de que uma pessoa decida se ficam limitadas.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/limitacao-por-decidir.md
+
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
       # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o

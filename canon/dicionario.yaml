@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.281"
+versao_dicionario: "1.284"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1374,7 +1374,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain, tenant.limitation_changed"
     literais:
       - "order.created"
       - "order.paid"
@@ -1431,6 +1431,7 @@ entradas:
       - "order.delivery_changed"
       - "catalog.name_reviewed"
       - "conversation.order_uncertain"
+      - "tenant.limitation_changed"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1487,7 +1488,10 @@ entradas:
       - "order.delivery_changed"
       - "catalog.name_reviewed"
       - "conversation.order_uncertain"
+      - "tenant.limitation_changed"
     nomes_nota:
+      - "tenant.limitation_changed"
+      - "tenant"
       - "conversation.order_uncertain"
       - "conversation"
       - "catalog.name_reviewed"
@@ -16108,6 +16112,7 @@ entradas:
       - "pagamento"
       - "pagamento_confirmar"
       - "indicadores"
+      - "limitacao_recorrer"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -19608,10 +19613,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.68"
     conceito: "Risco composto"
-    canonico: "risco_ts = min(100, Σ peso × 0,5^(idade/meia-vida)), POLITICA_DE_RISCO versão 1.0.0"
+    canonico: "risco_ts = min(100, Σ peso × 0,5^(idade/meia-vida)), POLITICA_DE_RISCO versão 1.1.0"
     literais:
       - "POLITICA_DE_RISCO"
-      - "1.0.0"
+      - "1.1.0"
     nomes:
       - "POLITICA_DE_RISCO"
     nomes_nota:
@@ -19911,6 +19916,7 @@ entradas:
       - "pseudonimos"
       - "compradores_do_dono"
       - "precos"
+      - "vendas_por_marcar"
     variantes_literais: []
   - seccao: "3.68"
     conceito: "Comprador noutra loja do mesmo dono"
@@ -32867,6 +32873,7 @@ entradas:
       - "paradas"
       - "mortos"
       - "nomes"
+      - "limitacoes"
       - "lojas"
       - "loja"
     variantes_literais: []
@@ -34557,6 +34564,128 @@ entradas:
       - "agg_tenant_dia.pedidos_devolvidos"
     nomes_nota:
       - "pedidos_pagos"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "O que o dono sabe"
+    canonico: "platform.loja_limitacao()"
+    literais:
+      - "platform.loja_limitacao()"
+    nomes:
+      - "platform.loja_limitacao"
+    nomes_nota:
+      - "kamba_app"
+      - "sancao_id"
+      - "desde"
+      - "automatica"
+      - "recurso"
+      - "por_pedir"
+      - "pedido"
+      - "mantido"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Recorrer"
+    canonico: "platform.loja_recorrer_da_limitacao()"
+    literais:
+      - "platform.loja_recorrer_da_limitacao()"
+    nomes:
+      - "platform.loja_recorrer_da_limitacao"
+    nomes_nota:
+      - "kamba_app"
+      - "pedido"
+      - "ja_pedido"
+      - "decidida_por_pessoa"
+      - "sem_limitacao"
+      - "review_case"
+      - "recurso"
+      - "sancao"
+      - "id"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Os que esperam"
+    canonico: "platform.v_limitacoes_por_decidir"
+    literais:
+      - "platform.v_limitacoes_por_decidir"
+    nomes:
+      - "platform.v_limitacoes_por_decidir"
+    nomes_nota:
+      - "origem"
+      - "recurso"
+      - "vendas_por_marcar"
+      - "parado"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Decidir"
+    canonico: "platform.revisao_limitacao_decidir(p_caso, p_decisao, p_motivo, p_operador)"
+    literais:
+      - "platform.revisao_limitacao_decidir(p_caso, p_decisao, p_motivo, p_operador)"
+    nomes:
+      - "platform.revisao_limitacao_decidir"
+      - "p_caso"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "limitacao_levantada"
+      - "limitacao_mantida"
+      - "limitacao_dispensada"
+      - "limitacao_decidida"
+      - "limitacao_ja_decidida"
+      - "limitacao_desconhecida"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "O caso das vendas por marcar"
+    canonico: "review_case do tipo trust, motivo_codigo sancao_limitacao:entregas.<sinal>"
+    literais:
+      - "review_case"
+      - "trust"
+      - "motivo_codigo"
+      - "sancao_limitacao:entregas.<sinal>"
+    nomes:
+      - "review_case"
+      - "trust"
+      - "motivo_codigo"
+      - "sancao_limitacao"
+      - "entregas"
+      - "sinal"
+    nomes_nota:
+      - "vendas_por_marcar"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "O dono sabe a mudança"
+    canonico: "evento tenant.limitation_changed"
+    literais:
+      - "tenant.limitation_changed"
+    nomes:
+      - "tenant.limitation_changed"
+    nomes_nota:
+      - "tenant"
+      - "mudanca"
+      - "avisada"
+      - "aplicada"
+      - "decidida"
+      - "levantada"
+      - "mantida"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Pedir no painel"
+    canonico: "POST /painel/limitacao/recurso"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "limitacao_recorrer"
+    variantes_literais: []
+  - seccao: "3.156"
+    conceito: "Quantos estão parados"
+    canonico: "review_limitacoes_paradas"
+    literais:
+      - "review_limitacoes_paradas"
+    nomes:
+      - "review_limitacoes_paradas"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
     variantes_literais: []
 
 tabelas:
@@ -37230,6 +37359,31 @@ tabelas:
     assinatura: "platform.ts_signal_confirmada()"
     seccao: "3.152"
     conceito: "Quem o grava"
+  - nome: "loja_limitacao"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.loja_limitacao()"
+    seccao: "3.156"
+    conceito: "O que o dono sabe"
+  - nome: "loja_recorrer_da_limitacao"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.loja_recorrer_da_limitacao()"
+    seccao: "3.156"
+    conceito: "Recorrer"
+  - nome: "revisao_limitacao_decidir"
+    esquema: "platform"
+    colunas:
+      - "p_caso"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.revisao_limitacao_decidir(p_caso, p_decisao, p_motivo, p_operador)"
+    seccao: "3.156"
+    conceito: "Decidir"
 
 dominios:
   - coluna: "consent_event.purpose"

@@ -621,6 +621,64 @@ class TestONomeDecidido(_ComLoja):
         self.assertEqual(self.mensagens(), [])
 
 
+class TestALimitacao(_ComLoja):
+    """KAM-529. O dono sabe que a loja ficou limitada, e o que uma pessoa decidiu do recurso."""
+
+    def test_cada_mudanca_tem_o_seu_texto_e_nenhum_diz_o_que_a_regra_mediu(self) -> None:
+        for mudanca in ("avisada", "aplicada", "decidida", "mantida", "levantada"):
+            with self.subTest(mudanca=mudanca):
+                evento = self.evento(ad.LIMITACAO, payload={"mudanca": mudanca})
+                self.assertEqual(self.avisar(), ("dono", 1))
+                self.assertEqual(self.estado(evento)[0], "enviado")
+                texto = self.mensagens()[-1]
+                self.assertEqual(texto, ad.TEXTOS_AO_DONO[f"limitacao_{mudanca}"])
+                self.assertNotRegex(texto.lower(), r"entreg|risco|sinal|peso|fraude")
+                self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
+
+    def test_o_aviso_diz_quantas_vendas_antigas_estao_por_marcar(self) -> None:
+        cursor = mock.Mock()
+        aviso = mock.Mock(event_id="e")
+        for n, dito in ((0, ""), (1, " Tem um pedido antigo,"), (4, " Tem 4 pedidos antigos, já pagos,")):
+            cursor.fetchone.return_value = (n,)
+            with mock.patch.object(ad, "_payload", return_value={"mudanca": "avisada"}):
+                [(texto, _)], _calados = ad._da_limitacao(cursor, self.tenant, [aviso], self.agora, pode_esperar=False)
+            self.assertTrue(texto.startswith(ad.TEXTOS_AO_DONO["limitacao_avisada"] + dito), texto)
+
+    def test_a_conta_das_vendas_por_marcar_e_so_das_pagas_ha_mais_de_sete_dias(self) -> None:
+        def contar(dias: int) -> int:
+            self.semente.execute(ad.SQL_POR_MARCAR, (self.tenant, self.agora + datetime.timedelta(days=dias)))
+            return self.semente.fetchone()[0]
+
+        self.assertEqual(contar(30), 0, "por pagar")
+        self.semente.execute("BEGIN")
+        self.addCleanup(self.semente.execute, "ROLLBACK")
+        for estado in ("aguarda_pagamento", "paga"):
+            self.semente.execute(
+                "UPDATE platform.orders_mirror SET estado = %s, version = version + 1, paga_at = %s, "
+                "paga_via = 'provider_autenticado', expira_at = now() + interval '1 day' WHERE id = %s",
+                (estado, self.agora if estado == "paga" else None, self.encomenda))
+        self.assertEqual((contar(6), contar(8)), (0, 1))
+
+    def test_de_duas_mudancas_por_dizer_sai_a_ultima(self) -> None:
+        antiga = self.evento(ad.LIMITACAO, payload={"mudanca": "aplicada"}, ha_s=60)
+        nova = self.evento(ad.LIMITACAO, payload={"mudanca": "levantada"})
+        self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertEqual(self.mensagens(), [ad.TEXTOS_AO_DONO["limitacao_levantada"]])
+        self.assertEqual(self.estado(antiga), ("calado", g.MOTIVO_SUBSTITUIDO))
+        self.assertEqual(self.estado(nova)[0], "enviado")
+
+    def test_sem_arquivo_espera_e_depois_desiste(self) -> None:
+        evento = self.evento(ad.LIMITACAO)
+        with self.assertRaises(Adiar) as espera:
+            self.avisar()
+        self.assertEqual(espera.exception.segundos, ad.ESPERA_DO_ARQUIVO_S)
+        self.assertEqual(self.avisar(tentativa=ad.ULTIMA_ESPERA + 1), ("dono_pendente", 1))
+        self.assertEqual(self.estado(evento), ("guardado", "por_enviar"))
+        self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
+        self.avisar()
+        self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_SEM_ARQUIVO))
+
+
 class TestOCancelamento(_ComLoja):
     """KAM-399. O que a loja ouve quando o cliente cancela, ou pede para cancelar uma paga."""
 

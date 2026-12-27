@@ -3690,6 +3690,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria",
   "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria",
   "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
+  // KAM-529: o recurso de uma loja limitada.
+  "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso",
   // KAM-483: o numero do dono para SMS.
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
@@ -4445,9 +4447,19 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         return true;
       },
     };
+    // KAM-529: o mesmo, para o recurso da limitacao.
+    const tenantsDaLimitacao: string[] = [];
+    const limitacao = {
+      ler: async () => null,
+      async recorrer(t: string) {
+        tenantsDaLimitacao.push(t);
+        return "pedido";
+      },
+    };
 
     const app = (rotas["rotasDoPainel"] as (o: unknown) => AppHono)({
       comercio,
+      limitacao,
       canal: canalEspiao,
       revogacoes,
       casos: { porId: async (id: string) => casos.get(id) ?? null },
@@ -4889,6 +4901,21 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           return `sonda=${viva ? "viva" : "morta"} tenant=${so ? "sessao" : "alheio"}`;
         });
       }
+    }
+
+    // ---- KAM-529: o recurso da limitacao, com a sessao de A e o tenant de B no pedido.
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/limitacao/recurso", vez);
+      tenantsDaLimitacao.length = 0;
+      const init = {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ tenant_id: TENANT_DE_B_NO_PAINEL }),
+      };
+      await empurrar(itemDaSegunda("POST:/painel/limitacao/recurso"), "POST", c, init, () => {
+        const so = tenantsDaLimitacao.length === 1 && tenantsDaLimitacao[0] === TENANT_DE_A_NO_PAINEL;
+        return `sonda=viva tenant=${so ? "sessao" : "alheio"}`;
+      });
     }
 
     // ---- KAM-483: o numero para SMS, com a sessao de A e o tenant de B na consulta, no
@@ -5915,6 +5942,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
       contadores: async () =>
         casos.map((c) => ({ tipo: "kyc", motivo: c.motivoCodigo.split(":")[0], decisao: null, n: 1 })),
       nomesParados: async () => 1,
+      limitacoesParadas: async () => 1,
     };
     const servico = {
       drenarTriagem: async () => 0,
@@ -5948,6 +5976,7 @@ async function grupoDoLote(relatorio: Relatorio): Promise<void> {
           "review_decisoes",
           "review_falsos_aprovados_ratio",
           "review_nomes_parados",
+          "review_limitacoes_paradas",
         ];
         const series = nomes.filter((n) => new RegExp(`^# TYPE ${n} gauge$`, "m").test(entrada.corpo)).length;
         const contados = /^review_casos\{tipo="kyc",estado="aberto"\} 2$/m.test(entrada.corpo);
