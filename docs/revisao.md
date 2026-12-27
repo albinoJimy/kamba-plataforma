@@ -104,7 +104,7 @@ A linha que esta fila acrescenta ao `tecnica/10_Onboarding_Governanca.md` §17:
 - **O `amostrar` sobre cada aprovação automática** é do **KAM-092**: o gancho existe no processo de
   lote (`aprovacaoAutomatica`, §6) e ninguém o chama ainda, porque quem conhece a aprovação
   automática é ele.
-- **O aviso ao dono em produção.** Desde o KAM-531 o lote guarda o aviso e pede ao `onboarding-web` que o mande por SMS, com a
+- **O aviso ao dono em produção.** Desde o KAM-531 o lote guarda o aviso e pede ao `onboarding-web` que o mande por SMS (o KAM-538 junta a loja criada e o cancelado), com a
   `KAMBA_DOCUMENTOS_DA_LOJA` ligada. Em produção a flag está desligada e o fornecedor de SMS por autorizar (KAM-116, KAM-483): lá, a fase e o
   screening aplicam-se, e o aviso fica marcado (§6).
 - **A via de e-mail do aviso.** Os textos existem e o adaptador sabe usá-la (`CorreioDoDono`), mas
@@ -124,6 +124,10 @@ A linha que esta fila acrescenta ao `tecnica/10_Onboarding_Governanca.md` §17:
   memória; uma sessão terminada volta a valer até ao fim das 8 h.
 
 ## 5. A consola `/equipa`
+
+**Desligada em todos os ambientes**: o serviço público responde 404 a todas as rotas dela, e um ensaio prova-o. Quem decide um registo usa a consola por
+chave ([`runbooks/registo-por-decidir.md`](runbooks/registo-por-decidir.md)). Ligá-la ou retirá-la é decisão do fundador; a comparação está em
+[`evidencia/KAM-538.md`](evidencia/KAM-538.md) §5.
 
 Nove rotas no `onboarding-web` (`../services/onboarding-web/src/equipa/rotas.ts`), JSON, sobre o
 `ServicoDeRevisao`:
@@ -147,8 +151,8 @@ não entra: tem outro cookie e outro separador de domínio. Todos os `POST` exig
 responde **202** e vai para o *job*.
 
 **O aviso ao dono** sai pelo SMS ao telefone **registado** no onboarding, nunca pelo número da
-loja, com um dos cinco modelos `revisao_*` e o texto fixo do motivo público; os e-mails têm os
-mesmos cinco casos. O recurso aceite não diz «aprovado», porque o pedido pode esperar por outro
+loja, com um dos modelos `revisao_*` e o texto fixo do motivo público; os e-mails têm os
+mesmos casos. O recurso aceite não diz «aprovado», porque o pedido pode esperar por outro
 caso.
 
 ---

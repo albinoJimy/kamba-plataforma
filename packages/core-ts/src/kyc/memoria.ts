@@ -59,6 +59,7 @@ export class VerificacoesEmMemoria implements RepositorioDeVerificacoes {
     return this.linhas.filter((v) => v.onboardingId === onboardingId);
   }
 
+  // O registo que o mesmo dono recomeça não se conhece aqui: ensaia-se contra a base (`SQL_PHASH_NOUTRO_CASO`).
   async phashVistoNoutroCaso(onboardingId: string, phash: string, maximo: number): Promise<boolean> {
     return this.linhas.some(
       (v) => v.onboardingId !== onboardingId && v.phash !== null && hamming(v.phash, phash) <= maximo,

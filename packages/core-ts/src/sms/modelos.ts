@@ -82,6 +82,9 @@ export const NOMES_DE_MODELO = [
   "revisao_recurso_aprovado",
   "revisao_recurso_mantido",
   "revisao_falta_aceitar",
+  "revisao_ligar_numero",
+  "revisao_cancelado",
+  "revisao_abandonado",
   "ts_aviso",
   "ts_limitacao",
   "ts_suspensao",
@@ -191,7 +194,7 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     finalidade: "aviso_de_servico",
     corpo:
       "KAMBA: o seu pedido de adesao foi aprovado. " +
-      "Volte a pagina de registo para continuar a configurar a loja.",
+      "Estamos a criar a sua loja. Avisamos quando puder ligar o numero do WhatsApp.",
     parametros: [],
   },
   revisao_rejeitado: {
@@ -228,6 +231,31 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     corpo:
       "KAMBA: os seus documentos estao certos. Falta aceitar os contratos. " +
       "Volte a pagina de registo para ver o que falta.",
+    parametros: [],
+  },
+  // KAM-538: o que vem depois da aprovação.
+  revisao_ligar_numero: {
+    nome: "revisao_ligar_numero",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: a sua loja esta criada. Falta ligar o numero do WhatsApp. " +
+      "Volte a pagina de registo para ver como.",
+    parametros: [],
+  },
+  revisao_cancelado: {
+    nome: "revisao_cancelado",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: o seu pedido de adesao foi cancelado e a loja nao abriu. " +
+      "Para saber porque ou recomecar, fale com o seu contacto da KAMBA.",
+    parametros: [],
+  },
+  revisao_abandonado: {
+    nome: "revisao_abandonado",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: o seu pedido de adesao esteve parado demasiado tempo e ja nao segue. " +
+      "Para recomecar, fale com o seu contacto da KAMBA.",
     parametros: [],
   },
   // Os seis avisos da escada de T&S (KAM-097): o texto fixo do motivo público,

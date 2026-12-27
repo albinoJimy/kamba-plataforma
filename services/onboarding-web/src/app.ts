@@ -85,7 +85,15 @@ export function createApp(
     app.route("/", rotasDeInscricao({ ...inscricao, documentos: documentos !== undefined, log }));
   }
   // Os documentos da loja nova (KAM-531): só com a flag, e com a sessão que o OTP cunha.
-  if (inscricao !== undefined && documentos !== undefined) app.route("/", rotasDosDocumentosDoDono({ ...documentos, log }));
+  if (inscricao !== undefined && documentos !== undefined) {
+    app.route("/", rotasDosDocumentosDoDono({ ...documentos, log }, {
+      registo: inscricao.registo,
+      otp: inscricao.otp,
+      proxiesDeConfianca: inscricao.proxiesDeConfianca,
+      ligar: guia !== undefined,
+      painel: painel !== undefined,
+    }));
+  }
   // O passo guiado do ES (KAM-093) monta-se ao lado, e só com a inscrição: a
   // página exige a sessão que o OTP cunha.
   if (inscricao !== undefined && guia !== undefined) app.route("/", rotasDoGuia({ ...guia, log }));

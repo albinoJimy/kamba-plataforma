@@ -46,17 +46,17 @@ class TestDocumentosDaLoja(ComServico):
     def arrancar(cls) -> None:
         cls.antivirus, cls.armazem = documentos.Antivirus(), documentos.Armazenamento()
         cls.p_web, p_lote, p_interna, p_conversor = (porta_livre() for _ in range(4))
-        cls.p_lote = p_lote
+        cls.p_lote, cls.credencial = p_lote, secrets.token_urlsafe(32)
         cls.conversor = lancar_python("kamba_agr.conversor", {"PORT": str(p_conversor), "HOST": "127.0.0.1"}, "conversor", p_conversor)
         cls.processos.append(cls.conversor)
         cls.leitor = documentos.Leitor(p_conversor)
         comuns = {
             "KAMBA_AMBIENTE": "dev", "KAMBA_ENV": "dev", "HOST": "127.0.0.1",
             "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT": PEPPER,
-            "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN": secrets.token_urlsafe(32),
+            "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN": cls.credencial,
             "KAMBA_DOCUMENTOS_DA_LOJA": "ligada",
         }
-        cls.web = node.lancar("services/onboarding-web", "src/server.ts", comuns | {
+        cls.ambiente_do_web = comuns | {
             "ONBOARDING_APP_DB_URL": url_da_base("app"),
             "KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA": base64.b64encode(ASSINATURA).decode(),
             "KAMBA_SECRET_PEPPER_SMS_DESTINO": chave_de_32(),
@@ -66,7 +66,8 @@ class TestDocumentosDaLoja(ComServico):
             # Cada dono do ensaio vem da sua rede: o limite de registos por rede e o verdadeiro.
             "ONBOARDING_PROXIES_DE_CONFIANCA": "1",
             "PORT": str(cls.p_web),
-        }, "documentos-web", porta=cls.p_web)
+        }
+        cls.web = node.lancar("services/onboarding-web", "src/server.ts", cls.ambiente_do_web, "documentos-web", porta=cls.p_web)
         cls.lote = node.lancar("services/onboarding-web", "src/lote.ts", comuns | {
             "KAMBA_LOTE_DB_URL": url_da_base("batch"), "KAMBA_LOTE_APP_DB_URL": url_da_base("app"),
             "KAMBA_QUEUE_URL": node.url_da_fila(), "LOTE_PORT": str(p_lote), "LOTE_INTERVALO_MS": "1000",
@@ -104,6 +105,66 @@ class TestDocumentosDaLoja(ComServico):
         except ValueError:
             return codigo, lido, c
 
+    @staticmethod
+    def provar(desafio: str, bits: int) -> str:
+        """O que o navegador faz antes de enviar: a prova de trabalho e o tempo minimo de preenchimento."""
+        prefixo = b"kamba/onboarding/pow-prova/v1\0" + desafio.encode() + b"\0"
+        time.sleep(3.1)
+        return next(str(i) for i in range(1 << 26)
+                    if int.from_bytes(hashlib.sha256(prefixo + str(i).encode()).digest(), "big") >> (256 - bits) == 0)
+
+    def codigo_do_sms(self, nif: str, digitos: int = 6) -> tuple[str, str]:
+        """`(o registo, o codigo)`, tirado do HMAC guardado: nao ha telefone."""
+        propria = ligacao.ligar("admin")  # uma por dono: registam-se varios ao mesmo tempo
+        self.addCleanup(propria.close)
+        cursor = propria.cursor()
+        chave = base64.b64decode(PEPPER)
+        cursor.execute("SELECT o.onboarding_id::text, o.codigo_hmac FROM platform.onboarding_otp o "
+                       "JOIN platform.onboarding_case c ON c.id = o.onboarding_id WHERE c.nif_hmac = %s AND o.usado_at IS NULL",
+                       (hmac.new(chave, b"kamba/onboarding/nif/v1\0" + nif.encode(), hashlib.sha256).digest(),))
+        registo, guardado = cursor.fetchone()
+        propria.rollback()
+        return registo, next(f"{n:0{digitos}d}" for n in range(10 ** digitos) if hmac.new(
+            chave, f"kamba/onboarding/otp/v1\0{registo}\0{n:0{digitos}d}".encode(), "sha256").hexdigest() == guardado)
+
+    def pedir_volta(self, nif: str) -> dict:
+        rede = f"10.{secrets.randbelow(250)}.{secrets.randbelow(250)}.9"
+        codigo, pagina, _ = self.pedir("GET", "/entrar/voltar", rede=rede)
+        self.assertEqual(codigo, 200, self.web.diagnostico())
+        desafio, bits = re.search(r'data-desafio="([^"]+)" data-dificuldade="(\d+)"', pagina.decode()).groups()
+        codigo, lido, _ = self.pedir("POST", "/api/voltar", {
+            "nif": nif, "desafio": desafio, "solucao": self.provar(desafio, int(bits)), "honeypot": ""}, rede=rede)
+        self.assertEqual(codigo, 200, f"{lido}{self.web.diagnostico()}")
+        return lido
+
+    def voltar(self, nif: str) -> tuple[str, str]:
+        """O dono volta dias depois, noutro navegador, so com o NIF e o telefone. `(registo, sessao)`."""
+        self.passar_dias(nif)
+        referencia = self.pedir_volta(nif)["referencia"]
+        registo, certo = self.codigo_novo(nif)
+        self.assertEqual(self.pedir("POST", "/api/voltar/codigo", {"referencia": referencia, "codigo": "x"})[1], {"certo": False})
+        codigo, lido, cabecalhos = self.pedir("POST", "/api/voltar/codigo", {"referencia": referencia, "codigo": certo})
+        self.assertEqual((codigo, lido), (200, {"certo": True}))
+        return registo, cabecalhos["set-cookie"].split(";")[0]
+
+    def passar_dias(self, nif: str) -> None:
+        """O codigo do registo ja passou do prazo, e o telefone volta a poder receber um."""
+        cursor = self.cursor()
+        cursor.execute("DELETE FROM platform.onboarding_otp o USING platform.onboarding_case c WHERE c.id = o.onboarding_id "
+                       "AND c.nif_hmac = %s", (self.do_nif(nif),))
+        cursor.execute("DELETE FROM platform.onboarding_contador")
+
+    def codigo_novo(self, nif: str) -> tuple[str, str]:
+        """O SMS sai depois da resposta: espera-se por ele."""
+        self.assertTrue(esperar_por(lambda: self.uma(
+            "SELECT count(*) FROM platform.onboarding_otp o JOIN platform.onboarding_case c ON c.id = o.onboarding_id "
+            "WHERE c.nif_hmac = %s AND o.usado_at IS NULL", self.do_nif(nif)) == 1, 10), self.web.diagnostico())
+        return self.codigo_do_sms(nif)
+
+    @staticmethod
+    def do_nif(nif: str) -> bytes:
+        return hmac.new(base64.b64decode(PEPPER), b"kamba/onboarding/nif/v1\0" + nif.encode(), hashlib.sha256).digest()
+
     def preencher(self, semente: int, categoria: str = "moda") -> tuple[str, dict]:
         """O dono abre o convite e preenche. `(o NIF, o que o registo respondeu)`."""
         rede = f"10.{secrets.randbelow(250)}.{secrets.randbelow(250)}.7"
@@ -113,10 +174,7 @@ class TestDocumentosDaLoja(ComServico):
         texto = pagina.decode()
         self.assertIn('data-documentos="1"', texto)
         desafio, bits = re.search(r'data-desafio="([^"]+)" data-dificuldade="(\d+)"', texto).groups()
-        prefixo = b"kamba/onboarding/pow-prova/v1\0" + desafio.encode() + b"\0"
-        solucao = next(str(i) for i in range(1 << 26)
-                       if int.from_bytes(hashlib.sha256(prefixo + str(i).encode()).digest(), "big") >> (256 - int(bits)) == 0)
-        time.sleep(3.1)  # o tempo minimo de preenchimento
+        solucao = self.provar(desafio, int(bits))
         codigo, aceite, _ = self.pedir("POST", "/api/registo", {
             "token": token, "nome_negocio": "Loja da Rita", "categoria": categoria, "nif": nif,
             "telefone": f"+2449{semente:08d}", "desafio": desafio, "solucao": solucao, "honeypot": "",
@@ -128,17 +186,7 @@ class TestDocumentosDaLoja(ComServico):
         """O dono preenche o registo e confirma o codigo. `(registo, sessao, os papeis dele)`."""
         semente = secrets.randbelow(10**7)
         nif, aceite = self.preencher(semente, categoria)
-        propria = ligacao.ligar("admin")  # uma por dono: registam-se varios ao mesmo tempo
-        self.addCleanup(propria.close)
-        cursor = propria.cursor()
-        chave = base64.b64decode(PEPPER)
-        cursor.execute("SELECT o.onboarding_id::text, o.codigo_hmac FROM platform.onboarding_otp o "
-                       "JOIN platform.onboarding_case c ON c.id = o.onboarding_id WHERE c.nif_hmac = %s",
-                       (hmac.new(chave, b"kamba/onboarding/nif/v1\0" + nif.encode(), hashlib.sha256).digest(),))
-        registo, guardado = cursor.fetchone()
-        propria.rollback()
-        certo = next(f"{n:0{aceite['digitos']}d}" for n in range(10 ** aceite["digitos"]) if hmac.new(
-            chave, f"kamba/onboarding/otp/v1\0{registo}\0{n:0{aceite['digitos']}d}".encode(), "sha256").hexdigest() == guardado)
+        registo, certo = self.codigo_do_sms(nif, aceite["digitos"])
         codigo, lido, cabecalhos = self.pedir("POST", "/api/otp/verificar", {"referencia": aceite["referencia"], "codigo": certo})
         self.assertEqual((codigo, lido.get("veredicto")), (200, "acertou"))
         return registo, cabecalhos["set-cookie"].split(";")[0], documentos.Papeis(self.leitor, nif, semente)
@@ -346,9 +394,8 @@ class TestDocumentosDaLoja(ComServico):
         self.assertTrue(self.ate(dono, "recusado")["podeRecorrer"])
         self.assertTrue(esperar_por(lambda: [(a[0], a[2]) for a in self.avisos(registo)] == [("rejeitado", True)], 15), self.avisos(registo))
         # Volta a abrir o convite com os mesmos dados: e o mesmo registo, e nao um vazio.
-        nif = hmac.new(base64.b64decode(PEPPER), b"kamba/onboarding/nif/v1\0" + papel.nif.encode(), hashlib.sha256).digest()
         self.preencher(papel.semente, "artigos de feira")
-        self.assertEqual(self.uma("SELECT count(*) FROM platform.onboarding_case WHERE nif_hmac = %s", nif), 1)
+        self.assertEqual(self.uma("SELECT count(*) FROM platform.onboarding_case WHERE nif_hmac = %s", self.do_nif(papel.nif)), 1)
         self.assertEqual(self.pedir("POST", "/api/recurso-do-registo", {}, dono)[1], {"aberto": True})
         self.docs("rui", f"aprovar-caso {caso}", "vi as facturas, sao artigos dele")
         self.ate(dono, "aprovado")
@@ -398,6 +445,143 @@ class TestDocumentosDaLoja(ComServico):
         self.assinar_contratos(registo)
         self.ate(dono, "aprovado")
 
+    def por_a_fase(self, registo: str, fase: str) -> None:
+        """O que a saga escreve (KAM-530), e a operacao ao cancelar. Aqui so se mede o que o dono fica a saber."""
+        self.cursor().execute("UPDATE platform.onboarding_case SET fase = %s WHERE id = %s", (fase, registo))
+
+    def aprovar(self, registo: str, dono: str, papel: documentos.Papeis) -> None:
+        for tipo in TIPOS:
+            self.enviar(dono, tipo, papel(tipo))
+        self.assinar_contratos(registo)
+        self.ate(dono, "aprovado")
+
+    def ate_ao_aviso(self, registo: str, *esperados: tuple) -> None:
+        self.assertTrue(esperar_por(lambda: self.avisos(registo)[-len(esperados):] == list(esperados), 20),
+                        f"{self.avisos(registo)}{self.lote.diagnostico()}")
+
+    def test_dias_depois_o_dono_volta_e_ve_o_que_aconteceu(self) -> None:
+        """KAM-538: com o NIF e o telefone, noutro navegador, e so o registo dele."""
+        registo, dono, papel = self.registar()
+        outro, _, papel_do_outro = self.registar("artigos de feira")
+        self.aprovar(registo, dono, papel)
+        self.assertEqual(self.voltar(papel.nif)[0], registo)
+        # A loja criada, e o numero por ligar: um SMS novo, e a pagina diz o passo.
+        self.por_a_fase(registo, "provisionando")
+        _, sessao = self.voltar(papel.nif)
+        self.assertEqual(self.estado(sessao)["etapa"], "aprovado")
+        self.por_a_fase(registo, "aguarda_es")
+        self.assertEqual(self.estado(sessao)["etapa"], "ligar")
+        self.ate_ao_aviso(registo, ("aprovado", None, True), ("ligar_numero", None, True))
+        # Na fila da Meta espera vez, e quando ela chega ha outro SMS.
+        cursor = self.cursor()
+        cursor.execute("INSERT INTO platform.waitlist_entry (onboarding_id, tenant_id, aprovado_em, na_fila_desde) "
+                       "SELECT id, tenant_id, now(), now() FROM platform.onboarding_case WHERE id = %s", (registo,))
+        self.assertEqual(self.estado(sessao)["etapa"], "vaga")
+        cursor.execute("UPDATE platform.waitlist_entry SET estado = 'convidado', convite_hash = decode(repeat('ab', 32), 'hex'), "
+                       "convidado_em = clock_timestamp(), convite_expira_em = now() + interval '3 days' WHERE onboarding_id = %s", (registo,))
+        self.assertEqual(self.estado(sessao)["etapa"], "ligar")
+        self.ate_ao_aviso(registo, ("aprovado", None, True), ("ligar_numero", None, True), ("ligar_numero", None, True))
+        # Uma loja suspensa nao se diz aberta.
+        self.por_a_fase(registo, "activo")
+        self.assertEqual(self.estado(sessao)["etapa"], "aberta")
+        cursor.execute("INSERT INTO platform.tenants (id, tipo, nome, estado) "
+                       "SELECT tenant_id, 'pme', 'Loja', 'suspenso' FROM platform.onboarding_case WHERE id = %s", (registo,))
+        self.assertEqual(self.estado(sessao)["etapa"], "suspensa")
+        # Cancelado: ainda o encontra, com um SMS so.
+        self.por_a_fase(registo, "cancelado")
+        volta, sessao = self.voltar(papel.nif)
+        self.assertEqual((volta, self.estado(sessao)["etapa"], self.estado(sessao)["podeRecorrer"]), (registo, "cancelado", False))
+        self.ate_ao_aviso(registo, ("ligar_numero", None, True), ("cancelado", None, True))
+        time.sleep(3)
+        self.assertEqual(len([a for a in self.avisos(registo) if a[0] == "cancelado"]), 1)
+        # Quem escreve o NIF dele noutro registo e nao confirma o telefone nao lho esconde.
+        self.preencher(papel.semente)
+        self.assertEqual(self.voltar(papel.nif)[0], registo)
+        # O dono do outro registo entra no dele. A referencia de um nao leva o codigo do outro.
+        self.assertEqual(self.voltar(papel_do_outro.nif)[0], outro)
+        referencia = self.pedir_volta(papel.nif)["referencia"]
+        self.passar_dias(papel_do_outro.nif)
+        self.pedir_volta(papel_do_outro.nif)
+        _, do_outro = self.codigo_novo(papel_do_outro.nif)
+        self.assertEqual(self.pedir("POST", "/api/voltar/codigo", {"referencia": referencia, "codigo": do_outro})[1], {"certo": False})
+        # E um NIF sem registo recebe a mesma resposta.
+        sem = self.pedir_volta("5999999998")
+        self.assertEqual((set(sem), len(sem["referencia"])), ({"referencia"}, len(referencia)))
+        codigo, lido, cabecalhos = self.pedir("POST", "/api/voltar/codigo", {"referencia": sem["referencia"], "codigo": "123456"})
+        self.assertEqual((codigo, lido, cabecalhos.get("set-cookie")), (200, {"certo": False}, None))
+
+    def test_o_recurso_decidido_diz_se_ao_dono(self) -> None:
+        """KAM-538: aceite ou mantido, e enquanto a decisao nao se aplicou continua a espera."""
+        registo, dono, papel = self.registar("bebidas alcoolicas")
+        self.ate(dono, "recusado")
+        self.assertIsNone(self.estado(dono)["recurso"])
+        self.pedir("POST", "/api/recurso-do-registo", {}, dono)
+        caso = self.caso(registo)
+        self.docs("ana", f"recusar-caso {caso}", "vende bebidas sem licenca")
+        # Ninguem tinha visto: esta pessoa e a primeira instancia, e do que ela decide ainda se recorre.
+        self.ate(dono, "recusado")
+        self.assertIsNone(self.estado(dono)["recurso"])
+        self.pedir("POST", "/api/recurso-do-registo", {}, dono)
+        self.assertEqual(self.estado(dono)["etapa"], "recurso")
+        self.docs("rui", f"recusar-caso {caso}", "continua sem licenca", aplicar=False)
+        self.assertEqual(self.estado(dono)["etapa"], "recurso", "decidido e por aplicar ainda e uma espera")
+        self.aplicar()
+        e = self.ate(dono, "recusado")
+        self.assertEqual((e["recurso"], e["podeRecorrer"], e["motivo"]), ("mantido", False, "categoria_nao_permitida"))
+        self.ate_ao_aviso(registo, ("recurso_decidido", "categoria_nao_permitida", True))
+        self.assertEqual(self.voltar(papel.nif)[0], registo)
+
+    def test_sem_fornecedor_a_pagina_chega_e_o_aviso_espera(self) -> None:
+        """KAM-538: o SMS em baixo nao muda a decisao, conta-se, e o que ficou velho ja nao sai."""
+        registo, dono, papel = self.registar()
+        self.aprovar(registo, dono, papel)
+        self.ate_ao_aviso(registo, ("aprovado", None, True))
+        self.web.parar()
+        try:
+            self.por_a_fase(registo, "aguarda_es")
+            tentou = "SELECT tentativas > 0 FROM platform.onboarding_aviso WHERE onboarding_id = %s AND aviso = %s"
+            self.assertTrue(esperar_por(lambda: self.uma(tentou, registo, "ligar_numero") is True, 20), self.lote.diagnostico())
+            self.cursor().execute("UPDATE platform.onboarding_aviso SET criado_at = criado_at - interval '2 hours' "
+                                  "WHERE onboarding_id = %s", (registo,))
+            self.assertTrue(esperar_por(lambda: self.serie("registo_aviso_por_dar_age_seconds") > 3600, 20), self.lote.diagnostico())
+            # O dono ligou o numero sem esperar pelo SMS: o aviso ja nao e verdade, e deixa de contar.
+            self.por_a_fase(registo, "aguarda_catalogo")
+            self.assertTrue(esperar_por(lambda: self.serie("registo_aviso_por_dar_age_seconds") < 3600, 20), "o velho deixa de contar")
+            self.por_a_fase(registo, "cancelado")
+            self.assertTrue(esperar_por(lambda: self.uma(tentou, registo, "cancelado") is True, 20), self.lote.diagnostico())
+            self.assertEqual(self.aprovado(registo), 1, "a decisao nao se reaplica")
+        finally:
+            type(self).web = node.lancar("services/onboarding-web", "src/server.ts", self.ambiente_do_web, "documentos-web-2", porta=self.p_web)
+            self.processos.append(self.web)
+            self.esperar_que_responda(self.web, self.p_web)
+        self.assertEqual(self.estado(dono)["etapa"], "cancelado")
+        self.cursor().execute("UPDATE platform.onboarding_aviso SET tentado_at = now() - interval '2 hours' WHERE onboarding_id = %s", (registo,))
+        self.ate_ao_aviso(registo, ("ligar_numero", None, False), ("cancelado", None, True))
+
+    def test_quem_manda_o_sms_escreve_que_saiu(self) -> None:
+        """KAM-538: o lote morre depois de pedir e antes de escrever a resposta. A linha ja diz que saiu, e so essa."""
+        registo, _, _ = self.registar()
+        cursor = self.cursor()
+        cursor.execute("INSERT INTO platform.onboarding_aviso (onboarding_id, tenant_id, aviso, tentativas, tentado_at) "
+                       "SELECT id, tenant_id, x, 6, now() + interval '1 day' FROM platform.onboarding_case, "
+                       "unnest(ARRAY['aprovado', 'ligar_numero']) x WHERE id = %s RETURNING id::text", (registo,))
+        alvo = self.uma("SELECT id::text FROM platform.onboarding_aviso WHERE onboarding_id = %s AND aviso = 'aprovado'", registo)
+        pedido = urllib.request.Request(f"http://127.0.0.1:{self.p_web}/interno/aviso-do-registo", method="POST",
+                                        data=json.dumps({"id": alvo, "onboarding_id": registo, "aviso": "aprovado", "motivo": None}).encode(),
+                                        headers={"content-type": "application/json", "x-kamba-interno": self.credencial})
+        with urllib.request.urlopen(pedido, timeout=20) as r:
+            self.assertEqual(r.status, 200)
+        self.assertEqual(sorted(self.avisos(registo)), [("aprovado", None, True), ("ligar_numero", None, False)])
+
+    def test_a_pagina_da_equipa_nao_existe_no_servico_publico(self) -> None:
+        """KAM-538, parte B: ate o fundador decidir, o processo verdadeiro responde 404 em todas as rotas dela."""
+        fonte = (REPO / "services/onboarding-web/src/equipa/rotas.ts").read_text(encoding="utf-8")
+        rotas = re.findall(r'app\.(get|post)\("(/[^"]+)"', fonte)
+        self.assertGreaterEqual(len(rotas), 9)
+        for metodo, caminho in rotas:
+            alvo = re.sub(r":[a-z]+", "0b8e7a52-6a0f-4a86-9f7c-3f1d2c4b5a69", caminho)
+            self.assertEqual(self.pedir(metodo.upper(), alvo, {} if metodo == "post" else None)[0], 404, caminho)
+
     def test_dois_extractos_do_mesmo_banco_nao_sao_o_mesmo_documento(self) -> None:
         def marcas(registo: str) -> list[str]:
             return self.uma("SELECT flags FROM platform.kyc_check WHERE onboarding_id = %s", registo)
@@ -423,6 +607,7 @@ class TestDocumentosDaLoja(ComServico):
         fase = "SELECT fase FROM platform.onboarding_case WHERE id = %s"
         self.assertTrue(esperar_por(lambda: self.uma(fase, parado) == "abandonado", 15), self.lote.diagnostico())
         self.assertEqual(self.uma(fase, a_espera), "kyc_pendente")
+        self.ate_ao_aviso(parado, ("abandonado", None, True))
 
     def test_o_que_ataca_nao_entra_e_nao_para_os_outros(self) -> None:
         registo, dono, papel = self.registar()
@@ -474,6 +659,11 @@ class TestDocumentosDaLoja(ComServico):
         self.assertTrue(esperar_por(lambda: not any(chave in o for o in self.armazem.objectos), 20), self.lote.diagnostico())
         self.assertTrue(esperar_por(lambda: self.uma(
             "SELECT extraido_enc IS NULL FROM platform.kyc_check WHERE onboarding_id = %s", registo), 10))
+
+    def serie(self, nome: str) -> float:
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.p_lote}/metrics", timeout=10) as r:
+            m = re.search(rf"(?m)^{nome} ([0-9.e+-]+)$", r.read().decode())
+        return float(m[1]) if m else -1.0
 
     def test_as_series_do_alerta_existem(self) -> None:
         def ler() -> str:

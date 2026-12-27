@@ -58,7 +58,12 @@ class TestFicheiroDoRepositorio(unittest.TestCase):
         codigo e nao do ficheiro.
         """
         alvos = [(w["gate"], w["alvo"]) for w in ler(ROOT, datetime.date.today())]
-        self.assertEqual(alvos, [("11", "GHSA-x24x-6cph-g679"), ("14", "GHSA-x24x-6cph-g679")])
+        self.assertEqual(alvos, [
+            ("11", "GHSA-x24x-6cph-g679"),
+            ("14", "GHSA-x24x-6cph-g679"),
+            # A licenca do leitor de PDF, que o fundador aceitou a 2026-12-27 (KAM-531, ADR-L018).
+            ("11", "pkg:pypi/pypdfium2@5.16.1"),
+        ])
 
     def test_a_chave_waivers_existe(self) -> None:
         """`waivers: []` diz «nenhuma»; a ausencia da chave e ambigua."""

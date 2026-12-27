@@ -322,6 +322,29 @@ class TestSqlDoModulo(ComBase):
         self.lote.execute(q.sql, novo)
         self.assertEqual(len(self.lote.fetchall()), 1)
 
+    def test_quem_recomeca_o_registo_nao_se_repete_a_si_proprio(self) -> None:
+        """Decisao do fundador de 2026-12-27: so com o mesmo NIF e telefone, e so um cancelado ou abandonado."""
+        soma, imagem = hashlib.sha256(b"o mesmo").digest(), (0x0F0F0F0F0F0F0F0F).to_bytes(8, "big")
+        self._inserir(self.outro, self.outro_tenant, soma, imagem)
+        ficheiro, phash = (ConsultaDoTypeScript(n, SQL_TS) for n in ("SQL_FICHEIRO_NOUTRO_CASO", "SQL_PHASH_NOUTRO_CASO"))
+        conexao = ligacao.ligar("admin")
+        self.addCleanup(conexao.close)
+        c = conexao.cursor()
+        copiar = "nif_hmac = (SELECT nif_hmac FROM platform.onboarding_case WHERE id = %s)"
+        telefone = "phone_hmac = (SELECT phone_hmac FROM platform.onboarding_case WHERE id = %s)"
+        for passo, args, visto in (
+            ("fase = 'cancelado'", (), True),
+            (copiar, (self.caso,), True),
+            (telefone, (self.caso,), False),
+            ("fase = 'abandonado'", (), False),
+            ("fase = 'rejeitado'", (), True),
+        ):
+            c.execute(f"UPDATE {CASO} SET {passo} WHERE id = %s", (*args, self.outro))
+            conexao.commit()
+            for q, valores in ((ficheiro, (self.caso, soma)), (phash, (self.caso, imagem, 6))):
+                self.lote.execute(q.sql, q.args(*valores))
+                self.assertIs(self.lote.fetchone()[0], visto, f"{q.nome}: {passo}")
+
     def test_os_mortos_ate_o_limite(self) -> None:
         self._inserir(self.caso, self.tenant, hashlib.sha256(b"m").digest(), None)
         conexao = ligacao.ligar("admin")

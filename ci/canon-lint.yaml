@@ -1090,6 +1090,24 @@ dominios_historicos:
     razao: >-
       O downgrade da 0130 repoe os dezoito da 0126, que e o que a base passa a ter
       quando se desce. Recusa-se se houver linhas com um dos tres novos.
+  - revisao: "db/migrations/versions/0172_documentos_da_loja.py"
+    tabela: "onboarding_aviso"
+    coluna: "aviso"
+    ticket: "KAM-538"
+    data: "2026-12-27"
+    razao: >-
+      A 0172 (KAM-531) criou o dominio com cinco avisos. A 0178 (KAM-538) acrescenta-lhe
+      ligar_numero, cancelado e abandonado, por DROP CONSTRAINT mais ADD CONSTRAINT com o
+      mesmo nome, e o dicionario §3.169 passou a declarar os oito (emenda 1.296). A
+      declaracao da 0172 fica a dizer cinco, que e o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0178_avisos_depois_da_aprovacao.py"
+    tabela: "onboarding_aviso"
+    coluna: "aviso"
+    ticket: "KAM-538"
+    data: "2026-12-27"
+    razao: >-
+      O upgrade escreve os oito; o downgrade repoe os cinco da 0172, depois de apagar as
+      linhas dos tres novos. E a segunda declaracao que esta entrada cobre.
 
 # ------------------------------------------------ unicidades que o §3 proibe
 #

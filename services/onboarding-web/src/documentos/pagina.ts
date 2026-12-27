@@ -9,9 +9,12 @@
 import type { TipoDeDocumento } from "@kamba/core-ts/kyc";
 import type { MotivoPublico } from "@kamba/core-ts/revisao";
 
+import { NOME_DO_HONEYPOT } from "@kamba/core-ts/inscricao";
+
 import { exigirComunicacaoLimpa } from "../comunicacao.ts";
 import type { EstadoDoDocumento, EtapaDoRegisto } from "../lote/documentos/estado.ts";
 import type { RecusaDoFicheiro } from "../lote/documentos/servico.ts";
+import { GUIAO_DA_PROVA } from "../pagina.ts";
 
 const NOMES: Readonly<Record<TipoDeDocumento, string>> = {
   nif: "Cartão do NIF",
@@ -33,8 +36,21 @@ const ETAPAS: Readonly<Record<EtapaDoRegisto, string>> = {
   pessoa: "Uma pessoa da KAMBÁ vai ver o seu pedido. Avisamos por SMS quando houver resposta, e pode voltar a esta página.",
   contratos: "Os seus documentos estão certos. Falta aceitar os contratos: fale com o seu contacto da KAMBÁ.",
   recusado: "O seu pedido não foi aprovado.",
+  ligar: "A sua loja está criada. Falta ligar o número do WhatsApp.",
+  vaga: "A sua loja está criada, e espera vez para ligar o número do WhatsApp: só podemos ligar algumas por semana. Volte a esta página para ver se já chegou a sua vez.",
+  preparar: "O número da sua loja está ligado. Falta ter produtos à venda e fazer uma mensagem de teste.",
+  aberta: "A sua loja está aberta.",
+  suspensa: "A sua loja está parada, e os clientes não conseguem comprar. Para saber porquê, fale com o seu contacto da KAMBÁ.",
+  cancelado: "O seu pedido foi cancelado, e a loja não abriu. Para saber porquê ou recomeçar, fale com o seu contacto da KAMBÁ.",
+  parado: "Este pedido parou, e já não segue. Para recomeçar, fale com o seu contacto da KAMBÁ.",
   recurso: "Recebemos o seu recurso. Uma pessoa da KAMBÁ vai ver o seu pedido, e avisamos por SMS quando houver resposta.",
-  aprovado: "O seu pedido foi aprovado.",
+  aprovado: "O seu pedido foi aprovado. Estamos a criar a sua loja, e não tem de fazer nada. Avisamos por SMS quando puder ligar o número do WhatsApp.",
+};
+
+const RECURSOS: Readonly<Record<"aceite" | "aceite_e_recusado" | "mantido", string>> = {
+  aceite: "O seu recurso foi aceite.",
+  aceite_e_recusado: "O seu recurso foi aceite, mas o pedido não foi aprovado por outra razão.",
+  mantido: "Uma pessoa da KAMBÁ viu o seu recurso, e a decisão mantém-se. É final.",
 };
 
 const MOTIVOS: Readonly<Record<MotivoPublico, string>> = {
@@ -66,17 +82,20 @@ p { margin: 0.4rem 0; }
 button { padding: 0.75rem 1.25rem; font-size: 1rem; }
 input[type=file] { display: block; margin: 0.5rem 0; font-size: 1rem; max-width: 100%; }
 canvas { display: block; max-width: 100%; margin: 1rem 0; border: 1px solid #ccc; }
+.ardil { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+label { display: block; font-weight: 600; margin-top: 1rem; }
 .aviso { background: #f6f3e8; border-left: 4px solid #8a6d1f; padding: 0.75rem 1rem; margin: 1rem 0; }
 [hidden] { display: none; }
 `.trim();
 
 const GUIAO_DO_DONO = `
+const RECURSOS = ${JSON.stringify(RECURSOS)};
 const NOMES = ${JSON.stringify(NOMES)};
 const ESTADOS = ${JSON.stringify(ESTADOS)};
 const ETAPAS = ${JSON.stringify(ETAPAS)};
 const MOTIVOS = ${JSON.stringify(MOTIVOS)};
 const RECUSAS = ${JSON.stringify(RECUSAS)};
-const SEM_SESSAO = "A sua sessão acabou. Abra outra vez a ligação que recebeu da KAMBÁ, preencha os mesmos dados e confirme o telefone. O que já enviou não se perde.";
+const SEM_SESSAO = "A sua sessão acabou. Confirme outra vez o telefone para ver o seu pedido. O que já enviou não se perde.";
 const SEM_RESPOSTA = "Não conseguimos falar com a KAMBÁ. Confirme a sua ligação à Internet e tente outra vez.";
 const LIMITE = 7864320;
 const lista = document.getElementById("documentos");
@@ -85,6 +104,9 @@ const motivo = document.getElementById("motivo");
 const recurso = document.getElementById("recurso");
 const contacto = document.getElementById("contacto");
 const aviso = document.getElementById("estado");
+const decidido = document.getElementById("recurso-decidido");
+const passos = { ligar: document.getElementById("ligar"), painel: document.getElementById("painel"), falar: document.getElementById("falar") };
+const voltar = document.getElementById("voltar");
 let aEnviar = false;
 let relogio = null;
 
@@ -95,6 +117,13 @@ function mostrar(e) {
   motivo.hidden = e.motivo === null;
   motivo.textContent = e.motivo === null ? "" : MOTIVOS[e.motivo];
   recurso.hidden = !e.podeRecorrer;
+  decidido.hidden = e.recurso === null;
+  decidido.textContent = e.recurso === null ? "" : RECURSOS[e.recurso === "aceite" && e.etapa === "recusado" ? "aceite_e_recusado" : e.recurso];
+  // Só um dos três: a ligação que há para dar o passo seguinte, ou com quem falar se não houver.
+  const passo = { ligar: "ligar", preparar: "painel", aberta: "painel" }[e.etapa];
+  for (const [nome, no] of Object.entries(passos)) {
+    if (no !== null) no.hidden = passo === undefined || nome !== (passos[passo] === null ? "falar" : passo);
+  }
   contacto.hidden = !(e.etapa === "recusado" && !e.podeRecorrer);
   const emFalta = e.etapa === "documentos";
   const nos = [];
@@ -118,14 +147,22 @@ function mostrar(e) {
   lista.replaceChildren(...(["documentos", "avaliacao", "pessoa"].includes(e.etapa) ? nos : []));
   clearTimeout(relogio);
   if (e.etapa === "avaliacao") relogio = setTimeout(() => void actualizar(), 5000);
-  else if (e.etapa === "pessoa" || e.etapa === "recurso") relogio = setTimeout(() => void actualizar(), 60000);
+  else if (["pessoa", "recurso", "aprovado", "vaga"].includes(e.etapa)) relogio = setTimeout(() => void actualizar(), 60000);
+}
+
+// O que cá estava pode já não ser de quem abre a página agora: sai tudo.
+function semSessao() {
+  etapa.textContent = SEM_SESSAO;
+  voltar.hidden = false;
+  lista.replaceChildren();
+  for (const no of [motivo, recurso, contacto, decidido, ...Object.values(passos)]) if (no !== null) no.hidden = true;
 }
 
 async function actualizar() {
   if (aEnviar) return;
   try {
     const r = await fetch("/api/documentos", { cache: "no-store" });
-    if (r.status === 403) { etapa.textContent = SEM_SESSAO; lista.replaceChildren(); return; }
+    if (r.status === 403) { semSessao(); return; }
     if (r.ok) { mostrar(await r.json()); return; }
   } catch {}
   aviso.textContent = SEM_RESPOSTA;
@@ -165,7 +202,7 @@ async function enviar(tipo, ficheiro) {
         headers: { "content-type": "application/octet-stream" },
         body: corpo,
       });
-      if (r.status === 403) { texto = SEM_SESSAO; break; }
+      if (r.status === 403) { texto = ""; break; }
       if (!r.ok) { texto = RECUSAS.demora; break; }
       const j = await r.json();
       if (j.aceite) {
@@ -191,7 +228,7 @@ document.getElementById("recorrer").addEventListener("click", async (ev) => {
     const r = await fetch("/api/recurso-do-registo", {
       method: "POST", headers: { "content-type": "application/json" }, body: "{}",
     });
-    if (r.status === 403) aviso.textContent = SEM_SESSAO;
+    if (r.status === 403) aviso.textContent = "";
     else if (!r.ok) aviso.textContent = SEM_RESPOSTA;
     else aviso.textContent = "";
   } catch { aviso.textContent = SEM_RESPOSTA; }
@@ -273,14 +310,19 @@ ${guiao}
 `;
 }
 
-/** A página do dono. O `nonce` é hexadecimal, cunhado pela rota. */
-export function paginaDosDocumentos(nonce: string): string {
+/** A página do dono. O `nonce` é hexadecimal, cunhado pela rota; `ha` diz que passos seguintes estão montados. */
+export function paginaDosDocumentos(nonce: string, ha: { readonly ligar: boolean; readonly painel: boolean }): string {
   const html = pagina(
     "KAMBÁ — os documentos do seu negócio",
     nonce,
     `<h1>Os documentos do seu negócio</h1>
 <p id="etapa" role="status">A carregar...</p>
+<p id="voltar" hidden><a href="/entrar/voltar">Confirmar o telefone</a></p>
+<p id="recurso-decidido" hidden></p>
 <p id="motivo" class="aviso" hidden></p>
+${ha.ligar ? '<p id="ligar" hidden><a href="/ligar">Ligar o número</a></p>' : ""}
+${ha.painel ? '<p id="painel" hidden><a href="/painel/entrar">Entrar no painel da loja</a></p>' : ""}
+<p id="falar" hidden>Para dar este passo, fale com o seu contacto da KAMBÁ.</p>
 <div id="recurso" hidden>
 <p>Se acha que nos enganámos, pode pedir que uma pessoa da KAMBÁ que ainda não viu o seu pedido o veja.</p>
 <button id="recorrer" type="button">Recorrer</button>
@@ -296,19 +338,105 @@ implica NIF e registo de vendas.</p>`,
   return html;
 }
 
-/** Sem sessão: como lá voltar. O registo com os mesmos dados não abre outro, e manda o código ao telefone dele. */
+/** Sem sessão: como lá voltar. */
 export function paginaSemSessao(): string {
   return `<!doctype html>
 <html lang="pt">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KAMBÁ</title></head>
 <body>
 <h1>Confirme primeiro o seu telefone</h1>
-<p>Abra a ligação de registo que recebeu da KAMBÁ, preencha os mesmos dados e escreva o código que lhe enviamos por SMS.
-Se já enviou documentos, continuam cá.</p>
-<p>Se a ligação já não abre, peça outra ao seu contacto da KAMBÁ.</p>
+<p>Se já se registou, <a href="/entrar/voltar">confirme o telefone</a> para ver o seu pedido. Se já enviou documentos,
+continuam cá.</p>
+<p>Se ainda não se registou, abra a ligação que recebeu da KAMBÁ.</p>
 </body>
 </html>
 `;
+}
+
+const GUIAO_DA_VOLTA = `
+${GUIAO_DA_PROVA}
+
+const f = document.getElementById("pedir");
+const g = document.getElementById("codigo-form");
+const aviso = document.getElementById("estado");
+const SEM_RESPOSTA = "Não conseguimos falar com a KAMBÁ. Confirme a sua ligação à Internet e tente outra vez.";
+const RECUSAS = {
+  campo: "Esse NIF não está certo. Confirme-o e tente outra vez.",
+  limite: "Há demasiados pedidos desta rede. Tente outra vez daqui a uma hora.",
+  abuso: "A página ficou aberta demasiado tempo, ou respondeu depressa demais. Recarregue-a e tente outra vez.",
+  indisponivel: "Agora não conseguimos enviar códigos. Tente mais tarde, ou fale com o seu contacto da KAMBÁ.",
+};
+let referencia = null;
+
+async function mandar(caminho, corpo) {
+  return fetch(caminho, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
+}
+
+f.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const botao = f.querySelector("button");
+  botao.disabled = true;
+  aviso.textContent = "A verificar...";
+  try {
+    const dados = new FormData(f);
+    const r = await mandar("/api/voltar", {
+      nif: dados.get("nif"),
+      honeypot: dados.get(${JSON.stringify(NOME_DO_HONEYPOT)}),
+      desafio: f.dataset.desafio,
+      solucao: await resolver(f.dataset.desafio, Number(f.dataset.dificuldade)),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) {
+      referencia = j.referencia;
+      g.hidden = false;
+      aviso.textContent = "Se houver um pedido com este NIF, enviámos um código por SMS ao telefone com que se registou. Pode demorar dois minutos. Se não chegar, tente mais tarde ou fale com o seu contacto da KAMBÁ.";
+    } else aviso.textContent = RECUSAS[j.erro] || SEM_RESPOSTA;
+  } catch { aviso.textContent = SEM_RESPOSTA; }
+  botao.disabled = false;
+});
+
+g.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    const r = await mandar("/api/voltar/codigo", { referencia, codigo: new FormData(g).get("codigo") });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.certo === true) { location.assign("/entrar/documentos"); return; }
+    aviso.textContent = r.status === 429 ? RECUSAS.limite : r.ok || r.status === 403
+      ? "O código não está certo ou já passou do prazo. Se não chegou nenhum, confirme o NIF ou fale com o seu contacto da KAMBÁ."
+      : SEM_RESPOSTA;
+  } catch { aviso.textContent = SEM_RESPOSTA; }
+});
+`.trim();
+
+/**
+ * Quem já se registou e quer ver o estado (KAM-538). Só pede o NIF, e não diz se ele tem registo. O desafio é
+ * assinado por nós, com um alfabeto que não precisa de escape: letras, algarismos, `.`, `-` e `_`.
+ */
+export function paginaDeVolta(nonce: string, desafio: string, dificuldade: number): string {
+  if (!/^[A-Za-z0-9._-]+$/.test(desafio)) throw new TypeError("desafio fora da forma");
+  const html = pagina(
+    "KAMBÁ — ver o seu pedido",
+    nonce,
+    `<h1>Ver o seu pedido</h1>
+<p>Escreva o NIF com que se registou. Enviamos um código por SMS ao telefone que indicou nessa altura.</p>
+<form id="pedir" data-desafio="${desafio}" data-dificuldade="${dificuldade}">
+<label for="nif">NIF</label>
+<input id="nif" name="nif" required maxlength="32" autocomplete="off">
+<div class="ardil" aria-hidden="true"><label for="alt">Empresa alternativa</label><input id="alt" name="${NOME_DO_HONEYPOT}" tabindex="-1" autocomplete="off"></div>
+<button type="submit">Enviar o código</button>
+</form>
+<p id="estado" role="status"></p>
+<form id="codigo-form" hidden>
+<label for="codigo">Código recebido por SMS</label>
+<input id="codigo" name="codigo" required inputmode="numeric" maxlength="8" autocomplete="one-time-code">
+<button type="submit">Ver o meu pedido</button>
+</form>
+<p>Se mudou de telefone, fale com o seu contacto da KAMBÁ.</p>
+<p>O serviço da KAMBÁ implica NIF e registo de vendas.</p>`,
+    GUIAO_DA_VOLTA,
+  );
+  exigirComunicacaoLimpa(html);
+  return html;
 }
 
 /** A página de quem avalia. Não mostra nada sem a chave da consola, e a chave não chega ao servidor no endereço. */

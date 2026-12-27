@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.296"
+versao_dicionario: "1.297"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -35788,7 +35788,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
-    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar}"
+    canonico: "platform.onboarding_aviso, com aviso ∈ {aprovado, rejeitado, pedir_info, recurso_decidido, falta_aceitar, ligar_numero, cancelado, abandonado}"
     literais:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -35797,6 +35797,9 @@ entradas:
       - "pedir_info"
       - "recurso_decidido"
       - "falta_aceitar"
+      - "ligar_numero"
+      - "cancelado"
+      - "abandonado"
     nomes:
       - "platform.onboarding_aviso"
       - "aviso"
@@ -35805,6 +35808,9 @@ entradas:
       - "pedir_info"
       - "recurso_decidido"
       - "falta_aceitar"
+      - "ligar_numero"
+      - "cancelado"
+      - "abandonado"
     nomes_nota:
       - "enviado_at"
       - "falta_aceitar"
@@ -35822,6 +35828,21 @@ entradas:
     nomes_nota:
       - "sha256"
       - "phash"
+    variantes_literais: []
+  - seccao: "3.169"
+    conceito: "Quando um documento repetido não levanta suspeita"
+    canonico: "registo anterior cancelado ou abandonado, com o mesmo nif_hmac e o mesmo phone_hmac"
+    literais:
+      - "cancelado"
+      - "abandonado"
+      - "nif_hmac"
+      - "phone_hmac"
+    nomes:
+      - "cancelado"
+      - "abandonado"
+      - "nif_hmac"
+      - "phone_hmac"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.169"
     conceito: "Quando se desiste de um registo parado"
@@ -36175,6 +36196,97 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "O que há a dizer depois da aprovação"
+    canonico: "ligar_numero, cancelado e abandonado, no onboarding_aviso.aviso do §3.169"
+    literais:
+      - "ligar_numero"
+      - "cancelado"
+      - "abandonado"
+      - "onboarding_aviso.aviso"
+    nomes:
+      - "ligar_numero"
+      - "cancelado"
+      - "abandonado"
+      - "onboarding_aviso.aviso"
+    nomes_nota:
+      - "ligar_numero"
+      - "revisao_ligar_numero"
+      - "revisao_cancelado"
+      - "revisao_abandonado"
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "Quem escreve que o aviso saiu"
+    canonico: "onboarding_aviso.enviado_at, também pelo kamba_app"
+    literais:
+      - "onboarding_aviso.enviado_at"
+      - "kamba_app"
+    nomes:
+      - "onboarding_aviso.enviado_at"
+      - "kamba_app"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "As etapas que faltavam"
+    canonico: "etapa ∈ {ligar, vaga, preparar, aberta, suspensa, cancelado, parado}"
+    literais:
+      - "etapa"
+      - "ligar"
+      - "vaga"
+      - "preparar"
+      - "aberta"
+      - "suspensa"
+      - "cancelado"
+      - "parado"
+    nomes:
+      - "etapa"
+      - "ligar"
+      - "vaga"
+      - "preparar"
+      - "aberta"
+      - "suspensa"
+      - "cancelado"
+      - "parado"
+    nomes_nota:
+      - "vaga"
+      - "waitlist_entry.estado"
+      - "suspensa"
+      - "tenants.estado"
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "O que deu o recurso"
+    canonico: "recurso ∈ {aceite, mantido}"
+    literais:
+      - "recurso"
+      - "aceite"
+      - "mantido"
+    nomes:
+      - "recurso"
+      - "aceite"
+      - "mantido"
+    nomes_nota:
+      - "aceite"
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "Voltar dias depois"
+    canonico: "GET /entrar/voltar, POST /api/voltar, POST /api/voltar/codigo"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.174"
+    conceito: "O registo mais recente de um NIF"
+    canonico: "POST /interno/documentos/ultimo"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "onboarding_lote_token"
     variantes_literais: []
 
 tabelas:
@@ -41524,6 +41636,9 @@ dominios:
       - "pedir_info"
       - "recurso_decidido"
       - "falta_aceitar"
+      - "ligar_numero"
+      - "cancelado"
+      - "abandonado"
     seccao: "3.169"
     conceito: "O que há a dizer ao dono de um registo"
     so_no_registo: false
@@ -41547,6 +41662,25 @@ dominios:
       - "recurso"
     seccao: "3.169"
     conceito: "A etapa do dono"
+    so_no_registo: false
+  - coluna: "etapa"
+    valores:
+      - "ligar"
+      - "vaga"
+      - "preparar"
+      - "aberta"
+      - "suspensa"
+      - "cancelado"
+      - "parado"
+    seccao: "3.174"
+    conceito: "As etapas que faltavam"
+    so_no_registo: false
+  - coluna: "recurso"
+    valores:
+      - "aceite"
+      - "mantido"
+    seccao: "3.174"
+    conceito: "O que deu o recurso"
     so_no_registo: false
 
 variantes:

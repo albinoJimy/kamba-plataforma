@@ -229,7 +229,12 @@ export interface OpcoesDeRegisto {
    * vazio, e a recusa ficava sem saída. O código vai para o telefone **registado**, como em qualquer retoma.
    */
   readonly recusado?: (nifHmacs: readonly string[]) => Promise<string | null>;
+  /** O registo mais recente deste NIF, vivo ou não, para o dono lhe ver o estado (KAM-538). Sem isto, a `voltar` recusa. */
+  readonly ultimo?: (nifHmacs: readonly string[]) => Promise<string | null>;
 }
+
+/** Um pedido para ver o estado de um registo. Só o NIF: o código vai para o telefone que lá está. */
+export type PedidoDeVolta = Pick<PedidoDeRegisto, "nif" | "desafio" | "solucao" | "honeypot" | "ip">;
 
 /** O registo. */
 export class Registo {
@@ -242,6 +247,7 @@ export class Registo {
   readonly #anelDaSessao: readonly (Uint8Array | null)[];
   readonly #relogio: Relogio;
   readonly #recusado: OpcoesDeRegisto["recusado"];
+  readonly #ultimo: OpcoesDeRegisto["ultimo"];
 
   constructor(opcoes: OpcoesDeRegisto) {
     this.#repositorio = opcoes.repositorio;
@@ -259,6 +265,7 @@ export class Registo {
     this.#anelDaSessao = opcoes.anelDaSessao;
     this.#relogio = opcoes.relogio ?? ((): Date => new Date());
     this.#recusado = opcoes.recusado;
+    this.#ultimo = opcoes.ultimo;
   }
 
   /** O desafio anti-bot que a página precisa, para esta rede. */
@@ -337,6 +344,66 @@ export class Registo {
     return existente === null
       ? this.#criar(origem, campos, redeHmac, dispositivoHmac)
       : this.#recuperar(existente, campos.chave, redeHmac, dispositivoHmac);
+  }
+
+  /**
+   * Manda um código ao telefone do registo deste NIF, para o dono lhe ver o estado dias depois (KAM-538).
+   *
+   * **O `onboardingId` não sai em claro**: quando o NIF não tem registo é um que não existe, novo em cada
+   * pedido, e dois pedidos bastavam para o distinguir. Quem chama cifra-o. O envio corre depois de responder e
+   * o que ele deu não sai, porque o tempo de um SMS também o dizia.
+   * O `envio` é para quem chama o escrever no registo do processo.
+   *
+   * @throws {RegistoRecusado}
+   */
+  async voltar(pedido: PedidoDeVolta): Promise<{ readonly onboardingId: string; readonly envio: Promise<void> }> {
+    if (this.#ultimo === undefined) throw new RegistoRecusado("indisponivel", "sem_volta");
+    let nif: Nif;
+    try {
+      nif = new Nif(pedido.nif, this.#anelDoPepper);
+    } catch (erro) {
+      if (!(erro instanceof IdentificadorInvalidoError)) throw erro;
+      throw new RegistoRecusado("campo", `${erro.campo}_${erro.motivo}`);
+    }
+    try {
+      await this.#antiabuso.verificarVolta({
+        desafio: typeof pedido.desafio === "string" ? pedido.desafio : "",
+        solucao: typeof pedido.solucao === "string" ? pedido.solucao : "",
+        honeypot: typeof pedido.honeypot === "string" ? pedido.honeypot : undefined,
+        redeHmac: this.#redeHmac(pedido.ip),
+        dispositivoHmac: null,
+      });
+    } catch (erro) {
+      if (!(erro instanceof AbusoError)) throw erro;
+      throw new RegistoRecusado(erro.recusa === "limite_de_rede" ? "limite" : "abuso", erro.recusa);
+    }
+    // Global, e antes de se procurar o NIF: vale para todos, e por isso pode dizer-se.
+    if (await this.#otp.disjuntorAberto()) throw new RegistoRecusado("indisponivel", "orcamento");
+    let id: string | null;
+    try {
+      id = await this.#ultimo(nif.hmacs);
+    } catch {
+      throw new RegistoRecusado("indisponivel", "registo_por_ler");
+    }
+    return {
+      onboardingId: id ?? randomUUID(),
+      envio: id === null ? Promise.resolve() : this.#mandarCodigo(id),
+    };
+  }
+
+  /**
+   * Quem vai conferir um código da volta ainda o pode fazer, desta rede? Sem isto, quem só sabe o NIF gastava
+   * as tentativas do código que o dono pediu, aqui ou no painel. **Encarece-o e não o fecha**: o código é um
+   * só por registo.
+   */
+  async podeConferirVolta(ip: unknown): Promise<boolean> {
+    return this.#antiabuso.contarConferencia(this.#redeHmac(ip));
+  }
+
+  async #mandarCodigo(id: string): Promise<void> {
+    const telefone = await this.#repositorio.telefoneDe(id);
+    if (telefone === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
+    await this.#garantirDesafio(id, telefone);
   }
 
   /** O caminho de NIF novo. */
