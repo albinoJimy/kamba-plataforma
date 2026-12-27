@@ -48,14 +48,14 @@ function sagaDe(m: Montagem): Saga {
   return new Saga(m.dependencias as never);
 }
 
-describe("a saga corre os oito passos", () => {
+describe("a saga corre os sete passos", () => {
   let m: Montagem;
 
   beforeEach(() => {
     m = montar();
   });
 
-  it("conclui os oito passos pela ordem do `docs/tecnica/10` §5.2", async () => {
+  it("conclui os sete passos pela ordem do `docs/tecnica/10` §5.2", async () => {
     const desfecho = await sagaDe(m).correr(CASO);
 
     assert.equal(desfecho.estado, "concluida");
@@ -71,13 +71,12 @@ describe("a saga corre os oito passos", () => {
     assert.deepEqual(concluidos, [...PASSOS]);
   });
 
-  it("os oito passos sao os do bloco, e a lista nao muda sem alguem o decidir", () => {
+  it("os sete passos sao os do bloco, e a lista nao muda sem alguem o decidir", () => {
     assert.deepEqual(
       [...PASSOS],
       [
         "tenant_e_caso",
         "chave_llm",
-        "canal_comercio",
         "conta_atendimento",
         "entitlements",
         "espera_es",
@@ -96,14 +95,14 @@ describe("criterio 1 — entregar `tenant.approved` 2x nao duplica nada", () => 
   });
 
   /**
-   * **A asserção central do critério 1.** Quatro contadores, e os quatro a 1.
+   * **A asserção central do critério 1.** Três contadores, e os três a 1.
    *
    * Os `entitlements` contam à parte porque a porta promete idempotência por
    * `(tenant_id, modulo)` — é um `ON CONFLICT DO UPDATE` e correr duas vezes é
    * legítimo; o que se afirma dele é que os limites ficam os mesmos, não que a
    * chamada não se repete.
    */
-  it("duas passagens dao 1 conta, 1 chave, 1 canal e 1 conjunto de entitlements", async () => {
+  it("duas passagens dao 1 conta, 1 chave, 1 inbox e 1 conjunto de entitlements", async () => {
     const saga = sagaDe(m);
     const primeira = await saga.correr(CASO);
     const segunda = await saga.correr(CASO);
@@ -112,7 +111,6 @@ describe("criterio 1 — entregar `tenant.approved` 2x nao duplica nada", () => 
     assert.equal(segunda.estado, "concluida");
 
     assert.equal(m.chaveDeLlm.criadas, 1, "criou duas chaves LiteLLM");
-    assert.equal(m.comercio.inventario.criadas, 1, "criou dois canais de comercio");
     assert.equal(m.inbox.inventario.criadas, 1, "criou duas inboxes");
     // A conta de atendimento é caixa preta (KAM-019): o que se mede é que a
     // porta **não foi chamada** na segunda passagem, porque o passo já estava
@@ -129,7 +127,6 @@ describe("criterio 1 — entregar `tenant.approved` 2x nao duplica nada", () => 
     await saga.correr(CASO);
     await saga.correr(CASO);
     assert.equal(m.chaveDeLlm.criadas, 1);
-    assert.equal(m.comercio.inventario.criadas, 1);
     assert.equal(m.handoff.chamadas, 1);
   });
 
@@ -149,7 +146,6 @@ describe("criterio 1 — entregar `tenant.approved` 2x nao duplica nada", () => 
       tenantId: "22222222-2222-4222-8222-222222222222",
     });
     assert.equal(m.chaveDeLlm.criadas, 2);
-    assert.equal(m.comercio.inventario.criadas, 2);
   });
 });
 
@@ -162,9 +158,9 @@ describe("criterio 3 — a compensacao corre em ordem inversa e so dos `done`", 
 
   /**
    * **A falha é injectada no passo 4**, como o critério manda, e a compensação
-   * tem de desfazer 3, 2, 1 **por essa ordem**.
+   * tem de desfazer 2 e 1 **por essa ordem**. O 3 saiu no KAM-417.
    */
-  it("falha no passo 4 compensa 3, 2, 1 por essa ordem", async () => {
+  it("falha no passo 4 compensa 2 e 1 por essa ordem", async () => {
     // O passo 4 falha sempre: o duplo do handoff levanta.
     m.handoff.ensureAccount = async () => {
       throw new Error("chatwoot_indisponivel");
@@ -181,7 +177,7 @@ describe("criterio 3 — a compensacao corre em ordem inversa e so dos `done`", 
       .map((e) => e.slice("compensado:".length));
     assert.deepEqual(
       compensados,
-      ["canal_comercio", "chave_llm", "tenant_e_caso"],
+      ["chave_llm", "tenant_e_caso"],
       "a compensacao nao correu na ordem inversa dos passos `done`",
     );
   });
@@ -221,7 +217,7 @@ describe("criterio 3 — a compensacao corre em ordem inversa e so dos `done`", 
     );
   });
 
-  it("as compensacoes dos passos 1, 2 e 3 chegam as portas certas", async () => {
+  it("as compensacoes dos passos 1 e 2 chegam as portas certas", async () => {
     m.handoff.ensureAccount = async () => {
       throw new Error("chatwoot_indisponivel");
     };
@@ -231,24 +227,8 @@ describe("criterio 3 — a compensacao corre em ordem inversa e so dos `done`", 
 
     // passo 2: a chave revoga-se (é nossa).
     assert.equal(m.chaveDeLlm.revogadas.length, 1);
-    // passo 3: o canal **arquiva-se**, e só se apaga porque está vazio.
-    assert.equal(m.comercio.arquivados.length, 1);
-    assert.equal(m.comercio.apagados.length, 1);
     // passo 1: o caso marca-se `cancelado`, **sem apagar histórico**.
     assert.deepEqual(m.registoDoCaso.cancelados, [CASO.onboardingId]);
-  });
-
-  it("um canal com encomendas arquiva-se e **nao** se apaga", async () => {
-    m.comercio.estaVazio = false;
-    m.handoff.ensureAccount = async () => {
-      throw new Error("chatwoot_indisponivel");
-    };
-    const saga = sagaDe(m);
-    await saga.correr(CASO);
-    await saga.compensar(CASO, "passo_4");
-
-    assert.equal(m.comercio.arquivados.length, 1);
-    assert.deepEqual(m.comercio.apagados, [], "apagou um canal que nao estava vazio");
   });
 
   /**
@@ -269,10 +249,10 @@ describe("criterio 3 — a compensacao corre em ordem inversa e so dos `done`", 
       external_id: null,
       error_code: null,
     });
-    const embaralhadas = [linha("chave_llm"), linha("tenant_e_caso"), linha("canal_comercio")];
+    const embaralhadas = [linha("chave_llm"), linha("conta_atendimento"), linha("tenant_e_caso")];
     assert.deepEqual(
       ordemInversa(embaralhadas).map((l) => l.step),
-      ["canal_comercio", "chave_llm", "tenant_e_caso"],
+      ["conta_atendimento", "chave_llm", "tenant_e_caso"],
     );
   });
 });
@@ -318,8 +298,7 @@ describe("criterio 5 — backoff 1-3 e sem retry infinito", () => {
       throw new Error("chatwoot_indisponivel");
     };
     await sagaDe(m).correr(CASO);
-    // Os cinco primeiros passos passam à primeira (atraso 0 cada), e o passo 4
-    // é o quarto: os seus três atrasos são os três últimos pedidos.
+    // Os passos antes do 4 passam à primeira (atraso 0 cada): os seus três atrasos são os três últimos pedidos.
     const doPasso4 = m.dormidas.slice(-3);
     assert.deepEqual(doPasso4, [0, BACKOFF_BASE_MS, BACKOFF_BASE_MS * 2]);
   });
@@ -544,10 +523,10 @@ describe("o `error_code` nao leva segredos", () => {
 
 describe("as chaves naturais sao as do criterio 2", () => {
   /**
-   * **As oito chaves do critério 2, afirmadas uma a uma.**
+   * **As sete chaves do critério 2, afirmadas uma a uma.**
    *
    * O `chaveDe` de cada passo existia com a nota «só para registo e ensaio» e
-   * **não era usado por nenhum dos dois** — oito *closures* a declarar as
+   * **não era usado por nenhum dos dois** — *closures* a declarar as
    * chaves sem nada a verificá-las, como a revisão adversarial notou. Esta
    * tabela é o ensaio que faltava: é ela que torna o critério 2 («passos e
    * chaves») uma afirmação medida em vez de um comentário.
@@ -558,7 +537,6 @@ describe("as chaves naturais sao as do criterio 2", () => {
     const esperadas: Readonly<Record<string, string>> = {
       tenant_e_caso: CASO.onboardingId,
       chave_llm: `tenant-${TENANT}`,
-      canal_comercio: TENANT,
       conta_atendimento: TENANT,
       entitlements: `${TENANT}:modulo`,
       espera_es: TENANT,
@@ -710,7 +688,7 @@ describe("as escritas correm sob `app.tenant_id` e exigem linha", () => {
           !["BEGIN", "COMMIT", "ROLLBACK"].includes(texto) &&
           !texto.includes("set_config('app.tenant_id'"),
       );
-    assert.equal(escritas.length, 4, "esperava quatro escritas (passos 1, 2, 3 e 4)");
+    assert.equal(escritas.length, 3, "esperava tres escritas (passos 1, 2 e 4)");
     for (const { i } of escritas) {
       // Imediatamente antes: o `set_config`; e antes dele, o `BEGIN`.
       assert.ok(
@@ -727,7 +705,7 @@ describe("as escritas correm sob `app.tenant_id` e exigem linha", () => {
     const contextos = m.sql.consultas
       .filter((c) => c.texto.includes("set_config('app.tenant_id'"))
       .map((c) => c.valores[0]);
-    assert.ok(contextos.length >= 4);
+    assert.ok(contextos.length >= 3);
     assert.deepEqual([...new Set(contextos)], [TENANT]);
   });
 
@@ -746,7 +724,7 @@ describe("as escritas correm sob `app.tenant_id` e exigem linha", () => {
     assert.equal(m.armazem.erroDe("tenant_e_caso"), "EscritaSemLinhasError");
   });
 
-  it("e com o contexto honrado os oito passos concluem — o caminho legitimo", async () => {
+  it("e com o contexto honrado os sete passos concluem — o caminho legitimo", async () => {
     const m = montar();
     assert.equal((await sagaDe(m).correr(CASO)).estado, "concluida");
   });
@@ -825,7 +803,7 @@ describe("o `Logger` em modo estrito aceita as linhas da saga", () => {
 });
 
 describe("a metrica da primeira tentativa", () => {
-  it("conta `sim` quando os oito passam a primeira", async () => {
+  it("conta `sim` quando os sete passam a primeira", async () => {
     const m = montar();
     const saga = sagaDe(m);
     await saga.correr(CASO);
@@ -862,7 +840,7 @@ describe("a metrica da primeira tentativa", () => {
    * coisas diferentes, e é a razão de o `valor()` devolver `-1` para o que
    * nunca foi escrito.
    */
-  it("mede a duracao de cada um dos oito passos", async () => {
+  it("mede a duracao de cada um dos sete passos", async () => {
     const m = montar();
     const saga = sagaDe(m);
     await saga.correr(CASO);

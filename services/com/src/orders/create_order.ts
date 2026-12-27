@@ -20,13 +20,12 @@
  * 5 e a reconciliação do §10.3 descreviam um estado inalcançável — três
  * mecanismos a guardar uma porta que não existia.
  *
- * O §6.3 escreve a saga em três passos e o passo do meio é **fora da base**:
- * criar a encomenda no Registo. É por isso que o recibo confirma primeiro, só, e
- * o espelho depois: entre os dois há um sistema que pode falhar, e o recibo
- * `em_curso` é a prova de que alguém começou. Na Fase 0 não há Medusa em
- * `infra/compose/` (o KAM-042 registou-o, e o `medusa_order_id` é nulo em toda a
- * fase), pelo que o passo do meio não faz nada — e as duas transacções ficam de
- * propósito, porque é delas que sai a propriedade e não do que corre entre elas.
+ * O §6.3 escreveu a saga em três passos, com o do meio **fora da base**: criar a
+ * encomenda num Registo externo. O recibo confirma primeiro, só, e o espelho
+ * depois, e o recibo `em_curso` é a prova de que alguém começou. Com o registo
+ * próprio (D3, opção C) o passo do meio não existe — e as duas transacções ficam
+ * de propósito, porque é delas que sai a propriedade e não do que corria entre
+ * elas.
  *
  * ## O `ON CONFLICT DO NOTHING` é que serializa as cinquenta
  *
@@ -445,8 +444,8 @@ function doDominio(erroDaPorta: Erro): ErroDaCriacao {
  * O `OUT_OF_STOCK` do critério 6 pede uma autoridade que diga «já não há», e
  * essa autoridade é o Registo: a `offer_terms` do KAM-043 **não tem coluna de
  * quantidade** — o §5.4 põe o stock no Registo e dá àquela tabela o *modo* e o
- * instante da última conferência —, e o Registo da opção B é um Medusa que não
- * existe em `infra/compose/`.
+ * instante da última conferência —, e o Registo externo da opção B não existe
+ * (D3, opção C).
  *
  * Por isso a verificação é um *hook* e não uma consulta: a **passagem** do
  * código está implementada e medida (um *hook* que recusa devolve
@@ -1153,10 +1152,6 @@ export async function concluirIntencao(
         origemPreco: linha.origemPreco,
       })),
       confirmacaoDono: confirmacao,
-      // Nulo em toda a Fase 0: não há Medusa em `infra/compose/` (KAM-042). É a
-      // `metadata.intent_key` do §6.3 que ficava do outro lado, e o lado existe
-      // quando o Registo existir.
-      medusaOrderId: null,
     });
   } catch (erro) {
     // **O `23505` da `orders_mirror_intent_uq` é a resposta, não uma avaria.**

@@ -1112,7 +1112,6 @@ test("as portas do off-boarding: a Meta ligada pelo cofre e pela Graph de produ�
   // adaptador: a fase pára nelas, e nunca dá a chave por revogada.
   assert.equal(portas.revogacao.chaveDeLlm, REVOGACAO_SEM_ADAPTADOR.chaveDeLlm);
   assert.equal(portas.revogacao.contaDeAtendimento, REVOGACAO_SEM_ADAPTADOR.contaDeAtendimento);
-  assert.equal(portas.revogacao.canalDeComercio, REVOGACAO_SEM_ADAPTADOR.canalDeComercio);
   await portas.canal.cancelarSubscricao("w1");
   assert.deepEqual(pedidos, [
     { url: "https://graph.facebook.com/v21.0/w1/subscribed_apps", method: "DELETE", auth: "Bearer EAAG-ensaio" },

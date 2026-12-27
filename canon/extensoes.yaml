@@ -116,6 +116,11 @@ extensoes:
     tipo: coluna
     ticket: KAM-003
     data: 2026-10-11
+  # As duas `tenants.medusa_*` ficam sem uso no KAM-417 e saem com a migracao que as apaga.
+  - nome: tenants.medusa_merchant_id
+    tipo: coluna
+    ticket: KAM-417
+    data: 2026-12-27
   - nome: tenants.medusa_sales_channel_id
     tipo: coluna
     ticket: KAM-003

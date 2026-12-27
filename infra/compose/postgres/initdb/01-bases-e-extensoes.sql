@@ -1,8 +1,8 @@
 -- Bases e extensoes do ambiente de desenvolvimento (KAM-001).
 --
--- `docs/tecnica/09` §3.1: bases separadas para plataforma, Medusa e Chatwoot. A
--- separacao e por base e nao por schema para que o Medusa e o Chatwoot — que
--- gerem as suas proprias migracoes — nao possam tocar no schema `platform`.
+-- `docs/tecnica/09` §3.1: bases separadas para plataforma e Chatwoot. A
+-- separacao e por base e nao por schema para que o Chatwoot — que gere as suas
+-- proprias migracoes — nao possa tocar no schema `platform`.
 --
 -- Este ficheiro cria **bases e extensoes vazias**, e mais nada. Tabelas,
 -- `tenants`, `entitlements`, RLS e migracoes sao o KAM-003 e o KAM-004. Se
@@ -10,12 +10,11 @@
 
 \set ON_ERROR_STOP on
 
--- A base da plataforma e criada pelo `POSTGRES_DB` do entrypoint; faltam as outras.
-CREATE DATABASE kamba_medusa;
+-- A base da plataforma e criada pelo `POSTGRES_DB` do entrypoint; falta a outra.
 CREATE DATABASE kamba_chatwoot;
 
 -- pgvector 0.8.7 e pg_trgm na base da plataforma. O indice de pesquisa (KAM-035+)
--- vive aqui; o Medusa e o Chatwoot ficam sem vectores.
+-- vive aqui; o Chatwoot fica sem vectores.
 --
 -- Nao se usa `\connect`: o entrypoint da imagem ja corre este ficheiro ligado a
 -- base `$POSTGRES_DB`, e as variaveis de ambiente **nao** sao variaveis de psql.

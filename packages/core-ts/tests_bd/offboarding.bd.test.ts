@@ -393,7 +393,7 @@ describe("o off-boarding contra a base", () => {
     const { tenant } = await tenantAtivo("off-revogar");
     await pedidoVerificado(tenant);
     const caso = randomUUID();
-    for (const [step, ext] of [["chave_llm", "llm-ensaio"], ["canal_comercio", "medusa-ensaio"], ["inbox_e_rota", "inbox-ensaio"]]) {
+    for (const [step, ext] of [["chave_llm", "llm-ensaio"], ["inbox_e_rota", "inbox-ensaio"]]) {
       await admin.query(
         "INSERT INTO platform.provisioning_step (onboarding_id, tenant_id, step, status, attempt, external_id) " +
           "VALUES ($1, $2, $3, 'concluido', 1, $4)",
@@ -433,16 +433,15 @@ describe("o off-boarding contra a base", () => {
           }),
       },
       sessoesDoPainel: { revogarDoTenant: async (t, ate) => void chamadas.push(`painel:${t === tenant}:${ate}`) },
-      canalDeComercio: {
-        arquivar: async (id) => {
+      inbox: {
+        desligar: async (id) => {
           if (falhar) {
             falhar = false;
-            throw new Error("a Medusa caiu a meio");
+            throw new Error("o Chatwoot caiu a meio");
           }
-          chamadas.push(`arquivar:${id}`);
+          chamadas.push(`desligar:${id}`);
         },
       },
-      inbox: { desligar: async (id) => void chamadas.push(`desligar:${id}`) },
     };
 
     await assert.rejects(revogar(lote, { tenantId: tenant, portas, agora: dia(6) }), FaseForaDeOrdemError, "antes do D7");
@@ -457,7 +456,7 @@ describe("o off-boarding contra a base", () => {
     assert.deepEqual(chamadas, [], "nada revogado num tenant que não se pode encerrar");
     await admin.query("UPDATE platform.tenants SET estado = 'ativo' WHERE id = $1", [tenant]);
 
-    await assert.rejects(revogar(lote, { tenantId: tenant, portas, agora: dia(7) }), /a Medusa caiu a meio/);
+    await assert.rejects(revogar(lote, { tenantId: tenant, portas, agora: dia(7) }), /o Chatwoot caiu a meio/);
     assert.deepEqual((await fases(tenant)).revogacao?.resultado.passos, { chave_llm: "concluido" });
     const r = await revogar(lote, { tenantId: tenant, portas, agora: dia(7) });
     assert.equal(r.encerrado, true);
@@ -465,7 +464,6 @@ describe("o off-boarding contra a base", () => {
       chamadas,
       [
         `alias:${tenant}`,
-        "arquivar:medusa-ensaio",
         "desligar:inbox-ensaio",
         `conta:${conta}`,
         `painel:true:${Math.floor(dia(7).getTime() / 1000)}`,
@@ -535,7 +533,6 @@ describe("o ciclo do processo de lote (KAM-210, critério 1)", () => {
           return "revogada";
         },
       },
-      canalDeComercio: { arquivar: async (id) => void chamadas.push(`arquivar:${id}`) },
       inbox: { desligar: async (id) => void chamadas.push(`desligar:${id}`) },
       contaDeAtendimento: { archiveAccount: async () => "sem_conta" },
       sessoesDoPainel: { revogarDoTenant: async () => {} },

@@ -379,7 +379,6 @@ export interface EspelhoNovo {
   readonly entregaModo: "levantamento" | "entrega";
   readonly linhas: readonly LinhaDaEncomenda[];
   readonly confirmacaoDono?: string;
-  readonly medusaOrderId?: string | null;
   readonly origem?: "pme" | "plataforma";
   /** A zona e a taxa (KAM-396). O `totalMinor` **já a inclui**. */
   readonly entrega?: TaxaDaEntrega | null;

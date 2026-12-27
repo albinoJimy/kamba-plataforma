@@ -1220,13 +1220,6 @@ async function grupoDoContacto(relatorio: Relatorio): Promise<void> {
 
 /**
  * O repo-base do COM, ligado a esta transaccao.
- *
- * `merchantId` e um sentinela e nao um identificador do Registo: as tres
- * leituras usam **so** o `noTenant`, e o `merchantId` do repo-base e lido apenas
- * pelo `noMerchant` e pelo `inserirNoMerchant`. Resolve-lo por
- * `SQL_MERCHANT_DO_TENANT` era ir a base buscar um valor que nada nesta
- * transaccao chega a usar. O que **nao** se faz e passa-lo vazio: o repo-base
- * recusa-o (`MerchantEmFaltaError`), e com razao.
  */
 async function repoDoTenant(
   dentro: ClienteDePg,
@@ -1236,9 +1229,8 @@ async function repoDoTenant(
   const repoBase = base["repoBase"] as (
     cliente: unknown,
     tenantId: string,
-    merchantId: string,
   ) => Record<string, unknown>;
-  return repoBase(dentro, tenantA, "x01-merchant-nao-usado");
+  return repoBase(dentro, tenantA);
 }
 
 /**
@@ -2747,8 +2739,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     const repoBase = base["repoBase"] as (
       cliente: unknown,
       tenantId: string,
-      merchantId: string,
-    ) => unknown;
+      ) => unknown;
     const repo = repoBase(
       {
         async query() {
@@ -2756,7 +2747,6 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
         },
       },
       tenantA,
-      "x01-merchant-nao-usado",
     ) as { noTenant(sql: string, parametros: unknown[]): Promise<unknown> };
     await repo.noTenant("SELECT 1", []).catch(() => undefined);
     await repo.noTenant("SELECT 1 WHERE tenant_id = $1", []);

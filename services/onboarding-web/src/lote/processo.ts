@@ -81,8 +81,7 @@
  * (`tokenDoWabaPeloCofre`, a `kek_token_cliente` e o ambiente que o lançador
  * do cofre enche, ADR-L002), pelo `proxy-saida`. **A revogação está ligada
  * desde o KAM-233** ao LiteLLM (a chave pelo alias) e ao Chatwoot (a conta
- * suspensa), na rede interna; a Medusa continua sem adaptador (D3), e a saga
- * não lhe deixa recurso. Uma fase que precise de uma porta sem adaptador falha
+ * suspensa), na rede interna. Uma fase que precise de uma porta sem adaptador falha
  * pelo nome e fica parada, com alerta — nunca «feita» sem o lado de fora saber.
  * **Um LiteLLM sem base também**: um proxy que arranque sem a `kamba_litellm`
  * (a base dele desde o KAM-247) responde 500 ao `/key/list` (medido), e a fase
@@ -441,9 +440,8 @@ export const VARIAVEIS_DA_REVOGACAO = {
  * o *token* do WABA, para que uma rotação não peça reinício. A conta lê-se da
  * `handoff_accounts` pela ligação do lote (`arquivarContaDoTenant`, a mesma
  * função do `archiveAccount` do `HandoffProvider`). Sem a base de um deles no
- * ambiente, essa porta fica sem adaptador e a fase pára nela, com alerta. O
- * canal da Medusa e a *inbox* continuam sem adaptador (D3, e a saga não os
- * cria), e só se chamam quando a saga os registou. **As sessões do painel**
+ * ambiente, essa porta fica sem adaptador e a fase pára nela, com alerta. A
+ * *inbox* continua sem adaptador, e só se chama quando a saga a registou. **As sessões do painel**
  * cortam-se na `platform.painel_revogacao` da `0084` (KAM-236), pela ligação do
  * `kamba_app` e sob a RLS do tenant que sai (`RevogacoesNaBase`, a mesma do
  * painel): o `kamba_batch` não tem `INSERT` nela.

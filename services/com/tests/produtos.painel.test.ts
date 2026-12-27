@@ -112,7 +112,7 @@ function base(
   const cliente: ClienteSql = {
     async query(sql: string, parametros: readonly unknown[] = []) {
       if (sql.includes("platform.tenants")) {
-        return { rows: [{ medusa_merchant_id: "merch", medusa_sales_channel_id: null }] };
+        return { rows: [{ existe: 1 }] };
       }
       if (sql.includes("audit_append")) {
         visto.auditorias.push([...parametros]);

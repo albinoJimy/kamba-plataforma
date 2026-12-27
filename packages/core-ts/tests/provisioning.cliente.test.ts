@@ -79,7 +79,6 @@ describe("o predicado, medido sozinho e nas duas direccoes", () => {
       // recurso nosso + destrutivo → **permite**
       { accao: { tipo: "revogar", recurso: "chave_llm", ref: "k" }, esperado: true },
       { accao: { tipo: "apagar", recurso: "conta_atendimento", ref: "c" }, esperado: true },
-      { accao: { tipo: "apagar", recurso: "canal_comercio", ref: "ch" }, esperado: true },
     ];
     for (const { accao, esperado } of casos) {
       assert.equal(
@@ -296,12 +295,12 @@ describe("a saga inteira: a compensacao nunca toca no que e do cliente", () => {
   /**
    * **A propriedade medida sobre a saga toda, e não sobre um passo.**
    *
-   * A saga conclui os oito passos e depois compensa tudo. Se **qualquer**
+   * A saga conclui os sete passos e depois compensa tudo. Se **qualquer**
    * compensação — a do passo 6, a do 7 ou a de um passo que alguém acrescente em
    * 2027 — pedir a destruição do WABA ou do número, os dois contadores deixam de
    * ser zero e este ensaio fica vermelho.
    */
-  it("compensar os oito passos deixa o WABA e o numero intactos", async () => {
+  it("compensar os sete passos deixa o WABA e o numero intactos", async () => {
     const saga = sagaDe(m);
     assert.equal((await saga.correr(CASO)).estado, "concluida");
 
@@ -331,7 +330,7 @@ describe("a saga inteira: a compensacao nunca toca no que e do cliente", () => {
     // dobrar. O ensaio usava `includes`, que e verdade com uma ou com cinco.
     assert.deepEqual(m.rota.removidas, [NUMERO]);
     assert.deepEqual(m.canalDoCliente.rotasRemovidas, []);
-    // E os oito passos ficaram `compensado`, ou sem acção a fazer.
+    // E os sete passos ficaram `compensado`, ou sem acção a fazer.
     assert.equal(m.armazem.estadoDe("espera_es"), "compensado");
     assert.equal(m.armazem.estadoDe("inbox_e_rota"), "compensado");
   });
@@ -455,7 +454,7 @@ describe("a saga inteira: a compensacao nunca toca no que e do cliente", () => {
   });
 
   /**
-   * Nenhum dos oito passos declara, hoje, uma acção destrutiva sobre um recurso
+   * Nenhum dos sete passos declara, hoje, uma acção destrutiva sobre um recurso
    * do cliente.
    *
    * Afirma sobre as **declarações** e não sobre o efeito: é a asserção que um
@@ -470,7 +469,7 @@ describe("a saga inteira: a compensacao nunca toca no que e do cliente", () => {
     assert.equal(
       todas.filter((l) => l.status === "concluido").length,
       PASSOS.length,
-      "nao concluiu os oito passos",
+      "nao concluiu os sete passos",
     );
 
     const executadas = await saga.compensar(CASO, "ensaio");

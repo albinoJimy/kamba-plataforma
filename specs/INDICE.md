@@ -273,7 +273,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-358 | O Vendedor responde mal a «olá», a «quero comprar 1» e acaba o artigo sem passo seguinte | fix | M | P1 | 1 | KAM-031, KAM-341 |
 | KAM-359 | Os dois classificadores LLM do Vendedor ligados ao processo do AGR | feature | L | P1 | 1 | KAM-030, KAM-033, KAM-037 |
 | KAM-361 | No fim da compra, as instruções de pagamento chegam antes do «pedido registado», e o registo contradiz-as | fix | M | P1 | 1 | KAM-284, KAM-318 |
-| KAM-362 | A imagem do produto do catálogo não chega ao cliente pelo Outbound | feature | L | P2 | 1 | KAM-051, KAM-061, KAM-246, KAM-357, ext:D3 |
+| KAM-362 | A imagem do produto do catálogo não chega ao cliente pelo Outbound | feature | L | P2 | 1 | KAM-051, KAM-061, KAM-246, KAM-357 |
 | KAM-364 | Um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, sem degradar o turno | fix | S | P1 | 1 | KAM-359, KAM-037 |
 | KAM-373 | O construtor de grafo partilhado das verticais: `montar_grafo` monta o esqueleto fixo uma só vez e valida ao construir | chore | M | P2 | 1 | KAM-031, KAM-035 |
 | KAM-374 | O catálogo fechado dos tipos de nó de trabalho do grafo, com as arestas derivadas | feature | M | P2 | 1 | KAM-373 |
@@ -307,7 +307,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | ID | Título | Tipo | Est. | Prio | Fase | Dependências |
 |---|---|---|---|---|---|---|
 | KAM-041 | Spike Medusa v2: isolamento entre vendedores e reservas com TTL | spike | M | P0 | 0 | KAM-001 |
-| KAM-042 | Porta CommerceRegistry e adaptador (Medusa puro + `merchant_id`, ou fallback) | feature | L | P0 | 0 | KAM-041, KAM-003 |
+| KAM-042 | Porta CommerceRegistry e adaptador do registo próprio | feature | L | P0 | 0 | KAM-041, KAM-003 |
 | KAM-043 | Produtos, stock e preço opaco (fixo, a partir de, sob consulta) | feature | M | P0 | 0 | KAM-042 |
 | KAM-044 | Encomendas: máquina de estados e `orders_mirror` | feature | L | P0 | 0 | KAM-042, KAM-005, KAM-008, KAM-004 |
 | KAM-045 | Reservas de stock 24–72 h com expiração e libertação por evento | feature | M | P0 | 0 | KAM-044, KAM-052 |

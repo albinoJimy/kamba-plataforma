@@ -201,7 +201,7 @@ class ClienteDoCom:
 
         **O `tenant_id` vai no cabeçalho e o `actor`/`trace_id` no corpo**, que é
         a forma que o COM exige: o tenant é o que um proxy pode registar sem
-        abrir o corpo, e é o que o `lint_arch medusa` verifica na rota. Nenhum dos
+        abrir o corpo, e é o que o `lint_arch api-interna` verifica na rota. Nenhum dos
         três vem de texto do cliente — vêm do `ToolContext`, que se constrói do
         estado (§6.1, ADR-015).
 

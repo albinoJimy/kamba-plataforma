@@ -167,7 +167,7 @@ const CLIENTE_PROIBIDO: ClienteSql = {
 };
 
 function leitura(cliente: ClienteSql, tenant = TENANT_A): Leitura {
-  return { ctx: ctx(tenant), repo: repoBase(cliente, tenant, "merch") };
+  return { ctx: ctx(tenant), repo: repoBase(cliente, tenant) };
 }
 
 // ------------------------------------------------------- ISO-10, os três casos

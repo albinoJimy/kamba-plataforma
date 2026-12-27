@@ -5,8 +5,8 @@
  * ```ts
  * import { Saga, reconciliar } from "@kamba/core-ts/provisioning";
  *
- * const saga = new Saga({ armazem, sql, chaveDeLlm, comercio, handoff, ... });
- * const desfecho = await saga.correr(caso);          // oito passos, idempotente
+ * const saga = new Saga({ armazem, sql, chaveDeLlm, handoff, ... });
+ * const desfecho = await saga.correr(caso);          // sete passos, idempotente
  * // `escalada` e o estado que dispara a compensacao: ao 3.o falhanco o passo
  * // fica terminal. `aguarda` **nao** compensa — o dono ainda pode agir.
  * if (desfecho.estado === "escalada") await saga.compensar(caso, desfecho.passo ?? "");
@@ -19,12 +19,11 @@
  * a reconciliação.
  *
  * **O que aqui não tem implementação, com credor nomeado** — ver a nota do
- * `contrato.ts`: o canal de comércio (D3 / KAM-042, e não há serviço `medusa`
- * em compose nenhum), a `onboarding_case` (KAM-086, com DDL no bloco), a
+ * `contrato.ts`: a `onboarding_case` (KAM-086, com DDL no bloco), a
  * `review_case` (KAM-089) e o apagar da conta de atendimento (KAM-019, cuja
  * porta não tem essa operação). Os ensaios deste módulo provam a máquina de
- * estados contra inventários em memória e **não** provam nada sobre o Chatwoot,
- * o LiteLLM ou o Medusa a correr.
+ * estados contra inventários em memória e **não** provam nada sobre o Chatwoot
+ * ou o LiteLLM a correr.
  */
 
 export {
@@ -64,7 +63,6 @@ export {
   type PedidoDeChave,
   type RecursoInventariado,
   type RefExterna,
-  type RegistoDeCanalDeComercio,
   type PassoDeEspera,
   type RegistoDoCaso,
   type RotaDoCanal,
@@ -84,7 +82,6 @@ export {
 
 export {
   SQL_GARANTIR_TENANT,
-  SQL_GUARDAR_CANAL_COMERCIO,
   SQL_GUARDAR_CHAVE_LLM,
   SQL_GUARDAR_CONTA_ATENDIMENTO,
   aliasDoTenant,

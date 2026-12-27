@@ -26,7 +26,7 @@ import { Client } from "pg";
 import { SERVICE } from "../meta.ts";
 import type { ClienteSql } from "../port/contrato.ts";
 import type { ClienteSql as ClienteDasEncomendas } from "./contrato.ts";
-import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
+import { exigirTenant, repoBase } from "../repo-base/index.ts";
 import {
   JOB_DO_PRAZO_DO_DONO,
   ctxDoPrazo,
@@ -70,10 +70,10 @@ async function principal(): Promise<number> {
         }),
       noTenant: (p, trabalho) =>
         comTenant(bdApp as ClienteDaGuarda, p.tenantId, async () => {
-          const ids = await idsDoRegisto(bdApp, p.tenantId);
+          await exigirTenant(bdApp, p.tenantId);
           return trabalho({
             ctx: ctxDoPrazo(p),
-            repo: repoBase(bdApp, p.tenantId, ids.merchantId),
+            repo: repoBase(bdApp, p.tenantId),
             emitir: emitirApp,
           });
         }),

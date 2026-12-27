@@ -29,7 +29,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 - [ ] **≥ 80% das activações sem intervenção humana** (*proposta*), medido em `v_onboarding_kpis` sobre todas as activações do Piloto; qualquer `review_case` conta como intervenção.
 - [ ] **Mediana entrada → loja activa ≤ 60 min de actividade do dono** (*proposta*; soma de `owner_active_seconds`) e ≤ 3 dias de calendário.
 - [ ] **Saga concluída à 1.ª tentativa ≥ 95%** (`provisioning_step`), com o caso de falha injectada a accionar a compensação em ordem inversa.
-- [ ] **0 recursos órfãos** (contas Chatwoot, chaves LiteLLM, canais Medusa, rotas CHR) em 14 reconciliações nocturnas consecutivas, incluindo uma noite com falha injectada.
+- [ ] **0 recursos órfãos** (contas Chatwoot, chaves LiteLLM, rotas CHR) em 14 reconciliações nocturnas consecutivas, incluindo uma noite com falha injectada.
 - [ ] **100% dos tenants `ativo` com DPA aceite** na versão vigente (restrição de BD + verificação diária).
 - [ ] **1.ª decisão da fila de excepções ≤ 1 dia útil (p90)**; fila protegida por quotas contra inundação.
 - [ ] **0 produtos de categoria bloqueada publicados** (restrição de publicação + amostragem + re-análise); política com casos *allow/deny* verdes no gate 12 do CI.

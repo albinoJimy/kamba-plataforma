@@ -2246,8 +2246,8 @@ existia para os quinze serviços de aplicação que estão em `data`; o proxy de
 componente de maior superfície de ataque, herda-o. E o S3 do `seaweedfs` (perfil `sto-proprio`) arranca
 sem `-s3.config`: que aceite pedidos anónimos é **PLAUSÍVEL** e não está medido.
 
-Fora deste ticket, por decisão do fundador: o `CONNECT` do PUBLIC às bases `postgres`,
-`kamba_chatwoot` e `kamba_medusa`, que fica na dívida 95.
+Fora deste ticket, por decisão do fundador: o `CONNECT` do PUBLIC às bases `postgres`
+e `kamba_chatwoot`, que fica na dívida 95.
 
 ### Objectivo
 
@@ -3458,7 +3458,7 @@ Terceiro dos cinco tickets do ambiente ponta a ponta de dev (KAM-264 a KAM-268).
 Não há semente de dev. As receitas que existem servem outra coisa: o `../db/tests_isolamento/sementes.py` é um oráculo de RLS, e o `../db/ensaio_idx.py` e o `../db/tests/factories.py` criam o que cada ensaio precisa. Nenhuma produz uma loja a que se possa escrever. O que uma mensagem precisa para chegar à resposta, lido no código da `cb7ee4f2` (**CONFIRMADO** por leitura, salvo onde se diz):
 
 - **O tenant em `ativo`.** Um *trigger* da revisão `0040` só o deixa com os aceites dos documentos vigentes. Um tenant em `onboarding` regista a mensagem e não a processa.
-- **O `medusa_merchant_id` preenchido**, senão as operações do COM levantam `MerchantEmFaltaError`. O adaptador do COM não chama um servidor Medusa.
+- **O `medusa_merchant_id` preenchido**, senão as operações do COM levantam `MerchantEmFaltaError` (até ao KAM-417, que tirou essa exigência: basta o tenant existir).
 - **O canal em `ativo`** em `platform.tenant_channels` (a omissão é `pendente`), com `phone_number_id`, `origem` e vertical que a guarda do ADR-011 aceite.
 - **A credencial do canal.** A `token_ref` aponta para um criptograma no cofre. Em `dev`, é a variável `KAMBA_SECRET_META_CLIENT_TOKEN__<instância>`. O criptograma liga-se ao UUID do tenant e à `kek_token_cliente`. O *compose* de dev não passa essa variável ao consumidor, e sem ela o desfecho é `sem_credencial`, consumido sem repetir.
 - **O *entitlement* do módulo `vendedor`**, sem o `concierge`, que deixa a resposta em rascunho. O `manual_max_minor` tem de estar declarado, senão criar a encomenda recusa com `LIMIT_EXCEEDED`.
@@ -6799,10 +6799,9 @@ Medido na árvore do ramo `feature/KAM-344-projecto-kamba-no-cofre`, sobre a `ma
 | Latência real Luanda ↔ JNB / UE / Meta | INDÍCIO (biblioteca) / NÃO VERIFICADO | D1 | KAM-077 mede RTT em 24 h |
 | Localização do `repo1` na jurisdição autorizada; backups cifrados fora de Angola com chave em Angola | Aguarda parecer (N2) | D1, D9 | KAM-079 só envia dados reais após `apd_ref`; destino no inventário (KAM-069) |
 | CDN/WAF como subprocessador com acesso a conteúdo (N1) | Aguarda parecer | D12 | KAM-077: caminho de webhooks directo à origem por omissão |
-| Valkey com BullMQ, Chatwoot e Medusa; licença actual do Redis | NÃO VERIFICADO | D12 | KAM-076: teste em *staging*; ADR-P09 só se passar |
+| Valkey com BullMQ e Chatwoot; licença actual do Redis | NÃO VERIFICADO | D12 | KAM-076: teste em *staging*; ADR-P09 só se passar |
 | SeaweedFS: *multipart*, URLs assinadas, *object lock* | NÃO VERIFICADO | D6 (fechada por SeaweedFS, 2026-12-05) | KAM-076 ensaia se D6 = SeaweedFS; senão S3 gerido |
 | gRPC do S3 do SeaweedFS (18333) sem credencial: um `PutIdentity` de qualquer membro de `data` reabre o S3 ao anónimo, e a 4.48 não tem *flag* que a feche | **Fechado** (2026-12-05) | D6 (fechada por SeaweedFS) | KAM-249 mediu-o (`../docs/evidencia/KAM-249.md` §3.4); o KAM-257 fechou-o por mTLS do gRPC, medido pelos dois *compose* (`../docs/evidencia/KAM-257.md` §5), com a regra `r_grpc_do_armazenamento_com_mtls` |
-| Requisitos de CPU e versões de Node do Medusa | NÃO VERIFICADO | D3 | KAM-076 confirma em `engines`; KAM-084 mede |
 | Garantias de entrega do BullMQ e limite de ~10k jobs/min | NÃO VERIFICADO | ADR-009 | KAM-084 mede; handlers idempotentes em qualquer caso |
 | Memória por serviço (18,6 GB), custo de infra ($450–680), custo por PME ($49–80 no Piloto) | ESTIMATIVA | — | KAM-084 e KAM-081 medem; KAM-085 valida o RTO |
 | *Swap* do *host* de produção: se tem, quanto, a política (`vm.swappiness`) e se o *kernel* honra o limite de *swap* por contentor | NÃO VERIFICADO | D1 | KAM-242: o *compose* de `prod` fixa `memswap_limit` igual ao `mem_limit`, pelo que o *swap* do *host* deixa de contar para o tecto se o *kernel* o honrar; mede-se no *host* (`../docs/evidencia/KAM-242.md` §4) |

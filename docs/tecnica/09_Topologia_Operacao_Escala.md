@@ -49,7 +49,7 @@ Arquitectos de plataforma, SRE/DevOps, engenheiros de runtime, responsável de p
 |---|---|---|
 | ADR-001 | Cloud API + coexistência; Embedded Signup v4 | v2/v3 morrem a 2026-10-15; alerta `PARTNER_REMOVED`; 20 mps em coexistência (§11) |
 | ADR-002 | LangGraph biblioteca MIT; n8n/Typebot/Dify vedados a tenants | n8n/Typebot **fora de produção** no Piloto (§3) |
-| ADR-003 | Medusa v2 sujeito a spike (D3) | Medusa em v2.21.x, ≥ 2 GB RAM, Mercur condicionado |
+| ADR-003 | Registo de comércio próprio no `platform` (D3, opção C) | Sem serviço próprio: corre no `com` e no Postgres |
 | ADR-005 | LiteLLM ≥ 1.83.0 por digest | Implantação por digest + cosign; egress restrito |
 | ADR-006 | Postgres 18 único | 18.6, suporte até 2030-11-14 (CONFIRMADO, `E4`) |
 | ADR-008 | Alojamento e transferências sujeitos a APD | §5 inteiro; backups também (§8) |
@@ -67,13 +67,13 @@ Princípios do doc 00: 11 (custo medido por tenant), 12 (degradar, nunca calar),
 
 | Serviço (doc 11) | Decisão para o Piloto | Fase | Razão e evidência |
 |---|---|---|---|
-| `gateway` Node 20 + Hono | **Hono 4.13.x** (não 5.0.0-rc.0, de 2026-10-08); **Node 24 LTS** em vez de Node 20 (Node 20 chegou ao fim de vida em Abril de 2026, conhecimento geral, INDÍCIO); intervalo de Node aceite pelo Medusa a confirmar no `engines` | P | `E4` §2.13 |
+| `gateway` Node 20 + Hono | **Hono 4.13.x** (não 5.0.0-rc.0, de 2026-10-08); **Node 24 LTS** em vez de Node 20 (Node 20 chegou ao fim de vida em Abril de 2026, conhecimento geral, INDÍCIO) | P | `E4` §2.13 |
 | `agent-runtime` Python 3.12 + LangGraph | LangGraph **biblioteca** 1.2.x + `langgraph-checkpoint-postgres`; **sem** LangGraph Server (Elastic-2.0, exige chave e *beacon*) | P | `E4` §2.6 |
 | `chatwoot` v4.18 | Mantém (MIT fora de `enterprise/`); 1 conta por PME; ≥ 4 GB e 4 núcleos | P | `E4` §2.2; requisitos oficiais (§4) |
-| `medusa` v2 + Mercur | Medusa **v2.21.x**; Mercur só se D3 passar; RBAC/OIDC Enterprise desligados | P | `E4` §2.1 |
+| `medusa` v2 + Mercur | **Fora do Piloto** (D3, opção C, 2026-12-22): o registo é o `com` sobre o esquema `platform` | — | `03` §4.1 |
 | `storefront` Next.js 15 | **Vitrine fora do Piloto** (Clusters). Em seu lugar entra o **`onboarding-web`**: aplicação web mínima para o onboarding self-service (registo, OTP, documentos, aceite, ES v4, fotografia de produtos) e, depois, o painel light da PME | P (onboarding-web) / C (vitrine) | ADR-019; `10` §4.1 |
-| `postgres` 16 | **PostgreSQL 18.6** + pgvector 0.8.7 + pg_trgm; bases separadas para plataforma, Medusa, Chatwoot e o proxy de LLM (`kamba_litellm`, KAM-247); RLS (`08` §3) | P | `E4` §2.9 |
-| `redis` 7 | Redis-compatível persistente (AOF). Redis ≥ 7.4 mudou de licença (RSAL/SSPL; Redis 8 volta a oferecer AGPL — conhecimento geral, NÃO VERIFICADO); **propõe-se Valkey** (BSD-3) a validar em *staging* com BullMQ, Chatwoot e Medusa (§20) | P | `E4` §2.8 refere Redis/Valkey |
+| `postgres` 16 | **PostgreSQL 18.6** + pgvector 0.8.7 + pg_trgm; bases separadas para plataforma, Chatwoot e o proxy de LLM (`kamba_litellm`, KAM-247); RLS (`08` §3) | P | `E4` §2.9 |
+| `redis` 7 | Redis-compatível persistente (AOF). Redis ≥ 7.4 mudou de licença (RSAL/SSPL; Redis 8 volta a oferecer AGPL — conhecimento geral, NÃO VERIFICADO); **propõe-se Valkey** (BSD-3) a validar em *staging* com BullMQ e Chatwoot (§20) | P | `E4` §2.8 refere Redis/Valkey |
 | `n8n` | **Fora de produção**; automações internas correm no *host* de operações/*staging* | — | SUL; ADR-002 |
 | `langfuse` v3 | **Langfuse v4 exige Postgres + ClickHouse + Redis + S3** e a doc recomenda 4 núcleos/16 GiB/100 GiB → **não entra em produção no Piloto**; métricas leves (§9.3); Langfuse v4 só em *staging* com dados sintéticos | C | `E4` §2.8; docs Langfuse (CONFIRMADO) |
 | `litellm` proxy | **Imagem por digest**, ≥ 1.83.0 (actual 1.104.2), cosign, sem rota própria para fora, sem `pip install`; base `kamba_litellm` para as chaves virtuais, com um papel que não entra na base da plataforma, e sem *spend logs* (KAM-247, decisão do fundador de 2026-11-23). Está nas redes `app` e `data`: alcança o PostgreSQL, a fila e o armazenamento de objectos, como os outros serviços de aplicação | P | `E4` §2.7 |
@@ -93,12 +93,12 @@ flowchart TD
         GWY["GWY Hono 4.13 x2 replicas"]
         AGR["AGR LangGraph workers"]
         LLM["LLM LiteLLM por digest"]
-        COM["COM Medusa 2.21"]
+        COM["COM registo proprio"]
         HND["HND Chatwoot web e sidekiq"]
         EGR["Proxy de saida com allowlist"]
     end
     subgraph DATA["Rede dados"]
-        PG[("Postgres 18 bases platform medusa chatwoot")]
+        PG[("Postgres 18 bases platform chatwoot")]
         VK[("Valkey AOF")]
         STO[("STO SeaweedFS")]
     end
@@ -127,7 +127,7 @@ flowchart TD
 2. Redes Docker separadas (`edge`, `app`, `data`, `ops`, e `sto`, só da borda e do armazenamento de objectos, para a leitura por URL assinado: KAM-255, decisão do fundador de 2026-12-05; e `atendimento` e `atendimento-dados`, só do Chatwoot e de quem fala com ele, para que um *webhook* dele não chegue ao AGR, ao COM nem ao PAY: KAM-333, decisão do fundador de 2026-12-11, em `prod` desde o KAM-428); `data` sem rota de saída; `app` só sai pelo proxy de saída com allowlist (`graph.facebook.com`, FQDN do facilitador, FQDN dos provedores LLM/STT/factura).
 3. Contentores com sistema de ficheiros só de leitura, utilizador não-root, limites de CPU/memória por serviço (para que um serviço não derrube os outros).
 4. Orquestração do Piloto: **k3s, como em `staging`** (decisão do fundador de 2026-12-23, KAM-428; a proposta anterior era Docker Compose, com o k3s só em Clusters). O *compose* de `prod` continua a ser a descrição de onde os manifestos se geram. Nada está instalado em `prod`. *Rolling* = 2 réplicas de GWY e de *workers* com *health checks* (§7).
-5. Admin (Medusa, Grafana, n8n, Typebot) só por VPN WireGuard; sem portas públicas além de 443.
+5. Admin (Grafana, n8n, Typebot) só por VPN WireGuard; sem portas públicas além de 443.
 
 ---
 
@@ -139,7 +139,7 @@ flowchart TD
 |---|---|---|---|
 | Chatwoot | **≥ 4 GB RAM** e **4 núcleos** suportam até 10.000 conversas/dia; 8 GB/8 núcleos ≈ 20.000/dia; PG ≥ 5–10 GB; Redis ≥ 100 MB; Sidekiq pode exceder 1 GB em carga (INDÍCIO) | CONFIRMADO (docs oficiais) | developers.chatwoot.com/self-hosted/deployment/requirements |
 | Langfuse v4 | VM de **4 núcleos e 16 GiB**, **100 GiB** de disco; serviços: web, worker, Postgres, ClickHouse, Redis/Valkey, S3 | CONFIRMADO (docs de *docker compose*) | langfuse.com/self-hosting |
-| Medusa v2 | **≥ 2 GB RAM** no alojamento; Postgres e Redis; CPU e Node não especificados | CONFIRMADO (docs) / NÃO VERIFICADO (CPU) | docs.medusajs.com/learn/deployment |
+| Medusa v2 (fora do Piloto desde a D3) | **≥ 2 GB RAM** no alojamento; Postgres e Redis; CPU e Node não especificados | CONFIRMADO (docs) / NÃO VERIFICADO (CPU) | docs.medusajs.com/learn/deployment |
 | Nominatim (Clusters) | ≥ 2 GB (instalação); Angola 81 MB PBF: medir | CONFIRMADO / NÃO VERIFICADO | `E4` §2.12 |
 | Postgres, LiteLLM, LangGraph, Hono, SeaweedFS, Valkey | Sem requisito oficial lido | ESTIMATIVA (valores §4.2) | — |
 
@@ -150,7 +150,7 @@ flowchart TD
 | GWY (2 réplicas) | 0,3 GB | 0,4 GB | ESTIMATIVA |
 | AGR (workers Python) | 2 GB | 2 GB | ESTIMATIVA |
 | Chatwoot (web + Sidekiq) | 4 GB | 4 GB | Docs (mínimo) |
-| Medusa (servidor + admin) | 2 GB | 2 GB | Docs (mínimo) |
+| Medusa (servidor + admin; fora do Piloto desde a D3) | 2 GB | 2 GB | Docs (mínimo) |
 | Storefront Next.js / `onboarding-web` | 1 GB | 0,5 GB (só `onboarding-web`) | ESTIMATIVA; vitrine Diferida |
 | Postgres 18 | 4 GB | 4 GB | ESTIMATIVA |
 | Redis/Valkey | 0,5 GB | 0,5 GB | ESTIMATIVA |
@@ -257,12 +257,12 @@ flowchart LR
 |---|---|---|
 | Isolamento (X-01..X-11, `08` §3.7) | Qualquer fuga | Segurança |
 | Eval golden PT-AO | Pontuação < *baseline*; preço citado ≠ tool; qualquer escrita sem confirmação; recusa fora de domínio abaixo do alvo | Produto/IA |
-| Licenças e flags | `rbac`/`auth-oidc` Medusa, `enterprise/` Chatwoot, `ee/` Langfuse activos | Segurança |
+| Licenças e flags | `enterprise/` Chatwoot, `ee/` Langfuse activos | Segurança |
 | Supply chain | Imagem sem digest/SBOM; vulnerabilidade crítica sem excepção | Segurança |
 | Migrações | Sem *down* nem classificação *expand-only* | Plataforma |
 | Smoke E2E | Mensagem no número de teste → resposta; pedido → referência no sandbox → callback mock → `paga` | Plataforma |
 
-**Migrações reversíveis:** Alembic (schema `platform`) + migrações do Medusa; padrão *expand/contract* (acrescentar, migrar dados, remover só numa versão posterior); cada migração tem `down` ou é marcada *expand-only*; teste de subir/descer no CI. **Implantação:** `release.lock` lista os digests do conjunto; *rollback* = reimplantar o `release.lock` anterior; migração incompatível com a versão anterior é proibida (obriga a *expand/contract*). **Rolling:** GWY e *workers* em 2 réplicas, esvaziar uma, actualizar, verificar `/healthz` e métricas, passar à outra; AGR com `interrupt()` re-executa nós, por isso as acções são idempotentes (`02`). **Dependências:** Renovate com janela de quarentena; CI com OIDC.
+**Migrações reversíveis:** Alembic (schema `platform`); padrão *expand/contract* (acrescentar, migrar dados, remover só numa versão posterior); cada migração tem `down` ou é marcada *expand-only*; teste de subir/descer no CI. **Implantação:** `release.lock` lista os digests do conjunto; *rollback* = reimplantar o `release.lock` anterior; migração incompatível com a versão anterior é proibida (obriga a *expand/contract*). **Rolling:** GWY e *workers* em 2 réplicas, esvaziar uma, actualizar, verificar `/healthz` e métricas, passar à outra; AGR com `interrupt()` re-executa nós, por isso as acções são idempotentes (`02`). **Dependências:** Renovate com janela de quarentena; CI com OIDC.
 
 ---
 
@@ -279,7 +279,7 @@ O doc 11 §1 prevê «WAL archiving → MinIO (PITR 7 dias) + snapshot diário»
 | WAL | Arquivo contínuo com `archive_timeout = 60 s`; alerta se o último WAL enviado > 5 min |
 | Ciclo | Completo semanal, diferencial diário, WAL contínuo; **PITR 7 dias**; retenção 35 dias |
 | Chaves | Cifra do repositório e credenciais no cofre, **cópia offline** da chave de cifra (sem ela o backup é inútil) |
-| Cobertura | Bases `platform`, `medusa`, `chatwoot`; objectos do STO (replicação do bucket para o repositório); configuração em git; exportação cifrada semanal do cofre de segredos; âncora diária da hash-chain (`08` §6) |
+| Cobertura | Bases `platform`, `chatwoot`; objectos do STO (replicação do bucket para o repositório); configuração em git; exportação cifrada semanal do cofre de segredos; âncora diária da hash-chain (`08` §6) |
 | Redis/Valkey | Não é fonte de verdade: o **outbox** em Postgres permite republicar eventos; jobs BullMQ reconstruídos; AOF só reduz o atraso |
 | Apagamento | Backups não se reescrevem; *erasure ledger* reaplicado após restauro (`08` §11) |
 
@@ -472,8 +472,8 @@ Revisão no 1.º mês de cada trimestre (datas de *pricing calendar* da Meta: 1 
 |---|---|---|
 | Meta | Tarifas «Rest of Africa» (service/utility 0,004; marketing 0,0225), free tier, política *AI Provider*, lista de coexistência (Angola), modelo de contas (fase 2 H1 2027; fase 3 H1 2028), ES v4, BSUID, limites de portfólio | Alteração de tarifa ou de política; resposta às perguntas escritas (D2, D5) |
 | Pagamentos | Preços ProxyPay (NÃO VERIFICADO), assinatura de callbacks OPG/AppyPay, API de KWiK, certificação BitPay.ao, limites do Instrutivo 02/2025 | Contratos D4; mudança de rail |
-| Licenças | Medusa EE, Chatwoot `enterprise/`, Langfuse `ee/`, Meilisearch EE, Typebot FSL, n8n SUL, LiteLLM `enterprise/`, Redis/Valkey, MinIO (arquivado) | Qualquer migração de funcionalidade para EE; fixar última versão MIT |
-| Segurança de dependências | Avisos de LiteLLM, Medusa, Mercur (cross-seller), Chatwoot, Postgres/pgvector | CVE crítica → patch em 72 h |
+| Licenças | Chatwoot `enterprise/`, Langfuse `ee/`, Meilisearch EE, Typebot FSL, n8n SUL, LiteLLM `enterprise/`, Redis/Valkey, MinIO (arquivado) | Qualquer migração de funcionalidade para EE; fixar última versão MIT |
+| Segurança de dependências | Avisos de LiteLLM, Chatwoot, Postgres/pgvector | CVE crítica → patch em 72 h |
 | LLM/STT | Preços (**Gemini Flash 3.7/3.8 duplica em 2027-01-01**; Sonnet 5 manteve 2/10), retirada de modelos (GPT-4.1, Gemini 2.5), tokenizador (+30%), qualidade PT-AO no *golden set* | Variação > 20% no custo por conversa |
 | Câmbio | USD/AOA (913; spread ~7%), reservas, decisões do BNA | Variação > 5% → rever preços |
 | Regulação de dados | Lei 22/11 e revisão (consulta 2025), Lei da IA, cibersegurança (suspensa), lei contra desinformação (em vigor 2026-08-06), multas APD | Aprovação de diploma |
@@ -518,7 +518,7 @@ Total ≈ **3–4 pessoas ≈ 1,6–3,6 M Kz/mês (≈ $1,75–3,9 mil)**: acima
 
 | Risco | Impacto | Mitigação |
 |---|---|---|
-| Subdimensionar (Chatwoot, Langfuse, Medusa) | Paragens por memória | Conjunto reduzido (§4); limites por contentor; alarme a 80% |
+| Subdimensionar (Chatwoot, Langfuse) | Paragens por memória | Conjunto reduzido (§4); limites por contentor; alarme a 80% |
 | Backup no mesmo *host* | Perda total | `repo1` fora do *host*; teste mensal (§8) |
 | Preços de Luanda sem cotação | Custo ×2 | Cotações antes de D1; hipótese explícita |
 | Custo Meta/LLM acima da mensalidade | Margem negativa | Roteamento, cache, limites por plano, pass-through (§14) |
@@ -539,8 +539,7 @@ Total ≈ **3–4 pessoas ≈ 1,6–3,6 M Kz/mês (≈ $1,75–3,9 mil)**: acima
 | Preços de VM em JNB/CPT e de armazenamento/*egress* usados em §14 | ESTIMATIVA / INDÍCIO; sem tabela consultada | D1 |
 | Latência real Luanda ↔ JNB / UE / Meta | INDÍCIO (biblioteca) / NÃO VERIFICADO | D1 |
 | SeaweedFS: *multipart*, URLs assinadas, *object lock* | NÃO VERIFICADO (testar) | D6 |
-| Valkey com BullMQ, Chatwoot e Medusa; licenciamento do Redis actual | NÃO VERIFICADO | §3 |
-| Requisitos de CPU do Medusa; versões de Node suportadas | NÃO VERIFICADO | D3 |
+| Valkey com BullMQ e Chatwoot; licenciamento do Redis actual | NÃO VERIFICADO | §3 |
 | Garantias de entrega do BullMQ; limite de ~10k jobs/min | NÃO VERIFICADO | ADR-009 |
 | Timeout/retry exactos do webhook Meta; desactivação após falhas | NÃO VERIFICADO | D5 |
 | Coexistência com +244; classificação *AI Provider* | NÃO VERIFICADO | D2, D5 |

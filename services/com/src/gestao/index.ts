@@ -14,7 +14,7 @@ import type { ClienteSql } from "../orders/contrato.ts";
 import type { LeitorDosDados } from "../clientes/index.ts";
 import type { Encomendas } from "../orders/transition.ts";
 import { type ComTenant, type Ctx, erro, eUuid, exigirCtx, ok, type Resultado, type ResultadoFinal } from "../port/index.ts";
-import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
+import { exigirTenant, repoBase } from "../repo-base/index.ts";
 import { SQL_CLIENTE_DA_ENCOMENDA } from "./consultas.ts";
 import {
   eMotivoDaCorreccao,
@@ -114,8 +114,8 @@ export function operacoesDaGestao(deps: DependenciasDaGestao): OperacoesDaGestao
   const correr = async <T>(ctx: Ctx, trabalho: (e: Encomendas) => Promise<T | null>): Promise<ResultadoFinal<T>> => {
     const valor = await comTenant(ctx.tenantId, async (cliente) => {
       const sql = cliente as unknown as ClienteSql;
-      const ids = await idsDoRegisto(sql, ctx.tenantId);
-      return await trabalho({ ctx, repo: repoBase(sql, ctx.tenantId, ids.merchantId), emitir: sql, bandeiras, agora });
+      await exigirTenant(sql, ctx.tenantId);
+      return await trabalho({ ctx, repo: repoBase(sql, ctx.tenantId), emitir: sql, bandeiras, agora });
     });
     return valor === null ? erro("NOT_FOUND") : ok(valor);
   };
