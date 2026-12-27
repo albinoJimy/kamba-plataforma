@@ -62,6 +62,7 @@ class Base:
         self.aviso("antigo", hora=1)
         self.emitidos: dict[str, bool] = {}
         self.clientes: list = []
+        self.por_confirmar, self.recusadas = 0, []
 
     def aviso(self, evento: str, hora: int | None = None, chegou: bool = True) -> None:
         hora = self.hora if hora is None else hora
@@ -82,6 +83,11 @@ class Base:
         if self.recusa.get(rotulo):
             self.recusa[rotulo] -= 1
             raise Falhou(f"a base recusou {rotulo}")
+        if rotulo == "recusar_o_que_espera":
+            # O SQL corre de verdade no G1; aqui ve-se quem recusa, e quando.
+            self.recusadas += [self.quem()[2][0]] * self.por_confirmar
+            quantas, self.por_confirmar = self.por_confirmar, 0
+            return [["t"]] * quantas
         texto = texto.replace("::text", "")
         if "BEGIN;" in texto:
             self.bd.executescript(texto.replace("platform.confirmador_do_dono()", "confirmador_do_dono()"))
@@ -188,6 +194,19 @@ class TestDesvio(unittest.TestCase):
             self.base.aviso("compra")
             self.base.bd.execute("UPDATE platform.held_notices SET estado = 'enviado' WHERE event_id = 'compra'")
         self.assertEqual(self.base.avisos()["compra"], "enviado")
+
+    def test_o_ficticio_recusa_o_que_ficou_por_confirmar_antes_de_devolver_o_papel(self) -> None:
+        with self.espaco["dono_desviado"]():
+            self.base.por_confirmar = 2
+        self.assertEqual(self.base.recusadas, ["ficticio2"] * 2)
+        self.reposto()
+
+    def test_uma_recusa_que_falha_reprova_e_devolve_o_papel_na_mesma(self) -> None:
+        with self.assertRaises(Falhou), self.espaco["dono_desviado"]():
+            self.base.aviso("compra")
+            self.base.recusa["recusar_o_que_espera"] = 1
+        self.assertEqual(self.base.avisos()["compra"], "calado")
+        self.reposto()
 
     def test_volta_quando_os_avisos_nao_se_calam(self) -> None:
         with self.assertRaises(Falhou), self.espaco["dono_desviado"]():

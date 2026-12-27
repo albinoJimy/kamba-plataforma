@@ -364,6 +364,20 @@ def avisos_por_chegar(desde):
                   "AND c.consumer LIKE 'agr%%');" % (TENANT, desde, ", ".join("'%s'" % t for t in AVISAM_O_DONO))) or 0)
 
 
+def recusar_o_que_espera(desde):
+    """Os pagamentos destas compras que ainda esperam pela loja: com o papel devolvido, o dono verdadeiro ouvia falar deles
+    quando escrevesse a loja. Recusa-os o contacto ficticio, enquanto tem o papel. So os de clientes nascidos na medicao."""
+    recusadas = [l[0] for l in sql(
+        "/*q:recusar_o_que_espera*/ SET app.tenant_id = '%s'; SELECT n.recusada FROM platform.payment_charges c "
+        "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+        "JOIN platform.contacts k ON k.contact_id = o.contact_id AND k.criado_at >= '%s' "
+        "JOIN platform.payment_confirmers p ON p.tenant_id = c.tenant_id AND p.papel = 'dono' AND p.ativo "
+        "CROSS JOIN LATERAL platform.pagamento_manual_recusar(c.id, p.contact_id, 'medicao-493-' || c.id) n "
+        "WHERE c.tenant_id = '%s' AND c.provider = 'manual' AND c.estado = 'pendente_confirmacao';" % (TENANT, desde, TENANT))]
+    if recusadas:
+        emitir("os pagamentos por confirmar recusados", all(r == "t" for r in recusadas), quantos=len(recusadas))
+
+
 def calar_o_dono(desde):
     """Nada destas compras fica por dar. Devolve quantos avisos nao chegaram a tempo de se calarem."""
     esperar(lambda: avisos_por_chegar(desde) == 0, ESPERA_DOS_AVISOS_AO_DONO)
@@ -371,6 +385,7 @@ def calar_o_dono(desde):
     sql("/*q:calar_o_dono*/ UPDATE platform.held_notices SET estado = 'calado', motivo = 'ja_nao_e_verdade', "
         "mudado_at = now() WHERE tenant_id = '%s' AND destinatario = 'dono' AND estado = 'guardado' "
         "AND criado_at >= '%s';" % (TENANT, desde))
+    recusar_o_que_espera(desde)
     return faltam
 
 
