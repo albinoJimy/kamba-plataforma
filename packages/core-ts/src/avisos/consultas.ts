@@ -146,6 +146,20 @@ export const SQL_CONTACTO = `
 `;
 
 /**
+ * O número dos SMS da loja, e se é de **antes** de o dono trocar de número (KAM-552).
+ *
+ * Um número provado antes da última troca feita é o de quem já não é o dono: não recebe nada, mesmo que a passagem para
+ * o novo tenha falhado. A regra vive na leitura, e quem a lê é quem manda e quem mostra a página.
+ */
+export const SQL_CONTACTO_POR_SMS = `
+  SELECT c.endereco_enc, c.verificado_at, c.invalido_at, c.motivo_invalido,
+         EXISTS (SELECT 1 FROM platform.owner_phone_changes t
+                  WHERE t.tenant_id = c.tenant_id AND t.estado = 'feita' AND t.decidido_at >= c.verificado_at) AS do_anterior
+    FROM platform.owner_contacts c
+   WHERE c.tenant_id = $1 AND c.canal = 'sms'
+`;
+
+/**
  * Marca o contacto como inválido (critério 7).
  *
  * `WHERE invalido_at IS NULL`, e isto guarda o **primeiro** motivo e o primeiro

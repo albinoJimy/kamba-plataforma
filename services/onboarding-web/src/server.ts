@@ -106,6 +106,7 @@ import {
   otpNaBase,
   registoDaLoja,
   type Contadores,
+  type Telefone,
   type RepositorioDeCasos,
   type RepositorioDeOtp,
 } from "@kamba/core-ts/inscricao";
@@ -549,6 +550,9 @@ const actividade = new Actividade({ repositorio: casos, contadores });
  * CONFIRMADA** de que a Graph diga se o WABA tem cartão antes do primeiro envio
  * (credor: KAM-023 / ext:KAM-102).
  */
+/** O número dos SMS da loja: a página e a passagem para o número novo do dono usam o mesmo. */
+const avisosPorSms = await montarAvisosPorSms();
+
 /**
  * O estado do guia, partilhado com a troca de telefone (KAM-216): o
  * `numeroConfirmado` é o que diz que o número da loja é o telefone do caso. **Na
@@ -689,6 +693,23 @@ function poolDe(
   return pool;
 }
 
+/** Os SMS da loja, se os havia, passam para o número novo do dono (KAM-552). Se falhar, param: o de antes já não recebe nada. */
+async function passarOsAvisos(tenantId: string, telefone?: Telefone): Promise<void> {
+  try {
+    const contacto = avisosPorSms?.contacto;
+    if (contacto === undefined || poolDaInscricao === null) return;
+    let novo = telefone ?? null;
+    if (novo === null) {
+      const casoId = await registoDaLoja(poolDaInscricao)(tenantId);
+      novo = casoId === null ? null : await registo.telefoneDoCaso(casoId);
+    }
+    if (novo === null) log.error({ outcome: "painel_sms_por_passar", error_code: "sem_numero" });
+    else if (await contacto.passarPara(tenantId, novo)) log.info({ outcome: "painel_sms_passado" });
+  } catch (erro) {
+    log.excepcao(erro, "painel_sms_por_passar");
+  }
+}
+
 /** Diz ao dono, no número que ainda é o dele, que pediram para o mudar (KAM-545). Um SMS que não sai não desfaz a troca. */
 async function avisarDaTroca(tenantId: string): Promise<void> {
   try {
@@ -743,6 +764,7 @@ async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefi
       // Só a troca pendente avisa, por SMS ao número que o dono ainda tem (KAM-545). O resto espera pelo canal do KAM-115.
       avisar: async ({ tenantId, destino, momento }) => {
         if (destino === "numero_antigo" && momento === "pendente") return avisarDaTroca(tenantId);
+        if (destino === "numero_antigo" && momento === "feita") await passarOsAvisos(tenantId);
         log.info({ outcome: AVISO_POR_ENTREGAR[destino], error_code: MOMENTO_DO_AVISO[momento] });
       },
     }),
@@ -754,6 +776,13 @@ async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefi
     numeroDaLojaConfirmado: guiaMontado
       ? async (casoId) => (await repositorioDoGuia.ler(casoId))?.numeroConfirmado === true
       : undefined,
+  };
+}
+
+/** Guardado o número de uma troca do código anterior, os SMS da loja seguem-no como nas outras (KAM-552). */
+function aoCompletar(completar: ReturnType<typeof completarTroca>): (tenantId: string, telefone: Telefone) => Promise<void> {
+  return async (tenantId, telefone) => {
+    if (await completar(tenantId, telefone)) await passarOsAvisos(tenantId, telefone);
   };
 }
 
@@ -887,7 +916,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
         ? new ComprovativosNaBase(poolDaInscricao, clienteDoLote.lerComprovativo)
         : undefined,
     contaBancaria: montarContaBancaria(),
-    avisosPorSms: await montarAvisosPorSms(),
+    avisosPorSms,
     limitacao: poolDaInscricao === null ? undefined : new LimitacaoNaBase(poolDaInscricao),
     contratos: contratosDoDono?.contratos,
     canal: new CanalPeloCom(comercio),
@@ -905,7 +934,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
       otp,
       telefoneDoCaso: (id) => registo.telefoneDoCaso(id),
       casosPorTelefone: (hmac) => casos.casosDoDono(hmac),
-      completar: URL_DA_IDENTIDADE === "" || cifra === null ? undefined : completarTroca(paginasDoDono(), cifra.telefone),
+      completar: URL_DA_IDENTIDADE === "" || cifra === null ? undefined : aoCompletar(completarTroca(paginasDoDono(), cifra.telefone)),
       anelDoPepper: [pepper, pepperAnterior],
       contadores,
       proxiesDeConfianca: proxiesDeConfianca(),
@@ -935,7 +964,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
  * O número para SMS (KAM-483), só com a `KAMBA_AVISOS_POR_SMS` e a base. **Sem a chave que cifra o
  * número, a página fica desligada e o resto do painel serve**: é um extra, e não segura o arranque.
  */
-async function montarAvisosPorSms(): Promise<OpcoesDosAvisosPorSms | undefined> {
+async function montarAvisosPorSms(): Promise<(OpcoesDosAvisosPorSms & { readonly contacto: ContactoPorSms }) | undefined> {
   if (!avisosPorSmsLigados(process.env) || poolDaInscricao === null) return undefined;
   const cifra = cifraDoContacto(provider);
   try {

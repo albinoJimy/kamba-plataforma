@@ -39,7 +39,7 @@ import { cunharDestino } from "../sms/destino.ts";
 import type { PorVer } from "../sms/modelos.ts";
 import { comTenant, type ClienteSql } from "../tenant_guard/index.ts";
 import type { CifraDoContacto } from "./cifra.ts";
-import { SQL_CONTACTO, SQL_ENTREGUE, SQL_FALHOU, SQL_REGISTAR } from "./consultas.ts";
+import { SQL_CONTACTO_POR_SMS, SQL_ENTREGUE, SQL_FALHOU, SQL_REGISTAR } from "./consultas.ts";
 import { chaveDoEpisodio, GATILHO_POR_DAR } from "./decisao.ts";
 
 export const CANAL_SMS = "sms";
@@ -277,9 +277,9 @@ async function avisar(o: OpcoesDaVolta, tenantId: string): Promise<Desfecho | nu
     if (!doNumero && decidirSms({ ...situacao, janelaAberta: situacao.janelaAberta && !haTempo }, agora) !== null) {
       return null;
     }
-    const [contacto] = await linhas(bd, SQL_CONTACTO, [tenantId, CANAL_SMS]);
-    // O dono pode tê-lo retirado, ou mudado, depois da lista.
-    if (contacto === undefined || contacto["verificado_at"] === null || contacto["invalido_at"] !== null) return null;
+    const [contacto] = await linhas(bd, SQL_CONTACTO_POR_SMS, [tenantId]);
+    // O dono pode tê-lo retirado, ou mudado, depois da lista. E um de antes de ele trocar de número já não é dele (KAM-552).
+    if (contacto === undefined || contacto["do_anterior"] === true || contacto["verificado_at"] === null || contacto["invalido_at"] !== null) return null;
     // Decifra-se antes de registar: sem a chave, não fica um aviso que ninguém tentou mandar.
     const endereco = contacto["endereco_enc"] as Uint8Array;
     const numero = await o.cifra.decifrar(tenantId, endereco);
