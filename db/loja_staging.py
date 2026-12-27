@@ -1,6 +1,6 @@
 """A loja ficticia de `staging`, no cluster: canal, credencial e catalogo (KAM-276).
 
-    python db/loja_staging.py --kubeconfig F --contexto C --env-file E semear [--sem-activar]
+    python db/loja_staging.py --kubeconfig F --contexto C --env-file E semear [--sem-activar] [--telefone-da-lista N]
     python db/loja_staging.py ... conta-proxypay
     python db/loja_staging.py ... conta-manual
     python db/loja_staging.py ... dono [--contacto CONTACT_ID]
@@ -43,6 +43,14 @@ instrucoes ao cliente de `KAMBA_LOJA_MANUAL_INSTRUCOES` nos valores (nunca versi
 `dono` (KAM-318, decisao 5 do fundador): lista quem escreveu a loja por WhatsApp nos ultimos
 15 min (o `contact_id`, a hora e o texto, sem telefone) e promove a dono e a confirmador o
 `--contacto` escolhido, ou o unico.
+
+**O telefone com que se entra no painel** (KAM-498). O caso nasce com um telefone inventado, e o
+`semear` troca-o no fim por um da lista autorizada dos SMS (`sms_destinos_autorizados`). Quem le a
+lista e cifra e o `onboarding-web` em execucao, com o codigo e as chaves dele: daqui ve-se quantos
+numeros ha, e nunca um. Com mais do que um, escolhe-se pela posicao (`--telefone-da-lista 2`), que
+e tambem o que impede dar um numero de fora. Um telefone verdadeiro que ja la esteja fica. A troca
+so se faz depois de o `tenant.provisioned` estar tratado: o consumidor `dono` le o mesmo telefone,
+e com um verdadeiro passava a ser ele o dono da conversa.
 
 **As atestacoes** (ADR-L013 (a), opcao B, decisao do fundador de 2026-12-01) levam o
 actor `sistema:loja-staging` e a evidencia `loja-staging:adr-l013-a`. A unica com
@@ -299,6 +307,10 @@ def _octetos(texto: str) -> bytes:
     return hashlib.sha256(f"loja-staging/{texto}".encode()).digest()
 
 
+#: O telefone com que o caso nasce: um octeto que nao abre e um HMAC que nao e de numero nenhum.
+TELEFONE_INVENTADO = (b"\x00", _octetos("telefone"))
+
+
 def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: bool = True) -> None:
     """As linhas da loja, cada uma pelo papel que a escreve. So insere o que falta.
 
@@ -347,7 +359,7 @@ def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: boo
             "INSERT INTO platform.onboarding_case (id, tenant_id, origem, nome_negocio, "
             " categoria_declarada, nif_enc, nif_hmac, phone_enc, phone_hmac) "
             "VALUES (%s, %s, 'convite', %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING",
-            (CASO, TENANT, NOME_DA_LOJA, CATEGORIA, b"\x00", _octetos("nif"), b"\x00", _octetos("telefone")),
+            (CASO, TENANT, NOME_DA_LOJA, CATEGORIA, b"\x00", _octetos("nif"), *TELEFONE_INVENTADO),
         )
         c.execute("SELECT count(*) FROM platform.contract_acceptance WHERE onboarding_id = %s", (CASO,))
         if c.fetchone()[0] == 0:
@@ -423,6 +435,80 @@ def semear_base(como: Como, kid: str, numero: str, conta_meta: str, activar: boo
             " versao_config) VALUES (%s, 0, %s, 'k1_completo', %s, %s) ON CONFLICT (tenant_id) DO NOTHING",
             (TENANT, TECTO_DO_NIVEL_ZERO, ACTOR, VERSAO_DA_CONFIANCA),
         )
+
+
+def provisionamento_por_tratar(como: Como) -> bool:
+    """O consumidor `dono` ainda pode ler o telefone do caso? (KAM-498)
+
+    Com dono, nao: a `definir_dono` recusa trocar o que la esta. Sem ele, espera-se que o
+    `tenant.provisioned` acabe na fila de mortos, que e onde o telefone inventado o leva. Uma entrada
+    `reprocessada` ainda volta ao consumidor, e nao conta.
+    """
+    with como("batch") as c:
+        c.execute(
+            "SELECT t.owner_contact_id IS NULL AND NOT EXISTS ("
+            "   SELECT 1 FROM platform.events_dlq d "
+            "    WHERE d.consumer = 'dono' AND d.tenant_id = t.id AND d.tipo = 'tenant.provisioned' "
+            "      AND d.estado IN ('aberta', 'descartada')) "
+            "  FROM platform.tenants t WHERE t.id = %s",
+            (TENANT,),
+        )
+        linha = c.fetchone()
+        return linha is not None and linha[0]
+
+
+def fechar_o_provisionamento(como: Como) -> None:
+    """Descarta as entradas abertas do `tenant.provisioned` desta loja, antes de o telefone mudar.
+
+    Uma aberta reprocessa-se (`docs/runbooks/evento-na-fila-de-mortos.md`), e com o telefone ja
+    verdadeiro o consumidor punha-o como dono. O dono desta loja escolhe-se com o comando `dono`.
+    """
+    import dlq
+
+    with como("batch") as c:
+        c.execute(
+            "SELECT id FROM platform.events_dlq WHERE consumer = 'dono' AND tenant_id = %s "
+            "   AND tipo = 'tenant.provisioned' AND estado = 'aberta'",
+            (TENANT,),
+        )
+        for (entrada,) in c.fetchall():
+            dlq.descartar(c, entrada, ACTOR)
+
+
+#: O telefone inventado falha seis vezes antes da fila de mortos, e a escada do consumidor (`ESCADA_DO_CONSUMIDOR`,
+#: em `packages/core-ts/src/eventos/consumo.ts`) soma 756 s: a espera do `semear` por omissao nao chegava.
+ESPERA_DO_PROVISIONAMENTO = 900
+
+
+def trocar_telefone(como: Como, cifra: str, hmac: str, espera: float) -> dict:
+    """KAM-498: o telefone inventado do caso passa ao que o `onboarding-web` cifrou.
+
+    Como `kamba_migrator`, o dono da tabela: nenhum papel de servico muda estas duas colunas (a
+    `0043` so as da no `INSERT`), e e assim que tem de ficar. So troca o inventado, e na propria
+    escrita: um telefone verdadeiro, posto por outra corrida ou a mao, fica como esta.
+    """
+    try:
+        novo = (bytes.fromhex(cifra), bytes.fromhex(hmac))
+    except ValueError:
+        novo = (b"", b"")
+    if len(novo[0]) <= 1 or len(novo[1]) != 32:
+        raise Recusa("o telefone cifrado nao chegou ao passo")
+    limite = time.monotonic() + espera
+    while provisionamento_por_tratar(como):
+        if time.monotonic() >= limite:
+            raise Falha(
+                "o consumidor `dono` ainda nao tratou o `tenant.provisioned`: com o telefone verdadeiro, o dono da "
+                "conversa passava a ser ele. A loja ficou semeada, sem telefone de entrada: repita o `semear`"
+            )
+        time.sleep(2)
+    fechar_o_provisionamento(como)
+    with como("migrator") as c:
+        c.execute(
+            "UPDATE platform.onboarding_case SET phone_enc = %s, phone_hmac = %s "
+            " WHERE id = %s AND tenant_id = %s AND phone_enc = %s AND phone_hmac = %s",
+            (*novo, CASO, TENANT, *TELEFONE_INVENTADO),
+        )
+        return {"trocado": c.rowcount == 1}
 
 
 def criar_conta_proxypay(como: Como, entidade: str | None, token: str) -> dict:
@@ -759,7 +845,7 @@ def ligacoes() -> Iterator[Como]:
 
 
 PASSOS_DENTRO = ("semear", "semear-sem-activar", "indice", "contar", "pagaveis", "conta-proxypay",
-                 "conta-manual", "dono")
+                 "conta-manual", "dono", "telefone")
 
 
 def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os.environ) -> dict:
@@ -797,6 +883,10 @@ def dentro(passo: str, espera: float, kid: str, ambiente: Mapping[str, str] = os
                     como, ambiente.get(VARIAVEL_DA_ENTIDADE) or None, ambiente.get(VARIAVEL_DO_WEBHOOK, ""))
             elif passo == "conta-manual":
                 return criar_conta_manual(como, ambiente.get(VARIAVEL_DAS_INSTRUCOES, ""))
+            elif passo == "telefone":
+                return trocar_telefone(
+                    como, ambiente.get(VARIAVEL_DA_CIFRA, ""), ambiente.get(VARIAVEL_DO_HMAC, ""),
+                    max(espera, ESPERA_DO_PROVISIONAMENTO))
             elif passo == "dono":
                 return promover_dono(como, ambiente.get(VARIAVEL_DO_CONTACTO) or None)
             return contar(como)
@@ -847,6 +937,71 @@ CONSUMIDOR = "worker-canal-consumidor"
 PASTA_DO_CONSUMIDOR = "/app/services/worker-canal"
 #: O `node -e` na pasta do servico, que e de onde o `@kamba/core-ts` se resolve.
 NODE_NA_PASTA = f'cd {PASTA_DO_CONSUMIDOR} && exec node --input-type=module -e "$0" "$@"'
+
+#: KAM-498: o telefone da lista autorizada, cifrado pelo codigo e com as chaves do painel em execucao.
+#: Nada do que aqui falha leva o numero: um erro sai pelo nome da classe, e o segredo em falta pelo dele.
+TELEFONE = """
+const [tenantId, onboardingId, escolha] = process.argv.slice(1);
+const dizer = (r) => process.stdout.write(JSON.stringify(r));
+let ligacao;
+try {
+  const { EnvSecretProvider, SecretAusenteError } = await import('@kamba/core-ts/secrets');
+  const { REF_DESTINOS, numerosAutorizados } = await import('@kamba/core-ts/sms');
+  const i = await import('@kamba/core-ts/inscricao');
+  const pg = (await import('pg')).default;
+  ligacao = new pg.Client({
+    connectionString: process.env.ONBOARDING_APP_DB_URL, application_name: 'loja-staging:telefone',
+  });
+  await ligacao.connect();
+  await ligacao.query('BEGIN');
+  await ligacao.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+  const { rows } = await ligacao.query(
+    "SELECT phone_enc = decode('00', 'hex') AS inventado FROM platform.onboarding_case WHERE id = $1", [onboardingId]);
+  await ligacao.query('COMMIT');
+  const cofre = new EnvSecretProvider({ ambiente: 'staging' });
+  let lista = '';
+  try { lista = await cofre.get(REF_DESTINOS); } catch (e) { if (!(e instanceof SecretAusenteError)) throw e; }
+  const escritos = numerosAutorizados(lista);
+  const falta = [];
+  const ler = async (ref, f) => {
+    try { return await f(); } catch (e) { if (!(e instanceof SecretAusenteError)) throw e; falta.push(ref); }
+  };
+  const pepper = await ler('pepper_onboarding_ident', () => i.anelDoPepper(cofre));
+  const kek = await ler(i.REF_KEK_DO_TELEFONE, () => i.lerAnelDoTelefone(cofre));
+  // Todos, e nao so o escolhido: com um que nao serve, o envio recusa a lista inteira (`sms/escolha.ts`).
+  const porHmac = new Map();
+  if (falta.length === 0) for (const e of escritos) { const t = new i.Telefone(e, pepper); porHmac.set(t.hmac, t); }
+  const numeros = [...porHmac.values()];
+  const n = escolha === '' ? 1 : Number(escolha);
+  if (rows.length > 0 && !rows[0].inventado) dizer({ estado: 'verdadeiro' });
+  else if (escritos.length === 0) dizer({ estado: 'sem_lista' });
+  else if (falta.length > 0) dizer({ estado: 'sem_chave', falta });
+  else if (escolha === '' && numeros.length > 1) dizer({ estado: 'por_escolher', numeros: numeros.length });
+  else if (!Number.isInteger(n) || n < 1 || n > numeros.length) dizer({ estado: 'fora_da_lista', numeros: numeros.length });
+  else {
+    const telefone = numeros[n - 1];
+    const casos = await ligacao.query('SELECT id::text FROM platform.registo_casos_vivos_por_telefone($1)', [telefone.hmac]);
+    const c = i.colunasDoTelefone(kek, { tenantId, onboardingId }, telefone);
+    dizer({ estado: 'cifrado', cifra: c.phoneEnc.toString('hex'), hmac: c.phoneHmac.toString('hex'),
+      noutra_loja: casos.rows.some((l) => l.id !== onboardingId) });
+  }
+} catch (e) {
+  dizer({ estado: 'erro', erro: e?.constructor?.name ?? 'desconhecido' });
+} finally {
+  await ligacao?.end().catch(() => {});
+}
+"""
+PAINEL = "onboarding-web"
+#: O criptograma e o HMAC que o passo `telefone` le do `Secret` do trabalho.
+VARIAVEL_DA_CIFRA = "KAMBA_LOJA_TELEFONE_ENC"
+VARIAVEL_DO_HMAC = "KAMBA_LOJA_TELEFONE_HMAC"
+#: O que o `semear` diz do telefone de entrada. Nenhum numero, nem quantos digitos.
+TELEFONE_DE_ENTRADA = {
+    "posto": "posto agora: entra-se no painel com o numero escolhido da lista autorizada",
+    "noutra_loja": "posto agora, mas esse numero ja e de outra loja de staging: a entrada pode abrir a mais antiga",
+    "verdadeiro": "ja la estava um telefone verdadeiro, e ficou como estava",
+    "sem_lista": "NINGUEM entra no painel: a lista autorizada dos SMS (sms_destinos_autorizados) esta vazia",
+}
 
 #: Os volumes da limpeza: a base, a fila e o armazenamento (ADR-L013 (b3), i).
 VOLUMES = ("postgres-data", "postgres-log", "queue-data", "seaweedfs-data")
@@ -983,7 +1138,9 @@ class Loja:
 
         _, _, gerar = _ferramentas()
         # Do Secret do no (KAM-294): as senhas dos papeis e, para semear, o token do COM e o pepper.
-        do_no = [ligacao.VARIAVEL_DA_SENHA[p] for p in ("batch", "identity", "app")]
+        # A do dono da tabela so no passo que troca o telefone (KAM-498), e com ela mais nenhuma que nao use.
+        papeis = ("batch", "migrator") if args[1] == "telefone" else ("batch", "identity", "app")
+        do_no = [ligacao.VARIAVEL_DA_SENHA[p] for p in papeis]
         # Desta maquina: nada que seja segredo.
         daqui: list[str] = []
         if args[1].startswith("semear"):
@@ -1031,17 +1188,53 @@ class Loja:
 
     # -------------------------------------------------- os comandos
 
-    def semear(self, espera: float, activar: bool = True) -> dict:
+    def telefone_da_lista(self, escolha: int | None) -> dict:
+        """KAM-498: o que o painel diz do telefone do caso, e o da lista ja cifrado se for preciso.
+
+        Pergunta-se antes de semear: uma escolha que falta ou que nao serve recusa sem gravar nada.
+        """
+        # O `$0` do `sh` e o codigo; o resto sao os argumentos dele. Nenhum e um numero de telefone.
+        na_pasta = f'cd /app/services/{PAINEL} && exec node --input-type=module -e "$0" "$@"'
+        try:
+            r = self._json(self.pilha.exigir([
+                "exec", "-T", PAINEL, "/bin/sh", "/run/kamba/lancador.sh",
+                "/bin/sh", "-c", na_pasta, TELEFONE, TENANT, CASO, "" if escolha is None else str(escolha),
+            ]))
+        except Falha:
+            # Sem a saida do Pod: e o unico sitio por onde um numero podia passar.
+            raise Falha(f"o `{PAINEL}` nao respondeu a pergunta do telefone de entrada") from None
+        estado = r.get("estado")
+        if estado in ("por_escolher", "fora_da_lista"):
+            porque = "ha mais do que um numero" if estado == "por_escolher" else "essa posicao nao existe"
+            raise Recusa(f"{porque} na lista autorizada dos SMS: diga --telefone-da-lista de 1 a {r.get('numeros')}, "
+                         "pela ordem em que la estao")
+        if estado == "sem_chave":
+            raise Recusa(f"o `{PAINEL}` nao tem: " + ", ".join(map(str, r.get("falta", []))))
+        if estado not in ("cifrado", "verdadeiro", "sem_lista"):
+            raise Falha(f"o `{PAINEL}` nao cifrou o telefone de entrada ({r.get('erro', 'resposta inesperada')})")
+        return r
+
+    def semear(self, espera: float, activar: bool = True, escolha: int | None = None) -> dict:
         if not activar:
+            if escolha is not None:
+                raise Recusa("--telefone-da-lista e do `semear` que activa: e ele que troca o telefone")
             contagens = self.na_base("--dentro", "semear-sem-activar")
             return {
                 "tenant_id": TENANT, "onboarding_id": CASO, "fase": FASE_ANTES_DE_ACTIVAR,
                 "linhas_guardadas": sum(contagens.values()), "contagens": contagens,
                 "seguinte": "a conta do KAM-278; depois, `semear`, que activa",
             }
+        telefone = self.telefone_da_lista(escolha)
         self.na_base("--dentro", "semear")
         contagens = self.na_base("--dentro", "indice", "--espera", str(espera))
+        estado = telefone["estado"]
+        if estado == "cifrado":
+            feito = self.na_base("--dentro", "telefone", "--espera", str(espera), extra={
+                VARIAVEL_DA_CIFRA: telefone["cifra"], VARIAVEL_DO_HMAC: telefone["hmac"]})
+            posto = "noutra_loja" if telefone.get("noutra_loja") else "posto"
+            estado = posto if feito.get("trocado") else "verdadeiro"
         return {
+            "telefone_de_entrada": TELEFONE_DE_ENTRADA[estado],
             "tenant_id": TENANT, "channel_id": CANAL, "onboarding_id": CASO, "dono_contact_id": DONO,
             "categoria": CATEGORIA, "skus": [sku for sku, _, _ in OFERTAS],
             "linhas_guardadas": sum(contagens.values()), "contagens": contagens,
@@ -1179,7 +1372,7 @@ def correr(opcoes: argparse.Namespace, cluster_de=None) -> dict:
     exigir_o_cluster(cluster)  # trava 2
     loja = Loja(cluster, valores, imagens, servicos)
     if opcoes.comando == "semear":
-        return loja.semear(opcoes.espera, activar=not opcoes.sem_activar)
+        return loja.semear(opcoes.espera, activar=not opcoes.sem_activar, escolha=opcoes.telefone_da_lista)
     if opcoes.comando == "conta-proxypay":
         return loja.conta_proxypay()
     if opcoes.comando == "conta-manual":
@@ -1195,6 +1388,13 @@ def correr(opcoes: argparse.Namespace, cluster_de=None) -> dict:
     return loja.limpar(opcoes.espera)
 
 
+def posicao(texto: str) -> int:
+    """A posicao na lista. Quem se engana escreve aqui o telefone, e a recusa nao o repete."""
+    if not re.fullmatch(r"[1-9][0-9]?", texto):
+        raise argparse.ArgumentTypeError("e a posicao na lista (1, 2, ...), e nunca o numero de telefone")
+    return int(texto)
+
+
 def analisador() -> argparse.ArgumentParser:
     a = argparse.ArgumentParser(prog="loja_staging", description="A loja ficticia de staging (KAM-276)")
     a.add_argument("--kubeconfig", type=Path)
@@ -1208,6 +1408,9 @@ def analisador() -> argparse.ArgumentParser:
     semear = sub.add_parser("semear", help="a loja, o canal e o catalogo")
     semear.add_argument("--sem-activar", action="store_true",
                         help="para antes do activar, para a conta do KAM-278 nascer antes (ADR-L013 (q))")
+    semear.add_argument("--telefone-da-lista", type=posicao, metavar="N",
+                        help="a posicao, na lista autorizada dos SMS, do telefone que entra no painel (KAM-498); "
+                             "so e preciso com mais do que um. O numero nunca se escreve aqui")
     # KAM-296: so para dizer por onde o token entra agora; as opcoes antigas aceitam-se e nao se leem (`main`).
     sub.add_parser("credencial", help="saiu: o token do canal entra pelo `segredos` no no (KAM-296)")
     sub.add_parser("conta-proxypay", help="a conta da loja no ProxyPay, antes da activacao (KAM-278)")
@@ -1225,7 +1428,9 @@ def main(argv: list[str] | None = None, cluster_de=None) -> int:
     a = analisador()
     opcoes, antigas = a.parse_known_args(argv)
     if antigas and opcoes.comando != "credencial":
-        a.error("argumentos que nao se conhecem: " + " ".join(antigas))
+        # Sem os valores: um telefone escrito com espacos chega aqui aos bocados.
+        nomes = [x.partition("=")[0] for x in antigas if x.startswith("--")]
+        a.error("argumentos que nao se conhecem: " + (" ".join(nomes) or f"{len(antigas)} a mais"))
     try:
         if opcoes.dentro:
             if "__file__" in globals():
