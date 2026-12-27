@@ -77,6 +77,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-510](tickets/KAM-510.md) | Com uma parte do pagamento recebida, o cliente e o dono vêem quanto já entrou | fix | S | P2 | KAM-403, KAM-410 |
 | [KAM-519](tickets/KAM-519.md) | Confirmar a conta bancária deixa de se bloquear com a troca do dono e com a paragem da loja | fix | S | P2 | KAM-402, KAM-497 |
 | [KAM-523](tickets/KAM-523.md) | Quem envia um ficheiro com o pedido já pago tem uma só resposta, e com saída | fix | S | P2 | KAM-384, KAM-402 |
+| [KAM-535](tickets/KAM-535.md) | Quem diz «já paguei» com outro pedido acabado de fazer é perguntado de qual fala | fix | S | P2 | KAM-318, KAM-402, KAM-409 |
 | [KAM-525](tickets/KAM-525.md) | Depois de confirmar no painel, um valor escrito no WhatsApp não confirma o pedido de outro cliente | fix | S | P1 | KAM-403, KAM-410 |
 
 ---
