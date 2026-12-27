@@ -574,5 +574,9 @@ class TestGestaoDasVendas(ComConsumidorDePagamentos):
         self.assertNotIn("correccao", lida)
 
 
+# Sem isto o carregador corria aqui, outra vez, os ensaios da preparacao.
+del _P
+
+
 if __name__ == "__main__":
     unittest.main()
