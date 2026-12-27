@@ -760,7 +760,8 @@ funcoes:
       `payment.*` na fila de mortos, nomes de produtos por rever (KAM-503), lojas por
       limitar ou soltar (KAM-529), lojas cuja criacao parou (KAM-530), e as lojas. **De todas as lojas**, uma a uma, porque quem decide
       ainda nao sabe qual e: a politica `breakglass_lojas` deixa o dono ler a `tenants` so com a variavel
-      que a funcao liga e desliga. Devolve listas de colunas fechadas, sem o erro do evento. O
+      que a funcao liga e desliga. So em `por-nascer`, le tambem a `onboarding_case` pela `registo_busca` (KAM-537),
+      para achar a loja que parou antes de existir, e dela so sai o que a `v_lojas_por_nascer` mostra. Devolve listas de colunas fechadas, sem o erro do evento. O
       `kamba_breakglass`, o unico com `EXECUTE`, nao le tabela nenhuma.
       `db/tests_pagamentos/test_um_so_portao.py` mede o que devolve e as tabelas fechadas.
 

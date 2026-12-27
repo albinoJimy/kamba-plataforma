@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.290"
+versao_dicionario: "1.291"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -25394,6 +25394,10 @@ entradas:
       - "app.registo_busca"
       - "SECURITY"
       - "DEFINER"
+      - "revisao_saga_decidir"
+      - "breakglass_ler"
+      - "por"
+      - "nascer"
     variantes_literais: []
   - seccao: "3.83"
     conceito: "Buscas do registo"
@@ -35119,6 +35123,23 @@ entradas:
       - "LigacaoRecusadaError"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.173"
+    conceito: "A leitura da consola"
+    canonico: "platform.breakglass_ler('por-nascer', …), do §3.168"
+    literais:
+      - "platform.breakglass_ler('por-nascer', …)"
+    nomes:
+      - "platform.breakglass_ler"
+      - "por"
+      - "nascer"
+    nomes_nota:
+      - "aprovado"
+      - "provisionando"
+      - "platform.tenants"
+      - "registo_busca"
+      - "nome"
+      - "nome_negocio"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -37827,6 +37848,13 @@ tabelas:
     assinatura: "platform.revisao_saga_decidir(uuid, text, text, text)"
     seccao: "3.168"
     conceito: "A decisão"
+  - nome: "breakglass_ler"
+    esquema: "platform"
+    colunas: []
+    aberta: true
+    assinatura: "platform.breakglass_ler('por-nascer', …)"
+    seccao: "3.173"
+    conceito: "A leitura da consola"
 
 dominios:
   - coluna: "consent_event.purpose"

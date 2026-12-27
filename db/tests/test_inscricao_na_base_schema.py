@@ -161,6 +161,10 @@ class TestInscricaoNaBase(ComBase):
                 "AND p.prosrc ILIKE '%%onboarding_case%%' ORDER BY 1"
             ),
             [
+                # KAM-537: a consola mostra a loja que parou antes de existir. So a executa o `kamba_breakglass`, escreve
+                # ela propria a variavel nos dois sentidos, e so sai o que a `v_lojas_por_nascer` mostra:
+                # `tests_pagamentos`, `test_as_outras_leituras_nao_passam_a_ver_registos`.
+                ("breakglass_ler",),
                 ("registo_caso_por_chave",),
                 ("registo_caso_vivo_por_nif",),
                 ("registo_casos_vivos_por_telefone",),

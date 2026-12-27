@@ -734,7 +734,7 @@ class TestCatalogoReal(ComBase):
                 # KAM-236: a das buscas do registo, so de leitura, so para o
                 # dono das tabelas e so com a variavel que as cinco funcoes
                 # `SECURITY DEFINER` da `0084` ligam: e o que as deixa ver o caso
-                # de outro tenant, e so a elas (o X-04 mede o dono sem contexto).
+                # de outro tenant, e so a elas e a `breakglass_ler` em `por-nascer` (KAM-537; o X-04 mede o dono sem contexto).
                 # O `kamba_app` continua so com a `tenant_iso` («r» < «t»).
                 ("onboarding_case", "registo_busca", "SELECT", "{kamba_migrator}"),
                 ("onboarding_case", "tenant_iso", "ALL", "{public}"),
