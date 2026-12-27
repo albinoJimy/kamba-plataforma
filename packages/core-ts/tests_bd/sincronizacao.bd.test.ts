@@ -602,15 +602,21 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
       // Trocar de número sem ninguém o soltar dá o mesmo: as falhas do anterior também não contam para este.
       await admin.query("UPDATE platform.onboarding_smoke SET resultado = 'falhou', causa = 'sem_resposta', fechada_em = now() WHERE onboarding_id = $1 AND resultado = 'pendente'", [r.l.caso]);
       const falhas = () => new RegistoDoTesteSql(lote as never).falhasSeguidas(r.l.caso, new Date());
+      const trocar = async (code: string, prefixo: string) => {
+        await admin.query("UPDATE platform.onboarding_guia SET estado = 'desligado' WHERE onboarding_id = $1", [r.l.caso]);
+        await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [r.l.tenant]);
+        (r.l as { numero: string }).numero = `${prefixo}${errado.slice(2)}`;
+        assert.equal(await r.popup(code), "subscrito");
+      };
       assert.equal(await falhas(), 1);
+      await trocar("code-3", "12");
+      assert.equal(await falhas(), 0);
       await testar();
       await admin.query("UPDATE platform.onboarding_smoke SET resultado = 'ok', fechada_em = now() WHERE onboarding_id = $1 AND resultado = 'pendente'", [r.l.caso]);
       await assert.rejects(testar(), { motivo: "teste_feito" });
-      await admin.query("UPDATE platform.onboarding_guia SET estado = 'desligado' WHERE onboarding_id = $1", [r.l.caso]);
-      (r.l as { numero: string }).numero = `12${errado.slice(2)}`;
-      await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [r.l.tenant]);
-      assert.equal(await r.popup("code-3"), "subscrito");
-      assert.deepEqual([await listada(), await falhas()], [false, 0]);
+      assert.equal(await listada(), true);
+      await trocar("code-4", "13");
+      assert.equal(await listada(), false);
     });
 
     it("a resposta do gwy que se perdeu: repetir encontra o canal de pé e segue", async () => {
