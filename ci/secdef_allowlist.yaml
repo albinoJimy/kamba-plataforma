@@ -762,6 +762,22 @@ funcoes:
       aplica-os o `kamba_batch`. `EXECUTE` so do `kamba_breakglass`.
       `db/tests_pagamentos/test_uma_pessoa_responde_aos_casos.py`.
 
+  - funcao: platform.contratos_por_publicar()
+    adr: ADR-013
+    razao: >-
+      O que a versao instalada traz e ainda nao se publicou dos quatro contratos (KAM-546), para uma pessoa ver antes de
+      publicar. Conta os aceites de todas as lojas pela politica `contratos_por_publicar`, que so a variavel dela abre:
+      devolve numeros, sem nomes nem ids. O `kamba_breakglass`, o unico com `EXECUTE`, nao le tabela nenhuma.
+      `db/tests_pagamentos/test_uma_pessoa_publica_os_contratos.py`.
+
+  - funcao: platform.contrato_publicar(p_tipo text, p_sha256 text, p_vigente_desde timestamp with time zone, p_fundamento text, p_operador text, p_ambiente text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA publica o texto de um contrato (KAM-546). So o que o lote propos, e so se for o que a pessoa viu
+      (`p_sha256`). Recusa outro texto na mesma versao, uma versao que recua, uma data no passado e, em producao, um texto
+      de ensaio. Escreve so na `contract_document`, com quem publicou e a referencia do parecer. `EXECUTE` so do
+      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_publica_os_contratos.py`.
+
   - funcao: platform.confirmadores_das_anomalias(p_desde timestamp with time zone)
     adr: ADR-013
     razao: >-

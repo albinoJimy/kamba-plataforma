@@ -93,6 +93,7 @@ FICHEIROS = (
     "tests_bd/recurso.bd.test.ts",
     # KAM-540: suspender e levantar uma loja, com o aviso ao dono, e o teste que volta a falhar. Antes do lote.
     "tests_bd/casos.bd.test.ts",
+    "tests_bd/contratos_propostos.bd.test.ts",
     # KAM-514: as credenciais do cofre que nada na base aponta.
     "tests_bd/sem_dono.bd.test.ts",
     # KAM-448: a conta e os segredos do atendimento de cada loja, como `kamba_app`.
@@ -134,6 +135,7 @@ GRUPOS = (
     "as credenciais sem dono contra a base (KAM-514)",
     "as mensagens-modelo de uma loja nova",
     "o atendimento de uma loja contra a base (KAM-448)",
+    "os textos dos contratos que esta versão traz (KAM-546)",
 )
 
 #: Os testes que **tem** de ter corrido e passado, pelo nome. Sao a letra dos

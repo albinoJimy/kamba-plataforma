@@ -1392,6 +1392,18 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+        # KAM-546: so o lote propoe; quem publica passa pela `contrato_publicar`.
+        "contract_proposal": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT", "INSERT", "UPDATE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         "contract_acceptance": {
             "kamba_app": {"SELECT", "INSERT"},
             "kamba_batch": {"SELECT"},
@@ -4665,6 +4677,10 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.revisao_limitacao_decidir": {"kamba_breakglass"},
     # KAM-540: uma pessoa responde aos casos que nenhuma outra lista mostra.
     "platform.revisao_caso_responder": {"kamba_breakglass"},
+    # KAM-546: uma pessoa publica os contratos; a do lote e de *trigger*.
+    "platform.contratos_por_publicar": {"kamba_breakglass"},
+    "platform.contrato_publicar": {"kamba_breakglass"},
+    "platform.contract_document_do_lote": set(),
     # KAM-533: o lote le o que a verificacao precisa, e uma pessoa diz que viu.
     "platform.anomalia_marcar_vista": {"kamba_breakglass"},
     "platform.confirmadores_das_anomalias": {"kamba_batch"},

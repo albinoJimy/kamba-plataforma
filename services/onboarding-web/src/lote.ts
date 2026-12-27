@@ -71,6 +71,7 @@ import {
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
 import { ENTREGA } from "./lote/documentos/ciclo.ts";
 import { documentosLigados } from "./lote/documentos/configuracao.ts";
@@ -291,7 +292,10 @@ async function principal(): Promise<void> {
     registarSegundas();
     // KAM-433: o pagamento retido mais antigo, para o alerta. Sem flag: os limites retêm em qualquer ambiente.
     // KAM-495: e a loja com as confirmações paradas há mais tempo, pela mesma volta.
+    // KAM-546: e os textos dos contratos desta imagem, para uma pessoa os publicar, até conseguir uma vez.
+    let contratosPropostos = false;
     const lerAEspera = (): void => {
+      if (!contratosPropostos) void proporContratos(lote, log).then((feito) => (contratosPropostos = feito));
       void RETIDOS.ler(lote, log);
       void SUSPENSAS.ler(lote, log);
       void NUMERO_POR_CONFIRMAR.ler(lote, log);
