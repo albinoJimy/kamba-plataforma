@@ -36,7 +36,7 @@ from .arestas import (
 from .ficha import ler_ficha
 from .leitura import _texto_a_tratar, e_saudacao
 from .perguntas import opcoes_abertas
-from .variantes import ao_comprar, perguntar_outra_vez
+from .variantes import ao_comprar, com_a_escolha_de_agora
 
 
 def _query_de(texto: str) -> str:
@@ -181,9 +181,8 @@ def retrieve(deps: Dependencias):
         return delta
 
     async def com_a_jornada(estado: dict[str, Any]) -> dict[str, Any]:
-        delta = await perguntar_outra_vez(deps, estado, await no(estado))
-        if not delta.get("ofertas"):
-            delta = await com_categorias(deps, estado, delta)
+        delta = await com_categorias(deps, estado, await no(estado))
+        delta = com_a_escolha_de_agora(estado, delta)
         if deps.jornada:
             if "paginacao" not in delta:
                 # KAM-356: um turno que nao listou (pergunta, falha, negociacao)

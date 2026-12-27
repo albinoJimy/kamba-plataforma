@@ -90,6 +90,7 @@ import {
   type OfertaDoPainel,
   type EstadoDaOferta,
   type PedidoDeCotacao,
+  type PrecoTipo,
   type RascunhoDeProduto,
   type Relogio,
   type ResultadoDaPesquisa,
@@ -371,7 +372,7 @@ async function actualizarTermos(
     ? new Date().toISOString()
     : antes.precoAtualizadoAt;
 
-  const acompanham = mudouOPreco ? await comOPrecoDoProduto(r, antes) : [];
+  const acompanham = mudouOPreco ? await comOPrecoDoProduto(r, antes, rascunho.precoTipo) : [];
   const escrita = await comRecusaDeDominio(() =>
     r.repo.noTenant(SQL_ACTUALIZAR_TERMOS, [
       rascunho.sku,
@@ -424,8 +425,9 @@ async function actualizarTermos(
 }
 
 /** As combinações que têm agora o preço do produto, e por isso mudam com ele (KAM-389). */
-async function comOPrecoDoProduto(r: Registo, produto: TermosDaOferta): Promise<readonly string[]> {
-  if (produto.comVariantes !== true) return [];
+async function comOPrecoDoProduto(r: Registo, produto: TermosDaOferta, novo: PrecoTipo): Promise<readonly string[]> {
+  // Só um preço fixo se cobra: com outro, as combinações deixavam de se vender sem o dono dar por isso.
+  if (produto.comVariantes !== true || novo !== "fixo") return [];
   return (await r.repo.noTenant(SQL_COMBINACOES_COM_O_PRECO, [produto.sku])).map((linha) => String(linha["sku"]));
 }
 
@@ -1122,7 +1124,7 @@ export async function alterarOferta(
     return actual.versao === a.versao ? ok(actual) : conflito(actual);
   }
 
-  const acompanham = mudouOPreco ? await comOPrecoDoProduto(r, antes) : [];
+  const acompanham = mudouOPreco ? await comOPrecoDoProduto(r, antes, preco.tipo) : [];
   const escrita = await comRecusaDeDominio(() =>
     r.repo.noTenant(SQL_ALTERAR_OFERTA, [a.sku, preco.tipo, preco.minor, a.versao, mudouOPreco]),
   );

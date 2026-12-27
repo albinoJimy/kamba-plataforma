@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import concurrent.futures
 import json
+import pathlib
+import time
 import unittest
 
 import ligacao
@@ -15,6 +17,7 @@ from tests import factories
 from tests_entrada.encomendas import SKU, EncomendasDoCom
 from tests_entrada.test_entrada import esperar_por
 
+RAIZ = pathlib.Path(__file__).resolve().parents[2]
 POLO = "POLO"
 EIXOS = [{"nome": "Cor", "valores": ["azul", "preto"]}, {"nome": "Tamanho", "valores": ["M", "42"]}]
 
@@ -151,6 +154,52 @@ class TestGravar(ComVariantes):
         self.gravada([], eixos=[])
         self.assertEqual((self.linhas()["POLO"], self.linhas()["POLO-azul"][1]), (("Polo", "publicado", "fixo", 500_000, 0, 0), "arquivado"))
 
+    def test_partir_um_eixo_em_dois_com_os_mesmos_codigos(self) -> None:
+        """«azul M» passa a «azul» e «M»: o codigo da combinacao e o mesmo, e a linha tambem."""
+        num_so = [{"nome": "Modelo", "valores": ["azul M", "preto M"]}]
+        self.gravada([{"valores": ["azul M"], "stock": 4, "precoMinor": None}], eixos=num_so)
+        self.mudar("POLO-azul-m", "stock_reservada = 1")
+        self.gravada([c("azul", "M", 7)])
+        self.assertEqual(self.linhas()["POLO-azul-m"], ("Polo (azul, M)", "publicado", "fixo", 500_000, 7, 1))
+        self.gravada([{"valores": ["azul M"], "stock": 4, "precoMinor": None}], eixos=num_so)
+        self.assertEqual(self.linhas()["POLO-azul-m"], ("Polo (azul M)", "publicado", "fixo", 500_000, 4, 1))
+
+    def test_com_o_stock_por_ponto_uma_combinacao_nao_se_tira(self) -> None:
+        self.gravada([c("azul", "M", 3), c("preto", "M", 3)])
+        self.cursor.execute("INSERT INTO platform.stock_points (tenant_id, nome, actor_type, actor_id) "
+                            "VALUES (%s, 'Armazem', 'owner', 'ensaio') RETURNING id", (self.tenant,))
+        ponto = self.cursor.fetchone()[0]
+        self.cursor.execute("INSERT INTO platform.stock_levels (tenant_id, sku, ponto_id, quantidade) VALUES (%s, 'POLO-azul-m', %s, 3)",
+                            (self.tenant, ponto))
+        self.assertEqual(self.recusada([c("preto", "M", 3)]), ("repartido", "Polo (azul, M)"))
+
+    def test_uma_combinacao_tirada_enquanto_a_encomenda_espera_nao_se_reserva(self) -> None:
+        self.gravada([c("azul", "M", 3), c("preto", "M", 3)])
+        corpo = self.confirmacao_de("POLO-azul-m")
+        with concurrent.futures.ThreadPoolExecutor(1) as fio, ligacao.ligar("admin") as outra:
+            outra.autocommit = False
+            outra.cursor().execute("UPDATE platform.offer_terms SET estado = 'arquivado' WHERE tenant_id = %s AND sku = 'POLO-azul-m'", (self.tenant,))
+            criada = fio.submit(self.chamar, "create-order", corpo)
+            time.sleep(1)
+            self.assertFalse(criada.done(), "a encomenda tinha de esperar pela linha")
+            outra.commit()
+            self.assertNotEqual(criada.result(30)[0], 200)
+        self.assertEqual(self.linhas()["POLO-azul-m"][5], 0)
+
+    def test_um_carrinho_so_se_lembra_com_o_produto_a_venda(self) -> None:
+        self.gravada([c("azul", "M", 3)])
+        self.cursor.execute(
+            "INSERT INTO platform.saved_carts (tenant_id, contact_id, draft_id, total_minor, linhas, expira_at) "
+            "VALUES (%s, %s, 'd-1', 500000, '[{\"sku\": \"POLO-azul-m\", \"qty\": 1}]', now() + interval '1 day') RETURNING saved_cart_id",
+            (self.tenant, self.contacto))
+        carrinho = self.cursor.fetchone()[0]
+        fonte = (RAIZ / "services/com/src/carrinhos/consultas.ts").read_text(encoding="utf-8")
+        vende_se = fonte.split("AS parou,")[1].split(" AS vende_se")[0]
+        for estado, esperado in (("publicado", True), ("pausado", False)):
+            self.mudar(POLO, f"estado = '{estado}'")
+            self.cursor.execute(f"SELECT {vende_se} FROM platform.saved_carts c WHERE c.saved_cart_id = %s", (carrinho,))
+            self.assertEqual(self.cursor.fetchone()[0], esperado)
+
     def test_o_que_se_recusa_nao_escreve_nada(self) -> None:
         self.gravada([c("azul", "M", 3), c("preto", "M", 3)])
         self.mudar("POLO-azul-m", "stock_reservada = 2")
@@ -228,6 +277,9 @@ class TestOProdutoQueMuda(ComVariantes):
         self.cursor.execute("SELECT count(*) FROM platform.events_outbox WHERE tenant_id = %s AND tipo = 'catalog.price_changed' "
                             "AND envelope -> 'payload' ->> 'sku' = 'POLO-azul-m'", (self.tenant,))
         self.assertEqual(self.cursor.fetchone()[0], 2)
+        # Um preco que nao se cobra nao passa para elas: deixavam de se vender.
+        self.assertEqual(self.painel(POLO, preco_tipo="a_partir_de", preco_minor="400000")[0], 200)
+        self.assertEqual(self.linhas()["POLO-azul-m"][2:4], ("fixo", 550_000))
 
     def test_o_stock_do_produto_nao_se_escreve_e_o_da_combinacao_sim(self) -> None:
         self.gravada([c("azul", "M")])

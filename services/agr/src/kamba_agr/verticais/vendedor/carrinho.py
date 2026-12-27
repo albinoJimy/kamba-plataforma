@@ -253,7 +253,9 @@ def cart_build(deps: Dependencias):
                 return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
             # KAM-392: um numero tocado e sempre o total da linha, e um duplo toque na mesma
             # lista nao soma duas vezes.
-            return await _comprar(estado, anterior, "", Leitura(int(n)), do_mostrado=True, total=True)
+            return await _carrinho_de(
+                deps, estado, anterior, int(n), do_mostrado=True, total=True
+            )
         escrito = _texto_a_tratar(estado)
         texto = com_codigos(deps, escrito)
         resposta = respondeu_ao_eixo(deps, estado, texto)
@@ -262,7 +264,7 @@ def cart_build(deps: Dependencias):
             delta, combinacao, variante = await responder_ao_eixo(deps, estado, resposta)
             if combinacao is None:
                 return delta or {}
-            leitura = ler_quantidade(resposta.resto, combinacao["nome"])
+            leitura = ler_quantidade(resposta.resto, combinacao["nome"], resposta=True)
             return {**variante, **await _carrinho_de(deps, estado, combinacao, leitura.valor)}
         perguntado = _pergunta_da_quantidade(deps, estado)
         if perguntado is not None and _so_fala_do_artigo(texto, perguntado["nome"]):
@@ -316,7 +318,6 @@ def cart_build(deps: Dependencias):
         leitura: Leitura,
         *,
         do_mostrado: bool,
-        total: bool = False,
         perguntar: bool = False,
     ) -> dict[str, Any]:
         """O carrinho do artigo, ou o que falta saber: a combinacao (KAM-389) e depois a quantidade.
@@ -336,9 +337,7 @@ def cart_build(deps: Dependencias):
         if quantidade is None and do_mostrado and not deps.varias_linhas:
             # KAM-471: «sim, quero pedir» com tres no carrinho confirma as tres, e nao uma.
             quantidade = _unidades_no_carrinho(deps, estado, str(artigo.get("sku")))
-        carrinho = await _carrinho_de(
-            deps, estado, artigo, quantidade, do_mostrado=do_mostrado, total=total
-        )
+        carrinho = await _carrinho_de(deps, estado, artigo, quantidade, do_mostrado=do_mostrado)
         return {**variante, **carrinho}
 
     return no

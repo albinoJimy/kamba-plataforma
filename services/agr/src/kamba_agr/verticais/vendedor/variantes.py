@@ -33,9 +33,8 @@ from .apoio import REPETICOES_DE_UPSTREAM, Dependencias, _aviso_do_erro, _avisos
 from .arestas import ARTIGO_EM_FALTA, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK
 from .escolha import _so_fala_do_artigo
 from .ficha import tocou_em
-from .leitura import nomeia_artigo
 from .perguntas import contar, perguntar
-from .quantidade import ler_quantidade
+from .quantidade import UNIDADES_DE_VENDA, ler_quantidade
 from .textos import TEXTOS_DAS_VARIANTES
 
 #: O que cabe numa lista, e quantos vao em cada pagina quando nao cabe: a ultima linha e o «Ver mais».
@@ -68,11 +67,17 @@ class Passo:
     motivo: str | None = None
 
 
-def decidir(v: Variantes, anteriores: Mapping[str, str], novas: Mapping[str, str]) -> Passo:
+def decidir(
+    v: Variantes,
+    anteriores: Mapping[str, str],
+    novas: Mapping[str, str],
+    por_dizer: frozenset[str] = frozenset(),
+) -> Passo:
     """O passo seguinte de um produto com variantes.
 
     Responder a um eixo por escolher respeita o que ja se escolheu: um valor que nao casa com isso
     recusa-se, e volta a perguntar-se esse eixo. **Trocar** um eixo ja escolhido manda no resto.
+    Um eixo `por_dizer` pergunta-se, mesmo que so lhe reste um valor.
     """
     ordem = {e.chave: n for n, e in enumerate(v.eixos)}
 
@@ -83,9 +88,9 @@ def decidir(v: Variantes, anteriores: Mapping[str, str], novas: Mapping[str, str
     if not com_stock:
         return Passo()
     troca = any(anteriores.get(e, valor) != valor for e, valor in novas.items())
-    antes = {e: valor for e, valor in anteriores.items() if e not in novas}
+    antes = {e: valor for e, valor in anteriores.items() if e not in novas and e not in por_dizer}
     escolhas: dict[str, str] = {}
-    recusados: set[str] = set()
+    recusados = set(por_dizer)
     motivo: str | None = None
     for e, valor in (*novas.items(), *antes.items()) if troca else (*antes.items(), *novas.items()):
         if e not in ordem:
@@ -114,11 +119,23 @@ def decidir(v: Variantes, anteriores: Mapping[str, str], novas: Mapping[str, str
 
 #: Um valor que sozinho numa frase nao se percebe: «m», «xl», «42». «500 ml» e «azul» percebem-se.
 _FRACO: Final = re.compile(r"[a-z]{1,3}|\d+(?:-\d+)*|\d{1,2}[a-z]{1,3}")
-#: Um tamanho que o produto pode nao ter: responde a pergunta, e nao e um artigo novo.
+#: Um tamanho, tambem o que o produto nao tem: responde a pergunta, e nao e uma quantidade.
 _TAMANHO: Final = re.compile(r"\d{1,3}|x{0,4}[sl]|\d?x{1,4}[sl]|m")
+#: As cores que se pedem pelo nome. Uma que o produto nao tem recusa-se, em vez de se ir a pesquisa.
+_CORES: Final = frozenset(
+    "azul pret branc verde vermelh encarnad amarel ros rox lilas cinzent cinz castanh laranj beg dourad pratead creme bordo".split()
+)
+#: Entre o nome do eixo, ou a cor, e o valor: «tamanho e o 42», «preto, numero 42».
+_LIGA: Final = frozenset("o a os as e de do da n numero em tamanho tam cor".split())
+#: O que nega um valor que venha ate tres palavras depois: «nao quero o preto», «sem ser azul».
+_NEGA: Final = frozenset("nao sem menos excepto exceto nem".split())
+_HA: Final = frozenset("tem teem ha existe".split())
+#: Um numero logo a seguir e quantos quer: «quero 12».
+_VERBOS: Final = frozenset("quero queria comprar levo preciso sao mais dou da-me".split())
 #: O que se escreve a volta de um valor, alem das palavras de compra.
-_A_VOLTA: Final = frozenset("tem teem ha em cor tamanho tam numero n nao esta existe".split())
-_COMPRA: Final = re.compile(r"\b(?:quero|queria|comprar|levo|preciso|unidades?|pares?|pecas?)\b")
+_A_VOLTA: Final = _LIGA | _NEGA | _HA | frozenset("esta ser mas que qualquer tanto faz".split())
+#: Respostas que nao dizem o valor. Repete-se a pergunta, em vez de se ir a pesquisa.
+_SEM_VALOR: Final = re.compile(r"\W*(?:sim|ok|okay|quero|queria|levo|pode ser|qualquer|tanto faz)\b", re.IGNORECASE)
 
 
 def _raiz(palavra: str) -> str:
@@ -131,57 +148,163 @@ def _raiz(palavra: str) -> str:
     return palavra[:-1] if palavra[-1] in "ao" else palavra
 
 
+@dataclass(frozen=True, slots=True)
+class Lido:
+    """O que um texto escolhe. Uma chave que o eixo nao tem e o que o cliente pediu e nao ha."""
+
+    escolhas: dict[str, str] = field(default_factory=dict)
+    #: O texto sem os valores, para la ler a quantidade.
+    resto: str = ""
+    #: Os eixos de que se falou sem escolher: «o preto nao», «M ou L». Perguntam-se.
+    por_dizer: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True, slots=True)
+class _Achado:
+    eixo: str
+    valor: str
+    sitio: range
+    #: 2 com o nome do eixo antes, 1 em resposta a pergunta dele, 0 nos outros casos.
+    forca: int
+
+
 def ler_valores(
     texto: str, eixos: Sequence[Eixo], *, perguntado: str | None = None, nome: str = ""
-) -> tuple[dict[str, str], str]:
-    """Os valores que o texto escolhe, por eixo, e o texto sem eles.
+) -> Lido:
+    """Os valores que o texto escolhe, por eixo.
 
-    Um valor fraco so conta com o nome do eixo antes, ou como resposta a pergunta desse eixo. Uma
-    palavra do nome do produto nao escolhe nada, e dois valores do mesmo eixo tambem nao.
+    **O numero antes da cor e quantos, e o de depois e o tamanho**: «2 azuis 42». Um valor fraco so
+    conta com o nome do eixo antes, em resposta a pergunta dele, ou encostado a outro valor ou ao nome
+    do produto. Uma palavra do nome do produto nao escolhe nada.
     """
-    palavras = [p for p in chave_simples(texto).split("-") if p]
+    palavras: list[str] = []
+    frase: list[int] = []
+    for n, parte in enumerate(re.split(r"[;!?\n]+|[.,](?!\d)", texto)):
+        novas = [p for p in chave_simples(parte).split("-") if p]
+        palavras += novas
+        frase += [n] * len(novas)
     raizes = [_raiz(p) for p in palavras]
     do_nome = {_raiz(p) for p in chave_simples(nome).split("-")}
-    achados: list[tuple[int, int, str, str, int]] = []
-    for eixo in eixos:
+
+    def fraco(valor: Nomeado) -> bool:
+        return bool(_FRACO.fullmatch(valor.chave))
+
+    def sitios(valor: Nomeado) -> list[range]:
+        alvo = [_raiz(p) for p in valor.chave.split("-")]
+        todos = (range(i, i + len(alvo)) for i in range(len(raizes) - len(alvo) + 1))
+        return [s for s in todos if raizes[s.start : s.stop] == alvo and frase[s.start] == frase[s.stop - 1]]
+
+    fortes = {i for e in eixos for v in e.valores if not fraco(v) for s in sitios(v) for i in s}
+    fortes |= {i for i, r in enumerate(raizes) if r in _CORES}
+
+    def rotulo(i: int, eixo: Eixo) -> range:
+        """O nome do eixo antes do valor, ate ele; vazio sem nome."""
+        fim = i
         do_eixo = {_raiz(p) for p in eixo.chave.split("-")} | ({"tam"} if eixo.chave == "tamanho" else set())
-        for valor in eixo.valores:
-            alvo = [_raiz(p) for p in valor.chave.split("-")]
-            for i in range(len(raizes) - len(alvo) + 1):
-                if raizes[i : i + len(alvo)] != alvo:
-                    continue
-                rotulado = bool(do_eixo & set(raizes[max(0, i - 2) : i]))
-                forca = 2 if rotulado else 1 if eixo.chave == perguntado else 0
-                if not forca and (_FRACO.fullmatch(valor.chave) or set(alvo) <= do_nome):
-                    continue
-                achados.append((len(alvo), forca, eixo.chave, valor.chave, i))
+        while i > 0:
+            i -= 1
+            if raizes[i] in do_eixo:
+                return range(i, fim)
+            if palavras[i] not in _LIGA:
+                break
+        return range(0)
+
+    def encostado(sitio: range) -> bool:
+        antes = sitio.start - 1
+        while antes > 0 and palavras[antes] in _LIGA:
+            antes -= 1
+        if antes >= 0 and (antes in fortes or raizes[antes] in do_nome):
+            return True
+        return sitio.stop in fortes and len(palavras[sitio.start]) + (not palavras[sitio.start].isdigit()) > 1
+
+    def quantos(sitio: range) -> bool:
+        return palavras[sitio.stop - 1].isdigit() and sitio.stop < len(palavras) and palavras[sitio.stop] in UNIDADES_DE_VENDA
+
+    def forca(sitio: range, eixo: Eixo, e_fraco: bool) -> int | None:
+        if rotulo(sitio.start, eixo):
+            return 2
+        if e_fraco and quantos(sitio):
+            return None
+        if eixo.chave == perguntado:
+            return 1
+        if e_fraco:
+            return 0 if encostado(sitio) else None
+        return None if {raizes[i] for i in sitio} <= do_nome else 0
+
+    achados = [
+        _Achado(eixo.chave, valor.chave, sitio, quanta)
+        for eixo in eixos
+        for valor in eixo.valores
+        for sitio in sitios(valor)
+        if (quanta := forca(sitio, eixo, fraco(valor))) is not None
+    ]
+    ditas = {i for a in achados for i in a.sitio}
+    for eixo in eixos:
+        # O que o cliente pede e o eixo nao tem.
+        de_cor, com_fracos = eixo.chave in ("cor", "cores"), [v.chave for v in eixo.valores if fraco(v)]
+        for i, palavra in enumerate(palavras):
+            sitio = range(i, i + 1)
+            if i in ditas or (raizes[i] in do_nome and not rotulo(i, eixo)):
+                continue
+            if de_cor and raizes[i] in _CORES:
+                achados.append(_Achado(eixo.chave, palavra, sitio, 0))
+            elif com_fracos and _TAMANHO.fullmatch(palavra) and (quanta := forca(sitio, eixo, True)) is not None:
+                parecido = len(palavra) > 1 or not palavra.isdigit() or any(len(c) == 1 and c.isdigit() for c in com_fracos)
+                if parecido and (quanta == 2 or i == 0 or palavras[i - 1] not in _VERBOS):
+                    achados.append(_Achado(eixo.chave, palavra, sitio, quanta))
+
     # Os mais compridos primeiro («azul marinho» antes de «azul»), e depois os que dizem o eixo.
-    achados.sort(key=lambda a: (-a[0], -a[1]))
+    achados.sort(key=lambda a: (-len(a.sitio), -a.forca))
     usadas: dict[int, tuple[int, int]] = {}
     ditos: dict[str, dict[str, int]] = {}
-    for tamanho, forca, eixo_, valor_, i in achados:
-        sitio = range(i, i + tamanho)
-        if any(usadas.get(p, (tamanho, forca)) != (tamanho, forca) for p in sitio):
+    negados: set[str] = set()
+    ficam: dict[tuple[str, str], set[int]] = {}
+    for a in achados:
+        peso = (len(a.sitio), a.forca)
+        if any(usadas.get(p, peso) != peso for p in a.sitio):
             continue
-        usadas.update(dict.fromkeys(sitio, (tamanho, forca)))
-        do_mesmo = ditos.setdefault(eixo_, {})
-        do_mesmo[valor_] = max(forca, do_mesmo.get(valor_, 0))
+        usadas.update(dict.fromkeys(a.sitio, peso))
+        if _negado(palavras, frase, a.sitio):
+            negados.add(a.eixo)
+            continue
+        do_mesmo = ditos.setdefault(a.eixo, {})
+        do_mesmo[a.valor] = max(a.forca, do_mesmo.get(a.valor, 0))
+        ficam.setdefault((a.eixo, a.valor), set()).update(a.sitio)
     escolhas: dict[str, str] = {}
-    for eixo_, valores in ditos.items():
-        maior = max(valores.values())
-        [*fortes] = (valor for valor, forca in valores.items() if forca == maior)
-        if len(fortes) == 1:
-            escolhas[eixo_] = fortes[0]
+    for eixo in eixos:
+        valores = ditos.get(eixo.chave, {})
+        maior = max(valores.values(), default=0)
+        fortes_ = [valor for valor, quanta in valores.items() if quanta == maior]
+        if len(fortes_) == 1:
+            escolhas[eixo.chave] = fortes_[0]
     # O mesmo sitio a dizer dois eixos nao escolhe nenhum.
-    em = {e: {i for _, _, x, valor, i in achados if x == e and valor == escolhas[e]} for e in escolhas}
+    em = {e: ficam[(e, valor)] for e, valor in escolhas.items()}
     for e in tuple(escolhas):
         if any(em[e] & em[outro] for outro in em if outro != e):
             escolhas.pop(e)
-    ficam = set()
-    for tamanho, _, eixo_, valor_, i in achados:
-        if escolhas.get(eixo_) == valor_:
-            ficam.update(range(i, i + tamanho))
-    return escolhas, " ".join(p for i, p in enumerate(palavras) if i not in ficam)
+    # Um numero que perdeu para outro valor do mesmo eixo e quantos: «3 do tamanho 4».
+    for eixo_, valor in escolhas.items():
+        for outro, sitio in ficam.items():
+            if outro[0] == eixo_ and outro[1] != valor:
+                for i in sitio:
+                    if palavras[i].isdigit():
+                        usadas.pop(i, None)
+    # Sem o nome do eixo tambem: em «tamanho 4, 3 unidades» o que fica e «3 unidades».
+    dos_eixos = {i for a in achados for e in eixos if e.chave == a.eixo for i in rotulo(a.sitio.start, e)}
+    return Lido(
+        escolhas,
+        " ".join(p for i, p in enumerate(palavras) if i not in usadas and i not in dos_eixos),
+        frozenset((negados | set(ditos)) - set(escolhas)),
+    )
+
+
+def _negado(palavras: Sequence[str], frase: Sequence[int], sitio: range) -> bool:
+    """«nao quero o preto», «sem ser azul» e «preto nao»; e nao «nao tem em azul?» nem «nao, o preto»."""
+    esta = frase[sitio.start]
+    for i in range(max(0, sitio.start - 3), sitio.start):
+        if frase[i] == esta and palavras[i] in _NEGA and palavras[i + 1] not in _HA:
+            return True
+    return sitio.stop < len(palavras) and frase[sitio.stop] == esta and palavras[sitio.stop] == "nao"
 
 
 def guardada(deps: Dependencias, estado: Mapping[str, Any]) -> Mapping[str, Any] | None:
@@ -198,72 +321,50 @@ def _eixos_de(variante: Mapping[str, Any]) -> tuple[Eixo, ...]:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class Resposta:
-    """O que uma frase responde a pergunta de um eixo."""
-
-    escolhas: dict[str, str]
-    #: O texto sem os valores, para la ler a quantidade.
-    resto: str
-    #: Um tamanho que o produto nao tem.
-    inexistente: bool = False
-
-
-def respondeu_ao_eixo(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> Resposta | None:
+def respondeu_ao_eixo(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> Lido | None:
     """O que o texto responde ao «Que tamanho quer?», ou `None` se fala de outra coisa.
 
-    Le-se antes de se ler uma quantidade: «42» e o tamanho, e nao quarenta e duas unidades.
+    Le-se antes de se ler uma quantidade: «42» e o tamanho, e nao quarenta e duas unidades. Sem
+    escolhas nem `por_dizer` e um «sim» ou um «quero 2»: so valem com a pergunta a vista.
     """
     variante = guardada(deps, estado)
     if variante is None or not variante.get("pergunta") or not texto.strip():
         return None
-    perguntado = str(variante["pergunta"])
     eixos = _eixos_de(variante)
-    escolhas, resto = ler_valores(texto, eixos, perguntado=perguntado, nome=variante["nome"])
+    lido = ler_valores(texto, eixos, perguntado=str(variante["pergunta"]), nome=variante["nome"])
     a_volta = _A_VOLTA | {p for e in eixos for p in e.chave.split("-")}
-    palavras = [p for p in resto.split() if p not in a_volta]
-    valores = next((e.valores for e in eixos if e.chave == perguntado), ())
-    por_achar = [p for p in palavras if _TAMANHO.fullmatch(p)]
-    if not _so_fala_do_artigo(" ".join(p for p in palavras if p not in por_achar), variante["nome"]):
+    palavras = " ".join(p for p in lido.resto.split() if p not in a_volta and not p.isdigit())
+    if not _so_fala_do_artigo(palavras, variante["nome"]):
         return None
-    if escolhas:
-        return Resposta(escolhas, resto)
-    if por_achar and any(_FRACO.fullmatch(valor.chave) for valor in valores):
-        # «quero 2» sao duas unidades, por mais que o produto se venda por numeros.
-        return Resposta({}, resto, inexistente=not _COMPRA.search(resto))
-    if _COMPRA.search(resto) and ler_quantidade(resto).valor is not None:
-        return Resposta({}, resto)
-    return None
+    if lido.escolhas or lido.por_dizer:
+        return lido
+    sem_valor = _SEM_VALOR.match(texto) or ler_quantidade(lido.resto).valor is not None
+    return lido if sem_valor and "?" not in texto else None
 
 
-def curto_a_frente_do_eixo(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
-    """Se uma ou duas palavras soltas, sem pergunta, vem a seguir a pergunta de um eixo."""
-    variante = guardada(deps, estado)
-    if variante is None or not variante.get("pergunta") or "?" in texto:
-        return False
-    return 0 < len(chave_simples(texto).split("-")) <= 2 and nomeia_artigo(texto)
-
-
-def id_da_resposta(estado: Mapping[str, Any], resposta: Resposta) -> str | None:
+def id_da_resposta(estado: Mapping[str, Any], lido: Lido) -> str | None:
     """O id do toque que a frase vale, se so escolher o eixo perguntado."""
     variante = estado["variante"]
-    if list(resposta.escolhas) != [variante["pergunta"]] or any(p.isdigit() for p in resposta.resto.split()):
+    perguntado = variante["pergunta"]
+    if list(lido.escolhas) != [perguntado] or lido.por_dizer or any(p.isdigit() for p in lido.resto.split()):
         return None
-    return f"{PREFIXO_DE_VARIANTE}{variante['sku']}:{variante['pergunta']}:{resposta.escolhas[variante['pergunta']]}"
+    return f"{PREFIXO_DE_VARIANTE}{variante['sku']}:{perguntado}:{lido.escolhas[perguntado]}"
 
 
 # ------------------------------------------------------------------ a leitura no COM, e o delta
 
 
-async def _ler(deps: Dependencias, estado: Mapping[str, Any], sku: str) -> Variantes | None:
+async def _ler(
+    deps: Dependencias, estado: Mapping[str, Any], sku: str, *, repeticoes: int = REPETICOES_DE_UPSTREAM
+) -> Variantes | None:
     """As variantes, com a repeticao do §6.5. Levanta `VariantesPorLer` se a loja nao responder."""
-    for volta in range(REPETICOES_DE_UPSTREAM + 1):
+    for volta in range(repeticoes + 1):
         try:
             return await asyncio.to_thread(
                 deps.variantes.ler, tenant_id=estado["tenant_id"], sku=sku, turn_id=estado["turn_id"]
             )
         except VariantesPorLer:
-            if volta == REPETICOES_DE_UPSTREAM:
+            if volta == repeticoes:
                 contar(deps, estado, "variante", "prazo")
                 raise
     raise AssertionError("inalcancavel")
@@ -301,7 +402,6 @@ def _perguntar_o_eixo(
     v: Variantes,
     passo: Passo,
     *,
-    motivo: str | None = None,
     depois_de: str | None = None,
 ) -> dict[str, Any]:
     """O delta da pergunta de um eixo. O artigo a mostrar e de quem chama."""
@@ -324,7 +424,7 @@ def _perguntar_o_eixo(
         "draft": {
             "variante": {
                 "sku": v.sku,
-                "motivo": motivo or passo.motivo,
+                "motivo": passo.motivo,
                 "escolhas": " · ".join(ditas),
                 "pergunta": TEXTOS_DAS_VARIANTES["qual"].format(eixo=eixo),
                 "valores": linhas,
@@ -404,7 +504,7 @@ async def _o_simples(deps: Dependencias, estado: Mapping[str, Any], sku: str) ->
 
 
 async def responder_ao_eixo(
-    deps: Dependencias, estado: Mapping[str, Any], resposta: Resposta
+    deps: Dependencias, estado: Mapping[str, Any], lido: Lido
 ) -> tuple[dict[str, Any] | None, dict[str, str] | None, dict[str, Any]]:
     """`(delta, None, _)`, ou `(None, combinacao, variante)` quando a frase tambem traz a quantidade."""
     antes = estado["variante"]
@@ -414,11 +514,10 @@ async def responder_ao_eixo(
         return _por_ler(estado), None, {}
     if v is None or not v.eixos:
         return await _o_simples(deps, estado, antes["sku"]), None, {}
-    passo = decidir(v, antes["escolhas"], resposta.escolhas)
-    if passo.combinacao is not None and ler_quantidade(resposta.resto, v.nome).valor is not None:
-        return None, _da_combinacao(passo.combinacao), _lembrar(deps, estado, v, passo)
-    motivo = INEXISTENTE if resposta.inexistente else None
-    return await _seguir(deps, estado, v, passo, motivo=motivo), None, {}
+    passo = decidir(v, antes["escolhas"], lido.escolhas, lido.por_dizer)
+    if passo.combinacao is not None and ler_quantidade(lido.resto, v.nome, resposta=True).valor is not None:
+        return None, _da_combinacao(passo.combinacao), {"variante": _lembrar(deps, estado, v, passo)}
+    return await _seguir(deps, estado, v, passo), None, {}
 
 
 def _da_combinacao(c: Combinacao) -> dict[str, str]:
@@ -438,16 +537,17 @@ async def a_combinacao(
     if deps.variantes is None or artigo.get("preco_tipo") == "sob_consulta" or (antes and antes.get("escolhido") == sku):
         return artigo, {}, None, texto
     try:
-        v = await _ler(deps, estado, sku)
+        # Sem repetir: um artigo simples nao paga duas esperas por uma leitura de que nao precisa.
+        v = await _ler(deps, estado, sku, repeticoes=REPETICOES_DE_UPSTREAM if antes and antes["sku"] == sku else 0)
     except VariantesPorLer:
         return artigo, {}, _por_ler(estado) if antes and antes["sku"] == sku else None, texto
     if v is None or not v.eixos or v.sku != sku:
         return artigo, {}, None, texto
-    escolhas, resto = ler_valores(texto, v.eixos, nome=v.nome)
-    passo = decidir(v, {}, escolhas)
+    lido = ler_valores(texto, v.eixos, nome=v.nome)
+    passo = decidir(v, {}, lido.escolhas, lido.por_dizer)
     if passo.combinacao is None:
         return artigo, {}, await _seguir(deps, estado, v, passo), texto
-    return _da_combinacao(passo.combinacao), {"variante": _lembrar(deps, estado, v, passo)}, None, resto
+    return _da_combinacao(passo.combinacao), {"variante": _lembrar(deps, estado, v, passo)}, None, lido.resto
 
 
 async def ao_comprar(deps: Dependencias, estado: Mapping[str, Any], delta: dict[str, Any]) -> dict[str, Any]:
@@ -466,31 +566,6 @@ async def ao_comprar(deps: Dependencias, estado: Mapping[str, Any], delta: dict[
     if passo.combinacao is not None:
         return {**delta, **await _escolhida(deps, estado, v, passo)}
     return delta if passo.eixo is None else {**delta, **_perguntar_o_eixo(deps, estado, v, passo)}
-
-
-async def perguntar_outra_vez(
-    deps: Dependencias, estado: Mapping[str, Any], delta: dict[str, Any]
-) -> dict[str, Any]:
-    """O `delta` de uma pesquisa: «verde» sem nenhum verde na loja responde ao «Que cor quer?»."""
-    antes = guardada(deps, estado)
-    if antes is None:
-        return delta
-    if delta.get("ofertas"):
-        return dict(delta, variante=None)  # o cliente ja fala de outro artigo
-    avisos = set(delta.get("avisos") or ()) - set(estado.get("avisos") or ())
-    if not antes.get("pergunta") or avisos or estado.get("input_kind") == "interactive":
-        return delta
-    try:
-        v = await _ler(deps, estado, antes["sku"])
-    except VariantesPorLer:
-        return delta
-    if v is None:
-        return delta
-    passo = decidir(v, antes["escolhas"], {})
-    if passo.eixo is None:
-        return delta
-    pergunta = _perguntar_o_eixo(deps, estado, v, passo, motivo=INEXISTENTE)
-    return {**delta, "ofertas": (_produto(v),), **pergunta}
 
 
 #: O que o COM diz de uma combinacao que deixou de se vender, ou de um produto que passou a te-las.
@@ -543,7 +618,7 @@ def e_um_valor(prefixo: str, valor: str) -> bool:
 
 
 def com_a_escolha_de_agora(estado: Mapping[str, Any], delta: dict[str, Any]) -> dict[str, Any]:
-    """O `delta` do `cart_build` sem a escolha de um produto de que o cliente ja nao fala."""
+    """O `delta` de uma compra ou de uma pesquisa sem a escolha de um produto de que o cliente ja nao fala."""
     antes = estado.get("variante")
     ofertas = {o["sku"] for o in delta.get("ofertas") or ()}
     if not antes or "variante" in delta or not ofertas or ofertas & {antes.get("sku"), antes.get("escolhido")}:
@@ -584,13 +659,12 @@ def blocos_da_variante(variante: Mapping[str, Any]) -> tuple[list[dict[str, Any]
 
 
 __all__ = [
-    "Resposta",
+    "Lido",
     "a_combinacao",
     "ao_comprar",
     "blocos_da_variante",
     "chave_simples",
     "com_a_escolha_de_agora",
-    "curto_a_frente_do_eixo",
     "decidir",
     "e_um_valor",
     "guardada",
@@ -598,7 +672,6 @@ __all__ = [
     "ler_valores",
     "outra_combinacao",
     "pergunta_do_turno",
-    "perguntar_outra_vez",
     "quer_a_quantidade",
     "respondeu_ao_eixo",
     "responder_ao_eixo",

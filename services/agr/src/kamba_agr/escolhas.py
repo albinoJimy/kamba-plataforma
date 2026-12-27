@@ -357,7 +357,7 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
     if REFAZER.match(frase):
         # «Refazer pedido» com varios no ecra: mostram-se esses, para ele dizer qual (KAM-477).
         return tuple(o for o in elegiveis if o.id.startswith(PREFIXO_DE_REFAZER))
-    if not aberta.em_lista and not all(o.id.startswith("var:") for o in elegiveis):
+    if not aberta.em_lista and (sem_det.isdigit() or not all(o.id.startswith("var:") for o in elegiveis)):
         return ()  # os botoes nao tem ordem a vista: «o primeiro» do resumo era o «Confirmar»
     # KAM-389: o `var:{sku}:{eixo}:+{valor}` e o «Ver mais» dos valores.
     ordenadas = tuple(o for o in elegiveis if not o.id.startswith(SAIDAS) and ":+" not in o.id)

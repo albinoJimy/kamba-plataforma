@@ -294,6 +294,103 @@ class TestOQueNaoSeVende(unittest.TestCase):
         self.assertIn("Que cor quer?", c.texto)
 
 
+class TestORevisorMediu(unittest.TestCase):
+    """As frases da revisao adversarial de 2026-12-27, cada uma com o que comprava antes."""
+
+    def perguntou(self, c: Conversa, final: dict[str, Any], eixo_: str) -> None:
+        self.assertIn(f"Que {eixo_} quer?", c.texto)
+        self.assertEqual(itens(final), ())
+
+    def test_o_tamanho_dito_com_a_cor_nao_e_uma_quantidade(self) -> None:
+        for frase in ("preto 42", "preto, número 42", "preta tamanho 42", "preto 38"):
+            with self.subTest(frase=frase):
+                c = polo()
+                c.toca("art:comprar:polo")
+                self.perguntou(c, c.turno(frase), "tamanho")
+                self.assertIn(T["inexistente"], c.texto)
+        for frase in ("quero comprar a camisa polo preta 42", "quero comprar a camisa polo preta 38"):
+            with self.subTest(frase=frase):
+                c = polo()
+                self.perguntou(c, c.turno(frase), "tamanho")
+                self.assertIn(T["inexistente"], c.texto)
+
+    def test_o_que_o_cliente_recusou_nao_se_escolhe(self) -> None:
+        for frase in (
+            "quero comprar a camisa polo, preta não",
+            "quero comprar camisa polo que não seja preta",
+            "quero comprar a camisa polo mas não azul",
+            "quero comprar camisa polo sem ser azul",
+        ):
+            with self.subTest(frase=frase):
+                c = polo()
+                self.perguntou(c, c.turno(frase), "cor")
+        for frase in ("o preto não", "azul não", "não quero a preta", "não quero azul"):
+            with self.subTest(frase=frase):
+                c = polo()
+                c.toca("art:comprar:polo")
+                final = c.turno(frase)
+                self.perguntou(c, final, "cor")
+                self.assertNotIn(T["inexistente"], c.texto)
+        c = polo()
+        c.toca("art:comprar:polo")
+        c.turno("não quero azul, quero preto")
+        self.assertEqual(ids(c)[0], "qty:polo-preto-m:1")
+
+    def test_recusar_um_valor_nao_esvazia_o_carrinho(self) -> None:
+        c = polo(varias_linhas=True)
+        c.turno("quero comprar cabo usb")
+        c.toca("art:comprar:polo")
+        self.assertEqual(itens(c.turno("não quero a preta")), (("cabo", 1),))
+
+    def test_outro_assunto_com_a_pergunta_aberta_nao_ouve_que_nao_ha_essa_opcao(self) -> None:
+        for frase in ("quero pagar", "qual o preço?", "tem foto?", "obrigado", "têm sapatos?", "outro produto", "quanto custa o 42?"):
+            with self.subTest(frase=frase):
+                c, simples = polo(classificador=lambda *_a: "outro"), Conversa(CABO, fichas=Fichas(), classificador=lambda *_a: "outro")
+                c.toca("art:comprar:polo")
+                simples.toca("art:comprar:cabo")
+                c.turno(frase)
+                simples.turno(frase)
+                self.assertNotIn(T["inexistente"], c.texto)
+                self.assertTrue(c.texto)
+
+    def test_um_numero_a_frente_de_uma_cor_nao_e_a_posicao(self) -> None:
+        for frase in ("2", "quero 2", "sim", "ok", "pode ser", "tanto faz", "qualquer uma"):
+            with self.subTest(frase=frase):
+                c = polo(classificador=lambda *_a: "outro")
+                c.toca("art:comprar:polo")
+                self.perguntou(c, c.turno(frase), "cor")
+
+    def test_dois_tamanhos_pedem_um_de_cada_vez(self) -> None:
+        c = polo()
+        c.toca("art:comprar:polo")
+        c.toca("var:polo:cor:azul")
+        self.perguntou(c, c.turno("42 e M"), "tamanho")
+        self.assertNotIn(T["inexistente"], c.texto)
+
+    def test_tamanhos_pequenos_e_quantidades(self) -> None:
+        numeros = [str(n) for n in range(2, 7)]
+        stock = {f"tenis-{n}": 9 for n in numeros}
+        for frase in ("tamanho 4, 3 unidades", "3 pares do 4", "3 do tamanho 4"):
+            with self.subTest(frase=frase):
+                c = conversa(Loja(produto("tenis", "Tenis", (eixo("Tamanho", *numeros),), {(n,): 9 for n in numeros})), stock)
+                c.toca("art:comprar:tenis")
+                self.assertEqual(itens(c.turno(frase)), (("tenis-4", 3),))
+
+    def test_a_resposta_com_quantidade_deixa_a_escolha_guardada(self) -> None:
+        c = polo()
+        c.turno("quero comprar camisa polo azul")
+        self.assertEqual(c.turno("quero 2 do tamanho 42")["variante"]["escolhido"], "polo-azul-42")
+
+    def test_um_artigo_simples_nao_paga_duas_leituras(self) -> None:
+        loja = Loja(POLO)
+        c = conversa(loja, STOCK_DO_POLO, CABO)
+        loja.falhas = 9
+        c.turno("quero comprar cabo usb")
+        self.assertEqual(len(loja.lidas), 1)
+        c.toca("qty:cabo:2")
+        self.assertEqual(len(loja.lidas), 1, "quem recusa um produto com variantes e o COM")
+
+
 class TestALojaNaoResponde(unittest.TestCase):
     def test_uma_falha_repete_se_e_o_cliente_nao_da_por_isso(self) -> None:
         loja = Loja(POLO)
@@ -333,6 +430,7 @@ class TestALojaNaoResponde(unittest.TestCase):
         loja.falhas = 2
         c.toca("art:comprar:polo")
         self.assertEqual(ids(c)[0], "qty:polo:1")
+        c.backend.avarias["propose_cart"] = [VALIDATION_ERROR]  # o que o COM diz do produto
         final = c.toca("qty:polo:1")
         self.assertIn("Que cor quer?", c.texto)
         self.assertIsNone(final.get("cart"))
@@ -477,16 +575,35 @@ class TestRegras(unittest.TestCase):
             ("2", None, {}),
             ("tam 42", None, {"tamanho": "42"}),
             ("quero 2 do tamanho 42", "tamanho", {"tamanho": "42"}),
-            ("preta m", "cor", {"cor": "preto"}),
+            ("preta m", "cor", {"cor": "preto", "tamanho": "m"}),
             ("preta m", "tamanho", {"cor": "preto", "tamanho": "m"}),
+            ("2 azuis 42", None, {"cor": "azul", "tamanho": "42"}),
+            ("2 azuis", None, {"cor": "azul"}),
+            ("azul 42 unidades", None, {"cor": "azul"}),
+            ("42 azul", None, {"cor": "azul", "tamanho": "42"}),
+            ("preto, numero 38", None, {"cor": "preto", "tamanho": "38"}),
+            ("verde", "cor", {"cor": "verde"}),
+            ("quero 12", "tamanho", {}),
+            ("tamanho 42, 2 unidades", "tamanho", {"tamanho": "42"}),
+            ("2 pares do 42", "tamanho", {"tamanho": "42"}),
+            ("azul não, preto", "cor", {"cor": "preto"}),
+            ("não tem em azul?", "cor", {"cor": "azul"}),
+            ("não, o preto", "cor", {"cor": "preto"}),
+            ("sem ser azul", "cor", {}),
         ):
             with self.subTest(texto=texto, perguntado=perguntado):
-                self.assertEqual(ler_valores(texto, cores, perguntado=perguntado)[0], esperado)
+                self.assertEqual(ler_valores(texto, cores, perguntado=perguntado).escolhas, esperado)
+
+    def test_o_que_se_recusa_ou_se_diz_em_dobro_pergunta_se(self) -> None:
+        cores = (eixo("Cor", "Azul", "Preto"), eixo("Tamanho", "M", "42"))
+        for texto, eixos in (("o preto não", {"cor"}), ("menos o preto", {"cor"}), ("42 e M", {"tamanho"}), ("azul", set())):
+            with self.subTest(texto=texto):
+                self.assertEqual(ler_valores(texto, cores, perguntado="tamanho").por_dizer, eixos)
 
     def test_uma_palavra_do_nome_nao_escolhe(self) -> None:
         cor = (eixo("Cor", "Preto", "Branco"),)
-        self.assertEqual(ler_valores("quero o perfume preto", cor, nome="Perfume Preto")[0], {})
-        self.assertEqual(ler_valores("quero o perfume preto cor preto", cor, nome="Perfume Preto")[0], {"cor": "preto"})
+        self.assertEqual(ler_valores("quero o perfume preto", cor, nome="Perfume Preto").escolhas, {})
+        self.assertEqual(ler_valores("quero o perfume preto cor preto", cor, nome="Perfume Preto").escolhas, {"cor": "preto"})
 
     def test_a_forma_simples_e_a_do_com(self) -> None:
         """Os mesmos casos de `chaveSimples` (`services/com/src/produtos/variantes.ts`)."""

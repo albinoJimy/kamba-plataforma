@@ -104,7 +104,7 @@ export type CampoDasVariantes = "nome" | "eixos" | "valores" | "combinacoes" | "
  * sem_categoria     sem categoria nada se põe à venda
  * sem_preco         a combinação não tem preço, e o produto não tem um preço fixo
  * reservado         tira-se uma combinação, ou o produto simples, com unidades reservadas
- * repartido         o stock do produto está repartido por pontos: juntá-lo primeiro
+ * repartido         o stock do produto, ou de uma combinação que se tira, está repartido por pontos: juntá-lo primeiro
  * stock_por_ponto   o stock desta combinação diz-se por ponto
  * abaixo            menos stock do que o reservado
  * sku_ocupado       o código que a combinação teria é de outro produto
@@ -423,11 +423,23 @@ async function gravarTudo(
   const precoDoPai = pai["preco_tipo"] === "fixo" ? minor(pai["preco_minor"]) : null;
   if (novas.combinacoes.length > 0 && pai["categoria"] === null) throw new RecusadaError("sem_categoria");
 
+  // Com outro número de eixos nenhuma antiga serve, mesmo que a nova fique com o código dela: sai, e volta com os
+  // valores novos. A `variantes_definir` recusa-se a correr com combinações vivas do tamanho antigo.
+  const outroTamanho = vistas.eixos.length !== novas.eixos.length;
   for (const linha of presas) {
     const filha = String(linha["sku"]);
     if (pedidas.has(filha) && (linha["variante_de"] !== sku || linha["deleted_at"] !== null)) throw new RecusadaError("sku_ocupado", filha);
-    if (pedidas.has(filha) || linha["variante_de"] !== sku || linha["estado"] === "arquivado" || linha["deleted_at"] !== null) continue;
-    if ((minor(linha["stock_reservada"]) ?? 0n) > 0n) throw new RecusadaError("reservado", String(linha["nome"]));
+    if (linha["variante_de"] !== sku || linha["estado"] === "arquivado" || linha["deleted_at"] !== null) continue;
+    if (pedidas.has(filha)) {
+      if (!outroTamanho) continue;
+      daqui.set(filha, { ...linha, estado: "arquivado" });
+    } else {
+      if ((minor(linha["stock_reservada"]) ?? 0n) > 0n) throw new RecusadaError("reservado", String(linha["nome"]));
+      // Uma arquivada não tem página onde se junte o stock, e ao voltar não se lhe podia escrever o número.
+      if ((await cliente.query(SQL_ARTIGO_REPARTIDO, [tenantId, filha])).rows.length > 0) {
+        throw new RecusadaError("repartido", String(linha["nome"]));
+      }
+    }
     await cliente.query(SQL_ARQUIVAR_COMBINACAO, [tenantId, filha]);
   }
 

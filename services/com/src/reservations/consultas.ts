@@ -109,7 +109,8 @@ export const SQL_LER_OFERTA = `
  * Ver a nota do módulo para a razão de não levar `FOR UPDATE` e para o que o
  * `IS NULL` significa. O `RETURNING` traz o estado de depois porque quem chama
  * precisa dele para a linha da reserva e para o evento, e uma segunda leitura
- * via a linha de outra transacção. Um produto com variantes (KAM-389) não se reserva: reserva-se a combinação.
+ * via a linha de outra transacção. Um produto com variantes (KAM-389) não se reserva: reserva-se a combinação,
+ * e só à venda. O dono pode tirá-la enquanto a encomenda espera pela linha dela, e o estado lido antes já não vale.
  */
 export const SQL_RESERVAR = `
   UPDATE platform.offer_terms
@@ -117,6 +118,7 @@ export const SQL_RESERVAR = `
          atualizado_at = clock_timestamp()
    WHERE tenant_id = $1 AND sku = $2
      AND deleted_at IS NULL AND eixos IS NULL
+     AND (variante_de IS NULL OR estado = 'publicado')
      AND (stock_quantidade - stock_reservada >= $3
           OR (stock_quantidade IS NULL AND stock_modo <> 'garantido'))
   RETURNING sku, stock_modo, stock_quantidade, stock_reservada
