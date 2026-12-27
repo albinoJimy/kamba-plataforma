@@ -383,6 +383,11 @@ class Dependencias:
     #: KAM-385. A flag `KAMBA_CODIGO_DO_ARTIGO`: um codigo de barras escrito e uma pesquisa, se a loja
     #: tiver o artigo. Conta com a `ajuda_na_pesquisa`. Desligada por omissao.
     codigo_do_artigo: bool = False
+    #: KAM-413. A flag `KAMBA_SUGESTOES`: quem junta um artigo ao carrinho ve, uma vez, ate tres produtos
+    #: da mesma loja. Conta com a `jornada`, o `tradutor`, que le a resposta escrita, e as `varias_linhas`,
+    #: sem as quais um segundo artigo tomava o lugar do primeiro; e com os filtros do KAM-386, como a ajuda.
+    #: Desligada por omissao. Um «Não, obrigado» que ja esteja no ecra trata-se com ela desligada.
+    sugestoes: bool = False
     #: KAM-383. O registo por loja: `(tenant_id, acontecimento)`, um dos `ACONTECIMENTOS_DA_ENTRADA`.
     registar_entrada: Callable[[str, str], None] | None = None
 
@@ -392,6 +397,8 @@ class Dependencias:
             object.__setattr__(self, "ajuda_na_pesquisa", False)
         if not self.ajuda_na_pesquisa:
             object.__setattr__(self, "codigo_do_artigo", False)
+        if not (self.jornada and self.tradutor and self.varias_linhas):
+            object.__setattr__(self, "sugestoes", False)
         if not self.varias_linhas:
             object.__setattr__(self, "carrinhos_guardados", None)
         if self.moradas is None or not self.varias_linhas:

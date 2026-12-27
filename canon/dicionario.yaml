@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.277"
+versao_dicionario: "1.278"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9937,7 +9937,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, comprovativo:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, dia:{numero_publico}:{AAAA-MM-DD}:{periodo}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, cart:seguir:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, comprovativo:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, dia:{numero_publico}:{AAAA-MM-DD}:{periodo}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9952,6 +9952,7 @@ entradas:
       - "cart:rever:{cart_id}"
       - "cart:nome:{cart_id}"
       - "cart:ponto:{cart_id}"
+      - "cart:seguir:{cart_id}"
       - "refazer:{numero_publico}"
       - "tentar:{numero_publico}"
       - "resto:{numero_publico}"
@@ -9995,6 +9996,7 @@ entradas:
       - "rever"
       - "nome"
       - "ponto"
+      - "seguir"
       - "refazer"
       - "tentar"
       - "resto"
@@ -10056,6 +10058,8 @@ entradas:
       - "sim"
       - "eixo"
       - "valor"
+      - "cart"
+      - "seguir"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -10102,14 +10106,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.28.0"
+    canonico: "1.29.0"
     literais:
-      - "1.28.0"
+      - "1.29.0"
     nomes: []
     nomes_nota:
+      - "sugestao"
+      - "cart"
+      - "draft"
+      - "seguir"
       - "variante"
       - "incerta"
-      - "cart"
       - "ENCOMENDA_POR_CONFIRMAR"
       - "imagem_em"
       - "stage"
@@ -10117,7 +10124,6 @@ entradas:
       - "PONTO_SEM_STOCK"
       - "cat"
       - "ajuda"
-      - "draft"
       - "PEDE_COMPROVATIVO"
       - "anexo"
       - "NADA_NESSE_PRECO"
@@ -34149,6 +34155,84 @@ entradas:
       - "web"
       - "falhado"
       - "ligacao_recusada"
+    variantes_literais: []
+  - seccao: "3.151"
+    conceito: "Interruptor das sugestões"
+    canonico: "KAMBA_SUGESTOES"
+    literais:
+      - "KAMBA_SUGESTOES"
+    nomes:
+      - "KAMBA_SUGESTOES"
+    nomes_nota:
+      - "ligada"
+      - "agr"
+      - "KAMBA_FILTROS_DA_PESQUISA"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.151"
+    conceito: "A loja sugere"
+    canonico: "carrinho.sugerir"
+    literais:
+      - "carrinho.sugerir"
+    nomes:
+      - "carrinho.sugerir"
+    nomes_nota:
+      - "booleano"
+      - "true"
+      - "agr"
+    variantes_literais: []
+  - seccao: "3.151"
+    conceito: "Pedir as sugestões"
+    canonico: "filtros.sugestoes_para"
+    literais:
+      - "filtros.sugestoes_para"
+    nomes:
+      - "filtros.sugestoes_para"
+    nomes_nota:
+      - "search_catalog"
+      - "sku"
+    variantes_literais: []
+  - seccao: "3.151"
+    conceito: "Compradas com ele"
+    canonico: "três pessoas, em 180 dias e nas 1 000 encomendas pagas mais recentes"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.151"
+    conceito: "O que o turno sugere"
+    canonico: "draft.sugestao"
+    literais:
+      - "draft.sugestao"
+    nomes:
+      - "draft.sugestao"
+    nomes_nota:
+      - "sku"
+    variantes_literais: []
+  - seccao: "3.151"
+    conceito: "O carrinho já teve sugestão"
+    canonico: "cart.sugestao = {turno, skus}"
+    literais:
+      - "cart.sugestao"
+      - "turno"
+      - "skus"
+    nomes:
+      - "cart.sugestao"
+      - "turno"
+      - "skus"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.151"
+    conceito: "Seguir sem juntar nada"
+    canonico: "cart:seguir:{cart_id}"
+    literais:
+      - "cart:seguir:{cart_id}"
+    nomes:
+      - "cart"
+      - "seguir"
+      - "cart_id"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

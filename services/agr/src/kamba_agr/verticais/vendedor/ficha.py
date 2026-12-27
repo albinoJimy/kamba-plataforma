@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ... import guardas
-from ...saida import BOTAO_OUTRO_PRODUTO, BOTAO_PROCURAR, PREFIXO_DE_COMPRAR, PREFIXO_DE_DETALHES
+from ...saida import BOTAO_OUTRO_PRODUTO, BOTAO_PROCURAR, PREFIXO_DE_ABRIR, PREFIXO_DE_COMPRAR, PREFIXO_DE_DETALHES
 from ...tls.erros import Fact
 from ...validador.render import sku_cabe_no_id
 from .apoio import Dependencias, _botao_do_turno, _opcao_do_turno
@@ -82,14 +82,23 @@ def ver_detalhes(estado: Mapping[str, Any], sku: str, facts: Sequence[Any]) -> t
 
 
 def perguntar_pelo_artigo(
-    estado: Mapping[str, Any], oferta: Mapping[str, Any], facts: Sequence[Any], *, compravel: bool
+    estado: Mapping[str, Any],
+    oferta: Mapping[str, Any],
+    facts: Sequence[Any],
+    *,
+    compravel: bool,
+    carrinho: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Os botoes do artigo mostrado. A quantidade pergunta-se depois do «Comprar»."""
+    """Os botoes do artigo mostrado. A quantidade pergunta-se depois do «Comprar».
+
+    `carrinho`: o de quem abriu um produto sugerido (KAM-413), que volta a ele em vez de procurar outro.
+    """
     sku = oferta["sku"]
     comprar = (f"{PREFIXO_DE_COMPRAR}{sku}",) if compravel else ()
     # Um preco sob consulta sem a loja a responder a orcamentos: so um colega o diz.
     colega = (BOTAO_HUMANO,) if oferta.get("preco_tipo") == "sob_consulta" else ()
-    ids = (*comprar, *ver_detalhes(estado, sku, facts), BOTAO_OUTRO_PRODUTO)
+    outro = f"{PREFIXO_DE_ABRIR}{carrinho}" if carrinho else BOTAO_OUTRO_PRODUTO
+    ids = (*comprar, *ver_detalhes(estado, sku, facts), outro)
     return [
         {"type": "text", "text": TEXTOS_DA_FICHA["o_que_fazer"]},
         perguntar("artigo", ids=ids, saidas=colega),

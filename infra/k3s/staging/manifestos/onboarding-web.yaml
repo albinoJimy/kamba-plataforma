@@ -121,6 +121,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_SMS_PROVIDER"
                   value: "kassala"
+                - name: "KAMBA_SUGESTOES"
+                  value: "ligada"
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NO_PROXY"

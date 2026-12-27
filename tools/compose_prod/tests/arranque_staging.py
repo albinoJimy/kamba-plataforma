@@ -133,6 +133,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DO_CODIGO_DO_ARTIGO",
     # KAM-389: a `KAMBA_VARIANTES`, opcional (sem ela a flag fica desligada).
     "VARIAVEL_DAS_VARIANTES",
+    # KAM-413: a `KAMBA_SUGESTOES`, opcional (sem ela a flag fica desligada).
+    "VARIAVEL_DAS_SUGESTOES",
     # KAM-361: o `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO",
     # Emenda ao KAM-318: o `KAMBA_PAGUEI_ESCOLHE_O_PEDIDO`, opcional (sem ele a flag fica desligada).

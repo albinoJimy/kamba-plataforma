@@ -539,6 +539,18 @@ def ajuda_na_pesquisa_ligada() -> bool:
     return ligada and os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
 
 
+#: KAM-413. Quem junta um artigo ao carrinho ve ate tres produtos da mesma loja, uma vez por carrinho: so
+#: `ligada` a liga, com a jornada, a `VARIAVEL_DO_TRADUTOR`, a do carrinho de varias linhas e a
+#: `VARIAVEL_DOS_FILTROS`, que escreve a categoria no indice. A loja desliga-as na definicao
+#: `carrinho.sugerir`, que o painel mostra com a mesma variavel.
+VARIAVEL_DAS_SUGESTOES = "KAMBA_SUGESTOES"
+
+
+def sugestoes_ligadas() -> bool:
+    ligada = os.environ.get(VARIAVEL_DAS_SUGESTOES, "") == "ligada"
+    return ligada and os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
+
+
 #: KAM-385. O codigo de barras encontra o artigo, e a referencia tambem sem os hifenes: so `ligada` a
 #: liga, e so com a ajuda na pesquisa, que e quem le a referencia. A base tem de levar a `0149`.
 VARIAVEL_DO_CODIGO_DO_ARTIGO = "KAMBA_CODIGO_DO_ARTIGO"
@@ -1427,6 +1439,7 @@ def main() -> int:
             log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
         ),
         "ajuda_na_pesquisa": ajuda_na_pesquisa_ligada(),
+        "sugestoes": sugestoes_ligadas(),
         "codigo_do_artigo": codigo_do_artigo_ligado(),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.

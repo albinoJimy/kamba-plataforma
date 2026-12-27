@@ -62,8 +62,14 @@ def dizer(cliente, rotulo, mensagem):
     if not linhas:
         raise Falhou("'%s': o AGR nao respondeu" % rotulo)
     ident, texto, opcoes = linhas[0]
-    return {"id": ident, "texto": " ".join(bytes.fromhex(texto).decode().split()),
+    dada = {"id": ident, "texto": " ".join(bytes.fromhex(texto).decode().split()),
             "opcoes": {o["titulo"]: o["id"] for o in json.loads(bytes.fromhex(opcoes).decode())}}
+    # KAM-413: a sugestao toma o lugar do "Confirmar" uma vez por carrinho. Quem mede outra coisa passa a frente.
+    seguir = [i for i in dada["opcoes"].values() if i.startswith("cart:seguir:")]
+    if not seguir or getattr(cliente, "ve_sugestoes", False):
+        return dada
+    return dizer(cliente, "seguir", {"type": "interactive", "interactive": {
+        "type": "list_reply", "list_reply": {"id": seguir[0], "title": "x"}}})
 
 
 def escrever(cliente, texto):

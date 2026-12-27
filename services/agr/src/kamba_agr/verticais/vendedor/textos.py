@@ -286,6 +286,15 @@ TEXTOS_DA_AJUDA: Final = {
     "alternativas": "Da mesma categoria, a loja tem:",
 }
 
+#: KAM-413, *proposta*: o fundador aprova-o antes de a `KAMBA_SUGESTOES` se ligar em producao. Diz porque o
+#: «Confirmar» nao esta nesta mensagem, e onde se segue.
+TEXTOS_DA_SUGESTAO: Final = {
+    "juntar": (
+        "Se quiser juntar mais alguma coisa, a loja também tem estes produtos. "
+        "Para continuar com o pedido, toque em «Não, obrigado»."
+    ),
+}
+
 #: KAM-383, *proposta*: o fundador aprova-os antes de a `KAMBA_MENU_DE_ENTRADA` se ligar. A resposta a
 #: uma saudacao: o que ficou a meio, ou o menu. So saem pelo `safe_reply`, e o numero e o total vem do COM.
 TEXTOS_DA_ENTRADA: Final = {
