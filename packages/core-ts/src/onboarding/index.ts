@@ -142,12 +142,15 @@ export type { PortasDoSemDono, ResultadoDoSemDono } from "./sem_dono.ts";
 
 export {
   ESPERAS_DO_REGISTO_MIN,
+  PEDIDOS_EM_72H,
   REGISTOS_POR_VOLTA,
+  SQL_HERDAR_REGISTO,
   SQL_NUMERO_POR_REGISTAR,
-  SQL_PIN_DO_NUMERO,
+  SQL_REGISTO_ANTERIOR,
   SQL_RECLAMAR_POR_REGISTAR,
   SQL_REGISTADO,
   SQL_REGISTO_FALHADO,
+  apagarPinsDeEncerradas,
   motivoDoRegisto,
   registarNumeros,
 } from "./registo.ts";

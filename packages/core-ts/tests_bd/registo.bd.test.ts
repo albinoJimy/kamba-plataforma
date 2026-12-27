@@ -12,7 +12,7 @@ import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { GraphFalso, Gerador } from "@kamba/meta-sim";
 import type pg from "pg";
 
-import { guiaNaBase } from "../src/guia/index.ts";
+import { AvisosEmMemoria, CapacidadeEmMemoria, GatesEmMemoria, GuiaRecusadoError, PassoGuiado, RevisaoEmMemoria, guiaNaBase } from "../src/guia/index.ts";
 import type { PoolDaInscricao } from "../src/inscricao/index.ts";
 import { Logger } from "../src/logger/index.ts";
 import {
@@ -21,6 +21,7 @@ import {
   Onboarding,
   REF_DA_KEK,
   SQL_NUMERO_POR_REGISTAR,
+  apagarPinsDeEncerradas,
   registarNumeros,
   type Buscar,
   type ClienteSql,
@@ -109,10 +110,11 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
     readonly registo_tentativas: number;
     readonly registo_proxima_em: Date | null;
     readonly registo_motivo: string | null;
+    readonly registo_pedidos: readonly Date[];
   }
   const ver = async (l: Loja, waba = l.waba): Promise<Linha> =>
     (await admin.query<Linha>(
-      `SELECT pin_ref, registado_em, registo_tentativas, registo_proxima_em, registo_motivo
+      `SELECT pin_ref, registado_em, registo_tentativas, registo_proxima_em, registo_motivo, registo_pedidos
          FROM platform.channel_onboarding WHERE tenant_id = $1 AND waba_id = $2`, [l.tenant, waba])).rows[0]!;
   const doNumero = (l: Loja) => pedidos.filter((p) => p.caminho === `/v21.0/${l.numero}/register`);
   const espera = async (): Promise<number> => (await lote.query<{ valor: number }>(SQL_NUMERO_POR_REGISTAR)).rows[0]!.valor;
@@ -154,7 +156,7 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
     assert.deepEqual([pedido?.corpo, mais.length], [{ messaging_product: "whatsapp", pin: await pinDe(novo) }, 0]);
     assert.match(pedido!.autorizacao, /^Bearer ensaio-token-/);
     const linha = await ver(novo);
-    assert.deepEqual([linha.registado_em, linha.registo_tentativas, linha.registo_proxima_em, linha.registo_motivo], [T0, 0, null, null]);
+    assert.deepEqual([linha.registado_em, linha.registo_tentativas, linha.registo_proxima_em, linha.registo_motivo], [T0, 1, null, null]);
     assert.equal(await espera(), 0);
 
     agora = minutos(10_000);
@@ -168,9 +170,15 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
     await cair(caido);
     await admin.query("INSERT INTO platform.offboarding_run (tenant_id, fase, estado, prazo_at) VALUES ($1, 'verificacao', 'em_curso', now())", [aEncerrar.tenant]);
     assert.deepEqual([await volta(), await espera()], [{ registados: 0, motivos: [] }, 0]);
+    // Um encerramento cancelado deixa a loja seguir; uma encerrada não volta.
+    await admin.query("UPDATE platform.offboarding_run SET estado = 'cancelada' WHERE tenant_id = $1", [aEncerrar.tenant]);
+    await admin.query("UPDATE platform.tenants SET estado = 'encerrado' WHERE id = $1", [aEncerrar.tenant]);
+    assert.equal((await volta()).registados, 0);
+    await admin.query("UPDATE platform.tenants SET estado = 'onboarding' WHERE id = $1", [aEncerrar.tenant]);
+    assert.equal((await volta()).registados, 1);
     await admin.query("UPDATE platform.onboarding_guia SET numero_confirmado = true WHERE onboarding_id = $1", [porConfirmar.caso]);
     assert.equal((await volta()).registados, 1);
-    assert.equal(pedidos.length, 1);
+    assert.equal(pedidos.length, 2);
   });
 
   it("3. morto antes de guardar a referência: o PIN perdido nunca foi à Meta", async () => {
@@ -213,12 +221,27 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
     assert.deepEqual(await volta(), { registados: 0, motivos: ["pin_recusado"] });
     assert.equal((await guia.ler(l.caso))?.registoMotivo, "pin_recusado");
     assert.deepEqual(await volta(), { registados: 0, motivos: [] }, "não insiste antes da hora");
+    // Numa loja já aberta a página continua a abrir, e só para ler.
+    const passo = new PassoGuiado({
+      casos: { porId: async () => ({ fase: "activo", nomeNegocio: "x" }) } as never, repositorio: guia, ligador: {} as never,
+      gates: new GatesEmMemoria(), capacidade: new CapacidadeEmMemoria(), revisao: new RevisaoEmMemoria(), avisos: new AvisosEmMemoria(),
+    } as never);
+    await admin.query("UPDATE platform.onboarding_guia SET estado = 'verificado' WHERE onboarding_id = $1", [l.caso]);
+    assert.equal((await passo.abrir(l.caso)).registoMotivo, "pin_recusado");
+    await assert.rejects(passo.iniciar(l.caso), /preflight/);
     const canal = await admin.query("SELECT estado FROM platform.tenant_channels WHERE tenant_id = $1", [l.tenant]);
     assert.equal(canal.rows[0].estado, "pendente", "a ligação não se perde");
-    meta.porPin(l.numero, null);
+    // A Meta em baixo a seguir não apaga o que o dono tem de fazer.
     agora = minutos(ESPERAS_DO_REGISTO_MIN[0]!);
+    caida = true;
+    assert.deepEqual((await volta()).motivos, ["meta_sem_resposta"]);
+    assert.equal((await ver(l)).registo_motivo, "pin_recusado");
+    caida = false;
+    meta.porPin(l.numero, null);
+    agora = minutos(ESPERAS_DO_REGISTO_MIN[1]!);
     assert.equal((await volta()).registados, 1);
     assert.equal((await guia.ler(l.caso))?.registoMotivo, null);
+    await assert.rejects(passo.abrir(l.caso), GuiaRecusadoError);
   });
 
   it("6. a Meta em baixo repete-se cada vez mais tarde, e nunca passa de dez pedidos em 72 horas", async () => {
@@ -231,32 +254,114 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
       agora = (await ver(l)).registo_proxima_em!;
     }
     assert.deepEqual(horas.slice(0, 7), [0, 5, 35, 155, 515, 1235, 2675]);
-    // A janela da Meta é móvel: conta-se a partir de cada pedido, com folga para quem mexer à mão.
     for (const de of horas) assert.ok(horas.filter((h) => h >= de && h < de + 72 * 60).length <= 8);
     caida = false;
     assert.equal((await volta()).registados, 1);
-    assert.equal((await ver(l)).registo_tentativas, 0);
   });
 
   it("7. bloqueado pela Meta espera as 72 horas, e outro código dela fica escrito", async () => {
     const l = await loja();
     meta = new GraphFalso(new Gerador("kam-548"), { registo: { codigo: 133016, vezes: 1 } });
     assert.deepEqual((await volta()).motivos, ["limite_da_meta"]);
-    assert.deepEqual((await ver(l)).registo_proxima_em, minutos(72 * 60));
-    agora = minutos(72 * 60);
-    meta = new GraphFalso(new Gerador("kam-548"), { registo: { codigo: 133006 } });
+    // Ligar outra vez, na mesma conta ou noutra, não desbloqueia o número.
+    const outra = `W${randomUUID().slice(0, 18)}`;
+    for (const waba of [l.waba, outra]) {
+      await cair(l);
+      await ligarNumero(l, "cloud_only", { waba });
+      await admin.query("UPDATE platform.onboarding_guia SET waba_id = $2 WHERE onboarding_id = $1", [l.caso, waba]);
+      agora = minutos(24 * 60);
+      assert.deepEqual(await volta(), { registados: 0, motivos: [] });
+    }
+    agora = minutos(24 * 60);
+    meta = new GraphFalso(new Gerador("kam-548"), { registo: { codigo: 133006, vezes: 1 } });
     assert.deepEqual((await volta()).motivos, ["meta_133006"]);
-    assert.equal((await ver(l)).registo_motivo, "meta_133006");
+    assert.equal((await ver(l, outra)).registo_motivo, "meta_133006");
+    assert.equal(pedidos.length, 2);
+  });
+
+  it("7b. com muitas ligações seguidas, nunca mais de oito pedidos em 72 horas, e cada uma recomeça a espera", async () => {
+    const l = await loja();
+    caida = true;
+    const horas: number[] = [];
+    for (let i = 0; i < 400; i += 1) {
+      const antes = pedidos.length;
+      await volta();
+      if (pedidos.length > antes) horas.push(agora.getTime());
+      if (i % 10 === 9) {
+        await cair(l);
+        await ligarNumero(l, "cloud_only");
+        assert.equal((await ver(l)).registo_tentativas, 0);
+      }
+      agora = minutos(30);
+    }
+    for (const de of horas) assert.ok(horas.filter((h) => h >= de && h < de + 72 * 3_600_000).length <= 8);
+    assert.ok(horas.length > 16, String(horas.length));
+  });
+
+  it("7c. os códigos da Meta dão motivos que a base aceita, e um 200 sem sucesso não conta", async () => {
+    const codigos: readonly (readonly [number, string])[] = [[133008, "pin_recusado"], [-1, "meta_http_400"], [131000, "meta_131000"]];
+    for (const [codigo, motivo] of codigos) {
+      const l = await loja();
+      meta = new GraphFalso(new Gerador("kam-548"), { registo: { codigo } });
+      assert.deepEqual((await volta()).motivos, [motivo]);
+      assert.equal((await ver(l)).registo_motivo, motivo);
+    }
+    const l = await loja();
+    await assert.rejects(new GraphHttp({ base: "https://x", versao: "v21.0", appId: "1", appSecret: "x", buscar: async () => ({ status: 200, json: async () => ({}) }) })
+      .registar(l.numero, "123456", "t"));
+  });
+
+  it("7d. duas voltas ao mesmo tempo pedem uma vez, e uma resposta velha não regista a ligação nova", async () => {
+    const l = await loja();
+    const outroLote = await ligar("batch");
+    try {
+      await Promise.all([volta(), volta({ sql: outroLote as never })]);
+      assert.equal(pedidos.length, 1);
+      // A meio do pedido, o canal cai e o dono liga outra vez: o PIN é o mesmo.
+      await cair(l);
+      await ligarNumero(l, "cloud_only");
+      const g = graph();
+      const aMeio = {
+        registar: async (numero: string, pin: string, token: string) => {
+          await g.registar(numero, pin, token);
+          await cair(l);
+          await ligarNumero(l, "cloud_only");
+        },
+      };
+      await volta({ sql: outroLote as never, graph: aMeio });
+      assert.equal((await ver(l)).registado_em, null);
+      assert.equal((await volta()).registados, 1);
+    } finally {
+      await outroLote.end();
+    }
+  });
+
+  it("7e. duas lojas na mesma conta da Meta registam-se cada uma com o seu token", async () => {
+    const [a, b] = [await loja(), await loja()];
+    await admin.query("UPDATE platform.tenant_channels SET waba_id = $2 WHERE tenant_id = $1", [b.tenant, a.waba]);
+    await admin.query("UPDATE platform.channel_onboarding SET waba_id = $2 WHERE tenant_id = $1", [b.tenant, a.waba]);
+    await admin.query("UPDATE platform.onboarding_guia SET waba_id = $2 WHERE tenant_id = $1", [b.tenant, a.waba]);
+    assert.equal((await volta()).registados, 2);
   });
 
   it("8. sem o PIN ou sem o token no cofre não se fala com a Meta, e a tentativa não conta", async () => {
     const l = await loja();
     const vazio = new OpenBaoFakeProvider({ ambiente: "dev", dados: {} });
-    assert.deepEqual(await volta({ cofre: vazio }), { registados: 0, motivos: ["sem_credencial"] });
+    assert.deepEqual(await volta({ cofre: vazio }), { registados: 0, motivos: ["pin_perdido"] });
     const linha = await ver(l);
-    assert.deepEqual([linha.registo_tentativas, linha.registo_proxima_em, pedidos.length], [0, minutos(5), 0]);
+    assert.deepEqual([linha.registo_tentativas, linha.registo_pedidos, linha.registo_proxima_em, pedidos.length], [0, [], minutos(5), 0]);
+    agora = minutos(5);
+    const canal = await admin.query("SELECT token_ref FROM platform.tenant_channels WHERE tenant_id = $1", [l.tenant]);
+    const semToken = { get: async (r: string) => (r === canal.rows[0].token_ref ? vazio.get(r) : cofre.get(r)), getRing: cofre.getRing.bind(cofre), versions: cofre.versions.bind(cofre), revogar: cofre.revogar.bind(cofre) }; // kamba:secrets-inventory dinamico um duplo de ensaio a delegar no OpenBaoFakeProvider; alcanca o que o ensaio semeia
+    assert.deepEqual((await volta({ cofre: semToken })).motivos, ["token_sem_segredo"]);
     agora = minutos(5);
     assert.equal((await volta()).registados, 1);
+    // Um PIN que o cofre perdeu não prende a loja: a ligação seguinte cunha outro.
+    const perdido = (await ver(l)).pin_ref!;
+    await cofre.revogar(perdido);
+    await cair(l);
+    await ligarNumero(l, "cloud_only");
+    assert.notEqual((await ver(l)).pin_ref, perdido);
   });
 
   it("9. ligar outra vez regista com o mesmo PIN, também noutra conta da Meta, e uma falha a meio não o apaga", async () => {
@@ -285,6 +390,21 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
     assert.equal((await ver(l, outra)).pin_ref, antes.pin_ref);
     assert.equal((await volta()).registados, 1);
     assert.equal(new Set(doNumero(l).map((p) => JSON.stringify(p.corpo))).size, 1);
+  });
+
+  it("9b. encerrada a loja, o PIN apaga-se do cofre, e uma morte a meio repete-se; a que ainda pode cancelar guarda-o", async () => {
+    const [encerrada, viva] = [await loja(), await loja()];
+    const ref = (await ver(encerrada)).pin_ref!;
+    await admin.query("INSERT INTO platform.offboarding_run (tenant_id, fase, estado, prazo_at) VALUES ($1, 'verificacao', 'em_curso', now())", [viva.tenant]);
+    assert.equal(await apagarPinsDeEncerradas({ sql: lote as never, cofre }), 0);
+    await admin.query("UPDATE platform.tenants SET estado = 'encerrado' WHERE id = $1", [encerrada.tenant]);
+    const semCofre = { ...cofre, revogar: () => Promise.reject(new Error("o cofre nao respondeu")) } as never;
+    await assert.rejects(apagarPinsDeEncerradas({ sql: lote as never, cofre: semCofre }));
+    assert.equal((await ver(encerrada)).pin_ref, ref);
+    await cofre.revogar(ref);
+    assert.equal(await apagarPinsDeEncerradas({ sql: lote as never, cofre }), 1);
+    assert.equal((await ver(encerrada)).pin_ref, null);
+    assert.match(await pinDe(viva), /^\d{6}$/);
   });
 
   it("10. o PIN não sai no registo, nos erros nem na base", async () => {

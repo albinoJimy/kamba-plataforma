@@ -809,6 +809,7 @@ INVENTARIO = {
         # KAM-548 (0189): o registo do numero na Meta.
         "registado_em": ("timestamp with time zone", SIM, None, "nao"),
         "registo_tentativas": ("integer", NAO, "0", "nao"),
+        "registo_pedidos": ("ARRAY", NAO, "'{}'::timestamp with time zone[]", "nao"),
         "registo_proxima_em": ("timestamp with time zone", SIM, None, "nao"),
         "registo_motivo": ("text", SIM, None, "nao — um codigo nosso ou o da Meta, **nunca o PIN**"),
     },

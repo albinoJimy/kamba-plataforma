@@ -553,6 +553,7 @@ export const SQL_REABRIR = `
          pin_ref = NULL,
          motivo = NULL,
          registado_em = NULL,
+         registo_tentativas = 0,
          registo_proxima_em = NULL,
          registo_motivo = NULL,
          actualizado_at = clock_timestamp()
