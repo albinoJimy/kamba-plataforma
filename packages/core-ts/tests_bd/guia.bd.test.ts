@@ -38,11 +38,13 @@ import {
   AvisosEmMemoria,
   SQL_RECONCILIAR_META_ES,
   VarreduraNoLoteError,
+  conferirNumeros,
   guiaNaBase,
   type Atestados,
 } from "../src/guia/index.ts";
 import { DOMINIOS, hmacDe, normalizarTelefone } from "../src/inscricao/identificadores.ts";
 import { casosNaBase, type CifraDoCaso, type PoolDaInscricao } from "../src/inscricao/index.ts";
+import { tokenDoWabaPeloCofre } from "../src/offboarding/index.ts";
 import { cifrarToken, kekParaCifrar } from "../src/onboarding/cifra.ts";
 import type { RepositorioDeCasos } from "../src/inscricao/contrato.ts";
 import type { ConjuntoSql } from "../src/revisao/index.ts";
@@ -643,6 +645,19 @@ describe("o número ligado é o do dono (KAM-541)", () => {
   /** Os tokens com que se perguntou cada número. */
   const pedidos: { readonly numero: string; readonly token: string }[] = [];
   const cofre = new Map<string, string>();
+  const cofreDosTokens = {
+    get: async (ref: string) => cofre.get(ref) ?? assert.fail("referência desconhecida"),
+    getRing: async () => [`k1:${KEK}`, null],
+    versions: async () => ["k1"],
+  } as never;
+  const naGraph = (async (url: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(String(url));
+    assert.equal(u.hostname, "graph.facebook.com");
+    assert.equal(u.search, "?fields=display_phone_number");
+    const numero = u.pathname.split("/").at(-1)!;
+    pedidos.push({ numero, token: new Headers(init?.headers).get("authorization") ?? "" });
+    return (naMeta.get(numero) ?? (() => assert.fail("número por preparar")))();
+  }) as typeof fetch;
   let volta: CicloDoGuia;
   let repositorio: ReturnType<typeof guiaNaBase>;
   let lote: pg.Pool;
@@ -652,33 +667,20 @@ describe("o número ligado é o do dono (KAM-541)", () => {
     lote = novoPool("batch");
     const app = novoPool("app");
     repositorio = guiaNaBase({ pool: app as unknown as PoolDaInscricao });
-    const conferir = await conferenciaDosNumeros({
-      lote: lote as unknown as ConjuntoSql,
-      cofre: { getRing: async () => [PEPPER.toString("base64"), null] },
-      cofreDosTokens: {
-        get: async (ref: string) => cofre.get(ref) ?? assert.fail("referência desconhecida"),
-        getRing: async () => [`k1:${KEK}`, null],
-        versions: async () => ["k1"],
-      } as never,
-      env: {},
-      log: { warn: () => assert.fail("a chave está lá") },
-      buscar: (async (url: string | URL | Request, init?: RequestInit) => {
-        const u = new URL(String(url));
-        assert.equal(u.hostname, "graph.facebook.com");
-        assert.equal(u.search, "?fields=display_phone_number");
-        const numero = u.pathname.split("/").at(-1)!;
-        pedidos.push({ numero, token: new Headers(init?.headers).get("authorization") ?? "" });
-        return (naMeta.get(numero) ?? (() => assert.fail("número por preparar")))();
-      }) as typeof fetch,
-    });
-    assert.ok(conferir);
     const { processo } = await arrancar({
       lote: lote as unknown as ConjuntoSql,
       app: app as unknown as ConjuntoSql,
       log: { warn: () => {}, info: () => {}, error: () => {} },
       inicioDaAmostragem: null,
       guia: { origem: ORIGEM, credencial: CREDENCIAL },
-      conferirNumeros: conferir,
+      // Do código, e não da cópia compilada que o serviço importa: é este o ficheiro que se prova. A montagem tem o ensaio dela.
+      conferirNumeros: () =>
+        conferirNumeros({
+          lote: lote as unknown as ConjuntoSql,
+          tokenDoWaba: tokenDoWabaPeloCofre({ bd: lote as unknown as ConjuntoSql, cofre: cofreDosTokens }),
+          anelDoPepper: [PEPPER, null],
+          buscar: naGraph,
+        }),
     });
     volta = processo.guia!.ciclo;
   });
@@ -747,6 +749,20 @@ describe("o número ligado é o do dono (KAM-541)", () => {
     for (const l of [certa, errada, porSincronizar]) await outraVez(l.id);
     await volta.correr();
     assert.equal(pedidos.length, antes);
+  });
+
+  it("a montagem do processo lê a chave e o token do cofre", async () => {
+    const l = await loja({ resposta: diz(DO_DONO) });
+    const conferir = await conferenciaDosNumeros({
+      lote: lote as unknown as ConjuntoSql,
+      cofre: { getRing: async () => [PEPPER.toString("base64"), null] },
+      cofreDosTokens,
+      env: {},
+      log: { warn: () => assert.fail("a chave está lá") },
+      buscar: naGraph,
+    });
+    assert.deepEqual(await conferir?.(), { confirmados: 1, divergentes: 0, falhas: [] });
+    assert.equal((await efeitos(l.id)).confirmado, true);
   });
 
   it("uma leitura que falha não confirma nem prende, não pára as outras, e repete-se dez minutos depois", async () => {
