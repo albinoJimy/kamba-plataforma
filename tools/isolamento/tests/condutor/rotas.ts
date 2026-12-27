@@ -6442,7 +6442,7 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
       anelDaAssinatura: [assinatura, null],
       contadores: { anotar: async () => 1 },
       aviso: {
-        registo: { telefoneDoCaso: async (id: string) => (chamadas.push(id), { revelar: () => "+244000000003" }) },
+        registo: { telefoneDoCaso: async (id: string) => (chamadas.push(id), { revelar: () => TELEFONE_DE_A }) },
         sms: { send: async () => (chamadas.push("sms"), { estado: "aceite", providerRef: "1" }) },
         pepperDoDestino: Buffer.alloc(32, 0x22),
         credencial: async () => CREDENCIAL_DO_GUIA_INTERNO,

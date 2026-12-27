@@ -681,6 +681,12 @@ export const INVENTARIO: readonly Entrada[] = [
       "o numero que o dono da para SMS e o que o troca (KAM-483): a base guarda-os cifrados, e o ensaio procura-os em claro e exige zero. Sequenciais ou repetidos, e nao pertencem a ninguem que o repositorio conheca",
   },
   {
+    ficheiro: "services/onboarding-web/tests/documentos.test.ts",
+    ocorrencias: 1,
+    razao:
+      "o numero do dono de um registo, a quem vai o SMS da decisao (KAM-531). Ficticio, a comecar por zero",
+  },
+  {
     ficheiro: "services/onboarding-web/tests/painel_avisos_sms.test.ts",
     ocorrencias: 3,
     razao:
