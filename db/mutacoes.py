@@ -11365,9 +11365,19 @@ export const MOVER_MORADAS =""",
      "tests_agr"),
     # Um «aceitar» com mais alguma coisa nao responde por ninguem.
     ('aprovacao: uma frase com «aceitar» no meio aceita', APROVACAO_NO_AGR,
-     'achada = _ESCRITA.fullmatch(limpo)',
-     'achada = _ESCRITA.search(limpo)',
+     'achada = _ESCRITA.fullmatch(_limpo(texto))',
+     'achada = _ESCRITA.search(_limpo(texto))',
      AGR_UNIT),
+    # `test_o_prazo_de_pagar_conta_do_mesmo_instante_que_a_reserva`: com 72 horas, nada se cobrava.
+    ('aprovacao: a hora da aceitacao nao e a da reserva', f"{APROVACAO_NO_COM}/consultas.ts",
+     "confirmacao_dono_at = now(), atualizado_at",
+     "confirmacao_dono_at = clock_timestamp(), atualizado_at",
+     "tests_entrada"),
+    # `test_so_se_corrige_depois_de_aceite`.
+    ('aprovacao: corrige-se a que ainda espera pela loja', "services/com/src/gestao/encomenda.ts",
+     '(l["confirmacao_dono"] === "pendente" ? "por_aceitar" : null)',
+     '(l["confirmacao_dono"] === "x" ? "por_aceitar" : null)',
+     "tests_entrada"),
     # O segundo toque nao diz que aceitou agora.
     ('aprovacao: o segundo toque diz que ficou aceite agora', APROVACAO_NO_AGR,
      'resposta.desfecho if resposta.mudou else',
