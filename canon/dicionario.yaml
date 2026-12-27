@@ -34727,7 +34727,23 @@ entradas:
     nomes:
       - "RECUO_POR_CONFIGURAR_MS"
       - "TENTATIVAS_POR_CONFIGURAR"
-    nomes_nota: []
+    nomes_nota:
+      - "hnd"
+      - "espelho"
+      - "abertura"
+      - "por_configurar"
+      - "handoff_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "A pausa que o cliente larga a escrever"
+    canonico: "SQL_PAUSA_POR_DEGRADACAO"
+    literais:
+      - "SQL_PAUSA_POR_DEGRADACAO"
+    nomes:
+      - "SQL_PAUSA_POR_DEGRADACAO"
+    nomes_nota:
+      - "timeout"
+      - "external_id"
     variantes_literais: []
   - seccao: "3.161"
     conceito: "O dono sabe"

@@ -449,6 +449,13 @@ textos:
     copias:
       - "services/worker-canal/src/por_configurar.ts#TEXTOS_POR_CONFIGURAR.aoCliente"
 
+  # KAM-447, o mesmo aviso a quem ainda não aceitou o tratamento: só o botão o leva ao assistente. PROPOSTA.
+  - id: passagem_por_configurar_no_consentimento
+    texto: "Não consigo passar a conversa a um colega agora, e não sei quando será possível. O seu pedido fica guardado. Se preferir não esperar, toque em «Continuar» e eu ajudo no que puder."
+    accao_seguinte: "tocar em Continuar"
+    copias:
+      - "services/worker-canal/src/por_configurar.ts#TEXTOS_POR_CONFIGURAR.noConsentimento"
+
   - id: alternativas_ao_fim_das_24h
     texto: "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."
     accao_seguinte: "ligar, escrever um e-mail, ir à loja, ou escrever outra vez aqui"

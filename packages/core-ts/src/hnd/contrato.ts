@@ -385,6 +385,9 @@ export class ProvedorIndisponivelError extends Error {
  * configuração chegar. À parte do provedor em baixo porque ninguém vai responder ao cliente até lá.
  */
 export class AtendimentoPorConfigurarError extends ProvedorIndisponivelError {
+  /** Quem espera pela configuração é agora um *job* próprio, e o que a descobriu pode acabar. */
+  passouAOutroJob = false;
+
   constructor(falta: string) {
     super(`atendimento por configurar: falta ${falta}`);
     this.name = "AtendimentoPorConfigurarError";

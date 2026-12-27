@@ -422,7 +422,15 @@ export class Handoff implements HandoffProvider {
     const linha = await this.#porId(tenantId, handoffId);
     if (linha === null || linha.status !== "degraded") return null;
     if (linha.external_id) return linha.external_id;
-    const conta = await this.#contaPronta(tenantId);
+    const conta = await this.#contaPronta(tenantId).catch(async (erro: unknown) => {
+      // Também se chega aqui de uma passagem que degradou com o cofre ou o Chatwoot em baixo.
+      if (erro instanceof AtendimentoPorConfigurarError) {
+        erro.passouAOutroJob = await this.#esperarConfiguracao({
+          tenantId, handoffId, conversationId: linha.conversation_id, chaveDoContacto, resumo,
+        });
+      }
+      throw erro;
+    });
     // O `abrirConversa` reencontra a conversa de uma tentativa anterior pelo atributo `handoffId`
     // (KAM-379): a nota que falhou a meio não dá segunda conversa.
     const externalId = await this.#provedor.abrirConversa({ conta, handoffId, chaveDoContacto, resumo, reencontrar: true });
@@ -585,12 +593,10 @@ export class Handoff implements HandoffProvider {
       // A passagem já existia: **sem chamada ao provedor**. Devolve o que está.
       const linha = await this.#porId(pedido.tenantId, pedido.handoffId);
       const estado = (linha?.status as EstadoDeHandoff | undefined) ?? "waiting";
-      return {
-        externalId: linha?.external_id ?? "",
-        repetido: true,
-        estado,
-        porConfigurar: estado === "degraded" && !linha?.external_id && (await this.porConfigurar(pedido.tenantId)),
-      };
+      const porConfigurar = estado === "degraded" && !linha?.external_id && (await this.porConfigurar(pedido.tenantId));
+      // A primeira volta pode ter morrido com a fila em baixo, antes de lá pôr a abertura.
+      if (porConfigurar) await this.#esperarConfiguracao(pedido);
+      return { externalId: linha?.external_id ?? "", repetido: true, estado, porConfigurar };
     }
 
     let externalId: string;
@@ -618,18 +624,10 @@ export class Handoff implements HandoffProvider {
       }
       const porConfigurar = erro instanceof AtendimentoPorConfigurarError;
       await this.#bd.query(SQL_MARCAR_DEGRADADA, [pedido.tenantId, pedido.handoffId]);
-      await this.#fila.enfileirar(`abertura:${pedido.handoffId}`, {
-        tenant_id: pedido.tenantId,
-        handoff_id: pedido.handoffId,
-        // A chave **opaca** e nunca o nosso `contact_id`. Ver a nota do
-        // `PedidoDeHandoff`: a carga de uma fila e um sitio de onde um
-        // identificador sai mais facilmente do que entrou.
-        chave_do_contacto: pedido.chaveDoContacto,
-        resumo: pedido.resumo,
-      }, porConfigurar ? { tentativas: TENTATIVAS_POR_CONFIGURAR, recuoFixoMs: RECUO_POR_CONFIGURAR_MS } : undefined);
+      if (porConfigurar) await this.#esperarConfiguracao(pedido);
+      else await this.#fila.enfileirar(`abertura:${pedido.handoffId}`, this.#cargaDaAbertura(pedido));
       this.#metricas.contar(METRICA_HANDOFFS, "degraded");
       this.#log?.warn({ outcome: porConfigurar ? "handoff_por_configurar" : "handoff_degradado", tenant_id: pedido.tenantId });
-      if (porConfigurar) await this.#dizerPorConfigurar(pedido);
       return { externalId: "", repetido: false, estado: "degraded", porConfigurar };
     }
 
@@ -676,16 +674,33 @@ export class Handoff implements HandoffProvider {
     return { externalId, repetido: false, estado: "waiting" };
   }
 
+  #cargaDaAbertura(pedido: Omit<PedidoDeHandoff, "motivo" | "conversationId">): Readonly<Record<string, unknown>> {
+    return {
+      tenant_id: pedido.tenantId,
+      handoff_id: pedido.handoffId,
+      // A chave **opaca** e nunca o nosso `contact_id`. Ver a nota do
+      // `PedidoDeHandoff`: a carga de uma fila e um sitio de onde um
+      // identificador sai mais facilmente do que entrou.
+      chave_do_contacto: pedido.chaveDoContacto,
+      resumo: pedido.resumo,
+    };
+  }
+
   /**
-   * O evento que avisa o dono (KAM-447). Uma falha não desfaz a passagem, que já está na fila: fica no
-   * registo, e a `hnd_por_configurar_total` continua a dizê-lo à operação.
+   * Avisa o dono e deixa na fila a abertura que espera pela configuração (KAM-447). Pode repetir-se. O
+   * aviso primeiro: só precisa da base, e a fila em baixo levanta. Uma falha dele não desfaz a passagem:
+   * fica no registo, e a `hnd_por_configurar_total` continua a dizê-lo à operação. Devolve se o *job* é novo.
    */
-  async #dizerPorConfigurar(pedido: PedidoDeHandoff): Promise<void> {
+  async #esperarConfiguracao(pedido: Omit<PedidoDeHandoff, "motivo">): Promise<boolean> {
     await this.#bd
       .query(SQL_EMITIR_POR_CONFIGURAR, [pedido.tenantId, pedido.conversationId])
       .catch((erro: unknown) => {
         this.#log?.warn({ outcome: "por_configurar_nao_dito", tenant_id: pedido.tenantId, error_code: codigoDoErro(erro) });
       });
+    return this.#fila.enfileirar(`abertura:por_configurar:${pedido.handoffId}`, this.#cargaDaAbertura(pedido), {
+      tentativas: TENTATIVAS_POR_CONFIGURAR,
+      recuoFixoMs: RECUO_POR_CONFIGURAR_MS,
+    });
   }
 
   /** **Levanta.** Ver a nota do módulo e a do `contrato.ts`. */

@@ -6877,8 +6877,9 @@ provedor continua a cancelar.
 |---|---|---|---|
 | Atendimento por configurar | `AtendimentoPorConfigurarError` | — | *proposta*. Falta a linha em `handoff_accounts`, o `chatwoot_bot_token`, o `chatwoot_user_token` ou o `chatwoot_bot_secret`. O cofre que não responde é outra coisa: conta como o provedor em baixo |
 | Dizê-lo à entrada | `por_configurar` no corpo do 503 do `POST /internal/handoff` | — | *proposta*. Só sai quando é `true`. A conversa espera em `pausada`, e não em `humano`: o cliente que escreve volta ao assistente |
-| A abertura repete-se | `RECUO_POR_CONFIGURAR_MS` = 300 000, `TENTATIVAS_POR_CONFIGURAR` = 276 | — | *proposta*. De cinco em cinco minutos até às 23 h da passagem |
-| O dono sabe | evento `conversation.handoff_blocked` | — | *proposta*. Agregado `conversation`, classe P0, só com o `conversation_id`. Emite-o o HND, uma vez por passagem; lê-o o AGR |
+| A abertura repete-se | `RECUO_POR_CONFIGURAR_MS` = 300 000, `TENTATIVAS_POR_CONFIGURAR` = 276 | — | *proposta*. De cinco em cinco minutos até às 23 h da passagem, num *job* próprio da `hnd-espelho`: `abertura:por_configurar:<handoff_id>` |
+| A pausa que o cliente larga a escrever | `SQL_PAUSA_POR_DEGRADACAO` | — | *proposta*. Conta também a passagem `timeout` sem `external_id`: as 23 h acabaram sem ninguém a ver |
+| O dono sabe | evento `conversation.handoff_blocked` | — | *proposta*. Agregado `conversation`, classe P0, só com o `conversation_id`. Emite-o o HND, no máximo uma vez por hora e por conversa; lê-o o AGR, só pelo Vendedor |
 | Quantas tentativas | `hnd_por_configurar_total` | — | *proposta*. Contador sem etiquetas, no `/metrics` do anfitrião do HND; lê-o o alerta `atendimento_por_configurar` |
 
 ## 4. Itens que continuam por decidir

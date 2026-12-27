@@ -442,7 +442,7 @@ for (const falta of ["chatwoot_bot_token", "chatwoot_user_token", "chatwoot_bot_
     const { aberto } = await m.passagem.abrir(PEDIDO);
     assert.equal(aberto.estado, "degraded");
     assert.equal(aberto.porConfigurar, true);
-    assert.deepEqual(enfileirados, [`abertura:${PEDIDO.handoffId}`]);
+    assert.deepEqual(enfileirados, [`abertura:por_configurar:${PEDIDO.handoffId}`]);
     assert.ok(estado.sql.some((s) => s.includes("conversation.handoff_blocked")), "o dono nao foi avisado");
 
     await m.avisarPausa!({ tenantId: T, conversationId: V, motivo: "handoff_degradado" });

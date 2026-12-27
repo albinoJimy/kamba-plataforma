@@ -15,6 +15,12 @@ import type { BotaoDoAviso } from "@kamba/core-ts/consentimento";
 export const TEXTOS_POR_CONFIGURAR = {
   aoCliente:
     "Não consigo passar a conversa a um colega agora, e não sei quando será possível. O seu pedido fica guardado. Se preferir não esperar, escreva-me o que precisa e eu ajudo no que puder.",
+  /**
+   * O do «Falar com a loja» do aviso de consentimento. Quem ainda não aceitou não é atendido a escrever:
+   * recebia este texto outra vez a cada mensagem. O caminho é o botão.
+   */
+  noConsentimento:
+    "Não consigo passar a conversa a um colega agora, e não sei quando será possível. O seu pedido fica guardado. Se preferir não esperar, toque em «Continuar» e eu ajudo no que puder.",
 };
 
 /** Só o «Continuar»: «Falar com a loja» voltava a dar o mesmo aviso. */

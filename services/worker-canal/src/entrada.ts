@@ -579,7 +579,7 @@ export function modoPeloHnd(d: {
               idempotencyKey: `hnd:loja_quando_puder:${origem.wamid}`,
             },
             porConfigurar
-              ? { texto: TEXTOS_POR_CONFIGURAR.aoCliente, botoes: BOTOES_POR_CONFIGURAR }
+              ? { texto: TEXTOS_POR_CONFIGURAR.noConsentimento, botoes: BOTOES_POR_CONFIGURAR }
               : { texto: MSG_LOJA_RESPONDE_QUANDO_PUDER, botoes: [] },
           )
           .catch(() => null);

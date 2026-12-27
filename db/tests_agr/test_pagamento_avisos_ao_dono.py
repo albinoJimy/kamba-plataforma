@@ -726,12 +726,16 @@ class TestSemAtendimento(_ComLoja):
         self.passagem()
         # O mesmo cliente outra vez, e um pedido cujo prazo acabou sem ninguem, contam uma conversa.
         self.passagem("timeout")
+        # Uma passagem que degradou por outra razao nao e falta de configuracao: nao traz este aviso.
+        self.passagem(conversa=self.conversa(factories.contacto(self.semente, self.tenant)))
         self.assertEqual(self.avisar(), ("dono", 1))
         self.assertEqual(self.mensagens()[-1], ad.TEXTOS_AO_DONO["sem_atendimento_um"])
         self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
         outra = self.conversa(factories.contacto(self.semente, self.tenant))
-        self.passagem(conversa=outra)
-        segundo, terceiro = (self.evento(ad.SEM_ATENDIMENTO) for _ in range(2))
+        self.passagem("timeout", conversa=outra)
+        segundo, terceiro = (
+            self.evento(ad.SEM_ATENDIMENTO, payload={"conversation_id": c}) for c in (outra, self.conversa_do_cliente)
+        )
         self.assertEqual(self.avisar(), ("dono", 2))
         self.assertEqual(self.mensagens()[-1], ad.TEXTOS_AO_DONO["sem_atendimento"].format(n=2))
         for evento in (primeiro, segundo, terceiro):
@@ -741,7 +745,7 @@ class TestSemAtendimento(_ComLoja):
         for nome, passagem in (("aberta", {"externo": "cw-1"}), ("cancelada", {"status": "cancelled"}), ("antiga", {"ha_dias": 8})):
             with self.subTest(nome):
                 self.passagem(**passagem)
-                evento = self.evento(ad.SEM_ATENDIMENTO)
+                evento = self.evento(ad.SEM_ATENDIMENTO, payload={"conversation_id": self.conversa_do_cliente})
                 self.assertEqual(self.avisar(), ("dono", 0))
                 self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_JA_NAO_E))
         self.assertEqual(self.mensagens(), [])
