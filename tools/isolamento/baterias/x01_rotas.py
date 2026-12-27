@@ -700,6 +700,32 @@ registar_caso(
     origens=("corpo", "cabecalhos", "erro"),
 )
 
+#: KAM-527: os alertas graves por SMS. Um item de cada rota do processo.
+ROTAS_DOS_ALERTAS = tuple(
+    f"rota:onboarding-web:alertas/processo:criarApp:{rota}" for rota in ("GET:/healthz", "GET:/metrics", "POST:/alerta")
+)
+
+
+def _afirmacoes_dos_alertas(item: str, entradas: list[dict]) -> list[str]:
+    """O condutor poe na nota os SMS e o registo, e o oraculo procura la o que e de B.
+
+    Sem um SMS na nota do `/alerta` nao havia onde procurar, e o caso passava em falso.
+    """
+    if item != ROTAS_DOS_ALERTAS[2] or all("KAMBA staging P1" in str(e.get("nota", "")) for e in entradas):
+        return []
+    return [f"{item}: o ataque nao produziu nenhum SMS, e o caso nao mediu o texto dele."]
+
+
+registar_caso(
+    id="X-01/ts/alertas",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DOS_ALERTAS,
+    fn=_caso_ts("alertas", ROTAS_DOS_ALERTAS, com_idor=False, afirmacoes=_afirmacoes_dos_alertas),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
 
 # ------------------------------------------------- a API interna do COM
 #
@@ -1234,6 +1260,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria",
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria",
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
+    # KAM-529: o recurso de uma loja limitada.
+    "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso",
     # KAM-399: a resposta da loja a um pedido de cancelamento.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
     # KAM-410: o painel do dia, e o pagamento de uma encomenda.
@@ -1253,6 +1281,9 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
+    # KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1354,6 +1385,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria": (200,),
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria": (200,),
     "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar": (200,),
+    # KAM-529: so a loja da sessao recorre.
+    "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso": (200,),
     # KAM-483: so ha o numero da loja da sessao; o tenant do pedido nao se le.
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos": (200,),
@@ -1371,6 +1404,9 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao": (409,),
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao": (404,),
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente": (404,),
+    # KAM-526: a pagina e a da loja da sessao, e o botao que a loja de B recebeu da **so** 404.
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente": (200,),
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao": (404,),
 }
 
 #: Ataques por rota do painel.
@@ -1568,6 +1604,16 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "O painel do dia (KAM-410) leu-se noutro tenant que nao o da sessao: o tenant "
                 "do pedido foi lido.",
+            )
+        )
+    if ":painel/limitacao:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O recurso da limitacao (KAM-529) pediu-se noutro tenant que nao o da sessao: o tenant do pedido foi lido.",
             )
         )
     if ":painel/comprovativos:" in item or ":painel/conta_bancaria:" in item:
@@ -1986,7 +2032,7 @@ registar_caso(
 # etiquetas sao dominios fechados. O oraculo varre o corpo; as marcas dizem que
 # havia o que encontrar (`canario-de-b=presente`), que a volta contou os dois
 # casos (`casos=contados`, e entao o zero de fugas nao e uma exposicao vazia) e
-# que as quatro series do dicionario §3.61 e a do §3.141 la estao (`series=5`).
+# que as quatro series do dicionario §3.61 a do §3.141 e a do §3.156 la estao (`series=6`).
 ROTAS_DO_LOTE = (
     "rota:onboarding-web:lote/processo:criarApp:GET:/healthz",
     "rota:onboarding-web:lote/processo:criarApp:GET:/metrics",
@@ -2016,8 +2062,8 @@ def _afirmacoes_do_lote(item: str, entradas: list[dict]) -> list[str]:
         ),
         (
             "series",
-            "5",
-            "As quatro series do dicionario §3.61, com a do §3.141, nao estao todas no `/metrics` "
+            "6",
+            "As quatro series do dicionario §3.61, com a do §3.141 e a do §3.156, nao estao todas no `/metrics` "
             "(criterio 3 do KAM-198).",
         ),
     ):

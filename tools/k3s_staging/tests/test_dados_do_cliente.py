@@ -135,7 +135,7 @@ class No:
                   "ESPEC": {"lancador": []}, "TENANT": "t", "TRACO": "x", "Falhou": Falhou, "Cliente": Cliente,
                   "kubectl": self.kubectl, "pods_de": lambda _: ["p1", "p2"], "no_pod": self.no_pod, "sql": self.sql, "um": self.um,
                   "esperar": lambda f, _s=0: f(), "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(stock.MEDICAO + carrinho.MEDICAO + dados_do_cliente.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + dados_do_cliente.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         return espaco
 
     def correr(self) -> bool:

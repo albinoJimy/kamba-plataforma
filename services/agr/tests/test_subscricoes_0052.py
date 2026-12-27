@@ -75,6 +75,8 @@ SUFIXO_DOS_NOMES = "_rever_nomes.py"
 SUFIXO_DA_INCERTA = "_encomenda_incerta.py"
 #: E a do painel de gestao, que sobe o `order.exception` a `v5` (KAM-411).
 SUFIXO_DA_GESTAO = "_painel_de_gestao.py"
+#: E a da limitacao da loja (KAM-529).
+SUFIXO_DA_LIMITACAO = "_recurso_da_limitacao.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
@@ -92,6 +94,7 @@ def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
         SUFIXO_DOS_NOMES,
         SUFIXO_DA_INCERTA,
         SUFIXO_DA_GESTAO,
+        SUFIXO_DA_LIMITACAO,
     ):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
@@ -218,6 +221,7 @@ class TestRevisaoDaReferencia(unittest.TestCase):
                 ("agr_vendedor", "payment.not_completed", "1", "transacao", "true"),
                 ("agr_vendedor", "payment.reference_failed", "3", "transacao", "true"),
                 ("agr_vendedor", "payment.reference_issued", "1", "transacao", "true"),
+                ("agr_vendedor", "tenant.limitation_changed", "1", "atendimento", "false"),
             ],
         )
         for _consumer, tipo, _versao, _finalidade, ordem in linhas_da_referencia():

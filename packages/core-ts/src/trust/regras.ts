@@ -112,7 +112,7 @@ export interface PoliticaDeRisco {
 }
 
 export const POLITICA_DE_RISCO: PoliticaDeRisco = {
-  versao: "1.0.0",
+  versao: "1.1.0",
   pesos: {
     auto_compra: 35,
     burla_provavel: 35,
@@ -318,6 +318,15 @@ export function risco(sinais: readonly SinalParaRisco[], agora: Date, p: Politic
   return Math.min(100, Math.floor(soma));
 }
 
+/**
+ * O risco vem **só** de vendas pagas que a loja não deu por entregues? Então a escada pára no `aviso`, e uma pessoa vê
+ * (decisão do fundador de 2026-12-27, KAM-529): uma loja honesta que se esquece de marcar chegava à `limitacao`. Basta
+ * outro sinal que ainda pese um ponto para a escada seguir como sempre, com estas vendas a contar.
+ */
+export function soVendasPorMarcar(sinais: readonly SinalParaRisco[], agora: Date, p: PoliticaDeRisco = POLITICA_DE_RISCO): boolean {
+  return risco(sinais.filter((s) => s.tipo !== "nao_entrega"), agora, p) === 0;
+}
+
 /** A posição de um passo na escada; `-1` para «nenhum». */
 export function ordem(passo: Passo | null): number {
   return passo === null ? -1 : PASSOS.indexOf(passo);
@@ -330,9 +339,11 @@ export function ordem(passo: Passo | null): number {
  * exige justificação escrita e a máquina não escreve justificações. Um risco de
  * 60 sem nada em vigor dá o `aviso`, e quem chama volta a perguntar — e recebe a
  * `limitacao`, que já não é salto.
+ *
+ * Com `soVendas` (ver `soVendasPorMarcar`) pára no `aviso`.
  */
-export function passoAutomatico(r: number, emVigor: Passo | null, p: PoliticaDeRisco = POLITICA_DE_RISCO): Passo | null {
-  const pedido: Passo | null = r >= p.limiarDaLimitacao ? "limitacao" : r >= p.limiarDoAviso ? "aviso" : null;
+export function passoAutomatico(r: number, emVigor: Passo | null, p: PoliticaDeRisco = POLITICA_DE_RISCO, soVendas = false): Passo | null {
+  const pedido: Passo | null = r >= p.limiarDaLimitacao && !soVendas ? "limitacao" : r >= p.limiarDoAviso ? "aviso" : null;
   if (pedido === null || ordem(pedido) <= ordem(emVigor)) return null;
   return PASSOS[ordem(emVigor) + 1] ?? null;
 }

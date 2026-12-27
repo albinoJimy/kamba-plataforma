@@ -91,6 +91,7 @@ from .contexto import (
     MODO_DO_BOT,
     PERSONA_DONO,
     InvocacaoDoAgente,
+    resposta_do_botao_do_painel,
     wamid_da_foto_do_painel,
 )
 from .estado import ENTRADA_SEM_TEXTO, estado_inicial
@@ -98,6 +99,7 @@ from .dados_do_cliente import MARCA_DOS_DADOS, TEXTOS_POR_GUARDAR
 from .guardas.entrada import mensagem_do_cliente
 from .moradas_de_entrega import MARCA_DA_MORADA, MORADAS_POR_GUARDAR
 from .mensagens import (
+    BotaoDoPainelNaoEncontradoError,
     FotoDoPainelNaoEncontradaError,
     LeituraDeMensagensPorLigarError,
     MensagemLida,
@@ -167,6 +169,16 @@ def turno_da_foto_do_painel(invocacao: InvocacaoDoAgente) -> bool:
         and invocacao.message_id is None
         and getattr(invocacao, "persona", None) == PERSONA_DONO
         and wamid_da_foto_do_painel(invocacao.wamid, asset_id)
+    )
+
+
+def turno_do_botao_do_painel(invocacao: InvocacaoDoAgente) -> bool:
+    """O turno de um botao que o dono carregou no painel (KAM-526)? O `wamid` o diz."""
+    return (
+        invocacao.botao is not None
+        and invocacao.message_id is None
+        and invocacao.persona == PERSONA_DONO
+        and resposta_do_botao_do_painel(invocacao.wamid) is not None
     )
 
 
@@ -310,6 +322,7 @@ class ExecutorDeTurnos:
         | None = None,
         ao_cliente_escrever: Callable[[InvocacaoDoAgente], Awaitable[Any]] | None = None,
         ler_foto_do_painel: Callable[[InvocacaoDoAgente], Awaitable[bool]] | None = None,
+        ler_botao_do_painel: Callable[[InvocacaoDoAgente], Awaitable[bool]] | None = None,
         separar_dados: Callable[[Any, str, list[str]], tuple[bool, ...]] | None = None,
         segunda_pessoa: Callable[[InvocacaoDoAgente, str], Awaitable[bool]] | None = None,
         separar_morada: Callable[[Any, str, list[str]], tuple[bool, ...]] | None = None,
@@ -353,6 +366,8 @@ class ExecutorDeTurnos:
         # um turno de foto do painel sem porta levanta: nao corre sem a prova
         # de que o contacto e o dono.
         self._ler_foto_do_painel = ler_foto_do_painel
+        # KAM-526. A prova do botao do painel, pela mesma regra.
+        self._ler_botao_do_painel = ler_botao_do_painel
         # KAM-221, criterio 2: a mensagem de um cliente abre-lhe a janela, e as
         # propostas de orcamento dele em `aguarda_janela` saem. `None` e um AGR
         # sem orcamento ligado, que nao tem propostas a espera.
@@ -425,6 +440,15 @@ class ExecutorDeTurnos:
                     if not await self._ler_foto_do_painel(invocacao):
                         if not pendente.espera.done():
                             pendente.espera.set_exception(FotoDoPainelNaoEncontradaError())
+                        continue
+                    canal = CANAL_PAINEL
+                elif turno_do_botao_do_painel(invocacao):
+                    # KAM-526: so o botao que uma resposta do painel mostrou a este dono.
+                    if self._ler_botao_do_painel is None:
+                        raise LeituraDeMensagensPorLigarError("botao_do_painel_por_ligar")
+                    if not await self._ler_botao_do_painel(invocacao):
+                        if not pendente.espera.done():
+                            pendente.espera.set_exception(BotaoDoPainelNaoEncontradoError())
                         continue
                     canal = CANAL_PAINEL
                 aceites.append(pendente)

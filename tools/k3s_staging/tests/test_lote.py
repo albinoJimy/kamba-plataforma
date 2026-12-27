@@ -31,7 +31,8 @@ def fim(limpeza: dict | None = None, **mais) -> str:
 
 
 class TestLote(unittest.TestCase):
-    def correr(self, corridas: dict, pedidos: dict | None = None, medicoes: str = "a,b,c", reposicoes: tuple = (), faltas: tuple = ()):
+    def correr(self, corridas: dict, pedidos: dict | None = None, medicoes: str = "a,b,c", reposicoes: tuple = (), faltas: tuple = (),
+               limitada: bool = False):
         """`corridas`: nome -> (codigo, saida) ou excepcao. `pedidos`: accao -> lista de respostas, a ultima repete-se."""
         respostas = {"tomar": [OK], "renovar": [OK], "libertar": [OK]} | (pedidos or {})
         self.accoes, self.corridas, self.ids, self.ordem = [], [], set(), []
@@ -75,7 +76,8 @@ class TestLote(unittest.TestCase):
             saida = io.StringIO()
             try:
                 with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
-                    return lote.comando(Path("."), opcoes, CONHECIDAS, pedir, uma, iter(range(0, 1000, 10)).__next__, repor, falta)
+                    return lote.comando(Path("."), opcoes, CONHECIDAS, pedir, uma, iter(range(0, 1000, 10)).__next__, repor, falta,
+                                        lambda *_: limitada)
             finally:
                 self.texto = ficheiro.read_text(encoding="utf-8") if ficheiro.exists() else ""
 
@@ -181,6 +183,13 @@ class TestLote(unittest.TestCase):
             with self.subTest(medicoes=medicoes), self.assertRaises(aplicar.Recusado):
                 self.correr({}, medicoes=medicoes)
             self.assertEqual(self.accoes, [])
+
+    def test_com_a_loja_limitada_so_param_as_que_criam_produtos(self) -> None:
+        with mock.patch.object(limite, "CRIAM_PRODUTOS", frozenset({"b"})):
+            self.assertEqual(self.correr({}, limitada=True), 1)
+        self.assertEqual(self.corridas, ["a", "c"])
+        self.assertEqual(self.resultados(), {"a": "passou", "b": "não correu", "c": "passou"})
+        self.assertIn("limitada por Trust & Safety", self.texto)
 
     def test_ocupado_nao_mede(self) -> None:
         with self.assertRaisesRegex(aplicar.Recusado, "nao comecou, x"):

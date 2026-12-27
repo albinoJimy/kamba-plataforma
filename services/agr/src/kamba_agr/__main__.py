@@ -76,6 +76,7 @@ from .catalogo.visao import VisaoPeloGateway
 from .api_interna import SEGREDO_DA_API, SEGREDO_DO_PAINEL, rotas
 from .app import create_app
 from .checkpointer import CheckpointerDoAgr
+from .contexto import assistente_no_painel_ligado
 from .conversa import leitor, leitor_da_loja, leitor_de_contacto, leitor_de_papel
 from .dono.accoes import PortaDeConfirmacao
 from .handoff.autenticacao import verificador
@@ -980,8 +981,8 @@ def main() -> int:
             # inventario a declara obrigatoria (`staging` e `prod`).
             + ([] if ambiente == "dev" else [painel_social.SEGREDO_DA_LIGACAO]),
         )
-        if pagamento_no_painel.ligado():
-            # KAM-507: sem a credencial, a pagina do pagamento respondia 401 ao dono, em silencio.
+        if pagamento_no_painel.ligado() or assistente_no_painel_ligado():
+            # KAM-507 e KAM-526: sem a credencial, o painel respondia 401 ao dono, em silencio.
             segredos.get(SEGREDO_DO_PAINEL)  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_PAINEL do api_interna.py e o dono do nome em codigo
     except Exception as exc:  # noqa: BLE001 — qualquer falha de cofre aborta
         log.excepcao(exc, "cofre_indisponivel")
@@ -1621,6 +1622,8 @@ def main() -> int:
         # KAM-243: a foto de um turno do painel, lida pela mesma ligacao, com a
         # prova de que o contacto e o dono (achado 1 da revisao adversarial).
         ler_foto_do_painel=LeitorDeMensagens(ligar_para_mensagens).foto_do_painel,
+        # KAM-526: o botao carregado no painel, com a prova de que foi la que o dono o viu.
+        ler_botao_do_painel=LeitorDeMensagens(ligar_para_mensagens).botao_do_painel,
         separar_dados=None
         if dados_do_cliente is None
         else lambda guardado, turn_id, textos: separar(guardado, turn_id, textos, time.time()),

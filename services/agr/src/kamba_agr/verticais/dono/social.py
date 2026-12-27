@@ -55,6 +55,7 @@ import unicodedata
 from collections.abc import Mapping
 from typing import Any, Final
 
+from ...saida import CANAL_PAINEL, canal_do_turno
 from ...social import regras
 from ...social.publicacao import NOTA_DO_ROTULO_DE_IA
 from ...tls.erros import (
@@ -381,7 +382,9 @@ async def _pedir_aprovacao(
     linhas += [MSG_LEGENDA_PARA_APROVAR, str(dados.get("legenda") or "")]
     if dados.get("is_ai_generated"):
         linhas.append(NOTA_DO_ROTULO_DE_IA)
-    linhas += [MSG_ARTE_NO_PAINEL, MSG_COMO_APROVAR]
+    # KAM-526: a conversa do painel mostra texto e botoes, e nao a imagem. Sem a ver, nao ha botao para a aprovar.
+    sem_ver = bool(dados.get("arte_ref")) and canal_do_turno(estado) == CANAL_PAINEL
+    linhas += [MSG_APROVAR_ONDE_SE_VE] if sem_ver else [MSG_ARTE_NO_PAINEL, MSG_COMO_APROVAR]
     if arte is not None and arte.get("alerta_de_custo"):
         linhas.append(MSG_ALERTA_DE_CUSTO)
     resposta = _resposta_estatica("\n".join(linhas))
@@ -389,7 +392,7 @@ async def _pedir_aprovacao(
         # A imagem sai antes deste texto (KAM-246).
         resposta["draft"]["media"] = str(dados["arte_ref"])
     resposta["draft"]["botoes"] = (
-        f"confirm:{dados['action_id']}",
+        *(() if sem_ver else (f"confirm:{dados['action_id']}",)),
         regras.botao_do_item(regras.PREFIXO_DE_EDITAR, referencia),
         regras.botao_do_item(regras.PREFIXO_DE_REJEITAR, referencia),
     )
@@ -533,6 +536,10 @@ MSG_LEGENDA_PARA_APROVAR: Final = "Legenda:"
 #: e a pagina Social tem-na sempre.
 MSG_ARTE_NO_PAINEL: Final = (
     "A arte também fica no painel, na página Social, para descarregar."
+)
+MSG_APROVAR_ONDE_SE_VE: Final = (
+    "Esta página não mostra a imagem, e por isso não a pode aprovar aqui. Peça a arte no WhatsApp da loja: a imagem "
+    "aparece lá, com o botão para a aprovar."
 )
 MSG_COMO_APROVAR: Final = (
     "Aprove, edite ou rejeite. Para editar a legenda, escreva EDITAR, a referência, dois pontos e a "

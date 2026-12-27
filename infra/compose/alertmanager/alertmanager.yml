@@ -7,6 +7,9 @@
 #
 # ## O QUE ESTE FICHEIRO FAZ, E O QUE ELE NAO FAZ
 #
+# **So `prod` o usa.** `staging` tem o seu desde o KAM-527 (`../staging/alertmanager.yml`), igual menos num
+# notificador: os P1 saem por SMS, o canal que o fundador escolheu a 2026-12-27. Ligar aqui e ordem dele.
+#
 # Faz: agrupar, desduplicar, silenciar e **encaminhar por severidade**.
 #
 # Nao faz: **notificar ninguem.** Os tres `receivers` nao tem notificador
