@@ -285,6 +285,38 @@ class TestDevolucoes(ComBase):
         self.admin.execute(consulta.replace("$1", "now() - interval '1 hour'").replace("$2", f"'{self.tenant}'"))
         self.assertEqual([str(l[0]) for l in self.admin.fetchall() if str(l[1]) == self.tenant], [ids["resposta"]])
 
+    def test_o_pagamento_depois_do_cancelamento_tem_o_caso_dele_e_a_parte_nao(self) -> None:
+        """KAM-554: o sinal dizia que faltava abrir a devolucao, e ela ja estava aberta."""
+        fonte = (RAIZ / "packages/core-ts/src/pagamentos/anomalias.ts").read_text(encoding="utf-8")
+        consulta = fonte.split("export const SQL_ANOMALIAS_REEMBOLSOS = `")[1].split("`;")[0]
+        factories.confianca(self.admin, self.tenant)
+        self.admin.execute(
+            "INSERT INTO platform.payment_accounts (beneficiary_kind, tenant_id, provider, webhook_token, "
+            " liquidacao_destino, estado) VALUES ('pme', %s, 'manual', gen_random_uuid()::text, "
+            " 'conta_pme_fora_plataforma', 'ativo') RETURNING id", (self.tenant,))
+        conta, ids = self.admin.fetchone()[0], {}
+        # A cobranca a que a loja recebeu so uma parte nao se anula, e o caso dela e de outro dinheiro.
+        for estado in ("cancelada", "viva"):
+            pedido = encomenda(self.admin, self.tenant)
+            self.admin.execute(
+                "INSERT INTO platform.payment_charges (tenant_id, order_id, account_id, provider, metodo, amount_minor, "
+                " valid_until) VALUES (%s, %s, %s, 'manual', 'manual', 500000, now() + interval '1 day') RETURNING id",
+                (self.tenant, pedido, conta))
+            cobranca = self.admin.fetchone()[0]
+            self.admin.execute("SELECT set_config('app.tenant_id', %s, true)", (self.tenant,))
+            for facto in ("referencia_emitida", "cobranca_cancelada") if estado == "cancelada" else ():
+                self.admin.execute(
+                    "SELECT estado_novo FROM platform.append_payment_event(p_charge_id => %s, p_tipo_evento => %s, "
+                    "p_account_id => %s, p_valor_minor => 500000, p_authn_method => 'sistema', p_authn_ok => true, "
+                    "p_decisao => 'informativo', p_motivo => NULL, p_actor_kind => 'sistema')", (cobranca, facto, conta))
+            self.admin.execute(
+                "INSERT INTO platform.refund_cases (tenant_id, order_id, motivo, valor_minor, estado, pedido_evento_id) "
+                "VALUES (%s, %s, 'pagamento_apos_cancelamento', 500000, 'aberto', %s) RETURNING id::text",
+                (self.tenant, pedido, str(uuid.uuid4())))
+            ids[estado] = self.admin.fetchone()[0]
+        self.admin.execute(consulta.replace("$1", "now() - interval '1 hour'").replace("$2", f"'{self.tenant}'"))
+        self.assertEqual([str(l[0]) for l in self.admin.fetchall()], [ids["cancelada"]])
+
     def test_cada_loja_ve_o_seu(self) -> None:
         ident = caso(self.admin, self.outra)
         decidir(self.admin, self.outra, ident)

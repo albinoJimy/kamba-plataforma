@@ -81,6 +81,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-525](tickets/KAM-525.md) | Depois de confirmar no painel, um valor escrito no WhatsApp não confirma o pedido de outro cliente | fix | S | P1 | KAM-403, KAM-410 |
 | [KAM-533](tickets/KAM-533.md) | Os pagamentos são verificados todos os dias, e uma anomalia chega a uma pessoa | fix | M | P1 | KAM-053, KAM-060, KAM-484 |
 | [KAM-534](tickets/KAM-534.md) | A mensalidade da loja cobra-se, avisa-se e regulariza-se sem ninguém se lembrar dela | feature | L | P2 | KAM-058, KAM-059, KAM-439, KAM-483, KAM-484, KAM-530 |
+| [KAM-554](tickets/KAM-554.md) | Um cliente cujo dinheiro entrou e não pagou o pedido fica a sabê-lo, e a loja sabe quando já não há stock | fix | S | P1 | KAM-399, KAM-404 |
 
 ---
 

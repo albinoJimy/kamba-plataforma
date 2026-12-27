@@ -330,7 +330,7 @@ class TestOArtigoEmFalta(ComEventos):
             tipo=p.TIPO_DA_FALTA,
             payload={
                 "order_id": ORDEM,
-                "excepcao": "pagamento_duplicado",
+                "excepcao": "valor_divergente",
                 "evento_pagamento_id": "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d44",
             },
         )

@@ -71,8 +71,8 @@ from .notificacao import (
 ) = (
     TIPOS_PARA_O_DONO
 )
-#: Os do cliente que cancelou, ou pediu para cancelar. A loja pode estar a preparar a encomenda:
-#: nunca esperam pelos seguintes.
+#: Os do cliente que cancelou, ou pediu para cancelar, e a paga que ficou sem stock (KAM-554). A loja
+#: pode estar a preparar a encomenda: nunca esperam pelos seguintes.
 CANCELAMENTOS: Final = (CANCELADA, EXCEPCAO)
 PAGAMENTOS: Final = (PAGAMENTO, PAGAMENTO_MANUAL)
 
@@ -156,6 +156,11 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
         "dos produtos, e veja o pedido no painel da loja."
     ),
     "ja_devolvido": " Já devolveu, ou tem por devolver, {valor} deste pedido: desconte-os.",
+    # KAM-554, *proposta*. A regra 2 do pagamento tardio (`docs/tecnica/03` §6.6): o cliente ja leu que esta pago.
+    "paga_sem_stock": (
+        "Atenção: o pagamento do pedido {numero} chegou depois do prazo, e já não há stock que chegue para ele. O "
+        "pedido está pago. Veja se tem os artigos. Se faltar algum, registe-o no painel da loja, em «Preparação»."
+    ),
     "por_comecar": "Ainda não estava em preparação.",
     "a_preparar": "Estava em preparação: não continue, e arrume os artigos.",
     "ja_pronta": "Já estava pronto: arrume os artigos.",
@@ -272,7 +277,8 @@ SQL_OCUPADO: Final = """
 """
 
 SQL_ENCOMENDAS: Final = """
-  SELECT id::text, numero_publico, estado, total_minor, lines_snapshot, confirmacao_dono, confirmacao_dono_ate
+  SELECT id::text, numero_publico, estado, total_minor, lines_snapshot, confirmacao_dono, confirmacao_dono_ate,
+         excepcao IS NOT DISTINCT FROM 'pagamento_tardio_sem_stock'
     FROM platform.orders_mirror
    WHERE tenant_id = %s AND id = ANY(%s::uuid[])
 """
@@ -386,6 +392,8 @@ class _Encomenda:
     confirmacao: str = "nao_aplicavel"
     #: KAM-432. Ate quando a loja responde. `None` se nunca esperou por ela, ou so os quinze minutos.
     ate: datetime.datetime | None = None
+    #: KAM-554. Pagou-se depois do prazo, e o COM ja nao conseguiu reservar os artigos.
+    sem_stock: bool = False
 
     @property
     def por_aceitar(self) -> bool:
@@ -465,6 +473,9 @@ def _linha_do_pagamento(cursor: Any, encomenda: _Encomenda, aviso: PorDar) -> st
 def _do_cancelamento(encomenda: _Encomenda, lido: tuple[Any, ...], *, por_pagar: bool) -> str | None:
     """O que o dono tem de saber do cancelamento, com o estado de agora, ou `None` se ja decidiu.
 
+    Ou da paga fora do prazo que ficou sem stock (KAM-554), que vem no mesmo tipo de evento. Cala-se
+    quando a loja comeca a prepara-la: ja a viu, e o artigo que faltar regista-o ai.
+
     `por_pagar` e a que o cliente cancelou antes de pagar, que nunca volta a seguir: a loja tem de
     parar de a preparar mesmo que entretanto chegue um pagamento.
     """
@@ -481,6 +492,8 @@ def _do_cancelamento(encomenda: _Encomenda, lido: tuple[Any, ...], *, por_pagar:
         return t["pedido_de_cancelar_tarde"].format(**valores)
     if ha_pedido and decisao is None and encomenda.estado not in CAIDAS:
         return t["pedido_de_cancelar"].format(**{**valores, "ponto": t[f"ponto_do_pedido_{ponto}"]})
+    if not ha_pedido and encomenda.sem_stock and encomenda.estado == "paga" and preparacao is None:
+        return t["paga_sem_stock"].format(numero=encomenda.numero)
     return None
 
 
@@ -489,8 +502,8 @@ def _ler_encomendas(cursor: Any, tenant_id: str, ids: list[str]) -> dict[str, _E
         return {}
     cursor.execute(SQL_ENCOMENDAS, (tenant_id, ids))
     return {
-        i: _Encomenda(str(n), str(e), int(t), _linhas(linhas), str(c), ate)
-        for i, n, e, t, linhas, c, ate in cursor.fetchall()
+        i: _Encomenda(str(n), str(e), int(t), _linhas(linhas), str(c), ate, bool(sem_stock))
+        for i, n, e, t, linhas, c, ate, sem_stock in cursor.fetchall()
     }
 
 

@@ -751,6 +751,8 @@ Possível porque a referência pode ser paga em ATM até ao fim da sua validade 
 
 **Como o KAM-050 as implementa, e o que fica por fazer.** As regras 1 e 2 acabam em `paga` pelo `transition` do §6.2, com a re-reserva **antes** e dentro de um *savepoint* (sem stock numa linha, nenhuma fica reservada); a regra 2 marca a excepção e emite `order.exception`. As regras 3 e 4 **não transitam**: marcam a excepção (`pagamento_apos_cancelamento` na 3, `pagamento_duplicado` na 4) e emitem `order.exception` e `order.refund_requested`. O COM **não abre** a `refund_cases`: emite o pedido, e o caso abre-o o PAY ao consumi-lo — decisão do fundador de 2026-11-12, opção (b), implementada pelo **KAM-197** (revisão `0051`). O consumidor corre com o papel `kamba_pay` (decisão (A) de 2026-11-13), o único com `EXECUTE` na porta `abrir_caso_de_reembolso`, pelo que a tabela tem um só dono **imposto pela base**: o COM, que corre como `kamba_app`, leva `42501`. O caso abre-se sem reversão no *ledger*. A regra 4 dispara pelos dois caminhos: o segundo pagamento de **outra** cobrança, e o da **mesma** cobrança, cujo `pagamento_duplicado` a `0051` mapeia para `payment.confirmed`.
 
+**Quem fica a saber** (KAM-554). Nas regras 3 e 4 a encomenda não muda de estado, e por isso não sai `order.paid`: o AGR diz ao cliente, pelo `order.exception`, que o dinheiro entrou e que fale com a loja; ao dono di-lo o `payment.confirmed`. Na regra 2 o cliente lê o `order.paid`, e o dono lê, pelo `order.exception`, que já não há stock que chegue. Nenhum aviso promete a devolução.
+
 ---
 
 ## 7. Preço opaco e stock não-garantido

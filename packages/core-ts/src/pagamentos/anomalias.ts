@@ -1821,14 +1821,19 @@ export const CADEIAS_DAS_ANOMALIAS = [
  * preenchido): um caso da `manual_reverter` e uma reversao, nao a resposta a um
  * duplicado. **Nem os recusados, nem os que uma entrada do extracto abriu**
  * (KAM-404): dizem de outro dinheiro, e davam por tratado um duplicado do ledger
- * que ninguem tratou. A chave de ordenacao e total, pela razao do criterio 9.
+ * que ninguem tratou. **O pagamento de uma encomenda cancelada tambem e um duplicado do
+ * ledger** (KAM-399), e o caso dele leva outro motivo: sem ele, o sinal dizia `por_abrir`
+ * de uma devolucao ja aberta (KAM-554). So com a cobranca `cancelada`: uma parte recebida
+ * (KAM-403) abre casos com o mesmo motivo, e a cobranca dela nao se anula.
+ * A chave de ordenacao e total, pela razao do criterio 9.
  */
 export const SQL_ANOMALIAS_REEMBOLSOS = `
   SELECT r.id, r.tenant_id, c.id AS charge_id, r.valor_minor
     FROM platform.refund_cases r
     JOIN platform.payment_charges c
       ON c.tenant_id = r.tenant_id AND c.order_id = r.order_id
-   WHERE r.motivo = 'pagamento_duplicado'
+   WHERE (r.motivo = 'pagamento_duplicado'
+          OR (r.motivo = 'pagamento_apos_cancelamento' AND c.estado = 'cancelada'))
      AND r.pedido_evento_id IS NOT NULL
      AND r.estado <> 'recusado'
      AND NOT EXISTS (SELECT 1 FROM platform.bank_entries b
