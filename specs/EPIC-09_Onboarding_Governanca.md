@@ -103,6 +103,8 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-517](tickets/KAM-517.md) | Uma volta do lote com duas falhas diz quais foram | fix | XS | P2 | — |
 | [KAM-520](tickets/KAM-520.md) | A página «Vendas» desconta o que a loja já devolveu aos clientes | fix | S | P2 | KAM-407, KAM-411, KAM-412 |
 | [KAM-529](tickets/KAM-529.md) | Uma loja limitada automaticamente sabe que o está, e consegue recorrer | fix | M | P1 | KAM-484, KAM-503, KAM-504 |
+| [KAM-530](tickets/KAM-530.md) | Um registo aprovado chega a loja: a saga corre em produção | feature | L | P1 | KAM-091, KAM-417, KAM-448 |
+| [KAM-531](tickets/KAM-531.md) | O dono entrega os documentos e a loja é avaliada | feature | L | P1 | KAM-087, KAM-088, KAM-089, KAM-484 |
 
 ---
 
@@ -374,7 +376,7 @@ Migração reversível. Abre PR com o template da §7 do 01_Engineering_Standard
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-086, KAM-011, KAM-030, KAM-069 |
-| Bloqueia | KAM-089, KAM-092, KAM-096 |
+| Bloqueia | KAM-089, KAM-092, KAM-096, KAM-531 |
 | Responsável sugerido | Engenheiro de Plataforma (GOV) com Responsável de Segurança |
 | Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§4.1 passo 3, §9, §18), `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.4, §8.3), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md`, ADR-008, ADR-014, ADR-005, ADR-019 |
 
@@ -486,7 +488,7 @@ Não implementes a fila (KAM-089) nem os tectos (KAM-096). Testes: unit, integra
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-086, KAM-030 |
-| Bloqueia | KAM-049, KAM-089, KAM-092, KAM-094, KAM-121, KAM-191, KAM-192 |
+| Bloqueia | KAM-049, KAM-089, KAM-092, KAM-094, KAM-121, KAM-191, KAM-192, KAM-531 |
 | Responsável sugerido | Engenheiro de Plataforma (GOV) com Responsável de Produto (T&S) |
 | Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§8.1–§8.2, §20.1 PA-GOV-2), `../docs/tecnica/08_Seguranca_Conformidade.md` (§8.9), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§4), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§5), ADR-019, ADR-005 |
 
@@ -632,7 +634,7 @@ Testes: unit, integração, adversarial (disfarces, injecção, relaxar polític
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-087, KAM-088 |
-| Bloqueia | KAM-092, KAM-097, KAM-196 |
+| Bloqueia | KAM-092, KAM-097, KAM-196, KAM-531 |
 | Responsável sugerido | Engenheiro de Plataforma (GOV) com Responsável de Produto (T&S) |
 | Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§4.1 «Intervenção por excepção», §8.2, §16, §17), `../docs/tecnica/08_Seguranca_Conformidade.md` (§6), ADR-019, ADR-015 |
 
@@ -872,7 +874,7 @@ Testes: unit, integração, BD (restrição), adversarial (versão antiga, clien
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-009, KAM-019, KAM-030, KAM-042, KAM-016 |
-| Bloqueia | KAM-092, KAM-094, KAM-098 |
+| Bloqueia | KAM-092, KAM-094, KAM-098, KAM-530 |
 | Responsável sugerido | Arquitecto de Plataforma com Engenheiro de Plataforma (TEN) |
 | Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§5, §16), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§11.2–§11.3, §13), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.2), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.2, §3), ADR-009, ADR-003, ADR-005, ADR-015 |
 
