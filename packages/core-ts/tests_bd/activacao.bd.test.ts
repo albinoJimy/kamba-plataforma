@@ -834,10 +834,12 @@ describe("a activação no lote contra a base", () => {
 
   it("KAM-547: o lote escreve o dpa e o consentimento, e a activacao liga o canal pendente", async () => {
     agora = haPouco(5_000);
+    await processo("staging").cicloDaActivacao.correr(); // o que os casos de cima deixaram
     const [onb, tenant] = await prontaParaActivar();
     await admin.query("DELETE FROM platform.onboarding_gate WHERE onboarding_id = $1 AND gate IN ('dpa', 'consentimento')", [onb]);
     assert.deepEqual(await canaisDe(tenant), ["pendente"]);
-    await processo("staging").cicloDaActivacao.correr();
+    // Zero esquecidos: o canal liga-se com a activacao, e nao pela rede que apanha os que ficaram.
+    assert.equal((await processo("staging").cicloDaActivacao.correr()).canaisLigados, 0);
     assert.deepEqual(await gateDe(onb, "dpa"), { ok: true, evidencia_ref: "contratos:aceites" });
     assert.deepEqual(await gateDe(onb, "consentimento"), { ok: true, evidencia_ref: "aviso:em_vigor" });
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
