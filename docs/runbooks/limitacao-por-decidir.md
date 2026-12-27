@@ -73,7 +73,7 @@ SELECT tenant_id, caso_id, caso_estado, pedido_at FROM platform.v_limitacoes_por
 
 | O que se vê | O que é |
 |---|---|
-| `em_triagem_automatica` | o `onboarding-lote` não o pôs na fila: o registo dele diz `triagem` entre os passos que falharam |
+| `em_triagem_automatica` | o `onboarding-lote` não o pôs na fila: o registo dele diz `drenar` entre os passos que falharam |
 | `aberto` | ninguém decidiu a tempo (§2) |
 | `decidido` | a decisão não chegou à escada: o registo do `onboarding-lote` diz `reaplicar`. Ele tenta outra vez a cada volta, e o alerta continua até conseguir (KAM-542) |
 
