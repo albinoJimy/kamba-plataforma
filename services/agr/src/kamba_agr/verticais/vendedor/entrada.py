@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from kamba_core.idx import usos
+
 from ... import guardas, metricas as metricas_mod
 from ...estado import ENTRADA_SEM_TEXTO, ESTAGIO_INICIAL, ESTAGIOS, reiniciar, versao_lida
 from ...concierge.maquina import ordinal_seguinte
@@ -305,6 +307,8 @@ def guard_in(deps: Dependencias):
                     _fala_da_compra(deps, estado, texto)
                     or await escreveu_uma_referencia(deps, estado, texto)
                     or await escolheu_por_escrito(deps, estado, texto)
+                    # KAM-415: «algo para ouvir música no ouvido» nao parece compra a um modelo, e e.
+                    or (deps.pesquisa_por_descricao and usos.e_um_pedido(texto))
                 ):
                     # KAM-392: so o fora de ambito cede; injeccao, abuso e assunto sensivel
                     # continuam a mandar.

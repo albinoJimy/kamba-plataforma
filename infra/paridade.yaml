@@ -635,6 +635,16 @@ diferencas:
     credor: KAM-391
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_PESQUISA_POR_DESCRICAO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-415: a pesquisa por aquilo que o artigo faz e pelos outros nomes dele. Falta medir em `staging`, dois
+      falantes reverem a lista de usos, aprovar o texto e a ordem do fundador para produção. Só vale com a
+      `KAMBA_FILTROS_DA_PESQUISA`.
+    credor: KAM-415
+  - eixo: variavel
+    nomes:
       - "com:COM_VARIANTES"
       - "onboarding-web:COM_VARIANTES"
       - "agr:KAMBA_VARIANTES"

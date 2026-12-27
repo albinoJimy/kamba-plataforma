@@ -17,7 +17,7 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli,
+    lote, menu, numerario, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli,
     resposta_no_painel, revisao,
     saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
 )
@@ -96,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     q = comandos.add_parser("ajuda-na-pesquisa", help="o que o cliente recebe quando a pesquisa falha em staging, no no: medicao, nao gate (KAM-387)")
     jornada.argumentos(q)
+    pd = comandos.add_parser("pesquisa-por-descricao", help="os artigos achados pelo uso e por outro nome em staging, no no: medicao, nao gate (KAM-415)")
+    jornada.argumentos(pd)
     i = comandos.add_parser("encomenda-incerta", help="a encomenda que ficou sem resposta em staging, no no: medicao, nao gate (KAM-440)")
     jornada.argumentos(i)
     b = comandos.add_parser("codigo-do-artigo", help="o codigo de barras e a referencia em staging, no no: medicao, nao gate (KAM-385)")
@@ -225,6 +227,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return canais.comando(raiz, opcoes)
         if opcoes.comando == "filtros":
             return filtros.comando(raiz, opcoes)
+        if opcoes.comando == "pesquisa-por-descricao":
+            return pesquisa_por_descricao.comando(raiz, opcoes)
         if opcoes.comando == "ajuda-na-pesquisa":
             return ajuda_na_pesquisa.comando(raiz, opcoes)
         if opcoes.comando == "encomenda-incerta":

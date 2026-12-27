@@ -229,6 +229,13 @@ textos:
     accao_seguinte: "escolher um dos artigos que a mensagem mostra a seguir"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.nada_com_tudo"
+  # KAM-415: antes dos artigos do tipo que o cliente descreveu. *Proposta*, por aprovar pelo fundador. Sai so com
+  # KAMBA_PESQUISA_POR_DESCRICAO ligada.
+  - id: vendedor_pela_descricao
+    texto: "Pelo que escreveu, pode ser isto:"
+    accao_seguinte: "escolher um dos artigos que a mensagem mostra a seguir"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.pela_descricao"
 
   # KAM-387: quando a pesquisa falha. *Proposta*, por aprovar pelo fundador. Saem so com
   # KAMBA_AJUDA_NA_PESQUISA ligada. Os rotulos das categorias estao no `TITULO_DA_CATEGORIA` da `saida.py`.

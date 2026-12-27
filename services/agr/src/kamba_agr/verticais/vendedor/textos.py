@@ -71,6 +71,7 @@ from .arestas import (
     PONTO_POR_LER,
     PONTO_SEM_STOCK,
     NADA_COM_TUDO,
+    PELA_DESCRICAO,
     NADA_NESSE_PRECO,
     PESQUISA_EXPIRADA,
     QUAL_DAS_OPCOES,
@@ -276,6 +277,8 @@ TEXTOS_DA_JORNADA: Final = {
     # KAM-386, por aprovar. A lista dos parecidos vem logo a seguir.
     "nada_nesse_preco": "Não encontrei nada dentro desse preço. O mais parecido que a loja tem:",
     "nada_com_tudo": "Não encontrei nada com tudo o que pediu. O mais parecido que a loja tem:",
+    # KAM-415, por aprovar. O cliente disse para que serve, ou outro nome: e um palpite, e diz-se.
+    "pela_descricao": "Pelo que escreveu, pode ser isto:",
 }
 
 #: KAM-387, *proposta*. Quando a pesquisa nao da nada, ou so da artigos esgotados: o que se oferece em
@@ -924,6 +927,7 @@ FRASE_DO_AVISO: Final = {
     PESQUISA_EXPIRADA: TEXTOS_DA_JORNADA["pesquisa_expirou"],
     NADA_NESSE_PRECO: TEXTOS_DA_JORNADA["nada_nesse_preco"],
     NADA_COM_TUDO: TEXTOS_DA_JORNADA["nada_com_tudo"],
+    PELA_DESCRICAO: TEXTOS_DA_JORNADA["pela_descricao"],
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do
     # turno (`unknown_reply`), e por isso perguntas e nao avisos.
     TERMO_AMBIGUO: (
