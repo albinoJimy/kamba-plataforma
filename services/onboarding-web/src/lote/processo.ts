@@ -176,11 +176,12 @@ import {
   type PoolDaIdentidade,
   type PortaDosTelefones,
   type CofreDoToken,
+  type PortasDaPurgaExterna,
   type PortasDoCiclo,
   type ResultadoDoCicloDoOffboarding,
   type RespostaDoPedido as RespostaDoPedidoDoLote,
 } from "@kamba/core-ts/offboarding";
-import { ArquivoDoChatwoot, arquivarContaDoTenant } from "@kamba/core-ts/hnd";
+import { ArquivoDoChatwoot, apagarSegredosDoAtendimento, arquivarContaDoTenant } from "@kamba/core-ts/hnd";
 import type { PoolDaInscricao } from "@kamba/core-ts/inscricao";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import {
@@ -191,7 +192,7 @@ import {
 } from "@kamba/core-ts/storage";
 import { GraphHttp, versaoDaGraph } from "@kamba/core-ts/onboarding";
 import { ANFITRIAO_DA_GRAPH } from "@kamba/core-ts/outbound";
-import { EnvSecretProvider } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, type CofreDaLigacao } from "@kamba/core-ts/secrets";
 import {
   AvisoDeSancaoSemDestinoError,
   CONSUMIDOR_DE_TRUST,
@@ -468,6 +469,8 @@ export function portasDoOffboarding(o: {
   readonly cofre?: CofreDoToken;
   /** O `fetch` da Graph. Porta para os ensaios. */
   readonly buscar?: typeof fetch;
+  /** O cofre dos segredos do atendimento (KAM-448). */
+  readonly atendimento?: Pick<CofreDaLigacao, "apagar"> | null;
   /** Os telefones para a exportação (KAM-233). Sem ela, o fecho dos `pendentes` pára. */
   readonly telefones?: PortaDosTelefones;
   /** As ligações do `kamba_app`, para o corte das sessões do painel. Sem elas, o passo pára. */
@@ -524,6 +527,24 @@ export function portasDoOffboarding(o: {
           ? PURGA_SEM_ADAPTADOR.chatwoot
           : { apagarConta: async (accountId) => (await chatwoot()).apagarConta(accountId) },
       fila: urlDaFila === "" ? PURGA_SEM_ADAPTADOR.fila : filaPelaValkey(urlDaFila),
+      segredos: segredosNaPurga(o.atendimento ?? null, o.ambiente),
+    },
+  };
+}
+
+/**
+ * Os segredos do atendimento na purga (KAM-448). **Sem o cofre, em `prod` uma loja
+ * com conta não se dá por purgada**: ficavam lá os segredos dela e ninguém o dizia.
+ * Fora de `prod` a loja de ensaio tem-nos no ambiente, e não há o que apagar.
+ */
+export function segredosNaPurga(
+  cofre: Pick<CofreDaLigacao, "apagar"> | null,
+  ambiente: "dev" | "staging" | "prod",
+): PortasDaPurgaExterna["segredos"] {
+  return {
+    apagarDoTenant: async (tenantId, temConta) => {
+      if (cofre !== null) return apagarSegredosDoAtendimento(cofre, tenantId);
+      if (ambiente === "prod" && temConta) return PURGA_SEM_ADAPTADOR.segredos.apagarDoTenant(tenantId, temConta);
     },
   };
 }
@@ -809,6 +830,8 @@ export interface OpcoesDoProcesso {
   readonly metricasDoOffboarding?: MetricasDoOffboarding;
   /** As portas do off-boarding. Por omissão, as sem adaptador (ver a nota do módulo). */
   readonly portasDoOffboarding?: PortasDoCiclo;
+  /** O cofre dos segredos do atendimento (KAM-448). */
+  readonly atendimento?: Pick<CofreDaLigacao, "ler"> | null;
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
   /**
@@ -1018,6 +1041,8 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     // KAM-442: em `prod`, sem o gate de go-live a loja não se activa.
     ambiente: o.ambiente,
     mapa: o.mapa,
+    // KAM-448: e sem a conta e os segredos do atendimento também não.
+    atendimento: o.atendimento,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
   });
   // KAM-239: a lista sobre a base, os dois gates do guia e o `es_falhado` na
@@ -1490,6 +1515,8 @@ export async function arrancar(o: {
   readonly inicioDaAmostragem: Date | null;
   /** As portas do off-boarding (KAM-218). Por omissão, as sem adaptador. */
   readonly portasDoOffboarding?: PortasDoCiclo;
+  /** O cofre dos segredos do atendimento (KAM-448). */
+  readonly atendimento?: Pick<CofreDaLigacao, "ler"> | null;
   /** O guia do ES (KAM-239): a origem e a credencial da rota interna. */
   readonly guia?: { readonly origem: string; readonly credencial: string };
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
@@ -1511,6 +1538,7 @@ export async function arrancar(o: {
     inicioDaAmostragem: o.inicioDaAmostragem,
     ambiente: o.ambiente,
     ...(o.portasDoOffboarding === undefined ? {} : { portasDoOffboarding: o.portasDoOffboarding }),
+    ...(o.atendimento === undefined ? {} : { atendimento: o.atendimento }),
     ...(o.guia === undefined ? {} : { guia: { origem: o.guia.origem } }),
     ...(o.correlacao === undefined ? {} : { correlacao: o.correlacao }),
   });

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.288 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.289 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6893,6 +6893,19 @@ recurso aceite deixam de contar para a escada (`porJulgar`). O desenho, as razõ
 | Pedir no painel | `POST /painel/limitacao/recurso` | — | *proposta*. Com a sessão do dono e sem dados no corpo. Conta em `limitacao_recorrer` (§3.56) |
 | Quantos estão parados | `review_limitacoes_paradas` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. Parado: por entrar na fila há uma hora, com 80 % do prazo gasto, ou decidido e por aplicar há uma hora |
 
+### 3.159 Os segredos do atendimento de cada loja (KAM-448)
+
+*Emenda 1.289, **proposta**.* Sem DDL. O desenho e as razões estão no ADR-L002 §11.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O projecto dos segredos | `kamba-atendimento`; `KAMBA_ATENDIMENTO_PROJECTO` | — | *proposta*. Um projecto Doppler só para as famílias `chatwoot_bot_token`, `chatwoot_user_token` e `chatwoot_bot_secret`, uma instância por loja |
+| As credenciais dele | `doppler_atendimento_escrita`, `doppler_atendimento_leitura` | — | *proposta*. A de escrita só no `onboarding-lote`; a de leitura no `worker-canal-hnd`, no `agr` e no `onboarding-lote`, onde a activação confere por ela. Vazias por omissão |
+| O comando | `ligar`, `verificar` e `retirar`, em `services/onboarding-web/src/atendimento.ts` | — | *proposta*. Diz nomes e nunca valores |
+| O que falta a uma loja | `conta`, `chatwoot_bot_token`, `chatwoot_user_token`, `chatwoot_bot_secret`, `sem_token_de_leitura`, `ilegivel` | — | *proposta*. Lista fechada. No registo da activação levam `atendimento_` à frente |
+| A activação recusada | motivo `atendimento_em_falta` da `ActivacaoRecusadaError` | — | *proposta*. Só em `prod`; em `dev` e `staging` avisa. É um gate ao lado do go-live, cujas três condições não mudam |
+| A recusa de ligar ou retirar | `loja_desconhecida`, `loja_encerrada`, `loja_em_uso`, `outra_corrida` | — | *proposta* |
+
 ### 3.161 A passagem numa loja sem o atendimento configurado (KAM-447)
 
 *Emenda 1.288, **proposta**.* DDL na revisão `0167`: uma subscrição, sem colunas novas. O `degraded` do §3.15 passa a cobrir a loja sem conta de
@@ -7239,3 +7252,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.286 | Dezembro 2026 | **Emenda (*proposta*), KAM-514: as credenciais do cofre que nada na base aponta.** §3.166 nova. DDL na revisão `0169`. | Equipa KAMBÁ (redigido por agente) |
 | 1.287 | Dezembro 2026 | **Emenda (*proposta*), KAM-417: o Medusa sai dos nomes em uso.** §3.39: o filtro do repositório base passa a ser só o `tenant_id`, sai o módulo `merchant`, e os dois contadores ficam com uma etiqueta. Os passos da saga de provisioning e os da revogação passam a sete, sem o `canal_comercio`. As quatro colunas `medusa_*` ficam sem uso; apagam-se numa revisão de um lote seguinte. Sem DDL. Número provisório: reservada a 1.295. | Equipa KAMBÁ (redigido por agente) |
 | 1.288 | Dezembro 2026 | **Emenda (*proposta*), KAM-447: a passagem numa loja sem o atendimento configurado.** §3.161 nova: fica `degraded` em vez de `cancelled`, com o `por_configurar` no 503 do `POST /internal/handoff`, o evento `conversation.handoff_blocked` e a `hnd_por_configurar_total` (§3.15). Os tipos do Piloto passam a cinquenta e sete. DDL na revisão `0167`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
+| 1.289 | Dezembro 2026 | **Emenda (*proposta*), KAM-448: os segredos do atendimento de cada loja.** §3.159 nova: o projecto `kamba-atendimento`, as duas credenciais dele, o comando que liga uma loja e o motivo `atendimento_em_falta`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

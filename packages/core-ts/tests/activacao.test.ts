@@ -126,7 +126,7 @@ const GO_LIVE_COMPLETO: SinaisDeGoLive = {
   mapaEsperado: "1.0+0123456789ab",
 };
 
-function montar(opcoes: { minimo?: number; goLive?: SinaisDeGoLive; ambiente?: string } = {}) {
+function montar(opcoes: { minimo?: number; goLive?: SinaisDeGoLive; ambiente?: string; atendimento?: readonly string[] } = {}) {
   const catalogo = new CatalogoEmMemoria();
   const categoria = new CategoriaEmMemoria();
   categoria.semear(A, "moda");
@@ -153,6 +153,7 @@ function montar(opcoes: { minimo?: number; goLive?: SinaisDeGoLive; ambiente?: s
     maquina,
     goLive: { avaliar: async () => avaliarGoLive(opcoes.ambiente ?? "prod", opcoes.goLive ?? GO_LIVE_COMPLETO) },
     aoFaltarGoLive: (a) => void vistos.push(a),
+    atendimento: { avaliar: async () => ({ faltas: opcoes.atendimento ?? [], recusa: (opcoes.atendimento ?? []).length > 0 }) },
   });
   return { vistos, catalogo, categoria, decisoes: d, classificador, minimo, gates, maquina, activacao };
 }
@@ -759,8 +760,8 @@ describe("adversarial", () => {
 // ------------------------------------------------ o gate de go-live (KAM-442)
 
 describe("KAM-442: a activacao passa pelo gate de go-live", () => {
-  async function prontaPara(ambiente: string, goLive: SinaisDeGoLive) {
-    const t = montarTeste(montar({ ambiente, goLive }));
+  async function prontaPara(ambiente: string, goLive: SinaisDeGoLive, atendimento: readonly string[] = []) {
+    const t = montarTeste(montar({ ambiente, goLive, atendimento }));
     await emAguardaTeste(t);
     await t.probe.start(CASO_A);
     tudoCerto(t);
@@ -792,6 +793,16 @@ describe("KAM-442: a activacao passa pelo gate de go-live", () => {
     const t = await prontaPara("prod", GO_LIVE_COMPLETO);
     assert.equal(await t.activacao.activar(CASO_A), "activo");
     assert.deepEqual(t.vistos, []);
+  });
+
+  it("KAM-448: com o go-live completo, sem os segredos do atendimento nao activa e diz quais", async () => {
+    const t = await prontaPara("prod", GO_LIVE_COMPLETO, ["conta", "chatwoot_bot_secret"]);
+    await assert.rejects(
+      t.activacao.activar(CASO_A),
+      (e: unknown) =>
+        e instanceof ActivacaoRecusadaError && e.motivo === "atendimento_em_falta" && e.emFalta.join() === "conta,chatwoot_bot_secret",
+    );
+    assert.deepEqual(t.maquina.eventos, []);
   });
 
   it("em staging avisa e activa; o que nao se leu recusa", async () => {

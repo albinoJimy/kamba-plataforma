@@ -327,3 +327,21 @@ para `prod`, e o `segredos` do `k3s_staging` recusa esse ambiente.
 
 **O que fica NÃO VERIFICADO.** Os manifestos de `prod` nunca foram aplicados a um cluster. O que se correu foi o
 molde de cada serviço no lançador, com valores a fingir (`tools/k3s_staging/tests/test_prod.py`).
+
+## §11 — Emenda *proposta* (KAM-448): os segredos do Chatwoot de cada loja vivem num projecto Doppler próprio, pelo padrão do §9
+
+**Estado: proposta**, até o fundador a ratificar. A razão é a do §9: `chatwoot_bot_token/<tenant_id>`, `chatwoot_user_token/<tenant_id>` e `chatwoot_bot_secret/<tenant_id>` levam a loja no nome, e
+nenhum *compose* os declara.
+
+1. As três famílias vivem num projecto só delas (`kamba-atendimento`, *proposta*; `KAMBA_ATENDIMENTO_PROJECTO`). Não é o dos *tokens* da Meta: o AGR precisa de um destes e de nenhum daqueles.
+2. Escreve-as e apaga-as o `onboarding-lote`, com o `doppler_atendimento_escrita`: o comando que liga uma loja e a purga. O gravador recusa outra família.
+3. Lêem-nas o `worker-canal-hnd` (as três) e o `agr` (só o `chatwoot_bot_secret`), com o `doppler_atendimento_leitura`. **Com ele, não se procuram no ambiente.** Sem ele, lêem-se do ambiente, como antes. O gate da activação confere por ele, e não pelo de escrita.
+   Os dois guardam a última descarga e renovam-na à parte, de minuto a minuto: nenhum pedido espera pelo Doppler.
+4. **Ao contrário do §9, este projecto em baixo não impede um arranque.** Ao fim de 15 minutos a passagem a uma pessoa fica por abrir e repete-se, e as vendas continuam.
+
+**O que se perde.** Um *token* de leitura abre os segredos de todas as lojas, e os três estão lá em claro, sem uma KEK por cima, ao contrário dos *tokens* da Meta. É o que o ambiente já fazia em `staging`.
+O AGR recebe o mesmo *token* que o HND, e por isso podia ler os três, embora só peça um.
+
+**Fora do repositório, do fundador:** criar o projecto e os dois *tokens*. A ordem está em [`../runbooks/atendimento-de-uma-loja.md`](../runbooks/atendimento-de-uma-loja.md).
+
+**O que fica NÃO VERIFICADO.** O que o §7 e o §9 já deixam sobre a escrita no Doppler.

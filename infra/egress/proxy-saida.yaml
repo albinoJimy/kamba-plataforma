@@ -100,7 +100,9 @@ destinos:
       `onboarding-lote`, pelo `worker-canal-consumidor`, pelo
       `worker-canal-entrada` e pelo `worker-canal-hnd`: o *token* de cada WABA, do projecto
       `kamba-meta-tokens` (decisao do fundador de 2026-12-10). Desde o KAM-443,
-      quem liga um numero grava-o tambem: o `gwy-canais` (KAM-515).
+      quem liga um numero grava-o tambem: o `gwy-canais` (KAM-515). Desde o
+      KAM-448, os segredos do Chatwoot de cada loja, do projecto `kamba-atendimento`:
+      le-os o `agr` e o `worker-canal-hnd`, e escreve-os o `onboarding-lote`.
     ticket: KAM-250
 
   - fqdn: entrada.invalid

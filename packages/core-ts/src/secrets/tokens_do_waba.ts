@@ -73,8 +73,15 @@ export class CofrePorFamilia implements SecretProvider {
   readonly #base: SecretProvider;
   readonly #projecto: LeitorDoProjecto;
   readonly #familias: ReadonlySet<string>;
+  readonly #saudeSoDaBase: boolean;
 
-  constructor(o: { readonly base: SecretProvider; readonly projecto: LeitorDoProjecto; readonly familias: readonly string[] }) {
+  constructor(o: {
+    readonly base: SecretProvider;
+    readonly projecto: LeitorDoProjecto;
+    readonly familias: readonly string[];
+    /** `true`: o projecto em baixo não impede o arranque; só falham as famílias dele (KAM-448). */
+    readonly saudeSoDaBase?: boolean;
+  }) {
     if (o.base.ambiente !== o.projecto.ambiente) {
       throw new Error(`os dois cofres são de ambientes diferentes: ${o.base.ambiente} e ${o.projecto.ambiente}`);
     }
@@ -84,10 +91,12 @@ export class CofrePorFamilia implements SecretProvider {
     this.#base = o.base;
     this.#projecto = o.projecto;
     this.#familias = new Set(o.familias);
+    this.#saudeSoDaBase = o.saudeSoDaBase === true;
   }
 
   async health(): Promise<void> {
     await this.#base.health();
+    if (this.#saudeSoDaBase) return;
     await this.#projecto.health();
   }
 

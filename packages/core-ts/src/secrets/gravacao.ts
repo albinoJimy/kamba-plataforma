@@ -229,7 +229,8 @@ export class DopplerGravador implements GravadorDeSegredo {
         `credencial de escrita recusada (HTTP ${resposta.status}) para ${this.projecto}/${this.config}`,
       );
     }
-    if (![200, 204, 404].includes(resposta.status)) {
+    // Qualquer 2xx: um `DELETE` responde muitas vezes 204 (KAM-448).
+    if ((resposta.status < 200 || resposta.status > 299) && resposta.status !== 404) {
       throw new CofreInacessivelError(this.nome, `apagar falhou: HTTP ${resposta.status}`);
     }
   }

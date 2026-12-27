@@ -93,6 +93,8 @@ FICHEIROS = (
     "tests_bd/recurso.bd.test.ts",
     # KAM-514: as credenciais do cofre que nada na base aponta.
     "tests_bd/sem_dono.bd.test.ts",
+    # KAM-448: a conta e os segredos do atendimento de cada loja, como `kamba_app`.
+    "tests_bd/ligacao.bd.test.ts",
 )
 
 #: Os `describe` do ficheiro: os dezanove cenarios do processo de lote partilham as
@@ -126,6 +128,7 @@ GRUPOS = (
     "os nomes por rever contra a base (KAM-503)",
     "o recurso de uma loja limitada contra a base (KAM-529)",
     "as credenciais sem dono contra a base (KAM-514)",
+    "o atendimento de uma loja contra a base (KAM-448)",
 )
 
 #: Os testes que **tem** de ter corrido e passado, pelo nome. Sao a letra dos
@@ -225,6 +228,11 @@ TESTES_OBRIGATORIOS = (
     "acima do tecto nao se revoga nenhum, e diz-se",
     # KAM-513: a aprovacao do mapa, da versao viva e de outra.
     "KAM-513: em prod a loja activa-se com a aprovacao da versao viva, e nao com a de outra",
+    # KAM-448: a ligacao do atendimento, a tranca entre ligacoes, duas lojas e o gate.
+    "KAM-448: o kamba_app liga a loja uma vez, a linha leva so os nomes, e repetir nao escreve nada",
+    "KAM-448: duas corridas ao mesmo tempo na mesma loja dao uma conta, e a outra recusa-se",
+    "KAM-448: duas lojas; ligar, conferir e retirar uma nao toca na outra",
+    "KAM-448: em prod o gate recusa a loja ate estar completa",
     # KAM-235: os *statuses* do simulador escrevem o `delivered_at` pelo estagio
     # do `worker-canal` (1), e o teste ponta a ponta com e sem o `ConsentGate` (3).
     "KAM-235: o delivered do simulador escreve o delivered_at pelo estagio, uma vez, e o observador da entregue",

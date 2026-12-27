@@ -91,7 +91,7 @@ import {
   destinatarioPelaIdentidade,
   envioPeloSaida,
 } from "@kamba/core-ts/resposta";
-import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba, isAmbiente } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, Secrets, cofreDoAtendimento, cofreDosTokensDoWaba, isAmbiente } from "@kamba/core-ts/secrets";
 import { baseDaGraphNoAmbiente } from "./graph_de_dev.ts";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 import pg from "pg";
@@ -1412,7 +1412,15 @@ async function principal(): Promise<void> {
   if (!isAmbiente(ambiente)) throw new Error("KAMBA_ENV fora de dev/staging/prod");
   // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
   // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
-  const { cofre: provider } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente }), env: process.env });
+  const { cofre: comWaba } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente }), env: process.env });
+  // KAM-448: e os três segredos do atendimento de cada loja pelo projecto deles, pela mesma regra.
+  const { cofre: provider, semProjecto } = await cofreDoAtendimento({
+    base: comWaba,
+    env: process.env,
+    aoMudar: (codigo) =>
+      codigo === null ? log.info({ outcome: "atendimento_legivel" }) : log.warn({ outcome: "atendimento_ilegivel", error_code: codigo }),
+  });
+  log.info({ outcome: semProjecto === null ? "atendimento_pelo_projecto" : "atendimento_pelo_ambiente" });
   const cofre = await Secrets.arrancar({
     servico: SERVICE,
     provider,

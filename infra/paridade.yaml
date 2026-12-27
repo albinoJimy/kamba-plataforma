@@ -57,9 +57,9 @@ diferencas:
     difere: só em staging
     estado: aceite
     razao: >-
-      Os segredos do Chatwoot da loja de ensaio, que não existe em produção. São um por loja, e a forma de
-      os dar a uma loja real está por fazer (`docs/evidencia/KAM-428.md`): até lá, a passagem a uma pessoa
-      só funciona na loja de ensaio.
+      Os segredos do Chatwoot da loja de ensaio, que não existe em produção. Em produção os de cada
+      loja lêem-se do projecto deles no Doppler, e o comando que lá os põe é o do KAM-448
+      (`docs/runbooks/atendimento-de-uma-loja.md`). Falta criar o projecto.
     credor: KAM-333
   - eixo: variavel
     nomes:
