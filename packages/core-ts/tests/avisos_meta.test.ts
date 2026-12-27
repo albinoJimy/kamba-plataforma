@@ -76,7 +76,7 @@ test("os outros seis tipos lêem-se com os nomes da documentação", () => {
     assert.ok(c.de === "template" && c.nome === "aviso" && c.idioma === "pt_PT");
     return c.mudanca;
   };
-  assert.deepEqual(mudanca("message_template_status_update", { event: "PAUSED" }), { que: "estado", valor: "PAUSED" });
+  assert.deepEqual(mudanca("message_template_status_update", { event: "PAUSED" }), { que: "estado", valor: "PAUSED", motivo: null });
   assert.deepEqual(mudanca("message_template_quality_update", { new_quality_score: "RED" }), { que: "qualidade", valor: "RED" });
   assert.deepEqual(mudanca("template_category_update", { previous_category: "UTILITY", new_category: "MARKETING" }), { que: "categoria", valor: "MARKETING", feita: true });
   // O aviso prévio traz a categoria de agora na `new_category`, e a que aí vem na `correct_category`.

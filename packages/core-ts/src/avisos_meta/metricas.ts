@@ -8,7 +8,7 @@ export const METRICA_LEITURAS_DA_QUALIDADE = "meta_leitura_da_qualidade_total";
 
 /**
  * `aplicado`: mudou o que está guardado. `registado`: a Meta disse uma coisa que não muda nada. `repetido` e
- * `atrasado`: já se sabia, ou já se sabia mais. `sem_canal`: não é de um número nosso. `por_tratar`: o trabalho
+ * `atrasado`: já se sabia, ou já se sabia mais. `sem_canal`: não é de um número nosso, ou é de uma conta que a loja deixou. `por_tratar`: o trabalho
  * esgotou as tentativas, e fica na fila à espera de alguém.
  */
 export const DESFECHOS_DO_AVISO = ["aplicado", "registado", "repetido", "atrasado", "sem_canal", "por_tratar"] as const;

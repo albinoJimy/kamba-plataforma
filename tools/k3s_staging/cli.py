@@ -17,7 +17,7 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli,
+    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, revisao,
     saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
 )
@@ -92,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(m)
     c = comandos.add_parser("canais", help="a rota que liga o numero de uma loja, do onboarding-web ao gwy-canais, em staging, no no: medicao, nao gate (KAM-443)")
     jornada.argumentos(c)
+    t = comandos.add_parser("templates-da-loja", help="as mensagens-modelo de uma loja nova e o aviso do guia ao dono, em staging, no no: medicao, nao gate (KAM-550)")
+    jornada.argumentos(t)
     al = comandos.add_parser("activacao-da-loja", help="a loja de ensaio faz o teste do dono e activa-se sozinha, em staging, no no: medicao, nao gate (KAM-547)")
     jornada.argumentos(al)
     n = comandos.add_parser("numero-da-loja", help="o numero ligado a uma loja comparado com o do dono, em staging, no no: medicao, nao gate (KAM-541)")
@@ -229,6 +231,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return ficha.comando(raiz, opcoes)
         if opcoes.comando == "menu":
             return menu.comando(raiz, opcoes)
+        if opcoes.comando == "templates-da-loja":
+            return templates_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "activacao-da-loja":
             return activacao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "numero-da-loja":

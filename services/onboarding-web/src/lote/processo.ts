@@ -219,6 +219,7 @@ import {
   voltaDoSmsAoDono,
   type OpcoesDaVolta,
 } from "@kamba/core-ts/avisos";
+import type { VoltaDosModelos } from "@kamba/core-ts/modelos_da_meta";
 import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 import { anelDoPepper as anelDoPepperDoSms, fornecedorDeSms } from "@kamba/core-ts/sms";
 import { MaquinaDeModos, prazoDaPausaLigado, voltaDaInactividade, voltaDasPassagens } from "@kamba/core-ts/modos";
@@ -238,6 +239,7 @@ import { SEM_DONO } from "./cofre.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
+import { MODELOS_PARADOS, MODELO_POR_APROVAR } from "./modelos.ts";
 import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
@@ -843,6 +845,8 @@ export interface OpcoesDoProcesso {
   readonly guia?: { readonly origem: string };
   /** Confere os números ligados na volta do guia (KAM-541). `null` sem a chave do telefone. */
   readonly conferirNumeros?: (() => Promise<Conferencia>) | null;
+  /** As mensagens-modelo de cada loja, na volta do guia (KAM-550). `null` com o interruptor desligado. */
+  readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
   /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
   readonly ambiente?: string | undefined;
   /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
@@ -866,16 +870,25 @@ export interface OpcoesDoProcesso {
  * na métrica, e um convite destes que vence às 48 h manda o caso para o fim da
  * fila **sem gastar tentativa** — um dono que nunca soube do convite não é
  * abandonado por ele (decisão do fundador de 2026-11-24, A).
+ *
+ * **Com os documentos ligados, o convite sai por SMS** (KAM-538): a volta deles lê o
+ * `convidado_em` e escreve o aviso `ligar_numero`, uma vez por convite. Esta porta fica
+ * na mesma sem entregar: se o SMS saiu diz-se no aviso, e a lista não muda por isso (KAM-550).
+ * Por isso a métrica conta-o `por_entregar`, e quem deixa passar o convite volta à fila sem gastar
+ * tentativa, mesmo que o SMS tenha saído: mudar isso é mudar a decisão de 2026-11-24.
  */
 export class AvisoDaListaSemVia implements AvisoDaLista {
   readonly #log: Pick<Logger, "warn">;
+  readonly #porSms: boolean;
   readonly entrega = false;
 
-  constructor(log: Pick<Logger, "warn">) {
+  constructor(log: Pick<Logger, "warn">, porSms = false) {
     this.#log = log;
+    this.#porSms = porSms;
   }
 
   async convidar(): Promise<void> {
+    if (this.#porSms) return;
     this.#log.warn({ outcome: "lista_espera_convite_por_entregar" });
   }
 }
@@ -1076,7 +1089,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
   if (o.guia !== undefined) {
     const lista = new ListaDeEspera({
       repositorio: new ListaSql(o.lote),
-      aviso: new AvisoDaListaSemVia(o.log),
+      aviso: new AvisoDaListaSemVia(o.log, o.aviso !== undefined),
       origem: o.guia.origem,
       metricas: new MetricasDaLista(),
       ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
@@ -1086,7 +1099,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
       lista,
       gates: gatesDoGuiaNaBase(o.lote),
       revisao,
-      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
+      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, modelos: o.tratarModelos ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
     };
   }
   return {
@@ -1363,6 +1376,9 @@ export function registarVoltaDoGuia(log: Pick<Logger, "info" | "warn" | "error">
   if (r.abandonados > 0) log.info({ outcome: "es_popups_abandonados" });
   if (r.numerosConfirmados > 0) log.info({ outcome: "es_numero_confirmado" });
   if (r.numerosDivergentes > 0) log.warn({ outcome: "es_numero_divergente" });
+  if (r.modelos.pedidos > 0) log.info({ outcome: "templates_da_loja_pedidos" });
+  if (r.modelos.parados > 0) log.warn({ outcome: "templates_da_loja_parados" });
+  for (const motivo of new Set(r.modelos.falhas)) log.warn({ outcome: "template_da_loja_por_tratar", error_code: motivo });
   for (const motivo of r.numerosPorLer) log.warn({ outcome: "numero_da_loja_por_ler", error_code: motivo });
   if (r.gatesReconciliados > 0 || r.revisoesAbertas > 0) log.warn({ outcome: "guia_efeitos_reconciliados" });
   for (const passo of r.falhou) log.error({ outcome: `guia_volta_${passo}_falhou`, error_code: `guia_volta_${passo}_falhou` });
@@ -1434,6 +1450,9 @@ export function criarApp(
         NUMERO_POR_CONFIRMAR.exposicao() +
         // KAM-547: a loja que passou o teste há mais tempo e não se activou.
         ACTIVACAO_PARADA.exposicao() +
+        // KAM-550: a loja à espera de uma mensagem-modelo há mais tempo, e as que não podem sair.
+        MODELO_POR_APROVAR.exposicao() +
+        MODELOS_PARADOS.exposicao() +
         // KAM-531: o registo de loja mais antigo por decidir, e o aviso mais antigo por dar.
         REGISTO_PARADO.exposicao() +
         AVISO_POR_DAR.exposicao() +
@@ -1571,6 +1590,8 @@ export async function arrancar(o: {
   readonly guia?: { readonly origem: string; readonly credencial: string };
   /** Confere os números ligados na volta do guia (KAM-541). */
   readonly conferirNumeros?: (() => Promise<Conferencia>) | null;
+  /** As mensagens-modelo de cada loja (KAM-550). `null` com o interruptor desligado. */
+  readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
   /** Os SMS ao dono (KAM-483), que o `lote.ts` conta. */
@@ -1596,6 +1617,7 @@ export async function arrancar(o: {
     ...(o.atendimento === undefined ? {} : { atendimento: o.atendimento }),
     ...(o.guia === undefined ? {} : { guia: { origem: o.guia.origem } }),
     ...(o.conferirNumeros === undefined ? {} : { conferirNumeros: o.conferirNumeros }),
+    ...(o.tratarModelos === undefined ? {} : { tratarModelos: o.tratarModelos }),
     ...(o.correlacao === undefined ? {} : { correlacao: o.correlacao }),
     // Só com a entrega montada: sem ela ninguém manda o que se escrevesse.
     ...(o.documentos === undefined || o.guia === undefined ? {} : { aviso: new AvisoPelaBase(o.lote) }),

@@ -446,6 +446,14 @@ describe("os avisos da Meta contra a base", () => {
     await qualidade("RED", 5);
     await qualidade("GREEN", 6);
     assert.equal(await ler(), "approved");
+    // KAM-550: uma recusa guarda o motivo, e uma aprovação depois dela tira-o.
+    const motivo = async () => (await admin.query("SELECT motivo FROM platform.message_templates WHERE tenant_id = $1", [loja])).rows[0].motivo;
+    await passo("message_template_status_update", { event: "REJECTED", reason: "INCORRECT_CATEGORY" }, 6.2);
+    assert.deepEqual([await ler(), await motivo()], ["rejected", "incorrect_category"]);
+    await passo("message_template_status_update", { event: "APPROVED", reason: "NONE" }, 6.4);
+    assert.equal(await motivo(), null);
+    await passo("message_template_status_update", { event: "PAUSED", reason: "NONE" }, 6.6);
+    assert.equal(await motivo(), null);
     await dizer("DISABLED", 7);
     await qualidade("RED", 8);
     await qualidade("GREEN", 9);

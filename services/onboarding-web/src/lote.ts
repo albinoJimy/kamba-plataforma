@@ -78,6 +78,7 @@ import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
+import { MODELOS_PARADOS, MODELO_POR_APROVAR, modelosDasLojas } from "./lote/modelos.ts";
 import { conferenciaDosNumeros } from "./lote/numeros.ts";
 import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
@@ -166,6 +167,8 @@ async function principal(): Promise<void> {
         env: process.env,
         log,
       }),
+      // KAM-550: e cada loja tem as mensagens-modelo na conta dela? `null` com o interruptor desligado.
+      tratarModelos: modelosDasLojas({ lote, cofreDosTokens, env: process.env, log }),
       metricasDoSms,
       lote,
       app,
@@ -293,6 +296,8 @@ async function principal(): Promise<void> {
       void SUSPENSAS.ler(lote, log);
       void NUMERO_POR_CONFIRMAR.ler(lote, log);
       void ACTIVACAO_PARADA.ler(lote, log);
+      void MODELO_POR_APROVAR.ler(lote, log);
+      void MODELOS_PARADOS.ler(lote, log);
       // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };

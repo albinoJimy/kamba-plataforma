@@ -433,6 +433,8 @@ describe("a activação no lote contra a base", () => {
     for (const tenant of tenants) {
       await admin.query("DELETE FROM platform.onboarding_smoke WHERE tenant_id = $1", [tenant]);
       await admin.query("DELETE FROM platform.onboarding_gate WHERE tenant_id = $1", [tenant]);
+      // Sem isto o `limpar` do `lote.bd` não apaga o caso, e a suite do lote fica presa até ao tempo máximo.
+      await admin.query("DELETE FROM platform.onboarding_guia WHERE tenant_id = $1", [tenant]);
     }
     await admin.query("DELETE FROM platform.consent_texts WHERE version = $1", [VERSAO_DO_AVISO]);
     await admin.end();

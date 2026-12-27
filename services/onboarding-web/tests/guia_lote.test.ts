@@ -53,8 +53,9 @@ import {
   criarAppInterna,
   posicaoEmJson,
 } from "../src/lote/interno.ts";
+import { MODELOS_PARADOS } from "../src/lote/modelos.ts";
 import { conferenciaDosNumeros } from "../src/lote/numeros.ts";
-import { ConfiguracaoDoLoteError, lerConfiguracao } from "../src/lote/processo.ts";
+import { AvisoDaListaSemVia, ConfiguracaoDoLoteError, lerConfiguracao, registarVoltaDoGuia } from "../src/lote/processo.ts";
 
 /** Obviamente falsa e de baixa entropia, pela razão do `INTERNO_DE_ENSAIO` do X-01. */
 const CREDENCIAL = "ensaio-kam-239-credencial-do-lote";
@@ -135,6 +136,9 @@ function clienteSobre(app: ReturnType<typeof criarAppInterna>, credencial = CRED
 }
 
 // ------------------------------------------------------------------ a credencial
+
+/** O que a volta diz das mensagens-modelo com o interruptor desligado (KAM-550). */
+const SEM_MODELOS = { pedidos: 0, parados: 0, falhas: [] };
 
 test("KAM-239: sem a credencial, ou com outra, as oito operações dão 401 e nenhuma chega às portas", async () => {
   const { app, chamadas } = duplos();
@@ -444,7 +448,7 @@ test("KAM-239: a volta do guia abandona como lote os popups vencidos há 30 minu
     revisao,
     relogio: () => agora,
   });
-  assert.deepEqual(await ciclo.correr(), { abandonados: 1, gatesReconciliados: 0, revisoesAbertas: 0, numerosConfirmados: 0, numerosDivergentes: 0, numerosPorLer: [], falhou: [] });
+  assert.deepEqual(await ciclo.correr(), { abandonados: 1, gatesReconciliados: 0, revisoesAbertas: 0, numerosConfirmados: 0, numerosDivergentes: 0, numerosPorLer: [], modelos: SEM_MODELOS, falhou: [] });
   assert.equal(instrucoes[0]?.sql, SQL_ABANDONAR_VENCIDOS);
   assert.deepEqual(instrucoes[0]?.parametros, [new Date("2026-11-22T09:30:00.000Z")]);
   assert.deepEqual(
@@ -468,6 +472,7 @@ test("KAM-239: a volta do guia abandona como lote os popups vencidos há 30 minu
     numerosConfirmados: 0,
     numerosDivergentes: 0,
     numerosPorLer: [],
+    modelos: SEM_MODELOS,
     falhou: ["abandono", "reconciliacao"],
   });
   assert.deepEqual(passos, ["expirar", "promover", "medir"]);
@@ -502,6 +507,7 @@ test("KAM-254: a volta reconcilia o meta_es e abre o es_falhado dos presos sem c
     numerosConfirmados: 0,
     numerosDivergentes: 0,
     numerosPorLer: [],
+    modelos: SEM_MODELOS,
     falhou: ["reconciliacao"],
   });
   assert.deepEqual(abertas, [CASO], "o segundo abre-se mesmo com o primeiro a falhar");
@@ -555,4 +561,63 @@ test("KAM-541: sem a chave do telefone nada se confere, e o registo di-lo pelo n
   ]);
   const conferir = await montar(Buffer.alloc(32, 1).toString("base64"));
   assert.deepEqual(await conferir!(), { confirmados: 0, divergentes: 0, falhas: [] });
+});
+
+test("KAM-550: as mensagens-modelo tratam-se depois do número e do resto da volta, e uma falha delas diz-se", async () => {
+  const ordem: string[] = [];
+  const ciclo = (modelos: () => Promise<{ pedidos: number; parados: number; falhas: string[] }>) =>
+    new CicloDoGuia({
+      lote: {
+        query: async (sql: string) => {
+          if (sql === SQL_RECONCILIAR_META_ES) ordem.push("reconciliar");
+          return { rows: [] };
+        },
+      },
+      lista: { expirarVencidos: async () => 0, promover: async () => 0, medir: async () => {} },
+      revisao: { abrir: async () => {} },
+      conferir: async () => {
+        ordem.push("conferir");
+        return { confirmados: 0, divergentes: 0, falhas: [] };
+      },
+      modelos: async () => {
+        ordem.push("modelos");
+        return modelos();
+      },
+    });
+  const boa = await ciclo(async () => ({ pedidos: 1, parados: 1, falhas: [] })).correr();
+  assert.deepEqual([boa.modelos, boa.falhou], [{ pedidos: 1, parados: 1, falhas: [] }, []]);
+  assert.deepEqual(ordem, ["conferir", "reconciliar", "modelos"]);
+  const meia = await ciclo(async () => ({ pedidos: 0, parados: 0, falhas: ["nao_abre", "nao_abre"] })).correr();
+  assert.deepEqual(meia.falhou, ["modelos"]);
+  assert.deepEqual((await ciclo(async () => Promise.reject(new Error("base em baixo"))).correr()).falhou, ["modelos"]);
+
+  const ditos: unknown[] = [];
+  const log = { info: (l: unknown) => ditos.push(l), warn: (l: unknown) => ditos.push(l), error: () => {} };
+  registarVoltaDoGuia(log as never, boa);
+  registarVoltaDoGuia(log as never, meia);
+  assert.deepEqual(ditos, [
+    { outcome: "templates_da_loja_pedidos" },
+    { outcome: "templates_da_loja_parados" },
+    { outcome: "template_da_loja_por_tratar", error_code: "nao_abre" },
+  ]);
+});
+
+test("KAM-550: uma leitura que falha tira as séries, em vez de deixar o último valor", async () => {
+  const erros: unknown[] = [];
+  const log = { error: (l: unknown) => erros.push(l) } as never;
+  await MODELOS_PARADOS.ler({ query: async () => ({ rows: [{ motivo: "scam", quantas: 2 }] }) } as never, log);
+  assert.match(MODELOS_PARADOS.exposicao(), /^loja_templates_parados\{motivo="scam"\} 2$/m);
+  await MODELOS_PARADOS.ler({ query: async () => Promise.reject(Object.assign(new Error("x"), { code: "57P01" })) } as never, log);
+  assert.doesNotMatch(MODELOS_PARADOS.exposicao(), /^loja_/m);
+  assert.deepEqual(erros, [{ outcome: "templates_por_ler", error_code: "57P01" }]);
+});
+
+test("KAM-550: com os SMS do registo ligados, o convite da lista não se diz por entregar, e a lista não muda", async () => {
+  for (const [porSms, linhas] of [[false, 1], [true, 0]] as const) {
+    const ditos: unknown[] = [];
+    const aviso = new AvisoDaListaSemVia({ warn: (l: unknown) => ditos.push(l) } as never, porSms);
+    await aviso.convidar();
+    assert.equal(ditos.length, linhas);
+    assert.equal(aviso.entrega, false, "quem sabe se o SMS saiu é o aviso, e não a lista");
+  }
 });

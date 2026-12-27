@@ -97,6 +97,8 @@ FICHEIROS = (
     "tests_bd/sem_dono.bd.test.ts",
     # KAM-448: a conta e os segredos do atendimento de cada loja, como `kamba_app`.
     "tests_bd/ligacao.bd.test.ts",
+    # KAM-550: as mensagens-modelo de cada loja na Meta, e os avisos do guia ao dono.
+    "tests_bd/modelos_da_meta.bd.test.ts",
 )
 
 #: Os `describe` do ficheiro: os dezanove cenarios do processo de lote partilham as
@@ -130,6 +132,7 @@ GRUPOS = (
     "os nomes por rever contra a base (KAM-503)",
     "o recurso de uma loja limitada contra a base (KAM-529)",
     "as credenciais sem dono contra a base (KAM-514)",
+    "as mensagens-modelo de uma loja nova",
     "o atendimento de uma loja contra a base (KAM-448)",
 )
 
@@ -223,6 +226,11 @@ TESTES_OBRIGATORIOS = (
     "KAM-442: em prod, com os seis gates verdes, a loja nao se activa sem o go-live, e diz-se uma vez o que falta",
     "KAM-442: sem ambiente dito, o processo decide como em prod",
     "KAM-442: em staging avisa e activa, e uma volta de prod nao desactiva a loja",
+    # KAM-550: uma vez por conta, so o texto aprovado, e so os avisos da conta que a loja usa.
+    "pede-se uma vez, com o texto aprovado e o token da loja, e a aprovação lê-se na volta certa",
+    "uma volta que morre entre o pedido e a escrita não pede duas vezes",
+    "um aviso da conta que a loja deixou não toca na mensagem da conta nova",
+    "os avisos do guia saem depois de o registo avançar sozinho",
     # KAM-514: so se revoga o que nada aponta ha um dia, e na duvida nada.
     "um segredo sem dono ha um dia e revogado e auditado; os que alguem aponta ficam",
     "uma ligacao que confirma na base entre as duas leituras, ou a seguir a elas, nao perde o segredo",

@@ -480,11 +480,13 @@ textos:
       - "services/worker-canal/src/hnd_servidor.ts#TEXTOS_APROVADOS.alternativas"
 
   # KAM-353, D4: o corpo do template `retomar_conversa` (utility, pt_PT, botao de resposta rapida
-  # «Continuar»), APROVADO pelo fundador a 2026-12-15. A submissao a Meta e dele. Sem copia no
-  # codigo: o KAM-354 envia-o pelo nome (`KAMBA_TEMPLATE_RETOMAR`), e o corpo vive na Meta.
+  # «Continuar»), APROVADO pelo fundador a 2026-12-15. A submissao a Meta e dele. O KAM-354 envia-o
+  # pelo nome (`KAMBA_TEMPLATE_RETOMAR`). O KAM-550 pede-o na conta de cada loja nova, com a copia de baixo.
   - id: template_retomar_conversa
     texto: "Recebemos a sua mensagem e ainda não lhe conseguimos responder. Toque em Continuar para retomarmos a conversa."
     accao_seguinte: "tocar em Continuar"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTO_DO_TEMPLATE_DE_RETOMA"
 
   # KAM-458: o tradutor de escolhas, APROVADOS pelo fundador a 2026-12-24. Saem so com
   # KAMBA_TRADUTOR_DE_ESCOLHAS=ligada (ligada no compose de staging; prod espera pela medicao).

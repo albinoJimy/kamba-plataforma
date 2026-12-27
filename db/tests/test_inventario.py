@@ -486,6 +486,11 @@ INVENTARIO = {
         ),
         "bloqueado_em": ("timestamp with time zone", SIM, None, "nao"),
         "updated_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        # KAM-550: as quatro da `0191`, no fim, que e onde um `ADD COLUMN` as poe.
+        "waba_id": ("text", SIM, None, "identificador da conta da loja junto da Meta"),
+        "tentado_at": ("timestamp with time zone", SIM, None, "nao"),
+        "motivo": ("text", SIM, None, "codigo da Meta, sem texto livre"),
+        "pendente_at": ("timestamp with time zone", SIM, None, "nao"),
     },
     "unrouted_events": {
         "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
