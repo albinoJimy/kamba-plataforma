@@ -922,7 +922,7 @@ O caminho é `retrieve` → `search_catalog` (texto cru) → `tls/idx.py` → `p
 - [x] As medições registadas na Verificação, com o que correu local e o que fica ao CI distinguidos.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 
-### Verificação
+### Verificação dos Critérios de Aceitação
 
 - **AFIRMAÇÃO:** o tecto dito no texto chega intacto à `query` do `search_catalog`. **EVIDÊNCIA:** `services/agr/tests/test_vendedor.py::TestOutrosNos.test_o_retrieve_passa_ao_search_catalog_o_tecto_do_texto`, corrido local (`Ran 1 test … OK`; a suite inteira `test_vendedor`: `Ran 116 tests … OK`). CONFIRMADO.
 - **AFIRMAÇÃO:** «até X» / «no máximo X» / «menos de X» dão `max_preco_minor` em unidade menor. **EVIDÊNCIA:** `libs/py-core/tests/test_idx_normalizacao.py` (já existente); `normalizar("arroz ate 20 mil kz")` → `max_preco_minor=2 000 000`, `q_norm="arroz"`, corrido local. CONFIRMADO.
