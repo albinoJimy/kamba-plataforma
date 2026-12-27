@@ -125,6 +125,7 @@ import {
   SQL_PONTO_DE_SALVAGUARDA,
   SQL_REABRIR,
   SQL_RECURSOS,
+  SQL_REGISTAR_FALHA,
   SQL_REGISTAR_RECURSO,
   SQL_REGISTAR_RECUSA,
   SQL_RELIGAR_CANAL,
@@ -257,10 +258,21 @@ function restricaoDoErro(erro: unknown): string | null {
 export class Onboarding {
   readonly #d: Dependencias;
   readonly #m: Metricas;
+  #porDesfazer: readonly RecursoCriado[] = [];
 
   constructor(dependencias: Dependencias) {
     this.#d = dependencias;
     this.#m = dependencias.metricas ?? METRICAS;
+  }
+
+  /**
+   * O que a última compensação não conseguiu desfazer **fora da base** (KAM-443).
+   *
+   * Sem o canal: esse é uma linha desta transacção, e reverte com ela. Quem abre a
+   * transacção lê isto antes do `ROLLBACK` e guarda-o com o `registarFalha`.
+   */
+  get porDesfazer(): readonly RecursoCriado[] {
+    return this.#porDesfazer;
   }
 
   /**
@@ -288,6 +300,10 @@ export class Onboarding {
    * fala com a Meta**: o critério 2 pede «1 *token* e 0 subscrições duplicadas»,
    * e trocar o *code* outra vez criava um segundo *token* no cofre antes de
    * descobrir que havia um.
+   *
+   * **Uma tentativa `falhado` ou `abandonado` não é uma repetição** (KAM-443):
+   * não tem canal, e devolvê-la dizia ao guia que a loja estava ligada. Reabre-se
+   * com o `code` novo; se não reabrir, recusa-se.
    */
   async ligar(entrada: ResultadoDoEs): Promise<Resultado> {
     // ---------------------------------------------------- 1. o tecto da Meta
@@ -323,7 +339,8 @@ export class Onboarding {
       entrada.phone_number_id,
       resumo,
     ]);
-    const aberta = abertas.rows[0];
+    let aberta = abertas.rows[0];
+    let porRevogar: readonly RecursoCriado[] = [];
     if (aberta === undefined) {
       // A tentativa já existia: devolve-se o que está lá. **Nada mais corre** —
       // nem a Meta, nem o cofre, nem a base. É a idempotência do critério 2, e
@@ -344,8 +361,12 @@ export class Onboarding {
             "um code do Embedded Signup serve uma vez",
         );
       }
-      this.#d.log?.info({ outcome: "onboarding_repetido", tenant_id: entrada.tenant_id });
-      return { tentativa: existente, novo: false };
+      if (existente.fase !== "falhado" && existente.fase !== "abandonado") {
+        this.#d.log?.info({ outcome: "onboarding_repetido", tenant_id: entrada.tenant_id });
+        return { tentativa: existente, novo: false };
+      }
+      aberta = await this.#reabrir(entrada, resumo);
+      porRevogar = existente.recursos_criados;
     }
 
     // Daqui para a frente há uma linha nossa, e tudo o que correr mal passa pela
@@ -363,6 +384,12 @@ export class Onboarding {
         pin_ref: pinRef,
         recursos_criados: await this.#recursos(aberta),
       };
+      // A subscrição que tenha ficado da outra vez é esta mesma: há uma por app e WABA.
+      await this.#revogarAntigos(
+        porRevogar.filter(({ recurso }) => recurso === "token" || recurso === "pin").map(({ ref }) => ref),
+        entrada.tenant_id,
+        "onboarding_subscrito",
+      );
       this.#d.log?.info({ outcome: "onboarding_subscrito", tenant_id: entrada.tenant_id });
       return { tentativa, novo: true };
     } catch (erro) {
@@ -431,19 +458,7 @@ export class Onboarding {
       if (existente.fase !== "falhado" && existente.fase !== "abandonado") {
         await this.transitar(existente.id, existente.tenant_id, existente.fase, "falhado", "canal desligado");
       }
-      const reabertas = await this.#d.sql.query<Tentativa>(SQL_REABRIR, [
-        entrada.tenant_id,
-        entrada.waba_id,
-        resumo,
-        entrada.phone_number_id,
-      ]);
-      aberta = reabertas.rows[0];
-      if (aberta === undefined) {
-        throw new EsNaoEV4Error(
-          "a tentativa deste WABA não reabre: o code já foi usado, " +
-            "ou o número não é o da tentativa",
-        );
-      }
+      aberta = await this.#reabrir(entrada, resumo);
     }
 
     let tentativa: Tentativa;
@@ -473,19 +488,39 @@ export class Onboarding {
       await this.compensar(aberta.id, aberta.tenant_id, this.#motivoDe(erro));
       throw erro;
     }
-    for (const antigo of [canal.token_ref, pinAntigo]) {
+    await this.#revogarAntigos([canal.token_ref, pinAntigo], entrada.tenant_id, "onboarding_religado");
+    this.#d.log?.info({ outcome: "onboarding_religado", tenant_id: entrada.tenant_id });
+    return { tentativa, novo: true };
+  }
+
+  /** A tentativa parada deste WABA, de volta a `iniciado`. Levanta se não reabrir. */
+  async #reabrir(entrada: ResultadoDoEs, resumo: Buffer): Promise<Tentativa> {
+    const { rows } = await this.#d.sql.query<Tentativa>(SQL_REABRIR, [
+      entrada.tenant_id,
+      entrada.waba_id,
+      resumo,
+      entrada.phone_number_id,
+    ]);
+    const reaberta = rows[0];
+    if (reaberta === undefined) {
+      throw new EsNaoEV4Error(
+        "a tentativa deste WABA não reabre: o code já foi usado, " +
+          "ou o número não é o da tentativa",
+      );
+    }
+    return reaberta;
+  }
+
+  /** Revoga os segredos de uma volta anterior. Uma falha fica no log e não desfaz a ligação. */
+  async #revogarAntigos(refs: readonly (string | null)[], tenantId: string, outcome: string): Promise<void> {
+    for (const antigo of refs) {
       if (antigo === null) continue;
       try {
         await this.#d.cofre.revogar(antigo);
       } catch (erro) {
-        this.#d.log?.excepcao(erro, "religacao_segredo_antigo_por_revogar", {
-          tenant_id: entrada.tenant_id,
-          outcome: "onboarding_religado",
-        });
+        this.#d.log?.excepcao(erro, "religacao_segredo_antigo_por_revogar", { tenant_id: tenantId, outcome });
       }
     }
-    this.#d.log?.info({ outcome: "onboarding_religado", tenant_id: entrada.tenant_id });
-    return { tentativa, novo: true };
   }
 
   /** Passo 3: troca o *code*, cifra o *token*, cunha a referência. **O critério 3.** */
@@ -672,6 +707,8 @@ export class Onboarding {
     }>(SQL_RECURSOS, [id, tenantId]);
     const lista = rows[0]?.recursos_criados ?? [];
     let tokenRef: string | null = null;
+    let restantes = [...lista];
+    this.#porDesfazer = [];
     for (const { recurso, ref } of lista) if (recurso === "token") tokenRef = ref;
 
     // **Os dois pré-requisitos da base, antes de desfazer recurso nenhum.**
@@ -700,7 +737,9 @@ export class Onboarding {
           await this.#d.cofre.revogar(ref);
         }
         this.#m.contar("es_onboarding_compensado_total", recurso);
+        restantes = restantes.slice(0, -1);
       } catch (erro) {
+        this.#porDesfazer = restantes.filter((r) => r.recurso !== "canal");
         // **Uma compensação que falha pára as seguintes**, e a razão é a ordem:
         // a lista desfaz-se ao contrário, e o `token` é o **último**. Se a
         // anulação da subscrição falhar e nós revogássemos o *token* a seguir,
@@ -789,6 +828,22 @@ export class Onboarding {
       entrada.phone_number_id,
       resumoDoCode(entrada.code),
       motivo,
+    ]);
+  }
+
+  /**
+   * Regista uma ligação que falhou depois de aberta. **Numa transacção própria**, como o
+   * `registarRecusa`, e com o que ficou por desfazer. Ver o `SQL_REGISTAR_FALHA`.
+   */
+  async registarFalha(entrada: ResultadoDoEs, erro: unknown, porDesfazer: readonly RecursoCriado[]): Promise<void> {
+    await this.#d.sql.query(SQL_REGISTAR_FALHA, [
+      entrada.tenant_id,
+      entrada.waba_id,
+      null,
+      entrada.phone_number_id,
+      resumoDoCode(entrada.code),
+      this.#motivoDe(erro),
+      JSON.stringify(porDesfazer),
     ]);
   }
 

@@ -73,6 +73,7 @@ import {
   LimiteDeOnboardingsError,
   NumeroJaUsadoError,
   type Onboarding,
+  type RecursoCriado,
   type ResultadoDoEs,
   type Tentativa,
 } from "@kamba/core-ts/onboarding";
@@ -203,10 +204,15 @@ export function montarCanais(
       );
     }
 
+    let porDesfazer: readonly RecursoCriado[] = [];
     try {
-      const { tentativa, novo } = await dependencias.comTransaccao((servico) =>
-        servico.ligar(entrada),
-      );
+      const { tentativa, novo } = await dependencias.comTransaccao(async (servico) => {
+        try {
+          return await servico.ligar(entrada);
+        } finally {
+          porDesfazer = servico.porDesfazer;
+        }
+      });
       return c.json(corpoDaResposta(tentativa), novo ? 201 : 200);
     } catch (erro) {
       if (erro instanceof NumeroJaUsadoError) {
@@ -222,9 +228,11 @@ export function montarCanais(
         // critério promete nunca saía. O registo é importante; a resposta certa
         // é mais.
         try {
-          await dependencias.comTransaccao((servico) =>
-            servico.registarRecusa(entrada, "phone_number_id de outro tenant"),
-          );
+          await dependencias.comTransaccao(async (servico) => {
+            await servico.registarRecusa(entrada, "phone_number_id de outro tenant");
+            // A recusa limpa a lista; o que a compensação não desfez volta a entrar nela.
+            if (porDesfazer.length > 0) await servico.registarFalha(entrada, erro, porDesfazer);
+          });
         } catch (falha) {
           log?.excepcao(falha, "canal_recusa_sem_registo", {
             tenant_id: entrada.tenant_id,
@@ -256,6 +264,13 @@ export function montarCanais(
       // mensagem não sai**: um erro da Graph pode repetir o parâmetro que
       // recusou, e o parâmetro recusado pode ser o `code`.
       log?.excepcao(erro, "canal_falhou", { tenant_id: entrada.tenant_id });
+      // A transacção reverteu, e a Meta pode já ter contado esta ligação: a janela dos sete
+      // dias conta-a também, e o que ficou por desfazer lá fora fica escrito (KAM-443).
+      try {
+        await dependencias.comTransaccao((servico) => servico.registarFalha(entrada, erro, porDesfazer));
+      } catch (falha) {
+        log?.excepcao(falha, "canal_falha_sem_registo", { tenant_id: entrada.tenant_id, outcome: "canal_falhou" });
+      }
       return c.json({ error: "onboarding falhou" }, 502);
     }
   });

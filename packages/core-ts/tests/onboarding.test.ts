@@ -991,6 +991,46 @@ describe("a saga: ordem dos passos e idempotencia (criterios 2, 4, 7, 8)", () =>
     assert.equal(cunhados, 1);
   });
 
+  /** KAM-443: um 200 aqui dizia ao guia que a loja estava ligada, e não havia canal. */
+  it("uma tentativa falhada ou abandonada nao e uma repeticao: reabre e liga, ou recusa", async () => {
+    for (const fase of ["falhado", "abandonado"] as const) {
+      const { servico, sql, cofre } = montar();
+      const entrada = entradaDeEnsaio();
+      await servico.ligar(entrada);
+      sql.jaExistia = true;
+      sql.fase = fase;
+      const antigo = "meta_client_token/00000000000000000000000000000000";
+      sql.recursos = [{ recurso: "token", ref: antigo }, { recurso: "subscricao", ref: entrada.waba_id }];
+      const { novo, tentativa } = await servico.ligar(entrada);
+      assert.deepEqual([novo, tentativa.fase, cofre.cunhados.length], [true, "subscrito", 2]);
+      assert.notEqual(tentativa.channel_id, null);
+      // O que ficou da vez que falhou revoga-se, e só isso.
+      assert.deepEqual(cofre.revogados, [antigo]);
+
+      sql.fase = fase;
+      sql.reabre = false;
+      await assert.rejects(() => servico.ligar(entrada), EsNaoEV4Error);
+      assert.equal(cofre.cunhados.length, 2);
+    }
+  });
+
+  it("uma compensacao que para diz o que ficou la fora, sem o canal, que reverte com a transaccao", async () => {
+    const { servico, sql, graph, cofre } = montar();
+    graph.confirmacao = [];
+    graph.anularSubscricao = () => Promise.reject(new Error("a Meta nao respondeu"));
+    await assert.rejects(() => servico.ligar(entradaDeEnsaio()));
+    assert.deepEqual(servico.porDesfazer.map((r) => r.recurso), ["token", "subscricao"]);
+    assert.deepEqual(cofre.revogados, []);
+    assert.equal(sql.recursos.length, 3);
+  });
+
+  it("uma compensacao que acaba nao deixa nada por desfazer", async () => {
+    const { servico, graph } = montar();
+    graph.confirmacao = [];
+    await assert.rejects(() => servico.ligar(entradaDeEnsaio()));
+    assert.deepEqual(servico.porDesfazer, []);
+  });
+
   it("um code repetido noutro WABA nao inventa resposta: levanta", async () => {
     const { servico, sql } = montar();
     sql.jaExistia = true;

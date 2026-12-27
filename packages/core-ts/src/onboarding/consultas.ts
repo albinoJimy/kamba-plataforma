@@ -141,6 +141,31 @@ export const SQL_REGISTAR_RECURSO = `
 `;
 
 /**
+ * Regista uma ligação que falhou a meio, **numa transacção própria**. **KAM-443.**
+ *
+ * A transacção da tentativa reverte, e sem esta linha a janela dos sete dias não
+ * contava uma ligação que a Meta já viu, e o que a compensação não conseguiu
+ * desfazer ficava sem nada que o nomeasse. O `$7` é essa lista, vazia quando a
+ * compensação acabou.
+ *
+ * **Só toca numa tentativa que já está parada.** Uma religação que falha encontra
+ * aqui a tentativa que ligou o canal da outra vez, e essa fica como estava.
+ */
+export const SQL_REGISTAR_FALHA = `
+  INSERT INTO platform.channel_onboarding AS o
+              (tenant_id, waba_id, waac_id, phone_number_id, code_hash,
+               fase, motivo, recursos_criados)
+       VALUES ($1::uuid, $2, $3, $4, $5::bytea, 'falhado', $6, $7::jsonb)
+  ON CONFLICT (tenant_id, waba_id) DO UPDATE
+     SET fase = 'falhado',
+         motivo = $6,
+         recursos_criados = o.recursos_criados || $7::jsonb,
+         actualizado_at = clock_timestamp()
+   WHERE o.fase IN ('falhado', 'abandonado')
+   RETURNING o.id::text AS id
+`;
+
+/**
  * Esvazia a lista de recursos. **É o fim da compensação, e o «0 órfãos».**
  *
  * Corre depois de todos os recursos terem sido desfeitos, e nunca antes: a

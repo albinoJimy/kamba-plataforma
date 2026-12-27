@@ -265,9 +265,11 @@ async function montar(o: OpcoesDosCanais): Promise<CanaisInternos> {
     connectionString: url,
     max: LIGACOES_DOS_CANAIS,
     connectionTimeoutMillis: 10_000,
-    lock_timeout: 5_000,
-    statement_timeout: 15_000,
-    query_timeout: 20_000,
+    // Dois pedidos do mesmo número: o segundo espera pela transacção do primeiro, que fala com a Meta e com o
+    // cofre lá dentro, e só depois sabe se responde 200 ou 409. Cinco chamadas de 10 s no caminho sem falha.
+    lock_timeout: 55_000,
+    statement_timeout: 60_000,
+    query_timeout: 65_000,
     // Entre duas instruções cabem a troca com a Meta e a escrita no cofre, cada uma com o seu tecto de 10 s.
     idle_in_transaction_session_timeout: 60_000,
     application_name: "gwy:canais",

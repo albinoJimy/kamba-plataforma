@@ -164,8 +164,17 @@ Nenhum deles pára o processo: o mesmo GWY recebe o *webhook* de todas as lojas.
 é que esse processo passa a ter uma ligação `kamba_batch` e a KEK dos *tokens* no
 ambiente. Separar a rota num processo próprio é a alternativa, e está por decidir.
 
-Se o `COMMIT` falhar depois de o *token* ser cunhado, fica um segredo no projecto dos
-*tokens* sem linha que o nomeie. Não há quem o recolha.
+**Uma ligação que falha a meio** reverte na base e deixa uma linha `falhado`, escrita
+numa transacção própria: conta para a janela dos sete dias e guarda o que a compensação
+não conseguiu desfazer. A mesma conta volta a ligar-se com um `code` novo, e o que ficou
+revoga-se nessa altura. Antes, uma tentativa `falhado` respondia 200 sem canal nenhum.
+
+Dois casos deixam um segredo no projecto dos *tokens* sem linha que o nomeie, e não há
+quem o recolha: o `COMMIT` que falha depois de o *token* ser guardado, e um pedido ao
+cofre que passa dos 10 s mas que o cofre chegou a executar.
+
+Para ligar a rota a sério, o `worker-canal` precisa primeiro do *token* de **leitura** do
+projecto: sem ele, a loja liga e não consegue responder.
 
 Em `prod` a rota está desligada: nenhuma destas variáveis lá está.
 

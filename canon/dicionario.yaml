@@ -33783,6 +33783,21 @@ entradas:
       - "kek_token_cliente"
       - "code"
     variantes_literais: []
+  - seccao: "3.146"
+    conceito: "Uma ligação que falhou a meio"
+    canonico: "linha falhado da channel_onboarding, com recursos_criados"
+    literais:
+      - "falhado"
+      - "channel_onboarding"
+      - "recursos_criados"
+    nomes:
+      - "falhado"
+      - "channel_onboarding"
+      - "recursos_criados"
+    nomes_nota:
+      - "iniciado"
+      - "code"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"

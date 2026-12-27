@@ -6727,6 +6727,7 @@ decisão do fundador de 2026-12-26.
 | Credencial da rota | `gwy_canais_token`, no cabeçalho `x-kamba-interno` | — | *proposta*. Quem chama o `POST /internal/channels` apresenta-a; hoje só o `onboarding-web`. Sem ela, ou com outra, 401 antes de se ler o corpo |
 | O que o arranque diz | `canais_internos_montados`, `canais_internos_sem_meta`, `canais_internos_desligados`, `canais_internos_mal_configurados` | — | *proposta*. Desfechos de registo, com o que falta em `error_code`. Só os dois primeiros servem a rota; os outros dão 404 e não param o *webhook* |
 | O GWY não tem com que falar com a Meta | registo `canal_sem_meta`, resposta 503 | — | *proposta*. Falta o `KAMBA_META_APP_ID`, a `doppler_meta_tokens_escrita` ou a `kek_token_cliente`. O `code` do dono não chega a sair |
+| Uma ligação que falhou a meio | linha `falhado` da `channel_onboarding`, com `recursos_criados` | — | *proposta*. Conta para a janela dos sete dias, e a lista diz o que ficou por desfazer fora da base. Volta a `iniciado` com um `code` novo; até aqui era devolvida como repetição, sem canal |
 
 ## 4. Itens que continuam por decidir
 

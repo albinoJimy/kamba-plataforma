@@ -15,7 +15,15 @@ import { randomInt } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 
 import { Logger } from "@kamba/core-ts/logger";
-import { REF_DA_KEK, SESSION_INFO_VERSION, anelDaKek, decifrarToken } from "@kamba/core-ts/onboarding";
+import {
+  type Cofre,
+  type Graph,
+  Onboarding,
+  REF_DA_KEK,
+  SESSION_INFO_VERSION,
+  anelDaKek,
+  decifrarToken,
+} from "@kamba/core-ts/onboarding";
 import { EnvSecretProvider } from "@kamba/core-ts/secrets";
 import { Gerador, GraphFalso } from "@kamba/meta-sim";
 import pg from "pg";
@@ -60,6 +68,8 @@ const provider = new EnvSecretProvider({
 let servidor: { base: string; fechar: () => Promise<void> };
 let internos: CanaisInternos;
 let base: pg.Client;
+/** O que a Graph deixa de responder: os pedidos cujo método e caminho isto apanha. */
+let caida: ((metodo: string, alvo: string) => boolean) | null = null;
 
 async function arrancar(url: string): Promise<CanaisInternos> {
   return montarCanaisInternos({
@@ -70,7 +80,10 @@ async function arrancar(url: string): Promise<CanaisInternos> {
     portas: {
       ...portasDoDoppler,
       // O pedido vai à Graph falsa pelo `fetch` a sério: só a origem muda.
-      buscar: (alvo, o) => fetch(alvo.replace("https://graph.facebook.com", servidor.base), o),
+      buscar: (alvo, o) => {
+        if (caida?.(o?.method ?? "GET", alvo) === true) throw new Error("a Graph nao respondeu");
+        return fetch(alvo.replace("https://graph.facebook.com", servidor.base), o);
+      },
     },
   });
 }
@@ -144,6 +157,66 @@ describe("a rota com o que o arranque monta (KAM-443)", () => {
       [OUTRO],
     );
     assert.deepEqual(rows, [{ fase: "falhado", channel_id: null }]);
+  });
+
+  it("depois da recusa, com o número livre e um code novo, a mesma conta liga: 201 com canal, e não 200 sem ele", async () => {
+    const recusado = corpoDe(OUTRO, `123${digitos(12)}`);
+    // O número é de TENANT; a tentativa de OUTRO fica recusada, e depois o TENANT larga-o.
+    const primeiro = await ligar(internos, { ...corpoDe(TENANT, recusado.phone_number_id) });
+    assert.equal(primeiro.status, 201);
+    assert.equal((await ligar(internos, recusado)).status, 409);
+    const { onboarding_id: doDono } = (await primeiro.json()) as { onboarding_id: string };
+    await base.query("DELETE FROM platform.channel_onboarding WHERE id = $1", [doDono]);
+    await base.query("DELETE FROM platform.tenant_channels WHERE phone_number_id = $1", [recusado.phone_number_id]);
+    // O mesmo code não reabre: já se gastou.
+    assert.equal((await ligar(internos, recusado)).status, 400);
+    const resposta = await ligar(internos, { ...recusado, code: `ensaio-code-${digitos(16)}` });
+    assert.equal(resposta.status, 201);
+    assert.notEqual(((await resposta.json()) as { channel_id: string | null }).channel_id, null);
+  });
+
+  it("a Graph cai a meio e a compensação também falha: 502, sem canal, e o que ficou lá fora fica escrito e desfaz-se na vez seguinte", async () => {
+    const novo = corpoDe(TENANT, `123${digitos(12)}`);
+    const contar = async (): Promise<number> =>
+      Number((await base.query<{ n: string }>("SELECT count(*) AS n FROM platform.channel_onboarding")).rows[0]?.n);
+    const linha = async () =>
+      (
+        await base.query<{ fase: string; channel_id: string | null; recursos_criados: { recurso: string }[] }>(
+          "SELECT fase, channel_id, recursos_criados FROM platform.channel_onboarding WHERE waba_id = $1",
+          [novo.waba_id],
+        )
+      ).rows[0];
+    const [antes, segredosAntes] = [await contar(), Object.keys(segredos).length];
+    caida = (metodo, alvo) => alvo.includes("subscribed_apps") && metodo !== "POST";
+    try {
+      assert.equal((await ligar(internos, novo)).status, 502);
+    } finally {
+      caida = null;
+    }
+    // A janela dos sete dias conta-a, e o token que ficou tem quem o nomeie.
+    assert.equal(await contar(), antes + 1);
+    const falhada = await linha();
+    assert.deepEqual([falhada?.fase, falhada?.channel_id], ["falhado", null]);
+    assert.deepEqual(falhada?.recursos_criados.map((r) => r.recurso), ["token", "subscricao"]);
+    assert.equal(Object.keys(segredos).length, segredosAntes + 1);
+    const { rows } = await base.query("SELECT 1 FROM platform.tenant_channels WHERE waba_id = $1", [novo.waba_id]);
+    assert.equal(rows.length, 0);
+
+    assert.equal((await ligar(internos, { ...novo, code: `ensaio-code-${digitos(16)}` })).status, 201);
+    const ligada = await linha();
+    assert.equal(ligada?.fase, "subscrito");
+    // O token da vez que falhou foi revogado: fica um só, o desta.
+    assert.equal(Object.keys(segredos).length, segredosAntes + 1);
+  });
+
+  it("uma tentativa que ligou o canal não se estraga com uma falha posterior", async () => {
+    const boa = corpoDe(TENANT, `123${digitos(12)}`);
+    assert.equal((await ligar(internos, boa)).status, 201);
+    const sql = "SELECT fase, channel_id, recursos_criados, motivo FROM platform.channel_onboarding WHERE waba_id = $1";
+    const antes = (await base.query(sql, [boa.waba_id])).rows;
+    const servico = new Onboarding({ sql: base, graph: {} as Graph, cofre: {} as Cofre, vertical: "vendedor" });
+    await servico.registarFalha(boa, new Error("x"), [{ recurso: "token", ref: "meta_client_token/x" }]);
+    assert.deepEqual((await base.query(sql, [boa.waba_id])).rows, antes);
   });
 
   it("com a ligação do kamba_app, recusa e não escreve", async () => {

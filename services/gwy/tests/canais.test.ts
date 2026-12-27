@@ -78,10 +78,15 @@ function montar(
   comportamento: {
     readonly ligar?: () => Promise<{ tentativa: Tentativa; novo: boolean }>;
   } = {},
-): { credencial: string; comTransaccao: ComTransaccao; transaccoes: () => number; recusas: () => number } {
+): { credencial: string; comTransaccao: ComTransaccao; transaccoes: () => number; recusas: () => number; falhas: () => number } {
   let transaccoes = 0;
   let recusas = 0;
+  let falhas = 0;
   const servico = {
+    porDesfazer: [],
+    async registarFalha(): Promise<void> {
+      falhas += 1;
+    },
     async ligar(): Promise<{ tentativa: Tentativa; novo: boolean }> {
       if (comportamento.ligar !== undefined) return comportamento.ligar();
       return { tentativa: TENTATIVA, novo: true };
@@ -98,6 +103,7 @@ function montar(
     },
     transaccoes: () => transaccoes,
     recusas: () => recusas,
+    falhas: () => falhas,
   };
 }
 
