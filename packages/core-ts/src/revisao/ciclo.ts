@@ -58,7 +58,7 @@ import { VarrimentoComFalhasError } from "./entradas.ts";
 import { MetricasDaRevisao, type Contador, type LinhaDaVista } from "./metricas.ts";
 import { SQL_NOMES_PARADOS } from "./nomes.ts";
 import type { ResultadoDaAbertura, ServicoDeRevisao } from "./servico.ts";
-import { SQL_CONTADORES, SQL_VISTA_SLA, type ClienteSql } from "./sql.ts";
+import { SQL_CONTADORES, SQL_LIMITACOES_PARADAS, SQL_VISTA_SLA, type ClienteSql } from "./sql.ts";
 
 /** O que as métricas lêem da fila: a `v_review_sla` e o `SQL_CONTADORES`. */
 export interface LeitorDaFila {
@@ -66,6 +66,8 @@ export interface LeitorDaFila {
   contadores(): Promise<readonly Contador[]>;
   /** Os nomes de produtos à espera há tempo a mais (KAM-503). */
   nomesParados(): Promise<number>;
+  /** As lojas à espera, há tempo a mais, de que uma pessoa decida se ficam limitadas (KAM-529). */
+  limitacoesParadas(): Promise<number>;
 }
 
 /**
@@ -227,12 +229,19 @@ export class CicloDaFila {
     }
     try {
       const { leitor } = this.#o;
-      const [vista, contadores, parados] = await Promise.all([leitor.vista(), leitor.contadores(), leitor.nomesParados()]);
+      const [vista, contadores, nomesParados, limitacoesParadas] = await Promise.all([
+        leitor.vista(),
+        leitor.contadores(),
+        leitor.nomesParados(),
+        leitor.limitacoesParadas(),
+      ]);
       this.metricas.actualizar(vista, contadores, this.#o.feriados ?? FERIADOS_POR_OMISSAO);
-      this.metricas.nomesParados = parados;
+      this.metricas.nomesParados = nomesParados;
+      this.metricas.limitacoesParadas = limitacoesParadas;
     } catch {
-      // Sem leitura a série sai, e o alerta dá pela falta dela.
+      // Sem leitura as séries saem, e os alertas dão pela falta delas.
       this.metricas.nomesParados = null;
+      this.metricas.limitacoesParadas = null;
       falhas.push("medir");
     }
     return { nomes, entraram, alertas, reaplicados, porReaplicar, aprovados, provisionados, falhas };
@@ -307,6 +316,10 @@ export class LeitorDaFilaSql implements LeitorDaFila {
 
   async nomesParados(): Promise<number> {
     return Number((await this.#cliente.query<{ n: number }>(SQL_NOMES_PARADOS)).rows[0]!.n);
+  }
+
+  async limitacoesParadas(): Promise<number> {
+    return Number((await this.#cliente.query<{ n: number }>(SQL_LIMITACOES_PARADAS)).rows[0]!.n);
   }
 
   async contadores(): Promise<readonly Contador[]> {

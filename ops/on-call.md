@@ -4,7 +4,7 @@
 |---|---|
 | Ticket | KAM-082 (critério 7) |
 | Fonte | [`../docs/tecnica/09_Topologia_Operacao_Escala.md`](../docs/tecnica/09_Topologia_Operacao_Escala.md) §16 |
-| Estado | **Por preencher.** Não há pessoas atribuídas, e não há canal de alertas |
+| Estado | **Por preencher.** Não há pessoas atribuídas. O canal dos P1 é o SMS, só em `staging` (KAM-527) |
 | Quem preenche | **Responsável de Produto**, com o fundador |
 
 > **Este ficheiro não leva nomes de pessoas, e isso não é um esquecimento.** O
@@ -52,12 +52,12 @@ três, uma delas está de serviço em semanas seguidas. Os papéis são os quatr
 Estão aqui e não na gaveta porque quem preencher a escala precisa de saber que
 preenchê-la não basta.
 
-1. **O Alertmanager não notifica ninguém.** Os três `receivers` de
+1. **O Alertmanager só avisa dos P1, por SMS, a um número só e só em `staging`** (KAM-527). Em `prod`
+   não notifica ninguém. Os três `receivers` de
    [`../infra/compose/alertmanager/alertmanager.yml`](../infra/compose/alertmanager/alertmanager.yml)
-   não têm notificador, porque o **canal de alertas não está escolhido** —
-   escolher um acrescenta um subprocessador (**KAM-069**). Os alertas avaliam-se,
-   agrupam-se e ficam visíveis no Alertmanager, e **nenhum ser humano é
-   notificado**. Sem canal, «escala ao secundário em 15 min» não tem mecanismo.
+   não têm notificador: ligar lá o SMS é ordem do fundador, e a Kassala entra antes no
+   inventário de subprocessadores (**KAM-069**). Com um número só, «escala ao
+   secundário em 15 min» não tem mecanismo em ambiente nenhum.
 2. **O escalamento temporizado não é do Alertmanager.** Ele reenvia
    (`repeat_interval`) e inibe (`inhibit_rules`), mas não sabe se alguém
    *reconheceu* um alerta nem muda de destinatário por causa disso. Um
@@ -74,3 +74,4 @@ para o gestor de plantão.
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Novembro 2026 | Modelo criado pelo **KAM-082**, critério 7. Requisitos do doc 09 §16 fixados, escala com marcadores de papel e **sem nomes de pessoas** (repositório público), e as duas faltas a montante medidas: o Alertmanager sem notificador (KAM-069) e a ausência de gestor de plantão. A caixa do critério 7 fica **vazia**, com o fundador como credor. | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | **KAM-527**: no §3, em `staging` os P1 já saem por SMS, a um número só; o escalamento continua sem mecanismo. | Equipa KAMBÁ |

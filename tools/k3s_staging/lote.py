@@ -4,7 +4,8 @@
 
 Reserva `staging` uma vez (KAM-468) e corre cada medicao como se corre sozinha, noutro processo e com `--reserva`. Uma
 medicao vermelha nao pára as outras. Antes de cada uma, o stock da loja de ensaio volta a ter folga (KAM-486), e
-uma que confirme pagamentos so comeca se couber no que falta para o limite diario da loja (KAM-496); as outras seguem.
+uma que confirme pagamentos so comeca se couber no que falta para o limite diario da loja (KAM-496), e uma que crie produtos
+so se a loja nao estiver limitada (KAM-528); as outras seguem.
 **Pára** o que torna as seguintes sem sentido: a reserva perdida, outro codigo instalado, o stock por repor, uma limpeza que
 falhou, ou uma medicao de que nao se viu o fim. O que ficou por correr diz-se `não correu`, e o comando sai com erro.
 
@@ -96,7 +97,8 @@ def nomes(pedido: str, conhecidas: frozenset[str]) -> list[str]:
 
 def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[..., dict] = reserva_cli.pedir,
             correr_uma: Callable[..., tuple[int, str]] = correr_uma, relogio: Callable[[], float] = time.monotonic,
-            repor: Callable[..., list[str]] = reposicao.repor, falta: Callable[..., int] = limite.falta) -> int:
+            repor: Callable[..., list[str]] = reposicao.repor, falta: Callable[..., int] = limite.falta,
+            limitada: Callable[..., bool] = limite.limitada) -> int:
     linhas = [Linha(n) for n in nomes(opcoes.medicoes, conhecidas)]
     transporte, kubectl = reserva_cli._no(opcoes)
     dono = reserva_cli.novo_id()
@@ -116,7 +118,8 @@ def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[...,
             if not agora["ok"] or agora["instalado"] != antes:
                 fecho = "Parou: " + ("o que está instalado mudou." if agora["ok"] else "a reserva perdeu-se.")
                 break
-            linha.nota = limite.porque_nao_cabe(linha.medicao, lambda: falta(raiz, opcoes))
+            linha.nota = (limite.porque_nao_cria(linha.medicao, lambda: limitada(raiz, opcoes))
+                          or limite.porque_nao_cabe(linha.medicao, lambda: falta(raiz, opcoes)))
             if linha.nota:
                 print(f"lote: {linha.medicao} nao correu: {linha.nota}", flush=True)
                 continue

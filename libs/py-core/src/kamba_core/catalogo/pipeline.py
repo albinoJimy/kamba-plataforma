@@ -936,7 +936,7 @@ class ServicoDeIngestao:
         # que sobra do prazo menos o Registo e as escritas (KAM-244).
         categoria, textos = self._texto(campos, "categoria") or "", self._textos(campos)
         try:
-            resultado: ResultadoDoScreen | None = self._fora(
+            resultado: ResultadoDoScreen | None = None if not textos else self._fora(
                 lambda: self.screening.screen(
                     linha.tenant_id,
                     linha.id,
@@ -947,7 +947,10 @@ class ServicoDeIngestao:
             )
         except Exception:  # noqa: BLE001 — falha fechada
             resultado = None
-        restrita = categoria_restrita(resultado)
+        # KAM-526: uma foto de que a visao nao leu nada ainda nao tem o que classificar, e o COM recusa um pedido
+        # sem textos: a ingestao ficava bloqueada para sempre, em vez de se perguntar tudo ao dono. O nome dele
+        # classifica-se quando chega (`responder`), e outra vez antes de publicar.
+        restrita = categoria_restrita(resultado) if textos else None
         if nome_aprovado and resultado is not None and resultado.decisao == "condicional":
             restrita = None
         campos_com_sugestao = dict(campos)

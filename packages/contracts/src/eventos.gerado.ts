@@ -838,6 +838,16 @@ export interface PayloadTenantClosedV2 {
   readonly motivo: string;
 }
 
+/** Payload de `tenant.limitation_changed` v1. */
+export interface PayloadTenantLimitationChanged {
+  readonly mudanca: "avisada" | "aplicada" | "decidida" | "levantada" | "mantida";
+}
+
+/** Payload de `tenant.limitation_changed` v2. */
+export interface PayloadTenantLimitationChangedV2 {
+  readonly mudanca: "avisada" | "aplicada" | "decidida" | "levantada" | "mantida";
+}
+
 /** Payload de `tenant.provisioned` v1. */
 export interface PayloadTenantProvisioned {
   readonly vertical: string;
@@ -1585,6 +1595,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["motivo"],
         permitidos: ["motivo"],
+      },
+    },
+  },
+  "tenant.limitation_changed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["mudanca"],
+        permitidos: ["mudanca"],
+      },
+      2: {
+        obrigatorios: ["mudanca"],
+        permitidos: ["mudanca"],
       },
     },
   },
