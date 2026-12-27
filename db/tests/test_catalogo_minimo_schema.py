@@ -76,11 +76,12 @@ def decidir(cursor, tenant: str, sujeito_tipo: str, ref: str, decisao: str, *,
     )
 
 
-def oferta(cursor, tenant: str, sku: str, nome: str, estado: str = "rascunho") -> None:
+def oferta(cursor, tenant: str, sku: str, nome: str, estado: str = "rascunho",
+           categoria: str | None = None) -> None:
     cursor.execute(
-        f"INSERT INTO {OFERTA} (tenant_id, sku, nome, preco_tipo, preco_minor, estado) "
-        "VALUES (%s, %s, %s, 'fixo', 100000, %s)",
-        (tenant, sku, nome, estado),
+        f"INSERT INTO {OFERTA} (tenant_id, sku, nome, preco_tipo, preco_minor, estado, categoria) "
+        "VALUES (%s, %s, %s, 'fixo', 100000, %s, %s)",
+        (tenant, sku, nome, estado, categoria),
     )
 
 
@@ -303,6 +304,8 @@ class TestSqlDaActivacao(ComBase):
         decidir(admin, tenant, "categoria", "moda", "permitida")
         oferta(admin, tenant, "sku-a", "Camisola", "publicado")
         oferta(admin, tenant, "sku-b", "Saia", "publicado")
+        oferta(admin, tenant, "sku-c", "Creme", "publicado", categoria="beleza")
+        oferta(admin, tenant, "sku-d", "Blusa", "rascunho", categoria="moda")
         admin.execute(
             "INSERT INTO platform.catalog_ingestions (tenant_id, media_ref, estado, extraido, sku, "
             "confirmado_at, confirmado_por) VALUES (%s, %s, 'rascunho', %s, 'sku-a', NULL, NULL) RETURNING id",
@@ -317,8 +320,32 @@ class TestSqlDaActivacao(ComBase):
         factories.contexto(admin, tenant)
         linhas = {l[1]: l for l in activacao(admin, "SQL_PRODUTOS", tenant).fetchall()}
         self.assertEqual((linhas["sku-a"][7], linhas["sku-a"][8]), ("roupa", True))
-        self.assertEqual((linhas["sku-b"][7], linhas["sku-b"][8]), (None, False))
+        # Sem ingestao: a publicacao vale a confirmacao, e a categoria que falta continua a faltar (KAM-549).
+        self.assertEqual((linhas["sku-b"][7], linhas["sku-b"][8]), (None, True))
+        self.assertEqual((linhas["sku-c"][7], linhas["sku-c"][8]), ("beleza", True))
+        self.assertEqual((linhas["sku-d"][7], linhas["sku-d"][8]), ("moda", False))
         self.assertEqual(activacao(admin, "SQL_CATEGORIA_DECLARADA", tenant).fetchone()[0], "moda")
+
+    def test_so_o_com_poe_uma_oferta_a_venda(self) -> None:
+        """O `SQL_PRODUTOS` toma `publicado` como confirmado pelo dono (KAM-549). So vale com um escritor unico."""
+        raiz = Path(__file__).resolve().parents[2]
+        fontes = [f for pasta in ("services", "packages", "libs") for f in (raiz / pasta).glob("*/src/**/*")
+                  if f.suffix in (".ts", ".py")]
+        self.assertGreater(len(fontes), 100)
+        # Do `UPDATE` ao fim da instrucao: um estado `publicado`, ou um que venha por parametro.
+        escrita = re.compile(
+            r"UPDATE\s+(?:ONLY\s+)?platform\.offer_terms\b(?:(?!\bWHERE\b)[^`;])*?\bestado\s*=\s*"
+            r"(?:'publicado'|\$|%|:|\{)", re.I)
+        achados = [f.relative_to(raiz).as_posix() for f in fontes for _ in escrita.finditer(f.read_text("utf-8"))]
+        self.assertEqual(achados, ["services/com/src/produtos/consultas.ts"])
+        publicar = (raiz / "services/com/src/produtos/produtos.ts").read_text("utf-8")
+        corpo = publicar[publicar.index("export async function publishProduct("):]
+        self.assertLess(corpo.index("if (!confirmacaoValida(confirmacao)) return"), corpo.index("SQL_PUBLICAR"))
+        usos = [f.relative_to(raiz).as_posix() for f in fontes
+                if re.search(r"noTenant\(SQL_PUBLICAR\b|query\(SQL_PUBLICAR\b", f.read_text("utf-8"))]
+        # O das combinacoes (KAM-389) so publica linhas com `variante_de`, que o `SQL_PRODUTOS` nao conta.
+        self.assertEqual(sorted(usos), ["services/com/src/produtos/produtos.ts", "services/com/src/produtos/variantes.ts"])
+        self.assertIn("AND o.variante_de IS NULL", ConsultaDoTypeScript("SQL_PRODUTOS", SQL_TS).fonte)
 
 
 class TestDowngradeDoCatalogoMinimo(unittest.TestCase):
