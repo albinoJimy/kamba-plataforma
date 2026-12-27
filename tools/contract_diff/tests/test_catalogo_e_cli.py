@@ -586,7 +586,7 @@ class TestSubscricoesDoRegisto(unittest.TestCase):
         # KAM-475 (a mudanca de modo e o aviso guardado), e a do KAM-403 (o pagamento que nao
         # ficou completo), e a do KAM-434 (a encomenda nova, dita ao dono),
         # e a do KAM-408 (a saida e a entrega), e a do KAM-440 (a encomenda sem resposta).
-        self.assertEqual(len(lidas), 42, [(s.consumer, s.tipo) for s in lidas])
+        self.assertEqual(len(lidas), 43, [(s.consumer, s.tipo) for s in lidas])
         # O `consumer` vem do `id` da vertical, e do `consumidor` da quarta
         # forma, e nao do nome do ficheiro.
         self.assertEqual({s.consumer for s in lidas}, {"vendedor", "servicos", "idx", "chr", "trust", "outbound", "painel", "dono"})
@@ -725,7 +725,7 @@ class TestCli(unittest.TestCase):
         """
         codigo, texto = self.correr("subscricoes")
         self.assertEqual(codigo, cli.SAIDA_OK, texto)
-        self.assertIn("42 subscricao(oes) lida(s)", texto)
+        self.assertIn("43 subscricao(oes) lida(s)", texto)
 
     def test_sem_base_diz_que_nao_correu(self) -> None:
         """Uma verificacao que se desliga tem de o dizer na saida."""

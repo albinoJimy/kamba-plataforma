@@ -4478,6 +4478,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-484: o portao do acesso de excepcao le e decide pagamentos, e mais ninguem.
     "platform.breakglass_ler": {"kamba_breakglass"},
     "platform.breakglass_registar": {"kamba_breakglass"},
+    "platform.canais_com_aviso": {"kamba_resolver"},
+    "platform.canais_do_waba": {"kamba_resolver"},
     "platform.dlq_descartar_pagamento": {"kamba_breakglass"},
     "platform.dlq_pagamento_pela_porta": set(),
     "platform.catalog_ingestions_transicao": set(),
@@ -4528,6 +4530,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.guia_caso_por_phone_number_id": {"kamba_app"},
     "platform.image_jobs_transicao": set(),
     "platform.iban_angolano": {"kamba_batch"},
+    "platform.loja_a_encerrar": {"kamba_app"},
     "platform.manual_anexar": {"kamba_app"},
     "platform.manual_confirmar": {"kamba_app"},
     "platform.manual_declarar": {"kamba_app"},

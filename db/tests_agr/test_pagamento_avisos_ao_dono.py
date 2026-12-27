@@ -710,6 +710,61 @@ class TestALimitacao(_ComLoja):
         self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_SEM_ARQUIVO))
 
 
+class TestONumero(_ComLoja):
+    """KAM-441. A Meta mexeu no numero da loja, e o dono le como ele esta agora."""
+
+    AVISO = {"activo": True, "em": "2026-12-27T09:00:00Z", "ate": "2027-01-05T13:00:00Z", "motivo": "account_restriction"}
+
+    def pnid(self) -> str:
+        self.semente.execute("SELECT phone_number_id FROM platform.tenant_channels WHERE id = %s", (self.canal,))
+        return self.semente.fetchone()[0]
+
+    def canal_com(self, estado: str, motivo: str | None = None, **avisos) -> None:
+        self.semente.execute(
+            "UPDATE platform.tenant_channels SET estado = %s, motivo_restricao = %s, avisos_meta = %s::jsonb WHERE id = %s",
+            (estado, motivo, json.dumps(avisos), self.canal),
+        )
+
+    def mudou(self, **kw) -> str:
+        return self.evento(ad.NUMERO, payload={"phone_number_id": self.pnid()}, **kw)
+
+    def test_a_restricao_leva_a_hora_de_luanda(self) -> None:
+        self.canal_com("restrito", "policy", iniciar_conversas=self.AVISO)
+        self.agora = datetime.datetime(2026, 12, 27, 12, tzinfo=datetime.UTC)
+        self.semente.execute("SELECT 1")
+        evento = self.mudou()
+        self.semente.execute("UPDATE platform.held_notices SET criado_at = %s WHERE event_id = %s", (self.agora, evento))
+        self.semente.execute(
+            "UPDATE platform.conversations SET last_inbound_at = %s, window_expires_at = %s WHERE id = %s",
+            (self.agora, self.agora + datetime.timedelta(days=30), self.conversa_do_dono),
+        )
+        self.assertEqual(self.avisar(), ("dono", 1))
+        [texto] = self.mensagens()
+        self.assertIn("começar conversas até 05/01/2027 às 14:00.", texto)
+        self.assertEqual(self.estado(evento)[0], "enviado")
+
+    def test_dois_avisos_do_mesmo_numero_sao_uma_mensagem_com_o_estado_de_agora(self) -> None:
+        primeiro = self.mudou(ha_s=60)
+        segundo = self.mudou()
+        self.canal_com("ativo")
+        self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertEqual(len(self.mensagens()), 1)
+        self.assertIn("a funcionar sem limitações", self.mensagens()[0])
+        self.assertEqual({self.estado(primeiro)[0], self.estado(segundo)[0]}, {"enviado", "calado"})
+
+    def test_de_um_canal_que_a_kamba_suspendeu_nao_se_fala_aqui(self) -> None:
+        self.canal_com("suspenso")
+        evento = self.mudou()
+        self.avisar()
+        self.assertEqual((self.mensagens(), self.estado(evento)), ([], ("calado", g.MOTIVO_JA_NAO_E)))
+
+    def test_o_da_outra_loja_nao_se_le(self) -> None:
+        self.canal_com("ativo")
+        evento = self.evento(ad.NUMERO, payload={"phone_number_id": "de-outra-loja"})
+        self.avisar()
+        self.assertEqual((self.mensagens(), self.estado(evento)[0]), ([], "calado"))
+
+
 class TestOCancelamento(_ComLoja):
     """KAM-399. O que a loja ouve quando o cliente cancela, ou pede para cancelar uma paga."""
 

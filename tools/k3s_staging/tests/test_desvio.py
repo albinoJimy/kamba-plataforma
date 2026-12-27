@@ -19,6 +19,7 @@ CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 NAO_DESVIAM = {
     "assistente_no_painel": "desvia ela propria, porque fala como o ficticio",
     "avisos_ao_dono": "poe o seu proprio ficticio no lugar do dono",
+    "avisos_da_meta": "desvia ela propria, porque le o que o ficticio recebe",
     "avisos_por_sms": "poe o seu proprio ficticio no lugar do dono",
     "segunda_pessoa": "com `--com-o-telefone` o dono e o verdadeiro; sem ele, desvia o registo e a compra",
     "numerario": "com `--telefone` o dono e o verdadeiro; sem ele, desvia",
@@ -279,8 +280,8 @@ class TestDesvio(unittest.TestCase):
         self.assertGreater(len(medicoes), 20)
         inteiras = {n for n, t in medicoes.items() if re.search(r'LACO_DO_G2, "    with dono_desviado\(\):', t)}
         self.assertEqual(set(medicoes) - inteiras, set(NAO_DESVIAM))
-        for nome in ("segunda_pessoa", "numerario", "resposta_no_painel", "assistente_no_painel"):
-            self.assertRegex(medicoes[nome], r"with dono_desviado\(\)( as desvio)?:")
+        for nome in ("segunda_pessoa", "numerario", "resposta_no_painel", "assistente_no_painel", "avisos_da_meta"):
+            self.assertRegex(medicoes[nome], r"with dono_desviado\(\)( as \w+)?:")
 
 
 if __name__ == "__main__":

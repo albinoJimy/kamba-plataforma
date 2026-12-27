@@ -48,7 +48,8 @@ enganar.
 
 **Não garante**, e está dito em vez de escondido:
 
-- **A invalidação por `channel.updated` não existe como consumidor.** O que
+- **A invalidação por `channel.updated` não existe como consumidor.** Desde o KAM-441, o processo que trata um aviso da
+  Meta esquece ele próprio o canal, porque é o mesmo que tem a *cache*. O que
   existe é a porta (`invalidarCanal`), medida em 0,672 ms do pedido à releitura.
   Quem emite o evento é KAM-016/KAM-021 e quem o consome tem de o subscrever;
   até lá vale o TTL de 60 s, que é o que o próprio critério admite.
@@ -363,3 +364,4 @@ Estão implementadas como *proposta*; inverter qualquer uma é uma revisão nova
 | 1.2 | Dezembro 2026 | KAM-395: a localização do cliente junta-se, cifrada, à morada de entrega em recolha, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Dezembro 2026 | KAM-384: a imagem do cliente guarda-se e a legenda lê-se como texto, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | KAM-402: o PDF de quem tem uma transferência por pagar, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Dezembro 2026 | KAM-441: um aviso da Meta que muda o canal esquece-o logo na *cache* da entrada (§9). | Equipa KAMBÁ (redigido por agente) |

@@ -1,5 +1,6 @@
 """Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), cancelamento (KAM-399), e o nome
-de um produto que uma pessoa da KAMBA decidiu (KAM-503), e a limitacao da loja (KAM-529).
+de um produto que uma pessoa da KAMBA decidiu (KAM-503), a limitacao da loja (KAM-529), e o que a Meta diz do
+numero dela (KAM-441).
 
 O `notifica: [dono]` do `registry/` diz que eventos avisam o dono. Cada um grava uma linha `dono`
 na `platform.held_notices` (KAM-475) **antes** de se tentar o envio, numa transaccao propria: um
@@ -39,6 +40,7 @@ from ..contexto import PERSONA_DONO
 from ..metricas import METRICA_EVT_NOTIFICACOES, MetricasDoAgr
 from ..tls import orcamento
 from ..validador.normalizacao import kz_display
+from .canal_ao_dono import textos_dos_numeros
 from .envelope import Envelope
 from .guardados import (
     CALADO,
@@ -58,7 +60,7 @@ from .notificacao import (
     chave_da_accao,
 )
 
-ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO, NOME_REVISTO, LIMITACAO = (
+ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO, NOME_REVISTO, LIMITACAO, NUMERO = (
     TIPOS_PARA_O_DONO
 )
 #: Os do cliente que cancelou, ou pediu para cancelar. A loja pode estar a preparar a encomenda:
@@ -498,9 +500,9 @@ def _das_encomendas(
 
 
 def _por_sku(
-    cursor: Any, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool
+    cursor: Any, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool, campo: str = "sku"
 ) -> tuple[dict[str, PorDar], list[tuple[PorDar, str]]]:
-    """O ultimo aviso de cada artigo, pelo `sku` do evento, e os que nao se dizem."""
+    """O ultimo aviso de cada artigo, pelo `campo` do evento, e os que nao se dizem."""
     por_sku: dict[str, PorDar] = {}
     calados: list[tuple[PorDar, str]] = []
     for aviso in avisos:
@@ -511,10 +513,10 @@ def _por_sku(
             elif pode_esperar:
                 raise Adiar(ESPERA_DO_ARQUIVO_S, "o arquivo do evento ainda nao se le")
             continue
-        anterior = por_sku.pop(str(payload["sku"]), None)
+        anterior = por_sku.pop(str(payload[campo]), None)
         if anterior is not None:
             calados.append((anterior, MOTIVO_SUBSTITUIDO))
-        por_sku[str(payload["sku"])] = aviso
+        por_sku[str(payload[campo])] = aviso
     return por_sku, calados
 
 
@@ -618,6 +620,18 @@ def _da_limitacao(
     return [(texto, [escolhido])], calados
 
 
+def _do_numero(
+    cursor: Any, tenant_id: str, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool
+) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
+    """Um bloco por numero da loja, com o que esta em vigor agora (KAM-441)."""
+    por_numero, calados = _por_sku(cursor, avisos, agora, pode_esperar=pode_esperar, campo="phone_number_id")
+    if not por_numero:
+        return [], calados
+    textos = textos_dos_numeros(cursor, tenant_id, list(por_numero), agora)
+    calados += [(a, MOTIVO_JA_NAO_E) for n, a in por_numero.items() if n not in textos]
+    return [(textos[n], [a]) for n, a in por_numero.items() if n in textos], calados
+
+
 def _mensagem(blocos: list[str], por_ler: int) -> tuple[str, int]:
     """O texto, e quantos blocos leva. Um aviso sai como e; varios levam uma linha a abrir.
 
@@ -704,10 +718,13 @@ def entregar(
     da_limitacao, limitacao_calada = _da_limitacao(
         cursor, tenant_id, [a for a in por_dar if a.tipo == LIMITACAO], agora, pode_esperar=pode_esperar
     )
-    sem_efeito += nomes_calados + limitacao_calada
+    do_numero, numeros_calados = _do_numero(
+        cursor, tenant_id, [a for a in por_dar if a.tipo == NUMERO], agora, pode_esperar=pode_esperar
+    )
+    sem_efeito += nomes_calados + limitacao_calada + numeros_calados
     for aviso, motivo in (*calados, *sem_efeito):
         _mudar(cursor, tenant_id, (aviso,), CALADO, motivo)
-    blocos = da_limitacao + das_encomendas + do_stock + dos_nomes
+    blocos = do_numero + da_limitacao + das_encomendas + do_stock + dos_nomes
     if not blocos:
         ficou = len(calados) + len(sem_efeito) < len(por_dar)
         return (DESFECHO_DO_DONO_PENDENTE, 1) if ficou else (DESFECHO_DO_DONO, 0)

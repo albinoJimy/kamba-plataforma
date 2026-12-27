@@ -555,7 +555,7 @@ emite é especulação.
 | `consent.withdrawn` | CHR | DAT, IDX | contact | P1 | P | `contact_id`, `finalidade` |
 | `privacy.erasure_requested` | GOV | todos (§7.6) | contact | P1 | P | `contact_id` |
 | `privacy.erasure_applied` | cada consumidor | todos (§7.6) | contact | P1 | P | `contact_id` |
-| `channel.updated` | CHR | CHR (invalida a cache) | tenant | P0 | P | `phone_number_id`, `motivo` |
+| `channel.updated` | CHR | CHR (invalida a cache), AGR (avisa o dono) | tenant | P0 | P | `phone_number_id`, `motivo` |
 | `channel.inactivity_warning` | CHR | AGR, Ops | tenant | P0 | P | `phone_number_id` |
 | `contact.merged` | CHR | AGR, COM, DAT | contact | P1 | P | `contact_id`, `merged_into` |
 | `conversation.mode_changed` | HND | AGR, Ops | conversa | P1 | P | `thread_id`, `modo` (v3, KAM-326; a v1 e a v2 tinham `channel_mode`) |
@@ -622,3 +622,4 @@ fica o que o envelope não traz e mais nada.
 | 1.21 | Dezembro 2026 | **KAM-440.** §10: entra o `conversation.order_uncertain`, a encomenda que o COM deixou sem resposta. O AGR emite-o e lê-o, para voltar a perguntar sem o cliente escrever. | Equipa KAMBÁ (redigido por agente) |
 | 1.22 | Dezembro 2026 | **KAM-411.** §10: o `order.exception` ganha a `v5`, com a mudança que a loja propôs e o prazo que prolongou, que o AGR lê para falar ao cliente; e o `order.refund_requested` ganha a `v3`, com o motivo `correccao_da_loja`. | Equipa KAMBÁ (redigido por agente) |
 | 1.23 | Dezembro 2026 | **KAM-529.** §10: entra o `tenant.limitation_changed`, a loja que teve um aviso, ficou limitada, deixou de o estar, ou cujo recurso não foi aceite, que o AGR lê para avisar o dono. | Equipa KAMBÁ (redigido por agente) |
+| 1.24 | Dezembro 2026 | **KAM-441.** §10: o AGR passa a ler o `channel.updated`, para dizer ao dono o que a Meta fez ao número. | Equipa KAMBÁ (redigido por agente) |

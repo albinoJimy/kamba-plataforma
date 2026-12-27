@@ -107,7 +107,6 @@ const CHAVES_NUMERICAS_QUE_NAO_SAO_TELEFONE = new Set([
   "item_price",
   "code",
   "error_subcode",
-  "max_daily_conversations_per_phone_number",
   "max_phone_numbers_per_business",
   "current_limit",
   "version",

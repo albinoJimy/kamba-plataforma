@@ -46,6 +46,7 @@ export {
 } from "./arte.ts";
 export {
   BOTAO_DO_TEMPLATE_DE_RETOMA,
+  VARIAVEL_DOS_AVISOS_DA_META,
   VARIAVEL_DO_TEMPLATE_DE_RETOMA,
   comTenantPorInstrucao,
   envioPeloSaida,
@@ -59,6 +60,7 @@ export {
   MOTIVOS_SEM_CREDENCIAL,
   SQL_TOKEN_REF_DO_CANAL,
   clienteDaGraphPorCanal,
+  tokenPorCanal,
   type CanalDoEnvio,
   type ClienteDoCanal,
   type CofreDeLeitura,

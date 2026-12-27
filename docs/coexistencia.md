@@ -188,9 +188,14 @@ predicados na mesma transacção: o `desligado_em IS NULL` da coexistência e o
 `estado <> 'desligado'` do canal. Se só um mordesse, as duas tabelas discordavam
 sobre se o canal está desligado.
 
-Um motivo que não se reconhece **não desliga nada**: desligar por um valor que
-não se compreende era deixar a Meta decidir o estado dos nossos canais com uma
-cadeia que ninguém leu.
+Um motivo que não se reconhece, ou que falta, **desliga na mesma**, como `partner_removed` (KAM-441). Era o contrário:
+não desligava nada. Mas o evento é o `PARTNER_REMOVED`, que por si só diz que a KAMBÁ já não pode usar o número, e a
+documentação da Meta diz que o `disconnection_info` pode não vir (CONFIRMADO, `E1` §2). Um canal que continuasse
+`ativo` aceitava mensagens a que não podia responder. A razão desconhecida fica no registo.
+
+**Quem chama este tratamento desde o KAM-441** é o `packages/core-ts/src/avisos_meta/`, no `worker-canal-entrada`, atrás
+da `KAMBA_AVISOS_DA_META`. Trata também a conta desactivada ou apagada, a aplicação retirada e a coexistência suspensa
+(`ACCOUNT_OFFBOARDED`), que a Meta repõe com o `ACCOUNT_RECONNECTED`. O `history` e o `smb_app_state_sync` continuam por ligar.
 
 **A API de *deregister* não funciona** neste caso (`E1` §2), pelo que a
 reconexão é por Embedded Signup novo — o `falhado → iniciado` do KAM-016, sem
@@ -270,3 +275,4 @@ impõe, o que ele mede é o teu código a falar consigo».
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Emissão inicial (KAM-017): a revisão `0018`, o módulo `src/coexistencia/`, a fixação do campo do destinatário de um *echo*, e o `MPS_POR_MODO`. | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | **KAM-441**: um `PARTNER_REMOVED` sem razão conhecida também desliga, e quem chama o módulo (§6). | Equipa KAMBÁ (redigido por agente) |

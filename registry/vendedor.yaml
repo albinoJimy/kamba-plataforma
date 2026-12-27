@@ -210,6 +210,11 @@ subscriptions:
     versao: 1
     notifica:
       - dono
+  # KAM-441: a Meta parou, limitou ou repos o numero da loja.
+  - tipo: channel.updated
+    versao: 2
+    notifica:
+      - dono
   # KAM-440: a encomenda que ficou sem resposta. Sem `notifica`: tem consumidor proprio, que volta a
   # perguntar ao COM e diz ao cliente como ficou (`eventos/incertas.py`).
   - tipo: conversation.order_uncertain

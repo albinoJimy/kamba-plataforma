@@ -88,6 +88,8 @@ export const NOMES_DE_MODELO = [
   "ts_recurso_aceite",
   "ts_recurso_mantido",
   "avisos_por_dar",
+  "avisos_no_painel",
+  "numero_parado",
 ] as const;
 
 export type NomeDeModelo = (typeof NOMES_DE_MODELO)[number];
@@ -263,6 +265,20 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     finalidade: "aviso_de_servico",
     corpo: "KAMBA: a sua loja tem {por_ver}. Escreva ola ao assistente no WhatsApp, ou veja no painel.",
     parametros: ["por_ver"],
+  },
+  // O mesmo com o número da loja parado (KAM-441): escrever ao assistente não resultava.
+  avisos_no_painel: {
+    nome: "avisos_no_painel",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a sua loja tem {por_ver}. Veja no painel da loja.",
+    parametros: ["por_ver"],
+  },
+  // O número da loja que a Meta parou (KAM-441). *Proposta*, por aprovar antes de ligar em produção.
+  numero_parado: {
+    nome: "numero_parado",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: o numero de WhatsApp da sua loja deixou de funcionar. Veja o que fazer no painel da loja, na pagina Canal.",
+    parametros: [],
   },
 };
 

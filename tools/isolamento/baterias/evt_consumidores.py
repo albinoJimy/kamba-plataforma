@@ -66,6 +66,7 @@ CONSUMIDORES = (
     "consumidor:agr_vendedor:order.created@1",
     "consumidor:agr_vendedor:payment.not_completed@1",
     "consumidor:agr_vendedor:catalog.name_reviewed@1",
+    "consumidor:agr_vendedor:channel.updated@2",
     "consumidor:agr_vendedor:conversation.order_uncertain@1",
     "consumidor:agr_vendedor:tenant.limitation_changed@1",
     "consumidor:agr_servicos:booking.created@1",

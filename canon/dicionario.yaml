@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.284"
+versao_dicionario: "1.292"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -3971,19 +3971,25 @@ entradas:
     variantes_literais: []
   - seccao: "3.18"
     conceito: "Webhook de gestão de canal"
-    canonico: "channel_quality_log.evento ∈ {phone_number_quality_update, business_capability_update, account_alerts, message_template_quality_update}"
+    canonico: "channel_quality_log.evento ∈ {phone_number_quality_update, business_capability_update, account_alerts, message_template_quality_update, account_update, message_template_status_update, template_category_update}"
     literais:
       - "channel_quality_log.evento"
       - "phone_number_quality_update"
       - "business_capability_update"
       - "account_alerts"
       - "message_template_quality_update"
+      - "account_update"
+      - "message_template_status_update"
+      - "template_category_update"
     nomes:
       - "channel_quality_log.evento"
       - "phone_number_quality_update"
       - "business_capability_update"
       - "account_alerts"
       - "message_template_quality_update"
+      - "account_update"
+      - "message_template_status_update"
+      - "template_category_update"
     nomes_nota:
       - "kind"
       - "gestao_de_canal"
@@ -5089,7 +5095,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.22"
     conceito: "Motivo de desligamento de um canal"
-    canonico: "channel_coexistence.motivo_desligamento ∈ {primary_inactivity, companion_inactivity, business_downgrade, change_number, user_re_registered, account_disconnected}"
+    canonico: "channel_coexistence.motivo_desligamento ∈ {primary_inactivity, companion_inactivity, business_downgrade, change_number, user_re_registered, account_disconnected, partner_removed, app_uninstalled, account_offboarded, account_deleted, account_disabled}"
     literais:
       - "channel_coexistence.motivo_desligamento"
       - "primary_inactivity"
@@ -5098,6 +5104,11 @@ entradas:
       - "change_number"
       - "user_re_registered"
       - "account_disconnected"
+      - "partner_removed"
+      - "app_uninstalled"
+      - "account_offboarded"
+      - "account_deleted"
+      - "account_disabled"
     nomes:
       - "channel_coexistence.motivo_desligamento"
       - "primary_inactivity"
@@ -5106,6 +5117,11 @@ entradas:
       - "change_number"
       - "user_re_registered"
       - "account_disconnected"
+      - "partner_removed"
+      - "app_uninstalled"
+      - "account_offboarded"
+      - "account_deleted"
+      - "account_disabled"
     nomes_nota:
       - "PARTNER_REMOVED"
       - "E1"
@@ -5204,7 +5220,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.22"
     conceito: "Motivo de um channel.updated"
-    canonico: "PayloadChannelUpdated.motivo ∈ os seis de motivo_desligamento"
+    canonico: "PayloadChannelUpdated.motivo ∈ os de motivo_desligamento, e os do §3.164"
     literais:
       - "PayloadChannelUpdated.motivo"
       - "motivo_desligamento"
@@ -34830,6 +34846,203 @@ entradas:
       - "onboarding"
       - "lote"
     variantes_literais: []
+  - seccao: "3.164"
+    conceito: "O que a Meta disse, por assunto"
+    canonico: "tenant_channels.avisos_meta (jsonb, objecto)"
+    literais:
+      - "tenant_channels.avisos_meta"
+      - "jsonb"
+    nomes:
+      - "tenant_channels.avisos_meta"
+      - "jsonb"
+    nomes_nota:
+      - "parceria"
+      - "ligacao"
+      - "conta"
+      - "conta_em_risco"
+      - "iniciar_conversas"
+      - "responder"
+      - "limites"
+      - "activo"
+      - "em"
+      - "ate"
+      - "motivo"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "Prazo de um aviso sem prazo"
+    canonico: "SEM_PRAZO_MS = 7 dias"
+    literais:
+      - "SEM_PRAZO_MS"
+    nomes:
+      - "SEM_PRAZO_MS"
+    nomes_nota:
+      - "conta_em_risco"
+      - "iniciar_conversas"
+      - "responder"
+      - "ate"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "Motivos novos de desligamento"
+    canonico: "channel_coexistence.motivo_desligamento"
+    literais:
+      - "channel_coexistence.motivo_desligamento"
+    nomes:
+      - "channel_coexistence.motivo_desligamento"
+    nomes_nota:
+      - "partner_removed"
+      - "app_uninstalled"
+      - "account_offboarded"
+      - "account_deleted"
+      - "account_disabled"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "Tipos novos no registo do canal"
+    canonico: "channel_quality_log.evento"
+    literais:
+      - "channel_quality_log.evento"
+    nomes:
+      - "channel_quality_log.evento"
+    nomes_nota:
+      - "account_update"
+      - "message_template_status_update"
+      - "template_category_update"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "Os canais de uma conta da Meta"
+    canonico: "platform.canais_do_waba(p_waba_id)"
+    literais:
+      - "platform.canais_do_waba(p_waba_id)"
+    nomes:
+      - "platform.canais_do_waba"
+      - "p_waba_id"
+    nomes_nota:
+      - "account_update"
+      - "kamba_resolver"
+      - "waba_id"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "Quantos números têm cada aviso"
+    canonico: "platform.canais_com_aviso()"
+    literais:
+      - "platform.canais_com_aviso()"
+    nomes:
+      - "platform.canais_com_aviso"
+    nomes_nota:
+      - "tipo"
+      - "conta_desactivada"
+      - "desligado"
+      - "respostas_bloqueadas"
+      - "inicio_bloqueado"
+      - "conta_em_risco"
+      - "qualidade_vermelha"
+      - "qualidade_amarela"
+      - "kamba_resolver"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "Uma loja a encerrar"
+    canonico: "platform.loja_a_encerrar()"
+    literais:
+      - "platform.loja_a_encerrar()"
+    nomes:
+      - "platform.loja_a_encerrar"
+    nomes_nota:
+      - "kamba_app"
+      - "offboarding_run"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "A flag"
+    canonico: "KAMBA_AVISOS_DA_META = ligada"
+    literais:
+      - "KAMBA_AVISOS_DA_META"
+      - "ligada"
+    nomes:
+      - "KAMBA_AVISOS_DA_META"
+      - "ligada"
+    nomes_nota:
+      - "worker"
+      - "canal"
+      - "entrada"
+      - "consumidor"
+      - "hnd"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "A fila"
+    canonico: "wa-gestao"
+    literais:
+      - "wa-gestao"
+    nomes:
+      - "wa"
+      - "gestao"
+    nomes_nota:
+      - "wa"
+      - "inbound"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "O que o envio lê"
+    canonico: "estadoPelosAvisos"
+    literais:
+      - "estadoPelosAvisos"
+    nomes:
+      - "estadoPelosAvisos"
+    nomes_nota:
+      - "estado"
+      - "Saida"
+      - "responder"
+      - "iniciar_conversas"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "A leitura da qualidade"
+    canonico: "GET /{PHONE_NUMBER_ID}?fields=quality_rating"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "phone_number_quality_update"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "O dono sabe"
+    canonico: "evento channel.updated"
+    literais:
+      - "channel.updated"
+    nomes:
+      - "channel.updated"
+    nomes_nota:
+      - "agr_vendedor"
+      - "policy"
+      - "account_restriction"
+      - "account_violation"
+      - "disable_scheduled"
+      - "account_reconnected"
+      - "religado"
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "SMS ao dono"
+    canonico: "gatilho canal_desligado, modelos numero_parado e avisos_no_painel"
+    literais:
+      - "canal_desligado"
+      - "numero_parado"
+      - "avisos_no_painel"
+    nomes:
+      - "canal_desligado"
+      - "numero_parado"
+      - "avisos_no_painel"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.164"
+    conceito: "Métricas"
+    canonico: "meta_avisos_total, meta_leitura_da_qualidade_total e canal_com_aviso_da_meta"
+    literais:
+      - "meta_avisos_total"
+      - "meta_leitura_da_qualidade_total"
+      - "canal_com_aviso_da_meta"
+    nomes:
+      - "meta_avisos_total"
+      - "meta_leitura_da_qualidade_total"
+      - "canal_com_aviso_da_meta"
+    nomes_nota:
+      - "worker"
+      - "canal"
+      - "entrada"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -37527,6 +37740,28 @@ tabelas:
     assinatura: "platform.revisao_limitacao_decidir(p_caso, p_decisao, p_motivo, p_operador)"
     seccao: "3.156"
     conceito: "Decidir"
+  - nome: "canais_do_waba"
+    esquema: "platform"
+    colunas:
+      - "p_waba_id"
+    aberta: false
+    assinatura: "platform.canais_do_waba(p_waba_id)"
+    seccao: "3.164"
+    conceito: "Os canais de uma conta da Meta"
+  - nome: "canais_com_aviso"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.canais_com_aviso()"
+    seccao: "3.164"
+    conceito: "Quantos números têm cada aviso"
+  - nome: "loja_a_encerrar"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.loja_a_encerrar()"
+    seccao: "3.164"
+    conceito: "Uma loja a encerrar"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -37867,6 +38102,9 @@ dominios:
       - "business_capability_update"
       - "account_alerts"
       - "message_template_quality_update"
+      - "account_update"
+      - "message_template_status_update"
+      - "template_category_update"
     seccao: "3.18"
     conceito: "Webhook de gestão de canal"
     so_no_registo: false
@@ -37955,6 +38193,11 @@ dominios:
       - "change_number"
       - "user_re_registered"
       - "account_disconnected"
+      - "partner_removed"
+      - "app_uninstalled"
+      - "account_offboarded"
+      - "account_deleted"
+      - "account_disabled"
     seccao: "3.22"
     conceito: "Motivo de desligamento de um canal"
     so_no_registo: false

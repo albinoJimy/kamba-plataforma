@@ -1672,3 +1672,185 @@ tests:
       - eval_time: 29m
         alertname: alertas_sms_parado
         exp_alerts: []
+
+  # ------------------------------------------------ os avisos da Meta (KAM-441)
+  - interval: 1m
+    name: "avisos da Meta: cada tipo acende a sua regra, e um que passou depressa nao"
+    input_series:
+      - series: 'canal_com_aviso_da_meta{tipo="conta_desactivada",job="entrada",instance="worker-canal-entrada:3013"}'
+        values: '0x5 1x30'
+      - series: 'canal_com_aviso_da_meta{tipo="respostas_bloqueadas",job="entrada",instance="worker-canal-entrada:3013"}'
+        values: '1x5 0x30'
+      - series: 'canal_com_aviso_da_meta{tipo="qualidade_vermelha",job="entrada",instance="worker-canal-entrada:3013"}'
+        values: '1x35'
+      - series: 'canal_com_aviso_da_meta{tipo="desligado",job="entrada",instance="worker-canal-entrada:3013"}'
+        values: '2x35'
+      - series: 'canal_com_aviso_da_meta{tipo="inicio_bloqueado",job="entrada",instance="worker-canal-entrada:3013"}'
+        values: '0x35'
+      - series: 'canal_com_aviso_da_meta{tipo="qualidade_amarela",job="entrada",instance="worker-canal-entrada:3013"}'
+        values: '1x90'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: numero_parado_pela_meta
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: numero_parado_pela_meta
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: canal
+              tipo: conta_desactivada
+            exp_annotations:
+              resumo: A Meta desactivou a conta de uma loja, ou proibiu-a de responder. Nada sai desse numero.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+      - eval_time: 9m
+        alertname: qualidade_do_numero_vermelha
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: qualidade_do_numero_vermelha
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: canal
+              tipo: qualidade_vermelha
+            exp_annotations:
+              resumo: A Meta baixou a qualidade de um numero para vermelho; os templates dele estao parados.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K04-quality-rating-vermelho.md
+      - eval_time: 11m
+        alertname: numero_com_aviso_da_meta
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: canal
+              tipo: desligado
+            exp_annotations:
+              resumo: Um numero de uma loja desligou-se, esta em risco de ser desactivado, ou nao pode comecar conversas.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+      - eval_time: 50m
+        alertname: qualidade_do_numero_amarela
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: qualidade_do_numero_amarela
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: canal
+              tipo: qualidade_amarela
+            exp_annotations:
+              resumo: A Meta baixou a qualidade de um numero para amarelo.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K04-quality-rating-vermelho.md
+
+  - interval: 1m
+    name: "avisos da Meta: uma troca de Pod a meio nao apaga o alerta"
+    input_series:
+      - series: 'canal_com_aviso_da_meta{tipo="conta_desactivada",job="entrada",instance="a:3013"}'
+        values: '1x12 _x30'
+      - series: 'canal_com_aviso_da_meta{tipo="conta_desactivada",job="entrada",instance="b:3013"}'
+        values: '_x15 1x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: numero_parado_pela_meta
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: canal
+              tipo: conta_desactivada
+            exp_annotations:
+              resumo: A Meta desactivou a conta de uma loja, ou proibiu-a de responder. Nada sai desse numero.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+      - eval_time: 30m
+        alertname: numero_parado_pela_meta
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: canal
+              tipo: conta_desactivada
+            exp_annotations:
+              resumo: A Meta desactivou a conta de uma loja, ou proibiu-a de responder. Nada sai desse numero.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+
+  - interval: 1m
+    name: "avisos da Meta: um por tratar acende, e a falta da leitura so conta com a capacidade ligada"
+    input_series:
+      - series: 'meta_avisos_total{evento="account_update",desfecho="por_tratar",job="entrada",instance="a:3013"}'
+        values: '0x5 1x40'
+      - series: 'meta_avisos_total{evento="account_update",desfecho="aplicado",job="entrada",instance="a:3013"}'
+        values: '0x45'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: aviso_da_meta_por_tratar
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: aviso_da_meta_por_tratar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: canal
+              evento: account_update
+            exp_annotations:
+              resumo: Um aviso da Meta sobre um numero esgotou as tentativas, e o canal pode estar com o estado errado.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+      - eval_time: 14m
+        alertname: avisos_da_meta_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: avisos_da_meta_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: canal
+            exp_annotations:
+              resumo: Ninguem esta a medir os avisos da Meta em vigor; um numero parado nao dava alerta.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+
+  - interval: 10m
+    name: "a qualidade que ninguem consegue ler avisa; uma loja que falha entre outras que se leem, nao"
+    input_series:
+      - series: 'meta_leitura_da_qualidade_total{instance="a:3013",job="entrada",desfecho="falhou"}'
+        values: '0+1x60'
+      - series: 'meta_leitura_da_qualidade_total{instance="a:3013",job="entrada",desfecho="igual"}'
+        values: '0+1x12 12x18 13+1x30'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: qualidade_do_numero_por_ler
+        exp_alerts: []
+      - eval_time: 5h
+        alertname: qualidade_do_numero_por_ler
+        exp_alerts: []
+      - eval_time: 9h
+        alertname: qualidade_do_numero_por_ler
+        exp_alerts: []
+
+  - interval: 10m
+    name: "a qualidade que ninguem consegue ler ha horas: P2"
+    input_series:
+      - series: 'meta_leitura_da_qualidade_total{instance="a:3013",job="entrada",desfecho="falhou"}'
+        values: '0+1x60'
+      - series: 'meta_leitura_da_qualidade_total{instance="a:3013",job="entrada",desfecho="igual"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: qualidade_do_numero_por_ler
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: qualidade_do_numero_por_ler
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: canal
+            exp_annotations:
+              resumo: Ha horas que a Meta nao diz a qualidade de numero nenhum; um vermelho nao dava alerta.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K04-quality-rating-vermelho.md
+
+  - interval: 1m
+    name: "avisos da Meta: com a capacidade desligada, como em prod, ninguem e acordado"
+    input_series:
+      - series: 'up{job="entrada",instance="a:3013"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: avisos_da_meta_por_medir
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: numero_parado_pela_meta
+        exp_alerts: []

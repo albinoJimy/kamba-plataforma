@@ -211,6 +211,8 @@ class TestRepositorio(unittest.TestCase):
         "libs/py-core/src/kamba_core/ten/metricas.py",
         "packages/core-ts/src/agr/metricas.ts",
         "packages/core-ts/src/avisos/metricas.ts",
+        # KAM-441: tres nomes, servidos pelo `worker-canal-entrada`. Nenhum leva a loja nem o numero.
+        "packages/core-ts/src/avisos_meta/metricas.ts",
         # KAM-483: um contador, `owner_sms_total{desfecho}`, servido pelo `onboarding-lote`. Os
         # valores saem do codigo, e nenhum leva o tenant nem o numero.
         "packages/core-ts/src/avisos/sms.ts",

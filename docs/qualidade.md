@@ -19,6 +19,12 @@ KAM-021». Os quatro são `phone_number_quality_update`,
 `business_capability_update`, `account_alerts` e
 `message_template_quality_update`.
 
+**Desde o KAM-441 os avisos chegam aqui**, em `staging` e atrás da `KAMBA_AVISOS_DA_META`: o `worker-canal-entrada`
+põe-nos na fila `wa-gestao`, e o `packages/core-ts/src/avisos_meta/` chama este módulo. Duas coisas não são como este
+documento supunha. O `phone_number_quality_update` traz os **limites** e não a qualidade, e não há *webhook* da
+qualidade de um número (CONFIRMADO, `E1` §5): lê-se de hora a hora na Graph, e o `RED` chega por aí. E um *template*
+pára só com `RED`; antes parava com qualquer valor, incluindo o que o dava por bom.
+
 Do que chega, tira quatro coisas: o **registo** da transição (uma linha por
 anúncio da Meta, com a hora que ela diz), o **estado** do canal (`restrito` com
 `RED`, `ativo` outra vez com `GREEN`), os **limites** (escalão de mensagens e
@@ -55,7 +61,8 @@ lhe diz respeito. O resultado prático era uma loja a voltar a `ativo` com a Met
 ainda a recusar as mensagens dela. É a mesma regra que a `levantarRestricao` do
 KAM-023 escreveu pelo outro lado, e as duas juntas dizem a propriedade inteira.
 
-Do outro lado da mesma moeda, o `SQL_RESTRINGIR` usa
+Do outro lado da mesma moeda, o `SQL_RESTRINGIR` só parte de `ativo` (KAM-441: um canal desligado ou encerrado não
+passa a `restrito`) e usa
 `COALESCE(motivo_restricao, 'quality')`: **a primeira marca é a que fica.** Um
 canal `ativo` com `motivo_restricao = 'payment_method'` é um estado que existe —
 a `marcarRestricao` do KAM-023 escreve a coluna sem mexer no `estado` —, e
@@ -261,3 +268,4 @@ que a prende.
 | Versão | Data | Descrição | Autor |
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Primeira versão, KAM-021. O módulo, a revisão `0014`, as quatro métricas e o `STATE_REFUSED` que faz os `MOTIVOS_DE_RECUSA` passarem de dez a onze. A caixa do critério 3 fica vazia, por segurança e por decisão do fundador. | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | **KAM-441**: quem chama o módulo, de onde vem a qualidade, e o que pára um *template* (§1). | Equipa KAMBÁ (redigido por agente) |

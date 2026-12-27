@@ -141,7 +141,7 @@ A aritmética, porque é fácil de errar e eu errei-a: as 8 regras cobrem **4 da
 
 **Três das que vêm do §9.2 medem um predicado mais fraco** do que ele escreve, e está dito na anotação `limite` de cada uma. Não se marca uma caixa com prova que não é a pedida, e uma regra que diga «p95» sobre um *gauge* do último valor seria exactamente isso — o AGR não tem histogramas, por decisão do ADR-018 escrita no próprio `metricas.py`.
 
-As **oito que faltam** estão em `regras_por_escrever` do catálogo, cada uma com o que falta e o credor: callbacks, WAL, restauro mensal, *quality rating*, *free tier*, `account_update`, segredo a expirar e memória. Não se escreveram como YAML inerte de propósito: **um alerta que nunca dispara parece cobertura**, e é pior do que a sua ausência porque ninguém volta a olhar.
+As **oito que faltavam** à data do KAM-080 estão em `regras_por_escrever` do catálogo, cada uma com o que falta e o credor: callbacks, WAL, restauro mensal, *quality rating*, *free tier*, `account_update`, segredo a expirar e memória. O *quality rating* e o `account_update` têm regra desde o KAM-441. Não se escreveram como YAML inerte de propósito: **um alerta que nunca dispara parece cobertura**, e é pior do que a sua ausência porque ninguém volta a olhar.
 
 ### 3.1 As duas classes de defeito que estas regras aprenderam a evitar
 
@@ -335,3 +335,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.37 | Dezembro 2026 | **KAM-504**: o domínio do `ts_sinais_total{tipo}` passa a onze, com o `mudanca_de_conta_confirmada`. Nenhum módulo nem nome novo. | Equipa KAMBÁ (redigido por agente) |
 | 1.38 | Dezembro 2026 | **KAM-522**: a entrada pública passa a ser sondada, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.39 | Dezembro 2026 | **KAM-527**: em `staging` os P1 saem por SMS (§4.1), com três regras P2 para esse caminho. As contagens do §2 não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.40 | Dezembro 2026 | **KAM-441**: os avisos da Meta sobre o número têm três métricas e sete regras, e duas das oito linhas por escrever do §3 saem. As contagens do §2 não se remediram. | Equipa KAMBÁ (redigido por agente) |

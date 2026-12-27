@@ -134,6 +134,8 @@ test("KAM-190: a vista do canal junta as quatro fontes, so do tenant do ctx", as
   assert.deepEqual(r.valor, {
     estado: "ativo",
     restrito: true,
+    // Restrito sem motivo conhecido: a página diz que o envio está limitado, e mais nada.
+    aviso: null,
     qualidade: "amarelo",
     escalao: "TIER_250",
     nivel: 1,
@@ -181,7 +183,7 @@ test("KAM-190: sem canal, sem nivel e sem sancoes, a vista e sem_canal e vazia",
   const r = await comRegisto(deps(cliente), ctx(), (reg) => vistaDoCanal(reg));
   assert.deepEqual(r, {
     tipo: "ok",
-    valor: { estado: "sem_canal", restrito: false, qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, currency: null, avisos: [], ownerChannelWa: null },
+    valor: { estado: "sem_canal", restrito: false, aviso: null, qualidade: null, escalao: null, nivel: null, tectoPedidoMinor: null, currency: null, avisos: [], ownerChannelWa: null },
   });
   // Sem canal, a sincronizacao nao se pergunta.
   assert.deepEqual(lidas, ["canal", "nivel", "sancoes"]);
@@ -301,4 +303,26 @@ test("KAM-190: obterOferta de uma arquivada e NOT_FOUND, e um sku vazio e VALIDA
   lidas.length = 0;
   assert.deepEqual(await comRegisto(deps(cliente), ctx(), (reg) => obterOferta(reg, "  ")), { tipo: "erro", erro: "VALIDATION_ERROR" });
   assert.deepEqual(lidas, []);
+});
+
+test("KAM-441: a página diz o que a Meta disse, até quando, e uma conta desactivada não convida a religar", async () => {
+  const daMeta = async (estado: string, motivo_restricao: string | null, avisos_meta: Record<string, unknown>) => {
+    const { cliente } = base(tabelas({ canais: [{ tenant_id: TENANT_A, channel_id: CANAL_A, estado, motivo_restricao, avisos_meta, origem: "pme" }] }));
+    const r = await comRegisto(deps(cliente), ctx(), (reg) => vistaDoCanal(reg));
+    assert.ok(r.tipo === "ok");
+    return { estado: r.valor.estado, restrito: r.valor.restrito, aviso: r.valor.aviso };
+  };
+  const ate = new Date(Date.now() + 3_600_000).toISOString();
+  const aviso = (motivo: string, x: string | null = null) => ({ activo: true, em: "2026-12-27T09:00:00.000Z", ate: x, motivo });
+  assert.deepEqual(await daMeta("restrito", "policy", { iniciar_conversas: aviso("account_restriction", ate) }), {
+    estado: "ativo", restrito: true, aviso: { que: "inicio_bloqueado", ate },
+  });
+  assert.deepEqual(await daMeta("desligado", null, { conta: aviso("account_disabled") }), {
+    estado: "desligado", restrito: true, aviso: { que: "conta_desactivada", ate: null },
+  });
+  assert.deepEqual(await daMeta("desligado", null, { parceria: aviso("partner_removed") }), {
+    estado: "desligado", restrito: false, aviso: { que: "desligado", ate: null },
+  });
+  // De um canal que a KAMBÁ suspendeu fala o texto da suspensão.
+  assert.deepEqual((await daMeta("suspenso", null, { conta: aviso("account_disabled") })).aviso, null);
 });

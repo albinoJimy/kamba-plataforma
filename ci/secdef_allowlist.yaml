@@ -788,3 +788,26 @@ funcoes:
       prazo e as confirmacoes da loja a correr. Deixa a linha de `audit_log`, e depois da activacao o
       sinal `mudanca_de_conta_confirmada` (`mudanca_de_conta`, se o dono mudou ha menos de 30 dias; KAM-504). So o tenant do contexto. `EXECUTE` so do `kamba_app`.
       `db/tests_pagamentos/test_transferencia.py` mede quem escreve, o prazo, a paragem e os papeis.
+
+  - funcao: platform.canais_do_waba(p_waba_id text)
+    adr: ADR-010
+    razao: >-
+      Os canais de uma conta do WhatsApp, de que loja for (KAM-441): o aviso da Meta sobre a conta traz o
+      `waba_id` e nao o numero, e chega antes de haver tenant. O `kamba_resolver` nao le o `waba_id`, e
+      continua a nao ler. Devolve so `tenant_id`, `id` e `phone_number_id`. `EXECUTE` so do `kamba_resolver`.
+      `packages/core-ts/tests_bd/avisos_meta.bd.test.ts`.
+
+  - funcao: platform.canais_com_aviso()
+    adr: ADR-010
+    razao: >-
+      Quantos canais tem cada aviso da Meta em vigor, para a metrica `canal_com_aviso_da_meta` (KAM-441).
+      Conta por cima de todas as lojas e devolve so contagens. `EXECUTE` so do `kamba_resolver`.
+      `packages/core-ts/tests_bd/avisos_meta.bd.test.ts`.
+
+  - funcao: platform.loja_a_encerrar()
+    adr: ADR-010
+    razao: >-
+      Se a loja do contexto tem um encerramento em curso (KAM-441): a Meta repor a conta nao pode voltar a ligar o
+      numero dela. O `kamba_app` nao le a `offboarding_run`, e continua a nao ler. Devolve so sim ou nao, e a RLS com
+      `FORCE` prende-a ao tenant do contexto. `EXECUTE` so do `kamba_app`.
+      `packages/core-ts/tests_bd/avisos_meta.bd.test.ts`.

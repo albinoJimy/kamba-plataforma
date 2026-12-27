@@ -85,6 +85,8 @@ INVENTARIO = {
         # KAM-021, revisao 0014. Atributo do **portfolio** e nao do canal:
         # guarda-se por canal porque nao ha tabela de WABA neste esquema.
         "max_phone_numbers_per_business": ("integer", SIM, None, "nao"),
+        # KAM-441, revisao 0168: o ultimo aviso da Meta por assunto, com a data dela.
+        "avisos_meta": ("jsonb", NAO, "'{}'::jsonb", "nao"),
     },
     "entitlements": {
         "tenant_id": ("uuid", NAO, None, "nao"),
@@ -6876,6 +6878,7 @@ class TestInventario(ComBase):
                     "entitlements_limites_ck",
                     "entitlements_modulo_ck",
                     "entitlements_pk",
+                    "tenant_channels_avisos_meta_ck",
                     "tenant_channels_channel_mode_ck",
                     "tenant_channels_estado_ck",
                     "tenant_channels_free_tier_used_ck",

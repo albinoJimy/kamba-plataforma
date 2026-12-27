@@ -700,3 +700,85 @@ groups:
         annotations:
           resumo: Quem manda os alertas graves por SMS nao responde ha mais de 10 min.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/alertas-por-sms.md
+
+      # ------------------------- os avisos da Meta sobre o numero (KAM-441, RB-K04 e RB-K06)
+      #
+      # As series sao do `worker-canal-entrada`, lidas da base de minuto a minuto, e so existem com
+      # `KAMBA_AVISOS_DA_META` ligada. O `max by (tipo)` atravessa a troca de Pod numa instalacao. As
+      # severidades da qualidade e da desligacao sao as da tabela do §9.2; as outras, e os prazos, sao *proposta*.
+      - alert: numero_parado_pela_meta
+        expr: 'max by (tipo) (canal_com_aviso_da_meta{tipo=~"conta_desactivada|respostas_bloqueadas"}) > 0'
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: canal
+        annotations:
+          resumo: A Meta desactivou a conta de uma loja, ou proibiu-a de responder. Nada sai desse numero.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+
+      - alert: qualidade_do_numero_vermelha
+        expr: 'max by (tipo) (canal_com_aviso_da_meta{tipo="qualidade_vermelha"}) > 0'
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: canal
+        annotations:
+          resumo: A Meta baixou a qualidade de um numero para vermelho; os templates dele estao parados.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K04-quality-rating-vermelho.md
+
+      - alert: numero_com_aviso_da_meta
+        expr: 'max by (tipo) (canal_com_aviso_da_meta{tipo=~"desligado|conta_em_risco|inicio_bloqueado"}) > 0'
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: canal
+        annotations:
+          resumo: Um numero de uma loja desligou-se, esta em risco de ser desactivado, ou nao pode comecar conversas.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+
+      - alert: qualidade_do_numero_amarela
+        expr: 'max by (tipo) (canal_com_aviso_da_meta{tipo="qualidade_amarela"}) > 0'
+        for: 1h
+        keep_firing_for: 10m
+        labels:
+          severity: P3
+          componente: canal
+        annotations:
+          resumo: A Meta baixou a qualidade de um numero para amarelo.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K04-quality-rating-vermelho.md
+
+      # Um aviso que falhou treze vezes, cerca de onze horas, fica na fila `wa-gestao` a espera de alguem.
+      - alert: aviso_da_meta_por_tratar
+        expr: 'sum by (evento) (increase(meta_avisos_total{desfecho="por_tratar"}[6h])) > 0'
+        for: 0m
+        labels:
+          severity: P2
+          componente: canal
+        annotations:
+          resumo: Um aviso da Meta sobre um numero esgotou as tentativas, e o canal pode estar com o estado errado.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+
+      # A volta e de hora a hora. Tres horas so com falhas: o token caducou ou a Graph recusa, e o vermelho nao se via.
+      - alert: qualidade_do_numero_por_ler
+        expr: 'sum(increase(meta_leitura_da_qualidade_total{desfecho="falhou"}[3h])) > 0 unless on () sum(increase(meta_leitura_da_qualidade_total{desfecho!="falhou"}[3h])) > 0'
+        for: 1h
+        labels:
+          severity: P2
+          componente: canal
+        annotations:
+          resumo: Ha horas que a Meta nao diz a qualidade de numero nenhum; um vermelho nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K04-quality-rating-vermelho.md
+
+      # O processo esta de pe e a leitura da base falha: a serie sai, e um numero parado nao dava alerta.
+      - alert: avisos_da_meta_por_medir
+        expr: 'absent(canal_com_aviso_da_meta) unless on () absent(meta_avisos_total)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: canal
+        annotations:
+          resumo: Ninguem esta a medir os avisos da Meta em vigor; um numero parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md

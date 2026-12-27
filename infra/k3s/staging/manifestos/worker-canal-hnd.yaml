@@ -72,6 +72,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AGR_URL"
                   value: "http://agr:8000"
+                - name: "KAMBA_AVISOS_DA_META"
+                  value: "ligada"
                 - name: "KAMBA_CHATWOOT_URL"
                   value: "http://chatwoot:3000"
                 - name: "KAMBA_ENV"

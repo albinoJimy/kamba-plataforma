@@ -170,7 +170,7 @@ sequenceDiagram
 | `smb_message_echoes` | Mensagens do dono na app (coexistência) | CONFIRMADO |
 | `history`, `smb_app_state_sync` | Sincronização inicial e contactos; erro 2593109 = cliente não partilhou histórico | CONFIRMADO |
 | `account_update` | `PARTNER_REMOVED` (`PRIMARY_INACTIVITY`, `COMPANION_INACTIVITY`, `BUSINESS_DOWNGRADE`, `CHANGE_NUMBER`, `USER_RE_REGISTERED`, `ACCOUNT_DISCONNECTED`) | CONFIRMADO |
-| `phone_number_quality_update`, `business_capability_update`, `account_alerts` | Qualidade, escalão, limites de números | CONFIRMADO |
+| `phone_number_quality_update`, `business_capability_update`, `account_alerts` | Escalão, limites de números e alertas da conta. **Nenhum traz a qualidade do número**, que se lê na Graph (KAM-441, `E1` §5) | CONFIRMADO |
 | `message_template_status_update`, `template_category_update`, `message_template_quality_update` | Ciclo de vida dos templates | CONFIRMADO |
 
 Um endpoint por app Meta; multiplexa-se por `entry.id` (WABA) e `metadata.phone_number_id`. A camada de integração guarda `waba_id` **e** `waac_id`
@@ -523,8 +523,8 @@ Implementação: *token bucket* por `phone_number_id` (capacidade configurável:
 
 | Evento | Significado (CONFIRMADO, E1 §5) | Acção do CHR/Canal |
 |---|---|---|
-| `phone_number_quality_update` GREEN/YELLOW | Qualidade normal / a vigiar | Métrica; YELLOW → alerta a T&S e revisão de templates |
-| `phone_number_quality_update` RED | Qualidade baixa | `estado_canal='restrito'` (sem templates *marketing*; sem iniciar conversas); revisão obrigatória. **Não** suspende automaticamente (ver nota) |
+| Qualidade lida na Graph, GREEN/YELLOW (KAM-441) | Qualidade normal / a vigiar | Métrica; YELLOW → alerta a T&S e revisão de templates |
+| Qualidade lida na Graph, RED (KAM-441) | Qualidade baixa | `estado_canal='restrito'` (sem templates *marketing*; sem iniciar conversas); revisão obrigatória. **Não** suspende automaticamente (ver nota) |
 | `business_capability_update` | Mudança de escalão (`TIER_250`…) e de nº máximo de números | Persistir; recalcular capacidade de campanhas |
 | `account_alerts` | Alertas da conta | Ticket a T&S |
 | `message_template_quality_update` | Qualidade de template baixa pode pausar o template | Pausar envio local; revisão |

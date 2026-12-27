@@ -3156,3 +3156,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.87 | 2026-12-27 | KAM-523 | §7-F: um ficheiro com o pedido já pago tem saída, e uma só resposta por álbum |
 | 1.88 | 2026-12-27 | KAM-525 | §7-F: depois de confirmar no painel, um valor solto no WhatsApp não confirma o pedido de outro cliente |
 | 1.89 | 2026-12-27 | KAM-526 | §7-F: o dono carrega nos botões do Assistente numa página do painel, atrás de flag desligada |
+| 1.90 | 2026-12-27 | KAM-441 | O dono sabe quando a Meta pára, limita ou repõe o número da loja, pelo `channel.updated` |

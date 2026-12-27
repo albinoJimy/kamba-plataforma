@@ -11,7 +11,7 @@
 # ligacao usada gastou 2,4 MB no ensaio (394 ligacoes, 927 MB), e o limite de memoria da base e 5 GB.
 
 version: 1
-max_connections: 450
+max_connections: 460
 reserved_connections: 2
 superuser_reserved_connections: 3
 folga_por_cento: 20
@@ -179,6 +179,10 @@ servicos:
       maximo: 1
       ficheiro: services/worker-canal/src/entrada.ts
       texto: "const deUmFicheiro = new Client("
+    - nome: os avisos da Meta sobre o numero (KAM-441), dois de cada vez
+      maximo: 2
+      ficheiro: services/worker-canal/src/entrada.ts
+      texto: "const deUmAviso = new Client("
   worker-canal-hnd:
     - nome: a aplicacao
       ficheiro: services/worker-canal/src/hnd_servidor.ts
@@ -236,7 +240,7 @@ aberturas:
   - ficheiro: services/worker-canal/src/consumidor.ts
     quantas: 4
   - ficheiro: services/worker-canal/src/entrada.ts
-    quantas: 5
+    quantas: 6
   - ficheiro: services/worker-canal/src/hnd_servidor.ts
     quantas: 2
   - ficheiro: services/worker-canal/src/publicador.ts

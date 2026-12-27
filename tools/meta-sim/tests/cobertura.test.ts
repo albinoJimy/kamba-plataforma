@@ -236,23 +236,24 @@ describe("cobertura: os onze campos", () => {
     assert.equal(sincronias[0]?.action, "add");
   });
 
-  it("[cobertura:campo:phone_number_quality_update] a nota e GREEN, YELLOW ou RED", () => {
+  it("[cobertura:campo:phone_number_quality_update] traz o limite, e nao a qualidade", () => {
     const valor = daMarca("campo:phone_number_quality_update");
-    assert.ok(["GREEN", "YELLOW", "RED"].includes(valor.quality_score as string));
+    assert.equal(valor.max_daily_conversations_per_business, valor.current_limit);
+    assert.ok(!("quality_score" in valor) && !("metadata" in valor));
     // O escalão de 1.000 **já não existe** (`E1` §5), e nenhuma *fixture* o tem.
     assert.notEqual(valor.current_limit, "TIER_1K");
   });
 
-  it("[cobertura:campo:business_capability_update] os limites sao numeros", () => {
+  it("[cobertura:campo:business_capability_update] o escalao e um texto, e os numeros um numero", () => {
     const valor = daMarca("campo:business_capability_update");
-    assert.equal(typeof valor.max_daily_conversations_per_phone_number, "number");
+    assert.match(String(valor.max_daily_conversations_per_business), /^TIER_/);
     assert.equal(typeof valor.max_phone_numbers_per_business, "number");
   });
 
-  it("[cobertura:campo:account_alerts] o alerta aponta o WABA", () => {
+  it("[cobertura:campo:account_alerts] o alerta aponta o numero, e vem no alert_info", () => {
     const valor = daMarca("campo:account_alerts");
-    assert.equal(valor.entity_type, "WABA");
-    assert.equal(typeof valor.entity_id, "string");
+    assert.equal(valor.entity_type, "PHONE_NUMBER");
+    assert.equal(typeof (valor.alert_info as Record<string, unknown>).alert_type, "string");
   });
 
   it("[cobertura:campo:message_template_status_update] o estado e do ciclo de vida", () => {
@@ -285,7 +286,7 @@ describe("cobertura: os seis motivos de PARTNER_REMOVED", () => {
   function motivoDe(nome: string): string {
     const valor = daMarca(`motivo:${nome.toLowerCase()}`);
     assert.equal(valor.event, "PARTNER_REMOVED");
-    const info = valor.partner_removed_info as Record<string, unknown>;
+    const info = valor.disconnection_info as Record<string, unknown>;
     return info.reason as string;
   }
 
@@ -318,7 +319,7 @@ describe("cobertura: os seis motivos de PARTNER_REMOVED", () => {
   it("[cobertura:campo:account_update] o campo tem fixture propria, com um dos seis", () => {
     const valor = daMarca("campo:account_update");
     assert.equal(valor.event, "PARTNER_REMOVED");
-    const info = valor.partner_removed_info as Record<string, unknown>;
+    const info = valor.disconnection_info as Record<string, unknown>;
     assert.ok(MOTIVOS_DE_REMOCAO.includes(info.reason as never), `motivo ${String(info.reason)}`);
   });
 

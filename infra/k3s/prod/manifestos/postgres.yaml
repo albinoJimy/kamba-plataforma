@@ -100,7 +100,7 @@ items:
                 - "-c"
                 - "reserved_connections=2"
                 - "-c"
-                - "max_connections=450"
+                - "max_connections=460"
               env:
                 - name: "POSTGRES_HOST_AUTH_METHOD"
                   value: "scram-sha-256"

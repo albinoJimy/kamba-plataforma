@@ -456,6 +456,66 @@ metricas:
           - em_curso
           - falhou
 
+  # ------------------------------- os avisos da Meta (KAM-441)
+  #
+  # So existem com `KAMBA_AVISOS_DA_META` ligada. A `canal_com_aviso_da_meta` le-se da base de
+  # minuto a minuto (`platform.canais_com_aviso()`) e falta quando a leitura falha.
+  - nome: canal_com_aviso_da_meta
+    tipo: gauge
+    fonte: packages/core-ts/src/avisos_meta/metricas.ts
+    exposta_por:
+      - worker-canal-entrada
+    ajuda: Numeros com um aviso da Meta em vigor, por tipo.
+    etiquetas:
+      - nome: tipo
+        dominio:
+          - conta_desactivada
+          - respostas_bloqueadas
+          - inicio_bloqueado
+          - conta_em_risco
+          - desligado
+          - qualidade_vermelha
+          - qualidade_amarela
+
+  - nome: meta_avisos_total
+    tipo: counter
+    fonte: packages/core-ts/src/avisos_meta/metricas.ts
+    exposta_por:
+      - worker-canal-entrada
+    ajuda: Avisos da Meta sobre os numeros das lojas, por evento e desfecho.
+    etiquetas:
+      - nome: evento
+        dominio:
+          - account_update
+          - phone_number_quality_update
+          - business_capability_update
+          - account_alerts
+          - message_template_status_update
+          - template_category_update
+          - message_template_quality_update
+      - nome: desfecho
+        dominio:
+          - aplicado
+          - registado
+          - repetido
+          - atrasado
+          - sem_canal
+          - por_tratar
+
+  - nome: meta_leitura_da_qualidade_total
+    tipo: counter
+    fonte: packages/core-ts/src/avisos_meta/metricas.ts
+    exposta_por:
+      - worker-canal-entrada
+    ajuda: Leituras da qualidade de um numero na Graph, por desfecho.
+    etiquetas:
+      - nome: desfecho
+        dominio:
+          - mudou
+          - igual
+          - sem_valor
+          - falhou
+
   # ------------------------------------- pagamentos retidos (KAM-433)
   #
   # Servida pelo mesmo processo de lote, a partir da `platform.pagamentos_retidos()`.
@@ -1159,9 +1219,10 @@ series_do_criterio_2:
     estado: declarada_nao_exposta
     metricas: []
     nota: >-
-      `channel_quality{rating}` existe no modulo `qualidade`, com dominio fechado
-      em tres — e o exemplo que o dicionario usa para explicar o `OBS-I`. Sem
-      servico que importe o modulo.
+      Os numeros em amarelo e em vermelho leem-se da `canal_com_aviso_da_meta{tipo}`
+      (KAM-441), que sai da base. A `channel_quality{rating}` do modulo `qualidade`,
+      com dominio fechado em tres, conta em memoria e mostrava zeros depois de cada
+      arranque: continua sem processo que a sirva, de proposito.
 
   - serie: idade do WAL
     estado: declarada_nao_exposta
@@ -1252,23 +1313,11 @@ regras_por_escrever:
       produza o desfecho. O predicado `restauro_devido` existe e e chamavel
     credor: KAM-079 (a metrica e o predicado); KAM-071/KAM-078 (o agendador)
 
-  - alerta: quality rating (amarelo P3, vermelho P1)
-    severidade: P1/P3
-    runbook: RB-K04
-    falta: channel_quality sem servico que a sirva
-    credor: o ticket que ligar o modulo qualidade
-
   - alerta: free tier (80% P3, 100% P2)
     severidade: P2/P3
     runbook: RB-K05
     falta: meta_free_tier_used_ratio sem servico que a sirva
     credor: KAM-023
-
-  - alerta: account_update (PARTNER_REMOVED etc.)
-    severidade: P2
-    runbook: RB-K06
-    falta: channel_disconnected_total sem servico que a sirva
-    credor: o ticket que ligar o modulo coexistencia
 
   - alerta: segredo a expirar (< 14 dias)
     severidade: P3

@@ -82,3 +82,9 @@ test("a base em baixo não tira a lista das encomendas", async () => {
   assert.match(html, /Não foi possível ver se há avisos/);
   assert.match(html, /name="estado"/);
 });
+
+test("KAM-441: a mudança no número leva à página do canal, e a que não saiu diz que não saiu", async () => {
+  const numero: AvisoAoDono = { tipo: "channel.updated", motivo: "nao_saiu", criadoAt: "2026-12-24T08:00:00.000Z", orderId: null, numeroPublico: null };
+  const html = await pagina(com({ porDar: [numero] }));
+  assert.match(html, /<a href="\/painel\/canal">Mudança no número de WhatsApp da loja<\/a>/);
+});
