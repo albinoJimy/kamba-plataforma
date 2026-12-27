@@ -156,7 +156,7 @@ def em_numerario(cliente):
     total = um("/*q:total*/ SELECT total_minor FROM platform.orders_mirror WHERE id = '%s';" % encomenda)
     payload = json.dumps({"order_id": encomenda, "valor_minor": int(total), "currency": "AOA",
                           "autenticacao": {"authn_method": "manual", "authn_ok": True}})
-    sql("/*q:pagar*/ SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
+    sql("/*q:pagar*/ " + dar_tempo("o.id = '%s'" % encomenda) + "SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
         "'%s'::jsonb, p_produtor => '%s');" % (TENANT, encomenda, payload, ACTOR))
     esperar(lambda: como_esta(encomenda)[0] == "paga", 90)
     exigir("paga depois de pronta", antes[0] == "aguarda_pagamento" and como_esta(encomenda) == ("paga",) + antes[1:],

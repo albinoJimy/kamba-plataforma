@@ -34,7 +34,7 @@
 import { CONDICOES_DO_GO_LIVE, type CondicaoDoGoLive, type FaltaDeGoLive } from "@kamba/core-ts/activacao";
 import { avisosPorSmsLigados } from "@kamba/core-ts/avisos";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
-import type { CanalDoDono } from "@kamba/core-ts/dono";
+import { assistenteNoPainelLigado, type CanalDoDono } from "@kamba/core-ts/dono";
 
 import { comprovativosLigados } from "../lote/comprovativo.ts";
 import { cabecalhos } from "../pagina.ts";
@@ -173,11 +173,13 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const indicadores = process.env["KAMBA_INDICADORES"]?.trim() === "ligada" ? '<a href="/painel/indicadores">Vendas</a>' : "";
   // KAM-411: o mesmo, com a das reservas e das vendas perdidas.
   const gestao = process.env["COM_PAINEL_DE_GESTAO"]?.trim() === "1" ? '<a href="/painel/gestao">Reservas</a>' : "";
+  // KAM-526: o mesmo, com a da conversa com o Assistente.
+  const assistente = assistenteNoPainelLigado(process.env) ? '<a href="/painel/assistente">Assistente</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${definicoes}
+<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -554,6 +556,13 @@ const TEXTOS_DO_CANAL_DO_DONO: Readonly<Record<CanalDoDono["canal"], string>> = 
   painel: "Fale com o assistente da loja aqui no painel.",
 };
 
+/** O mesmo, com a ligação para a página do Assistente (KAM-526). */
+function ondeFalaODono(canal: CanalDoDono["canal"]): string {
+  if (!assistenteNoPainelLigado(process.env)) return TEXTOS_DO_CANAL_DO_DONO[canal];
+  const aqui = '<a href="/painel/assistente">aqui no painel</a>';
+  return canal === "painel" ? `Fale com o assistente da loja ${aqui}.` : `${TEXTOS_DO_CANAL_DO_DONO.whatsapp} Também pode falar com ele ${aqui}.`;
+}
+
 const TEXTOS_DO_QUE_NAO_SE_LEU: Readonly<Record<CondicaoDoGoLive, string>> = {
   destino: "Não conseguimos confirmar os serviços que tratam dados da loja. Tentamos outra vez sozinhos.",
   dpa: "Não conseguimos confirmar o contrato de tratamento de dados. Tentamos outra vez sozinhos.",
@@ -613,7 +622,7 @@ export function paginaDoCanal(
 <p>Escalão de conversas: ${escapar(v.escalao ?? "—")}</p>
 <p>Nível de confiança: ${v.nivel === null ? "—" : escapar(String(v.nivel))}</p>
 <p>Tecto por pedido: ${v.tectoPedidoMinor === null ? "—" : escapar(kz(v.tectoPedidoMinor))}</p>
-<p data-canal-do-dono="${dono.canal}">${TEXTOS_DO_CANAL_DO_DONO[dono.canal]}</p>${religar}</div>
+<p data-canal-do-dono="${dono.canal}">${ondeFalaODono(dono.canal)}</p>${religar}</div>
 ${oQueFaltaParaAbrir(porAbrir)}${limitacao}<h2>Avisos</h2>${avisos}`,
     limitacao === "" ? "" : `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIMITACAO}</script>`,
   );

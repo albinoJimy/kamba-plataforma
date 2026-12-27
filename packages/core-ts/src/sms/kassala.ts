@@ -156,6 +156,34 @@ export function lerResposta({ estado, corpo }: Resposta): MotivoDaKassala | null
   return /cr[eé]dito|saldo/i.test(String(lido["otp"])) ? "sms_sem_saldo" : "sms_recusado";
 }
 
+async function pedir(transporte: Transporte, corpo: string): Promise<MotivoDaKassala | null> {
+  try {
+    return lerResposta(await transporte(corpo));
+  } catch (erro) {
+    return erro instanceof SemRespostaError && !erro.podeTerSaido ? "sms_sem_ligacao" : "sms_incerto";
+  }
+}
+
+/**
+ * Um SMS, e o que se soube dele: `null` se foi aceite. Só `sms_incerto` pode ter saído.
+ *
+ * O `destinatario` são os nove algarismos. Fora do `KassalaSms`, só os alertas da operação o usam (KAM-527): o
+ * texto deles não é a um dono, e quem o escreve responde por não levar dados de ninguém.
+ */
+export async function pedirNaKassala(
+  o: { readonly chaves: readonly string[]; readonly transporte: Transporte },
+  destinatario: string,
+  mensagem: string,
+): Promise<MotivoDaKassala | null> {
+  let motivo: MotivoDaKassala | null = "sms_chave_recusada";
+  for (const api_key of o.chaves) {
+    motivo = await pedir(o.transporte, JSON.stringify({ api_key, destinatario, mensagem }));
+    // Só uma chave recusada passa à anterior: aí é certo que nada saiu.
+    if (motivo !== "sms_chave_recusada") break;
+  }
+  return motivo;
+}
+
 export interface OpcoesDaKassala {
   /** A chave «sem restrição», a dos servidores, e a anterior enquanto se roda. */
   readonly chaves: SecretRingTuple;
@@ -193,23 +221,10 @@ export class KassalaSms implements SmsProvider {
   readonly #entregar = async (destino: Destino, mensagem: string, chave: string): Promise<Entrega> => {
     const destinatario = destino.revelar().slice(INDICATIVO.length);
     if (!destinatario.startsWith("9")) throw new SmsError("INVALID_DESTINATION", "nao e um telemovel");
-    let motivo: MotivoDaKassala | null = "sms_chave_recusada";
-    for (const api_key of this.#chaves) {
-      motivo = await this.#pedir(JSON.stringify({ api_key, destinatario, mensagem }));
-      // Só uma chave recusada passa à anterior: aí é certo que nada saiu.
-      if (motivo !== "sms_chave_recusada") break;
-    }
+    const motivo = await pedirNaKassala({ chaves: this.#chaves, transporte: this.#transporte }, destinatario, mensagem);
     // Não há id do fornecedor: fica o nosso.
     if (motivo === null) return { id: `${KASSALA}-${chave}` };
     this.#alerta(motivo);
     throw new SmsError(motivo === "sms_incerto" ? "PROVIDER_DOWN" : "RATE_LIMITED", motivo);
   };
-
-  async #pedir(corpo: string): Promise<MotivoDaKassala | null> {
-    try {
-      return lerResposta(await this.#transporte(corpo));
-    } catch (erro) {
-      return erro instanceof SemRespostaError && !erro.podeTerSaido ? "sms_sem_ligacao" : "sms_incerto";
-    }
-  }
 }

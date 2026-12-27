@@ -11,8 +11,8 @@ as medicoes de `tools/k3s_staging` precisam, para correrem em cada PR os mesmos 
 O que **nao** e de `staging`, e porque:
 
 - o `KAMBA_ENV` e `dev`: os outros exigem no arranque o armazenamento e o cofre;
-- o *screening* de cada artigo da loja e uma decisao gravada na base: o modelo so sabe ler o da medicao `variantes`,
-  que cria o dela (KAM-389);
+- o *screening* de cada artigo da loja e uma decisao gravada na base: o modelo so sabe ler os que as medicoes
+  `variantes` e `assistente-no-painel` criam (KAM-389, KAM-526);
 - o modelo e o `ModeloFalso`, e o destino dele esta autorizado na base: `staging` usa a excepcao dos dados ficticios;
 - o ProxyPay fica por ligar, como em qualquer ambiente sem a conformidade dele.
 """
@@ -42,15 +42,18 @@ from tests_jornadas.pilha import RAIZ, Pilha
 if str(RAIZ / "tools") not in sys.path:
     sys.path.insert(0, str(RAIZ / "tools"))
 
-from k3s_staging import ficha, fonte, variantes  # noqa: E402
+from k3s_staging import assistente_no_painel, ficha, fonte, variantes  # noqa: E402
 
 #: Os identificadores da Meta desta loja. Ficticios.
 NUMERO = "120000000473001"
 CONTA_DA_META = "100000000473001"
 INSTRUCOES = "Transferencia para a conta de ensaio da loja. Envie o comprovativo por aqui."
 
-#: O artigo que a medicao `variantes` cria: o unico nome que o `ModeloFalso` classifica.
-NOME_DA_MEDICAO = re.search(r'^NOME = "(.+)"$', variantes.MEDICAO, re.M)[1]
+#: Os artigos que as medicoes `variantes` e `assistente-no-painel` criam: os unicos nomes que o `ModeloFalso` classifica.
+NOMES_DAS_MEDICOES = (
+    re.search(r'^NOME = "(.+)"$', variantes.MEDICAO, re.M)[1],
+    re.search(r'^PRODUTO = "(.+)"$', assistente_no_painel.MEDICAO, re.M)[1],
+)
 
 #: O rotulo do processo na pilha e o nome do servico no compose, quando diferem.
 SERVICOS = {
@@ -116,7 +119,7 @@ class ModeloFalso:
                 sistema = str((corpo.get("messages") or [{}])[0].get("content"))
                 pedido = str((corpo.get("messages") or [{}])[-1].get("content"))
                 guarda = "ok" if PASSA_SEMPRE.search(pedido) else "out_of_domain"
-                if "Classificas produtos" in sistema and NOME_DA_MEDICAO in pedido:
+                if "Classificas produtos" in sistema and any(nome in pedido for nome in NOMES_DAS_MEDICOES):
                     palavra = json.dumps({"decisao": "permitida", "confianca": 0.99})
                 else:
                     palavra = "outro" if "intencao" in sistema else "nenhum" if "opcoes" in sistema else guarda
@@ -210,6 +213,13 @@ class PilhaDaLoja(Pilha):
             subscricoes.semear(migrador)
             migrador.cursor().execute(
                 "UPDATE platform.evt_subscricoes SET activo = false WHERE consumer = ANY(%s)", (list(SEM_PROCESSO),)
+            )
+            # KAM-526: a unica coisa que o consumidor `painel` faz e dizer que a resposta chegou. Aqui di-lo a base.
+            migrador.cursor().execute(
+                "CREATE FUNCTION platform.ensaio_entrega_ao_painel() RETURNS trigger LANGUAGE plpgsql AS "
+                "$$ BEGIN NEW.entregue_at := now(); RETURN NEW; END $$;"
+                "CREATE TRIGGER ensaio_entrega_ao_painel BEFORE INSERT ON platform.agent_replies "
+                "FOR EACH ROW WHEN (NEW.canal = 'painel') EXECUTE FUNCTION platform.ensaio_entrega_ao_painel()"
             )
             migrador.commit()
         finally:
@@ -309,6 +319,7 @@ class PilhaDaLoja(Pilha):
         self._ambiente_de("onboarding-web", {
             "ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{self.porta_do_com}",
             "KAMBA_AGR_URL": f"http://127.0.0.1:{self.porta_do_agr}",
+            "ONBOARDING_APP_DB_URL": node.url_da_base("app"),
         })
         # O lote tambem nao: a `avisos-por-sms` corre a volta dele num processo seu (KAM-483).
         self._ambiente_de("onboarding-lote", {

@@ -130,6 +130,7 @@ A aritmética, porque é fácil de errar e eu errei-a: as 8 regras cobrem **4 da
 | `ingress_parado` | P1 | linha 1 | RB-K01 | A metade de «0 mensagens > 10 min». A outra é a linha seguinte |
 | `entrada_publica_em_baixo` | P1 | linha 1 | RB-K01 | «Sonda falha 2×», de minuto a minuto e a qualquer hora (KAM-522). **Corre no mesmo servidor:** não vê a falha dele nem a da rede dele |
 | `sonda_da_entrada_ausente` | P2 | **não** | RB-K01 | A sonda não tem alvo (KAM-522) |
+| `alertas_sms_a_falhar`, `alertas_sms_tecto_atingido`, `alertas_sms_parado` | P2 | **não** | `alertas-por-sms.md` | O caminho do SMS (KAM-527). Só se vêem no Alertmanager |
 | `alvo_em_baixo` | P1 | **não** | RB-K01 | `up == 0`, com leituras de menos de 60 s (KAM-463). Acrescentada: é o que apanha **uma** réplica morta de duas |
 | `fila_de_entrada_a_crescer` | P2 | linha 2 | RB-K03 | Mede **profundidade**, não a idade do mais antigo |
 | `fila_do_agente_a_crescer` | P2 | linha 2 | RB-K03 | Idem, do lado do AGR |
@@ -169,7 +170,9 @@ Um `runbook_url` que resolve para um ficheiro existente cumpre a regra do §9.2 
 
 ## 4. Canal de alertas e escalamento
 
-### 4.1 O canal não está escolhido, e o efeito é concreto
+### 4.1 Os P1 saem por SMS em `staging`, e em `prod` ninguém é avisado
+
+**Em `staging`, desde o KAM-527**, o `primario-p1` chama o `alertas-sms`, que manda um SMS ao fundador pela Kassala: canal escolhido por ele a 2026-12-27. Quando sai, quando se cala e o que fica por cobrir está em [`runbooks/alertas-por-sms.md`](runbooks/alertas-por-sms.md). O resto deste ponto descreve `prod`, e os P2 e P3 dos dois.
 
 Os três `receivers` do Alertmanager — `primario-p1`, `primario-p2`, `registo-p3` — **não têm notificador**. O `docs/tecnica/09` §16 fixa a rotação e o escalamento e **não nomeia transporte**: não diz e-mail, nem SMS, nem Slack, nem fornecedor de *paging*. Escolher um acrescenta um **subprocessador**, que entra no inventário do **KAM-069**.
 
@@ -177,7 +180,7 @@ O [`../infra/egress/alertmanager.yaml`](../infra/egress/alertmanager.yaml) é `d
 
 > **Dito sem rodeios:** as regras avaliam, os alertas agrupam-se e ficam visíveis no Alertmanager, e **nenhum ser humano é notificado**.
 
-Quando o canal for escolhido, entram **dois** sítios e não um: um destino em `infra/egress/alertmanager.yaml` **e** a mesma linha em `infra/egress/proxy-saida.yaml` (as regras `allowlist-em-falta` e `allowlist-sem-dono` exigem os dois), e o serviço passa a precisar da rede `app` e do `HTTPS_PROXY`.
+Quando o canal se ligar em `prod`, entram **dois** sítios e não um: um destino em `infra/egress/alertmanager.yaml` **e** a mesma linha em `infra/egress/proxy-saida.yaml` (as regras `allowlist-em-falta` e `allowlist-sem-dono` exigem os dois), e o serviço passa a precisar da rede `app` e do `HTTPS_PROXY`.
 
 ### 4.2 O escalamento inicial
 
@@ -331,4 +334,5 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.36 | Dezembro 2026 | **KAM-499**: o `onboarding-lote` serve a `screening_por_ler_age_seconds`, a `screening_gasto_usd` e a `screening_ilegiveis`, com quatro regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.37 | Dezembro 2026 | **KAM-504**: o domínio do `ts_sinais_total{tipo}` passa a onze, com o `mudanca_de_conta_confirmada`. Nenhum módulo nem nome novo. | Equipa KAMBÁ (redigido por agente) |
 | 1.38 | Dezembro 2026 | **KAM-522**: a entrada pública passa a ser sondada, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
-| 1.39 | Dezembro 2026 | **KAM-447**: o anfitrião do HND serve a `hnd_por_configurar_total`, com uma regra. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.39 | Dezembro 2026 | **KAM-527**: em `staging` os P1 saem por SMS (§4.1), com três regras P2 para esse caminho. As contagens do §2 não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.40 | Dezembro 2026 | **KAM-447**: o anfitrião do HND serve a `hnd_por_configurar_total`, com uma regra. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |

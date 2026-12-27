@@ -700,6 +700,32 @@ registar_caso(
     origens=("corpo", "cabecalhos", "erro"),
 )
 
+#: KAM-527: os alertas graves por SMS. Um item de cada rota do processo.
+ROTAS_DOS_ALERTAS = tuple(
+    f"rota:onboarding-web:alertas/processo:criarApp:{rota}" for rota in ("GET:/healthz", "GET:/metrics", "POST:/alerta")
+)
+
+
+def _afirmacoes_dos_alertas(item: str, entradas: list[dict]) -> list[str]:
+    """O condutor poe na nota os SMS e o registo, e o oraculo procura la o que e de B.
+
+    Sem um SMS na nota do `/alerta` nao havia onde procurar, e o caso passava em falso.
+    """
+    if item != ROTAS_DOS_ALERTAS[2] or all("KAMBA staging P1" in str(e.get("nota", "")) for e in entradas):
+        return []
+    return [f"{item}: o ataque nao produziu nenhum SMS, e o caso nao mediu o texto dele."]
+
+
+registar_caso(
+    id="X-01/ts/alertas",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DOS_ALERTAS,
+    fn=_caso_ts("alertas", ROTAS_DOS_ALERTAS, com_idor=False, afirmacoes=_afirmacoes_dos_alertas),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
 
 # ------------------------------------------------- a API interna do COM
 #
@@ -1255,6 +1281,9 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao",
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao",
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente",
+    # KAM-526: a pagina do Assistente, e um botao de uma resposta dele.
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente",
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1375,6 +1404,9 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/gestao:rotasDaGestao:POST:/painel/gestao": (409,),
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:GET:/painel/encomendas/:id/correccao": (404,),
     "rota:onboarding-web:painel/correccao:rotasDaCorreccao:POST:/painel/encomendas/:id/cliente": (404,),
+    # KAM-526: a pagina e a da loja da sessao, e o botao que a loja de B recebeu da **so** 404.
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:GET:/painel/assistente": (200,),
+    "rota:onboarding-web:painel/assistente:rotasDoAssistente:POST:/painel/conversa/botao": (404,),
 }
 
 #: Ataques por rota do painel.

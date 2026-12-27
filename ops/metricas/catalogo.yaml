@@ -520,6 +520,38 @@ metricas:
     ajuda: Nomes de produtos a espera de uma pessoa ha mais tempo do que o prometido.
     etiquetas: []
 
+  # ------------------------------------- os alertas por SMS (KAM-527)
+  #
+  # Do processo que recebe o *webhook* do Alertmanager, so em `staging`.
+  - nome: alertas_sms_total
+    tipo: counter
+    fonte: services/onboarding-web/src/alertas/processo.ts
+    exposta_por:
+      - alertas-sms
+    ajuda: Chamadas do Alertmanager com um P1, pelo que se fez do SMS.
+    etiquetas:
+      - nome: resultado
+        dominio:
+          - enviado
+          - incerto
+          - falhado
+          - repetido
+          - tecto
+  - nome: alertas_sms_pronto
+    tipo: gauge
+    fonte: services/onboarding-web/src/alertas/processo.ts
+    exposta_por:
+      - alertas-sms
+    ajuda: 1 se ha chave e numero com que mandar.
+    etiquetas: []
+  - nome: alertas_sms_no_tecto
+    tipo: gauge
+    fonte: services/onboarding-web/src/alertas/processo.ts
+    exposta_por:
+      - alertas-sms
+    ajuda: 1 enquanto um dos dois tectos de 24 h cala SMS.
+    etiquetas: []
+
   # ------------------------------------- as limitacoes por decidir (KAM-529)
   - nome: review_limitacoes_paradas
     tipo: gauge

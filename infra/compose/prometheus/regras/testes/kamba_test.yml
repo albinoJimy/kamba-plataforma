@@ -1600,3 +1600,101 @@ tests:
       - eval_time: 30m
         alertname: sonda_da_entrada_ausente
         exp_alerts: []
+
+  # ---------------------------------- os alertas por SMS (KAM-527)
+
+  - interval: 30s
+    name: "alertas_sms: tudo bem nao da alerta, e um SMS falhado ou incerto da"
+    input_series:
+      - series: 'alertas_sms_pronto{job="alertas_sms",instance="10.42.0.9:3017"}'
+        values: '1x60'
+      - series: 'alertas_sms_no_tecto{job="alertas_sms",instance="10.42.0.9:3017"}'
+        values: '0x60'
+      - series: 'alertas_sms_total{job="alertas_sms",instance="10.42.0.9:3017",resultado="enviado"}'
+        values: '0x5 1x55'
+      - series: 'alertas_sms_total{job="alertas_sms",instance="10.42.0.9:3017",resultado="incerto"}'
+        values: '0x20 1x40'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: alertas_sms_a_falhar
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: alertas_sms_tecto_atingido
+        exp_alerts: []
+      - eval_time: 29m
+        alertname: alertas_sms_parado
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: alertas_sms_a_falhar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: alertas
+            exp_annotations:
+              resumo: "Um alerta grave nao saiu por SMS, ou nao se sabe se saiu, ou falta a chave ou o numero."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/alertas-por-sms.md
+
+  - interval: 30s
+    name: "alertas_sms: sem chave ou sem numero, e no tecto"
+    input_series:
+      - series: 'alertas_sms_pronto{job="alertas_sms",instance="10.42.0.9:3017"}'
+        values: '0x10'
+      - series: 'alertas_sms_no_tecto{job="alertas_sms",instance="10.42.0.9:3017"}'
+        values: '0x4 1x6'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: alertas_sms_a_falhar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: alertas
+            exp_annotations:
+              resumo: "Um alerta grave nao saiu por SMS, ou nao se sabe se saiu, ou falta a chave ou o numero."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/alertas-por-sms.md
+      - eval_time: 1m
+        alertname: alertas_sms_tecto_atingido
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: alertas_sms_tecto_atingido
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: alertas
+            exp_annotations:
+              resumo: "O tecto de SMS de alerta foi atingido; ha alertas graves que so se veem no Alertmanager."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/alertas-por-sms.md
+
+  - interval: 30s
+    name: "alertas_sms_parado: quem desaparece do DNS, e nao quem nunca la esteve"
+    input_series:
+      - series: 'alertas_sms_pronto{job="alertas_sms",instance="10.42.0.9:3017"}'
+        values: '1x10 stale'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: alertas_sms_parado
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: alertas_sms_parado
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: alertas
+            exp_annotations:
+              resumo: "Quem manda os alertas graves por SMS nao responde ha mais de 10 min."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/alertas-por-sms.md
+
+  - interval: 30s
+    name: "alertas_sms: em prod, sem o processo, nenhuma dispara"
+    input_series:
+      - series: 'up{job="gwy",instance="a"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: alertas_sms_a_falhar
+        exp_alerts: []
+      - eval_time: 29m
+        alertname: alertas_sms_tecto_atingido
+        exp_alerts: []
+      - eval_time: 29m
+        alertname: alertas_sms_parado
+        exp_alerts: []
