@@ -7118,6 +7118,9 @@ e os limites estão em `tickets/KAM-541.md` e em `../docs/evidencia/KAM-541.md`.
 | Quando o histórico acaba | `history[].metadata.progress` = 100, ou o erro `2593109` | o primeiro aviso `history` | *proposta*. Vem em vários avisos, que podem chegar fora de ordem |
 | O fim das 24 horas | com os dois pedidos aceites, `sincronizado` ou, sem mensagens, `sincronizado_sem_historico`; senão, `falhado` | `falhado` sempre | *proposta*. A quem não tem mensagens a Meta pode não mandar aviso nenhum |
 | O fim no guia | `onboarding_guia.sincronizado`, escrito pelo lote a partir da `channel_coexistence` | o `sincronizacao()` do `PassoGuiado`, que ninguém chama | *proposta*. Com o número por confirmar, espera por ele (§3.178) |
+| O guia segue o canal | `onboarding_guia.estado` = `desligado` com o canal `desligado`, e de volta a `subscrito` ou `verificado` se a Meta o repuser | o `desligado()` do `PassoGuiado`, que ninguém chama | *proposta*. Só até a loja abrir; depois reabre pelo painel |
+| Repetir a ligação | `FASES_POR_ABRIR` = `aguarda_catalogo`, `aguarda_teste` | só em `aguarda_es` | *proposta*. O mesmo canal volta a `pendente`, com um *token* novo |
+| Uma loja já aberta | segue para `verificado` sem o histórico | `falhado` | *proposta*. O número dela funciona |
 | O aviso na fila | *job* `sincronizacao`, na fila `wa-gestao` | — | *proposta*. Leva contagens e os identificadores do canal. Nenhum texto, nome ou telefone |
 | A ligação à espera do pedido | `guia_sincronizacao_por_pedir_age_seconds` | — | *proposta*. *Gauge*. Só com o número confirmado |
 | A ligação à espera do fim | `guia_sincronizacao_por_acabar_age_seconds` | — | *proposta*. *Gauge*. Conta também a que passou do prazo, até o dono ligar outra vez |

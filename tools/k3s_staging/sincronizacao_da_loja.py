@@ -40,7 +40,10 @@ const lote = new pg.Pool({ ...opcoesDoConjunto(process.env.KAMBA_LOTE_DB_URL ?? 
 const pedidos = [];
 let saida;
 try {
-  await sincronizarLojas({
+  // A volta instalada tambem tenta, sem token que sirva: poe-se a hora para tras aqui, no instante antes de pedir.
+  await lote.query(`UPDATE platform.channel_coexistence SET pedido_tentado_em = now() - interval '11 minutes'
+    WHERE channel_id IN (SELECT id FROM platform.tenant_channels WHERE waba_id = ANY ($1))`, [numeros]);
+  const { falhas } = await sincronizarLojas({
     lote, limite: 50, tokenDoWaba: async () => 'medicao',
     buscar: async (url, opcoes) => {
       const numero = decodeURIComponent(new URL(String(url)).pathname.split('/').at(-2));
@@ -49,7 +52,7 @@ try {
       return Response.json({ messaging_product: 'whatsapp', request_id: 'medicao' });
     },
   });
-  saida = { pedidos };
+  saida = { pedidos, falhas };
 } catch (e) {
   saida = { erro: e?.code ?? e?.name ?? 'Error' };
 } finally {
@@ -146,16 +149,16 @@ def medir_a_sincronizacao():
         exigir("a que passou do prazo falhou",
                visto[:6] == ["falhado", "sincronizacao_vencida", "f", "false", "0", "falhado"], "nao falhou", visto=visto)
 
-        # A volta instalada tambem tenta, sem token que sirva: se tentou primeiro, poe-se a hora para tras e repete-se.
+        # Se a volta instalada se meteu no meio, repete-se.
         pedidos = []
         for _ in range(3):
-            sql("/*q:para_tras*/ UPDATE platform.channel_coexistence SET pedido_tentado_em = now() - interval '11 minutes' "
-                "WHERE channel_id IN (SELECT id FROM platform.tenant_channels WHERE waba_id IN ('%s', '%s'));" % (completa[1], recusada[1]))
-            pedidos += pedir_a_meta([completa[1], recusada[1]]).get("pedidos", [])
+            feito = pedir_a_meta([completa[1], recusada[1]])
+            pedidos += feito.get("pedidos", [])
             if all(visto_na_loja(l[0])[9] == "t" for l in (completa, recusada)):
                 break
         esperados = sorted([l[1], t] for l in (completa, recusada) for t in ("smb_app_state_sync", "history"))
-        exigir("os contactos e o historico pedem-se uma vez cada", sorted(pedidos) == esperados, "pedidos a mais ou a menos", quantos=len(pedidos))
+        exigir("os contactos e o historico pedem-se uma vez cada", sorted(pedidos) == esperados, "pedidos a mais ou a menos", quantos=len(pedidos),
+               falhas=feito.get("falhas", feito.get("erro")))
 
         aviso_da_meta(completa[1], "smb_app_state_sync", {"state_sync": [
             {"type": "contact", "contact": {"full_name": "Ficticio", "first_name": "F", "phone_number": "999000543002"}, "action": "add"}]})

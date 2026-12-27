@@ -36447,6 +36447,49 @@ entradas:
       - "sincronizacao()"
       - "PassoGuiado"
   - seccao: "3.180"
+    conceito: "O guia segue o canal"
+    canonico: "onboarding_guia.estado = desligado com o canal desligado, e de volta a subscrito ou verificado se a Meta o repuser"
+    literais:
+      - "onboarding_guia.estado"
+      - "desligado"
+      - "desligado"
+      - "subscrito"
+      - "verificado"
+    nomes:
+      - "onboarding_guia.estado"
+      - "desligado"
+      - "subscrito"
+      - "verificado"
+    nomes_nota: []
+    variantes_literais:
+      - "desligado()"
+      - "PassoGuiado"
+  - seccao: "3.180"
+    conceito: "Repetir a ligação"
+    canonico: "FASES_POR_ABRIR = aguarda_catalogo, aguarda_teste"
+    literais:
+      - "FASES_POR_ABRIR"
+      - "aguarda_catalogo"
+      - "aguarda_teste"
+    nomes:
+      - "FASES_POR_ABRIR"
+      - "aguarda_catalogo"
+      - "aguarda_teste"
+    nomes_nota:
+      - "pendente"
+    variantes_literais:
+      - "aguarda_es"
+  - seccao: "3.180"
+    conceito: "Uma loja já aberta"
+    canonico: "segue para verificado sem o histórico"
+    literais:
+      - "verificado"
+    nomes:
+      - "verificado"
+    nomes_nota: []
+    variantes_literais:
+      - "falhado"
+  - seccao: "3.180"
     conceito: "O aviso na fila"
     canonico: "job sincronizacao, na fila wa-gestao"
     literais:
@@ -42105,4 +42148,8 @@ variantes:
     conceito: "Trabalho de imagem"
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
 
-contradicoes: []
+contradicoes:
+  - nome: "falhado"
+    seccao: "3.180"
+    conceito: "Uma loja já aberta"
+    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"

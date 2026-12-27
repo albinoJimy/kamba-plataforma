@@ -35,6 +35,7 @@ import { Onboarding, REF_DA_KEK } from "../src/onboarding/index.ts";
 import { varrerProvisionamentos } from "../src/provisioning/index.ts";
 import { OpenBaoFakeProvider } from "../src/secrets/index.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
+import { lerRegisto } from "../../../services/onboarding-web/src/lote/documentos/estado.ts";
 import { apagarTenant, ligar, poolDe } from "./apoio.ts";
 
 const H = 3_600_000;
@@ -520,6 +521,7 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
         await volta();
         assert.equal(await emQue(r.l), "falhado/falhado");
         assert.equal((await r.guia.abrir(r.l.caso)).motivo, "sincronizacao_vencida");
+        assert.equal((await lerRegisto(lote as never, r.l.caso))?.fase, "aguarda_es", "a página de registo volta a mandá-lo ligar");
         if (chegou) {
           await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [r.l.tenant]);
           await volta();
@@ -537,6 +539,7 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
         assert.equal(await aviso(r.l, "history"), "aplicado");
         await volta();
         assert.equal(await emQue(r.l), "verificado/sincronizado");
+        assert.equal((await lerRegisto(lote as never, r.l.caso))?.fase, "aguarda_catalogo");
         // Verificado, a página abre e já não deixa trocar o número.
         await assert.rejects(r.guia.iniciar(r.l.caso), { motivo: "estado_errado" });
       });

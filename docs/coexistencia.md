@@ -251,6 +251,9 @@ dela, lida a 2026-12-27: [ligar um utilizador da app](https://developers.faceboo
 - o histórico vem em vários avisos, e só acaba no que traz `progress` a 100. Antes, o primeiro fechava-o;
 - os contactos acabam quando a Meta aceita o pedido, porque ela não diz quando acabou de os mandar;
 - às 24 horas, uma sincronização com os dois pedidos aceites fecha em vez de falhar. A Meta pode não mandar aviso nenhum a quem não tem mensagens, e repetir a ligação não trazia nada de novo;
+- numa loja por abrir, o guia segue o canal: cai com ele para `desligado` e volta se a Meta o repuser;
+- depois de uma falha o dono repete a ligação na mesma página, também com o registo já em `aguarda_catalogo`. O canal é o mesmo, com um *token* novo, e fica por activar;
+- numa loja já aberta a falta do histórico não falha nada: o número dela funciona, e mandá-la desligá-lo parava as vendas;
 - os contactos do dono **contam-se e não se importam** para `contacts`: são de pessoas que não escreveram à loja no assistente, e nada aqui as usa. Importá-los fica para quando houver parecer sobre isso (a confirmar por parecer, KAM-104).
 
 Continuam sem quem os chame o *echo* do dono e o aviso dos 10 dias.
