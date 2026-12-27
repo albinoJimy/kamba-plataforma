@@ -22,10 +22,12 @@ A hora é a de Luanda. O nome é o do alerta em [`kamba.yml`](../../infra/compos
 
 | Situação | SMS |
 |---|---|
-| Um P1 novo | Um, na hora, de dia ou de noite |
+| Um P1 novo | Um, na hora, de dia ou de noite. Se acenderam vários alvos juntos, diz «(com e mais 2)» |
+| Outro alvo do mesmo alerta (o `pay` cai uma hora depois do `com`) | Outro, com o nome dele |
 | O mesmo ainda aceso | Outro ao fim de 12 h |
 | Resolvido, e aceso outra vez em menos de 30 min | Espera pelos 30 min |
-| Mais de 4 do mesmo alerta, ou 12 ao todo, em 24 h | Nenhum. O último diz «ULTIMO SMS por agora: tecto atingido» |
+| Mais de 4 do mesmo alerta, ou 12 ao todo, em 24 h | Nenhum. O último diz «ULTIMO SMS: tecto atingido» |
+| Um alvo resolvido, com outro do mesmo alerta ainda aceso | Nenhum: o «resolvido» sai quando estiverem todos |
 | P2 e P3 | Nunca |
 
 Os valores são *proposta*, e estão em [`regras.ts`](../../services/onboarding-web/src/alertas/regras.ts). Cada SMS custa entre 13 e 420 Kz, conforme a rede (INDÍCIO, KAM-483).
@@ -34,13 +36,14 @@ Os valores são *proposta*, e estão em [`regras.ts`](../../services/onboarding-
 
 ## 2. Os alertas deste caminho
 
-São P2 e vêem-se só no Alertmanager: um P1 ia pelo caminho que falhou.
+São P2 e vêem-se só no Alertmanager: um P1 ia pelo caminho que falhou. Com o `ingress_parado` aceso ficam inibidos,
+como todos os P2, e só aparecem com `amtool alert query -i`.
 
 | Alerta | O que ver |
 |---|---|
 | `alertas_sms_a_falhar` | O registo do `alertas-sms`: `alertas_por_sms_por_configurar` é a chave ou o número em falta; `alerta_por_sms_falhou` traz a causa (`sms_sem_saldo`, `sms_chave_recusada`, `sms_sem_ligacao`, `sms_recusado`, `sms_incerto`) |
 | `alertas_sms_tecto_atingido` | Que alerta gastou os SMS. O registo `alerta_calado_pelo_tecto` diz o nome dos que ficaram calados |
-| `alertas_sms_parado` | Se o Pod arranca. O registo `alertas_conta_por_guardar` é o volume: os SMS saem na mesma, e um reinício dá os tectos por gastar |
+| `alertas_sms_parado` | Se o Pod arranca. O registo `alertas_conta_por_guardar` é o volume: os SMS saem na mesma, e um reinício dá os tectos por gastar. **Este alerta apaga-se ao fim de um dia** mesmo com o processo parado, e não acende por um que nunca arrancou |
 
 Para calar um alerta conhecido, põe-se um silêncio no Alertmanager, com prazo: o SMS deixa de sair e o tecto não se gasta.
 
@@ -52,6 +55,7 @@ Para calar um alerta conhecido, põe-se um silêncio no Alertmanager, com prazo:
 | O Prometheus ou o Alertmanager | Nem alerta nem SMS | **Ninguém** |
 | O `alertas-sms` | O alerta só se vê no Alertmanager | **Ninguém** em tempo útil: o `alertas_sms_parado` também só se vê lá |
 | O `proxy-saida` | O SMS não sai. A `entrada_publica_em_baixo` dispara, mas só se vê no Alertmanager | **Ninguém**: a vigia de fora vê a entrada, que continua boa |
+| A Kassala a responder mal (5xx, ou sem resposta) | Não se sabe se o SMS saiu, por isso conta para o tecto e tenta-se na chamada seguinte. Com três P1 acesos, pouco mais de uma hora disto gasta as 24 h | **Ninguém**: o `alertas_sms_a_falhar` e o `alertas_sms_tecto_atingido` só se vêem no Alertmanager |
 | A Kassala, o saldo ou a rede do telemóvel | O SMS não sai, ou sai e não chega. A Kassala não diz se chegou | **Ninguém** |
 
 A base, a fila, o WhatsApp e os nossos serviços podem estar todos em baixo: este caminho não os usa.
@@ -66,14 +70,15 @@ escolha no lugar do nome. Não podia pôr algarismos nem ligações no texto, ne
 ```bash
 k3s kubectl -n kamba-staging exec deployment/alertmanager -- amtool --alertmanager.url=http://127.0.0.1:9093 \
   alert add ensaio_do_sms severity=P1 componente=alertas \
-  --start="$(date -u +%FT%TZ)" --end="$(date -u -d '+20 min' +%FT%TZ)"
+  --start="$(date -u +%FT%TZ)" --end="$(date -u -d '+40 min' +%FT%TZ)"
 ```
 
 1. Em menos de um minuto chega «KAMBA staging P1: ensaio do sms».
-2. Aos 15 min o Alertmanager volta a chamar, e não chega nada.
-3. Aos 20 min, mais até 5, chega «resolvido».
+2. Entre os 15 e os 25 min o Alertmanager volta a chamar, e não chega nada.
+3. Aos 40 min, mais até 5, chega «resolvido».
 
-Conta-se em `alertas_sms_total`: dois `enviado` e pelo menos um `repetido`.
+**Só conta com `alertas_sms_total{resultado="repetido"}` a subir pelo menos um**: sem repetição, o silêncio do passo 2 não
+prova nada. Os `enviado` sobem dois.
 
 ## 5. Controlo de versões
 

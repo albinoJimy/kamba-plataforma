@@ -81,7 +81,7 @@ function criarAlertas(o: Opcoes): Alertas {
     if (aviso === null) return 200;
     const contar = (r: ResultadoDoAlerta): number => contas.set(r, contas.get(r)! + 1).get(r)!;
     const decisao = decidir(estado, aviso, o.ambiente, agora());
-    // Um resolvido apaga o alerta mesmo que o SMS dele falhe: senão, o aceso seguinte passava por repetido.
+    // O que se resolveu apaga-se mesmo que o SMS dele falhe: senão, o aceso seguinte passava por repetido.
     const antes = apagado(estado, aviso);
     if (!decisao.enviar) {
       contar(decisao.porque);
@@ -94,7 +94,7 @@ function criarAlertas(o: Opcoes): Alertas {
     const motivo = o.mandar === null ? "sms_por_configurar" : await o.mandar(decisao.texto);
     if (motivo === null) {
       contar("enviado");
-      guardar(comEnvio(antes, aviso, agora()));
+      guardar(comEnvio(antes, aviso, decisao.ditos, agora()));
       o.log.info({ outcome: "alerta_enviado", error_code: aviso.nome });
       return 200;
     }

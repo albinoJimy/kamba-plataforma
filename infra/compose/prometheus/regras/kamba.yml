@@ -124,7 +124,7 @@ groups:
       #
       # A `entrada_publica` fica de fora: tem a regra dela, a seguir, e a mesma falha dava dois P1.
       - alert: alvo_em_baixo
-        expr: 'up{job!="entrada_publica"} == 0 and time() - timestamp(up) < 60'
+        expr: 'up{job!~"entrada_publica|alertas_sms"} == 0 and time() - timestamp(up) < 60'
         for: 2m
         labels:
           severity: P1

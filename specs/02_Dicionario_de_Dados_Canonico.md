@@ -6861,7 +6861,7 @@ razões estão em `tickets/KAM-504.md`.
 | Se há com que mandar, e se um tecto está a calar | `alertas_sms_pronto`, `alertas_sms_no_tecto` | — | *proposta*. 0 ou 1 |
 | Os alertas deste caminho | `alertas_sms_a_falhar`, `alertas_sms_tecto_atingido`, `alertas_sms_parado` | — | *proposta*. P2: um P1 ia pelo caminho que falhou |
 
-**Calibrações, *propostas*.** Lembrar ao fim de 12 h; 30 min entre dois SMS de um alerta que pisca; 4 SMS por alerta e 12 ao todo, em 24 h corridas.
+**Calibrações, *propostas*.** Lembrar ao fim de 12 h; 30 min entre dois SMS de um alvo que pisca, porque a conta de cada um é a do `job` ou do `tipo` dele; 4 SMS por alerta e 12 ao todo, em 24 h corridas.
 
 ## 4. Itens que continuam por decidir
 

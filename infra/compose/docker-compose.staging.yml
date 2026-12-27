@@ -2206,7 +2206,7 @@ services:
       - ops
       # So para o `proxy-saida`.
       - app
-    mem_limit: 128m
+    mem_limit: 192m
     cpus: 0.25
     healthcheck:
       test:

@@ -121,7 +121,9 @@ describe("que alertas dão SMS", () => {
     const nome = "a".repeat(40);
     const job = "b".repeat(30);
     for (let n = 0; n < TECTO_POR_ALERTA; n += 1, relogio += LEMBRAR_MS / 2) {
-      await chamar(app, corpo("firing", { alertname: nome, job }));
+      const cheio = corpo("firing", { alertname: nome, job });
+      for (let m = 0; m < 26 ** 2; m += 1) cheio.alerts.push(corpo("firing", { alertname: nome, job: `c${String.fromCharCode(97 + (m % 26), 97 + Math.floor(m / 26))}` }).alerts[0]!);
+      await chamar(app, cheio);
       await chamar(app, corpo("resolved", { alertname: nome, job }));
     }
     for (const t of textos) assert.match(t, /^[\x20-\x7e]{1,160}$/);
@@ -135,6 +137,58 @@ it("o nome de cada P1 das nossas regras é um que o SMS sabe dizer", () => {
   for (const nome of p1) assert.match(nome, NOME);
 });
 
+describe("um alerta com vários alvos", () => {
+  const grupo = (...alvos: (readonly [job: string, desde: number, status?: string])[]) => ({
+    status: "firing",
+    alerts: alvos.map(([job, desde, status = "firing"]) => corpo(status, { alertname: "alvo_em_baixo", job }, desde).alerts[0]),
+  });
+
+  it("um segundo alvo em baixo dá outro SMS, com o nome dele, e uma vez só", async () => {
+    const app = novo();
+    await chamar(app, grupo(["com", INICIO]));
+    relogio += 60 * MINUTO;
+    for (let n = 0; n < 3; n += 1) await chamar(app, grupo(["com", INICIO], ["pay", relogio - MINUTO]));
+    assert.deepEqual(textos, [
+      "KAMBA staging P1: alvo em baixo (com), desde 27/12 12:05.",
+      "KAMBA staging P1: alvo em baixo (pay), desde 27/12 13:04.",
+    ]);
+  });
+
+  it("um que se levanta e volta a cair com o outro ainda em baixo é novo", async () => {
+    const app = novo();
+    await chamar(app, grupo(["com", INICIO], ["pay", INICIO]));
+    relogio += 40 * MINUTO;
+    await chamar(app, grupo(["com", INICIO], ["pay", INICIO, "resolved"]));
+    await chamar(app, grupo(["com", INICIO], ["pay", relogio]));
+    assert.equal(textos[0], "KAMBA staging P1: alvo em baixo (com e mais 1), desde 27/12 12:05.");
+    assert.equal(textos[1], "KAMBA staging P1: alvo em baixo (pay), desde 27/12 12:45.");
+  });
+
+  it("o lembrete fala de todos, e só sai um", async () => {
+    const app = novo();
+    await chamar(app, grupo(["com", INICIO]));
+    relogio += MINUTO;
+    await chamar(app, grupo(["com", INICIO], ["pay", INICIO]));
+    for (relogio = INICIO + LEMBRAR_MS; relogio < INICIO + LEMBRAR_MS + 60 * MINUTO; relogio += 5 * MINUTO) {
+      await chamar(app, grupo(["com", INICIO], ["pay", INICIO]));
+    }
+    assert.deepEqual(textos.slice(2), ["KAMBA staging P1 CONTINUA: alvo em baixo (com e mais 1), desde 27/12 12:05."]);
+  });
+
+  it("o tipo de um evento também é alvo, sem pontos no texto", async () => {
+    await chamar(novo(), corpo("firing", { alertname: "pagamento_na_fila_de_mortos", componente: "worker-canal", tipo: "payment.reference_issued" }));
+    assert.deepEqual(textos, ["KAMBA staging P1: pagamento na fila de mortos (payment reference_issued), desde 27/12 12:05."]);
+  });
+});
+
+it("resolvido debaixo de um silêncio, o incidente seguinte é novo e não um repetido", async () => {
+  const app = novo();
+  await acender(app);
+  relogio += 60 * MINUTO;
+  await chamar(app, corpo("firing", {}, relogio - MINUTO));
+  assert.equal(textos[1], "KAMBA staging P1: entrada publica em baixo, desde 27/12 13:04.");
+});
+
 describe("os tectos", () => {
   it("um alerta a piscar pára no tecto dele, o último é de aceso e di-lo", async () => {
     const app = novo();
@@ -143,7 +197,7 @@ describe("os tectos", () => {
       await apagar(app);
     }
     assert.equal(textos.length, TECTO_POR_ALERTA);
-    assert.match(textos.at(-1)!, /^KAMBA staging P1: .* ULTIMO SMS por agora: tecto atingido\.$/);
+    assert.match(textos.at(-1)!, /^KAMBA staging P1: .* ULTIMO SMS: tecto atingido\.$/);
     assert.equal(textos.filter((t) => t.includes("ULTIMO")).length, 1);
     assert.equal(await metrica(app, "alertas_sms_no_tecto"), 1);
     // Outro alerta continua a sair.
@@ -250,7 +304,7 @@ describe("o arranque", () => {
   const CHAVE = { KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: "chave-de-ensaio" };
 
   it("sem a chave, sem a lista ou com um número que não é um telemóvel, não há com que mandar", async () => {
-    for (const env of [{}, CHAVE, { KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001" }, { ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "+351900000001" }]) {
+    for (const env of [{}, CHAVE, { KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001" }, { ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "12345" }]) {
       assert.equal(await montarEnvio(cofre(env), {}), null);
     }
     assert.equal(typeof (await montarEnvio(cofre({ ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001, 900000002" }), {})), "function");
