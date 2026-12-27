@@ -62,6 +62,7 @@ class TestIndicadores(ComBase):
             {"dias": 2}, {"conversas": 1}, {"consultas": 1, "consultas_desde": "2026-11-01"},
             {**CARRINHOS, "carrinhos_abandonados": None}, {"pedidos_criados": -1}, {"gmv_pago_minor": -1},
             {"pedidos_criados": 2}, {"clientes_pago": 3}, {"pago_mediana_s": None}, {"pedidos_pagos": 0, "clientes_pago": 0},
+            {"devolvido_minor": -1}, {"pedidos_devolvidos": -1},
         ):
             with self.subTest(muda=muda):
                 self.assertErroSql(VIOLACAO_DE_CHECK, self.admin, *self.inserir(dia="2026-12-02", **muda))

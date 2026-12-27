@@ -187,6 +187,8 @@ class TestIndicadores(EncomendasDoCom):
             "clientesCarrinho": 3, "carrinhosDesde": desde,
             "pedidosCriados": 6, "clientesPedido": 3, "pedidosPagos": 3, "clientesPago": 2,
             "pedidosCancelados": 1, "pedidosExpirados": 1, "gmvPagoMinor": "7001", "pagoMedianaS": 600,
+            # A de 2 000 foi devolvida por inteiro (KAM-520).
+            "devolvidoMinor": "2000", "pedidosDevolvidos": 1,
         })
         # Em sete dias entra a de anteontem, que e da Ana: mais uma encomenda, e a mesma pessoa.
         sete = self.janela(7)
@@ -270,6 +272,73 @@ class TestIndicadores(EncomendasDoCom):
         self.job()
         ontem = self.janela(1)
         self.assertEqual((ontem["pedidosCriados"], ontem["pedidosCancelados"]), (2, 1))
+
+    def falta(self, encomenda: str, valor: int, *, devolvida: bool = True) -> None:
+        self.cursor.execute(
+            "INSERT INTO platform.order_preparations (tenant_id, order_id, prazo_at, causa, actor_kind, actor_id) "
+            "VALUES (%s, %s, now(), 'loja', 'dono', 'd') ON CONFLICT DO NOTHING", (self.tenant, encomenda))
+        self.cursor.execute(
+            "INSERT INTO platform.order_missing_items (tenant_id, order_id, linhas, valor_minor, resolucao, resolvida_at, resolvida_por, "
+            " escolha, escolhida_at, actor_kind, actor_id, devolvida_at, devolvida_por) "
+            "VALUES (%s, %s, '[{\"sku\": \"a\"}]', %s, 'seguir_sem_ele', now(), 'd', 'seguir_sem_ele', now(), 'dono', 'd', %s, %s)",
+            (self.tenant, encomenda, valor, *((self.ha(0), "d") if devolvida else (None, None))))
+
+    def parte(self, encomenda: str, valor: int, desfecho: str | None, *, da_correccao: bool = True) -> None:
+        """Um caso de reembolso e o que o dono decidiu; sem correcção, é dinheiro recebido a mais."""
+        evento = str(uuid.uuid4())
+        if da_correccao:
+            self.cursor.execute(
+                "INSERT INTO platform.order_corrections (tenant_id, order_id, tipo, motivo, estado, valor_minor, currency, "
+                " pedido_evento_id, actor_kind, actor_id) "
+                "VALUES (%s, %s, 'reembolso_parcial', 'outro', 'pedida', %s, 'AOA', %s, 'dono', 'd')",
+                (self.tenant, encomenda, valor, evento))
+        self.cursor.execute(
+            "INSERT INTO platform.refund_cases (tenant_id, order_id, motivo, valor_minor, estado, pedido_evento_id) "
+            "VALUES (%s, %s, %s, %s, 'aberto', %s) RETURNING id",
+            (self.tenant, encomenda, "correccao_da_loja" if da_correccao else "pagamento_duplicado", valor, evento))
+        [caso] = self.cursor.fetchone()
+        if desfecho is not None:
+            self.cursor.execute(
+                "INSERT INTO platform.refund_decisions (tenant_id, refund_case_id, desfecho, motivo_da_falha, actor_type, actor_id) "
+                "VALUES (%s, %s, %s, %s, 'owner', %s)",
+                (self.tenant, caso, desfecho, "outro" if desfecho == "falhou" else None, self.tenant))
+
+    def test_so_o_que_a_loja_ja_devolveu_sai_das_vendas(self) -> None:
+        """KAM-520: as partes contam-se pelo que a loja registou, no dia da encomenda."""
+        quem = self.pessoa()
+        uma = self.encomenda(quem, self.ha(1), "paga", 10_000, 60)
+        # 1 000 de um artigo em falta, 500 devolvidos e 300 em crédito: 1 800.
+        self.falta(uma, 1_000)
+        self.parte(uma, 500, "reembolsado")
+        self.parte(uma, 300, "credito")
+        # Por devolver, que falhou, que foi engano, e o que se recebeu a mais: nada disto saiu da encomenda.
+        outra = self.encomenda(quem, self.ha(1), "paga", 6_000, 60)
+        self.falta(outra, 40, devolvida=False)
+        for desfecho in (None, "falhou", "engano"):
+            self.parte(outra, 70, desfecho)
+        self.parte(outra, 6_000, "reembolsado", da_correccao=False)
+        # Toda em partes: devolvida por inteiro. E a que não custou nada não o é.
+        toda = self.encomenda(quem, self.ha(1), "paga", 800, 60)
+        self.parte(toda, 800, "reembolsado")
+        self.encomenda(quem, self.ha(1), "paga", 0, 60)
+        # A que não chegou a ser paga não conta, mesmo com uma falta marcada.
+        por_pagar = self.encomenda(quem, self.ha(1), "paga", 5_000, 60)
+        self.falta(por_pagar, 5_000)
+        self.cursor.execute("UPDATE platform.orders_mirror SET estado = 'cancelada', paga_at = NULL, paga_via = NULL WHERE id = %s",
+                            (por_pagar,))
+        self.job()
+        ontem = self.janela(1)
+        self.assertEqual((ontem["pedidosPagos"], ontem["gmvPagoMinor"]), (4, "16800"))
+        self.assertEqual((ontem["devolvidoMinor"], ontem["pedidosDevolvidos"]), ("2600", 1))
+        self.assertEqual(self.janela(30)["devolvidoMinor"], "2600")
+
+    def test_uma_devolucao_acima_do_total_nao_poe_as_vendas_negativas(self) -> None:
+        encomenda = self.encomenda(self.pessoa(), self.ha(1), "paga", 1_000, 60)
+        self.falta(encomenda, 900)
+        self.parte(encomenda, 900, "reembolsado")
+        self.job()
+        ontem = self.janela(1)
+        self.assertEqual((ontem["devolvidoMinor"], ontem["pedidosDevolvidos"]), ("1000", 1))
 
     # ------------------------------------------------------------- sem dados
 

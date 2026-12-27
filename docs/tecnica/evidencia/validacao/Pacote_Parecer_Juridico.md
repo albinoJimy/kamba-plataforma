@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Validação — Pacote de perguntas para o parecer jurídico (APD, BNA, AGT, Termos da Meta) |
-| Versão | 1.2 |
+| Versão | 1.3 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno, destinado a transmissão a advogado sob compromisso de confidencialidade |
 | Ticket | KAM-104 (EPIC-10) |
@@ -872,8 +872,15 @@ P0 (A-04, B-01, B-02, C-06) bloqueiam dados reais ou pagamentos, não a região.
   chega para esta mensagem não contar como recibo nem como documento
   equivalente? A plataforma, que a envia em nome da loja, fica com alguma
   obrigação? A mensagem deve dizer que a loja tem de emitir a factura?
+- **Acrescento do KAM-520 (2026-12-27).** A loja pode devolver só uma parte de uma
+  encomenda paga, ou devolvê-la toda às partes. O comprovativo continua a dizer o
+  valor recebido, sem falar da devolução. Propõe-se juntar uma linha, «Devolvido pela loja: 1 500 Kz».
+  Perguntas: essa linha faz a mensagem parecer um documento rectificativo, como a
+  nota de crédito? A loja que facturou a venda tem de emitir uma nota de crédito
+  pela parte devolvida, e a mensagem deve dizê-lo? Pode a plataforma continuar a
+  enviar o comprovativo sem falar da devolução?
 - **Resposta pedida.** Parecer escrito com as três respostas, a confirmação do
-  limite e as do acrescento.
+  limite e as dos dois acrescentos.
 - **Prioridade.** **P2**.
 - **Prazo pedido.** Parecer escrito até à **semana 16** *(proposta)*.
 
@@ -1572,3 +1579,4 @@ da APD**; e **validação da certificação** do parceiro de facturação.
 | 1.0 | Outubro 2026 | Emissão inicial, KAM-104. As 40 perguntas (20 de `E3`, 12 de `E2` §9, 1 de `E1`, 4 das linhas «Novas» de `../../08_Seguranca_Conformidade.md` §13, e 3 novas deste pacote), cada uma com os oito campos do critério 2; o mapa pergunta → decisão → ticket; a secção do que o KAM-105 precisa de resposta; os 16 itens assumidos por precaução jurídica com dono; as quatro divergências face à letra do critério 2; e o que o pacote não contém. O bloco G foi acrescentado à estrutura proposta nos «Detalhes Técnicos» do ticket, porque cinco das vinte perguntas de `E3` não cabiam nos seis blocos propostos. | Equipa KAMBÁ |
 | 1.1 | Outubro 2026 | KAM-169: a pergunta **F-03** ganha a **quinta variante** — uma conversa real concreta **reescrita**, com os dados pessoais substituídos, que é a origem `t2_anonimizado` do KAM-040 e o que o pipeline de suporte T2 produz (`../../10_Onboarding_Governanca.md` §11.2). Não é a (i), porque a pseudonimização conserva a conversa; não é a (iv), porque não é inspiração. **O que a torna necessária é uma divergência medida entre dois textos do canon:** este pacote escrevia que um parecer contrário faz recuar para conjunto «inteiramente sintético», e o `../../../adr/ADR-L006-origem-do-golden-set.md` escrevia que cairia só o `real_consentido`, sobrando `sintetico` **e** `t2_anonimizado` — e os dois não podem valer, porque a diferença é se os casos de suporte T2 sobrevivem ao recuo. **Decisão do fundador a 2026-10-30, ao ser-lhe apresentada a divergência: a pergunta vai ao parecer em vez de ser decidida internamente**, porque é leitura jurídica e não decisão de produto; até haver resposta vale o recuo que já estava escrito, por ser o que está no canon. «Resposta pedida» passa a quatro→**cinco** variantes. De passagem, duas correcções no mesmo bloco: a glosa «dataset golden sintético» do «Por que importa» passa a nomear as três origens (era a quinta das cinco que o KAM-169 registou na linha 157 de `../../../dividas-documentais.md`, e fica paga), e a contagem de afirmações divergentes deixa de dizer «sete» — passa a escrever as **três** passagens (7 → 17 → 20), porque o que importa não é o número mas que nenhuma delas escondia nada: cada uma era o que o seu instrumento via. As 40 perguntas não mudam. | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | KAM-407: a pergunta **C-04** ganha o comprovativo da venda que o assistente envia ao cliente, e o que falta confirmar sobre ele no Decreto Presidencial n.º 71/25. | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | Dezembro 2026 | KAM-520: a pergunta **C-04** ganha a devolução de uma parte: se o comprovativo da venda a pode dizer. | Equipa KAMBÁ (redigido por agente) |

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.280"
+versao_dicionario: "1.281"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -34534,6 +34534,29 @@ entradas:
       - "review_case.motivo_codigo"
     nomes_nota:
       - "investigar"
+    variantes_literais: []
+  - seccao: "3.153"
+    conceito: "Devolvido das encomendas pagas da janela"
+    canonico: "agg_tenant_dia.devolvido_minor"
+    literais:
+      - "agg_tenant_dia.devolvido_minor"
+    nomes:
+      - "agg_tenant_dia.devolvido_minor"
+    nomes_nota:
+      - "reembolsada"
+      - "devolvida_at"
+      - "reembolsado"
+      - "credito"
+    variantes_literais: []
+  - seccao: "3.153"
+    conceito: "Encomendas devolvidas por inteiro"
+    canonico: "agg_tenant_dia.pedidos_devolvidos"
+    literais:
+      - "agg_tenant_dia.pedidos_devolvidos"
+    nomes:
+      - "agg_tenant_dia.pedidos_devolvidos"
+    nomes_nota:
+      - "pedidos_pagos"
     variantes_literais: []
 
 tabelas:
