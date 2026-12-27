@@ -144,7 +144,7 @@ class TestADeclaracao(_ComCursor):
 
     def _respostas(self, cobrancas, repetida=False, dono=(DONO,), accao=(ACCAO,), metodo="manual"):
         return {
-            pm.SQL_COBRANCAS_DO_CONTACTO: [[(*c, metodo) for c in cobrancas]],
+            pm.SQL_COBRANCAS_DO_CONTACTO: [[(*c[:3], metodo, c[3:] == ("a nascer",)) for c in cobrancas]],
             pm.SQL_DONO_DO_TENANT: [dono],
             pm.accoes.SQL_PROPOR: [accao],
             pm.accoes.SQL_ACCAO_DA_REF: [(ACCAO,)],
@@ -278,6 +278,26 @@ class TestAEscolhaDaCobranca(_ComCursor):
         declaracao, cursor = self._declarar(tres)
         self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO))
         self.assertEqual(cursor.sqls(), [pm.SQL_COBRANCAS_DO_CONTACTO])
+
+    def test_com_outro_pedido_a_nascer_pergunta_qual(self) -> None:
+        """KAM-535: o primeiro a espera ou ja declarado, e o segundo ainda por chegar a `aguarda_pagamento`."""
+        nascente = (OUTRA, OUTRO_NUMERO, "emitida", "a nascer")
+        for estado in ("emitida", "pendente_confirmacao"):
+            for escolher in (True, False):
+                for pedido in (None, "M9N2B3C4"):
+                    with self.subTest(estado=estado, escolher=escolher, pedido=pedido):
+                        declaracao, cursor = self._declarar(
+                            [nascente, (COBRANCA, NUMERO, estado)], pedido=pedido, escolher=escolher
+                        )
+                        self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO))
+                        self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
+        declaracao, _cursor = self._declarar([nascente, (COBRANCA, NUMERO, "emitida")], pedido=NUMERO)
+        self.assertEqual((declaracao.desfecho, declaracao.numero_publico), (pm.DECLARADO, NUMERO))
+
+    def test_so_com_um_pedido_a_nascer_nao_ha_o_que_declarar(self) -> None:
+        with self.assertRaises(pm.PagamentoManualRecusadoError) as erro:
+            self._declarar([(OUTRA, OUTRO_NUMERO, "emitida", "a nascer")])
+        self.assertEqual(erro.exception.codigo, pm.SEM_COBRANCA_MANUAL)
 
     def test_o_pedido_de_uma_declarada_continua_ja_declarado(self) -> None:
         dois = [(COBRANCA, NUMERO, "pendente_confirmacao"), (OUTRA, OUTRO_NUMERO, "emitida")]

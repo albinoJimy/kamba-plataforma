@@ -180,7 +180,11 @@ def order_status(deps: Dependencias):
         """
         if not deps.consulta_da_encomenda or PAGAMENTO_QUAL_PEDIDO not in declarado.get("avisos", ()):
             return declarado
-        por_pagar = [e for e in await ler_abertas(deps, estado) or () if e.estado == POR_PAGAR]
+        abertas = await ler_abertas(deps, estado) or ()
+        por_pagar = [e for e in abertas if e.estado == POR_PAGAR]
+        if len(por_pagar) < 2:
+            # KAM-535: o outro ainda esta a nascer. Quando o cliente tocar, ja espera o pagamento.
+            por_pagar += [e for e in abertas if e.estado == "criada"]
         if len(por_pagar) < 2:
             return declarado
         sem_a_pergunta = {k: v for k, v in declarado.items() if k != "avisos"}

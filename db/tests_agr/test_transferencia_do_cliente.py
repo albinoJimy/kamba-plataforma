@@ -119,10 +119,12 @@ class _ComCliente(_ComDuasPessoas):
             "ORDER BY criado_at DESC, reply_id LIMIT 1", (self.tenant, self.comprador))
         return [b["id"] for b in self.semente.fetchone()[0]]
 
-    def outra_encomenda(self) -> tuple[str, str]:
+    def outra_encomenda(self, *, a_nascer: bool = False) -> tuple[str, str]:
         encomenda = self.criar_encomenda(self.tenant, total_minor=VALOR)
         self.semente.execute("UPDATE platform.orders_mirror SET contact_id = %s WHERE id = %s", (self.comprador, encomenda))
-        self._aguardar_pagamento(encomenda)
+        if not a_nascer:
+            self._aguardar_pagamento(encomenda)
+        self.nova = encomenda
         cobranca = self.criar_cobranca(
             self.tenant, self.conta, provider="manual", metodo="manual", order_id=encomenda, amount_minor=VALOR)
         return cobranca, self.numero_de(encomenda)
@@ -380,6 +382,59 @@ class TestNoPasso(_ComCliente):
         for _ in range(11):
             self.tratar(self.ficheiro()[0])
         self.assertEqual((len(self.juntos()), self.ultima()), (10, self.dito_com("cheio")))
+
+
+class TestComOutroPedidoANascer(_ComCliente):
+    """KAM-535: o segundo pedido ja tem cobranca, e ainda nao espera pagamento."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.nova_cobranca, self.novo_numero = self.outra_encomenda(a_nascer=True)
+
+    def perguntou(self, asset: str) -> None:
+        self.assertEqual(self.ultima(), cc.TEXTOS["de_que_pedido"])
+        self.assertEqual(
+            set(self.botoes()), {f"anexo:{asset}:{self.cobranca}", f"anexo:{asset}:{self.nova_cobranca}"})
+        self.assertEqual((self.juntos(), self.juntos(self.nova_cobranca)), ([], []))
+        self.assertEqual(self.estado(), "emitida")
+
+    def test_a_legenda_que_o_diz_pergunta_de_qual(self) -> None:
+        m, asset = self.ficheiro("segue o comprovativo")
+        self.tratar(m)
+        self.perguntou(asset)
+
+    def test_o_botao_da_imagem_solta_nao_escolhe_por_ele(self) -> None:
+        m, asset = self.ficheiro()
+        self.assertEqual(self.tratar(m).anexo, f"anexo:{asset}")
+        self.tocar(f"anexo:{asset}")
+        self.perguntou(asset)
+
+    def test_o_toque_no_que_nasce_volta_a_perguntar_e_depois_junta(self) -> None:
+        m, asset = self.ficheiro("segue o comprovativo")
+        self.tratar(m)
+        self.tocar(f"anexo:{asset}:{self.nova_cobranca}")
+        self.assertEqual(self.textos(self.comprador).count(cc.TEXTOS["de_que_pedido"]), 2, "o toque teve resposta")
+        self.perguntou(asset)
+        self._aguardar_pagamento(self.nova)
+        self.tocar(f"anexo:{asset}:{self.nova_cobranca}")
+        self.assertEqual((self.juntos(), self.juntos(self.nova_cobranca)), ([], [asset]))
+        self.assertEqual(self.estado(), "emitida")
+
+    def test_o_numero_na_legenda_escolhe(self) -> None:
+        m, asset = self.ficheiro(f"comprovativo do pedido {self.numero}")
+        self.tratar(m)
+        self.assertEqual((self.juntos(), self.juntos(self.nova_cobranca)), ([asset], []))
+        self.envelhecer(1)
+        m, asset = self.ficheiro(f"comprovativo do pedido {self.novo_numero}")
+        self.tratar(m)
+        self.assertEqual(self.ultima(), cc.TEXTOS["de_que_pedido"])
+        self.assertEqual(self.botoes(), [f"anexo:{asset}:{self.nova_cobranca}"])
+
+    def test_quem_acabou_de_declarar_o_primeiro_junta_a_esse(self) -> None:
+        self.paguei()
+        m, asset = self.ficheiro()
+        self.tratar(m)
+        self.assertEqual((self.juntos(), self.juntos(self.nova_cobranca)), ([asset], []))
 
 
 class TestOQueOChrPergunta(_ComCliente):

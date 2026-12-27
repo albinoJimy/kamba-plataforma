@@ -560,6 +560,19 @@ class TestOPagueiComVariosPedidos(unittest.TestCase):
         self.assertIn(T["sem_pedidos"], c.ecra)
         self.assertEqual(c.botoes, ("falar_com_humano",))
 
+    def test_o_pedido_que_ainda_esta_a_nascer_entra_na_lista(self) -> None:
+        """KAM-535: o segundo pedido acabou de se fazer, e ainda nao espera pagamento."""
+        nascente = replace(B, estado="criada")
+        c = self._pagou(C, A, nascente)
+        self.assertEqual(
+            [l["id"] for l in c.lista], ["pago:K7Q2M9XA", "pago:12345KZS", "falar_com_humano"]
+        )
+        # Com dois por pagar, o que nasce nao se junta: a pergunta e pelos que se podem declarar.
+        c = self._pagou(A, B, replace(C, estado="criada"))
+        self.assertEqual(
+            [l["id"] for l in c.lista], ["pago:K7Q2M9XA", "pago:12345KZS", "falar_com_humano"]
+        )
+
     def test_sem_dois_por_pagar_fica_a_pergunta_escrita(self) -> None:
         c = self._pagou(A, C)
         self.assertIn(F[arestas.PAGAMENTO_QUAL_PEDIDO], c.ecra)
