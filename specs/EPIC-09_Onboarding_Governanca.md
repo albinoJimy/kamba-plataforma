@@ -102,6 +102,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-514](tickets/KAM-514.md) | As credenciais que ficam no cofre sem ninguém as apontar são encontradas e revogadas | feature | M | P2 | KAM-443 |
 | [KAM-517](tickets/KAM-517.md) | Uma volta do lote com duas falhas diz quais foram | fix | XS | P2 | — |
 | [KAM-520](tickets/KAM-520.md) | A página «Vendas» desconta o que a loja já devolveu aos clientes | fix | S | P2 | KAM-407, KAM-411, KAM-412 |
+| [KAM-530](tickets/KAM-530.md) | Um registo aprovado chega a loja: a saga corre em produção | feature | L | P1 | KAM-091, KAM-417, KAM-448 |
 
 ---
 
@@ -871,7 +872,7 @@ Testes: unit, integração, BD (restrição), adversarial (versão antiga, clien
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-009, KAM-019, KAM-030, KAM-042, KAM-016 |
-| Bloqueia | KAM-092, KAM-094, KAM-098 |
+| Bloqueia | KAM-092, KAM-094, KAM-098, KAM-530 |
 | Responsável sugerido | Arquitecto de Plataforma com Engenheiro de Plataforma (TEN) |
 | Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§5, §16), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§11.2–§11.3, §13), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§5.2), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.2, §3), ADR-009, ADR-003, ADR-005, ADR-015 |
 
