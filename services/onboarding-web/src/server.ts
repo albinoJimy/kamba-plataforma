@@ -53,6 +53,8 @@
  * `Secrets.arrancar`.
  */
 
+import { randomUUID } from "node:crypto";
+
 import { serve } from "@hono/node-server";
 import pg from "pg";
 import { LIMITES_DA_CHAVE_DO_PEDIDO, LIMITES_DE_UM_PEDIDO, pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
@@ -102,6 +104,7 @@ import {
   contadoresNaBase,
   lerAnelDoTelefone,
   otpNaBase,
+  registoDaLoja,
   type Contadores,
   type RepositorioDeCasos,
   type RepositorioDeOtp,
@@ -117,6 +120,7 @@ import {
 } from "@kamba/core-ts/storage";
 import {
   FakeSmsProvider,
+  cunharDestino,
   fornecedorDeSms,
   REF_PEPPER as REF_PEPPER_DO_SMS,
   anelDoPepper as anelDoPepperDoSms,
@@ -685,6 +689,22 @@ function poolDe(
   return pool;
 }
 
+/** Diz ao dono, no número que ainda é o dele, que pediram para o mudar (KAM-545). Um SMS que não sai não desfaz a troca. */
+async function avisarDaTroca(tenantId: string): Promise<void> {
+  try {
+    const casoId = poolDaInscricao === null ? null : await registoDaLoja(poolDaInscricao)(tenantId);
+    const telefone = casoId === null ? null : await registo.telefoneDoCaso(casoId);
+    if (telefone === null) {
+      log.error({ outcome: AVISO_POR_ENTREGAR.numero_antigo, error_code: MOMENTO_DO_AVISO.pendente });
+      return;
+    }
+    await sms.send(cunharDestino(telefone.revelar(), pepperDoDestino), "numero_do_dono_a_mudar", {}, `troca-${randomUUID()}`);
+    log.info({ outcome: "painel_troca_aviso_enviado" });
+  } catch (erro) {
+    log.excepcao(erro, AVISO_POR_ENTREGAR.numero_antigo);
+  }
+}
+
 /**
  * A troca de telefone do dono (KAM-211), **só se a ligação do `kamba_identity`
  * estiver configurada**.
@@ -720,9 +740,9 @@ async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefi
       cifrar: cifra.telefone,
       otp: (repositorio) =>
         new Otp({ repositorio, contadores, provedor: provedorDoOtp, chave: pepper, alerta: alertaDoOtp }),
-      // **Não entrega nada** (KAM-115 sem canal): a espera das 72 h não avisa
-      // ninguém até lá, e o bloco do KAM-223 di-lo.
-      avisar: async ({ destino, momento }) => {
+      // Só a troca pendente avisa, por SMS ao número que o dono ainda tem (KAM-545). O resto espera pelo canal do KAM-115.
+      avisar: async ({ tenantId, destino, momento }) => {
+        if (destino === "numero_antigo" && momento === "pendente") return avisarDaTroca(tenantId);
         log.info({ outcome: AVISO_POR_ENTREGAR[destino], error_code: MOMENTO_DO_AVISO[momento] });
       },
     }),

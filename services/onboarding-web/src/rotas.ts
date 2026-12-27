@@ -245,6 +245,8 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
     const corpo = await corpoJson(c.req.raw);
     const id = idDaReferencia(corpo.referencia, opcoes.anelDaAssinatura, relogio);
     if (id === null) return c.json({ erro: "token" }, 403);
+    // Antes de conferir: se o dono trocar de número entretanto, a sessão que daqui sair é mais velha do que a troca e cai (KAM-545).
+    const antes = relogio();
     const veredicto: Veredicto = await opcoes.otp.verificar(id, corpo.codigo);
     log?.info({ outcome: `otp_${veredicto}`, error_code: veredicto });
     if (veredicto !== "acertou") return c.json({ veredicto }, 200);
@@ -254,7 +256,7 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
     // **A sessão é cunhada aqui e só aqui.** O bilhete que o cliente trouxe tem
     // outro separador de domínio e não serve de cookie — ver o `sessao.ts` do
     // pacote. É esta linha que faz a posse do telefone ser condição de entrada.
-    c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, relogio)));
+    c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, () => antes)));
     return c.json({ veredicto }, 200);
   });
 

@@ -107,6 +107,10 @@ class RepositorioComRasto implements RepositorioDeCasos {
     this.rasto.push("telefoneDe");
     return this.interno.telefoneDe(id);
   }
+  async telefoneDaLoja(id: string): Promise<Telefone | null> {
+    this.rasto.push("telefoneDaLoja");
+    return this.interno.telefoneDaLoja(id);
+  }
   async porChave(chave: string): Promise<Caso | null> {
     this.rasto.push("porChave");
     return this.interno.porChave(chave);

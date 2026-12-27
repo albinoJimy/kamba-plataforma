@@ -14,7 +14,7 @@ from pathlib import Path
 
 import ligacao
 from tests import factories
-from tests.base import PRIVILEGIO_INSUFICIENTE, ComBase, alembic_ok, em_head, sqlstate
+from tests.base import PRIVILEGIO_INSUFICIENTE, ComBase, alembic_ok, em_head
 
 RAIZ = Path(__file__).resolve().parents[2]
 #: Por *glob* e nao pelo numero: o numero da-se na integracao.
@@ -102,15 +102,14 @@ class TestEntradaDoDonoNovo(ComBase):
         self.c.execute("SELECT current_setting('app.registo_busca', true)")
         self.assertEqual(self.c.fetchone()[0], "off")
 
-    def test_so_a_troca_com_a_posse_provada_guarda_o_numero(self) -> None:
+    def test_o_codigo_anterior_cancela_sem_saber_do_numero_cifrado(self) -> None:
+        """Numa instalacao os dois correm ao mesmo tempo: um `CHECK` sobre a coluna recusava-lhe o cancelamento."""
         _, tenant = self._loja(_hmac())
-        for estado in ("pedida", "cancelada", "expirada"):
-            with self.subTest(estado=estado):
-                self.c.execute("SAVEPOINT forma")
-                with self.assertRaises(Exception) as erro:
-                    self._troca(tenant, _hmac(), estado=estado)
-                self.assertEqual(sqlstate(erro.exception), "23514")
-                self.c.execute("ROLLBACK TO SAVEPOINT forma")
+        troca = self._troca(tenant, _hmac(), estado="pendente")
+        self.c.execute("SET LOCAL ROLE kamba_identity")
+        factories.contexto(self.c, tenant)
+        self.c.execute("UPDATE platform.owner_phone_changes SET estado = 'cancelada', decidido_at = now() WHERE change_id = %s", (troca,))
+        self.assertEqual(self.c.rowcount, 1)
 
 
 class TestDowngradeDaEntradaDoDonoNovo(ComBase):
@@ -132,6 +131,7 @@ class TestDowngradeDaEntradaDoDonoNovo(ComBase):
                 "SELECT count(*) FROM pg_policies WHERE tablename = 'owner_phone_changes' AND policyname = 'registo_busca'",
                 "SELECT count(*) FROM pg_indexes WHERE indexname IN ('owner_phone_changes_feitas_idx', 'owner_phone_changes_telefone_idx')",
                 "SELECT count(*) FROM information_schema.column_privileges WHERE table_name = 'owner_phone_changes' AND grantee = 'kamba_app'",
+                "SELECT count(*) FROM information_schema.columns WHERE table_name = 'onboarding_otp' AND column_name = 'destinos'",
             ):
                 c.execute(sql)
                 conta.append(int(c.fetchone()[0]))
@@ -140,15 +140,15 @@ class TestDowngradeDaEntradaDoDonoNovo(ComBase):
             conexao.close()
 
     def test_desce_e_volta(self) -> None:
-        self.assertEqual(self._objectos(), (1, 1, 1, 2, 7))
+        self.assertEqual(self._objectos(), (1, 1, 1, 2, 6, 1))
         achado = re.search(r'^down_revision = "(\d{4})"$', REVISAO.read_text(encoding="utf-8"), re.M)
         assert achado is not None
         alembic_ok("downgrade", achado.group(1))
         try:
-            self.assertEqual(self._objectos(), (0, 0, 0, 0, 0))
+            self.assertEqual(self._objectos(), (0, 0, 0, 0, 0, 0))
         finally:
             alembic_ok("upgrade", "head")
-        self.assertEqual(self._objectos(), (1, 1, 1, 2, 7))
+        self.assertEqual(self._objectos(), (1, 1, 1, 2, 6, 1))
 
 
 if __name__ == "__main__":

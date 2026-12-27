@@ -7,7 +7,7 @@
  * POST /api/documentos/:tipo         um ficheiro, no corpo
  * POST /api/recurso-do-registo       o recurso, uma vez
  * GET  /entrar/voltar                quem já se registou pede para ver o estado (KAM-538)
- * POST /api/voltar                   manda um código ao telefone do registo desse NIF, se houver
+ * POST /api/voltar                   manda um código ao telefone do dono desse NIF, se houver
  * POST /api/voltar/codigo            confere-o, e só então dá a sessão
  * GET  /entrar/documento             a página onde uma pessoa da KAMBÁ abre um documento, com a chave da consola
  * POST /api/documento-aberto         gasta a chave e devolve as páginas em píxeis
@@ -206,12 +206,14 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
     if (!(await x.registo.podeConferirVolta(enderecoDaLigacao(c, x.proxiesDeConfianca)))) return c.json({ erro: "limite" }, 429);
     const id = lerBilhete(corpo["referencia"], o.anelDaAssinatura, relogio(), DOMINIO_DO_BILHETE_DA_VOLTA);
     if (id === null) return c.json({ erro: "token" }, 403);
+    // Antes de conferir: se o dono trocar de número entretanto, a sessão que daqui sair é mais velha do que a troca e cai (KAM-545).
+    const antes = relogio();
     // **Uma só resposta para tudo o que não acerta**: «sem desafio» dizia que o NIF não tem registo.
     if ((await x.otp.verificar(id, corpo["codigo"])) !== "acertou") return c.json({ certo: false }, 200);
     await x.registo.concluirOtp(id);
     const chave = o.anelDaAssinatura[0];
     if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);
-    c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, relogio)));
+    c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, () => antes)));
     return c.json({ certo: true }, 200);
   });
 

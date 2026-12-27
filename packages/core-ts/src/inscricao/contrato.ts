@@ -212,6 +212,8 @@ export interface RepositorioDeCasos {
    * `./registo.ts` traduz o `null` num 503 em vez de num «dados inválidos».
    */
   telefoneDe(id: string): Promise<Telefone | null>;
+  /** O telefone do registo, que é o número da loja, mesmo que o dono já tenha outro. **Nunca se lhe manda um código.** */
+  telefoneDaLoja(id: string): Promise<Telefone | null>;
   /**
    * O caso que uma chave de idempotência já criou, ou `null`.
    *
@@ -226,7 +228,10 @@ export interface RepositorioDeCasos {
   porTelefoneHmac(hmac: string): Promise<readonly Caso[]>;
   /** Os casos **vivos** cujo dono, hoje, tem este telefone: é por aqui que se entra (KAM-545). */
   casosDoDono(hmac: string): Promise<readonly Caso[]>;
-  /** O dono deste caso trocou de número neste instante ou depois? Uma sessão mais antiga já não é dele (KAM-545). */
+  /**
+   * O dono deste caso trocou de número neste instante ou depois? Uma sessão mais antiga já não é dele (KAM-545). Nem nenhuma,
+   * enquanto o número novo não estiver guardado: a troca foi feita pelo código anterior, e o antigo ainda entrou depois.
+   */
   trocouDesde(id: string, desde: Date): Promise<boolean>;
   /** Quantos casos este dispositivo abriu desde `desde`. Critério 8. */
   contarPorDispositivo(hmac: string, desde: Date): Promise<number>;
@@ -296,6 +301,8 @@ export interface DesafioGuardado {
   readonly codigoHmac: string;
   readonly expiraEm: Date;
   readonly tentativas: number;
+  /** Os HMAC do número a que o código foi, um por chave do anel (KAM-545). */
+  readonly destinos?: readonly string[] | undefined;
 }
 
 /**

@@ -307,7 +307,7 @@ test("KAM-239: o PassoGuiado sobre a lista pelo lote abre o popup e põe na list
     marcarFase: async (id: string, fase: string) => {
       fases.set(id, fase);
     },
-    telefoneDe: async () => ({ linha: "movel" as const }),
+    telefoneDaLoja: async () => ({ linha: "movel" as const }),
   };
   const outro = "0000000c-0000-4000-8000-00000000000c";
   fases.set(CASO, "aguarda_es");
