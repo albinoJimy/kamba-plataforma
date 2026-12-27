@@ -37,6 +37,8 @@ SITUACOES: Final = (CRIADA, A_DECORRER, INEXISTENTE)
 #: Antes disto, um `inexistente` nao se diz a ninguem: o pedido que ficou sem resposta pode ainda vir a
 #: caminho do COM. *Proposta*: mais do que os prazos das duas voltas do `criar_pedido` juntos.
 IDADE_DEFINITIVA_S: Final = 30
+#: Ate quando se volta a perguntar. Passado isto, responde uma pessoa. *Proposta*.
+PRAZO_DA_DUVIDA_S: Final = 300
 
 TIPO_DA_INCERTA: Final = "conversation.order_uncertain"
 SQL_EMITIR_INCERTA: Final = (

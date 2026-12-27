@@ -12,6 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Any
+from unittest import mock
 
 import test_com
 from kamba_agr.encomenda_incerta import (
@@ -22,12 +23,18 @@ from kamba_agr.encomenda_incerta import (
     IncertaPorLer,
     tentativa_id,
 )
+from kamba_agr.eventos import guardados as g
 from kamba_agr.eventos import incertas as i
 from kamba_agr.eventos.consumo import EntregaPorRepetir
 from kamba_agr.tls.com import CABECALHO_TENANT, RespostaDoCom
-from kamba_agr.verticais.vendedor.textos import TEXTOS_DA_INCERTA
+from kamba_agr.handoff.portas import HandoffIndisponivel
+from kamba_agr.verticais.vendedor.textos import (
+    TEXTOS_DA_INCERTA,
+    TEXTOS_DO_CANCELAMENTO,
+    TEXTOS_DO_CARRINHO,
+)
 from test_avisos_guardados import ComGuardados
-from test_carrinho_de_varias_linhas import ARROZ, CAMISA, ComDaLoja, ComVariasLinhas
+from test_carrinho_de_varias_linhas import ARROZ, CAMISA, ComDaLoja, ComVariasLinhas, _loja
 from test_eventos import CONTACTO, CONVERSA, TENANT, envelope_cru
 
 NUMERO = "K7H3Q1"
@@ -208,6 +215,66 @@ class TestOTurno(ComDuvida):
         self.toca(self.opcao("Confirmar"))
         self.assertEqual(len(self.com.encomendas), 1)
 
+    def test_o_confirmar_de_quem_soube_que_nao_ficou_nao_fica_sem_saida(self) -> None:
+        """I1. O preco ou o stock mudaram entretanto: o carrinho volta a propor-se."""
+        for erro in ("PRICE_CHANGED", "OUT_OF_STOCK"):
+            with self.subTest(erro):
+                self.setUp()
+                botao, _ = self.fica_em_duvida()
+                self.conversa.relogio.agora += 60
+                self.com.avarias["/internal/create-order"] = [(409, erro)]
+                final = self.toca(botao)
+                self.assertNotIn("criacao_incerta", final["cart"])
+                self.toca(self.opcao("Confirmar"))
+                self.assertEqual(len(self.com.encomendas), 1)
+
+    def test_enquanto_se_pergunta_nao_se_monta_outro_carrinho(self) -> None:
+        """Dinheiro: as mesmas camisas noutro rascunho eram a segunda encomenda."""
+        for escreve in ("quero 2 camisa azul", "quero um saco arroz"):
+            with self.subTest(escreve):
+                self.setUp()
+                botao, antes = self.fica_em_duvida()
+                self.com.avarias[ROTA] = [EM_BAIXO]
+                final = self.diz(escreve)
+                self.assertIn(TEXTOS_DO_CARRINHO["por_verificar"], self.texto)
+                self.assertEqual(final["cart"], antes["cart"])
+                self.assertFalse([b for b in self.botoes if b.startswith("confirm:")])
+                self.conversa.relogio.agora += 60
+                self.toca(botao)
+                self.assertEqual(len(self.com.encomendas), 1)
+
+    def test_passado_o_prazo_da_duvida_ja_se_pode_comprar(self) -> None:
+        self.fica_em_duvida()
+        self.conversa.relogio.agora += i.DEGRAUS_S[-1]
+        self.com.avarias[ROTA] = [EM_BAIXO]
+        self.assertEqual(self.linhas(self.diz("quero um saco arroz")), {ARROZ: 1})
+
+    def test_cancelar_durante_a_duvida_nao_larga_nem_promete(self) -> None:
+        for escreve in ("cancelar", "quero cancelar o pedido"):
+            with self.subTest(escreve):
+                self.setUp()
+                botao, antes = self.fica_em_duvida()
+                self.com.avarias[ROTA] = [EM_BAIXO]
+                final = self.diz(escreve)
+                self.assertIn(TEXTOS_DO_CANCELAMENTO["por_confirmar"], self.texto)
+                self.assertEqual((final["cart"], final["stage"]), (antes["cart"], antes["stage"]))
+                # O «Confirmar» de quem lhe disser que nao ficou registado ainda vale.
+                self.conversa.relogio.agora += 60
+                self.toca(botao)
+                self.assertEqual(len(self.com.encomendas), 1)
+
+    def test_cancelar_durante_a_duvida_tambem_nao_larga_o_guardado(self) -> None:
+        """O carrinho guardado (KAM-393) e o mesmo: largava-se, e dizia-se que sim."""
+        guardados = mock.Mock()
+        guardados.ler.return_value, guardados.largar.return_value = None, True
+        guardados.guardar.return_value = (str(uuid.uuid4()), False)
+        self.nova_conversa(_loja(), carrinhos_guardados=guardados)
+        self.fica_em_duvida()
+        guardados.largar.reset_mock()
+        self.com.avarias[ROTA] = [EM_BAIXO]
+        self.diz("cancelar")
+        guardados.largar.assert_not_called()
+
 
 class PortaDeEnsaio:
     """As respostas da consulta, por ordem; a ultima repete-se. Uma excepcao levanta-se."""
@@ -365,12 +432,57 @@ class TestAVerificacao(ComGuardados):
         self.assertEqual(self.aos(30), "aplicado")
         self.assertEqual(len(self.textos), 1)
 
-    def test_com_o_dono_ou_em_pausa_ate_ao_fim_nao_sai_nada(self) -> None:
-        for modo in ("dono", "pausada"):
-            with self.subTest(modo):
-                self.comecar(ha(), modo=modo)
+    def test_com_o_dono_ou_em_pausa_ate_ao_fim_a_resposta_sai_na_volta(self) -> None:
+        for modo, resposta, traz in (
+            ("dono", ha(), NUMERO), ("pausada", NAO_HA, "não ficou registado"), ("dono", CAIU, None),
+        ):
+            with self.subTest(modo=modo, traz=traz):
+                self.comecar(resposta, modo=modo)
                 self.assertEqual(self.aos(300), "aplicado")
                 self.assertEqual((self.textos, self.passagens.pedidos, self.nota.textos), ([], [], []))
+                self.assertEqual([l["estado"] for l in self.servidor.guardados.values()], [g.GUARDADO])
+                self.passa_a("bot", tentativas=6)
+                self.assertEqual(len(self.textos), int(traz is not None))
+                self.assertEqual(len(self.passagens.pedidos), int(traz is None))
+                if traz:
+                    self.assertIn(traz, self.textos[0])
+                self.assertEqual([l["estado"] for l in self.servidor.guardados.values()], [g.ENVIADO])
+
+    def test_na_volta_o_com_em_baixo_repete_se_antes_de_chamar_uma_pessoa(self) -> None:
+        self.comecar(CAIU, CAIU, ha(), modo="dono")
+        self.aos(300)
+        with self.assertRaises(EntregaPorRepetir):
+            self.passa_a("bot")
+        self.passa_a("bot", tentativas=2)
+        self.assertEqual((len(self.textos), self.passagens.pedidos), (1, []))
+
+    def test_na_volta_o_que_o_cliente_ja_soube_nao_se_repete(self) -> None:
+        self.comecar(ha(), modo="dono")
+        self.aos(300)
+        depois = datetime.fromtimestamp(self.agora + 5, timezone.utc).isoformat()
+        self.servidor.ditas.append((depois, f"Pedido n.º {NUMERO}"))
+        self.passa_a("bot")
+        self.assertEqual(self.textos, [])
+        self.assertEqual([l["estado"] for l in self.servidor.guardados.values()], [g.CALADO])
+
+    def test_a_passagem_sem_conversa_aberta_guarda_e_nao_vai_a_fila_de_mortos(self) -> None:
+        self.comecar(A_NASCER, handoff_a_espera=True)
+        self.nota.saiu = False
+        self.assertEqual(self.aos(300), "aplicado")
+        self.assertEqual([l["estado"] for l in self.servidor.guardados.values()], [g.GUARDADO])
+        self.nota.saiu = True
+        self.passa_a("humano")
+        [nota] = [t for t in self.nota.textos if g.NOTA_ABERTURA in t]
+        self.assertIn(f"intent_key={CHAVE}", nota)
+        self.assertEqual((self.textos, self.servidor.dlq), ([], []))
+
+    def test_o_chatwoot_em_baixo_repete_se_e_no_fim_guarda(self) -> None:
+        self.comecar(ha(), modo="humano")
+        self.nota.erro = HandoffIndisponivel("nota_503")
+        self.assertIsInstance(self.aos(10), EntregaPorRepetir)
+        self.assertEqual(self.servidor.guardados, {})
+        self.assertEqual(self.entrega(self.evento, tentativas=6), "aplicado")
+        self.assertEqual([l["estado"] for l in self.servidor.guardados.values()], [g.GUARDADO])
 
     def test_contactos_fundidos_perguntam_com_o_que_confirmou(self) -> None:
         novo = str(uuid.uuid4())

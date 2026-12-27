@@ -11,7 +11,14 @@ import asyncio
 from collections.abc import Mapping
 from typing import Any, Final
 
-from ...encomenda_incerta import CRIADA, IDADE_DEFINITIVA_S, INEXISTENTE, IncertaPorLer, Situacao
+from ...encomenda_incerta import (
+    CRIADA,
+    IDADE_DEFINITIVA_S,
+    INEXISTENTE,
+    PRAZO_DA_DUVIDA_S,
+    IncertaPorLer,
+    Situacao,
+)
 from ...saida import PREFIXO_DO_MEIO, meio_e_referencia
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from .apoio import Dependencias, _botao_do_turno
@@ -75,8 +82,29 @@ async def deixar_anotada(deps: Dependencias, estado: Mapping[str, Any]) -> dict[
     }
 
 
+def por_esclarecer(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+    """Se ainda se esta a perguntar pela encomenda deste carrinho.
+
+    Enquanto dura, o carrinho nao se troca nem se larga: outro igual dava a segunda encomenda, e o
+    «Confirmar» de quem lhe disser que ela nao ficou feita e o deste.
+    """
+    carrinho = estado.get("cart") or {}
+    duvida = carrinho.get("incerta")
+    return (
+        deps.incertas is not None
+        and bool(carrinho.get("criacao_incerta"))
+        and isinstance(duvida, Mapping)
+        and deps.relogio() - float(duvida.get("em", 0)) < PRAZO_DA_DUVIDA_S
+    )
+
+
+def largar_o_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
+    """O delta de quem cancela: o carrinho sai, a nao ser que possa ja ser uma encomenda."""
+    return {} if por_esclarecer(deps, estado) else {"cart": None, "stage": "browsing"}
+
+
 def _confirma_outra_vez(estado: Mapping[str, Any], carrinho: Mapping[str, Any]) -> bool:
-    """O toque volta a pedir este carrinho: responde-lhe o `create_order`, com a mesma chave."""
+    """O toque volta a pedir este carrinho: se ela existe, o `create_order` devolve-a, com a mesma chave."""
     botao = _botao_do_turno(estado)
     do_meio = meio_e_referencia(PREFIXO_DO_MEIO, botao)
     citado = do_meio[1] if do_meio else botao.removeprefix(PREFIXO_DE_CONFIRMACAO)
@@ -94,15 +122,12 @@ async def acertar_o_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> d
     duvida = carrinho.get("incerta")
     if not carrinho.get("criacao_incerta") or not isinstance(duvida, Mapping):
         return {}
-    if duvida.get("turn_id") == estado["turn_id"]:
-        return {}  # o mesmo turno, repetido: o `create_order` corre outra vez
     agora = deps.relogio()
-    if _confirma_outra_vez(estado, carrinho) and float(carrinho.get("expira_at", 0)) > agora:
-        return {}
+    repete = _confirma_outra_vez(estado, carrinho) and float(carrinho.get("expira_at", 0)) > agora
     lida = await perguntar_ao_com(deps, estado)
     sem_marca = {c: v for c, v in carrinho.items() if c not in MARCAS_DA_DUVIDA}
     if lida is not None and lida.situacao == CRIADA:
-        return {
+        return {} if repete else {
             "stage": "awaiting_payment",
             "cart": {
                 **sem_marca,
@@ -115,5 +140,6 @@ async def acertar_o_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> d
         and lida.situacao == INEXISTENTE
         and agora - float(duvida.get("em", agora)) >= IDADE_DEFINITIVA_S
     ):
+        # Tambem no toque: sem a marca, um preco ou um stock que mudou volta a propor-se.
         return {"cart": sem_marca}
     return {}

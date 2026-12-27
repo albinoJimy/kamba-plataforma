@@ -1439,12 +1439,16 @@ encomenda pode existir. O cliente fica a saber como ficou sem escrever nada, e n
 - **Depois**, o `eventos/incertas.py` pergunta aos 10, 30, 90, 180 e 300 s (*proposta*). Existindo, sai o número. Não existindo, sai que
   não ficou registado, com o «Confirmar» do mesmo carrinho. No último degrau vai a uma pessoa, com a chave da intenção no resumo.
 - **«Não ficou» só se diz passados 30 s**, porque o pedido pode vir ainda a caminho; e com um recibo em curso, ao fim de dois minutos.
-- **O turno seguinte acerta o carrinho** no `ingest`: tira a marca, ou dá-o por gasto. O consumidor nunca toca no *checkpoint*.
-- **Com um colega na conversa** vai-lhe uma nota. Com o dono, ou em pausa, espera-se que ela volte até ao último degrau.
+- **O turno seguinte acerta o carrinho** no `ingest`: tira a marca, ou dá-o por gasto. O consumidor nunca toca no *checkpoint*. O toque no
+  «Confirmar» também pergunta antes de criar: se não ficou registado, um preço ou um *stock* que mudou volta a propor-se.
+- **Enquanto se pergunta, o carrinho não se troca nem se larga** (até aos 300 s). Quem quer comprar outra coisa lê que o pedido está por
+  verificar, e quem cancela lê que não se sabe se há pedido; os dois podem pedir um colega.
+- **Com um colega na conversa** vai-lhe uma nota. Com o dono, ou em pausa, espera-se que ela volte até ao último degrau; depois disso, e
+  quando a nota não entra por não haver conversa aberta, a dúvida fica nos avisos guardados (KAM-475) e pergunta-se outra vez na volta.
 - **Uma só resposta:** outra confirmação do mesmo rascunho cala a dúvida anterior, e um número que já se disse não se repete.
 
-**Limites:** com o dono na conversa os cinco minutos todos, o cliente não recebe a resposta; dois contactos que se fundem a meio
-perguntam com o que confirmou; e a `estado_da_venda` só muda no turno seguinte. **Desligar** a flag não perde as dúvidas já escritas,
+**Limites:** quem cancela a meio da dúvida e vem a ter a encomenda registada recebe o número, e tem de pedir outra vez para a
+cancelar; dois contactos que se fundem a meio perguntam com o que confirmou; e a `estado_da_venda` só muda no turno seguinte. **Desligar** a flag não perde as dúvidas já escritas,
 porque o consumidor corre sempre que há COM.
 
 **O menu de entrada e a retoma (KAM-383, atrás de `KAMBA_MENU_DE_ENTRADA`, desligada; só vale com a jornada e o tradutor de

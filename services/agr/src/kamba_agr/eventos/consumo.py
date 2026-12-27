@@ -924,7 +924,7 @@ class ConsumidorDeEventos:
                 self._esperar(plano)
             com_nota: list[bool] = []
 
-            def aplicar(_bd, _envelope) -> None:
+            def aplicar(bd, _envelope) -> None:
                 if plano.cliente is not None:
                     self._notificador.ao_cliente(
                         consumidor=consumidor.nome,
@@ -935,13 +935,28 @@ class ConsumidorDeEventos:
                     )
                 if plano.passagem is not None:
                     self._passar(envelope, plano.passagem)
+                guarda = plano.guarda
                 if plano.nota is not None:
-                    if self._nota is None or not self._nota(
-                        tenant_id=envelope.tenant_id, conversation_id=conversa.id, texto=plano.nota
-                    ):
-                        # A conversa do colega ainda nao abriu, ou acabou de fechar: volta-se a ver.
-                        raise HandoffIndisponivel("nota_sem_conversa")
-                    com_nota.append(True)
+                    try:
+                        guarda = self._nota is None or not self._nota(
+                            tenant_id=envelope.tenant_id, conversation_id=conversa.id, texto=plano.nota
+                        )
+                    except HandoffIndisponivel:
+                        if entrega.tentativas < TENTATIVAS:
+                            raise
+                        guarda = True
+                    if not guarda:
+                        com_nota.append(True)
+                if guarda:
+                    # Com o dono, em pausa, ou sem conversa aberta com o colega: sai na volta (KAM-475).
+                    guardados.guardar(
+                        bd,
+                        consumidor=consumidor.nome,
+                        envelope=envelope,
+                        contact_id=contact_id,
+                        conversa=conversa,
+                        agora=self._instante(),
+                    )
 
             desfecho = await self._consumir(
                 consumidor, envelope, entrega, conversa=None, guardado=aplicar, com_nota=com_nota
@@ -960,18 +975,7 @@ class ConsumidorDeEventos:
             raise handlers.ConversaNaoEncontrada("conversa_nao_encontrada")
         if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):
             return incertas.Plano()
-        payload = envelope.payload
-        lida = None
-        try:
-            lida = self._por_confirmar.situacao(
-                tenant_id=envelope.tenant_id,
-                contact_id=str(payload["contact_id"]),
-                draft_id=str(payload["draft_id"]),
-                draft_version=int(payload["draft_version"]),
-                turn_id=str(payload["tentativa_id"]),
-            )
-        except IncertaPorLer as erro:
-            self._por_confirmar.avisar(str(erro))
+        lida = self._ler_incerta(envelope)
         agora = self._agora()
         volta = incertas.proxima_volta(inicio, agora)
         que = incertas.desfecho(lida, idade_s=agora - inicio, ha_volta=volta is not None)
@@ -982,7 +986,27 @@ class ConsumidorDeEventos:
             # O «estou a confirmar» sai primeiro, e com o dono ou em pausa a conversa pode ainda voltar.
             self._por_confirmar.avisar("proxima_tentativa")
             return volta
-        if que == incertas.REGISTADO and self._em_contexto(
+        if self._numero_ja_dito(que, envelope, lida, conversa):
+            que = incertas.CALADO
+        return incertas.planear(que, envelope=envelope, lida=lida, conversa=conversa, contact_id=contact_id)
+
+    def _ler_incerta(self, envelope: Envelope):
+        """O que o COM sabe da encomenda, ou `None` se nao respondeu."""
+        payload = envelope.payload
+        try:
+            return self._por_confirmar.situacao(
+                tenant_id=envelope.tenant_id,
+                contact_id=str(payload["contact_id"]),
+                draft_id=str(payload["draft_id"]),
+                draft_version=int(payload["draft_version"]),
+                turn_id=str(payload["tentativa_id"]),
+            )
+        except IncertaPorLer as erro:
+            self._por_confirmar.avisar(str(erro))
+            return None
+
+    def _numero_ja_dito(self, que: str, envelope: Envelope, lida, conversa) -> bool:
+        return que == incertas.REGISTADO and self._em_contexto(
             envelope.tenant_id,
             lambda cursor: incertas.numero_dito(
                 cursor,
@@ -991,9 +1015,25 @@ class ConsumidorDeEventos:
                 desde=envelope.ocorrido_em,
                 numero=lida.numero_publico,
             ),
-        ):
+        )
+
+    def _incerta_guardada(
+        self, guardado: Envelope, contact_id: str, conversa, *, ultima: bool
+    ) -> handlers.AccoesDoEvento:
+        """Na volta da conversa pergunta-se outra vez: o que se guardou foi a pergunta, e nao a resposta."""
+        if self._por_confirmar is None:
+            raise IncertaPorLer("sem_com")
+        lida = self._ler_incerta(guardado)
+        if lida is None and not ultima:
+            raise IncertaPorLer("com_indisponivel")
+        idade = self._agora() - datetime.datetime.fromisoformat(guardado.ocorrido_em).timestamp()
+        que = incertas.desfecho(lida, idade_s=idade, ha_volta=False)
+        if self._numero_ja_dito(que, guardado, lida, conversa):
             que = incertas.CALADO
-        return incertas.planear(que, envelope=envelope, lida=lida, conversa=conversa, contact_id=contact_id)
+        plano = incertas.ao_cliente(
+            que, envelope=guardado, lida=lida, conversation_id=conversa.id, contact_id=contact_id
+        )
+        return handlers.AccoesDoEvento(cliente=plano.cliente, passagem=plano.passagem)
 
     def _planear(
         self,
@@ -1026,6 +1066,10 @@ class ConsumidorDeEventos:
             return guardados.Plano()
 
         def accoes_de(guardado: Envelope, encomenda: LeituraDaEncomenda | None):
+            if incertas.e_da_incerta(guardado.tipo):
+                return self._incerta_guardada(
+                    guardado, contact_id, conversa, ultima=entrega.tentativas >= TENTATIVAS
+                )
             subscricao = next(
                 (
                     c

@@ -70,7 +70,9 @@ class No:
                 self.actual.pendente, self.actual.encomendas = False, 1
                 numero = "TROCADO1" if self.defeito == "outro numero" else self.actual.numero
                 dita = (f"Já confirmei: o seu pedido ficou registado. O número é {numero}.", [])
-                if self.defeito != "calado":
+                if self.defeito == "so o pagamento":
+                    self.actual.ditas.append((f"Pedido n.º {numero}: para pagar, transfira.", []))
+                elif self.defeito != "calado":
                     self.actual.ditas += [dita] * (2 if self.defeito == "duas mensagens" else 1)
             return []
         if "q:cobrancas" in texto:
@@ -146,6 +148,10 @@ class TestMedicao(unittest.TestCase):
         self.assertTrue(no.correr(), no.emitidos)
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
         self.assertEqual(([c.encomendas for c in no.todos], no.clientes, no.preso), ([1, 1], [], False))
+
+    def test_o_numero_dito_so_pelas_instrucoes_para_pagar_tambem_serve(self) -> None:
+        no = No("so o pagamento")
+        self.assertTrue(no.correr(), no.emitidos)
 
     def test_cada_defeito_reprova_no_seu_passo_e_a_oferta_solta_se(self) -> None:
         for defeito, passo in (

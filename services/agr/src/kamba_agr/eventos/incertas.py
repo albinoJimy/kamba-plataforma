@@ -9,10 +9,8 @@ depende de o cliente escrever:
     nao diz, ou esta a nascer -> o degrau seguinte; no ultimo, uma pessoa, com a chave da intencao
 
 O modo e o de agora, lido sob a tranca: com um colega vai uma nota, e nao uma mensagem por cima dele.
-Com o dono na conversa, ou em pausa, espera-se que ela volte, ate ao ultimo degrau.
-
-shortcut: se nao voltar em cinco minutos nao sai nada; o dono recebe o aviso da encomenda nova, e o turno
-seguinte acerta o carrinho (`vendedor/incerta.py`). Reve-se se a medicao mostrar um caso destes.
+Com o dono na conversa, ou em pausa, espera-se que ela volte. Passado o ultimo degrau, e quando a nota ao
+colega nao entra, a resposta fica nos avisos guardados (`guardados.py`) e pergunta-se outra vez na volta.
 
 **Uma confirmacao mais nova do mesmo rascunho cala as anteriores**: a duvida e a mesma, e o cliente
 recebe uma so resposta.
@@ -25,7 +23,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from ..encomenda_incerta import CRIADA, IDADE_DEFINITIVA_S, INEXISTENTE, TIPO_DA_INCERTA, Situacao
+from ..encomenda_incerta import (
+    CRIADA,
+    IDADE_DEFINITIVA_S,
+    INEXISTENTE,
+    PRAZO_DA_DUVIDA_S,
+    TIPO_DA_INCERTA,
+    Situacao,
+)
 from ..saida import PREFIXO_DE_CONFIRMACAO
 from ..tls.preparacao import COLEGA, Passagem
 from .envelope import Envelope
@@ -36,7 +41,7 @@ from .turnos import Conversa
 
 #: Quando se pergunta outra vez, em segundos desde a falha. A primeira ja foi no proprio turno.
 #: *Proposta*, por calibrar: o ultimo e o tempo que um cliente espera antes de ir uma pessoa.
-DEGRAUS_S: Final = (10, 30, 90, 180, 300)
+DEGRAUS_S: Final = (10, 30, 90, 180, PRAZO_DA_DUVIDA_S)
 
 #: Porque se chamou uma pessoa. O mesmo motivo da queda do COM no turno (`apoio.MOTIVO_UPSTREAM`).
 MOTIVO: Final = "upstream"
@@ -87,13 +92,20 @@ SQL_NUMERO_DITO: Final = """
        AND r.criado_at >= %s::timestamptz AND position(%s in r.texto) > 0)
 """
 
-#: O cliente confirmou o mesmo rascunho depois deste, e tambem ficou sem resposta.
+#: O cliente confirmou o mesmo rascunho depois deste, e tambem ficou sem resposta. Tambem no `outbox`: com a
+#: relay atrasada, o arquivo ainda nao a tem.
 SQL_HA_MAIS_NOVA: Final = f"""
   SELECT EXISTS (
-    SELECT 1 FROM platform.events_log l
-     WHERE l.tenant_id = %s AND l.ocorrido_em >= %s::timestamptz AND l.tipo = '{TIPO_DA_INCERTA}'
-       AND l.agregado_id = %s AND l.agregado_seq > %s
-       AND l.envelope->'payload'->>'draft_id' = %s AND l.envelope->'payload'->>'draft_version' = %s)
+    SELECT 1
+      FROM (SELECT envelope FROM platform.events_log
+             WHERE tenant_id = %s AND ocorrido_em >= %s::timestamptz
+               AND tipo = '{TIPO_DA_INCERTA}' AND agregado_id = %s AND agregado_seq > %s
+            UNION ALL
+            SELECT envelope FROM platform.events_outbox
+             WHERE tenant_id = %s AND agregado_tipo = 'conversation' AND agregado_id = %s
+               AND agregado_seq > %s AND tipo = '{TIPO_DA_INCERTA}') l
+     WHERE l.envelope->'payload'->>'draft_id' = %s
+       AND l.envelope->'payload'->>'draft_version' = %s)
 """
 
 ESPERAR: Final = "esperar"
@@ -101,6 +113,8 @@ REGISTADO: Final = "registado"
 NAO_REGISTADO: Final = "nao_registado"
 POR_SABER: Final = "por_saber"
 CALADO: Final = "calado"
+#: Ninguem a quem o dizer agora: fica guardado para quando a conversa voltar.
+GUARDADO: Final = "guardado"
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +125,7 @@ class Plano:
     cliente: Notificacao | None = None
     nota: str | None = None
     passagem: Passagem | None = None
+    guarda: bool = False
 
 
 def e_da_incerta(tipo: str) -> bool:
@@ -152,15 +167,24 @@ def planear(
     if ha_um_colega(conversa):
         return Plano(que, nota=NOTAS[que].format(numero_publico=numero, chave=chave))
     if conversa.do_humano:
-        return Plano("sem_destinatario")
+        return Plano(GUARDADO, guarda=True)
+    return ao_cliente(que, envelope=envelope, lida=lida, conversation_id=conversa.id, contact_id=contact_id)
+
+
+def ao_cliente(
+    que: str, *, envelope: Envelope, lida: Situacao | None, conversation_id: str, contact_id: str
+) -> Plano:
+    """O que se diz ao cliente, ou a passagem quando ninguem sabe."""
+    if que == CALADO:
+        return Plano()
     if que == POR_SABER:
         return Plano(
             que,
             passagem=Passagem(
                 contact_id=contact_id,
-                conversation_id=conversa.id,
+                conversation_id=conversation_id,
                 motivo=MOTIVO,
-                resumo=f"motivo={MOTIVO}; pedido=por_confirmar; {chave}",
+                resumo=f"motivo={MOTIVO}; pedido=por_confirmar; {_chave(lida, envelope.payload)}",
                 mensagem=TEXTOS_DA_INCERTA["passa_ao_colega"],
             ),
         )
@@ -171,8 +195,8 @@ def planear(
         que,
         cliente=Notificacao(
             contact_id=contact_id,
-            conversation_id=conversa.id,
-            texto=TEXTOS_DA_INCERTA[que].format(numero_publico=numero),
+            conversation_id=conversation_id,
+            texto=TEXTOS_DA_INCERTA[que].format(numero_publico=None if lida is None else lida.numero_publico),
             template=TEMPLATE,
             botoes=botoes,
             so_na_janela=True,
@@ -190,6 +214,7 @@ def ha_mais_nova(cursor: Any, envelope: Envelope) -> bool:
         SQL_HA_MAIS_NOVA,
         (
             envelope.tenant_id, envelope.ocorrido_em, envelope.agregado.id, envelope.agregado.seq,
+            envelope.tenant_id, envelope.agregado.id, envelope.agregado.seq,
             envelope.payload["draft_id"], str(envelope.payload["draft_version"]),
         ),
     )

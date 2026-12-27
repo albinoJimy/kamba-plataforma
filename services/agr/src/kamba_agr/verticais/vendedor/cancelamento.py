@@ -37,6 +37,7 @@ from .cancelar_encomenda import (
 )
 from .guardado import largar
 from .identificacao import largar_observacoes
+from .incerta import por_esclarecer
 from .leitura import _texto_do_turno, largou_o_carrinho, quer_cancelar, sem_acento_minusculo
 from .textos import (
     FRASE_DO_AVISO,
@@ -100,14 +101,17 @@ async def ler_o_que_continua(
 ) -> dict[str, Any]:
     """`{"cancelamento_pedido": …}` deste «cancelar»: o carrinho que largou e as encomendas que ficam.
 
-    `larga=False` e o do carrinho de varias linhas, que so tira um artigo.
+    `larga=False` e o do carrinho de varias linhas, que so tira um artigo. Um carrinho de que ainda se
+    pergunta se ficou encomendado (KAM-440) tambem nao se larga, e diz-se que nao se sabe.
     """
+    em_duvida = larga and por_esclarecer(deps, estado)
+    larga = larga and not em_duvida
     carrinho = estado.get("cart")
     carrinho = carrinho if larga and isinstance(carrinho, Mapping) else {}
     anterior = _do_turno(estado)
     textos = [] if estado.get("input_kind") == "interactive" else _mensagens_deste_turno(estado)
     # A encomenda pode ter nascido sem o assistente o saber.
-    incerta = bool(carrinho.get("criacao_incerta") or anterior.get("incerta"))
+    incerta = bool(em_duvida or carrinho.get("criacao_incerta") or anterior.get("incerta"))
     abertas = await _encomendas_abertas(deps, estado)
     # O cliente disse qual, ou quais. Se nao e nenhuma das abertas, diz-se isso, e nao «cancelada».
     responde = diz_qual_cancelar(estado)

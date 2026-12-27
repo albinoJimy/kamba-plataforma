@@ -31,6 +31,7 @@ depends_on = None
 fase = "expand"
 
 #: O que o AGR passa a receber, na forma da `0052`.
+TIPO = "conversation.order_uncertain"
 LINHAS = (("agr_vendedor", "conversation.order_uncertain", "1", "transacao", "false"),)
 
 
@@ -43,5 +44,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for consumer, tipo, *_ in LINHAS:
-        op.execute(f"DELETE FROM platform.evt_subscricoes WHERE consumer = '{consumer}' AND tipo = '{tipo}'")
+    op.execute(f"DELETE FROM platform.evt_subscricoes WHERE consumer = 'agr_vendedor' AND tipo = '{TIPO}'")

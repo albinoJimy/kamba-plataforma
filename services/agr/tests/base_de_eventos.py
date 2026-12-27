@@ -264,7 +264,7 @@ class CursorFalso:
         )
 
     def _ha_mais_nova(self, p: tuple) -> None:
-        tenant, desde, conversa, seq, draft, versao = p
+        tenant, desde, conversa, seq, *_, draft, versao = p
         self._uma_linha(
             [("exists",)],
             [(

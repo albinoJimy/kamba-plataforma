@@ -97,12 +97,19 @@ class TestIncertaNaBase(ComAgr):
         self.anotar("wamid.outro-toque")
         self.anotar("wamid.outro-rascunho", versao=3)
         primeira, segunda, terceira = self.emitidos()
-        for envelope in (primeira, segunda, terceira):
-            self.arquivar(envelope)
-        self.assertEqual(
-            [self.na_app(lambda c, e=e: i.ha_mais_nova(c, ler_envelope(e))) for e in (primeira, segunda, terceira)],
-            [True, False, False],
-        )
+        # No `outbox`, e depois so no arquivo: a relay pode ir atrasada, e o `outbox` limpa-se.
+        for onde in ("outbox", "arquivo"):
+            with self.subTest(onde):
+                self.assertEqual(
+                    [self.na_app(lambda c, e=e: i.ha_mais_nova(c, ler_envelope(e))) for e in (primeira, segunda, terceira)],
+                    [True, False, False],
+                )
+            if onde == "outbox":
+                for envelope in (primeira, segunda, terceira):
+                    self.arquivar(envelope)
+                self.semente.execute(
+                    "DELETE FROM platform.events_outbox WHERE tenant_id = %s", (self.conversa.tenant_id,)
+                )
         outra = self.criar_conversa()
         self.assertFalse(self.na_app(lambda c: i.ha_mais_nova(c, ler_envelope(primeira)), outra.tenant_id))
 

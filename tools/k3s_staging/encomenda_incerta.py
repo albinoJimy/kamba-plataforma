@@ -5,7 +5,7 @@ oferta do `stg-carregador` prende o COM **depois** de ele escrever a encomenda e
 Assistente desistir de esperar por ele.
 
 1. **depois da escrita:** o cliente toca no Confirmar e le que se esta a confirmar; solta a tranca, a encomenda fecha-se, e o
-   numero chega sem ele escrever nada. Uma encomenda, com a cobranca dela;
+   numero chega sem ele escrever nada, na confirmacao ou nas instrucoes para pagar. Uma encomenda, com a cobranca dela;
 2. **nunca criada:** corta-se a ligacao do COM que esperava, e a encomenda desfaz-se. O cliente le que nao ficou registado
    (cerca de tres minutos, porque o COM so da um pedido por abandonado ao fim de dois), toca no Confirmar dessa mensagem, e
    fica uma so encomenda.
@@ -105,11 +105,14 @@ def depois_da_escrita(cliente):
     with oferta_presa() as presa:
         confirmar_sem_resposta(cliente, "depois da escrita", presa)
         desde = cliente.escritas[-1]
-    ditas = esperar(lambda: ditas_com(cliente, FICOU, desde), ESPERA_DA_VERIFICACAO) or []
-    esperar(lambda: len(cobrancas(cliente)) == 1, 60)
-    numeros = list(cobrancas(cliente))
-    exigir("o numero sem o cliente escrever", len(ditas) == 1 and len(numeros) == 1 and FICOU + numeros[0] in ditas[0][0],
-           "nao chegou uma so mensagem com o numero da encomenda", mensagens=len(ditas), cobrancas=len(numeros))
+    # As instrucoes para pagar tambem levam o numero; se sairem antes, a verificacao cala-se.
+    ditas = esperar(lambda: [d for n in cobrancas(cliente) for d in ditas_com(cliente, n, desde)], ESPERA_DA_VERIFICACAO) or []
+    numeros, confirmadas = list(cobrancas(cliente)), ditas_com(cliente, FICOU, desde)
+    certas = [d for d in confirmadas if FICOU + numeros[0] in d[0]] if numeros else []
+    exigir("o numero sem o cliente escrever", bool(ditas) and len(numeros) == 1 and len(confirmadas) == len(certas) <= 1,
+           "nao chegou o numero da encomenda, ou a confirmacao dele repetiu-se", mensagens=len(ditas),
+           confirmacoes=len(confirmadas), cobrancas=len(numeros))
+    emitir("quem disse o numero", True, a_verificacao=len(confirmadas), ao_todo=len(ditas))
     exigir("uma encomenda", encomendas(cliente) == 1, "nao ha exactamente uma", encomendas=encomendas(cliente))
 
 
