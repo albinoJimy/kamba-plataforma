@@ -19,6 +19,7 @@ import {
   RegistoDoTesteSql,
   SmokeOwnerAssisted,
   type FilaDoTeste,
+  type MapaDeTratamentos,
   type GateDeGoLive,
   type GatesDaActivacao,
   type MarcadorDeTeste,
@@ -68,9 +69,9 @@ export function testeDaActivacao(app: ConjuntoSql, relogio?: () => Date): TesteD
   };
 }
 
-/** O gate de go-live para a página do canal (KAM-442): o do lote, sobre o `kamba_app` e com o mesmo ambiente. */
-export function goLiveDoPainel(app: ConjuntoSql, ambiente: string): GateDeGoLive {
+/** O gate de go-live para a página do canal (KAM-442): o do lote, sobre o `kamba_app` e com o mesmo ambiente. O `mapa` é só dos ensaios. */
+export function goLiveDoPainel(app: ConjuntoSql, ambiente: string, mapa?: MapaDeTratamentos): GateDeGoLive {
   return {
-    avaliar: (tenantId) => new GoLiveSql({ leitura: leituraDaApp(app, tenantId), ambiente }).avaliar(tenantId),
+    avaliar: (tenantId) => new GoLiveSql({ leitura: leituraDaApp(app, tenantId), ambiente, mapa }).avaliar(tenantId),
   };
 }

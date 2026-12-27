@@ -244,71 +244,71 @@ class Inventario:
         return f"{self.versao}+{digest}"
 
 
-def _exigir(condicao: bool, mensagem: str) -> None:
+def exigir(condicao: bool, mensagem: str) -> None:
     if not condicao:
         raise InventarioInvalido(mensagem)
 
 
 def _ler_linha(indice: int, bruta: object) -> Subprocessador:
     onde = f"subprocessadores[{indice}]"
-    _exigir(isinstance(bruta, dict), f"{onde}: cada entrada e um mapa")
+    exigir(isinstance(bruta, dict), f"{onde}: cada entrada e um mapa")
     assert isinstance(bruta, dict)  # para o verificador de tipos
     faltam = [campo for campo in CAMPOS if campo not in bruta]
-    _exigir(not faltam, f"{onde}: sem {', '.join(faltam)}")
+    exigir(not faltam, f"{onde}: sem {', '.join(faltam)}")
     sobram = sorted(set(bruta) - set(CAMPOS))
-    _exigir(not sobram, f"{onde}: campo(s) desconhecido(s): {', '.join(sobram)}")
+    exigir(not sobram, f"{onde}: campo(s) desconhecido(s): {', '.join(sobram)}")
 
     nome = bruta["nome"]
-    _exigir(
+    exigir(
         isinstance(nome, str) and bool(FORMA_DO_NOME.match(nome)),
         f"{onde}: `nome` tem de casar {FORMA_DO_NOME.pattern} (e o `provider` "
         "de `platform.tenant_destinations`)",
     )
     for campo in ("designacao", "funcao", "dados_pessoais", "pais_hipotese", "nota"):
         valor = bruta[campo]
-        _exigir(
+        exigir(
             isinstance(valor, str) and valor.strip() != "",
             f"{onde}: `{campo}` tem de ser texto nao vazio",
         )
     for campo in ("pais_verificado", "retencao_zero", "sem_treino"):
-        _exigir(
+        exigir(
             isinstance(bruta[campo], bool),
             f"{onde}: `{campo}` tem de ser `true` ou `false`",
         )
     estado = bruta["estado"]
-    _exigir(
+    exigir(
         estado in ESTADOS,
         f"{onde}: `estado` tem de ser um de {', '.join(ESTADOS)}",
     )
     finalidades = bruta["finalidades"]
-    _exigir(
+    exigir(
         isinstance(finalidades, list) and finalidades != [],
         f"{onde}: `finalidades` tem de ser uma lista nao vazia",
     )
     assert isinstance(finalidades, list)
     fora = [f for f in finalidades if f not in FINALIDADES]
-    _exigir(
+    exigir(
         not fora,
         f"{onde}: finalidade(s) fora do dominio de "
         f"`tenant_destinations.purpose`: {', '.join(map(str, fora))}",
     )
-    _exigir(
+    exigir(
         len(set(finalidades)) == len(finalidades),
         f"{onde}: `finalidades` tem repeticoes",
     )
     for campo in ("contrato_ref", "apd_ref"):
         valor = bruta[campo]
-        _exigir(
+        exigir(
             valor is None or (isinstance(valor, str) and valor.strip() != ""),
             f"{onde}: `{campo}` e texto nao vazio ou `null`",
         )
     apd_ref = bruta["apd_ref"]
-    _exigir(
+    exigir(
         apd_ref is None or bool(FORMA_DO_APD_REF.match(str(apd_ref))),
         f"{onde}: `apd_ref` nao tem a forma de uma referencia",
     )
     credor = bruta["credor"]
-    _exigir(
+    exigir(
         isinstance(credor, str) and bool(FORMA_DO_CREDOR.match(credor)),
         f"{onde}: `credor` tem de ser `KAM-NNN` ou `DN` — «a tratar» nao e um "
         "credor",
@@ -344,7 +344,7 @@ def validar(inventario: Inventario) -> None:
        mesma regra do `CHECK` da revisao `0036`.
     """
     quantas = len(inventario.subprocessadores)
-    _exigir(
+    exigir(
         quantas == LINHAS_ESPERADAS,
         f"o inventario tem {quantas} linhas e o `docs/tecnica/08` §8.3.2 tem "
         f"{LINHAS_ESPERADAS}: acrescentar ou retirar um subprocessador e uma "
@@ -352,7 +352,7 @@ def validar(inventario: Inventario) -> None:
     )
     nomes = [s.nome for s in inventario.subprocessadores]
     repetidos = sorted({n for n in nomes if nomes.count(n) > 1})
-    _exigir(
+    exigir(
         not repetidos,
         f"nome(s) repetido(s) no inventario: {', '.join(repetidos)}",
     )
@@ -382,14 +382,14 @@ def ler(raiz: Path) -> Inventario:
         documento = load_file(caminho)
     except YamlSubsetError as erro:
         raise InventarioInvalido(str(erro)) from erro
-    _exigir(documento.get("version") == 1, f"{CAMINHO}: `version` tem de ser 1")
+    exigir(documento.get("version") == 1, f"{CAMINHO}: `version` tem de ser 1")
     versao = documento.get("versao")
-    _exigir(
+    exigir(
         isinstance(versao, str) and bool(FORMA_DA_VERSAO.match(versao)),
         f"{CAMINHO}: `versao` tem de ser `<major>.<minor>` entre aspas",
     )
     linhas = documento.get("subprocessadores")
-    _exigir(
+    exigir(
         isinstance(linhas, list) and linhas != [],
         f"{CAMINHO}: `subprocessadores` tem de ser uma lista nao vazia",
     )

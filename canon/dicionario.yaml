@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.284"
+versao_dicionario: "1.285"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -33936,7 +33936,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.147"
     conceito: "Uma falta no gate de go-live"
-    canonico: "destino_nao_autorizado, destino_sem_apd_ref, destino_ilegivel, dpa_em_falta, dpa_ilegivel, mapa_em_falta, mapa_sem_forma, mapa_ilegivel"
+    canonico: "destino_nao_autorizado, destino_sem_apd_ref, destino_ilegivel, dpa_em_falta, dpa_ilegivel, mapa_em_falta, mapa_sem_forma, mapa_desactualizado, mapa_ilegivel"
     literais:
       - "destino_nao_autorizado"
       - "destino_sem_apd_ref"
@@ -33945,6 +33945,7 @@ entradas:
       - "dpa_ilegivel"
       - "mapa_em_falta"
       - "mapa_sem_forma"
+      - "mapa_desactualizado"
       - "mapa_ilegivel"
     nomes:
       - "destino_nao_autorizado"
@@ -33954,8 +33955,10 @@ entradas:
       - "dpa_ilegivel"
       - "mapa_em_falta"
       - "mapa_sem_forma"
+      - "mapa_desactualizado"
       - "mapa_ilegivel"
     nomes_nota:
+      - "mapa_desactualizado"
       - "ilegivel"
     variantes_literais: []
   - seccao: "3.147"
@@ -34829,6 +34832,48 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.165"
+    conceito: "A aprovação"
+    canonico: "docs/seguranca/mapa_aprovacao.yaml, com aprovacoes"
+    literais:
+      - "aprovacoes"
+    nomes:
+      - "aprovacoes"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.165"
+    conceito: "Quem aprova"
+    canonico: "papel ∈ {responsavel_de_seguranca, arquitecto_de_plataforma, responsavel_de_produto, advogado_externo}"
+    literais:
+      - "papel"
+      - "responsavel_de_seguranca"
+      - "arquitecto_de_plataforma"
+      - "responsavel_de_produto"
+      - "advogado_externo"
+    nomes:
+      - "papel"
+      - "responsavel_de_seguranca"
+      - "arquitecto_de_plataforma"
+      - "responsavel_de_produto"
+      - "advogado_externo"
+    nomes_nota:
+      - "versao"
+      - "data"
+    variantes_literais: []
+  - seccao: "3.165"
+    conceito: "O que a activação lê"
+    canonico: "MAPA_DE_TRATAMENTOS, com aprovada e viva"
+    literais:
+      - "MAPA_DE_TRATAMENTOS"
+      - "aprovada"
+      - "viva"
+    nomes:
+      - "MAPA_DE_TRATAMENTOS"
+      - "aprovada"
+      - "viva"
+    nomes_nota:
+      - "mapa_desactualizado"
     variantes_literais: []
 
 tabelas:
@@ -40063,6 +40108,15 @@ dominios:
       - "prazo_prolongado"
     seccao: "3.150"
     conceito: "Excepções da gestão"
+    so_no_registo: false
+  - coluna: "papel"
+    valores:
+      - "responsavel_de_seguranca"
+      - "arquitecto_de_plataforma"
+      - "responsavel_de_produto"
+      - "advogado_externo"
+    seccao: "3.165"
+    conceito: "Quem aprova"
     so_no_registo: false
 
 variantes:

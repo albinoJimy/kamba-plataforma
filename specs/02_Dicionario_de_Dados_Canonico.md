@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.284 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.285 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6749,7 +6749,7 @@ decisão do fundador de 2026-12-26.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Uma falta no gate de go-live | `destino_nao_autorizado`, `destino_sem_apd_ref`, `destino_ilegivel`, `dpa_em_falta`, `dpa_ilegivel`, `mapa_em_falta`, `mapa_sem_forma`, `mapa_ilegivel` | — | *proposta*. Lista fechada. Diz o que falta e nunca o valor. As `ilegivel` recusam em todos os ambientes |
+| Uma falta no gate de go-live | `destino_nao_autorizado`, `destino_sem_apd_ref`, `destino_ilegivel`, `dpa_em_falta`, `dpa_ilegivel`, `mapa_em_falta`, `mapa_sem_forma`, `mapa_desactualizado`, `mapa_ilegivel` | — | *proposta*. Lista fechada. A `mapa_desactualizado` é do KAM-513 (§3.165). Diz o que falta e nunca o valor. As `ilegivel` recusam em todos os ambientes |
 | A activação recusada pelo gate | motivo `golive_em_falta` da `ActivacaoRecusadaError`; registo `activacao_sem_go_live` | — | *proposta*. Uma linha por falta, com o `tenant_id` e a falta em `error_code`. Diz-se uma vez por loja enquanto as faltas forem as mesmas |
 | Repetir um teste que já passou | motivo `teste_feito`, resposta 409 | — | *proposta*. A loja espera pelo go-live com o teste feito, e repeti-lo só o podia estragar |
 | O aviso, fora de `prod` | registo `activacao_com_aviso_de_go_live` | — | *proposta*. A loja activou-se e em `prod` não se activava |
@@ -6892,6 +6892,16 @@ um caso para uma pessoa (política `1.1.0`, `soVendasPorMarcar`). O desenho, as 
 | O dono sabe a mudança | evento `tenant.limitation_changed` | — | *proposta*. Agregado `tenant`, classe P0, com `mudanca` ∈ {`avisada`, `aplicada`, `decidida`, `levantada`, `mantida`}: o aviso e a limitação da escada, a de uma pessoa, e a resposta a um recurso. Emite-o a base na transacção que grava a sanção; lê-o o AGR |
 | Pedir no painel | `POST /painel/limitacao/recurso` | — | *proposta*. Com a sessão do dono e sem dados no corpo. Conta em `limitacao_recorrer` (§3.56) |
 | Quantos estão parados | `review_limitacoes_paradas` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. Parado: por entrar na fila há uma hora, com 80 % do prazo gasto, ou decidido e por aplicar há uma hora |
+
+### 3.165 A aprovação do mapa de tratamentos (KAM-513)
+
+*Emenda 1.285, **proposta**.* Sem DDL. Quem aprova é decisão do fundador; aqui só se diz como fica escrito.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A aprovação | `docs/seguranca/mapa_aprovacao.yaml`, com `aprovacoes` | — | *proposta*. Escrito à mão depois das assinaturas. Nasce com a lista vazia |
+| Quem aprova | `papel` ∈ {`responsavel_de_seguranca`, `arquitecto_de_plataforma`, `responsavel_de_produto`, `advogado_externo`} | — | *proposta*. Os quatro da tabela do KAM-105. Cada linha leva a `versao` que esse papel assinou e a `data`, nunca o nome da pessoa. Só há aprovação com os quatro na mesma versão |
+| O que a activação lê | `MAPA_DE_TRATAMENTOS`, com `aprovada` e `viva` | — | *proposta*. Gerado, e vai na imagem. As duas versões têm de ser iguais; senão falta `mapa_desactualizado` (§3.147) |
 
 ## 4. Itens que continuam por decidir
 
@@ -7197,3 +7207,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.282 | Dezembro 2026 | **Emenda (*proposta*), KAM-526: o dono fala com o Assistente numa página do painel.** §3.154 nova: a flag `KAMBA_ASSISTENTE_NO_PAINEL`, a página, o turno do botão e a prova de que o painel o mostrou. Corrige-se no §3.81 que «um turno do painel nunca leva `botao`». Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.283 | Dezembro 2026 | **Emenda (*proposta*), KAM-527: os alertas graves por SMS.** §3.155 nova: o processo `alertas-sms`, só em `staging`, três métricas e três alertas. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.284 | Dezembro 2026 | **Emenda (*proposta*), KAM-529: uma pessoa decide a limitação de uma loja.** §3.156 nova: as vendas por marcar, sozinhas, deixam de limitar (política `1.1.0`, decisão do fundador de 2026-12-27), com a varredura `vendas_por_marcar`; as funções `platform.loja_limitacao`, `platform.loja_recorrer_da_limitacao` e `platform.revisao_limitacao_decidir`, a vista `platform.v_limitacoes_por_decidir`, o evento `tenant.limitation_changed`, a rota `/painel/limitacao/recurso` e o *gauge* `review_limitacoes_paradas`. §3.133: a `breakglass_ler` ganha `limitacoes`. Os tipos do Piloto passam a cinquenta e seis. DDL na revisão `0163`, sem colunas novas. A 1.282 e a 1.283 estão reservadas a outros tickets. | Equipa KAMBÁ (redigido por agente) |
+| 1.285 | Dezembro 2026 | **Emenda (*proposta*), KAM-513: a versão do mapa de tratamentos que foi aprovada.** §3.165 nova: `mapa_aprovacao.yaml` e os quatro papéis. A §3.147 ganha `mapa_desactualizado`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
