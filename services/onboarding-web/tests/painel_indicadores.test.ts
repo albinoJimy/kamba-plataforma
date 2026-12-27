@@ -24,13 +24,13 @@ const JANELA: Janela = {
   dia: "2026-12-24", dias: 30, conversas: 41, conversasDesde: "2026-10-01", consultas: 42, clientesConsulta: 21,
   consultasDesde: "2026-10-01", carrinhos: 13, carrinhosItens: 29, carrinhosEncomendados: 6, carrinhosAbandonados: 2,
   clientesCarrinho: 11, carrinhosDesde: "2026-10-01", pedidosCriados: 9, clientesPedido: 8, pedidosPagos: 3, clientesPago: 2,
-  pedidosCancelados: 1, pedidosExpirados: 2, gmvPagoMinor: 1_000_000n, pagoMedianaS: 7_800,
+  pedidosCancelados: 1, pedidosExpirados: 2, gmvPagoMinor: 1_000_000n, devolvidoMinor: 0n, pedidosDevolvidos: 0, pagoMedianaS: 7_800,
 };
 const VAZIA = {
   conversas: null, conversasDesde: null, consultas: null, clientesConsulta: null, consultasDesde: null, carrinhos: null,
   carrinhosItens: null, carrinhosEncomendados: null, carrinhosAbandonados: null, clientesCarrinho: null, carrinhosDesde: null,
   pedidosCriados: 0, clientesPedido: 0, pedidosPagos: 0, clientesPago: 0, pedidosCancelados: 0, pedidosExpirados: 0,
-  gmvPagoMinor: 0n, pagoMedianaS: null,
+  gmvPagoMinor: 0n, devolvidoMinor: 0n, pedidosDevolvidos: 0, pagoMedianaS: null,
 };
 const VALOR: Indicadores = {
   ate: "2026-12-24", calculadoAt: "2026-12-25T00:20:09.000Z", atrasado: false,
@@ -96,6 +96,17 @@ test("cada linha leva o número dela", async () => {
   assert.deepEqual(linha(p, "24/12"), ["21", "11", "9", "3"]);
 });
 
+test("o valor médio é do que ficou na loja, e o devolvido diz-se à parte (KAM-520)", async () => {
+  const com = async (muda: Partial<Janela>): Promise<string[]> => {
+    const p = await pagina({ janelas: [{ ...JANELA, dias: 7 }, { ...JANELA, ...muda }] });
+    return ["Pagas", "Valor médio das pagas", "Devolvido aos clientes"].map((n) => linha(p, n)[1]!.replaceAll("\u00a0", " "));
+  };
+  // 10 000 de três pagas: uma parte de 1 000 devolvida; depois, uma de 4 000 por inteiro; por fim, todas.
+  assert.deepEqual(await com({ devolvidoMinor: 100_000n }), ["3", "3 000 Kz", "1 000 Kz"]);
+  assert.deepEqual(await com({ devolvidoMinor: 400_000n, pedidosDevolvidos: 1 }), ["3", "3 000 Kz", "4 000 Kz"]);
+  assert.deepEqual(await com({ devolvidoMinor: 1_000_000n, pedidosDevolvidos: 3 }), ["3", "sem dados", "10 000 Kz"]);
+});
+
 test("o que não se sabe diz-se «sem dados», e só o que se sabe é zero", async () => {
   const p = await pagina({
     janelas: [7, 30].map((dias) => ({ ...VAZIA, dia: "2026-12-24", dias })), procuraDesde: null, procura: null,
@@ -155,15 +166,17 @@ test("o menu só mostra a página com ela ligada", async () => {
 });
 
 test("a resposta do COM lê-se com o dinheiro em inteiro, e uma sem forma é uma falha", async () => {
-  let corpo: unknown = { ...VALOR, janelas: VALOR.janelas.map((j) => ({ ...j, gmvPagoMinor: String(j.gmvPagoMinor) })) };
+  let corpo: unknown = { ...VALOR, janelas: VALOR.janelas.map((j) => ({ ...j, gmvPagoMinor: String(j.gmvPagoMinor), devolvidoMinor: String(j.devolvidoMinor) })) };
   const com = new ComercioPorHttp("http://com", "cred", async (url) => {
     assert.equal(String(url), "http://com/internal/sales-indicators");
     return new Response(JSON.stringify({ tipo: "ok", valor: corpo }));
   });
   const dono = { id: DONO, traceId: "t" };
   assert.deepEqual(await com.lerIndicadores(TENANT, dono), { tipo: "ok", valor: VALOR });
-  corpo = { ...VALOR, janelas: [{}] };
-  assert.equal((await com.lerIndicadores(TENANT, dono)).tipo, "erro");
+  for (const j of [{}, { ...JANELA, gmvPagoMinor: "1", devolvidoMinor: undefined }]) {
+    corpo = { ...VALOR, janelas: [j] };
+    assert.equal((await com.lerIndicadores(TENANT, dono)).tipo, "erro");
+  }
 });
 
 test("as percentagens e as durações nos extremos", () => {

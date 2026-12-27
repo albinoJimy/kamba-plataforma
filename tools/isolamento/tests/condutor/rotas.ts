@@ -4281,7 +4281,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           dia: "2026-12-24", conversas: 1, conversasDesde: "2026-11-01", consultas: 1, clientesConsulta: 1, consultasDesde: "2026-11-01",
           carrinhos: null, carrinhosItens: null, carrinhosEncomendados: null, carrinhosAbandonados: null, clientesCarrinho: null,
           carrinhosDesde: null, pedidosCriados: 1, clientesPedido: 1, pedidosPagos: 1, clientesPago: 1, pedidosCancelados: 0,
-          pedidosExpirados: 0, gmvPagoMinor: 100_000n, pagoMedianaS: 60,
+          pedidosExpirados: 0, gmvPagoMinor: 100_000n, devolvidoMinor: 0n, pedidosDevolvidos: 0, pagoMedianaS: 60,
         };
         const procura = { termos: [{ nome: marcadorDo(tenant), vezes: 3 }], produtos: [], mostrados: 3 };
         return {

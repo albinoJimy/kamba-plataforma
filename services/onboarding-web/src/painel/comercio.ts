@@ -790,10 +790,10 @@ export class ComercioPorHttp
     const v = r.valor as Omit<Indicadores, "janelas"> & { janelas: Record<string, unknown>[] };
     const janelas: Indicadores["janelas"][number][] = [];
     for (const j of v.janelas) {
-      const gmvPagoMinor = minor(j["gmvPagoMinor"]);
+      const [gmvPagoMinor, devolvidoMinor] = [minor(j["gmvPagoMinor"]), minor(j["devolvidoMinor"])];
       // Um valor que não se lê não passa a zero.
-      if (gmvPagoMinor === null || gmvPagoMinor === undefined) return { tipo: "erro", erro: "UPSTREAM_DOWN" };
-      janelas.push({ ...j, gmvPagoMinor } as unknown as Indicadores["janelas"][number]);
+      if (gmvPagoMinor == null || devolvidoMinor == null) return { tipo: "erro", erro: "UPSTREAM_DOWN" };
+      janelas.push({ ...j, gmvPagoMinor, devolvidoMinor } as unknown as Indicadores["janelas"][number]);
     }
     return { tipo: "ok", valor: { ...v, janelas } };
   }

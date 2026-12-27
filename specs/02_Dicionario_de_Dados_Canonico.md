@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.280 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.281 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6494,7 +6494,7 @@ número conta, e o que não diz, está em `../docs/com/indicadores-de-vendas.md`
 | Pesquisas | `consultas`, `clientes_consulta`, `consultas_desde` | — | *proposta*. As da `tool_audit` com `search_catalog` e `ok`, e as pessoas distintas |
 | Carrinhos | `carrinhos`, `carrinhos_itens`, `carrinhos_encomendados`, `carrinhos_abandonados`, `clientes_carrinho`, `carrinhos_desde` | — | *proposta*. Sobre a `saved_carts` (§3.102). Abandonado é o largado, e o expirado ou aberto fora do prazo de quem não encomendou depois |
 | Encomendas | `pedidos_criados`, `clientes_pedido`, `pedidos_pagos`, `clientes_pago`, `pedidos_cancelados`, `pedidos_expirados` | — | *proposta*. Das criadas na janela, em que estado estão quando se calcula. As canceladas e as expiradas são só as que não foram pagas |
-| Valor pago | `gmv_pago_minor` | — | *proposta*. Σ `total_minor` das pagas. O valor médio divide-se na página |
+| Valor pago | `gmv_pago_minor` | — | *proposta*. Σ `total_minor` das pagas. Bruto; o que se devolveu está no §3.153 |
 | Tempo até ao pagamento | `pago_mediana_s` | — | *proposta*. A mediana de `paga_at` − `criado_at`, em segundos inteiros; nula sem nenhuma paga |
 | O primeiro dia de uma fonte | sufixo `_desde` | — | *proposta*. A data de Luanda do primeiro registo da loja nessa fonte |
 | Instante do cálculo | `calculado_at` | — | *proposta*. A volta refaz tudo das fontes, e não precisa do registo de execução do `../docs/tecnica/06` §9.1 |
@@ -6841,6 +6841,15 @@ razões estão em `tickets/KAM-504.md`.
 | Era o primeiro preenchimento | `ts_signal.detalhe.primeira_conta` | — | *proposta*. `true` se a loja não tinha IBAN nem `manual_instrucoes`: nenhum sítio para onde transferir. O IBAN, o titular e o código nunca vão no sinal |
 | O caso dessas mudanças | `sancao_suspensao:conta_confirmada.<sinal>`, no `review_case.motivo_codigo` | um caso por mudança | *proposta*. Junta as mudanças de uma loja enquanto ninguém o abriu; depois disso, a seguinte abre outro. Recomenda `investigar`. Rejeitá-lo suspende a loja, como nos outros |
 
+### 3.153 O que a loja devolveu, nos indicadores de vendas (KAM-520)
+
+*Emenda 1.281, **proposta**.* DDL na revisão `0160`. A página «Vendas» divide a diferença pelas encomendas que não foram devolvidas por inteiro.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Devolvido das encomendas pagas da janela | `agg_tenant_dia.devolvido_minor` | — | *proposta*. O total das `reembolsada`; nas outras, os artigos em falta com `devolvida_at` e as correcções cujo caso acabou em `reembolsado` ou `credito`, até ao total de cada uma. O que está por devolver e o que se recebeu a mais não entram |
+| Encomendas devolvidas por inteiro | `agg_tenant_dia.pedidos_devolvidos` | — | *proposta*. Das pagas da janela. Continuam na `pedidos_pagos` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7141,3 +7150,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.278 | Dezembro 2026 | **Emenda (*proposta*), KAM-413: o que se sugere a quem junta um artigo ao carrinho.** §3.151 nova: a flag `KAMBA_SUGESTOES`, desligada por omissão, a definição da loja `carrinho.sugerir`, o filtro `sugestoes_para` do `search_catalog`, as chaves `sugestao` do `cart` e do `draft`, e o toque `cart:seguir:{cart_id}`. §3.35: o id novo, e o grafo do Vendedor passa a 1.29.0. Sem DDL. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.279 | Dezembro 2026 | **Emenda (*proposta*), KAM-504: a conta bancária que o dono confirmou.** §3.152 nova: o sinal `mudanca_de_conta_confirmada`, a função `platform.ts_signal_confirmada`, a chave `primeira_conta` do detalhe e o caso que junta as mudanças de uma loja. §3.68: os tipos de sinal passam a onze. DDL na revisão `0156`. | Equipa KAMBÁ (redigido por agente) |
 | 1.280 | Dezembro 2026 | **Emenda (*proposta*), KAM-411: a gestão das vendas pela loja.** §3.150 nova: a tabela `platform.order_corrections`, a coluna `orders_mirror.prolongada_ate`, a flag `COM_PAINEL_DE_GESTAO`, desligada por omissão, as dez rotas internas e as três páginas do painel, as causas `loja_liberta` e `correccao_aceite`, o motivo de reembolso `correccao_da_loja` e os dois botões da mudança. Contratos `order.exception` `v5` e `order.refund_requested` `v3`. §3.2: quatro acções auditadas. As rotas internas do COM passam a sessenta e cinco, e o grafo do Vendedor a 1.29.1. DDL na revisão `0159`. | Equipa KAMBÁ (redigido por agente) |
+| 1.281 | Dezembro 2026 | **Emenda (*proposta*), KAM-520: o que a loja devolveu sai do valor médio das vendas.** §3.153 nova: `devolvido_minor` e `pedidos_devolvidos` na `dat.agg_tenant_dia`. A `gmv_pago_minor` continua bruta. DDL na revisão `0160`. | Equipa KAMBÁ (redigido por agente) |
