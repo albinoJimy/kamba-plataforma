@@ -508,14 +508,15 @@ export class Chr {
       async (cliente): Promise<{ conversa: Conversa; persona: Persona; emTeste: boolean }> => {
         const agora = this.#agora();
         const aberta = await abrirConversa(cliente, alvo, quandoChegou(evento.hora, agora));
-        // KAM-202: o sinal do teste, e só o instante. Antes de qualquer decisão
-        // sobre o modo ou o estado: o observador precisa dele mesmo quando a
-        // mensagem não vai ao AGR, e é isso que o faz dar a causa certa.
-        if (evento.eTeste === true) {
-          await cliente.query(SQL_MARCAR_TESTE_RECEBIDO, [contexto.tenant_id, aberta.id, agora]);
-        }
         const linhas = await cliente.query(SQL_PAPEL, [contexto.tenant_id, contactId]);
         const quem = personaDe(linhas.rows[0]?.["papel"]);
+        // KAM-202: o sinal do teste, e só o instante. Antes de qualquer decisão
+        // sobre o modo ou o estado: o observador precisa dele mesmo quando a
+        // mensagem não vai ao AGR, e é isso que o faz dar a causa certa. O do telefone do
+        // dono não conta (KAM-547): com ele e o de outro telefone na janela, o teste falhava.
+        if (evento.eTeste === true && quem === "cliente") {
+          await cliente.query(SQL_MARCAR_TESTE_RECEBIDO, [contexto.tenant_id, aberta.id, agora]);
+        }
         // KAM-547: só de um cliente, porque o teste mede o que um cliente vê.
         const podeSerTeste =
           !processar.permitido &&

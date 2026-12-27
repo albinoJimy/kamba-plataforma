@@ -13,10 +13,10 @@
 
 ## 1. O que falta à loja
 
-O `onboarding-lote` tenta activar a loja de minuto a minuto, e diz uma vez o que lhe falta, com a loja. Volta a dizê-lo quando muda ou quando o processo reinicia:
+O `onboarding-lote` tenta activar a loja de minuto a minuto, e diz o que lhe falta, com a loja, quando muda e de hora a hora:
 
 ```bash
-kubectl -n kamba logs deploy/onboarding-lote --since=24h | grep -E 'activacao_sem_go_live|activacao_volta_com_falhas|activacao_parada_por_ler'
+kubectl -n kamba logs deploy/onboarding-lote --since=3h | grep -E 'activacao_sem_go_live|activacao_volta_com_falhas|activacao_parada_por_ler'
 ```
 
 | O que diz | O que é | O que fazer |
@@ -28,9 +28,10 @@ kubectl -n kamba logs deploy/onboarding-lote --since=24h | grep -E 'activacao_se
 | `gate_catalogo_minimo` | Faltam produtos à venda. A evidência diz quantos conta | O painel do dono diz o que falta a cada um |
 | `atendimento_…` | Falta a conta do Chatwoot da loja, ou um segredo dela | [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md) |
 | outro código | Falta um destino autorizado para os dados, ou o contrato do tratamento de dados | `docs/tecnica/08_Seguranca_Conformidade.md`; é decisão do fundador |
-| `activacao_volta_com_falhas` | A volta deu erro. Não é falta de nada da loja | [`base-sem-ligacoes.md`](base-sem-ligacoes.md); se a base estiver bem, abrir um ticket |
+| `erro_ao_activar` | Os passos estão feitos e a base recusou activar a loja. O caso conhecido: a categoria foi bloqueada, ou uma aprovação retirada, depois de a loja ser aprovada | Ver a decisão da categoria na lista de casos ([`caso-por-ver.md`](caso-por-ver.md)); se não for isso, abrir um ticket |
+| só `activacao_volta_com_falhas` | A volta deu erro antes de chegar à loja | [`base-sem-ligacoes.md`](base-sem-ligacoes.md); se a base estiver bem, abrir um ticket |
 | `activacao_parada_por_ler` | A base não respondeu à medição | [`base-sem-ligacoes.md`](base-sem-ligacoes.md) |
-| nada | O processo está em baixo | `kubectl -n kamba get pods` |
+| nada | O processo pode estar em baixo | `kubectl -n kamba get pods`. Se estiver de pé, procurar `activacao_volta_concluida` no registo: sem ela no último quarto de hora, a volta está presa, e abre-se um ticket |
 
 ## 2. Qual é a loja, e a evidência de cada passo
 

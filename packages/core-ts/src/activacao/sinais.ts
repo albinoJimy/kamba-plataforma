@@ -45,7 +45,7 @@ WITH contratos AS (
 SELECT platform.contrato_em_falta($1::uuid, true) AS em_falta,
        EXISTS (SELECT 1 FROM contratos, marca WHERE versao LIKE '0.%' OR conteudo ILIKE m) AS contratos_de_ensaio,
        EXISTS (SELECT 1 FROM aviso) AS ha_aviso,
-       EXISTS (SELECT 1 FROM aviso, marca WHERE texto ILIKE m) AS aviso_de_ensaio`;
+       EXISTS (SELECT 1 FROM aviso, marca WHERE version LIKE '0.%' OR texto ILIKE m) AS aviso_de_ensaio`;
 
 export class SinaisSql implements SinaisDosGates {
   readonly #cliente: ClienteSql;
@@ -84,24 +84,31 @@ export interface CanaisDaLoja {
   ligar(tenantId: string): Promise<void>;
 }
 
-/** Um canal com restrição fica `restrito`, como no `SQL_RELIGAR_CANAL`. Um desligado não se liga aqui. */
-const LIGADO = "CASE WHEN c.motivo_restricao IS NULL THEN 'ativo' ELSE 'restrito' END";
+/**
+ * Um canal com restrição fica `restrito`, como no `SQL_RELIGAR_CANAL`, e um com a qualidade a vermelho também: a Meta
+ * disse-o com o canal por ligar, e o `SQL_RESTRINGIR` só actua num `ativo`. Um desligado não se liga aqui.
+ */
+const LIGAR = `
+       estado = CASE WHEN c.motivo_restricao IS NULL AND c.quality_rating IS DISTINCT FROM 'red' THEN 'ativo' ELSE 'restrito' END,
+       motivo_restricao = coalesce(c.motivo_restricao, CASE WHEN c.quality_rating = 'red' THEN 'quality' END)`;
 
 /** Corre na transacção da activação: a loja activa e o canal ligado são um facto. */
 export const SQL_LIGAR_CANAIS = `
-UPDATE platform.tenant_channels c SET estado = ${LIGADO} WHERE c.tenant_id = $1 AND c.estado = 'pendente'`;
+UPDATE platform.tenant_channels c SET ${LIGAR}
+ WHERE c.tenant_id = $1 AND c.estado = 'pendente'`;
 
 /**
  * Os canais `pendente` de lojas que já vendem: as activadas antes do KAM-547, um número novo de uma loja activa e um
- * que a Meta desligou antes da activação e repôs depois. Não toca num número que a KAMBÁ ainda não confirmou (KAM-541).
+ * que a Meta desligou antes da activação e repôs depois. Não toca num número que a KAMBÁ ainda não confirmou (KAM-541), nem
+ * enquanto o dono recomeça a ligação e o guia não tem número.
  */
 export const SQL_LIGAR_CANAIS_ESQUECIDOS = `
-UPDATE platform.tenant_channels c SET estado = ${LIGADO}
+UPDATE platform.tenant_channels c SET ${LIGAR}
   FROM platform.tenants t
  WHERE t.id = c.tenant_id AND t.estado IN ('ativo', 'restrito') AND c.estado = 'pendente'
    AND NOT EXISTS (SELECT 1 FROM platform.onboarding_guia g
-                    WHERE g.tenant_id = c.tenant_id AND g.phone_number_id = c.phone_number_id
-                      AND NOT g.numero_confirmado)
+                    WHERE g.tenant_id = c.tenant_id AND NOT g.numero_confirmado
+                      AND coalesce(g.phone_number_id, c.phone_number_id) = c.phone_number_id)
 RETURNING c.id::text AS id`;
 
 export class CanaisSql implements CanaisDaLoja {
