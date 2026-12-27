@@ -14,10 +14,14 @@ Um numero e uma aplicacao aprovada pela Meta so os da o KAM-102.
 from __future__ import annotations
 
 import importlib.util
+import os
+import re
 import secrets
 import subprocess
+import sys
 import unittest
 import uuid
+from unittest import mock
 
 import semente_dev
 from tests_entrada import node
@@ -25,6 +29,11 @@ from tests_integracao.base import porta_livre, url_da_base
 from tests_jornadas.invariantes import Cliente, InvarianteViolada, esperar
 from tests_jornadas.partes import parte
 from tests_jornadas.pilha import RAIZ, TEXTO_DO_AVISO, Pilha
+from tests_jornadas.pilha_da_loja import PilhaDaLoja
+
+from k3s_staging import activacao_da_loja, jornada, valores  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
+
+FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
 #: Tantos como o `CATALOGO_MINIMO`.
 ARTIGOS = (
@@ -222,3 +231,21 @@ class ActivacaoDaLoja(unittest.TestCase):
         if not esperar(lambda: len(cliente.respostas_do_agente()) > antes):
             raise InvarianteViolada("I1: a loja activa nao respondeu a um cliente")
         cliente.exigir_substitutas()
+
+    def test_02_a_medicao_de_staging_passa_e_repoe_a_loja(self) -> None:
+        """O texto que corre em `staging` (`activacao-da-loja`), contra a loja que o ensaio de cima activou."""
+        loja = self.pilha.LOJA
+        base = {nome: os.environ[nome] for nome in ("POSTGRES_USER", "KAMBA_DB_NAME")}
+        with mock.patch.object(jornada, "TENANT", loja.TENANT):
+            texto = activacao_da_loja.guiao("staging", [sys.executable, str(FALSO)], {**valores.Configuracao(RAIZ).valores, **base})
+        for constante, aqui in (("SOSSEGO", 2), ("SILENCIO", 5)):
+            texto, trocas = re.subn(rf"^{constante} = \d+$", f"{constante} = {aqui}", texto, flags=re.M)
+            self.assertEqual(trocas, 1, constante)
+        feito = subprocess.run(
+            [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=420,
+            env={**os.environ, "KAMBA_PILHA_DA_LOJA": PilhaDaLoja.estado(self.pilha)},
+        )
+        self.assertEqual(feito.returncode, 0, f"{feito.stdout[-3000:]}\n{feito.stderr[-1500:]}")
+        self.assertIn('"passo": "a loja activou-se e o canal ligou-se"', feito.stdout)
+        self.assertEqual(self._estado(), ("activo", "ativo", "ativo"))
+        self.assertEqual(self.pilha.ler("SELECT count(*) FROM platform.catalog_ingestions WHERE confirmado_por = 'medicao-547'"), [[0]])
