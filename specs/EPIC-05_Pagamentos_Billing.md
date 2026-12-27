@@ -78,6 +78,8 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-519](tickets/KAM-519.md) | Confirmar a conta bancária deixa de se bloquear com a troca do dono e com a paragem da loja | fix | S | P2 | KAM-402, KAM-497 |
 | [KAM-523](tickets/KAM-523.md) | Quem envia um ficheiro com o pedido já pago tem uma só resposta, e com saída | fix | S | P2 | KAM-384, KAM-402 |
 | [KAM-525](tickets/KAM-525.md) | Depois de confirmar no painel, um valor escrito no WhatsApp não confirma o pedido de outro cliente | fix | S | P1 | KAM-403, KAM-410 |
+| [KAM-533](tickets/KAM-533.md) | Os pagamentos são verificados todos os dias, e uma anomalia chega a uma pessoa | fix | M | P1 | KAM-053, KAM-060, KAM-484 |
+| [KAM-534](tickets/KAM-534.md) | A mensalidade da loja cobra-se, avisa-se e regulariza-se sem ninguém se lembrar dela | feature | L | P2 | KAM-058, KAM-059, KAM-439, KAM-483, KAM-484, KAM-530 |
 
 ---
 
@@ -188,7 +190,7 @@ Testes: unit, integração (trigger, RLS, migração), contrato (FakeProvider). 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-052, KAM-004, KAM-008 |
-| Bloqueia | KAM-054, KAM-056, KAM-060, KAM-175, KAM-197 |
+| Bloqueia | KAM-054, KAM-056, KAM-060, KAM-175, KAM-197, KAM-533 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§5, §6, §7, §8), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§6.1), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.3, §4.5), ADR-009, ADR-013, ADR-015 |
 
@@ -1195,7 +1197,7 @@ Não escrevas adaptador; não inventes preços, prazos nem limites. Entrega: rel
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-055, KAM-015, KAM-059, ext:KAM-101 |
-| Bloqueia | — |
+| Bloqueia | KAM-534 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§11.2), `../docs/tecnica/00_Arquitectura_Solucao.md` (§6.2, D10), `../docs/tecnica/03_Core_Comercio_Medusa.md` (§12), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§4, Art. 16.º Lei 15/03), ADR-017 |
 
@@ -1367,7 +1369,7 @@ Testes: unit (calendário), integração (ciclo completo), idempotência. PR com
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-052, KAM-054, KAM-009 |
-| Bloqueia | KAM-058 |
+| Bloqueia | KAM-058, KAM-534 |
 | Responsável sugerido | Responsável de Produto |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§10.4, §11, §12, §13), `../docs/tecnica/00_Arquitectura_Solucao.md` (ADR-017, §6.2), `../docs/tecnica/08_Seguranca_Conformidade.md` (§8.8, §8.10), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§5, §6, §7) |
 
@@ -1540,7 +1542,7 @@ Testes: unit, integração (FakeProvider/Manual), idempotência, G-1 nos dois se
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-053, KAM-054 |
-| Bloqueia | KAM-404 |
+| Bloqueia | KAM-404, KAM-533 |
 | Responsável sugerido | Engenheiro de Pagamentos |
 | Documentos de referência | `../docs/tecnica/04_Pagamentos_Liquidacao_AntiFraude.md` (§7.2, §8, §9, §14), `../docs/tecnica/08_Seguranca_Conformidade.md` (§4.6), `../docs/tecnica/evidencia/E2_Pagamentos_Angola.md` (§4), ADR-013 |
 
