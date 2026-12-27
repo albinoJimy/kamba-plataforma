@@ -290,6 +290,17 @@ class TestPainelDoDia(EncomendasDoCom):
         self.recebi(encomenda, self.dono, TOTAL - TOTAL // 4)
         self.assertIsNone(self.accao(encomenda))
 
+    def test_com_a_cobranca_expirada_nao_pede_o_resto(self) -> None:
+        """KAM-510. Entre a cobranca expirar e a encomenda expirar, a base ja recusa a confirmacao do resto."""
+        encomenda = self.encomenda("aguarda_pagamento", cobranca="manual")
+        self.paguei(encomenda)
+        for _ in range(2):
+            self.recebi(encomenda, self.dono, TOTAL // 4)
+        ver = lambda: self.chamar("get-order", {"order_id": encomenda}, actor="dono")[1]["valor"]  # noqa: E731
+        self.assertEqual(ver()["recebidoMinor"], str(TOTAL // 4))
+        self.na_base("UPDATE platform.payment_charges SET estado = 'expirada' WHERE order_id = %s", encomenda)
+        self.assertNotIn("recebidoMinor", ver())
+
     def test_a_recusa_fecha_a_ronda_e_a_declaracao_nova_abre_outra(self) -> None:
         self.limites(manual_dupla_acima_minor=TOTAL - 1)
         encomenda = self.encomenda("aguarda_pagamento", cobranca="manual")

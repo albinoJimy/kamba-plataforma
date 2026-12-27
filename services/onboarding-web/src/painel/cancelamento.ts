@@ -17,7 +17,7 @@ import type { Hono } from "hono";
 import type { Actor, Encomenda, Resposta } from "./comercio.ts";
 import { lerAte } from "./importacao.ts";
 import type { MotivoDeErro } from "./metricas.ts";
-import { diaEmLuanda, escapar, horaEmLuanda, kz } from "./pagina.ts";
+import { dataEmLuanda, escapar, horaEmLuanda, kz } from "./pagina.ts";
 import { actor, type ContextoDoPainel } from "./rotas_comum.ts";
 
 /** Quantos pedidos se mostram, do mais antigo ao mais novo. Os outros aparecem à medida que se respondem. */
@@ -91,7 +91,7 @@ export function parteDosPedidos(pedidos: readonly PedidoPorDecidir[] | null): st
   if (pedidos.length === 0) return "";
   const linhas = pedidos.map(
     (p) =>
-      `<li><a href="/painel/encomendas/${encodeURIComponent(p.orderId)}">${escapar(p.numeroPublico)}</a>, ${escapar(kz(p.totalMinor))}, pedido a ${escapar(diaEmLuanda(p.pedidoAt))} às ${escapar(horaEmLuanda(p.pedidoAt))}</li>`,
+      `<li><a href="/painel/encomendas/${encodeURIComponent(p.orderId)}">${escapar(p.numeroPublico)}</a>, ${escapar(kz(p.totalMinor))}, pedido a ${escapar(dataEmLuanda(p.pedidoAt))} às ${escapar(horaEmLuanda(p.pedidoAt))}</li>`,
   );
   return `<div class="cartao" data-cancelamentos><p class="aviso">Clientes que pediram para cancelar uma encomenda paga, e esperam pela sua resposta:</p><ul>${linhas.join("\n")}</ul></div>`;
 }

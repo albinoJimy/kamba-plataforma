@@ -601,14 +601,14 @@ export const devolvidoDosQueFaltaram = (o: string): string => `(SELECT coalesce(
 
 /**
  * O que a loja já confirmou de um pagamento que ainda não fechou (KAM-510). `null` sem cobrança por
- * fechar. É o que o dono escreveu, e por isso pode mostrar-se-lhe; o que falta diria o total (KAM-403).
+ * fechar, ou com ela expirada: aí já não se confirma o resto. É o que o dono escreveu, e por isso pode mostrar-se-lhe; o que falta diria o total (KAM-403).
  */
 export const recebidoPorConcluir = (o: string): string => `(SELECT x.recebido_minor
             FROM (SELECT p.id FROM platform.payment_charges p
                    WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id
                      AND ${o}.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
                    ORDER BY p.tentativa DESC LIMIT 1) u
-           CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x)`;
+           CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x WHERE x.situacao <> 'expirado')`;
 
 /** Onde vai a entrega (KAM-408): `em_transito`, `falhada` ou `entregue`. `null` se ainda não saiu. */
 export const entregaDaEncomenda = (o: string): string => `(SELECT d.estado FROM platform.order_deliveries d
@@ -752,7 +752,7 @@ export const SQL_LISTAR = `
                ORDER BY p.tentativa DESC
                LIMIT 1) u
        CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x
-       WHERE orders_mirror.estado IN ('criada', 'aguarda_pagamento', 'pendente_confirmacao', 'expirada')
+       WHERE orders_mirror.estado IN ('criada', 'aguarda_pagamento', 'expirada')
     ) s ON true
    WHERE tenant_id = $1
      AND deleted_at IS NULL

@@ -71,7 +71,7 @@ export const SQL_FILA_DO_DIA = `
       LEFT JOIN LATERAL (
              SELECT u.*, CASE WHEN u.a_confirmar THEN u.falta END AS falta_alguem
                FROM (SELECT ${FALTA_ALGUEM} AS falta,
-                            (SELECT s.recebido_minor FROM platform.cobranca_situacao(c.id) s) AS recebido_minor,
+                            (SELECT s.recebido_minor FROM platform.cobranca_situacao(c.id) s WHERE s.situacao <> 'expirado') AS recebido_minor,
                             c.estado = 'pendente_confirmacao' OR (c.estado = 'emitida' AND
                               (SELECT s.situacao FROM platform.cobranca_situacao(c.id) s) = 'sem_resposta') AS a_confirmar
                        FROM platform.payment_charges c

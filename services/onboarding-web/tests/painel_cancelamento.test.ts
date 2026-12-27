@@ -81,7 +81,7 @@ test("os pedidos por responder abrem a página das encomendas, seja qual for o f
   for (const caminho of ["/painel/encomendas", "/painel/encomendas?estado=entregue"]) {
     const html = await ler(caminho);
     assert.match(html, /data-cancelamentos/);
-    assert.match(html, new RegExp(`href="/painel/encomendas/${ORDEM}">ES&lt;00001</a>, 12.500 Kz, pedido a 2026-12-24 às 00:30`));
+    assert.match(html, new RegExp(`href="/painel/encomendas/${ORDEM}">ES&lt;00001</a>, 12.500 Kz, pedido a 24/12/2026 às 00:30`));
   }
 });
 

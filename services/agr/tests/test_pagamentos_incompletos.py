@@ -388,6 +388,14 @@ class TestComAConversaNumColega(guardados.ComGuardados):
         self.assertEqual((self.textos, self.linhas), ([], [("calado", "ja_nao_e_verdade")]))
 
 
+class ForaDoPrazo(Tools):
+    async def invoke(self, ctx: Any, nome: str, argumentos: dict[str, Any], **mais: Any) -> Any:
+        dado = await super().invoke(ctx, nome, argumentos, **mais)
+        if nome != "declarar_pagamento":
+            return dado
+        return replace(dado, data={**dado.data, "order_id": A.order_id, "numero_publico": A.numero_publico})
+
+
 class TestOClienteNaConversa(unittest.TestCase):
     PERGUNTA = "como está a minha encomenda?"
 
@@ -447,6 +455,10 @@ class TestOClienteNaConversa(unittest.TestCase):
         c = self.conversa("parcial", 1_000_000, 1_450_000)
         c.diz("já paguei")
         self.assertIn(partes + "Valor por confirmar: 14 500 Kz", c.ecra)
+        # Nem quem o disse e ainda nao teve resposta da loja: o texto diz-lhe que nao pague outra vez.
+        c = self.conversa("sem_resposta", 1_000_000, 1_450_000)
+        c.diz(self.PERGUNTA)
+        self.assertIn(partes + "Valor por confirmar: 14 500 Kz", c.ecra)
         # Com o prazo passado ja nao se paga: fica so o recebido.
         c = Conversa(replace(A, cobranca_vencida=True, pagamento=pc.ler(pagamento("parcial", 1_000_000, 1_450_000, ONTEM))))
         c.diz(self.PERGUNTA)
@@ -505,18 +517,19 @@ class TestOClienteNaConversa(unittest.TestCase):
     def test_ja_paguei_num_pedido_que_expirou_nao_manda_comprar_outra_vez(self) -> None:
         n = A.numero_publico
 
-        class ForaDoPrazo(Tools):
-            async def invoke(self, ctx: Any, nome: str, argumentos: dict[str, Any], **mais: Any) -> Any:
-                dado = await super().invoke(ctx, nome, argumentos, **mais)
-                if nome != "declarar_pagamento":
-                    return dado
-                return replace(dado, data={**dado.data, "order_id": A.order_id, "numero_publico": n})
-
         c = Conversa(tools=ForaDoPrazo(pm.FORA_DO_PRAZO, **{n: "expirada"}), revisao=True, encomendas_expiradas=mock.Mock())
         c.toca(f"pago:{n}")
         self.assertEqual(c.tools.de("declarar_pagamento"), [{"pedido": n}])
         self.assertIn(textos.TEXTOS_DA_CONSULTA["prazo_passou"], c.ecra)
         self.assertEqual(c.botoes, ("falar_com_humano",))
+
+    def test_ja_paguei_fora_do_prazo_diz_o_que_a_loja_ja_recebeu(self) -> None:
+        """KAM-510. So o recebido: o que falta ja nao se paga."""
+        vencida = replace(A, cobranca_vencida=True, pagamento=pc.ler(pagamento("parcial", 1_000_000, 1_450_000, ONTEM)))
+        c = Conversa(vencida, tools=ForaDoPrazo(pm.FORA_DO_PRAZO))
+        c.toca(f"pago:{A.numero_publico}")
+        self.assertIn("Valor recebido: 10 000 Kz\n" + textos.TEXTOS_DA_CONSULTA["prazo_passou"], c.ecra)
+        self.assertNotIn("14 500", c.ecra)
 
     def test_um_botao_antigo_de_um_pedido_que_expirou_nao_deixa_pagar(self) -> None:
         """Expirada: sem «Tentar outra vez», e com o «Refazer pedido» do KAM-398."""
