@@ -89,7 +89,7 @@ servicos:
     - nome: o lote
       maximo: 1
       porque: uma volta em serie
-  gwy:
+  gwy-canais:
     - nome: a rota interna dos canais (KAM-443)
       ficheiro: services/gwy/src/canais_internos.ts
       texto: "const LIGACOES_DOS_CANAIS = #;"

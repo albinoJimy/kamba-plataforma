@@ -24,8 +24,17 @@ DISPENSAS = {
     "offboarding-dados": "so serve `/healthz`; as metricas das fases sao do `onboarding-lote` (KAM-210)",
 }
 
+#: As dos servicos que so `staging` corre.
+SO_EM_STAGING = {
+    "gwy-canais": "so serve `/healthz` e a rota que liga um numero: um pedido por loja nova, e a falha diz-se no registo (KAM-515)",
+}
+
 #: Portas que nenhuma variavel do compose diz: a interna do `gwy` e a de omissao do `server.ts` dele.
 POR_OMISSAO = {("gwy", 3010)}
+
+
+def dispensas(ambiente: str) -> dict[str, str]:
+    return DISPENSAS | (SO_EM_STAGING if ambiente == "staging" else {})
 
 
 def alvos(configuracao: dict) -> dict[str, set[int]]:
@@ -82,14 +91,14 @@ class TestAlvos(unittest.TestCase):
     def test_todos_os_processos_tem_alvo_ou_dispensa(self) -> None:
         for ambiente, ficheiro in self.composes.items():
             with self.subTest(ambiente):
-                self.assertEqual(problemas(ficheiro, self.raspados, DISPENSAS), [])
+                self.assertEqual(problemas(ficheiro, self.raspados, dispensas(ambiente)), [])
 
     def test_sem_o_alvo_falha(self) -> None:
         for nome in ("pay", "com-pagamentos", "worker-canal-hnd"):
             for ambiente, ficheiro in self.composes.items():
                 with self.subTest(nome, ambiente=ambiente):
                     menos = {k: v for k, v in self.raspados.items() if k != nome}
-                    self.assertEqual(problemas(ficheiro, menos, DISPENSAS), [f"{nome}: sem alvo nem dispensa"])
+                    self.assertEqual(problemas(ficheiro, menos, dispensas(ambiente)), [f"{nome}: sem alvo nem dispensa"])
 
     def test_sem_a_dispensa_falha(self) -> None:
         self.assertEqual(

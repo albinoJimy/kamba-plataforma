@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.275 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.277 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6739,7 +6739,7 @@ decisão do fundador de 2026-12-26.
 |---|---|---|---|
 | Ligação da rota à base | `KAMBA_GWY_CANAIS_DB_URL` | — | *proposta*. Do `kamba_batch`, que cada transacção confere. No máximo duas ligações por réplica |
 | Credencial da rota | `gwy_canais_token`, no cabeçalho `x-kamba-interno` | — | *proposta*. Quem chama o `POST /internal/channels` apresenta-a; hoje só o `onboarding-web`. Sem ela, ou com outra, 401 antes de se ler o corpo |
-| O que o arranque diz | `canais_internos_montados`, `canais_internos_sem_meta`, `canais_internos_desligados`, `canais_internos_mal_configurados` | — | *proposta*. Desfechos de registo, com o que falta em `error_code`. Só os dois primeiros servem a rota; os outros dão 404 e não param o *webhook* |
+| O que o arranque diz | `canais_internos_montados`, `canais_internos_sem_meta`, `canais_internos_desligados`, `canais_internos_mal_configurados` | — | *proposta*. Desfechos de registo, com o que falta em `error_code`. Só os dois primeiros servem a rota; nos outros o `gwy-canais` sai com 1 (§3.149) |
 | O GWY não tem com que falar com a Meta | registo `canal_sem_meta`, resposta 503 | — | *proposta*. Falta o `KAMBA_META_APP_ID`, a `doppler_meta_tokens_escrita` ou a `kek_token_cliente`. O `code` do dono não chega a sair |
 | Uma ligação que falhou a meio | linha `falhado` da `channel_onboarding`, com `recursos_criados` | — | *proposta*. Conta para a janela dos sete dias, e a lista diz o que ficou por desfazer fora da base. Volta a `iniciado` com um `code` novo; até aqui era devolvida como repetição, sem canal |
 
@@ -6754,6 +6754,16 @@ decisão do fundador de 2026-12-26.
 | Repetir um teste que já passou | motivo `teste_feito`, resposta 409 | — | *proposta*. A loja espera pelo go-live com o teste feito, e repeti-lo só o podia estragar |
 | O aviso, fora de `prod` | registo `activacao_com_aviso_de_go_live` | — | *proposta*. A loja activou-se e em `prod` não se activava |
 | Os casos das duas linguagens | `policy/golive.casos.json` | — | *proposta*. Correm-nos o Python dos semeadores e o TypeScript da activação |
+
+### 3.149 O processo que liga o número, fora do *webhook* (KAM-515)
+
+*Emenda 1.277, **proposta**.* Sem DDL.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Processo da rota que liga o número | `gwy-canais` | a app interna do `gwy` | *proposta*. Da imagem do `gwy`, só na rede interna e com uma réplica. É o único dos dois com a `KAMBA_GWY_CANAIS_DB_URL`, a `kek_token_cliente` e a `doppler_meta_tokens_escrita` |
+| Porta dele | `GWY_CANAIS_PORT` | — | *proposta*. 3016 por omissão. Serve o `/healthz` e a rota, sem `/metrics` |
+| Processo dos canais que não atende | registo `canais_sem_resposta` | um erro 500 ao dono | *proposta*. Do `onboarding-web`. O guia passa a `falhado` com `ligacao_recusada`, e a vaga volta |
 
 ## 4. Itens que continuam por decidir
 
@@ -7050,3 +7060,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.273 | Dezembro 2026 | **Emenda (*proposta*), KAM-440: a encomenda que ficou sem resposta.** §3.145 nova: a rota `/internal/order-by-intent`, o evento `conversation.order_uncertain`, a chave `cart.incerta` e a flag `KAMBA_ENCOMENDA_INCERTA`, desligada por omissão. Os tipos do Piloto passam a cinquenta e cinco, as rotas internas do COM a cinquenta e três e o grafo do Vendedor a 1.27.0. DDL na revisão `0152`, só uma subscrição. | Equipa KAMBÁ (redigido por agente) |
 | 1.274 | Dezembro 2026 | **Emenda (*proposta*), KAM-443: a rota que liga o número, no processo que corre.** §3.146 nova: a `KAMBA_GWY_CANAIS_DB_URL`, a credencial `gwy_canais_token` e os quatro desfechos do arranque do GWY. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.275 | Dezembro 2026 | **Emenda (*proposta*), KAM-442: o que falta a uma loja para abrir.** §3.147 nova: as oito faltas do gate de go-live, o motivo `golive_em_falta` e os dois registos da activação. As três condições não mudam. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.277 | Dezembro 2026 | **Emenda (*proposta*), KAM-515: o processo que liga o número, fora do *webhook*.** §3.149 nova: o `gwy-canais` e a `GWY_CANAIS_PORT`. §3.146: sem configuração, o processo da rota sai com 1. O registo `canais_sem_resposta`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

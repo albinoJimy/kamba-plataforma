@@ -419,6 +419,8 @@ def pod(
         "securityContext": do_pod(servico.gid) | ({"supplementalGroups": list(servico.grupos)} if servico.grupos else {}),
         "volumes": volumes,
     }
+    if servico.prazo_de_saida is not None:
+        especificacao["terminationGracePeriodSeconds"] = servico.prazo_de_saida
     if espera_pela_base(servico):
         # KAM-321: a marca diz que a base esta preparada; a espera, que a rede do Pod ja chega a ela.
         especificacao["initContainers"] = [contentor_de_espera()]
@@ -432,9 +434,10 @@ def pod(
 #: antigo parar. O `com` so serve pedidos: nao consome filas nem tem tarefas periodicas, cada escrita e uma
 #: transaccao na base, e a importacao em fundo tranca a linha e confirma a marca. A prova dos que ficam de
 #: fora esta no `docs/evidencia/KAM-459.md`. O `proxy-tls` (KAM-490) so encaminha pedidos: nao consome filas, nao
-#: guarda nada em disco nem ocupa uma porta do no; a prova esta no `docs/evidencia/KAM-490.md`. Um nome novo aqui
+#: guarda nada em disco nem ocupa uma porta do no; a prova esta no `docs/evidencia/KAM-490.md`. O `gwy-canais` (KAM-515)
+#: so serve pedidos, e a rota dele correu ate aqui nas duas replicas do `gwy`: a prova esta no ticket. Um nome novo aqui
 #: pede a mesma prova, e a de que acaba os pedidos a meio ao parar.
-SOBREPOEM = frozenset({"com", BORDA_SERVICO})
+SOBREPOEM = frozenset({"com", "gwy-canais", BORDA_SERVICO})
 
 
 def troca(servico: fonte.Servico) -> dict:

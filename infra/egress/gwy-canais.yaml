@@ -1,0 +1,28 @@
+# Lista de saidas de `gwy-canais` — KAM-067 criterio 9; servico do KAM-515.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai. As duas sairam do
+# `services/gwy/egress.yaml` com a rota que liga o numero de uma loja: o processo do
+# *webhook* deixou de falar com o cofre.
+version: 1
+servico: gwy-canais
+por_omissao: negar
+destinos:
+  - fqdn: graph.facebook.com
+    porta: 443
+    protocolo: https
+    razao: >-
+      A troca do `code` do Embedded Signup e a subscricao do WABA. Destino de
+      transferencia internacional ja reconhecido (ADR-008), o mesmo do `gwy`.
+    ticket: KAM-443
+
+  - fqdn: api.doppler.com
+    porta: 443
+    protocolo: https
+    razao: >-
+      O *token* de cada WABA que a rota liga: grava-se no projecto Doppler
+      `kamba-meta-tokens`, le-se de volta e apaga-se na compensacao, com o *token* de
+      escrita dele (decisao do fundador de 2026-12-09, bloco do KAM-248). So sai com o
+      `KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA` no ambiente. Vai cifrado: a KEK fica no
+      ambiente. O Doppler e subprocessador «sem dados pessoais» (`docs/tecnica/08`
+      §8.3); a forma da API e NAO VERIFICADO.
+    ticket: KAM-443

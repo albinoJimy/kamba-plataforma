@@ -558,7 +558,7 @@ function montarGuia(): OpcoesDoGuia | undefined {
     casos,
     repositorio: repositorioDoGuia,
     capacidade: lista,
-    ligador: new LigadorPorHttp(valores.gwy, () => secrets.get(REF_DA_CREDENCIAL_DOS_CANAIS)), // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DOS_CANAIS do ligador.ts e a dona do nome; alcanca gwy_canais_token
+    ligador: new LigadorPorHttp(valores.gwy, () => secrets.get(REF_DA_CREDENCIAL_DOS_CANAIS), fetch, (erro) => log.excepcao(erro, "canais_sem_resposta")), // kamba:secrets-inventory dinamico a constante REF_DA_CREDENCIAL_DOS_CANAIS do ligador.ts e a dona do nome; alcanca gwy_canais_token
     gates: portas.gates,
     revisao: portas.revisao,
     pagamento: { verificar: async () => "desconhecido" },

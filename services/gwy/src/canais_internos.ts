@@ -3,19 +3,18 @@
  *
  * O `canais.ts` diz o que a rota responde; este ficheiro diz com que é que ela corre
  * no processo a sério: a transacção como `kamba_batch`, a Graph, e o cofre que guarda
- * o *token* de cada WABA. O `server.ts` passa o resultado à `criarAppDeMetricas`, e
- * **nunca** à `createApp`, que é a app pública.
+ * o *token* de cada WABA. Só o `canais_servidor.ts` o importa: o `server.ts` recebe a
+ * Internet e não pode ter nada disto no processo (KAM-515).
  *
- * ## Uma configuração em falta não derruba o processo, e di-lo no arranque
+ * ## O arranque diz o que falta
  *
- * Este processo recebe o *webhook* da Meta de todas as lojas. Sair por causa da rota
- * que liga lojas novas parava as que já vendem. Por isso o arranque regista um de
- * quatro desfechos, e só dois servem a rota:
+ * Regista um de quatro desfechos, e só dois servem a rota. Nos outros dois o processo
+ * sai com 1:
  *
  *     canais_internos_montados          tudo o que é preciso
  *     canais_internos_sem_meta          a rota responde, e uma ligação nova dá 503
- *     canais_internos_desligados        sem credencial e sem base: 404
- *     canais_internos_mal_configurados  só uma das duas, ou a URL não serve: 404
+ *     canais_internos_desligados        sem credencial e sem base
+ *     canais_internos_mal_configurados  só uma das duas, ou a URL não serve
  *
  * O `error_code` diz o que falta, por uma etiqueta fixa. Nenhum valor sai no registo.
  *
@@ -224,15 +223,14 @@ export interface OpcoesDosCanais {
   readonly portas?: PortasDeEnsaio;
 }
 
-/** Sem rota: o processo serve o resto. */
+/** Sem rota: quem arranca sai. */
 function fora(desfecho: DesfechoDosCanais): CanaisInternos {
   return { desfecho, canais: undefined, fechar: async () => {} };
 }
 
 /**
- * Monta as dependências reais da rota, ou diz no registo porque não as há. **Nunca
- * levanta**: um cofre que falha aqui, ou uma `META_GRAPH_VERSION` sem forma, deixava
- * o *webhook* de todas as lojas sem processo.
+ * Monta as dependências reais da rota, ou diz no registo porque não as há. Não levanta:
+ * um cofre que falha aqui, ou uma `META_GRAPH_VERSION` sem forma, sai pela mesma etiqueta.
  */
 export async function montarCanaisInternos(o: OpcoesDosCanais): Promise<CanaisInternos> {
   try {

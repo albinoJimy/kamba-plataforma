@@ -59,12 +59,13 @@ class TestOTodo(unittest.TestCase):
 
     def test_ha_o_que_conferir(self):
         """Um verde sobre nada nao prova nada."""
-        # KAM-310: de 27 para 28, com o `privacidade`; KAM-333: 29, com o `worker-canal-hnd`; KAM-404: 30, com o `com-reembolsos`.
-        self.assertEqual(len(SERVICOS), 30)
+        # KAM-310: de 27 para 28, com o `privacidade`; KAM-333: 29, com o `worker-canal-hnd`; KAM-404: 30, com o `com-reembolsos`;
+        # KAM-515: 31, com o `gwy-canais`.
+        self.assertEqual(len(SERVICOS), 31)
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
-            {"gwy", "agr", "litellm", "onboarding-lote", "onboarding-web", "worker-canal-entrada", "worker-canal-consumidor", "worker-canal-hnd", "pay"},
+            {"gwy", "gwy-canais", "agr", "litellm", "onboarding-lote", "onboarding-web", "worker-canal-entrada", "worker-canal-consumidor", "worker-canal-hnd", "pay"},
         )
 
 
@@ -147,6 +148,7 @@ class TestPropriedades(unittest.TestCase):
             "o cpu": lambda i, m, c: c["resources"]["limits"].update(cpu="64"),
             "as replicas": lambda i, m, c: i["spec"].update(replicas=7),
             "a troca": lambda i, m, c: i["spec"].update(strategy={"type": "OnDelete"}),
+            "o prazo de saida": lambda i, m, c: m["spec"].update(terminationGracePeriodSeconds=7),
             "o ambiente": lambda i, m, c: c.update(env=[{"name": "X", "value": "y"}]),
             "a entrada": lambda i, m, c: c.update(command=["/bin/false"]),
             "o comando": lambda i, m, c: c.update(args=["outro"]),

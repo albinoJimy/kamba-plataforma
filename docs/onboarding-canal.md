@@ -118,16 +118,19 @@ para a linha de outro *tenant* **não abre**. Isso não é zelo — mover um
 `token_ref` de A para a linha de B é uma escrita que a base aceita, porque o
 `GRANT UPDATE` da `0001` concede essa coluna a `kamba_app`.
 
-### 2.6 A rota vive na app interna do GWY
+### 2.6 A rota vive num processo só dela
 
 Esta rota **cria canais** e o `tenant_id` vem no corpo. Na porta pública —
 alcançável da Internet por desenho (ADR-001) — quem lhe chegasse podia ligar um
-número ao *tenant* que quisesse. É a mesma razão que tirou o `/metrics` de lá na
-revisão adversarial do KAM-013, com mais em jogo: ali lia-se a profundidade da
-fila, aqui escrevia-se no esquema. Fechar a rede é KAM-077.
+número ao *tenant* que quisesse.
 
-**E pede uma credencial** (KAM-443): qualquer contentor da rede `app` chega à porta
-interna. Quem chama apresenta a `gwy_canais_token` no cabeçalho `x-kamba-interno`, e
+Até ao KAM-515 vivia na app interna do GWY: outra porta, o mesmo processo. A porta
+separa os pedidos e não separa as chaves. Quem tomasse o processo do *webhook* tinha a
+base como `kamba_batch`, a KEK dos *tokens* e o *token* que os escreve no cofre. Agora
+serve-a o `gwy-canais`, na imagem do GWY e sem rota na borda.
+
+**E pede uma credencial** (KAM-443): qualquer contentor da rede `app` chega ao
+`gwy-canais`. Quem chama apresenta a `gwy_canais_token` no cabeçalho `x-kamba-interno`, e
 sem ela a resposta é 401 antes de se ler o corpo.
 
 **E o `tenant_id` no corpo não contradiz o ADR-010**: este corpo não é texto de
@@ -147,22 +150,25 @@ atribuiu. Três consequências:
 * `kamba_app` fica com **`SELECT` e mais nada**: o painel da loja lê em que fase
   está o seu canal.
 
-### 2.8 Como corre no processo (KAM-443)
+### 2.8 Como corre no processo (KAM-443, KAM-515)
 
 Até ao KAM-443 o `server.ts` não montava a rota, e um pedido verdadeiro dava 404: só os
-testes a montavam. Agora monta-a `services/gwy/src/canais_internos.ts`, com o que o
-ambiente tiver, e o arranque regista um de quatro desfechos:
+testes a montavam. Agora arranca-a o `services/gwy/src/canais_servidor.ts`, com o que o
+`canais_internos.ts` montar do ambiente, e regista um de quatro desfechos:
 
 | Desfecho | Quando | A rota |
 |---|---|---|
 | `canais_internos_montados` | há base, credencial e configuração da Meta | serve |
 | `canais_internos_sem_meta` | falta o `KAMBA_META_APP_ID`, a `doppler_meta_tokens_escrita` ou uma `kek_token_cliente` que cifre | uma ligação nova dá **503**, antes de o `code` sair |
-| `canais_internos_desligados` | nem base nem credencial | 404 |
-| `canais_internos_mal_configurados` | só uma das duas, ou a URL não serve | 404 |
+| `canais_internos_desligados` | nem base nem credencial | o processo sai com 1 |
+| `canais_internos_mal_configurados` | só uma das duas, ou a URL não serve | o processo sai com 1 |
 
-Nenhum deles pára o processo: o mesmo GWY recebe o *webhook* de todas as lojas. O preço
-é que esse processo passa a ter uma ligação `kamba_batch` e a KEK dos *tokens* no
-ambiente. Separar a rota num processo próprio é a alternativa, e está por decidir.
+O processo do *webhook* não tem nenhuma destas variáveis nem o código que as lê, e três
+ensaios recusam que voltem: `services/gwy/tests/fronteira.test.ts` percorre os `import` do
+`server.ts`, `tools/compose_prod/tests/test_webhook_sem_chaves.py` tem a lista fechada do
+que o `gwy` pode receber em `staging` e em `prod`, e o `test_gwy_canais.py` arranca-o com
+as variáveis e confirma o 404 nas duas portas dele. O App Secret fica nos dois: um
+confere assinaturas, o outro troca o `code`.
 
 **Uma ligação que falha a meio** reverte na base e deixa uma linha `falhado`, escrita
 numa transacção própria: conta para a janela dos sete dias e guarda o que a compensação
@@ -176,7 +182,7 @@ cofre que passa dos 10 s mas que o cofre chegou a executar.
 Para ligar a rota a sério, o `worker-canal` precisa primeiro do *token* de **leitura** do
 projecto: sem ele, a loja liga e não consegue responder.
 
-Em `prod` a rota está desligada: nenhuma destas variáveis lá está.
+Em `prod` ninguém corre o `gwy-canais`: ligá-lo é decisão do fundador.
 
 ## 3. A compensação, e os três sítios onde se leem os «0 recursos órfãos»
 
@@ -305,6 +311,6 @@ make ci-4                                   # unidade e cobertura
 python db/gate_bd.py --suite tests          # esquema, inventário, privilégios
 python db/gate_bd.py --suite tests_isolamento   # gate 6: X-03/X-04 e catálogo
 python db/gate_bd.py --suite tests_outbound     # as três baterias do módulo
-python db/gate_bd.py --suite tests_integracao   # o server.ts verdadeiro, com a rota (KAM-443)
+python db/gate_bd.py --suite tests_integracao   # os dois processos verdadeiros (KAM-443, KAM-515)
 python db/mutacoes.py --aplicaveis          # as mutações ainda encontram o alvo
 ```

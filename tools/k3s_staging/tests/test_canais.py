@@ -1,4 +1,4 @@
-"""A rota dos canais em `staging` (KAM-443): o guiao sobre o do G2, o veredicto, e o codigo do Pod contra um GWY falso."""
+"""A rota dos canais em `staging` (KAM-443): o guiao sobre o do G2, o veredicto, e o codigo do Pod contra um processo falso."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from k3s_staging import aplicar, canais, conversa, jornada
 
 RAIZ = Path(__file__).resolve().parents[3]
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
-CERTOS = {"nao_v4": 400, "v4": 503, "sem_credencial": 401, "porta_publica": 404, "borda": 404}
+CERTOS = {"nao_v4": 400, "v4": 503, "sem_credencial": 401, "webhook": 404, "webhook_interna": 404, "borda": 404}
 
 
 class TestGuiao(unittest.TestCase):
@@ -56,10 +56,10 @@ def correr(estados: dict[str, int], contagens: tuple[str, str] = ("3", "3"), sai
 
 
 class TestMedicao(unittest.TestCase):
-    def test_passa_com_as_cinco_respostas_e_a_base_igual(self) -> None:
+    def test_passa_com_as_seis_respostas_e_a_base_igual(self) -> None:
         passou, emitidos = correr(CERTOS)
         self.assertTrue(passou, emitidos)
-        self.assertEqual(len(emitidos), 6)
+        self.assertEqual(len(emitidos), 7)
 
     def test_cada_resposta_errada_reprova(self) -> None:
         for rotulo in CERTOS:
@@ -107,10 +107,10 @@ class TestCodigoDoPod(unittest.TestCase):
                          {"nao_v4": 400, "v4": 503, "sem_credencial": 401})
         self.assertIsNone(re.search("segredo-de-ensaio", feito.stdout + feito.stderr))
 
-    def test_a_borda_nao_ve_a_credencial(self) -> None:
-        """O Caddy escreve os cabecalhos de cada pedido no registo, e so esconde os que conhece."""
-        pedido = re.search(r"pedir\('http://proxy-tls:8443', ([^,]+),", canais.NODE)
-        self.assertEqual(pedido[1], "'medicao-sem-valor'")
+    def test_nem_a_borda_nem_o_webhook_veem_a_credencial(self) -> None:
+        """O Caddy escreve os cabecalhos no registo, e so esconde os que conhece; o `gwy` ja nao a tem (KAM-515)."""
+        pedidos = dict(re.findall(r"pedir\('(http://[^']+)', ([^,]+),", canais.NODE))
+        self.assertEqual(pedidos, dict.fromkeys(("http://gwy:3000", "http://gwy:3010", "http://proxy-tls:8443"), "'medicao-sem-valor'"))
 
 
 if __name__ == "__main__":
