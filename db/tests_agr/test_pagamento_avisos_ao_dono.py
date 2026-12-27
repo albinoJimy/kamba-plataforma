@@ -256,6 +256,10 @@ class TestPorAceitar(_ComLoja):
         self.semente.execute(
             "UPDATE platform.orders_mirror SET confirmacao_dono = %s, "
             " confirmacao_dono_ate = '2026-12-28T14:30:00Z' WHERE id = %s", (estado, encomenda))
+        # O `downgrade` da 0166 recusa um prazo da loja, e o `test_passo_da_venda` desce por ela a seguir.
+        self.addCleanup(
+            self.semente.execute,
+            "UPDATE platform.orders_mirror SET confirmacao_dono_ate = NULL WHERE id = %s", (encomenda,))
 
     def opcoes(self) -> tuple[list, list]:
         self.semente.execute(
