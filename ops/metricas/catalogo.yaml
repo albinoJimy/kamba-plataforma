@@ -561,6 +561,23 @@ metricas:
     ajuda: Lojas a espera, ha tempo a mais, de que uma pessoa decida se ficam limitadas.
     etiquetas: []
 
+  # ------------------------------------- as credenciais sem dono (KAM-514)
+  - nome: cofre_sem_dono
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/cofre.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Credenciais do cofre que nada na base aponta ha pelo menos 24 horas.
+    etiquetas: []
+
+  - nome: cofre_sem_dono_ligado
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/cofre.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se este processo procura as credenciais sem dono.
+    etiquetas: []
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de

@@ -1172,6 +1172,59 @@ tests:
         exp_alerts: []
 
   - interval: 1m
+    name: "cofre_sem_dono_por_tratar: uma que passou a margem, TEM de disparar"
+    input_series:
+      - series: 'cofre_sem_dono{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x10 1x10 0x40'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: cofre_sem_dono_por_tratar
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: cofre_sem_dono_por_tratar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: com
+            exp_annotations:
+              resumo: "Ha credenciais no cofre dos tokens que nada na base aponta ha mais de um dia."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
+      - eval_time: 50m
+        alertname: cofre_sem_dono_por_tratar
+        exp_alerts: []
+
+  - interval: 1m
+    name: "cofre_sem_dono_por_medir: treze horas sem contagem, TEM de disparar"
+    input_series:
+      - series: 'cofre_sem_dono_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x1500'
+      - series: 'cofre_sem_dono{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x60 stale'
+    alert_rule_test:
+      - eval_time: 13h
+        alertname: cofre_sem_dono_por_medir
+        exp_alerts: []
+      - eval_time: 14h30m
+        alertname: cofre_sem_dono_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: com
+            exp_annotations:
+              resumo: "Ninguem conta as credenciais sem dono ha mais de treze horas; uma nova nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
+
+  - interval: 1m
+    name: "cofre_sem_dono_por_medir: desligado, nao dispara"
+    input_series:
+      - series: 'cofre_sem_dono_ligado{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x1500'
+    alert_rule_test:
+      - eval_time: 14h30m
+        alertname: cofre_sem_dono_por_medir
+        exp_alerts: []
+
+  - interval: 1m
     name: "confirmacoes_suspensas_por_ler: sem serie, TEM de disparar"
     input_series:
       - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'

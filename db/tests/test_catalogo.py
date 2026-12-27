@@ -621,6 +621,8 @@ class TestConvencoes(ComBase):
                 ("channel_quality_log", "id", "uuid", "gen_random_uuid()"),
                 # KAM-117: o episodio de churn («cha» < «chu»).
                 ("churn_signal_episode", "id", "uuid", "gen_random_uuid()"),
+                # KAM-514: o nome do segredo no cofre.
+                ("cofre_sem_dono", "nome", "text", None),
                 # KAM-115: as duas do aviso ao dono. A posicao e **depois** da
                 # `message_templates` e antes da `tenant_channels`, porque a
                 # lista esta ordenada e 'o' fica entre 'm' e 't'. As duas tem

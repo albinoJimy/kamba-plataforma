@@ -610,6 +610,32 @@ groups:
           resumo: Ha lojas a espera ha tempo a mais de que uma pessoa decida se ficam limitadas.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/limitacao-por-decidir.md
 
+      # ---------------------------------- as credenciais sem dono (KAM-514)
+      #
+      # A volta corre de 6 em 6 horas e so conta. A serie ja traz as 24 h de margem.
+      - alert: cofre_sem_dono_por_tratar
+        expr: 'max(cofre_sem_dono) > 0'
+        for: 0m
+        keep_firing_for: 15m
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ha credenciais no cofre dos tokens que nada na base aponta ha mais de um dia.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
+
+      # Duas voltas seguidas sem contagem. Um ambiente que nao le o projecto dos *tokens*
+      # nao tem nada a contar, e fica calado.
+      - alert: cofre_sem_dono_por_medir
+        expr: 'max(cofre_sem_dono_ligado) == 1 and on() absent_over_time(cofre_sem_dono[13h])'
+        for: 15m
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ninguem conta as credenciais sem dono ha mais de treze horas; uma nova nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
+
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
       # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o

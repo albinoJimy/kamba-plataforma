@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.285"
+versao_dicionario: "1.286"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -34874,6 +34874,88 @@ entradas:
       - "viva"
     nomes_nota:
       - "mapa_desactualizado"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Credencial que nada na base aponta"
+    canonico: "cofre_sem_dono, com nome, visto_desde, visto_at, revogado_at"
+    literais:
+      - "cofre_sem_dono"
+      - "nome"
+      - "visto_desde"
+      - "visto_at"
+      - "revogado_at"
+    nomes:
+      - "cofre_sem_dono"
+      - "nome"
+      - "visto_desde"
+      - "visto_at"
+      - "revogado_at"
+    nomes_nota:
+      - "tenant_id"
+      - "visto_desde"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Contar ou apagar"
+    canonico: "KAMBA_COFRE_SEM_DONO, com revogar"
+    literais:
+      - "KAMBA_COFRE_SEM_DONO"
+      - "revogar"
+    nomes:
+      - "KAMBA_COFRE_SEM_DONO"
+      - "revogar"
+    nomes_nota:
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Quantas há"
+    canonico: "cofre_sem_dono, cofre_sem_dono_ligado"
+    literais:
+      - "cofre_sem_dono"
+      - "cofre_sem_dono_ligado"
+    nomes:
+      - "cofre_sem_dono"
+      - "cofre_sem_dono_ligado"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Alertas"
+    canonico: "cofre_sem_dono_por_tratar, cofre_sem_dono_por_medir"
+    literais:
+      - "cofre_sem_dono_por_tratar"
+      - "cofre_sem_dono_por_medir"
+    nomes:
+      - "cofre_sem_dono_por_tratar"
+      - "cofre_sem_dono_por_medir"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Porque a volta parou"
+    canonico: "sem_papel_de_lote, base_sem_referencias, cofre_incompleto"
+    literais:
+      - "sem_papel_de_lote"
+      - "base_sem_referencias"
+      - "cofre_incompleto"
+    nomes:
+      - "sem_papel_de_lote"
+      - "base_sem_referencias"
+      - "cofre_incompleto"
+    nomes_nota:
+      - "error_code"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Rasto de uma revogação"
+    canonico: "secret.revoke, por kamba_batch:cofre_sem_dono"
+    literais:
+      - "secret.revoke"
+      - "kamba_batch:cofre_sem_dono"
+    nomes:
+      - "secret.revoke"
+      - "kamba_batch"
+      - "cofre_sem_dono"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

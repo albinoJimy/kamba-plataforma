@@ -228,6 +228,7 @@ import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
+import { SEM_DONO } from "./cofre.ts";
 import { RELEITURA } from "./releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./retidos.ts";
 
@@ -1378,6 +1379,8 @@ export function criarApp(
         SUSPENSAS.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
+        // KAM-514: as credenciais do cofre que nada na base aponta.
+        SEM_DONO.exposicao() +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
         METRICAS_DA_GUARDA.exposicao(),
       200,
