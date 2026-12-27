@@ -232,8 +232,10 @@ os.write(1, b'fechado'); os._exit(0)
     def test_a_memoria_do_servico_nao_se_abre_de_outro_processo(self) -> None:
         """Como na imagem, os dois com a mesma conta sem privilegios: um filho tomado nao escreve no servico."""
         texto = f"""
-import os, subprocess, sys
+import ctypes, os, subprocess, sys
 sys.path[:0] = {[p for p in sys.path if p]!r}
+# Com o Yama (o servidor do CI), o nucleo ja recusava antes: abre-se aqui, para se medir so o que e nosso.
+ctypes.CDLL(None).prctl(0x59616d61, ctypes.c_ulong(-1), *(ctypes.c_ulong(0),) * 3)
 from kamba_agr.conversor import __main__ as conversor
 abrir = [sys.executable, '-c', 'import os,sys; os.close(os.open("/proc/%s/mem" % sys.argv[1], os.O_RDWR))', str(os.getpid())]
 antes = subprocess.run(abrir, stderr=subprocess.DEVNULL).returncode
