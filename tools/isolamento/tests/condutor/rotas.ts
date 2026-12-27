@@ -3651,6 +3651,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:GET:/painel/pontos-de-stock",
   "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:POST:/painel/pontos-de-stock",
   "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock",
+  // KAM-389: as variantes de um produto.
+  "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -4032,6 +4034,20 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         fichaDo(tenant, sku, (f) => ({ desfecho: "gravada", ficha: f })),
     };
 
+    // KAM-389: as variantes de um produto, como a ficha.
+    const tenantsDasVariantes: string[] = [];
+    const variantesDo = (tenant: string, sku: string, valor: unknown) => {
+      tenantsDasVariantes.push(tenant);
+      return sku === (tenant === TENANT_DE_A_NO_PAINEL ? "arroz-de-a" : canario)
+        ? { tipo: "ok", valor }
+        : { tipo: "erro", erro: "NOT_FOUND" };
+    };
+    const variantes = {
+      lerVariantes: async (tenant: string, _actor: unknown, sku: string) =>
+        variantesDo(tenant, sku, { sku, nome: tenant === TENANT_DE_A_NO_PAINEL ? MARCADOR_DE_A : canario, versao: "v1", eixos: [], combinacoes: [] }),
+      gravarVariantes: async (tenant: string, _actor: unknown, sku: string) => variantesDo(tenant, sku, { desfecho: "gravada" }),
+    };
+
     // KAM-397: os pontos de levantamento, como as zonas.
     const PONTO_DE_A = "0000000a-0000-4000-8000-000000000397";
     const PONTO_DE_B = "0000000b-0000-4000-8000-000000000397";
@@ -4361,6 +4377,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       pontos,
       stockPorPonto,
       ficha,
+      variantes,
       devolucoes,
       preparacao,
       cancelamentos: cancelamentosDaLoja,
@@ -5259,6 +5276,28 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         p,
         gravacaoDeStock(doArtigo, reparticao(PONTO_DE_B), `chave-x01-artigo-${vez}-000000`),
         () => `sonda=${aSuaReparticao.status === 200 ? "viva" : "morta"} ${doTenantNoStock()}`,
+      );
+    }
+
+    // ---- KAM-389: as variantes do artigo de B (404). A sonda, com o de A, vai fora das entradas: da 200.
+    const dasVariantes = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("POST:/painel/produtos/:id/variantes"));
+    const gravacaoDasVariantes = (headers: Record<string, string>, chaveDoPedido: string) =>
+      gravacaoDeStock(headers, { versao: "v1", nome: "Artigo", eixos: [], combinacoes: [] }, chaveDoPedido);
+    const asSuasVariantes = await app.request(
+      "/painel/produtos/arroz-de-a/variantes",
+      gravacaoDasVariantes({ cookie: cookieDeA }, "chave-x01-variantes-sonda-00"),
+    );
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/produtos/${encodeURIComponent(canario)}/variantes`, vez);
+      tenantsDasVariantes.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[dasVariantes] as string,
+        "POST",
+        c,
+        gravacaoDasVariantes(headers, `chave-x01-variantes-${vez}-0000`),
+        () =>
+          `sonda=${asSuasVariantes.status === 200 ? "viva" : "morta"} ` +
+          `tenant=${tenantsDasVariantes.length === 1 && tenantsDasVariantes[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`,
       );
     }
 

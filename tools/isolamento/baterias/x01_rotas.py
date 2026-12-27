@@ -1230,6 +1230,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:GET:/painel/pontos-de-stock",
     "rota:onboarding-web:painel/stock_por_ponto:rotasDosPontosDeStock:POST:/painel/pontos-de-stock",
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock",
+    # KAM-389: as variantes de um produto.
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1306,6 +1308,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/stock": (404,),
     # KAM-388: gravar a ficha do `sku` de B com a sessao de A responde **so** 404.
     "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/ficha": (404,),
+    # KAM-389: como a ficha.
+    "rota:onboarding-web:painel/rotas_produtos:responder:POST:/painel/produtos/:id/variantes": (404,),
     # KAM-404. A pagina responde 200 so com os casos e as entradas de A, e o modelo e um
     # texto fixo. Resolver um caso de B responde **so** 409: para o COM, no tenant da
     # sessao, ele nao existe, e o extracto escreve no tenant de A.
@@ -1437,6 +1441,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "tenant",
                 "sessao",
                 "A ficha do produto (KAM-388) gravou-se noutro tenant que nao o da sessao: "
+                "o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("POST:/painel/produtos/:id/variantes"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "As variantes do produto (KAM-389) gravaram-se noutro tenant que nao o da sessao: "
                 "o tenant do pedido foi lido.",
             )
         )

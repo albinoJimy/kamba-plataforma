@@ -1424,6 +1424,18 @@ barras de um artigo da loja recebe esse artigo, sem ver o código. A referência
   escrito com os espaços que vêm por baixo das barras, passa. «mais 2 do …» sem verbo mostra o artigo e pergunta quantas. «tira o …»
   pergunta qual, como já perguntava.
 
+**As variantes (KAM-389, atrás de `KAMBA_VARIANTES`, desligada; pede a `KAMBA_FICHA_DO_PRODUTO`).** Um produto com cores ou tamanhos
+nunca se compra por si: compra-se uma combinação, que no COM é um artigo com `sku` próprio. Antes do carrinho lêem-se as combinações
+(`/internal/product-variants`) e pergunta-se um eixo de cada vez, com o `var:{sku}:{eixo}:{valor}`. A escolha a meio vive em
+`state.variante` (dicionário §3.148), presa ao produto e ao prazo do carrinho.
+
+- **Quem recusa é o COM.** Uma leitura que falha repete-se uma vez; depois nada se adiciona. Um produto por escolher que chegue à
+  proposta volta como `VALIDATION_ERROR`, e o Vendedor pergunta então o eixo.
+- **Um número pode ser um tamanho.** O `ler_valores` corre antes da quantidade: antes da cor é quantos, depois dela é o tamanho, e com o
+  nome do eixo é sempre o tamanho. Quem mexer nele corre a classe `TestORevisorMediu`: «preto 42» comprava 42 unidades.
+- **O que se recusa não se escolhe**, e um assunto diferente segue o caminho dele com a escolha guardada.
+- **Limites.** Várias combinações numa frase fazem-se uma de cada vez. «quero também a preta», sem o nome do produto, não se entende.
+
 **Limites:** uma loja sem categorias escritas nos artigos não tem o que oferecer; os artigos da categoria `outra` não têm alternativas;
 a referência
 tem de vir inteira e sem espaços; «quero a cam-001 e arroz» mostra só a cam-001; duas referências na mesma compra mostram-se para o
@@ -3059,3 +3071,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.78 | 2026-12-26 | KAM-505 | §7-F: a pergunta da morada sai em texto, com o botão da localização à parte, e «não consigo ver a mensagem» não é uma morada |
 | 1.79 | 2026-12-26 | KAM-384, KAM-508 | §7-F: um álbum tem uma só resposta também com duas réplicas, e uma imagem depois de o pedido estar pago já não fala de pagamento |
 | 1.80 | 2026-12-26 | KAM-507 | §7-F: com o pagamento no painel ligado, a credencial do painel é obrigatória no arranque, e sem ele nenhum aviso manda o dono ao painel |
+| 1.81 | 2026-12-27 | KAM-389 | §7-F: a cor e o tamanho perguntam-se antes do carrinho, um de cada vez, atrás de flag desligada |
