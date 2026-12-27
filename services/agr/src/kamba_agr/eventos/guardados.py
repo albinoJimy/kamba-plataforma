@@ -456,7 +456,7 @@ def _e_do_cancelamento(aviso: Aviso) -> bool:
 
 
 def _excepcao(aviso: Aviso) -> Any:
-    """A `excepcao` de um `order.exception`: a falta, a decisao, a mudanca e o prazo vem no mesmo tipo."""
+    """A `excepcao` de um `order.exception`: a falta, a decisao, a mudanca, o prazo e o excedente vem no mesmo tipo."""
     return None if aviso.envelope is None else aviso.envelope.payload.get("excepcao")
 
 
@@ -465,7 +465,8 @@ def _peso(aviso: Aviso) -> int:
     if aviso.tipo == TIPO_DA_ENTREGA:
         return 2 if aviso.envelope is not None and aviso.envelope.payload.get("entrega") == FALHADA else 0
     if aviso.tipo == TIPO_DA_FALTA:
-        return 0 if _e_do_cancelamento(aviso) or _excepcao(aviso) == PRAZO_PROLONGADO else 2
+        sem_pergunta = (*handlers.TEXTOS_DA_DECISAO, *handlers.TEXTOS_DO_EXCEDENTE, PRAZO_PROLONGADO)
+        return 0 if _excepcao(aviso) in sem_pergunta else 2
     passo = None if aviso.envelope is None else aviso.envelope.payload.get("preparacao")
     return 1 if aviso.tipo == TIPO_DA_PREPARACAO and passo == PRONTA else 0
 
@@ -502,8 +503,8 @@ def _assunto(aviso: Aviso, encomenda: LeituraDaEncomenda | None = None) -> str:
     tipo = aviso.tipo
     if _e_do_cancelamento(aviso):
         return "cancelamento"  # nem cala o «pronto», nem se cala por ele
-    if _excepcao(aviso) in (CORRECCAO_PROPOSTA, PRAZO_PROLONGADO):
-        return str(_excepcao(aviso))  # KAM-411: cada um diz o que nenhum outro aviso diz
+    if _excepcao(aviso) in (CORRECCAO_PROPOSTA, PRAZO_PROLONGADO, *handlers.TEXTOS_DO_EXCEDENTE):
+        return str(_excepcao(aviso))  # KAM-411 e KAM-554: cada um diz o que nenhum outro aviso diz
     if tipo == TIPO_DO_COMPROVATIVO and encomenda is not None and encomenda.comprovativo is not None:
         # KAM-407: um «pronto para levantar» diz que o pedido avancou, e nao o que se pagou.
         return ASSUNTO_DO_COMPROVATIVO

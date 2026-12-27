@@ -351,6 +351,14 @@ class TestConsulta(unittest.TestCase):
         c.diz("e o pedido B2B4B6B8?")
         self.assertIn(textos.FRASE_DO_ESTADO["entregue"], c.ecra)
 
+    def test_quem_ja_pagou_um_cancelado_sabe_com_quem_falar(self) -> None:
+        """KAM-554: com a janela fechada o aviso nao sai, e a loja pode ainda nao ter visto a transferencia."""
+        for frase in ("já paguei o pedido B2B4B6B8", "e o pedido B2B4B6B8?"):
+            with self.subTest(frase):
+                c = Conversa(tools=Tools(**{"B2B4B6B8": "cancelada"}))
+                c.diz(frase)
+                self.assertIn("foi cancelado. Se já o pagou, fale com um colega da loja.", c.ecra)
+
     def test_o_com_em_baixo_pergunta_a_referencia_como_antes(self) -> None:
         c = Conversa()
         c.encomendas.lidas = None

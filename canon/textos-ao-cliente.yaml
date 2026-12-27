@@ -1950,6 +1950,25 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DA_DECISAO.cancelamento_recusado"
 
+  # KAM-554: o dinheiro que entrou e não paga o pedido. ***Proposta* ao fundador**, por aprovar.
+  - id: evento_pagamento_apos_cancelamento
+    linhas:
+      - "Recebemos um pagamento de um pedido que já estava cancelado. O pedido continua cancelado."
+      - "Pedido: {pedido}"
+      - "Para tratar da devolução do dinheiro, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_EXCEDENTE.pagamento_apos_cancelamento"
+
+  - id: evento_pagamento_duplicado
+    linhas:
+      - "Recebemos mais um pagamento de um pedido que já estava pago."
+      - "Pedido: {pedido}"
+      - "Para tratar da devolução do dinheiro, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_EXCEDENTE.pagamento_duplicado"
+
   # KAM-408: a saída e a entrega. ***Proposta* ao fundador**, por aprovar antes de ligar a
   # `COM_SAIDA_E_ENTREGA` em producao.
   - id: entrega_a_caminho

@@ -332,6 +332,26 @@ class TestAVolta(ComGuardados):
         self.assertEqual({estado for estado, _ in self.linhas}, {"enviado"})
         self.assertTrue(any(t.startswith(T["pronto_para_levantar"]) for t in self.textos))
 
+    def test_o_dinheiro_a_mais_nao_apaga_a_resposta_da_loja_nem_o_contrario(self) -> None:
+        """KAM-554: a loja aceitou cancelar, e a seguir entrou um segundo pagamento."""
+        aceite = simples("order.exception", 4, excepcao="cancelamento_aceite", cancelamento_id=str(uuid.uuid4()))
+        a_mais = simples("order.exception", 5, excepcao="pagamento_duplicado", evento_pagamento_id=str(uuid.uuid4()))
+        self.aviso(aceite, leitura("reembolso_pendente"))
+        self.aviso(a_mais, leitura("reembolso_pendente"))
+        self.passa_a("bot")
+        self.assertEqual({estado for estado, _ in self.linhas}, {"enviado"})
+        self.assertEqual(sorted(t.split("\n")[0] for t in self.textos), [
+            "A loja aceitou cancelar o seu pedido.", "Recebemos mais um pagamento de um pedido que já estava pago."])
+
+    def test_o_dinheiro_a_mais_nao_apaga_o_pronto(self) -> None:
+        """KAM-554: sai a seguir a ele, e nao em vez dele."""
+        a_mais = simples("order.exception", 5, excepcao="pagamento_duplicado", evento_pagamento_id=str(uuid.uuid4()))
+        self.aviso(*AVISOS["pronto"])
+        self.aviso(a_mais, lida())
+        self.passa_a("bot")
+        self.assertEqual(len(self.textos), 2)
+        self.assertTrue(self.textos[0].startswith(T["pronto_para_levantar"]), self.textos)
+
     def test_dois_pedidos_dao_uma_mensagem_cada(self) -> None:
         outro = str(uuid.uuid4())
 

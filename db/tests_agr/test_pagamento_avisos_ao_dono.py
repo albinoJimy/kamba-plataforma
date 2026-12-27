@@ -12,6 +12,7 @@ as encomendas com pagamento ficam na base (o ledger e imutavel), e com elas a de
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime
 import json
 import re
@@ -992,6 +993,27 @@ class TestOCancelamento(_ComLoja):
                     "DELETE FROM platform.order_cancel_requests WHERE tenant_id = %s", (self.tenant,)
                 )
         self.assertEqual(self.mensagens(), [])
+
+    def test_a_paga_fora_do_prazo_sem_stock_chega_ao_dono(self) -> None:
+        """KAM-554. Tambem a quem confirmou o pagamento: o que nao sabe e que ficou sem os artigos."""
+        ler = ad._ler_encomendas
+        with mock.patch.object(ad, "_ler_encomendas", lambda *a: {
+            i: dataclasses.replace(e, estado="paga") for i, e in ler(*a).items()}):
+            sem_ela = self.evento("order.exception", self.encomenda)
+            self.avisar()
+            self.assertEqual((self.mensagens(), self.estado(sem_ela)[0]), ([], "calado"))
+            self.semente.execute(
+                "UPDATE platform.orders_mirror SET excepcao = 'pagamento_tardio_sem_stock' WHERE id = %s", (self.encomenda,))
+            aviso = self.evento("order.exception", self.encomenda)
+            self.assertEqual(self.avisar(), ("dono", 1), "nao espera pelos seguintes")
+            [texto] = self.mensagens()
+            self.assertIn("chegou depois do prazo, e já não há stock que chegue para ele", texto)
+            self.assertEqual(self.estado(aviso), ("enviado", "avisado"))
+            # Quem ja a comecou a preparar viu-a.
+            self.preparacao("em_preparacao")
+            depois = self.evento("order.exception", self.encomenda)
+            self.avisar()
+            self.assertEqual((len(self.mensagens()), self.estado(depois)[0]), (1, "calado"))
 
     def test_a_cancelada_pela_regra_diz_quanto_falta_devolver(self) -> None:
         self.preparacao("pronta")

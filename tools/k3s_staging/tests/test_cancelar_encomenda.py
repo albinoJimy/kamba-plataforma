@@ -134,6 +134,12 @@ class No:
             return [list(p) for p in e["pedidos"]]
         if "q:saidas" in texto:
             return [[s.encode().hex()] for s in self.saidas]
+        if "q:pagar" in texto:
+            e["casos"] = 0 if self.defeito == "dinheiro sem caso" else 1
+            if self.defeito != "dinheiro calado":
+                self.saidas.append("Recebemos um pagamento de um pedido que já estava cancelado. Pedido: "
+                                   f"{e['numero']} Para tratar da devolução do dinheiro, fale com um colega da loja.")
+            return []
         if "q:confirmar" in texto:
             e["estado"] = "paga"
             return [["confirma", ""]]
@@ -207,6 +213,8 @@ class TestMedicao(unittest.TestCase):
             ("a cobranca anula-se", "cobranca de pe"),
             ("a loja e avisada", "loja sem aviso"),
             ("o segundo toque", "cancela duas vezes"),
+            ("o cliente sabe do dinheiro que chegou depois", "dinheiro calado"),
+            ("continua cancelada, e ha o que devolver", "dinheiro sem caso"),
             ("o pedido vai a loja, recusado", "o pedido perde-se"),
             ("o cliente ouve a decisao, recusado", "cliente sem resposta"),
             ("o caso de devolucao", "sem caso"),
