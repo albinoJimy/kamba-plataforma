@@ -14,7 +14,7 @@ cinco artigos, porque os da loja de ensaio nasceram por outra porta. Um numero n
 ficam por provar (KAM-102).
 
 **O que muda em `staging`.** Durante cerca de tres minutos a loja de ensaio nao responde a mais ninguem. No fim volta ao
-que era, passe ou falhe a medicao. Fica uma linha na historia dos estados da loja. Se o proprio programa morrer a meio, a
+que era, passe ou falhe a medicao. Fica uma linha na historia dos estados da loja. Se a maquina cair a meio, a
 loja fica por activar e muda: corre-se a medicao outra vez, que comeca por a repor.
 
 `python -m k3s_staging --root .. activacao-da-loja --ambiente staging --ssh <destino> --chave <chave>`.
@@ -27,6 +27,8 @@ from pathlib import Path
 from . import aplicar, conversa, jornada, valores
 
 MEDICAO = r'''
+import signal
+
 #: A entrada guarda o estado de um canal durante 60 s (`chr/contrato.ts`, `TTL_MS`).
 ESPERA_DA_ENTRADA = 65
 #: Quanto se espera para dizer que uma mensagem ficou sem resposta.
@@ -35,6 +37,11 @@ SILENCIO = 20
 ESPERA_DO_LOTE = 240
 MARCA = "medicao-547"
 SILENCIADOS = ("consentimento", "dpa", "e2e")
+
+
+def parar(sinal, _):
+    """Uma ordem de parar, ou a ligacao que cai, passa pelo `finally` como outra falha."""
+    raise Falhou("interrompida pelo sinal %d" % sinal)
 
 
 def exigir(rotulo, ok, motivo, **visto):
@@ -60,28 +67,43 @@ def por_a_loja(caso, fase, loja, canal):
         % (fase, caso, loja, TENANT, canal, TENANT, TELEFONE_ID))
 
 
+def insistir(fazer):
+    """A base que recusa uma ligacao, ou desempata duas transaccoes contra o lote, aceita segundos depois."""
+    for falta in range(TENTATIVAS_DE_REPOR - 1, -1, -1):
+        try:
+            return fazer()
+        except Falhou:
+            if falta == 0:
+                raise
+            time.sleep(5)
+
+
 def repor_a_loja(caso):
-    """A loja volta a activa, com os gates verdes, e o que a medicao juntou sai."""
-    sql("/*q:repor_a_loja*/ BEGIN; UPDATE platform.onboarding_gate SET ok = true WHERE onboarding_id = '%s'; "
-        "DELETE FROM platform.onboarding_smoke WHERE onboarding_id = '%s'; "
+    """A loja volta a activa, e so depois sai o que a medicao juntou: sem isto a loja so ficava suja, e nao muda."""
+    parada = insistir(estado_da_loja)[1] != ["activo", "ativo", "ativo"]
+    if parada:
+        insistir(lambda: por_a_loja(caso, "activo", "ativo", "ativo"))
+    # A tentativa primeiro, que e a ordem em que o lote as tranca.
+    insistir(lambda: sql(
+        "/*q:repor_a_loja*/ BEGIN; DELETE FROM platform.onboarding_smoke WHERE onboarding_id = '%s'; "
+        "UPDATE platform.onboarding_gate SET ok = true WHERE onboarding_id = '%s'; "
         "DELETE FROM platform.catalog_ingestions WHERE tenant_id = '%s' AND confirmado_por = '%s'; COMMIT;"
-        % (caso, caso, TENANT, MARCA))
-    if estado_da_loja()[1] != ["activo", "ativo", "ativo"]:
-        por_a_loja(caso, "activo", "ativo", "ativo")
+        % (caso, caso, TENANT, MARCA)))
+    if parada:
         time.sleep(ESPERA_DA_ENTRADA)
     exigir("a loja reposta", estado_da_loja()[1] == ["activo", "ativo", "ativo"], "a loja de ensaio ficou por activar")
 
 
 def confirmar_artigos():
     """A confirmacao do dono em cinco artigos que a loja ja tem a venda."""
-    sql("/*q:confirmar_artigos*/ INSERT INTO platform.catalog_ingestions (tenant_id, media_ref, estado, extraido, sku) "
+    sql("/*q:confirmar_artigos*/ BEGIN; INSERT INTO platform.catalog_ingestions (tenant_id, media_ref, estado, extraido, sku) "
         "SELECT tenant_id, 't/' || tenant_id || '/catalogo/2026/12/' || gen_random_uuid(), 'rascunho', "
         "jsonb_build_object('categoria', jsonb_build_object('valor', coalesce(nullif(categoria, ''), 'geral'))), sku "
         "FROM platform.offer_terms WHERE tenant_id = '%s' AND estado = 'publicado' AND deleted_at IS NULL "
         "AND variante_de IS NULL ORDER BY sku LIMIT 12; "
         "UPDATE platform.catalog_ingestions SET estado = 'publicada', confirmado_at = now(), confirmado_por = '%s' "
         "WHERE tenant_id = '%s' AND estado = 'rascunho' AND media_ref LIKE 't/%%/catalogo/2026/12/%%' AND sku IS NOT NULL "
-        "AND criado_at >= now() - interval '1 minute';" % (TENANT, MARCA, TENANT))
+        "AND criado_at >= now() - interval '1 minute'; COMMIT;" % (TENANT, MARCA, TENANT))
 
 
 def calado(rotulo, cliente, texto):
@@ -94,6 +116,8 @@ def calado(rotulo, cliente, texto):
 def medir_a_activacao():
     caso, _ = estado_da_loja()
     repor_a_loja(caso)
+    for sinal in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sinal, parar)
     try:
         confirmar_artigos()
         por_a_loja(caso, "aguarda_teste", "onboarding", "pendente")

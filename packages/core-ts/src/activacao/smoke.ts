@@ -166,7 +166,9 @@ export class SmokeOwnerAssisted implements SmokeProbe {
       instrucoes:
         `De outro telefone, envie a palavra «teste» para o número da sua loja no WhatsApp, ` +
         `e toque em «Continuar» no aviso que receber. ` +
-        `Esperamos pela resposta do assistente durante ${minutos} ${minutos === 1 ? "minuto" : "minutos"}.`,
+        `Esperamos pela resposta do assistente durante ${minutos} ${minutos === 1 ? "minuto" : "minutos"}. ` +
+        `Não toque em «Falar com a loja»: a conversa passa para uma pessoa, e o teste só dá de outro telefone. ` +
+        `Depois do teste, o assistente só volta a responder quando a loja abrir.`,
       expiraEm: t.expiraEm,
     };
   }

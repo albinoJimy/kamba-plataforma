@@ -36911,34 +36911,51 @@ entradas:
     variantes_literais: []
   - seccao: "3.184"
     conceito: "O canal liga-se com a loja"
-    canonico: "pendente → ativo, ou restrito se houver motivo_restricao"
+    canonico: "pendente → ativo, ou restrito se houver motivo_restricao ou a qualidade estiver a vermelho (motivo quality)"
     literais:
       - "pendente"
       - "ativo"
       - "restrito"
       - "motivo_restricao"
+      - "quality"
     nomes:
       - "pendente"
       - "ativo"
       - "restrito"
       - "motivo_restricao"
+      - "quality"
     nomes_nota:
       - "pendente"
     variantes_literais: []
   - seccao: "3.184"
     conceito: "O que falta a uma loja com o teste passado"
-    canonico: "gate_<nome>, no error_code do registo activacao_sem_go_live"
+    canonico: "gate_<nome> e erro_ao_activar, no error_code do registo activacao_sem_go_live"
     literais:
       - "gate_<nome>"
+      - "erro_ao_activar"
       - "error_code"
       - "activacao_sem_go_live"
     nomes:
       - "gate_"
       - "nome"
+      - "erro_ao_activar"
       - "error_code"
       - "activacao_sem_go_live"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.184"
+    conceito: "A resposta do teste que chegou"
+    canonico: "entregue, no SQL_FACTOS_DO_TESTE"
+    literais:
+      - "entregue"
+      - "SQL_FACTOS_DO_TESTE"
+    nomes:
+      - "entregue"
+      - "SQL_FACTOS_DO_TESTE"
+    nomes_nota:
+      - "agent_replies"
+    variantes_literais:
+      - "delivered_at"
   - seccao: "3.184"
     conceito: "A loja parada há mais tempo"
     canonico: "onboarding_activacao_parada_age_seconds"

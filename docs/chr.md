@@ -152,7 +152,7 @@ O que é deste ticket é o que se **faz** com cada resposta:
 | `desligado` | não | não | nada: não abre conversa e não entrega |
 | `encerrado` | sim | não | abre a conversa e descarta |
 | `suspenso` | sim | não | abre a conversa; devolve `mensagem_estatica` como saída autorizada |
-| `pendente` | sim | não, salvo o teste do dono | abre a conversa; devolve `mensagem_de_teste`. Com um teste aberto, a conversa de onde veio a palavra do teste segue como numa loja activa (KAM-547) |
+| `pendente` | sim | não, salvo o teste do dono | abre a conversa; devolve `mensagem_de_teste`. Com um teste aberto, a conversa de onde veio a palavra do teste segue como numa loja activa (KAM-547). Quando o teste fecha, passe ou não, a loja volta a calar-se até se activar |
 | `restrito` | sim | sim | normal — a restrição é de quem envia |
 | `ativo` | sim | sim | normal |
 

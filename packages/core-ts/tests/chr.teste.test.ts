@@ -241,7 +241,22 @@ describe("KAM-547 — a conversa do teste passa numa loja por activar", () => {
     base.papel = "dono";
     assert.equal((await instancia.tratar(evento(texto("teste")))).desfecho, "estado_recusou");
     assert.equal(entrega.aoAgr.length, 0);
-    assert.ok(!base.feitas.some((f) => f.sql === SQL_TESTE_ABERTO));
+    assert.ok(!base.feitas.some((f) => f.sql === SQL_TESTE_ABERTO || f.sql === SQL_MARCAR_TESTE_RECEBIDO));
+  });
+
+  it("durante o teste, o «PARAR» e o «Falar com a loja» valem, e o assistente nao responde", async () => {
+    for (const [escrito, modo] of [["PARAR", "pausada"], ["Falar com a loja", "humano"]] as const) {
+      const { instancia, base, entrega } = chr({ estados: POR_ACTIVAR, consentimento: async () => ({ invocaAgr: false, modo }) });
+      base.aberto = true;
+      assert.equal((await instancia.tratar(evento(texto(escrito)))).desfecho, "entregue_ao_dono", modo);
+      assert.equal(entrega.aoAgr.length, 0);
+    }
+    // Com a conversa ja numa pessoa, repetir o teste do mesmo telefone nao chega ao assistente.
+    const { instancia, base, entrega } = chr({ estados: POR_ACTIVAR });
+    base.aberto = true;
+    base.modo = "humano";
+    await instancia.tratar(evento(texto("teste")));
+    assert.equal(entrega.aoAgr.length, 0);
   });
 
   it("um teste aberto nao abre uma loja suspensa, encerrada, nem um canal parado; e uma loja activa nao pergunta", async () => {

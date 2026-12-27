@@ -39,7 +39,7 @@ import { readFileSync } from "node:fs";
 import { Gerador, estado as estadoDoSimulador, interlocutorDe } from "@kamba/meta-sim";
 
 import { aceitarVigentes, BASE_DESCARTAVEL, criarCanal, ligar } from "./apoio.ts";
-import { GATES_DE_ACTIVACAO, ObservadorSql, SQL_ACTIVACAO_PARADA, type MapaDeTratamentos } from "../src/activacao/index.ts";
+import { GATES_DE_ACTIVACAO, ObservadorSql, SinaisSql, SQL_ACTIVACAO_PARADA, type MapaDeTratamentos } from "../src/activacao/index.ts";
 import { ResolvedorDeCanal, SQL_ABRIR_CONVERSA, SQL_MARCAR_TESTE_RECEBIDO, SQL_TESTE_ABERTO } from "../src/chr/index.ts";
 import { ConsentGate, resumoDoTexto } from "../src/consentimento/index.ts";
 import { sha256Hex, tratarCorpo, type Encaminhador } from "../src/entrada/index.ts";
@@ -239,6 +239,15 @@ async function responde(tenant: string, contacto: string, conversa: string, em: 
   );
 }
 
+/** A chave da última resposta do assistente, que é a do envio dela; sem resposta, a de outra mensagem. */
+async function chaveDaResposta(conversa: string): Promise<string> {
+  const r = await admin.query<{ chave: string }>(
+    "SELECT chave FROM platform.agent_replies WHERE conversation_id = $1 ORDER BY criado_at DESC LIMIT 1",
+    [conversa],
+  );
+  return r.rows[0]?.chave ?? `ik-${randomUUID()}`;
+}
+
 async function entregue(tenant: string, contacto: string, conversa: string, em: Date) {
   const canal = (
     await admin.query<{ channel_id: string }>("SELECT channel_id::text AS channel_id FROM platform.conversations WHERE id = $1", [conversa])
@@ -247,7 +256,7 @@ async function entregue(tenant: string, contacto: string, conversa: string, em: 
     `INSERT INTO platform.outbound_messages (tenant_id, channel_id, contact_id, conversation_id, idempotency_key,
        kind, state, wamid, delivered_at)
      VALUES ($1, $2, $3, $4, $5, 'service', 'delivered', $6, $7)`,
-    [tenant, canal, contacto, conversa, `ik-${randomUUID()}`, `wamid.HBgLOTk5.saida.${randomUUID()}`, em],
+    [tenant, canal, contacto, conversa, await chaveDaResposta(conversa), `wamid.HBgLOTk5.saida.${randomUUID()}`, em],
   );
 }
 
@@ -291,7 +300,7 @@ async function saiu(tenant: string, contacto: string, conversa: string): Promise
     `INSERT INTO platform.outbound_messages (tenant_id, channel_id, contact_id, conversation_id, idempotency_key,
        kind, state, wamid)
      VALUES ($1, $2, $3, $4, $5, 'service', 'sent', $6)`,
-    [tenant, canal, contacto, conversa, `ik-${randomUUID()}`, wamid],
+    [tenant, canal, contacto, conversa, await chaveDaResposta(conversa), wamid],
   );
   return wamid;
 }
@@ -586,6 +595,7 @@ describe("a activação no lote contra a base", () => {
     agora = t;
     const [onb, tenant] = await caso("aguarda_teste");
     const { conversa, contacto } = await chegaOTeste(tenant, new Date(t.getTime() + 1_000));
+    await responde(tenant, contacto, conversa, new Date(t.getTime() + 2_000), "Ola!");
     const wamid = await saiu(tenant, contacto, conversa);
     const { pnid } = await canalDa(conversa);
     const ate = new Date(t.getTime() + 60_000);
@@ -876,6 +886,14 @@ describe("a activação no lote contra a base", () => {
     await processo("staging").cicloDaActivacao.correr();
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
     assert.deepEqual(await canaisDe(tenant), ["desligado", "restrito"]);
+    // A qualidade a vermelho, que a Meta disse com o canal por ligar.
+    const [, vermelha] = await prontaParaActivar();
+    await admin.query("UPDATE platform.tenant_channels SET quality_rating = 'red' WHERE tenant_id = $1", [vermelha]);
+    await processo("staging").cicloDaActivacao.correr();
+    assert.deepEqual(await linha("SELECT estado, motivo_restricao FROM platform.tenant_channels WHERE tenant_id = $1", [vermelha]), {
+      estado: "restrito",
+      motivo_restricao: "quality",
+    });
   });
 
   it("KAM-547: a volta liga o canal esquecido de uma loja que ja vende, e nao o de outra nem o que falta confirmar", async () => {
@@ -892,6 +910,9 @@ describe("a activação no lote contra a base", () => {
     );
     await processo("staging").cicloDaActivacao.correr();
     assert.deepEqual(await canaisDe(tenant), ["pendente"], "o numero ainda nao se confirmou");
+    await admin.query("UPDATE platform.onboarding_guia SET phone_number_id = NULL WHERE onboarding_id = $1", [onb]);
+    await processo("staging").cicloDaActivacao.correr();
+    assert.deepEqual(await canaisDe(tenant), ["pendente"], "o dono recomecou a ligacao");
     await admin.query("UPDATE platform.onboarding_guia SET numero_confirmado = true WHERE onboarding_id = $1", [onb]);
     assert.ok((await processo("staging").cicloDaActivacao.correr()).canaisLigados >= 1);
     assert.deepEqual(await canaisDe(tenant), ["ativo"]);
@@ -921,6 +942,106 @@ describe("a activação no lote contra a base", () => {
     assert.equal(await aberto(outra, conversa, 2), false, "outra loja");
     await admin.query("UPDATE platform.onboarding_smoke SET resultado = 'ok', fechada_em = now() WHERE onboarding_id = $1", [onb]);
     assert.equal(await aberto(tenant, conversa, 2), false, "o teste ja fechou");
+  });
+
+  it("KAM-547: so o aviso entregue nao chega; a resposta entregue, ou o reenvio dela, chega", async () => {
+    agora = haPouco(20_000);
+    const [onb, tenant] = await caso("aguarda_teste");
+    await testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant);
+    const { conversa, contacto } = await chegaOTeste(tenant, new Date(agora.getTime() + 1_000));
+    await entregue(tenant, contacto, conversa, new Date(agora.getTime() + 2_000)); // o aviso
+    await responde(tenant, contacto, conversa, new Date(agora.getTime() + 3_000), `Sou o assistente automatico de ${LOJA}.`);
+    const factos = async () => {
+      const l = await app.connect();
+      try {
+        return await comTenant(l, tenant, () => new ObservadorSql(l).factos(onb, agora, new Date(agora.getTime() + 60_000)));
+      } finally {
+        l.release();
+      }
+    };
+    const f = await factos();
+    assert.equal(f.resposta, true);
+    assert.equal(f.entregue, false, "o aviso nao e a resposta");
+    await entregue(tenant, contacto, conversa, new Date(agora.getTime() + 4_000));
+    assert.equal((await factos()).entregue, true);
+    await admin.query(
+      "UPDATE platform.outbound_messages SET idempotency_key = idempotency_key || ':reenvio' WHERE conversation_id = $1 AND idempotency_key LIKE 'r-%'",
+      [conversa],
+    );
+    assert.equal((await factos()).entregue, true, "o reenvio");
+  });
+
+  it("KAM-547: um erro ao activar guarda o teste passado, diz a loja de hora a hora e conta na medicao", async () => {
+    agora = haPouco(5_000);
+    const [onb, tenant] = await prontaParaActivar({ fechadaHaMin: 60 });
+    // A categoria passou a bloqueada depois da aprovacao: so o `transition_tenant` o sabe, e recusa.
+    await admin.query(
+      `INSERT INTO platform.screening_decision (tenant_id, onboarding_id, sujeito_tipo, sujeito_ref, decisao,
+         regras, versao_politica, origem, conteudo_sha256)
+       VALUES ($1, $2, 'categoria', $3, 'bloqueada', ARRAY[]::text[], '1.0.0+ensaio', 'regra', $4)`,
+      [tenant, onb, CATEGORIA, randomBytes(32)],
+    );
+    const { cicloDaActivacao } = processo("staging");
+    const volta = async () => {
+      const r = await cicloDaActivacao.correr();
+      return { falhas: r.falhas, daLoja: r.goLive.filter((g) => g.tenantId === tenant) };
+    };
+    const r = await volta();
+    assert.deepEqual(r.falhas, ["activacao"]);
+    assert.equal(r.daLoja[0]?.recusada, true);
+    assert.ok(r.daLoja[0]?.faltas.includes("erro_ao_activar"));
+    assert.deepEqual((await volta()).daLoja, [], "o mesmo, na mesma hora, nao se repete");
+    agora = new Date(agora.getTime() + 3_600_000);
+    assert.equal((await volta()).daLoja.length, 1, "de hora a hora repete-se");
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });
+    assert.ok(Number((await lote.query(SQL_ACTIVACAO_PARADA)).rows[0]!.valor) >= 3600);
+    await admin.query("DELETE FROM platform.onboarding_smoke WHERE onboarding_id = $1", [onb]);
+  });
+
+  it("KAM-547: o teste que fecha na volta em que a activacao da erro fica passado", async () => {
+    const t = haPouco(5_000);
+    agora = t;
+    const [onb, tenant] = await prontaParaActivar();
+    await admin.query("DELETE FROM platform.onboarding_smoke WHERE onboarding_id = $1", [onb]);
+    await admin.query("DELETE FROM platform.kyc_check WHERE onboarding_id = $1", [onb]);
+    await testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant);
+    const { conversa, contacto } = await chegaOTeste(tenant, new Date(t.getTime() + 1_000));
+    await responde(tenant, contacto, conversa, new Date(t.getTime() + 2_000), `Sou o assistente automatico de ${LOJA}.`);
+    await entregue(tenant, contacto, conversa, new Date(t.getTime() + 3_000));
+    await consentiu(tenant, contacto, new Date(t.getTime() + 1_500));
+    agora = new Date(t.getTime() + 10_000);
+    assert.deepEqual((await processo("staging").cicloDaActivacao.correr()).falhas, ["activacao"]);
+    assert.deepEqual(await linha("SELECT resultado FROM platform.onboarding_smoke WHERE onboarding_id = $1", [onb]), { resultado: "ok" });
+    await admin.query("DELETE FROM platform.onboarding_smoke WHERE onboarding_id = $1", [onb]);
+  });
+
+  it("KAM-547: dois processos ao mesmo tempo activam a loja uma vez", async () => {
+    agora = haPouco(5_000);
+    const [, tenant] = await prontaParaActivar();
+    await Promise.all([processo("staging").cicloDaActivacao.correr(), processo("staging").cicloDaActivacao.correr()]);
+    assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
+    assert.deepEqual(await canaisDe(tenant), ["ativo"]);
+    const e = await linha<{ n: string }>(
+      "SELECT count(*) AS n FROM platform.events_outbox WHERE tenant_id = $1 AND tipo = 'tenant.activated'",
+      [tenant],
+    );
+    assert.equal(Number(e?.n), 1);
+  });
+
+  it("KAM-547: em prod, um aviso com a versao 0.x e de ensaio, tenha ou nao a marca", async () => {
+    try {
+      await admin.query("BEGIN");
+      await admin.query(
+        `INSERT INTO platform.consent_texts (version, purpose, texto, hash, vigente_desde)
+         VALUES ('0.9', 'transacao', 'Aviso sem a marca.', $1, now())`,
+        [Buffer.from(resumoDoTexto("Aviso sem a marca."))],
+      );
+      const consentimento = async (ambiente: string) => (await new SinaisSql(admin as never, ambiente).avaliar(randomUUID()))[1];
+      assert.deepEqual(await consentimento("prod"), { gate: "consentimento", ok: false, evidencia: "aviso:de_ensaio" });
+      assert.equal((await consentimento("staging"))?.ok, true);
+    } finally {
+      await admin.query("ROLLBACK");
+    }
   });
 
   it("KAM-547: a medicao conta desde o teste passado, e so de quem esta por activar", async () => {

@@ -35,14 +35,16 @@
  * ## Um caso que falha não pára os outros
  *
  * Como no `CicloDoOffboarding`: cada caso tem o seu `try`, e o resultado diz o
- * que falhou **pelo passo**, nunca pelo caso nem pelo tenant (`OBS-I`). Uma
+ * que falhou **pelo passo**, nunca pelo caso nem pelo tenant (`OBS-I`). Um erro ao
+ * activar desfaz só a activação (`SAVEPOINT`): o teste passado confirma-se, e por isso a
+ * medição da activação parada conta a loja, e o registo di-la (`erro_ao_activar`). Uma
  * recusa da activação (`ActivacaoRecusadaError`: um gate de outro ticket ainda
  * vermelho) não é falha: conta-se à parte, e a volta seguinte tenta outra vez.
  *
  * **O gate de go-live é a excepção ao «nunca pelo tenant»** (KAM-442): a operação
  * tem de saber a que loja falta o quê. O `goLive` do resultado leva o tenant, que
- * o registo aceita, e nunca vai para uma métrica. Diz-se uma vez por loja
- * enquanto as faltas forem as mesmas, e não de minuto a minuto.
+ * o registo aceita, e nunca vai para uma métrica. Diz-se quando muda, e de hora a
+ * hora enquanto as faltas forem as mesmas, e não de minuto a minuto.
  *
  * ## O que este ciclo não faz
  *
@@ -81,6 +83,9 @@ import type { CofreDaLigacao } from "../secrets/atendimento.ts";
 
 /** Uma volta por minuto: a janela do teste é de cinco minutos (*proposta*), e o dono espera pela resposta. */
 export const INTERVALO_DA_ACTIVACAO_POR_OMISSAO_MS = 60_000;
+
+/** De quanto em quanto tempo se repete o que falta a uma loja parada: quem vem do alerta lê o último dia. *Proposta*. */
+const REPETIR_AS_FALTAS_MS = 3_600_000;
 
 /**
  * Os casos que esta volta corre. Em `aguarda_teste`, só os que têm uma tentativa
@@ -140,7 +145,7 @@ export interface OpcoesDoCicloDaActivacao {
 export interface GoLiveDoCaso {
   readonly tenantId: string;
   readonly recusada: boolean;
-  /** Os códigos do `codigoDaFalta`, os do atendimento (`atendimento_conta`) e os dos gates (`gate_dpa`), sem repetição. */
+  /** Os códigos do `codigoDaFalta`, os do atendimento (`atendimento_conta`), os dos gates (`gate_dpa`) e o `erro_ao_activar`, sem repetição. */
   readonly faltas: readonly string[];
 }
 
@@ -212,8 +217,8 @@ export class CicloDaActivacao {
   readonly #o: OpcoesDoCicloDaActivacao;
   readonly #politica: PoliticaCompilada;
   #aCorrer: Promise<ResultadoDoCicloDaActivacao> | null = null;
-  /** O que já se disse de cada caso. Vive no processo: um arranque volta a dizê-lo. */
-  #ditas = new Map<string, string>();
+  /** O que já se disse de cada caso, e quando. Vive no processo: um arranque volta a dizê-lo. */
+  #ditas = new Map<string, { faltas: string; em: number }>();
 
   constructor(o: OpcoesDoCicloDaActivacao) {
     this.#o = o;
@@ -243,7 +248,8 @@ export class CicloDaActivacao {
     const r = { catalogos: 0, testes: 0, activados: 0, recusadas: 0 };
     let canaisLigados = 0;
     const goLive: GoLiveDoCaso[] = [];
-    const ditas = new Map<string, string>();
+    const ditas = new Map<string, { faltas: string; em: number }>();
+    const instante = (this.#o.relogio?.() ?? new Date()).getTime();
     let casos: { onboardingId: string; tenantId: string; fase: string }[] = [];
     try {
       const { rows } = await this.#o.lote.query<{ onboarding_id: string; tenant_id: string; fase: string }>(
@@ -260,6 +266,7 @@ export class CicloDaActivacao {
       let faltou: AvaliacaoDeGoLive | null = null;
       let semGates: readonly string[] = [];
       let semAtendimento: AvaliacaoDoAtendimento | null = null;
+      let rebentou = false;
       try {
         await this.#noCaso(caso.tenantId, async (lote) => {
           const activacao = this.#activacao(
@@ -281,12 +288,18 @@ export class CicloDaActivacao {
           if (!teste.ok) return;
           doCaso.testes = 1;
           passo = "activacao";
+          await lote.query("SAVEPOINT activar");
           try {
             if ((await activacao.activar(caso.onboardingId)) === "activo") doCaso.activados = 1;
           } catch (erro) {
             // Uma recusa não desfaz o teste: não se relança, para que a
             // transacção do caso confirme o que o `verify` gravou.
-            if (!(erro instanceof ActivacaoRecusadaError)) throw erro;
+            if (!(erro instanceof ActivacaoRecusadaError)) {
+              // Sem ligação este levanta, e a transacção inteira desfaz-se.
+              await lote.query("ROLLBACK TO SAVEPOINT activar");
+              rebentou = true;
+              return;
+            }
             doCaso.recusadas = 1;
             if (erro.motivo === "gates_em_falta") semGates = erro.emFalta;
           }
@@ -295,6 +308,7 @@ export class CicloDaActivacao {
         r.testes += doCaso.testes;
         r.activados += doCaso.activados;
         r.recusadas += doCaso.recusadas;
+        if (rebentou as boolean) falhas.add("activacao");
         const visto = faltou as AvaliacaoDeGoLive | null;
         const atendimento = semAtendimento as AvaliacaoDoAtendimento | null;
         const faltas = [
@@ -302,13 +316,16 @@ export class CicloDaActivacao {
             ...semGates.map((g) => `gate_${g}`),
             ...(visto?.faltas.map(codigoDaFalta) ?? []),
             ...(atendimento?.faltas.map((f) => `atendimento_${f}`) ?? []),
+            ...((rebentou as boolean) ? ["erro_ao_activar"] : []),
           ]),
         ];
         if (faltas.length > 0) {
-          const recusada = semGates.length > 0 || visto?.recusa === true || atendimento?.recusa === true;
-          const dito = faltas.join(".");
-          ditas.set(caso.onboardingId, dito);
-          if (this.#ditas.get(caso.onboardingId) !== dito) goLive.push({ tenantId: caso.tenantId, recusada, faltas });
+          const recusada = (rebentou as boolean) || semGates.length > 0 || visto?.recusa === true || atendimento?.recusa === true;
+          const agora = { faltas: faltas.join("."), em: instante };
+          const antes = this.#ditas.get(caso.onboardingId);
+          const repetir = antes?.faltas !== agora.faltas || instante - antes.em >= REPETIR_AS_FALTAS_MS;
+          ditas.set(caso.onboardingId, repetir ? agora : antes);
+          if (repetir) goLive.push({ tenantId: caso.tenantId, recusada, faltas });
         }
       } catch {
         falhas.add(passo);

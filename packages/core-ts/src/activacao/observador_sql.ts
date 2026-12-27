@@ -13,8 +13,9 @@
  * resposta       uma agent_replies dessa conversa, depois do teste e ate ao
  *                fim da janela, e uma da conversa, dessa ou de antes, cujo
  *                texto nomeia o assistente e a loja
- * entregue       um outbound_messages dessa conversa com delivered_at nesse
- *                intervalo
+ * entregue       uma dessas agent_replies com delivered_at nesse intervalo, pela
+ *                chave do envio ou pela do reenvio. O aviso não conta: chega
+ *                sempre antes, e uma loja muda activava-se com ele (KAM-547)
  * consentimento  um consent_event aceite do contacto dessa conversa, ate ao fim
  *                da janela
  * ```
@@ -60,6 +61,7 @@
  * frase de um lado sem o outro fique vermelho. A loja é o `tenants.nome`.
  */
 
+import { SUFIXO_DO_REENVIO } from "../resposta/efeito.ts";
 import type { ClienteSql } from "../screening/sql.ts";
 import type { FactosDoTeste, ObservadorDoTeste } from "./contrato.ts";
 import { identificaAssistenteELoja } from "./smoke.ts";
@@ -90,7 +92,11 @@ SELECT k.id::text AS conversation_id,
                 WHERE r.tenant_id = k.tenant_id AND r.conversation_id = k.id
                   AND r.criado_at >= k.teste_recebido_at AND r.criado_at <= $3) AS respondeu,
        EXISTS (SELECT 1 FROM platform.outbound_messages o
+                 JOIN platform.agent_replies r
+                   ON r.tenant_id = o.tenant_id AND r.conversation_id = o.conversation_id
+                  AND o.idempotency_key IN (r.chave, r.chave || '${SUFIXO_DO_REENVIO}')
                 WHERE o.tenant_id = k.tenant_id AND o.conversation_id = k.id
+                  AND r.criado_at >= k.teste_recebido_at AND r.criado_at <= $3
                   AND o.delivered_at >= k.teste_recebido_at AND o.delivered_at <= $3) AS entregue,
        EXISTS (SELECT 1 FROM platform.consent_event e
                 WHERE e.tenant_id = k.tenant_id AND e.contact_id = k.contact_id AND e.accepted
