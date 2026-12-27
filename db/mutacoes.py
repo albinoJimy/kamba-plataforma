@@ -287,6 +287,8 @@ REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 INDICE = "db/indice.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
 IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
+IDX_DESCRICAO = "libs/py-core/src/kamba_core/idx/descricao.py"
+IDX_USOS = "libs/py-core/src/kamba_core/idx/usos.py"
 IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
 IDX_SUGESTOES = "libs/py-core/src/kamba_core/idx/sugestoes.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
@@ -9201,6 +9203,21 @@ MUTACOES = [
      "     AND v.publicado\n     AND {_ACTIVA}\n   GROUP BY", PRODUTOS),
     ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
      "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
+    # KAM-415, em `tests_produtos/test_descricao.py`: um palpite nunca se compra sozinho, nem mostra o que nao se vende.
+    ("descricao: o que se acha pelo uso vai como certo", IDX_DESCRICAO,
+     "            casam=True,\n            so_parecidos=True,\n", "            casam=True,\n            so_parecidos=False,\n", PRODUTOS),
+    ("descricao: mostra um artigo despublicado", IDX_DESCRICAO,
+     "AND d.visivel AND v.publicado AND {_ACTIVA}", "AND d.visivel AND {_ACTIVA}", PRODUTOS),
+    ("descricao: uma loja suspensa continua a responder", IDX_DESCRICAO,
+     "AND v.publicado AND {_ACTIVA}", "AND v.publicado", PRODUTOS),
+    ("descricao: o esgotado vem a frente", IDX_DESCRICAO,
+     '(_campo(linha, "stock_nivel", 7) == "esgotado", vistos[tipo], i, linha)', "(False, vistos[tipo], i, linha)", PRODUTOS),
+    ("descricao: o preco do pedido nao conta", IDX_DESCRICAO,
+     "cumprem or lidas, leitura.tipos", "lidas, leitura.tipos", PRODUTOS),
+    ("descricao: um artigo que so partilha uma palavra fica como certo", IDX_DESCRICAO,
+     "    if certa and not leitura.descreve and (not tipos_achados[0]", "    if certa and (not tipos_achados[0]", PRODUTOS),
+    ("descricao: uma leitura lenta deita fora a pesquisa que ja havia", "services/agr/src/kamba_agr/tls/idx.py",
+     "        if _e_cancelamento(erro):\n            return procura\n        raise\n", "        raise\n", PRODUTOS),
     # KAM-413, em `tests_produtos/test_sugestoes.py`: o que se sugere vende-se, e nao diz o que uma pessoa comprou.
     ("sugestoes: sugere um esgotado", IDX_SUGESTOES,
      "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.publicado AND", PRODUTOS),
@@ -12275,6 +12292,18 @@ export const MOVER_MORADAS =""",
     ("sugestoes: a lista repetida leva o preco de antes", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
      '            "intent": "produto" if artigos else "outro",\n', '            "intent": "produto" if artigos and not seguir else "outro",\n',
      AGR_UNIT),
+    # KAM-415, em `test_pesquisa_por_descricao`: `test_a_descricao_chega_inteira_a_pesquisa`,
+    # `test_o_que_a_lista_nao_conhece_e_a_flag_desligada_ficam_como_antes` e `test_a_frase_vem_antes_dos_artigos_e_nao_afirma`.
+    ("descricao: sem um modelo a mensagem nao chega a pesquisa", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "        if intencao is None and deps.pesquisa_por_descricao and usos.ler(texto).tipos:\n", "        if False:\n", AGR_UNIT),
+    ("descricao: com a flag desligada a lista decide", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "        if intencao is None and deps.pesquisa_por_descricao and usos.ler(texto).tipos:\n",
+     "        if intencao is None and usos.ler(texto).tipos:\n", AGR_UNIT),
+    ("descricao: o palpite nao se diz", "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py",
+     'return PELA_DESCRICAO if resultado.data.get("descrito") else None', "return None", AGR_UNIT),
+    # Em `libs/py-core/tests/test_usos.py`: `test_o_que_o_artigo_e_e_nao_aquilo_para_que_serve`.
+    ("descricao: um artigo e aquilo que as exclusoes negam", IDX_USOS,
+     "    return tuple(t for t in tipos if not any(_contem(resto, f) for f in _tipos()[t].fora))", "    return tuple(tipos)", PYCORE_UNIT),
     ("ajuda: oferece o que esgotou entretanto", AJUDA_NO_AGR,
      "        if sku not in sem_stock and _mostra_se(oferta) and (", "        if _mostra_se(oferta) and (", AGR_UNIT),
     ("ajuda: pedir de mais passa por esgotado", AJUDA_NO_AGR,
@@ -14167,6 +14196,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_sugestoes",
     # KAM-526: idem, para as mutacoes `botao do painel:` do AGR.
     "test_botao_do_painel",
+    # KAM-415: idem, para as mutacoes `descricao:` do AGR.
+    "test_pesquisa_por_descricao",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
@@ -14280,6 +14311,8 @@ MODULOS_DO_PYCORE_UNIT = (
     # KAM-456: o codigo da ultima falha, e a entrada que o IDX abre com ele.
     "test_eventos_falha",
     "test_idx_entrega",
+    # KAM-415: a lista de usos.
+    "test_usos",
 )
 
 

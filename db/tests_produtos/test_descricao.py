@@ -70,11 +70,18 @@ class TestDescricao(ComFicha):
 
     def test_o_que_a_loja_nao_tem_nao_mostra_outra_coisa(self) -> None:
         self.casa()
-        # Sem a lista, «roupa» num nome qualquer chegava para o dar como certo.
-        self.produto("cesto", "Cesto de roupa", 6_000)
-        self.assertEqual([linha["sku"] for linha, _ in self.procurar("algo para lavar a roupa sozinho").linhas], ["cesto"])
-        procura = self.completa("algo para lavar a roupa sozinho")
-        self.assertNotIn("cesto", [l["sku"] for l, _ in procura.linhas] if not procura.so_parecidos else [])
+        # Um artigo que a lista nao conhece e partilha uma palavra: mostra-se, e deixa de sair como certo.
+        self.produto("porta", "Portarroupa dobrável de roupa", 6_000)
+        texto = "algo para lavar a roupa sozinho"
+        antes, depois = self.procurar(texto, esgotados_no_fim=True), self.completa(texto)
+        self.assertEqual(([l["sku"] for l, _ in antes.linhas], antes.so_parecidos), (["porta"], False))
+        self.assertTrue(depois.so_parecidos)
+        self.assertFalse(depois.descrito)
+        # Um que a lista sabe ser outra coisa nem se mostra.
+        outra = self.tenant_em("ativo")
+        self.produto("calcas", "Calças de ganga", 12_000, tenant=outra)
+        self.assertEqual(len(self.procurar("algo para segurar as calças", outra).linhas), 1)
+        self.assertEqual(self.achados("algo para segurar as calças", outra), [])
 
     def test_o_preco_e_a_marca_do_pedido_contam(self) -> None:
         self.casa()
@@ -89,6 +96,15 @@ class TestDescricao(ComFicha):
         self.semente.execute(
             "UPDATE platform.offer_terms SET estado = 'pausado' WHERE tenant_id = %s AND sku = 'frio-g'", (self.loja,))
         self.assertEqual(self.achados("geleira"), ["frio"])
+
+    def test_com_dois_tipos_vem_um_de_cada_e_o_esgotado_no_fim(self) -> None:
+        self.produto("ar-1", "Ar condicionado 9000 BTU", 200_000)
+        self.produto("ar-2", "Ar condicionado 12000 BTU", 250_000)
+        self.produto("vento", "Ventoinha de pé", 300_000)
+        self.assertEqual(self.achados("algo para refrescar a sala"), ["ar-1", "vento", "ar-2"])
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET stock_quantidade = 0 WHERE tenant_id = %s AND sku = 'vento'", (self.loja,))
+        self.assertEqual(self.achados("algo para refrescar a sala"), ["ar-1", "ar-2", "vento"])
 
     def test_so_a_loja_de_quem_pergunta_e_so_se_estiver_activa(self) -> None:
         self.casa()
