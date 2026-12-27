@@ -309,6 +309,8 @@ describe("os codigos de resposta", () => {
     const corpo = JSON.stringify(await resposta.json());
     assert.ok(!corpo.includes("AQB-segredo"));
     assert.equal(corpo, '{"error":"onboarding falhou"}');
+    // A falha fica escrita numa transacção própria (KAM-443): a janela dos sete dias conta-a.
+    assert.deepEqual([d.falhas(), d.transaccoes()], [1, 2]);
   });
 });
 
