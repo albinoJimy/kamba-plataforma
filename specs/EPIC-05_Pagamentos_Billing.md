@@ -75,6 +75,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-504](tickets/KAM-504.md) | A conta bancária confirmada pelo dono fica à vista de uma pessoa, e não limita a loja sozinha | fix | M | P1 | KAM-402 |
 | [KAM-507](tickets/KAM-507.md) | O dono abre o comprovativo e confirma o pagamento no painel, e nenhuma flag se liga sem aquilo de que precisa | fix | S | P1 | KAM-402, KAM-410 |
 | [KAM-510](tickets/KAM-510.md) | Com uma parte do pagamento recebida, o cliente e o dono vêem quanto já entrou | fix | S | P2 | KAM-403, KAM-410 |
+| [KAM-519](tickets/KAM-519.md) | Confirmar a conta bancária deixa de se bloquear com a troca do dono e com a paragem da loja | fix | S | P2 | KAM-402, KAM-497 |
 
 ---
 
