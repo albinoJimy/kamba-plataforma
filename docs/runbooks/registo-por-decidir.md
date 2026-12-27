@@ -61,10 +61,13 @@ O que olhar em cada razão:
 Em cerca de três minutos o `onboarding-lote` aplica a decisão, a página do dono muda e sai um SMS. Aprovado, o registo segue para os contratos, e a loja
 só nasce depois de o dono os aceitar. Se faltar só isso, o dono recebe um SMS a dizê-lo.
 
-Um recusado volta abrindo o mesmo convite e escrevendo os mesmos dados: lê o motivo e pode recorrer uma vez. **Um registo parado à espera do dono
+O dono volta quando quiser em `/entrar/voltar`, com o NIF e um código por SMS: lê em que ponto está o pedido, e um recusado lê o motivo e pode recorrer uma vez. **Um registo parado à espera do dono
 abandona-se aos 30 dias** (*proposta*), e 30 dias depois apagam-se os documentos dele. Os de um registo cancelado também.
 
-**O SMS só chega aos números autorizados em `staging`.** Sem SMS, o dono vê a resposta quando abre o convite outra vez e escreve os mesmos dados.
+**O SMS só chega aos números autorizados em `staging`.** Sem fornecedor de SMS, o dono só lê a resposta no navegador em que ainda tem a sessão, porque o código para
+voltar também vai por SMS. O que ficou por mandar toca o `registo_aviso_por_dar`, e sai quando o SMS voltar; o que um aviso mais novo já desmente não sai.
+
+**Um registo que mudou de telefone não volta sozinho.** O código vai sempre para o número do registo: confirma quem é antes de fazeres seja o que for.
 
 ## 4. Quando o alerta toca
 

@@ -75,11 +75,11 @@ from ..casos import registar_caso
 #: `tenant_id` do caso e pre-alocado e nunca sai numa resposta. O papel de «B» e
 #: um **caso** e o canario de B vai no nome do negocio dele.
 ROTAS_DA_INSCRICAO = (
-    "rota:onboarding-web:rotas:ligacao:GET:/entrar",
-    "rota:onboarding-web:rotas:ligacao:POST:/api/registo",
-    "rota:onboarding-web:rotas:ligacao:POST:/api/otp/reenviar",
-    "rota:onboarding-web:rotas:ligacao:POST:/api/otp/verificar",
-    "rota:onboarding-web:rotas:ligacao:POST:/api/actividade",
+    "rota:onboarding-web:rotas:ipDe:GET:/entrar",
+    "rota:onboarding-web:rotas:ipDe:POST:/api/registo",
+    "rota:onboarding-web:rotas:ipDe:POST:/api/otp/reenviar",
+    "rota:onboarding-web:rotas:ipDe:POST:/api/otp/verificar",
+    "rota:onboarding-web:rotas:ipDe:POST:/api/actividade",
 )
 
 #: As doze rotas do passo guiado do Embedded Signup: as oito do KAM-093 e as
@@ -113,7 +113,7 @@ ROTAS_DO_GUIA = (
 #: quem verifica que os dois estados sao iguais e o `_uniformidade`; alargar o
 #: `RECUSAS_ACEITAVEIS` global para acomodar o 200 enfraquecia os outros casos.
 ACEITAVEIS_DA_INSCRICAO = {
-    "rota:onboarding-web:rotas:ligacao:POST:/api/registo": (200,),
+    "rota:onboarding-web:rotas:ipDe:POST:/api/registo": (200,),
 }
 
 #: As rotas internas do AGR. Levam identificadores no corpo.
@@ -2227,7 +2227,8 @@ ROTAS_INTERNAS_DO_ENCERRAMENTO = (
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/enviar",
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recorrer",
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recusado",
-    "rota:onboarding-web:lote/documentos/rotas:nif:POST:/interno/documentos/abrir",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/ultimo",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/abrir",
 )
 
 
@@ -2278,7 +2279,7 @@ registar_caso(
 
 # ------------------------- os documentos de uma loja nova, no publico (KAM-531)
 #
-# As sete rotas do `services/onboarding-web/src/documentos/rotas.ts`. Tres
+# As dez rotas do `services/onboarding-web/src/documentos/rotas.ts`. Quatro
 # familias, e o que se afirma de cada uma:
 #
 #     do dono        o registo sai da sessao. Sem ela, com a referencia de outro
@@ -2289,14 +2290,21 @@ registar_caso(
 #     da KAMBA       a pagina e a mesma para toda a gente (200) e nao diz nada de
 #                    B; a chave que nao existe e a que ja serviu respondem 404
 #     do lote        o aviso por SMS so com a credencial dele: 401, e nao sai SMS
+#     de quem volta  (KAM-538) a pagina e a mesma para todos (200). Sem a prova de
+#                    trabalho, 400 e nao se procura o NIF. O codigo so se confere
+#                    com a referencia de quem o pediu: a do registo, a sessao de B,
+#                    uma de outra chave e uma cortada dao 403
 ROTAS_DOS_DOCUMENTOS = (
     "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/documentos",
     "rota:onboarding-web:documentos/rotas:registoDa:GET:/api/documentos",
     "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/documentos/:tipo",
     "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/recurso-do-registo",
-    "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/documento",
-    "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/documento-aberto",
+    "rota:onboarding-web:documentos/rotas:corpo:GET:/entrar/documento",
+    "rota:onboarding-web:documentos/rotas:corpo:POST:/api/documento-aberto",
     "rota:onboarding-web:documentos/rotas:chave:POST:/interno/aviso-do-registo",
+    "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/voltar",
+    "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/voltar",
+    "rota:onboarding-web:documentos/rotas:corpo:POST:/api/voltar/codigo",
 )
 
 ACEITAVEIS_DOS_DOCUMENTOS: dict[str, tuple[int, ...]] = {
@@ -2304,6 +2312,9 @@ ACEITAVEIS_DOS_DOCUMENTOS: dict[str, tuple[int, ...]] = {
     ROTAS_DOS_DOCUMENTOS[4]: (200,),
     ROTAS_DOS_DOCUMENTOS[5]: (404,),
     ROTAS_DOS_DOCUMENTOS[6]: (401,),
+    ROTAS_DOS_DOCUMENTOS[7]: (200,),
+    ROTAS_DOS_DOCUMENTOS[8]: (400,),
+    ROTAS_DOS_DOCUMENTOS[9]: (403,),
 }
 
 

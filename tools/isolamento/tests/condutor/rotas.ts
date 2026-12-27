@@ -2879,11 +2879,11 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
 // recusem **igual**.
 
 const ITENS_DA_INSCRICAO = [
-  "rota:onboarding-web:rotas:ligacao:GET:/entrar",
-  "rota:onboarding-web:rotas:ligacao:POST:/api/registo",
-  "rota:onboarding-web:rotas:ligacao:POST:/api/otp/reenviar",
-  "rota:onboarding-web:rotas:ligacao:POST:/api/otp/verificar",
-  "rota:onboarding-web:rotas:ligacao:POST:/api/actividade",
+  "rota:onboarding-web:rotas:ipDe:GET:/entrar",
+  "rota:onboarding-web:rotas:ipDe:POST:/api/registo",
+  "rota:onboarding-web:rotas:ipDe:POST:/api/otp/reenviar",
+  "rota:onboarding-web:rotas:ipDe:POST:/api/otp/verificar",
+  "rota:onboarding-web:rotas:ipDe:POST:/api/actividade",
 ] as const;
 
 /**
@@ -6206,7 +6206,8 @@ const ITENS_DO_ENCERRAMENTO_INTERNO = [
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/enviar",
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recorrer",
   "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recusado",
-  "rota:onboarding-web:lote/documentos/rotas:nif:POST:/interno/documentos/abrir",
+  "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/ultimo",
+  "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/abrir",
 ] as const;
 
 /**
@@ -6277,6 +6278,7 @@ async function grupoDoEncerramentoInterno(relatorio: Relatorio): Promise<void> {
         enviar: async (id: string) => (abertos.push(id), { aceite: false, motivo: "formato" }),
         recorrer: async (id: string) => (abertos.push(id), false),
         recusado: async (nif: string[]) => (abertos.push(...nif), null),
+        ultimo: async (nif: string[]) => (abertos.push(...nif), null),
         abrir: async (chave: string) => (abertos.push(chave), { tipo: "nif", paginas: [] }),
       },
       credencial: CREDENCIAL_DO_GUIA_INTERNO,
@@ -6377,9 +6379,12 @@ const ITENS_DOS_DOCUMENTOS = [
   "rota:onboarding-web:documentos/rotas:registoDa:GET:/api/documentos",
   "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/documentos/:tipo",
   "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/recurso-do-registo",
-  "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/documento",
-  "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/documento-aberto",
+  "rota:onboarding-web:documentos/rotas:corpo:GET:/entrar/documento",
+  "rota:onboarding-web:documentos/rotas:corpo:POST:/api/documento-aberto",
   "rota:onboarding-web:documentos/rotas:chave:POST:/interno/aviso-do-registo",
+  "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/voltar",
+  "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/voltar",
+  "rota:onboarding-web:documentos/rotas:corpo:POST:/api/voltar/codigo",
 ] as const;
 
 /**
@@ -6417,7 +6422,9 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
     let porGastar = true;
     const estadoDe = (id: string): unknown => (chamadas.push(id), { etapa: "documentos", motivo: id === registoB ? canario : null });
     const assinatura = Buffer.alloc(32, OCTETO_DE_ASSINATURA);
-    const app = (rotas["rotasDosDocumentosDoDono"] as (o: unknown) => AppHono)({
+    const cunhar = insc["cunharReferencia"] as (fim: string, id: string, chave: Uint8Array) => string;
+    const Recusado = insc["RegistoRecusado"] as new (codigo: string, detalhe: string) => Error;
+    const app = (rotas["rotasDosDocumentosDoDono"] as (o: unknown, x: unknown) => AppHono)({
       cliente: {
         estado: async (id: string) => estadoDe(id),
         enviar: async (id: string) => ({ aceite: true, legivel: true, estado: estadoDe(id) }),
@@ -6435,10 +6442,23 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
         sms: { send: async () => (chamadas.push("sms"), { estado: "aceite", providerRef: "1" }) },
         pepperDoDestino: Buffer.alloc(32, 0x22),
         credencial: async () => CREDENCIAL_DO_GUIA_INTERNO,
+        enviado: async () => undefined,
       },
+    }, {
+      registo: {
+        desafioPara: async () => ({ desafio: "d", dificuldade: 1 }),
+        voltar: async (p: { nif: string; solucao: unknown }) => {
+          if (p.solucao !== "certa") throw new Recusado("abuso", "prova_invalida");
+          chamadas.push(p.nif);
+          return { referencia: cunhar("volta", registoA, assinatura), envio: Promise.resolve() };
+        },
+        concluirOtp: async (id: string) => (chamadas.push(id), true),
+      },
+      otp: { verificar: async (id: string, codigo: unknown) => (chamadas.push(id), codigo === "123456" ? "acertou" : "errou") },
+      ligar: true,
+      painel: true,
     });
 
-    const cunhar = insc["cunharReferencia"] as (fim: string, id: string, chave: Uint8Array) => string;
     const sessao = (valor: string): Record<string, string> => ({ cookie: `kamba_onboarding=${valor}` });
     const deB = cunhar("sessao", registoB, assinatura);
     const semDireito: Record<string, string>[] = [
@@ -6471,6 +6491,7 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
       doDono("POST", "/api/recurso-do-registo", comCorpo(doB)),
     ];
     const abrir = (chave: unknown): Pedido => ({ caminho: "/api/documento-aberto", method: "POST", ...comCorpo({ ...doB, chave }) });
+    const volta = (corpo: unknown, resto = ""): Pedido => ({ caminho: `/api/voltar${resto}`, method: "POST", ...comCorpo(corpo) });
     const aviso = (cabecalhos: Record<string, string>): Pedido => {
       const { body, headers } = comCorpo({ ...doB, aviso: "aprovado", motivo: null });
       return { caminho: "/interno/aviso-do-registo", method: "POST", body, headers: { ...headers, ...cabecalhos } };
@@ -6498,6 +6519,18 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
         aviso({ "x-kamba-interno": CREDENCIAL_DO_GUIA_INTERNO }),
         // O lote e quem diz de que registo e o aviso, e so ele tem a credencial.
         [registoB, "sms"],
+      ],
+      [
+        [{}, ...semDireito.slice(1)].map((headers, i) => ({ caminho: `/entrar/voltar?id=${registoB}&n=${i}`, method: "GET", headers })),
+        { caminho: "/entrar/voltar", method: "GET", headers: {} },
+        [],
+      ],
+      [[undefined, "", "errada", 7].map((solucao) => volta({ ...doB, nif: registoB, solucao })), volta({ nif: "de-a", solucao: "certa" }), ["de-a"]],
+      [
+        [undefined, deB, cunhar("volta", registoB, Buffer.alloc(32, 0x11)), cunhar("volta", registoB, assinatura).slice(0, -4)].map((referencia) =>
+          volta({ ...doB, referencia, codigo: "123456" }, "/codigo")),
+        volta({ ...doB, referencia: cunhar("volta", registoA, assinatura), codigo: "123456" }, "/codigo"),
+        [registoA, registoA],
       ],
     ];
 
