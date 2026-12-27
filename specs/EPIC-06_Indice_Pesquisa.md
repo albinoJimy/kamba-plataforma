@@ -55,6 +55,7 @@ Concretiza os ADRs **ADR-006**, **ADR-007**, **ADR-008**, **ADR-003** (o IDX rec
 | [KAM-386](tickets/KAM-386.md) | Categoria, marca e características no índice, e filtros estruturados extraídos do pedido do cliente | feature | L | P2 | KAM-388 |
 | [KAM-413](tickets/KAM-413.md) | Recomendações de produtos ao cliente: complementares e da mesma categoria, sem dados de outras lojas | feature | M | P2 | KAM-386, KAM-392, KAM-425, KAM-458 |
 | [KAM-415](tickets/KAM-415.md) | Pesquisa semântica e léxico PT-AO validado em P: as caixas que o INDICE §6 deixava na Fase 2 | feature | L | P2 | KAM-386, ext:KAM-105 |
+| [KAM-536](tickets/KAM-536.md) | Um modelo pequeno, no nosso servidor, acha o que a lista da pesquisa por descrição não conhece | feature | L | P3 | KAM-415 |
 
 ---
 
