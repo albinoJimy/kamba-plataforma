@@ -205,6 +205,16 @@ export interface PayloadContentApprovedV2 {
   readonly versao: number;
 }
 
+/** Payload de `conversation.handoff_blocked` v1. */
+export interface PayloadConversationHandoffBlocked {
+  readonly conversation_id: string;
+}
+
+/** Payload de `conversation.handoff_blocked` v2. */
+export interface PayloadConversationHandoffBlockedV2 {
+  readonly conversation_id: string;
+}
+
 /** Payload de `conversation.mode_changed` v1. */
 export interface PayloadConversationModeChanged {
   readonly thread_id: string;
@@ -1077,6 +1087,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["content_item_id", "versao"],
         permitidos: ["content_item_id", "versao"],
+      },
+    },
+  },
+  "conversation.handoff_blocked": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["conversation_id"],
+        permitidos: ["conversation_id"],
+      },
+      2: {
+        obrigatorios: ["conversation_id"],
+        permitidos: ["conversation_id"],
       },
     },
   },

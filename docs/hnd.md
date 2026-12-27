@@ -288,6 +288,15 @@ nessa lista, uma passagem degradada ficava assim para sempre.
 quem chama — o provedor não respondeu. Um 4xx é um pedido **nosso** errado, e
 uma fila que o repetisse nunca drenava: o defeito ficava escondido atrás dela.
 
+**A loja sem o atendimento configurado também degrada** (KAM-447): falta a conta, ou um dos três segredos
+dela no cofre. Antes caía na recusa e cancelava-se, com o cliente em `humano` à espera de ninguém. Agora:
+
+- a fila tenta de cinco em cinco minutos até às 23 h, e abre-a sozinha quando a configuração chegar;
+- a conversa espera em `pausada`, donde o cliente sai a escrever, e o texto que ele lê não promete resposta;
+- sai o `conversation.handoff_blocked`, com que o AGR avisa o dono, e conta a `hnd_por_configurar_total`.
+
+O cofre que não responde é o provedor em baixo, e não uma loja por configurar: o cliente lê o texto de sempre.
+
 ---
 
 ## 7. Os *callbacks*: autenticação por `secret` de bot
@@ -472,3 +481,4 @@ pede, e o que ela responde está em
 | 1.7 | 2026-12-13 | **KAM-333: a conversa pronta para o colega** (§7): com a conversa aberta no Chatwoot, o *job* `aberta:<handoff_id>` da fila `hnd-espelho` espelha a mensagem do cliente que pediu a passagem (a última do WhatsApp até 60 s antes da abertura, *proposta*) e põe a conversa em `open`. Medido em *staging* a 2026-12-13: o colega via só o resumo, e a conversa ficava em «Pendentes», porque o Chatwoot 4.18 cria `pending` qualquer conversa de uma caixa com *bot* activo (CONFIRMADO). Corre fora da abertura, que já gasta o tecto de 10 s do AGR. |
 | 1.8 | 2026-12-25 | **KAM-487: a mensagem que levanta repete-se** (§7): o «humano a caminho» e os avisos da pausa e do fim do atendimento, quando o envio levanta, ficam no *job* `mensagem/<chave>` da `hnd-espelho`, com a mesma chave de idempotência; o consumidor não os envia se outra mensagem já chegou ao cliente, se ele disse «PARAR» ou se a passagem fechou (`SQL_MENSAGEM_DISPENSADA`). O registo passa a dizer a classe do erro, e a última falha é o erro `mensagem_esgotada`. A espera por uma ligação da identidade passa de 1 s para 3 s (*proposta*). |
 | 1.9 | 2026-12-25 | **KAM-488: a mensagem que se perde de vez conta** na `hnd_mensagem_perdida_total{motivo}` (`esgotada`, `sem_credencial`, `recusada`, `por_confirmar`), e o alerta `mensagem_ao_cliente_perdida` lê-a. |
+| 1.10 | 2026-12-27 | **KAM-447: a loja sem o atendimento configurado degrada em vez de cancelar** (§6): a fila espera pela configuração até às 23 h, o cliente lê um texto que não promete resposta, e o dono é avisado. |

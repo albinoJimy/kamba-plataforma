@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { TENTATIVAS, type HumanEvent } from "@kamba/core-ts/hnd";
+import { AtendimentoPorConfigurarError, ProvedorIndisponivelError, TENTATIVAS, type HumanEvent } from "@kamba/core-ts/hnd";
 import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
@@ -37,6 +37,7 @@ import {
   respostaDoAgente,
   tratarDoEspelho,
 } from "../src/hnd_servidor.ts";
+import { TEXTOS_POR_CONFIGURAR } from "../src/por_configurar.ts";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const V = "33333333-3333-4333-8333-333333333333";
@@ -88,7 +89,7 @@ function montagemFalsa(
   modo: string | null,
   desfechoDoEspelho = "espelhada",
   expirada: { conversationId: string; estado: string } | null = { conversationId: V, estado: "timeout" },
-  { ganhou = true, substituida = false }: { ganhou?: boolean; substituida?: boolean } = {},
+  { ganhou = true, substituida = false, aoReabrir }: { ganhou?: boolean; substituida?: boolean; aoReabrir?: Error } = {},
 ) {
   const feito: string[] = [];
   const alvos: unknown[] = [];
@@ -104,6 +105,7 @@ function montagemFalsa(
       },
       reabrir: async () => {
         feito.push("reabrir");
+        if (aoReabrir !== undefined) throw aoReabrir;
         return "cw-9";
       },
       prepararParaOAgente: async (_t: string, h: string) => {
@@ -127,6 +129,7 @@ function montagemFalsa(
     bd: {
       query: async (sql: string) => {
         if (sql.includes("c.mode")) return { rows: modo === null ? [] : [{ conversation_id: V, contact_id: C, mode: modo, substituida }] };
+        if (sql === SQL_MODO_DA_CONVERSA) return { rows: [{ mode: modo }] };
         if (sql.includes("tc.phone_number_id")) return { rows: [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] };
         return { rows: [] };
       },
@@ -521,6 +524,42 @@ test("a passagem degradada do tecto poe a conversa em humano ja", async () => {
       estado,
     }) as never);
     assert.deepEqual(outra.disparos, [], estado);
+  }
+});
+
+test("**o tecto dos avisos numa loja sem o atendimento configurado pausa e avisa, sem o botao do consentimento** (KAM-447)", async () => {
+  const falha = async (): Promise<Resultado> => ({ ok: false, motivo: "SEND_FAILED", codigo: null }) as Resultado;
+  for (const repetido of [false, true]) {
+    const { com, disparos } = baseDaFase4({ vigente: "v1", esgotados: 2, modo: "bot" });
+    const enviados: Pedido[] = [];
+    const enviar = async (p: Pedido): Promise<Resultado> => (enviados.push(p), falha());
+    await tratarDoEspelho("repeticao/3/x", { ...REPETICAO, repeticao: 3, ultima: true }, com, { enviar }, async () => ({
+      externalId: "",
+      repetido,
+      estado: "degraded",
+      porConfigurar: true,
+    }));
+    assert.deepEqual(disparos, repetido ? [] : ["pausa_do_assistente"]);
+    const corpo = enviados[1]?.corpo;
+    if (repetido) assert.equal(corpo, undefined);
+    else assert.deepEqual(corpo, { tipo: "texto", texto: TEXTOS_POR_CONFIGURAR.aoCliente });
+  }
+});
+
+test("**a reabertura sem o atendimento configurado tira a conversa de humano, avisa e continua na fila** (KAM-447)", async () => {
+  const casos: [string, Error, string[], number][] = [
+    ["humano", new AtendimentoPorConfigurarError("a conta"), ["reabrir", "handoff_resolvido", "pausa_do_assistente"], 1],
+    // Em `pausada` o cliente ja foi avisado, e sai de la a escrever.
+    ["pausada", new AtendimentoPorConfigurarError("a conta"), ["reabrir"], 0],
+    // Um provedor em baixo nao e uma loja por configurar.
+    ["humano", new ProvedorIndisponivelError("503"), ["reabrir"], 0],
+  ];
+  for (const [modo, erro, esperado, avisos] of casos) {
+    const { feito, com } = montagemFalsa(modo, undefined, undefined, { aoReabrir: erro });
+    const { enviados, enviar } = enviador();
+    await assert.rejects(tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { enviar }), erro);
+    assert.deepEqual(feito, esperado, `${modo} ${erro.name}`);
+    assert.deepEqual(enviados.map((p) => p.idempotencyKey), avisos === 1 ? ["hnd:h1:por_configurar"] : []);
   }
 });
 

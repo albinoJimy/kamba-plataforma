@@ -235,6 +235,8 @@ class TestCriterio1Subscricoes(unittest.TestCase):
                 ("vendedor", "catalog.name_reviewed"),
                 # KAM-529: a loja ficou limitada, ou decidiu-se o recurso.
                 ("vendedor", "tenant.limitation_changed"),
+                # KAM-447: um cliente pediu uma pessoa a uma loja sem o atendimento configurado.
+                ("vendedor", "conversation.handoff_blocked"),
             },
         )
 

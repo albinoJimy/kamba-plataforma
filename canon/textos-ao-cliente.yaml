@@ -441,6 +441,14 @@ textos:
       - "services/worker-canal/src/hnd_servidor.ts#MSG_DEGRADADO"
       - "services/worker-canal/src/entrada.ts#MSG_LOJA_RESPONDE_QUANDO_PUDER"
 
+  # KAM-447: a loja sem a conta ou sem os segredos do atendimento. PROPOSTA: escolhido pelo Claude, por
+  # ver pelo fundador. «Escreva-me o que precisa» cumpre-se: em `pausada`, quem escreve volta ao assistente.
+  - id: passagem_por_configurar
+    texto: "Não consigo passar a conversa a um colega agora, e não sei quando será possível. O seu pedido fica guardado. Se preferir não esperar, escreva-me o que precisa e eu ajudo no que puder."
+    accao_seguinte: "escrever o que precisa, ou tocar em Continuar"
+    copias:
+      - "services/worker-canal/src/por_configurar.ts#TEXTOS_POR_CONFIGURAR.aoCliente"
+
   - id: alternativas_ao_fim_das_24h
     texto: "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."
     accao_seguinte: "ligar, escrever um e-mail, ir à loja, ou escrever outra vez aqui"

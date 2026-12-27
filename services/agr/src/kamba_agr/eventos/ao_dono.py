@@ -1,5 +1,6 @@
 """Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), cancelamento (KAM-399), e o nome
-de um produto que uma pessoa da KAMBA decidiu (KAM-503), e a limitacao da loja (KAM-529).
+de um produto que uma pessoa da KAMBA decidiu (KAM-503), a limitacao da loja (KAM-529), e o cliente que pediu
+uma pessoa a uma loja sem o atendimento configurado (KAM-447).
 
 O `notifica: [dono]` do `registry/` diz que eventos avisam o dono. Cada um grava uma linha `dono`
 na `platform.held_notices` (KAM-475) **antes** de se tentar o envio, numa transaccao propria: um
@@ -58,7 +59,7 @@ from .notificacao import (
     chave_da_accao,
 )
 
-ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO, NOME_REVISTO, LIMITACAO = (
+ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO, NOME_REVISTO, LIMITACAO, SEM_ATENDIMENTO = (
     TIPOS_PARA_O_DONO
 )
 #: Os do cliente que cancelou, ou pediu para cancelar. A loja pode estar a preparar a encomenda:
@@ -194,6 +195,15 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
     "limitacao_mantida": (
         "Uma pessoa da KAMBÁ reviu a sua loja, e a limitação mantém-se. Se tiver dúvidas, fale com a KAMBÁ."
     ),
+    # KAM-447, *proposta*. A configuracao e da KAMBA: ao dono diz-se com quem falar.
+    "sem_atendimento_um": (
+        "Um cliente pediu para falar com uma pessoa da loja, e o pedido não chegou a ninguém: o atendimento da "
+        "sua loja ainda não está configurado. Fale com a KAMBÁ para o configurar."
+    ),
+    "sem_atendimento": (
+        "{n} clientes pediram para falar com uma pessoa da loja, e os pedidos não chegaram a ninguém: o "
+        "atendimento da sua loja ainda não está configurado. Fale com a KAMBÁ para o configurar."
+    ),
     "varios": "Tem {n} avisos da sua loja.",
     "mais_avisos": "E mais {n}. Veja tudo no painel da loja.",
 }
@@ -204,6 +214,15 @@ SQL_LIMITACAO: Final = "SELECT automatica, recurso FROM platform.loja_limitacao(
 SQL_POR_MARCAR: Final = """
   SELECT count(*) FROM platform.orders_mirror
    WHERE tenant_id = %s AND estado = 'paga' AND entregue_at IS NULL AND paga_at < %s::timestamptz - interval '7 days'
+"""
+
+#: KAM-447. As conversas cujo pedido de uma pessoa nao chegou ao atendimento. A `timeout` conta: o cliente pediu na
+#: mesma, e o dono pode ler isto no dia seguinte. A `cancelled` nao: o cliente voltou ao assistente. *Proposta*: os
+#: sete dias.
+SQL_SEM_ATENDIMENTO: Final = """
+  SELECT count(DISTINCT conversation_id) FROM platform.handoffs
+   WHERE tenant_id = %s AND status IN ('degraded', 'timeout') AND external_id IS NULL
+     AND opened_at > %s::timestamptz - interval '7 days'
 """
 
 #: Um evento ja consumido (com a flag desligada, por exemplo) que volte da fila nao da aviso.
@@ -618,6 +637,19 @@ def _da_limitacao(
     return [(texto, [escolhido])], calados
 
 
+def _do_atendimento(
+    cursor: Any, tenant_id: str, avisos: list[PorDar], agora: datetime.datetime
+) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
+    """Um so bloco com todos os clientes a quem ninguem respondeu (KAM-447), pelo estado de agora."""
+    if not avisos:
+        return [], []
+    cursor.execute(SQL_SEM_ATENDIMENTO, (tenant_id, agora))
+    n = int(cursor.fetchone()[0])
+    if n == 0:
+        return [], [(a, MOTIVO_JA_NAO_E) for a in avisos]
+    return [(TEXTOS_AO_DONO["sem_atendimento_um" if n == 1 else "sem_atendimento"].format(n=n), avisos)], []
+
+
 def _mensagem(blocos: list[str], por_ler: int) -> tuple[str, int]:
     """O texto, e quantos blocos leva. Um aviso sai como e; varios levam uma linha a abrir.
 
@@ -704,10 +736,13 @@ def entregar(
     da_limitacao, limitacao_calada = _da_limitacao(
         cursor, tenant_id, [a for a in por_dar if a.tipo == LIMITACAO], agora, pode_esperar=pode_esperar
     )
-    sem_efeito += nomes_calados + limitacao_calada
+    do_atendimento, atendimento_calado = _do_atendimento(
+        cursor, tenant_id, [a for a in por_dar if a.tipo == SEM_ATENDIMENTO], agora
+    )
+    sem_efeito += nomes_calados + limitacao_calada + atendimento_calado
     for aviso, motivo in (*calados, *sem_efeito):
         _mudar(cursor, tenant_id, (aviso,), CALADO, motivo)
-    blocos = da_limitacao + das_encomendas + do_stock + dos_nomes
+    blocos = da_limitacao + do_atendimento + das_encomendas + do_stock + dos_nomes
     if not blocos:
         ficou = len(calados) + len(sem_efeito) < len(por_dar)
         return (DESFECHO_DO_DONO_PENDENTE, 1) if ficou else (DESFECHO_DO_DONO, 0)

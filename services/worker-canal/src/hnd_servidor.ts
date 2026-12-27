@@ -8,7 +8,8 @@
  * - **Sem o *token* da Platform API.** O `docs/tecnica/08` §3.6 põe-no só no
  *   provisionamento: a conta do tenant cria-se antes (`python -m k3s_staging
  *   atendimento`), e o `ensureAccount` daqui só a lê. Um tenant sem conta
- *   levanta pelo nome, e a passagem falha em vez de criar contas.
+ *   ou sem os segredos dela fica com a passagem `degraded` (KAM-447): a fila
+ *   volta a tentar, o cliente e o dono são avisados, e nenhuma conta nasce daqui.
  * - **Uma ligação por pedido** (critério 9): um *pool*, e cada pedido monta o
  *   seu `Handoff` e a sua máquina sobre a ligação que tirou. Uma ligação só
  *   punha os pedidos em fila atrás de uma chamada ao Chatwoot.
@@ -30,6 +31,7 @@ import { createHash } from "node:crypto";
 import { serve } from "@hono/node-server";
 import { healthz, vigiarConjunto } from "@kamba/core-ts";
 import {
+  AtendimentoPorConfigurarError,
   ClienteDoChatwoot,
   type ClienteSql,
   Handoff,
@@ -98,6 +100,7 @@ import { Hono } from "hono";
 
 import { criarAppDoHnd, type MontagemDoHnd } from "./hnd.ts";
 import { SERVICE, VERSION } from "./meta.ts";
+import { BOTOES_POR_CONFIGURAR, TEXTOS_POR_CONFIGURAR } from "./por_configurar.ts";
 
 export const PORTA_POR_OMISSAO = 3026;
 
@@ -261,6 +264,13 @@ async function pedidoDoAviso(
 
 const chaveDaDegradacao = (conversationId: string, instante: number): string => `hnd:degradado:${conversationId}:${instante}`;
 
+/** O aviso de uma passagem degradada, e o de uma loja sem o atendimento configurado (KAM-447). */
+function textoDaDegradacao(porConfigurar: boolean): { readonly texto: string; readonly botoes: readonly BotaoDoAviso[] } {
+  return porConfigurar
+    ? { texto: TEXTOS_POR_CONFIGURAR.aoCliente, botoes: BOTOES_POR_CONFIGURAR }
+    : { texto: MSG_DEGRADADO, botoes: BOTOES_DA_DEGRADACAO };
+}
+
 /**
  * Envia o aviso de passagem degradada a uma conversa que a pausa do AGR acabou de pôr em
  * `pausada` (KAM-333). `doBot: false`, como o «humano a caminho»: em `pausada` o guarda
@@ -274,15 +284,10 @@ export async function avisoDaDegradacao(
   bd: ClienteSql,
   enviar: EnviarResposta,
   agora: () => number = Date.now,
+  porConfigurar = false,
 ): Promise<boolean> {
-  return avisoAoCliente(
-    alvo,
-    MSG_DEGRADADO,
-    chaveDaDegradacao(alvo.conversationId, agora()),
-    bd,
-    enviar,
-    BOTOES_DA_DEGRADACAO,
-  );
+  const { texto, botoes } = textoDaDegradacao(porConfigurar);
+  return avisoAoCliente(alvo, texto, chaveDaDegradacao(alvo.conversationId, agora()), bd, enviar, botoes);
 }
 
 /**
@@ -597,6 +602,12 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
       throw new SemPrivilegioError("guardarSegredo", "este processo so le o cofre");
     },
     segredoDoBot,
+    // KAM-447: sem o `secret` do bot, a resposta do colega era recusada à entrada (`receber`).
+    conferirSegredos: async (t) => {
+      await p.cofre.get(`chatwoot_bot_token/${t}`); // kamba:secrets-inventory dinamico chatwoot_bot_token, uma instancia por conta, pelo tenant_id do pedido
+      await p.cofre.get(`chatwoot_user_token/${t}`); // kamba:secrets-inventory dinamico chatwoot_user_token, uma instancia por conta, pelo tenant_id do pedido
+      await segredoDoBot(t);
+    },
     retomar: clienteDaRetoma({ agr: p.agr, credencial: () => p.cofre.get(SEGREDO_DA_API), segredoDoBot }), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
     metricas: p.metricas,
     ...(p.log === undefined ? {} : { log: p.log }),
@@ -781,9 +792,12 @@ export function montagem(
         return;
       }
       const chave = chaveDaDegradacao(conversationId, agora);
-      const devida = { tenantId, conversationId, texto: MSG_DEGRADADO, chave, botoes: BOTOES_DA_DEGRADACAO };
+      // KAM-447: sem o atendimento configurado ninguém vai responder, e o aviso não o promete. Na
+      // dúvida (a base ou o cofre em baixo) sai o de sempre.
+      const porConfigurar = await com(tenantId, (m) => m.handoff.porConfigurar(tenantId)).catch(() => false);
+      const devida = { tenantId, conversationId, chave, ...textoDaDegradacao(porConfigurar) };
       await entregar(devida, "aviso_da_degradacao", { ...p, enviar }, (mandar) =>
-        com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, mandar, () => agora)),
+        com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, mandar, () => agora, porConfigurar)),
       );
     })()),
     ...(p.log === undefined ? {} : { log: p.log }),
@@ -1004,7 +1018,8 @@ async function repetirMensagem(
  *   passagem ainda sem conversa lá (degradada) espera pela reabertura.
  * - `abertura/<handoff_id>`, corte 3: reabre a passagem degradada se a conversa ainda
  *   espera por alguém (`pausada` ou `humano`), põe-na em `humano` e manda o «humano a
- *   caminho». Se o cliente voltou ao assistente, ou se há uma passagem mais nova na conversa,
+ *   caminho». Numa loja sem o atendimento configurado (KAM-447) levanta, e a conversa que estava em
+ *   `humano` passa a esperar em `pausada`. Se o cliente voltou ao assistente, ou se há uma passagem mais nova na conversa,
  *   não a reabre (KAM-459). A passagem reaberta **fica** `degraded`: nunca `waiting` sem um `interrupt()` no AGR à espera dela.
  * - `aberta/<handoff_id>`, KAM-333: a passagem tem conversa no provedor; espelha a mensagem
  *   do cliente que a pediu e põe a conversa à vista dos agentes.
@@ -1161,7 +1176,14 @@ export async function tratarDoEspelho(
   }
   const externo = await com(tenantId, (m) =>
     m.handoff.reabrir(tenantId, handoffId, texto(carga.chave_do_contacto) ?? "", texto(carga.resumo) ?? ""),
-  );
+  ).catch(async (erro: unknown) => {
+    // KAM-447: em `humano`, sem ninguém a chegar, o cliente ficava sem resposta até às 24 h. Vem para
+    // aqui o pedido que a entrada pôs em `humano` com o HND em baixo (`passagem/<id>`).
+    if (erro instanceof AtendimentoPorConfigurarError && linha.mode === "humano") {
+      await esperarEmPausa(tenantId, linha.conversation_id, handoffId, com, p);
+    }
+    throw erro;
+  });
   if (externo === null) return;
   const alvo = { tenantId, conversationId: linha.conversation_id };
   if (linha.mode === "pausada") {
@@ -1184,6 +1206,37 @@ export async function tratarDoEspelho(
     mensagemDaPassagem({ tenantId, contactId: linha.contact_id, conversationId: linha.conversation_id, handoffId }, m.bd, enviar),
   );
   if (!saiu) p.log?.warn({ outcome: "mensagem_da_passagem_nao_saiu", tenant_id: tenantId });
+}
+
+/**
+ * A passagem que a fila tratou numa loja sem o atendimento configurado (KAM-447): a conversa espera em
+ * `pausada`, donde o cliente sai a escrever, e não em `humano`, donde ninguém o tirava antes das 24 h.
+ *
+ * De `humano` só se chega lá por `bot`: a tabela não tem a aresta directa, e as duas mudanças não têm
+ * a mesma tranca. O cliente que escreva entre elas é atendido pelo assistente, que é onde ia dar.
+ *
+ * Sem botão: quem chega por aqui pode não ter visto o aviso de consentimento, e o «Continuar»
+ * registava a prova dele.
+ */
+async function esperarEmPausa(
+  tenantId: string,
+  conversationId: string,
+  handoffId: string,
+  com: Com,
+  p: Pick<Portas, "enviar" | "log">,
+): Promise<void> {
+  const alvo = { tenantId, conversationId };
+  await com(tenantId, async (m) => {
+    const { rows } = await m.bd.query<{ mode: string }>(SQL_MODO_DA_CONVERSA, [tenantId, conversationId]);
+    if (rows[0]?.mode === "humano") await m.maquina.disparar(alvo, "handoff_resolvido");
+    await m.maquina.disparar(alvo, "pausa_do_assistente");
+  });
+  const enviar = p.enviar;
+  if (enviar === undefined) return;
+  const saiu = await com(tenantId, (m) =>
+    avisoAoCliente(alvo, TEXTOS_POR_CONFIGURAR.aoCliente, `hnd:${handoffId}:por_configurar`, m.bd, enviar),
+  );
+  if (!saiu) p.log?.warn({ outcome: "aviso_por_configurar_nao_saiu", tenant_id: tenantId });
 }
 
 /** O contacto da passagem disse «PARAR» depois de ela abrir? */
@@ -1216,7 +1269,7 @@ export const RESUMO_DO_TECTO =
 async function tectoDosAvisos(
   alvo: { readonly tenantId: string; readonly contactId: string; readonly conversationId: string; readonly chave: string },
   com: Com,
-  p: Pick<Portas, "log">,
+  p: Pick<Portas, "enviar" | "log">,
   abrir: (pedido: PedidoDaPassagem) => Promise<HandoffAberto>,
 ): Promise<void> {
   const { tenantId, contactId, conversationId, chave } = alvo;
@@ -1234,7 +1287,9 @@ async function tectoDosAvisos(
   const handoffId = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
   const aberto = await abrir({ tenantId, contactId, conversationId, handoffId, motivo: "falar_com_a_loja", resumo: RESUMO_DO_TECTO });
   // Só a que ficou sem conversa no provedor; uma que já existia (resolvida, cancelada) não.
-  if (!aberto.repetido && (aberto.estado === "degraded" || (aberto.estado === "waiting" && aberto.externalId === ""))) {
+  if (aberto.porConfigurar === true) {
+    if (!aberto.repetido) await esperarEmPausa(tenantId, conversationId, handoffId, com, p);
+  } else if (!aberto.repetido && (aberto.estado === "degraded" || (aberto.estado === "waiting" && aberto.externalId === ""))) {
     await com(tenantId, (m) => m.maquina.disparar({ tenantId, conversationId }, "handoff_pedido"));
   }
   p.log?.warn({ outcome: "tecto_dos_avisos_falhados", tenant_id: tenantId });
