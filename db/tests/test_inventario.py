@@ -809,14 +809,14 @@ INVENTARIO = {
     },
     # ------------------------------------------------- KAM-017 (0018)
     #
-    # O estado de coexistencia de um canal. Dezoito colunas, e o bloco do ticket
+    # O estado de coexistencia de um canal. Dezoito colunas na `0018`, e o bloco do ticket
     # **nao nomeia nenhuma** — o que ele nomeia e o `coexistence_synced_at`, que
     # e de `tenant_channels` e existe desde a `0001` (dicionario §3.22).
     #
     # **Nenhuma coluna desta tabela guarda conteudo de mensagem, e isso nao e
     # sorte:** o criterio 2 proibe persistir ou indexar o corpo das mensagens de
     # historico no Piloto, e a forma de garantir a regra e **nao haver onde**.
-    # Das dezoito, nao ha uma unica coluna de texto livre: as quatro de texto sao
+    # Nao ha uma unica coluna de texto livre: as quatro de texto sao
     # dominios fechados (`estado`, `motivo_desligamento`) ou um *array* com
     # `CHECK` de conteudo (`passos_feitos`). O que o historico deixa aqui sao
     # **contagens**.
@@ -884,6 +884,12 @@ INVENTARIO = {
         "desligado_em": ("timestamp with time zone", SIM, None, "nao"),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "actualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        # KAM-543 (0184): os pedidos feitos a Meta.
+        "contactos_pedidos_em": ("timestamp with time zone", SIM, None, "nao"),
+        "historico_pedido_em": ("timestamp with time zone", SIM, None, "nao"),
+        "contactos_request_id": ("text", SIM, None, "nao — um identificador da Meta para o pedido, e nao para alguem"),
+        "historico_request_id": ("text", SIM, None, "nao — como o de cima"),
+        "pedido_tentado_em": ("timestamp with time zone", SIM, None, "nao"),
     },
     # KAM-115: o contacto alternativo do dono.
     #

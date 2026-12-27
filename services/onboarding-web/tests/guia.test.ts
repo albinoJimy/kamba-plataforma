@@ -18,6 +18,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import {
   AvisosDaListaEmMemoria,
@@ -56,7 +57,7 @@ import { FakeSmsProvider, cunharDestino } from "@kamba/core-ts/sms";
 
 import { createApp } from "../src/app.ts";
 import { LigadorPorHttp } from "../src/ligador.ts";
-import { AVISO_DO_BOT, AVISO_DO_TOKEN } from "../src/pagina_guia.ts";
+import { AVISO_DO_BOT, AVISO_DO_TOKEN, paginaDaLigacao } from "../src/pagina_guia.ts";
 
 const PEPPER = Buffer.alloc(32, 0x5a);
 const ASSINATURA = Buffer.alloc(32, 0x3c);
@@ -327,6 +328,42 @@ describe("KAM-093 HTTP: isolamento (sessao do dono A nao ve nem retoma o caso B)
     const corpo = (await r.json()) as { estado: string; preflight: unknown };
     assert.equal(corpo.estado, "pre_voo");
     assert.equal(corpo.preflight, null);
+  });
+
+  it("KAM-543: a falha da sincronizacao explica-se ao dono; a do numero de outra pessoa, nao", async () => {
+    const m = await montar();
+    const a = await m.caso();
+    /** O que a pagina mostra quando abre, com a resposta da rota verdadeira. */
+    const abrir = async (): Promise<{ motivo: unknown; texto: string }> => {
+      const corpo = (await (await m.app.request("/api/es/estado", { headers: { cookie: m.cookie(a.id) } })).json()) as Record<string, unknown>;
+      const elementos = new Map<string, Record<string, unknown>>();
+      const elemento = (id: string) => {
+        const e = elementos.get(id) ?? { addEventListener: () => {}, appendChild: () => {}, textContent: "" };
+        elementos.set(id, e);
+        return e;
+      };
+      const pagina = paginaDaLigacao({ nonce: "n", appId: "1", versaoDaGraph: "v21.0" });
+      vm.runInNewContext(/<script nonce="n">([\s\S]*)<\/script>/.exec(pagina)![1]!, {
+        document: { getElementById: elemento, createElement: () => ({}), body: { dataset: {} } },
+        window: { addEventListener: () => {} }, location: { search: "", pathname: "/" }, URLSearchParams,
+        fetch: async () => ({ status: 200, json: async () => corpo }),
+      });
+      await new Promise((r) => setImmediate(r));
+      return { motivo: corpo["motivo"], texto: String(elemento("estado")["textContent"]) };
+    };
+    await m.repositorio.abrir(a.id);
+    await m.repositorio.transitar(a.id, "pre_voo", "iniciado", {});
+    await m.repositorio.transitar(a.id, "iniciado", "falhado", { motivo: "sincronizacao_vencida" });
+    const vencida = await abrir();
+    assert.equal(vencida.motivo, "sincronizacao_vencida");
+    assert.match(vencida.texto, /desligue a KAMBÁ.*«Ligar o WhatsApp»/);
+    await m.repositorio.transitar(a.id, "falhado", "iniciado", {});
+    await m.repositorio.transitar(a.id, "iniciado", "es_concluido", {});
+    await m.repositorio.transitar(a.id, "es_concluido", "subscrito", {});
+    await m.repositorio.transitar(a.id, "subscrito", "a_sincronizar", {});
+    assert.match((await abrir()).texto, /pode demorar até 24 horas/);
+    await m.repositorio.transitar(a.id, "a_sincronizar", "falhado", { motivo: "numero_divergente" });
+    assert.deepEqual(await abrir(), { motivo: null, texto: "Estado: falhado" });
   });
 
   it("sem sessao, todas as rotas /api/es dao 403", async () => {

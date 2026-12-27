@@ -595,8 +595,8 @@ class TestCoexistenciaDoCanal(ComBase):
         com uma razao que o proprio codigo contrariava, e as tres varreduras
         respondiam `42501`: os criterios 3 e 6 nao tinham caminho executavel.
 
-        O `INSERT` continua negado: quem abre uma sincronizacao e o tratador do
-        `subscrito -> a_sincronizar`, que corre como `kamba_app`.
+        O `INSERT` nao e da tabela: quem abre uma sincronizacao e o lote (KAM-543),
+        e so escreve as colunas de abrir (`test_privilegios.py`).
         """
         self.cursor.execute(
             "SELECT privilege_type FROM information_schema.table_privileges "

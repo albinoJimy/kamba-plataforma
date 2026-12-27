@@ -614,6 +614,15 @@ describe("a coexistencia contra a base", () => {
     assert.equal(Number(rows[0]?.mensagens_vistas), 0);
   });
 
+  it("[bd] abrir outra vez a mesma ligação não apaga o que já se fez (KAM-543)", async () => {
+    await limpar();
+    await abrir(lote, canalA);
+    await app.query(SQL_MARCAR_PASSO, [tenantA, canalA, "contactos", 5, 0, T0]);
+    await abrir(lote2, canalA);
+    const { rows } = await admin.query("SELECT passos_feitos AS passos FROM platform.channel_coexistence WHERE channel_id = $1", [canalA]);
+    assert.deepEqual(rows, [{ passos: ["contactos"] }]);
+  });
+
   // ------------------------------------------------- critério 5 sob concorrência
 
   it("[bd] dois `account_update` concorrentes deixam **uma** transicao", async () => {

@@ -82,17 +82,18 @@ RETURNING y.tenant_id::text AS tenant_id, y.channel_id::text AS channel_id, y.in
 
 /**
  * Põe o guia igual ao que a sincronização diz, e só onde difere. Com o número por confirmar fica em `a_sincronizar` já
- * `sincronizado`, e é a conferência que o passa a `verificado`. Um canal desligado não passa: falha no prazo dele.
+ * `sincronizado`, e é a conferência que o passa a `verificado`. Um canal desligado não passa: falha no
+ * prazo dele, mesmo com a sincronização acabada, para o dono poder ligar outra vez.
  */
 export const SQL_DERIVAR_GUIA = `
 UPDATE platform.onboarding_guia y
-   SET sincronizado = d.acabou, actualizado_at = now(),
+   SET sincronizado = d.acabou AND NOT d.falhou, actualizado_at = now(),
        estado = CASE WHEN d.falhou THEN 'falhado' WHEN d.acabou AND y.numero_confirmado THEN 'verificado' ELSE 'a_sincronizar' END,
        motivo = CASE WHEN d.falhou THEN 'sincronizacao_vencida' ELSE y.motivo END
-  FROM (SELECT g.onboarding_id, x.estado = 'falhado' AS falhou, x.estado IN ('sincronizado', 'sincronizado_sem_historico') AS acabou
+  FROM (SELECT g.onboarding_id, x.estado = 'falhado' OR k.estado = 'desligado' AS falhou, x.estado IN ('sincronizado', 'sincronizado_sem_historico') AS acabou
           FROM ${A_ESPERA}
           JOIN platform.channel_coexistence x ON x.tenant_id = k.tenant_id AND x.channel_id = k.id
-         WHERE ${VIVO} AND x.iniciado_em >= ${LIGADO_EM} AND (x.estado = 'falhado' OR k.estado <> 'desligado')
+         WHERE ${VIVO} AND x.iniciado_em >= ${LIGADO_EM} AND (x.estado = 'falhado' OR k.estado <> 'desligado' OR x.prazo_em <= $1)
            AND (x.estado <> 'a_sincronizar' OR g.estado = 'subscrito')
            FOR UPDATE OF g SKIP LOCKED) d
  WHERE y.onboarding_id = d.onboarding_id
@@ -224,7 +225,7 @@ export async function sincronizarLojas(o: OpcoesDaSincronizacao): Promise<VoltaD
   );
 
   const prazos = await passo(() => coex.varrerPrazos(o.lote), { alertados: [], fechados: [], falhados: [], offboards: [] });
-  const derivados = await passo(() => linhas(o.lote, SQL_DERIVAR_GUIA, []), []);
+  const derivados = await passo(() => linhas(o.lote, SQL_DERIVAR_GUIA, [agora()]), []);
   return {
     pedidos: pedidos.reduce((a, b) => a + b, 0),
     alertadas: prazos.alertados.length,

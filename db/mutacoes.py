@@ -486,6 +486,11 @@ REV_AVISOS_DO_REGISTO = _revisao_por_glob("*_avisos_depois_da_aprovacao.py")
 #: KAM-541: o numero ligado a uma loja. O numero da revisao tambem e provisorio.
 REV_NUMERO_DA_LOJA = _revisao_por_glob("*_conferir_o_numero_da_loja.py")
 CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
+#: KAM-543: a sincronizacao do WhatsApp de uma loja. O numero da revisao tambem e provisorio.
+SINCRONIZACAO = "packages/core-ts/src/guia/sincronizacao.ts"
+CX_LEITURA = "packages/core-ts/src/coexistencia/leitura.ts"
+CX_AVISOS = "packages/core-ts/src/coexistencia/avisos.ts"
+REV_SINCRONIZACAO = _revisao_por_glob("*_pedir_a_sincronizacao.py")
 #: KAM-547: os gates e o canal que a activacao escreve.
 SINAIS_DA_ACTIVACAO = "packages/core-ts/src/activacao/sinais.ts"
 #: KAM-500: o que ninguem leu. O numero da revisao tambem e provisorio.
@@ -3213,8 +3218,8 @@ MUTACOES = [
      '    if (!registar.permitido) {',
      '    if (registar.permitido && false) {', CHR),
     ('chr: a matriz deixa de poder negar o processamento', CHR_MODULO,
-     '    if (!processar.permitido) {',
-     '    if (processar.permitido && false) {', CHR),
+     '    if (!processa) {',
+     '    if (!processa && false) {', CHR),
     ('chr: a mensagem sem identidade volta a fazer o job repetir', CHR_MODULO,
      '    if (\n      interlocutor === null ||\n      (interlocutor.bsuid === null && interlocutor.telefone === null)\n    ) {',
      '    if (interlocutor === null) {', CHR),
@@ -4258,18 +4263,18 @@ MUTACOES = [
      "     AND NOT ($3::text = ANY (passos_feitos))",
      "     AND TRUE", SAIDA),
     ('coexistencia: o passo passa a aceitar uma sincronizacao falhada', CX_SQL,
-     "     AND estado = 'a_sincronizar'\n     AND prazo_em > $6",
-     "     AND prazo_em > $6", SAIDA),
+     "     AND estado = 'a_sincronizar'\n     AND desligado_em IS NULL\n     AND prazo_em > $6",
+     "     AND desligado_em IS NULL\n     AND prazo_em > $6", SAIDA),
     # Da revisao adversarial: o prazo passou a estar **na instrucao** e nao so
     # na varredura, e esta mutacao e a que o prende. Sem ela, um `history`
     # reentregue as 30 h fechava a sincronizacao depois do prazo enquanto
     # ninguem chamasse o `varrerPrazos` — e nao ha agendador.
     ('coexistencia: o prazo deixa de morder na marcacao do passo', CX_SQL,
-     "     AND estado = 'a_sincronizar'\n     AND prazo_em > $6\n",
-     "     AND estado = 'a_sincronizar'\n", SAIDA),
+     "     AND desligado_em IS NULL\n     AND prazo_em > $6\n",
+     "     AND desligado_em IS NULL\n     AND $6::timestamptz IS NOT NULL\n", SAIDA),
     ('coexistencia: o prazo deixa de morder ao concluir', CX_SQL,
-     "     AND estado = 'a_sincronizar'\n     AND prazo_em > $3\n",
-     "     AND estado = 'a_sincronizar'\n", SAIDA),
+     "     AND desligado_em IS NULL\n     AND prazo_em > $3\n",
+     "     AND desligado_em IS NULL\n", SAIDA),
     ('coexistencia: concluir deixa de exigir os dois passos', CX_SQL,
      "     AND passos_feitos @> ARRAY['contactos','historico']::text[]",
      "     AND TRUE", SAIDA),
@@ -4279,8 +4284,8 @@ MUTACOES = [
      "     AND alertado_em IS NULL\n     AND iniciado_em <= $1",
      "     AND iniciado_em <= $1", SAIDA),
     ('coexistencia: o prazo passa a ler o arranque e nao a coluna', CX_SQL,
-     "     AND prazo_em <= $1",
-     "     AND iniciado_em <= $1", SAIDA),
+     "     AND prazo_em <= $1\n  RETURNING",
+     "     AND iniciado_em <= $1\n  RETURNING", SAIDA),
     ('coexistencia: o prazo das 24 h passa a 12 h', CX_CONTRATO,
      "export const PRAZO_DE_SINCRONIZACAO_MS = 24 * 60 * 60 * 1_000;",
      "export const PRAZO_DE_SINCRONIZACAO_MS = 12 * 60 * 60 * 1_000;", SAIDA),
@@ -4304,8 +4309,8 @@ MUTACOES = [
      "  return CANONICO_DA_META[bruto] ?? null;",
      "  return bruto.toLowerCase() as MotivoDeDesligamento;", SAIDA),
     ('coexistencia: o desligamento deixa de ser idempotente', CX_SQL,
-     "     AND desligado_em IS NULL\n  RETURNING id::text AS id",
-     "  RETURNING id::text AS id", SAIDA),
+     "     AND channel_id = $2\n     AND desligado_em IS NULL\n  RETURNING id::text AS id",
+     "     AND channel_id = $2\n  RETURNING id::text AS id", SAIDA),
     ('coexistencia: um canal desligado volta a poder desligar-se', CX_SQL,
      "     AND estado IN ('pendente', 'ativo', 'restrito')",
      "     AND estado IS NOT NULL", SAIDA),
@@ -12402,6 +12407,53 @@ export const MOVER_MORADAS =""",
      "GRANT UPDATE ({DO_LOTE}, numero_tentado_at) ON",
      "GRANT UPDATE ON",
      "tests"),
+    # ------------------------------------------------------------- KAM-543
+    ("sincronizacao da loja: o primeiro lote do historico acaba-o", CX_LEITURA,
+     '=== COMPLETO)', '> 0)', SAIDA),
+    ("sincronizacao da loja: um texto do historico vai a fila", CX_LEITURA,
+     "return { ocorridoEm, contactos, mensagens: 0, completo: false, erros: [] };",
+     "return { ocorridoEm, contactos, mensagens: 0, completo: false, erros: [], valor } as Sincronizacao;", SAIDA),
+    ("sincronizacao da loja: um aviso de outra ligacao conta", CX_AVISOS,
+     'return "atrasado";', "void 0;", SAIDA),
+    ("sincronizacao da loja: um aviso entra no canal de outro numero", CX_AVISOS,
+     'l["phone_number_id"] === aviso.phoneNumberId', "true", SAIDA),
+    ("sincronizacao da loja: pede-se com o numero por confirmar", SINCRONIZACAO,
+     "WHERE ${VIVO} AND g.numero_confirmado AND k.estado <> 'desligado'\n           AND x.estado",
+     "WHERE ${VIVO} AND k.estado <> 'desligado'\n           AND x.estado", SAIDA),
+    ("sincronizacao da loja: um pedido recusado repete-se sem parar", SINCRONIZACAO,
+     "x.pedido_tentado_em <= $1::timestamptz - make_interval(mins => $3)",
+     "$3::int IS NOT NULL", SAIDA),
+    ("sincronizacao da loja: um pedido aceite faz-se outra vez", SINCRONIZACAO,
+     "if (l[qual] !== true) continue;", "", SAIDA),
+    ("sincronizacao da loja: uma recusa da Meta passa por aceite", SINCRONIZACAO,
+     "if (!resposta.ok) {", "if (!resposta.ok && false) {", SAIDA),
+    ("sincronizacao da loja: os microssegundos abrem-na em cada volta", SINCRONIZACAO,
+     "date_trunc('milliseconds', g.numero_ligado_at)", "g.numero_ligado_at", SAIDA),
+    ("sincronizacao da loja: um canal caido passa a verificado", SINCRONIZACAO,
+     "AND (x.estado = 'falhado' OR k.estado <> 'desligado' OR x.prazo_em <= $1)", "AND $1::timestamptz IS NOT NULL", SAIDA),
+    ("sincronizacao da loja: o guia passa sem o numero confirmado", SINCRONIZACAO,
+     "WHEN d.acabou AND y.numero_confirmado THEN", "WHEN d.acabou THEN", SAIDA),
+    ("sincronizacao da loja: a de uma loja encerrada continua", SINCRONIZACAO,
+     "AND t.estado = 'encerrado')`;", "AND t.estado = 'encerrado' AND false)`;", SAIDA),
+    ("sincronizacao da loja: a que passou do prazo deixa de se ver", SINCRONIZACAO,
+     " OR (g.estado = 'falhado' AND g.motivo = 'sincronizacao_vencida' AND ${EM_ABERTO})", "", SAIDA),
+    ("coexistencia: duas voltas apagam o pedido que uma fez", CX_SQL,
+     "   WHERE channel_coexistence.iniciado_em < EXCLUDED.iniciado_em\n", "", SAIDA),
+    ("coexistencia: as 24 h fecham sem os pedidos aceites", CX_SQL,
+     "     AND ${PEDIDOS_ACEITES}\n", "", SAIDA),
+    ("coexistencia: o canal caido fecha no prazo", CX_SQL,
+     "     AND prazo_em <= $1\n     AND desligado_em IS NULL\n", "     AND prazo_em <= $1\n", SAIDA),
+    ("coexistencia: a resposta de um pedido velho escreve-se na ligacao nova", CX_SQL,
+     """|| 'contactos'::text END,
+         actualizado_at = now()
+   WHERE tenant_id = $1 AND channel_id = $2 AND iniciado_em = $3 AND""",
+     """|| 'contactos'::text END,
+         actualizado_at = now()
+   WHERE tenant_id = $1 AND channel_id = $2 AND $3::timestamptz IS NOT NULL AND""", SAIDA),
+    ("sincronizacao da loja: a acabada com o canal caido prende o dono", SINCRONIZACAO,
+     "x.estado = 'falhado' OR k.estado = 'desligado' AS falhou,", "x.estado = 'falhado' AS falhou,", SAIDA),
+    ("coexistencia 0184: o lote escreve a tabela toda ao abrir", REV_SINCRONIZACAO,
+     'GRANT INSERT ({AO_ABRIR}) ON', "GRANT INSERT ON", "tests"),
     # ------------------------------------------------------------- KAM-547
     ("activacao: um texto de ensaio conta em producao", SINAIS_DA_ACTIVACAO,
      "this.#aceitaEnsaio = ambienteQueAvisa(ambiente);",

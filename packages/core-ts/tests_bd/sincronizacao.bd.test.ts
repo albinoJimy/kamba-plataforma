@@ -299,8 +299,12 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
   });
 
   it("um canal que caiu não acaba nem se pede, e falha no prazo", async () => {
-    const [antes, depois] = [await loja({ estadoDoCanal: "desligado" }), await loja()];
+    const [antes, depois, acabada] = [await loja({ estadoDoCanal: "desligado" }), await loja(), await loja()];
     await volta();
+    await aviso(acabada, "history");
+    await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [acabada.tenant]);
+    assert.equal((await volta()).verificados, 0);
+    assert.equal(await emQue(acabada), "a_sincronizar/sincronizado", "a Meta ainda o pode repor");
     assert.deepEqual(dela(antes), []);
     await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [depois.tenant]);
     await admin.query("UPDATE platform.channel_coexistence SET desligado_em = $2, motivo_desligamento = 'account_disconnected' WHERE tenant_id = $1", [depois.tenant, T0]);
@@ -308,6 +312,8 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
     agora = mais(24);
     await volta();
     for (const l of [antes, depois]) assert.equal(await emQue(l), "falhado/falhado");
+    assert.equal(await emQue(acabada), "falhado/sincronizado");
+    assert.equal((await ver(acabada)).sincronizado, false);
   });
 
   it("não toca num número novo, num registo cancelado nem numa loja encerrada, e um aviso sem canal diz-se", async () => {
@@ -343,6 +349,28 @@ describe("a sincronização da loja contra a base (KAM-543)", () => {
     await aviso(l, "history");
     await volta();
     assert.equal(await medida(SQL_SINCRONIZACAO_POR_ACABAR), 0);
+  });
+
+  it("a resposta de um pedido antigo não se escreve na ligação nova", async () => {
+    const l = await loja();
+    let responder: (r: Response) => void = () => {};
+    recusar = () => new Promise<Response>((r) => { responder = r; });
+    const antiga = volta();
+    while (dela(l).length === 0) await new Promise((r) => setTimeout(r, 5));
+    // Enquanto a Meta não responde, o dono liga outra vez, e outra volta abre a ligação nova.
+    await admin.query("UPDATE platform.onboarding_guia SET numero_ligado_at = $2 WHERE onboarding_id = $1", [l.caso, mais(1)]);
+    recusar = () => new Response("{}", { status: 500 });
+    agora = mais(1);
+    const outra = await ligar("batch");
+    try {
+      await volta({ lote: outra });
+    } finally {
+      await outra.end();
+    }
+    responder(Response.json({ request_id: "da-antiga" }));
+    await antiga;
+    const v = await ver(l);
+    assert.deepEqual([v.passos, v.rc], [[], null]);
   });
 
   it("a aplicação não escreve os pedidos: só o lote", async () => {
