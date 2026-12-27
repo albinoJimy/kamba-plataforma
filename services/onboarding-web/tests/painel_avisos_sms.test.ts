@@ -124,6 +124,10 @@ test("a página diz em que ponto está, com o número mascarado e o formulário 
   assert.match(provado, /estão ligados/);
   assert.doesNotMatch(provado, /id="codigo"/);
   assert.match(paginaDosAvisos("n", { ...POR_PROVAR, estado: "recusado" }), /foi recusado/);
+  const deAntes = paginaDosAvisos("n", { estado: "do_anterior" });
+  assert.match(deAntes, /mudou de número/);
+  assert.match(deAntes, /id="numero"/);
+  assert.doesNotMatch(deAntes, /••• |id="codigo"/);
   const ilegivel = paginaDosAvisos("n", { estado: "ilegivel" });
   assert.match(ilegivel, /não conseguimos ler/);
   assert.match(ilegivel, /id="numero"/);
