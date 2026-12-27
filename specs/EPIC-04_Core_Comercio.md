@@ -96,6 +96,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-491](tickets/KAM-491.md) | O número de um pedido novo deixa de poder ser lido como parte de um cartão | fix | S | P1 | — |
 | [KAM-501](tickets/KAM-501.md) | Encomendas simultâneas dos mesmos artigos deixam de se bloquear umas às outras | fix | S | P1 | KAM-279 |
 | [KAM-505](tickets/KAM-505.md) | Quem compra pelo WhatsApp do computador vê a pergunta da morada e acaba a compra só a escrever | fix | S | P1 | KAM-395 |
+| [KAM-506](tickets/KAM-506.md) | Uma marcação que acaba no dia seguinte não entra fora do horário da loja | fix | S | P2 | KAM-047 |
 
 ---
 
@@ -1226,7 +1227,7 @@ Testes: concorrência, saga com falha, fluxo do dono, isolamento. PR com o templ
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-003, KAM-004, KAM-005 |
-| Bloqueia | KAM-035, KAM-048, KAM-184 |
+| Bloqueia | KAM-035, KAM-048, KAM-184, KAM-506 |
 | Responsável sugerido | Engenheiro de Comércio |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§8.2, §8.3, §6.2), `../docs/tecnica/00_Arquitectura_Solucao.md` (§4 COM), ADR-009, ADR-012, ADR-015 |
 

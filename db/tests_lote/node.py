@@ -64,6 +64,11 @@ VARIAVEIS = (
     "KAMBA_SECRET_DB_APP_PASSWORD",
     "KAMBA_SECRET_DB_BATCH_PASSWORD",
     "KAMBA_SECRET_DB_IDENTITY_PASSWORD",
+    # KAM-498: o que o painel tem no ambiente e o `db/loja_staging.py` usa nele, com chaves de ensaio.
+    "ONBOARDING_APP_DB_URL",
+    "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT",
+    "KAMBA_SECRET_KEK_TELEFONE_DO_CASO",
+    "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS",
 )
 
 #: Os `node_modules` que o ensaio resolve: o da raiz, o do pacote e o do

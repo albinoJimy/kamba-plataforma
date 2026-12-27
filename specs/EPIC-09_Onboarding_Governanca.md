@@ -97,6 +97,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-442](tickets/KAM-442.md) | A activação automática de uma loja passa pelo gate de go-live que já existe | fix | S | P1 | — |
 | [KAM-503](tickets/KAM-503.md) | O nome que fica para a equipa rever abre um caso, alguém o decide e o dono sabe a resposta | fix | M | P1 | KAM-484, KAM-500 |
 | [KAM-444](tickets/KAM-444.md) | O ecrã em que o dono lê e aceita os contratos no onboarding | feature | M | P1 | KAM-090, ext:KAM-104 |
+| [KAM-511](tickets/KAM-511.md) | A entrada no painel escreve-se com acentos e diz que o código pode ter passado do prazo | fix | S | P3 | KAM-483 |
 
 ---
 

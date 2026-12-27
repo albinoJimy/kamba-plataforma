@@ -11,10 +11,13 @@ import asyncio
 import re
 import unittest
 import uuid
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 import test_com
 from apoio import invocacao_crua
+from kamba_agr import turno
 from kamba_agr.admissao import Tectos
 from kamba_agr.contexto import ler_invocacao
 from kamba_agr.estado import ENTRADA_SEM_TEXTO
@@ -200,7 +203,8 @@ class TestAImagemGuardada(_ComVariasLinhas, _ComExecutor):
         self.assertEqual(self.texto, MSG_IMAGEM_OU_COMPROVATIVO)
         self.assertEqual(self.botoes, (botao, BOTAO_PROCURAR, BOTAO_HUMANO))
         # O botao e so deste turno.
-        self.com_anexo(None, _invocacao("image", asset_id=str(uuid.uuid4())))
+        with patch.object(turno, "INTERVALO_DO_ALBUM_S", -1.0):
+            self.com_anexo(None, _invocacao("image", asset_id=str(uuid.uuid4())))
         self.assertEqual(self.botoes, (BOTAO_PROCURAR, BOTAO_HUMANO))
 
     def test_a_que_ainda_nao_se_guardou_leva_o_toque_na_mesma(self) -> None:
@@ -234,24 +238,27 @@ class TestAImagemGuardada(_ComVariasLinhas, _ComExecutor):
         self.assertNotEqual(r_intent(estado), "menu")
 
 
-class TestUmAlbum(_ComExecutor):
-    """KAM-384: cada fotografia espera pela descarga, e chega ao AGR depois de a anterior ter resposta."""
+class TestUmAlbum(_ComVariasLinhas):
+    """KAM-384: cada fotografia espera pela descarga, e pode calhar a uma replica diferente do AGR."""
 
-    def respostas(self, *passos: tuple[float, Any]) -> list[str]:
-        relogio = [0.0]
-        exec_, _, _ = executor(grafo=GrafoEspia(), tectos=Tectos(coalescencia_ms=0))
-        exec_._agora = lambda: relogio[0]
+    def respostas(self, *passos: tuple[float, Any], replicas: int = 2) -> list[str]:
+        """Os desfechos, com cada passo na replica seguinte. So o *checkpoint* e comum."""
+        relogio = [1_000.0]
 
         async def ler(_invocacao: Any) -> MensagemLida:
             return MensagemLida(texto="quero uma camisa", canal="whatsapp")
 
-        exec_._ler_mensagem = ler
+        executores = []
+        for _ in range(replicas):
+            exec_, _, _ = executor(grafo=self.conversa.grafo, tectos=Tectos(coalescencia_ms=0))
+            exec_._hora, exec_._ler_mensagem = lambda: relogio[0], ler
+            executores.append(exec_)
 
         async def todas() -> list[str]:
             vistos = []
-            for espera, invocacao in passos:
+            for n, (espera, invocacao) in enumerate(passos):
                 relogio[0] += espera
-                vistos.append((await exec_.correr(invocacao)).desfecho)
+                vistos.append((await executores[n % replicas].correr(invocacao)).desfecho)
             return vistos
 
         return asyncio.run(todas())
@@ -260,18 +267,65 @@ class TestUmAlbum(_ComExecutor):
         return _invocacao("image", asset_id=str(uuid.uuid4()))
 
     def test_da_uma_so_resposta_ate_o_cliente_dizer_outra_coisa(self) -> None:
-        texto = _invocacao("text", message_id=str(uuid.uuid4()))
-        self.assertEqual(
-            self.respostas(
-                (0, self.foto()), (8, self.foto()), (8, self.foto()), (1, texto), (1, self.foto()), (11, self.foto())
-            ),
-            ["executado", "ignorado", "ignorado", "executado", "executado", "executado"],
-        )
+        for replicas in (1, 2):
+            with self.subTest(replicas=replicas):
+                self.setUp()
+                texto = _invocacao("text", message_id=str(uuid.uuid4()))
+                self.assertEqual(
+                    self.respostas(
+                        (0, self.foto()), (8.8, self.foto()), (2.8, self.foto()), (1, texto), (1, self.foto()),
+                        (31, self.foto()), replicas=replicas,
+                    ),
+                    ["executado", "ignorado", "ignorado", "executado", "executado", "executado"],
+                )
+                self.assertEqual(sum(MSG_IMAGEM_RECEBIDA in t for t in self.conversa.saida.textos), 3)
+
+    def test_o_intervalo_conta_da_que_teve_resposta(self) -> None:
+        """Quem manda uma fotografia de vinte em vinte segundos nao fica calado para sempre."""
+        passos = [(20 if n else 0, self.foto()) for n in range(4)]
+        self.assertEqual(self.respostas(*passos), ["executado", "ignorado", "executado", "ignorado"])
 
     def test_uma_que_nao_se_guardou_tem_a_sua_resposta(self) -> None:
         self.assertEqual(
             self.respostas((0, self.foto()), (1, _invocacao("image"))), ["executado", "executado"]
         )
+
+    def test_noutra_conversa_do_mesmo_contacto_ha_resposta(self) -> None:
+        outra = _invocacao("image", asset_id=str(uuid.uuid4()), conversation_id=str(uuid.uuid4()))
+        self.assertEqual(self.respostas((0, self.foto()), (5, outra)), ["executado", "executado"])
+
+    def test_o_mesmo_turno_entregue_outra_vez_nao_renova_o_tempo(self) -> None:
+        foto = self.foto()
+        self.assertEqual(
+            self.respostas((0, foto), (40, foto), (20, self.foto())), ["executado", "ignorado", "executado"]
+        )
+
+    def test_a_primeira_que_morreu_a_meio_nao_cala_a_seguinte(self) -> None:
+        """I3: sem resposta entregue, nao ha resposta que valha para as duas."""
+        saida, envia = self.conversa.saida, self.conversa.saida.enfileirar
+
+        async def rebenta(*_: Any, **__: Any) -> None:
+            raise RuntimeError("outbound_em_baixo")
+
+        saida.enfileirar = rebenta
+        with self.assertRaises(RuntimeError):
+            self.respostas((0, self.foto()))
+        saida.enfileirar = envia
+        self.assertEqual(self.respostas((1, self.foto())), ["executado"])
+        self.assertIn(MSG_IMAGEM_RECEBIDA, self.texto)
+
+
+class TestUmAlbumPorAprovar(unittest.IsolatedAsyncioTestCase):
+    async def test_o_rascunho_a_espera_vale_para_o_album_e_o_turno_que_morreu_nao(self) -> None:
+        exec_, _, _ = executor()
+        exec_._hora = lambda: 1_005.0
+        foto = [_invocacao("image", asset_id=str(uuid.uuid4()))]
+        for interrupts, vale in ((("aprovar",), True), ((), False)):
+            with self.subTest(interrupts=interrupts):
+                valores = {"imagem_em": 1_000.0, "conversation_id": foto[0].conversation_id}
+                lida = SimpleNamespace(values=valores, next=("draft_wait",), interrupts=interrupts)
+                grafo = SimpleNamespace(aget_state=AsyncMock(return_value=lida))
+                self.assertIs(await exec_._do_mesmo_album(grafo, {}, foto), vale)
 
 
 class TestAEntrega(_ComEntrega, _ComExecutor):

@@ -41,6 +41,7 @@ from .cancelamento import (
     resposta_ao_cancelar,
 )
 from .cancelar_encomenda import larga_a_lista
+from .encomendas import acerto_do_estagio
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .menu import responder as responder_a_entrada
@@ -349,6 +350,10 @@ def ask_repeat(deps: Dependencias):
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         botoes: tuple[str, ...] = ()
+        acerto: dict[str, str] = {}
+        if estado.get("input_kind") == ENTRADA_SEM_TEXTO and not estado.get("anexo"):
+            acerto = await acerto_do_estagio(deps, estado)
+            estado = {**estado, **acerto}
         if estado.get("input_kind") != ENTRADA_SEM_TEXTO:
             texto = MSG_REPETIR
         elif da_imagem := _resposta_a_imagem(estado):
@@ -359,7 +364,7 @@ def ask_repeat(deps: Dependencias):
             texto = MSG_SO_TEXTO
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes
-        return {**resposta, **com_a_pergunta_de_pe(estado)}
+        return {**resposta, **com_a_pergunta_de_pe(estado), **acerto}
 
     return no
 
@@ -419,7 +424,11 @@ def safe_reply(deps: Dependencias):
             if deps.ajuda_na_pesquisa:
                 fora = f"{fora} {TEXTOS_DA_AJUDA['dica']}"
         # KAM-384: uma legenda que nao pede nada («segue o comprovativo») fala da imagem.
-        da_imagem = _resposta_a_imagem(estado) if fora == MSG_FORA_DE_AMBITO else None
+        acerto: dict[str, str] = {}
+        da_imagem = None
+        if fora == MSG_FORA_DE_AMBITO and (estado.get("asset_id") or estado.get("anexo")):
+            acerto = await acerto_do_estagio(deps, estado)
+            da_imagem = _resposta_a_imagem({**estado, **acerto})
         if da_imagem is not None:
             fora = da_imagem[0]
         escolha = estado.get("escolha_do_turno") or {}
@@ -453,7 +462,7 @@ def safe_reply(deps: Dependencias):
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = entrada.botoes, entrada.lista
         if dos_dados is not None and texto == dos_dados[0]:
             resposta["draft"]["botoes"] = dos_dados[1]
-        return resposta
+        return {**resposta, **acerto}
 
     return no
 

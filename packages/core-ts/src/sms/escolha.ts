@@ -27,10 +27,20 @@ export class SemFornecedorDeSmsError extends Error {
   override readonly name = "SemFornecedorDeSmsError";
 }
 
-/** Os HMAC dos números da lista, separados por vírgulas ou espaços, com ou sem o indicativo. */
-function lerDestinos(lista: string, pepper: Uint8Array): ReadonlySet<string> {
+/**
+ * Os números da lista, pela ordem em que lá estão, separados por vírgulas ou espaços, com ou sem o indicativo.
+ *
+ * São telefones de pessoas, em claro: quem os lê não os escreve em saída nem em registo nenhum. Exportada para o
+ * `db/loja_staging.py` (KAM-498), que grava um deles no registo da loja de teste.
+ */
+export function numerosAutorizados(lista: string): string[] {
   const numeros = lista.split(/[\s,;]+/).filter((n) => n !== "");
-  return new Set(numeros.map((n) => cunharDestino(/^9\d{8}$/.test(n) ? INDICATIVO + n : n, pepper).hmac));
+  return [...new Set(numeros.map((n) => (/^9\d{8}$/.test(n) ? INDICATIVO + n : n)))];
+}
+
+/** Os HMAC dos números da lista. */
+function lerDestinos(lista: string, pepper: Uint8Array): ReadonlySet<string> {
+  return new Set(numerosAutorizados(lista).map((n) => cunharDestino(n, pepper).hmac));
 }
 
 /** O verdadeiro para quem está na lista, e o falso para os outros. */
