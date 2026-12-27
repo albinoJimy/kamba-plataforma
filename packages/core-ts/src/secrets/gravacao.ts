@@ -57,7 +57,7 @@ export const A_CONFIRMAR_ESCRITA = {
   nomes:
     "a regra de nomes de segredo; o gravador escreve o nome em maiúsculas (o hex do tenant_id incluído) e o leitor Python aceita as duas caixas — docs.doppler.com",
   apagar:
-    "caminho, método e parâmetros do pedido que apaga um segredo; `apagar` assume DELETE /v3/configs/config/secret?project=&config=&name= e aceita 200 e 404 — docs.doppler.com (KAM-332)",
+    "caminho, método e parâmetros do pedido que apaga um segredo; `apagar` assume DELETE /v3/configs/config/secret?project=&config=&name= e aceita qualquer 2xx e 404 — docs.doppler.com (KAM-332)",
   limiteDoToken:
     "que um service token de escrita fica limitado ao projecto e à configuração para que foi emitido — E4 §2.14 di-lo em resumo",
 } as const;
@@ -229,7 +229,8 @@ export class DopplerGravador implements GravadorDeSegredo {
         `credencial de escrita recusada (HTTP ${resposta.status}) para ${this.projecto}/${this.config}`,
       );
     }
-    if (resposta.status !== 200 && resposta.status !== 404) {
+    // Qualquer 2xx: um `DELETE` responde muitas vezes 204 (KAM-448).
+    if ((resposta.status < 200 || resposta.status > 299) && resposta.status !== 404) {
       throw new CofreInacessivelError(this.nome, `apagar falhou: HTTP ${resposta.status}`);
     }
   }

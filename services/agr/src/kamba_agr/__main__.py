@@ -147,6 +147,7 @@ from .llm import precos as llm_precos
 from .llm import registo as llm_registo
 from .llm import screening as llm_screening
 from .llm.cliente import ClienteDeLlm, PROXY_POR_OMISSAO, REF_CHAVE_VIRTUAL, VARIAVEL_DO_PROXY
+from .handoff.cofre_do_atendimento import leitor_do_atendimento
 from .llm.cofre_das_chaves import leitor_das_chaves
 from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
@@ -1149,6 +1150,15 @@ def main() -> int:
     # Decisao do fundador de 2026-11-24; o desenho e a falha fechada estao em
     # `llm/cofre_das_chaves.py`.
     ler_chave, motivo_das_chaves = leitor_das_chaves(ambiente, segredos, servico=SERVICE)
+    ler_do_atendimento, motivo_do_atendimento = leitor_do_atendimento(
+        ambiente,
+        segredos,
+        servico=SERVICE,
+        ao_mudar=lambda codigo: log.warn(outcome="atendimento_ilegivel", error_code=codigo)
+        if codigo
+        else log.info(outcome="atendimento_legivel"),
+    )
+    log.info(outcome="segredos_do_atendimento", error_code=motivo_do_atendimento)
     log.info(outcome="llm_chaves", error_code=motivo_das_chaves)
     cliente_de_llm = ClienteDeLlm(
         aliases=aliases,
@@ -1670,8 +1680,10 @@ def main() -> int:
                 # pela mesma razao: ela existe por *tenant* e o arranque nao sabe
                 # que *tenants* ha. Uma referencia que nao existe faz o
                 # `verificador` recusar com `secret_errado`, que e a falha fechada.
+                # KAM-448: le-se do projecto dos segredos do atendimento, se o
+                # *token* dele estiver no ambiente; sem ele, do ambiente, como antes.
                 verificar_bot=verificador(
-                    lambda tenant_id: segredos.get(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")  # kamba:secrets-inventory dinamico a constante REF_SEGREDO_DO_BOT deste ficheiro e a dona do nome; alcanca chatwoot_bot_secret, uma instancia por conta, pedida pelo tenant_id
+                    lambda tenant_id: ler_do_atendimento(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")  # kamba:secrets-inventory dinamico a constante REF_SEGREDO_DO_BOT deste ficheiro e a dona do nome; alcanca chatwoot_bot_secret, uma instancia por conta, pedida pelo tenant_id
                 ),
                 aviso=lambda motivo: log.warn(outcome="admissao", error_code=motivo),
                 # A terceira rota (KAM-038). Sem ela, `/internal/event` responde 503

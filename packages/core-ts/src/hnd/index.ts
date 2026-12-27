@@ -170,11 +170,24 @@ export {
   RespostaInesperadaError,
   TIPO_DE_BOT,
   TIPO_DE_INBOX,
+  ContaIncoerenteError,
   type Configuracao,
   type ConfiguracaoDoArquivo,
   type ConfiguracaoDoProvisionamento,
+  type ContaRecolhida,
   type Transporte,
 } from "./chatwoot.ts";
+
+export {
+  LigacaoRecusadaError,
+  apagarSegredosDoAtendimento,
+  ligarAtendimento,
+  retirarSegredos,
+  verificarAtendimento,
+  type FaltaDoAtendimento,
+  type RecusaDaLigacao,
+  type ResultadoDaLigacao,
+} from "./ligacao.ts";
 
 export {
   CAMINHO_DA_DECISAO,

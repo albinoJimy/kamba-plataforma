@@ -40,7 +40,7 @@ import { vigiarConjunto } from "@kamba/core-ts";
 import { MetricasDoSms } from "@kamba/core-ts/avisos";
 import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca";
 import { instalar } from "@kamba/core-ts/logger";
-import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, Secrets, cofreDeConferenciaDoAtendimento, cofreDeEscritaDoAtendimento, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
 import type { PortaDosTelefones } from "@kamba/core-ts/offboarding";
 import pg from "pg";
 
@@ -118,6 +118,16 @@ async function principal(): Promise<void> {
             })
           ).get(REF_DA_CREDENCIAL_DO_LOTE);
     const metricasDoSms = new MetricasDoSms();
+    // KAM-448: os segredos do atendimento de cada loja, para a purga (o de escrita) e para o gate da activação (o de leitura).
+    const atendimento = await cofreDeEscritaDoAtendimento({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+    });
+    if (atendimento === null) log.info({ outcome: "atendimento_sem_projecto" });
+    const conferencia = await cofreDeConferenciaDoAtendimento({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+    });
     const { processo, app: http, interna } = await arrancar({
       metricasDoSms,
       lote,
@@ -125,6 +135,7 @@ async function principal(): Promise<void> {
       log,
       inicioDaAmostragem: config.inicioDaAmostragem,
       ambiente: config.ambiente,
+      atendimento: conferencia,
       // KAM-218: a Meta ligada, com o *token* de cada WABA lido do cofre.
       // KAM-233: o LiteLLM, o Chatwoot e os telefones da exportação.
       portasDoOffboarding: portasDoOffboarding({
@@ -132,6 +143,7 @@ async function principal(): Promise<void> {
         app,
         ambiente: config.ambiente,
         env: process.env,
+        atendimento,
         // KAM-332: o token de cada WABA pelo projecto Doppler dele (ADR-L002 §9);
         // sem o token de leitura no ambiente, o cofre do processo, como antes.
         cofre: (

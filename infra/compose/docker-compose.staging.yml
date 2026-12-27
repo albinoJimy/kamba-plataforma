@@ -695,6 +695,12 @@ services:
       # no ambiente (runbook do off-boarding, a ordem de operacao).
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-448. Os segredos do Chatwoot de cada loja leem-se do projecto Doppler
+      # `kamba-atendimento` (*proposta*; o nome vazio e esse), com este token so de
+      # leitura dele. **Opcional e vazio por omissao**: sem ele leem-se do ambiente,
+      # como antes. Com ele, o que esta no ambiente deixa de contar.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
@@ -920,6 +926,12 @@ services:
       # falha, o turno degrada, o COM le `condicional` e as condicoes recusam.
       # Fecha, e nao abre (`services/agr/src/kamba_agr/llm/cofre_das_chaves.py`).
       KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA: ${KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA:-}
+      # KAM-448. Os segredos do Chatwoot de cada loja leem-se do projecto Doppler
+      # `kamba-atendimento` (*proposta*; o nome vazio e esse), com este token so de
+      # leitura dele. **Opcional e vazio por omissao**: sem ele leem-se do ambiente,
+      # como antes. Com ele, o que esta no ambiente deixa de contar.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       KAMBA_LLM_CHAVES_PROJECTO: ${KAMBA_LLM_CHAVES_PROJECTO:-kamba-llm-chaves}
       # KAM-275 (linha (j) do ADR-L013). Os aliases e os precos de `staging`, e nao
       # os de `prod` que a imagem traz: a mesma imagem, com a pasta montada por
@@ -1620,6 +1632,13 @@ services:
       # no ambiente (runbook do off-boarding, a ordem de operacao).
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-448. O projecto dos segredos do Chatwoot de cada loja. O token de
+      # escrita: o comando que liga uma loja e a purga. O de leitura: o gate da
+      # activacao, que confere pelo token que o HND e o AGR usam. **Vazios por
+      # omissao**: em `prod`, sem os dois nenhuma loja se activa.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA:-}
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       # KAM-233 (decisao do fundador de 2026-11-21, Q1 = A): a fase `revogacao`
       # apaga a chave do tenant no LiteLLM pelo alias e suspende a conta dele no
       # Chatwoot, os dois na rede `app` e fora do `proxy-saida` (o `NO_PROXY`
@@ -1628,6 +1647,8 @@ services:
       # que confirma a revogacao responde: medido em `docs/evidencia/KAM-247.md`.
       KAMBA_LLM_PROXY_URL: http://litellm:4000
       KAMBA_CHATWOOT_URL: http://chatwoot:3000
+      # KAM-448: para onde o Chatwoot manda o que uma pessoa responde, ao ligar uma loja.
+      KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
       KAMBA_SECRET_LITELLM_MASTER_KEY: ${KAMBA_SECRET_LITELLM_MASTER_KEY:?do cofre (KAM-010), projecto staging}
       KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN: ${KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN:?do cofre (KAM-010), projecto staging}
       # KAM-233 (decisoes do fundador de 2026-11-21, Q2 = B, e 2026-11-22, Q2b = A):

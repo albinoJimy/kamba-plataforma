@@ -34836,6 +34836,100 @@ entradas:
       - "onboarding"
       - "lote"
     variantes_literais: []
+  - seccao: "3.159"
+    conceito: "O projecto dos segredos"
+    canonico: "kamba-atendimento; KAMBA_ATENDIMENTO_PROJECTO"
+    literais:
+      - "kamba-atendimento"
+      - "KAMBA_ATENDIMENTO_PROJECTO"
+    nomes:
+      - "kamba"
+      - "atendimento"
+      - "KAMBA_ATENDIMENTO_PROJECTO"
+    nomes_nota:
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "As credenciais dele"
+    canonico: "doppler_atendimento_escrita, doppler_atendimento_leitura"
+    literais:
+      - "doppler_atendimento_escrita"
+      - "doppler_atendimento_leitura"
+    nomes:
+      - "doppler_atendimento_escrita"
+      - "doppler_atendimento_leitura"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "worker"
+      - "canal"
+      - "hnd"
+      - "agr"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "O comando"
+    canonico: "ligar, verificar e retirar, em services/onboarding-web/src/atendimento.ts"
+    literais:
+      - "ligar"
+      - "verificar"
+      - "retirar"
+    nomes:
+      - "ligar"
+      - "verificar"
+      - "retirar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "O que falta a uma loja"
+    canonico: "conta, chatwoot_bot_token, chatwoot_user_token, chatwoot_bot_secret, sem_token_de_leitura, ilegivel"
+    literais:
+      - "conta"
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+      - "sem_token_de_leitura"
+      - "ilegivel"
+    nomes:
+      - "conta"
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+      - "sem_token_de_leitura"
+      - "ilegivel"
+    nomes_nota:
+      - "atendimento_"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "A activação recusada"
+    canonico: "motivo atendimento_em_falta da ActivacaoRecusadaError"
+    literais:
+      - "atendimento_em_falta"
+      - "ActivacaoRecusadaError"
+    nomes:
+      - "atendimento_em_falta"
+      - "ActivacaoRecusadaError"
+    nomes_nota:
+      - "prod"
+      - "dev"
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.159"
+    conceito: "A recusa de ligar ou retirar"
+    canonico: "loja_desconhecida, loja_encerrada, loja_em_uso, outra_corrida"
+    literais:
+      - "loja_desconhecida"
+      - "loja_encerrada"
+      - "loja_em_uso"
+      - "outra_corrida"
+    nomes:
+      - "loja_desconhecida"
+      - "loja_encerrada"
+      - "loja_em_uso"
+      - "outra_corrida"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.161"
     conceito: "Atendimento por configurar"
     canonico: "AtendimentoPorConfigurarError"

@@ -6894,6 +6894,19 @@ recurso aceite deixam de contar para a escada (`porJulgar`). O desenho, as razõ
 | Pedir no painel | `POST /painel/limitacao/recurso` | — | *proposta*. Com a sessão do dono e sem dados no corpo. Conta em `limitacao_recorrer` (§3.56) |
 | Quantos estão parados | `review_limitacoes_paradas` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. Parado: por entrar na fila há uma hora, com 80 % do prazo gasto, ou decidido e por aplicar há uma hora |
 
+### 3.159 Os segredos do atendimento de cada loja (KAM-448)
+
+*Emenda 1.287, **proposta**.* Sem DDL. O desenho e as razões estão no ADR-L002 §11.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O projecto dos segredos | `kamba-atendimento`; `KAMBA_ATENDIMENTO_PROJECTO` | — | *proposta*. Um projecto Doppler só para as famílias `chatwoot_bot_token`, `chatwoot_user_token` e `chatwoot_bot_secret`, uma instância por loja |
+| As credenciais dele | `doppler_atendimento_escrita`, `doppler_atendimento_leitura` | — | *proposta*. A de escrita só no `onboarding-lote`; a de leitura no `worker-canal-hnd`, no `agr` e no `onboarding-lote`, onde a activação confere por ela. Vazias por omissão |
+| O comando | `ligar`, `verificar` e `retirar`, em `services/onboarding-web/src/atendimento.ts` | — | *proposta*. Diz nomes e nunca valores |
+| O que falta a uma loja | `conta`, `chatwoot_bot_token`, `chatwoot_user_token`, `chatwoot_bot_secret`, `sem_token_de_leitura`, `ilegivel` | — | *proposta*. Lista fechada. No registo da activação levam `atendimento_` à frente |
+| A activação recusada | motivo `atendimento_em_falta` da `ActivacaoRecusadaError` | — | *proposta*. Só em `prod`; em `dev` e `staging` avisa. É um gate ao lado do go-live, cujas três condições não mudam |
+| A recusa de ligar ou retirar | `loja_desconhecida`, `loja_encerrada`, `loja_em_uso`, `outra_corrida` | — | *proposta* |
+
 ### 3.161 A passagem numa loja sem o atendimento configurado (KAM-447)
 
 *Emenda 1.289, **proposta**.* DDL na revisão `0167`: uma subscrição, sem colunas novas. O `degraded` do §3.15 passa a cobrir a loja sem conta de
@@ -7213,4 +7226,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.282 | Dezembro 2026 | **Emenda (*proposta*), KAM-526: o dono fala com o Assistente numa página do painel.** §3.154 nova: a flag `KAMBA_ASSISTENTE_NO_PAINEL`, a página, o turno do botão e a prova de que o painel o mostrou. Corrige-se no §3.81 que «um turno do painel nunca leva `botao`». Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.283 | Dezembro 2026 | **Emenda (*proposta*), KAM-527: os alertas graves por SMS.** §3.155 nova: o processo `alertas-sms`, só em `staging`, três métricas e três alertas. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.284 | Dezembro 2026 | **Emenda (*proposta*), KAM-529: uma pessoa decide a limitação de uma loja.** §3.156 nova: as vendas por marcar, sozinhas, deixam de limitar (política `1.1.0`, decisão do fundador de 2026-12-27), com a varredura `vendas_por_marcar`; as funções `platform.loja_limitacao`, `platform.loja_recorrer_da_limitacao` e `platform.revisao_limitacao_decidir`, a vista `platform.v_limitacoes_por_decidir`, o evento `tenant.limitation_changed`, a rota `/painel/limitacao/recurso` e o *gauge* `review_limitacoes_paradas`. §3.133: a `breakglass_ler` ganha `limitacoes`. Os tipos do Piloto passam a cinquenta e seis. DDL na revisão `0163`, sem colunas novas. A 1.282 e a 1.283 estão reservadas a outros tickets. | Equipa KAMBÁ (redigido por agente) |
+| 1.287 | Dezembro 2026 | **Emenda (*proposta*), KAM-448: os segredos do atendimento de cada loja.** §3.159 nova: o projecto `kamba-atendimento`, as duas credenciais dele, o comando que liga uma loja e o motivo `atendimento_em_falta`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.289 | Dezembro 2026 | **Emenda (*proposta*), KAM-447: a passagem numa loja sem o atendimento configurado.** §3.161 nova: fica `degraded` em vez de `cancelled`, com o `por_configurar` no 503 do `POST /internal/handoff`, o evento `conversation.handoff_blocked` e a `hnd_por_configurar_total` (§3.15). Os tipos do Piloto passam a cinquenta e sete. DDL na revisão `0167`, sem colunas novas. Da 1.285 à 1.288 estão reservadas a outros tickets. | Equipa KAMBÁ (redigido por agente) |

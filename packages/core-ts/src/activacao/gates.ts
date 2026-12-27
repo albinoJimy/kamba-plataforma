@@ -7,7 +7,8 @@
  *     activar          com os seis gates verdes, chama o `advance_case`
  *                      `activar` do KAM-092 — que muda o tenant e emite o
  *                      `tenant.activated` sob o `FOR UPDATE` do caso. Antes,
- *                      consulta o gate de go-live (KAM-442, `./golive.ts`)
+ *                      consulta o gate de go-live (KAM-442, `./golive.ts`) e
+ *                      o do atendimento (KAM-448, `./atendimento.ts`)
  *
  * O gate `e2e` grava-o o `./smoke.ts`, no `verify`.
  *
@@ -34,6 +35,7 @@ import {
   type GatesDaActivacao,
   type MaquinaDoCaso,
 } from "./contrato.ts";
+import type { AvaliacaoDoAtendimento, GateDoAtendimento } from "./atendimento.ts";
 import { codigoDaFalta, type AvaliacaoDeGoLive, type GateDeGoLive } from "./golive.ts";
 
 /** O `actor` que fica no `tenant_state_log`. */
@@ -47,6 +49,9 @@ export interface DependenciasDaActivacao {
   readonly goLive: GateDeGoLive;
   /** O que o gate respondeu, com faltas: a recusa em `prod`, o aviso fora dele. */
   readonly aoFaltarGoLive?: (a: AvaliacaoDeGoLive) => void;
+  /** A conta e os segredos do atendimento (KAM-448). **Obrigatório**, pela mesma razão. */
+  readonly atendimento: GateDoAtendimento;
+  readonly aoFaltarAtendimento?: (a: AvaliacaoDoAtendimento) => void;
 }
 
 export class Activacao {
@@ -91,7 +96,11 @@ export class Activacao {
     if (emFalta.length > 0) throw new ActivacaoRecusadaError("gates_em_falta", emFalta);
     const goLive = await this.#d.goLive.avaliar(caso.tenantId);
     if (goLive.faltas.length > 0) this.#d.aoFaltarGoLive?.(goLive);
+    // Pergunta-se antes de recusar pelo go-live: a operação lê de uma vez tudo o que falta.
+    const atendimento = await this.#d.atendimento.avaliar(caso.tenantId);
+    if (atendimento.faltas.length > 0) this.#d.aoFaltarAtendimento?.(atendimento);
     if (goLive.recusa) throw new ActivacaoRecusadaError("golive_em_falta", goLive.faltas.map(codigoDaFalta));
+    if (atendimento.recusa) throw new ActivacaoRecusadaError("atendimento_em_falta", atendimento.faltas);
     return this.#d.maquina.avancar(onboardingId, "activar", ACTOR_DA_ACTIVACAO);
   }
 }

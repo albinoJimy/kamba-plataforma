@@ -241,7 +241,7 @@ servicos:
   - nome: onboarding-lote
     estado: presente
     rede: app
-    memoria_mib: 128
+    memoria_mib: 192
     razao: >-
       O processo de lote do onboarding (KAM-198): a imagem do `onboarding-web`
       com outro `command:` (`services/onboarding-web/src/lote.ts`). Corre o ciclo
@@ -251,7 +251,8 @@ servicos:
       base e um `/metrics`. Desde o KAM-200 corre tambem o consumidor de T&S
       (dezasseis *workers* BullMQ) e as varreduras de hora a hora, e os 128 MiB
       nao foram medidos com eles: reve-se com a primeira medicao de repouso em
-      `staging`.
+      `staging`. **192 desde o KAM-448**: la dentro corre tambem o comando que
+      liga uma loja, um segundo Node de 55 MiB medidos. A soma passa a 25 062.
 
   # KAM-241, credor do KAM-238 (decisoes do fundador de 2026-11-21 e
   # 2026-11-22: o tecto nao se toca, e o limite nao baixa sem medicao). **Tambem

@@ -105,6 +105,10 @@ servicos:
       maximo: 3
       porque: uma fase de cada vez, com uma ligacao por papel
   onboarding-lote:
+    - nome: o comando do atendimento de uma loja, corrido a mao, uma de cada vez
+      maximo: 1
+      ficheiro: services/onboarding-web/src/atendimento.ts
+      texto: "const bd = new pg.Client("
     - nome: os conjuntos do lote, da aplicacao e da identidade
       vezes: 3
       ficheiro: services/onboarding-web/src/lote/processo.ts
@@ -218,6 +222,8 @@ aberturas:
   - ficheiro: services/com/src/server.ts
     quantas: 2
   - ficheiro: services/gwy/src/canais_internos.ts
+    quantas: 1
+  - ficheiro: services/onboarding-web/src/atendimento.ts
     quantas: 1
   - ficheiro: services/onboarding-web/src/lote.ts
     quantas: 3

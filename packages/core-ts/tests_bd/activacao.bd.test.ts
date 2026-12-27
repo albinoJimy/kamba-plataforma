@@ -649,13 +649,13 @@ describe("a activação no lote contra a base", () => {
     await destino(randomUUID(), "openai");
     const { cicloDaActivacao } = processo("prod");
     const daLoja = async () => (await cicloDaActivacao.correr()).goLive.filter((g) => g.tenantId === tenant);
-    assert.deepEqual(await daLoja(), [{ tenantId: tenant, recusada: true, faltas: ["mapa_em_falta"] }]);
+    assert.deepEqual(await daLoja(), [{ tenantId: tenant, recusada: true, faltas: ["mapa_em_falta", "atendimento_sem_token_de_leitura"] }]);
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "onboarding", fase: "aguarda_teste" });
     assert.deepEqual(await daLoja(), [], "a segunda volta nao repete o mesmo");
 
     await destino(tenant, "anthropic");
     assert.deepEqual(await daLoja(), [
-      { tenantId: tenant, recusada: true, faltas: ["destino_nao_autorizado", "mapa_em_falta"] },
+      { tenantId: tenant, recusada: true, faltas: ["destino_nao_autorizado", "mapa_em_falta", "atendimento_sem_token_de_leitura"] },
     ]);
     await assert.rejects(testeDaActivacao(app as unknown as ConjuntoSql, relogio).iniciar(onb, tenant), /teste_feito/);
     // O painel, pela ligação da aplicação, vê o mesmo.
@@ -678,7 +678,7 @@ describe("a activação no lote contra a base", () => {
     const r = await processo("staging").cicloDaActivacao.correr();
     assert.deepEqual(
       r.goLive.filter((g) => g.tenantId === tenant),
-      [{ tenantId: tenant, recusada: false, faltas: ["mapa_em_falta"] }],
+      [{ tenantId: tenant, recusada: false, faltas: ["mapa_em_falta", "atendimento_sem_token_de_leitura"] }],
     );
     assert.deepEqual(await estadoDaLoja(tenant), { estado: "ativo", fase: "activo" });
     await processo("prod").cicloDaActivacao.correr();

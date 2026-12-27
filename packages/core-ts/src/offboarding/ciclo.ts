@@ -198,6 +198,7 @@ export const TELEFONES_SEM_ADAPTADOR: PortaDosTelefones = {
 export const PURGA_SEM_ADAPTADOR: PortasDaPurgaExterna = {
   chatwoot: { apagarConta: semAdaptador("chatwoot") },
   fila: { removerDoTenant: semAdaptador("fila") },
+  segredos: { apagarDoTenant: semAdaptador("segredos") },
 };
 
 /** As portas que as fases deste lado usam. As da revogação são as da saga. */
