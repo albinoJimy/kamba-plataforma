@@ -312,7 +312,7 @@ describe("o ciclo das varreduras no lote (critério 2)", () => {
     const em = (dia: number) => new Date(Date.UTC(2026, 10, dia, 9, 5));
     assert.equal(
       motivoDaContaConfirmada([{ em: em(1), primeira: true }, { em: em(2), primeira: false }]),
-      "mudancas de conta confirmadas pelo dono no WhatsApp: 2 (UTC): 2026-11-01 09:05 (primeiro preenchimento); 2026-11-02 09:05",
+      "mudancas de conta confirmadas pelo dono no WhatsApp: 2 (UTC): 2026-11-01 09:05 (sem conta antes); 2026-11-02 09:05",
     );
     const muitas = motivoDaContaConfirmada(Array.from({ length: 500 }, (_, i) => ({ em: em(i + 1), primeira: true })));
     assert.match(muitas, /WhatsApp: 500, as ultimas \(UTC\)/);

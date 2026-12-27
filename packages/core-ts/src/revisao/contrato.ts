@@ -229,6 +229,8 @@ export interface RepositorioDeRevisao {
    * por *trigger*. `false` se o caso já não está pendente.
    */
   reforcar(id: string, r: { readonly prioridade: number; readonly motivoInterno: string; readonly evidencias: readonly Evidencia[]; readonly recomendacao: Recomendacao | null }): Promise<boolean>;
+  /** O `reforcar`, mas só de um caso que ninguém abriu, na mesma instrução. `false` se já o leram. */
+  reforcarPorLer(id: string, r: Parameters<RepositorioDeRevisao["reforcar"]>[1]): Promise<boolean>;
   registarDecisao(nova: DecisaoNova): Promise<DecisaoRegistada>;
   decisoes(casoId: string): Promise<readonly DecisaoRegistada[]>;
   /** Todos os casos de um onboarding, pendentes e decididos (para saber se ainda o bloqueiam). */

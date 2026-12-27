@@ -311,7 +311,9 @@ export function risco(sinais: readonly SinalParaRisco[], agora: Date, p: Politic
   let soma = 0;
   for (const s of sinais) {
     const idade = Math.max(0, agora.getTime() - s.ocorridoEm.getTime()) / DIA;
-    soma += p.pesos[s.tipo] * 0.5 ** (idade / p.meiaVidaDias);
+    // O `?? 0`: a base pode já ter um tipo que esta versão não conhece, e um
+    // `NaN` calava também os passos dos outros sinais (KAM-504).
+    soma += (p.pesos[s.tipo] ?? 0) * 0.5 ** (idade / p.meiaVidaDias);
   }
   return Math.min(100, Math.floor(soma));
 }

@@ -1,6 +1,6 @@
 /**
- * A mudança de conta que o dono confirmou no WhatsApp (KAM-504), com o processo
- * de lote montado e as funções da base que o painel e o AGR chamam.
+ * A mudança de conta que o dono confirmou no WhatsApp (KAM-504), com os ciclos do
+ * processo de lote e as funções da base que o painel e o AGR chamam.
  *
  * **O que só aqui se prova:** quantas mudanças confirmadas forem, a loja fica
  * sem passo automático e no nível de confiança em que estava, e há um caso para
@@ -15,11 +15,17 @@ import { after, before, describe, it } from "node:test";
 import pg from "pg";
 
 import { BASE_DESCARTAVEL, activarTenant, criarTenant, ligar } from "./apoio.ts";
-import type { ConjuntoSql, Revisor } from "../src/revisao/index.ts";
-import { SQL_CONTAS_CONFIRMADAS_SEM_CASO } from "../src/trust/index.ts";
-import { efeitosDoLote, montarProcesso } from "../../../services/onboarding-web/src/lote/processo.ts";
-
-const semRegisto = { warn: () => {}, info: () => {}, error: () => {} };
+import { CicloDaConfianca, MetricasDaConfianca, RecalculoDaConfianca } from "../src/confianca/index.ts";
+import { AuditoriaSql, OnboardingsSql, RevisaoSql, ServicoDeRevisao, type ConjuntoSql, type Revisor } from "../src/revisao/index.ts";
+import {
+  CicloDoTrust,
+  EstadoDosTenantsSql,
+  MetricasDoTrust,
+  RepositorioDeTrustSql,
+  SQL_CONTAS_CONFIRMADAS_DO_CASO,
+  SQL_CONTAS_CONFIRMADAS_SEM_CASO,
+  ServicoDeTrust,
+} from "../src/trust/index.ts";
 
 let admin: pg.Client;
 let lote: pg.Pool;
@@ -42,13 +48,56 @@ function conjunto(papel: "batch" | "app"): pg.Pool {
   });
 }
 
-function processo() {
-  return montarProcesso({
-    lote: lote as unknown as ConjuntoSql,
-    app: app as unknown as ConjuntoSql,
-    efeitos: efeitosDoLote(lote as unknown as ConjuntoSql, { carenciaMs: 0 }),
-    log: semRegisto,
+const naoSeUsa = new Proxy({}, { get: () => () => Promise.reject(new Error("nao se usa aqui")) }) as never;
+
+/**
+ * As peças do processo de lote, montadas como o `montarProcesso` as monta mas
+ * **da fonte**: ele importa o pacote construído, e uma mutação da fonte não se
+ * via aqui. `antes` corre antes de uma consulta do ciclo, para meter outra
+ * pessoa a meio de uma volta.
+ */
+function processo(antes: (sql: string) => Promise<void> = async () => {}) {
+  const bd = lote as unknown as ConjuntoSql;
+  const metricasDoTrust = new MetricasDoTrust();
+  const trust = new ServicoDeTrust({
+    repositorio: new RepositorioDeTrustSql(bd, "lote"),
+    tenants: new EstadoDosTenantsSql(bd),
+    aviso: { avisar: async () => {} },
+    fila: { abrir: (p) => servico.abrir(p), abrirRecurso: (id) => servico.abrirRecurso(id) },
+    contadores: metricasDoTrust,
   });
+  const servico: ServicoDeRevisao = new ServicoDeRevisao({
+    repositorio: new RevisaoSql(bd, { conjunto: bd }),
+    onboardings: new OnboardingsSql(bd),
+    auditoria: new AuditoriaSql(bd),
+    aviso: naoSeUsa,
+    alerta: () => {},
+    cifra: naoSeUsa,
+    dados: naoSeUsa,
+    documentos: naoSeUsa,
+    screening: naoSeUsa,
+    trust,
+  });
+  const comAntes: ConjuntoSql = {
+    connect: () => bd.connect(),
+    query: async (sql, valores) => {
+      await antes(sql);
+      return bd.query(sql, valores);
+    },
+  };
+  const recalculo = new RecalculoDaConfianca({
+    lote: bd,
+    app: app as unknown as ConjuntoSql,
+    consumidorDeTrust: "trust",
+    metricas: new MetricasDaConfianca(),
+  });
+  return {
+    trust,
+    servico,
+    metricasDoTrust,
+    cicloDoTrust: new CicloDoTrust({ lote: comAntes, servico: trust, metricas: metricasDoTrust }),
+    cicloDaConfianca: new CicloDaConfianca({ lote: bd, recalculo }),
+  };
 }
 
 function revisor(): Revisor {
@@ -197,7 +246,7 @@ describe("a conta confirmada pelo dono", () => {
         assert.equal(caso!.sinais, quantas);
         assert.equal(caso!.recomendacao, "investigar");
         assert.match(caso!.motivo, new RegExp(`WhatsApp: ${quantas} \\(UTC\\)`));
-        assert.equal(caso!.motivo.match(/primeiro preenchimento/g)!.length, 1);
+        assert.equal(caso!.motivo.match(/sem conta antes/g)!.length, 1);
         assert.doesNotMatch(caso!.motivo, /AO\d/);
       }
       assert.match(p.metricasDoTrust.exposicao(), /^ts_sinais_total\{tipo="mudanca_de_conta_confirmada"\} 3$/m);
@@ -258,17 +307,32 @@ describe("a conta confirmada pelo dono", () => {
     assert.deepEqual(await passos(l), [], "aprovar não penaliza");
   });
 
+  it("se alguém abre o caso a meio da volta, a mudança não se junta, e a volta seguinte abre outro", async () => {
+    const l = await loja("a-meio", 1);
+    await confirmada(l);
+    await processo().cicloDoTrust.correr();
+    const primeiro = (await casos(l))[0]!;
+    await confirmada(l);
+    let abriu = false;
+    const p = processo(async (sql) => {
+      if (sql !== SQL_CONTAS_CONFIRMADAS_DO_CASO || abriu) return;
+      abriu = true;
+      await p.servico.decidir(revisor(), primeiro.id, "pedir_info");
+    });
+    await p.cicloDoTrust.correr();
+    assert.equal(abriu, true);
+    assert.deepEqual((await casos(l)).map((c) => [c.estado, c.sinais]), [["em_analise", 1]]);
+    await p.cicloDoTrust.correr();
+    assert.deepEqual((await casos(l)).map((c) => [c.estado, c.sinais]), [["em_analise", 1], ["aberto", 1]]);
+  });
+
   it("quem revê pode suspender a loja a partir do caso", async () => {
     const l = await loja("suspensa", 1);
     const p = processo();
     await confirmada(l);
     await p.cicloDoTrust.correr();
     const [caso] = await casos(l);
-    // O aviso ao dono não tem via neste processo: sobe depois de a sanção se aplicar.
-    await assert.rejects(
-      p.servico.decidir(revisor(), caso!.id, "rejeitar", { regra: "TS-1" }),
-      (e: unknown) => e instanceof Error && e.name === "EfeitoPorAplicarError",
-    );
+    await p.servico.decidir(revisor(), caso!.id, "rejeitar", { regra: "TS-1" });
     assert.deepEqual(await passos(l), ["suspensao"]);
     const { rows } = await admin.query("SELECT estado FROM platform.tenants WHERE id = $1", [l.tenant]);
     assert.equal(rows[0]!.estado, "suspenso");

@@ -41,7 +41,8 @@ import type { Passo, PoliticaDeRisco, Severidade, TipoDeSinal } from "./regras.t
  * As chaves que o `detalhe` de um sinal admite. A base fecha-as por `CHECK`
  * (`ts_signal_detalhe_ck`). A `fonte` é do KAM-209 (revisão `0088`): o nome e a
  * versão da fonte das referências do `preco_anomalo`. A `primeira_conta` é do
- * KAM-504 (revisão `0156`): se a loja não tinha IBAN.
+ * KAM-504 (revisão `0156`): se a loja não tinha
+ * antes onde receber transferências.
  */
 export const CHAVES_DO_DETALHE = ["order_id", "coincidencia", "contagem", "sku", "versao_politica", "pedidos", "fonte", "primeira_conta"] as const;
 export type ChaveDoDetalhe = (typeof CHAVES_DO_DETALHE)[number];

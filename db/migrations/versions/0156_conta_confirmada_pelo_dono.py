@@ -20,7 +20,8 @@ contava como risco, descia a loja de nivel e, a terceira vez, limitava-a.
   Tudo o resto, o NIF incluido, grava `mudanca_de_conta`, como ate aqui.
 * **`conta_bancaria_confirmar`** marca o pedido como aplicado **antes** de escrever a conta, porque e essa linha
   que o *trigger* procura. Nada muda para quem a chama.
-* **`detalhe`** ganha a chave `primeira_conta`: se a loja nao tinha IBAN. O IBAN, o titular e o codigo nao entram.
+* **`detalhe`** ganha a chave `primeira_conta`: se a loja nao tinha IBAN **nem** instrucoes escritas antes da `0143`,
+  que tambem dizem para onde transferir. O IBAN, o titular e o codigo nao entram.
 
 ## Quem o pode forjar
 
@@ -42,7 +43,9 @@ revision = "0156"
 down_revision = "0153"
 branch_labels = None
 depends_on = None
-# A versao anterior do lote le o tipo novo como peso desconhecido e nao da passo nenhum: o caso abre-se com a nova.
+# So acrescenta. **Com o lote anterior a correr** (entre a migracao e o arranque dele, ou depois de o reverter), o
+# peso do tipo novo e desconhecido e o risco da `NaN`: numa loja com um sinal destes, os outros sinais tambem nao dao
+# passo automatico ate correr a versao nova. Com a flag da conta desligada nao ha sinais destes.
 fase = "expand"
 
 SINAIS = "platform.ts_signal"
@@ -110,7 +113,8 @@ GRAVA_CONFORME_O_CAMINHO = """IF TG_TABLE_NAME = 'payment_accounts' AND TG_OP = 
               INSERT INTO platform.ts_signal
                      (tenant_id, tipo, severidade, ref_evento, detalhe, ocorrido_em)
               VALUES (v_tenant, 'mudanca_de_conta_confirmada', 'baixa', gen_random_uuid(),
-                      jsonb_build_object('primeira_conta', OLD.iban IS NULL), now());
+                      jsonb_build_object('primeira_conta',
+                        OLD.iban IS NULL AND coalesce(btrim(OLD.manual_instrucoes), '') = ''), now());
             ELSE
               INSERT INTO platform.ts_signal
                      (tenant_id, tipo, severidade, ref_evento, detalhe, ocorrido_em)

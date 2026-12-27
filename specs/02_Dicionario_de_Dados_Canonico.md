@@ -6793,7 +6793,7 @@ razões estão em `tickets/KAM-504.md`.
 |---|---|---|---|
 | Mudança de conta confirmada | `mudanca_de_conta_confirmada`, um `ts_signal.tipo` de severidade `baixa` e peso 0 | `mudanca_de_conta`, neste caminho | *proposta*. Só quando a conta mudou pela `platform.conta_bancaria_confirmar`, nenhum outro destino do dinheiro mudou com ela, e o dono da loja não mudou nos 30 dias anteriores. Não dá passo automático nem desce o nível. Tudo o resto, incluindo o NIF, continua a ser `mudanca_de_conta` |
 | Quem o grava | `platform.ts_signal_confirmada()`, no *trigger* `ts_signal_confirmada` | — | *proposta*. Recusa (`42501`) o tipo a quem não é o dono da tabela: só a `platform.ts_mudanca_de_conta()` o grava |
-| Era o primeiro preenchimento | `ts_signal.detalhe.primeira_conta` | — | *proposta*. `true` se a loja não tinha IBAN. O IBAN, o titular e o código nunca vão no sinal |
+| Era o primeiro preenchimento | `ts_signal.detalhe.primeira_conta` | — | *proposta*. `true` se a loja não tinha IBAN nem `manual_instrucoes`: nenhum sítio para onde transferir. O IBAN, o titular e o código nunca vão no sinal |
 | O caso dessas mudanças | `sancao_suspensao:conta_confirmada.<sinal>`, no `review_case.motivo_codigo` | um caso por mudança | *proposta*. Junta as mudanças de uma loja enquanto ninguém o abriu; depois disso, a seguinte abre outro. Recomenda `investigar`. Rejeitá-lo suspende a loja, como nos outros |
 
 ## 4. Itens que continuam por decidir

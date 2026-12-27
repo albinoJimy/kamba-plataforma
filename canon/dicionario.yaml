@@ -34191,6 +34191,7 @@ entradas:
       - "ts_signal.detalhe.primeira_conta"
     nomes_nota:
       - "true"
+      - "manual_instrucoes"
     variantes_literais: []
   - seccao: "3.152"
     conceito: "O caso dessas mudanças"
