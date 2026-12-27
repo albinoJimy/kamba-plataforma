@@ -86,6 +86,12 @@ def confirmado() -> int:
     return soma
 
 
+def por_confirmar() -> list[tuple]:
+    """Um pagamento que fica a espera da loja chega ao dono verdadeiro quando ele escreve, e dispara um alerta ao fim de horas."""
+    return _PILHA.ler("SELECT order_id::text FROM platform.payment_charges WHERE tenant_id = %s AND estado = 'pendente_confirmacao'",
+                      jornada.TENANT)
+
+
 def trocar(texto: str, padrao: str, novo: str) -> str:
     """Uma adaptacao ao ensaio. Estao todas no `guiao_de`; o resto do guiao corre como em `staging`."""
     texto, trocas = re.subn(padrao, novo, texto, flags=re.M)
@@ -164,6 +170,7 @@ class Medicoes(unittest.TestCase):
                       f"{_PILHA.diagnostico() if os.environ.get('DIAG') else ''}")
         self.assertEqual(confirmado() - antes, limite.GASTO_MINOR.get(nome.replace("_", "-"), 0),
                          f"{nome} confirma outro valor: acerte o `GASTO_MINOR` do `limite.py`")
+        self.assertEqual(por_confirmar(), [], f"{nome} deixa pagamentos por confirmar ao dono verdadeiro")
 
 
 def _ensaio(nome: str):
