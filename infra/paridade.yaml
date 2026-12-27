@@ -465,8 +465,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Falta
-      medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+      KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Medida
+      em `staging` a 2026-12-27. Falta aprovar os textos e a ordem do fundador para produção.
     credor: KAM-440
   - eixo: variavel
     nomes:
