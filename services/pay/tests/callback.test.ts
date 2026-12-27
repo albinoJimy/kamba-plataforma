@@ -48,7 +48,7 @@ afterEach(async () => {
   cena = undefined;
 });
 
-async function preparar(opcoes: { workerMorto?: boolean } = {}): Promise<Cena> {
+async function preparar(opcoes: { workerMorto?: boolean; baseOcupada?: number } = {}): Promise<Cena> {
   const m = await montar();
   const emitida = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
   if (emitida.tipo !== "emitida") throw new Error("a montagem nao emitiu");
@@ -70,6 +70,12 @@ async function preparar(opcoes: { workerMorto?: boolean } = {}): Promise<Cena> {
       }
     },
   };
+  // As primeiras transacções do *worker* esgotam a espera por uma tranca.
+  let ocupadas = opcoes.baseOcupada ?? 0;
+  const ocupada: typeof m.base.transaccao = (tenant, trabalho) =>
+    ocupadas-- > 0
+      ? Promise.reject(Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" }))
+      : m.base.transaccao(tenant, trabalho);
   const lidos: Lidos = new WeakMap();
   let agora = 0;
   const metricas = new MetricasDoPay(() => agora);
@@ -89,7 +95,7 @@ async function preparar(opcoes: { workerMorto?: boolean } = {}): Promise<Cena> {
     // O *worker* morto é o processo que reinicia entre o 2xx e a escrita.
     encaminhar: opcoes.workerMorto
       ? () => undefined
-      : encaminhador({ transaccao: m.base.transaccao, inbox, lidos, alertar, aoTratarAviso: (c, id) => metricas.avisoTratado(c, id), aoTerminar: (_r, r) => esperas.shift()?.(r) }),
+      : encaminhador({ transaccao: ocupada, inbox, lidos, alertar, aoTratarAviso: (c, id) => metricas.avisoTratado(c, id), aoTerminar: (_r, r) => esperas.shift()?.(r) }),
     alertar,
     sha256: (corpo) => new Uint8Array(createHash("sha256").update(corpo).digest()),
     prazoDaVerificacao: 2_000,
@@ -407,6 +413,22 @@ describe("callback: o que o 2xx nao pode perder", () => {
       }, TENANT, { accountId: CONTA, provider: proxypay.ID_PROXYPAY_RPS, entidade: "00123", posId: null }, evento, undefined),
     );
     assert.equal(chamadas, 1);
+  });
+
+  it("KAM-539: a base ocupada uma vez nao atrasa o pagamento; duas vezes, recolhe-o a volta, e conta uma vez", async () => {
+    for (const falhas of [1, 2]) {
+      cena = await preparar({ baseOcupada: falhas });
+      const corpo = pagar(cena, `70000005${falhas}`);
+      const fim = cena.proximo();
+      assert.equal((await cena.enviar(corpo)).status, 200);
+      const r = await fim;
+      assert.equal(r instanceof Error, falhas === 2);
+      assert.equal(recebidos(cena), falhas === 1 ? 1 : 0);
+      await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+      await cena.enviar(corpo);
+      assert.equal(recebidos(cena), 1, `${falhas} falha(s)`);
+      if (falhas === 1) await cena.m.fechar();
+    }
   });
 
   it("um corpo assinado que o adaptador nao le: 200, fica em erro, alerta, e nao para os outros", async () => {

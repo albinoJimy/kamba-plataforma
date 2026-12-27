@@ -68,11 +68,15 @@ describe("os limites de um pedido (KAM-539)", () => {
   });
 
   it("o segundo toque no painel espera mais do que o primeiro pode demorar", () => {
+    const doPainel = (n: string) => lido("services/onboarding-web/src/painel/comercio.ts", n);
     const maior = Math.max(
-      ...["TECTO_DO_COM_MS", "TECTO_DA_FICHA_MS", "TECTO_DAS_VARIANTES_MS"].map((n) => lido("services/onboarding-web/src/painel/comercio.ts", n)),
+      // Gravar um produto são até três chamadas seguidas.
+      3 * doPainel("TECTO_DO_COM_MS"),
+      doPainel("TECTO_DA_FICHA_MS"),
+      doPainel("TECTO_DAS_VARIANTES_MS"),
       lido("services/onboarding-web/src/painel/pagamento.ts", "ESPERA_DA_CONFIRMACAO_MS"),
     );
-    assert.ok(LIMITES_DA_CHAVE_DO_PEDIDO.lock_timeout > maior + LIMITES_DE_UM_PEDIDO.connectionTimeoutMillis);
+    assert.ok(LIMITES_DA_CHAVE_DO_PEDIDO.lock_timeout > maior + LIMITES_DE_UM_PEDIDO.connectionTimeoutMillis + LIMITES_DE_UM_PEDIDO.lock_timeout);
     assert.ok(LIMITES_DA_CHAVE_DO_PEDIDO.idle_in_transaction_session_timeout > LIMITES_DA_CHAVE_DO_PEDIDO.lock_timeout);
   });
 

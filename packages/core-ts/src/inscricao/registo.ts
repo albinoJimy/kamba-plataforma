@@ -89,6 +89,7 @@
 
 import { randomUUID } from "node:crypto";
 
+import { eBaseOcupada, insistirUmaVez } from "../ligacoes_pg.ts";
 import { SmsError, validarChave } from "../sms/contrato.ts";
 
 import type { Alerta, Caso, Flag, Origem, RepositorioDeCasos, Relogio } from "./contrato.ts";
@@ -286,10 +287,13 @@ export class Registo {
    * outra vez é só a prova de posse que a sessão precisa.
    */
   async concluirOtp(id: string): Promise<boolean> {
-    const caso = await this.#repositorio.porId(id);
-    if (caso === null) return false;
-    if (caso.fase !== "registo" && caso.fase !== "otp_pendente") return true;
-    return this.#repositorio.marcarFase(id, "kyc_pendente");
+    // O código já se gastou: sem insistir, a base ocupada obrigava o dono a pedir outro (KAM-539).
+    return insistirUmaVez(async () => {
+      const caso = await this.#repositorio.porId(id);
+      if (caso === null) return false;
+      if (caso.fase !== "registo" && caso.fase !== "otp_pendente") return true;
+      return this.#repositorio.marcarFase(id, "kyc_pendente");
+    });
   }
 
   /**
@@ -429,7 +433,9 @@ export class Registo {
       // livre de imediato e uma segunda tentativa cria um caso novo. **E isto não
       // contradiz o «sem perder casos já abertos» do critério 6:** um caso criado
       // no pedido que não conseguiu mandar o código não é um caso já aberto.
-      if (!repetido) await this.#repositorio.marcarFase(caso.id, "abandonado");
+      // Uma base ocupada não é isso (KAM-539): o caso fica vivo, porque a página repete com a mesma chave e recebia-o
+      // morto de volta, com um «enviámos o código» que não era verdade.
+      if (!repetido && !eBaseOcupada(erro)) await this.#repositorio.marcarFase(caso.id, "abandonado");
       throw erro;
     }
     if (caso.fase === "registo") await this.#repositorio.marcarFase(caso.id, "otp_pendente");

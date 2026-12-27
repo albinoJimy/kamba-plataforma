@@ -1513,6 +1513,19 @@ test("a conclusão que fica sem ligação tenta mais uma vez, e o recibo não fi
   assert.equal(encomendas(duas.o).length, 0);
 });
 
+test("KAM-539: passados 4,5 s já não se repete a conclusão, porque o assistente desistiu", async (t) => {
+  const { m } = montar({ termos: [termos()] });
+  let [aberturas, agora] = [0, 0];
+  t.mock.method(performance, "now", () => agora);
+  const abrir: typeof m.abrir = (trabalho) => {
+    if ((aberturas += 1) !== 3) return m.abrir(trabalho);
+    agora = 8_000;
+    return Promise.reject(Object.assign(new Error("instrução"), { code: "57014" }));
+  };
+  await assert.rejects(createOrder({ ...m, abrir }, PEDIDO), { code: "57014" });
+  assert.equal(aberturas, 3);
+});
+
 test("a leitura do stock que falha a meio desfaz a criação: nem recibo nem encomenda", async () => {
   const { m, o } = montar({ termos: [termos()] });
   const queda = new Error("a leitura caiu");

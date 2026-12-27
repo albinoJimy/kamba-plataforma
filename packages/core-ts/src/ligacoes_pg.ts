@@ -120,10 +120,14 @@ export const LIMITES_DO_HND = {
 /**
  * Um pedido ao `com`, ao `pay` ou ao `onboarding-web` (KAM-539), *proposta*.
  *
- * - **3 s por uma tranca.** Acima do `deadlock_timeout` (1 s), e curto porque a criação de uma encomenda tenta a
- *   segunda transacção duas vezes: as duas têm de caber nos 8 s do assistente (`TIMEOUT_ESCRITA_POR_OMISSAO_MS`).
+ * - **3 s por uma tranca.** Acima do `deadlock_timeout` (1 s), e curto porque a criação de uma encomenda pode tentar
+ *   a segunda transacção duas vezes, e as duas esperas cabem nos 8 s do assistente (`TIMEOUT_ESCRITA_POR_OMISSAO_MS`).
+ *   O prazo é de cada espera, e não do pedido inteiro. As leituras do assistente desistem antes, aos 2 s.
  * - **8 s por instrução.** São esses mesmos 8 s: depois deles já ninguém espera pela resposta.
  * - **5 s por uma ligação livre.** Acima da tranca, para que quem espera atrás de pedidos presos ainda seja servido.
+ *
+ * shortcut: com 20 ou mais pedidos presos na mesma linha, dez ligações não chegam e os de outra loja também ouvem
+ * «ocupado» ao fim de 5 s; revê-se, com um tecto de pedidos por loja, se `base_ocupada` aparecer no registo de produção.
  *
  * Sem `query_timeout`, pela razão da `LIMITES_DA_ENTRADA` e por outra: um corte do lado do cliente não diz se o
  * `COMMIT` se fez. Um limite do servidor diz sempre que não, e por isso repetir não duplica.
@@ -137,12 +141,13 @@ export const LIMITES_DE_UM_PEDIDO = {
 
 /**
  * A chave de um pedido do painel (KAM-240): o segundo toque espera pelo primeiro **de propósito**, para devolver a
- * resposta dele. O primeiro segura a chave enquanto fala com outro serviço, no máximo 12 s (`TECTO_DAS_VARIANTES_MS`).
+ * resposta dele. O primeiro segura a chave enquanto fala com outro serviço: gravar um produto são até três chamadas
+ * ao COM, de 5 s cada (`TECTO_DO_COM_MS`), e uma leitura das revogações.
  */
 export const LIMITES_DA_CHAVE_DO_PEDIDO = {
   ...LIMITES_DE_UM_PEDIDO,
-  lock_timeout: 20_000,
-  statement_timeout: 25_000,
+  lock_timeout: 30_000,
+  statement_timeout: 35_000,
 } as const;
 
 /** O `lock_timeout` e o `statement_timeout` do PostgreSQL. */
@@ -160,11 +165,24 @@ const SEM_LIGACAO_LIVRE: readonly string[] = [
 ];
 
 /**
- * Esgotou-se um dos limites acima, também o de esperar por uma ligação livre? Nada se gravou, e repetir é seguro.
- * Quem atende pedidos responde 503, e nunca a uma recusa.
+ * Esgotou-se a espera por uma tranca, por uma instrução ou por uma ligação livre? A transacção que falhou não gravou
+ * nada; o que o mesmo pedido tenha confirmado antes, ficou. Quem atende pedidos responde 503, e nunca uma recusa.
  */
 export function eBaseOcupada(erro: unknown): boolean {
   return eLimiteDeEspera(erro) || (erro instanceof Error && SEM_LIGACAO_LIVRE.includes(erro.message));
+}
+
+/**
+ * Mais uma tentativa para uma transacção que não se pode perder, porque o passo anterior já não se repete: um código
+ * que se gastou, uma ligação já feita na Meta. Só repete o que a base não acabou a tempo.
+ */
+export async function insistirUmaVez<T>(transaccao: () => Promise<T>): Promise<T> {
+  try {
+    return await transaccao();
+  } catch (erro) {
+    if (!eBaseOcupada(erro)) throw erro;
+    return transaccao();
+  }
 }
 
 /** O bocado de um `pg.Client` de que os ouvintes precisam. */

@@ -166,6 +166,19 @@ class TestAParagemDosPagamentos(ComLojaEEncomenda):
         """Deixa gravar a cobranca (transaccao propria) e para no facto, que e a do consumo."""
         return self._prender("LOCK TABLE platform.payment_events IN SHARE MODE")
 
+    def _maior_espera(self, aplicacao: str, segundos: float) -> float:
+        """A espera mais longa por uma tranca, vista durante `segundos`."""
+        maior, fim = 0.0, time.monotonic() + segundos
+        while time.monotonic() < fim:
+            self.cursor.execute(
+                "SELECT coalesce(max(extract(epoch FROM clock_timestamp() - query_start)), 0) FROM pg_stat_activity "
+                " WHERE application_name = %s AND wait_event_type = 'Lock'",
+                (aplicacao,),
+            )
+            maior = max(maior, float(self.cursor.fetchone()[0]))
+            time.sleep(0.1)
+        return maior
+
     def _exigir_a_meio(self, *aplicacoes: str) -> None:
         """Todas presas **ao mesmo tempo**: cada uma desiste da tranca aos 5 s e volta a tentar (KAM-494)."""
 
@@ -239,6 +252,16 @@ class TestAParagemDosPagamentos(ComLojaEEncomenda):
         presa.rollback()
         self._exigir_estado(tenant, encomenda, "aguarda_pagamento", REENTREGA)
         self._exigir_uma_cobranca(tenant, encomenda)
+
+        # E antes de a cobranca se gravar, que e numa ligacao do conjunto do `pay`: nenhuma espera passa dos 3 s.
+        outra, contacto = self._loja_manual()
+        presa = self._prender("LOCK TABLE platform.payment_charges IN SHARE MODE")
+        a_cobrar = self._criar_encomenda(outra, contacto)
+        self._exigir_a_meio("pay")
+        self.assertLess(self._maior_espera("pay", ALEM_DOS_LIMITES), 4, self.pay.diagnostico())
+        presa.rollback()
+        self._exigir_estado(outra, a_cobrar, "aguarda_pagamento", REENTREGA)
+        self._exigir_uma_cobranca(outra, a_cobrar)
 
         presa = self._prender_encomenda(encomenda)
         self._confirmar(tenant, encomenda)

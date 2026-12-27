@@ -703,6 +703,40 @@ describe("inscricao: o caso nao sobrevive a um envio que nao sai (criterios 4 e 
   });
 });
 
+describe("KAM-539: a base ocupada a meio do registo", () => {
+  const ocupada = (): Error => Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" });
+
+  it("o caso fica vivo, e a mesma pagina repete e acaba o registo", async () => {
+    const m = montar();
+    const p = await pedido(m);
+    const verdadeiro = m.otp.enviar.bind(m.otp);
+    m.otp.enviar = () => Promise.reject(ocupada());
+    await assert.rejects(m.registo.inscrever(p), { code: "55P03" });
+    assert.notEqual((m.casos.todos[0] as Caso).fase, "abandonado");
+    m.otp.enviar = verdadeiro;
+    await m.registo.inscrever(p);
+    assert.equal(m.casos.quantos, 1);
+    assert.equal(m.sms.quantosSairam, 1);
+  });
+
+  it("o codigo certo nao se perde: a confirmacao insiste uma vez, e so por isso", async () => {
+    const m = montar();
+    await m.registo.inscrever(await pedido(m));
+    const id = (m.casos.todos[0] as Caso).id;
+    const verdadeiro = m.comRasto.marcarFase.bind(m.comRasto);
+    for (const [erro, vezes] of [[new Error("outra coisa"), 1], [ocupada(), 2]] as const) {
+      let n = 0;
+      m.comRasto.marcarFase = () => ((n += 1), Promise.reject(erro));
+      await assert.rejects(m.registo.concluirOtp(id));
+      assert.equal(n, vezes);
+    }
+    let falhou = false;
+    m.comRasto.marcarFase = (...a) => (falhou ? verdadeiro(...a) : ((falhou = true), Promise.reject(ocupada())));
+    assert.equal(await m.registo.concluirOtp(id), true);
+    assert.equal((m.casos.todos[0] as Caso).fase, "kyc_pendente");
+  });
+});
+
 describe("inscricao: a rotacao do pepper nao abre janela para duplicados", () => {
   it("um caso escrito com a chave ANTERIOR continua a ser visto como duplicado", async () => {
     // **O defeito que isto fecha era real e sobreviveu a primeira escrita.** O

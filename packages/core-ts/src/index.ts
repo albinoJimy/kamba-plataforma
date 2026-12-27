@@ -77,6 +77,7 @@ export {
   LIMITES_DA_CHAVE_DO_PEDIDO,
   eBaseOcupada,
   eLimiteDeEspera,
+  insistirUmaVez,
   sairQuandoCair,
   vigiarConjunto,
   SAIDA_DA_LIGACAO_QUE_CAIU,

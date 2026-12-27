@@ -7031,8 +7031,8 @@ razões e os limites estão em `tickets/KAM-533.md`, e o que fazer com cada anom
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Limites de um pedido ao `com`, ao `pay` e ao `onboarding-web` | `LIMITES_DE_UM_PEDIDO` | — | *proposta*. 3 s por uma tranca, 8 s por instrução, 5 s por uma ligação livre e 60 s de transacção parada |
-| Limites da chave de um pedido do painel | `LIMITES_DA_CHAVE_DO_PEDIDO` | — | *proposta*. Os de cima, com 20 s por uma tranca e 25 s por instrução: o segundo toque espera pela resposta do primeiro de propósito (KAM-240) |
-| A base está ocupada | `eBaseOcupada` | — | *proposta*. Esgotou-se um destes limites. Responde-se 503, que se repete, e o registo leva `base_ocupada` |
+| Limites da chave de um pedido do painel | `LIMITES_DA_CHAVE_DO_PEDIDO` | — | *proposta*. Os de cima, com 30 s por uma tranca e 35 s por instrução: o segundo toque espera pela resposta do primeiro de propósito (KAM-240) |
+| A base está ocupada | `eBaseOcupada` | — | *proposta*. Esgotou-se a espera por uma tranca, por uma instrução ou por uma ligação livre. Responde-se 503, que se repete, e o registo leva `base_ocupada` |
 
 ## 4. Itens que continuam por decidir
 

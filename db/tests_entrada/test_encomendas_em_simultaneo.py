@@ -145,6 +145,8 @@ class TestEncomendasEmSimultaneo(EncomendasDoCom):
             self.tenant = presa
             self.assert_o_com_responde()
             self.assertEqual(self.contar("orders_mirror"), 0)
+        # Nos dois minutos do recibo, repetir ainda responde «nao sei»: nem recusa, nem segunda encomenda.
+        self.assertEqual(self.chamar("create-order", corpos[0]), (504, {"tipo": "erro", "erro": "UPSTREAM_TIMEOUT"}))
         self.envelhecer_os_recibos()
         for corpo in corpos:
             self.assertFalse(self.criar(corpo)["repeticao"])

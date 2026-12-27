@@ -6022,10 +6022,9 @@ MUTACOES = [
     # KAM-466: a entrada e o HND.
     ('esperas: a entrada deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
      '  lock_timeout: LIMITES_DE_UMA_INSTRUCAO.lock_timeout,\n', '  lock_timeout: 0,\n', "tests_modos"),
-    # KAM-539: os servidores que respondem a pedidos.
-    ('esperas: um pedido espera por uma tranca sem fim', 'packages/core-ts/src/ligacoes_pg.ts',
-     '  lock_timeout: 3_000,\n  statement_timeout: 8_000,\n', '  lock_timeout: 0,\n  statement_timeout: 0,\n',
-     "tests_integracao"),
+    # KAM-539: os servidores que respondem a pedidos. Tiram-se os limites em cada `server.ts`, e nao em
+    # `ligacoes_pg.ts`: estas suites correm os servicos sobre o `dist` do `core-ts`, que ninguem refaz depois
+    # de mutar. Os valores prende-os o `ligacoes_pg.test.ts`. Os do `com` estao em «encomendas em simultaneo».
     ('esperas: o aviso do facilitador preso le-se como defeito', 'services/pay/src/app.ts',
      'if (eBaseOcupada(erro)) {', 'if (false) {', "tests_integracao"),
     ('esperas: os avisos do facilitador perdem os limites', 'services/pay/src/server.ts',
@@ -6034,7 +6033,7 @@ MUTACOES = [
     ('esperas: o painel e o registo perdem os limites', 'services/onboarding-web/src/server.ts',
      '    ...limites,\n', '', "tests_integracao"),
     ('esperas: o segundo toque no painel desiste antes do primeiro acabar', 'packages/core-ts/src/ligacoes_pg.ts',
-     '  lock_timeout: 20_000,\n  statement_timeout: 25_000,\n', '', "tests_lote"),
+     '  lock_timeout: 30_000,\n  statement_timeout: 35_000,\n', '', "tests_lote"),
     # KAM-466, revisao: o que a repeticao tardia nao pode fazer.
     ('esperas: a conversa presa volta a ter o prazo inteiro', MO_TRANCAR,
      'this.#presas.has(chave) ? this.#curtaMs : this.#esperaMs', 'this.#esperaMs', "tests_modos"),
@@ -9769,11 +9768,11 @@ MUTACOES = [
      "((linhas, e) => autoridadeDeStockDoModulo({ repo: e.repo })(linhas)),",
      "((linhas) => comRegisto(deps, ctx, (r) => autoridadeDeStockDoModulo({ repo: r.repo })(linhas))),",
      "tests_entrada"),
-    # A espera por uma ligacao deixa de ter prazo (`test_timeout_o_conjunto_ocupado_…`).
+    # As esperas deixam de ter prazo (`test_timeout_o_conjunto_ocupado_…` e `test_timeout_a_tranca_que_nunca_…`).
     ("encomendas em simultaneo: a espera por uma ligacao nao acaba",
-     "packages/core-ts/src/ligacoes_pg.ts",
-     "  connectionTimeoutMillis: 5_000,\n",
-     "  connectionTimeoutMillis: 0,\n",
+     "services/com/src/server.ts",
+     '  ...LIMITES_DE_UM_PEDIDO,\n  application_name: "com",',
+     '  application_name: "com",',
      "tests_entrada"),
     # --------------------------------- KAM-425 (as definicoes da loja em uso)
     #
