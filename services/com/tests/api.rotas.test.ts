@@ -29,6 +29,7 @@ import type { OperacoesDasMoradas } from "../src/moradas/index.ts";
 import type { OperacoesDosPontos } from "../src/levantamento/index.ts";
 import type { OperacoesDoCancelamento } from "../src/cancelamento/index.ts";
 import type { OperacoesDoDia } from "../src/dia/index.ts";
+import type { OperacoesDaGestao } from "../src/gestao/index.ts";
 import type { OperacoesDosIndicadores } from "../src/indicadores/index.ts";
 import type { OperacoesDaPreparacao } from "../src/preparacao/index.ts";
 import type { OperacoesDaSaida } from "../src/saida/index.ts";
@@ -122,6 +123,16 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/save-product-variants", "variantes.gravar", { sku: "s", nome: "n", eixos: [], combinacoes: [], versao: "v" }],
   ["/internal/cancel-order", "cancelamento.cancelar", { order_id: UUID, contact_id: UUID }],
   ["/internal/resolve-cancellation", "cancelamento.decidir", { cancelamento_id: UUID, aceite: true }],
+  ["/internal/active-reservations", "gestao.reservas", {}],
+  ["/internal/release-reservation", "gestao.libertar", { order_id: UUID }],
+  ["/internal/extend-reservation", "gestao.prolongar", { order_id: UUID, horas: 6, prazo: "2026-12-27T10:00:00Z" }],
+  ["/internal/propose-correction", "gestao.propor", { order_id: UUID, motivo: "outro", linhas: [{ sku: "s", qty: 1 }] }],
+  ["/internal/withdraw-correction", "gestao.retirar", { correccao_id: UUID }],
+  ["/internal/answer-correction", "gestao.responder", { correccao_id: UUID, contact_id: UUID, aceite: true }],
+  ["/internal/order-corrections", "gestao.correccoes", { order_id: UUID }],
+  ["/internal/request-partial-refund", "gestao.reembolsar", { order_id: UUID, valor_minor: "1", motivo: "outro", maximo_minor: "9" }],
+  ["/internal/lost-sales", "gestao.vendas", {}],
+  ["/internal/customer-record", "gestao.ficha", { order_id: UUID }],
   [
     "/internal/reschedule-delivery",
     "saida.reagendar",
@@ -157,6 +168,7 @@ function montar() {
     saida: duplo("saida.") as OperacoesDaSaida,
     cancelamento: duplo("cancelamento.") as OperacoesDoCancelamento,
     dia: duplo("dia.") as OperacoesDoDia,
+    gestao: duplo("gestao.") as OperacoesDaGestao,
     indicadores: duplo("indicadores.") as OperacoesDosIndicadores,
     moradas: duplo("moradas.") as OperacoesDasMoradas,
     fichas: duplo("fichas.") as OperacoesDaFicha,

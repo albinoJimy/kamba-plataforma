@@ -134,7 +134,8 @@ describe("o catálogo que o validador lê", () => {
     // `order.preparation_changed` e a `v3` de `order.exception` (KAM-406), 105 com o
     // `conversation.notice_held` (KAM-475), 107 com o `payment.not_completed` (KAM-403), 108 com a `v4`
     // de `order.exception` (KAM-399), 110 com o `order.delivery_changed` (KAM-408), 112 com o
-    // `catalog.name_reviewed` (KAM-503), 114 com o `conversation.order_uncertain` (KAM-440) —, e um
+    // `catalog.name_reviewed` (KAM-503), 114 com o `conversation.order_uncertain` (KAM-440), 116 com a
+    // `v5` de `order.exception` e a `v3` de `order.refund_requested` (KAM-411) —, e um
     // produtor novo pode escrever a última. Validar só a primeira deixava a mais recente por verificar
     // deste lado.
     let validados = 0;
@@ -146,7 +147,7 @@ describe("o catálogo que o validador lê", () => {
         validados += 1;
       }
     }
-    assert.equal(validados, 114);
+    assert.equal(validados, 116);
   });
 });
 

@@ -802,6 +802,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
         : undefined,
     // KAM-410: a mesma do COM. Só «1» a liga.
     dia: process.env["COM_PAINEL_DO_DIA"]?.trim() === "1" ? comercio : undefined,
+    // KAM-411: a mesma do COM. Só «1» a liga.
+    gestao: process.env["COM_PAINEL_DE_GESTAO"]?.trim() === "1" ? comercio : undefined,
     // KAM-412: a mesma do COM, do *job* e do AGR. Só «ligada» a liga.
     indicadores: indicadoresLigados(process.env) ? comercio : undefined,
     // KAM-410: a mesma do AGR. Só «ligada» a liga, e só com o AGR montado, como a página Social.

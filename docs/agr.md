@@ -1436,6 +1436,18 @@ nunca se compra por si: compra-se uma combinação, que no COM é um artigo com 
 - **O que se recusa não se escolhe**, e um assunto diferente segue o caminho dele com a escolha guardada.
 - **Limites.** Várias combinações numa frase fazem-se uma de cada vez. «quero também a preta», sem o nome do produto, não se entende.
 
+**A mudança que a loja propõe (KAM-411; quem liga é a `COM_PAINEL_DE_GESTAO` do COM).** A `order.exception` `v5` traz duas coisas ao
+cliente: uma versão nova do pedido por pagar (`correccao_proposta`) e mais tempo para o pagar (`prazo_prolongado`). O texto e os botões
+estão em `tls/correccao.py`.
+
+- **Relê-se antes de falar.** Uma proposta retirada, trocada por outra ou de um pedido já pago cala-se; de duas seguidas pergunta-se só
+  pela última. Uma proposta que não se lê inteira também não se mostra: aceitá-la era aceitar outra coisa.
+- **Só o toque aceita.** O id é o da proposta (`corr:aceitar:{correccao_id}`), e por isso um botão antigo nunca aceita a nova. «Sim»
+  escrito mostra os botões outra vez, e a consulta do pedido também. «Não quero» lê-se aqui antes de se ler como cancelar.
+- **A quem diz que já pagou não se pergunta**: aceitar cancelava o pedido que ele acabou de pagar.
+- **O COM decide, e o assistente diz o que ele respondeu.** Sem resposta, diz que não ficou registado e que se toque outra vez.
+- **Limites.** Fora das 24 horas o aviso não sai, por não haver *template*; o cliente vê a mudança quando perguntar pelo pedido.
+
 **Limites:** uma loja sem categorias escritas nos artigos não tem o que oferecer; os artigos da categoria `outra` não têm alternativas;
 a referência
 tem de vir inteira e sem espaços; «quero a cam-001 e arroz» mostra só a cam-001; duas referências na mesma compra mostram-se para o
@@ -3121,3 +3133,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.83 | 2026-12-27 | KAM-440 | §7-F: a encomenda que ficou sem resposta confirma-se no COM, no turno e depois dele, atrás de flag desligada |
 | 1.84 | 2026-12-27 | KAM-389 | §7-F: a cor e o tamanho perguntam-se antes do carrinho, um de cada vez, atrás de flag desligada |
 | 1.85 | 2026-12-27 | KAM-413 | §7-F: até três produtos a quem junta um artigo ao carrinho, uma vez por carrinho, atrás de flag desligada |
+| 1.86 | 2026-12-27 | KAM-411 | §7-F: a mudança que a loja propõe num pedido por pagar, com dois botões, e o aviso do prazo prolongado |

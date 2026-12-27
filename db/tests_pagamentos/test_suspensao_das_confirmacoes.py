@@ -259,6 +259,34 @@ class TestNadaSePerde(ComParadas):
         self.passar(25)
         self.assertFalse(self.em_conversa(self.numerario))
 
+    def test_a_loja_da_mais_tempo_e_a_cobranca_nao_expira_ate_la(self) -> None:
+        """KAM-411: o prazo da cobranca nao se muda; o da encomenda passa a contar, e so por pagar."""
+        def passar_a(de: str, para: str) -> None:
+            self.confirmar(self.cursor, self.tenant)
+            self.semente.execute(
+                "WITH mudada AS (UPDATE platform.orders_mirror o SET estado = %s, version = o.version + 1 "
+                "                  FROM platform.payment_charges c WHERE c.id = %s AND o.id = c.order_id "
+                "                RETURNING o.tenant_id, o.id, o.version) "
+                "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind, actor_id) "
+                "SELECT tenant_id, id, %s, %s, version, 'ensaio', 'sistema', 'com' FROM mudada",
+                (para, self.numerario, de, para))
+
+        def prolongar(ate: str) -> bool:
+            self.confirmar(self.cursor, self.tenant)
+            self.semente.execute(
+                f"UPDATE platform.orders_mirror o SET prolongada_ate = {ate} FROM platform.payment_charges c "
+                " WHERE c.id = %s AND o.id = c.order_id", (self.numerario,))
+            return self.em_conversa(self.numerario)
+
+        passar_a("criada", "aguarda_pagamento")
+        self.assertFalse(self.em_conversa(self.numerario))
+        self.assertTrue(prolongar("now() + interval '6 hours'"))
+        self.assertFalse(prolongar("now() - interval '1 minute'"))
+        prolongar("now() + interval '6 hours'")
+        passar_a("aguarda_pagamento", "cancelada")
+        self.assertFalse(self.em_conversa(self.numerario), "uma cancelada nao se prolonga")
+        prolongar("NULL")  # senao a descida da revisao recusa nos outros ensaios desta suite
+
     def test_quem_ja_disse_que_pagou_nao_ouve_que_a_loja_nao_respondeu(self) -> None:
         self.envelhecer(self.cobranca, 30)
         self.assertTrue(self.por_responder())

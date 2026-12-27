@@ -791,7 +791,7 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
     if preparacao.get("depois"):
         blocos.append({"type": "text", "text": preparacao["depois"]})
     if preparacao.get("ids"):
-        # O artigo em falta (KAM-406) e o novo dia (KAM-408) decidem-se primeiro, e uma mensagem leva uma so pergunta.
+        # O artigo em falta (KAM-406) o novo dia (KAM-408) e a mudanca (KAM-411) decidem-se primeiro, e uma mensagem leva uma so pergunta.
         *ids, colega = preparacao["ids"]
         blocos.append(perguntar(preparacao.get("pergunta") or "artigo_em_falta", ids=tuple(ids), saidas=(colega,)))
     elif por_concluir:

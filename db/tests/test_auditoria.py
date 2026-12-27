@@ -154,6 +154,12 @@ ACCOES = (
     # encomenda, em claro. Escreve-a o `kamba_identity` na transaccao da decifra, como o
     # `order.contact_view`, e com a mesma recusa no `downgrade`.
     "order.address_view",
+    # As quatro da revisao do painel de gestao (KAM-411): a loja libertou ou prolongou uma reserva,
+    # corrigiu uma encomenda, ou abriu a ficha de um cliente. A mesma recusa no `downgrade`.
+    "reservation.release",
+    "reservation.extend",
+    "order.correct",
+    "customer.record_view",
 )
 
 #: O dominio de `actor_type`.

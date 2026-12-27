@@ -341,6 +341,11 @@ TITULO_DA_SAIDA: Final = {
     "pedir_reembolso": "Pedir reembolso",
 }
 
+#: KAM-411. A mudanca que a loja propoe numa encomenda por pagar: `corr:{resposta}:{correccao_id}`.
+#: Aceitar faz outra encomenda, e por isso so vale tocado. *Proposta*.
+PREFIXO_DA_CORRECCAO: Final = "corr:"
+RESPOSTAS_DA_CORRECCAO: Final = {"aceitar": "Aceitar mudança", "recusar": "Manter como está"}
+
 #: KAM-408. O novo dia de uma entrega que falhou: `dia:{numero}:{AAAA-MM-DD}:{periodo}`. As partes do
 #: dia sao as do COM (`services/com/src/saida/contrato.ts`), e so valem tocadas. *Proposta*.
 PREFIXO_DO_NOVO_DIA: Final = "dia:"
@@ -481,6 +486,10 @@ def titulo_do_botao(identificador: str) -> str:
         saida = identificador[len(PREFIXO_DA_FALTA) :].partition(":")[0]
         if saida in TITULO_DA_SAIDA:
             return TITULO_DA_SAIDA[saida]
+    if identificador.startswith(PREFIXO_DA_CORRECCAO):
+        resposta = identificador[len(PREFIXO_DA_CORRECCAO) :].partition(":")[0]
+        if resposta in RESPOSTAS_DA_CORRECCAO:
+            return RESPOSTAS_DA_CORRECCAO[resposta]
     if (novo_dia := dia_do_id(identificador)) is not None:
         data = datetime.date.fromisoformat(novo_dia[1])
         return f"{_DIAS_CURTOS[data.weekday()]}, {data:%d/%m}, {TITULO_DO_PERIODO[novo_dia[2]]}"

@@ -433,6 +433,8 @@ class TestConvencoes(ComBase):
                 "order_missing_items",
                 # KAM-399: o pedido de cancelar uma encomenda paga.
                 "order_cancel_requests",
+                # KAM-411: o que a loja quer mudar numa encomenda.
+                "order_corrections",
                 "order_reconciliation_issues",
                 # KAM-045, revisao `0033`. `uuid` aleatorio e **nao**
                 # identidade, pela razao das tres acima e aqui directa: o
@@ -899,6 +901,8 @@ class TestConvencoes(ComBase):
                 # plataforma. A razao esta escrita na revisao `0030`.
                 # KAM-399: o pedido de cancelar uma encomenda paga.
                 ("order_cancel_requests", "id", "uuid", "gen_random_uuid()"),
+                # KAM-411: o que a loja quer mudar numa encomenda.
+                ("order_corrections", "id", "uuid", "gen_random_uuid()"),
                 # KAM-408: a entrega e o registo dela.
                 ("order_deliveries", "order_id", "uuid", None),
                 ("order_deliveries", "tenant_id", "uuid", None),
@@ -1719,6 +1723,8 @@ class TestConvencoes(ComBase):
              # KAM-399 (revisao do cancelamento da encomenda). Pelo `order_cancel_requests_order_idx`.
              # **Com** FK.
              "order_cancel_requests",
+             # KAM-411 (revisao do painel de gestao). Pelo `order_corrections_order_idx`. **Com** FK.
+             "order_corrections",
              # KAM-408 (revisao da saida e da entrega). Pela chave primaria das duas. **Com** FK.
              "order_deliveries", "order_delivery_log",
              # KAM-395 (revisao das moradas de entrega). Pelo indice parcial
@@ -1893,6 +1899,10 @@ class TestConvencoes(ComBase):
         # KAM-406, revisao da preparacao da encomenda. O valor dos artigos que faltaram, na
         # moeda da encomenda, que e a da linha para que aponta. A plataforma nao o move.
         ("order_missing_items", "valor_minor"),
+        # KAM-411: o que a versao nova custa, e a parte a devolver de uma ja paga.
+        ("order_corrections", "entrega_minor"),
+        ("order_corrections", "total_minor"),
+        ("order_corrections", "valor_minor"),
         # KAM-054, revisao `0032`. O valor que **o dono escreveu** ao olhar para
         # a app do banco dele (M-4). Nao e um saldo, e aqui a distincao e mais
         # curta do que nas outras: nao e sequer um montante que a plataforma
@@ -2551,7 +2561,10 @@ class TestConvencoes(ComBase):
         # `stock_levels_tenant_fk`, a `stock_levels_oferta_fk` e tres compostas para um ponto da mesma loja.
         #
         # **182** desde a revisao das variantes (KAM-389): a `offer_terms_variante_de_fk`, da combinacao para o produto.
-        self.assertEqual(len(linhas), 182)
+        #
+        # **185** desde a revisao do painel de gestao (KAM-411): a `order_corrections_tenant_fk` e duas
+        # compostas para a encomenda corrigida e para a nova.
+        self.assertEqual(len(linhas), 185)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

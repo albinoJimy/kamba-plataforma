@@ -235,7 +235,8 @@ SQL_EXPORTAR_CONVERSAS = f"""
 #: A preparacao e os artigos em falta vao dentro da encomenda (KAM-406): o que
 #: faltou e o que o titular escolheu fazer sao dados dele, e as duas tabelas so
 #: chegam ao contacto pela encomenda. Quem da loja deu cada passo nao vai. O mesmo
-#: para os pedidos de cancelar uma encomenda paga (KAM-399) e para a entrega (KAM-408).
+#: para os pedidos de cancelar uma encomenda paga (KAM-399), para a entrega (KAM-408) e para o
+#: que a loja quis mudar nela (KAM-411).
 SQL_EXPORTAR_ENCOMENDAS = f"""
   SELECT id, numero_publico, estado, total_minor, currency, lines_snapshot,
          entrega_modo, entrega_zona_nome, entrega_minor,
@@ -264,7 +265,17 @@ SQL_EXPORTAR_ENCOMENDAS = f"""
                    'novo_periodo', e.novo_periodo, 'criado_at', e.criado_at) ORDER BY e.version)
             FROM platform.order_delivery_log e
            WHERE e.tenant_id = orders_mirror.tenant_id
-             AND e.order_id = orders_mirror.id) AS entregas
+             AND e.order_id = orders_mirror.id) AS entregas,
+         (SELECT jsonb_agg(jsonb_build_object(
+                   'tipo', k.tipo, 'motivo', k.motivo, 'estado', k.estado, 'linhas', k.linhas,
+                   'entrega_modo', k.entrega_modo, 'entrega_zona_nome', k.entrega_zona_nome,
+                   'entrega_minor', k.entrega_minor,
+                   'levantamento_ponto_nome', k.levantamento_ponto_nome,
+                   'total_minor', k.total_minor, 'valor_minor', k.valor_minor,
+                   'criado_at', k.criado_at, 'resolvida_at', k.resolvida_at) ORDER BY k.criado_at, k.id)
+            FROM platform.order_corrections k
+           WHERE k.tenant_id = orders_mirror.tenant_id
+             AND k.order_id = orders_mirror.id) AS correccoes
     FROM platform.orders_mirror
    WHERE {PREDICADO_DO_CONTACTO}
    ORDER BY criado_at, id

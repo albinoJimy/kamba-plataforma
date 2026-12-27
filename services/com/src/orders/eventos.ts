@@ -57,12 +57,14 @@ import {
   VERSAO_DELIVERY_CHANGED,
   VERSAO_EXCEPTION,
   VERSAO_EXCEPTION_DA_FALTA,
+  VERSAO_EXCEPTION_DA_GESTAO,
   VERSAO_EXCEPTION_DO_CANCELAMENTO,
   VERSAO_EXPIRED,
   VERSAO_PAID,
   VERSAO_PAYMENT_METHOD_CHANGED,
   VERSAO_PREPARATION_CHANGED,
   VERSAO_REFUND_REQUESTED,
+  VERSAO_REFUND_REQUESTED_DA_CORRECCAO,
   VERSAO_REFUND_RESOLVED,
   type ClienteSql,
   type Excepcao,
@@ -261,6 +263,16 @@ export function payloadDeCancelamento(
   return { order_id: orderId, excepcao, cancelamento_id: cancelamentoId };
 }
 
+/** O `payload` do `order.exception` de uma versão nova à espera do cliente (KAM-411). Lê-se do COM. */
+export function payloadDeCorreccaoProposta(orderId: string, correccaoId: string): Record<string, unknown> {
+  return { order_id: orderId, excepcao: "correccao_proposta", correccao_id: correccaoId };
+}
+
+/** O `payload` do `order.exception` de um prazo que a loja prolongou (KAM-411). A data lê-se do COM. */
+export function payloadDePrazoProlongado(orderId: string): Record<string, unknown> {
+  return { order_id: orderId, excepcao: "prazo_prolongado" };
+}
+
 /** O `payload` do `order.preparation_changed` (KAM-406). */
 export function payloadDePreparacao(orderId: string, preparacao: string, causa: string): Record<string, unknown> {
   return { order_id: orderId, preparacao, causa };
@@ -331,6 +343,9 @@ export const EMISSOES = {
   reembolsoResolvido: { tipo: TIPO_REFUND_RESOLVED, versao: VERSAO_REFUND_RESOLVED },
   artigoEmFalta: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION_DA_FALTA },
   cancelamento: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION_DO_CANCELAMENTO },
+  correccao: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION_DA_GESTAO },
+  prazo: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION_DA_GESTAO },
+  reembolsoDaCorreccao: { tipo: TIPO_REFUND_REQUESTED, versao: VERSAO_REFUND_REQUESTED_DA_CORRECCAO },
   preparacao: { tipo: TIPO_PREPARATION_CHANGED, versao: VERSAO_PREPARATION_CHANGED },
   entrega: { tipo: TIPO_DELIVERY_CHANGED, versao: VERSAO_DELIVERY_CHANGED },
   meioMudado: { tipo: TIPO_PAYMENT_METHOD_CHANGED, versao: VERSAO_PAYMENT_METHOD_CHANGED },

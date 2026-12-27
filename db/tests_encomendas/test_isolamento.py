@@ -47,6 +47,8 @@ UPDATE_DA_APP_EM_ENCOMENDAS = (
     "meio_pagamento",
     # KAM-398: segue o meio, que o cliente ainda pode mudar antes de pagar.
     "prazo_reserva_min",
+    # KAM-411: a loja da mais tempo para pagar.
+    "prolongada_ate",
 )
 
 #: O que ele **nao** pode alterar, e a razao de cada uma esta na revisao `0030`.

@@ -23,6 +23,7 @@ import {
   SQL_ENCOMENDA_DA_FALTA,
   SQL_ESCOLHER_SAIDA,
   SQL_FALTAS_DA_ENCOMENDA,
+  SQL_POR_DEVOLVER,
   SQL_REGISTAR_FALTA,
   SQL_RESOLVER_FALTA,
   SQL_TRANCAR_ENCOMENDA,
@@ -126,7 +127,7 @@ export async function faltasDaEncomenda(
 
 /**
  * As saídas que se oferecem agora: as que a loja activou, só numa encomenda paga, e «seguir»
- * só se fica alguma coisa por levar e a diferença tem valor. Vazia, a conversa vai para um colega.
+ * só se fica alguma coisa por levar, a diferença tem valor e ela ainda cabe no que se pagou. Vazia, a conversa vai para um colega.
  *
  * Numa encomenda em numerário por pagar não se oferece nenhuma: o total que a loja vai receber não
  * se muda sozinho, e registar outro era escrever um pagamento que não aconteceu.
@@ -134,6 +135,7 @@ export async function faltasDaEncomenda(
 export async function saidasDaFalta(
   cliente: ClienteSql,
   tenantId: string,
+  orderId: string,
   encomenda: Linha,
   faltas: readonly FaltaLida[],
 ): Promise<readonly SaidaDaFalta[]> {
@@ -143,9 +145,12 @@ export async function saidasDaFalta(
     ENCOMENDAS_FALTA_REEMBOLSO,
   ]);
   const emFalta = faltas.flatMap((f) => f.linhas);
+  // Se a loja já devolve uma parte desta encomenda (KAM-411), a diferença pode já não caber no que se pagou.
+  const { rows } = await cliente.query(SQL_POR_DEVOLVER, [tenantId, orderId]);
+  const cabe = valorDe(emFalta) <= BigInt(String(rows[0]?.["resta"] ?? 0));
   const restam = semAsFaltas(linhasDe(encomenda["lines_snapshot"]), emFalta);
   return [
-    ...(seguir?.valor === true && restam.length > 0 && !emFalta.some(semValor) ? (["seguir_sem_ele"] as const) : []),
+    ...(seguir?.valor === true && restam.length > 0 && !emFalta.some(semValor) && cabe ? (["seguir_sem_ele"] as const) : []),
     ...(reembolso?.valor === true ? (["pedir_reembolso"] as const) : []),
   ];
 }
@@ -215,8 +220,9 @@ export async function escolherSaida(
   if (antes !== null) {
     return antes === saida ? { feito: true, faltaId, numeroPublico } : { ...recusada("falta_ja_resolvida"), numeroPublico };
   }
-  const faltas = await faltasDaEncomenda(c.cliente, c.tenantId, String(lida.encomenda["id"]));
-  const saidas = await saidasDaFalta(c.cliente, c.tenantId, lida.encomenda, faltas);
+  const orderId = String(lida.encomenda["id"]);
+  const faltas = await faltasDaEncomenda(c.cliente, c.tenantId, orderId);
+  const saidas = await saidasDaFalta(c.cliente, c.tenantId, orderId, lida.encomenda, faltas);
   if (!saidas.includes(saida)) return { ...recusada("saida_indisponivel"), numeroPublico };
   await lerLinha(c, SQL_ESCOLHER_SAIDA, [faltaId, saida, `cliente:${contactId}`, saida]);
   return { feito: true, faltaId, numeroPublico };

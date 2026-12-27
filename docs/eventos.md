@@ -521,10 +521,10 @@ emite é especulação.
 | `order.expired` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `expira_at` |
 | `order.cancelled` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `motivo` |
 | `order.delivered` | COM | REP, DAT | order | P1 | P | `order_id`, `entrega_confirmada_por` |
-| `order.exception` | COM | HND (dono e ops), DAT; o AGR na `v3`, com o artigo em falta, e na `v4`, com um cancelamento pedido ou decidido | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id`; na `v3`, `falta_id` em vez dele no `artigo_em_falta`; na `v4`, `cancelamento_id` nos quatro cancelamentos |
+| `order.exception` | COM | HND (dono e ops), DAT; o AGR na `v3`, com o artigo em falta, na `v4`, com um cancelamento pedido ou decidido, e na `v5`, com uma mudança que a loja propôs ou o prazo que prolongou | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id`; na `v3`, `falta_id` em vez dele no `artigo_em_falta`; na `v4`, `cancelamento_id` nos quatro cancelamentos; na `v5`, `correccao_id` na `correccao_proposta`, e mais nenhum na `prazo_prolongado` |
 | `order.preparation_changed` | COM | AGR (avisa o cliente), DAT | order | P1 | P | `order_id`, `preparacao`, `causa` |
 | `order.delivery_changed` | COM | AGR (avisa o cliente), DAT | order | P1 | P | `order_id`, `entrega`, `entrega_version` |
-| `order.refund_requested` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `motivo`, `valor_minor`, `currency` |
+| `order.refund_requested` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `motivo`, `valor_minor`, `currency`; na `v3`, também o motivo `correccao_da_loja` |
 | `order.refund_resolved` | COM | PAY (fecha o caso), DAT | order | P1 | P | `order_id`, `refund_case_id`, `desfecho` |
 | `payment.reference_issued` | PAY | AGR, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` |
 | `payment.confirmed` | PAY | COM†, AGR, REP, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `autenticacao` |
@@ -619,3 +619,4 @@ fica o que o envelope não traz e mais nada.
 | 1.19 | Dezembro 2026 | **KAM-450.** Decisão aberta 11: a guarda de telefone deixa de recusar um UUID com hífenes. | Equipa KAMBÁ (redigido por agente) |
 | 1.20 | Dezembro 2026 | **KAM-503.** §10: entra o `catalog.name_reviewed`, o nome de um produto que uma pessoa da KAMBÁ aprovou ou recusou, que o AGR lê para avisar o dono. | Equipa KAMBÁ (redigido por agente) |
 | 1.21 | Dezembro 2026 | **KAM-440.** §10: entra o `conversation.order_uncertain`, a encomenda que o COM deixou sem resposta. O AGR emite-o e lê-o, para voltar a perguntar sem o cliente escrever. | Equipa KAMBÁ (redigido por agente) |
+| 1.22 | Dezembro 2026 | **KAM-411.** §10: o `order.exception` ganha a `v5`, com a mudança que a loja propôs e o prazo que prolongou, que o AGR lê para falar ao cliente; e o `order.refund_requested` ganha a `v3`, com o motivo `correccao_da_loja`. | Equipa KAMBÁ (redigido por agente) |

@@ -257,6 +257,20 @@ class TestIndicadores(EncomendasDoCom):
         self.job()
         self.assertEqual((self.janela(1, 10)["pedidosPagos"], self.janela(30)["pedidosPagos"]), (1, 1))
 
+    def test_a_que_o_cliente_trocou_por_uma_versao_nova_conta_uma_vez(self) -> None:
+        """KAM-411: aceitar uma correccao cancela a encomenda de antes, e a venda e a mesma."""
+        quem = self.pessoa()
+        antes, nova = self.encomenda(quem, self.ha(1), "cancelada"), self.encomenda(quem, self.ha(1))
+        self.encomenda(quem, self.ha(1), "cancelada")
+        self.cursor.execute(
+            "INSERT INTO platform.order_corrections (tenant_id, order_id, tipo, motivo, estado, linhas, entrega_modo, entrega_minor, "
+            " total_minor, currency, nova_order_id, actor_kind, actor_id, resolvida_at) "
+            "VALUES (%s, %s, 'versao_nova', 'outro', 'aceite', '[{\"sku\": \"a\", \"qty\": 1}]', 'levantamento', 0, 1000, 'AOA', %s, "
+            " 'dono', 'd', now())", (self.tenant, antes, nova))
+        self.job()
+        ontem = self.janela(1)
+        self.assertEqual((ontem["pedidosCriados"], ontem["pedidosCancelados"]), (2, 1))
+
     # ------------------------------------------------------------- sem dados
 
     def test_o_que_nao_se_sabe_e_nulo_e_o_que_se_sabe_e_zero(self) -> None:

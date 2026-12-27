@@ -65,12 +65,13 @@ import { contactoVigente } from "../orders/consultas.ts";
  */
 export const SQL_REFERENCIA_DA_ENCOMENDA = `
   SELECT o.id AS order_id, o.estado, ${contactoVigente("o")} AS contact_id,
-         c.id AS charge_id, c.referencia, c.amount_minor, c.currency, c.valid_until,
+         c.id AS charge_id, c.referencia, c.amount_minor, c.currency,
+         greatest(c.valid_until, CASE WHEN c.provider = 'manual' THEN o.prolongada_ate END) AS valid_until,
          a.entidade, now() AS lido_em,
          c.provider, c.tentativa, c.metodo, o.meio_pagamento,
          pg.amount_minor AS pago_minor, o.currency AS moeda,
          a.manual_instrucoes AS instrucoes, o.numero_publico,
-         s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate,
+         s.situacao, s.recebido_minor, s.falta_minor, greatest(s.tentar_ate, CASE WHEN c.provider = 'manual' THEN o.prolongada_ate END) AS tentar_ate,
          pg.metodo AS pago_metodo, o.lines_snapshot, o.total_minor, o.paga_at,
          o.entrega_zona_nome, o.entrega_minor,
          a.banco, a.titular, a.iban
@@ -114,7 +115,7 @@ export interface CobrancaEmitida {
   /** Unidade menor, `bigint` pela razão da `OrderView`. */
   readonly valorMinor: bigint;
   readonly currency: string;
-  /** O `valid_until` da cobrança, em ISO UTC. */
+  /** O `valid_until` da cobrança, ou o que a loja deu a mais (KAM-411), em ISO UTC. */
   readonly validaAte: string;
   /** `'manual'` manda as instruções em vez de Entidade + Referência (KAM-318). */
   readonly provider: string;

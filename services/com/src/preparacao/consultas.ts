@@ -1,6 +1,6 @@
 /** O SQL da preparação (KAM-406). O `$1` é sempre o tenant, e cada `$n` aparece uma só vez. */
 
-import { cancelamentoPedido, clientePorAvisar, contactoVigente } from "../orders/consultas.ts";
+import { cancelamentoPedido, clientePorAvisar, contactoVigente, devolucoesPedidas } from "../orders/consultas.ts";
 
 /** Uma encomenda que se pode preparar: paga, ou por pagar com numerário escolhido. A base repete-o. */
 export const A_PREPARAR = `(o.estado = 'paga' OR (o.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
@@ -51,6 +51,13 @@ export const SQL_FALTAS_DA_ENCOMENDA = `
     FROM platform.order_missing_items
    WHERE tenant_id = $1 AND order_id = $2 AND resolucao IS DISTINCT FROM 'loja_resolveu'
    ORDER BY criada_at, id
+`;
+
+/** O que sobra do pago, tirado o que a loja já devolve ao corrigir a encomenda (KAM-411). */
+export const SQL_POR_DEVOLVER = `
+  SELECT (o.total_minor - ${devolucoesPedidas("o")})::bigint AS resta
+    FROM platform.orders_mirror o
+   WHERE o.tenant_id = $1 AND o.id = $2
 `;
 
 export const SQL_REGISTAR_FALTA = `

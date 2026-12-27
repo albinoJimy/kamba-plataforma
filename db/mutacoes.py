@@ -490,6 +490,10 @@ REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
 #: KAM-399: o cancelamento de uma encomenda pelo cliente.
 REV_CANCELAMENTO = _revisao_por_glob("*_cancelamento_da_encomenda.py")
 CANCELAMENTO_NO_COM = "services/com/src/cancelamento"
+#: KAM-411: o painel de gestao.
+REV_GESTAO = _revisao_por_glob("*_painel_de_gestao.py")
+GESTAO_NO_COM = "services/com/src/gestao"
+CORRECCAO_NO_AGR = "services/agr/src/kamba_agr/tls/correccao.py"
 #: KAM-408: a saida e a entrega.
 REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
 SAIDA_NO_COM = "services/com/src/saida"
@@ -6398,8 +6402,8 @@ MUTACOES = [
      'return encomenda.cobranca_vencida',
      AGR_UNIT),
     ('KAM-471: a listagem diz vencida uma cobranca em numerario', "services/com/src/orders/consultas.ts",
-     "c.estado = 'emitida' AND c.metodo <> 'cod' AND c.valid_until <= now()",
-     "c.estado = 'emitida' AND c.valid_until <= now()",
+     "c.estado = 'emitida' AND c.metodo <> 'cod'\n",
+     "c.estado = 'emitida'\n",
      "tests_encomendas"),
     ('KAM-409: a cobranca de outro contacto passa a sair', AG_VEN_ENCOMENDAS,
      '            if leitura.contact_id.lower() != str(estado["contact_id"]).lower():',
@@ -9982,7 +9986,7 @@ MUTACOES = [
     # A decisao fica e a encomenda nao muda:
     # `test_feliz_devolver_o_pagamento_da_encomenda_deixa_a_reembolsada`.
     ("devolucoes: devolver o pagamento nao muda a encomenda", "services/com/src/devolucoes/casos.ts",
-     "    if (!MOTIVOS_DE_EXCEDENTE.includes(antes.motivo)) {\n",
+     "    if (!MOTIVOS_SEM_TRANSICAO.includes(antes.motivo)) {\n",
      "    if (Date.now() < 0) {\n",
      "tests_entrada"),
     # ------------------------------ KAM-438 (fila de lembretes)
@@ -11267,6 +11271,173 @@ export const MOVER_MORADAS =""",
      'saiu = encomenda.entrega == EM_TRANSITO or encomenda.estado == "em_entrega"',
      'saiu = encomenda.estado == "em_entrega"',
      AGR_UNIT),
+    # ------------------------------ KAM-411 (painel de gestao)
+    #
+    # `test_uma_proposta_de_cada_vez_e_outra_depois_de_resolvida`.
+    ('gestao: duas propostas abertas', REV_GESTAO,
+     'CREATE UNIQUE INDEX order_corrections_aberta_uq',
+     'CREATE INDEX order_corrections_aberta_uq',
+     "tests"),
+    # `test_cada_tipo_diz_se_por_inteiro`.
+    ('gestao: um reembolso sem valor', REV_GESTAO,
+     "estado = 'pedida' AND num_nonnulls(valor_minor, pedido_evento_id) = 2",
+     "estado = 'pedida'",
+     "tests"),
+    # `test_a_loja_do_lado_nao_le_nem_escreve`.
+    ('gestao: outra loja le as correccoes', REV_GESTAO,
+     '    rls.enable_tenant_rls("order_corrections")\n',
+     '',
+     "tests"),
+    # `test_recusa_se_ha_o_que_so_ela_explica`.
+    ('gestao: a descida perde as correccoes', REV_GESTAO,
+     '    if correccoes or prolongadas or auditadas:\n',
+     '    if prolongadas or auditadas:\n',
+     "tests"),
+    # `test_o_pedido_repetido_nao_devolve_nem_prolonga_duas_vezes`.
+    ('gestao: o pedido repetido devolve duas vezes', f"{GESTAO_NO_COM}/correccoes.ts",
+     '  if (maximoMinor !== visto) return { feito: false, motivo: "mudou" };\n',
+     '',
+     "tests_entrada"),
+    # `test_a_falta_e_a_devolucao_juntas_nunca_passam_do_que_se_pagou`.
+    ('gestao: segue-se sem o artigo com tudo ja devolvido', "services/com/src/preparacao/faltas.ts",
+     '!emFalta.some(semValor) && cabe ?',
+     '!emFalta.some(semValor) ?',
+     "tests_entrada"),
+    # `test_a_falta_e_a_devolucao_juntas_nunca_passam_do_que_se_pagou`.
+    ('gestao: a falta por resolver nao conta no maximo', f"{GESTAO_NO_COM}/consultas.ts",
+     "AND m.resolucao IS DISTINCT FROM 'loja_resolveu'), 0)",
+     "AND m.resolucao = 'seguir_sem_ele'), 0)",
+     "tests_entrada"),
+    # `test_quem_cancela_ve_a_parte_que_ja_mandou_devolver`.
+    ('gestao: quem cancela nao ve a parte por devolver', "services/com/src/orders/consultas.ts",
+     '`(${devolvidoEmFaltas(o)} + ${devolucoesPedidas(o)})`',
+     '`(${devolvidoEmFaltas(o)})`',
+     "tests_entrada"),
+    # `test_o_prazo_dado_nao_passa_para_uma_referencia`.
+    ('gestao: o prazo dado passa para uma referencia', "services/com/src/payments/referencia_ao_cliente.ts",
+     "greatest(c.valid_until, CASE WHEN c.provider = 'manual' THEN o.prolongada_ate END)",
+     "greatest(c.valid_until, o.prolongada_ate)",
+     "tests_entrada"),
+    # `test_uma_opcao_que_saiu_da_venda_diz_se_a_loja_antes_de_propor`.
+    ('gestao: propoe-se com uma opcao que saiu da venda', f"{GESTAO_NO_COM}/proposta.ts",
+     '    if (oferta?.["reservavel"] !== true) return { motivo: "artigo_indisponivel", sku };\n',
+     '    if (oferta === undefined) return { motivo: "artigo_indisponivel", sku };\n',
+     "tests_entrada"),
+    # `test_manter_um_pedido_que_ja_fechou_nao_diz_que_fica_como_estava`.
+    ('gestao: manter um pedido ja fechado diz que ficou', f"{GESTAO_NO_COM}/correccoes.ts",
+     '  if (!aceite && !fechada) {',
+     '  if (!aceite) {',
+     "tests_entrada"),
+    # `test_responder_por_escrito_mostra_os_botoes_outra_vez`.
+    ('gestao: «nao quero» a mudanca larga o carrinho', "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '            and respondeu_a_correccao([o.id for o in aberta.opcoes], frase_limpa(texto_do_turno))\n',
+     '            and False\n',
+     AGR_UNIT),
+    # `test_quem_diz_que_pagou_nao_ouve_a_pergunta`.
+    ('gestao: pergunta-se pela mudanca a quem diz que pagou', "services/agr/src/kamba_agr/verticais/vendedor/encomendas.py",
+     '    if lida.correccao is not None and not pagou:\n',
+     '    if lida.correccao is not None:\n',
+     AGR_UNIT),
+    # `test_libertar_cancela_devolve_o_stock_e_fica_auditado`.
+    ('gestao: libertar deixa o stock preso', f"{GESTAO_NO_COM}/encomenda.ts",
+     '    orderId,\n    "cancelada",\n  );',
+     '    "00000000-0000-4000-8000-000000000000",\n    "cancelada",\n  );',
+     "tests_entrada"),
+    # `test_com_o_pagamento_a_caminho_ou_feito_nao_se_liberta`.
+    ('gestao: liberta-se com dinheiro recebido', f"{GESTAO_NO_COM}/encomenda.ts",
+     'return l["cobranca_com_recebido"] === true ? "com_recebido" : null;',
+     'return null;',
+     "tests_entrada"),
+    # `test_prolongar_para_nas_72_horas_desde_a_reserva`.
+    ('gestao: prolonga-se para la das 72 horas', f"{GESTAO_NO_COM}/reservas.ts",
+     'new Date(Math.min(desde + horas * HORA_MS, limite.getTime()))',
+     'new Date(desde + horas * HORA_MS)',
+     "tests_entrada"),
+    # `test_a_referencia_e_a_que_ainda_nao_tem_cobranca_nao_se_prolongam`.
+    ('gestao: prolonga-se uma referencia', f"{GESTAO_NO_COM}/encomenda.ts",
+     '  if (l["cobranca_provider"] !== PROVIDER_MANUAL) return "por_referencia";\n',
+     '',
+     "tests_entrada"),
+    # `test_prolongar_da_mais_horas_a_reserva_e_ao_pagamento`.
+    ('gestao: prolongar nao se audita', f"{GESTAO_NO_COM}/reservas.ts",
+     '  await auditar(e, "reservation.extend", orderId, [ate.toISOString()]);\n',
+     '',
+     "tests_entrada"),
+    # `test_uma_proposta_de_cada_vez_e_a_retirada_ja_nao_vale`.
+    ('gestao: aceita-se uma proposta retirada', f"{GESTAO_NO_COM}/correccoes.ts",
+     '  if (estado !== "proposta") return { feito: false, motivo: "ja_nao_vale", numeroPublico };\n',
+     '',
+     "tests_entrada"),
+    # `test_a_proposta_e_do_cliente_da_encomenda`.
+    ('gestao: outro cliente aceita a mudanca', f"{GESTAO_NO_COM}/consultas.ts",
+     'coalesce($3::uuid, ${contactoVigente("o")})',
+     'coalesce(${contactoVigente("o")}, $3::uuid)',
+     "tests_entrada"),
+    # `test_um_preco_combinado_so_vale_para_a_quantidade_dele`.
+    ('gestao: o preco combinado serve outra quantidade', f"{GESTAO_NO_COM}/proposta.ts",
+     'if (qty !== havia && semPrecoUnico)',
+     'if (qty < 0)',
+     "tests_entrada"),
+    # `test_o_artigo_que_se_esgotou_entretanto_deixa_tudo_como_estava`.
+    ('gestao: sem stock a encomenda antiga perde-se', f"{GESTAO_NO_COM}/correccoes.ts",
+     '      await e.emitir.query(SQL_DESFAZER_CRIACAO);\n',
+     '',
+     "tests_entrada"),
+    # `test_a_entrega_muda_de_zona_e_leva_a_morada`.
+    ('gestao: a morada fica na encomenda antiga', f"{GESTAO_NO_COM}/correccoes.ts",
+     '  if (entregaModo === "entrega") await e.repo.noTenant(SQL_PASSAR_A_MORADA, [antigaId, nova.orderId]);\n',
+     '',
+     "tests_entrada"),
+    # `test_depois_de_paga_so_se_devolve_uma_parte`.
+    ('gestao: devolve-se mais do que se pagou', f"{GESTAO_NO_COM}/correccoes.ts",
+     'BigInt(String(ja?.["a_devolver"] ?? 0))',
+     '0n * BigInt(String(ja?.["a_devolver"] ?? 0))',
+     "tests_entrada"),
+    # `test_as_perdidas_e_os_carrinhos_parados`.
+    ('gestao: a corrigida conta como venda perdida', f"{GESTAO_NO_COM}/consultas.ts",
+     "l.causa <> 'correccao_aceite' AND ",
+     '',
+     "tests_entrada"),
+    # `test_a_ficha_do_cliente_le_se_auditada_e_sem_mais_do_que_ele_deu`.
+    ('gestao: a loja le o motivo sensivel de uma passagem', f"{GESTAO_NO_COM}/listas.ts",
+     'MOTIVOS_DA_FICHA.find((m) => m === l["motivo"]) ?? "outro"',
+     'String(l["motivo"])',
+     "tests_entrada"),
+    # `test_a_ficha_do_cliente_le_se_auditada_e_sem_mais_do_que_ele_deu`.
+    ('gestao: a ficha abre-se sem auditoria', f"{GESTAO_NO_COM}/index.ts",
+     '        await auditar(e, "customer.record_view", orderId.toLowerCase());\n',
+     '',
+     "tests_entrada"),
+    # `test_o_que_ja_nao_se_pode_aceitar_cala_se`.
+    ('gestao: pergunta-se por uma proposta trocada', CORRECCAO_NO_AGR,
+     '        or correccao.correccao_id != str(correccao_id).lower()\n',
+     '',
+     AGR_UNIT),
+    # `test_uma_proposta_que_nao_se_le_inteira_nao_se_mostra`.
+    ('gestao: a proposta mostra-se a que falta um artigo', CORRECCAO_NO_AGR,
+     '    if None in linhas:\n        return None\n',
+     '',
+     AGR_UNIT),
+    # `test_uma_recusa_ou_uma_avaria_nunca_diz_que_esta_feito`.
+    ('gestao: uma recusa diz que ficou feito', CORRECCAO_NO_AGR,
+     '    if resposta.motivo is None:\n        frase =',
+     '    if True:\n        frase =',
+     AGR_UNIT),
+    # `test_outro_assunto_nao_e_uma_resposta`.
+    ('gestao: qualquer frase volta a perguntar', CORRECCAO_NO_AGR,
+     '_DIZ_QUE_SIM_OU_NAO.fullmatch(frase) is not None',
+     'True',
+     AGR_UNIT),
+    # `test_uma_mudanca_trocada_por_outra_so_pergunta_pela_ultima`.
+    ('gestao: a mudanca cala o pronto', "services/agr/src/kamba_agr/eventos/guardados.py",
+     '        return str(_excepcao(aviso))  #',
+     '        return "pedido"  #',
+     AGR_UNIT),
+    # `test_a_cancelada_pela_regra_desconta_o_que_ja_se_devolveu`.
+    ('gestao: o dono desconta o que nao devolveu', "services/agr/src/kamba_agr/eventos/ao_dono.py",
+     "                        AND d.desfecho = 'engano'))",
+     "                        AND false))",
+     "tests_agr"),
     # ------------------------------ KAM-399 (cancelar uma encomenda)
     #
     # `test_um_por_decidir_de_cada_vez_e_outro_depois_da_recusa`.
@@ -13748,6 +13919,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_ponto_de_levantamento",
     # KAM-399: idem, para as mutacoes `cancelar a encomenda:` do AGR.
     "test_cancelar_a_encomenda",
+    # KAM-411.
+    "test_correccao_da_encomenda",
     # KAM-408, pela mesma razao.
     "test_entrega_da_encomenda",
     "test_avisos_do_cancelamento",

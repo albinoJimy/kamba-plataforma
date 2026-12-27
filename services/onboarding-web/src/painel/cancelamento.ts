@@ -124,7 +124,7 @@ export function parteDaDecisao(nonce: string, e: Encomenda): string {
   if (e.cancelamentoPedido === undefined) return "";
   const volta = `/painel/encomendas/${encodeURIComponent(e.orderId)}`;
   const valor = escapar(kz(e.totalMinor));
-  const ja = e.devolvidoMinor === undefined ? "" : ` Já devolveu ${escapar(kz(e.devolvidoMinor))} desta encomenda: desconte-os.`;
+  const ja = e.devolvidoMinor === undefined ? "" : ` Já devolveu, ou tem por devolver, ${escapar(kz(e.devolvidoMinor))} desta encomenda: desconte-os.`;
   return `<form class="cartao cancelamento" method="post" action="${escapar(volta)}/cancelamento" data-volta="${escapar(volta)}" data-pedido="${escapar(e.cancelamentoPedido)}">
 <p class="aviso">O cliente pediu para cancelar esta encomenda, já paga: ${valor}.</p>
 <p>Se aceitar, a encomenda cancela-se e é a loja que devolve o dinheiro.${ja} Os artigos não voltam sozinhos: reponha a quantidade deles na página dos produtos. Se recusar, a encomenda segue como está. O Assistente diz a resposta ao cliente se ele tiver escrito nas últimas 24 horas.</p>

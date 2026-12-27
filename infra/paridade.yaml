@@ -536,6 +536,16 @@ diferencas:
     credor: KAM-410
   - eixo: variavel
     nomes:
+      - "com:COM_PAINEL_DE_GESTAO"
+      - "onboarding-web:COM_PAINEL_DE_GESTAO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-411: a loja liberta e prolonga reservas, corrige encomendas e vê a ficha do cliente. É dinheiro e são
+      dados do cliente: falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-411
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_INDICADORES"
       - "com:KAMBA_INDICADORES"
       - "onboarding-web:KAMBA_INDICADORES"

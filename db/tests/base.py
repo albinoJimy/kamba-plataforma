@@ -937,6 +937,13 @@ TABELAS_COMPROVATIVO_DE_TRANSFERENCIA = ("payment_account_changes",)
 #: quantidade so as funcoes escrevem). **Ninguem apaga** um ponto: a reserva aponta-lhe.
 TABELAS_PONTOS_DE_STOCK = ("stock_levels", "stock_points")
 
+#: O que a revisao do painel de gestao (KAM-411) acrescenta, pelo nome.
+#:
+#: Uma tabela: o que a loja quer mudar numa encomenda (`order_corrections`, de tenant, RLS `FORCE`
+#: pela `tenant_iso`, FK para `tenants` e, pelo par, duas para a `orders_mirror`; o `kamba_app`
+#: insere e resolve por coluna, e **ninguem apaga**).
+TABELAS_PAINEL_DE_GESTAO = ("order_corrections",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -981,12 +988,19 @@ TABELAS = tuple(
         + TABELAS_CONFIRMACOES_PARADAS
         + TABELAS_COMPROVATIVO_DE_TRANSFERENCIA
         + TABELAS_PONTOS_DE_STOCK
+        + TABELAS_PAINEL_DE_GESTAO
     )
 )
 
-#: O que existe em `platform` antes da revisao dos pontos de stock (KAM-391), que e o topo da cadeia
+#: O que existe em `platform` antes da revisao do painel de gestao (KAM-411), que e o topo da cadeia
 #: desde ela.
-TABELAS_ANTES_DOS_PONTOS_DE_STOCK = tuple(sorted(set(TABELAS) - set(TABELAS_PONTOS_DE_STOCK)))
+TABELAS_ANTES_DO_PAINEL_DE_GESTAO = tuple(sorted(set(TABELAS) - set(TABELAS_PAINEL_DE_GESTAO)))
+
+#: O que existe em `platform` antes da revisao dos pontos de stock (KAM-391).
+#: Deriva do de cima desde o KAM-411.
+TABELAS_ANTES_DOS_PONTOS_DE_STOCK = tuple(
+    sorted(set(TABELAS_ANTES_DO_PAINEL_DE_GESTAO) - set(TABELAS_PONTOS_DE_STOCK))
+)
 TABELAS_ANTES_DO_COMPROVATIVO = tuple(
     sorted(set(TABELAS_ANTES_DOS_PONTOS_DE_STOCK) - set(TABELAS_COMPROVATIVO_DE_TRANSFERENCIA))
 )
@@ -1764,9 +1778,11 @@ def _com_os_moldes(sql: str, texto: str) -> str:
             if valor:
                 return valor.group(1).replace("_", "")
         else:
-            molde = re.search(rf"export const {nome} = \((\w+): string\): string => `(.*?)`;", texto, re.S)
+            molde = re.search(rf"(?:export )?const {nome} = \((\w+): string\): string => `(.*?)`;", texto, re.S)
             if molde:
-                return _com_os_moldes(molde.group(2).replace(f"${{{molde.group(1)}}}", alias), texto)
+                # Um molde pode chamar outro com o seu parametro: `${outro(o)}` (KAM-411).
+                corpo = molde.group(2).replace(f"${{{molde.group(1)}}}", alias)
+                return _com_os_moldes(corpo.replace(f"({molde.group(1)})}}", f'("{alias}")}}'), texto)
         raise AssertionError(f"nao se sabe ler {achado.group(0)}")
 
     return re.sub(r"\$\{(\w+)(?:\(\"(\w+)\"\))?\}", resolver, sql)

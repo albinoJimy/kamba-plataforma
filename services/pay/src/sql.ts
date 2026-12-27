@@ -183,7 +183,7 @@ export const SQL_COBRANCA_COM_RECEBIDO = `SELECT platform.cobranca_com_recebido(
  * `cobranca_manual_em_conversa`: a KAMBÁ pode ter parado as confirmações a meio da volta (KAM-495).
  */
 export const SQL_ESTADO_DA_COBRANCA = `
-  SELECT estado, amount_minor,
+  SELECT estado, amount_minor, order_id,
          (provider = 'manual' AND platform.cobranca_manual_em_conversa(id)) AS em_conversa
     FROM platform.payment_charges
    WHERE id = $1

@@ -15,7 +15,7 @@ from . import (
     ajuda_na_pesquisa, aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, canais, cancelar,
     cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
-    expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
+    expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli, revisao,
     saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
@@ -62,6 +62,8 @@ def main(argv: list[str] | None = None) -> int:
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
+    jornada.argumentos(c)
+    c = comandos.add_parser("gestao", help="a loja prolonga, corrige e liberta uma encomenda em staging, no no: medicao, nao gate (KAM-411)")
     jornada.argumentos(c)
     c = comandos.add_parser("saida-e-entrega", help="a encomenda que sai, falha e se entrega em staging, no no: medicao, nao gate (KAM-408)")
     jornada.argumentos(c)
@@ -178,6 +180,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return cancelar.comando(raiz, opcoes)
         if opcoes.comando == "cancelar-encomenda":
             return cancelar_encomenda.comando(raiz, opcoes)
+        if opcoes.comando == "gestao":
+            return gestao.comando(raiz, opcoes)
         if opcoes.comando == "saida-e-entrega":
             return saida_e_entrega.comando(raiz, opcoes)
         if opcoes.comando == "passagem-falhada":

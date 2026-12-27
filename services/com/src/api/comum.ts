@@ -24,6 +24,7 @@ import type { OperacoesDoCancelamento } from "../cancelamento/index.ts";
 import type { OperacoesDaPreparacao } from "../preparacao/index.ts";
 import type { OperacoesDaSaida } from "../saida/index.ts";
 import type { OperacoesDoDia } from "../dia/index.ts";
+import type { OperacoesDaGestao } from "../gestao/index.ts";
 import type { OperacoesDosIndicadores } from "../indicadores/index.ts";
 import type { OperacoesDasMoradas, RecusaDaMorada } from "../moradas/index.ts";
 import type { OperacoesDoStockPorPonto } from "../stock/index.ts";
@@ -61,6 +62,8 @@ export interface DependenciasDaApi {
   readonly cancelamento?: OperacoesDoCancelamento | undefined;
   /** KAM-410: o painel do dia. Ausente com a flag desligada, e a rota dá 501. */
   readonly dia?: OperacoesDoDia | undefined;
+  /** KAM-411: a gestão das vendas. Ausente com a flag desligada, e as dez rotas dão 501. */
+  readonly gestao?: OperacoesDaGestao | undefined;
   /** KAM-412: os indicadores de vendas. Ausente com a flag desligada, e a rota dá 501. */
   readonly indicadores?: OperacoesDosIndicadores | undefined;
   /** KAM-395: a morada de uma entrega. Ausente com a flag desligada, e a rota dá 501. */

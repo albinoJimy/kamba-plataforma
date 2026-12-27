@@ -339,17 +339,22 @@ export const referenciaDaEncomenda: Tratador = async (ctx, corpo, deps) => {
   }
   // Sem telefone: a resposta leva o `contact_id`, e o Outbound resolve-o.
   const referencia = await deps.operacoes.referenciaDaEncomenda(ctx, orderId);
-  if (referencia.tipo !== "ok" || deps.preparacao === undefined) return referencia;
-  // KAM-406: a preparação lê-se à parte. Sem ela começada, a resposta é a de sempre.
-  const preparacao = await deps.preparacao.aoCliente(ctx, orderId);
-  if (preparacao.tipo !== "ok") return preparacao;
-  if (preparacao.valor === null) return referencia;
+  if (referencia.tipo !== "ok") return referencia;
+  // KAM-411: a versão nova que a loja propôs, se espera pelo cliente. Sem ela, a resposta é a de sempre.
+  const proposta = await deps.gestao?.aoCliente(ctx, orderId);
+  if (proposta !== undefined && proposta.tipo !== "ok") return proposta;
+  const correccao = (proposta?.valor ?? null) === null ? {} : { correccao: proposta?.valor };
+  // KAM-406: a preparação lê-se à parte, e só vem depois de começada.
+  const preparacao = await deps.preparacao?.aoCliente(ctx, orderId);
+  if (preparacao !== undefined && preparacao.tipo !== "ok") return preparacao;
+  if ((preparacao?.valor ?? null) === null) return ok({ ...referencia.valor, ...correccao });
   // KAM-408: e a entrega também. Só há uma com a preparação acabada.
   const saida = await deps.saida?.aoCliente(ctx, orderId);
   if (saida !== undefined && saida.tipo !== "ok") return saida;
   return ok({
     ...referencia.valor,
-    preparacao: preparacao.valor,
+    ...correccao,
+    preparacao: preparacao?.valor,
     ...((saida?.valor ?? null) === null ? {} : { saida: saida?.valor }),
   });
 };
