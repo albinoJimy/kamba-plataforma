@@ -457,6 +457,46 @@ describe("a activação no lote contra a base", () => {
     assert.deepEqual(await linha("SELECT fase FROM platform.onboarding_case WHERE id = $1", [onb]), { fase: "aguarda_teste" });
   });
 
+  it("KAM-549: misturados contam todos, e nao contam o apagado, o recusado, o sem categoria, a combinacao nem os de outra loja", async () => {
+    agora = T;
+    const [onb, tenant] = await caso("aguarda_catalogo");
+    const [, outra] = await caso("aguarda_catalogo");
+    await catalogo(tenant, "ficheiro");
+    await catalogo(outra, "ficheiro");
+    await ingestaoPublicada(tenant, "sku-a");
+    await ingestaoPublicada(tenant, "sku-b");
+    const contagem = async () => {
+      await processo().cicloDaActivacao.correr();
+      return linha("SELECT ok, evidencia_ref FROM platform.onboarding_gate WHERE onboarding_id = $1 AND gate = 'catalogo_minimo'", [onb]);
+    };
+    const mudar = (que: string, sku: string) =>
+      admin.query(`UPDATE platform.offer_terms SET ${que} WHERE tenant_id = $1 AND sku = $2`, [tenant, sku]);
+    await mudar("deleted_at = now()", "sku-a");
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:4/5" });
+    await mudar("categoria = NULL", "sku-c");
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:3/5" });
+    await admin.query(
+      `INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, versao_politica, origem, conteudo_sha256)
+       SELECT tenant_id, sujeito_tipo, sujeito_ref, 'bloqueada', regras, versao_politica, 'regra', conteudo_sha256
+         FROM platform.screening_decision WHERE tenant_id = $1 AND sujeito_ref = 'sku-d'`,
+      [tenant],
+    );
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:2/5" });
+    await mudar(`eixos = '[{"nome": "Tamanho", "valores": ["M", "L"]}]'`, "sku-e");
+    await admin.query(
+      `INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, estado, categoria, variante_de, variante_valores)
+       SELECT tenant_id, 'sku-e-1', nome, preco_tipo, preco_minor, 'publicado', categoria, sku, ARRAY['M'] FROM platform.offer_terms
+        WHERE tenant_id = $1 AND sku = 'sku-e'`,
+      [tenant],
+    );
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:2/5" });
+    // Repostos, os cinco contam, dois com fotografia e tres sem.
+    await mudar("deleted_at = NULL", "sku-a");
+    await mudar("categoria = 'moda'", "sku-c");
+    assert.deepEqual(await contagem(), { ok: false, evidencia_ref: "elegiveis:4/5" });
+    await admin.query("DELETE FROM platform.offer_terms WHERE tenant_id = $1 AND sku = 'sku-e-1'", [tenant]);
+  });
+
   it("KAM-549: um produto do ficheiro que ficou em rascunho nao conta", async () => {
     agora = T;
     const [onb, tenant] = await caso("aguarda_catalogo");

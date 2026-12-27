@@ -329,6 +329,7 @@ export const SQL_LISTAR_OFERTAS = `
          ficha_recusada_at IS NOT NULL AS ficha_por_corrigir,
          CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          eixos IS NOT NULL AS com_variantes,
+         categoria, categoria_restrita,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND deleted_at IS NULL AND estado <> 'arquivado' AND variante_de IS NULL
@@ -342,6 +343,7 @@ export const SQL_OFERTA_DO_PAINEL = `
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
          CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          eixos IS NOT NULL AS com_variantes,
+         categoria, categoria_restrita,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL

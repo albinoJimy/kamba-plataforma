@@ -329,22 +329,44 @@ class TestSqlDaActivacao(ComBase):
     def test_so_o_com_poe_uma_oferta_a_venda(self) -> None:
         """O `SQL_PRODUTOS` toma `publicado` como confirmado pelo dono (KAM-549). So vale com um escritor unico."""
         raiz = Path(__file__).resolve().parents[2]
-        fontes = [f for pasta in ("services", "packages", "libs") for f in (raiz / pasta).glob("*/src/**/*")
-                  if f.suffix in (".ts", ".py")]
-        self.assertGreater(len(fontes), 100)
-        # Do `UPDATE` ao fim da instrucao: um estado `publicado`, ou um que venha por parametro.
+        textos = {
+            f.relative_to(raiz).as_posix(): f.read_text("utf-8")
+            for padrao in ("services/*/src/**/*", "packages/*/src/**/*", "libs/*/src/**/*", "db/migrations/versions/*")
+            for f in raiz.glob(padrao) if f.suffix in (".ts", ".py")
+        }
+        self.assertGreater(len(textos), 500)
+        # Toda a escrita na oferta que fale do estado, seja como for que o escreva. Os numeros sao a mao de proposito:
+        # quem acrescentar uma tem de vir aqui dizer que nao poe nada a venda sem o dono. Uma tabela por molde conta.
         escrita = re.compile(
-            r"UPDATE\s+(?:ONLY\s+)?platform\.offer_terms\b(?:(?!\bWHERE\b)[^`;])*?\bestado\s*=\s*"
-            r"(?:'publicado'|\$|%|:|\{)", re.I)
-        achados = [f.relative_to(raiz).as_posix() for f in fontes for _ in escrita.finditer(f.read_text("utf-8"))]
-        self.assertEqual(achados, ["services/com/src/produtos/consultas.ts"])
-        publicar = (raiz / "services/com/src/produtos/produtos.ts").read_text("utf-8")
-        corpo = publicar[publicar.index("export async function publishProduct("):]
+            r"(?:INSERT\s+INTO|UPDATE(?:\s+ONLY)?|MERGE\s+INTO)\s+(?:platform\.offer_terms\b|\$?\{\w+\})[^`;]*?(?=`|;|\"\"\"|\Z)", re.I)
+        achadas: dict[str, int] = {}
+        for nome, texto in textos.items():
+            if "offer_terms" not in texto:
+                continue
+            for m in escrita.finditer(texto):
+                da_oferta = "offer_terms" in m[0] or re.search(r"\bOFERTAS?\b|\bTABELA\b", m[0][:60])
+                if da_oferta and re.search(r"\bestado\b|publicado", m[0]):
+                    achadas[nome] = achadas.get(nome, 0) + 1
+        self.assertEqual(achadas, {
+            "packages/core-ts/src/screening/retirada.ts": 1,  # tira da venda
+            "services/com/src/produtos/consultas.ts": 3,  # o `SQL_PUBLICAR`, e duas que so devolvem o estado
+            "services/com/src/produtos/variantes.ts": 2,  # arquiva, e uma arquivada volta a rascunho
+            "services/com/src/reservations/consultas.ts": 1,  # le o estado no `WHERE`
+        })
+        # O unico `INSERT` por montagem e o do rascunho, e nao leva estado.
+        modulo = textos["services/com/src/produtos/produtos.ts"]
+        montados = re.findall(r"tabela: TABELA,\s*valores: \{(.*?)\n\s*\},", modulo, re.S)
+        self.assertEqual([("estado" in m) for m in montados], [False])
+
+        corpo = modulo[modulo.index("export async function publishProduct("):]
         self.assertLess(corpo.index("if (!confirmacaoValida(confirmacao)) return"), corpo.index("SQL_PUBLICAR"))
-        usos = [f.relative_to(raiz).as_posix() for f in fontes
-                if re.search(r"noTenant\(SQL_PUBLICAR\b|query\(SQL_PUBLICAR\b", f.read_text("utf-8"))]
         # O das combinacoes (KAM-389) so publica linhas com `variante_de`, que o `SQL_PRODUTOS` nao conta.
-        self.assertEqual(sorted(usos), ["services/com/src/produtos/produtos.ts", "services/com/src/produtos/variantes.ts"])
+        sem_comentarios = {n: re.sub(r"/\*.*?\*/|//[^\n]*", "", t, flags=re.S) for n, t in textos.items() if n.endswith(".ts")}
+        usos = {n: len(re.findall(r"\bSQL_PUBLICAR\b", t)) for n, t in sem_comentarios.items() if re.search(r"\bSQL_PUBLICAR\b", t)}
+        self.assertEqual(usos, {
+            "services/com/src/produtos/consultas.ts": 1, "services/com/src/produtos/index.ts": 1,
+            "services/com/src/produtos/produtos.ts": 2, "services/com/src/produtos/variantes.ts": 2,
+        })
         self.assertIn("AND o.variante_de IS NULL", ConsultaDoTypeScript("SQL_PRODUTOS", SQL_TS).fonte)
 
 

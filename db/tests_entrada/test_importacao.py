@@ -160,6 +160,14 @@ class TestImportacao(ComBase):
         finally:
             ligacao_da_app.close()
 
+    def faltas(self) -> dict:
+        """`sku` → o que o painel diz que falta e porque o nome nao passa, iguais na lista e no produto."""
+        itens = self.chamar("list-offers", {})[1]["valor"]["itens"]
+        for o in itens:
+            uma = self.chamar("get-offer", {"sku": o["sku"]})[1]["valor"]
+            self.assertEqual(uma.get("faltaParaVender"), o.get("faltaParaVender"))
+        return {o["sku"]: (o.get("faltaParaVender"), o.get("nomePorAprovar")) for o in itens}
+
     def contar(self, tabela: str, filtro: str = "true") -> int:
         self.cursor.execute(f"SELECT count(*) FROM platform.{tabela} WHERE tenant_id = %s AND {filtro}", (self.tenant,))
         return int(self.cursor.fetchone()[0])
@@ -293,6 +301,10 @@ class TestImportacao(ComBase):
         self.importar(folha, publicar=True)
         self.assertEqual(self.acabada()["porPublicar"], 5)
         self.assertEqual({(l[1], l[4]) for l in self.produtos_da_activacao()}, {(sku, "rascunho") for sku in nomes})
+        # O painel diz o que falta: a categoria a quem nao a tem, e por agora so o nome a estes.
+        self.importar("sku;nome;preco_tipo;preco_kz\nSEM-1;Sem categoria;fixo;100\n")
+        self.acabada()
+        self.assertEqual(self.faltas(), {**{sku: (None, "por_ler") for sku in nomes}, "SEM-1": ("sem_categoria", None)})
         self.cursor.execute(
             "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
             "  versao_politica, origem, conteudo_sha256) "
@@ -300,8 +312,11 @@ class TestImportacao(ComBase):
             "       conteudo_sha256 FROM platform.screening_decision WHERE tenant_id = %s AND sujeito_tipo = 'produto'",
             (self.tenant,),
         )
+        self.assertEqual(self.faltas()["CAM-1"], ("por_publicar", None))
         self.importar(folha, publicar=True, repetir=True)
         self.assertEqual(self.acabada()["porPublicar"], 0)
+        self.assertEqual(self.faltas(), {**{sku: (None, None) for sku in nomes}, "SEM-1": ("sem_categoria", None)})
+        self.cursor.execute("DELETE FROM platform.offer_terms WHERE tenant_id = %s AND sku = 'SEM-1'", (self.tenant,))
 
         self.assertEqual(self.contar("catalog_ingestions"), 0)
         self.assertEqual(

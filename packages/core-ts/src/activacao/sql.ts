@@ -55,7 +55,9 @@ import type {
  *   o `SQL_PUBLICAR` do COM, e o `publishProduct` recusa sem a `OwnerConfirmation`,
  *   cujo rasto é a `audit_log`, que a aplicação não lê. As combinações de um produto
  *   publicam-se por outro caminho (KAM-389), e o `variante_de IS NULL` tira-as daqui. O
- *   `test_so_o_com_poe_uma_oferta_a_venda` falha se aparecer um segundo escritor.
+ *   `test_so_o_com_poe_uma_oferta_a_venda` pára quem escreva o estado noutro sítio.
+ *   Por isso o `sem_confirmacao` do `motivoDeExclusao` já não acontece com esta leitura:
+ *   um produto que ninguém publicou cai antes, em `nao_publicado`.
  *
  * O `tenant_id = $1` não é redundante com a RLS: o `kamba_batch` não tem RLS
  * por tenant em todas as tabelas, e o predicado é a barreira que não depende

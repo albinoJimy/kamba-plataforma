@@ -178,6 +178,8 @@ function dadosDoCliente(bruto: unknown, ver: NumeroDeixado | null): DadosDoClien
 
 const NOMES_POR_APROVAR = ["por_ler", "por_rever", "bloqueada"] as const;
 export type NomePorAprovar = (typeof NOMES_POR_APROVAR)[number];
+const FALTAS_PARA_VENDER = ["categoria_restrita", "sem_categoria", "por_publicar"] as const;
+export type FaltaParaVender = (typeof FALTAS_PARA_VENDER)[number];
 
 /** Uma oferta, como a lista do painel a mostra. */
 export interface Oferta {
@@ -199,6 +201,8 @@ export interface Oferta {
   readonly comVariantes?: boolean;
   /** Fora da venda por causa do nome: por ler, por rever por uma pessoa, ou recusado (KAM-500). */
   readonly nomePorAprovar?: NomePorAprovar;
+  /** O que falta, além do nome, para estar à venda e contar para activar a loja (KAM-549). */
+  readonly faltaParaVender?: FaltaParaVender;
 }
 
 /** Uma linha da encomenda, com o preço que o cliente aceitou. */
@@ -367,6 +371,7 @@ function minor(valor: unknown): bigint | null {
 
 function oferta(bruto: Record<string, unknown>): Oferta {
   const porAprovar = NOMES_POR_APROVAR.find((m) => m === bruto["nomePorAprovar"]);
+  const falta = FALTAS_PARA_VENDER.find((m) => m === bruto["faltaParaVender"]);
   return {
     sku: String(bruto["sku"]),
     nome: String(bruto["nome"]),
@@ -382,6 +387,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
     ...(bruto["fichaPorCorrigir"] === true ? { fichaPorCorrigir: true } : {}),
     ...(bruto["comVariantes"] === true ? { comVariantes: true } : {}),
     ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
+    ...(falta === undefined ? {} : { faltaParaVender: falta }),
   };
 }
 
