@@ -51,7 +51,7 @@ alerta, e o painel
 [`../../ops/paineis/orcamento-de-erro.json`](../../ops/paineis/orcamento-de-erro.json)
 mostra as duas lado a lado de propósito.
 
-## 3. Os três limites de que quem atende precisa de saber
+## 3. Os quatro limites de que quem atende precisa de saber
 
 São limites do **instrumento**, não do procedimento, e por isso ficam aqui e não
 no KAM-083.
@@ -74,6 +74,10 @@ no KAM-083.
    parte. Até ao KAM-187 nenhum processo do *worker* corria no compose — o
    serviço corria o `server.ts`, que só serve `/healthz` — e uma falha dele não
    aparecia em lado nenhum.
+4. **Só conta uma leitura com menos de 60 s** (KAM-512). Até ali, quando o
+   Prometheus reiniciava a meio de uma instalação, o último 0 de um *Pod* já
+   substituído contava mais 5 minutos e podia disparar este alerta sem haver
+   falha. Fica por medir numa instalação de `staging`.
 
 ## 4. O que este *stub* não é
 
