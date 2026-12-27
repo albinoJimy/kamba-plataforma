@@ -5424,7 +5424,7 @@ um caso de revisão sai do caso, na base.
 sem via, credores do KAM-115 e do KAM-116. O `onboarding-web` continua a recusar `prod` pelo SMS
 (decisão C1 da coordenação, bloco do KAM-236), e as quatro variáveis da app da Meta que montam a página do
 guia não estão no compose de `prod`: são do fundador quando a app existir. Os sinais da Meta continuam sem
-consumidor ligado (o `aplicarWebhook` do KAM-093); a busca pelo número fica pronta para ele.
+consumidor ligado (o `aplicarWebhook` do KAM-093), e o número confere-se noutro sítio (§3.178); a busca pelo número fica pronta para ele.
 
 ### 3.86 O experimento dos módulos de entrada: H10–H12, a coorte, as decisões e a regra de escopo (KAM-127)
 
@@ -7116,6 +7116,7 @@ desenho e os limites estão em `tickets/KAM-538.md` e em `../docs/evidencia/KAM-
 | O que deu o recurso | `recurso` ∈ {`aceite`, `mantido`} | — | *proposta*. Na resposta do `GET /api/documentos`; nulo se não houve, ou se já não explica a etapa. `aceite` numa recusa quer dizer que ela tem outra razão |
 | Voltar dias depois | `GET /entrar/voltar`, `POST /api/voltar`, `POST /api/voltar/codigo` | — | *proposta*. Com o NIF e um código mandado ao telefone **daquele registo**. A resposta é a mesma quando o NIF não tem registo, e a referência vai cifrada, com o domínio `kamba/onboarding/volta/v1`. Vinte pedidos e vinte conferências por rede e por hora |
 | O registo mais recente de um NIF | `POST /interno/documentos/ultimo` | — | *proposta*. Do `onboarding-lote`, com a `onboarding_lote_token`. Um registo vivo ganha a um morto, e um que não confirmou o telefone não conta |
+
 ### 3.175 Quanto um pedido espera pela base (KAM-539)
 
 *Emenda 1.299, **proposta**.* Sem DDL. Os valores são *proposta*; de onde vêm está em `../docs/evidencia/KAM-539.md` §3.
@@ -7140,6 +7141,18 @@ O que fazer com cada caso está em `../docs/runbooks/caso-por-ver.md`.
 | Os comandos da consola | `casos`, `soltar-numero`, `manter-numero`, `visto`, `suspender-loja`, `nao-suspender`, `levantar-suspensao` | — | *proposta*. Quem suspende não levanta |
 | O que se diz ao dono | `loja_suspensa` e `loja_reposta`, no `onboarding_aviso.aviso` | — | *proposta*. Os modelos do SMS são `revisao_loja_suspensa` e `revisao_loja_reposta`. Alternam, saem só enquanto a loja estiver como eles dizem, e ao fim de sete dias já não saem |
 | Quantos estão parados | `review_casos_parados` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. O alerta é o `casos_por_ver_parados` |
+
+### 3.178 O número ligado a uma loja é o do dono (KAM-541)
+
+*Emenda 1.306, **proposta**.* DDL na revisão `0182`: uma coluna e dois privilégios. Liga a comparação do critério 4 do KAM-093, que existia e ninguém chamava. O desenho
+e os limites estão em `tickets/KAM-541.md` e em `../docs/evidencia/KAM-541.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Quem confere o número | a volta do guia do `onboarding-lote` | — | *proposta*. Pergunta o `display_phone_number` à Meta com o *token* da própria loja e compara-o por HMAC com o `onboarding_case.phone_hmac`. Nenhum serviço exposto ganha chaves |
+| A última vez que se perguntou | `onboarding_guia.numero_tentado_at` | — | *proposta*. Só o `kamba_batch` a escreve, antes de falar com a Meta. Repete-se dez minutos depois, até dez lojas por volta |
+| O que o lote escreve no guia | `onboarding_guia.numero_confirmado` e `onboarding_guia.motivo` | — | *proposta*. Só a partir de uma resposta com número. Um número certo com a sincronização acabada passa o guia a `verificado`; outro prende-o em `numero_divergente` |
+| O número por confirmar há mais tempo | `guia_numero_por_confirmar_age_seconds` | — | *proposta*. *Gauge*. Não conta os casos mortos nem as lojas encerradas |
 
 ### 3.186 O que falta a um produto para estar à venda (KAM-549)
 
@@ -7474,3 +7487,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.303 | Dezembro 2026 | **Emenda (*proposta*), KAM-540: os casos que o sistema abre e ninguém via.** §3.177 nova: a vista `platform.v_casos_por_ver`, a função `platform.revisao_caso_responder`, os comandos da consola, os avisos `loja_suspensa` e `loja_reposta` e a métrica `review_casos_parados`. DDL na revisão `0181`. | Equipa KAMBÁ (redigido por agente) |
 | 1.304 | Dezembro 2026 | **Emenda (*proposta*), KAM-549: o que falta a um produto para estar à venda.** §3.186 nova: o campo `faltaParaVender` do painel do dono. Sem DDL. Número provisório: reservada a 1.317. | Equipa KAMBÁ (redigido por agente) |
 | 1.305 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: a consola `/equipa` sai.** §3.65: retirados as nove rotas, a porta de identidade e a sessão dela. Sem DDL. Número provisório. | Equipa KAMBÁ (redigido por agente) |
+| 1.306 | Dezembro 2026 | **Emenda (*proposta*), KAM-541: o número ligado a uma loja é o do dono.** §3.178 nova: a coluna `onboarding_guia.numero_tentado_at`, o que o lote passa a escrever no guia, e a série `guia_numero_por_confirmar_age_seconds`. DDL na revisão `0182`. | Equipa KAMBÁ (redigido por agente) |

@@ -806,7 +806,8 @@ diferencas:
     razao: >-
       KAM-531: o dono de uma loja nova entrega os documentos e o registo é avaliado. São documentos de
       identidade: em produção o lote recusa a flag sem a referência do parecer do KAM-104 (a confirmar por
-      parecer) e sem o prazo de guarda, e falta a ordem do fundador.
+      parecer) e sem o prazo de guarda, e falta a ordem do fundador. O pepper serve também o KAM-541: sem ele o
+      número ligado a cada loja não se confere, nenhuma se activa, e um alerta di-lo.
     credor: KAM-104
   - eixo: job
     nomes:

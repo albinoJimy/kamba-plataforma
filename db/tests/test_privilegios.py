@@ -3502,14 +3502,17 @@ COLUNAS_POR_PAPEL = {
     # KAM-239 (revisao do guia na base). O guia insere-se com o caso e o
     # tenant, e o resto nasce pelos `DEFAULT`; o `UPDATE` da aplicacao sao as
     # transicoes, o instante do pre-voo e os dois factos do `verificado`. O
-    # lote muda so o estado, no abandono dos popups vencidos.
+    # lote muda o estado, no abandono dos popups vencidos, e escreve o que a Meta
+    # disse do numero (KAM-541, 0182).
     ("kamba_app", "onboarding_guia", "INSERT"): {"onboarding_id", "tenant_id"},
     ("kamba_app", "onboarding_guia", "UPDATE"): {
         "estado", "preflight_at", "iniciado_at", "motivo", "tentativa_id",
         "phone_number_id", "numero_ligado_at", "waba_id", "numero_confirmado", "sincronizado",
         "actualizado_at",
     },
-    ("kamba_batch", "onboarding_guia", "UPDATE"): {"estado", "actualizado_at"},
+    ("kamba_batch", "onboarding_guia", "UPDATE"): {
+        "estado", "actualizado_at", "numero_confirmado", "motivo", "numero_tentado_at",
+    },
     # KAM-531 (revisao dos documentos da loja). A chave so se marca usada.
     ("kamba_batch", "onboarding_aviso", "INSERT"): {"onboarding_id", "tenant_id", "aviso", "motivo_publico"},
     ("kamba_batch", "onboarding_aviso", "UPDATE"): {"enviado_at", "tentativas", "tentado_at"},

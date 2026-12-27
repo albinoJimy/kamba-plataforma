@@ -71,6 +71,18 @@ export {
   RevisaoEmMemoria,
 } from "./memoria.ts";
 
+export {
+  LeituraDoNumeroError,
+  MINUTOS_ENTRE_LEITURAS,
+  NUMEROS_POR_VOLTA,
+  SQL_CONFIRMAR_NUMERO,
+  SQL_NUMERO_POR_CONFIRMAR,
+  SQL_PRENDER_NUMERO,
+  SQL_RECLAMAR_POR_CONFERIR,
+  conferirNumeros,
+  lerNumeroNaMeta,
+} from "./conferencia.ts";
+export type { Conferencia, LeituraDoNumero, OpcoesDaConferencia } from "./conferencia.ts";
 export { numeroCoincide } from "./numero.ts";
 export { avaliarPreflight, lerVersao, normalizarNome, versaoPeloMenos } from "./preflight.ts";
 export type { Factos } from "./preflight.ts";
