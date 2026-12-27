@@ -449,7 +449,14 @@ def compose(deps: Dependencias):
                 # KAM-375 (P13 *select-first*): dois ou mais resultados saem tambem
                 # como lista seleccionavel, e o toque e o `opt:{sku}` que o
                 # `classify` resolve sem modelo. O «ver mais» vai como ultima linha.
-                lista = perguntar("resultados", opcoes="opt", skus=[o["sku"] for o in ofertas])
+                # KAM-413: a sugestao que se repete leva o preco de agora e a saida dela.
+                seguir = (estado.get("escolha_do_turno") or {}).get("seguir")
+                lista = perguntar(
+                    "sugestao" if seguir else "resultados",
+                    opcoes="opt",
+                    skus=[o["sku"] for o in ofertas],
+                    saidas=(seguir,) if seguir else (),
+                )
                 if isinstance(cont, Mapping) and cont.get("cursor"):
                     lista["mais"] = cont["cursor"]
                 blocos.append(lista)

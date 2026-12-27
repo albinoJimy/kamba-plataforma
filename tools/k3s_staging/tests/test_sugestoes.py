@@ -66,14 +66,14 @@ class NoComSugestoes(No):
     def receber(self, contacto, mensagem) -> None:
         if mensagem["type"] == "text":
             corpo = mensagem["text"]["body"]
-            if "obrigado" in corpo:
+            if corpo == "não quero":
                 if self.defeito == "o nao cancela":
                     self.texto, self.opcoes = "Cancelado.", []
                     return
             else:
                 self.carrinhos.setdefault(contacto, []).append("stg-cabo" if "cabos" in corpo else "stg-carregador")
             self.resumo(contacto)
-            novo = "obrigado" not in corpo and (contacto not in self.sugeriu or self.defeito == "repete")
+            novo = corpo != "não quero" and (contacto not in self.sugeriu or self.defeito == "repete")
             if novo and (self.versoes[-1][0] or self.defeito == "nao le a definicao"):
                 self.sugeriu.add(contacto)
                 skus = (*SUGERIDOS, "stg-pelicula-vidro") if self.defeito == "quatro" else SUGERIDOS
@@ -109,7 +109,7 @@ class TestMedicao(unittest.TestCase):
         for defeito, passo in (("nao le a definicao", "desligada pela loja"), ("nao repoe", "reposicao"),
                                ("quatro", "a sugestao"), ("sem preco", "a sugestao"), ("sugere o que ja tem", "a sugestao"),
                                ("sem volta", "o produto tocado"), ("o toque troca o carrinho", "o carrinho mantem-se"),
-                               ("repete", "uma por carrinho"), ("o nao cancela", "nao, obrigado")):
+                               ("repete", "uma por carrinho"), ("o nao cancela", "nao quero")):
             with self.subTest(defeito):
                 no = NoComSugestoes(defeito)
                 self.assertFalse(no.correr())

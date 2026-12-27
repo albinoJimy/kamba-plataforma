@@ -9,7 +9,7 @@ ensaio enquanto corre o primeiro passo** (menos de um minuto), pela rota do COM 
    fim, sem o «Confirmar» e sem o artigo que ja tem;
 4. toca numa: ve esse produto, volta ao carrinho, e o artigo continua la;
 5. junta outro artigo: nenhuma sugestao, e o «Confirmar» com os dois;
-6. outro cliente escreve «nao, obrigado»: o carrinho dele, com o «Confirmar».
+6. outro cliente escreve «não quero», que fora daqui larga o carrinho: ve o carrinho dele, com o «Confirmar».
 
 **Limites.** Nao fica encomenda nenhuma, e por isso a loja de ensaio so da sugestoes por categoria: as das compras
 conjuntas, e o isolamento, provam-se contra a base em `db/tests_produtos/test_sugestoes.py`.
@@ -101,7 +101,7 @@ def medir_as_sugestoes():
     so_o_resumo("o carrinho mantem-se", tocar_no_id(primeiro, voltar[0]), "Carregador")
     so_o_resumo("uma por carrinho", escrever(primeiro, "quero 2 cabos USB"), "Carregador", "Cabo USB")
     com_sugestao("a sugestao do outro cliente", escrever(segundo, "quero comprar carregador"))
-    so_o_resumo("nao, obrigado", escrever(segundo, "n\u00e3o, obrigado"), "Carregador")
+    so_o_resumo("nao quero", escrever(segundo, "n\u00e3o quero"), "Carregador")
     exigir("nenhuma encomenda", sum(encomendas(c) for c in (calado, primeiro, segundo)) == 0, "a medicao deixou uma encomenda")
 '''
 

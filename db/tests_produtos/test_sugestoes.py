@@ -80,6 +80,8 @@ class TestSugestoes(ComCompras):
         self.assertEqual(self.sugere("cam-002"), ["feijao", "arroz", "cinto-1"])
 
     def test_dentro_da_categoria_o_que_mais_se_vende(self) -> None:
+        self.compras("cam-003", vezes=MINIMO_DE_PESSOAS - 1)
+        self.assertEqual(self.sugere("cam-002"), ["cinto-1", "saia-1", "cam-003"], "duas pessoas nao mudam a ordem")
         self.compra("cam-003")
         self.assertEqual(self.sugere("cam-002"), ["cam-003", "cinto-1", "saia-1"])
 
@@ -95,8 +97,8 @@ class TestSugestoes(ComCompras):
 
     def test_so_contam_compras_pagas_recentes_e_que_ficaram(self) -> None:
         self.compras("cam-002", "arroz", estado="criada")
-        self.compras("cam-002", "arroz", estado="reembolsada")
-        self.compras("cam-002", "arroz", estado="cancelada")
+        for estado in ("reembolsada", "reembolso_pendente", "em_disputa", "cancelada"):
+            self.compras("cam-002", "arroz", estado=estado)
         self.compras("cam-002", "arroz", dias=200)
         self.assertNotIn("arroz", self.sugere("cam-002"))
 
@@ -173,6 +175,27 @@ class TestSugestoes(ComCompras):
             factories.fundir_contacto(self.semente, self.loja, quem, fica)
         self.assertIn("arroz", self.sugere("cam-002"))
         self.semente.execute("UPDATE platform.tenants SET owner_contact_id = %s WHERE id = %s", (fica, self.loja))
+        self.assertNotIn("arroz", self.sugere("cam-002"))
+
+    def test_uma_cadeia_de_fusoes_e_a_mesma_pessoa(self) -> None:
+        self.compras("cam-002", "arroz", vezes=MINIMO_DE_PESSOAS - 2)
+        a, b, c = (self.compra("cam-002", "arroz") for _ in range(3))
+        # A mais antiga primeiro: `a` aponta para `b`, e so depois `b` para `c`.
+        for sai, fica in ((a, b), (b, c)):
+            factories.fundir_contacto(self.semente, self.loja, sai, fica)
+        self.assertNotIn("arroz", self.sugere("cam-002"))
+        self.compra("cam-002", "arroz")
+        self.assertIn("arroz", self.sugere("cam-002"))
+
+    def test_o_dono_de_antes_e_a_ficha_fundida_do_dono_nao_sao_clientes(self) -> None:
+        self.compras("cam-002", "arroz", vezes=MINIMO_DE_PESSOAS - 1)
+        antigo = self.compra("cam-002", "arroz")
+        self.assertIn("arroz", self.sugere("cam-002"))
+        self.semente.execute("UPDATE platform.contacts SET papel_mudou_at = now() WHERE contact_id = %s", (antigo,))
+        self.assertNotIn("arroz", self.sugere("cam-002"))
+        compra, dono = self.compra("cam-002", "arroz"), self.pessoa()
+        self.semente.execute("UPDATE platform.tenants SET owner_contact_id = %s WHERE id = %s", (compra, self.loja))
+        factories.fundir_contacto(self.semente, self.loja, compra, dono)
         self.assertNotIn("arroz", self.sugere("cam-002"))
 
     # --- a loja

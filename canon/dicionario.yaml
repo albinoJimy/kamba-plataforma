@@ -34192,6 +34192,7 @@ entradas:
     nomes_nota:
       - "search_catalog"
       - "sku"
+      - "dat.procura_dia"
     variantes_literais: []
   - seccao: "3.151"
     conceito: "Compradas com ele"
@@ -34209,6 +34210,26 @@ entradas:
       - "draft.sugestao"
     nomes_nota:
       - "sku"
+    variantes_literais: []
+  - seccao: "3.151"
+    conceito: "O que se recusou por escrito"
+    canonico: "escolha_do_turno.recusas = [[mensagem, cláusula]]"
+    literais:
+      - "escolha_do_turno.recusas"
+    nomes:
+      - "escolha_do_turno.recusas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.151"
+    conceito: "A lista repetida leva a saída"
+    canonico: "escolha_do_turno.seguir"
+    literais:
+      - "escolha_do_turno.seguir"
+    nomes:
+      - "escolha_do_turno.seguir"
+    nomes_nota:
+      - "cart"
+      - "seguir"
     variantes_literais: []
   - seccao: "3.151"
     conceito: "O carrinho já teve sugestão"
