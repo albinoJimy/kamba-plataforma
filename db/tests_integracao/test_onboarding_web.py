@@ -18,11 +18,13 @@ podia ser uma pagina que nao verifica nada.
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import hashlib
 import hmac
 import secrets
 import time
 
+import ligacao
 from tests_entrada import node
 from tests_integracao.base import (
     ComServico,
@@ -91,3 +93,16 @@ class TestOOnboardingWebContraABase(ComServico):
     def test_um_convite_forjado_responde_403(self) -> None:
         codigo, _ = pedir("GET", self.porta, f"/entrar?c={convite(secrets.token_bytes(32))}")
         self.assertEqual(codigo, 403)
+
+    def test_com_a_base_presa_responde_ocupado_e_depois_serve(self) -> None:
+        """KAM-539: mais pedidos presos do que ligacoes, e nenhum fica pendurado."""
+        presa = ligacao.ligar("admin")
+        self.addCleanup(presa.close)
+        presa.cursor().execute("LOCK TABLE platform.onboarding_contador IN ACCESS EXCLUSIVE MODE")
+        with concurrent.futures.ThreadPoolExecutor(10) as fios:
+            pedidos = [fios.submit(pedir, "GET", self.porta, f"/entrar?c={convite()}") for _ in range(10)]
+            self.assertEqual({p.result(timeout=15)[0] for p in pedidos}, {503}, self.web.diagnostico())
+        self.assertIn("base_ocupada", {str(linha.get("error_code")).split(":")[0] for linha in self.web.linhas()})
+        presa.rollback()
+        codigo, corpo = pedir("GET", self.porta, f"/entrar?c={convite()}")
+        self.assertEqual(codigo, 200, f"{corpo[:300]!r}{self.web.diagnostico()}")

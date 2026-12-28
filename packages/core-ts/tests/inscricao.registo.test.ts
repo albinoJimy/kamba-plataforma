@@ -59,6 +59,8 @@ import {
   type PedidoDeRegisto,
   type RepositorioDeCasos,
   type Telefone,
+  resumoDaProva,
+  zerosACabeca,
 } from "../src/inscricao/index.ts";
 import { FakeSmsProvider } from "../src/sms/index.ts";
 
@@ -813,11 +815,48 @@ describe("inscricao: o dono volta dias depois para ver o estado (KAM-538)", () =
     let perguntas = 0;
     const m = montar(undefined, async () => ((perguntas += 1), null));
     for (const [mau, codigo] of [[{ solucao: "x" }, "abuso"], [{ honeypot: "Lda" }, "abuso"], [{ nif: "12" }, "campo"]] as const) {
-      const erro = await capturarAsync(m.registo.voltar(await volta(m, mau)));
+      const entrada = await volta(m, mau);
+      // Um texto fixo resolvia um em cada dezasseis desafios de 4 bits, e o ensaio ficava vermelho sem defeito.
+      const errada = (n = 0): string => (zerosACabeca(resumoDaProva(String(entrada.desafio), `x${n}`)) < 4 ? `x${n}` : errada(n + 1));
+      const erro = await capturarAsync(m.registo.voltar("solucao" in mau ? { ...entrada, solucao: errada() } : entrada));
       assert.ok(erro instanceof RegistoRecusado && erro.codigo === codigo, codigo);
     }
     assert.equal(perguntas, 0);
     assert.equal(((await capturarAsync(montar().registo.voltar(await volta(m)))) as RegistoRecusado).codigo, "indisponivel");
+  });
+});
+
+describe("KAM-539: a base ocupada a meio do registo", () => {
+  const ocupada = (): Error => Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" });
+
+  it("o caso fica vivo, e a mesma pagina repete e acaba o registo", async () => {
+    const m = montar();
+    const p = await pedido(m);
+    const verdadeiro = m.otp.enviar.bind(m.otp);
+    m.otp.enviar = () => Promise.reject(ocupada());
+    await assert.rejects(m.registo.inscrever(p), { code: "55P03" });
+    assert.notEqual((m.casos.todos[0] as Caso).fase, "abandonado");
+    m.otp.enviar = verdadeiro;
+    await m.registo.inscrever(p);
+    assert.equal(m.casos.quantos, 1);
+    assert.equal(m.sms.quantosSairam, 1);
+  });
+
+  it("o codigo certo nao se perde: a confirmacao insiste uma vez, e so por isso", async () => {
+    const m = montar();
+    await m.registo.inscrever(await pedido(m));
+    const id = (m.casos.todos[0] as Caso).id;
+    const verdadeiro = m.comRasto.marcarFase.bind(m.comRasto);
+    for (const [erro, vezes] of [[new Error("outra coisa"), 1], [ocupada(), 2]] as const) {
+      let n = 0;
+      m.comRasto.marcarFase = () => ((n += 1), Promise.reject(erro));
+      await assert.rejects(m.registo.concluirOtp(id));
+      assert.equal(n, vezes);
+    }
+    let falhou = false;
+    m.comRasto.marcarFase = (...a) => (falhou ? verdadeiro(...a) : ((falhou = true), Promise.reject(ocupada())));
+    assert.equal(await m.registo.concluirOtp(id), true);
+    assert.equal((m.casos.todos[0] as Caso).fase, "kyc_pendente");
   });
 });
 

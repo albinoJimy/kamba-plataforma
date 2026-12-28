@@ -18,10 +18,13 @@ ligado: sem ela, a ligacao do contador das recusas so se via em producao.
 
 from __future__ import annotations
 
+import concurrent.futures
 import re
 import secrets
+import time
 import uuid
 
+import ligacao
 from tests import factories
 from tests_entrada import node
 from tests_integracao.base import ComServico, pedir, porta_livre, url_da_base
@@ -90,12 +93,13 @@ class TestORecusadoConta(ComServico):
         cursor = cls.admin.cursor()
         tenant = factories.tenant(cursor)
         cls.token = secrets.token_urlsafe(32)
+        cls.conta = str(uuid.uuid4())
         cursor.execute(
             "INSERT INTO platform.payment_accounts (id, beneficiary_kind, tenant_id, provider, "
             " credenciais_ref, entidade, webhook_token, liquidacao_destino, estado) "
             "VALUES (%s, 'pme', %s, 'proxypay_rps', 'proxypay_api_key', '00123', %s, "
             " 'conta_pme_fora_plataforma', 'teste_sandbox_ok')",
-            (str(uuid.uuid4()), tenant, cls.token),
+            (cls.conta, tenant, cls.token),
         )
         cls.porta = porta_livre()
         cls.pay = node.lancar(
@@ -150,3 +154,34 @@ class TestORecusadoConta(ComServico):
             (marca,),
         )
         self.assertEqual([tuple(linha) for linha in cursor.fetchall()], [("hmac_invalido", False, 0)])
+
+    def _avisar(self, marca: bytes, token: str) -> int:
+        codigo, _ = pedir(
+            "POST", self.porta, f"/hooks/pay/proxypay_rps/{token}", corpo=b'{"ensaio":"' + marca + b'"}',
+            cabecalhos={"content-type": "application/json", "x-signature": "0" * 64},
+        )
+        return codigo
+
+    def _guardados(self, marca: bytes) -> int:
+        cursor = self.cursor()
+        cursor.execute("SELECT count(*) FROM platform.payment_callbacks_inbox WHERE position(%s IN body) > 0", (marca,))
+        return int(cursor.fetchone()[0])
+
+    def test_com_a_conta_presa_o_aviso_volta_e_as_outras_lojas_sao_servidas(self) -> None:
+        """KAM-539: mais avisos presos do que ligacoes. 503 faz o facilitador repetir, e 2xx seria um aviso perdido."""
+        marca, outra = (f"kam539-{secrets.token_hex(8)}".encode() for _ in range(2))
+        presa = ligacao.ligar("admin")
+        self.addCleanup(presa.close)
+        presa.cursor().execute("SELECT 1 FROM platform.payment_accounts WHERE id = %s FOR UPDATE", (self.conta,))
+        with concurrent.futures.ThreadPoolExecutor(20) as fios:
+            presos = [fios.submit(self._avisar, marca, self.token) for _ in range(15)]
+            time.sleep(1)
+            inicio = time.monotonic()
+            self.assertEqual(self._avisar(outra, secrets.token_urlsafe(24)), 404, self.pay.diagnostico())
+            self.assertLess(time.monotonic() - inicio, 5)
+            self.assertEqual({p.result(timeout=20) for p in presos}, {503}, self.pay.diagnostico())
+        self.assertIn("base_ocupada", {str(linha.get("error_code")).split(":")[0] for linha in self.pay.linhas()})
+        self.assertEqual((self._guardados(marca), self._guardados(outra)), (0, 1))
+        presa.rollback()
+        self.assertEqual(self._avisar(marca, self.token), 401)
+        self.assertEqual(self._guardados(marca), 1)

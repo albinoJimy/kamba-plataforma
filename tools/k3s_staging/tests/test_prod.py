@@ -36,6 +36,8 @@ def ambiente(nome: str) -> dict[str, str]:
 
 def cron(objectos: lint.Objectos = OBJECTOS) -> dict[str, dict]:
     return {o["metadata"]["name"]: o for o in lint.do_tipo(objectos, "CronJob")}
+#: O que a imagem ja traz no ambiente quando o lancador corre (KAM-446).
+DA_IMAGEM = {n: "da-imagem" for n in valores.DA_IMAGEM}
 
 
 class TestOTodo(unittest.TestCase):
@@ -208,7 +210,7 @@ class TestSegredos(unittest.TestCase):
             original = (RAIZ / gerar.LANCADOR).read_text(encoding="utf-8")
             lancador.write_text(original.replace(segredos.FICHEIRO_NO_CONTENTOR, str(molde)), encoding="utf-8")
             return subprocess.run(
-                ["/bin/sh", str(lancador), "env", "-0"], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"},
+                ["/bin/sh", str(lancador), "env", "-0"], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", **DA_IMAGEM},
             )
 
     def test_o_processo_recebe_o_que_o_compose_lhe_dava(self):
@@ -230,10 +232,11 @@ class TestSegredos(unittest.TestCase):
                         return re.sub(r"\$\{(\w+)[^}]*\}", dar, composto)
                     return fixos.get(n, cofre.get(n, ""))
 
+                dado = DA_IMAGEM.get(variavel) or re.sub(r"\$\{(\w+)[^}]*\}", dar, modelo)
                 with self.subTest(nome, variavel=variavel):
-                    self.assertEqual(recebido[variavel], re.sub(r"\$\{(\w+)[^}]*\}", dar, modelo))
+                    self.assertEqual(recebido[variavel], dado)
                     conferidas += 1
-            self.assertLessEqual(set(recebido) - {"PATH", "PWD", "_", "OLDPWD", "SHLVL"}, set(servico.do_deploy), nome)
+            self.assertLessEqual(set(recebido) - {"PATH", "PWD", "_", "OLDPWD", "SHLVL", *DA_IMAGEM}, set(servico.do_deploy), nome)
         self.assertGreater(conferidas, 100)
 
     def test_cada_cadeia_liga_com_o_papel_que_o_compose_pede(self):

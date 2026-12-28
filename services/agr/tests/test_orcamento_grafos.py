@@ -592,11 +592,12 @@ class TestOPedidoDoCliente(unittest.TestCase):
     #: KAM-234. Dois pares (tenant, contacto) fixos cujo id da oferta, na forma
     #: hexadecimal de antes, a guarda redigia: o primeiro por um PAN (dezassete
     #: digitos seguidos com uma corrida Luhn-valida de treze ou mais), o segundo
-    #: por um IBAN com o *mod 97* certo. Achados por procura, e o canario de cada
+    #: por um IBAN (`AD`, vinte e quatro caracteres e o *mod 97* certo; o par de antes era
+    #: de um pais que nao existe, que a guarda deixou de aceitar no KAM-453). Achados por procura, e o canario de cada
     #: um confirma-o abaixo **sem** passar pelo `_id_da_oferta`.
     _REDIGIDOS: Final = (
         ("00000000-0000-4000-8000-0000000015ff", "00000000-0000-4000-8000-0000000025ff", MARCA_CARTAO),
-        ("00000000-0000-4000-8000-0000000010bb", "00000000-0000-4000-8000-0000000020bb", MARCA_CONTA),
+        ("f4ba2255-3693-490f-ad83-6237d402b0ae", "a81d92e7-0f58-42cc-81e7-4240b3736e14", MARCA_CONTA),
     )
 
     def test_o_toque_pela_janela_numa_oferta_que_a_guarda_redigia_pede(self) -> None:

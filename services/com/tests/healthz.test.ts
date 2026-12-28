@@ -149,3 +149,15 @@ test("sem ligação à base dentro do prazo responde 503 e UPSTREAM_DOWN, sem se
   assert.deepEqual(await response.json(), { erro: "UPSTREAM_DOWN" });
   assert.equal(escrito, "");
 });
+
+test("uma tranca que não se soltou a tempo responde 503 e UPSTREAM_DOWN, e fica no registo (KAM-539)", async () => {
+  let escrito = "";
+  const app = createApp(new Logger(SERVICE, { destino: { write: (p: string) => (escrito += p) }, estrito: true }));
+  app.get("/presa", () => {
+    throw Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" });
+  });
+  const resposta = await app.request("/presa");
+  assert.equal(resposta.status, 503);
+  assert.deepEqual(await resposta.json(), { erro: "UPSTREAM_DOWN" });
+  assert.match(escrito, /"error_code":"base_ocupada:/);
+});

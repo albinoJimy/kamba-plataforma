@@ -15,6 +15,7 @@ import { Logger } from "@kamba/core-ts/logger";
 
 import { createApp } from "../src/app.ts";
 import { SERVICE } from "../src/meta.ts";
+import { paginaDeRegisto } from "../src/pagina.ts";
 
 /**
  * `Response.json()` devolve `unknown`, e é isso que se quer: a resposta vem de
@@ -132,4 +133,36 @@ test("sem logger, o erro de um tratador continua a não ir para a consola", asyn
   t.mock.restoreAll();
   assert.equal(response.status, 500);
   assert.deepEqual(consola, []);
+});
+
+test("a base ocupada responde 503 `indisponivel`, e não um defeito (KAM-539)", async () => {
+  let escrito = "";
+  const app = createApp(new Logger(SERVICE, { destino: { write: (p: string) => (escrito += p) }, estrito: true }));
+  app.get("/presa", () => {
+    throw new Error("timeout exceeded when trying to connect");
+  });
+  const resposta = await app.request("/presa");
+  assert.equal(resposta.status, 503);
+  assert.deepEqual(await resposta.json(), { erro: "indisponivel" });
+  assert.match(escrito, /"error_code":"base_ocupada:/);
+});
+
+test("com a base ocupada a página do registo não diz que o código está errado (KAM-539)", async () => {
+  const html = paginaDeRegisto({ desafio: "x.1.1.y", dificuldade: 1, nonce: "0".repeat(24), chave: "0".repeat(24), token: "" });
+  const guiao = /<script[^>]*>([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
+  const ouvintes: Record<string, (ev: object) => Promise<void>> = {};
+  const elementos: Record<string, { textContent: string }> = {};
+  const document = {
+    getElementById: (id: string) =>
+      (elementos[id] ??= { textContent: "", addEventListener: (_: string, f: never) => void (ouvintes[id] = f), dataset: {} } as never),
+  };
+  for (const [estado, corpo, dito] of [
+    [503, { erro: "indisponivel" }, /ocupado/],
+    [200, { veredicto: "errado" }, /nao confere/],
+  ] as const) {
+    const fetch = () => Promise.resolve(Response.json(corpo, { status: estado }));
+    new Function("document", "fetch", "FormData", "navigator", "screen", guiao)(document, fetch, class { get() { return "1"; } }, {}, {});
+    await ouvintes["otp"]?.({ preventDefault: () => undefined });
+    assert.match(elementos["estado"]?.textContent ?? "", dito);
+  }
 });

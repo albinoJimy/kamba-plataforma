@@ -6044,6 +6044,18 @@ MUTACOES = [
     # KAM-466: a entrada e o HND.
     ('esperas: a entrada deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
      '  lock_timeout: LIMITES_DE_UMA_INSTRUCAO.lock_timeout,\n', '  lock_timeout: 0,\n', "tests_modos"),
+    # KAM-539: os servidores que respondem a pedidos. Tiram-se os limites em cada `server.ts`, e nao em
+    # `ligacoes_pg.ts`: estas suites correm os servicos sobre o `dist` do `core-ts`, que ninguem refaz depois
+    # de mutar. Os valores prende-os o `ligacoes_pg.test.ts`. Os do `com` estao em «encomendas em simultaneo».
+    ('esperas: o aviso do facilitador preso le-se como defeito', 'services/pay/src/app.ts',
+     'if (eBaseOcupada(erro)) {', 'if (false) {', "tests_integracao"),
+    ('esperas: os avisos do facilitador perdem os limites', 'services/pay/src/server.ts',
+     '  ...LIMITES_DE_UM_PEDIDO,\n  application_name: "pay:hooks"', '  application_name: "pay:hooks"',
+     "tests_integracao"),
+    ('esperas: o painel e o registo perdem os limites', 'services/onboarding-web/src/server.ts',
+     '    ...limites,\n', '', "tests_integracao"),
+    ('esperas: o segundo toque no painel desiste antes do primeiro acabar', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  lock_timeout: 30_000,\n  statement_timeout: 35_000,\n', '', "tests_lote"),
     # KAM-466, revisao: o que a repeticao tardia nao pode fazer.
     ('esperas: a conversa presa volta a ter o prazo inteiro', MO_TRANCAR,
      'this.#presas.has(chave) ? this.#curtaMs : this.#esperaMs', 'this.#esperaMs', "tests_modos"),
@@ -6296,6 +6308,37 @@ MUTACOES = [
      AGR_UNIT),
     # Um prefixo de pais com digitos colado a um codigo passa a ser conta: o
     # falso rejeito que o Luhn evita do lado do PAN (criterio 2).
+    ('guardas: dois telefones voltam a ser um cartao', AG_GUA_REGRAS,
+     '_TELEFONE.match(junto, posicao) or _REFERENCIA.match(junto, posicao)',
+     '_REFERENCIA.match(junto, posicao)',
+     AGR_UNIT),
+    ('guardas: a entidade com a referencia volta a ser um cartao', AG_GUA_REGRAS,
+     '_TELEFONE.match(junto, posicao) or _REFERENCIA.match(junto, posicao)',
+     '_TELEFONE.match(junto, posicao)',
+     AGR_UNIT),
+    # Basta um grupo conhecido para a corrida inteira passar: o cartao colado a
+    # um telefone, com o que sobra, sai em claro. E o alargamento do KAM-453.
+    ('guardas: um telefone absolve a corrida onde esta', AG_GUA_REGRAS,
+     'not conhecidos.issuperset(range(i, j + 1))',
+     'conhecidos.isdisjoint(range(i, j + 1))',
+     AGR_UNIT),
+    # O achado da revisao: metade de um «telefone» com o que vem a seguir e um Amex.
+    ('guardas: dois vizinhos absolvem o cartao que esta entre eles', AG_GUA_REGRAS,
+     'inteira = i in inicios and j in fins',
+     'inteira = True',
+     AGR_UNIT),
+    ('guardas: qualquer par de nove algarismos e um telefone', AG_GUA_REGRAS,
+     '(?=[29])(?:{_NOVE})',
+     '(?:{_NOVE})',
+     AGR_UNIT),
+    ('guardas: a referencia aceita o inicio de um Diners', AG_GUA_REGRAS,
+     '(?!3[0689])[0-9]{{5}} ',
+     '[0-9]{{5}} ',
+     AGR_UNIT),
+    ('guardas: o IBAN deixa de exigir o comprimento do pais', AG_GUA_REGRAS,
+     'if pais not in COMPRIMENTO_DO_IBAN or len(compacto) not in (',
+     'if not 15 <= len(compacto) <= 34 and len(compacto) not in (',
+     AGR_UNIT),
     ('guardas: o PAN volta a procurar-se so a partir do primeiro grupo', AG_GUA_REGRAS,
      '        for i in range(len(grupos)):',
      '        for i in range(min(1, len(grupos))):',
@@ -9778,11 +9821,11 @@ MUTACOES = [
      "((linhas, e) => autoridadeDeStockDoModulo({ repo: e.repo })(linhas)),",
      "((linhas) => comRegisto(deps, ctx, (r) => autoridadeDeStockDoModulo({ repo: r.repo })(linhas))),",
      "tests_entrada"),
-    # A espera por uma ligacao deixa de ter prazo (`test_timeout_e_transitoria_…`).
+    # As esperas deixam de ter prazo (`test_timeout_o_conjunto_ocupado_…` e `test_timeout_a_tranca_que_nunca_…`).
     ("encomendas em simultaneo: a espera por uma ligacao nao acaba",
      "services/com/src/server.ts",
-     "const ESPERA_POR_LIGACAO_MS = 5_000;",
-     "const ESPERA_POR_LIGACAO_MS = 0;",
+     '  ...LIMITES_DE_UM_PEDIDO,\n  application_name: "com",',
+     '  application_name: "com",',
      "tests_entrada"),
     # --------------------------------- KAM-425 (as definicoes da loja em uso)
     #

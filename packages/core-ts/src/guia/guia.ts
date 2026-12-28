@@ -41,6 +41,7 @@
  * KAM-016, e quem decide se o número volta a outra loja é a revisão.
  */
 
+import { insistirUmaVez } from "../ligacoes_pg.ts";
 import type { Logger } from "../logger/index.ts";
 import type { RepositorioDeCasos } from "../inscricao/contrato.ts";
 import { cunharReferencia } from "../inscricao/sessao.ts";
@@ -424,11 +425,14 @@ export class PassoGuiado {
     }
     // O KAM-016 devolve a tentativa já em `subscrito`: a subscrição dos onze
     // campos e a leitura de confirmação correm dentro do `ligar()`.
-    await this.#d.repositorio.transitar(onboardingId, "es_concluido", "subscrito", {
-      tentativaId: resultado.tentativaId,
-      // Em `cloud_only` não há histórico a sincronizar.
-      ...(rota === "cloud_only" ? { sincronizado: true } : {}),
-    });
+    // A Meta já ligou, e o código não serve outra vez: uma base ocupada não pode deixar aqui o guia (KAM-539).
+    await insistirUmaVez(() =>
+      this.#d.repositorio.transitar(onboardingId, "es_concluido", "subscrito", {
+        tentativaId: resultado.tentativaId,
+        // Em `cloud_only` não há histórico a sincronizar.
+        ...(rota === "cloud_only" ? { sincronizado: true } : {}),
+      }),
+    );
     // Um webhook do número pode ter chegado enquanto a Meta respondia: o
     // número já confirmado, em `cloud_only`, basta para `verificado`.
     await this.#talvezVerificar(onboardingId);
