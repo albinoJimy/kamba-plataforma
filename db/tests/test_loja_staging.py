@@ -892,6 +892,9 @@ class TestBase(ComBase):
              "phone_number_id"),
             (f"UPDATE platform.tenants SET estado = 'suspenso' WHERE id = '{loja.TENANT}'", "tenant"),
             ("DELETE FROM platform.trust_level", "confianca"),
+            ("UPDATE platform.entitlements SET ativo = false WHERE modulo = 'vendedor'", "entitlements"),
+            (f"INSERT INTO platform.entitlements (tenant_id, modulo, limites, ativo) VALUES ('{loja.TENANT}', 'catalogo', '{{}}', true)",
+             "entitlements"),
         ):
             with self.subTest(nome):
                 self.cursor.execute("SAVEPOINT s")
@@ -903,6 +906,12 @@ class TestBase(ComBase):
         with self.assertRaises(loja.Falha) as erro:
             loja.conferir_base(self.como, "120000000999999", CONTA_META)
         self.assertNotIn("120000000999999", str(erro.exception))
+
+    def test_conferir_aceita_um_modulo_desligado(self) -> None:
+        self.semear()
+        self.cursor.execute("INSERT INTO platform.entitlements (tenant_id, modulo, limites, ativo) VALUES (%s, 'catalogo', '{}', false)",
+                            (loja.TENANT,))
+        loja.conferir_base(self.como, NUMERO, CONTA_META)
 
     def test_a_versao_da_chave_de_pesquisa_fica_actual(self) -> None:
         self.semear()
