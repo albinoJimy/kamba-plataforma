@@ -42,7 +42,7 @@ class TestAntesDeCriar(unittest.TestCase):
         ambiente = {"Falhou": Falhou, "emitir": lambda passo, ok, **_: ditos.append(f"{passo}:{ok}"), "um": lambda _: textos}
         exec(registo_da_loja.MEDICAO, ambiente)  # noqa: S102  (o texto e nosso)
         ambiente["flag_do_registo"] = lambda *_: flag
-        dono = mock.Mock(telefone="+244900000001")
+        dono = mock.Mock(telefone="inventado")
         dono.no_web.return_value = {"autorizado": autorizado}
         try:
             ambiente["antes_de_comecar"]([dono])
