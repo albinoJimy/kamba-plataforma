@@ -10,6 +10,9 @@ por ninguem, e o `UPDATE` e o `TRUNCATE` continuam recusados a todos, ao lote ta
 Os 90 dias estao escritos no gatilho de proposito: sao a barreira da base. Um prazo mais curto na `politica.py` nao
 apaga aqui mais cedo, e a unidade fica `falhou` no `purge_log`.
 
+O gatilho garante o prazo e o papel, e so isso. A loja e a retencao legal sao da tarefa (`jobs.py`), como nas outras
+tabelas da classe: quem tiver a senha do lote apaga uma linha vencida, mesmo retida.
+
 ## O `downgrade`
 
 Tira o privilegio e repoe o gatilho da `0021`. Nao traz de volta o que a purga apagou.
@@ -47,11 +50,13 @@ def _gatilho(excepcao: str, comentario: str) -> None:
 
 
 def upgrade() -> None:
+    # 2160 horas, e nao '90 days': um dia de calendario depende do fuso da sessao, e quem apaga escolhe o seu.
+    # Com um fuso inventado, o lote apagava uma linha de 77 dias (revisao adversarial).
     # Os `IF` sao dois: num `TRUNCATE` nao ha `OLD`, e o PL/pgSQL nao promete a ordem de um `AND`.
     _gatilho(
         """
           IF TG_OP = 'DELETE' AND current_user = 'kamba_batch' THEN
-            IF OLD.ts < now() - interval '90 days' THEN
+            IF OLD.ts < now() - interval '2160 hours' THEN
               RETURN OLD;
             END IF;
           END IF;""",

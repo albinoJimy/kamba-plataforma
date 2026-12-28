@@ -589,6 +589,33 @@ class TestAsConversas(ComRetencao):
         self.assertEqual(self.cursor.rowcount, 1)
         self.cursor.execute("RESET ROLE")
 
+    def test_o_fuso_de_quem_apaga_nao_encurta_o_prazo(self) -> None:
+        """Um dia de calendario depende do fuso da sessao, e qualquer papel muda o seu."""
+        tenant = self.tenant()
+        # Um fuso que muda uma so vez entre ha 90 dias e hoje, a meio, seja qual for o dia em que isto corre.
+        self.cursor.execute(
+            "SELECT format('%s,J%s,J%s', f, least(365, extract(doy FROM now() - interval '45 days')::int), "
+            "              least(365, extract(doy FROM now() + interval '60 days')::int)) "
+            "  FROM unnest(ARRAY['AAA-167BBB167', 'AAA167BBB-167']) AS f")
+        fusos = [*(l[0] for l in self.cursor.fetchall()), "Europe/Lisbon", "America/New_York", "UTC"]
+        recente = auditoria_de_tool(self.cursor, tenant, None, "2159 hours")
+        vencida = auditoria_de_tool(self.cursor, tenant, None, "2161 hours")
+        apagar = "DELETE FROM platform.tool_audit WHERE id = %s"
+        encurtam = 0
+        for fuso in fusos:
+            with self.subTest(fuso):
+                self.cursor.execute("SELECT set_config('timezone', %s, true)", (fuso,))
+                self.cursor.execute("SELECT now() - interval '90 days' > now() - interval '2159 hours'")
+                encurtam += self.cursor.fetchone()[0]
+                self.cursor.execute("SET LOCAL ROLE kamba_batch")
+                self.assertErroSql(VIOLACAO_DE_INTEGRIDADE, self.cursor, apagar, (recente,))
+                self.cursor.execute("RESET ROLE")
+        self.assertGreater(encurtam, 0, "nenhum fuso encurta os 90 dias de calendario: o ensaio nao prova nada")
+        self.cursor.execute("SET LOCAL ROLE kamba_batch")
+        self.cursor.execute(apagar, (vencida,))
+        self.assertEqual(self.cursor.rowcount, 1)
+        self.cursor.execute("RESET ROLE")
+
 
 class TestOsFicheirosDeFichasJuntas(ComRetencao):
     """KAM-570: juntar fichas passa os ficheiros para a que fica, e o hold segue-os."""
