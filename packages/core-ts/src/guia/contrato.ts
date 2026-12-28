@@ -326,13 +326,17 @@ export interface FilaDeRevisao {
 /**
  * O que se sabe do método de pagamento do WABA.
  *
- * Três valores e não dois, e o terceiro é o normal hoje: **não há fonte
- * CONFIRMADA** de que a Graph diga, antes do primeiro envio, se o WABA tem
- * cartão no Billing Hub — o KAM-023 detecta a ausência **depois**, por taxa de
- * falhas sobre envios reais. `desconhecido` deixa o gate vermelho, que é a
- * letra do critério 3: «sem método de pagamento **detectado**».
+ * `desconhecido` é o normal: a Meta **não diz** a uma aplicação como a nossa se
+ * o WABA tem cartão (apurado no KAM-544; ver `./pagamento.ts`), e deixa o gate
+ * vermelho, que é a letra do critério 3: «sem método de pagamento
+ * **detectado**». `declarado` é o dono a dizer que o juntou: só por si também
+ * não dá verde.
  */
-export type EstadoDoPagamento = "detectado" | "ausente" | "desconhecido";
+export type EstadoDoPagamento = "detectado" | "ausente" | "desconhecido" | "declarado";
+
+/** Em que ponto está o pagamento da conta ligada, para a página: ninguém disse, por ler na Meta, com erro, ou sem erro. */
+export const PAGAMENTOS_DA_CONTA = ["por_declarar", "por_ler", "com_erro", "limpo"] as const;
+export type PagamentoDaConta = (typeof PAGAMENTOS_DA_CONTA)[number];
 
 /** A porta do método de pagamento. Credor do adaptador real: KAM-023 / ext:KAM-102. */
 export interface DetectorDePagamento {
@@ -397,6 +401,8 @@ export interface EstadoGuardado {
   readonly sincronizado: boolean;
   /** Porque é que a Meta ainda não registou um número novo (KAM-548), ou `null`. */
   readonly registoMotivo: string | null;
+  /** O que se sabe do cartão da conta ligada (KAM-544). */
+  readonly pagamento: PagamentoDaConta;
   readonly actualizadoEm: Date;
 }
 
@@ -426,6 +432,8 @@ export interface RepositorioDoGuia {
   ): Promise<boolean>;
   /** Marca um dos dois factos que o `verificado` exige. Idempotente. */
   marcar(onboardingId: string, facto: "numeroConfirmado" | "sincronizado"): Promise<void>;
+  /** O dono diz que a conta ligada tem cartão (KAM-544), e pede uma leitura nova. Com a última sem erro não muda nada. */
+  declararPagamento(onboardingId: string): Promise<void>;
   /** Os casos em `iniciado` com `iniciadoEm` anterior a `antes`. */
   iniciadosAntesDe(antes: Date): Promise<readonly string[]>;
   /** O caso com esta ligação, ou `null`. Para os sinais que chegam por número. */

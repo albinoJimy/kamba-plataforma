@@ -8,7 +8,8 @@
  *     POST /api/es/iniciar        capacidade e configuração do popup v4
  *     POST /api/es/cancelar       popup fechado
  *     POST /api/es/concluir       o `FINISH` do popup
- *     POST /api/es/pagamento      repete a verificação do `meta_pagamento`
+ *     POST /api/es/pagamento      o dono diz que juntou o cartão (KAM-544); sem a
+ *                                 variável, repete a verificação do `meta_pagamento`
  *     POST /api/es/retoma         sem sessão: manda o OTP ao telefone
  *                                 **registado** e devolve um bilhete
  *     GET  /api/lista/posicao     a posição na lista de espera e a
@@ -72,6 +73,8 @@ export interface OpcoesDoGuia {
   readonly appIdDaMeta: string;
   /** A versão da Graph, do `versaoDaGraph()` do KAM-016. */
   readonly versaoDaGraph: string;
+  /** O dono confirma na página que juntou o cartão na Meta (KAM-544). */
+  readonly cartaoPeloDono?: boolean | undefined;
   readonly relogio?: (() => Date) | undefined;
   readonly log?: Logger | undefined;
 }
@@ -192,7 +195,7 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
       log?.info({ outcome: "ligar_recusado", error_code: erro.motivo });
       return c.html(paginaDeRecusaDaLigacao(nonce), estadoHttp(erro), cabecalhosDaLigacao(nonce));
     }
-    return c.html(paginaDaLigacao({ nonce, appId: opcoes.appIdDaMeta, versaoDaGraph: opcoes.versaoDaGraph }), 200, cabecalhosDaLigacao(nonce));
+    return c.html(paginaDaLigacao({ nonce, appId: opcoes.appIdDaMeta, versaoDaGraph: opcoes.versaoDaGraph, cartaoPeloDono: opcoes.cartaoPeloDono === true }), 200, cabecalhosDaLigacao(nonce));
   });
 
   app.get("/api/es/estado", async (c) => {
@@ -204,6 +207,8 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
         motivo: g.estado === "falhado" && (g.motivo === "sincronizacao_vencida" || g.motivo === "ligacao_recusada") ? g.motivo : null,
         // KAM-548: o único motivo do registo que o dono resolve.
         pin_recusado: g.registoMotivo === "pin_recusado",
+        // KAM-544: nulo sem número ligado, ou se ninguém confirma o cartão na página.
+        pagamento: opcoes.cartaoPeloDono === true && g.wabaId !== null ? g.pagamento : null,
         preflight: g.preflight?.itens ?? null,
         rota: g.preflight?.rota ?? null,
       };

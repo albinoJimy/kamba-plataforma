@@ -116,6 +116,8 @@ export interface Dependencias {
   readonly gates: GatesDoOnboarding;
   readonly revisao: FilaDeRevisao;
   readonly pagamento: DetectorDePagamento;
+  /** O dono confirma na página que juntou o cartão (KAM-544). Sem ela, o detector decide, como antes. */
+  readonly cartaoPeloDono?: boolean;
   readonly aviso: AvisoDoGuia;
   /** O anel do *pepper* da inscrição: o mesmo que fez o `telefoneHmac` do caso. */
   readonly anelDoPepper: readonly (Uint8Array | null)[];
@@ -573,9 +575,17 @@ export class PassoGuiado {
    *
    * Vermelho em tudo o que não é `detectado`: o critério diz «sem método de
    * pagamento **detectado**», e `desconhecido` não é detectado.
+   *
+   * Com o `cartaoPeloDono` (KAM-544) este clique é a declaração do dono, e **não escreve o gate**: escreve-o a volta do
+   * lote, depois de ler a conta na Meta (`./pagamento.ts`).
    */
   async verificarPagamento(onboardingId: string): Promise<VerificacaoDoPagamento> {
     const guia = await this.abrir(onboardingId);
+    if (this.#d.cartaoPeloDono === true) {
+      if (guia.wabaId === null) return { estado: "desconhecido", verde: false, alternativa: null };
+      await this.#d.repositorio.declararPagamento(onboardingId);
+      return { estado: "declarado", verde: guia.pagamento === "limpo", alternativa: null };
+    }
     const estado: EstadoDoPagamento =
       guia.wabaId === null ? "desconhecido" : await this.#d.pagamento.verificar(guia.wabaId);
     const verde = estado === "detectado";

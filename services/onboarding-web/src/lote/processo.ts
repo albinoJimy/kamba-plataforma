@@ -212,7 +212,7 @@ import {
   type ResultadoDoCicloDoTrust,
 } from "@kamba/core-ts/trust";
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
-import { gatesDoGuiaNaBase, type Conferencia, type VoltaDaSincronizacao } from "@kamba/core-ts/guia";
+import { gatesDoGuiaNaBase, type Conferencia, type VoltaDaSincronizacao, type VoltaDoPagamento } from "@kamba/core-ts/guia";
 import {
   avisosPorSmsLigados,
   cifraDoContacto,
@@ -241,7 +241,7 @@ import { PAGAMENTOS } from "./pagamentos.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR } from "./modelos.ts";
-import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./retidos.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, PAGAMENTO_POR_FECHAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
 export const VARIAVEIS_DO_LOTE = {
@@ -850,6 +850,8 @@ export interface OpcoesDoProcesso {
   readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
   /** Pede e acaba a sincronização das lojas na volta do guia (KAM-543). */
   readonly sincronizarLojas?: () => Promise<VoltaDaSincronizacao>;
+  /** Vigia o pagamento de cada loja à Meta (KAM-544). `null` com a variável desligada. */
+  readonly vigiarPagamentos?: (() => Promise<VoltaDoPagamento>) | null;
   /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
   readonly ambiente?: string | undefined;
   /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
@@ -1102,7 +1104,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
       lista,
       gates: gatesDoGuiaNaBase(o.lote),
       revisao,
-      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, sincronizar: o.sincronizarLojas, modelos: o.tratarModelos ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
+      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, sincronizar: o.sincronizarLojas, pagar: o.vigiarPagamentos ?? undefined, modelos: o.tratarModelos ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
     };
   }
   return {
@@ -1390,6 +1392,14 @@ export function registarVoltaDoGuia(log: Pick<Logger, "info" | "warn" | "error">
     if (s.verificados > 0) log.info({ outcome: "es_sincronizado" });
     for (const motivo of new Set(s.falhas)) log.warn({ outcome: "sincronizacao_por_pedir", error_code: motivo });
   }
+  const p = r.pagamento;
+  if (p !== null) {
+    if (p.verdes > 0) log.info({ outcome: "meta_pagamento_verde" });
+    if (p.vermelhos > 0) log.info({ outcome: "meta_pagamento_vermelho" });
+    if (p.limitadas > 0) log.warn({ outcome: "canal_restrito_payment_method" });
+    if (p.soltas > 0) log.info({ outcome: "canal_liberto_payment_method" });
+    for (const motivo of new Set(p.falhas)) log.warn({ outcome: "pagamento_da_loja_por_ler", error_code: motivo });
+  }
   if (r.gatesReconciliados > 0 || r.revisoesAbertas > 0) log.warn({ outcome: "guia_efeitos_reconciliados" });
   for (const passo of r.falhou) log.error({ outcome: `guia_volta_${passo}_falhou`, error_code: `guia_volta_${passo}_falhou` });
 }
@@ -1460,6 +1470,7 @@ export function criarApp(
         NUMERO_POR_CONFIRMAR.exposicao() +
         // KAM-543: a sincronização por pedir e a que ainda não acabou, e o que este processo fechou ou falhou.
         NUMERO_POR_REGISTAR.exposicao() +
+        PAGAMENTO_POR_FECHAR.exposicao() +
         SINCRONIZACAO_POR_PEDIR.exposicao() +
         SINCRONIZACAO_POR_ACABAR.exposicao() +
         METRICAS_DA_COEXISTENCIA.exposicao() +
@@ -1609,6 +1620,8 @@ export async function arrancar(o: {
   readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
   /** Pede e acaba a sincronização das lojas na volta do guia (KAM-543). */
   readonly sincronizarLojas?: () => Promise<VoltaDaSincronizacao>;
+  /** Vigia o pagamento de cada loja à Meta (KAM-544). `null` com a variável desligada. */
+  readonly vigiarPagamentos?: (() => Promise<VoltaDoPagamento>) | null;
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
   /** Os SMS ao dono (KAM-483), que o `lote.ts` conta. */
@@ -1636,6 +1649,7 @@ export async function arrancar(o: {
     ...(o.conferirNumeros === undefined ? {} : { conferirNumeros: o.conferirNumeros }),
     ...(o.tratarModelos === undefined ? {} : { tratarModelos: o.tratarModelos }),
     ...(o.sincronizarLojas === undefined ? {} : { sincronizarLojas: o.sincronizarLojas }),
+    ...(o.vigiarPagamentos === undefined ? {} : { vigiarPagamentos: o.vigiarPagamentos }),
     ...(o.correlacao === undefined ? {} : { correlacao: o.correlacao }),
     // Só com a entrega montada: sem ela ninguém manda o que se escrevesse.
     ...(o.documentos === undefined || o.guia === undefined ? {} : { aviso: new AvisoPelaBase(o.lote) }),

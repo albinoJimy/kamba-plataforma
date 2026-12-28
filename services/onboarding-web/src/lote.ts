@@ -82,7 +82,8 @@ import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR, modelosDasLojas } from "./lote/modelos.ts";
 import { conferenciaDosNumeros } from "./lote/numeros.ts";
 import { sincronizacaoDasLojas } from "./lote/sincronizacao.ts";
-import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./lote/retidos.ts";
+import { vigiaDosPagamentos } from "./lote/cartao.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, PAGAMENTO_POR_FECHAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
@@ -173,6 +174,8 @@ async function principal(): Promise<void> {
       tratarModelos: modelosDasLojas({ lote, cofreDosTokens, env: process.env, log }),
       // KAM-543: os contactos e o histórico de quem ligou o número que já usa.
       sincronizarLojas: sincronizacaoDasLojas({ lote, cofreDosTokens, env: process.env, log }),
+      // KAM-544: a loja tem como pagar à Meta? Desligado sem a `KAMBA_CARTAO_DA_META`.
+      vigiarPagamentos: vigiaDosPagamentos({ lote, cofreDosTokens, env: process.env, log }),
       metricasDoSms,
       lote,
       app,
@@ -303,6 +306,7 @@ async function principal(): Promise<void> {
       void SUSPENSAS.ler(lote, log);
       void NUMERO_POR_CONFIRMAR.ler(lote, log);
       void NUMERO_POR_REGISTAR.ler(lote, log);
+      void PAGAMENTO_POR_FECHAR.ler(lote, log);
       void SINCRONIZACAO_POR_PEDIR.ler(lote, log);
       void SINCRONIZACAO_POR_ACABAR.ler(lote, log);
       void ACTIVACAO_PARADA.ler(lote, log);

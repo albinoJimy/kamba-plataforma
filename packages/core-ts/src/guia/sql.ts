@@ -49,6 +49,7 @@ import {
   ESTADOS_DO_GUIA,
   ITENS_DO_PREFLIGHT,
   MOTIVOS_DE_FALHA,
+  PAGAMENTOS_DA_CONTA,
   TIPO_DO_ITEM,
   type EstadoDoGuia,
   type EstadoGuardado,
@@ -69,6 +70,8 @@ export const SQL_CASO_POR_NUMERO =
 const COLUNAS_DO_GUIA = `g.onboarding_id::text AS onboarding_id, g.estado, g.preflight_at, g.iniciado_at,
   g.motivo, g.tentativa_id, g.phone_number_id, g.waba_id, g.numero_confirmado, g.sincronizado,
   g.actualizado_at, c.preflight,
+  CASE WHEN g.pagamento_waba_id IS DISTINCT FROM g.waba_id OR g.pagamento_declarado_em IS NULL THEN 'por_declarar'
+       WHEN g.pagamento_lido_em >= g.pagamento_declarado_em THEN g.pagamento_lido ELSE 'por_ler' END AS pagamento,
   (SELECT o.registo_motivo FROM platform.channel_onboarding o
     JOIN platform.tenant_channels k ON k.tenant_id = o.tenant_id AND k.id = o.channel_id AND k.waba_id = o.waba_id AND k.channel_mode = 'cloud_only'
     WHERE o.tenant_id = g.tenant_id AND k.phone_number_id = g.phone_number_id AND k.waba_id = g.waba_id AND o.registado_em IS NULL) AS registo_motivo`;
@@ -114,6 +117,15 @@ export const SQL_MARCAR_NUMERO = `UPDATE platform.onboarding_guia
    SET numero_confirmado = true, actualizado_at = now() WHERE onboarding_id = $1`;
 export const SQL_MARCAR_SINCRONIZADO = `UPDATE platform.onboarding_guia
    SET sincronizado = true, actualizado_at = now() WHERE onboarding_id = $1`;
+
+/**
+ * O dono diz que a conta ligada tem cartão (KAM-544). Anular a tentativa faz a volta seguinte ler já. Repetir com a
+ * última leitura sem erro não mexe: a declaração nova punha vermelho um passo fechado, até à leitura seguinte.
+ */
+export const SQL_DECLARAR_PAGAMENTO = `UPDATE platform.onboarding_guia
+   SET pagamento_declarado_em = now(), pagamento_declarado_por = 'dono', pagamento_waba_id = waba_id, pagamento_tentado_em = NULL
+ WHERE onboarding_id = $1 AND waba_id IS NOT NULL
+   AND NOT coalesce(pagamento_waba_id = waba_id AND pagamento_lido = 'limpo' AND pagamento_lido_em >= pagamento_declarado_em, false)`;
 
 /**
  * O abandono dos popups vencidos, **como `kamba_batch`**: todos os tenants, numa
@@ -297,6 +309,7 @@ function guiaDe(l: Linha): EstadoGuardado {
     numeroConfirmado: l["numero_confirmado"] === true,
     sincronizado: l["sincronizado"] === true,
     registoMotivo: textoOuNulo(l["registo_motivo"]),
+    pagamento: deLista(PAGAMENTOS_DA_CONTA, l["pagamento"], "pagamento da conta"),
     actualizadoEm: instanteOuNulo(l["actualizado_at"]) ?? new Date(0),
   };
 }
@@ -396,6 +409,12 @@ export function guiaNaBase(o: OpcoesDoGuiaNaBase): RepositorioDoGuia {
     marcar: async (id, facto) => {
       await noCaso(id, undefined, async (tx) => {
         await tx.query(facto === "numeroConfirmado" ? SQL_MARCAR_NUMERO : SQL_MARCAR_SINCRONIZADO, [id]);
+      });
+    },
+
+    declararPagamento: async (id) => {
+      await noCaso(id, undefined, async (tx) => {
+        await tx.query(SQL_DECLARAR_PAGAMENTO, [id]);
       });
     },
 

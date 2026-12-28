@@ -97,6 +97,23 @@ export {
   SQL_SINCRONIZACAO_POR_PEDIR,
 } from "./sincronizacao.ts";
 export type { OpcoesDaSincronizacao, PedidoDeSincronizacao, VoltaDaSincronizacao } from "./sincronizacao.ts";
+export {
+  CONTAS_POR_VOLTA,
+  HORAS_DE_UMA_LEITURA_LIMPA,
+  LeituraDoPagamentoError,
+  MINUTOS_ENTRE_LEITURAS_DO_PAGAMENTO,
+  SQL_LIMITAR_POR_PAGAMENTO,
+  SQL_PAGAMENTO_POR_FECHAR,
+  SQL_RECLAMAR_PAGAMENTOS,
+  SQL_RECONCILIAR_PAGAMENTO,
+  SQL_SOLTAR_DO_PAGAMENTO,
+  VARIAVEL_DO_CARTAO,
+  lerPagamentoNaMeta,
+  pagamentoDoEstado,
+  quemConfirmaOCartao,
+  vigiarPagamentos,
+} from "./pagamento.ts";
+export type { LeituraDoPagamento, OpcoesDoPagamento, QuemConfirma, VoltaDoPagamento } from "./pagamento.ts";
 export { numeroCoincide } from "./numero.ts";
 export { avaliarPreflight, lerVersao, normalizarNome, versaoPeloMenos } from "./preflight.ts";
 export type { Factos } from "./preflight.ts";
