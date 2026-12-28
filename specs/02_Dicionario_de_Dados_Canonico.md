@@ -7423,7 +7423,7 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 
 ### 3.200 A cópia de segurança dos ficheiros (KAM-568)
 
-*Emendas 1.327 e 1.331, **proposta**.* Sem DDL. A cópia e o restauro estão escritos e provados, por ligar: o destino é um fornecedor em Angola, por contratar (escolha do fundador de 2026-12-28).
+*Emendas 1.327 e 1.332, **proposta**.* Sem DDL. A cópia e o restauro estão escritos e provados, por ligar: o destino é um fornecedor em Angola, por contratar (escolha do fundador de 2026-12-28).
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
