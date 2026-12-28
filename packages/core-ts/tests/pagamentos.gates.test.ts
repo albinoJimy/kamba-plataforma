@@ -346,7 +346,7 @@ describe("gates do worker: o pagamento tardio", () => {
     const veredicto = avaliarGates(
       entrada({ cobranca: { ...COBRANCA, estado: "expirada" } }),
     );
-    assert.deepEqual(veredicto, { tipo: "tardio" });
+    assert.deepEqual(veredicto, { tipo: "tardio", estadoDaCobranca: "expirada" });
     // KAM-289 (3A): o facto **e** a confirmação, como o F-07 do `04`. Só com o
     // facto, o pagamento ficava no registo e a fila limpava-se a seguir.
     assert.deepEqual(
@@ -359,8 +359,25 @@ describe("gates do worker: o pagamento tardio", () => {
     assert.equal(reciboDoVeredicto(veredicto), "processado");
   });
 
+  it("KAM-555: a anulada paga a encomenda viva, e a da encomenda cancelada segue para a devolucao", () => {
+    const viva = avaliarGates(entrada({ cobranca: { ...COBRANCA, estado: "cancelada" } }));
+    assert.deepEqual(viva, { tipo: "tardio", estadoDaCobranca: "cancelada" });
+    assert.deepEqual(
+      escritasDoVeredicto(viva).map((e) => [e.tipo, e.decisao]),
+      [
+        ["pagamento_recebido", "informativo"],
+        ["pagamento_confirmado", "aceite"],
+      ],
+    );
+    const morta = avaliarGates(entrada({ cobranca: { ...COBRANCA, estado: "cancelada", encomendaCancelada: true } }));
+    assert.deepEqual(morta, { tipo: "duplo", gate: "G6", estadoDaCobranca: "cancelada", encomendaCancelada: true });
+    // O valor errado nunca paga, venha de que referencia vier.
+    const errado = avaliarGates(entrada({ cobranca: { ...COBRANCA, estado: "cancelada", amountMinor: 1n } }));
+    assert.deepEqual(escritasDoVeredicto(errado).map((e) => e.tipo), ["pagamento_recebido"]);
+  });
+
   it("test_os_estados_terminais_dao_duplo_e_nao_tardio", () => {
-    for (const estado of ["cancelada", "reembolsada", "falhada", "paga"]) {
+    for (const estado of ["reembolsada", "falhada", "paga"]) {
       const veredicto = avaliarGates(
         entrada({ cobranca: { ...COBRANCA, estado } }),
       );
@@ -396,7 +413,7 @@ describe("gates do worker: o pagamento tardio", () => {
       const veredicto = avaliarGates(entrada({ cobranca: { ...COBRANCA, estado, encomendaCancelada: true } }));
       assert.deepEqual(escritasDoVeredicto(veredicto).map((e) => e.tipo), tipos, estado);
     }
-    for (const estado of ["falhada", "cancelada", "iniciada"]) {
+    for (const estado of ["falhada", "iniciada"]) {
       const veredicto = avaliarGates(
         entrada({ cobranca: { ...COBRANCA, estado } }),
       );

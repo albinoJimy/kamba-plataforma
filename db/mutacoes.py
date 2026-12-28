@@ -12476,6 +12476,21 @@ export const MOVER_MORADAS =""",
      'encomenda.estado == "paga" and preparacao != "pronta":',
      'encomenda.estado == "paga":',
      "tests_agr"),
+    # ------------------------------------------------------------- KAM-555
+    # `test_quem_paga_a_referencia_antiga_paga_a_encomenda_e_a_cobranca_nova_anula_se`.
+    ("referencia antiga: a cobranca anulada nao paga a encomenda",
+     "db/migrations/versions/0196_pagar_uma_cobranca_anulada.py",
+     "    _trocar(NEXT_STATE, EXPIRADA, EXPIRADA_OU_ANULADA)\n", "",
+     "tests_pagamentos"),
+    # `test_paga_pela_referencia_antiga_a_que_ficou_com_uma_parte_expira_depois_de_entregue`.
+    ("referencia antiga: a entrega prende a que ficou por pagar",
+     "db/migrations/versions/0196_pagar_uma_cobranca_anulada.py",
+     "    _trocar(PRENDER, A_ESCRITA, A_ESCRITA_POR_PAGAR)\n", "",
+     "tests_pagamentos"),
+    # `test_o_que_ja_nao_se_recebe`.
+    ("referencia antiga: o dono le que o prazo passou", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    if encomenda not in _POR_PAGAR_OU_FECHADA:\n", "    if False:\n",
+     AGR_UNIT),
     # ------------------------------------------------------------- KAM-540
     ("casos: um tipo de caso novo fica fora de vista", REV_CASOS_POR_VER,
      "r.estado NOT IN ('decidido', 'decidido_final') AND NOT {NOUTRA_LISTA}",

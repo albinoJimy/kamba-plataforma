@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.315"
+versao_dicionario: "1.316"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -37419,6 +37419,53 @@ entradas:
     nomes:
       - "owner_notices"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.192"
+    conceito: "A cobrança anulada que afinal se pagou"
+    canonico: "cancelada → paga, por pagamento_confirmado com decisão aceite"
+    literais:
+      - "cancelada → paga"
+      - "pagamento_confirmado"
+      - "aceite"
+    nomes:
+      - "cancelada"
+      - "paga"
+      - "pagamento_confirmado"
+      - "aceite"
+    nomes_nota:
+      - "pagamento_duplicado"
+    variantes_literais: []
+  - seccao: "3.192"
+    conceito: "O que ainda se podia pagar dela"
+    canonico: "order.paid, lido pelo pay"
+    literais:
+      - "order.paid"
+      - "pay"
+    nomes:
+      - "order.paid"
+      - "pay"
+    nomes_nota:
+      - "emitida"
+    variantes_literais: []
+  - seccao: "3.192"
+    conceito: "A referência que devia ter acabado"
+    canonico: "pay_pagamento_em_cobranca_anulada"
+    literais:
+      - "pay_pagamento_em_cobranca_anulada"
+    nomes:
+      - "pay_pagamento_em_cobranca_anulada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.192"
+    conceito: "Paga por uma, com parte recebida de outra"
+    canonico: "pay_paga_com_parte_recebida_noutra"
+    literais:
+      - "pay_paga_com_parte_recebida_noutra"
+    nomes:
+      - "pay_paga_com_parte_recebida_noutra"
+    nomes_nota:
+      - "pagamento_duplicado"
+      - "order.exception"
     variantes_literais: []
 
 tabelas:
