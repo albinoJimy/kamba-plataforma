@@ -687,6 +687,12 @@ export const INVENTARIO: readonly Entrada[] = [
       "o numero que a Meta diz estar ligado a uma loja, comparado com o do dono (KAM-541). Ficticios, seguidos de zeros",
   },
   {
+    ficheiro: "services/onboarding-web/tests/recuperar.test.ts",
+    ocorrencias: 2,
+    razao:
+      "o numero novo que o dono escreve para voltar a loja sem o telemovel antigo (KAM-556), contra um servico falso. Inventado, 999000601",
+  },
+  {
     ficheiro: "services/worker-canal/tests/entrada.test.ts",
     ocorrencias: 2,
     razao:

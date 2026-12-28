@@ -280,8 +280,9 @@ describe("o inventario deste repositorio", () => {
     // **318 em 70** com o KAM-541: os numeros inventados que a Meta diz estarem ligados a uma loja.
     // **326 em 70** com o KAM-552: os SMS que seguem o numero novo do dono.
     // **328 em 71** com o KAM-543: o contacto de um aviso de historico, que nao pode sair no registo.
-    assert.equal(totalDeclarado(), 328);
-    assert.equal(INVENTARIO.length, 71);
+    // **330 em 72** com o KAM-556: o numero novo do dono que perdeu o telemovel.
+    assert.equal(totalDeclarado(), 330);
+    assert.equal(INVENTARIO.length, 72);
   });
 
   it("nenhuma entrada e de uma pasta inteira", () => {
