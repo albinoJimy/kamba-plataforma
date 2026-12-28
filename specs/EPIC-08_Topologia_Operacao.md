@@ -126,6 +126,8 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-528](tickets/KAM-528.md) | As medições em `staging` fecham as encomendas que pagam, para não limitarem a loja de teste | chore | S | P2 | KAM-493 |
 | [KAM-560](tickets/KAM-560.md) | A reversão de uma instalação repõe também os moldes e os ficheiros que a release mudou | fix | S | P1 | KAM-490 |
 | [KAM-562](tickets/KAM-562.md) | Uma instalação que corre bem fecha o alerta da reversão que falhou antes | fix | S | P2 | KAM-560 |
+| [KAM-568](tickets/KAM-568.md) | Os ficheiros guardados têm cópia de segurança noutro sítio | feature | M | P1 | KAM-011, KAM-079, KAM-105, KAM-566 |
+| [KAM-569](tickets/KAM-569.md) | O disco do servidor de produção fica cifrado, com a base e a fila dentro | feature | M | P1 | KAM-105 |
 
 ---
 
@@ -669,7 +671,7 @@ uma revisão por ticket. Confirmaram-se pelos linters do *backlog* e pelo `make 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-076, ext:KAM-105 |
-| Bloqueia | KAM-083, KAM-085 |
+| Bloqueia | KAM-083, KAM-085, KAM-568 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§8), `../docs/tecnica/08_Seguranca_Conformidade.md` (§6, §11, §13 N2, §15), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, req. 14), ADR-008, ADR-009, ADR-014 |
 

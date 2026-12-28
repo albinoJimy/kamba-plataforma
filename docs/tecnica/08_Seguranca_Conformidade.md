@@ -441,7 +441,7 @@ Por defeito cada PME é responsável e a KAMBÁ é subcontratada (Art. 5.º, 23.
 | Meta (WhatsApp Cloud API) | Canal | Conteúdo, telefone/BSUID | EUA/UE (NÃO VERIFICADO) | Perguntar se exige notificação separada (`E3` Q20) |
 | OpenAI | LLM / STT | Texto minimizado, áudio | EUA | A tratar; retenção zero a confirmar |
 | Google (Gemini) | LLM | Texto minimizado | EUA/UE | Idem |
-| Anthropic | LLM | Texto minimizado | EUA (`inference_geo` 1,1×) | Idem |
+| Anthropic | LLM | Texto minimizado | Qualquer país onde a Anthropic opere; só EUA com o `inference_geo` do KAM-565 (1,1×), por ligar | Idem |
 | Groq | STT | Áudio | EUA | Idem; preferir transcrever em destino já autorizado |
 | Alojamento (Luanda ou JNB/CPT) | Compute, BD, backups | Todos | Angola ou África do Sul | D1/ADR-008 |
 | CDN/WAF (Cloudflare) | Termina TLS, vê tráfego em claro | Conteúdo em trânsito | Global | **Lacuna do doc 11**; ver abaixo |

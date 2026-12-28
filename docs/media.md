@@ -272,7 +272,7 @@ O prazo e a chave do objecto ficam na linha **desde a reserva**: se o processo c
 encontra-o na mesma. E a marcação nunca alonga um prazo: um pedido de apagar que chegue durante a descarga continua a valer. Se a purga já
 tiver levado a linha, o MED apaga o objecto que acabou de escrever.
 
-**O que não está provado.** A cifra em repouso do armazenamento é NÃO VERIFICADO ([`armazenamento.md`](armazenamento.md)), e o
+**O que não está provado.** A cifra em repouso do armazenamento está provada só fora de `staging` ([`evidencia/KAM-566.md`](evidencia/KAM-566.md)), e o
 `tecnica/08` pede-a para conteúdo de conversas: verifica-se antes de ligar a flag em produção. O que a imagem mostra não se analisa:
 um documento de identidade ou uma terceira pessoa ficam guardados como qualquer outra. Não há tecto de imagens por contacto.
 
@@ -283,7 +283,7 @@ um documento de identidade ou uma terceira pessoa ficam guardados como qualquer 
    o colega no Chatwoot. Até haver a imagem na passagem a uma pessoa, guardá-las 90 dias não tem finalidade.
 3. **A legenda fica na `agent_messages`**, como qualquer texto do cliente, e sai com ela aos 91 dias (KAM-564).
 4. O aviso ao cliente e o «Saber mais» não falam de imagens nem do prazo, e a pergunta antes de apagar os dados não as menciona.
-5. A cifra em repouso por provar, um tecto de imagens por contacto, e o antivírus do `tecnica/08` §4.2.
+5. A cifra em repouso por medir em `staging` (KAM-566), um tecto de imagens por contacto, e o antivírus do `tecnica/08` §4.2.
 6. A exportação ao titular não inclui as imagens nem o diz, e nenhum processo aplica ainda o `privacy.erasure_requested`.
 7. ~~Uma retenção legal perdia as imagens quando o contacto se fundia noutro.~~ Corrigido no KAM-570: segue as fichas que se juntam.
 8. O parecer do KAM-104: fundamento, prazo, documentos de identidade, terceiros, e se quem já aceitou tem de aceitar outra vez.
@@ -324,3 +324,4 @@ o ficheiro abre-se na página do pagamento) e o `agr` no fim, que é quem convid
 | 1.3 | 2026-12-25 | KAM-402: o PDF e a nova tentativa de descarga de um comprovativo, e quem o lê (§12.1). |
 | 1.4 | 2026-12-28 | KAM-564: a `inbound_events` passou a ter purga (§12). |
 | 1.5 | 2026-12-28 | KAM-570: a retenção legal segue as fichas juntas (§12). |
+| 1.6 | 2026-12-28 | KAM-566: o §12 diz o que está provado da cifra em repouso. |

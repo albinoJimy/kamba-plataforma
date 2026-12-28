@@ -132,7 +132,7 @@ subprocessadores:
     designacao: Anthropic
     funcao: LLM
     dados_pessoais: texto minimizado
-    pais_hipotese: EUA
+    pais_hipotese: EUA e outros países onde a Anthropic opere
     pais_verificado: false
     estado: pendente
     finalidades:
@@ -161,7 +161,9 @@ subprocessadores:
       uma finalidade distinta para a APD. A `classificacao_de_conteudo` e a do
       mesmo classificador quando le os temas e as legendas que o modulo
       `social` gera para a loja (KAM-121, pelo precedente da opcao B), com a
-      categoria e o nome da marca, pelo mesmo `screening-nano`.
+      categoria e o nome da marca, pelo mesmo `screening-nano`. O pais so volta
+      a «EUA» com a `regiao: us` do KAM-565 ligada: sem ela, a Anthropic corre
+      o modelo em qualquer pais onde opere.
 
   - nome: groq
     designacao: Groq

@@ -250,7 +250,7 @@ groups:
       # orcamento **ja esgotou**. E mais tarde do que o pedido, e a diferenca
       # importa: aos 80% ha tempo de agir, no esgotamento ja ha turnos em modo
       # deterministico. O LiteLLM nao expoe para aqui a fraccao consumida; so o
-      # desfecho `budget_exhausted` chega ao AGR.
+      # desfecho `budget_exhausted` chega ao AGR. O aviso aos 80% e o `orcamento_do_modelo_perto` (KAM-571).
       #
       # Ver tambem o RB-K09 quando o consumo sobe sem que o volume de conversas
       # o explique: o §13 separa «LLM em baixo» de «denial of wallet», e o sinal
@@ -263,7 +263,7 @@ groups:
           componente: agr
         annotations:
           resumo: Chamada ao LLM recusada por orcamento esgotado.
-          limite: Dispara no esgotamento, nao aos 80% do budget diario.
+          limite: Dispara no esgotamento; aos 80% dispara o orcamento_do_modelo_perto.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
 
       # ------------------------------------------- NAO SAO DO §9.2 (KAM-037)
@@ -1001,6 +1001,42 @@ groups:
         annotations:
           resumo: Ninguem esta a contar as lojas aprovadas que nao nascem; uma parada nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/loja-por-nascer.md
+
+      # ---------------------------------- o tecto do modelo, loja a loja (KAM-571, RB-K03)
+      #
+      # Le-se no LiteLLM, de cinco em cinco minutos. O `llm_sem_budget` conta chamadas ja recusadas, e so existe
+      # depois de um cliente escrever; estas veem o gasto. As leituras que falhem ate 15 minutos nao resolvem o alerta.
+      - alert: orcamento_do_modelo_perto
+        expr: 'max(llm_orcamento_lojas{estado="perto"}) > 0'
+        for: 0m
+        keep_firing_for: 15m
+        labels:
+          severity: P3
+          componente: agr
+        annotations:
+          resumo: Ha lojas que gastaram 80 por cento ou mais do limite do modelo. Que lojas sao, diz o registo do onboarding-lote.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+
+      - alert: orcamento_do_modelo_esgotado
+        expr: 'max(llm_orcamento_lojas{estado="esgotado"}) > 0'
+        for: 0m
+        keep_firing_for: 15m
+        labels:
+          severity: P2
+          componente: agr
+        annotations:
+          resumo: Ha lojas com o limite do modelo esgotado. Respondem so com menus ate o ciclo recomecar ou alguem o subir.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+
+      - alert: orcamento_do_modelo_por_medir
+        expr: 'absent(llm_orcamento_lojas)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: agr
+        annotations:
+          resumo: Ninguem esta a ler o gasto das lojas no modelo; uma perto do limite nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
 
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #

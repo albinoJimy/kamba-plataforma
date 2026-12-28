@@ -463,6 +463,75 @@ class TestOConjuntoDeStaging(_ComCopia):
                     llm_config.ler(self.raiz, self.STAGING)
                 self._reescrever(self.STAGING.aliases, f"    sem_temperatura: {valor}\n", "    sem_temperatura: true\n")
 
+    def _com_regiao(self, valor: str) -> None:
+        self._reescrever(
+            self.STAGING.aliases, "    sem_temperatura: true\n", f"    sem_temperatura: true\n    regiao: {valor}\n"
+        )
+
+    def test_a_regiao_vai_so_na_linha_que_a_pede(self) -> None:
+        """KAM-565: o `inference_geo` da Anthropic, na forma que o proxy passa ao corpo."""
+        self.assertNotIn("inference_geo", self._texto(self.STAGING.config))
+        self._com_regiao("us")
+        texto = llm_config.render(llm_config.ler(self.raiz, self.STAGING), self.STAGING)
+        entrada = texto[texto.index("  - model_name: screening-nano\n"):].split("    model_info:")[0]
+        self.assertIn("      inference_geo: us\n", entrada)
+        self.assertEqual(texto.count("inference_geo"), 1)
+
+    def test_ligar_a_regiao_sem_bump_falha(self) -> None:
+        self._com_regiao("us")
+        self.assertTrue(any("versao" in a for a in llm_cli.check(self.raiz)))
+
+    def test_a_regiao_sem_o_factor_no_preco_e_achado(self) -> None:
+        self._com_regiao("us")
+        precos = self.raiz / self.STAGING.pasta / "precos.yaml"
+        for factor, achado in (("1.1", False), ("1", True), ("11", True)):
+            with self.subTest(factor):
+                precos.write_text(re.sub(r'factor_us: ".*"', f'factor_us: "{factor}"', precos.read_text("utf-8")), "utf-8")
+                self.assertEqual(any("factor_us" in a for a in llm_cli.check(self.raiz)), achado)
+
+    def _tarifa_no_config(self) -> set[str]:
+        self.assertEqual(llm_cli.escrever(self.raiz), 0)
+        texto = (self.raiz / self.STAGING.config).read_text("utf-8")
+        return set(re.findall(r"^      (\w*cost\w*: .*)$", texto, re.MULTILINE))
+
+    def test_o_proxy_recebe_a_tarifa_do_modelo(self) -> None:
+        # KAM-567: sem ela o LiteLLM contava zero, e o tecto da chave nunca travava.
+        self.assertEqual(
+            self._tarifa_no_config(),
+            {
+                "input_cost_per_token: 0.0000001",
+                "cache_read_input_token_cost: 0.00000001",
+                "output_cost_per_token: 0.0000005",
+            },
+        )
+
+    def test_a_tarifa_da_regiao_leva_o_factor(self) -> None:
+        self._com_regiao("us")
+        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.2.0"', 'versao: "1.3.0"')
+        self.assertIn("input_cost_per_token: 0.00000011", self._tarifa_no_config())
+
+    def test_um_modelo_sem_tarifa_e_recusado(self) -> None:
+        self._reescrever(f"{self.STAGING.pasta}/precos.yaml", "modelo: claude-haiku-5-5", "modelo: outro")
+        with self.assertRaisesRegex(llm_config.AliasesInvalidos, "tecto de gasto"):
+            llm_cli.escrever(self.raiz)
+
+    def test_uma_tarifa_que_muda_pede_escrever_e_nao_bump(self) -> None:
+        self._reescrever(f"{self.STAGING.pasta}/precos.yaml", 'entrada: "0.10"', 'entrada: "0.20"')
+        self.assertTrue(any("precos.yaml" in x for x in llm_cli.check(self.raiz)))
+        self.assertIn("input_cost_per_token: 0.0000002", self._tarifa_no_config())
+        self.assertEqual(llm_cli.check(self.raiz), [])
+
+    def test_uma_regiao_que_nao_existe_no_fornecedor_e_recusada(self) -> None:
+        self._com_regiao("eu")
+        with self.assertRaisesRegex(llm_config.AliasesInvalidos, "regiao: eu"):
+            llm_config.ler(self.raiz, self.STAGING)
+
+    def test_a_regiao_num_fornecedor_que_a_ignora_e_recusada(self) -> None:
+        linha = "    fornecedor: openai\n"
+        self._reescrever(llm_config.ALIASES, linha, linha + "    regiao: us\n")
+        with self.assertRaisesRegex(llm_config.AliasesInvalidos, "openai"):
+            llm_config.ler(self.raiz)
+
     def test_os_precos_de_staging_passam_pelo_lint(self) -> None:
         self._reescrever(f"{self.STAGING.pasta}/precos.yaml", 'entrada: "0.10"', 'entrada: "O.10"')
         self.assertTrue(any(self.STAGING.pasta in a for a in llm_cli.check(self.raiz)))

@@ -113,6 +113,8 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-509](tickets/KAM-509.md) | O colega que recebe a conversa lê porque o chamaram e em que ponto está o pedido, em palavras normais | fix | S | P2 | KAM-409 |
 | [KAM-561](tickets/KAM-561.md) | Um aviso ao cliente calado no momento do envio volta a sair logo, em vez de esperar pela varredura | fix | S | P1 | KAM-475 |
 | [KAM-563](tickets/KAM-563.md) | Quem pede o comprovativo com o modelo em baixo recebe o pedido dele, e não uma desculpa do catálogo | fix | S | P2 | KAM-407 |
+| [KAM-567](tickets/KAM-567.md) | O tecto de gasto do modelo trava, também com o Claude Haiku 5.5 | fix | S | P1 | KAM-247 |
+| [KAM-571](tickets/KAM-571.md) | Quem opera sabe que uma loja está a acabar o limite do modelo antes de ela ficar só com menus | feature | S | P2 | KAM-567 |
 
 ---
 
@@ -1412,7 +1414,7 @@ Testes: unit, integração, isolamento, idempotência. PR com o template §7. Co
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-001, KAM-002, KAM-010, KAM-069 |
-| Bloqueia | KAM-031, KAM-033, KAM-036, KAM-049, KAM-063, KAM-081, KAM-087, KAM-088, KAM-091, KAM-107, KAM-112, KAM-121, KAM-231, KAM-247, KAM-275, KAM-359 |
+| Bloqueia | KAM-031, KAM-033, KAM-036, KAM-049, KAM-063, KAM-081, KAM-087, KAM-088, KAM-091, KAM-107, KAM-112, KAM-121, KAM-231, KAM-247, KAM-275, KAM-359, KAM-565 |
 | Responsável sugerido | Engenheiro de Plataforma (LLM) |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§13, §14), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§14, `dat.llm_call_log`), ADR-005, ADR-008, ADR-018, `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.7, §3) |
 
@@ -5450,7 +5452,7 @@ services/agr/tests.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-030, KAM-233 |
-| Bloqueia | KAM-249, KAM-250 |
+| Bloqueia | KAM-249, KAM-250, KAM-567 |
 | Responsável sugerido | Engenheiro de Runtime/IA, com o Engenheiro de Plataforma (TEN) |
 | Documentos de referência | `../docs/evidencia/KAM-233.md` §2 e §3, `../infra/llm/chaves.py`, `../infra/compose/docker-compose.llm.yml`, `../infra/compose/docker-compose.prod.yml`, blocos KAM-030, KAM-091 e KAM-233 |
 
@@ -7898,7 +7900,7 @@ Testes: a suite do AGR e o lint_cliente.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-030, KAM-033, KAM-037 |
-| Bloqueia | KAM-363, KAM-364 |
+| Bloqueia | KAM-363, KAM-364, KAM-565 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../services/agr/src/kamba_agr/__main__.py` (`grafo_porta_por_ligar`, `llm_gateway_pronto`), `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`Dependencias.classificador`, `classificador_de_guarda`, `classify`), `../services/agr/src/kamba_agr/degradacao.py`, `../docs/tecnica/02` §15.1, §8.4 |
 

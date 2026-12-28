@@ -37,7 +37,8 @@
 # Fecha, e nao abre: um segredo em falta, vazio, com um caracter fora do ASCII
 # imprimivel, ou os dois pares com a mesma chave de acesso, e o processo sai
 # sem escrever nada. Sem o ficheiro, o `-s3.config` do `command` nao arranca o
-# S3. Os valores nunca vao para a saida.
+# S3. Os valores nunca vao para a saida. A KEK da cifra
+# em repouso (KAM-566) confere-se aqui, pela mesma razao.
 set -eu
 umask 077
 
@@ -79,6 +80,15 @@ case "$BUCKET" in
 esac
 # A mesma chave de acesso nos dois pares fazia do painel o administrador.
 [ "$ADMIN_CHAVE" != "$PAINEL_CHAVE" ] || falhar "os dois pares tem a mesma chave de acesso"
+
+# KAM-566: a KEK com que o servidor embrulha a chave de cada objecto. A 4.48
+# le-a do ambiente (`WEED_S3_SSE_KEK`, 64 hexadecimais) e nunca a escreve em
+# `/data`. Sem ela arrancava na mesma e recusava cada escrita com 500: aqui
+# fecha no arranque, onde se ve. Fica no ambiente, porque e o `weed` que a le.
+case "${WEED_S3_SSE_KEK:-}" in
+  '' | *[!0-9a-fA-F]*) falhar "WEED_S3_SSE_KEK em falta ou fora do hexadecimal" ;;
+esac
+[ "${#WEED_S3_SSE_KEK}" -eq 64 ] || falhar "WEED_S3_SSE_KEK sem 64 caracteres"
 
 mkdir -p "$PASTA"
 # A politica vai como texto JSON dentro do JSON: as aspas dela escapam-se.

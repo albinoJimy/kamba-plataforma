@@ -699,7 +699,8 @@ describe("a criação de lojas pelo processo verdadeiro (KAM-530)", () => {
 
   it("KAM-530: sem uma das configurações o processo diz qual falta, arranca, e não começa loja nenhuma", async () => {
     const l = await registo();
-    const pedidos = () => m.llm.pedidos.length + m.chatwoot.pedidos.length;
+    // Um `/key/list` não começa nada: a leitura dos tectos (KAM-571) faz um ao arrancar.
+    const pedidos = () => m.llm.pedidos.filter((x) => x !== "/key/list").length + m.chatwoot.pedidos.length;
     const antes = pedidos();
     const p = await arrancar({ KAMBA_LLM_MENSALIDADE_USD_FREE: "" });
     let metricas = "";

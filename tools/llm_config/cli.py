@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 from . import (
     CONJUNTOS,
@@ -104,7 +105,7 @@ def _escrever_um(raiz: Path, conjunto: Conjunto) -> None:
                 f"{f_aliases} e volte a correr este comando"
             )
 
-    _escrever_lf(raiz / f_config, render(dados, conjunto))
+    _escrever_lf(raiz / f_config, render(dados, conjunto, _tarifas(raiz, conjunto)))
     _escrever_lf(raiz / f_lock, _texto_do_lock(versao, agora, conjunto))
     print(f"llm_config: {f_config} e {f_lock} escritos (versao {versao})")
 
@@ -126,15 +127,19 @@ def _check_um(raiz: Path, conjunto: Conjunto) -> list[str]:
     versao = str(dados["versao"])
 
     caminho_config = raiz / f_config
-    esperado = render(dados, conjunto)
+    try:
+        tarifas = _tarifas(raiz, conjunto)
+    except AliasesInvalidos as excepcao:
+        return [str(excepcao)]
+    esperado = render(dados, conjunto, tarifas)
     if not caminho_config.is_file():
         achados.append(
             f"{f_config} nao existe. Corra `python -m llm_config --root . escrever`"
         )
     elif caminho_config.read_text(encoding="utf-8") != esperado:
         achados.append(
-            f"{f_config} nao corresponde a {f_aliases}: o proxy serviria um modelo que o "
-            "artefacto versionado nao nomeia. Corra "
+            f"{f_config} nao corresponde a {f_aliases} e ao precos.yaml: o proxy serviria um modelo, ou "
+            "contaria um gasto, que os dois nao dizem. Corra "
             "`python -m llm_config --root . escrever`"
         )
 
@@ -148,7 +153,7 @@ def _check_um(raiz: Path, conjunto: Conjunto) -> list[str]:
         achados.append(f"{f_lock}: ilegivel: {excepcao}")
         return achados
 
-    achados += _achados_dos_precos(raiz, conjunto)
+    achados += _achados_dos_precos(raiz, conjunto, tarifas)
 
     agora = impressao(dados, conjunto)
     guardado = str(lock.get("sha256", ""))
@@ -174,7 +179,41 @@ def _check_um(raiz: Path, conjunto: Conjunto) -> list[str]:
     return achados
 
 
-def _achados_dos_precos(raiz: Path, conjunto: Conjunto = PROD) -> list[str]:
+def _modulo_dos_precos() -> Any:
+    """O calculo de precos do projecto, que o AGR tambem usa."""
+    import sys as _sys
+
+    # A partir da arvore onde **esta ferramenta** vive, e nao da arvore que ela
+    # linta. O calculo de precos e codigo do projecto (`kamba_agr.llm.precos`,
+    # a mesma implementacao que o AGR usa, de proposito); o `llm/precos.yaml` e
+    # dado da arvore-alvo. Confundir os dois fazia o `raiz` de um teste — que e
+    # uma arvore temporaria com `llm/` e mais nada — nao ter onde achar o
+    # modulo: tres baterias so passavam onde o `services/agr/src` estivesse no
+    # `sys.path` por outra via, e nesta maquina estava, por um `kamba.pth` do
+    # `.venv` feito a mao. No *runner* nao estava.
+    servicos = str(Path(__file__).resolve().parents[2] / "services" / "agr" / "src")
+    if servicos not in _sys.path:
+        _sys.path.insert(0, servicos)
+    from kamba_agr.llm import precos
+
+    return precos
+
+
+def _tarifas(raiz: Path, conjunto: Conjunto) -> dict[tuple[str, str], Any]:
+    """O `precos.yaml` do conjunto. `AliasesInvalidos` com o caminho se nao se conseguir ler."""
+    precos_mod = _modulo_dos_precos()
+    ficheiro = f"{conjunto.pasta}/{precos_mod.FICHEIRO}"
+    if not (raiz / ficheiro).is_file():
+        raise AliasesInvalidos(f"{ficheiro} nao existe")
+    try:
+        return precos_mod.carregar(raiz / conjunto.pasta)
+    except Exception as excepcao:  # noqa: BLE001 — a razao vai na mensagem
+        raise AliasesInvalidos(f"{ficheiro}: {excepcao}") from excepcao
+
+
+def _achados_dos_precos(
+    raiz: Path, conjunto: Conjunto, tabela: dict[tuple[str, str], Any]
+) -> list[str]:
     """O `llm/precos.yaml` tambem passa por maquina antes do arranque.
 
     **Nao passava, e e o ficheiro que decide o `custo_usd` de toda a linha de
@@ -189,32 +228,7 @@ def _achados_dos_precos(raiz: Path, conjunto: Conjunto = PROD) -> list[str]:
     O que se verifica e que se le, que as linhas estao completas, e que nenhuma
     tarifa **que um alias usa** esta expirada.
     """
-    import sys as _sys
-
-    # A partir da arvore onde **esta ferramenta** vive, e nao da arvore que ela
-    # linta. O calculo de precos e codigo do projecto (`kamba_agr.llm.precos`,
-    # a mesma implementacao que o AGR usa, de proposito); o `llm/precos.yaml` e
-    # dado da arvore-alvo. Confundir os dois fazia o `raiz` de um teste — que e
-    # uma arvore temporaria com `llm/` e mais nada — nao ter onde achar o
-    # modulo: tres baterias so passavam onde o `services/agr/src` estivesse no
-    # `sys.path` por outra via, e nesta maquina estava, por um `kamba.pth` do
-    # `.venv` feito a mao. No *runner* nao estava.
-    servicos = str(Path(__file__).resolve().parents[2] / "services" / "agr" / "src")
-    if servicos not in _sys.path:
-        _sys.path.insert(0, servicos)
-    try:
-        from kamba_agr.llm import precos as precos_mod
-    except ImportError as excepcao:  # pragma: no cover — arvore incompleta
-        return [f"nao se conseguiu ler o calculo de precos: {excepcao}"]
-
-    pasta = raiz / conjunto.pasta
-    if not (pasta / precos_mod.FICHEIRO).is_file():
-        return [f"{conjunto.pasta}/{precos_mod.FICHEIRO} nao existe"]
-    try:
-        tabela = precos_mod.carregar(pasta)
-    except Exception as excepcao:  # noqa: BLE001 — a razao vai na mensagem
-        return [f"{conjunto.pasta}/{precos_mod.FICHEIRO}: {excepcao}"]
-
+    precos_mod = _modulo_dos_precos()
     dados = ler(raiz, conjunto)
     em_uso = {
         (str(f["fornecedor"]), str(f["modelo"])) for f in dados["fornecedores"]
@@ -223,7 +237,13 @@ def _achados_dos_precos(raiz: Path, conjunto: Conjunto = PROD) -> list[str]:
         precos_mod.sem_expirados(tabela, em_uso)
     except Exception as excepcao:  # noqa: BLE001 — a razao vai na mensagem
         return [str(excepcao)]
-    return []
+    # KAM-565: uma regiao custa mais, e sem o factor o custo registado ficava abaixo do pago.
+    return [
+        f"{conjunto.pasta}/{precos_mod.FICHEIRO}: {f['fornecedor']}/{f['modelo']} pede a regiao "
+        f"{f['regiao']!r} e a linha dele nao diz o 'factor_us'"
+        for f in dados["fornecedores"]
+        if f.get("regiao") and (preco := tabela.get((str(f["fornecedor"]), str(f["modelo"])))) and preco.factor_us == 1
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:

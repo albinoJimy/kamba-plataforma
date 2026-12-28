@@ -403,7 +403,7 @@ CASOS: tuple[Caso, ...] = (
         "um item `por_cobrir` perde o credor",
         lambda c: c.trocar(
             lint.COBERTURA,
-            r'^    credor: "o fundador \(D6\)"$',
+            r'^    credor: "KAM-568"$',
             '    credor: "—"',
         ),
     ),

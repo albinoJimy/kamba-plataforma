@@ -321,6 +321,8 @@ class TestRepositorio(unittest.TestCase):
         "services/onboarding-web/src/lote/conversas.ts",
         "services/onboarding-web/src/lote/documentos/ciclo.ts",
         "services/onboarding-web/src/lote/modelos.ts",
+        # KAM-571: as lojas a acabar o tecto do modelo, servidas pelo mesmo lote.
+        "services/onboarding-web/src/lote/orcamentos.ts",
         "services/onboarding-web/src/lote/retidos.ts",
         # KAM-530: as lojas aprovadas que nao nascem, servidas pelo lote na 3014.
         "services/onboarding-web/src/lote/provisionamento.ts",

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import pathlib
+import tempfile
 import unittest
 from decimal import Decimal
 
@@ -145,6 +146,23 @@ class TestOFicheiroDePrecos(unittest.TestCase):
             with self.subTest(chave=chave):
                 self.assertIn(preco.estado, ("CONFIRMADO", "INDICIO", "NAO VERIFICADO"))
                 self.assertTrue(preco.fonte.strip(), "toda a linha nomeia a fonte")
+
+    def test_uma_tarifa_que_nao_trava_o_tecto_e_recusada(self) -> None:
+        """O proxy soma o gasto por esta tabela: a zero, nenhum tecto trava (KAM-567)."""
+        original = (_pasta() / precos.FICHEIRO).read_text(encoding="utf-8")
+        for campo, antes in (("entrada", "0.10"), ("cache", "0.01"), ("saida", "0.50")):
+            for mau in ("0", "-0.10", "NaN", "Infinity"):
+                if campo == "cache" and mau == "0":
+                    continue
+                linha = f'{campo}: "{antes}"'
+                self.assertIn(linha, original)
+                with self.subTest(campo=campo, valor=mau), tempfile.TemporaryDirectory() as pasta:
+                    destino = pathlib.Path(pasta) / precos.FICHEIRO
+                    destino.write_text(
+                        original.replace(linha, f'{campo}: "{mau}"'), encoding="utf-8"
+                    )
+                    with self.assertRaises(precos.PrecoInvalido):
+                        precos.carregar(pathlib.Path(pasta))
 
     def test_as_linhas_do_google_sao_indicio(self) -> None:
         """O `E4` §3.3 e resumo de WebFetch: nao se promove a CONFIRMADO."""

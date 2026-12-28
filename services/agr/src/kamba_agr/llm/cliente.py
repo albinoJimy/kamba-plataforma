@@ -607,8 +607,15 @@ class ClienteDeLlm:
         if incoerente:
             self._metricas.contar(metricas_mod.METRICA_LLM_CONTAGEM_INCOERENTE)
         preco = self._precos.get((servido, modelo))
+        pedida = dict(zip(alias.fornecedores, alias.regioes, strict=False)).get(servido)
+        usada = _regiao(corpo)
+        if pedida is not None and usada != pedida:
+            self._metricas.contar(metricas_mod.METRICA_LLM_REGIAO_DIVERGENTE)
         try:
-            custo = precos_mod.custo(preco, tokens_in, tokens_out, tokens_cache)
+            # Sem regiao na resposta, conta a pedida: antes a mais do que a menos.
+            custo = precos_mod.custo(
+                preco, tokens_in, tokens_out, tokens_cache, regiao=usada or pedida
+            )
         except precos_mod.PrecoInvalido:
             # **O unico ponto do caminho de sucesso que levantava**, e levantava
             # depois de o fornecedor ter respondido e **antes** de se gravar a
@@ -811,6 +818,13 @@ def _vectores(corpo: Any, quantos: int) -> tuple[tuple[float, ...], ...] | None:
     if sorted(por_indice) != list(range(quantos)):
         return None
     return tuple(por_indice[i] for i in range(quantos))
+
+
+def _regiao(corpo: Any) -> str | None:
+    """Onde o fornecedor diz ter corrido o modelo (`usage.inference_geo`, KAM-565)."""
+    uso = corpo.get("usage") if isinstance(corpo, dict) else None
+    regiao = uso.get("inference_geo") if isinstance(uso, dict) else None
+    return regiao if isinstance(regiao, str) and regiao else None
 
 
 def _contagens(corpo: Any) -> tuple[int, int, int, bool]:

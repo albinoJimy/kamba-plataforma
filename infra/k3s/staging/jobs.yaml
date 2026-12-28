@@ -457,18 +457,18 @@ jobs:
       O serviço de pagamentos (KAM-278) já fundiu e não a corre: o ProcessoDaCobranca só é construído nos ensaios.
       Falta o processo que o chama; credores KAM-058 (régua) e KAM-059 (cobrança da plataforma).
   - nome: varredura-dos-orcamentos-llm
-    estado: por_agendar
+    estado: ciclo_proprio
+    servico: onboarding-lote
     ponto_de_entrada:
-      ficheiro: infra/llm/chaves.py
-      simbolo: def orcamentos
+      ficheiro: services/onboarding-web/src/lote/orcamentos.ts
+      simbolo: export class OrcamentosDasLojas
     papeis: []
-    periodicidade: não escrita; «falta agendar o orcamentos» (bloco KAM-275 no EPIC-03)
-    fonte: infra/llm/chaves.py (o subcomando orcamentos, que sai com 1 acima de 80 %)
-    corre_hoje: em lado nenhum
-    quem_chama: ninguém
-    razao: >-
-      Tem linha de comando mas não está em imagem nenhuma (infra/ não é copiado), e precisa da chave mestra do
-      LiteLLM; o tecto que conta em staging é o da conta do fornecedor (KAM-275).
+    periodicidade: de cinco em cinco minutos (INTERVALO_DOS_ORCAMENTOS_MS, proposta)
+    fonte: services/onboarding-web/src/lote/orcamentos.ts (KAM-571)
+    corre_hoje: >-
+      no Deployment onboarding-lote, um ciclo com setInterval que lê o gasto no LiteLLM; não toca na base. O comando
+      infra/llm/chaves.py orcamentos fica para correr à mão
+    quem_chama: o próprio processo
   - nome: churn-e-orcamento-do-tenant
     estado: por_agendar
     ponto_de_entrada:

@@ -239,6 +239,7 @@ import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./int
 import { SEM_DONO } from "./cofre.ts";
 import { CONVERSAS_DO_ATENDIMENTO } from "./conversas.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
+import { ORCAMENTOS } from "./orcamentos.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
 import { MODELOS_PARADOS, MODELO_POR_APROVAR } from "./modelos.ts";
@@ -1490,6 +1491,8 @@ export function criarApp(
         // KAM-530: as lojas aprovadas que não nascem, e os passos da criação.
         LOJAS_PARADAS.exposicao() +
         METRICAS_DA_SAGA.exposicao() +
+        // KAM-571: as lojas que estão a acabar o tecto de gasto do modelo.
+        ORCAMENTOS.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-514: as credenciais do cofre que nada na base aponta.

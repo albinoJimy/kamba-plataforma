@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.324"
+versao_dicionario: "1.330"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38123,6 +38123,99 @@ entradas:
       - "conversas_do_chatwoot_por_medir"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.197"
+    conceito: "Região pedida a um fornecedor de LLM"
+    canonico: "regiao numa linha de fornecedores do aliases.yaml, com o valor us"
+    literais:
+      - "regiao"
+      - "fornecedores"
+      - "aliases.yaml"
+      - "us"
+    nomes:
+      - "regiao"
+      - "fornecedores"
+      - "aliases.yaml"
+      - "us"
+    nomes_nota:
+      - "inference_geo"
+    variantes_literais: []
+  - seccao: "3.197"
+    conceito: "Quanto custa a mais"
+    canonico: "factor_us numa linha do precos.yaml"
+    literais:
+      - "factor_us"
+      - "precos.yaml"
+    nomes:
+      - "factor_us"
+      - "precos.yaml"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.197"
+    conceito: "Chamadas sem a região confirmada"
+    canonico: "agr_llm_regiao_divergente_total"
+    literais:
+      - "agr_llm_regiao_divergente_total"
+    nomes:
+      - "agr_llm_regiao_divergente_total"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.198"
+    conceito: "Chave-mestra da cifra dos ficheiros"
+    canonico: "storage_sse_kek, lida como KAMBA_SECRET_STORAGE_SSE_KEK: 64 caracteres hexadecimais"
+    literais:
+      - "storage_sse_kek"
+      - "KAMBA_SECRET_STORAGE_SSE_KEK"
+    nomes:
+      - "storage_sse_kek"
+      - "KAMBA_SECRET_STORAGE_SSE_KEK"
+    nomes_nota:
+      - "staging"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.198"
+    conceito: "Escrita que o servidor não disse ter cifrado"
+    canonico: "SemCifraEmRepouso, código do ArmazenamentoIndisponivelError"
+    literais:
+      - "SemCifraEmRepouso"
+      - "ArmazenamentoIndisponivelError"
+    nomes:
+      - "SemCifraEmRepouso"
+      - "ArmazenamentoIndisponivelError"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.199"
+    conceito: "Preço de um modelo no proxy"
+    canonico: "input_cost_per_token, cache_read_input_token_cost e output_cost_per_token no litellm.config.yaml"
+    literais:
+      - "input_cost_per_token"
+      - "cache_read_input_token_cost"
+      - "output_cost_per_token"
+      - "litellm.config.yaml"
+    nomes:
+      - "input_cost_per_token"
+      - "cache_read_input_token_cost"
+      - "output_cost_per_token"
+      - "litellm.config.yaml"
+    nomes_nota:
+      - "precos.yaml"
+      - "factor_us"
+    variantes_literais: []
+  - seccao: "3.200"
+    conceito: "Cópia dos ficheiros"
+    canonico: "«cópia dos ficheiros», a linha «objectos do STO» do infra/backup/cobertura.yaml"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "storage_sse_kek"
+    variantes_literais: []
+  - seccao: "3.201"
+    conceito: "Cifra do disco"
+    canonico: "«cifra do disco»"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "_enc"
+    variantes_literais: []
   - seccao: "3.202"
     conceito: "As fichas de um cliente, juntas"
     canonico: "platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)"
@@ -38137,6 +38230,35 @@ entradas:
       - "contacts.merged_into"
       - "kamba_batch"
       - "contacts"
+    variantes_literais: []
+  - seccao: "3.203"
+    conceito: "Lojas a acabar o tecto"
+    canonico: "llm_orcamento_lojas{estado}"
+    literais:
+      - "llm_orcamento_lojas{estado}"
+    nomes:
+      - "llm_orcamento_lojas"
+      - "estado"
+    nomes_nota:
+      - "perto"
+      - "d"
+      - "esgotado"
+    variantes_literais: []
+  - seccao: "3.203"
+    conceito: "A loja que mudou de estado, no registo"
+    canonico: "outcome orcamento_do_modelo_perto e orcamento_do_modelo_esgotado, com tenant_id"
+    literais:
+      - "outcome"
+      - "orcamento_do_modelo_perto"
+      - "orcamento_do_modelo_esgotado"
+      - "tenant_id"
+    nomes:
+      - "outcome"
+      - "orcamento_do_modelo_perto"
+      - "orcamento_do_modelo_esgotado"
+      - "tenant_id"
+    nomes_nota:
+      - "orcamentos_por_ler"
     variantes_literais: []
 
 tabelas:

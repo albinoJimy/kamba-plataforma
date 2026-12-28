@@ -135,7 +135,7 @@ A aritmética, porque é fácil de errar e eu errei-a: as 8 regras cobrem **4 da
 | `fila_de_entrada_a_crescer` | P2 | linha 2 | RB-K03 | Mede **profundidade**, não a idade do mais antigo |
 | `fila_do_agente_a_crescer` | P2 | linha 2 | RB-K03 | Idem, do lado do AGR |
 | `latencia_de_resposta_alta` | P2 | linha 3 | RB-K03 | **Último** valor com guarda de trânsito, não um p95 |
-| `llm_sem_budget` | P3 | linha 10 | RB-K03 | Dispara no **esgotamento**, não aos 80% |
+| `llm_sem_budget` | P3 | linha 10 | RB-K03 | Dispara no **esgotamento**, não aos 80%; aos 80% do tecto mensal dispara o `orcamento_do_modelo_perto` (KAM-571) |
 | `degradacao_acima_do_limiar` | P2 | **não** (KAM-037) | `degradacao-do-agr.md` | Fiel |
 | `disjuntor_do_llm_aberto` | P2 | **não** (KAM-037) | `degradacao-do-agr.md` | Fiel |
 
@@ -347,3 +347,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.49 | Dezembro 2026 | **KAM-548**: o `onboarding-lote` serve a `guia_numero_por_registar_age_seconds`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.50 | Dezembro 2026 | **KAM-544**: o `onboarding-lote` serve a `guia_pagamento_por_fechar_age_seconds`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.51 | Dezembro 2026 | **KAM-564**: o `onboarding-lote` serve a `atendimento_purga_lojas_em_falta` e a `atendimento_purga_ligada`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.52 | Dezembro 2026 | **KAM-571**: o `onboarding-lote` serve a `llm_orcamento_lojas{estado}`, com três regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |

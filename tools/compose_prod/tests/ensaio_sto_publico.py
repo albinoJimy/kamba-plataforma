@@ -150,6 +150,7 @@ def correr() -> dict:
             "-p", "127.0.0.1::8333", "-e", f"AWS_ACCESS_KEY_ID={acesso}", "-e", f"AWS_SECRET_ACCESS_KEY={segredo}",
             "-e", f"KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID={painel_acesso}",
             "-e", f"KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY={painel_segredo}",
+            "-e", f"WEED_S3_SSE_KEK={secrets.token_hex(32)}",
             "-e", f"KAMBA_STORAGE_BUCKET={BUCKET}", "--user", "1000:1000",
             "-v", f"{IDENTIDADES}:/opt/kamba/identidades.sh:ro",
             "--entrypoint", "/bin/sh", armazenamento, "/opt/kamba/identidades.sh", "/entrypoint.sh", *COMANDO,

@@ -821,6 +821,21 @@ metricas:
     ajuda: 1 com a entrega dos documentos ligada na configuracao.
     etiquetas: []
 
+  # ------------------------------------- as lojas a acabar o tecto do modelo (KAM-571)
+  #
+  # Le-se no LiteLLM. Falta quando a leitura falha, e a regra `orcamento_do_modelo_por_medir` ve a falta.
+  - nome: llm_orcamento_lojas
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/orcamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Lojas que gastaram 80 por cento ou mais do tecto do modelo, por estado.
+    etiquetas:
+      - nome: estado
+        dominio:
+          - perto
+          - esgotado
+
   # ------------------------------------- as lojas aprovadas que nao nascem (KAM-530)
   #
   # Conta-se na base, em cada volta, tambem com a flag desligada. Falta quando a contagem

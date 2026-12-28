@@ -23,7 +23,7 @@
 |---|---|---|---|---|---|
 | RB-K01 | [`RB-K01-meta-em-baixo.md`](RB-K01-meta-em-baixo.md) | A Meta não aceita envios, ou a ingestão parou | P1 | `ingress_parado`, `alvo_em_baixo`; manual | N3, N6 |
 | RB-K02 | [`RB-K02-facilitador-em-baixo.md`](RB-K02-facilitador-em-baixo.md) | O facilitador de pagamentos falha ou cala-se | P1 | `avisos_de_pagamento_recusados`, `pagamento_sem_aviso`, `reconciliacao_a_falhar`; manual | N4 |
-| RB-K03 | [`RB-K03-llm-em-baixo-ou-sem-budget.md`](RB-K03-llm-em-baixo-ou-sem-budget.md) | LLM lento, em baixo ou sem *budget* | P2, P3 | `fila_de_entrada_a_crescer`, `fila_do_agente_a_crescer`, `latencia_de_resposta_alta`, `llm_sem_budget`; manual | N1, N2 |
+| RB-K03 | [`RB-K03-llm-em-baixo-ou-sem-budget.md`](RB-K03-llm-em-baixo-ou-sem-budget.md) | LLM lento, em baixo ou sem *budget* | P2, P3 | `fila_de_entrada_a_crescer`, `fila_do_agente_a_crescer`, `latencia_de_resposta_alta`, `llm_sem_budget`, `orcamento_do_modelo_perto`, `orcamento_do_modelo_esgotado`, `orcamento_do_modelo_por_medir`; manual | N1, N2 |
 | RB-K04 | [`RB-K04-quality-rating-vermelho.md`](RB-K04-quality-rating-vermelho.md) | A Meta baixou a qualidade do número ou de um *template* | P1, P2, P3 | `qualidade_do_numero_vermelha`, `qualidade_do_numero_por_ler`, `qualidade_do_numero_amarela` (só `staging`, KAM-441); manual | — |
 | RB-K05 | [`RB-K05-free-tier-esgotado.md`](RB-K05-free-tier-esgotado.md) | As 1.000 *service messages* grátis do mês aproximam-se do fim | P2, P3 | **manual** | — |
 | RB-K06 | [`RB-K06-token-ou-ligacao-invalidados.md`](RB-K06-token-ou-ligacao-invalidados.md) | A Meta parou ou desligou o número (`account_update`), ou token inválido | P1, P2 | `numero_parado_pela_meta`, `numero_com_aviso_da_meta`, `aviso_da_meta_por_tratar`, `avisos_da_meta_por_medir` (só `staging`, KAM-441); manual | N3 |
@@ -259,6 +259,9 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `numeros_por_registar_por_medir` | P2 | `numero-por-registar.md` | sim | KAM-548. Não é do §9.2; os 15 min são *proposta* |
 | `pagamento_da_loja_por_fechar` | P3 | `cartao-da-loja-na-meta.md` | sim | KAM-544. Não é do §9.2; os três dias são *proposta* |
 | `pagamentos_das_lojas_por_medir` | P2 | `cartao-da-loja-na-meta.md` | sim | KAM-544. Não é do §9.2; os 15 min são *proposta* |
+| `orcamento_do_modelo_perto` | P3 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-571. O §9.2 pede 80% do *budget* **diário**; o nosso tecto é mensal |
+| `orcamento_do_modelo_esgotado` | P2 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-571. Não é do §9.2; a severidade é *proposta* |
+| `orcamento_do_modelo_por_medir` | P2 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-571. Não é do §9.2; os 15 min são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -403,3 +406,4 @@ procedimento.
 | 1.42 | Dezembro 2026 | **KAM-544**: as duas regras da loja a que só falta o pagamento à Meta, com o [`cartao-da-loja-na-meta.md`](cartao-da-loja-na-meta.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.43 | Dezembro 2026 | **KAM-558**: o [`autorizacao-da-apd.md`](autorizacao-da-apd.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.44 | Dezembro 2026 | **KAM-564**: as duas regras das conversas do Chatwoot fora do prazo, com o [`conversas-fora-do-prazo.md`](conversas-fora-do-prazo.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.45 | Dezembro 2026 | **KAM-571**: as três regras do tecto do modelo por loja, no `RB-K03`. | Equipa KAMBÁ (redigido por agente) |

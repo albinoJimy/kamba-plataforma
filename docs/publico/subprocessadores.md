@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Lista pública de subprocessadores (requisito 4 de `E3`) |
-| Versão | 1.0+dd526557cda0 |
+| Versão | 1.0+092385aa7a16 |
 | Classificação | **Público** |
 | Ticket | KAM-069 (EPIC-07) |
 | Documento-fonte | [`gov/subprocessadores.yaml`](../../gov/subprocessadores.yaml); `../tecnica/08_Seguranca_Conformidade.md` §8.3.2 |
@@ -30,7 +30,7 @@ Cada PME que usa a KAMBÁ é a responsável pelos dados dos seus clientes, e a K
 | Meta (WhatsApp Cloud API) | Canal | conteúdo das mensagens, telefone e BSUID | EUA ou UE | pendente |
 | OpenAI | LLM e transcrição | texto minimizado, áudio | EUA | pendente |
 | Google (Gemini) | LLM | texto minimizado | EUA ou UE | pendente |
-| Anthropic | LLM | texto minimizado | EUA | pendente |
+| Anthropic | LLM | texto minimizado | EUA e outros países onde a Anthropic opere | pendente |
 | Groq | Transcrição | áudio | EUA | pendente |
 | Alojamento (Luanda ou JNB/CPT) | Computação, base de dados e cópias de segurança | todas as classes do docs/tecnica/08 §7.1 | Angola ou África do Sul | pendente |
 | CDN e firewall aplicacional (Cloudflare) | Termina TLS e vê tráfego em claro | conteúdo em trânsito | global | pendente |

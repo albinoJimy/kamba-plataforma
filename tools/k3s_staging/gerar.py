@@ -142,7 +142,9 @@ def pedido_de_memoria(memoria_mib: int) -> int:
 
 #: KAM-531: o pedido e tambem o peso, quando o no esta cheio. Com um decimo, o antivirus levou 79 s de `staging` a carregar as
 #: assinaturas; ensaiado com 12 vizinhos ocupados, 52 s com 100m e 14 s com 500m (*proposta*). O tecto nao muda.
-PEDIDO_DE_CPU = {"antivirus": 500}
+#: KAM-567: o `litellm` gasta cerca de 32 s de CPU a arrancar. Com o no cheio: 302 s com 150m, 61 s com 500m e 32 s com
+#: 1000m (*proposta*), e a instalacao espera 120 s.
+PEDIDO_DE_CPU = {"antivirus": 500, "litellm": 1000}
 
 
 def recursos(memoria_mib: int, cpus: str, nome: str = "") -> dict:
