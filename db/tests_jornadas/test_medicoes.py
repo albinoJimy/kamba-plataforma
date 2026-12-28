@@ -39,7 +39,7 @@ GUIOES = (
     "menu", "filtros", "ajuda_na_pesquisa",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
-    "variantes", "sugestoes", "gestao", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel",
+    "variantes", "sugestoes", "gestao", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel", "retidos",
     "segunda_pessoa",
 )
 #: Os guioes que so `staging` responde, e porque.
@@ -111,10 +111,10 @@ def trocar(texto: str, padrao: str, novo: str) -> str:
     return texto
 
 
-def guiao_de(nome: str) -> str:
+def guiao_de(nome: str, *partes: str) -> str:
     kubectl = [sys.executable, str(FALSO)]
     base = {nome: os.environ[nome] for nome in ("POSTGRES_USER", "KAMBA_DB_NAME")}
-    texto = importlib.import_module(f"k3s_staging.{nome}").guiao("staging", kubectl, {**valores.Configuracao(RAIZ).valores, **base})
+    texto = importlib.import_module(f"k3s_staging.{nome}").guiao("staging", kubectl, {**valores.Configuracao(RAIZ).valores, **base}, *partes)
     texto = trocar(texto, r"^SOSSEGO = \d+$", f"SOSSEGO = {SOSSEGO_AQUI}")
     if "\nSEGUNDOS_ATE_CONFIRMAR = " in texto:
         # Meio minuto por confirmacao nao cabe no prazo da parte; que cada uma o espera, ve-o o `test_fecho`, e o SQL o `test_limite_do_lote`.
@@ -165,7 +165,7 @@ class Medicoes(unittest.TestCase):
         self.assertEqual(por_confirmar(), [], f"{nome} deixa pagamentos por confirmar ao dono verdadeiro")
         self.assertEqual(pagas_por_entregar(), [], f"{nome} deixa encomendas pagas e por entregar")
 
-    def correr_o_texto(self, nome: str, texto: str) -> str:
+    def correr_o_texto(self, nome: str, texto: str, gasto: int | None = None) -> str:
         prazo = min(TEMPO_DE_UM_GUIAO, _FIM - time.monotonic())
         if prazo <= 0:
             self.fail(f"{nome} nao correu: o que veio antes gastou os {ORCAMENTO_S} s da parte")
@@ -191,7 +191,8 @@ class Medicoes(unittest.TestCase):
         if processo.returncode != 0:
             self.fail(f"{nome} {fim}\n{saida[-3000:]}\n{erros[-2000:]}"
                       f"{_PILHA.diagnostico() if os.environ.get('DIAG') else ''}")
-        self.assertEqual(confirmado() - antes, limite.GASTO_MINOR.get(nome.replace("_", "-"), 0),
+        esperado = limite.GASTO_MINOR.get(nome.replace("_", "-"), 0) if gasto is None else gasto
+        self.assertEqual(confirmado() - antes, esperado,
                          f"{nome} confirma outro valor: acerte o `GASTO_MINOR` do `limite.py`")
         return saida
 
@@ -245,11 +246,38 @@ def _as_antigas_fecham_se(self) -> None:
     self.assertEqual(por_confirmar(), [])
 
 
+def _o_ensaio_a_dois(self) -> None:
+    """O `preparar` deixa dois retidos ao fim da corrida, e o `conferir` so passa com o que duas pessoas fizeram na consola."""
+    self.correr_o_texto("retidos", guiao_de("retidos", "preparar"), gasto=1_200_000)
+    libertar, recusar = [i for (i,) in _PILHA.ler("SELECT confirmacao_id::text FROM platform.pagamentos_retidos() "
+                                                  "WHERE tenant_id = %s ORDER BY retido_at", jornada.TENANT)]
+    contexto = "WITH c AS MATERIALIZED (SELECT set_config('app.tenant_id', %s, true)) SELECT "
+    def na_consola(chamada: str, *valores_: str) -> str:
+        return _PILHA.ler(contexto + chamada + " FROM c", jornada.TENANT, *valores_)[0][0]
+    decidir = "platform.retido_decidir(%s, %s, 'ensaio na consola', %s)"
+    self.assertEqual([na_consola(decidir, libertar, "liberta", q) for q in ("ana", "ana", "rui")],
+                     ["falta_outra_pessoa", "falta_outra_pessoa", "pago"])
+    self.assertEqual(na_consola(decidir, recusar, "recusa", "rui"), "recusado")
+    na_consola("platform.confirmacoes_suspender(NULL, 'ensaio na consola', %s)", "ana")
+    ((parada,),) = _PILHA.ler("SELECT id::text FROM platform.payment_confirmation_suspensions WHERE tenant_id = %s "
+                              "AND levantado_at IS NULL", jornada.TENANT)
+    levantar = "platform.confirmacoes_levantar(%s, 'ensaio na consola', 'presencial', %s)"
+    self.assertEqual([na_consola(levantar, parada, q) for q in ("ana", "rui")], ["falta_outra_pessoa", "levantada"])
+    self.correr_o_texto("retidos", guiao_de("retidos", "conferir"), gasto=0)
+    self.assertEqual(por_confirmar(), [])
+    self.assertEqual(pagas_por_entregar(), [])
+    self.assertEqual(_PILHA.ler("SELECT 1 FROM platform.payment_confirmers WHERE tenant_id = %s AND ativo AND papel <> 'dono'",
+                                jornada.TENANT), [])
+
+
 for _i, _nome in enumerate(GUIOES, 1):
     if corre_aqui(_nome, parte()):
         setattr(Medicoes, f"test_{_i:02d}_{_nome}", _ensaio(_nome))
 if corre_aqui("encomendas_de_ensaio", parte()):
     setattr(Medicoes, "test_98_as_antigas_fecham_se", _as_antigas_fecham_se)
+if corre_aqui("retidos", parte()):
+    # Depois da `segunda_pessoa`, pela mesma razao: levanta uma suspensao.
+    setattr(Medicoes, "test_98_o_ensaio_a_dois", _o_ensaio_a_dois)
 
 
 def _o_modelo_foi_consultado(self) -> None:
