@@ -73,6 +73,7 @@ import {
 import { comprovativosLigados } from "./lote/comprovativo.ts";
 import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
+import { CONVERSAS_DO_ATENDIMENTO, conversasDoAtendimento, INTERVALO_DA_PURGA_DO_CHATWOOT_MS } from "./lote/conversas.ts";
 import { ENTREGA } from "./lote/documentos/ciclo.ts";
 import { documentosLigados } from "./lote/documentos/configuracao.ts";
 import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
@@ -340,6 +341,20 @@ async function principal(): Promise<void> {
     const pararSemDono = setInterval(procurarSemDono, INTERVALO_DO_SEM_DONO_MS);
     pararSemDono.unref();
     procurarSemDono();
+    // KAM-564: as conversas do Chatwoot paradas há mais de 90 dias. Uma volta de cada vez; desligada por omissão.
+    const conversas = await conversasDoAtendimento({
+      lote,
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+      log,
+    });
+    let conversasEmCurso: Promise<void> | null = null;
+    const purgarConversas = (): void => {
+      if (conversas !== null) conversasEmCurso ??= CONVERSAS_DO_ATENDIMENTO.volta(conversas, log).finally(() => (conversasEmCurso = null));
+    };
+    const pararConversas = setInterval(purgarConversas, INTERVALO_DA_PURGA_DO_CHATWOOT_MS);
+    pararConversas.unref();
+    purgarConversas();
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
@@ -408,6 +423,7 @@ async function principal(): Promise<void> {
     clearInterval(pararModos);
     clearInterval(pararSms);
     clearInterval(pararSemDono);
+    clearInterval(pararConversas);
     // Os *workers* e as ligações deles — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.

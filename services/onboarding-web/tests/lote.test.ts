@@ -91,7 +91,9 @@ import {
   depoisDoTrust,
   portasDoOffboarding,
 } from "../src/lote/processo.ts";
+import { EnvSecretProvider, SecretAusenteError } from "@kamba/core-ts/secrets";
 import { MetricaDoSemDono, semDonoDoCofre } from "../src/lote/cofre.ts";
+import { conversasDoAtendimento, MetricaDasConversas, SQL_REGISTAR_A_PURGA } from "../src/lote/conversas.ts";
 import { politicaCorrente } from "@kamba/core-ts/screening";
 import { SQL_REGISTO_LOJAS, voltaDoRegisto } from "../src/lote/segunda_pessoa.ts";
 import { RELEITURA } from "../src/lote/releitura.ts";
@@ -1336,4 +1338,112 @@ test("sem o token de leitura, a falta só avisa depois de alguma loja tentar lig
     throw new Error("base em baixo");
   });
   assert.match(semBase.registo, /cofre_sem_dono_falhou/);
+});
+
+// --------------------------------------------------- as conversas paradas do Chatwoot (KAM-564)
+
+const AGORA_DA_PURGA = new Date("2027-01-10T00:00:00Z");
+const DIAS = (n: number) => new Date(AGORA_DA_PURGA.getTime() - n * 86_400_000);
+
+/** Uma volta contra um Chatwoot e uma base de faz-de-conta. O SQL prova-se em `db/tests_lote/test_conversas_do_chatwoot.py`. */
+async function purgaDoChatwoot(o: {
+  lojas: Record<string, { paradas: Date[]; retida?: string; semToken?: boolean; recusaA?: number; foraEntretanto?: boolean }>;
+}) {
+  const linhas: string[] = [];
+  const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
+  const apagadas: string[] = [];
+  const registo: unknown[][] = [];
+  const limites: Date[] = [];
+  const nomes = Object.keys(o.lojas);
+  // O registo estrito só aceita um UUID; as lojas do ensaio são letras, e a letra é o último algarismo.
+  const uuid = (n: string) => `00000000-0000-4000-8000-00000000000${n}`;
+  const letra = (id: unknown) => String(id).slice(-1);
+  const query = async (sql: string, v?: readonly unknown[]) => {
+    if (sql === SQL_REGISTAR_A_PURGA) registo.push([letra(v![1]), v![2], v![3], v![4]]);
+    if (!sql.includes("handoff_accounts")) return { rows: [] };
+    const pedidas = v![0] === null ? nomes : nomes.filter((n) => uuid(n) === v![0] && o.lojas[n]!.foraEntretanto !== true);
+    return { rows: pedidas.map((n) => ({ tenant_id: uuid(n), account_id: String(nomes.indexOf(n) + 1), retida: v![0] === null ? null : (o.lojas[n]!.retida ?? null) })) };
+  };
+  const metrica = new MetricaDasConversas();
+  await metrica.volta(
+    {
+      lote: { query, connect: async () => ({ query, release: () => undefined }) } as never,
+      cofre: {
+        get: async (ref) => {
+          assert.match(ref, /^chatwoot_user_token\/0/);
+          const loja = letra(ref);
+          if (o.lojas[loja]!.semToken) throw new SecretAusenteError(ref, "ensaio");
+          return `token-de-${loja}`;
+        },
+      },
+      chatwoot: {
+        paradas: async (conta, token, limite) => {
+          const nome = nomes[conta - 1]!;
+          assert.equal(token, `token-de-${nome}`);
+          limites.push(limite);
+          return o.lojas[nome]!.paradas.map((parada, i) => ({ id: i + 1, parada }));
+        },
+        apagarConversa: async (conta, _token, id) => {
+          if (o.lojas[nomes[conta - 1]!]!.recusaA === id) throw new Error("recusada");
+          apagadas.push(`${nomes[conta - 1]}:${id}`);
+        },
+      },
+      agora: () => AGORA_DA_PURGA,
+    },
+    log,
+  );
+  return { apagadas, registo, limites, exposicao: metrica.exposicao(), log: linhas.join("") };
+}
+
+test("KAM-564: só `ligada` liga a purga do Chatwoot, e sem ela a métrica diz que não corre", async () => {
+  const registos: unknown[] = [];
+  const log = { info: (c: unknown) => registos.push(c), warn: () => undefined, error: () => undefined };
+  const base = new EnvSecretProvider({ ambiente: "staging", env: {} });
+  const portas = (env: Record<string, string>) => conversasDoAtendimento({ lote: {} as never, base, env, log: log as never });
+  const endereco = { KAMBA_CHATWOOT_URL: "http://chatwoot:3000" };
+  for (const valor of ["", "1", "nao", "desligada"]) assert.equal(await portas({ ...endereco, KAMBA_PURGA_DO_CHATWOOT: valor }), null);
+  assert.equal(await portas(endereco), null);
+  assert.equal(await portas({ KAMBA_PURGA_DO_CHATWOOT: "ligada" }), null);
+  assert.equal(registos.length, 6);
+  assert.notEqual(await portas({ ...endereco, KAMBA_PURGA_DO_CHATWOOT: "ligada" }), null);
+  assert.match(new MetricaDasConversas().exposicao(), /^atendimento_purga_ligada 0$/m);
+  assert.doesNotMatch(new MetricaDasConversas().exposicao(), /^atendimento_purga_lojas_em_falta \d/m);
+});
+
+test("KAM-564: apaga as paradas há 91 dias, regista quantas, e uma loja sem nenhuma não deixa linha", async () => {
+  const r = await purgaDoChatwoot({ lojas: { a: { paradas: [DIAS(91.2), DIAS(91.1)] }, b: { paradas: [] } } });
+  assert.deepEqual(r.apagadas, ["a:1", "a:2"]);
+  assert.deepEqual(r.limites.map((l) => l.toISOString()), [DIAS(91).toISOString(), DIAS(91).toISOString()]);
+  assert.deepEqual(r.registo, [["a", "ok", null, 2]]);
+  assert.match(r.exposicao, /^atendimento_purga_lojas_em_falta 0$/m);
+  assert.match(r.exposicao, /^atendimento_purga_ligada 1$/m);
+});
+
+test("KAM-564: um hold posto depois de a volta começar retém a loja, e uma loja que se encerrou já não se toca", async () => {
+  const r = await purgaDoChatwoot({
+    lojas: { a: { paradas: [DIAS(200)], retida: "hold_contacto" }, b: { paradas: [DIAS(200)], foraEntretanto: true } },
+  });
+  assert.deepEqual(r.apagadas, []);
+  assert.deepEqual(r.registo, [["a", "retida", "hold_contacto", 0]]);
+  assert.match(r.exposicao, /^atendimento_purga_lojas_em_falta 0$/m, "retida não é falha");
+});
+
+test("KAM-564: uma loja que falha diz-se e não pára a seguinte, e o que já saiu fica escrito", async () => {
+  const r = await purgaDoChatwoot({
+    lojas: {
+      a: { paradas: [DIAS(91.1)], semToken: true },
+      b: { paradas: [DIAS(91.1), DIAS(91.1)], recusaA: 2 },
+      c: { paradas: [DIAS(91.1)] },
+    },
+  });
+  assert.deepEqual(r.apagadas, ["b:1", "c:1"]);
+  assert.deepEqual(r.registo, [["a", "falhou", "erro", 0], ["b", "ok", null, 1], ["b", "falhou", "erro", 0], ["c", "ok", null, 1]]);
+  assert.match(r.exposicao, /^atendimento_purga_lojas_em_falta 2$/m);
+  assert.match(r.log, /sem_token_do_atendimento/);
+});
+
+test("KAM-564: uma conversa que a volta de ontem já devia ter levado conta como falta", async () => {
+  const r = await purgaDoChatwoot({ lojas: { a: { paradas: [DIAS(92.1)] } } });
+  assert.deepEqual(r.apagadas, ["a:1"]);
+  assert.match(r.exposicao, /^atendimento_purga_lojas_em_falta 1$/m);
 });

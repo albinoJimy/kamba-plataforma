@@ -1627,12 +1627,13 @@ ESPERADO_POR_TABELA.update(
 #: A resposta do AGR (KAM-224, revisao da resposta do AGR). **So a aplicacao**:
 #: o AGR insere como `kamba_app`, e os dois consumidores (o `worker-canal` e o
 #: lote do `onboarding-web`) leem e marcam a entrega, tambem como `kamba_app`
-#: (ver `COLUNAS_POR_PAPEL`). **Ninguem apaga.**
+#: (ver `COLUNAS_POR_PAPEL`). So a purga apaga (KAM-564).
 ESPERADO_POR_TABELA.update(
     {
         "agent_replies": {
             "kamba_app": {"SELECT"},
-            "kamba_batch": set(),
+            # KAM-564 (`0199`): a purga aos 90 dias. Nunca o texto.
+            "kamba_batch": {"DELETE"},
             "kamba_resolver": set(),
             "kamba_identity": set(),
             "kamba_audit": set(),
@@ -1701,7 +1702,8 @@ ESPERADO_POR_TABELA.update(
     {
         "agent_messages": {
             "kamba_app": {"SELECT"},
-            "kamba_batch": set(),
+            # KAM-564 (`0199`): a purga aos 90 dias. Nunca o texto.
+            "kamba_batch": {"DELETE"},
             "kamba_resolver": set(),
             "kamba_identity": set(),
             "kamba_audit": set(),
@@ -3155,6 +3157,8 @@ COLUNAS_POR_PAPEL = {
     },
     # KAM-412: quem escreveu e quando. **Nunca o `texto`.**
     ("kamba_batch", "agent_messages", "SELECT"): {"tenant_id", "contact_id", "canal", "criado_at"},
+    # KAM-564: so o predicado da purga. **Nunca o `texto`.**
+    ("kamba_batch", "agent_replies", "SELECT"): {"tenant_id", "contact_id", "criado_at"},
     # KAM-412: conta uma vez, e soma. O `vezes` de uma linha nova e sempre um.
     ("kamba_app", "procura_dia", "INSERT"): {"tenant_id", "dia", "tipo", "chave"},
     ("kamba_app", "procura_dia", "UPDATE"): {"vezes"},

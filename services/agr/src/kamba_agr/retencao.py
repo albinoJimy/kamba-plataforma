@@ -107,3 +107,29 @@ def varrer(
         if levou:
             apagadas.append(thread_id)
     return apagadas
+
+
+def podar(ligacao: Any, agora: _dt.datetime, dias: int = DIAS_DE_INACTIVIDADE) -> int:
+    """Apaga os checkpoints com mais de `dias` que outro ja substituiu, e devolve quantos (KAM-564).
+
+    E a poda que o `checkpointer.py` deixou por fazer: nenhum grafo usa `DeltaChannel`, e por isso cada
+    checkpoint se basta. Sem ela, o texto de uma conversa que nunca para `dias` ficava para sempre. As
+    ultimas mensagens continuam no estado de agora, `JANELA_MAXIMA` no maximo.
+    """
+    if dias < 0:
+        raise ValueError("os dias da poda nao podem ser negativos")
+    fronteira = agora - _dt.timedelta(days=dias)
+    cursor = ligacao.cursor()
+    try:
+        cursor.execute(consultas.SQL_PODAR_SUBSTITUIDOS, (fronteira,))
+        levou = max(cursor.rowcount, 0)
+        cursor.execute(consultas.SQL_PODAR_ESCRITAS, (fronteira,))
+    finally:
+        cursor.close()
+    ligacao.commit()
+    return levou
+
+
+def varrer_e_podar(ligacao: Any, agora: _dt.datetime) -> int:
+    """A volta diaria do `lg`: as conversas paradas saem inteiras, e das outras sai o que ja foi substituido."""
+    return len(varrer(ligacao, agora)) + podar(ligacao, agora)

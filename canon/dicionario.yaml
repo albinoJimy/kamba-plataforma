@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.322"
+versao_dicionario: "1.323"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -15952,7 +15952,8 @@ entradas:
     nomes:
       - "conversations.window_expires_at"
       - "conversations.last_human_activity_at"
-    nomes_nota: []
+    nomes_nota:
+      - "outbound_messages"
     variantes_literais: []
   - seccao: "3.55"
     conceito: "Partição mensal"
@@ -38009,6 +38010,108 @@ entradas:
       - "platform.tenant_destinations"
     nomes_nota:
       - "app.escrita_destinos"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "Quando uma mensagem se apaga"
+    canonico: "criado_at mais 24 horas mais o prazo da classe"
+    literais:
+      - "criado_at"
+    nomes:
+      - "criado_at"
+    nomes_nota:
+      - "conversations"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "As tabelas que passam a ter caminho"
+    canonico: "agent_messages, agent_replies, handoffs, draft_decisions, tool_idempotency, inbound_events"
+    literais:
+      - "agent_messages"
+      - "agent_replies"
+      - "handoffs"
+      - "draft_decisions"
+      - "tool_idempotency"
+      - "inbound_events"
+    nomes:
+      - "agent_messages"
+      - "agent_replies"
+      - "handoffs"
+      - "draft_decisions"
+      - "tool_idempotency"
+      - "inbound_events"
+    nomes_nota:
+      - "tool_audit"
+      - "recusada"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "A passagem que fica"
+    canonico: "a mais recente de cada conversa, e qualquer waiting"
+    literais:
+      - "waiting"
+    nomes:
+      - "waiting"
+    nomes_nota:
+      - "mensagem"
+      - "event_id"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "A memória do assistente numa conversa activa"
+    canonico: "os lg.checkpoints com mais de 30 dias que já têm um mais novo"
+    literais:
+      - "lg.checkpoints"
+    nomes:
+      - "lg.checkpoints"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "Apagar no Chatwoot"
+    canonico: "KAMBA_PURGA_DO_CHATWOOT = ligada no onboarding-lote"
+    literais:
+      - "KAMBA_PURGA_DO_CHATWOOT"
+      - "ligada"
+      - "onboarding-lote"
+    nomes:
+      - "KAMBA_PURGA_DO_CHATWOOT"
+      - "ligada"
+      - "onboarding"
+      - "lote"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "A unidade do Chatwoot no purge_log"
+    canonico: "classe chatwoot, tabela chatwoot.conversas"
+    literais:
+      - "chatwoot"
+      - "chatwoot.conversas"
+    nomes:
+      - "purge_log"
+      - "chatwoot"
+      - "chatwoot.conversas"
+    nomes_nota:
+      - "linhas"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "As métricas"
+    canonico: "atendimento_purga_lojas_em_falta, atendimento_purga_ligada"
+    literais:
+      - "atendimento_purga_lojas_em_falta"
+      - "atendimento_purga_ligada"
+    nomes:
+      - "atendimento_purga_lojas_em_falta"
+      - "atendimento_purga_ligada"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.196"
+    conceito: "Os alertas"
+    canonico: "conversas_do_chatwoot_fora_do_prazo, conversas_do_chatwoot_por_medir"
+    literais:
+      - "conversas_do_chatwoot_fora_do_prazo"
+      - "conversas_do_chatwoot_por_medir"
+    nomes:
+      - "conversas_do_chatwoot_fora_do_prazo"
+      - "conversas_do_chatwoot_por_medir"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

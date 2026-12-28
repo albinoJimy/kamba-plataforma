@@ -146,7 +146,7 @@ class CursorFalso:
             return
         limite = p.pop(0)
         menor_ou_igual = "<= %s" in sql
-        retidos = set(p.pop(0)) if "contact_id = ANY" in sql else set()
+        retidos = set(p.pop(0)) if "= ANY(%s" in sql else set()
 
         def casa(r: dict) -> bool:
             if com_tenant and r["tenant"] != tenant:
@@ -444,8 +444,11 @@ class TestAsSuperficiesConcordam(unittest.TestCase):
 
     def test_o_job_so_apaga_e_larga(self):
         """Sem `UPDATE` em massa nem `INSERT` em tabelas de dados (criterio 7)."""
-        textos = [k.sql_apagar for ks in jobs.CAMINHOS.values() for k0 in ks for k in (k0, *k0.antes)]
+        textos = [k.sql_apagar for ks in jobs.CAMINHOS.values() for k0 in ks for k in (k0, *k0.antes)
+                  # KAM-564: a passagem mais recente fica, e o texto dela larga-se. E a unica excepcao.
+                  if k is not jobs.CAMINHO_TEXTO_DAS_PASSAGENS]
         textos += [jobs.SQL_MIDIA_APAGAR]
+        self.assertIn("SET mensagem = NULL, event_id = NULL\n", jobs.CAMINHO_TEXTO_DAS_PASSAGENS.sql_apagar)
         for texto in textos:
             with self.subTest(texto[:40]):
                 self.assertTrue(texto.lstrip().startswith("DELETE"))
@@ -567,6 +570,15 @@ class TestOJob(unittest.TestCase):
                          ts=AGORA - timedelta(days=200), fecho=AGORA - timedelta(days=10))
         jobs.executar(execucao(self.base, "conversas"))
         self.assertEqual(self.base.contar("platform.outbound_messages"), 1)
+
+    def test_o_texto_conta_da_mensagem_e_nao_do_fecho(self):
+        """KAM-564: quem escreve de dois em dois meses nunca fecha a conversa, e o texto antigo sai."""
+        for tabela in ("platform.agent_messages", "platform.agent_replies"):
+            self.base.linhas(tabela, tenant=A, contacto=JOAO,
+                             ts=AGORA - timedelta(days=200), fecho=AGORA - timedelta(days=1))
+        jobs.executar(execucao(self.base, "conversas"))
+        self.assertEqual(self.base.contar("platform.agent_messages"), 0)
+        self.assertEqual(self.base.contar("platform.agent_replies"), 0)
 
     def test_o_alargamento_da_pme_e_por_tenant(self):
         for t in (A, B):

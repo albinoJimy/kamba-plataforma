@@ -1697,6 +1697,10 @@ services:
       KAMBA_CHATWOOT_URL: http://chatwoot:3000
       # KAM-448: para onde o Chatwoot manda o que uma pessoa responde, ao ligar uma loja.
       KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
+      # KAM-564: as conversas do Chatwoot paradas ha mais de 90 dias apagam-se. Ligada so em staging: apagar nao se
+      # desfaz, e em producao so com a ordem do fundador. A loja de ensaio tem o token no ambiente, como no HND.
+      KAMBA_PURGA_DO_CHATWOOT: ligada
+      KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001: ${KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001:-}
       # KAM-530: um registo aprovado chega a loja. Ligada so em staging, para medir. A mensalidade e *proposta*: os
       # 45 000 Kz decididos pelo fundador, a 913 Kz por dolar.
       KAMBA_PROVISIONAMENTO: ligado

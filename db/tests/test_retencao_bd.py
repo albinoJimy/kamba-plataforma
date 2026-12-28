@@ -323,6 +323,39 @@ class TestORestauro(ComRetencao):
         self.assertEqual((self.consumidos(a), self.consumidos(b)), (0, 1))
 
 
+def semear_conversa(c, tenant: str, contacto: str, conversa: str, idade: str) -> None:
+    """Uma linha com `idade` em cada tabela por tenant da classe `conversas` (KAM-564).
+
+    A passagem so sai com outra mais nova na mesma conversa, e essa semeia-a o ensaio.
+    """
+    h = uuid.uuid4().hex * 2
+    c.execute(
+        "INSERT INTO platform.agent_messages (tenant_id, contact_id, conversation_id, canal, texto, criado_at) "
+        "VALUES (%s, %s, %s, 'whatsapp', 'ola', now() - %s::interval)", (tenant, contacto, conversa, idade))
+    c.execute(
+        "INSERT INTO platform.agent_replies (tenant_id, chave, contact_id, conversation_id, canal, texto, "
+        " criado_at) VALUES (%s, %s, %s, %s, 'whatsapp', 'bom dia', now() - %s::interval)",
+        (tenant, h, contacto, conversa, idade))
+    c.execute(
+        "INSERT INTO platform.draft_decisions (draft_id, tenant_id, thread_id, turn_seq, turn_id, criado_at) "
+        "VALUES (%s, %s, %s, 1, 't', now() - %s::interval)", (h, tenant, f"{tenant}:{contacto}", idade))
+    c.execute(
+        "INSERT INTO platform.tool_idempotency (key, tenant_id, tool, args_hash, created_at) "
+        "VALUES (%s, %s, 'create_order', sha256('a'), now() - %s::interval)", (h, tenant, idade))
+    c.execute(
+        "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, status, motivo, opened_at) "
+        "VALUES (%s, %s, %s, 'resumed', 'pedido', now() - %s::interval)", (h, tenant, conversa, idade))
+
+
+def passagem(c, tenant: str, conversa: str, idade: str, status: str = "resumed", mensagem=None) -> str:
+    ident = uuid.uuid4().hex
+    c.execute(
+        "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, status, motivo, opened_at, "
+        " mensagem) VALUES (%s, %s, %s, %s, 'pedido', now() - %s::interval, %s)",
+        (ident, tenant, conversa, status, idade, mensagem))
+    return ident
+
+
 class TestCadaCaminhoFicaNoSeuTenant(ComRetencao):
     """O primeiro caso vermelho, em **cada** caminho por tenant e nao so num.
 
@@ -369,8 +402,12 @@ class TestCadaCaminhoFicaNoSeuTenant(ComRetencao):
             " 'media_audio', 'pendente', now() - interval '1 hour')",
             (tenant, contacto, conversa, f"wamid.{uuid.uuid4().hex[:12]}",
              f"media-{uuid.uuid4().hex[:12]}"))
+        # KAM-564: o resto da classe `conversas`.
+        semear_conversa(c, tenant, contacto, conversa, "200 days")
 
     TABELAS = (
+        "platform.agent_messages", "platform.agent_replies", "platform.handoffs",
+        "platform.draft_decisions", "platform.tool_idempotency",
         "platform.events_outbox", "platform.events_dlq", "platform.evt_dlq_aprovacoes",
         "platform.outbound_messages", "platform.media_assets",
     )
@@ -390,6 +427,9 @@ class TestCadaCaminhoFicaNoSeuTenant(ComRetencao):
         for t in (a, b):
             self._semear(t)
         self.hold_no_tenant(b)
+        # A passagem mais recente da conversa fica sempre: a de A sai porque ha outra depois.
+        self.cursor.execute("SELECT id FROM platform.conversations WHERE tenant_id = %s", (a,))
+        nova = passagem(self.cursor, a, str(self.cursor.fetchone()[0]), "1 day")
 
         class Armazenamento:
             def delete(self, ctx, ref) -> None:
@@ -398,10 +438,138 @@ class TestCadaCaminhoFicaNoSeuTenant(ComRetencao):
         relatorio = jobs.executar(self.execucao(
             "events_outbox", "events_dlq", "conversas", "audio", storage=Armazenamento()))
         self.assertEqual(relatorio.falhas, [])
+        self.cursor.execute("DELETE FROM platform.handoffs WHERE handoff_id = %s", (nova,))
+        self.assertEqual(self.cursor.rowcount, 1, "a passagem mais recente saiu")
         for tabela in self.TABELAS:
             with self.subTest(tabela):
                 self.assertEqual(self._contar(tabela, b), 1, "a purga tocou no tenant retido")
                 self.assertEqual(self._contar(tabela, a), 0, "a purga nao apagou o que devia")
+
+
+class TestAsConversas(ComRetencao):
+    """KAM-564: o texto conta-se por mensagem, a passagem mais recente fica, e o hold morde."""
+
+    TEXTO = ("platform.agent_messages", "platform.agent_replies", "platform.draft_decisions",
+             "platform.tool_idempotency")
+
+    def conversa(self, tenant: str) -> tuple[str, str]:
+        """Um contacto que escreveu hoje: a conversa dele nunca fecha."""
+        canal = factories.canal(self.cursor, tenant)
+        contacto = factories.contacto(self.cursor, tenant)
+        ident = str(uuid.uuid4())
+        self.cursor.execute(
+            "INSERT INTO platform.conversations (id, tenant_id, contact_id, channel_id, last_inbound_at, "
+            " window_expires_at) VALUES (%s, %s, %s, %s, now(), now() + interval '1 day')",
+            (ident, tenant, contacto, canal))
+        return contacto, ident
+
+    def contar(self, tabela: str, tenant: str) -> int:
+        self.cursor.execute(f"SELECT count(*) FROM {tabela} WHERE tenant_id = %s", (tenant,))
+        return self.cursor.fetchone()[0]
+
+    def test_o_texto_antigo_sai_da_conversa_que_continua_e_a_fronteira_fica(self) -> None:
+        tenant = self.tenant()
+        contacto, conversa = self.conversa(tenant)
+        semear_conversa(self.cursor, tenant, contacto, conversa, "91 days 1 second")
+        semear_conversa(self.cursor, tenant, contacto, conversa, "91 days")
+        relatorio = jobs.executar(self.execucao("conversas"))
+        self.assertEqual(relatorio.falhas, [])
+        for tabela in (*self.TEXTO, "platform.handoffs"):
+            with self.subTest(tabela):
+                self.assertEqual(self.contar(tabela, tenant), 1)
+        jobs.executar(self.execucao("conversas", agora=self.agora + timedelta(seconds=1)))
+        for tabela in self.TEXTO:
+            with self.subTest(tabela):
+                self.assertEqual(self.contar(tabela, tenant), 0)
+        self.assertEqual(self.contar("platform.handoffs", tenant), 1, "a passagem mais recente fica")
+
+    def test_ficam_a_passagem_a_espera_a_mais_recente_e_a_que_acabou_ha_pouco(self) -> None:
+        tenant = self.tenant()
+        _, conversa = self.conversa(tenant)
+        a_espera = passagem(self.cursor, tenant, conversa, "300 days", "waiting")
+        longa = passagem(self.cursor, tenant, conversa, "250 days")
+        self.cursor.execute(
+            "UPDATE platform.handoffs SET resumed_at = now() - interval '5 days' WHERE handoff_id = %s", (longa,))
+        passagem(self.cursor, tenant, conversa, "200 days")
+        recente = passagem(self.cursor, tenant, conversa, "150 days", "degraded", "Vou chamar um colega.")
+        jobs.executar(self.execucao("conversas"))
+        self.cursor.execute(
+            "SELECT handoff_id, mensagem FROM platform.handoffs WHERE tenant_id = %s", (tenant,))
+        self.assertEqual({tuple(l) for l in self.cursor.fetchall()},
+                         {(a_espera, None), (longa, None), (recente, None)})
+
+    def test_o_hold_de_um_cliente_guarda_so_o_dele(self) -> None:
+        tenant = self.tenant()
+        retido, conversa_do_retido = self.conversa(tenant)
+        outro, conversa_do_outro = self.conversa(tenant)
+        for contacto, conversa in ((retido, conversa_do_retido), (outro, conversa_do_outro)):
+            semear_conversa(self.cursor, tenant, contacto, conversa, "200 days")
+            passagem(self.cursor, tenant, conversa, "100 days", "degraded", "Vou chamar um colega.")
+        hold.aplicar(self.cursor, tenant_id=tenant, contact_id=retido, actor_type="staff",
+                     actor_id="ensaio", motivo_ref="processo-de-ensaio")
+        relatorio = jobs.executar(self.execucao("conversas"))
+        for tabela in ("platform.agent_messages", "platform.agent_replies"):
+            with self.subTest(tabela):
+                self.cursor.execute(f"SELECT contact_id::text FROM {tabela} WHERE tenant_id = %s", (tenant,))
+                self.assertEqual([l[0] for l in self.cursor.fetchall()], [retido])
+        self.cursor.execute("SELECT thread_id FROM platform.draft_decisions WHERE tenant_id = %s", (tenant,))
+        self.assertEqual([l[0] for l in self.cursor.fetchall()], [f"{tenant}:{retido}"])
+        self.cursor.execute(
+            "SELECT conversation_id::text, count(*), count(mensagem) FROM platform.handoffs "
+            "WHERE tenant_id = %s GROUP BY 1", (tenant,))
+        self.assertEqual({tuple(l) for l in self.cursor.fetchall()},
+                         {(conversa_do_retido, 2, 1), (conversa_do_outro, 1, 0)})
+        # Sem contacto na tabela nao se sabe de quem e: fica tudo, e diz-se.
+        self.assertEqual(self.contar("platform.tool_idempotency", tenant), 2)
+        self.assertIn(("conversas", "platform.tool_idempotency", tenant, "efectiva", "retida", "hold_contacto", 0),
+                      self.linhas_do_log(relatorio.execucao_id))
+
+    def _entrada(self, idade: str) -> str:
+        chave = f"wamid.{uuid.uuid4().hex}"
+        self.cursor.execute(
+            "INSERT INTO platform.inbound_events (kind, event_key, waba_id, recebido_at) "
+            "VALUES ('message', %s, 'waba-ensaio', now() - %s::interval)", (chave, idade))
+        return chave
+
+    def _ficaram(self, *chaves: str) -> set[str]:
+        self.cursor.execute(
+            "SELECT event_key FROM platform.inbound_events WHERE event_key = ANY(%s)", (list(chaves),))
+        return {l[0] for l in self.cursor.fetchall()}
+
+    def test_as_entradas_saem_pelo_prazo_e_qualquer_hold_as_retem(self) -> None:
+        velha, na_fronteira = self._entrada("91 days 1 second"), self._entrada("91 days")
+        tenant = self.tenant()
+        self.hold_no_tenant(tenant)
+        jobs.executar(self.execucao("conversas"))
+        self.assertEqual(self._ficaram(velha, na_fronteira), {velha, na_fronteira})
+        hold.levantar(self.cursor, tenant_id=tenant, contact_id=None, actor_type="staff",
+                      actor_id="ensaio", motivo_ref="processo-de-ensaio")
+        jobs.executar(self.execucao("conversas"))
+        self.assertEqual(self._ficaram(velha, na_fronteira), {na_fronteira})
+
+    def test_o_dry_run_conta_e_nada_sai(self) -> None:
+        tenant = self.tenant()
+        contacto, conversa = self.conversa(tenant)
+        semear_conversa(self.cursor, tenant, contacto, conversa, "200 days")
+        passagem(self.cursor, tenant, conversa, "150 days", "degraded", "Vou chamar um colega.")
+        relatorio = jobs.executar(self.execucao("conversas", dry_run=True))
+        self.assertEqual(relatorio.falhas, [])
+        for tabela in self.TEXTO:
+            with self.subTest(tabela):
+                self.assertEqual(self.contar(tabela, tenant), 1)
+                self.assertIn(("conversas", tabela, tenant, "dry_run", "ok", None, 1),
+                              self.linhas_do_log(relatorio.execucao_id))
+        self.assertEqual(self.contar("platform.handoffs", tenant), 2)
+
+    def test_o_lote_apaga_as_respostas_e_nao_as_le(self) -> None:
+        cursor = self.ligar("batch").cursor()
+        for tabela in ("platform.agent_messages", "platform.agent_replies"):
+            self.assertErroSql(PRIVILEGIO_INSUFICIENTE, cursor, f"SELECT texto FROM {tabela}")
+
+    def test_a_auditoria_das_ferramentas_fica_e_diz_se(self) -> None:
+        relatorio = jobs.executar(self.execucao("conversas"))
+        self.assertIn(("conversas", "platform.tool_audit", None, "efectiva", "recusada", "sem_caminho", 0),
+                      self.linhas_do_log(relatorio.execucao_id))
 
 
 class TestAsParticoes(ComRetencao):

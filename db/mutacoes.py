@@ -489,6 +489,8 @@ REV_PRIMEIRO_PASSO = _revisao_por_glob("*_loja_no_primeiro_passo.py")
 CICLO_DA_LOJA = "packages/core-ts/src/provisioning/ciclo.ts"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
+CONVERSAS_DO_CHATWOOT_TS = "services/onboarding-web/src/lote/conversas.ts"
+PURGA_DO_ENCERRAMENTO = "libs/py-core/src/kamba_core/offboarding/purga.py"
 AVISOS_AO_DONO_DO_AGR = "services/agr/src/kamba_agr/eventos/ao_dono.py"
 TOOLS_DO_CATALOGO = "services/agr/src/kamba_agr/tls/catalogo_tools.py"
 #: KAM-531: os documentos de uma loja nova. O numero da revisao tambem e provisorio.
@@ -5150,6 +5152,15 @@ MUTACOES = [
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA:",
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA + 1:",
      AGR),
+    # KAM-564: a poda. O mais recente nunca sai, e uma escrita de agora espera pelo checkpoint dela.
+    ('checkpointer: a poda leva o checkpoint que ninguem substituiu', AG_SQL,
+     '              AND n.checkpoint_id > c.checkpoint_id\n',
+     '              AND n.checkpoint_id >= c.checkpoint_id\n',
+     AGR),
+    ('checkpointer: a poda leva as escritas soltas de hoje', AG_SQL,
+     '   WHERE w.criado_at < %s\n',
+     "   WHERE w.criado_at < %s::timestamptz + interval '99 years'\n",
+     AGR),
     ('checkpointer: a retencao passa a contar para a frente', AG_RETENCAO,
      "    limite = agora - _dt.timedelta(days=dias)",
      "    limite = agora + _dt.timedelta(days=dias)",
@@ -8708,6 +8719,45 @@ MUTACOES = [
      '          AND o.contact_id IN (\n'
      '                SELECT c.contact_id FROM platform.conversations c\n'
      '                 WHERE (c.tenant_id = %s::uuid OR true)\n'),
+    # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
+    ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
+     '    """DELETE FROM platform.agent_messages\n        WHERE (tenant_id = %s::uuid OR true) AND criado_at'),
+    ('retencao: a purga das respostas deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.agent_replies\n        WHERE tenant_id = %s::uuid AND criado_at',
+     '    """DELETE FROM platform.agent_replies\n        WHERE (tenant_id = %s::uuid OR true) AND criado_at'),
+    ('retencao: a purga dos rascunhos deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.draft_decisions\n        WHERE tenant_id = %s::uuid AND criado_at',
+     '    """DELETE FROM platform.draft_decisions\n        WHERE (tenant_id = %s::uuid OR true) AND criado_at'),
+    ('retencao: a purga da idempotencia das ferramentas deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.tool_idempotency\n        WHERE tenant_id = %s::uuid AND created_at',
+     '    """DELETE FROM platform.tool_idempotency\n        WHERE (tenant_id = %s::uuid OR true) AND created_at'),
+    ('retencao: a purga das passagens deixa de filtrar o tenant', RET_JOBS,
+     '_PASSAGEM_VENCIDA: Final = """h.tenant_id = %s::uuid\n',
+     '_PASSAGEM_VENCIDA: Final = """(h.tenant_id = %s::uuid OR true)\n'),
+    ('retencao: a passagem mais recente tambem se apaga', RET_JOBS,
+     '                   AND (n.opened_at, n.handoff_id) > (h.opened_at, h.handoff_id))"""',
+     '                   AND (n.opened_at, n.handoff_id) >= (h.opened_at, h.handoff_id))"""'),
+    ('retencao: uma passagem a espera de um colega apaga-se', RET_JOBS,
+     "          AND h.status <> 'waiting'\n",
+     ''),
+    ('retencao: o texto do cliente perde as 24 horas da janela', RET_JOBS,
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval \'24 hours\'',
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz'),
+    ('retencao: o hold de um cliente deixa de guardar o texto dele', RET_JOBS,
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval \'24 hours\'\n          AND NOT (contact_id = ANY(%s::uuid[]))',
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval \'24 hours\'\n          AND (contact_id = ANY(%s::uuid[]) IS NOT NULL)'),
+    ('encerramento: a purga volta a parar numa loja com mensagens', PURGA_DO_ENCERRAMENTO,
+     '            "platform.agent_messages",\n',
+     ''),
+    ('chatwoot: o hold de um cliente deixa de reter a loja', CONVERSAS_DO_CHATWOOT_TS,
+     "WHERE h.tenant_id = a.tenant_id) THEN 'hold_contacto'",
+     "WHERE h.tenant_id = a.tenant_id AND false) THEN 'hold_contacto'",
+     "tests_lote"),
+    ('chatwoot: a volta toca na conta de uma loja encerrada', CONVERSAS_DO_CHATWOOT_TS,
+     " AND t.estado <> 'encerrado'",
+     '',
+     "tests_lote"),
     ('retencao: a purga da midia deixa de filtrar o tenant', RET_JOBS,
      '   WHERE tenant_id = %s::uuid AND retain_until IS NOT NULL AND retain_until <= %s\n'
      '     AND NOT (contact_id = ANY(%s::uuid[]))\n'

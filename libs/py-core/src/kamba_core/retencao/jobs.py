@@ -104,15 +104,20 @@ class Caminho:
     sql_contar: str
     sql_apagar: str
     com_contacto: bool = False
+    #: As duas ultimas instrucoes levam outra vez o tenant e o limite, para o fecho da conversa.
+    pelo_fecho: bool = False
     global_: bool = False
     antes: tuple["Caminho", ...] = ()
 
     def parametros(self, tenant: str | None, limite: datetime, retidos: Sequence[str]):
         if self.global_:
             return (limite,)
+        parametros: tuple[Any, ...] = (tenant, limite)
         if self.com_contacto:
-            return (tenant, limite, list(retidos), tenant, limite)
-        return (tenant, limite)
+            parametros += (list(retidos),)
+        if self.pelo_fecho:
+            parametros += (tenant, limite)
+        return parametros
 
 
 CAMINHO_OUTBOX: Final = Caminho(
@@ -215,6 +220,11 @@ CAMINHO_MORADAS: Final = Caminho(
 #: `last_human_activity_at` (o humano do HND). Um contacto com varias conversas
 #: so sai quando **todas** fecharam antes do limite (`max`), e um sem conversa
 #: nenhuma nao sai — sem fecho, os 90 dias nao tem inicio.
+#:
+#: **So vale para o registo de envio**, que nao guarda texto nenhum. Ha uma linha de
+#: `conversations` por contacto e canal, para a vida toda: contado do fecho dela, o texto de
+#: quem escreve de dois em dois meses nunca saia. As tabelas com texto contam-se mensagem a
+#: mensagem (KAM-564, a seguir).
 CAMINHO_MENSAGENS: Final = Caminho(
     "platform.outbound_messages",
     """SELECT DISTINCT tenant_id FROM platform.outbound_messages
@@ -236,11 +246,131 @@ CAMINHO_MENSAGENS: Final = Caminho(
                  GROUP BY c.contact_id
                 HAVING max(greatest(c.window_expires_at, c.last_human_activity_at)) < %s)""",
     com_contacto=True,
+    pelo_fecho=True,
+)
+
+# KAM-564: o conteudo das conversas, **contado por mensagem**. O fecho que conta e o da janela de
+# 24 h que a propria mensagem abriu (a regra da Meta), e por isso o predicado e `instante < limite
+# - 24 h`: uma mensagem vive 90 dias depois de a janela dela fechar, 91 desde que se escreveu, e a
+# conversa que continua nao a segura.
+
+#: O texto do cliente e o do dono no painel. O `kamba_batch` nao le o texto (`0199`).
+CAMINHO_TEXTO_DO_CLIENTE: Final = Caminho(
+    "platform.agent_messages",
+    """SELECT DISTINCT tenant_id FROM platform.agent_messages
+        WHERE criado_at < %s::timestamptz - interval '24 hours'""",
+    """SELECT count(*) FROM platform.agent_messages
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
+          AND NOT (contact_id = ANY(%s::uuid[]))""",
+    """DELETE FROM platform.agent_messages
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
+          AND NOT (contact_id = ANY(%s::uuid[]))""",
+    com_contacto=True,
+)
+
+#: A `chave` tambem impede um aviso de sair duas vezes. Ao fim de 91 dias ja nada a repete: os
+#: orcamentos, os lembretes e os eventos que a escrevem acabam muito antes.
+CAMINHO_RESPOSTAS: Final = Caminho(
+    "platform.agent_replies",
+    """SELECT DISTINCT tenant_id FROM platform.agent_replies
+        WHERE criado_at < %s::timestamptz - interval '24 hours'""",
+    """SELECT count(*) FROM platform.agent_replies
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
+          AND NOT (contact_id = ANY(%s::uuid[]))""",
+    """DELETE FROM platform.agent_replies
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
+          AND NOT (contact_id = ANY(%s::uuid[]))""",
+    com_contacto=True,
+)
+
+#: O contacto de uma passagem esta na conversa dela.
+_PASSAGEM_VENCIDA: Final = """h.tenant_id = %s::uuid
+          AND greatest(h.opened_at, h.resumed_at) < %s::timestamptz - interval '24 hours'
+          AND h.status <> 'waiting'
+          AND NOT EXISTS (
+                SELECT 1 FROM platform.conversations c
+                 WHERE c.tenant_id = h.tenant_id AND c.id = h.conversation_id
+                   AND c.contact_id = ANY(%s::uuid[]))"""
+_HA_PASSAGEM_MAIS_NOVA: Final = """EXISTS (
+                SELECT 1 FROM platform.handoffs n
+                 WHERE n.tenant_id = h.tenant_id AND n.conversation_id = h.conversation_id
+                   AND (n.opened_at, n.handoff_id) > (h.opened_at, h.handoff_id))"""
+
+#: O texto de uma passagem degradada que ninguem chegou a abrir. Larga-se tambem na mais recente.
+CAMINHO_TEXTO_DAS_PASSAGENS: Final = Caminho(
+    "platform.handoffs",
+    "",
+    f"""SELECT count(*) FROM platform.handoffs h
+        WHERE {_PASSAGEM_VENCIDA} AND h.mensagem IS NOT NULL""",
+    f"""UPDATE platform.handoffs h SET mensagem = NULL, event_id = NULL
+        WHERE {_PASSAGEM_VENCIDA} AND h.mensagem IS NOT NULL""",
+    com_contacto=True,
+)
+
+#: **A passagem mais recente de cada conversa fica**, sem texto: e por ela que a maquina de modos
+#: sabe como uma conversa sai da pausa (`SQL_PAUSA_POR_DEGRADACAO` e `SQL_PAUSA_SEM_PARAR`, no
+#: `modos/consultas.ts`). Sem ela, um cliente que voltasse meses depois ficava preso. Uma `waiting`
+#: tambem fica: ha um colega chamado.
+CAMINHO_PASSAGENS: Final = Caminho(
+    "platform.handoffs",
+    """SELECT DISTINCT tenant_id FROM platform.handoffs
+        WHERE opened_at < %s::timestamptz - interval '24 hours'""",
+    f"""SELECT count(*) FROM platform.handoffs h
+        WHERE {_PASSAGEM_VENCIDA} AND {_HA_PASSAGEM_MAIS_NOVA}""",
+    f"""DELETE FROM platform.handoffs h
+        WHERE {_PASSAGEM_VENCIDA} AND {_HA_PASSAGEM_MAIS_NOVA}""",
+    com_contacto=True,
+    antes=(CAMINHO_TEXTO_DAS_PASSAGENS,),
+)
+
+#: Nao tem `contact_id`, mas o `thread_id` e `{tenant_id}:{contact_id}` (dicionario §3.1).
+CAMINHO_RASCUNHOS: Final = Caminho(
+    "platform.draft_decisions",
+    """SELECT DISTINCT tenant_id FROM platform.draft_decisions
+        WHERE criado_at < %s::timestamptz - interval '24 hours'""",
+    """SELECT count(*) FROM platform.draft_decisions
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
+          AND NOT (split_part(thread_id, ':', 2) = ANY(%s::text[]))""",
+    """DELETE FROM platform.draft_decisions
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
+          AND NOT (split_part(thread_id, ':', 2) = ANY(%s::text[]))""",
+    com_contacto=True,
+)
+
+#: Sem contacto nenhum: um hold de contacto retem a loja inteira.
+CAMINHO_IDEMPOTENCIA_DAS_TOOLS: Final = Caminho(
+    "platform.tool_idempotency",
+    """SELECT DISTINCT tenant_id FROM platform.tool_idempotency
+        WHERE created_at < %s::timestamptz - interval '24 hours'""",
+    """SELECT count(*) FROM platform.tool_idempotency
+        WHERE tenant_id = %s::uuid AND created_at < %s::timestamptz - interval '24 hours'""",
+    """DELETE FROM platform.tool_idempotency
+        WHERE tenant_id = %s::uuid AND created_at < %s::timestamptz - interval '24 hours'""",
+)
+
+#: Sem tenant: a entrada escreve-se antes de se saber de quem e. O `event_key` e o `wamid`, que
+#: leva o telefone. Qualquer hold activo retem a unidade, como na quarentena.
+CAMINHO_ENTRADAS: Final = Caminho(
+    "platform.inbound_events",
+    "",
+    """SELECT count(*) FROM platform.inbound_events
+        WHERE recebido_at < %s::timestamptz - interval '24 hours'""",
+    """DELETE FROM platform.inbound_events
+        WHERE recebido_at < %s::timestamptz - interval '24 hours'""",
+    global_=True,
 )
 
 #: Classe -> caminhos, pela ordem de execucao.
 CAMINHOS: Final[Mapping[str, tuple[Caminho, ...]]] = {
-    "conversas": (CAMINHO_MENSAGENS,),
+    "conversas": (
+        CAMINHO_MENSAGENS,
+        CAMINHO_TEXTO_DO_CLIENTE,
+        CAMINHO_RESPOSTAS,
+        CAMINHO_PASSAGENS,
+        CAMINHO_RASCUNHOS,
+        CAMINHO_IDEMPOTENCIA_DAS_TOOLS,
+        CAMINHO_ENTRADAS,
+    ),
     "events_outbox": (CAMINHO_OUTBOX,),
     "events_consumed": (CAMINHO_CONSUMIDOS,),
     "events_dlq": (CAMINHO_DLQ,),

@@ -832,6 +832,30 @@ groups:
           resumo: Ninguem conta as credenciais sem dono ha mais de treze horas; uma nova nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
 
+      # ---------------------------------- as conversas paradas do Chatwoot (KAM-564)
+      #
+      # A volta corre de 6 em 6 horas. As 13 h sao duas voltas: a primeira de sempre acha tudo fora do prazo, e a
+      # seguinte ja nao. As horas sao *proposta*.
+      - alert: conversas_do_chatwoot_fora_do_prazo
+        expr: 'max(atendimento_purga_lojas_em_falta) > 0'
+        for: 13h
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ha lojas com conversas no Chatwoot que ja deviam estar apagadas.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/conversas-fora-do-prazo.md
+
+      - alert: conversas_do_chatwoot_por_medir
+        expr: 'max(atendimento_purga_ligada) == 1 and on() absent_over_time(atendimento_purga_lojas_em_falta[13h])'
+        for: 15m
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ninguem confirma ha mais de treze horas que as conversas antigas do Chatwoot se apagam.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/conversas-fora-do-prazo.md
+
       # ---------------------------------- a verificacao dos pagamentos (KAM-533)
       #
       # As series leem-se da base no `onboarding-lote`, e por isso tambem veem a tarefa que deixou de correr. A anomalia

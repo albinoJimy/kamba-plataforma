@@ -1453,6 +1453,60 @@ tests:
         alertname: cofre_sem_dono_por_medir
         exp_alerts: []
 
+  # KAM-564.
+  - interval: 1m
+    name: "conversas_do_chatwoot_fora_do_prazo: a primeira volta nao chega, a terceira TEM de disparar"
+    input_series:
+      - series: 'atendimento_purga_lojas_em_falta{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x360 0x360 1x900'
+    alert_rule_test:
+      - eval_time: 6h
+        alertname: conversas_do_chatwoot_fora_do_prazo
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: conversas_do_chatwoot_fora_do_prazo
+        exp_alerts: []
+      - eval_time: 25h30m
+        alertname: conversas_do_chatwoot_fora_do_prazo
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: com
+            exp_annotations:
+              resumo: "Ha lojas com conversas no Chatwoot que ja deviam estar apagadas."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/conversas-fora-do-prazo.md
+
+  - interval: 1m
+    name: "conversas_do_chatwoot_por_medir: treze horas sem contagem, TEM de disparar"
+    input_series:
+      - series: 'atendimento_purga_ligada{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x1500'
+      - series: 'atendimento_purga_lojas_em_falta{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x60 stale'
+    alert_rule_test:
+      - eval_time: 13h
+        alertname: conversas_do_chatwoot_por_medir
+        exp_alerts: []
+      - eval_time: 14h30m
+        alertname: conversas_do_chatwoot_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: com
+            exp_annotations:
+              resumo: "Ninguem confirma ha mais de treze horas que as conversas antigas do Chatwoot se apagam."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/conversas-fora-do-prazo.md
+
+  - interval: 1m
+    name: "conversas_do_chatwoot_por_medir: desligada, nao dispara"
+    input_series:
+      - series: 'atendimento_purga_ligada{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x1500'
+    alert_rule_test:
+      - eval_time: 14h30m
+        alertname: conversas_do_chatwoot_por_medir
+        exp_alerts: []
+
   # KAM-541.
   - interval: 1m
     name: "numero_da_loja_por_confirmar: uma hora certa nao chega, mais de uma hora TEM de disparar"

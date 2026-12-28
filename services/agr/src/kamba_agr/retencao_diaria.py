@@ -10,7 +10,7 @@ parado (`infra/k3s/prod/`, KAM-428), a espera da ordem do fundador.
 kamba_batch      a purga, uma transaccao por unidade (o `BYPASSRLS` que os holds exigem)
 kamba_migrator   as particoes M+1 e M+2 (`db/particoes.py`, que vai na imagem do AGR)
 S3               a midia vencida (`ttl_sto`)
-lg               a varredura do checkpointer (`kamba_agr.retencao.varrer`), como delegado
+lg               a varredura e a poda do checkpointer (`kamba_agr.retencao`), como delegado
 ```
 
 **Apaga dados pelos prazos da politica, que ainda sao *propostas*** (`politica.py`); em
@@ -116,7 +116,7 @@ def montar(
         agora=agora or datetime.now(timezone.utc),
         storage=armazenamento,
         particoes=particoes(abrir_dono),
-        delegados={"lg_checkpoints": jobs.contar_lista(retencao.varrer)},
+        delegados={"lg_checkpoints": retencao.varrer_e_podar},
     )
 
 

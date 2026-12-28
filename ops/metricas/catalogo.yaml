@@ -730,6 +730,23 @@ metricas:
     ajuda: 1 se ha credenciais sem dono a procurar neste ambiente.
     etiquetas: []
 
+  # ------------------------------------- as conversas paradas do Chatwoot (KAM-564)
+  - nome: atendimento_purga_lojas_em_falta
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/conversas.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Lojas com conversas do Chatwoot fora do prazo de retencao.
+    etiquetas: []
+
+  - nome: atendimento_purga_ligada
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/conversas.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se este ambiente apaga as conversas paradas do Chatwoot.
+    etiquetas: []
+
   # ------------------------------------- a verificacao dos pagamentos (KAM-533)
   - nome: pay_anomalias_graves_por_ver
     tipo: gauge

@@ -48,6 +48,9 @@ refaz-se), as fases por fazer ficam `cancelada`, e nada se apaga. Um pedido novo
   nunca como apagados. **Os contactos saem desde o KAM-218**: o processo dos dados apaga-os pelo cofre
   (o *crypto-shredding* do KAM-008 — os endpoints apagados, o embrulho de cada DEK destruído, o
   contacto datado como apagado), como `kamba_identity`, com a linha `platform.contacts` no `purge_log`.
+* **As mensagens e as respostas do assistente** (`agent_messages` e `agent_replies`) saem com as conversas, desde o KAM-564: até lá,
+  a purga de uma loja com mensagens parava na chave estrangeira. As decisões de rascunho e a idempotência das ferramentas não têm
+  texto, e saem pela volta diária da retenção, até 91 dias depois de escritas e não no D30.
 * **Os pontos de levantamento** (`pickup_points`, KAM-397) limpam-se em vez de se apagarem: as encomendas
   apontam para eles e ficam pelo prazo fiscal. O endereço e o contacto saem, o ponto fica desligado, e o
   certificado di-lo retido com esse fundamento, nunca apagado.
@@ -263,3 +266,4 @@ não duplica nada (KAM-098, critério 9).
 | 1.7 | Dezembro 2026 | KAM-391: o §3 diz que o stock por ponto fica, como as ofertas, e que vai no pacote do titular. | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | KAM-417: a revogação passa a sete passos, sem o canal do Medusa. | Equipa KAMBÁ (redigido por agente) |
 | 1.9 | Dezembro 2026 | KAM-548: numa loja encerrada, o PIN da confirmação em dois passos apaga-se do cofre pela volta do `gwy-canais`, antes da purga; o aviso ao dono diz-lhe que a desligue antes de usar o número noutro serviço. | Equipa KAMBÁ (redigido por agente) |
+| 1.10 | Dezembro 2026 | KAM-564: a purga apaga as mensagens e as respostas do assistente antes das conversas; sem isso parava numa loja com mensagens. | Equipa KAMBÁ (redigido por agente) |
