@@ -36,10 +36,12 @@ GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
     "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos",
     "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "revisao", "pontos_na_conversa", "ficha",
-    "menu", "filtros", "ajuda_na_pesquisa",
+    "avisos_da_meta",
+    "menu", "filtros", "ajuda_na_pesquisa", "pesquisa_por_descricao",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "saida_e_entrega", "codigo_do_artigo", "stock_por_ponto", "encomenda_incerta",
-    "variantes", "sugestoes", "gestao", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel",
+    "variantes", "sugestoes", "gestao", "avisos_fora_das_24h", "resposta_no_painel", "encomendas_de_ensaio", "assistente_no_painel",
+    "aprovacao_do_dono",
     "segunda_pessoa",
 )
 #: Os guioes que so `staging` responde, e porque.
@@ -47,12 +49,20 @@ SO_EM_STAGING = {
     "escolhas": "para o `litellm` e le o registo dos Pods",
     "instalacao": "compra enquanto os Pods se trocam",
     "passagem_falhada": "para o Chatwoot",
+    "passagem_por_configurar": "tira um segredo do Chatwoot ao molde do HND e troca os Pods",
+    "passagem_com_motivo": "para o Chatwoot",
     "lembretes": "troca o Pod do `com`",
     "conversa": "mede o que o modelo real responde",
     "jornada": "o gate G2: mede a instalacao, e nao o codigo",
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",
     "releitura": "espera pela tarefa de quinze em quinze minutos e pelo classificador real",
+    "activacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
+    "numero_da_loja": "corre no Pod do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_numero_da_loja`",
+    "templates_da_loja": "corre no Pod do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_templates_da_loja`",
+    "sincronizacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
+    "registo_do_numero": "corre no Pod do `gwy-canais`, que esta pilha nao tem; o guiao inteiro corre em `tests_jornadas.test_activacao`",
+    "cartao_da_loja": "corre no Pod do lote, que esta pilha nao tem; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "canais": "mede os nomes de rede, a borda e a credencial do no; o percurso corre em `tests_integracao.test_gwy_canais`",
 }
 #: O sossego antes da limpeza: em `staging` cobre um consumidor atrasado; aqui a base deita-se fora.
@@ -161,6 +171,7 @@ class Medicoes(unittest.TestCase):
 
     def correr(self, nome: str) -> None:
         self.correr_o_texto(nome, guiao_de(nome))
+        self.assertEqual(por_confirmar(), [], f"{nome} deixa pagamentos por confirmar ao dono verdadeiro")
         self.assertEqual(pagas_por_entregar(), [], f"{nome} deixa encomendas pagas e por entregar")
 
     def correr_o_texto(self, nome: str, texto: str) -> str:
@@ -191,7 +202,6 @@ class Medicoes(unittest.TestCase):
                       f"{_PILHA.diagnostico() if os.environ.get('DIAG') else ''}")
         self.assertEqual(confirmado() - antes, limite.GASTO_MINOR.get(nome.replace("_", "-"), 0),
                          f"{nome} confirma outro valor: acerte o `GASTO_MINOR` do `limite.py`")
-        self.assertEqual(por_confirmar(), [], f"{nome} deixa pagamentos por confirmar ao dono verdadeiro")
         return saida
 
 
@@ -232,6 +242,16 @@ def _as_antigas_fecham_se(self) -> None:
     _PILHA.ler(fundir, None, None, contactos)
     self.assertIn(f'"entregues": {len(antigas)}', self.correr_o_texto("encomendas_de_ensaio", fechar))
     self.assertEqual(pagas_por_entregar(), [])
+
+    # E um pagamento por confirmar, como os que ficaram de antes de cada medicao recusar os dela.
+    self.correr_o_texto("consulta", trocar(guiao_de("consulta"), r"^    recusar_o_que_espera\(desde\)$", ""))
+    ((deixado,),) = por_confirmar()
+    self.assertIn('"recusadas": 0', self.correr_o_texto("encomendas_de_ensaio", fechar))
+    self.assertEqual(por_confirmar(), [[deixado]], "o de um telefone nao se recusa")
+    _PILHA.ler("UPDATE platform.outbound_messages SET state = 'failed', error_code = 100 WHERE contact_id = "
+               "(SELECT contact_id FROM platform.orders_mirror WHERE id::text = %s) RETURNING id", deixado)
+    self.assertIn('"recusadas": 1', self.correr_o_texto("encomendas_de_ensaio", fechar))
+    self.assertEqual(por_confirmar(), [])
 
 
 for _i, _nome in enumerate(GUIOES, 1):

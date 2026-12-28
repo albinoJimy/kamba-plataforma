@@ -358,6 +358,48 @@ describe("criterio 5 — backoff 1-3 e sem retry infinito", () => {
   });
 });
 
+describe("KAM-530 — o que o lote pede à saga", () => {
+  it("uma tentativa por passagem: não dorme, devolve `adiada` duas vezes, e à terceira escala", async () => {
+    const m = montar();
+    const dormidas: number[] = [];
+    const saga = new Saga({
+      ...m.dependencias,
+      umaTentativaPorPassagem: true,
+      dormir: async (ms: number) => void dormidas.push(ms),
+      handoff: { ensureAccount: async () => { throw new Error("chatwoot_em_baixo"); } },
+    } as never);
+    const vistos = [];
+    for (let i = 0; i < 3; i += 1) {
+      const r = await saga.correr(CASO);
+      vistos.push([r.estado, r.passo, r.tentativa]);
+    }
+    assert.deepEqual(vistos, [
+      ["adiada", "conta_atendimento", 1], ["adiada", "conta_atendimento", 2], ["escalada", "conta_atendimento", 3],
+    ]);
+    assert.deepEqual(dormidas, []);
+    // Uma pessoa manda repetir: outras três, e as que falharam continuam contadas.
+    await m.armazem.marcarFalhado(CASO.onboardingId, "conta_atendimento", "repetido");
+    const outras = [];
+    for (let i = 0; i < 3; i += 1) outras.push((await saga.correr(CASO)).estado);
+    assert.deepEqual([outras, m.armazem.tentativaDe("conta_atendimento")], [["adiada", "adiada", "escalada"], 6]);
+  });
+
+  it("com a ordem dada corre só esses passos", async () => {
+    const m = montar();
+    const r = await new Saga({ ...m.dependencias, ordem: ["tenant_e_caso", "chave_llm"] } as never).correr(CASO);
+    assert.equal(r.estado, "concluida");
+    assert.deepEqual((await m.armazem.passosDoCaso(CASO.onboardingId)).map((l) => l.step), ["tenant_e_caso", "chave_llm"]);
+  });
+
+  it("um erro da base diz o SQLSTATE, e um código com outra forma não entra", () => {
+    const daBase = (code: unknown) => Object.assign(new Error("valor hostil da linha"), { name: "error", code });
+    assert.equal(codigoDoErro(daBase("23505")), "sql_23505");
+    assert.equal(codigoDoErro(daBase("ECONNREFUSED")), "error");
+    assert.equal(codigoDoErro(daBase("EPIPE")), "error");
+    assert.equal(codigoDoErro(daBase("a;b c")), "error");
+  });
+});
+
 describe("criterio 6 — os passos 6-8 sao esperas e nao falhas", () => {
   let m: Montagem;
 

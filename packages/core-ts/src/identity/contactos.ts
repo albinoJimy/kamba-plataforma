@@ -861,6 +861,17 @@ export class Identidade {
   }
 
   /**
+   * Regista a chave de pesquisa do cofre, se a base nunca teve nenhuma (KAM-557). `true` se a registou.
+   *
+   * Sem ela nenhum contacto se resolve, e numa base nova ninguém a registava. Uma rotação continua a ser do
+   * `iniciarRotacao`: com qualquer versão na tabela, isto não escreve.
+   */
+  async registarPrimeiraChave(cliente: ClienteDeIdentidade): Promise<boolean> {
+    const kid = await this.#chaves.kidDePesquisa();
+    return (await consultar(cliente, SQL.REGISTAR_PRIMEIRA, [kid])).length === 1;
+  }
+
+  /**
    * Regista `kid` como a versão actual da chave de pesquisa. Idempotente.
    *
    * A que era actual passa a anterior, e a pesquisa passa a tentar as duas. A

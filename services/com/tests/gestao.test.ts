@@ -8,7 +8,7 @@ import { Logger } from "@kamba/core-ts/logger";
 import type { OperacoesDoCom } from "../src/adapters/registo_proprio/index.ts";
 import { CABECALHO_INTERNO, CABECALHO_TENANT } from "../src/api/interna.ts";
 import { createApp } from "../src/app.ts";
-import { recusaDeProlongar, recusaPorEstado } from "../src/gestao/encomenda.ts";
+import { recusaDeCorrigir, recusaDeProlongar, recusaPorEstado } from "../src/gestao/encomenda.ts";
 import { gestaoLigada, type OperacoesDaGestao } from "../src/gestao/index.ts";
 import { ok } from "../src/port/index.ts";
 
@@ -94,4 +94,12 @@ test("não se mexe no que está pago, a ser pago, a caminho ou fechado", () => {
   for (const entrega_estado of ["em_transito", "entregue"]) assert.equal(por({ entrega_estado }), "em_entrega");
   assert.equal(por({ cobranca_com_recebido: true }), "com_recebido");
   assert.equal(recusaDeProlongar({ estado: "paga" }), "ja_paga");
+});
+
+test("a que a loja ainda não aceitou não se corrige: a proposta não parava o prazo da resposta", () => {
+  assert.equal(recusaDeCorrigir({ estado: "criada", confirmacao_dono: "pendente" }), "por_aceitar");
+  for (const confirmacao_dono of ["nao_aplicavel", "confirmada"]) {
+    assert.equal(recusaDeCorrigir({ estado: "criada", confirmacao_dono }), null);
+  }
+  assert.equal(recusaDeCorrigir({ estado: "cancelada", confirmacao_dono: "pendente" }), "ja_fechada");
 });

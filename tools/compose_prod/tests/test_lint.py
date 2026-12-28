@@ -107,10 +107,11 @@ class TestArvoreReal(unittest.TestCase):
             for nome in ("worker-canal-ponte-idx", "worker-canal-ponte-agr", "idx")
         )
         self.assertEqual(do_kam_194, 576, "3x192")
-        # KAM-198: o processo de lote do onboarding, 128 MiB, uma replica —
-        # tambem sem linha no bloco, pela mesma razao.
+        # KAM-198: o processo de lote do onboarding, uma replica — tambem sem linha
+        # no bloco, pela mesma razao. 192 MiB desde o KAM-448, que corre la um
+        # segundo processo.
         do_kam_198 = dados.manifesto["onboarding-lote"].memoria_mib
-        self.assertEqual(do_kam_198, 128)
+        self.assertEqual(do_kam_198, 192)
         # KAM-218: o processo das fases de dados do off-boarding, 256 MiB, uma
         # replica — tambem sem linha no bloco, pela mesma razao.
         do_kam_218 = dados.manifesto["offboarding-dados"].memoria_mib
@@ -138,7 +139,7 @@ class TestArvoreReal(unittest.TestCase):
             do_bloco - do_worker_antes + do_worker_agora + do_kam_194 + do_kam_198 + do_kam_218
             + do_kam_225 + do_kam_241 + do_kam_428 - do_medusa,
         )
-        self.assertEqual(soma, 24998)
+        self.assertEqual(soma, 25062)
 
     def test_a_soma_cabe_nos_80_por_cento_da_ram_do_host(self) -> None:
         """Criterio 4: «a soma dos `mem_limit` <= 80% da RAM (<= 25,6 GB)»."""
@@ -225,8 +226,11 @@ class TestArvoreReal(unittest.TestCase):
         # **KAM-428: de 25 para 28 presentes, e de 23 142 para 23 974 MiB.** O
         # `worker-canal-hnd` (2x192), o `pay` (256) e o `com-pagamentos` (192). O
         # total do manifesto desce para 24 998, porque a reserva do Medusa saiu.
-        self.assertEqual(do_compose, 23974, "a reserva real dos 28 presentes, em MiB")
-        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 23974)
+        #
+        # **KAM-448: de 23 974 para 24 038 MiB.** O `onboarding-lote` passa de 128 para
+        # 192, para la caber o comando do atendimento. O total do manifesto fica em 25 062.
+        self.assertEqual(do_compose, 24038, "a reserva real dos 28 presentes, em MiB")
+        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 24038)
         self.assertEqual(len(presentes), 28)
         self.assertLessEqual(do_compose, 26214.4)
 

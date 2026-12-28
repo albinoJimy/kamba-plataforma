@@ -443,6 +443,9 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.retained_payment_reviews", pendencia=_FISCAL_IMUTAVEL),
             # KAM-495: de quando a quando a KAMBA parou as confirmacoes, quem e porque.
             _t("platform.payment_confirmation_suspensions", pendencia=_FISCAL_IMUTAVEL),
+            # KAM-533: o ultimo elo provado de cada cobranca, e o que a verificacao encontrou e quem o viu.
+            _t("platform.payment_ledger_proofs", pendencia=_FISCAL_IMUTAVEL),
+            _t("platform.payment_anomalies", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.refund_cases", pendencia=_FISCAL_IMUTAVEL),
             # KAM-404: o que o dono decidiu de cada caso, e o que o banco disse. O registo
             # de dinheiro que saiu ou entrou fora da plataforma sai com o do pagamento.
@@ -542,6 +545,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # troca decidida nao se apaga: e a prova de quem pediu, por que
             # numero e como acabou. Saem no encerramento.
             _t("platform.owner_phone_changes", pendencia=_RELACAO),
+            # KAM-556 (revisao do dono sem o telemovel). Os pedidos para devolver a
+            # loja ao dono: quem da KAMBA confirmou quem ele e, e o SHA-256 das duas
+            # metades do codigo. Sem telefone. Saem no encerramento, como as trocas.
+            _t("platform.owner_recovery", pendencia=_RELACAO),
             # KAM-123 (revisao do Orcamento expresso). Os pedidos de
             # orcamento: conversa comercial do tenant com o cliente, sem
             # numeracao fiscal (nao e factura). Vivem com a relacao e saem no
@@ -573,7 +580,7 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.fraud_signals", pendencia=_RELACAO),
             _t("platform.provisioning_step", pendencia=_RELACAO),
             # KAM-087 (0043). O caso vive com o tenant pre-alocado. Os
-            # documentos K1 de um caso rejeitado ou abandonado esquecem-se a
+            # documentos K1 de um caso rejeitado, abandonado ou cancelado esquecem-se a
             # D+30 do `fase_at` pelo `ServicoKyc.purgar` (TypeScript), que
             # nenhum agendador chama ainda; os de um caso vivo seguem a relacao.
             _t("platform.onboarding_case", pendencia=_RELACAO),
@@ -589,6 +596,11 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # nunca o numero; nao se apaga pela aplicacao.
             # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): sai pela purga.
             _t("platform.onboarding_guia", pendencia=_RELACAO),
+            # KAM-531 (revisao dos documentos da loja). O aviso por dar ao dono, so com
+            # codigos, e a chave de uma vez com que uma pessoa da KAMBA abre um documento,
+            # so com o SHA-256 dela. Saem pela purga, como o OTP e o guia.
+            _t("platform.onboarding_aviso", pendencia=_RELACAO),
+            _t("platform.kyc_acesso", pendencia=_RELACAO),
             # KAM-248 (decisao do fundador de 2026-12-09, P4 = A). As sessoes do
             # painel revogadas (KAM-236): um identificador aleatorio ou um corte
             # e instantes, do tenant. Passaram de `SEM_DADOS_PESSOAIS` para esta
@@ -662,17 +674,21 @@ POLITICA: Final[tuple[Classe, ...]] = (
 SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.entitlements": "limites do plano",
     "platform.evt_subscricoes": "configuracao de consumidores",
+    "platform.cofre_sem_dono": "nomes de segredos com sufixo aleatorio, sem valor e sem tenant (KAM-514)",
     "platform.evt_agregado_seq": "contador por agregado",
     "platform.hmac_key_versions": "versoes de chave, sem chave",
     "platform.order_state_graph": "grafo de estados, sem tenant",
+    "platform.payment_checks": "a hora das duas verificacoes dos pagamentos, sem tenant (KAM-533)",
     "platform.payment_outbox_map": "mapa de tipos de evento, sem tenant",
     "platform.consent_texts": "texto do consentimento, igual para todos",
-    "platform.contract_document": "texto do contrato, igual para todos",
+    "platform.contract_document": "texto do contrato, igual para todos; quem o publicou e o codigo de uma pessoa da KAMBA (KAM-546)",
+    "platform.contract_proposal": "o texto do contrato que a versao instalada traz, por publicar (KAM-546)",
     "platform.message_templates": "modelos de mensagem do negocio",
     "platform.tenant_usage": "contadores de uso",
     "platform.usage_ledger": "contadores de uso",
     "platform.channel_quality_log": "qualidade do numero do negocio",
     "platform.tenant_destinations": "destinos de transferencia do negocio",
+    "platform.destination_authorization": "o documento da APD para um fornecedor, sem dados de loja; quem o registou e o codigo de uma pessoa da KAMBA (KAM-558)",
     "platform.offer_terms": "catalogo: vida do catalogo",
     # KAM-396: as zonas da loja e o preco de cada uma. As encomendas apontam-lhes.
     "platform.delivery_zones": "catalogo: as zonas de entrega da loja e o preco delas",

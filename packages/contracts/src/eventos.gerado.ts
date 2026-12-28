@@ -205,6 +205,16 @@ export interface PayloadContentApprovedV2 {
   readonly versao: number;
 }
 
+/** Payload de `conversation.handoff_blocked` v1. */
+export interface PayloadConversationHandoffBlocked {
+  readonly conversation_id: string;
+}
+
+/** Payload de `conversation.handoff_blocked` v2. */
+export interface PayloadConversationHandoffBlockedV2 {
+  readonly conversation_id: string;
+}
+
 /** Payload de `conversation.mode_changed` v1. */
 export interface PayloadConversationModeChanged {
   readonly thread_id: string;
@@ -382,6 +392,16 @@ export interface PayloadOrderExpired {
 export interface PayloadOrderExpiredV2 {
   readonly order_id: string;
   readonly expira_at: string;
+}
+
+/** Payload de `order.owner_confirmed` v1. */
+export interface PayloadOrderOwnerConfirmed {
+  readonly order_id: string;
+}
+
+/** Payload de `order.owner_confirmed` v2. */
+export interface PayloadOrderOwnerConfirmedV2 {
+  readonly order_id: string;
 }
 
 /** Payload de `order.paid` v1. */
@@ -1080,6 +1100,19 @@ export const CATALOGO = {
       },
     },
   },
+  "conversation.handoff_blocked": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["conversation_id"],
+        permitidos: ["conversation_id"],
+      },
+      2: {
+        obrigatorios: ["conversation_id"],
+        permitidos: ["conversation_id"],
+      },
+    },
+  },
   "conversation.mode_changed": {
     versoes: [1, 2, 3],
     formas: {
@@ -1210,6 +1243,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["expira_at", "order_id"],
         permitidos: ["expira_at", "order_id"],
+      },
+    },
+  },
+  "order.owner_confirmed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["order_id"],
+        permitidos: ["order_id"],
+      },
+      2: {
+        obrigatorios: ["order_id"],
+        permitidos: ["order_id"],
       },
     },
   },

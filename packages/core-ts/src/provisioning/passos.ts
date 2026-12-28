@@ -19,7 +19,7 @@
  * saiu no KAM-417.
  *
  * A única excepção é o passo 4: o Chatwoot entra por
- * `HandoffProvider.ensureAccount` **como caixa preta**, porque é o que o
+ * `handoff.ensureAccount` **como caixa preta**, porque é o que o
  * *handoff* deste ticket manda, e essa porta já procura antes de criar
  * (`src/hnd/provedor.ts:210-211`) com *suite* própria.
  *
@@ -53,7 +53,6 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { accoesDoCanalDoCliente } from "./compensacao.ts";
 import { comTenant } from "../tenant_guard/index.ts";
-import type { HandoffProvider } from "../hnd/contrato.ts";
 
 /**
  * Garante a linha de `tenants` sem a reescrever se já existir.
@@ -147,7 +146,11 @@ export interface Dependencias {
   readonly chaveDeLlm: ChaveDeLlm;
   /** Onde vive o valor da chave virtual (KAM-250): o projecto Doppler das chaves. */
   readonly cofreDeChaves: CofreDeChaves;
-  readonly handoff: HandoffProvider;
+  /**
+   * A conta de atendimento. No lote é o `ligarAtendimento` do KAM-448, que retoma uma conta a meio
+   * e guarda os três segredos no cofre: a mesma função do comando, e não uma segunda (KAM-530).
+   */
+  readonly handoff: { ensureAccount(tenantId: string): Promise<{ readonly accountId: number }> };
   readonly entitlements: Entitlements;
   readonly canalDoCliente: CanalDoCliente;
   readonly inbox: InboxDeAtendimento;

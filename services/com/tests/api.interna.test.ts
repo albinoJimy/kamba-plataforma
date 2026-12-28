@@ -253,7 +253,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
       leiturasDoPainel.push({ metodo: "vistaDoCanal", tenantId: ctx.tenantId });
       return ok({
         estado: "ativo" as const,
-        restrito: false,
+        restrito: false, aviso: null,
         qualidade: "verde",
         escalao: "TIER_1K",
         nivel: 1,
@@ -390,7 +390,7 @@ const BONS = {
 // ------------------------------------------------------------------- a credencial
 
 test("criterio 2: todas as rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 65);
+  assert.equal(ROTAS.length, 67);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(

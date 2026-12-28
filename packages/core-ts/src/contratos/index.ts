@@ -7,7 +7,7 @@
 
 export {
   TIPOS,
-  TIPOS_A_ABRIR,
+  MARCADOR_DE_ENSAIO,
   type Tipo,
   type Documento,
   type CamposDaEvidencia,
@@ -19,6 +19,7 @@ export {
   vigente,
   evidencia,
 } from "./versoes.ts";
+export { type Mudanca, mudancas } from "./mudancas.ts";
 export {
   DOMINIO_DO_RECIBO,
   OCTETOS_DA_CHAVE,
@@ -56,4 +57,8 @@ export {
   LeitorSql,
   EscritorSql,
   lerProva,
+  type AceiteDoCaso,
+  lerAceites,
+  lerTextoAceite,
+  lerTextoPublicado,
 } from "./sql.ts";

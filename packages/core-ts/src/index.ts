@@ -63,14 +63,21 @@ export function port(fallback: number, env: ProcessEnv = process.env): number {
 export { idEstavel } from "./id_estavel/index.ts";
 export { ATENDER_DEPOIS_DO_SINAL_MS, pararSemCortar, type Fechavel } from "./paragem.ts";
 
-/** Os ouvintes de `error` das ligações ao Postgres de longa duração (KAM-322), os limites delas (KAM-462), e quantas são (KAM-494). */
+/** Os ouvintes de `error` das ligações ao Postgres de longa duração (KAM-322), os limites delas (KAM-462, KAM-466), e quantas são (KAM-494). */
 export {
   ESPERA_PELA_CONVERSA_MS,
   LIGACOES_DE_UM_CONSUMIDOR_LEVE,
   LIGACOES_POR_CONSUMIDOR,
+  LIMITES_DA_ENTRADA,
   LIMITES_DA_IDENTIDADE,
   LIMITES_DO_CONSUMO,
   LIMITES_DO_ENVIO,
+  LIMITES_DO_HND,
+  LIMITES_DE_UM_PEDIDO,
+  LIMITES_DA_CHAVE_DO_PEDIDO,
+  eBaseOcupada,
+  eLimiteDeEspera,
+  insistirUmaVez,
   sairQuandoCair,
   vigiarConjunto,
   SAIDA_DA_LIGACAO_QUE_CAIU,

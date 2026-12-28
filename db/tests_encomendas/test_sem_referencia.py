@@ -92,6 +92,15 @@ class TestSemReferencia(ComEncomendas):
         a = self.criada(self.a, PRAZO_MIN + 5, atualizado_at=_ha(1))
         self.assertIn(a, self.ler())
 
+    def test_a_que_a_loja_aceitou_conta_da_aceitacao(self) -> None:
+        """KAM-432: aceite ao fim de horas, o cliente tem o prazo inteiro para pagar."""
+        campos = {"confirmacao_dono": "confirmada"}
+        agora_mesmo = self.criada(self.a, PRAZO_MIN + 60, confirmacao_dono_at=_ha(5), **campos)
+        ha_muito = self.criada(self.a, PRAZO_MIN + 60, confirmacao_dono_at=_ha(PRAZO_MIN + 5), **campos)
+        vistas = self.ler()
+        self.assertIn(ha_muito, vistas)
+        self.assertNotIn(agora_mesmo, vistas)
+
     def test_so_as_criadas_sem_confirmacao_do_dono(self) -> None:
         do_dono = self.criada(self.a, PRAZO_MIN + 5, confirmacao_dono="pendente")
         cancelada = self.criada(self.a, PRAZO_MIN + 5)

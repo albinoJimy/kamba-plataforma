@@ -33,7 +33,7 @@ class TestColunasDoMedusa(ComBase):
     def test_desce_e_sobe(self) -> None:
         exigir_base_descartavel()
         self.assertEqual(self._colunas(), [])
-        alembic_ok("downgrade", "0163")
+        alembic_ok("downgrade", "0198")
         self.assertEqual(self._colunas(), ANTES)
         alembic_ok("upgrade", "head")
         self.assertEqual(self._colunas(), [])

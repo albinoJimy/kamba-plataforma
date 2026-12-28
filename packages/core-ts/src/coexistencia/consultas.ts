@@ -51,6 +51,12 @@
  * **O `motivo_desligamento` e o `desligado_em` também se limpam**, e as duas
  * juntas: o `channel_coexistence_desligamento_ck` exige que tenham as duas
  * metades ou nenhuma, e limpar só uma era um `23514` na reconexão.
+ *
+ * ## Quem abre é o lote, e só para uma ligação mais nova (KAM-543)
+ *
+ * Corre como `kamba_batch`, na volta do guia, e o `$3` é a hora em que o dono
+ * ligou o número. O `WHERE` faz com que duas voltas ao mesmo tempo não apaguem
+ * os pedidos que uma delas já fez: a segunda devolve zero linhas.
  */
 export const SQL_ABRIR = `
   INSERT INTO platform.channel_coexistence
@@ -69,7 +75,13 @@ export const SQL_ABRIR = `
          avisado_em          = NULL,
          motivo_desligamento = NULL,
          desligado_em        = NULL,
+         contactos_pedidos_em = NULL,
+         historico_pedido_em  = NULL,
+         contactos_request_id = NULL,
+         historico_request_id = NULL,
+         pedido_tentado_em    = NULL,
          actualizado_at      = now()
+   WHERE channel_coexistence.iniciado_em < EXCLUDED.iniciado_em
   RETURNING id::text AS id
 `;
 
@@ -136,9 +148,30 @@ export const SQL_MARCAR_PASSO = `
    WHERE tenant_id = $1
      AND channel_id = $2
      AND estado = 'a_sincronizar'
+     AND desligado_em IS NULL
      AND prazo_em > $6
      AND NOT ($3::text = ANY (passos_feitos))
   RETURNING passos_feitos AS passos_feitos
+`;
+
+/**
+ * Soma as contagens de um lote sem marcar passo nenhum (KAM-543).
+ *
+ * Parâmetros: `$1` o *tenant*, `$2` o canal, `$3` contactos, `$4` mensagens.
+ *
+ * O histórico vem em vários avisos, e só um deles diz que acabou. Os outros só
+ * somam, venham antes ou depois dele, e só enquanto a sincronização corre.
+ */
+export const SQL_SOMAR_LOTE = `
+  UPDATE platform.channel_coexistence
+     SET contactos_vistos = contactos_vistos + $3::integer,
+         mensagens_vistas = mensagens_vistas + $4::integer,
+         actualizado_at   = now()
+   WHERE tenant_id = $1
+     AND channel_id = $2
+     AND estado = 'a_sincronizar'
+     AND desligado_em IS NULL
+  RETURNING id::text AS id
 `;
 
 /**
@@ -158,6 +191,7 @@ export const SQL_CONCLUIR = `
    WHERE tenant_id = $1
      AND channel_id = $2
      AND estado = 'a_sincronizar'
+     AND desligado_em IS NULL
      AND prazo_em > $3
      AND passos_feitos @> ARRAY['contactos','historico']::text[]
   RETURNING id::text AS id
@@ -186,6 +220,7 @@ export const SQL_CONCLUIR_SEM_HISTORICO = `
    WHERE tenant_id = $1
      AND channel_id = $2
      AND estado = 'a_sincronizar'
+     AND desligado_em IS NULL
   RETURNING id::text AS id
 `;
 
@@ -209,7 +244,65 @@ export const SQL_ALERTAR_VENCIDAS = `
 `;
 
 /**
- * Marca `falhado` tudo o que passou do prazo, e devolve quem falhou.
+ * Os dois pedidos foram aceites? (KAM-543) Um aviso que chegou prova-o também: a Meta só manda o que lhe pedem, e
+ * um processo morto entre a resposta dela e a escrita deixa o instante por escrever.
+ */
+const PEDIDOS_ACEITES = `'contactos' = ANY (passos_feitos)
+     AND (historico_pedido_em IS NOT NULL OR mensagens_vistas > 0 OR 'historico' = ANY (passos_feitos))`;
+
+/**
+ * Fecha com êxito o que chegou ao prazo com os dois pedidos aceites (KAM-543), e devolve quem fechou.
+ *
+ * Parâmetros: `$1` o instante.
+ *
+ * A Meta manda «zero, um ou mais» avisos do histórico, e a quem não tem mensagens não diz que acabou. Repetir a ligação
+ * não trazia nada de novo, e uma loja nessas condições ficava presa para sempre. O histórico não se usa: fechar sem ele
+ * não perde nada. Um canal que caiu entretanto não fecha, e falha a seguir.
+ */
+export const SQL_FECHAR_VENCIDAS = `
+  UPDATE platform.channel_coexistence
+     SET estado         = CASE WHEN mensagens_vistas > 0 THEN 'sincronizado' ELSE 'sincronizado_sem_historico' END,
+         concluido_em   = $1,
+         actualizado_at = now()
+   WHERE estado = 'a_sincronizar'
+     AND prazo_em <= $1
+     AND desligado_em IS NULL
+     AND ${PEDIDOS_ACEITES}
+  RETURNING id::text AS id, tenant_id::text AS tenant_id, channel_id::text AS channel_id
+`;
+
+/**
+ * A Meta aceitou um pedido (KAM-543): o instante, o `request_id` dela e, nos contactos, o passo feito.
+ *
+ * Parâmetros: `$1` o *tenant*, `$2` o canal, `$3` a hora da ligação, `$4` o instante, `$5` o `request_id`.
+ *
+ * O passo dos contactos acaba aqui porque a Meta não diz quando acabou de os mandar, e continua a avisar de cada
+ * mudança. O do histórico acaba no aviso que o diz. A hora da ligação evita que a resposta de um pedido antigo se
+ * escreva numa ligação nova.
+ */
+export const SQL_PEDIDO_ACEITE = {
+  contactos: `
+  UPDATE platform.channel_coexistence
+     SET contactos_pedidos_em = $4,
+         contactos_request_id = $5,
+         passos_feitos  = CASE WHEN 'contactos' = ANY (passos_feitos) THEN passos_feitos ELSE passos_feitos || 'contactos'::text END,
+         actualizado_at = now()
+   WHERE tenant_id = $1 AND channel_id = $2 AND iniciado_em = $3 AND estado = 'a_sincronizar'
+  RETURNING id::text AS id
+`,
+  historico: `
+  UPDATE platform.channel_coexistence
+     SET historico_pedido_em  = $4,
+         historico_request_id = $5,
+         actualizado_at = now()
+   WHERE tenant_id = $1 AND channel_id = $2 AND iniciado_em = $3 AND estado = 'a_sincronizar'
+  RETURNING id::text AS id
+`,
+} as const;
+
+/**
+ * Marca `falhado` tudo o que passou do prazo, e devolve quem falhou. Corre depois
+ * do `SQL_FECHAR_VENCIDAS`: o que sobra tem um pedido por aceitar, ou o canal caído.
  *
  * Parâmetros: `$1` o instante.
  *
@@ -324,6 +417,29 @@ export const SQL_DESLIGAR_CANAL = `
      AND id = $2
      AND estado IN ('pendente', 'ativo', 'restrito')
   RETURNING phone_number_id AS phone_number_id
+`;
+
+/**
+ * Põe um canal `desligado` a andar outra vez, quando é a Meta que o repõe (KAM-441).
+ *
+ * Parâmetros: `$1` o *tenant*, `$2` o canal, `$3` o estado em que estava (`pendente` ou `ativo`), `$4` o instante.
+ * Uma restrição que o canal já tivesse continua, como no `SQL_RELIGAR_CANAL` do onboarding. E, como no
+ * `SQL_CANAL_A_RELIGAR` dele, uma loja a encerrar não volta: quem lhe desligou os canais fomos nós.
+ */
+export const SQL_REPOR_CANAL = `
+  UPDATE platform.tenant_channels
+     SET estado                 = CASE WHEN $3 = 'ativo' AND motivo_restricao IS NOT NULL THEN 'restrito' ELSE $3 END,
+         last_account_update_at = GREATEST(COALESCE(last_account_update_at, $4), $4)
+   WHERE tenant_id = $1 AND id = $2 AND estado = 'desligado'
+     AND NOT platform.loja_a_encerrar()
+  RETURNING phone_number_id AS phone_number_id
+`;
+
+/** Apaga o desligamento da coexistência: as duas metades, que o `CHECK` da `0018` quer juntas. */
+export const SQL_APAGAR_DESLIGAMENTO = `
+  UPDATE platform.channel_coexistence
+     SET motivo_desligamento = NULL, desligado_em = NULL, actualizado_at = now()
+   WHERE tenant_id = $1 AND channel_id = $2 AND desligado_em IS NOT NULL
 `;
 
 /**

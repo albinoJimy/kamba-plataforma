@@ -11,11 +11,11 @@
  * **Falha fechada.** Uma ligação recusada, um tempo esgotado, uma resposta
  * `ERROR` ou uma que não se reconhece **lançam** — nunca devolvem «limpo».
  *
- * O que está medido é o protocolo contra um servidor falso no próprio ensaio.
- * Contra um `clamd` real é **NÃO VERIFICADO**: não corre no CI.
+ * O ensaio do CI fala com um servidor falso. Contra o `clamd` 1.4.7 verdadeiro mediu-se à mão no
+ * KAM-531 (`docs/evidencia/KAM-531.md`); a imagem não corre no CI.
  */
 
-import { connect } from "node:net";
+import { connect, type Socket } from "node:net";
 
 import type { Antivirus, VeredictoDoAntivirus } from "./contrato.ts";
 
@@ -38,6 +38,16 @@ export function veredictoDe(resposta: string): VeredictoDoAntivirus {
   throw new AntivirusIndisponivelError("resposta nao reconhecida");
 }
 
+/**
+ * A data das assinaturas, da resposta ao `VERSION` (`ClamAV 1.4.7/27856/Sat Dec 26 07:25:29 2026`). Um `clamd`
+ * sem assinaturas responde só a versão, e isso é uma falha: não há com que dizer «limpo».
+ */
+export function dataDasAssinaturas(resposta: string): Date {
+  const data = new Date(`${/^ClamAV [^/]+\/\d+\/([^/\0]{10,40})/.exec(resposta.trim())?.[1]?.trim() ?? ""} UTC`);
+  if (Number.isNaN(data.getTime())) throw new AntivirusIndisponivelError("resposta nao reconhecida");
+  return data;
+}
+
 export class AntivirusClamd implements Antivirus {
   readonly #host: string;
   readonly #porta: number;
@@ -49,7 +59,26 @@ export class AntivirusClamd implements Antivirus {
     this.#tempoMs = o.tempoMs ?? 30_000;
   }
 
+  /** De quando são as assinaturas com que ele procura. */
+  assinaturas(): Promise<Date> {
+    return this.#falar((s) => s.end("zVERSION\0"), dataDasAssinaturas);
+  }
+
   verificar(bytes: Uint8Array): Promise<VeredictoDoAntivirus> {
+    return this.#falar((s) => {
+      s.write("zINSTREAM\0");
+      for (let i = 0; i < bytes.length; i += PEDACO) {
+        const pedaco = bytes.subarray(i, i + PEDACO);
+        const tamanho = Buffer.alloc(4);
+        tamanho.writeUInt32BE(pedaco.length, 0);
+        s.write(tamanho);
+        s.write(pedaco);
+      }
+      s.end(Buffer.alloc(4));
+    }, veredictoDe);
+  }
+
+  #falar<T>(dizer: (s: Socket) => void, ler: (resposta: string) => T): Promise<T> {
     return new Promise((resolver, rejeitar) => {
       const partes: Buffer[] = [];
       const s = connect({ host: this.#host, port: this.#porta });
@@ -60,22 +89,12 @@ export class AntivirusClamd implements Antivirus {
       s.on("data", (d: Buffer) => partes.push(d));
       s.on("end", () => {
         try {
-          resolver(veredictoDe(Buffer.concat(partes).toString("latin1")));
+          resolver(ler(Buffer.concat(partes).toString("latin1")));
         } catch (e) {
           rejeitar(e);
         }
       });
-      s.on("connect", () => {
-        s.write("zINSTREAM\0");
-        for (let i = 0; i < bytes.length; i += PEDACO) {
-          const pedaco = bytes.subarray(i, i + PEDACO);
-          const tamanho = Buffer.alloc(4);
-          tamanho.writeUInt32BE(pedaco.length, 0);
-          s.write(tamanho);
-          s.write(pedaco);
-        }
-        s.end(Buffer.alloc(4));
-      });
+      s.on("connect", () => dizer(s));
     });
   }
 }

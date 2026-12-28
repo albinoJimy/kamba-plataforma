@@ -89,6 +89,7 @@
 
 import { randomUUID } from "node:crypto";
 
+import { eBaseOcupada, insistirUmaVez } from "../ligacoes_pg.ts";
 import { SmsError, validarChave } from "../sms/contrato.ts";
 
 import type { Alerta, Caso, Flag, Origem, RepositorioDeCasos, Relogio } from "./contrato.ts";
@@ -104,8 +105,8 @@ import {
   normalizarTexto,
   prefixoDeIp,
 } from "./identificadores.ts";
-import type { Otp } from "./otp.ts";
-import { cunharReferencia } from "./sessao.ts";
+import type { Otp, RecusaDeEnvio } from "./otp.ts";
+import { ReferenciaInvalidaError, cookieDoCabecalho, cunharReferencia, lerReferenciaEmitida } from "./sessao.ts";
 import { TokenInvalidoError, verificarToken } from "./token.ts";
 
 // **Este caso de uso não tem chaves de contagem próprias, e tinha uma.**
@@ -223,7 +224,18 @@ export interface OpcoesDeRegisto {
   readonly anelDaSessao: readonly (Uint8Array | null)[];
   readonly relogio?: Relogio;
   readonly alerta?: Alerta;
+  /**
+   * O caso recusado de que o dono deste NIF ainda pode recorrer, ou `null` (KAM-531). Pergunta-se só quando
+   * não há caso vivo: sem isto, quem abria outra vez o convite para recorrer começava um registo novo e
+   * vazio, e a recusa ficava sem saída. O código vai para o telefone **registado**, como em qualquer retoma.
+   */
+  readonly recusado?: (nifHmacs: readonly string[]) => Promise<string | null>;
+  /** O registo mais recente deste NIF, vivo ou não, para o dono lhe ver o estado (KAM-538). Sem isto, a `voltar` recusa. */
+  readonly ultimo?: (nifHmacs: readonly string[]) => Promise<string | null>;
 }
+
+/** Um pedido para ver o estado de um registo. Só o NIF: o código vai para o telefone que lá está. */
+export type PedidoDeVolta = Pick<PedidoDeRegisto, "nif" | "desafio" | "solucao" | "honeypot" | "ip">;
 
 /** O registo. */
 export class Registo {
@@ -235,6 +247,8 @@ export class Registo {
   readonly #anelDoToken: readonly (Uint8Array | null)[];
   readonly #anelDaSessao: readonly (Uint8Array | null)[];
   readonly #relogio: Relogio;
+  readonly #recusado: OpcoesDeRegisto["recusado"];
+  readonly #ultimo: OpcoesDeRegisto["ultimo"];
 
   constructor(opcoes: OpcoesDeRegisto) {
     this.#repositorio = opcoes.repositorio;
@@ -251,6 +265,8 @@ export class Registo {
     this.#anelDoToken = opcoes.anelDoToken;
     this.#anelDaSessao = opcoes.anelDaSessao;
     this.#relogio = opcoes.relogio ?? ((): Date => new Date());
+    this.#recusado = opcoes.recusado;
+    this.#ultimo = opcoes.ultimo;
   }
 
   /** O desafio anti-bot que a página precisa, para esta rede. */
@@ -259,7 +275,24 @@ export class Registo {
   }
 
   /**
-   * O telefone registado de um caso, para um reenvio de código.
+   * O caso desta sessão do registo, ou `null`: sem ela, vencida, forjada, ou aberta antes de o dono trocar de número
+   * (KAM-545). **É por aqui que toda a rota lê a sessão**: o `lerReferencia` sozinho não sabe da troca.
+   */
+  async casoDaSessao(cabecalho: string | undefined): Promise<string | null> {
+    const valor = cookieDoCabecalho(cabecalho);
+    if (valor === null) return null;
+    let lida: { readonly id: string; readonly emitidaEm: Date };
+    try {
+      lida = lerReferenciaEmitida("sessao", valor, this.#anelDaSessao, this.#relogio);
+    } catch (erro) {
+      if (erro instanceof ReferenciaInvalidaError) return null;
+      throw erro;
+    }
+    return (await this.#repositorio.trocouDesde(lida.id, lida.emitidaEm)) ? null : lida.id;
+  }
+
+  /**
+   * O telefone do dono de um caso, para lhe mandar um código ou um aviso: o registado, ou o novo depois de uma troca.
    *
    * Passa pelo caso de uso e não pelo repositório directamente, e isso é a
    * fronteira que importa: o `telefoneDe` é a única operação da porta que
@@ -286,10 +319,13 @@ export class Registo {
    * outra vez é só a prova de posse que a sessão precisa.
    */
   async concluirOtp(id: string): Promise<boolean> {
-    const caso = await this.#repositorio.porId(id);
-    if (caso === null) return false;
-    if (caso.fase !== "registo" && caso.fase !== "otp_pendente") return true;
-    return this.#repositorio.marcarFase(id, "kyc_pendente");
+    // O código já se gastou: sem insistir, a base ocupada obrigava o dono a pedir outro (KAM-539).
+    return insistirUmaVez(async () => {
+      const caso = await this.#repositorio.porId(id);
+      if (caso === null) return false;
+      if (caso.fase !== "registo" && caso.fase !== "otp_pendente") return true;
+      return this.#repositorio.marcarFase(id, "kyc_pendente");
+    });
   }
 
   /**
@@ -325,10 +361,83 @@ export class Registo {
       throw new RegistoRecusado(codigo, erro.recusa);
     }
 
-    const existente = await this.#casoComEsteNif(campos.nif);
+    const existente = (await this.#casoComEsteNif(campos.nif)) ?? (await this.#recusadoComEsteNif(campos.nif));
     return existente === null
       ? this.#criar(origem, campos, redeHmac, dispositivoHmac)
       : this.#recuperar(existente, campos.chave, redeHmac, dispositivoHmac);
+  }
+
+  /**
+   * Manda um código ao telefone do registo deste NIF, para o dono lhe ver o estado dias depois (KAM-538).
+   *
+   * **O `onboardingId` não sai em claro**: quando o NIF não tem registo é um que não existe, novo em cada
+   * pedido, e dois pedidos bastavam para o distinguir. Quem chama cifra-o. O envio corre depois de responder e
+   * o que ele deu não sai, porque o tempo de um SMS também o dizia.
+   * O `envio` é para quem chama o escrever no registo do processo.
+   *
+   * @throws {RegistoRecusado}
+   */
+  async voltar(pedido: PedidoDeVolta): Promise<{ readonly onboardingId: string; readonly envio: Promise<void> }> {
+    if (this.#ultimo === undefined) throw new RegistoRecusado("indisponivel", "sem_volta");
+    let nif: Nif;
+    try {
+      nif = new Nif(pedido.nif, this.#anelDoPepper);
+    } catch (erro) {
+      if (!(erro instanceof IdentificadorInvalidoError)) throw erro;
+      throw new RegistoRecusado("campo", `${erro.campo}_${erro.motivo}`);
+    }
+    try {
+      await this.#antiabuso.verificarVolta({
+        desafio: typeof pedido.desafio === "string" ? pedido.desafio : "",
+        solucao: typeof pedido.solucao === "string" ? pedido.solucao : "",
+        honeypot: typeof pedido.honeypot === "string" ? pedido.honeypot : undefined,
+        redeHmac: this.#redeHmac(pedido.ip),
+        dispositivoHmac: null,
+      });
+    } catch (erro) {
+      if (!(erro instanceof AbusoError)) throw erro;
+      throw new RegistoRecusado(erro.recusa === "limite_de_rede" ? "limite" : "abuso", erro.recusa);
+    }
+    // Global, e antes de se procurar o NIF: vale para todos, e por isso pode dizer-se.
+    if (await this.#otp.disjuntorAberto()) throw new RegistoRecusado("indisponivel", "orcamento");
+    let id: string | null;
+    try {
+      id = await this.#ultimo(nif.hmacs);
+    } catch {
+      throw new RegistoRecusado("indisponivel", "registo_por_ler");
+    }
+    return {
+      onboardingId: id ?? randomUUID(),
+      envio: id === null ? Promise.resolve() : this.#mandarCodigo(id),
+    };
+  }
+
+  /**
+   * Quem vai conferir um código da volta ainda o pode fazer, desta rede? Sem isto, quem só sabe o NIF gastava
+   * as tentativas do código que o dono pediu, aqui ou no painel. **Encarece-o e não o fecha**: o código é um
+   * só por registo.
+   */
+  async podeConferirVolta(ip: unknown): Promise<boolean> {
+    return this.#antiabuso.contarConferencia(this.#redeHmac(ip));
+  }
+
+  /**
+   * Um código **novo** para quem já entrou confirmar um acto, como o aceite dos contratos (KAM-444); `null` se saiu.
+   * Sai mesmo com outro ainda válido: quem o pede outra vez não recebeu o primeiro. O intervalo e o tecto por hora
+   * são os do `Otp`, e a recusa diz-se, porque quem pergunta é o dono deste telefone.
+   *
+   * @throws {RegistoRecusado}
+   */
+  async pedirCodigo(id: string): Promise<RecusaDeEnvio | null> {
+    const telefone = await this.#repositorio.telefoneDe(id);
+    if (telefone === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
+    return this.#enviarCodigo(id, telefone);
+  }
+
+  async #mandarCodigo(id: string): Promise<void> {
+    const telefone = await this.#repositorio.telefoneDe(id);
+    if (telefone === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
+    await this.#garantirDesafio(id, telefone);
   }
 
   /** O caminho de NIF novo. */
@@ -413,9 +522,9 @@ export class Registo {
     // tinha, e isso esvazia a garantia do critério 5. Achado da revisão
     // adversarial. (O `ChaveReutilizadaError` acima já recusa o caso em que o
     // NIF difere; este fecha o caso em que só o telefone difere.)
-    const destino = repetido
-      ? ((await this.#repositorio.telefoneDe(caso.id)) ?? campos.telefone)
-      : campos.telefone;
+    const destino = repetido ? await this.#repositorio.telefoneDe(caso.id) : campos.telefone;
+    // Nunca o do pedido em vez dele: pode ser o de quem já não é o dono (KAM-545).
+    if (destino === null) throw new RegistoRecusado("indisponivel", "telefone_ilegivel");
 
     try {
       await this.#garantirDesafio(caso.id, destino);
@@ -429,7 +538,9 @@ export class Registo {
       // livre de imediato e uma segunda tentativa cria um caso novo. **E isto não
       // contradiz o «sem perder casos já abertos» do critério 6:** um caso criado
       // no pedido que não conseguiu mandar o código não é um caso já aberto.
-      if (!repetido) await this.#repositorio.marcarFase(caso.id, "abandonado");
+      // Uma base ocupada não é isso (KAM-539): o caso fica vivo, porque a página repete com a mesma chave e recebia-o
+      // morto de volta, com um «enviámos o código» que não era verdade.
+      if (!repetido && !eBaseOcupada(erro)) await this.#repositorio.marcarFase(caso.id, "abandonado");
       throw erro;
     }
     if (caso.fase === "registo") await this.#repositorio.marcarFase(caso.id, "otp_pendente");
@@ -486,6 +597,10 @@ export class Registo {
   async #garantirDesafio(id: string, destino: Telefone): Promise<void> {
     const vivo = await this.#otp.validade(id);
     if (vivo !== null) return;
+    await this.#enviarCodigo(id, destino);
+  }
+
+  async #enviarCodigo(id: string, destino: Telefone): Promise<RecusaDeEnvio | null> {
     let resultado;
     try {
       resultado = await this.#otp.enviar(id, destino);
@@ -500,7 +615,7 @@ export class Registo {
         ? new RegistoRecusado("campo", "telefone_recusado")
         : new RegistoRecusado("indisponivel", erro.codigo.toLowerCase());
     }
-    if (resultado.enviado) return;
+    if (resultado.enviado) return null;
     // **Só o orçamento sobe ao cliente.** O `intervalo` e a `frequencia` são do
     // telefone de destino, e o destino difere entre os dois caminhos: devolvê-los
     // era o oráculo de enumeração do critério 9, pela porta do lado. Eles já
@@ -514,6 +629,7 @@ export class Registo {
     if (resultado.recusa === "orcamento") {
       throw new RegistoRecusado("limite", resultado.recusa);
     }
+    return resultado.recusa;
   }
 
   #aceite(id: string): Aceite {
@@ -539,6 +655,18 @@ export class Registo {
       if (caso !== null) return caso;
     }
     return null;
+  }
+
+  async #recusadoComEsteNif(nif: Nif): Promise<Caso | null> {
+    if (this.#recusado === undefined) return null;
+    let id: string | null;
+    try {
+      id = await this.#recusado(nif.hmacs);
+    } catch {
+      // Abrir um registo novo por não se saber do antigo tirava ao dono o recurso dele.
+      throw new RegistoRecusado("indisponivel", "recusado_por_ler");
+    }
+    return id === null ? null : this.#repositorio.porId(id);
   }
 
   /** Os casos vivos com este telefone, pela mesma razao do `#casoComEsteNif`. */

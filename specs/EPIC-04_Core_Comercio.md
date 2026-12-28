@@ -98,6 +98,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-505](tickets/KAM-505.md) | Quem compra pelo WhatsApp do computador vê a pergunta da morada e acaba a compra só a escrever | fix | S | P1 | KAM-395 |
 | [KAM-506](tickets/KAM-506.md) | Uma marcação que acaba no dia seguinte não entra fora do horário da loja | fix | S | P2 | KAM-047 |
 | [KAM-516](tickets/KAM-516.md) | O ensaio do ponto de entrega deixa de falhar conforme a hora a que corre | fix | XS | P2 | KAM-395 |
+| [KAM-532](tickets/KAM-532.md) | O documento do Core de Comércio deixa de se chamar «Medusa» | chore | S | P3 | KAM-417 |
 
 ---
 
@@ -3043,7 +3044,7 @@ execução; nenhuma caixa é marcada por memória do trabalho feito.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-094, KAM-119, KAM-198 |
-| Bloqueia | KAM-235, KAM-236 |
+| Bloqueia | KAM-235, KAM-236, KAM-547, KAM-549 |
 | Responsável sugerido | Engenheiro de Comércio com Engenheiro de Plataforma (TEN) |
 | Documentos de referência | `EPIC-09_Onboarding_Governanca.md` (blocos KAM-094 e KAM-198), `EPIC-11_Modulos_Entrada.md` (bloco KAM-119), `../specs/02_Dicionario_de_Dados_Canonico.md` (§3.40, §3.58, §3.74), `../db/migrations/versions/0028_offer_terms_e_price_quotes.py`, `../docs/tecnica/10_Onboarding_Governanca.md` (§4.1 passos 8–10), ADR-015 |
 

@@ -69,6 +69,10 @@ export class CasosEmMemoria implements RepositorioDeCasos {
     return this.#porId.get(id) ?? null;
   }
 
+  async telefoneDaLoja(id: string): Promise<Telefone | null> {
+    return this.telefoneDe(id);
+  }
+
   async telefoneDe(id: string): Promise<Telefone | null> {
     return this.#telefones.get(id) ?? null;
   }
@@ -87,6 +91,15 @@ export class CasosEmMemoria implements RepositorioDeCasos {
 
   async porTelefoneHmac(hmac: string): Promise<readonly Caso[]> {
     return [...this.#porId.values()].filter((c) => c.telefoneHmac === hmac && faseViva(c.fase));
+  }
+
+  /** Em memória não há trocas: vivem na `owner_phone_changes`. */
+  async casosDoDono(hmac: string): Promise<readonly Caso[]> {
+    return this.porTelefoneHmac(hmac);
+  }
+
+  async trocouDesde(): Promise<boolean> {
+    return false;
   }
 
   async contarPorDispositivo(hmac: string, desde: Date): Promise<number> {

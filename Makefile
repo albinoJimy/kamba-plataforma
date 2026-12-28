@@ -678,7 +678,7 @@ bloco-lint:
 	@$(PYTHON) -m lint_bloco --root $(ROOT) check
 	@$(PYTHON) -m lint_bloco --root $(ROOT) canario
 
-## subprocessadores: o inventario e os dois documentos gerados dele (KAM-069)
+## subprocessadores: o inventario e os tres ficheiros gerados dele (KAM-069 e KAM-513)
 #
 # Entra no gate 2 e **nao num job novo**, pela decisao que o `log-lint` do
 # KAM-068 e o `bloco-lint` do KAM-183 ja escreveram: um job novo acrescenta um
@@ -689,7 +689,8 @@ bloco-lint:
 # mapa de tratamentos divergirem de `gov/subprocessadores.yaml`. E o mesmo
 # desenho do `dict_export --check` do gate 3b, e pela mesma razao — dois
 # documentos gerados que alguem edite a mao passam a descrever um sistema que
-# nao existe, e a lista publica e um compromisso com titulares de dados.
+# nao existe, e a lista publica e um compromisso com titulares de dados. O
+# terceiro e o `mapa.gerado.ts`, a versao aprovada que a activacao das lojas le.
 subprocessadores:
 	@echo "==> subprocessadores: inventario, lista publica e mapa de tratamentos"
 	@$(PYTHON) -m subprocessadores --root $(ROOT) --check

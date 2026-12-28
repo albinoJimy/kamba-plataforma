@@ -261,15 +261,50 @@ export class DopplerSecretProvider implements SecretProvider {
     return kidsDasVersoes(validarRef(ref), actual, anterior);
   }
 
+  /**
+   * Os nomes que a configuração tem agora, **sem os valores** e sem cache (KAM-514).
+   *
+   * O caminho e os parâmetros leram-se em docs.doppler.com/reference/secrets-names a 2026-12-27, e a
+   * forma `{names: [...]}` no cliente oficial (DopplerHQ/cli, `GetSecretNames`). Não traz datas nem
+   * páginas. Uma resposta com outra forma levanta: não se lê como uma lista vazia.
+   */
+  async nomes(): Promise<readonly string[]> {
+    const corpo = await this.#pedir("secrets/names");
+    let nomes: unknown;
+    try {
+      nomes = (JSON.parse(corpo) as { names?: unknown } | null)?.names;
+    } catch {
+      throw new CofreInacessivelError(this.nome, "resposta não é JSON");
+    }
+    if (!Array.isArray(nomes) || !nomes.every((n): n is string => typeof n === "string")) {
+      throw new CofreInacessivelError(this.nome, "resposta sem a lista de nomes");
+    }
+    return nomes;
+  }
+
   async #descarregar(): Promise<Readonly<Record<string, string>>> {
     const cache = this.#cache;
     if (cache !== null && this.#agora() - cache.em < this.#ttl) return cache.mapa;
+    // `A_CONFIRMAR.caminho`.
+    const corpo = await this.#pedir("secrets/download", "&format=json");
 
-    // `A_CONFIRMAR.caminho` e `A_CONFIRMAR.cabecalhoAuth`.
+    const servida = this.#configDaResposta?.(corpo) ?? null;
+    if (servida !== null && servida !== this.config) {
+      throw new AmbienteErradoError(this.nome, this.ambiente, servida);
+    }
+
+    const mapa = this.#interpretar(corpo);
+    this.#cache = { mapa, em: this.#agora() };
+    return mapa;
+  }
+
+  /** Um `GET` da configuração; devolve o corpo de um 200. */
+  async #pedir(caminho: string, extra = ""): Promise<string> {
+    // `A_CONFIRMAR.cabecalhoAuth`.
     const url =
-      `${this.#baseUrl}/v3/configs/config/secrets/download` +
+      `${this.#baseUrl}/v3/configs/config/${caminho}` +
       `?project=${encodeURIComponent(this.projecto)}` +
-      `&config=${encodeURIComponent(this.config)}&format=json`;
+      `&config=${encodeURIComponent(this.config)}${extra}`;
 
     let resposta: RespostaHttp;
     try {
@@ -299,14 +334,6 @@ export class DopplerSecretProvider implements SecretProvider {
       // Sem o corpo: pode conter segredos num 200 e detalhes de conta nos outros.
       throw new CofreInacessivelError(this.nome, `HTTP ${resposta.status}`);
     }
-
-    const servida = this.#configDaResposta?.(resposta.corpo) ?? null;
-    if (servida !== null && servida !== this.config) {
-      throw new AmbienteErradoError(this.nome, this.ambiente, servida);
-    }
-
-    const mapa = this.#interpretar(resposta.corpo);
-    this.#cache = { mapa, em: this.#agora() };
-    return mapa;
+    return resposta.corpo;
   }
 }

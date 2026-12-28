@@ -2,7 +2,8 @@
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2, a compra da `incompletos` e o dono ficticio da `jornada`.
 
-1. as flags estao no `agr` e no `onboarding-web`;
+1. as flags estao no `agr` e no `onboarding-web`, e a loja nao tem pagamentos por confirmar: com eles o valor solto
+   leva outra resposta, e a medicao para antes de comprar, inconclusiva;
 2. dois clientes compram o mesmo artigo por transferencia e dizem que pagaram: o dono recebe as duas perguntas;
 3. o dono confirma a primeira pela rota do painel: a conversa dele diz que ja nao tem de escrever o valor;
 4. escreve so o valor no WhatsApp: a segunda continua por confirmar, e ele le como dizer de que pedido fala;
@@ -53,6 +54,17 @@ def confirmar_no_painel(numero, valor):
     return [r["http"], r["corpo"].get("outcome"), r["corpo"].get("decisao")]
 
 
+def por_confirmar_na_loja():
+    # A regra do `SQL_PENDENTES` do AGR, com a `_A_ESPERA_DA_LOJA` dos pagamentos incompletos.
+    return [l[0] for l in sql(
+        "/*q:por_confirmar_na_loja*/ SET app.tenant_id = '%s'; SELECT o.numero_publico FROM platform.owner_actions a "
+        "JOIN platform.payment_charges c ON c.tenant_id = a.tenant_id AND a.ref = c.id::text "
+        "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+        "WHERE a.tenant_id = '%s' AND a.tipo = 'confirmar_pagamento' AND a.estado = 'pendente' "
+        "AND (c.estado = 'pendente_confirmacao' OR (c.estado = 'emitida' AND "
+        "(SELECT s.situacao FROM platform.cobranca_situacao(c.id) s) = 'sem_resposta')) ORDER BY 1;" % (TENANT, TENANT))]
+
+
 def a_espera_da_loja(cliente):
     vista = encomendar_por_transferencia(cliente, 1)
     escrever(cliente, "ja paguei")
@@ -89,6 +101,9 @@ def medir_com(dono, primeiro, segundo):
 def medir_a_resposta_no_painel():
     flags = {s: flag_do_pod(s, "KAMBA_CONFIRMAR_NO_PAINEL") for s in ("agr", "onboarding-web")}
     exigir("a flag", set(flags.values()) == {"ligada"}, "falta a flag num dos dois", flags=flags)
+    faltam = por_confirmar_na_loja()
+    exigir("a loja sem pagamentos por confirmar", not faltam,
+           "inconclusivo: a loja tem %d por confirmar, e nada se comprou" % len(faltam), pedidos=faltam)
     primeiro, segundo = Cliente(), Cliente()
     with dono_desviado() as desvio:
         try:

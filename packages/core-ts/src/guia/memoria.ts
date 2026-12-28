@@ -69,6 +69,8 @@ export class GuiaEmMemoria implements RepositorioDoGuia {
       wabaId: null,
       numeroConfirmado: false,
       sincronizado: false,
+      registoMotivo: null,
+      pagamento: "por_declarar",
       actualizadoEm: this.#relogio(),
     };
     this.#linhas.set(onboardingId, nova);
@@ -103,6 +105,7 @@ export class GuiaEmMemoria implements RepositorioDoGuia {
     this.#linhas.set(onboardingId, {
       ...linha,
       ...campos,
+      ...(campos.wabaId !== undefined && campos.wabaId !== linha.wabaId ? { pagamento: "por_declarar" as const } : {}),
       estado: para,
       actualizadoEm: this.#relogio(),
     });
@@ -113,6 +116,13 @@ export class GuiaEmMemoria implements RepositorioDoGuia {
     const linha = this.#linhas.get(onboardingId);
     if (linha === undefined || linha[facto]) return;
     this.#linhas.set(onboardingId, { ...linha, [facto]: true, actualizadoEm: this.#relogio() });
+  }
+
+  /** Em memória ninguém lê a Meta: fica por ler, e o gate vermelho. */
+  async declararPagamento(onboardingId: string): Promise<void> {
+    const linha = this.#linhas.get(onboardingId);
+    if (linha === undefined || linha.wabaId === null) return;
+    this.#linhas.set(onboardingId, { ...linha, pagamento: "por_ler" });
   }
 
   async iniciadosAntesDe(antes: Date): Promise<readonly string[]> {

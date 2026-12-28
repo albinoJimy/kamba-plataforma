@@ -32,14 +32,8 @@ export const TIPOS = ["dpa", "privacidade", "subprocessadores", "tos"] as const;
 
 export type Tipo = (typeof TIPOS)[number];
 
-/**
- * Os três que o ecrã exige **abertos** antes de activar o botão (critério 2).
- *
- * A lista de subprocessadores aceita-se também — o gate exige-a —, mas o
- * critério diz «depois de abrir os 3 documentos», e quatro era um critério
- * mais forte do que o escrito. A leitura fica registada no bloco.
- */
-export const TIPOS_A_ABRIR: readonly Tipo[] = ["dpa", "privacidade", "tos"];
+/** O marcador do texto jurídico que ainda não existe (KAM-104). */
+export const MARCADOR_DE_ENSAIO = "a confirmar por parecer";
 
 /** SemVer sem pré-lançamento nem metadados — o mesmo `CHECK` da revisão. */
 const SEMVER = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
@@ -51,6 +45,8 @@ export interface Documento {
   readonly versao: string;
   readonly sha256: Uint8Array;
   readonly vigenteDesde: Date;
+  /** Texto por confirmar: versão `0.x`, ou com o `MARCADOR_DE_ENSAIO`. Em produção é como se não existisse. */
+  readonly ensaio: boolean;
 }
 
 export class VersaoInvalidaError extends Error {

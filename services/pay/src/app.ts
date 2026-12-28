@@ -23,7 +23,7 @@
  */
 
 import { Hono } from "hono";
-import { healthz } from "@kamba/core-ts";
+import { eBaseOcupada, healthz } from "@kamba/core-ts";
 import { METRICAS } from "@kamba/core-ts/eventos";
 import type { Logger } from "@kamba/core-ts/logger";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
@@ -41,6 +41,11 @@ export function criarApp(hooks?: pagamentos.DependenciasDoHook, log?: Logger, me
   const app = new Hono();
 
   app.onError((erro, c) => {
+    // A base não respondeu a tempo (KAM-539): o aviso não ficou guardado, e o 503 fá-lo voltar.
+    if (eBaseOcupada(erro)) {
+      log?.excepcao(erro, "base_ocupada");
+      return c.json({ error: "unavailable" }, 503);
+    }
     log?.excepcao(erro, "tratador_falhou");
     return c.json({ error: "internal" }, 500);
   });

@@ -14,6 +14,7 @@
  *                               o pedido de encerramento do titular (KAM-332)
  * POST /interno/comprovativo/ler
  *                               o ficheiro que um cliente mandou, para o painel (KAM-402)
+ * POST /interno/documentos/*    os documentos de uma loja nova (KAM-531, `documentos/rotas.ts`)
  * ```
  *
  * **A do encerramento lê o `tenant_id` do corpo**, e é a única: o pedido é do
@@ -37,7 +38,7 @@
  * que o fundador recusou, deixavam-nas assíncronas. O custo aceite é este: uma
  * superfície HTTP num processo que passa a RLS. Para que seja pequeno:
  *
- * * **só as oito operações acima**, cada uma com o corpo que ela lê e mais nada.
+ * * **só as operações acima**, cada uma com o corpo que ela lê e mais nada.
  *   O identificador é o `onboarding_id` com forma de UUID; **nenhuma lê um
  *   tenant** do pedido — o tenant de um *gate* ou de um caso de revisão sai do
  *   caso, na base. Qualquer outro caminho é 404;
@@ -73,7 +74,11 @@ import {
   type FilaDeRevisao,
   type GatesDoOnboarding,
   type MotivoDeFalha,
+  type Conferencia,
+  type VoltaDaSincronizacao,
+  type VoltaDoPagamento,
 } from "@kamba/core-ts/guia";
+import type { VoltaDosModelos } from "@kamba/core-ts/modelos_da_meta";
 import {
   ConfirmacaoIncompletaError,
   EstadoDoTenantError,
@@ -82,6 +87,8 @@ import {
 import type { ClienteSql } from "@kamba/core-ts/tenant_guard";
 
 import type { LerComprovativo } from "./comprovativo.ts";
+import { rotasDosDocumentos } from "./documentos/rotas.ts";
+import type { DocumentosDoRegisto } from "./documentos/servico.ts";
 
 /** O cabeçalho da credencial. O nome é o da API interna do COM. */
 export const CABECALHO_DO_LOTE = "x-kamba-interno";
@@ -133,6 +140,8 @@ export interface OpcoesDaRotaInterna {
   readonly encerramento?: { abrir(tenantId: string): Promise<RespostaDoPedido> };
   /** O ficheiro de um cliente (KAM-402). Sem a flag não há, e a operação responde 503. */
   readonly comprovativo?: LerComprovativo;
+  /** Os documentos de uma loja nova (KAM-531). Sem a flag não há, e as operações respondem 503. */
+  readonly documentos?: DocumentosDoRegisto;
   readonly log?: Pick<Logger, "warn">;
 }
 
@@ -208,6 +217,8 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
     }
     await seguinte();
   });
+
+  app.route("/", rotasDosDocumentos(o.documentos ?? null));
 
   app.post("/interno/guia/reservar", async (c) => {
     const id = casoDe(await corpoDe(c.req.raw));
@@ -311,7 +322,7 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
 }
 
 /** Os passos de uma volta do guia, pelo nome com que a falha se regista. */
-export type PassoDaVoltaDoGuia = "abandono" | "lista" | "reconciliacao";
+export type PassoDaVoltaDoGuia = "abandono" | "lista" | "numero" | "sincronizacao" | "pagamento" | "reconciliacao" | "modelos";
 
 /** O que uma volta do guia fez. */
 export interface ResultadoDoCicloDoGuia {
@@ -321,6 +332,17 @@ export interface ResultadoDoCicloDoGuia {
   readonly gatesReconciliados: number;
   /** Os `es_falhado` que a reconciliação abriu (KAM-254). */
   readonly revisoesAbertas: number;
+  /** Os números ligados que se confirmaram, e os que não são o do dono (KAM-541). */
+  readonly numerosConfirmados: number;
+  readonly numerosDivergentes: number;
+  /** Porque é que cada número ficou por ler, sem repetir. */
+  readonly numerosPorLer: readonly string[];
+  /** O que a sincronização das lojas fez (KAM-543), ou `null` se não correu. */
+  readonly sincronizacao: VoltaDaSincronizacao | null;
+  /** O que a volta do pagamento à Meta fez (KAM-544), ou `null` se não correu. */
+  readonly pagamento: VoltaDoPagamento | null;
+  /** As mensagens-modelo das lojas (KAM-550). */
+  readonly modelos: VoltaDosModelos;
   /** O passo que falhou, se algum: os outros correm na mesma. */
   readonly falhou: readonly PassoDaVoltaDoGuia[];
 }
@@ -351,6 +373,10 @@ export class CicloDoGuia {
   readonly #lote: ClienteSql;
   readonly #lista: ListaDaVolta;
   readonly #revisao: FilaDeRevisao;
+  readonly #conferir: (() => Promise<Conferencia>) | null;
+  readonly #modelos: (() => Promise<VoltaDosModelos>) | null;
+  readonly #sincronizar: (() => Promise<VoltaDaSincronizacao>) | null;
+  readonly #pagar: (() => Promise<VoltaDoPagamento>) | null;
   readonly #agora: () => Date;
   readonly #prazoMin: number;
 
@@ -359,6 +385,14 @@ export class CicloDoGuia {
     readonly lista: ListaDaVolta;
     /** A fila de revisão do lote: a mesma porta que a rota interna serve. */
     readonly revisao: FilaDeRevisao;
+    /** Confere os números ligados (KAM-541). Sem ela, nenhum se confirma, e o alerta toca. */
+    readonly conferir?: (() => Promise<Conferencia>) | undefined;
+    /** Pede e relê as mensagens-modelo das lojas (KAM-550). Sem ela, nenhuma loja nova as tem, e o alerta toca. */
+    readonly modelos?: (() => Promise<VoltaDosModelos>) | undefined;
+    /** Pede a sincronização à Meta, e acaba-a no guia (KAM-543). Sem ela, uma loja em coexistência fica à espera, e o alerta toca. */
+    readonly sincronizar?: (() => Promise<VoltaDaSincronizacao>) | undefined;
+    /** Vigia o pagamento da loja à Meta (KAM-544). Sem ela o passo fica vermelho, e o alerta toca. */
+    readonly pagar?: (() => Promise<VoltaDoPagamento>) | undefined;
     readonly relogio?: () => Date;
     /** O prazo do popup, em minutos. Por omissão, o `PRAZO_DE_ABANDONO_MIN` do KAM-016. */
     readonly prazoMin?: number;
@@ -366,6 +400,10 @@ export class CicloDoGuia {
     this.#lote = o.lote;
     this.#lista = o.lista;
     this.#revisao = o.revisao;
+    this.#conferir = o.conferir ?? null;
+    this.#modelos = o.modelos ?? null;
+    this.#sincronizar = o.sincronizar ?? null;
+    this.#pagar = o.pagar ?? null;
     this.#agora = o.relogio ?? ((): Date => new Date());
     this.#prazoMin = o.prazoMin ?? PRAZO_DE_ABANDONO_MIN;
   }
@@ -375,6 +413,9 @@ export class CicloDoGuia {
     let abandonados = 0;
     let gatesReconciliados = 0;
     let revisoesAbertas = 0;
+    let numerosConfirmados = 0;
+    let numerosDivergentes = 0;
+    let numerosPorLer: readonly string[] = [];
     try {
       const antes = new Date(this.#agora().getTime() - this.#prazoMin * 60_000);
       abandonados = (await abandonarVencidosNaBase(this.#lote, antes)).length;
@@ -387,6 +428,38 @@ export class CicloDoGuia {
       await this.#lista.medir();
     } catch {
       falhou.push("lista");
+    }
+    // Antes da reconciliação, que na mesma volta escreve o `meta_es` e abre o `es_falhado` do que aqui mudou.
+    if (this.#conferir !== null) {
+      try {
+        const c = await this.#conferir();
+        numerosConfirmados = c.confirmados;
+        numerosDivergentes = c.divergentes;
+        numerosPorLer = [...new Set(c.falhas)];
+        if (c.falhas.length > 0) falhou.push("numero");
+      } catch {
+        falhou.push("numero");
+      }
+    }
+    // Depois do número, que é a condição para pedir; e antes da reconciliação, pela mesma razão dele.
+    let sincronizacao: VoltaDaSincronizacao | null = null;
+    if (this.#sincronizar !== null) {
+      try {
+        sincronizacao = await this.#sincronizar();
+        if (sincronizacao.falhas.length > 0) falhou.push("sincronizacao");
+      } catch {
+        falhou.push("sincronizacao");
+      }
+    }
+    // Depois da sincronização: um guia que ela acabou de pôr em `verificado` pode já passar a `pronto`.
+    let pagamento: VoltaDoPagamento | null = null;
+    if (this.#pagar !== null) {
+      try {
+        pagamento = await this.#pagar();
+        if (pagamento.falhas.length > 0) falhou.push("pagamento");
+      } catch {
+        falhou.push("pagamento");
+      }
     }
     // Depois do abandono: um guia que acabou de passar a `abandonado` não escreve
     // o `meta_es`, e a reconciliação não lhe toca.
@@ -405,7 +478,17 @@ export class CicloDoGuia {
       reconciliacaoFalhou = true;
     }
     if (reconciliacaoFalhou) falhou.push("reconciliacao");
-    return { abandonados, gatesReconciliados, revisoesAbertas, falhou };
+    // Depois do número, porque só uma loja com ele confirmado as recebe. No fim, para a espera pela Meta não atrasar o resto.
+    let modelos: VoltaDosModelos = { pedidos: 0, parados: 0, falhas: [] };
+    if (this.#modelos !== null) {
+      try {
+        modelos = await this.#modelos();
+        if (modelos.falhas.length > 0) falhou.push("modelos");
+      } catch {
+        falhou.push("modelos");
+      }
+    }
+    return { abandonados, gatesReconciliados, revisoesAbertas, numerosConfirmados, numerosDivergentes, numerosPorLer, sincronizacao, pagamento, modelos, falhou };
   }
 
   /** Agenda a volta; devolve como a parar. Uma volta não começa sem a anterior acabar. */

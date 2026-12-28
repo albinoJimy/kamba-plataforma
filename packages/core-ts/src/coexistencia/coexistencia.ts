@@ -4,13 +4,16 @@
  *
  * O que este módulo faz, pela ordem dos critérios:
  *
- * 1. **Ingere `history` e `smb_app_state_sync`** — alimenta `contacts` (pela
- *    porta do KAM-008) e as contagens, e **nunca** manda nada ao AGR nem à
- *    saída. Não pode: não tem porta para nenhum dos dois.
+ * 1. **Ingere `history` e `smb_app_state_sync`** — só as contagens, e **nunca**
+ *    manda nada ao AGR nem à saída. Não pode: não tem porta para nenhum dos dois.
+ *    Os contactos do dono **não** entram em `contacts` (KAM-543): são de pessoas
+ *    que nunca escreveram à loja, e o que se pode fazer com eles é do parecer
+ *    (KAM-104, a confirmar por parecer).
  * 2. **Não persiste corpos.** A tabela não tem coluna de texto para conteúdo, e
  *    este módulo conta mensagens sem as ler.
- * 3. **Corre a sincronização** com passos idempotentes, alerta às 12 h e
- *    `falhado` + *offboard* às 24 h, com o relógio por parâmetro.
+ * 3. **Corre a sincronização** com passos idempotentes, alerta às 12 h e, às
+ *    24 h, `falhado` + *offboard* se a Meta não aceitou os dois pedidos ou o
+ *    canal caiu; senão fecha com o que chegou (KAM-543).
  * 4. **Trata o 2593109** como `sincronizado_sem_historico`, que é sucesso.
  * 5. **Trata o `account_update`**: os seis motivos passam o canal a `desligado`,
  *    emitem `channel.updated` e contam.
@@ -44,10 +47,10 @@
  *   de ingestão — contra o ADR-010, e por uma transição que nenhum dos nove
  *   critérios deste ticket pede. A célula `dono + comando_bot` do KAM-018 fica
  *   sem detector, e isso está na secção de verificação e nas dívidas.
- * * **Não agenda nada.** Não há agendador neste repositório (nasce com o
- *   KAM-071/KAM-078), e o padrão da casa — `abandonarVencidas` do KAM-016,
+ * * **Não agenda nada.** O padrão da casa — `abandonarVencidas` do KAM-016,
  *   `pausarPorInactividade` do KAM-018 — é uma função idempotente por predicado
- *   SQL, testável agora e chamável depois. É o que as três varreduras são.
+ *   SQL. Os prazos chama-os a volta do guia do `onboarding-lote` (KAM-543); o
+ *   aviso dos 10 dias continua sem quem o chame.
  */
 
 import type { Logger } from "../logger/index.ts";
@@ -86,11 +89,16 @@ import {
   SQL_CONCLUIR_SEM_HISTORICO,
   SQL_DESLIGAR_CANAL,
   SQL_FALHAR_VENCIDAS,
+  SQL_FECHAR_VENCIDAS,
   SQL_MARCAR_PASSO,
+  SQL_APAGAR_DESLIGAMENTO,
   SQL_MARCAR_SINCRONIZADO,
+  SQL_PEDIDO_ACEITE,
   SQL_POR_CANAL,
   SQL_REGISTAR_DESLIGAMENTO,
+  SQL_REPOR_CANAL,
   SQL_REGISTAR_ECHO,
+  SQL_SOMAR_LOTE,
 } from "./consultas.ts";
 import {
   METRICA_DESLIGADOS,
@@ -118,7 +126,7 @@ export interface Dependencias {
   readonly agora?: Relogio;
 }
 
-/** Um contacto que veio num `smb_app_state_sync`. */
+/** O destinatário de um *echo*, como a Meta o identifica. */
 export interface ContactoDoSync {
   readonly bsuid: string | null;
   readonly telefone: string | null;
@@ -128,8 +136,8 @@ export interface ContactoDoSync {
 export interface LoteDeHistorico {
   /** Quantas mensagens o lote trazia. **Uma contagem, nunca os corpos.** */
   readonly mensagens: number;
-  /** Os interlocutores das conversas do lote, para alimentar `contacts`. */
-  readonly contactos: readonly ContactoDoSync[];
+  /** É o último: a Meta diz `progress` a 100. Só ele acaba o passo (KAM-543). */
+  readonly completo: boolean;
   /** Os códigos de erro que o lote trouxe, tal e qual. */
   readonly erros: readonly number[];
 }
@@ -241,30 +249,56 @@ export class Coexistente {
    * tem histórico na app para sincronizar.
    *
    * O prazo nasce aqui e fica **em coluna**: é isso que torna o relógio
-   * acelerado dos testes possível sem mexer no servidor.
+   * acelerado dos testes possível sem mexer no servidor. Conta de `desde`, a
+   * hora em que o dono ligou o número, que é a de que a Meta conta (KAM-543).
+   *
+   * Devolve também `null` quando esta ligação já estava aberta.
    */
   async abrir(
     cliente: ClienteSql,
     tenantId: string,
-    canal: CanalResolvido,
+    canal: Pick<CanalResolvido, "channelId" | "channelMode">,
+    desde: Date = this.#agora(),
   ): Promise<string | null> {
     if (canal.channelMode !== "coexistencia") {
       this.#log?.info({ outcome: "sincronizacao_dispensada", tenant_id: tenantId });
       return null;
     }
-    const agora = this.#agora();
-    const prazo = new Date(agora.getTime() + PRAZO_DE_SINCRONIZACAO_MS);
+    const prazo = new Date(desde.getTime() + PRAZO_DE_SINCRONIZACAO_MS);
     const { rows } = await cliente.query<{ id?: unknown }>(SQL_ABRIR, [
       tenantId,
       canal.channelId,
-      agora,
+      desde,
       prazo,
     ]);
     const id = rows[0]?.id;
-    if (typeof id !== "string") {
-      throw new CoexistenciaIlegivelError("o INSERT ... ON CONFLICT nao devolveu id");
-    }
-    return id;
+    return typeof id === "string" ? id : null;
+  }
+
+  /**
+   * A Meta aceitou pedir os contactos ou o histórico (KAM-543). Corre como
+   * `kamba_batch`, de quem faz o pedido. `false` se a ligação já é outra, ou se
+   * a sincronização já acabou.
+   */
+  async pedidoAceite(
+    cliente: ClienteSql,
+    tenantId: string,
+    channelId: string,
+    passo: Passo,
+    desde: Date,
+    requestId: string | null,
+  ): Promise<boolean> {
+    const { rows } = await cliente.query(SQL_PEDIDO_ACEITE[passo], [
+      tenantId,
+      channelId,
+      desde,
+      this.#agora(),
+      requestId,
+    ]);
+    if (rows.length === 0) return false;
+    // O histórico pode ter acabado antes de se saber que os contactos foram aceites.
+    await this.#concluirSePronto(cliente, tenantId, channelId);
+    return true;
   }
 
   /** A coexistência de um canal, ou `null` se nunca foi aberta. */
@@ -319,8 +353,12 @@ export class Coexistente {
    * critério 1 escreve, e existe para que o teste afirme o número em vez de
    * afirmar a ausência de uma chamada que ninguém declarou.
    *
+   * **Só o último lote acaba o passo** (KAM-543). A Meta manda o histórico em
+   * vários avisos, que podem chegar fora de ordem, e o primeiro não é o fim: os
+   * outros só somam.
+   *
    * **Os corpos não entram em lado nenhum.** O que chega aqui é uma contagem
-   * (`lote.mensagens`) e os interlocutores; o texto fica no `value` do
+   * (`lote.mensagens`); o texto fica no `value` do
    * *webhook*, que o KAM-013 não persiste — a `inbound_events` não tem coluna
    * de corpo — e que este módulo nunca lê.
    *
@@ -336,38 +374,38 @@ export class Coexistente {
     lote: LoteDeHistorico,
   ): Promise<ResultadoDaIngestao> {
     if (lote.erros.includes(CODIGO_SEM_HISTORICO)) {
-      const estado = await this.#concluirSemHistorico(cliente, tenantId, channelId);
+      const { fechou, estado } = await this.#concluirSemHistorico(cliente, tenantId, channelId);
       return {
         contactos: 0,
         mensagens: 0,
+        entrou: fechou,
         passoConcluido: false,
         estado,
         jobsParaOAgr: 0,
       };
     }
-    const contactos = await this.#resolverContactos(tenantId, lote.contactos);
-    return this.#marcarPasso(cliente, tenantId, channelId, "historico", {
-      contactos,
-      mensagens: lote.mensagens,
-    });
+    const contagens = { contactos: 0, mensagens: lote.mensagens };
+    return lote.completo
+      ? this.#marcarPasso(cliente, tenantId, channelId, "historico", contagens)
+      : this.#somar(cliente, tenantId, channelId, contagens);
   }
 
   /**
-   * Ingere um lote de `smb_app_state_sync` (critérios 1 e 2).
+   * Ingere um lote de `smb_app_state_sync` (critérios 1 e 2): soma quantos
+   * contactos trazia, e mais nada. O primeiro prova que a Meta aceitou o pedido,
+   * e marca o passo se a resposta dela se perdeu (KAM-543).
    *
-   * As mesmas regras do `history`: contactos por `contact_id`, zero *jobs*,
-   * zero envios. Este caminho não trata o 2593109 — o erro vem no `history`,
-   * que é onde a Meta o põe (`E1` §2).
+   * Este caminho não trata o 2593109 — o erro vem no `history`, que é onde a
+   * Meta o põe (`E1` §2).
    */
   async ingerirStateSync(
     cliente: ClienteSql,
     tenantId: string,
     channelId: string,
-    contactos: readonly ContactoDoSync[],
+    contactos: number,
   ): Promise<ResultadoDaIngestao> {
-    const quantos = await this.#resolverContactos(tenantId, contactos);
     return this.#marcarPasso(cliente, tenantId, channelId, "contactos", {
-      contactos: quantos,
+      contactos,
       mensagens: 0,
     });
   }
@@ -473,17 +511,27 @@ export class Coexistente {
     // era lida: um `account_update` de outro acontecimento que trouxesse um
     // `reason` reconhecivel desligava o canal. Achado da revisao adversarial —
     // o risco pratico e baixo (o `reason` so vem dentro de
-    // `partner_removed_info`), mas uma constante exportada sem consumidor e um
+    // `disconnection_info`), mas uma constante exportada sem consumidor e um
     // nome sem superficie, que e o que o *gate* 3b recusa pelo outro lado.
     if (bruto.evento !== EVENTO_PARTNER_REMOVED) {
       this.#log?.info({ outcome: "evento_ignorado", tenant_id: tenantId });
       return { motivo: null, desligou: false, eventoId: null };
     }
     const motivo = traduzirMotivo(bruto.motivo);
-    if (motivo === null) {
-      this.#log?.warn({ outcome: "motivo_desconhecido", tenant_id: tenantId });
-      return { motivo: null, desligou: false, eventoId: null };
-    }
+    if (motivo === null) this.#log?.warn({ outcome: "motivo_desconhecido", tenant_id: tenantId });
+    return this.desligar(cliente, tenantId, canal, motivo ?? "partner_removed");
+  }
+
+  /**
+   * Passa o canal a `desligado`, regista porquê e emite, **uma vez**. É o que o `PARTNER_REMOVED` faz, e o que
+   * fazem os outros avisos da Meta que tiram o número do ar (KAM-441).
+   */
+  async desligar(
+    cliente: ClienteSql,
+    tenantId: string,
+    canal: CanalResolvido,
+    motivo: MotivoDeDesligamento,
+  ): Promise<ResultadoDoDesligamento> {
     const agora = this.#agora();
 
     // **O canal primeiro, e o registo so se ele transitou.** A ordem inversa —
@@ -540,12 +588,37 @@ export class Coexistente {
   }
 
   /**
-   * Alerta as sincronizações que passaram das 12 h e falha as que passaram das
-   * 24 h (critério 3).
+   * O contrário do `desligar`, quando é a Meta que repõe o número (KAM-441). `estado` é aquele em que ele estava
+   * antes: um canal que nunca se activou não se activa por aqui. Devolve se havia o que religar.
+   */
+  async religar(
+    cliente: ClienteSql,
+    tenantId: string,
+    canal: CanalResolvido,
+    estado: "pendente" | "ativo",
+    motivo: string,
+  ): Promise<boolean> {
+    const { rows } = await cliente.query<{ phone_number_id?: unknown }>(SQL_REPOR_CANAL, [
+      tenantId,
+      canal.channelId,
+      estado,
+      this.#agora(),
+    ]);
+    const numero = rows[0]?.phone_number_id;
+    if (typeof numero !== "string") return false;
+    await cliente.query(SQL_APAGAR_DESLIGAMENTO, [tenantId, canal.channelId]);
+    await this.#emitirCanalActualizado(cliente, tenantId, canal.channelId, numero, motivo);
+    this.#log?.warn({ outcome: motivo, tenant_id: tenantId });
+    return true;
+  }
+
+  /**
+   * Alerta as sincronizações que passaram das 12 h e resolve as que passaram das
+   * 24 h (critério 3): fecha as que têm os dois pedidos aceites, e falha as
+   * outras (KAM-543, ver o `SQL_FECHAR_VENCIDAS`).
    *
    * **Uma varredura e não um agendador**, pelo precedente do
-   * `abandonarVencidas` do KAM-016 e do `pausarPorInactividade` do KAM-018:
-   * não há agendador neste repositório, e ele nasce com o KAM-071/KAM-078.
+   * `abandonarVencidas` do KAM-016 e do `pausarPorInactividade` do KAM-018.
    * Chamá-la duas vezes seguidas é um *no-op* na segunda, e isso é propriedade
    * dos predicados (`alertado_em IS NULL`, `estado = 'a_sincronizar'`).
    *
@@ -570,6 +643,16 @@ export class Coexistente {
       .map((l) => l.channel_id)
       .filter((v): v is string => typeof v === "string");
 
+    const fecho = await cliente.query<{ tenant_id?: unknown; channel_id?: unknown }>(SQL_FECHAR_VENCIDAS, [
+      agora,
+    ]);
+    const fechados: string[] = [];
+    for (const { tenant_id: tenantId, channel_id: channelId } of fecho.rows) {
+      if (typeof tenantId !== "string" || typeof channelId !== "string") continue;
+      await cliente.query(SQL_MARCAR_SINCRONIZADO, [tenantId, channelId, agora]);
+      fechados.push(channelId);
+    }
+
     const falha = await cliente.query<{ channel_id?: unknown }>(SQL_FALHAR_VENCIDAS, [
       agora,
     ]);
@@ -583,12 +666,15 @@ export class Coexistente {
     if (alertados.length > 0) {
       this.#log?.warn({ outcome: "sincronizacao_em_atraso" });
     }
+    if (fechados.length > 0) {
+      this.#log?.warn({ outcome: "sincronizacao_sem_fim_dito" });
+    }
     if (falhados.length > 0) {
       this.#log?.error({ outcome: "sincronizacao_falhada" });
     }
     // Os mesmos canais: um `falhado` **e** um *offboard* pedido, e devolver as
     // duas listas separadas era sugerir que pode haver um sem o outro.
-    return { alertados, falhados, offboards: falhados };
+    return { alertados, fechados, falhados, offboards: falhados };
   }
 
   /**
@@ -648,22 +734,26 @@ export class Coexistente {
 
   // ------------------------------------------------------------------ privados
 
-  async #resolverContactos(
+  /** Soma um lote que não acaba passo nenhum. */
+  async #somar(
+    cliente: ClienteSql,
     tenantId: string,
-    contactos: readonly ContactoDoSync[],
-  ): Promise<number> {
-    let quantos = 0;
-    for (const c of contactos) {
-      if (c.bsuid === null && c.telefone === null) continue;
-      // Pela porta do KAM-008: o que fica guardado e o `contact_id`, e o
-      // telefone nunca e chave (ADR-010). Um lote de historico de seis meses
-      // passa aqui um contacto de cada vez porque a porta e idempotente —
-      // `resolveContact` devolve `existente` na segunda — e um lote nao e
-      // caminho quente.
-      await this.#contacto({ tenantId, bsuid: c.bsuid, telefone: c.telefone });
-      quantos += 1;
-    }
-    return quantos;
+    channelId: string,
+    contagens: { readonly contactos: number; readonly mensagens: number },
+  ): Promise<ResultadoDaIngestao> {
+    const { rows } = await cliente.query(SQL_SOMAR_LOTE, [
+      tenantId,
+      channelId,
+      contagens.contactos,
+      contagens.mensagens,
+    ]);
+    return {
+      ...contagens,
+      entrou: rows.length > 0,
+      passoConcluido: false,
+      estado: (await this.ler(cliente, tenantId, channelId))?.estado ?? "a_sincronizar",
+      jobsParaOAgr: 0,
+    };
   }
 
   async #marcarPasso(
@@ -686,22 +776,18 @@ export class Coexistente {
     ]);
     if (rows.length === 0) {
       // Ou o passo ja tinha corrido (o *no-op* do criterio 3), ou a
-      // sincronizacao ja nao esta em `a_sincronizar`. Nos dois casos nao ha
-      // nada a fazer, e le-se o estado para o devolver com verdade.
-      const actual = await this.ler(cliente, tenantId, channelId);
-      this.#log?.info({ outcome: "passo_repetido", tenant_id: tenantId });
-      return {
-        contactos: contagens.contactos,
-        mensagens: contagens.mensagens,
-        passoConcluido: false,
-        estado: actual?.estado ?? "a_sincronizar",
-        jobsParaOAgr: 0,
-      };
+      // sincronizacao ja nao esta em `a_sincronizar`. Os contactos ainda se
+      // somam, porque continuam a chegar depois do primeiro; o fim do historico
+      // so ha um, e o segundo e o mesmo. Depois do prazo soma-se tambem: e o que
+      // diz, no fecho, que houve historico.
+      const repetido = passo === "historico" && (await this.ler(cliente, tenantId, channelId))?.passosFeitos.includes(passo);
+      return this.#somar(cliente, tenantId, channelId, repetido === true ? { contactos: 0, mensagens: 0 } : contagens);
     }
     const estado = await this.#concluirSePronto(cliente, tenantId, channelId);
     return {
       contactos: contagens.contactos,
       mensagens: contagens.mensagens,
+      entrou: true,
       passoConcluido: true,
       estado,
       jobsParaOAgr: 0,
@@ -731,7 +817,7 @@ export class Coexistente {
     cliente: ClienteSql,
     tenantId: string,
     channelId: string,
-  ): Promise<Estado> {
+  ): Promise<{ readonly fechou: boolean; readonly estado: Estado }> {
     const agora = this.#agora();
     const { rows } = await cliente.query<{ id?: unknown }>(SQL_CONCLUIR_SEM_HISTORICO, [
       tenantId,
@@ -741,14 +827,14 @@ export class Coexistente {
     ]);
     if (rows.length === 0) {
       const actual = await this.ler(cliente, tenantId, channelId);
-      return actual?.estado ?? "a_sincronizar";
+      return { fechou: false, estado: actual?.estado ?? "a_sincronizar" };
     }
     await this.#fecharCanal(cliente, tenantId, channelId, agora);
     // **O codigo nao vai ao registo**, e isso nao e esquecimento: 2593109 tem
     // sete digitos e a politica recusa mais de seis em qualquer campo de texto,
     // tanto no `outcome` como no `error_code`. O que vai e o simbolo.
     this.#log?.info({ outcome: "sincronizado_sem_historico", tenant_id: tenantId });
-    return "sincronizado_sem_historico";
+    return { fechou: true, estado: "sincronizado_sem_historico" };
   }
 
   /** Escreve o `coexistence_synced_at` e observa a duração. */

@@ -40,7 +40,7 @@ import json
 from typing import Final
 
 #: A versao desta politica. Ver a nota do modulo para a regra de subida.
-VERSAO_DA_POLITICA: Final = "1.5.0"
+VERSAO_DA_POLITICA: Final = "1.5.1"
 
 # ------------------------------------------------------------------- limiares
 

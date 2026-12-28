@@ -10,6 +10,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { type AvisoDaMeta, KINDS_DE_GESTAO } from "@kamba/core-ts/avisos_meta";
+import type { AvisoDeSincronizacao } from "@kamba/core-ts/coexistencia";
 import { SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
 import { sha256Hex, tratarCorpo } from "@kamba/core-ts/entrada";
 import type { ClienteSql } from "@kamba/core-ts/entrada";
@@ -28,6 +30,8 @@ import {
   MSG_LOJA_INDISPONIVEL,
   mensagemEstatica,
   repeticaoPelaFila,
+  gestaoPelaFila,
+  ingestaoPelaFila,
 } from "../src/entrada.ts";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import {
@@ -107,6 +111,69 @@ describe("o encaminhador do esqueleto", () => {
     );
     assert.equal(resultado.emQuarentena, 1);
     assert.deepEqual(encaminhador.entregues, []);
+  });
+});
+
+describe("KAM-441: o braco da gestao de canal", () => {
+  const chr = {
+    tratar: async () => {
+      throw new Error("um aviso da Meta nao vai ao CHR");
+    },
+  } as unknown as ConstructorParameters<typeof EncaminhadorDoCanal>[0];
+  const agora = new Date("2026-12-27T12:00:00.000Z");
+
+  it("cada campo de gestao vai a fila com o conteudo e a conta, e mais nenhum", async () => {
+    const recebidos: AvisoDaMeta[] = [];
+    const encaminhador = new EncaminhadorDoCanal(chr, undefined, undefined, gestaoPelaFila(async (a) => void recebidos.push(a), () => agora));
+    for (const campo of [...KINDS_DE_GESTAO, "history"]) {
+      const { trabalho, resumo } = trabalhoDe(mudanca(campo, { event: "ALGO_NOVO" }));
+      await tratarCorpo(new BaseQueAceita(), trabalho, encaminhador, resumo);
+    }
+    assert.deepEqual(recebidos.map((a) => a.kind), [...KINDS_DE_GESTAO]);
+    for (const a of recebidos) assert.deepEqual([a.gestao.wabaId, a.recebidoEm], [WABA, agora.toISOString()]);
+  });
+
+  it("sem a flag, o aviso conta-se e mais nada; com a fila em baixo, o corpo repete-se", async () => {
+    const { trabalho, resumo } = trabalhoDe(mudanca("account_update", { event: "PARTNER_REMOVED" }));
+    const semFlag = new EncaminhadorDoCanal(chr);
+    assert.deepEqual((await tratarCorpo(new BaseQueAceita(), trabalho, semFlag, resumo)).destinos, ["gestao_de_canal"]);
+    assert.equal(semFlag.entregues.length, 1);
+    const emBaixo = new EncaminhadorDoCanal(chr, undefined, undefined, gestaoPelaFila(async () => {
+      throw new Error("fila em baixo");
+    }));
+    await assert.rejects(tratarCorpo(new BaseQueAceita(), trabalho, emBaixo, resumo), /fila em baixo/);
+  });
+});
+
+describe("KAM-543: o braco da ingestao", () => {
+  const chr = {} as unknown as ConstructorParameters<typeof EncaminhadorDoCanal>[0];
+  const historico = mudanca("history", {
+    metadata: { phone_number_id: "555" },
+    history: [{ metadata: { progress: 100 }, threads: [{ id: "244900000001", messages: [{ text: { body: "segredo" } }] }] }],
+  });
+
+  it("os avisos da sincronizacao vao a fila com contagens, e nada do que trazem", async () => {
+    const recebidos: AvisoDeSincronizacao[] = [];
+    const encaminhador = new EncaminhadorDoCanal(chr, undefined, undefined, undefined, ingestaoPelaFila(async (a) => void recebidos.push(a)));
+    const semNumero = mudanca("history", { history: [] });
+    for (const c of [historico, semNumero, mudanca("smb_app_state_sync", { metadata: { phone_number_id: "555" }, state_sync: [{ type: "contact", contact: { phone_number: "244900000001" } }] })]) {
+      const { trabalho, resumo } = trabalhoDe(c);
+      await tratarCorpo(new BaseQueAceita(), trabalho, encaminhador, resumo);
+    }
+    const base = { ocorridoEm: null, completo: false, erros: [] };
+    assert.deepEqual(recebidos, [
+      { kind: "history", wabaId: WABA, phoneNumberId: "555", sincronizacao: { ...base, contactos: 0, mensagens: 1, completo: true } },
+      { kind: "smb_app_state_sync", wabaId: WABA, phoneNumberId: "555", sincronizacao: { ...base, contactos: 1, mensagens: 0 } },
+    ]);
+  });
+
+  it("com a fila em baixo, o corpo repete-se; sem o braco ligado, conta-se e mais nada", async () => {
+    const { trabalho, resumo } = trabalhoDe(historico);
+    const emBaixo = new EncaminhadorDoCanal(chr, undefined, undefined, undefined, ingestaoPelaFila(async () => {
+      throw new Error("fila em baixo");
+    }));
+    await assert.rejects(tratarCorpo(new BaseQueAceita(), trabalho, emBaixo, resumo), /fila em baixo/);
+    assert.deepEqual((await tratarCorpo(new BaseQueAceita(), trabalho, new EncaminhadorDoCanal(chr), resumo)).destinos, ["ingestao"]);
   });
 });
 
@@ -414,6 +481,10 @@ describe("avisoPeloEnvio (KAM-329)", () => {
       throw new CanalSemCredencialError("sem_segredo");
     });
     assert.equal(await semCredencial(destino, { texto: "x", botoes: [] }), null);
+    // KAM-466: a linha já existia e a Meta nunca respondeu. Não se dá por enviado, e a repetição fica agendada.
+    const repetido = (wamid: string | null) => avisoPeloEnvio(async () => ({ ok: true, id: "o-3", wamid, kind: "service", repetido: true }) as never);
+    assert.equal(await repetido(null)(destino, { texto: "x", botoes: [] }), null);
+    assert.equal(await repetido("wamid.Y")(destino, { texto: "x", botoes: [] }), "wamid.Y");
     const outro = avisoPeloEnvio(async () => {
       throw new Error("rede");
     });

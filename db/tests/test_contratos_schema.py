@@ -168,24 +168,25 @@ class TestOTextoPublicado(ComBase):
 
         A revisao adversarial publicou, pelo lote, um DPA com as duas datas de ha
         um ano, e a base aceitou. Com o `INSERT` por coluna, a data e a omissao
-        `now()`, e uma vigencia no passado recusa-se.
+        `now()`, e uma vigencia no passado recusa-se. Desde o KAM-546 so publica texto
+        de ensaio.
         """
         lote = self.ligar("batch").cursor()
         self.assertErroSql(
             PRIVILEGIO_INSUFICIENTE, lote,
             f"INSERT INTO {DOCUMENTOS} (tipo, versao, sha256, conteudo, vigente_desde, "
-            "publicado_em) VALUES ('dpa', '7.7.0', sha256(convert_to('x', 'UTF8')), "
+            "publicado_em) VALUES ('dpa', '0.7.0', sha256(convert_to('x', 'UTF8')), "
             "'x', now() - interval '1 year', now() - interval '1 year')",
         )
         self.assertErroSql(
             VIOLACAO_DE_CHECK, lote,
             f"INSERT INTO {DOCUMENTOS} (tipo, versao, sha256, conteudo, vigente_desde) "
-            "VALUES ('dpa', '7.7.1', sha256(convert_to('x', 'UTF8')), 'x', "
+            "VALUES ('dpa', '0.7.1', sha256(convert_to('x', 'UTF8')), 'x', "
             "now() - interval '1 year')",
         )
         lote.execute(
             f"INSERT INTO {DOCUMENTOS} (tipo, versao, sha256, conteudo, vigente_desde) "
-            "VALUES ('dpa', '7.7.2', sha256(convert_to('x', 'UTF8')), 'x', now())"
+            "VALUES ('dpa', '0.7.2', sha256(convert_to('x', 'UTF8')), 'x', now())"
         )
 
     def test_a_aplicacao_nao_publica_e_ninguem_apaga(self) -> None:

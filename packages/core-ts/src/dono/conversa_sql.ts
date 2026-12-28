@@ -69,6 +69,12 @@ export const SQL_GRAVAR_MENSAGEM = `
   RETURNING message_id::text AS message_id`;
 
 /**
+ * O que se escolhe numa resposta: os botões, ou as linhas da lista (KAM-432). No painel são todos
+ * botões; só com os botões, «porque recusa este pedido?» aparecia sem nenhuma razão para escolher.
+ */
+const OPCOES = "(coalesce(r.botoes, '[]'::jsonb) || coalesce(r.lista, '[]'::jsonb))";
+
+/**
  * As mensagens do dono pelo painel e as respostas **entregues** pelo canal
  * `painel` (o `entregue_at` é o que o consumidor `painel` do KAM-224 escreve:
  * a resposta volta pelo evento, e não por uma leitura directa do que o AGR
@@ -80,7 +86,7 @@ const ENTRADAS = `
       FROM platform.agent_messages m
      WHERE m.tenant_id = $1 AND m.conversation_id = $2 AND m.canal = '${CANAL_DO_PAINEL}'
     UNION ALL
-    SELECT r.reply_id::text, 'assistente', r.texto, r.botoes, r.entregue_at
+    SELECT r.reply_id::text, 'assistente', r.texto, ${OPCOES}, r.entregue_at
       FROM platform.agent_replies r
      WHERE r.tenant_id = $1 AND r.conversation_id = $2 AND r.canal = '${CANAL_DO_PAINEL}'
        AND r.entregue_at IS NOT NULL`;
@@ -119,7 +125,7 @@ export const SQL_MOSTROU_O_BOTAO = `
   SELECT 1 FROM platform.agent_replies r
    WHERE r.tenant_id = $1 AND r.conversation_id = $2 AND r.reply_id = $3
      AND r.canal = '${CANAL_DO_PAINEL}' AND r.entregue_at IS NOT NULL
-     AND r.botoes @> jsonb_build_array(jsonb_build_object('id', $4::text))`;
+     AND ${OPCOES} @> jsonb_build_array(jsonb_build_object('id', $4::text))`;
 
 type Linha = Readonly<Record<string, unknown>>;
 

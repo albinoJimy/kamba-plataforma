@@ -113,6 +113,9 @@ export const SQL_CONTACTO_DA_CONVERSA = `
  * Uma `cancelled` conta como a `degraded` (KAM-459): o turno repetido do AGR volta com o mesmo
  * `handoff_id`, já cancelado, e pausa outra vez sem passagem nova. Sem isto o cliente que
  * escrevesse ficava preso nessa pausa.
+ *
+ * E a `timeout` que nunca chegou ao provedor (KAM-447): as 23 h acabaram sem ninguém a ver, e o aviso
+ * disse ao cliente que podia escrever.
  */
 export const SQL_PAUSA_POR_DEGRADACAO = `
   SELECT NOT EXISTS (
@@ -121,7 +124,7 @@ export const SQL_PAUSA_POR_DEGRADACAO = `
             WHERE tenant_id = $1 AND conversation_id = $2 AND status = 'waiting'
          )
      AND COALESCE((
-           SELECT h.status IN ('degraded', 'cancelled')
+           SELECT (h.status IN ('degraded', 'cancelled') OR (h.status = 'timeout' AND h.external_id IS NULL))
               AND NOT EXISTS (
                     SELECT 1
                       FROM platform.consent_event e
@@ -180,6 +183,26 @@ export const SQL_PASSAGEM_POR_REABRIR = `
      AND h.conversation_id = $2
      AND h.handoff_id = $3
      AND h.status = 'degraded'
+     AND NOT ${PASSAGEM_SUBSTITUIDA}
+`;
+
+/** O que o cliente escreveu desde que a passagem `$2` abriu (KAM-466), pela ordem. */
+export const SQL_ESCRITO_NA_PASSAGEM = `
+  SELECT m.message_id::text AS id, m.texto, m.criado_at
+    FROM platform.handoffs h
+    JOIN platform.agent_messages m
+      ON m.tenant_id = h.tenant_id AND m.conversation_id = h.conversation_id AND m.canal = 'whatsapp'
+   WHERE h.tenant_id = $1 AND h.handoff_id = $2 AND m.criado_at > h.opened_at
+   ORDER BY m.criado_at LIMIT 50`;
+
+/** O colega ainda espera por esta passagem, e é a mais nova da conversa (KAM-466)? **Só com o *lock* tomado.** */
+export const SQL_PASSAGEM_A_ESPERA = `
+  SELECT 1
+    FROM platform.handoffs h
+   WHERE h.tenant_id = $1
+     AND h.conversation_id = $2
+     AND h.handoff_id = $3
+     AND h.status = 'waiting'
      AND NOT ${PASSAGEM_SUBSTITUIDA}
 `;
 
@@ -596,7 +619,7 @@ export const SQL_AVISOS_PARADOS = `
 export const SQL_TENANTS_DA_INACTIVIDADE = `
   SELECT id::text AS tenant_id
     FROM platform.tenants
-   WHERE estado = 'ativo'
+   WHERE estado IN ('ativo', 'onboarding')
    ORDER BY id
 `;
 

@@ -36,6 +36,8 @@ def ambiente(nome: str) -> dict[str, str]:
 
 def cron(objectos: lint.Objectos = OBJECTOS) -> dict[str, dict]:
     return {o["metadata"]["name"]: o for o in lint.do_tipo(objectos, "CronJob")}
+#: O que a imagem ja traz no ambiente quando o lancador corre (KAM-446).
+DA_IMAGEM = {n: "da-imagem" for n in valores.DA_IMAGEM}
 
 
 class TestOTodo(unittest.TestCase):
@@ -145,12 +147,13 @@ class TestJobs(unittest.TestCase):
         self.assertGreater(len(cron()), 3)
         self.assertEqual(horas(OBJECTOS), horas(lint.ler(RAIZ)))
 
-    def test_so_a_purga_os_lembretes_os_indicadores_e_a_releitura_ficam_parados(self):
-        """Uma apaga por prazos em proposta, outra fala com clientes (KAM-438) e a ultima serve uma pagina
-        desligada (KAM-412): ligar e decisao do fundador."""
+    def test_so_a_purga_os_lembretes_os_indicadores_os_pagamentos_e_a_releitura_ficam_parados(self):
+        """Uma apaga por prazos em proposta, outra fala com clientes (KAM-438), outra serve uma pagina desligada
+        (KAM-412), e as duas dos pagamentos (KAM-533) esperam pela medicao: ligar e decisao do fundador."""
         parados = lambda objectos: {n for n, o in cron(objectos).items() if o["spec"].get("suspend")}
         releitura = lambda onde: {"reanalise-do-screening"} if onde in RELEITURA_PARADA_EM else set()
-        self.assertEqual(parados(OBJECTOS), {"retencao-e-purga", "lembretes", "indicadores"} | releitura("prod"))
+        self.assertEqual(parados(OBJECTOS), {"retencao-e-purga", "lembretes", "indicadores",
+                                            "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"} | releitura("prod"))
         self.assertEqual(parados(lint.ler(RAIZ)), releitura("staging"))
 
     def test_o_alerta_da_releitura_so_conta_onde_a_tarefa_corre(self):
@@ -160,6 +163,11 @@ class TestJobs(unittest.TestCase):
                 parada = cron(objectos)["reanalise-do-screening"]["spec"].get("suspend", False)
                 env = {e["name"]: e.get("value") for e in contentor("onboarding-lote", objectos)["env"]}
                 self.assertEqual(env["KAMBA_RELEITURA_DOS_CONTEUDOS"], "desligada" if parada else "ligada")
+                # KAM-533: a mesma regra. Parada e com quem mede a dizer que corre, o alerta tocava sempre; ao
+                # contrario, ninguem sabia que parou.
+                estados = {cron(objectos)[n]["spec"].get("suspend", False)
+                           for n in ("verificacao-dos-pagamentos", "anomalias-dos-pagamentos")}
+                self.assertEqual({"desligada" if p else "ligada" for p in estados}, {env["KAMBA_VERIFICACAO_DOS_PAGAMENTOS"]})
         # Um ambiente fora da lista: o que o manifesto passa a dizer quando se liga.
         self.assertEqual(_medida("ligado"), {("onboarding-lote", "KAMBA_RELEITURA_DOS_CONTEUDOS"): ("desligada", "ligada")})
 
@@ -202,7 +210,7 @@ class TestSegredos(unittest.TestCase):
             original = (RAIZ / gerar.LANCADOR).read_text(encoding="utf-8")
             lancador.write_text(original.replace(segredos.FICHEIRO_NO_CONTENTOR, str(molde)), encoding="utf-8")
             return subprocess.run(
-                ["/bin/sh", str(lancador), "env", "-0"], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"},
+                ["/bin/sh", str(lancador), "env", "-0"], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", **DA_IMAGEM},
             )
 
     def test_o_processo_recebe_o_que_o_compose_lhe_dava(self):
@@ -224,10 +232,11 @@ class TestSegredos(unittest.TestCase):
                         return re.sub(r"\$\{(\w+)[^}]*\}", dar, composto)
                     return fixos.get(n, cofre.get(n, ""))
 
+                dado = DA_IMAGEM.get(variavel) or re.sub(r"\$\{(\w+)[^}]*\}", dar, modelo)
                 with self.subTest(nome, variavel=variavel):
-                    self.assertEqual(recebido[variavel], re.sub(r"\$\{(\w+)[^}]*\}", dar, modelo))
+                    self.assertEqual(recebido[variavel], dado)
                     conferidas += 1
-            self.assertLessEqual(set(recebido) - {"PATH", "PWD", "_", "OLDPWD", "SHLVL"}, set(servico.do_deploy), nome)
+            self.assertLessEqual(set(recebido) - {"PATH", "PWD", "_", "OLDPWD", "SHLVL", *DA_IMAGEM}, set(servico.do_deploy), nome)
         self.assertGreater(conferidas, 100)
 
     def test_cada_cadeia_liga_com_o_papel_que_o_compose_pede(self):

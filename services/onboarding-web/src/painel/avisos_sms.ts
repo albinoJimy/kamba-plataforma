@@ -29,6 +29,7 @@ import {
   redeDoPedido,
   type ContextoDoPainel,
 } from "./rotas_comum.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 export interface OpcoesDosAvisosPorSms {
   readonly contacto: Pick<ContactoPorSms, "estado" | "pedir" | "confirmar" | "retirar">;
@@ -69,6 +70,7 @@ export const GUIAO_DOS_AVISOS = [
 ].join("\n");
 
 const FRASES = {
+  do_anterior: "O dono desta loja mudou de número, e por isso os SMS para o número de antes pararam. Escreva o número onde os quer receber.",
   ilegivel: "Já não conseguimos ler o número que nos deu. Escreva-o outra vez para voltar a receber SMS.",
   por_provar: "Falta confirmar este número. Escreva o código que lhe mandámos por SMS.",
   provado: "Os avisos por SMS estão ligados.",
@@ -79,7 +81,7 @@ export function paginaDosAvisos(n: string, c: EstadoDoContacto): string {
   const numero =
     c.estado === "nenhum"
       ? "<p>Ainda não há nenhum número. Sem ele, não mandamos SMS.</p>"
-      : `<div class="cartao">${c.estado === "ilegivel" ? "" : `<p>Número: <strong>${escapar(c.numeroMascarado)}</strong></p>`}<p>${FRASES[c.estado]}</p>${
+      : `<div class="cartao">${"numeroMascarado" in c ? `<p>Número: <strong>${escapar(c.numeroMascarado)}</strong></p>` : ""}<p>${FRASES[c.estado]}</p>${
           c.estado === "por_provar"
             ? `<form id="codigo"><label>Código <input name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
 <button type="submit">Confirmar</button> <span class="saida" role="status"></span></form>`
@@ -91,6 +93,7 @@ export function paginaDosAvisos(n: string, c: EstadoDoContacto): string {
     "Avisos por SMS",
     `<p>Os avisos da loja chegam-lhe pelo WhatsApp. Quando passam mais de 24 horas sem escrever ao Assistente, o WhatsApp não nos deixa avisá-lo. Se houver pedidos ou pagamentos à sua espera, mandamos então um SMS.</p>
 <p>O SMS diz só quantos são, sem nomes nem valores. Mandamos no máximo três por dia, e nenhum entre as 20h e as 8h.</p>
+${PROCURAR_O_SMS}
 ${numero}
 <form id="numero" class="cartao"><label>${c.estado === "nenhum" ? "Número de telemóvel" : "Mudar para outro número"} <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
 <p>Mandamos-lhe um código para confirmar que o número é seu.${c.estado === "provado" ? " Até o confirmar, não recebe SMS." : ""}</p>
@@ -140,7 +143,7 @@ export function rotasDosAvisosPorSms(app: Hono, { opcoes, log, relogio, metricas
     if (p instanceof Response) return p;
     const codigo = p.corpo["codigo"];
     if (typeof codigo !== "string") return recusar("avisos_sms_confirmar", "invalido", "corpo", 400, p.renovar);
-    if ((await p.o.contacto.confirmar(p.tenantId, codigo)) !== "acertou") {
+    if ((await p.o.contacto.confirmar(p.tenantId, codigo, new Date(p.emitida * 1000))) !== "acertou") {
       return recusar("avisos_sms_confirmar", "invalido", "codigo", 422, p.renovar);
     }
     log?.info({ outcome: "painel_sms_ligado" });
@@ -173,7 +176,7 @@ export function rotasDosAvisosPorSms(app: Hono, { opcoes, log, relogio, metricas
     }
     const corpo = await corpoDaReentrada(c);
     if (corpo === null) return recusar(rota, "invalido", "corpo", 400, renovar);
-    return { o, tenantId: s.tenantId, corpo, renovar };
+    return { o, tenantId: s.tenantId, emitida: s.emitida, corpo, renovar };
   }
 
   function recusar(rota: RotaDosAvisos, motivo: MotivoDeErro, erro: string, estado: number, renovar: Record<string, string> = {}) {

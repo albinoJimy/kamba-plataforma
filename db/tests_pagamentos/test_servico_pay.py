@@ -169,6 +169,17 @@ class TestEmissao(ComServicoPay):
         self.assertEqual(feito[3], "emitida")
         self.assertEqual(self.envelopes("payment.reference_issued"), [[PRODUTOR]])
 
+    def test_a_encomenda_que_a_loja_aceitou_cobra_se_desde_a_aceitacao(self) -> None:
+        """KAM-432: o papel do servico le o instante, e e dele que se conta o prazo para pagar."""
+        aceite = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=3)
+        self.semente.execute(
+            "UPDATE platform.orders_mirror SET criado_at = criado_at - interval '10 hours', "
+            " confirmacao_dono = 'confirmada', confirmacao_dono_ate = now(), confirmacao_dono_at = %s WHERE id = %s",
+            (aceite, self.encomenda))
+        [linha] = self.correr(ENCOMENDA, self.encomenda)
+        self.assertIn(aceite, linha)
+        self.assertIn("confirmada", linha)
+
     def test_acima_do_tecto_o_insert_e_recusado(self) -> None:
         self.assertErroSql(
             VIOLACAO_DE_CHECK, self.app, INSERIR.sql,
@@ -262,6 +273,23 @@ class TestWorker(ComServicoPay):
         (feito,) = self.facto(self.cobranca, "pagamento_duplicado", "hmac", "informativo", "rps:77")
         self.assertEqual(feito[3], "cancelada")
         self.assertEqual(self.envelopes("payment.confirmed"), [[PRODUTOR]])
+
+    def test_quem_paga_a_referencia_antiga_paga_a_encomenda_e_a_cobranca_nova_anula_se(self) -> None:
+        """KAM-555: o cliente mudou de meio e pagou a referencia que ja tinha. Sem isto ficava por pagar."""
+        self.facto(self.cobranca, "cobranca_cancelada", "sistema", "informativo")
+        self.confirmar(self.app, self.tenant)
+        nova = self.criar_cobranca(
+            self.tenant, self.conta, order_id=self.encomenda, amount_minor=VALOR, metodo="cod", referencia=None, tentativa=2)
+        self.confirmar(self.semente, self.tenant)
+        self.assertEqual(self.correr(POR_REFERENCIA, self.conta, "100000010")[0][5:], ["cancelada", False])
+        self.facto(self.cobranca, "pagamento_recebido", "hmac", "informativo", "rps:55")
+        (feito,) = self.facto(self.cobranca, "pagamento_confirmado", "hmac", "aceite", "rps:55")
+        self.assertEqual(feito[3], "paga")
+        self.assertEqual(self.envelopes("payment.confirmed"), [[PRODUTOR]])
+        # A nova continua viva e e a que o `order.paid` encontra: anula-se, e ninguem a paga outra vez.
+        self.assertEqual((str(self.correr(DA_ENCOMENDA, self.encomenda)[0][0]), self.correr(DA_ENCOMENDA, self.encomenda)[0][6]), (nova, "emitida"))
+        (anulada,) = self.facto(nova, "cobranca_cancelada", "sistema", "informativo")
+        self.assertEqual(anulada[3], "cancelada")
 
     def test_a_referencia_e_por_conta(self) -> None:
         outra = self.criar_conta(self.tenant, provider=PROVIDER)  # fica fora dos estados que cobram
@@ -480,9 +508,8 @@ class TestExpiracaoDaContaManual(ComServicoPay):
         )
         self.assertEqual(self.vencidas(), set(self.por_metodo.values()))
 
-    def test_com_o_estafeta_a_caminho_o_pay_nao_expira_e_depois_da_falha_sim(self) -> None:
-        """KAM-408: pelo papel do servico, que nao le a entrega. O gatilho dela corre na escrita dele."""
-        cobranca = self.por_metodo["cod"]
+    def _a_caminho(self, cobranca: str) -> str:
+        """A encomenda da cobranca, em numerario, com o estafeta a caminho."""
         self.semente.execute("SELECT order_id FROM platform.payment_charges WHERE id = %s", (cobranca,))
         (encomenda,) = self.semente.fetchone()
         self.semente.execute("UPDATE platform.orders_mirror SET meio_pagamento = 'numerario_entrega', entrega_modo = 'entrega' "
@@ -502,14 +529,38 @@ class TestExpiracaoDaContaManual(ComServicoPay):
         self.semente.execute("UPDATE platform.order_preparations SET estado = 'pronta', version = 2 WHERE order_id = %s", (encomenda,))
         self.semente.execute("INSERT INTO platform.order_deliveries (tenant_id, order_id, estado, prazo_at, actor_kind, actor_id) "
                              "VALUES (%s, %s, 'em_transito', now(), 'dono', 'dono-1')", (self.tenant, encomenda))
-        expirar = lambda: self.correr(  # noqa: E731
+        return encomenda
+
+    def _expirar(self, cobranca: str) -> list:
+        return self.correr(
             APPEND, cobranca, "cobranca_expirada", self.manual, VALOR, "sistema", True, "informativo", None, "sistema",
             None, None, "{}", None)
+
+    def test_paga_pela_referencia_antiga_a_que_ficou_com_uma_parte_expira_depois_de_entregue(self) -> None:
+        """KAM-555: sem isto a entrega prendia-a para sempre, e a parte recebida nunca se devolvia."""
+        encomenda = self.criar_encomenda(self.tenant, total_minor=VALOR)
+        antiga = self.criar_cobranca(
+            self.tenant, self.conta, order_id=encomenda, amount_minor=VALOR, referencia="100000055", estado="cancelada")
+        cobranca = self.criar_cobranca(
+            self.tenant, self.manual, provider="manual", metodo="cod", order_id=encomenda, amount_minor=VALOR, tentativa=2)
+        self._a_caminho(cobranca)
+        self.semente.execute("UPDATE platform.order_deliveries SET estado = 'entregue', recebido_por = 'cliente', version = 2 "
+                             "WHERE order_id = %s", (encomenda,))
+        self.assertNotIn(cobranca, self.vencidas(), "por pagar, a entrega prende-a")
+        self.facto(antiga, "pagamento_confirmado", "hmac", "aceite", "rps:555")
+        self.confirmar(self.app, self.tenant)
+        self.assertIn(cobranca, self.vencidas())
+        self.assertEqual(self._expirar(cobranca)[0][3], "expirada")
+
+    def test_com_o_estafeta_a_caminho_o_pay_nao_expira_e_depois_da_falha_sim(self) -> None:
+        """KAM-408: pelo papel do servico, que nao le a entrega. O gatilho dela corre na escrita dele."""
+        cobranca = self.por_metodo["cod"]
+        encomenda = self._a_caminho(cobranca)
         self.assertEqual(self.vencidas(), {self.por_metodo["manual"]})
         # A volta do servico leu-a antes de ela sair: a escrita recusa-se na mesma.
         self.app.execute("SAVEPOINT a_caminho")
         with self.assertRaisesRegex(Exception, "payment_charges_entrega_em_curso_ck"):
-            expirar()
+            self._expirar(cobranca)
         self.app.execute("ROLLBACK TO SAVEPOINT a_caminho")
         self.semente.execute("UPDATE platform.order_deliveries SET estado = 'falhada', motivo_falha = 'outro', version = 2 "
                              "WHERE order_id = %s", (encomenda,))
@@ -520,7 +571,7 @@ class TestExpiracaoDaContaManual(ComServicoPay):
         finally:
             self.semente.execute("ALTER TABLE platform.order_deliveries ENABLE ALWAYS TRIGGER order_deliveries_guardada")
         self.assertIn(cobranca, self.vencidas())
-        self.assertEqual(expirar()[0][3], "expirada")
+        self.assertEqual(self._expirar(cobranca)[0][3], "expirada")
 
     def test_a_declarada_sem_resposta_volta_e_ainda_tem_um_dia(self) -> None:
         """KAM-403: volta a por pagar uma vez, e a fase que isso grava adia a expiracao."""

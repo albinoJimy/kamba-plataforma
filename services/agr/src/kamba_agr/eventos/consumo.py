@@ -66,6 +66,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import hashlib
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -312,6 +313,13 @@ class LigacaoDoConsumo:
             cursor.close()
 
 
+def _envelope_do_arquivo(cursor: Any, event_id: str) -> Any:
+    """O envelope do `events_log` do *tenant* do contexto, ou `None` se nao houver linha."""
+    cursor.execute(SQL_ENVELOPE_DO_ARQUIVO, (event_id,))
+    linha = cursor.fetchone()
+    return None if linha is None else linha[0]
+
+
 def lag_ms(ocorrido_em: str, agora: float) -> int | None:
     """O *lag* em milissegundos, do `ocorrido_em` ate agora. `None` se nao se le.
 
@@ -377,6 +385,7 @@ class ConsumidorDeEventos:
         ja_paguei: bool = False,
         comprovativo: bool = False,
         ha_outro_meio: Callable[[str, LeituraDaEncomenda], bool] | None = None,
+        fora_da_janela: bool = False,
         hnd: Any | None = None,
         nota: Callable[..., bool] | None = None,
         por_confirmar: Any | None = None,
@@ -401,6 +410,8 @@ class ConsumidorDeEventos:
         #: KAM-402: as instrucoes da transferencia levam o «Já paguei».
         self._ja_paguei = ja_paguei
         self._ha_outro_meio = ha_outro_meio
+        #: KAM-553: a `KAMBA_AVISOS_FORA_DA_JANELA`. Le-se o pedido em todos os avisos dele, para a mensagem-modelo.
+        self._fora_da_janela = fora_da_janela
         # KAM-407: com a `KAMBA_COMPROVATIVO_DA_VENDA`, o aviso de pago leva o comprovativo. **Vai com
         # ele e nao a parte**: herda a chave, as retentativas, a fila de mortos e os guardados.
         self._comprovativo = comprovativo
@@ -645,17 +656,9 @@ class ConsumidorDeEventos:
 
     def _do_arquivo(self, entrega: Entrega) -> Any:
         """O envelope do `events_log`, na *thread*, ou `None` se nao houver linha."""
-        ligacao = self._abrir()
-        try:
-            with tenant_guard.tx(ligacao, entrega.tenant_id) as cursor:
-                cursor.execute(SQL_ENVELOPE_DO_ARQUIVO, (entrega.event_id,))
-                linha = cursor.fetchone()
-        finally:
-            try:
-                ligacao.close()
-            except Exception:  # noqa: BLE001 — o desfecho e o que importa
-                pass
-        return None if linha is None else linha[0]
+        return self._em_contexto(
+            entrega.tenant_id, lambda cursor: _envelope_do_arquivo(cursor, entrega.event_id)
+        )
 
     # **O `ForaDeOrdem` do KAM-006 nao se apanha aqui, e nao e esquecimento.**
     # Ele e levantado dentro da pre-condicao de estado, que este consumidor nao
@@ -752,20 +755,24 @@ class ConsumidorDeEventos:
             return await self._consumir(consumidor, envelope, entrega, conversa=None)
 
         encomenda: LeituraDaEncomenda | None = None
+        lida: LeituraDaEncomenda | None = None
         da_referencia = handlers.e_de_referencia(envelope.tipo)
         da_preparacao = handlers.e_da_preparacao(envelope.tipo)
         if da_preparacao and handlers.motivo_calado(envelope):
             # KAM-406: a maior parte dos passos e das excepcoes nao fala com o cliente, e nao se
             # vai ao COM para isso.
             return await self._consumir(consumidor, envelope, entrega, conversa=None)
-        if self._le_a_encomenda(envelope.tipo):
+        if self._le_a_encomenda(envelope.tipo) or (
+            self._fora_da_janela and envelope.tipo in handlers.AINDA_E_VERDADE
+        ):
             # **A referencia le a encomenda no COM antes da tranca** (KAM-284):
             # e dela que vem o contacto, e o estado decide se se espera. Uma
             # leitura que falha segue a escada, como um contacto por resolver.
             try:
-                encomenda = await asyncio.to_thread(self._ler_encomenda, envelope)
+                lida = await asyncio.to_thread(self._ler_encomenda, envelope)
             except Exception as erro:
                 return await self._falhou(consumidor, envelope, entrega, erro)
+            encomenda = lida if self._le_a_encomenda(envelope.tipo) else None
             if da_referencia and handlers.referencia_adiada(envelope, encomenda):
                 # O atraso e o da escada do §6.4, e nao o de omissao: o COM pode
                 # estar ele proprio a recuar na sua escada, e cinco esperas de
@@ -776,7 +783,7 @@ class ConsumidorDeEventos:
                     entrega,
                     atraso_da_tentativa_do_consumidor(entrega.tentativas),
                 )
-            contact_id = encomenda.contact_id
+            contact_id = lida.contact_id
         else:
             # **Na *thread* e dentro da escada** (KAM-284): a porta do contacto
             # passou a ir ao COM por HTTP, e um `httpx` sincrono na *event loop*
@@ -828,6 +835,7 @@ class ConsumidorDeEventos:
                 encomenda=encomenda,
                 esperar_pela_resposta=esperar,
                 outro_meio=outro_meio,
+                fora_da_janela=lida if self._fora_da_janela else None,
             )
 
     def _espera(self, entrega: Entrega) -> Espera | None:
@@ -1092,6 +1100,7 @@ class ConsumidorDeEventos:
                 and self._ha_outro_meio(envelope.tenant_id, lida),
                 refaz=self._revisao,
                 ja_paguei=self._ja_paguei,
+                fora_da_janela=encomenda if self._fora_da_janela else None,
             )
 
         if com_colega:
@@ -1206,7 +1215,7 @@ class ConsumidorDeEventos:
                     supressoes=aviso.supressoes,
                 )
             elif conversa.janela_fechada:
-                raise NotificacaoNaoEntregue(MOTIVO_SEM_TEMPLATE)
+                self._sem_passar(consumidor.nome, aviso.event_id, tenant_id, accoes, aviso.supressoes)
             else:
                 self._passar(aviso.envelope, accoes.passagem)
         except NotificacaoNaoEntregue:
@@ -1237,6 +1246,7 @@ class ConsumidorDeEventos:
             event_id=aviso.event_id,
             tipo=aviso.tipo,
             order_id=aviso.order_id,
+            excepcao=guardados.excepcao_de(aviso),
         )
 
     def _em_contexto(self, tenant_id: str, trabalho: Callable[[Any], Any]) -> Any:
@@ -1274,6 +1284,7 @@ class ConsumidorDeEventos:
         encomenda: LeituraDaEncomenda | None = None,
         esperar_pela_resposta: Espera | None = None,
         outro_meio: bool = False,
+        fora_da_janela: LeituraDaEncomenda | None = None,
         guardado: Callable[[Any, Any], None] | None = None,
         com_nota: list[bool] | None = None,
     ) -> str:
@@ -1294,6 +1305,7 @@ class ConsumidorDeEventos:
             encomenda=encomenda,
             tentativa=entrega.tentativas,
             outro_meio=outro_meio,
+            fora_da_janela=fora_da_janela,
         )
         if guardado is not None:
             efeito = guardado
@@ -1412,6 +1424,7 @@ class ConsumidorDeEventos:
         encomenda: LeituraDaEncomenda | None = None,
         tentativa: int = 1,
         outro_meio: bool = False,
+        fora_da_janela: LeituraDaEncomenda | None = None,
     ):
         """O efeito que corre **dentro** da transaccao do consumo.
 
@@ -1504,6 +1517,15 @@ class ConsumidorDeEventos:
                 outro_meio=outro_meio,
                 refaz=self._revisao,
                 ja_paguei=self._ja_paguei,
+                fora_da_janela=fora_da_janela,
+            )
+            # Um evento que se repete depois de o envio o ter calado: a primeira chave ja se gastou.
+            supressoes = (
+                0
+                if accoes.cliente is None and accoes.em_vez_da_passagem is None
+                else guardados.supressoes_de(
+                    _bd, consumidor=consumidor.nome, tenant_id=envelope.tenant_id, event_id=envelope.id
+                )
             )
             if accoes.cliente is not None:
                 self._notificador.ao_cliente(
@@ -1511,16 +1533,13 @@ class ConsumidorDeEventos:
                     event_id=envelope.id,
                     tenant_id=envelope.tenant_id,
                     notificacao=accoes.cliente,
-                    # Um evento que se repete depois de o envio o ter calado: a primeira chave ja se gastou.
-                    supressoes=guardados.supressoes_de(
-                        _bd, consumidor=consumidor.nome, tenant_id=envelope.tenant_id, event_id=envelope.id
-                    ),
+                    supressoes=supressoes,
                 )
             if accoes.passagem is not None:
                 if conversa is not None and conversa.janela_fechada:
-                    # A conversa ia para um colega sem o cliente saber porque, e o bot calava-se.
-                    raise NotificacaoNaoEntregue("sem_template")
-                self._passar(envelope, accoes.passagem)
+                    self._sem_passar(consumidor.nome, envelope.id, envelope.tenant_id, accoes, supressoes)
+                else:
+                    self._passar(envelope, accoes.passagem)
             if accoes.cliente is not None or accoes.passagem is not None:
                 guardados.saiu(
                     _bd,
@@ -1529,11 +1548,30 @@ class ConsumidorDeEventos:
                     event_id=envelope.id,
                     tipo=envelope.tipo,
                     order_id=guardados.pedido_do_evento(envelope),
+                    excepcao=envelope.payload.get("excepcao"),
                 )
             if accoes.dono_por is not None:
                 avisar_o_dono(_bd)
 
         return aplicar
+
+    def _sem_passar(
+        self, consumidor: str, event_id: str, tenant_id: str, accoes: handlers.AccoesDoEvento, supressoes: int
+    ) -> None:
+        """Com a janela fechada a conversa nao passa: ia para um colega sem o cliente saber porque.
+
+        Sai a mensagem-modelo (KAM-553), e o toque nela mostra o pedido, com «Falar com um colega». Sem
+        mensagem nenhuma, a loja ve que o cliente esta por avisar.
+        """
+        if accoes.em_vez_da_passagem is None:
+            raise NotificacaoNaoEntregue(MOTIVO_SEM_TEMPLATE)
+        self._notificador.ao_cliente(
+            consumidor=consumidor,
+            event_id=event_id,
+            tenant_id=tenant_id,
+            notificacao=accoes.em_vez_da_passagem,
+            supressoes=supressoes,
+        )
 
     def _passar(self, envelope: Envelope, passagem: Passagem) -> None:
         """Passa a conversa a um colega (KAM-406). Uma re-entrega abre a mesma passagem.
@@ -1551,11 +1589,60 @@ class ConsumidorDeEventos:
                 motivo=passagem.motivo,
                 resumo=passagem.resumo,
                 mensagem=passagem.mensagem,
+                event_id=envelope.id,
             )
         except ConversaPausadaPelaPlataforma:
             # A plataforma pausou e ja avisou o cliente de que a loja responde. A falta continua a
             # vista no painel, e repetir nao mudava nada.
             return
+
+    def mensagem_ainda_vale(self, *, tenant_id: str, event_id: str, mensagem_sha256: str) -> bool:
+        """A passagem que este evento pediu ainda se pedia com o mesmo texto? (KAM-476)
+
+        O HND pergunta-o quando a abre mais tarde do que devia. Faz-se a leitura outra vez e
+        compara-se: um texto que mudou, por pouco que seja, ja nao vale. Levanta quando nao se sabe.
+        Chama-se na *thread*.
+        """
+        cru = self._em_contexto(tenant_id, lambda cursor: _envelope_do_arquivo(cursor, event_id))
+        if cru is None:
+            return False
+        envelope = ler_envelope(cru)
+        if envelope.id != event_id or envelope.tenant_id != tenant_id:
+            return False
+        return any(
+            hashlib.sha256(passagem.mensagem.encode("utf-8")).hexdigest() == mensagem_sha256
+            for passagem in self._passagens_de_agora(envelope)
+        )
+
+    def _passagens_de_agora(self, envelope: Envelope) -> list[Passagem]:
+        """As passagens que este evento pedia se chegasse agora."""
+        # So o texto interessa: o contacto e a conversa sao os da passagem, que ja esta aberta.
+        quem = {"contact_id": envelope.id, "conversation_id": envelope.id}
+        if incertas.e_da_incerta(envelope.tipo):
+            if self._por_confirmar is None:
+                raise IncertaPorLer("sem_com")
+            if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):
+                return []
+            lida = self._ler_incerta(envelope)
+            idade = self._agora() - datetime.datetime.fromisoformat(envelope.ocorrido_em).timestamp()
+            que = incertas.desfecho(lida, idade_s=idade, ha_volta=False)
+            passagens = [incertas.ao_cliente(que, envelope=envelope, lida=lida, **quem).passagem]
+        elif self._le_a_encomenda(envelope.tipo):
+            encomenda = self._ler_encomenda(envelope)
+            passagens = [
+                handlers.accoes_de(
+                    envelope,
+                    subscricao=c,
+                    encomenda=encomenda,
+                    refaz=self._revisao,
+                    ja_paguei=self._ja_paguei,
+                    **quem,
+                ).passagem
+                for c in self._por_par.get((envelope.tipo, envelope.versao), ())
+            ]
+        else:
+            return []
+        return [p for p in passagens if p is not None]
 
     # ------------------------------------------------------- retentativa e DLQ
 

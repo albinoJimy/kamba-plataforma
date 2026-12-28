@@ -65,6 +65,8 @@ import {
   SQL_LARGAR_O_PONTO,
   SQL_LIGAR_CANAL,
   SQL_LIMPAR_RECURSOS,
+  SQL_REGISTO_ANTERIOR,
+  SQL_HERDAR_REGISTO,
   SQL_PONTO_DE_SALVAGUARDA,
   SQL_REABRIR,
   SQL_RECURSOS,
@@ -292,6 +294,14 @@ class BaseFalsa implements ClienteSql {
       this.pinRef = null;
       return { rows: [{ channel_id: null }] as T[] };
     }
+    if (texto === SQL_HERDAR_REGISTO) {
+      this.pinRef = String(valores[2]);
+      return { rows: [] };
+    }
+    if (texto === SQL_REGISTO_ANTERIOR) {
+      const comPin = [...this.linhas.values()].find((l) => l.tenant_id === valores[0] && l.phone_number_id === valores[1] && l.pin_ref !== null);
+      return { rows: (comPin === undefined ? [] : [{ pin_ref: comPin.pin_ref, registo_pedidos: [] }]) as T[] };
+    }
     if (texto === SQL_GUARDAR_PIN) {
       this.pinRef = String(valores[2]);
       return { rows: [{ pin_ref: this.pinRef }] as T[] };
@@ -373,6 +383,12 @@ class GraphFalsa implements Graph {
     this.chamadas.push("anularSubscricao");
     this.anulacoes += 1;
     this.subscritos = [];
+  }
+
+  /** KAM-548: a ligação não regista; quem o faz é a volta, depois do `COMMIT`. */
+  async registarNumero(): Promise<void> {
+    this.chamadas.push("registar");
+    throw new Error("a ligação não regista o número");
   }
 }
 
@@ -1497,14 +1513,17 @@ describe("KAM-207: religar o numero de um canal que caiu", () => {
 });
 
 describe("KAM-207: achados da revisao adversarial", () => {
-  it("achado 6: o PIN da tentativa reaberta revoga-se com o token antigo, e nao fica orfao", async () => {
+  it("achado 6 e KAM-548: o PIN da tentativa reaberta continua a ser o do numero, e so o token antigo se revoga", async () => {
     const m = montar();
     const caido = await comCanalCaido(m);
     const pinAntigo = await m.cofre.cunhar(FAMILIA_DO_PIN, "123456");
     m.cofre.cunhados.length = 0;
     tentativaOriginal(m, caido.id, "subscrito", pinAntigo);
-    await m.servico.ligar(entradaDeEnsaio({ code: "AQB-code-da-religacao" }));
-    assert.deepEqual(m.cofre.revogados, [caido.tokenRef, pinAntigo]);
+    const { tentativa } = await m.servico.ligar(entradaDeEnsaio({ code: "AQB-code-da-religacao" }));
+    assert.deepEqual(m.cofre.revogados, [caido.tokenRef]);
+    assert.equal(tentativa.pin_ref, pinAntigo);
+    assert.equal(m.sql.pinRef, pinAntigo);
+    assert.ok(!m.sql.recursos.some((r) => r.recurso === "pin"), "uma falha a seguir apagava o PIN do numero");
   });
 
   it("uma revogacao antiga que falha nao desfaz a religacao", async () => {

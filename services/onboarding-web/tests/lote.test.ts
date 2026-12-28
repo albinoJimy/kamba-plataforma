@@ -23,6 +23,7 @@ import { test } from "node:test";
 import {
   SQL_NOMES_PARADOS,
   SQL_NOMES_SEM_CASO,
+  SQL_CASOS_PARADOS,
   SQL_LIMITACOES_PARADAS,
   AvisoSemDestinoError,
   ESPACO_DO_TRINCO_DA_QUOTA,
@@ -39,7 +40,9 @@ import {
   type ResultadoDoCiclo,
 } from "@kamba/core-ts/revisao";
 import { Logger } from "@kamba/core-ts/logger";
+import { SQL_REFERENCIAS_DO_COFRE, SQL_REGISTAR_SEM_DONO } from "@kamba/core-ts/onboarding";
 import { SQL_DECISOES, SQL_GRAVAR } from "@kamba/core-ts/screening";
+import { AvisoDeSancaoPelaBase } from "../src/lote/documentos/avisos.ts";
 import {
   AvisoDeSancaoSemDestinoError,
   INTERVALO_DO_TRUST_POR_OMISSAO_MS,
@@ -58,7 +61,6 @@ import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
 import { SQL_PROJECCAO_POR_FAZER, SQL_PROJECCAO_TRANSITAR } from "@kamba/core-ts/qualidade";
 
 import {
-  AvisoDeSancaoSemVia,
   AvisoSemVia,
   ConfiguracaoDoLoteError,
   consumidorDoPainel,
@@ -78,6 +80,7 @@ import {
   escritorHumanoDeScreening,
   lerConfiguracao,
   montarProcesso,
+  SQL_LOJA_EXISTE,
   registarVolta,
   registarVoltaDaConfianca,
   registarVoltaDoOffboarding,
@@ -88,6 +91,7 @@ import {
   depoisDoTrust,
   portasDoOffboarding,
 } from "../src/lote/processo.ts";
+import { MetricaDoSemDono, semDonoDoCofre } from "../src/lote/cofre.ts";
 import { politicaCorrente } from "@kamba/core-ts/screening";
 import { SQL_REGISTO_LOJAS, voltaDoRegisto } from "../src/lote/segunda_pessoa.ts";
 import { RELEITURA } from "../src/lote/releitura.ts";
@@ -129,7 +133,7 @@ class ConjuntoFalso implements ConjuntoSql {
 
   async query<T = Record<string, unknown>>(texto: string, valores: readonly unknown[] = []) {
     this.consultas.push({ ligacao: "conjunto", texto, valores });
-    const omissao = { rows: texto === SQL_NOMES_PARADOS || texto === SQL_LIMITACOES_PARADAS ? [{ n: 0 }] : [] };
+    const omissao = { rows: [SQL_NOMES_PARADOS, SQL_LIMITACOES_PARADAS, SQL_CASOS_PARADOS].includes(texto) ? [{ n: 0 }] : [] };
     return (this.tratar(texto, valores) ?? omissao) as unknown as { readonly rows: readonly T[] };
   }
 
@@ -493,7 +497,7 @@ test("registarVolta diz os passos que falharam pelo nome, e nada mais", () => {
 test("KAM-442: registarVoltaDaActivacao diz a loja e cada falta do go-live, e o registo aceita-as", () => {
   const linhas: string[] = [];
   const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
-  const volta = { catalogos: 0, testes: 1, activados: 0, recusadas: 1, falhas: [] };
+  const volta = { catalogos: 0, testes: 1, activados: 0, recusadas: 1, canaisLigados: 0, falhas: [] };
   const tenantId = "11111111-1111-4111-8111-111111111111";
   registarVoltaDaActivacao(log, {
     ...volta,
@@ -662,11 +666,14 @@ test("o T&S está ligado à fila: rejeitar um caso trust grava a sanção no lot
   }
 });
 
-test("o aviso de uma sanção não tem via neste processo: levanta", async () => {
-  await assert.rejects(
-    new AvisoDeSancaoSemVia().avisar({ tenantId: "t", motivo: "loja_suspensa" }),
-    AvisoDeSancaoSemDestinoError,
-  );
+test("suspender uma loja, e levantar, escreve o aviso ao dono; as outras sanções continuam sem via (KAM-540)", async () => {
+  const lote = new ConjuntoFalso();
+  const aviso = new AvisoDeSancaoPelaBase(lote);
+  await aviso.avisar({ tenantId: "t", motivo: "loja_suspensa" });
+  await aviso.avisar({ tenantId: "t", motivo: "recurso_aceite" });
+  assert.deepEqual(lote.consultas.map((c) => c.valores), [["t", "loja_suspensa"], ["t", "loja_reposta"]]);
+  await assert.rejects(aviso.avisar({ tenantId: "t", motivo: "loja_encerrada" }), AvisoDeSancaoSemDestinoError);
+  assert.equal(lote.consultas.length, 2);
 });
 
 test("o consumidor de T&S: as dezasseis filas do trust, por ordem, com a máquina das encomendas e as métricas do processo", async () => {
@@ -821,8 +828,9 @@ const CASO_DA_CONFIANCA = "88888888-8888-4888-8888-888888888888";
  * existe, o agregador diz `falta` (vazio aprova), e o tenant tem K1 e nenhum
  * nível. Devolve os dois conjuntos.
  */
-function baseDaAprovacao(falta: string[]) {
+function baseDaAprovacao(falta: string[], comLoja = true) {
   const tratar: Tratador = (texto, valores) => {
+    if (texto === SQL_LOJA_EXISTE) return { rows: comLoja ? [{ "?column?": 1 }] : [] };
     if (/AS tenant_id FROM platform\.onboarding_case WHERE id = \$1/.test(texto)) return { rows: [{ tenant_id: TENANT_DA_CONFIANCA }] };
     if (/FOR UPDATE/.test(texto)) return { rows: [{ fase: "em_revisao" }] };
     if (/aprovacao_em_falta\(\$1\) AS falta/.test(texto)) return { rows: [{ falta }] };
@@ -881,6 +889,15 @@ test("uma aprovação repetida de um tenant que já tem nível não recalcula: s
   assert.equal((await p.aprovacaoDoKyc.aprovar(CASO_DA_CONFIANCA, TENANT_DA_CONFIANCA)).estado, "aprovado");
   assert.equal(comNivel.consultas.filter((c) => c.texto === SQL_TRANCAR).length, 0);
   assert.equal(comNivel.consultas.filter((c) => c.texto === SQL_DEFINIR_NIVEL).length, 0);
+});
+
+test("KAM-530: aprovar antes de a loja existir não recalcula nem avisa: o nível nasce com ela", async () => {
+  const { lote, app } = baseDaAprovacao([], false);
+  const avisos: unknown[] = [];
+  const p = montarProcesso({ lote, app, efeitos: efeitosVazios(), log: { ...semRegisto, warn: (c: unknown) => avisos.push(c) } as never });
+  assert.equal((await p.aprovacaoDoKyc.aprovar(CASO_DA_CONFIANCA, TENANT_DA_CONFIANCA)).estado, "aprovado");
+  assert.equal(lote.consultas.filter((c) => c.texto === SQL_TRANCAR).length, 0);
+  assert.deepEqual(avisos, []);
 });
 
 test("uma aprovação por preencher não recalcula nada", async () => {
@@ -1229,4 +1246,73 @@ test("KAM-499: o /metrics serve a espera, o gasto e os ilegíveis da releitura, 
   assert.match(corpo, /^screening_gasto_usd 2$/m);
   assert.match(corpo, /^screening_ilegiveis 3$/m);
   assert.match(corpo, /^screening_releitura_ligada 4$/m);
+});
+
+// --------------------------------------------------- as credenciais sem dono (KAM-514)
+
+const ORFA = "KAMBA_SECRET_META_CLIENT_TOKEN__" + "A".repeat(32);
+
+/** A volta contra um cofre e uma base de faz-de-conta. O que uma base real prova está em `tests_bd/sem_dono.bd.test.ts`. */
+async function semDono(env: Record<string, string>, ambiente: "staging" | "prod" = "staging", status = 200) {
+  const linhas: string[] = [];
+  const apagados: string[] = [];
+  const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
+  const lote = {
+    query: async (texto: string) => {
+      if (texto === SQL_REFERENCIAS_DO_COFRE) return { rows: [{ atravessa: true, vivos: [], refs: [] }] };
+      return { rows: texto === SQL_REGISTAR_SEM_DONO ? [{ nome: ORFA, maduro: true }] : [] };
+    },
+  };
+  const portas = await semDonoDoCofre({
+    lote: lote as never,
+    ambiente,
+    env,
+    log,
+    transporte: async () => ({ status, corpo: JSON.stringify({ names: [ORFA] }) }),
+    transporteDeEscrita: async (p) => {
+      apagados.push(p.metodo ?? "");
+      return { status: 204, corpo: "" };
+    },
+  });
+  const metrica = new MetricaDoSemDono();
+  if (portas !== null) await metrica.volta(portas, log);
+  return { portas, apagados, exposicao: metrica.exposicao(), registo: linhas.join("") };
+}
+
+const LEITURA = { KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: "x" };
+const ESCRITA = { ...LEITURA, KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA: "y" };
+
+test("sem o token de leitura, ninguém procura credenciais sem dono, e a métrica di-lo", async () => {
+  const r = await semDono({});
+  assert.equal(r.portas, null);
+  assert.match(r.exposicao, /^cofre_sem_dono_ligado 0$/m);
+  assert.doesNotMatch(r.exposicao, /^cofre_sem_dono \d/m);
+});
+
+test("por omissão só conta, mesmo com o token de escrita, e o registo não leva o nome", async () => {
+  const r = await semDono(ESCRITA);
+  assert.deepEqual(r.apagados, []);
+  assert.match(r.exposicao, /^cofre_sem_dono 1$/m);
+  assert.match(r.registo, /cofre_sem_dono_visto/);
+  assert.doesNotMatch(r.registo + r.exposicao, /AAAA|META_CLIENT_TOKEN/);
+});
+
+test("mandado revogar, em prod recusa e em staging pede o token de escrita", async () => {
+  const revogar = { KAMBA_COFRE_SEM_DONO: "revogar" };
+  const prod = await semDono({ ...ESCRITA, ...revogar }, "prod");
+  assert.deepEqual(prod.apagados, []);
+  assert.match(prod.registo, /revogar_por_ordenar/);
+  const semEscrita = await semDono({ ...LEITURA, ...revogar });
+  assert.deepEqual(semEscrita.apagados, []);
+  assert.match(semEscrita.registo, /sem_token_de_escrita/);
+  const staging = await semDono({ ...ESCRITA, ...revogar });
+  assert.deepEqual(staging.apagados, ["DELETE"]);
+  assert.match(staging.exposicao, /^cofre_sem_dono 0$/m);
+});
+
+test("uma volta que falha tira a contagem e fica ligada, para o alerta ver a falta", async () => {
+  const r = await semDono(LEITURA, "staging", 500);
+  assert.match(r.registo, /cofre_sem_dono_falhou/);
+  assert.doesNotMatch(r.exposicao, /^cofre_sem_dono \d/m);
+  assert.match(r.exposicao, /^cofre_sem_dono_ligado 1$/m);
 });

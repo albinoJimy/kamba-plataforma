@@ -7,6 +7,7 @@ import contextlib
 import json
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from k3s_staging import (
@@ -116,6 +117,7 @@ class No:
             esperar_pela_ultima=lambda p, certa: (certa(self.cobrancas[p.nome]), list(self.cobrancas[p.nome])),
             saida_com=lambda _p, trecho, _d: [d for d in self.ditos if trecho in d],
             encomendas=lambda p: int(p.nome in self.cobrancas),
+            sql=lambda _q: [["ANTIGO01"]] if self.defeito == "um por confirmar" else [],
         )
         try:
             espaco["medir_a_resposta_no_painel"]()
@@ -145,6 +147,20 @@ class TestMedicao(unittest.TestCase):
                 no = No(defeito)
                 self.assertFalse(no.correr())
                 self.assertIs(no.emitidos[passo], False)
+
+    def test_com_um_pagamento_por_confirmar_na_loja_nao_compra(self) -> None:
+        no = No("um por confirmar")
+        self.assertFalse(no.correr())
+        self.assertIs(no.emitidos["a loja sem pagamentos por confirmar"], False)
+        self.assertEqual(no.cobrancas, {})
+
+    def test_a_regra_do_que_espera_e_a_do_agr(self) -> None:
+        raiz = Path(__file__).resolve().parents[3]
+        agr = (raiz / "services/agr/src/kamba_agr/tls/pagamento_manual.py").read_text(encoding="utf-8")
+        for pedaco in ("c.estado = 'pendente_confirmacao'", "a.estado = 'pendente'",
+                       "(SELECT s.situacao FROM platform.cobranca_situacao(c.id) s) = 'sem_resposta'"):
+            self.assertIn(pedaco, agr)
+            self.assertIn(pedaco, resposta_no_painel.MEDICAO)
 
     def test_sem_a_flag_nao_compra(self) -> None:
         no = No(flag="")

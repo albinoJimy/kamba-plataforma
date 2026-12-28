@@ -12,7 +12,8 @@
  * destino   cada destino registado do tenant está `autorizado` e tem `apd_ref`;
  *           sem nenhum registado, não há falta
  * dpa       o tenant aceitou um documento `dpa`, em qualquer versão
- * mapa      a referência do mapa de tratamentos, `<major>.<n>+<12 hex>`
+ * mapa      a versão aprovada do mapa de tratamentos, `<major>.<n>+<12 hex>`,
+ *           e tem de ser a viva
  * ```
  *
  * ## Em `prod` recusa, fora dele avisa
@@ -23,17 +24,28 @@
  * é o que o KAM-371 faz (a `TransferenciaNegada` pára o semeador). Uma lista
  * vazia lia-se como «não transfere nada», e a base não disse isso.
  *
- * ## A referência do mapa não tem hoje quem a dê
+ * ## De onde vem a versão aprovada (KAM-513)
  *
- * O documento vivo é um ficheiro do repositório e nenhum serviço o lê. Enquanto
- * a `mapaRef` não vier, em `prod` nenhuma loja se activa, e é o gate a
- * funcionar. O credor é o KAM-513.
+ * Do `mapa.gerado.ts`, que o `python -m subprocessadores` escreve a partir de
+ * `docs/seguranca/mapa_aprovacao.yaml`. Vai na imagem, e nenhuma variável de
+ * ambiente a substitui. **Hoje é `null`**: ninguém aprovou o mapa, e em `prod`
+ * nenhuma loja se activa.
+ *
+ * A versão é a do inventário. Mudar uma linha dele pede nova aprovação para
+ * activar lojas; um destino que uma loja registe não, porque esse confere-se na
+ * primeira condição.
  */
 
 import type { ClienteSql } from "../screening/sql.ts";
+import { MAPA_DE_TRATAMENTOS } from "./mapa.gerado.ts";
 
 /** Os ambientes em que uma falta é aviso. Os outros, conhecidos ou não, recusam. */
 const AMBIENTES_QUE_AVISAM: readonly string[] = ["dev", "staging"];
+
+/** `dev` e `staging`. Um ambiente desconhecido, ou a falta dele, é `prod`. */
+export function ambienteQueAvisa(ambiente: string): boolean {
+  return AMBIENTES_QUE_AVISAM.includes(ambiente);
+}
 
 const FORMA_DO_MAPA = /^[0-9]+\.[0-9]+\+[0-9a-f]{12}$/;
 
@@ -41,7 +53,7 @@ export const CONDICOES_DO_GO_LIVE = ["destino", "dpa", "mapa"] as const;
 export type CondicaoDoGoLive = (typeof CONDICOES_DO_GO_LIVE)[number];
 
 /** Porque falta. Lista fechada: vai ao registo, e um estado escrito na base não vai. */
-export type RazaoDaFalta = "nao_autorizado" | "sem_apd_ref" | "em_falta" | "sem_forma" | "ilegivel";
+export type RazaoDaFalta = "nao_autorizado" | "sem_apd_ref" | "em_falta" | "sem_forma" | "desactualizado" | "ilegivel";
 
 /** O que impede a activação. **Diz o que falta, nunca o valor que falta.** */
 export interface FaltaDeGoLive {
@@ -86,11 +98,19 @@ export const SQL_DPA_ACEITE = `
        AND d.tipo = 'dpa') AS aceite
 `;
 
+/** O mapa de tratamentos: a versão que os quatro papéis aprovaram, ou `null`, e a do inventário de hoje. */
+export interface MapaDeTratamentos {
+  readonly aprovada: string | null;
+  readonly viva: string;
+}
+
 /** O que se leu de cada condição; `"ilegivel"` quando a resposta não veio ou não se percebe. */
 export interface SinaisDeGoLive {
   readonly destinos: readonly Readonly<Record<string, unknown>>[] | "ilegivel";
   readonly dpaAceite: unknown;
   readonly mapaRef: unknown;
+  /** A versão viva, com que a `mapaRef` se compara. Sem ela não se compara, e recusa. */
+  readonly mapaEsperado: unknown;
 }
 
 function faltasDosDestinos(linhas: SinaisDeGoLive["destinos"]): FaltaDeGoLive[] {
@@ -113,11 +133,13 @@ function faltasDosDestinos(linhas: SinaisDeGoLive["destinos"]): FaltaDeGoLive[] 
   return faltas;
 }
 
-function faltasDoMapa(ref: unknown): FaltaDeGoLive[] {
+function faltasDoMapa(ref: unknown, esperado: unknown): FaltaDeGoLive[] {
   if (ref !== null && typeof ref !== "string") return [{ condicao: "mapa", razao: "ilegivel" }];
   const referencia = (ref ?? "").trim();
   if (referencia === "") return [{ condicao: "mapa", razao: "em_falta" }];
-  return FORMA_DO_MAPA.test(referencia) ? [] : [{ condicao: "mapa", razao: "sem_forma" }];
+  if (!FORMA_DO_MAPA.test(referencia)) return [{ condicao: "mapa", razao: "sem_forma" }];
+  if (typeof esperado !== "string" || !FORMA_DO_MAPA.test(esperado)) return [{ condicao: "mapa", razao: "ilegivel" }];
+  return referencia === esperado ? [] : [{ condicao: "mapa", razao: "desactualizado" }];
 }
 
 /** As faltas e a decisão. Pura: não vai à base nem lê o ambiente do processo. */
@@ -125,8 +147,8 @@ export function avaliarGoLive(ambiente: string, s: SinaisDeGoLive): AvaliacaoDeG
   const faltas = faltasDosDestinos(s.destinos);
   if (typeof s.dpaAceite !== "boolean") faltas.push({ condicao: "dpa", razao: "ilegivel" });
   else if (!s.dpaAceite) faltas.push({ condicao: "dpa", razao: "em_falta" });
-  faltas.push(...faltasDoMapa(s.mapaRef));
-  const recusa = AMBIENTES_QUE_AVISAM.includes(ambiente) ? faltas.some((f) => f.razao === "ilegivel") : faltas.length > 0;
+  faltas.push(...faltasDoMapa(s.mapaRef, s.mapaEsperado));
+  const recusa = ambienteQueAvisa(ambiente) ? faltas.some((f) => f.razao === "ilegivel") : faltas.length > 0;
   return { faltas, recusa };
 }
 
@@ -138,8 +160,8 @@ export interface OpcoesDoGoLiveSql {
    */
   readonly leitura: ClienteSql;
   readonly ambiente: string;
-  /** A referência do mapa vivo. Sem ela, `null`: ver a nota do módulo. */
-  readonly mapaRef?: (() => Promise<string | null>) | undefined;
+  /** Só para os ensaios. Nos processos é o da imagem, o `mapa.gerado.ts`. */
+  readonly mapa?: MapaDeTratamentos | undefined;
 }
 
 /** O gate sobre a base. **Nunca levanta**: o que não se leu é uma falta `ilegivel`. */
@@ -153,7 +175,6 @@ export class GoLiveSql implements GateDeGoLive {
   async avaliar(tenantId: string): Promise<AvaliacaoDeGoLive> {
     let destinos: SinaisDeGoLive["destinos"] = "ilegivel";
     let dpaAceite: unknown = "ilegivel";
-    let mapaRef: unknown;
     try {
       destinos = (await this.#o.leitura.query<Record<string, unknown>>(SQL_DESTINOS_DO_TENANT, [tenantId])).rows;
     } catch {
@@ -164,11 +185,7 @@ export class GoLiveSql implements GateDeGoLive {
     } catch {
       // Idem.
     }
-    try {
-      mapaRef = this.#o.mapaRef === undefined ? null : await this.#o.mapaRef();
-    } catch {
-      // `undefined` é ilegível; `null` é «não há».
-    }
-    return avaliarGoLive(this.#o.ambiente, { destinos, dpaAceite, mapaRef });
+    const mapa = this.#o.mapa ?? MAPA_DE_TRATAMENTOS;
+    return avaliarGoLive(this.#o.ambiente, { destinos, dpaAceite, mapaRef: mapa.aprovada, mapaEsperado: mapa.viva });
   }
 }

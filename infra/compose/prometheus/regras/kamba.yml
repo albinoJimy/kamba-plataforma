@@ -374,6 +374,20 @@ groups:
           qual_tenant: Le-se do campo tenant_id do registo; o runbook diz que linha procurar por motivo (OBS-I).
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 
+      # Uma passagem numa loja sem a conta ou sem os segredos do atendimento (KAM-447). A fila tenta de cinco em
+      # cinco minutos ate as 23 h, e cada tentativa conta: enquanto o cliente espera, a regra continua a tocar.
+      # A serie nao tem etiquetas e nasce a zero: nao leva o «nasceu». P2 porque o cliente ja foi avisado.
+      - alert: atendimento_por_configurar
+        expr: 'sum(increase(hnd_por_configurar_total[15m])) > 0'
+        for: 0m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: Um cliente pediu uma pessoa numa loja sem o atendimento configurado, e ninguem o recebeu.
+          qual_tenant: Le-se do campo tenant_id do registo `handoff_por_configurar` (OBS-I).
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/atendimento-por-configurar.md
+
       # ----------------------------------------------- a fila de mortos (KAM-465)
       #
       # As series sao lidas da `platform.events_dlq` pelo lider do `consumidor`, de
@@ -517,6 +531,173 @@ groups:
           resumo: Ninguem esta a ler as suspensoes de confirmacoes; uma esquecida nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
 
+      # ---------------------------------- o numero ligado a uma loja (KAM-541)
+      #
+      # Le-se na Meta de dez em dez minutos. Uma hora e *proposta*. Um numero que nao e o do dono nao conta aqui: vai a
+      # uma pessoa.
+      - alert: numero_da_loja_por_confirmar
+        expr: 'max(guia_numero_por_confirmar_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com o numero ligado ha mais de uma hora, e a KAMBA ainda nao confirmou que e do dono.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
+
+      - alert: numeros_das_lojas_por_medir
+        expr: 'absent(guia_numero_por_confirmar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
+
+      # ---------------------------------- as mensagens-modelo de cada loja na Meta (KAM-550)
+      #
+      # Sem uma aprovada, a loja nao fala com um cliente fora das 24 horas. A Meta diz que decide em ate 24; dois dias e
+      # *proposta*. Conta tambem a que ninguem pediu, com a `KAMBA_TEMPLATES_DA_LOJA` desligada. Nada disto para a activacao.
+      - alert: template_da_loja_recusado
+        expr: 'max by (motivo) (loja_templates_parados) > 0'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: "A Meta recusou ou parou uma mensagem-modelo de uma loja, ou o texto dela nao e o aprovado. Motivo: {{ $labels.motivo }}."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/templates-da-loja.md
+
+      - alert: template_da_loja_por_aprovar
+        expr: 'max(loja_template_por_aprovar_age_seconds) > 172800'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja ligada ha mais de dois dias sem resposta da Meta a uma mensagem-modelo. Fora das 24 horas nao fala com os clientes.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/templates-da-loja.md
+
+      - alert: templates_das_lojas_por_medir
+        expr: 'absent(loja_template_por_aprovar_age_seconds) or absent(loja_templates_parados)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as mensagens-modelo das lojas; uma recusada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/templates-da-loja.md
+
+      # ---------------------------------- a sincronizacao do WhatsApp de uma loja (KAM-543)
+      #
+      # A Meta so aceita os pedidos nas 24 horas a seguir a ligacao. Uma hora e *proposta*; as 12 horas sao do KAM-017.
+      - alert: sincronizacao_por_pedir
+        expr: 'max(guia_sincronizacao_por_pedir_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com o numero ligado ha mais de uma hora, e a Meta ainda nao aceitou pedir-lhe a sincronizacao. As 24 horas falha.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
+
+      - alert: sincronizacao_por_acabar
+        expr: 'max(guia_sincronizacao_por_acabar_age_seconds) > 43200'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P3
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com a sincronizacao do WhatsApp por acabar ha mais de 12 horas, ou que passou do prazo e precisa de ligar outra vez.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
+
+      - alert: sincronizacoes_por_medir
+        expr: 'absent(guia_sincronizacao_por_pedir_age_seconds) or absent(guia_sincronizacao_por_acabar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as sincronizacoes das lojas; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
+
+      # ---------------------------------- o numero novo por registar na Meta (KAM-548)
+      #
+      # Sem o registo o numero nao envia. Uma hora e *proposta*: cabem nela as tres primeiras tentativas.
+      - alert: numero_por_registar
+        expr: 'max(guia_numero_por_registar_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com o numero ligado ha mais de uma hora e por registar na Meta. Nao consegue enviar mensagens.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
+
+      - alert: numeros_por_registar_por_medir
+        expr: 'absent(guia_numero_por_registar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir os numeros por registar na Meta; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
+
+      # ---------------------------------- a loja a que so falta o pagamento a Meta (KAM-544)
+      #
+      # Conta desde a ligacao do numero. Tres dias e *proposta*: a sincronizacao leva ate um, e o resto e para o dono.
+      - alert: pagamento_da_loja_por_fechar
+        expr: 'max(guia_pagamento_por_fechar_age_seconds) > 259200'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P3
+          componente: ten
+        annotations:
+          resumo: Ha uma loja a que so falta o pagamento a Meta ha mais de tres dias, ou uma aberta cuja conta nao se consegue ler ha tres dias.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
+
+      - alert: pagamentos_das_lojas_por_medir
+        expr: 'absent(guia_pagamento_por_fechar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as lojas a que so falta o pagamento a Meta; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
+
+      # ---------------------------------- a loja que cumpriu tudo e nao se activa (KAM-547)
+      #
+      # Conta desde o teste passado. Uma hora e *proposta*. O registo do lote diz a loja e o que lhe falta.
+      - alert: activacao_parada
+        expr: 'max(onboarding_activacao_parada_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja que passou o teste ha mais de uma hora e nao se activou. Os clientes dela nao tem resposta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/activacao-parada.md
+
+      - alert: activacoes_por_medir
+        expr: 'absent(onboarding_activacao_parada_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as activacoes paradas; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/activacao-parada.md
+
       # ---------------------------------- reler os conteudos quando a politica muda (KAM-499)
       #
       # As series leem-se da base, e por isso tambem veem a tarefa avariada. **Parada de proposito**
@@ -596,8 +777,8 @@ groups:
 
       # ---------------------------------- as lojas limitadas que pediram revisao (KAM-529)
       #
-      # Parado (a `v_limitacoes_por_decidir` da `0163`): um pedido por entrar na fila ha uma hora, um que passou
-      # 80 % do prazo sem decisao, ou uma decisao por aplicar ha uma hora. A falta da serie da-a a
+      # Parado (a `v_limitacoes_por_decidir` da `0163` e da `0183`): um pedido por entrar na fila ha uma hora, um que passou
+      # 80 % do prazo sem decisao, ou uma decisao de ha uma hora por aplicar. A falta da serie da-a a
       # `nomes_por_rever_por_medir`: as duas leem-se na mesma volta, e faltam juntas.
       - alert: limitacoes_por_decidir_paradas
         expr: 'max(review_limitacoes_paradas) > 0'
@@ -609,6 +790,193 @@ groups:
         annotations:
           resumo: Ha lojas a espera ha tempo a mais de que uma pessoa decida se ficam limitadas.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/limitacao-por-decidir.md
+
+      # ---------------------------------- os casos que nenhuma outra lista mostra (KAM-540)
+      #
+      # Parado (a `v_casos_por_ver` da `0181`), com as mesmas tres medidas. A falta da serie da-a a
+      # `nomes_por_rever_por_medir`, pela mesma razao.
+      - alert: casos_por_ver_parados
+        expr: 'max(review_casos_parados) > 0'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha casos de lojas a espera ha tempo a mais de que uma pessoa os veja.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/caso-por-ver.md
+
+      # ---------------------------------- as credenciais sem dono (KAM-514)
+      #
+      # A volta corre de 6 em 6 horas e so conta. A serie ja traz as 24 h de margem.
+      - alert: cofre_sem_dono_por_tratar
+        expr: 'max(cofre_sem_dono) > 0'
+        for: 0m
+        keep_firing_for: 15m
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ha credenciais no cofre dos tokens que nada na base aponta ha mais de um dia.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
+
+      # Duas voltas seguidas sem contagem. Um ambiente que nao le o projecto dos *tokens*
+      # nao tem nada a contar, e fica calado.
+      - alert: cofre_sem_dono_por_medir
+        expr: 'max(cofre_sem_dono_ligado) == 1 and on() absent_over_time(cofre_sem_dono[13h])'
+        for: 15m
+        labels:
+          severity: P3
+          componente: com
+        annotations:
+          resumo: Ninguem conta as credenciais sem dono ha mais de treze horas; uma nova nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
+
+      # ---------------------------------- a verificacao dos pagamentos (KAM-533)
+      #
+      # As series leem-se da base no `onboarding-lote`, e por isso tambem veem a tarefa que deixou de correr. A anomalia
+      # grave apaga-se quando uma pessoa a marca na consola, e nunca sozinha. A tarefa parada e P1 porque um registo que
+      # ninguem verifica parece-se com um registo bom, e so os P1 chegam a uma pessoa. O dia, as 30 h (uma volta diaria e
+      # seis de folga) e as 6 h sao *proposta*. Onde as tarefas nao correm de proposito, as duas idades ficam a zero.
+      - alert: pagamento_anomalia_grave
+        expr: 'max(pay_anomalias_graves_por_ver) > 0'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: pay
+        annotations:
+          resumo: "Ha anomalias graves de pagamento que ninguem viu: o registo mexido, dinheiro sem dono ou repetido, ou avisos falsos."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      - alert: pagamento_anomalia_por_ver
+        expr: 'max(pay_anomalias_por_ver_age_seconds) > 86400'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: "Uma anomalia de pagamento espera ha mais de um dia que uma pessoa a veja."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      - alert: pagamentos_por_verificar
+        expr: 'max(pay_registo_por_verificar_age_seconds) > 108000 or max(pay_anomalias_por_procurar_age_seconds) > 21600'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: pay
+        annotations:
+          resumo: "Os pagamentos deixaram de ser verificados: o registo ha mais de 30 h, ou as anomalias ha mais de 6 h."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      - alert: pagamentos_por_medir
+        expr: 'absent(pay_anomalias_graves_por_ver) or absent(pay_registo_por_verificar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: "Ninguem esta a ler o que a verificacao dos pagamentos encontrou; uma anomalia nao dava alerta."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/anomalia-de-pagamento.md
+
+      # ---------------------------------- os documentos das lojas novas (KAM-531)
+      #
+      # So contam os registos que esperam pela KAMBA: o que espera pelo dono nao. Um dia, uma hora e uma semana sao
+      # *proposta*. O dia e de relogio, e um caso de sexta a tarde toca no sabado.
+      - alert: registo_por_decidir_parado
+        expr: 'max(registo_por_decidir_age_seconds) > 86400'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Uma loja nova espera ha mais de um dia que a KAMBA decida o registo dela.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      - alert: registo_aviso_por_dar
+        expr: 'max(registo_aviso_por_dar_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: O dono de uma loja nova espera ha mais de uma hora pelo aviso da resposta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      - alert: antivirus_assinaturas_antigas
+        expr: 'max(antivirus_assinaturas_age_seconds) > 604800'
+        for: 1h
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: As assinaturas do antivirus dos documentos tem mais de uma semana.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      # Um documento de identidade que nao se apaga no prazo. *Proposta*: um dia sem uma limpeza inteira.
+      - alert: registo_limpeza_parada
+        expr: 'max(registo_limpeza_age_seconds) > 86400'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha mais de um dia que os documentos dos registos mortos nao se apagam todos.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      # Com a entrega ligada, a serie sai quando a leitura falha. Desligada, a `registo_documentos_ligado` diz 0 e nada
+      # toca; com o `onboarding-lote` em baixo nem essa ha.
+      - alert: registos_por_medir
+        expr: 'absent(registo_documentos_ligado) or (max(registo_documentos_ligado) == 1 unless on() (max(registo_por_decidir_age_seconds) and on() max(registo_aviso_por_dar_age_seconds)))'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir os registos das lojas novas; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      - alert: antivirus_sem_resposta
+        expr: 'max(registo_documentos_ligado) == 1 unless on() max(antivirus_assinaturas_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: O antivirus dos documentos nao responde. Nenhum documento entra, e os donos leem que tentem mais tarde.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/registo-por-decidir.md
+
+      # ---------------------------------- uma loja aprovada que nao nasce (KAM-530)
+      #
+      # O `motivo` diz o que fazer: `escalada`, `atrasada`, `por_desfazer`, `sem_configuracao` ou `desligado`. O
+      # atraso de meia hora ja esta na contagem, que vem da base. **Com a flag desligada tambem conta**: foi assim,
+      # sem ninguem saber, que nenhum registo aprovado chegou a loja.
+      - alert: loja_aprovada_por_nascer
+        expr: 'max by (motivo) (saga_lojas_paradas) > 0'
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha lojas aprovadas que nao nascem, ou o que sobrou de uma desfeita por apagar. O motivo vai na etiqueta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/loja-por-nascer.md
+
+      - alert: lojas_por_nascer_por_medir
+        expr: 'absent(saga_lojas_paradas)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ninguem esta a contar as lojas aprovadas que nao nascem; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/loja-por-nascer.md
 
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
@@ -700,3 +1068,85 @@ groups:
         annotations:
           resumo: Quem manda os alertas graves por SMS nao responde ha mais de 10 min.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/alertas-por-sms.md
+
+      # ------------------------- os avisos da Meta sobre o numero (KAM-441, RB-K04 e RB-K06)
+      #
+      # As series sao do `worker-canal-entrada`, lidas da base de minuto a minuto, e so existem com
+      # `KAMBA_AVISOS_DA_META` ligada. O `max by (tipo)` atravessa a troca de Pod numa instalacao. As
+      # severidades da qualidade e da desligacao sao as da tabela do §9.2; as outras, e os prazos, sao *proposta*.
+      - alert: numero_parado_pela_meta
+        expr: 'max by (tipo) (canal_com_aviso_da_meta{tipo=~"conta_desactivada|respostas_bloqueadas"}) > 0'
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: canal
+        annotations:
+          resumo: A Meta desactivou a conta de uma loja, ou proibiu-a de responder. Nada sai desse numero.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+
+      - alert: qualidade_do_numero_vermelha
+        expr: 'max by (tipo) (canal_com_aviso_da_meta{tipo="qualidade_vermelha"}) > 0'
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: canal
+        annotations:
+          resumo: A Meta baixou a qualidade de um numero para vermelho; os templates dele estao parados.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K04-quality-rating-vermelho.md
+
+      - alert: numero_com_aviso_da_meta
+        expr: 'max by (tipo) (canal_com_aviso_da_meta{tipo=~"desligado|conta_em_risco|inicio_bloqueado"}) > 0'
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: canal
+        annotations:
+          resumo: Um numero de uma loja desligou-se, esta em risco de ser desactivado, ou nao pode comecar conversas.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+
+      - alert: qualidade_do_numero_amarela
+        expr: 'max by (tipo) (canal_com_aviso_da_meta{tipo="qualidade_amarela"}) > 0'
+        for: 1h
+        keep_firing_for: 10m
+        labels:
+          severity: P3
+          componente: canal
+        annotations:
+          resumo: A Meta baixou a qualidade de um numero para amarelo.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K04-quality-rating-vermelho.md
+
+      # Um aviso que falhou treze vezes, cerca de onze horas, fica na fila `wa-gestao` a espera de alguem.
+      - alert: aviso_da_meta_por_tratar
+        expr: 'sum by (evento) (increase(meta_avisos_total{desfecho="por_tratar"}[6h])) > 0'
+        for: 0m
+        labels:
+          severity: P2
+          componente: canal
+        annotations:
+          resumo: Um aviso da Meta sobre um numero esgotou as tentativas, e o canal pode estar com o estado errado.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md
+
+      # A volta e de hora a hora. Tres horas so com falhas: o token caducou ou a Graph recusa, e o vermelho nao se via.
+      - alert: qualidade_do_numero_por_ler
+        expr: 'sum(increase(meta_leitura_da_qualidade_total{desfecho="falhou"}[3h])) > 0 unless on () sum(increase(meta_leitura_da_qualidade_total{desfecho!="falhou"}[3h])) > 0'
+        for: 1h
+        labels:
+          severity: P2
+          componente: canal
+        annotations:
+          resumo: Ha horas que a Meta nao diz a qualidade de numero nenhum; um vermelho nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K04-quality-rating-vermelho.md
+
+      # O processo esta de pe e a leitura da base falha: a serie sai, e um numero parado nao dava alerta.
+      - alert: avisos_da_meta_por_medir
+        expr: 'absent(canal_com_aviso_da_meta) unless on () absent(meta_avisos_total)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: canal
+        annotations:
+          resumo: Ninguem esta a medir os avisos da Meta em vigor; um numero parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K06-token-ou-ligacao-invalidados.md

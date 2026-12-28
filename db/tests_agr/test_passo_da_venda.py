@@ -11,6 +11,7 @@ tem de correr antes, como ja acontece com as do `test_pagamento_manual`.
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from types import SimpleNamespace
 
@@ -224,7 +225,10 @@ class TestEstadoDaVenda(_ComPedidoAEspera):
         self.guardar(ev.CARRINHO)
         presa = ligacao_mod.ligar("admin")
         self.addCleanup(presa.close)
-        presa.cursor().execute(
+        cursor = presa.cursor()
+        cursor.execute("SELECT pg_backend_pid()")
+        pid = cursor.fetchone()[0]
+        cursor.execute(
             "UPDATE platform.conversations SET last_human_activity_at = now() WHERE id = %s", (self.conversa,)
         )
         avisos: list[str] = []
@@ -234,6 +238,16 @@ class TestEstadoDaVenda(_ComPedidoAEspera):
         quem = SimpleNamespace(tenant_id=self.tenant, conversation_id=self.conversa)
         asyncio.run(porta.ao_acabar(quem, {}))
         self.assertEqual(len(avisos), 1)
+        # Ler logo a seguir ao `rollback` chegava antes da escrita atrasada: procura-se quem ficou a espera.
+        vigia = self.ligar("admin").cursor()
+        prazo = time.monotonic() + 3
+        while True:
+            vigia.execute("SELECT count(*) FROM pg_stat_activity WHERE %s = ANY(pg_blocking_pids(pid))", (pid,))
+            a_espera = vigia.fetchone()[0]
+            if a_espera == 0 or time.monotonic() > prazo:
+                break
+            time.sleep(0.05)
+        self.assertEqual(a_espera, 0, "a escrita ficou a espera da linha e chegava depois do turno")
         presa.rollback()
         self.assertEqual(self.ler(), "carrinho")
 

@@ -235,6 +235,10 @@ class TestCriterio1Subscricoes(unittest.TestCase):
                 ("vendedor", "catalog.name_reviewed"),
                 # KAM-529: a loja ficou limitada, ou decidiu-se o recurso.
                 ("vendedor", "tenant.limitation_changed"),
+                # KAM-447: um cliente pediu uma pessoa a uma loja sem o atendimento configurado.
+                ("vendedor", "conversation.handoff_blocked"),
+                # KAM-441: a Meta parou, limitou ou repos o numero da loja.
+                ("vendedor", "channel.updated"),
             },
         )
 
@@ -1385,7 +1389,8 @@ class TestCriterio6Notificacao(unittest.TestCase):
             set(notif.Notificacao.__slots__),
             # `so_na_janela` (KAM-318) e `efeito` (KAM-458) sao booleanos, e as `opcoes` levam ids e
         # rotulos: nenhum leva um numero de telefone.
-            {"contact_id", "conversation_id", "texto", "template", "parametros", "botoes", "opcoes", "efeito", "so_na_janela"},
+            {"contact_id", "conversation_id", "texto", "template", "parametros", "botoes", "opcoes", "efeito", "so_na_janela",
+             "so_fora_da_janela"},
         )
         # A notificacao do KAM-038 nao leva parametros nem botoes.
         self.assertEqual(notificacao.parametros, ())

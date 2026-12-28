@@ -211,6 +211,8 @@ class TestRepositorio(unittest.TestCase):
         "libs/py-core/src/kamba_core/ten/metricas.py",
         "packages/core-ts/src/agr/metricas.ts",
         "packages/core-ts/src/avisos/metricas.ts",
+        # KAM-441: tres nomes, servidos pelo `worker-canal-entrada`. Nenhum leva a loja nem o numero.
+        "packages/core-ts/src/avisos_meta/metricas.ts",
         # KAM-483: um contador, `owner_sms_total{desfecho}`, servido pelo `onboarding-lote`. Os
         # valores saem do codigo, e nenhum leva o tenant nem o numero.
         "packages/core-ts/src/avisos/sms.ts",
@@ -313,7 +315,13 @@ class TestRepositorio(unittest.TestCase):
         # que o importa e **nao** o serve: o servico nao tem rota `/metrics`, e
         # abri-la e uma superficie HTTP nova com caso no gate 6.
         # KAM-433 e KAM-495: as idades do pagamento retido e da suspensao mais antigos, servidas pelo lote na 3014.
+        # KAM-514: as credenciais do cofre sem dono, servidas pelo mesmo lote.
+        "services/onboarding-web/src/lote/cofre.ts",
+        "services/onboarding-web/src/lote/documentos/ciclo.ts",
+        "services/onboarding-web/src/lote/modelos.ts",
         "services/onboarding-web/src/lote/retidos.ts",
+        # KAM-530: as lojas aprovadas que nao nascem, servidas pelo lote na 3014.
+        "services/onboarding-web/src/lote/provisionamento.ts",
         "services/onboarding-web/src/painel/metricas.ts",
         # KAM-527: os alertas graves por SMS, servidas pelo `alertas-sms` na 3017, so em `staging`.
         "services/onboarding-web/src/alertas/processo.ts",

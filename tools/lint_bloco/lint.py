@@ -989,7 +989,15 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: **O 396.o entra com o lote 18** (KAM-512, KAM-515 a KAM-518). Sobe para 198, que serve ate aos 397.
 #: **O 398.o entra com o lote 20** (KAM-413 e KAM-504). Sobe para 199, que serve ate aos 399.
 #: **O 400.o entra com o lote 21** (KAM-411 e KAM-520). Sobe para 200, que serve ate aos 401.
-MINIMO_DE_BLOCOS_MEDIDOS = 200
+#: **O 402.o entra com o KAM-514.** Sobe para 201, que serve ate aos 403.
+#: **O 404.o entra com o lote 26** (KAM-535). Sobe para 202, que serve ate aos 405.
+#: **O 407.o entra com o lote 27** (KAM-415, KAM-432, KAM-448, KAM-476 e KAM-533). Sobe para 203, que serve ate aos 407.
+#: **O 410.o entra com o lote 30** (KAM-446, KAM-453, KAM-524 e KAM-539). Sobe para 205, que serve ate aos 411.
+#: **O 412.o entra com o lote 31** (KAM-454, KAM-530 e KAM-537). Sobe para 206, que serve ate aos 413.
+#: **O 414.o entra com o lote 33** (KAM-545 e KAM-547). Sobe para 207, que serve ate aos 415.
+#: **O 416.o entra com o lote 34** (KAM-546, 550, 551, 552, 553 e 554). Sobe para 208, que serve ate aos 417.
+#: **O 418.o entra com o lote 37** (KAM-553). Sobe para 209, que serve ate aos 419.
+MINIMO_DE_BLOCOS_MEDIDOS = 209
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
 #: se o `ler_blocos` deixar de ver a populacao, o piso de cima podia continuar a

@@ -12,6 +12,7 @@ As regras linha a linha estao em `services/com/tests/produtos.importacao.test.ts
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import secrets
 import subprocess
@@ -32,6 +33,7 @@ CREDENCIAL_DO_COM = f"ensaio-com-{secrets.token_hex(8)}"
 SEGREDO_DE_INTENTS = f"v1:{base64.b64encode(secrets.token_bytes(32)).decode()}"
 ACABAR = 90.0
 PUBLICAR_TS = Path(__file__).resolve().parents[2] / "services" / "com" / "src" / "releitura" / "publicar.ts"
+ACTIVACAO_TS = Path(__file__).resolve().parents[2] / "packages" / "core-ts" / "src" / "activacao" / "sql.ts"
 
 CSV = (
     "sku;nome;categoria;preco_tipo;preco_kz;stock\r\n"
@@ -145,6 +147,26 @@ class TestImportacao(ComBase):
             (tenant or self.tenant,),
         )
         return [tuple(linha) for linha in self.cursor.fetchall()]
+
+    def produtos_da_activacao(self) -> list[tuple]:
+        """O que a activacao ve do catalogo: a posicao 4 e o estado, a 7 a categoria e a 8 a confirmacao do dono."""
+        q = ConsultaDoTypeScript("SQL_PRODUTOS", ACTIVACAO_TS)
+        ligacao_da_app = ligacao.ligar("app")
+        try:
+            cursor = ligacao_da_app.cursor()
+            factories.contexto(cursor, self.tenant)
+            cursor.execute(q.sql, q.args(self.tenant))
+            return [tuple(linha) for linha in cursor.fetchall()]
+        finally:
+            ligacao_da_app.close()
+
+    def faltas(self) -> dict:
+        """`sku` → o que o painel diz que falta e porque o nome nao passa, iguais na lista e no produto."""
+        itens = self.chamar("list-offers", {})[1]["valor"]["itens"]
+        for o in itens:
+            uma = self.chamar("get-offer", {"sku": o["sku"]})[1]["valor"]
+            self.assertEqual(uma.get("faltaParaVender"), o.get("faltaParaVender"))
+        return {o["sku"]: (o.get("faltaParaVender"), o.get("nomePorAprovar")) for o in itens}
 
     def contar(self, tabela: str, filtro: str = "true") -> int:
         self.cursor.execute(f"SELECT count(*) FROM platform.{tabela} WHERE tenant_id = %s AND {filtro}", (self.tenant,))
@@ -264,6 +286,44 @@ class TestImportacao(ComBase):
         )
         self.assertEqual(pedidos(), [("CAM-1", "dono-390")])
 
+    def test_o_que_o_ficheiro_publica_conta_para_activar_a_loja(self) -> None:
+        """KAM-549. O catalogo minimo le-se com o SQL da activacao, como `kamba_app`, sobre o que o COM deixou."""
+        nomes = {f"CAM-{i}": f"Camisola de malha {i}" for i in range(1, 6)}
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "  versao_politica, origem, conteudo_sha256) "
+            "VALUES (%s, 'categoria', 'moda', 'permitida', '{}', '1.0.0+m.2', 'regra', sha256('moda'))",
+            (self.tenant,),
+        )
+        linhas = "".join(f"{sku};{nome};moda;fixo;9000;4\n" for sku, nome in nomes.items())
+        folha = "sku;nome;categoria;preco_tipo;preco_kz;stock\n" + linhas
+        # Sem classificador os nomes ficam por ler: a leitura deles escreve-se aqui, e o dono volta a mandar publicar.
+        self.importar(folha, publicar=True)
+        self.assertEqual(self.acabada()["porPublicar"], 5)
+        self.assertEqual({(l[1], l[4]) for l in self.produtos_da_activacao()}, {(sku, "rascunho") for sku in nomes})
+        # O painel diz o que falta: a categoria a quem nao a tem, e por agora so o nome a estes.
+        self.importar("sku;nome;preco_tipo;preco_kz\nSEM-1;Sem categoria;fixo;100\n")
+        self.acabada()
+        self.assertEqual(self.faltas(), {**{sku: (None, "por_ler") for sku in nomes}, "SEM-1": ("sem_categoria", None)})
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            "  versao_politica, origem, conteudo_sha256) "
+            "SELECT DISTINCT tenant_id, sujeito_tipo, sujeito_ref, 'permitida', '{moda}'::text[], versao_politica, 'llm', "
+            "       conteudo_sha256 FROM platform.screening_decision WHERE tenant_id = %s AND sujeito_tipo = 'produto'",
+            (self.tenant,),
+        )
+        self.assertEqual(self.faltas()["CAM-1"], ("por_publicar", None))
+        self.importar(folha, publicar=True, repetir=True)
+        self.assertEqual(self.acabada()["porPublicar"], 0)
+        self.assertEqual(self.faltas(), {**{sku: (None, None) for sku in nomes}, "SEM-1": ("sem_categoria", None)})
+        self.cursor.execute("DELETE FROM platform.offer_terms WHERE tenant_id = %s AND sku = 'SEM-1'", (self.tenant,))
+
+        self.assertEqual(self.contar("catalog_ingestions"), 0)
+        self.assertEqual(
+            [(l[1], l[4], l[7], l[8]) for l in self.produtos_da_activacao()],
+            [(sku, "publicado", "moda", True) for sku in nomes],
+        )
+
     def test_duas_ao_mesmo_tempo_entra_uma(self) -> None:
         linhas = "".join(f"P-{i};Produto {i};fixo;100;1\n" for i in range(300))
         ficheiros = [f"sku;nome;preco_tipo;preco_kz;stock\n{linhas}F-{n};Fim;fixo;1;1\n" for n in range(4)]
@@ -340,6 +400,114 @@ class TestImportacao(ComBase):
         fim = self.acabada()
         self.assertEqual(fim["recusadas"], [{"numero": 2, "sku": "ARR-5", "motivo": "mudou_entretanto"}])
         self.assertEqual({linha[0]: linha[5] for linha in self.catalogo()}, {"ARR-5": 40, "OLE-1": 7})
+
+    def auditadas(self) -> list[tuple]:
+        """O que entrou no registo desde a ultima leitura, por ordem: accao, produto e quem."""
+        self.cursor.execute(
+            "SELECT action, entity_id, actor_type, actor_id, payload_hash FROM platform.audit_log "
+            " WHERE tenant_id = %s ORDER BY id OFFSET %s",
+            (self.tenant, getattr(self, "lidas", 0)),
+        )
+        linhas = [tuple(linha) for linha in self.cursor.fetchall()]
+        self.lidas = getattr(self, "lidas", 0) + len(linhas)
+        self.resumos = [bytes(linha[4]) for linha in linhas]
+        return [linha[:4] for linha in linhas]
+
+    def test_mudar_o_nome_ou_a_categoria_deixa_linha(self) -> None:
+        """KAM-454: pela importacao e pela conversa, na transaccao da mudanca, com quem a fez."""
+
+        def linha(accao: str, sku: str = "ARR-5") -> tuple:
+            return (accao, sku, "owner", "dono-390")
+
+        def resumo(antes: str, depois: str, origem: str, sku: str = "ARR-5") -> bytes:
+            return hashlib.sha256("\x1f".join(["product.update", sku, antes, depois, origem]).encode()).digest()
+
+        self.importar(CSV)
+        self.acabada()
+        self.auditadas()
+
+        # So o nome, em dois produtos: uma linha por produto, e o resumo e o dos dois valores.
+        nomes = "sku;nome\nARR-5;Arroz agulha 5 kg\nOLE-1;Óleo de soja 1 L\n"
+        self.importar(nomes)
+        self.acabada()
+        self.assertEqual(self.auditadas(), [linha("product.update"), linha("product.update", "OLE-1")])
+        self.assertEqual(
+            self.resumos[0],
+            resumo(
+                'categoria=mercearia,nome="Arroz 5 kg"',
+                'categoria=mercearia,nome="Arroz agulha 5 kg"',
+                "importacao_do_dono",
+            ),
+        )
+        # O mesmo ficheiro outra vez: nada mudou, nada se regista.
+        self.importar(nomes, repetir=True)
+        self.assertEqual(self.acabada()["iguais"], 2)
+        self.assertEqual(self.auditadas(), [])
+
+        # So a categoria; os dois; e o nome com o preco.
+        for ficheiro, esperadas in (
+            ("sku;categoria\nARR-5;beleza\n", [linha("product.update")]),
+            ("sku;nome;categoria\nARR-5;Arroz 5 kg;mercearia\n", [linha("product.update")]),
+            (
+                "sku;nome;preco_tipo;preco_kz\nARR-5;Arroz carolino;fixo;13000\n",
+                [linha("price.update"), linha("product.update")],
+            ),
+            ("sku;preco_tipo;preco_kz\nARR-5;fixo;13500\n", [linha("price.update")]),
+            ("sku;stock\nARR-5;39\n", [linha("stock.adjust")]),
+        ):
+            with self.subTest(ficheiro=ficheiro):
+                self.importar(ficheiro)
+                self.assertEqual(self.acabada()["recusadas"], [])
+                self.assertEqual(self.auditadas(), esperadas)
+
+        # A linha que falha depois de escrever o nome desfaz os dois: o nome e o registo.
+        self.a_venda("ARR-5")
+        self.assertEqual(self.vender("ARR-5", 3)[0], 200)
+        self.auditadas()
+        self.importar("sku;nome;stock\nARR-5;Outro nome;1\n")
+        self.assertEqual([r["motivo"] for r in self.acabada()["recusadas"]], ["abaixo_do_reservado"])
+        self.assertEqual(self.catalogo()[0][1], "Arroz carolino")
+        self.assertEqual(self.auditadas(), [])
+
+        # Um nome com aspas e barras, pelo ficheiro e pela conversa: a base resume o texto tal como ele e.
+        polegadas = r'Caixa 32" A\B'
+        self.importar('sku;nome\nOLE-1;"Caixa 32"" A\\B"\n')
+        self.assertEqual(self.acabada()["recusadas"], [])
+        self.assertEqual(self.catalogo()[1][1], polegadas)
+        self.assertEqual(self.auditadas(), [linha("product.update", "OLE-1")])
+        escrito = json.dumps(polegadas, ensure_ascii=False)
+        self.assertEqual(
+            self.resumos[0],
+            resumo(
+                'categoria=mercearia,nome="Óleo de soja 1 L"',
+                f"categoria=mercearia,nome={escrito}",
+                "importacao_do_dono",
+                "OLE-1",
+            ),
+        )
+
+        # Pela conversa do dono quem fala com o COM e o assistente, e e ele que fica no registo.
+        def conversa(**campos: str) -> list[tuple]:
+            corpo = {"sku": "OLE-1", "preco_tipo": "fixo", "preco_minor": "230000", **campos}
+            codigo, resposta = self.chamar("upsert-product-draft", corpo, actor="agente")
+            self.assertEqual(codigo, 200, resposta)
+            linhas = self.auditadas()
+            self.assertEqual({linha[1:3] for linha in linhas} - {("OLE-1", "agent")}, set())
+            return [linha[0] for linha in linhas]
+
+        self.assertEqual(conversa(nome="Óleo 1 L"), ["product.update"])
+        self.assertEqual(
+            self.resumos[0],
+            resumo(
+                f"categoria=mercearia,nome={escrito}", 'categoria=mercearia,nome="Óleo 1 L"', "upsert_rascunho", "OLE-1"
+            ),
+        )
+        self.assertEqual(conversa(nome="Óleo 1 L"), [])
+        self.assertEqual(conversa(nome="Óleo 1 L", categoria="beleza"), ["product.update"])
+        self.assertEqual(conversa(nome="Óleo", categoria="mercearia"), ["product.update"])
+        # So o modo do stock, que e um acerto do stock; e sem o dizer, fica o que estava.
+        self.assertEqual(conversa(nome="Óleo", stock_modo="confirmar_dono"), ["stock.adjust"])
+        self.assertEqual(conversa(nome="Óleo"), [])
 
     def codigos(self, tenant: str | None = None) -> dict[str, str | None]:
         self.cursor.execute(

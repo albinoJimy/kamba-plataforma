@@ -179,14 +179,22 @@ AVISO_DO_PAINEL_FALHOU: Final = "aviso_ao_dono_do_painel_falhou"
 # Em constantes de modulo, pela razao do `dono/accoes.py`: a suite de base
 # importa-as e corre **estas**.
 
+#: KAM-535. Um pedido acabado de fazer: a cobranca ja nasceu, e o COM ainda nao passou a encomenda a
+#: `aguarda_pagamento`. Sem cobranca nao conta: esse espera pela loja, e pode esperar horas. Passados
+#: dez minutos (*proposta*) tambem nao: ficou preso, e fazia perguntar para sempre.
+A_NASCER: Final = (
+    "(c.estado IN ('iniciada', 'emitida') AND o.estado = 'criada' "
+    "AND c.criado_at > now() - interval '10 minutes')"
+)
 #: As cobrancas manuais do contacto a espera de pagamento. A `emitida` espera a
-#: declaracao; a `pendente_confirmacao` ja a teve.
+#: declaracao; a `pendente_confirmacao` ja a teve. As que estao a nascer vem na mesma leitura: em
+#: duas, a encomenda mudava de estado entre elas e nao aparecia em nenhuma.
 SQL_COBRANCAS_DO_CONTACTO: Final = (
-    "SELECT c.id, o.numero_publico, c.estado, c.metodo FROM platform.payment_charges c "
+    f"SELECT c.id, o.numero_publico, c.estado, c.metodo, {A_NASCER} FROM platform.payment_charges c "
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     f"WHERE c.tenant_id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s "
-    "AND c.estado IN ('emitida', 'pendente_confirmacao') "
-    "AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao') "
+    "AND ((c.estado IN ('emitida', 'pendente_confirmacao') "
+    f"AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao')) OR {A_NASCER}) "
     "ORDER BY c.criado_at DESC, c.id LIMIT 10"
 )
 
@@ -208,7 +216,7 @@ SQL_FORA_DO_PRAZO: Final = (
     "AND c.valid_until > %s AND (o.numero_publico = %s OR (%s::text IS NULL AND NOT EXISTS ("
     "SELECT 1 FROM platform.orders_mirror a JOIN platform.payment_charges v "
     "ON v.tenant_id = a.tenant_id AND v.order_id = a.id WHERE a.tenant_id = o.tenant_id "
-    f"AND {contacto_vigente('a')} = {contacto_vigente('o')} AND a.estado = 'aguarda_pagamento' "
+    f"AND {contacto_vigente('a')} = {contacto_vigente('o')} AND a.estado IN ('criada', 'aguarda_pagamento') "
     "AND v.estado NOT IN ('expirada', 'cancelada')))) "
     "ORDER BY c.valid_until DESC LIMIT 1"
 )
@@ -279,6 +287,9 @@ SQL_NUMERARIO_DO_PEDIDO: Final = (
     "WHERE o.tenant_id = %s AND o.numero_publico = %s "
     "ORDER BY c.tentativa DESC LIMIT 1"
 )
+
+#: Fora destes, a encomenda ja se pagou.
+_POR_PAGAR_OU_FECHADA: Final = ("criada", "aguarda_pagamento", "pendente_confirmacao", "expirada", "cancelada")
 
 #: O dono do tenant, a quem a accao pertence. Um so: a `definir_dono` da `0070`.
 SQL_DONO_DO_TENANT: Final = (
@@ -368,6 +379,8 @@ class Declaracao:
     order_id: str | None = None
     #: O pedido paga-se em numerario, e nao ha comprovativo a pedir (KAM-402).
     numerario: bool = False
+    #: So num `qual_pedido`: os numeros dos pedidos ainda a nascer, para a lista os trazer (KAM-535).
+    a_nascer: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -393,6 +406,8 @@ class NumerarioDoPedido:
     numero_publico: str
     pendente: Pendente | None
     pago: bool = False
+    #: O pedido pagou-se por outra cobranca (KAM-555): este dinheiro e a mais.
+    por_outra: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -483,11 +498,16 @@ def declarar_no_cursor(
 
     Com `cobranca` (o toque em «Já paguei», KAM-402) declara-se essa e nenhuma outra; se ja nao
     esta a espera, levanta `sem_cobranca_manual`.
+
+    Com outro pedido ainda a nascer (`A_NASCER`, KAM-535), quem nao diz qual e perguntado: a unica
+    candidata pode nao ser a que o cliente pagou. O que esta a nascer nunca se declara.
     """
     cursor.execute(SQL_COBRANCAS_DO_CONTACTO, (tenant_id, contact_id, PROVIDER_MANUAL))
+    lidas = cursor.fetchall()
     candidatos = [
-        (_texto(c), str(n), e, m == METODO_EM_NUMERARIO) for c, n, e, m in cursor.fetchall()
+        (_texto(c), str(n), e, m == METODO_EM_NUMERARIO) for c, n, e, m, nasce in lidas if not nasce
     ]
+    a_nascer = tuple(str(linha[1]) for linha in lidas if linha[4] and cobranca is None)
     if cobranca is not None:
         candidatos = [c for c in candidatos if c[0] == cobranca]
     escolhidos = [c for c in candidatos if pedido and c[1] == pedido.upper()]
@@ -505,6 +525,8 @@ def declarar_no_cursor(
             return Declaracao(FORA_DO_PRAZO, str(fechado[1]), order_id=_texto(fechado[0]))
     if not candidatos:
         raise PagamentoManualRecusadoError(SEM_COBRANCA_MANUAL)
+    if not pedido and a_nascer:
+        return Declaracao(QUAL_PEDIDO, a_nascer=a_nascer)
     if not escolhidos and escolher_por_declarar and not pedido:
         # So **sem** `pedido` (achado 1 da revisao): um numero que nao casa
         # nao escolhe por si a outra `emitida` — era declarar o pedido que o
@@ -523,11 +545,11 @@ def declarar_no_cursor(
         if do_contacto is not None:
             if do_contacto[0] == ESTADO_PAGO:
                 return Declaracao(JA_PAGO, pedido.upper())
-            return Declaracao(QUAL_PEDIDO)
-    if not escolhidos and len(candidatos) == 1:
+            return Declaracao(QUAL_PEDIDO, a_nascer=a_nascer)
+    if not escolhidos and len(candidatos) == 1 and not a_nascer:
         escolhidos = candidatos
     if len(escolhidos) != 1:
-        return Declaracao(QUAL_PEDIDO)
+        return Declaracao(QUAL_PEDIDO, a_nascer=a_nascer)
     charge_id, numero, estado, numerario = escolhidos[0]
     dono = _dono(cursor, tenant_id)
     if not dono:
@@ -722,6 +744,8 @@ def numerario_do_pedido(
         return None
     if cobranca == "paga":
         return NumerarioDoPedido(str(numero), None, pago=True)
+    if encomenda not in _POR_PAGAR_OU_FECHADA:
+        return NumerarioDoPedido(str(numero), None, pago=True, por_outra=True)
     aberta = (
         cobranca in ("emitida", "pendente_confirmacao")
         and encomenda in ("aguarda_pagamento", "pendente_confirmacao")
@@ -1116,9 +1140,11 @@ def executores(
                 "numero_publico": declaracao.numero_publico,
             })
         pede = comprovativo and declaracao.desfecho in (DECLARADO, JA_DECLARADO) and not declaracao.numerario
-        return Resposta(
-            data={"desfecho": declaracao.desfecho, **({"pede_comprovativo": True} if pede else {})}
-        )
+        return Resposta(data={
+            "desfecho": declaracao.desfecho,
+            **({"pede_comprovativo": True} if pede else {}),
+            **({"a_nascer": list(declaracao.a_nascer)} if declaracao.a_nascer else {}),
+        })
 
     return {"declarar_pagamento": declarar_pagamento}
 

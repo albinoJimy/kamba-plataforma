@@ -12,6 +12,7 @@ as encomendas com pagamento ficam na base (o ledger e imutavel), e com elas a de
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime
 import json
 import re
@@ -247,6 +248,79 @@ class TestOModoDaConversaDoCliente(_ComLoja):
                 self.assertEqual(self.avisar(), ("dono", 1))
                 self.assertEqual(len(self.mensagens()), antes + 1)
                 self.assertEqual(self.estado(evento)[0], "enviado")
+
+
+class TestPorAceitar(_ComLoja):
+    """KAM-432: o pedido que espera pela loja leva as opcoes, e nao espera pelo dono ocupado."""
+
+    def por_aceitar(self, encomenda: str, estado: str = "pendente") -> None:
+        self.semente.execute(
+            "UPDATE platform.orders_mirror SET confirmacao_dono = %s, "
+            " confirmacao_dono_ate = '2026-12-28T14:30:00Z' WHERE id = %s", (estado, encomenda))
+        # O `downgrade` da 0166 recusa um prazo da loja, e o `test_passo_da_venda` desce por ela a seguir.
+        self.addCleanup(
+            self.semente.execute,
+            "UPDATE platform.orders_mirror SET confirmacao_dono_ate = NULL WHERE id = %s", (encomenda,))
+
+    def opcoes(self) -> tuple[list, list]:
+        self.semente.execute(
+            "SELECT botoes, lista FROM platform.agent_replies WHERE tenant_id = %s ORDER BY criado_at DESC LIMIT 1",
+            (self.tenant,))
+        botoes, lista = self.semente.fetchone()
+        return botoes or [], lista or []
+
+    def test_um_so_leva_as_linhas_o_prazo_e_os_dois_botoes_sem_o_valor(self) -> None:
+        self.por_aceitar(self.encomenda)
+        evento = self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono", 1))
+        [texto] = self.mensagens()
+        numero = self.numero(self.encomenda)
+        for parte in (f"Novo pedido por aceitar: {numero}", "2 x Vestido azul", "1 x Cinto",
+                      "28/12/2026 às 15h30", f"aceitar {numero}"):
+            self.assertIn(parte, texto)
+        self.assertNotIn("Kz", texto)
+        self.assertNotIn("por pagar", texto)
+        botoes, lista = self.opcoes()
+        self.assertEqual(lista, [])
+        for opcao in ("sim", "nao"):
+            self.assertIn(f"aprov:{opcao}:{self.encomenda}", json.dumps(botoes))
+        self.assertEqual(self.estado(evento), ("enviado", "avisado"))
+
+    def test_varios_levam_uma_lista(self) -> None:
+        outra = self.criar_encomenda(self.tenant)
+        for encomenda in (self.encomenda, outra):
+            self.por_aceitar(encomenda)
+            self.evento("order.created", encomenda)
+        self.assertEqual(self.avisar(), ("dono", 2))
+        botoes, lista = self.opcoes()
+        self.assertEqual(botoes, [])
+        for encomenda in (self.encomenda, outra):
+            self.assertIn(encomenda, json.dumps(lista))
+
+    def test_nao_espera_pelo_dono_que_responde_a_um_cliente(self) -> None:
+        self.por_aceitar(self.encomenda)
+        self.modo(self.conversa_do_cliente, "dono")
+        self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono", 1))
+
+    def test_a_que_ja_teve_resposta_no_painel_nao_volta_a_perguntar(self) -> None:
+        for estado in ("confirmada", "recusada"):
+            with self.subTest(estado=estado):
+                encomenda = self.criar_encomenda(self.tenant)
+                self.por_aceitar(encomenda, estado)
+                evento = self.evento("order.created", encomenda)
+                self.assertEqual(self.avisar(), ("dono", 0))
+                self.assertEqual(self.estado(evento)[0], "calado")
+        self.assertEqual(self.mensagens(), [])
+
+    def test_com_a_janela_fechada_fica_por_dar_e_sai_com_os_botoes(self) -> None:
+        self.por_aceitar(self.encomenda)
+        self.janela(-1)
+        self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono_pendente", 1))
+        self.janela(24)
+        self.assertEqual(self.volta(), 1)
+        self.assertIn(f"aprov:sim:{self.encomenda}", json.dumps(self.opcoes()[0]))
 
 
 class TestAJanelaFechada(_ComLoja):
@@ -710,6 +784,102 @@ class TestALimitacao(_ComLoja):
         self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_SEM_ARQUIVO))
 
 
+class TestSemAtendimento(_ComLoja):
+    """KAM-447. Um cliente pediu uma pessoa, e a loja nao tem o atendimento configurado."""
+
+    def passagem(self, status: str = "degraded", externo: str | None = None, ha_dias: int = 0, conversa: str | None = None) -> None:
+        self.semente.execute(
+            "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, status, motivo, external_id, opened_at) "
+            "VALUES (%s, %s, %s, %s, 'falar_com_a_loja', %s, %s)",
+            (str(uuid.uuid4()), self.tenant, conversa or self.conversa_do_cliente, status, externo,
+             self.agora - datetime.timedelta(days=ha_dias)))
+        self.addCleanup(self.semente.execute, "DELETE FROM platform.handoffs WHERE tenant_id = %s", (self.tenant,))
+
+    def test_o_dono_sabe_quantos_clientes_nao_chegaram_a_ninguem_numa_so_mensagem(self) -> None:
+        primeiro = self.evento(ad.SEM_ATENDIMENTO, payload={"conversation_id": self.conversa_do_cliente})
+        self.passagem()
+        # O mesmo cliente outra vez, e um pedido cujo prazo acabou sem ninguem, contam uma conversa.
+        self.passagem("timeout")
+        # Uma passagem que degradou por outra razao nao e falta de configuracao: nao traz este aviso.
+        self.passagem(conversa=self.conversa(factories.contacto(self.semente, self.tenant)))
+        self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertEqual(self.mensagens()[-1], ad.TEXTOS_AO_DONO["sem_atendimento_um"])
+        self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
+        outra = self.conversa(factories.contacto(self.semente, self.tenant))
+        self.passagem("timeout", conversa=outra)
+        segundo, terceiro = (
+            self.evento(ad.SEM_ATENDIMENTO, payload={"conversation_id": c}) for c in (outra, self.conversa_do_cliente)
+        )
+        self.assertEqual(self.avisar(), ("dono", 2))
+        self.assertEqual(self.mensagens()[-1], ad.TEXTOS_AO_DONO["sem_atendimento"].format(n=2))
+        for evento in (primeiro, segundo, terceiro):
+            self.assertEqual(self.estado(evento)[0], "enviado")
+
+    def test_o_que_ja_se_abriu_o_que_o_cliente_deixou_e_o_antigo_calam_se(self) -> None:
+        for nome, passagem in (("aberta", {"externo": "cw-1"}), ("cancelada", {"status": "cancelled"}), ("antiga", {"ha_dias": 8})):
+            with self.subTest(nome):
+                self.passagem(**passagem)
+                evento = self.evento(ad.SEM_ATENDIMENTO, payload={"conversation_id": self.conversa_do_cliente})
+                self.assertEqual(self.avisar(), ("dono", 0))
+                self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_JA_NAO_E))
+        self.assertEqual(self.mensagens(), [])
+
+
+class TestONumero(_ComLoja):
+    """KAM-441. A Meta mexeu no numero da loja, e o dono le como ele esta agora."""
+
+    AVISO = {"activo": True, "em": "2026-12-27T09:00:00Z", "ate": "2027-01-05T13:00:00Z", "motivo": "account_restriction"}
+
+    def pnid(self) -> str:
+        self.semente.execute("SELECT phone_number_id FROM platform.tenant_channels WHERE id = %s", (self.canal,))
+        return self.semente.fetchone()[0]
+
+    def canal_com(self, estado: str, motivo: str | None = None, **avisos) -> None:
+        self.semente.execute(
+            "UPDATE platform.tenant_channels SET estado = %s, motivo_restricao = %s, avisos_meta = %s::jsonb WHERE id = %s",
+            (estado, motivo, json.dumps(avisos), self.canal),
+        )
+
+    def mudou(self, **kw) -> str:
+        return self.evento(ad.NUMERO, payload={"phone_number_id": self.pnid()}, **kw)
+
+    def test_a_restricao_leva_a_hora_de_luanda(self) -> None:
+        self.canal_com("restrito", "policy", iniciar_conversas=self.AVISO)
+        self.agora = datetime.datetime(2026, 12, 27, 12, tzinfo=datetime.UTC)
+        self.semente.execute("SELECT 1")
+        evento = self.mudou()
+        self.semente.execute("UPDATE platform.held_notices SET criado_at = %s WHERE event_id = %s", (self.agora, evento))
+        self.semente.execute(
+            "UPDATE platform.conversations SET last_inbound_at = %s, window_expires_at = %s WHERE id = %s",
+            (self.agora, self.agora + datetime.timedelta(days=30), self.conversa_do_dono),
+        )
+        self.assertEqual(self.avisar(), ("dono", 1))
+        [texto] = self.mensagens()
+        self.assertIn("começar conversas até 05/01/2027 às 14:00.", texto)
+        self.assertEqual(self.estado(evento)[0], "enviado")
+
+    def test_dois_avisos_do_mesmo_numero_sao_uma_mensagem_com_o_estado_de_agora(self) -> None:
+        primeiro = self.mudou(ha_s=60)
+        segundo = self.mudou()
+        self.canal_com("ativo")
+        self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertEqual(len(self.mensagens()), 1)
+        self.assertIn("a funcionar sem limitações", self.mensagens()[0])
+        self.assertEqual({self.estado(primeiro)[0], self.estado(segundo)[0]}, {"enviado", "calado"})
+
+    def test_de_um_canal_que_a_kamba_suspendeu_nao_se_fala_aqui(self) -> None:
+        self.canal_com("suspenso")
+        evento = self.mudou()
+        self.avisar()
+        self.assertEqual((self.mensagens(), self.estado(evento)), ([], ("calado", g.MOTIVO_JA_NAO_E)))
+
+    def test_o_da_outra_loja_nao_se_le(self) -> None:
+        self.canal_com("ativo")
+        evento = self.evento(ad.NUMERO, payload={"phone_number_id": "de-outra-loja"})
+        self.avisar()
+        self.assertEqual((self.mensagens(), self.estado(evento)[0]), ([], "calado"))
+
+
 class TestOCancelamento(_ComLoja):
     """KAM-399. O que a loja ouve quando o cliente cancela, ou pede para cancelar uma paga."""
 
@@ -823,6 +993,46 @@ class TestOCancelamento(_ComLoja):
                     "DELETE FROM platform.order_cancel_requests WHERE tenant_id = %s", (self.tenant,)
                 )
         self.assertEqual(self.mensagens(), [])
+
+    def test_a_paga_fora_do_prazo_sem_stock_chega_ao_dono(self) -> None:
+        """KAM-554. Tambem a quem confirmou o pagamento: o que nao sabe e que ficou sem os artigos."""
+        ler = ad._ler_encomendas
+        with mock.patch.object(ad, "_ler_encomendas", lambda *a: {
+            i: dataclasses.replace(e, estado="paga") for i, e in ler(*a).items()}):
+            sem_ela = self.evento("order.exception", self.encomenda)
+            self.avisar()
+            self.assertEqual((self.mensagens(), self.estado(sem_ela)[0]), ([], "calado"))
+            self.semente.execute(
+                "UPDATE platform.orders_mirror SET excepcao = 'pagamento_tardio_sem_stock' WHERE id = %s", (self.encomenda,))
+            self.semente.execute(
+                "INSERT INTO platform.manual_confirmations (tenant_id, charge_id, fase, actor_contact_id, canal_msg_id, "
+                " valor_declarado_minor, valor_bate, decisao) "
+                "VALUES (%s, %s, 'confirmacao', %s, %s, %s, true, 'confirma')",
+                (self.tenant, self.cobranca, self.dono, f"msg-{uuid.uuid4().hex}", VALOR))
+            dele = self.evento("payment.manual_confirmed", self.encomenda, {"order_id": self.encomenda, "valor_minor": VALOR})
+            aviso = self.evento("order.exception", self.encomenda)
+            self.assertEqual(self.avisar(), ("dono", 1), "nao espera pelos seguintes")
+            self.assertEqual(self.estado(dele), ("calado", "dono_ja_sabe"))
+            [texto] = self.mensagens()
+            self.assertIn("chegou depois do prazo, e já não há stock que chegue para ele", texto)
+            self.assertEqual(self.estado(aviso), ("enviado", "avisado"))
+            # O cliente pede para cancelar: a loja decide a saber que nao tem os artigos.
+            self.pedido()
+            self.evento("order.exception", self.encomenda)
+            self.avisar()
+            self.assertIn("quer cancelar", self.mensagens()[-1])
+            self.assertIn("já não há stock", self.mensagens()[-1])
+            # Recusou, e ja tinha comecado antes de o prazo acabar: continua a precisar de o saber.
+            self._limpar_cancelamento()
+            self.pedido("recusado", "dono")
+            self.preparacao("em_preparacao")
+            self.evento("order.exception", self.encomenda)
+            self.avisar()
+            self.assertEqual(self.mensagens()[-1], texto)
+            self.preparacao("pronta")
+            depois = self.evento("order.exception", self.encomenda)
+            self.avisar()
+            self.assertEqual((len(self.mensagens()), self.estado(depois)[0]), (3, "calado"))
 
     def test_a_cancelada_pela_regra_diz_quanto_falta_devolver(self) -> None:
         self.preparacao("pronta")

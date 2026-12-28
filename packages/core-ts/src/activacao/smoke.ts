@@ -161,11 +161,14 @@ export class SmokeOwnerAssisted implements SmokeProbe {
       corrente !== null && corrente.resultado === "pendente" && corrente.expiraEm > agora
         ? corrente
         : await this.#d.registo.iniciar(onboardingId, agora, new Date(agora.getTime() + this.#prazoMs));
-    const segundos = Math.round((t.expiraEm.getTime() - agora.getTime()) / 1000);
+    const minutos = Math.max(1, Math.round((t.expiraEm.getTime() - agora.getTime()) / 60_000));
     return {
       instrucoes:
-        `De outro telefone, envie a palavra «teste» para o número da sua loja no WhatsApp. ` +
-        `Esperamos a resposta do assistente durante ${segundos} segundos.`,
+        `De outro telefone, envie a palavra «teste» para o número da sua loja no WhatsApp, ` +
+        `e toque em «Continuar» no aviso que receber. ` +
+        `Esperamos pela resposta do assistente durante ${minutos} ${minutos === 1 ? "minuto" : "minutos"}. ` +
+        `Não toque em «Falar com a loja»: a conversa passa para uma pessoa, e o teste só dá de outro telefone. ` +
+        `Depois do teste, o assistente só volta a responder quando a loja abrir.`,
       expiraEm: t.expiraEm,
     };
   }

@@ -294,6 +294,8 @@ class TestCatalogoReal(ComBase):
                 # `manual_confirmations` («ha» < «ky» < «ma»). O caso de
                 # onboarding vem mais abaixo, depois de `offer_terms`. As tres
                 # listas deste ficheiro no mesmo PR.
+                # KAM-531 («kyc_a» < «kyc_c»).
+                ("platform", "kyc_acesso", "tenant_id"),
                 ("platform", "kyc_check", "tenant_id"),
                 # KAM-020: a midia, e a posicao e entre `handoffs` e
                 # `message_templates` — «ha» < «me», e contra
@@ -319,6 +321,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "offboarding_run", "tenant_id"),
                 ("platform", "offer_terms", "tenant_id"),
                 # KAM-087: o caso de onboarding («off» < «onb» < «ord»).
+                # KAM-531 («_a» < «_c»).
+                ("platform", "onboarding_aviso", "tenant_id"),
                 ("platform", "onboarding_case", "tenant_id"),
                 # KAM-092: os gates de activacao («onboarding_c» < «_g»).
                 ("platform", "onboarding_gate", "tenant_id"),
@@ -371,6 +375,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "owner_notices", "tenant_id"),
                 # KAM-223: a troca de telefone do dono («owner_n» < «owner_p»).
                 ("platform", "owner_phone_changes", "tenant_id"),
+                # KAM-556 («owner_p» < «owner_r»).
+                ("platform", "owner_recovery", "tenant_id"),
                 # KAM-240: a idempotencia do painel («ow» < «pai_i» < «pai_r»).
                 ("platform", "painel_idempotencia", "tenant_id"),
                 # KAM-236: as revogacoes do painel («ow» < «pai» < «pay»).
@@ -385,6 +391,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-402: os dados bancarios por confirmar («account_» < «accounts»).
                 ("platform", "payment_account_changes", "tenant_id"),
                 ("platform", "payment_accounts", "tenant_id"),
+                # KAM-533: o que a verificacao dos pagamentos encontrou.
+                ("platform", "payment_anomalies", "tenant_id"),
                 # KAM-053: a cobranca e o ledger, depois da conta e antes da
                 # cotacao — no `sorted()` por ponto de codigo decide o nono
                 # caractere, `payment_a` < `payment_c` < `payment_e`.
@@ -413,6 +421,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "payment_confirmer_requests", "tenant_id"),
                 ("platform", "payment_confirmers", "tenant_id"),
                 ("platform", "payment_events", "tenant_id"),
+                # KAM-533: o ultimo elo de cada cobranca.
+                ("platform", "payment_ledger_proofs", "tenant_id"),
                 # KAM-397: os pontos de levantamento («pay» < «pi» < «pr»).
                 ("platform", "pickup_points", "tenant_id"),
                 # KAM-043: a cotacao, depois das de pagamento
@@ -649,6 +659,8 @@ class TestCatalogoReal(ComBase):
                 ("content_calendar", "tenant_iso", "ALL", "{public}"),
                 ("content_items", "tenant_iso", "ALL", "{public}"),
                 # KAM-090: so a `tenant_iso`, como as do KAM-070.
+                # KAM-546: a contagem de quem volta a aceitar, so para o dono das funcoes.
+                ("contract_acceptance", "contratos_por_publicar", "SELECT", "{kamba_migrator}"),
                 ("contract_acceptance", "tenant_iso", "ALL", "{public}"),
                 # KAM-014: a primeira tabela do caminho do webhook com
                 # `tenant_id`, e por isso a primeira com politica.
@@ -708,6 +720,8 @@ class TestCatalogoReal(ComBase):
                 # antes de `media_assets`.
                 # KAM-087: a verificacao K1, antes das do `dat` («ky» < «ll»).
                 # Uma politica so, a do `db/rls.py`.
+                # KAM-531.
+                ("kyc_acesso", "tenant_iso", "ALL", "{public}"),
                 ("kyc_check", "tenant_iso", "ALL", "{public}"),
                 ("llm_call_log", "tenant_iso", "ALL", "{public}"),
                 ("llm_call_log_default", "tenant_iso", "ALL", "{public}"),
@@ -734,8 +748,10 @@ class TestCatalogoReal(ComBase):
                 # KAM-236: a das buscas do registo, so de leitura, so para o
                 # dono das tabelas e so com a variavel que as cinco funcoes
                 # `SECURITY DEFINER` da `0084` ligam: e o que as deixa ver o caso
-                # de outro tenant, e so a elas (o X-04 mede o dono sem contexto).
+                # de outro tenant, e so a elas e a `breakglass_ler` em `por-nascer` (KAM-537; o X-04 mede o dono sem contexto).
                 # O `kamba_app` continua so com a `tenant_iso` («r» < «t»).
+                # KAM-531.
+                ("onboarding_aviso", "tenant_iso", "ALL", "{public}"),
                 ("onboarding_case", "registo_busca", "SELECT", "{kamba_migrator}"),
                 ("onboarding_case", "tenant_iso", "ALL", "{public}"),
                 # KAM-092: os gates de activacao.
@@ -778,7 +794,12 @@ class TestCatalogoReal(ComBase):
                 ("owner_contacts", "tenant_iso", "ALL", "{public}"),
                 ("owner_notices", "tenant_iso", "ALL", "{public}"),
                 # KAM-223: a troca de telefone do dono, uma politica so.
+                # KAM-545: a busca pelo telefone do dono, so para o dono das tabelas e so com a variavel.
+                ("owner_phone_changes", "registo_busca", "SELECT", "{kamba_migrator}"),
                 ("owner_phone_changes", "tenant_iso", "ALL", "{public}"),
+                # KAM-556: a lista dos pedidos e a procura pelo codigo, so para o dono das tabelas e so com a variavel.
+                ("owner_recovery", "recuperacoes", "SELECT", "{kamba_migrator}"),
+                ("owner_recovery", "tenant_iso", "ALL", "{public}"),
                 # KAM-240: a idempotencia do painel, uma politica so.
                 ("painel_idempotencia", "tenant_iso", "ALL", "{public}"),
                 # KAM-236: as revogacoes do painel, uma politica so.
@@ -835,6 +856,8 @@ class TestCatalogoReal(ComBase):
                 # `pay_hooks_token` e a `tenant_iso` pelo nome.
                 ("payment_accounts", "pay_receita_propria", "SELECT", "{kamba_pay}"),
                 ("payment_accounts", "tenant_iso", "ALL", "{public}"),
+                # KAM-533: o que a verificacao dos pagamentos encontrou.
+                ("payment_anomalies", "tenant_iso", "ALL", "{public}"),
                 # KAM-053: a cobranca e o ledger. **Uma politica cada e nenhuma
                 # com `TO`**: ao contrario da conta, aqui nao ha papel que leia
                 # sem contexto de tenant — quem escreve no ledger e o *worker*,
@@ -862,6 +885,8 @@ class TestCatalogoReal(ComBase):
                 ("payment_confirmers", "tenant_iso", "ALL", "{public}"),
                 ("payment_events", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_events", "tenant_iso", "ALL", "{public}"),
+                # KAM-533: o ultimo elo de cada cobranca.
+                ("payment_ledger_proofs", "tenant_iso", "ALL", "{public}"),
                 # KAM-397: os pontos de levantamento, a do `db/rls.py`.
                 ("pickup_points", "tenant_iso", "ALL", "{public}"),
                 # KAM-043: a cotacao, depois das de pagamento.
@@ -893,6 +918,9 @@ class TestCatalogoReal(ComBase):
                 # KAM-089: a fila de revisao, entre `resources` e a decisao de
                 # screening («res» < «rev» < «scr»).
                 ("retained_payment_reviews", "tenant_iso", "ALL", "{public}"),
+                # KAM-531: os casos dos registos a espera, na forma da `registo_busca`: so `SELECT`, so para o dono e
+                # so com a variavel que a `revisao_documentos_ler` liga e desliga.
+                ("review_case", "documentos_por_decidir", "SELECT", "{kamba_migrator}"),
                 ("review_case", "tenant_iso", "ALL", "{public}"),
                 ("review_decision_log", "tenant_iso", "ALL", "{public}"),
                 # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
@@ -920,6 +948,9 @@ class TestCatalogoReal(ComBase):
                 # papel do PAY, e a `tenant_iso` dos outros fica intacta.
                 ("subscriptions", "pay_billing_subscricoes", "SELECT", "{kamba_pay}"),
                 ("subscriptions", "tenant_iso", "ALL", "{public}"),
+                # KAM-441: so vale dentro das duas funcoes dos avisos da Meta, que ligam a
+                # `app.leitura_avisos_da_meta` e a desligam. O `TO` e o dono das funcoes.
+                ("tenant_channels", "avisos_da_meta", "SELECT", "{kamba_migrator}"),
                 ("tenant_channels", "resolver_leitura", "SELECT", "{kamba_resolver}"),
                 ("tenant_channels", "tenant_iso", "ALL", "{public}"),
                 # KAM-069: **duas** politicas, e e a primeira tabela deste
@@ -945,6 +976,8 @@ class TestCatalogoReal(ComBase):
                 # pelo que a `destinos_globais` vem antes da `tenant_iso`
                 # («des» < «ten»), como a `pay_hooks_token` vem antes da
                 # `tenant_iso` da `payment_accounts`.
+                # KAM-558: so o dono das funcoes, e so linhas globais.
+                ("tenant_destinations", "destinos_da_apd", "ALL", "{kamba_migrator}"),
                 ("tenant_destinations", "destinos_globais", "SELECT", "{public}"),
                 ("tenant_destinations", "tenant_iso", "ALL", "{public}"),
                 # KAM-009. A ordem e a da coleccao `C` e nao a da base: o
@@ -1078,6 +1111,8 @@ class TestCatalogoReal(ComBase):
              "held_notices",
              # KAM-120: o trabalho de imagem da Foto de produtos.
              "image_jobs",
+             # KAM-531: a chave de um documento.
+             "kyc_acesso",
              # KAM-087: a verificacao K1.
              "kyc_check",
              # KAM-020: a midia. **Quarta lista deste ficheiro a precisar de
@@ -1104,6 +1139,8 @@ class TestCatalogoReal(ComBase):
              # KAM-098: as fases do off-boarding («offb» < «offe»).
              "offboarding_run",
              "offer_terms",
+             # KAM-531: o aviso ao dono de um registo.
+             "onboarding_aviso",
              # KAM-087: o caso de onboarding.
              "onboarding_case",
              # KAM-092: os gates de activacao.
@@ -1144,6 +1181,8 @@ class TestCatalogoReal(ComBase):
              "owner_contacts", "owner_notices",
              # KAM-223: a troca de telefone do dono («owner_n» < «owner_p»).
              "owner_phone_changes",
+             # KAM-556 («owner_p» < «owner_r»).
+             "owner_recovery",
              # KAM-240: a idempotencia do painel («ow» < «pai_i» < «pai_r»).
              "painel_idempotencia",
              # KAM-236: as revogacoes do painel («ow» < «pai» < «pay»).
@@ -1153,6 +1192,8 @@ class TestCatalogoReal(ComBase):
              # leva o `NULLIF` da `db/rls.py` como todos.
              "payment_account_changes",
              "payment_accounts",
+             # KAM-533: o que a verificacao dos pagamentos encontrou.
+             "payment_anomalies",
              # KAM-053: a cobranca e o ledger, e as duas com a coluna
              # `tenant_id` e o predicado da `db/rls.py` como todas — o
              # `NULLIF` incluido. **Sexta lista deste ficheiro a precisar de
@@ -1171,6 +1212,8 @@ class TestCatalogoReal(ComBase):
              "payment_confirmer_requests",
              "payment_confirmers",
              "payment_events",
+             # KAM-533: o ultimo elo de cada cobranca.
+             "payment_ledger_proofs",
              # KAM-397: os pontos de levantamento («pay» < «pi» < «pr»).
              "pickup_points",
              # KAM-043: a cotacao, depois das de pagamento («pay» < «pri»).
@@ -1739,6 +1782,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
         {
             "platform.registo_caso_por_chave(p_chave text)",
             "platform.registo_caso_vivo_por_nif(p_nif_hmac text)",
+            # KAM-545: a mesma forma, pelo telefone de quem e hoje o dono.
+            "platform.registo_casos_do_dono(p_phone_hmac text)",
             "platform.registo_casos_vivos_por_telefone(p_phone_hmac text)",
             "platform.registo_contar_por_dispositivo("
             "p_device_hash text, p_desde timestamp with time zone)",
@@ -1836,6 +1881,52 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.revisao_limitacao_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)",
     )
 
+    #: KAM-540: uma pessoa responde a um caso que nenhuma outra lista mostra.
+    CASOS_NA_ALLOWLIST = (
+        "platform.revisao_caso_responder(p_caso uuid, p_resposta text, p_motivo text, p_operador text, p_versao text)",
+    )
+
+    #: KAM-546: uma pessoa ve os textos dos contratos por publicar, e publica-os.
+    CONTRATOS_NA_ALLOWLIST = (
+        "platform.contratos_por_publicar()",
+        "platform.contrato_publicar(p_tipo text, p_sha256 text, p_vigente_desde timestamp with time zone, p_fundamento text, "
+        "p_operador text, p_ambiente text)",
+    )
+
+    #: KAM-558: duas pessoas gravam a autorizacao da APD para um fornecedor, para todas as lojas.
+    AUTORIZACOES_NA_ALLOWLIST = (
+        "platform.autorizacoes_ler()",
+        "platform.autorizacao_propor(p_fornecedor text, p_pais text, p_finalidade text, p_apd_ref text, p_apd_data date, "
+        "p_sha256 bytea, p_contrato text, p_retencao_zero boolean, p_sem_treino boolean, p_so_neste_pais boolean, p_operador text)",
+        "platform.autorizacao_confirmar(p_autorizacao uuid, p_apd_ref text, p_sha256 bytea, p_operador text)",
+        "platform.autorizacao_retirar(p_autorizacao uuid, p_motivo text, p_operador text)",
+    )
+
+    #: KAM-533: quem confirma pagamentos na loja, para a regra da auto-compra, e uma pessoa diz que viu a anomalia.
+    ANOMALIAS_NA_ALLOWLIST = (
+        "platform.confirmadores_das_anomalias(p_desde timestamp with time zone)",
+        "platform.anomalia_marcar_vista(p_anomalia uuid, p_motivo text, p_operador text)",
+    )
+
+    #: KAM-531: uma pessoa ve os documentos de um registo e decide o caso, pelo acesso de excepcao.
+    DOCUMENTOS_NA_ALLOWLIST = (
+        "platform.revisao_documentos_ler()",
+        "platform.revisao_documentos_abrir(p_verificacao uuid, p_token_sha256 bytea, p_operador text)",
+        "platform.revisao_documentos_decidir("
+        "p_caso uuid, p_decisao text, p_motivo text, p_documento text, p_operador text)",
+    )
+    #: KAM-556: duas pessoas devolvem a loja ao dono sem o telemovel, e o codigo dele procura-se sem loja no contexto.
+    DONO_SEM_TELEMOVEL_NA_ALLOWLIST = (
+        "platform.dono_recuperacoes_ler()",
+        "platform.dono_recuperacao_abrir(p_loja uuid, p_motivo text, p_operador text)",
+        "platform.dono_recuperacao_confirmar("
+        "p_pedido uuid, p_prova text, p_nota text, p_sha256 bytea, p_operador text)",
+        "platform.dono_recuperacao_parar(p_pedido uuid, p_motivo text, p_operador text)",
+        "platform.dono_recuperacao_procurar(p_uma bytea, p_outra bytea)",
+    )
+    #: KAM-530: uma pessoa repete ou desfaz a criacao de uma loja que parou, pelo acesso de excepcao.
+    LOJA_POR_NASCER_NA_ALLOWLIST = "platform.revisao_saga_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)"
+
     #: KAM-389: da eixos a um produto. O `kamba_app` nao escreve a `stock_quantidade`, que ela poe a nulo ou a zero.
     VARIANTES_NA_ALLOWLIST = "platform.variantes_definir(p_sku text, p_eixos jsonb)"
 
@@ -1845,6 +1936,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.conta_bancaria_pedir(p_banco text, p_titular text, p_iban text, p_codigo_resumo text)",
         "platform.conta_bancaria_cancelar()",
         "platform.conta_bancaria_confirmar(p_codigo_resumo text, p_contact_id uuid)",
+    )
+
+    #: KAM-441: os canais de uma conta da Meta e a contagem dos avisos em vigor, so do `kamba_resolver`; e se a loja do
+    #: contexto esta a encerrar, so do `kamba_app`.
+    AVISOS_DA_META_NA_ALLOWLIST = (
+        "platform.canais_do_waba(p_waba_id text)", "platform.canais_com_aviso()", "platform.loja_a_encerrar()",
     )
 
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
@@ -1913,9 +2010,17 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.RETIDOS_NA_ALLOWLIST}
             | {self.NOMES_NA_ALLOWLIST}
             | set(self.LIMITACAO_NA_ALLOWLIST)
+            | set(self.CASOS_NA_ALLOWLIST)
+            | set(self.CONTRATOS_NA_ALLOWLIST)
+            | set(self.AUTORIZACOES_NA_ALLOWLIST)
+            | set(self.ANOMALIAS_NA_ALLOWLIST)
+            | set(self.DOCUMENTOS_NA_ALLOWLIST)
+            | set(self.DONO_SEM_TELEMOVEL_NA_ALLOWLIST)
+            | {self.LOJA_POR_NASCER_NA_ALLOWLIST}
             | set(self.PARADAS_NA_ALLOWLIST)
             | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)
-            | set(self.TRANSFERENCIA_NA_ALLOWLIST),
+            | set(self.TRANSFERENCIA_NA_ALLOWLIST)
+            | set(self.AVISOS_DA_META_NA_ALLOWLIST),
         )
 
 

@@ -277,6 +277,7 @@ class TestDowngradeDoContacto(unittest.TestCase):
                     "order.contact_number_view",
                     "order.address_view",
                     "reservation.release", "reservation.extend", "order.correct", "customer.record_view",
+                    "order.owner_decide", "product.update",
                 }
             ]
             for accao in esperadas:

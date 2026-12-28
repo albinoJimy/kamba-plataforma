@@ -11,6 +11,7 @@
 
 export {
   ACONTECIMENTOS,
+  AtendimentoPorConfigurarError,
   DIRECCOES,
   ESTADOS,
   OUTCOMES,
@@ -76,6 +77,7 @@ export {
   METRICA_HANDOFFS,
   METRICA_PENDENTES,
   METRICA_PERDIDAS,
+  METRICA_POR_CONFIGURAR,
   MOTIVOS_DA_PERDA,
   METRICA_RECUSAS,
   MetricaDesconhecidaError,
@@ -86,15 +88,18 @@ export {
 export {
   SQL_ABRIR_HANDOFF,
   SQL_CONTA,
+  SQL_EMITIR_POR_CONFIGURAR,
   SQL_FECHAR,
   SQL_FORA_DO_SLA,
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
+  SQL_LARGAR_MENSAGEM,
   SQL_MARCAR_ABERTA,
   SQL_CANCELAR_FALHADA,
   SQL_MARCAR_DEGRADADA,
   SQL_GRAVAR_CONVERSA,
   SQL_MARCAR_RESOLVER,
+  SQL_MENSAGEM_DA_PASSAGEM,
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_PASSAGEM_E_PEDIDO,
   SQL_THREAD_DA_PASSAGEM,
@@ -123,7 +128,17 @@ export {
   type PedidoDeRetoma,
 } from "./retoma.ts";
 
-export { Handoff, MOTIVOS_SEM_GRAFO, NOTA_SEM_EFEITO, codigoDoErro, type Dependencias, type DesfechoDoEspelho, type FilaDoEspelho } from "./provedor.ts";
+export {
+  Handoff,
+  MOTIVOS_SEM_GRAFO,
+  NOTA_SEM_EFEITO,
+  RECUO_POR_CONFIGURAR_MS,
+  TENTATIVAS_POR_CONFIGURAR,
+  codigoDoErro,
+  type Dependencias,
+  type DesfechoDoEspelho,
+  type FilaDoEspelho,
+} from "./provedor.ts";
 export {
   FILA_DO_ESPELHO,
   JOB_DO_ESPELHO,
@@ -157,11 +172,25 @@ export {
   RespostaInesperadaError,
   TIPO_DE_BOT,
   TIPO_DE_INBOX,
+  ContaIncoerenteError,
   type Configuracao,
   type ConfiguracaoDoArquivo,
   type ConfiguracaoDoProvisionamento,
+  type ContaRecolhida,
   type Transporte,
 } from "./chatwoot.ts";
+
+export {
+  LigacaoRecusadaError,
+  apagarSegredosDoAtendimento,
+  desfazerAtendimento,
+  ligarAtendimento,
+  retirarSegredos,
+  verificarAtendimento,
+  type FaltaDoAtendimento,
+  type RecusaDaLigacao,
+  type ResultadoDaLigacao,
+} from "./ligacao.ts";
 
 export {
   CAMINHO_DA_DECISAO,
@@ -180,3 +209,10 @@ export {
   type PedidoDeDecisao,
 } from "./rascunho.ts";
 export { ATRIBUTO_DA_CONVERSA } from "./eventos.ts";
+export {
+  CAMINHO_DA_CONFERENCIA,
+  ConferenciaIndisponivelError,
+  ESPERA_DA_CONFERENCIA_MS,
+  clienteDaConferencia,
+  type PedidoDeConferencia,
+} from "./conferir.ts";

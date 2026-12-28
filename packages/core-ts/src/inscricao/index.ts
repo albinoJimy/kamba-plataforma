@@ -67,6 +67,7 @@ export {
   RECUSAS as RECUSAS_DE_ABUSO,
   SEGUNDOS_MINIMOS,
   VALIDADE_DO_DESAFIO_S,
+  VOLTAS_POR_REDE,
   resolverDesafio,
   resumoDaProva,
   zerosACabeca,
@@ -179,11 +180,14 @@ export {
 
 export {
   PARADA_MS,
+  SQL_TENANT_DO_CASO,
+  avisoEnviadoNaBase,
   casosNaBase,
   contadoresNaBase,
   linhas as linhasDaInscricao,
   numaLigacaoDaInscricao,
   otpNaBase,
+  registoDaLoja,
   type CifraDoCaso,
   type LigacaoDaInscricao,
   type OpcoesDosCasos,
@@ -219,6 +223,7 @@ export {
   type Codigo,
   type OpcoesDeRegisto,
   type PedidoDeRegisto,
+  type PedidoDeVolta,
 } from "./registo.ts";
 
 export {

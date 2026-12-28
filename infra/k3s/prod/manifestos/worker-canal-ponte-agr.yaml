@@ -11,7 +11,7 @@ items:
       labels:
         app.kubernetes.io/name: "worker-canal-ponte-agr"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-prod-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_AGR_INTERNAL_TOKEN < /run/kamba/valores/KAMBA_SECRET_AGR_INTERNAL_TOKEN || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_REDIS_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_AGR_INTERNAL_TOKEN=\"${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?}\"\nunset KAMBA_SECRET_QUEUE_PASSWORD\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-prod-valores`.\nIFS= read -r KAMBA_SECRET_AGR_INTERNAL_TOKEN < /run/kamba/valores/KAMBA_SECRET_AGR_INTERNAL_TOKEN || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_REDIS_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_AGR_INTERNAL_TOKEN=\"${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?}\"\nunset KAMBA_SECRET_QUEUE_PASSWORD\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -135,8 +135,6 @@ items:
                       name: "worker-canal-ponte-agr-segredos"
                   - secret:
                       items:
-                        - key: "KAMBA_COMMIT_SHA"
-                          path: "valores/KAMBA_COMMIT_SHA"
                         - key: "KAMBA_SECRET_AGR_INTERNAL_TOKEN"
                           path: "valores/KAMBA_SECRET_AGR_INTERNAL_TOKEN"
                         - key: "KAMBA_SECRET_QUEUE_PASSWORD"

@@ -74,6 +74,8 @@ export async function registar(
       origem: espelho.origem ?? "pme",
       intent_key: espelho.intentKey,
       confirmacao_dono: espelho.confirmacaoDono ?? "nao_aplicavel",
+      // KAM-432.
+      confirmacao_dono_ate: espelho.confirmacaoDonoAte?.toISOString() ?? null,
       total_minor: espelho.totalMinor.toString(),
       currency: espelho.currency,
       // **O `preco_minor` vai como número e não como cadeia**, e a primeira

@@ -175,9 +175,11 @@ numa transacção própria: conta para a janela dos sete dias e guarda o que a c
 não conseguiu desfazer. A mesma conta volta a ligar-se com um `code` novo, e o que ficou
 revoga-se nessa altura. Antes, uma tentativa `falhado` respondia 200 sem canal nenhum.
 
-Dois casos deixam um segredo no projecto dos *tokens* sem linha que o nomeie, e não há
-quem o recolha: o `COMMIT` que falha depois de o *token* ser guardado, e um pedido ao
-cofre que passa dos 10 s mas que o cofre chegou a executar.
+Dois casos deixam um segredo no projecto dos *tokens* sem linha que o nomeie: o `COMMIT`
+que falha depois de o *token* ser guardado, e um pedido ao cofre que passa dos 10 s mas que
+o cofre chegou a executar. O `onboarding-lote` procura-os de 6 em 6 horas e avisa a operação
+quando um está assim há um dia (KAM-514). Só conta: apagar está desligado em todos os
+ambientes. O que fazer está em [`runbooks/credencial-sem-dono.md`](runbooks/credencial-sem-dono.md).
 
 Para ligar a rota a sério, o `worker-canal` precisa primeiro do *token* de **leitura** do
 projecto: sem ele, a loja liga e não consegue responder.
@@ -294,10 +296,10 @@ está na secção de verificação do bloco do ticket.
 | Fora de âmbito | Ticket |
 |---|---|
 | Business Verification, App Review, Tech Provider | `ext:KAM-102` |
-| Sincronização de contactos e histórico (`subscrito → a_sincronizar`) | KAM-017 |
+| Sincronização de contactos e histórico (`subscrito → a_sincronizar`) | KAM-017 e KAM-543 (`coexistencia.md` §9) |
 | Orquestrador da saga | KAM-091 |
 | Página do *popup* e *gate* de activação | KAM-093 |
-| Registo do número em `cloud_only` (passo 5′) | KAM-093 |
+| Registo do número em `cloud_only` (passo 5′) | KAM-548: a volta do `gwy-canais`, depois de o número estar confirmado (`registo.ts`) |
 | Lista de espera do tecto de dez | KAM-095 |
 | Conta, bot e *inbox* no Chatwoot | KAM-019 / KAM-091 |
 | Submissão de templates | KAM-015 |

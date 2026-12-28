@@ -9,10 +9,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { TENTATIVAS, type HumanEvent } from "@kamba/core-ts/hnd";
+import { AtendimentoPorConfigurarError, ProvedorIndisponivelError, TENTATIVAS, type FilaDoEspelhoBullmq, type HumanEvent } from "@kamba/core-ts/hnd";
 import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
-import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
+import { SQL_ESCRITO_NA_PASSAGEM } from "@kamba/core-ts/modos";
+import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_PAROU_NA_PASSAGEM, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
 
 import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
 import {
@@ -21,6 +22,7 @@ import {
   METRICAS_DO_HND,
   MSG_HUMANO_A_CAMINHO,
   MSG_PAUSADA_POR_ABUSO,
+  NOTA_DO_CLIENTE_POR_AVISAR,
   NOTA_DO_PARAR,
   RESUMO_DO_TECTO,
   MSG_ASSISTENTE_FALHOU,
@@ -37,6 +39,7 @@ import {
   respostaDoAgente,
   tratarDoEspelho,
 } from "../src/hnd_servidor.ts";
+import { TEXTOS_POR_CONFIGURAR } from "../src/por_configurar.ts";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const V = "33333333-3333-4333-8333-333333333333";
@@ -84,12 +87,26 @@ test("a entrega ao dono enfileira o espelho por wamid, e uma fila em baixo nao a
 });
 
 /** Um `montar` falso: o que o `tratarDoEspelho` pede a cada volta. */
+const FILA: FilaDoEspelhoBullmq = { enfileirar: async () => true, pendentes: async () => 0, fechar: async () => {} };
+
 function montagemFalsa(
   modo: string | null,
   desfechoDoEspelho = "espelhada",
   expirada: { conversationId: string; estado: string } | null = { conversationId: V, estado: "timeout" },
-  { ganhou = true, substituida = false }: { ganhou?: boolean; substituida?: boolean } = {},
+  { ganhou = true, substituida = false, aoReabrir, guardada = null, parou = () => false, depois, semPausa = false, escrito = [] }: {
+    ganhou?: boolean;
+    substituida?: boolean;
+    aoReabrir?: Error;
+    guardada?: { mensagem: string; eventId: string | null } | null;
+    parou?: () => boolean;
+    semPausa?: boolean;
+    escrito?: readonly { id: string; texto: string; criado_at: string }[];
+    /** O que se lê na segunda leitura, depois de perguntar ao AGR. */
+    depois?: { modo?: string | null; substituida?: boolean };
+  } = {},
 ) {
+  let texto = guardada;
+  let leituras = 0;
   const feito: string[] = [];
   const alvos: unknown[] = [];
   const m = {
@@ -104,6 +121,7 @@ function montagemFalsa(
       },
       reabrir: async () => {
         feito.push("reabrir");
+        if (aoReabrir !== undefined) throw aoReabrir;
         return "cw-9";
       },
       prepararParaOAgente: async (_t: string, h: string) => {
@@ -116,17 +134,39 @@ function montagemFalsa(
       close: async (_id: string, outcome: string) => {
         feito.push(`close:${outcome}`);
       },
+      mensagemGuardada: async () => texto,
+      largarMensagem: async () => {
+        if (texto !== null) feito.push("largar");
+        texto = null;
+      },
+      notaNaConversa: async (_t: string, externo: string, nota: string) => {
+        feito.push(`nota:${externo}:${nota}`);
+      },
+    },
+    passagem: {
+      resolvido: async (_t: string, h: string, externo: string) => {
+        feito.push(`resolvido:${h}:${externo}`);
+      },
     },
     maquina: {
-      disparar: async (alvo: unknown, gatilho: string) => {
-        feito.push(gatilho);
+      disparar: async (alvo: unknown, gatilho: string, seguinte?: string) => {
+        feito.push(seguinte === undefined ? gatilho : `${gatilho}+${seguinte}`);
         alvos.push(alvo);
         return { mudou: ganhou, ganhou, modo: "humano" };
       },
     },
     bd: {
       query: async (sql: string) => {
-        if (sql.includes("c.mode")) return { rows: modo === null ? [] : [{ conversation_id: V, contact_id: C, mode: modo, substituida }] };
+        if (sql.includes("c.mode")) {
+          leituras += 1;
+          const segunda = leituras > 1;
+          const agora = !segunda ? modo : depois?.modo !== undefined ? depois.modo : "humano";
+          const outra = segunda && depois?.substituida !== undefined ? depois.substituida : substituida;
+          return { rows: agora === null ? [] : [{ conversation_id: V, contact_id: C, mode: agora, substituida: outra, sem_pausa: semPausa }] };
+        }
+        if (sql === SQL_MODO_DA_CONVERSA) return { rows: [{ mode: modo }] };
+        if (sql === SQL_ESCRITO_NA_PASSAGEM) return { rows: escrito };
+        if (sql === SQL_PAROU_NA_PASSAGEM) return { rows: [{ parou: parou() }] };
         if (sql.includes("tc.phone_number_id")) return { rows: [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] };
         return { rows: [] };
       },
@@ -147,26 +187,26 @@ function enviador() {
 
 test("um espelho cuja passagem ainda nao tem conversa la levanta, para a fila voltar a tentar", async () => {
   const { com } = montagemFalsa("humano", "por_abrir");
-  await assert.rejects(tratarDoEspelho("espelho/wamid.A", { tenant_id: T, conversation_id: V, wamid: "wamid.A" }, com, {}));
+  await assert.rejects(tratarDoEspelho("espelho/wamid.A", { tenant_id: T, conversation_id: V, wamid: "wamid.A" }, com, { fila: FILA }));
   const ok = montagemFalsa("humano");
-  await tratarDoEspelho("espelho/wamid.A", { tenant_id: T, conversation_id: V, wamid: "wamid.A", texto: "x" }, ok.com, {});
+  await tratarDoEspelho("espelho/wamid.A", { tenant_id: T, conversation_id: V, wamid: "wamid.A", texto: "x" }, ok.com, { fila: FILA });
   assert.deepEqual(ok.feito, ["espelhar"]);
 });
 
 test("**o job `aberta` prepara a conversa para o colega, e o `abertura` nao** (KAM-333)", async () => {
   // O id chega como o BullMQ o guarda, com `/` (`idDoBullmq`).
   const { feito, com } = montagemFalsa("humano");
-  await tratarDoEspelho("aberta/h1", { tenant_id: T, handoff_id: "h1" }, com, {});
+  await tratarDoEspelho("aberta/h1", { tenant_id: T, handoff_id: "h1" }, com, { fila: FILA });
   assert.deepEqual(feito, ["preparar:h1"]);
   const outra = montagemFalsa("pausada");
-  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, outra.com, {});
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, outra.com, { fila: FILA });
   assert.equal(outra.feito.includes("preparar:h1"), false);
 });
 
 test("**a reabertura de uma conversa pausada pe-la em humano e avisa o cliente**", async () => {
   const { feito, alvos, com } = montagemFalsa("pausada");
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, com, { enviar });
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, com, { fila: FILA, enviar });
   assert.deepEqual(feito, ["reabrir", "handoff_pedido"]);
   // KAM-459: e a maquina que confere, com a tranca, se esta passagem ainda espera.
   assert.deepEqual(alvos, [{ tenantId: T, conversationId: V, passagemPorReabrir: "h1" }]);
@@ -176,19 +216,150 @@ test("**a reabertura de uma conversa pausada pe-la em humano e avisa o cliente**
   assert.equal(enviados[0]?.corpo.tipo === "texto" && enviados[0].corpo.texto, MSG_HUMANO_A_CAMINHO);
 });
 
+const FALTA = "Falta um artigo do seu pedido. Um colega da loja vai falar consigo.";
+const EVENTO = "44444444-4444-4444-8444-444444444444";
+const ABERTURA = { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" };
+const textoDe = (p: Pedido | undefined): string | null => (p?.corpo.tipo === "texto" ? p.corpo.texto : null);
+
+test("**a passagem recuperada sai com o texto com que foi pedida, uma vez** (KAM-476)", async () => {
+  const { feito, com } = montagemFalsa("pausada", undefined, undefined, { guardada: { mensagem: FALTA, eventId: EVENTO } });
+  const { enviados, enviar } = enviador();
+  const perguntas: unknown[] = [];
+  const conferir = async (p: unknown) => (perguntas.push(p), true);
+  const registado: unknown[] = [];
+  const log = { info: (c: unknown) => registado.push(c), warn: (c: unknown) => registado.push(c), error: (c: unknown) => registado.push(c) };
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir, log: log as never });
+  assert.deepEqual(enviados.map((p) => [textoDe(p), p.idempotencyKey, p.doBot]), [[FALTA, "hnd:h1:msg", false]]);
+  assert.deepEqual(perguntas, [{ tenantId: T, eventId: EVENTO, mensagem: FALTA }]);
+  assert.deepEqual(feito, ["reabrir", "handoff_pedido", "largar"]);
+  assert.equal(JSON.stringify(registado).includes("Falta um artigo"), false, "o texto nao vai ao registo");
+
+  // A fila que repete o job reabre outra vez: a chave é a mesma, e é ela que não deixa sair dois.
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir });
+  assert.deepEqual(new Set(enviados.map((p) => p.idempotencyKey)), new Set(["hnd:h1:msg"]));
+});
+
+test("**o texto que deixou de ser verdade, ou que ninguem confirma, da lugar ao generico** (KAM-476)", async () => {
+  const casos: [string, (() => Promise<boolean>) | undefined, string][] = [
+    ["a falta resolveu-se", async () => false, "texto_da_passagem_ja_nao_vale"],
+    ["o AGR em baixo", async () => { throw new Error("x"); }, "texto_da_passagem_por_confirmar"],
+    ["sem quem pergunte", undefined, "texto_da_passagem_ja_nao_vale"],
+  ];
+  for (const [nome, conferir, desfecho] of casos) {
+    const { feito, com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: EVENTO } });
+    const { enviados, enviar } = enviador();
+    const r = registo();
+    await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, ...(conferir && { conferir }), log: r.log as never });
+    assert.deepEqual(enviados.map(textoDe), [MSG_HUMANO_A_CAMINHO], nome);
+    assert.equal(feito.at(-1), "largar", nome);
+    assert.equal(JSON.stringify(r).includes(desfecho), true, nome);
+  }
+});
+
+test("o texto de uma passagem que o cliente pediu nao se confere (KAM-476)", async () => {
+  const { com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: null } });
+  const { enviados, enviar } = enviador();
+  const conferir = async () => assert.fail("nao ha evento a conferir");
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir });
+  assert.deepEqual(enviados.map(textoDe), [FALTA]);
+});
+
+test("**quem disse PARAR enquanto o AGR confirmava nao recebe o texto** (KAM-476)", async () => {
+  let parou = false;
+  const { com } = montagemFalsa("humano", undefined, undefined, {
+    guardada: { mensagem: FALTA, eventId: EVENTO },
+    parou: () => parou,
+  });
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir: async () => (parou = true) });
+  assert.equal(enviados.length, 0);
+});
+
+test("**o que mudou enquanto o AGR confirmava tambem cala o texto** (KAM-476)", async () => {
+  const casos = { "o colega fechou": { modo: null }, "voltou ao assistente": { modo: "bot" }, "pediu outra": { substituida: true } };
+  for (const [nome, depois] of Object.entries(casos)) {
+    const { com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: EVENTO }, depois });
+    const { enviados, enviar } = enviador();
+    await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir: async () => true });
+    assert.equal(enviados.length, 0, nome);
+  }
+});
+
+test("**com a janela fechada o colega le que o cliente nao foi avisado** (KAM-476)", async () => {
+  const { feito, com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: null } });
+  const recusa = (motivo: string) => async () => ({ ok: false, motivo }) as Resultado;
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar: recusa("WINDOW_CLOSED") });
+  assert.deepEqual(feito, ["reabrir", `nota:cw-9:${NOTA_DO_CLIENTE_POR_AVISAR}`, "largar"]);
+  // Outra recusa não é a janela: a nota mentia.
+  const outra = montagemFalsa("humano");
+  await tratarDoEspelho("abertura/h1", ABERTURA, outra.com, { fila: FILA, enviar: recusa("SEND_FAILED") });
+  assert.deepEqual(outra.feito, ["reabrir"]);
+});
+
+test("**um processo que cai antes de enviar deixa o texto guardado, e a repeticao manda-o** (KAM-476)", async () => {
+  const { feito, com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: null } });
+  const cai = async () => { throw new Error("queda"); };
+  await assert.rejects(tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar: cai }));
+  assert.equal(feito.includes("largar"), false);
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar });
+  assert.deepEqual(enviados.map(textoDe), [FALTA]);
+});
+
 test("**o cliente que voltou ao assistente durante a reabertura nao recebe aviso, e o colega leva a nota** (KAM-459)", async () => {
   const { feito, com } = montagemFalsa("pausada", undefined, undefined, { ganhou: false });
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, com, { enviar });
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, com, { fila: FILA, enviar });
   assert.deepEqual(feito, ["reabrir", "handoff_pedido", "close:cancelled", "nota:cw-9"]);
   assert.equal(enviados.length, 0);
+});
+
+test("**o modo que ficou por mudar muda-se pela fila, e so com o colega a espera** (KAM-466)", async () => {
+  const carga = { tenant_id: T, conversation_id: V, handoff_id: "h1" };
+  const m = montagemFalsa("bot");
+  await tratarDoEspelho("modo/h1", carga, m.com, { fila: FILA });
+  assert.deepEqual(m.feito, ["handoff_pedido"]);
+  assert.deepEqual(m.alvos, [{ tenantId: T, conversationId: V, passagemAEspera: "h1" }]);
+
+  const parou = montagemFalsa("bot", undefined, undefined, { parou: () => true });
+  await tratarDoEspelho("modo/h1", carga, parou.com, { fila: FILA });
+  assert.deepEqual(parou.feito, [], "quem disse PARAR ja nao vai a uma pessoa");
+});
+
+test("**o que o cliente escreveu enquanto o modo nao mudava chega ao colega** (KAM-466)", async () => {
+  const carga = { tenant_id: T, conversation_id: V, handoff_id: "h1" };
+  const escrito = [{ id: "m-1", texto: "A morada e Rua X", criado_at: "2026-12-27T12:00:00Z" }];
+  const postos: unknown[] = [];
+  const fila: FilaDoEspelhoBullmq = { ...FILA, enfileirar: async (id, c) => (postos.push([id, c]), true) };
+  await tratarDoEspelho("modo/h1", carga, montagemFalsa("bot", undefined, undefined, { escrito }).com, { fila });
+  assert.deepEqual(postos, [[
+    "espelho:m-1",
+    { tenant_id: T, conversation_id: V, wamid: "m-1", wa_type: "text", texto: "A morada e Rua X", criado_em: "2026-12-27T12:00:00.000Z" },
+  ]]);
+  await tratarDoEspelho("modo/h1", carga, montagemFalsa("bot", undefined, undefined, { escrito, ganhou: false }).com, { fila });
+  assert.equal(postos.length, 1, "sem o modo mudar, o assistente continua a responder");
+});
+
+test("**o `resolvido` que esgotou a espera repete-se pela fila** (KAM-466)", async () => {
+  const m = montagemFalsa("humano");
+  await tratarDoEspelho("modo/resolvido/h1", { tenant_id: T, handoff_id: "h1", external_id: "cw-1" }, m.com, { fila: FILA });
+  assert.deepEqual(m.feito, ["resolvido:h1:cw-1"]);
+});
+
+test("**a pausa que nunca entrou nao prende a reabertura: passado o prazo, abre-se a partir do bot** (KAM-466)", async () => {
+  const { feito, alvos, com } = montagemFalsa("bot", undefined, undefined, { semPausa: true });
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar });
+  assert.deepEqual(feito, ["reabrir", "handoff_pedido"]);
+  assert.deepEqual(alvos, [{ tenantId: T, conversationId: V, passagemPorReabrir: "h1" }]);
+  assert.equal(enviados.length, 1, "o cliente le que um colega vai responder");
 });
 
 test("**uma passagem substituida por outra mais nova fecha-se sem abrir conversa nem avisar** (KAM-459)", async () => {
   for (const modo of ["bot", "pausada", "humano"]) {
     const { feito, com } = montagemFalsa(modo, undefined, undefined, { substituida: true });
     const { enviados, enviar } = enviador();
-    await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { enviar });
+    await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { fila: FILA, enviar });
     assert.deepEqual(feito, ["close:cancelled"], modo);
     assert.equal(enviados.length, 0, modo);
   }
@@ -197,14 +368,14 @@ test("**uma passagem substituida por outra mais nova fecha-se sem abrir conversa
 test("**com a conversa ainda em bot a reabertura levanta, sem cancelar nem abrir nada**", async () => {
   const { feito, com } = montagemFalsa("bot");
   const { enviados, enviar } = enviador();
-  await assert.rejects(tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { enviar }));
+  await assert.rejects(tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { fila: FILA, enviar }));
   assert.deepEqual(feito, []);
   assert.equal(enviados.length, 0);
 });
 
 test("uma passagem que ja nao esta degradada nao se reabre", async () => {
   const { feito, com } = montagemFalsa(null);
-  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, {});
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { fila: FILA });
   assert.deepEqual(feito, []);
 });
 
@@ -260,7 +431,7 @@ test("**com a janela fechada o agente ve uma nota privada**", async () => {
 test("**a passagem expirada fecha-se e o cliente recebe as alternativas pelo HND, uma vez por passagem** (KAM-343, criterio 5)", async () => {
   const { feito, com } = montagemFalsa("pausada");
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho("expirado/h1/10", { tenant_id: T, handoff_id: "h1", orfa: false }, com, { enviar });
+  await tratarDoEspelho("expirado/h1/10", { tenant_id: T, handoff_id: "h1", orfa: false }, com, { fila: FILA, enviar });
   assert.deepEqual(feito, ["expirar"]);
   assert.equal(enviados.length, 1);
   assert.equal(enviados[0]?.doBot, false);
@@ -277,7 +448,7 @@ test("a orfa, a passagem que um colega resolveu entretanto e a de outro tenant n
   ] as const) {
     const { feito, com } = montagemFalsa("pausada", "espelhada", expirada);
     const { enviados, enviar } = enviador();
-    await tratarDoEspelho("expirado/h1/10", { tenant_id: T, handoff_id: "h1", ...carga }, com, { enviar });
+    await tratarDoEspelho("expirado/h1/10", { tenant_id: T, handoff_id: "h1", ...carga }, com, { fila: FILA, enviar });
     assert.deepEqual(feito, ["expirar"]);
     assert.equal(enviados.length, 0);
   }
@@ -401,7 +572,7 @@ const REPETICAO = {
 test("**a repeticao do aviso que nao saiu envia com a chave dela, fora do guarda** (criterio 8)", async () => {
   const { com, consultas } = baseDaFase4({ vigente: "v1" });
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho(`repeticao/2/aviso/${V}/1`, REPETICAO, com, { enviar });
+  await tratarDoEspelho(`repeticao/2/aviso/${V}/1`, REPETICAO, com, { fila: FILA, enviar });
   assert.equal(enviados.length, 1);
   assert.equal(enviados[0]?.idempotencyKey, `aviso:${V}:1:r2`);
   assert.equal(enviados[0]?.doBot, false);
@@ -415,21 +586,21 @@ test("**a repeticao nao sai a quem disse PARAR, nem com o texto que deixou de vi
   for (const o of [{ parou: true, vigente: "v1" }, { vigente: "v2" }]) {
     const { com } = baseDaFase4(o);
     const { enviados, enviar } = enviador();
-    await tratarDoEspelho("repeticao/2/x", REPETICAO, com, { enviar });
+    await tratarDoEspelho("repeticao/2/x", REPETICAO, com, { fila: FILA, enviar });
     assert.equal(enviados.length, 0, JSON.stringify(o));
   }
   // A confirmacao do PARAR e o «Saber mais» nao levam versao: repetem-se sem a ler.
   const { com } = baseDaFase4({});
   const { enviados, enviar } = enviador();
   const { versao_do_aviso: _v, ...semVersao } = REPETICAO;
-  await tratarDoEspelho("repeticao/2/x", semVersao, com, { enviar });
+  await tratarDoEspelho("repeticao/2/x", semVersao, com, { fila: FILA, enviar });
   assert.equal(enviados.length, 1);
 });
 
 test("**a repeticao nao sai se alguma coisa ja chegou ao cliente depois da falha** (criterio 8)", async () => {
   const { com, consultas } = baseDaFase4({ saiuDepois: true, vigente: "v1" });
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho("repeticao/2/x", REPETICAO, com, { enviar });
+  await tratarDoEspelho("repeticao/2/x", REPETICAO, com, { fila: FILA, enviar });
   assert.equal(enviados.length, 0);
   assert.equal(consultas.length, 1);
 });
@@ -438,10 +609,10 @@ test("**a ultima repeticao que falha e o que o painel ve: aviso_esgotado** (crit
   const { com } = baseDaFase4({ vigente: "v1" });
   const falha = async (): Promise<Resultado> => ({ ok: false, motivo: "SEND_FAILED", codigo: null }) as Resultado;
   const ultima = registo();
-  await tratarDoEspelho("repeticao/3/x", { ...REPETICAO, repeticao: 3, ultima: true }, com, { enviar: falha, log: ultima.log });
+  await tratarDoEspelho("repeticao/3/x", { ...REPETICAO, repeticao: 3, ultima: true }, com, { fila: FILA, enviar: falha, log: ultima.log });
   assert.deepEqual(ultima.linhas, [{ nivel: "error", outcome: "aviso_esgotado" }]);
   const meio = registo();
-  await tratarDoEspelho("repeticao/2/x", REPETICAO, com, { enviar: falha, log: meio.log });
+  await tratarDoEspelho("repeticao/2/x", REPETICAO, com, { fila: FILA, enviar: falha, log: meio.log });
   assert.deepEqual(meio.linhas, [{ nivel: "warn", outcome: "repeticao_do_aviso_falhou" }]);
 });
 
@@ -454,7 +625,7 @@ test("**a repeticao a um contacto que ja nao existe acaba a primeira, sem envio 
   const abertos: unknown[] = [];
   const r = registo();
   const ultima = { ...REPETICAO, repeticao: 3, ultima: true };
-  await tratarDoEspelho("repeticao/3/x", ultima, com, { enviar: levanta, log: r.log }, async (p) => (abertos.push(p), ABERTA));
+  await tratarDoEspelho("repeticao/3/x", ultima, com, { fila: FILA, enviar: levanta, log: r.log }, async (p) => (abertos.push(p), ABERTA));
   assert.deepEqual(r.linhas, [{ nivel: "info", outcome: "repeticao_dispensada_sem_contacto" }]);
   assert.equal(abertos.length, 0);
   assert.equal(consultas.length, 1);
@@ -465,7 +636,7 @@ test("**uma falha verdadeira da repeticao sobe para a fila, que volta a tentar**
   const emBaixo = async (): Promise<Resultado> => {
     throw new Error("connection timeout");
   };
-  await assert.rejects(tratarDoEspelho("repeticao/2/x", REPETICAO, com, { enviar: emBaixo }), /connection timeout/);
+  await assert.rejects(tratarDoEspelho("repeticao/2/x", REPETICAO, com, { fila: FILA, enviar: emBaixo }), /connection timeout/);
 });
 
 /** Uma passagem que abriu no Chatwoot. */
@@ -478,7 +649,7 @@ test("**o 2.o aviso esgotado na conversa abre a passagem como o Falar com a loja
     const { com, consultas, disparos } = baseDaFase4({ vigente: "v1", esgotados: 2, modo });
     const abertos: { handoffId: string; motivo: string; resumo: string }[] = [];
     const r = registo();
-    await tratarDoEspelho("repeticao/3/x", ULTIMA, com, { enviar: falha, log: r.log }, async (p) => {
+    await tratarDoEspelho("repeticao/3/x", ULTIMA, com, { fila: FILA, enviar: falha, log: r.log }, async (p) => {
       abertos.push(p);
       return ABERTA;
     });
@@ -498,7 +669,7 @@ test("**o 2.o aviso esgotado na conversa abre a passagem como o Falar com a loja
   const ids = new Set<string>();
   for (let i = 0; i < 2; i += 1) {
     const { com } = baseDaFase4({ vigente: "v1", esgotados: 2, modo: "bot" });
-    await tratarDoEspelho("repeticao/3/x", ULTIMA, com, { enviar: falha }, async (p) => (ids.add(p.handoffId), ABERTA));
+    await tratarDoEspelho("repeticao/3/x", ULTIMA, com, { fila: FILA, enviar: falha }, async (p) => (ids.add(p.handoffId), ABERTA));
   }
   assert.equal(ids.size, 1);
 });
@@ -506,7 +677,7 @@ test("**o 2.o aviso esgotado na conversa abre a passagem como o Falar com a loja
 test("a passagem degradada do tecto poe a conversa em humano ja", async () => {
   const falha = async (): Promise<Resultado> => ({ ok: false, motivo: "SEND_FAILED", codigo: null }) as Resultado;
   const { com, disparos } = baseDaFase4({ vigente: "v1", esgotados: 3, modo: "bot" });
-  await tratarDoEspelho("repeticao/3/x", { ...REPETICAO, repeticao: 3, ultima: true }, com, { enviar: falha }, async () => ({
+  await tratarDoEspelho("repeticao/3/x", { ...REPETICAO, repeticao: 3, ultima: true }, com, { fila: FILA, enviar: falha }, async () => ({
     externalId: "",
     repetido: false,
     estado: "degraded",
@@ -515,13 +686,62 @@ test("a passagem degradada do tecto poe a conversa em humano ja", async () => {
   // Uma passagem que ja existia (o job repetido depois de ela ser resolvida) nao mexe no modo (achado A1).
   for (const estado of ["resolved", "cancelled", "degraded"]) {
     const outra = baseDaFase4({ vigente: "v1", esgotados: 3, modo: "bot" });
-    await tratarDoEspelho("repeticao/3/x", { ...REPETICAO, repeticao: 3, ultima: true }, outra.com, { enviar: falha }, async () => ({
+    await tratarDoEspelho("repeticao/3/x", { ...REPETICAO, repeticao: 3, ultima: true }, outra.com, { fila: FILA, enviar: falha }, async () => ({
       externalId: "",
       repetido: true,
       estado,
     }) as never);
     assert.deepEqual(outra.disparos, [], estado);
   }
+});
+
+test("**o tecto dos avisos numa loja sem o atendimento configurado pausa e avisa, sem o botao do consentimento** (KAM-447)", async () => {
+  const falha = async (): Promise<Resultado> => ({ ok: false, motivo: "SEND_FAILED", codigo: null }) as Resultado;
+  for (const repetido of [false, true]) {
+    const { com, disparos } = baseDaFase4({ vigente: "v1", esgotados: 2, modo: "bot" });
+    const enviados: Pedido[] = [];
+    const enviar = async (p: Pedido): Promise<Resultado> => (enviados.push(p), falha());
+    await tratarDoEspelho("repeticao/3/x", { ...REPETICAO, repeticao: 3, ultima: true }, com, { fila: FILA, enviar }, async () => ({
+      externalId: "",
+      repetido,
+      estado: "degraded",
+      porConfigurar: true,
+    }));
+    assert.deepEqual(disparos, repetido ? [] : ["pausa_do_assistente"]);
+    const corpo = enviados[1]?.corpo;
+    if (repetido) assert.equal(corpo, undefined);
+    else assert.deepEqual(corpo, { tipo: "texto", texto: TEXTOS_POR_CONFIGURAR.aoCliente });
+  }
+});
+
+test("**a reabertura sem o atendimento configurado tira a conversa de humano, avisa e continua na fila** (KAM-447)", async () => {
+  const casos: [string, Error, string[], number][] = [
+    ["humano", new AtendimentoPorConfigurarError("a conta"), ["reabrir", "handoff_resolvido+pausa_do_assistente"], 1],
+    // Em `pausada` o cliente ja foi avisado, e sai de la a escrever.
+    ["pausada", new AtendimentoPorConfigurarError("a conta"), ["reabrir"], 0],
+    // Um provedor em baixo nao e uma loja por configurar.
+    ["humano", new ProvedorIndisponivelError("503"), ["reabrir"], 0],
+  ];
+  for (const [modo, erro, esperado, avisos] of casos) {
+    const { feito, com } = montagemFalsa(modo, undefined, undefined, { aoReabrir: erro });
+    const { enviados, enviar } = enviador();
+    await assert.rejects(tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { fila: FILA, enviar }), erro);
+    assert.deepEqual(feito, esperado, `${modo} ${erro.name}`);
+    assert.deepEqual(enviados.map((p) => p.idempotencyKey), avisos === 1 ? ["hnd:h1:por_configurar"] : []);
+  }
+});
+
+test("**a reabertura que passou a outro job acaba, e o aviso que levanta fica na fila** (KAM-447)", async () => {
+  const erro = new AtendimentoPorConfigurarError("a conta");
+  erro.passouAOutroJob = true;
+  const { feito, com } = montagemFalsa("humano", undefined, undefined, { aoReabrir: erro });
+  const jobs: string[] = [];
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, {
+    enviar: async () => { throw new Error("sem ligacao"); },
+    fila: { ...FILA, enfileirar: async (id) => (jobs.push(id), true) },
+  });
+  assert.deepEqual(feito, ["reabrir", "handoff_resolvido+pausa_do_assistente"]);
+  assert.deepEqual(jobs, ["mensagem:hnd:h1:por_configurar"]);
 });
 
 test("o tecto nao abre com um so esgotado, com a conversa ja com alguem, nem fora do aviso", async () => {
@@ -539,13 +759,13 @@ test("o tecto nao abre com um so esgotado, com a conversa ja com alguem, nem for
     const { com, disparos } = baseDaFase4(o);
     const abertos: unknown[] = [];
     const carga = { ...REPETICAO, repeticao: 3, ultima: true, ...troca };
-    await tratarDoEspelho("repeticao/3/x", carga, com, { enviar: falha }, async (p) => (abertos.push(p), ABERTA));
+    await tratarDoEspelho("repeticao/3/x", carga, com, { fila: FILA, enviar: falha }, async (p) => (abertos.push(p), ABERTA));
     assert.deepEqual(abertos, [], JSON.stringify(o));
     assert.deepEqual(disparos, [], JSON.stringify(o));
   }
   // Uma repeticao que nao e a ultima nao conta nada.
   const { com, consultas } = baseDaFase4({ vigente: "v1", esgotados: 9, modo: "bot" });
-  await tratarDoEspelho("repeticao/2/x", REPETICAO, com, { enviar: falha }, async () => ABERTA);
+  await tratarDoEspelho("repeticao/2/x", REPETICAO, com, { fila: FILA, enviar: falha }, async () => ABERTA);
   assert.equal(consultas.some(([s]) => s === SQL_AVISOS_ESGOTADOS), false);
 });
 
@@ -562,7 +782,7 @@ test("**o pedido que o HND nao recebeu abre-se quando ele volta** (criterio 10)"
   for (const modo of ["humano", "pausada"]) {
     const { com } = baseDaFase4({ modo });
     const abertos: unknown[] = [];
-    await tratarDoEspelho(`passagem/${PASSAGEM.handoff_id}`, PASSAGEM, com, {}, async (p) => {
+    await tratarDoEspelho(`passagem/${PASSAGEM.handoff_id}`, PASSAGEM, com, { fila: FILA }, async (p) => {
       abertos.push(p);
       return ABERTA;
     });
@@ -576,7 +796,7 @@ test("o pedido nao se abre outra vez, nem numa conversa que ja voltou ao bot, ne
   for (const o of [{ passagemExiste: true, modo: "humano" }, { modo: "bot" }, { modo: null }, { modo: "humano", parou: true }]) {
     const { com } = baseDaFase4(o);
     const abertos: unknown[] = [];
-    await tratarDoEspelho(`passagem/${PASSAGEM.handoff_id}`, { ...PASSAGEM, pedido_em: "2026-12-13T10:00:00.000Z" }, com, {}, async (p) => {
+    await tratarDoEspelho(`passagem/${PASSAGEM.handoff_id}`, { ...PASSAGEM, pedido_em: "2026-12-13T10:00:00.000Z" }, com, { fila: FILA }, async (p) => {
       abertos.push(p);
       return ABERTA;
     });
@@ -604,7 +824,7 @@ test("**o `humano` sem passagem volta a `bot` e o cliente e avisado, uma vez por
   const { com, disparos } = baseDaFase4({});
   const { enviados, enviar } = enviador();
   const { linhas, log } = registo();
-  await tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, com, { enviar, log });
+  await tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, com, { fila: FILA, enviar, log });
   assert.deepEqual(disparos, ["handoff_resolvido"]);
   assert.equal(enviados.length, 1);
   assert.equal((enviados[0]?.corpo as { texto: string }).texto, MSG_SEM_PASSAGEM);
@@ -616,7 +836,7 @@ test("**o `humano` sem passagem volta a `bot` e o cliente e avisado, uma vez por
 test("o `humano` que entretanto ganhou passagem nao volta nem e avisado", async () => {
   const { com, disparos } = baseDaFase4({ comPassagem: true });
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, com, { enviar });
+  await tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, com, { fila: FILA, enviar });
   assert.equal(enviados.length, 0);
   assert.equal(disparos.length, 0);
 });
@@ -625,22 +845,22 @@ test("**o aviso que nao sai lanca, e a repeticao do job (ja em `bot`) envia com 
   const falha = async (): Promise<Resultado> => ({ ok: false, motivo: "SEND_FAILED", codigo: 1 }) as Resultado;
   const primeira = baseDaFase4({});
   await assert.rejects(
-    tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, primeira.com, { enviar: falha }),
+    tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, primeira.com, { fila: FILA, enviar: falha }),
   );
   const repeticao = baseDaFase4({ naoMudou: true });
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, repeticao.com, { enviar });
+  await tratarDoEspelho("sem_passagem/" + V + "/7", { tenant_id: T, conversation_id: V, hora: 7 }, repeticao.com, { fila: FILA, enviar });
   assert.equal(enviados[0]?.idempotencyKey, `hnd:sem_passagem:${V}:7`);
   const turno = baseDaFase4({ modo: "bot" });
   await assert.rejects(
-    tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, turno.com, { enviar: falha }),
+    tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, turno.com, { fila: FILA, enviar: falha }),
   );
 });
 
 test("**o turno que o AGR perdeu de vez avisa o cliente em `bot`, e so em `bot`** (decisao 6A)", async () => {
   const { com } = baseDaFase4({ modo: "bot" });
   const { enviados, enviar } = enviador();
-  await tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, com, { enviar });
+  await tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, com, { fila: FILA, enviar });
   assert.equal(enviados.length, 1);
   assert.equal((enviados[0]?.corpo as { texto: string }).texto, MSG_ASSISTENTE_FALHOU);
   assert.equal(enviados[0]?.idempotencyKey, "agr:falhou:wamid.X");
@@ -648,7 +868,7 @@ test("**o turno que o AGR perdeu de vez avisa o cliente em `bot`, e so em `bot`*
   for (const modo of ["humano", "pausada", "dono", null]) {
     const fora = baseDaFase4({ modo });
     const e = enviador();
-    await tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, fora.com, { enviar: e.enviar });
+    await tratarDoEspelho("assistente_falhou/wamid.X", { tenant_id: T, conversation_id: V, wamid: "wamid.X" }, fora.com, { fila: FILA, enviar: e.enviar });
     assert.equal(e.enviados.length, 0, String(modo));
   }
 });
@@ -692,7 +912,7 @@ async function repetida(
   };
   const com = (async (_t: string, f: (x: never) => Promise<unknown>) => f(m as never)) as never;
   const log = { info: registar("info"), warn: registar("warn"), error: registar("error") } as never;
-  await tratarDoEspelho("mensagem/hnd/h-1/msg", carga, com, { enviar: enviar as never, log });
+  await tratarDoEspelho("mensagem/hnd/h-1/msg", carga, com, { fila: FILA, enviar: enviar as never, log });
   return { linhas, valores };
 }
 
@@ -788,6 +1008,6 @@ test("a repeticao larga a ligacao antes de enviar (KAM-487)", async () => {
   }) as never;
   let noEnvio = -1;
   const enviar = async () => ((noEnvio = presas), { ok: true, wamid: "w", repetido: false }) as never;
-  await tratarDoEspelho("mensagem/x", DEVIDA, com, { enviar });
+  await tratarDoEspelho("mensagem/x", DEVIDA, com, { fila: FILA, enviar });
   assert.equal(noEnvio, 0);
 });

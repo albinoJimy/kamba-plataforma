@@ -19,6 +19,7 @@ import { novaChave, type StorageProvider } from "../storage/index.ts";
 
 import { detectarFormato, dhash, softwareDeEdicao, softwareDoJpeg } from "./forense.ts";
 import { validarCampos, type Formas, FORMAS_POR_OMISSAO } from "./extracao.ts";
+import { PaginasAMaisError } from "./conversor.ts";
 import { descodificarPng, FicheiroInvalidoError } from "./png.ts";
 import { avaliar, motivoPublico, type Avaliacao, type DocumentoLido, type MotivoPublico } from "./regras.ts";
 import {
@@ -44,6 +45,7 @@ import {
   type Rasterizador,
   type Relogio,
   type RepositorioDeVerificacoes,
+  type Resultado,
   type TipoDeDocumento,
   type Verificacao,
 } from "./contrato.ts";
@@ -65,7 +67,7 @@ export const DIAS_DO_TECTO_NO_STO = 3650;
 export const FASES_QUE_RECEBEM: readonly string[] = ["kyc_pendente"];
 
 /** As fases mortas cujos documentos se purgam (critério 10). */
-export const FASES_PURGAVEIS: readonly string[] = ["rejeitado", "abandonado"];
+export const FASES_PURGAVEIS: readonly string[] = ["rejeitado", "abandonado", "cancelado"];
 
 /** Porque é que um carregamento foi recusado antes de ser lido. */
 export type MotivoDaRecusa = "caso" | "formato" | "tamanho" | "paginas" | "antivirus";
@@ -182,8 +184,21 @@ export class ServicoKyc {
     this.#agora = d.relogio ?? (() => new Date());
   }
 
-  /** Recebe um documento. Ver a nota do módulo. */
-  async receber(onboardingId: string, tipo: TipoDeDocumento, bytes: Uint8Array): Promise<Recebido> {
+  /**
+   * Recebe um documento. Ver a nota do módulo.
+   *
+   * `comPessoa`: há uma pessoa da KAMBÁ com o caso aberto, e pediu este documento (KAM-531). Um terceiro
+   * ilegível não rejeita então o registo sozinho: quem decide é ela.
+   *
+   * `aindaServe`: pergunta-se outra vez depois de ler, que demora, e antes de guardar. Uma pessoa que
+   * decidiu entretanto decidiu sem este documento, e ele já não entra (KAM-531).
+   */
+  async receber(
+    onboardingId: string,
+    tipo: TipoDeDocumento,
+    bytes: Uint8Array,
+    o: { readonly comPessoa?: boolean; readonly aindaServe?: () => Promise<boolean> } = {},
+  ): Promise<Recebido> {
     const d = this.#d;
     const caso = await d.casos.porId(onboardingId);
     if (caso === null || !FASES_QUE_RECEBEM.includes(caso.fase)) return { estado: "recusado", motivo: "caso" };
@@ -193,18 +208,20 @@ export class ServicoKyc {
 
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     const ja = await d.verificacoes.porSha(onboardingId, sha256);
-    if (ja !== null && ja.resultado === "ilegivel") {
+    if (ja !== null && ja.resultado === "ilegivel" && ja.tipo === tipo) {
       // O mesmo ficheiro ilegível outra vez: não conta, e também não é «lido»
       // — dizer «lido» ao dono era sucesso sobre um documento que não se leu
       // (achado A10).
       return {
         estado: "novo_carregamento",
         verificacao: ja,
-        restantes: this.#l.pedidosDeNovoCarregamento + 1 - (await this.#ilegiveis(onboardingId, tipo)),
+        restantes: Math.max(0, this.#l.pedidosDeNovoCarregamento + 1 - (await this.#ilegiveis(onboardingId, tipo))),
         motivoPublico: "ilegivel",
       };
     }
-    if (ja !== null) return { estado: "lido", verificacao: ja, repetido: true };
+    if (ja !== null && ja.resultado !== "ilegivel") return { estado: "lido", verificacao: ja, repetido: true };
+    // Um ilegível posto no sítio errado lê-se outra vez no sítio certo (KAM-531): sem isto, quem só tem
+    // aquele ficheiro nunca o conseguia entregar.
 
     const av = await d.antivirus.verificar(bytes);
     if (!av.limpo) return { estado: "recusado", motivo: "antivirus" };
@@ -214,6 +231,7 @@ export class ServicoKyc {
       r = await d.rasterizador.rasterizar(bytes, formato);
     } catch (e) {
       if (e instanceof FicheiroInvalidoError) return { estado: "recusado", motivo: "formato" };
+      if (e instanceof PaginasAMaisError) return { estado: "recusado", motivo: "paginas" };
       throw e;
     }
     if (r.paginas.length === 0) return { estado: "recusado", motivo: "formato" };
@@ -221,16 +239,17 @@ export class ServicoKyc {
 
     const agora = this.#agora();
     const ctx = { tenantId: caso.tenantId };
-    const chave = novaChave(ctx, CLASSE_DO_DOCUMENTO, agora);
-    await d.armazem.put(ctx, chave, bytes, {
-      contentType: formato === "pdf" ? "application/pdf" : `image/${formato}`,
-      classe: CLASSE_DO_DOCUMENTO,
-      retainUntil: new Date(agora.getTime() + DIAS_DO_TECTO_NO_STO * 86_400_000),
-    });
+    const chave = ja?.docRef ?? novaChave(ctx, CLASSE_DO_DOCUMENTO, agora);
 
     const marcas: Marca[] = [];
-    const phash = dhash(r.paginas[0]!);
-    if (await d.verificacoes.phashVistoNoutroCaso(onboardingId, phash, this.#l.hammingMaximo)) {
+    // **Um PDF com texto só se compara octeto a octeto** (KAM-531, decisão do fundador de 2026-12-27): o
+    // resumo visual de dois extractos do mesmo banco é o mesmo, e a regra acusava o segundo dono.
+    const phash = r.digital === true ? null : dhash(r.paginas[0]!);
+    if (
+      phash === null
+        ? await d.verificacoes.ficheiroVistoNoutroCaso(onboardingId, sha256)
+        : await d.verificacoes.phashVistoNoutroCaso(onboardingId, phash, this.#l.hammingMaximo)
+    ) {
       marcas.push("imagem_reutilizada");
     }
     if (softwareDeEdicao(r.software)) marcas.push("software_de_edicao");
@@ -249,13 +268,7 @@ export class ServicoKyc {
     } catch (e) {
       if (e instanceof VisaoNaoAutorizadaError) marcas.push("visao_recusada");
       else if (e instanceof OrcamentoExcedidoError) marcas.push("orcamento_excedido");
-      else {
-        // Uma avaria do motor não deixa o documento no STO sem linha que o
-        // refira: a purga só vê objectos com linha, e um órfão ficava os dez
-        // anos do tecto (achado A5). O erro que sobe é o original.
-        await d.armazem.delete(ctx, { key: chave, tamanho: bytes.length, sha256 }).catch(() => undefined);
-        throw e;
-      }
+      else throw e;
     }
 
     // Ilegível: um campo exigido que não veio, ou veio e não se lê. Um campo
@@ -274,18 +287,31 @@ export class ServicoKyc {
     if (ilegivel) marcas.push("ilegivel");
 
     const claro = new TextEncoder().encode(JSON.stringify(conteudo));
-    const { verificacao, repetida } = await d.verificacoes.inserir({
-      onboardingId,
-      tipo,
-      docRef: chave,
-      sha256,
-      phash,
-      extraidoCifrado: await d.cifra.cifrar(claro, `${onboardingId}:${tipo}`),
-      flags: marcas,
-      resultado: ilegivel ? "ilegivel" : "pendente",
-      versaoRegras: VERSAO_DAS_REGRAS,
-      custoMicroUsd,
-    });
+    const extraidoCifrado = await d.cifra.cifrar(claro, `${onboardingId}:${tipo}`);
+    if (o.aindaServe !== undefined && !(await o.aindaServe())) return { estado: "recusado", motivo: "caso" };
+    const resultado: Resultado = ilegivel ? "ilegivel" : "pendente";
+    let verificacao: Verificacao;
+    let repetida = false;
+    if (ja !== null) {
+      verificacao = await d.verificacoes.reler(ja.id, { tipo, extraidoCifrado, flags: marcas, resultado });
+    } else {
+      // O ficheiro guarda-se só agora, colado à linha que o refere: a purga só vê objectos com linha, e um
+      // órfão ficava os dez anos do tecto (achado A5, e KAM-531). Se a linha não entrar, apaga-se.
+      await d.armazem.put(ctx, chave, bytes, {
+        contentType: formato === "pdf" ? "application/pdf" : `image/${formato}`,
+        classe: CLASSE_DO_DOCUMENTO,
+        retainUntil: new Date(agora.getTime() + DIAS_DO_TECTO_NO_STO * 86_400_000),
+      });
+      try {
+        ({ verificacao, repetida } = await d.verificacoes.inserir({
+          onboardingId, tipo, docRef: chave, sha256, phash, extraidoCifrado, flags: marcas, resultado,
+          versaoRegras: VERSAO_DAS_REGRAS, custoMicroUsd,
+        }));
+      } catch (e) {
+        await d.armazem.delete(ctx, { key: chave, tamanho: bytes.length, sha256 }).catch(() => undefined);
+        throw e;
+      }
+    }
     if (repetida) {
       // Corrida de dois carregamentos do mesmo ficheiro: o segundo objecto no
       // STO não tem linha que o refira, e apaga-se.
@@ -295,14 +321,14 @@ export class ServicoKyc {
     if (!ilegivel) return { estado: "lido", verificacao, repetido: false };
 
     const ilegiveis = await this.#ilegiveis(onboardingId, tipo);
-    if (ilegiveis > this.#l.pedidosDeNovoCarregamento) {
+    if (ilegiveis > this.#l.pedidosDeNovoCarregamento && o.comPessoa !== true) {
       await d.casos.marcarFase(onboardingId, "rejeitado");
       return { estado: "rejeitado", verificacao, motivoPublico: "ilegivel" };
     }
     return {
       estado: "novo_carregamento",
       verificacao,
-      restantes: this.#l.pedidosDeNovoCarregamento - ilegiveis + 1,
+      restantes: Math.max(0, this.#l.pedidosDeNovoCarregamento - ilegiveis + 1),
       motivoPublico: "ilegivel",
     };
   }
@@ -353,11 +379,9 @@ export class ServicoKyc {
       (v) => v.resultado === avaliacao.resultado && v.score === avaliacao.score,
     );
     if (!igual) {
-      await d.verificacoes.decidir(
-        verificacoes.map((v) => v.id),
-        avaliacao.resultado,
-        avaliacao.score,
-      );
+      // A decisão grava-se **depois** de o caso estar na fila (KAM-531): ao contrário, uma fila que
+      // falhasse deixava os documentos decididos e ninguém a olhar para eles, porque a volta seguinte só
+      // pega no que está por decidir. Repetir o envio não abre segundo caso.
       if (avaliacao.resultado === "fila") {
         await d.fila.enviar({
           onboardingId,
@@ -367,6 +391,11 @@ export class ServicoKyc {
         });
         await d.casos.marcarFase(onboardingId, "em_revisao");
       }
+      await d.verificacoes.decidir(
+        verificacoes.map((v) => v.id),
+        avaliacao.resultado,
+        avaliacao.score,
+      );
     }
     // **Um `k1_ok` pede a aprovação à base, sempre** (KAM-092) — também quando
     // as verificações já diziam `k1_ok` (`igual`): o agregador pode ter faltado
@@ -406,19 +435,27 @@ export class ServicoKyc {
     );
   }
 
-  /** Apaga os documentos e esquece os campos dos casos mortos há mais de D+30. */
+  /**
+   * Apaga os documentos e esquece os campos dos casos mortos há mais de D+30. Um que falhe não pára os
+   * outros: levanta-se no fim, e a volta seguinte repete-o.
+   */
   async purgar(mortos: CasosMortos): Promise<number> {
     const d = this.#d;
     const limite = new Date(this.#agora().getTime() - this.#l.diasAtePurga * 86_400_000);
     let apagados = 0;
+    let falhou: unknown;
     for (const m of await mortos.mortosAte(limite)) {
-      const vs = (await d.verificacoes.doCaso(m.onboardingId)).filter((v) => v.extraidoCifrado !== null);
-      for (const v of vs) {
-        await d.armazem.delete({ tenantId: m.tenantId }, { key: v.docRef, tamanho: 0, sha256: v.sha256 });
-        apagados++;
+      try {
+        for (const v of (await d.verificacoes.doCaso(m.onboardingId)).filter((x) => x.extraidoCifrado !== null)) {
+          await d.armazem.delete({ tenantId: m.tenantId }, { key: v.docRef, tamanho: 0, sha256: v.sha256 });
+          await mortos.esquecer([v.id]);
+          apagados++;
+        }
+      } catch (e) {
+        falhou ??= e;
       }
-      if (vs.length > 0) await mortos.esquecer(vs.map((v) => v.id));
     }
+    if (falhou !== undefined) throw falhou;
     return apagados;
   }
 

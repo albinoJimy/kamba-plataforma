@@ -126,3 +126,33 @@ export {
   SQL_TRANSITAR,
   SQL_VOLTAR_AO_PONTO,
 } from "./consultas.ts";
+
+export {
+  ACTOR_DO_SEM_DONO,
+  LeituraIncompletaError,
+  MARGEM_SEM_DONO_H,
+  SQL_AUDITAR_SEM_DONO,
+  SQL_REFERENCIAS_DO_COFRE,
+  SQL_REGISTAR_SEM_DONO,
+  SQL_REVOGADO_SEM_DONO,
+  TECTO_SEM_DONO,
+  voltaDoSemDono,
+} from "./sem_dono.ts";
+export type { PortasDoSemDono, ResultadoDoSemDono } from "./sem_dono.ts";
+
+export {
+  ESPERAS_DO_REGISTO_MIN,
+  PEDIDOS_EM_72H,
+  REGISTOS_POR_VOLTA,
+  SQL_HERDAR_REGISTO,
+  SQL_NUMERO_POR_REGISTAR,
+  SQL_PINS_DE_ENCERRADAS,
+  SQL_REGISTO_ANTERIOR,
+  SQL_RECLAMAR_POR_REGISTAR,
+  SQL_REGISTADO,
+  SQL_REGISTO_FALHADO,
+  apagarPinsDeEncerradas,
+  motivoDoRegisto,
+  registarNumeros,
+} from "./registo.ts";
+export type { OpcoesDoRegisto, VoltaDoRegisto } from "./registo.ts";

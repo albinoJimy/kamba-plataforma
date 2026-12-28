@@ -185,7 +185,7 @@ export class OnboardingsEmMemoria implements OnboardingsDaRevisao {
   /** As aprovações pedidas, com o actor, pela ordem. */
   readonly aprovacoes: { readonly id: string; readonly evento: EventoDeAprovacao; readonly actor: string }[] = [];
 
-  async marcarFase(id: string, fase: "rejeitado" | "kyc_pendente"): Promise<boolean> {
+  async marcarFase(id: string, fase: "rejeitado" | "kyc_pendente" | "em_revisao"): Promise<boolean> {
     const c = this.casos.get(id);
     if (c === undefined) return false;
     this.casos.set(id, { ...c, fase });

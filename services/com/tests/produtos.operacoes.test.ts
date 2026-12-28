@@ -1139,6 +1139,42 @@ test("KAM-209: um rascunho sem categoria guarda a que a oferta tem, e mudar a ca
   assert.equal(escritas[0]?.parametros.at(-1), "beleza");
 });
 
+test("KAM-454: o nome e a categoria deixam uma linha, o modo do stock a dele, e o mesmo valor nenhuma", async () => {
+  const casos: readonly [Record<string, unknown>, readonly string[]][] = [
+    [{}, []],
+    [{ nome: "Arroz agulha" }, ["product.update"]],
+    [{ categoria: "beleza" }, ["product.update"]],
+    [{ nome: "Arroz agulha", categoria: "beleza" }, ["product.update"]],
+    [{ atributos: { preco_tipo: "fixo", preco_minor: 1_250_000, stock_modo: "indicativo" } }, ["stock.adjust"]],
+    [
+      { nome: "Arroz agulha", atributos: { preco_tipo: "fixo", preco_minor: 1_300_000, stock_modo: "indicativo" } },
+      ["price.update", "product.update", "stock.adjust"],
+    ],
+  ];
+  for (const [muda, esperadas] of casos) {
+    const { cliente, visto } = base();
+    const r = await adaptadorRegisto(deps(cliente), () => AGORA).upsertProductDraft(ctx(), {
+      sku: SKU,
+      nome: "Arroz 5 kg",
+      atributos: { preco_tipo: "fixo", preco_minor: 1_250_000, stock_modo: "garantido" },
+      ...muda,
+    });
+    assert.equal(r.tipo, "ok");
+    assert.deepEqual(visto.auditorias.map((a) => a[3]), esperadas, JSON.stringify(muda));
+  }
+});
+
+test("KAM-454: um nome nao consegue fingir outro campo nem outro separador no texto do resumo", async () => {
+  const { cliente, visto } = base();
+  const nome = 'A",categoria=beleza\u001fB';
+  await adaptadorRegisto(deps(cliente), () => AGORA).upsertProductDraft(ctx(), {
+    sku: SKU, nome, atributos: { preco_tipo: "fixo", preco_minor: 1_250_000, stock_modo: "garantido" },
+  });
+  const texto = String(visto.auditorias[0]?.at(-1));
+  assert.equal(texto.split("\u001f").length, 5);
+  assert.ok(texto.includes('nome="A\\",categoria=beleza\\u001fB"'), texto);
+});
+
 test("KAM-209: o rascunhoDoDraft le a categoria do ProductDraft", () => {
   const atributos = { preco_tipo: "fixo", preco_minor: "100" };
   assert.equal(rascunhoDoDraft({ sku: "a", nome: "b", categoria: "moda", atributos })?.categoria, "moda");

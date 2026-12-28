@@ -88,6 +88,7 @@ from ..vendedor.resposta import _blocos_dos_dados
 from ..vendedor.textos import BOTAO_HUMANO, MSG_SO_TEXTO
 from ...orcamento import regras
 from ...orcamento.regras import NOME_NEUTRO
+from . import aprovacao
 from . import catalogo
 from . import social
 from .arestas import INTENCOES
@@ -209,6 +210,9 @@ def classify(deps: Dependencias):
         if botao == BOTAO_HUMANO:
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         texto = _texto_do_cliente(estado)
+        if await aprovacao.e_resposta(deps, estado, botao, texto):
+            # KAM-432: o botao do aviso, ou «aceitar» e o numero do pedido.
+            return {"intent": aprovacao.INTENCAO}
         if catalogo.e_do_catalogo(estado, texto):
             # KAM-119: um botao do catalogo, uma foto, ou uma referencia `PRD-…`.
             return {"intent": "catalogo"}
@@ -305,6 +309,9 @@ def classify(deps: Dependencias):
             # `tool_audit` por turno destes, e num tenant sem o modulo e um
             # `ENTITLEMENT_DENIED` — o preco de nao guardar estado proprio.
             resolvida = "catalogo"
+        if resolvida == "outro" and await aprovacao.fala_dos_pendentes(deps, estado, _sem_acentos(texto)):
+            # KAM-432: um «sim» sem numero mostra os pedidos por aceitar, e nao aceita nenhum.
+            resolvida = aprovacao.INTENCAO
         delta: dict[str, Any] = {"intent": resolvida}
         if resolvida == "humano":
             delta["handoff_motivo"] = MOTIVO_PEDIDO
@@ -572,6 +579,8 @@ def confirm(deps: Dependencias):
         if estado.get("intent") == "confirmar_pagamento":
             # KAM-318, aresta 39: o valor do dono a `manual_confirmar`.
             return await _confirmar_pagamento(deps, estado)
+        if estado.get("intent") == aprovacao.INTENCAO:
+            return await aprovacao.tratar(deps, estado, _botao_do_turno(estado), _texto_do_cliente(estado))
         porta = deps.accoes_do_dono
         if porta is None:
             return _resposta_estatica(MSG_CONFIRMACAO_INDISPONIVEL)
@@ -677,7 +686,7 @@ async def _recusar_pagamento(
             if pedido is None:
                 return _resposta_estatica(MSG_PAGAMENTO_NAO_ENCONTRADO)
             if pedido.pendente is None:
-                frase = MSG_NUMERARIO_JA_PAGO if pedido.pago else MSG_NUMERARIO_FECHADO
+                frase = _ja_nao_se_recebe(pedido)
                 return _resposta_estatica(frase.format(numero_publico=numero))
             alvo = pedido.pendente
         recusada = await porta.recusar(
@@ -701,6 +710,12 @@ async def _numerario(
         return await porta.numerario(estado["tenant_id"], estado["contact_id"], numero)
     except Exception:  # noqa: BLE001 — a frase da base em baixo sai do `confirm`
         return pagamento_manual.NumerarioDoPedido(numero, None)
+
+
+def _ja_nao_se_recebe(pedido: pagamento_manual.NumerarioDoPedido) -> str:
+    if pedido.por_outra:
+        return MSG_PAGO_POR_OUTRA
+    return MSG_NUMERARIO_JA_PAGO if pedido.pago else MSG_NUMERARIO_FECHADO
 
 
 async def _fala_de_numerario(
@@ -772,7 +787,7 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
             else await porta.numerario(estado["tenant_id"], estado["contact_id"], numero)
         )
         if em_numerario is not None and em_numerario.pendente is None:
-            frase = MSG_NUMERARIO_JA_PAGO if em_numerario.pago else MSG_NUMERARIO_FECHADO
+            frase = _ja_nao_se_recebe(em_numerario)
             return _resposta_estatica(frase.format(numero_publico=em_numerario.numero_publico))
         if em_numerario is not None:
             alvos = [em_numerario.pendente]
@@ -1062,6 +1077,10 @@ MSG_NUMERARIO_VALOR_NAO_BATE: Final = (
     "que recebeu."
 )
 MSG_NUMERARIO_JA_PAGO: Final = "O pedido {numero_publico} já está pago."
+MSG_PAGO_POR_OUTRA: Final = (
+    "O pedido {numero_publico} já está pago por outro meio. Se também recebeu "
+    "este dinheiro, devolva-o ao cliente."
+)
 MSG_NUMERARIO_FECHADO: Final = (
     "O pedido {numero_publico} já não espera pagamento: o prazo passou, ou foi "
     "cancelado. Se o cliente ainda o quer, tem de fazer outro pedido."

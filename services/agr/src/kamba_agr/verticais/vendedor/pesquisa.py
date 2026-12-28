@@ -28,6 +28,7 @@ from .apoio import (
 from .arestas import (
     NADA_COM_TUDO,
     NADA_NESSE_PRECO,
+    PELA_DESCRICAO,
     PERGUNTAS_DO_IDX,
     PESQUISA_EXPIRADA,
     QUAL_DAS_OPCOES,
@@ -248,10 +249,10 @@ def _proxima_continuacao(
 
 
 def aviso_dos_filtros(resultado: Any) -> str | None:
-    """O aviso de uma pesquisa que largou filtros do pedido, ou `None` (KAM-386)."""
+    """O aviso de uma pesquisa que largou filtros do pedido (KAM-386), ou que achou pela descricao (KAM-415)."""
     largados = resultado.data.get("filtros_largados")
     if not largados:
-        return None
+        return PELA_DESCRICAO if resultado.data.get("descrito") else None
     return NADA_NESSE_PRECO if tuple(largados) == ("preco",) else NADA_COM_TUDO
 
 

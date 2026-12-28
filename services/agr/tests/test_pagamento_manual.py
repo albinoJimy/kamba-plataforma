@@ -144,7 +144,7 @@ class TestADeclaracao(_ComCursor):
 
     def _respostas(self, cobrancas, repetida=False, dono=(DONO,), accao=(ACCAO,), metodo="manual"):
         return {
-            pm.SQL_COBRANCAS_DO_CONTACTO: [[(*c, metodo) for c in cobrancas]],
+            pm.SQL_COBRANCAS_DO_CONTACTO: [[(*c[:3], metodo, c[3:] == ("a nascer",)) for c in cobrancas]],
             pm.SQL_DONO_DO_TENANT: [dono],
             pm.accoes.SQL_PROPOR: [accao],
             pm.accoes.SQL_ACCAO_DA_REF: [(ACCAO,)],
@@ -278,6 +278,26 @@ class TestAEscolhaDaCobranca(_ComCursor):
         declaracao, cursor = self._declarar(tres)
         self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO))
         self.assertEqual(cursor.sqls(), [pm.SQL_COBRANCAS_DO_CONTACTO])
+
+    def test_com_outro_pedido_a_nascer_pergunta_qual(self) -> None:
+        """KAM-535: o primeiro a espera ou ja declarado, e o segundo ainda por chegar a `aguarda_pagamento`."""
+        nascente = (OUTRA, OUTRO_NUMERO, "emitida", "a nascer")
+        for estado in ("emitida", "pendente_confirmacao"):
+            for escolher in (True, False):
+                for pedido in (None, "M9N2B3C4"):
+                    with self.subTest(estado=estado, escolher=escolher, pedido=pedido):
+                        declaracao, cursor = self._declarar(
+                            [nascente, (COBRANCA, NUMERO, estado)], pedido=pedido, escolher=escolher
+                        )
+                        self.assertEqual(declaracao, pm.Declaracao(pm.QUAL_PEDIDO, a_nascer=(OUTRO_NUMERO,)))
+                        self.assertNotIn(pm.SQL_MANUAL_DECLARAR, cursor.sqls())
+        declaracao, _cursor = self._declarar([nascente, (COBRANCA, NUMERO, "emitida")], pedido=NUMERO)
+        self.assertEqual((declaracao.desfecho, declaracao.numero_publico), (pm.DECLARADO, NUMERO))
+
+    def test_so_com_um_pedido_a_nascer_nao_ha_o_que_declarar(self) -> None:
+        with self.assertRaises(pm.PagamentoManualRecusadoError) as erro:
+            self._declarar([(OUTRA, OUTRO_NUMERO, "emitida", "a nascer")])
+        self.assertEqual(erro.exception.codigo, pm.SEM_COBRANCA_MANUAL)
 
     def test_o_pedido_de_uma_declarada_continua_ja_declarado(self) -> None:
         dois = [(COBRANCA, NUMERO, "pendente_confirmacao"), (OUTRA, OUTRO_NUMERO, "emitida")]
@@ -541,16 +561,21 @@ class TestONumerario(_ComCursor):
                 )
 
     def test_o_que_ja_nao_se_recebe(self) -> None:
-        for cobranca, encomenda, pago in (
-            ("paga", "paga", True),
-            ("expirada", "expirada", False),
-            ("anulada", "cancelada", False),
-            ("emitida", "cancelada", False),
+        for cobranca, encomenda, pago, por_outra in (
+            ("paga", "paga", True, False),
+            ("paga", "reembolsada", True, False),
+            ("expirada", "expirada", False, False),
+            ("anulada", "cancelada", False, False),
+            ("emitida", "cancelada", False, False),
+            # KAM-555: pagou a referencia antiga, e esta anulou-se, ou ainda se vai anular.
+            ("cancelada", "paga", True, True),
+            ("emitida", "paga", True, True),
+            ("cancelada", "entregue", True, True),
         ):
             with self.subTest(cobranca=cobranca, encomenda=encomenda):
                 self.assertEqual(
                     self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, None, *MANUAL, None)),
-                    pm.NumerarioDoPedido(NUMERO, None, pago=pago),
+                    pm.NumerarioDoPedido(NUMERO, None, pago=pago, por_outra=por_outra),
                 )
 
     def test_o_que_nao_e_numerario_nao_e_daqui(self) -> None:
@@ -1088,6 +1113,16 @@ class TestODonoConfirma(unittest.TestCase):
                 self.assertEqual(porta.confirmacoes, [])
         _final, dito = self._turno(self._em_numerario(pago=True, aberto=False), f"{NUMERO} pago")
         self.assertEqual(dito, nos_do_dono.MSG_NUMERARIO_JA_PAGO.format(numero_publico=NUMERO))
+
+    def test_pago_por_outra_cobranca_manda_devolver_o_dinheiro(self) -> None:
+        """KAM-555: lia que o prazo passou e que o cliente tinha de fazer outro pedido, com o pedido pago."""
+        for texto in (f"{NUMERO} 25000", f"{NUMERO} pago"):
+            with self.subTest(texto):
+                porta = PortaEmMemoria([])
+                porta.em_numerario = {NUMERO: pm.NumerarioDoPedido(NUMERO, None, pago=True, por_outra=True)}
+                _final, dito = self._turno(porta, texto)
+                self.assertEqual(dito, nos_do_dono.MSG_PAGO_POR_OUTRA.format(numero_publico=NUMERO))
+                self.assertEqual(porta.confirmacoes, [])
 
     def test_o_retido_em_numerario_diz_o_que_fazer(self) -> None:
         porta = self._em_numerario()

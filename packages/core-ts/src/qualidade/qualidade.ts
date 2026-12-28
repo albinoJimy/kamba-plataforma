@@ -75,6 +75,7 @@ import {
   SQL_ESCREVER_QUALIDADE,
   SQL_MARCAR_TEMPLATES,
   SQL_PAUSAR_TEMPLATE,
+  SQL_QUALIDADE_DO_TEMPLATE,
   SQL_REGISTAR_TRANSICAO,
   SQL_REPOR,
   SQL_RESTRINGIR,
@@ -319,8 +320,10 @@ export class GestaoDeCanal {
   /**
    * Trata um `message_template_quality_update` (critério 5).
    *
-   * Pausa **localmente** o template afectado: a Meta não pausou nada, nós é que
-   * deixamos de enviar. O `decidir` do KAM-015 recusa um template cujo `status`
+   * Pausa **localmente** o template que ficou a vermelho: a Meta não pausou nada, nós é que
+   * deixamos de enviar. **Só o vermelho** (KAM-441): pausava com qualquer valor, e um template que
+   * melhorava deixava de sair. Os outros valores escrevem a qualidade, e um verde ou amarelo repõe o que
+   * esta pausa parou; o que a Meta pausou volta com o aviso dela. O registo leva o nome e o idioma. O `decidir` do KAM-015 recusa um template cujo `status`
    * não seja `approved`, e é por aí que a pausa tem efeito.
    */
   async qualidadeDoTemplate(
@@ -338,17 +341,18 @@ export class GestaoDeCanal {
       canal,
       "message_template_quality_update",
       null,
-      bruto,
+      `${nome}:${idioma}:${bruto}`,
       eventKey,
     );
-    if (!registou) return false;
+    const qualidade = traduzirQualidade(bruto);
+    if (!registou || qualidade === null) return false;
+    const alvo = [canal.tenantId, nome, idioma, qualidade];
+    if (qualidade !== "red") {
+      await this.#bd.query(SQL_QUALIDADE_DO_TEMPLATE, alvo);
+      return false;
+    }
 
-    const linhas = await this.#bd.query(SQL_PAUSAR_TEMPLATE, [
-      canal.tenantId,
-      nome,
-      idioma,
-      traduzirQualidade(bruto),
-    ]);
+    const linhas = await this.#bd.query(SQL_PAUSAR_TEMPLATE, alvo);
     const pausado = linhas.rows.length > 0;
     if (pausado) {
       this.#log?.warn({ outcome: "template_pausado", tenant_id: tenantId });

@@ -57,9 +57,9 @@ diferencas:
     difere: só em staging
     estado: aceite
     razao: >-
-      Os segredos do Chatwoot da loja de ensaio, que não existe em produção. São um por loja, e a forma de
-      os dar a uma loja real está por fazer (`docs/evidencia/KAM-428.md`): até lá, a passagem a uma pessoa
-      só funciona na loja de ensaio.
+      Os segredos do Chatwoot da loja de ensaio, que não existe em produção. Em produção os de cada
+      loja lêem-se do projecto deles no Doppler, e o comando que lá os põe é o do KAM-448
+      (`docs/runbooks/atendimento-de-uma-loja.md`). Falta criar o projecto.
     credor: KAM-333
   - eixo: variavel
     nomes:
@@ -89,7 +89,6 @@ diferencas:
       - "com:NO_PROXY"
       - "gwy:NO_PROXY"
       - "litellm:NO_PROXY"
-      - "onboarding-lote:NO_PROXY"
       - "onboarding-web:NO_PROXY"
       - "prometheus:NO_PROXY"
       - "worker-canal-consumidor:NO_PROXY"
@@ -190,6 +189,28 @@ diferencas:
       KAM-353 (D1 do fundador, 2026-12-15): ligada só em `staging`, e medida lá pelo KAM-360. Falta a
       ordem dele para a ligar em produção.
     credor: KAM-353
+  - eixo: variavel
+    nomes:
+      - "onboarding-lote:KAMBA_PROVISIONAMENTO"
+    difere: valor diferente
+    staging: "ligado"
+    producao: "desligado"
+    estado: em_falta
+    razao: >-
+      KAM-530: a criação da loja a partir do registo aprovado, ligada só em `staging`, para medir. Falta a medição
+      e a ordem do fundador para produção.
+    credor: KAM-530
+  - eixo: variavel
+    nomes:
+      - "onboarding-lote:KAMBA_LLM_MENSALIDADE_USD_FREE"
+    difere: valor diferente
+    staging: "49"
+    producao: "${*:-}"
+    estado: em_falta
+    razao: >-
+      KAM-530: a mensalidade em dólares, de que sai o tecto de IA de cada loja nova. Os 49 são *proposta*: os
+      45 000 Kz do fundador ao câmbio de 913. Em produção entra com a ordem de ligar.
+    credor: KAM-530
   - eixo: variavel
     nomes:
       - "com:KAMBA_DEFINICOES_DA_LOJA"
@@ -419,6 +440,15 @@ diferencas:
     credor: KAM-416
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_AVISOS_FORA_DA_JANELA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-553: fora das 24 horas o aviso do pedido sai pela mensagem-modelo dele. Falta medir em `staging`,
+      a Meta aprovar as treze na conta de cada loja e a ordem do fundador para produção: cada uma paga-se.
+    credor: KAM-553
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_MENU_DE_ENTRADA"
     difere: só em staging
     estado: em_falta
@@ -513,6 +543,17 @@ diferencas:
     credor: KAM-399
   - eixo: variavel
     nomes:
+      - "com:COM_APROVACAO_DO_DONO"
+      - "onboarding-web:COM_APROVACAO_DO_DONO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-432: a loja aceita ou recusa uma encomenda antes de o cliente a pagar. Pede a
+      `KAMBA_AVISOS_AO_DONO`, que é como o pedido lhe chega ao WhatsApp. Falta medir em `staging`, aprovar os
+      textos e a ordem do fundador para produção.
+    credor: KAM-432
+  - eixo: variavel
+    nomes:
       - "com:COM_SAIDA_E_ENTREGA"
       - "com-pagamentos:COM_SAIDA_E_ENTREGA"
       - "onboarding-web:COM_SAIDA_E_ENTREGA"
@@ -569,6 +610,18 @@ diferencas:
     credor: KAM-412
   - eixo: variavel
     nomes:
+      - "worker-canal-consumidor:KAMBA_AVISOS_DA_META"
+      - "worker-canal-entrada:KAMBA_AVISOS_DA_META"
+      - "worker-canal-hnd:KAMBA_AVISOS_DA_META"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-441: um aviso da Meta de restrição, qualidade ou desligação pára o que a Meta proíbe, e o dono e a
+      operação sabem-no. Sem ela o aviso só se guarda, e o envio é o de antes. Liga-se nos três ao mesmo tempo. Falta medir em `staging`, aprovar os textos e a ordem do
+      fundador para produção.
+    credor: KAM-441
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_AVISOS_AO_DONO"
       - "onboarding-web:KAMBA_AVISOS_AO_DONO"
     difere: só em staging
@@ -622,6 +675,16 @@ diferencas:
       KAM-391: o stock por loja ou armazém. Falta medir em `staging` e a ordem do fundador para produção; o
       `com` exige a `COM_STOCK_DO_DONO`.
     credor: KAM-391
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_PESQUISA_POR_DESCRICAO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-415: a pesquisa por aquilo que o artigo faz e pelos outros nomes dele. Falta medir em `staging`, dois
+      falantes reverem a lista de usos, aprovar o texto e a ordem do fundador para produção. Só vale com a
+      `KAMBA_FILTROS_DA_PESQUISA`.
+    credor: KAM-415
   - eixo: variavel
     nomes:
       - "com:COM_VARIANTES"
@@ -698,6 +761,28 @@ diferencas:
     razao: >-
       KAM-443: o endereço e a credencial do `gwy-canais`, que produção não corre.
     credor: KAM-102
+  - eixo: variavel
+    nomes:
+      - "onboarding-lote:KAMBA_CARTAO_DA_META"
+      - "onboarding-web:KAMBA_CARTAO_DA_META"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-544: o dono confirma que juntou o cartão na Meta, e o `onboarding-lote` vigia o erro de pagamento. Sem ela
+      nenhuma loja nova abre. Liga-se nos dois ao mesmo tempo. O fundador escolheu esta forma a 2026-12-28; falta medir
+      em `staging`, aprovar os textos e a ordem dele para produção.
+    credor: KAM-544
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:KAMBA_META_APP_ID"
+      - "onboarding-web:KAMBA_META_ES_CONFIG_ID"
+      - "onboarding-web:ONBOARDING_ORIGEM"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-557: com o endereço do `gwy-canais`, as quatro montam a página onde o dono liga o número. Ligá-la em
+      produção é decisão do fundador, e só serve com a app da Meta aprovada. Pede também as rotas na borda.
+    credor: KAM-102
   - eixo: servico
     nomes:
       - "alertas-sms"
@@ -707,6 +792,55 @@ diferencas:
       KAM-527: os alertas graves por SMS. Em produção o Alertmanager continua sem notificador. Falta medir em
       `staging`, um número que não venha da lista de ensaio, e a ordem do fundador.
     credor: KAM-527
+  - eixo: variavel
+    nomes:
+      - "onboarding-lote:NO_PROXY"
+    difere: valor diferente
+    staging: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,conversor,.internal"
+    producao: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,.internal"
+    estado: em_falta
+    razao: >-
+      O `langfuse`, como nos outros serviços, e o `conversor` do KAM-531, que o lote chama sem passar pelo proxy.
+    credor: KAM-104
+  - eixo: rede
+    nomes:
+      - "documentos"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-531: do `onboarding-lote` ao conversor e ao antivírus. Entra em produção com eles.
+    credor: KAM-104
+  - eixo: servico
+    nomes:
+      - "antivirus"
+      - "conversor"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-531: os documentos das lojas novas. O antivírus ocupa 1,03 GiB parado, e o tecto de memória de
+      produção só tem 1,2 GiB livres: ligá-lo pede primeiro essa conta feita, o parecer do KAM-104 e a ordem do
+      fundador.
+    credor: KAM-104
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:KAMBA_DOCUMENTOS_DA_LOJA"
+      - "onboarding-web:KAMBA_CONTRATOS_DA_LOJA"
+      - "onboarding-lote:KAMBA_DOCUMENTOS_DA_LOJA"
+      - "onboarding-lote:KAMBA_CONVERSOR_URL"
+      - "onboarding-lote:KAMBA_ANTIVIRUS"
+      - "onboarding-lote:KAMBA_ONBOARDING_WEB_URL"
+      - "onboarding-lote:KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA"
+      - "onboarding-lote:KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA_ANTERIOR"
+      - "onboarding-lote:KAMBA_SECRET_PEPPER_ONBOARDING_IDENT"
+      - "onboarding-lote:KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-531: o dono de uma loja nova entrega os documentos e o registo é avaliado. São documentos de
+      identidade: em produção o lote recusa a flag sem a referência do parecer do KAM-104 (a confirmar por
+      parecer) e sem o prazo de guarda, e falta a ordem do fundador. O pepper serve também o KAM-541: sem ele o
+      número ligado a cada loja não se confere, nenhuma se activa, e um alerta di-lo.
+    credor: KAM-104
   - eixo: job
     nomes:
       - "retencao-e-purga"
@@ -727,6 +861,17 @@ diferencas:
       KAM-438: o manifesto de produção descreve-o parado e com a flag desligada. Falta a ordem do fundador para
       falar com clientes, e falta a vertical de Serviços ligada (KAM-435), sem a qual ninguém marca lembretes.
     credor: KAM-438
+  - eixo: job
+    nomes:
+      - "verificacao-dos-pagamentos"
+      - "anomalias-dos-pagamentos"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-533: a verificação diária do registo dos pagamentos e a procura de anomalias. **Tem de se ligar antes da
+      primeira venda verdadeira.** Falta medir em `staging`, uma chave de pagamentos para quem as vê e a ordem do fundador.
+      Ao ligar, correm-se primeiro as duas tarefas à mão: sem uma volta feita, o alerta de paradas toca logo.
+    credor: KAM-533
   - eixo: job
     nomes:
       - "indicadores"
@@ -763,6 +908,26 @@ diferencas:
       O callback do facilitador de pagamentos. Sem nenhum ligado, ninguém de fora chama o `pay`: a rota abre
       com a ordem do fundador que ligar o primeiro.
     credor: KAM-428
+  - eixo: rota
+    nomes:
+      - "/ligar"
+      - "/api/es/estado"
+      - "/api/es/preflight"
+      - "/api/es/iniciar"
+      - "/api/es/cancelar"
+      - "/api/es/concluir"
+      - "/api/es/pagamento"
+      - "/api/es/retoma"
+      - "/api/lista/posicao"
+      - "/api/lista/convite"
+      - "/api/lista/recusar"
+      - "/api/lista/desistir"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-557: a página onde o dono liga o número, e a lista de espera dela. Em produção não se monta sem a app
+      da Meta aprovada e o `gwy-canais`, e abri-la é decisão do fundador.
+    credor: KAM-102
   - eixo: rota
     nomes:
       - "/privacidade"

@@ -123,6 +123,7 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             # KAM-246: as duas da pagina Social do painel.
             + x01_rotas.ROTAS_DO_PAINEL_SOCIAL_DO_AGR
             + x01_rotas.ROTA_DO_PAGAMENTO_NO_PAINEL
+            + x01_rotas.ROTAS_DO_CONVERSOR
         ):
             with self.subTest(item=item):
                 self.assertIn(item, self.itens)
@@ -138,13 +139,17 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.ROTAS_DA_INSCRICAO
             + x01_rotas.ROTAS_DO_GUIA
             + x01_rotas.ROTAS_DO_PAINEL
-            + x01_rotas.ROTAS_DA_EQUIPA
             + x01_rotas.ROTAS_DO_LOTE
             + x01_rotas.ROTAS_INTERNAS_DO_GUIA
             # KAM-332: a operacao interna que abre o pedido de encerramento.
             + x01_rotas.ROTAS_INTERNAS_DO_ENCERRAMENTO
             # KAM-329: as duas do anfitriao do HND.
             + x01_rotas.ROTAS_DO_HND
+            # KAM-531: os documentos de uma loja nova, no publico.
+            + x01_rotas.ROTAS_DOS_DOCUMENTOS
+            + x01_rotas.ROTAS_DOS_CONTRATOS
+            # KAM-556: o dono sem o telemovel.
+            + x01_rotas.ROTAS_DA_RECUPERACAO
         )
         # **As tres listas do AGR subtraem-se, e nao duas.** O conjunto de
         # TypeScript deriva-se por subtraccao, pelo que uma lista nova do AGR
@@ -162,6 +167,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             - set(x01_rotas.ROTAS_DO_PAINEL_SOCIAL_DO_AGR)
             # KAM-410: a do pagamento no painel, idem.
             - set(x01_rotas.ROTA_DO_PAGAMENTO_NO_PAINEL)
+            # KAM-531: as tres do conversor dos documentos, idem.
+            - set(x01_rotas.ROTAS_DO_CONVERSOR)
             # KAM-194: as tres do processo do IDX tambem sao Python, e tem o
             # ensaio delas abaixo; sem a subtraccao apareciam aqui como rotas
             # de TypeScript que ninguem declarou.
@@ -239,8 +246,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             "rota:com:payments/arranque:criarApp:GET:/metrics",
         }
         self.assertEqual(do_com, esperadas)
-        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 67)
-        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 67)
+        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 69)
+        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 69)
 
     def test_as_onze_tools(self) -> None:
         declaradas = set(x02_tools.TOOLS_LIGADAS) | set(x02_tools.TOOLS_DECLARADAS)

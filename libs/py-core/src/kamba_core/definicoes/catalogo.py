@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.4.0"
+VERSAO: Final = "1.5.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -127,6 +127,12 @@ ENCOMENDAS_FALTA_REEMBOLSO: Final = Booleano(chave="encomendas.falta_reembolso",
 #: Se o cliente cancela sozinho uma encomenda ja paga ate ela estar em preparacao (KAM-399).
 ENCOMENDAS_CANCELAR_PAGA: Final = Booleano(chave="encomendas.cancelar_paga", omissao=False)
 
+#: Se a loja aceita cada encomenda antes de o cliente a pagar, e quanto tempo tem (KAM-432). Le-as o COM.
+ENCOMENDAS_APROVAR: Final = Booleano(chave="encomendas.aprovar", omissao=False)
+ENCOMENDAS_APROVACAO_PRAZO: Final = Inteiro(
+    chave="encomendas.aprovacao_prazo_min", unidade="minutos", omissao=720, minimo=15, maximo=1380
+)
+
 #: Quantas horas a loja da a si propria para entregar uma encomenda que saiu, e as partes do dia em
 #: que volta a tentar uma que falhou (KAM-408). Le-as o COM.
 ENTREGAS_PRAZO: Final = Inteiro(
@@ -163,6 +169,8 @@ CATALOGO: Final[tuple[Definicao, ...]] = (
     ENCOMENDAS_FALTA_SEGUIR,
     ENCOMENDAS_FALTA_REEMBOLSO,
     ENCOMENDAS_CANCELAR_PAGA,
+    ENCOMENDAS_APROVAR,
+    ENCOMENDAS_APROVACAO_PRAZO,
     ENTREGAS_PRAZO,
     ENTREGAS_MANHA,
     ENTREGAS_TARDE,

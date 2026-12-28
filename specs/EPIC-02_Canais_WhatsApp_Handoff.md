@@ -141,6 +141,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-502](tickets/KAM-502.md) | O ensaio do corpo grande demais lê a resposta, e deixa de falhar com a máquina ocupada | fix | S | P2 | KAM-013 |
 | [KAM-515](tickets/KAM-515.md) | Quem liga o número de uma loja não é o processo que recebe a Internet | fix | S | P1 | KAM-443 |
 | [KAM-524](tickets/KAM-524.md) | Uma repetição do aviso a um contacto que já não existe acaba logo | fix | S | P3 | KAM-487 |
+| [KAM-553](tickets/KAM-553.md) | O cliente que não escreveu nas últimas 24 horas sabe o que aconteceu ao pedido | feature | L | P1 | KAM-477, KAM-550 |
 
 ---
 
@@ -1273,7 +1274,7 @@ Testes: Graph falsa, repetição, falha injectada, segurança do token, 1 execu�
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-016, ext:KAM-100, KAM-024 |
-| Bloqueia | KAM-018, KAM-083, KAM-093, KAM-115 |
+| Bloqueia | KAM-018, KAM-083, KAM-093, KAM-115, KAM-543 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.1, §10.4, §10.5, §13), `../docs/tecnica/10_Onboarding_Governanca.md` (§6.3, §7.3), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§2), ADR-001, ADR-010 |
 
@@ -5037,7 +5038,7 @@ desistência em `staging`; os três alertas são o portão em produção.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-353 |
-| Bloqueia | — |
+| Bloqueia | KAM-550 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | KAM-353 (D4, «o *template* para a Meta»), `../canon/textos-ao-cliente.yaml` (`template_retomar_conversa`), `../packages/core-ts/src/outbound/decisao.ts`, `../packages/core-ts/src/entrada/explosao.ts`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` §2 |
 

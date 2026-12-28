@@ -116,6 +116,17 @@ export interface OpcoesDaCredencial {
 
 /** O cliente da Graph de cada canal, pelo `token_ref` e pela `kek_token_cliente`. */
 export function clienteDaGraphPorCanal(o: OpcoesDaCredencial): ClienteDoCanal {
+  const tokenDe = tokenPorCanal(o.cofre);
+  return async (ligacao, canal) =>
+    new ClienteDaGraph({
+      token: await tokenDe(ligacao, canal),
+      ...(o.base === undefined ? {} : { base: o.base }),
+      ...(o.buscar === undefined ? {} : { buscar: o.buscar }),
+    });
+}
+
+/** O *token* de um canal. À parte por causa de quem só lê da Graph e não envia (KAM-441). */
+export function tokenPorCanal(cofre: CofreDeLeitura): (ligacao: ClienteSql, canal: CanalDoEnvio) => Promise<string> {
   return async (ligacao, canal) => {
     const { rows } = await comTenant(ligacao, canal.tenantId, () =>
       ligacao.query<{ token_ref: string }>(SQL_TOKEN_REF_DO_CANAL, [
@@ -128,12 +139,12 @@ export function clienteDaGraphPorCanal(o: OpcoesDaCredencial): ClienteDoCanal {
     if (ref === undefined) throw new CanalSemCredencialError("sem_canal");
 
     // O anel primeiro: uma KEK em falta é do processo, e sobe como erro.
-    const valores = await o.cofre.getRing(REF_DA_KEK); // kamba:secrets-inventory dinamico REF_DA_KEK e a kek_token_cliente, no inventario
-    const anel = anelDaKek(valores, await o.cofre.versions(REF_DA_KEK)); // kamba:secrets-inventory dinamico REF_DA_KEK e a kek_token_cliente, no inventario
+    const valores = await cofre.getRing(REF_DA_KEK); // kamba:secrets-inventory dinamico REF_DA_KEK e a kek_token_cliente, no inventario
+    const anel = anelDaKek(valores, await cofre.versions(REF_DA_KEK)); // kamba:secrets-inventory dinamico REF_DA_KEK e a kek_token_cliente, no inventario
 
     let criptograma: string;
     try {
-      criptograma = await o.cofre.get(ref); // kamba:secrets-inventory dinamico o token_ref do canal, instancia de meta_client_token
+      criptograma = await cofre.get(ref); // kamba:secrets-inventory dinamico o token_ref do canal, instancia de meta_client_token
     } catch (erro) {
       if (erro instanceof SecretAusenteError || erro instanceof SecretRefInvalidaError) {
         throw new CanalSemCredencialError("sem_segredo");
@@ -141,17 +152,11 @@ export function clienteDaGraphPorCanal(o: OpcoesDaCredencial): ClienteDoCanal {
       throw erro;
     }
 
-    let token: string;
     try {
-      token = decifrarToken(anel, canal.tenantId, criptograma);
+      return decifrarToken(anel, canal.tenantId, criptograma);
     } catch (erro) {
       if (erro instanceof TokenCifradoInvalidoError) throw new CanalSemCredencialError("nao_abre");
       throw erro;
     }
-    return new ClienteDaGraph({
-      token,
-      ...(o.base === undefined ? {} : { base: o.base }),
-      ...(o.buscar === undefined ? {} : { buscar: o.buscar }),
-    });
   };
 }

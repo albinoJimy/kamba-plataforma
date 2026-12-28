@@ -75,6 +75,8 @@ COLUNAS_DE_TELEFONE_ACEITES = {
     # `phone_hmac` do caso. O `CHECK` exige a forma de um HMAC-SHA-256 em
     # hexadecimal, e nenhuma coluna da tabela guarda o numero em claro.
     ("owner_phone_changes", "telefone_hmac"),
+    # KAM-545: o mesmo numero cifrado, com a chave do `phone_enc` do caso. `bytea`, e so com a posse provada.
+    ("owner_phone_changes", "telefone_enc"),
 }
 FRAGMENTOS_DE_TELEFONE = ("msisdn", "telefone", "phone")
 
@@ -123,6 +125,7 @@ class TestSemTelefoneEmClaro(ComBase):
         }
         self.assertEqual(tipos[("contacts", "phone_hmac")], "bytea")
         self.assertEqual(tipos[("contact_endpoints", "phone_enc")], "bytea")
+        self.assertEqual(tipos[("owner_phone_changes", "telefone_enc")], "bytea")
 
     def test_o_telefone_nao_e_chave_de_nada(self) -> None:
         """ADR-010: nenhuma chave primaria nem FK assenta numa coluna de telefone.
@@ -247,6 +250,9 @@ class TestConvencoes(ComBase):
                 # registos a plataforma tem.
                 "kyc_check",
                 "onboarding_case",
+                # KAM-531 (revisao dos documentos da loja).
+                "kyc_acesso",
+                "onboarding_aviso",
                 # KAM-088: a decisao de screening. `uuid` aleatorio e **nao** o
                 # `bigserial` do bloco, pela razao da prova de aceite: o
                 # `kamba_app` le-a, e um sequencial dizia-lhe quantas decisoes
@@ -278,6 +284,8 @@ class TestConvencoes(ComBase):
                 "payment_account_changes",
                 # KAM-495: as confirmacoes que a KAMBA parou.
                 "payment_confirmation_suspensions",
+                # KAM-533: as anomalias dos pagamentos.
+                "payment_anomalies",
                 # KAM-404: as entradas do extracto e o que o dono decidiu de cada caso.
                 "bank_entries",
                 "refund_decisions",
@@ -621,6 +629,8 @@ class TestConvencoes(ComBase):
                 ("channel_quality_log", "id", "uuid", "gen_random_uuid()"),
                 # KAM-117: o episodio de churn («cha» < «chu»).
                 ("churn_signal_episode", "id", "uuid", "gen_random_uuid()"),
+                # KAM-514: o nome do segredo no cofre.
+                ("cofre_sem_dono", "nome", "text", None),
                 # KAM-115: as duas do aviso ao dono. A posicao e **depois** da
                 # `message_templates` e antes da `tenant_channels`, porque a
                 # lista esta ordenada e 'o' fica entre 'm' e 't'. As duas tem
@@ -669,6 +679,8 @@ class TestConvencoes(ComBase):
                 # `ORDER BY 1, 2`: «contr» depois de «conta» e antes de «conv».
                 ("contract_acceptance", "id", "uuid", "gen_random_uuid()"),
                 ("contract_document", "document_id", "uuid", "gen_random_uuid()"),
+                # KAM-546: uma linha por tipo, que o lote reescreve.
+                ("contract_proposal", "tipo", "text", None),
                 # KAM-014: a chave da conversa e um `uuid` gerado, e a
                 # unicidade de negocio — uma conversa por (tenant, contacto,
                 # canal) — e uma `UNIQUE` ao lado. A chave composta era a
@@ -681,6 +693,8 @@ class TestConvencoes(ComBase):
                 ("delivery_addresses", "address_id", "uuid", "gen_random_uuid()"),
                 # KAM-396: a zona de entrega («dea» < «del» < «dr»).
                 ("delivery_zones", "id", "uuid", "gen_random_uuid()"),
+                # KAM-558: a autorizacao da APD («del» < «des» < «dr»).
+                ("destination_authorization", "authorization_id", "uuid", "gen_random_uuid()"),
                 # KAM-114: o `draft_id` e `sha256(thread_id:turn_seq)`, com
                 # `CHECK` de forma hexadecimal. Chave primaria e nao indice
                 # unico, porque a idempotencia do `draft_prepare` e da base.
@@ -791,6 +805,8 @@ class TestConvencoes(ComBase):
                 # objecto mudar de molde.
                 # KAM-087 (0043): a verificacao K1, `uuid` gerada pela regra
                 # geral, antes de `manual_confirmations` («ky» < «ma»).
+                # KAM-531 («kyc_a» < «kyc_c»).
+                ("kyc_acesso", "id", "uuid", "gen_random_uuid()"),
                 ("kyc_check", "id", "uuid", "gen_random_uuid()"),
                 ("manual_confirmations", "id", "uuid", "gen_random_uuid()"),
                 ("media_assets", "asset_id", "uuid", "gen_random_uuid()"),
@@ -854,6 +870,8 @@ class TestConvencoes(ComBase):
                 # KAM-095 (revisao da lista de espera): o limite, de uma linha
                 # so, pela razao escrita no teste da coluna `id`. Antes do caso
                 # («onboarding_cap» < «onboarding_cas»).
+                # KAM-531 («_a» < «_c»).
+                ("onboarding_aviso", "id", "uuid", "gen_random_uuid()"),
                 ("onboarding_capacity", "unica", "boolean", "true"),
                 ("onboarding_case", "id", "uuid", "gen_random_uuid()"),
                 # KAM-236 (revisao da inscricao na base): os contadores do
@@ -935,6 +953,8 @@ class TestConvencoes(ComBase):
                 ("owner_notices", "id", "uuid", "gen_random_uuid()"),
                 # KAM-223: a troca de telefone do dono («owner_n» < «owner_p»).
                 ("owner_phone_changes", "change_id", "uuid", "gen_random_uuid()"),
+                # KAM-556: o pedido do dono sem o telemovel («owner_p» < «owner_r»).
+                ("owner_recovery", "recovery_id", "uuid", "gen_random_uuid()"),
                 # KAM-236: as revogacoes do painel, `uuid` gerada; a chave de
                 # negocio esta nos dois indices unicos parciais
                 # (`painel_revogacao_sid_uq`, `painel_revogacao_corte_uq`)
@@ -977,8 +997,11 @@ class TestConvencoes(ComBase):
                 # identificador que nenhuma consulta citaria. O `ORDER BY 1, 2`
                 # poe o `authn_method` antes do `tipo_evento`, e nao a ordem da
                 # chave.
+                # KAM-533: a anomalia, `uuid` gerada pela regra geral. As outras duas tem a chave do que descrevem.
+                ("payment_anomalies", "id", "uuid", "gen_random_uuid()"),
                 ("payment_callbacks_inbox", "id", "bigint", None),
                 ("payment_charges", "id", "uuid", "gen_random_uuid()"),
+                ("payment_checks", "verificacao", "text", None),
                 # KAM-495: a suspensao, `uuid` gerada pela regra geral.
                 ("payment_confirmation_suspensions", "id", "uuid", "gen_random_uuid()"),
                 # KAM-433: o pedido da segunda pessoa, `uuid` gerada pela regra geral.
@@ -986,6 +1009,7 @@ class TestConvencoes(ComBase):
                 ("payment_confirmers", "contact_id", "uuid", None),
                 ("payment_confirmers", "tenant_id", "uuid", None),
                 ("payment_events", "id", "bigint", None),
+                ("payment_ledger_proofs", "charge_id", "uuid", None),
                 ("payment_outbox_map", "authn_method", "text", None),
                 ("payment_outbox_map", "tipo_evento", "text", None),
                 # KAM-397: o ponto de levantamento («pay» < «pi» < «pr»).
@@ -1569,6 +1593,8 @@ class TestConvencoes(ComBase):
              # `tenant_id` pre-alocado; a verificacao K1, pelo indice
              # `kyc_check_tenant_idx`. Nenhuma tem FK para `tenants`.
              "kyc_check", "onboarding_case",
+             # KAM-531 (revisao dos documentos da loja). Pelos `..._tenant_idx (tenant_id)`.
+             "kyc_acesso", "onboarding_aviso",
              # KAM-088 (0044). Pelo indice `screening_decision_chave_idx`, que
              # comeca pelo `tenant_id` e e a pergunta do `assertPublishable`.
              # Sem FK para `tenants`: o caso tem o tenant pre-alocado.
@@ -1664,6 +1690,9 @@ class TestConvencoes(ComBase):
              # (tenant_id)`. **Com** FK para `tenants` e as compostas.
              "agent_messages",
              "owner_phone_changes",
+             # KAM-556 (revisao do dono sem o telemovel), pelo `owner_recovery_viva_uq (tenant_id)`. **Com** FK para
+             # `tenants`.
+             "owner_recovery",
              # KAM-121 (revisao do social do dono). O perfil pela chave
              # primaria (`tenant_id`), o calendario pela
              # `content_calendar_geracao_uq (tenant_id, semana_iso, geracao)` e o
@@ -1741,6 +1770,10 @@ class TestConvencoes(ComBase):
              # KAM-495 (revisao das confirmacoes paradas). Pelo
              # `payment_confirmation_suspensions_tenant_idx (tenant_id, levantado_at)`. **Com** FK.
              "payment_confirmation_suspensions",
+             # KAM-533 (revisao da verificacao dos pagamentos). Pelo indice parcial
+             # `payment_anomalies_por_ver_uq (tenant_id, chave)` e pelo
+             # `payment_ledger_proofs_tenant_idx (tenant_id, charge_id)`. **Com** FK.
+             "payment_anomalies", "payment_ledger_proofs",
              # KAM-402 (revisao do comprovativo de transferencia). Pelo
              # `payment_account_changes_tenant_idx (tenant_id, criado_at)`. **Com** FK.
              "payment_account_changes",
@@ -2563,7 +2596,15 @@ class TestConvencoes(ComBase):
         #
         # **185** desde a revisao do painel de gestao (KAM-411): a `order_corrections_tenant_fk` e duas
         # compostas para a encomenda corrigida e para a nova.
-        self.assertEqual(len(linhas), 185)
+        #
+        # **187** desde a revisao da verificacao dos pagamentos (KAM-533): a `payment_ledger_proofs_tenant_fk`
+        # e a `payment_anomalies_tenant_fk`.
+        #
+        # **189** desde a revisao dos documentos da loja (KAM-531): a composta `onboarding_aviso_caso_fk` e a
+        # `kyc_acesso_verificacao_fk`, que so a funcao do portao escreve, com o tenant da propria verificacao.
+        #
+        # **190** desde a revisao do dono sem o telemovel (KAM-556): a `owner_recovery_tenant_fk`.
+        self.assertEqual(len(linhas), 190)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

@@ -42,12 +42,15 @@
 import { createHash } from "node:crypto";
 
 import { eMensagemDeTeste } from "../activacao/smoke.ts";
+import { eDeSincronizacao, lerSincronizacao, type Sincronizacao } from "../coexistencia/leitura.ts";
+import { eDeGestao, type Gestao, lerGestao } from "../avisos_meta/leitura.ts";
 import { type Pin, pinValido } from "../identity/moradas.ts";
 import type { Pricing } from "../outbound/contrato.ts";
 import {
   CAMPO_DAS_MENSAGENS,
   FORMA_DO_BOTAO,
   PAYLOADS_DE_TEMPLATE,
+  PAYLOAD_DE_UM_AVISO,
   KIND_POR_CAMPO,
   RESPOSTAS_INTERACTIVAS,
   type KindDeEntrada,
@@ -234,6 +237,10 @@ export interface EventoDeEntrada {
    * `recipient_user_id` não saem daqui: a mensagem acha-se pelo `wamid`.
    */
   readonly estado?: EstadoDaMeta;
+  /** Só nos `kind` de gestão do canal (KAM-441): o que a Meta diz do número, da conta ou de um *template*. */
+  readonly gestao?: Gestao;
+  /** Só no `history` e no `smb_app_state_sync` (KAM-543): contagens, e se acabou. */
+  readonly sincronizacao?: Sincronizacao;
 }
 
 /** O estado de uma mensagem nossa, como um item de `statuses[]` o traz. */
@@ -401,14 +408,16 @@ function lista(valor: unknown): readonly unknown[] {
  *
  * KAM-354: e o `button.payload` de uma mensagem `type: "button"`, a resposta
  * rápida de um *template*, **só** com um payload da `PAYLOADS_DE_TEMPLATE` (o
- * `continuar` do `retomar_conversa`): um `confirm:` não entra por aqui. A `waType` fica `outro`; o botão segue para o CHR como o do aviso. A forma é
+ * `continuar` do `retomar_conversa`) ou com a forma do `PAYLOAD_DE_UM_AVISO` (KAM-553): um `confirm:` não entra por aqui. No
+ * `continuar` a `waType` fica `outro`, e o botão segue para o CHR como o do aviso. A forma é
  * **INDÍCIO** (documentação pública da Cloud API, não está no E1): mede-se em
  * `staging` com o *template* aprovado.
  */
 function botaoDaResposta(mensagem: Record<string, unknown>): string | null {
   if (mensagem.type === "button") {
     const payload = objecto(mensagem.button)?.payload;
-    return typeof payload === "string" && (PAYLOADS_DE_TEMPLATE as readonly string[]).includes(payload)
+    return typeof payload === "string" &&
+      ((PAYLOADS_DE_TEMPLATE as readonly string[]).includes(payload) || PAYLOAD_DE_UM_AVISO.test(payload))
       ? payload
       : null;
   }
@@ -568,13 +577,20 @@ export function explodir(corpo: unknown, resumoDoCorpo: string): Explosao {
         emitidos += 1;
       }
       if (emitidos === 0) {
+        const gestao = eDeGestao(kind) ? lerGestao(kind, wabaId, entrada?.time, valor) : null;
+        const sincronizacao = eDeSincronizacao(kind) ? lerSincronizacao(kind, entrada?.time, valor) : null;
+        const ocorridoEm = gestao?.ocorridoEm ?? sincronizacao?.ocorridoEm;
         eventos.push({
           kind,
-          eventKey: resumoCanonico("change", wabaId, campo, valor ?? null),
+          // A hora entra na chave de um aviso de gestão (KAM-441) e da sincronização (KAM-543): duas desligações iguais em dias diferentes têm o
+          // mesmo corpo, e a segunda perdia-se como repetida. Uma reentrega traz a mesma hora.
+          eventKey: resumoCanonico("change", wabaId, campo, valor ?? null, ...(gestao === null && sincronizacao === null ? [] : [ocorridoEm ?? null])),
           wabaId,
           phoneNumberId,
           waType: null,
           interlocutor: null,
+          ...(gestao === null ? {} : { gestao }),
+          ...(sincronizacao === null ? {} : { sincronizacao }),
         });
       }
     }
@@ -610,7 +626,8 @@ function explodirMensagens(
       eventKey: wamid ?? resumoCanonico("message", wabaId, mensagem),
       wabaId,
       phoneNumberId,
-      waType: waType(mensagem.type),
+      // KAM-553: o botão de um aviso é um toque como os outros. Com `outro`, o assistente dava-o por mensagem sem texto.
+      waType: mensagem.type === "button" && botao !== null && PAYLOAD_DE_UM_AVISO.test(botao) ? "interactive" : waType(mensagem.type),
       // **O unico sitio onde o interlocutor sai.** `from_user_id` e o BSUID e
       // `from` e o telefone (`docs/tecnica/01` §6.1, CONFIRMADO); qualquer um
       // dos dois pode faltar, e os tectos sao os dos identificadores da Meta —

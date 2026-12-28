@@ -118,6 +118,7 @@ from .encomenda_incerta import EncomendasIncertas
 from .encomendas_abertas import EncomendasAbertas
 from .ficha_do_produto import FichasDoProduto
 from .variantes_do_produto import VariantesDoProduto
+from .aprovacao_da_loja import AprovacoesPeloCom
 from .cancelamento_da_encomenda import CancelamentosPeloCom
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
@@ -147,6 +148,7 @@ from .llm import precos as llm_precos
 from .llm import registo as llm_registo
 from .llm import screening as llm_screening
 from .llm.cliente import ClienteDeLlm, PROXY_POR_OMISSAO, REF_CHAVE_VIRTUAL, VARIAVEL_DO_PROXY
+from .handoff.cofre_do_atendimento import leitor_do_atendimento
 from .llm.cofre_das_chaves import leitor_das_chaves
 from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
@@ -494,6 +496,10 @@ VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
 #: tentar outra vez: so `ligada` o liga, **com a mesma flag no `pay`**, e so com a do numerario,
 #: que e quem fecha os pedidos no prazo. Desligada por omissao.
 VARIAVEL_DOS_INCOMPLETOS = "KAMBA_PAGAMENTOS_INCOMPLETOS"
+#: KAM-553. Fora das 24 horas o aviso do pedido sai pela mensagem-modelo dele, se a conta da loja a tiver
+#: aprovada: so `ligada` o liga. Desligada por omissao, e a parte da `KAMBA_TEMPLATES_DOS_AVISOS` do
+#: `onboarding-lote`, que e quem as pede a Meta. Cada mensagem fora das 24 horas paga-se.
+VARIAVEL_DOS_AVISOS_FORA_DA_JANELA = "KAMBA_AVISOS_FORA_DA_JANELA"
 #: KAM-407. O aviso de pago leva o comprovativo da venda, e a consulta de um pedido pago volta a
 #: mostra-lo: so `ligada` o liga. Desligada por omissao: os textos esperam pela aprovacao do
 #: fundador, e a ressalva de que nao e factura, por parecer.
@@ -537,6 +543,17 @@ VARIAVEL_DA_AJUDA = "KAMBA_AJUDA_NA_PESQUISA"
 
 def ajuda_na_pesquisa_ligada() -> bool:
     ligada = os.environ.get(VARIAVEL_DA_AJUDA, "") == "ligada"
+    return ligada and os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
+
+
+#: KAM-415. Quem diz para que serve o artigo, ou lhe chama outro nome, encontra os desse tipo, e um artigo
+#: que so partilha uma palavra com a descricao deixa de sair como certo: so `ligada` a liga, com a
+#: `VARIAVEL_DOS_FILTROS`, de quem usa a leitura do pedido e a regra de que um parecido nao vai ao carrinho.
+VARIAVEL_DA_DESCRICAO = "KAMBA_PESQUISA_POR_DESCRICAO"
+
+
+def pesquisa_por_descricao_ligada() -> bool:
+    ligada = os.environ.get(VARIAVEL_DA_DESCRICAO, "") == "ligada"
     return ligada and os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
 
 
@@ -883,6 +900,8 @@ def main() -> int:
                 com_filtros=os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada",
                 com_referencia=ajuda_na_pesquisa_ligada(),
                 com_codigo=codigo_do_artigo_ligado(),
+                por_descricao=pesquisa_por_descricao_ligada(),
+                descricao_sem_tempo=lambda: log.warn(outcome="pesquisa_por_descricao", error_code="sem_tempo"),
                 # KAM-412: o que se procurou, sem o texto do cliente.
                 contar_procura=(
                     (lambda erro: log.warn(outcome="procura_do_dia", error_code=codigo_com_classe("contagem_perdida", erro)))
@@ -1149,6 +1168,15 @@ def main() -> int:
     # Decisao do fundador de 2026-11-24; o desenho e a falha fechada estao em
     # `llm/cofre_das_chaves.py`.
     ler_chave, motivo_das_chaves = leitor_das_chaves(ambiente, segredos, servico=SERVICE)
+    ler_do_atendimento, motivo_do_atendimento = leitor_do_atendimento(
+        ambiente,
+        segredos,
+        servico=SERVICE,
+        ao_mudar=lambda codigo: log.warn(outcome="atendimento_ilegivel", error_code=codigo)
+        if codigo
+        else log.info(outcome="atendimento_legivel"),
+    )
+    log.info(outcome="segredos_do_atendimento", error_code=motivo_do_atendimento)
     log.info(outcome="llm_chaves", error_code=motivo_das_chaves)
     cliente_de_llm = ClienteDeLlm(
         aliases=aliases,
@@ -1414,6 +1442,8 @@ def main() -> int:
         else EncomendasExpiradas(cliente_do_com),
         # KAM-399. Sem flag deste lado: so se oferece cancelar o que o COM diz que se cancela.
         "cancelamentos": None if cliente_do_com is None else CancelamentosPeloCom(cliente_do_com),
+        # KAM-432. Tambem sem flag: um pedido so espera pela loja se o COM lhe deu um prazo.
+        "aprovacoes": None if cliente_do_com is None else AprovacoesPeloCom(cliente_do_com),
         "ultima_resposta": leitor_da_ultima_resposta(ligar_para_leitura, prazo_s=TTL_DO_CARRINHO_S),
         "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
         "avisos_ao_dono": os.environ.get(VARIAVEL_DOS_AVISOS_AO_DONO, "") == "ligada",
@@ -1440,6 +1470,7 @@ def main() -> int:
             log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
         ),
         "ajuda_na_pesquisa": ajuda_na_pesquisa_ligada(),
+        "pesquisa_por_descricao": pesquisa_por_descricao_ligada(),
         "sugestoes": sugestoes_ligadas(),
         "codigo_do_artigo": codigo_do_artigo_ligado(),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
@@ -1586,6 +1617,7 @@ def main() -> int:
         ha_outro_meio=MeiosPeloCom(cliente_do_com).ha_outro
         if meios and cliente_do_com is not None
         else None,
+        fora_da_janela=os.environ.get(VARIAVEL_DOS_AVISOS_FORA_DA_JANELA, "") == "ligada",
         hnd=portas_do_grafo["hnd"],
         nota=_nota_do_hnd(credencial_do_hnd),
         por_confirmar=encomendas_incertas,
@@ -1670,8 +1702,10 @@ def main() -> int:
                 # pela mesma razao: ela existe por *tenant* e o arranque nao sabe
                 # que *tenants* ha. Uma referencia que nao existe faz o
                 # `verificador` recusar com `secret_errado`, que e a falha fechada.
+                # KAM-448: le-se do projecto dos segredos do atendimento, se o
+                # *token* dele estiver no ambiente; sem ele, do ambiente, como antes.
                 verificar_bot=verificador(
-                    lambda tenant_id: segredos.get(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")  # kamba:secrets-inventory dinamico a constante REF_SEGREDO_DO_BOT deste ficheiro e a dona do nome; alcanca chatwoot_bot_secret, uma instancia por conta, pedida pelo tenant_id
+                    lambda tenant_id: ler_do_atendimento(f"{REF_SEGREDO_DO_BOT}/{tenant_id}")  # kamba:secrets-inventory dinamico a constante REF_SEGREDO_DO_BOT deste ficheiro e a dona do nome; alcanca chatwoot_bot_secret, uma instancia por conta, pedida pelo tenant_id
                 ),
                 aviso=lambda motivo: log.warn(outcome="admissao", error_code=motivo),
                 # A terceira rota (KAM-038). Sem ela, `/internal/event` responde 503

@@ -345,6 +345,8 @@ services:
       # KAM-402: o PDF do cliente com uma transferencia por pagar, e a nova tentativa de descarga. A mesma
       # flag no `agr`, no `onboarding-web` e no `onboarding-lote`; pede a de cima.
       KAMBA_COMPROVATIVO_DE_TRANSFERENCIA: ligada
+      # KAM-441: os avisos da Meta sobre o numero da loja mudam o estado do canal, e a qualidade le-se de hora a hora.
+      KAMBA_AVISOS_DA_META: ligada
       NODE_USE_ENV_PROXY: "1"
       KAMBA_ENV: staging
       KAMBA_FASE: piloto
@@ -507,6 +509,8 @@ services:
       NODE_USE_ENV_PROXY: "1"
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_CONSUMER: outbound
+      # KAM-441: a flag do `worker-canal-entrada`. Quem envia recusa o que a Meta proibiu ao numero.
+      KAMBA_AVISOS_DA_META: ligada
       KAMBA_ENV: staging
       KAMBA_CONSUMIDOR_DB_URL: ${KAMBA_CONSUMIDOR_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
       KAMBA_CONSUMIDOR_OPS_DB_URL: ${KAMBA_CONSUMIDOR_OPS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_batch}
@@ -679,6 +683,8 @@ services:
       <<: [*node-env, *saida]
       NODE_USE_ENV_PROXY: "1"
       HND_PORT: "3026"
+      # KAM-441: a flag do `worker-canal-entrada`. Quem envia recusa o que a Meta proibiu ao numero.
+      KAMBA_AVISOS_DA_META: ligada
       KAMBA_ENV: staging
       # KAM-353, decisoes D2 e D3 do fundador (2026-12-15): os textos aprovados da pausa por
       # abuso e das alternativas as 24 h. Ligados em *staging*; em producao esperam pela medicao.
@@ -695,6 +701,12 @@ services:
       # no ambiente (runbook do off-boarding, a ordem de operacao).
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-448. Os segredos do Chatwoot de cada loja leem-se do projecto Doppler
+      # `kamba-atendimento` (*proposta*; o nome vazio e esse), com este token so de
+      # leitura dele. **Opcional e vazio por omissao**: sem ele leem-se do ambiente,
+      # como antes. Com ele, o que esta no ambiente deixa de contar.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
@@ -811,6 +823,9 @@ services:
       # KAM-403: a loja recusa um pagamento ou recebe uma parte, e o cliente tenta outra vez. A
       # mesma flag no `pay`, e so com a do numerario. Ligada so em staging, para medir.
       KAMBA_PAGAMENTOS_INCOMPLETOS: ligada
+      # KAM-553: fora das 24 horas, o aviso do pedido sai pela mensagem-modelo dele. Ligada so em staging, para
+      # medir: enquanto a Meta nao as aprovar na conta da loja nao sai nenhuma, e a loja ve o cliente por avisar.
+      KAMBA_AVISOS_FORA_DA_JANELA: ligada
       # KAM-407: o aviso de pago leva o comprovativo, e a consulta volta a mostra-lo. So no `agr`: o
       # `com` da-o sempre. Ligada so em staging, para medir; os textos sao proposta.
       KAMBA_COMPROVATIVO_DA_VENDA: ligada
@@ -854,6 +869,9 @@ services:
       # KAM-385: o codigo de barras encontra o artigo, e a referencia tambem sem os hifenes. Ligada so em
       # staging, para medir. So vale com a `KAMBA_AJUDA_NA_PESQUISA`.
       KAMBA_CODIGO_DO_ARTIGO: ligada
+      # KAM-415: quem diz para que serve o artigo, ou lhe chama outro nome, encontra-o. Ligada so em staging, para
+      # medir; o texto e a lista de usos sao proposta. So vale com a `KAMBA_FILTROS_DA_PESQUISA`.
+      KAMBA_PESQUISA_POR_DESCRICAO: ligada
       # KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Ligada so em
       # staging, para medir; os textos sao proposta. Pede a revisao `0152` na base.
       KAMBA_ENCOMENDA_INCERTA: ligada
@@ -920,6 +938,12 @@ services:
       # falha, o turno degrada, o COM le `condicional` e as condicoes recusam.
       # Fecha, e nao abre (`services/agr/src/kamba_agr/llm/cofre_das_chaves.py`).
       KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA: ${KAMBA_SECRET_DOPPLER_LLM_CHAVES_LEITURA:-}
+      # KAM-448. Os segredos do Chatwoot de cada loja leem-se do projecto Doppler
+      # `kamba-atendimento` (*proposta*; o nome vazio e esse), com este token so de
+      # leitura dele. **Opcional e vazio por omissao**: sem ele leem-se do ambiente,
+      # como antes. Com ele, o que esta no ambiente deixa de contar.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
       KAMBA_LLM_CHAVES_PROJECTO: ${KAMBA_LLM_CHAVES_PROJECTO:-kamba-llm-chaves}
       # KAM-275 (linha (j) do ADR-L013). Os aliases e os precos de `staging`, e nao
       # os de `prod` que a imagem traz: a mesma imagem, com a pasta montada por
@@ -1166,6 +1190,9 @@ services:
       # KAM-406: a preparacao das encomendas. A mesma flag no `onboarding-web` (a pagina) e
       # no `com-pagamentos` (o pagamento que a comeca).
       COM_PREPARACAO: "1"
+      # KAM-432: a loja aceita ou recusa uma encomenda antes de o cliente a pagar. A mesma flag no
+      # `onboarding-web`. O `agr` segue o que o `com` lhe diz, e o `pay` so cobra depois.
+      COM_APROVACAO_DO_DONO: "1"
       # KAM-399: o cliente cancela uma encomenda. A mesma flag no `onboarding-web`, onde a loja
       # responde ao pedido de uma ja paga. O `agr` segue o que o `com` lhe diz.
       COM_CANCELAMENTO: "1"
@@ -1402,9 +1429,15 @@ services:
       # monta com o COM interno, com a mesma credencial que o COM verifica.
       ONBOARDING_PROXIES_DE_CONFIANCA: "1"
       ONBOARDING_COM_INTERNO_URL: http://com:3002
-      # KAM-443: a rota que liga o numero (o `gwy-canais`), e a credencial dela. O guia do Embedded
-      # Signup continua desligado: faltam-lhe o `app_id`, o `config_id` e a origem.
+      # KAM-443: a rota que liga o numero (o `gwy-canais`), e a credencial dela.
       ONBOARDING_GWY_INTERNO_URL: http://gwy-canais:3016
+      # KAM-557: a pagina onde o dono liga o numero (o Embedded Signup). So abre com as quatro: sem os
+      # dois identificadores da app da Meta, que nao sao segredo, fica desligada.
+      KAMBA_META_APP_ID: ${KAMBA_META_APP_ID:-}
+      KAMBA_META_ES_CONFIG_ID: ${KAMBA_META_ES_CONFIG_ID:-}
+      # KAM-544: o dono confirma que juntou o cartao na Meta. A mesma no `onboarding-lote`, que o vigia.
+      KAMBA_CARTAO_DA_META: dono
+      ONBOARDING_ORIGEM: ${ONBOARDING_ORIGEM:?o deploy passa a origem publica do onboarding-web, para a pagina que liga o numero}
       KAMBA_SECRET_GWY_CANAIS_TOKEN: ${KAMBA_SECRET_GWY_CANAIS_TOKEN:?o cofre entrega a credencial da rota interna dos canais}
       # KAM-425: a pagina das definicoes; a mesma flag do `com` e da entrada.
       KAMBA_DEFINICOES_DA_LOJA: ligada
@@ -1424,6 +1457,8 @@ services:
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
       COM_PREPARACAO: "1"
+      # KAM-432: as encomendas por aceitar; a mesma flag do `com`.
+      COM_APROVACAO_DO_DONO: "1"
       # KAM-399: os pedidos de cancelamento por responder; a mesma flag do `com`.
       COM_CANCELAMENTO: "1"
       # KAM-408: a saida e a entrega, na pagina da preparacao; a mesma flag do `com`.
@@ -1490,6 +1525,10 @@ services:
       # KAM-507: a rota interna do lote, como em `prod` (KAM-239). E ele que le o ficheiro do comprovativo; sem
       # isto a pagina do pagamento abre e nao mostra nenhum. O estado do guia do ES passa tambem para a base.
       ONBOARDING_LOTE_INTERNO_URL: http://onboarding-lote-interno:3015
+      # KAM-531: a pagina onde o dono entrega os documentos; a mesma flag do `onboarding-lote`.
+      KAMBA_DOCUMENTOS_DA_LOJA: ligada
+      # KAM-444: a pagina onde o dono aceita os contratos. Abre-se a partir da dos documentos.
+      KAMBA_CONTRATOS_DA_LOJA: ligada
       KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
       KAMBA_SECRET_AGR_PAINEL_TOKEN: ${KAMBA_SECRET_AGR_PAINEL_TOKEN:?o cofre entrega a credencial do painel no AGR}
       # KAM-243 (pela forma da decisao do fundador de 2026-11-21, P4 opcao A): o
@@ -1577,9 +1616,27 @@ services:
       LOTE_INTERNO_HOST: onboarding-lote-interno
       ONBOARDING_ORIGEM: ${ONBOARDING_ORIGEM:?o deploy passa a origem publica do onboarding-web, para o convite da lista}
       KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
+      # KAM-531: os documentos das lojas novas. So documentos ficticios neste ambiente. O dono fala com o
+      # `onboarding-web`; quem abre, le e decide e este processo, e e daqui que sai o pedido dos avisos.
+      KAMBA_DOCUMENTOS_DA_LOJA: ligada
+      # KAM-544: le na Meta se ha um erro de pagamento, com o token da loja. A mesma no `onboarding-web`.
+      KAMBA_CARTAO_DA_META: dono
+      KAMBA_CONVERSOR_URL: http://conversor:3018
+      # A lista do `*saida` e mais o conversor, que so este processo chama. Aqui, e nao na lista de todos:
+      # muda-la reiniciava a pilha inteira.
+      NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,conversor,.internal
+      KAMBA_ANTIVIRUS: antivirus:3310
+      KAMBA_ONBOARDING_WEB_URL: http://onboarding-web:3003
+      KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA: ${KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA:?o cofre entrega a KEK dos documentos das lojas}
+      KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA_ANTERIOR: ${KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA_ANTERIOR:-}
+      # O NIF lido no documento compara-se com o do registo pelo HMAC, com o pepper do `onboarding-web`.
+      KAMBA_SECRET_PEPPER_ONBOARDING_IDENT: ${KAMBA_SECRET_PEPPER_ONBOARDING_IDENT:?o cofre entrega o pepper dos identificadores do onboarding}
+      KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR: ${KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR:-}
       # KAM-499: se a tarefa que rele os conteudos corre. Aqui nao ha *jobs*; o manifesto troca-o pelo
       # `RELEITURA_PARADA_EM` do `tools/k3s_staging/ambiente.py`.
       KAMBA_RELEITURA_DOS_CONTEUDOS: desligada
+      # KAM-533: se a verificacao dos pagamentos corre. Como a de cima, o manifesto de `staging` troca-o.
+      KAMBA_VERIFICACAO_DOS_PAGAMENTOS: desligada
       # KAM-353, decisao D1 do fundador (2026-12-15): a pausa do assistente volta a `bot` 24 h
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).
@@ -1620,6 +1677,16 @@ services:
       # no ambiente (runbook do off-boarding, a ordem de operacao).
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-448. O projecto dos segredos do Chatwoot de cada loja. O token de
+      # escrita: o comando que liga uma loja e a purga. O de leitura: o gate da
+      # activacao, que confere pelo token que o HND e o AGR usam. **Vazios por
+      # omissao**: em `prod`, sem os dois nenhuma loja se activa.
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA:-}
+      KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
+      KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
+      # KAM-530: o de escrita do projecto das chaves de LLM (KAM-250), para a chave de cada loja nova. Opcional: sem ele
+      # nenhuma loja se cria, e o registo di-lo pelo nome.
+      KAMBA_SECRET_DOPPLER_LLM_CHAVES_ESCRITA: ${KAMBA_SECRET_DOPPLER_LLM_CHAVES_ESCRITA:-}
       # KAM-233 (decisao do fundador de 2026-11-21, Q1 = A): a fase `revogacao`
       # apaga a chave do tenant no LiteLLM pelo alias e suspende a conta dele no
       # Chatwoot, os dois na rede `app` e fora do `proxy-saida` (o `NO_PROXY`
@@ -1628,6 +1695,13 @@ services:
       # que confirma a revogacao responde: medido em `docs/evidencia/KAM-247.md`.
       KAMBA_LLM_PROXY_URL: http://litellm:4000
       KAMBA_CHATWOOT_URL: http://chatwoot:3000
+      # KAM-448: para onde o Chatwoot manda o que uma pessoa responde, ao ligar uma loja.
+      KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
+      # KAM-530: um registo aprovado chega a loja. Ligada so em staging, para medir. A mensalidade e *proposta*: os
+      # 45 000 Kz decididos pelo fundador, a 913 Kz por dolar.
+      KAMBA_PROVISIONAMENTO: ligado
+      KAMBA_LLM_MENSALIDADE_USD_FREE: "49"
+      KAMBA_LLM_CHAVES_PROJECTO: ${KAMBA_LLM_CHAVES_PROJECTO:-kamba-llm-chaves}
       KAMBA_SECRET_LITELLM_MASTER_KEY: ${KAMBA_SECRET_LITELLM_MASTER_KEY:?do cofre (KAM-010), projecto staging}
       KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN: ${KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN:?do cofre (KAM-010), projecto staging}
       # KAM-233 (decisoes do fundador de 2026-11-21, Q2 = B, e 2026-11-22, Q2b = A):
@@ -1654,10 +1728,12 @@ services:
           - onboarding-lote-interno
       data: {}
       atendimento: {}
+      documentos: {}
     # KAM-360: a G2 corre a volta dos modos num segundo Node neste contentor. Medido no
     # servidor em 2026-12-16: o lote sozinho ocupa ~80MiB do cgroup (anon 71MiB), e com a volta
-    # passou os 128MiB (OOMKilled no Job puxar-29957050). 256m e so de staging.
-    mem_limit: 256m
+    # passou os 128MiB (OOMKilled no Job puxar-29957050).
+    # KAM-531: quatro registos a mandar ficheiros de 8 MiB levaram-no a 292 MiB. Com 256 o nucleo matava-o.
+    mem_limit: 512m
     cpus: 0.5
     healthcheck:
       test:
@@ -1675,6 +1751,69 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  conversor:
+    # KAM-531: abre os PDF e as fotografias que os donos enviam. Na imagem do `agr`, que ja traz o
+    # `tesseract`. **Sem segredos, sem base e sem saida**: so tem a rede `documentos`, onde so o
+    # `onboarding-lote` o chama. Cada ficheiro abre-se num processo proprio, com tecto de memoria e de
+    # tempo, que morre no fim.
+    <<: *endurecido
+    user: "nobody"
+    build:
+      context: ../..
+      dockerfile: services/agr/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["python", "-m", "kamba_agr.conversor"]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3018"
+    networks:
+      - documentos
+    # 768m do processo que abre o ficheiro, um de cada vez, e o resto do servidor.
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import sys, urllib.request;
+          sys.exit(0 if urllib.request.urlopen(
+          'http://127.0.0.1:3018/healthz', timeout=4).status == 200 else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+
+  antivirus:
+    # KAM-531: o ClamAV, num processo a parte e falado por TCP (ADR-L018, a excepcao de licenca do
+    # fundador de 2026-12-27). So recebe ficheiros do `onboarding-lote`, e so sai para as assinaturas.
+    <<: *endurecido
+    image: clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc71474f54297cabb3f89b
+    user: "100:101"
+    command: ["sh", "/etc/kamba/antivirus/arranque.sh"]
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /run:size=8m,mode=1777
+    volumes:
+      - antivirus-data:/var/lib/clamav
+      - ./antivirus:/etc/kamba/antivirus:ro
+    networks:
+      - app
+      - documentos
+    # Medido: 1,03 GiB com as assinaturas de Dezembro de 2026, que crescem.
+    mem_limit: 1536m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "clamdscan", "--config-file=/etc/kamba/antivirus/clamd.conf", "--ping", "1"]
+      interval: 30s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
 
   onboarding-provisionamento:
     # KAM-215: o consumidor `dono`, terceiro processo da imagem do
@@ -1941,7 +2080,7 @@ services:
       - reserved_connections=2
       # KAM-494: a conta de todos os servicos esta no `infra/ligacoes.yaml`.
       - -c
-      - max_connections=450
+      - max_connections=460
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -2310,12 +2449,18 @@ networks:
     driver: bridge
     internal: true
 
+  # KAM-531: os documentos das lojas novas, do `onboarding-lote` ao conversor e ao antivirus.
+  documentos:
+    driver: bridge
+    internal: true
+
 volumes:
   postgres-data:
   # KAM-225: o registo do servidor, em `jsonlog`.
   postgres-log:
   queue-data:
   seaweedfs-data:
+  antivirus-data:
   prometheus-data:
   alertmanager-data:
   alertas-sms-data:

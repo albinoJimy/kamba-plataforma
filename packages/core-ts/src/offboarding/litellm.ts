@@ -1,6 +1,11 @@
 /**
- * O adaptador do LiteLLM para a revogação do off-boarding (KAM-233, critério 2):
- * a chave virtual do tenant apagada no proxy.
+ * O adaptador do LiteLLM: a chave virtual do tenant apagada no proxy, para a
+ * revogação do off-boarding (KAM-233, critério 2), e procurada e criada, para o
+ * passo `chave_llm` da saga (KAM-530).
+ *
+ * O corpo do `/key/generate` é o do `infra/llm/chaves.py`, e o ensaio
+ * confronta os dois. **O erro dele não cita a resposta**: o 400 de uma chave mal
+ * formada ecoa parte dela (medido no KAM-250).
  *
  * ## Sempre pelo alias
  *
@@ -40,7 +45,8 @@
  * de erro.
  */
 
-import type { ChaveDeLlm } from "../provisioning/contrato.ts";
+import { ETIQUETA_DA_SAGA, type ChaveDeLlm, type PedidoDeChave, type RefExterna } from "../provisioning/contrato.ts";
+import { resumoDaChave } from "../provisioning/passos.ts";
 
 /** O alias da chave de um tenant. O mesmo do `alias_do_tenant` do `infra/llm/chaves.py`. */
 export function aliasDaChaveDoTenant(tenantId: string): string {
@@ -53,7 +59,7 @@ export class LiteLlmRecusouError extends Error {
   readonly estado: number;
 
   constructor(estado: number, razao: string) {
-    super(`o /key/delete do LiteLLM respondeu ${estado}: ${razao}`);
+    super(`o LiteLLM respondeu ${estado}: ${razao}`);
     this.estado = estado;
   }
 }
@@ -70,7 +76,7 @@ export interface ChaveDoLlmPeloProxyOpcoes {
 /** O desfecho de uma revogação: apagada agora, ou já não estava lá. */
 export type DesfechoDaRevogacaoDaChave = "revogada" | "inexistente";
 
-export class ChaveDoLlmPeloProxy implements Pick<ChaveDeLlm, "revogar"> {
+export class ChaveDoLlmPeloProxy implements ChaveDeLlm {
   readonly #base: string;
   readonly #chave: string;
   readonly #buscar: typeof fetch;
@@ -89,6 +95,32 @@ export class ChaveDoLlmPeloProxy implements Pick<ChaveDeLlm, "revogar"> {
   /** Pelo alias do tenant: o caminho da fase `revogacao`. */
   async revogarDoTenant(tenantId: string): Promise<DesfechoDaRevogacaoDaChave> {
     return this.#apagar("key_aliases", aliasDaChaveDoTenant(tenantId));
+  }
+
+  /** A chave com este alias, ou `null`. O `id` é o *token* do proxy: o resumo da chave. */
+  async procurar({ alias }: Pick<PedidoDeChave, "alias">): Promise<RefExterna | null> {
+    const chave = (await this.#listar()).find((k) => k["key_alias"] === alias);
+    if (chave === undefined) return null;
+    const token = chave["token"];
+    if (typeof token !== "string" || token === "") throw new LiteLlmRecusouError(200, "a chave veio sem token");
+    return { id: token, nosso: (chave["metadata"] as { origem?: unknown } | null)?.origem === ETIQUETA_DA_SAGA };
+  }
+
+  async criar(p: PedidoDeChave & { readonly valor: string }): Promise<RefExterna> {
+    const resposta = await this.#buscar(`${this.#base}/key/generate`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${this.#chave}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        key: p.valor,
+        key_alias: p.alias,
+        models: MODELOS_DA_CHAVE,
+        max_budget: p.orcamento,
+        budget_duration: DURACAO_DO_ORCAMENTO,
+        metadata: { tenant_id: p.alias.replace(/^tenant-/, ""), origem: ETIQUETA_DA_SAGA },
+      }),
+    });
+    if (resposta.status !== 200) throw new LiteLlmRecusouError(resposta.status, "a chave nao foi criada");
+    return { id: resumoDaChave(p.valor), nosso: true };
   }
 
   async #apagar(campo: "keys" | "key_aliases", valor: string): Promise<DesfechoDaRevogacaoDaChave> {
@@ -119,22 +151,27 @@ export class ChaveDoLlmPeloProxy implements Pick<ChaveDeLlm, "revogar"> {
     return "revogada";
   }
 
-  /**
-   * A listagem inteira, por páginas, não tem a chave. Lança se a tiver, ou se
-   * não a conseguir ler toda: uma lista incompleta não prova ausência nenhuma
-   * (a mesma regra do `Proxy.listar` do `chaves.py`).
-   */
+  /** A listagem não tem a chave. Lança se a tiver, ou se não a conseguir ler toda. */
   async #confirmarAusencia(campo: "keys" | "key_aliases", valor: string): Promise<void> {
     const atributo = campo === "keys" ? "token" : "key_alias";
-    let vistas = 0;
+    if ((await this.#listar()).some((k) => k[atributo] === valor)) {
+      throw new LiteLlmRecusouError(200, "a chave continua no /key/list depois do /key/delete");
+    }
+  }
+
+  /**
+   * As chaves todas, por páginas. **Lança se não as conseguir todas**: uma lista
+   * incompleta não prova ausência nenhuma (a mesma regra do `Proxy.listar` do
+   * `chaves.py`).
+   */
+  async #listar(): Promise<readonly Record<string, unknown>[]> {
+    const vistas: Record<string, unknown>[] = [];
     for (let pagina = 1; ; pagina += 1) {
       const resposta = await this.#buscar(
         `${this.#base}/key/list?return_full_object=true&size=${PAGINA_DO_KEY_LIST}&page=${pagina}`,
         { method: "GET", headers: { authorization: `Bearer ${this.#chave}` } },
       );
-      if (resposta.status !== 200) {
-        throw new LiteLlmRecusouError(resposta.status, "o /key/list nao confirmou a revogacao");
-      }
+      if (resposta.status !== 200) throw new LiteLlmRecusouError(resposta.status, "o /key/list falhou");
       let corpo: unknown;
       try {
         corpo = await resposta.json();
@@ -145,17 +182,20 @@ export class ChaveDoLlmPeloProxy implements Pick<ChaveDeLlm, "revogar"> {
       if (!Array.isArray(keys) || typeof total !== "number") {
         throw new LiteLlmRecusouError(200, "o /key/list veio sem keys ou sem total_count");
       }
-      if (keys.some((k) => (k as Record<string, unknown> | null)?.[atributo] === valor)) {
-        throw new LiteLlmRecusouError(200, "a chave continua no /key/list depois do /key/delete");
-      }
-      vistas += keys.length;
-      if (keys.length === 0 || vistas >= total) {
-        if (vistas !== total) throw new LiteLlmRecusouError(200, "o /key/list ficou incompleto");
-        return;
+      vistas.push(...keys.map((k) => (k ?? {}) as Record<string, unknown>));
+      if (keys.length === 0 || vistas.length >= total) {
+        if (vistas.length !== total) throw new LiteLlmRecusouError(200, "o /key/list ficou incompleto");
+        return vistas;
       }
     }
   }
 }
+
+/** Os grupos que a chave de uma loja pode chamar. Os `MODELOS_DA_CHAVE` do `infra/llm/chaves.py`, e porquê. */
+export const MODELOS_DA_CHAVE = ["kamba-router", "kamba-chat", "kamba-chat-fallback2"] as const;
+
+/** O ciclo do orçamento: o `DURACAO` do `chaves.py`. */
+export const DURACAO_DO_ORCAMENTO = "30d";
 
 /**
  * Quantas chaves por página da listagem: o tecto da imagem fixada, que recusa

@@ -188,9 +188,14 @@ predicados na mesma transacção: o `desligado_em IS NULL` da coexistência e o
 `estado <> 'desligado'` do canal. Se só um mordesse, as duas tabelas discordavam
 sobre se o canal está desligado.
 
-Um motivo que não se reconhece **não desliga nada**: desligar por um valor que
-não se compreende era deixar a Meta decidir o estado dos nossos canais com uma
-cadeia que ninguém leu.
+Um motivo que não se reconhece, ou que falta, **desliga na mesma**, como `partner_removed` (KAM-441). Era o contrário:
+não desligava nada. Mas o evento é o `PARTNER_REMOVED`, que por si só diz que a KAMBÁ já não pode usar o número, e a
+documentação da Meta diz que o `disconnection_info` pode não vir (CONFIRMADO, `E1` §2). Um canal que continuasse
+`ativo` aceitava mensagens a que não podia responder. A razão desconhecida fica no registo.
+
+**Quem chama este tratamento desde o KAM-441** é o `packages/core-ts/src/avisos_meta/`, no `worker-canal-entrada`, atrás
+da `KAMBA_AVISOS_DA_META`. Trata também a conta desactivada ou apagada, a aplicação retirada e a coexistência suspensa
+(`ACCOUNT_OFFBOARDED`), que a Meta repõe com o `ACCOUNT_RECONNECTED`. O `history` e o `smb_app_state_sync` continuam por ligar.
 
 **A API de *deregister* não funciona** neste caso (`E1` §2), pelo que a
 reconexão é por Embedded Signup novo — o `falhado → iniciado` do KAM-016, sem
@@ -226,29 +231,32 @@ para apanhar.
 | A métrica `echo_latency_ms` | **KAM-100** | Pede ≥ 30 *echoes* reais em *staging*; uma métrica sempre a zero diz que a latência é nula quando o que se passa é que ninguém a mede (a decisão é da emenda 1.29) |
 | O débito de 80 mps em `cloud_only` | — | Nenhum documento deste repositório fixa o número, e pô-lo por dedução era arriscar o `130429` que o balde existe para evitar. O `MPS_POR_MODO` tem **os dois a 15**, e o dia em que houver medição sobe-se um |
 
-## 9. Como se liga, e porque é que não se liga neste PR
+## 9. Quem o corre (KAM-543)
 
-O módulo entrega-se **construído e não montado**, e isso é o padrão da casa e
-não uma lacuna: o `services/worker-canal/src/entrada.ts` tem quatro braços no
-`Encaminhador`, e três deles continuam a contar e mais nada. O KAM-021
-(`GestaoDeCanal`), o KAM-022 (`ConsentGate`) e o KAM-018 (a `MaquinaDeModos` e o
-`PreSendGuard`) deixaram todos o mesmo — o `docs/consentimento.md` §7 escreve a
-ordem por extenso —, e montar **um** braço enquanto os outros três ficam por
-montar deixava o processo a tratar coexistência e a ignorar qualidade e
-consentimento, que é pior do que não montar nenhum.
-
-Quando se montar, a ordem é esta:
-
-| Braço | O que recebe |
+| Quem | O que faz |
 |---|---|
-| `ingestao` (`history`, `smb_app_state_sync`) | `Coexistente.ingerirHistorico` / `ingerirStateSync`, dentro de um `comTenant` sobre a ligação de `kamba_app` |
-| `gestaoDeCanal` (`account_update`) | `Coexistente.tratarAccountUpdate`, depois do `GestaoDeCanal` do KAM-021 — os dois lêem o mesmo `kind` e tratam campos diferentes do `value` |
-| `dono` do CHR (o `echo`) | `Coexistente.tratarEcho`, com o `wamid` e o `interlocutor` que a `EntregaDoChr` já lhe passa |
-| `transitar` | `MaquinaDeModos.disparar(..., "echo_do_dono")` do KAM-018 |
-| `contacto` | `Identidade.resolveContact` do KAM-008, o mesmo que o CHR já liga |
-| `conversa` | uma consulta por `(tenant_id, contact_id, channel_id)` em `conversations` — a `UNIQUE` de negócio do KAM-014 |
-| `emitirCanalActualizado` e `emitirAviso` | as duas funções de `coexistencia/eventos.ts`, **com as cinco posições da porta `Emitir`** — a primeira versão desta tabela omitia-as, que eram exactamente as que não encaixavam |
-| as varreduras | o agendador do KAM-071/KAM-078, quando existir, **com a ligação de `kamba_batch`**: as três são `UPDATE` sem `tenant_id` e só correm com `BYPASSRLS` |
+| `onboarding-lote`, na volta do guia, de minuto a minuto, como `kamba_batch` | Abre a sincronização de cada ligação nova, pede à Meta os contactos e depois o histórico (`POST /{phone_number_id}/smb_app_data`), varre os prazos e põe o guia igual ao que a base diz. Está em `src/guia/sincronizacao.ts` |
+| `worker-canal-entrada`, com a `KAMBA_AVISOS_DA_META` ligada | Lê do aviso só contagens (`src/coexistencia/leitura.ts`), põe-nas na fila `wa-gestao` e trata-as como `kamba_app`, uma transacção por aviso (`src/coexistencia/avisos.ts`) |
+| O tratador dos avisos da Meta (KAM-441) | `account_update`: ver §6 |
+
+O `gwy`, que está exposto, não entra nisto: continua sem *tokens* nem base.
+
+**Porque é que o pedido existe.** A Meta não manda nada sem lho pedirem, uma vez cada passo e nas 24 horas a seguir à ligação. CONFIRMADO na documentação
+dela, lida a 2026-12-27: [ligar um utilizador da app](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users/),
+[`history`](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/history/) e
+[`smb_app_state_sync`](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/smb_app_state_sync). Com o número de uma loja, NÃO VERIFICADO (KAM-102).
+
+**O que mudou em relação ao KAM-017:**
+
+- o histórico vem em vários avisos, e só acaba no que traz `progress` a 100. Antes, o primeiro fechava-o;
+- os contactos acabam quando a Meta aceita o pedido, porque ela não diz quando acabou de os mandar;
+- às 24 horas, uma sincronização com os dois pedidos aceites fecha em vez de falhar. A Meta pode não mandar aviso nenhum a quem não tem mensagens, e repetir a ligação não trazia nada de novo;
+- numa loja por abrir, o guia segue o canal: cai com ele para `desligado` e volta se a Meta o repuser;
+- depois de uma falha o dono repete a ligação na mesma página, também com o registo já em `aguarda_catalogo`. O canal é o mesmo, com um *token* novo, e fica por activar;
+- numa loja já aberta a falta do histórico não falha nada: o número dela funciona, e mandá-la desligá-lo parava as vendas;
+- os contactos do dono **contam-se e não se importam** para `contacts`: são de pessoas que não escreveram à loja no assistente, e nada aqui as usa. Importá-los fica para quando houver parecer sobre isso (a confirmar por parecer, KAM-104).
+
+Continuam sem quem os chame o *echo* do dono e o aviso dos 10 dias.
 
 ## 10. Como se prova
 
@@ -257,6 +265,8 @@ Quando se montar, a ordem é esta:
 | Os domínios, as decisões, os desfechos, as métricas | `tests/coexistencia.test.ts`, contra a `coexistencia.base_falsa.ts` |
 | As *fixtures* assinadas do KAM-024 a atravessar a explosão e o tratador | `tests/coexistencia.fixtures.test.ts` |
 | O predicado do passo sob concorrência, a unicidade, a reposição, a RLS, os privilégios | `tests_bd/coexistencia.bd.test.ts`, contra o PostgreSQL 18.6 do *gate* 8 |
+| O caminho inteiro, do pedido ao guia: repetido, fora de ordem, de outra ligação, canal caído, prazos, permissões (KAM-543) | `tests_bd/sincronizacao.bd.test.ts` |
+| Os processos a correr, do aviso assinado ao guia (KAM-543) | `db/tests_jornadas/test_activacao.py`, `test_03`, com a medição de `staging` |
 | O DDL: os dois domínios nos dois sentidos, os `CHECK`, os índices, o `downgrade` | `db/tests/test_coexistencia_schema.py` |
 | O isolamento X-03/X-05 | `db/tests_isolamento/`, pela receita de sementes |
 
@@ -270,3 +280,5 @@ impõe, o que ele mede é o teu código a falar consigo».
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Emissão inicial (KAM-017): a revisão `0018`, o módulo `src/coexistencia/`, a fixação do campo do destinatário de um *echo*, e o `MPS_POR_MODO`. | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | **KAM-441**: um `PARTNER_REMOVED` sem razão conhecida também desliga, e quem chama o módulo (§6). | Equipa KAMBÁ (redigido por agente) |
+| 1.2 | Dezembro 2026 | **KAM-543**: quem corre a sincronização, e o que mudou em relação ao KAM-017 (§9 e §10). | Equipa KAMBÁ (redigido por agente) |

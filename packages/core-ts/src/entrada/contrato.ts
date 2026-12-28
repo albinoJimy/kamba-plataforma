@@ -235,6 +235,12 @@ export const RESPOSTAS_INTERACTIVAS = ["button_reply", "list_reply"] as const;
  */
 export const PAYLOADS_DE_TEMPLATE = ["continuar"] as const;
 
+/**
+ * O botão de um aviso do pedido fora das 24 horas (KAM-553): ver o pedido, pagá-lo, ou falar com um colega. Só estes, e só com
+ * a forma do número do pedido. O número volta pelo canal, e quem mostra o pedido procura-o entre os do próprio contacto.
+ */
+export const PAYLOAD_DE_UM_AVISO = /^(?:(?:enc|pagar):[0-9A-HJKMNP-TV-Z]{8}|falar_com_humano)$/;
+
 /** O `wa_type` registável de um valor que veio do corpo. */
 export function waType(valor: unknown): WaType {
   return typeof valor === "string" && WA_TYPES_CONHECIDOS.includes(valor)

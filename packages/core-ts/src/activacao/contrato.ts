@@ -29,8 +29,11 @@
  */
 export const CATALOGO_MINIMO = 5;
 
-/** Quanto tempo o teste espera pelos quatro factos. *Proposta* (critério 4). */
-export const PRAZO_DO_TESTE_S = 60;
+/**
+ * Quanto tempo o teste espera pelos quatro factos. *Proposta* (critério 4). Eram 60 s, e nesse tempo o dono tinha de
+ * pegar noutro telefone, escrever, ler o aviso, tocar em «Continuar» e receber a resposta (KAM-547).
+ */
+export const PRAZO_DO_TESTE_S = 300;
 
 /** Quantas falhas seguidas levam o caso à fila (critério 5). */
 export const FALHAS_ATE_A_FILA = 3;
@@ -67,9 +70,8 @@ export type PrecoTipo = "fixo" | "a_partir_de" | "sob_consulta";
 /**
  * Um produto do tenant, como a contagem o precisa de ver.
  *
- * A oferta é a `offer_terms`; a confirmação do dono e a categoria do produto são
- * da ingestão do KAM-049 (`catalog_ingestions` em `publicada`, que o `CHECK`
- * dela só deixa com `confirmado_at` e `confirmado_por`).
+ * Tudo da `offer_terms`, venha o produto de uma fotografia ou de um ficheiro
+ * (KAM-549). A ingestão do KAM-049 só completa as ofertas sem categoria.
  */
 export interface ProdutoDoCatalogo {
   readonly tenantId: string;
@@ -79,9 +81,9 @@ export interface ProdutoDoCatalogo {
   readonly estado: EstadoDaOferta;
   readonly categoriaRestrita: string | null;
   readonly apagado: boolean;
-  /** A categoria do produto, da ingestão. `null` sem ingestão publicada. */
+  /** A categoria da oferta ou, sem ela, a da ingestão publicada. */
   readonly categoria: string | null;
-  /** `true` com uma ingestão `publicada` deste `sku` (a `OwnerConfirmation`). */
+  /** `true` com a oferta publicada pelo COM, que exige a `OwnerConfirmation`, ou com uma ingestão `publicada`. */
   readonly confirmadoPeloDono: boolean;
 }
 
@@ -117,8 +119,8 @@ export const GATES_DE_ACTIVACAO = [
 ] as const;
 export type GateDeActivacao = (typeof GATES_DE_ACTIVACAO)[number];
 
-/** Os dois gates que este ticket escreve. */
-export type GateDoKam094 = Extract<GateDeActivacao, "catalogo_minimo" | "e2e">;
+/** Os gates que a volta da activação escreve: os dois do KAM-094, e desde o KAM-547 o `consentimento` e o `dpa`. */
+export type GateDoKam094 = Extract<GateDeActivacao, "catalogo_minimo" | "consentimento" | "dpa" | "e2e">;
 
 /** A porta dos gates. Só o lote escreve (`kamba_batch`, revisão 0058). */
 export interface GatesDaActivacao {
@@ -206,7 +208,7 @@ export interface RegistoDoTeste {
 /** A activação foi pedida sem as condições. `motivo` é um identificador fechado. */
 export class ActivacaoRecusadaError extends Error {
   override readonly name = "ActivacaoRecusadaError";
-  readonly motivo: "sem_caso" | "fase_errada" | "gates_em_falta" | "teste_por_fazer" | "teste_feito" | "golive_em_falta";
+  readonly motivo: "sem_caso" | "fase_errada" | "gates_em_falta" | "teste_por_fazer" | "teste_feito" | "golive_em_falta" | "atendimento_em_falta";
   readonly emFalta: readonly string[];
 
   constructor(motivo: ActivacaoRecusadaError["motivo"], emFalta: readonly string[] = []) {

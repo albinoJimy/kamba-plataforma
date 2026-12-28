@@ -289,6 +289,15 @@ describe("ilegivel (criterio 6)", () => {
     assert.deepEqual(await m.servico.receber(GENUINO.id, "nif", GENUINO.documentos.nif), { estado: "recusado", motivo: "caso" });
   });
 
+  it("com uma pessoa a ver o caso, o terceiro ilegivel pede outro e nao recusa (KAM-531)", async () => {
+    const m = montar();
+    m.juntar(GENUINO);
+    const pedidos = [];
+    for (const semente of [1, 2, 3, 4]) pedidos.push(await m.servico.receber(GENUINO.id, "bi", ilegivel(semente), { comPessoa: true }));
+    assert.deepEqual(pedidos.map((r) => (r.estado === "novo_carregamento" ? r.restantes : r.estado)), [2, 1, 0, 0]);
+    assert.equal((await m.casos.porId(GENUINO.id))?.fase, "kyc_pendente");
+  });
+
   it("o mesmo ficheiro ilegivel reenviado nao conta duas vezes", async () => {
     const m = montar();
     m.juntar(GENUINO);
@@ -459,6 +468,26 @@ describe("purga D+30 (criterio 10)", () => {
     assert.equal(await m.servico.purgar(m.casos), 0);
   });
 
+  it("KAM-531: um objecto que nao se apaga nao para os outros casos, e a falha sobe", async () => {
+    let avariado = "";
+    const m = montar({ armazem: (s) => Object.assign(Object.create(s) as StorageProvider, {
+      put: s.put.bind(s), delete: async (ctx: never, ref: { key: string }) => {
+        if (ref.key.startsWith(avariado)) throw new Error("armazenamento fora");
+        return s.delete(ctx, ref as never);
+      },
+    }) });
+    for (const c of [GENUINO, OUTRO_GENUINO]) {
+      await carregarTodos(m, c);
+      await m.casos.marcarFase(c.id, "rejeitado");
+    }
+    avariado = `t/${GENUINO.tenantId}/`;
+    m.avancar(30 * 86_400_000);
+    await assert.rejects(m.servico.purgar(m.casos), /armazenamento fora/);
+    assert.equal(m.sto.total(), 4, "o segundo caso apagou-se na mesma");
+    avariado = "nenhum";
+    assert.equal(await m.servico.purgar(m.casos), 4);
+  });
+
   it("abandonado tambem se purga", async () => {
     const m = montar();
     await carregarTodos(m, GENUINO);
@@ -516,6 +545,44 @@ describe("os achados da revisao adversarial", () => {
     await assert.rejects(m.servico.receber(GENUINO.id, "bi", GENUINO.documentos.bi), /tesseract/);
     assert.equal(m.sto.total(), 0);
     assert.equal(m.verificacoes.linhas.length, 0);
+  });
+
+  it("KAM-531: a linha que nao entra na base tambem nao deixa o documento orfao", async () => {
+    const m = montar();
+    m.juntar(GENUINO);
+    m.verificacoes.inserir = async () => { throw new Error("base fora"); };
+    await assert.rejects(m.servico.receber(GENUINO.id, "bi", GENUINO.documentos.bi), /base fora/);
+    assert.equal(m.sto.total(), 0);
+  });
+
+  it("KAM-531: um ficheiro posto no sitio errado le-se no certo, na mesma linha", async () => {
+    const m = montar();
+    m.juntar(GENUINO);
+    assert.equal((await m.servico.receber(GENUINO.id, "nif", GENUINO.documentos.banco)).estado, "novo_carregamento");
+    const r = await m.servico.receber(GENUINO.id, "banco", GENUINO.documentos.banco);
+    assert.ok(r.estado === "lido" && !r.repetido);
+    assert.deepEqual(m.verificacoes.linhas.map((v) => [v.tipo, v.resultado]), [["banco", "pendente"]]);
+    assert.equal(m.sto.total(), 1);
+  });
+
+  it("KAM-531: o que se leu enquanto uma pessoa decidia ja nao entra", async () => {
+    const m = montar();
+    m.juntar(GENUINO);
+    assert.deepEqual(await m.servico.receber(GENUINO.id, "bi", GENUINO.documentos.bi, { aindaServe: async () => false }), { estado: "recusado", motivo: "caso" });
+    assert.deepEqual([m.sto.total(), m.verificacoes.linhas.length], [0, 0]);
+  });
+
+  it("KAM-531: dois PDF digitais do mesmo modelo nao sao a mesma imagem; o mesmo ficheiro e", async () => {
+    const pagina = { largura: 16, altura: 16, cinzento: new Uint8Array(256).fill(200) };
+    const m = montar({ isolado: { rasterizar: async () => ({ paginas: [pagina], software: [], digital: true }) } });
+    const marcas = async (c: CasoSintetico, ficheiro: string): Promise<readonly string[]> => {
+      m.juntar(c);
+      const r = await m.servico.receber(c.id, "banco", new TextEncoder().encode(`%PDF-1.4 ${ficheiro}`));
+      return r.estado === "novo_carregamento" ? r.verificacao.flags : assert.fail(r.estado);
+    };
+    assert.deepEqual(await marcas(GENUINO, "extracto da Rita"), ["ilegivel"]);
+    assert.deepEqual(await marcas(OUTRO_GENUINO, "extracto do Joaquim"), ["ilegivel"]);
+    assert.deepEqual(await marcas(ADULTERADO, "extracto da Rita"), ["imagem_reutilizada", "ilegivel"]);
   });
 
   it("A9: um modelo que responde lixo vai a fila e nunca rejeita o caso", async () => {

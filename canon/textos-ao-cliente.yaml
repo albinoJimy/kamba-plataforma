@@ -229,6 +229,13 @@ textos:
     accao_seguinte: "escolher um dos artigos que a mensagem mostra a seguir"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.nada_com_tudo"
+  # KAM-415: antes dos artigos do tipo que o cliente descreveu. *Proposta*, por aprovar pelo fundador. Sai so com
+  # KAMBA_PESQUISA_POR_DESCRICAO ligada.
+  - id: vendedor_pela_descricao
+    texto: "Pelo que escreveu, pode ser isto:"
+    accao_seguinte: "escolher um dos artigos que a mensagem mostra a seguir"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.pela_descricao"
 
   # KAM-387: quando a pesquisa falha. *Proposta*, por aprovar pelo fundador. Saem so com
   # KAMBA_AJUDA_NA_PESQUISA ligada. Os rotulos das categorias estao no `TITULO_DA_CATEGORIA` da `saida.py`.
@@ -441,6 +448,21 @@ textos:
       - "services/worker-canal/src/hnd_servidor.ts#MSG_DEGRADADO"
       - "services/worker-canal/src/entrada.ts#MSG_LOJA_RESPONDE_QUANDO_PUDER"
 
+  # KAM-447: a loja sem a conta ou sem os segredos do atendimento. PROPOSTA: escolhido pelo Claude, por
+  # ver pelo fundador. «Escreva-me o que precisa» cumpre-se: em `pausada`, quem escreve volta ao assistente.
+  - id: passagem_por_configurar
+    texto: "Não consigo passar a conversa a um colega agora, e não sei quando será possível. O seu pedido fica guardado. Se preferir não esperar, escreva-me o que precisa e eu ajudo no que puder."
+    accao_seguinte: "escrever o que precisa, ou tocar em Continuar"
+    copias:
+      - "services/worker-canal/src/por_configurar.ts#TEXTOS_POR_CONFIGURAR.aoCliente"
+
+  # KAM-447, o mesmo aviso a quem ainda não aceitou o tratamento: só o botão o leva ao assistente. PROPOSTA.
+  - id: passagem_por_configurar_no_consentimento
+    texto: "Não consigo passar a conversa a um colega agora, e não sei quando será possível. O seu pedido fica guardado. Se preferir não esperar, toque em «Continuar» e eu ajudo no que puder."
+    accao_seguinte: "tocar em Continuar"
+    copias:
+      - "services/worker-canal/src/por_configurar.ts#TEXTOS_POR_CONFIGURAR.noConsentimento"
+
   - id: alternativas_ao_fim_das_24h
     texto: "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."
     accao_seguinte: "ligar, escrever um e-mail, ir à loja, ou escrever outra vez aqui"
@@ -458,11 +480,95 @@ textos:
       - "services/worker-canal/src/hnd_servidor.ts#TEXTOS_APROVADOS.alternativas"
 
   # KAM-353, D4: o corpo do template `retomar_conversa` (utility, pt_PT, botao de resposta rapida
-  # «Continuar»), APROVADO pelo fundador a 2026-12-15. A submissao a Meta e dele. Sem copia no
-  # codigo: o KAM-354 envia-o pelo nome (`KAMBA_TEMPLATE_RETOMAR`), e o corpo vive na Meta.
+  # «Continuar»), APROVADO pelo fundador a 2026-12-15. A submissao a Meta e dele. O KAM-354 envia-o
+  # pelo nome (`KAMBA_TEMPLATE_RETOMAR`). O KAM-550 pede-o na conta de cada loja nova, com a copia de baixo.
   - id: template_retomar_conversa
     texto: "Recebemos a sua mensagem e ainda não lhe conseguimos responder. Toque em Continuar para retomarmos a conversa."
     accao_seguinte: "tocar em Continuar"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTO_DO_TEMPLATE_DE_RETOMA"
+
+  # KAM-553: os avisos do pedido fora das 24 horas, mensagens-modelo `utility` em pt_PT, APROVADOS pelo fundador a
+  # 2026-12-28. Submete-los a Meta e liga-los e ordem dele, a parte (`KAMBA_TEMPLATES_DOS_AVISOS`, no lote, e
+  # `KAMBA_AVISOS_FORA_DA_JANELA`, no agr). Cada {{n}} e um valor lido no COM; o exemplo que a Meta exige esta no
+  # `MODELOS_DOS_AVISOS` do mesmo ficheiro. Um texto aprovado pela Meta so se muda com um nome novo.
+  - id: template_order_paid
+    texto: "O pagamento do pedido {{1}} está confirmado, e não tem mais nada a pagar."
+    accao_seguinte: "tocar em «Ver o pedido»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_paid"
+
+  - id: template_payment_reference_issued
+    texto: "Já pode pagar o pedido {{1}}. O valor é {{2}}, e o prazo termina em {{3}}. Toque no botão para ver como se paga."
+    accao_seguinte: "tocar em «Pagar o pedido»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.payment_reference_issued"
+
+  - id: template_payment_not_completed
+    texto: "O pagamento do pedido {{1}} ainda não ficou concluído. Toque no botão até {{2}} para ver o que falta fazer. Se já pagou tudo, não pague outra vez: fale com um colega da loja."
+    accao_seguinte: "tocar em «Ver o pedido»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.payment_not_completed"
+
+  - id: template_order_prazo_prolongado
+    texto: "A loja deu-lhe mais tempo para pagar o pedido {{1}}. O novo prazo termina em {{2}}, e não precisa de fazer outro pedido."
+    accao_seguinte: "tocar em «Pagar o pedido»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_prazo_prolongado"
+
+  - id: template_order_expired
+    texto: "O prazo para pagar terminou, e os artigos deixaram de estar reservados. Pedido: {{1}}. Se já pagou, mesmo só uma parte, não pague outra vez: fale com um colega da loja."
+    accao_seguinte: "tocar em «Falar com um colega»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_expired"
+
+  - id: template_order_cancelled
+    texto: "A loja não avançou com o pedido {{1}}, e ele ficou cancelado. Se já o pagou, fale com um colega da loja."
+    accao_seguinte: "tocar em «Falar com um colega»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_cancelled"
+
+  - id: template_order_cancelamento_aceite
+    texto: "A loja aceitou cancelar o pedido {{1}}. Se ainda não recebeu o dinheiro de volta, fale com um colega da loja."
+    accao_seguinte: "tocar em «Falar com um colega»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_cancelamento_aceite"
+
+  - id: template_order_cancelamento_recusado
+    texto: "A loja não aceitou cancelar o pedido {{1}}, e o pedido mantém-se. Se não concorda, fale com um colega da loja."
+    accao_seguinte: "tocar em «Falar com um colega»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_cancelamento_recusado"
+
+  - id: template_order_artigo_em_falta
+    texto: "Ao preparar o pedido {{1}}, a loja viu que falta uma parte do que pediu. Toque no botão para ver o que falta."
+    accao_seguinte: "tocar em «Ver o pedido»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_artigo_em_falta"
+
+  - id: template_order_correccao_proposta
+    texto: "A loja propõe uma mudança no pedido {{1}}, e a mudança só se faz se a aceitar. O prazo para pagar continua a contar. Toque no botão para a ver."
+    accao_seguinte: "tocar em «Ver o pedido»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_correccao_proposta"
+
+  - id: template_order_pronta_para_levantar
+    texto: "O pedido {{1}} está pronto para levantar. Se ainda falta pagar em numerário, leve o dinheiro. Toque no botão para ver os detalhes."
+    accao_seguinte: "tocar em «Ver o pedido»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_pronta_para_levantar"
+
+  - id: template_order_em_transito
+    texto: "O pedido {{1}} saiu para entrega. Se ainda falta pagar em numerário, tenha o dinheiro pronto."
+    accao_seguinte: "tocar em «Ver o pedido»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_em_transito"
+
+  - id: template_order_entrega_falhada
+    texto: "A loja não conseguiu entregar o pedido {{1}}. Toque no botão para ver o que pode fazer."
+    accao_seguinte: "tocar em «Ver o pedido»"
+    copias:
+      - "packages/core-ts/src/modelos_da_meta/catalogo.ts#TEXTOS_DOS_AVISOS.order_entrega_falhada"
 
   # KAM-458: o tradutor de escolhas, APROVADOS pelo fundador a 2026-12-24. Saem so com
   # KAMBA_TRADUTOR_DE_ESCOLHAS=ligada (ligada no compose de staging; prod espera pela medicao).
@@ -681,6 +787,12 @@ textos:
     accao_seguinte: "falar com um colega, no botão da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ja_nao_muda"
+
+  - id: vendedor_meio_por_aceitar
+    texto: "A loja ainda não respondeu ao seu pedido. Depois de ela o aceitar, já pode mudar a forma de pagamento. Pode também falar com um colega da loja."
+    accao_seguinte: "esperar pela resposta da loja, ou falar com um colega no botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.por_aceitar"
 
   - id: vendedor_meio_por_mudar
     texto: "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco. Pode também falar com um colega da loja."
@@ -1922,6 +2034,25 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DA_DECISAO.cancelamento_recusado"
 
+  # KAM-554: o dinheiro que entrou e não paga o pedido. ***Proposta* ao fundador**, por aprovar.
+  - id: evento_pagamento_apos_cancelamento
+    linhas:
+      - "Recebemos um pagamento de um pedido que já estava cancelado. O pedido continua cancelado."
+      - "Pedido: {pedido}"
+      - "Para tratar da devolução do dinheiro, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_EXCEDENTE.pagamento_apos_cancelamento"
+
+  - id: evento_pagamento_duplicado
+    linhas:
+      - "Recebemos mais um pagamento de um pedido que já estava pago."
+      - "Pedido: {pedido}"
+      - "Para tratar da devolução do dinheiro, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_EXCEDENTE.pagamento_duplicado"
+
   # KAM-408: a saída e a entrega. ***Proposta* ao fundador**, por aprovar antes de ligar a
   # `COM_SAIDA_E_ENTREGA` em producao.
   - id: entrega_a_caminho
@@ -2175,6 +2306,55 @@ textos:
     accao_seguinte: "pedir outra vez, ou falar com um colega se já pagou"
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DA_LOJA_QUE_CANCELOU"
+
+  # --- Pedido por aceitar pela loja (KAM-432) ------------------------------------
+  - id: aprovacao_registado
+    texto: "O seu pedido ficou registado. Falta a loja aceitá-lo, e só depois se paga: aviso aqui da resposta e digo-lhe como pagar. Se a loja não responder a tempo, o pedido é cancelado."
+    accao_seguinte: "esperar pela resposta da loja, que chega aqui"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTOS_AO_CLIENTE.registado"
+
+  - id: aprovacao_ate
+    texto: "Resposta da loja até: {ate}"
+    parte_de: aprovacao_registado
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTOS_AO_CLIENTE.ate"
+
+  - id: aprovacao_a_espera
+    texto: "A loja ainda não respondeu ao seu pedido. Por agora não tem nada a pagar: aviso aqui da resposta e digo-lhe como pagar."
+    accao_seguinte: "esperar pela resposta da loja, que chega aqui"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTOS_AO_CLIENTE.a_espera"
+
+  - id: aprovacao_aceite
+    texto: "A loja aceitou o seu pedido."
+    parte_de: evento_referencia_de_pagamento
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTOS_AO_CLIENTE.aceite"
+
+  - id: evento_dono_recusa_sem_stock
+    texto: "A loja não aceitou o seu pedido, porque já não tem tudo o que pediu. Não tem nada a pagar. Se quiser, escreva o nome de outro produto."
+    accao_seguinte: "escrever o nome de outro produto"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTO_DO_MOTIVO.dono_recusa_sem_stock"
+
+  - id: evento_aceite_sem_stock
+    texto: "A loja já não tem tudo o que pediu, e o seu pedido foi cancelado. Não tem nada a pagar. Se quiser, escreva o nome de outro produto."
+    accao_seguinte: "escrever o nome de outro produto"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTO_DO_MOTIVO.aceite_sem_stock"
+
+  - id: evento_dono_recusa_loja_fechada
+    texto: "A loja está fechada, e não aceitou o seu pedido. Não tem nada a pagar. Se ainda o quiser, peça-o outra vez quando a loja abrir."
+    accao_seguinte: "pedir outra vez quando a loja abrir"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTO_DO_MOTIVO.dono_recusa_loja_fechada"
+
+  - id: evento_dono_recusa_entrega
+    texto: "A loja não consegue fazer esta entrega, e não aceitou o seu pedido. Não tem nada a pagar. Pode também falar com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/aprovacao_da_loja.py#TEXTO_DO_MOTIVO.dono_recusa_entrega"
 
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:

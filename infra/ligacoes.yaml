@@ -11,7 +11,7 @@
 # ligacao usada gastou 2,4 MB no ensaio (394 ligacoes, 927 MB), e o limite de memoria da base e 5 GB.
 
 version: 1
-max_connections: 450
+max_connections: 460
 reserved_connections: 2
 superuser_reserved_connections: 3
 folga_por_cento: 20
@@ -76,6 +76,16 @@ servicos:
       maximo: 1
       ficheiro: services/com/src/indicadores/varrer.ts
       texto: "const cliente = new Client("
+  verificacao-dos-pagamentos:
+    - nome: a do lote
+      maximo: 1
+      ficheiro: services/com/src/payments/verificar.ts
+      texto: "const cliente = new Client("
+  anomalias-dos-pagamentos:
+    - nome: a do lote
+      maximo: 1
+      ficheiro: services/com/src/payments/verificar.ts
+      texto: "const cliente = new Client("
   reanalise-do-screening:
     - nome: a aplicacao e o lote
       maximo: 2
@@ -105,6 +115,10 @@ servicos:
       maximo: 3
       porque: uma fase de cada vez, com uma ligacao por papel
   onboarding-lote:
+    - nome: o comando do atendimento de uma loja, corrido a mao, uma de cada vez
+      maximo: 1
+      ficheiro: services/onboarding-web/src/atendimento.ts
+      texto: "const bd = new pg.Client("
     - nome: os conjuntos do lote, da aplicacao e da identidade
       vezes: 3
       ficheiro: services/onboarding-web/src/lote/processo.ts
@@ -179,6 +193,10 @@ servicos:
       maximo: 1
       ficheiro: services/worker-canal/src/entrada.ts
       texto: "const deUmFicheiro = new Client("
+    - nome: os avisos da Meta sobre o numero (KAM-441), dois de cada vez
+      maximo: 2
+      ficheiro: services/worker-canal/src/entrada.ts
+      texto: "const deUmAviso = new Client("
   worker-canal-hnd:
     - nome: a aplicacao
       ficheiro: services/worker-canal/src/hnd_servidor.ts
@@ -213,11 +231,15 @@ aberturas:
     quantas: 2
   - ficheiro: services/com/src/payments/consumidor.ts
     quantas: 2
+  - ficheiro: services/com/src/payments/verificar.ts
+    quantas: 1
   - ficheiro: services/com/src/releitura/varrer.ts
     quantas: 2
   - ficheiro: services/com/src/server.ts
     quantas: 2
   - ficheiro: services/gwy/src/canais_internos.ts
+    quantas: 1
+  - ficheiro: services/onboarding-web/src/atendimento.ts
     quantas: 1
   - ficheiro: services/onboarding-web/src/lote.ts
     quantas: 3
@@ -236,7 +258,7 @@ aberturas:
   - ficheiro: services/worker-canal/src/consumidor.ts
     quantas: 4
   - ficheiro: services/worker-canal/src/entrada.ts
-    quantas: 5
+    quantas: 6
   - ficheiro: services/worker-canal/src/hnd_servidor.ts
     quantas: 2
   - ficheiro: services/worker-canal/src/publicador.ts

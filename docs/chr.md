@@ -48,7 +48,8 @@ enganar.
 
 **Não garante**, e está dito em vez de escondido:
 
-- **A invalidação por `channel.updated` não existe como consumidor.** O que
+- **A invalidação por `channel.updated` não existe como consumidor.** Desde o KAM-441, o processo que trata um aviso da
+  Meta esquece ele próprio o canal, porque é o mesmo que tem a *cache*. O que
   existe é a porta (`invalidarCanal`), medida em 0,672 ms do pedido à releitura.
   Quem emite o evento é KAM-016/KAM-021 e quem o consome tem de o subscrever;
   até lá vale o TTL de 60 s, que é o que o próprio critério admite.
@@ -151,7 +152,7 @@ O que é deste ticket é o que se **faz** com cada resposta:
 | `desligado` | não | não | nada: não abre conversa e não entrega |
 | `encerrado` | sim | não | abre a conversa e descarta |
 | `suspenso` | sim | não | abre a conversa; devolve `mensagem_estatica` como saída autorizada |
-| `pendente` | sim | não | abre a conversa; devolve `mensagem_de_teste` |
+| `pendente` | sim | não, salvo o teste do dono | abre a conversa; devolve `mensagem_de_teste`. Com um teste aberto, a conversa de onde veio a palavra do teste segue como numa loja activa (KAM-547). Quando o teste fecha, passe ou não, a loja volta a calar-se até se activar |
 | `restrito` | sim | sim | normal — a restrição é de quem envia |
 | `ativo` | sim | sim | normal |
 
@@ -363,3 +364,5 @@ Estão implementadas como *proposta*; inverter qualquer uma é uma revisão nova
 | 1.2 | Dezembro 2026 | KAM-395: a localização do cliente junta-se, cifrada, à morada de entrega em recolha, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Dezembro 2026 | KAM-384: a imagem do cliente guarda-se e a legenda lê-se como texto, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | KAM-402: o PDF de quem tem uma transferência por pagar, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Dezembro 2026 | KAM-441: um aviso da Meta que muda o canal esquece-o logo na *cache* da entrada (§9). | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | KAM-547: numa loja por activar, a conversa do teste do dono vai ao aviso e ao assistente (§4). | Equipa KAMBÁ (redigido por agente) |

@@ -329,6 +329,7 @@ export const SQL_LISTAR_OFERTAS = `
          ficha_recusada_at IS NOT NULL AS ficha_por_corrigir,
          CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          eixos IS NOT NULL AS com_variantes,
+         categoria, categoria_restrita,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND deleted_at IS NULL AND estado <> 'arquivado' AND variante_de IS NULL
@@ -342,6 +343,7 @@ export const SQL_OFERTA_DO_PAINEL = `
          stock_modo, stock_quantidade, stock_reservada, stock_verificado_at, codigo_barras,
          CASE WHEN estado = 'rascunho' THEN platform.oferta_publicavel(tenant_id, sku, nome) END AS nome_por_aprovar,
          eixos IS NOT NULL AS com_variantes,
+         categoria, categoria_restrita,
          estado, to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao
     FROM platform.offer_terms
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL
@@ -530,10 +532,13 @@ export const SQL_ACEITAR_COTACAO = `
  * (`audit_log_hashes_sha256`), e calcular o SHA em JavaScript obrigava a passar
  * um `bytea` pela fronteira do driver para obter exactamente o mesmo valor que a
  * base calcula sozinha a partir do texto.
+ *
+ * `convert_to` e não `::bytea` (KAM-454): a conversão directa lê a `\` como escape. Um nome com aspas, que no texto
+ * leva uma `\"`, era recusado pela base e desfazia a escrita.
  */
 export const SQL_AUDITAR = `
   SELECT platform.audit_append(
-    $1::uuid, $2, $3, $4, $5, $6, $7, sha256($8::bytea)
+    $1::uuid, $2, $3, $4, $5, $6, $7, sha256(convert_to($8, 'UTF8'))
   )
 `;
 

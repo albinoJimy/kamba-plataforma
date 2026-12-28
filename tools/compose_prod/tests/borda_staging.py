@@ -261,8 +261,10 @@ def rotas_de(pasta: Path) -> set[str]:
 
 # ------------------------------------------------------ o que fica de fora
 
-_EQUIPA = "a consola da equipa nao se monta sem o fornecedor de identidade (KAM-196)"
-_GUIA = "o guia so se monta com as quatro variaveis dele, e staging so passa uma; quem o ligar poe-no na borda"
+#: A pagina onde o dono liga o numero, e a lista de espera dela. *Staging* encaminha-as (KAM-557); `prod` nao.
+DO_GUIA = ("/ligar", "/api/es/estado", "/api/es/preflight", "/api/es/iniciar", "/api/es/cancelar", "/api/es/concluir",
+           "/api/es/pagamento", "/api/es/retoma", "/api/lista/posicao", "/api/lista/convite", "/api/lista/recusar",
+           "/api/lista/desistir")
 #: KAM-332: o pedido de encerramento do titular. Sem fornecedor de e-mail, a ligacao nao sai e
 #: o primeiro passo responde 503; a borda leva as duas quando o criterio 1 fechar (KAM-115).
 _ENCERRAMENTO = "o pedido do titular espera o fornecedor de e-mail (KAM-332, criterio 1); quem o ligar poe-no na borda"
@@ -278,18 +280,7 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
         "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",
         "/metrics": "so para o Prometheus, na rede `app`",
         "/alerta": "do `alertas-sms`: so o Alertmanager o chama, na rede `ops` (KAM-527)",
-        **dict.fromkeys(
-            ("/equipa/entrar", "/equipa/sair", "/equipa/casos", "/equipa/casos/x",
-             "/equipa/casos/x/revelar", "/equipa/casos/x/documentos/x", "/equipa/casos/x/decisao",
-             "/equipa/casos/x/recurso", "/equipa/casos/x/recurso/decisao"),
-            _EQUIPA,
-        ),
-        **dict.fromkeys(
-            ("/ligar", "/api/es/estado", "/api/es/preflight", "/api/es/iniciar", "/api/es/cancelar",
-             "/api/es/concluir", "/api/es/pagamento", "/api/es/retoma", "/api/lista/posicao",
-             "/api/lista/convite", "/api/lista/recusar", "/api/lista/desistir"),
-            _GUIA,
-        ),
+        "/interno/aviso-do-registo": "API interna, com credencial: so o onboarding-lote a chama, na rede `app` (KAM-531)",
         **dict.fromkeys(("/painel/encerramento", "/painel/encerramento/provas"), _ENCERRAMENTO),
     },
     "pay": {
@@ -303,10 +294,12 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "agr": "API interna, com credencial, na rede `app`",
     "alertas-sms": "so o Alertmanager o chama, na rede `ops` (KAM-527)",
     "alertmanager": "consola de operacao: sem rota pela borda (criterio 5 do KAM-076)",
+    "antivirus": "so o onboarding-lote lhe fala, por TCP (KAM-531)",
     "chatwoot-worker": "nao serve HTTP",
     "com": "API interna, com credencial; o callback do facilitador vai ao `pay` (KAM-278)",
     "com-pagamentos": "so a sonda e as metricas (o consumidor de pagamentos do COM, KAM-279)",
     "com-reembolsos": "so a sonda e as metricas (o consumidor de reembolsos do COM, KAM-404)",
+    "conversor": "abre os documentos das lojas novas: so o onboarding-lote o chama, na rede `documentos` (KAM-531)",
     "gwy-canais": "liga o numero de uma loja: API interna, com credencial, na rede `app` (KAM-515)",
     "idx": "API interna, com credencial, na rede `app`",
     "langfuse": "so no perfil `staging-obs`, que nao arranca inteiro (cabecalho do compose)",

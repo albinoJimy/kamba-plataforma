@@ -20,6 +20,7 @@ import type { FaltaDoLevantamento, OperacoesDosPontos } from "../levantamento/in
 import type { FaltaDoMeio } from "../meios/index.ts";
 import type { OperacoesDaFicha, OperacoesDasVariantes } from "../produtos/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
+import type { OperacoesDaAprovacao } from "../aprovacao/index.ts";
 import type { OperacoesDoCancelamento } from "../cancelamento/index.ts";
 import type { OperacoesDaPreparacao } from "../preparacao/index.ts";
 import type { OperacoesDaSaida } from "../saida/index.ts";
@@ -60,6 +61,8 @@ export interface DependenciasDaApi {
   readonly saida?: OperacoesDaSaida | undefined;
   /** O cancelamento de uma encomenda (KAM-399). Ausente, as duas rotas dele respondem 501. */
   readonly cancelamento?: OperacoesDoCancelamento | undefined;
+  /** KAM-432: a resposta da loja a uma encomenda. Ausente com a flag desligada, e as duas rotas dão 501. */
+  readonly aprovacao?: OperacoesDaAprovacao | undefined;
   /** KAM-410: o painel do dia. Ausente com a flag desligada, e a rota dá 501. */
   readonly dia?: OperacoesDoDia | undefined;
   /** KAM-411: a gestão das vendas. Ausente com a flag desligada, e as dez rotas dão 501. */

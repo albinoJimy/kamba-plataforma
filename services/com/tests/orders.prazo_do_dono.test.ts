@@ -38,7 +38,7 @@ function linha(id: string, tenant: string, minutosAtras: number) {
     id,
     tenant_id: tenant,
     version: 1,
-    atualizado_at: new Date(AGORA.getTime() - minutosAtras * 60_000).toISOString(),
+    ate: new Date(AGORA.getTime() + (MINUTOS_PARA_O_DONO - minutosAtras) * 60_000).toISOString(),
   };
 }
 
@@ -73,9 +73,9 @@ function porta(
   const p: PortaDoPrazo = {
     semTenant: async (sql, params) => {
       pedidos.push({ sql, params });
-      const limite = new Date(String(params[0])).getTime();
+      const limite = new Date(String(params[1])).getTime();
       return [...pendentes.values()].filter(
-        (l) => new Date(String(l["atualizado_at"])).getTime() <= limite,
+        (l) => new Date(String(l["ate"])).getTime() <= limite,
       );
     },
     noTenant: async <T>(v: PrazoVencido) => {
@@ -90,13 +90,14 @@ function porta(
   return { p, pedidos, observados };
 }
 
-test("a leitura pede as vencidas há quinze minutos, com o lote", async () => {
+test("a leitura leva os quinze minutos de quem não tem prazo gravado, o relógio e o lote", async () => {
   const { p, pedidos } = porta([]);
   await varrerPrazosDoDono(p);
   assert.equal(pedidos.length, 1);
   assert.equal(pedidos[0]?.sql, SQL_PRAZOS_DO_DONO_VENCIDOS);
   assert.deepEqual(pedidos[0]?.params, [
-    new Date(AGORA.getTime() - MINUTOS_PARA_O_DONO * 60_000).toISOString(),
+    MINUTOS_PARA_O_DONO,
+    AGORA.toISOString(),
     LOTE_DO_PRAZO_DO_DONO,
   ]);
 });
@@ -162,7 +163,7 @@ test("o desfecho distingue a expiração, o conflito e a falha", () => {
 });
 
 test("o registo diz que foi o sistema, por este job", () => {
-  const ctx = ctxDoPrazo({ orderId: "a", tenantId: T1, version: 1, pedidoEm: AGORA });
+  const ctx = ctxDoPrazo({ orderId: "a", tenantId: T1, version: 1, ate: AGORA });
   assert.deepEqual(ctx, {
     tenantId: T1,
     actor: { kind: "sistema", id: JOB_DO_PRAZO_DO_DONO },

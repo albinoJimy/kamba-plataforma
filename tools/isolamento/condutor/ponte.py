@@ -82,9 +82,6 @@ GUIAO = "tools/isolamento/tests/condutor/rotas.ts"
 #: base** desde o KAM-254: o estado do guia na `onboarding_guia`, como
 #: `kamba_app`, e a lista, os gates e a fila pelo processo de lote real, como
 #: `kamba_batch` (a chave `lote` do `KAMBA_X01_PG`).
-#: O `equipa` sao as nove rotas da consola da fila de revisao (KAM-196), tambem
-#: **sem base**: a fila corre sobre os duplos em memoria do `@kamba/core-ts`, e o
-#: que se mede e quem entra, nao o que a base filtra.
 #: O `lote` sao as duas do processo de lote do onboarding (KAM-198): a sonda e o
 #: `/metrics` da fila, servido das metricas que uma volta do ciclo recalculou
 #: sobre um leitor em memoria com um caso de B.
@@ -105,7 +102,6 @@ GRUPOS = (
     "inscricao",
     "guia",
     "painel",
-    "equipa",
     "lote",
     # KAM-239: as oito operacoes da rota interna do guia no processo de lote,
     # atacadas sem a credencial e com o tenant de B no corpo.
@@ -113,6 +109,11 @@ GRUPOS = (
     # KAM-332 e KAM-402: as duas operacoes internas que leem o tenant do corpo, a que
     # abre o encerramento e a que le um comprovativo, atacadas sem a credencial.
     "encerramento-interno",
+    # KAM-531: os documentos de uma loja nova no servidor publico, com a sessao de
+    # outro registo, sem sessao e com o registo de B em todos os sitios que nao se leem.
+    "documentos",
+    "contratos",
+    "recuperacao",
 )
 
 #: A imagem usada quando nao ha `node` no `PATH`. A mesma versao de

@@ -14,13 +14,21 @@
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join, sep } from "node:path";
 import { describe, it } from "node:test";
 
 import pg from "pg";
 
 import { conjuntoDoConsumo } from "../src/eventos/trabalhador_bullmq.ts";
-import { SAIDA_DA_LIGACAO_QUE_CAIU, sairQuandoCair, vigiarConjunto } from "../src/ligacoes_pg.ts";
+import {
+  eBaseOcupada,
+  LIMITES_DA_CHAVE_DO_PEDIDO,
+  LIMITES_DE_UM_PEDIDO,
+  SAIDA_DA_LIGACAO_QUE_CAIU,
+  sairQuandoCair,
+  vigiarConjunto,
+} from "../src/ligacoes_pg.ts";
 
 /** Um *logger* que guarda os códigos que lhe chegam. */
 function registo(): { codigos: string[]; excepcao(erro: unknown, codigo?: string): void } {
@@ -38,6 +46,49 @@ describe("o veículo dos ensaios", () => {
 
   it("e um pg.Pool também", () => {
     assert.throws(() => new pg.Pool().emit("error", QUEDA), /terminating connection/);
+  });
+});
+
+describe("os limites de um pedido (KAM-539)", () => {
+  /** O valor que outro ficheiro declara, lido de lá: se ele mudar, a conta refaz-se aqui. */
+  const lido = (ficheiro: string, nome: string): number => {
+    const achado = new RegExp(`${nome}(?:: Final)? = ([\\d_]+)`).exec(readFileSync(join(RAIZ, ficheiro), "utf8"));
+    return Number(achado?.[1]?.replaceAll("_", ""));
+  };
+
+  it("cabem no prazo de quem faz o pedido", () => {
+    const doAssistente = lido("services/agr/src/kamba_agr/tls/camada.py", "TIMEOUT_ESCRITA_POR_OMISSAO_MS");
+    const doPainel = lido("services/onboarding-web/src/painel/comercio.ts", "TECTO_DO_COM_MS");
+    const p = LIMITES_DE_UM_PEDIDO;
+    assert.ok(p.lock_timeout > 1_000, "acima do deadlock_timeout");
+    assert.ok(2 * p.lock_timeout < doAssistente, "as duas tentativas do createOrder");
+    assert.ok(p.lock_timeout < doPainel);
+    assert.ok(p.statement_timeout <= doAssistente);
+    assert.ok(p.connectionTimeoutMillis > p.lock_timeout, "quem espera por uma ligação ainda é servido");
+  });
+
+  it("o segundo toque no painel espera mais do que o primeiro pode demorar", () => {
+    const doPainel = (n: string) => lido("services/onboarding-web/src/painel/comercio.ts", n);
+    const maior = Math.max(
+      // Gravar um produto são até três chamadas seguidas.
+      3 * doPainel("TECTO_DO_COM_MS"),
+      doPainel("TECTO_DA_FICHA_MS"),
+      doPainel("TECTO_DAS_VARIANTES_MS"),
+      lido("services/onboarding-web/src/painel/pagamento.ts", "ESPERA_DA_CONFIRMACAO_MS"),
+    );
+    assert.ok(LIMITES_DA_CHAVE_DO_PEDIDO.lock_timeout > maior + LIMITES_DE_UM_PEDIDO.connectionTimeoutMillis + LIMITES_DE_UM_PEDIDO.lock_timeout);
+    assert.ok(LIMITES_DA_CHAVE_DO_PEDIDO.idle_in_transaction_session_timeout > LIMITES_DA_CHAVE_DO_PEDIDO.lock_timeout);
+  });
+
+  it("só os limites contam como «a base está ocupada», e o pg ainda diz as duas frases que se lêem", () => {
+    for (const code of ["55P03", "57014"]) assert.ok(eBaseOcupada(Object.assign(new Error("x"), { code })), code);
+    for (const code of ["23505", "42501", "P0001"]) assert.ok(!eBaseOcupada(Object.assign(new Error("x"), { code })), code);
+    assert.ok(!eBaseOcupada(new Error("outra coisa")) && !eBaseOcupada(null));
+    const doPg = readFileSync(createRequire(createRequire(import.meta.url).resolve("pg")).resolve("pg-pool"), "utf8");
+    for (const frase of ["timeout exceeded when trying to connect", "Connection terminated due to connection timeout"]) {
+      assert.ok(doPg.includes(`'${frase}'`), frase);
+      assert.ok(eBaseOcupada(new Error(frase)), frase);
+    }
   });
 });
 
@@ -308,12 +359,45 @@ const EXCEPCOES: readonly { ficheiro: string; variavel: string; razao: "ligar" |
   { ficheiro: "services/pay/src/server.ts", variavel: "cliente", razao: "ligar" },
   { ficheiro: "services/worker-canal/src/entrada.ts", variavel: "cliente", razao: "ligar" },
   { ficheiro: "services/worker-canal/src/entrada.ts", variavel: "deUmFicheiro", razao: "ligar" },
+  { ficheiro: "services/worker-canal/src/entrada.ts", variavel: "deUmAviso", razao: "ligar" },
   { ficheiro: "services/worker-canal/src/consumidor.ts", variavel: "cliente", razao: "ligar" },
   { ficheiro: "services/onboarding-web/src/lote/processo.ts", variavel: "cliente", razao: "ligar" },
   { ficheiro: "services/onboarding-web/src/provisionamento/processo.ts", variavel: "cliente", razao: "ligar" },
 ];
 
 type Excepcao = (typeof EXCEPCOES)[number];
+
+/**
+ * As ligações sem limite de espera por uma tranca, pela razão (KAM-466). **Lista fechada**: uma nova sem limite
+ * falha, e uma que o ganhe também, para sair daqui. As dos serviços em Python estão em `docs/evidencia/KAM-466.md`.
+ */
+const SEM_LIMITE = {
+  /** Um CronJob: o prazo da tarefa mata o Pod, e a volta seguinte recomeça. */
+  "uma volta, com prazo da tarefa": [
+    "services/com/src/indicadores/varrer.ts cliente",
+    "services/com/src/lembretes/varrer.ts app",
+    "services/com/src/lembretes/varrer.ts lote",
+    "services/com/src/orders/varrer_prazo_do_dono.ts app",
+    "services/com/src/orders/varrer_prazo_do_dono.ts lote",
+    "services/com/src/orders/varrer_sem_referencia.ts app",
+    "services/com/src/orders/varrer_sem_referencia.ts lote",
+    "services/com/src/payments/verificar.ts cliente",
+    "services/com/src/releitura/varrer.ts app",
+    "services/com/src/releitura/varrer.ts batch",
+  ],
+  /** Lê uma vez as subscrições, ao arrancar, e fecha. */
+  "leitura do arranque": ["services/com/src/payments/consumidor.ts operacao"],
+  /** Lê as subscrições e repõe na fila eventos já publicados, à parte do consumo: parado, não prende mensagens. */
+  "reconciliador": ["services/worker-canal/src/consumidor.ts operacao"],
+  /** Reclama com `SKIP LOCKED`: não espera pela linha de outro. */
+  "publicador do outbox": ["services/worker-canal/src/publicador.ts bd"],
+  /** Criam a conta no Chatwoot e a ficha do dono; nenhuma mensagem de cliente passa por aqui. */
+  "provisionamento de uma loja": [
+    "services/onboarding-web/src/provisionamento.ts app",
+    "services/onboarding-web/src/provisionamento.ts identidadeBd",
+  ],
+  "comando à mão": ["services/onboarding-web/src/atendimento.ts bd", "services/pay/src/sandbox_real.ts pool"],
+} as const;
 
 interface Ligacao {
   readonly ficheiro: string;
@@ -402,6 +486,15 @@ describe("o inventário dos new Client( e new Pool(", () => {
     );
     assert.equal(fabricas.length, 7, "uma por consumidor");
     assert.deepEqual(fabricas.filter((f) => !f.corpo.includes("...LIMITES_DO_CONSUMO")).map((f) => f.ficheiro), []);
+  });
+
+  it("cada ligação tem limite de espera, ou está na lista das que não o têm, com a razão (KAM-466)", () => {
+    const sem = fontes().flatMap(({ ficheiro, texto }) =>
+      [...texto.matchAll(/^(?!\s*(?:\*|\/\/|\/\*)).*?(\w+)\s*=[^=;\n]*\n?[^=;\n]*new (?:pg\.)?(?:Client|Pool)\(([\s\S]*?)\);/gm)]
+        .filter((m) => !/\.\.\.(?:LIMITES_|limites\b)|\block_timeout:|opcoesDoConjunto\(/.test(m[2] ?? ""))
+        .map((m) => `${ficheiro} ${m[1]}`),
+    );
+    assert.deepEqual(sem.sort(), Object.values(SEM_LIMITE).flat().sort());
   });
 
   it("cada excepção da lista ainda bate numa ligação", () => {

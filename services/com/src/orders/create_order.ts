@@ -104,8 +104,10 @@ import {
 } from "../levantamento/index.ts";
 import { conferirMeio, type FaltaDoMeio, type MeioDePagamento, meiosActivos, meiosComQuemConfirme, recusaDoMeio } from "../meios/index.ts";
 import { ligarMorada, moradaPronta, type RecusaDaMorada } from "../moradas/index.ts";
+import { prazoDaAprovacao } from "../aprovacao/prazo.ts";
 import { prazoAGravar, prazoDaEncomenda, prazoProvisorioMs } from "../meios/prazos.ts";
 import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
+import { eLimiteDeEspera } from "@kamba/core-ts";
 import {
   CHAVE_DO_TECTO_MANUAL,
   SQLSTATE_UNICIDADE,
@@ -340,6 +342,8 @@ export interface EncomendaCriada {
   readonly totalMinor: bigint;
   readonly currency: string;
   readonly confirmacaoDono: ConfirmacaoDoDono;
+  /** KAM-432. Até quando a loja responde, em ISO UTC. Ausente se a encomenda não espera por ela. */
+  readonly aprovacaoAte?: string;
   readonly linhas: readonly LinhaDaEncomenda[];
   /** `true` quando esta resposta repete uma criação anterior (critério 3). */
   readonly repeticao: boolean;
@@ -519,6 +523,12 @@ export interface MontagemDaCriacao {
   /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo é o que a loja escolheu. Senão, 24 h. */
   readonly prazoDaLoja?: boolean;
   /**
+   * KAM-432 (`COM_APROVACAO_DO_DONO`): a loja pode querer aceitar cada encomenda, e tem o prazo
+   * dela para responder. **Desligado por omissão**: só espera o artigo «a confirmar com o dono»,
+   * e quinze minutos.
+   */
+  readonly aprovacaoDaLoja?: boolean;
+  /**
    * KAM-393: corre na T2, depois de a encomenda escrita e antes de confirmar. O que lançar
    * desfaz a encomenda.
    */
@@ -636,6 +646,13 @@ async function encomendaDaChave(
   return linha === undefined ? null : await comoCriada(e, linha, porPagar);
 }
 
+/** Até quando a loja responde, enquanto a encomenda espera por ela (KAM-432). */
+function aprovacaoPorDar(linha: Readonly<Record<string, unknown>>): { readonly aprovacaoAte?: string } {
+  const ate = linha["confirmacao_dono_ate"] ?? null;
+  const espera = linha["estado"] === "criada" && linha["confirmacao_dono"] === "pendente" && ate !== null;
+  return espera ? { aprovacaoAte: new Date(ate as string | Date).toISOString() } : {};
+}
+
 /** A encomenda que um recibo `concluida` aponta, na forma da resposta. */
 async function encomendaDoRecibo(
   e: Encomendas,
@@ -680,6 +697,7 @@ async function comoCriada(
     totalMinor,
     currency: String(linha["currency"]),
     confirmacaoDono: String(linha["confirmacao_dono"]) as ConfirmacaoDoDono,
+    ...aprovacaoPorDar(linha),
     linhas: snapshot.map((item) => ({
       sku: String(item["sku"]),
       nome: String(item["nome"] ?? ""),
@@ -1091,8 +1109,11 @@ export async function concluirIntencao(
   meio?: { readonly escolhido: MeioDePagamento | undefined; readonly oferecidos: readonly MeioDePagamento[] },
   prazoDaLoja = false,
   morada?: { readonly id: string | undefined; readonly exigida: boolean },
+  aprovacaoDaLoja = false,
 ): Promise<ResultadoDaCriacao> {
-  const confirmacao: ConfirmacaoDoDono = proposta.exigeConfirmacaoDoDono
+  // KAM-432: o prazo lê-se nesta transacção, e fica gravado na encomenda.
+  const ate = aprovacaoDaLoja ? await prazoDaAprovacao(e, proposta.exigeConfirmacaoDoDono, agora) : null;
+  const confirmacao: ConfirmacaoDoDono = proposta.exigeConfirmacaoDoDono || ate !== null
     ? "pendente"
     : "nao_aplicavel";
 
@@ -1152,6 +1173,7 @@ export async function concluirIntencao(
         origemPreco: linha.origemPreco,
       })),
       confirmacaoDono: confirmacao,
+      confirmacaoDonoAte: ate,
     });
   } catch (erro) {
     // **O `23505` da `orders_mirror_intent_uq` é a resposta, não uma avaria.**
@@ -1177,8 +1199,8 @@ export async function concluirIntencao(
   }
 
   // A reserva, **só** quando a encomenda não espera pelo dono: o critério 7 do
-  // KAM-046 deixa essa «sem referência nem reserva», e a confirmação do dono
-  // está fora da primeira onda (8A do KAM-277). Provisória: o prazo fixa-o o
+  // KAM-046 deixa essa «sem referência nem reserva», e quem a reserva é a resposta
+  // da loja (`../aprovacao/decidir.ts`, KAM-432). Provisória: o prazo fixa-o o
   // `payment.reference_issued`, no consumidor de pagamentos (`fixarPrazo`).
   // Até lá vive **o prazo da encomenda + 15 min** (24 h por omissão, KAM-398) e não
   // dois minutos (KAM-289, 2A): a
@@ -1252,6 +1274,7 @@ export async function concluirIntencao(
       totalMinor: estado.totalMinor,
       currency: estado.currency,
       confirmacaoDono: confirmacao,
+      ...(ate === null ? {} : { aprovacaoAte: ate.toISOString() }),
       linhas: proposta.linhas.map((linha) => ({
         sku: linha.sku,
         nome: linha.nome,
@@ -1352,7 +1375,14 @@ export async function createOrder(
   return resultado;
 }
 
+/** Nada se gravou: ou não houve ligação, ou a base desistiu de esperar e desfez a transacção. */
+const baseIndisponivel = (erro: unknown): boolean => erro instanceof LigacaoIndisponivelError || eLimiteDeEspera(erro);
+
+/** Até quando ainda cabe uma segunda conclusão nos 8 s de quem chama. *Proposta*: chega para uma tranca de 3 s. */
+const TEMPO_PARA_CONCLUIR_MS = 4_500;
+
 async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao> {
+  const inicio = performance.now();
   const relogio = m.agora ?? (() => new Date());
   const agora = relogio();
 
@@ -1370,7 +1400,7 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
     );
   } catch (erro) {
     // Sem ligação não se validou nada: dizer que o pedido não serve calava a repetição.
-    if (erro instanceof LigacaoIndisponivelError) throw erro;
+    if (baseIndisponivel(erro)) throw erro;
     return recusar("VALIDATION_ERROR");
   }
   const chaveActual = chaves[0] as string;
@@ -1434,6 +1464,7 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
       { escolhido: pedido.meioPagamento, oferecidos: m.meiosOferecidos ?? [] },
       m.prazoDaLoja === true,
       { id: pedido.moradaId, exigida: m.moradaDeEntrega === true },
+      m.aprovacaoDaLoja === true,
     );
     if (criada.tipo === "ok") await m.aoCriar?.(e, pedido.rascunho, criada.valor.orderId);
     return criada;
@@ -1442,8 +1473,11 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
     return await concluir();
   } catch (erro) {
     // O recibo já está `em_curso`: desistir aqui fechava o carrinho dois minutos. Sem
-    // ligação esta transacção não chegou a abrir, e tenta-se mais uma vez (KAM-452).
-    if (!(erro instanceof LigacaoIndisponivelError)) throw erro;
+    // ligação esta transacção não chegou a abrir, e com uma tranca que não se soltou a
+    // tempo desfez-se inteira: tenta-se mais uma vez (KAM-452, KAM-539).
+    if (!baseIndisponivel(erro)) throw erro;
+    // Uma instrução inteira esgotada são 8 s, e o assistente já desistiu: não se repete.
+    if (performance.now() - inicio > TEMPO_PARA_CONCLUIR_MS) throw erro;
     if (pedido.rascunho.entregaZonaId !== undefined) m.avisoDaEntrega?.("tentativa");
     if (pedido.rascunho.levantamentoPontoId !== undefined) m.avisoDoLevantamento?.("tentativa");
     return await concluir();

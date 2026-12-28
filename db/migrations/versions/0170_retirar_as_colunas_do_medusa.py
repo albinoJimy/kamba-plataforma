@@ -24,7 +24,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0170"
-down_revision = "0163"
+down_revision = "0198"
 branch_labels = None
 depends_on = None
 # Remove o que a versao anterior da aplicacao ja nao le nem escreve.

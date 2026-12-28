@@ -139,7 +139,8 @@ export const PASSOS = ["contactos", "historico"] as const;
 export type Passo = (typeof PASSOS)[number];
 
 /**
- * Os seis motivos de `PARTNER_REMOVED` (`E1` §2, **CONFIRMADO**), em canónico.
+ * Porque é que um canal se desliga: os seis motivos de `PARTNER_REMOVED` (`E1` §2, **CONFIRMADO**), em canónico,
+ * e os do KAM-441.
  *
  * Em minúsculas pela razão da nota do módulo, que não é estética: são também
  * `outcome` de registo.
@@ -151,11 +152,17 @@ export const MOTIVOS_DE_DESLIGAMENTO = [
   "change_number",
   "user_re_registered",
   "account_disconnected",
+  // KAM-441: o `disconnection_info` pode faltar num `PARTNER_REMOVED`, e estes outros eventos desligam na mesma.
+  "partner_removed",
+  "app_uninstalled",
+  "account_offboarded",
+  "account_deleted",
+  "account_disabled",
 ] as const;
 export type MotivoDeDesligamento = (typeof MOTIVOS_DE_DESLIGAMENTO)[number];
 
 /**
- * O que a Meta manda em `partner_removed_info.reason`, e o que isso significa.
+ * O que a Meta manda em `disconnection_info.reason`, e o que isso significa.
  *
  * Mapa explícito e não um `toLowerCase()`, pelas duas razões que o
  * `CANONICO_DA_META` do KAM-021 escreveu: um `toLowerCase()` aceitaria
@@ -175,10 +182,8 @@ const CANONICO_DA_META: Readonly<Record<string, MotivoDeDesligamento>> = {
 /**
  * O motivo canónico de um valor da Meta, ou `null` quando não se reconhece.
  *
- * `null` **não é um erro**, e segue a escolha do `traduzirQualidade` do
- * KAM-021: um motivo que não se conhece não desliga o canal. Desligar por um
- * valor que não se compreende era aceitar que a Meta decidisse o estado dos
- * nossos canais com uma cadeia que ninguém leu — e o critério 5 enumera seis.
+ * `null` **não é um erro**: a Meta diz que o motivo pode faltar (KAM-441). O que desliga o canal é o evento, que
+ * se confere pelo nome; o motivo só diz porquê, e sem um conhecido fica `partner_removed`.
  */
 export function traduzirMotivo(bruto: unknown): MotivoDeDesligamento | null {
   if (typeof bruto !== "string") return null;
@@ -320,10 +325,12 @@ export interface Coexistencia {
 
 /** O que a ingestão de um lote de `history` ou de `smb_app_state_sync` produziu. */
 export interface ResultadoDaIngestao {
-  /** Contactos resolvidos **por `contact_id`**; nunca telefones. */
+  /** Quantos contactos o lote trazia. **Uma contagem**: nenhum se guarda (KAM-543). */
   readonly contactos: number;
   /** Quantas mensagens o lote trazia. **Uma contagem, nunca um corpo.** */
   readonly mensagens: number;
+  /** `false` quando já não havia nada a que somar: acabou, venceu, ou o canal caiu. */
+  readonly entrou: boolean;
   /** `true` quando este lote completou o passo (e, logo, quando o escreveu). */
   readonly passoConcluido: boolean;
   /** O estado em que a sincronização ficou. */
@@ -382,6 +389,8 @@ export interface ResultadoDoDesligamento {
 /** O que uma varredura de prazos fez. */
 export interface ResultadoDaVarredura {
   readonly alertados: readonly string[];
+  /** Chegaram ao prazo com os dois pedidos aceites, e fecharam com o que tinha chegado (KAM-543). */
+  readonly fechados: readonly string[];
   readonly falhados: readonly string[];
   /** Os canais cujo *offboard* ficou pedido — os mesmos do `falhados`. */
   readonly offboards: readonly string[];

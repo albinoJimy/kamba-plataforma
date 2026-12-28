@@ -81,6 +81,15 @@ export const NOMES_DE_MODELO = [
   "revisao_pedir_info",
   "revisao_recurso_aprovado",
   "revisao_recurso_mantido",
+  "revisao_falta_aceitar",
+  "revisao_ligar_numero",
+  "revisao_cancelado",
+  "revisao_abandonado",
+  "revisao_loja_suspensa",
+  "revisao_loja_reposta",
+  "guia_reconectar",
+  "guia_sincronizacao_falhou",
+  "guia_sincronizacao_lembrete",
   "ts_aviso",
   "ts_limitacao",
   "ts_suspensao",
@@ -88,6 +97,9 @@ export const NOMES_DE_MODELO = [
   "ts_recurso_aceite",
   "ts_recurso_mantido",
   "avisos_por_dar",
+  "avisos_no_painel",
+  "numero_parado",
+  "numero_do_dono_a_mudar",
 ] as const;
 
 export type NomeDeModelo = (typeof NOMES_DE_MODELO)[number];
@@ -188,7 +200,7 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     finalidade: "aviso_de_servico",
     corpo:
       "KAMBA: o seu pedido de adesao foi aprovado. " +
-      "Volte a pagina de registo para continuar a configurar a loja.",
+      "Estamos a criar a sua loja. Avisamos quando puder ligar o numero do WhatsApp.",
     parametros: [],
   },
   revisao_rejeitado: {
@@ -217,6 +229,74 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     finalidade: "aviso_de_servico",
     corpo: "KAMBA: o seu recurso foi analisado e a decisao mantem-se. {causa} Esta decisao e final.",
     parametros: ["causa"],
+  },
+  // KAM-531: os documentos passaram, e a loja só segue com os contratos aceites.
+  revisao_falta_aceitar: {
+    nome: "revisao_falta_aceitar",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: os seus documentos estao certos. Falta aceitar os contratos. " +
+      "Volte a pagina de registo para ver o que falta.",
+    parametros: [],
+  },
+  // KAM-538: o que vem depois da aprovação.
+  revisao_ligar_numero: {
+    nome: "revisao_ligar_numero",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: a sua loja esta criada. Falta ligar o numero do WhatsApp. " +
+      "Volte a pagina de registo para ver como.",
+    parametros: [],
+  },
+  revisao_cancelado: {
+    nome: "revisao_cancelado",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: o seu pedido de adesao foi cancelado e a loja nao abriu. " +
+      "Para saber porque ou recomecar, fale com o seu contacto da KAMBA.",
+    parametros: [],
+  },
+  revisao_abandonado: {
+    nome: "revisao_abandonado",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: o seu pedido de adesao esteve parado demasiado tempo e ja nao segue. " +
+      "Para recomecar, fale com o seu contacto da KAMBA.",
+    parametros: [],
+  },
+  // KAM-540: a suspensão de uma pessoa, e o fim dela. Dizem com quem falar, porque o dono não tem onde recorrer sozinho.
+  revisao_loja_suspensa: {
+    nome: "revisao_loja_suspensa",
+    finalidade: "aviso_de_servico",
+    corpo:
+      "KAMBA: suspendemos a sua loja, e os clientes nao conseguem comprar. " +
+      "Para saber porque ou pedir revisao, fale com o seu contacto da KAMBA.",
+    parametros: [],
+  },
+  revisao_loja_reposta: {
+    nome: "revisao_loja_reposta",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a suspensao da sua loja foi levantada. Os clientes ja conseguem comprar.",
+    parametros: [],
+  },
+  // KAM-550: os três do guia de ligação do número. *Proposta*, por aprovar antes de ligar em produção.
+  guia_reconectar: {
+    nome: "guia_reconectar",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: o numero do WhatsApp da sua loja foi desligado. Para o ligar outra vez, volte a pagina de registo.",
+    parametros: [],
+  },
+  guia_sincronizacao_falhou: {
+    nome: "guia_sincronizacao_falhou",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a ligacao do numero do WhatsApp nao acabou a tempo. Para a repetir, volte a pagina de registo.",
+    parametros: [],
+  },
+  guia_sincronizacao_lembrete: {
+    nome: "guia_sincronizacao_lembrete",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a ligacao do numero do WhatsApp ainda nao acabou. Se precisar de ajuda, fale com o seu contacto da KAMBA.",
+    parametros: [],
   },
   // Os seis avisos da escada de T&S (KAM-097): o texto fixo do motivo público,
   // sem parâmetros. O `trust.test.ts` prende cada corpo ao seu texto.
@@ -263,6 +343,27 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     finalidade: "aviso_de_servico",
     corpo: "KAMBA: a sua loja tem {por_ver}. Escreva ola ao assistente no WhatsApp, ou veja no painel.",
     parametros: ["por_ver"],
+  },
+  // O mesmo com o número da loja parado (KAM-441): escrever ao assistente não resultava.
+  avisos_no_painel: {
+    nome: "avisos_no_painel",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a sua loja tem {por_ver}. Veja no painel da loja.",
+    parametros: ["por_ver"],
+  },
+  // O número da loja que a Meta parou (KAM-441). *Proposta*, por aprovar antes de ligar em produção.
+  numero_parado: {
+    nome: "numero_parado",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: o numero de WhatsApp da sua loja deixou de funcionar. Veja o que fazer no painel da loja, na pagina Canal.",
+    parametros: [],
+  },
+  // Ao número que o dono tem hoje, quando alguém prova outro no painel (KAM-545). *Proposta*, por aprovar.
+  numero_do_dono_a_mudar: {
+    nome: "numero_do_dono_a_mudar",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: pediram para mudar o numero do dono da sua loja. Pode mudar daqui a 3 dias. Se nao foi voce, cancele no painel ou fale com a KAMBA.",
+    parametros: [],
   },
 };
 

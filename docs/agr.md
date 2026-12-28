@@ -1454,6 +1454,25 @@ tem de vir inteira e sem espaços; «quero a cam-001 e arroz» mostra só a cam-
 cliente escolher; com a flag desligada, tocar numa lista antiga de categorias ainda pesquisa; e as pesquisas pela referência não entram
 na latência do IDX. Ler «material de construção» como categoria vale também só com os filtros.
 
+**A pesquisa por descrição (KAM-415, atrás de `KAMBA_PESQUISA_POR_DESCRICAO`, desligada; pede os filtros do KAM-386).** Quem escreve
+«algo para passar a roupa» ou «geleira» recebe os artigos desse tipo, depois de «Pelo que escreveu, pode ser isto:». Corre no
+`search_catalog`, a seguir à pesquisa por palavras (`kamba_core/idx/descricao.py`), sem modelo, sem rede e sem gravar nada.
+
+- **Mostra e não compra.** O que se acha assim vai com `so_parecidos`: numa compra sai a lista, e nada entra no carrinho.
+- **Também trava.** Numa descrição, um artigo que só partilha uma palavra deixa de sair como certo: «para segurar as calças» já não dá
+  calças. Se a lista sabe o que o cliente quer e a loja não tem, não se mostra o que é outra coisa.
+- **Quando o cliente diz qual** («feijão preto») e a loja só tem outro, sai «Não encontrei nada com tudo o que pediu».
+- **A lista** é o `idx/usos_dados.py`: cerca de 300 tipos, com os nomes e os usos. É *proposta* até dois falantes a reverem.
+
+- **Saúde.** Um sintoma não traz um medicamento: um medicamento só se acha pelo nome. Quem fala de uma alergia, de uma gravidez ou de um
+  acidente não recebe palpites, e o artigo que traz no nome aquilo a que é alérgico não se mostra.
+- **O modelo decide primeiro.** Só quando nem as regras nem um modelo dizem o que o cliente quer, ou o modelo responde «outro», é que a
+  lista manda a mensagem à pesquisa, e nunca uma queixa («a capa que comprei veio partida»). O «humano» do modelo manda sempre.
+- **O «fora de assunto» da guarda cede à lista**, como já cedia ao carrinho (KAM-392). Injecção, abuso e assunto sensível não cedem.
+
+**Limites:** o que a lista não conhece pesquisa-se como antes; um nome da lista com um erro de escrita não se lê; só há uma página,
+sem «ver mais»; e a leitura tem 500 ms no máximo, depois dos quais fica a pesquisa por palavras.
+
 **O que se sugere a quem junta um artigo (KAM-413, atrás de `KAMBA_SUGESTOES`, desligada; pede os filtros do KAM-386, a jornada, o
 tradutor de escolhas e o carrinho de várias linhas).** Uma vez por carrinho, a resposta ao artigo que entrou leva até três produtos da
 loja numa lista, com o preço, e «Não, obrigado» no fim. É o `vendedor/sugestoes.py`, chamado no fim do `cart_build`, sem nó nem aresta novos.
@@ -1800,8 +1819,9 @@ leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tl
 - **Com a janela fechada, uma falta sem saídas activas não passa a conversa.** O colega ficava com ela sem o cliente saber porquê,
   e o bot calava-se. Fica na fila de mortos com `sem_template`, e a falta continua no painel.
 
-**Um limite.** Se o Chatwoot estiver em baixo quando a passagem se abre, a que se recupera leva a mensagem genérica, sem dizer
-que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o aviso guarda-se: ver a seguir.
+**Com o Chatwoot em baixo**, o texto espera na base e sai quando a passagem abrir, se a falta continuar por resolver: o HND
+pergunta-o ao `POST /internal/handoff-message`, com o `event_id` e o resumo do texto (KAM-476; `docs/hnd.md` §6). Se o AGR não
+responder em 8 s, sai o genérico. Com a conversa num colega, no dono ou em pausa, o aviso guarda-se: ver a seguir.
 
 **Cancelar uma encomenda (KAM-399).** Sem flag no AGR: a leitura das encomendas traz o campo `cancelamento` só com a
 `COM_CANCELAMENTO` ligada no COM, e sem ele ficam as respostas do KAM-460.
@@ -1853,7 +1873,8 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
   sobre o que está guardado. Por isso a ordem em que chegam não importa.
 - **O modo muda entre a decisão e o envio:** o guarda do Outbound cala o aviso, e o consumidor `outbound` volta a guardá-lo. À
   quinta vez (*proposta*) deixa de tentar e fica `por_avisar`.
-- **Fora da janela de 24 horas** o aviso não sai, e fica `por_avisar`: sem *template* aprovado, a loja telefona.
+- **Fora da janela de 24 horas** o aviso não sai, e fica `por_avisar`: sem *template* aprovado, a loja telefona. Com a flag do KAM-553
+  sai pela mensagem-modelo dele, em baixo.
 - **Um pedido que não se lê não prende os outros.** Os que se leram saem; esse segue a escada sozinho e, esgotada, fica
   `por_avisar`. O colega recebe então uma nota a dizer que veja o pedido no painel.
 - **O que um aviso torna escusado:** o fim do pedido cala tudo; um passo da preparação cala os anteriores; o pago não cala o
@@ -1873,6 +1894,22 @@ seguinte não a muda. Um aviso anterior do mesmo pedido espera com o expirado, q
 noutro: esses continuam a levantar.
 
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
+
+**Os avisos do pedido fora das 24 horas (KAM-553, atrás de `KAMBA_AVISOS_FORA_DA_JANELA`, desligada).** Com a janela fechada, o aviso
+sai por uma de treze mensagens-modelo, com o número do pedido e um botão. O mapa e os valores estão em `eventos/fora_da_janela.py`; os
+textos e os botões, no `modelos_da_meta/catalogo.ts` do `core-ts`.
+
+- **Com a janela aberta nada muda.** O pedido lê-se em todos os avisos dele, mas essa leitura só serve à mensagem-modelo.
+- **O artigo em falta e a entrega falhada sem saídas** passam a conversa a um colega. Com a janela fechada sai a mensagem e a conversa
+  fica no assistente. Se a janela abrir a meio, a entrega repete-se e passa ao colega.
+- **O botão** entra como um toque normal (`enc:N`, `pagar:N` ou `falar_com_humano`), e o assistente procura o número só entre os pedidos
+  desse contacto. Um toque reabre a janela.
+- **Sem mensagem-modelo**, de propósito: a ser preparado, pronto para entrega, entregue, a referência que falhou, as instruções de
+  numerário e o dinheiro a mais (KAM-554). Ficam como antes.
+- **Sem a mensagem aprovada na conta da loja** o envio recusa-a, e a encomenda mostra «Cliente por avisar». Com a flag desligada, os que só
+  saem dentro da janela iam também à fila de mortos; com ela ligada não vão, e uma aprovação posterior não os manda.
+- **Para ligar em produção:** a `KAMBA_TEMPLATES_DOS_AVISOS` no lote, a Meta aprovar, e só depois esta. O `payment_not_completed` só existe
+  com a `KAMBA_PAGAMENTOS_INCOMPLETOS`.
 
 **Confirmar um pagamento no painel (KAM-410, atrás de `KAMBA_CONFIRMAR_NO_PAINEL`, desligada; a mesma no `onboarding-web`).** O
 painel pede ao AGR por `POST /internal/painel/confirmar-pagamento` (`tls/pagamento_no_painel.py`), com a credencial dele e o tenant da
@@ -3156,3 +3193,8 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.87 | 2026-12-27 | KAM-523 | §7-F: um ficheiro com o pedido já pago tem saída, e uma só resposta por álbum |
 | 1.88 | 2026-12-27 | KAM-525 | §7-F: depois de confirmar no painel, um valor solto no WhatsApp não confirma o pedido de outro cliente |
 | 1.89 | 2026-12-27 | KAM-526 | §7-F: o dono carrega nos botões do Assistente numa página do painel, atrás de flag desligada |
+| 1.90 | 2026-12-27 | KAM-476 | O texto de uma passagem que só abre mais tarde confirma-se no `POST /internal/handoff-message` |
+| 1.91 | 2026-12-27 | KAM-432 | §7-F: a loja aceita ou recusa um pedido no WhatsApp, por botão ou com o número escrito, e o cliente sabe que a loja ainda não respondeu |
+| 1.92 | 2026-12-27 | KAM-415 | §7-F: a pesquisa por aquilo que o artigo faz e pelos outros nomes dele, atrás de flag desligada |
+| 1.93 | 2026-12-27 | KAM-441 | O dono sabe quando a Meta pára, limita ou repõe o número da loja, pelo `channel.updated` |
+| 1.94 | 2026-12-28 | KAM-553 | §7-F: os avisos do pedido fora das 24 horas saem por mensagem-modelo, atrás de flag desligada |

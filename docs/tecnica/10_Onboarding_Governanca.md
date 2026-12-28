@@ -149,8 +149,8 @@ sequenceDiagram
 | 5 | Aceite contratual | ToS, DPA e aviso de privacidade; assinatura electrónica simples (OTP), versão e *hash* guardados | Pedido de alteração de cláusulas | 5 min |
 | 6 | Provisioning | Saga (§5), disparada por `tenant.approved` | Passo falhado 3 vezes (§5.2) | ≤ 2 min |
 | 7 | Ligar o número (ES v4) | Página guiada com pré-voo automático onde possível (§6.3); o **dono tem de fazer a autenticação na Meta e a confirmação na app**: não é automatizável por nós | ES falhado ou sincronização > 24 h (§6.4) | 20–30 min |
-| 8 | Catálogo mínimo | O dono fotografa produtos (web ou, depois da ligação, por WhatsApp); o Catálogo AI propõe ficha e pergunta o que falta; classificador publica ou rejeita; ≥ 5 produtos | Produto marcado como categoria condicional | 20 min |
-| 9 | Teste ponta a ponta | **O dono** envia «teste» de outro telefone ao número da loja, e o sistema valida em ≤ 60 s (*proposta*) a entrada, a resposta do assistente com a identificação da loja, a entrega e o aviso de 1.º contacto com consentimento gravado (*smoke test*). A KAMBÁ não tem número operacional (D10) e o tenant `platform` não envia: o remetente por omissão é o dono, e um número da plataforma fica desligado até o D10 o permitir (KAM-094) | Três falhas seguidas | 2 min |
+| 8 | Catálogo mínimo | O dono carrega um ficheiro CSV no painel (KAM-390), ou fotografa produtos (web ou, depois da ligação, por WhatsApp); o Catálogo AI propõe ficha e pergunta o que falta; classificador publica ou rejeita; ≥ 5 produtos | Produto marcado como categoria condicional | 20 min |
+| 9 | Teste ponta a ponta | **O dono** envia «teste» de outro telefone ao número da loja, e o sistema valida em ≤ 5 min (*proposta*, KAM-547) a entrada, a resposta do assistente com a identificação da loja, a entrega e o aviso de 1.º contacto com consentimento gravado (*smoke test*). A KAMBÁ não tem número operacional (D10) e o tenant `platform` não envia: o remetente por omissão é o dono, e um número da plataforma fica desligado até o D10 o permitir (KAM-094) | Três falhas seguidas | 2 min |
 | 10 | Activação | O `tenant.provisioned` sai no fim do ES, com o canal ligado (KAM-092); com os seis gates verdes — o catálogo recontado no momento — sai o `tenant.activated`, uma vez; estado `ativo` (`00` §6.2) | — | imediato |
 
 **Meta de caminho feliz:** entrada → loja activa em ≤ 60 min de actividade do dono (*proposta*), sem qualquer toque da equipa.
@@ -261,6 +261,22 @@ async function rollback(c: Case) {                       // ordem inversa, só p
   for (const s of reverse(await db.doneSteps(c.id))) await s.compensate(c.tenantId);
 }
 ```
+
+**Como corre desde o KAM-530** (*proposta*). O diagrama e o código acima são o desenho; o que corre é isto:
+
+| Troço | Quem o corre | O que o prova feito |
+|---|---|---|
+| De `aprovado` a `aguarda_es`: os passos 1, 2, 4 e 5 | o ciclo da criação de lojas, no `onboarding-lote` | quatro linhas `concluido` no `provisioning_step`, e o `varrerProvisionamentos` avança o caso |
+| De `aguarda_es` a `aguarda_catalogo`: os passos 6 e 7 | o KAM-443: o guia do dono, a caixa e a linha de `tenant_channels` | a linha do canal; o mesmo varrimento emite o `tenant.provisioned`, uma vez |
+| De `aguarda_catalogo` a `activo`: o passo 8 | o KAM-442: o catálogo mínimo, o teste e a activação | as linhas do teste e dos *gates* |
+
+Os passos 6 a 8 **não têm linha** no `provisioning_step`: seria uma segunda verdade sobre o canal e o teste, que já têm tabela.
+
+- **O gatilho é a fase, e não o evento.** O ciclo lê de minuto a minuto os casos em `aprovado` e `provisionando`. A fase escreve-se na transacção que emite o `tenant.approved`, por isso é o mesmo facto, e apanha os casos aprovados antes de isto existir.
+- **Uma tentativa por volta**, com 2 e 15 min de espera depois da primeira e da segunda falha. À terceira abre-se um caso `saga` na fila, com o passo e a causa, e uma pessoa manda repetir ou desfazer.
+- **Quem corre na base:** o `kamba_batch`, porque a fila atravessa lojas, a linha da loja ainda não existe quando se começa, e o `kamba_app` não escreve os direitos nem apaga a conta. Só o atendimento se liga como `kamba_app`, porque é a função do KAM-448, a mesma do comando.
+- **Que dados chegam ao processo:** do caso, só os dois identificadores e o nome do negócio. Nem o telefone, nem o NIF, nem os documentos.
+- **Desfazer não é compensar a meio.** Uma falha não desfaz nada. Só se desfaz um caso cancelado ou abandonado que não tenha canal nem loja aberta, pela ordem inversa, incluindo o que um passo deixou a meio, e repete-se até não sobrar nada. A linha da loja fica, em `onboarding`.
 
 ### 5.3 Pontos de atenção (E4, E1)
 
@@ -469,6 +485,7 @@ A lista é *policy-as-code* versionada (nome, palavras-chave, regras, fonte, dat
 | Momento | Mecanismo |
 |---|---|
 | Declaração | o dono declara a categoria no registo; o classificador valida contra o catálogo; no Piloto não há visita (em Clusters o agente confirma) |
+| Avaliação da categoria declarada (`P`, KAM-531) | sozinha, antes do primeiro documento e sem modelo: uma categoria que seja só termos da lista das permitidas segue, uma bloqueada recusa com o motivo público, e **qualquer outra vai a uma pessoa** |
 | Análise do catálogo | classificador (LLM barato + regras; recebe só títulos/descrições, sem dados pessoais) sobre cada produto novo ou alterado |
 | Revisão humana | T&S decide casos `condicional` e recursos; SLA ≤ 1 dia útil |
 | Re-análise | contínua; quando o catálogo muda para zona proibida ⇒ aviso, depois limitação, depois suspensão |
@@ -499,9 +516,33 @@ Escada de sanção (*proposta*): aviso → limitação (sem novos produtos/lista
 | **K1** documental (**automático** no Piloto, §4.1) | NIF, alvará/licença comercial, titular identificado, conta bancária da PME; OCR/visão e verificação de consistência, com fila humana por excepção | activação; tecto de valor por pedido (*proposta*: 150.000 Kz, com tecto inicial mais baixo e subida por histórico, §4.1) |
 | **K2** presencial ou por vídeo (**opcional**, upgrade; Clusters) | visita do agente ou verificação por vídeo: fotografia geolocalizada do estabelecimento, prova de que o dono é o titular (documento + presença), confirmação do número | **selo**; tecto de valor mais alto (*proposta*: 500.000 Kz); elegibilidade a funcionalidades de crédito futuras |
 
+**Como o K1 corre (`P`, KAM-531, atrás da `KAMBA_DOCUMENTOS_DA_LOJA`, desligada em produção).** Depois de provar o telefone, o dono entrega os quatro
+documentos na página do registo, por fotografia ou PDF até 8 MiB e 3 páginas (*propostas*).
+
+1. O `onboarding-web` recebe o ficheiro e passa-o ao `onboarding-lote` pela rota interna. Não o guarda, não o abre e não tem a chave dele.
+2. O lote pergunta ao antivírus. Sem resposta, o documento não entra e o dono lê que tente mais tarde.
+3. O `conversor`, sem rede de saída nem segredos, abre o ficheiro num processo próprio e devolve páginas cinzentas. A leitura é do `tesseract`, dentro da
+   nossa infra-estrutura: nada vai a um modelo de fora (ADR-008).
+4. O ficheiro e o que se leu guardam-se cifrados, com uma chave que só o lote tem.
+5. Com os quatro lidos, as regras aprovam sozinhas ou mandam o caso a uma pessoa da KAMBÁ, que abre cada documento uma vez com a chave dela
+   ([`../runbooks/registo-por-decidir.md`](../runbooks/registo-por-decidir.md)).
+6. O dono lê a resposta na página e por SMS, e recorre uma vez. Com um documento que se leu mal três vezes, o recurso leva-o a uma pessoa. Para voltar,
+   escreve o NIF em `/entrar/voltar` e o código que vai ao telefone do dono, que depois de uma troca é o novo (KAM-538, KAM-545).
+7. Depois da aprovação a mesma página continua a dizer em que ponto está a loja: em criação, à espera de vez, pronta para ligar o número, por preparar, aberta
+   ou cancelada. Um SMS chama-o quando pode ligar o número e quando o registo é cancelado (KAM-538).
+
+Uma recusa dada por uma pessoa trava a aprovação automática até ser revertida em recurso. Um PDF que já traz texto só conta como repetido se for o mesmo
+ficheiro (decisão do fundador de 2026-12-27): dois extractos do mesmo banco são iguais à vista. As fotografias continuam a comparar-se pela imagem.
+Um registo cancelado ou abandonado do mesmo dono, com o NIF e o telefone iguais, não conta como repetição (decisão do fundador de 2026-12-27).
+
+Aprovado o K1 e a categoria, falta o aceite dos contratos, em `/entrar/contratos` (KAM-444, atrás da `KAMBA_CONTRATOS_DA_LOJA`, desligada em produção): o dono abre cada texto em vigor,
+marca-o e confirma com um código por SMS. Em produção, um texto por confirmar por parecer é como se não existisse. Só depois sai o `tenant.approved`, e a loja nasce no §5. **Por calibrar:** com
+documentos desenhados por nós, o `tesseract` dá aos números uma confiança à volta dos 0,90 que a regra exige, e por isso conta-se com muitos casos a ir a
+uma pessoa. Com os documentos reais angolanos é NÃO VERIFICADO.
+
 - A validação do NIF por consulta à AGT: mecanismo NÃO VERIFICADO; no Piloto é humana (T&S).
 - O selo mostra-se na loja e, em Clusters, no índice (`../exploracao/06` §1.2: «selo verificado como pré-requisito de crédito»). **Revoga-se** por sanção, mudança de titular ou documento caducado.
-- Os documentos ficam no STO (ADR-014) com URL assinada, acesso restrito a T&S e retenção até ao encerramento + prazo legal (CGT NÃO VERIFICADO; parametrizar).
+- Os documentos ficam no STO (ADR-014) com URL assinada, acesso restrito a T&S e retenção até ao encerramento + prazo legal (CGT NÃO VERIFICADO; parametrizar). Um registo parado à espera do dono abandona-se aos 30 dias (*proposta*). Os documentos de um recusado, abandonado ou cancelado (a loja que não chegou a nascer) apagam-se ao fim de outros 30 dias (*proposta*, a confirmar por parecer, KAM-104); em produção o prazo e a referência do parecer são obrigatórios. Os do K1 não têm URL assinada: quem os vê passa pelo lote, que os decifra.
 - O Piloto aceita **só segmento A** (NIF obrigatório; `../exploracao/14` §1). KYC mais leve para o segmento B não é desenhado (§12).
 
 ---

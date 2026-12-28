@@ -38,7 +38,7 @@
  */
 
 import { Hono } from "hono";
-import { healthz } from "@kamba/core-ts";
+import { eBaseOcupada, healthz } from "@kamba/core-ts";
 import type { Logger } from "@kamba/core-ts/logger";
 
 import { SERVICE, VERSION } from "./meta.ts";
@@ -59,6 +59,11 @@ export function createApp(log?: Logger, api?: DependenciasDaApi): Hono {
   app.onError((erro, c) => {
     // O `server.ts` já a registou, e quem chama sabe repetir (KAM-452).
     if (erro instanceof LigacaoIndisponivelError) return c.json({ erro: "UPSTREAM_DOWN" }, 503);
+    // Uma tranca que não se soltou a tempo (KAM-539): a transacção desfez-se, e não é recusa nenhuma.
+    if (eBaseOcupada(erro)) {
+      log?.excepcao(erro, "base_ocupada");
+      return c.json({ erro: "UPSTREAM_DOWN" }, 503);
+    }
     log?.excepcao(erro, "tratador_falhou");
     return c.json({ error: "internal" }, 500);
   });

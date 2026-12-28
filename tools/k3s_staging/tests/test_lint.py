@@ -61,11 +61,13 @@ class TestOTodo(unittest.TestCase):
         """Um verde sobre nada nao prova nada."""
         # KAM-310: de 27 para 28, com o `privacidade`; KAM-333: 29, com o `worker-canal-hnd`; KAM-404: 30, com o `com-reembolsos`;
         # KAM-515: 31, com o `gwy-canais`; KAM-527: 32, com o `alertas-sms`.
-        self.assertEqual(len(SERVICOS), 32)
+        # KAM-531: 34, com o `conversor` e o `antivirus`.
+        self.assertEqual(len(SERVICOS), 34)
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
             {"gwy", "gwy-canais", "agr", "litellm", "onboarding-lote", "onboarding-web", "worker-canal-entrada", "worker-canal-consumidor", "worker-canal-hnd", "pay",
+             "antivirus",  # KAM-531: so as assinaturas
              # KAM-522: a sonda da entrada publica.
              "prometheus",
              # KAM-527: os alertas graves por SMS.
@@ -256,6 +258,11 @@ class TestPropriedades(unittest.TestCase):
                 next(x for x in o[f"{nome}.yaml"] if x["kind"] == "ConfigMap")
             ),
         }
+        if not any("secret" in f for f in fontes(mexido()[1])):
+            # Sem chaves nao ha Secret (KAM-446: o `registo-pg` so lia o commit): dar-lho e que e a mutacao.
+            mutacoes = {k: mutacoes[k] for k in ("outro molde", "sem lancador", "o molde le outra", "sem o molde")} | {
+                "um Secret a mais": lambda o, f: f.append({"secret": {"name": "outro", "items": [{"key": "X", "path": "valores/X"}]}}),
+            }
         for o_que, mudar in mutacoes.items():
             objectos, por_nome = mexido()
             mudar(objectos, fontes(por_nome))
@@ -440,6 +447,7 @@ class TestSaidas(unittest.TestCase):
                 "api.anthropic.com", "api.anthropic.com:443",
                 "api.doppler.com", "api.doppler.com:443",
                 "api.sandbox.proxypay.co.ao", "api.sandbox.proxypay.co.ao:443",
+                "database.clamav.net", "database.clamav.net:443",  # KAM-531: as assinaturas do antivirus
                 "graph.facebook.com", "graph.facebook.com:443",
                 "lookaside.fbsbx.com", "lookaside.fbsbx.com:443",
                 "smsapi.sudomakes.com", "smsapi.sudomakes.com:443",
@@ -456,12 +464,14 @@ class TestFlags(unittest.TestCase):
     PAINEL = "KAMBA_CONFIRMAR_NO_PAINEL"
     DO_PAINEL = "KAMBA_SECRET_AGR_PAINEL_TOKEN"
     MEDIA = "lookaside.fbsbx.com"
+    ASSINATURAS = "database.clamav.net"
+    DOCUMENTOS = "KAMBA_DOCUMENTOS_DA_LOJA"
     CLASSES = {
         amb.nome: valores.Classificacao(RAIZ, fonte.ler(RAIZ, amb), valores.Configuracao(RAIZ, amb=amb))
         for amb in (STAGING, PRODUCAO)
     }
 
-    def flags(self, *mudancas, abertos=(MEDIA,), amb=STAGING):
+    def flags(self, *mudancas, abertos=(MEDIA, ASSINATURAS), amb=STAGING):
         """Cada mudanca e `(servico, variavel, valor)`: `None` tira-a, e um `${...}` interpola-a."""
         servicos = copy.deepcopy(fonte.ler(RAIZ, amb))
         for nome, chave, valor in mudancas:
@@ -509,6 +519,11 @@ class TestFlags(unittest.TestCase):
             ([(web, "ONBOARDING_IDENTITY_DB_URL", None)], f"COM_SEGUNDA_PESSOA: ligada, e `{web}` pode ficar sem `ONBOARDING_IDENTITY_DB_URL`"),
             ([(web, url, " ")], f"{self.PAINEL}: ligada, e `{web}` pode ficar sem `{url}`"),
         )
+        contratos = "KAMBA_CONTRATOS_DA_LOJA"  # KAM-444
+        casos += (
+            ([(web, self.DOCUMENTOS, None)], f"{contratos}: ligada, e `{web}` nao liga a `{self.DOCUMENTOS}`"),
+            ([(web, "ONBOARDING_APP_DB_URL", None)], f"{contratos}: ligada, e `{web}` pode ficar sem `ONBOARDING_APP_DB_URL`"),
+        )
         assistente = "KAMBA_ASSISTENTE_NO_PAINEL"  # KAM-526
         casos += tuple(
             ([(servico, assistente, valor)], f"{assistente}: ligada, e `{servico}` nao liga a `{assistente}`")
@@ -523,7 +538,7 @@ class TestFlags(unittest.TestCase):
     def test_a_flag_da_imagem_pede_a_saida_da_media(self):
         """KAM-384: a saida da media estava fechada."""
         self.assertEqual(
-            self.flags(abertos=()),
+            self.flags(abertos=(self.ASSINATURAS,)),
             [
                 f"{flag}: ligada, e a saida para {self.MEDIA} esta fechada"
                 for flag in ("KAMBA_COMPROVATIVO_DE_TRANSFERENCIA", "KAMBA_IMAGEM_DO_CLIENTE")
@@ -538,6 +553,23 @@ class TestFlags(unittest.TestCase):
                     f"{self.PAINEL}: ligada, e `onboarding-web` pode ficar sem `KAMBA_AGR_URL`",
                     self.flags(("agr", self.PAINEL, ligada), amb=PRODUCAO),
                 )
+
+    def test_os_documentos_da_loja_pedem_quem_os_abre_e_em_producao_o_parecer(self):
+        """KAM-531."""
+        lote, d = "onboarding-lote", self.DOCUMENTOS
+        for mudanca, achado in (
+            ((lote, "KAMBA_CONVERSOR_URL", None), f"{d}: ligada, e `{lote}` pode ficar sem `KAMBA_CONVERSOR_URL`"),
+            ((lote, "KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA", None), f"{d}: ligada, e `{lote}` pode ficar sem `KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA`"),
+            ((lote, d, None), f"{d}: ligada, e `{lote}` nao liga a `{d}`"),
+            (("onboarding-web", d, None), f"{d}: ligada, e `onboarding-web` nao liga a `{d}`"),
+        ):
+            with self.subTest(mudanca):
+                self.assertIn(achado, self.flags(mudanca))
+        self.assertIn(f"{d}: ligada, e a saida para {self.ASSINATURAS} esta fechada", self.flags(abertos=(self.MEDIA,)))
+        em_prod = self.flags((lote, d, "ligada"), amb=PRODUCAO)
+        for falta in ("KAMBA_DOCUMENTOS_PARECER", "KAMBA_DOCUMENTOS_DIAS_DE_GUARDA"):
+            self.assertIn(f"{d}: ligada em prod, e `{lote}` pode ficar sem `{falta}`", em_prod)
+        self.assertIn(f"{d}: ligada, e falta o servico `conversor`", em_prod)
 
     def test_o_check_corre_a_regra_nos_dois_ambientes(self):
         with mock.patch.object(lint, "flags", return_value=["canario"]):

@@ -41,6 +41,13 @@ class Loja:
             return [[i] for i, e in self.encomendas.items() if e["estado"] == "paga"]
         if rotulo == "por_resolver":
             return [["f1"]]
+        if rotulo == "por_confirmar":
+            return [[i, e["ficticia"]] for i, e in self.encomendas.items() if e["estado"] == "aguarda_pagamento"]
+        if rotulo == "recusar_a_antiga":
+            e = self.encomendas[re.search(r"c\.order_id = '(\w+)'", texto).group(1)]
+            if e["recusa"] is None:
+                e["estado"] = "recusada"
+            return [["f" if e["recusa"] else "t"]]
         if rotulo == "antigas":
             return [[i, e["ficticia"]] for i, e in self.encomendas.items() if e["estado"] == "paga"]
         e = self.encomendas[re.search(r"o\.id = '(\w+)'", texto).group(1)]
@@ -181,7 +188,7 @@ class TestNoGuiao(unittest.TestCase):
                 if confirma.search(funcao):
                     vistas += 1
                     self.assertIn("dar_tempo(", funcao[:confirma.search(funcao).start()], f"{ficheiro.name}: {funcao[:40]}")
-        self.assertEqual(vistas, 5)
+        self.assertEqual(vistas, 6)
         regras = (RAIZ / "packages/core-ts/src/trust/regras.ts").read_text(encoding="utf-8")
         limiar = int(re.search(r"segundosDeConfirmacao: (\d+)", regras).group(1))
         self.assertGreater(int(re.search(r"(?m)^SEGUNDOS_ATE_CONFIRMAR = (\d+)$", stock.MEDICAO).group(1)), limiar)
@@ -196,6 +203,18 @@ class TestAsAntigas(unittest.TestCase):
         self.assertEqual([e["estado"] for e in loja.encomendas.values()], ["entregue", "paga", "entregue"])
         self.assertEqual(loja.emitidos["as antigas entregues"], (True, {"entregues": 2, "recusas": {}, "ficam_de_fora": 1}))
 
+    def test_so_recusa_os_pagamentos_ficticios(self) -> None:
+        loja = Loja(a={"estado": "aguarda_pagamento"}, b={"estado": "aguarda_pagamento", "ficticia": "f"}, c={})
+        loja.espaco(self.MEDICAO)["recusar_as_antigas"]()
+        self.assertEqual([e["estado"] for e in loja.encomendas.values()], ["recusada", "aguarda_pagamento", "paga"])
+        self.assertEqual(loja.emitidos["as antigas por confirmar recusadas"], (True, {"recusadas": 1, "ficam_de_fora": 1}))
+
+    def test_um_pagamento_que_nao_se_recusa_reprova(self) -> None:
+        loja = Loja(a={"estado": "aguarda_pagamento", "recusa": "x"}, b={"estado": "aguarda_pagamento"})
+        with self.assertRaisesRegex(Falhou, "1 pagamento"):
+            loja.espaco(self.MEDICAO)["recusar_as_antigas"]()
+        self.assertEqual(loja.encomendas["b"]["estado"], "recusada")
+
     def test_uma_que_o_com_recusa_reprova_depois_das_outras(self) -> None:
         loja = Loja(a={"recusa": "artigo_em_falta"}, b={})
         with self.assertRaisesRegex(Falhou, "1 encomenda"):
@@ -206,7 +225,7 @@ class TestAsAntigas(unittest.TestCase):
         texto = encomendas_de_ensaio.guiao("staging", ["k"], CONFIGURACAO)
         texto.encode("ascii")
         compile(texto, "guiao", "exec")
-        self.assertIn("    with dono_desviado():\n        fechar_as_antigas()\n", texto)
+        self.assertIn("    with dono_desviado():\n        recusar_as_antigas()\n        fechar_as_antigas()\n", texto)
         self.assertNotIn(conversa.LACO_DO_G2, texto)
         with mock.patch.object(jornada, "guiao", return_value="outro guiao\n"), self.assertRaises(aplicar.Recusado):
             encomendas_de_ensaio.guiao("staging", ["k"], CONFIGURACAO)

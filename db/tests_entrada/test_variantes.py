@@ -311,6 +311,23 @@ class TestOProdutoQueMuda(ComVariantes):
         self.cursor.execute("SELECT DISTINCT categoria FROM platform.offer_terms WHERE tenant_id = %s AND sku LIKE 'POLO%%'", (self.tenant,))
         self.assertEqual([x[0] for x in self.cursor.fetchall()], ["beleza"])
 
+    def test_mudar_a_categoria_espera_pela_combinacao_sem_prender_o_registo(self) -> None:
+        """Quem edita uma combinacao tranca a linha dela e depois o registo da loja; a categoria faz pela mesma ordem."""
+        self.gravada([c("azul", "M")])
+        with concurrent.futures.ThreadPoolExecutor(1) as fio, ligacao.ligar("admin") as outra:
+            outra.autocommit = False
+            dela = outra.cursor()
+            dela.execute("UPDATE platform.offer_terms SET stock_quantidade = 4 WHERE tenant_id = %s AND sku = 'POLO-azul-m'", (self.tenant,))
+            mudada = fio.submit(self.chamar, "upsert-product-draft", {
+                "sku": POLO, "nome": "Polo", "preco_tipo": "fixo", "preco_minor": "500000", "categoria": "beleza"}, actor="dono")
+            time.sleep(1)
+            self.assertFalse(mudada.done(), "a categoria tinha de esperar pela combinacao")
+            dela.execute("SELECT platform.audit_append(%s::uuid, 'owner', 'o-dono', 'stock.adjust', 'offer_terms', 'POLO-azul-m', NULL, "
+                         "sha256(convert_to('ensaio', 'UTF8')))", (self.tenant,))
+            outra.commit()
+            self.assertEqual(mudada.result(30)[0], 200)
+        self.assertEqual(self.linhas()["POLO-azul-m"][4], 4)
+
     def test_com_o_produto_fora_da_venda_as_combinacoes_tambem_estao_e_voltam_com_ele(self) -> None:
         self.gravada([c("azul", "M")])
         self.mudar(POLO, "estado = 'pausado'")

@@ -204,6 +204,16 @@ class PayloadContentApprovedV2(TypedDict):
     versao: int
 
 
+class PayloadConversationHandoffBlocked(TypedDict):
+    """Payload de `conversation.handoff_blocked` v1."""
+    conversation_id: str
+
+
+class PayloadConversationHandoffBlockedV2(TypedDict):
+    """Payload de `conversation.handoff_blocked` v2."""
+    conversation_id: str
+
+
 class PayloadConversationModeChanged(TypedDict):
     """Payload de `conversation.mode_changed` v1."""
     thread_id: str
@@ -373,6 +383,16 @@ class PayloadOrderExpiredV2(TypedDict):
     """Payload de `order.expired` v2."""
     order_id: str
     expira_at: str
+
+
+class PayloadOrderOwnerConfirmed(TypedDict):
+    """Payload de `order.owner_confirmed` v1."""
+    order_id: str
+
+
+class PayloadOrderOwnerConfirmedV2(TypedDict):
+    """Payload de `order.owner_confirmed` v2."""
+    order_id: str
 
 
 class PayloadOrderPaid(TypedDict):
@@ -1043,6 +1063,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             },
         },
     },
+    "conversation.handoff_blocked": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['conversation_id'],
+                "permitidos": ['conversation_id'],
+            },
+            2: {
+                "obrigatorios": ['conversation_id'],
+                "permitidos": ['conversation_id'],
+            },
+        },
+    },
     "conversation.mode_changed": {
         "versoes": [1, 2, 3],
         "formas": {
@@ -1173,6 +1206,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['expira_at', 'order_id'],
                 "permitidos": ['expira_at', 'order_id'],
+            },
+        },
+    },
+    "order.owner_confirmed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['order_id'],
+                "permitidos": ['order_id'],
+            },
+            2: {
+                "obrigatorios": ['order_id'],
+                "permitidos": ['order_id'],
             },
         },
     },

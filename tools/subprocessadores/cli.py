@@ -1,6 +1,7 @@
 """Interface de linha de comando do inventario de subprocessadores (KAM-069).
 
-    python -m subprocessadores [--root .]            escreve os dois documentos
+    python -m subprocessadores [--root .]            escreve os dois documentos e o
+                                                     mapa.gerado.ts da activacao
     python -m subprocessadores --check [--root .]    verifica que estao em dia
     python -m subprocessadores --versao [--root .]   imprime a versao do mapa
 
@@ -19,7 +20,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import documentos
+from . import aprovacao, documentos
 from .inventario import CAMINHO as CAMINHO_DO_INVENTARIO
 from .inventario import InventarioInvalido, ler
 
@@ -56,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="subprocessadores",
         description=(
             "Gera a lista publica e o mapa de tratamentos do inventario de "
-            "subprocessadores (KAM-069)."
+            "subprocessadores (KAM-069), e a versao aprovada que a activacao le (KAM-513)."
         ),
     )
     parser.add_argument("--root", default=".", help="raiz do repositorio")
@@ -76,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         inventario = ler(raiz)
+        aprovado = aprovacao.ler(raiz)
     except InventarioInvalido as erro:
         print(f"subprocessadores: inventario invalido — {erro}", file=sys.stderr)
         return 2
@@ -98,9 +100,11 @@ def main(argv: list[str] | None = None) -> int:
 
     saidas = {
         documentos.CAMINHO_PUBLICO: documentos.lista_publica(inventario, versao),
+        documentos.CAMINHO_DO_CONTRATO: documentos.lista_publica(inventario, versao),
         documentos.CAMINHO_MAPA: documentos.mapa_de_tratamentos(
             inventario, versao, destinos
         ),
+        aprovacao.CAMINHO_GERADO: aprovacao.gerado(aprovado, versao),
     }
 
     if not args.check:
@@ -122,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     if divergentes:
         print(
             f"subprocessadores: os documentos gerados nao estao em dia com "
-            f"{CAMINHO_DO_INVENTARIO}:",
+            f"{CAMINHO_DO_INVENTARIO} e {aprovacao.CAMINHO}:",
             file=sys.stderr,
         )
         for problema in divergentes:
@@ -137,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
         f"subprocessadores: conforme — {len(inventario.subprocessadores)} "
         f"subprocessadores, {len(inventario.nao_autorizados)} nao "
         f"autorizado(s), "
-        f"versao {versao}"
+        f"versao {versao}; {aprovacao.estado(aprovado, versao)}"
     )
     return 0
 

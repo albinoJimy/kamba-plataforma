@@ -505,6 +505,32 @@ describe("a volta da releitura contra a base", () => {
     assert.deepEqual(await volta(modelo({ emBaixo: lojas })), { chamadas: 6, violacoes: 0, ilegiveis: 0, parou: "classificador_em_baixo" });
   });
 
+  it("a idade de um produto novo, ou com o nome mudado, nao e a da politica", async () => {
+    const t = await loja(["a", "Camisola", "De malha."]);
+    const ler = (nome: string, ha: string, regras: string[] = []) =>
+      admin.query(
+        `INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, versao_politica, origem, conteudo_sha256, criado_at)
+         VALUES ($1, 'produto', 'a', $2, $3, $4, 'regra', platform.conteudo_sha256_do_produto('moda', $5), now() - $6::interval)`,
+        [t, regras.length === 0 ? "permitida" : "condicional", regras, NOVA.versao, nome, ha],
+      );
+    const idade = async () => Number((await admin.query(SQL_IDADE_POR_LER, [NOVA.versao])).rows[0].valor);
+    // No futuro, para serem as mais recentes: a categoria da loja e de agora. Desfaz-se, porque a idade le todas as lojas.
+    await admin.query("BEGIN");
+    try {
+      await ler("Nome antigo", "30 days");
+      await admin.query("UPDATE platform.offer_terms SET criado_at = now() + interval '1 hour' WHERE tenant_id = $1", [t]);
+      assert.equal(await idade(), -3600, "conta da criacao");
+      await ler("Outro nome", "-4 hours");
+      assert.equal(await idade(), -3600, "ler outro texto do produto nao recomeca a conta");
+      await ler("Camisola", "-2 hours", ["classificador_indisponivel"]);
+      assert.equal(await idade(), -7200, "o nome mudou, e a ficha com ele ainda nao se leu");
+      await ler("Camisola", "-3 hours");
+      assert.equal(await idade(), -7200, "voltar a ler o mesmo nome nao recomeca a conta");
+    } finally {
+      await admin.query("ROLLBACK");
+    }
+  });
+
   it("a idade conta da politica ou da categoria, e uma venda nao a recomeca", async () => {
     const idade = (versao = NOVA.versao) => valor(SQL_IDADE_POR_LER, [versao]);
     assert.equal(await idade(), 0);

@@ -155,6 +155,22 @@ imagens:
       testes locais, em tmpfs, sem dados reais. Em falta: SBOM por imagem e
       varrimento das camadas (KAM-078).
 
+  # KAM-531. O antivirus dos documentos das lojas novas, so em `staging`. GPL-2.0, admitida pelo ADR-L018: corre
+  # num processo a parte, sem se juntar ao nosso codigo.
+  - nome: clamav/clamav
+    etiqueta: "1.4"
+    digest: "sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc71474f54297cabb3f89b"
+    lido_em: "2026-12-27"
+    lido_de: "`docker image inspect` depois de `docker pull docker.io/clamav/clamav:1.4`; `clamd --version` dentro da imagem deu 1.4.7"
+    componentes:
+      - clamav
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se o projecto ClamAV publica assinatura cosign para esta
+      imagem. Compensacao em vigor: digest fixado, sistema de ficheiros so de
+      leitura, sem capacidades e so em staging, com documentos ficticios. Em
+      falta: SBOM por imagem e varrimento das camadas (KAM-078).
+
   # KAM-272. O resolvedor de nomes do espaco da pilha no cluster: so os nomes do
   # cluster, e nenhum de fora. E a imagem que o k3s v1.37.2+k3s1 ja traz.
   - nome: rancher/mirrored-coredns-coredns

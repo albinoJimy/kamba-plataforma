@@ -202,10 +202,10 @@ class TestFkEUnicidadeDoHandoff(ComBase):
         definicoes = " ".join(d for _, d in linhas)
         self.assertNotIn("resumed_at", definicoes)
         self.assertNotIn("resolver", definicoes)
-        # E as duas que **ha**: o dominio do estado e o motivo nao vazio.
+        # E as tres que **ha**: o dominio do estado, o motivo nao vazio e o tecto da mensagem (KAM-476).
         self.assertEqual(
             sorted(nome for nome, _ in linhas),
-            ["handoffs_motivo_ck", "handoffs_status_ck"],
+            ["handoffs_mensagem_ck", "handoffs_motivo_ck", "handoffs_status_ck"],
         )
 
 
