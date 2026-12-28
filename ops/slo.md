@@ -292,9 +292,9 @@ WAT, escalamento primário → secundário (15 min) → arquitecto.
 escalamento» sem pessoas na rotação e sem notificador no Alertmanager mediria um
 ficheiro a ler-se a si próprio. E há duas faltas a montante:
 
-1. **O Alertmanager não notifica ninguém.** Os três `receivers` não têm
-   notificador, porque o canal de alertas **não está escolhido** — escolher um
-   acrescenta um subprocessador (**KAM-069**). Sem canal não há escalamento a
+1. **O Alertmanager não notifica ninguém em `prod`** (em `staging`, só os P1, por SMS: KAM-527). Os três `receivers` não têm
+   notificador: ligar lá o SMS é ordem do fundador, e a Kassala entra antes no
+   inventário de subprocessadores (**KAM-069**). Com um número só não há escalamento a
    testar: o KAM-080 já deixou esta caixa vazia pela mesma razão.
 2. **Não há nomes, e não os pode haver.** O repositório é **público**. A rotação
    fica em [`on-call.md`](on-call.md) com marcadores de **papel** e nenhum nome
@@ -323,3 +323,4 @@ modelo e não um relatório: não há 30 dias de operação para relatar.
 | 1.3 | Dezembro 2026 | KAM-335: o agregador «gates do KAM-002» passa a ter **doze** `needs`, com o gate 5 ligado por decisão do fundador de 2026-12-10. Só a contagem muda; as definições não | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-449**: as faltas dos SLI 5 e 6 (§2.2) deixam de apontar para o módulo `hnd`, que corre desde o KAM-333 e não é dos pagamentos: o que falta é um contador no `pay`. Nenhum SLI, SLO nem orçamento muda. | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Dezembro 2026 | **KAM-512**: no SLI-1, uma leitura do `up` com 60 s ou mais deixa de contar. É o que fica de um *Pod* já substituído quando o Prometheus reinicia a meio de uma instalação. Um serviço sem leituras recentes conta como mau. O SLO, o orçamento e os limiares não mudam. | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | **KAM-527**: no §7, em `staging` os P1 já saem por SMS; o escalamento continua sem mecanismo. | Equipa KAMBÁ (redigido por agente) |

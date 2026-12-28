@@ -57,6 +57,7 @@ import type { ComprovativosDoPainel } from "./comprovativos.ts";
 import type { ContaBancariaDoPainel } from "./conta_bancaria.ts";
 import type { SegundaPessoaDoPainel } from "./segunda_pessoa.ts";
 import type { SocialDoPainel } from "./social.ts";
+import type { LimitacaoDoPainel } from "./limitacao.ts";
 import { PRECO_MAXIMO_KZ_POR_OMISSAO } from "./validacao.ts";
 import type { ZonasDoPainel } from "./zonas.ts";
 
@@ -120,6 +121,8 @@ export interface OpcoesDoPainel {
   readonly contaBancaria?: ContaBancariaDoPainel | undefined;
   /** KAM-483: o número por onde o dono recebe SMS. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly avisosPorSms?: OpcoesDosAvisosPorSms | undefined;
+  /** KAM-529: a limitação da loja, e o recurso do dono. Ausente sem base: nada se mostra, e o pedido dá 404. */
+  readonly limitacao?: LimitacaoDoPainel | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**
@@ -142,6 +145,8 @@ export interface OpcoesDoPainel {
   readonly conversa?: OpcoesDaConversa | undefined;
   /** A foto do dono (KAM-243). Sem ela, o `POST /painel/foto` responde 503. */
   readonly foto?: OpcoesDaFoto | undefined;
+  /** KAM-526: a página do Assistente e os botões dele. Sem ela, ou sem a `conversa`, as duas rotas dão 404. */
+  readonly assistente?: boolean | undefined;
   /**
    * O início do teste ponta a ponta (KAM-202, critério 2): abre a tentativa pela
    * ligação da aplicação. **Opcional**: sem ele, o `POST /painel/teste` responde

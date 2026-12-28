@@ -1,0 +1,53 @@
+# Alertmanager de `staging` (KAM-527): o de `prod`, com um notificador no P1 e sem o `ingress_parado` a mandar.
+#
+# Esse alerta quer dizer dez minutos de dia sem webhooks, que numa loja de teste e o normal: dava SMS pagos sem haver
+# avaria, e inibia todos os P2 e P3. Aqui so se ve. Quem diz que a entrada caiu e o `entrada_publica_em_baixo`.
+#
+# As duas arvores sao iguais em tudo o resto, e o `tools/compose_prod/tests/test_alertas_sms.py` exige-o. A razao de
+# cada valor esta no de `prod` (`../alertmanager/alertmanager.yml`) e nao se repete aqui.
+#
+# O fundador escolheu o SMS para os alertas graves a 2026-12-27. O `alertas-sms` decide quais dao SMS: ele e que
+# conta os tectos e cala os repetidos, e por isso o `repeat_interval` de 15 min fica.
+
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by:
+    - alertname
+    - severity
+    - componente
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: registo-p3
+
+  routes:
+    # Antes da do P1: ganha a primeira que casa.
+    - matchers:
+        - 'alertname="ingress_parado"'
+      receiver: registo-p3
+
+    - matchers:
+        - 'severity="P1"'
+      receiver: primario-p1
+      group_wait: 0s
+      repeat_interval: 15m
+
+    - matchers:
+        - 'severity="P2"'
+      receiver: primario-p2
+      repeat_interval: 1h
+
+    - matchers:
+        - 'severity="P3"'
+      receiver: registo-p3
+      repeat_interval: 12h
+
+receivers:
+  - name: primario-p1
+    webhook_configs:
+      - url: http://alertas-sms:3017/alerta
+        send_resolved: true
+  - name: primario-p2
+  - name: registo-p3

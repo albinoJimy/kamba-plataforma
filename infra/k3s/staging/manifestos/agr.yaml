@@ -69,6 +69,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AJUDA_NA_PESQUISA"
                   value: "ligada"
+                - name: "KAMBA_ASSISTENTE_NO_PAINEL"
+                  value: "ligada"
                 - name: "KAMBA_AVISOS_AO_DONO"
                   value: "ligada"
                 - name: "KAMBA_AVISO_AO_DONO_QUANDO_VOLTA"

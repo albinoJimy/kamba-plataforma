@@ -1829,6 +1829,13 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: KAM-503: uma pessoa aprova ou recusa o nome de um produto, pelo acesso de excepcao.
     NOMES_NA_ALLOWLIST = "platform.revisao_nome_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)"
 
+    #: KAM-529: o dono ve a limitacao da loja e recorre dela, e uma pessoa decide pelo acesso de excepcao.
+    LIMITACAO_NA_ALLOWLIST = (
+        "platform.loja_limitacao()",
+        "platform.loja_recorrer_da_limitacao()",
+        "platform.revisao_limitacao_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)",
+    )
+
     #: KAM-389: da eixos a um produto. O `kamba_app` nao escreve a `stock_quantidade`, que ela poe a nulo ou a zero.
     VARIANTES_NA_ALLOWLIST = "platform.variantes_definir(p_sku text, p_eixos jsonb)"
 
@@ -1905,6 +1912,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST)
             | {self.RETIDOS_NA_ALLOWLIST}
             | {self.NOMES_NA_ALLOWLIST}
+            | set(self.LIMITACAO_NA_ALLOWLIST)
             | set(self.PARADAS_NA_ALLOWLIST)
             | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)
             | set(self.TRANSFERENCIA_NA_ALLOWLIST),

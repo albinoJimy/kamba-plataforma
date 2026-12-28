@@ -40,6 +40,7 @@ import {
   mediana,
   naoEntregue,
   passoAutomatico,
+  porJulgar,
   queixasQueContam,
   recusaDaSancao,
   risco,
@@ -194,6 +195,12 @@ describe("regras de cada sinal (unidade)", () => {
     assert.equal(passoAutomatico(30, null), "aviso");
     assert.equal(passoAutomatico(60, null), "aviso", "sem salto");
     assert.equal(passoAutomatico(60, "aviso"), "limitacao");
+    assert.equal(passoAutomatico(100, "aviso", undefined, true), null, "so vendas por marcar param no aviso (KAM-529)");
+    assert.equal(passoAutomatico(60, null, undefined, true), "aviso");
+    const [antes, depois] = [new Date(1000), new Date(3000)].map((ocorridoEm) => ({ tipo: "nao_entrega" as const, ocorridoEm }));
+    const desfecho = (recursoEstado: string | null) => [{ recursoEstado, em: new Date(2000) }];
+    assert.deepEqual(porJulgar([antes!, depois!], desfecho("provido")), [depois], "um recurso aceite ja julgou o primeiro (KAM-529)");
+    for (const e of ["negado", null]) assert.equal(porJulgar([antes!, depois!], desfecho(e)).length, 2);
     assert.equal(passoAutomatico(100, "limitacao"), null, "nunca suspende");
     assert.equal(passoAutomatico(30, "limitacao"), null);
     assert.equal(passoAutomatico(100, "suspensao"), null);
@@ -228,7 +235,7 @@ describe("sinais e escada automatica", () => {
     for (let i = 0; i < 5; i++) await m.sinal("auto_compra");
     assert.equal(await m.trust.passoEmVigor(m.tenantId), "limitacao");
     assert.equal(m.tenants.estados.get(m.tenantId), "ativo", "a maquina nunca suspende");
-    assert.ok(m.repositorio.sancoes.every((s) => s.origem === "automatica" && s.autor === "sistema:1.0.0"));
+    assert.ok(m.repositorio.sancoes.every((s) => s.origem === "automatica" && s.autor === `sistema:${POLITICA_DE_RISCO.versao}`));
   });
 
   it("um risco de 60 sem nada em vigor grava aviso e limitacao, nessa ordem, sem salto", async () => {

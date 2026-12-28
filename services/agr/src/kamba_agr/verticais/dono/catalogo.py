@@ -554,7 +554,11 @@ MSG_RESUMO_DESACTUALIZADO: Final = (
 MSG_PUBLICACAO_POR_ACABAR: Final = (
     "Não consegui publicar agora. Toque outra vez no mesmo botão daqui a pouco."
 )
-MSG_LOJA_LIMITADA: Final = "A loja tem uma limitação em vigor e não pode publicar produtos novos."
+#: KAM-529: diz a saida. Quem a pode levantar e uma pessoa, e o pedido faz-se no painel.
+MSG_LOJA_LIMITADA: Final = (
+    "A loja está limitada e não pode pôr produtos novos à venda. No painel da loja, em «Canal», vê o que pode "
+    "fazer, e pode pedir que uma pessoa da KAMBÁ a reveja."
+)
 MSG_NAO_CONSEGUI: Final = "Não consegui tratar esse pedido do catálogo por aqui."
 MSG_RASCUNHOS: Final = "Produtos em preparação:"
 MSG_PUBLICADOS: Final = "Produtos publicados por aqui:"

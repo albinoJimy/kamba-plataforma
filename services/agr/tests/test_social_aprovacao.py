@@ -31,6 +31,7 @@ from kamba_core.offboarding.exportacao import LigacaoRecusada, abrir_ligacao, li
 from kamba_core.storage.fake import criar_storage_fake
 from PIL import Image, ImageDraw, ImageFont
 
+from kamba_agr.saida import CANAL_DO_TURNO, CANAL_PAINEL
 from kamba_agr.social import aprovacao, arte, desenho, fundos, ocr, regras
 from kamba_agr.social.repositorio import (
     APROVADO,
@@ -828,6 +829,16 @@ class TestOGrafo(unittest.TestCase):
         texto, _ = self._turno(mundo, botao=f"enviar:{ref}")
         self.assertIn("já lhe foi entregue", texto)
         self.assertIsNone(mundo.saida.medias[-1], "entregar duas vezes envia uma imagem")
+
+    def test_kam_526_no_painel_a_arte_nao_se_aprova_sem_se_ver(self) -> None:
+        mundo = MundoDaArte()
+        ref = mundo.item_com_legenda()
+        marca = CANAL_DO_TURNO.set(CANAL_PAINEL)
+        self.addCleanup(CANAL_DO_TURNO.reset, marca)
+        texto, botoes = self._turno(mundo, botao=f"arte:{ref}")
+        self.assertEqual(botoes, (f"editar:{ref}", f"rejeitar:{ref}"))
+        self.assertIn("não mostra a imagem", texto)
+        self.assertNotIn("página Social", texto)
 
     def test_kam_256_a_corrida_de_duas_entregas_responde_ao_dono_com_a_legenda(self) -> None:
         mundo = MundoDaArte()
