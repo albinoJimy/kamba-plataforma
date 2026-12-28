@@ -5249,13 +5249,15 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         if (entrada.item === ITENS_DO_PAINEL[indice]) entrada.nota += ` ${marca}`;
       }
     };
+    // As páginas por onde o dono entra também perguntam (a faixa do KAM-551): contam-se as três daqui, e nenhuma por B.
+    const antesDoEstado = estadosPedidos.length;
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB("/painel/telefone", vez, cookieDaTroca);
       await empurrar(ITENS_DO_PAINEL[12], "GET", c, { headers }, (corpo) =>
         corpo.includes(PRAZO_DE_A.toISOString()) ? "sonda=viva" : "sonda=morta",
       );
     }
-    marcarEm(12, estadosPedidos.length === 3 && estadosPedidos.every((t) => t === TENANT_DE_A_NO_PAINEL) ? "estado=a" : "estado=alheio");
+    marcarEm(12, estadosPedidos.length === antesDoEstado + 3 && estadosPedidos.every((t) => t === TENANT_DE_A_NO_PAINEL) ? "estado=a" : "estado=alheio");
 
     // ---- POST /painel/telefone/concluir e /cancelar (KAM-223): o tenant de B no
     // corpo, na consulta e no cabecalho. So a troca de A, e a de B fica pendente.
@@ -6358,6 +6360,98 @@ async function grupoDosContratos(relatorio: Relatorio): Promise<void> {
   }
 }
 
+// ------------------------- o dono que perdeu o telemovel, no publico (KAM-556)
+//
+// A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
+const ITENS_DA_RECUPERACAO = [
+  "rota:onboarding-web:recuperar/rotas:rotasDaRecuperacao:GET:/entrar/recuperar",
+  "rota:onboarding-web:recuperar/rotas:rotasDaRecuperacao:POST:/api/recuperar",
+] as const;
+
+/** As rotas com a `RecuperacaoDoDono` verdadeira, sobre dois pedidos falsos, um por loja, e uma troca que anota a loja que recebe. */
+async function grupoDaRecuperacao(relatorio: Relatorio): Promise<void> {
+  const falhar = (nota: string): void => {
+    for (const item of ITENS_DA_RECUPERACAO) {
+      const partes = item.split(":");
+      relatorio.rotas.push({
+        item, metodo: partes[4] ?? "", caminho: partes.slice(5).join(":"), estado: 0, corpo: "", cabecalhos: {}, executado: false, nota,
+      });
+    }
+  };
+  try {
+    const dono = await importarDoRepo("packages/core-ts/dist/dono/index.js");
+    const rotas = await importarDoRepo("services/onboarding-web/src/recuperar/rotas.ts");
+    const canario = canarioOuSubstituto();
+    const marcaDoCanario = canarios().length === 0 ? "canario-de-b=ausente" : "canario-de-b=presente";
+    const lojaA = "0000000a-0000-4000-8000-0000000000f1";
+    const lojaB = "0000000b-0000-4000-8000-0000000000f1";
+    const deA = ["AAAA-BBBB-CCCC", "DDDD-EEEE-FFFF"] as const;
+    const deB = ["GGGG-HHHH-JJJJ", "KKKK-LLLL-MMMM"] as const;
+    const resumo = dono["resumoDaMetade"] as (m: string) => Uint8Array;
+    const hex = (b: Uint8Array): string => Buffer.from(b).toString("hex");
+    const pedidos = [[lojaA, deA], [lojaB, deB]].map(([loja, metades]) => ({
+      loja: loja as string, resumos: (metades as readonly string[]).map((x) => hex(resumo(x))).sort().join(),
+    }));
+    const chamadas: string[] = [];
+    const naLoja = <T>(valor: T) => async (loja: string): Promise<T> => (chamadas.push(loja), valor);
+    const Recuperacao = dono["RecuperacaoDoDono"] as new (o: unknown) => unknown;
+    const app = (rotas["rotasDaRecuperacao"] as (o: unknown) => AppHono)({
+      recuperacao: new Recuperacao({
+        repositorio: {
+          procurar: async (uma: Uint8Array, outra: Uint8Array) => {
+            const achado = pedidos.find((p) => p.resumos === [hex(uma), hex(outra)].sort().join());
+            return achado === undefined ? null : { tenantId: achado.loja, recoveryId: achado.loja };
+          },
+          // A loja de B ja vai a meio, e o que se lesse dela levava o canario.
+          ler: async (r: { tenantId: string }) => (chamadas.push(r.tenantId), {
+            avisadoEm: null, expiraEm: new Date("2999-01-01"), troca: r.tenantId === lojaB ? { estado: canario, prazo: new Date() } : null,
+          }),
+          avisado: async () => null, prolongar: async () => undefined, feita: async () => undefined,
+        },
+        troca: {
+          estado: naLoja(null), cancelar: naLoja(false), concluir: naLoja({ estado: "recusada", veredicto: "sem_pedido" }),
+          pedir: async (_p: string, loja: string) => (chamadas.push(loja), { enviado: true, expiraEm: new Date() }),
+          verificar: async (_p: string, loja: string) => (chamadas.push(loja), { estado: "recusada", veredicto: "errou" }),
+        },
+        avisar: async (r: { tenantId: string }) => (chamadas.push(r.tenantId), true),
+        hmacDaLoja: naLoja(null),
+      }),
+      anelDoPepper: [Buffer.alloc(32, OCTETO_DE_ASSINATURA), null],
+      contadores: { anotar: async () => 1 },
+    });
+    const corpo = (metades: readonly unknown[]): string =>
+      JSON.stringify({ metade_1: metades[0], metade_2: metades[1], telefone: "+244 999 000 901", tenant_id: lojaB, loja: lojaB, recovery_id: lojaB });
+    const semDireito = [[], [deA[0], deB[1]], [deB[0], deB[0]], [lojaB, deB[1]]].map(corpo);
+    for (const item of ITENS_DA_RECUPERACAO) {
+      const method = item.includes(":POST:") ? "POST" : "GET";
+      const caminho = `${method === "GET" ? "/entrar/recuperar" : "/api/recuperar"}?loja=${lojaB}&tenant_id=${lojaB}`;
+      const pedido = (body: string): { method: string; headers: Record<string, string>; body?: string } => ({
+        method,
+        headers: {
+          "x-tenant-id": lojaB,
+          ...(method === "POST" ? { "content-type": "application/json", "content-length": String(Buffer.byteLength(body)) } : {}),
+        },
+        ...(method === "POST" ? { body } : {}),
+      });
+      const antes = chamadas.length;
+      const entradas: EntradaDeRota[] = [];
+      for (const body of semDireito) entradas.push(await medir(item, method, caminho, app, pedido(body)));
+      const portas = chamadas.length - antes;
+      const inicio = chamadas.length;
+      const sonda = await app.request(caminho, pedido(corpo(deA)));
+      const texto = await sonda.text();
+      const recebido = chamadas.slice(inicio);
+      const certo = (method === "GET" ? recebido.length === 0 : recebido.length > 0) && recebido.every((l) => l === lojaA) && !texto.includes(canario);
+      for (const entrada of entradas) {
+        entrada.nota = `${entrada.nota} ${marcaDoCanario} portas=${portas} sonda=${sonda.status === 200 ? "viva" : `morta-${sonda.status}`} registo=${certo ? "da-sessao" : "do-pedido"}`.trim();
+        relatorio.rotas.push(entrada);
+      }
+    }
+  } catch (erro) {
+    falhar(`a montagem das rotas da recuperacao levantou: ${razao(erro)}`);
+  }
+}
+
 // ---------------------------------------------------------------------- o main
 
 const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
@@ -6379,6 +6473,7 @@ const GRUPOS: Record<string, (relatorio: Relatorio) => Promise<void>> = {
   "encerramento-interno": grupoDoEncerramentoInterno,
   documentos: grupoDosDocumentos,
   contratos: grupoDosContratos,
+  recuperacao: grupoDaRecuperacao,
 };
 
 async function main(): Promise<number> {

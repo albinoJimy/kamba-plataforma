@@ -12,8 +12,8 @@
  *
  * O número confere-se desde o KAM-541 na volta do guia do `onboarding-lote`,
  * que o pergunta à Meta (`./conferencia.ts`): um aviso perde-se, e uma pergunta
- * repete-se. O resto — o fim da sincronização e o canal desligado — continua sem
- * quem o comunique ao guia, e é do KAM-543.
+ * repete-se. O fim da sincronização, e o canal que cai a meio dela, saem da base
+ * na mesma volta (`./sincronizacao.ts`, KAM-543).
  */
 
 import { EVENTO_PARTNER_REMOVED } from "../coexistencia/contrato.ts";

@@ -1392,6 +1392,30 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+        # KAM-546: so o lote propoe; quem publica passa pela `contrato_publicar`.
+        "contract_proposal": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT", "INSERT", "UPDATE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+        # KAM-558: so as funcoes escrevem; a auditoria le.
+        "destination_authorization": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         "contract_acceptance": {
             "kamba_app": {"SELECT", "INSERT"},
             "kamba_batch": {"SELECT"},
@@ -1701,6 +1725,20 @@ ESPERADO_POR_TABELA.update(
         },
     }
 )
+
+#: O pedido do dono sem o telemovel (KAM-556). Quem o escreve sao as funcoes do portao; o `kamba_identity` le e muda por
+#: coluna, e o lote so o apaga na purga.
+ESPERADO_POR_TABELA["owner_recovery"] = {
+    "kamba_app": set(),
+    "kamba_batch": {"DELETE"},
+    "kamba_resolver": set(),
+    "kamba_identity": set(),
+    "kamba_audit": set(),
+    "kamba_agr": set(),
+    "kamba_pay_hooks": set(),
+    "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+    "public": set(),
+}
 
 #: A inscricao na base (KAM-236). As tres sao **da aplicacao**: o
 #: `onboarding-web` le e escreve como `kamba_app`, com o `INSERT` e o `UPDATE`
@@ -2767,6 +2805,8 @@ COLUNAS_POR_PAPEL = {
     # o template ser outro — e o `body_hash` e o que permite dizer «o corpo
     # aprovado nao e o corpo que estamos a enviar».
     ("kamba_app", "message_templates", "UPDATE"): {
+        # KAM-550: o motivo de uma recusa chega nos avisos da Meta. A conta e a hora da tentativa sao do lote.
+        "motivo",
         "status",
         "category",
         "quality",
@@ -3503,15 +3543,22 @@ COLUNAS_POR_PAPEL = {
     # tenant, e o resto nasce pelos `DEFAULT`; o `UPDATE` da aplicacao sao as
     # transicoes, o instante do pre-voo e os dois factos do `verificado`. O
     # lote muda o estado, no abandono dos popups vencidos, e escreve o que a Meta
-    # disse do numero (KAM-541, 0182).
+    # disse do numero (KAM-541, 0182) e que a sincronizacao acabou (KAM-543, 0184).
     ("kamba_app", "onboarding_guia", "INSERT"): {"onboarding_id", "tenant_id"},
     ("kamba_app", "onboarding_guia", "UPDATE"): {
         "estado", "preflight_at", "iniciado_at", "motivo", "tentativa_id",
         "phone_number_id", "numero_ligado_at", "waba_id", "numero_confirmado", "sincronizado",
         "actualizado_at",
+        # KAM-544 (0185): a declaracao do dono. O que a Meta mostrou so o lote o escreve.
+        "pagamento_declarado_em", "pagamento_declarado_por", "pagamento_waba_id", "pagamento_tentado_em",
     },
     ("kamba_batch", "onboarding_guia", "UPDATE"): {
-        "estado", "actualizado_at", "numero_confirmado", "motivo", "numero_tentado_at",
+        "estado", "actualizado_at", "numero_confirmado", "motivo", "numero_tentado_at", "sincronizado",
+        "pagamento_lido", "pagamento_lido_em", "pagamento_lido_waba_id", "pagamento_tentado_em",
+    },
+    # KAM-543 (0184): o lote abre a sincronizacao de uma loja.
+    ("kamba_batch", "channel_coexistence", "INSERT"): {
+        "tenant_id", "channel_id", "estado", "iniciado_em", "prazo_em",
     },
     # KAM-531 (revisao dos documentos da loja). A chave so se marca usada.
     ("kamba_batch", "onboarding_aviso", "INSERT"): {"onboarding_id", "tenant_id", "aviso", "motivo_publico"},
@@ -3520,6 +3567,10 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "onboarding_aviso", "SELECT"): {"id", "onboarding_id", "tenant_id", "enviado_at"},
     ("kamba_app", "onboarding_aviso", "UPDATE"): {"enviado_at"},
     ("kamba_batch", "kyc_acesso", "UPDATE"): {"usado_at"},
+    # KAM-556 (revisao do dono sem o telemovel). Nem as pessoas, nem as notas, nem os resumos das metades.
+    ("kamba_identity", "owner_recovery", "SELECT"): {"recovery_id", "tenant_id", "estado", "expira_em", "avisado_em"},
+    ("kamba_identity", "owner_recovery", "UPDATE"): {"estado", "expira_em", "avisado_em", "decidido_at"},
+    ("kamba_batch", "owner_recovery", "SELECT"): {"tenant_id"},
     # KAM-545: o que decide a entrada. Nem o desafio, nem o numero antigo, e nenhuma escrita.
     ("kamba_app", "owner_phone_changes", "SELECT"): {
         "change_id", "tenant_id", "telefone_hmac", "estado", "decidido_at", "telefone_enc",
@@ -3696,6 +3747,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     # trocar o numero depois de o codigo o ter provado.
     "agent_messages",
     "owner_phone_changes",
+    # KAM-556: um `GRANT UPDATE (segunda_por)` a mais dispensava a segunda pessoa.
+    "owner_recovery",
     # KAM-121: as tres do social do dono tem `INSERT` e `UPDATE` por coluna. Um
     # `GRANT UPDATE (is_ai_generated)` a mais deixava apagar a marca de IA.
     "brand_profile",
@@ -4663,10 +4716,25 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.revisao_limitacao_decidir": {"kamba_breakglass"},
     # KAM-540: uma pessoa responde aos casos que nenhuma outra lista mostra.
     "platform.revisao_caso_responder": {"kamba_breakglass"},
+    # KAM-546: uma pessoa publica os contratos; a do lote e de *trigger*.
+    "platform.contratos_por_publicar": {"kamba_breakglass"},
+    "platform.contrato_publicar": {"kamba_breakglass"},
+    "platform.contract_document_do_lote": set(),
     # KAM-533: o lote le o que a verificacao precisa, e uma pessoa diz que viu.
     "platform.anomalia_marcar_vista": {"kamba_breakglass"},
     "platform.confirmadores_das_anomalias": {"kamba_batch"},
     "platform.projeccoes_divergentes": {"kamba_batch"},
+    # KAM-556: duas pessoas devolvem a loja ao dono, e so quem lhe troca o numero procura o codigo.
+    "platform.dono_recuperacoes_ler": {"kamba_breakglass"},
+    "platform.dono_recuperacao_abrir": {"kamba_breakglass"},
+    "platform.dono_recuperacao_confirmar": {"kamba_breakglass"},
+    "platform.dono_recuperacao_parar": {"kamba_breakglass"},
+    "platform.dono_recuperacao_procurar": {"kamba_identity"},
+    # KAM-558: duas pessoas gravam a autorizacao da APD.
+    "platform.autorizacoes_ler": {"kamba_breakglass"},
+    "platform.autorizacao_propor": {"kamba_breakglass"},
+    "platform.autorizacao_confirmar": {"kamba_breakglass"},
+    "platform.autorizacao_retirar": {"kamba_breakglass"},
     "platform.revisao_documentos_ler": {"kamba_breakglass"},
     "platform.revisao_documentos_abrir": {"kamba_breakglass"},
     "platform.revisao_documentos_decidir": {"kamba_breakglass"},

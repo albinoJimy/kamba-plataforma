@@ -360,7 +360,7 @@ describe("KAM-531: a categoria pela lista fechada", () => {
 /** Corre o guião da página com um DOM mínimo: só os `id` que o HTML tem, com o `hidden` que lá está. */
 async function desenhar(html: string, estado: EstadoDoRegisto | null): Promise<Record<string, { hidden: boolean; textContent: string }>> {
   const no = (hidden = false): Record<string, unknown> => ({
-    hidden, textContent: "", dataset: {}, style: {}, append: () => undefined, appendChild: () => undefined, replaceChildren: () => undefined,
+    hidden, textContent: "", dataset: {}, style: {}, firstElementChild: { textContent: "" }, append: () => undefined, appendChild: () => undefined, replaceChildren: () => undefined,
     addEventListener: () => undefined, setAttribute: () => undefined, querySelector: () => no(), querySelectorAll: () => [],
   });
   const nos: Record<string, ReturnType<typeof no>> = {};
@@ -391,7 +391,7 @@ describe("KAM-531: o que o dono vê", () => {
     assert.equal(etapa({ fase: "rejeitado" }), "recusado");
     assert.equal(etapa({ fase: "rejeitado", emRecurso: true }), "recurso");
     for (const [fase, esperada] of [
-      ["aprovado", "aprovado"], ["provisionando", "aprovado"], ["lista_espera", "vaga"], ["aguarda_es", "ligar"],
+      ["aprovado", "aprovado"], ["provisionando", "aprovado"], ["lista_espera", "vaga"], ["cartao", "cartao"], ["aguarda_es", "ligar"],
       ["aguarda_catalogo", "preparar"], ["aguarda_teste", "preparar"], ["activo", "aberta"], ["suspenso", "suspensa"], ["cancelado", "cancelado"], ["abandonado", "parado"],
     ] as const) {
       assert.equal(etapa({ fase }), esperada, fase);
@@ -424,6 +424,7 @@ describe("KAM-531: o que o dono vê", () => {
       [{ etapa: "aprovado" }, "O seu pedido foi aprovado. Estamos a criar a sua loja, e não tem de fazer nada. Avisamos por SMS quando puder ligar o número do WhatsApp.", []],
       [{ etapa: "ligar" }, "A sua loja está criada. Falta ligar o número do WhatsApp.", ["ligar"]],
       [{ etapa: "vaga" }, "A sua loja está criada, e espera vez para ligar o número do WhatsApp: só podemos ligar algumas por semana. Volte a esta página para ver se já chegou a sua vez.", []],
+      [{ etapa: "cartao" }, "O número da sua loja está ligado. Falta juntar um cartão à conta da loja na Meta. Depois, falta ter produtos à venda e fazer uma mensagem de teste.", ["ligar"]],
       [{ etapa: "preparar" }, "O número da sua loja está ligado. Falta ter produtos à venda e fazer uma mensagem de teste.", ["painel"]],
       [{ etapa: "aberta" }, "A sua loja está aberta.", ["painel"]],
       [{ etapa: "recusado", motivo: "documento_expirado", podeRecorrer: true }, "O seu pedido não foi aprovado.", ["motivo", "recurso", "contacto"]],

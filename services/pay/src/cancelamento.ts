@@ -1,9 +1,12 @@
 /**
- * A cobrança fecha com a encomenda (KAM-297 e KAM-399).
+ * A cobrança fecha com a encomenda (KAM-297, KAM-399 e KAM-555).
  *
  * ```text
  * order.cancelled  anula a cobrança: a referência deixa de se poder pagar e o ledger grava
  *                  `cobranca_cancelada`. Também a manual e o numerário, que não têm referência
+ * order.paid       anula a que ainda se pode pagar. Quase nunca há: a encomenda paga-se pela
+ *                  última cobrança. Há quando o cliente mudou de meio e pagou a referência
+ *                  antiga, e a do meio novo cobrava-lhe a mesma encomenda outra vez
  * order.expired    o `03` §12: «cancela referência». Não escreve no ledger: a cobrança já
  *                  expirou, ou expira pela volta do KAM-289
  * ```
@@ -30,6 +33,7 @@
  *
  * Não se anula: o ledger tem dinheiro dela (KAM-403). O COM não deixa o cliente cancelar uma
  * destas; se a parte entrou entretanto, alerta-se, e ao expirar o COM devolve o que se recebeu.
+ * O mesmo se a encomenda se pagou pela referência antiga e a loja já tinha recebido parte da nova.
  */
 
 import { validarPayload } from "@kamba/core-ts/eventos";
@@ -41,8 +45,11 @@ import { ReferenciasDaEncomenda } from "./emissao.ts";
 import { SQL_COBRANCA_COM_RECEBIDO, SQL_COBRANCA_DA_ENCOMENDA, SQL_SEGREDOS_DA_CONTA } from "./sql.ts";
 import type { Sql } from "./worker.ts";
 
-/** Os dois eventos que fecham a encomenda e cancelam a referência. */
-export const EVENTOS_DO_CANCELAMENTO = ["order.cancelled", "order.expired"] as const;
+/** A encomenda ficou paga: o que ainda estiver por pagar dela anula-se (KAM-555). */
+export const EVENTO_DE_PAGA = "order.paid";
+
+/** Os eventos que fecham a cobrança que ainda se pode pagar. */
+export const EVENTOS_DO_CANCELAMENTO = ["order.cancelled", "order.expired", EVENTO_DE_PAGA] as const;
 
 export type ResultadoDoCancelamento =
   | { readonly tipo: "cancelada"; readonly chargeId: string }
@@ -55,6 +62,9 @@ export type ResultadoDoCancelamento =
 /** O cliente cancelou, e a loja já tinha recebido uma parte: alguém tem de olhar. */
 export const ALERTA_CANCELADA_COM_RECEBIDO = "pay_cancelada_com_parte_recebida";
 
+/** A encomenda pagou-se por outra cobrança, e a loja já tinha recebido uma parte desta (KAM-555). */
+export const ALERTA_PAGA_COM_RECEBIDO = "pay_paga_com_parte_recebida_noutra";
+
 export type DependenciasDoFecho = DependenciasDaAnulacao & Pick<DependenciasDaEmissao, "agora">;
 
 /** A cobrança ainda a meio da emissão: a repetição do evento cancela-a. */
@@ -65,12 +75,13 @@ export class CobrancaAMeio extends Error {
   }
 }
 
-/** Anula a cobrança por pagar de uma encomenda que se cancelou, com ou sem referência. */
+/** Anula a cobrança por pagar de uma encomenda que se cancelou ou já se pagou, com ou sem referência. */
 export async function anularCobrancaDaEncomenda(
   bd: Sql,
   tenantId: string,
   orderId: string,
   deps: DependenciasDoFecho,
+  alertaComRecebido: string = ALERTA_CANCELADA_COM_RECEBIDO,
 ): Promise<ResultadoDoCancelamento> {
   const cobranca = (await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [orderId])).rows[0];
   if (cobranca === undefined) return { tipo: "nada", motivo: "sem_cobranca" };
@@ -79,7 +90,7 @@ export async function anularCobrancaDaEncomenda(
   if (estado === "iniciada") throw new CobrancaAMeio(chargeId);
   if (estado !== "emitida") return { tipo: "nada", motivo: "nao_pagavel" };
   if ((await bd.query(SQL_COBRANCA_COM_RECEBIDO, [chargeId])).rows[0]?.ha === true) {
-    deps.alertar(ALERTA_CANCELADA_COM_RECEBIDO);
+    deps.alertar(alertaComRecebido);
     return { tipo: "nada", motivo: "com_recebido" };
   }
   if (_vencida(cobranca, deps)) return { tipo: "nada", motivo: "vencida" };
@@ -136,7 +147,7 @@ export type FechoDaEncomenda = {
 };
 
 /**
- * O `order.cancelled` ou o `order.expired`, validados contra o contrato, e a
+ * O `order.cancelled`, o `order.paid` ou o `order.expired`, validados contra o contrato, e a
  * cobrança da encomenda fechada. Um tipo que não é um destes é
  * configuração errada, e levanta.
  */
@@ -149,6 +160,8 @@ export async function consumirFechoDaEncomenda(
     throw new Error(`o cancelamento da referencia nao consome ${envelope.tipo}`);
   }
   validarPayload(envelope.tipo, envelope.versao, envelope.payload);
-  const fechar = envelope.tipo === "order.cancelled" ? anularCobrancaDaEncomenda : cancelarReferenciaDaEncomenda;
-  return fechar(bd, envelope.tenant_id, String(envelope.payload.order_id), deps);
+  const orderId = String(envelope.payload.order_id);
+  if (envelope.tipo === "order.expired") return cancelarReferenciaDaEncomenda(bd, envelope.tenant_id, orderId, deps);
+  const alerta = envelope.tipo === EVENTO_DE_PAGA ? ALERTA_PAGA_COM_RECEBIDO : ALERTA_CANCELADA_COM_RECEBIDO;
+  return anularCobrancaDaEncomenda(bd, envelope.tenant_id, orderId, deps, alerta);
 }

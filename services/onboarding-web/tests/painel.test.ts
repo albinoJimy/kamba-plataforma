@@ -1414,6 +1414,17 @@ test("KAM-190: a ligacao pede o codigo e so abre o /ligar depois dele, e a sessa
   assert.equal(lerReferencia("sessao", registo.slice(NOME_DO_COOKIE.length + 1).split(";")[0] ?? "", [CHAVE, null], () => m.agora), CASO_A);
 });
 
+test("KAM-543: com a loja criada e por abrir, a ligacao continua a pedir o codigo e a abrir o /ligar", async () => {
+  for (const fase of ["aguarda_catalogo", "aguarda_teste"]) {
+    const m = montar({ reentrada: reentrada().opcoes });
+    m.casos.set(CASO_A, { tenantId: TENANT_A, fase });
+    const r = await m.app.fetch(get("/painel/ligar", cookieDe(sessaoA())));
+    assert.equal(r.status, 200, fase);
+    const certo = await m.app.fetch(post("/painel/verificar", { referencia: await bilheteDa(r), codigo: "123456", destino: "ligar" }));
+    assert.deepEqual([certo.status, await certo.json()], [200, { ok: true, seguinte: "/ligar" }], fase);
+  }
+});
+
 test("KAM-190: a ligacao de um caso fora do passo do ES e 409, sem SMS e sem formulario", async () => {
   const re = reentrada();
   const m = montar({ reentrada: re.opcoes });

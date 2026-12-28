@@ -145,3 +145,4 @@ configuração antes de aceitar trabalho, e um Doppler que não responde, ou um 
 | 0.6 | Dezembro 2026 | KAM-332, o PR de `prod`: o §5, a ordem de operação para ligar o *token* de leitura do projecto `kamba-meta-tokens` sem cortar os canais cujo *token* ainda vive no ambiente | Equipa KAMBÁ |
 | 0.7 | Dezembro 2026 | KAM-417: o Medusa sai da revogação, das pré-condições e do varrimento do simulacro. | Equipa KAMBÁ (redigido por agente) |
 | 0.8 | Dezembro 2026 | KAM-448: a unidade `chatwoot.conta` apaga também os segredos do atendimento da loja | Equipa KAMBÁ |
+| 0.9 | Dezembro 2026 | KAM-548: o PIN da confirmação em dois passos apaga-se do cofre depois de a loja encerrar | Equipa KAMBÁ (redigido por agente) |

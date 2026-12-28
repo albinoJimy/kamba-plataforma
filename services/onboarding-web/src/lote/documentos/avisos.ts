@@ -77,6 +77,39 @@ export const SQL_ESCREVER_AVISOS_AUTOMATICOS = `
   RETURNING id
 `;
 
+/** As horas a que o KAM-017 manda lembrar uma sincronização por acabar. A falha, às 24, é ele que a escreve no guia. */
+const HORAS_DO_LEMBRETE = 12;
+
+/** O que o guia de ligação do número (`g`) tem a dizer ao dono agora, ou nulo. */
+const AVISO_DO_GUIA = `CASE WHEN g.estado = 'desligado' THEN 'reconectar'
+       WHEN g.estado = 'falhado' AND g.motivo = 'sincronizacao_vencida' THEN 'sincronizacao_falhou'
+       WHEN g.estado = 'a_sincronizar' AND greatest(g.numero_ligado_at, g.iniciado_at) <= now() - interval '${HORAS_DO_LEMBRETE} hours'
+         THEN 'sincronizacao_lembrete' END`;
+
+/**
+ * As fases em que o guia ainda fala com o dono. São três, porque o registo passa a `aguarda_catalogo` na volta a seguir a
+ * nascer o canal, muito antes das doze horas.
+ */
+const FASES_DO_GUIA = "('aguarda_es', 'aguarda_catalogo', 'aguarda_teste')";
+
+/**
+ * Os três avisos do guia (KAM-550), lidos do estado dele: quem o muda não precisa de os pedir, e um processo que morra
+ * não os perde. **Um por tentativa de ligação**, que começa no `iniciado_at`.
+ *
+ * Só até a loja abrir. A uma loja aberta que perca o número avisa o KAM-441 (`numero_parado`), e dois SMS sobre o mesmo
+ * eram um a mais. Nas três a página do registo deixa ligar outra vez (KAM-543), e é para lá que os textos mandam o dono.
+ */
+export const SQL_ESCREVER_AVISOS_DO_GUIA = `
+  INSERT INTO platform.onboarding_aviso (onboarding_id, tenant_id, aviso)
+  SELECT c.id, c.tenant_id, x.aviso
+    FROM platform.onboarding_guia g JOIN platform.onboarding_case c ON c.id = g.onboarding_id
+   CROSS JOIN LATERAL (SELECT ${AVISO_DO_GUIA} AS aviso) x
+   WHERE x.aviso IS NOT NULL AND c.fase IN ${FASES_DO_GUIA} AND g.actualizado_at > now() - interval '7 days'
+     AND NOT EXISTS (SELECT 1 FROM platform.onboarding_aviso a
+                      WHERE a.onboarding_id = c.id AND a.aviso = x.aviso AND a.criado_at >= coalesce(g.iniciado_at, '-infinity'))
+  RETURNING id
+`;
+
 /**
  * Um aviso que já não é verdade, e por isso não sai nem conta como por dar. São dois casos: falhou e há um mais
  * novo do mesmo registo, ou o registo já não está onde o aviso diz. Sem isto, com o SMS em baixo, o «foi
@@ -91,8 +124,11 @@ export const SQL_AVISO_ULTRAPASSADO = `((a.tentativas > 0 AND EXISTS (
   OR NOT EXISTS (SELECT 1 FROM platform.onboarding_case f WHERE f.id = a.onboarding_id AND CASE a.aviso
        WHEN 'aprovado' THEN f.fase IN ('aprovado', 'provisionando')
        WHEN 'falta_aceitar' THEN f.fase IN ('kyc_pendente', 'em_revisao')
-       WHEN 'ligar_numero' THEN f.fase = 'aguarda_es' AND NOT EXISTS (
-         SELECT 1 FROM platform.waitlist_entry w WHERE w.onboarding_id = f.id AND w.estado = 'aguardando')
+       WHEN 'ligar_numero' THEN (f.fase = 'aguarda_es' AND NOT EXISTS (
+         SELECT 1 FROM platform.waitlist_entry w WHERE w.onboarding_id = f.id AND w.estado = 'aguardando'))
+         -- Depois desse passo só falta o número a quem uma pessoa o soltou ou está a meio de ligar outro: o guia fica sem ele (KAM-540).
+         OR (f.fase IN ('aguarda_catalogo', 'aguarda_teste') AND EXISTS (
+         SELECT 1 FROM platform.onboarding_guia g WHERE g.onboarding_id = f.id AND g.phone_number_id IS NULL))
        WHEN 'rejeitado' THEN f.fase = 'rejeitado' AND NOT EXISTS (
          SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = f.id AND r.estado = 'recurso_aberto')
        WHEN 'pedir_info' THEN f.fase = 'kyc_pendente' AND NOT EXISTS (
@@ -104,7 +140,9 @@ export const SQL_AVISO_ULTRAPASSADO = `((a.tentativas > 0 AND EXISTS (
            AND NOT EXISTS (SELECT 1 FROM platform.ts_sanction d
                             WHERE d.tenant_id = s.tenant_id AND d.recurso_de = s.id AND d.recurso_estado = 'provido'))
        WHEN 'loja_reposta' THEN EXISTS (SELECT 1 FROM platform.tenants t WHERE t.id = f.tenant_id AND t.estado = 'ativo')
-       ELSE true END))`;
+       WHEN 'recurso_decidido' THEN true
+       ELSE f.fase IN ${FASES_DO_GUIA} AND EXISTS (SELECT 1 FROM platform.onboarding_guia g
+              WHERE g.onboarding_id = f.id AND a.criado_at >= coalesce(g.iniciado_at, '-infinity') AND ${AVISO_DO_GUIA} = a.aviso) END))`;
 
 /** Os que faltam mandar, com espera a dobrar entre tentativas, até uma hora. */
 export const SQL_AVISOS_POR_DAR = `
@@ -192,6 +230,7 @@ export function avisoPeloWeb(o: { readonly base: string; readonly credencial: st
 /** Escreve os automáticos e manda os que faltam. Devolve quantos ficaram por mandar. */
 export async function darAvisos(lote: ConjuntoSql, mandar: MandarAviso, limite = 20): Promise<number> {
   await lote.query(SQL_ESCREVER_AVISOS_AUTOMATICOS);
+  await lote.query(SQL_ESCREVER_AVISOS_DO_GUIA);
   let falhados = 0;
   for (const l of (await lote.query<Record<string, string | null>>(SQL_AVISOS_POR_DAR, [limite])).rows) {
     const id = String(l["id"]);

@@ -124,6 +124,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-522](tickets/KAM-522.md) | A entrada pública é sondada de minuto a minuto, e avisa quando deixa de responder | feat | S | P2 | KAM-490 |
 | [KAM-527](tickets/KAM-527.md) | Um alerta grave chega por SMS ao telefone de quem opera | feat | M | P1 | KAM-483 |
 | [KAM-528](tickets/KAM-528.md) | As medições em `staging` fecham as encomendas que pagam, para não limitarem a loja de teste | chore | S | P2 | KAM-493 |
+| [KAM-560](tickets/KAM-560.md) | A reversão de uma instalação repõe também os moldes e os ficheiros que a release mudou | fix | S | P1 | KAM-490 |
 
 ---
 
@@ -5126,6 +5127,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-lote` | `KAMBA_DOCUMENTOS_DIAS_DE_GUARDA` | Exige-a a do KAM-531, em `prod`: o prazo de guarda (a confirmar por parecer) | — |
 | `onboarding-lote` | `KAMBA_CONVERSOR_URL` | Só com a do KAM-531 ligada; `prod` não tem o `conversor` | — |
 | `onboarding-lote` | `KAMBA_ANTIVIRUS` | Só com a do KAM-531 ligada; `prod` não tem o `antivirus` | — |
+| `onboarding-lote` | `KAMBA_TEMPLATES_DA_LOJA` | Interruptor do KAM-550, que `prod` não liga: pede análises à Meta em nome de cada loja | — |
 | `onboarding-lote` | `KAMBA_ONBOARDING_WEB_URL` | Só com a do KAM-531 ligada | — |
 | `onboarding-lote` | `KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA` | Só com a do KAM-531 ligada | — |
 | `onboarding-lote` | `KAMBA_CORRELACAO_ENTRE_TENANTS` | Interruptor desligado por omissão, e trancado em `prod` (KAM-208) | — |

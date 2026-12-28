@@ -151,6 +151,21 @@ export function mensagemDoAviso(aviso: Aviso, motivo: MotivoPublico | null): Men
           corpo: "A suspensão da sua loja foi levantada. Os clientes já conseguem comprar." + ASSINATURA,
         },
       };
+    case "reconectar":
+      return {
+        sms: { modelo: "guia_reconectar", parametros: {} },
+        email: { assunto: "KAMBÁ: o número da sua loja foi desligado", corpo: "O número do WhatsApp da sua loja foi desligado.\n\nVolte à página de registo para o ligar outra vez." + ASSINATURA },
+      };
+    case "sincronizacao_falhou":
+      return {
+        sms: { modelo: "guia_sincronizacao_falhou", parametros: {} },
+        email: { assunto: "KAMBÁ: a ligação do número não acabou a tempo", corpo: "A ligação do número do WhatsApp não acabou a tempo.\n\nVolte à página de registo para a repetir." + ASSINATURA },
+      };
+    case "sincronizacao_lembrete":
+      return {
+        sms: { modelo: "guia_sincronizacao_lembrete", parametros: {} },
+        email: { assunto: "KAMBÁ: a ligação do número ainda não acabou", corpo: "A ligação do número do WhatsApp ainda não acabou.\n\nVolte à página de registo para ver o que falta." + ASSINATURA },
+      };
     case "rejeitado": {
       const m = exigirMotivo(aviso, motivo);
       return {

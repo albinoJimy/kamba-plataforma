@@ -6,7 +6,8 @@ de levantamento activo, que a `levantamento` deixa.
 1. a flag esta no `com` e no `onboarding-web`, e a loja tem um ponto activo;
 2. uma encomenda em numerario, ja pronta: «cancelar» pergunta com a referencia e o total, «Manter pedido» nao muda nada,
    e «Sim, cancelar» cancela-a, liberta a reserva, anula a cobranca e deixa o aviso a loja;
-3. o segundo toque em «Sim, cancelar» nao cancela outra vez;
+3. o segundo toque em «Sim, cancelar» nao cancela outra vez; e um pagamento que chega depois (KAM-554, um evento escrito
+   na base, sem passar pelo ledger) nao muda a encomenda, abre a devolucao, e o cliente ouve-o;
 4. outra, paga por transferencia: o pedido vai a loja e a encomenda nao muda; a loja recusa e o cliente ouve-o;
 5. o cliente volta a pedir, a loja aceita, a encomenda espera pelo reembolso, abre-se o caso dele e o cliente ouve-o.
 
@@ -15,7 +16,7 @@ escrito para ele, e nao a chegada a um telefone. O cancelamento com o pagamento 
 (`db/tests_entrada/test_cancelamento.py`), e a escolha entre varias nos do AGR.
 
 **O que muda em `staging`.** As tres definicoes voltam ao que eram, em versoes novas. Ficam **duas encomendas sinteticas** do
-`stg-carregador`, uma cancelada e outra a espera de reembolso, com os contactos delas e o caso de devolucao: a base nao
+`stg-carregador`, uma cancelada e outra a espera de reembolso, com os contactos delas e um caso de devolucao cada: a base nao
 deixa apaga-los. O dono da loja de ensaio pode receber os avisos. Nao corras isto durante uma instalacao.
 
 `python -m k3s_staging --root .. cancelar-encomenda --ambiente staging --ssh <destino> --chave <chave>`.
@@ -56,6 +57,10 @@ def avisos_ao_dono(encomenda, tipo):
                   "AND destinatario = 'dono' AND tipo = '%s';" % (encomenda, tipo)))
 
 
+def casos_de(encomenda):
+    return int(um("/*q:casos*/ SELECT count(*) FROM platform.refund_cases WHERE order_id = '%s';" % encomenda))
+
+
 def total_de(encomenda):
     return kz(int(um("/*q:total*/ SELECT total_minor FROM platform.orders_mirror WHERE id = '%s';" % encomenda)))
 
@@ -90,6 +95,22 @@ def por_pagar(cliente):
            "o aviso ao dono nao ficou escrito", avisos=avisos_ao_dono(encomenda, "order.cancelled"))
     tocar_no_id(cliente, "desistir:sim:" + numero)
     exigir("o segundo toque", cancelamentos(encomenda) == 1, "cancelou mais do que uma vez", vezes=cancelamentos(encomenda))
+    o_dinheiro_que_chega_depois(cliente, encomenda, numero)
+
+
+def o_dinheiro_que_chega_depois(cliente, encomenda, numero):
+    """KAM-554: o pagamento ja vinha a caminho quando o cliente cancelou."""
+    desde = agora()
+    payload = json.dumps({"order_id": encomenda, "valor_minor": int(um(
+        "/*q:total*/ SELECT total_minor FROM platform.orders_mirror WHERE id = '%s';" % encomenda)), "currency": "AOA",
+        "autenticacao": {"authn_method": "manual", "authn_ok": True}})
+    sql("/*q:pagar*/ " + dar_tempo("o.id = '%s'" % encomenda) + "SELECT platform.evt_emitir('payment.manual_confirmed', 1::smallint, '%s'::uuid, 'order', '%s', "
+        "'%s'::jsonb, p_produtor => '%s');" % (TENANT, encomenda, payload, ACTOR))
+    avisado("o cliente sabe do dinheiro que chegou depois", cliente, desde, "j\u00e1 estava cancelado", numero,
+            "fale com um colega da loja")
+    exigir("continua cancelada, e ha o que devolver", como_esta(encomenda)[0] == "cancelada" and bool(esperar(
+        lambda: casos_de(encomenda) == 1, 90)), "a encomenda mudou, ou a loja nao tem o que devolver",
+        order_id=encomenda, estados=como_esta(encomenda))
 
 
 def paga(cliente):
@@ -115,8 +136,7 @@ def paga(cliente):
         exigir("a loja decide, " + qual, feito["feito"] and como_esta(encomenda)[0] == estado,
                "a decisao nao entrou", recusa=feito.get("motivo"), estados=como_esta(encomenda))
         avisado("o cliente ouve a decisao, " + qual, cliente, desde, trecho, numero)
-    casos = esperar(lambda: int(um("/*q:casos*/ SELECT count(*) FROM platform.refund_cases WHERE order_id = '%s';"
-                                   % encomenda)) == 1, 90)
+    casos = esperar(lambda: casos_de(encomenda) == 1, 90)
     exigir("o caso de devolucao", bool(casos), "a loja nao tem o que devolver", order_id=encomenda)
 
 

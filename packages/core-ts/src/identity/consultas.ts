@@ -42,6 +42,11 @@ export const DESPROMOVER_ACTUAL =
 export const REGISTAR_ACTUAL =
   "INSERT INTO platform.hmac_key_versions (kid, estado) VALUES ($1, 'actual')";
 
+/** Só numa base que nunca teve versão nenhuma. Uma `retirada` ou uma `anterior` sem actual é uma rotação a meio, e pára. */
+export const REGISTAR_PRIMEIRA =
+  "INSERT INTO platform.hmac_key_versions (kid, estado) SELECT $1, 'actual' " +
+  "WHERE NOT EXISTS (SELECT 1 FROM platform.hmac_key_versions) ON CONFLICT DO NOTHING RETURNING kid";
+
 export const RETIRAR_ANTERIOR =
   "UPDATE platform.hmac_key_versions SET estado = 'retirada' " +
   "WHERE estado = 'anterior' RETURNING kid";
@@ -323,6 +328,7 @@ export const TODAS: Readonly<Record<string, string>> = {
   ESTADO_DO_KID,
   DESPROMOVER_ACTUAL,
   REGISTAR_ACTUAL,
+  REGISTAR_PRIMEIRA,
   RETIRAR_ANTERIOR,
   ENDPOINT_POR_BSUID,
   CONTACTO_POR_TELEFONE,

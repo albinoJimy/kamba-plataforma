@@ -90,10 +90,27 @@ describe("consumo: o efeito encaminha cada evento do pay", () => {
     });
   }
 
+  it("order.paid: a paga pela ultima cobranca nao muda nada, e a que ainda se podia pagar anula-se (KAM-555)", async () => {
+    m = await montar();
+    const r = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    if (r.tipo !== "emitida") throw new Error("a emissao nao emitiu");
+    const cobranca = m.base.estado.cobrancas.get(r.chargeId);
+    assert.ok(cobranca !== undefined);
+    m.servidor.registo.length = 0;
+    const { efeito, outcomes } = efeitoDe(m);
+    cobranca.estado = "paga";
+    await efeito(bd(m), envelope("order.paid"));
+    assert.deepEqual([outcomes, m.servidor.registo], [["paga_nao_pagavel"], []]);
+    cobranca.estado = "emitida";
+    await efeito(bd(m), envelope("order.paid"));
+    assert.deepEqual(outcomes, ["paga_nao_pagavel", "cobranca_cancelada"]);
+    assert.deepEqual(m.servidor.registo, [`DELETE /references/${r.referencia}`]);
+  });
+
   it("um evento que o pay nao consome levanta, sem pedido", async () => {
     m = await montar();
     const { efeito } = efeitoDe(m);
-    await assert.rejects(efeito(bd(m), { ...envelope("order.cancelled"), tipo: "order.paid" }), /nao consome order\.paid/);
+    await assert.rejects(efeito(bd(m), { ...envelope("order.cancelled"), tipo: "order.delivered" }), /nao consome order\.delivered/);
     assert.deepEqual(m.servidor.registo, []);
   });
 

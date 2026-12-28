@@ -77,6 +77,8 @@ items:
                   value: "antivirus:3310"
                 - name: "KAMBA_AVISOS_POR_SMS"
                   value: "ligada"
+                - name: "KAMBA_CARTAO_DA_META"
+                  value: "dono"
                 - name: "KAMBA_CHATWOOT_URL"
                   value: "http://chatwoot:3000"
                 - name: "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"

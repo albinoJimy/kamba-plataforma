@@ -291,6 +291,25 @@ test("KAM-403: com uma parte recebida, expira na mesma e pede uma devolucao por 
   })));
 });
 
+test("KAM-555: paga pela referencia antiga, a parte que a loja recebeu da nova devolve-se", async () => {
+  for (const estado of ["paga", "em_entrega", "entregue"]) {
+    const base = baseFalsa({ estado, partes: [25_000n, 15_000n] });
+    await efeito(base.cliente, envelope());
+    assert.equal(base.estado, estado);
+    // Com o aviso a mais (KAM-554): e por ele que o cliente sabe deste dinheiro.
+    assert.deepEqual(base.emitidos, ["order.refund_requested", "order.refund_requested", "order.exception"], estado);
+    assert.deepEqual(base.payloads[0], { order_id: ORDEM, motivo: "pagamento_duplicado", valor_minor: 25_000, currency: "AOA" });
+    assert.equal((base.payloads[2] as { excepcao: string }).excepcao, "pagamento_duplicado");
+  }
+  // Ja expirada: as partes pediram-se quando expirou, e nao se pedem outra vez.
+  const semPartes = baseFalsa({ estado: "paga" });
+  await efeito(semPartes.cliente, envelope());
+  assert.deepEqual(semPartes.emitidos, []);
+  const expirada = baseFalsa({ estado: "expirada", partes: [25_000n] });
+  await efeito(expirada.cliente, envelope());
+  assert.deepEqual(expirada.emitidos, []);
+});
+
 test("o CAS da transicao perde: o efeito levanta, e o consumir reverte a libertacao", async () => {
   const base = baseFalsa({ estado: "aguarda_pagamento", conflito: true });
   await assert.rejects(efeito(base.cliente, envelope()), ConflitoDeTransicaoError);

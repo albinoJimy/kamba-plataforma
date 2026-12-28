@@ -148,6 +148,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             # KAM-531: os documentos de uma loja nova, no publico.
             + x01_rotas.ROTAS_DOS_DOCUMENTOS
             + x01_rotas.ROTAS_DOS_CONTRATOS
+            # KAM-556: o dono sem o telemovel.
+            + x01_rotas.ROTAS_DA_RECUPERACAO
         )
         # **As tres listas do AGR subtraem-se, e nao duas.** O conjunto de
         # TypeScript deriva-se por subtraccao, pelo que uma lista nova do AGR

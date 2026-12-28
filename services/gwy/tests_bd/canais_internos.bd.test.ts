@@ -218,6 +218,19 @@ describe("a rota com o que o arranque monta (KAM-443)", () => {
     assert.deepEqual((await base.query(sql, [boa.waba_id])).rows, antes);
   });
 
+  it("KAM-548: o arranque dá com que registar um número novo, e o PIN dele é o do cofre", async () => {
+    const novo = {
+      ...corpoDe(TENANT, exigir("ENSAIO_NUMERO_NOVO")),
+      waba_id: exigir("ENSAIO_WABA_NOVO"),
+      session_info: { sessionInfoVersion: SESSION_INFO_VERSION, extras: { featureType: "whatsapp_business_onboarding" } },
+    };
+    assert.equal((await ligar(internos, novo)).status, 201);
+    assert.deepEqual(await internos.registar?.(), { registados: 1, motivos: [] });
+    const pin = graph.pinDoNumero(novo.phone_number_id);
+    assert.match(String(pin), /^\d{6}$/);
+    assert.ok(Object.entries(segredos).some(([nome, valor]) => nome.includes("META_PIN_2FA") && valor === pin));
+  });
+
   it("com a ligação do kamba_app, recusa e não escreve", async () => {
     const errado = await arrancar(exigir("ENSAIO_URL_APP"));
     try {

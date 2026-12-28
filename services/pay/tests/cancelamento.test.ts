@@ -14,6 +14,7 @@ import { afterEach, describe, it } from "node:test";
 
 import {
   ALERTA_CANCELADA_COM_RECEBIDO,
+  ALERTA_PAGA_COM_RECEBIDO,
   CobrancaAMeio,
   type DependenciasDoFecho,
   type FechoDaEncomenda,
@@ -21,13 +22,14 @@ import {
   consumirFechoDaEncomenda,
 } from "../src/cancelamento.ts";
 import { VALIDADE_DA_REFERENCIA_MS, emitirReferencia } from "../src/emissao.ts";
+import { mudarMeioDaEncomenda } from "../src/mudanca.ts";
 import { reconciliadorNaBase, reconciliarLimpa } from "../src/reconciliacao.ts";
 import { AGORA, CHAVE, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
 
 const CONTRATOS = new URL("../../../contratos/eventos/", import.meta.url);
 
 /** O exemplo do contrato, com a encomenda e a loja dos ensaios. */
-function evento(tipo: "order.cancelled" | "order.expired"): FechoDaEncomenda {
+function evento(tipo: "order.cancelled" | "order.expired" | "order.paid"): FechoDaEncomenda {
   const exemplo = JSON.parse(readFileSync(new URL(`${tipo}/exemplo.json`, CONTRATOS), "utf8")) as FechoDaEncomenda;
   return { ...exemplo, tenant_id: TENANT, payload: { ...exemplo.payload, order_id: ENCOMENDA } };
 }
@@ -87,8 +89,8 @@ describe("cancelamento: a referencia pagavel cancela-se com a encomenda", () => 
   it("um tipo que nao fecha a encomenda e configuracao errada", async () => {
     const c = await comReferencia();
     m = c.m;
-    const outro = { ...evento("order.cancelled"), tipo: "order.paid" };
-    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), outro, fecho(m)), /nao consome order\.paid/);
+    const outro = { ...evento("order.cancelled"), tipo: "order.delivered" };
+    await assert.rejects(consumirFechoDaEncomenda(m.base.ligacao(TENANT), outro, fecho(m)), /nao consome order\.delivered/);
     assert.deepEqual(m.servidor.registo, []);
   });
 });
@@ -242,5 +244,62 @@ describe("cancelamento: a cobranca que o cliente cancelou anula-se (KAM-399)", (
     await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.cancelled"), deps);
     assert.equal(cobranca.estado, "paga");
     assert.equal(m.base.estado.factos.some((f) => f.tipo === "cobranca_cancelada"), false);
+  });
+});
+
+describe("cancelamento: a encomenda paga pela referencia antiga nao se cobra outra vez (KAM-555)", () => {
+  /** O cliente mudou de meio: a primeira ficou `cancelada`, e a segunda esta por pagar. */
+  async function comMudanca(para: "transferencia" | "multicaixa_express"): Promise<{ x: Montagem; antiga: string; nova: string }> {
+    const x = await montar({ manual: {}, meio: para === "transferencia" ? "multicaixa_express" : "transferencia" });
+    await emitirReferencia(x.base.ligacao(TENANT), TENANT, ENCOMENDA, x.emissao);
+    const encomenda = x.base.estado.encomendas.get(ENCOMENDA);
+    assert.ok(encomenda !== undefined);
+    encomenda.meio_pagamento = para;
+    encomenda.estado = "aguarda_pagamento";
+    assert.equal((await mudarMeioDaEncomenda(TENANT, ENCOMENDA, fecho(x))).tipo, "mudada");
+    const [antiga, nova] = [...x.base.estado.cobrancas.values()];
+    assert.ok(antiga !== undefined && nova !== undefined);
+    assert.deepEqual([antiga.estado, nova.estado], ["cancelada", "emitida"]);
+    // O pagamento da antiga: a cobranca dela e a encomenda ficam pagas.
+    antiga.estado = "paga";
+    encomenda.estado = "paga";
+    x.servidor.registo.length = 0;
+    return { x, antiga: antiga.id, nova: nova.id };
+  }
+
+  for (const para of ["transferencia", "multicaixa_express"] as const) {
+    it(`a do meio novo (${para}) anula-se, a paga fica, e o evento repetido nao faz nada`, async () => {
+      const c = await comMudanca(para);
+      m = c.x;
+      const deps = fecho(m);
+      const r = await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.paid"), deps);
+      assert.deepEqual(r, { tipo: "cancelada", chargeId: c.nova });
+      assert.equal(m.base.estado.cobrancas.get(c.nova)?.estado, "cancelada");
+      assert.equal(m.base.estado.cobrancas.get(c.antiga)?.estado, "paga");
+      assert.equal(m.servidor.conta(CHAVE).referencias.size, 0, "nenhuma referencia se pode pagar");
+      assert.deepEqual(deps.alertas, []);
+      assert.deepEqual(await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.paid"), deps), { tipo: "nada", motivo: "nao_pagavel" });
+    });
+  }
+
+  it("a nova de que a loja ja recebeu uma parte nao se anula, e o alerta diz porque", async () => {
+    const c = await comMudanca("transferencia");
+    m = c.x;
+    m.base.comRecebido.add(c.nova);
+    const deps = fecho(m);
+    assert.deepEqual(await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.paid"), deps), { tipo: "nada", motivo: "com_recebido" });
+    assert.deepEqual(deps.alertas, [ALERTA_PAGA_COM_RECEBIDO]);
+  });
+
+  it("a nova que o cliente ja disse ter pago fica para a loja responder", async () => {
+    const c = await comMudanca("transferencia");
+    m = c.x;
+    const nova = m.base.estado.cobrancas.get(c.nova);
+    assert.ok(nova);
+    nova.estado = "pendente_confirmacao";
+    const deps = fecho(m);
+    assert.deepEqual(await consumirFechoDaEncomenda(m.base.ligacao(TENANT), evento("order.paid"), deps), { tipo: "nada", motivo: "nao_pagavel" });
+    assert.equal(m.base.estado.cobrancas.get(c.nova)?.estado, "pendente_confirmacao");
+    assert.deepEqual(deps.alertas, []);
   });
 });

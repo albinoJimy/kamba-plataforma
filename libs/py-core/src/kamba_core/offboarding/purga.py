@@ -177,6 +177,8 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     # dela; o conteudo aponta para o calendario, e sai com ele.
     Caminho("platform.owner_actions"),
     Caminho("platform.owner_phone_changes"),
+    # KAM-556: os pedidos do dono sem o telemovel. Quem confirmou o que fica no `audit_log`.
+    Caminho("platform.owner_recovery"),
     Caminho("platform.quote_requests"),
     Caminho("platform.brand_profile"),
     Caminho("platform.content_calendar", ("platform.content_items",)),

@@ -83,7 +83,7 @@ CONSUMIDORES: dict[str, dict[str, int]] = {
         # KAM-473: em tres partes ao mesmo tempo.
         "gate-g1-jornadas": 3,
     },
-    ".github/workflows/mutacoes.yaml": {"fatias": 20},
+    ".github/workflows/mutacoes.yaml": {"fatias": 22},
 }
 
 

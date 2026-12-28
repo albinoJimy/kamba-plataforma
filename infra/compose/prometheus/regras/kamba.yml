@@ -556,6 +556,124 @@ groups:
           resumo: Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
 
+      # ---------------------------------- as mensagens-modelo de cada loja na Meta (KAM-550)
+      #
+      # Sem uma aprovada, a loja nao fala com um cliente fora das 24 horas. A Meta diz que decide em ate 24; dois dias e
+      # *proposta*. Conta tambem a que ninguem pediu, com a `KAMBA_TEMPLATES_DA_LOJA` desligada. Nada disto para a activacao.
+      - alert: template_da_loja_recusado
+        expr: 'max by (motivo) (loja_templates_parados) > 0'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: "A Meta recusou ou parou uma mensagem-modelo de uma loja, ou o texto dela nao e o aprovado. Motivo: {{ $labels.motivo }}."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/templates-da-loja.md
+
+      - alert: template_da_loja_por_aprovar
+        expr: 'max(loja_template_por_aprovar_age_seconds) > 172800'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja ligada ha mais de dois dias sem resposta da Meta a uma mensagem-modelo. Fora das 24 horas nao fala com os clientes.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/templates-da-loja.md
+
+      - alert: templates_das_lojas_por_medir
+        expr: 'absent(loja_template_por_aprovar_age_seconds) or absent(loja_templates_parados)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as mensagens-modelo das lojas; uma recusada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/templates-da-loja.md
+
+      # ---------------------------------- a sincronizacao do WhatsApp de uma loja (KAM-543)
+      #
+      # A Meta so aceita os pedidos nas 24 horas a seguir a ligacao. Uma hora e *proposta*; as 12 horas sao do KAM-017.
+      - alert: sincronizacao_por_pedir
+        expr: 'max(guia_sincronizacao_por_pedir_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com o numero ligado ha mais de uma hora, e a Meta ainda nao aceitou pedir-lhe a sincronizacao. As 24 horas falha.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
+
+      - alert: sincronizacao_por_acabar
+        expr: 'max(guia_sincronizacao_por_acabar_age_seconds) > 43200'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P3
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com a sincronizacao do WhatsApp por acabar ha mais de 12 horas, ou que passou do prazo e precisa de ligar outra vez.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
+
+      - alert: sincronizacoes_por_medir
+        expr: 'absent(guia_sincronizacao_por_pedir_age_seconds) or absent(guia_sincronizacao_por_acabar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as sincronizacoes das lojas; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/sincronizacao-da-loja.md
+
+      # ---------------------------------- o numero novo por registar na Meta (KAM-548)
+      #
+      # Sem o registo o numero nao envia. Uma hora e *proposta*: cabem nela as tres primeiras tentativas.
+      - alert: numero_por_registar
+        expr: 'max(guia_numero_por_registar_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com o numero ligado ha mais de uma hora e por registar na Meta. Nao consegue enviar mensagens.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
+
+      - alert: numeros_por_registar_por_medir
+        expr: 'absent(guia_numero_por_registar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir os numeros por registar na Meta; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
+
+      # ---------------------------------- a loja a que so falta o pagamento a Meta (KAM-544)
+      #
+      # Conta desde a ligacao do numero. Tres dias e *proposta*: a sincronizacao leva ate um, e o resto e para o dono.
+      - alert: pagamento_da_loja_por_fechar
+        expr: 'max(guia_pagamento_por_fechar_age_seconds) > 259200'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P3
+          componente: ten
+        annotations:
+          resumo: Ha uma loja a que so falta o pagamento a Meta ha mais de tres dias, ou uma aberta cuja conta nao se consegue ler ha tres dias.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
+
+      - alert: pagamentos_das_lojas_por_medir
+        expr: 'absent(guia_pagamento_por_fechar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as lojas a que so falta o pagamento a Meta; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
+
       # ---------------------------------- a loja que cumpriu tudo e nao se activa (KAM-547)
       #
       # Conta desde o teste passado. Uma hora e *proposta*. O registo do lote diz a loja e o que lhe falta.

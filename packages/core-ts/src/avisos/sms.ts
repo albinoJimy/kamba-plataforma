@@ -39,7 +39,7 @@ import { cunharDestino } from "../sms/destino.ts";
 import type { PorVer } from "../sms/modelos.ts";
 import { comTenant, type ClienteSql } from "../tenant_guard/index.ts";
 import type { CifraDoContacto } from "./cifra.ts";
-import { SQL_CONTACTO, SQL_ENTREGUE, SQL_FALHOU, SQL_REGISTAR } from "./consultas.ts";
+import { SQL_CONTACTO_POR_SMS, SQL_ENTREGUE, SQL_FALHOU, SQL_REGISTAR } from "./consultas.ts";
 import { chaveDoEpisodio, GATILHO_POR_DAR } from "./decisao.ts";
 
 export const CANAL_SMS = "sms";
@@ -99,6 +99,10 @@ export const SQL_LOJAS_COM_SMS = `
    WHERE c.canal = 'sms' AND c.verificado_at IS NOT NULL AND c.invalido_at IS NULL
    ORDER BY c.tenant_id`;
 
+/** Quando o dono trocou de número. O que se avisou antes foi ao outro, e o de agora ainda não o sabe (KAM-552). */
+const DESDE_A_TROCA = `coalesce((SELECT max(t.decidido_at) FROM platform.owner_phone_changes t
+                                   WHERE t.tenant_id = $1 AND t.estado = 'feita'), '-infinity')`;
+
 /**
  * O que espera pelo dono, há mais do que a folga. Um pedido que entretanto caiu não se conta, a não
  * ser que esteja pago: aí há dinheiro a devolver.
@@ -155,7 +159,8 @@ export const SQL_SITUACAO = `
                   WHERE v.tenant_id = $1 AND k.papel = 'dono' AND k.erased_at IS NULL AND k.merged_into IS NULL
                     AND v.window_expires_at > $2::timestamptz) AS janela_aberta,
          max(n.criado_at) AS ultimo,
-         max(n.criado_at) FILTER (WHERE n.estado <> 'falhado' AND n.gatilho = 'avisos_por_dar') AS ultimo_saido,
+         max(n.criado_at) FILTER (WHERE n.estado <> 'falhado' AND n.gatilho = 'avisos_por_dar'
+                                    AND n.criado_at > ${DESDE_A_TROCA}) AS ultimo_saido,
          (count(*) FILTER (WHERE n.estado <> 'falhado' AND n.criado_at > $2::timestamptz - interval '24 hours'))::int AS nas_24h
     FROM platform.owner_notices n
    WHERE n.tenant_id = $1 AND n.canal = 'sms'`;
@@ -167,7 +172,8 @@ export const SQL_SITUACAO = `
 export const SQL_NUMERO_PARADO = `
   SELECT p.em, EXISTS (SELECT 1 FROM platform.owner_notices n
                         WHERE n.tenant_id = $1 AND n.canal = 'sms' AND n.gatilho = 'canal_desligado'
-                          AND n.estado <> 'falhado' AND n.criado_at >= p.em) AS avisado
+                          AND n.estado <> 'falhado' AND n.criado_at >= p.em
+                          AND n.criado_at > ${DESDE_A_TROCA}) AS avisado
     FROM (SELECT max((a.value ->> 'em')::timestamptz) AS em
             FROM platform.tenant_channels c CROSS JOIN LATERAL jsonb_each(c.avisos_meta) a
            WHERE c.tenant_id = $1 AND c.estado IN ('ativo', 'restrito', 'desligado')
@@ -277,9 +283,9 @@ async function avisar(o: OpcoesDaVolta, tenantId: string): Promise<Desfecho | nu
     if (!doNumero && decidirSms({ ...situacao, janelaAberta: situacao.janelaAberta && !haTempo }, agora) !== null) {
       return null;
     }
-    const [contacto] = await linhas(bd, SQL_CONTACTO, [tenantId, CANAL_SMS]);
-    // O dono pode tê-lo retirado, ou mudado, depois da lista.
-    if (contacto === undefined || contacto["verificado_at"] === null || contacto["invalido_at"] !== null) return null;
+    const [contacto] = await linhas(bd, SQL_CONTACTO_POR_SMS, [tenantId]);
+    // O dono pode tê-lo retirado, ou mudado, depois da lista. E um de antes de ele trocar de número já não é dele (KAM-552).
+    if (contacto === undefined || contacto["do_anterior"] === true || contacto["verificado_at"] === null || contacto["invalido_at"] !== null) return null;
     // Decifra-se antes de registar: sem a chave, não fica um aviso que ninguém tentou mandar.
     const endereco = contacto["endereco_enc"] as Uint8Array;
     const numero = await o.cifra.decifrar(tenantId, endereco);

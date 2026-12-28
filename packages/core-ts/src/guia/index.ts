@@ -12,6 +12,7 @@ export {
   ESTADOS_DA_RELIGACAO,
   ESTADOS_DO_GUIA,
   FASE_DA_RELIGACAO,
+  FASES_POR_ABRIR,
   FEATURE_TYPE_CLOUD_ONLY,
   GuiaRecusadoError,
   ITENS_DO_PREFLIGHT,
@@ -52,7 +53,7 @@ export type {
   TipoDeItem,
 } from "./contrato.ts";
 
-export { PassoGuiado } from "./guia.ts";
+export { ESTADOS_COM_CONTA, PassoGuiado } from "./guia.ts";
 export type {
   Conclusao,
   ConfiguracaoDoPopup,
@@ -83,6 +84,37 @@ export {
   lerNumeroNaMeta,
 } from "./conferencia.ts";
 export type { Conferencia, LeituraDoNumero, OpcoesDaConferencia } from "./conferencia.ts";
+export {
+  MINUTOS_ENTRE_PEDIDOS,
+  PedidoDeSincronizacaoError,
+  pedirSincronizacaoAMeta,
+  SINCRONIZACOES_POR_VOLTA,
+  sincronizarLojas,
+  SQL_DERIVAR_GUIA,
+  SQL_LIGACOES_POR_ABRIR,
+  SQL_RECLAMAR_POR_PEDIR,
+  SQL_SINCRONIZACAO_POR_ACABAR,
+  SQL_SINCRONIZACAO_POR_PEDIR,
+} from "./sincronizacao.ts";
+export type { OpcoesDaSincronizacao, PedidoDeSincronizacao, VoltaDaSincronizacao } from "./sincronizacao.ts";
+export {
+  CONTAS_POR_VOLTA,
+  HORAS_DE_UMA_LEITURA_LIMPA,
+  HORAS_QUE_VALE_UMA_LEITURA,
+  LeituraDoPagamentoError,
+  MINUTOS_ENTRE_LEITURAS_DO_PAGAMENTO,
+  SQL_LIMITAR_POR_PAGAMENTO,
+  SQL_PAGAMENTO_POR_FECHAR,
+  SQL_RECLAMAR_PAGAMENTOS,
+  SQL_RECONCILIAR_PAGAMENTO,
+  SQL_SOLTAR_DO_PAGAMENTO,
+  VARIAVEL_DO_CARTAO,
+  lerPagamentoNaMeta,
+  pagamentoDoEstado,
+  quemConfirmaOCartao,
+  vigiarPagamentos,
+} from "./pagamento.ts";
+export type { LeituraDoPagamento, OpcoesDoPagamento, QuemConfirma, VoltaDoPagamento } from "./pagamento.ts";
 export { numeroCoincide } from "./numero.ts";
 export { avaliarPreflight, lerVersao, normalizarNome, versaoPeloMenos } from "./preflight.ts";
 export type { Factos } from "./preflight.ts";

@@ -38,7 +38,9 @@ class Duplo {
     this.pedidos.push(["pedir", tenant, telefone.revelar()]);
     return this.recusa === null ? ({ enviado: true } as const) : ({ enviado: false, recusa: this.recusa } as const);
   }
-  async confirmar(tenant: string, codigo: string) {
+  async confirmar(tenant: string, codigo: string, sessaoDesde: Date) {
+    // A hora da sessão, e não a de agora: é ela que diz se ainda é o dono (KAM-552).
+    assert.equal(sessaoDesde.getTime(), INICIO.getTime());
     this.pedidos.push(["confirmar", tenant, codigo]);
     return codigo === "123456" ? ("acertou" as const) : ("errou" as const);
   }
@@ -124,6 +126,10 @@ test("a página diz em que ponto está, com o número mascarado e o formulário 
   assert.match(provado, /estão ligados/);
   assert.doesNotMatch(provado, /id="codigo"/);
   assert.match(paginaDosAvisos("n", { ...POR_PROVAR, estado: "recusado" }), /foi recusado/);
+  const deAntes = paginaDosAvisos("n", { estado: "do_anterior" });
+  assert.match(deAntes, /mudou de número/);
+  assert.match(deAntes, /id="numero"/);
+  assert.doesNotMatch(deAntes, /••• |id="codigo"/);
   const ilegivel = paginaDosAvisos("n", { estado: "ilegivel" });
   assert.match(ilegivel, /não conseguimos ler/);
   assert.match(ilegivel, /id="numero"/);

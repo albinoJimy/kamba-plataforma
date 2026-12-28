@@ -421,6 +421,7 @@ export function trocaPeloPool(portas: {
   readonly avisar: AvisoDaTroca;
   readonly relogio?: () => Date;
   readonly esperaMs?: number;
+  readonly recuperacoes?: boolean;
 }): TrocaDeTelefone {
   const { pool, identidade } = portas;
   return new TrocaDeTelefone({
@@ -430,6 +431,7 @@ export function trocaPeloPool(portas: {
     contacto: (pedido) => numaLigacao(pool, (ligacao) => contactoDoNumero(identidade, ligacao)(pedido)),
     ...(portas.relogio === undefined ? {} : { relogio: portas.relogio }),
     ...(portas.esperaMs === undefined ? {} : { esperaMs: portas.esperaMs }),
+    recuperacoes: portas.recuperacoes ?? false,
   });
 }
 

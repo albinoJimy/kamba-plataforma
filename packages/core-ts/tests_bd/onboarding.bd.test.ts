@@ -126,6 +126,7 @@ function graphDeEnsaio(falso: GraphFalso, estado: { falhar: boolean }): Graph {
         cabecalhos: {},
       });
     },
+    registarNumero: () => Promise.reject(new Error("a ligacao nao regista: e da volta do registo")),
   };
 }
 

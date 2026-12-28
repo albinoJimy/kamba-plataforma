@@ -138,7 +138,8 @@ abaixo de 1.83.0 — em manifestos, em imagens, e (desde o KAM-030) num
   `autorizado` com `apd_ref` (ADR-008). A tabela **existe** desde o KAM-069
   e nenhuma das onze linhas do inventário está autorizada — o `ext:KAM-105`
   fechou com **0 de 14** destinos com `apd_ref`. Uma chave nova não abre
-  essa porta, e quem a abre é a APD.
+  essa porta, e quem a abre é a APD. Quando a houver, regista-se pelo
+  [`autorizacao-da-apd.md`](autorizacao-da-apd.md).
 
 ---
 

@@ -105,6 +105,10 @@ export interface Opcoes {
   readonly comWaId?: boolean;
   /** Para `account_update`: o motivo da remoção. */
   readonly motivo?: MotivoDeRemocao;
+  /** Para `history`: o dono recusou partilhá-lo (2593109). Por omissão, partilhou. */
+  readonly semHistorico?: boolean;
+  /** Para `history`: o `progress` do aviso. Por omissão, 100, que é o fim. */
+  readonly progresso?: number;
   /** Para os campos de template: o nome do template. */
   readonly template?: string;
   /** Para `messages` com `interactive`: a variante. Por omissão, `button_reply`. */
@@ -175,27 +179,31 @@ export function valorDe(g: Gerador, campo: Campo, opcoes: Opcoes): Record<string
 
     case "history":
       // Só ingestão; **jamais** dispara resposta do bot (`01` §9.4). O erro
-      // 2593109 é «o cliente não partilhou histórico» (§4.4, CONFIRMADO), e a
-      // *fixture* tem-no para que o caminho de erro exista.
+      // 2593109 é «o cliente não partilhou histórico» (§4.4, CONFIRMADO), e
+      // vem **em vez** das mensagens: por omissão, a *fixture* é o histórico
+      // inteiro num aviso; com `semHistorico`, é a recusa (KAM-543).
       return {
         ...base,
         history: [
-          {
-            metadata: { phase: 0, chunk_order: 1, progress: 100 },
-            threads: [
-              {
-                id: quem.waId,
-                messages: [mensagem(g, quem, "text", { comWaId, texto: "Mensagem antiga" })],
+          opcoes.semHistorico === true
+            ? {
+                errors: [
+                  {
+                    code: CODIGOS_CONFIRMADOS.semHistorico,
+                    title: "History not shared",
+                    message: "The customer did not share chat history.",
+                  },
+                ],
+              }
+            : {
+                metadata: { phase: 2, chunk_order: 1, progress: opcoes.progresso ?? 100 },
+                threads: [
+                  {
+                    id: quem.waId,
+                    messages: [mensagem(g, quem, "text", { comWaId, texto: "Mensagem antiga" })],
+                  },
+                ],
               },
-            ],
-            errors: [
-              {
-                code: CODIGOS_CONFIRMADOS.semHistorico,
-                title: "History not shared",
-                message: "The customer did not share chat history.",
-              },
-            ],
-          },
         ],
       };
 
@@ -206,7 +214,7 @@ export function valorDe(g: Gerador, campo: Campo, opcoes: Opcoes): Record<string
           {
             type: "contact",
             action: "add",
-            metadata: { phase: 1 },
+            metadata: { timestamp: String(1_790_812_800 + g.inteiro(30 * 24 * 60 * 60)) },
             contact: { full_name: quem.nome, phone_number: quem.waId },
           },
         ],

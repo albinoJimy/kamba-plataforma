@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from k3s_staging import aplicar
+from k3s_staging import aplicar, gerar
 from release import cli, staging
 from release.rolling import PRAZO_DE_REVERSAO_S
 
@@ -73,9 +73,17 @@ class Falso(staging.ClusterMedido):
             # O `alinhar_sondas` (KAM-423): aqui as sondas nunca mudam de tipo.
             return self._ok("")
         if args[:2] == ("get", "configmap"):
-            assert args[2] == staging.ROTAS
-            dados = self.estado.get("rotas")
-            return self._ok(json.dumps({"data": dados})) if dados else subprocess.CompletedProcess(args, 1, "", "NotFound")
+            if self.falhas.get("fotografia"):
+                return subprocess.CompletedProcess(args, 1, "", "erro")
+            if self.falhas.get("leitura") and any(p[0] == "rollout" for p in self.pedidos):
+                return subprocess.CompletedProcess(args, 1, "", "erro")
+            mapas = self.estado.get("mapas", {})
+            achados = [
+                {"metadata": {"name": n, "labels": {"de": n}}, "data": mapas[n]}
+                for n in args[2:args.index("--ignore-not-found")] if n in mapas
+            ]
+            # Como o de verdade: nada, o objecto, ou a lista.
+            return self._ok("" if not achados else json.dumps(achados[0] if len(achados) == 1 else {"items": achados}))
         if args[:2] == ("get", "cronjobs"):
             return self._ok(json.dumps({"items": [
                 {"metadata": {"name": n}, "spec": {"jobTemplate": m}} for n, m in jobs.items()
@@ -93,15 +101,15 @@ class Falso(staging.ClusterMedido):
             return self._ok("")
         if args[0] == "apply":
             self.entradas.append(entrada)
-            if self.falhas.get("rotas") and "antigas" in entrada:
+            if self.falhas.get("mapas") and "antigas" in entrada:
                 return subprocess.CompletedProcess(args, 1, "", "erro")
             for o in json.loads(entrada)["items"]:
                 if o["kind"] == "Job":
                     self.job = o
                 if o["kind"] == "Deployment":
                     self._nova_revisao(o["metadata"]["name"], o["image"])
-                if o["kind"] == "ConfigMap" and o["metadata"]["name"] == staging.ROTAS:
-                    self.estado["rotas"] = o["data"]
+                if o["kind"] == "ConfigMap":
+                    self.estado.setdefault("mapas", {})[o["metadata"]["name"]] = o["data"]
                 if o["kind"] == "CronJob":
                     jobs[o["metadata"]["name"]] = o["jobTemplate"]
             return self._ok("")
@@ -115,7 +123,11 @@ class Falso(staging.ClusterMedido):
             return self._ok("")
         if args[:2] == ("rollout", "status"):
             d = deps[args[2].split("/")[1]]
-            if d["revs"][d["rev"]] == QUEBRADA:
+            nome = args[2].split("/")[1]
+            molde, linha, imagem = self.estado.get("exige", {}).get(nome, (None, None, None))
+            # O Pod de `imagem` nao arranca se o molde pedir a `linha`: o Deployment dele nao monta esse valor.
+            sem_valor = d["revs"][d["rev"]] == imagem and linha in self.estado["mapas"][molde]["segredos.env"]
+            if d["revs"][d["rev"]] == QUEBRADA or sem_valor:
                 self.relogio_falso.agora += self.espera
                 return subprocess.CompletedProcess(args, 1, "", "x")
             self.relogio_falso.agora += 5
@@ -177,6 +189,10 @@ def aplicar_falso(objectos: list[dict], escreve: bool = True, levanta: Exception
         return 0
 
     return correr
+
+
+def mapa(nome: str, dados: dict[str, str]) -> dict:
+    return {"kind": "ConfigMap", "metadata": {"name": nome}, "data": dados}
 
 
 def deployment(nome: str, imagem: str) -> dict:
@@ -308,28 +324,76 @@ class TestDeploy(Ensaio):
             desfecho = self.implantar([deployment("gwy", QUEBRADA)])
         self.assertEqual(desfecho.estado, "reversao_falhou")
 
+    ROTAS = "proxy-tls-ficheiros"
+
     def com_rotas(self, dados: str, gwy: str = QUEBRADA, **falhas: bool):
-        rotas = {"kind": "ConfigMap", "metadata": {"name": staging.ROTAS}, "data": {"0-Caddyfile": dados}}
-        estado = estado_inicial() | {"rotas": {"0-Caddyfile": "antigas"}}
-        return self.implantar([rotas, deployment("gwy", gwy)], estado=estado, **falhas)
+        estado = estado_inicial() | {"mapas": {self.ROTAS: {"0-Caddyfile": "antigas"}}}
+        return self.implantar([mapa(self.ROTAS, {"0-Caddyfile": dados}), deployment("gwy", gwy)], estado=estado, **falhas)
 
     def test_a_reversao_repoe_as_rotas_da_entrada_antes_dos_servicos(self):
         """KAM-490: a entrada antiga fica de pe; com o ficheiro errado no cluster, caia no reinicio seguinte."""
         desfecho = self.com_rotas("erradas")
         self.assertEqual(desfecho.estado, "revertido", desfecho.registo)
-        self.assertEqual(self.estado["rotas"], {"0-Caddyfile": "antigas"})
+        self.assertEqual(self.estado["mapas"], {self.ROTAS: {"0-Caddyfile": "antigas"}})
         self.assertEqual([p[0] for p in self.escritas()][-2:], ["apply", "rollout"])
 
-    def test_rotas_iguais_nao_se_escrevem_e_as_de_uma_release_boa_ficam(self):
+    def test_mapas_iguais_nao_se_escrevem_e_os_de_uma_release_boa_ficam(self):
         desfecho = self.com_rotas("antigas")
-        self.assertFalse([x for x in desfecho.registo if staging.ROTAS in x])
+        self.assertFalse([x for x in desfecho.registo if self.ROTAS in x])
         self.assertEqual(self.com_rotas("novas", NOVA).estado, "implantado")
-        self.assertEqual(self.estado["rotas"], {"0-Caddyfile": "novas"})
+        self.assertEqual(self.estado["mapas"], {self.ROTAS: {"0-Caddyfile": "novas"}})
 
-    def test_rotas_que_nao_se_repoem_nao_sao_uma_reversao(self):
-        self.assertEqual(self.com_rotas("erradas", rotas=True).estado, "reversao_falhou")
+    def test_mapas_que_nao_se_repoem_nao_sao_uma_reversao(self):
+        self.assertEqual(self.com_rotas("erradas", mapas=True).estado, "reversao_falhou")
         # Os servicos nem mudaram: mesmo assim nao se cala.
-        self.assertEqual(self.com_rotas("erradas", BOA, rotas=True, levanta=RuntimeError("x")).estado, "reversao_falhou")
+        self.assertEqual(self.com_rotas("erradas", BOA, mapas=True, levanta=RuntimeError("x")).estado, "reversao_falhou")
+
+    def test_mapas_que_nao_se_leem_na_reversao_repoem_se_todos(self):
+        desfecho = self.com_rotas("erradas", leitura=True)
+        self.assertEqual(desfecho.estado, "revertido", desfecho.registo)
+        self.assertEqual(self.estado["mapas"], {self.ROTAS: {"0-Caddyfile": "antigas"}})
+        self.assertEqual(self.imagem("gwy"), BOA)
+
+    def test_um_mapa_que_nao_se_fotografa_nao_se_escreve(self):
+        with self.assertRaises(staging.aplicar.Falhou):
+            cluster = Falso(estado_inicial(), Relogio(), fotografia=True)
+            cluster.aplicar([mapa(self.ROTAS, {"0-Caddyfile": "erradas"})])
+        self.assertNotIn("apply", [p[0] for p in cluster.pedidos])
+
+    def com_molde(self, *, servico: str = QUEBRADA):
+        """KAM-560: a 2026-12-28 o molde novo pedia um nome que o Deployment de antes nao monta."""
+        estado = estado_inicial() | {
+            "mapas": {"gwy-segredos": {"segredos.env": 'A="${A:?}"'}, "agr-segredos": {"segredos.env": "igual"}},
+            "exige": {"gwy": ("gwy-segredos", 'B="${B:?}"', BOA)},
+        }
+        return self.implantar([
+            mapa("gwy-segredos", {"segredos.env": 'A="${A:?}"\nB="${B:?}"'}), mapa("agr-segredos", {"segredos.env": "igual"}),
+            mapa("novo-segredos", {"segredos.env": "novo"}), deployment("gwy", servico),
+        ], estado=estado)
+
+    def test_um_nome_obrigatorio_novo_no_molde_nao_deixa_o_servico_de_antes_em_baixo(self):
+        desfecho = self.com_molde()
+        self.assertEqual(desfecho.estado, "revertido", desfecho.registo)
+        self.assertEqual(self.estado["mapas"]["gwy-segredos"], {"segredos.env": 'A="${A:?}"'})
+        # So o que mudou, com as etiquetas dele; o que a release trouxe fica, e ninguem o monta.
+        (reposto,) = json.loads(self.clusters[0].entradas[-1])["items"]
+        self.assertEqual((reposto["metadata"]["name"], reposto["metadata"]["labels"]), ("gwy-segredos", {"de": "gwy-segredos"}))
+        self.assertIn("novo-segredos", self.estado["mapas"])
+
+    def test_a_fotografia_de_um_mapa_e_a_de_antes_da_primeira_escrita_dele(self):
+        def correr(raiz, opcoes, cluster_de):
+            cluster = cluster_de(opcoes.kubeconfig, opcoes.contexto, opcoes.espera)
+            for dados in ("primeira", "segunda"):
+                cluster.aplicar([mapa(self.ROTAS, {"0-Caddyfile": dados})])
+            return 1
+
+        self.implantar([], correr=correr, estado=estado_inicial() | {"mapas": {self.ROTAS: {"0-Caddyfile": "antigas"}}})
+        self.assertEqual(self.estado["mapas"], {self.ROTAS: {"0-Caddyfile": "antigas"}})
+
+    def test_o_molde_de_um_passo_e_a_marca_da_base_nao_se_repoem(self):
+        """A marca reposta deixava arrancar Pods sobre uma base por preparar."""
+        self.assertEqual(staging.a_repor([mapa("passo-1-segredos", {}), {"kind": "Job", "metadata": {"name": "passo-1"}}]), [])
+        self.assertEqual(staging.a_repor([mapa(gerar.MARCA, {}), mapa("lancador", {})]), ["lancador"])
 
     def test_verificacao_pos_deploy_com_um_por_pronto_reverte(self):
         def correr(raiz, opcoes, cluster_de):

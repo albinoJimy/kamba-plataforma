@@ -901,6 +901,6 @@ describe("o número ligado é o do dono (KAM-541)", () => {
     assert.ok(espera >= 7200 && espera < 7300, String(espera));
     await admin.query("UPDATE platform.onboarding_guia SET numero_confirmado = true WHERE onboarding_id = $1", [l.id]);
     assert.ok((await valor()) < 7200);
-    await assert.rejects(lote.query("UPDATE platform.onboarding_guia SET sincronizado = true WHERE onboarding_id = $1", [l.id]), /permission denied/);
+    await assert.rejects(lote.query("UPDATE platform.onboarding_guia SET preflight_at = NULL WHERE onboarding_id = $1", [l.id]), /permission denied/);
   });
 });

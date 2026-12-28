@@ -266,8 +266,8 @@ export class BaseFalsa {
         break;
       case "pagamento_confirmado":
         if (facto.authn === "sistema") throw Object.assign(new Error("confirmar_exige_autenticacao"), { code: "23514" });
-        // `expirada -> paga` é o tardio (`0032`), e é a aresta que a 3A usa.
-        seguinte((e) => ACEITAM.has(e) || e === "expirada", "paga");
+        // `expirada -> paga` é o tardio (`0032`), a aresta que a 3A usa; `cancelada -> paga` é a referência antiga (`0196`).
+        seguinte((e) => ACEITAM.has(e) || e === "expirada" || e === "cancelada", "paga");
         break;
       case "cobranca_expirada":
         if (facto.authn !== "sistema") throw Object.assign(new Error("a expiracao e do sistema"), { code: "23514" });

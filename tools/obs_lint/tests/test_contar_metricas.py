@@ -318,6 +318,7 @@ class TestRepositorio(unittest.TestCase):
         # KAM-514: as credenciais do cofre sem dono, servidas pelo mesmo lote.
         "services/onboarding-web/src/lote/cofre.ts",
         "services/onboarding-web/src/lote/documentos/ciclo.ts",
+        "services/onboarding-web/src/lote/modelos.ts",
         "services/onboarding-web/src/lote/retidos.ts",
         # KAM-530: as lojas aprovadas que nao nascem, servidas pelo lote na 3014.
         "services/onboarding-web/src/lote/provisionamento.ts",

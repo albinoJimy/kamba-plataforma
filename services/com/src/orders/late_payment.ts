@@ -231,9 +231,9 @@ async function reReservar(e: Encomendas, orderId: string): Promise<boolean> {
 }
 
 /** Marca a excepção e emite o `order.exception`. */
-async function excepcionar(
+export async function excepcionar(
   e: Encomendas,
-  pagamento: PagamentoRecebido,
+  pagamento: Pick<PagamentoRecebido, "orderId" | "eventoId">,
   excepcao: Excepcao,
 ): Promise<void> {
   await e.repo.noTenant(SQL_MARCAR_EXCEPCAO, [pagamento.orderId, excepcao]);
