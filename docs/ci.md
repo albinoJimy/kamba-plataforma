@@ -95,7 +95,8 @@ suite que o `ci-5` e o `ci-8` invoquem os dois.
 | 7 | `tests_integracao/test_agr.py` | O AGR (`python -m kamba_agr`): o arranque passa as três verificações contra a base (o *checkpointer* como `kamba_agr`, os privilégios em `tool_audit`, o `INSERT` em `llm_call_log`), o `/healthz` responde no contrato, e a API interna recusa sem credencial | **Nenhum ensaio lançava este processo**: o `tests_agr` prova as trancas e as consultas por ligação directa, e o `services/agr/tests` monta a aplicação dentro do processo de ensaio |
 | 8 | `tests_integracao/test_offboarding_fila.py` | O ensaio da purga da fila do *off-boarding* (`packages/core-ts/tests_bd/offboarding_fila.bd.test.ts`, KAM-332, critério 6) contra a fila do *gate*: o `filaPelaValkey` remove os trabalhos de um *tenant* de cada fila, em todos os estados, e deixa os de outro. O teste tem de constar como passado e a razão do salto não pode aparecer: um `describe` saltado sai com 0 e conta `tests 0`, `skipped 0` (medido) | Precisa de uma fila e de nenhuma base, e nenhuma suite do 8 a levanta para ele (a `tests_lote` não tem fila). Entrou por decisão do fundador de 2026-12-10, «Vai para o gate 5»; até aí corria só à mão |
 | 9 | `tests_integracao/test_documentos_da_loja.py` | Os documentos de uma loja nova, da página à aprovação (KAM-531): o `onboarding-web`, o `onboarding-lote` e o `conversor` pelo ponto de entrada deles, a consola de quem decide, e um antivírus que fala o protocolo do `clamd`. A leitura do texto é um duplo, e o resto é o verdadeiro | Precisa dos três processos ao mesmo tempo, e o `tests_lote` corre o do lote por dentro do pacote |
-| 10 | `infra/storage/contrato.py` | A bateria de contrato do `StorageProvider` contra um SeaweedFS real (KAM-011): as duas pastas `tests/integracao/` (`libs/py-core` e `packages/core-ts`), com a credencial do painel (KAM-252) e o *off-boarding* (KAM-304) | Precisa de um servidor S3, que o 8 não levanta. Corria só à mão (`make storage-contrato`) |
+| 10 | `tests_integracao/test_loja_nova.py` | Uma loja nova, da aprovação à primeira resposta a um cliente (KAM-557): dezasseis serviços pelo ponto de entrada e com o ambiente do compose de `staging` (menos o interruptor do KAM-544, que está desligado e o ensaio liga), numa base só dele acabada de instalar. O ensaio faz só o que fazem as pessoas e a Meta. Os terceiros são simulados do lado de fora do `proxy-saida`, que só deixa os destinos da lista de `staging` | Cada passo tinha ensaio e nenhum via que ninguém o chamava. Precisa dos dezasseis ao mesmo tempo |
+| 11 | `infra/storage/contrato.py` | A bateria de contrato do `StorageProvider` contra um SeaweedFS real (KAM-011): as duas pastas `tests/integracao/` (`libs/py-core` e `packages/core-ts`), com a credencial do painel (KAM-252) e o *off-boarding* (KAM-304) | Precisa de um servidor S3, que o 8 não levanta. Corria só à mão (`make storage-contrato`) |
 
 **Porque a suite dos serviços não está no 8**, nos três casos em que o processo
 já lá corre: tirar suites ao 8 mudava o critério de um *gate* que bloqueia, e pôr
@@ -2022,7 +2023,7 @@ contra linhas reais, incluindo um ensaio com a RLS que o KAM-004 vai ligar.
 >
 > **E a lista inteira saiu do caminho dos PRs** (KAM-143). No PR correm-se as
 > mutações novas, mais `--aplicaveis`; a lista completa corre **uma vez por
-> noite**, sobre `main`, repartida pelo tempo medido em vinte fatias (`--fatia i/20`), dez de cada vez, na tarefa
+> noite**, sobre `main`, repartida pelo tempo medido em vinte e duas fatias (`--fatia i/22`), onze de cada vez, na tarefa
 > [`mutacoes.yaml`](../.github/workflows/mutacoes.yaml). Não é um *gate*: não
 > corre em PRs, não entra nos `needs` do resumo nem no `esperados`, e não
 > bloqueia merge nenhum.

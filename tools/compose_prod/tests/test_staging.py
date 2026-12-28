@@ -396,15 +396,15 @@ class TestBorda(unittest.TestCase):
         self.assertLessEqual(alvos, set(_servicos()[1]))
         self.assertEqual(set(_servicos()[1]) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
 
-    def test_o_guia_so_esta_fora_enquanto_staging_nao_o_montar(self):
-        """A razao da lista fechada e o compose: com as quatro variaveis, as rotas mudam de sitio."""
+    def test_a_pagina_de_ligar_o_numero_tem_tudo_o_que_pede(self):
+        """KAM-557. O servico so a monta com as quatro variaveis, e tres nunca la chegaram: calado, sem ela."""
         dado = arranque.ambiente_de(COMPOSE, "onboarding-web")
         texto = (borda.ONBOARDING / "server.ts").read_text(encoding="utf-8")
         bloco = re.search(r"const VARIAVEIS_DO_GUIA = \{([^}]*)\}", texto)
         quatro = re.findall(r": \"([A-Z_]+)\"", bloco[1])
         self.assertEqual(len(quatro), 4)
-        # KAM-443: a do `gwy-canais` ja la esta, para medir a rota dos canais. Sozinha nao monta o guia: faltam as outras tres.
-        self.assertEqual([n for n in quatro if n in dado], ["ONBOARDING_GWY_INTERNO_URL"])
+        self.assertLessEqual(set(quatro), set(dado))
+        self.assertEqual({r for r in borda.DO_GUIA if borda.destinos(borda.regras(BORDA), r) != ["onboarding-web"]}, set())
 
     def test_staging_monta_a_sua_borda_e_prod_a_dela(self):
         self.assertIn("      - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro\n", COMPOSE)
@@ -415,7 +415,7 @@ class TestBorda(unittest.TestCase):
         casos = (
             (" /painel/foto ", " ", ["onboarding-web /painel/foto: a borda nao a encaminha, e nao esta na lista"]),
             (" /entrar ", " /entrar /metrics ", ["onboarding-web /metrics: na lista fechada, e a borda encaminha-a"]),
-            (" /entrar ", " /entrar /ligar ", ["onboarding-web /ligar: na lista fechada, e a borda encaminha-a"]),
+            (" /entrar ", " /entrar /painel/encerramento ", ["onboarding-web /painel/encerramento: na lista fechada, e a borda encaminha-a"]),
             (" /entrar ", " /entrar /inventada ", [
                 "/onboarding/inventada: a borda encaminha o que ninguem serve",
                 "/inventada: a borda encaminha o que ninguem serve",

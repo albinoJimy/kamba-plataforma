@@ -3,8 +3,9 @@
 # Só o `docker-compose.staging.yml` a monta. A de `prod` é o
 # `../caddy/Caddyfile`: as razões do `auto_https off`, da porta 8443 e do
 # `respond 404` por omissão estão escritas lá e valem para as duas, e a forma das
-# rotas, a recusa e o registo são os mesmos nas duas (KAM-285). A diferença é o
-# `/hooks/pay/*`, porque só aqui há um facilitador ligado (KAM-428). O TLS deste
+# rotas, a recusa e o registo são os mesmos nas duas (KAM-285). As diferenças são o
+# `/hooks/pay/*`, porque só aqui há um facilitador ligado (KAM-428), e a página que liga
+# o número (`/ligar`, `/api/es/*` e `/api/lista/*`), que só aqui se monta (KAM-557). O TLS deste
 # ambiente é do KAM-271.
 #
 # AS ROTAS DO `onboarding-web`
@@ -45,7 +46,7 @@
 }
 
 (onboarding) {
-	@{args[0]} path /entrar /api/registo /entrar/documentos /entrar/documento /api/documentos /api/documentos/* /api/documento-aberto /api/recurso-do-registo /entrar/voltar /api/voltar /api/voltar/codigo /entrar/recuperar /api/recuperar /entrar/contratos /api/contratos /api/contratos/* /api/actividade /api/otp/reenviar /api/otp/verificar /painel/entrar /painel/sair /painel/produtos /painel/produtos/* /painel/encomendas /painel/encomendas/* /painel/canal /painel/social /painel/social/descarga /painel/definicoes /painel/definicoes/* /painel/ligar /painel/codigo /painel/verificar /painel/telefone /painel/telefone/verificar /painel/telefone/concluir /painel/telefone/cancelar /painel/conversa /painel/conversa/botao /painel/assistente /painel/foto /painel/importacao /painel/importacao/modelo /painel/zonas /painel/pontos /painel/pontos/dias /painel/pontos-de-stock /painel/devolucoes /painel/devolucoes/modelo /painel/devolucoes/extracto /painel/conta-bancaria /painel/conta-bancaria/cancelar /painel/limitacao/recurso /painel/segunda-pessoa /painel/segunda-pessoa/cancelar /painel/segunda-pessoa/retirar /painel/preparacao /painel/avisos /painel/avisos/* /painel/teste /painel/dia /painel/indicadores /painel/gestao
+	@{args[0]} path /entrar /api/registo /entrar/documentos /entrar/documento /api/documentos /api/documentos/* /api/documento-aberto /api/recurso-do-registo /entrar/voltar /api/voltar /api/voltar/codigo /entrar/recuperar /api/recuperar /entrar/contratos /api/contratos /api/contratos/* /api/actividade /api/otp/reenviar /api/otp/verificar /painel/entrar /painel/sair /painel/produtos /painel/produtos/* /painel/encomendas /painel/encomendas/* /painel/canal /painel/social /painel/social/descarga /painel/definicoes /painel/definicoes/* /painel/ligar /painel/codigo /painel/verificar /painel/telefone /painel/telefone/verificar /painel/telefone/concluir /painel/telefone/cancelar /painel/conversa /painel/conversa/botao /painel/assistente /painel/foto /painel/importacao /painel/importacao/modelo /painel/zonas /painel/pontos /painel/pontos/dias /painel/pontos-de-stock /painel/devolucoes /painel/devolucoes/modelo /painel/devolucoes/extracto /painel/conta-bancaria /painel/conta-bancaria/cancelar /painel/limitacao/recurso /painel/segunda-pessoa /painel/segunda-pessoa/cancelar /painel/segunda-pessoa/retirar /painel/preparacao /painel/avisos /painel/avisos/* /painel/teste /painel/dia /painel/indicadores /painel/gestao /ligar /api/es/estado /api/es/preflight /api/es/iniciar /api/es/cancelar /api/es/concluir /api/es/pagamento /api/es/retoma /api/lista/posicao /api/lista/convite /api/lista/recusar /api/lista/desistir
 	handle @{args[0]} {
 		reverse_proxy onboarding-web:3003
 	}

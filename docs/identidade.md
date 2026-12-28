@@ -414,7 +414,9 @@ if (evento !== null) await emitir(evento);
   regista nada; os contadores (`CONTADORES_DE_IDENTIDADE`) só têm números.
 - Um gancho de `onContactMerge` só escreve pela ligação que recebe: a transacção
   pode repetir-se depois de uma corrida.
-- A primeira versão da chave regista-se uma vez, com `iniciarRotacao(kid)`.
+- A primeira versão da chave regista-a o `onboarding-provisionamento` ao arrancar, só numa base sem versão
+  nenhuma (`registarPrimeiraChave`, KAM-557). Fixa o `kid` que o cofre tiver: a chave definitiva entra no
+  cofre antes do primeiro arranque. As seguintes são rotações, com `iniciarRotacao(kid)`.
 
 ### Como se prova
 

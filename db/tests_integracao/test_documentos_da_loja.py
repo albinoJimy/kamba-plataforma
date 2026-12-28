@@ -838,7 +838,7 @@ class TestDocumentosDaLoja(ComServico):
         self.assertEqual(self.pedir("POST", "/painel/avisos/confirmar", {"codigo": codigo}, sessao)[0], 200, self.web.diagnostico())
 
     def com_a_chave_dos_contactos(self) -> None:
-        """A versao da chave com que o processo procura contactos: em instalacao, poe-na a cerimonia das chaves."""
+        """A versao da chave com que o processo procura contactos: em instalacao, poe-na o `onboarding-provisionamento`."""
         self.cursor().execute("INSERT INTO platform.hmac_key_versions (kid, estado) SELECT 'k-entrada', 'actual' "
                               "WHERE NOT EXISTS (SELECT 1 FROM platform.hmac_key_versions WHERE estado = 'actual')")
 

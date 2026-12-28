@@ -502,6 +502,7 @@ CONFERENCIA = "packages/core-ts/src/guia/conferencia.ts"
 #: KAM-543: a sincronizacao do WhatsApp de uma loja. O numero da revisao tambem e provisorio.
 SINCRONIZACAO = "packages/core-ts/src/guia/sincronizacao.ts"
 #: KAM-548: o registo na Meta de um numero novo.
+LOTE_ENTRADA = "services/onboarding-web/src/lote.ts"
 CARTAO_NA_META = "packages/core-ts/src/guia/pagamento.ts"
 REGISTO_DO_NUMERO = "packages/core-ts/src/onboarding/registo.ts"
 ONBOARDING_DO_CANAL = "packages/core-ts/src/onboarding/onboarding.ts"
@@ -13018,6 +13019,25 @@ export const MOVER_MORADAS =""",
     ('cartao na Meta: um valor desconhecido da variavel passa por desligado', CARTAO_NA_META,
      'if (quem === undefined) throw new TypeError(`${VARIAVEL_DO_CARTAO} so aceita: ${QUEM_CONFIRMA.join(", ")}`);\n  return quem;',
      'return quem ?? null;', SAIDA),
+    # ------------------------------------------------------------- KAM-557: um passo sem quem o chame
+    ("loja nova: ninguem propoe os contratos", LOTE_ENTRADA,
+     "if (!contratosPropostos) void proporContratos(lote, log)",
+     "if (contratosPropostos) void proporContratos(lote, log)", "tests_integracao"),
+    ("loja nova: ninguem cria a loja aprovada", LOTE_ENTRADA,
+     "processo.cicloDoProvisionamento.agendar(config.intervaloMs,",
+     "processo.cicloDoProvisionamento.agendar(2_000_000_000,", "tests_integracao"),
+    ("loja nova: ninguem anda com o guia", LOTE_ENTRADA,
+     "processo.guia.ciclo.agendar(config.intervaloMs,",
+     "processo.guia.ciclo.agendar(2_000_000_000,", "tests_integracao"),
+    ("loja nova: ninguem activa a loja", LOTE_ENTRADA,
+     "processo.cicloDaActivacao.agendar(config.intervaloMs,",
+     "processo.cicloDaActivacao.agendar(2_000_000_000,", "tests_integracao"),
+    ("loja nova: ninguem regista a chave dos contactos", "services/onboarding-web/src/provisionamento.ts",
+     "if (await identidade.registarPrimeiraChave(ligacao))",
+     "if (false)", "tests_integracao"),
+    ("primeira chave: uma rotacao a meio conta como base nova", "packages/core-ts/src/identity/consultas.ts",
+     "WHERE NOT EXISTS (SELECT 1 FROM platform.hmac_key_versions) ON",
+     "WHERE NOT EXISTS (SELECT 1 FROM platform.hmac_key_versions WHERE estado = 'actual') ON", "tests_identidade"),
     # ------------------------------------------------------------- KAM-548
     ("registo do numero: regista-se um numero em coexistencia", REGISTO_DO_NUMERO,
      " AND k.estado NOT IN ('desligado', 'encerrado')\n  JOIN",
@@ -15237,6 +15257,10 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         if not alvo.exists():
             alvo.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(dockerfile, alvo)
+    if suite == "tests_integracao":
+        # KAM-557: o ensaio da loja nova arranca os servicos com o que o compose de `staging` lhes monta.
+        for pasta in ("gov", "infra/golive"):
+            shutil.copytree(RAIZ / pasta, destino / pasta, ignore=ignorar, dirs_exist_ok=True)
 
 
 def _copiar_para_o_gate_9(destino: Path, ignorar) -> None:

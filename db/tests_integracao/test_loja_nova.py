@@ -1,0 +1,434 @@
+"""Uma loja nova, da aprovacao a primeira resposta a um cliente (KAM-557).
+
+Cada passo deste caminho ja tinha o seu ensaio, e nenhuma loja verdadeira conseguia chegar ao fim: havia passos que
+ninguem chamava (KAM-541, 543, 547, 548). **Este nao chama nenhum.** Correm os servicos com o ambiente que o compose de
+`staging` lhes da (`instalacao.py`), e o ensaio faz so o que fazem as pessoas: o dono no telefone e no painel, a KAMBA na
+consola, o cliente no WhatsApp, e a Meta quando avisa. Um passo que ninguem chame deixa a loja parada nele, e o ensaio diz
+em qual.
+
+O que nao e verdadeiro esta no `terceiros.py` e no `documentos.py`: a Meta, o Doppler, a Kassala, o Chatwoot, o LiteLLM, o
+antivirus e o armazenamento, e a leitura das letras dos documentos. **Nada disto prova o que a Meta responde a uma
+aplicacao aprovada** (KAM-102).
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import time
+import types
+import unittest
+import urllib.error
+import urllib.request
+from unittest import mock
+
+import consentimento_staging
+import ligacao
+import subscricoes
+from compose_prod.tests import borda_staging as borda
+from tests.portao import na_consola
+from tests_entrada import node
+from tests_integracao import base, documentos, terceiros
+from tests_integracao import test_documentos_da_loja as da_loja
+from tests_integracao.base import chave_de_32, esperar_por, exigir_ambiente, url_da_base
+from tests_integracao.instalacao import Instalacao
+from tests_integracao.test_onboarding_web import convite
+from tests_jornadas.invariantes import Cliente
+
+#: Os que tocam no caminho. O pagamento e o encerramento ficam de fora: a loja acaba de abrir.
+SERVICOS = (
+    "gwy", "gwy-canais", "worker-canal-entrada", "worker-canal-agr-shim", "worker-canal-publicador", "worker-canal-consumidor",
+    "worker-canal-ponte-idx", "worker-canal-ponte-agr", "worker-canal-hnd", "agr", "idx", "com", "conversor",
+    "onboarding-web", "onboarding-lote", "onboarding-provisionamento",
+)
+BASE = "kamba_loja_nova_gate8"
+CONTRATOS = ("tos", "dpa", "privacidade", "subprocessadores")
+CATALOGO = "sku;nome;categoria;preco_tipo;preco_kz;stock;codigo_barras\n" + "".join(
+    f"LN-{i};{nome};moda;fixo;{preco};20;\n" for i, (nome, preco) in enumerate((
+        ("Camisa de linho", 9000), ("Calcas de ganga", 15000), ("Vestido comprido", 18000), ("Saia curta", 7000), ("Casaco leve", 21000)), 1))
+
+
+def _kek(kid: str) -> str:
+    return f"{kid}:{chave_de_32()}"
+
+
+class TestLojaNova(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        exigir_ambiente()
+        if node.na_rede():
+            raise AssertionError("o ensaio da loja nova precisa de `node` no PATH, como o CI tem")
+        cls._uma_base_acabada_de_instalar()
+        # Os dois passos da instalacao que nao sao uma migracao (`db/preparar_staging.py`).
+        dono_das_tabelas = ligacao.ligar("migrator")
+        subscricoes.semear(dono_das_tabelas)
+        consentimento_staging.semear(dono_das_tabelas)
+        dono_das_tabelas.close()
+        cls.admin = ligacao.ligar("admin")
+        cls.admin.autocommit = True
+        cls.addClassCleanup(cls.admin.close)
+        cls._a_apd_autorizou_o_fornecedor()
+        cls.rotas = borda.regras((node.RAIZ / "infra" / "compose" / "staging" / "Caddyfile").read_text(encoding="utf-8"))
+        cls.semente = secrets.randbelow(10**7)
+        cls.telefone = f"9{cls.semente:08d}"
+        cls._terceiros()
+        cls.instalacao = Instalacao(cls._cofre(), cls.de_fora, cls.saida.certificado)
+        cls.addClassCleanup(cls.instalacao.parar)
+        for nome in SERVICOS:
+            cls.instalacao.arrancar(nome)
+        cls.leitor.conversor = cls.instalacao.portas["conversor"]
+        cls.instalacao.esperar()
+
+    @classmethod
+    def _uma_base_acabada_de_instalar(cls) -> None:
+        """So deste ensaio: na da suite, o que os outros escreveram (a chave dos contactos, contratos) tapava um passo em falta."""
+        def na_suite(comando: str) -> None:
+            ligada = ligacao.ligar("admin", {**os.environ, "KAMBA_DB_NAME": da_suite})
+            ligada.autocommit = True
+            ligada.cursor().execute(comando)
+            ligada.close()
+
+        da_suite = os.environ["KAMBA_DB_NAME"]
+        na_suite(f"DROP DATABASE IF EXISTS {BASE} WITH (FORCE)")
+        na_suite(f"CREATE DATABASE {BASE}")
+        cls.addClassCleanup(na_suite, f"DROP DATABASE IF EXISTS {BASE} WITH (FORCE)")
+        cls.enterClassContext(mock.patch.dict(os.environ, {"KAMBA_DB_NAME": BASE}))
+        cls.enterClassContext(mock.patch.object(base, "_BASE_PRONTA", False))
+        base.preparar_base()
+
+    @classmethod
+    def _a_apd_autorizou_o_fornecedor(cls) -> None:
+        """A linha que vale para as lojas todas, escrita uma vez quando a APD responder (ADR-008; a confirmar por parecer).
+
+        Nenhum comando nosso a escreve ainda, e sem ela nenhum produto de uma loja nova se aprova: ver a evidencia do KAM-557.
+        """
+        cursor = cls.admin.cursor()
+        for finalidade in ("classificacao_de_catalogo", "conversa"):
+            cursor.execute(
+                "INSERT INTO platform.tenant_destinations (tenant_id, provider, country, purpose, status, apd_ref, contrato_ref, "
+                "retencao_zero, sem_treino, autorizado_em) "
+                "VALUES (NULL, 'anthropic', 'US', %s, 'autorizado', 'ensaio-kam-557', 'ensaio', true, true, now())", (finalidade,))
+
+    @classmethod
+    def _terceiros(cls) -> None:
+        cls.app_secret, cls.triagem = secrets.token_hex(16), "sk-" + secrets.token_hex(16)
+        cls.app_id = f"{secrets.randbelow(10**15):015d}"
+        cls.meta = terceiros.Meta(cls.app_id, cls.app_secret)
+        cls.doppler, cls.kassala = terceiros.Doppler("stg"), terceiros.Kassala(secrets.token_hex(16))
+        cls.litellm = terceiros.LiteLlm("sk-" + secrets.token_hex(16), cls.triagem)
+        cls.modelos = terceiros.Interno(cls.litellm)
+        cls.chatwoot = terceiros.ChatwootComPlataforma(secrets.token_hex(16))
+        cls.antivirus, cls.armazem, cls.leitor = documentos.Antivirus(), documentos.Armazenamento(), documentos.Leitor(0)
+        cls.saida = terceiros.Saida({
+            "graph.facebook.com": cls.meta, "api.doppler.com": cls.doppler, "smsapi.sudomakes.com": cls.kassala})
+        cls.de_fora = {
+            "proxy-saida:3128": cls.saida.porta, "litellm:4000": cls.modelos.porta, "chatwoot:3000": cls.chatwoot.porta,
+            "antivirus:3310": cls.antivirus.server_address[1], "conversor:3018": cls.leitor.server_address[1]}
+        for terceiro in (cls.saida, cls.chatwoot):
+            cls.addClassCleanup(terceiro.parar)
+        for servidor in (cls.modelos, cls.antivirus, cls.armazem, cls.leitor):
+            cls.addClassCleanup(servidor.server_close)
+            cls.addClassCleanup(servidor.shutdown)
+
+    @classmethod
+    def _cofre(cls) -> dict[str, str]:
+        """O que o deploy tem no cofre dele. O que o compose nao declara nao chega a servico nenhum."""
+        ligacoes = {
+            "app": ("ONBOARDING_APP_DB_URL", "KAMBA_LOTE_APP_DB_URL", "KAMBA_ENTRADA_DB_URL", "KAMBA_CONSUMIDOR_DB_URL",
+                    "KAMBA_HND_DB_URL", "KAMBA_COM_DB_URL", "KAMBA_PROVISIONAMENTO_APP_DB_URL"),
+            "identity": ("ONBOARDING_IDENTITY_DB_URL", "KAMBA_LOTE_IDENTITY_DB_URL", "KAMBA_CHR_IDENTITY_DB_URL",
+                         "KAMBA_CONSUMIDOR_IDENTITY_DB_URL", "KAMBA_HND_IDENTITY_DB_URL", "KAMBA_COM_IDENTITY_DB_URL",
+                         "KAMBA_PROVISIONAMENTO_IDENTITY_DB_URL"),
+            "batch": ("KAMBA_LOTE_DB_URL", "KAMBA_GWY_CANAIS_DB_URL", "KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL"),
+            "resolver": ("KAMBA_CHR_RESOLVER_DB_URL",),
+        }
+        simples = ("AGR_INTERNAL", "AGR_PAINEL", "AGR_SCREENING", "COM_INTERNAL", "GWY_CANAIS", "HND_INTERNAL", "IDX_INTERNAL",
+                   "ONBOARDING_LOTE", "META_VERIFY")
+        cls.assinatura = secrets.token_bytes(32)
+        cls.doppler.projectos["kamba-llm-chaves"] = {"KAMBA_SECRET_LITELLM_SCREENING_KEY": cls.triagem}
+        return {
+            **{nome: url_da_base(papel) for papel, nomes in ligacoes.items() for nome in nomes},
+            **{n: v for n, v in os.environ.items() if re.fullmatch(r"KAMBA_SECRET_DB_\w+_PASSWORD|KAMBA_DB_NAME", n)},
+            "KAMBA_QUEUE_URL": node.url_da_fila(), "KAMBA_REDIS_URL": node.url_da_fila(), "KAMBA_COMMIT_SHA": "0" * 40,
+            **{f"KAMBA_SECRET_{n}_TOKEN": secrets.token_urlsafe(32) for n in simples},
+            **node.chaves_de_identidade(),
+            **{f"KAMBA_SECRET_KEK_{n}": _kek(f"kek-{n.lower().replace('_', '-')}") for n in (
+                "TOKEN_CLIENTE", "DADOS_DO_CASO", "TELEFONE_DO_CASO", "DOCUMENTOS_DA_LOJA", "CONTACTO_DONO")},
+            "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT": chave_de_32(), "KAMBA_SECRET_PEPPER_SMS_DESTINO": chave_de_32(),
+            "KAMBA_SECRET_SEGREDO_INTENTS": _kek("intents"), "KAMBA_SECRET_CHAVE_DA_LIGACAO_DE_DESCARGA": secrets.token_urlsafe(48),
+            "KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA": base64.b64encode(cls.assinatura).decode(),
+            "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL": cls.kassala.chave, "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS": cls.telefone,
+            "KAMBA_SECRET_LITELLM_MASTER_KEY": cls.litellm.mestra,
+            "KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN": cls.chatwoot.da_plataforma,
+            "KAMBA_SECRET_META_APP_SECRET": cls.app_secret, "KAMBA_META_APP_ID": cls.app_id,
+            "KAMBA_META_ES_CONFIG_ID": f"{secrets.randbelow(10**15):015d}", "ONBOARDING_ORIGEM": "https://ensaio.invalid",
+            **{f"KAMBA_SECRET_DOPPLER_{de}_{que}": cls.doppler.credencial(projecto, escreve=que == "ESCRITA")
+               for de, projecto in (("META_TOKENS", "kamba-meta-tokens"), ("ATENDIMENTO", "kamba-atendimento"),
+                                    ("LLM_CHAVES", "kamba-llm-chaves")) for que in ("LEITURA", "ESCRITA")},
+            "KAMBA_META_TOKENS_PROJECTO": "kamba-meta-tokens", "KAMBA_ATENDIMENTO_PROJECTO": "kamba-atendimento",
+            "KAMBA_STORAGE_ENDPOINT": f"http://127.0.0.1:{cls.armazem.server_address[1]}", "KAMBA_STORAGE_BUCKET": "ensaio",
+            "KAMBA_STORAGE_REGION": "ao-1", "KAMBA_STORAGE_DESTINO_COUNTRY": "AO", "KAMBA_STORAGE_DESTINO_PROVIDER": "ensaio",
+            **{f"KAMBA_SECRET_STORAGE_{n}": secrets.token_hex(16) for n in (
+                "ACCESS_KEY_ID", "SECRET_ACCESS_KEY", "PAINEL_ACCESS_KEY_ID", "PAINEL_SECRET_ACCESS_KEY")},
+        }
+
+    # ------------------------------------------------------------------ o que se le para dizer onde parou
+
+    def ler(self, sql: str, *valores: object) -> list[tuple]:
+        cursor = self.admin.cursor()
+        cursor.execute(sql, valores)
+        return [tuple(linha) for linha in cursor.fetchall()]
+
+    def _onde_parou(self) -> str:
+        """O estado da loja e o fim dos registos de quem disse um erro."""
+        consultas = {
+            "caso": "SELECT fase, flags FROM platform.onboarding_case", "loja": "SELECT nome, estado FROM platform.tenants",
+            "documentos": "SELECT doc_tipo, resultado, flags FROM platform.kyc_check",
+            "uma pessoa": "SELECT tipo, estado, motivo_codigo FROM platform.review_case",
+            "guia": "SELECT estado, motivo, numero_confirmado, sincronizado, pagamento_lido FROM platform.onboarding_guia",
+            "canal": "SELECT estado, motivo_restricao FROM platform.tenant_channels",
+            "gates": "SELECT gate, ok, evidencia_ref FROM platform.onboarding_gate ORDER BY gate",
+            "produtos": "SELECT estado, criadas, por_publicar, relatorio::text FROM platform.catalog_imports",
+            "triagem": "SELECT sujeito_tipo, decisao, origem, regras FROM platform.screening_decision",
+            "teste": "SELECT resultado, causa FROM platform.onboarding_smoke",
+            "mortos": "SELECT tipo, consumer, erro FROM platform.events_dlq",
+        }
+        linhas = []
+        for nome, sql in consultas.items():
+            try:
+                linhas.append(f"{nome}: {self.ler(sql)}")
+            except Exception as erro:  # noqa: BLE001: e so diagnostico, e nao pode esconder a falha
+                linhas.append(f"{nome}: {type(erro).__name__} {str(erro)[:120]}")
+        linhas.append(f"saida recusada: {self.saida.recusados}; erros: {self.saida.erros + self.modelos.erros + self.chatwoot.erros}")
+        pedidos = [p for s in (self.saida, self.modelos) for p in s.pedidos]
+        linhas.append(f"aos terceiros: {dict.fromkeys(pedidos[-60:])}".replace(": None", ""))
+        for nome, processo in self.instalacao.processos.items():
+            maus = [x for x in processo.registo.read_text(encoding="utf-8", errors="replace").splitlines()
+                    if re.search(r'"level":\s*"?(error|warn|fatal|[56]0)|Traceback|Error', x)]
+            if maus or not processo.vivo():
+                linhas.append(f"--- {nome} ({'vivo' if processo.vivo() else 'morto'})\n" + "\n".join(x[:400] for x in maus[-6:]))
+        return "\n" + "\n".join(linhas)
+
+    def ate(self, passo: str, condicao, segundos: float = 60) -> None:
+        if not esperar_por(condicao, segundos):
+            self.fail(f"a loja parou em «{passo}»{self._onde_parou()}")
+
+    # ------------------------------------------------------------------ o dono
+
+    def pedir(self, metodo: str, caminho: str, corpo=None, tipo: str = "application/json") -> tuple[int, object]:
+        """Um pedido do navegador do dono, que guarda os *cookies*. So passa o que a borda de `staging` encaminha."""
+        self.assertEqual(borda.destinos(self.rotas, caminho.split("?")[0]), ["onboarding-web"], f"a borda nao encaminha {caminho}")
+        dados = json.dumps(corpo).encode() if isinstance(corpo, dict) else corpo
+        cabecalhos = {"content-type": tipo, "cookie": "; ".join(f"{n}={v}" for n, v in self.biscoitos.items())}
+        ligacao_http = urllib.request.Request(
+            f"http://127.0.0.1:{self.instalacao.portas['onboarding-web']}{caminho}", data=dados, method=metodo, headers=cabecalhos)
+        navegador = urllib.request.build_opener(_SemSeguir())
+        try:
+            with navegador.open(ligacao_http, timeout=120) as r:
+                codigo, lido, vindos = r.status, r.read(), r.headers.get_all("set-cookie") or []
+        except urllib.error.HTTPError as erro:
+            codigo, lido, vindos = erro.code, erro.read(), erro.headers.get_all("set-cookie") or []
+        self.biscoitos |= dict(b.split(";")[0].split("=", 1) for b in vindos)
+        try:
+            return codigo, json.loads(lido)
+        except ValueError:
+            return codigo, lido
+
+    def fazer(self, metodo: str, caminho: str, corpo=None, tipo: str = "application/json", codigo: int = 200):
+        visto, lido = self.pedir(metodo, caminho, corpo, tipo)
+        if visto != codigo:
+            self.fail(f"{metodo} {caminho}: {visto} {lido!r:.300}{self._onde_parou()}")
+        return lido
+
+    def codigo_do_sms(self, ja: int) -> str:
+        """O dono le o codigo no telefone: o SMS que chegou depois dos `ja` que la estavam."""
+        achados: list[str] = []
+
+        def chegou() -> bool:
+            achados[:] = re.findall(r"codigo de confirmacao e (\d+)", " ".join(self.kassala.do_telefone(self.telefone)[ja:]))
+            return bool(achados)
+
+        self.ate("o SMS com o codigo", chegou, 30)
+        return achados[-1]
+
+    # ------------------------------------------------------------------ o caminho
+
+    def test_da_aprovacao_a_primeira_resposta(self) -> None:
+        self.biscoitos: dict[str, str] = {}
+        self._a_kamba_publica_os_contratos()
+        self._o_dono_regista_se_e_entrega_os_documentos()
+        self._o_dono_aceita_os_contratos()
+        ligada = self._o_dono_liga_o_numero()
+        self._a_meta_sincroniza(ligada)
+        self._o_dono_confirma_o_cartao()
+        self._o_dono_poe_os_produtos()
+        try:
+            self._o_dono_faz_o_teste(ligada)
+            self._um_cliente_recebe_resposta()
+        except AssertionError as erro:  # o `Cliente` nao sabe dizer onde a loja parou
+            raise AssertionError(f"{erro}{self._onde_parou()}") from erro
+        self._nada_saiu_por_fora()
+
+    def _a_kamba_publica_os_contratos(self) -> None:
+        def propostos() -> bool:
+            return {t for (t,) in self.ler("SELECT tipo FROM platform.contract_proposal")} == set(CONTRATOS)
+
+        self.ate("os contratos que o lote propoe", propostos)
+        for tipo, versao in self.ler("SELECT tipo, versao FROM platform.contract_proposal"):
+            _, dito = na_consola("armindo", f"ver-contrato {tipo}", f"publicar-contrato {tipo} {versao} ja", "parecer do ensaio")
+            self.assertIn("publicado, e ja vale", dito)
+
+    def _o_dono_regista_se_e_entrega_os_documentos(self) -> None:
+        nif, token = f"5{self.semente:09d}", convite(self.assinatura)
+        pagina = self.fazer("GET", f"/entrar?c={token}").decode()
+        desafio, bits = re.search(r'data-desafio="([^"]+)" data-dificuldade="(\d+)"', pagina).groups()
+        aceite = self.fazer("POST", "/api/registo", {
+            "token": token, "nome_negocio": "Loja da Rita", "categoria": "moda", "nif": nif,
+            "telefone": f"+244{self.telefone}", "desafio": desafio,
+            "solucao": da_loja.TestDocumentosDaLoja.provar(desafio, int(bits)), "honeypot": "", "chave": secrets.token_hex(12)})
+        verificado = self.fazer("POST", "/api/otp/verificar", {"referencia": aceite["referencia"], "codigo": self.codigo_do_sms(0)})
+        self.assertEqual(verificado["veredicto"], "acertou")
+        [(self.registo, self.loja)] = self.ler(
+            "SELECT o.onboarding_id::text, c.tenant_id::text FROM platform.onboarding_otp o "
+            "JOIN platform.onboarding_case c ON c.id = o.onboarding_id ORDER BY o.usado_at DESC NULLS LAST LIMIT 1")
+        papel = documentos.Papeis(self.leitor, nif, self.semente)
+        for tipo in da_loja.TIPOS:
+            entregue = self.fazer("POST", f"/api/documentos/{tipo}", papel(tipo), "application/octet-stream")
+            self.assertTrue(entregue["aceite"], f"{tipo}: {entregue}")
+
+    def _etapa(self) -> str:
+        return self.fazer("GET", "/api/documentos")["etapa"]
+
+    def _o_dono_aceita_os_contratos(self) -> None:
+        self.ate("os documentos lidos", lambda: self._etapa() == "contratos")
+        recibos = {t: self.fazer("GET", f"/api/contratos/texto/{t}")["recibo"] for t in CONTRATOS}
+        ja = len(self.kassala.do_telefone(self.telefone))
+
+        def enviado() -> bool:  # o limite por telefone deixa passar um codigo por minuto
+            return self.fazer("POST", "/api/contratos/codigo", {})["enviado"]
+
+        self.ate("o codigo dos contratos", enviado, 90)
+        self.assertEqual(self.fazer("POST", "/api/contratos/aceite", {
+            "codigo": self.codigo_do_sms(ja), "poderes": True, "recibos": recibos}), {"aceite": True})
+
+    def _o_dono_liga_o_numero(self) -> dict[str, str]:
+        self.ate("a loja criada e a pagina de ligar o numero", lambda: self.pedir("GET", "/ligar")[0] == 200, 90)
+        resposta = self.fazer("POST", "/api/es/preflight", {
+            "versao_da_app": "2.24.17", "app_aberta_recentemente": True, "numero_em_whatsapp_pessoal": False,
+            "cartao_internacional": True, "dono_presente": True})
+        self.assertEqual((resposta["pode_abrir"], resposta["rota"]), (True, "coexistencia"), resposta)
+        self.fazer("POST", "/api/es/iniciar", {})
+        ligada = self.meta.ligar_no_popup(f"+244 {self.telefone}")
+        self.fazer("POST", "/api/es/concluir", ligada)
+        return ligada
+
+    def _aviso_da_meta(self, ligada: dict[str, str], campo: str, valor: dict) -> None:
+        """Um aviso assinado, ao `gwy`. So chega o que a loja subscreveu."""
+        conta = self.meta.contas[ligada["waba_id"]]
+        self.assertIn(campo, conta["campos"], "a loja nao subscreveu o campo, e a Meta nao o mandava")
+        valor = {"messaging_product": "whatsapp", "metadata": {
+            "display_phone_number": conta["telefone"], "phone_number_id": ligada["phone_number_id"]}} | valor
+        corpo = json.dumps({"object": "whatsapp_business_account", "entry": [
+            {"id": ligada["waba_id"], "time": int(time.time()), "changes": [{"field": campo, "value": valor}]}]}).encode()
+        assinatura = "sha256=" + hmac.new(self.app_secret.encode(), corpo, hashlib.sha256).hexdigest()
+        pedido = urllib.request.Request(
+            f"http://127.0.0.1:{self.instalacao.portas['gwy']}/wa/webhook", data=corpo, method="POST",
+            headers={"content-type": "application/json", "x-hub-signature-256": assinatura})
+        with urllib.request.urlopen(pedido, timeout=30) as resposta:
+            self.assertEqual(resposta.status, 200)
+
+    def _a_meta_sincroniza(self, ligada: dict[str, str]) -> None:
+        pedidos = self.meta.contas[ligada["waba_id"]]["sincronizacoes"]
+        self.ate("o pedido dos contactos a Meta", lambda: "smb_app_state_sync" in pedidos)
+        self._aviso_da_meta(ligada, "smb_app_state_sync", {"state_sync": [
+            {"type": "contact", "action": "add", "contact": {"full_name": "Cliente", "phone_number": "999000557001"},
+             "metadata": {"timestamp": str(int(time.time()))}}]})
+        self.ate("o pedido do historico a Meta", lambda: "history" in pedidos)
+        self._aviso_da_meta(ligada, "history", {"history": [{
+            "metadata": {"phase": 2, "chunk_order": 1, "progress": 100},
+            "threads": [{"id": "999000557001", "messages": [{"id": "m1", "type": "text", "text": {"body": "x"}}]}]}]})
+        self.ate("o numero verificado", lambda: self.fazer("GET", "/api/es/estado")["estado"] == "verificado")
+
+    def _o_dono_confirma_o_cartao(self) -> None:
+        self.fazer("POST", "/api/es/pagamento", {})
+
+        def verde() -> bool:
+            return self.ler("SELECT ok FROM platform.onboarding_gate WHERE gate = 'meta_pagamento' "
+                            "AND onboarding_id = %s", self.registo) == [(True,)]
+
+        self.ate("o cartao na Meta", verde)
+
+    def _o_dono_poe_os_produtos(self) -> None:
+        def entrou() -> bool:
+            return self.pedir("GET", "/painel/entrar")[0] == 303
+
+        self.ate("a entrada no painel", entrou, 30)
+        self.fazer("POST", "/painel/importacao?publicar=1", CATALOGO.encode(), "text/csv", codigo=202)
+
+    def _o_dono_faz_o_teste(self, ligada: dict[str, str]) -> None:
+        aberto: list[dict] = []
+
+        def abriu() -> bool:
+            codigo, lido = self.pedir("POST", "/painel/teste", b"")
+            aberto[:] = [lido] if codigo == 200 else []
+            return bool(aberto)
+
+        self.ate("a loja pronta para o teste", abriu, 120)
+        # O `Cliente` escreve ao `gwy` sem perguntar: sem o campo, a Meta nao mandava mensagem nenhuma.
+        self.assertIn("messages", self.meta.contas[ligada["waba_id"]]["campos"], "a loja nao subscreveu as mensagens")
+        loja = types.SimpleNamespace(PHONE_NUMBER_ID=ligada["phone_number_id"], WABA_ID=ligada["waba_id"])
+        self.rua = types.SimpleNamespace(
+            LOJA=loja, ler=self.ler, app_secret=self.app_secret, porta_do_gwy=self.instalacao.portas["gwy"],
+            chatwoot=self.chatwoot, enviados_ao_graph=self._recebidos)
+        dono = Cliente(self.rua)
+        dono.dizer("teste")
+        dono.dizer(botao="continuar")
+        entregues: dict[str, float] = {}
+        lidas: set[str] = set()
+
+        def activa() -> bool:
+            # A Meta confirma cada mensagem que chega ao telefone, e o dono le-a uns segundos depois. Uma entrega que chegue antes de
+            # o nosso envio ficar escrito perde-se (`outbound/estagio.ts`), e e a leitura que a diz outra vez.
+            for envio in dono.aceites():
+                mensagem = envio["mensagem"]
+                if mensagem not in entregues:
+                    entregues[mensagem] = time.monotonic()
+                    dono.entregar(mensagem)
+                elif mensagem not in lidas and time.monotonic() - entregues[mensagem] > 5:
+                    lidas.add(mensagem)
+                    dono.entregar(mensagem, "read")
+            return self.ler("SELECT t.estado, c.estado FROM platform.tenants t JOIN platform.tenant_channels c "
+                            "ON c.tenant_id = t.id WHERE c.waba_id = %s", ligada["waba_id"]) == [("ativo", "ativo")]
+
+        self.ate("o teste do dono e a activacao", activa, 90)
+
+    def _recebidos(self, numero: str, utilizador: str | None) -> list[dict]:
+        return [e for e in list(self.meta.envios) if numero == e["corpo"].get("to")
+                or (utilizador is not None and utilizador == e["corpo"].get("recipient"))]
+
+    def _um_cliente_recebe_resposta(self) -> None:
+        cliente = Cliente(self.rua)
+        cliente.consentir()
+        cliente.dizer("Bom dia, tem camisa?")
+        self.ate("a resposta ao cliente", lambda: any("Camisa de linho" in json.dumps(e["corpo"]) for e in cliente.aceites()), 60)
+        cliente.exigir_substitutas()
+
+    def _nada_saiu_por_fora(self) -> None:
+        self.assertEqual(self.saida.recusados, [], "um servico pediu um destino que o proxy de staging nao deixa")
+        self.assertEqual(self.saida.erros + self.modelos.erros + self.chatwoot.erros, [])
+        self.assertTrue(all(p.vivo() for p in self.instalacao.processos.values()))
+        segredos = {v for n, v in self.instalacao.cofre.items() if n.startswith("KAMBA_SECRET_") and len(v) >= 16}
+        segredos |= {v for p in self.doppler.projectos.values() for v in p.values()}
+        for nome, processo in self.instalacao.processos.items():
+            escrito = processo.registo.read_text(encoding="utf-8", errors="replace")
+            self.assertFalse([1 for s in segredos | {self.telefone} if s in escrito], f"{nome}: um segredo ou o telefone no registo")
+
+
+class _SemSeguir(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_args: object) -> None:
+        return None
