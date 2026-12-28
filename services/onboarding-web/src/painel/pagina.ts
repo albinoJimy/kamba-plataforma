@@ -746,9 +746,9 @@ export function paginaSemSessao(nonce: string): string {
   return `<!doctype html><html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar — KAMBÁ</title>${estilo(nonce)}</head>
 <body><h1>Entrar no painel</h1><p>A sua sessão terminou ou não existe. Entre outra vez com o código que recebe por SMS.</p>
-<form id="pedir" class="cartao"><label>Telefone <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
+<form id="pedir" method="post" class="cartao"><label>Telefone <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
 <button type="submit">Receber código</button></form>
-<form id="conferir" class="cartao" hidden><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
+<form id="conferir" method="post" class="cartao" hidden><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Entrar</button></form>
 <p id="saida" role="status"></p>
 <script nonce="${escapar(nonce)}">${GUIAO_DA_REENTRADA}</script></body></html>`;
@@ -782,7 +782,7 @@ export function paginaDoCodigoDaLigacao(nonce: string, bilhete: string): string 
     nonce,
     "Ligar o número",
     `<p>Mandámos um código por SMS para o telefone com que se registou. Escreva-o para continuar.</p>
-<form id="conferir" class="cartao" data-bilhete="${escapar(bilhete)}"><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
+<form id="conferir" method="post" class="cartao" data-bilhete="${escapar(bilhete)}"><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Continuar</button></form><p id="saida" role="status"></p>`,
     `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIGACAO}</script>`,
   );

@@ -252,7 +252,7 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
     metricas.pedido("troca_estado");
     const t = opcoes.troca;
     // Um navegador recebe a página, e o resto o estado em JSON.
-    const n = (c.req.header("accept") ?? "").includes("text/html") ? nonce() : null;
+    const n = c.req.header("accept")?.includes("text/html") === true ? nonce() : null;
     if (t === undefined) {
       falhou("troca_estado", "indisponivel");
       return n === null ? json({ erro: "indisponivel" }, 503) : html(paginaNaoEncontrada(n), 503, n);

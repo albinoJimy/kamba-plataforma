@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.312"
+versao_dicionario: "1.313"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -37181,6 +37181,40 @@ entradas:
       - "texto_diferente"
       - "sem_motivo"
       - "outro"
+    variantes_literais: []
+  - seccao: "3.188"
+    conceito: "A página"
+    canonico: "GET /painel/telefone com text/html no Accept"
+    literais:
+      - "Accept"
+    nomes:
+      - "Accept"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.188"
+    conceito: "Quem pediu a troca"
+    canonico: "daqui, na VistaDaTroca"
+    literais:
+      - "daqui"
+      - "VistaDaTroca"
+    nomes:
+      - "daqui"
+      - "VistaDaTroca"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.188"
+    conceito: "O número novo, escrito por quem conclui"
+    canonico: "novo, no corpo do POST /painel/telefone/verificar com numero: antigo"
+    literais:
+      - "novo"
+      - "numero: antigo"
+    nomes:
+      - "novo"
+      - "numero"
+      - "antigo"
+    nomes_nota:
+      - "novo"
+      - "novo_diferente"
     variantes_literais: []
   - seccao: "3.189"
     conceito: "O número dos SMS que é de antes da troca"
