@@ -3,7 +3,7 @@
  *
  * ```text
  * cofre_sem_dono          gauge   as que passaram a margem e continuam no cofre
- * cofre_sem_dono_ligado   gauge   1 se este processo as procura; sem o token de leitura do projecto, 0
+ * cofre_sem_dono_ligado   gauge   1 se há o que procurar; sem o token de leitura e sem nenhuma ligação tentada, 0
  * ```
  *
  * **Só conta.** Revogar pede três coisas juntas: `KAMBA_COFRE_SEM_DONO=revogar`, o *token* de escrita do
@@ -12,6 +12,9 @@
  *
  * Uma volta que falha tira a primeira série, e a regra `cofre_sem_dono_por_medir` vê a falta. Nem o registo
  * nem as métricas levam um nome: quais são lê-se na `platform.cofre_sem_dono`.
+ *
+ * Sem o *token* de leitura não há volta. Enquanto nenhuma loja tentou ligar o número, o projecto está vazio e
+ * isso é o normal; a partir da primeira tentativa é uma contagem que falta, e a mesma regra avisa.
  */
 
 import type { Logger } from "@kamba/core-ts/logger";
@@ -36,6 +39,9 @@ export const INTERVALO_DO_SEM_DONO_MS = 6 * 3_600_000;
 export const VARIAVEL_DO_SEM_DONO = "KAMBA_COFRE_SEM_DONO";
 
 type Registo = Pick<Logger, "info" | "warn" | "error">;
+
+/** Alguma loja já tentou ligar o número pelo Embedded Signup, e pode ter deixado um segredo no projecto. */
+export const SQL_HOUVE_LIGACAO = "SELECT EXISTS (SELECT 1 FROM platform.channel_onboarding) AS houve";
 
 /** As portas da volta, ou `null` sem o *token* de leitura do projecto. */
 export async function semDonoDoCofre(o: {
@@ -101,12 +107,23 @@ export class MetricaDoSemDono {
     }
   }
 
+  /** A volta de quem não tem o *token* de leitura: diz se já faz falta. Nunca levanta. */
+  async semLeitura(sql: PortasDoSemDono["sql"], log: Registo): Promise<void> {
+    try {
+      const { rows } = await sql.query<{ houve: boolean }>(SQL_HOUVE_LIGACAO);
+      this.#ligado = rows[0]?.houve === true;
+      if (this.#ligado) log.error({ outcome: "cofre_sem_dono_falhou", error_code: "sem_token_de_leitura" });
+    } catch (erro) {
+      log.error({ outcome: "cofre_sem_dono_falhou", error_code: erro instanceof Error ? erro.name : "desconhecido" });
+    }
+  }
+
   exposicao(): string {
     const contagem = this.#maduros === null ? "" : `cofre_sem_dono ${this.#maduros}\n`;
     return (
       "# HELP cofre_sem_dono Credenciais do cofre que nada na base aponta ha pelo menos 24 horas.\n# TYPE cofre_sem_dono gauge\n" +
       contagem +
-      "# HELP cofre_sem_dono_ligado 1 se este processo procura as credenciais sem dono.\n# TYPE cofre_sem_dono_ligado gauge\n" +
+      "# HELP cofre_sem_dono_ligado 1 se ha credenciais sem dono a procurar neste ambiente.\n# TYPE cofre_sem_dono_ligado gauge\n" +
       `cofre_sem_dono_ligado ${this.#ligado ? 1 : 0}\n`
     );
   }
