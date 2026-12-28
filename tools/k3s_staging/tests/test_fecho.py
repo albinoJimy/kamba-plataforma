@@ -188,7 +188,7 @@ class TestNoGuiao(unittest.TestCase):
                 if confirma.search(funcao):
                     vistas += 1
                     self.assertIn("dar_tempo(", funcao[:confirma.search(funcao).start()], f"{ficheiro.name}: {funcao[:40]}")
-        self.assertEqual(vistas, 6)
+        self.assertEqual(vistas, 7)
         regras = (RAIZ / "packages/core-ts/src/trust/regras.ts").read_text(encoding="utf-8")
         limiar = int(re.search(r"segundosDeConfirmacao: (\d+)", regras).group(1))
         self.assertGreater(int(re.search(r"(?m)^SEGUNDOS_ATE_CONFIRMAR = (\d+)$", stock.MEDICAO).group(1)), limiar)
