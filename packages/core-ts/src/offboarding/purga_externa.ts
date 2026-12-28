@@ -53,7 +53,7 @@ export type UnidadeDaPurgaExterna = (typeof UNIDADES_DA_PURGA_EXTERNA)[number];
  * `kamba_core.retencao.politica`. Um ensaio do `py-core` confronta-as com estas.
  */
 export const CLASSE_DA_PURGA = "relacao";
-export const VERSAO_DA_POLITICA_DA_PURGA = "2026-12-28.1";
+export const VERSAO_DA_POLITICA_DA_PURGA = "2026-12-28.2";
 
 /** As portas de fora: a Platform API do Chatwoot e a fila. */
 export interface PortasDaPurgaExterna {
