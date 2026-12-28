@@ -987,7 +987,7 @@ groups:
         for: 0m
         keep_firing_for: 15m
         labels:
-          severity: P2
+          severity: P3
           componente: agr
         annotations:
           resumo: Ha lojas que gastaram 80 por cento ou mais do limite do modelo. Que lojas sao, diz o registo do onboarding-lote.

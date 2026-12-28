@@ -6,19 +6,19 @@
  * ```
  *
  * O gasto lê-se no LiteLLM, que é quem impõe o tecto, e não na `dat.llm_call_log`: somam coisas diferentes. A
- * métrica não leva a loja (`OBS-I`); quem é vai ao registo, uma vez por cada vez que muda de estado e outra
- * depois de um reinício deste processo. A chave do screening tem o alerta dela (`screening_gasto_alto`).
+ * métrica não leva a loja (`OBS-I`); quem é vai ao registo quando muda de estado, e depois uma vez por dia
+ * enquanto lá estiver: o alerta dura semanas, e o registo roda. A chave do screening tem o alerta dela (`screening_gasto_alto`).
  *
  * Uma leitura que falha tira a série, e a regra `orcamento_do_modelo_por_medir` vê a falta.
  */
 
 import type { Logger } from "@kamba/core-ts/logger";
-import { ChaveDoLlmPeloProxy, type OrcamentoDeUmaLoja } from "@kamba/core-ts/offboarding";
+import { ChaveDoLlmPeloProxy, LiteLlmRecusouError, type OrcamentoDeUmaLoja } from "@kamba/core-ts/offboarding";
 import type { SecretProvider } from "@kamba/core-ts/secrets";
 
 const VARIAVEL_DO_LLM = "KAMBA_LLM_PROXY_URL";
 
-/** De quanto em quanto tempo se lê. O ciclo do tecto é de 30 dias. ***Proposta***. */
+/** De quanto em quanto tempo se lê. O proxy recomeça o gasto no dia 1 de cada mês. ***Proposta***. */
 export const INTERVALO_DOS_ORCAMENTOS_MS = 300_000;
 
 /** A fracção do tecto que avisa: o `LIMIAR_DE_ALERTA` do `infra/llm/chaves.py`. */
@@ -38,29 +38,41 @@ export function estadoDoOrcamento(o: Pick<OrcamentoDeUmaLoja, "gasto" | "tecto">
   return o.gasto >= o.tecto * LIMIAR_DO_ORCAMENTO ? "perto" : null;
 }
 
+/** O estado HTTP separa a chave mestra errada (401) de uma chave de loja que não se lê (200). */
+function codigoDoErro(erro: unknown): string {
+  if (erro instanceof LiteLlmRecusouError) return `litellm_${erro.estado}`;
+  return erro instanceof Error ? erro.name : "leitura_falhou";
+}
+
 export class OrcamentosDasLojas {
-  #ditos: ReadonlyMap<string, EstadoDoOrcamento> = new Map();
+  #ditos: ReadonlyMap<string, string> = new Map();
   #valores: Readonly<Record<EstadoDoOrcamento, number>> | null = null;
 
-  async ler(orcamentos: () => Promise<readonly OrcamentoDeUmaLoja[]>, log: Pick<Logger, "warn" | "error">): Promise<void> {
+  async ler(
+    orcamentos: () => Promise<readonly OrcamentoDeUmaLoja[]>,
+    log: Pick<Logger, "warn" | "error">,
+    agora: Date = new Date(),
+  ): Promise<void> {
     let lidos: readonly OrcamentoDeUmaLoja[];
     try {
       lidos = await orcamentos();
     } catch (erro) {
       this.#valores = null;
-      log.error({ outcome: "orcamentos_por_ler", error_code: erro instanceof Error ? erro.name : "leitura_falhou" });
+      log.error({ outcome: "orcamentos_por_ler", error_code: codigoDoErro(erro) });
       return;
     }
-    const agora = new Map<string, EstadoDoOrcamento>();
+    const dia = agora.toISOString().slice(0, 10);
+    const ditos = new Map<string, string>();
     const valores = { perto: 0, esgotado: 0 };
     for (const o of lidos) {
       const estado = estadoDoOrcamento(o);
       if (estado === null) continue;
       valores[estado] += 1;
-      agora.set(o.tenantId, estado);
-      if (this.#ditos.get(o.tenantId) !== estado) log.warn({ tenant_id: o.tenantId, outcome: `orcamento_do_modelo_${estado}` });
+      const dito = `${estado} ${dia}`;
+      ditos.set(o.tenantId, dito);
+      if (this.#ditos.get(o.tenantId) !== dito) log.warn({ tenant_id: o.tenantId, outcome: `orcamento_do_modelo_${estado}` });
     }
-    this.#ditos = agora;
+    this.#ditos = ditos;
     this.#valores = valores;
   }
 
@@ -75,7 +87,7 @@ export class OrcamentosDasLojas {
 /** A do processo, como as `RETIDOS`. */
 export const ORCAMENTOS = new OrcamentosDasLojas();
 
-/** Quem lê os orçamentos. A chave mestra lê-se a cada volta: uma rotação não pede reinício. */
+/** Quem lê os orçamentos. */
 export function leitorDosOrcamentos(o: {
   readonly cofre: SecretProvider;
   readonly env: Readonly<Record<string, string | undefined>>;

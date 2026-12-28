@@ -166,7 +166,7 @@ hoje é uma linha na saída do comando e uma coluna no painel.
 | Custo LLM medido por conversa (e não rateado) | devolvido: as três saídas da nota do custo da `0024` |
 | Fonte PostgreSQL do Grafana, papel de leitura próprio e VPN | deploy do KAM-080 (o Grafana está pendente pela licença) |
 | Alertas de *free tier* a 80% e 100% | KAM-023 (`meta_free_tier_used_ratio` sem serviço que a sirva) |
-| Alerta de orçamento LLM diário a 80% por tenant | KAM-030, feito pelo KAM-571 sobre o tecto de 30 dias, que é o que a chave tem, e não sobre um dia |
+| Alerta de orçamento LLM diário a 80% por tenant | KAM-030, feito pelo KAM-571 sobre o tecto mensal, que é o que a chave tem, e não sobre um dia |
 | Reconciliação em *staging* com 7 dias de tráfego | quando houver *staging* (KAM-075) |
 | A decisão da H6 | KAM-109 |
 

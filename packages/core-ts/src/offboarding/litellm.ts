@@ -83,7 +83,7 @@ export interface OrcamentoDeUmaLoja {
   readonly tecto: number;
 }
 
-const ALIAS_DE_UMA_LOJA = /^tenant-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+const ALIAS_DE_UMA_LOJA = /^tenant-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 
 export class ChaveDoLlmPeloProxy implements ChaveDeLlm {
   readonly #base: string;
@@ -134,16 +134,19 @@ export class ChaveDoLlmPeloProxy implements ChaveDeLlm {
 
   /**
    * O gasto de cada loja (KAM-571). Uma chave sem tecto, ou com ele a zero, não entra: a segunda está cortada de
-   * propósito. **Um gasto que não se lê lança**: contá-lo como zero era calar o aviso.
+   * propósito. **Um gasto ou um tecto que não se lê lança**: saltá-lo era calar o aviso.
    */
   async orcamentosDasLojas(): Promise<readonly OrcamentoDeUmaLoja[]> {
     const lidos: OrcamentoDeUmaLoja[] = [];
     for (const chave of await this.#listar()) {
       const tenantId = ALIAS_DE_UMA_LOJA.exec(String(chave["key_alias"]))?.[1];
       const tecto = chave["max_budget"];
-      if (tenantId === undefined || typeof tecto !== "number" || tecto <= 0) continue;
+      if (tenantId === undefined || tecto === null || tecto === undefined) continue;
       const gasto = chave["spend"];
-      if (typeof gasto !== "number" || !Number.isFinite(gasto)) throw new LiteLlmRecusouError(200, "uma chave veio sem o spend");
+      if (typeof tecto !== "number" || typeof gasto !== "number" || !Number.isFinite(tecto) || !Number.isFinite(gasto)) {
+        throw new LiteLlmRecusouError(200, "uma chave veio com o spend ou o max_budget ilegível");
+      }
+      if (tecto <= 0) continue;
       lidos.push({ tenantId, gasto, tecto });
     }
     return lidos;

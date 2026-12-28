@@ -31,7 +31,7 @@ test("avisa aos 80 %, e o tecto exacto já é esgotado", () => {
     [null, null, "perto", "perto", "esgotado", "esgotado"]);
 });
 
-test("a métrica conta por estado e o registo diz a loja, uma vez por mudança", async () => {
+test("a métrica conta por estado e o registo diz a loja, quando muda e uma vez por dia", async () => {
   const m = new OrcamentosDasLojas();
   const r = registo();
   assert.deepEqual(series(m), [], "sem leitura não há série");
@@ -43,6 +43,11 @@ test("a métrica conta por estado e o registo diz a loja, uma vez por mudança",
   await m.ler(async () => [loja(A, 7.4), loja(B, 1)], r.log);
   assert.deepEqual(r.ditas(), [`orcamento_do_modelo_esgotado ${A}`]);
   assert.deepEqual(series(m), ['llm_orcamento_lojas{estado="perto"} 0', 'llm_orcamento_lojas{estado="esgotado"} 1']);
+  // O alerta dura semanas: no dia seguinte a loja volta ao registo, e uma vez só.
+  const amanha = new Date(Date.now() + 86_400_000);
+  await m.ler(async () => [loja(A, 7.4)], r.log, amanha);
+  await m.ler(async () => [loja(A, 7.4)], r.log, amanha);
+  assert.deepEqual(r.ditas(), [`orcamento_do_modelo_esgotado ${A}`]);
   // O ciclo recomeça, e o seguinte volta a avisar.
   await m.ler(async () => [loja(A, 0), loja(B, 1)], r.log);
   await m.ler(async () => [loja(A, 6), loja(B, 1)], r.log);
@@ -61,7 +66,7 @@ test("uma leitura que falha tira a série, não cita o proxy e não repete o avi
   assert.deepEqual(r.ditas(), []);
 });
 
-test("do ambiente ao proxy: só as lojas com tecto, e a chave mestra relida a cada volta", async () => {
+test("do ambiente ao proxy: só as lojas com tecto, e um valor ilegível lança", async () => {
   const p = new LiteLlmFalso();
   p.chaves.push(
     { key_alias: `tenant-${A}`, max_budget: 7.35, spend: 6 },
@@ -79,10 +84,15 @@ test("do ambiente ao proxy: só as lojas com tecto, e a chave mestra relida a ca
   }) as typeof fetch;
   const ler = leitorDosOrcamentos({ cofre: new EnvSecretProvider({ ambiente: "prod", env }), env, buscar });
   assert.deepEqual(await ler(), [{ tenantId: A, gasto: 6, tecto: 7.35 }]);
-  env["KAMBA_SECRET_LITELLM_MASTER_KEY"] = "m2";
-  await ler();
-  assert.deepEqual(chaves, ["Bearer m1", "Bearer m2"]);
-  p.chaves[0]!["spend"] = undefined;
-  await assert.rejects(ler(), /spend/);
+  assert.deepEqual(chaves, ["Bearer m1"]);
+  for (const mau of [{ spend: undefined }, { max_budget: "7.35" }]) {
+    const boa = { ...p.chaves[0]! };
+    Object.assign(p.chaves[0]!, mau);
+    await assert.rejects(ler(), /ilegível/);
+    const r = registo();
+    await new OrcamentosDasLojas().ler(ler, r.log);
+    assert.deepEqual(r.ditas(), ["orcamentos_por_ler litellm_200"]);
+    p.chaves[0] = boa;
+  }
   await assert.rejects(leitorDosOrcamentos({ cofre: new EnvSecretProvider({ ambiente: "prod", env }), env: {}, buscar })(), /KAMBA_LLM_PROXY_URL/);
 });

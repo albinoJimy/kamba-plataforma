@@ -332,7 +332,10 @@ async function principal(): Promise<void> {
     lerAReleitura();
     // KAM-571: as lojas que estão a acabar o tecto de gasto do modelo.
     const orcamentos = leitorDosOrcamentos({ cofre: new EnvSecretProvider({ ambiente: config.ambiente }), env: process.env });
-    const lerOrcamentos = (): void => void ORCAMENTOS.ler(orcamentos, log);
+    let orcamentosEmCurso: Promise<void> | null = null;
+    const lerOrcamentos = (): void => {
+      orcamentosEmCurso ??= ORCAMENTOS.ler(orcamentos, log).finally(() => (orcamentosEmCurso = null));
+    };
     setInterval(lerOrcamentos, INTERVALO_DOS_ORCAMENTOS_MS).unref();
     lerOrcamentos();
     // KAM-514: as credenciais do cofre que nada na base aponta. Uma volta de cada vez; por omissão só conta.

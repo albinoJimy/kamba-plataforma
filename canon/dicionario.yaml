@@ -38113,6 +38113,7 @@ entradas:
       - "estado"
     nomes_nota:
       - "perto"
+      - "d"
       - "esgotado"
     variantes_literais: []
   - seccao: "3.203"

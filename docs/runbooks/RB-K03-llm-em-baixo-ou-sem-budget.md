@@ -5,8 +5,8 @@
 | ID | **RB-K03** |
 | Versão | 1.5 |
 | Cenário | Os turnos do agente ficam lentos ou param, a fila de entrada ou a do agente cresce, ou o orçamento de LLM de um *tenant* esgota |
-| Severidade | **P2** (filas, latência e tecto por loja), **P3** (chamada recusada) |
-| Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2), `orcamento_do_modelo_perto`, `orcamento_do_modelo_esgotado` e `orcamento_do_modelo_por_medir` (P2) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
+| Severidade | **P2** (filas, latência e tecto esgotado), **P3** (aviso aos 80% e chamada recusada) |
+| Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2), `orcamento_do_modelo_esgotado` (P2), `orcamento_do_modelo_por_medir` (P2), `orcamento_do_modelo_perto` (P3) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
 | Gatilho manual | `alvo_em_baixo` com `job="agr"` (o RB-K01 encaminha para aqui); uma PME diz que o bot demora ou responde só com menus |
 | Nível de degradação | **N1** (LLM lento: *fallback*) ou **N2** (LLM indisponível: fluxo determinístico) — doc 09 §12 |
 | Dono | Engenharia de agentes, com Plataforma/SRE |
@@ -58,7 +58,7 @@ Quatro factos medidos que, hoje, explicam estes alertas antes de o LLM os explic
 | `llm_sem_budget` | apareceu um `agr_llm_erros_total{resultado="budget_exhausted"}` | orçamento esgotado — **ou** consumo anómalo, que é o [RB-K09](RB-K09-flood-e-denial-of-wallet.md) | §3.3 |
 | `orcamento_do_modelo_perto` | uma loja gastou 80% ou mais do tecto | consumo normal de uma loja activa, **ou** anómalo | §3.3 |
 | `orcamento_do_modelo_esgotado` | o gasto de uma loja chegou ao tecto | o aviso anterior ficou sem resposta | §3.3 |
-| `orcamento_do_modelo_por_medir` | falta a `llm_orcamento_lojas` durante 15 min | o `litellm` em baixo ou a chave mestra errada | §3.3 |
+| `orcamento_do_modelo_por_medir` | falta a `llm_orcamento_lojas` durante 15 min | o `litellm` ou o `onboarding-lote` em baixo, ou a chave mestra errada | §3.3 |
 | `alvo_em_baixo{job="agr"}` | o AGR não responde ao `/metrics` | processo em baixo | §3.4 |
 
 Os dois limites que as regras confessam: as filas medem **profundidade** e não a idade
@@ -167,13 +167,16 @@ docker logs --since 30m kamba-prod-agr-1
 3. Até a decisão sair, o turno sem orçamento degrada para **N2** (motivo `budget`) e o
    cliente recebe o menu determinístico e o caminho para humano.
 4. **Que loja é.** O `orcamento_do_modelo_perto` avisa aos 80% e o `orcamento_do_modelo_esgotado` quando o
-   gasto chega ao tecto. Nenhum diz a loja; di-la o registo, quando ela muda de estado ou o processo arranca:
+   gasto chega ao tecto. **Hoje só se vêem abrindo o Alertmanager**: P2 e P3 não saem por SMS nem por outro
+   canal. Nenhum diz a loja; di-la o registo, quando ela muda de estado e uma vez por dia enquanto lá estiver
+   (`não verificado`):
 
    ```bash
-   docker logs --since 24h kamba-prod-onboarding-lote-1 2>&1 | grep orcamento_do_modelo_
+   kubectl -n kamba logs deploy/onboarding-lote --since=25h | grep orcamento_do_modelo_
    ```
 
-   Aos 80% a loja ainda responde bem: é a altura de decidir se o limite sobe. O `llm_sem_budget` só sai
+   Aos 80% a loja ainda responde bem. Antes de subir o limite, ver a data: o LiteLLM recomeça o gasto de
+   **todas** as chaves no dia 1 de cada mês, às 00:00 UTC, e não 30 dias depois de a chave nascer. O `llm_sem_budget` só sai
    depois de um cliente ser atendido sem modelo; quantas vezes, por loja, está na base:
 
    ```sql
@@ -182,8 +185,10 @@ docker logs --since 30m kamba-prod-agr-1
     GROUP BY tenant_id ORDER BY 2 DESC;
    ```
 
-   O `orcamento_do_modelo_por_medir` diz que o `onboarding-lote` não consegue ler o proxy: ver o `outcome`
-   `orcamentos_por_ler` no mesmo registo, e se o `litellm` responde.
+   O `orcamento_do_modelo_por_medir` diz que o `onboarding-lote` não lê o proxy, ou está em baixo. No mesmo registo,
+   `orcamentos_por_ler` traz o motivo: `litellm_401` é a chave mestra (depois de a rodar, reiniciar o
+   `onboarding-lote`); `litellm_200` é uma chave de loja com o gasto ou o tecto ilegível, que pára a leitura de
+   todas; outro valor é o `litellm` sem responder.
 5. A chave do *screening* é uma só para todas as lojas: esgotada, os produtos novos que precisem
    dele ficam por publicar em todas. Sobe-se com `python infra/llm/chaves.py provisionar-screening`.
 6. Depois de mudar o `precos.yaml`, em *compose*, recria-se o proxy (`up -d --force-recreate
@@ -202,7 +207,7 @@ docker logs --since 30m kamba-prod-agr-1
 - `agr_queue_depth` e `inbound_queue_depth` a 0, ou a descer, sem o alerta (§2, ponto 1);
 - `agr_turn_latency_ms` abaixo de 8000 com turnos a acontecer;
 - `sum by (resultado) (increase(agr_llm_erros_total[15m]))` sem resultado — o contador só conta **falhas** (`llm/cliente.py`), e o AGR não emite séries a zero, pelo que «sem resultado» é «nenhuma falha em 15 min»; e, na consulta do §2, ponto 4, o `resultado` dominado por `ok`;
-- `amtool --alertmanager.url=http://127.0.0.1:9093 alert query` sem os quatro alertas
+- `amtool --alertmanager.url=http://127.0.0.1:9093 alert query` sem os sete alertas
   deste runbook, e os silêncios expirados.
 
 ## 5. Escalamento

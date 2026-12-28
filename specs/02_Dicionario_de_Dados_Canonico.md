@@ -7424,8 +7424,8 @@ estão em `tickets/KAM-548.md` e em `../docs/evidencia/KAM-548.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Lojas a acabar o tecto | `llm_orcamento_lojas{estado}` | — | *proposta*. `perto`: gasto de 80% ou mais do tecto da chave, no ciclo de 30 dias; `esgotado`: o gasto chegou ao tecto, e o proxy recusa. Conta lojas, sem dizer quais; a chave do *screening* não entra |
-| A loja que mudou de estado, no registo | `outcome` `orcamento_do_modelo_perto` e `orcamento_do_modelo_esgotado`, com `tenant_id` | — | *proposta*. Uma linha por mudança, e outra depois de um reinício. `orcamentos_por_ler` quando a leitura falha |
+| Lojas a acabar o tecto | `llm_orcamento_lojas{estado}` | — | *proposta*. `perto`: gasto de 80% ou mais do tecto da chave no mês (o `30d` do LiteLLM recomeça no dia 1, 00:00 UTC); `esgotado`: o gasto chegou ao tecto, e o proxy recusa. Conta lojas, sem dizer quais; a chave do *screening* não entra |
+| A loja que mudou de estado, no registo | `outcome` `orcamento_do_modelo_perto` e `orcamento_do_modelo_esgotado`, com `tenant_id` | — | *proposta*. Uma linha por mudança, e uma por dia enquanto durar. `orcamentos_por_ler` quando a leitura falha |
 
 ## 4. Itens que continuam por decidir
 

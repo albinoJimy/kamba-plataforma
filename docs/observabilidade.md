@@ -135,7 +135,7 @@ A aritmética, porque é fácil de errar e eu errei-a: as 8 regras cobrem **4 da
 | `fila_de_entrada_a_crescer` | P2 | linha 2 | RB-K03 | Mede **profundidade**, não a idade do mais antigo |
 | `fila_do_agente_a_crescer` | P2 | linha 2 | RB-K03 | Idem, do lado do AGR |
 | `latencia_de_resposta_alta` | P2 | linha 3 | RB-K03 | **Último** valor com guarda de trânsito, não um p95 |
-| `llm_sem_budget` | P3 | linha 10 | RB-K03 | Dispara no **esgotamento**, não aos 80% |
+| `llm_sem_budget` | P3 | linha 10 | RB-K03 | Dispara no **esgotamento**, não aos 80%; aos 80% do tecto mensal dispara o `orcamento_do_modelo_perto` (KAM-571) |
 | `degradacao_acima_do_limiar` | P2 | **não** (KAM-037) | `degradacao-do-agr.md` | Fiel |
 | `disjuntor_do_llm_aberto` | P2 | **não** (KAM-037) | `degradacao-do-agr.md` | Fiel |
 

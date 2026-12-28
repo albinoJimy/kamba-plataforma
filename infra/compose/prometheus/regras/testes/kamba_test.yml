@@ -1193,7 +1193,7 @@ tests:
         alertname: orcamento_do_modelo_perto
         exp_alerts:
           - exp_labels:
-              severity: P2
+              severity: P3
               componente: agr
             exp_annotations:
               resumo: "Ha lojas que gastaram 80 por cento ou mais do limite do modelo. Que lojas sao, diz o registo do onboarding-lote."
@@ -1210,6 +1210,30 @@ tests:
             exp_annotations:
               resumo: "Ha lojas com o limite do modelo esgotado. Respondem so com menus ate o ciclo recomecar ou alguem o subir."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+      - eval_time: 28m
+        alertname: orcamento_do_modelo_perto
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: agr
+            exp_annotations:
+              resumo: "Ha lojas que gastaram 80 por cento ou mais do limite do modelo. Que lojas sao, diz o registo do onboarding-lote."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+      - eval_time: 30m
+        alertname: orcamento_do_modelo_perto
+        exp_alerts: []
+      - eval_time: 38m
+        alertname: orcamento_do_modelo_esgotado
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+            exp_annotations:
+              resumo: "Ha lojas com o limite do modelo esgotado. Respondem so com menus ate o ciclo recomecar ou alguem o subir."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+      - eval_time: 40m
+        alertname: orcamento_do_modelo_esgotado
+        exp_alerts: []
       - eval_time: 45m
         alertname: orcamento_do_modelo_perto
         exp_alerts: []
@@ -1221,10 +1245,10 @@ tests:
         exp_alerts: []
 
   - interval: 1m
-    name: "orcamento do modelo sem serie: TEM de disparar o por_medir, e so ele"
+    name: "orcamento do modelo sem serie: TEM de disparar o por_medir, e so ele, e calar-se quando volta"
     input_series:
-      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
-        values: '1x60'
+      - series: 'llm_orcamento_lojas{job="onboarding-lote",instance="onboarding-lote:3014",estado="perto"}'
+        values: '_x20 0x30'
     alert_rule_test:
       - eval_time: 14m
         alertname: orcamento_do_modelo_por_medir
@@ -1243,6 +1267,9 @@ tests:
         exp_alerts: []
       - eval_time: 15m
         alertname: orcamento_do_modelo_esgotado
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: orcamento_do_modelo_por_medir
         exp_alerts: []
 
   # KAM-530.
