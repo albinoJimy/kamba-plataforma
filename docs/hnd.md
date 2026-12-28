@@ -300,7 +300,18 @@ dela no cofre. Antes caía na recusa e cancelava-se, com o cliente em `humano` �
 É igual quando a falta só se descobre na reabertura: a passagem que degradou com o cofre em baixo passa a um *job*
 próprio, `abertura:por_configurar:<handoff_id>`.
 
-**Um limite:** só o Vendedor lê o evento. Numa loja que só tenha Serviços, que ainda não está ligado em lado nenhum, o
+**O cliente lê o texto com que a passagem foi pedida, mesmo que ela só abra mais tarde** (KAM-476). Ao degradar, o texto e o
+`event_id` que a pediu ficam na `platform.handoffs`, sob a RLS, e nunca na carga da fila nem no registo. Depois de reabrir:
+
+- sem `event_id`, foi o cliente a pedir um colega, e o texto sai como está;
+- com `event_id`, o HND pergunta ao AGR se ainda é verdade (`POST /internal/handoff-message`). Se já não é, ou se o AGR não responde
+  em 8 s, sai o genérico;
+- com a janela de 24 h fechada não sai nada ao cliente, e o colega recebe uma nota privada a dizê-lo.
+
+O texto larga-se da base depois do envio, e um *trigger* apaga-o quando a passagem deixa de estar `degraded`. **Um limite:** a
+repetição do KAM-487, que é de uma passagem aceite cujo envio levantou, continua a levar o texto na carga da fila.
+
+**Um limite do atendimento por configurar:** só o Vendedor lê o evento. Numa loja que só tenha Serviços, que ainda não está ligado em lado nenhum, o
 dono não é avisado; a operação continua a ver o alerta.
 
 O cofre que não responde é o provedor em baixo, e não uma loja por configurar: o cliente lê o texto de sempre.
@@ -358,6 +369,11 @@ BullMQ 6 recusa `:` num id próprio (CONFIRMADO em *staging* a 2026-12-11). Com 
 degradada respondia 500 ao AGR, e o AGR punha a conversa em pausa. O tecto de cada chamada ao
 Chatwoot passou a 2,9 s e a espera pela ligação a 1 s (*proposta*): o primeiro `POST /contacts`
 levou 2,13 s no Chatwoot e caiu nos 2,5 s.
+
+**Quanto espera pela base** (KAM-466, *proposta*): 10 s por uma tranca qualquer e 90 s pela da conversa, que o AGR segura o turno inteiro. Quando nem assim
+o modo muda, a passagem já está aberta: o cliente lê a mensagem na mesma, e o *job* `modo/<handoff_id>` muda-o depois, se o colega ainda esperar e a
+conversa ainda estiver em `bot`; o que o cliente escreveu entretanto segue para o colega. O «resolvido» que esgote o prazo vai pelo `modo/resolvido/<handoff_id>`.
+Uma passagem recuperada cuja pausa nunca chegou a entrar abre-se a partir do `bot`, passados três minutos. A lista das ligações sem limite está em [`evidencia/KAM-466.md`](evidencia/KAM-466.md) §4.
 
 ### Porque é que isto é no HND e não no GWY
 
@@ -490,3 +506,5 @@ pede, e o que ela responde está em
 | 1.8 | 2026-12-25 | **KAM-487: a mensagem que levanta repete-se** (§7): o «humano a caminho» e os avisos da pausa e do fim do atendimento, quando o envio levanta, ficam no *job* `mensagem/<chave>` da `hnd-espelho`, com a mesma chave de idempotência; o consumidor não os envia se outra mensagem já chegou ao cliente, se ele disse «PARAR» ou se a passagem fechou (`SQL_MENSAGEM_DISPENSADA`). O registo passa a dizer a classe do erro, e a última falha é o erro `mensagem_esgotada`. A espera por uma ligação da identidade passa de 1 s para 3 s (*proposta*). |
 | 1.9 | 2026-12-25 | **KAM-488: a mensagem que se perde de vez conta** na `hnd_mensagem_perdida_total{motivo}` (`esgotada`, `sem_credencial`, `recusada`, `por_confirmar`), e o alerta `mensagem_ao_cliente_perdida` lê-a. |
 | 1.10 | 2026-12-27 | **KAM-447: a loja sem o atendimento configurado degrada em vez de cancelar** (§6): a fila espera pela configuração até às 23 h, o cliente lê um texto que não promete resposta, e o dono é avisado. |
+| 1.11 | 2026-12-27 | **KAM-476: a passagem que só abre mais tarde diz o motivo** (§6): o texto espera na base, o AGR confirma se ainda é verdade, e com a janela fechada o colega sabe que o cliente não foi avisado. |
+| 1.12 | 2026-12-27 | **KAM-466: o HND deixa de poder esperar pela base sem fim** (§7): 10 s por uma tranca, 90 s pelo turno do assistente, e o modo que ficou por mudar vai para a fila. |

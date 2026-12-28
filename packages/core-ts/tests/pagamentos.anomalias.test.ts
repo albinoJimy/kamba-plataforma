@@ -194,6 +194,22 @@ describe("as regras como dados versionados (criterio 1)", () => {
     ]);
   });
 
+  it("os limiares, as janelas, a gravidade e a accao sao estes, e muda-los e decisao do fundador (KAM-533)", () => {
+    assert.deepEqual(
+      REGRAS.map((r) => [r.id, LIMIARES_PROPOSTOS[r.id], JANELAS_PROPOSTAS[r.id], r.severidade, r.accao]),
+      [
+        ["R-01", 3, 1, 3, "registar"],
+        ["R-02", 10, 1, 4, "registar"],
+        ["R-03", 1, 720, 3, "registar"],
+        ["R-04", 1, 720, 4, "registar"],
+        ["R-05", 1, 24, 4, "reter_confirmacao"],
+        ["R-06", 3, 168, 2, "exigir_dupla"],
+        ["R-07", 3, 720, 2, "registar"],
+        ["R-08", 1, 24, 3, "registar"],
+      ],
+    );
+  });
+
   it("cada regra tem limiar, janela e plano de calibracao", () => {
     // **As quatro superficies e nao uma.** Um limiar sem plano de calibracao e
     // uma proposta que ninguem vai calibrar, e e a caixa do DoD («limiares
@@ -330,7 +346,7 @@ describe("R-02 — HMAC invalido em massa (criterio 2, F-05)", () => {
   });
 
   it("sem cobranca que atribua a conta a um tenant, nao se escreve sinal", () => {
-    // A `payment_inbox` nao tem `tenant_id` — um callback forjado chega antes de
+    // A `payment_callbacks_inbox` nao tem `tenant_id` — um callback forjado chega antes de
     // se saber de quem e. Inventar um tenant era pior do que nao escrever.
     assert.deepEqual(daRegra(avaliar(foto({ recusas: recusas(10) })), "R-02"), []);
   });

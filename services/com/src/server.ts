@@ -52,7 +52,7 @@
 
 import { serve } from "@hono/node-server";
 import { Pool } from "pg";
-import { pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
+import { LIMITES_DE_UM_PEDIDO, pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
 import { instalar } from "@kamba/core-ts/logger";
 import {
   EnvSecretProvider,
@@ -79,6 +79,7 @@ import { operacoesDosPontos } from "./levantamento/index.ts";
 import { BANDEIRA_DA_SEGUNDA_PESSOA, meiosOferecidos } from "./meios/index.ts";
 import { cofrePelaIdentidade, operacoesDasMoradas } from "./moradas/index.ts";
 import { revisaoLigada } from "./meios/prazos.ts";
+import { aprovacaoLigada, operacoesDaAprovacao } from "./aprovacao/index.ts";
 import { cancelamentoLigado, operacoesDoCancelamento } from "./cancelamento/index.ts";
 import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { BANDEIRA_DA_ENTREGA, operacoesDaSaida, saidaLigada } from "./saida/index.ts";
@@ -133,16 +134,12 @@ const LIGACOES_DA_IDENTIDADE = 4;
 const LIGACOES = 10;
 
 /**
- * Quanto um pedido espera por uma ligação do conjunto (KAM-452). ***Proposta***, o valor
- * do conjunto da identidade. Sem prazo, um conjunto preso parava o COM até o reiniciarem.
- */
-const ESPERA_POR_LIGACAO_MS = 5_000;
-
-/**
  * Quanto uma instrução da identidade pode demorar (KAM-395). ***Proposta***. O cliente espera
  * pela resposta enquanto a morada se guarda, e quatro pedidos presos enchiam o conjunto.
+ * A tranca desiste antes, para o registo dizer que foi ela (KAM-539).
  */
 const PRAZO_DA_INSTRUCAO_DE_IDENTIDADE_MS = 2_000;
+const ESPERA_DA_IDENTIDADE_POR_UMA_TRANCA_MS = 1_500;
 
 /** A variável que diz o ambiente. O domínio é o `AMBIENTES` do `secrets`. */
 export const VARIAVEL_DO_AMBIENTE = "KAMBA_ENV";
@@ -311,7 +308,7 @@ try {
 const pool = new Pool({
   connectionString: process.env[VARIAVEL_DA_BASE],
   max: LIGACOES,
-  connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
+  ...LIMITES_DE_UM_PEDIDO,
   application_name: "com",
 });
 // Uma ligacao que cai, parada ou emprestada, nao derruba o processo (KAM-322).
@@ -364,7 +361,8 @@ async function montarIdentidade(): Promise<CofreDosClientes & { readonly contact
   const poolDaIdentidade = new Pool({
     connectionString: urlDaIdentidade,
     max: LIGACOES_DA_IDENTIDADE,
-    connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
+    ...LIMITES_DE_UM_PEDIDO,
+    lock_timeout: ESPERA_DA_IDENTIDADE_POR_UMA_TRANCA_MS,
     statement_timeout: PRAZO_DA_INSTRUCAO_DE_IDENTIDADE_MS,
     application_name: "com:identidade",
   });
@@ -443,6 +441,7 @@ const operacoes = operacoesDoCom({
       : log.warn({ outcome: "levantamento_por_confirmar", error_code: desfecho }),
   meiosOferecidos: meios,
   prazoDaLoja: comRevisao,
+  aprovacaoDaLoja: aprovacaoLigada(process.env),
   segundaPessoa: process.env[BANDEIRA_DA_SEGUNDA_PESSOA]?.trim() === "1",
   avisoDoMeio: (desfecho) =>
     desfecho === "meio_aceite"
@@ -494,6 +493,12 @@ const cancelamento = cancelamentoLigado(process.env)
   ? operacoesDoCancelamento(transaccaoDeTenant, bandeirasDoAmbiente())
   : undefined;
 
+/** A resposta da loja a uma encomenda (KAM-432). Sem a flag nenhuma nasce à espera, e as que já esperam respondem-se. */
+const aprovacao = operacoesDaAprovacao(transaccaoDeTenant, {
+  reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
+  bandeiras: bandeirasDoAmbiente(),
+});
+
 /** O painel do dia (KAM-410), só com a flag. */
 const dia =
   process.env[BANDEIRA_DO_PAINEL_DO_DIA]?.trim() === "1"
@@ -535,7 +540,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, gestao, indicadores, fichas, variantes, stock, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, aprovacao, dia, gestao, indicadores, fichas, variantes, stock, log }).fetch,
     hostname,
     port: listenPort,
   },

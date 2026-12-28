@@ -8,7 +8,8 @@
  *     POST /api/es/iniciar        capacidade e configuração do popup v4
  *     POST /api/es/cancelar       popup fechado
  *     POST /api/es/concluir       o `FINISH` do popup
- *     POST /api/es/pagamento      repete a verificação do `meta_pagamento`
+ *     POST /api/es/pagamento      o dono diz que juntou o cartão (KAM-544); sem a
+ *                                 variável, repete a verificação do `meta_pagamento`
  *     POST /api/es/retoma         sem sessão: manda o OTP ao telefone
  *                                 **registado** e devolve um bilhete
  *     GET  /api/lista/posicao     a posição na lista de espera e a
@@ -41,12 +42,11 @@ import { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 
 import { type ListaDeEspera, ListaRecusadaError, type Posicao } from "@kamba/core-ts/capacidade";
-import { type CapacityGate, GuiaRecusadoError, type PassoGuiado } from "@kamba/core-ts/guia";
+import { type CapacityGate, ESTADOS_COM_CONTA, GuiaRecusadoError, type PassoGuiado } from "@kamba/core-ts/guia";
 import {
   type Otp,
   type Registo,
   ReferenciaInvalidaError,
-  cookieDoCabecalho,
   cunharReferencia,
   lerReferencia,
 } from "@kamba/core-ts/inscricao";
@@ -73,6 +73,8 @@ export interface OpcoesDoGuia {
   readonly appIdDaMeta: string;
   /** A versão da Graph, do `versaoDaGraph()` do KAM-016. */
   readonly versaoDaGraph: string;
+  /** O dono confirma na página que juntou o cartão na Meta (KAM-544). */
+  readonly cartaoPeloDono?: boolean | undefined;
   readonly relogio?: (() => Date) | undefined;
   readonly log?: Logger | undefined;
 }
@@ -88,14 +90,13 @@ async function corpoJson(pedido: Request): Promise<Corpo> {
   }
 }
 
-function ler(
-  fim: "sessao" | "retoma",
+function lerRetoma(
   bruto: unknown,
   anel: readonly (Uint8Array | null)[],
   relogio: () => Date,
 ): string | null {
   try {
-    return lerReferencia(fim, bruto, anel, relogio);
+    return lerReferencia("retoma", bruto, anel, relogio);
   } catch (erro) {
     if (erro instanceof ReferenciaInvalidaError) return null;
     throw erro;
@@ -154,17 +155,14 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
   const relogio = opcoes.relogio ?? ((): Date => new Date());
   const { guia, log } = opcoes;
 
-  const sessaoDe = (cabecalho: string | undefined): string | null => {
-    const valor = cookieDoCabecalho(cabecalho);
-    return valor === null ? null : ler("sessao", valor, opcoes.anelDaAssinatura, relogio);
-  };
+  const sessaoDe = (cabecalho: string | undefined): Promise<string | null> => opcoes.registo.casoDaSessao(cabecalho);
 
   /** Corre uma operação do guia com a sessão, e traduz as recusas. */
   async function comSessao(
     cabecalho: string | undefined,
     fazer: (id: string) => Promise<unknown>,
   ): Promise<{ readonly estado: 200 | 403 | 404 | 409; readonly corpo: unknown }> {
-    const id = sessaoDe(cabecalho);
+    const id = await sessaoDe(cabecalho);
     if (id === null) return { estado: 403, corpo: { erro: "token" } };
     try {
       return { estado: 200, corpo: await fazer(id) };
@@ -182,10 +180,10 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
 
   app.get("/ligar", async (c) => {
     const nonce = randomBytes(12).toString("hex");
-    const id = sessaoDe(c.req.header("cookie"));
+    const id = await sessaoDe(c.req.header("cookie"));
     const r = c.req.query("r");
     // A retoma, se vier, tem de ser do caso da sessão. Ver a nota do módulo.
-    const daRetoma = r === undefined ? null : ler("retoma", r, opcoes.anelDaAssinatura, relogio);
+    const daRetoma = r === undefined ? null : lerRetoma(r, opcoes.anelDaAssinatura, relogio);
     if (id === null || (r !== undefined && daRetoma !== id)) {
       log?.info({ outcome: "ligar_recusado" });
       return c.html(paginaDeRecusaDaLigacao(nonce), 403, cabecalhosDaLigacao(nonce));
@@ -197,13 +195,23 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
       log?.info({ outcome: "ligar_recusado", error_code: erro.motivo });
       return c.html(paginaDeRecusaDaLigacao(nonce), estadoHttp(erro), cabecalhosDaLigacao(nonce));
     }
-    return c.html(paginaDaLigacao({ nonce, appId: opcoes.appIdDaMeta, versaoDaGraph: opcoes.versaoDaGraph }), 200, cabecalhosDaLigacao(nonce));
+    return c.html(paginaDaLigacao({ nonce, appId: opcoes.appIdDaMeta, versaoDaGraph: opcoes.versaoDaGraph, cartaoPeloDono: opcoes.cartaoPeloDono === true }), 200, cabecalhosDaLigacao(nonce));
   });
 
   app.get("/api/es/estado", async (c) => {
     const r = await comSessao(c.req.header("cookie"), async (id) => {
       const g = await guia.abrir(id);
-      return { estado: g.estado, preflight: g.preflight?.itens ?? null, rota: g.preflight?.rota ?? null };
+      return {
+        estado: g.estado,
+        // Só o que o dono resolve sozinho (KAM-543). Um número de outra pessoa não se explica aqui: decide uma pessoa.
+        motivo: g.estado === "falhado" && (g.motivo === "sincronizacao_vencida" || g.motivo === "ligacao_recusada") ? g.motivo : null,
+        // KAM-548: o único motivo do registo que o dono resolve.
+        pin_recusado: g.registoMotivo === "pin_recusado",
+        // KAM-544: nulo sem número ligado, ou se ninguém confirma o cartão na página.
+        pagamento: opcoes.cartaoPeloDono === true && g.wabaId !== null && ESTADOS_COM_CONTA.includes(g.estado) ? g.pagamento : null,
+        preflight: g.preflight?.itens ?? null,
+        rota: g.preflight?.rota ?? null,
+      };
     });
     return c.json(r.corpo, r.estado);
   });
@@ -259,11 +267,11 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
     // para um que o pedido traga — é o mesmo caminho de recuperação do
     // critério 8 do KAM-086, e o bilhete que sai daqui não autentica ninguém.
     const corpo = await corpoJson(c.req.raw);
-    const id = ler("retoma", corpo.r, opcoes.anelDaAssinatura, relogio);
+    const id = lerRetoma(corpo.r, opcoes.anelDaAssinatura, relogio);
     if (id === null) return c.json({ erro: "token" }, 403);
     // A chave **antes** do envio: um 503 depois de mandar o SMS era um código
     // gasto que ninguém podia usar. E o caso tem de estar no passo do ES — uma
-    // ligação de retoma de um caso que já não está em `aguarda_es` não tem
+    // ligação de retoma de um caso em que o guia já não abre não tem
     // página a que voltar, e não serve para mandar SMS ao dono.
     const chave = opcoes.anelDaAssinatura[0];
     if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);

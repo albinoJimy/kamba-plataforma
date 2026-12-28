@@ -200,7 +200,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: Sem no nem aresta novos.
 #: **1.29.1:** os toques `corr:{resposta}:{correccao_id}`, da mudanca que a loja propos numa encomenda
 #: por pagar (KAM-411); *patch*, sem campo do estado, no nem aresta. So aparecem com a flag do COM.
-VERSAO_DO_GRAFO: Final = "1.29.1"
+#: **1.29.2:** o aviso `PELA_DESCRICAO`, quando o que se mostra e do tipo que o cliente descreveu, atras da flag
+#: `KAMBA_PESQUISA_POR_DESCRICAO` (KAM-415); *patch*, sem campo do estado, no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.29.2"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -304,6 +306,8 @@ PESQUISA_EXPIRADA: Final = "PESQUISA_EXPIRADA"
 #: que esvaziava: so o preco, ou outra coisa. O que se mostra a seguir e so o mais parecido.
 NADA_NESSE_PRECO: Final = "NADA_NESSE_PRECO"
 NADA_COM_TUDO: Final = "NADA_COM_TUDO"
+#: KAM-415. O que se mostra e do tipo que o cliente descreveu, e nao tem o nome que ele escreveu.
+PELA_DESCRICAO: Final = "PELA_DESCRICAO"
 AVISOS_DOS_FILTROS: Final = (NADA_NESSE_PRECO, NADA_COM_TUDO)
 
 #: As tres perguntas da normalizacao PT-AO (KAM-062, `docs/tecnica/05` §5). O
@@ -587,6 +591,7 @@ AVISOS: Final = (
     ARTIGO_EM_FALTA,
     PESQUISA_EXPIRADA,
     *AVISOS_DOS_FILTROS,
+    PELA_DESCRICAO,
     *AVISOS_DO_ORCAMENTO,
     *AVISOS_DO_PAGAMENTO,
     PEDE_COMPROVATIVO,

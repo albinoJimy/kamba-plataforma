@@ -38,6 +38,7 @@ import type { StockPorPontoDoPainel } from "./stock_por_ponto.ts";
 import type { LojaComVariantes } from "./variantes.ts";
 import type { LeitorDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./avisos_sms.ts";
+import type { AprovacoesDoPainel } from "./aprovacao.ts";
 import type { CancelamentosDoPainel } from "./cancelamento.ts";
 import type { PreparacaoDoPainel } from "./preparacao.ts";
 import type { EncerramentoDoPainel, OpcoesDaTroca, TesteDoPainel } from "./rotas_conta.ts";
@@ -101,6 +102,8 @@ export interface OpcoesDoPainel {
   readonly preparacao?: PreparacaoDoPainel | undefined;
   /** KAM-399: os pedidos de cancelamento. Ausente com a flag desligada: a rota dá 404 e nada se mostra. */
   readonly cancelamentos?: CancelamentosDoPainel | undefined;
+  /** KAM-432: as encomendas por aceitar. Ausente com a flag desligada: a rota dá 404 e nada se mostra. */
+  readonly aprovacoes?: AprovacoesDoPainel | undefined;
   /** KAM-410: o painel do dia. Ausente com a flag desligada, e a rota dá 404. */
   readonly dia?: LeitorDoDia | undefined;
   /** KAM-412: os indicadores de vendas. Ausente com a flag desligada, e a rota dá 404. */
@@ -123,6 +126,8 @@ export interface OpcoesDoPainel {
   readonly avisosPorSms?: OpcoesDosAvisosPorSms | undefined;
   /** KAM-529: a limitação da loja, e o recurso do dono. Ausente sem base: nada se mostra, e o pedido dá 404. */
   readonly limitacao?: LimitacaoDoPainel | undefined;
+  /** Há uma versão nova dos contratos por aceitar? (KAM-444) */
+  readonly contratos?: { readonly versaoNova: (casoId: string) => Promise<boolean> } | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**
@@ -135,7 +140,9 @@ export interface OpcoesDoPainel {
       id: string,
     ): Promise<{ readonly tenantId: string; readonly fase: string; readonly telefoneHmac?: string } | null>;
   };
-  /** O anel da `segredo_onboarding_assinatura`: lê a `sessao` do KAM-086 e assina a do painel. */
+  /** O caso da `sessao` do KAM-086 (`Registo.casoDaSessao`), que sabe das trocas de número. Sem ela não se entra por lá. */
+  readonly casoDoRegisto?: ((cookie: string | undefined) => Promise<string | null>) | undefined;
+  /** O anel da `segredo_onboarding_assinatura`: assina a sessão do painel e o bilhete da reentrada. */
   readonly anelDaAssinatura: readonly (Uint8Array | null)[];
   /** Sem ela, em memória (`Idempotencia`): só um processo. O `server.ts` dá a da base. */
   readonly idempotencia?: Deduplicacao | undefined;

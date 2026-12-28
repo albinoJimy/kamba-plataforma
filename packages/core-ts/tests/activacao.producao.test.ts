@@ -35,7 +35,7 @@ function cliente(linhas: readonly Record<string, unknown>[]) {
 }
 
 function linha(respostas: readonly string[], extra: Record<string, unknown> = {}) {
-  return { conversation_id: CONVERSA, loja: "Loja da Zé", respostas, entregue: true, consentimento: true, ...extra };
+  return { conversation_id: CONVERSA, loja: "Loja da Zé", respostas, respondeu: true, entregue: true, consentimento: true, ...extra };
 }
 
 describe("KAM-202 — o observador de produção", () => {
@@ -61,6 +61,12 @@ describe("KAM-202 — o observador de produção", () => {
       assert.equal(g.resposta, false, so);
       assert.equal(g.inbound, true);
     }
+  });
+
+  it("KAM-547: quem ja se apresentou nesta conversa nao se repete, mas tem de haver uma resposta nesta janela", async () => {
+    const antes = "Sou o assistente automatico de Loja da Zé.";
+    assert.equal((await new ObservadorSql(cliente([linha([antes, "Que produto procura?"])])).factos(CASO, DESDE, ATE)).resposta, true);
+    assert.equal((await new ObservadorSql(cliente([linha([antes], { respondeu: false })])).factos(CASO, DESDE, ATE)).resposta, false);
   });
 
   it("sem nome da loja, nenhuma resposta identifica", async () => {

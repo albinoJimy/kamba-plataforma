@@ -81,11 +81,15 @@ const NOMES_DOS_AVISOS: Readonly<Record<string, string>> = {
   "payment.manual_confirmed": "Pagamento confirmado",
   "stock.low": "Stock baixo",
   "order.cancelled": "Encomenda cancelada pelo cliente",
-  "order.exception": "Pedido de cancelamento",
+  "order.exception": "Encomenda por resolver",
   "catalog.name_reviewed": "Nome de produto decidido",
   "tenant.limitation_changed": "Limitação da loja",
   "conversation.handoff_blocked": "Cliente à espera de uma pessoa",
+  "channel.updated": "Mudança no número de WhatsApp da loja",
 };
+
+/** Os que se vêem na página do canal, e não na dos produtos. */
+const A_PAGINA_DO_CANAL: ReadonlySet<string> = new Set(["tenant.limitation_changed", "channel.updated"]);
 
 function lista(avisos: readonly AvisoAoDono[]): string {
   const linhas = avisos.map((a) => {
@@ -94,7 +98,7 @@ function lista(avisos: readonly AvisoAoDono[]): string {
     if (a.tipo === "conversation.handoff_blocked") return `<li>${nome}, ${escapar(dataEmLuanda(a.criadoAt))}</li>`;
     const que =
       a.orderId === null || a.numeroPublico === null
-        ? `<a href="/painel/${a.tipo === "tenant.limitation_changed" ? "canal" : "produtos"}">${nome}</a>`
+        ? `<a href="/painel/${A_PAGINA_DO_CANAL.has(a.tipo) ? "canal" : "produtos"}">${nome}</a>`
         : `${nome} <a href="/painel/encomendas/${encodeURIComponent(a.orderId)}">${escapar(a.numeroPublico)}</a>`;
     return `<li>${que}, ${escapar(dataEmLuanda(a.criadoAt))}</li>`;
   });
@@ -103,6 +107,10 @@ function lista(avisos: readonly AvisoAoDono[]): string {
 
 /** O que falta fazer para os avisos saírem. A conversa com um colega só se diz se for essa a razão. */
 function comoOsRecebe(porDar: readonly AvisoAoDono[]): string {
+  // Um aviso guardado com este motivo é um que o envio recusou por a Meta ter parado o número (KAM-441).
+  if (porDar.some((a) => a.motivo === "nao_saiu")) {
+    return 'O número de WhatsApp da loja está parado, e os avisos saem quando ele voltar a funcionar. Veja porquê em <a href="/painel/canal">Canal</a>.';
+  }
   return porDar.some((a) => a.motivo === "dono_fora_do_assistente")
     ? "A sua conversa com o assistente está com um colega. Os avisos saem quando ela voltar ao assistente e lhe escrever."
     : "O WhatsApp só deixa o assistente escrever-lhe nas 24 horas a seguir à sua última mensagem. Escreva-lhe «olá» do seu número, e ele envia-lhe estes avisos.";

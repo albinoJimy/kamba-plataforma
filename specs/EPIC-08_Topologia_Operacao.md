@@ -124,6 +124,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-522](tickets/KAM-522.md) | A entrada pública é sondada de minuto a minuto, e avisa quando deixa de responder | feat | S | P2 | KAM-490 |
 | [KAM-527](tickets/KAM-527.md) | Um alerta grave chega por SMS ao telefone de quem opera | feat | M | P1 | KAM-483 |
 | [KAM-528](tickets/KAM-528.md) | As medições em `staging` fecham as encomendas que pagam, para não limitarem a loja de teste | chore | S | P2 | KAM-493 |
+| [KAM-560](tickets/KAM-560.md) | A reversão de uma instalação repõe também os moldes e os ficheiros que a release mudou | fix | S | P1 | KAM-490 |
 
 ---
 
@@ -5040,6 +5041,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `worker-canal-entrada` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`, para o aviso de consentimento ir ao Graph falso (KAM-346); fora dele a entrada recusa-a | — |
 | `worker-canal-entrada` | `COM_MORADA_DE_ENTREGA` | Interruptor do KAM-395, o mesmo do `com`: guarda a localização que o cliente envia. `prod` não o liga | — |
 | `worker-canal-entrada` | `KAMBA_IMAGEM_DO_CLIENTE` | Interruptor do KAM-384: guarda a imagem do cliente e lê a legenda como texto. `prod` não o liga | — |
+| `worker-canal-entrada` | `KAMBA_AVISOS_DA_META` | Interruptor do KAM-441: trata os avisos da Meta sobre o número. `prod` não o liga | — |
 | `worker-canal-entrada` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr`, do `onboarding-web` e do `onboarding-lote`: liga-se nos quatro, com o de cima | — |
 | `com` | `COM_DELIVERY_ENABLED` | Bandeira que só «1» liga, desligada no Piloto | — |
 | `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |
@@ -5061,6 +5063,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, que `prod` não liga; pede a `KAMBA_COM_IDENTITY_DB_URL`, sem a qual nenhum dado se guarda | — |
 | `com` | `COM_MORADA_DE_ENTREGA` | Interruptor do KAM-395, que `prod` não liga; pede a `COM_ZONAS_DE_ENTREGA` e a `KAMBA_COM_IDENTITY_DB_URL` | — |
 | `com` | `COM_FICHA_DO_PRODUTO` | Bandeira do KAM-388, que `prod` não liga | — |
+| `com` | `COM_APROVACAO_DO_DONO` | Bandeira do KAM-432, que `prod` não liga | — |
 | `com` | `COM_CANCELAMENTO` | Bandeira do KAM-399, que `prod` não liga | — |
 | `com` | `COM_SAIDA_E_ENTREGA` | Bandeira do KAM-408, que `prod` não liga; pede a `COM_PREPARACAO` | — |
 | `com` | `KAMBA_REVISAO_DA_ENCOMENDA` | Interruptor do KAM-398, que `prod` não liga | — |
@@ -5075,6 +5078,13 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_AVISOS_AO_DONO` | Interruptor do KAM-434, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: a página que regista a segunda pessoa | — |
 | `onboarding-web` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |
+| `onboarding-web` | `KAMBA_DOCUMENTOS_DA_LOJA` | Interruptor do KAM-531, que `prod` não liga; o mesmo nos dois processos do registo | — |
+| `onboarding-web` | `KAMBA_DOCUMENTOS_PARECER` | Exige-a a de cima, em `prod`: a referência do parecer do KAM-104 | — |
+| `onboarding-web` | `KAMBA_DOCUMENTOS_DIAS_DE_GUARDA` | Exige-a a do KAM-531, em `prod`: o prazo de guarda (a confirmar por parecer) | — |
+| `onboarding-web` | `KAMBA_CONTRATOS_DA_LOJA` | Interruptor do KAM-444: só `ligada` o liga, e `prod` não o liga | — |
+| `onboarding-web` | `KAMBA_CONVERSOR_URL` | Só com a do KAM-531 ligada; `prod` não tem o `conversor` | — |
+| `onboarding-web` | `KAMBA_ANTIVIRUS` | Só com a do KAM-531 ligada; `prod` não tem o `antivirus` | — |
+| `onboarding-web` | `KAMBA_ONBOARDING_WEB_URL` | Só com a do KAM-531 ligada | — |
 | `onboarding-web` | `KAMBA_AVISOS_POR_SMS` | Interruptor do KAM-483, que `prod` não liga; o mesmo do `onboarding-lote`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_SECRET_KEK_CONTACTO_DONO` | Idem: só se lê com a `KAMBA_AVISOS_POR_SMS` | — |
 | `onboarding-lote` | `KAMBA_AVISOS_POR_SMS` | Interruptor do KAM-483, que `prod` não liga; em `prod` não há fornecedor | — |
@@ -5094,6 +5104,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, o mesmo do `com` e do `agr`: liga-se nos três | — |
 | `onboarding-web` | `COM_FICHA_DO_PRODUTO` | Bandeira do KAM-388, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `COM_APROVACAO_DO_DONO` | Bandeira do KAM-432, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_CANCELAMENTO` | Bandeira do KAM-399, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_SAIDA_E_ENTREGA` | Bandeira do KAM-408, a mesma do `com` e do `com-pagamentos`: liga-se nos três | — |
 | `onboarding-web` | `KAMBA_REVISAO_DA_ENCOMENDA` | Interruptor do KAM-398, o mesmo do `com`: liga-se nos dois | — |
@@ -5111,6 +5122,14 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-lote` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: regista o dono e a segunda pessoa que confirmam pagamentos | — |
 | `onboarding-lote` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |
 | `onboarding-lote` | `KAMBA_COFRE_SEM_DONO` | Sem ela, a volta das credenciais sem dono só conta; `prod` recusa a revogação (KAM-514) | — |
+| `onboarding-lote` | `KAMBA_DOCUMENTOS_DA_LOJA` | Interruptor do KAM-531, que `prod` não liga; o mesmo nos dois processos do registo | — |
+| `onboarding-lote` | `KAMBA_DOCUMENTOS_PARECER` | Exige-a a de cima, em `prod`: a referência do parecer do KAM-104 | — |
+| `onboarding-lote` | `KAMBA_DOCUMENTOS_DIAS_DE_GUARDA` | Exige-a a do KAM-531, em `prod`: o prazo de guarda (a confirmar por parecer) | — |
+| `onboarding-lote` | `KAMBA_CONVERSOR_URL` | Só com a do KAM-531 ligada; `prod` não tem o `conversor` | — |
+| `onboarding-lote` | `KAMBA_ANTIVIRUS` | Só com a do KAM-531 ligada; `prod` não tem o `antivirus` | — |
+| `onboarding-lote` | `KAMBA_TEMPLATES_DA_LOJA` | Interruptor do KAM-550, que `prod` não liga: pede análises à Meta em nome de cada loja | — |
+| `onboarding-lote` | `KAMBA_ONBOARDING_WEB_URL` | Só com a do KAM-531 ligada | — |
+| `onboarding-lote` | `KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA` | Só com a do KAM-531 ligada | — |
 | `onboarding-lote` | `KAMBA_CORRELACAO_ENTRE_TENANTS` | Interruptor desligado por omissão, e trancado em `prod` (KAM-208) | — |
 | `onboarding-lote` | `ONBOARDING_LOTE_AMOSTRAGEM_DESDE` | Opcional: vazia, não há amostragem | — |
 | `onboarding-lote` | `LOTE_INTERVALO_MS` | Tem omissão no código | — |

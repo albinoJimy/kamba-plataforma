@@ -18,6 +18,7 @@ import { cabecalhoDoCookie, cunharReferencia } from "@kamba/core-ts/inscricao";
 import { MetricasDoPainel, type RotaDoPainel } from "../src/painel/metricas.ts";
 import { rotasDoPainel, type OpcoesDoPainel } from "../src/painel/rotas.ts";
 import { cunharSessao, NOME_DO_COOKIE_DO_PAINEL, novaSessao, RevogacoesEmMemoria } from "../src/painel/sessao.ts";
+import { registoDeEnsaio } from "./apoio/sessao_do_registo.ts";
 
 /**
  * O que a rota pede antes de fazer alguma coisa: `nada`, a sessão do `registo` (e a do
@@ -75,6 +76,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, RotaDoPainel, Exigencia])[] =
   ["POST /painel/encomendas/:id/cliente", "cliente", "painel"],
   ["GET /painel/encomendas", "encomendas", "painel"],
   ["GET /painel/encomendas/:id", "encomenda", "painel"],
+  ["POST /painel/encomendas/:id/aprovacao", "aprovacao_responder", "painel"],
   ["POST /painel/encomendas/:id/cancelamento", "cancelamento_decidir", "painel"],
   ["POST /painel/encomendas/:id/contacto", "contacto", "painel"],
   ["POST /painel/encomendas/:id/morada", "morada", "painel"],
@@ -157,6 +159,7 @@ function montar(fase?: string) {
     troca: { ...comum, troca: duplo("troca") },
     reentrada: { ...comum, otp: duplo("otp"), casosPorTelefone: async () => [], telefoneDoCaso: async () => null },
     revogacoes: new RevogacoesEmMemoria(),
+    casoDoRegisto: (cookie: string | undefined) => registoDeEnsaio([CHAVE, null], { relogio: () => AGORA }).casoDaSessao(cookie),
     casos: { porId: async () => (fase === undefined ? null : { tenantId: TENANT, fase }) },
     anelDaAssinatura: [CHAVE, null],
     metricas: new Metricas(),

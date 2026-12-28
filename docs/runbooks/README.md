@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.28 |
+| Versão | 1.43 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -24,15 +24,15 @@
 | RB-K01 | [`RB-K01-meta-em-baixo.md`](RB-K01-meta-em-baixo.md) | A Meta não aceita envios, ou a ingestão parou | P1 | `ingress_parado`, `alvo_em_baixo`; manual | N3, N6 |
 | RB-K02 | [`RB-K02-facilitador-em-baixo.md`](RB-K02-facilitador-em-baixo.md) | O facilitador de pagamentos falha ou cala-se | P1 | `avisos_de_pagamento_recusados`, `pagamento_sem_aviso`, `reconciliacao_a_falhar`; manual | N4 |
 | RB-K03 | [`RB-K03-llm-em-baixo-ou-sem-budget.md`](RB-K03-llm-em-baixo-ou-sem-budget.md) | LLM lento, em baixo ou sem *budget* | P2, P3 | `fila_de_entrada_a_crescer`, `fila_do_agente_a_crescer`, `latencia_de_resposta_alta`, `llm_sem_budget`; manual | N1, N2 |
-| RB-K04 | [`RB-K04-quality-rating-vermelho.md`](RB-K04-quality-rating-vermelho.md) | A Meta baixou a qualidade do número ou de um *template* | P1, P3 | **manual** | — |
+| RB-K04 | [`RB-K04-quality-rating-vermelho.md`](RB-K04-quality-rating-vermelho.md) | A Meta baixou a qualidade do número ou de um *template* | P1, P2, P3 | `qualidade_do_numero_vermelha`, `qualidade_do_numero_por_ler`, `qualidade_do_numero_amarela` (só `staging`, KAM-441); manual | — |
 | RB-K05 | [`RB-K05-free-tier-esgotado.md`](RB-K05-free-tier-esgotado.md) | As 1.000 *service messages* grátis do mês aproximam-se do fim | P2, P3 | **manual** | — |
-| RB-K06 | [`RB-K06-token-ou-ligacao-invalidados.md`](RB-K06-token-ou-ligacao-invalidados.md) | `account_update` de desligação, ou token inválido | P2 | **manual** | N3 |
+| RB-K06 | [`RB-K06-token-ou-ligacao-invalidados.md`](RB-K06-token-ou-ligacao-invalidados.md) | A Meta parou ou desligou o número (`account_update`), ou token inválido | P1, P2 | `numero_parado_pela_meta`, `numero_com_aviso_da_meta`, `aviso_da_meta_por_tratar`, `avisos_da_meta_por_medir` (só `staging`, KAM-441); manual | N3 |
 | RB-K07 | [`RB-K07-rotacao-de-segredos.md`](RB-K07-rotacao-de-segredos.md) | Rotação de um segredo, planeada ou em incidente | P3 (P1 em incidente) | **manual** (calendário do inventário) | — |
 | RB-K08 | [`RB-K08-base-de-dados-e-restauro.md`](RB-K08-base-de-dados-e-restauro.md) | BD indisponível ou corrompida; restauro PITR | P1, P2 | **manual** (as regras estão por escrever) | N5 |
 | RB-K09 | [`RB-K09-flood-e-denial-of-wallet.md`](RB-K09-flood-e-denial-of-wallet.md) | Pico de um contacto ou IP; custo de LLM anómalo | P3 → P1 | `llm_sem_budget` (via RB-K03); manual | N2 |
 | RB-K10 | [`RB-K10-incidente-de-seguranca.md`](RB-K10-incidente-de-seguranca.md) | Incidente de segurança | P1 | **manual**, por desenho | — |
 
-Fora da lista fechada do §13 há mais onze: quatro que alertas reais apontam,
+Fora da lista fechada do §13 há mais doze: quatro que alertas reais apontam,
 [`degradacao-do-agr.md`](degradacao-do-agr.md) (KAM-037),
 [`orcamento-de-erro.md`](orcamento-de-erro.md) (KAM-082),
 [`trust-e-safety.md`](trust-e-safety.md) (KAM-200) e
@@ -51,7 +51,21 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`alertas-por-sms.md`](alertas-por-sms.md), e, desde o KAM-529, o
 [`limitacao-por-decidir.md`](limitacao-por-decidir.md), e o KAM-514 o
 [`credencial-sem-dono.md`](credencial-sem-dono.md) e, desde o KAM-447, o
-[`atendimento-por-configurar.md`](atendimento-por-configurar.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`atendimento-por-configurar.md`](atendimento-por-configurar.md). O KAM-448 acrescentou o
+[`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), um procedimento sem alerta, e o KAM-533 o
+[`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), e o KAM-531 o
+[`registo-por-decidir.md`](registo-por-decidir.md), o KAM-530 o
+[`loja-por-nascer.md`](loja-por-nascer.md), com dois, o KAM-540 o
+[`caso-por-ver.md`](caso-por-ver.md), o KAM-541 o
+[`numero-por-confirmar.md`](numero-por-confirmar.md), o KAM-547 o
+[`activacao-parada.md`](activacao-parada.md), o KAM-550 o
+[`templates-da-loja.md`](templates-da-loja.md), o KAM-546 o
+[`publicar-contratos.md`](publicar-contratos.md), um procedimento sem alerta, o KAM-543 o
+[`sincronizacao-da-loja.md`](sincronizacao-da-loja.md), o KAM-548 o
+[`numero-por-registar.md`](numero-por-registar.md), o KAM-544 o
+[`cartao-da-loja-na-meta.md`](cartao-da-loja-na-meta.md), e, sem alerta, o KAM-556 o
+[`dono-sem-telemovel.md`](dono-sem-telemovel.md) e o KAM-558 o
+[`autorizacao-da-apd.md`](autorizacao-da-apd.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -214,9 +228,35 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `nomes_por_rever_parados` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `nomes_por_rever_por_medir` | P2 | `nome-por-rever.md` | sim | KAM-503. Não é do §9.2; os 15 min são *proposta* |
 | `atendimento_por_configurar` | P2 | `atendimento-por-configurar.md` | sim | KAM-447. Não é do §9.2; a severidade e os 15 min são *proposta* |
+| `pagamento_anomalia_grave` | P1 | `anomalia-de-pagamento.md` | sim | KAM-533. A linha «sinal de anomalia de pagamento com severidade ≥ 3» do §9.2; apaga-se quando uma pessoa a marca como vista |
+| `pagamento_anomalia_por_ver` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; o dia é *proposta* |
+| `pagamentos_por_verificar` | P1 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; as 30 h, as 6 h e a severidade são *proposta* |
+| `pagamentos_por_medir` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; os 15 min são *proposta* |
 | `limitacoes_por_decidir_paradas` | P2 | `limitacao-por-decidir.md` | sim | KAM-529. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
+| `casos_por_ver_parados` | P2 | `caso-por-ver.md` | sim | KAM-540. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `cofre_sem_dono_por_tratar` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; a severidade e as 24 h são *proposta* |
 | `cofre_sem_dono_por_medir` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; as 13 h são *proposta* |
+| `registo_por_decidir_parado` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; o dia é *proposta*, e conta horas de relógio |
+| `registo_aviso_por_dar` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; a hora é *proposta* |
+| `antivirus_assinaturas_antigas` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; a semana é *proposta* |
+| `registos_por_medir` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; os 15 min são *proposta* |
+| `antivirus_sem_resposta` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; os 15 min são *proposta* |
+| `loja_aprovada_por_nascer` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; a severidade, a meia hora e os dez minutos são *proposta* |
+| `lojas_por_nascer_por_medir` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; os 15 min são *proposta* |
+| `numero_da_loja_por_confirmar` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; a hora é *proposta* |
+| `numeros_das_lojas_por_medir` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; os 15 min são *proposta* |
+| `activacao_parada` | P2 | `activacao-parada.md` | sim | KAM-547. Não é do §9.2; a hora é *proposta* |
+| `activacoes_por_medir` | P2 | `activacao-parada.md` | sim | KAM-547. Não é do §9.2; os 15 min são *proposta* |
+| `template_da_loja_recusado` | P2 | `templates-da-loja.md` | sim | KAM-550. Não é do §9.2; a severidade é *proposta* |
+| `template_da_loja_por_aprovar` | P2 | `templates-da-loja.md` | sim | KAM-550. Não é do §9.2; os dois dias são *proposta* |
+| `templates_das_lojas_por_medir` | P2 | `templates-da-loja.md` | sim | KAM-550. Não é do §9.2; os 15 min são *proposta* |
+| `sincronizacao_por_pedir` | P2 | `sincronizacao-da-loja.md` | sim | KAM-543. Não é do §9.2; a hora é *proposta* |
+| `sincronizacao_por_acabar` | P3 | `sincronizacao-da-loja.md` | sim | KAM-543. Não é do §9.2; as 12 h são do KAM-017 |
+| `sincronizacoes_por_medir` | P2 | `sincronizacao-da-loja.md` | sim | KAM-543. Não é do §9.2; os 15 min são *proposta* |
+| `numero_por_registar` | P2 | `numero-por-registar.md` | sim | KAM-548. Não é do §9.2; a hora é *proposta* |
+| `numeros_por_registar_por_medir` | P2 | `numero-por-registar.md` | sim | KAM-548. Não é do §9.2; os 15 min são *proposta* |
+| `pagamento_da_loja_por_fechar` | P3 | `cartao-da-loja-na-meta.md` | sim | KAM-544. Não é do §9.2; os três dias são *proposta* |
+| `pagamentos_das_lojas_por_medir` | P2 | `cartao-da-loja-na-meta.md` | sim | KAM-544. Não é do §9.2; os 15 min são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -257,16 +297,14 @@ falta. Credor: o fundador (um runbook novo fora do §13, ou o COM dentro de um d
 
 ### 5.3 Lista B — runbooks sem alerta
 
-**Sete dos dez RB-K** não têm regra nenhuma a apontar para eles — os da tabela, menos o
+**Cinco dos dez RB-K** não têm regra nenhuma a apontar para eles — os da tabela, menos o
 RB-K02 (tem três desde o KAM-463 e faltam-lhe duas), e o RB-K09 (abaixo). Cada um declara o **gatilho manual** no cabeçalho, que é o que
 o critério 3 aceita como alternativa.
 
 | Runbook | Porque não tem alerta | Regra que falta, e credor |
 |---|---|---|
 | RB-K02 | Tem as três do KAM-463; a da DLQ de `payment.*` (KAM-465) aponta para o `evento-na-fila-de-mortos.md` | duas: anomalia de pagamento ≥ 3 e órfão > 24 h — KAM-080 |
-| RB-K04 | `channel_quality` sem serviço que a sirva | *quality rating* — o ticket que ligar o módulo `qualidade` |
 | RB-K05 | `meta_free_tier_used_ratio` sem serviço | *free tier* — KAM-023 |
-| RB-K06 | `channel_disconnected_total` sem serviço | `account_update` — o ticket que ligar o módulo `coexistencia` |
 | RB-K07 | nada publica a idade dos segredos | segredo a expirar — KAM-072 |
 | RB-K08 | o pgBackRest não corre em compose nenhum (D1) | WAL e restauro mensal — KAM-079, KAM-071/KAM-078, D1/KAM-105 |
 | RB-K10 | **por desenho**: um incidente de segurança não se detecta por limiar | nenhuma |
@@ -347,3 +385,18 @@ procedimento.
 | 1.26 | Dezembro 2026 | **KAM-529**: a regra das limitações por decidir, com o [`limitacao-por-decidir.md`](limitacao-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.27 | Dezembro 2026 | **KAM-514**: as duas regras das credenciais sem dono, com o [`credencial-sem-dono.md`](credencial-sem-dono.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.28 | Dezembro 2026 | **KAM-447**: a regra da loja sem o atendimento configurado, com o [`atendimento-por-configurar.md`](atendimento-por-configurar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.29 | Dezembro 2026 | **KAM-448**: o [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.30 | Dezembro 2026 | **KAM-533**: as quatro regras das anomalias de pagamento, com o [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.31 | Dezembro 2026 | **KAM-441**: sete regras dos avisos da Meta, três no [`RB-K04`](RB-K04-quality-rating-vermelho.md) e quatro no [`RB-K06`](RB-K06-token-ou-ligacao-invalidados.md), que saem da lista B. | Equipa KAMBÁ (redigido por agente) |
+| 1.32 | Dezembro 2026 | **KAM-531**: as cinco regras dos registos das lojas novas e do antivírus, com o [`registo-por-decidir.md`](registo-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.33 | Dezembro 2026 | **KAM-530**: as duas regras das lojas aprovadas que não nascem, com o [`loja-por-nascer.md`](loja-por-nascer.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.34 | Dezembro 2026 | **KAM-540**: a regra dos casos por ver, com o [`caso-por-ver.md`](caso-por-ver.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.35 | Dezembro 2026 | **KAM-541**: as duas regras do número ligado a uma loja, com o [`numero-por-confirmar.md`](numero-por-confirmar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.36 | Dezembro 2026 | **KAM-547**: as duas regras da loja que passou o teste e não se activou, com o [`activacao-parada.md`](activacao-parada.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.37 | Dezembro 2026 | **KAM-550**: as três regras das mensagens-modelo de cada loja, com o [`templates-da-loja.md`](templates-da-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.38 | Dezembro 2026 | **KAM-546**: o [`publicar-contratos.md`](publicar-contratos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.39 | Dezembro 2026 | **KAM-543**: as três regras da sincronização do WhatsApp de uma loja, com o [`sincronizacao-da-loja.md`](sincronizacao-da-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.40 | Dezembro 2026 | **KAM-548**: as duas regras do número novo por registar na Meta, com o [`numero-por-registar.md`](numero-por-registar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.41 | Dezembro 2026 | **KAM-556**: o [`dono-sem-telemovel.md`](dono-sem-telemovel.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.42 | Dezembro 2026 | **KAM-544**: as duas regras da loja a que só falta o pagamento à Meta, com o [`cartao-da-loja-na-meta.md`](cartao-da-loja-na-meta.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.43 | Dezembro 2026 | **KAM-558**: o [`autorizacao-da-apd.md`](autorizacao-da-apd.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

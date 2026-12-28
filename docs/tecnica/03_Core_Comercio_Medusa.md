@@ -751,6 +751,8 @@ Possível porque a referência pode ser paga em ATM até ao fim da sua validade 
 
 **Como o KAM-050 as implementa, e o que fica por fazer.** As regras 1 e 2 acabam em `paga` pelo `transition` do §6.2, com a re-reserva **antes** e dentro de um *savepoint* (sem stock numa linha, nenhuma fica reservada); a regra 2 marca a excepção e emite `order.exception`. As regras 3 e 4 **não transitam**: marcam a excepção (`pagamento_apos_cancelamento` na 3, `pagamento_duplicado` na 4) e emitem `order.exception` e `order.refund_requested`. O COM **não abre** a `refund_cases`: emite o pedido, e o caso abre-o o PAY ao consumi-lo — decisão do fundador de 2026-11-12, opção (b), implementada pelo **KAM-197** (revisão `0051`). O consumidor corre com o papel `kamba_pay` (decisão (A) de 2026-11-13), o único com `EXECUTE` na porta `abrir_caso_de_reembolso`, pelo que a tabela tem um só dono **imposto pela base**: o COM, que corre como `kamba_app`, leva `42501`. O caso abre-se sem reversão no *ledger*. A regra 4 dispara pelos dois caminhos: o segundo pagamento de **outra** cobrança, e o da **mesma** cobrança, cujo `pagamento_duplicado` a `0051` mapeia para `payment.confirmed`.
 
+**Quem fica a saber** (KAM-554). Nas regras 3 e 4 a encomenda não muda de estado, e por isso não sai `order.paid`: o AGR diz ao cliente, pelo `order.exception`, que o dinheiro entrou e que fale com a loja; ao dono di-lo o `payment.confirmed`. Na regra 2 o cliente lê o `order.paid`, e o dono lê, pelo `order.exception`, que já não há stock que chegue. Se o aviso ao cliente não puder sair, o painel da loja mostra-o por avisar até a devolução se resolver. Nenhum aviso promete a devolução.
+
 ---
 
 ## 7. Preço opaco e stock não-garantido
@@ -781,6 +783,10 @@ Regras: (1) a TLS devolve `OfferView.precoDisplay` já formatado **com o modo**,
 | `indicativo` (omissão) | Dono vende por outros canais; o número é estimativa | o agente diz «disponível, a confirmar»; reserva interna sem promessa; aviso se `stock_verificado_at` > 24 h |
 | `confirmar_dono` | Item crítico (alto valor, unidade única, sob encomenda) | a encomenda fica `criada` com `confirmacao_dono='pendente'`; **não se emite referência** até o dono confirmar |
 
+Uma loja pode também aprovar **todas** as encomendas, por escolha dela (KAM-432, atrás da `COM_APROVACAO_DO_DONO`; dicionário §3.160). O
+caminho é o mesmo: o pedido de resposta vai no aviso de encomenda nova, com um prazo da loja, e responde-se no WhatsApp ou no painel. A
+primeira resposta é a que vale. Aceite sem stock que chegue, a encomenda cancela-se sem cobrança.
+
 ```mermaid
 sequenceDiagram
     participant C as Cliente
@@ -792,18 +798,18 @@ sequenceDiagram
     A->>K: createOrder (item confirmar_dono)
     K-->>A: criada, confirmacao_dono pendente
     A-->>C: a confirmar com a loja
-    K->>H: pedido de confirmacao (resumo, botao sim/nao)
-    alt dono confirma em ate N minutos
+    K->>H: pedido de confirmacao (resumo, botao sim/nao), WhatsApp ou painel
+    alt dono confirma dentro do prazo da loja
         H-->>K: confirmada
         K->>K: reserveStock
-        K->>P: pedido da cobranca (meio por decidir)
+        K->>P: order.owner_confirmed (cobrar)
         P-->>K: payment.reference_issued
         K->>K: aguarda_pagamento
         A-->>C: referencia e prazo
     else dono recusa ou nao responde
         H-->>K: recusada ou expirada
         K->>K: cancelada, libertar
-        A-->>C: indisponivel, com alternativas
+        A-->>C: cancelado, com a razao da loja
     end
 ```
 
@@ -992,15 +998,14 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `stock.changed` / `stock.low` | COM | AGR (aviso ao dono), DAT | `sku`, `nivel` | P |
 | `order.created` | COM | PAY (cria a cobrança), AGR (avisa o dono; KAM-434), DAT | `order_id`, `total_minor` (o contrato não leva a confirmação do dono: §7.3) | P |
 | `order.payment_method_changed` | COM (o cliente muda de meio; KAM-400) | PAY (anula a cobrança e emite outra) | `order_id`, `meio` | P |
-| `order.owner_confirmation_requested` | COM | HND/AGR (mensagem ao dono) | `order_id`, `expira_em` | P |
-| `order.owner_confirmed` / `order.owner_rejected` | COM | COM (reservar/cancelar) | `order_id` | P |
+| `order.owner_confirmed` | COM (a loja aceitou, e o stock ficou reservado; KAM-432) | PAY (cobra). Recusar não tem evento próprio: é o `order.cancelled`, com a razão | `order_id` | P |
 | `order.reserved` | COM | DAT, AGR | `order_id`, `expira_at` | P |
 | `payment.reference_issued` | PAY | COM (`criada → aguarda_pagamento`), AGR (aviso; lê os números no COM e envia a referência), DAT | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` | P |
 | `payment.confirmed` (facilitador autenticado) / `payment.manual_confirmed` (`ManualProvider`) — dois eventos distintos | PAY | COM (transição), AGR (avisa o dono; o cliente é avisado pelo `order.paid`, KAM-284), Cobranças, DAT | `order_id`, `charge_id`, `valor_minor`, `paga_via` | P |
 | `payment.failed` / `payment.mismatch` | PAY | COM (mantém estado), AGR/HND (humano) | `order_id`, `motivo` | P |
 | `payment.expired` | PAY (a cobrança vencida, depois de reconciliar: KAM-289) | COM (`aguarda_pagamento → expirada`, liberta a reserva na mesma transacção) | `order_id`, `provider`, `referencia`, `expira_at` | P |
 | `payment.not_completed` | PAY e AGR, pelas funções da conta manual (KAM-403) | AGR (avisa o cliente); a encomenda não muda de estado | `order_id`, `desfecho` | P |
-| `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
+| `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), PAY (anula a cobrança que ainda se possa pagar, KAM-555), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
 | `order.expired` | COM (ao aplicar o `payment.expired`, KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR, Cobranças (C) | `order_id` | P |
 | `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY (cancela a referência ainda pagável, KAM-297, e anula a cobrança que o cliente cancelou, KAM-399), AGR (avisa a loja quando foi o cliente que cancelou, `cliente_desiste`: KAM-399) | `order_id`, `causa` | P |
 | `order.exception` | COM | HND/ops; o AGR no `artigo_em_falta` (`v3`, KAM-406) nos quatro cancelamentos (`v4`, KAM-399), e na mudança proposta e no prazo prolongado (`v5`, KAM-411) | `order_id`, `excepcao` | P |

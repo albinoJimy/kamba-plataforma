@@ -78,6 +78,7 @@ import type {
 import type { Indicadores, LeitorDosIndicadores } from "./indicadores.ts";
 import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
 import type { CombinacaoDoPainel, DesfechoDasVariantes, GravacaoDasVariantes, LojaComVariantes, VariantesDoPainel } from "./variantes.ts";
+import type { EncomendaPorAceitar, RespostaDaLoja } from "./aprovacao.ts";
 import type { DecisaoFeita } from "./cancelamento.ts";
 import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
 import { pedidoDaEntrega } from "./saida.ts";
@@ -177,6 +178,8 @@ function dadosDoCliente(bruto: unknown, ver: NumeroDeixado | null): DadosDoClien
 
 const NOMES_POR_APROVAR = ["por_ler", "por_rever", "bloqueada"] as const;
 export type NomePorAprovar = (typeof NOMES_POR_APROVAR)[number];
+const FALTAS_PARA_VENDER = ["categoria_restrita", "sem_categoria", "por_publicar"] as const;
+export type FaltaParaVender = (typeof FALTAS_PARA_VENDER)[number];
 
 /** Uma oferta, como a lista do painel a mostra. */
 export interface Oferta {
@@ -198,6 +201,8 @@ export interface Oferta {
   readonly comVariantes?: boolean;
   /** Fora da venda por causa do nome: por ler, por rever por uma pessoa, ou recusado (KAM-500). */
   readonly nomePorAprovar?: NomePorAprovar;
+  /** O que falta, além do nome, para estar à venda e contar para activar a loja (KAM-549). */
+  readonly faltaParaVender?: FaltaParaVender;
 }
 
 /** Uma linha da encomenda, com o preço que o cliente aceitou. */
@@ -232,6 +237,8 @@ export interface Encomenda {
   readonly clientePorAvisar?: true;
   /** O pedido do cliente para a cancelar, à espera da loja (KAM-399). */
   readonly cancelamentoPedido?: string;
+  /** Até quando a loja responde se a aceita (KAM-432). Ausente quando não espera por ela. */
+  readonly aprovacaoAte?: string;
   /** O que a loja já devolveu dela, dos artigos que faltaram (KAM-406). Ausente a zero. */
   readonly devolvidoMinor?: bigint;
   /** O que a loja já confirmou de um pagamento por fechar (KAM-510). Ausente a zero, e na lista. */
@@ -364,6 +371,7 @@ function minor(valor: unknown): bigint | null {
 
 function oferta(bruto: Record<string, unknown>): Oferta {
   const porAprovar = NOMES_POR_APROVAR.find((m) => m === bruto["nomePorAprovar"]);
+  const falta = FALTAS_PARA_VENDER.find((m) => m === bruto["faltaParaVender"]);
   return {
     sku: String(bruto["sku"]),
     nome: String(bruto["nome"]),
@@ -379,6 +387,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
     ...(bruto["fichaPorCorrigir"] === true ? { fichaPorCorrigir: true } : {}),
     ...(bruto["comVariantes"] === true ? { comVariantes: true } : {}),
     ...(porAprovar === undefined ? {} : { nomePorAprovar: porAprovar }),
+    ...(falta === undefined ? {} : { faltaParaVender: falta }),
   };
 }
 
@@ -410,6 +419,7 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
       : {}),
     ...(bruto["clientePorAvisar"] === true ? { clientePorAvisar: true as const } : {}),
     ...(typeof bruto["cancelamentoPedido"] === "string" ? { cancelamentoPedido: bruto["cancelamentoPedido"] } : {}),
+    ...(typeof bruto["aprovacaoAte"] === "string" ? { aprovacaoAte: bruto["aprovacaoAte"] } : {}),
     ...((minor(bruto["devolvidoMinor"]) ?? 0n) > 0n ? { devolvidoMinor: minor(bruto["devolvidoMinor"]) ?? 0n } : {}),
     ...((minor(bruto["recebidoMinor"]) ?? 0n) > 0n ? { recebidoMinor: minor(bruto["recebidoMinor"]) ?? 0n } : {}),
   };
@@ -553,9 +563,11 @@ export class ComercioPorHttp
       return { tipo: "erro", erro: "UPSTREAM_DOWN" };
     }
     const texto = (x: unknown): string | null => (x === null || x === undefined ? null : String(x));
+    const aviso = v["aviso"] as Record<string, unknown> | null | undefined;
     return {
       tipo: "ok",
       valor: {
+        aviso: aviso === null || aviso === undefined ? null : { que: String(aviso["que"]), ate: texto(aviso["ate"]) },
         estado: estado as VistaDoCanal["estado"],
         restrito: v["restrito"] === true,
         qualidade: texto(v["qualidade"]),
@@ -716,6 +728,20 @@ export class ComercioPorHttp
       cancelamento_id: pedidoId,
       aceite,
     })) as Resposta<DecisaoFeita>;
+  }
+
+  /** As encomendas que esperam pela loja (KAM-432). Ver o `./aprovacao.ts`. */
+  async porAceitar(tenantId: string, a: Actor): Promise<Resposta<readonly EncomendaPorAceitar[]>> {
+    const r = (await this.#chamar("/internal/pending-approvals", tenantId, a, {})) as Resposta<{ itens: readonly EncomendaPorAceitar[] }>;
+    return r.tipo === "ok" ? { tipo: "ok", valor: r.valor.itens } : (r as Resposta<never>);
+  }
+
+  async responderEncomenda(tenantId: string, a: Actor, orderId: string, recusa: string | null): Promise<Resposta<RespostaDaLoja>> {
+    return (await this.#chamar("/internal/decide-order", tenantId, a, {
+      order_id: orderId,
+      aceite: recusa === null,
+      ...(recusa === null ? {} : { motivo: recusa }),
+    })) as Resposta<RespostaDaLoja>;
   }
 
   /** O painel do dia (KAM-410). Ver o `./dia.ts`. */

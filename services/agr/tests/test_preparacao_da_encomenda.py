@@ -8,7 +8,9 @@ toque no artigo em falta pelo grafo. As transicoes, o CAS e as faltas na base es
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import unittest
+import uuid
 from dataclasses import replace
 from typing import Any
 
@@ -253,6 +255,41 @@ class TestOArtigoEmFalta(ComEventos):
         self.assertEqual(pedido["resumo"], "Falta um artigo neste pedido. Combine com o cliente o que fazer.\nPedido K7Q2M9XA.")
         self.assertEqual(pedido["handoff_id"], id_estavel("handoff", f"{TENANT}:{CONTACTO}:{EVENTO}"))
 
+    def test_o_hnd_confirma_o_texto_enquanto_a_falta_estiver_aberta(self) -> None:
+        """KAM-476: com o Chatwoot em baixo o texto espera, e so sai se ainda for verdade."""
+        aberta = lida(estado="em_preparacao", saidas=())
+        self.entrega(falta(), aberta)
+        [pedido] = self.passagens.pedidos
+        self.assertEqual(pedido["event_id"], EVENTO)
+        outra = lida(estado="em_preparacao", saidas=("seguir_sem_ele",))
+        for agora, vale in ((aberta, True), (lida(estado="em_preparacao"), False), (lida("cancelada"), False), (outra, False)):
+            self.assertIs(self.ainda_vale(pedido["mensagem"], agora), vale)
+        self.assertIs(self.ainda_vale(pedido["mensagem"] + ".", aberta), False)
+
+    def test_o_texto_de_um_evento_de_outra_loja_ou_que_nao_existe_nao_se_confirma(self) -> None:
+        aberta = lida(estado="em_preparacao", saidas=())
+        self.entrega(falta(), aberta)
+        mensagem = self.passagens.pedidos[0]["mensagem"]
+        self.assertIs(self.ainda_vale(mensagem, aberta, tenant_id=str(uuid.uuid4())), False)
+        self.assertIs(self.ainda_vale(mensagem, aberta, event_id=str(uuid.uuid4())), False)
+
+    def test_sem_resposta_do_com_nao_se_afirma_nada(self) -> None:
+        self.entrega(falta(), lida(estado="em_preparacao", saidas=()))
+        with self.assertRaises(enc.EncomendaPorLer):
+            self.ainda_vale("x", None, erro=enc.EncomendaPorLer("com_503"))
+
+    def ainda_vale(self, mensagem: str, resposta: Any, erro: Exception | None = None, **mais: str) -> bool:
+        self.servidor.arquivo.setdefault(EVENTO, falta())
+        consumidor = monta(self.servidor, encomendas=EncomendaFixa(resposta, erro))
+        return consumidor.mensagem_ainda_vale(
+            **{
+                "tenant_id": TENANT,
+                "event_id": EVENTO,
+                "mensagem_sha256": hashlib.sha256(mensagem.encode()).hexdigest(),
+                **mais,
+            }
+        )
+
     def test_com_a_janela_fechada_a_conversa_nao_se_passa_as_escuras(self) -> None:
         """A passagem calava o bot, e o cliente nao sabia porque: fica por entregar, com a causa."""
         self.servidor = com_conversa(janela_fechada=True)
@@ -293,7 +330,7 @@ class TestOArtigoEmFalta(ComEventos):
             tipo=p.TIPO_DA_FALTA,
             payload={
                 "order_id": ORDEM,
-                "excepcao": "pagamento_duplicado",
+                "excepcao": "valor_divergente",
                 "evento_pagamento_id": "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d44",
             },
         )

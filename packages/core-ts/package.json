@@ -59,6 +59,14 @@
       "types": "./dist/eventos/ponte_bullmq.d.ts",
       "default": "./dist/eventos/ponte_bullmq.js"
     },
+    "./avisos_meta": {
+      "types": "./dist/avisos_meta/index.d.ts",
+      "default": "./dist/avisos_meta/index.js"
+    },
+    "./avisos_meta/fila_bullmq": {
+      "types": "./dist/avisos_meta/fila_bullmq.d.ts",
+      "default": "./dist/avisos_meta/fila_bullmq.js"
+    },
     "./med/fila_bullmq": {
       "types": "./dist/med/fila_bullmq.d.ts",
       "default": "./dist/med/fila_bullmq.js"
@@ -130,6 +138,10 @@
     "./sms": {
       "types": "./dist/sms/index.d.ts",
       "default": "./dist/sms/index.js"
+    },
+    "./modelos_da_meta": {
+      "types": "./dist/modelos_da_meta/index.d.ts",
+      "default": "./dist/modelos_da_meta/index.js"
     },
     "./guia": {
       "types": "./dist/guia/index.d.ts",

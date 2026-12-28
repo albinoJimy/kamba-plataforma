@@ -158,7 +158,8 @@ export const SQL_REGISTAR_FALHA = `
        VALUES ($1::uuid, $2, $3, $4, $5::bytea, 'falhado', $6, $7::jsonb)
   ON CONFLICT (tenant_id, waba_id) DO UPDATE
      SET fase = 'falhado',
-         motivo = $6,
+         -- Um número errado que uma pessoa soltou continua à espera de outro, por muitas ligações que falhem.
+         motivo = CASE WHEN o.motivo = 'numero_divergente' THEN o.motivo ELSE $6 END,
          recursos_criados = o.recursos_criados || $7::jsonb,
          actualizado_at = clock_timestamp()
    WHERE o.fase IN ('falhado', 'abandonado')
@@ -420,17 +421,17 @@ export const SQL_ABANDONAR = `
  * construção**: o conflito é a primeira escrita que toca fora desta tabela.
  */
 export const SQL_REGISTAR_RECUSA = `
-  INSERT INTO platform.channel_onboarding
+  INSERT INTO platform.channel_onboarding AS o
               (tenant_id, waba_id, waac_id, phone_number_id, code_hash,
                fase, motivo)
        VALUES ($1::uuid, $2, $3, $4, $5::bytea, 'falhado', $6)
   ON CONFLICT (tenant_id, waba_id) DO UPDATE
      SET fase = 'falhado',
-         motivo = $6,
+         motivo = CASE WHEN o.motivo = 'numero_divergente' THEN o.motivo ELSE $6 END,
          channel_id = NULL,
-         recursos_criados = '[]'::jsonb,
+         recursos_criados = CASE WHEN o.motivo = 'numero_divergente' THEN o.recursos_criados ELSE '[]'::jsonb END,
          actualizado_at = clock_timestamp()
-   RETURNING id::text AS id
+   RETURNING o.id::text AS id
 `;
 
 /**
@@ -499,6 +500,11 @@ export const SQL_FASE = `
  * qualquer linha da `offboarding_run` que não esteja `cancelada`. Religar um
  * canal a meio do encerramento deixava um *token* e uma subscrição novos que a
  * fase `canal`, já concluída, não voltava a desfazer.
+ *
+ * **Uma loja por abrir também religa** (KAM-543): o dono desliga a KAMBÁ na app para repetir uma sincronização que falhou.
+ * Se o aviso da Meta ainda não chegou, o canal continua `pendente`, e é a sincronização `falhado` que diz que a ligação
+ * nova é para trocar. Sem isto o `ligar()` devolvia a tentativa velha, com o *token* velho. **O número errado que uma
+ * pessoa soltou não volta** (KAM-540): também está `desligado`, e só se religa o canal que a tentativa ainda tem.
  */
 export const SQL_CANAL_A_RELIGAR = `
   SELECT c.id::text AS id,
@@ -507,8 +513,13 @@ export const SQL_CANAL_A_RELIGAR = `
     JOIN platform.tenants AS t ON t.id = c.tenant_id
    WHERE c.tenant_id = $1::uuid
      AND c.phone_number_id = $2
-     AND c.estado = 'desligado'
-     AND t.estado IN ('ativo', 'restrito')
+     AND ((c.estado = 'desligado' AND t.estado IN ('ativo', 'restrito'))
+          OR (c.estado = 'desligado' AND t.estado = 'onboarding'
+              AND EXISTS (SELECT 1 FROM platform.channel_onboarding AS o
+                           WHERE o.tenant_id = c.tenant_id AND o.channel_id = c.id AND o.motivo IS DISTINCT FROM 'numero_divergente'))
+          OR (c.estado = 'pendente' AND t.estado = 'onboarding'
+              AND EXISTS (SELECT 1 FROM platform.channel_coexistence AS x
+                           WHERE x.tenant_id = c.tenant_id AND x.channel_id = c.id AND x.estado = 'falhado')))
      AND NOT EXISTS (
            SELECT 1
              FROM platform.offboarding_run AS r
@@ -533,7 +544,8 @@ export const SQL_CANAL_A_RELIGAR = `
  *   depois de uma religação falhada é um *code* gasto, e não se troca duas vezes;
  * * `phone_number_id = $4` — a mesma tentativa, o mesmo número. Outro número no
  *   mesmo WABA é o caminho novo que o dicionário §3.21 deixa por abrir, e não se
- *   abre por aqui;
+ *   abre por aqui. **A excepção é o número errado que uma pessoa soltou** (KAM-540):
+ *   o motivo `numero_divergente` diz que a tentativa espera por outro número;
  * * a lista de recursos e o PIN voltam a vazio: a compensação desta volta só
  *   pode desfazer o que esta volta criar. O PIN da tentativa anterior (em
  *   `cloud_only`) não fica esquecido por isso: quem chama leu-o antes e
@@ -543,15 +555,20 @@ export const SQL_REABRIR = `
   UPDATE platform.channel_onboarding
      SET fase = 'iniciado',
          code_hash = $3::bytea,
+         phone_number_id = $4,
          recursos_criados = '[]'::jsonb,
          pin_ref = NULL,
          motivo = NULL,
+         registado_em = NULL,
+         registo_tentativas = 0,
+         registo_proxima_em = NULL,
+         registo_motivo = NULL,
          actualizado_at = clock_timestamp()
    WHERE tenant_id = $1::uuid
      AND waba_id = $2
      AND fase IN ('falhado', 'abandonado')
      AND code_hash <> $3::bytea
-     AND phone_number_id = $4
+     AND (phone_number_id = $4 OR motivo = 'numero_divergente')
   RETURNING id::text            AS id,
             tenant_id::text     AS tenant_id,
             channel_id::text    AS channel_id,
@@ -586,15 +603,23 @@ export const SQL_REABRIR = `
  * canal com motivo volta a `restrito` e não a `ativo`: em `ativo` com motivo, o
  * `SQL_REPOR` do KAM-021 (que só repõe de `restrito`) nunca mais o via, e a
  * restrição que a Meta pôs desaparecia por o dono ter religado o número.
+ *
+ * **O que a Meta tinha dito do desligamento acaba aqui** (KAM-441), com a data de agora: um aviso atrasado, de antes
+ * de o dono o religar, não volta a parar o número. Noutra conta, as restrições da antiga também não contam.
+ *
+ * **Numa loja por abrir volta a `pendente`** (KAM-543): quem lhe liga o canal é a activação (KAM-547).
  */
 export const SQL_RELIGAR_CANAL = `
   UPDATE platform.tenant_channels
      SET waba_id = $1,
          channel_mode = $2,
          token_ref = $3,
-         estado = CASE WHEN motivo_restricao IS NULL THEN 'ativo' ELSE 'restrito' END
+         estado = CASE WHEN EXISTS (SELECT 1 FROM platform.tenants AS t WHERE t.id = tenant_channels.tenant_id AND t.estado = 'onboarding') THEN 'pendente' WHEN motivo_restricao IS NULL THEN 'ativo' ELSE 'restrito' END,
+         avisos_meta = CASE WHEN waba_id = $1 THEN avisos_meta ELSE '{}'::jsonb END || (
+           SELECT jsonb_object_agg(a, jsonb_build_object('activo', false, 'em', now(), 'ate', NULL, 'motivo', 'religado'))
+             FROM unnest(ARRAY['parceria', 'ligacao', 'conta']) a)
    WHERE id = $4::uuid
      AND tenant_id = $5::uuid
-     AND estado = 'desligado'
+     AND (estado = 'desligado' OR (estado = 'pendente' AND EXISTS (SELECT 1 FROM platform.tenants AS t WHERE t.id = tenant_channels.tenant_id AND t.estado = 'onboarding')))
   RETURNING id::text AS id
 `;

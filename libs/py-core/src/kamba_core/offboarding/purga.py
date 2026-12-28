@@ -177,6 +177,8 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     # dela; o conteudo aponta para o calendario, e sai com ele.
     Caminho("platform.owner_actions"),
     Caminho("platform.owner_phone_changes"),
+    # KAM-556: os pedidos do dono sem o telemovel. Quem confirmou o que fica no `audit_log`.
+    Caminho("platform.owner_recovery"),
     Caminho("platform.quote_requests"),
     Caminho("platform.brand_profile"),
     Caminho("platform.content_calendar", ("platform.content_items",)),
@@ -193,6 +195,10 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("platform.onboarding_otp"),
     # KAM-248 (decisao do fundador de 2026-12-09, P4 = A)
     Caminho("platform.onboarding_guia"),
+    # KAM-531: o aviso ao dono do registo e as chaves com que se abriram os documentos. So identificadores; quem
+    # viu o que fica no `audit_log`.
+    Caminho("platform.onboarding_aviso"),
+    Caminho("platform.kyc_acesso"),
     # KAM-248 (decisao do fundador de 2026-12-09, P4 = A)
     Caminho("platform.painel_revogacao"),
     # KAM-425: as definicoes da loja, com o historico delas.

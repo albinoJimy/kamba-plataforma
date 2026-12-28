@@ -1,0 +1,8 @@
+# Lista de saidas de `conversor` — KAM-067 criterio 9; servico do KAM-531.
+#
+# **Nenhuma, e nao ha-de haver.** Abre ficheiros feitos por estranhos: se um deles tomar conta do processo, nao tem
+# por onde levar nada. So esta na rede `documentos`, e nao chega ao `proxy-saida`.
+version: 1
+servico: conversor
+por_omissao: negar
+destinos: []

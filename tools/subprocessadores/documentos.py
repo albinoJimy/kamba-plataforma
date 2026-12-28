@@ -1,6 +1,7 @@
 """Os dois documentos gerados do inventario (KAM-069, criterios 5 e 9).
 
     docs/publico/subprocessadores.md     a lista publica (requisito 4 de `E3`)
+    gov/contratos/subprocessadores.md    a mesma, para se publicar como contrato (KAM-546)
     docs/seguranca/mapa_tratamentos.md   o mapa de tratamentos (requisito 9)
 
 **Gerados e versionados**, como o `canon/dicionario.yaml`: entram no
@@ -35,6 +36,8 @@ from .inventario import Inventario, Subprocessador
 
 #: Onde cada documento vive, relativo a raiz.
 CAMINHO_PUBLICO = "docs/publico/subprocessadores.md"
+#: A mesma lista, ao lado dos outros tres contratos: e daqui que entra na imagem (KAM-546), porque nada de `docs/` la entra.
+CAMINHO_DO_CONTRATO = "gov/contratos/subprocessadores.md"
 CAMINHO_MAPA = "docs/seguranca/mapa_tratamentos.md"
 
 #: O aviso que os dois levam. **Nao e formalidade:** o `Mapa_Tratamentos_v1.md`

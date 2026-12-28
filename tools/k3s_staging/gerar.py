@@ -65,7 +65,8 @@ PORTA_DO_TRAEFIK = 8443
 #: O tamanho de cada volume. *Proposta*, sem medicao.
 VOLUMES = {
     "postgres-data": "20Gi", "postgres-log": "2Gi", "queue-data": "2Gi",
-    "seaweedfs-data": "20Gi", "prometheus-data": "10Gi", "alertmanager-data": "1Gi",
+    "seaweedfs-data": "20Gi", "antivirus-data": "1Gi",
+    "prometheus-data": "10Gi", "alertmanager-data": "1Gi",
     "alertas-sms-data": "1Gi",
 }
 
@@ -276,7 +277,18 @@ def arranque_da_entrada(amb: Ambiente = STAGING) -> list[str]:
     ]
 
 
+#: KAM-531: a 2026-12-28 o antivirus nao ficou pronto nos 120 s da primeira instalacao. Leva 15 s a carregar as
+#: assinaturas, e a pergunta seguinte da prontidao so vinha aos 30 ou aos 60.
+ANTIVIRUS = "antivirus"
+
+
 def _sonda_de_arranque(servico: fonte.Servico, amb: Ambiente = STAGING) -> dict | None:
+    if servico.nome == ANTIVIRUS:
+        # Um `exec`, mas so ate a primeira resposta, como o da entrada.
+        return {
+            "exec": {"command": list(servico.sonda)}, "failureThreshold": TENTATIVAS_DO_ARRANQUE,
+            "periodSeconds": PERIODO_DO_ARRANQUE, "timeoutSeconds": PRAZO_DA_SONDA,
+        }
     if servico.nome == BORDA_SERVICO:
         # Um `exec`, mas so ate a primeira resposta: nao e a sonda repetida que pesou no no (KAM-421).
         return {

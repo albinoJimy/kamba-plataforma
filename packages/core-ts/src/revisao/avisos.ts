@@ -84,9 +84,87 @@ export function mensagemDoAviso(aviso: Aviso, motivo: MotivoPublico | null): Men
           assunto: "KAMBÁ: o seu pedido de adesão foi aprovado",
           corpo:
             "O seu pedido de adesão à KAMBÁ foi aprovado.\n\n" +
-            "Volte à página de registo para continuar a configurar a loja." +
+            "Estamos a criar a sua loja. Avisamos quando puder ligar o número do WhatsApp." +
             ASSINATURA,
         },
+      };
+    case "falta_aceitar":
+      return {
+        sms: { modelo: "revisao_falta_aceitar", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: os seus documentos estão certos",
+          corpo:
+            "Os seus documentos estão certos. Falta aceitar os contratos.\n\n" +
+            "Volte à página de registo para ver o que falta." +
+            ASSINATURA,
+        },
+      };
+    case "ligar_numero":
+      return {
+        sms: { modelo: "revisao_ligar_numero", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: a sua loja está criada",
+          corpo:
+            "A sua loja está criada. Falta ligar o número do WhatsApp.\n\n" +
+            "Volte à página de registo para ver como." +
+            ASSINATURA,
+        },
+      };
+    case "cancelado":
+      return {
+        sms: { modelo: "revisao_cancelado", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: o seu pedido de adesão foi cancelado",
+          corpo:
+            "O seu pedido de adesão à KAMBÁ foi cancelado, e a loja não abriu.\n\n" +
+            "Para saber porquê ou recomeçar, fale com o seu contacto da KAMBÁ." +
+            ASSINATURA,
+        },
+      };
+    case "abandonado":
+      return {
+        sms: { modelo: "revisao_abandonado", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: o seu pedido de adesão parou",
+          corpo:
+            "O seu pedido de adesão à KAMBÁ esteve parado demasiado tempo e já não segue.\n\n" +
+            "Para recomeçar, fale com o seu contacto da KAMBÁ." +
+            ASSINATURA,
+        },
+      };
+    case "loja_suspensa":
+      return {
+        sms: { modelo: "revisao_loja_suspensa", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: a sua loja está suspensa",
+          corpo:
+            "A equipa da KAMBÁ suspendeu a sua loja, e os clientes não conseguem comprar.\n\n" +
+            "Para saber porquê, ou pedir que se reveja, fale com o seu contacto da KAMBÁ." +
+            ASSINATURA,
+        },
+      };
+    case "loja_reposta":
+      return {
+        sms: { modelo: "revisao_loja_reposta", parametros: {} },
+        email: {
+          assunto: "KAMBÁ: a sua loja voltou a funcionar",
+          corpo: "A suspensão da sua loja foi levantada. Os clientes já conseguem comprar." + ASSINATURA,
+        },
+      };
+    case "reconectar":
+      return {
+        sms: { modelo: "guia_reconectar", parametros: {} },
+        email: { assunto: "KAMBÁ: o número da sua loja foi desligado", corpo: "O número do WhatsApp da sua loja foi desligado.\n\nVolte à página de registo para o ligar outra vez." + ASSINATURA },
+      };
+    case "sincronizacao_falhou":
+      return {
+        sms: { modelo: "guia_sincronizacao_falhou", parametros: {} },
+        email: { assunto: "KAMBÁ: a ligação do número não acabou a tempo", corpo: "A ligação do número do WhatsApp não acabou a tempo.\n\nVolte à página de registo para a repetir." + ASSINATURA },
+      };
+    case "sincronizacao_lembrete":
+      return {
+        sms: { modelo: "guia_sincronizacao_lembrete", parametros: {} },
+        email: { assunto: "KAMBÁ: a ligação do número ainda não acabou", corpo: "A ligação do número do WhatsApp ainda não acabou.\n\nVolte à página de registo para ver o que falta." + ASSINATURA },
       };
     case "rejeitado": {
       const m = exigirMotivo(aviso, motivo);

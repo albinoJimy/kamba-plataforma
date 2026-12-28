@@ -27,6 +27,7 @@ DISPENSAS = {
 #: As dos servicos que so `staging` corre.
 SO_EM_STAGING = {
     "gwy-canais": "so serve `/healthz` e a rota que liga um numero: um pedido por loja nova, e a falha diz-se no registo (KAM-515)",
+    "conversor": "so abre ficheiros, numa rede sem o Prometheus; quando falha, quem o chamou di-lo no registo e na idade dos casos (KAM-531)",
 }
 
 #: Portas que nenhuma variavel do compose diz: a interna do `gwy` e a de omissao do `server.ts` dele.

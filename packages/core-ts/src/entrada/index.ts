@@ -115,11 +115,14 @@ export type { Contador, DesfechoDaEntrada, Gauge } from "./metricas.ts";
 export {
   AJUSTES_DO_TRABALHADOR,
   CONCORRENCIA,
+  ESPERA_PELA_BASE_MS,
   TrabalhoInvalidoError,
   criarTrabalhadorDeEntrada,
   lerTrabalho,
+  tratarOTrabalho,
 } from "./trabalhador.ts";
 export type {
+  JobDeEntrada,
   OpcoesDoTrabalhadorDeEntrada,
   TrabalhadorDeEntrada,
 } from "./trabalhador.ts";

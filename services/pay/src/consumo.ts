@@ -7,7 +7,9 @@
  * ```text
  * order.created                     emite a referência (KAM-278)
  * order.cancelled                   anula a cobrança por pagar (KAM-399)
+ * order.paid                        anula a que ainda se possa pagar (KAM-555)
  * order.expired                     cancela a referência ainda pagável (KAM-297)
+ * order.owner_confirmed             a loja aceitou (KAM-432): cobra, como o order.created
  * order.payment_method_changed      anula a cobrança e emite a do meio novo (KAM-400)
  * ```
  *
@@ -18,7 +20,7 @@
 
 import { type ClienteSql, type Efeito, type Envelope, validarPayload } from "@kamba/core-ts/eventos";
 
-import { EVENTOS_DO_CANCELAMENTO, consumirFechoDaEncomenda } from "./cancelamento.ts";
+import { EVENTOS_DO_CANCELAMENTO, EVENTO_DE_PAGA, consumirFechoDaEncomenda } from "./cancelamento.ts";
 import { type DependenciasDaEmissao, emitirReferencia } from "./emissao.ts";
 import { type DependenciasDaMudanca, EVENTO_DA_MUDANCA, consumirMudancaDeMeio } from "./mudanca.ts";
 import { SQL_COBRANCA_DA_ENCOMENDA, SQL_EMITIR_RECUSA } from "./sql.ts";
@@ -34,8 +36,16 @@ export const RECUSAS_AO_CLIENTE = ["sem_conta", "tecto"] as const;
 /** A versão do `payment.reference_failed` que o `pay` emite: a `v3` tem a `falha_tecnica`. */
 export const VERSAO_DA_RECUSA = 3;
 
+/** A loja aceitou a encomenda, e só agora se cobra (KAM-432). */
+export const EVENTO_DA_ACEITACAO = "order.owner_confirmed";
+
 /** Os eventos que o consumidor `pay` consome. */
-export const EVENTOS_DO_PAY = ["order.created", ...EVENTOS_DO_CANCELAMENTO, EVENTO_DA_MUDANCA] as const;
+export const EVENTOS_DO_PAY = [
+  "order.created",
+  EVENTO_DA_ACEITACAO,
+  ...EVENTOS_DO_CANCELAMENTO,
+  EVENTO_DA_MUDANCA,
+] as const;
 
 export type DependenciasDoConsumo = {
   /**
@@ -68,14 +78,16 @@ export function criarEfeito(deps: DependenciasDoConsumo): Efeito {
     }
     if ((EVENTOS_DO_CANCELAMENTO as readonly string[]).includes(envelope.tipo)) {
       // KAM-297: uma falha do facilitador levanta e o evento repete-se; a
-      // encomenda já está cancelada ou expirada no COM, e nada aqui a bloqueia.
+      // encomenda já está cancelada, expirada ou paga no COM, e nada aqui a bloqueia.
       const cancelado = await consumirFechoDaEncomenda(bd as unknown as Sql, envelope, {
         ...emissao,
         reconciliar: deps.reconciliar,
         alertar: deps.alertar,
       });
-      const anulada = envelope.tipo === "order.cancelled" ? "cobranca_cancelada" : "referencia_cancelada";
-      deps.relatar(cancelado.tipo === "cancelada" ? anulada : `cancelamento_${cancelado.motivo}`);
+      const anulada = envelope.tipo === "order.expired" ? "referencia_cancelada" : "cobranca_cancelada";
+      // A paga pela última cobrança é o normal, e não é um cancelamento que ficou por fazer.
+      const nada = envelope.tipo === EVENTO_DE_PAGA ? "paga" : "cancelamento";
+      deps.relatar(cancelado.tipo === "cancelada" ? anulada : `${nada}_${cancelado.motivo}`);
       return;
     }
     const recusar = async (orderId: string, motivo: string): Promise<void> => {
@@ -97,7 +109,8 @@ export function criarEfeito(deps: DependenciasDoConsumo): Efeito {
     validarPayload(envelope.tipo, envelope.versao, envelope.payload);
     const orderId = String((envelope.payload as { order_id: unknown }).order_id);
     const resultado = await emitirReferencia(bd as unknown as Sql, envelope.tenant_id, orderId, emissao);
-    if (resultado.tipo === "recusada") {
+    // KAM-432: esperar pela loja não é uma falha. Quando ela aceitar, o `order.owner_confirmed` cobra.
+    if (resultado.tipo === "recusada" && resultado.motivo !== "confirmacao_dono") {
       await recusar(orderId, resultado.motivo);
     }
     deps.relatar(`referencia_${resultado.tipo}`);
@@ -124,7 +137,7 @@ export function criarNaDlq(deps: Pick<DependenciasDoConsumo, "alertar">) {
   return async (bd: ClienteSql, envelope: Envelope): Promise<void> => {
     // Uma mudança de meio que falhou também se diz: a referência antiga pode já não servir (KAM-400).
     const mudanca = envelope.tipo === EVENTO_DA_MUDANCA;
-    if (envelope.tipo !== "order.created" && !mudanca) return;
+    if (envelope.tipo !== "order.created" && envelope.tipo !== EVENTO_DA_ACEITACAO && !mudanca) return;
     const orderId = String((envelope.payload as { order_id: unknown }).order_id);
     const payload = { order_id: orderId, motivo: "falha_tecnica" };
     try {

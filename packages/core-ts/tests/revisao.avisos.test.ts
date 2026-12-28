@@ -43,14 +43,17 @@ function combinacoes(): { aviso: Aviso; motivo: MotivoPublico | null }[] {
   for (const motivo of MOTIVOS_PUBLICOS) {
     todas.push({ aviso: "rejeitado", motivo }, { aviso: "pedir_info", motivo }, { aviso: "recurso_decidido", motivo });
   }
-  todas.push({ aviso: "recurso_decidido", motivo: null });
+  todas.push({ aviso: "recurso_decidido", motivo: null }, { aviso: "falta_aceitar", motivo: null });
+  todas.push({ aviso: "ligar_numero", motivo: null }, { aviso: "cancelado", motivo: null }, { aviso: "abandonado", motivo: null });
+  todas.push({ aviso: "loja_suspensa", motivo: null }, { aviso: "loja_reposta", motivo: null });
+  todas.push({ aviso: "reconectar", motivo: null }, { aviso: "sincronizacao_falhou", motivo: null }, { aviso: "sincronizacao_lembrete", motivo: null });
   return todas;
 }
 
 describe("avisos: os modelos de SMS (criterio 5)", () => {
-  it("os cinco modelos da fila sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
-    const daFila = NOMES_DE_MODELO.filter((n) => n.startsWith("revisao_"));
-    assert.equal(daFila.length, 5);
+  it("os catorze modelos do registo sao avisos de servico, ASCII, e cabem num segmento no pior caso", () => {
+    const daFila = NOMES_DE_MODELO.filter((n) => n.startsWith("revisao_") || n.startsWith("guia_"));
+    assert.equal(daFila.length, 14);
     for (const nome of daFila) {
       assert.equal(MODELOS[nome].finalidade, "aviso_de_servico");
       assert.ok(/^[\x20-\x7e]*$/.test(MODELOS[nome].corpo), nome);
@@ -72,6 +75,35 @@ describe("avisos: os modelos de SMS (criterio 5)", () => {
         assert.ok(corpo.includes(TEXTO_DO_MOTIVO_PUBLICO[motivo]), `${aviso}/${motivo}`);
       }
     }
+  });
+
+  it("o que o dono le por SMS depois da decisao, a letra (KAM-538)", () => {
+    const sms = (aviso: Aviso) => {
+      const m = mensagemDoAviso(aviso, null);
+      return construir(m.sms.modelo, m.sms.parametros);
+    };
+    assert.equal(sms("aprovado"), "KAMBA: o seu pedido de adesao foi aprovado. Estamos a criar a sua loja. Avisamos quando puder ligar o numero do WhatsApp.");
+    assert.equal(sms("ligar_numero"), "KAMBA: a sua loja esta criada. Falta ligar o numero do WhatsApp. Volte a pagina de registo para ver como.");
+    assert.equal(sms("cancelado"), "KAMBA: o seu pedido de adesao foi cancelado e a loja nao abriu. Para saber porque ou recomecar, fale com o seu contacto da KAMBA.");
+    assert.equal(sms("abandonado"), "KAMBA: o seu pedido de adesao esteve parado demasiado tempo e ja nao segue. Para recomecar, fale com o seu contacto da KAMBA.");
+  });
+
+  it("o que o dono le quando uma pessoa suspende a loja, e quando a levanta, a letra (KAM-540)", () => {
+    const sms = (aviso: Aviso) => {
+      const m = mensagemDoAviso(aviso, null);
+      return construir(m.sms.modelo, m.sms.parametros);
+    };
+    assert.equal(sms("loja_suspensa"), "KAMBA: suspendemos a sua loja, e os clientes nao conseguem comprar. Para saber porque ou pedir revisao, fale com o seu contacto da KAMBA.");
+    assert.equal(sms("loja_reposta"), "KAMBA: a suspensao da sua loja foi levantada. Os clientes ja conseguem comprar.");
+  });
+
+  it("o que o dono le quando o numero cai antes de a loja abrir manda-o a pagina, que o deixa ligar outra vez (KAM-540)", () => {
+    const sms = (aviso: Aviso) => {
+      const m = mensagemDoAviso(aviso, null);
+      return construir(m.sms.modelo, m.sms.parametros);
+    };
+    assert.equal(sms("reconectar"), "KAMBA: o numero do WhatsApp da sua loja foi desligado. Para o ligar outra vez, volte a pagina de registo.");
+    assert.equal(sms("sincronizacao_falhou"), "KAMBA: a ligacao do numero do WhatsApp nao acabou a tempo. Para a repetir, volte a pagina de registo.");
   });
 
   it("cada causa e o comeco exacto do seu texto", () => {
@@ -110,7 +142,7 @@ describe("avisos: os modelos de SMS (criterio 5)", () => {
     assert.throws(() => mensagemDoAviso("rejeitado", "outro" as MotivoPublico), RangeError);
   });
 
-  it("os e-mails cobrem os quatro avisos e levam o texto fixo, sem nada do caso", () => {
+  it("os e-mails cobrem todos os avisos e levam o texto fixo, sem nada do caso", () => {
     const vistos = new Set<Aviso>();
     for (const { aviso, motivo } of combinacoes()) {
       const { email } = mensagemDoAviso(aviso, motivo);

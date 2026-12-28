@@ -51,6 +51,31 @@ describe("o recurso e o desbloqueio do onboarding", () => {
     await m.servico.decidir(revisor(), c.caso.id, "rejeitar");
     await m.servico.abrirRecurso(c.caso.id);
     await m.servico.decidirRecurso(revisor(), c.caso.id, "aprovar");
+    // Não aprova; mas o recurso ganho deixa-o voltar a entregar os documentos (KAM-531).
+    assert.deepEqual(m.onboardings.aprovacoes, []);
+    assert.equal(m.onboardings.casos.get(o.id)!.fase, "kyc_pendente");
+  });
+
+  it("KAM-531: um recurso do kyc ganho antes dos contratos repõe o registo, e o varrimento aprova-o quando chegarem", async () => {
+    const m = montarRevisao();
+    const o = m.onboarding();
+    const k = await m.abrir(o, { tipo: "kyc" });
+    assert.ok(k.estado === "aberto");
+    await m.servico.decidir(revisor(), k.caso.id, "rejeitar");
+    await m.servico.abrirRecurso(k.caso.id);
+    m.onboardings.emFalta.set(o.id, ["aceite"]);
+    await assert.rejects(m.servico.decidirRecurso(revisor(), k.caso.id, "aprovar"), { name: "AprovacaoEmFaltaError" });
+    assert.equal(m.onboardings.casos.get(o.id)!.fase, "em_revisao");
+  });
+
+  it("KAM-531: um recurso ganho não repõe o que outro caso recusou", async () => {
+    const m = montarRevisao();
+    const o = m.onboarding();
+    const [k, c] = [await m.abrir(o, { tipo: "kyc" }), await m.abrir(o, { tipo: "categoria", motivoCodigo: "screening:abc" })];
+    assert.ok(k.estado === "aberto" && c.estado === "aberto");
+    for (const caso of [k, c]) await m.servico.decidir(revisor(), caso.caso.id, "rejeitar");
+    await m.servico.abrirRecurso(k.caso.id);
+    await m.servico.decidirRecurso(revisor(), k.caso.id, "aprovar");
     assert.equal(m.onboardings.casos.get(o.id)!.fase, "rejeitado");
   });
 

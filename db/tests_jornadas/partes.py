@@ -20,7 +20,7 @@ COM_AS_JORNADAS = (
 #: os 1350 s e deixou tres por provar.
 NA_TERCEIRA = (
     "numerario", "incompletos", "avisos_guardados", "textos_da_compra", "encomenda_incerta", "variantes", "sugestoes",
-    "retidos",
+    "avisos_da_meta", "aprovacao_do_dono", "retidos",
 )
 PARTES = ("1", "2", "3")
 #: Deixa o ponto de levantamento de que as compras precisam: corre primeiro em cada pilha.

@@ -59,10 +59,11 @@ class TestOInventario(unittest.TestCase):
         # KAM-438: a volta dos lembretes.
         # KAM-412: as contas dos indicadores de vendas.
         # KAM-499: a releitura dos conteudos quando a politica muda.
+        # KAM-533: a verificacao do registo dos pagamentos, e a procura de anomalias.
         self.assertEqual(
             por_estado["agendado"],
             [NOME, "encomendas-sem-referencia", "lembretes", "indicadores", "reanalise-do-screening", "retencao-e-purga",
-             "verificacao-da-auditoria"],
+             "verificacao-da-auditoria", "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"],
         )
         self.assertEqual(por_estado["dentro_de"], ["particoes-dos-meses-seguintes"])
         self.assertEqual(

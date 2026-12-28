@@ -516,8 +516,9 @@ emite é especulação.
 | Tipo | Produtor | Consumidores | Agregado | PII | Fase | Payload v1 |
 |---|---|---|---|---|---|---|
 | `order.created` | COM | PAY, COM/stock, AGR (avisa o dono), DAT | order | P1 | P | `order_id`, `contact_id`, `numero_publico`, `origem`, `total_minor`, `currency`, `entrega_modo`, `expira_at`?, `linhas` |
+| `order.owner_confirmed` | COM (a loja aceitou a encomenda; KAM-432) | PAY (cobra) | order | P1 | P | `order_id` |
 | `order.payment_method_changed` | COM | PAY (anula a cobrança e emite outra), DAT | order | P1 | P | `order_id`, `meio` |
-| `order.paid` | COM | AGR, REP, DAT | order | P1 | P | `order_id`, `valor_minor`, `currency`, `paga_via` |
+| `order.paid` | COM | AGR, PAY (anula a cobrança que ainda se possa pagar), REP, DAT | order | P1 | P | `order_id`, `valor_minor`, `currency`, `paga_via` |
 | `order.expired` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `expira_at` |
 | `order.cancelled` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `motivo` |
 | `order.delivered` | COM | REP, DAT | order | P1 | P | `order_id`, `entrega_confirmada_por` |
@@ -555,7 +556,7 @@ emite é especulação.
 | `consent.withdrawn` | CHR | DAT, IDX | contact | P1 | P | `contact_id`, `finalidade` |
 | `privacy.erasure_requested` | GOV | todos (§7.6) | contact | P1 | P | `contact_id` |
 | `privacy.erasure_applied` | cada consumidor | todos (§7.6) | contact | P1 | P | `contact_id` |
-| `channel.updated` | CHR | CHR (invalida a cache) | tenant | P0 | P | `phone_number_id`, `motivo` |
+| `channel.updated` | CHR | CHR (invalida a cache), AGR (avisa o dono) | tenant | P0 | P | `phone_number_id`, `motivo` |
 | `channel.inactivity_warning` | CHR | AGR, Ops | tenant | P0 | P | `phone_number_id` |
 | `contact.merged` | CHR | AGR, COM, DAT | contact | P1 | P | `contact_id`, `merged_into` |
 | `conversation.mode_changed` | HND | AGR, Ops | conversa | P1 | P | `thread_id`, `modo` (v3, KAM-326; a v1 e a v2 tinham `channel_mode`) |
@@ -624,3 +625,6 @@ fica o que o envelope não traz e mais nada.
 | 1.22 | Dezembro 2026 | **KAM-411.** §10: o `order.exception` ganha a `v5`, com a mudança que a loja propôs e o prazo que prolongou, que o AGR lê para falar ao cliente; e o `order.refund_requested` ganha a `v3`, com o motivo `correccao_da_loja`. | Equipa KAMBÁ (redigido por agente) |
 | 1.23 | Dezembro 2026 | **KAM-529.** §10: entra o `tenant.limitation_changed`, a loja que teve um aviso, ficou limitada, deixou de o estar, ou cujo recurso não foi aceite, que o AGR lê para avisar o dono. | Equipa KAMBÁ (redigido por agente) |
 | 1.24 | Dezembro 2026 | **KAM-447.** §10: entra o `conversation.handoff_blocked`, o cliente que pediu uma pessoa a uma loja sem o atendimento configurado, que o AGR lê para avisar o dono. | Equipa KAMBÁ (redigido por agente) |
+| 1.25 | Dezembro 2026 | **KAM-432.** §10: entra o `order.owner_confirmed`, a loja que aceitou uma encomenda. O COM emite-o e o PAY lê-o para a cobrar. | Equipa KAMBÁ (redigido por agente) |
+| 1.26 | Dezembro 2026 | **KAM-441.** §10: o AGR passa a ler o `channel.updated`, para dizer ao dono o que a Meta fez ao número. | Equipa KAMBÁ (redigido por agente) |
+| 1.27 | Dezembro 2026 | **KAM-555.** §10: o PAY passa a ler o `order.paid`, para anular a cobrança do meio novo quando o cliente pagou a antiga. | Equipa KAMBÁ (redigido por agente) |

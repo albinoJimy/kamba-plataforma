@@ -38,6 +38,7 @@ import pg from "pg";
 import { BASE_DESCARTAVEL, activarTenant, criarTenant, ligar } from "./apoio.ts";
 import { consumir, type Envelope } from "../src/eventos/index.ts";
 import type { ConjuntoSql, Revisor } from "../src/revisao/index.ts";
+import { LIMITES_DO_CONSUMO, eLimiteDeEspera } from "../src/ligacoes_pg.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
 import { FONTE_DAS_REFERENCIAS, MetricasDoTrust, POLITICA_DE_RISCO, SQL_OFERTAS_COM_PRECO, VARREDURAS, efeitoDeTrust } from "../src/trust/index.ts";
 import { efeitosDoLote, montarProcesso } from "../../../services/onboarding-web/src/lote/processo.ts";
@@ -161,6 +162,43 @@ describe("Trust & Safety em produção contra a base", () => {
     );
   });
 
+  it("um sinal preso por outra sessão solta-se no prazo, o evento seguinte anda, e o preso repete-se uma vez (KAM-466)", async () => {
+    const presa = await tenantActivo("trust-presa");
+    const livre = await tenantActivo("trust-livre");
+    const eventoDe = async (t: { tenant: string; dono: string }) => {
+      const pedido = (
+        await admin.query<{ id: string }>(
+          "INSERT INTO platform.orders_mirror (tenant_id, contact_id, intent_key, total_minor, lines_snapshot) " +
+            "VALUES ($1, $2, $3, 5000, '[]'::jsonb) RETURNING id::text AS id",
+          [t.tenant, t.dono, `ik-${randomUUID().slice(0, 16)}`],
+        )
+      ).rows[0]!.id;
+      return { pedido, evento: envelope(t.tenant, "order.created", { tipo: "order", id: pedido }, { order_id: pedido }) };
+    };
+    const [aPresa, aLivre] = [await eventoDe(presa), await eventoDe(livre)];
+    const efeito = efeitoDeTrust({ contadores: new MetricasDoTrust() });
+    // Os limites do consumidor `trust`, tal e qual: a ligação dele abre-se com estes (`consumidorDoTrust`).
+    const ligacao = await ligar("app", LIMITES_DO_CONSUMO);
+    const dono = await ligar("admin");
+    const correr = (evento: Envelope) => consumir({ bd: ligacao, consumer: "trust", envelope: evento, exigeOrdem: true }, efeito);
+    try {
+      // A linha do tenant, que a chave estrangeira do sinal tem de prender.
+      await dono.query("BEGIN");
+      await dono.query("SELECT 1 FROM platform.tenants WHERE id = $1 FOR UPDATE", [presa.tenant]);
+      const desfecho = correr(aPresa.evento).then(() => "passou", (e: unknown) => (eLimiteDeEspera(e) ? "desistiu" : "outro erro"));
+      const parado = new Promise<string>((r) => setTimeout(() => r("parado"), 9_000).unref());
+      assert.equal(await Promise.race([desfecho, parado]), "desistiu");
+      assert.equal((await correr(aLivre.evento)).desfecho, "aplicado");
+      await dono.query("ROLLBACK");
+      assert.equal((await correr(aPresa.evento)).desfecho, "aplicado");
+      assert.equal(await contar("SELECT count(*) AS n FROM platform.ts_signal WHERE tenant_id = $1", [presa.tenant]), 1);
+    } finally {
+      await dono.query("ROLLBACK").catch(() => {});
+      await dono.end();
+      await ligacao.end();
+    }
+  });
+
   it("a escada humana suspende pela porta, com registo e evento, e o recurso provido reactiva", async () => {
     const { tenant } = await tenantActivo("escada");
     const p = montarProcesso({
@@ -179,9 +217,10 @@ describe("Trust & Safety em produção contra a base", () => {
     });
     assert.ok(proposta.estado !== "nao_elegivel");
     const caso = proposta.caso.id;
-    // O aviso ao dono não tem via neste processo: a decisão aplica a sanção e a
-    // transição, e sobe como efeito por aplicar.
-    await assert.rejects(p.servico.decidir(revisor(), caso, "rejeitar", { regra: "TS-1" }), (e: unknown) => e instanceof Error && e.name === "EfeitoPorAplicarError");
+    // O aviso ao dono escreve-se na base (KAM-540), e a decisão aplica-se inteira: nada fica por reaplicar.
+    const porAplicar = () => contar("SELECT count(*) AS n FROM platform.review_case WHERE id = $1 AND efeito_pendente_at IS NOT NULL", [caso]);
+    await p.servico.decidir(revisor(), caso, "rejeitar", { regra: "TS-1" });
+    assert.equal(await porAplicar(), 0);
     const estado = async () => (await admin.query<{ estado: string }>("SELECT estado FROM platform.tenants WHERE id = $1", [tenant])).rows[0]!.estado;
     assert.equal(await estado(), "suspenso");
     const registo = await admin.query("SELECT de, para, motivo FROM platform.tenant_state_log WHERE tenant_id = $1 ORDER BY em", [tenant]);
@@ -206,7 +245,8 @@ describe("Trust & Safety em produção contra a base", () => {
     ).rows;
     assert.ok(sancao !== undefined, "a sanção humana não ficou gravada");
     await p.trust.pedirRecurso(tenant, sancao.id);
-    await assert.rejects(p.servico.decidirRecurso(revisor(), caso, "aprovar", { regra: "TS-1" }), (e: unknown) => e instanceof Error && e.name === "EfeitoPorAplicarError");
+    await p.servico.decidirRecurso(revisor(), caso, "aprovar", { regra: "TS-1" });
+    assert.equal(await porAplicar(), 0);
     assert.equal(await estado(), "ativo");
     assert.deepEqual(await eventos(), [
       { tipo: "tenant.suspended", motivo: "decisao_ts" },

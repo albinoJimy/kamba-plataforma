@@ -71,6 +71,7 @@ import type { OrderState } from "../orders/contrato.ts";
 import { EMISSOES, emitir, payloadDeReembolsoPedido } from "../orders/eventos.ts";
 import {
   aplicarPagamentoExcedente,
+  excepcionar,
   aplicarPagamentoTardio,
   linhasARefazer,
   ramoDoPagamento,
@@ -579,10 +580,11 @@ async function aplicarReferencia(
   }
   if (String(antes["estado"]) !== "criada") return;
 
-  if (String(antes["confirmacao_dono"]) !== "nao_aplicavel") {
+  // Só se cobra a que não espera pela loja, ou a que ela já aceitou (KAM-432).
+  if (!["nao_aplicavel", "confirmada"].includes(String(antes["confirmacao_dono"]))) {
     throw new EfeitoRecusadoError(
       "referencia",
-      "encomenda com confirmacao do dono: fora da primeira onda (8A do KAM-277)",
+      "encomenda que a loja ainda nao aceitou, ou que recusou",
     );
   }
   const valor = BigInt(String(envelope.payload["valor_minor"]));
@@ -703,7 +705,17 @@ async function aplicarExpiracao(
   const antes = await lerEncomenda(e, orderId);
   if (antes === null) throw new EncomendaAusenteError(orderId);
   // O cliente cancelou (KAM-399), e a loja confirmou depois uma parte que já vinha a caminho.
-  if (String(antes["estado"]) === "cancelada") return await devolverPartes(bd, envelope.tenant_id, repo, orderId);
+  if (String(antes["estado"]) === "cancelada") {
+    await devolverPartes(bd, envelope.tenant_id, repo, orderId);
+    return;
+  }
+  // O cliente mudou de meio e pagou pela referência antiga (KAM-555), e desta a loja já tinha recebido uma parte.
+  if (ramoDoPagamento(String(antes["estado"]) as OrderState) === "duplicado") {
+    const partes = await devolverPartes(bd, envelope.tenant_id, repo, orderId, "pagamento_duplicado");
+    // É por ela que o cliente e a loja leem que há dinheiro a mais (KAM-554). Uma só, tenha as partes que tiver.
+    if (partes > 0) await excepcionar(e, { orderId, eventoId: envelope.id }, "pagamento_duplicado");
+    return;
+  }
   if (String(antes["estado"]) !== "aguarda_pagamento") return;
 
   const libertadas = await releaseReservation({ repo, agora }, orderId, "expirada");
@@ -731,19 +743,22 @@ async function aplicarExpiracao(
   await devolverPartes(bd, envelope.tenant_id, repo, orderId);
 }
 
-/** O pedido fechou com uma parte do dinheiro na loja (KAM-403): abre-se um caso por cada uma. */
+/** O pedido fechou, ou pagou-se por outra cobrança, com uma parte do dinheiro na loja (KAM-403): abre-se um caso por cada uma. */
 async function devolverPartes(
   bd: ClienteSql,
   tenantId: string,
   repo: ReturnType<typeof repoBase>,
   orderId: string,
-): Promise<void> {
-  for (const parte of await repo.noTenant(SQL_PARTES_DA_EXPIRADA, [orderId])) {
+  motivo: "pagamento_apos_cancelamento" | "pagamento_duplicado" = "pagamento_apos_cancelamento",
+): Promise<number> {
+  const partes = await repo.noTenant(SQL_PARTES_DA_EXPIRADA, [orderId]);
+  for (const parte of partes) {
     const recebido = BigInt(String(parte["recebido_minor"]));
     await emitir(bd, tenantId, {
       ...EMISSOES.reembolso,
       orderId,
-      payload: payloadDeReembolsoPedido(orderId, "pagamento_apos_cancelamento", recebido, String(parte["currency"])),
+      payload: payloadDeReembolsoPedido(orderId, motivo, recebido, String(parte["currency"])),
     });
   }
+  return partes.length;
 }

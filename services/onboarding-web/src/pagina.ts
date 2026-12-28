@@ -43,6 +43,7 @@
 import { DOMINIO_DA_PROVA, NOME_DO_HONEYPOT } from "@kamba/core-ts/inscricao";
 
 import { exigirComunicacaoLimpa } from "./comunicacao.ts";
+import { PROCURAR_O_SMS } from "./procurar_o_sms.ts";
 
 /** O que a página precisa de saber para se desenhar. */
 export interface DadosDaPagina {
@@ -69,6 +70,8 @@ export interface DadosDaPagina {
    * ficar é um registo de servidor de terceiro.
    */
   readonly token: string;
+  /** A entrega dos documentos está ligada (KAM-531): a seguir ao código, o dono vai para ela. */
+  readonly documentos?: boolean;
 }
 
 /**
@@ -121,17 +124,8 @@ function escapar(texto: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/**
- * O guião do cliente. **Literal, sem interpolação de nada que venha de fora.**
- *
- * O domínio da prova entra por `JSON.stringify` de uma constante do pacote — não
- * de um valor de pedido —, e é a única coisa que não é texto fixo. Ver a nota do
- * módulo.
- */
-function guiao(): string {
-  return `
-const f = document.getElementById("registo");
-const estado = document.getElementById("estado");
+/** A prova de trabalho, no navegador. Literal: serve a página de registo e a de quem volta (KAM-538). */
+export const GUIAO_DA_PROVA = `
 const DOMINIO = ${JSON.stringify(DOMINIO_DA_PROVA)};
 
 function bits(octetos) {
@@ -154,6 +148,20 @@ async function resolver(desafio, dificuldade) {
   }
   throw new Error("sem solucao");
 }
+`.trim();
+
+/**
+ * O guião do cliente. **Literal, sem interpolação de nada que venha de fora.**
+ *
+ * O domínio da prova entra por `JSON.stringify` de uma constante do pacote — não
+ * de um valor de pedido —, e é a única coisa que não é texto fixo. Ver a nota do
+ * módulo.
+ */
+function guiao(): string {
+  return `
+const f = document.getElementById("registo");
+const estado = document.getElementById("estado");
+${GUIAO_DA_PROVA}
 
 // Um device_hash grosseiro, dos Dados do bloco.
 //
@@ -189,6 +197,7 @@ function dispositivo() {
 }
 
 let referencia = null;
+const OCUPADO = "O servico esta ocupado neste momento. Tente outra vez daqui a um minuto.";
 
 f.addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -221,6 +230,10 @@ f.addEventListener("submit", async (ev) => {
     body: JSON.stringify(corpo),
   });
   const json = await resposta.json().catch(() => ({}));
+  if (resposta.status === 503) {
+    estado.textContent = OCUPADO;
+    return;
+  }
   if (!resposta.ok) {
     estado.textContent = "Nao foi possivel concluir o registo. Verifique os dados e tente novamente.";
     return;
@@ -240,10 +253,18 @@ g.addEventListener("submit", async (ev) => {
   });
   const json = await resposta.json().catch(() => ({}));
   if (json.veredicto === "acertou") {
-    estado.textContent = "Telefone confirmado. Vamos pedir-lhe os documentos.";
+    if (f.dataset.documentos === "1") {
+      location.assign("/entrar/documentos");
+      return;
+    }
+    estado.textContent = "Telefone confirmado. O seu pedido ficou registado. Fale com o seu contacto da KAMBA para entregar os documentos.";
     // A batida comeca DEPOIS do OTP, e nao antes: a rota de actividade so
     // aceita a sessao, pela razao escrita no rotas.ts.
     baterCoracao();
+    return;
+  }
+  if (resposta.status === 503) {
+    estado.textContent = OCUPADO;
     return;
   }
   estado.textContent = "O codigo nao confere. Tente outra vez.";
@@ -296,7 +317,7 @@ auditavel, e a factura emite-se com software certificado pela AGT. A partilha de
 com autoridades esta a confirmar por parecer juridico.
 </p>
 
-<form id="registo" data-desafio="${escapar(dados.desafio)}" data-dificuldade="${dados.dificuldade}" data-chave="${escapar(dados.chave)}" data-token="${escapar(dados.token)}">
+<form id="registo" data-desafio="${escapar(dados.desafio)}" data-dificuldade="${dados.dificuldade}" data-chave="${escapar(dados.chave)}" data-token="${escapar(dados.token)}" data-documentos="${dados.documentos === true ? "1" : "0"}">
 <label for="nome_negocio">Nome do negocio</label>
 <input id="nome_negocio" name="nome_negocio" required maxlength="120" autocomplete="organization">
 
@@ -318,11 +339,12 @@ com autoridades esta a confirmar por parecer juridico.
 </div>
 
 <button type="submit">Continuar</button>
-</form>
+</form>${dados.documentos === true ? '\n<p>Ja se registou? <a href="/entrar/voltar">Veja o estado do seu pedido</a>.</p>' : ""}
 
 <section id="passo-otp" hidden>
 <h2>Confirmar o telefone</h2>
 <form id="otp">
+${PROCURAR_O_SMS}
 <label for="codigo">Codigo recebido por SMS</label>
 <input id="codigo" name="codigo" required inputmode="numeric" maxlength="8" autocomplete="one-time-code">
 <button type="submit">Confirmar</button>
@@ -349,13 +371,13 @@ ${guiao()}
  * três coisas aconteceu. Um texto que distinguisse «expirado» de «inválido»
  * dizia a quem forja que a chave esteve certa algum dia.
  */
-export function paginaDeRecusa(): string {
+export function paginaDeRecusa(comVolta = false): string {
   return `<!doctype html>
 <html lang="pt">
 <head><meta charset="utf-8"><title>KAMBA</title></head>
 <body>
 <h1>Esta ligacao nao esta valida</h1>
-<p>Pergunte ao seu contacto da KAMBA por uma ligacao nova.</p>
+<p>Pergunte ao seu contacto da KAMBA por uma ligacao nova.</p>${comVolta ? '\n<p>Ja se registou? <a href="/entrar/voltar">Veja o estado do seu pedido</a>.</p>' : ""}
 </body>
 </html>
 `;

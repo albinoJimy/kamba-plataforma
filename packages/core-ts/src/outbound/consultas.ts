@@ -170,13 +170,15 @@ export const SQL_POR_WAMID = `
  * deixava uma janela em que o template está em `marketing` e não está
  * bloqueado, e é exactamente nessa janela que um envio passaria.
  *
- * `WHERE bloqueado_em IS NULL` torna-o idempotente — a Meta reenvia o webhook —
- * e preserva o **primeiro** instante de bloqueio, que é o que se audita.
+ * O `WHERE` torna-o idempotente — a Meta reenvia o webhook — e o `coalesce`
+ * preserva o **primeiro** instante de bloqueio, que é o que se audita. Um
+ * template já bloqueado por outra razão, o texto (KAM-550), guarda na mesma a
+ * categoria: sem ela, corrigir o texto levantava os dois bloqueios.
  */
 export const SQL_BLOQUEAR_TEMPLATE = `
   UPDATE platform.message_templates
-     SET category = $4, bloqueado_em = now(), updated_at = now()
-   WHERE tenant_id = $1 AND name = $2 AND lang = $3 AND bloqueado_em IS NULL
+     SET category = $4, bloqueado_em = coalesce(bloqueado_em, now()), updated_at = now()
+   WHERE tenant_id = $1 AND name = $2 AND lang = $3 AND (bloqueado_em IS NULL OR category <> $4)
    RETURNING name, category, bloqueado_em
 `;
 
@@ -186,10 +188,13 @@ export const SQL_BLOQUEAR_TEMPLATE = `
  * `updated_at = now()` sempre, mesmo quando o valor não muda: é o que diz «a
  * Meta confirmou isto agora», e um template cujo `updated_at` pare é um
  * template de que deixámos de ouvir falar.
+ *
+ * `$5` é o motivo de uma recusa, e nulo no resto (KAM-550): um template que a
+ * Meta voltou a aprovar não fica com o motivo antigo.
  */
 export const SQL_ESTADO_DO_TEMPLATE = `
   UPDATE platform.message_templates
-     SET status = $4, updated_at = now()
+     SET status = $4, motivo = $5, updated_at = now()
    WHERE tenant_id = $1 AND name = $2 AND lang = $3
    RETURNING name, status
 `;

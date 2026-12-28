@@ -570,6 +570,9 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("worker-canal-entrada", "KAMBA_IMAGEM_DO_CLIENTE"): (
         "bandeira do KAM-384: so «ligada» a liga, e `prod` nao a liga", None,
     ),
+    ("worker-canal-entrada", "KAMBA_AVISOS_DA_META"): (
+        "interruptor do KAM-441: so «ligada» o liga, e `prod` nao o liga", None,
+    ),
     ("com", "COM_FICHA_DO_PRODUTO"): ("bandeira do KAM-388: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_FICHA_DO_PRODUTO"): ("bandeira do KAM-388: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_PONTOS_DE_LEVANTAMENTO"): ("bandeira do KAM-397: so «1» a liga, e `prod` nao a liga", None),
@@ -580,6 +583,8 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("onboarding-web", "COM_VARIANTES"): ("bandeira do KAM-389: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_PREPARACAO"): ("bandeira do KAM-406: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_PREPARACAO"): ("bandeira do KAM-406: so «1» a liga, e `prod` nao a liga", None),
+    ("com", "COM_APROVACAO_DO_DONO"): ("bandeira do KAM-432: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "COM_APROVACAO_DO_DONO"): ("bandeira do KAM-432: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_CANCELAMENTO"): ("bandeira do KAM-399: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_CANCELAMENTO"): ("bandeira do KAM-399: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_SAIDA_E_ENTREGA"): ("bandeira do KAM-408: so «1» a liga, e `prod` nao a liga", None),
@@ -633,6 +638,22 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         (servico, "KAMBA_INDICADORES"): ("interruptor do KAM-412: so «ligada» o liga, e `prod` nao o liga", None)
         for servico in ("com", "onboarding-web")
     },
+    # KAM-531: os dois lem o mesmo modulo; o `onboarding-web` so usa a bandeira e o parecer.
+    **{
+        (servico, variavel): ("so se le com a `KAMBA_DOCUMENTOS_DA_LOJA` do KAM-531 ligada, e `prod` nao a liga", None)
+        for servico in ("onboarding-web", "onboarding-lote")
+        for variavel in (
+            "KAMBA_DOCUMENTOS_DA_LOJA", "KAMBA_DOCUMENTOS_PARECER", "KAMBA_DOCUMENTOS_DIAS_DE_GUARDA",
+            "KAMBA_CONVERSOR_URL", "KAMBA_ANTIVIRUS", "KAMBA_ONBOARDING_WEB_URL",
+        )
+    },
+    ("onboarding-lote", "KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA"): (
+        "so se le com a `KAMBA_DOCUMENTOS_DA_LOJA` do KAM-531 ligada, e `prod` nao a liga", None,
+    ),
+    ("onboarding-web", "KAMBA_CONTRATOS_DA_LOJA"): ("interruptor do KAM-444: so «ligada» o liga, e `prod` nao o liga", None),
+    ("onboarding-lote", "KAMBA_TEMPLATES_DA_LOJA"): (
+        "interruptor do KAM-550: so «ligada» o liga. Pede analises a Meta em nome de cada loja, e e o fundador que o liga", None,
+    ),
     ("com", "KAMBA_LEMBRETES"): ("interruptor do KAM-438: le-o o *job* `lembretes`, e nao o servico", None),
     ("onboarding-web", "KAMBA_LEMBRETES"): (
         "interruptor do KAM-438: so «ligada» o liga; espera pela vertical de Servicos (KAM-435)", None,

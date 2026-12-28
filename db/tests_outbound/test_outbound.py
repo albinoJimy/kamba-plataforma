@@ -180,6 +180,13 @@ FICHEIROS = (
     # KAM-462. As marcas por gravar e a conta dos limites; o que so a base prova
     # esta no `resposta.bd.test.ts`.
     "tests/resposta.marcas.test.ts",
+    # KAM-441. O aviso da Meta sobre o numero, do corpo do webhook ao que o envio deixa sair.
+    "tests/avisos_meta.test.ts",
+    "tests_bd/avisos_meta.bd.test.ts",
+    # KAM-543. A sincronizacao da loja, do pedido a Meta ao `verificado` no guia.
+    "tests_bd/sincronizacao.bd.test.ts",
+    # KAM-548. O registo na Meta de um numero novo, e o PIN dele.
+    "tests_bd/registo.bd.test.ts",
 )
 
 #: Os grupos que **tem** de aparecer na saida, um por propriedade que a suite
@@ -286,6 +293,12 @@ GRUPOS = (
     "o destinatário de produção (critério 2)",
     # KAM-462, do `tests_bd/resposta.bd.test.ts`: os limites de tempo do envio.
     "o envio tem fim (KAM-462)",
+    # KAM-441, do `tests_bd/avisos_meta.bd.test.ts`.
+    "os avisos da Meta contra a base",
+    # KAM-543, do `tests_bd/sincronizacao.bd.test.ts`.
+    "a sincronização da loja contra a base (KAM-543)",
+    # KAM-548, do `tests_bd/registo.bd.test.ts`.
+    "o registo de um número novo contra a base (KAM-548)",
 )
 
 #: Testes que **tem** de ter corrido e passado, pelo nome. Lista curta, com os
@@ -298,12 +311,16 @@ GRUPOS = (
 #: provado so ao nivel das funcoes `vaiRepetir` e `atrasoMs` — isto e, provado
 #: que a regra existe, nao que o adapter a usa.
 TESTES_OBRIGATORIOS = (
+    # KAM-441: os dois que o ticket nomeia, e a ordem dos avisos sob concorrencia.
+    "**número restringido não envia o proibido**, e volta sozinho à hora que a Meta disse",
+    "**desligado e religado**: pela Meta, e pelo dono",
+    "concorrente: os dois ao mesmo tempo, em ligações diferentes, acabam no mais recente",
     # KAM-017. Cada um da a letra de um criterio, e os dois primeiros sao os que
     # **nenhum outro ticket pode repor**: a gramatica do `outcome` e do
     # `error_code` e a razao de o 2593109 nao poder ser registado.
     "os seis motivos passam a gramatica de `outcome` do logger",
     "o 2593109 e recusado pelo `outcome` **e** pelo `error_code`",
-    "um lote de historico alimenta contactos e contagens, e zero jobs",
+    "um lote de historico alimenta as contagens, e zero jobs",
     "nenhuma instrucao escreve corpo de mensagem: a tabela nao tem onde",
     "o mesmo lote duas vezes nao soma nem remarca",
     "falha e pede offboard as 24 h, com o relogio acelerado",

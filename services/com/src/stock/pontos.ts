@@ -340,16 +340,24 @@ const DESFECHO_DA_RESTRICAO: Readonly<Record<string, Exclude<DesfechoDaRepartica
 /** `lock_not_available` e `deadlock_detected`: outra escrita tem o artigo, e daqui a pouco já não. */
 const OCUPADO = new Set(["55P03", "40P01"]);
 
+/**
+ * Quanto se tenta, no total. Uma recusa imediata (`NOWAIT`) repete-se; quem já esgotou os 3 s de espera por uma tranca
+ * (`LIMITES_DE_UM_PEDIDO`) não recomeça, porque o painel desiste aos 5 s (KAM-539). *Proposta*.
+ */
+const TEMPO_PARA_REPETIR_MS = 2_000;
+
 /** Corre, e repete enquanto outra escrita tiver o que esta precisa. No fim, `UPSTREAM_DOWN`. */
 async function semEsbarrar<T>(
   trabalho: () => Promise<Resultado<T>>,
   esperar: (ms: number) => Promise<void>,
 ): Promise<Resultado<T>> {
+  const inicio = performance.now();
   for (const espera of [...ESPERAS_MS, null]) {
     try {
       return await trabalho();
     } catch (excepcao) {
       if (!OCUPADO.has(String((excepcao as { code?: unknown } | null)?.code))) throw excepcao;
+      if (performance.now() - inicio > TEMPO_PARA_REPETIR_MS) break;
       if (espera !== null) await esperar(espera);
     }
   }

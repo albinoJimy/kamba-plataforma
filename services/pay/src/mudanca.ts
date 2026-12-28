@@ -35,8 +35,9 @@
  * dá um 404 como erro porque a rota é NÃO VERIFICADA. Aqui segue-se em frente, com um
  * alerta: parar deixava o cliente sem referência nenhuma. Se a rota não for esta, o
  * alerta aparece na primeira mudança, e um pagamento da referência antiga chega a uma
- * cobrança `cancelada`: fica no *ledger* e alerta (`ALERTA_PAGO_DEPOIS_DE_ANULADA`), porque
- * a encomenda continua à espera do meio novo e só uma pessoa sabe se o cliente pagou duas vezes.
+ * cobrança `cancelada`: paga a encomenda e alerta (`ALERTA_PAGO_DEPOIS_DE_ANULADA`, KAM-555). A
+ * cobrança do meio novo anula-se com o `order.paid`; se também ela já estava paga, o segundo
+ * pagamento devolve-se.
  */
 
 import { validarPayload } from "@kamba/core-ts/eventos";
@@ -170,9 +171,9 @@ export async function mudarMeioDaEncomenda(
   throw new Error("a mudanca de meio nao assentou: o evento repete-se");
 }
 
-/** O fim do prazo que a encomenda tem gravado, a contar da criação. */
+/** O fim do prazo que a encomenda tem gravado, a contar da criação ou da aceitação da loja (KAM-432). */
 function _fimDoPrazo(encomenda: Readonly<Record<string, unknown>>): number {
-  return _instante(encomenda.criado_at) + pagamentos.prazoDaLinhaMs(encomenda.prazo_reserva_min);
+  return _instante(encomenda.cobravel_desde) + pagamentos.prazoDaLinhaMs(encomenda.prazo_reserva_min);
 }
 
 function _instante(valor: unknown): number {

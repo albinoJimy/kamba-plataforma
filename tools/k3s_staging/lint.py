@@ -178,9 +178,13 @@ def _sonda_como(sonda: dict, servico: fonte.Servico) -> bool:
 
 def _arranque_como(sonda: dict | None, servico: fonte.Servico, amb: Ambiente) -> bool:
     """So nos servicos com `httpGet`, com o mesmo GET da de prontidao, e com o prazo que nao reinicia um arranque lento.
-    A entrada e a excepcao (KAM-490): um `exec` que confere tambem a rede do Pod."""
+    Duas excepcoes: a entrada (KAM-490), um `exec` que confere tambem a rede do Pod, e o antivirus (KAM-531), que
+    pergunta o mesmo que a de prontidao."""
     if servico.nome == gerar.BORDA_SERVICO:
         return sonda == {"exec": {"command": gerar.arranque_da_entrada(amb)}, "failureThreshold": gerar.TENTATIVAS_DO_ARRANQUE,
+                         "periodSeconds": gerar.PERIODO_DO_ARRANQUE, "timeoutSeconds": gerar.PRAZO_DA_SONDA}
+    if servico.nome == gerar.ANTIVIRUS:
+        return sonda == {"exec": {"command": list(servico.sonda)}, "failureThreshold": gerar.TENTATIVAS_DO_ARRANQUE,
                          "periodSeconds": gerar.PERIODO_DO_ARRANQUE, "timeoutSeconds": gerar.PRAZO_DA_SONDA}
     http = servico.sonda_http
     if not http:
@@ -522,6 +526,27 @@ PEDE: dict[str, dict] = {
         ),
         "saidas": ("lookaside.fbsbx.com",),
     },
+    # KAM-531: a pagina recebe, o lote abre e decide. Em `prod` pede tambem o parecer e o prazo de guarda (KAM-104).
+    "KAMBA_DOCUMENTOS_DA_LOJA": {
+        "variaveis": (
+            ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"), ("onboarding-web", "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"),
+            ("onboarding-web", "ONBOARDING_APP_DB_URL"),
+            *(("onboarding-lote", v) for v in (
+                "KAMBA_CONVERSOR_URL", "KAMBA_ANTIVIRUS", "KAMBA_ONBOARDING_WEB_URL", "LOTE_INTERNO_PORT", "LOTE_INTERNO_HOST",
+                "KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA", "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT",
+                "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN", "KAMBA_STORAGE_ENDPOINT", "KAMBA_STORAGE_BUCKET",
+            )),
+        ),
+        "servicos": ("conversor", "antivirus"),
+        "so_prod": (("onboarding-lote", "KAMBA_DOCUMENTOS_PARECER"), ("onboarding-lote", "KAMBA_DOCUMENTOS_DIAS_DE_GUARDA")),
+        "saidas": ("database.clamav.net",),
+        "flags": (("onboarding-web", "KAMBA_DOCUMENTOS_DA_LOJA"), ("onboarding-lote", "KAMBA_DOCUMENTOS_DA_LOJA")),
+    },
+    # KAM-444: chega-se la pela pagina dos documentos, e sem a base o servico nao a monta.
+    "KAMBA_CONTRATOS_DA_LOJA": {
+        "variaveis": (("onboarding-web", "ONBOARDING_APP_DB_URL"),),
+        "flags": (("onboarding-web", "KAMBA_DOCUMENTOS_DA_LOJA"),),
+    },
     "COM_SEGUNDA_PESSOA": {"valor": "1", "variaveis": (("onboarding-web", "ONBOARDING_IDENTITY_DB_URL"),)},
     "KAMBA_IMAGEM_DO_CLIENTE": {"saidas": ("lookaside.fbsbx.com",)},
 }
@@ -559,6 +584,12 @@ def flags(raiz: Path, servicos: Mapping[str, fonte.Servico], c: valores.Classifi
             f"{flag}: ligada, e `{s}` pode ficar sem `{v}`" for s, v in pede.get("variaveis", ())
             if s not in servicos or not _tem_sempre_valor(servicos[s], v, c)
         ]
+        if c.configuracao.ambiente.nome == "prod":
+            achados += [
+                f"{flag}: ligada em prod, e `{s}` pode ficar sem `{v}`" for s, v in pede.get("so_prod", ())
+                if s not in servicos or not _tem_sempre_valor(servicos[s], v, c)
+            ]
+        achados += [f"{flag}: ligada, e falta o servico `{s}`" for s in pede.get("servicos", ()) if s not in servicos]
         achados += [
             f"{flag}: ligada, e `{s}` nao liga a `{f}`" for s, f in pede.get("flags", ())
             if s not in servicos or not ligada(servicos[s], f)

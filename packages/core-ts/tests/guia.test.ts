@@ -202,6 +202,21 @@ async function ateSubscrito(m: Montagem, telefone = MOVEL, pnid = "pnid-1") {
 
 // ---------------------------------------------------------------- unit
 
+describe("KAM-539: a base ocupada depois de a Meta ligar", () => {
+  it("o guia chega a subscrito na mesma, e a Meta so se chama uma vez", async () => {
+    const m = await montar();
+    const verdadeiro = m.repositorio.transitar.bind(m.repositorio);
+    let falhas = 0;
+    m.repositorio.transitar = async (id, de, para, campos) => {
+      if (para === "subscrito" && falhas++ === 0) throw Object.assign(new Error("tranca"), { code: "55P03" });
+      return verdadeiro(id, de, para, campos);
+    };
+    await ateSubscrito(m);
+    assert.equal(falhas, 2);
+    assert.equal(m.ligador.chamadas.length, 1);
+  });
+});
+
 describe("KAM-093 unit: telefones", () => {
   it("linhaDe: 9 movel, 2 fixo, o resto desconhecido", () => {
     assert.equal(linhaDe(MOVEL), "movel");
@@ -629,11 +644,16 @@ describe("KAM-093 integracao: o simulador de webhooks do KAM-024", () => {
           changes: [
             {
               field: campo,
-              value: valorDe(g, campo, {
-                canal,
-                quem,
-                ...(campo === "account_update" ? { motivo: "PRIMARY_INACTIVITY" as const } : {}),
-              }),
+              value: {
+                ...valorDe(g, campo, {
+                  canal,
+                  quem,
+                  ...(campo === "account_update" ? { motivo: "PRIMARY_INACTIVITY" as const } : {}),
+                }),
+                // A Meta não manda `metadata` num `account_update` (KAM-441): aqui vai à mão, porque o guia só conhece o
+                // número por ele. Quem trata a desligação em produção é o `src/avisos_meta`, pela conta.
+                ...(campo === "account_update" ? { metadata: { phone_number_id: pnid, display_phone_number: display } } : {}),
+              },
             },
           ],
         },

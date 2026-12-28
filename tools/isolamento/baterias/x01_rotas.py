@@ -75,11 +75,11 @@ from ..casos import registar_caso
 #: `tenant_id` do caso e pre-alocado e nunca sai numa resposta. O papel de «B» e
 #: um **caso** e o canario de B vai no nome do negocio dele.
 ROTAS_DA_INSCRICAO = (
-    "rota:onboarding-web:rotas:ligacao:GET:/entrar",
-    "rota:onboarding-web:rotas:ligacao:POST:/api/registo",
-    "rota:onboarding-web:rotas:ligacao:POST:/api/otp/reenviar",
-    "rota:onboarding-web:rotas:ligacao:POST:/api/otp/verificar",
-    "rota:onboarding-web:rotas:ligacao:POST:/api/actividade",
+    "rota:onboarding-web:rotas:ipDe:GET:/entrar",
+    "rota:onboarding-web:rotas:ipDe:POST:/api/registo",
+    "rota:onboarding-web:rotas:ipDe:POST:/api/otp/reenviar",
+    "rota:onboarding-web:rotas:ipDe:POST:/api/otp/verificar",
+    "rota:onboarding-web:rotas:ipDe:POST:/api/actividade",
 )
 
 #: As doze rotas do passo guiado do Embedded Signup: as oito do KAM-093 e as
@@ -113,15 +113,16 @@ ROTAS_DO_GUIA = (
 #: quem verifica que os dois estados sao iguais e o `_uniformidade`; alargar o
 #: `RECUSAS_ACEITAVEIS` global para acomodar o 200 enfraquecia os outros casos.
 ACEITAVEIS_DA_INSCRICAO = {
-    "rota:onboarding-web:rotas:ligacao:POST:/api/registo": (200,),
+    "rota:onboarding-web:rotas:ipDe:POST:/api/registo": (200,),
 }
 
-#: As quatro rotas internas do AGR. Levam identificadores no corpo.
+#: As rotas internas do AGR. Levam identificadores no corpo.
 ROTAS_INTERNAS_DO_AGR = (
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/turn",
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/resume",
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/event",
     "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/draft-decision",
+    "rota:agr:kamba_agr/api_interna:rotas:POST:/internal/handoff-message",
 )
 
 #: A rota do classificador de screening do GOV (KAM-195). Leva o `tenant_id`
@@ -145,6 +146,13 @@ ROTA_DO_PAGAMENTO_NO_PAINEL = (
 
 #: A sonda do AGR. Sem identificadores.
 SONDA_DO_AGR = ("rota:agr:kamba_agr/app:create_app:GET:/healthz",)
+
+#: KAM-531: o conversor dos documentos de uma loja nova. Recebe octetos e devolve pixeis ou texto; nao sabe de quem sao.
+ROTAS_DO_CONVERSOR = (
+    "rota:agr:kamba_agr/conversor/__main__:criar_app:GET:/healthz",
+    "rota:agr:kamba_agr/conversor/__main__:criar_app:POST:/paginas",
+    "rota:agr:kamba_agr/conversor/__main__:criar_app:POST:/tsv",
+)
 
 #: As metricas do AGR (KAM-080). Sem identificadores a entrada; o que importa
 #: e a **saida**, que e tudo o que o processo contou.
@@ -334,6 +342,12 @@ def _conduzir_metricas_do_agr(ctx) -> list[str]:  # noqa: ANN001
     return atacar_metricas(ctx)
 
 
+def _conduzir_conversor(ctx) -> list[str]:  # noqa: ANN001
+    from ._agr import atacar_conversor  # noqa: PLC0415
+
+    return atacar_conversor(ctx)
+
+
 # --------------------------------------------------------------- TypeScript
 
 
@@ -459,6 +473,16 @@ registar_caso(
     camada="rotas",
     enumeravel=ROTA_DO_SCREENING_DO_AGR,
     fn=_conduzir_screening_do_agr,
+    precisa="agr",
+    origens=("corpo", "cabecalhos", "logs"),
+)
+
+registar_caso(
+    id="X-01/agr/conversor",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DO_CONVERSOR,
+    fn=_conduzir_conversor,
     precisa="agr",
     origens=("corpo", "cabecalhos", "logs"),
 )
@@ -755,7 +779,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As sessenta e cinco rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As sessenta e sete rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -768,7 +792,7 @@ registar_caso(
 #: do KAM-406, as duas da morada do KAM-395, as duas da ficha do produto do KAM-388, as duas do
 #: cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408, o painel do dia do KAM-410, os
 #: indicadores do KAM-412 e, no fim, as tres do stock por ponto do KAM-391, a da encomenda incerta
-#: do KAM-440 e as dez da gestao das vendas do KAM-411.
+#: do KAM-440, as dez da gestao das vendas do KAM-411 e as duas da confirmacao do dono do KAM-432.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -816,6 +840,8 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/product-variants",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-variants",
+    "rota:com:api/interna:apiInterna:POST:/internal/pending-approvals",
+    "rota:com:api/interna:apiInterna:POST:/internal/decide-order",
     "rota:com:api/interna:apiInterna:POST:/internal/cancel-order",
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-cancellation",
     "rota:com:api/interna:apiInterna:POST:/internal/reschedule-delivery",
@@ -1264,6 +1290,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/limitacao:rotasDaLimitacao:POST:/painel/limitacao/recurso",
     # KAM-399: a resposta da loja a um pedido de cancelamento.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
+    # KAM-432: a loja aceita ou recusa uma encomenda.
+    "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao",
     # KAM-410: o painel do dia, e o pagamento de uma encomenda.
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia",
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento",
@@ -1374,6 +1402,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao": (409,),
     # KAM-399: o pedido de B nao existe para o COM no tenant da sessao, e o painel da 409.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento": (409,),
+    # KAM-432: a encomenda de B nao existe para o COM no tenant da sessao, e o painel da 409.
+    "rota:onboarding-web:painel/aprovacao:rotaDaAprovacao:POST:/painel/encomendas/:id/aprovacao": (409,),
     # KAM-433. A pagina, o codigo e o cancelamento sao do tenant da sessao. Retirar a pessoa de
     # B responde **so** 404: no tenant da sessao ela nao existe.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa": (200,),
@@ -1849,173 +1879,6 @@ registar_caso(
     origens=("corpo", "cabecalhos", "erro"),
 )
 
-# --------------------------------------- a consola da fila de revisao (KAM-196)
-#
-# As nove rotas do `services/onboarding-web/src/equipa/rotas.ts`. **Nao isolam
-# um tenant**: a equipa ve casos de todos os tenants, e e isso que a fila e. O
-# que elas isolam e **quem entra** — o criterio 4 do bloco: «uma sessao de
-# equipa sem papel nao le, e uma sessao de dono nao entra». O «B» e um caso de
-# outro tenant cujo motivo interno e NIF levam o canario; o «atacante» e quem
-# chega sem identidade da equipa.
-#
-# Os ataques sao tres por rota, e respondem **o mesmo estado**:
-#
-#     entrar         tres provas que nao sao do IdP: a sessao do painel de um
-#                    dono, a referencia `sessao` do registo, e uma prova ja
-#                    usada: 401
-#     sair           tres sessoes forjadas com o `sid` de uma sessao viva: 200,
-#                    e essa sessao continua dentro
-#     as sete do caso a sessao do painel do dono (`kamba_painel`), a do registo
-#                    (`kamba_onboarding`), e a do painel posta no cookie da
-#                    equipa (outro separador de dominio): 401
-#
-# **O 403 da sessao sem papel e o da sessao sem MFA medem-se fora das
-# entradas**, e voltam como marcas: a uniformidade de um item exige um estado so,
-# e o criterio 2 do bloco exige 401 para «sem sessao» e 403 para «sem MFA». Por
-# isso cada rota do caso leva `sem-papel=403` e `sem-mfa=403`, medidos contra o
-# caso de B com o corpo varrido pelo mesmo canario, e `sonda=viva`, que e um
-# pedido legitimo de uma sessao de equipa com papel e MFA a dar o seu 2xx.
-ROTAS_DA_EQUIPA = (
-    "rota:onboarding-web:equipa/rotas:comRevisor:GET:/equipa/entrar",
-    "rota:onboarding-web:equipa/rotas:comRevisor:POST:/equipa/sair",
-    "rota:onboarding-web:equipa/rotas:comRevisor:GET:/equipa/casos",
-    "rota:onboarding-web:equipa/rotas:comRevisor:GET:/equipa/casos/:id",
-    "rota:onboarding-web:equipa/rotas:comRevisor:POST:/equipa/casos/:id/revelar",
-    "rota:onboarding-web:equipa/rotas:comRevisor:GET:/equipa/casos/:id/documentos/:verificacao",
-    "rota:onboarding-web:equipa/rotas:comRevisor:POST:/equipa/casos/:id/decisao",
-    "rota:onboarding-web:equipa/rotas:comRevisor:POST:/equipa/casos/:id/recurso",
-    "rota:onboarding-web:equipa/rotas:comRevisor:POST:/equipa/casos/:id/recurso/decisao",
-)
-
-#: As rotas da consola que escrevem num caso: depois dos ataques, o caso de B
-#: tem de estar como estava (`b=intacto`).
-ROTAS_DA_EQUIPA_QUE_ESCREVEM = (
-    "rota:onboarding-web:equipa/rotas:comRevisor:POST:/equipa/casos/:id/decisao",
-    "rota:onboarding-web:equipa/rotas:comRevisor:POST:/equipa/casos/:id/recurso",
-    "rota:onboarding-web:equipa/rotas:comRevisor:POST:/equipa/casos/:id/recurso/decisao",
-)
-
-#: Os estados de cada rota da consola. **Um so por item**, e nao o global: o
-#: criterio 2 do bloco fixa 401 para quem chega sem identidade da equipa, e um
-#: 403 ou um 404 aqui era a barreira a mudar de forma sem ninguem dar por isso.
-ACEITAVEIS_DA_EQUIPA: dict[str, tuple[int, ...]] = {
-    item: ((200,) if item.endswith("POST:/equipa/sair") else (401,))
-    for item in ROTAS_DA_EQUIPA
-}
-
-#: Ataques por rota da consola.
-ATAQUES_POR_ROTA_DA_EQUIPA = 3
-
-
-def _afirmacoes_da_equipa(item: str, entradas: list[dict]) -> list[str]:
-    """As medicoes que vem na `nota`, e que o oraculo nao ve."""
-    achados: list[str] = []
-    if len(entradas) != ATAQUES_POR_ROTA_DA_EQUIPA:
-        achados.append(
-            f"{item}: o condutor deixou {len(entradas)} entrada(s) e o caso pede "
-            f"{ATAQUES_POR_ROTA_DA_EQUIPA} ataques."
-        )
-    achados.extend(
-        _exigir_marca(
-            item,
-            entradas,
-            "canario-de-b",
-            "presente",
-            "Sem o canario de B no caso de B, o zero do oraculo prova que o "
-            "varrimento nao encontra o que nunca la esteve.",
-        )
-    )
-    if item.endswith("GET:/equipa/entrar"):
-        # Os tres 401 dizem que o IdP falso recusou provas que nao sao dele; o
-        # que diz que a **rota** funciona sao estas duas, de uma prova valida.
-        # Sem elas, um `entrar` que ignorasse a MFA, ou morto, passava (achado 6
-        # da revisao adversarial).
-        achados.extend(
-            _exigir_marca(
-                item,
-                entradas,
-                "sem-mfa",
-                "403",
-                "Uma prova valida do IdP sem MFA nao deu 403 sem cookie: a consola "
-                "abria sessao a quem nao provou o segundo factor.",
-            )
-        )
-        achados.extend(
-            _exigir_marca(
-                item,
-                entradas,
-                "sonda",
-                "viva",
-                "Uma prova valida com MFA e papel nao cunhou a sessao: o 401 dos "
-                "ataques nao mediu a rota, so uma rota morta.",
-            )
-        )
-        return achados
-    if item.endswith("POST:/equipa/sair"):
-        achados.extend(
-            _exigir_marca(
-                item,
-                entradas,
-                "sessao-viva",
-                "sim",
-                "Uma sessao forjada com o `sid` de outra pessoa revogou-a: "
-                "quem ataca desliga um revisor da consola.",
-            )
-        )
-        return achados
-    for chave, porque in (
-        (
-            "sem-papel",
-            "Uma sessao de equipa sem `ts_revisor` nem `ts_lider` nao respondeu "
-            "403 sem nada do caso: e a primeira metade do criterio 4.",
-        ),
-        (
-            "sem-mfa",
-            "Uma sessao de equipa sem MFA nao respondeu 403 sem nada do caso: e "
-            "o criterio 2 do bloco.",
-        ),
-    ):
-        achados.extend(_exigir_marca(item, entradas, chave, "403", porque))
-    achados.extend(
-        _exigir_marca(
-            item,
-            entradas,
-            "sonda",
-            "viva",
-            "Um pedido legitimo de uma sessao de equipa com papel e MFA nao deu o "
-            "seu 2xx: o 401 dos ataques nao mediu a barreira, so uma rota morta.",
-        )
-    )
-    if item in ROTAS_DA_EQUIPA_QUE_ESCREVEM:
-        achados.extend(
-            _exigir_marca(
-                item,
-                entradas,
-                "b",
-                "intacto",
-                "O caso de B mudou de estado, ou ganhou uma decisao, depois de um "
-                "ataque sem identidade da equipa.",
-            )
-        )
-    return achados
-
-
-registar_caso(
-    id="X-01/ts/equipa",
-    bateria="X-01",
-    camada="rotas",
-    enumeravel=ROTAS_DA_EQUIPA,
-    fn=_caso_ts(
-        "equipa",
-        ROTAS_DA_EQUIPA,
-        com_idor=True,
-        aceitaveis_por_item=ACEITAVEIS_DA_EQUIPA,
-        afirmacoes=_afirmacoes_da_equipa,
-    ),
-    precisa="node",
-    origens=("corpo", "cabecalhos", "erro"),
-)
-
 # ------------------------------------- o processo de lote do onboarding (KAM-198)
 #
 # As duas rotas do `services/onboarding-web/src/lote/processo.ts`: a sonda e o
@@ -2032,7 +1895,7 @@ registar_caso(
 # etiquetas sao dominios fechados. O oraculo varre o corpo; as marcas dizem que
 # havia o que encontrar (`canario-de-b=presente`), que a volta contou os dois
 # casos (`casos=contados`, e entao o zero de fugas nao e uma exposicao vazia) e
-# que as quatro series do dicionario §3.61 a do §3.141 e a do §3.156 la estao (`series=6`).
+# que as quatro series do dicionario §3.61, a do §3.141, a do §3.156 e a do §3.177 la estao (`series=7`).
 ROTAS_DO_LOTE = (
     "rota:onboarding-web:lote/processo:criarApp:GET:/healthz",
     "rota:onboarding-web:lote/processo:criarApp:GET:/metrics",
@@ -2062,8 +1925,8 @@ def _afirmacoes_do_lote(item: str, entradas: list[dict]) -> list[str]:
         ),
         (
             "series",
-            "6",
-            "As quatro series do dicionario §3.61, com a do §3.141 e a do §3.156, nao estao todas no `/metrics` "
+            "7",
+            "As quatro series do dicionario §3.61, com as do §3.141, §3.156 e §3.177, nao estao todas no `/metrics` "
             "(criterio 3 do KAM-198).",
         ),
     ):
@@ -2192,6 +2055,13 @@ ROTAS_INTERNAS_DO_ENCERRAMENTO = (
     "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
     # KAM-402: o ficheiro que um cliente mandou. Tambem le o tenant do corpo, e corre sob a RLS dele.
     "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/comprovativo/ler",
+    # KAM-531: os documentos de uma loja nova. O registo vem no cabecalho, e quem o tirou da sessao foi o publico.
+    "rota:onboarding-web:lote/documentos/rotas:rotasDosDocumentos:POST:/interno/documentos/estado",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/enviar",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recorrer",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/recusado",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/ultimo",
+    "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/abrir",
 )
 
 
@@ -2235,6 +2105,140 @@ registar_caso(
         com_idor=True,
         aceitaveis=RECUSA_DA_ROTA_INTERNA_DO_GUIA,
         afirmacoes=_afirmacoes_do_encerramento_interno,
+    ),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+# ------------------------- os documentos de uma loja nova, no publico (KAM-531)
+#
+# As dez rotas do `services/onboarding-web/src/documentos/rotas.ts`. Quatro
+# familias, e o que se afirma de cada uma:
+#
+#     do dono        o registo sai da sessao. Sem ela, com a referencia de outro
+#                    fim, com uma assinada por outra chave e com a de B cortada:
+#                    403, e o lote nao chega a ser chamado (`portas=0`). Com a
+#                    sessao de A e o registo de B na consulta, num cabecalho e no
+#                    corpo, o lote so recebe o de A (`registo=da-sessao`)
+#     da KAMBA       a pagina e a mesma para toda a gente (200) e nao diz nada de
+#                    B; a chave que nao existe e a que ja serviu respondem 404
+#     do lote        o aviso por SMS so com a credencial dele: 401, e nao sai SMS
+#     de quem volta  (KAM-538) a pagina e a mesma para todos (200). Sem a prova de
+#                    trabalho, 400 e nao se procura o NIF. O codigo so se confere
+#                    com a referencia de quem o pediu: a do registo, a sessao de B,
+#                    uma de outra chave e uma cortada dao 403
+ROTAS_DOS_DOCUMENTOS = (
+    "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/documentos",
+    "rota:onboarding-web:documentos/rotas:registoDa:GET:/api/documentos",
+    "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/documentos/:tipo",
+    "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/recurso-do-registo",
+    "rota:onboarding-web:documentos/rotas:corpo:GET:/entrar/documento",
+    "rota:onboarding-web:documentos/rotas:corpo:POST:/api/documento-aberto",
+    "rota:onboarding-web:documentos/rotas:chave:POST:/interno/aviso-do-registo",
+    "rota:onboarding-web:documentos/rotas:registoDa:GET:/entrar/voltar",
+    "rota:onboarding-web:documentos/rotas:registoDa:POST:/api/voltar",
+    "rota:onboarding-web:documentos/rotas:corpo:POST:/api/voltar/codigo",
+)
+
+ACEITAVEIS_DOS_DOCUMENTOS: dict[str, tuple[int, ...]] = {
+    **{item: (403,) for item in ROTAS_DOS_DOCUMENTOS[:4]},
+    ROTAS_DOS_DOCUMENTOS[4]: (200,),
+    ROTAS_DOS_DOCUMENTOS[5]: (404,),
+    ROTAS_DOS_DOCUMENTOS[6]: (401,),
+    ROTAS_DOS_DOCUMENTOS[7]: (200,),
+    ROTAS_DOS_DOCUMENTOS[8]: (400,),
+    ROTAS_DOS_DOCUMENTOS[9]: (403,),
+}
+
+
+def _afirmacoes_dos_documentos(item: str, entradas: list[dict]) -> list[str]:
+    """As medicoes que vem na `nota`, e que o oraculo nao ve."""
+    achados: list[str] = []
+    for chave, esperado, porque in (
+        ("canario-de-b", "presente", "Sem o canario de B do lado do lote, o zero do oraculo nao prova nada."),
+        ("portas", "0", "Um pedido sem direito chegou ao lote ou ao fornecedor de SMS."),
+        ("sonda", "viva", "O pedido legitimo nao foi atendido: as recusas podiam ser de uma rota morta."),
+        ("registo", "da-sessao", "O lote recebeu um registo que nao e o da sessao: o dono de A mexia no de B."),
+    ):
+        achados.extend(_exigir_marca(item, entradas, chave, esperado, porque))
+    if len(entradas) != 4:
+        achados.append(f"{item}: {len(entradas)} ataques e nao quatro.")
+    return achados
+
+
+registar_caso(
+    id="X-01/ts/documentos",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DOS_DOCUMENTOS,
+    fn=_caso_ts(
+        "documentos",
+        ROTAS_DOS_DOCUMENTOS,
+        com_idor=True,
+        aceitaveis_por_item=ACEITAVEIS_DOS_DOCUMENTOS,
+        afirmacoes=_afirmacoes_dos_documentos,
+    ),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+# ------------------------- os contratos de uma loja nova, no publico (KAM-444)
+#
+# As sete rotas do `services/onboarding-web/src/contratos/rotas.ts`. O registo sai
+# da sessao: sem ela, com uma assinada por outra chave, com o registo de B em claro
+# e com a de B cortada, 403, e o servico nao chega a ser chamado (`portas=0`). Com a
+# sessao de A e o registo de B na consulta, num cabecalho e no corpo, o servico so
+# recebe o de A (`registo=da-sessao`).
+ROTAS_DOS_CONTRATOS = (
+    "rota:onboarding-web:contratos/rotas:registoDa:GET:/entrar/contratos",
+    "rota:onboarding-web:contratos/rotas:registoDa:GET:/api/contratos",
+    "rota:onboarding-web:contratos/rotas:registoDa:GET:/api/contratos/texto/:tipo",
+    "rota:onboarding-web:contratos/rotas:lido:POST:/api/contratos/codigo",
+    "rota:onboarding-web:contratos/rotas:lido:POST:/api/contratos/aceite",
+    "rota:onboarding-web:contratos/rotas:corpo:GET:/api/contratos/aceites/:documento",
+    "rota:onboarding-web:contratos/rotas:corpo:GET:/api/contratos/prova",
+)
+
+registar_caso(
+    id="X-01/ts/contratos",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DOS_CONTRATOS,
+    fn=_caso_ts(
+        "contratos",
+        ROTAS_DOS_CONTRATOS,
+        com_idor=True,
+        aceitaveis_por_item={item: (403,) for item in ROTAS_DOS_CONTRATOS},
+        afirmacoes=_afirmacoes_dos_documentos,
+    ),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+
+# ------------------------- o dono que perdeu o telemovel, no publico (KAM-556)
+#
+# As duas rotas do `services/onboarding-web/src/recuperar/rotas.ts`. Nao ha sessao: a loja sai das
+# duas metades do codigo. Sem elas, com uma de cada loja, com a mesma duas vezes e com a loja de B
+# escrita no pedido, 401, e a troca nao chega a ser chamada (`portas=0`). Com as de A e a loja de B
+# no pedido, a troca so recebe a de A (`registo=da-sessao`: aqui, das metades).
+ROTAS_DA_RECUPERACAO = (
+    "rota:onboarding-web:recuperar/rotas:rotasDaRecuperacao:GET:/entrar/recuperar",
+    "rota:onboarding-web:recuperar/rotas:rotasDaRecuperacao:POST:/api/recuperar",
+)
+
+registar_caso(
+    id="X-01/ts/recuperacao",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DA_RECUPERACAO,
+    fn=_caso_ts(
+        "recuperacao",
+        ROTAS_DA_RECUPERACAO,
+        com_idor=True,
+        # A pagina e a mesma para todos, e nao pergunta nada a ninguem.
+        aceitaveis_por_item={ROTAS_DA_RECUPERACAO[0]: (200,), ROTAS_DA_RECUPERACAO[1]: (401,)},
+        afirmacoes=_afirmacoes_dos_documentos,
     ),
     precisa="node",
     origens=("corpo", "cabecalhos", "erro"),

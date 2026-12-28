@@ -10,10 +10,13 @@
  *                                   a morada de uma entrega, pela mesma regra (KAM-395)
  *     POST  /painel/encomendas/:id/cancelamento
  *                                   a resposta a um pedido de cancelamento — ver `./cancelamento.ts`
+ *     POST  /painel/encomendas/:id/aprovacao
+ *                                   a loja aceita ou recusa — ver `./aprovacao.ts`
  */
 
 import type { Context, Hono } from "hono";
 
+import { lerPorAceitar, parteDaAprovacao, rotaDaAprovacao } from "./aprovacao.ts";
 import { parteDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import { parteDaDecisao, parteDosPedidos, rotaDoCancelamento } from "./cancelamento.ts";
 import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type Encomenda, type EstadoDaEncomenda } from "./comercio.ts";
@@ -21,6 +24,7 @@ import { parteDaGestao } from "./correccao.ts";
 import { type OpcoesDaEncomenda, paginaDaEncomenda, paginaDeEncomendas, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { faixaDaLimitacao, faixaDasVendasPorMarcar } from "./limitacao.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
+import { faixaDaTroca } from "./telefone.ts";
 
 /** O fuso de apresentação (§2): `Africa/Luanda`, UTC+1 sem hora de Verão. */
 export const DESVIO_DE_LUANDA_MS = 3_600_000;
@@ -44,9 +48,9 @@ const opcoesDaEncomenda = ({ dia, pagamento }: ContextoDoPainel["opcoes"]): Opco
   confirmaAqui: pagamento !== undefined,
 });
 
-/** O que a página acrescenta: a resposta a um cancelamento (KAM-399) e a gestão (KAM-411). */
-const partesDaLoja = ({ gestao }: ContextoDoPainel["opcoes"], n: string, e: Encomenda): string =>
-  `${parteDaDecisao(n, e)}${gestao === undefined ? "" : parteDaGestao(e)}`;
+/** O que a página acrescenta: aceitar a encomenda (KAM-432), a resposta a um cancelamento (KAM-399) e a gestão (KAM-411). */
+const partesDaLoja = ({ gestao, aprovacoes }: ContextoDoPainel["opcoes"], n: string, e: Encomenda): string =>
+  `${aprovacoes === undefined ? "" : parteDaAprovacao(n, e)}${parteDaDecisao(n, e)}${gestao === undefined ? "" : parteDaGestao(e)}`;
 
 /** O contacto ou a morada de uma encomenda, a pedido do dono. Ver a nota das duas rotas. */
 async function mostrarDaEncomenda(
@@ -99,8 +103,9 @@ async function mostrarDaEncomenda(
 }
 
 export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void {
-  const { opcoes, comercio, log, metricas, falhou, sessaoDe } = contexto;
+  const { opcoes, comercio, log, relogio, metricas, falhou, sessaoDe } = contexto;
   rotaDoCancelamento(app, contexto);
+  rotaDaAprovacao(app, contexto);
   app.get("/painel/encomendas", async (c) => {
     metricas.pedido("encomendas");
     const n = nonce();
@@ -157,10 +162,11 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
           );
     // KAM-529. Se a loja está limitada (o que fazer está na página «Canal»), e as vendas por marcar.
     const semLer: (erro: unknown) => void = (erro) => log?.excepcao(erro, "limitacao");
-    const limitada = [
-      await faixaDaLimitacao(opcoes.limitacao, sessao.s.tenantId, semLer),
-      await faixaDasVendasPorMarcar(opcoes.limitacao, sessao.s.tenantId, semLer),
-    ].join("");
+    const faixas = await Promise.all([
+      faixaDaTroca(opcoes.troca, sessao.s.tenantId, relogio(), (erro) => log?.excepcao(erro, "troca_do_dono")),
+      faixaDaLimitacao(opcoes.limitacao, sessao.s.tenantId, semLer),
+      faixaDasVendasPorMarcar(opcoes.limitacao, sessao.s.tenantId, semLer),
+    ]);
     // KAM-399. A mesma regra: sem a leitura, a lista serve-se e a página di-lo.
     const pedidos =
       opcoes.cancelamentos === undefined
@@ -171,7 +177,8 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
               return null;
             }),
           );
-    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo, `${limitada}${pedidos}${avisos}`, opcoesDaEncomenda(opcoes).escondeOValor), 200, n, sessao.renovar);
+    const porAceitar = await lerPorAceitar(contexto, sessao.s.tenantId, actor(sessao.s));
+    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo, `${faixas.join("")}${porAceitar}${pedidos}${avisos}`, opcoesDaEncomenda(opcoes).escondeOValor), 200, n, sessao.renovar);
   });
 
   app.get("/painel/encomendas/:id", async (c) => {

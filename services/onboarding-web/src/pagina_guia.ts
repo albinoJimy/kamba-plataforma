@@ -30,12 +30,16 @@
  * independente da Meta. Fica dito.
  */
 
+import { PROCURAR_O_SMS } from "./procurar_o_sms.ts";
+
 /** O que a página precisa. */
 export interface DadosDaLigacao {
   readonly nonce: string;
   readonly appId: string;
   /** A versão da Graph do `KAMBA_META_GRAPH_VERSION` (KAM-016): o SDK pede-a. */
   readonly versaoDaGraph: string;
+  /** O dono confirma aqui que juntou o cartão na Meta (KAM-544). Sem ela, a página fica como era. */
+  readonly cartaoPeloDono?: boolean;
 }
 
 /** A CSP da página. Ver a nota do módulo. */
@@ -81,6 +85,12 @@ export const AVISO_DO_BOT = "Se responder a um cliente na app, o bot cala-se nes
 /** O aviso do critério 9. */
 export const AVISO_DO_TOKEN = "A KAMBÁ nunca lhe pede palavra-passe, PIN nem códigos da Meta.";
 
+/** O passo do cartão (KAM-544). O que a Meta mostra é só um erro, e o texto não diz que o cartão está confirmado. */
+export const PASSO_DO_CARTAO = `<h2>Cartão na Meta</h2>
+<p>A Meta cobra as mensagens à sua loja, e a loja só abre depois de juntar um cartão. Com o número ligado, abra o Gestor do WhatsApp, escolha «Adicionar método de pagamento» e junte o cartão. Depois toque no botão.</p>
+<p id="cartao"></p>
+<button id="pagamento" type="button" data-dono="sim">Já juntei o cartão</button>`;
+
 const ESTILO = `
 body{font-family:system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:1rem;line-height:1.4}
 h1{font-size:1.3rem} ol{padding-left:1.2rem} li{margin:.4rem 0}
@@ -100,6 +110,26 @@ const GUIAO = `
       .then(function(r){return r.json().then(function(j){return {estado:r.status,corpo:j};});});
   }
   function mostrar(texto){raiz.textContent=texto;}
+  // KAM-543. A Meta manda desligar na app antes de repetir.
+  var A_ESPERA='O número está ligado. A Meta ainda está a preparar a conta da loja, e pode demorar até 24 horas. Não precisa de fazer nada.';
+  var PRAZO='A ligação não acabou a tempo. No WhatsApp Business, abra Definições, Conta e Business Platform, e desligue a KAMBÁ. Depois volte aqui e toque em «Ligar o WhatsApp».';
+  var RECUSADA='O número não ficou ligado. Espere uns minutos e toque outra vez em «Ligar o WhatsApp», com o número que deu no registo. Se voltar a falhar, fale com o seu contacto da KAMBÁ.';
+  var CAIU='O número da loja foi desligado da KAMBÁ. Para o ligar outra vez, toque em «Ligar o WhatsApp».';
+  // KAM-548. Quem desliga a confirmação é o dono, na conta dele: o PIN nunca se pede.
+  var PIN='O número está ligado, mas ainda não consegue enviar mensagens, porque tem na Meta uma confirmação em dois passos com outro PIN. No Gestor do WhatsApp, abra as definições do número, escolha «Confirmação em dois passos» e desligue-a. Depois não precisa de fazer mais nada: tentamos outra vez sozinhos, e pode demorar um dia ou mais. Se não conseguir desligá-la, fale com o seu contacto da KAMBÁ.';
+  // KAM-544.
+  var relogio=null;
+  var CARTAO={
+    por_ler:'Obrigado. Estamos a ver se a Meta mostra algum problema com o pagamento. Não precisa de fazer nada.',
+    com_erro:'A Meta mostra um problema com o método de pagamento da sua conta. No Gestor do WhatsApp, veja se o cartão está certo ou junte outro. Voltamos a ver sozinhos.',
+    sem_resposta:'Ainda não conseguimos ver a sua conta na Meta. Continuamos a tentar. Se amanhã ainda ler isto, fale com o seu contacto da KAMBÁ.',
+    limpo:'A Meta não mostra nenhum problema com o pagamento. Este passo está feito.'};
+  function desenharCartao(p){
+    var c=document.getElementById('cartao');
+    if(c)c.textContent=CARTAO[p]||'';
+    // A resposta da Meta chega na volta seguinte: a página actualiza-se sozinha.
+    if(c&&p==='por_ler'&&!relogio)relogio=setTimeout(function(){relogio=null;actualizar();},30000);
+  }
   function desenharItens(itens){
     lista.textContent='';
     (itens||[]).forEach(function(i){
@@ -112,7 +142,8 @@ const GUIAO = `
   function actualizar(){
     return api('/api/es/estado').then(function(r){
       if(r.estado!==200){mostrar('Sessão expirada. Entre outra vez com o código SMS.');return;}
-      mostrar('Estado: '+r.corpo.estado);desenharItens(r.corpo.preflight);
+      var c=r.corpo;
+      mostrar(c.motivo==='sincronizacao_vencida'?PRAZO:c.motivo==='ligacao_recusada'?RECUSADA:c.estado==='desligado'?CAIU:c.pin_recusado?PIN:c.estado==='subscrito'||c.estado==='a_sincronizar'?A_ESPERA:'Estado: '+c.estado);desenharItens(c.preflight);desenharCartao(c.pagamento);
     });
   }
   document.getElementById('preflight').addEventListener('submit',function(ev){
@@ -196,7 +227,14 @@ const GUIAO = `
     });
   });
   document.getElementById('pagamento').addEventListener('click',function(){
+    var dono=this.dataset.dono==='sim';
     api('/api/es/pagamento',{}).then(function(r){
+      if(dono){
+        if(r.estado===200&&r.corpo.estado==='declarado'){actualizar();return;}
+        if(r.estado===403){mostrar('Sessão expirada. Entre outra vez com o código SMS.');return;}
+        document.getElementById('cartao').textContent=r.estado===200?'Ligue primeiro o número da loja.':'Não foi possível registar. Tente outra vez daqui a pouco.';
+        return;
+      }
       mostrar(r.corpo.verde?'Pagamento confirmado.':'Sem cartão detectado. Pode adicionar um cartão no Billing Hub ou usar mensagens pré-pagas (MPS).');
     });
   });
@@ -227,10 +265,9 @@ export function paginaDaLigacao(dados: DadosDaLigacao): string {
 <p>Se o número estiver no WhatsApp pessoal, passe-o primeiro para a app WhatsApp Business.</p>
 <p>${AVISO_DO_BOT}</p>
 <button id="ligar" type="button">Ligar o WhatsApp</button>
-<button id="pagamento" type="button">Verificar o pagamento</button>
-<button id="recusar" type="button" hidden>Recusar o convite</button>
+${dados.cartaoPeloDono === true ? "" : '<button id="pagamento" type="button">Verificar o pagamento</button>\n'}<button id="recusar" type="button" hidden>Recusar o convite</button>
 <button id="desistir" type="button" hidden>Sair da lista de espera</button>
-<script nonce="${nonce}">${GUIAO}</script>
+${dados.cartaoPeloDono === true ? `${PASSO_DO_CARTAO}\n` : ""}<script nonce="${nonce}">${GUIAO}</script>
 </body></html>`;
 }
 
@@ -274,6 +311,6 @@ export function paginaDeRecusaDaLigacao(nonce: string): string {
 <html lang="pt-AO"><head><meta charset="utf-8"><title>Ligação inválida</title></head>
 <body><h1>Esta ligação não abre</h1><p>Entre outra vez pela ligação que recebeu e confirme o código SMS.</p>
 <div id="retoma" hidden><button id="enviar" type="button">Enviar código SMS</button>
-<form id="codigo" hidden><label>Código: <input name="c" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Confirmar</button></form></div>
+<form id="codigo" hidden>${PROCURAR_O_SMS}<label>Código: <input name="c" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Confirmar</button></form></div>
 <script nonce="${n}">${GUIAO_DA_RETOMA}</script></body></html>`;
 }

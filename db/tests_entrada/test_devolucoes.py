@@ -346,6 +346,20 @@ class TestDevolucoes(ComConsumidorDePagamentos):
 
     # ------------------------------------------------------- 4. transitoria
 
+    def test_timeout_a_decisao_que_esgota_a_espera_pela_base_repete_se_e_conta_uma_vez(self) -> None:
+        """KAM-539: a auditoria presa, que e das ultimas escritas, desfaz tudo o que a decisao ja tinha gravado."""
+        _, _, caso = self.paga_duas_vezes()
+        presa = ligacao.ligar("admin")
+        self.addCleanup(presa.close)
+        presa.cursor().execute("LOCK TABLE platform.audit_log IN SHARE MODE")
+        codigo, resposta = self.chamar("resolve-refund", {"refund_case_id": caso, "desfecho": "reembolsado"}, actor="dono")
+        self.assertEqual((codigo, resposta.get("erro")), (503, "UPSTREAM_DOWN"), self.com.diagnostico())
+        self.assertEqual((self.estado_do_caso(caso), self.contar_eventos("order.refund_resolved")), ("aberto", 0))
+        presa.rollback()
+        self.assertTrue(self.resolver(caso, "reembolsado")["feito"])
+        self.espera(lambda: self.estado_do_caso(caso) != "aberto", "o PAY nao fechou o caso")
+        self.assertEqual((len(self.accoes("refund.decide")), self.contar_eventos("order.refund_resolved")), (1, 1))
+
     def test_transitoria_com_o_consumidor_em_baixo_a_fila_guarda_e_retoma(self) -> None:
         encomenda, _ = self.paga()
         type(self).reembolsos.parar()

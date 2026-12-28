@@ -111,8 +111,14 @@ o `aplicar` pode ter corrido passos da base e tirado a marca `base-preparada`, o
 no registo dele). Mede da escrita dos
 serviços ao fim da reversão; o tecto é 300 s (*proposta*). Não repõe a base: as
 migrações são *expand*, e o que a reversão prova é que a versão anterior corre contra o
-esquema novo. Repõe o `ConfigMap` das rotas da entrada (KAM-490), mas não os dos moldes, que a release pode ter mudado: um molde
-novo que a versão anterior não saiba ler aparece como reposição que não fica pronta.
+esquema novo. Repõe primeiro os `ConfigMap` que a release mudou (KAM-490, KAM-560): os moldes dos segredos,
+os ficheiros dos serviços e o lançador. O `rollout undo` não os traz, e um molde novo que peça um nome a que o Deployment anterior não
+tem acesso não o deixa arrancar. Os `Service` e as políticas de rede não se repõem. Um serviço que a release trouxe de novo não tem
+para onde voltar: fica no cluster, e o desfecho é `reversao_falhou` mesmo com todos os outros repostos.
+
+**O `segredos` completo só se corre com a release dele já `implantado`** (KAM-446). Ele reescreve o Secret só com as chaves que a árvore de quem o corre conhece; uma chave que a
+versão anterior ainda monte desaparece, e um Pod dela não arranca, nem na reversão. Para voltar a uma versão que pedia uma chave a mais (o `KAMBA_COMMIT_SHA`, antes do KAM-446),
+corre-se primeiro o `segredos` dessa árvore. Com `--so` nada desaparece.
 
 **Medido no nó, a 2026-12-06.** O deploy da `main` (`ddde0ed2`): `implantado`, 28
 serviços prontos, 4 *jobs* agendados, a sonda de fora a 200, em 6 min 22 s (quase todo
@@ -159,6 +165,10 @@ calcula as diferenças contra um lock que já não descreve o que está a correr
    na revisao <n>`), e o comando é `kubectl rollout undo deployment/<nome>
    --to-revision=<n>` com o *kubeconfig* do operador. Num *host* sem controlador
    **não existe** — depende do adaptador (§7).
+   Se o registo disser `reposicao-falhou configmap/<nome>`, repõem-se esses **antes** do `undo`: um `ConfigMap` não tem
+   revisões, e o registo só traz os nomes. Os `<serviço>-segredos` não têm valores e estão no
+   `infra/k3s/staging/manifestos/<serviço>.yaml` do commit anterior. Aplicam-se com
+   `kubectl apply --server-side --force-conflicts --field-manager kamba-staging`, e o Pod recria-se.
 3. Se a réplica não arranca nem com a imagem anterior, o problema não é a release:
    é o *host*, a base ou um segredo. RB-K08 para a base, RB-K07 para segredos.
 4. Fechar com o *post-mortem*, e com o *lock* que ficou a correr escrito nele.
@@ -499,3 +509,5 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.6 | Dezembro 2026 | O KAM-490 no §3.1: a entrada pública troca-se sem parar, e a reversão repõe-lhe o ficheiro das rotas | Equipa KAMBÁ |
 | 1.7 | Dezembro 2026 | O KAM-521 no §3.1: o painel e o registo trocam-se sem parar | Equipa KAMBÁ |
 | 1.8 | Dezembro 2026 | O KAM-522 no §6.4: a conta que instala passa a ler o nome público | Equipa KAMBÁ |
+| 1.9 | Dezembro 2026 | O KAM-446 no §3.1: quando se corre o `segredos` completo, e o que fazer antes de voltar a uma versão que pedia uma chave a mais | Equipa KAMBÁ |
+| 1.10 | Dezembro 2026 | O KAM-560 nos §3.1 e §4.2: a reversão repõe todos os `ConfigMap` que a release mudou, e como se repõem à mão | Equipa KAMBÁ |

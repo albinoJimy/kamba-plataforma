@@ -196,7 +196,9 @@ export interface CasoNovo {
 export interface RepositorioDeCasos {
   porId(id: string): Promise<Caso | null>;
   /**
-   * O telefone registado de um caso, em claro, ou `null` se não se consegue ler.
+   * O telefone de quem é hoje o dono deste caso, em claro, ou `null` se não se consegue ler. É o registado, ou o da
+   * última troca feita (KAM-545): é para ele que vai tudo o que se manda ao dono. O número **da loja** é o
+   * `telefoneHmac` do caso, e esse não muda.
    *
    * **É a única operação desta porta que devolve um dado pessoal**, e existe por
    * um critério e não por conveniência: o critério 8 manda que um NIF repetido
@@ -210,6 +212,8 @@ export interface RepositorioDeCasos {
    * `./registo.ts` traduz o `null` num 503 em vez de num «dados inválidos».
    */
   telefoneDe(id: string): Promise<Telefone | null>;
+  /** O telefone do registo, que é o número da loja, mesmo que o dono já tenha outro. **Nunca se lhe manda um código.** */
+  telefoneDaLoja(id: string): Promise<Telefone | null>;
   /**
    * O caso que uma chave de idempotência já criou, ou `null`.
    *
@@ -222,6 +226,13 @@ export interface RepositorioDeCasos {
   porNifHmac(hmac: string): Promise<Caso | null>;
   /** Os casos **vivos** com este `phone_hmac`. */
   porTelefoneHmac(hmac: string): Promise<readonly Caso[]>;
+  /** Os casos **vivos** cujo dono, hoje, tem este telefone: é por aqui que se entra (KAM-545). */
+  casosDoDono(hmac: string): Promise<readonly Caso[]>;
+  /**
+   * O dono deste caso trocou de número neste instante ou depois? Uma sessão mais antiga já não é dele (KAM-545). Nem nenhuma,
+   * enquanto o número novo não estiver guardado: a troca foi feita pelo código anterior, e o antigo ainda entrou depois.
+   */
+  trocouDesde(id: string, desde: Date): Promise<boolean>;
   /** Quantos casos este dispositivo abriu desde `desde`. Critério 8. */
   contarPorDispositivo(hmac: string, desde: Date): Promise<number>;
   /**
@@ -290,6 +301,8 @@ export interface DesafioGuardado {
   readonly codigoHmac: string;
   readonly expiraEm: Date;
   readonly tentativas: number;
+  /** Os HMAC do número a que o código foi, um por chave do anel (KAM-545). */
+  readonly destinos?: readonly string[] | undefined;
 }
 
 /**

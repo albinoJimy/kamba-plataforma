@@ -71,10 +71,15 @@
  * certa é um defeito: o próximo leitor confia nela, e o dia em que alguém
  * acrescentar um campo de texto livre ao instantâneo, é esta contagem que tem de
  * ser refeita — não a suposição de que o `sku` é um identificador.
+ *
+ * Esse dia chegou com o nome do produto (KAM-454), e a contagem não se refaz: o
+ * `auditarProduto` escreve-o em JSON, que o põe entre aspas e troca o `\x1f` por
+ * `\u001f`. O nome não consegue acabar o seu segmento nem fingir outro campo.
  */
 
 import {
   ACCAO_PRECO,
+  ACCAO_PRODUTO,
   ACCAO_STOCK,
   ACTOR_AUDITADO,
   ENTIDADE_AUDITADA,
@@ -235,6 +240,24 @@ export function auditarCodigo(
   origem: Origem,
 ): Promise<void> {
   return auditar(cliente, tenantId, actor, "settings.update", sku, antes, depois, origem);
+}
+
+/**
+ * Audita uma mudança do nome ou da categoria. `action = 'product.update'` (KAM-454).
+ *
+ * O nome é texto livre e vai em JSON: ver o fim do cabeçalho.
+ */
+export function auditarProduto(
+  cliente: ClienteSql,
+  tenantId: string,
+  actor: Actor,
+  sku: string,
+  antes: { readonly nome: string; readonly categoria: string | null },
+  depois: { readonly nome: string; readonly categoria: string | null },
+  origem: Origem,
+): Promise<void> {
+  const resumo = (p: typeof antes): Instantaneo => ({ nome: JSON.stringify(p.nome), categoria: p.categoria });
+  return auditar(cliente, tenantId, actor, ACCAO_PRODUTO, sku, resumo(antes), resumo(depois), origem);
 }
 
 /** Audita um ajuste de stock. `action = 'stock.adjust'`. */

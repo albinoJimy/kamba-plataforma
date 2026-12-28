@@ -66,6 +66,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import hashlib
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -310,6 +311,13 @@ class LigacaoDoConsumo:
             return Resultado(linhas=linhas, contagem=cursor.rowcount)
         finally:
             cursor.close()
+
+
+def _envelope_do_arquivo(cursor: Any, event_id: str) -> Any:
+    """O envelope do `events_log` do *tenant* do contexto, ou `None` se nao houver linha."""
+    cursor.execute(SQL_ENVELOPE_DO_ARQUIVO, (event_id,))
+    linha = cursor.fetchone()
+    return None if linha is None else linha[0]
 
 
 def lag_ms(ocorrido_em: str, agora: float) -> int | None:
@@ -645,17 +653,9 @@ class ConsumidorDeEventos:
 
     def _do_arquivo(self, entrega: Entrega) -> Any:
         """O envelope do `events_log`, na *thread*, ou `None` se nao houver linha."""
-        ligacao = self._abrir()
-        try:
-            with tenant_guard.tx(ligacao, entrega.tenant_id) as cursor:
-                cursor.execute(SQL_ENVELOPE_DO_ARQUIVO, (entrega.event_id,))
-                linha = cursor.fetchone()
-        finally:
-            try:
-                ligacao.close()
-            except Exception:  # noqa: BLE001 — o desfecho e o que importa
-                pass
-        return None if linha is None else linha[0]
+        return self._em_contexto(
+            entrega.tenant_id, lambda cursor: _envelope_do_arquivo(cursor, entrega.event_id)
+        )
 
     # **O `ForaDeOrdem` do KAM-006 nao se apanha aqui, e nao e esquecimento.**
     # Ele e levantado dentro da pre-condicao de estado, que este consumidor nao
@@ -1237,6 +1237,7 @@ class ConsumidorDeEventos:
             event_id=aviso.event_id,
             tipo=aviso.tipo,
             order_id=aviso.order_id,
+            excepcao=guardados.excepcao_de(aviso),
         )
 
     def _em_contexto(self, tenant_id: str, trabalho: Callable[[Any], Any]) -> Any:
@@ -1529,6 +1530,7 @@ class ConsumidorDeEventos:
                     event_id=envelope.id,
                     tipo=envelope.tipo,
                     order_id=guardados.pedido_do_evento(envelope),
+                    excepcao=envelope.payload.get("excepcao"),
                 )
             if accoes.dono_por is not None:
                 avisar_o_dono(_bd)
@@ -1551,11 +1553,60 @@ class ConsumidorDeEventos:
                 motivo=passagem.motivo,
                 resumo=passagem.resumo,
                 mensagem=passagem.mensagem,
+                event_id=envelope.id,
             )
         except ConversaPausadaPelaPlataforma:
             # A plataforma pausou e ja avisou o cliente de que a loja responde. A falta continua a
             # vista no painel, e repetir nao mudava nada.
             return
+
+    def mensagem_ainda_vale(self, *, tenant_id: str, event_id: str, mensagem_sha256: str) -> bool:
+        """A passagem que este evento pediu ainda se pedia com o mesmo texto? (KAM-476)
+
+        O HND pergunta-o quando a abre mais tarde do que devia. Faz-se a leitura outra vez e
+        compara-se: um texto que mudou, por pouco que seja, ja nao vale. Levanta quando nao se sabe.
+        Chama-se na *thread*.
+        """
+        cru = self._em_contexto(tenant_id, lambda cursor: _envelope_do_arquivo(cursor, event_id))
+        if cru is None:
+            return False
+        envelope = ler_envelope(cru)
+        if envelope.id != event_id or envelope.tenant_id != tenant_id:
+            return False
+        return any(
+            hashlib.sha256(passagem.mensagem.encode("utf-8")).hexdigest() == mensagem_sha256
+            for passagem in self._passagens_de_agora(envelope)
+        )
+
+    def _passagens_de_agora(self, envelope: Envelope) -> list[Passagem]:
+        """As passagens que este evento pedia se chegasse agora."""
+        # So o texto interessa: o contacto e a conversa sao os da passagem, que ja esta aberta.
+        quem = {"contact_id": envelope.id, "conversation_id": envelope.id}
+        if incertas.e_da_incerta(envelope.tipo):
+            if self._por_confirmar is None:
+                raise IncertaPorLer("sem_com")
+            if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):
+                return []
+            lida = self._ler_incerta(envelope)
+            idade = self._agora() - datetime.datetime.fromisoformat(envelope.ocorrido_em).timestamp()
+            que = incertas.desfecho(lida, idade_s=idade, ha_volta=False)
+            passagens = [incertas.ao_cliente(que, envelope=envelope, lida=lida, **quem).passagem]
+        elif self._le_a_encomenda(envelope.tipo):
+            encomenda = self._ler_encomenda(envelope)
+            passagens = [
+                handlers.accoes_de(
+                    envelope,
+                    subscricao=c,
+                    encomenda=encomenda,
+                    refaz=self._revisao,
+                    ja_paguei=self._ja_paguei,
+                    **quem,
+                ).passagem
+                for c in self._por_par.get((envelope.tipo, envelope.versao), ())
+            ]
+        else:
+            return []
+        return [p for p in passagens if p is not None]
 
     # ------------------------------------------------------- retentativa e DLQ
 

@@ -47,14 +47,27 @@ export class VerificacoesEmMemoria implements RepositorioDeVerificacoes {
     return { verificacao: v, repetida: false };
   }
 
+  async reler(id: string, lido: Pick<VerificacaoNova, "tipo" | "extraidoCifrado" | "flags" | "resultado">): Promise<Verificacao> {
+    const i = this.linhas.findIndex((v) => v.id === id);
+    const v: Verificacao = { ...this.linhas[i]!, ...lido, criadoEm: this.#relogio() };
+    this.linhas.splice(i, 1);
+    this.linhas.push(v);
+    return v;
+  }
+
   async doCaso(onboardingId: string): Promise<readonly Verificacao[]> {
     return this.linhas.filter((v) => v.onboardingId === onboardingId);
   }
 
+  // O registo que o mesmo dono recomeça não se conhece aqui: ensaia-se contra a base (`SQL_PHASH_NOUTRO_CASO`).
   async phashVistoNoutroCaso(onboardingId: string, phash: string, maximo: number): Promise<boolean> {
     return this.linhas.some(
       (v) => v.onboardingId !== onboardingId && v.phash !== null && hamming(v.phash, phash) <= maximo,
     );
+  }
+
+  async ficheiroVistoNoutroCaso(onboardingId: string, sha256: string): Promise<boolean> {
+    return this.linhas.some((v) => v.onboardingId !== onboardingId && v.sha256 === sha256);
   }
 
   async decidir(ids: readonly string[], resultado: Resultado, score: number): Promise<void> {

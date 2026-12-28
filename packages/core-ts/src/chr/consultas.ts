@@ -148,8 +148,8 @@ export const SQL_ABRIR_CONVERSA = `
          (tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at)
   VALUES ($1, $2, $3, $4, $5)
   ON CONFLICT (tenant_id, contact_id, channel_id) DO UPDATE
-     SET last_inbound_at   = EXCLUDED.last_inbound_at,
-         window_expires_at = EXCLUDED.window_expires_at
+     SET last_inbound_at   = GREATEST(conversations.last_inbound_at, EXCLUDED.last_inbound_at),
+         window_expires_at = GREATEST(conversations.window_expires_at, EXCLUDED.window_expires_at)
   RETURNING id::text AS id, mode
 `;
 
@@ -168,6 +168,21 @@ export const SQL_MARCAR_TESTE_RECEBIDO = `
   UPDATE platform.conversations
      SET teste_recebido_at = $3
    WHERE tenant_id = $1 AND id = $2
+`;
+
+/**
+ * Esta conversa é a do teste que o dono tem aberto (KAM-547)? Parâmetros: o tenant, a conversa e agora.
+ *
+ * A palavra do teste chegou a **esta** conversa depois de a tentativa abrir, e a janela ainda não fechou. A resposta
+ * ao «Continuar» do aviso conta pela mesma palavra. Como `kamba_app`, com contexto: lê a `onboarding_smoke` da loja.
+ */
+export const SQL_TESTE_ABERTO = `
+  SELECT EXISTS (
+    SELECT 1 FROM platform.onboarding_smoke s
+      JOIN platform.conversations v ON v.tenant_id = s.tenant_id
+     WHERE s.tenant_id = $1 AND v.id = $2 AND s.resultado = 'pendente'
+       AND s.iniciada_em <= $3 AND s.expira_em >= $3
+       AND v.teste_recebido_at >= s.iniciada_em) AS aberto
 `;
 
 /**

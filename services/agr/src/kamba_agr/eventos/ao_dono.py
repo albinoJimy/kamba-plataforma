@@ -1,6 +1,6 @@
 """Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), cancelamento (KAM-399), e o nome
-de um produto que uma pessoa da KAMBA decidiu (KAM-503), a limitacao da loja (KAM-529), e o cliente que pediu
-uma pessoa a uma loja sem o atendimento configurado (KAM-447).
+de um produto que uma pessoa da KAMBA decidiu (KAM-503), a limitacao da loja (KAM-529), o cliente que pediu
+uma pessoa a uma loja sem o atendimento configurado (KAM-447), e o que a Meta diz do numero dela (KAM-441).
 
 O `notifica: [dono]` do `registry/` diz que eventos avisam o dono. Cada um grava uma linha `dono`
 na `platform.held_notices` (KAM-475) **antes** de se tentar o envio, numa transaccao propria: um
@@ -20,6 +20,9 @@ O modo da conversa do cliente nao entra em decisao nenhuma daqui. O texto faz-se
 estado de agora, e nao leva o nome nem o contacto do cliente. **O aviso de um pedido novo nao diz o
 valor**: e o que o dono tem de ler no banco e escrever para confirmar o pagamento, e dito aqui
 copiava-se daqui (decisao do fundador de 2026-12-25).
+
+**Um pedido que espera pela loja (KAM-432) pede a resposta no lugar do «Novo pedido»**, com os botoes de
+aceitar e recusar, e nao espera pelos avisos seguintes: tem um prazo.
 """
 
 from __future__ import annotations
@@ -35,11 +38,14 @@ from kamba_core import tenant_guard
 from kamba_core.eventos import Adiar
 from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
 
+from .. import aprovacao_da_loja
 from ..catalogo.regras import referencia_do_produto
 from ..contexto import PERSONA_DONO
 from ..metricas import METRICA_EVT_NOTIFICACOES, MetricasDoAgr
 from ..tls import orcamento
 from ..validador.normalizacao import kz_display
+from ..validador.render import datahora_display
+from .canal_ao_dono import textos_dos_numeros
 from .envelope import Envelope
 from .guardados import (
     CALADO,
@@ -59,11 +65,14 @@ from .notificacao import (
     chave_da_accao,
 )
 
-ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO, NOME_REVISTO, LIMITACAO, SEM_ATENDIMENTO = (
+(
+    ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO, NOME_REVISTO, LIMITACAO, SEM_ATENDIMENTO,
+    NUMERO,
+) = (
     TIPOS_PARA_O_DONO
 )
-#: Os do cliente que cancelou, ou pediu para cancelar. A loja pode estar a preparar a encomenda:
-#: nunca esperam pelos seguintes.
+#: Os do cliente que cancelou, ou pediu para cancelar, e a paga que ficou sem stock (KAM-554). A loja
+#: pode estar a preparar a encomenda: nunca esperam pelos seguintes.
 CANCELAMENTOS: Final = (CANCELADA, EXCEPCAO)
 PAGAMENTOS: Final = (PAGAMENTO, PAGAMENTO_MANUAL)
 
@@ -120,6 +129,7 @@ POR_PAGAR: Final = ("criada", "aguarda_pagamento", "pendente_confirmacao")
 TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
     "encomenda": "Novo pedido: {numero}",
     "encomenda_curta": "Novo pedido {numero}: {pagamento}.",
+    "encomenda_sem_resposta": "O pedido {numero} entrou, mas a loja não o aceitou a tempo, e foi cancelado.",
     "encomenda_caida": "O pedido {numero} entrou, mas entretanto {porque}.",
     "artigo": "{qty} x {nome}",
     "mais_artigos": "e mais {n} linhas",
@@ -146,6 +156,12 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
         "dos produtos, e veja o pedido no painel da loja."
     ),
     "ja_devolvido": " Já devolveu, ou tem por devolver, {valor} deste pedido: desconte-os.",
+    # KAM-554, *proposta*. A regra 2 do pagamento tardio (`docs/tecnica/03` §6.6): o cliente ja leu que esta pago.
+    "paga_sem_stock": (
+        "Atenção: o pagamento do pedido {numero} chegou depois do prazo, e já não há stock que chegue para ele. O "
+        "pedido está pago. Veja se tem os artigos. Se faltar algum, comece a preparar o pedido no painel da loja, em "
+        "«Preparação», e registe aí o que falta."
+    ),
     "por_comecar": "Ainda não estava em preparação.",
     "a_preparar": "Estava em preparação: não continue, e arrume os artigos.",
     "ja_pronta": "Já estava pronto: arrume os artigos.",
@@ -262,9 +278,18 @@ SQL_OCUPADO: Final = """
 """
 
 SQL_ENCOMENDAS: Final = """
-  SELECT id::text, numero_publico, estado, total_minor, lines_snapshot
+  SELECT id::text, numero_publico, estado, total_minor, lines_snapshot, confirmacao_dono, confirmacao_dono_ate,
+         excepcao IS NOT DISTINCT FROM 'pagamento_tardio_sem_stock'
     FROM platform.orders_mirror
    WHERE tenant_id = %s AND id = ANY(%s::uuid[])
+"""
+
+#: KAM-432. Algum destes avisos e de um pedido que espera pela loja? Esses tem um prazo a correr.
+SQL_HA_POR_ACEITAR: Final = """
+  SELECT 1 FROM platform.orders_mirror
+   WHERE tenant_id = %s AND id = ANY(%s::uuid[]) AND estado = 'criada' AND confirmacao_dono = 'pendente'
+     AND confirmacao_dono_ate IS NOT NULL
+   LIMIT 1
 """
 
 #: As encomendas cuja ultima confirmacao de pagamento foi do proprio dono: ja sabe, porque foi ele.
@@ -365,6 +390,15 @@ class _Encomenda:
     estado: str
     total_minor: int
     linhas: tuple[Mapping[str, Any], ...]
+    confirmacao: str = "nao_aplicavel"
+    #: KAM-432. Ate quando a loja responde. `None` se nunca esperou por ela, ou so os quinze minutos.
+    ate: datetime.datetime | None = None
+    #: KAM-554. Pagou-se depois do prazo, e o COM ja nao conseguiu reservar os artigos.
+    sem_stock: bool = False
+
+    @property
+    def por_aceitar(self) -> bool:
+        return self.estado == "criada" and self.confirmacao == "pendente" and self.ate is not None
 
 
 def _linhas(valor: Any) -> tuple[Mapping[str, Any], ...]:
@@ -396,24 +430,36 @@ def _payload(cursor: Any, event_id: str) -> Mapping[str, Any] | None:
     return envelope["payload"]
 
 
+def _artigos(e: _Encomenda) -> list[str]:
+    linhas = [
+        TEXTOS_AO_DONO["artigo"].format(qty=linha["qty"], nome=_nome(linha.get("nome") or linha["sku"]))
+        for linha in e.linhas[:TECTO_DE_ARTIGOS]
+    ]
+    if len(e.linhas) > TECTO_DE_ARTIGOS:
+        linhas.append(TEXTOS_AO_DONO["mais_artigos"].format(n=len(e.linhas) - TECTO_DE_ARTIGOS))
+    return linhas
+
+
 def _bloco_da_encomenda(e: _Encomenda, *, paga: bool, curto: bool) -> str:
     t = TEXTOS_AO_DONO
+    if e.estado in CAIDAS and e.ate is not None and e.confirmacao == "expirada":
+        return t["encomenda_sem_resposta"].format(numero=e.numero)
+    if e.por_aceitar:
+        ate = datahora_display(e.ate.isoformat())
+        da_loja = aprovacao_da_loja.TEXTOS_AO_DONO
+        if curto:
+            return da_loja["pedido_curto"].format(numero=e.numero, ate=ate)
+        return "\n".join((da_loja["pedido"].format(numero=e.numero), *_artigos(e), da_loja["ate"].format(ate=ate)))
     if e.estado in CAIDAS:
         return t["encomenda_caida"].format(numero=e.numero, porque=CAIDAS[e.estado])
     if curto:
         return t["encomenda_curta"].format(
             numero=e.numero, pagamento=t["paga_curta" if paga else "por_pagar_curta"]
         )
-    linhas = [
-        t["artigo"].format(qty=linha["qty"], nome=_nome(linha.get("nome") or linha["sku"]))
-        for linha in e.linhas[:TECTO_DE_ARTIGOS]
-    ]
-    if len(e.linhas) > TECTO_DE_ARTIGOS:
-        linhas.append(t["mais_artigos"].format(n=len(e.linhas) - TECTO_DE_ARTIGOS))
     return "\n".join(
         (
             t["encomenda"].format(numero=e.numero),
-            *linhas,
+            *_artigos(e),
             t["paga" if paga else "por_pagar"],
         )
     )
@@ -427,6 +473,9 @@ def _linha_do_pagamento(cursor: Any, encomenda: _Encomenda, aviso: PorDar) -> st
 
 def _do_cancelamento(encomenda: _Encomenda, lido: tuple[Any, ...], *, por_pagar: bool) -> str | None:
     """O que o dono tem de saber do cancelamento, com o estado de agora, ou `None` se ja decidiu.
+
+    Ou da paga fora do prazo que ficou sem stock (KAM-554), que vem no mesmo tipo de evento. So se cala com
+    ela pronta: uma em preparacao pode ter comecado antes de o prazo acabar e de o stock ir para outro.
 
     `por_pagar` e a que o cliente cancelou antes de pagar, que nunca volta a seguir: a loja tem de
     parar de a preparar mesmo que entretanto chegue um pagamento.
@@ -442,9 +491,12 @@ def _do_cancelamento(encomenda: _Encomenda, lido: tuple[Any, ...], *, por_pagar:
         return t["cancelada_pela_regra"].format(**valores, devolvido=ja)
     if ha_pedido and decisao is None and encomenda.estado not in (*CAIDAS, "paga"):
         return t["pedido_de_cancelar_tarde"].format(**valores)
+    partes: list[str] = []
     if ha_pedido and decisao is None and encomenda.estado not in CAIDAS:
-        return t["pedido_de_cancelar"].format(**{**valores, "ponto": t[f"ponto_do_pedido_{ponto}"]})
-    return None
+        partes.append(t["pedido_de_cancelar"].format(**{**valores, "ponto": t[f"ponto_do_pedido_{ponto}"]}))
+    if encomenda.sem_stock and encomenda.estado == "paga" and preparacao != "pronta":
+        partes.append(t["paga_sem_stock"].format(numero=encomenda.numero))
+    return "\n".join(partes) or None
 
 
 def _ler_encomendas(cursor: Any, tenant_id: str, ids: list[str]) -> dict[str, _Encomenda]:
@@ -452,15 +504,22 @@ def _ler_encomendas(cursor: Any, tenant_id: str, ids: list[str]) -> dict[str, _E
         return {}
     cursor.execute(SQL_ENCOMENDAS, (tenant_id, ids))
     return {
-        i: _Encomenda(str(n), str(e), int(t), _linhas(linhas))
-        for i, n, e, t, linhas in cursor.fetchall()
+        i: _Encomenda(str(n), str(e), int(t), _linhas(linhas), str(c), ate, bool(sem_stock))
+        for i, n, e, t, linhas, c, ate, sem_stock in cursor.fetchall()
     }
+
+
+def _ja_respondeu(e: _Encomenda) -> bool:
+    return e.ate is not None and e.confirmacao in ("confirmada", "recusada")
 
 
 def _das_encomendas(
     cursor: Any, tenant_id: str, avisos: list[PorDar]
-) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
-    """Um bloco por encomenda, com a encomenda nova e o pagamento dela juntos."""
+) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]], dict[str, str]]:
+    """Um bloco por encomenda, com a encomenda nova e o pagamento dela juntos.
+
+    O ultimo e o numero de cada uma que espera pela resposta da loja (KAM-432).
+    """
     grupos: dict[str, list[PorDar]] = {}
     for aviso in avisos:
         grupos.setdefault(str(aviso.order_id), []).append(aviso)
@@ -501,6 +560,9 @@ def _das_encomendas(
             # Diz tudo o que o «entrou, mas entretanto foi cancelada» dizia, e em que ponto estava.
             partes.append(cancelamento)
             calados += [] if nova else [(a, MOTIVO_JA_SABE) for a in dele]
+        elif nova and _ja_respondeu(encomenda) and not pagamentos:
+            # KAM-432: a loja aceitou ou recusou no painel antes de este aviso sair. Ja sabe do pedido.
+            calados += [(a, MOTIVO_JA_SABE) for a in grupo if a.tipo not in CANCELAMENTOS]
         elif nova:
             paga = bool(pagamentos or dele) or encomenda.estado not in POR_PAGAR
             partes.append(_bloco_da_encomenda(encomenda, paga=paga, curto=novas > TECTO_COM_LINHAS))
@@ -515,13 +577,13 @@ def _das_encomendas(
         if partes:
             ditos = [a for a in grupo if a.tipo not in CANCELAMENTOS] if nova else pagamentos
             blocos.append(("\n".join(partes), [*ditos, *do_cancelar]))
-    return blocos, calados
+    return blocos, calados, {i: e.numero for i, e in lidas.items() if e.por_aceitar}
 
 
 def _por_sku(
-    cursor: Any, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool
+    cursor: Any, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool, campo: str = "sku"
 ) -> tuple[dict[str, PorDar], list[tuple[PorDar, str]]]:
-    """O ultimo aviso de cada artigo, pelo `sku` do evento, e os que nao se dizem."""
+    """O ultimo aviso de cada artigo, pelo `campo` do evento, e os que nao se dizem."""
     por_sku: dict[str, PorDar] = {}
     calados: list[tuple[PorDar, str]] = []
     for aviso in avisos:
@@ -532,10 +594,10 @@ def _por_sku(
             elif pode_esperar:
                 raise Adiar(ESPERA_DO_ARQUIVO_S, "o arquivo do evento ainda nao se le")
             continue
-        anterior = por_sku.pop(str(payload["sku"]), None)
+        anterior = por_sku.pop(str(payload[campo]), None)
         if anterior is not None:
             calados.append((anterior, MOTIVO_SUBSTITUIDO))
-        por_sku[str(payload["sku"])] = aviso
+        por_sku[str(payload[campo])] = aviso
     return por_sku, calados
 
 
@@ -661,6 +723,18 @@ def _do_atendimento(
     return [(TEXTOS_AO_DONO["sem_atendimento_um" if n == 1 else "sem_atendimento"].format(n=n), vivos)], calados
 
 
+def _do_numero(
+    cursor: Any, tenant_id: str, avisos: list[PorDar], agora: datetime.datetime, *, pode_esperar: bool
+) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
+    """Um bloco por numero da loja, com o que esta em vigor agora (KAM-441)."""
+    por_numero, calados = _por_sku(cursor, avisos, agora, pode_esperar=pode_esperar, campo="phone_number_id")
+    if not por_numero:
+        return [], calados
+    textos = textos_dos_numeros(cursor, tenant_id, list(por_numero), agora)
+    calados += [(a, MOTIVO_JA_NAO_E) for n, a in por_numero.items() if n not in textos]
+    return [(textos[n], [a]) for n, a in por_numero.items() if n in textos], calados
+
+
 def _mensagem(blocos: list[str], por_ler: int) -> tuple[str, int]:
     """O texto, e quantos blocos leva. Um aviso sai como e; varios levam uma linha a abrir.
 
@@ -686,6 +760,14 @@ def _mudar(cursor: Any, tenant_id: str, avisos: Iterable[PorDar], estado: str, m
     ids = [a.event_id for a in avisos]
     if ids:
         cursor.execute(SQL_MUDAR, (estado, motivo, tenant_id, ids))
+
+
+def _ha_por_aceitar(cursor: Any, tenant_id: str, avisos: list[PorDar]) -> bool:
+    ids = [a.order_id for a in avisos if a.tipo == ENCOMENDA_NOVA and a.order_id is not None]
+    if not ids:
+        return False
+    cursor.execute(SQL_HA_POR_ACEITAR, (tenant_id, ids))
+    return cursor.fetchone() is not None
 
 
 def _espera(
@@ -723,11 +805,11 @@ def entregar(
     ]
     if not por_dar:
         return DESFECHO_DO_DONO, 0
-    if pode_esperar and not any(a.tipo in CANCELAMENTOS for a in por_dar):
+    if pode_esperar and not any(a.tipo in CANCELAMENTOS for a in por_dar) and not _ha_por_aceitar(cursor, tenant_id, por_dar):
         espera = _espera(cursor, tenant_id, por_dar[0].criado_at, agora)
         if espera:
             raise Adiar(espera, "avisos ao dono a juntar")
-    das_encomendas, calados = _das_encomendas(
+    das_encomendas, calados, por_aceitar = _das_encomendas(
         cursor, tenant_id, [a for a in por_dar if a.order_id is not None]
     )
     do_stock, sem_efeito = _do_stock(
@@ -750,10 +832,13 @@ def entregar(
     do_atendimento, atendimento_calado = _do_atendimento(
         cursor, tenant_id, [a for a in por_dar if a.tipo == SEM_ATENDIMENTO], agora, pode_esperar=pode_esperar
     )
-    sem_efeito += nomes_calados + limitacao_calada + atendimento_calado
+    do_numero, numeros_calados = _do_numero(
+        cursor, tenant_id, [a for a in por_dar if a.tipo == NUMERO], agora, pode_esperar=pode_esperar
+    )
+    sem_efeito += nomes_calados + limitacao_calada + atendimento_calado + numeros_calados
     for aviso, motivo in (*calados, *sem_efeito):
         _mudar(cursor, tenant_id, (aviso,), CALADO, motivo)
-    blocos = da_limitacao + do_atendimento + das_encomendas + do_stock + dos_nomes
+    blocos = do_numero + da_limitacao + do_atendimento + das_encomendas + do_stock + dos_nomes
     if not blocos:
         ficou = len(calados) + len(sem_efeito) < len(por_dar)
         return (DESFECHO_DO_DONO_PENDENTE, 1) if ficou else (DESFECHO_DO_DONO, 0)
@@ -764,6 +849,17 @@ def entregar(
         por_ler = int(cursor.fetchone()[0]) - (len(por_dar) - len(calados) - len(sem_efeito))
     texto, escritos = _mensagem([t for t, _ in blocos], por_ler)
     dados = [a for _, grupo in blocos[:escritos] for a in grupo]
+    pedidos = [
+        (a.order_id, por_aceitar[a.order_id])
+        for a in dados
+        if a.tipo == ENCOMENDA_NOVA and a.order_id is not None and a.order_id in por_aceitar
+    ]
+    botoes: tuple[str, ...] = ()
+    lista: tuple[Mapping[str, str], ...] = ()
+    if pedidos:
+        botoes, lista = aprovacao_da_loja.opcoes(pedidos)
+        como = aprovacao_da_loja.TEXTOS_AO_DONO["como"].format(numero=pedidos[0][1])
+        texto = f"{texto}\n\n{como}"
     primeiro = dados[0]
     # Um aviso que voltou a ficar por dar depois de escrito leva outra chave: a primeira ja se gastou.
     volta = f":volta-{primeiro.supressoes}" if primeiro.supressoes else ""
@@ -775,6 +871,8 @@ def entregar(
         chave_da_accao(primeiro.consumer, primeiro.event_id, ACCAO_AO_DONO) + volta,
         agora,
         motivos.append,
+        botoes=botoes,
+        lista=lista,
     )
     if resposta is None and motivos:
         motivo = MOTIVOS[motivos[0]]

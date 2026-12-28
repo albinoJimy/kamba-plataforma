@@ -94,7 +94,7 @@ for _fase in ("registo", "otp_pendente", "kyc_pendente", "aguarda_es",
               "lista_espera", "aguarda_catalogo", "aguarda_teste"):
     CASO[(_fase, "abandonar")] = "abandonado"
 for _fase in ("registo", "otp_pendente", "kyc_pendente", "em_revisao", "aprovado",
-              "aguarda_es", "lista_espera", "aguarda_catalogo", "aguarda_teste"):
+              "provisionando", "aguarda_es", "lista_espera", "aguarda_catalogo", "aguarda_teste"):
     CASO[(_fase, "cancelar")] = "cancelado"
 EVENTOS = tuple(sorted({evento for _, evento in CASO}))
 #: Os eventos com pre-condicoes proprias, medidos em classes proprias.

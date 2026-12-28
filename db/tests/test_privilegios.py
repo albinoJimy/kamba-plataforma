@@ -1392,6 +1392,30 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+        # KAM-546: so o lote propoe; quem publica passa pela `contrato_publicar`.
+        "contract_proposal": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT", "INSERT", "UPDATE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+        # KAM-558: so as funcoes escrevem; a auditoria le.
+        "destination_authorization": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         "contract_acceptance": {
             "kamba_app": {"SELECT", "INSERT"},
             "kamba_batch": {"SELECT"},
@@ -1437,6 +1461,26 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+    }
+)
+
+#: O aviso ao dono de um registo e a chave com que uma pessoa abre um documento (KAM-531, revisao dos
+#: documentos da loja). So o lote: escreve o aviso, gasta a chave e apaga os dois na purga. A chave escreve-a
+#: so a `revisao_documentos_abrir`.
+ESPERADO_POR_TABELA.update(
+    {
+        tabela: {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT", "DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        }
+        for tabela in ("onboarding_aviso", "kyc_acesso")
     }
 )
 
@@ -1682,6 +1726,20 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: O pedido do dono sem o telemovel (KAM-556). Quem o escreve sao as funcoes do portao; o `kamba_identity` le e muda por
+#: coluna, e o lote so o apaga na purga.
+ESPERADO_POR_TABELA["owner_recovery"] = {
+    "kamba_app": set(),
+    "kamba_batch": {"DELETE"},
+    "kamba_resolver": set(),
+    "kamba_identity": set(),
+    "kamba_audit": set(),
+    "kamba_agr": set(),
+    "kamba_pay_hooks": set(),
+    "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+    "public": set(),
+}
+
 #: A inscricao na base (KAM-236). As tres sao **da aplicacao**: o
 #: `onboarding-web` le e escreve como `kamba_app`, com o `INSERT` e o `UPDATE`
 #: por coluna no desafio e nas revogacoes (ver `COLUNAS_POR_PAPEL`), e
@@ -1906,6 +1964,46 @@ ESPERADO_POR_TABELA.update(
             "kamba_resolver": set(),
             "kamba_identity": set(),
             "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
+#: A verificacao dos pagamentos (KAM-533): o lote le, e escreve por coluna. Quem viu uma anomalia entra
+#: so pela `anomalia_marcar_vista`.
+ESPERADO_POR_TABELA.update(
+    {
+        "payment_anomalies": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+        "payment_checks": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+        "payment_ledger_proofs": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT", "INSERT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
             "kamba_agr": set(),
             "kamba_pay_hooks": set(),
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
@@ -2707,6 +2805,8 @@ COLUNAS_POR_PAPEL = {
     # o template ser outro — e o `body_hash` e o que permite dizer «o corpo
     # aprovado nao e o corpo que estamos a enviar».
     ("kamba_app", "message_templates", "UPDATE"): {
+        # KAM-550: o motivo de uma recusa chega nos avisos da Meta. A conta e a hora da tentativa sao do lote.
+        "motivo",
         "status",
         "category",
         "quality",
@@ -2722,6 +2822,9 @@ COLUNAS_POR_PAPEL = {
     # porque e que foi — e o `opened_at`.
     ("kamba_app", "handoffs", "UPDATE"): {
         "status",
+        # KAM-476: escrevem-se ao degradar, e largam-se depois de o cliente ser avisado.
+        "mensagem",
+        "event_id",
         "external_id",
         "resumed_at",
         "resolver",
@@ -3055,6 +3158,11 @@ COLUNAS_POR_PAPEL = {
     # KAM-412: conta uma vez, e soma. O `vezes` de uma linha nova e sempre um.
     ("kamba_app", "procura_dia", "INSERT"): {"tenant_id", "dia", "tipo", "chave"},
     ("kamba_app", "procura_dia", "UPDATE"): {"vezes"},
+    # KAM-533 (revisao da verificacao dos pagamentos). O lote abre uma anomalia e acerta-lhe a hora; quem a viu nao.
+    ("kamba_batch", "payment_anomalies", "INSERT"): {"tenant_id", "tipo", "gravidade", "chave", "charge_id", "signal_id"},
+    ("kamba_batch", "payment_anomalies", "UPDATE"): {"ultima_at", "passou_at"},
+    ("kamba_batch", "payment_checks", "UPDATE"): {"ultima_at", "ultima_ok_at"},
+    ("kamba_batch", "payment_ledger_proofs", "UPDATE"): {"event_id", "row_hash", "provada_at"},
     # KAM-475 (revisao dos avisos guardados). De quem e o aviso, e de que evento, nao muda.
     ("kamba_app", "held_notices", "INSERT"): {
         "tenant_id", "consumer", "event_id", "destinatario", "tipo", "order_id", "contact_id", "conversation_id",
@@ -3303,6 +3411,8 @@ COLUNAS_POR_PAPEL = {
         "meio_pagamento",
         # KAM-398 (0118): quanto tempo a loja deu para pagar, e desde quando.
         "prazo_reserva_min", "criado_at",
+        # KAM-432 (0166): quando a loja aceitou, que e de quando se conta o prazo.
+        "confirmacao_dono_at",
     },
     ("kamba_pay_encomendas", "trust_level", "SELECT"): {
         "tenant_id", "tecto_pedido_minor", "currency",
@@ -3415,10 +3525,10 @@ COLUNAS_POR_PAPEL = {
     # `actualizado_at`, nunca a chave; uma revogacao insere-se com a sessao ou o
     # corte, e so o corte sobe.
     ("kamba_app", "onboarding_otp", "INSERT"): {
-        "onboarding_id", "tenant_id", "codigo_hmac", "expira_at", "tentativas",
+        "onboarding_id", "tenant_id", "codigo_hmac", "expira_at", "tentativas", "destinos",
     },
     ("kamba_app", "onboarding_otp", "UPDATE"): {
-        "codigo_hmac", "expira_at", "tentativas", "usado_at",
+        "codigo_hmac", "expira_at", "tentativas", "usado_at", "destinos",
     },
     ("kamba_app", "onboarding_contador", "UPDATE"): {"instantes", "actualizado_at"},
     ("kamba_app", "painel_revogacao", "INSERT"): {"tenant_id", "sid", "ate", "expira_at"},
@@ -3432,20 +3542,45 @@ COLUNAS_POR_PAPEL = {
     # KAM-239 (revisao do guia na base). O guia insere-se com o caso e o
     # tenant, e o resto nasce pelos `DEFAULT`; o `UPDATE` da aplicacao sao as
     # transicoes, o instante do pre-voo e os dois factos do `verificado`. O
-    # lote muda so o estado, no abandono dos popups vencidos.
+    # lote muda o estado, no abandono dos popups vencidos, e escreve o que a Meta
+    # disse do numero (KAM-541, 0182) e que a sincronizacao acabou (KAM-543, 0184).
     ("kamba_app", "onboarding_guia", "INSERT"): {"onboarding_id", "tenant_id"},
     ("kamba_app", "onboarding_guia", "UPDATE"): {
         "estado", "preflight_at", "iniciado_at", "motivo", "tentativa_id",
         "phone_number_id", "numero_ligado_at", "waba_id", "numero_confirmado", "sincronizado",
         "actualizado_at",
+        # KAM-544 (0185): a declaracao do dono. O que a Meta mostrou so o lote o escreve.
+        "pagamento_declarado_em", "pagamento_declarado_por", "pagamento_waba_id", "pagamento_tentado_em",
     },
-    ("kamba_batch", "onboarding_guia", "UPDATE"): {"estado", "actualizado_at"},
+    ("kamba_batch", "onboarding_guia", "UPDATE"): {
+        "estado", "actualizado_at", "numero_confirmado", "motivo", "numero_tentado_at", "sincronizado",
+        "pagamento_lido", "pagamento_lido_em", "pagamento_lido_waba_id", "pagamento_tentado_em",
+    },
+    # KAM-543 (0184): o lote abre a sincronizacao de uma loja.
+    ("kamba_batch", "channel_coexistence", "INSERT"): {
+        "tenant_id", "channel_id", "estado", "iniciado_em", "prazo_em",
+    },
+    # KAM-531 (revisao dos documentos da loja). A chave so se marca usada.
+    ("kamba_batch", "onboarding_aviso", "INSERT"): {"onboarding_id", "tenant_id", "aviso", "motivo_publico"},
+    ("kamba_batch", "onboarding_aviso", "UPDATE"): {"enviado_at", "tentativas", "tentado_at"},
+    # KAM-538 (0178): quem manda o SMS escreve que ele saiu, e mais nada. Sem ler o aviso nem o motivo.
+    ("kamba_app", "onboarding_aviso", "SELECT"): {"id", "onboarding_id", "tenant_id", "enviado_at"},
+    ("kamba_app", "onboarding_aviso", "UPDATE"): {"enviado_at"},
+    ("kamba_batch", "kyc_acesso", "UPDATE"): {"usado_at"},
+    # KAM-556 (revisao do dono sem o telemovel). Nem as pessoas, nem as notas, nem os resumos das metades.
+    ("kamba_identity", "owner_recovery", "SELECT"): {"recovery_id", "tenant_id", "estado", "expira_em", "avisado_em"},
+    ("kamba_identity", "owner_recovery", "UPDATE"): {"estado", "expira_em", "avisado_em", "decidido_at"},
+    ("kamba_batch", "owner_recovery", "SELECT"): {"tenant_id"},
+    # KAM-545: o que decide a entrada. Nem o desafio, nem o numero antigo, e nenhuma escrita.
+    ("kamba_app", "owner_phone_changes", "SELECT"): {
+        "change_id", "tenant_id", "telefone_hmac", "estado", "decidido_at", "telefone_enc",
+    },
     ("kamba_identity", "owner_phone_changes", "INSERT"): {
         "tenant_id", "pedido", "telefone_hmac", "owner_channel_wa", "prazo",
     },
     ("kamba_identity", "owner_phone_changes", "UPDATE"): {
         "estado", "prazo", "contact_id", "antigo_hmac", "desafio_chave", "desafio_hmac",
-        "desafio_expira_em", "desafio_tentativas", "decidido_at",
+        "desafio_expira_em", "desafio_tentativas", "decidido_at", "telefone_enc",
     },
     # KAM-121 (revisao do social do dono). O perfil insere-se com os campos da
     # conversa e muda-os, sem o `tenant_id` nem o `criado_at`. O calendario
@@ -3612,6 +3747,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     # trocar o numero depois de o codigo o ter provado.
     "agent_messages",
     "owner_phone_changes",
+    # KAM-556: um `GRANT UPDATE (segunda_por)` a mais dispensava a segunda pessoa.
+    "owner_recovery",
     # KAM-121: as tres do social do dono tem `INSERT` e `UPDATE` por coluna. Um
     # `GRANT UPDATE (is_ai_generated)` a mais deixava apagar a marca de IA.
     "brand_profile",
@@ -3811,6 +3948,9 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "onboarding_otp",
     "painel_revogacao",
     "onboarding_guia",
+    # KAM-531: um `GRANT UPDATE (expira_at)` a mais dava ao lote uma chave que nao acaba.
+    "kyc_acesso",
+    "onboarding_aviso",
     # KAM-425: um `GRANT UPDATE (valor)` a mais reescrevia o historico de quem
     # mudou o que, e um `GRANT INSERT (criado_at)` deixava-o datar para tras.
     "tenant_settings",
@@ -3841,6 +3981,11 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "payment_account_changes",
     # KAM-495: um `GRANT UPDATE (levantado_at)` a mais dava ao lote o levantar sozinho.
     "payment_confirmation_suspensions",
+    # KAM-533: um `GRANT UPDATE (vista_at)` a mais calava uma anomalia sem ninguem a ver, e um
+    # `GRANT UPDATE (tenant_id)` na prova dava-a a outra loja.
+    "payment_anomalies",
+    "payment_checks",
+    "payment_ledger_proofs",
     # KAM-394: um `GRANT SELECT (valor_enc)` a mais punha a cifra ao alcance da aplicacao.
     "contact_details",
     # KAM-406: um `GRANT UPDATE (order_id)` a mais dava a preparacao de uma encomenda a outra.
@@ -4494,6 +4639,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-484: o portao do acesso de excepcao le e decide pagamentos, e mais ninguem.
     "platform.breakglass_ler": {"kamba_breakglass"},
     "platform.breakglass_registar": {"kamba_breakglass"},
+    "platform.canais_com_aviso": {"kamba_resolver"},
+    "platform.canais_do_waba": {"kamba_resolver"},
     "platform.dlq_descartar_pagamento": {"kamba_breakglass"},
     "platform.dlq_pagamento_pela_porta": set(),
     "platform.catalog_ingestions_transicao": set(),
@@ -4542,8 +4689,10 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.experimento_valores": {"kamba_batch"},
     "platform.fechar_caso_de_reembolso": {"kamba_pay"},
     "platform.guia_caso_por_phone_number_id": {"kamba_app"},
+    "platform.handoffs_largar_mensagem": set(),
     "platform.image_jobs_transicao": set(),
     "platform.iban_angolano": {"kamba_batch"},
+    "platform.loja_a_encerrar": {"kamba_app"},
     "platform.manual_anexar": {"kamba_app"},
     "platform.manual_confirmar": {"kamba_app"},
     "platform.manual_declarar": {"kamba_app"},
@@ -4565,6 +4714,32 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.loja_limitacao": {"kamba_app"},
     "platform.loja_recorrer_da_limitacao": {"kamba_app"},
     "platform.revisao_limitacao_decidir": {"kamba_breakglass"},
+    # KAM-540: uma pessoa responde aos casos que nenhuma outra lista mostra.
+    "platform.revisao_caso_responder": {"kamba_breakglass"},
+    # KAM-546: uma pessoa publica os contratos; a do lote e de *trigger*.
+    "platform.contratos_por_publicar": {"kamba_breakglass"},
+    "platform.contrato_publicar": {"kamba_breakglass"},
+    "platform.contract_document_do_lote": set(),
+    # KAM-533: o lote le o que a verificacao precisa, e uma pessoa diz que viu.
+    "platform.anomalia_marcar_vista": {"kamba_breakglass"},
+    "platform.confirmadores_das_anomalias": {"kamba_batch"},
+    "platform.projeccoes_divergentes": {"kamba_batch"},
+    # KAM-556: duas pessoas devolvem a loja ao dono, e so quem lhe troca o numero procura o codigo.
+    "platform.dono_recuperacoes_ler": {"kamba_breakglass"},
+    "platform.dono_recuperacao_abrir": {"kamba_breakglass"},
+    "platform.dono_recuperacao_confirmar": {"kamba_breakglass"},
+    "platform.dono_recuperacao_parar": {"kamba_breakglass"},
+    "platform.dono_recuperacao_procurar": {"kamba_identity"},
+    # KAM-558: duas pessoas gravam a autorizacao da APD.
+    "platform.autorizacoes_ler": {"kamba_breakglass"},
+    "platform.autorizacao_propor": {"kamba_breakglass"},
+    "platform.autorizacao_confirmar": {"kamba_breakglass"},
+    "platform.autorizacao_retirar": {"kamba_breakglass"},
+    "platform.revisao_documentos_ler": {"kamba_breakglass"},
+    "platform.revisao_documentos_abrir": {"kamba_breakglass"},
+    "platform.revisao_documentos_decidir": {"kamba_breakglass"},
+    # KAM-530: uma pessoa repete ou desfaz a criacao de uma loja que parou.
+    "platform.revisao_saga_decidir": {"kamba_breakglass"},
     # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
     # perguntam se esta parada.
     "platform.confirmacao_parada": set(),
@@ -4609,7 +4784,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.payment_charge_nasce_iniciada": set(),
     "platform.payment_event_row_hash": {"kamba_batch"},
     "platform.payment_evt_payload": set(),
-    "platform.payment_instante": set(),
+    # KAM-533: a verificacao do registo recalcula cada elo com ela.
+    "platform.payment_instante": {"kamba_batch"},
     "platform.pickup_points_auditar": set(),
     "platform.pickup_points_dias_guardar": set(),
     "platform.pickup_points_guardar": set(),
@@ -4620,6 +4796,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.registar_sinal_de_anomalia": {"kamba_batch"},
     "platform.registo_caso_por_chave": {"kamba_app"},
     "platform.registo_caso_vivo_por_nif": {"kamba_app"},
+    "platform.registo_casos_do_dono": {"kamba_app"},
     "platform.registo_casos_vivos_por_telefone": {"kamba_app"},
     "platform.registo_contar_por_dispositivo": {"kamba_app"},
     "platform.registo_tenant_do_caso": {"kamba_app"},

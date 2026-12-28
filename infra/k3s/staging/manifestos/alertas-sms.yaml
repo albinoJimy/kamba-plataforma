@@ -22,7 +22,7 @@ items:
       labels:
         app.kubernetes.io/name: "alertas-sms"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL < /run/kamba/valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL || :\nIFS= read -r KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS < /run/kamba/valores/KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS || :\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}\"\nKAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS=\"${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}\"\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL < /run/kamba/valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL || :\nIFS= read -r KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS < /run/kamba/valores/KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS || :\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}\"\nKAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR=\"${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}\"\nKAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS=\"${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}\"\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -147,8 +147,6 @@ items:
                       name: "alertas-sms-segredos"
                   - secret:
                       items:
-                        - key: "KAMBA_COMMIT_SHA"
-                          path: "valores/KAMBA_COMMIT_SHA"
                         - key: "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
                           path: "valores/KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
                         - key: "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"

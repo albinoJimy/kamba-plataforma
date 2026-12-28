@@ -151,11 +151,17 @@ import { METRICAS, MaquinaNaBase, filasDe, type Envelope } from "@kamba/core-ts/
 // Só os tipos: o `bullmq` e o `ioredis` carregam-se na casca, **depois** de a
 // porta abrir (ver o `consumidorDoTrust`).
 import type { criarTrabalhadores, Trabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
-import { varrerProvisionamentos } from "@kamba/core-ts/provisioning";
+import {
+  CicloDoProvisionamento,
+  METRICAS as METRICAS_DA_SAGA,
+  varrerProvisionamentos,
+  type OpcoesDoCicloDoProvisionamento,
+} from "@kamba/core-ts/provisioning";
 import { CONSUMIDOR_DO_PAINEL, efeitoDoPainel } from "@kamba/core-ts/resposta";
 import { EscritorSql, LeitorSql, politicaCorrente, type EscritorDeDecisoes } from "@kamba/core-ts/screening";
 import { isAmbiente } from "@kamba/core-ts/secrets";
 import { estadoDaCorrelacao, type EstadoDaCorrelacao } from "@kamba/core-ts/identity";
+import { METRICAS_DA_COEXISTENCIA } from "@kamba/core-ts/coexistencia";
 import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
 import {
   CANAL_SEM_ADAPTADOR,
@@ -176,11 +182,12 @@ import {
   type PoolDaIdentidade,
   type PortaDosTelefones,
   type CofreDoToken,
+  type PortasDaPurgaExterna,
   type PortasDoCiclo,
   type ResultadoDoCicloDoOffboarding,
   type RespostaDoPedido as RespostaDoPedidoDoLote,
 } from "@kamba/core-ts/offboarding";
-import { ArquivoDoChatwoot, arquivarContaDoTenant } from "@kamba/core-ts/hnd";
+import { ArquivoDoChatwoot, apagarSegredosDoAtendimento, arquivarContaDoTenant } from "@kamba/core-ts/hnd";
 import type { PoolDaInscricao } from "@kamba/core-ts/inscricao";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import {
@@ -191,9 +198,8 @@ import {
 } from "@kamba/core-ts/storage";
 import { GraphHttp, versaoDaGraph } from "@kamba/core-ts/onboarding";
 import { ANFITRIAO_DA_GRAPH } from "@kamba/core-ts/outbound";
-import { EnvSecretProvider } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, type CofreDaLigacao } from "@kamba/core-ts/secrets";
 import {
-  AvisoDeSancaoSemDestinoError,
   CONSUMIDOR_DE_TRUST,
   CicloDoTrust,
   EstadoDosTenantsSql,
@@ -203,11 +209,10 @@ import {
   ServicoDeTrust,
   efeitoDeTrust,
   type AvisoDeSancao,
-  type MotivoPublicoDaSancao,
   type ResultadoDoCicloDoTrust,
 } from "@kamba/core-ts/trust";
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
-import { gatesDoGuiaNaBase } from "@kamba/core-ts/guia";
+import { gatesDoGuiaNaBase, type Conferencia, type VoltaDaSincronizacao, type VoltaDoPagamento } from "@kamba/core-ts/guia";
 import {
   avisosPorSmsLigados,
   cifraDoContacto,
@@ -215,6 +220,7 @@ import {
   voltaDoSmsAoDono,
   type OpcoesDaVolta,
 } from "@kamba/core-ts/avisos";
+import type { VoltaDosModelos } from "@kamba/core-ts/modelos_da_meta";
 import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 import { anelDoPepper as anelDoPepperDoSms, fornecedorDeSms } from "@kamba/core-ts/sms";
 import { MaquinaDeModos, prazoDaPausaLigado, voltaDaInactividade, voltaDasPassagens } from "@kamba/core-ts/modos";
@@ -226,10 +232,16 @@ import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
+import { AvisoDeSancaoPelaBase, AvisoPelaBase } from "./documentos/avisos.ts";
+import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
+import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { SEM_DONO } from "./cofre.ts";
+import { PAGAMENTOS } from "./pagamentos.ts";
+import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
-import { RETIDOS, SUSPENSAS } from "./retidos.ts";
+import { MODELOS_PARADOS, MODELO_POR_APROVAR } from "./modelos.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, PAGAMENTO_POR_FECHAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
 export const VARIAVEIS_DO_LOTE = {
@@ -468,6 +480,8 @@ export function portasDoOffboarding(o: {
   readonly cofre?: CofreDoToken;
   /** O `fetch` da Graph. Porta para os ensaios. */
   readonly buscar?: typeof fetch;
+  /** O cofre dos segredos do atendimento (KAM-448). */
+  readonly atendimento?: Pick<CofreDaLigacao, "apagar"> | null;
   /** Os telefones para a exportação (KAM-233). Sem ela, o fecho dos `pendentes` pára. */
   readonly telefones?: PortaDosTelefones;
   /** As ligações do `kamba_app`, para o corte das sessões do painel. Sem elas, o passo pára. */
@@ -524,6 +538,24 @@ export function portasDoOffboarding(o: {
           ? PURGA_SEM_ADAPTADOR.chatwoot
           : { apagarConta: async (accountId) => (await chatwoot()).apagarConta(accountId) },
       fila: urlDaFila === "" ? PURGA_SEM_ADAPTADOR.fila : filaPelaValkey(urlDaFila),
+      segredos: segredosNaPurga(o.atendimento ?? null, o.ambiente),
+    },
+  };
+}
+
+/**
+ * Os segredos do atendimento na purga (KAM-448). **Sem o cofre, em `prod` uma loja
+ * com conta não se dá por purgada**: ficavam lá os segredos dela e ninguém o dizia.
+ * Fora de `prod` a loja de ensaio tem-nos no ambiente, e não há o que apagar.
+ */
+export function segredosNaPurga(
+  cofre: Pick<CofreDaLigacao, "apagar"> | null,
+  ambiente: "dev" | "staging" | "prod",
+): PortasDaPurgaExterna["segredos"] {
+  return {
+    apagarDoTenant: async (tenantId, temConta) => {
+      if (cofre !== null) return apagarSegredosDoAtendimento(cofre, tenantId);
+      if (ambiente === "prod" && temConta) return PURGA_SEM_ADAPTADOR.segredos.apagarDoTenant(tenantId, temConta);
     },
   };
 }
@@ -625,22 +657,12 @@ export class AvisoSemVia implements AvisoAoDono {
   }
 }
 
-/**
- * O aviso de uma sanção ao dono, **sem via**, pela razão do `AvisoSemVia`: o
- * `ServicoDeTrust` avisa por último, e o efeito fica por reaplicar.
- */
-export class AvisoDeSancaoSemVia implements AvisoDeSancao {
-  async avisar(_pedido: { readonly tenantId: string; readonly motivo: MotivoPublicoDaSancao }): Promise<void> {
-    throw new AvisoDeSancaoSemDestinoError();
-  }
-}
-
 /** O que o lote nunca faz: decidir com nota, ler um dado pessoal, abrir um documento. */
 export class OperacaoForaDoLoteError extends Error {
   override readonly name = "OperacaoForaDoLoteError";
 
   constructor(operacao: string) {
-    super(`${operacao} nao corre no processo de lote: e da consola da equipa`);
+    super(`${operacao} nao corre no processo de lote: e de quem decide na consola por chave`);
   }
 }
 
@@ -733,17 +755,18 @@ export function efeitosDoLote(lote: ConjuntoSql, opcoes: { readonly carenciaMs?:
   return new EfeitosPorReaplicarSql(lote, opcoes);
 }
 
+/** Uma aprovação vem antes da loja: até a criação dela correr, não há a quem dar nível (KAM-530). */
+export const SQL_LOJA_EXISTE = "SELECT 1 FROM platform.tenants WHERE id = $1";
+
 /**
  * Os onboardings da fila, com o recálculo da confiança **depois** de cada
  * aprovação (KAM-203, critério 3).
  *
  * O `aprovar` é a porta por onde passam as aprovações deste processo — a
- * decisão humana da fila e o varrimento do ciclo, e o `k1_ok` do KYC quando um
- * `ServicoKyc` for montado sobre o `aprovacaoDoKyc` daqui (hoje nenhum `src` o
- * monta) —, e é a mesma transacção que emite o `tenant.approved`. **Quem
- * aprovar por outro `OnboardingsSql`** (a consola `/equipa`, quando for ligada
- * à base) não passa por aqui: o tenant nasce na volta diária, e até lá não
- * cobra. Quando devolve `aprovado` a
+ * decisão humana da fila e o varrimento do ciclo, e o `k1_ok` do KYC do
+ * `documentos/montagem.ts`, que se monta sobre o `aprovacaoDoKyc` daqui (KAM-531) —, e é a mesma transacção que emite o `tenant.approved`. **Quem
+ * aprovar por outro `OnboardingsSql`** não passa por aqui: o nível nasce com a loja (KAM-530) ou na volta
+ * diária, e até lá não cobra. Quando devolve `aprovado` a
  * transacção já confirmou, e o recálculo dá ao tenant o nível 0 antes de
  * qualquer cobrança: até ele correr não há nível, e sem nível o *trigger* da
  * cobrança recusa (KAM-096) — falha fechada, e nunca um tecto por omissão.
@@ -801,14 +824,18 @@ export interface OpcoesDoProcesso {
   readonly limite?: number;
   /** As métricas de T&S. Por omissão, uma instância nova. */
   readonly metricasDoTrust?: MetricasDoTrust;
-  /** O aviso de uma sanção. Por omissão, o que não tem via (ver a nota do módulo). */
+  /** O aviso de uma sanção. Por omissão, o que a escreve na base, para a volta dos documentos a mandar (KAM-540). */
   readonly avisoDeSancao?: AvisoDeSancao;
+  /** O aviso ao dono de um registo (KAM-531). Por omissão, sem via. */
+  readonly aviso?: AvisoAoDono;
   /** As métricas do recálculo da confiança. Por omissão, uma instância nova. */
   readonly metricasDaConfianca?: MetricasDaConfianca;
   /** As métricas do off-boarding. Por omissão, uma instância nova. */
   readonly metricasDoOffboarding?: MetricasDoOffboarding;
   /** As portas do off-boarding. Por omissão, as sem adaptador (ver a nota do módulo). */
   readonly portasDoOffboarding?: PortasDoCiclo;
+  /** O cofre dos segredos do atendimento (KAM-448). */
+  readonly atendimento?: Pick<CofreDaLigacao, "ler"> | null;
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
   /**
@@ -817,10 +844,20 @@ export interface OpcoesDoProcesso {
    * volta do guia.
    */
   readonly guia?: { readonly origem: string };
+  /** Confere os números ligados na volta do guia (KAM-541). `null` sem a chave do telefone. */
+  readonly conferirNumeros?: (() => Promise<Conferencia>) | null;
+  /** As mensagens-modelo de cada loja, na volta do guia (KAM-550). `null` com o interruptor desligado. */
+  readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
+  /** Pede e acaba a sincronização das lojas na volta do guia (KAM-543). */
+  readonly sincronizarLojas?: () => Promise<VoltaDaSincronizacao>;
+  /** Vigia o pagamento de cada loja à Meta (KAM-544). */
+  readonly vigiarPagamentos?: () => Promise<VoltaDoPagamento>;
   /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
   readonly ambiente?: string | undefined;
   /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
   readonly mapa?: MapaDeTratamentos | undefined;
+  /** A criação de lojas (KAM-530). Por omissão, desligada: conta quem espera e mais nada. */
+  readonly provisionamento?: OpcoesDoCicloDoProvisionamento["portas"];
 }
 
 /**
@@ -838,16 +875,25 @@ export interface OpcoesDoProcesso {
  * na métrica, e um convite destes que vence às 48 h manda o caso para o fim da
  * fila **sem gastar tentativa** — um dono que nunca soube do convite não é
  * abandonado por ele (decisão do fundador de 2026-11-24, A).
+ *
+ * **Com os documentos ligados, o convite sai por SMS** (KAM-538): a volta deles lê o
+ * `convidado_em` e escreve o aviso `ligar_numero`, uma vez por convite. Esta porta fica
+ * na mesma sem entregar: se o SMS saiu diz-se no aviso, e a lista não muda por isso (KAM-550).
+ * Por isso a métrica conta-o `por_entregar`, e quem deixa passar o convite volta à fila sem gastar
+ * tentativa, mesmo que o SMS tenha saído: mudar isso é mudar a decisão de 2026-11-24.
  */
 export class AvisoDaListaSemVia implements AvisoDaLista {
   readonly #log: Pick<Logger, "warn">;
+  readonly #porSms: boolean;
   readonly entrega = false;
 
-  constructor(log: Pick<Logger, "warn">) {
+  constructor(log: Pick<Logger, "warn">, porSms = false) {
     this.#log = log;
+    this.#porSms = porSms;
   }
 
   async convidar(): Promise<void> {
+    if (this.#porSms) return;
     this.#log.warn({ outcome: "lista_espera_convite_por_entregar" });
   }
 }
@@ -879,6 +925,8 @@ export interface ProcessoDeLote {
   readonly metricasDoOffboarding: MetricasDoOffboarding;
   /** A activação dos casos, para a casca agendar (KAM-202, critério 2). */
   readonly cicloDaActivacao: CicloDaActivacao;
+  /** De um caso aprovado a uma loja, para a casca agendar (KAM-530). */
+  readonly cicloDoProvisionamento: CicloDoProvisionamento;
   /**
    * **O ponto onde o KAM-092 chama o `amostrar`** sobre cada aprovação
    * automática, que é ele quem conhece (critério 4). Corre neste processo, com
@@ -913,22 +961,30 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     metricas: metricasDaConfianca,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
   });
-  const onboardings: OnboardingsSql = new OnboardingsQueRecalculam(o.lote, async (onboardingId) => {
+  // O nível com que uma loja nasce (KAM-203). Chama-o a aprovação, se a linha da loja já existir, e a
+  // criação dela (KAM-530), que é quando passa a existir.
+  const darNivel = async (tenantId: string): Promise<void> => {
     try {
-      const ob = await onboardings.porId(onboardingId);
-      if (ob === null) return;
+      if ((await o.lote.query(SQL_LOJA_EXISTE, [tenantId])).rows.length === 0) return;
       // **Só faz nascer.** A aprovação repete-se — a fila reaplica a decisão de
       // um caso já `aprovado` em cada volta enquanto o aviso ao dono não tiver
       // via —, e um recálculo por minuto e por caso só para dizer «sem mudança»
       // era tranca e duas ligações por nada (achado 5 da revisão adversarial).
       // Quem já tem nível é da volta diária e da varredura das descidas.
-      if ((await o.lote.query(SQL_NIVEL_DO_TENANT, [ob.tenantId])).rows.length > 0) return;
-      await recalculo.recalcular(ob.tenantId, "aprovacao");
+      if ((await o.lote.query(SQL_NIVEL_DO_TENANT, [tenantId])).rows.length > 0) return;
+      await recalculo.recalcular(tenantId, "aprovacao");
     } catch {
       // A falha do recálculo já contou (`desfecho="falhou"`); só o nome do
       // passo vai para o registo, como no ciclo.
       o.log.warn({ outcome: "confianca_aprovacao_falhou" });
     }
+  };
+  const onboardings: OnboardingsSql = new OnboardingsQueRecalculam(o.lote, async (onboardingId) => {
+    const ob = await onboardings.porId(onboardingId).catch(() => {
+      o.log.warn({ outcome: "confianca_aprovacao_falhou" });
+      return null;
+    });
+    if (ob !== null) await darNivel(ob.tenantId);
   });
   const metricasDoTrust = o.metricasDoTrust ?? new MetricasDoTrust();
   // O T&S propõe sanções **à** fila e a fila aplica as decisões **pelo** T&S: um
@@ -938,7 +994,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
   const trust = new ServicoDeTrust({
     repositorio: new RepositorioDeTrustSql(o.lote, "lote"),
     tenants: new EstadoDosTenantsSql(o.lote),
-    aviso: o.avisoDeSancao ?? new AvisoDeSancaoSemVia(),
+    aviso: o.avisoDeSancao ?? new AvisoDeSancaoPelaBase(o.lote),
     fila: {
       abrir: (p) => exigirRevisao(revisao).abrir(p),
       abrirRecurso: (casoId) => exigirRevisao(revisao).abrirRecurso(casoId),
@@ -950,7 +1006,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     repositorio: new RevisaoSql(o.lote, { conjunto: o.lote }),
     onboardings,
     auditoria: new AuditoriaSql(o.lote),
-    aviso: new AvisoSemVia(),
+    aviso: o.aviso ?? new AvisoSemVia(),
     // Só o motivo: o caso e o tipo não estão na *allowlist* do registo, e quem
     // quer saber qual é lê a fila.
     alerta: (motivo) => o.log.warn({ outcome: motivo }),
@@ -1018,7 +1074,18 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     // KAM-442: em `prod`, sem o gate de go-live a loja não se activa.
     ambiente: o.ambiente,
     mapa: o.mapa,
+    // KAM-448: e sem a conta e os segredos do atendimento também não.
+    atendimento: o.atendimento,
     ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
+  });
+  // KAM-530: de um caso aprovado a uma loja.
+  const cicloDoProvisionamento = new CicloDoProvisionamento({
+    lote: o.lote,
+    app: o.app,
+    portas: o.provisionamento ?? "desligado",
+    servico,
+    aoNascer: darNivel,
+    metricas: METRICAS_DA_SAGA,
   });
   // KAM-239: a lista sobre a base, os dois gates do guia e o `es_falhado` na
   // fila deste processo, todos como `kamba_batch`; e a volta que saiu do
@@ -1027,7 +1094,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
   if (o.guia !== undefined) {
     const lista = new ListaDeEspera({
       repositorio: new ListaSql(o.lote),
-      aviso: new AvisoDaListaSemVia(o.log),
+      aviso: new AvisoDaListaSemVia(o.log, o.aviso !== undefined),
       origem: o.guia.origem,
       metricas: new MetricasDaLista(),
       ...(o.relogio === undefined ? {} : { relogio: o.relogio }),
@@ -1037,7 +1104,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
       lista,
       gates: gatesDoGuiaNaBase(o.lote),
       revisao,
-      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
+      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, sincronizar: o.sincronizarLojas, pagar: o.vigiarPagamentos, modelos: o.tratarModelos ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
     };
   }
   return {
@@ -1053,6 +1120,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
     cicloDoOffboarding,
     metricasDoOffboarding,
     cicloDaActivacao,
+    cicloDoProvisionamento,
     aprovacaoAutomatica,
     aprovacaoDoKyc: aprovacaoDoKyc(onboardings, aprovacaoAutomatica),
   };
@@ -1311,6 +1379,27 @@ export async function voltaDoSms(opcoes: OpcoesDaVolta, log: Pick<Logger, "info"
 /** Uma volta do guia: os abandonados contam-se, e cada passo que falhou diz-se pelo nome. */
 export function registarVoltaDoGuia(log: Pick<Logger, "info" | "warn" | "error">, r: ResultadoDoCicloDoGuia): void {
   if (r.abandonados > 0) log.info({ outcome: "es_popups_abandonados" });
+  if (r.numerosConfirmados > 0) log.info({ outcome: "es_numero_confirmado" });
+  if (r.numerosDivergentes > 0) log.warn({ outcome: "es_numero_divergente" });
+  if (r.modelos.pedidos > 0) log.info({ outcome: "templates_da_loja_pedidos" });
+  if (r.modelos.parados > 0) log.warn({ outcome: "templates_da_loja_parados" });
+  for (const motivo of new Set(r.modelos.falhas)) log.warn({ outcome: "template_da_loja_por_tratar", error_code: motivo });
+  for (const motivo of r.numerosPorLer) log.warn({ outcome: "numero_da_loja_por_ler", error_code: motivo });
+  const s = r.sincronizacao;
+  if (s !== null) {
+    // O alerta, o fecho e a falha dos prazos di-los o `varrerPrazos`.
+    if (s.pedidos > 0) log.info({ outcome: "sincronizacao_pedida" });
+    if (s.verificados > 0) log.info({ outcome: "es_sincronizado" });
+    for (const motivo of new Set(s.falhas)) log.warn({ outcome: "sincronizacao_por_pedir", error_code: motivo });
+  }
+  const p = r.pagamento;
+  if (p !== null) {
+    if (p.verdes > 0) log.info({ outcome: "meta_pagamento_verde" });
+    if (p.vermelhos > 0) log.info({ outcome: "meta_pagamento_vermelho" });
+    if (p.limitadas > 0) log.warn({ outcome: "canal_restrito_payment_method" });
+    if (p.soltas > 0) log.info({ outcome: "canal_liberto_payment_method" });
+    for (const motivo of new Set(p.falhas)) log.warn({ outcome: "pagamento_da_loja_por_ler", error_code: motivo });
+  }
   if (r.gatesReconciliados > 0 || r.revisoesAbertas > 0) log.warn({ outcome: "guia_efeitos_reconciliados" });
   for (const passo of r.falhou) log.error({ outcome: `guia_volta_${passo}_falhou`, error_code: `guia_volta_${passo}_falhou` });
 }
@@ -1322,6 +1411,8 @@ export function registarVoltaDaActivacao(log: Pick<Logger, "info" | "warn" | "er
       log.warn({ tenant_id: g.tenantId, outcome: g.recusada ? "activacao_sem_go_live" : "activacao_com_aviso_de_go_live", error_code: falta });
     }
   }
+  // KAM-547: uma loja que já vendia e não respondia a ninguém.
+  if (r.canaisLigados > 0) log.warn({ outcome: "canais_esquecidos_ligados" });
   if (r.falhas.length === 0) log.info({ outcome: "activacao_volta_concluida" });
   else umaLinhaPorFalha(log, "activacao_volta_com_falhas", r.falhas);
 }
@@ -1375,10 +1466,35 @@ export function criarApp(
         RETIDOS.exposicao() +
         // KAM-495: e a suspensão de confirmações mais antiga.
         SUSPENSAS.exposicao() +
+        // KAM-541: o número de loja ligado há mais tempo e por confirmar.
+        NUMERO_POR_CONFIRMAR.exposicao() +
+        // KAM-543: a sincronização por pedir e a que ainda não acabou, e o que este processo fechou ou falhou.
+        NUMERO_POR_REGISTAR.exposicao() +
+        PAGAMENTO_POR_FECHAR.exposicao() +
+        SINCRONIZACAO_POR_PEDIR.exposicao() +
+        SINCRONIZACAO_POR_ACABAR.exposicao() +
+        METRICAS_DA_COEXISTENCIA.exposicao() +
+        // KAM-547: a loja que passou o teste há mais tempo e não se activou.
+        ACTIVACAO_PARADA.exposicao() +
+        // KAM-550: a loja à espera de uma mensagem-modelo há mais tempo, e as que não podem sair.
+        MODELO_POR_APROVAR.exposicao() +
+        MODELOS_PARADOS.exposicao() +
+        // KAM-531: o registo de loja mais antigo por decidir, e o aviso mais antigo por dar.
+        REGISTO_PARADO.exposicao() +
+        AVISO_POR_DAR.exposicao() +
+        // E as assinaturas do antivírus, e a limpeza dos documentos.
+        ASSINATURAS.exposicao() +
+        LIMPEZA.exposicao() +
+        ENTREGA.exposicao() +
+        // KAM-530: as lojas aprovadas que não nascem, e os passos da criação.
+        LOJAS_PARADAS.exposicao() +
+        METRICAS_DA_SAGA.exposicao() +
         // KAM-499: o que a releitura dos conteúdos deixou por fazer.
         RELEITURA.map((m) => m.exposicao()).join("") +
         // KAM-514: as credenciais do cofre que nada na base aponta.
         SEM_DONO.exposicao() +
+        // KAM-533: as anomalias de pagamento por ver, e a hora das duas tarefas.
+        PAGAMENTOS.map((m) => m.exposicao()).join("") +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
         METRICAS_DA_GUARDA.exposicao(),
       200,
@@ -1425,6 +1541,8 @@ export interface Arranque {
    * métricas; `null` sem o guia configurado.
    */
   readonly interna: Hono | null;
+  /** Os documentos das lojas novas (KAM-531), ou `null` sem a flag. */
+  readonly documentos: MontagemDosDocumentos | null;
 }
 
 /** O guia configurado sem a credencial: a rota interna nunca se serve aberta. */
@@ -1486,12 +1604,24 @@ export function encerramentoDoLote(lote: ConjuntoSql, app: ConjuntoSql): { abrir
 export async function arrancar(o: {
   readonly lote: ConjuntoSql;
   readonly app: ConjuntoSql;
-  readonly log: Pick<Logger, "warn">;
+  readonly log: Pick<Logger, "info" | "warn" | "error">;
   readonly inicioDaAmostragem: Date | null;
   /** As portas do off-boarding (KAM-218). Por omissão, as sem adaptador. */
   readonly portasDoOffboarding?: PortasDoCiclo;
+  /** O cofre dos segredos do atendimento (KAM-448). */
+  readonly atendimento?: Pick<CofreDaLigacao, "ler"> | null;
+  /** A criação de lojas (KAM-530). Por omissão, desligada. */
+  readonly provisionamento?: OpcoesDoCicloDoProvisionamento["portas"];
   /** O guia do ES (KAM-239): a origem e a credencial da rota interna. */
   readonly guia?: { readonly origem: string; readonly credencial: string };
+  /** Confere os números ligados na volta do guia (KAM-541). */
+  readonly conferirNumeros?: (() => Promise<Conferencia>) | null;
+  /** As mensagens-modelo de cada loja (KAM-550). `null` com o interruptor desligado. */
+  readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
+  /** Pede e acaba a sincronização das lojas na volta do guia (KAM-543). */
+  readonly sincronizarLojas?: () => Promise<VoltaDaSincronizacao>;
+  /** Vigia o pagamento de cada loja à Meta (KAM-544). */
+  readonly vigiarPagamentos?: () => Promise<VoltaDoPagamento>;
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
   /** Os SMS ao dono (KAM-483), que o `lote.ts` conta. */
@@ -1500,6 +1630,8 @@ export async function arrancar(o: {
   readonly ambiente?: string | undefined;
   /** O armazenamento dos comprovativos (KAM-402). Só com a flag. */
   readonly comprovativos?: Pick<StorageProvider, "get">;
+  /** As portas dos documentos das lojas novas (KAM-531). Só com a flag, e com a rota interna. */
+  readonly documentos?: PortasDosDocumentos;
 }): Promise<Arranque> {
   if (o.guia !== undefined && o.guia.credencial.trim() === "") throw new CredencialDoGuiaEmFaltaError();
   await verificarPapeis(o.lote, o.app);
@@ -1510,10 +1642,30 @@ export async function arrancar(o: {
     log: o.log,
     inicioDaAmostragem: o.inicioDaAmostragem,
     ambiente: o.ambiente,
+    ...(o.provisionamento === undefined ? {} : { provisionamento: o.provisionamento }),
     ...(o.portasDoOffboarding === undefined ? {} : { portasDoOffboarding: o.portasDoOffboarding }),
+    ...(o.atendimento === undefined ? {} : { atendimento: o.atendimento }),
     ...(o.guia === undefined ? {} : { guia: { origem: o.guia.origem } }),
+    ...(o.conferirNumeros === undefined ? {} : { conferirNumeros: o.conferirNumeros }),
+    ...(o.tratarModelos === undefined ? {} : { tratarModelos: o.tratarModelos }),
+    ...(o.sincronizarLojas === undefined ? {} : { sincronizarLojas: o.sincronizarLojas }),
+    ...(o.vigiarPagamentos === undefined ? {} : { vigiarPagamentos: o.vigiarPagamentos }),
     ...(o.correlacao === undefined ? {} : { correlacao: o.correlacao }),
+    // Só com a entrega montada: sem ela ninguém manda o que se escrevesse.
+    ...(o.documentos === undefined || o.guia === undefined ? {} : { aviso: new AvisoPelaBase(o.lote) }),
   });
+  const documentos =
+    o.documentos === undefined || o.guia === undefined
+      ? null
+      : montarDocumentos({
+          portas: o.documentos,
+          lote: o.lote,
+          app: o.app,
+          revisao: processo.servico,
+          aprovacao: processo.aprovacaoDoKyc,
+          credencial: o.guia.credencial,
+          log: o.log,
+        });
   const interna =
     o.guia === undefined || processo.guia === null
       ? null
@@ -1526,11 +1678,13 @@ export async function arrancar(o: {
           ...(o.comprovativos === undefined
             ? {}
             : { comprovativo: comprovativoDoLote({ app: o.app as never, armazenamento: o.comprovativos }) }),
+          ...(documentos === null ? {} : { documentos: documentos.documentos }),
           log: o.log,
         });
   return {
     processo,
     interna,
+    documentos,
     app: criarApp(
       processo.ciclo.metricas,
       processo.metricasDoTrust,

@@ -123,6 +123,46 @@ class TestMatriz(ComBase):
         decisao = entitlements.check_entitlement(_Bd(self.cursor), tenant, "foto")
         self.assertEqual((decisao.permitido, decisao.motivo), (False, "entitlement_inactivo"))
 
+    def test_uma_loja_por_activar_so_passa_com_o_teste_do_dono_aberto(self) -> None:
+        """KAM-547: a tentativa pendente e dentro da janela. Sem ela, vencida ou fechada, nega."""
+        entitlements = _kamba_core()
+        tenant = factories.tenant(self.cursor)
+        factories.entitlement(self.cursor, tenant, modulo="vendedor", limites={}, ativo=True)
+        self.cursor.execute(
+            "INSERT INTO platform.onboarding_case (tenant_id, origem, nome_negocio, categoria_declarada, nif_enc, "
+            " nif_hmac, phone_enc, phone_hmac) VALUES (%s, 'convite', 'Loja', 'mercearia', %s, sha256(%s), %s, sha256(%s)) "
+            "RETURNING id", (tenant, b"\x00", tenant.encode(), b"\x00", tenant.encode()),
+        )
+        caso = self.cursor.fetchone()[0]
+
+        def passa() -> bool:
+            self.cursor.execute("SET LOCAL ROLE kamba_app")
+            factories.contexto(self.cursor, tenant)
+            decisao = entitlements.check_entitlement(_Bd(self.cursor), tenant, "vendedor")
+            self.cursor.execute("RESET ROLE")
+            self.assertEqual(decisao.motivo, None if decisao.permitido else "estado_do_tenant")
+            return decisao.permitido
+
+        def tentativa(desde: str, ate: str) -> None:
+            self.cursor.execute(
+                "INSERT INTO platform.onboarding_smoke (onboarding_id, tenant_id, iniciada_em, expira_em) "
+                "VALUES (%s, %s, now() + %s::interval, now() + %s::interval)", (caso, tenant, desde, ate),
+            )
+
+        self.assertFalse(passa(), "sem teste nenhum")
+        tentativa("-10 minutes", "-5 minutes")
+        self.assertFalse(passa(), "a janela fechou")
+        tentativa("-1 minute", "4 minutes")
+        self.assertTrue(passa(), "com o teste aberto")
+        self.cursor.execute("UPDATE platform.tenants SET estado = 'suspenso' WHERE id = %s", (tenant,))
+        self.assertFalse(passa(), "suspensa, nem com o teste aberto")
+        self.cursor.execute("UPDATE platform.tenants SET estado = 'onboarding' WHERE id = %s", (tenant,))
+        self.cursor.execute(
+            "UPDATE platform.onboarding_smoke SET resultado = 'falhou', causa = 'sem_resposta', fechada_em = now() "
+            "WHERE onboarding_id = %s AND expira_em > now()", (caso,),
+        )
+        self.assertFalse(passa(), "o teste ja fechou")
+
 
 class TestIdempotenciaEMes(ComUso):
     def test_dez_repeticoes_consomem_uma_nos_tres_contadores(self) -> None:

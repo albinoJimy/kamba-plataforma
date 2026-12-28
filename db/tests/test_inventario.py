@@ -85,6 +85,8 @@ INVENTARIO = {
         # KAM-021, revisao 0014. Atributo do **portfolio** e nao do canal:
         # guarda-se por canal porque nao ha tabela de WABA neste esquema.
         "max_phone_numbers_per_business": ("integer", SIM, None, "nao"),
+        # KAM-441, revisao 0168: o ultimo aviso da Meta por assunto, com a data dela.
+        "avisos_meta": ("jsonb", NAO, "'{}'::jsonb", "nao"),
     },
     "entitlements": {
         "tenant_id": ("uuid", NAO, None, "nao"),
@@ -484,6 +486,11 @@ INVENTARIO = {
         ),
         "bloqueado_em": ("timestamp with time zone", SIM, None, "nao"),
         "updated_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        # KAM-550: as quatro da `0191`, no fim, que e onde um `ADD COLUMN` as poe.
+        "waba_id": ("text", SIM, None, "identificador da conta da loja junto da Meta"),
+        "tentado_at": ("timestamp with time zone", SIM, None, "nao"),
+        "motivo": ("text", SIM, None, "codigo da Meta, sem texto livre"),
+        "pendente_at": ("timestamp with time zone", SIM, None, "nao"),
     },
     "unrouted_events": {
         "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
@@ -550,6 +557,14 @@ INVENTARIO = {
         ),
         "opened_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "resumed_at": ("timestamp with time zone", SIM, None, "nao"),
+        "mensagem": (
+            "text",
+            SIM,
+            None,
+            "o texto ao cliente que espera por uma conversa no provedor (KAM-476); pode dizer o que "
+            "ele encomendou. Larga-se ao sair, e quando a passagem deixa de estar `degraded`",
+        ),
+        "event_id": ("uuid", SIM, None, "nao"),
         "resolver": (
             "text",
             SIM,
@@ -796,17 +811,23 @@ INVENTARIO = {
         ),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "actualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        # KAM-548 (0189): o registo do numero na Meta.
+        "registado_em": ("timestamp with time zone", SIM, None, "nao"),
+        "registo_tentativas": ("integer", NAO, "0", "nao"),
+        "registo_pedidos": ("ARRAY", NAO, "'{}'::timestamp with time zone[]", "nao"),
+        "registo_proxima_em": ("timestamp with time zone", SIM, None, "nao"),
+        "registo_motivo": ("text", SIM, None, "nao — um codigo nosso ou o da Meta, **nunca o PIN**"),
     },
     # ------------------------------------------------- KAM-017 (0018)
     #
-    # O estado de coexistencia de um canal. Dezoito colunas, e o bloco do ticket
+    # O estado de coexistencia de um canal. Dezoito colunas na `0018`, e o bloco do ticket
     # **nao nomeia nenhuma** — o que ele nomeia e o `coexistence_synced_at`, que
     # e de `tenant_channels` e existe desde a `0001` (dicionario §3.22).
     #
     # **Nenhuma coluna desta tabela guarda conteudo de mensagem, e isso nao e
     # sorte:** o criterio 2 proibe persistir ou indexar o corpo das mensagens de
     # historico no Piloto, e a forma de garantir a regra e **nao haver onde**.
-    # Das dezoito, nao ha uma unica coluna de texto livre: as quatro de texto sao
+    # Nao ha uma unica coluna de texto livre: as quatro de texto sao
     # dominios fechados (`estado`, `motivo_desligamento`) ou um *array* com
     # `CHECK` de conteudo (`passos_feitos`). O que o historico deixa aqui sao
     # **contagens**.
@@ -874,6 +895,12 @@ INVENTARIO = {
         "desligado_em": ("timestamp with time zone", SIM, None, "nao"),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "actualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        # KAM-543 (0184): os pedidos feitos a Meta.
+        "contactos_pedidos_em": ("timestamp with time zone", SIM, None, "nao"),
+        "historico_pedido_em": ("timestamp with time zone", SIM, None, "nao"),
+        "contactos_request_id": ("text", SIM, None, "nao — um identificador da Meta para o pedido, e nao para alguem"),
+        "historico_request_id": ("text", SIM, None, "nao — como o de cima"),
+        "pedido_tentado_em": ("timestamp with time zone", SIM, None, "nao"),
     },
     # KAM-115: o contacto alternativo do dono.
     #
@@ -1694,6 +1721,9 @@ INVENTARIO = {
         "prazo_reserva_min": ("integer", SIM, None, "nao — os minutos que a loja da para pagar; nulo sao as 24 h"),
         # KAM-411 (revisao do painel de gestao).
         "prolongada_ate": ("timestamp with time zone", SIM, None, "nao — ate quando a loja deu mais tempo para pagar"),
+        # KAM-432 (revisao da confirmacao do dono).
+        "confirmacao_dono_ate": ("timestamp with time zone", SIM, None, "nao — ate quando a loja aceita ou recusa"),
+        "confirmacao_dono_at": ("timestamp with time zone", SIM, None, "nao — quando a loja aceitou"),
         "expira_at": (
             "timestamp with time zone",
             SIM,
@@ -2497,6 +2527,31 @@ INVENTARIO["onboarding_case"] = {
     "chave_idem": ("text", SIM, None, "nao — identificador escolhido pelo cliente, sem pessoa"),
 }
 
+#: O aviso por dar ao dono de um registo (KAM-531): so codigos de listas fechadas.
+INVENTARIO["onboarding_aviso"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "onboarding_id": ("uuid", NAO, None, "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "aviso": ("text", NAO, None, "nao"),
+    "motivo_publico": ("text", SIM, None, "nao — um dos quatro motivos, nunca texto livre"),
+    "criado_at": ("timestamp with time zone", NAO, "clock_timestamp()", "nao"),
+    "enviado_at": ("timestamp with time zone", SIM, None, "nao"),
+    "tentativas": ("integer", NAO, "0", "nao"),
+    "tentado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: A chave de uma vez com que uma pessoa da KAMBA abre um documento (KAM-531): so o SHA-256 dela.
+INVENTARIO["kyc_acesso"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "token_sha256": ("bytea", NAO, None, "nao — SHA-256 de uma chave aleatoria, nunca a chave"),
+    "verificacao_id": ("uuid", NAO, None, "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "operador": ("text", NAO, None, "o codigo de quem abriu, como no `audit_log`; nunca um nome verdadeiro"),
+    "criado_at": ("timestamp with time zone", NAO, "clock_timestamp()", "nao"),
+    "expira_at": ("timestamp with time zone", NAO, None, "nao"),
+    "usado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: O desafio do OTP do registo (KAM-236, revisao da inscricao na base): um por
 #: caso, **so o HMAC do codigo**, preso ao caso. Marca-se usado (`usado_at`) no
 #: acerto e no esgotamento; nao se apaga.
@@ -2515,10 +2570,19 @@ INVENTARIO["onboarding_guia"] = {
     "phone_number_id": ("text", SIM, None, "nao — identificador da Meta do numero ligado, nunca o numero"),
     "numero_ligado_at": ("timestamp with time zone", SIM, None, "nao"),
     "waba_id": ("text", SIM, None, "nao — identificador da conta de negocio na Meta"),
+    "numero_tentado_at": ("timestamp with time zone", SIM, None, "nao"),
     "numero_confirmado": ("boolean", NAO, "false", "nao"),
     "sincronizado": ("boolean", NAO, "false", "nao"),
     "actualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-544 (0185): o que o dono disse do cartao na Meta, e o que a Meta mostrou.
+    "pagamento_declarado_em": ("timestamp with time zone", SIM, None, "nao"),
+    "pagamento_declarado_por": ("text", SIM, None, "nao — `dono` ou `equipa`, nunca um nome"),
+    "pagamento_waba_id": ("text", SIM, None, "nao — identificador da conta de negocio na Meta"),
+    "pagamento_lido": ("text", SIM, None, "nao"),
+    "pagamento_lido_em": ("timestamp with time zone", SIM, None, "nao"),
+    "pagamento_lido_waba_id": ("text", SIM, None, "nao — identificador da conta de negocio na Meta"),
+    "pagamento_tentado_em": ("timestamp with time zone", SIM, None, "nao"),
 }
 
 INVENTARIO["onboarding_otp"] = {
@@ -2529,6 +2593,8 @@ INVENTARIO["onboarding_otp"] = {
     "tentativas": ("integer", NAO, "0", "nao"),
     "usado_at": ("timestamp with time zone", SIM, None, "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-545: nulo nos codigos guardados pela versao anterior.
+    "destinos": ("ARRAY", SIM, None, "HMAC do numero a que o codigo foi, um por chave; nunca o numero"),
 }
 
 #: Os contadores do registo (KAM-236): as janelas deslizantes do anti-abuso e do
@@ -3142,6 +3208,31 @@ INVENTARIO["content_items"] = {
     "entregue_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: O pedido para devolver a loja ao dono que perdeu o telemovel (KAM-556). Sem telefone e sem codigo.
+INVENTARIO["owner_recovery"] = {
+    "recovery_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "estado": ("text", NAO, "'aberta'::text", "nao — lista fechada de cinco"),
+    "aberta_por": ("text", NAO, None, "o codigo de quem abriu, como no `audit_log`; nunca um nome verdadeiro"),
+    "motivo": ("text", NAO, None, "texto da pessoa da KAMBA; a consola recusa um telefone ou um IBAN"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "expira_em": ("timestamp with time zone", NAO, None, "nao"),
+    "primeira_por": ("text", SIM, None, "o codigo de quem confirmou"),
+    "primeira_prova": ("text", SIM, None, "nao — lista fechada de duas"),
+    "primeira_nota": ("text", SIM, None, "texto da pessoa da KAMBA"),
+    "primeira_sha256": ("bytea", SIM, None, "nao — SHA-256 de metade de um codigo aleatorio, nunca a metade"),
+    "primeira_em": ("timestamp with time zone", SIM, None, "nao"),
+    "segunda_por": ("text", SIM, None, "o codigo de quem confirmou"),
+    "segunda_prova": ("text", SIM, None, "nao — lista fechada de duas"),
+    "segunda_nota": ("text", SIM, None, "texto da pessoa da KAMBA"),
+    "segunda_sha256": ("bytea", SIM, None, "nao — SHA-256 de metade de um codigo aleatorio, nunca a metade"),
+    "segunda_em": ("timestamp with time zone", SIM, None, "nao"),
+    "avisado_em": ("timestamp with time zone", SIM, None, "nao"),
+    "parada_por": ("text", SIM, None, "o codigo de quem parou"),
+    "parada_nota": ("text", SIM, None, "texto da pessoa da KAMBA"),
+    "decidido_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: A troca de telefone do dono (KAM-223). **Sem telefone em claro**: os dois
 #: numeros vao pelo HMAC com o *pepper* da inscricao (ADR-010), e o desafio
 #: do OTP guarda o HMAC do codigo, nunca o codigo.
@@ -3161,6 +3252,8 @@ INVENTARIO["owner_phone_changes"] = {
     "desafio_tentativas": ("integer", SIM, None, "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "decidido_at": ("timestamp with time zone", SIM, None, "nao"),
+    # KAM-545: e para ele que vai o codigo de entrada, e o HMAC nao se desfaz.
+    "telefone_enc": ("bytea", SIM, None, "o numero novo, cifrado pela aplicacao; nunca em claro"),
 }
 
 #: Os pedidos de orcamento (KAM-123, revisao do Orcamento expresso). O cliente
@@ -3377,6 +3470,39 @@ INVENTARIO["payment_confirmation_suspensions"] = {
     "levantado_motivo": ("text", SIM, None, "nao — texto da operacao, sem telefone nem IBAN"),
     "levantado_prova": ("text", SIM, None, "nao"),
     "levantado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: Quando correu cada verificacao dos pagamentos (KAM-533): uma linha por tarefa, sem tenant.
+INVENTARIO["payment_checks"] = {
+    "verificacao": ("text", NAO, None, "nao"),
+    "ultima_at": ("timestamp with time zone", SIM, None, "nao"),
+    "ultima_ok_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: O ultimo elo do registo de cada cobranca (KAM-533).
+INVENTARIO["payment_ledger_proofs"] = {
+    "charge_id": ("uuid", NAO, None, "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "event_id": ("bigint", NAO, None, "nao"),
+    "row_hash": ("bytea", NAO, None, "nao — resumo da cadeia, que nao leva nada do titular"),
+    "provada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: O que a verificacao dos pagamentos encontrou (KAM-533). **Sem contacto**: a pessoa le-se no sinal.
+INVENTARIO["payment_anomalies"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "tipo": ("text", NAO, None, "nao"),
+    "gravidade": ("smallint", NAO, None, "nao"),
+    "chave": ("text", NAO, None, "nao — ids da plataforma, nunca telefone"),
+    "charge_id": ("uuid", SIM, None, "nao"),
+    "signal_id": ("bigint", SIM, None, "nao"),
+    "detectada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "ultima_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "vista_at": ("timestamp with time zone", SIM, None, "nao"),
+    "vista_por": ("text", SIM, None, "nao — nome de staff, nao do titular"),
+    "vista_motivo": ("text", SIM, None, "nao — texto da operacao, sem telefone nem IBAN"),
+    "passou_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
 #: Os carrinhos guardados (KAM-393). **Sem texto e sem telefone**: o que o cliente
@@ -3625,6 +3751,39 @@ INVENTARIO["contract_document"] = {
     "conteudo": ("text", NAO, None, "nao: texto juridico de plataforma"),
     "vigente_desde": ("timestamp with time zone", NAO, None, "nao"),
     "publicado_em": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-546 (`0187`): nulas nas frases de ensaio, que nenhuma pessoa publica.
+    "publicado_por": ("text", SIM, None, "nao: o codigo de uma pessoa da KAMBA"),
+    "fundamento": ("text", SIM, None, "nao: a referencia do parecer"),
+}
+
+#: O texto que a versao instalada traz, por publicar (KAM-546, revisao `0187`).
+INVENTARIO["contract_proposal"] = {
+    "tipo": ("text", NAO, None, "nao"),
+    "versao": ("text", NAO, None, "nao"),
+    "sha256": ("bytea", NAO, None, "nao"),
+    "conteudo": ("text", NAO, None, "nao: texto juridico de plataforma"),
+    "proposto_em": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: As autorizacoes da APD, para todas as lojas (KAM-558, revisao `0198`).
+INVENTARIO["destination_authorization"] = {
+    "authorization_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "provider": ("text", NAO, None, "nao"),
+    "country": ("text", NAO, None, "nao"),
+    "purpose": ("text", NAO, None, "nao"),
+    "apd_ref": ("text", NAO, None, "nao: a referencia de um procedimento publico"),
+    "apd_data": ("date", NAO, None, "nao"),
+    "documento_sha256": ("bytea", NAO, None, "nao: o resumo do ficheiro, e nao o ficheiro"),
+    "contrato_ref": ("text", NAO, None, "nao: a referencia do contrato com o fornecedor"),
+    "so_neste_pais": ("boolean", NAO, None, "nao"),
+    "estado": ("text", NAO, "'proposta'::text", "nao"),
+    "proposta_por": ("text", NAO, None, "nao: o codigo de uma pessoa da KAMBA"),
+    "proposta_em": ("timestamp with time zone", NAO, "now()", "nao"),
+    "confirmada_por": ("text", SIM, None, "nao: o codigo de uma pessoa da KAMBA"),
+    "confirmada_em": ("timestamp with time zone", SIM, None, "nao"),
+    "retirada_por": ("text", SIM, None, "nao: o codigo de uma pessoa da KAMBA"),
+    "retirada_nota": ("text", SIM, None, "nao: a razao, escrita por uma pessoa da KAMBA"),
+    "retirada_em": ("timestamp with time zone", SIM, None, "nao"),
 }
 
 #: A prova de um aceite (KAM-090, revisao `0040`). **Onze colunas**, as do
@@ -3733,6 +3892,28 @@ INVENTARIO["v_limitacoes_por_decidir"] = {
     "pedido_at": ("timestamp with time zone", SIM, None, "nao"),
     "limitada_at": ("timestamp with time zone", SIM, None, "nao"),
     "sinais": ("jsonb", SIM, None, "nao — quantos de cada tipo"),
+    "parado": ("boolean", SIM, None, "nao"),
+}
+
+#: As lojas aprovadas cuja criacao parou num passo (KAM-530, revisao `0171`).
+INVENTARIO["v_lojas_por_nascer"] = {
+    "tenant_id": ("uuid", SIM, None, "nao"),
+    "caso_id": ("uuid", SIM, None, "nao"),
+    "desde": ("timestamp with time zone", SIM, None, "nao"),
+    "passo": ("text", SIM, None, "nao"),
+    "causa": ("text", SIM, None, "nao — a classe do erro"),
+}
+
+#: Os casos que nenhuma outra lista mostra (KAM-540, revisao `0181`).
+INVENTARIO["v_casos_por_ver"] = {
+    "tenant_id": ("uuid", SIM, None, "nao"),
+    "caso_id": ("uuid", SIM, None, "nao"),
+    "tipo": ("text", SIM, None, "nao"),
+    "caso_estado": ("text", SIM, None, "nao"),
+    "especie": ("text", SIM, None, "nao"),
+    "causa": ("text", SIM, None, "nao — um codigo, ou contagens e datas"),
+    "desde": ("timestamp with time zone", SIM, None, "nao"),
+    "versao": ("text", SIM, None, "nao — o resumo do que o caso diz, para se responder ao que se viu"),
     "parado": ("boolean", SIM, None, "nao"),
 }
 
@@ -4552,6 +4733,9 @@ class TestInventario(ComBase):
                         # KAM-495: a suspensao aponta a loja e, pelo par, a pessoa parada.
                         "payment_confirmation_suspensions_tenant_fk",
                         "payment_confirmation_suspensions_contact_fk",
+                        # KAM-533: a prova e a anomalia apontam so a loja.
+                        "payment_ledger_proofs_tenant_fk",
+                        "payment_anomalies_tenant_fk",
                         # KAM-402: o pedido aponta a loja e, pelo par, o dono que escreveu o codigo.
                         "payment_account_changes_tenant_fk",
                         "payment_account_changes_contact_fk",
@@ -4662,6 +4846,10 @@ class TestInventario(ComBase):
                         # KAM-239 (revisao do guia na base): o estado do guia
                         # aponta o caso pelo par, sem cascata.
                         "onboarding_guia_caso_fk",
+                        # KAM-531 (revisao dos documentos da loja): o aviso aponta o caso pelo
+                        # par, e a chave aponta o documento, as duas sem cascata.
+                        "onboarding_aviso_caso_fk",
+                        "kyc_acesso_verificacao_fk",
                         # KAM-096 (revisao da confianca gradual): o nivel aponta
                         # o tenant, sem cascata. Um tenant com nivel nao se apaga
                         # por arrasto.
@@ -4709,6 +4897,8 @@ class TestInventario(ComBase):
                         "agent_messages_conversation_fk",
                         "owner_phone_changes_tenant_fk",
                         "owner_phone_changes_contact_fk",
+                        # KAM-556 (revisao do dono sem o telemovel): so a loja, sem cascata.
+                        "owner_recovery_tenant_fk",
                         "refund_cases_tenant_fk",
                         "refund_cases_charge_fk",
                         "fraud_signals_tenant_fk",
@@ -5047,6 +5237,13 @@ class TestInventario(ComBase):
             # Perde-lo deixava duas replicas abrirem duas trocas, e a segunda
             # conclusao movia o papel outra vez.
             "owner_phone_changes_viva_uq": True,
+            # KAM-556: um pedido vivo por loja. Perde-lo dava duas voltas ao mesmo tempo, com quatro metades soltas.
+            "owner_recovery_viva_uq": True,
+            # KAM-558 (0198).
+            "destination_authorization_viva_uq": True,
+            # KAM-545: a entrada, pela loja e pelo telefone. So velocidade.
+            "owner_phone_changes_feitas_idx": False,
+            "owner_phone_changes_telefone_idx": False,
             # KAM-236: **uma** revogacao por sessao e **um** corte por tenant,
             # que so sobe. Perder o `UNIQUE` do corte deixava duas linhas de
             # corte, e o `ON CONFLICT` do `revogarDoTenant` sem arbitro.
@@ -5174,6 +5371,9 @@ class TestInventario(ComBase):
             # KAM-495 (revisao das confirmacoes paradas): **unico** e parcial, uma suspensao viva
             # por loja e por pessoa.
             "payment_confirmation_suspensions_viva_uq": True,
+            # KAM-533: **unico** e parcial, uma anomalia por ver de cada coisa; o outro so acelera.
+            "payment_anomalies_por_ver_uq": True,
+            "payment_anomalies_vistas_idx": False,
             # KAM-402: **unico** e parcial, uma mudanca de conta a espera por loja.
             "payment_account_changes_vivo_uq": True,
             # KAM-391 (revisao dos pontos de stock): **unicos**, um nome e um ponto de levantamento
@@ -5296,6 +5496,8 @@ class TestInventario(ComBase):
             # numero so os guias que ja o ligaram. Unico no numero nao pode ser:
             # dois guias com o mesmo numero e o caso que o criterio 4 do KAM-093
             # prende, e a base tem de o deixar escrever para o prender.
+            # KAM-531: a volta so le os avisos por dar.
+            "onboarding_aviso_por_dar_idx": False,
             "onboarding_guia_iniciado_idx": False,
             "onboarding_guia_phone_number_idx": False,
             "onboarding_nif_vivo": True,
@@ -5408,8 +5610,24 @@ class TestInventario(ComBase):
                     # **Seis.** A chave primaria, os dominios do estado e do
                     # motivo, e o tecto dos tres identificadores (a tentativa,
                     # o numero e a conta da Meta).
+                    # KAM-531 (revisao dos documentos da loja): nove. Os dominios e a forma do
+                    # aviso, e na chave o tamanho do resumo, quem abriu e os cinco minutos.
+                    "kyc_acesso_operador_ck",
+                    "kyc_acesso_pkey",
+                    "kyc_acesso_prazo_ck",
+                    "kyc_acesso_token_sha256_ck",
+                    "kyc_acesso_token_uq",
+                    "onboarding_aviso_aviso_ck",
+                    "onboarding_aviso_motivo_ck",
+                    "onboarding_aviso_motivo_publico_ck",
+                    "onboarding_aviso_pkey",
+                    "onboarding_aviso_tentativas_ck",
                     "onboarding_guia_estado_ck",
                     "onboarding_guia_motivo_ck",
+                    "onboarding_guia_pagamento_ck",
+                    "onboarding_guia_pagamento_lido_ck",
+                    "onboarding_guia_pagamento_lido_todo_ck",
+                    "onboarding_guia_pagamento_por_ck",
                     "onboarding_guia_phone_number_ck",
                     "onboarding_guia_pkey",
                     "onboarding_guia_tentativa_ck",
@@ -5626,6 +5844,16 @@ class TestInventario(ComBase):
                     "payment_confirmation_suspensions_motivo_ck",
                     "payment_confirmation_suspensions_operador_ck",
                     "payment_confirmation_suspensions_pkey",
+                    # KAM-533 (revisao da verificacao dos pagamentos).
+                    "payment_checks_pkey",
+                    "payment_checks_verificacao_ck",
+                    "payment_ledger_proofs_pkey",
+                    "payment_ledger_proofs_row_hash_ck",
+                    "payment_anomalies_chave_ck",
+                    "payment_anomalies_gravidade_ck",
+                    "payment_anomalies_pkey",
+                    "payment_anomalies_tipo_ck",
+                    "payment_anomalies_vista_ck",
                     # KAM-394 (revisao dos dados do cliente).
                     "contact_details_campo_ck",
                     "contact_details_encomenda_ck",
@@ -6000,6 +6228,23 @@ class TestInventario(ComBase):
                     "owner_phone_changes_pedido_ck",
                     "owner_phone_changes_pkey",
                     "owner_phone_changes_telefone_hmac_ck",
+                    # ---------- KAM-556 (revisao do dono sem o telemovel)
+                    #
+                    # Os dominios, a confirmacao inteira ou nenhuma, a segunda pessoa diferente da primeira, e nada
+                    # confirmado sem ela.
+                    "owner_recovery_aberta_por_ck",
+                    "owner_recovery_confirmada_ck",
+                    "owner_recovery_estado_ck",
+                    "owner_recovery_parada_por_ck",
+                    "owner_recovery_pkey",
+                    "owner_recovery_primeira_ck",
+                    "owner_recovery_primeira_por_ck",
+                    "owner_recovery_primeira_prova_ck",
+                    "owner_recovery_primeira_sha256_ck",
+                    "owner_recovery_segunda_ck",
+                    "owner_recovery_segunda_por_ck",
+                    "owner_recovery_segunda_prova_ck",
+                    "owner_recovery_segunda_sha256_ck",
                     # ---------- KAM-121 (revisao do social do dono)
                     #
                     # O perfil: a chave e a forma de cada campo. O calendario:
@@ -6079,6 +6324,23 @@ class TestInventario(ComBase):
                     "contract_document_versao_ck",
                     "contract_document_versao_uq",
                     "contract_document_vigencia_uq",
+                    "contract_proposal_pkey",
+                    "contract_proposal_sha256_ck",
+                    "contract_proposal_tipo_ck",
+                    "contract_proposal_versao_ck",
+                    # KAM-558 (0198): a autorizacao da APD.
+                    "destination_authorization_apd_ref_ck",
+                    "destination_authorization_confirmada_ck",
+                    "destination_authorization_confirmada_por_ck",
+                    "destination_authorization_contrato_ref_ck",
+                    "destination_authorization_country_ck",
+                    "destination_authorization_documento_sha256_ck",
+                    "destination_authorization_estado_ck",
+                    "destination_authorization_pkey",
+                    "destination_authorization_proposta_por_ck",
+                    "destination_authorization_provider_ck",
+                    "destination_authorization_retirada_ck",
+                    "destination_authorization_retirada_por_ck",
                     # --------------------------------------- KAM-070 (0038)
                     #
                     # **Doze: nove do pedido e tres do ledger.** No pedido sao a
@@ -6403,6 +6665,8 @@ class TestInventario(ComBase):
                     "orders_mirror_origem_ck",
                     "orders_mirror_estado_ck",
                     "orders_mirror_confirmacao_ck",
+                    "orders_mirror_confirmacao_ate_ck",
+                    "orders_mirror_confirmacao_at_ck",
                     "orders_mirror_total_ck",
                     "orders_mirror_currency_ck",
                     "orders_mirror_snapshot_ck",
@@ -6541,6 +6805,9 @@ class TestInventario(ComBase):
                     "channel_onboarding_recursos_ck",
                     "channel_onboarding_pin_ref_ck",
                     "channel_onboarding_motivo_ck",
+                    # KAM-548 (0189).
+                    "channel_onboarding_registo_tentativas_ck",
+                    "channel_onboarding_registo_motivo_ck",
                     # ------------------------------------- KAM-017 (0018)
                     # A chave, a unicidade por canal (que e o criterio 9 pela
                     # base: a reconexao repoe em vez de duplicar), os **dois**
@@ -6722,6 +6989,7 @@ class TestInventario(ComBase):
                     # que ninguem vai buscar.
                     "handoff_accounts_user_token_ck",
                     "handoff_accounts_utilizador_uq",
+                    "handoffs_mensagem_ck",
                     "handoffs_motivo_ck",
                     "handoffs_pkey",
                     "handoffs_status_ck",
@@ -6888,6 +7156,7 @@ class TestInventario(ComBase):
                     "entitlements_limites_ck",
                     "entitlements_modulo_ck",
                     "entitlements_pk",
+                    "tenant_channels_avisos_meta_ck",
                     "tenant_channels_channel_mode_ck",
                     "tenant_channels_estado_ck",
                     "tenant_channels_free_tier_used_ck",

@@ -30,7 +30,8 @@ HND tem de reiniciar para os ver.
 
 ## 3. Configurar
 
-Em `staging`, `python -m k3s_staging atendimento` cria a conta e os segredos. Em produção ainda não há caminho por loja: é o KAM-448.
+Em `staging`, `python -m k3s_staging atendimento` cria a conta e os segredos. Em produção é o comando `ligar`
+([`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md) §2, KAM-448), e o anfitrião do HND vê-os no minuto seguinte, sem reiniciar.
 
 **Não reabras a passagem à mão.** A fila volta a tentar de cinco em cinco minutos, abre-a uma só vez, e avisa o cliente de que um colega lhe responde.
 

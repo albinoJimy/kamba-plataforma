@@ -238,7 +238,7 @@ recusam por gramática uma etiqueta que não case `^[a-z][a-z0-9_]{1,62}$` e um
 `SQL_LEMBRETES_DO_TENANT`, por consulta.
 
 São **duas** consultas, e isolam as linhas de lembrete pelo segmento `:reminder:`
-da chave — o mesmo mecanismo que o `SQL_AVISOS_ENVIADOS` do KAM-022 usa para
+da chave — o mesmo mecanismo que o `SQL_AVISOS_DO_TECTO` do KAM-022 usa para
 contar avisos sem coluna nova, e pela mesma razão: a chave que impede o lembrete
 de sair duas vezes é a que diz quais linhas são lembretes. Uma coluna `origem` em
 `outbound_messages` era DDL para uma informação que a chave já carrega.
@@ -591,3 +591,4 @@ botões foram aprovados pelo fundador a 2026-12-24.
 | 1.4 | Novembro 2026 | **A ressalva do §12 passa a ser uma tabela de verdade.** O mecanismo do KAM-039 fundiu, e as quatro medições do `exigir_handlers` dizem que a `main` de hoje aceita, que as três edições juntas aceitam, e que **cada subconjunto próprio recusa** — por motivos diferentes. São atómicas, e não só «juntas». | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | **A fila passa para a base, KAM-438.** §14 nova; a §9 descreve a remarcação sem `jobId`; a §11 perde as quatro linhas que ficaram feitas ou sem objecto; a §13 aponta a antecedência para a definição da loja. | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | **O lembrete do carrinho, KAM-393.** §15 nova; a §14 diz que a falta de horas de silêncio é só dos de marcação. | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Dezembro 2026 | KAM-466: a §10 cita o `SQL_AVISOS_DO_TECTO`, porque o `SQL_AVISOS_ENVIADOS` saiu. | Equipa KAMBÁ (redigido por agente) |

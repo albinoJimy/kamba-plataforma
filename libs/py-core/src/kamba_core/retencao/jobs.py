@@ -352,6 +352,8 @@ COLUNA_FISCAL: Final[Mapping[str, str]] = {
     "platform.manual_confirmations": "criado_at",
     "platform.retained_payment_reviews": "criado_at",
     "platform.payment_confirmation_suspensions": "criado_at",
+    "platform.payment_ledger_proofs": "provada_at",
+    "platform.payment_anomalies": "detectada_at",
     "platform.refund_cases": "criado_at",
     "platform.refund_decisions": "criado_at",
     "platform.bank_entries": "criado_at",

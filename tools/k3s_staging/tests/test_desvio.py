@@ -19,11 +19,18 @@ CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 NAO_DESVIAM = {
     "assistente_no_painel": "desvia ela propria, porque fala como o ficticio",
     "avisos_ao_dono": "poe o seu proprio ficticio no lugar do dono",
+    "avisos_da_meta": "desvia ela propria, porque le o que o ficticio recebe",
     "avisos_por_sms": "poe o seu proprio ficticio no lugar do dono",
     "segunda_pessoa": "com `--com-o-telefone` o dono e o verdadeiro; sem ele, desvia o registo e a compra",
     "numerario": "com `--telefone` o dono e o verdadeiro; sem ele, desvia",
     "canais": "nao compra: nem abre conversa",
     "conversa": "nao compra",
+    "activacao_da_loja": "nao compra",
+    "numero_da_loja": "nao compra: nem abre conversa",
+    "templates_da_loja": "nao compra: nem abre conversa",
+    "sincronizacao_da_loja": "nao compra: nem abre conversa",
+    "cartao_da_loja": "nao compra: nem abre conversa",
+    "registo_do_numero": "nao compra: nem abre conversa",
     "dados_do_cliente": "nao compra",
     "definicoes": "mede o dono verdadeiro da loja, e nao compra",
     "dias_marcados": "nao compra",
@@ -31,8 +38,10 @@ NAO_DESVIAM = {
     "instalacao": "nada se confirma",
     "lembretes": "marcacoes, e nao encomendas",
     "passagem_falhada": "nao compra",
+    "pesquisa_por_descricao": "nao compra: ve o artigo e nao confirma",
     "releitura": "nao compra: os produtos dela estao pausados",
     "resposta_no_painel": "desvia ela propria, porque escreve como o ficticio",
+    "aprovacao_do_dono": "desvia ela propria, porque responde como o ficticio",
 }
 
 
@@ -279,8 +288,8 @@ class TestDesvio(unittest.TestCase):
         self.assertGreater(len(medicoes), 20)
         inteiras = {n for n, t in medicoes.items() if re.search(r'LACO_DO_G2, "    with dono_desviado\(\):', t)}
         self.assertEqual(set(medicoes) - inteiras, set(NAO_DESVIAM))
-        for nome in ("segunda_pessoa", "numerario", "resposta_no_painel", "assistente_no_painel"):
-            self.assertRegex(medicoes[nome], r"with dono_desviado\(\)( as desvio)?:")
+        for nome in ("segunda_pessoa", "numerario", "resposta_no_painel", "assistente_no_painel", "aprovacao_do_dono", "avisos_da_meta"):
+            self.assertRegex(medicoes[nome], r"with dono_desviado\(\)( as \w+)?:")
 
 
 if __name__ == "__main__":

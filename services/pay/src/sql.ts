@@ -15,10 +15,13 @@
 /**
  * A encomenda que o `order.created` anuncia, com o papel do serviço no tenant dela. O
  * `meio_pagamento` é o que o cliente escolheu (KAM-400), e nulo quando ninguém perguntou.
+ *
+ * O `cobravel_desde` é de onde se conta o prazo: a criação, ou a aceitação da loja se a encomenda
+ * esperou por ela (KAM-432). A reserva do stock também só nasce aí.
  */
 export const SQL_ENCOMENDA_A_COBRAR = `
   SELECT id, total_minor, currency, estado, confirmacao_dono, numero_publico, meio_pagamento,
-         criado_at, prazo_reserva_min
+         coalesce(confirmacao_dono_at, criado_at) AS cobravel_desde, prazo_reserva_min
     FROM platform.orders_mirror
    WHERE id = $1
 `;

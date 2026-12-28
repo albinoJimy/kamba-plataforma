@@ -27,11 +27,11 @@ RAIZ = Path(__file__).resolve().parents[3]
 #: `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475, o
 #: `payment.not_completed` do KAM-403, o `order.delivery_changed` do KAM-408, o
 #: `catalog.name_reviewed` do KAM-503 e o `conversation.order_uncertain` do KAM-440, o `tenant.limitation_changed` do KAM-529 e o
-#: `conversation.handoff_blocked` do KAM-447.
+#: `conversation.handoff_blocked` do KAM-447 e o `order.owner_confirmed` do KAM-432.
 #: Escritos aqui a
 #: mao e nao lidos do dicionario: se alguem apagar um contrato **e** a linha do
 #: dicionario, uma contagem derivada dos dois continuava a bater.
-ESPERADOS = 57
+ESPERADOS = 58
 
 #: As versoes publicadas de cada tipo. Sao **duas** desde o KAM-159, que
 #: acrescentou a `v2` a todos: a uniao das finalidades de consentimento alarga
@@ -587,8 +587,9 @@ class TestSubscricoesDoRegisto(unittest.TestCase):
         # KAM-406 (o passo da preparacao e o artigo em falta), e as duas de cada vertical do
         # KAM-475 (a mudanca de modo e o aviso guardado), e a do KAM-403 (o pagamento que nao
         # ficou completo), e a do KAM-434 (a encomenda nova, dita ao dono),
-        # e a do KAM-408 (a saida e a entrega), e a do KAM-440 (a encomenda sem resposta).
-        self.assertEqual(len(lidas), 43, [(s.consumer, s.tipo) for s in lidas])
+        # e a do KAM-408 (a saida e a entrega), e a do KAM-440 (a encomenda sem resposta),
+        # e a do KAM-447 (a passagem por configurar), e a do KAM-441 (o numero da loja).
+        self.assertEqual(len(lidas), 44, [(s.consumer, s.tipo) for s in lidas])
         # O `consumer` vem do `id` da vertical, e do `consumidor` da quarta
         # forma, e nao do nome do ficheiro.
         self.assertEqual({s.consumer for s in lidas}, {"vendedor", "servicos", "idx", "chr", "trust", "outbound", "painel", "dono"})
@@ -727,7 +728,7 @@ class TestCli(unittest.TestCase):
         """
         codigo, texto = self.correr("subscricoes")
         self.assertEqual(codigo, cli.SAIDA_OK, texto)
-        self.assertIn("43 subscricao(oes) lida(s)", texto)
+        self.assertIn("44 subscricao(oes) lida(s)", texto)
 
     def test_sem_base_diz_que_nao_correu(self) -> None:
         """Uma verificacao que se desliga tem de o dizer na saida."""

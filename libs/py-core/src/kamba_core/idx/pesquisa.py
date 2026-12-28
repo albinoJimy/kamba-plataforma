@@ -414,6 +414,10 @@ class Procura:
     #: KAM-386: nenhuma linha tem no nome ou na marca o que o cliente pediu. Mostram-se, e nao se
     #: escolhe uma por ele: quem quer comprar uma bicicleta nao pediu o capacete «para bicicleta».
     so_parecidos: bool = False
+    #: KAM-386: os filtros que se leram do pedido.
+    filtros: Filtros | None = None
+    #: KAM-415: as linhas sao do tipo que o cliente descreveu, e nao das palavras que ele escreveu.
+    descrito: bool = False
 
 
 def _mais_apertado(a: int | None, b: int | None) -> int | None:
@@ -632,6 +636,7 @@ def procurar(
         largados=largados,
         casam=casam,
         so_parecidos=so_parecidos,
+        filtros=filtros if com_filtros else None,
     )
 
 

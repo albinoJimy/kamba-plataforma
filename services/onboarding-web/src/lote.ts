@@ -40,7 +40,7 @@ import { vigiarConjunto } from "@kamba/core-ts";
 import { MetricasDoSms } from "@kamba/core-ts/avisos";
 import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca";
 import { instalar } from "@kamba/core-ts/logger";
-import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, Secrets, cofreDeConferenciaDoAtendimento, cofreDeEscritaDoAtendimento, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
 import type { PortaDosTelefones } from "@kamba/core-ts/offboarding";
 import pg from "pg";
 
@@ -71,9 +71,19 @@ import {
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
+import { ENTREGA } from "./lote/documentos/ciclo.ts";
+import { documentosLigados } from "./lote/documentos/configuracao.ts";
+import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
+import { PAGAMENTOS } from "./lote/pagamentos.ts";
+import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
-import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
+import { MODELOS_PARADOS, MODELO_POR_APROVAR, modelosDasLojas } from "./lote/modelos.ts";
+import { conferenciaDosNumeros } from "./lote/numeros.ts";
+import { sincronizacaoDasLojas } from "./lote/sincronizacao.ts";
+import { vigiaDosPagamentos } from "./lote/cartao.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, PAGAMENTO_POR_FECHAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
@@ -119,13 +129,61 @@ async function principal(): Promise<void> {
             })
           ).get(REF_DA_CREDENCIAL_DO_LOTE);
     const metricasDoSms = new MetricasDoSms();
-    const { processo, app: http, interna } = await arrancar({
+    // KAM-448: os segredos do atendimento de cada loja, para a purga (o de escrita) e para o gate da activação (o de leitura).
+    const atendimento = await cofreDeEscritaDoAtendimento({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+    });
+    if (atendimento === null) log.info({ outcome: "atendimento_sem_projecto" });
+    const conferencia = await cofreDeConferenciaDoAtendimento({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+    });
+    // KAM-531: os documentos das lojas novas. `null` sem a flag, ou com ela por configurar.
+    ENTREGA.ligada = documentosLigados(process.env);
+    const documentosDaLoja = await portasDosDocumentos({
+      ambiente: config.ambiente,
+      env: process.env,
+      cofre: new EnvSecretProvider({ ambiente: config.ambiente }),
+      armazenamento: () => armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }),
+      log,
+    });
+    // KAM-530: de um caso aprovado a uma loja. Sem a flag, ou com alguma coisa em falta, só conta quem espera.
+    const provisionamento = await portasDoProvisionamento({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+      atendimento,
+      log,
+    });
+    // KAM-332: o token de cada WABA pelo projecto Doppler dele (ADR-L002 §9); sem o token de leitura no
+    // ambiente, o cofre do processo, como antes.
+    const { cofre: cofreDosTokens } = await cofreDosTokensDoWaba({
+      base: new EnvSecretProvider({ ambiente: config.ambiente }),
+      env: process.env,
+    });
+    const { processo, app: http, interna, documentos } = await arrancar({
+      // KAM-541: o número ligado a cada loja é o do dono?
+      conferirNumeros: await conferenciaDosNumeros({
+        lote,
+        cofre: new EnvSecretProvider({ ambiente: config.ambiente }),
+        cofreDosTokens,
+        env: process.env,
+        log,
+      }),
+      // KAM-550: e cada loja tem as mensagens-modelo na conta dela? `null` com o interruptor desligado.
+      tratarModelos: modelosDasLojas({ lote, cofreDosTokens, env: process.env, log }),
+      // KAM-543: os contactos e o histórico de quem ligou o número que já usa.
+      sincronizarLojas: sincronizacaoDasLojas({ lote, cofreDosTokens, env: process.env, log }),
+      // KAM-544: a loja tem como pagar à Meta? Desligado sem a `KAMBA_CARTAO_DA_META`.
+      vigiarPagamentos: vigiaDosPagamentos({ lote, cofreDosTokens, env: process.env, log }),
       metricasDoSms,
       lote,
       app,
       log,
       inicioDaAmostragem: config.inicioDaAmostragem,
       ambiente: config.ambiente,
+      atendimento: conferencia,
+      provisionamento,
       // KAM-218: a Meta ligada, com o *token* de cada WABA lido do cofre.
       // KAM-233: o LiteLLM, o Chatwoot e os telefones da exportação.
       portasDoOffboarding: portasDoOffboarding({
@@ -133,17 +191,15 @@ async function principal(): Promise<void> {
         app,
         ambiente: config.ambiente,
         env: process.env,
-        // KAM-332: o token de cada WABA pelo projecto Doppler dele (ADR-L002 §9);
-        // sem o token de leitura no ambiente, o cofre do processo, como antes.
-        cofre: (
-          await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente: config.ambiente }), env: process.env })
-        ).cofre,
+        atendimento,
+        cofre: cofreDosTokens,
         ...(telefones === null ? {} : { telefones }),
       }),
       // KAM-402: o painel vê os comprovativos por aqui. A flag é a do AGR, e só «ligada» a liga.
       ...(comprovativosLigados(process.env)
         ? { comprovativos: armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }) }
         : {}),
+      ...(documentosDaLoja === null ? {} : { documentos: documentosDaLoja }),
       // KAM-208: a varredura da correlação entre tenants; em `prod`, trancada.
       correlacao: config.correlacao,
       ...(config.interno === null || credencialDoGuia === null
@@ -216,6 +272,11 @@ async function principal(): Promise<void> {
       registarVoltaDaActivacao(log, r),
     );
     void processo.cicloDaActivacao.correr().then((r) => registarVoltaDaActivacao(log, r));
+    // KAM-530: uma volta por minuto. A primeira já, para apanhar os casos aprovados durante uma paragem.
+    const pararProvisionamento = processo.cicloDoProvisionamento.agendar(config.intervaloMs, (r) =>
+      registarVoltaDoProvisionamento(log, r),
+    );
+    void processo.cicloDoProvisionamento.correr().then((r) => registarVoltaDoProvisionamento(log, r));
     // KAM-325: o `restrito` dos canais projectado no tenant, ao ritmo da fila.
     // Uma volta de cada vez, como os outros ciclos: a seguinte não disputa o conjunto com ela.
     let projeccaoEmCurso: Promise<void> | null = null;
@@ -237,13 +298,27 @@ async function principal(): Promise<void> {
     registarSegundas();
     // KAM-433: o pagamento retido mais antigo, para o alerta. Sem flag: os limites retêm em qualquer ambiente.
     // KAM-495: e a loja com as confirmações paradas há mais tempo, pela mesma volta.
+    // KAM-546: e os textos dos contratos desta imagem, para uma pessoa os publicar, até conseguir uma vez.
+    let contratosPropostos = false;
     const lerAEspera = (): void => {
+      if (!contratosPropostos) void proporContratos(lote, log).then((feito) => (contratosPropostos = feito));
       void RETIDOS.ler(lote, log);
       void SUSPENSAS.ler(lote, log);
+      void NUMERO_POR_CONFIRMAR.ler(lote, log);
+      void NUMERO_POR_REGISTAR.ler(lote, log);
+      void PAGAMENTO_POR_FECHAR.ler(lote, log);
+      void SINCRONIZACAO_POR_PEDIR.ler(lote, log);
+      void SINCRONIZACAO_POR_ACABAR.ler(lote, log);
+      void ACTIVACAO_PARADA.ler(lote, log);
+      void MODELO_POR_APROVAR.ler(lote, log);
+      void MODELOS_PARADOS.ler(lote, log);
+      // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
+      for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };
     const pararRetidos = setInterval(lerAEspera, config.intervaloMs);
     pararRetidos.unref();
     lerAEspera();
+    const pararDocumentos = documentos === null ? () => {} : documentos.ciclo.agendar(config.intervaloMs);
     // KAM-499: os conteúdos por ler na política corrente. Uma leitura de cada vez: percorre o catálogo.
     let releituraEmCurso: Promise<void> | null = null;
     const lerAReleitura = (): void => {
@@ -323,9 +398,11 @@ async function principal(): Promise<void> {
     pararDescidas();
     pararOffboarding();
     pararActivacao();
+    pararProvisionamento();
     clearInterval(pararProjeccao);
     clearInterval(pararRegisto);
     clearInterval(pararRetidos);
+    pararDocumentos();
     clearInterval(pararModos);
     clearInterval(pararSms);
     clearInterval(pararSemDono);
@@ -337,6 +414,7 @@ async function principal(): Promise<void> {
         consumo.fechar().catch(() => {}),
         painel.fechar().catch(() => {}),
         filaDoEspelho.fechar().catch(() => {}),
+        processo.cicloDoProvisionamento.parar(),
       ]),
       new Promise<void>((pronto) => setTimeout(pronto, 10_000).unref()),
     ]);

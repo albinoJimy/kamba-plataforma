@@ -454,6 +454,66 @@ metricas:
           - em_curso
           - falhou
 
+  # ------------------------------- os avisos da Meta (KAM-441)
+  #
+  # So existem com `KAMBA_AVISOS_DA_META` ligada. A `canal_com_aviso_da_meta` le-se da base de
+  # minuto a minuto (`platform.canais_com_aviso()`) e falta quando a leitura falha.
+  - nome: canal_com_aviso_da_meta
+    tipo: gauge
+    fonte: packages/core-ts/src/avisos_meta/metricas.ts
+    exposta_por:
+      - worker-canal-entrada
+    ajuda: Numeros com um aviso da Meta em vigor, por tipo.
+    etiquetas:
+      - nome: tipo
+        dominio:
+          - conta_desactivada
+          - respostas_bloqueadas
+          - inicio_bloqueado
+          - conta_em_risco
+          - desligado
+          - qualidade_vermelha
+          - qualidade_amarela
+
+  - nome: meta_avisos_total
+    tipo: counter
+    fonte: packages/core-ts/src/avisos_meta/metricas.ts
+    exposta_por:
+      - worker-canal-entrada
+    ajuda: Avisos da Meta sobre os numeros das lojas, por evento e desfecho.
+    etiquetas:
+      - nome: evento
+        dominio:
+          - account_update
+          - phone_number_quality_update
+          - business_capability_update
+          - account_alerts
+          - message_template_status_update
+          - template_category_update
+          - message_template_quality_update
+      - nome: desfecho
+        dominio:
+          - aplicado
+          - registado
+          - repetido
+          - atrasado
+          - sem_canal
+          - por_tratar
+
+  - nome: meta_leitura_da_qualidade_total
+    tipo: counter
+    fonte: packages/core-ts/src/avisos_meta/metricas.ts
+    exposta_por:
+      - worker-canal-entrada
+    ajuda: Leituras da qualidade de um numero na Graph, por desfecho.
+    etiquetas:
+      - nome: desfecho
+        dominio:
+          - mudou
+          - igual
+          - sem_valor
+          - falhou
+
   # ------------------------------------- pagamentos retidos (KAM-433)
   #
   # Servida pelo mesmo processo de lote, a partir da `platform.pagamentos_retidos()`.
@@ -477,6 +537,91 @@ metricas:
     ajuda: Idade da suspensao de confirmacoes mais antiga por levantar, em segundos.
     etiquetas: []
 
+  # ------------------------------------- o numero ligado a uma loja (KAM-541)
+  - nome: guia_numero_por_confirmar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do numero de loja ligado ha mais tempo e por confirmar, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- a sincronizacao do WhatsApp de uma loja (KAM-543)
+  - nome: guia_sincronizacao_por_pedir_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da ligacao mais antiga com a sincronizacao por aceitar pela Meta, em segundos.
+    etiquetas: []
+
+  - nome: guia_sincronizacao_por_acabar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da ligacao mais antiga com a sincronizacao por acabar, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- o numero novo por registar na Meta (KAM-548)
+  - nome: guia_numero_por_registar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do numero novo ligado ha mais tempo e por registar na Meta, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- a loja a que so falta o pagamento a Meta (KAM-544)
+  - nome: guia_pagamento_por_fechar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da loja mais antiga a que so falta o pagamento a Meta, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- a loja que passou o teste e nao se activou (KAM-547)
+  - nome: onboarding_activacao_parada_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do teste passado mais antigo de uma loja por activar, em segundos.
+    etiquetas: []
+
+  # ------------------------------------- as mensagens-modelo das lojas (KAM-550)
+  #
+  # Lidas tambem com a `KAMBA_TEMPLATES_DA_LOJA` desligada. Faltam as duas quando a leitura falha.
+  - nome: loja_template_por_aprovar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/modelos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da loja ligada ha mais tempo a espera da resposta da Meta a uma mensagem-modelo, em segundos.
+    etiquetas: []
+  - nome: loja_templates_parados
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/modelos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Mensagens-modelo de lojas que nao podem sair, por motivo.
+    etiquetas:
+      - nome: motivo
+        dominio:
+          - abusive_content
+          - incorrect_category
+          - invalid_format
+          - promotional
+          - scam
+          - tag_content_mismatch
+          - apagada_na_meta
+          - em_pausa
+          - desactivada
+          - marketing
+          - texto_diferente
+          - sem_motivo
+          - outro
   # ------------------------------------- a releitura dos conteudos (KAM-499)
   #
   # Do mesmo processo, de cinco em cinco minutos, porque percorrem o catalogo.
@@ -559,6 +704,15 @@ metricas:
     ajuda: Lojas a espera, ha tempo a mais, de que uma pessoa decida se ficam limitadas.
     etiquetas: []
 
+  # ------------------------------------- os casos que nenhuma outra lista mostra (KAM-540)
+  - nome: review_casos_parados
+    tipo: gauge
+    fonte: packages/core-ts/src/revisao/metricas.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Casos que so a lista `casos` mostra, a espera de uma pessoa ha tempo a mais.
+    etiquetas: []
+
   # ------------------------------------- as credenciais sem dono (KAM-514)
   - nome: cofre_sem_dono
     tipo: gauge
@@ -575,6 +729,99 @@ metricas:
       - onboarding-lote
     ajuda: 1 se este processo procura as credenciais sem dono.
     etiquetas: []
+
+  # ------------------------------------- a verificacao dos pagamentos (KAM-533)
+  - nome: pay_anomalias_graves_por_ver
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Anomalias graves de pagamento que nenhuma pessoa viu.
+    etiquetas: []
+
+  - nome: pay_anomalias_por_ver_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da anomalia de pagamento mais antiga por ver, em segundos.
+    etiquetas: []
+
+  - nome: pay_registo_por_verificar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima verificacao do registo dos pagamentos que correu bem.
+    etiquetas: []
+
+  - nome: pay_anomalias_por_procurar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/pagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Segundos desde a ultima procura de anomalias de pagamento que correu bem.
+    etiquetas: []
+
+  # ------------------------------------- os documentos das lojas novas (KAM-531)
+  - nome: registo_por_decidir_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do registo de loja mais antigo por decidir, em segundos.
+    etiquetas: []
+
+  - nome: registo_aviso_por_dar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do aviso mais antigo por dar ao dono de um registo, em segundos.
+    etiquetas: []
+
+  - nome: antivirus_assinaturas_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade das assinaturas do antivirus, em segundos.
+    etiquetas: []
+
+  - nome: registo_limpeza_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Ha quanto tempo a limpeza dos documentos nao acaba sem falhas, em segundos.
+    etiquetas: []
+
+  - nome: registo_documentos_ligado
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/documentos/ciclo.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 com a entrega dos documentos ligada na configuracao.
+    etiquetas: []
+
+  # ------------------------------------- as lojas aprovadas que nao nascem (KAM-530)
+  #
+  # Conta-se na base, em cada volta, tambem com a flag desligada. Falta quando a contagem
+  # falha, e a regra `lojas_por_nascer_por_medir` ve a falta.
+  - nome: saga_lojas_paradas
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/provisionamento.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Lojas aprovadas que nao nascem, ou desfeitas por apagar, por motivo.
+    etiquetas:
+      - nome: motivo
+        dominio:
+          - escalada
+          - atrasada
+          - por_desfazer
+          - sem_configuracao
+          - desligado
 
   # ------------------------------------- confianca gradual (KAM-203)
   #
@@ -1183,9 +1430,10 @@ series_do_criterio_2:
     estado: declarada_nao_exposta
     metricas: []
     nota: >-
-      `channel_quality{rating}` existe no modulo `qualidade`, com dominio fechado
-      em tres — e o exemplo que o dicionario usa para explicar o `OBS-I`. Sem
-      servico que importe o modulo.
+      Os numeros em amarelo e em vermelho leem-se da `canal_com_aviso_da_meta{tipo}`
+      (KAM-441), que sai da base. A `channel_quality{rating}` do modulo `qualidade`,
+      com dominio fechado em tres, conta em memoria e mostrava zeros depois de cada
+      arranque: continua sem processo que a sirva, de proposito.
 
   - serie: idade do WAL
     estado: declarada_nao_exposta
@@ -1224,33 +1472,8 @@ series_do_criterio_2:
 # ignorar o painel».
 
 regras_por_escrever:
-  - alerta: sinal de anomalia de pagamento com severidade >= 3
-    severidade: P1
-    runbook: RB-K02
-    falta: >-
-      a serie existe, e **servida** e, desde o KAM-449, raspada (`job`
-      `com_pagamentos`). **O que falta e quem a encha:** nenhum processo corre o
-      motor. As quatro camadas estao medidas — o motor, a porta de escrita, o
-      contador servido e a raiz de composicao — e falta o condutor, um *job* que
-      chame o `correrMotorDeAnomalias` por tenant. Isto e, as oito series saem a
-      zero por falta de **produtor**. Escrever a regra agora produzia um alerta
-      sobre uma serie que ninguem alimenta — que este ficheiro trata por pior do
-      que a ausencia dele.
-    credor: KAM-080
-
-  - alerta: orfao de pagamento aberto ha mais de 24 h
-    severidade: P1
-    runbook: RB-K02
-    falta: >-
-      o criterio 3 do KAM-060 pede a metrica «orfaos abertos > 24 h» e o motor
-      ja a calcula — o `orfaosAbertos` do `RelatorioDeAnomalias`, com a idade de
-      cada orfao no `detalhe` do sinal —, mas ela nao e uma **serie**: o
-      `fraud_signals_total` conta sinais e nao mede idades, e um *gauge* de
-      idade precisa de um processo que o publique periodicamente. O motor corre
-      em lote (`kamba_batch`) e nao tem `/metrics` proprio; quem o ligar a um
-      publicador fecha esta regra e o painel de orfaos ao mesmo tempo.
-    credor: KAM-080
-
+  # As duas do KAM-060 sairam daqui com o KAM-533: o motor corre com hora, e as regras `pagamento_anomalia_grave` e
+  # `pagamento_anomalia_por_ver` leem o que ninguem viu. Um orfao toca logo, e nao ao fim de 24 h.
   # As duas do backup mudaram com o KAM-079, e o que mudou foi **o que falta**.
   # Antes faltava a metrica; hoje ela existe e falta o processo que a sirva.
   # Nao e uma distincao de forma: a metrica era trabalho deste repositorio, e o
@@ -1276,23 +1499,11 @@ regras_por_escrever:
       produza o desfecho. O predicado `restauro_devido` existe e e chamavel
     credor: KAM-079 (a metrica e o predicado); KAM-071/KAM-078 (o agendador)
 
-  - alerta: quality rating (amarelo P3, vermelho P1)
-    severidade: P1/P3
-    runbook: RB-K04
-    falta: channel_quality sem servico que a sirva
-    credor: o ticket que ligar o modulo qualidade
-
   - alerta: free tier (80% P3, 100% P2)
     severidade: P2/P3
     runbook: RB-K05
     falta: meta_free_tier_used_ratio sem servico que a sirva
     credor: KAM-023
-
-  - alerta: account_update (PARTNER_REMOVED etc.)
-    severidade: P2
-    runbook: RB-K06
-    falta: channel_disconnected_total sem servico que a sirva
-    credor: o ticket que ligar o modulo coexistencia
 
   - alerta: segredo a expirar (< 14 dias)
     severidade: P3

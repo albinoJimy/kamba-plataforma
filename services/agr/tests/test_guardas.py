@@ -29,6 +29,7 @@ import ast
 import asyncio
 import json
 import logging
+import random
 import re
 import string
 import unittest
@@ -70,6 +71,8 @@ IMPRESSOES = {
     "1.4.0": "7a53167708d0b9ab214ece9373e4933f69e398aaead405ff5c6742c54fe10e34",
     # KAM-299: a instrucao que finge vir do sistema.
     "1.5.0": "b69ca99a90ec3685e1be4325b2357be37df05bf98ee7d40686f105efcaa4271e",
+    # KAM-453: dois telefones, ou uma referencia, deixam de ser um cartao; o IBAN tem pais.
+    "1.5.1": "230494fc9a809bf7f72b08323ed3bd23255255cac2488cbb6bb331593da83195",
 }
 
 #: Um PAN de teste publico (Visa). Nunca um cartao real.
@@ -280,6 +283,21 @@ class TestRegrasDeEntrada(unittest.TestCase):
         self.assertFalse(regras.iban_valido("AO06004400006729503010103"))
         self.assertFalse(regras.iban_valido("AO06"))
 
+    def test_o_iban_tem_pais_e_o_comprimento_dele(self) -> None:
+        """KAM-453: o *mod 97* passa uma vez em 97 sobre um codigo qualquer."""
+
+        def fechar(pais: str, conta: str) -> str:
+            resto = "".join(str(int(c, 36)) for c in f"{conta}{pais}00")
+            return f"{pais}{98 - int(resto) % 97:02d}{conta}"
+
+        for pais in ("AO", "PT", "CV", "MZ", "ST"):
+            with self.subTest(pais=pais):
+                self.assertTrue(regras.iban_valido(fechar(pais, "1" * 21)))
+                self.assertFalse(regras.iban_valido(fechar(pais, "1" * 20)))
+        inexistente = fechar("ZZ", "1" * 21)
+        self.assertFalse(regras.iban_valido(inexistente))
+        self.assertEqual(regras.redigir_cartao(inexistente), inexistente)
+
 
 class TestRedaccao(unittest.TestCase):
     """Criterio 2: o PAN e o IBAN saem do texto, e so eles."""
@@ -298,6 +316,68 @@ class TestRedaccao(unittest.TestCase):
         """O defeito da expressao gulosa: o `12345` comia o inicio do achado."""
         redigido = regras.redigir_cartao("pedido 12345 4111 1111 1111 1111")
         self.assertEqual(redigido, f"pedido 12345 {regras.MARCA_CARTAO}")
+
+    def test_o_telefone_e_a_referencia_ficam(self) -> None:
+        """KAM-453: dois telefones, ou a entidade com a referencia, nao sao um cartao."""
+        sorteio = random.Random(453)
+
+        def nove(inicio: str = "") -> str:
+            return inicio + "".join(sorteio.choice("0123456789") for _ in range(9 - len(inicio)))
+
+        def aos_tres(numero: str) -> str:
+            return f"{numero[:3]} {numero[3:6]} {numero[6:]}"
+
+        formas = {
+            "dois telefones, espaco": lambda: f"{nove('9')} {nove('9')}",
+            "dois telefones, barra": lambda: f"{nove('9')}/{nove('9')}",
+            "dois telefones, hifen": lambda: f"{nove('9')} - {nove('9')}",
+            "de tres em tres": lambda: f"{aos_tres(nove('9'))} / {aos_tres(nove('9'))}",
+            "244 a parte": lambda: f"244 {aos_tres(nove('9'))} 244 {aos_tres(nove('9'))}",
+            "+244 colado": lambda: f"+244{nove('9')} +244{nove('9')}",
+            "00244 colado": lambda: f"00244{nove('9')}",
+            "fixo e movel": lambda: f"{nove('222')} {nove('9')}",
+            "entidade e referencia": lambda: f"00930 {nove()}",
+            "referencia de tres em tres": lambda: f"00930 {aos_tres(nove())}",
+        }
+        for nome, forma in formas.items():
+            textos = [forma() for _ in range(400)]
+            trocados = [t for t in textos if regras.redigir_cartao(t) != t]
+            with self.subTest(forma=nome):
+                if nome in ("de tres em tres", "244 a parte"):
+                    # Metade de um com metade do outro pode ter o inicio de uma marca: na duvida, troca-se.
+                    self.assertLess(len(trocados), 40)
+                    continue
+                if nome != "+244 colado":  # O «+» ja separa: nunca foi lido como cartao.
+                    self.assertTrue(any(regras.luhn(re.sub(r"[^0-9]", "", t)[-18:]) for t in textos))
+                self.assertEqual(trocados, [])
+
+    def test_o_cartao_ao_lado_do_telefone_sai(self) -> None:
+        """KAM-453: a excepcao e da corrida inteira, e nunca parte um cartao."""
+        um, outro = "923 456 789", "00930 904800000"
+        for cartao in (PAN, "4111 1111 1111 1111", "3782 822463 10005", "6011-1111-1111-1117", "30569309025904"):
+            for texto in (f"{um} {cartao}", f"{cartao} {um}", f"{um} {cartao} {um}", f"{outro} {cartao} {outro}"):
+                with self.subTest(texto=texto):
+                    self.assertIn(regras.MARCA_CARTAO, regras.redigir_cartao(texto))
+                    self.assertNotIn(cartao, regras.redigir_cartao(texto))
+        # O que tem a forma de um telefone ou de uma referencia, e mais um grupo de fora, ou comeca como um Diners.
+        # Um cartao que se apoia em dois vizinhos conhecidos, um de cada marca, e o que so tem a forma.
+        for texto, resto in (
+            ("250 378 282 246 310 005", "250 "),
+            ("ref 923 378-282-246-310-005", "ref 923 "),
+            ("15000 376 870 603 214 596 351", ""),
+            ("12781 367573401 48736 628064424", ""),
+            ("AO06/0044/0000/6729/5030/1010/2", ""),
+            ("AO06 - 0044 - 0000 - 6729 - 5030 - 1010 - 2", ""),
+            ("DZ580002100001113000000570", ""),
+        ):
+            with self.subTest(texto=texto):
+                redigido = regras.redigir_cartao(texto)
+                self.assertRegex(redigido, r"\[(cartao|conta) removid[oa]\]")
+                self.assertTrue(redigido.startswith(resto))
+                self.assertEqual(guardas.veredicto_por_regras(texto), "card_data")
+        for texto in ("30569 309025904", "923456789 00000", "00930 904800000 0008", "923456789923456784", "624140936 492605384"):
+            with self.subTest(texto=texto):
+                self.assertEqual(regras.redigir_cartao(texto), regras.MARCA_CARTAO)
 
     def test_dois_pans(self) -> None:
         redigido = regras.redigir_cartao("4111111111111111 ou 5500000000000004")

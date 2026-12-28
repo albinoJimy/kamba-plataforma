@@ -48,7 +48,7 @@ afterEach(async () => {
   cena = undefined;
 });
 
-async function preparar(opcoes: { workerMorto?: boolean } = {}): Promise<Cena> {
+async function preparar(opcoes: { workerMorto?: boolean; baseOcupada?: number } = {}): Promise<Cena> {
   const m = await montar();
   const emitida = await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
   if (emitida.tipo !== "emitida") throw new Error("a montagem nao emitiu");
@@ -70,6 +70,12 @@ async function preparar(opcoes: { workerMorto?: boolean } = {}): Promise<Cena> {
       }
     },
   };
+  // As primeiras transacções do *worker* esgotam a espera por uma tranca.
+  let ocupadas = opcoes.baseOcupada ?? 0;
+  const ocupada: typeof m.base.transaccao = (tenant, trabalho) =>
+    ocupadas-- > 0
+      ? Promise.reject(Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" }))
+      : m.base.transaccao(tenant, trabalho);
   const lidos: Lidos = new WeakMap();
   let agora = 0;
   const metricas = new MetricasDoPay(() => agora);
@@ -89,7 +95,7 @@ async function preparar(opcoes: { workerMorto?: boolean } = {}): Promise<Cena> {
     // O *worker* morto é o processo que reinicia entre o 2xx e a escrita.
     encaminhar: opcoes.workerMorto
       ? () => undefined
-      : encaminhador({ transaccao: m.base.transaccao, inbox, lidos, alertar, aoTratarAviso: (c, id) => metricas.avisoTratado(c, id), aoTerminar: (_r, r) => esperas.shift()?.(r) }),
+      : encaminhador({ transaccao: ocupada, inbox, lidos, alertar, aoTratarAviso: (c, id) => metricas.avisoTratado(c, id), aoTerminar: (_r, r) => esperas.shift()?.(r) }),
     alertar,
     sha256: (corpo) => new Uint8Array(createHash("sha256").update(corpo).digest()),
     prazoDaVerificacao: 2_000,
@@ -272,11 +278,12 @@ describe("callback: G2-G7 pela porta do ledger", () => {
     assert.equal(r.veredicto.tipo, "tardio");
     assert.deepEqual(r.escritos, ["pagamento_recebido", "pagamento_confirmado"]);
     assert.equal(cobranca.estado, "paga");
+    assert.ok(!cena.alertas.includes("pay_pagamento_em_cobranca_anulada"), "a expirada nao e uma referencia por cancelar");
   });
 });
 
-describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400)", () => {
-  it("fica no ledger, a cobranca nao se move, e alerta: ninguem mais o via", async () => {
+describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400, KAM-555)", () => {
+  it("paga a encomenda, e alerta: a referencia antiga devia ter deixado de se poder pagar (KAM-555)", async () => {
     cena = await preparar();
     const cobranca = [...cena.m.base.estado.cobrancas.values()][0];
     assert.ok(cobranca !== undefined);
@@ -285,8 +292,9 @@ describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400)", () 
     await cena.enviar(pagar(cena, "700000015"));
     const r = await fim;
     assert.ok(!(r instanceof Error));
-    assert.deepEqual([r.veredicto.tipo, r.escritos], ["duplo", ["pagamento_recebido"]]);
-    assert.equal(cobranca.estado, "cancelada");
+    assert.deepEqual([r.veredicto.tipo, r.escritos], ["tardio", ["pagamento_recebido", "pagamento_confirmado"]]);
+    assert.equal(cobranca.estado, "paga");
+    assert.ok(cena.m.base.eventos.includes("payment.confirmed"));
     assert.ok(cena.alertas.includes("pay_pagamento_em_cobranca_anulada"));
   });
 
@@ -315,6 +323,7 @@ describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400)", () 
     const alertas: string[] = [];
     await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: (a) => alertas.push(a) }).volta();
     assert.deepEqual(alertas, ["pay_pagamento_em_cobranca_anulada"]);
+    assert.equal(cobranca.estado, "paga");
   });
 
   it("um segundo pagamento de uma ja paga nao e este alerta", async () => {
@@ -407,6 +416,22 @@ describe("callback: o que o 2xx nao pode perder", () => {
       }, TENANT, { accountId: CONTA, provider: proxypay.ID_PROXYPAY_RPS, entidade: "00123", posId: null }, evento, undefined),
     );
     assert.equal(chamadas, 1);
+  });
+
+  it("KAM-539: a base ocupada uma vez nao atrasa o pagamento; duas vezes, recolhe-o a volta, e conta uma vez", async () => {
+    for (const falhas of [1, 2]) {
+      cena = await preparar({ baseOcupada: falhas });
+      const corpo = pagar(cena, `70000005${falhas}`);
+      const fim = cena.proximo();
+      assert.equal((await cena.enviar(corpo)).status, 200);
+      const r = await fim;
+      assert.equal(r instanceof Error, falhas === 2);
+      assert.equal(recebidos(cena), falhas === 1 ? 1 : 0);
+      await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+      await cena.enviar(corpo);
+      assert.equal(recebidos(cena), 1, `${falhas} falha(s)`);
+      if (falhas === 1) await cena.m.fechar();
+    }
   });
 
   it("um corpo assinado que o adaptador nao le: 200, fica em erro, alerta, e nao para os outros", async () => {

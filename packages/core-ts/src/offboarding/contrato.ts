@@ -109,7 +109,8 @@ export function cancelavel(d0: Date, agora: Date): boolean {
 export const AVISO_DA_APP_BUSINESS =
   "O encerramento foi pedido. O número e a conta WhatsApp Business continuam seus: " +
   "a KAMBÁ deixa de responder por eles, e a aplicação WhatsApp Business volta a " +
-  "funcionar normalmente no seu telefone. Pode cancelar o pedido nos próximos 7 dias.";
+  "funcionar normalmente no seu telefone. Se ligou um número novo, desligue a confirmação em dois passos dele " +
+  "no Gestor do WhatsApp antes de o usar noutro serviço. Pode cancelar o pedido nos próximos 7 dias.";
 
 /** As duas origens do encerramento (bloco: «por pedido do titular» ou «por decisão de T&S»). */
 export const ORIGENS = ["titular", "trust_safety"] as const;

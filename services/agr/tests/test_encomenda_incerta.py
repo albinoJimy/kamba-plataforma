@@ -7,6 +7,7 @@ duplo que responde a `/internal/order-by-intent` pelas quatro partes da chave; o
 
 from __future__ import annotations
 
+import hashlib
 import unittest
 import uuid
 from datetime import datetime, timezone
@@ -36,6 +37,7 @@ from kamba_agr.verticais.vendedor.textos import (
 from test_avisos_guardados import ComGuardados
 from test_carrinho_de_varias_linhas import ARROZ, CAMISA, ComDaLoja, ComVariasLinhas, _loja
 from test_eventos import CONTACTO, CONVERSA, TENANT, envelope_cru
+from test_referencia_ao_cliente import monta
 
 NUMERO = "K7H3Q1"
 CHAVE = "ab" * 32
@@ -376,6 +378,27 @@ class TestAVerificacao(ComGuardados):
         [pedido] = self.passagens.pedidos
         self.assertIn("draft_id=a1b2c3d4; draft_version=2", pedido["resumo"])
         self.assertEqual(self.textos, [])
+
+    def test_o_texto_da_passagem_vale_ate_o_com_dizer_o_que_houve(self) -> None:
+        """KAM-476: o HND pergunta-o quando a passagem so abre mais tarde."""
+        self.comecar(CAIU)
+        self.aos(300)
+        [pedido] = self.passagens.pedidos
+        self.servidor.arquivo[self.evento["id"]] = self.evento
+        for agora, vale in ((CAIU, True), (A_NASCER, True), (ha(), False), (NAO_HA, False)):
+            with self.subTest(agora):
+                self.assertIs(self.ainda_vale(pedido, agora), vale)
+        mais_nova = self.duvida(2)
+        self.servidor.arquivo[mais_nova["id"]] = mais_nova
+        self.assertIs(self.ainda_vale(pedido, A_NASCER), False)
+
+    def ainda_vale(self, pedido: dict[str, Any], resposta: Any) -> bool:
+        consumidor = monta(self.servidor, encomendas=None, por_confirmar=PortaDeEnsaio(resposta), agora=self.agora)
+        return consumidor.mensagem_ainda_vale(
+            tenant_id=TENANT,
+            event_id=pedido["event_id"],
+            mensagem_sha256=hashlib.sha256(pedido["mensagem"].encode()).hexdigest(),
+        )
 
     def test_ainda_a_nascer_no_fim_leva_a_chave(self) -> None:
         self.comecar(A_NASCER)

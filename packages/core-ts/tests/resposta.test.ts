@@ -19,6 +19,7 @@ import { describe, it } from "node:test";
 import { Adiar } from "../src/eventos/consumo.ts";
 import type { Envelope } from "../src/eventos/envelope.ts";
 import { SQL_CONVERSA_PARA_MODO } from "../src/modos/consultas.ts";
+import { SQL_ESTADO_PARA_ENVIO } from "../src/avisos_meta/consultas.ts";
 import { SQL_ENFILEIRAR, SQL_JANELA, SQL_TEMPLATE } from "../src/outbound/consultas.ts";
 import { corpoDaMeta } from "../src/outbound/cliente.ts";
 import { MAXIMO_DA_IMAGEM, type CorpoDeTemplate, type Pedido, type Resultado } from "../src/outbound/contrato.ts";
@@ -899,6 +900,9 @@ describe("efeitoDoPainel", () => {
   });
 });
 
+/** O canal que o envio lê desde o KAM-441. */
+const CANAL_ACTIVO = { estado: "ativo", motivo_restricao: null, avisos_meta: {} };
+
 describe("envioPeloSaida", () => {
   /**
    * Uma ligação que responde ao que o `Saida` pergunta com «sem janela», e guarda
@@ -910,7 +914,7 @@ describe("envioPeloSaida", () => {
     async query<T = Record<string, unknown>>(sql: string): Promise<{ readonly rows: readonly T[] }> {
       this.instrucoes.push(sql);
       if (this.falharNo !== null && this.falharNo.test(sql)) throw new Error("ligacao caiu");
-      return { rows: [] as T[] };
+      return { rows: (sql === SQL_ESTADO_PARA_ENVIO ? [CANAL_ACTIVO] : []) as T[] };
     }
   }
 
@@ -1040,6 +1044,7 @@ describe("o template `retomar_conversa` na janela fechada (KAM-354)", () => {
     aprovado = true;
     async query<T = Record<string, unknown>>(sql: string, valores: readonly unknown[] = []) {
       const linhas = (rows: unknown[]) => ({ rows: rows as T[] });
+      if (sql === SQL_ESTADO_PARA_ENVIO) return linhas([CANAL_ACTIVO]);
       if (sql === SQL_JANELA) return linhas([{ window_expires_at: FIM, mode: "bot" }]);
       if (sql === SQL_CONVERSA_PARA_MODO) return linhas([{ mode: "bot", last_human_activity_at: null }]);
       if (sql === SQL_TEMPLATE) {

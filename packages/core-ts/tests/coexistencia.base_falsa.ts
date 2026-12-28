@@ -33,11 +33,14 @@ import {
   SQL_CONCLUIR_SEM_HISTORICO,
   SQL_DESLIGAR_CANAL,
   SQL_FALHAR_VENCIDAS,
+  SQL_FECHAR_VENCIDAS,
   SQL_MARCAR_PASSO,
   SQL_MARCAR_SINCRONIZADO,
   SQL_POR_CANAL,
   SQL_REGISTAR_DESLIGAMENTO,
+  SQL_PEDIDO_ACEITE,
   SQL_REGISTAR_ECHO,
+  SQL_SOMAR_LOTE,
 } from "../src/coexistencia/consultas.ts";
 import type { Estado, Passo } from "../src/coexistencia/contrato.ts";
 import { SQL_POR_WAMID } from "../src/outbound/consultas.ts";
@@ -64,6 +67,8 @@ export interface Linha {
   avisado_em: Date | null;
   motivo_desligamento: string | null;
   desligado_em: Date | null;
+  /** O instante em que a Meta aceitou o pedido do histórico (KAM-543). */
+  historico_pedido_em: Date | null;
 }
 
 /** O canal na base falsa. */
@@ -131,6 +136,7 @@ export class BaseFalsa {
       avisado_em: null,
       motivo_desligamento: null,
       desligado_em: null,
+      historico_pedido_em: null,
       ...troca,
     };
     this.linhas.set(chave(tenantId, channelId), linha);
@@ -192,6 +198,8 @@ export class BaseFalsa {
         });
         return { rows: [{ id: nova.id }] };
       }
+      if (existente.iniciado_em >= (iniciado as Date)) return { rows: [] };
+      existente.historico_pedido_em = null;
       // O `DO UPDATE`: **repoe**, e e isto que o criterio 9 pede.
       existente.estado = "a_sincronizar";
       existente.passos_feitos = [];
@@ -224,6 +232,7 @@ export class BaseFalsa {
       if (
         linha === undefined ||
         linha.estado !== "a_sincronizar" ||
+        linha.desligado_em !== null ||
         linha.prazo_em <= (agora as Date) ||
         linha.passos_feitos.includes(passo as Passo)
       ) {
@@ -235,12 +244,49 @@ export class BaseFalsa {
       return { rows: [{ passos_feitos: linha.passos_feitos }] };
     }
 
+    if (sql === SQL_SOMAR_LOTE) {
+      const [tenantId, channelId, contactos, mensagens] = parametros;
+      const linha = this.linhas.get(chave(tenantId, channelId));
+      if (linha === undefined || linha.estado !== "a_sincronizar" || linha.desligado_em !== null) return { rows: [] };
+      linha.contactos_vistos += Number(contactos);
+      linha.mensagens_vistas += Number(mensagens);
+      return { rows: [{ id: linha.id }] };
+    }
+
+    if (sql === SQL_PEDIDO_ACEITE.contactos || sql === SQL_PEDIDO_ACEITE.historico) {
+      const [tenantId, channelId, desde, agora] = parametros;
+      const linha = this.linhas.get(chave(tenantId, channelId));
+      if (linha === undefined || linha.estado !== "a_sincronizar" || linha.iniciado_em.getTime() !== (desde as Date).getTime()) {
+        return { rows: [] };
+      }
+      if (sql === SQL_PEDIDO_ACEITE.historico) linha.historico_pedido_em = agora as Date;
+      else if (!linha.passos_feitos.includes("contactos")) linha.passos_feitos = [...linha.passos_feitos, "contactos"];
+      return { rows: [{ id: linha.id }] };
+    }
+
+    if (sql === SQL_FECHAR_VENCIDAS) {
+      const [agora] = parametros;
+      const fora: Record<string, unknown>[] = [];
+      for (const [k, linha] of this.linhas) {
+        const [tenantId, channelId] = k.split("|");
+        const aceites =
+          linha.passos_feitos.includes("contactos") &&
+          (linha.historico_pedido_em !== null || linha.mensagens_vistas > 0 || linha.passos_feitos.includes("historico"));
+        if (linha.estado !== "a_sincronizar" || linha.prazo_em > (agora as Date) || linha.desligado_em !== null || !aceites) continue;
+        linha.estado = linha.mensagens_vistas > 0 ? "sincronizado" : "sincronizado_sem_historico";
+        linha.concluido_em = agora as Date;
+        fora.push({ id: linha.id, tenant_id: tenantId, channel_id: channelId });
+      }
+      return { rows: fora };
+    }
+
     if (sql === SQL_CONCLUIR) {
       const [tenantId, channelId, agora] = parametros;
       const linha = this.linhas.get(chave(tenantId, channelId));
       if (
         linha === undefined ||
         linha.estado !== "a_sincronizar" ||
+        linha.desligado_em !== null ||
         linha.prazo_em <= (agora as Date) ||
         !linha.passos_feitos.includes("contactos") ||
         !linha.passos_feitos.includes("historico")
@@ -255,7 +301,7 @@ export class BaseFalsa {
     if (sql === SQL_CONCLUIR_SEM_HISTORICO) {
       const [tenantId, channelId, agora, codigo] = parametros;
       const linha = this.linhas.get(chave(tenantId, channelId));
-      if (linha === undefined || linha.estado !== "a_sincronizar") {
+      if (linha === undefined || linha.estado !== "a_sincronizar" || linha.desligado_em !== null) {
         return { rows: [] };
       }
       linha.estado = "sincronizado_sem_historico";
@@ -393,6 +439,10 @@ export class BaseFalsa {
       [SQL_MARCAR_SINCRONIZADO, "marcar_sincronizado"],
       [SQL_ALERTAR_VENCIDAS, "alertar"],
       [SQL_FALHAR_VENCIDAS, "falhar"],
+      [SQL_FECHAR_VENCIDAS, "fechar"],
+      [SQL_SOMAR_LOTE, "somar"],
+      [SQL_PEDIDO_ACEITE.contactos, "contactos_aceites"],
+      [SQL_PEDIDO_ACEITE.historico, "historico_aceite"],
       [SQL_AVISAR_INACTIVOS, "avisar"],
       [SQL_CANAL_POR_NUMERO, "canal"],
       [SQL_POR_WAMID, "por_wamid"],

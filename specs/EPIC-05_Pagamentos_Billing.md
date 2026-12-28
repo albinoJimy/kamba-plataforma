@@ -81,6 +81,8 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-525](tickets/KAM-525.md) | Depois de confirmar no painel, um valor escrito no WhatsApp não confirma o pedido de outro cliente | fix | S | P1 | KAM-403, KAM-410 |
 | [KAM-533](tickets/KAM-533.md) | Os pagamentos são verificados todos os dias, e uma anomalia chega a uma pessoa | fix | M | P1 | KAM-053, KAM-060, KAM-484 |
 | [KAM-534](tickets/KAM-534.md) | A mensalidade da loja cobra-se, avisa-se e regulariza-se sem ninguém se lembrar dela | feature | L | P2 | KAM-058, KAM-059, KAM-439, KAM-483, KAM-484, KAM-530 |
+| [KAM-554](tickets/KAM-554.md) | Um cliente cujo dinheiro entrou e não pagou o pedido fica a sabê-lo, e a loja sabe quando já não há stock | fix | S | P1 | KAM-399, KAM-404 |
+| [KAM-555](tickets/KAM-555.md) | Quem muda de meio de pagamento e paga pela referência antiga fica com o pedido pago, e não paga outra vez | fix | S | P1 | KAM-289, KAM-400 |
 
 ---
 
@@ -1625,6 +1627,11 @@ uma preferência: o caminho de escrita **é** o KAM-060, seis critérios `parcia
 PR funde** — fundir arquiva a sessão, e o combinado-para-depois desaparece com
 ela. O escritor entra aqui.
 
+**Desde o KAM-533 (Dezembro de 2026) o motor corre com hora**, e corrige-se o que esta medição não viu: as leituras do motor nunca tinham corrido contra
+a base com o papel do lote, e falhavam. Um órfão acende um P1 na volta seguinte, e um painel deixou de ser a única forma de o ver. As caixas vazias continuam
+vazias à letra: a métrica «órfãos abertos > 24 h» não existe com esse nome, as acções `reter_confirmacao` e `exigir_dupla` ficam escritas no sinal sem travar
+nada, e o extracto é do KAM-404. Ver [`tickets/KAM-533.md`](tickets/KAM-533.md).
+
 #### A porta de escrita, e porque é que ela *preserva* a decisão do KAM-054
 
 A revisão deste ramo cria `platform.registar_sinal_de_anomalia(…)`,
@@ -3116,7 +3123,7 @@ ensaios do KAM-289 com o papel novo.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-278, KAM-279 |
-| Bloqueia | KAM-298, KAM-403 |
+| Bloqueia | KAM-298, KAM-403, KAM-555 |
 | Responsável sugerido | Equipa de pagamentos (com a equipa do COM) |
 | Documentos de referência | `../services/com/src/reservations/expire.ts`, `../services/com/src/reservations/scheduler.ts`, `../packages/core-ts/src/pagamentos/proxypay/reconcile.ts`, `../packages/core-ts/src/pagamentos/gates.ts`, `../docs/tecnica/03_Core_Comercio_Medusa.md` §6.2, §6.4 e §6.5, os blocos KAM-045, KAM-056, KAM-277 (9A e 9B) e KAM-280 |
 

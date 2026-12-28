@@ -26,6 +26,7 @@
  * `callback.test.ts`, com o *worker* a não correr.
  */
 
+import { eBaseOcupada } from "@kamba/core-ts";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
 import { eConcorrenciaDoG7, processarPagamento, type ResultadoDoWorker } from "./worker.ts";
@@ -45,14 +46,15 @@ export const ALERTA_FILA_ILEGIVEL = "pay_fila_ilegivel";
 /** O alerta de um pagamento sem cobrança nossa (F-03). */
 export const ALERTA_ORFAO = "pay_pagamento_orfao";
 /**
- * Dinheiro numa cobrança que já não valia (KAM-400): anulada por uma mudança de meio, por
- * exemplo. Fica no *ledger*, ninguém mais o vê, e a encomenda continua por pagar. Se foi a
- * encomenda que se cancelou, abre-se também a devolução (KAM-399).
+ * Dinheiro numa cobrança anulada: a referência antiga continuava a poder pagar-se, e devia ter
+ * acabado com o `DELETE`. O dinheiro não se perde: paga a encomenda (KAM-555) ou, se foi ela que
+ * se cancelou, abre a devolução (KAM-399). O alerta diz que o facilitador não está a cancelar.
  */
 export const ALERTA_PAGO_DEPOIS_DE_ANULADA = "pay_pagamento_em_cobranca_anulada";
 
 export function pagouUmaAnulada(resultado: ResultadoDoWorker): boolean {
-  return resultado.veredicto.tipo === "duplo" && resultado.veredicto.estadoDaCobranca === "cancelada";
+  const { veredicto } = resultado;
+  return (veredicto.tipo === "duplo" || veredicto.tipo === "tardio") && veredicto.estadoDaCobranca === pagamentos.ESTADO_ANULADO;
 }
 
 /** Os pagamentos lidos dos corpos já verificados, para o *worker*. */
@@ -154,7 +156,9 @@ async function _trabalhar(trabalho: pagamentos.TrabalhoDoWorker, deps: Dependenc
 
 /**
  * Uma transacção do *worker*, repetida **uma** vez se a outra via escreveu o
- * mesmo facto primeiro (`23505`): a repetição lê o G7 e sai `duplicado`.
+ * mesmo facto primeiro (`23505`): a repetição lê o G7 e sai `duplicado`. Ou se a
+ * base não respondeu a tempo (KAM-539): o aviso já teve o 2xx, e o facilitador não o
+ * torna a mandar. Falhada também a segunda, recolhe-o a reconciliação.
  */
 export async function processarComRepeticao(
   transaccao: TransaccaoDeTenant,
@@ -166,7 +170,7 @@ export async function processarComRepeticao(
   try {
     return await transaccao(tenantId, (bd) => processarPagamento(bd, conta, evento, pagamento));
   } catch (erro) {
-    if (!eConcorrenciaDoG7(erro)) throw erro;
+    if (!eConcorrenciaDoG7(erro) && !eBaseOcupada(erro)) throw erro;
     return transaccao(tenantId, (bd) => processarPagamento(bd, conta, evento, pagamento));
   }
 }

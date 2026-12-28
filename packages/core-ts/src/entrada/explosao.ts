@@ -42,6 +42,8 @@
 import { createHash } from "node:crypto";
 
 import { eMensagemDeTeste } from "../activacao/smoke.ts";
+import { eDeSincronizacao, lerSincronizacao, type Sincronizacao } from "../coexistencia/leitura.ts";
+import { eDeGestao, type Gestao, lerGestao } from "../avisos_meta/leitura.ts";
 import { type Pin, pinValido } from "../identity/moradas.ts";
 import type { Pricing } from "../outbound/contrato.ts";
 import {
@@ -234,6 +236,10 @@ export interface EventoDeEntrada {
    * `recipient_user_id` não saem daqui: a mensagem acha-se pelo `wamid`.
    */
   readonly estado?: EstadoDaMeta;
+  /** Só nos `kind` de gestão do canal (KAM-441): o que a Meta diz do número, da conta ou de um *template*. */
+  readonly gestao?: Gestao;
+  /** Só no `history` e no `smb_app_state_sync` (KAM-543): contagens, e se acabou. */
+  readonly sincronizacao?: Sincronizacao;
 }
 
 /** O estado de uma mensagem nossa, como um item de `statuses[]` o traz. */
@@ -568,13 +574,20 @@ export function explodir(corpo: unknown, resumoDoCorpo: string): Explosao {
         emitidos += 1;
       }
       if (emitidos === 0) {
+        const gestao = eDeGestao(kind) ? lerGestao(kind, wabaId, entrada?.time, valor) : null;
+        const sincronizacao = eDeSincronizacao(kind) ? lerSincronizacao(kind, entrada?.time, valor) : null;
+        const ocorridoEm = gestao?.ocorridoEm ?? sincronizacao?.ocorridoEm;
         eventos.push({
           kind,
-          eventKey: resumoCanonico("change", wabaId, campo, valor ?? null),
+          // A hora entra na chave de um aviso de gestão (KAM-441) e da sincronização (KAM-543): duas desligações iguais em dias diferentes têm o
+          // mesmo corpo, e a segunda perdia-se como repetida. Uma reentrega traz a mesma hora.
+          eventKey: resumoCanonico("change", wabaId, campo, valor ?? null, ...(gestao === null && sincronizacao === null ? [] : [ocorridoEm ?? null])),
           wabaId,
           phoneNumberId,
           waType: null,
           interlocutor: null,
+          ...(gestao === null ? {} : { gestao }),
+          ...(sincronizacao === null ? {} : { sincronizacao }),
         });
       }
     }

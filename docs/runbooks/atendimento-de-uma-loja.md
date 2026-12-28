@@ -1,0 +1,69 @@
+# Runbook — ligar o atendimento de uma loja
+
+**Esboço** (KAM-448). O comando corre nos testes contra um PostgreSQL real, com um Chatwoot e um Doppler a fingir. **Nunca correu contra os verdadeiros.**
+
+| Campo | Valor |
+|---|---|
+| Cenário | Uma loja vai abrir em produção e precisa da conta no Chatwoot e dos três segredos com que uma pessoa responde ao cliente |
+| Quem age | Quem opera os servidores. Os passos do §1 são do fundador |
+| Quando | Antes de a loja abrir. Em `prod` a loja não se activa enquanto faltar alguma coisa |
+| Alertas que apontam para aqui | Nenhum directamente. O [`atendimento-por-configurar.md`](atendimento-por-configurar.md) manda para o §2. O `onboarding-lote` regista `activacao_sem_go_live` com `atendimento_conta`, `atendimento_chatwoot_bot_token`, `atendimento_chatwoot_user_token`, `atendimento_chatwoot_bot_secret`, `atendimento_sem_token_de_leitura` ou `atendimento_ilegivel` |
+| Estado | **Esboço** |
+
+## 1. Uma vez por ambiente (fundador)
+
+1. Criar no Doppler um projecto só para isto, `kamba-atendimento` (*proposta*), com as configurações `stg` e `prd`. Com outro nome, dá-se em `KAMBA_ATENDIMENTO_PROJECTO`.
+2. Criar dois *tokens* limitados a essa configuração, um que escreve e um que só lê. Entram no cofre do ambiente:
+   - `KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA`, que só o `onboarding-lote` recebe;
+   - `KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA`, que o `worker-canal-hnd`, o `agr` e o `onboarding-lote` recebem. A activação confere por este, porque é o que quem atende usa.
+3. Reiniciar os três. O `worker-canal-hnd` regista `atendimento_pelo_projecto`, e o `agr` `segredos_do_atendimento` com `atendimento_do_projecto_proprio`. Se qualquer deles registar `atendimento_ilegivel`, o *token* ou o projecto estão errados, ou o Doppler não responde; `atendimento_legivel` diz que voltou.
+
+**Em `staging`, atenção à ordem.** Os segredos da loja de teste vivem no ambiente. Com o *token* de leitura, os dois processos deixam de os procurar lá, e a passagem a uma pessoa pára.
+Põe-se primeiro só o de escrita, corre-se o `ligar` da loja de teste, que os copia do Chatwoot para o projecto, e só depois se põe o de leitura.
+Para recuar, esvazia-se a chave no Secret e reiniciam-se os três.
+
+**Os dois que atendem lêem o projecto de minuto a minuto.** Uma loja acabada de ligar chega-lhes no minuto seguinte. Com o Doppler em baixo servem o que têm durante 15 minutos; depois, um pedido para falar com uma pessoa fica por abrir e a fila repete-o.
+
+## 2. Ligar uma loja
+
+No contentor do `onboarding-lote`, que já tem as credenciais. Nenhum segredo se escreve no comando nem aparece no ecrã:
+
+```bash
+kubectl -n kamba-prod exec deploy/onboarding-lote -- /bin/sh /run/kamba/lancador.sh \
+  node services/onboarding-web/src/atendimento.ts ligar --tenant <uuid da loja>
+```
+
+Cria no Chatwoot o que faltar, grava os três segredos e confere. Escreve uma linha de registo por facto, e acaba com `atendimento_completo` e código 0. Repetir é seguro: não cria outra conta, e só troca um segredo que já não seja o do Chatwoot.
+Se parar a meio, corre-se outra vez.
+
+| `outcome` e `error_code` | O que é |
+|---|---|
+| `atendimento_recusado`, `loja_desconhecida` ou `loja_encerrada` | O identificador está errado, ou a loja já saiu. Nada se criou |
+| `atendimento_recusado`, `outra_corrida` | Alguém está a ligar ou a retirar a mesma loja. Espera-se e repete-se |
+| `atendimento_recusado`, `sem_token_de_escrita` | Falta o §1 |
+| `atendimento_recusado`, `argumentos` | O comando está mal escrito. Não se repete o que se escreveu |
+| `atendimento_falhou`, `ContaIncoerenteError` | A conta registada na base não é a que o Chatwoot tem, ou há lá duas com o nome da loja. Nada se gravou. Vê-se no Chatwoot antes de repetir |
+| `atendimento_falhou`, `CofreInacessivelError` | O Doppler não respondeu ou recusou o *token* |
+
+## 3. Conferir
+
+O mesmo comando com `verificar --tenant <uuid>`, ou só `verificar` para todas as lojas por encerrar. Diz `atendimento_completo`, ou uma linha `atendimento_em_falta` por cada nome que falta, nunca o valor, e sai com 1.
+Diz que existe, e não que o Chatwoot o aceita: para isso corre-se o `ligar`, que compara os dois.
+
+## 4. Retirar
+
+Uma loja que se encerra não precisa disto: a purga apaga a conta e os três segredos na mesma unidade (`chatwoot.conta`), e só a dá por feita com os dois apagados. O `retirar --tenant <uuid>`
+serve para uma loja que não chegou a abrir, ou para trocar segredos: apaga os três dela e só os dela, e a conta fica. Só aceita uma loja em `onboarding` ou `encerrado`: uma suspensa volta a abrir sem passar pelo gate. O `ligar` repõe-nos.
+**Não revoga nada no Chatwoot:** um segredo que alguém tenha visto continua a valer lá, até se trocar no Chatwoot.
+
+## 5. O que não está visto
+
+- A escrita no Doppler e a retoma de uma conta que ficou a meio, contra os verdadeiros (**NÃO VERIFICADO**). Mede-se primeiro em `staging`.
+- Ligar uma loja nova **depois** de purgar outra. Se o Chatwoot guardar a permissão de uma conta já apagada, a lista de contas pode falhar para todas. Mede-se em `staging`.
+- A memória do comando ao lado do processo, no limite do contentor (192 MiB em produção). Mede-se em `staging`, com a loja de teste.
+
+## Controlo de versões
+
+| Versão | Data | Alteração | Autor |
+|---|---|---|---|
+| 0.1 | Dezembro 2026 | Esboço (KAM-448) | Equipa KAMBÁ (redigido por agente) |

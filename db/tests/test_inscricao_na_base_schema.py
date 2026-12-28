@@ -122,6 +122,7 @@ class TestInscricaoNaBase(ComBase):
             [
                 ("registo_caso_por_chave", True, "search_path=pg_catalog, platform"),
                 ("registo_caso_vivo_por_nif", True, "search_path=pg_catalog, platform"),
+                ("registo_casos_do_dono", True, "search_path=pg_catalog, platform"),
                 ("registo_casos_vivos_por_telefone", True, "search_path=pg_catalog, platform"),
                 ("registo_contar_por_dispositivo", True, "search_path=pg_catalog, platform"),
                 ("registo_tenant_do_caso", True, "search_path=pg_catalog, platform"),
@@ -161,11 +162,28 @@ class TestInscricaoNaBase(ComBase):
                 "AND p.prosrc ILIKE '%%onboarding_case%%' ORDER BY 1"
             ),
             [
+                # KAM-537: a consola mostra a loja que parou antes de existir. So a executa o `kamba_breakglass`, escreve
+                # ela propria a variavel nos dois sentidos, e so sai o que a `v_lojas_por_nascer` mostra:
+                # `tests_pagamentos`, `test_as_outras_leituras_nao_passam_a_ver_registos`.
+                ("breakglass_ler",),
+                # KAM-556: so pergunta se a loja do contexto esta aberta, e so o portao do acesso de excepcao a executa.
+                ("dono_recuperacao_abrir",),
                 ("registo_caso_por_chave",),
                 ("registo_caso_vivo_por_nif",),
+                # KAM-545: so devolve o caso e a loja: `test_entrada_do_dono_novo_schema.py`.
+                ("registo_casos_do_dono",),
                 ("registo_casos_vivos_por_telefone",),
                 ("registo_contar_por_dispositivo",),
                 ("registo_tenant_do_caso",),
+                # KAM-540: so solta o caso da loja do contexto, e so o acesso de excepcao a executa (ver o ensaio do guia).
+                ("revisao_caso_responder",),
+                # KAM-531: nao liga a variavel. Le o caso com o contexto da loja de cada caso de revisao, e so o
+                # portao do acesso de excepcao a executa.
+                ("revisao_documentos_ler",),
+                # KAM-530: a pessoa que repete ou desfaz uma loja por nascer. So a executa o
+                # `kamba_breakglass`, e o que decide sai da `review_case`, que esta variavel nao abre:
+                # `tests_pagamentos`, `test_a_base_recusa_o_que_nao_e_uma_loja_parada`.
+                ("revisao_saga_decidir",),
             ],
         )
         # E nenhuma vista lê o caso com os direitos do dono: uma vista sem
@@ -339,4 +357,5 @@ class TestDowngradeDaInscricaoNaBase(ComBase):
             self.assertEqual(self._objectos(), 0)
         finally:
             alembic_ok("upgrade", "head")
-        self.assertEqual(self._objectos(), 10)
+        # As cinco buscas, as tres tabelas, a coluna e a politica, e as duas do KAM-545.
+        self.assertEqual(self._objectos(), 12)

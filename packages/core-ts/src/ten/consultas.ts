@@ -98,13 +98,22 @@ export const SQL_PERIODO = `
  * e quem nega ficava sem saber se falta provisionamento (KAM-091) ou se alguem
  * desligou o modulo.
  *
+ * **Uma loja `onboarding` passa enquanto o teste do dono esta aberto** (KAM-547),
+ * e so entao: sem isto o assistente recusava a mensagem do teste, e nenhuma loja
+ * chegava a activar-se. Quem pode falar nesse intervalo decide-o o CHR
+ * (`SQL_TESTE_ABERTO`): so a conversa de onde veio a palavra do teste.
+ *
  * Parametros: `$1` o tenant, `$2` o modulo.
  */
 export const SQL_ENTITLEMENT = `
   SELECT t.estado AS estado_tenant,
          (e.tenant_id IS NOT NULL) AS tem_linha,
          coalesce(e.ativo, false) AS ativo,
-         (    t.estado <> ALL (ARRAY['onboarding', 'suspenso', 'encerrado'])
+         (    (    t.estado <> ALL (ARRAY['onboarding', 'suspenso', 'encerrado'])
+               OR (    t.estado = 'onboarding'
+                   AND EXISTS (SELECT 1 FROM platform.onboarding_smoke AS s
+                                WHERE s.tenant_id = t.id AND s.resultado = 'pendente'
+                                  AND now() BETWEEN s.iniciada_em AND s.expira_em)))
           AND coalesce(e.ativo, false)) AS permitido
     FROM (SELECT id, estado
             FROM platform.tenants

@@ -28,7 +28,7 @@ import {
   type RespostaDoReembolso,
 } from "./contrato.ts";
 import { type CorreccaoAoCliente, correccaoAoCliente, maximoADevolver, propor, reembolsar, responder, retirar } from "./correccoes.ts";
-import { auditar, recusaPorEstado, trancar } from "./encomenda.ts";
+import { auditar, recusaDeCorrigir, trancar } from "./encomenda.ts";
 import {
   type CorreccaoDaEncomenda,
   correccoesDaEncomenda,
@@ -64,7 +64,7 @@ export { GestaoPorFazer } from "./encomenda.ts";
 export interface CorreccoesDaEncomenda {
   readonly correccoes: readonly CorreccaoDaEncomenda[];
   /** Porque já não se propõe uma versão nova. `null` se se pode. */
-  readonly naoCorrige: ReturnType<typeof recusaPorEstado>;
+  readonly naoCorrige: ReturnType<typeof recusaDeCorrigir>;
   /** Quanto se pode devolver ainda, sem desfazer a encomenda. Zero se não está paga. */
   readonly maximoMinor: bigint;
   readonly currency: string;
@@ -181,7 +181,7 @@ export function operacoesDaGestao(deps: DependenciasDaGestao): OperacoesDaGestao
         if (linha === null) return null;
         return {
           correccoes: await correccoesDaEncomenda(e.emitir, loja.tenantId, orderId.toLowerCase()),
-          naoCorrige: recusaPorEstado(linha),
+          naoCorrige: recusaDeCorrigir(linha),
           maximoMinor: await maximoADevolver(e, linha),
           currency: String(linha["currency"]),
         };

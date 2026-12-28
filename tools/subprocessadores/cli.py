@@ -100,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
 
     saidas = {
         documentos.CAMINHO_PUBLICO: documentos.lista_publica(inventario, versao),
+        documentos.CAMINHO_DO_CONTRATO: documentos.lista_publica(inventario, versao),
         documentos.CAMINHO_MAPA: documentos.mapa_de_tratamentos(
             inventario, versao, destinos
         ),

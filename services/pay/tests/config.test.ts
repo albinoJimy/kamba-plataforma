@@ -84,6 +84,17 @@ describe("app: a sonda", () => {
     const r = await criarApp().request("/hooks/pay/proxypay_rps/x", { method: "POST", body: "{}" });
     assert.equal(r.status, 503);
   });
+
+  it("KAM-539: a base ocupada responde 503, para o facilitador repetir o aviso; outro erro continua 500", async () => {
+    for (const [erro, estado] of [
+      [Object.assign(new Error("tranca"), { code: "55P03" }), 503],
+      [new Error("timeout exceeded when trying to connect"), 503],
+      [new Error("outra coisa"), 500],
+    ] as const) {
+      const hooks = { resolverToken: () => Promise.reject(erro), sha256: () => new Uint8Array(32) } as never;
+      assert.equal((await criarApp(hooks).request("/hooks/pay/proxypay_rps/x", { method: "POST", body: "{}" })).status, estado);
+    }
+  });
 });
 
 describe("metrics: o que o Prometheus le (KAM-449)", () => {

@@ -288,6 +288,8 @@ TABELAS_IDX = ("eval_relatorio", "norm_versao", "search_doc", "termo_canonico")
 #: **Por ordem alfabetica**, que e a que o `_vistas` devolve.
 VISTAS = (
     "consent_actual",
+    # KAM-540: os casos que nenhuma outra lista mostra, so do `kamba_batch`.
+    "v_casos_por_ver",
     "v_churn_signals",
     "v_draft_metrics",
     "v_h10",
@@ -296,6 +298,8 @@ VISTAS = (
     "v_h12_pagantes",
     # KAM-529: as lojas que uma pessoa tem de ver, so do `kamba_batch`.
     "v_limitacoes_por_decidir",
+    # KAM-530: as lojas aprovadas cuja criacao parou, so do `kamba_batch`.
+    "v_lojas_por_nascer",
     "v_module_cost_month",
     # KAM-503: os nomes de produtos a espera de uma pessoa, so do `kamba_batch`.
     "v_nomes_por_rever",
@@ -511,6 +515,9 @@ TABELAS_0038 = ("dsar_requests", "erasure_ledger")
 #: `DELETE`. A `contract_document` tem, alem disso, um *trigger* que recusa o
 #: `UPDATE` ao dono — a imutabilidade do texto publicado e criterio do bloco.
 TABELAS_0040 = ("contract_acceptance", "contract_document")
+
+#: KAM-546 (`0187`): o texto de cada contrato que a versao instalada traz, por publicar. Texto de plataforma, sem `tenant_id`.
+TABELAS_CONTRATOS_POR_PUBLICAR = ("contract_proposal",)
 
 #: O que a revisao 0042 (KAM-071) acrescenta: o registo da purga.
 #:
@@ -952,6 +959,30 @@ TABELAS_PAINEL_DE_GESTAO = ("order_corrections",)
 #: Guarda nomes e nunca valores, e so o `kamba_batch` lhe chega.
 TABELAS_CREDENCIAIS_SEM_DONO = ("cofre_sem_dono",)
 
+#: O que a revisao da verificacao dos pagamentos (KAM-533) acrescenta, pelo nome.
+#:
+#: Tres tabelas: quando correu cada verificacao (`payment_checks`, sem tenant, duas linhas postas pela
+#: revisao), o ultimo elo do registo de cada cobranca (`payment_ledger_proofs`) e o que se encontrou
+#: (`payment_anomalies`), as duas de tenant com RLS `FORCE` pela `tenant_iso`. Escreve-as o
+#: `kamba_batch`; a visao de uma pessoa entra so pela `anomalia_marcar_vista`, e **ninguem apaga**.
+TABELAS_VERIFICACAO_DOS_PAGAMENTOS = ("payment_anomalies", "payment_checks", "payment_ledger_proofs")
+
+#: O que a revisao dos documentos da loja (KAM-531) acrescenta, pelo nome.
+#:
+#: Duas, com RLS `FORCE` pela `tenant_iso` e so do `kamba_batch`: o aviso por dar ao dono de um registo
+#: (`onboarding_aviso`, FK pelo par para o caso) e a chave de uma vez com que uma pessoa da KAMBA abre um
+#: documento (`kyc_acesso`, FK para o `kyc_check`), que so a funcao do portao escreve.
+TABELAS_DOCUMENTOS_DA_LOJA = ("kyc_acesso", "onboarding_aviso")
+
+#: O que a revisao do dono sem o telemovel (KAM-556) acrescenta, pelo nome.
+#:
+#: Uma, com RLS `FORCE` pela `tenant_iso`: o pedido para devolver a loja ao dono. Escrevem-na as funcoes do portao, e o
+#: `kamba_identity` so le o prazo e so marca o que fez dele.
+TABELAS_DONO_SEM_TELEMOVEL = ("owner_recovery",)
+
+#: KAM-558 (`0198`): as autorizacoes da APD, para todas as lojas. Sem `tenant_id`.
+TABELAS_AUTORIZACAO_DA_APD = ("destination_authorization",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -998,12 +1029,41 @@ TABELAS = tuple(
         + TABELAS_PONTOS_DE_STOCK
         + TABELAS_PAINEL_DE_GESTAO
         + TABELAS_CREDENCIAIS_SEM_DONO
+        + TABELAS_VERIFICACAO_DOS_PAGAMENTOS
+        + TABELAS_DOCUMENTOS_DA_LOJA
+        + TABELAS_CONTRATOS_POR_PUBLICAR
+        + TABELAS_DONO_SEM_TELEMOVEL
+        + TABELAS_AUTORIZACAO_DA_APD
     )
 )
 
-#: O que existe em `platform` antes da revisao das credenciais sem dono (KAM-514), que e o topo da cadeia
-#: desde ela.
-TABELAS_ANTES_DAS_CREDENCIAIS_SEM_DONO = tuple(sorted(set(TABELAS) - set(TABELAS_CREDENCIAIS_SEM_DONO)))
+#: O que existe em `platform` antes da revisao da autorizacao da APD (KAM-558), que e o topo da cadeia desde ela.
+TABELAS_ANTES_DA_AUTORIZACAO_DA_APD = tuple(sorted(set(TABELAS) - set(TABELAS_AUTORIZACAO_DA_APD)))
+
+#: O que existe em `platform` antes da revisao do dono sem o telemovel (KAM-556). Deriva do de cima desde o KAM-558.
+TABELAS_ANTES_DO_DONO_SEM_TELEMOVEL = tuple(sorted(set(TABELAS_ANTES_DA_AUTORIZACAO_DA_APD) - set(TABELAS_DONO_SEM_TELEMOVEL)))
+
+#: O que existe em `platform` antes da revisao dos contratos por publicar (KAM-546).
+#: Deriva do de cima desde o KAM-556.
+TABELAS_ANTES_DOS_CONTRATOS_POR_PUBLICAR = tuple(
+    sorted(set(TABELAS_ANTES_DO_DONO_SEM_TELEMOVEL) - set(TABELAS_CONTRATOS_POR_PUBLICAR))
+)
+
+#: O que existe em `platform` antes da revisao dos documentos da loja (KAM-531).
+#: Deriva do de cima desde o KAM-546.
+TABELAS_ANTES_DOS_DOCUMENTOS = tuple(sorted(set(TABELAS_ANTES_DOS_CONTRATOS_POR_PUBLICAR) - set(TABELAS_DOCUMENTOS_DA_LOJA)))
+
+#: O que existe em `platform` antes da revisao da verificacao dos pagamentos (KAM-533).
+#: Deriva do de cima desde o KAM-531.
+TABELAS_ANTES_DA_VERIFICACAO = tuple(
+    sorted(set(TABELAS_ANTES_DOS_DOCUMENTOS) - set(TABELAS_VERIFICACAO_DOS_PAGAMENTOS))
+)
+
+#: O que existe em `platform` antes da revisao das credenciais sem dono (KAM-514).
+#: Deriva do de cima desde o KAM-533.
+TABELAS_ANTES_DAS_CREDENCIAIS_SEM_DONO = tuple(
+    sorted(set(TABELAS_ANTES_DA_VERIFICACAO) - set(TABELAS_CREDENCIAIS_SEM_DONO))
+)
 
 #: O que existe em `platform` antes da revisao do painel de gestao (KAM-411).
 #: Deriva do de cima desde o KAM-514.
@@ -1677,11 +1737,17 @@ PRIVILEGIO_INSUFICIENTE = "42501"
 
 
 def revisao_de_cabeca() -> str:
-    """A revisao mais alta de `migrations/versions/` (os ficheiros sao `NNNN_*.py`)."""
-    return max(
-        ficheiro.name[:4]
+    """A revisao de que nenhuma outra desce.
+
+    Le-se da cadeia e nao do nome dos ficheiros: um lote pode por a `0172` por cima da `0175`, e com o numero
+    mais alto a base nunca parecia estar na cabeca, e as provas de descida saltavam (KAM-531).
+    """
+    desce_de = {
+        ficheiro.name[:4]: re.search(r'^down_revision[^=]*= *"?(\w+)', ficheiro.read_text(encoding="utf-8"), re.MULTILINE)[1]
         for ficheiro in (DB / "migrations" / "versions").glob("[0-9][0-9][0-9][0-9]_*.py")
-    )
+    }
+    [cabeca] = set(desce_de) - set(desce_de.values())
+    return cabeca
 
 
 def em_head() -> bool:
@@ -1783,7 +1849,7 @@ def _com_os_moldes(sql: str, texto: str) -> str:
 
     Duas formas, as que os modulos usam: `${molde("alias")}`, de um
     `export const molde = (o: string): string => `…`;`, e `${CONSTANTE}`, de um
-    numero (KAM-475). Qualquer outra falha aqui com o nome: chegava ao motor
+    numero (KAM-475), de um texto simples (KAM-547) ou de um trecho de SQL (KAM-540). Qualquer outra falha aqui com o nome: chegava ao motor
     como `syntax error at or near "$"`, que nao diz qual e.
     """
     def resolver(achado: re.Match[str]) -> str:
@@ -1792,6 +1858,14 @@ def _com_os_moldes(sql: str, texto: str) -> str:
             valor = re.search(rf"export const {nome} = ([\d_]+);", texto)
             if valor:
                 return valor.group(1).replace("_", "")
+            # Um texto simples (KAM-547): sem plica nem barra, que mudavam de sentido dentro do SQL.
+            cadeia = re.search(rf"""export const {nome} = "([^"'\\\n]*)";""", texto)
+            if cadeia:
+                return cadeia.group(1)
+            # Uma condicao partilhada por varias consultas (KAM-540), que pode ter outras dentro.
+            trecho = re.search(rf"export const {nome} = `([^`]*)`;", texto)
+            if trecho:
+                return _com_os_moldes(trecho.group(1), texto)
         else:
             molde = re.search(rf"(?:export )?const {nome} = \((\w+): string\): string => `(.*?)`;", texto, re.S)
             if molde:
@@ -1825,6 +1899,11 @@ class ConsultaDoTypeScript:
         # Um molde pode vir de outro `consultas.ts` (KAM-482): junta-se o texto dele.
         for vizinho in re.findall(r'^import \{[^}]*\} from "(\.[^"]*consultas\.ts)";', texto, re.M):
             texto += (caminho.parent / vizinho).read_text(encoding="utf-8")
+        # E uma constante que o SQL usa pode vir de outro modulo (KAM-547): junta-se o de onde se importa.
+        usadas = set(re.findall(r"\$\{(\w+)\}", achado.group(1))) if achado else set()
+        for nomes, vizinho in re.findall(r'^import \{([^}]*)\} from "(\.[^"]*\.ts)";', texto, re.M):
+            if usadas & set(re.findall(r"\w+", nomes)) and (caminho.parent / vizinho).is_file():
+                texto += (caminho.parent / vizinho).read_text(encoding="utf-8")
         if achado is None:
             raise AssertionError(f"nao se encontrou {nome} em {caminho.name}")
         self.nome = nome
