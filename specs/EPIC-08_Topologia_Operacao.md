@@ -124,6 +124,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-522](tickets/KAM-522.md) | A entrada pública é sondada de minuto a minuto, e avisa quando deixa de responder | feat | S | P2 | KAM-490 |
 | [KAM-527](tickets/KAM-527.md) | Um alerta grave chega por SMS ao telefone de quem opera | feat | M | P1 | KAM-483 |
 | [KAM-528](tickets/KAM-528.md) | As medições em `staging` fecham as encomendas que pagam, para não limitarem a loja de teste | chore | S | P2 | KAM-493 |
+| [KAM-560](tickets/KAM-560.md) | A reversão de uma instalação repõe também os moldes e os ficheiros que a release mudou | fix | S | P1 | KAM-490 |
 
 ---
 
