@@ -159,7 +159,7 @@ imagens:
   # num processo a parte, sem se juntar ao nosso codigo.
   - nome: clamav/clamav
     etiqueta: "1.4"
-    digest: "sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc71474f54297cabb3f89b"
+    digest: "sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b"
     lido_em: "2026-12-27"
     lido_de: "`docker image inspect` depois de `docker pull docker.io/clamav/clamav:1.4`; `clamd --version` dentro da imagem deu 1.4.7"
     componentes:
