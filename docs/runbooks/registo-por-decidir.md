@@ -91,3 +91,27 @@ Cada pessoa tem a sua chave. Em `staging`, a linha da lista é `documentos:<cód
 
 Desliga a `KAMBA_DOCUMENTOS_DA_LOJA` nos dois serviços. O registo passa a dizer ao dono que a KAMBÁ o contacta, e o que já entrou fica guardado. **Com ela
 desligada a limpeza também pára**: os documentos de casos mortos não se apagam até voltar.
+
+## 7. Medir em `staging`
+
+De dentro de `tools/`, sem outra medição a correr:
+
+```bash
+python -m k3s_staging --root .. registo-da-loja --ambiente staging --ssh <destino> --chave <chave>
+python -m k3s_staging --root .. registo-da-loja --ambiente staging --ssh <destino> --chave <chave> --com-pessoa
+```
+
+**Antes:** os contratos instalados e os quatro textos em vigor ([`publicar-contratos.md`](publicar-contratos.md)). Sem eles o comando pára antes de criar registos. O segundo pede também **duas** chaves de
+`documentos` instaladas, e mostra os cinco comandos a correr na consola, um de cada vez, com 25 minutos para cada (*proposta*). Basta correr um dos dois.
+
+| O registo fictício | O que se mede | Avisos |
+|---|---|---|
+| certo | aprova-se sozinho, uma vez | `falta_aceitar`, `aprovado`, `ligar_numero`, `cancelado` |
+| duvidoso | vai a uma pessoa pelo NIF; com `--com-pessoa`, ela pede outro cartão e duas aprovam | com pessoa, `pedir_info` e `falta_aceitar` |
+| ilegível | o antivírus verdadeiro recusa o EICAR, e uma folha em branco pede-se outra vez | `abandonado` |
+| recusado | a categoria recusa-se sozinha e o dono recorre; com `--com-pessoa`, a recusa mantém-se | `rejeitado`; com pessoa, `recurso_decidido` |
+
+**Nenhum SMS é pago**: os telefones são inventados, e o comando pára se um deles estiver na lista autorizada. A saída marca com `fase_escrita_a_mao` as fases que o comando escreve, e diz no fim o que ficou por medir.
+
+**A limpeza é do comando.** Fecha os quatro registos e espera que a loja aprovada se desfaça. Ficam na base, com o nome `Medicao KAM-531 …`, porque um aceite e uma decisão não se apagam; os documentos apagam-se
+sozinhos no fim do prazo de guarda. Se morrer a meio, corre-o outra vez: começa por fechar o que ficou.

@@ -18,7 +18,7 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, registo_do_numero, releitura, reserva_cli, templates_da_loja,
+    lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
 )
@@ -103,6 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(si)
     rn = comandos.add_parser("registo-do-numero", help="o registo na Meta de um numero novo, da ligacao ao PIN apagado, em staging, no no: medicao, nao gate (KAM-548)")
     jornada.argumentos(rn)
+    rl = comandos.add_parser("registo-da-loja", help="o registo de uma loja nova, dos documentos a decisao e aos avisos, em staging, no no: medicao, nao gate (KAM-531, KAM-538)")
+    registo_da_loja.argumentos(rl)
     cl = comandos.add_parser("cartao-da-loja", help="o pagamento de uma loja a Meta, da palavra do dono ao passo fechado, em staging, no no: medicao, nao gate (KAM-544)")
     jornada.argumentos(cl)
     f = comandos.add_parser("filtros", help="os filtros da pesquisa em staging, no no: medicao, nao gate (KAM-386)")
@@ -252,6 +254,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return sincronizacao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "registo-do-numero":
             return registo_do_numero.comando(raiz, opcoes)
+        if opcoes.comando == "registo-da-loja":
+            return registo_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "cartao-da-loja":
             return cartao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "canais":

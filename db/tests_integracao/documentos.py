@@ -178,8 +178,11 @@ class _PedidoAoLeitor(BaseHTTPRequestHandler):
         if self.path == "/tsv":
             padrao = _padrao(corpo)
             nosso = next((t for p, t in self.server.textos if p == padrao), None)
+        if self.path.startswith("/paginas?"):
+            # Um PDF com texto nao tem padrao: sem `tesseract`, as letras tiram-se dele (o guiao da `registo-da-loja`).
+            self.server.do_pdf = [x.decode("ascii") for x in re.findall(rb"\((.*?)\) Tj", corpo)]
         if nosso is None and self.path == "/tsv" and shutil.which("tesseract") is None:
-            nosso = []
+            nosso = self.server.do_pdf
         if nosso is not None:
             codigo, lido, tipo = 200, _tsv(nosso), "text/tab-separated-values"
         else:
