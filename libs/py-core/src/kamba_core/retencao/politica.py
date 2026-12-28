@@ -50,7 +50,7 @@ from typing import Final
 #: A versao desta configuracao. Sobe a cada alteracao de prazo, de mecanismo ou
 #: de tabela, e vai em cada linha do `purge_log`: uma purga que nao diz com que
 #: politica correu nao se audita.
-VERSAO_DA_POLITICA: Final = "2026-11-17.3"
+VERSAO_DA_POLITICA: Final = "2026-12-28.1"
 
 #: O unico estado aceite. Ver a nota do modulo.
 ESTADO_PROPOSTA: Final = "proposta"
@@ -179,10 +179,6 @@ def _t(nome: str, ligada: bool = False, pendencia: str = "") -> Tabela:
     return Tabela(nome, ligada, pendencia)
 
 
-_CONVERSAS_PENDENTE = (
-    "conteudo de conversa sem caminho de purga nesta revisao: as FK para "
-    "conversations e o append-only por trigger pedem ordem propria; credor KAM-098"
-)
 _RELACAO = (
     "dura a relacao com o tenant e sai no encerramento pela purga do off-boarding "
     "(kamba_core.offboarding.purga, KAM-098); a que la nao tem caminho fica recusada"
@@ -198,21 +194,23 @@ POLITICA: Final[tuple[Classe, ...]] = (
     Classe(
         "conversas",
         APAGAR,
-        "fecho da conversa: greatest(window_expires_at, last_human_activity_at)",
+        "fecho da janela de 24 h de cada mensagem; o registo de envio, sem texto, pelo da conversa",
         (
             _t("platform.outbound_messages", ligada=True),
-            _t("platform.handoffs", pendencia=_CONVERSAS_PENDENTE),
-            _t("platform.tool_audit", pendencia=_CONVERSAS_PENDENTE),
-            _t("platform.draft_decisions", pendencia=_CONVERSAS_PENDENTE),
-            # KAM-224: a resposta do AGR e conteudo da conversa, com as FK para
-            # `conversations`; sai com a classe, pelo caminho que o KAM-098 tem
-            # por escrever para as outras.
-            _t("platform.agent_replies", pendencia=_CONVERSAS_PENDENTE),
-            # KAM-223: a mensagem que entra no AGR (o texto do dono pelo painel)
-            # e conteudo da conversa pela mesma razao, com as mesmas FK.
-            _t("platform.agent_messages", pendencia=_CONVERSAS_PENDENTE),
-            _t("platform.tool_idempotency", pendencia=_CONVERSAS_PENDENTE),
-            _t("platform.inbound_events", pendencia=_CONVERSAS_PENDENTE),
+            _t("platform.handoffs", ligada=True),
+            _t(
+                "platform.tool_audit",
+                pendencia=(
+                    "nao guarda texto nem valores (0021), e um gatilho recusa apaga-la a toda a gente; "
+                    "abrir essa excepcao ao lote e decisao do fundador (KAM-564)"
+                ),
+            ),
+            _t("platform.draft_decisions", ligada=True),
+            _t("platform.agent_replies", ligada=True),
+            # KAM-223: o texto do cliente, e o do dono pelo painel.
+            _t("platform.agent_messages", ligada=True),
+            _t("platform.tool_idempotency", ligada=True),
+            _t("platform.inbound_events", ligada=True),
         ),
         prazo=Prazo(dias=90),
         maximo=Prazo(dias=CONVERSAS_MAXIMO_DIAS),
@@ -383,10 +381,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
     Classe(
         "chatwoot",
         EXTERNO,
-        "fecho da conversa",
+        "fecho da janela de 24 h da ultima mensagem da conversa",
         prazo=Prazo(dias=90),
         fonte="docs/tecnica/08 §11",
-        nota="as conversas vivem no Chatwoot; a purga e a API dele (KAM-019)",
+        nota="apaga-as o onboarding-lote pela API do Chatwoot (lote/conversas.ts, KAM-564), desligado por omissao",
     ),
     Classe(
         "backup_wal",

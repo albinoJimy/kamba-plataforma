@@ -19,12 +19,10 @@ A ligacao vem de quem chama, de proposito. O AGR corre com o `kamba_app` e o
 corre fora de qualquer pedido era alargar o que o servico pode fazer pelo resto
 do tempo.
 
-## Nao ha agendador, e isso esta escrito
+## Quem a chama a horas
 
-Como no KAM-017, **nao ha agendador nesta fase** — o `ADR-L004` e o bloco do
-KAM-025 dizem-no. Esta funcao e o corpo da varredura; quem a chama a horas e o
-KAM-071 (retencao global) com o KAM-079. Entrega-se o que apaga e prova-se com
-relogio simulado; agendar sem agendador era escrever um que ninguem pediu.
+O `retencao-e-purga`, uma vez por dia (`retencao_diaria.py`). Aqui esta o que apaga, provado com relogio
+simulado.
 
 ## O prazo tem dois valores no canon, e nenhum e decisao minha
 
@@ -107,3 +105,29 @@ def varrer(
         if levou:
             apagadas.append(thread_id)
     return apagadas
+
+
+def podar(ligacao: Any, agora: _dt.datetime, dias: int = DIAS_DE_INACTIVIDADE) -> int:
+    """Apaga os checkpoints com mais de `dias` que outro ja substituiu, e devolve quantos (KAM-564).
+
+    E a poda que o `checkpointer.py` deixou por fazer: nenhum grafo usa `DeltaChannel`, e por isso cada
+    checkpoint se basta. Sem ela, o texto de uma conversa que nunca para `dias` ficava para sempre. As
+    ultimas mensagens continuam no estado de agora, `JANELA_MAXIMA` no maximo.
+    """
+    if dias < 0:
+        raise ValueError("os dias da poda nao podem ser negativos")
+    fronteira = agora - _dt.timedelta(days=dias)
+    cursor = ligacao.cursor()
+    try:
+        cursor.execute(consultas.SQL_PODAR_SUBSTITUIDOS, (fronteira,))
+        levou = max(cursor.rowcount, 0)
+        cursor.execute(consultas.SQL_PODAR_ESCRITAS, (fronteira,))
+    finally:
+        cursor.close()
+    ligacao.commit()
+    return levou
+
+
+def varrer_e_podar(ligacao: Any, agora: _dt.datetime) -> int:
+    """A volta diaria do `lg`: as conversas paradas saem inteiras, e das outras sai o que ja foi substituido."""
+    return len(varrer(ligacao, agora)) + podar(ligacao, agora)

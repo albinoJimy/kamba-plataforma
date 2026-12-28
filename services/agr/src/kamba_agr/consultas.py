@@ -308,8 +308,7 @@ SQL_APAGAR_ESCRITAS_ORFAS = """
 #:
 #: O predicado e sobre o **maximo** `criado_at` da *thread* e nao sobre cada
 #: linha: uma *thread* com um checkpoint de ontem e outro de ha um ano esta
-#: activa, e apagar-lhe o antigo era poda e nao retencao — e a poda nao se faz
-#: aqui, pela razao escrita no `checkpointer.py`.
+#: activa, e apagar-lhe o antigo e a poda, que tem instrucao propria (`SQL_PODAR_SUBSTITUIDOS`).
 #:
 #: Parametros: o instante limite.
 SQL_THREADS_INACTIVAS = """
@@ -317,6 +316,37 @@ SQL_THREADS_INACTIVAS = """
     FROM lg.checkpoints
    GROUP BY thread_id
   HAVING max(criado_at) < %s
+"""
+
+#: A poda (KAM-564): os checkpoints antigos **que outro ja substituiu**. Cada um leva a janela inteira de
+#: mensagens, e numa conversa que nunca para 30 dias ficavam todos. O mais recente de cada *namespace* fica
+#: sempre: e o unico que se le (`SQL_CHECKPOINT_RECENTE`), e e nele que um `interrupt` espera.
+#:
+#: Parametros: o instante limite.
+SQL_PODAR_SUBSTITUIDOS = """
+  DELETE FROM lg.checkpoints c
+   WHERE c.criado_at < %s
+     AND EXISTS (
+           SELECT 1 FROM lg.checkpoints n
+            WHERE n.thread_id = c.thread_id
+              AND n.checkpoint_ns = c.checkpoint_ns
+              AND n.checkpoint_id > c.checkpoint_id
+         )
+"""
+
+#: As escritas que a poda deixou sem checkpoint. Com o limite tambem nelas: o LangGraph grava uma escrita
+#: antes de o checkpoint do passo seguinte existir, e uma de agora sem ele nao e orfa.
+#:
+#: Parametros: o instante limite.
+SQL_PODAR_ESCRITAS = """
+  DELETE FROM lg.checkpoint_writes w
+   WHERE w.criado_at < %s
+     AND NOT EXISTS (
+           SELECT 1 FROM lg.checkpoints c
+            WHERE c.thread_id = w.thread_id
+              AND c.checkpoint_ns = w.checkpoint_ns
+              AND c.checkpoint_id = w.checkpoint_id
+         )
 """
 
 

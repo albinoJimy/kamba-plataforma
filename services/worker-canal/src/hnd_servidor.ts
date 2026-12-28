@@ -337,6 +337,10 @@ export function notaDaJanelaFechada(template: string): string {
 export const NOTA_DO_CLIENTE_POR_AVISAR =
   "O cliente não foi avisado de que a conversa passou para si: a janela de 24 h do WhatsApp fechou. Só lhe pode responder quando ele voltar a escrever, ou com um template.";
 
+/** A nota privada ao agente que responde numa passagem que a retenção já apagou (KAM-564). *Proposta*. */
+export const NOTA_DA_PASSAGEM_APAGADA =
+  "A sua resposta não chegou ao cliente: este atendimento acabou há mais de 90 dias e já não está ligado ao WhatsApp. Se ele voltar a pedir uma pessoa, abre-se uma conversa nova.";
+
 /**
  * A resposta do agente no Chatwoot ao cliente (KAM-343, corte 2): o `onHumanEvent` do
  * `Handoff`. Só a passagem cuja conversa no provedor é a do *callback*; com a janela
@@ -362,6 +366,8 @@ export async function respostaDoAgente(
   const d = rows[0];
   if (d === undefined || d.external_id !== e.externalId) {
     log?.warn({ outcome: "resposta_sem_passagem", tenant_id: tenantId });
+    // KAM-564: a passagem antiga já saiu da base e a conversa ainda está no Chatwoot. O colega tem de o saber.
+    if (d === undefined) await handoff.notaNaConversa(tenantId, e.externalId, NOTA_DA_PASSAGEM_APAGADA);
     return;
   }
   if (d.parou === true) {

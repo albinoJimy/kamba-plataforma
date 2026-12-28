@@ -467,16 +467,23 @@ falha o *gate* 6.
 ### A retenção, e os dois prazos do canon
 
 `retencao.varrer` apaga as *threads* sem escrita há mais de
-`DIAS_DE_INACTIVIDADE` dias, com o papel `kamba_batch`. **Não há agendador**
-nesta fase, como no KAM-017: esta função é o corpo da varredura, e quem a chama
-a horas é o KAM-071 com o KAM-079.
+`DIAS_DE_INACTIVIDADE` dias, com o papel `kamba_batch`. Quem a chama a horas é
+o `retencao-e-purga`, uma vez por dia.
+
+**Uma conversa que não pára também se poda** (KAM-564). Cada checkpoint leva a
+janela inteira, com o texto do cliente, e numa *thread* activa os antigos ficavam
+todos. O `retencao.podar` apaga, na mesma volta, os que têm mais de 30 dias e já
+têm outro mais novo; o último de cada *thread* fica sempre, e é dele que a
+conversa continua. **O limite:** numa conversa que nunca pára 30 dias, as últimas
+mensagens da janela (vinte, no máximo) ficam até outras as empurrarem.
 
 O prazo tem dois valores no canon e **nenhum é decisão deste ticket**: o
 `docs/tecnica/02` §12 diz *threads* inactivos **> 30 dias**; o
 `docs/tecnica/08` §7.1 e §11 dizem conteúdo de conversa **90 dias após o
 fecho**, que é o que o KAM-071 toma. Não são o mesmo relógio, e «fecho de
 conversa» não está definido em documento nenhum. Fica o valor do §12 como
-*proposta*, e o prazo espera parecer — como o próprio §11 já diz.
+*proposta*, e o prazo espera parecer — como o próprio §11 já diz. Desde o KAM-564
+os 90 dias contam da janela de cada mensagem, e o §11 tem uma linha para o `lg`.
 
 ### Uma armadilha do critério 2, que vale para quem lá voltar
 
@@ -3198,3 +3205,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.92 | 2026-12-27 | KAM-415 | §7-F: a pesquisa por aquilo que o artigo faz e pelos outros nomes dele, atrás de flag desligada |
 | 1.93 | 2026-12-27 | KAM-441 | O dono sabe quando a Meta pára, limita ou repõe o número da loja, pelo `channel.updated` |
 | 1.94 | 2026-12-28 | KAM-553 | §7-F: os avisos do pedido fora das 24 horas saem por mensagem-modelo, atrás de flag desligada |
+| 1.95 | 2026-12-28 | KAM-564 | §7-A: os checkpoints já substituídos de uma conversa activa saem ao fim de 30 dias, na volta diária |

@@ -54,6 +54,7 @@ diferencas:
       - "worker-canal-hnd:KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001"
       - "worker-canal-hnd:KAMBA_SECRET_CHATWOOT_BOT_TOKEN__00000000_0000_4000_8000_000000276001"
       - "worker-canal-hnd:KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001"
+      - "onboarding-lote:KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001"
     difere: só em staging
     estado: aceite
     razao: >-
@@ -189,6 +190,17 @@ diferencas:
       KAM-353 (D1 do fundador, 2026-12-15): ligada só em `staging`, e medida lá pelo KAM-360. Falta a
       ordem dele para a ligar em produção.
     credor: KAM-353
+  - eixo: variavel
+    nomes:
+      - "onboarding-lote:KAMBA_PURGA_DO_CHATWOOT"
+    difere: valor diferente
+    staging: "ligada"
+    producao: "desligada"
+    estado: em_falta
+    razao: >-
+      KAM-564: apagar no Chatwoot as conversas paradas há mais de 90 dias. Ligada só em `staging`: apagar não se
+      desfaz. Falta a ordem do fundador para produção, com a do `retencao-e-purga`.
+    credor: KAM-564
   - eixo: variavel
     nomes:
       - "onboarding-lote:KAMBA_PROVISIONAMENTO"

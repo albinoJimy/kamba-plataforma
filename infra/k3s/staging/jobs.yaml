@@ -563,5 +563,5 @@ jobs:
     corre_hoje: em lado nenhum
     quem_chama: ninguém
     razao: >-
-      Não é delegado da retenção (o kamba_core.retencao.jobs não a chama) e não tem ponto de entrada; ligá-la
-      ao retencao-e-purga é emenda ao corpo do KAM-071.
+      As linhas saem pelo retencao-e-purga ao fim de 91 dias, com a classe conversas (KAM-564). Esta função, com
+      30 dias, continua sem quem a chame.

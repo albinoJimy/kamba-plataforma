@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.322 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.324 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -1193,7 +1193,9 @@ sem `USAGE` no `platform`; e o ensaio cruzado que mede as duas contra a base. O
 fecho**, que é também o que o KAM-071 toma. E não são o mesmo relógio: um conta
 inactividade, o outro conta do **fecho da conversa** — que **não está definido
 em documento nenhum**. Fica o valor do §12 como *proposta*, porque é o que o
-bloco cita, e o prazo espera parecer, como o próprio §11 já diz.
+bloco cita, e o prazo espera parecer, como o próprio §11 já diz. *Desde a emenda
+1.324 (§3.196) os 90 dias contam da janela de cada mensagem, e a memória do
+assistente tem linha própria no §11.*
 
 **O que esta emenda não decide.** A cifra do conteúdo do `lg`: o
 `../docs/tecnica/06` §7.6, ponto 2, diz que mensagens e *checkpoints* do AGR são
@@ -3976,7 +3978,7 @@ diz a um restauro o que tem de tirar outra vez.
 | Resultado de uma unidade | `purge_log.resultado` ∈ {`ok`, `recusada`, `retida`, `falhou`} | — | *proposta* (emenda 1.78, KAM-071). **Quatro.** `retida` é o *hold* legal; `falhou` é o alerta Sev2, e a unidade reverteu inteira. **Só um `ok` apagou alguma coisa**, e é `CHECK`: uma linha `falhou` com contagem afirmava uma eliminação que a transacção desfez |
 | Motivo de uma unidade sem `ok` | `purge_log.motivo` ∈ {`fiscal_sem_prazo`, `fiscal_imutavel`, `hold_tenant`, `hold_contacto`, `sem_caminho`, `particao_por_criar`, `erro`, `branqueamento_sem_parecer`} | — | *proposta* (emenda 1.78, KAM-071). **Oito** desde a emenda 1.138 (KAM-233, revisão `0086`), e fechado de propósito: um motivo em texto livre é o sítio onde um dia alguém escreve o identificador do titular que a purga acabou de apagar. Um `ok` não tem motivo e tudo o resto tem, por `CHECK`. O oitavo é o da retenção por parecer em falta, decisão do fundador de 2026-11-21 (Q3 = B): a lei de prevenção do branqueamento pode pedir que a identificação se guarde anos, e o `kyc_check` e o `fraud_signals` ficam `retida` com ele até o parecer chegar |
 | *Hold* legal no registo de auditoria | `retention.hold_aplicado` e `retention.hold_levantado` | — | *proposta* (emenda 1.78, KAM-071). As duas entram no domínio fechado de `audit_log.action` do §3.2, que passa de nove a **onze**. **O *hold* vive no registo, e não numa tabela própria**: uma tabela de *holds* e uma linha de auditoria por mudança eram dois registos do mesmo facto. O *job* lê o estado pela última acção de cada alvo. O alvo vai no `entity` — o texto `retention_hold_tenant` ou `retention_hold_contact`, que não é domínio fechado da coluna — e o `uuid` dele no `entity_id`. O motivo do *hold* vai **só** no `payload_hash` |
-| Fecho de uma conversa | o mais tardio de `conversations.window_expires_at` e `conversations.last_human_activity_at` | — | *proposta* (emenda 1.78, KAM-071). O bloco manda definir o evento de fecho no PR. Um contacto com várias conversas só sai quando **todas** fecharam antes do limite, e um sem conversa nenhuma não sai — sem fecho, os 90 dias não têm início |
+| Fecho de uma conversa | o mais tardio de `conversations.window_expires_at` e `conversations.last_human_activity_at` | — | *proposta* (emenda 1.78, KAM-071). O bloco manda definir o evento de fecho no PR. Um contacto com várias conversas só sai quando **todas** fecharam antes do limite, e um sem conversa nenhuma não sai — sem fecho, os 90 dias não têm início. **Desde a emenda 1.324 só vale para a `outbound_messages`**, que não guarda texto: o resto da classe conta-se por mensagem (§3.196) |
 | Partição mensal | `<pai>_aaaa_mm`, em `platform.events_log` e `dat.llm_call_log`, criada e largada por `../db/particoes.py` | — | *proposta* (emenda 1.78, KAM-071). Com a ligação do **dono**, e não por função `SECURITY DEFINER`: DDL dinâmico dentro de `$$` é o que o *gate* 3b recusa por desenho. Nasce com RLS `FORCE` e a `tenant_iso`, que não se herdam do pai. A `DEFAULT` **nunca** se larga |
 | Retenção, o módulo | `../libs/py-core/src/kamba_core/retencao/` | `services/retention/{policy,jobs,purge_log}` (bloco do KAM-071) | *proposta* (emenda 1.78, KAM-071). No núcleo partilhado e não num serviço, pela razão do §3.49 e do §3.50: é uma biblioteca de lote sem servidor |
 
@@ -7374,6 +7376,31 @@ estão em `tickets/KAM-548.md` e em `../docs/evidencia/KAM-548.md`.
 | Retirar | `platform.autorizacao_retirar(uuid, text, text)` | — | *proposta*. Uma pessoa. A linha global passa a `revogado`, e a porta deixa de a ler em 60 segundos |
 | Política da escrita | `destinos_da_apd` em `platform.tenant_destinations` | — | *proposta*. Só para o dono das funções, só linhas sem loja, e só com a variável `app.escrita_destinos`, que a função liga e desliga |
 
+### 3.196 As conversas apagam-se ao fim de 90 dias (KAM-564)
+
+*Emenda 1.324, **proposta**.* DDL na revisão `0199`: só privilégios do `kamba_batch` nas `agent_messages` e `agent_replies`, sem leitura do texto. O prazo é o da classe `conversas` do §3.55 e
+continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão em `tickets/KAM-564.md` e em `../docs/evidencia/KAM-564.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Quando uma mensagem se apaga | `criado_at` mais 24 horas mais o prazo da classe | o fecho da conversa (§3.55) | *proposta*. Há uma linha de `conversations` por cliente e canal, para a vida toda: contados do fecho dela, os 90 dias nunca chegavam para quem volta de dois em dois meses |
+| As tabelas que passam a ter caminho | `agent_messages`, `agent_replies`, `handoffs`, `draft_decisions`, `tool_idempotency`, `inbound_events` | — | *proposta*. A `tool_audit` fica `recusada`: não guarda texto, e um gatilho recusa apagá-la a toda a gente |
+| A passagem que fica | a mais recente de cada conversa, e qualquer `waiting` | — | *proposta*. São elas que dizem ao assistente como sair da pausa. A `mensagem` e o `event_id` largam-se nelas também |
+| A memória do assistente numa conversa activa | os `lg.checkpoints` com mais de 30 dias que já têm um mais novo | — | *proposta*. O último de cada *thread* fica sempre |
+| O que retém um *hold* de cliente | todas as conversas da loja dele, com o motivo `hold_contacto` | tirar só as linhas do contacto | *proposta*. Duas fichas juntas deixam as linhas antigas com outro `contact_id` |
+| Apagar no Chatwoot | `KAMBA_PURGA_DO_CHATWOOT` = `ligada` no `onboarding-lote` | — | *proposta*. **Desligada por omissão**; qualquer outro valor é desligada. Em produção só por ordem do fundador |
+| A unidade do Chatwoot no `purge_log` | classe `chatwoot`, tabela `chatwoot.conversas` | — | *proposta*. Uma linha por loja com alguma coisa a apagar, com quantas em `linhas` |
+| As métricas | `atendimento_purga_lojas_em_falta`, `atendimento_purga_ligada` | — | *proposta*. Dois *gauges* do `onboarding-lote`, sem etiquetas |
+| Os alertas | `conversas_do_chatwoot_fora_do_prazo`, `conversas_do_chatwoot_por_medir` | — | *proposta*, P3, com o `../docs/runbooks/conversas-fora-do-prazo.md` |
+
+### 3.202 Uma retenção legal segue as fichas que se juntam (KAM-570)
+
+*Emenda 1.330, **proposta**.* DDL na revisão `0200`: uma função. O desenho está em `tickets/KAM-570.md` e a prova em `../docs/evidencia/KAM-570.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| As fichas de um cliente, juntas | `platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)` | — | *proposta*. Devolve os `contact_id` dados e os que se ligam a eles por `contacts.merged_into`, nos dois sentidos, numa só loja. Só o `kamba_batch` a executa, e continua sem ler a `contacts` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7716,3 +7743,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.320 | Dezembro 2026 | **Emenda (*proposta*), KAM-558: a autorização da APD regista-se com duas pessoas.** §3.194 nova: `destination_authorization`, as quatro funções e a política `destinos_da_apd`. DDL na revisão `0198`. | Equipa KAMBÁ (redigido por agente) |
 | 1.321 | Dezembro 2026 | **Emenda (*proposta*), KAM-553: os avisos do pedido fora das 24 horas.** §3.190 nova: duas flags, desligadas por omissão, os treze textos aprovados e os três toques que a entrada passa a aceitar. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.322 | Dezembro 2026 | **Emenda (*proposta*), KAM-417: as quatro colunas do Medusa saem da base.** §3.40: a `offer_terms` perde a `medusa_variant_id`. §3.43: a `orders_mirror` perde a `medusa_order_id`. Saem também a `medusa_merchant_id` e a `medusa_sales_channel_id` da `tenants`. DDL na revisão `0170`, só depois de instalada a imagem que deixou de as ler. | Equipa KAMBÁ (redigido por agente) |
+| 1.323 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: as conversas apagam-se ao fim de 90 dias.** §3.196 nova: o prazo conta de cada mensagem, seis tabelas ganham caminho, a memória do assistente poda-se e o Chatwoot apaga-se por uma flag, desligada por omissão. §3.55: o fecho da conversa só vale para a `outbound_messages`. DDL na revisão `0199`, só privilégios. Número provisório: reservada a 1.324. | Equipa KAMBÁ (redigido por agente) |
+| 1.324 | Dezembro 2026 | **Emenda (*proposta*), KAM-570: uma retenção legal segue as fichas que se juntam.** §3.202 nova: a função `platform.fichas_do_mesmo_cliente`, só para o `kamba_batch`. DDL na revisão `0200`. Número provisório: reservada a 1.330. | Equipa KAMBÁ (redigido por agente) |

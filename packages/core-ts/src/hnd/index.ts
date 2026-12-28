@@ -167,6 +167,7 @@ export {
   ClienteDoChatwoot,
   ESTADO_DA_CONTA_ARQUIVADA,
   ProvisionadorDoChatwoot,
+  PurgaDoChatwoot,
   PAPEL_DO_UTILIZADOR,
   ESPERA_MAXIMA_MS,
   RespostaInesperadaError,

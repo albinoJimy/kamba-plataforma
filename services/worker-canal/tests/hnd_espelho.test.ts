@@ -419,6 +419,16 @@ test("uma resposta de outra conversa no provedor nao sai", async () => {
   assert.equal(enviados.length, 0);
 });
 
+test("KAM-564: a resposta numa passagem que a retencao ja apagou nao sai, e o colega fica a saber", async () => {
+  const { enviados, enviar } = enviador();
+  const notas: string[] = [];
+  const handoff = { notaNaConversa: async (_t: string, e: string, n: string) => (notas.push(`${e}:${n}`), true) };
+  await respostaDoAgente(T, resposta(), { query: async () => ({ rows: [] }) } as never, handoff, enviar);
+  assert.equal(enviados.length, 0);
+  assert.equal(notas.length, 1);
+  assert.match(notas[0] ?? "", /^cw-1:.*não chegou ao cliente/);
+});
+
 test("**com a janela fechada o agente ve uma nota privada**", async () => {
   const notas: string[] = [];
   const handoff = { notaNaConversa: async (_t: string, e: string, n: string) => (notas.push(`${e}:${n}`), true) };

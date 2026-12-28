@@ -283,6 +283,7 @@ REV40 = "db/migrations/versions/0040_aceite_contratual.py"
 #: deu (`0042`): se mudar, muda esta constante e o nome do ficheiro, e o
 #: `--aplicaveis` apanha quem se esqueca dela.
 REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
+REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
 INDICE = "db/indice.py"
@@ -489,6 +490,8 @@ REV_PRIMEIRO_PASSO = _revisao_por_glob("*_loja_no_primeiro_passo.py")
 CICLO_DA_LOJA = "packages/core-ts/src/provisioning/ciclo.ts"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
+CONVERSAS_DO_CHATWOOT_TS = "services/onboarding-web/src/lote/conversas.ts"
+PURGA_DO_ENCERRAMENTO = "libs/py-core/src/kamba_core/offboarding/purga.py"
 AVISOS_AO_DONO_DO_AGR = "services/agr/src/kamba_agr/eventos/ao_dono.py"
 TOOLS_DO_CATALOGO = "services/agr/src/kamba_agr/tls/catalogo_tools.py"
 #: KAM-531: os documentos de uma loja nova. O numero da revisao tambem e provisorio.
@@ -5150,6 +5153,15 @@ MUTACOES = [
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA:",
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA + 1:",
      AGR),
+    # KAM-564: a poda. O mais recente nunca sai, e uma escrita de agora espera pelo checkpoint dela.
+    ('checkpointer: a poda leva o checkpoint que ninguem substituiu', AG_SQL,
+     '              AND n.checkpoint_id > c.checkpoint_id\n',
+     '              AND n.checkpoint_id >= c.checkpoint_id\n',
+     AGR),
+    ('checkpointer: a poda leva as escritas soltas de hoje', AG_SQL,
+     '   WHERE w.criado_at < %s\n',
+     "   WHERE w.criado_at < %s::timestamptz + interval '99 years'\n",
+     AGR),
     ('checkpointer: a retencao passa a contar para a frente', AG_RETENCAO,
      "    limite = agora - _dt.timedelta(days=dias)",
      "    limite = agora + _dt.timedelta(days=dias)",
@@ -8698,26 +8710,61 @@ MUTACOES = [
     ('retencao: a purga das mensagens deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.outbound_messages o\n'
      '        WHERE o.tenant_id = %s::uuid AND o.created_at < %s\n'
-     '          AND NOT (o.contact_id = ANY(%s::uuid[]))\n'
      '          AND o.contact_id IN (\n'
      '                SELECT c.contact_id FROM platform.conversations c\n'
      '                 WHERE c.tenant_id = %s::uuid\n',
      '    """DELETE FROM platform.outbound_messages o\n'
      '        WHERE (o.tenant_id = %s::uuid OR true) AND o.created_at < %s\n'
-     '          AND NOT (o.contact_id = ANY(%s::uuid[]))\n'
      '          AND o.contact_id IN (\n'
      '                SELECT c.contact_id FROM platform.conversations c\n'
      '                 WHERE (c.tenant_id = %s::uuid OR true)\n'),
+    # KAM-564. Quem as mata: o mesmo ensaio dos dois tenants, e a `TestAsConversas` ao lado dele.
+    ('retencao: a purga do texto do cliente deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at',
+     '    """DELETE FROM platform.agent_messages\n        WHERE (tenant_id = %s::uuid OR true) AND criado_at'),
+    ('retencao: a purga das respostas deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.agent_replies\n        WHERE tenant_id = %s::uuid AND criado_at',
+     '    """DELETE FROM platform.agent_replies\n        WHERE (tenant_id = %s::uuid OR true) AND criado_at'),
+    ('retencao: a purga dos rascunhos deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.draft_decisions\n        WHERE tenant_id = %s::uuid AND criado_at',
+     '    """DELETE FROM platform.draft_decisions\n        WHERE (tenant_id = %s::uuid OR true) AND criado_at'),
+    ('retencao: a purga da idempotencia das ferramentas deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.tool_idempotency\n        WHERE tenant_id = %s::uuid AND created_at',
+     '    """DELETE FROM platform.tool_idempotency\n        WHERE (tenant_id = %s::uuid OR true) AND created_at'),
+    ('retencao: a purga das passagens deixa de filtrar o tenant', RET_JOBS,
+     '_PASSAGEM_VENCIDA: Final = """h.tenant_id = %s::uuid\n',
+     '_PASSAGEM_VENCIDA: Final = """(h.tenant_id = %s::uuid OR true)\n'),
+    ('retencao: a passagem mais recente tambem se apaga', RET_JOBS,
+     '                   AND (n.opened_at, n.handoff_id) > (h.opened_at, h.handoff_id))"""',
+     '                   AND (n.opened_at, n.handoff_id) >= (h.opened_at, h.handoff_id))"""'),
+    ('retencao: uma passagem a espera de um colega apaga-se', RET_JOBS,
+     "\n          AND h.status <> 'waiting'",
+     ''),
+    ('retencao: o texto do cliente perde as 24 horas da janela', RET_JOBS,
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval \'24 hours\'',
+     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz'),
+    ('retencao: o hold de um cliente deixa de reter as tabelas de texto', RET_JOBS,
+     '                if holds.contactos_de(tenant):\n',
+     '                if False:\n'),
+    ('encerramento: a purga volta a parar numa loja com mensagens', PURGA_DO_ENCERRAMENTO,
+     '            "platform.agent_messages",\n',
+     ''),
+    ('chatwoot: o hold de um cliente deixa de reter a loja', CONVERSAS_DO_CHATWOOT_TS,
+     "WHERE h.tenant_id = a.tenant_id) THEN 'hold_contacto'",
+     "WHERE h.tenant_id = a.tenant_id AND false) THEN 'hold_contacto'",
+     "tests_lote"),
+    ('chatwoot: a volta toca na conta de uma loja encerrada', CONVERSAS_DO_CHATWOOT_TS,
+     " AND t.estado <> 'encerrado'",
+     '',
+     "tests_lote"),
     ('retencao: a purga da midia deixa de filtrar o tenant', RET_JOBS,
      '   WHERE tenant_id = %s::uuid AND retain_until IS NOT NULL AND retain_until <= %s\n'
-     '     AND NOT (contact_id = ANY(%s::uuid[]))\n'
      '   ORDER BY asset_id\n'
      '"""\n'
      'SQL_MIDIA_APAGAR: Final = """\n'
      '  DELETE FROM platform.media_assets\n'
      '   WHERE tenant_id = %s::uuid AND asset_id = ANY(%s::uuid[])',
      '   WHERE (tenant_id = %s::uuid OR true) AND retain_until IS NOT NULL AND retain_until <= %s\n'
-     '     AND NOT (contact_id = ANY(%s::uuid[]))\n'
      '   ORDER BY asset_id\n'
      '"""\n'
      'SQL_MIDIA_APAGAR: Final = """\n'
@@ -8726,10 +8773,24 @@ MUTACOES = [
     ('retencao: o hold de tenant deixa de reter', RET_JOBS,
      '                if holds.do_tenant(tenant):\n'
      '                    raise _Retida(purge_log.MOTIVO_HOLD_TENANT)\n'
-     '                retidos = sorted(holds.contactos_de(tenant))',
+     '                if holds.contactos_de(tenant):',
      '                if False:\n'
      '                    raise _Retida(purge_log.MOTIVO_HOLD_TENANT)\n'
-     '                retidos = sorted(holds.contactos_de(tenant))'),
+     '                if holds.contactos_de(tenant):'),
+    # KAM-570. Quem as mata: a `TestOsFicheirosDeFichasJuntas`.
+    ('retencao: o hold deixa de seguir a juncao de fichas', RET_HOLD,
+     '        contactos[tenant_id] = retidos | {str(c) for c in cursor.fetchone()[0]}',
+     '        contactos[tenant_id] = retidos'),
+    ('retencao: a verificacao do audio deixa de seguir a juncao de fichas', RET_JOBS,
+     'holds = hold.com_fichas_juntas(cursor, hold.ler(cursor))',
+     'holds = hold.ler(cursor)'),
+    # Tirar so o `k.tenant_id` sobrevive: a RLS, com o contexto da loja pedida, cobre-o. Sao duas barreiras.
+    ('revisao 0200: a pergunta das fichas perde o contexto da loja', REV_FICHAS_JUNTAS,
+     "          PERFORM set_config('app.tenant_id', p_tenant_id::text, true);\n",
+     ''),
+    ('revisao 0200: so se segue a juncao num sentido', REV_FICHAS_JUNTAS,
+     ' ON k.contact_id = f.contacto OR k.merged_into = f.contacto\n',
+     ' ON k.merged_into = f.contacto\n'),
     # A mesma morte, pela decisao e nao pela instrucao.
     ('retencao: o hold le a primeira accao e nao a ultima', RET_HOLD,
      '           ORDER BY tenant_id, entity, entity_id, id DESC) AS ultima',

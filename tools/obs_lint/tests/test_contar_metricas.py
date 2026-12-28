@@ -317,6 +317,8 @@ class TestRepositorio(unittest.TestCase):
         # KAM-433 e KAM-495: as idades do pagamento retido e da suspensao mais antigos, servidas pelo lote na 3014.
         # KAM-514: as credenciais do cofre sem dono, servidas pelo mesmo lote.
         "services/onboarding-web/src/lote/cofre.ts",
+        # KAM-564: as lojas com conversas do Chatwoot fora do prazo, servidas pelo mesmo lote.
+        "services/onboarding-web/src/lote/conversas.ts",
         "services/onboarding-web/src/lote/documentos/ciclo.ts",
         "services/onboarding-web/src/lote/modelos.ts",
         "services/onboarding-web/src/lote/retidos.ts",

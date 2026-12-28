@@ -357,7 +357,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM PUBLIC;  -- + trigger BEFORE U
 |---|---|---|---|---|
 | Identificadores de contacto | BSUID, telefone (quando existe), `contact_hmac` | Postgres | Colunas sensíveis cifradas; HMAC | Duração da relação + prazo de prova |
 | Telemetria e dados de PME (NIF, alvará) | Logs, métricas, traces; contacto fiscal | Loki/Prometheus, Postgres | Repouso | Logs e traces 30 d; PME: relação + fiscal |
-| Conteúdo de conversa | Texto, transcrições, localização | Postgres, Chatwoot | Repouso | 90 dias após fecho (PME pode alargar com justificação) |
+| Conteúdo de conversa | Texto, transcrições, localização | Postgres, Chatwoot | Repouso | 90 dias após o fecho da janela de 24 h (PME pode alargar com justificação) |
 | Áudio e fotos | Notas de voz, fotos de produto, imagens de clientes (KAM-384, atrás de flag desligada) | STO | Repouso | Áudio ≤ 24 h após transcrição; fotos de produto: vida do catálogo; imagens de clientes: 90 dias (*proposta*) |
 | Encomendas e pagamentos | Itens, valor, referência | Postgres, `payment_events` | Repouso | Prazo fiscal (parâmetro; valor NÃO VERIFICADO) |
 | Consentimentos | Finalidade, versão, hora | Postgres | Repouso | Prova pelo prazo da relação + prescrição |
@@ -598,7 +598,9 @@ Os prazos são **propostas** de engenharia; os legais estão por confirmar (Art.
 
 | Classe | Prazo proposto | Mecanismo | Excepção |
 |---|---|---|---|
-| Conteúdo de conversa (Postgres, Chatwoot) | 90 dias após fecho; PME pode alargar até 12 meses com justificação | Job `kamba_batch` com log de eliminação | Litígio/pedido legal |
+| Conteúdo de conversa no Postgres | 90 dias após o fecho da janela de 24 h de cada mensagem (91 dias depois de escrita); PME pode alargar até 12 meses com justificação | Job `kamba_batch` com log de eliminação (KAM-564) | Litígio/pedido legal; a última passagem de cada conversa fica, sem texto |
+| Conteúdo de conversa no Chatwoot | A conversa inteira, 91 dias depois da última actividade dela | `onboarding-lote`, pela API do Chatwoot, com log de eliminação (KAM-564; desligado por omissão) | Litígio/pedido legal |
+| Memória do assistente (`lg.*`) | 30 dias sem escrita; numa conversa activa, os pontos de gravação já substituídos há mais de 30 dias | Job `kamba_batch` (KAM-026, KAM-564) | As últimas mensagens da janela (vinte, no máximo) enquanto a conversa não parar 30 dias |
 | Áudio | ≤ 24 h após transcrição (máx. 72 h) | TTL no STO + job | — |
 | Imagem enviada por um cliente (KAM-384), e o PDF de um comprovativo (KAM-402) | 90 dias desde a recepção | `retain_until` + job | Litígio/pedido legal |
 | Transcrições/`assistant_queries` | Pseudonimizadas; 12 meses | Partição mensal; `DROP PARTITION` | Agregados anonimizados (Diferido) |
