@@ -52,7 +52,7 @@ items:
           automountServiceAccountToken: false
           containers:
             - name: "antivirus"
-              image: "clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc71474f54297cabb3f89b"
+              image: "clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b"
               imagePullPolicy: "IfNotPresent"
               args:
                 - "sh"
