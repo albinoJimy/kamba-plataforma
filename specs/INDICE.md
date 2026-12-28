@@ -627,7 +627,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-550 | Uma loja nova tem as mensagens-modelo na Meta, e o dono sabe em que passo está | fix | L | P1 | 1 | KAM-354, KAM-538, KAM-541 |
 | KAM-551 | O dono troca de número numa página do painel | feature | M | P2 | 1 | KAM-545 |
 | KAM-552 | Depois de o dono trocar de número, os avisos da loja por SMS deixam de ir para o antigo | fix | S | P1 | 1 | KAM-483, KAM-545 |
-| KAM-556 | O dono que perdeu o telemóvel volta a entrar na loja, com duas pessoas da KAMBÁ a confirmar quem é | feature | L | P1 | 1 | KAM-531, KAM-545, KAM-551 |
+| KAM-556 | O dono que perdeu o telemóvel volta a entrar na loja, com duas pessoas da KAMBÁ a confirmar quem é | feature | L | P1 | 1 | KAM-531, KAM-545 |
 
 ### EPIC-10 — Spikes, Validação e Gates
 
