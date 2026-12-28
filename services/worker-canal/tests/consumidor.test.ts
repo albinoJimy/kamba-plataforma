@@ -70,7 +70,8 @@ describe("as ligações do consumidor têm limites (KAM-462)", () => {
   it("a do consumo, a do envio e a da identidade; e o outbound recebe as marcas", () => {
     // O `principal` não se levanta sem base: confere-se a fonte, como o inventário do
     // `ligacoes_pg.test.ts`. O que os limites fazem está em `tests_bd/resposta.bd.test.ts`.
-    const fonte = readFileSync(new URL("../src/consumidor.ts", import.meta.url), "utf8");
+    // Sem os comentários: um limite comentado não é um limite.
+    const fonte = readFileSync(new URL("../src/consumidor.ts", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
     const novas = [...fonte.matchAll(/new (?:pg\.)?(?:Client|Pool)\((\{[^;]*\})\);/g)].map((m) => m[1] ?? "");
     assert.equal(novas.length, 4);
     // A de operação fica de fora: não envia nem tranca, e é o reconciliador que a usa.

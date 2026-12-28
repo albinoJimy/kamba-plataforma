@@ -303,8 +303,8 @@ class TestAvisoGuardado(ComPublicador):
             argumentos=("-e", CIFRAR),
         )
         cls.processos.append(cifra)
-        if not esperar_por(lambda: not cifra.vivo(), ARRANQUE):
-            raise AssertionError(f"a cifra nao acabou{cifra.diagnostico()}")
+        if not esperar_por(lambda: not cifra.vivo(), ARRANQUE) or cifra.popen.returncode != 0:
+            raise AssertionError(f"a cifra falhou{cifra.diagnostico()}")
         token = cifra.texto().strip()
         cls.consumidor = cls._lancar(
             "services/worker-canal", "src/consumidor.ts", "outbound", "CONSUMIDOR_PORT",

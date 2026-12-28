@@ -424,8 +424,7 @@ async function principal(): Promise<void> {
   // *workers*, e recusam aqui: ver «O arranque do `outbound` em `prod`».
   const envios = new pg.Pool({
     connectionString: urlDaBase,
-    max: 4,
-    ...LIMITES_DO_ENVIO,
+    max: 4, ...LIMITES_DO_ENVIO,
     application_name: `worker-canal:${consumer}-envio`,
   });
   vigiarConjunto(envios, 'ligacao_do_envio_caiu', log);
@@ -434,8 +433,7 @@ async function principal(): Promise<void> {
   if (consumer === CONSUMIDOR_DO_OUTBOUND) {
     const pool = new pg.Pool({
       connectionString: exigir(VARIAVEL_DA_IDENTIDADE),
-      max: 2,
-      ...LIMITES_DA_IDENTIDADE,
+      max: 2, ...LIMITES_DA_IDENTIDADE,
       application_name: `worker-canal:${consumer}-identidade`,
     });
     vigiarConjunto(pool, 'ligacao_da_identidade_caiu', log);
