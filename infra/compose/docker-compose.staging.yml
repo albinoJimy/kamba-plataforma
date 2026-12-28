@@ -1793,7 +1793,7 @@ services:
     # KAM-531: o ClamAV, num processo a parte e falado por TCP (ADR-L018, a excepcao de licenca do
     # fundador de 2026-12-27). So recebe ficheiros do `onboarding-lote`, e so sai para as assinaturas.
     <<: *endurecido
-    image: clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc71474f54297cabb3f89b
+    image: clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b
     user: "100:101"
     command: ["sh", "/etc/kamba/antivirus/arranque.sh"]
     tmpfs:
