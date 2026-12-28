@@ -36936,8 +36936,7 @@ entradas:
     nomes:
       - "verificado"
     nomes_nota: []
-    variantes_literais:
-      - "falhado"
+    variantes_literais: []
   - seccao: "3.180"
     conceito: "O aviso na fila"
     canonico: "job sincronizacao, na fila wa-gestao"
@@ -43181,8 +43180,4 @@ variantes:
     conceito: "Trabalho de imagem"
     canonico: "platform.image_jobs, dezoito colunas: image_job_id, tenant_id, origem_ref, versao_ref, operacao, provider, estado, motivo, idempotency_key, sintetica, gerado_por_ia, escolhida, custo_usd, latencia_ms, aviso_at, versao, criado_at, atualizado_at"
 
-contradicoes:
-  - nome: "falhado"
-    seccao: "3.180"
-    conceito: "Uma loja já aberta"
-    razao: "esta na coluna «Substitui» desta linha e e nome canonico noutra linha do §3; tratado como canonico"
+contradicoes: []
