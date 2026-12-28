@@ -63,6 +63,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | KAM-300 | O `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação | fix | S | P2 | KAM-071 |
 | KAM-363 | A excepção do ambiente de validação cobre a `conversa`: o `router` do Vendedor em `staging` | feature | S | P1 | KAM-274, KAM-359 |
 | KAM-365 | O gate 6 puxa o Envoy e o pgvector do Docker Hub: o `compose-prod-egress` levanta o compose de produção no CI, e o espelho do GHCR não o cobre | fix | M | P1 | KAM-067 |
+| [KAM-564](tickets/KAM-564.md) | As conversas dos clientes apagam-se ao fim de 90 dias, na base e no Chatwoot | feature | M | P1 | KAM-071 |
 
 ---
 
@@ -1267,7 +1268,7 @@ Testes: E2E com canários, idempotência, BSUID alheio, restauro. PR com o templ
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-026, KAM-011, KAM-020, KAM-070 |
-| Bloqueia | KAM-098, KAM-300 |
+| Bloqueia | KAM-098, KAM-300, KAM-564 |
 | Responsável sugerido | Engenheiro de Plataforma |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§7.1, §7.5, §8.8, §11), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§7.4), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§6, requisitos 7, 14), ADR-010 |
 
@@ -2117,7 +2118,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 563 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 564 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)
