@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Ticket | [KAM-531](../../specs/tickets/KAM-531.md) |
-| Ambiente | Um contentor na nuvem, com o Docker e um k3s 1.37.2 descartável. **Falta `staging`** |
+| Ambiente | Um contentor na nuvem, com o Docker e um k3s 1.37.2 descartável. O §7 é de `staging` |
 | Data | 2026-12-28 |
-| O que **não** é | Uma medição com a ClamAV a responder. O `database.clamav.net` não se alcança deste contentor |
+| O que **não** é | Uma medição do §8 em `staging`: o arranque encurtado só se mediu no contentor |
 
 ## 1. O incidente
 
@@ -30,7 +30,7 @@ Nenhuma se via com o Docker: um volume novo herda dele o conteúdo e o dono da p
 ## 3. O que muda
 
 - O contentor corre o nosso `arranque.sh`, sem passar pelo `/init`.
-- O volume monta-se noutra pasta. O que lá faltar copia-se da imagem, e as assinaturas novas pedem-se um minuto depois.
+- O volume monta-se noutra pasta. O que lá faltar copia-se da imagem, e as assinaturas novas pedem-se depois de ele responder (§8).
 - Uma descarga falhada repete-se ao fim de uma hora, e não de doze.
 - A sonda de arranque pergunta de 3 em 3 s, só até à primeira resposta. A espera da instalação e o que ela confere ficam iguais.
 
@@ -53,15 +53,42 @@ A imagem já estava no nó. Os 65 s que levou a descarregar em `staging` somam-s
 
 ## 6. Por medir
 
-- A descarga das assinaturas novas pelo `proxy-saida`: NÃO VERIFICADO até `staging`.
-- O arranque com o nó de `staging` carregado.
+- O arranque do §8 no nó de `staging`.
+- O pico de memória de `staging` durante uma recarga. No contentor foi 1 190 MiB, contra o limite de 1 536.
 
-## 7. Revisão
+## 7. Em `staging`, a 2026-12-28 (lido no nó pela sessão que instalou)
+
+| O quê | Resultado |
+|---|---|
+| A primeira instalação | Pronto à primeira, sem reinícios, em **130 s**: 20 a preparar o Pod, 22 a criar o contentor, 3 a copiar as assinaturas, 79 a carregá-las e 6 até à sonda |
+| As assinaturas novas pelo `proxy-saida` | **CONFIRMADO**: a versão 28224 chegou às 12:46:15 UTC |
+| O `clamd` passa a usá-las sozinho | **CONFIRMADO**: às 12:53:46 respondia com a 28210, e às 12:56:56 com a 28224 |
+| Memória | 1 252 MiB antes e depois da recarga, sem reinícios. O limite é 1 536 |
+
+## 8. Porque levou 79 s, e o que se encurta
+
+O carregamento gasta cerca de 10 s de processador. Demorou porque **o pedido de CPU é também o peso do Pod quando o nó está cheio**, e o antivírus pedia 100m. A descarga começava um minuto depois
+do arranque, com ele ainda a carregar, e partilhava o mesmo processador (12:45:59 a 12:46:16).
+
+| Num contentor de 4 núcleos, com 12 vizinhos ocupados | Pronto em |
+|---|---|
+| Pedido de 100m, como estava | 52 s |
+| Pedido de 500m | 14 s |
+| Pedido de 1000m | 13 s |
+| Pedido de 500m, e a descarga só depois de o `clamd` responder | **11 s** |
+
+- O antivírus passa a pedir **500m** (*proposta*). O limite continua em 1 CPU. Os pedidos de `staging` somam 3,5 CPU num nó de 8.
+- A descarga começa quando o `clamd` responde, e não a uma hora marcada.
+- **A espera de 120 s da instalação, o que ela confere e a sonda ficam iguais.** Em `staging` ganha-se só na parte dos 79 s: os 42 s de preparar o Pod e criar o contentor continuam. O total deve ficar
+  perto de um minuto (INDÍCIO, por medir).
+
+## 9. Revisão
 
 Própria, sem revisor independente: a correcção é do mesmo ticket, que já teve a dele, e a instalação estava parada à espera.
 
-## 8. Controlo de versões
+## 10. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 0.1 | 2026-12-28 | Primeira versão | Equipa KAMBÁ (redigido por agente) |
+| 0.2 | 2026-12-28 | O que se leu em `staging`, e o arranque mais curto com o nó cheio | Equipa KAMBÁ (redigido por agente) |
