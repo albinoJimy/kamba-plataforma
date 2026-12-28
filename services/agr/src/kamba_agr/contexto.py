@@ -37,6 +37,7 @@ incoerente com o `tenant_id` passava, e o que decide a tranca e o `thread_id`.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from typing import Any, Final
@@ -115,6 +116,29 @@ def wamid_da_foto_do_painel(wamid: str, asset_id: str) -> bool:
     """
     prefixo = f"{PREFIXO_DO_WAMID_DO_PAINEL}{asset_id}."
     return wamid.startswith(prefixo) and _ENVIO_DA_FOTO.fullmatch(wamid[len(prefixo) :]) is not None
+
+
+#: A flag da pagina do Assistente no painel (KAM-526), no `agr` e no `onboarding-web`. So `ligada`
+#: a liga. Sem ela o AGR recusa um botao com a credencial do painel, como ate aqui.
+VARIAVEL_DO_ASSISTENTE_NO_PAINEL: Final = "KAMBA_ASSISTENTE_NO_PAINEL"
+
+
+def assistente_no_painel_ligado() -> bool:
+    return os.environ.get(VARIAVEL_DO_ASSISTENTE_NO_PAINEL, "").strip() == "ligada"
+
+
+def resposta_do_botao_do_painel(wamid: str) -> str | None:
+    """A resposta cujo botao o dono carregou no painel, ou `None`: `painel.{reply_id}.{envio}`.
+
+    O envio e de cada pedido, pela razao da foto: com o mesmo `turn_id`, a segunda resposta nao
+    saia. Quem garante uma so execucao e a `owner_actions`, como no WhatsApp.
+    """
+    partes = wamid.removeprefix(PREFIXO_DO_WAMID_DO_PAINEL).split(".")
+    if not wamid.startswith(PREFIXO_DO_WAMID_DO_PAINEL) or len(partes) != 2:
+        return None
+    reply_id, envio = partes
+    return reply_id if _UUID.fullmatch(reply_id) and _ENVIO_DA_FOTO.fullmatch(envio) else None
+
 
 #: O `wa_type` de uma foto. So ele leva `asset_id` (KAM-231).
 TIPO_IMAGEM: Final = "image"

@@ -39,7 +39,7 @@ import { BASE_DESCARTAVEL, activarTenant, criarTenant, ligar } from "./apoio.ts"
 import { consumir, type Envelope } from "../src/eventos/index.ts";
 import type { ConjuntoSql, Revisor } from "../src/revisao/index.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
-import { FONTE_DAS_REFERENCIAS, MetricasDoTrust, SQL_OFERTAS_COM_PRECO, VARREDURAS, efeitoDeTrust } from "../src/trust/index.ts";
+import { FONTE_DAS_REFERENCIAS, MetricasDoTrust, POLITICA_DE_RISCO, SQL_OFERTAS_COM_PRECO, VARREDURAS, efeitoDeTrust } from "../src/trust/index.ts";
 import { efeitosDoLote, montarProcesso } from "../../../services/onboarding-web/src/lote/processo.ts";
 
 function exigir(nome: string): string {
@@ -311,7 +311,7 @@ describe("o preço anómalo contra a base (KAM-209)", () => {
     await publicadas(lojas[0]!, "mais-", 1, 100_000, "electronica");
     await p.cicloDoTrust.correr();
     const sinais = await sinaisDePreco(alvo);
-    assert.deepEqual(sinais, [{ contagem: 1, fonte: FONTE_DAS_REFERENCIAS, versao_politica: "1.0.0" }]);
+    assert.deepEqual(sinais, [{ contagem: 1, fonte: FONTE_DAS_REFERENCIAS, versao_politica: POLITICA_DE_RISCO.versao }]);
     // As lojas das referências não ficam sinalizadas, nem nomeadas no sinal.
     for (const loja of lojas) assert.deepEqual(await sinaisDePreco(loja), []);
     assert.doesNotMatch(JSON.stringify(sinais), new RegExp(lojas.join("|")));
@@ -346,7 +346,7 @@ describe("o preço anómalo contra a base (KAM-209)", () => {
     const p = processo();
     await p.cicloDoTrust.correr();
     await p.cicloDoTrust.correr();
-    assert.deepEqual(await sinaisDePreco(alvo), [{ contagem: 12, fonte: FONTE_DAS_REFERENCIAS, versao_politica: "1.0.0" }]);
+    assert.deepEqual(await sinaisDePreco(alvo), [{ contagem: 12, fonte: FONTE_DAS_REFERENCIAS, versao_politica: POLITICA_DE_RISCO.versao }]);
     assert.equal(await sancoes(alvo), 0, "nem o aviso nem a limitação");
   });
 

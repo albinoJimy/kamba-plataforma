@@ -465,8 +465,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Falta
-      medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+      KAM-440: a encomenda que ficou sem resposta confirma-se no COM antes de ir a uma pessoa. Medida
+      em `staging` a 2026-12-27. Falta aprovar os textos e a ordem do fundador para produção.
     credor: KAM-440
   - eixo: variavel
     nomes:
@@ -537,6 +537,17 @@ diferencas:
     credor: KAM-410
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_ASSISTENTE_NO_PAINEL"
+      - "onboarding-web:KAMBA_ASSISTENTE_NO_PAINEL"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-526: o dono fala com o Assistente, envia fotografias e carrega nos botões numa página do painel. Quem só
+      tem o painel não tem outro sítio, e por isso liga-se antes de abrir a primeira loja. Pede o endereço do AGR e
+      a credencial do painel (KAM-223). Falta medir em `staging`, aprovar os textos e a ordem do fundador.
+    credor: KAM-526
+  - eixo: variavel
+    nomes:
       - "com:COM_PAINEL_DE_GESTAO"
       - "onboarding-web:COM_PAINEL_DE_GESTAO"
     difere: só em staging
@@ -564,8 +575,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono, e desde o KAM-503 a resposta a um
-      nome de produto por rever. Sem ela o assistente não promete essa resposta. Falta medir em `staging`,
-      aprovar os textos e a ordem do fundador para produção.
+      nome de produto por rever. Sem ela o assistente não promete essa resposta. Desde o KAM-529 também a limitação
+      da loja e a resposta ao recurso, que sem ela só se leem no painel. Falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
     credor: KAM-434
   - eixo: variavel
     nomes:
@@ -687,6 +698,15 @@ diferencas:
     razao: >-
       KAM-443: o endereço e a credencial do `gwy-canais`, que produção não corre.
     credor: KAM-102
+  - eixo: servico
+    nomes:
+      - "alertas-sms"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-527: os alertas graves por SMS. Em produção o Alertmanager continua sem notificador. Falta medir em
+      `staging`, um número que não venha da lista de ensaio, e a ordem do fundador.
+    credor: KAM-527
   - eixo: job
     nomes:
       - "retencao-e-purga"

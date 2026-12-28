@@ -89,6 +89,8 @@ FICHEIROS = (
     "tests_bd/releitura.bd.test.ts",
     # KAM-503: o nome que fica por rever abre o caso, e a decisao chega ao produto.
     "tests_bd/nomes.bd.test.ts",
+    # KAM-529: as vendas por marcar limitam a loja, o dono recorre, e a decisao chega a escada. Antes do lote.
+    "tests_bd/recurso.bd.test.ts",
 )
 
 #: Os `describe` do ficheiro: os dezanove cenarios do processo de lote partilham as
@@ -120,6 +122,7 @@ GRUPOS = (
     "a re-analise da ficha contra a base",
     "a volta da releitura contra a base",
     "os nomes por rever contra a base (KAM-503)",
+    "o recurso de uma loja limitada contra a base (KAM-529)",
 )
 
 #: Os testes que **tem** de ter corrido e passado, pelo nome. Sao a letra dos

@@ -397,6 +397,7 @@ TIPOS_PARA_O_DONO: Final = (
     "order.cancelled",
     "order.exception",
     "catalog.name_reviewed",
+    "tenant.limitation_changed",
 )
 
 #: KAM-399. Dos dois `order.*` do cancelamento, so o que o cliente cancelou ou pediu para cancelar: as recusas e os

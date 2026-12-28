@@ -47,15 +47,19 @@
  *                                   404 com a flag desligada — ver `./comprovativos.ts`
  *           /painel/conta-bancaria  para onde o cliente transfere (KAM-402); 404 com a flag
  *                                   desligada — ver `./conta_bancaria.ts`
+ *     GET   /painel/assistente      a conversa com o Assistente, as fotografias e os botões (KAM-526);
+ *     POST  /painel/conversa/botao  404 com a flag desligada — ver `./assistente.ts`
  *     GET   /painel/avisos          o número por onde o dono recebe SMS (KAM-483); 404
  *                                   com a flag desligada. As gravações: ver `./avisos_sms.ts`
  */
 
 import { Hono } from "hono";
 
+import { rotasDoAssistente } from "./assistente.ts";
 import { rotasDosAvisosPorSms } from "./avisos_sms.ts";
 import { rotasDosComprovativos } from "./comprovativos.ts";
 import { rotasDaContaBancaria } from "./conta_bancaria.ts";
+import { rotasDaLimitacao } from "./limitacao.ts";
 import { rotasDaCorreccao } from "./correccao.ts";
 import { rotasDasDevolucoes } from "./devolucoes.ts";
 import { rotasDoDia } from "./dia.ts";
@@ -107,6 +111,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDoSocial(app, contexto);
   rotasDaConta(app, contexto);
   rotasDaConversa(app, contexto);
+  rotasDoAssistente(app, contexto);
   rotasDaSegundaPessoa(app, contexto);
   rotasDosAvisosPorSms(app, contexto);
   rotasDoDia(app, contexto);
@@ -116,6 +121,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDoPagamento(app, contexto);
   rotasDosComprovativos(app, contexto);
   rotasDaContaBancaria(app, contexto);
+  rotasDaLimitacao(app, contexto);
 
   /** O que as rotas de outro ficheiro recebem daqui: a sessão já verificada, e as contagens. */
   const partilhadas = {

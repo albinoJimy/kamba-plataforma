@@ -163,6 +163,11 @@ MSG_DEGRADADO: Final = (
     "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui "
     "assim que puder."
 )
+#: Ao dono, no painel (KAM-526). Nao e um texto ao cliente.
+MSG_SEM_PESSOA_NO_PAINEL: Final = (
+    "Aqui no painel só responde o assistente. Para falar com uma pessoa, fale com a KAMBÁ. "
+    "Pode continuar a escrever aqui."
+)
 
 #: As alternativas do `handoff_close` ao fim das 24 h (`01` §11.4 regra 4, e o
 #: criterio 7 do KAM-034). A Messaging Policy exige que o cliente receba

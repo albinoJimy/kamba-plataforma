@@ -42,7 +42,7 @@ import { corpoDaReentrada, json, type ContextoDoPainel } from "./rotas_comum.ts"
  * `kamba_app` e a credencial do AGR. Sem ela, as duas rotas respondem 503.
  */
 export interface OpcoesDaConversa {
-  readonly conversa: Pick<ConversaDoDono, "enviar" | "ler">;
+  readonly conversa: Pick<ConversaDoDono, "enviar" | "ler" | "carregar">;
 }
 
 /**
@@ -137,7 +137,7 @@ export function rotasDaConversa(app: Hono, { opcoes, log, metricas, falhou, sess
       return json({ erro: "corpo" }, 400, sessao.renovar);
     }
     // So o `texto` se le. Um `botao`, um `tenant_id` ou um `thread_id` no corpo
-    // nao chegam a lado nenhum: o que imita um botao e texto.
+    // nao chegam a lado nenhum: o que imita um botao e texto (o botao e do `./assistente.ts`).
     const enviado = await v.conversa.enviar(sessao.s.tenantId, corpo["texto"]);
     if (!enviado.enviado) {
       if (enviado.motivo === "texto") {
@@ -151,7 +151,8 @@ export function rotasDaConversa(app: Hono, { opcoes, log, metricas, falhou, sess
         return json({ erro: "agr", mensagem: enviado.messageId ?? null }, 502, sessao.renovar);
       }
       falhou("conversa_enviar", "conflito");
-      return json({ erro: enviado.motivo }, 409, sessao.renovar);
+      // `com_pessoa` e `ocupado` (KAM-526): a mensagem ficou gravada, e o turno não correu.
+      return json({ erro: enviado.motivo }, enviado.motivo === "ocupado" ? 429 : 409, sessao.renovar);
     }
     log?.info({ outcome: "painel_conversa_enviada" });
     return json({ ok: true, mensagem: enviado.messageId }, 200, sessao.renovar);
@@ -210,9 +211,9 @@ export function rotasDaConversa(app: Hono, { opcoes, log, metricas, falhou, sess
           falhou("foto", "indisponivel");
           return json({ erro: "indisponivel" }, 503, sessao.renovar);
         default:
-          // `sem_dono`, `sem_canal`, ou a mesma foto ainda a ser guardada.
+          // `sem_dono`, `sem_canal`, a mesma foto ainda a ser guardada, ou o turno que não correu.
           falhou("foto", "conflito");
-          return json({ erro: enviada.motivo }, 409, sessao.renovar);
+          return json({ erro: enviada.motivo }, enviada.motivo === "ocupado" ? 429 : 409, sessao.renovar);
       }
     }
     log?.info({ outcome: "painel_foto_enviada" });

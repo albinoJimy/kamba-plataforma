@@ -76,7 +76,10 @@ import {
 import type { Classe } from "../med/contrato.ts";
 import { novaChave, type StorageProvider } from "../storage/index.ts";
 import { comTenant, type ClienteSql } from "../tenant_guard/index.ts";
-import { PREFIXO_DO_TURNO_DO_PAINEL, type ContextoDoDono, type DesfechoDaEntrega, type SemContexto } from "./conversa.ts";
+import {
+  PREFIXO_DO_TURNO_DO_PAINEL, semResposta,
+  type ContextoDoDono, type DesfechoDaEntrega, type SemContexto, type SemResposta,
+} from "./conversa.ts";
 import { numaLigacao, type PoolDeIdentidade } from "./sql.ts";
 
 /** Os tipos que o painel aceita: os que o descodificador do AGR lê (KAM-231). */
@@ -181,7 +184,7 @@ export interface PortasDaFoto {
 }
 
 /** Porque é que a foto não seguiu. */
-export type MotivoDaFoto = "tipo" | "tamanho" | SemContexto | "a_tratar" | "falhou" | "agr";
+export type MotivoDaFoto = "tipo" | "tamanho" | SemContexto | "a_tratar" | "falhou" | SemResposta;
 
 /** O resultado de um envio. */
 export type ResultadoDaFoto =
@@ -239,9 +242,8 @@ export class FotoDoDono {
     if (guardada.estado === "pendente") return { enviada: false, motivo: "a_tratar", assetId: guardada.assetId };
     if (guardada.estado === "falhou") return { enviada: false, motivo: "falhou", assetId: guardada.assetId };
     const entrega = await this.#portas.invocar(invocacaoDaFoto(tenantId, contexto, guardada.assetId));
-    if (entrega.estado < 200 || entrega.estado >= 300) {
-      return { enviada: false, motivo: "agr", assetId: guardada.assetId };
-    }
+    const falha = semResposta(entrega);
+    if (falha !== null) return { enviada: false, motivo: falha, assetId: guardada.assetId };
     return { enviada: true, assetId: guardada.assetId, repetida: guardada.repetido, desfecho: entrega.desfecho };
   }
 }

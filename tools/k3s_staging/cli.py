@@ -12,9 +12,9 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    ajuda_na_pesquisa, aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, canais, cancelar,
+    ajuda_na_pesquisa, aplicar, assistente_no_painel, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, canais, cancelar,
     cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
-    dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
+    dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
     lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli,
@@ -65,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
     jornada.argumentos(c)
     c = comandos.add_parser("gestao", help="a loja prolonga, corrige e liberta uma encomenda em staging, no no: medicao, nao gate (KAM-411)")
+    jornada.argumentos(c)
+    c = comandos.add_parser("assistente-no-painel", help="o dono publica um produto pela conversa do painel em staging, no no: medicao, nao gate (KAM-526)")
     jornada.argumentos(c)
     c = comandos.add_parser("resposta-no-painel", help="um valor solto no WhatsApp depois de confirmar no painel em staging, no no: medicao, nao gate (KAM-525)")
     jornada.argumentos(c)
@@ -132,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(w)
     w = comandos.add_parser("avisos-por-sms", help="o SMS ao dono em staging, com o fornecedor falso ou `--a-serio`, no no: medicao, nao gate (KAM-483)")
     avisos_por_sms.argumentos(w)
+    e = comandos.add_parser("encomendas-de-ensaio", help="entrega as encomendas pagas que as medicoes antigas deixaram em staging, no no: nao mede (KAM-528)")
+    jornada.argumentos(e)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
     reserva_cli.argumentos(v)
     # O lote conhece as que se correm sozinhas, e mais nenhuma: uma medicao nova entra sem se escrever outra vez.
@@ -185,6 +189,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return cancelar_encomenda.comando(raiz, opcoes)
         if opcoes.comando == "gestao":
             return gestao.comando(raiz, opcoes)
+        if opcoes.comando == "assistente-no-painel":
+            return assistente_no_painel.comando(raiz, opcoes)
         if opcoes.comando == "resposta-no-painel":
             return resposta_no_painel.comando(raiz, opcoes)
         if opcoes.comando == "saida-e-entrega":
