@@ -1006,6 +1006,19 @@ describe("KAM-556 — o dono que perdeu o telemovel, contra a base", () => {
     assert.equal(await repositorio.ler({ tenantId: outro, recoveryId: id }), null);
   });
 
+  it("cancelada por quem ainda entra no painel, as metades deixam de servir", async () => {
+    const { tenant, dono } = await tenantComDono("rec-cancelada", NUMERO_ANTIGO);
+    const metades = ["RSTU-VWXY-Z234", "5678-9ABC-DEFG"] as const;
+    await confirmado(tenant, metades, LONGE);
+    const m = montar();
+    const p = porta(m);
+    await p.avancar(...metades, novo());
+    await p.confirmar(...metades, novo(), m.codigo());
+    assert.equal(await m.troca.cancelar(tenant), true);
+    assert.deepEqual(await p.avancar(...metades, novo()), { estado: "recusada", motivo: "cancelada" });
+    assert.equal(await donoDoTenant(tenant), dono);
+  });
+
   it("parada na consola a meio, nada muda", async () => {
     const { tenant, dono } = await tenantComDono("rec-parada", NUMERO_ANTIGO);
     const metades = ["ZYXW-VUTS-RQPN", "MLKJ-HGFE-DCBA"] as const;
