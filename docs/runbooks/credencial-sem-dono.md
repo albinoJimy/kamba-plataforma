@@ -67,6 +67,7 @@ O registo do `onboarding-lote` diz porquê, com `outcome` `cofre_sem_dono_falhou
 
 | `error_code` | O que quer dizer |
 |---|---|
+| `sem_token_de_leitura` | uma loja já tentou ligar o número, e este processo não tem a chave de leitura do projecto. Segue o §5 do [`offboarding.md`](offboarding.md), **pela ordem de lá**: pôr a chave antes de copiar os *tokens* corta as respostas das lojas ligadas |
 | `cofre_incompleto` | falta no cofre o *token* de uma loja ligada. **Vê primeiro essa loja**: pode não estar a responder |
 | `base_sem_referencias` | há lojas ligadas e nenhuma referência na base |
 | `sem_papel_de_lote` | a ligação não é a do `kamba_batch` |

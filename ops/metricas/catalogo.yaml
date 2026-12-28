@@ -573,7 +573,7 @@ metricas:
     fonte: services/onboarding-web/src/lote/cofre.ts
     exposta_por:
       - onboarding-lote
-    ajuda: 1 se este processo procura as credenciais sem dono.
+    ajuda: 1 se ha credenciais sem dono a procurar neste ambiente.
     etiquetas: []
 
   # ------------------------------------- confianca gradual (KAM-203)

@@ -1301,3 +1301,24 @@ test("uma volta que falha tira a contagem e fica ligada, para o alerta ver a fal
   assert.doesNotMatch(r.exposicao, /^cofre_sem_dono \d/m);
   assert.match(r.exposicao, /^cofre_sem_dono_ligado 1$/m);
 });
+
+test("sem o token de leitura, a falta só avisa depois de alguma loja tentar ligar o número", async () => {
+  const volta = async (houve: () => boolean) => {
+    const linhas: string[] = [];
+    const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
+    const metrica = new MetricaDoSemDono();
+    await metrica.semLeitura({ query: async () => ({ rows: [{ houve: houve() }] }) } as never, log);
+    return { exposicao: metrica.exposicao(), registo: linhas.join("") };
+  };
+  const nenhuma = await volta(() => false);
+  assert.match(nenhuma.exposicao, /^cofre_sem_dono_ligado 0$/m);
+  assert.equal(nenhuma.registo, "");
+  const alguma = await volta(() => true);
+  assert.match(alguma.exposicao, /^cofre_sem_dono_ligado 1$/m);
+  assert.doesNotMatch(alguma.exposicao, /^cofre_sem_dono \d/m);
+  assert.match(alguma.registo, /sem_token_de_leitura/);
+  const semBase = await volta(() => {
+    throw new Error("base em baixo");
+  });
+  assert.match(semBase.registo, /cofre_sem_dono_falhou/);
+});

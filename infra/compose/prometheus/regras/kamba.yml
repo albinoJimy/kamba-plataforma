@@ -638,8 +638,8 @@ groups:
           resumo: Ha credenciais no cofre dos tokens que nada na base aponta ha mais de um dia.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/credencial-sem-dono.md
 
-      # Duas voltas seguidas sem contagem. Um ambiente que nao le o projecto dos *tokens*
-      # nao tem nada a contar, e fica calado.
+      # Duas voltas seguidas sem contagem. Sem o *token* de leitura fica calada so ate a
+      # primeira loja tentar ligar o numero; dai em diante e uma contagem que falta.
       - alert: cofre_sem_dono_por_medir
         expr: 'max(cofre_sem_dono_ligado) == 1 and on() absent_over_time(cofre_sem_dono[13h])'
         for: 15m

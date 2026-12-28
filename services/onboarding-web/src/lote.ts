@@ -258,7 +258,9 @@ async function principal(): Promise<void> {
     const semDono = await semDonoDoCofre({ lote, ambiente: config.ambiente, env: process.env, log });
     let semDonoEmCurso: Promise<void> | null = null;
     const procurarSemDono = (): void => {
-      if (semDono !== null) semDonoEmCurso ??= SEM_DONO.volta(semDono, log).finally(() => (semDonoEmCurso = null));
+      semDonoEmCurso ??= (semDono === null ? SEM_DONO.semLeitura(lote, log) : SEM_DONO.volta(semDono, log)).finally(
+        () => (semDonoEmCurso = null),
+      );
     };
     const pararSemDono = setInterval(procurarSemDono, INTERVALO_DO_SEM_DONO_MS);
     pararSemDono.unref();
