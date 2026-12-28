@@ -631,12 +631,13 @@ ESPERADO_POR_TABELA.update(
         # declara nesta matriz: esta em `COLUNAS_POR_PAPEL`. Declara-lo aqui
         # dizia que ele escolhe o instante da sua propria linha de auditoria.
         #
-        # **Ninguem tem `UPDATE` nem `DELETE`**, e o `kamba_migrator` tem tudo
-        # porque e o dono: o privilegio de tabela nao mostra o *append-only*, e
+        # **Ninguem tem `UPDATE`**, e o `DELETE` e so do `kamba_batch`, para a
+        # purga (KAM-564): o *trigger* so lhe deixa sair o que tem mais de 90
+        # dias. O `kamba_migrator` tem tudo porque e o dono: o privilegio de tabela nao mostra o *append-only*, e
         # quem o impoe e o *trigger* `ENABLE ALWAYS`, que esta bateria nao ve.
         # Prova-se em `db/tests_agr/test_tool_audit.py`.
         "tool_audit": _auditoria(
-            kamba_batch={"SELECT"},
+            kamba_batch={"SELECT", "DELETE"},
             kamba_audit={"SELECT"},
         ),
         # KAM-030: o registo de chamadas a modelos (revisao `0023`), no esquema

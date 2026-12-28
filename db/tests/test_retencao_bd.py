@@ -65,6 +65,7 @@ from tests.base import (  # noqa: E402
 )
 
 PURGE_LOG = "platform.purge_log"
+VIOLACAO_DE_INTEGRIDADE = "23000"
 VALOR_INVALIDO = "22023"
 
 
@@ -342,9 +343,18 @@ def semear_conversa(c, tenant: str, contacto: str, conversa: str, idade: str) ->
     c.execute(
         "INSERT INTO platform.tool_idempotency (key, tenant_id, tool, args_hash, created_at) "
         "VALUES (%s, %s, 'create_order', sha256('a'), now() - %s::interval)", (h, tenant, idade))
+    auditoria_de_tool(c, tenant, contacto, idade)
     c.execute(
         "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, status, motivo, opened_at) "
         "VALUES (%s, %s, %s, 'resumed', 'pedido', now() - %s::interval)", (h, tenant, conversa, idade))
+
+
+def auditoria_de_tool(c, tenant: str, contacto: str | None, idade: str) -> int:
+    c.execute(
+        "INSERT INTO platform.tool_audit (tenant_id, contact_id, tool, klass, args_hash, status, ts) "
+        "VALUES (%s, %s, 'search_catalog', 'read', sha256('a'), 'ok', now() - %s::interval) RETURNING id",
+        (tenant, contacto, idade))
+    return c.fetchone()[0]
 
 
 def passagem(c, tenant: str, conversa: str, idade: str, status: str = "resumed", mensagem=None) -> str:
@@ -407,7 +417,7 @@ class TestCadaCaminhoFicaNoSeuTenant(ComRetencao):
 
     TABELAS = (
         "platform.agent_messages", "platform.agent_replies", "platform.handoffs",
-        "platform.draft_decisions", "platform.tool_idempotency",
+        "platform.draft_decisions", "platform.tool_idempotency", "platform.tool_audit",
         "platform.events_outbox", "platform.events_dlq", "platform.evt_dlq_aprovacoes",
         "platform.outbound_messages", "platform.media_assets",
     )
@@ -453,7 +463,7 @@ class TestAsConversas(ComRetencao):
     """KAM-564: o texto conta-se por mensagem, a passagem mais recente fica, e o hold morde."""
 
     TEXTO = ("platform.agent_messages", "platform.agent_replies", "platform.draft_decisions",
-             "platform.tool_idempotency")
+             "platform.tool_idempotency", "platform.tool_audit")
 
     def conversa(self, tenant: str) -> tuple[str, str]:
         """Um contacto que escreveu hoje: a conversa dele nunca fecha."""
@@ -562,10 +572,49 @@ class TestAsConversas(ComRetencao):
         for tabela in ("platform.agent_messages", "platform.agent_replies"):
             self.assertErroSql(PRIVILEGIO_INSUFICIENTE, cursor, f"SELECT texto FROM {tabela}")
 
-    def test_a_auditoria_das_ferramentas_fica_e_diz_se(self) -> None:
-        relatorio = jobs.executar(self.execucao("conversas"))
-        self.assertIn(("conversas", "platform.tool_audit", None, "efectiva", "recusada", "sem_caminho", 0),
-                      self.linhas_do_log(relatorio.execucao_id))
+    def test_a_base_so_deixa_o_lote_apagar_a_auditoria_vencida(self) -> None:
+        """O prazo esta tambem no gatilho: nem um predicado errado do lote leva a auditoria recente."""
+        tenant = self.tenant()
+        contacto = factories.contacto(self.cursor, tenant)
+        vencida = auditoria_de_tool(self.cursor, tenant, contacto, "90 days 1 second")
+        na_fronteira = auditoria_de_tool(self.cursor, tenant, None, "90 days")
+        apagar = "DELETE FROM platform.tool_audit WHERE id = %s"
+        self.assertErroSql(VIOLACAO_DE_INTEGRIDADE, self.cursor, apagar, (vencida,))
+        self.cursor.execute("SET LOCAL ROLE kamba_batch")
+        self.assertErroSql(VIOLACAO_DE_INTEGRIDADE, self.cursor, apagar, (na_fronteira,))
+        for sql in ("UPDATE platform.tool_audit SET status = 'ok' WHERE id = %s", "TRUNCATE platform.tool_audit"):
+            with self.subTest(sql.split()[0]):
+                self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.cursor, sql, (vencida,) if "%s" in sql else ())
+        self.cursor.execute(apagar, (vencida,))
+        self.assertEqual(self.cursor.rowcount, 1)
+        self.cursor.execute("RESET ROLE")
+
+    def test_o_fuso_de_quem_apaga_nao_encurta_o_prazo(self) -> None:
+        """Um dia de calendario depende do fuso da sessao, e qualquer papel muda o seu."""
+        tenant = self.tenant()
+        # Um fuso que muda uma so vez entre ha 90 dias e hoje, a meio, seja qual for o dia em que isto corre.
+        self.cursor.execute(
+            "SELECT format('%s,J%s,J%s', f, least(365, extract(doy FROM now() - interval '45 days')::int), "
+            "              least(365, extract(doy FROM now() + interval '60 days')::int)) "
+            "  FROM unnest(ARRAY['AAA-167BBB167', 'AAA167BBB-167']) AS f")
+        fusos = [*(l[0] for l in self.cursor.fetchall()), "Europe/Lisbon", "America/New_York", "UTC"]
+        recente = auditoria_de_tool(self.cursor, tenant, None, "2159 hours")
+        vencida = auditoria_de_tool(self.cursor, tenant, None, "2161 hours")
+        apagar = "DELETE FROM platform.tool_audit WHERE id = %s"
+        encurtam = 0
+        for fuso in fusos:
+            with self.subTest(fuso):
+                self.cursor.execute("SELECT set_config('timezone', %s, true)", (fuso,))
+                self.cursor.execute("SELECT now() - interval '90 days' > now() - interval '2159 hours'")
+                encurtam += self.cursor.fetchone()[0]
+                self.cursor.execute("SET LOCAL ROLE kamba_batch")
+                self.assertErroSql(VIOLACAO_DE_INTEGRIDADE, self.cursor, apagar, (recente,))
+                self.cursor.execute("RESET ROLE")
+        self.assertGreater(encurtam, 0, "nenhum fuso encurta os 90 dias de calendario: o ensaio nao prova nada")
+        self.cursor.execute("SET LOCAL ROLE kamba_batch")
+        self.cursor.execute(apagar, (vencida,))
+        self.assertEqual(self.cursor.rowcount, 1)
+        self.cursor.execute("RESET ROLE")
 
 
 class TestOsFicheirosDeFichasJuntas(ComRetencao):

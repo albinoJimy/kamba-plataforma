@@ -383,7 +383,7 @@ não dá prazo. Recalibra-se quando o `04` o fixar.
 ### 6.4 Auditoria
 
 ```sql
-CREATE TABLE tool_audit (                -- append-only; sem UPDATE/DELETE para o papel da aplicacao
+CREATE TABLE tool_audit (                -- append-only; sem UPDATE/DELETE para o papel da aplicacao; a purga leva o que tem mais de 90 dias
   id bigserial PRIMARY KEY, ts timestamptz NOT NULL DEFAULT now(),
   tenant_id uuid NOT NULL, contact_id uuid, conversation_id uuid, turn_id text, run_id text,
   vertical text, graph_version text, tool text NOT NULL, tool_version text, klass text NOT NULL,

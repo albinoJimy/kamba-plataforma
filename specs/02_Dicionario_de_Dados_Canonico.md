@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.330 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.331 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -1358,7 +1358,7 @@ ticket. Fonte 3 sobre fonte 7.
 | Entrada de catálogo sem executor | `declarada`, com `credor` obrigatório | — | O estado de dez das onze tools depois deste ticket: têm nome, `klass` e o ticket que as liga (KAM-031 ou KAM-035), e **não** têm modelo nem executor. Uma entrada sem executor e sem `credor` é recusada — a mesma disciplina do `modo: aviso` do `registry/gates.yaml` (§3.26): um atalho sem o ticket que o fecha não é atalho. Uma entrada `declarada` **não é visível ao modelo**: o `for_context` não a liga e o `invoke` recusa-a com `TOOL_NOT_ALLOWED` |
 | Entrada de catálogo com executor | `ligada` | — | Tem modelo e executor. Depois deste ticket é **uma**: o `get_store_info` |
 | Backend de uma tool | `backend` ∈ {`com`, `pay`, `idx`, `plataforma`} | — | Lista **fechada**. Os três primeiros são os componentes do `../docs/tecnica/00` §4; o `plataforma` é a nossa própria base, e é o do `get_store_info`. É a unidade do *circuit breaker*: o §6.5 diz «*circuit breaker* por backend» |
-| Registo de todas as invocações | `platform.tool_audit` | — | DDL do §6.4. *Append-only* pelo padrão da `audit_log` (§3.2, KAM-012): `REVOKE UPDATE, DELETE, TRUNCATE` **mais** *trigger* `ENABLE ALWAYS`. **Distinta** da `audit_log`: esta cobre **todas** as invocações, aquela cobre dinheiro, stock e preço — e `money` escreve nas duas |
+| Registo de todas as invocações | `platform.tool_audit` | — | DDL do §6.4. *Append-only* pelo padrão da `audit_log` (§3.2, KAM-012): `REVOKE UPDATE, DELETE, TRUNCATE` **mais** *trigger* `ENABLE ALWAYS`; desde a emenda 1.331, a purga pode apagar as linhas com mais de 90 dias (§3.196). **Distinta** da `audit_log`: esta cobre **todas** as invocações, aquela cobre dinheiro, stock e preço — e `money` escreve nas duas |
 | Colunas de `tool_audit` | `id`, `ts`, `tenant_id`, `contact_id`, `conversation_id`, `turn_id`, `run_id`, `vertical`, `graph_version`, `tool`, `tool_version`, `klass`, `args_hash`, `args_redacted`, `idempotency_key`, `status`, `error_code`, `result_hash`, `fact_ids`, `latency_ms` | — | **Vinte**, as do §6.4 e mais nenhuma. Nenhuma guarda texto de mensagem nem telefone — é o critério 5 do bloco e o `../docs/tecnica/08` §6 |
 | Impressão dos argumentos | `args_hash` | — | `sha256` da forma canónica dos `args`, 32 octetos, `NOT NULL`. É o que permite dizer «foi a mesma chamada» sem guardar a chamada |
 | Argumentos redigidos | `args_redacted` | — | `jsonb`. **Só a forma**: por cada argumento, o nome e o tipo, nunca o valor. Um `query` de pesquisa é texto do cliente, e texto do cliente não entra num registo de auditoria |
@@ -7378,13 +7378,14 @@ estão em `tickets/KAM-548.md` e em `../docs/evidencia/KAM-548.md`.
 
 ### 3.196 As conversas apagam-se ao fim de 90 dias (KAM-564)
 
-*Emenda 1.323, **proposta**.* DDL na revisão `0199`: só privilégios do `kamba_batch` nas `agent_messages` e `agent_replies`, sem leitura do texto. O prazo é o da classe `conversas` do §3.55 e
+*Emendas 1.323 e 1.331, **proposta**.* DDL na revisão `0201`: o `DELETE` do `kamba_batch` na `tool_audit`, e o gatilho dela. DDL na revisão `0199`: só privilégios do `kamba_batch` nas `agent_messages` e `agent_replies`, sem leitura do texto. O prazo é o da classe `conversas` do §3.55 e
 continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão em `tickets/KAM-564.md` e em `../docs/evidencia/KAM-564.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Quando uma mensagem se apaga | `criado_at` mais 24 horas mais o prazo da classe | o fecho da conversa (§3.55) | *proposta*. Há uma linha de `conversations` por cliente e canal, para a vida toda: contados do fecho dela, os 90 dias nunca chegavam para quem volta de dois em dois meses |
-| As tabelas que passam a ter caminho | `agent_messages`, `agent_replies`, `handoffs`, `draft_decisions`, `tool_idempotency`, `inbound_events` | — | *proposta*. A `tool_audit` fica `recusada`: não guarda texto, e um gatilho recusa apagá-la a toda a gente |
+| As tabelas que passam a ter caminho | `agent_messages`, `agent_replies`, `handoffs`, `draft_decisions`, `tool_idempotency`, `inbound_events`, `tool_audit` | — | *proposta*. A `tool_audit` desde a emenda 1.331, por decisão do fundador de 2026-12-28: não guarda texto, mas liga cada cliente ao que o assistente fez |
+| Quem apaga a `tool_audit` | só o `kamba_batch`, e só uma linha com mais de 90 dias | o gatilho da `0021`, que recusava a toda a gente | *proposta*. Quem o impõe é o gatilho `tool_audit_imutavel`, e não só a tarefa. O `UPDATE` e o `TRUNCATE` continuam recusados a todos |
 | A passagem que fica | a mais recente de cada conversa, e qualquer `waiting` | — | *proposta*. São elas que dizem ao assistente como sair da pausa. A `mensagem` e o `event_id` largam-se nelas também |
 | A memória do assistente numa conversa activa | os `lg.checkpoints` com mais de 30 dias que já têm um mais novo | — | *proposta*. O último de cada *thread* fica sempre |
 | O que retém um *hold* de cliente | todas as conversas da loja dele, com o motivo `hold_contacto` | tirar só as linhas do contacto | *proposta*. Duas fichas juntas deixam as linhas antigas com outro `contact_id` |
@@ -7803,3 +7804,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.328 | Dezembro 2026 | **Emenda (*proposta*), KAM-569: a cifra do disco de produção.** §3.201 nova: o que cobre e onde não fica a chave. Sem DDL nem código. | Equipa KAMBÁ (redigido por agente) |
 | 1.329 | Dezembro 2026 | **Emenda (*proposta*), KAM-570: uma retenção legal segue as fichas que se juntam.** §3.202 nova: a função `platform.fichas_do_mesmo_cliente`, só para o `kamba_batch`. DDL na revisão `0200`. | Equipa KAMBÁ (redigido por agente) |
 | 1.330 | Dezembro 2026 | **Emenda (*proposta*), KAM-571: o aviso antes de o tecto do modelo acabar.** §3.203 nova: a contagem por estado e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.331 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: o registo técnico das ferramentas também se apaga.** Decisão do fundador de 2026-12-28. §3.196: a `tool_audit` ganha caminho, só para o `kamba_batch` e só com mais de 90 dias. §3.27: a linha dela di-lo. DDL na revisão `0201`. | Equipa KAMBÁ (redigido por agente) |

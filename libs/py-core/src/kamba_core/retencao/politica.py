@@ -50,7 +50,7 @@ from typing import Final
 #: A versao desta configuracao. Sobe a cada alteracao de prazo, de mecanismo ou
 #: de tabela, e vai em cada linha do `purge_log`: uma purga que nao diz com que
 #: politica correu nao se audita.
-VERSAO_DA_POLITICA: Final = "2026-12-28.1"
+VERSAO_DA_POLITICA: Final = "2026-12-28.2"
 
 #: O unico estado aceite. Ver a nota do modulo.
 ESTADO_PROPOSTA: Final = "proposta"
@@ -198,13 +198,7 @@ POLITICA: Final[tuple[Classe, ...]] = (
         (
             _t("platform.outbound_messages", ligada=True),
             _t("platform.handoffs", ligada=True),
-            _t(
-                "platform.tool_audit",
-                pendencia=(
-                    "nao guarda texto nem valores (0021), e um gatilho recusa apaga-la a toda a gente; "
-                    "abrir essa excepcao ao lote e decisao do fundador (KAM-564)"
-                ),
-            ),
+            _t("platform.tool_audit", ligada=True),
             _t("platform.draft_decisions", ligada=True),
             _t("platform.agent_replies", ligada=True),
             # KAM-223: o texto do cliente, e o do dono pelo painel.
