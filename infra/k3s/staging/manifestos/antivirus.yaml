@@ -54,7 +54,7 @@ items:
             - name: "antivirus"
               image: "clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b"
               imagePullPolicy: "IfNotPresent"
-              args:
+              command:
                 - "sh"
                 - "/etc/kamba/antivirus/arranque.sh"
               readinessProbe:
@@ -90,11 +90,21 @@ items:
                   name: "memoria-0"
                 - mountPath: "/run"
                   name: "memoria-1"
-                - mountPath: "/var/lib/clamav"
+                - mountPath: "/var/log/clamav"
                   name: "antivirus-data"
                 - mountPath: "/etc/kamba/antivirus"
                   name: "ficheiros-1"
                   readOnly: true
+              startupProbe:
+                exec:
+                  command:
+                    - "clamdscan"
+                    - "--config-file=/etc/kamba/antivirus/clamd.conf"
+                    - "--ping"
+                    - "1"
+                failureThreshold: 300
+                periodSeconds: 3
+                timeoutSeconds: 10
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:
