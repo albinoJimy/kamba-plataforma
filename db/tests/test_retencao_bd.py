@@ -614,15 +614,15 @@ class TestOsFicheirosDeFichasJuntas(ComRetencao):
         for n, retida in enumerate(self.fichas):
             with self.subTest(ficha=n):
                 self._hold(retida)
+                antes = jobs.verificar_audio(lambda: LigacaoDeEnsaio(self.conexao), self.agora)
                 for loja, contacto in ((self.loja, self.fichas[2]), (self.loja, self.outro),
                                        (self.outra_loja, self.alheio)):
                     self._audio(loja, contacto)
-                fora = jobs.verificar_audio(lambda: LigacaoDeEnsaio(self.conexao), self.agora)
+                self.assertEqual(jobs.verificar_audio(lambda: LigacaoDeEnsaio(self.conexao), self.agora),
+                                 (antes[0] + 2, antes[1] + 2), "o retido nao conta como falha")
                 self._purgar()
                 self.assertEqual((self._audios(self.fichas[2]), self._audios(self.outro), self._audios(self.alheio)),
                                  (1, 0, 0))
-                self.assertEqual(jobs.verificar_audio(lambda: LigacaoDeEnsaio(self.conexao), self.agora),
-                                 (fora[0] - 2, fora[1] - 2), "o retido nunca contou como falha")
                 self._hold(retida, hold.levantar)
                 self._purgar()
                 self.assertEqual(self._audios(self.fichas[2]), 0, "levantado o hold, sai")

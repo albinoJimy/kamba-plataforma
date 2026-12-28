@@ -4752,6 +4752,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.confirmacoes_suspender": {"kamba_breakglass"},
     "platform.confirmacoes_suspensas": {"kamba_app", "kamba_identity"},
     "platform.confirmacoes_suspensas_trancar": set(),
+    # KAM-570 (`0200`): so os identificadores das fichas juntas as que o lote ja tem. A `contacts` continua fechada.
+    "platform.fichas_do_mesmo_cliente": {"kamba_batch"},
     "platform.pagamento_manual_receber": {"kamba_app"},
     "platform.pagamento_manual_recusar": {"kamba_app"},
     "platform.confirmacao_manual_por_responder": {"kamba_pay_encomendas"},

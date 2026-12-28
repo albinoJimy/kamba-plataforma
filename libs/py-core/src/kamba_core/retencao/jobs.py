@@ -367,9 +367,8 @@ SQL_MIDIA_TENANTS: Final = """
    WHERE retain_until IS NOT NULL AND retain_until <= %s
 """
 SQL_MIDIA_VENCIDA: Final = """
-  SELECT asset_id, storage_ref, size FROM platform.media_assets
+  SELECT asset_id, storage_ref, size, contact_id FROM platform.media_assets
    WHERE tenant_id = %s::uuid AND retain_until IS NOT NULL AND retain_until <= %s
-     AND NOT (contact_id = ANY(%s::uuid[]))
    ORDER BY asset_id
 """
 SQL_MIDIA_APAGAR: Final = """
@@ -725,13 +724,16 @@ class _Corrida:
         objecto, e a corrida seguinte apaga-a: o `ObjectoInexistenteError` e o
         estado que se pretende, nao um erro.
         """
+        # Primeiro os ficheiros, e so depois quem esta retido: ao contrario, uma juncao de fichas entre as duas leituras
+        # mudava o dono de um ficheiro sem o hold o saber (revisao adversarial do KAM-570).
+        cursor.execute(SQL_MIDIA_VENCIDA, (tenant, self.x.agora))
+        lidas = cursor.fetchall()
         holds = self._holds(cursor)
         if holds.do_tenant(tenant):
             raise _Retida(purge_log.MOTIVO_HOLD_TENANT)
         so_esta = hold.Holds(contactos={tenant: holds.contactos_de(tenant)})
-        retidos = sorted(hold.com_fichas_juntas(cursor, so_esta).contactos_de(tenant))
-        cursor.execute(SQL_MIDIA_VENCIDA, (tenant, self.x.agora, retidos))
-        vencidas = cursor.fetchall()
+        retidos = hold.com_fichas_juntas(cursor, so_esta).contactos_de(tenant)
+        vencidas = [(a, ref, size) for a, ref, size, contacto in lidas if str(contacto) not in retidos]
         objectos = [(str(a), ref, size) for a, ref, size in vencidas if ref]
         if self.x.dry_run:
             return [("platform.media_assets", len(vencidas), len(objectos))]

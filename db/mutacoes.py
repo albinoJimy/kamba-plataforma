@@ -8759,14 +8759,12 @@ MUTACOES = [
      "tests_lote"),
     ('retencao: a purga da midia deixa de filtrar o tenant', RET_JOBS,
      '   WHERE tenant_id = %s::uuid AND retain_until IS NOT NULL AND retain_until <= %s\n'
-     '     AND NOT (contact_id = ANY(%s::uuid[]))\n'
      '   ORDER BY asset_id\n'
      '"""\n'
      'SQL_MIDIA_APAGAR: Final = """\n'
      '  DELETE FROM platform.media_assets\n'
      '   WHERE tenant_id = %s::uuid AND asset_id = ANY(%s::uuid[])',
      '   WHERE (tenant_id = %s::uuid OR true) AND retain_until IS NOT NULL AND retain_until <= %s\n'
-     '     AND NOT (contact_id = ANY(%s::uuid[]))\n'
      '   ORDER BY asset_id\n'
      '"""\n'
      'SQL_MIDIA_APAGAR: Final = """\n'
@@ -8783,7 +8781,11 @@ MUTACOES = [
     ('retencao: o hold deixa de seguir a juncao de fichas', RET_HOLD,
      '        contactos[tenant_id] = retidos | {str(c) for c in cursor.fetchone()[0]}',
      '        contactos[tenant_id] = retidos'),
-    ('revisao 0200: a pergunta das fichas atravessa lojas', REV_FICHAS_JUNTAS,
+    ('retencao: a verificacao do audio deixa de seguir a juncao de fichas', RET_JOBS,
+     'holds = hold.com_fichas_juntas(cursor, hold.ler(cursor))',
+     'holds = hold.ler(cursor)'),
+    # Tirar so o `k.tenant_id` sobrevive: a RLS, com o contexto da loja pedida, cobre-o. Sao duas barreiras.
+    ('revisao 0200: a pergunta das fichas perde o contexto da loja', REV_FICHAS_JUNTAS,
      "          PERFORM set_config('app.tenant_id', p_tenant_id::text, true);\n",
      ''),
     ('revisao 0200: so se segue a juncao num sentido', REV_FICHAS_JUNTAS,

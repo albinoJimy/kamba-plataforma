@@ -64,6 +64,8 @@ class BaseFalsa:
         self.leituras_de_holds = 0
         #: As outras fichas de cada cliente, por loja (KAM-570).
         self.juntas: dict[str, set[str]] = {}
+        #: Uma juncao que confirma mal o *job* pergunta pelas fichas.
+        self.juntar_agora = None
         self.tardios_a_partir_de = 0
         self._copia = None
 
@@ -112,6 +114,8 @@ class CursorFalso:
             return
         if "fichas_do_mesmo_cliente" in sql:
             tenant, dadas = parametros
+            if b.juntar_agora is not None:
+                b.juntar_agora()
             self.linhas_ = [(sorted({*dadas, *b.juntas.get(tenant, ())}),)]
             return
         if "FROM pg_roles" in sql:
@@ -172,7 +176,7 @@ class CursorFalso:
         elif "SELECT DISTINCT tenant_id" in sql:
             self.linhas_ = [(t,) for t in sorted({r["tenant"] for r in rows if casa(r)})]
         elif "SELECT asset_id" in sql:
-            self.linhas_ = [(r["id"], r.get("ref"), r.get("size", 1)) for r in rows if casa(r)]
+            self.linhas_ = [(r["id"], r.get("ref"), r.get("size", 1), r.get("contacto")) for r in rows if casa(r)]
         else:
             self.linhas_ = [(sum(1 for r in rows if casa(r)),)]
 
@@ -702,6 +706,16 @@ class TestOsObjectos(unittest.TestCase):
         """KAM-570: o hold ficou na ficha absorvida, e o audio e da que ficou."""
         self.base.holds.append((A, hold.ENTIDADE_CONTACTO, MARIA))
         self.base.juntas[A] = {JOAO}
+        jobs.executar(execucao(self.base, "audio", storage=StorageFalso()))
+        self.assertEqual(self.base.contar("platform.media_assets"), 4)
+
+    def test_uma_juncao_a_meio_da_purga_nao_solta_o_audio(self):
+        """O audio era da ficha retida quando se leu; a juncao da-o a outra antes de se apagar."""
+        def juntar():
+            for r in self.base.tabelas["platform.media_assets"]:
+                r["contacto"] = MARIA
+        self.base.holds.append((A, hold.ENTIDADE_CONTACTO, JOAO))
+        self.base.juntar_agora = juntar
         jobs.executar(execucao(self.base, "audio", storage=StorageFalso()))
         self.assertEqual(self.base.contar("platform.media_assets"), 4)
 
