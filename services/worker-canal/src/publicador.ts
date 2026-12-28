@@ -94,7 +94,7 @@ export function criarApp(): Hono {
 }
 
 async function principal(): Promise<void> {
-  const bd = new Client({ connectionString: exigir(VARIAVEL_DA_BASE) });
+  const bd = new Client({ connectionString: exigir(VARIAVEL_DA_BASE), application_name: "worker-canal:publicador" });
   // Vive o processo inteiro e nao religa: se cair, sai-se com o desfecho
   // proprio (KAM-322). O *lock* e de sessao, e morreu com ela.
   sairQuandoCair(bd, "ligacao_da_base_caiu", log);

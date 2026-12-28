@@ -412,7 +412,7 @@ async function principal(): Promise<void> {
 
   // A verificação de arranque lê `evt_subscricoes`, que `kamba_app` não vê:
   // é leitura de operação, e corre na ligação de operação.
-  const operacao = new Client({ connectionString: urlDaOperacao });
+  const operacao = new Client({ connectionString: urlDaOperacao, application_name: `worker-canal:${consumer}-operacao` });
   // O reconciliador usa-a o processo inteiro, e ela nao religa (KAM-322).
   sairQuandoCair(operacao, 'ligacao_da_operacao_caiu', log);
   await operacao.connect();
@@ -422,12 +422,20 @@ async function principal(): Promise<void> {
   // `efeito.ts` de `@kamba/core-ts/resposta`. Um conjunto pequeno, tomado por
   // envio. As duas portas de produção montam-se **antes** de levantar
   // *workers*, e recusam aqui: ver «O arranque do `outbound` em `prod`».
-  const envios = new pg.Pool({ connectionString: urlDaBase, max: 4, ...LIMITES_DO_ENVIO });
+  const envios = new pg.Pool({
+    connectionString: urlDaBase,
+    max: 4, ...LIMITES_DO_ENVIO,
+    application_name: `worker-canal:${consumer}-envio`,
+  });
   vigiarConjunto(envios, 'ligacao_do_envio_caiu', log);
   let identidades: pg.Pool | null = null;
   let producao: PortasDeProducao | null = null;
   if (consumer === CONSUMIDOR_DO_OUTBOUND) {
-    const pool = new pg.Pool({ connectionString: exigir(VARIAVEL_DA_IDENTIDADE), max: 2, ...LIMITES_DA_IDENTIDADE });
+    const pool = new pg.Pool({
+      connectionString: exigir(VARIAVEL_DA_IDENTIDADE),
+      max: 2, ...LIMITES_DA_IDENTIDADE,
+      application_name: `worker-canal:${consumer}-identidade`,
+    });
     vigiarConjunto(pool, 'ligacao_da_identidade_caiu', log);
     identidades = pool;
     producao = await portasDoOutbound({
@@ -469,7 +477,12 @@ async function principal(): Promise<void> {
   const consumo = criarTrabalhadores({
     // Uma ligação por entrega, de um conjunto pequeno: ver o `conjuntoDoConsumo`.
     ligar: async () => {
-      const cliente = new Client({ connectionString: urlDaBase, ...LIMITES_DO_CONSUMO });
+      // O nome é o `produtor` do `conversation.notice_held` (KAM-561): sem ele, o publicador recusa-o.
+      const cliente = new Client({
+        connectionString: urlDaBase,
+        ...LIMITES_DO_CONSUMO,
+        application_name: `worker-canal:${consumer}`,
+      });
       await cliente.connect();
       return cliente;
     },
