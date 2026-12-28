@@ -131,7 +131,7 @@ function ligacao(meta: { falha: boolean }) {
       if (meta.falha) throw new Error("a Meta falhou");
     },
     lerSubscricoes: async () => CAMPOS_DE_WEBHOOK,
-    anularSubscricao: async () => {},
+    registar: async () => {}, anularSubscricao: async () => {},
   };
   return async (tenant: string, waba: string, numero: string): Promise<"ligado" | "repetido" | "falhou"> => {
     const l = await lote.connect();
