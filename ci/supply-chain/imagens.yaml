@@ -614,6 +614,9 @@ fontes_adicionais:
       So faz `docker kill` de um contentor que o db/tests_entrada/node.py
       levantou (node.IMAGEM_NODE), declarado neste inventario. Nao nomeia
       imagem nem cria contentor.
+  # KAM-531: o antivirus a arrancar num volume vazio e sem rede, com o comando do manifesto.
+  - ficheiro: db/tests_integracao/test_antivirus_a_frio.py
+    constante: IMAGEM
   # KAM-473: o `kubectl` falso das medicoes do G1.
   - ficheiro: db/tests_jornadas/kubectl_falso.py
     sem_imagem: >-

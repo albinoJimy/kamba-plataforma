@@ -277,7 +277,18 @@ def arranque_da_entrada(amb: Ambiente = STAGING) -> list[str]:
     ]
 
 
+#: KAM-531: a 2026-12-28 o antivirus nao ficou pronto nos 120 s da primeira instalacao. Leva 15 s a carregar as
+#: assinaturas, e a pergunta seguinte da prontidao so vinha aos 30 ou aos 60.
+ANTIVIRUS = "antivirus"
+
+
 def _sonda_de_arranque(servico: fonte.Servico, amb: Ambiente = STAGING) -> dict | None:
+    if servico.nome == ANTIVIRUS:
+        # Um `exec`, mas so ate a primeira resposta, como o da entrada.
+        return {
+            "exec": {"command": list(servico.sonda)}, "failureThreshold": TENTATIVAS_DO_ARRANQUE,
+            "periodSeconds": PERIODO_DO_ARRANQUE, "timeoutSeconds": PRAZO_DA_SONDA,
+        }
     if servico.nome == BORDA_SERVICO:
         # Um `exec`, mas so ate a primeira resposta: nao e a sonda repetida que pesou no no (KAM-421).
         return {
