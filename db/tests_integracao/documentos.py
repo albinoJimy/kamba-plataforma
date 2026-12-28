@@ -61,9 +61,15 @@ class Antivirus(socketserver.ThreadingTCPServer):
     daemon_threads = True
     ligado = True
 
-    def __init__(self) -> None:
-        super().__init__(("127.0.0.1", 0), _LigacaoDoAntivirus)
+    def __init__(self, porta: int = 0) -> None:
+        super().__init__(("127.0.0.1", porta), _LigacaoDoAntivirus)
         threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    def parar(self) -> int:
+        """Fecha a porta, como um `clamd` que ainda nao arrancou: a ligacao e recusada. Devolve a porta, para voltar."""
+        self.shutdown()
+        self.server_close()
+        return self.server_address[1]
 
 
 class _LigacaoDoAntivirus(socketserver.StreamRequestHandler):

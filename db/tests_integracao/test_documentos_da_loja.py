@@ -626,7 +626,14 @@ class TestDocumentosDaLoja(ComServico):
         self.antivirus.ligado = False
         self.assertEqual(self.enviar(dono, "bi", papel("bi")), {"aceite": False, "motivo": "mais_tarde"})
         self.assertEqual(self.uma("SELECT count(*) FROM platform.kyc_check WHERE onboarding_id = %s", registo), 0)
-        self.antivirus.ligado = True
+        # O incidente de 2026-12-28: a porta fechada, enquanto o antivirus nao arranca. Nao entra, nao passa por limpo, e o
+        # mesmo `onboarding-lote` volta a receber quando ele abrir.
+        porta = self.antivirus.parar()
+        try:
+            self.assertEqual(self.enviar(dono, "bi", papel("bi")), {"aceite": False, "motivo": "mais_tarde"})
+            self.assertEqual(self.uma("SELECT count(*) FROM platform.kyc_check WHERE onboarding_id = %s", registo), 0)
+        finally:
+            type(self).antivirus = documentos.Antivirus(porta)
         self.assertTrue(self.enviar(dono, "bi", papel("bi"))["legivel"])
 
     def test_dois_donos_ao_mesmo_tempo_e_ninguem_ve_o_do_outro(self) -> None:

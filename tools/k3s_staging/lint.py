@@ -178,9 +178,13 @@ def _sonda_como(sonda: dict, servico: fonte.Servico) -> bool:
 
 def _arranque_como(sonda: dict | None, servico: fonte.Servico, amb: Ambiente) -> bool:
     """So nos servicos com `httpGet`, com o mesmo GET da de prontidao, e com o prazo que nao reinicia um arranque lento.
-    A entrada e a excepcao (KAM-490): um `exec` que confere tambem a rede do Pod."""
+    Duas excepcoes: a entrada (KAM-490), um `exec` que confere tambem a rede do Pod, e o antivirus (KAM-531), que
+    pergunta o mesmo que a de prontidao."""
     if servico.nome == gerar.BORDA_SERVICO:
         return sonda == {"exec": {"command": gerar.arranque_da_entrada(amb)}, "failureThreshold": gerar.TENTATIVAS_DO_ARRANQUE,
+                         "periodSeconds": gerar.PERIODO_DO_ARRANQUE, "timeoutSeconds": gerar.PRAZO_DA_SONDA}
+    if servico.nome == gerar.ANTIVIRUS:
+        return sonda == {"exec": {"command": list(servico.sonda)}, "failureThreshold": gerar.TENTATIVAS_DO_ARRANQUE,
                          "periodSeconds": gerar.PERIODO_DO_ARRANQUE, "timeoutSeconds": gerar.PRAZO_DA_SONDA}
     http = servico.sonda_http
     if not http:
