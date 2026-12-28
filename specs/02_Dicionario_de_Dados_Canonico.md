@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.313 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.314 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7260,6 +7260,26 @@ estão em `tickets/KAM-547.md` e em `../docs/evidencia/KAM-547.md`.
 | A passagem para o número novo | `passarPara` | — | *proposta*. Sem outro código: o número provou a posse na troca. Só se havia um número provado antes, e só com o número da última troca. Faz-se quando a troca se conclui e, outra vez, quando o dono pede o código para entrar |
 | O que já se avisou | `owner_notices` desde a última troca | todas as da loja | *proposta*. O dono novo ouve falar do que se tinha dito ao número de antes. O intervalo e o tecto por dia continuam a ser da loja |
 
+### 3.193 O dono que perdeu o telemóvel volta à loja (KAM-556)
+
+*Emenda 1.314, **proposta**.* DDL na revisão `0197`: uma tabela, uma política e cinco funções, e a `revisao_documentos_abrir` abre mais um documento. O procedimento está em
+`../docs/runbooks/dono-sem-telemovel.md`, e o desenho e os limites em `tickets/KAM-556.md` e em `../docs/evidencia/KAM-556.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O pedido para devolver a loja ao dono | `platform.owner_recovery` | — | *proposta*. `recovery_id`, `aberta_por`, `motivo`, `expira_em`, as cinco colunas de cada pessoa (`primeira_por`, `primeira_prova`, `primeira_nota`, `primeira_sha256`, `primeira_em`, `segunda_por`, `segunda_prova`, `segunda_nota`, `segunda_sha256`, `segunda_em`), `avisado_em`, `parada_por`, `parada_nota` e `decidido_at`. Um só vivo por loja. Sem o número e sem o código |
+| Em que ponto está | `owner_recovery.estado` ∈ {`aberta`, `confirmada`, `feita`, `parada`, `caducada`} | — | *proposta*. Vinte e quatro horas para as duas pessoas, e 48 para o dono começar |
+| Como a primeira pessoa confirmou | `owner_recovery.primeira_prova` ∈ {`presencial`, `videochamada`} | — | *proposta*. Uma chamada de voz ou uma fotografia não servem |
+| Como a segunda pessoa confirmou | `owner_recovery.segunda_prova` ∈ {`presencial`, `videochamada`} | — | *proposta*. A segunda pessoa nunca é a primeira: é um `CHECK` |
+| O que cada pessoa dá ao dono | `owner_recovery.primeira_sha256` e `owner_recovery.segunda_sha256` | — | *proposta*. O SHA-256 de metade do código, com 60 *bits*. A metade mostra-se uma vez na consola e não se guarda |
+| A lista dos pedidos | `platform.dono_recuperacoes_ler()` | — | *proposta*. `SECURITY DEFINER`, só para o `kamba_breakglass` |
+| Abrir | `platform.dono_recuperacao_abrir(uuid, text, text)` | — | *proposta*. Só numa loja aberta com o bilhete guardado. Fecha o que o pedido anterior deixou |
+| Confirmar | `platform.dono_recuperacao_confirmar(uuid, text, text, bytea, text)` | — | *proposta*. Só a quem viu o bilhete depois de o pedido se abrir. A segunda confirmação corta as sessões do painel e as do registo |
+| Parar | `platform.dono_recuperacao_parar(uuid, text, text)` | — | *proposta*. Cancela também a troca que estava à espera |
+| Do código para o pedido | `platform.dono_recuperacao_procurar(bytea, bytea)` | — | *proposta*. `SECURITY DEFINER`, só para o `kamba_identity`. Pede as duas metades certas |
+| Política da lista e da procura | `recuperacoes` em `platform.owner_recovery` | — | *proposta*. Só para o dono das funções, com a variável `app.leitura_recuperacoes`, que a função liga e desliga |
+| A troca de um pedido | `owner_phone_changes.pedido` = `recuperacao:<recovery_id>` | — | *proposta*. O painel só a pode cancelar: quem conta as 72 horas, desde o aviso ao número antigo, é a página do dono |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7593,3 +7613,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.311 | Dezembro 2026 | **Emenda (*proposta*), KAM-552: os SMS da loja seguem o dono.** §3.189 nova: o estado `do_anterior`, a passagem para o número novo e o que conta como já avisado depois de uma troca. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.312 | Dezembro 2026 | **Emenda (*proposta*), KAM-546: uma pessoa publica os textos dos contratos.** §3.183 nova: `contract_proposal`, `contratos_por_publicar`, `contrato_publicar` e o limite do que o lote publica. O `contract_document` do §3.52 ganha `publicado_por` e `fundamento`. DDL na revisão `0187`. | Equipa KAMBÁ (redigido por agente) |
 | 1.313 | Dezembro 2026 | **Emenda (*proposta*), KAM-551: a página da troca do número do dono.** §3.188 nova: a página no `GET /painel/telefone`, e o número novo que quem conclui tem de escrever. Sem DDL | Claude Code |
+| 1.314 | Dezembro 2026 | **Emenda (*proposta*), KAM-556: o dono que perdeu o telemóvel volta à loja.** §3.193 nova: `owner_recovery`, as cinco funções, a política `recuperacoes` e a troca que o painel só pode cancelar. O corte das sessões do painel passa a fechar também a do registo. DDL na revisão `0197`. Número provisório: reservada a 1.324. | Equipa KAMBÁ (redigido por agente) |
