@@ -110,8 +110,9 @@ export {
   VARIAVEL_DO_PROJECTO_DO_WABA,
   cofreDeEscritaDosTokensDoWaba,
   cofreDosTokensDoWaba,
+  leitorDoProjectoDoWaba,
 } from "./tokens_do_waba.ts";
-export type { LeitorDoProjecto } from "./tokens_do_waba.ts";
+export type { LeitorDoProjecto, OpcoesDoProjectoDoWaba } from "./tokens_do_waba.ts";
 
 export { ArranqueAbortadoError, Secrets, TTL_ULTIMO_VALOR_MS } from "./arranque.ts";
 export type { SecretsOpcoes } from "./arranque.ts";

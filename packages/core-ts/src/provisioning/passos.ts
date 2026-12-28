@@ -1,5 +1,5 @@
 /**
- * Os oito passos da saga: chave natural, *ensure* e compensação (KAM-091).
+ * Os sete passos da saga: chave natural, *ensure* e compensação (KAM-091).
  *
  * Cada passo é um objecto com quatro coisas, e as quatro são dados e não
  * código espalhado: o nome (que é o `provisioning_step.step`), a chave natural
@@ -14,6 +14,9 @@
  * daqui faz o contador de criações do inventário ir a 2, e há um ensaio a
  * afirmar que é 1, e a bateria de mutações (fora do repositório, registada no
  * PR) confirma que apagá-lo o põe vermelho.
+ *
+ * Os números dos passos são os do `docs/tecnica/10` §5.2. O 3, o canal de comércio,
+ * saiu no KAM-417.
  *
  * A única excepção é o passo 4: o Chatwoot entra por
  * `HandoffProvider.ensureAccount` **como caixa preta**, porque é o que o
@@ -43,7 +46,6 @@ import {
   type Entitlements,
   type InboxDeAtendimento,
   type Passo,
-  type RegistoDeCanalDeComercio,
   type RotaDoCanal,
   type TesteDeCanal,
 } from "./contrato.ts";
@@ -95,9 +97,6 @@ export const SQL_GARANTIR_TENANT = `
 export const SQL_GUARDAR_CHAVE_LLM = `
   UPDATE platform.tenants SET litellm_key_id = $2 WHERE id = $1 RETURNING id
 `;
-export const SQL_GUARDAR_CANAL_COMERCIO = `
-  UPDATE platform.tenants SET medusa_sales_channel_id = $2 WHERE id = $1 RETURNING id
-`;
 export const SQL_GUARDAR_CONTA_ATENDIMENTO = `
   UPDATE platform.tenants SET chatwoot_account_id = $2 WHERE id = $1 RETURNING id
 `;
@@ -142,13 +141,12 @@ export interface DefinicaoDePasso {
   compensar(caso: Caso, externalId: string | null): Promise<readonly AccaoDeCompensacao[]>;
 }
 
-/** As portas de que os oito passos precisam. */
+/** As portas de que os sete passos precisam. */
 export interface Dependencias {
   readonly sql: ClienteSql;
   readonly chaveDeLlm: ChaveDeLlm;
   /** Onde vive o valor da chave virtual (KAM-250): o projecto Doppler das chaves. */
   readonly cofreDeChaves: CofreDeChaves;
-  readonly comercio: RegistoDeCanalDeComercio;
   readonly handoff: HandoffProvider;
   readonly entitlements: Entitlements;
   readonly canalDoCliente: CanalDoCliente;
@@ -197,7 +195,7 @@ export function resumoDaChave(valor: string): string {
 }
 
 /**
- * Monta os oito passos, pela ordem.
+ * Monta os sete passos, pela ordem.
  *
  * Devolve um `ReadonlyMap` e **não** um array: o `saga.ts` percorre o `PASSOS`
  * do contrato, que é a única lista com a ordem, e procura aqui a definição. Com
@@ -310,31 +308,6 @@ export function montarPassos(d: Dependencias): ReadonlyMap<Passo, DefinicaoDePas
       },
       compensar: async (_caso, externalId) =>
         externalId === null ? [] : [{ tipo: "revogar", recurso: "chave_llm", ref: externalId }],
-    },
-
-    // ------------------------------------------------- 3. canal e merchant
-    {
-      nome: "canal_comercio",
-      chaveDe: (caso) => caso.tenantId,
-      async ensure(caso) {
-        const existente = await d.comercio.procurar({ tenantId: caso.tenantId });
-        const canal = existente ?? (await d.comercio.criar({ tenantId: caso.tenantId }));
-        await escreverUma("canal_comercio", caso.tenantId, SQL_GUARDAR_CANAL_COMERCIO, [
-          caso.tenantId,
-          canal.id,
-        ]);
-        return canal.id;
-      },
-      // **Arquiva; só apaga se vazio** (critério 7). As duas acções vão
-      // declaradas e por esta ordem: arquivar primeiro torna o canal invisível
-      // ao catálogo mesmo que o `apagarSeVazio` não possa correr.
-      compensar: async (_caso, externalId) =>
-        externalId === null
-          ? []
-          : [
-              { tipo: "arquivar", recurso: "canal_comercio", ref: externalId },
-              { tipo: "apagar", recurso: "canal_comercio", ref: externalId },
-            ],
     },
 
     // ------------------------------------------------- 4. conta de atendimento

@@ -132,7 +132,7 @@ class ComLojaEEncomenda(ComConsumidorDePagamentos):
 
     def _loja(self) -> tuple[str, str]:
         """Um tenant com o tecto, uma oferta `garantido` com stock e um contacto."""
-        tenant = factories.tenant(self.cursor, medusa_merchant_id=f"mer-{uuid.uuid4().hex[:8]}")
+        tenant = factories.tenant(self.cursor)
         factories.entitlement(
             self.cursor, tenant, modulo="pagamentos", limites={"manual_max_minor": TECTO}
         )

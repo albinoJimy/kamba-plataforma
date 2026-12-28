@@ -647,8 +647,9 @@ class TestIsolamento(ComCheckpointer):
 
     def test_o_papel_nao_alcanca_mais_bases_do_que_o_kamba_app(self) -> None:
         # A outra metade do criterio 4: «sem acesso a `platform` **nem a
-        # `medusa`**». O Medusa e uma **base** separada (`kamba_medusa`), nao
-        # um esquema, pelo que o mecanismo nao e o `USAGE` — e o `CONNECT`.
+        # `medusa`**». O Medusa saiu do Piloto (KAM-417); a pergunta vale para
+        # qualquer outra **base**, onde o mecanismo nao e o `USAGE` — e o
+        # `CONNECT`.
         #
         # **A primeira versao deste ensaio exigia o conjunto vazio e falhou,
         # a dizer uma verdade:** o `kamba_agr` liga-se a base `postgres`,

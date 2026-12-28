@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **531 tickets atómicos (KAM-001 a KAM-531)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **535 tickets atómicos (KAM-001 a KAM-535)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -52,15 +52,15 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-01 Fundações e Dados | KAM-001 – KAM-012, KAM-111, KAM-128 – KAM-148, KAM-150 – KAM-174, KAM-177, KAM-180 – KAM-183, KAM-185, KAM-194, KAM-213, KAM-229, KAM-258, KAM-305 – KAM-307, KAM-311 – KAM-317, KAM-320, KAM-326, KAM-335, KAM-336, KAM-345, KAM-347 – KAM-350, KAM-352, KAM-418, KAM-419, KAM-420, KAM-450, KAM-494 | 94 | 0–1 |
 | EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325, KAM-327, KAM-329, KAM-333, KAM-337, KAM-343, KAM-346, KAM-351, KAM-353, KAM-354, KAM-360, KAM-369, KAM-372, KAM-376, KAM-377, KAM-378, KAM-379, KAM-441, KAM-443, KAM-447, KAM-462, KAM-466, KAM-473, KAM-476, KAM-483, KAM-487, KAM-488, KAM-502, KAM-515, KAM-524 | 44 | 0–1 |
 | EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364, KAM-373, KAM-374, KAM-375, KAM-383, KAM-384, KAM-387, KAM-409, KAM-416, KAM-426 – KAM-427, KAM-434, KAM-445, KAM-453, KAM-458, KAM-460 – KAM-461, KAM-471, KAM-475, KAM-477 – KAM-478, KAM-480, KAM-481, KAM-482, KAM-492, KAM-508, KAM-509 | 70 | 0–1 |
-| EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334, KAM-381, KAM-382, KAM-388 – KAM-399, KAM-406 – KAM-408, KAM-417, KAM-431 – KAM-432, KAM-435 – KAM-436, KAM-438, KAM-440, KAM-451, KAM-452, KAM-454, KAM-472, KAM-474, KAM-479, KAM-491, KAM-499, KAM-501, KAM-500, KAM-505, KAM-506, KAM-516 | 58 | 0–1 |
-| EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368, KAM-380, KAM-400 – KAM-405, KAM-433, KAM-439, KAM-484, KAM-495, KAM-497, KAM-504, KAM-507, KAM-510, KAM-519, KAM-523, KAM-525 | 37 | 0–1 |
+| EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334, KAM-381, KAM-382, KAM-388 – KAM-399, KAM-406 – KAM-408, KAM-417, KAM-431 – KAM-432, KAM-435 – KAM-436, KAM-438, KAM-440, KAM-451, KAM-452, KAM-454, KAM-472, KAM-474, KAM-479, KAM-491, KAM-499, KAM-501, KAM-500, KAM-505, KAM-506, KAM-516, KAM-532 | 59 | 0–1 |
+| EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368, KAM-380, KAM-400 – KAM-405, KAM-433, KAM-439, KAM-484, KAM-495, KAM-497, KAM-504, KAM-507, KAM-510, KAM-519, KAM-523, KAM-525, KAM-534, KAM-533, KAM-535 | 40 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212, KAM-355, KAM-356, KAM-385, KAM-386, KAM-413, KAM-415 | 13 | 1 |
 | EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300, KAM-363, KAM-365 | 20 | 0–1 |
 | EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328, KAM-342, KAM-344, KAM-366, KAM-367, KAM-370, KAM-371, KAM-421, KAM-422, KAM-423, KAM-424, KAM-428 – KAM-429, KAM-446, KAM-448 – KAM-449, KAM-455, KAM-456, KAM-457, KAM-459, KAM-463, KAM-464, KAM-465, KAM-467 – KAM-470, KAM-485, KAM-486, KAM-489, KAM-490, KAM-493, KAM-496, KAM-498, KAM-512, KAM-518, KAM-521, KAM-522, KAM-527, KAM-528 | 84 | 0–1 |
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332, KAM-339, KAM-410 – KAM-412, KAM-425, KAM-430, KAM-437, KAM-442, KAM-444, KAM-503, KAM-511, KAM-513 – KAM-514, KAM-517, KAM-520, KAM-529, KAM-530, KAM-531 | 60 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110, KAM-414 | 12 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303, KAM-526 | 39 | 1 |
-| **TOTAL** | **KAM-001 – KAM-531** | **531** | — |
+| **TOTAL** | **KAM-001 – KAM-535** | **535** | — |
 
 ### 3.2 Fases
 
@@ -273,7 +273,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-358 | O Vendedor responde mal a «olá», a «quero comprar 1» e acaba o artigo sem passo seguinte | fix | M | P1 | 1 | KAM-031, KAM-341 |
 | KAM-359 | Os dois classificadores LLM do Vendedor ligados ao processo do AGR | feature | L | P1 | 1 | KAM-030, KAM-033, KAM-037 |
 | KAM-361 | No fim da compra, as instruções de pagamento chegam antes do «pedido registado», e o registo contradiz-as | fix | M | P1 | 1 | KAM-284, KAM-318 |
-| KAM-362 | A imagem do produto do catálogo não chega ao cliente pelo Outbound | feature | L | P2 | 1 | KAM-051, KAM-061, KAM-246, KAM-357, ext:D3 |
+| KAM-362 | A imagem do produto do catálogo não chega ao cliente pelo Outbound | feature | L | P2 | 1 | KAM-051, KAM-061, KAM-246, KAM-357 |
 | KAM-364 | Um `destino_negado` na guarda e no `classify` do Vendedor vale como modelo desligado, sem degradar o turno | fix | S | P1 | 1 | KAM-359, KAM-037 |
 | KAM-373 | O construtor de grafo partilhado das verticais: `montar_grafo` monta o esqueleto fixo uma só vez e valida ao construir | chore | M | P2 | 1 | KAM-031, KAM-035 |
 | KAM-374 | O catálogo fechado dos tipos de nó de trabalho do grafo, com as arestas derivadas | feature | M | P2 | 1 | KAM-373 |
@@ -307,7 +307,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | ID | Título | Tipo | Est. | Prio | Fase | Dependências |
 |---|---|---|---|---|---|---|
 | KAM-041 | Spike Medusa v2: isolamento entre vendedores e reservas com TTL | spike | M | P0 | 0 | KAM-001 |
-| KAM-042 | Porta CommerceRegistry e adaptador (Medusa puro + `merchant_id`, ou fallback) | feature | L | P0 | 0 | KAM-041, KAM-003 |
+| KAM-042 | Porta CommerceRegistry e adaptador do registo próprio | feature | L | P0 | 0 | KAM-041, KAM-003 |
 | KAM-043 | Produtos, stock e preço opaco (fixo, a partir de, sob consulta) | feature | M | P0 | 0 | KAM-042 |
 | KAM-044 | Encomendas: máquina de estados e `orders_mirror` | feature | L | P0 | 0 | KAM-042, KAM-005, KAM-008, KAM-004 |
 | KAM-045 | Reservas de stock 24–72 h com expiração e libertação por evento | feature | M | P0 | 0 | KAM-044, KAM-052 |
@@ -353,6 +353,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-407 | O comprovativo da venda ao cliente: um recibo não fiscal com a encomenda, as linhas, o valor pago e a data | feature | S | P2 | 1 | KAM-406, KAM-409 |
 | KAM-408 | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | 1 | KAM-406, KAM-395, KAM-458, KAM-425, KAM-474 |
 | KAM-417 | Retirar o Medusa do Piloto: renomear o adaptador do COM, dar destino às colunas `medusa_*` e tirar a base `kamba_medusa` | chore | L | P1 | 0 | KAM-381 |
+| KAM-532 | O documento do Core de Comércio deixa de se chamar «Medusa» | chore | S | P3 | 1 | KAM-417 |
 | KAM-431 | Partir a API interna do COM por assunto, sem mudar comportamento | chore | S | P1 | 1 | KAM-390 |
 | KAM-432 | A encomenda que espera pelo dono: aprovação por escolha da loja e o stock «a confirmar com o dono», do pedido à cobrança | feature | L | P1 | 1 | KAM-425, KAM-430, KAM-431 |
 | KAM-435 | Ligar a vertical Serviços ao COM: as rotas, os executores das tools, consultar serviços e horas, e cancelar uma marcação | feature | L | P1 | 1 | KAM-431 |
@@ -405,7 +406,10 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-510 | Com uma parte do pagamento recebida, o cliente e o dono vêem quanto já entrou | fix | S | P2 | 1 | KAM-403, KAM-410 |
 | KAM-519 | Confirmar a conta bancária deixa de se bloquear com a troca do dono e com a paragem da loja | fix | S | P2 | 1 | KAM-402, KAM-497 |
 | KAM-523 | Quem envia um ficheiro com o pedido já pago tem uma só resposta, e com saída | fix | S | P2 | 1 | KAM-384, KAM-402 |
+| KAM-535 | Quem diz «já paguei» com outro pedido acabado de fazer é perguntado de qual fala | fix | S | P2 | 1 | KAM-318, KAM-402, KAM-409 |
 | KAM-525 | Depois de confirmar no painel, um valor escrito no WhatsApp não confirma o pedido de outro cliente | fix | S | P1 | 1 | KAM-403, KAM-410 |
+| KAM-533 | Os pagamentos são verificados todos os dias, e uma anomalia chega a uma pessoa | fix | M | P1 | 1 | KAM-053, KAM-060, KAM-484 |
+| KAM-534 | A mensalidade da loja cobra-se, avisa-se e regulariza-se sem ninguém se lembrar dela | feature | L | P2 | 1 | KAM-058, KAM-059, KAM-439, KAM-483, KAM-484, KAM-530 |
 
 ### EPIC-06 — Índice e Pesquisa
 

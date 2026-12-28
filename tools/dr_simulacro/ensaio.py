@@ -67,11 +67,7 @@ BASE = "kamba_platform"
 BASE_DA_CARGA = "kamba_simulacro_carga"
 #: As bases nao se nomeiam: contam-se **todas** as que o cluster tem, lidas do
 #: `pg_database`. E a cobertura certa para um restauro — o pgBackRest restaura o
-#: cluster inteiro —, e e tambem o que mantem este ficheiro fora da regra do
-#: KAM-042 (`tools/lint_arch/medusa.py`): nenhum componente fora do COM nomeia a
-#: base do Registo. O ensaio le-a como administrador do cluster, como o proprio
-#: backup, e nao como componente; quem quiser uma excepcao a regra pede-a ao
-#: fundador, que e quem decide criterios de *gate*.
+#: cluster inteiro.
 SQL_BASES = "SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY 1;"
 #: Uma linha de carga: dois `gen_random_bytes` (o maximo de cada um e 1024), que
 #: ficam abaixo do limiar do TOAST e por isso **nao** se comprimem na base.

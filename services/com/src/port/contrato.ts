@@ -314,7 +314,7 @@ export interface ProductDraft {
 /** A referência opaca de um produto no Registo activo. */
 export interface ProductRef {
   readonly sku: string;
-  /** O id no Registo. `null` enquanto o Registo não o tiver atribuído. */
+  /** O id num Registo externo. Sempre `null` com o registo próprio, onde a chave é o `sku`. */
   readonly registoId: string | null;
 }
 

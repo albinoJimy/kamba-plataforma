@@ -59,7 +59,6 @@ describe("a volta da releitura contra a base", () => {
 
   async function loja(...produtos: readonly (readonly [string, string, string?])[]): Promise<string> {
     const tenant = await criarTenant(admin, "releitura");
-    await admin.query("UPDATE platform.tenants SET medusa_merchant_id = $2 WHERE id = $1", [tenant, `mer-${tenant}`]);
     lojas.push(tenant);
     todas.push(tenant);
     await admin.query(

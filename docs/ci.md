@@ -146,25 +146,15 @@ KAM-025 lê a `conversations` para decidir se o turno entra no grafo, e uma regr
 que o proibisse nascia com excepção. Corre também dentro do *gate* 11, que já
 chamava o `lint_arch`.
 
-**Desde o KAM-042 há um quinto passo: `medusa`.** São os critérios 3 e 4 desse
-ticket e o `docs/tecnica/03` §3.1 e §3.4, e entra pelo mesmo caminho do
-`tool-schema` e do `aliases` — no *gate* que já existe. Quatro verificações, e
-três mordem hoje: nenhum `import` de `@medusajs/*` fora de `services/com/` (nem
-um `@medusajs/*` declarado num `package.json`, porque um pacote declarado é um
-`import` que amanhã ninguém vê no *diff*); nenhuma referência à base
-`kamba_medusa` fora do COM; e nenhuma das cinco *flags* Enterprise num
-`medusa-config`. A quarta é uma **sentinela**: nenhuma rota `/internal/*` do COM
-sem nomear o `x-kamba-tenant` — hoje vê zero rotas, porque a API interna do COM
-ainda não existe, e dispara no dia em que a primeira nascer sem o cabeçalho.
-Três precisões, todas de ler as fontes: o esquema do Medusa é o `public` e não um
-esquema `medusa` (um *lint* que procurasse `medusa.` ficava verde sobre nada); as
-*flags* nomeadas **em comentário** não falham, porque o `medusa-config.ts` do
-spike nomeia-as para documentar o controlo e o `ee.py` dele salta comentários
-pela mesma razão; e são cinco *flags* onde o critério nomeia três, pela
-correcção 3 do §3.4. **A metade do critério 4 que um *lint* não impõe** — «a TLS
-só chama a API interna do COM com `tenant_id` em cabeçalho» — fica nomeada na
-verificação do ticket: um *lint* sobre chamadores é um aviso, e o que morde é a
-rota a recusar.
+**Desde o KAM-042 há um quinto passo, que se chama `api-interna` desde o
+KAM-417.** Nenhum ficheiro do COM declara uma rota `/internal/*` sem nomear o
+`x-kamba-tenant`. Os comentários não contam: documentar a regra não é cumpri-la.
+O limite é o da dívida 182 — nomear não é exigir —, e a recusa mede-se nos
+ensaios da API do COM. Um *lint* sobre quem chama é um aviso; o que morde é a
+rota a recusar. O passo chamava-se `medusa` e tinha mais três regras (o SDK e a
+base do Medusa só dentro do COM, e nenhuma *flag* Enterprise num
+`medusa-config`), que saíram com o Medusa por decisão do fundador de 2026-12-22
+(D2 do KAM-417).
 
 **Não há *linter* de estilo.** A escolha do ESLint ficou declarada fora de âmbito
 no KAM-001 ([ADR-L001](adr/ADR-L001-toolchain.md) §8) e não se decide aqui por
@@ -2031,7 +2021,7 @@ contra linhas reais, incluindo um ensaio com a RLS que o KAM-004 vai ligar.
 >
 > **E a lista inteira saiu do caminho dos PRs** (KAM-143). No PR correm-se as
 > mutações novas, mais `--aplicaveis`; a lista completa corre **uma vez por
-> noite**, sobre `main`, repartida pelo tempo medido em dezoito fatias (`--fatia i/18`), nove de cada vez, na tarefa
+> noite**, sobre `main`, repartida pelo tempo medido em vinte fatias (`--fatia i/20`), dez de cada vez, na tarefa
 > [`mutacoes.yaml`](../.github/workflows/mutacoes.yaml). Não é um *gate*: não
 > corre em PRs, não entra nos `needs` do resumo nem no `esperados`, e não
 > bloqueia merge nenhum.

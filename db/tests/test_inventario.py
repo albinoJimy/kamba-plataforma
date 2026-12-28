@@ -3526,6 +3526,14 @@ INVENTARIO["order_delivery_log"] = {
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
+#: KAM-514. Sem `tenant_id`: nada na base diz de que loja sao.
+INVENTARIO["cofre_sem_dono"] = {
+    "nome": ("text", NAO, None, "nao; o nome de um segredo no cofre, com sufixo aleatorio, e nunca o valor"),
+    "visto_desde": ("timestamp with time zone", NAO, "now()", "nao"),
+    "visto_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "revogado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 INVENTARIO["order_corrections"] = {
     "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
     "tenant_id": ("uuid", NAO, None, "nao"),
@@ -5800,6 +5808,10 @@ class TestInventario(ComBase):
                     "churn_signal_episode_pkey",
                     "churn_signal_episode_reposicao_ck",
                     "churn_signal_episode_sinal_ck",
+                    # KAM-514: as credenciais sem dono, sem tenant.
+                    "cofre_sem_dono_nome_ck",
+                    "cofre_sem_dono_pkey",
+                    "cofre_sem_dono_visto_ck",
                     "commission_accruals_base_ck",
                     "commission_accruals_calculo_ck",
                     "commission_accruals_evento_uq",

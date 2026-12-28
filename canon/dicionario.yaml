@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.285"
+versao_dicionario: "1.288"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1374,7 +1374,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain, tenant.limitation_changed"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed, catalog.name_reviewed, conversation.order_uncertain, tenant.limitation_changed, conversation.handoff_blocked"
     literais:
       - "order.created"
       - "order.paid"
@@ -1432,6 +1432,7 @@ entradas:
       - "catalog.name_reviewed"
       - "conversation.order_uncertain"
       - "tenant.limitation_changed"
+      - "conversation.handoff_blocked"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1489,11 +1490,13 @@ entradas:
       - "catalog.name_reviewed"
       - "conversation.order_uncertain"
       - "tenant.limitation_changed"
+      - "conversation.handoff_blocked"
     nomes_nota:
+      - "conversation.handoff_blocked"
+      - "conversation"
       - "tenant.limitation_changed"
       - "tenant"
       - "conversation.order_uncertain"
-      - "conversation"
       - "catalog.name_reviewed"
       - "sku"
       - "order.delivery_changed"
@@ -1992,7 +1995,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.6"
     conceito: "Esquemas"
-    canonico: "platform, lg, dat, idx, servicos, esquemas do Medusa"
+    canonico: "platform, lg, dat, idx, servicos"
     literais:
       - "platform"
       - "lg"
@@ -3571,18 +3574,21 @@ entradas:
     variantes_literais: []
   - seccao: "3.15"
     conceito: "Métricas do handoff"
-    canonico: "hnd_handoff_total, hnd_callback_rejeitado_total, hnd_mirror_pendentes, hnd_mensagem_perdida_total"
+    canonico: "hnd_handoff_total, hnd_callback_rejeitado_total, hnd_mirror_pendentes, hnd_mensagem_perdida_total, hnd_por_configurar_total"
     literais:
       - "hnd_handoff_total"
       - "hnd_callback_rejeitado_total"
       - "hnd_mirror_pendentes"
       - "hnd_mensagem_perdida_total"
+      - "hnd_por_configurar_total"
     nomes:
       - "hnd_handoff_total"
       - "hnd_callback_rejeitado_total"
       - "hnd_mirror_pendentes"
       - "hnd_mensagem_perdida_total"
+      - "hnd_por_configurar_total"
     nomes_nota:
+      - "hnd_por_configurar_total"
       - "hnd_mensagem_perdida_total"
       - "motivo"
       - "esgotada"
@@ -11093,6 +11099,8 @@ entradas:
       - "hnd"
       - "bot"
       - "lint_arch"
+      - "api"
+      - "interna"
       - "medusa"
     variantes_literais: []
   - seccao: "3.39"
@@ -11156,29 +11164,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "O filtro que o repositório base injecta"
-    canonico: "merchant_id no Registo, tenant_id no platform"
+    canonico: "tenant_id"
     literais:
-      - "merchant_id"
       - "tenant_id"
-      - "platform"
     nomes:
-      - "merchant_id"
       - "tenant_id"
-      - "platform"
     nomes_nota:
-      - "merchant_id"
-      - "platform.tenants.medusa_merchant_id"
       - "ctx"
-    variantes_literais: []
-  - seccao: "3.39"
-    conceito: "O módulo custom do Medusa"
-    canonico: "merchant"
-    literais:
-      - "merchant"
-    nomes:
-      - "merchant"
-    nomes_nota: []
-    variantes_literais: []
+      - "platform.tenants"
+      - "merchant_id"
+    variantes_literais:
+      - "merchant_id"
   - seccao: "3.39"
     conceito: "Contadores da barreira do repo-base"
     canonico: "com_repo_filtro_em_falta_total, com_repo_consultas_total"
@@ -13958,10 +13954,10 @@ entradas:
       - "inbox_e_rota"
       - "teste_ponta_a_ponta"
     nomes_nota:
+      - "CHECK"
+      - "canal_comercio"
       - "conta_atendimento"
       - "chatwoot"
-      - "canal_comercio"
-      - "medusa"
     variantes_literais: []
   - seccao: "3.47"
     conceito: "Estado de um passo da saga"
@@ -22276,11 +22272,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os passos da revogação"
-    canonico: "PASSOS_DA_REVOGACAO: chave_llm, canal_comercio, inbox, conta_atendimento, entitlements, canais, sessoes_do_painel, encerramento"
+    canonico: "PASSOS_DA_REVOGACAO: chave_llm, inbox, conta_atendimento, entitlements, canais, sessoes_do_painel, encerramento"
     literais:
       - "PASSOS_DA_REVOGACAO"
       - "chave_llm"
-      - "canal_comercio"
       - "inbox"
       - "conta_atendimento"
       - "entitlements"
@@ -22290,7 +22285,6 @@ entradas:
     nomes:
       - "PASSOS_DA_REVOGACAO"
       - "chave_llm"
-      - "canal_comercio"
       - "inbox"
       - "conta_atendimento"
       - "entitlements"
@@ -34833,6 +34827,79 @@ entradas:
       - "onboarding"
       - "lote"
     variantes_literais: []
+  - seccao: "3.161"
+    conceito: "Atendimento por configurar"
+    canonico: "AtendimentoPorConfigurarError"
+    literais:
+      - "AtendimentoPorConfigurarError"
+    nomes:
+      - "AtendimentoPorConfigurarError"
+    nomes_nota:
+      - "handoff_accounts"
+      - "chatwoot_bot_token"
+      - "chatwoot_user_token"
+      - "chatwoot_bot_secret"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "Dizê-lo à entrada"
+    canonico: "por_configurar no corpo do 503 do POST /internal/handoff"
+    literais:
+      - "por_configurar"
+    nomes:
+      - "por_configurar"
+    nomes_nota:
+      - "true"
+      - "pausada"
+      - "humano"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "A abertura repete-se"
+    canonico: "RECUO_POR_CONFIGURAR_MS = 300 000, TENTATIVAS_POR_CONFIGURAR = 276"
+    literais:
+      - "RECUO_POR_CONFIGURAR_MS"
+      - "TENTATIVAS_POR_CONFIGURAR"
+    nomes:
+      - "RECUO_POR_CONFIGURAR_MS"
+      - "TENTATIVAS_POR_CONFIGURAR"
+    nomes_nota:
+      - "hnd"
+      - "espelho"
+      - "abertura"
+      - "por_configurar"
+      - "handoff_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "A pausa que o cliente larga a escrever"
+    canonico: "SQL_PAUSA_POR_DEGRADACAO"
+    literais:
+      - "SQL_PAUSA_POR_DEGRADACAO"
+    nomes:
+      - "SQL_PAUSA_POR_DEGRADACAO"
+    nomes_nota:
+      - "timeout"
+      - "external_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "O dono sabe"
+    canonico: "evento conversation.handoff_blocked"
+    literais:
+      - "conversation.handoff_blocked"
+    nomes:
+      - "conversation.handoff_blocked"
+    nomes_nota:
+      - "conversation"
+      - "conversation_id"
+    variantes_literais: []
+  - seccao: "3.161"
+    conceito: "Quantas tentativas"
+    canonico: "hnd_por_configurar_total"
+    literais:
+      - "hnd_por_configurar_total"
+    nomes:
+      - "hnd_por_configurar_total"
+    nomes_nota:
+      - "atendimento_por_configurar"
+    variantes_literais: []
   - seccao: "3.165"
     conceito: "A aprovação"
     canonico: "docs/seguranca/mapa_aprovacao.yaml, com aprovacoes"
@@ -34874,6 +34941,88 @@ entradas:
       - "viva"
     nomes_nota:
       - "mapa_desactualizado"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Credencial que nada na base aponta"
+    canonico: "cofre_sem_dono, com nome, visto_desde, visto_at, revogado_at"
+    literais:
+      - "cofre_sem_dono"
+      - "nome"
+      - "visto_desde"
+      - "visto_at"
+      - "revogado_at"
+    nomes:
+      - "cofre_sem_dono"
+      - "nome"
+      - "visto_desde"
+      - "visto_at"
+      - "revogado_at"
+    nomes_nota:
+      - "tenant_id"
+      - "visto_desde"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Contar ou apagar"
+    canonico: "KAMBA_COFRE_SEM_DONO, com revogar"
+    literais:
+      - "KAMBA_COFRE_SEM_DONO"
+      - "revogar"
+    nomes:
+      - "KAMBA_COFRE_SEM_DONO"
+      - "revogar"
+    nomes_nota:
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Quantas há"
+    canonico: "cofre_sem_dono, cofre_sem_dono_ligado"
+    literais:
+      - "cofre_sem_dono"
+      - "cofre_sem_dono_ligado"
+    nomes:
+      - "cofre_sem_dono"
+      - "cofre_sem_dono_ligado"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Alertas"
+    canonico: "cofre_sem_dono_por_tratar, cofre_sem_dono_por_medir"
+    literais:
+      - "cofre_sem_dono_por_tratar"
+      - "cofre_sem_dono_por_medir"
+    nomes:
+      - "cofre_sem_dono_por_tratar"
+      - "cofre_sem_dono_por_medir"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Porque a volta parou"
+    canonico: "sem_papel_de_lote, base_sem_referencias, cofre_incompleto"
+    literais:
+      - "sem_papel_de_lote"
+      - "base_sem_referencias"
+      - "cofre_incompleto"
+    nomes:
+      - "sem_papel_de_lote"
+      - "base_sem_referencias"
+      - "cofre_incompleto"
+    nomes_nota:
+      - "error_code"
+    variantes_literais: []
+  - seccao: "3.166"
+    conceito: "Rasto de uma revogação"
+    canonico: "secret.revoke, por kamba_batch:cofre_sem_dono"
+    literais:
+      - "secret.revoke"
+      - "kamba_batch:cofre_sem_dono"
+    nomes:
+      - "secret.revoke"
+      - "kamba_batch"
+      - "cofre_sem_dono"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

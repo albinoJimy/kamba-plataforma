@@ -73,7 +73,6 @@ export async function registar(
       contact_id: espelho.contactId,
       origem: espelho.origem ?? "pme",
       intent_key: espelho.intentKey,
-      medusa_order_id: espelho.medusaOrderId ?? null,
       confirmacao_dono: espelho.confirmacaoDono ?? "nao_aplicavel",
       total_minor: espelho.totalMinor.toString(),
       currency: espelho.currency,

@@ -54,7 +54,7 @@ Responsáveis de produto e operações, engenheiros de plataforma (provisioning,
 |---|---|---|
 | **ADR-001** | Cloud API + coexistência; Tech Provider; Embedded Signup v4 | Onboarding da PME por ES v4 com coexistência (§6); limites de onboarding da Meta tratados como restrição de capacidade. |
 | **ADR-002** | LangGraph; n8n e Typebot vedados a tenants | Formulários e fluxos de onboarding de **todos** os tipos de tenant (inclui `agent`, `courier`, `reseller`) correm em código próprio/LangGraph, não em Typebot (E4: «Competing Use»). Corrige `../exploracao/11` §5.3. |
-| **ADR-003** | Medusa v2 (spike); fallback Medusa puro + `merchant_id` | O passo «sales channel/merchant» da saga depende de D3 e tem implementação alternativa (§5). |
+| **ADR-003** | Registo de comércio próprio no `platform` (D3, opção C) | A saga não cria nada no registo: a loja existe pelo `tenant` (§5). |
 | **ADR-004** | Plataforma nunca detém fundos; *payouts* só via PSP e fora do Piloto | Comissões de agentes e revendedores (§10) não saem de fundos de terceiros; revendedores só entram com PSP/parceiro. |
 | **ADR-005** | LLM via LiteLLM; versão ≥ 1.83.0, imagem por digest | Passo da saga cria *virtual key* por tenant com *budget* do plano. |
 | **ADR-008** | Nenhum dado pessoal de produção sai de Angola sem APD | Lista de subprocessadores e gate de transferências no DPA (§14); KYC e documentos ficam no alojamento aprovado (D1). |
@@ -220,7 +220,7 @@ Cada passo é um **«ensure»** idempotente identificado por uma chave natural d
 |---|---|---|---|
 | 1 | Criar `tenant` (estado `onboarding`) e `onboarding_case` | `onboarding_id` | marcar `cancelado`; sem apagar histórico |
 | 2 | LiteLLM: *virtual key* com *budget* do plano (MIT; E4 CONFIRMADO) | alias = `tenant_id` | revogar e apagar a chave |
-| 3 | Medusa/Mercur: *sales channel* + *merchant* (D3) | `metadata.tenant_id` | arquivar o canal (apagar só se vazio) |
+| 3 | *Retirado no KAM-417.* Criava o canal no Medusa; o registo próprio não o tem. Os outros passos mantêm o número | — | — |
 | 4 | Chatwoot: conta + utilizadores via **Platform API** (`accounts`, `users`, `account_users`, `agent_bots`; E4 CONFIRMADO) | `nome = tenant_id` | apagar a conta criada pela mesma chave da Platform API |
 | 5 | Entitlements por plano e tipo | `(tenant_id, modulo)` | `ativo = false` |
 | 6 | **ES v4** → `waba_id`, `phone_number_id` (acção do dono) | `phone_number_id` | cancelar subscrição de webhooks; **não** se apaga o WABA do cliente (é dele; E1) |
@@ -231,15 +231,13 @@ Cada passo é um **«ensure»** idempotente identificado por uma chave natural d
 flowchart TD
     A["tenant.approved"] --> S1["1 tenant e caso"]
     S1 --> S2["2 LiteLLM key"]
-    S2 --> S3["3 Medusa canal e merchant"]
-    S3 --> S4["4 Chatwoot conta"]
+    S2 --> S4["4 Chatwoot conta"]
     S4 --> S5["5 entitlements"]
     S5 --> S6["6 Embedded Signup v4"]
     S6 --> S7["7 inbox e rota CHR"]
     S7 --> S8["8 teste ponta a ponta"]
     S8 --> OK["tenant.provisioned"]
     S2 -.falha.-> CMP["compensacao em ordem inversa"]
-    S3 -.falha.-> CMP
     S4 -.falha.-> CMP
     S6 -.falha ou desistencia.-> CMP
     S7 -.falha.-> CMP
@@ -269,8 +267,7 @@ async function rollback(c: Case) {                       // ordem inversa, só p
 - **Inbox no Chatwoot.** E4 lista a Platform API como `accounts`, `users`, `account_users`, `agent_bots`; a criação de *inbox* WhatsApp pode exigir a API de aplicação com *token* da conta ou o ES do próprio Chatwoot: **NÃO VERIFICADO** (a `../exploracao/11` §5.3 assume «Platform API cria conta + inbox»).
 - **Versão do ES no Chatwoot** (v4 vs v2/v3): NÃO VERIFICADO (E4 §6); decidir se o ES corre na nossa app (Tech Provider) ou no Chatwoot, em `01`.
 - **Webhook por WABA**: E4 indica que um PR do Chatwoot permite sobrepor o *webhook* por WABA (INDÍCIO); o GWY multiplexa por `entry.id` (E1) e é o ingress único (`00` §4).
-- **Admin do Medusa só para a equipa**; sem *feature flags* `rbac` (EE; E4).
-- **Reconciliação nocturna:** compara tenants, contas Chatwoot, chaves LiteLLM e canais Medusa; órfãos geram alerta (alvo: 0).
+- **Reconciliação nocturna:** compara tenants, contas Chatwoot e chaves LiteLLM; órfãos geram alerta (alvo: 0).
 - **Redelivery:** consumidores idempotentes por `evento.id` (`events_consumed`, `../exploracao/11` §3).
 
 ---
@@ -670,7 +667,7 @@ stateDiagram-v2
 | Fecho de pendentes | D0–D7 | encomendas em curso entregues/canceladas; reservas de stock libertadas; reembolsos manuais registados |
 | Desligar canal | D0–D1 | CHR deixa de encaminhar; subscrição de webhooks cancelada; o WABA e o número **continuam do cliente** (E1); aviso de que a app Business volta a funcionar normalmente |
 | Exportação | ≤ D7 | pacote para o titular: catálogo, encomendas, clientes (conforme a PME como responsável), conversas, consentimentos, ficheiros; formato estruturado (CSV/JSON), ligação assinada de curta duração |
-| Revogação | D7 | *virtual key* LiteLLM revogada; conta Chatwoot arquivada; canal Medusa arquivado; entitlements off |
+| Revogação | D7 | *virtual key* LiteLLM revogada; conta Chatwoot arquivada; entitlements off |
 | Purga | D30 | apagamento dos dados operacionais (soft-delete → purga com registo); *crypto-shredding* quando existir |
 | Retenção | prazo legal | só o que a lei exige: **registos fiscais** (prazo do CGT **NÃO VERIFICADO**, parametrizar por tenant; E3 §6) e **disputas abertas**; o `payment_events` é *append-only*: guardar sem identificadores directos (pseudonimizar) |
 | Confirmação | D30 | certificado de eliminação ao titular |
@@ -762,7 +759,7 @@ Legenda: **R** executa, **A** responde, **C** consultado, **I** informado.
 | Número operacional da KAMBÁ para prestadores/suporte | NÃO VERIFICADO | PA-GEO-4; D2 (distinção do Fluxo B) |
 | Papel da KAMBÁ (subcontratada ou co-responsável); quem notifica a APD | NÃO VERIFICADO | E3 Q1; **D1** |
 | Alojamento (dados de KYC e consentimentos) | em aberto | **D1** |
-| Medusa/Mercur vs Medusa puro (passo 3 da saga) | em aberto | **D3** |
+| Registo de comércio (passo 3 da saga) | fechada: registo próprio, sem passo na saga | **D3** |
 | Facilitador e onboarding bancário por PME | em aberto | **D4**; E2 §1.7 |
 | Comissões de agentes/revendedores como *payout* | INDÍCIO / em aberto | **D8**; E2 Q21 |
 | Parceiro de factura AGT para o selo/“pronto para factura” | em aberto | **D7** |

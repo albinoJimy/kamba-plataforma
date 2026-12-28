@@ -80,8 +80,8 @@ class Ensaio:
             "preco_tipo": "fixo", "origem_preco": "offer_terms",
         }])
         encomenda = self.psql(
-            f"INSERT INTO platform.tenants (id, tipo, nome, medusa_merchant_id) "
-            f"VALUES ('{tenant}', 'pme', 'Loja ficticia KAM-280', 'merchant-ficticio');"
+            f"INSERT INTO platform.tenants (id, tipo, nome) "
+            f"VALUES ('{tenant}', 'pme', 'Loja ficticia KAM-280');"
             f"WITH c AS (INSERT INTO platform.contacts (tenant_id) VALUES ('{tenant}') RETURNING contact_id) "
             f"INSERT INTO platform.orders_mirror (tenant_id, contact_id, intent_key, total_minor, lines_snapshot, "
             f"confirmacao_dono, atualizado_at) SELECT '{tenant}', contact_id, 'ik-kam280-{uuid.uuid4().hex[:12]}', "

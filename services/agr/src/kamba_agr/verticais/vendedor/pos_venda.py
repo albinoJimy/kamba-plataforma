@@ -20,12 +20,11 @@ from .apoio import (
 )
 from .arestas import (
     COMPRA_POR_REPETIR,
-    PAGAMENTO_QUAL_PEDIDO,
     PEDIDO_NAO_ENCONTRADO,
     REFERENCIA_EM_FALTA,
     SEM_PEDIDOS_POR_CONCLUIR,
 )
-from .encomendas import POR_PAGAR, ler_abertas, lista, toque_da_encomenda, ultima_com_comprovativo, uma
+from .encomendas import ler_abertas, lista, toque_da_encomenda, ultima_com_comprovativo, uma
 from .leitura import _separar_o_cancelamento, _separar_o_pedido_da_compra, _texto_a_tratar, pede_o_comprovativo
 from .pagamento import _declarar_pagamento, _pedido_por_escolher, declarou_pagamento
 from .textos import FRASE_DO_AVISO, TEXTOS_DA_CONSULTA
@@ -97,7 +96,7 @@ def order_status(deps: Dependencias):
         if (declarou or respondeu) and "declarar_pagamento" in tuple(deps.tools_permitidas):
             declarado = await _declarar_pagamento(deps, estado, texto, so_o_pedido=respondeu)
             if declarado is not None:
-                return await _qual_pagou(estado, declarado)
+                return declarado
         # KAM-426: primeiro o numero publico, que e o que o cliente tem na mensagem do
         # pagamento. O COM aceita-o no lugar do `order_id`.
         referencia = numero_do_pedido(texto, perguntado=_perguntamos_a_referencia(estado, texto))
@@ -172,22 +171,6 @@ def order_status(deps: Dependencias):
     def _com_a_pergunta(estado: dict[str, Any], delta: dict[str, Any]) -> dict[str, Any]:
         """Uma avaria nao gasta o «qual deles pagou?»: a referencia escrita ainda responde."""
         return {"pedido_por_escolher": estado.get("pedido_por_escolher"), **delta}
-
-    async def _qual_pagou(estado: dict[str, Any], declarado: dict[str, Any]) -> dict[str, Any]:
-        """A lista no lugar do «diga-me a referencia», quando ha mais do que um por pagar.
-
-        O `pedido_por_escolher` fica: a referencia escrita continua a responder.
-        """
-        if not deps.consulta_da_encomenda or PAGAMENTO_QUAL_PEDIDO not in declarado.get("avisos", ()):
-            return declarado
-        por_pagar = [e for e in await ler_abertas(deps, estado) or () if e.estado == POR_PAGAR]
-        if len(por_pagar) < 2:
-            return declarado
-        sem_a_pergunta = {k: v for k, v in declarado.items() if k != "avisos"}
-        # A mesma lista outra vez sem explicacao («paguei os dois») parecia avaria.
-        ultima = _ultima_resposta(estado)
-        repetida = any(TEXTOS_DA_CONSULTA[t] in ultima for t in ("qual_pagou", "um_de_cada_vez"))
-        return {**sem_a_pergunta, **lista(deps, por_pagar, pagou=True, repetida=repetida)}
 
     async def _pela_referencia(estado: dict[str, Any], referencia: str) -> dict[str, Any]:
         resultado = await _com_retry(

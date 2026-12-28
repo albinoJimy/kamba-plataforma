@@ -39,7 +39,6 @@ import {
   type LinhaDePasso,
   type Passo,
   type RefExterna,
-  type RegistoDeCanalDeComercio,
   type RegistoDoCaso,
   type RotaDoCanal,
   type TesteDeCanal,
@@ -199,9 +198,9 @@ export class ArmazemFalso implements ArmazemDePassos {
    * exactamente ao contrário do que o critério 3 exige, e o ensaio fica
    * vermelho.
    *
-   * Ordenar por nome também não servia, e foi a segunda tentativa: para os três
-   * passos que o ensaio do critério 3 compensa (`tenant_e_caso`, `chave_llm`,
-   * `canal_comercio`), o alfabeto **coincide** com a ordem inversa — a mutação
+   * Ordenar por nome também não servia, e foi a segunda tentativa: para os
+   * passos que o ensaio do critério 3 compensa (`tenant_e_caso`, `chave_llm`), o
+   * alfabeto **coincide** com a ordem inversa — a mutação
    * voltou a sobreviver. Duas vezes o mesmo defeito, por duas coincidências
    * diferentes; a ordem de execução não pode coincidir com a sua inversa.
    *
@@ -351,31 +350,6 @@ export class CofreDeChavesFalso implements CofreDeChaves {
     if (this.falharEscrita) throw new Error("cofre_indisponivel");
     this.escritas += 1;
     this.segredos.set(ref, valor);
-  }
-}
-
-/** O canal de comércio. **Sem implementação real:** credor D3 / KAM-042. */
-export class ComercioFalso implements RegistoDeCanalDeComercio {
-  readonly inventario = new InventarioFalso<{ tenantId: string }>(
-    (c) => c.tenantId,
-    () => "canal",
-  );
-  readonly arquivados: string[] = [];
-  readonly apagados: string[] = [];
-  /** Um canal com encomendas não se apaga (critério 7). */
-  estaVazio = true;
-
-  procurar = (c: { tenantId: string }) => this.inventario.procurar(c);
-  criar = (c: { tenantId: string }) => this.inventario.criar(c);
-
-  async arquivar(id: string): Promise<void> {
-    this.arquivados.push(id);
-  }
-
-  async apagarSeVazio(id: string): Promise<boolean> {
-    if (!this.estaVazio) return false;
-    this.apagados.push(id);
-    return true;
   }
 }
 
@@ -616,7 +590,6 @@ export interface Montagem {
   readonly sql: SqlFalso;
   readonly chaveDeLlm: ChaveDeLlmFalsa;
   readonly cofreDeChaves: CofreDeChavesFalso;
-  readonly comercio: ComercioFalso;
   readonly handoff: HandoffFalso;
   readonly entitlements: EntitlementsFalsos;
   readonly canalDoCliente: CanalDoClienteFalso;
@@ -644,7 +617,6 @@ export function montar(): Montagem & { dependencias: Record<string, unknown> } {
   const sql = new SqlFalso();
   const chaveDeLlm = new ChaveDeLlmFalsa();
   const cofreDeChaves = new CofreDeChavesFalso();
-  const comercio = new ComercioFalso();
   const handoff = new HandoffFalso();
   const entitlements = new EntitlementsFalsos();
   const canalDoCliente = new CanalDoClienteFalso();
@@ -672,7 +644,6 @@ export function montar(): Montagem & { dependencias: Record<string, unknown> } {
     registoDoCaso,
     chaveDeLlm,
     cofreDeChaves,
-    comercio,
     handoff,
     entitlements,
     canalDoCliente,
@@ -703,7 +674,6 @@ export function montar(): Montagem & { dependencias: Record<string, unknown> } {
     sql,
     chaveDeLlm,
     cofreDeChaves,
-    comercio,
     handoff,
     entitlements,
     canalDoCliente,

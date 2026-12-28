@@ -118,7 +118,6 @@ metricas:
       - nome: filtro
         dominio:
           - tenant
-          - merchant
 
   - nome: com_repo_filtro_em_falta_total
     tipo: counter
@@ -130,7 +129,6 @@ metricas:
       - nome: filtro
         dominio:
           - tenant
-          - merchant
 
   # -------------------------------------------------------------- AGR (8000)
   #
@@ -561,6 +559,23 @@ metricas:
     ajuda: Lojas a espera, ha tempo a mais, de que uma pessoa decida se ficam limitadas.
     etiquetas: []
 
+  # ------------------------------------- as credenciais sem dono (KAM-514)
+  - nome: cofre_sem_dono
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/cofre.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Credenciais do cofre que nada na base aponta ha pelo menos 24 horas.
+    etiquetas: []
+
+  - nome: cofre_sem_dono_ligado
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/cofre.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se este processo procura as credenciais sem dono.
+    etiquetas: []
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de
@@ -948,6 +963,15 @@ metricas:
       # que e o tamanho da lista fechada do codigo.
       - nome: motivo
         cardinalidade_maxima: 11
+
+  - nome: hnd_por_configurar_total
+    tipo: counter
+    fonte: packages/core-ts/src/hnd/metricas.ts
+    exposta_por:
+      - worker-canal-hnd
+    ajuda: >-
+      Tentativas de abrir uma passagem numa loja sem a conta ou sem os segredos do atendimento (KAM-447).
+    etiquetas: []
 
   - nome: hnd_mensagem_perdida_total
     tipo: counter

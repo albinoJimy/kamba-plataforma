@@ -213,10 +213,15 @@ class TestAReparticao(ComPontos):
         """Quem liberta tranca a reserva e depois a oferta: a reparticao recusa em vez de esperar."""
         reserva = self.criar_reserva(qty=2)
         self.ensaio.execute("SELECT 1 FROM platform.stock_reservations WHERE id = %s FOR UPDATE", (reserva,))
+        codigo = None
         try:
-            self.recusa(TRANCA_OCUPADA, None, REPARTIR, (self.sku, [self.armazem], [9]))
+            self.correr(REPARTIR, (self.sku, [self.armazem], [9]))
+        except Exception as erro:  # noqa: BLE001
+            # So o codigo: o texto de uma espera cortada pela base le-se na prova nocturna como falta de maquina.
+            codigo = sqlstate(erro)
         finally:
             self._ensaio.rollback()
+        self.assertEqual(codigo, TRANCA_OCUPADA, "a reparticao esperou pela reserva em vez de recusar")
         self.repartir((self.armazem, 9))
 
     def test_declarar_um_total_num_artigo_repartido(self) -> None:

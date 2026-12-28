@@ -25,8 +25,8 @@
  *                     leia algo, e as doze devolvem `NOT_IMPLEMENTED`. Ficam
  *                     como os `xfail strict` deste ficheiro.
  *   ISO-11..32        **fora deste ficheiro**: são a Store API, a Admin API e o
- *                     *query graph* do Medusa, e exigem um Medusa a correr. A
- *                     única medição que existe é a do KAM-041
+ *                     *query graph* do Medusa, que saiu do
+ *                     Piloto (D3, opção C). A única medição é a do KAM-041
  *                     (`spikes/medusa-d3/resultados/iso.json`, 2026-10-27), e
  *                     **o ISO-15 está vermelho lá** — um passe indevido real na
  *                     Store API.
@@ -49,7 +49,6 @@ import {
   type Dependencias,
 } from "../src/adapters/registo_proprio/index.ts";
 import {
-  MerchantEmFaltaError,
   TenantDesconhecidoError,
 } from "../src/repo-base/index.ts";
 
@@ -212,26 +211,7 @@ test("ISO-09: um tenant que nao e UUID canonico tambem falha fechado", async () 
   }
 });
 
-// ---------------------------------------------- critério 5 no caminho real
-
-test("criterio 5: um tenant por provisionar nao abre operacao no Registo", async () => {
-  // O `comRegisto` é por onde cada implementação vai entrar. Um tenant sem
-  // `medusa_merchant_id` **não** chega ao corpo do trabalho.
-  let correu = false;
-  const cliente: ClienteSql = {
-    async query() {
-      return { rows: [{ medusa_merchant_id: null, medusa_sales_channel_id: null }] };
-    },
-  };
-  await assert.rejects(
-    () =>
-      comRegisto(deps(cliente), ctx(TENANT_B), async () => {
-        correu = true;
-      }),
-    MerchantEmFaltaError,
-  );
-  assert.equal(correu, false);
-});
+// ---------------------------------------------- o tenant no caminho real
 
 test("criterio 1: um tenant bem formado e inexistente falha fechado", async () => {
   // **A lacuna que a revisao adversarial nomeou.** O criterio 1 pede «chamada
@@ -258,17 +238,16 @@ test("criterio 1: um tenant bem formado e inexistente falha fechado", async () =
   assert.equal(correu, false);
 });
 
-test("criterio 5: com merchant provisionado, o repo nasce ligado a ele", async () => {
+test("o repo nasce ligado ao tenant do ctx", async () => {
   const cliente: ClienteSql = {
     async query() {
       return {
-        rows: [{ medusa_merchant_id: "merch_A", medusa_sales_channel_id: "sc_A" }],
+        rows: [{ existe: 1 }],
       };
     },
   };
   const visto = await comRegisto(deps(cliente), ctx(TENANT_A), async (r) => ({
     tenant: r.repo.tenantId,
-    merchant: r.ids.merchantId,
     actor: r.ctx.actor.kind,
     // **O `ClienteSql` cru nao esta no `Registo`**, e a revisao adversarial
     // mostrou porque: com ele ao lado do `repo`, o KAM-043 escrevia
@@ -278,7 +257,6 @@ test("criterio 5: com merchant provisionado, o repo nasce ligado a ele", async (
   }));
   assert.deepEqual(visto, {
     tenant: TENANT_A,
-    merchant: "merch_A",
     actor: "agente",
     temClienteCru: false,
   });
@@ -374,7 +352,7 @@ test("ISO-01..08: as quatro operacoes do KAM-178 passam o tenant do ctx", async 
     async query(sql: string, parametros: readonly unknown[] = []) {
       if (sql.includes("platform.tenants")) {
         return {
-          rows: [{ medusa_merchant_id: "merch", medusa_sales_channel_id: null }],
+          rows: [{ existe: 1 }],
         };
       }
       tenantsVistos.push(parametros[0]);
@@ -427,7 +405,7 @@ test("ISO-01..08: as quatro reservas do KAM-045 passam o tenant do ctx", async (
     async query(sql: string, parametros: readonly unknown[] = []) {
       if (sql.includes("platform.tenants")) {
         return {
-          rows: [{ medusa_merchant_id: "merch", medusa_sales_channel_id: null }],
+          rows: [{ existe: 1 }],
         };
       }
       tenantsVistos.push(parametros[0]);
@@ -481,7 +459,7 @@ function clienteComEncomenda(estado: string) {
     async query(sql: string, parametros: readonly unknown[] = []) {
       if (sql.includes("platform.tenants")) {
         return {
-          rows: [{ medusa_merchant_id: "merch", medusa_sales_channel_id: null }],
+          rows: [{ existe: 1 }],
         };
       }
       vistas.push({ sql, valores: parametros });
@@ -722,12 +700,12 @@ function baseDeEnsaio(): {
   const cliente: ClienteSql = {
     async query(sql: string, parametros: readonly unknown[] = []) {
       if (sql.includes("platform.tenants")) {
-        // Os dois tenants estão provisionados: sem isto o `comRegisto` falhava
-        // com `MerchantEmFaltaError` e estes casos ficavam verdes **sem
+        // Os dois tenants existem: sem isto o `comRegisto` falhava com
+        // `TenantDesconhecidoError` e estes casos ficavam verdes **sem
         // chegarem à consulta** — a falha certa pela razão errada.
         return {
           rows: [
-            { medusa_merchant_id: "merch", medusa_sales_channel_id: null },
+            { existe: 1 },
           ],
         };
       }

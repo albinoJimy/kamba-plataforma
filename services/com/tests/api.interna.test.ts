@@ -780,7 +780,6 @@ test("criterio 8: o /metrics serve as duas metricas, sem credencial e em texto",
   const repo = repoBase(
     { async query() { return { rows: [] }; } },
     TENANT,
-    "merch",
   );
   await assert.rejects(() => repo.noTenant("SELECT 1", []), FiltroEmFaltaError);
   await repo.noTenant("SELECT 1 WHERE tenant_id = $1", []);
@@ -798,7 +797,6 @@ test("criterio 8: o /metrics serve as duas metricas, sem credencial e em texto",
   ]) {
     assert.ok(corpo.includes(`# TYPE ${nome} counter`), nome);
     assert.ok(corpo.includes(`${nome}{filtro="tenant"}`), nome);
-    assert.ok(corpo.includes(`${nome}{filtro="merchant"}`), nome);
   }
   // **As duas séries do `tenant` têm valor**, pelo que a asserção de baixo corre
   // sobre uma população que existe. Lê-se o número do corpo e não do contador,

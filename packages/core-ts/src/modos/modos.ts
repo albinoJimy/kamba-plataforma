@@ -229,10 +229,14 @@ export class MaquinaDeModos {
    *
    * Com `passagemPorReabrir`, só dispara se essa passagem ainda estiver `degraded` (KAM-459),
    * e confere-o dentro do *lock*: senão devolve `ganhou: false` e não escreve nada.
+   *
+   * O `seguinte` dispara-se a seguir ao primeiro, na mesma transacção e com a mesma tranca (KAM-447):
+   * ninguém vê o modo do meio. Devolve o resultado do último que correu.
    */
   async disparar(
     alvo: { readonly tenantId: string; readonly conversationId: string; readonly passagemPorReabrir?: string },
     gatilho: Gatilho,
+    seguinte?: Gatilho,
   ): Promise<ResultadoDaMudanca> {
     return this.#comTenant(alvo.tenantId, async (cliente) => {
       // Só o `contact_id`, que é a chave do *lock* e que quem chama não tem (a
@@ -276,7 +280,7 @@ export class MaquinaDeModos {
             : lido.mode === "dono" && gatilho === "cliente_escreveu" && this.#silencioDoDonoMs !== undefined
               ? { ...lido, silencioDoDonoMs: await this.#silencioDoDonoMs(cliente, alvo.tenantId) }
               : lido;
-      return this.#aplicar(
+      const primeira = await this.#aplicar(
         cliente,
         alvo.tenantId,
         alvo.conversationId,
@@ -284,6 +288,9 @@ export class MaquinaDeModos {
         estado,
         gatilho,
       );
+      if (seguinte === undefined || !primeira.ganhou) return primeira;
+      const depois = await this.#lerEstado(cliente, alvo.tenantId, alvo.conversationId);
+      return this.#aplicar(cliente, alvo.tenantId, alvo.conversationId, contactId, depois, seguinte);
     });
   }
 
