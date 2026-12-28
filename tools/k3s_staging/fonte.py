@@ -44,6 +44,8 @@ ENTRADAS = {
     "registo-pg": (),
     **dict.fromkeys(("com-reembolsos", "gwy-canais", "alertas-sms"), ("/usr/local/bin/docker-entrypoint.sh",)),
 }
+#: KAM-531: os que so correm em `staging`, sem segredos, e com a `entrypoint` do compose no lugar da entrada da imagem.
+SO_COM_A_PROPRIA = frozenset({"antivirus"})
 LANCADOR = ("/bin/sh", segredos.LANCADOR_NO_CONTENTOR)
 #: Os servicos com `init: true` em `prod`, que o gerador traduz por um espaco de processos partilhado.
 COM_INIT = frozenset({"queue"})
@@ -270,7 +272,9 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
     propria = tuple(x.replace("$$", "$") for x in leitor.lista(chaves, "entrypoint"))
     if propria[:2] == LANCADOR:
         propria = propria[2:]
-    if propria and (not do_deploy or propria != entrada[len(LANCADOR):]):
+    if propria and nome in SO_COM_A_PROPRIA and nome not in de_prod and not do_deploy:
+        entrada = propria
+    elif propria and (not do_deploy or propria != entrada[len(LANCADOR):]):
         # KAM-257: o `seaweedfs` de `staging` tem a entrada de `prod` sem o lancador, porque o
         # compose de `staging` da os segredos pelo `environment`. O manifesto usa a de `prod`;
         # uma de `staging` diferente era um arranque que o k3s nao corria.

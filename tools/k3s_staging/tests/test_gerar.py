@@ -114,6 +114,17 @@ class TestFonte(unittest.TestCase):
                 fonte.ler(raiz)
 
 
+class TestAntivirus(unittest.TestCase):
+    """KAM-531: o `/init` da imagem morre sem capacidades, e um volume na pasta das assinaturas tapa as que ela traz."""
+
+    def test_corre_o_nosso_arranque_e_nao_tapa_as_assinaturas(self):
+        objectos = yaml_estrito.ler((RAIZ / gerar.MANIFESTOS / "antivirus.yaml").read_text(encoding="utf-8"))["items"]
+        contentor = next(o for o in objectos if o["kind"] == "Deployment")["spec"]["template"]["spec"]["containers"][0]
+        self.assertEqual(contentor["command"], ["sh", "/etc/kamba/antivirus/arranque.sh"])
+        self.assertNotIn("args", contentor)
+        self.assertNotIn("/var/lib/clamav", [m["mountPath"] for m in contentor["volumeMounts"]])
+
+
 class TestSondaHttp(unittest.TestCase):
     """KAM-421: o GET da sonda do compose vira `httpGet` so quando o `kubelet` chega a porta."""
 
@@ -167,6 +178,10 @@ class TestSondaHttp(unittest.TestCase):
                 if nome == gerar.BORDA_SERVICO:
                     # KAM-490: a excepcao, um `exec` so ate a primeira resposta.
                     self.assertEqual((arranque["periodSeconds"], arranque["failureThreshold"]), (3, 300))
+                elif nome == gerar.ANTIVIRUS:
+                    # KAM-531: a outra, pela mesma razao. Pergunta o mesmo que a de prontidao.
+                    self.assertEqual((arranque["periodSeconds"], arranque["failureThreshold"]), (3, 300))
+                    self.assertEqual(arranque["exec"], gerar._sonda(servico)["exec"])
                 elif servico.sonda_http is None:
                     self.assertIsNone(arranque)
                 else:
