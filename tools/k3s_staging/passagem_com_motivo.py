@@ -27,15 +27,23 @@ DEFINICOES = {"pagamento.numerario_loja": True, "encomendas.conferencia": True,
               "encomendas.falta_seguir": False, "encomendas.falta_reembolso": False}
 
 
+def avisos_da_passagem(cliente):
+    """As mensagens da passagem que chegaram a Graph. A Meta recusa o cliente sintetico e nunca lhe da `wamid`: conta-se o desfecho."""
+    return len([l for l in sql(
+        "/*q:avisos_da_passagem*/ SELECT o.id, o.state, coalesce(o.error_code::text, '') FROM platform.outbound_messages o "
+        "JOIN platform.handoffs h ON o.idempotency_key = 'hnd:' || h.handoff_id || ':msg' "
+        "JOIN platform.conversations c ON c.id = h.conversation_id "
+        "WHERE c.contact_id = '%s' AND o.contact_id = c.contact_id;" % cliente.contacto) if de(l) in FINAIS])
+
+
 def passagem_de(cliente):
     """`(estado, tem conversa la fora, tem o texto e o evento guardados, mensagens ao cliente)`."""
     linhas = sql(
-        "/*q:com_motivo*/ SELECT h.status, h.external_id IS NOT NULL, h.mensagem IS NOT NULL AND h.event_id IS NOT NULL, "
-        "(SELECT count(*) FROM platform.outbound_messages o WHERE o.contact_id = c.contact_id AND o.wamid IS NOT NULL "
-        "AND o.idempotency_key = 'hnd:' || h.handoff_id || ':msg') "
+        "/*q:com_motivo*/ SELECT h.status, h.external_id IS NOT NULL, h.mensagem IS NOT NULL AND h.event_id IS NOT NULL "
         "FROM platform.handoffs h JOIN platform.conversations c ON c.id = h.conversation_id "
         "WHERE c.contact_id = '%s';" % cliente.contacto)
-    return [(l[0], l[1] == "t", l[2] == "t", int(l[3])) for l in linhas]
+    avisos = avisos_da_passagem(cliente)
+    return [(l[0], l[1] == "t", l[2] == "t", avisos) for l in linhas]
 
 
 def no_registo_do_hnd(desde, *desfechos):
