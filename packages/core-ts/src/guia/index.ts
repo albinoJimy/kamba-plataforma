@@ -53,7 +53,7 @@ export type {
   TipoDeItem,
 } from "./contrato.ts";
 
-export { PassoGuiado } from "./guia.ts";
+export { ESTADOS_COM_CONTA, PassoGuiado } from "./guia.ts";
 export type {
   Conclusao,
   ConfiguracaoDoPopup,
@@ -100,6 +100,7 @@ export type { OpcoesDaSincronizacao, PedidoDeSincronizacao, VoltaDaSincronizacao
 export {
   CONTAS_POR_VOLTA,
   HORAS_DE_UMA_LEITURA_LIMPA,
+  HORAS_QUE_VALE_UMA_LEITURA,
   LeituraDoPagamentoError,
   MINUTOS_ENTRE_LEITURAS_DO_PAGAMENTO,
   SQL_LIMITAR_POR_PAGAMENTO,

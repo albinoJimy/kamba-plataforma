@@ -32,7 +32,7 @@ from tests_jornadas.partes import parte
 from tests_jornadas.pilha import RAIZ, TEXTO_DO_AVISO, Pilha
 from tests_jornadas.pilha_da_loja import PilhaDaLoja
 
-from k3s_staging import activacao_da_loja, jornada, registo_do_numero, sincronizacao_da_loja, valores  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
+from k3s_staging import activacao_da_loja, cartao_da_loja, jornada, registo_do_numero, sincronizacao_da_loja, valores  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
 
 FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
@@ -273,3 +273,9 @@ class ActivacaoDaLoja(unittest.TestCase):
         saida = self._medir(registo_do_numero, 120, SOSSEGO=2)
         self.assertIn('"passo": "encerrada a loja, so o PIN dela se apaga"', saida)
         self.assertEqual(self.pilha.ler("SELECT count(*) FROM platform.channel_onboarding WHERE waba_id LIKE 'medicao-548-%'"), [[0]])
+
+    def test_05_o_passo_do_cartao_fecha_com_a_palavra_do_dono_e_a_meta_sem_erro(self) -> None:
+        """A `cartao-da-loja` (KAM-544), com a base e o codigo do lote. A Meta e simulada, e a leitura da verdadeira aqui falha."""
+        saida = self._medir(cartao_da_loja, 120, SOSSEGO=2)
+        self.assertIn('"passo": "desligada a variavel, desfaz-se tudo"', saida)
+        self.assertEqual(self.pilha.ler("SELECT count(*) FROM platform.tenants WHERE nome = 'Medicao KAM-544'"), [[0]])

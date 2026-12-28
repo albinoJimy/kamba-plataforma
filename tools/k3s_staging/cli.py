@@ -13,7 +13,7 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     activacao_da_loja, ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_guardados, avisos_por_sms,
-    canais, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
+    canais, cartao_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -102,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(si)
     rn = comandos.add_parser("registo-do-numero", help="o registo na Meta de um numero novo, da ligacao ao PIN apagado, em staging, no no: medicao, nao gate (KAM-548)")
     jornada.argumentos(rn)
+    cl = comandos.add_parser("cartao-da-loja", help="o pagamento de uma loja a Meta, da palavra do dono ao passo fechado, em staging, no no: medicao, nao gate (KAM-544)")
+    jornada.argumentos(cl)
     f = comandos.add_parser("filtros", help="os filtros da pesquisa em staging, no no: medicao, nao gate (KAM-386)")
     jornada.argumentos(f)
     q = comandos.add_parser("ajuda-na-pesquisa", help="o que o cliente recebe quando a pesquisa falha em staging, no no: medicao, nao gate (KAM-387)")
@@ -245,6 +247,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return sincronizacao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "registo-do-numero":
             return registo_do_numero.comando(raiz, opcoes)
+        if opcoes.comando == "cartao-da-loja":
+            return cartao_da_loja.comando(raiz, opcoes)
         if opcoes.comando == "canais":
             return canais.comando(raiz, opcoes)
         if opcoes.comando == "filtros":

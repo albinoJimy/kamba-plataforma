@@ -24,7 +24,7 @@ kubectl -n kamba logs deploy/onboarding-lote --since=3h | grep -E 'activacao_sem
 | `gate_dpa` | A loja não aceitou os contratos em vigor, ou os publicados são de ensaio e em produção não contam. Qual dos dois está na evidência do §2 | `contratos:falta`: o dono aceita-os na página de registo (KAM-444). `contratos:de_ensaio`: publicar os definitivos é decisão do fundador, com o parecer (KAM-104), e faz-se com o [`publicar-contratos.md`](publicar-contratos.md) |
 | `gate_consentimento` | Não há texto do aviso ao cliente em vigor, ou é de ensaio | O mesmo: publicar o texto é decisão do fundador, com o parecer (KAM-104) |
 | `gate_meta_es` | O número ainda não está confirmado ou sincronizado | [`numero-por-confirmar.md`](numero-por-confirmar.md) |
-| `gate_meta_pagamento` | A conta da Meta não tem método de pagamento | O dono junta-o na conta da Meta (KAM-544) |
+| `gate_meta_pagamento` | O dono não disse que juntou o cartão, ou a Meta mostra um erro de pagamento | [`cartao-da-loja-na-meta.md`](cartao-da-loja-na-meta.md) (KAM-544) |
 | `gate_catalogo_minimo` | Faltam produtos à venda. A evidência diz quantos conta | O painel do dono diz o que falta a cada um |
 | `atendimento_…` | Falta a conta do Chatwoot da loja, ou um segredo dela | [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md) |
 | outro código | Falta um destino autorizado para os dados, ou o contrato do tratamento de dados | `docs/tecnica/08_Seguranca_Conformidade.md`; é decisão do fundador |

@@ -850,8 +850,8 @@ export interface OpcoesDoProcesso {
   readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
   /** Pede e acaba a sincronização das lojas na volta do guia (KAM-543). */
   readonly sincronizarLojas?: () => Promise<VoltaDaSincronizacao>;
-  /** Vigia o pagamento de cada loja à Meta (KAM-544). `null` com a variável desligada. */
-  readonly vigiarPagamentos?: (() => Promise<VoltaDoPagamento>) | null;
+  /** Vigia o pagamento de cada loja à Meta (KAM-544). */
+  readonly vigiarPagamentos?: () => Promise<VoltaDoPagamento>;
   /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
   readonly ambiente?: string | undefined;
   /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
@@ -1104,7 +1104,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
       lista,
       gates: gatesDoGuiaNaBase(o.lote),
       revisao,
-      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, sincronizar: o.sincronizarLojas, pagar: o.vigiarPagamentos ?? undefined, modelos: o.tratarModelos ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
+      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, sincronizar: o.sincronizarLojas, pagar: o.vigiarPagamentos, modelos: o.tratarModelos ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
     };
   }
   return {
@@ -1620,8 +1620,8 @@ export async function arrancar(o: {
   readonly tratarModelos?: (() => Promise<VoltaDosModelos>) | null;
   /** Pede e acaba a sincronização das lojas na volta do guia (KAM-543). */
   readonly sincronizarLojas?: () => Promise<VoltaDaSincronizacao>;
-  /** Vigia o pagamento de cada loja à Meta (KAM-544). `null` com a variável desligada. */
-  readonly vigiarPagamentos?: (() => Promise<VoltaDoPagamento>) | null;
+  /** Vigia o pagamento de cada loja à Meta (KAM-544). */
+  readonly vigiarPagamentos?: () => Promise<VoltaDoPagamento>;
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
   /** Os SMS ao dono (KAM-483), que o `lote.ts` conta. */

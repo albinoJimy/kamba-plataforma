@@ -16,12 +16,12 @@ export type EstadoDoDocumento = "em_falta" | "repetir" | "pedido" | "recebido";
  * `contratos` está tudo certo e falta aceitar os contratos; `recurso` outra pessoa vai ver.
  *
  * Depois da aprovação (KAM-538): `aprovado` a loja está a ser criada; `ligar` falta o dono ligar o número;
- * `vaga` a Meta só deixa ligar um certo número por semana, e a loja espera; `preparar` falta o catálogo ou o
+ * `vaga` a Meta só deixa ligar um certo número por semana, e a loja espera; `cartao` falta juntar o cartão à conta da Meta (KAM-544); `preparar` falta o catálogo ou o
  * teste; `aberta` já vende; `suspensa` está parada ou encerrada. `cancelado` acabou sem loja, e `parado` ninguém mandou nada durante o prazo.
  */
 export const ETAPAS_DO_REGISTO = [
   "documentos", "avaliacao", "pessoa", "contratos", "recusado", "recurso",
-  "aprovado", "ligar", "vaga", "preparar", "aberta", "suspensa", "cancelado", "parado",
+  "aprovado", "ligar", "vaga", "cartao", "preparar", "aberta", "suspensa", "cancelado", "parado",
 ] as const;
 export type EtapaDoRegisto = (typeof ETAPAS_DO_REGISTO)[number];
 
@@ -63,8 +63,8 @@ export interface LeituraDoRegisto {
 }
 
 /**
- * O que se diz em cada fase depois da decisão. As de antes dependem do que falta, e vêem-se abaixo. Duas não
- * são fases do registo: a `lista_espera` lê-se da fila, porque nada põe lá o registo, e o `suspenso` da loja.
+ * O que se diz em cada fase depois da decisão. As de antes dependem do que falta, e vêem-se abaixo. Três não
+ * são fases do registo: a `lista_espera` lê-se da fila, porque nada põe lá o registo, o `cartao` do guia, e o `suspenso` da loja.
  */
 const ETAPA_DA_FASE: Readonly<Record<string, EtapaDoRegisto>> = {
   rejeitado: "recusado",
@@ -72,6 +72,7 @@ const ETAPA_DA_FASE: Readonly<Record<string, EtapaDoRegisto>> = {
   provisionando: "aprovado",
   aguarda_es: "ligar",
   lista_espera: "vaga",
+  cartao: "cartao",
   aguarda_catalogo: "preparar",
   aguarda_teste: "preparar",
   activo: "aberta",
@@ -99,7 +100,13 @@ export const SQL_ESTADO_DO_REGISTO = `
               WHEN c.fase IN ('aguarda_catalogo', 'aguarda_teste') AND EXISTS (SELECT 1 FROM platform.onboarding_guia g
                     WHERE g.onboarding_id = c.id AND (g.estado IN ('desligado', 'iniciado', 'abandonado')
                        OR (g.estado = 'falhado' AND g.motivo IS DISTINCT FROM 'numero_divergente')))
-              THEN 'aguarda_es' ELSE c.fase END AS fase,
+              THEN 'aguarda_es'
+              -- KAM-544, so com a variavel ligada: o dono ainda nao disse que juntou o cartao, ou a Meta mostra um erro.
+              WHEN $2::boolean AND c.fase IN ('aguarda_catalogo', 'aguarda_teste') AND EXISTS (SELECT 1 FROM platform.onboarding_guia g
+                    WHERE g.onboarding_id = c.id AND g.estado IN ('subscrito', 'a_sincronizar', 'verificado')
+                      AND (g.pagamento_waba_id IS DISTINCT FROM g.waba_id
+                           OR (g.pagamento_lido = 'com_erro' AND g.pagamento_lido_waba_id = g.waba_id AND g.pagamento_lido_em >= g.pagamento_declarado_em)))
+              THEN 'cartao' ELSE c.fase END AS fase,
          coalesce((SELECT jsonb_object_agg(u.doc_tipo, u.estado) FROM (
             SELECT DISTINCT ON (k.doc_tipo) k.doc_tipo,
                    CASE k.resultado WHEN 'ilegivel' THEN 'ilegivel' ELSE 'lido' END AS estado
@@ -147,8 +154,8 @@ export const SQL_ESTADO_DO_REGISTO = `
 
 const eTipo = (v: unknown): v is TipoDeDocumento => (TIPOS_DE_DOCUMENTO as readonly unknown[]).includes(v);
 
-export async function lerRegisto(lote: ConjuntoSql, onboardingId: string): Promise<LeituraDoRegisto | null> {
-  const l = (await lote.query<Record<string, unknown>>(SQL_ESTADO_DO_REGISTO, [onboardingId])).rows[0];
+export async function lerRegisto(lote: ConjuntoSql, onboardingId: string, cartaoPeloDono = false): Promise<LeituraDoRegisto | null> {
+  const l = (await lote.query<Record<string, unknown>>(SQL_ESTADO_DO_REGISTO, [onboardingId, cartaoPeloDono])).rows[0];
   if (l === undefined) return null;
   return {
     tenantId: String(l["tenant_id"]),

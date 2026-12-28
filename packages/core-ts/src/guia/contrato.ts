@@ -334,8 +334,8 @@ export interface FilaDeRevisao {
  */
 export type EstadoDoPagamento = "detectado" | "ausente" | "desconhecido" | "declarado";
 
-/** Em que ponto está o pagamento da conta ligada, para a página: ninguém disse, por ler na Meta, com erro, ou sem erro. */
-export const PAGAMENTOS_DA_CONTA = ["por_declarar", "por_ler", "com_erro", "limpo"] as const;
+/** Em que ponto está o pagamento da conta ligada, para a página: ninguém disse, por ler na Meta, sem resposta dela há mais de uma hora, com erro, ou sem erro. */
+export const PAGAMENTOS_DA_CONTA = ["por_declarar", "por_ler", "sem_resposta", "com_erro", "limpo"] as const;
 export type PagamentoDaConta = (typeof PAGAMENTOS_DA_CONTA)[number];
 
 /** A porta do método de pagamento. Credor do adaptador real: KAM-023 / ext:KAM-102. */

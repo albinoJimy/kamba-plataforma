@@ -650,6 +650,30 @@ groups:
           resumo: Ninguem esta a medir os numeros por registar na Meta; um parado nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
 
+      # ---------------------------------- a loja a que so falta o pagamento a Meta (KAM-544)
+      #
+      # Conta desde a ligacao do numero. Tres dias e *proposta*: a sincronizacao leva ate um, e o resto e para o dono.
+      - alert: pagamento_da_loja_por_fechar
+        expr: 'max(guia_pagamento_por_fechar_age_seconds) > 259200'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P3
+          componente: ten
+        annotations:
+          resumo: Ha uma loja a que so falta o pagamento a Meta ha mais de tres dias, ou uma aberta cuja conta nao se consegue ler ha tres dias.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
+
+      - alert: pagamentos_das_lojas_por_medir
+        expr: 'absent(guia_pagamento_por_fechar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir as lojas a que so falta o pagamento a Meta; uma parada nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
+
       # ---------------------------------- a loja que cumpriu tudo e nao se activa (KAM-547)
       #
       # Conta desde o teste passado. Uma hora e *proposta*. O registo do lote diz a loja e o que lhe falta.

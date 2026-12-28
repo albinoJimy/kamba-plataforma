@@ -2575,6 +2575,14 @@ INVENTARIO["onboarding_guia"] = {
     "sincronizado": ("boolean", NAO, "false", "nao"),
     "actualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-544 (0185): o que o dono disse do cartao na Meta, e o que a Meta mostrou.
+    "pagamento_declarado_em": ("timestamp with time zone", SIM, None, "nao"),
+    "pagamento_declarado_por": ("text", SIM, None, "nao — `dono` ou `equipa`, nunca um nome"),
+    "pagamento_waba_id": ("text", SIM, None, "nao — identificador da conta de negocio na Meta"),
+    "pagamento_lido": ("text", SIM, None, "nao"),
+    "pagamento_lido_em": ("timestamp with time zone", SIM, None, "nao"),
+    "pagamento_lido_waba_id": ("text", SIM, None, "nao — identificador da conta de negocio na Meta"),
+    "pagamento_tentado_em": ("timestamp with time zone", SIM, None, "nao"),
 }
 
 INVENTARIO["onboarding_otp"] = {
@@ -5593,6 +5601,10 @@ class TestInventario(ComBase):
                     "onboarding_aviso_tentativas_ck",
                     "onboarding_guia_estado_ck",
                     "onboarding_guia_motivo_ck",
+                    "onboarding_guia_pagamento_ck",
+                    "onboarding_guia_pagamento_lido_ck",
+                    "onboarding_guia_pagamento_lido_todo_ck",
+                    "onboarding_guia_pagamento_por_ck",
                     "onboarding_guia_phone_number_ck",
                     "onboarding_guia_pkey",
                     "onboarding_guia_tentativa_ck",

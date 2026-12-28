@@ -449,7 +449,7 @@ test("KAM-239: a volta do guia abandona como lote os popups vencidos há 30 minu
     revisao,
     relogio: () => agora,
   });
-  assert.deepEqual(await ciclo.correr(), { abandonados: 1, gatesReconciliados: 0, revisoesAbertas: 0, numerosConfirmados: 0, numerosDivergentes: 0, numerosPorLer: [], sincronizacao: null, modelos: SEM_MODELOS, falhou: [] });
+  assert.deepEqual(await ciclo.correr(), { abandonados: 1, gatesReconciliados: 0, revisoesAbertas: 0, numerosConfirmados: 0, numerosDivergentes: 0, numerosPorLer: [], sincronizacao: null, pagamento: null, modelos: SEM_MODELOS, falhou: [] });
   assert.equal(instrucoes[0]?.sql, SQL_ABANDONAR_VENCIDOS);
   assert.deepEqual(instrucoes[0]?.parametros, [new Date("2026-11-22T09:30:00.000Z")]);
   assert.deepEqual(
@@ -473,7 +473,7 @@ test("KAM-239: a volta do guia abandona como lote os popups vencidos há 30 minu
     numerosConfirmados: 0,
     numerosDivergentes: 0,
     numerosPorLer: [],
-    sincronizacao: null,
+    sincronizacao: null, pagamento: null,
     modelos: SEM_MODELOS,
     falhou: ["abandono", "reconciliacao"],
   });
@@ -509,7 +509,7 @@ test("KAM-254: a volta reconcilia o meta_es e abre o es_falhado dos presos sem c
     numerosConfirmados: 0,
     numerosDivergentes: 0,
     numerosPorLer: [],
-    sincronizacao: null,
+    sincronizacao: null, pagamento: null,
     modelos: SEM_MODELOS,
     falhou: ["reconciliacao"],
   });

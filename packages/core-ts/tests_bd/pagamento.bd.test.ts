@@ -22,6 +22,7 @@ import {
   type VoltaDoPagamento,
 } from "../src/guia/index.ts";
 import { casosNaBase, type CifraDoCaso, type PoolDaInscricao } from "../src/inscricao/index.ts";
+import { lerRegisto } from "../../../services/onboarding-web/src/lote/documentos/estado.ts";
 import { apagarTenant, ligar, poolDe } from "./apoio.ts";
 
 interface Loja {
@@ -93,7 +94,7 @@ describe("o pagamento da loja à Meta contra a base (KAM-544)", () => {
     );
     await admin.query(
       `INSERT INTO platform.onboarding_guia (onboarding_id, tenant_id, estado, phone_number_id, waba_id, iniciado_at, numero_ligado_at, numero_confirmado, sincronizado, actualizado_at)
-       VALUES ($1, $2, $3, $4, $5, now(), now(), true, true, now() - interval '3 hours')`,
+       VALUES ($1, $2, $3, $4, $5, now() - interval '3 hours', now() - interval '3 hours', true, true, now() - interval '3 hours')`,
       [caso, tenant, o.guia ?? "verificado", l.numero, l.waba],
     );
     if (o.fase !== undefined) await fase(l, o.fase);
@@ -243,6 +244,71 @@ describe("o pagamento da loja à Meta contra a base (KAM-544)", () => {
     await envelhecer(l, "25 hours");
     assert.deepEqual((await volta()).falhas, ["recusada_500"]);
     assert.equal(await passo(l), "pronto/true/declarado_sem_erro");
+    // Mas não vale para sempre: três dias sem resposta, e já não se sabe.
+    await envelhecer(l, "48 hours");
+    await volta();
+    assert.equal(await passo(l), "verificado/false/por_ler");
+    assert.equal((await guia().abrir(l.caso)).pagamento, "sem_resposta");
+  });
+
+  it("uma hora sem resposta deixa de dizer ao dono que não tem de fazer nada", async () => {
+    const l = await loja();
+    resposta = () => new Response("{}", { status: 400 });
+    await declarar(l);
+    await volta();
+    assert.equal((await guia().abrir(l.caso)).pagamento, "por_ler");
+    await envelhecer(l, "61 minutes");
+    assert.equal((await guia().abrir(l.caso)).pagamento, "sem_resposta");
+  });
+
+  it("com o número caído o dono não declara, porque a conta não se lia", async () => {
+    const l = await loja({ guia: "desligado" });
+    assert.deepEqual(await declarar(l), { estado: "desconhecido", verde: false, alternativa: null });
+    assert.equal((await guia().abrir(l.caso)).pagamento, "por_declarar");
+  });
+
+  it("uma loja aberta que liga outra conta não fica presa pelo erro da antiga, e a nova também se vigia", async () => {
+    const l = await loja({ fase: "activo" });
+    resposta = () => COM_ERRO;
+    assert.equal((await volta()).limitadas, 1, "uma loja aberta vigia-se sem ninguém ter declarado nada");
+    const nova = `W${randomUUID().slice(0, 18)}`;
+    await admin.query("UPDATE platform.onboarding_guia SET waba_id = $2, pagamento_tentado_em = now() WHERE onboarding_id = $1", [l.caso, nova]);
+    await admin.query("UPDATE platform.tenant_channels SET waba_id = $2 WHERE tenant_id = $1", [l.tenant, nova]);
+    assert.equal((await volta()).soltas, 1, "o erro lido é da conta antiga");
+    assert.equal(await canal(l), "ativo/null");
+    await envelhecer(l, "11 minutes");
+    assert.equal((await volta()).limitadas, 1);
+    assert.equal(lidas.at(-1)!.waba, nova);
+  });
+
+  it("desligar desfaz: o verde volta a vermelho, o canal solta-se, e nada se lê", async () => {
+    const [a, b] = [await loja(), await loja()];
+    await declarar(a);
+    resposta = (w) => (w === b.waba ? COM_ERRO : LIMPA);
+    await fase(b, "activo");
+    await volta();
+    assert.deepEqual([await passo(a), await canal(b)], ["pronto/true/declarado_sem_erro", "restrito/payment_method"]);
+    lidas = [];
+    assert.deepEqual(await volta({ quem: null }), { verdes: 0, vermelhos: 1, limitadas: 0, soltas: 1, falhas: [] });
+    assert.deepEqual([await passo(a), await canal(b)], ["verificado/false/por_declarar", "ativo/null"]);
+    await envelhecer(a, "11 minutes");
+    assert.deepEqual(await volta({ quem: null }), { verdes: 0, vermelhos: 0, limitadas: 0, soltas: 0, falhas: [] });
+    assert.deepEqual(lidas, []);
+  });
+
+  it("a página de registo manda juntar o cartão até o dono o dizer, e outra vez se houver erro", async () => {
+    const l = await loja({ fase: "aguarda_teste" });
+    const etapa = async (ligada = true) => (await lerRegisto(lote as never, l.caso, ligada))?.fase;
+    assert.deepEqual([await etapa(), await etapa(false)], ["cartao", "aguarda_teste"]);
+    resposta = () => COM_ERRO;
+    await declarar(l);
+    assert.equal(await etapa(), "aguarda_teste");
+    await volta();
+    assert.equal(await etapa(), "cartao");
+    resposta = () => LIMPA;
+    await declarar(l);
+    await volta();
+    assert.equal(await etapa(), "aguarda_teste");
   });
 
   it("limitada por razões que não são o pagamento não prende, e o erro conta venha de que entidade vier", async () => {
@@ -356,10 +422,24 @@ describe("o pagamento da loja à Meta contra a base (KAM-544)", () => {
     resposta = () => COM_ERRO;
     await declarar(l);
     await volta();
-    assert.ok((await espera()) >= antes, "tentar não recomeça a conta");
+    await admin.query("UPDATE platform.onboarding_guia SET actualizado_at = now() WHERE onboarding_id = $1", [l.caso]);
+    assert.ok((await espera()) >= antes, "tentar, ou repetir o pré-voo, não recomeça a conta");
     resposta = () => LIMPA;
     await declarar(l);
     await volta();
+    assert.equal(await espera(), 0);
+  });
+
+  it("a espera conta também a loja aberta que deixou de responder, desde a última resposta", async () => {
+    const l = await loja({ fase: "activo" });
+    await volta();
+    assert.equal(await espera(), 0);
+    resposta = () => new Response("{}", { status: 400 });
+    await envelhecer(l, "80 hours");
+    await volta();
+    const valor = await espera();
+    assert.ok(valor > 79 * 3600 && valor < 81 * 3600, String(valor));
+    await admin.query("UPDATE platform.tenant_channels SET estado = 'desligado' WHERE tenant_id = $1", [l.tenant]);
     assert.equal(await espera(), 0);
   });
 

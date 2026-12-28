@@ -6,7 +6,7 @@ import { tokenDoWabaPeloCofre, type CofreDoToken } from "@kamba/core-ts/offboard
 import { versaoDaGraph } from "@kamba/core-ts/onboarding";
 import type { ConjuntoSql } from "@kamba/core-ts/revisao";
 
-/** `null` com a variável desligada: o passo fica vermelho, como antes, e nenhuma conta se lê. */
+/** Com a variável desligada não se lê nenhuma conta, e a volta só desfaz o que ficou de quando esteve ligada. */
 export function vigiaDosPagamentos(o: {
   readonly lote: ConjuntoSql;
   readonly cofreDosTokens: CofreDoToken;
@@ -14,12 +14,9 @@ export function vigiaDosPagamentos(o: {
   readonly log: Pick<Logger, "info">;
   /** O `fetch` da Graph. Porta para os ensaios. */
   readonly buscar?: typeof fetch;
-}): (() => Promise<VoltaDoPagamento>) | null {
+}): () => Promise<VoltaDoPagamento> {
   const quem = quemConfirmaOCartao(o.env);
-  if (quem === null) {
-    o.log.info({ outcome: "cartao_da_meta_desligado" });
-    return null;
-  }
+  if (quem === null) o.log.info({ outcome: "cartao_da_meta_desligado" });
   const doWaba = tokenDoWabaPeloCofre({ bd: o.lote, cofre: o.cofreDosTokens });
   const versao = versaoDaGraph(o.env);
   return () =>
