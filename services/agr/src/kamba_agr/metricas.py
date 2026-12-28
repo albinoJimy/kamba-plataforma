@@ -172,7 +172,8 @@ METRICA_LLM_SERVIDOR_DESCONHECIDO: Final = "agr_llm_servidor_desconhecido_total"
 #: deixava isso invisivel. Divida 116.
 METRICA_LLM_CONTAGEM_INCOERENTE: Final = "agr_llm_contagem_incoerente_total"
 #: Chamadas em que se pediu uma regiao (KAM-565) e a resposta diz outra, ou nao
-#: diz nenhuma. Tem de estar a zero para se poder afirmar onde os dados correram.
+#: diz nenhuma. A zero, e preciso mas nao chega: so conta as respostas que
+#: chegaram, e com a regiao desligada fica sempre a zero.
 METRICA_LLM_REGIAO_DIVERGENTE: Final = "agr_llm_regiao_divergente_total"
 
 #: As cinco do validador de citacao (KAM-032, dicionario §3.30), com o

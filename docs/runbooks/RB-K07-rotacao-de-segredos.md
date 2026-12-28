@@ -240,6 +240,9 @@ ensaio em *staging* (critério 5 do KAM-072) está por fazer.
 está guardado deixa de se abrir. Perdê-la é perder os ficheiros. Guarda-se no cofre e na cópia dele, nunca ao lado da
 cópia do volume.
 
+Em `staging`, se o Secret se perder e o volume não, o `segredos` gera uma chave nova sem avisar: o servidor arranca, e os
+ficheiros antigos respondem 500. Repõe-se o Secret da cópia antes de correr o `segredos`.
+
 Se for comprometida: levanta-se um segundo armazenamento com a chave nova, copia-se cada ficheiro pelo S3 do primeiro
 para o segundo, conferem-se as contagens e os resumos, e só então se troca e se apaga o antigo. *Proposta*, nunca ensaiada.
 

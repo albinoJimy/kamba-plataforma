@@ -31,6 +31,7 @@ memoria, e isso este modulo nao muda.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import http.client
 import re
@@ -287,7 +288,13 @@ class MotorS3:
             if envio is None:
                 resposta = self._pedido("put", "PUT", chave, {}, cabecalhos, bytes(pendente))
                 _ler_tudo(resposta.corpo, 0)
-                _exigir_cifra(resposta)
+                try:
+                    _exigir_cifra(resposta)
+                except ArmazenamentoIndisponivelError:
+                    # Ja esta escrito, e em claro. Se o apagar falhar, vale o erro da cifra.
+                    with contextlib.suppress(ArmazenamentoIndisponivelError):
+                        self.delete(chave)
+                    raise
             else:
                 enviar_parte(bytes(pendente))
                 fecho = (

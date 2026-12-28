@@ -32,12 +32,15 @@ escritas em ficheiro nenhum.
 from __future__ import annotations
 
 import argparse
+import base64
+import io
 import os
 import secrets as _aleatorio
 import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from datetime import UTC, datetime
@@ -160,19 +163,26 @@ def prova_da_cifra(endpoint: str, ambiente: dict[str, str], compose: list[str]) 
     del cabecalhos["host"]
     estado = transporte_por_http(30)(PedidoHttp("PUT", url, cabecalhos, controlo)).estado
 
-    # Pela entrada, e nao em argumento: a KEK ficava na lista de processos do contentor.
-    procurar = "while IFS=' ' read -r n m; do echo \"$n $(grep -rlaF -- \"$m\" /data | wc -l)\"; done"
-    marcas["kek"] = ambiente["KAMBA_SECRET_STORAGE_SSE_KEK"]
-    achado = subprocess.run(
-        [*compose, "exec", "-T", "seaweedfs", "/bin/sh", "-c", procurar],
-        env=ambiente, input="".join(f"{n} {m}\n" for n, m in marcas.items()), text=True,
-        check=False, stdout=subprocess.PIPE,
-    ).stdout.split()
-    contagem = dict(zip(achado[::2], achado[1::2], strict=False))
+    # A pasta sai inteira e procura-se aqui: a KEK em argumento ficava na lista de processos do contentor,
+    # e o `grep` nao a achava em bytes.
+    kek = ambiente["KAMBA_SECRET_STORAGE_SSE_KEK"]
+    formas = {n: (m.encode(),) for n, m in marcas.items()}
+    formas["kek"] = (kek.encode(), kek.upper().encode(), bytes.fromhex(kek), base64.b64encode(bytes.fromhex(kek)))
+    copia = subprocess.run(
+        [*compose, "exec", "-T", "seaweedfs", "tar", "-cf", "-", "/data"],
+        env=ambiente, check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    ).stdout
+    contagem = dict.fromkeys(formas, 0)
+    with tarfile.open(fileobj=io.BytesIO(copia)) as pasta_do_servidor:
+        for membro in pasta_do_servidor:
+            if membro.isfile():
+                conteudo = pasta_do_servidor.extractfile(membro).read()
+                for nome, agulhas in formas.items():
+                    contagem[nome] += any(a in conteudo for a in agulhas)
     print(f"    lidos iguais: {lidos}; controlo sem cifra: HTTP {estado}; ficheiros com cada marca: {contagem}")
     return (
-        lidos and estado == 200 and contagem.get("controlo", "0") != "0"
-        and all(contagem.get(n) == "0" for n in ("cifrado", "partes", "kek"))
+        lidos and estado == 200 and contagem["controlo"] > 0
+        and not any(contagem[n] for n in ("cifrado", "partes", "kek"))
     )
 
 

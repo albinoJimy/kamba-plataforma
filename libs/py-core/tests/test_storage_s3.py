@@ -228,6 +228,8 @@ class EnvioEmPartes(unittest.TestCase):
                         alvo.storage.put(CTX, nova_chave(CTX, "audio"), os.urandom(tamanho), META)
                     self.assertEqual(apanhado.exception.codigo, "SemCifraEmRepouso")
                     self.assertEqual(servidor.envios, {})
+                    # O que ja estava escrito apaga-se: ficou em claro.
+                    self.assertEqual(servidor.pedidos[-1].metodo, "DELETE")
 
     def test_uma_parte_abaixo_de_5_mib_nao_se_configura(self) -> None:
         for tamanho in (PARTE_MINIMA - 1, 0, 1.5 * PARTE_MINIMA, float("nan"), True, "16"):

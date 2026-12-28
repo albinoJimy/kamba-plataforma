@@ -115,6 +115,8 @@ def carregar(pasta: Path) -> dict[tuple[str, str], Preco]:
             )
         except (KeyError, ArithmeticError, ValueError) as excepcao:
             raise PrecoInvalido(f"{FICHEIRO}: linha {chave} invalida: {excepcao}") from excepcao
+        if not 1 <= tabela[chave].factor_us <= 2:
+            raise PrecoInvalido(f"{FICHEIRO}: linha {chave}: 'factor_us' fora de 1 a 2")
     if not tabela:
         raise PrecoInvalido(f"{FICHEIRO}: tabela vazia")
     return tabela

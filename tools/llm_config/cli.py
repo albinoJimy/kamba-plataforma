@@ -223,7 +223,13 @@ def _achados_dos_precos(raiz: Path, conjunto: Conjunto = PROD) -> list[str]:
         precos_mod.sem_expirados(tabela, em_uso)
     except Exception as excepcao:  # noqa: BLE001 — a razao vai na mensagem
         return [str(excepcao)]
-    return []
+    # KAM-565: uma regiao custa mais, e sem o factor o custo registado ficava abaixo do pago.
+    return [
+        f"{conjunto.pasta}/{precos_mod.FICHEIRO}: {f['fornecedor']}/{f['modelo']} pede a regiao "
+        f"{f['regiao']!r} e a linha dele nao diz o 'factor_us'"
+        for f in dados["fornecedores"]
+        if f.get("regiao") and (preco := tabela.get((str(f["fornecedor"]), str(f["modelo"])))) and preco.factor_us == 1
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:

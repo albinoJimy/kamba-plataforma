@@ -203,6 +203,8 @@ test("uma escrita que o servidor não diz ter cifrado é erro", async () => {
           erro instanceof ArmazenamentoIndisponivelError && erro.codigo === "SemCifraEmRepouso",
       );
       assert.equal(servidor.envios.size, 0);
+      // O que já estava escrito apaga-se: ficou em claro.
+      assert.equal(servidor.pedidos.at(-1)?.metodo, "DELETE");
     }
   }
 });

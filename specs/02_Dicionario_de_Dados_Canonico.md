@@ -7217,7 +7217,7 @@ estão em `tickets/KAM-547.md` e em `../docs/evidencia/KAM-547.md`.
 |---|---|---|---|
 | Região pedida a um fornecedor de LLM | `regiao` numa linha de `fornecedores` do `aliases.yaml`, com o valor `us` | — | *proposta*. Só na Anthropic. Gera o `inference_geo` do pedido. Ausente, os dados podem correr em qualquer país |
 | Quanto custa a mais | `factor_us` numa linha do `precos.yaml` | — | *proposta*. 1,1 na Anthropic, sobre as três tarifas. Ausente, vale 1 |
-| Chamadas sem a região confirmada | `agr_llm_regiao_divergente_total` | — | *proposta*. Pediu-se uma região e a resposta diz outra, ou nenhuma. Tem de estar a zero para se afirmar onde os dados correram |
+| Chamadas sem a região confirmada | `agr_llm_regiao_divergente_total` | — | *proposta*. Pediu-se uma região e a resposta diz outra, ou nenhuma. A zero é preciso, mas não chega: só conta as respostas que chegaram, e com a região desligada fica sempre a zero |
 
 ### 3.198 A cifra em repouso dos ficheiros (KAM-566)
 

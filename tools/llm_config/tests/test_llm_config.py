@@ -481,6 +481,14 @@ class TestOConjuntoDeStaging(_ComCopia):
         self._com_regiao("us")
         self.assertTrue(any("versao" in a for a in llm_cli.check(self.raiz)))
 
+    def test_a_regiao_sem_o_factor_no_preco_e_achado(self) -> None:
+        self._com_regiao("us")
+        precos = self.raiz / self.STAGING.pasta / "precos.yaml"
+        for factor, achado in (("1.1", False), ("1", True), ("11", True)):
+            with self.subTest(factor):
+                precos.write_text(re.sub(r'factor_us: ".*"', f'factor_us: "{factor}"', precos.read_text("utf-8")), "utf-8")
+                self.assertEqual(any("factor_us" in a for a in llm_cli.check(self.raiz)), achado)
+
     def test_uma_regiao_que_nao_existe_no_fornecedor_e_recusada(self) -> None:
         self._com_regiao("eu")
         with self.assertRaisesRegex(llm_config.AliasesInvalidos, "regiao: eu"):

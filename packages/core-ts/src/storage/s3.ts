@@ -278,7 +278,13 @@ export class MotorS3 implements Motor {
       if (upload === null) {
         const resposta = await this.#pedido("put", "PUT", chave, {}, cabecalhos, tirarParte(pendentes));
         await lerTudo(resposta.corpo, 0);
-        exigirCifra(resposta);
+        try {
+          exigirCifra(resposta);
+        } catch (erro) {
+          // Já está escrito, e em claro. Se o apagar falhar, vale o erro da cifra.
+          await this.delete(chave).catch(() => undefined);
+          throw erro;
+        }
       } else {
         await enviarParte(tirarParte(pendentes));
         const fecho =
