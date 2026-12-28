@@ -140,12 +140,17 @@ def pedido_de_memoria(memoria_mib: int) -> int:
     return -(-memoria_mib // 2)
 
 
-def recursos(memoria_mib: int, cpus: str) -> dict:
+#: KAM-531: o pedido e tambem o peso, quando o no esta cheio. Com um decimo, o antivirus levou 79 s de `staging` a carregar as
+#: assinaturas; ensaiado com 12 vizinhos ocupados, 52 s com 100m e 14 s com 500m (*proposta*). O tecto nao muda.
+PEDIDO_DE_CPU = {"antivirus": 500}
+
+
+def recursos(memoria_mib: int, cpus: str, nome: str = "") -> dict:
     # O do CPU e um decimo (*proposta*): o `cpus` do compose e um tecto e nao uma reserva.
     mili = round(float(cpus) * 1000)
     return {
         "limits": {"cpu": f"{mili}m", "memory": f"{memoria_mib}Mi"},
-        "requests": {"cpu": f"{max(mili // 10, 10)}m", "memory": f"{pedido_de_memoria(memoria_mib)}Mi"},
+        "requests": {"cpu": f"{PEDIDO_DE_CPU.get(nome) or max(mili // 10, 10)}m", "memory": f"{pedido_de_memoria(memoria_mib)}Mi"},
     }
 
 
@@ -415,7 +420,7 @@ def pod(
         contentor["ports"] = [{"containerPort": servico.porta_publica, "name": "entrada"}]
     contentor |= {
         "readinessProbe": _sonda(servico),
-        "resources": recursos(servico.memoria_mib, servico.cpus),
+        "resources": recursos(servico.memoria_mib, servico.cpus, servico.nome),
         "securityContext": endurecimento(servico.uid, servico.gid, servico.acrescenta),
         "volumeMounts": montagens,
     }
