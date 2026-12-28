@@ -976,6 +976,8 @@ class TestCatalogoReal(ComBase):
                 # pelo que a `destinos_globais` vem antes da `tenant_iso`
                 # («des» < «ten»), como a `pay_hooks_token` vem antes da
                 # `tenant_iso` da `payment_accounts`.
+                # KAM-558: so o dono das funcoes, e so linhas globais.
+                ("tenant_destinations", "destinos_da_apd", "ALL", "{kamba_migrator}"),
                 ("tenant_destinations", "destinos_globais", "SELECT", "{public}"),
                 ("tenant_destinations", "tenant_iso", "ALL", "{public}"),
                 # KAM-009. A ordem e a da coleccao `C` e nao a da base: o
@@ -1891,6 +1893,15 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "p_operador text, p_ambiente text)",
     )
 
+    #: KAM-558: duas pessoas gravam a autorizacao da APD para um fornecedor, para todas as lojas.
+    AUTORIZACOES_NA_ALLOWLIST = (
+        "platform.autorizacoes_ler()",
+        "platform.autorizacao_propor(p_fornecedor text, p_pais text, p_finalidade text, p_apd_ref text, p_apd_data date, "
+        "p_sha256 bytea, p_contrato text, p_retencao_zero boolean, p_sem_treino boolean, p_so_neste_pais boolean, p_operador text)",
+        "platform.autorizacao_confirmar(p_autorizacao uuid, p_apd_ref text, p_sha256 bytea, p_operador text)",
+        "platform.autorizacao_retirar(p_autorizacao uuid, p_motivo text, p_operador text)",
+    )
+
     #: KAM-533: quem confirma pagamentos na loja, para a regra da auto-compra, e uma pessoa diz que viu a anomalia.
     ANOMALIAS_NA_ALLOWLIST = (
         "platform.confirmadores_das_anomalias(p_desde timestamp with time zone)",
@@ -2001,6 +2012,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.LIMITACAO_NA_ALLOWLIST)
             | set(self.CASOS_NA_ALLOWLIST)
             | set(self.CONTRATOS_NA_ALLOWLIST)
+            | set(self.AUTORIZACOES_NA_ALLOWLIST)
             | set(self.ANOMALIAS_NA_ALLOWLIST)
             | set(self.DOCUMENTOS_NA_ALLOWLIST)
             | set(self.DONO_SEM_TELEMOVEL_NA_ALLOWLIST)

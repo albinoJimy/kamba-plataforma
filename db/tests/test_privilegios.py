@@ -1404,6 +1404,18 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         },
+        # KAM-558: so as funcoes escrevem; a auditoria le.
+        "destination_authorization": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         "contract_acceptance": {
             "kamba_app": {"SELECT", "INSERT"},
             "kamba_batch": {"SELECT"},
@@ -4718,6 +4730,11 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.dono_recuperacao_confirmar": {"kamba_breakglass"},
     "platform.dono_recuperacao_parar": {"kamba_breakglass"},
     "platform.dono_recuperacao_procurar": {"kamba_identity"},
+    # KAM-558: duas pessoas gravam a autorizacao da APD.
+    "platform.autorizacoes_ler": {"kamba_breakglass"},
+    "platform.autorizacao_propor": {"kamba_breakglass"},
+    "platform.autorizacao_confirmar": {"kamba_breakglass"},
+    "platform.autorizacao_retirar": {"kamba_breakglass"},
     "platform.revisao_documentos_ler": {"kamba_breakglass"},
     "platform.revisao_documentos_abrir": {"kamba_breakglass"},
     "platform.revisao_documentos_decidir": {"kamba_breakglass"},

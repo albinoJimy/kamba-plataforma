@@ -72,7 +72,6 @@ class TestLojaNova(unittest.TestCase):
         cls.admin = ligacao.ligar("admin")
         cls.admin.autocommit = True
         cls.addClassCleanup(cls.admin.close)
-        cls._a_apd_autorizou_o_fornecedor()
         cls.rotas = borda.regras((node.RAIZ / "infra" / "compose" / "staging" / "Caddyfile").read_text(encoding="utf-8"))
         cls.semente = secrets.randbelow(10**7)
         cls.telefone = f"9{cls.semente:08d}"
@@ -100,19 +99,6 @@ class TestLojaNova(unittest.TestCase):
         cls.enterClassContext(mock.patch.dict(os.environ, {"KAMBA_DB_NAME": BASE}))
         cls.enterClassContext(mock.patch.object(base, "_BASE_PRONTA", False))
         base.preparar_base()
-
-    @classmethod
-    def _a_apd_autorizou_o_fornecedor(cls) -> None:
-        """A linha que vale para as lojas todas, escrita uma vez quando a APD responder (ADR-008; a confirmar por parecer).
-
-        Nenhum comando nosso a escreve ainda, e sem ela nenhum produto de uma loja nova se aprova: ver a evidencia do KAM-557.
-        """
-        cursor = cls.admin.cursor()
-        for finalidade in ("classificacao_de_catalogo", "conversa"):
-            cursor.execute(
-                "INSERT INTO platform.tenant_destinations (tenant_id, provider, country, purpose, status, apd_ref, contrato_ref, "
-                "retencao_zero, sem_treino, autorizado_em) "
-                "VALUES (NULL, 'anthropic', 'US', %s, 'autorizado', 'ensaio-kam-557', 'ensaio', true, true, now())", (finalidade,))
 
     @classmethod
     def _terceiros(cls) -> None:
@@ -261,6 +247,7 @@ class TestLojaNova(unittest.TestCase):
     def test_da_aprovacao_a_primeira_resposta(self) -> None:
         self.biscoitos: dict[str, str] = {}
         self._a_kamba_publica_os_contratos()
+        self._a_kamba_grava_a_autorizacao_da_apd()
         self._o_dono_regista_se_e_entrega_os_documentos()
         self._o_dono_aceita_os_contratos()
         ligada = self._o_dono_liga_o_numero()
@@ -282,6 +269,18 @@ class TestLojaNova(unittest.TestCase):
         for tipo, versao in self.ler("SELECT tipo, versao FROM platform.contract_proposal"):
             _, dito = na_consola("armindo", f"ver-contrato {tipo}", f"publicar-contrato {tipo} {versao} ja", "parecer do ensaio")
             self.assertIn("publicado, e ja vale", dito)
+
+    def _a_kamba_grava_a_autorizacao_da_apd(self) -> None:
+        """Duas pessoas, com o documento na mao (KAM-558). Aqui o documento e inventado: a APD nao autorizou nada (KAM-105)."""
+        documento = secrets.token_hex(32)
+        for finalidade in ("classificacao_de_catalogo", "conversa"):
+            _, dito = na_consola("armindo", f"propor-autorizacao anthropic US {finalidade}", "ENSAIO/557", documento, "2026-12-01",
+                                 "contrato de ensaio", "sim", "sim", "sim")
+            self.assertIn("ficou proposta", dito)
+            _, dito = na_consola("beatriz", "autorizacoes")
+            [proposta] = re.findall(r"(\S{36})  FALTA OUTRA PESSOA", dito)
+            _, dito = na_consola("beatriz", "autorizacoes", f"confirmar-autorizacao {proposta}", "ENSAIO/557", documento)
+            self.assertIn("em vigor para todas as lojas", dito)
 
     def _o_dono_regista_se_e_entrega_os_documentos(self) -> None:
         nif, token = f"5{self.semente:09d}", convite(self.assinatura)

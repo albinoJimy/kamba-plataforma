@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.319"
+versao_dicionario: "1.320"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -37834,6 +37834,134 @@ entradas:
       - "recovery_id"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.194"
+    conceito: "O documento da APD, e quem o registou"
+    canonico: "platform.destination_authorization"
+    literais:
+      - "platform.destination_authorization"
+    nomes:
+      - "platform.destination_authorization"
+    nomes_nota:
+      - "authorization_id"
+      - "provider"
+      - "country"
+      - "purpose"
+      - "apd_ref"
+      - "apd_data"
+      - "documento_sha256"
+      - "contrato_ref"
+      - "so_neste_pais"
+      - "proposta_por"
+      - "proposta_em"
+      - "confirmada_por"
+      - "confirmada_em"
+      - "retirada_por"
+      - "retirada_nota"
+      - "retirada_em"
+      - "tenant_id"
+    variantes_literais: []
+  - seccao: "3.194"
+    conceito: "Em que ponto está"
+    canonico: "destination_authorization.estado ∈ {proposta, em_vigor, desistida, retirada}"
+    literais:
+      - "destination_authorization.estado"
+      - "proposta"
+      - "em_vigor"
+      - "desistida"
+      - "retirada"
+    nomes:
+      - "destination_authorization.estado"
+      - "proposta"
+      - "em_vigor"
+      - "desistida"
+      - "retirada"
+    nomes_nota:
+      - "em_vigor"
+      - "autorizado"
+      - "tenant_destinations"
+      - "CHECK"
+    variantes_literais: []
+  - seccao: "3.194"
+    conceito: "O fornecedor só trata os dados neste país"
+    canonico: "destination_authorization.so_neste_pais"
+    literais:
+      - "destination_authorization.so_neste_pais"
+    nomes:
+      - "destination_authorization.so_neste_pais"
+    nomes_nota:
+      - "tenant_destinations"
+      - "revogado"
+    variantes_literais: []
+  - seccao: "3.194"
+    conceito: "O ficheiro"
+    canonico: "destination_authorization.documento_sha256"
+    literais:
+      - "destination_authorization.documento_sha256"
+    nomes:
+      - "destination_authorization.documento_sha256"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.194"
+    conceito: "A lista"
+    canonico: "platform.autorizacoes_ler()"
+    literais:
+      - "platform.autorizacoes_ler()"
+    nomes:
+      - "platform.autorizacoes_ler"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_breakglass"
+    variantes_literais: []
+  - seccao: "3.194"
+    conceito: "Propor"
+    canonico: "platform.autorizacao_propor(text, text, text, text, date, bytea, text, boolean, boolean, boolean, text)"
+    literais:
+      - "platform.autorizacao_propor(text, text, text, text, date, bytea, text, boolean, boolean, boolean, text)"
+    nomes:
+      - "platform.autorizacao_propor"
+      - "text"
+      - "date"
+      - "bytea"
+      - "boolean"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.194"
+    conceito: "Confirmar"
+    canonico: "platform.autorizacao_confirmar(uuid, text, bytea, text)"
+    literais:
+      - "platform.autorizacao_confirmar(uuid, text, bytea, text)"
+    nomes:
+      - "platform.autorizacao_confirmar"
+      - "uuid"
+      - "text"
+      - "bytea"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.194"
+    conceito: "Retirar"
+    canonico: "platform.autorizacao_retirar(uuid, text, text)"
+    literais:
+      - "platform.autorizacao_retirar(uuid, text, text)"
+    nomes:
+      - "platform.autorizacao_retirar"
+      - "uuid"
+      - "text"
+    nomes_nota:
+      - "revogado"
+    variantes_literais: []
+  - seccao: "3.194"
+    conceito: "Política da escrita"
+    canonico: "destinos_da_apd em platform.tenant_destinations"
+    literais:
+      - "destinos_da_apd"
+      - "platform.tenant_destinations"
+    nomes:
+      - "destinos_da_apd"
+      - "platform.tenant_destinations"
+    nomes_nota:
+      - "app.escrita_destinos"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -40724,6 +40852,52 @@ tabelas:
     assinatura: "platform.dono_recuperacao_procurar(bytea, bytea)"
     seccao: "3.193"
     conceito: "Do código para o pedido"
+  - nome: "autorizacoes_ler"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.autorizacoes_ler()"
+    seccao: "3.194"
+    conceito: "A lista"
+  - nome: "autorizacao_propor"
+    esquema: "platform"
+    colunas:
+      - "text"
+      - "text"
+      - "text"
+      - "text"
+      - "date"
+      - "bytea"
+      - "text"
+      - "boolean"
+      - "boolean"
+      - "boolean"
+      - "text"
+    aberta: false
+    assinatura: "platform.autorizacao_propor(text, text, text, text, date, bytea, text, boolean, boolean, boolean, text)"
+    seccao: "3.194"
+    conceito: "Propor"
+  - nome: "autorizacao_confirmar"
+    esquema: "platform"
+    colunas:
+      - "uuid"
+      - "text"
+      - "bytea"
+      - "text"
+    aberta: false
+    assinatura: "platform.autorizacao_confirmar(uuid, text, bytea, text)"
+    seccao: "3.194"
+    conceito: "Confirmar"
+  - nome: "autorizacao_retirar"
+    esquema: "platform"
+    colunas:
+      - "uuid"
+      - "text"
+      - "text"
+    aberta: false
+    assinatura: "platform.autorizacao_retirar(uuid, text, text)"
+    seccao: "3.194"
+    conceito: "Retirar"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -43411,6 +43585,15 @@ dominios:
       - "videochamada"
     seccao: "3.193"
     conceito: "Como a segunda pessoa confirmou"
+    so_no_registo: false
+  - coluna: "destination_authorization.estado"
+    valores:
+      - "proposta"
+      - "em_vigor"
+      - "desistida"
+      - "retirada"
+    seccao: "3.194"
+    conceito: "Em que ponto está"
     so_no_registo: false
 
 variantes:

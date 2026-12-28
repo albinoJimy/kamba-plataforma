@@ -693,6 +693,8 @@ class TestConvencoes(ComBase):
                 ("delivery_addresses", "address_id", "uuid", "gen_random_uuid()"),
                 # KAM-396: a zona de entrega («dea» < «del» < «dr»).
                 ("delivery_zones", "id", "uuid", "gen_random_uuid()"),
+                # KAM-558: a autorizacao da APD («del» < «des» < «dr»).
+                ("destination_authorization", "authorization_id", "uuid", "gen_random_uuid()"),
                 # KAM-114: o `draft_id` e `sha256(thread_id:turn_seq)`, com
                 # `CHECK` de forma hexadecimal. Chave primaria e nao indice
                 # unico, porque a idempotencia do `draft_prepare` e da base.

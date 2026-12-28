@@ -688,6 +688,7 @@ SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.usage_ledger": "contadores de uso",
     "platform.channel_quality_log": "qualidade do numero do negocio",
     "platform.tenant_destinations": "destinos de transferencia do negocio",
+    "platform.destination_authorization": "o documento da APD para um fornecedor, sem dados de loja; quem o registou e o codigo de uma pessoa da KAMBA (KAM-558)",
     "platform.offer_terms": "catalogo: vida do catalogo",
     # KAM-396: as zonas da loja e o preco de cada uma. As encomendas apontam-lhes.
     "platform.delivery_zones": "catalogo: as zonas de entrega da loja e o preco delas",

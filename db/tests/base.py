@@ -980,6 +980,9 @@ TABELAS_DOCUMENTOS_DA_LOJA = ("kyc_acesso", "onboarding_aviso")
 #: `kamba_identity` so le o prazo e so marca o que fez dele.
 TABELAS_DONO_SEM_TELEMOVEL = ("owner_recovery",)
 
+#: KAM-558 (`0198`): as autorizacoes da APD, para todas as lojas. Sem `tenant_id`.
+TABELAS_AUTORIZACAO_DA_APD = ("destination_authorization",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -1030,12 +1033,15 @@ TABELAS = tuple(
         + TABELAS_DOCUMENTOS_DA_LOJA
         + TABELAS_CONTRATOS_POR_PUBLICAR
         + TABELAS_DONO_SEM_TELEMOVEL
+        + TABELAS_AUTORIZACAO_DA_APD
     )
 )
 
-#: O que existe em `platform` antes da revisao do dono sem o telemovel (KAM-556), que e o topo da cadeia
-#: desde ela.
-TABELAS_ANTES_DO_DONO_SEM_TELEMOVEL = tuple(sorted(set(TABELAS) - set(TABELAS_DONO_SEM_TELEMOVEL)))
+#: O que existe em `platform` antes da revisao da autorizacao da APD (KAM-558), que e o topo da cadeia desde ela.
+TABELAS_ANTES_DA_AUTORIZACAO_DA_APD = tuple(sorted(set(TABELAS) - set(TABELAS_AUTORIZACAO_DA_APD)))
+
+#: O que existe em `platform` antes da revisao do dono sem o telemovel (KAM-556). Deriva do de cima desde o KAM-558.
+TABELAS_ANTES_DO_DONO_SEM_TELEMOVEL = tuple(sorted(set(TABELAS_ANTES_DA_AUTORIZACAO_DA_APD) - set(TABELAS_DONO_SEM_TELEMOVEL)))
 
 #: O que existe em `platform` antes da revisao dos contratos por publicar (KAM-546).
 #: Deriva do de cima desde o KAM-556.

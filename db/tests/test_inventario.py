@@ -3765,6 +3765,27 @@ INVENTARIO["contract_proposal"] = {
     "proposto_em": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
+#: As autorizacoes da APD, para todas as lojas (KAM-558, revisao `0198`).
+INVENTARIO["destination_authorization"] = {
+    "authorization_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "provider": ("text", NAO, None, "nao"),
+    "country": ("text", NAO, None, "nao"),
+    "purpose": ("text", NAO, None, "nao"),
+    "apd_ref": ("text", NAO, None, "nao: a referencia de um procedimento publico"),
+    "apd_data": ("date", NAO, None, "nao"),
+    "documento_sha256": ("bytea", NAO, None, "nao: o resumo do ficheiro, e nao o ficheiro"),
+    "contrato_ref": ("text", NAO, None, "nao: a referencia do contrato com o fornecedor"),
+    "so_neste_pais": ("boolean", NAO, None, "nao"),
+    "estado": ("text", NAO, "'proposta'::text", "nao"),
+    "proposta_por": ("text", NAO, None, "nao: o codigo de uma pessoa da KAMBA"),
+    "proposta_em": ("timestamp with time zone", NAO, "now()", "nao"),
+    "confirmada_por": ("text", SIM, None, "nao: o codigo de uma pessoa da KAMBA"),
+    "confirmada_em": ("timestamp with time zone", SIM, None, "nao"),
+    "retirada_por": ("text", SIM, None, "nao: o codigo de uma pessoa da KAMBA"),
+    "retirada_nota": ("text", SIM, None, "nao: a razao, escrita por uma pessoa da KAMBA"),
+    "retirada_em": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: A prova de um aceite (KAM-090, revisao `0040`). **Onze colunas**, as do
 #: criterio 3 e do DDL do bloco. Sem dado pessoal, que e a caixa 4 da DoD: o
 #: signatario e uma **referencia** ao titular do caso, e o IP so entra como
@@ -5218,6 +5239,8 @@ class TestInventario(ComBase):
             "owner_phone_changes_viva_uq": True,
             # KAM-556: um pedido vivo por loja. Perde-lo dava duas voltas ao mesmo tempo, com quatro metades soltas.
             "owner_recovery_viva_uq": True,
+            # KAM-558 (0198).
+            "destination_authorization_viva_uq": True,
             # KAM-545: a entrada, pela loja e pelo telefone. So velocidade.
             "owner_phone_changes_feitas_idx": False,
             "owner_phone_changes_telefone_idx": False,
@@ -6305,6 +6328,19 @@ class TestInventario(ComBase):
                     "contract_proposal_sha256_ck",
                     "contract_proposal_tipo_ck",
                     "contract_proposal_versao_ck",
+                    # KAM-558 (0198): a autorizacao da APD.
+                    "destination_authorization_apd_ref_ck",
+                    "destination_authorization_confirmada_ck",
+                    "destination_authorization_confirmada_por_ck",
+                    "destination_authorization_contrato_ref_ck",
+                    "destination_authorization_country_ck",
+                    "destination_authorization_documento_sha256_ck",
+                    "destination_authorization_estado_ck",
+                    "destination_authorization_pkey",
+                    "destination_authorization_proposta_por_ck",
+                    "destination_authorization_provider_ck",
+                    "destination_authorization_retirada_ck",
+                    "destination_authorization_retirada_por_ck",
                     # --------------------------------------- KAM-070 (0038)
                     #
                     # **Doze: nove do pedido e tres do ledger.** No pedido sao a

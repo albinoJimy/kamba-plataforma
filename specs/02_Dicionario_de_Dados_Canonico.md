@@ -7346,6 +7346,23 @@ estão em `tickets/KAM-548.md` e em `../docs/evidencia/KAM-548.md`.
 | Política da lista e da procura | `recuperacoes` em `platform.owner_recovery` | — | *proposta*. Só para o dono das funções, com a variável `app.leitura_recuperacoes`, que a função liga e desliga |
 | A troca de um pedido | `owner_phone_changes.pedido` = `recuperacao:<recovery_id>` | — | *proposta*. O painel só a pode cancelar: quem conta as 72 horas, desde o aviso ao número antigo, é a página do dono |
 
+### 3.194 A autorização da APD para um fornecedor (KAM-558)
+
+*Emenda 1.320, **proposta**.* DDL na revisão `0198`: uma tabela, uma política e quatro funções, e a `v_transfer_audit` conta também as janelas já fechadas. A `tenant_destinations` e a porta que a lê não mudam. O procedimento está em
+`../docs/runbooks/autorizacao-da-apd.md`, e o desenho e os limites em `tickets/KAM-558.md` e em `../docs/evidencia/KAM-558.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O documento da APD, e quem o registou | `platform.destination_authorization` | — | *proposta*. `authorization_id`, `provider`, `country`, `purpose`, `apd_ref`, `apd_data`, `documento_sha256`, `contrato_ref`, `so_neste_pais`, `proposta_por`, `proposta_em`, `confirmada_por`, `confirmada_em`, `retirada_por`, `retirada_nota` e `retirada_em`. **Sem `tenant_id`**: vale para todas as lojas. Uma só viva por fornecedor, país e finalidade |
+| Em que ponto está | `destination_authorization.estado` ∈ {`proposta`, `em_vigor`, `desistida`, `retirada`} | — | *proposta*. Só `em_vigor` tem linha `autorizado` na `tenant_destinations`. Quem confirma nunca é quem propôs: é um `CHECK` |
+| O fornecedor só trata os dados neste país | `destination_authorization.so_neste_pais` | — | *proposta*. Dito pelas duas pessoas. Ao confirmar, tira da `tenant_destinations` os outros países dele que já estavam `revogado`, porque a porta exige todos os que lá estão |
+| O ficheiro | `destination_authorization.documento_sha256` | — | *proposta*. O SHA-256, e não o ficheiro. As duas pessoas tiram-no cada uma do seu |
+| A lista | `platform.autorizacoes_ler()` | — | *proposta*. `SECURITY DEFINER`, só para o `kamba_breakglass`. Do SHA-256 dá só o princípio. Mostra também as linhas globais que ninguém registou aqui, e o país que mantém a porta fechada |
+| Propor | `platform.autorizacao_propor(text, text, text, text, date, bytea, text, boolean, boolean, boolean, text)` | — | *proposta*. Recusa sem as duas garantias do fornecedor. Nada muda na porta |
+| Confirmar | `platform.autorizacao_confirmar(uuid, text, bytea, text)` | — | *proposta*. Outra pessoa, a mesma referência e o mesmo SHA-256. Escreve a linha global |
+| Retirar | `platform.autorizacao_retirar(uuid, text, text)` | — | *proposta*. Uma pessoa. A linha global passa a `revogado`, e a porta deixa de a ler em 60 segundos |
+| Política da escrita | `destinos_da_apd` em `platform.tenant_destinations` | — | *proposta*. Só para o dono das funções, só linhas sem loja, e só com a variável `app.escrita_destinos`, que a função liga e desliga |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7685,3 +7702,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.317 | Dezembro 2026 | **Emenda (*proposta*), KAM-548: o número novo fica registado na Meta.** §3.185 nova, com as cinco colunas da revisão `0189` na `channel_onboarding`, quem regista, quando se repete, o limite por número e a série `guia_numero_por_registar_age_seconds`. O `pin_ref` passa a usar-se, e apaga-se com a loja. | Equipa KAMBÁ (redigido por agente) |
 | 1.318 | Dezembro 2026 | **Emenda (*proposta*), KAM-556: o dono que perdeu o telemóvel volta à loja.** §3.193 nova: `owner_recovery`, as cinco funções, a política `recuperacoes` e a troca que o painel só pode cancelar. O corte das sessões do painel passa a fechar também a do registo. DDL na revisão `0197`. Número provisório: reservada a 1.324. | Equipa KAMBÁ (redigido por agente) |
 | 1.319 | Dezembro 2026 | **Emenda (*proposta*), KAM-544: o pagamento da loja à Meta.** §3.181 nova: as sete colunas da revisão `0185` na `onboarding_guia`, a variável que diz quem confirma o cartão, desligada, e os dois factos que fecham o passo. | Equipa KAMBÁ (redigido por agente) |
+| 1.320 | Dezembro 2026 | **Emenda (*proposta*), KAM-558: a autorização da APD regista-se com duas pessoas.** §3.194 nova: `destination_authorization`, as quatro funções e a política `destinos_da_apd`. DDL na revisão `0198`. | Equipa KAMBÁ (redigido por agente) |

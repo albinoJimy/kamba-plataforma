@@ -109,8 +109,8 @@ ligacoes que a base reserva (`reserved_connections`, KAM-308): com as dos
 servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
 tambem as decisoes de pagamento, desde a `0151` a dos nomes (KAM-503) e desde a
 `0163` a das limitacoes (KAM-529), desde a `0171` a das lojas por nascer (KAM-530, KAM-537), desde a `0173` marca as anomalias vistas (KAM-533), desde a
-`0181` responde aos casos por ver (KAM-540), desde a `0187` publica os contratos (KAM-546), e desde a `0197` devolve a loja ao dono
-que perdeu o telemovel (KAM-556), e mais ninguem as executa. Continua sem ler nem
+`0181` responde aos casos por ver (KAM-540), desde a `0187` publica os contratos (KAM-546), desde a `0197` devolve a loja ao dono
+que perdeu o telemovel (KAM-556), e desde a `0198` grava as autorizacoes da APD (KAM-558), e mais ninguem as executa. Continua sem ler nem
 escrever tabela nenhuma.
 
 ## Estado
@@ -202,6 +202,10 @@ ACCOES_DE_PAGAMENTOS = {
     "contratos": "contratos                   os textos dos contratos por publicar, e quantas lojas voltam a aceitar",
     "ver-contrato": "ver-contrato <tipo>         o texto inteiro; so depois se publica",
     "publicar-contrato": "publicar-contrato <tipo> <versao> <data>  uma pessoa, e nao se desfaz; a data e `ja` ou AAAA-MM-DD",
+    "autorizacoes": "autorizacoes                as autorizacoes da APD, para todas as lojas, e o que falta para uma loja abrir",
+    "propor-autorizacao": "propor-autorizacao <fornecedor> <pais> <finalidade>  a primeira de duas pessoas, com o documento da APD",
+    "confirmar-autorizacao": "confirmar-autorizacao <id>  a segunda pessoa, com o mesmo documento; passa a valer para todas as lojas",
+    "retirar-autorizacao": "retirar-autorizacao <id>    uma pessoa; as lojas ficam sem esse fornecedor em menos de um minuto",
     **ACCOES_DE_NOMES,
 }
 ACCOES_DE_DOCUMENTOS = {
@@ -1277,6 +1281,26 @@ SQL_LER_RECUPERACOES = "SELECT platform.dono_recuperacoes_ler();\n"
 SQL_LER_CONTRATOS = "SELECT platform.contratos_por_publicar();\n"
 SQL_PUBLICAR_CONTRATO = ("SELECT platform.contrato_publicar(:'alvo', :'prova', nullif(:'desde', '')::timestamptz, "
                          ":'motivo', :'pessoa', :'ambiente');\n")
+SQL_LER_AUTORIZACOES = "SELECT platform.autorizacoes_ler();\n"
+SQL_PROPOR_AUTORIZACAO = (
+    "SELECT platform.autorizacao_propor(:'fornecedor', :'pais', :'finalidade', :'apd_ref', :'apd_data'::date, "
+    "decode(:'sha256', 'hex'), :'contrato', true, true, :'so_neste_pais' = 'sim', :'pessoa');\n")
+SQL_CONFIRMAR_AUTORIZACAO = (
+    "SELECT platform.autorizacao_confirmar(:'alvo'::uuid, :'apd_ref', decode(:'sha256', 'hex'), :'pessoa');\n")
+SQL_RETIRAR_AUTORIZACAO = "SELECT platform.autorizacao_retirar(:'alvo'::uuid, :'motivo', :'pessoa');\n"
+#: O que sai para fora, em palavras de quem autoriza: o dominio da `tenant_destinations.purpose`.
+FINALIDADES = {
+    "alojamento": "alojar a plataforma", "canal": "as mensagens do WhatsApp",
+    "classificacao_de_catalogo": "ler o nome e a descricao dos produtos", "classificacao_de_condicoes": "ler as condicoes dos orcamentos",
+    "classificacao_de_conteudo": "ler os textos das publicacoes", "conversa": "ler e responder as mensagens dos clientes",
+    "copias_de_seguranca": "guardar copias de seguranca", "embeddings": "preparar os textos para a pesquisa",
+    "entrega_de_conteudo": "servir imagens e paginas", "facturacao": "emitir facturas",
+    "geracao_de_imagem": "gerar imagens", "imagem": "melhorar fotografias", "observabilidade": "guardar registos e medicoes",
+    "otp_e_avisos_de_servico": "mandar SMS e emails", "pagamentos": "cobrar pagamentos", "segredos": "guardar chaves",
+    "transcricao": "passar audios a texto", "visao": "ler fotografias",
+}
+#: Sem a primeira nenhum produto novo se aprova, e a loja nao abre. Sem a segunda o assistente so percebe palavras certas.
+DE_UMA_LOJA = ("classificacao_de_catalogo", "conversa")
 #: As datas dos contratos sao de Luanda, que nao tem hora de verao.
 LUANDA = timezone(timedelta(hours=1))
 #: Os documentos que se podem pedir outra vez.
@@ -1491,6 +1515,27 @@ DESFECHOS = {
     "contrato_no_passado": "nada mudou: essa data ja passou. Escreva `ja`, ou um dia a partir de amanha.",
     "contrato_antes_do_anterior":
         "nada mudou: a versao anterior ainda nao comecou a valer nessa data. Escreva um dia depois do dela.",
+    # autorizacao_propor, autorizacao_confirmar e autorizacao_retirar
+    "autorizacao_proposta":
+        "ficou proposta, e nada mudou. Falta outra pessoa, com a chave dela e o mesmo documento: `confirmar-autorizacao`.",
+    "autorizacao_em_vigor": "em vigor para todas as lojas, dentro de um minuto. `retirar-autorizacao` tira-a.",
+    "autorizacao_retirada":
+        "retirada: dentro de um minuto nada mais sai para esse fornecedor com essa finalidade, em pais nenhum. So escapa uma loja "
+        "com decisao propria, que manda nela.",
+    "autorizacao_fechada_por_outro_pais":
+        "ficou registada, mas o fornecedor continua FECHADO: ha outro pais dele sem autorizacao. `autorizacoes` diz qual, e o "
+        "guia diz o que fazer.",
+    "autorizacao_desistida": "a proposta deixou de esperar. Nunca chegou a valer.",
+    "autorizacao_por_ver": "nada mudou: veja primeiro `autorizacoes`, nesta sessao. So se confirma o que se viu.",
+    "autorizacao_ja_proposta": "nada mudou: ja ha uma proposta igual a espera. `autorizacoes` mostra-a.",
+    "autorizacao_ja_vale": "nada mudou: ja ha uma autorizacao em vigor para isto. Para a trocar, retire-a primeiro.",
+    "autorizacao_mesma_pessoa": "foi esta chave que a propos, e nao conta duas vezes. Falta outra pessoa.",
+    "autorizacao_nao_bate":
+        "nada mudou: a referencia ou o ficheiro nao sao os de quem a propos. Confirmem os dois que tem o mesmo documento.",
+    "autorizacao_ja_decidida": "nada mudou: ja nao espera por isto. `autorizacoes` mostra o que ha.",
+    "autorizacao_desconhecida": "nao ha nenhuma autorizacao com este id. `autorizacoes` mostra as que ha.",
+    "autorizacao_sem_garantias": "nada mudou: sem o fornecedor confirmar as duas garantias, nao se autoriza.",
+    "autorizacao_sem_data": "nada mudou: a data do documento falta, ou ainda nao chegou.",
     # as tres que pedem duas pessoas, e um caso de risco alto
     "falta_outra_pessoa":
         "a sua aprovacao ficou registada, e nada mudou ainda: falta outra pessoa, com a chave dela. A sua nao "
@@ -1506,6 +1551,7 @@ FEITOS = (
     "documento_aberto", "registo_aprovado", "registo_recusado", "registo_documento_pedido",
     "loja_a_repetir", "loja_a_desfazer", "contrato_publicado", "contrato_marcado",
     "recuperacao_aberta", "recuperacao_falta_outra", "recuperacao_confirmada", "recuperacao_parada",
+    "autorizacao_proposta", "autorizacao_em_vigor", "autorizacao_fechada_por_outro_pais", "autorizacao_retirada", "autorizacao_desistida",
 )
 
 #: Cada anomalia, em palavras de quem a le. O que fazer com ela esta em `docs/runbooks/anomalia-de-pagamento.md`.
@@ -1595,6 +1641,48 @@ def _pedido_de_contrato(partes: list[str], perguntar_a_pessoa: Callable[[str], s
     return PedidoDeAccao("publicar-contrato", dados=(desde, tipo, fundamento, versao))
 
 
+def _documento_da_apd(perguntar_a_pessoa: Callable[[str], str]) -> tuple[str, str]:
+    """`(referencia, SHA-256)`, lidos do documento por quem escreve."""
+    apd_ref = perguntar_a_pessoa("referencia que esta no documento da APD (vazio desiste): ").strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/:-]{4,127}", apd_ref):
+        raise PedidoInvalido("a referencia leva 5 a 128 letras, sem espacos nem acentos, como esta no documento")
+    sha256 = perguntar_a_pessoa("o que `sha256sum` diz do ficheiro desse documento, no seu computador: ").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", sha256):
+        raise PedidoInvalido("sao 64 letras e algarismos. Sem o documento nao se autoriza")
+    return apd_ref, sha256
+
+
+def _pedido_de_autorizacao(partes: list[str], perguntar_a_pessoa: Callable[[str], str]) -> PedidoDeAccao:
+    """`(fornecedor, pais, finalidade, referencia, data, SHA-256, contrato, so neste pais)`."""
+    if len(partes) != 3:
+        raise PedidoInvalido("escreve-se assim: propor-autorizacao <fornecedor> <pais> <finalidade>")
+    fornecedor, pais, finalidade = partes[0].lower(), partes[1].upper(), partes[2].lower()
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{1,62}", fornecedor) or not re.fullmatch(r"[A-Z]{2}", pais):
+        raise PedidoInvalido("o fornecedor e uma palavra, como `anthropic`, e o pais duas letras, como `US`")
+    if finalidade not in FINALIDADES:
+        raise PedidoInvalido(f"a finalidade e uma destas: {', '.join(FINALIDADES)}")
+    apd_ref, sha256 = _documento_da_apd(
+        lambda p: perguntar_a_pessoa(f"{fornecedor} em {pais}, para {FINALIDADES[finalidade]}, em TODAS as lojas. O nome e o "
+                                     f"pais sao, a letra, os de gov/subprocessadores.yaml: com outros nada abre.\n{p}"
+                                     if p.startswith("referencia") else p))
+    data = perguntar_a_pessoa("data do documento da APD (AAAA-MM-DD): ").strip()
+    try:
+        if not _DIA.fullmatch(data) or datetime.strptime(data, "%Y-%m-%d").date() > datetime.now(LUANDA).date():
+            raise ValueError
+    except ValueError as erro:
+        raise PedidoInvalido("a data e um dia que ja passou, como 2027-01-31") from erro
+    contrato = perguntar_a_pessoa("referencia do contrato com o fornecedor: ").strip()
+    if not 5 <= len(contrato) <= 120 or _NOVE_ALGARISMOS.search(_DIA.sub("", contrato)):
+        raise PedidoInvalido("a referencia do contrato leva 5 a 120 letras, e nem telefone nem IBAN")
+    for garantia in ("nao guarda o que lhe mandamos", "nao treina modelos com isso"):
+        if perguntar_a_pessoa(f"o fornecedor confirmou por escrito que {garantia} (sim/nao): ").strip().lower() != "sim":
+            raise PedidoInvalido(DESFECHOS["autorizacao_sem_garantias"].removeprefix("nada mudou: ").removesuffix("."))
+    so_aqui = perguntar_a_pessoa(f"o fornecedor trata estes dados so em {pais}, e em mais nenhum pais (sim/nao): ").strip().lower()
+    if so_aqui not in ("sim", "nao"):
+        raise PedidoInvalido("responde-se `sim` ou `nao`")
+    return PedidoDeAccao("propor-autorizacao", dados=(fornecedor, pais, finalidade, apd_ref, data, sha256, contrato, so_aqui))
+
+
 def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -> PedidoDeAccao:
     """O pedido de uma linha da consola. Os `dados` vao por esta ordem: `(alvo)` a ler,
     `(loja ou vazio, alvo, motivo, prova)` a decidir."""
@@ -1603,7 +1691,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     if accao_ not in ACCOES_DA_CONSOLA:
         raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
     if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes", "anomalias", "documentos", "por-nascer", "casos",
-                  "contratos", "recuperacoes"):
+                  "contratos", "recuperacoes", "autorizacoes"):
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
@@ -1617,6 +1705,8 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
         return PedidoDeAccao(accao_, dados=(partes[0],))
     if accao_ == "publicar-contrato":
         return _pedido_de_contrato(partes, perguntar_a_pessoa)
+    if accao_ == "propor-autorizacao":
+        return _pedido_de_autorizacao(partes, perguntar_a_pessoa)
     menos, mais = {"parar": (1, 2), "pedir-documento": (2, 2)}.get(accao_, (1, 1))
     if not menos <= len(partes) <= mais:
         raise PedidoInvalido(f"escreve-se assim: {ACCOES_DA_CONSOLA[accao_].split('  ')[0]}")
@@ -1631,6 +1721,8 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     prova = ""
     if accao_ == "abrir":
         return PedidoDeAccao(accao_, dados=(loja, alvo, "", ""))
+    if accao_ == "confirmar-autorizacao":
+        return PedidoDeAccao(accao_, dados=(alvo, *_documento_da_apd(perguntar_a_pessoa)))
     if accao_ == "pedir-documento":
         prova = partes[1]
         if prova not in TIPOS_DE_DOCUMENTO:
@@ -1643,11 +1735,14 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
         prova = perguntar_a_pessoa(f"como comparou o dono com o bilhete ({', '.join(PROVAS_DO_DONO)}): ").strip()
         if prova not in PROVAS_DO_DONO:
             raise PedidoInvalido("a prova e uma das duas; uma fotografia ou uma chamada so de voz nao servem")
-    motivo = perguntar_a_pessoa("o que confirmou: " if accao_ == "confirmar-dono" else "motivo: ").strip()
+    motivo = perguntar_a_pessoa(
+        "o que confirmou: " if accao_ == "confirmar-dono"
+        else "se estiver em vigor, as lojas ficam sem este fornecedor, e podem ficar sem assistente ou sem poder por produtos "
+             "novos a venda.\nmotivo (vazio desiste): " if accao_ == "retirar-autorizacao" else "motivo: ").strip()
     # O motivo de um nome ou de um recurso fica na `regra` da decisao, que leva 120.
     # O de um registo fica la com o documento que se pede.
     maximo = 120 if ONDE_ESTA.get(accao_) in ("nomes", "limitacoes", "por-nascer", "casos") else 100 if accao_ in ACCOES_DE_DOCUMENTOS else 300
-    if not 5 <= len(motivo) <= maximo or _NOVE_ALGARISMOS.search(motivo):
+    if not 5 <= len(motivo) <= maximo or _NOVE_ALGARISMOS.search(_DIA.sub("", motivo) if accao_ == "retirar-autorizacao" else motivo):
         raise PedidoInvalido(f"o motivo leva 5 a {maximo} letras, e nem telefone nem IBAN")
     return PedidoDeAccao(accao_, dados=(loja, alvo, motivo, prova))
 
@@ -1683,6 +1778,26 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                f"{'  ja teve uma primeira confirmacao' if c['primeira'] else ''}"
                for c in loja["por_confirmar"] or []] or ["    nenhum"]),
         ]
+    if o_que == "autorizacoes":
+        valem = {l["finalidade"] for l in linhas if l["estado"] != "proposta" and not l["fechada_por"]}
+        faltam = [f for f in DE_UMA_LOJA if f not in valem]
+        como = {"proposta": "FALTA OUTRA PESSOA", "em_vigor": "EM VIGOR", "sem_registo": "EM VIGOR, SEM REGISTO"}
+        ditas = []
+        for l in linhas:
+            ditas.append(f"{l['id']}  {como[l['estado']]}  {l['fornecedor']} em {l['pais']}, para "
+                         f"{FINALIDADES.get(l['finalidade'], l['finalidade'])}, em todas as lojas\n    APD {_limpo(l['apd_ref'])}"
+                         + (f", de {l['apd_data']}; ficheiro {l['sha256']}..." if l["sha256"] else "")
+                         + f"; contrato {_limpo(l['contrato'])}\n    o fornecedor confirmou que nao guarda nem treina com o que recebe"
+                         + ("; so trata estes dados neste pais" if l["so_neste_pais"] else ""))
+            if l["estado"] == "sem_registo":
+                ditas.append("    ninguem a registou aqui: foi escrita por outro caminho")
+            else:
+                ditas.append(f"    propos {l['propos']} ha {_idade(l['segundos'])}"
+                             + (f", confirmou {l['confirmou']}" if l["confirmou"] else ""))
+            if l["fechada_por"] and l["estado"] != "proposta":
+                ditas.append(f"    MAS NADA SAI para este fornecedor: falta autorizacao em {l['fechada_por']}")
+        return ditas + [f"nenhum fornecedor com autorizacao para {f} ({FINALIDADES[f]})"
+                        + ("; nenhuma loja nova abre sem ela" if f == DE_UMA_LOJA[0] else "") for f in faltam]
     if not linhas:
         return [{"loja": "nenhuma loja com este id.", "lojas": "nenhuma loja com este nome.",
                  "retidos": "nao ha pagamentos retidos.", "paradas": "nada parado.",
@@ -1791,6 +1906,8 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
             return json.loads(perguntar(SQL_LER_DOCUMENTOS, {}))
         if o_que == "recuperacoes":
             return json.loads(perguntar(SQL_LER_RECUPERACOES, {}))
+        if o_que == "autorizacoes":
+            return json.loads(perguntar(SQL_LER_AUTORIZACOES, {}))
         if o_que in ("contratos", "ver-contrato"):
             return [l for l in json.loads(perguntar(SQL_LER_CONTRATOS, {})) if alvo in ("", l["tipo"])]
         return json.loads(perguntar(SQL_LER, {"o_que": o_que, "alvo": alvo}))
@@ -1813,12 +1930,28 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                 }).strip()
                 dizer(DESFECHOS[desfecho])
                 return 0 if desfecho in FEITOS else 1
+            if pedido.accao in ("propor-autorizacao", "confirmar-autorizacao", "retirar-autorizacao"):
+                if pedido.accao == "propor-autorizacao":
+                    sql, nomes = SQL_PROPOR_AUTORIZACAO, ("fornecedor", "pais", "finalidade", "apd_ref", "apd_data", "sha256", "contrato",
+                                                          "so_neste_pais")
+                elif pedido.accao == "confirmar-autorizacao":
+                    sql, nomes = SQL_CONFIRMAR_AUTORIZACAO, ("alvo", "apd_ref", "sha256")
+                    if pedido.dados[0] not in vistos:
+                        dizer(DESFECHOS["autorizacao_por_ver"])
+                        return 1
+                else:
+                    sql, nomes = SQL_RETIRAR_AUTORIZACAO, ("loja", "alvo", "motivo", "prova")
+                desfecho = perguntar(sql, {**dict(zip(nomes, pedido.dados, strict=True)), "pessoa": sessao_aberta.pessoa}).strip()
+                dizer(DESFECHOS[desfecho])
+                return 0 if desfecho in FEITOS else 1
             if pedido.accao not in SQL_DECIDIR:
                 linhas = ler(pedido.accao, *pedido.dados)
                 for texto in _mostrar(pedido.accao, linhas):
                     dizer(texto)
                 if pedido.accao == "casos":
                     vistos.update({str(l["id"]): l["versao"] for l in linhas})
+                if pedido.accao == "autorizacoes":
+                    vistos.update({str(l["id"]): "" for l in linhas})
                 if pedido.accao == "ver-contrato":
                     vistos.update({l["tipo"]: f"{l['versao']} {l['sha256']}" for l in linhas if l["texto"]})
                 return 0
