@@ -1951,9 +1951,9 @@ ci-13-pesquisa:
 	@# da revisao adversarial: o *job* ficava vermelho em todo o PR, sem regressao).
 	@cd tools && $(ROOT)/$(VENV_PYTHON) -m eval_search.gate verificar ../ci/eval-pesquisa/relatorio.json
 
-# As tres partes do G1 (KAM-473): o CI corre uma por *job*, ao mesmo tempo. Sem
-# `PARTE_G1` correm as tres a seguir, cada uma na sua pilha.
-PARTES_G1 := 1 2 3
+# As quatro partes do G1 (KAM-473): o CI corre uma por *job*, ao mesmo tempo. Sem
+# `PARTE_G1` correm as quatro a seguir, cada uma na sua pilha.
+PARTES_G1 := 1 2 3 4
 PARTE_G1 ?=
 
 ## ci-g1: gate G1 — as jornadas do cliente pela pilha inteira (aviso; KAM-346, ADR-L016)

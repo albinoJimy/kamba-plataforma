@@ -22,7 +22,7 @@ import time
 import unittest
 
 from tests_jornadas.agr_apressado import PERIODO_AQUI
-from tests_jornadas.partes import COM_AS_JORNADAS, EM_TODAS, NA_TERCEIRA, PARTES, corre_aqui, parte
+from tests_jornadas.partes import COM_AS_JORNADAS, EM_TODAS, NA_QUARTA, NA_TERCEIRA, PARTES, corre_aqui, parte
 from tests_jornadas.pilha import RAIZ
 from tests_jornadas.pilha_da_loja import PilhaDaLoja
 
@@ -157,8 +157,9 @@ class Medicoes(unittest.TestCase):
         for guiao in GUIOES:
             em = [p for p in PARTES if guiao in partes[p]]
             self.assertEqual(len(em), len(PARTES) if guiao in EM_TODAS else 1, f"{guiao} corre nas partes {em}")
-        self.assertEqual({*COM_AS_JORNADAS, *NA_TERCEIRA, *EM_TODAS} - set(GUIOES), set(), "um nome que ja nao existe")
-        self.assertEqual({*COM_AS_JORNADAS} & {*NA_TERCEIRA}, set(), "um guiao em duas listas")
+        escolhidos = [*COM_AS_JORNADAS, *NA_TERCEIRA, *NA_QUARTA, *EM_TODAS]
+        self.assertEqual({*escolhidos} - set(GUIOES), set(), "um nome que ja nao existe")
+        self.assertEqual(len(escolhidos), len({*escolhidos}), "um guiao em duas listas")
         self.assertEqual(GUIOES[-1], "segunda_pessoa", "depois dela nenhum pedido da loja expira durante 24 h")
 
     def test_00_um_pedido_desconhecido_ao_kubectl_falha(self) -> None:

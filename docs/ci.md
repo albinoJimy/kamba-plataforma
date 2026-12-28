@@ -2725,9 +2725,9 @@ alarmes, e a promoção a bloqueante volta ao fundador com a medição.
 
 #### As medições de `staging` dentro do G1 (KAM-473)
 
-O G1 corre em **três partes ao mesmo tempo**, cada uma com a sua base e a sua pilha: a 1 leva as
-jornadas e as medições de `COM_AS_JORNADAS` (`db/tests_jornadas/partes.py`), a 3 as de
-`NA_TERCEIRA`, a 2 as outras. Só o `levantamento` corre em todas. O `make ci-g1` corre-as a seguir, e `PARTE_G1=1`, `2` ou `3` corre uma. O detalhe de
+O G1 corre em **quatro partes ao mesmo tempo**, cada uma com a sua base e a sua pilha: a 1 leva as
+jornadas e as medições de `COM_AS_JORNADAS` (`db/tests_jornadas/partes.py`), a 3 e a 4 as de
+`NA_TERCEIRA` e `NA_QUARTA`, a 2 as outras. Só o `levantamento` corre em todas. O `make ci-g1` corre-as a seguir, e `PARTE_G1=1`, `2`, `3` ou `4` corre uma. O detalhe de
 cada falha sai na hora, e não só no fim: uma suite cortada pelo limite de 1500 s guarda o que já tinha dito.
 
 O `test_medicoes.py` corre os guiões de `tools/k3s_staging` contra uma segunda pilha
