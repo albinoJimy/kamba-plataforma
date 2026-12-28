@@ -12,7 +12,8 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    activacao_da_loja, ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_guardados, avisos_por_sms,
+    activacao_da_loja, ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
+    avisos_guardados, avisos_por_sms,
     canais, cartao_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
@@ -142,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(x)
     g = comandos.add_parser("avisos-guardados", help="o aviso que espera pelo colega em staging, no no: medicao, nao gate (KAM-475)")
     jornada.argumentos(g)
+    f = comandos.add_parser("avisos-fora-das-24h", help="o aviso do pedido com a janela fechada em staging, no no: medicao, nao gate (KAM-553)")
+    jornada.argumentos(f)
     e = comandos.add_parser("expirados-juntos", help="varios pedidos que expiram dao um so aviso em staging, no no: medicao, nao gate (KAM-477)")
     expirados_juntos.argumentos(e)
     e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
@@ -293,6 +296,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return entrega_ao_domicilio.comando(raiz, opcoes)
         if opcoes.comando == "avisos-guardados":
             return avisos_guardados.comando(raiz, opcoes)
+        if opcoes.comando == "avisos-fora-das-24h":
+            return avisos_fora_das_24h.comando(raiz, opcoes)
         if opcoes.comando == "expirados-juntos":
             return expirados_juntos.comando(raiz, opcoes)
         if opcoes.comando == "releitura":

@@ -159,6 +159,7 @@ from .. import pagamento_por_concluir
 from ..escolhas import Opcao
 from ..nota_do_colega import nota_do_pedido
 from ..saida import PREFIXO_DE_PAGUEI, PREFIXO_DE_REFAZER, titulo_do_botao
+from .fora_da_janela import com_modelo, modelo_do_aviso
 from .notificacao import Notificacao
 
 if TYPE_CHECKING:  # o `encomenda.py` importa este modulo
@@ -313,6 +314,8 @@ class AccoesDoEvento:
     dono_por: str | None = None
     #: KAM-406. A conversa passa a um colega, e e o HND que fala com o cliente.
     passagem: Passagem | None = None
+    #: KAM-553. O que sai no lugar da `passagem` se a janela estiver fechada: a conversa fica no assistente.
+    em_vez_da_passagem: Notificacao | None = None
 
     @property
     def toca_o_cliente(self) -> bool:
@@ -774,7 +777,74 @@ def motivo_calado(envelope: Envelope) -> bool:
     return motivos is not None and envelope.payload.get("motivo") not in motivos
 
 
+#: Em que estados do pedido cada aviso continua a ser verdade. So os que nao se conferem ja no
+#: proprio texto (a referencia, a preparacao e a falta releem-se aqui). Um tipo que nao esteja aqui
+#: sai como foi guardado (KAM-475).
+AINDA_E_VERDADE: Final[Mapping[str, tuple[str, ...]]] = {
+    "order.paid": ("paga", "em_entrega", "entrega_falhada", "entregue"),
+    "order.expired": ("expirada",),
+    "order.cancelled": ("cancelada",),
+    # A recusa da referencia: enquanto ninguem pagou, o cliente continua a precisar de o saber.
+    "payment.reference_failed": ("criada", "aguarda_pagamento", "expirada", "cancelada"),
+}
+
+
 def accoes_de(
+    envelope: Envelope,
+    *,
+    subscricao: SubscricaoDeVertical,
+    contact_id: str | None,
+    conversation_id: str | None,
+    encomenda: LeituraDaEncomenda | None = None,
+    outro_meio: bool = False,
+    refaz: bool = True,
+    ja_paguei: bool = False,
+    fora_da_janela: LeituraDaEncomenda | None = None,
+) -> AccoesDoEvento:
+    """O que esta subscricao faz com este evento, com a janela aberta e com ela fechada.
+
+    `fora_da_janela` (KAM-553) e a leitura do pedido para a mensagem-modelo. `None`, com a
+    `KAMBA_AVISOS_FORA_DA_JANELA` desligada, deixa tudo como estava. **Vem a parte da `encomenda`**,
+    que so se passa quando a flag de cada aviso a pede e que lhe muda o texto dentro da janela. Aqui so
+    se acrescenta o que sai com ela fechada: nenhum aviso de hoje se cala por esta leitura.
+    """
+    accoes = _accoes_na_janela(
+        envelope,
+        subscricao=subscricao,
+        contact_id=contact_id,
+        conversation_id=conversation_id,
+        encomenda=encomenda,
+        outro_meio=outro_meio,
+        refaz=refaz,
+        ja_paguei=ja_paguei,
+    )
+    if fora_da_janela is None or (accoes.cliente is None and accoes.passagem is None):
+        return accoes
+    if fora_da_janela.estado not in AINDA_E_VERDADE.get(envelope.tipo, (fora_da_janela.estado,)):
+        # Fica como estava: com a janela aberta sai o texto de hoje (o comprovativo de uma encomenda em
+        # disputa e um facto), e com ela fechada nao sai nada e a loja ve o cliente por avisar.
+        return accoes
+    modelo = modelo_do_aviso(envelope, fora_da_janela)
+    if modelo is None:
+        return accoes
+    if accoes.cliente is not None:
+        return AccoesDoEvento(cliente=com_modelo(accoes.cliente, modelo), dono_por=accoes.dono_por, passagem=accoes.passagem)
+    passagem = accoes.passagem
+    return AccoesDoEvento(
+        dono_por=accoes.dono_por,
+        passagem=passagem,
+        em_vez_da_passagem=Notificacao(
+            contact_id=passagem.contact_id,
+            conversation_id=passagem.conversation_id,
+            texto=passagem.mensagem,
+            template=modelo.nome,
+            parametros=modelo.valores,
+            so_fora_da_janela=True,
+        ),
+    )
+
+
+def _accoes_na_janela(
     envelope: Envelope,
     *,
     subscricao: SubscricaoDeVertical,

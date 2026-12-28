@@ -37,6 +37,9 @@ kubectl -n kamba logs deploy/onboarding-lote --since=1h | grep -E 'template|guia
 | `templates_por_ler` | A base não respondeu à medição | [`base-sem-ligacoes.md`](base-sem-ligacoes.md) |
 | nada | A Meta ainda está a analisar, ou o processo está em baixo | §2, e `kubectl -n kamba get pods` |
 
+Os treze avisos do pedido (KAM-553) só se pedem com a `KAMBA_TEMPLATES_DOS_AVISOS` também ligada, e só o fundador a liga. Desligada, este
+alerta não espera por eles. Ao ligá-la, cada loja passa a ter catorze mensagens, dez por volta ao todo: conta com várias voltas.
+
 ## 2. Que loja, e em que estado
 
 Só leitura:
@@ -75,3 +78,4 @@ que volta a pedir uma mensagem recusada: hoje pede um ticket.
 | Versão | Data | Descrição | Autor |
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | KAM-550: primeira versão, em esboço | Equipa KAMBÁ (redigido por agente) |
+| 0.2 | Dezembro 2026 | KAM-553: os treze avisos do pedido e o interruptor deles | Equipa KAMBÁ (redigido por agente) |

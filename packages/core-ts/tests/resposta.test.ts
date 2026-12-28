@@ -373,6 +373,35 @@ describe("efeitoDoOutbound", () => {
     assert.deepEqual(desfechos, ["enviada"]);
   });
 
+  it("um aviso do pedido leva o botão do catálogo, com o número do pedido (KAM-553)", async () => {
+    for (const [nome, parametros, botao] of [
+      ["order_paid", ["7K2M9QXR"], "enc:7K2M9QXR"],
+      ["payment_reference_issued", ["7K2M9QXR", "12 500 Kz", "30/12/2026 às 18h00"], "pagar:7K2M9QXR"],
+      ["order_expired", ["7K2M9QXR, PED1D000 e mais 2"], "falar_com_humano"],
+    ] as const) {
+      const bd = new BaseFalsa();
+      const saida = outbound({ ok: true, id: "m1", wamid: "w1", kind: "utility", repetido: false });
+      await efeitoDoOutbound(saida.enviar)(bd, envelope(payload(bd.nova({ template_nome: nome, template_parametros: [...parametros] }))));
+      assert.deepEqual(saida.pedidos.map((p) => p.corpo), [{ tipo: "template", nome, idioma: "pt_PT", parametros: [...parametros], botoes: [botao] }]);
+    }
+  });
+
+  it("um aviso escrito com a flag desligada não sai com outros valores, e fica por dar (KAM-553)", async () => {
+    // Os quatro da referência são a entidade, a referência, o valor e o prazo: a mensagem tem três.
+    for (const [nome, parametros] of [
+      ["order_paid", []],
+      ["payment_reference_issued", ["09999", "999 000 123", "24 500 Kz", "03/12/2026 às 14h30"]],
+    ] as const) {
+      const bd = new BaseFalsa();
+      const linha = bd.nova({ template_nome: nome, template_parametros: [...parametros], chave: `agr_vendedor:${randomUUID()}:notificar_dono` });
+      const saida = outbound();
+      const desfechos: string[] = [];
+      await efeitoDoOutbound(saida.enviar, { aoTratar: (d, m) => desfechos.push(`${d}:${m}`) })(bd, envelope(payload(linha)));
+      assert.deepEqual([saida.pedidos, linha.entregue_at, desfechos], [[], null, ["recusada:TEMPLATE_NOT_APPROVED"]]);
+      assert.equal(bd.avisosAoDono.length, 1, "alguém tem de saber que não saiu");
+    }
+  });
+
   it("o texto recusado com a janela fechada não troca para template: fica recusada (KAM-221)", async () => {
     const bd = new BaseFalsa();
     const linha = bd.nova({ chave: "orcamento:q1:1700000000000000" });

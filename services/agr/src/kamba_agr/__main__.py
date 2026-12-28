@@ -496,6 +496,10 @@ VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
 #: tentar outra vez: so `ligada` o liga, **com a mesma flag no `pay`**, e so com a do numerario,
 #: que e quem fecha os pedidos no prazo. Desligada por omissao.
 VARIAVEL_DOS_INCOMPLETOS = "KAMBA_PAGAMENTOS_INCOMPLETOS"
+#: KAM-553. Fora das 24 horas o aviso do pedido sai pela mensagem-modelo dele, se a conta da loja a tiver
+#: aprovada: so `ligada` o liga. Desligada por omissao, e a parte da `KAMBA_TEMPLATES_DOS_AVISOS` do
+#: `onboarding-lote`, que e quem as pede a Meta. Cada mensagem fora das 24 horas paga-se.
+VARIAVEL_DOS_AVISOS_FORA_DA_JANELA = "KAMBA_AVISOS_FORA_DA_JANELA"
 #: KAM-407. O aviso de pago leva o comprovativo da venda, e a consulta de um pedido pago volta a
 #: mostra-lo: so `ligada` o liga. Desligada por omissao: os textos esperam pela aprovacao do
 #: fundador, e a ressalva de que nao e factura, por parecer.
@@ -1613,6 +1617,7 @@ def main() -> int:
         ha_outro_meio=MeiosPeloCom(cliente_do_com).ha_outro
         if meios and cliente_do_com is not None
         else None,
+        fora_da_janela=os.environ.get(VARIAVEL_DOS_AVISOS_FORA_DA_JANELA, "") == "ligada",
         hnd=portas_do_grafo["hnd"],
         nota=_nota_do_hnd(credencial_do_hnd),
         por_confirmar=encomendas_incertas,

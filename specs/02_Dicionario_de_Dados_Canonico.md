@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.320 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.321 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7316,6 +7316,17 @@ estão em `tickets/KAM-548.md` e em `../docs/evidencia/KAM-548.md`.
 | A passagem para o número novo | `passarPara` | — | *proposta*. Sem outro código: o número provou a posse na troca. Só se havia um número provado antes, e só com o número da última troca. Faz-se quando a troca se conclui e, outra vez, quando o dono pede o código para entrar |
 | O que já se avisou | `owner_notices` desde a última troca | todas as da loja | *proposta*. O dono novo ouve falar do que se tinha dito ao número de antes. O intervalo e o tecto por dia continuam a ser da loja |
 
+### 3.190 Os avisos do pedido fora das 24 horas (KAM-553)
+
+*Emenda 1.321, **proposta**.* Sem DDL. Os treze textos foram aprovados pelo fundador a 2026-12-28. Pedi-los à Meta e ligá-los é ordem dele, à parte.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O aviso sai pela mensagem-modelo dele | `KAMBA_AVISOS_FORA_DA_JANELA`, no `agr` | — | *proposta*. Só `ligada` a liga; desligada por omissão. Com a janela aberta nada muda |
+| As mensagens dos avisos pedem-se à Meta | `KAMBA_TEMPLATES_DOS_AVISOS`, no `onboarding-lote` | — | *proposta*. Só `ligada` a liga, e só conta com a `KAMBA_TEMPLATES_DA_LOJA` do §3.187 |
+| Os treze textos | `TEXTOS_DOS_AVISOS` | — | O registo é o `canon/textos-ao-cliente.yaml`. O primeiro valor é sempre o número do pedido, e no `order_expired` podem ser vários |
+| O toque no botão de um aviso | `PAYLOAD_DE_UM_AVISO` | — | `enc:<número>`, `pagar:<número>` ou `falar_com_humano`. Entra como `interactive`. Nenhum outro *payload* entra por uma mensagem-modelo, fora o `continuar` do KAM-354 |
+
 ### 3.192 Quem paga a referência antiga paga a encomenda (KAM-555)
 
 *Emenda 1.316, **proposta**.* Revisão `0196`: muda só o corpo de três funções, a `platform.next_state` e as duas que prendem uma cobrança enquanto se entrega. Substitui o fim do §3.101, que deixava a encomenda por pagar.
@@ -7703,3 +7714,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.318 | Dezembro 2026 | **Emenda (*proposta*), KAM-556: o dono que perdeu o telemóvel volta à loja.** §3.193 nova: `owner_recovery`, as cinco funções, a política `recuperacoes` e a troca que o painel só pode cancelar. O corte das sessões do painel passa a fechar também a do registo. DDL na revisão `0197`. Número provisório: reservada a 1.324. | Equipa KAMBÁ (redigido por agente) |
 | 1.319 | Dezembro 2026 | **Emenda (*proposta*), KAM-544: o pagamento da loja à Meta.** §3.181 nova: as sete colunas da revisão `0185` na `onboarding_guia`, a variável que diz quem confirma o cartão, desligada, e os dois factos que fecham o passo. | Equipa KAMBÁ (redigido por agente) |
 | 1.320 | Dezembro 2026 | **Emenda (*proposta*), KAM-558: a autorização da APD regista-se com duas pessoas.** §3.194 nova: `destination_authorization`, as quatro funções e a política `destinos_da_apd`. DDL na revisão `0198`. | Equipa KAMBÁ (redigido por agente) |
+| 1.321 | Dezembro 2026 | **Emenda (*proposta*), KAM-553: os avisos do pedido fora das 24 horas.** §3.190 nova: duas flags, desligadas por omissão, os treze textos aprovados e os três toques que a entrada passa a aceitar. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

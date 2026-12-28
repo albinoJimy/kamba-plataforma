@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.320"
+versao_dicionario: "1.321"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -37619,6 +37619,58 @@ entradas:
     nomes:
       - "owner_notices"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.190"
+    conceito: "O aviso sai pela mensagem-modelo dele"
+    canonico: "KAMBA_AVISOS_FORA_DA_JANELA, no agr"
+    literais:
+      - "KAMBA_AVISOS_FORA_DA_JANELA"
+      - "agr"
+    nomes:
+      - "KAMBA_AVISOS_FORA_DA_JANELA"
+      - "agr"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.190"
+    conceito: "As mensagens dos avisos pedem-se à Meta"
+    canonico: "KAMBA_TEMPLATES_DOS_AVISOS, no onboarding-lote"
+    literais:
+      - "KAMBA_TEMPLATES_DOS_AVISOS"
+      - "onboarding-lote"
+    nomes:
+      - "KAMBA_TEMPLATES_DOS_AVISOS"
+      - "onboarding"
+      - "lote"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_TEMPLATES_DA_LOJA"
+    variantes_literais: []
+  - seccao: "3.190"
+    conceito: "Os treze textos"
+    canonico: "TEXTOS_DOS_AVISOS"
+    literais:
+      - "TEXTOS_DOS_AVISOS"
+    nomes:
+      - "TEXTOS_DOS_AVISOS"
+    nomes_nota:
+      - "order_expired"
+    variantes_literais: []
+  - seccao: "3.190"
+    conceito: "O toque no botão de um aviso"
+    canonico: "PAYLOAD_DE_UM_AVISO"
+    literais:
+      - "PAYLOAD_DE_UM_AVISO"
+    nomes:
+      - "PAYLOAD_DE_UM_AVISO"
+    nomes_nota:
+      - "enc"
+      - "n"
+      - "mero"
+      - "pagar"
+      - "falar_com_humano"
+      - "interactive"
+      - "continuar"
     variantes_literais: []
   - seccao: "3.192"
     conceito: "A cobrança anulada que afinal se pagou"
