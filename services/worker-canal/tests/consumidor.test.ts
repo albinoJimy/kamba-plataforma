@@ -71,11 +71,12 @@ describe("as ligações do consumidor têm limites (KAM-462)", () => {
     // O `principal` não se levanta sem base: confere-se a fonte, como o inventário do
     // `ligacoes_pg.test.ts`. O que os limites fazem está em `tests_bd/resposta.bd.test.ts`.
     const fonte = readFileSync(new URL("../src/consumidor.ts", import.meta.url), "utf8");
-    const novas = [...fonte.matchAll(/new (?:pg\.)?(?:Client|Pool)\((\{.*\})\);/g)].map((m) => m[1] ?? "");
+    const novas = [...fonte.matchAll(/new (?:pg\.)?(?:Client|Pool)\((\{[^;]*\})\);/g)].map((m) => m[1] ?? "");
     assert.equal(novas.length, 4);
     // A de operação fica de fora: não envia nem tranca, e é o reconciliador que a usa.
     const semLimites = novas.filter((n) => !/\.\.\.LIMITES_D(O_CONSUMO|O_ENVIO|A_IDENTIDADE)/.test(n));
-    assert.deepEqual(semLimites, ["{ connectionString: urlDaOperacao }"]);
+    assert.equal(semLimites.length, 1);
+    assert.match(semLimites[0] ?? "", /connectionString: urlDaOperacao,/);
     assert.match(fonte, /esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS/);
     assert.match(fonte, /^    marcas,$/m);
   });

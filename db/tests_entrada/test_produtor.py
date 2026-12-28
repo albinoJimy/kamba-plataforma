@@ -11,13 +11,18 @@ producao** contra PostgreSQL e fila reais:
                     -> publicador.ts -> publicado
     contact.merged  tres mensagens assinadas -> gwy -> fila -> entrada.ts (CHR)
                     -> contact.merged no outbox -> publicador.ts -> publicado
+    conversation.notice_held   agent.replied no outbox -> publicador.ts -> fila
+                    -> consumidor.ts (`outbound`), calado pelo modo da conversa
+                    -> conversation.notice_held -> publicador.ts -> publicado (KAM-561)
 
 Nada aqui e um dado real: o telefone e da serie `999`, que a UIT nao atribui.
 """
 
 from __future__ import annotations
 
+import base64
 import json
+import secrets
 import time
 import uuid
 
@@ -272,3 +277,83 @@ class TestContactMerged(ComPublicador):
         self._mensagem(pnid, waba, telefone=None, bsuid=BSUID)
         self._mensagem(pnid, waba, telefone=TELEFONE, bsuid=BSUID)
         self.exigir_publicado(tenant, "contact.merged", "worker-canal:entrada")
+
+
+#: Cifra o token do canal como o registo da loja o faz: sem ele, o envio pára antes do guarda do modo.
+CIFRAR = """
+const o = await import('@kamba/core-ts/onboarding');
+const { EnvSecretProvider } = await import('@kamba/core-ts/secrets');
+const cofre = new EnvSecretProvider({ ambiente: 'dev' });
+const kek = o.kekParaCifrar((await cofre.versions(o.REF_DA_KEK))[0], (await cofre.getRing(o.REF_DA_KEK))[0]);
+process.stdout.write(o.cifrarToken(kek.chave, kek.kid, process.env.KAMBA_ENSAIO_TENANT, 'ficticio'));
+"""
+
+
+class TestAvisoGuardado(ComPublicador):
+    """O consumidor `outbound`, com um aviso que o modo da conversa calou (KAM-475, KAM-561)."""
+
+    @classmethod
+    def _arrancar_processos(cls) -> None:
+        super()._arrancar_processos()
+        # O cofre le o ambiente do processo: a loja e o token dela vem antes dele.
+        cls.tenant = factories.tenant(cls._admin.cursor())
+        kek = {"KAMBA_SECRET_KEK_TOKEN_CLIENTE": f"kek-561:{base64.b64encode(secrets.token_bytes(32)).decode('ascii')}"}
+        cifra = node.lancar(
+            "services/worker-canal", "--input-type=module", {**kek, "KAMBA_ENSAIO_TENANT": cls.tenant}, "cifra",
+            argumentos=("-e", CIFRAR),
+        )
+        cls.processos.append(cifra)
+        if not esperar_por(lambda: not cifra.vivo(), ARRANQUE):
+            raise AssertionError(f"a cifra nao acabou{cifra.diagnostico()}")
+        token = cifra.texto().strip()
+        cls.consumidor = cls._lancar(
+            "services/worker-canal", "src/consumidor.ts", "outbound", "CONSUMIDOR_PORT",
+            {
+                "KAMBA_CONSUMER": "outbound",
+                "KAMBA_CONSUMIDOR_DB_URL": node.url_da_base("app"),
+                "KAMBA_CONSUMIDOR_OPS_DB_URL": node.url_da_base("batch"),
+                "KAMBA_CONSUMIDOR_IDENTITY_DB_URL": node.url_da_base("identity"),
+                **node.chaves_de_identidade(),
+                **kek,
+                f"KAMBA_SECRET_META_CLIENT_TOKEN__{cls.tenant.replace('-', '_')}": token,
+            },
+        )
+
+    def test_o_aviso_calado_no_envio_sai_publicado_com_o_produtor(self) -> None:
+        tenant = self.tenant
+        contacto = factories.contacto(self.cursor, tenant)
+        canal = factories.canal(self.cursor, tenant, estado="ativo", token_ref=f"meta_client_token/{tenant}")
+        # Um colega entrou na conversa depois de o AGR escrever o aviso.
+        self.cursor.execute(
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, mode, last_inbound_at, window_expires_at) "
+            "VALUES (%s, %s, %s, 'humano', now(), now() + interval '24 hours') RETURNING id::text",
+            (tenant, contacto, canal),
+        )
+        conversa = str(self.cursor.fetchone()[0])
+        encomenda, evento = str(uuid.uuid4()), str(uuid.uuid4())
+        self.cursor.execute(
+            "INSERT INTO platform.events_log (event_id, tipo, versao, tenant_id, agregado_tipo, agregado_id, agregado_seq, "
+            "ocorrido_em, registado_em, classe_pii, envelope) "
+            "VALUES (%s, 'order.paid', 1, %s, 'order', %s, 1, now(), now(), 'P0', %s::jsonb)",
+            (evento, tenant, encomenda, json.dumps({"id": evento, "tipo": "order.paid", "payload": {"order_id": encomenda}})),
+        )
+        # O que o AGR escreve: a resposta e o evento dela.
+        self.cursor.execute(
+            "INSERT INTO platform.agent_replies (tenant_id, chave, contact_id, conversation_id, canal, texto, turno_iniciado_em) "
+            "VALUES (%s, %s, %s, %s, 'whatsapp', 'aviso de ensaio', now()) RETURNING reply_id::text",
+            (tenant, f"agr_vendedor:{evento}:notificar_cliente", contacto, conversa),
+        )
+        payload = {
+            "reply_id": str(self.cursor.fetchone()[0]), "thread_id": f"{tenant}:{contacto}",
+            "conversation_id": conversa, "contact_id": contacto, "canal": "whatsapp",
+        }
+        self.cursor.execute(
+            "SELECT platform.evt_emitir('agent.replied', 1::smallint, %s::uuid, 'conversation', %s, "
+            "%s::jsonb, p_finalidades => ARRAY['atendimento'], p_produtor => 'ensaio')",
+            (tenant, conversa, json.dumps(payload)),
+        )
+        self.exigir_publicado(tenant, "conversation.notice_held", "worker-canal:outbound")
+        self.cursor.execute(
+            "SELECT estado, motivo FROM platform.held_notices WHERE tenant_id = %s AND event_id = %s", (tenant, evento)
+        )
+        self.assertEqual(tuple(self.cursor.fetchone()), ("guardado", "calado_no_envio"))
