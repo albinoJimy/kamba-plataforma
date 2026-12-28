@@ -111,6 +111,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-482](tickets/KAM-482.md) | Um pedido continua a ser do cliente depois de a ficha dele se fundir com outra | fix | M | P2 | KAM-475 |
 | [KAM-492](tickets/KAM-492.md) | As instruções de pagamento não esperam dez minutos por causa de outra mensagem que falhou | fix | S | P2 | KAM-477 |
 | [KAM-509](tickets/KAM-509.md) | O colega que recebe a conversa lê porque o chamaram e em que ponto está o pedido, em palavras normais | fix | S | P2 | KAM-409 |
+| [KAM-567](tickets/KAM-567.md) | O tecto de gasto do modelo trava, também com o Claude Haiku 5.5 | fix | S | P1 | KAM-247 |
 
 ---
 
@@ -5448,7 +5449,7 @@ services/agr/tests.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-030, KAM-233 |
-| Bloqueia | KAM-249, KAM-250 |
+| Bloqueia | KAM-249, KAM-250, KAM-567 |
 | Responsável sugerido | Engenheiro de Runtime/IA, com o Engenheiro de Plataforma (TEN) |
 | Documentos de referência | `../docs/evidencia/KAM-233.md` §2 e §3, `../infra/llm/chaves.py`, `../infra/compose/docker-compose.llm.yml`, `../infra/compose/docker-compose.prod.yml`, blocos KAM-030, KAM-091 e KAM-233 |
 

@@ -389,8 +389,43 @@ def nome_da_chave(fornecedor: str) -> str:
     return nome_da_variavel(ref)
 
 
-def render(dados: dict[str, Any], conjunto: Conjunto = PROD) -> str:
-    """O texto da configuracao do proxy. Determinista: a mesma entrada, o mesmo texto."""
+def _custos(linha: dict[str, Any], precos: dict[tuple[str, str], Any]) -> list[str]:
+    """A tarifa do modelo, para o proxy contar o gasto de cada chave (KAM-567).
+
+    Sem ela, o LiteLLM usa o mapa que traz, e um modelo que o mapa nao conheca custa
+    **zero**: o tecto da chave nunca trava. Medido na imagem fixada com o
+    `claude-haiku-5-5` (`docs/evidencia/KAM-567.md`).
+    """
+    par = (str(linha["fornecedor"]), str(linha["modelo"]))
+    if par[1] == POR_DECIDIR:
+        return []
+    if par not in precos:
+        raise AliasesInvalidos(
+            f"{linha['alias']}: {par[0]}/{par[1]} nao tem linha no precos.yaml. Sem tarifa, o "
+            "proxy conta zero e o tecto de gasto da chave nunca trava"
+        )
+    preco = precos[par]
+    factor = preco.factor_us if linha.get("regiao") == "us" else 1
+    return [
+        f"      {campo}: {(tarifa * factor).scaleb(-6).normalize():f}"
+        for campo, tarifa in (
+            ("input_cost_per_token", preco.entrada),
+            ("cache_read_input_token_cost", preco.cache),
+            ("output_cost_per_token", preco.saida),
+        )
+    ]
+
+
+def render(
+    dados: dict[str, Any],
+    conjunto: Conjunto = PROD,
+    precos: dict[tuple[str, str], Any] | None = None,
+) -> str:
+    """O texto da configuracao do proxy. Determinista: a mesma entrada, o mesmo texto.
+
+    Os `precos` ficam de fora da `impressao`, que chama isto sem eles: uma tarifa que
+    muda reescreve a configuracao, e nao e uma versao nova do comportamento.
+    """
     aliases = {str(a["nome"]): a for a in dados["aliases"]}
     linhas: list[str] = [
         "# GERADO por `python -m llm_config --root . escrever`. NAO EDITAR A MAO.",
@@ -415,6 +450,7 @@ def render(dados: dict[str, Any], conjunto: Conjunto = PROD) -> str:
             f"      timeout: {alias['timeout']}",
             *(texto for opcao, texto in OPCOES_DO_MODELO.items() if linha.get(opcao) is True),
             *([f"      inference_geo: {linha['regiao']}"] if "regiao" in linha else []),
+            *([] if precos is None else _custos(linha, precos)),
             "    model_info:",
             # O `papel` e a `ordem` vao no `model_info` porque e o unico sitio
             # do esquema do proxy que aceita campos nossos, e porque e o que o

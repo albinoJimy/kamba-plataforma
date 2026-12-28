@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.326"
+versao_dicionario: "1.329"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -37036,6 +37036,39 @@ entradas:
       - "SemCifraEmRepouso"
       - "ArmazenamentoIndisponivelError"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.199"
+    conceito: "Preço de um modelo no proxy"
+    canonico: "input_cost_per_token, cache_read_input_token_cost e output_cost_per_token no litellm.config.yaml"
+    literais:
+      - "input_cost_per_token"
+      - "cache_read_input_token_cost"
+      - "output_cost_per_token"
+      - "litellm.config.yaml"
+    nomes:
+      - "input_cost_per_token"
+      - "cache_read_input_token_cost"
+      - "output_cost_per_token"
+      - "litellm.config.yaml"
+    nomes_nota:
+      - "precos.yaml"
+      - "factor_us"
+    variantes_literais: []
+  - seccao: "3.200"
+    conceito: "Cópia dos ficheiros"
+    canonico: "«cópia dos ficheiros», a linha «objectos do STO» do infra/backup/cobertura.yaml"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "storage_sse_kek"
+    variantes_literais: []
+  - seccao: "3.201"
+    conceito: "Cifra do disco"
+    canonico: "«cifra do disco»"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "_enc"
     variantes_literais: []
 
 tabelas:

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.326 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.329 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7228,6 +7228,30 @@ estão em `tickets/KAM-547.md` e em `../docs/evidencia/KAM-547.md`.
 | Chave-mestra da cifra dos ficheiros | `storage_sse_kek`, lida como `KAMBA_SECRET_STORAGE_SSE_KEK`: 64 caracteres hexadecimais | — | *proposta*. Só o servidor SeaweedFS a recebe, em `staging` e `prod`, e sem ela não arranca. Sem anel: trocá-la torna ilegível o que já está escrito. Perdê-la é perder os ficheiros |
 | Escrita que o servidor não disse ter cifrado | `SemCifraEmRepouso`, código do `ArmazenamentoIndisponivelError` | — | *proposta*. O cliente trata-a como falha |
 
+### 3.199 O tecto de gasto do modelo (KAM-567)
+
+*Emenda 1.327, **proposta**.* Sem DDL. Os tectos por chave somam o custo que o proxy calcula, e ele não conhecia o preço do modelo escolhido.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Preço de um modelo no proxy | `input_cost_per_token`, `cache_read_input_token_cost` e `output_cost_per_token` no `litellm.config.yaml` | o mapa de preços do LiteLLM | *proposta*. São nomes do LiteLLM. Gerados do `precos.yaml`, com o `factor_us` quando a linha pede a região; não se escrevem à mão. Um modelo escolhido sem linha no `precos.yaml` é recusado |
+
+### 3.200 A cópia de segurança dos ficheiros (KAM-568)
+
+*Emenda 1.328, **proposta**.* Sem DDL. Ainda sem código: o destino é o da cópia da base, por escolher (D1).
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Cópia dos ficheiros | «cópia dos ficheiros», a linha «objectos do STO» do `infra/backup/cobertura.yaml` | — | *proposta*. Cifrada antes de sair do servidor, com uma chave que não é a `storage_sse_kek`. Vai em menos de uma hora, e guarda 35 dias |
+
+### 3.201 A cifra do disco de produção (KAM-569)
+
+*Emenda 1.329, **proposta**.* Sem DDL nem código. É condição para escolher o alojamento (D1).
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Cifra do disco | «cifra do disco» | — | *proposta*. Cobre a base, a fila, os Secrets do k3s e os registos. A chave não está no servidor. Não se confunde com a cifra dos ficheiros (§3.198) nem com a dos campos (`_enc`) |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7559,3 +7583,6 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.309 | Dezembro 2026 | **Emenda (*proposta*), KAM-547: a loja que cumpre tudo activa-se, e responde.** §3.184 nova: a conversa do teste aberto, o direito ao módulo durante o teste, quem escreve os gates `dpa` e `consentimento`, o canal que se liga com a loja e a série `onboarding_activacao_parada_age_seconds`. O `PRAZO_DO_TESTE_S` passa de 60 a 300. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.325 | Dezembro 2026 | **Emenda (*proposta*), KAM-565: a região onde corre o modelo.** §3.197 nova: a opção `regiao` do `aliases.yaml`, desligada, o `factor_us` da tabela de preços e a métrica que conta as respostas sem a região pedida. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.326 | Dezembro 2026 | **Emenda (*proposta*), KAM-566: a cifra em repouso dos ficheiros.** §3.198 nova: o segredo `storage_sse_kek` e o erro de uma escrita sem cifra confirmada. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.327 | Dezembro 2026 | **Emenda (*proposta*), KAM-567: o tecto de gasto do modelo.** §3.199 nova: o preço de cada modelo passa ao proxy, gerado do `precos.yaml`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.328 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia de segurança dos ficheiros.** §3.200 nova: o conceito, o prazo e a chave própria. Sem DDL nem código. | Equipa KAMBÁ (redigido por agente) |
+| 1.329 | Dezembro 2026 | **Emenda (*proposta*), KAM-569: a cifra do disco de produção.** §3.201 nova: o que cobre e onde não fica a chave. Sem DDL nem código. | Equipa KAMBÁ (redigido por agente) |

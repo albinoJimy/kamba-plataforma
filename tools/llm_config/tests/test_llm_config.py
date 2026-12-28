@@ -489,6 +489,38 @@ class TestOConjuntoDeStaging(_ComCopia):
                 precos.write_text(re.sub(r'factor_us: ".*"', f'factor_us: "{factor}"', precos.read_text("utf-8")), "utf-8")
                 self.assertEqual(any("factor_us" in a for a in llm_cli.check(self.raiz)), achado)
 
+    def _tarifa_no_config(self) -> set[str]:
+        self.assertEqual(llm_cli.escrever(self.raiz), 0)
+        texto = (self.raiz / self.STAGING.config).read_text("utf-8")
+        return set(re.findall(r"^      (\w*cost\w*: .*)$", texto, re.MULTILINE))
+
+    def test_o_proxy_recebe_a_tarifa_do_modelo(self) -> None:
+        # KAM-567: sem ela o LiteLLM contava zero, e o tecto da chave nunca travava.
+        self.assertEqual(
+            self._tarifa_no_config(),
+            {
+                "input_cost_per_token: 0.0000001",
+                "cache_read_input_token_cost: 0.00000001",
+                "output_cost_per_token: 0.0000005",
+            },
+        )
+
+    def test_a_tarifa_da_regiao_leva_o_factor(self) -> None:
+        self._com_regiao("us")
+        self._reescrever(f"{self.STAGING.pasta}/aliases.yaml", 'versao: "1.2.0"', 'versao: "1.3.0"')
+        self.assertIn("input_cost_per_token: 0.00000011", self._tarifa_no_config())
+
+    def test_um_modelo_sem_tarifa_e_recusado(self) -> None:
+        self._reescrever(f"{self.STAGING.pasta}/precos.yaml", "modelo: claude-haiku-5-5", "modelo: outro")
+        with self.assertRaisesRegex(llm_config.AliasesInvalidos, "tecto de gasto"):
+            llm_cli.escrever(self.raiz)
+
+    def test_uma_tarifa_que_muda_pede_escrever_e_nao_bump(self) -> None:
+        self._reescrever(f"{self.STAGING.pasta}/precos.yaml", 'entrada: "0.10"', 'entrada: "0.20"')
+        self.assertTrue(any("precos.yaml" in x for x in llm_cli.check(self.raiz)))
+        self.assertIn("input_cost_per_token: 0.0000002", self._tarifa_no_config())
+        self.assertEqual(llm_cli.check(self.raiz), [])
+
     def test_uma_regiao_que_nao_existe_no_fornecedor_e_recusada(self) -> None:
         self._com_regiao("eu")
         with self.assertRaisesRegex(llm_config.AliasesInvalidos, "regiao: eu"):

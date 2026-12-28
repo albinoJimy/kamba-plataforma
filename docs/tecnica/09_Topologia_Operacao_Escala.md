@@ -206,7 +206,7 @@ Folga alvo: ≤ 65% de memória e ≤ 60% de CPU em hora de ponta; alarme a 80%.
 | Custo | Sem preços; hipótese de planeamento ×1–2 de JNB (**NÃO VERIFICADO**) | VM 8 vCPU/32 GB na ordem de $300–400/mês (ESTIMATIVA); *egress* af-south-1 ≈ $0,154/GB (INDÍCIO, biblioteca) | Mais barato; preços Hetzner subiram em 2026-06-15 (INDÍCIO) |
 | Procedimento APD | Para LLM/Meta/STT; alojamento isento de transferência | + transferência para a África do Sul; «adequação» é hipótese (INDÍCIO) | + transferência; adequação UE é hipótese |
 | Soberania/sinal político | Alinhado com o discurso de soberania (`E3` §7) | Neutro | Fraco |
-| Requisitos | Contrato, VPN/IPsec, IaC portátil, equipa que opere *bare metal*/VMs, 2.º local para backups | Conta, *landing zone* mínima | Conta |
+| Requisitos (em todas: disco cifrado com chave nossa, dada à distância no arranque, KAM-569) | Contrato, VPN/IPsec, IaC portátil, equipa que opere *bare metal*/VMs, 2.º local para backups | Conta, *landing zone* mínima | Conta |
 | Risco | Maturidade dos serviços geridos; energia/conectividade; fornecedores únicos | FX/USD; dependência de hiperescalador | Jurisdição e latência |
 
 ### 5.3 Recomendação de trabalho (sujeita a D1)

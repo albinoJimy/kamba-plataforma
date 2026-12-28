@@ -178,12 +178,12 @@ cobertura:
   - item: objectos do STO
     estado: por_cobrir
     mecanismo: "replicacao do bucket para o repositorio"
-    credor: "o fundador (D6)"
+    credor: "KAM-568"
     razao: >-
       «Replicacao do bucket para o repositorio» pressupoe saber **que**
       armazenamento e. Era a D6, que fechou por SeaweedFS a 2026-12-05
-      (`docs/tecnica/00` §13.3): a replicacao e a do `seaweedfs`, e ainda
-      nao tem ticket. O credor continua o fundador, que o atribui.
+      (`docs/tecnica/00` §13.3). O ticket e o KAM-568, obrigatorio antes de
+      producao; o destino e o mesmo do `repo1`, por escolher (D1).
 
   - item: configuracao em git
     estado: coberto

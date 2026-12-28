@@ -124,6 +124,8 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-522](tickets/KAM-522.md) | A entrada pública é sondada de minuto a minuto, e avisa quando deixa de responder | feat | S | P2 | KAM-490 |
 | [KAM-527](tickets/KAM-527.md) | Um alerta grave chega por SMS ao telefone de quem opera | feat | M | P1 | KAM-483 |
 | [KAM-528](tickets/KAM-528.md) | As medições em `staging` fecham as encomendas que pagam, para não limitarem a loja de teste | chore | S | P2 | KAM-493 |
+| [KAM-568](tickets/KAM-568.md) | Os ficheiros guardados têm cópia de segurança noutro sítio | feature | M | P1 | KAM-011, KAM-079, KAM-105, KAM-566 |
+| [KAM-569](tickets/KAM-569.md) | O disco do servidor de produção fica cifrado, com a base e a fila dentro | feature | M | P1 | KAM-105 |
 
 ---
 
@@ -667,7 +669,7 @@ uma revisão por ticket. Confirmaram-se pelos linters do *backlog* e pelo `make 
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-076, ext:KAM-105 |
-| Bloqueia | KAM-083, KAM-085 |
+| Bloqueia | KAM-083, KAM-085, KAM-568 |
 | Responsável sugerido | Plataforma/SRE |
 | Documentos de referência | `../docs/tecnica/09_Topologia_Operacao_Escala.md` (§8), `../docs/tecnica/08_Seguranca_Conformidade.md` (§6, §11, §13 N2, §15), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (§2, req. 14), ADR-008, ADR-009, ADR-014 |
 

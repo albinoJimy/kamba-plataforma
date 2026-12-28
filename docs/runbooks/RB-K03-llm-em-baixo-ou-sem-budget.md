@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K03** |
-| Versão | 1.3 |
+| Versão | 1.4 |
 | Cenário | Os turnos do agente ficam lentos ou param, a fila de entrada ou a do agente cresce, ou o orçamento de LLM de um *tenant* esgota |
 | Severidade | **P2** (filas e latência), **P3** (orçamento) |
 | Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
@@ -37,7 +37,8 @@ Quatro factos medidos que, hoje, explicam estes alertas antes de o LLM os explic
    ([`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) §5). Com base, o «subir o limite do
    *tenant*» é o `python infra/llm/chaves.py provisionar <tenant> <plano>` e o
    «`max_budget: 0`» é um `/key/update`; o orçamento esgotado responde **422**
-   `budget_exceeded` (medido em [`../evidencia/KAM-247.md`](../evidencia/KAM-247.md)). **O
+   `budget_exceeded` (medido em [`../evidencia/KAM-247.md`](../evidencia/KAM-247.md)); com o
+   Haiku 5.5 só desde o KAM-567, que dá ao proxy o preço do modelo. **O
    proxy demora a arrancar**: corre as migrações dele em cada arranque (167 s, 294 s e
    458 s medidos; 115 s, 174 s e 235 s num reinício), e o `start_period` é de 600 s. Um `litellm`
    `starting` durante minutos depois de um reinício é isto antes de ser outra coisa; e
@@ -208,3 +209,4 @@ comercial — o texto do RB-K01 §6 com «o assistente está a responder em modo
 | 1.1 | Novembro 2026 | **KAM-186**: o §0, ponto 1, e o §2 deixam de dizer que a porta `grafos` está por ligar. O 503 passa a ser o `saida_por_ligar` — o grafo corre e a resposta não tem Outbound a que sair —, e esse aparece no registo do AGR, ao contrário do `grafo_nao_registado`, que só vivia no corpo da resposta. | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-187**, integrado depois deste: a falta de consumidor da `wa-inbound` passa a ter a causa certa — o compose corre o `entrada.ts`, e em `prod` ele não arranca (`../identidade.md` §8, linha 2) | Equipa KAMBÁ |
 | 1.3 | Novembro 2026 | **KAM-247**: o §0, ponto 3, deixa de dizer que o LiteLLM não tem base. Tem a `kamba_litellm` (decisão do fundador de 2026-11-23, opção A1); o ponto passa a dizer como se sobe o limite e o arranque lento do proxy com base. O §3.3 e o §7 deixam de dizer que o `chaves.py` não funciona contra o compose. | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | **KAM-567**: o §0, ponto 3, diz desde quando o tecto trava com o Haiku 5.5. | Equipa KAMBÁ (redigido por agente) |
