@@ -810,7 +810,46 @@ funcoes:
       Escreve no `audit_log` que uma pessoa vai ver um documento de um caso por decidir, e so depois guarda o
       SHA-256 da chave com que o abre (KAM-531). Nenhum papel tem `INSERT` na `kyc_acesso`: com ele abria-se um
       documento sem rasto. Cinco minutos no maximo, por `CHECK`, e so no tenant do contexto. `EXECUTE` so do
-      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py`.
+      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py`. Desde o KAM-556 abre tambem o
+      bilhete do dono de uma loja com um pedido vivo dele, e so o bilhete.
+
+  - funcao: platform.dono_recuperacoes_ler()
+    adr: ADR-013
+    razao: >-
+      Os pedidos vivos para devolver a loja ao dono que perdeu o telemovel (KAM-556), de todas as lojas. A politica
+      `recuperacoes`, so de leitura e so para o `kamba_migrator`, abre a `owner_recovery` com a variavel que a funcao
+      liga e desliga. Sem telefone, sem codigo e sem os resumos. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py` mede os campos, os papeis e a variavel.
+
+  - funcao: platform.dono_recuperacao_abrir(p_loja uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA abre o pedido do dono que perdeu o telemovel (KAM-556). Recusa uma loja sem o bilhete
+      guardado e uma que ja tenha um pedido vivo, e deixa a linha do `audit_log`. Nenhum papel tem `INSERT` na tabela.
+      `EXECUTE` so do `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py`.
+
+  - funcao: platform.dono_recuperacao_confirmar(p_pedido uuid, p_prova text, p_nota text, p_sha256 bytea, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma de duas pessoas diz que confirmou quem e o dono, e guarda o SHA-256 da metade do codigo que lhe vai dar
+      (KAM-556). A base exige que ela tenha visto o bilhete depois de o pedido abrir, e que a segunda seja outra; a
+      segunda acaba as sessoes do painel. Fora da funcao, uma so chave dispensava a outra pessoa. `EXECUTE` so do
+      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py`.
+
+  - funcao: platform.dono_recuperacao_parar(p_pedido uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA para um pedido do dono sem o telemovel, e a troca que ele tenha comecado (KAM-556). Deixa a
+      linha do `audit_log`. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py`.
+
+  - funcao: platform.dono_recuperacao_procurar(p_uma bytea, p_outra bytea)
+    adr: ADR-013
+    razao: >-
+      Do SHA-256 das duas metades do codigo para o pedido e a loja (KAM-556): quem chega so com o codigo ainda nao tem
+      loja. Pela politica `recuperacoes`, com a variavel ligada so dentro da funcao; pede as duas metades certas e
+      devolve so os dois identificadores. `EXECUTE` so do `kamba_identity`.
+      `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py`.
 
   - funcao: platform.revisao_documentos_decidir(p_caso uuid, p_decisao text, p_motivo text, p_documento text, p_operador text)
     adr: ADR-013

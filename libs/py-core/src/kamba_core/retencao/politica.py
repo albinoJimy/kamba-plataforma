@@ -545,6 +545,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # troca decidida nao se apaga: e a prova de quem pediu, por que
             # numero e como acabou. Saem no encerramento.
             _t("platform.owner_phone_changes", pendencia=_RELACAO),
+            # KAM-556 (revisao do dono sem o telemovel). Os pedidos para devolver a
+            # loja ao dono: quem da KAMBA confirmou quem ele e, e o SHA-256 das duas
+            # metades do codigo. Sem telefone. Saem no encerramento, como as trocas.
+            _t("platform.owner_recovery", pendencia=_RELACAO),
             # KAM-123 (revisao do Orcamento expresso). Os pedidos de
             # orcamento: conversa comercial do tenant com o cliente, sem
             # numeracao fiscal (nao e factura). Vivem com a relacao e saem no

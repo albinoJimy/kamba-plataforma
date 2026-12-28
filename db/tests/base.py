@@ -974,6 +974,12 @@ TABELAS_VERIFICACAO_DOS_PAGAMENTOS = ("payment_anomalies", "payment_checks", "pa
 #: documento (`kyc_acesso`, FK para o `kyc_check`), que so a funcao do portao escreve.
 TABELAS_DOCUMENTOS_DA_LOJA = ("kyc_acesso", "onboarding_aviso")
 
+#: O que a revisao do dono sem o telemovel (KAM-556) acrescenta, pelo nome.
+#:
+#: Uma, com RLS `FORCE` pela `tenant_iso`: o pedido para devolver a loja ao dono. Escrevem-na as funcoes do portao, e o
+#: `kamba_identity` so le o prazo e so marca o que fez dele.
+TABELAS_DONO_SEM_TELEMOVEL = ("owner_recovery",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -1023,12 +1029,19 @@ TABELAS = tuple(
         + TABELAS_VERIFICACAO_DOS_PAGAMENTOS
         + TABELAS_DOCUMENTOS_DA_LOJA
         + TABELAS_CONTRATOS_POR_PUBLICAR
+        + TABELAS_DONO_SEM_TELEMOVEL
     )
 )
 
-#: O que existe em `platform` antes da revisao dos contratos por publicar (KAM-546), que e o topo da cadeia
+#: O que existe em `platform` antes da revisao do dono sem o telemovel (KAM-556), que e o topo da cadeia
 #: desde ela.
-TABELAS_ANTES_DOS_CONTRATOS_POR_PUBLICAR = tuple(sorted(set(TABELAS) - set(TABELAS_CONTRATOS_POR_PUBLICAR)))
+TABELAS_ANTES_DO_DONO_SEM_TELEMOVEL = tuple(sorted(set(TABELAS) - set(TABELAS_DONO_SEM_TELEMOVEL)))
+
+#: O que existe em `platform` antes da revisao dos contratos por publicar (KAM-546).
+#: Deriva do de cima desde o KAM-556.
+TABELAS_ANTES_DOS_CONTRATOS_POR_PUBLICAR = tuple(
+    sorted(set(TABELAS_ANTES_DO_DONO_SEM_TELEMOVEL) - set(TABELAS_CONTRATOS_POR_PUBLICAR))
+)
 
 #: O que existe em `platform` antes da revisao dos documentos da loja (KAM-531).
 #: Deriva do de cima desde o KAM-546.

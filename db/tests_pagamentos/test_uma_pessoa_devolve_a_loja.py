@@ -1,6 +1,6 @@
 """Duas pessoas da KAMBA devolvem a loja ao dono que perdeu o telemovel, pela chave de cada uma (KAM-556, revisao `0197`).
 
-A pagina em que o dono escreve as metades mede-se em `packages/core-ts/tests_bd/recuperacao.test.ts`, e o percurso inteiro em
+A pagina em que o dono escreve as metades mede-se em `packages/core-ts/tests_bd/dono.bd.test.ts`, e o percurso inteiro em
 `db/tests_integracao/test_documentos_da_loja.py`. Aqui, a consola, as funcoes da base, o rasto e a descida.
 
 **O nome conta**, pela razao do `test_um_so_portao.py`: deixa linhas na `audit_log`, e corre depois dele.
@@ -353,6 +353,19 @@ class TestDevolverALoja(ComBase):
         cursor.execute("SELECT set_config('app.leitura_recuperacoes', 'on', true)")
         cursor.execute("SELECT count(*) FROM platform.owner_recovery WHERE recovery_id = %s", (pedido,))
         self.assertEqual(cursor.fetchone()[0], 0)
+
+    def test_quem_troca_o_numero_so_mexe_no_pedido_da_sua_loja(self) -> None:
+        (minha, meu, _, _), (_, outro, _, _) = self.confirmado(), self.confirmado()
+        conexao = ligacao.ligar("identity")
+        self.addCleanup(conexao.close)
+        cursor = conexao.cursor()
+        cursor.execute("SELECT set_config('app.tenant_id', %s, true)", (minha,))
+        cursor.execute("SELECT recovery_id::text FROM platform.owner_recovery WHERE recovery_id = ANY(%s::uuid[])", ([meu, outro],))
+        self.assertEqual([x[0] for x in cursor.fetchall()], [meu])
+        cursor.execute("UPDATE platform.owner_recovery SET estado = 'feita' WHERE recovery_id = %s", (outro,))
+        self.assertEqual(cursor.rowcount, 0)
+        cursor.execute("UPDATE platform.owner_recovery SET estado = 'feita' WHERE recovery_id = %s", (meu,))
+        self.assertEqual(cursor.rowcount, 1)
 
     def test_todos_os_desfechos_tem_texto(self) -> None:
         self.c.execute("SELECT string_agg(prosrc, '') FROM pg_proc WHERE proname = ANY(%s)", (list(FUNCOES),))
