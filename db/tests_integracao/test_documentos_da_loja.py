@@ -958,7 +958,13 @@ class TestDocumentosDaLoja(ComServico):
         self.assertEqual(self.para_onde_foi(), [self.do_telefone(novo)])
         codigo = self.do_codigo(*self.uma("SELECT desafio_chave, desafio_hmac FROM platform.owner_phone_changes "
                                           "WHERE telefone_hmac = %s AND estado = 'pedida'", self.do_telefone(novo)))
-        estado, lido = self.recuperar(metades, novo, codigo=codigo)
+        # O aviso ao numero antigo falha, e as 72 horas nao comecam. A visita seguinte tenta-o outra vez.
+        guardado = self.uma("SELECT phone_enc FROM platform.onboarding_case WHERE id = %s", registo)
+        self.cursor().execute("UPDATE platform.onboarding_case SET phone_enc = '\\x00' WHERE id = %s", (registo,))
+        self.assertEqual(self.recuperar(metades, novo, codigo=codigo), (200, {"estado": "pendente", "prazo": None}), self.web.diagnostico())
+        self.cursor().execute("UPDATE platform.onboarding_case SET phone_enc = %s WHERE id = %s", (guardado, registo))
+        estado, lido = self.recuperar(metades, novo)
+        self.assertIsNotNone(lido.get("prazo"), f"{lido}{self.web.diagnostico()}")
         self.assertEqual((estado, lido.get("estado")), (200, "pendente"), f"{lido}{self.web.diagnostico()}")
         self.assertIn("painel_troca_aviso_enviado", self.web.diagnostico())
         self.assertIsNotNone(self.uma("SELECT avisado_em FROM platform.owner_recovery WHERE recovery_id = %s", pedido))

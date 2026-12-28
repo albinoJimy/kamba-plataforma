@@ -216,6 +216,18 @@ class TestDevolverALoja(ComBase):
         self.c.execute("UPDATE platform.owner_recovery SET expira_em = now() WHERE recovery_id = %s", (pedido,))
         self.assertEqual(na_base(loja, ABRIR_DOCUMENTO, bilhete, chave(), "ana"), "documento_desconhecido")
 
+    def test_so_conta_o_bilhete_e_so_a_quem_o_viu(self) -> None:
+        loja, bilhete = self.loja()
+        pedido = self.pedido(loja)
+        self.c.execute("SELECT id::text FROM platform.kyc_check WHERE tenant_id = %s AND doc_tipo = 'nif'", (loja,))
+        self.c.execute("INSERT INTO platform.kyc_acesso (token_sha256, verificacao_id, tenant_id, operador, expira_at, usado_at) "
+                       "VALUES (%s, %s, %s, 'ana', now() + interval '1 minute', clock_timestamp())",
+                       (chave(), self.c.fetchone()[0], loja))
+        self.assertEqual(na_base(loja, CONFIRMAR, pedido, "presencial", NOTA, chave(), "ana"), "recuperacao_bilhete_por_ver")
+        self.ver("ana", bilhete)
+        self.assertEqual(na_base(loja, CONFIRMAR, pedido, "presencial", NOTA, chave(), "rui"), "recuperacao_bilhete_por_ver")
+        self.assertEqual(na_base(loja, CONFIRMAR, pedido, "presencial", NOTA, chave(), "ana"), "recuperacao_falta_outra")
+
     def ver_antes(self, loja: str, bilhete: str) -> None:
         self.c.execute("INSERT INTO platform.kyc_acesso (token_sha256, verificacao_id, tenant_id, operador, expira_at, usado_at) "
                        "VALUES (%s, %s, %s, 'ana', now(), now() - interval '1 second')", (chave(), bilhete, loja))
@@ -346,6 +358,15 @@ class TestDevolverALoja(ComBase):
             for sql in sqls:
                 with self.subTest(papel=papel, sql=sql), self.assertRaisesRegex(Exception, "42501"):
                     conexao.cursor().execute(sql)
+        # As duas que ligam a variavel deixam-na desligada.
+        for papel, sql, valores in (("identity", "SELECT count(*) FROM platform.dono_recuperacao_procurar(%s, %s)", (chave(), chave())),
+                                    ("breakglass", "SELECT platform.dono_recuperacoes_ler()", ())):
+            conexao = ligacao.ligar(papel)
+            self.addCleanup(conexao.close)
+            cursor = conexao.cursor()
+            cursor.execute(sql, valores)
+            cursor.execute("SELECT current_setting('app.leitura_recuperacoes')")
+            self.assertEqual(cursor.fetchone()[0], "off", papel)
         # Sem loja no contexto, e com a variavel das funcoes ligada a mao, nao ve nada.
         conexao = ligacao.ligar("identity")
         self.addCleanup(conexao.close)

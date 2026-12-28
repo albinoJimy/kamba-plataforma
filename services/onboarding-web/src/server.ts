@@ -724,20 +724,21 @@ async function passarOsAvisos(tenantId: string, telefone?: Telefone): Promise<vo
  * não faz mal, e um que ficou por saber não pode calar o seguinte.
  */
 async function avisarDaTroca(tenantId: string): Promise<boolean> {
+  let saiu = false;
   try {
     const casoId = poolDaInscricao === null ? null : await registoDaLoja(poolDaInscricao)(tenantId);
     const telefone = casoId === null ? null : await registo.telefoneDoCaso(casoId);
     if (telefone === null) {
       log.error({ outcome: AVISO_POR_ENTREGAR.numero_antigo, error_code: MOMENTO_DO_AVISO.pendente });
-      return false;
+    } else {
+      await sms.send(cunharDestino(telefone.revelar(), pepperDoDestino), "numero_do_dono_a_mudar", {}, `troca-${randomUUID()}`);
+      log.info({ outcome: "painel_troca_aviso_enviado" });
+      saiu = true;
     }
-    await sms.send(cunharDestino(telefone.revelar(), pepperDoDestino), "numero_do_dono_a_mudar", {}, `troca-${randomUUID()}`);
-    log.info({ outcome: "painel_troca_aviso_enviado" });
-    return true;
   } catch (erro) {
     log.excepcao(erro, AVISO_POR_ENTREGAR.numero_antigo);
-    return false;
   }
+  return saiu;
 }
 
 /**
