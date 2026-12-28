@@ -518,8 +518,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-432: a loja aceita ou recusa uma encomenda antes de o cliente a pagar. Pede a
-      `KAMBA_AVISOS_AO_DONO`, que é como o pedido lhe chega ao WhatsApp. Falta medir em `staging`, aprovar os
-      textos e a ordem do fundador para produção.
+      `KAMBA_AVISOS_AO_DONO`, que é como o pedido lhe chega ao WhatsApp. Medido em `staging` a
+      2026-12-28; falta aprovar os textos e a ordem do fundador para produção.
     credor: KAM-432
   - eixo: variavel
     nomes:
