@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.309 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.326 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7208,6 +7208,26 @@ estão em `tickets/KAM-547.md` e em `../docs/evidencia/KAM-547.md`.
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | O que falta, no painel do dono | `faltaParaVender` ∈ {`categoria_restrita`, `sem_categoria`, `por_publicar`} | — | *proposta*. Diz-se a primeira, por esta ordem. O nome por aprovar continua no `nomePorAprovar` (§3.140), e com ele não se diz `por_publicar`. «Não se pode vender», «Falta a categoria» e «Por pôr à venda» |
+
+### 3.197 A região onde corre o modelo (KAM-565)
+
+*Emenda 1.325, **proposta**.* Sem DDL. Desligada em todas as linhas: ligá-la é um custo novo, e a decisão é do fundador.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Região pedida a um fornecedor de LLM | `regiao` numa linha de `fornecedores` do `aliases.yaml`, com o valor `us` | — | *proposta*. Só na Anthropic. Gera o `inference_geo` do pedido. Ausente, os dados podem correr em qualquer país |
+| Quanto custa a mais | `factor_us` numa linha do `precos.yaml` | — | *proposta*. 1,1 na Anthropic, sobre as três tarifas. Ausente, vale 1 |
+| Chamadas sem a região confirmada | `agr_llm_regiao_divergente_total` | — | *proposta*. Pediu-se uma região e a resposta diz outra, ou nenhuma. Tem de estar a zero para se afirmar onde os dados correram |
+
+### 3.198 A cifra em repouso dos ficheiros (KAM-566)
+
+*Emenda 1.326, **proposta**.* Sem DDL. Vale para os ficheiros do armazenamento, e não para a base nem para a fila.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Chave-mestra da cifra dos ficheiros | `storage_sse_kek`, lida como `KAMBA_SECRET_STORAGE_SSE_KEK`: 64 caracteres hexadecimais | — | *proposta*. Só o servidor SeaweedFS a recebe, em `staging` e `prod`, e sem ela não arranca. Sem anel: trocá-la torna ilegível o que já está escrito. Perdê-la é perder os ficheiros |
+| Escrita que o servidor não disse ter cifrado | `SemCifraEmRepouso`, código do `ArmazenamentoIndisponivelError` | — | *proposta*. O cliente trata-a como falha |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7537,3 +7557,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.307 | Dezembro 2026 | **Emenda (*proposta*), KAM-444: o dono lê e aceita os contratos.** §3.176 nova: a flag, as sete rotas, os estados de cada contrato, os motivos de recusa, o texto de ensaio que não vale em produção, e o que se cita como desafio e signatário. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.308 | Dezembro 2026 | **Emenda (*proposta*), KAM-545: a entrada segue o dono, e não o telefone do registo.** §3.182 nova: `owner_phone_changes.telefone_enc`, `onboarding_otp.destinos`, `platform.registo_casos_do_dono`, a política `registo_busca` nas trocas e o SMS `numero_do_dono_a_mudar`. §3.176: sai o `numero_mudou`. DDL na revisão `0186`. | Equipa KAMBÁ (redigido por agente) |
 | 1.309 | Dezembro 2026 | **Emenda (*proposta*), KAM-547: a loja que cumpre tudo activa-se, e responde.** §3.184 nova: a conversa do teste aberto, o direito ao módulo durante o teste, quem escreve os gates `dpa` e `consentimento`, o canal que se liga com a loja e a série `onboarding_activacao_parada_age_seconds`. O `PRAZO_DO_TESTE_S` passa de 60 a 300. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.325 | Dezembro 2026 | **Emenda (*proposta*), KAM-565: a região onde corre o modelo.** §3.197 nova: a opção `regiao` do `aliases.yaml`, desligada, o `factor_us` da tabela de preços e a métrica que conta as respostas sem a região pedida. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.326 | Dezembro 2026 | **Emenda (*proposta*), KAM-566: a cifra em repouso dos ficheiros.** §3.198 nova: o segredo `storage_sse_kek` e o erro de uma escrita sem cifra confirmada. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

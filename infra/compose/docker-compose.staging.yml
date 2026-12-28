@@ -2174,6 +2174,8 @@ services:
       KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?o cofre entrega o segredo do painel no armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_SECRET_STORAGE_GRPC_TLS: ${KAMBA_SECRET_STORAGE_GRPC_TLS:?o cofre entrega o certificado do gRPC do armazenamento}
+      # KAM-566: a KEK da cifra em repouso, como em `prod`.
+      WEED_S3_SSE_KEK: ${KAMBA_SECRET_STORAGE_SSE_KEK:?o cofre entrega a chave da cifra em repouso do armazenamento}
     volumes:
       - seaweedfs-data:/data
       - ./seaweedfs/identidades.sh:/opt/kamba/identidades.sh:ro

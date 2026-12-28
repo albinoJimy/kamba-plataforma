@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Anexo de factos do caso, para acompanhar o pedido de parecer jurídico |
-| Versão | 1.0 |
+| Versão | 1.1 |
 | Data | Outubro de 2026 |
 | Classificação | Destinado a transmissão a advogado sob compromisso de confidencialidade |
 | Ticket | KAM-104 (EPIC-10) |
@@ -127,8 +127,10 @@ confirmar por parecer)*, e **o estafeta não recebe o telefone do consumidor**.
 | Encomendas e pagamentos | Itens, valor, referência | Prazo fiscal — **parâmetro sem valor, por o prazo ser NÃO VERIFICADO** |
 | Consentimentos | Finalidade, versão, hora | Prova pelo prazo da relação mais prescrição |
 
-Todas as classes são cifradas em repouso; as colunas com identificadores
-directos são cifradas individualmente.
+Os ficheiros ficam cifrados em repouso com o KAM-566, por instalar; as colunas
+com identificadores directos são cifradas individualmente. **A base de dados e a
+fila não são cifradas no disco**, e o texto das conversas fica nelas em claro: a
+cifra do disco depende do alojamento (D1).
 
 **Categorias especiais.** Ao detectar indicação de saúde, religião, convicções
 políticas ou vida sexual, o sistema **não persiste nem envia ao modelo**,
@@ -347,3 +349,4 @@ antecipar.
 | Versão | Data | Descrição | Autor |
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Emissão inicial, KAM-104. Factos do caso gerados a partir de `../../00` a `../../10`: fluxos de dados, identidade em duas camadas, classes de dados, inventário de subprocessadores com as duas lacunas assinaladas, retenção proposta, papéis e a lacuna da base legal de seis finalidades, arquitectura de pagamentos com as seis barreiras técnicas, alojamento e cópias de segurança, facturação, e o que ainda não existe. Sem dados pessoais neste anexo e no pacote, verificado por varredura dos dois. Nomes de fornecedores substituídos pela função. | Equipa KAMBÁ |
+| 1.1 | Dezembro de 2026 | **KAM-566**: a frase que dizia todas as classes cifradas em repouso era falsa. Diz-se o que é cifrado e o que não é. | Equipa KAMBÁ (redigido por agente) |

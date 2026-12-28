@@ -96,6 +96,12 @@ def _etag(dados: bytes) -> str:
     return f'"{hashlib.md5(dados, usedforsecurity=False).hexdigest()}"'
 
 
+def _cifra(cabecalhos: dict[str, str]) -> dict[str, str]:
+    """A resposta de um servidor que cifra: devolve o cabecalho que o pedido trouxe (KAM-566)."""
+    nome = "x-amz-server-side-encryption"
+    return {nome: cabecalhos[nome]} if nome in cabecalhos else {}
+
+
 def _quando(amz: str) -> datetime | None:
     try:
         return datetime.strptime(amz, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
@@ -200,9 +206,9 @@ class S3EmMemoria:
             if valor is None:
                 return _erro(403, "SignatureDoesNotMatch")
             assinados[nome] = valor
-        # Todo o cabecalho de metadados tem de estar assinado.
+        # Todo o cabecalho de metadados, e o da cifra, tem de estar assinado.
         for nome in pedido.cabecalhos:
-            if nome.startswith("x-amz-meta-") and nome not in assinados:
+            if nome.startswith(("x-amz-meta-", "x-amz-server-side-")) and nome not in assinados:
                 return _erro(403, "SignatureDoesNotMatch")
         esperada, _ = assinatura(
             metodo=pedido.metodo,
@@ -251,7 +257,7 @@ class S3EmMemoria:
             if pedido.metodo == "PUT" and "partNumber" in q:
                 etag = _etag(corpo)
                 envio.partes[int(q["partNumber"])] = (corpo, etag)
-                return vazia(200, {"etag": etag})
+                return vazia(200, {"etag": etag, **_cifra(envio.cabecalhos)})
             if pedido.metodo == "DELETE":
                 del self.envios[q["uploadId"]]
                 return vazia(204)
@@ -278,7 +284,7 @@ class S3EmMemoria:
 
         if pedido.metodo == "PUT":
             self.objectos[chave] = (corpo, dict(pedido.cabecalhos))
-            return vazia(200, {"etag": _etag(corpo)})
+            return vazia(200, {"etag": _etag(corpo), **_cifra(dict(pedido.cabecalhos))})
         if pedido.metodo in ("GET", "HEAD"):
             objecto = self.objectos.get(chave)
             if objecto is None:

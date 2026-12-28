@@ -58,6 +58,23 @@ const LIMITE_DO_ERRO = 64 * 1024;
 /** Prefixo dos cabeçalhos de metadados do utilizador. */
 const PREFIXO_META = "x-amz-meta-";
 
+/**
+ * O pedido de cifra em repouso, em cada escrita (KAM-566).
+ *
+ * O servidor cifra o objecto com uma chave por objecto, embrulhada na KEK que só
+ * ele recebe do cofre (`storage_sse_kek`). Sem KEK, o SeaweedFS 4.48 recusa a
+ * escrita com 500: não guarda em claro. A resposta traz o mesmo cabeçalho, e uma
+ * escrita que o não traga é erro.
+ */
+export const CABECALHO_DA_CIFRA = "x-amz-server-side-encryption";
+export const CIFRA_EM_REPOUSO = "AES256";
+
+function exigirCifra(resposta: RespostaHttp): void {
+  if (resposta.cabecalhos[CABECALHO_DA_CIFRA] !== CIFRA_EM_REPOUSO) {
+    throw new ArmazenamentoIndisponivelError("put", resposta.estado, "SemCifraEmRepouso");
+  }
+}
+
 /** Um pedido HTTP, na forma mínima de que o motor precisa. */
 export interface PedidoHttp {
   readonly metodo: string;
@@ -193,7 +210,10 @@ export class MotorS3 implements Motor {
   }
 
   async put(chave: string, corpo: AsyncIterable<Uint8Array>, meta: MetaBruta): Promise<Escrito> {
-    const cabecalhos: Record<string, string> = { "content-type": meta.contentType };
+    const cabecalhos: Record<string, string> = {
+      "content-type": meta.contentType,
+      [CABECALHO_DA_CIFRA]: CIFRA_EM_REPOUSO,
+    };
     for (const [nome, valor] of Object.entries(meta.metadados)) {
       cabecalhos[PREFIXO_META + nome] = valor;
     }
@@ -238,6 +258,7 @@ export class MotorS3 implements Motor {
       if (etag === undefined || etag === "") {
         throw new ArmazenamentoIndisponivelError("put", resposta.estado, "SemETag");
       }
+      exigirCifra(resposta);
       etags.push(etag);
     };
 
@@ -257,6 +278,7 @@ export class MotorS3 implements Motor {
       if (upload === null) {
         const resposta = await this.#pedido("put", "PUT", chave, {}, cabecalhos, tirarParte(pendentes));
         await lerTudo(resposta.corpo, 0);
+        exigirCifra(resposta);
       } else {
         await enviarParte(tirarParte(pendentes));
         const fecho =

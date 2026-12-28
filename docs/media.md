@@ -272,7 +272,7 @@ O prazo e a chave do objecto ficam na linha **desde a reserva**: se o processo c
 encontra-o na mesma. E a marcação nunca alonga um prazo: um pedido de apagar que chegue durante a descarga continua a valer. Se a purga já
 tiver levado a linha, o MED apaga o objecto que acabou de escrever.
 
-**O que não está provado.** A cifra em repouso do armazenamento é NÃO VERIFICADO ([`armazenamento.md`](armazenamento.md)), e o
+**O que não está provado.** A cifra em repouso do armazenamento está provada só fora de `staging` ([`evidencia/KAM-566.md`](evidencia/KAM-566.md)), e o
 `tecnica/08` pede-a para conteúdo de conversas: verifica-se antes de ligar a flag em produção. O que a imagem mostra não se analisa:
 um documento de identidade ou uma terceira pessoa ficam guardados como qualquer outra. Não há tecto de imagens por contacto.
 
@@ -283,7 +283,7 @@ um documento de identidade ou uma terceira pessoa ficam guardados como qualquer 
    o colega no Chatwoot. Até haver a imagem na passagem a uma pessoa, guardá-las 90 dias não tem finalidade.
 3. **A legenda fica na `agent_messages`**, como qualquer texto do cliente, e essa tabela não tem purga nem apagamento (KAM-098).
 4. O aviso ao cliente e o «Saber mais» não falam de imagens nem do prazo, e a pergunta antes de apagar os dados não as menciona.
-5. A cifra em repouso por provar, um tecto de imagens por contacto, e o antivírus do `tecnica/08` §4.2.
+5. A cifra em repouso por medir em `staging` (KAM-566), um tecto de imagens por contacto, e o antivírus do `tecnica/08` §4.2.
 6. A exportação ao titular não inclui as imagens nem o diz, e nenhum processo aplica ainda o `privacy.erasure_requested`.
 7. Uma retenção suspensa segue o contacto: se ele se fundir noutro, as imagens passam para o outro e deixam de estar retidas.
 8. O parecer do KAM-104: fundamento, prazo, documentos de identidade, terceiros, e se quem já aceitou tem de aceitar outra vez.
@@ -322,3 +322,4 @@ o ficheiro abre-se na página do pagamento) e o `agr` no fim, que é quem convid
 | 1.1 | 2026-10-21 | **Depois da revisão adversarial, que trouxe vinte e nove achados.** O que esta versão corrige em prosa: «a análise de malware não consta de `tecnica/`» era **falso** (o `08` §4.2 tem antivírus e *parsers* sem privilégios para o MED); «a remoção de EXIF/GPS … registado nas dívidas» apontava para uma linha que não existia, e agora é a 64; e o §11 ganha quatro linhas do que **não** está feito e não estava declarado — a dedup por conteúdo, o antivírus, o limite antes de materializar, e a coluna de motivo. |
 | 1.2 | 2026-12-25 | KAM-384: a imagem de um cliente, com prazo, sem metadados e com apagamento (§12). |
 | 1.3 | 2026-12-25 | KAM-402: o PDF e a nova tentativa de descarga de um comprovativo, e quem o lê (§12.1). |
+| 1.4 | 2026-12-28 | KAM-566: o §12 diz o que está provado da cifra em repouso. |

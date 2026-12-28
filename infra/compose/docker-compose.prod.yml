@@ -2205,6 +2205,10 @@ services:
       # KAM-257: o certificado e a chave do mTLS do gRPC, em PEM e em base64
       # numa linha (`storage_grpc_tls` no inventario).
       KAMBA_SECRET_STORAGE_GRPC_TLS: ${KAMBA_SECRET_STORAGE_GRPC_TLS:?o cofre entrega o certificado do gRPC do armazenamento}
+      # KAM-566: a KEK da cifra em repouso dos objectos (`storage_sse_kek`), com o
+      # nome que a 4.48 le. Nunca se troca sem recifrar: nao ha anel, e perde-la
+      # perde os ficheiros.
+      WEED_S3_SSE_KEK: ${KAMBA_SECRET_STORAGE_SSE_KEK:?o cofre entrega a chave da cifra em repouso do armazenamento}
     # KAM-252: o `identidades.sh` escreve as duas identidades do S3 (a de
     # administracao, com o par do `StorageProvider`, e a do painel, so de escrita
     # na `media_imagem`). A 4.48 deixa de ler o `AWS_*` do ambiente quando ha

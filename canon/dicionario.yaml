@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.309"
+versao_dicionario: "1.326"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -36976,6 +36976,66 @@ entradas:
     nomes_nota:
       - "nomePorAprovar"
       - "por_publicar"
+    variantes_literais: []
+  - seccao: "3.197"
+    conceito: "Região pedida a um fornecedor de LLM"
+    canonico: "regiao numa linha de fornecedores do aliases.yaml, com o valor us"
+    literais:
+      - "regiao"
+      - "fornecedores"
+      - "aliases.yaml"
+      - "us"
+    nomes:
+      - "regiao"
+      - "fornecedores"
+      - "aliases.yaml"
+      - "us"
+    nomes_nota:
+      - "inference_geo"
+    variantes_literais: []
+  - seccao: "3.197"
+    conceito: "Quanto custa a mais"
+    canonico: "factor_us numa linha do precos.yaml"
+    literais:
+      - "factor_us"
+      - "precos.yaml"
+    nomes:
+      - "factor_us"
+      - "precos.yaml"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.197"
+    conceito: "Chamadas sem a região confirmada"
+    canonico: "agr_llm_regiao_divergente_total"
+    literais:
+      - "agr_llm_regiao_divergente_total"
+    nomes:
+      - "agr_llm_regiao_divergente_total"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.198"
+    conceito: "Chave-mestra da cifra dos ficheiros"
+    canonico: "storage_sse_kek, lida como KAMBA_SECRET_STORAGE_SSE_KEK: 64 caracteres hexadecimais"
+    literais:
+      - "storage_sse_kek"
+      - "KAMBA_SECRET_STORAGE_SSE_KEK"
+    nomes:
+      - "storage_sse_kek"
+      - "KAMBA_SECRET_STORAGE_SSE_KEK"
+    nomes_nota:
+      - "staging"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.198"
+    conceito: "Escrita que o servidor não disse ter cifrado"
+    canonico: "SemCifraEmRepouso, código do ArmazenamentoIndisponivelError"
+    literais:
+      - "SemCifraEmRepouso"
+      - "ArmazenamentoIndisponivelError"
+    nomes:
+      - "SemCifraEmRepouso"
+      - "ArmazenamentoIndisponivelError"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

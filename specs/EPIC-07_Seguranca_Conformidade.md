@@ -63,6 +63,8 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | KAM-300 | O `AGORA` dos ensaios da base lê-se da transacção do ensaio, e não do relógio da importação | fix | S | P2 | KAM-071 |
 | KAM-363 | A excepção do ambiente de validação cobre a `conversa`: o `router` do Vendedor em `staging` | feature | S | P1 | KAM-274, KAM-359 |
 | KAM-365 | O gate 6 puxa o Envoy e o pgvector do Docker Hub: o `compose-prod-egress` levanta o compose de produção no CI, e o espelho do GHCR não o cobre | fix | M | P1 | KAM-067 |
+| [KAM-565](tickets/KAM-565.md) | As chamadas à Anthropic podem ficar só nos Estados Unidos, por configuração | feature | S | P1 | KAM-030, KAM-359 |
+| [KAM-566](tickets/KAM-566.md) | Os ficheiros guardados ficam cifrados, com uma chave que não está no disco deles | feature | M | P1 | KAM-011 |
 
 ---
 
@@ -2117,7 +2119,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 550 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 552 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)

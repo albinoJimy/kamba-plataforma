@@ -120,7 +120,11 @@ class _PedidoDeArmazenamento(BaseHTTPRequestHandler):
             return self._dizer(501)
         guardar = {n.lower(): v for n, v in self.headers.items() if n.lower().startswith("x-amz-meta-") or n.lower() == "content-type"}
         self.server.objectos[self.path] = (corpo, guardar)
-        self._dizer(200, cabecalhos={"etag": '"ensaio"'})
+        self._dizer(200, cabecalhos={
+            "etag": '"ensaio"',
+            # KAM-566: o motor recusa uma escrita que o servidor nao diga ter cifrado.
+            "x-amz-server-side-encryption": self.headers.get("x-amz-server-side-encryption", ""),
+        })
 
     def do_GET(self) -> None:
         if "?" in self.path:

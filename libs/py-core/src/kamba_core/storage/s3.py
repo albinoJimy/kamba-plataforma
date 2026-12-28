@@ -63,6 +63,13 @@ _PREFIXO_META = "x-amz-meta-"
 
 _BLOCO = 64 * 1024
 
+#: O pedido de cifra em repouso, em cada escrita (KAM-566). O servidor cifra o
+#: objecto com uma chave por objecto, embrulhada na KEK que so ele recebe do cofre
+#: (`storage_sse_kek`). Sem KEK, o SeaweedFS 4.48 recusa a escrita com 500: nao
+#: guarda em claro. A resposta traz o mesmo cabecalho, e uma que o nao traga e erro.
+CABECALHO_DA_CIFRA = "x-amz-server-side-encryption"
+CIFRA_EM_REPOUSO = "AES256"
+
 
 @dataclass(frozen=True)
 class PedidoHttp:
@@ -81,6 +88,11 @@ class RespostaHttp:
     estado: int
     cabecalhos: Mapping[str, str] = field(default_factory=dict)
     corpo: Iterable[bytes] = ()
+
+
+def _exigir_cifra(resposta: RespostaHttp) -> None:
+    if resposta.cabecalhos.get(CABECALHO_DA_CIFRA) != CIFRA_EM_REPOUSO:
+        raise ArmazenamentoIndisponivelError("put", resposta.estado, "SemCifraEmRepouso")
 
 
 #: Como o motor chega a rede. Injectavel para que a suite de contrato corra o
@@ -224,7 +236,10 @@ class MotorS3:
     # ------------------------------------------------------------------ escrita
 
     def put(self, chave: str, corpo: Iterable[bytes], meta: MetaBruta) -> Escrito:
-        cabecalhos = {"content-type": meta.content_type}
+        cabecalhos = {
+            "content-type": meta.content_type,
+            CABECALHO_DA_CIFRA: CIFRA_EM_REPOUSO,
+        }
         for nome, valor in meta.metadados.items():
             cabecalhos[_PREFIXO_META + nome] = valor
 
@@ -255,6 +270,7 @@ class MotorS3:
             etag = resposta.cabecalhos.get("etag")
             if not etag:
                 raise ArmazenamentoIndisponivelError("put", resposta.estado, "SemETag")
+            _exigir_cifra(resposta)
             etags.append(etag)
 
         try:
@@ -271,6 +287,7 @@ class MotorS3:
             if envio is None:
                 resposta = self._pedido("put", "PUT", chave, {}, cabecalhos, bytes(pendente))
                 _ler_tudo(resposta.corpo, 0)
+                _exigir_cifra(resposta)
             else:
                 enviar_parte(bytes(pendente))
                 fecho = (

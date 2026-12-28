@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 1.3 |
+| Versão | 1.4 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
@@ -234,6 +234,15 @@ do cofre (`cunhar`, `revogar`, em `secrets/escrita.ts`) só tem a implementaçã
 escrita. É a mesma lacuna que impede o onboarding de guardar um *token* fora dos ensaios. O
 ensaio em *staging* (critério 5 do KAM-072) está por fazer.
 
+### 3.8 `storage_sse_kek` (anel: não)
+
+**Não se roda por calendário.** É a chave-mestra dos ficheiros (KAM-566), e o servidor lê uma só: com outra, o que já
+está guardado deixa de se abrir. Perdê-la é perder os ficheiros. Guarda-se no cofre e na cópia dele, nunca ao lado da
+cópia do volume.
+
+Se for comprometida: levanta-se um segundo armazenamento com a chave nova, copia-se cada ficheiro pelo S3 do primeiro
+para o segundo, conferem-se as contagens e os resumos, e só então se troca e se apaga o antigo. *Proposta*, nunca ensaiada.
+
 ## 4. Critério de recuperação
 
 - o consumidor arrancou com o valor novo (logs sem `cofre_inacessivel_no_arranque`) e
@@ -268,6 +277,7 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 1.4 | Dezembro 2026 | **KAM-566**: o §3.8, a chave-mestra dos ficheiros, que não se roda por calendário. | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Novembro 2026 | **KAM-260**: em `prod` o segredo entra no contentor pelo ficheiro do serviço que o lançador carrega (ADR-L002 §8, *proposta*); o §0 e o §3.1 passam a reescrever esse ficheiro antes de recriar. | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-205**: o §3.7 deixa de proibir a rotação da `kek_token_cliente` e escreve a ordem — rodar, re-cifrar, confirmar, revogar. O `kid` vai dentro do valor da KEK (`<kid>:<base64>`) e o `EnvSecretProvider` lê-o de lá; o onboarding recusa cifrar com uma KEK sem `kid`; os criptogramas antigos, com `kid` `actual`, abrem pela versão sem `kid`; a re-cifra é o `recifrarTokensGuardados`, com o `kamba_batch`, e só se revoga com `falhados` vazio. O que falta para correr contra o cofre real continua com o KAM-072 (critérios 5 e 7) | KAM-205 |
 | 1.1 | Novembro 2026 | **KAM-072**: o §0 passa a nomear o `Rotador` do `packages/core-ts/src/keyring/` e o que lhe falta para correr contra o cofre real; o cabeçalho diz que a idade dos segredos já se calcula e que ninguém a expõe (credor: o fundador); o §3.5 ganha a ordem da rotação do *pepper* sobre o *job* do KAM-008; o §3.2 e o §0 deixam de dizer que o ProxyPay não tem adaptador (o KAM-056 fundiu) e citam o ensaio da rotação contra o servidor falso; o §3.7 novo manda **não** rodar a KEK dos *tokens* de cliente no Piloto, porque o `kid` do `EnvSecretProvider` é posicional e a rotação parte os *tokens* guardados (achado da revisão adversarial; credor o KAM-205); o credor da divergência do destino passa a ser o fundador; o §0 e o §4 dizem quando a rotação fica no `audit_log` (revisão `0066`) | KAM-072 |

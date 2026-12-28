@@ -206,6 +206,29 @@ class EnvioEmPartes(unittest.TestCase):
                 self.assertEqual(apanhado.exception.codigo, codigo)
                 self.assertEqual(servidor.objectos, {})
 
+    def test_cada_escrita_pede_a_cifra_em_repouso(self) -> None:
+        for tamanho, posicao in ((10, 0), (PARTE_MINIMA + 10, 0)):
+            with self.subTest(tamanho=tamanho):
+                alvo, servidor, _ = montar_s3_em_memoria(tamanho_da_parte=PARTE_MINIMA)
+                alvo.storage.put(CTX, nova_chave(CTX, "audio"), os.urandom(tamanho), META)
+                self.assertEqual(
+                    servidor.pedidos[posicao].cabecalhos["x-amz-server-side-encryption"], "AES256"
+                )
+
+    def test_uma_escrita_que_o_servidor_nao_diz_ter_cifrado_e_erro(self) -> None:
+        # KAM-566: o objecto simples, e a parte de um envio, que entao se aborta.
+        for tamanho in (10, PARTE_MINIMA + 10):
+            for cifra in ({}, {"x-amz-server-side-encryption": "aws:kms"}):
+                with self.subTest(tamanho=tamanho, cifra=cifra):
+                    alvo, servidor, _ = montar_s3_em_memoria(tamanho_da_parte=PARTE_MINIMA)
+                    servidor.interceptar = lambda p, cifra=cifra: (
+                        RespostaHttp(200, {"etag": '"x"', **cifra}) if p.metodo == "PUT" else None
+                    )
+                    with self.assertRaises(ArmazenamentoIndisponivelError) as apanhado:
+                        alvo.storage.put(CTX, nova_chave(CTX, "audio"), os.urandom(tamanho), META)
+                    self.assertEqual(apanhado.exception.codigo, "SemCifraEmRepouso")
+                    self.assertEqual(servidor.envios, {})
+
     def test_uma_parte_abaixo_de_5_mib_nao_se_configura(self) -> None:
         for tamanho in (PARTE_MINIMA - 1, 0, 1.5 * PARTE_MINIMA, float("nan"), True, "16"):
             with self.subTest(tamanho=tamanho), self.assertRaises(ValueError):
@@ -385,7 +408,7 @@ class Assinatura(unittest.TestCase):
             )
         self.assertIn(
             "SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;"
-            "x-amz-meta-classe;x-amz-meta-retain-until,",
+            "x-amz-meta-classe;x-amz-meta-retain-until;x-amz-server-side-encryption,",
             servidor.pedidos[0].cabecalhos["authorization"],
         )
 

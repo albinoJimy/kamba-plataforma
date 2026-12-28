@@ -161,7 +161,7 @@ por classe no KAM-071 (o áudio, por exemplo, tem alvo de 24 h e limite de 72 h,
 A cifra por objecto com a chave do contacto (`tecnica/06` §7.6) **não está
 implementada**: é do KAM-070/KAM-071. O ponto de entrada é o corpo do `put`,
 que aceita um fluxo — quem cifra entrega o fluxo já cifrado. A cifra em repouso
-é do servidor, e não foi verificada (§7).
+é do servidor: cada escrita pede-a, e uma que ele não confirme é erro (KAM-566, §7).
 
 ---
 
@@ -256,7 +256,7 @@ Limites assumidos:
 | *Object lock* (retenção `COMPLIANCE`) | INDÍCIO: uma sonda pela API S3, num nó, sem reinício | idem §3.3 |
 | **Qualquer S3 gerido** | **NÃO VERIFICADO** — nenhum foi contactado | — |
 | Preços e disponibilidade de S3 gerido para Angola | NÃO VERIFICADO (E4 §2.11) | — |
-| Cifra em repouso no servidor | NÃO VERIFICADO | — |
+| Cifra em repouso no servidor, com a chave fora do disco dele | CONFIRMADO por execução; em `staging` e produção, por medir | [`evidencia/KAM-566.md`](evidencia/KAM-566.md) |
 | TLS até ao servidor; nós múltiplos; persistência entre reinícios; carga | NÃO VERIFICADO | — |
 
 Para correr a prova contra um servidor real:
@@ -323,3 +323,4 @@ python infra/storage/mutacoes.py                # todas, em cópia fora do repos
 | 1.4 | Dezembro 2026 | **KAM-257**: o cabeçalho e os pontos 1 e 2 do §8 deixam de dizer que a D6 não está tomada. Fechou por SeaweedFS no k3s dos servidores do fundador (decisão dele de 2026-12-05, `tecnica/00` §13.3); o ADR que o critério 6 do KAM-011 pede continua por escrever. Sem alteração ao comportamento. | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | **KAM-252**: no §2, a credencial do painel, a única que o servidor isola, só de escrita na `media_imagem`, com chaves da forma canónica; o resto que o fundador aceitou fica no registo interno (L-45), com o credor KAM-304. Escrita como 1.4 e renumerada na integração, depois do KAM-257. | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | **KAM-255**: a linha do `KAMBA_STORAGE_ENDPOINT_PUBLICO` no §5 e o ponto 6 do §8 dizem o endereço: a origem da borda, que encaminha ao `seaweedfs`, pela rede `sto`, só a leitura de um objecto da classe `arte` por URL assinado. Escrita como 1.5 e renumerada na integração, depois do KAM-252. | Equipa KAMBÁ |
+| 1.7 | Dezembro 2026 | **KAM-566**: a cifra em repouso dos ficheiros, no §4 e no §7. Não cobre a base, a fila nem o disco do nó. | Equipa KAMBÁ (redigido por agente) |
