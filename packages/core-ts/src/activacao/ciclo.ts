@@ -63,7 +63,7 @@ import {
   type ObservadorDoTeste,
 } from "./contrato.ts";
 import { Activacao } from "./gates.ts";
-import { codigoDaFalta, GoLiveSql, type AvaliacaoDeGoLive } from "./golive.ts";
+import { codigoDaFalta, GoLiveSql, type AvaliacaoDeGoLive, type MapaDeTratamentos } from "./golive.ts";
 import { ObservadorSql } from "./observador_sql.ts";
 import { SmokeOwnerAssisted } from "./smoke.ts";
 import {
@@ -125,8 +125,8 @@ export interface OpcoesDoCicloDaActivacao {
    * **qualquer outro valor, e a falta dele, é `prod`**.
    */
   readonly ambiente?: string | undefined;
-  /** A referência do mapa de tratamentos vivo. Hoje ninguém a dá (KAM-513). */
-  readonly mapaRef?: (() => Promise<string | null>) | undefined;
+  /** Só para os ensaios: nos processos, o mapa é o da imagem (KAM-513). */
+  readonly mapa?: MapaDeTratamentos | undefined;
   /** O catálogo mínimo. `CATALOGO_MINIMO` por omissão. */
   readonly minimo?: number;
 }
@@ -312,7 +312,7 @@ export class CicloDaActivacao {
       catalogo,
       gates: new GatesSql(lote),
       maquina: new MaquinaSql(lote),
-      goLive: new GoLiveSql({ leitura, ambiente: this.#o.ambiente ?? "prod", mapaRef: this.#o.mapaRef }),
+      goLive: new GoLiveSql({ leitura, ambiente: this.#o.ambiente ?? "prod", mapa: this.#o.mapa }),
       aoFaltarGoLive,
     });
   }

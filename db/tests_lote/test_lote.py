@@ -215,6 +215,8 @@ TESTES_OBRIGATORIOS = (
     "KAM-442: em prod, com os seis gates verdes, a loja nao se activa sem o go-live, e diz-se uma vez o que falta",
     "KAM-442: sem ambiente dito, o processo decide como em prod",
     "KAM-442: em staging avisa e activa, e uma volta de prod nao desactiva a loja",
+    # KAM-513: a aprovacao do mapa, da versao viva e de outra.
+    "KAM-513: em prod a loja activa-se com a aprovacao da versao viva, e nao com a de outra",
     # KAM-235: os *statuses* do simulador escrevem o `delivered_at` pelo estagio
     # do `worker-canal` (1), e o teste ponta a ponta com e sem o `ConsentGate` (3).
     "KAM-235: o delivered do simulador escreve o delivered_at pelo estagio, uma vez, e o observador da entregue",

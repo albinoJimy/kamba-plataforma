@@ -72,6 +72,7 @@ export type {
   CondicaoDoGoLive,
   FaltaDeGoLive,
   GateDeGoLive,
+  MapaDeTratamentos,
   OpcoesDoGoLiveSql,
   RazaoDaFalta,
   SinaisDeGoLive,
