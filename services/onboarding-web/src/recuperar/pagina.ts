@@ -7,6 +7,7 @@
 import { TTL_MINUTOS } from "@kamba/core-ts/inscricao";
 
 import { pagina } from "../documentos/pagina.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 const GUIAO = `
 const f = document.getElementById("pedir");
@@ -81,6 +82,7 @@ ${metade(2, "Segunda parte do código")}
 </form>
 <form id="confirmar" method="post" action="/api/recuperar" hidden>
 <p>Mandámos um código por SMS para o número novo. Vale ${String(TTL_MINUTOS)} minutos.</p>
+${PROCURAR_O_SMS}
 <label for="codigo">Código recebido por SMS</label>
 <input id="codigo" name="codigo" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
 <p><button type="submit">Confirmar</button> <button id="outro" type="button">Pedir outro código</button></p>

@@ -53,6 +53,7 @@ import {
   type LinhaDaEncomenda,
 } from "./comercio.ts";
 import { corpoDasDefinicoes, GUIAO_DAS_DEFINICOES } from "./definicoes.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 export { cabecalhos };
 
@@ -748,7 +749,7 @@ export function paginaSemSessao(nonce: string): string {
 <body><h1>Entrar no painel</h1><p>A sua sessão terminou ou não existe. Entre outra vez com o código que recebe por SMS.</p>
 <form id="pedir" method="post" class="cartao"><label>Telefone <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
 <button type="submit">Receber código</button></form>
-<form id="conferir" method="post" class="cartao" hidden><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
+<form id="conferir" method="post" class="cartao" hidden>${PROCURAR_O_SMS}<label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Entrar</button></form>
 <p id="saida" role="status"></p>
 <script nonce="${escapar(nonce)}">${GUIAO_DA_REENTRADA}</script></body></html>`;
@@ -782,6 +783,7 @@ export function paginaDoCodigoDaLigacao(nonce: string, bilhete: string): string 
     nonce,
     "Ligar o número",
     `<p>Mandámos um código por SMS para o telefone com que se registou. Escreva-o para continuar.</p>
+${PROCURAR_O_SMS}
 <form id="conferir" method="post" class="cartao" data-bilhete="${escapar(bilhete)}"><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Continuar</button></form><p id="saida" role="status"></p>`,
     `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIGACAO}</script>`,

@@ -12,6 +12,7 @@ import { TTL_MINUTOS } from "@kamba/core-ts/inscricao";
 
 import { dataEmLuanda, escapar, horaEmLuanda, moldura } from "./pagina.ts";
 import type { OpcoesDaTroca } from "./rotas_conta.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 const quando = (d: Date): string => `${dataEmLuanda(d.toISOString())} às ${horaEmLuanda(d.toISOString())}, hora de Luanda`;
 
@@ -39,14 +40,14 @@ const O_QUE_FAZ_A_TROCA = "A sua sessão acaba nesse momento, e entra outra vez 
 const doNovo = (falta: boolean): string => `${formulario("pedir", "", ` class="cartao"${falta ? " hidden" : ""}`)}${campoDoNumero("Número novo")}
 <p>Mandamos-lhe um código por SMS, para confirmar que o número é seu.</p>
 <button type="submit">Mandar o código</button>${SAIDA}</form>
-${formulario("confirmar", "/verificar", ` class="cartao"${falta ? "" : " hidden"}`)}<p>Escreva o código que mandámos para o número novo. ${VALIDADE}</p>${campoDoNumero("Número novo")}${CAMPO_DO_CODIGO}
+${formulario("confirmar", "/verificar", ` class="cartao"${falta ? "" : " hidden"}`)}<p>Escreva o código que mandámos para o número novo. ${VALIDADE}</p>${PROCURAR_O_SMS}${campoDoNumero("Número novo")}${CAMPO_DO_CODIGO}
 <button type="submit">Confirmar</button> <button type="button" data-ir="pedir">Pedir outro código</button>${SAIDA}</form>`;
 
 const cancelar = (texto: string): string => `${formulario("cancelar", "/cancelar", "")}<button type="submit">${texto}</button>${SAIDA}</form>`;
 
 const DO_ANTIGO = `<h2>Ainda tem o número de agora?</h2><p>Então não precisa de esperar. Mandamos um código para esse número, e a troca faz-se logo. ${O_QUE_FAZ_A_TROCA}</p>
 ${formulario("pedir-antigo", "")}${campoDoNumero("Número de agora")}<button type="submit">Mandar o código</button> <button type="button" data-ir="confirmar-antigo">Já tenho o código</button>${SAIDA}</form>
-${formulario("confirmar-antigo", "/verificar", ' class="cartao" hidden')}<p>Escreva o código que mandámos para o número de agora. ${VALIDADE}</p>${campoDoNumero("Número de agora")}${campoDoNumero("Número novo", "novo")}${CAMPO_DO_CODIGO}
+${formulario("confirmar-antigo", "/verificar", ' class="cartao" hidden')}<p>Escreva o código que mandámos para o número de agora. ${VALIDADE}</p>${PROCURAR_O_SMS}${campoDoNumero("Número de agora")}${campoDoNumero("Número novo", "novo")}${CAMPO_DO_CODIGO}
 <button type="submit">Mudar o número já</button> <button type="button" data-ir="pedir-antigo">Pedir outro código</button>${SAIDA}</form>`;
 
 function oPonto(troca: VistaDaTroca | null, agora: Date): string {

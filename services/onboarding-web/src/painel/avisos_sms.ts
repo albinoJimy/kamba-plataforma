@@ -29,6 +29,7 @@ import {
   redeDoPedido,
   type ContextoDoPainel,
 } from "./rotas_comum.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 export interface OpcoesDosAvisosPorSms {
   readonly contacto: Pick<ContactoPorSms, "estado" | "pedir" | "confirmar" | "retirar">;
@@ -92,6 +93,7 @@ export function paginaDosAvisos(n: string, c: EstadoDoContacto): string {
     "Avisos por SMS",
     `<p>Os avisos da loja chegam-lhe pelo WhatsApp. Quando passam mais de 24 horas sem escrever ao Assistente, o WhatsApp não nos deixa avisá-lo. Se houver pedidos ou pagamentos à sua espera, mandamos então um SMS.</p>
 <p>O SMS diz só quantos são, sem nomes nem valores. Mandamos no máximo três por dia, e nenhum entre as 20h e as 8h.</p>
+${PROCURAR_O_SMS}
 ${numero}
 <form id="numero" class="cartao"><label>${c.estado === "nenhum" ? "Número de telemóvel" : "Mudar para outro número"} <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
 <p>Mandamos-lhe um código para confirmar que o número é seu.${c.estado === "provado" ? " Até o confirmar, não recebe SMS." : ""}</p>
