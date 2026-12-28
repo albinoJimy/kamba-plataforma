@@ -1,16 +1,18 @@
 """As mensagens-modelo de uma loja nova e os avisos do guia ao dono, em `staging` (KAM-550).
 
-Ferramenta de medicao, nao gate: reusa o guiao do G2, sem abrir conversa nenhuma. No Pod do `onboarding-lote`, com as
-credenciais, a base e o codigo instalados:
+Ferramenta de medicao, nao gate: reusa o guiao do G2, sem abrir conversa nenhuma. Com o codigo instalado, no Pod do
+`onboarding-lote` menos o primeiro passo:
 
-1. a Meta verdadeira lista as mensagens-modelo da conta de ensaio, com o token dela. **So le**: nada se pede;
+1. a Meta verdadeira lista as mensagens-modelo da conta de ensaio, com o token dela. **So le**: nada se pede. Corre no
+   `worker-canal-entrada`, que tem esse token no ambiente; o lote le os das lojas no projecto do Doppler, onde o dela nao esta;
 2. quatro lojas ficticias, duas delas na mesma conta. O codigo instalado pede a mensagem uma vez por conta, guarda a
    aprovada, a recusada com o motivo, e bloqueia a que la estava com outro texto. A Meta aqui e simulada;
 3. um registo ficticio com a ligacao parada ha treze horas: a volta instalada escreve o aviso, o SMS nao sai porque o
    telefone nao existe, a tentativa conta-se e o guia nao muda.
 
-**Limites.** Criar uma mensagem-modelo na conta verdadeira de uma loja fica por provar ate a aplicacao da Meta estar
-aprovada (KAM-102), e so se faz com a ordem do fundador. O SMS que chega mede-se com a via do KAM-538.
+**Limites.** O lote a ler o token de uma loja no projecto do Doppler fica por provar em `staging`. Criar uma
+mensagem-modelo na conta verdadeira de uma loja fica por provar ate a aplicacao da Meta estar aprovada (KAM-102), e so se
+faz com a ordem do fundador. O SMS que chega mede-se com a via do KAM-538.
 
 Mede-se com a `KAMBA_TEMPLATES_DA_LOJA` desligada: ligada, a volta instalada tambem trata as lojas ficticias, sem token que
 sirva, e a medicao pode reprovar.
@@ -27,6 +29,35 @@ from pathlib import Path
 
 from . import aplicar, conversa, jornada, valores
 
+#: No `worker-canal-entrada`, sem a base: as referencias do token chegam no pedido. Nunca sai um token.
+NODE_DA_META = r"""
+let texto = '';
+for await (const pedaco of process.stdin) texto += pedaco;
+const pedido = JSON.parse(texto);
+const raiz = process.cwd();
+const fonte = (c) => import(raiz + '/packages/core-ts/src/' + c);
+const { MODELOS_DA_META, resumoDe, resumoDosComponentes } = await fonte('modelos_da_meta/index.ts');
+const { tokenDoWabaPeloCofre } = await fonte('offboarding/index.ts');
+const { versaoDaGraph } = await fonte('onboarding/index.ts');
+const { EnvSecretProvider, cofreDosTokensDoWaba } = await fonte('secrets/index.ts');
+const [modelo] = MODELOS_DA_META;
+let saida;
+try {
+  const { cofre } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente: 'staging' }), env: process.env });
+  const token = await tokenDoWabaPeloCofre({ bd: { query: async () => ({ rows: pedido.canais }) }, cofre })(pedido.waba);
+  const filtro = new URLSearchParams({ name: modelo.nome, fields: 'id,name,language,status,category,rejected_reason,components', limit: '100' });
+  const r = await fetch(`https://graph.facebook.com/${versaoDaGraph(process.env)}/${encodeURIComponent(pedido.waba)}/message_templates?${filtro}`,
+    { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
+  const lista = (await r.json().catch(() => null))?.data;
+  const t = Array.isArray(lista) ? lista.find((x) => x.name === modelo.nome && x.language === modelo.idioma) : undefined;
+  saida = { codigo: r.status, lista: Array.isArray(lista), estado: t?.status ?? 'ausente', categoria: t?.category ?? '',
+    texto_aprovado: t === undefined ? null : resumoDosComponentes(t.components) === resumoDe(modelo) };
+} catch (e) {
+  saida = { erro: e?.motivo ?? e?.code ?? e?.name ?? 'Error' };
+}
+process.stdout.write('\n' + JSON.stringify(saida) + '\n');
+"""
+
 #: No `onboarding-lote`. A Meta simulada guarda o que lhe pedem em `pedido.contas`, e devolve-o a quem chama. Nunca sai um token.
 NODE = r"""
 let texto = '';
@@ -34,44 +65,28 @@ for await (const pedaco of process.stdin) texto += pedaco;
 const pedido = JSON.parse(texto);
 const raiz = process.cwd();
 const fonte = (c) => import(raiz + '/packages/core-ts/src/' + c);
-const { MODELOS_DA_META, SQL_MODELOS_PARADOS, colunasDosModelos, resumoDe, resumoDosComponentes, tratarModelos } = await fonte('modelos_da_meta/index.ts');
-const { tokenDoWabaPeloCofre } = await fonte('offboarding/index.ts');
-const { versaoDaGraph } = await fonte('onboarding/index.ts');
-const { EnvSecretProvider, cofreDosTokensDoWaba } = await fonte('secrets/index.ts');
+const { SQL_MODELOS_PARADOS, colunasDosModelos, tratarModelos } = await fonte('modelos_da_meta/index.ts');
 const { opcoesDoConjunto } = await import(raiz + '/services/onboarding-web/src/lote/processo.ts');
 const { createRequire } = await import('node:module');
 const pg = createRequire(raiz + '/services/onboarding-web/src/lote.ts')('pg');
 const lote = new pg.Pool({ ...opcoesDoConjunto(process.env.KAMBA_LOTE_DB_URL ?? '', 'lote'), application_name: 'medicao-kam-550', max: 5 });
-const [modelo] = MODELOS_DA_META;
 let saida;
 try {
-  if (pedido.passo === 'meta') {
-    const { cofre } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente: 'staging' }), env: process.env });
-    const token = await tokenDoWabaPeloCofre({ bd: lote, cofre })(pedido.waba);
-    const filtro = new URLSearchParams({ name: modelo.nome, fields: 'id,name,language,status,category,rejected_reason,components', limit: '100' });
-    const r = await fetch(`https://graph.facebook.com/${versaoDaGraph(process.env)}/${encodeURIComponent(pedido.waba)}/message_templates?${filtro}`,
-      { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
-    const lista = (await r.json().catch(() => null))?.data;
-    const t = Array.isArray(lista) ? lista.find((x) => x.name === modelo.nome && x.language === modelo.idioma) : undefined;
-    saida = { codigo: r.status, lista: Array.isArray(lista), estado: t?.status ?? 'ausente', categoria: t?.category ?? '',
-      texto_aprovado: t === undefined ? null : resumoDosComponentes(t.components) === resumoDe(modelo) };
-  } else {
-    const contas = pedido.contas;
-    const r = await tratarModelos({
-      lote, tokenDoWaba: async () => 'medicao', lojas: pedido.lojas,
-      buscar: async (url, init) => {
-        const conta = contas[new URL(String(url)).pathname.split('/').at(-2)];
-        if (init.method === 'GET') return Response.json({ data: conta.tem });
-        conta.pedidos += 1;
-        if (conta.tem.length > 0) return Response.json({ error: { code: 100, error_subcode: 2388024 } }, { status: 400 });
-        const nova = { ...JSON.parse(init.body), id: String(conta.id), status: 'PENDING' };
-        conta.tem.push(nova);
-        return Response.json({ id: nova.id, status: nova.status, category: nova.category });
-      },
-    });
-    const parados = Object.fromEntries((await lote.query(SQL_MODELOS_PARADOS, colunasDosModelos())).rows.map((l) => [l.motivo, l.quantas]));
-    saida = { ...r, contas, parados };
-  }
+  const contas = pedido.contas;
+  const r = await tratarModelos({
+    lote, tokenDoWaba: async () => 'medicao', lojas: pedido.lojas,
+    buscar: async (url, init) => {
+      const conta = contas[new URL(String(url)).pathname.split('/').at(-2)];
+      if (init.method === 'GET') return Response.json({ data: conta.tem });
+      conta.pedidos += 1;
+      if (conta.tem.length > 0) return Response.json({ error: { code: 100, error_subcode: 2388024 } }, { status: 400 });
+      const nova = { ...JSON.parse(init.body), id: String(conta.id), status: 'PENDING' };
+      conta.tem.push(nova);
+      return Response.json({ id: nova.id, status: nova.status, category: nova.category });
+    },
+  });
+  const parados = Object.fromEntries((await lote.query(SQL_MODELOS_PARADOS, colunasDosModelos())).rows.map((l) => [l.motivo, l.quantas]));
+  saida = { ...r, contas, parados };
 } catch (e) {
   saida = { erro: e?.motivo ?? e?.code ?? e?.name ?? 'Error' };
 } finally {
@@ -90,12 +105,20 @@ def exigir(rotulo, ok, motivo, **visto):
         raise Falhou("'%s': %s" % (rotulo, motivo))
 
 
-def no_lote(**pedido):
-    feito = no_pod("onboarding-lote", NODE_DOS_TEMPLATES, json.dumps(pedido))
+def no_servico(servico, codigo, **pedido):
+    feito = no_pod(servico, codigo, json.dumps(pedido))
     try:
         return json.loads(feito.stdout.strip().splitlines()[-1])
     except (IndexError, ValueError):
-        raise Falhou("o onboarding-lote nao fez o passo '%s' (codigo %d)" % (pedido["passo"], feito.returncode))
+        raise Falhou("o %s nao fez o passo dele (codigo %d)" % (servico, feito.returncode))
+
+
+def ler_na_meta():
+    """As mesmas referencias que a `SQL_TOKENS_DO_WABA` da ao lote."""
+    canais = sql("/*q:canais_da_conta*/ SELECT DISTINCT tenant_id::text, token_ref FROM platform.tenant_channels "
+                 "WHERE waba_id = '%s' AND token_ref IS NOT NULL AND estado <> 'encerrado' ORDER BY 1, 2;" % WABA)
+    return no_servico("worker-canal-entrada", NODE_DA_META_DOS_TEMPLATES, waba=WABA,
+                      canais=[{"tenant_id": c[0], "token_ref": c[1]} for c in canais])
 
 
 def loja_ficticia(rotulo, conta, fase="em_revisao", estado="verificado", sincronizado="true", ha="0 hours"):
@@ -140,7 +163,7 @@ def apagar_os_ficticios():
 
 
 def medir_os_templates_da_loja():
-    lido = no_lote(passo="meta", waba=WABA)
+    lido = ler_na_meta()
     exigir("a Meta lista as mensagens-modelo, com o token da loja", lido.get("lista") is True, "a leitura verdadeira falhou", **lido)
     apagar_os_ficticios()
     try:
@@ -156,7 +179,7 @@ def medir_os_templates_da_loja():
             # Mais tarde do que qualquer das esperas, para nao parar a medicao uma hora.
             sql("/*q:mais_tarde*/ UPDATE platform.message_templates SET tentado_at = now() - interval '2 days' WHERE tenant_id IN (%s);"
                 % ", ".join("'%s'" % x for x in quais))
-            r = no_lote(passo="tratar", lojas=quais, contas=contas)
+            r = no_servico("onboarding-lote", NODE_DOS_TEMPLATES, lojas=quais, contas=contas)
             if "contas" not in r:
                 raise Falhou("a volta falhou: %s" % r)
             contas.update(r["contas"])
@@ -198,7 +221,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("templates-da-loja: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    medir_os_templates_da_loja()\n")
-    return texto.replace(conversa.ANCORA, f"NODE_DOS_TEMPLATES = {ascii(NODE)}\n" + MEDICAO + "\n\n" + conversa.ANCORA)
+    return texto.replace(conversa.ANCORA, f"NODE_DOS_TEMPLATES = {ascii(NODE)}\nNODE_DA_META_DOS_TEMPLATES = {ascii(NODE_DA_META)}\n" + MEDICAO + "\n\n" + conversa.ANCORA)
 
 
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:

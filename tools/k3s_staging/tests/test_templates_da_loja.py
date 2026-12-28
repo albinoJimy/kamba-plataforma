@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from k3s_staging import aplicar, conversa, jornada, templates_da_loja
@@ -22,6 +24,14 @@ class TestGuiao(unittest.TestCase):
         with mock.patch.object(jornada, "guiao", return_value="outro guiao\n"):
             with self.assertRaises(aplicar.Recusado):
                 templates_da_loja.guiao("staging", ["k"], CONFIGURACAO)
+
+    def test_a_meta_le_se_num_servico_que_tem_o_token_da_loja_de_ensaio(self) -> None:
+        """A 2026-12-28 lia-se no `onboarding-lote`, que nao o tem: `sem_segredo`, e so em `staging` se viu."""
+        manifestos = Path(__file__).resolve().parents[3] / "infra/k3s/staging/manifestos"
+        servico = re.search(r'no_servico\("([a-z-]+)", NODE_DA_META_DOS_TEMPLATES', templates_da_loja.MEDICAO).group(1)
+        tem = {s: '"KAMBA_SECRET_META_CLIENT_TOKEN__STAGING"' in (manifestos / f"{s}.yaml").read_text(encoding="utf-8")
+               for s in (servico, "onboarding-lote")}
+        self.assertEqual(tem, {servico: True, "onboarding-lote": False})
 
     def test_so_staging(self) -> None:
         with self.assertRaises(aplicar.Recusado):
