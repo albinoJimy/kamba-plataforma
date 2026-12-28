@@ -62,6 +62,8 @@ class BaseFalsa:
         #: aplicado a meio de uma execucao.
         self.holds_tardios: list[tuple[str, str, str]] = []
         self.leituras_de_holds = 0
+        #: As outras fichas de cada cliente, por loja (KAM-570).
+        self.juntas: dict[str, set[str]] = {}
         self.tardios_a_partir_de = 0
         self._copia = None
 
@@ -107,6 +109,10 @@ class CursorFalso:
             return
         if "audit_append" in sql:
             b.auditoria.append(tuple(parametros))
+            return
+        if "fichas_do_mesmo_cliente" in sql:
+            tenant, dadas = parametros
+            self.linhas_ = [(sorted({*dadas, *b.juntas.get(tenant, ())}),)]
             return
         if "FROM pg_roles" in sql:
             self.linhas_ = [(b.bypass,)]
@@ -691,6 +697,13 @@ class TestOsObjectos(unittest.TestCase):
         jobs.executar(execucao(self.base, "audio"))
         self.assertEqual(self.base.contar("platform.media_assets"), 4)
         self.assertEqual(registos(self.base)[0]["motivo"], "sem_caminho")
+
+    def test_o_hold_de_uma_ficha_guarda_o_audio_que_passou_para_a_outra(self):
+        """KAM-570: o hold ficou na ficha absorvida, e o audio e da que ficou."""
+        self.base.holds.append((A, hold.ENTIDADE_CONTACTO, MARIA))
+        self.base.juntas[A] = {JOAO}
+        jobs.executar(execucao(self.base, "audio", storage=StorageFalso()))
+        self.assertEqual(self.base.contar("platform.media_assets"), 4)
 
     def test_o_hold_de_contacto_guarda_o_audio(self):
         self.base.holds.append((A, hold.ENTIDADE_CONTACTO, JOAO))

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.322 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.324 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7393,6 +7393,14 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | As métricas | `atendimento_purga_lojas_em_falta`, `atendimento_purga_ligada` | — | *proposta*. Dois *gauges* do `onboarding-lote`, sem etiquetas |
 | Os alertas | `conversas_do_chatwoot_fora_do_prazo`, `conversas_do_chatwoot_por_medir` | — | *proposta*, P3, com o `../docs/runbooks/conversas-fora-do-prazo.md` |
 
+### 3.202 Uma retenção legal segue as fichas que se juntam (KAM-570)
+
+*Emenda 1.330, **proposta**.* DDL na revisão `0200`: uma função. O desenho está em `tickets/KAM-570.md` e a prova em `../docs/evidencia/KAM-570.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| As fichas de um cliente, juntas | `platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)` | — | *proposta*. Devolve os `contact_id` dados e os que se ligam a eles por `contacts.merged_into`, nos dois sentidos, numa só loja. Só o `kamba_batch` a executa, e continua sem ler a `contacts` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7736,3 +7744,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.321 | Dezembro 2026 | **Emenda (*proposta*), KAM-553: os avisos do pedido fora das 24 horas.** §3.190 nova: duas flags, desligadas por omissão, os treze textos aprovados e os três toques que a entrada passa a aceitar. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.322 | Dezembro 2026 | **Emenda (*proposta*), KAM-417: as quatro colunas do Medusa saem da base.** §3.40: a `offer_terms` perde a `medusa_variant_id`. §3.43: a `orders_mirror` perde a `medusa_order_id`. Saem também a `medusa_merchant_id` e a `medusa_sales_channel_id` da `tenants`. DDL na revisão `0170`, só depois de instalada a imagem que deixou de as ler. | Equipa KAMBÁ (redigido por agente) |
 | 1.323 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: as conversas apagam-se ao fim de 90 dias.** §3.196 nova: o prazo conta de cada mensagem, seis tabelas ganham caminho, a memória do assistente poda-se e o Chatwoot apaga-se por uma flag, desligada por omissão. §3.55: o fecho da conversa só vale para a `outbound_messages`. DDL na revisão `0199`, só privilégios. Número provisório: reservada a 1.324. | Equipa KAMBÁ (redigido por agente) |
+| 1.324 | Dezembro 2026 | **Emenda (*proposta*), KAM-570: uma retenção legal segue as fichas que se juntam.** §3.202 nova: a função `platform.fichas_do_mesmo_cliente`, só para o `kamba_batch`. DDL na revisão `0200`. Número provisório: reservada a 1.330. | Equipa KAMBÁ (redigido por agente) |

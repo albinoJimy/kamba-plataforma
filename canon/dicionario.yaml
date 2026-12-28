@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.323"
+versao_dicionario: "1.324"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38123,6 +38123,21 @@ entradas:
       - "conversas_do_chatwoot_por_medir"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.202"
+    conceito: "As fichas de um cliente, juntas"
+    canonico: "platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)"
+    literais:
+      - "platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)"
+    nomes:
+      - "platform.fichas_do_mesmo_cliente"
+      - "p_tenant_id"
+      - "p_contactos"
+    nomes_nota:
+      - "contact_id"
+      - "contacts.merged_into"
+      - "kamba_batch"
+      - "contacts"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -41057,6 +41072,15 @@ tabelas:
     assinatura: "platform.autorizacao_retirar(uuid, text, text)"
     seccao: "3.194"
     conceito: "Retirar"
+  - nome: "fichas_do_mesmo_cliente"
+    esquema: "platform"
+    colunas:
+      - "p_tenant_id"
+      - "p_contactos"
+    aberta: false
+    assinatura: "platform.fichas_do_mesmo_cliente(p_tenant_id, p_contactos)"
+    seccao: "3.202"
+    conceito: "As fichas de um cliente, juntas"
 
 dominios:
   - coluna: "consent_event.purpose"

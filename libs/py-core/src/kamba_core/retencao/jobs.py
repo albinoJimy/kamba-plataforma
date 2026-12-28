@@ -34,7 +34,7 @@ execucao: um hold aplicado a meio de uma corrida longa e visto pela unidade
 seguinte. Um hold de tenant retem a unidade inteira, e um hold de contacto tambem:
 as linhas escritas antes de duas fichas do mesmo cliente se juntarem ficam com o
 `contact_id` da antiga, e filtrar pelo do hold apagava-as (KAM-564). So a
-`media_assets` ainda filtra pelo contacto. Numa particao, qualquer hold de um tenant presente retem
+`media_assets` filtra pelo contacto, com as fichas que se juntaram a ele (KAM-570). Numa particao, qualquer hold de um tenant presente retem
 o `DROP`, e numa tabela sem tenant (a quarentena) qualquer hold activo retem a
 unidade. **Nunca** se copia uma linha retida para fora e de volta: e o caminho
 pelo qual uma purga reintroduzia dados que o *erasure ledger* ja tinha tirado.
@@ -728,7 +728,8 @@ class _Corrida:
         holds = self._holds(cursor)
         if holds.do_tenant(tenant):
             raise _Retida(purge_log.MOTIVO_HOLD_TENANT)
-        retidos = sorted(holds.contactos_de(tenant))
+        so_esta = hold.Holds(contactos={tenant: holds.contactos_de(tenant)})
+        retidos = sorted(hold.com_fichas_juntas(cursor, so_esta).contactos_de(tenant))
         cursor.execute(SQL_MIDIA_VENCIDA, (tenant, self.x.agora, retidos))
         vencidas = cursor.fetchall()
         objectos = [(str(a), ref, size) for a, ref, size in vencidas if ref]
@@ -949,7 +950,7 @@ def verificar_audio(abrir_ligacao: AbrirLigacao, agora: datetime) -> tuple[int, 
     ordem legal, e nao por falha da purga.
     """
     def ler(cursor: Any) -> tuple[int, int]:
-        holds = hold.ler(cursor)
+        holds = hold.com_fichas_juntas(cursor, hold.ler(cursor))
         contactos = sorted({c for cs in holds.contactos.values() for c in cs})
         cursor.execute(
             SQL_AUDIO_EM_VIOLACAO,

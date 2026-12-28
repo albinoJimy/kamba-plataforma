@@ -283,6 +283,7 @@ REV40 = "db/migrations/versions/0040_aceite_contratual.py"
 #: deu (`0042`): se mudar, muda esta constante e o nome do ficheiro, e o
 #: `--aplicaveis` apanha quem se esqueca dela.
 REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
+REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
 INDICE = "db/indice.py"
@@ -8778,6 +8779,16 @@ MUTACOES = [
      '                if False:\n'
      '                    raise _Retida(purge_log.MOTIVO_HOLD_TENANT)\n'
      '                if holds.contactos_de(tenant):'),
+    # KAM-570. Quem as mata: a `TestOsFicheirosDeFichasJuntas`.
+    ('retencao: o hold deixa de seguir a juncao de fichas', RET_HOLD,
+     '        contactos[tenant_id] = retidos | {str(c) for c in cursor.fetchone()[0]}',
+     '        contactos[tenant_id] = retidos'),
+    ('revisao 0200: a pergunta das fichas atravessa lojas', REV_FICHAS_JUNTAS,
+     "          PERFORM set_config('app.tenant_id', p_tenant_id::text, true);\n",
+     ''),
+    ('revisao 0200: so se segue a juncao num sentido', REV_FICHAS_JUNTAS,
+     ' ON k.contact_id = f.contacto OR k.merged_into = f.contacto\n',
+     ' ON k.merged_into = f.contacto\n'),
     # A mesma morte, pela decisao e nao pela instrucao.
     ('retencao: o hold le a primeira accao e nao a ultima', RET_HOLD,
      '           ORDER BY tenant_id, entity, entity_id, id DESC) AS ultima',

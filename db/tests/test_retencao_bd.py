@@ -568,6 +568,84 @@ class TestAsConversas(ComRetencao):
                       self.linhas_do_log(relatorio.execucao_id))
 
 
+class TestOsFicheirosDeFichasJuntas(ComRetencao):
+    """KAM-570: juntar fichas passa os ficheiros para a que fica, e o hold segue-os."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.loja = self.tenant()
+        # Tres fichas em cadeia: a primeira juntou-se a segunda, e essa a terceira.
+        self.fichas = [factories.contacto(self.cursor, self.loja) for _ in range(3)]
+        factories.fundir_contacto(self.cursor, self.loja, self.fichas[0], self.fichas[1])
+        factories.fundir_contacto(self.cursor, self.loja, self.fichas[1], self.fichas[2])
+        self.outro = factories.contacto(self.cursor, self.loja)
+        self.outra_loja = self.tenant()
+        self.alheio = factories.contacto(self.cursor, self.outra_loja)
+        self.conversas = {}
+        for loja, contacto in ((self.loja, self.fichas[2]), (self.loja, self.outro), (self.outra_loja, self.alheio)):
+            self.conversas[contacto] = str(uuid.uuid4())
+            self.cursor.execute(
+                "INSERT INTO platform.conversations (id, tenant_id, contact_id, channel_id) VALUES (%s, %s, %s, %s)",
+                (self.conversas[contacto], loja, contacto, factories.canal(self.cursor, loja)))
+
+    def _audio(self, tenant: str, contacto: str) -> None:
+        self.cursor.execute(
+            "INSERT INTO platform.media_assets (tenant_id, contact_id, conversation_id, wamid, media_id, classe, "
+            " estado, retain_until, criado_at) VALUES (%s, %s, %s, %s, %s, 'media_audio', 'pendente', "
+            " now() - interval '1 hour', now() - interval '80 hours')",
+            (tenant, contacto, self.conversas[contacto], f"wamid.{uuid.uuid4().hex}", f"media-{uuid.uuid4().hex}"))
+
+    def _audios(self, contacto: str) -> int:
+        self.cursor.execute("SELECT count(*) FROM platform.media_assets WHERE contact_id = %s", (contacto,))
+        return self.cursor.fetchone()[0]
+
+    def _hold(self, ficha: str, accao=hold.aplicar) -> None:
+        accao(self.cursor, tenant_id=self.loja, contact_id=ficha, actor_type="staff", actor_id="ensaio",
+              motivo_ref="processo-de-ensaio")
+
+    def _purgar(self) -> None:
+        class Armazenamento:
+            def delete(self, ctx, ref) -> None:
+                pass
+
+        self.assertEqual(jobs.executar(self.execucao("audio", storage=Armazenamento())).falhas, [])
+
+    def test_o_hold_em_qualquer_das_fichas_guarda_o_audio_e_so_o_dele(self) -> None:
+        for n, retida in enumerate(self.fichas):
+            with self.subTest(ficha=n):
+                self._hold(retida)
+                for loja, contacto in ((self.loja, self.fichas[2]), (self.loja, self.outro),
+                                       (self.outra_loja, self.alheio)):
+                    self._audio(loja, contacto)
+                fora = jobs.verificar_audio(lambda: LigacaoDeEnsaio(self.conexao), self.agora)
+                self._purgar()
+                self.assertEqual((self._audios(self.fichas[2]), self._audios(self.outro), self._audios(self.alheio)),
+                                 (1, 0, 0))
+                self.assertEqual(jobs.verificar_audio(lambda: LigacaoDeEnsaio(self.conexao), self.agora),
+                                 (fora[0] - 2, fora[1] - 2), "o retido nunca contou como falha")
+                self._hold(retida, hold.levantar)
+                self._purgar()
+                self.assertEqual(self._audios(self.fichas[2]), 0, "levantado o hold, sai")
+
+    def test_a_pergunta_nao_atravessa_lojas_e_repoe_o_contexto(self) -> None:
+        pergunta = "SELECT platform.fichas_do_mesmo_cliente(%s::uuid, %s::uuid[])"
+        factories.contexto(self.cursor, self.outra_loja)
+        self.cursor.execute(pergunta, (self.loja, [self.fichas[0]]))
+        self.assertEqual({str(c) for c in self.cursor.fetchone()[0]}, set(self.fichas))
+        self.cursor.execute("SELECT current_setting('app.tenant_id')")
+        self.assertEqual(self.cursor.fetchone()[0], self.outra_loja)
+        self.cursor.execute(pergunta, (self.outra_loja, [self.fichas[0]]))
+        self.assertEqual([str(c) for c in self.cursor.fetchone()[0]], [self.fichas[0]])
+
+    def test_so_o_lote_a_executa_e_continua_sem_ler_a_contacts(self) -> None:
+        self.cursor.execute(
+            "SELECT rolname::text FROM pg_roles WHERE rolname LIKE 'kamba\\_%%' AND has_function_privilege("
+            " rolname, 'platform.fichas_do_mesmo_cliente(uuid, uuid[])', 'EXECUTE') ORDER BY 1")
+        self.assertEqual([l[0] for l in self.cursor.fetchall()], ["kamba_batch", "kamba_migrator"])
+        self.cursor.execute("SELECT has_any_column_privilege('kamba_batch', 'platform.contacts', 'SELECT')")
+        self.assertFalse(self.cursor.fetchone()[0])
+
+
 class TestAsParticoes(ComRetencao):
     """Criterio 7: `DROP` de particao e criacao de M+1 e M+2.
 
