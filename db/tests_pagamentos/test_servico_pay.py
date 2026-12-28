@@ -169,6 +169,17 @@ class TestEmissao(ComServicoPay):
         self.assertEqual(feito[3], "emitida")
         self.assertEqual(self.envelopes("payment.reference_issued"), [[PRODUTOR]])
 
+    def test_a_encomenda_que_a_loja_aceitou_cobra_se_desde_a_aceitacao(self) -> None:
+        """KAM-432: o papel do servico le o instante, e e dele que se conta o prazo para pagar."""
+        aceite = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=3)
+        self.semente.execute(
+            "UPDATE platform.orders_mirror SET criado_at = criado_at - interval '10 hours', "
+            " confirmacao_dono = 'confirmada', confirmacao_dono_ate = now(), confirmacao_dono_at = %s WHERE id = %s",
+            (aceite, self.encomenda))
+        [linha] = self.correr(ENCOMENDA, self.encomenda)
+        self.assertIn(aceite, linha)
+        self.assertIn("confirmada", linha)
+
     def test_acima_do_tecto_o_insert_e_recusado(self) -> None:
         self.assertErroSql(
             VIOLACAO_DE_CHECK, self.app, INSERIR.sql,

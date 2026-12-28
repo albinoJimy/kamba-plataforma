@@ -46,6 +46,7 @@ import {
   RESPOSTAS_AO_OPERADOR,
   TENTATIVAS,
   type TratarDoEspelho,
+  clienteDaConferencia,
   clienteDaDecisao,
   clienteDaRetoma,
   lerComando,
@@ -91,7 +92,7 @@ import {
   destinatarioPelaIdentidade,
   envioPeloSaida,
 } from "@kamba/core-ts/resposta";
-import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba, isAmbiente } from "@kamba/core-ts/secrets";
+import { EnvSecretProvider, Secrets, cofreDoAtendimento, cofreDosTokensDoWaba, isAmbiente } from "@kamba/core-ts/secrets";
 import { baseDaGraphNoAmbiente } from "./graph_de_dev.ts";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 import pg from "pg";
@@ -330,6 +331,10 @@ export function notaDaJanelaFechada(template: string): string {
   return `A sua resposta não chegou ao cliente: a janela de 24 h do WhatsApp fechou. Para retomar a conversa é preciso um template (proposto: «${template}»).`;
 }
 
+/** A nota privada ao agente quando a passagem só abriu depois de a janela fechar (KAM-476). *Proposta*. */
+export const NOTA_DO_CLIENTE_POR_AVISAR =
+  "O cliente não foi avisado de que a conversa passou para si: a janela de 24 h do WhatsApp fechou. Só lhe pode responder quando ele voltar a escrever, ou com um template.";
+
 /**
  * A resposta do agente no Chatwoot ao cliente (KAM-343, corte 2): o `onHumanEvent` do
  * `Handoff`. Só a passagem cuja conversa no provedor é a do *callback*; com a janela
@@ -560,6 +565,8 @@ export interface Portas {
   readonly metricas: MetricasDoHnd;
   /** O envio pelo `Saida`. Sem ele (dev sem a KEK) a mensagem da passagem não sai. */
   readonly enviar?: EnviarResposta;
+  /** Pergunta ao AGR se o texto de uma passagem recuperada ainda é verdade (KAM-476). Sem ela sai o genérico. */
+  readonly conferir?: ReturnType<typeof clienteDaConferencia>;
   readonly log?: Logger;
 }
 
@@ -704,10 +711,10 @@ export function montagem(
    * em `waiting`, mas fora do relógio das 24 h, que só pausa `humano`); revê-se com um
    * reconciliador de `waiting` com a conversa em `bot`, ou com a passagem por fila.
    */
-  function depoisDeAberta(pedido: PedidoDaPassagem & { readonly mensagem?: string }, aberto: HandoffAberto): Promise<void> {
+  function depoisDeAberta(pedido: PedidoDaPassagem, aberto: HandoffAberto): Promise<void> {
     return seguir(mudarEDizer(pedido, aberto));
   }
-  async function mudarEDizer(pedido: PedidoDaPassagem & { readonly mensagem?: string }, aberto: HandoffAberto) {
+  async function mudarEDizer(pedido: PedidoDaPassagem, aberto: HandoffAberto) {
     // Duas tentativas: a primeira pode falhar so por esperar por uma ligacao livre (2 s).
     // Repetir e seguro, porque `humano + handoff_pedido` nao tem efeito.
     for (let tentativa = 1; tentativa <= 2; tentativa += 1) {
@@ -1018,9 +1025,9 @@ async function repetirMensagem(
  *   passagem ainda sem conversa lá (degradada) espera pela reabertura.
  * - `abertura/<handoff_id>`, corte 3: reabre a passagem degradada se a conversa ainda
  *   espera por alguém (`pausada` ou `humano`), põe-na em `humano` e manda o «humano a
- *   caminho». Numa loja sem o atendimento configurado (KAM-447) levanta, e a conversa que estava em
- *   `humano` passa a esperar em `pausada`. Se o cliente voltou ao assistente, ou se há uma passagem mais nova na conversa,
- *   não a reabre (KAM-459). A passagem reaberta **fica** `degraded`: nunca `waiting` sem um `interrupt()` no AGR à espera dela.
+ *   caminho», ou o texto que ficou na base com a passagem, se ainda for verdade (KAM-476). Numa loja sem o
+ *   atendimento configurado (KAM-447) levanta, e a conversa que estava em `humano` passa a esperar em
+ *   `pausada`. Se o cliente voltou ao assistente, ou se há uma passagem mais nova na conversa, não a reabre (KAM-459). A passagem reaberta **fica** `degraded`: nunca `waiting` sem um `interrupt()` no AGR à espera dela.
  * - `aberta/<handoff_id>`, KAM-333: a passagem tem conversa no provedor; espelha a mensagem
  *   do cliente que a pediu e põe a conversa à vista dos agentes.
  * - `expirado/<handoff_id>/<hora>`, critérios 5 e 6: a volta do lote achou a passagem
@@ -1039,7 +1046,7 @@ export async function tratarDoEspelho(
   jobId: string,
   carga: Readonly<Record<string, unknown>>,
   com: Com,
-  p: Pick<Portas, "enviar" | "fila" | "log">,
+  p: Pick<Portas, "enviar" | "fila" | "log" | "conferir">,
   abrir?: (pedido: PedidoDaPassagem) => Promise<HandoffAberto>,
 ): Promise<void> {
   const tenantId = texto(carga.tenant_id);
@@ -1147,13 +1154,15 @@ export async function tratarDoEspelho(
   if (!jobId.startsWith("abertura")) return;
   const handoffId = texto(carga.handoff_id);
   if (handoffId === null) return;
-  const linha = await com(tenantId, async (m) => {
-    const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string; substituida?: boolean }>(
-      SQL_CONVERSA_DA_REABERTURA,
-      [tenantId, handoffId],
-    );
-    return rows[0];
-  });
+  const ler = () =>
+    com(tenantId, async (m) => {
+      const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string; substituida?: boolean }>(
+        SQL_CONVERSA_DA_REABERTURA,
+        [tenantId, handoffId],
+      );
+      return rows[0];
+    });
+  const linha = await ler();
   if (linha === undefined) return; // ja nao esta degradada
   if (linha.substituida === true) {
     await com(tenantId, (m) => m.handoff.close(handoffId, "cancelled"));
@@ -1202,10 +1211,58 @@ export async function tratarDoEspelho(
   }
   const enviar = p.enviar;
   if (enviar === undefined) return;
+  const mensagem = await textoDaRecuperada(tenantId, handoffId, com, p);
+  // A confirmação no AGR pode demorar. Se entretanto o colega fechou a passagem, o cliente voltou ao assistente
+  // ou pediu outra, «um colega vai falar consigo» já não é verdade.
+  const agora = await ler();
+  if (agora === undefined || agora.substituida === true || agora.mode !== "humano") {
+    p.log?.info({ outcome: "mensagem_da_passagem_sem_efeito", tenant_id: tenantId });
+    return;
+  }
+  if (await parouNaPassagem(com, tenantId, handoffId)) {
+    p.log?.info({ outcome: "mensagem_da_passagem_depois_do_parar", tenant_id: tenantId });
+    return;
+  }
+  const passagem = { tenantId, contactId: linha.contact_id, conversationId: linha.conversation_id, handoffId };
+  let r: Awaited<ReturnType<EnviarResposta>> | null = null;
+  // Se levantar, a fila repete o *job* inteiro: o texto continua na base, e a chave não deixa sair dois.
   const saiu = await com(tenantId, (m) =>
-    mensagemDaPassagem({ tenantId, contactId: linha.contact_id, conversationId: linha.conversation_id, handoffId }, m.bd, enviar),
+    mensagemDaPassagem({ ...passagem, ...(mensagem === null ? {} : { mensagem }) }, m.bd, async (pedido) => (r = await enviar(pedido))),
   );
-  if (!saiu) p.log?.warn({ outcome: "mensagem_da_passagem_nao_saiu", tenant_id: tenantId });
+  if (!saiu) {
+    p.log?.warn({ outcome: "mensagem_da_passagem_nao_saiu", tenant_id: tenantId });
+    if (janelaFechada(r)) await com(tenantId, (m) => m.handoff.notaNaConversa(tenantId, externo, NOTA_DO_CLIENTE_POR_AVISAR));
+  }
+  await com(tenantId, (m) => m.handoff.largarMensagem(tenantId, handoffId));
+}
+
+const janelaFechada = (r: Awaited<ReturnType<EnviarResposta>> | null): boolean => r !== null && !r.ok && r.motivo === "WINDOW_CLOSED";
+
+/**
+ * O texto com que a passagem foi pedida, se ainda for verdade (KAM-476). `null` é o genérico: não tinha texto
+ * próprio, ou veio de um evento e o AGR já não o confirma. O que o cliente pediu ele mesmo não tem evento, e
+ * não há nada a confirmar.
+ *
+ * shortcut: com o AGR em baixo nesse instante sai o genérico, e não se espera por ele, porque a conversa já
+ * está aberta e o colega vê o motivo no resumo; rever se `texto_da_passagem_por_confirmar` aparecer no registo.
+ */
+async function textoDaRecuperada(
+  tenantId: string,
+  handoffId: string,
+  com: Com,
+  p: Pick<Portas, "conferir" | "log">,
+): Promise<string | null> {
+  const guardada = await com(tenantId, (m) => m.handoff.mensagemGuardada(tenantId, handoffId));
+  if (guardada === null) return null;
+  const { mensagem, eventId } = guardada;
+  if (eventId === null) return mensagem;
+  try {
+    if (await p.conferir?.({ tenantId, eventId, mensagem })) return mensagem;
+    p.log?.info({ outcome: "texto_da_passagem_ja_nao_vale", tenant_id: tenantId });
+  } catch (erro) {
+    p.log?.warn({ outcome: "texto_da_passagem_por_confirmar", tenant_id: tenantId, error_code: codigoDoErro(erro) });
+  }
+  return null;
 }
 
 /**
@@ -1412,7 +1469,15 @@ async function principal(): Promise<void> {
   if (!isAmbiente(ambiente)) throw new Error("KAMBA_ENV fora de dev/staging/prod");
   // KAM-332: o token de cada WABA pelo projecto Doppler dele, se o token de
   // leitura estiver no ambiente; sem ele, o cofre do ambiente, como antes.
-  const { cofre: provider } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente }), env: process.env });
+  const { cofre: comWaba } = await cofreDosTokensDoWaba({ base: new EnvSecretProvider({ ambiente }), env: process.env });
+  // KAM-448: e os três segredos do atendimento de cada loja pelo projecto deles, pela mesma regra.
+  const { cofre: provider, semProjecto } = await cofreDoAtendimento({
+    base: comWaba,
+    env: process.env,
+    aoMudar: (codigo) =>
+      codigo === null ? log.info({ outcome: "atendimento_legivel" }) : log.warn({ outcome: "atendimento_ilegivel", error_code: codigo }),
+  });
+  log.info({ outcome: semProjecto === null ? "atendimento_pelo_projecto" : "atendimento_pelo_ambiente" });
   const cofre = await Secrets.arrancar({
     servico: SERVICE,
     provider,
@@ -1435,10 +1500,12 @@ async function principal(): Promise<void> {
     ambiente === "dev" && base === undefined ? undefined : await envioDoHnd(pool, cofre, ambiente, log, base);
   const fila = criarFilaDoEspelho(exigir("KAMBA_QUEUE_URL"));
   const callback = exigir("KAMBA_HND_CALLBACK_URL").replace(/\/+$/, "");
+  const agr = exigir("KAMBA_AGR_URL").replace(/\/+$/, "");
   const montada = montagem(pool, {
     cofre,
     chatwoot: exigir("KAMBA_CHATWOOT_URL"),
-    agr: exigir("KAMBA_AGR_URL").replace(/\/+$/, ""),
+    agr,
+    conferir: clienteDaConferencia({ agr, credencial: () => cofre.get(SEGREDO_DA_API) }), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
     saida: (t) => `${callback}/hnd/callback/${t}`,
     fila,
     metricas: METRICAS_DO_HND,

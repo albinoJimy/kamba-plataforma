@@ -31,8 +31,10 @@ NAO_DESVIAM = {
     "instalacao": "nada se confirma",
     "lembretes": "marcacoes, e nao encomendas",
     "passagem_falhada": "nao compra",
+    "pesquisa_por_descricao": "nao compra: ve o artigo e nao confirma",
     "releitura": "nao compra: os produtos dela estao pausados",
     "resposta_no_painel": "desvia ela propria, porque escreve como o ficticio",
+    "aprovacao_do_dono": "desvia ela propria, porque responde como o ficticio",
 }
 
 
@@ -279,7 +281,7 @@ class TestDesvio(unittest.TestCase):
         self.assertGreater(len(medicoes), 20)
         inteiras = {n for n, t in medicoes.items() if re.search(r'LACO_DO_G2, "    with dono_desviado\(\):', t)}
         self.assertEqual(set(medicoes) - inteiras, set(NAO_DESVIAM))
-        for nome in ("segunda_pessoa", "numerario", "resposta_no_painel", "assistente_no_painel"):
+        for nome in ("segunda_pessoa", "numerario", "resposta_no_painel", "assistente_no_painel", "aprovacao_do_dono"):
             self.assertRegex(medicoes[nome], r"with dono_desviado\(\)( as desvio)?:")
 
 

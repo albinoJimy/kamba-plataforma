@@ -69,7 +69,7 @@ class ComDosMeios(ComDaLoja):
         self.desligado = False
         #: `None` antes de haver encomenda; depois, o meio dela.
         self.da_encomenda: str | None = None
-        self.em_curso = False
+        self.em_curso = ""
         #: O meio com que a encomenda ja existia, se o COM a criou sem o dizer.
         self.meio_da_repeticao: str | None = None
 
@@ -121,7 +121,7 @@ class ComDosMeios(ComDaLoja):
         meio = corpo.get("meio")
         mudou = meio is not None and meio != self.da_encomenda
         if mudou:
-            recusa = self._recusa("pagamento_em_curso") if self.em_curso else self._serve(meio)
+            recusa = self._recusa(self.em_curso) if self.em_curso else self._serve(meio)
             if recusa is not None:
                 return recusa
             self.da_encomenda = meio
@@ -463,10 +463,11 @@ class TestMudar(ComMeios):
 
     def test_quando_ja_nao_se_muda_oferece_o_colega(self) -> None:
         ids = self.encomendar("transferencia")
-        self.com.em_curso = True
-        self.toca(ids[1])
-        self.assertEqual(self.texto, T["ja_nao_muda"])
-        self.assertEqual(self.ids, ["falar_com_humano"])
+        for motivo, texto in (("pagamento_em_curso", "ja_nao_muda"), ("por_aceitar", "por_aceitar")):
+            self.com.em_curso = motivo
+            self.toca(ids[1])
+            self.assertEqual(self.texto, T[texto])
+            self.assertEqual(self.ids, ["falar_com_humano"])
 
     def test_o_com_em_baixo_repete_uma_vez_e_depois_diz_se(self) -> None:
         """Ramo transitorio."""

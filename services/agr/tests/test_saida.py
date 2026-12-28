@@ -302,6 +302,9 @@ class TestTitulosDosBotoes(unittest.TestCase):
             f"{saida.PREFIXO_DE_DESISTIR}K7PX2QA9",
             f"{saida.PREFIXO_DO_SIM}K7PX2QA9",
             f"{saida.PREFIXO_DE_MANTER_ENCOMENDA}K7PX2QA9",
+            # KAM-432: a resposta do dono a um pedido por aceitar.
+            f"{saida.PREFIXO_DE_ACEITAR}7c1d5e3a-2b4f-4a6c-8d0e-1f2a3b4c5d6e",
+            f"{saida.PREFIXO_DE_RECUSAR}7c1d5e3a-2b4f-4a6c-8d0e-1f2a3b4c5d6e",
             # KAM-387: uma categoria da loja.
             f"{saida.PREFIXO_DA_CATEGORIA}moda",
             # KAM-413: seguir com o carrinho.
@@ -361,6 +364,9 @@ class TestTitulosDosBotoes(unittest.TestCase):
                 saida.PREFIXO_DE_DESISTIR,
                 saida.PREFIXO_DO_SIM,
                 saida.PREFIXO_DE_MANTER_ENCOMENDA,
+                # KAM-432: a loja aceita ou recusa um pedido.
+                saida.PREFIXO_DE_ACEITAR,
+                saida.PREFIXO_DE_RECUSAR,
             },
         )
         # O prefixo sozinho nao e botao.

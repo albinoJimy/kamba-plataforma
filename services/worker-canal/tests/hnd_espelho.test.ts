@@ -12,7 +12,7 @@ import { test } from "node:test";
 import { AtendimentoPorConfigurarError, ProvedorIndisponivelError, TENTATIVAS, type FilaDoEspelhoBullmq, type HumanEvent } from "@kamba/core-ts/hnd";
 import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
-import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
+import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_PAROU_NA_PASSAGEM, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
 
 import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
 import {
@@ -21,6 +21,7 @@ import {
   METRICAS_DO_HND,
   MSG_HUMANO_A_CAMINHO,
   MSG_PAUSADA_POR_ABUSO,
+  NOTA_DO_CLIENTE_POR_AVISAR,
   NOTA_DO_PARAR,
   RESUMO_DO_TECTO,
   MSG_ASSISTENTE_FALHOU,
@@ -91,8 +92,18 @@ function montagemFalsa(
   modo: string | null,
   desfechoDoEspelho = "espelhada",
   expirada: { conversationId: string; estado: string } | null = { conversationId: V, estado: "timeout" },
-  { ganhou = true, substituida = false, aoReabrir }: { ganhou?: boolean; substituida?: boolean; aoReabrir?: Error } = {},
+  { ganhou = true, substituida = false, aoReabrir, guardada = null, parou = () => false, depois }: {
+    ganhou?: boolean;
+    substituida?: boolean;
+    aoReabrir?: Error;
+    guardada?: { mensagem: string; eventId: string | null } | null;
+    parou?: () => boolean;
+    /** O que se lê na segunda leitura, depois de perguntar ao AGR. */
+    depois?: { modo?: string | null; substituida?: boolean };
+  } = {},
 ) {
+  let texto = guardada;
+  let leituras = 0;
   const feito: string[] = [];
   const alvos: unknown[] = [];
   const m = {
@@ -120,6 +131,14 @@ function montagemFalsa(
       close: async (_id: string, outcome: string) => {
         feito.push(`close:${outcome}`);
       },
+      mensagemGuardada: async () => texto,
+      largarMensagem: async () => {
+        if (texto !== null) feito.push("largar");
+        texto = null;
+      },
+      notaNaConversa: async (_t: string, externo: string, nota: string) => {
+        feito.push(`nota:${externo}:${nota}`);
+      },
     },
     maquina: {
       disparar: async (alvo: unknown, gatilho: string, seguinte?: string) => {
@@ -130,8 +149,15 @@ function montagemFalsa(
     },
     bd: {
       query: async (sql: string) => {
-        if (sql.includes("c.mode")) return { rows: modo === null ? [] : [{ conversation_id: V, contact_id: C, mode: modo, substituida }] };
+        if (sql.includes("c.mode")) {
+          leituras += 1;
+          const segunda = leituras > 1;
+          const agora = !segunda ? modo : depois?.modo !== undefined ? depois.modo : "humano";
+          const outra = segunda && depois?.substituida !== undefined ? depois.substituida : substituida;
+          return { rows: agora === null ? [] : [{ conversation_id: V, contact_id: C, mode: agora, substituida: outra }] };
+        }
         if (sql === SQL_MODO_DA_CONVERSA) return { rows: [{ mode: modo }] };
+        if (sql === SQL_PAROU_NA_PASSAGEM) return { rows: [{ parou: parou() }] };
         if (sql.includes("tc.phone_number_id")) return { rows: [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] };
         return { rows: [] };
       },
@@ -179,6 +205,96 @@ test("**a reabertura de uma conversa pausada pe-la em humano e avisa o cliente**
   assert.equal(enviados[0]?.doBot, false);
   assert.equal(enviados[0]?.idempotencyKey, "hnd:h1:msg");
   assert.equal(enviados[0]?.corpo.tipo === "texto" && enviados[0].corpo.texto, MSG_HUMANO_A_CAMINHO);
+});
+
+const FALTA = "Falta um artigo do seu pedido. Um colega da loja vai falar consigo.";
+const EVENTO = "44444444-4444-4444-8444-444444444444";
+const ABERTURA = { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" };
+const textoDe = (p: Pedido | undefined): string | null => (p?.corpo.tipo === "texto" ? p.corpo.texto : null);
+
+test("**a passagem recuperada sai com o texto com que foi pedida, uma vez** (KAM-476)", async () => {
+  const { feito, com } = montagemFalsa("pausada", undefined, undefined, { guardada: { mensagem: FALTA, eventId: EVENTO } });
+  const { enviados, enviar } = enviador();
+  const perguntas: unknown[] = [];
+  const conferir = async (p: unknown) => (perguntas.push(p), true);
+  const registado: unknown[] = [];
+  const log = { info: (c: unknown) => registado.push(c), warn: (c: unknown) => registado.push(c), error: (c: unknown) => registado.push(c) };
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir, log: log as never });
+  assert.deepEqual(enviados.map((p) => [textoDe(p), p.idempotencyKey, p.doBot]), [[FALTA, "hnd:h1:msg", false]]);
+  assert.deepEqual(perguntas, [{ tenantId: T, eventId: EVENTO, mensagem: FALTA }]);
+  assert.deepEqual(feito, ["reabrir", "handoff_pedido", "largar"]);
+  assert.equal(JSON.stringify(registado).includes("Falta um artigo"), false, "o texto nao vai ao registo");
+
+  // A fila que repete o job reabre outra vez: a chave é a mesma, e é ela que não deixa sair dois.
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir });
+  assert.deepEqual(new Set(enviados.map((p) => p.idempotencyKey)), new Set(["hnd:h1:msg"]));
+});
+
+test("**o texto que deixou de ser verdade, ou que ninguem confirma, da lugar ao generico** (KAM-476)", async () => {
+  const casos: [string, (() => Promise<boolean>) | undefined, string][] = [
+    ["a falta resolveu-se", async () => false, "texto_da_passagem_ja_nao_vale"],
+    ["o AGR em baixo", async () => { throw new Error("x"); }, "texto_da_passagem_por_confirmar"],
+    ["sem quem pergunte", undefined, "texto_da_passagem_ja_nao_vale"],
+  ];
+  for (const [nome, conferir, desfecho] of casos) {
+    const { feito, com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: EVENTO } });
+    const { enviados, enviar } = enviador();
+    const r = registo();
+    await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, ...(conferir && { conferir }), log: r.log as never });
+    assert.deepEqual(enviados.map(textoDe), [MSG_HUMANO_A_CAMINHO], nome);
+    assert.equal(feito.at(-1), "largar", nome);
+    assert.equal(JSON.stringify(r).includes(desfecho), true, nome);
+  }
+});
+
+test("o texto de uma passagem que o cliente pediu nao se confere (KAM-476)", async () => {
+  const { com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: null } });
+  const { enviados, enviar } = enviador();
+  const conferir = async () => assert.fail("nao ha evento a conferir");
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir });
+  assert.deepEqual(enviados.map(textoDe), [FALTA]);
+});
+
+test("**quem disse PARAR enquanto o AGR confirmava nao recebe o texto** (KAM-476)", async () => {
+  let parou = false;
+  const { com } = montagemFalsa("humano", undefined, undefined, {
+    guardada: { mensagem: FALTA, eventId: EVENTO },
+    parou: () => parou,
+  });
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir: async () => (parou = true) });
+  assert.equal(enviados.length, 0);
+});
+
+test("**o que mudou enquanto o AGR confirmava tambem cala o texto** (KAM-476)", async () => {
+  const casos = { "o colega fechou": { modo: null }, "voltou ao assistente": { modo: "bot" }, "pediu outra": { substituida: true } };
+  for (const [nome, depois] of Object.entries(casos)) {
+    const { com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: EVENTO }, depois });
+    const { enviados, enviar } = enviador();
+    await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar, conferir: async () => true });
+    assert.equal(enviados.length, 0, nome);
+  }
+});
+
+test("**com a janela fechada o colega le que o cliente nao foi avisado** (KAM-476)", async () => {
+  const { feito, com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: null } });
+  const recusa = (motivo: string) => async () => ({ ok: false, motivo }) as Resultado;
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar: recusa("WINDOW_CLOSED") });
+  assert.deepEqual(feito, ["reabrir", `nota:cw-9:${NOTA_DO_CLIENTE_POR_AVISAR}`, "largar"]);
+  // Outra recusa não é a janela: a nota mentia.
+  const outra = montagemFalsa("humano");
+  await tratarDoEspelho("abertura/h1", ABERTURA, outra.com, { fila: FILA, enviar: recusa("SEND_FAILED") });
+  assert.deepEqual(outra.feito, ["reabrir"]);
+});
+
+test("**um processo que cai antes de enviar deixa o texto guardado, e a repeticao manda-o** (KAM-476)", async () => {
+  const { feito, com } = montagemFalsa("humano", undefined, undefined, { guardada: { mensagem: FALTA, eventId: null } });
+  const cai = async () => { throw new Error("queda"); };
+  await assert.rejects(tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar: cai }));
+  assert.equal(feito.includes("largar"), false);
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar });
+  assert.deepEqual(enviados.map(textoDe), [FALTA]);
 });
 
 test("**o cliente que voltou ao assistente durante a reabertura nao recebe aviso, e o colega leva a nota** (KAM-459)", async () => {

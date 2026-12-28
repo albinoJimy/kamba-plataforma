@@ -10,6 +10,7 @@
 
 import type { Hono } from "hono";
 
+import { lerPorAceitar } from "./aprovacao.ts";
 import type { Actor, Resposta } from "./comercio.ts";
 import { CONFIRMACOES_PARADAS, escapar, jaRecebido, kz, moldura, NOMES_DOS_ESTADOS, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao, VALOR_POR_VER, valorPorVer } from "./pagina.ts";
 import { BOTAO_DA_PRONTA, botaoDoPasso, formularioDoPasso, GUIAO_DA_PREPARACAO, NOMES_DA_PREPARACAO, quando } from "./preparacao.ts";
@@ -95,7 +96,7 @@ function cartao(e: EncomendaDoDia, confirmaAqui: boolean): string {
 ${p?.atrasada === true ? '<p class="aviso">Passou do prazo da loja e ainda não está pronta.</p>' : ""}${e.comUmColega ? "<p>Um colega está a falar com este cliente.</p>" : ""}${seguinte}</div>`;
 }
 
-export function paginaDoDia(n: string, d: PainelDoDia, confirmaAqui: boolean): string {
+export function paginaDoDia(n: string, d: PainelDoDia, confirmaAqui: boolean, porAceitar = ""): string {
   const { encomendas, pagas, porPagar, emPreparacao } = d.contagens;
   const contagem = (valor: number, nome: string): string => `<div class="cartao"><strong>${valor}</strong><br>${nome}</div>`;
   const cartoes = [
@@ -108,14 +109,15 @@ export function paginaDoDia(n: string, d: PainelDoDia, confirmaAqui: boolean): s
   return moldura(
     n,
     "Hoje",
-    `<p>${escapar(d.dia.split("-").reverse().join("/"))}, hora de Luanda.</p><div class="contagens">${cartoes}</div>
+    `<p>${escapar(d.dia.split("-").reverse().join("/"))}, hora de Luanda.</p><div class="contagens">${cartoes}</div>${porAceitar}
 <h2>O que fazer a seguir</h2><p>Da mais antiga para a mais nova.</p>
 ${d.haMais ? `<p class="aviso">Mostram-se ${d.fila.length} encomendas. As outras aparecem à medida que estas saem.</p>` : ""}${d.fila.length === 0 ? "<p>Nenhuma encomenda espera pela loja.</p>" : fila}`,
     `<script nonce="${escapar(n)}">${GUIAO_DA_PREPARACAO}</script>`,
   );
 }
 
-export function rotasDoDia(app: Hono, { opcoes, metricas, falhou, sessaoDe }: ContextoDoPainel): void {
+export function rotasDoDia(app: Hono, contexto: ContextoDoPainel): void {
+  const { opcoes, metricas, falhou, sessaoDe } = contexto;
   app.get("/painel/dia", async (c) => {
     metricas.pedido("dia");
     const n = nonce();
@@ -133,6 +135,7 @@ export function rotasDoDia(app: Hono, { opcoes, metricas, falhou, sessaoDe }: Co
       falhou("dia", "indisponivel");
       return html(paginaIndisponivel(n), 503, n, sessao.renovar);
     }
-    return html(paginaDoDia(n, r.valor, opcoes.pagamento !== undefined), 200, n, sessao.renovar);
+    const porAceitar = await lerPorAceitar(contexto, sessao.s.tenantId, actor(sessao.s));
+    return html(paginaDoDia(n, r.valor, opcoes.pagamento !== undefined, porAceitar), 200, n, sessao.renovar);
   });
 }

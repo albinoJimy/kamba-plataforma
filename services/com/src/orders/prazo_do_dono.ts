@@ -7,8 +7,8 @@
  * kamba_app     expirarConfirmacao            uma a uma, no tenant dela: `expirada` + `cancelada`
  * ```
  *
- * A decisão continua a ser a `decidirPorSilencio` do `./owner_confirmation.ts`,
- * com os mesmos quinze minutos *proposta*; este ficheiro só lhe dá quem a corra.
+ * O prazo é o que a encomenda traz gravado, escolhido pela loja (KAM-432). Sem ele, os quinze
+ * minutos *proposta* do `./owner_confirmation.ts`.
  * Corre-o um `CronJob` de `staging` (`infra/k3s/staging/jobs.yaml`) de cinco em
  * cinco minutos, uma volta e sai — o de `prod` está descrito e por instalar
  * (`infra/k3s/prod/`, KAM-428).
@@ -32,7 +32,6 @@ import { SQL_PRAZOS_DO_DONO_VENCIDOS } from "./consultas.ts";
 import { ACTOR_DO_PAGAMENTO } from "./contrato.ts";
 import {
   MINUTOS_PARA_O_DONO,
-  decidirPorSilencio,
   expirarConfirmacao,
   type CancelamentoPeloDono,
 } from "./owner_confirmation.ts";
@@ -53,7 +52,8 @@ export interface PrazoVencido {
   readonly orderId: string;
   readonly tenantId: string;
   readonly version: number;
-  readonly pedidoEm: Date;
+  /** Até quando a loja tinha para responder. */
+  readonly ate: Date;
 }
 
 /** O que o varrimento precisa da base: duas portas, com dois papéis. */
@@ -99,7 +99,7 @@ function lida(linha: Record<string, unknown>): PrazoVencido {
     orderId: String(linha["id"]),
     tenantId: String(linha["tenant_id"]),
     version: Number(linha["version"]),
-    pedidoEm: new Date(String(linha["atualizado_at"])),
+    ate: new Date(linha["ate"] as string | Date),
   };
 }
 
@@ -135,10 +135,10 @@ export async function varrerPrazosDoDono(
   lote: number = LOTE_DO_PRAZO_DO_DONO,
 ): Promise<ResultadoDoPrazo> {
   const agora = porta.agora();
-  const limite = new Date(agora.getTime() - MINUTOS_PARA_O_DONO * 60_000);
   const linhas = (
     await porta.semTenant(SQL_PRAZOS_DO_DONO_VENCIDOS, [
-      limite.toISOString(),
+      MINUTOS_PARA_O_DONO,
+      agora.toISOString(),
       lote,
     ])
   ).map(lida);
@@ -146,9 +146,8 @@ export async function varrerPrazosDoDono(
   let conflitos = 0;
   let falhadas = 0;
   for (const p of linhas) {
-    // A leitura já filtrou pelo prazo; a decisão pura é a mesma regra, e é ela
-    // que manda. Com o lembrete dado por enviado, o que sobra é «expirar».
-    if (decidirPorSilencio(p.pedidoEm, agora, true) !== "expirar") continue;
+    // A leitura já filtrou pelo prazo, com o relógio que se lhe deu. Aqui confere-se.
+    if (p.ate > agora) continue;
     let d: Desfecho;
     try {
       d = desfecho(

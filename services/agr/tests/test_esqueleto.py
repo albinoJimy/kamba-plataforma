@@ -266,11 +266,12 @@ ANTES: dict[str, frozenset[tuple[str, str, str | None]]] = {
             ("validate", "handoff_prepare", "human"),
         }
     ),
-    "dono": frozenset(  # 39
+    "dono": frozenset(  # 40
         {
             (START, "ingest", None),
             ("ask_repeat", "send", None),
             ("classify", "compose", "orcamento"),
+            ("classify", "confirm", "aprovacao"),
             ("classify", "confirm", "catalogo"),
             ("classify", "confirm", "confirm"),
             ("classify", "confirm", "modulos"),
@@ -325,7 +326,7 @@ class TestArestasDerivadas(unittest.TestCase):
 
     def test_as_contagens_por_banda(self) -> None:
         """O esqueleto, as saidas do `classify` e as dos nos de trabalho; a soma fecha."""
-        for vertical, classify, trabalho in (("vendedor", 9, 16), ("servicos", 7, 13), ("dono", 10, 2)):
+        for vertical, classify, trabalho in (("vendedor", 9, 16), ("servicos", 7, 13), ("dono", 11, 2)):
             with self.subTest(vertical=vertical):
                 tabela = TABELAS[vertical]
                 arestas = tabela.ARESTAS

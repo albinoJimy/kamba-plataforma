@@ -952,6 +952,14 @@ TABELAS_PAINEL_DE_GESTAO = ("order_corrections",)
 #: Guarda nomes e nunca valores, e so o `kamba_batch` lhe chega.
 TABELAS_CREDENCIAIS_SEM_DONO = ("cofre_sem_dono",)
 
+#: O que a revisao da verificacao dos pagamentos (KAM-533) acrescenta, pelo nome.
+#:
+#: Tres tabelas: quando correu cada verificacao (`payment_checks`, sem tenant, duas linhas postas pela
+#: revisao), o ultimo elo do registo de cada cobranca (`payment_ledger_proofs`) e o que se encontrou
+#: (`payment_anomalies`), as duas de tenant com RLS `FORCE` pela `tenant_iso`. Escreve-as o
+#: `kamba_batch`; a visao de uma pessoa entra so pela `anomalia_marcar_vista`, e **ninguem apaga**.
+TABELAS_VERIFICACAO_DOS_PAGAMENTOS = ("payment_anomalies", "payment_checks", "payment_ledger_proofs")
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -998,12 +1006,19 @@ TABELAS = tuple(
         + TABELAS_PONTOS_DE_STOCK
         + TABELAS_PAINEL_DE_GESTAO
         + TABELAS_CREDENCIAIS_SEM_DONO
+        + TABELAS_VERIFICACAO_DOS_PAGAMENTOS
     )
 )
 
-#: O que existe em `platform` antes da revisao das credenciais sem dono (KAM-514), que e o topo da cadeia
-#: desde ela.
-TABELAS_ANTES_DAS_CREDENCIAIS_SEM_DONO = tuple(sorted(set(TABELAS) - set(TABELAS_CREDENCIAIS_SEM_DONO)))
+#: O que existe em `platform` antes da revisao da verificacao dos pagamentos (KAM-533), que e o topo da
+#: cadeia desde ela.
+TABELAS_ANTES_DA_VERIFICACAO = tuple(sorted(set(TABELAS) - set(TABELAS_VERIFICACAO_DOS_PAGAMENTOS)))
+
+#: O que existe em `platform` antes da revisao das credenciais sem dono (KAM-514).
+#: Deriva do de cima desde o KAM-533.
+TABELAS_ANTES_DAS_CREDENCIAIS_SEM_DONO = tuple(
+    sorted(set(TABELAS_ANTES_DA_VERIFICACAO) - set(TABELAS_CREDENCIAIS_SEM_DONO))
+)
 
 #: O que existe em `platform` antes da revisao do painel de gestao (KAM-411).
 #: Deriva do de cima desde o KAM-514.

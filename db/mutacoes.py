@@ -287,6 +287,8 @@ REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 INDICE = "db/indice.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
 IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
+IDX_DESCRICAO = "libs/py-core/src/kamba_core/idx/descricao.py"
+IDX_USOS = "libs/py-core/src/kamba_core/idx/usos.py"
 IDX_AJUDA = "libs/py-core/src/kamba_core/idx/ajuda.py"
 IDX_SUGESTOES = "libs/py-core/src/kamba_core/idx/sugestoes.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
@@ -467,7 +469,12 @@ REV_FICHA_POR_CORRIGIR = _revisao_por_glob("*_ficha_por_corrigir.py")
 #: KAM-503: o nome que espera por uma pessoa. O numero da revisao e provisorio.
 REV_REVER_NOMES = "db/migrations/versions/0151_rever_nomes.py"
 #: KAM-529: a limitacao que uma pessoa decide. O numero da revisao e provisorio.
+REV_MENSAGEM_DA_PASSAGEM = "db/migrations/versions/0175_mensagem_da_passagem.py"
 REV_LIMITACAO = "db/migrations/versions/0163_recurso_da_limitacao.py"
+#: KAM-533: a verificacao dos pagamentos. O numero da revisao e provisorio.
+REV_VERIFICACAO = "db/migrations/versions/0173_verificacao_dos_pagamentos.py"
+VERIFICACAO_TS = "services/com/src/payments/verificacao.ts"
+ANOMALIAS_COM_TS = "services/com/src/payments/anomalias.ts"
 NOMES_POR_REVER = "packages/core-ts/src/revisao/nomes.ts"
 PROCESSO_DE_LOTE_TS = "services/onboarding-web/src/lote/processo.ts"
 AVISOS_AO_DONO_DO_AGR = "services/agr/src/kamba_agr/eventos/ao_dono.py"
@@ -495,6 +502,10 @@ CANCELAMENTO_NO_COM = "services/com/src/cancelamento"
 #: KAM-411: o painel de gestao.
 REV_GESTAO = _revisao_por_glob("*_painel_de_gestao.py")
 GESTAO_NO_COM = "services/com/src/gestao"
+#: KAM-432: a resposta da loja a uma encomenda, antes de se cobrar.
+REV_CONFIRMACAO_DO_DONO = _revisao_por_glob("*_confirmacao_do_dono.py")
+APROVACAO_NO_COM = "services/com/src/aprovacao"
+APROVACAO_NO_AGR = "services/agr/src/kamba_agr/aprovacao_da_loja.py"
 CORRECCAO_NO_AGR = "services/agr/src/kamba_agr/tls/correccao.py"
 #: KAM-408: a saida e a entrega.
 REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
@@ -2231,8 +2242,8 @@ MUTACOES = [
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
     ("accao do registo: o dominio de action ganha um valor", REV_DA_ACCAO,
-     '    "\'order.address_view\'"\n',
-     '    "\'order.address_view\', \'tudo\'"\n'),
+     '    "\'order.owner_decide\'"\n',
+     '    "\'order.owner_decide\', \'tudo\'"\n'),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
@@ -9201,6 +9212,28 @@ MUTACOES = [
      "     AND v.publicado\n     AND {_ACTIVA}\n   GROUP BY", PRODUTOS),
     ("ajuda: a referencia mostra um artigo despublicado", IDX_AJUDA,
      "AND v.publicado AND lower(v.sku)", "AND lower(v.sku)", PRODUTOS),
+    # KAM-415, em `tests_produtos/test_descricao.py`: um palpite nunca se compra sozinho, nem mostra o que nao se vende.
+    ("descricao: o que se acha pelo uso vai como certo", IDX_DESCRICAO,
+     "            casam=True,\n            so_parecidos=True,\n", "            casam=True,\n            so_parecidos=False,\n", PRODUTOS),
+    ("descricao: mostra um artigo despublicado", IDX_DESCRICAO,
+     "AND d.visivel AND v.publicado AND {_ACTIVA}", "AND d.visivel AND {_ACTIVA}", PRODUTOS),
+    ("descricao: uma loja suspensa continua a responder", IDX_DESCRICAO,
+     "AND v.publicado AND {_ACTIVA}", "AND v.publicado", PRODUTOS),
+    ("descricao: o esgotado vem a frente", IDX_DESCRICAO,
+     '(_campo(linha, "stock_nivel", 7) == "esgotado", vistos[tipo], i, linha)', "(False, vistos[tipo], i, linha)", PRODUTOS),
+    ("descricao: o preco do pedido nao conta", IDX_DESCRICAO,
+     "cumprem or lidas, leitura.tipos", "lidas, leitura.tipos", PRODUTOS),
+    ("descricao: um artigo que so partilha uma palavra fica como certo", IDX_DESCRICAO,
+     "    do_nome = not leitura.descreve and (", "    do_nome = (True) and (", PRODUTOS),
+    ("descricao: uma loja acabada de importar passa sempre do tecto", IDX_DESCRICAO,
+     "        cursor.execute(SQL_SEM_CICLOS)\n", "", PRODUTOS),
+    ("descricao: o que o cliente recusa oferece-se", IDX_DESCRICAO,
+     "        if pedidos & set(usos.tipos_do_artigo(nome)) and usos.serve(leitura, nome)\n",
+     "        if pedidos & set(usos.tipos_do_artigo(nome))\n", PRODUTOS),
+    ("descricao: sem tempo de ler, um artigo errado volta a sair como certo", IDX_DESCRICAO,
+     "return replace(procura, so_parecidos=True) if procura.linhas and leitura.descreve else procura", "return procura", PRODUTOS),
+    ("descricao: uma leitura lenta deita fora a pesquisa que ja havia", "services/agr/src/kamba_agr/tls/idx.py",
+     "            return descricao.sem_leitura(texto, procura)\n        raise\n", "            raise\n        raise\n", PRODUTOS),
     # KAM-413, em `tests_produtos/test_sugestoes.py`: o que se sugere vende-se, e nao diz o que uma pessoa comprou.
     ("sugestoes: sugere um esgotado", IDX_SUGESTOES,
      "WHERE v.publicado AND v.stock_nivel <> 'esgotado' AND", "WHERE v.publicado AND", PRODUTOS),
@@ -10518,8 +10551,8 @@ export const MOVER_MORADAS =""",
      AGR_UNIT),
     # `test_uma_duvida_mais_nova_do_mesmo_rascunho_cala_esta`.
     ("encomenda incerta: duas duvidas dao duas respostas", "services/agr/src/kamba_agr/eventos/consumo.py",
-     '        if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):\n',
-     '        if False:\n',
+     '        if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):\n            return incertas.Plano()\n',
+     '',
      AGR_UNIT),
     # `test_o_numero_que_ja_se_disse_nao_se_repete`.
     ("encomenda incerta: o numero repete-se", "services/agr/src/kamba_agr/eventos/consumo.py",
@@ -10809,16 +10842,21 @@ export const MOVER_MORADAS =""",
      "tests_pagamentos"),
     # ------------------------------ KAM-526 (o botao do Assistente no painel)
     ("botao do painel: o que saiu no WhatsApp tambem serve", AG_MENSAGENS,
-     "     AND r.canal = 'painel'\n     AND r.entregue_at IS NOT NULL\n     AND r.botoes",
-     "     AND r.entregue_at IS NOT NULL\n     AND r.botoes",
+     "     AND r.canal = 'painel'\n     AND r.entregue_at IS NOT NULL\n     AND (coalesce(r.botoes",
+     "     AND r.entregue_at IS NOT NULL\n     AND (coalesce(r.botoes",
      AGR),
     ("botao do painel: serve antes de o dono o ver", AG_MENSAGENS,
-     "     AND r.entregue_at IS NOT NULL\n     AND r.botoes",
-     "     AND r.botoes",
+     "     AND r.entregue_at IS NOT NULL\n     AND (coalesce(r.botoes",
+     "     AND (coalesce(r.botoes",
      AGR),
     ("botao do painel: qualquer botao de uma resposta verdadeira", AG_MENSAGENS,
-     "     AND r.botoes @> %s::jsonb\n",
-     "     AND (r.botoes @> %s::jsonb OR true)\n",
+     "(coalesce(r.botoes, '[]'::jsonb) || coalesce(r.lista, '[]'::jsonb)) @> %s::jsonb\n",
+     "((coalesce(r.botoes, '[]'::jsonb) || coalesce(r.lista, '[]'::jsonb)) @> %s::jsonb OR true)\n",
+     AGR),
+    # `test_a_linha_de_uma_lista_conta_como_botao` (KAM-432).
+    ("botao do painel: a linha de uma lista nao se carrega", AG_MENSAGENS,
+     " || coalesce(r.lista, '[]'::jsonb)) @> %s",
+     ") @> %s",
      AGR),
     ("botao do painel: um cliente passa por dono", AG_MENSAGENS,
      "        WHERE c.tenant_id = r.tenant_id\n          AND c.contact_id = r.contact_id\n          AND c.papel = 'dono'\n",
@@ -11373,6 +11411,88 @@ export const MOVER_MORADAS =""",
     ("saida para entrega: por pagar e a caminho nao se diz que ja saiu", CANCELAR_NO_AGR,
      'saiu = encomenda.entrega == EM_TRANSITO or encomenda.estado == "em_entrega"',
      'saiu = encomenda.estado == "em_entrega"',
+     AGR_UNIT),
+    # ------------------------------ KAM-432 (a loja aceita a encomenda)
+    #
+    # `test_so_tem_o_instante_a_que_a_loja_aceitou`.
+    ('aprovacao: uma recusada com hora de aceitacao', REV_CONFIRMACAO_DO_DONO,
+     "CHECK (confirmacao_dono_at IS NULL OR confirmacao_dono = 'confirmada')",
+     "CHECK (confirmacao_dono_at IS NULL OR confirmacao_dono <> 'nao_aplicavel')",
+     "tests"),
+    # `test_recusa_se_ha_uma_encomenda_com_o_prazo_da_loja`.
+    ('aprovacao: a descida perde o prazo', REV_CONFIRMACAO_DO_DONO,
+     '    if encomendas or auditadas:\n',
+     '    if auditadas:\n',
+     "tests"),
+    # `test_a_encomenda_que_a_loja_aceitou_cobra_se_desde_a_aceitacao`.
+    ('aprovacao: o servico de pagamentos nao le quando a loja aceitou', REV_CONFIRMACAO_DO_DONO,
+     '    op.execute(f"GRANT SELECT (confirmacao_dono_at) ON {ENCOMENDAS} TO kamba_pay_encomendas")\n',
+     '',
+     "tests_pagamentos"),
+    # `test_com_a_flag_desligada_nada_muda` corre o inverso; aqui, a criacao inteira caia com 500.
+    ('aprovacao: a definicao le-se pela porta que recusa leituras', f"{APROVACAO_NO_COM}/prazo.ts",
+     'lerDefinicoes(leitor(e), ',
+     'lerDefinicoes((e as Encomendas).emitir, ',
+     "tests_entrada"),
+    # `test_a_loja_que_nao_escolheu_vende_como_antes`.
+    ('aprovacao: a loja que nao escolheu tambem espera', f"{APROVACAO_NO_COM}/prazo.ts",
+     'aprovar?.valor !== true) return null;',
+     'aprovar === undefined) return null;',
+     "tests_entrada"),
+    # `test_aceite_reserva_e_deixa_cobrar_uma_so_vez`.
+    ('aprovacao: aceite sem deixar cobrar', f"{APROVACAO_NO_COM}/decidir.ts",
+     '  await emitir(e.emitir, e.ctx.tenantId, { ...EMISSOES.aceite, orderId, payload: payloadDeAceitePelaLoja(orderId) });\n',
+     '',
+     "tests_entrada"),
+    # `test_o_telefone_e_o_painel_ao_mesmo_tempo_so_um_decide`: a segunda resposta passava por cima.
+    ('aprovacao: a segunda resposta vale', f"{APROVACAO_NO_COM}/decidir.ts",
+     """  const espera = linha["estado"] === "criada" && linha["confirmacao_dono"] === "pendente";""",
+     """  const espera = linha["estado"] === "criada";""",
+     "tests_entrada"),
+    # `test_aceite_sem_stock_cancela_e_nao_cobra`.
+    ('aprovacao: aceite sem stock cobra-se', f"{APROVACAO_NO_COM}/decidir.ts",
+     '  if (reservar && !(await reservou(e, orderId, linha))) {',
+     '  if (reservar && !(await reservou(e, orderId, linha)) && false) {',
+     "tests_entrada"),
+    # `test_so_o_dono_desta_loja_responde`.
+    ('aprovacao: qualquer cliente aceita pela loja', f"{APROVACAO_NO_COM}/consultas.ts",
+     "contact_id = $2 AND papel = 'dono' AND",
+     "contact_id = $2 AND",
+     "tests_entrada"),
+    # `test_a_que_traz_o_prazo_da_loja_acaba_nesse_e_nao_nos_quinze_minutos`.
+    ('aprovacao: o prazo da loja nao conta', "services/com/src/orders/consultas.ts",
+     'coalesce(confirmacao_dono_ate, atualizado_at + make_interval(mins => $1)) AS ate',
+     'atualizado_at + make_interval(mins => $1) AS ate',
+     "tests_encomendas"),
+    # `test_a_que_a_loja_aceitou_conta_da_aceitacao`.
+    ('aprovacao: aceite tarde, cancela-se logo', "services/com/src/orders/consultas.ts",
+     'coalesce(o.confirmacao_dono_at, o.criado_at) <= $1',
+     'o.criado_at <= $1',
+     "tests_encomendas"),
+    # `test_nao_espera_pelo_dono_que_responde_a_um_cliente`.
+    ('aprovacao: o pedido espera pelo dono ocupado', "services/agr/src/kamba_agr/eventos/ao_dono.py",
+     "AND estado = 'criada' AND confirmacao_dono = 'pendente'\n     AND confirmacao_dono_ate IS NOT NULL",
+     "AND estado = 'criada' AND confirmacao_dono = 'x'\n     AND confirmacao_dono_ate IS NOT NULL",
+     "tests_agr"),
+    # Um «aceitar» com mais alguma coisa nao responde por ninguem.
+    ('aprovacao: uma frase com «aceitar» no meio aceita', APROVACAO_NO_AGR,
+     'achada = _ESCRITA.fullmatch(_limpo(texto))',
+     'achada = _ESCRITA.search(_limpo(texto))',
+     AGR_UNIT),
+    # `test_o_prazo_de_pagar_conta_do_mesmo_instante_que_a_reserva`: com 72 horas, nada se cobrava.
+    ('aprovacao: a hora da aceitacao nao e a da reserva', f"{APROVACAO_NO_COM}/consultas.ts",
+     "confirmacao_dono_at = now(), atualizado_at",
+     "confirmacao_dono_at = clock_timestamp(), atualizado_at",
+     "tests_entrada"),
+    # `test_so_se_corrige_depois_de_aceite`.
+    ('aprovacao: corrige-se a que ainda espera pela loja', "services/com/src/gestao/encomenda.ts",
+     '(l["confirmacao_dono"] === "pendente" ? "por_aceitar" : null)',
+     '(l["confirmacao_dono"] === "x" ? "por_aceitar" : null)',
+     "tests_entrada"),
+    # O segundo toque nao diz que aceitou agora.
+    ('aprovacao: o segundo toque diz que ficou aceite agora', APROVACAO_NO_AGR,
+     'resposta.desfecho if resposta.mudou else',
+     'resposta.desfecho if True else',
      AGR_UNIT),
     # ------------------------------ KAM-411 (painel de gestao)
     #
@@ -11952,6 +12072,73 @@ export const MOVER_MORADAS =""",
      "     AND opened_at > %s::timestamptz - interval '7 days'\n",
      '     AND %s::timestamptz IS NOT NULL\n',
      "tests_agr"),
+    # ------------------------------------------------------------- KAM-476
+    #
+    # `o texto de uma passagem que so abre mais tarde` (handoff.bd.test.ts). As do `hnd_servidor.ts` estao em
+    # `docs/evidencia/KAM-476.md` §4: o corredor nao tem suite do `worker-canal`.
+    ("motivo da passagem: o texto larga-se ao degradar", HND_PROVEDOR,
+     '        pedido.eventId === undefined ? null : (pedido.mensagem ?? null),\n',
+     '        null,\n',
+     "tests_handoff"),
+    ("motivo da passagem: o evento que a pediu perde-se", HND_PROVEDOR,
+     '        pedido.eventId ?? null,\n',
+     '        null,\n',
+     "tests_handoff"),
+    ("motivo da passagem: o texto fica na passagem fechada", REV_MENSAGEM_DA_PASSAGEM,
+     '          NEW.mensagem := NULL;\n',
+     '',
+     "tests_handoff"),
+    ("motivo da passagem: o texto fica depois de sair", HND_SQL,
+     '     SET mensagem = NULL, event_id = NULL\n',
+     '     SET event_id = NULL\n',
+     "tests_handoff"),
+    # `TestOArtigoEmFalta` (test_preparacao_da_encomenda.py), `TestAVerificacao` (test_encomenda_incerta.py) e
+    # `TestMensagemDaPassagem` (test_api_interna.py).
+    ("motivo da passagem: qualquer texto vale", CONSUMO_NO_AGR,
+     'hashlib.sha256(passagem.mensagem.encode("utf-8")).hexdigest() == mensagem_sha256\n',
+     'bool(passagem.mensagem)\n',
+     "agr_unit"),
+    ("motivo da passagem: vale depois de uma duvida mais nova", CONSUMO_NO_AGR,
+     '            if self._em_contexto(envelope.tenant_id, lambda cursor: incertas.ha_mais_nova(cursor, envelope)):\n                return []\n',
+     '',
+     "agr_unit"),
+    ("motivo da passagem: o pedido nao diz o evento", CONSUMO_NO_AGR,
+     '                event_id=envelope.id,\n            )\n        except ConversaPausadaPelaPlataforma:',
+     '            )\n        except ConversaPausadaPelaPlataforma:',
+     "agr_unit"),
+    ("motivo da passagem: sem se saber diz-se que vale", AG_API,
+     'return JSONResponse({"outcome": "consumidor_por_ligar"}, status_code=503)\n        try:\n            vale =',
+     'return JSONResponse({"vale": True}, status_code=200)\n        try:\n            vale =',
+     "agr_unit"),
+    # ------------------------------------------------------------- KAM-533
+    ("pagamentos: o lote nao consegue recalcular um elo", REV_VERIFICACAO,
+     'op.execute(f"GRANT EXECUTE ON FUNCTION {INSTANTE} TO kamba_batch")',
+     "pass",
+     "tests_entrada"),
+    ("pagamentos: uma cobranca paga sem eventos escapa", REV_VERIFICACAO,
+     "WHERE c.estado <> 'iniciada' OR EXISTS",
+     "WHERE EXISTS",
+     "tests_entrada"),
+    ("pagamentos: a prova para no primeiro corte", VERIFICACAO_TS,
+     "OR EXISTS (SELECT 1 FROM platform.payment_anomalies a",
+     "OR false AND EXISTS (SELECT 1 FROM platform.payment_anomalies a",
+     "tests_entrada"),
+    ("pagamentos: a segunda alteracao tem a chave da primeira", VERIFICACAO_TS,
+     'juntar("cadeia_partida", String(m["charge_id"]), String(m["marca"]))',
+     'juntar("cadeia_partida", String(m["charge_id"]), "")',
+     "tests_entrada"),
+    ("pagamentos: uma divergencia que volta fica calada", VERIFICACAO_TS,
+     "SET passou_at = now()",
+     "SET passou_at = NULL",
+     "tests_entrada"),
+    ("pagamentos: uma segunda rajada fica calada", ANOMALIAS_COM_TS,
+     "AND ($8::uuid IS NULL OR $9::int > CASE $2",
+     "AND (true OR $8::uuid IS NULL OR $9::int > CASE $2",
+     "tests_entrada"),
+    ("pagamentos: a anomalia vista continua por ver", REV_VERIFICACAO,
+     "SET vista_at = clock_timestamp(), vista_por = v_operador, vista_motivo = btrim(p_motivo)",
+     "SET ultima_at = clock_timestamp()",
+     "tests_pagamentos"),
     # ------------------------------------------------------------- KAM-529
     ("limitacao: o dono de uma loja levantada continua limitado", REV_LIMITACAO,
      "AND d.recurso_de = s.id AND d.recurso_estado = 'provido')",
@@ -12380,6 +12567,28 @@ export const MOVER_MORADAS =""",
     ("sugestoes: a lista repetida leva o preco de antes", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
      '            "intent": "produto" if artigos else "outro",\n', '            "intent": "produto" if artigos and not seguir else "outro",\n',
      AGR_UNIT),
+    # KAM-415, em `test_pesquisa_por_descricao`: `test_a_descricao_chega_inteira_a_pesquisa`,
+    # `test_o_que_a_lista_nao_conhece_e_a_flag_desligada_ficam_como_antes` e `test_a_frase_vem_antes_dos_artigos_e_nao_afirma`.
+    ("descricao: sem um modelo a mensagem nao chega a pesquisa", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '        if intencao in (None, "outro") and deps.pesquisa_por_descricao and usos.e_um_pedido(texto):\n', "        if False:\n", AGR_UNIT),
+    ("descricao: com a flag desligada a lista decide", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '        if intencao in (None, "outro") and deps.pesquisa_por_descricao and usos.e_um_pedido(texto):\n',
+     "        if intencao in (None, \"outro\") and usos.e_um_pedido(texto):\n", AGR_UNIT),
+    # `test_o_modelo_decide_primeiro_e_a_lista_quando_ele_nao_diz_ou_diz_outro` e `test_o_fora_de_ambito_cede_a_lista_e_os_outros_veredictos_nao`.
+    ("descricao: o «outro» do modelo cala a lista", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     '        if intencao in (None, "outro") and deps.pesquisa_por_descricao', "        if intencao is None and deps.pesquisa_por_descricao", AGR_UNIT),
+    ("descricao: a guarda barra quem descreve um artigo", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
+     "or (deps.pesquisa_por_descricao and usos.e_um_pedido(texto))", "or False", AGR_UNIT),
+    ("descricao: o palpite nao se diz", "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py",
+     'return PELA_DESCRICAO if resultado.data.get("descrito") else None', "return None", AGR_UNIT),
+    # Em `libs/py-core/tests/test_usos.py`: `test_o_que_o_artigo_e_e_nao_aquilo_para_que_serve`.
+    # `test_o_que_nao_se_come_nunca_e_de_comer` e `test_um_sintoma_uma_alergia_ou_um_acidente_nao_dao_um_palpite`.
+    ("descricao: agua raz e oleo de motor saem como de comer", IDX_USOS,
+     "        tipos = tuple(t for t in tipos if t not in _DE_COMER)\n", "        pass\n", PYCORE_UNIT),
+    ("descricao: uma alergia recebe um palpite", IDX_USOS,
+     "    if _alguma(_NAO_SE_PALPITA, palavras):\n", "    if False:\n", PYCORE_UNIT),
+    ("descricao: um artigo e aquilo que as exclusoes negam", IDX_USOS,
+     "    return tuple(t for t in tipos if not any(_contem(resto, f) for f in _tipos()[t].fora))", "    return tuple(tipos)", PYCORE_UNIT),
     ("ajuda: oferece o que esgotou entretanto", AJUDA_NO_AGR,
      "        if sku not in sem_stock and _mostra_se(oferta) and (", "        if _mostra_se(oferta) and (", AGR_UNIT),
     ("ajuda: pedir de mais passa por esgotado", AJUDA_NO_AGR,
@@ -14277,6 +14486,10 @@ MODULOS_DO_AGR_UNIT = (
     "test_sugestoes",
     # KAM-526: idem, para as mutacoes `botao do painel:` do AGR.
     "test_botao_do_painel",
+    # KAM-415: idem, para as mutacoes `descricao:` do AGR.
+    "test_pesquisa_por_descricao",
+    # KAM-432: idem, para as mutacoes `aprovacao:` do AGR.
+    "test_aprovacao_da_loja",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
@@ -14305,6 +14518,7 @@ FORA_DO_AGR_UNIT = (
     "test_fotos_nao_coalescem",
     "test_golden",
     "test_golden_dono",
+    "test_handoff_cofre_do_atendimento",
     "test_healthz",
     "test_idx",
     "test_idx_embeddings",
@@ -14390,6 +14604,8 @@ MODULOS_DO_PYCORE_UNIT = (
     # KAM-456: o codigo da ultima falha, e a entrada que o IDX abre com ele.
     "test_eventos_falha",
     "test_idx_entrega",
+    # KAM-415: a lista de usos.
+    "test_usos",
 )
 
 

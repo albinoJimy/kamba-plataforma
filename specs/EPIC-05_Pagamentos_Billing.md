@@ -1625,6 +1625,11 @@ uma preferência: o caminho de escrita **é** o KAM-060, seis critérios `parcia
 PR funde** — fundir arquiva a sessão, e o combinado-para-depois desaparece com
 ela. O escritor entra aqui.
 
+**Desde o KAM-533 (Dezembro de 2026) o motor corre com hora**, e corrige-se o que esta medição não viu: as leituras do motor nunca tinham corrido contra
+a base com o papel do lote, e falhavam. Um órfão acende um P1 na volta seguinte, e um painel deixou de ser a única forma de o ver. As caixas vazias continuam
+vazias à letra: a métrica «órfãos abertos > 24 h» não existe com esse nome, as acções `reter_confirmacao` e `exigir_dupla` ficam escritas no sinal sem travar
+nada, e o extracto é do KAM-404. Ver [`tickets/KAM-533.md`](tickets/KAM-533.md).
+
 #### A porta de escrita, e porque é que ela *preserva* a decisão do KAM-054
 
 A revisão deste ramo cria `platform.registar_sinal_de_anomalia(…)`,

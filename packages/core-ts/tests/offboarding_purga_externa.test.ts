@@ -167,6 +167,7 @@ function portasEspias(o: { chatwootFalha?: boolean; filaFalha?: boolean } = {}) 
         return 3;
       },
     },
+    segredos: { apagarDoTenant: async (t, temConta) => void chamadas.push(`segredos:${t}:${temConta}`) },
   };
   return { portas, chamadas };
 }
@@ -176,7 +177,7 @@ describe("o resto da purga deste lado (purgarExternas)", () => {
     const l = ligacaoFalsa();
     const p = portasEspias();
     assert.equal(await purgarExternas(l.bd, { tenantId: T, portas: p.portas, agora: AGORA }), "concluida");
-    assert.deepEqual(p.chamadas, ["chatwoot:42", `fila:${T}`]);
+    assert.deepEqual(p.chamadas, ["chatwoot:42", `segredos:${T}:true`, `fila:${T}`]);
     assert.equal(l.e.escritas.length, 2);
     const [chatwoot, fila] = l.e.escritas as unknown[][];
     assert.equal(chatwoot?.[0], fila?.[0], "uma execução");
@@ -205,7 +206,7 @@ describe("o resto da purga deste lado (purgarExternas)", () => {
     const l = ligacaoFalsa({ conta: false });
     const p = portasEspias();
     await purgarExternas(l.bd, { tenantId: T, portas: p.portas, agora: AGORA });
-    assert.deepEqual(p.chamadas, [`fila:${T}`]);
+    assert.deepEqual(p.chamadas, [`segredos:${T}:false`, `fila:${T}`]);
     assert.deepEqual((l.e.escritas[0] as unknown[]).slice(2, 7), [UNIDADE_DO_CHATWOOT, T, "ok", null, 0]);
   });
 
@@ -223,7 +224,7 @@ describe("o resto da purga deste lado (purgarExternas)", () => {
     // Corrigida, só o Chatwoot corre.
     const boa = portasEspias();
     assert.equal(await purgarExternas(l.bd, { tenantId: T, portas: boa.portas, agora: AGORA }), "concluida");
-    assert.deepEqual(boa.chamadas, ["chatwoot:42"]);
+    assert.deepEqual(boa.chamadas, ["chatwoot:42", `segredos:${T}:true`]);
     assert.deepEqual(l.e.escritas.at(-1)?.slice(2, 5), [UNIDADE_DO_CHATWOOT, T, "ok"]);
   });
 

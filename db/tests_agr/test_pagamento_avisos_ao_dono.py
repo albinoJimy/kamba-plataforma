@@ -249,6 +249,79 @@ class TestOModoDaConversaDoCliente(_ComLoja):
                 self.assertEqual(self.estado(evento)[0], "enviado")
 
 
+class TestPorAceitar(_ComLoja):
+    """KAM-432: o pedido que espera pela loja leva as opcoes, e nao espera pelo dono ocupado."""
+
+    def por_aceitar(self, encomenda: str, estado: str = "pendente") -> None:
+        self.semente.execute(
+            "UPDATE platform.orders_mirror SET confirmacao_dono = %s, "
+            " confirmacao_dono_ate = '2026-12-28T14:30:00Z' WHERE id = %s", (estado, encomenda))
+        # O `downgrade` da 0166 recusa um prazo da loja, e o `test_passo_da_venda` desce por ela a seguir.
+        self.addCleanup(
+            self.semente.execute,
+            "UPDATE platform.orders_mirror SET confirmacao_dono_ate = NULL WHERE id = %s", (encomenda,))
+
+    def opcoes(self) -> tuple[list, list]:
+        self.semente.execute(
+            "SELECT botoes, lista FROM platform.agent_replies WHERE tenant_id = %s ORDER BY criado_at DESC LIMIT 1",
+            (self.tenant,))
+        botoes, lista = self.semente.fetchone()
+        return botoes or [], lista or []
+
+    def test_um_so_leva_as_linhas_o_prazo_e_os_dois_botoes_sem_o_valor(self) -> None:
+        self.por_aceitar(self.encomenda)
+        evento = self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono", 1))
+        [texto] = self.mensagens()
+        numero = self.numero(self.encomenda)
+        for parte in (f"Novo pedido por aceitar: {numero}", "2 x Vestido azul", "1 x Cinto",
+                      "28/12/2026 às 15h30", f"aceitar {numero}"):
+            self.assertIn(parte, texto)
+        self.assertNotIn("Kz", texto)
+        self.assertNotIn("por pagar", texto)
+        botoes, lista = self.opcoes()
+        self.assertEqual(lista, [])
+        for opcao in ("sim", "nao"):
+            self.assertIn(f"aprov:{opcao}:{self.encomenda}", json.dumps(botoes))
+        self.assertEqual(self.estado(evento), ("enviado", "avisado"))
+
+    def test_varios_levam_uma_lista(self) -> None:
+        outra = self.criar_encomenda(self.tenant)
+        for encomenda in (self.encomenda, outra):
+            self.por_aceitar(encomenda)
+            self.evento("order.created", encomenda)
+        self.assertEqual(self.avisar(), ("dono", 2))
+        botoes, lista = self.opcoes()
+        self.assertEqual(botoes, [])
+        for encomenda in (self.encomenda, outra):
+            self.assertIn(encomenda, json.dumps(lista))
+
+    def test_nao_espera_pelo_dono_que_responde_a_um_cliente(self) -> None:
+        self.por_aceitar(self.encomenda)
+        self.modo(self.conversa_do_cliente, "dono")
+        self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono", 1))
+
+    def test_a_que_ja_teve_resposta_no_painel_nao_volta_a_perguntar(self) -> None:
+        for estado in ("confirmada", "recusada"):
+            with self.subTest(estado=estado):
+                encomenda = self.criar_encomenda(self.tenant)
+                self.por_aceitar(encomenda, estado)
+                evento = self.evento("order.created", encomenda)
+                self.assertEqual(self.avisar(), ("dono", 0))
+                self.assertEqual(self.estado(evento)[0], "calado")
+        self.assertEqual(self.mensagens(), [])
+
+    def test_com_a_janela_fechada_fica_por_dar_e_sai_com_os_botoes(self) -> None:
+        self.por_aceitar(self.encomenda)
+        self.janela(-1)
+        self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono_pendente", 1))
+        self.janela(24)
+        self.assertEqual(self.volta(), 1)
+        self.assertIn(f"aprov:sim:{self.encomenda}", json.dumps(self.opcoes()[0]))
+
+
 class TestAJanelaFechada(_ComLoja):
     """O ramo permanente: nada sai por WhatsApp, e fica por dar ate o dono voltar."""
 

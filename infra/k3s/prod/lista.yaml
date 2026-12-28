@@ -18,8 +18,8 @@ por_ligar:
       pede a ordem dele.
   - nome: worker-canal-hnd
     razao: >-
-      Arranca; a passagem a uma pessoa precisa dos segredos do Chatwoot de cada loja, e o caminho deles até à
-      produção está por fazer (docs/evidencia/KAM-428.md).
+      Arranca; a passagem a uma pessoa precisa dos segredos do Chatwoot de cada loja. O comando que os leva existe
+      (KAM-448, docs/runbooks/atendimento-de-uma-loja.md), e falta criar o projecto deles no Doppler.
   - nome: chatwoot
     razao: A borda só lhe encaminha o `/app/*`; o painel não abre até ter um nome próprio na entrada (KAM-077).
   - nome: alertmanager

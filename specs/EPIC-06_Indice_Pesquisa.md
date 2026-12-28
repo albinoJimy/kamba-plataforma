@@ -55,6 +55,7 @@ Concretiza os ADRs **ADR-006**, **ADR-007**, **ADR-008**, **ADR-003** (o IDX rec
 | [KAM-386](tickets/KAM-386.md) | Categoria, marca e características no índice, e filtros estruturados extraídos do pedido do cliente | feature | L | P2 | KAM-388 |
 | [KAM-413](tickets/KAM-413.md) | Recomendações de produtos ao cliente: complementares e da mesma categoria, sem dados de outras lojas | feature | M | P2 | KAM-386, KAM-392, KAM-425, KAM-458 |
 | [KAM-415](tickets/KAM-415.md) | Pesquisa semântica e léxico PT-AO validado em P: as caixas que o INDICE §6 deixava na Fase 2 | feature | L | P2 | KAM-386, ext:KAM-105 |
+| [KAM-536](tickets/KAM-536.md) | Um modelo pequeno, no nosso servidor, acha o que a lista da pesquisa por descrição não conhece | feature | L | P3 | KAM-415 |
 
 ---
 
@@ -922,7 +923,7 @@ O caminho é `retrieve` → `search_catalog` (texto cru) → `tls/idx.py` → `p
 - [x] As medições registadas na Verificação, com o que correu local e o que fica ao CI distinguidos.
 - [x] Nenhum segredo, telefone, NIF, IBAN nem outro dado pessoal em ficheiro versionado.
 
-### Verificação
+### Verificação dos Critérios de Aceitação
 
 - **AFIRMAÇÃO:** o tecto dito no texto chega intacto à `query` do `search_catalog`. **EVIDÊNCIA:** `services/agr/tests/test_vendedor.py::TestOutrosNos.test_o_retrieve_passa_ao_search_catalog_o_tecto_do_texto`, corrido local (`Ran 1 test … OK`; a suite inteira `test_vendedor`: `Ran 116 tests … OK`). CONFIRMADO.
 - **AFIRMAÇÃO:** «até X» / «no máximo X» / «menos de X» dão `max_preco_minor` em unidade menor. **EVIDÊNCIA:** `libs/py-core/tests/test_idx_normalizacao.py` (já existente); `normalizar("arroz ate 20 mil kz")` → `max_preco_minor=2 000 000`, `q_norm="arroz"`, corrido local. CONFIRMADO.

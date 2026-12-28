@@ -337,3 +337,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.39 | Dezembro 2026 | **KAM-527**: em `staging` os P1 saem por SMS (§4.1), com três regras P2 para esse caminho. As contagens do §2 não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.40 | Dezembro 2026 | **KAM-514**: o `onboarding-lote` serve a `cofre_sem_dono` e a `cofre_sem_dono_ligado`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.41 | Dezembro 2026 | **KAM-447**: o anfitrião do HND serve a `hnd_por_configurar_total`, com uma regra. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.42 | Dezembro 2026 | **KAM-533**: o `onboarding-lote` serve quatro *gauges* das anomalias de pagamento, com quatro regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |

@@ -209,6 +209,7 @@ def ler_foto_do_painel_sincrono(ligacao: Any, invocacao: InvocacaoDoAgente) -> b
 #
 # Um `confirm:{action_id}` confirma uma accao sensivel. Quem tem o `agr_painel_token` nao escolhe o
 # botao: so vale o que uma resposta **entregue** no painel, desta conversa do dono vivo, lhe mostrou.
+# As linhas de uma lista contam: no painel, mostram-se como botoes (KAM-432).
 # O prazo, a execucao unica e o bloqueio depois da troca de telefone sao da `owner_actions`.
 
 #: Parametros: o `reply_id` do `wamid`, os tres da invocacao, e o `botao` em JSON.
@@ -221,7 +222,7 @@ SQL_LER_BOTAO_DO_PAINEL: Final = """
      AND r.conversation_id = %s::uuid
      AND r.canal = 'painel'
      AND r.entregue_at IS NOT NULL
-     AND r.botoes @> %s::jsonb
+     AND (coalesce(r.botoes, '[]'::jsonb) || coalesce(r.lista, '[]'::jsonb)) @> %s::jsonb
      AND EXISTS (
        SELECT 1
          FROM platform.contacts c

@@ -196,6 +196,13 @@ export interface PedidoDeHandoff {
   readonly motivo: string;
   /** O resumo que vai para a nota privada da conversa no provedor. */
   readonly resumo: string;
+  /** O texto ao cliente. Só se guarda se a passagem degradar, para sair quando ela abrir (KAM-476). */
+  readonly mensagem?: string;
+  /**
+   * O evento que pediu a passagem: com ele o AGR confirma se o texto ainda é verdade (KAM-476). `null` quando
+   * foi o cliente a pedir. Ausente, não se sabe quem a pediu, e o texto não se guarda.
+   */
+  readonly eventId?: string | null;
 }
 
 /** O que o `openHandoff` devolve (§11.1). */

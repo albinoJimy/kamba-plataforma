@@ -391,10 +391,19 @@ def dia_do_id(identificador: str) -> tuple[str, str, str] | None:
         return None
 
 
+#: KAM-432. A resposta do dono a um pedido por aceitar: `aprov:{resposta}:{order_id}`. As outras
+#: respostas sao os motivos da recusa, e so saem em lista (`aprovacao_da_loja.py`).
+PREFIXO_DA_APROVACAO: Final = "aprov:"
+PREFIXO_DE_ACEITAR: Final = f"{PREFIXO_DA_APROVACAO}sim:"
+PREFIXO_DE_RECUSAR: Final = f"{PREFIXO_DA_APROVACAO}nao:"
+
 #: Os botoes do catalogo do dono (KAM-119) levam a ingestao no `id` (e o valor,
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
 TITULOS_POR_PREFIXO: Final = {
+    # KAM-432, *proposta*. So o dono os ve, e o `id` leva o `order_id`.
+    PREFIXO_DE_ACEITAR: "Aceitar pedido",
+    PREFIXO_DE_RECUSAR: "Recusar pedido",
     # KAM-399, *proposta*. O mais comprido primeiro.
     PREFIXO_DO_SIM: "Sim, cancelar",
     PREFIXO_DE_MANTER_ENCOMENDA: "Manter pedido",

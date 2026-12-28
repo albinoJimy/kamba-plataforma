@@ -12,12 +12,12 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    ajuda_na_pesquisa, aplicar, assistente_no_painel, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, canais, cancelar,
+    ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, canais, cancelar,
     cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, pagamento, passagem_falhada, passagem_por_configurar, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli,
+    lote, menu, numerario, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, reembolsos, releitura, reserva_cli,
     resposta_no_painel, revisao,
     saida_e_entrega, segunda_pessoa, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
 )
@@ -56,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(p)
     pc = comandos.add_parser("passagem-por-configurar", help="uma pessoa pedida a uma loja sem o atendimento configurado, no no: medicao, nao gate (KAM-447)")
     jornada.argumentos(pc)
+    pm = comandos.add_parser("passagem-com-motivo", help="um artigo em falta com o Chatwoot em baixo, no no: medicao, nao gate (KAM-476)")
+    jornada.argumentos(pm)
     z = comandos.add_parser("entregas", help="as zonas de entrega e a taxa em staging, no no: medicao, nao gate (KAM-396)")
     jornada.argumentos(z)
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
@@ -65,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
+    jornada.argumentos(c)
+    c = comandos.add_parser("aprovacao-do-dono", help="a loja aceita, recusa ou nao responde a um pedido em staging, no no: medicao, nao gate (KAM-432)")
     jornada.argumentos(c)
     c = comandos.add_parser("gestao", help="a loja prolonga, corrige e liberta uma encomenda em staging, no no: medicao, nao gate (KAM-411)")
     jornada.argumentos(c)
@@ -92,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     q = comandos.add_parser("ajuda-na-pesquisa", help="o que o cliente recebe quando a pesquisa falha em staging, no no: medicao, nao gate (KAM-387)")
     jornada.argumentos(q)
+    pd = comandos.add_parser("pesquisa-por-descricao", help="os artigos achados pelo uso e por outro nome em staging, no no: medicao, nao gate (KAM-415)")
+    jornada.argumentos(pd)
     i = comandos.add_parser("encomenda-incerta", help="a encomenda que ficou sem resposta em staging, no no: medicao, nao gate (KAM-440)")
     jornada.argumentos(i)
     b = comandos.add_parser("codigo-do-artigo", help="o codigo de barras e a referencia em staging, no no: medicao, nao gate (KAM-385)")
@@ -189,6 +195,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return cancelar.comando(raiz, opcoes)
         if opcoes.comando == "cancelar-encomenda":
             return cancelar_encomenda.comando(raiz, opcoes)
+        if opcoes.comando == "aprovacao-do-dono":
+            return aprovacao_do_dono.comando(raiz, opcoes)
         if opcoes.comando == "gestao":
             return gestao.comando(raiz, opcoes)
         if opcoes.comando == "assistente-no-painel":
@@ -201,6 +209,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return passagem_falhada.comando(raiz, opcoes)
         if opcoes.comando == "passagem-por-configurar":
             return passagem_por_configurar.comando(raiz, opcoes)
+        if opcoes.comando == "passagem-com-motivo":
+            return passagem_com_motivo.comando(raiz, opcoes)
         if opcoes.comando == "entregas":
             return entregas.comando(raiz, opcoes)
         if opcoes.comando == "levantamento":
@@ -217,6 +227,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return canais.comando(raiz, opcoes)
         if opcoes.comando == "filtros":
             return filtros.comando(raiz, opcoes)
+        if opcoes.comando == "pesquisa-por-descricao":
+            return pesquisa_por_descricao.comando(raiz, opcoes)
         if opcoes.comando == "ajuda-na-pesquisa":
             return ajuda_na_pesquisa.comando(raiz, opcoes)
         if opcoes.comando == "encomenda-incerta":
@@ -267,6 +279,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_ao_dono.comando(raiz, opcoes)
         if opcoes.comando == "avisos-por-sms":
             return avisos_por_sms.comando(raiz, opcoes)
+        if opcoes.comando == "encomendas-de-ensaio":
+            return encomendas_de_ensaio.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

@@ -385,6 +385,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-402: os dados bancarios por confirmar («account_» < «accounts»).
                 ("platform", "payment_account_changes", "tenant_id"),
                 ("platform", "payment_accounts", "tenant_id"),
+                # KAM-533: o que a verificacao dos pagamentos encontrou.
+                ("platform", "payment_anomalies", "tenant_id"),
                 # KAM-053: a cobranca e o ledger, depois da conta e antes da
                 # cotacao — no `sorted()` por ponto de codigo decide o nono
                 # caractere, `payment_a` < `payment_c` < `payment_e`.
@@ -413,6 +415,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "payment_confirmer_requests", "tenant_id"),
                 ("platform", "payment_confirmers", "tenant_id"),
                 ("platform", "payment_events", "tenant_id"),
+                # KAM-533: o ultimo elo de cada cobranca.
+                ("platform", "payment_ledger_proofs", "tenant_id"),
                 # KAM-397: os pontos de levantamento («pay» < «pi» < «pr»).
                 ("platform", "pickup_points", "tenant_id"),
                 # KAM-043: a cotacao, depois das de pagamento
@@ -835,6 +839,8 @@ class TestCatalogoReal(ComBase):
                 # `pay_hooks_token` e a `tenant_iso` pelo nome.
                 ("payment_accounts", "pay_receita_propria", "SELECT", "{kamba_pay}"),
                 ("payment_accounts", "tenant_iso", "ALL", "{public}"),
+                # KAM-533: o que a verificacao dos pagamentos encontrou.
+                ("payment_anomalies", "tenant_iso", "ALL", "{public}"),
                 # KAM-053: a cobranca e o ledger. **Uma politica cada e nenhuma
                 # com `TO`**: ao contrario da conta, aqui nao ha papel que leia
                 # sem contexto de tenant — quem escreve no ledger e o *worker*,
@@ -862,6 +868,8 @@ class TestCatalogoReal(ComBase):
                 ("payment_confirmers", "tenant_iso", "ALL", "{public}"),
                 ("payment_events", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_events", "tenant_iso", "ALL", "{public}"),
+                # KAM-533: o ultimo elo de cada cobranca.
+                ("payment_ledger_proofs", "tenant_iso", "ALL", "{public}"),
                 # KAM-397: os pontos de levantamento, a do `db/rls.py`.
                 ("pickup_points", "tenant_iso", "ALL", "{public}"),
                 # KAM-043: a cotacao, depois das de pagamento.
@@ -1153,6 +1161,8 @@ class TestCatalogoReal(ComBase):
              # leva o `NULLIF` da `db/rls.py` como todos.
              "payment_account_changes",
              "payment_accounts",
+             # KAM-533: o que a verificacao dos pagamentos encontrou.
+             "payment_anomalies",
              # KAM-053: a cobranca e o ledger, e as duas com a coluna
              # `tenant_id` e o predicado da `db/rls.py` como todas — o
              # `NULLIF` incluido. **Sexta lista deste ficheiro a precisar de
@@ -1171,6 +1181,8 @@ class TestCatalogoReal(ComBase):
              "payment_confirmer_requests",
              "payment_confirmers",
              "payment_events",
+             # KAM-533: o ultimo elo de cada cobranca.
+             "payment_ledger_proofs",
              # KAM-397: os pontos de levantamento («pay» < «pi» < «pr»).
              "pickup_points",
              # KAM-043: a cotacao, depois das de pagamento («pay» < «pri»).
@@ -1836,6 +1848,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.revisao_limitacao_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)",
     )
 
+    #: KAM-533: quem confirma pagamentos na loja, para a regra da auto-compra, e uma pessoa diz que viu a anomalia.
+    ANOMALIAS_NA_ALLOWLIST = (
+        "platform.confirmadores_das_anomalias(p_desde timestamp with time zone)",
+        "platform.anomalia_marcar_vista(p_anomalia uuid, p_motivo text, p_operador text)",
+    )
+
     #: KAM-389: da eixos a um produto. O `kamba_app` nao escreve a `stock_quantidade`, que ela poe a nulo ou a zero.
     VARIANTES_NA_ALLOWLIST = "platform.variantes_definir(p_sku text, p_eixos jsonb)"
 
@@ -1913,6 +1931,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.RETIDOS_NA_ALLOWLIST}
             | {self.NOMES_NA_ALLOWLIST}
             | set(self.LIMITACAO_NA_ALLOWLIST)
+            | set(self.ANOMALIAS_NA_ALLOWLIST)
             | set(self.PARADAS_NA_ALLOWLIST)
             | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)
             | set(self.TRANSFERENCIA_NA_ALLOWLIST),

@@ -30,6 +30,7 @@ import type { OperacoesDosPontos } from "../src/levantamento/index.ts";
 import type { OperacoesDoCancelamento } from "../src/cancelamento/index.ts";
 import type { OperacoesDoDia } from "../src/dia/index.ts";
 import type { OperacoesDaGestao } from "../src/gestao/index.ts";
+import type { OperacoesDaAprovacao } from "../src/aprovacao/index.ts";
 import type { OperacoesDosIndicadores } from "../src/indicadores/index.ts";
 import type { OperacoesDaPreparacao } from "../src/preparacao/index.ts";
 import type { OperacoesDaSaida } from "../src/saida/index.ts";
@@ -121,6 +122,8 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/save-product-details", "fichas.gravar", { sku: "s", garantia: "12 meses", versao: "v" }],
   ["/internal/product-variants", "variantes.ler", { sku: "s" }],
   ["/internal/save-product-variants", "variantes.gravar", { sku: "s", nome: "n", eixos: [], combinacoes: [], versao: "v" }],
+  ["/internal/pending-approvals", "aprovacao.porAprovar", {}],
+  ["/internal/decide-order", "aprovacao.decidir", { order_id: UUID, aceite: true }],
   ["/internal/cancel-order", "cancelamento.cancelar", { order_id: UUID, contact_id: UUID }],
   ["/internal/resolve-cancellation", "cancelamento.decidir", { cancelamento_id: UUID, aceite: true }],
   ["/internal/active-reservations", "gestao.reservas", {}],
@@ -169,6 +172,7 @@ function montar() {
     cancelamento: duplo("cancelamento.") as OperacoesDoCancelamento,
     dia: duplo("dia.") as OperacoesDoDia,
     gestao: duplo("gestao.") as OperacoesDaGestao,
+    aprovacao: duplo("aprovacao.") as OperacoesDaAprovacao,
     indicadores: duplo("indicadores.") as OperacoesDosIndicadores,
     moradas: duplo("moradas.") as OperacoesDasMoradas,
     fichas: duplo("fichas.") as OperacoesDaFicha,
