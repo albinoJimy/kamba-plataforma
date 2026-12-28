@@ -1784,12 +1784,15 @@ services:
     <<: *endurecido
     image: clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b
     user: "100:101"
-    command: ["sh", "/etc/kamba/antivirus/arranque.sh"]
+    # Sem o `/init` da imagem: faz `chown` a pasta das assinaturas, e sem capacidades o cluster recusa-lho e ele morre.
+    entrypoint: ["sh", "/etc/kamba/antivirus/arranque.sh"]
     tmpfs:
       - /tmp:size=256m,mode=1777
       - /run:size=8m,mode=1777
     volumes:
-      - antivirus-data:/var/lib/clamav
+      # Nao na `/var/lib/clamav`: o volume tapava as assinaturas que a imagem traz, e sem rede nao arrancava. Esta e a
+      # unica pasta vazia que a imagem da ao utilizador `clamav`; nao se guardam la registos.
+      - antivirus-data:/var/log/clamav
       - ./antivirus:/etc/kamba/antivirus:ro
     networks:
       - app

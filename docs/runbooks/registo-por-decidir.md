@@ -76,7 +76,7 @@ voltar também vai por SMS. O que ficou por mandar toca o `registo_aviso_por_dar
 | `registo_por_decidir_parado` | um caso espera há mais de um dia de relógio, e por isso toca ao sábado (§2). Se a lista estiver vazia, os quatro documentos entraram e a avaliação falha: o registo do `onboarding-lote` diz `documentos_avaliar_falhou` |
 | `registo_aviso_por_dar` | o SMS não sai: `documentos_avisar_falhou` no `onboarding-lote`, e a razão no `onboarding-web` |
 | `registo_limpeza_parada` | há documentos de um registo morto que já passaram o prazo há mais de um dia. O registo do `onboarding-lote` diz `documentos_purgar_falhou`. Costuma ser o armazenamento em baixo; a volta seguinte repete |
-| `antivirus_sem_resposta` | o `antivirus` está em baixo e nenhum documento entra. Depois de reiniciar demora 14 s a responder; num volume vazio, o tempo de descarregar as assinaturas |
+| `antivirus_sem_resposta` | o `antivirus` está em baixo e nenhum documento entra. Depois de reiniciar demora cerca de 15 s a responder, também com o volume vazio: começa pelas assinaturas que a imagem traz |
 | `antivirus_assinaturas_antigas` | as novas não chegam. O registo do `antivirus` diz porquê, e a saída é o `database.clamav.net` no `proxy-saida`. Os documentos continuam a entrar |
 | `registos_por_medir` | o `onboarding-lote` está em baixo, ou não lê a base. Se o registo dele disser `documentos_por_configurar`, falta a variável que ele nomeia e o dono lê que tente mais tarde |
 
