@@ -687,6 +687,12 @@ export const INVENTARIO: readonly Entrada[] = [
       "o numero que a Meta diz estar ligado a uma loja, comparado com o do dono (KAM-541). Ficticios, seguidos de zeros",
   },
   {
+    ficheiro: "services/worker-canal/tests/entrada.test.ts",
+    ocorrencias: 2,
+    razao:
+      "o contacto dentro de um aviso de historico da Meta (KAM-543), que o ensaio exige que nao saia no registo. Inventado, 900000001",
+  },
+  {
     ficheiro: "services/onboarding-web/tests/documentos.test.ts",
     ocorrencias: 1,
     razao:

@@ -386,7 +386,7 @@ class GraphFalsa implements Graph {
   }
 
   /** KAM-548: a ligação não regista; quem o faz é a volta, depois do `COMMIT`. */
-  async registar(): Promise<void> {
+  async registarNumero(): Promise<void> {
     this.chamadas.push("registar");
     throw new Error("a ligação não regista o número");
   }

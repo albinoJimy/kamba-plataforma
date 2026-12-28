@@ -314,7 +314,7 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
     }
     const l = await loja();
     await assert.rejects(new GraphHttp({ base: "https://x", versao: "v21.0", appId: "1", appSecret: "x", buscar: async () => ({ status: 200, json: async () => ({}) }) })
-      .registar(l.numero, "123456", "t"));
+      .registarNumero(l.numero, "123456", "t"));
   });
 
   it("7d. duas voltas ao mesmo tempo pedem uma vez, e uma resposta velha não regista a ligação nova", async () => {
@@ -335,8 +335,8 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
       agora = minutos(ESPERAS_DO_REGISTO_MIN[0]!);
       const g = graph();
       const aMeio = {
-        registar: async (numero: string, pin: string, token: string) => {
-          await g.registar(numero, pin, token);
+        registarNumero: async (numero: string, pin: string, token: string) => {
+          await g.registarNumero(numero, pin, token);
           await cair(l);
           await ligarNumero(l, "cloud_only");
         },
@@ -430,7 +430,7 @@ describe("o registo de um número novo contra a base (KAM-548)", () => {
     await admin.query("UPDATE platform.channel_onboarding SET registado_em = NULL WHERE tenant_id = $1", [lojas[1]!.tenant]);
     await volta();
     let erro = "";
-    await graph().registar(lojas[2]!.numero, pins[2]!, "token").catch((e: Error) => (erro = `${e.name} ${e.message} ${e.stack} ${JSON.stringify(e)}`));
+    await graph().registarNumero(lojas[2]!.numero, pins[2]!, "token").catch((e: Error) => (erro = `${e.name} ${e.message} ${e.stack} ${JSON.stringify(e)}`));
     assert.notEqual(erro, "");
     const { rows } = await admin.query(
       `SELECT row_to_json(o)::text AS o, row_to_json(k)::text AS k, row_to_json(g)::text AS g

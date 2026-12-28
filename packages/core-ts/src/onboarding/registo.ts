@@ -136,7 +136,7 @@ export function motivoDoRegisto(erro: unknown): string {
 
 export interface OpcoesDoRegisto {
   readonly sql: ClienteSql;
-  readonly graph: Pick<Graph, "registar">;
+  readonly graph: Pick<Graph, "registarNumero">;
   readonly cofre: Pick<Cofre, "get" | "getRing" | "versions" | "revogar">;
   readonly limite?: number;
   readonly agora?: () => Date;
@@ -194,7 +194,7 @@ export async function registarNumeros(o: OpcoesDoRegisto): Promise<VoltaDoRegist
         return falhou(semCredencial(erro, pin !== null));
       }
       try {
-        await o.graph.registar(String(l["phone_number_id"]), pin, token);
+        await o.graph.registarNumero(String(l["phone_number_id"]), pin, token);
       } catch (erro) {
         const motivo = motivoDoRegisto(erro);
         if (motivo === "limite_da_meta") await o.sql.query(SQL_REGISTO_BLOQUEADO, [...estaLigacao, agora()]);

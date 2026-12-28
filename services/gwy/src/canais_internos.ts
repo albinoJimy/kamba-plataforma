@@ -118,7 +118,7 @@ const GRAPH_SEM_META: Graph = {
   subscrever: () => Promise.reject(new SemMetaError()),
   lerSubscricoes: () => Promise.reject(new SemMetaError()),
   anularSubscricao: () => Promise.reject(new SemMetaError()),
-  registar: () => Promise.reject(new SemMetaError()),
+  registarNumero: () => Promise.reject(new SemMetaError()),
 };
 
 /** O cofre correspondente. Nunca chega a ser chamado: a troca vem antes. */

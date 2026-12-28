@@ -294,7 +294,7 @@ export class GraphHttp implements Graph {
    *
    * Um 200 sem `success` não conta: dava por registado um número que não envia, e ninguém voltava a pedir.
    */
-  async registar(phoneNumberId: string, pin: string, token: string): Promise<void> {
+  async registarNumero(phoneNumberId: string, pin: string, token: string): Promise<void> {
     const caminho = caminhoDoRegisto(phoneNumberId);
     const corpo = (await this.#pedir(
       caminho,
