@@ -170,6 +170,23 @@ describe("KAM-211 — o `reply.id` sai da explosao", () => {
     assert.equal(e.botao, "continuar");
   });
 
+  it("o botão de um aviso fora das 24 horas entra como um toque, e só os três dos avisos entram (KAM-553)", () => {
+    for (const payload of ["enc:7K2M9QXR", "pagar:7K2M9QXR", "falar_com_humano"]) {
+      const e = evento(corpoDe({ type: "button", button: { payload, text: "Ver o pedido" } }));
+      assert.deepEqual([e.waType, e.botao], ["interactive", payload]);
+      assert.ok(!JSON.stringify(e).includes("Ver o pedido"), "o título não entra no evento");
+    }
+    for (const payload of [
+      "enc:7k2m9qxr", "enc:7K2M9QX", "enc:7K2M9QXRA", "enc:7K2M9QXI", "enc:", "refazer:7K2M9QXR", "cancelar:7K2M9QXR",
+      " enc:7K2M9QXR", "enc:7K2M9QXR\n", "falar_com_humano:1", "enc:7K2M9QXR,pagar:7K2M9QXR",
+    ]) {
+      const e = evento(corpoDe({ type: "button", button: { payload, text: "x" } }));
+      assert.deepEqual([e.waType, "botao" in e], ["outro", false], JSON.stringify(payload));
+    }
+    // O mesmo payload num texto não é um toque.
+    assert.equal(evento(corpoDe({ type: "text", text: { body: "enc:7K2M9QXR" } })).waType, "text");
+  });
+
   it("um `id` fora da forma nao segue, e a mensagem segue sem ele", () => {
     for (const id of ["sim confirmo", "", "x".repeat(BOTAO_MAXIMO + 1), 7, null, ["a"], { id: BOTAO }, "olá"]) {
       const e = evento(toque("button_reply", id));

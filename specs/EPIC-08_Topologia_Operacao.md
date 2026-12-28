@@ -5127,6 +5127,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-lote` | `KAMBA_CONVERSOR_URL` | Só com a do KAM-531 ligada; `prod` não tem o `conversor` | — |
 | `onboarding-lote` | `KAMBA_ANTIVIRUS` | Só com a do KAM-531 ligada; `prod` não tem o `antivirus` | — |
 | `onboarding-lote` | `KAMBA_TEMPLATES_DA_LOJA` | Interruptor do KAM-550, que `prod` não liga: pede análises à Meta em nome de cada loja | — |
+| `onboarding-lote` | `KAMBA_TEMPLATES_DOS_AVISOS` | Interruptor do KAM-553, que `prod` não liga: junta os treze avisos do pedido ao que o de cima pede à Meta | — |
 | `onboarding-lote` | `KAMBA_ONBOARDING_WEB_URL` | Só com a do KAM-531 ligada | — |
 | `onboarding-lote` | `KAMBA_SECRET_KEK_DOCUMENTOS_DA_LOJA` | Só com a do KAM-531 ligada | — |
 | `onboarding-lote` | `KAMBA_CORRELACAO_ENTRE_TENANTS` | Interruptor desligado por omissão, e trancado em `prod` (KAM-208) | — |

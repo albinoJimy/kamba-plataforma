@@ -54,7 +54,7 @@ import {
   criarAppInterna,
   posicaoEmJson,
 } from "../src/lote/interno.ts";
-import { MODELOS_PARADOS } from "../src/lote/modelos.ts";
+import { MODELOS_PARADOS, modelosPedidos } from "../src/lote/modelos.ts";
 import { conferenciaDosNumeros } from "../src/lote/numeros.ts";
 import { AvisoDaListaSemVia, ConfiguracaoDoLoteError, lerConfiguracao, registarVoltaDoGuia } from "../src/lote/processo.ts";
 
@@ -649,4 +649,12 @@ test("KAM-550: com os SMS do registo ligados, o convite da lista não se diz por
     assert.equal(ditos.length, linhas);
     assert.equal(aviso.entrega, false, "quem sabe se o SMS saiu é o aviso, e não a lista");
   }
+});
+
+test("os avisos do pedido só se pedem à Meta com o interruptor deles, e o `retomar_conversa` pede-se sempre (KAM-553)", () => {
+  for (const valor of [undefined, "", "desligada", "1", "LIGADA"]) {
+    const env = { KAMBA_TEMPLATES_DA_LOJA: "ligada", ...(valor === undefined ? {} : { KAMBA_TEMPLATES_DOS_AVISOS: valor }) };
+    assert.deepEqual(modelosPedidos(env).map((m) => m.nome), ["retomar_conversa"], String(valor));
+  }
+  assert.equal(modelosPedidos({ KAMBA_TEMPLATES_DOS_AVISOS: "ligada" }).length, 14);
 });

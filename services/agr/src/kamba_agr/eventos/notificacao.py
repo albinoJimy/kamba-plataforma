@@ -154,6 +154,9 @@ class Notificacao:
     #: KAM-318: o texto nao tem *template* que o substitua (as instrucoes da
     #: cobranca manual). Com a janela fechada nao sai: e o `sem_template`.
     so_na_janela: bool = False
+    #: KAM-553: o contrario. Com a janela aberta ha outra coisa a fazer (passar a conversa a um
+    #: colega), e uma janela que abriu entretanto repete a entrega em vez de mandar este texto.
+    so_fora_da_janela: bool = False
 
     def __post_init__(self) -> None:
         if not self.template:

@@ -578,6 +578,7 @@ PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 DIA_NO_COM = "services/com/src/dia"
 PAGAMENTO_NO_PAINEL = "services/agr/src/kamba_agr/tls/pagamento_no_painel.py"
 #: KAM-475: os avisos ao cliente que ficam por dar.
+FORA_DA_JANELA_NO_AGR = "services/agr/src/kamba_agr/eventos/fora_da_janela.py"
 GUARDADOS_NO_AGR = "services/agr/src/kamba_agr/eventos/guardados.py"
 CONSUMO_NO_AGR = "services/agr/src/kamba_agr/eventos/consumo.py"
 ESPERA_NO_AGR = "services/agr/src/kamba_agr/eventos/espera.py"
@@ -5669,7 +5670,7 @@ MUTACOES = [
      "    return texto, parametros",
      AGR_UNIT),
     ('eventos_agr: a referencia passa a ler-se do payload', AG_EVT_CONSUMO,
-     "            contact_id = encomenda.contact_id",
+     "            contact_id = lida.contact_id",
      "            contact_id = handlers.contacto_do_evento(envelope, self._contactos)",
      AGR_UNIT),
     # KAM-284, o circuito com o AGR contra a base (criterios 4 e 5): matam-nas os
@@ -10365,7 +10366,7 @@ MUTACOES = [
      '        return ASSUNTO_DO_COMPROVATIVO\n', '        return "pedido"\n', AGR_UNIT),
     ("comprovativo: em disputa entretanto, perde-se", "services/agr/src/kamba_agr/eventos/guardados.py",
      "a valer.\n        estados = None\n", "a valer.\n        pass\n", AGR_UNIT),
-    ("avisos guardados: pago e entregue entretanto, cala-se", "services/agr/src/kamba_agr/eventos/guardados.py",
+    ("avisos guardados: pago e entregue entretanto, cala-se", "services/agr/src/kamba_agr/eventos/handlers.py",
      '"entrega_falhada", "entregue"),\n    "order.expired"', '"entrega_falhada"),\n    "order.expired"', AGR_UNIT),
     ("comprovativo: contas que nao batem saem na mesma", COMPROVATIVO_NO_AGR,
      "    if soma != total:\n", "    if soma > 2 * total:\n", AGR_UNIT),
@@ -13178,6 +13179,36 @@ export const MOVER_MORADAS =""",
      "AND s.resultado = 'pendente'",
      "",
      "tests_ten"),
+    # ------------------------------------------------------------- KAM-553
+    ("fora das 24 h: a mensagem muda o que sai na janela", FORA_DA_JANELA_NO_AGR,
+     "        opcoes=notificacao.opcoes,\n", "", AGR_UNIT),
+    ("fora das 24 h: o que ja nao e verdade leva a mensagem", AG_EVT_HANDLERS,
+     "if fora_da_janela.estado not in AINDA_E_VERDADE.get(", "if False and fora_da_janela.estado not in AINDA_E_VERDADE.get(", AGR_UNIT),
+    ("fora das 24 h: o que ja nao e verdade cala o texto de hoje", AG_EVT_HANDLERS,
+     "        # disputa e um facto), e com ela fechada nao sai nada e a loja ve o cliente por avisar.\n        return accoes\n",
+     "        # disputa e um facto), e com ela fechada nao sai nada e a loja ve o cliente por avisar.\n"
+     "        return AccoesDoEvento(dono_por=accoes.dono_por)\n", AGR_UNIT),
+    ("fora das 24 h: a falta sem saidas sai tambem com a janela aberta", AG_EVT_HANDLERS,
+     "            so_fora_da_janela=True,\n", "", AGR_UNIT),
+    ("fora das 24 h: a conversa passa a um colega sem o cliente saber", CONSUMO_NO_AGR,
+     "if accoes.em_vez_da_passagem is None:\n            raise", "if True:\n            raise", AGR_UNIT),
+    ("fora das 24 h: a janela que abriu leva o texto da passagem", AG_PELA_RESPOSTA,
+     "if notificacao.so_fora_da_janela:", "if False:", AGR_UNIT),
+    ("fora das 24 h: o pronto para entrega diz que se vai levantar", FORA_DA_JANELA_NO_AGR,
+     ' and lida.entrega_modo == "levantamento"', "", AGR_UNIT),
+    ("fora das 24 h: o numerario leva as instrucoes de quem transfere", FORA_DA_JANELA_NO_AGR,
+     "if cobranca is None or cobranca.metodo == _EM_NUMERARIO:", "if cobranca is None:", AGR_UNIT),
+    ("fora das 24 h: o valor e o prazo trocados", FORA_DA_JANELA_NO_AGR,
+     "(numero, kz_display(cobranca.valor_minor), datahora_display(cobranca.valida_ate))",
+     "(numero, datahora_display(cobranca.valida_ate), kz_display(cobranca.valor_minor))", AGR_UNIT),
+    ("fora das 24 h: os expirados que faltam nao se contam", FORA_DA_JANELA_NO_AGR,
+     "if quantos <= len(numeros) else", "if True else", AGR_UNIT),
+    ("fora das 24 h: varios expirados voltam a sair so na janela", GUARDADOS_NO_AGR,
+     "    if modelo is not None:\n        cliente = com_modelo(cliente, modelo)", "    if False:\n        cliente = com_modelo(cliente, modelo)", AGR_UNIT),
+    ("fora das 24 h: sai com a flag desligada", CONSUMO_NO_AGR,
+     "fora_da_janela=lida if self._fora_da_janela else None", "fora_da_janela=lida", AGR_UNIT),
+    ("fora das 24 h: o aviso guardado nao leva a mensagem", CONSUMO_NO_AGR,
+     "fora_da_janela=encomenda if self._fora_da_janela else None", "fora_da_janela=None", AGR_UNIT),
     # ------------------------------------------------------------- KAM-550
     ("templates da loja: pede-se sem perguntar se la esta", MODELOS_NA_META,
      "if (laEsta !== undefined) {",
@@ -15834,6 +15865,7 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_ao_dono",
     "test_avisos_guardados",
+    "test_fora_da_janela",
     # KAM-441: idem, para o que o dono le sobre o numero.
     "test_canal_ao_dono",
     # KAM-403: a recusa, a parte e o aviso ao cliente.
