@@ -28,7 +28,12 @@ import {
   PAPEIS,
   PERSONAS,
   personaDe,
+  pedidoDaRecuperacao,
   PRAZO_DO_PEDIDO_MS,
+  RecuperacaoDoDono,
+  resumoDaMetade,
+  type PontoDaRecuperacao,
+  type RepositorioDaRecuperacao,
   TelefoneDoCasoIndisponivelError,
   TrocaDeTelefone,
   TrocasEmMemoria,
@@ -559,5 +564,117 @@ describe("KAM-118 criterio 3 — o dono nasce do `tenant.provisioned`", () => {
 
   it("o consumidor nao usa o prefixo das verticais", () => {
     assert.ok(!CONSUMIDOR_DO_DONO.startsWith("agr_"));
+  });
+});
+
+describe("KAM-556 — o dono que perdeu o telemovel volta com as duas metades do codigo", () => {
+  const UMA = "ABCD-EFGH-JKLM";
+  const OUTRA = "NPQR-STUV-WXYZ";
+  const PEDIDO = "33333333-3333-4333-8333-333333333333";
+
+  function recuperacaoFalsa() {
+    const m = trocaFalsa();
+    const linha = { avisadoEm: null as Date | null, expiraEm: new Date(INICIO.getTime() + 48 * HORA), estado: "confirmada" };
+    const hex = (b: Uint8Array | null): string => Buffer.from(b ?? []).toString("hex");
+    const par = [hex(resumoDaMetade(UMA)), hex(resumoDaMetade(OUTRA))];
+    const aviso = { sai: true, vezes: 0 };
+    const repositorio: RepositorioDaRecuperacao = {
+      procurar: async (uma, outra) =>
+        [hex(uma), hex(outra)].every((x) => par.includes(x)) && hex(uma) !== hex(outra) && linha.expiraEm > m.relogio.agora
+          ? { tenantId: TENANT_A, recoveryId: PEDIDO } : null,
+      ler: async (): Promise<PontoDaRecuperacao> => {
+        const t = m.repositorio.todas.filter((x) => x.pedido === pedidoDaRecuperacao(PEDIDO)).at(-1);
+        return { avisadoEm: linha.avisadoEm, expiraEm: linha.expiraEm, troca: t === undefined ? null : { estado: t.estado, prazo: t.prazo } };
+      },
+      avisado: async (_r, em) => (linha.avisadoEm ??= em),
+      prolongar: async (_r, ate) => void (linha.expiraEm = ate),
+      feita: async () => void (linha.estado = "feita"),
+    };
+    const recuperacao = new RecuperacaoDoDono({
+      repositorio, troca: m.troca, relogio: () => m.relogio.agora, hmacDaLoja: async () => LOJA,
+      avisar: async () => (aviso.vezes++, aviso.sai),
+    });
+    return { ...m, recuperacao, linha, aviso };
+  }
+  const passar = (m: { relogio: { agora: Date } }, horas: number): void => void (m.relogio.agora = new Date(m.relogio.agora.getTime() + horas * HORA));
+
+  it("o percurso: codigo, 72 horas, e so entao o papel muda", async () => {
+    const m = recuperacaoFalsa();
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "codigo" });
+    assert.deepEqual(await m.recuperacao.confirmar(UMA, OUTRA, novo(), "000000"), { estado: "recusada", motivo: "codigo" });
+    const prazo = new Date(INICIO.getTime() + ESPERA_DA_TROCA_MS);
+    assert.deepEqual(await m.recuperacao.confirmar(UMA, OUTRA, novo(), "123456"), { estado: "pendente", prazo });
+    assert.deepEqual([m.aviso.vezes, m.donos.get(TENANT_A)], [1, m.contactoDe(antigo())]);
+    assert.equal(m.linha.expiraEm.getTime(), prazo.getTime() + 7 * 24 * HORA, "o pedido dura mais do que a espera");
+    passar(m, 71);
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "pendente", prazo });
+    passar(m, 1);
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, new Telefone(TERCEIRO, PEPPER)), { estado: "recusada", motivo: "novo" });
+    // As metades por outra ordem, em minusculas e sem tracos.
+    assert.deepEqual(await m.recuperacao.avancar("npqrstuvwxyz", " abcd efgh jklm ", novo()), { estado: "feita" });
+    assert.deepEqual([m.donos.get(TENANT_A), m.linha.estado, m.aviso.vezes], [m.contactoDe(novo()), "feita", 1]);
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "feita" });
+    assert.equal(m.donos.get(TENANT_B), m.contactoDe(antigo()));
+  });
+
+  it("sem o aviso ao numero antigo, as 72 horas nao contam", async () => {
+    const m = recuperacaoFalsa();
+    m.aviso.sai = false;
+    await m.recuperacao.avancar(UMA, OUTRA, novo());
+    assert.deepEqual(await m.recuperacao.confirmar(UMA, OUTRA, novo(), "123456"), { estado: "pendente", prazo: null });
+    passar(m, 100);
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "pendente", prazo: null });
+    m.aviso.sai = true;
+    const prazo = new Date(m.relogio.agora.getTime() + ESPERA_DA_TROCA_MS);
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "pendente", prazo });
+    assert.ok(m.linha.expiraEm > prazo);
+    passar(m, 72);
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "feita" });
+    assert.equal(m.aviso.vezes, 3);
+  });
+
+  it("cancelada no painel, as metades deixam de servir", async () => {
+    for (const confirmado of [false, true]) {
+      const m = recuperacaoFalsa();
+      await m.recuperacao.avancar(UMA, OUTRA, novo());
+      if (confirmado) await m.recuperacao.confirmar(UMA, OUTRA, novo(), "123456");
+      assert.equal(await m.troca.cancelar(TENANT_A), true);
+      passar(m, 80);
+      m.linha.expiraEm = new Date(m.relogio.agora.getTime() + HORA);
+      assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "recusada", motivo: "cancelada" });
+      assert.deepEqual(await m.recuperacao.confirmar(UMA, OUTRA, novo(), "123456"), { estado: "recusada", motivo: "codigo" });
+      assert.equal(m.donos.get(TENANT_A), m.contactoDe(antigo()));
+    }
+  });
+
+  it("uma troca pedida no painel nao segura a que a KAMBA confirmou", async () => {
+    const m = recuperacaoFalsa();
+    const alheio = new Telefone(TERCEIRO, PEPPER);
+    await m.troca.pedir("troca:ladrao", TENANT_A, alheio, LOJA);
+    await m.troca.verificar("troca:ladrao", TENANT_A, alheio, "123456");
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "codigo" });
+    assert.deepEqual(m.repositorio.todas.map((t) => t.estado), ["cancelada", "pedida"]);
+  });
+
+  it("um codigo que nao sai diz limite, e um segundo clique nao abre outra troca", async () => {
+    const m = recuperacaoFalsa();
+    m.otp.recusar = true;
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "recusada", motivo: "limite" });
+    m.otp.recusar = false;
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "codigo" });
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "recusada", motivo: "limite" });
+    assert.equal(m.otp.enviados.length, 1);
+  });
+
+  it("quem nao tem as duas metades recebe sempre a mesma resposta, e nada sai", async () => {
+    const m = recuperacaoFalsa();
+    const alheia = "2345-6789-ABCD";
+    for (const [uma, outra] of [[UMA, UMA], [UMA, alheia], [alheia, OUTRA], [UMA, ""], [undefined, OUTRA], [UMA, "ABCD-EFGH-JKL0"], [UMA, "A".repeat(500)]]) {
+      assert.deepEqual(await m.recuperacao.avancar(uma, outra, novo()), { estado: "recusada", motivo: "metades" });
+      assert.deepEqual(await m.recuperacao.confirmar(uma, outra, novo(), "123456"), { estado: "recusada", motivo: "metades" });
+    }
+    passar(m, 48);
+    assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "recusada", motivo: "metades" });
+    assert.deepEqual([m.otp.enviados, m.repositorio.todas], [[], []]);
   });
 });

@@ -46,6 +46,7 @@ import { rotasDosContratos, type OpcoesDosContratosDoDono } from "./contratos/ro
 import { rotasDoGuia, type OpcoesDoGuia } from "./guia.ts";
 import { MetricasDoPainel, TIPO_DE_CONTEUDO } from "./painel/metricas.ts";
 import { rotasDoPainel, type OpcoesDoPainel } from "./painel/rotas.ts";
+import { rotasDaRecuperacao, type OpcoesDaRecuperacao } from "./recuperar/rotas.ts";
 import { rotasDeInscricao, type OpcoesDasRotas } from "./rotas.ts";
 
 export function createApp(
@@ -55,6 +56,7 @@ export function createApp(
   painel?: OpcoesDoPainel,
   documentos?: OpcoesDosDocumentosDoDono,
   contratos?: OpcoesDosContratosDoDono,
+  recuperacao?: OpcoesDaRecuperacao,
 ): Hono {
   const app = new Hono();
 
@@ -111,6 +113,8 @@ export function createApp(
   if (inscricao !== undefined && painel !== undefined) {
     app.route("/", rotasDoPainel({ ...painel, casoDoRegisto: (cookie) => inscricao.registo.casoDaSessao(cookie), metricas: metricasDoPainel, log }));
   }
+  // O dono que perdeu o telemóvel (KAM-556): sem sessão, e só com a troca montada.
+  if (recuperacao !== undefined) app.route("/", rotasDaRecuperacao({ ...recuperacao, log }));
 
   return app;
 }

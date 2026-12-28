@@ -30,6 +30,10 @@ import {
   ESPERA_DA_TROCA_MS,
   canalNoPainel,
   completarTroca,
+  RecuperacaoDoDono,
+  pedidoDaRecuperacao,
+  recuperacoesNaBase,
+  resumoDaMetade,
   contactoDoNumero,
   conversaPeloPool,
   definirDonoNaBase,
@@ -932,5 +936,99 @@ describe("KAM-216 — o canal do dono guardado, contra a base", () => {
       );
     }
     assert.equal(await guardado(tenant), null);
+  });
+});
+
+describe("KAM-556 — o dono que perdeu o telemovel, contra a base", () => {
+  const METADES = { a: ["ABCD-EFGH-JKLM", "NPQR-STUV-WXYZ"], b: ["2345-6789-ABCD", "EFGH-JKMN-PQRS"] } as const;
+
+  /** Um pedido que duas pessoas ja confirmaram, escrito pelo administrador: a consola mede-se em `db/tests_pagamentos`. */
+  async function confirmado(tenant: string, [uma, outra]: readonly [string, string], ate: Date): Promise<string> {
+    const { rows } = await admin.query<{ id: string }>(
+      `INSERT INTO platform.owner_recovery (tenant_id, estado, aberta_por, motivo, expira_em, primeira_por, primeira_prova, primeira_nota,
+         primeira_sha256, primeira_em, segunda_por, segunda_prova, segunda_nota, segunda_sha256, segunda_em)
+       VALUES ($1, 'confirmada', 'ana', 'perdeu o telemovel', $4, 'ana', 'presencial', 'com o bilhete', $2, now(), 'rui',
+         'videochamada', 'com o bilhete', $3, now()) RETURNING recovery_id::text AS id`,
+      [tenant, resumoDaMetade(uma), resumoDaMetade(outra), ate]);
+    return rows[0]!.id;
+  }
+  /** Muito a frente: a base confere o prazo pelo relogio dela, e estes ensaios andam com um falso. */
+  const LONGE = new Date("2999-01-01T00:00:00Z");
+  const linha = async (id: string) =>
+    (await admin.query("SELECT estado, avisado_em, expira_em FROM platform.owner_recovery WHERE recovery_id = $1", [id])).rows[0];
+
+  function porta(m: ReturnType<typeof montar>) {
+    const aviso = { sai: true };
+    return Object.assign(new RecuperacaoDoDono({
+      repositorio: recuperacoesNaBase(pool), troca: m.troca, relogio: () => m.relogio.agora,
+      hmacDaLoja: async () => LOJA_ANTIGA, avisar: async () => aviso.sai,
+    }), { aviso });
+  }
+
+  it("com as duas metades o papel muda ao fim das 72 horas, e so na loja delas", async () => {
+    const { tenant, dono } = await tenantComDono("rec-a", NUMERO_ANTIGO);
+    const { tenant: outraLoja, dono: outroDono } = await tenantComDono("rec-b", NUMERO_DE_B);
+    const id = await confirmado(tenant, METADES.a, LONGE);
+    const idDeB = await confirmado(outraLoja, METADES.b, LONGE);
+    const m = montar();
+    const p = porta(m);
+    assert.deepEqual(await p.avancar(METADES.a[0], METADES.b[1], novo()), { estado: "recusada", motivo: "metades" });
+    assert.deepEqual(await p.avancar(METADES.a[1], METADES.a[0], novo()), { estado: "codigo" });
+    p.aviso.sai = false;
+    assert.deepEqual(await p.confirmar(...METADES.a, novo(), m.codigo()), { estado: "pendente", prazo: null });
+    assert.equal((await linha(id)).avisado_em, null);
+    m.relogio.agora = new Date(m.relogio.agora.getTime() + ESPERA_DA_TROCA_MS);
+    p.aviso.sai = true;
+    const prazo = new Date(m.relogio.agora.getTime() + ESPERA_DA_TROCA_MS);
+    assert.deepEqual(await p.avancar(...METADES.a, novo()), { estado: "pendente", prazo });
+    assert.equal((await linha(id)).avisado_em.getTime(), m.relogio.agora.getTime());
+    assert.equal(await donoDoTenant(tenant), dono);
+    m.relogio.agora = prazo;
+    assert.deepEqual(await p.avancar(...METADES.a, novo()), { estado: "feita" });
+    assert.notEqual(await donoDoTenant(tenant), dono);
+    assert.equal(await donoDoTenant(outraLoja), outroDono);
+    assert.deepEqual([(await linha(id)).estado, (await linha(idDeB)).estado], ["feita", "confirmada"]);
+    assert.deepEqual(await p.avancar(...METADES.a, novo()), { estado: "feita" }, "quem volta a pagina sabe que ja pode entrar");
+  });
+
+  it("o prazo do pedido estende-se com a espera, e nunca encolhe", async () => {
+    const { tenant } = await tenantComDono("rec-prazo", NUMERO_ANTIGO);
+    const daqui48 = new Date(Date.now() + 48 * 3_600_000);
+    const id = await confirmado(tenant, ["3456-789A-BCDE", "FGHJ-KLMN-PQRS"], daqui48);
+    const r = { tenantId: tenant, recoveryId: id };
+    const repositorio = recuperacoesNaBase(pool);
+    await repositorio.prolongar(r, LONGE);
+    await repositorio.prolongar(r, daqui48);
+    assert.equal((await linha(id)).expira_em.getTime(), LONGE.getTime());
+    const primeira = await repositorio.avisado(r, INICIO);
+    assert.deepEqual(await repositorio.avisado(r, LONGE), primeira, "o primeiro aviso e o que conta");
+    const { tenant: outro } = await tenantComDono("rec-prazo-b", NUMERO_DE_B);
+    assert.equal(await repositorio.ler({ tenantId: outro, recoveryId: id }), null);
+  });
+
+  it("parada na consola a meio, nada muda", async () => {
+    const { tenant, dono } = await tenantComDono("rec-parada", NUMERO_ANTIGO);
+    const metades = ["ZYXW-VUTS-RQPN", "MLKJ-HGFE-DCBA"] as const;
+    const id = await confirmado(tenant, metades, LONGE);
+    const m = montar();
+    const p = porta(m);
+    await p.avancar(...metades, novo());
+    await p.confirmar(...metades, novo(), m.codigo());
+    const consola = await ligar("admin");
+    try {
+      await consola.query("BEGIN");
+      await consola.query("SET LOCAL ROLE kamba_breakglass");
+      await consola.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
+      const { rows } = await consola.query("SELECT platform.dono_recuperacao_parar($1, 'nao era o dono', 'eva') AS d", [id]);
+      assert.equal(rows[0].d, "recuperacao_parada");
+      await consola.query("COMMIT");
+    } finally {
+      await consola.end();
+    }
+    m.relogio.agora = new Date(m.relogio.agora.getTime() + ESPERA_DA_TROCA_MS);
+    assert.deepEqual(await p.avancar(...metades, novo()), { estado: "recusada", motivo: "metades" });
+    assert.deepEqual(await m.troca.concluir(tenant, novo()), { estado: "recusada", veredicto: "sem_pedido" });
+    assert.equal(await donoDoTenant(tenant), dono);
+    assert.equal(pedidoDaRecuperacao(id), (await admin.query("SELECT pedido FROM platform.owner_phone_changes WHERE tenant_id = $1", [tenant])).rows[0].pedido);
   });
 });
