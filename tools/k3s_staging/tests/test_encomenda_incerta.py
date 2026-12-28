@@ -58,10 +58,6 @@ class No:
 
     def sql(self, texto: str):
         c = next((c for c in self.todos if f"'{c.contacto}'" in texto), self.actual)
-        if "q:cortar" in texto:
-            self.actual.pendente = 0
-            self.nao_ficou(self.actual)
-            return []
         if "q:soltar" in texto:
             self.preso = self.defeito == "nao solta"
             self.solto.set()
@@ -77,15 +73,24 @@ class No:
             return "1" if self.preso else "0"
         if "q:restos" in texto:
             return "3" if self.defeito == "deixa os trigger" else "0"
+        if "q:a-meio" in texto or "q:cortar" in texto:
+            a_meio = self.actual.pendente
+            if a_meio and "q:cortar" in texto:
+                self.actual.pendente = False
+                self.nao_ficou(self.actual)
+            return "1" if a_meio else "0"
         if "q:a-espera" in texto:
-            # A meio da primeira vez que se pergunta; a segunda ja a encomenda se fechou.
-            self.actual.pendente -= 1
-            if self.actual.pendente == 0:
-                self.ficou(self.actual)
-            return "1" if self.actual.pendente > 0 else "0"
+            # So se pergunta depois do toque: a encomenda que ninguem cortou fecha-se.
+            self.fechar(self.actual)
+            return "0"
         if "interval" in texto:
             return "2026-12-27 21:00:00+00"
         return str(sum(c.encomendas for c in self.todos if f"'{c.contacto}'" in texto))
+
+    def fechar(self, c) -> None:
+        if c.pendente:
+            c.pendente = False
+            self.ficou(c)
 
     def ficou(self, c) -> None:
         c.encomendas = 1
@@ -107,7 +112,7 @@ class No:
         c.opcoes = []
         if self.preso:
             if self.demora:
-                c.pendente = 0 if self.defeito == "nao chega ao COM" else 2
+                c.pendente = self.defeito != "nao chega ao COM"
             elif self.defeito == "grava com a base presa":
                 c.encomendas = 1
             elif self.defeito != "calado com a base presa":
@@ -125,7 +130,7 @@ class No:
 
             def __init__(self):
                 self.contacto, self.escritas, self.numero = f"c{len(no.todos)}", [], f"K7Q2M9X{len(no.todos)}"
-                self.encomendas, self.pendente, self.ditas = 0, 0, []
+                self.encomendas, self.pendente, self.ditas = 0, False, []
                 self.texto, self.opcoes = "", []
                 no.clientes.append(self)
                 no.todos.append(self)
@@ -138,10 +143,13 @@ class No:
                 no.receber(self, mensagem)
 
             def exigir_saida(self, _rotulo):
-                pass
+                if no.defeito == "responde devagar" and self.pendente:
+                    # Como em `staging` a 2026-12-28: a resposta chega com a encomenda ja fechada, se ninguem a cortou.
+                    time.sleep(0.2)
+                    no.fechar(self)
 
         def esperar(condicao, segundos=0):
-            limite = time.monotonic() + (0.5 if segundos == 20 else 0)
+            limite = time.monotonic() + (0.5 if segundos in (20, 75) else 0)
             while not (visto := condicao()) and time.monotonic() < limite:
                 time.sleep(0.01)
             return visto
@@ -169,6 +177,11 @@ class TestMedicao(unittest.TestCase):
     def test_o_numero_dito_so_pelas_instrucoes_para_pagar_tambem_serve(self) -> None:
         no = No("so o pagamento")
         self.assertTrue(no.correr(), no.emitidos)
+
+    def test_um_assistente_lento_nao_tira_o_tempo_ao_corte(self) -> None:
+        no = No("responde devagar")
+        self.assertTrue(no.correr(), no.emitidos)
+        self.assertEqual([c.encomendas for c in no.todos], [1, 1, 1])
 
     def test_cada_defeito_reprova_no_seu_passo_e_a_falha_tira_se(self) -> None:
         for defeito, passo in (
