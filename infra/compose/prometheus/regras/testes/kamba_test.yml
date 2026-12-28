@@ -1205,7 +1205,7 @@ tests:
         alertname: orcamento_do_modelo_esgotado
         exp_alerts:
           - exp_labels:
-              severity: P2
+              severity: P1
               componente: agr
             exp_annotations:
               resumo: "Ha lojas com o limite do modelo esgotado. Respondem so com menus ate o ciclo recomecar ou alguem o subir."
@@ -1226,7 +1226,7 @@ tests:
         alertname: orcamento_do_modelo_esgotado
         exp_alerts:
           - exp_labels:
-              severity: P2
+              severity: P1
               componente: agr
             exp_annotations:
               resumo: "Ha lojas com o limite do modelo esgotado. Respondem so com menus ate o ciclo recomecar ou alguem o subir."

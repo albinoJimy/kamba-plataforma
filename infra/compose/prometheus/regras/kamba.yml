@@ -1022,7 +1022,8 @@ groups:
         for: 0m
         keep_firing_for: 15m
         labels:
-          severity: P2
+          # P1 para sair por SMS: escolha do fundador de 2026-12-28.
+          severity: P1
           componente: agr
         annotations:
           resumo: Ha lojas com o limite do modelo esgotado. Respondem so com menus ate o ciclo recomecar ou alguem o subir.

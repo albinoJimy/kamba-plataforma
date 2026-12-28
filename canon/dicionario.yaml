@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.330"
+versao_dicionario: "1.332"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38023,7 +38023,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.196"
     conceito: "As tabelas que passam a ter caminho"
-    canonico: "agent_messages, agent_replies, handoffs, draft_decisions, tool_idempotency, inbound_events"
+    canonico: "agent_messages, agent_replies, handoffs, draft_decisions, tool_idempotency, inbound_events, tool_audit"
     literais:
       - "agent_messages"
       - "agent_replies"
@@ -38031,6 +38031,7 @@ entradas:
       - "draft_decisions"
       - "tool_idempotency"
       - "inbound_events"
+      - "tool_audit"
     nomes:
       - "agent_messages"
       - "agent_replies"
@@ -38038,10 +38039,24 @@ entradas:
       - "draft_decisions"
       - "tool_idempotency"
       - "inbound_events"
+      - "tool_audit"
     nomes_nota:
       - "tool_audit"
-      - "recusada"
     variantes_literais: []
+  - seccao: "3.196"
+    conceito: "Quem apaga a tool_audit"
+    canonico: "só o kamba_batch, e só uma linha com mais de 90 dias"
+    literais:
+      - "kamba_batch"
+    nomes:
+      - "tool_audit"
+      - "kamba_batch"
+    nomes_nota:
+      - "tool_audit_imutavel"
+      - "UPDATE"
+      - "TRUNCATE"
+    variantes_literais:
+      - "0021"
   - seccao: "3.196"
     conceito: "A passagem que fica"
     canonico: "a mais recente de cada conversa, e qualquer waiting"
@@ -38207,6 +38222,23 @@ entradas:
     nomes: []
     nomes_nota:
       - "storage_sse_kek"
+    variantes_literais: []
+  - seccao: "3.200"
+    conceito: "Ciclo da cópia"
+    canonico: "CICLO_DA_COPIA_DIAS"
+    literais:
+      - "CICLO_DA_COPIA_DIAS"
+    nomes:
+      - "CICLO_DA_COPIA_DIAS"
+    nomes_nota:
+      - "RETENCAO_DA_COPIA_DIAS"
+    variantes_literais: []
+  - seccao: "3.200"
+    conceito: "Nome na cópia"
+    canonico: "ficheiros/{início do ciclo}/{hmac da chave}"
+    literais: []
+    nomes: []
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.201"
     conceito: "Cifra do disco"

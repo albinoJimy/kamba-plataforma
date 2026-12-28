@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.331 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.332 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7423,11 +7423,13 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 
 ### 3.200 A cópia de segurança dos ficheiros (KAM-568)
 
-*Emenda 1.327, **proposta**.* Sem DDL. Ainda sem código: o destino é o da cópia da base, por escolher (D1).
+*Emendas 1.327 e 1.331, **proposta**.* Sem DDL. A cópia e o restauro estão escritos e provados, por ligar: o destino é um fornecedor em Angola, por contratar (escolha do fundador de 2026-12-28).
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Cópia dos ficheiros | «cópia dos ficheiros», a linha «objectos do STO» do `infra/backup/cobertura.yaml` | — | *proposta*. Cifrada antes de sair do servidor, com uma chave que não é a `storage_sse_kek`. Vai em menos de uma hora, e guarda 35 dias |
+| Ciclo da cópia | `CICLO_DA_COPIA_DIAS` | — | *proposta*: 14. De quantos em quantos dias se copia tudo de novo, para que o destino possa apagar sozinho o que passe dos 35 dias (`RETENCAO_DA_COPIA_DIAS`) |
+| Nome na cópia | `ficheiros/{início do ciclo}/{hmac da chave}` | — | *proposta*. Não diz a loja nem a classe, e muda em cada ciclo |
 
 ### 3.201 A cifra do disco de produção (KAM-569)
 
@@ -7805,3 +7807,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.329 | Dezembro 2026 | **Emenda (*proposta*), KAM-570: uma retenção legal segue as fichas que se juntam.** §3.202 nova: a função `platform.fichas_do_mesmo_cliente`, só para o `kamba_batch`. DDL na revisão `0200`. | Equipa KAMBÁ (redigido por agente) |
 | 1.330 | Dezembro 2026 | **Emenda (*proposta*), KAM-571: o aviso antes de o tecto do modelo acabar.** §3.203 nova: a contagem por estado e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.331 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: o registo técnico das ferramentas também se apaga.** Decisão do fundador de 2026-12-28. §3.196: a `tool_audit` ganha caminho, só para o `kamba_batch` e só com mais de 90 dias. §3.27: a linha dela di-lo. DDL na revisão `0201`. | Equipa KAMBÁ (redigido por agente) |
+| 1.332 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia dos ficheiros escrita.** §3.200 ganha o ciclo e o nome na cópia. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
