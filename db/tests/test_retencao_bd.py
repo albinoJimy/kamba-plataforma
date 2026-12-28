@@ -428,8 +428,11 @@ class TestCadaCaminhoFicaNoSeuTenant(ComRetencao):
             self._semear(t)
         self.hold_no_tenant(b)
         # A passagem mais recente da conversa fica sempre: a de A sai porque ha outra depois.
-        self.cursor.execute("SELECT id FROM platform.conversations WHERE tenant_id = %s", (a,))
-        nova = passagem(self.cursor, a, str(self.cursor.fetchone()[0]), "1 day")
+        # A de B tambem tem uma depois, senao ficava pela regra e nao pelo tenant.
+        novas = []
+        for t in (a, b):
+            self.cursor.execute("SELECT id FROM platform.conversations WHERE tenant_id = %s", (t,))
+            novas.append(passagem(self.cursor, t, str(self.cursor.fetchone()[0]), "1 day"))
 
         class Armazenamento:
             def delete(self, ctx, ref) -> None:
@@ -438,8 +441,8 @@ class TestCadaCaminhoFicaNoSeuTenant(ComRetencao):
         relatorio = jobs.executar(self.execucao(
             "events_outbox", "events_dlq", "conversas", "audio", storage=Armazenamento()))
         self.assertEqual(relatorio.falhas, [])
-        self.cursor.execute("DELETE FROM platform.handoffs WHERE handoff_id = %s", (nova,))
-        self.assertEqual(self.cursor.rowcount, 1, "a passagem mais recente saiu")
+        self.cursor.execute("DELETE FROM platform.handoffs WHERE handoff_id = ANY(%s)", (novas,))
+        self.assertEqual(self.cursor.rowcount, 2, "a passagem mais recente saiu")
         for tabela in self.TABELAS:
             with self.subTest(tabela):
                 self.assertEqual(self._contar(tabela, b), 1, "a purga tocou no tenant retido")
@@ -498,31 +501,24 @@ class TestAsConversas(ComRetencao):
         self.assertEqual({tuple(l) for l in self.cursor.fetchall()},
                          {(a_espera, None), (longa, None), (recente, None)})
 
-    def test_o_hold_de_um_cliente_guarda_so_o_dele(self) -> None:
+    def test_o_hold_de_um_cliente_guarda_o_que_ele_escreveu_com_a_ficha_antiga(self) -> None:
+        """Duas fichas juntas: o texto fica com o `contact_id` da absorvida, e o hold leva o da que ficou."""
         tenant = self.tenant()
-        retido, conversa_do_retido = self.conversa(tenant)
-        outro, conversa_do_outro = self.conversa(tenant)
-        for contacto, conversa in ((retido, conversa_do_retido), (outro, conversa_do_outro)):
-            semear_conversa(self.cursor, tenant, contacto, conversa, "200 days")
-            passagem(self.cursor, tenant, conversa, "100 days", "degraded", "Vou chamar um colega.")
-        hold.aplicar(self.cursor, tenant_id=tenant, contact_id=retido, actor_type="staff",
+        fica, conversa = self.conversa(tenant)
+        absorvida = factories.contacto(self.cursor, tenant)
+        factories.fundir_contacto(self.cursor, tenant, absorvida, fica)
+        semear_conversa(self.cursor, tenant, absorvida, conversa, "200 days")
+        passagem(self.cursor, tenant, conversa, "100 days", "degraded", "Vou chamar um colega.")
+        hold.aplicar(self.cursor, tenant_id=tenant, contact_id=fica, actor_type="staff",
                      actor_id="ensaio", motivo_ref="processo-de-ensaio")
         relatorio = jobs.executar(self.execucao("conversas"))
-        for tabela in ("platform.agent_messages", "platform.agent_replies"):
+        linhas = self.linhas_do_log(relatorio.execucao_id)
+        for tabela in (*self.TEXTO, "platform.handoffs"):
             with self.subTest(tabela):
-                self.cursor.execute(f"SELECT contact_id::text FROM {tabela} WHERE tenant_id = %s", (tenant,))
-                self.assertEqual([l[0] for l in self.cursor.fetchall()], [retido])
-        self.cursor.execute("SELECT thread_id FROM platform.draft_decisions WHERE tenant_id = %s", (tenant,))
-        self.assertEqual([l[0] for l in self.cursor.fetchall()], [f"{tenant}:{retido}"])
-        self.cursor.execute(
-            "SELECT conversation_id::text, count(*), count(mensagem) FROM platform.handoffs "
-            "WHERE tenant_id = %s GROUP BY 1", (tenant,))
-        self.assertEqual({tuple(l) for l in self.cursor.fetchall()},
-                         {(conversa_do_retido, 2, 1), (conversa_do_outro, 1, 0)})
-        # Sem contacto na tabela nao se sabe de quem e: fica tudo, e diz-se.
-        self.assertEqual(self.contar("platform.tool_idempotency", tenant), 2)
-        self.assertIn(("conversas", "platform.tool_idempotency", tenant, "efectiva", "retida", "hold_contacto", 0),
-                      self.linhas_do_log(relatorio.execucao_id))
+                self.assertEqual(self.contar(tabela, tenant), 2 if tabela.endswith("handoffs") else 1)
+                self.assertIn(("conversas", tabela, tenant, "efectiva", "retida", "hold_contacto", 0), linhas)
+        self.cursor.execute("SELECT count(mensagem) FROM platform.handoffs WHERE tenant_id = %s", (tenant,))
+        self.assertEqual(self.cursor.fetchone()[0], 1, "o texto da passagem tambem fica")
 
     def _entrada(self, idade: str) -> str:
         chave = f"wamid.{uuid.uuid4().hex}"

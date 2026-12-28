@@ -1347,7 +1347,7 @@ const DIAS = (n: number) => new Date(AGORA_DA_PURGA.getTime() - n * 86_400_000);
 
 /** Uma volta contra um Chatwoot e uma base de faz-de-conta. O SQL prova-se em `db/tests_lote/test_conversas_do_chatwoot.py`. */
 async function purgaDoChatwoot(o: {
-  lojas: Record<string, { paradas: Date[]; retida?: string; semToken?: boolean; recusaA?: number; foraEntretanto?: boolean }>;
+  lojas: Record<string, { paradas: Date[]; retida?: string; semToken?: boolean; recusaA?: number; mexeu?: number; foraEntretanto?: boolean }>;
 }) {
   const linhas: string[] = [];
   const log = new Logger("onboarding-lote", { destino: { write: (l: string) => linhas.push(l) }, estrito: true });
@@ -1385,7 +1385,9 @@ async function purgaDoChatwoot(o: {
         },
         apagarConversa: async (conta, _token, id) => {
           if (o.lojas[nomes[conta - 1]!]!.recusaA === id) throw new Error("recusada");
+          if (o.lojas[nomes[conta - 1]!]!.mexeu === id) return false;
           apagadas.push(`${nomes[conta - 1]}:${id}`);
+          return true;
         },
       },
       agora: () => AGORA_DA_PURGA,
@@ -1411,7 +1413,7 @@ test("KAM-564: só `ligada` liga a purga do Chatwoot, e sem ela a métrica diz q
 });
 
 test("KAM-564: apaga as paradas há 91 dias, regista quantas, e uma loja sem nenhuma não deixa linha", async () => {
-  const r = await purgaDoChatwoot({ lojas: { a: { paradas: [DIAS(91.2), DIAS(91.1)] }, b: { paradas: [] } } });
+  const r = await purgaDoChatwoot({ lojas: { a: { paradas: [DIAS(91.2), DIAS(91.1), DIAS(91.1)], mexeu: 3 }, b: { paradas: [] } } });
   assert.deepEqual(r.apagadas, ["a:1", "a:2"]);
   assert.deepEqual(r.limites.map((l) => l.toISOString()), [DIAS(91).toISOString(), DIAS(91).toISOString()]);
   assert.deepEqual(r.registo, [["a", "ok", null, 2]]);

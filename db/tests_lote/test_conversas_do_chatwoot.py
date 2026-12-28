@@ -34,7 +34,7 @@ const apagadas = [];
 const metrica = new MetricaDasConversas();
 await metrica.volta({ lote, cofre: { get: async () => 'x' }, chatwoot: {
   paradas: async (_conta, _token, limite) => [1, 2].map((id) => ({ id, parada: new Date(limite.getTime() - 1000) })),
-  apagarConversa: async (conta, _token, id) => void apagadas.push([conta, id]),
+  apagarConversa: async (conta, _token, id) => apagadas.push([conta, id]) > 0,
 } }, { info() {}, warn() {}, error: (c) => erros.push(c) });
 await lote.end();
 process.stdout.write('\\n' + JSON.stringify({ apagadas, erros, metrica: metrica.exposicao() }) + '\\n');

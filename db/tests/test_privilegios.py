@@ -3158,7 +3158,7 @@ COLUNAS_POR_PAPEL = {
     # KAM-412: quem escreveu e quando. **Nunca o `texto`.**
     ("kamba_batch", "agent_messages", "SELECT"): {"tenant_id", "contact_id", "canal", "criado_at"},
     # KAM-564: so o predicado da purga. **Nunca o `texto`.**
-    ("kamba_batch", "agent_replies", "SELECT"): {"tenant_id", "contact_id", "criado_at"},
+    ("kamba_batch", "agent_replies", "SELECT"): {"tenant_id", "criado_at"},
     # KAM-412: conta uma vez, e soma. O `vezes` de uma linha nova e sempre um.
     ("kamba_app", "procura_dia", "INSERT"): {"tenant_id", "dia", "tipo", "chave"},
     ("kamba_app", "procura_dia", "UPDATE"): {"vezes"},

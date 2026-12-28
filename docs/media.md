@@ -281,7 +281,7 @@ um documento de identidade ou uma terceira pessoa ficam guardados como qualquer 
 1. **A purga tem de correr.** O `retencao-e-purga` está suspenso em `prod`. Sem ele, os 90 dias e o pedido de apagar não apagam nada.
 2. **A imagem tem de servir para alguma coisa.** A que é um comprovativo vê-a o dono (§12.1). As outras ninguém as vê: nem o assistente, nem
    o colega no Chatwoot. Até haver a imagem na passagem a uma pessoa, guardá-las 90 dias não tem finalidade.
-3. **A legenda fica na `agent_messages`**, como qualquer texto do cliente, e essa tabela não tem purga nem apagamento (KAM-098).
+3. **A legenda fica na `agent_messages`**, como qualquer texto do cliente, e sai com ela aos 91 dias (KAM-564).
 4. O aviso ao cliente e o «Saber mais» não falam de imagens nem do prazo, e a pergunta antes de apagar os dados não as menciona.
 5. A cifra em repouso por provar, um tecto de imagens por contacto, e o antivírus do `tecnica/08` §4.2.
 6. A exportação ao titular não inclui as imagens nem o diz, e nenhum processo aplica ainda o `privacy.erasure_requested`.
@@ -322,3 +322,4 @@ o ficheiro abre-se na página do pagamento) e o `agr` no fim, que é quem convid
 | 1.1 | 2026-10-21 | **Depois da revisão adversarial, que trouxe vinte e nove achados.** O que esta versão corrige em prosa: «a análise de malware não consta de `tecnica/`» era **falso** (o `08` §4.2 tem antivírus e *parsers* sem privilégios para o MED); «a remoção de EXIF/GPS … registado nas dívidas» apontava para uma linha que não existia, e agora é a 64; e o §11 ganha quatro linhas do que **não** está feito e não estava declarado — a dedup por conteúdo, o antivírus, o limite antes de materializar, e a coluna de motivo. |
 | 1.2 | 2026-12-25 | KAM-384: a imagem de um cliente, com prazo, sem metadados e com apagamento (§12). |
 | 1.3 | 2026-12-25 | KAM-402: o PDF e a nova tentativa de descarga de um comprovativo, e quem o lê (§12.1). |
+| 1.4 | 2026-12-28 | KAM-564: a `inbound_events` passou a ter purga (§12). |

@@ -482,7 +482,8 @@ O prazo tem dois valores no canon e **nenhum é decisão deste ticket**: o
 `docs/tecnica/08` §7.1 e §11 dizem conteúdo de conversa **90 dias após o
 fecho**, que é o que o KAM-071 toma. Não são o mesmo relógio, e «fecho de
 conversa» não está definido em documento nenhum. Fica o valor do §12 como
-*proposta*, e o prazo espera parecer — como o próprio §11 já diz.
+*proposta*, e o prazo espera parecer — como o próprio §11 já diz. Desde o KAM-564
+os 90 dias contam da janela de cada mensagem, e o §11 tem uma linha para o `lg`.
 
 ### Uma armadilha do critério 2, que vale para quem lá voltar
 

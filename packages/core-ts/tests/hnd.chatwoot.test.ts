@@ -759,13 +759,13 @@ describe("a purga das conversas paradas (KAM-564)", () => {
   const LIMITE = new Date(1_000_000 * 1_000);
   const conversa = (id: number, hora: unknown) => ({ id, last_activity_at: hora });
 
-  function montar(paginas: unknown[][], estadoDoApagar = 200) {
+  function montar(paginas: unknown[][], estadoDoApagar = 200, corpoDaConversa: unknown = { last_activity_at: 10 }) {
     const pedidos: Pedido[] = [];
     const purga = new PurgaDoChatwoot({
       base: "http://chatwoot.ensaio",
       buscar: buscarFalso(pedidos, (url) => {
         const pagina = new URL(url).searchParams.get("page");
-        if (pagina === null) return { estado: estadoDoApagar, texto: "" };
+        if (pagina === null) return { estado: estadoDoApagar, texto: JSON.stringify(corpoDaConversa) };
         return { estado: 200, corpo: { data: { payload: paginas[Number(pagina) - 1] ?? [] } } };
       }),
     });
@@ -795,12 +795,17 @@ describe("a purga das conversas paradas (KAM-564)", () => {
     }
   });
 
-  it("apaga pelo número da conversa; a que já não existe conta, e uma recusa não", async () => {
+  it("relê a hora antes de apagar; a que já não existe não conta, e uma recusa levanta", async () => {
     const { purga, pedidos } = montar([]);
-    await purga.apagarConversa(10, DO_UTILIZADOR, 7);
-    assert.deepEqual([pedidos[0]!.metodo, pedidos[0]!.url], ["DELETE", "http://chatwoot.ensaio/api/v1/accounts/10/conversations/7"]);
-    await montar([], 404).purga.apagarConversa(10, DO_UTILIZADOR, 7);
-    await assert.rejects(montar([], 401).purga.apagarConversa(10, DO_BOT, 7), RespostaInesperadaError);
-    await assert.rejects(montar([], 503).purga.apagarConversa(10, DO_UTILIZADOR, 7), ProvedorIndisponivelError);
+    assert.equal(await purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), true);
+    assert.deepEqual(pedidos.map((p) => p.metodo), ["GET", "DELETE"]);
+    for (const p of pedidos) assert.equal(p.url, "http://chatwoot.ensaio/api/v1/accounts/10/conversations/7");
+    const mexeu = montar([], 200, { last_activity_at: 1_000_000 });
+    assert.equal(await mexeu.purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), false);
+    assert.deepEqual(mexeu.pedidos.map((p) => p.metodo), ["GET"], "voltou a mexer: fica");
+    assert.equal(await montar([], 404).purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), false);
+    await assert.rejects(montar([], 200, {}).purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), RespostaInesperadaError);
+    await assert.rejects(montar([], 401).purga.apagarConversa(10, DO_BOT, 7, LIMITE), RespostaInesperadaError);
+    await assert.rejects(montar([], 503).purga.apagarConversa(10, DO_UTILIZADOR, 7, LIMITE), ProvedorIndisponivelError);
   });
 });

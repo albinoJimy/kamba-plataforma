@@ -31,10 +31,10 @@ num tenant e purga o outro.
 
 Cada unidade le os *holds* **na sua propria transaccao**, e nao uma vez por
 execucao: um hold aplicado a meio de uma corrida longa e visto pela unidade
-seguinte. Um hold de tenant retem a unidade inteira. Um hold de contacto tira esse
-contacto do predicado quando a tabela tem `contact_id`, e retem a unidade
-inteira quando nao tem — e a leitura conservadora: sem a coluna, nao se sabe
-quais linhas sao dele. Numa particao, qualquer hold de um tenant presente retem
+seguinte. Um hold de tenant retem a unidade inteira, e um hold de contacto tambem:
+as linhas escritas antes de duas fichas do mesmo cliente se juntarem ficam com o
+`contact_id` da antiga, e filtrar pelo do hold apagava-as (KAM-564). So a
+`media_assets` ainda filtra pelo contacto. Numa particao, qualquer hold de um tenant presente retem
 o `DROP`, e numa tabela sem tenant (a quarentena) qualquer hold activo retem a
 unidade. **Nunca** se copia uma linha retida para fora e de volta: e o caminho
 pelo qual uma purga reintroduzia dados que o *erasure ledger* ja tinha tirado.
@@ -103,18 +103,15 @@ class Caminho:
     sql_tenants: str
     sql_contar: str
     sql_apagar: str
-    com_contacto: bool = False
     #: As duas ultimas instrucoes levam outra vez o tenant e o limite, para o fecho da conversa.
     pelo_fecho: bool = False
     global_: bool = False
     antes: tuple["Caminho", ...] = ()
 
-    def parametros(self, tenant: str | None, limite: datetime, retidos: Sequence[str]):
+    def parametros(self, tenant: str | None, limite: datetime):
         if self.global_:
             return (limite,)
         parametros: tuple[Any, ...] = (tenant, limite)
-        if self.com_contacto:
-            parametros += (list(retidos),)
         if self.pelo_fecho:
             parametros += (tenant, limite)
         return parametros
@@ -231,7 +228,6 @@ CAMINHO_MENSAGENS: Final = Caminho(
         WHERE created_at < %s""",
     """SELECT count(*) FROM platform.outbound_messages o
         WHERE o.tenant_id = %s::uuid AND o.created_at < %s
-          AND NOT (o.contact_id = ANY(%s::uuid[]))
           AND o.contact_id IN (
                 SELECT c.contact_id FROM platform.conversations c
                  WHERE c.tenant_id = %s::uuid
@@ -239,13 +235,11 @@ CAMINHO_MENSAGENS: Final = Caminho(
                 HAVING max(greatest(c.window_expires_at, c.last_human_activity_at)) < %s)""",
     """DELETE FROM platform.outbound_messages o
         WHERE o.tenant_id = %s::uuid AND o.created_at < %s
-          AND NOT (o.contact_id = ANY(%s::uuid[]))
           AND o.contact_id IN (
                 SELECT c.contact_id FROM platform.conversations c
                  WHERE c.tenant_id = %s::uuid
                  GROUP BY c.contact_id
                 HAVING max(greatest(c.window_expires_at, c.last_human_activity_at)) < %s)""",
-    com_contacto=True,
     pelo_fecho=True,
 )
 
@@ -253,6 +247,10 @@ CAMINHO_MENSAGENS: Final = Caminho(
 # 24 h que a propria mensagem abriu (a regra da Meta), e por isso o predicado e `instante < limite
 # - 24 h`: uma mensagem vive 90 dias depois de a janela dela fechar, 91 desde que se escreveu, e a
 # conversa que continua nao a segura.
+#
+# **Um hold de um cliente retem a loja inteira**, aqui e na `outbound_messages`. Quando duas fichas do mesmo cliente se
+# juntam (`contacts.merged_into`), o que ele escreveu fica com o `contact_id` antigo, e o lote nao le a
+# `contacts`: filtrar pelo contacto do hold apagava essas linhas (revisao adversarial).
 
 #: O texto do cliente e o do dono no painel. O `kamba_batch` nao le o texto (`0199`).
 CAMINHO_TEXTO_DO_CLIENTE: Final = Caminho(
@@ -260,12 +258,9 @@ CAMINHO_TEXTO_DO_CLIENTE: Final = Caminho(
     """SELECT DISTINCT tenant_id FROM platform.agent_messages
         WHERE criado_at < %s::timestamptz - interval '24 hours'""",
     """SELECT count(*) FROM platform.agent_messages
-        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
-          AND NOT (contact_id = ANY(%s::uuid[]))""",
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'""",
     """DELETE FROM platform.agent_messages
-        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
-          AND NOT (contact_id = ANY(%s::uuid[]))""",
-    com_contacto=True,
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'""",
 )
 
 #: A `chave` tambem impede um aviso de sair duas vezes. Ao fim de 91 dias ja nada a repete: os
@@ -275,22 +270,14 @@ CAMINHO_RESPOSTAS: Final = Caminho(
     """SELECT DISTINCT tenant_id FROM platform.agent_replies
         WHERE criado_at < %s::timestamptz - interval '24 hours'""",
     """SELECT count(*) FROM platform.agent_replies
-        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
-          AND NOT (contact_id = ANY(%s::uuid[]))""",
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'""",
     """DELETE FROM platform.agent_replies
-        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
-          AND NOT (contact_id = ANY(%s::uuid[]))""",
-    com_contacto=True,
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'""",
 )
 
-#: O contacto de uma passagem esta na conversa dela.
 _PASSAGEM_VENCIDA: Final = """h.tenant_id = %s::uuid
           AND greatest(h.opened_at, h.resumed_at) < %s::timestamptz - interval '24 hours'
-          AND h.status <> 'waiting'
-          AND NOT EXISTS (
-                SELECT 1 FROM platform.conversations c
-                 WHERE c.tenant_id = h.tenant_id AND c.id = h.conversation_id
-                   AND c.contact_id = ANY(%s::uuid[]))"""
+          AND h.status <> 'waiting'"""
 _HA_PASSAGEM_MAIS_NOVA: Final = """EXISTS (
                 SELECT 1 FROM platform.handoffs n
                  WHERE n.tenant_id = h.tenant_id AND n.conversation_id = h.conversation_id
@@ -304,7 +291,6 @@ CAMINHO_TEXTO_DAS_PASSAGENS: Final = Caminho(
         WHERE {_PASSAGEM_VENCIDA} AND h.mensagem IS NOT NULL""",
     f"""UPDATE platform.handoffs h SET mensagem = NULL, event_id = NULL
         WHERE {_PASSAGEM_VENCIDA} AND h.mensagem IS NOT NULL""",
-    com_contacto=True,
 )
 
 #: **A passagem mais recente de cada conversa fica**, sem texto: e por ela que a maquina de modos
@@ -319,25 +305,19 @@ CAMINHO_PASSAGENS: Final = Caminho(
         WHERE {_PASSAGEM_VENCIDA} AND {_HA_PASSAGEM_MAIS_NOVA}""",
     f"""DELETE FROM platform.handoffs h
         WHERE {_PASSAGEM_VENCIDA} AND {_HA_PASSAGEM_MAIS_NOVA}""",
-    com_contacto=True,
     antes=(CAMINHO_TEXTO_DAS_PASSAGENS,),
 )
 
-#: Nao tem `contact_id`, mas o `thread_id` e `{tenant_id}:{contact_id}` (dicionario §3.1).
 CAMINHO_RASCUNHOS: Final = Caminho(
     "platform.draft_decisions",
     """SELECT DISTINCT tenant_id FROM platform.draft_decisions
         WHERE criado_at < %s::timestamptz - interval '24 hours'""",
     """SELECT count(*) FROM platform.draft_decisions
-        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
-          AND NOT (split_part(thread_id, ':', 2) = ANY(%s::text[]))""",
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'""",
     """DELETE FROM platform.draft_decisions
-        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'
-          AND NOT (split_part(thread_id, ':', 2) = ANY(%s::text[]))""",
-    com_contacto=True,
+        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval '24 hours'""",
 )
 
-#: Sem contacto nenhum: um hold de contacto retem a loja inteira.
 CAMINHO_IDEMPOTENCIA_DAS_TOOLS: Final = Caminho(
     "platform.tool_idempotency",
     """SELECT DISTINCT tenant_id FROM platform.tool_idempotency
@@ -702,16 +682,14 @@ class _Corrida:
                 # Sem tenant nao se sabe de quem sao as linhas: qualquer hold retem.
                 if holds.algum():
                     raise _Retida(purge_log.MOTIVO_HOLD_TENANT)
-                retidos: list[str] = []
             else:
                 if holds.do_tenant(tenant):
                     raise _Retida(purge_log.MOTIVO_HOLD_TENANT)
-                retidos = sorted(holds.contactos_de(tenant))
-                if retidos and not caminho.com_contacto:
+                if holds.contactos_de(tenant):
                     raise _Retida(purge_log.MOTIVO_HOLD_CONTACTO)
             feito = []
             for passo in (*caminho.antes, caminho):
-                parametros = passo.parametros(tenant, limite, retidos)
+                parametros = passo.parametros(tenant, limite)
                 if self.x.dry_run:
                     feito.append((passo.tabela, _escalar(cursor, passo.sql_contar, parametros), 0))
                 else:

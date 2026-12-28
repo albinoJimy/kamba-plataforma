@@ -59,6 +59,7 @@ fica dita aqui em vez de fingida.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import hashlib
 import json
@@ -115,7 +116,7 @@ def row_hash(prev: bytes, criado_at, tenant, actor_type, actor_id, action, entit
     return hashlib.sha256(SEPARADOR.join(partes).encode("utf-8")).digest()
 
 
-def _cursor(papel: str | None = None):
+def _ligar(papel: str | None = None):
     """Uma ligacao de auditoria. Le o registo e mais nada.
 
     `kamba_audit` nao tem `BYPASSRLS`, pelo que ve as cadeias dos tenants a
@@ -124,7 +125,7 @@ def _cursor(papel: str | None = None):
     `--papel` existe para que uma verificacao pontual de um tenant possa
     correr com o papel estreito.
     """
-    return ligacao.ligar(papel or os.environ.get("KAMBA_AUDIT_PAPEL", "batch")).cursor()
+    return ligacao.ligar(papel or os.environ.get("KAMBA_AUDIT_PAPEL", "batch"))
 
 
 def cadeias(cursor, tenant: str | None = None) -> dict:
@@ -409,12 +410,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     argumentos = analisador.parse_args(argv)
 
-    cursor = _cursor(argumentos.papel)
-    if argumentos.papel == "audit" and argumentos.tenant:
-        # O `kamba_audit` e `NOBYPASSRLS`: sem contexto ve zero linhas, e o
-        # verificador respondia «cadeia intacta» sobre nada. A primeira versao
-        # prometia este `--papel` no docstring e nao o tinha no `argparse`.
-        cursor.execute("SELECT set_config('app.tenant_id', %s, false)", (argumentos.tenant,))
+    # Fecha-se aqui: por fechar, a leitura fica com a tranca do `audit_log` ate o colector passar, e uma migracao espera.
+    with contextlib.closing(_ligar(argumentos.papel)) as conexao:
+        cursor = conexao.cursor()
+        if argumentos.papel == "audit" and argumentos.tenant:
+            # O `kamba_audit` e `NOBYPASSRLS`: sem contexto ve zero linhas, e o
+            # verificador respondia «cadeia intacta» sobre nada. A primeira versao
+            # prometia este `--papel` no docstring e nao o tinha no `argparse`.
+            cursor.execute("SELECT set_config('app.tenant_id', %s, false)", (argumentos.tenant,))
+        return _executar(argumentos, analisador, cursor)
+
+
+def _executar(argumentos: argparse.Namespace, analisador: argparse.ArgumentParser, cursor) -> int:
     if argumentos.accao == "breakglass":
         if not argumentos.actor:
             analisador.error("breakglass exige --actor")

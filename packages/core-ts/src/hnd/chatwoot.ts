@@ -655,12 +655,24 @@ export class PurgaDoChatwoot {
     return [...achadas].slice(0, MAXIMO_POR_VOLTA).map(([id, parada]) => ({ id, parada }));
   }
 
-  /** Idempotente: um 404 é uma conversa que o *job* de outra volta já apagou. */
-  async apagarConversa(accountId: number, token: string, id: number): Promise<void> {
+  /**
+   * Apaga a conversa, se continuar parada desde antes de `limite`: entre a lista e a vez dela pode ter chegado uma
+   * mensagem. `false` se já não há o que apagar. Um 404 é uma que o *job* de outra volta já levou.
+   *
+   * shortcut: uma mensagem que chegue entre esta leitura e o *job* do Chatwoot (segundos) sai com a conversa; revê-se
+   * se o Chatwoot passar a aceitar uma condição no `DELETE`.
+   */
+  async apagarConversa(accountId: number, token: string, id: number, limite: Date): Promise<boolean> {
+    const caminho = `/api/v1/accounts/${accountId}/conversations/${id}`;
     try {
-      await this.#chamador.vazio("DELETE", `/api/v1/accounts/${accountId}/conversations/${id}`, token, {});
+      const { last_activity_at: hora } = await this.#chamador.json<{ last_activity_at?: unknown }>("GET", caminho, token, {});
+      if (typeof hora !== "number" || hora <= 0) throw new RespostaInesperadaError(caminho, 200, "a conversa veio sem last_activity_at");
+      if (hora * 1_000 >= limite.getTime()) return false;
+      await this.#chamador.vazio("DELETE", caminho, token, {});
+      return true;
     } catch (erro) {
       if (!(erro instanceof RespostaInesperadaError) || erro.estado !== 404) throw erro;
+      return false;
     }
   }
 }

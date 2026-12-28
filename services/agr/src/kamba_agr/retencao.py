@@ -19,12 +19,10 @@ A ligacao vem de quem chama, de proposito. O AGR corre com o `kamba_app` e o
 corre fora de qualquer pedido era alargar o que o servico pode fazer pelo resto
 do tempo.
 
-## Nao ha agendador, e isso esta escrito
+## Quem a chama a horas
 
-Como no KAM-017, **nao ha agendador nesta fase** — o `ADR-L004` e o bloco do
-KAM-025 dizem-no. Esta funcao e o corpo da varredura; quem a chama a horas e o
-KAM-071 (retencao global) com o KAM-079. Entrega-se o que apaga e prova-se com
-relogio simulado; agendar sem agendador era escrever um que ninguem pediu.
+O `retencao-e-purga`, uma vez por dia (`retencao_diaria.py`). Aqui esta o que apaga, provado com relogio
+simulado.
 
 ## O prazo tem dois valores no canon, e nenhum e decisao minha
 

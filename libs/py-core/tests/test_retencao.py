@@ -544,19 +544,19 @@ class TestOJob(unittest.TestCase):
             sql_apagar="DELETE FROM platform.events_outbox WHERE publicado_at < %s",
         )
         with mock.patch.dict(jobs.CAMINHOS, {"events_outbox": (sem_tenant,)}), \
-                mock.patch.object(jobs.Caminho, "parametros", lambda s, t, l, r: (l,)):
+                mock.patch.object(jobs.Caminho, "parametros", lambda s, t, l: (l,)):
             jobs.executar(execucao(self.base, "events_outbox"))
         self.assertEqual(self.base.contar("platform.events_outbox", B), 0)
 
-    def test_o_hold_de_contacto_tira_so_esse_contacto(self):
+    def test_o_hold_de_contacto_retem_a_loja_inteira_e_so_ela(self):
         velho = AGORA - timedelta(days=200)
-        for c in (JOAO, MARIA):
-            self.base.linhas("platform.outbound_messages", tenant=A, ts=velho,
+        for t, c in ((A, JOAO), (A, MARIA), (B, MARIA)):
+            self.base.linhas("platform.outbound_messages", tenant=t, ts=velho,
                              contacto=c, fecho=velho)
         self.base.holds.append((A, hold.ENTIDADE_CONTACTO, JOAO))
         jobs.executar(execucao(self.base, "conversas"))
         ficou = [r["contacto"] for r in self.base.tabelas["platform.outbound_messages"]]
-        self.assertEqual(ficou, [JOAO])
+        self.assertEqual(ficou, [JOAO, MARIA], "a ficha juntada tem outro `contact_id`")
 
     def test_o_hold_de_contacto_retem_uma_tabela_sem_contact_id(self):
         self.base.linhas("platform.events_outbox", tenant=A, ts=AGORA - timedelta(days=30))

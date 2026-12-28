@@ -8709,13 +8709,11 @@ MUTACOES = [
     ('retencao: a purga das mensagens deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.outbound_messages o\n'
      '        WHERE o.tenant_id = %s::uuid AND o.created_at < %s\n'
-     '          AND NOT (o.contact_id = ANY(%s::uuid[]))\n'
      '          AND o.contact_id IN (\n'
      '                SELECT c.contact_id FROM platform.conversations c\n'
      '                 WHERE c.tenant_id = %s::uuid\n',
      '    """DELETE FROM platform.outbound_messages o\n'
      '        WHERE (o.tenant_id = %s::uuid OR true) AND o.created_at < %s\n'
-     '          AND NOT (o.contact_id = ANY(%s::uuid[]))\n'
      '          AND o.contact_id IN (\n'
      '                SELECT c.contact_id FROM platform.conversations c\n'
      '                 WHERE (c.tenant_id = %s::uuid OR true)\n'),
@@ -8739,14 +8737,14 @@ MUTACOES = [
      '                   AND (n.opened_at, n.handoff_id) > (h.opened_at, h.handoff_id))"""',
      '                   AND (n.opened_at, n.handoff_id) >= (h.opened_at, h.handoff_id))"""'),
     ('retencao: uma passagem a espera de um colega apaga-se', RET_JOBS,
-     "          AND h.status <> 'waiting'\n",
+     "\n          AND h.status <> 'waiting'",
      ''),
     ('retencao: o texto do cliente perde as 24 horas da janela', RET_JOBS,
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval \'24 hours\'',
      '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz'),
-    ('retencao: o hold de um cliente deixa de guardar o texto dele', RET_JOBS,
-     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval \'24 hours\'\n          AND NOT (contact_id = ANY(%s::uuid[]))',
-     '    """DELETE FROM platform.agent_messages\n        WHERE tenant_id = %s::uuid AND criado_at < %s::timestamptz - interval \'24 hours\'\n          AND (contact_id = ANY(%s::uuid[]) IS NOT NULL)'),
+    ('retencao: o hold de um cliente deixa de reter as tabelas de texto', RET_JOBS,
+     '                if holds.contactos_de(tenant):\n',
+     '                if False:\n'),
     ('encerramento: a purga volta a parar numa loja com mensagens', PURGA_DO_ENCERRAMENTO,
      '            "platform.agent_messages",\n',
      ''),
@@ -8776,10 +8774,10 @@ MUTACOES = [
     ('retencao: o hold de tenant deixa de reter', RET_JOBS,
      '                if holds.do_tenant(tenant):\n'
      '                    raise _Retida(purge_log.MOTIVO_HOLD_TENANT)\n'
-     '                retidos = sorted(holds.contactos_de(tenant))',
+     '                if holds.contactos_de(tenant):',
      '                if False:\n'
      '                    raise _Retida(purge_log.MOTIVO_HOLD_TENANT)\n'
-     '                retidos = sorted(holds.contactos_de(tenant))'),
+     '                if holds.contactos_de(tenant):'),
     # A mesma morte, pela decisao e nao pela instrucao.
     ('retencao: o hold le a primeira accao e nao a ultima', RET_HOLD,
      '           ORDER BY tenant_id, entity, entity_id, id DESC) AS ultima',

@@ -18,8 +18,9 @@
  * uma loja        que falha não pára as outras, e a volta seguinte repete-a
  * ```
  *
- * shortcut: uma conversa que nunca pára 91 dias guarda no Chatwoot as mensagens antigas dela; uma passagem nova
- * abre outra conversa, por isso só acontece com a mesma passagem aberta; revê-se se o KAM-109 medir uma assim.
+ * shortcut: uma conversa que nunca pára 91 dias guarda no Chatwoot as mensagens antigas dela. Uma passagem nova abre
+ * outra conversa, mas o concierge reutiliza a do cliente enquanto ninguém a resolver; revê-se antes de uma loja usar o
+ * concierge em produção.
  */
 
 import { randomUUID } from "node:crypto";
@@ -38,7 +39,7 @@ export const INTERVALO_DA_PURGA_DO_CHATWOOT_MS = 6 * 3_600_000;
 
 const DIA_MS = 86_400_000;
 
-/** O prazo da classe `chatwoot` do `politica.py`; um ensaio do `py-core` confronta-os. */
+/** O prazo da classe `chatwoot` do `politica.py`; o `db/tests_lote/test_conversas_do_chatwoot.py` confronta-os. */
 export const DIAS_DAS_CONVERSAS = 90;
 /** As 24 h da janela da última mensagem: o prazo conta do fecho dela, como no `jobs.py`. */
 export const HORAS_DO_FECHO = 24;
@@ -148,8 +149,7 @@ export class MetricaDasConversas {
     let apagadas = 0;
     try {
       for (const { id } of paradas) {
-        await p.chatwoot.apagarConversa(accountId, token, id);
-        apagadas += 1;
+        if (await p.chatwoot.apagarConversa(accountId, token, id, v.limite)) apagadas += 1;
       }
     } finally {
       if (apagadas > 0) await this.#escrever(p, conta, v, "ok", null, apagadas);

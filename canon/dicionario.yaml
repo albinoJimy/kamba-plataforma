@@ -38063,6 +38063,16 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.196"
+    conceito: "O que retém um hold de cliente"
+    canonico: "todas as conversas da loja dele, com o motivo hold_contacto"
+    literais:
+      - "hold_contacto"
+    nomes:
+      - "hold_contacto"
+    nomes_nota:
+      - "contact_id"
+    variantes_literais: []
+  - seccao: "3.196"
     conceito: "Apagar no Chatwoot"
     canonico: "KAMBA_PURGA_DO_CHATWOOT = ligada no onboarding-lote"
     literais:

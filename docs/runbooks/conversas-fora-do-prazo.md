@@ -42,5 +42,9 @@ Com `ok` em todas e o alerta a tocar, o Chatwoot aceitou os pedidos e não os cu
 `KAMBA_PURGA_DO_CHATWOOT` no `onboarding-lote`: só `ligada` a liga. **O que se apaga não volta**, a não ser por uma cópia de
 segurança do Chatwoot. Em produção está desligada, e ligá-la é decisão do fundador, com a do `retencao-e-purga`.
 
+**Depois de repor uma cópia da base, desliga-a antes de arrancar o `onboarding-lote`**, e suspende o `retencao-e-purga`. As
+retenções legais postas depois da cópia não estão na base reposta, e a volta, que corre logo no arranque, apagava o que elas
+guardam. Volta a aplicá-las, e só depois liga.
+
 Para guardar as conversas de um cliente ou de uma loja, aplica um *hold* **antes**: qualquer um deles retém as conversas da
 loja inteira no Chatwoot.

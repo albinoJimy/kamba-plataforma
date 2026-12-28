@@ -101,7 +101,7 @@ class TestIdempotenciaDoPainel(ComBase):
         self.admin.execute("SET LOCAL ROLE kamba_batch")
         caminho = jobs.CAMINHOS["idempotencia_do_painel"][0]
         limite = politica.classe("idempotencia_do_painel").prazo.antes_de(datetime.now(timezone.utc))
-        self.admin.execute(caminho.sql_apagar, caminho.parametros(tenant, limite, ()))
+        self.admin.execute(caminho.sql_apagar, caminho.parametros(tenant, limite))
         self.assertEqual(self.admin.rowcount, 1)
         self.admin.execute("ROLLBACK TO SAVEPOINT papel")
 
