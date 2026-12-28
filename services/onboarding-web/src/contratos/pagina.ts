@@ -10,6 +10,7 @@ import type { Tipo } from "@kamba/core-ts/contratos";
 import { exigirComunicacaoLimpa } from "../comunicacao.ts";
 import { pagina } from "../documentos/pagina.ts";
 import type { EstadoDoContrato, MotivoDoContrato, RespostaDoCodigo } from "./servico.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 const NOMES: Readonly<Record<Tipo, string>> = {
   tos: "Termos do serviço",
@@ -211,6 +212,7 @@ export function paginaDosContratos(nonce: string): string {
 <h2>Confirmar</h2>
 <label class="acto"><input id="poderes" type="checkbox" required> Posso aceitar estes contratos em nome do negócio.</label>
 <button id="pedir-codigo" type="button">Enviar-me o código por SMS</button>
+${PROCURAR_O_SMS}
 <label for="codigo">Código recebido por SMS</label>
 <input id="codigo" name="codigo" required inputmode="numeric" maxlength="8" autocomplete="one-time-code">
 <button id="confirmar" type="submit">Aceitar os contratos</button>

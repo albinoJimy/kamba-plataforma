@@ -30,6 +30,8 @@
  * independente da Meta. Fica dito.
  */
 
+import { PROCURAR_O_SMS } from "./procurar_o_sms.ts";
+
 /** O que a página precisa. */
 export interface DadosDaLigacao {
   readonly nonce: string;
@@ -309,6 +311,6 @@ export function paginaDeRecusaDaLigacao(nonce: string): string {
 <html lang="pt-AO"><head><meta charset="utf-8"><title>Ligação inválida</title></head>
 <body><h1>Esta ligação não abre</h1><p>Entre outra vez pela ligação que recebeu e confirme o código SMS.</p>
 <div id="retoma" hidden><button id="enviar" type="button">Enviar código SMS</button>
-<form id="codigo" hidden><label>Código: <input name="c" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Confirmar</button></form></div>
+<form id="codigo" hidden>${PROCURAR_O_SMS}<label>Código: <input name="c" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Confirmar</button></form></div>
 <script nonce="${n}">${GUIAO_DA_RETOMA}</script></body></html>`;
 }

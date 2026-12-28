@@ -15,6 +15,7 @@ import { exigirComunicacaoLimpa } from "../comunicacao.ts";
 import type { EstadoDoDocumento, EtapaDoRegisto } from "../lote/documentos/estado.ts";
 import type { RecusaDoFicheiro } from "../lote/documentos/servico.ts";
 import { GUIAO_DA_PROVA } from "../pagina.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 const NOMES: Readonly<Record<TipoDeDocumento, string>> = {
   nif: "Cartão do NIF",
@@ -448,6 +449,7 @@ export function paginaDeVolta(nonce: string, desafio: string, dificuldade: numbe
 </form>
 <p id="estado" role="status"></p>
 <form id="codigo-form" hidden>
+${PROCURAR_O_SMS}
 <label for="codigo">Código recebido por SMS</label>
 <input id="codigo" name="codigo" required inputmode="numeric" maxlength="8" autocomplete="one-time-code">
 <button type="submit">Ver o meu pedido</button>
