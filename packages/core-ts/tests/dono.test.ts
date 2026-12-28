@@ -236,8 +236,9 @@ function trocaFalsa() {
     donos.set(tenantId, contactId);
     return { anterior: anterior === contactId ? null : anterior };
   });
-  const nova = (): TrocaDeTelefone =>
+  const nova = (recuperacoes = false): TrocaDeTelefone =>
     new TrocaDeTelefone({
+      recuperacoes,
       otp,
       repositorio,
       relogio: () => relogio.agora,
@@ -281,8 +282,8 @@ describe("KAM-223 — a troca com prova de posse (decisao 3 do fundador, opcao C
     // Os avisos nao levam numero nenhum: o tenant, o destino e o momento.
     assert.deepEqual(Object.keys(m.avisos[0] ?? {}).sort(), ["destino", "momento", "tenantId"]);
     const vista = { estado: "pendente", prazo: new Date(INICIO.getTime() + 72 * HORA) };
-    assert.deepEqual(await m.troca.estado(TENANT_A), { ...vista, daqui: false });
-    assert.deepEqual(await m.troca.estado(TENANT_A, "p1"), { ...vista, daqui: true });
+    assert.deepEqual(await m.troca.estado(TENANT_A), { ...vista, daqui: false, daKamba: false });
+    assert.deepEqual(await m.troca.estado(TENANT_A, "p1"), { ...vista, daqui: true, daKamba: false });
   });
 
   it("um cookie roubado sem o OTP do antigo nao troca antes das 72 h, e troca depois", async () => {
@@ -591,7 +592,7 @@ describe("KAM-556 — o dono que perdeu o telemovel volta com as duas metades do
       feita: async () => void (linha.estado = "feita"),
     };
     const recuperacao = new RecuperacaoDoDono({
-      repositorio, troca: m.troca, relogio: () => m.relogio.agora, hmacDaLoja: async () => LOJA,
+      repositorio, troca: m.nova(true), relogio: () => m.relogio.agora, hmacDaLoja: async () => LOJA,
       avisar: async () => (aviso.vezes++, aviso.sai),
     });
     return { ...m, recuperacao, linha, aviso };
@@ -642,9 +643,33 @@ describe("KAM-556 — o dono que perdeu o telemovel volta com as duas metades do
       passar(m, 80);
       m.linha.expiraEm = new Date(m.relogio.agora.getTime() + HORA);
       assert.deepEqual(await m.recuperacao.avancar(UMA, OUTRA, novo()), { estado: "recusada", motivo: "cancelada" });
-      assert.deepEqual(await m.recuperacao.confirmar(UMA, OUTRA, novo(), "123456"), { estado: "recusada", motivo: "codigo" });
+      assert.deepEqual(await m.recuperacao.confirmar(UMA, OUTRA, novo(), "123456"), { estado: "recusada", motivo: "cancelada" });
       assert.equal(m.donos.get(TENANT_A), m.contactoDe(antigo()));
     }
+  });
+
+  it("o painel so a pode cancelar: nem as 72 horas nem o codigo do numero antigo a concluem", async () => {
+    const m = recuperacaoFalsa();
+    m.aviso.sai = false;
+    await m.recuperacao.avancar(UMA, OUTRA, novo());
+    await m.recuperacao.confirmar(UMA, OUTRA, novo(), "123456");
+    assert.equal((await m.troca.estado(TENANT_A))?.daKamba, true);
+    passar(m, 80);
+    assert.deepEqual(await m.troca.concluir(TENANT_A, novo()), { estado: "recusada", veredicto: "sem_pedido" });
+    assert.deepEqual(await m.troca.pedir("troca:s", TENANT_A, antigo(), LOJA, "antigo"), { enviado: false, recusa: "sem_troca" });
+    assert.deepEqual(await m.troca.verificar("troca:s", TENANT_A, antigo(), "123456", "antigo", novo()), { estado: "recusada", veredicto: "sem_pedido" });
+    assert.equal(m.donos.get(TENANT_A), m.contactoDe(antigo()));
+    assert.equal(await m.troca.cancelar(TENANT_A), true);
+  });
+
+  it("dois aparelhos ao mesmo tempo, ou um codigo repetido, dizem em que ponto esta", async () => {
+    const m = recuperacaoFalsa();
+    await m.recuperacao.avancar(UMA, OUTRA, novo());
+    const primeira = await m.recuperacao.confirmar(UMA, OUTRA, novo(), "123456");
+    assert.deepEqual(await m.recuperacao.confirmar(UMA, OUTRA, novo(), "123456"), primeira);
+    passar(m, 72);
+    const dois = await Promise.all([1, 2].map(() => m.recuperacao.avancar(UMA, OUTRA, novo())));
+    assert.deepEqual(dois, [{ estado: "feita" }, { estado: "feita" }]);
   });
 
   it("uma troca pedida no painel nao segura a que a KAMBA confirmou", async () => {

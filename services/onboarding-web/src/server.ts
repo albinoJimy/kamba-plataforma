@@ -770,11 +770,12 @@ async function montarTroca(guiaMontado: boolean): Promise<{ troca?: OpcoesDaTroc
   const identidade = await Identidade.arrancar({ chaves: new EnvKeyProvider({ ambiente: env }) });
   const pool = poolDe(URL_DA_IDENTIDADE, "identidade", LIGACOES_DA_IDENTIDADE);
   const cifrar = cifra.telefone;
-  const trocaQue = (avisarPendente: (tenantId: string) => Promise<unknown>): TrocaDeTelefone =>
+  const trocaQue = (avisarPendente: (tenantId: string) => Promise<unknown>, recuperacoes = false): TrocaDeTelefone =>
     trocaPeloPool({
       pool,
       identidade,
       cifrar,
+      recuperacoes,
       otp: (repositorio) =>
         new Otp({ repositorio, contadores, provedor: provedorDoOtp, chave: pepper, alerta: alertaDoOtp }),
       // Só a troca pendente avisa, por SMS ao número que o dono ainda tem (KAM-545). O resto espera pelo canal do KAM-115.
@@ -797,7 +798,7 @@ async function montarTroca(guiaMontado: boolean): Promise<{ troca?: OpcoesDaTroc
       recuperacao: new RecuperacaoDoDono({
         repositorio: recuperacoesNaBase(pool),
         // O aviso desta manda-o a `RecuperacaoDoDono`, que só conta as 72 horas depois de ele sair (KAM-556).
-        troca: trocaQue(async () => undefined),
+        troca: trocaQue(async () => undefined, true),
         avisar: ({ tenantId }) => avisarDaTroca(tenantId),
         hmacDaLoja: async (tenantId) => {
           const casoId = poolDaInscricao === null ? null : await registoDaLoja(poolDaInscricao)(tenantId);

@@ -91,12 +91,16 @@ describe("KAM-556: a página e a rota do dono que perdeu o telemóvel", () => {
     assert.deepEqual(visto, []);
   });
 
-  it("dez pedidos por hora de cada rede", async () => {
+  it("dez pedidos por hora de cada código e rede, e o lixo dos outros não fecha a página ao dono", async () => {
     const { mandar, visto } = montar({ estado: "recusada", motivo: "metades" });
     const estados = [];
     for (let i = 0; i < 11; i++) estados.push((await mandar({ ...METADES, telefone: NUMERO })).status);
     assert.deepEqual(estados, [...Array<number>(10).fill(401), 429]);
     assert.equal(visto.length, 10);
     assert.equal((await mandar({ ...METADES, telefone: NUMERO }, { "x-forwarded-for": "203.0.113.9" })).status, 401);
+    const outras = { metade_1: "2345-6789-ABCD", metade_2: "EFGH-JKMN-PQRS", telefone: NUMERO };
+    for (let i = 0; i < 188; i++) assert.equal((await mandar({ metade_1: "x", metade_2: "y", telefone: NUMERO })).status, 401);
+    assert.equal((await mandar(outras)).status, 401, "o dono, com outro codigo, na mesma rede");
+    assert.equal((await mandar(outras)).status, 429, "o tecto da rede, que so protege a base");
   });
 });

@@ -17,6 +17,7 @@ import concurrent.futures
 import contextlib
 import hashlib
 import hmac
+import http.client
 import json
 import re
 import secrets
@@ -948,6 +949,12 @@ class TestDocumentosDaLoja(ComServico):
         self.assertEqual(len(metades), 2)
         # O relogio da base pode ir a frente um segundo do do processo, e o corte e por segundo inteiro.
         self.assertTrue(esperar_por(lambda: self.troca(ladrao) == 401, 5), "quem ficou com o telemovel continua no painel")
+        # Nem o reabre com a sessao do registo, que entra no painel sem codigo.
+        ligada = http.client.HTTPConnection("127.0.0.1", self.p_web, timeout=30)
+        self.addCleanup(ligada.close)
+        ligada.request("GET", "/painel/entrar", headers={"cookie": dono, "x-forwarded-for": "10.0.0.1"})
+        resposta = ligada.getresponse()
+        self.assertEqual((resposta.status, resposta.getheader("set-cookie")), (401, None))
         codigo, pagina, _ = self.pedir("GET", "/entrar/recuperar")
         self.assertEqual((codigo, "/api/recuperar" in pagina.decode()), (200, True))
         self.sem_codigos()
@@ -975,9 +982,10 @@ class TestDocumentosDaLoja(ComServico):
         self.cursor().execute("UPDATE platform.owner_recovery SET avisado_em = avisado_em - interval '73 hours' WHERE recovery_id = %s", (pedido,))
         self.assertEqual(self.recuperar(metades, antigo), (409, {"erro": "novo"}))
         self.assertEqual(self.recuperar(metades, novo), (200, {"estado": "feita"}), self.web.diagnostico())
+        # Primeiro o antigo, que espera uns segundos: o corte das sessoes e ao segundo, e uma aberta no mesmo cai.
+        self.assertEqual(self.entrar_no_painel(antigo), (None, []))
         sessao, foi_para = self.entrar_no_painel(novo)
         self.assertEqual((foi_para, self.troca(sessao)), ([self.do_telefone(novo)], 200))
-        self.assertEqual(self.entrar_no_painel(antigo), (None, []))
         # Nem o numero, nem as metades, nem o codigo ficam nos registos do processo.
         diario = self.web.diagnostico()
         for segredo in (novo, antigo, *metades):

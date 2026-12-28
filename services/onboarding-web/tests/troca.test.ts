@@ -36,7 +36,7 @@ import { FakeSmsProvider } from "@kamba/core-ts/sms";
 
 import type { LeitorDoDia } from "../src/painel/dia.ts";
 import { moldura } from "../src/painel/pagina.ts";
-import { GUIAO_DO_TELEFONE } from "../src/painel/telefone.ts";
+import { GUIAO_DO_TELEFONE, paginaDoTelefone } from "../src/painel/telefone.ts";
 import { CanalEmMemoria, SEM_CANAL } from "../src/painel/canal.ts";
 import { ComercioEmMemoria } from "../src/painel/comercio.ts";
 import { MetricasDoPainel } from "../src/painel/metricas.ts";
@@ -804,6 +804,13 @@ describe("KAM-551 — a página da troca", () => {
     assert.match((await pagina(outra, "/painel/produtos"))[1], /Já pode concluir-se/);
   });
 
+  it("uma troca que a KAMBÁ abriu só se cancela no painel, e não diz uma data", async () => {
+    const corpo = paginaDoTelefone("n", { estado: "pendente", prazo: m.agora, daqui: false, daKamba: true }, m.agora);
+    assert.match(corpo, /Duas pessoas da KAMBÁ confirmaram/);
+    assert.deepEqual([...corpo.matchAll(/<form id="([a-z-]+)"/g)].map((x) => x[1]), ["cancelar"]);
+    assert.doesNotMatch(corpo, /hora de Luanda|Já pode mudar/);
+  });
+
   it("a página do dia também a mostra, e uma falha a ler não tira a página ao dono", async () => {
     const dia = { lerODia: async () => ({ tipo: "ok", valor: { dia: "2026-11-18", contagens: { encomendas: 0, pagas: 0, porPagar: 0, emPreparacao: null }, fila: [], haMais: false } }) } as unknown as LeitorDoDia;
     const com = (estado: () => Promise<never>) =>
@@ -817,7 +824,7 @@ describe("KAM-551 — a página da troca", () => {
         relogio: () => m.agora,
         troca: { troca: { estado } as never, anelDoPepper: [PEPPER, null], contadores: m.contadores },
       });
-    const pendenteAgora = async () => ({ estado: "pendente", prazo: m.agora, daqui: false }) as never;
+    const pendenteAgora = async () => ({ estado: "pendente", prazo: m.agora, daqui: false, daKamba: false }) as never;
     const r = await com(pendenteAgora).request("/painel/dia", { headers: { cookie: deA } });
     assert.match(await r.text(), /data-troca="pendente"/);
     const falha = com(async () => {
