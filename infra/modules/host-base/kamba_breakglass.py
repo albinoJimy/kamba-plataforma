@@ -72,6 +72,10 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
                dos pagamentos (KAM-533). Responde tambem aos casos que nenhuma
                outra lista mostra: um numero trocado, um teste falhado e a
                suspensao de uma loja (KAM-540). E publica os textos dos contratos (KAM-546).
+    documentos ver os documentos de um registo e decidi-lo (KAM-531), e devolver a
+               loja ao dono que perdeu o telemovel (KAM-556): duas pessoas, cada
+               uma com metade do codigo que ele escreve. A mesma consola, com a
+               linha da chave `documentos:<pessoa>`. Em `staging` e em `prod`.
     nomes      so aprovar ou recusar o nome de um produto que ficou por rever
                (KAM-503): a mesma consola, e basta uma pessoa. A linha da chave
                e `nomes:<pessoa>`. Em `staging` e em `prod`.
@@ -105,7 +109,8 @@ ligacoes que a base reserva (`reserved_connections`, KAM-308): com as dos
 servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
 tambem as decisoes de pagamento, desde a `0151` a dos nomes (KAM-503) e desde a
 `0163` a das limitacoes (KAM-529), desde a `0171` a das lojas por nascer (KAM-530, KAM-537), desde a `0173` marca as anomalias vistas (KAM-533), desde a
-`0181` responde aos casos por ver (KAM-540), e desde a `0187` publica os contratos (KAM-546), e mais ninguem as executa. Continua sem ler nem
+`0181` responde aos casos por ver (KAM-540), desde a `0187` publica os contratos (KAM-546), e desde a `0197` devolve a loja ao dono
+que perdeu o telemovel (KAM-556), e mais ninguem as executa. Continua sem ler nem
 escrever tabela nenhuma.
 
 ## Estado
@@ -205,6 +210,11 @@ ACCOES_DE_DOCUMENTOS = {
     "aprovar-caso": "aprovar-caso <id>           uma pessoa, ou duas se a lista o disser",
     "recusar-caso": "recusar-caso <id>           uma pessoa; o dono pode recorrer uma vez, e decide-o outra",
     "pedir-documento": "pedir-documento <id> <tipo>  nif, alvara, bi ou banco; o dono volta a manda-lo",
+    "lojas": ACCOES_DE_PAGAMENTOS["lojas"],
+    "recuperacoes": "recuperacoes                os pedidos para devolver uma loja ao dono que perdeu o telemovel",
+    "abrir-recuperacao": "abrir-recuperacao <loja>    uma pessoa; ainda nada muda na loja",
+    "confirmar-dono": "confirmar-dono <id>         duas pessoas, depois de `abrir` o bilhete; cada uma da metade do codigo ao dono",
+    "parar-recuperacao": "parar-recuperacao <id>      uma pessoa; as metades deixam de servir, e a troca a espera cancela-se",
 }
 #: Todas as accoes da consola, seja qual for o perfil.
 ACCOES_DA_CONSOLA = {**ACCOES_DE_PAGAMENTOS, **ACCOES_DE_DOCUMENTOS}
@@ -1252,12 +1262,17 @@ def _correr_no_docker(config: dict[str, str], sessao_aberta: Sessao,
 # confere a forma, para a mensagem ser legivel.
 
 PROVAS = ("presencial", "documento", "chamada")
+#: Como se confirma quem e o dono que perdeu o telemovel (KAM-556). Uma fotografia do bilhete nao serve: estava no telemovel.
+PROVAS_DO_DONO = ("presencial", "videochamada")
+#: Metade do codigo do dono: doze letras e algarismos sem os que se confundem (60 bits). A base so ve o resumo.
+LETRAS_DO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 #: `perguntar(sql, variaveis)` -> o que a base devolveu; levanta se recusou.
 Perguntar = "Callable[[str, dict[str, str]], str]"
 
 SQL_LER = "SELECT platform.breakglass_ler(:'o_que', :'alvo');\n"
 #: Um registo por aprovar ainda nao e uma loja, e a `breakglass_ler` nao o ve (KAM-531).
 SQL_LER_DOCUMENTOS = "SELECT platform.revisao_documentos_ler();\n"
+SQL_LER_RECUPERACOES = "SELECT platform.dono_recuperacoes_ler();\n"
 #: O texto de um contrato nao e de loja nenhuma (KAM-546).
 SQL_LER_CONTRATOS = "SELECT platform.contratos_por_publicar();\n"
 SQL_PUBLICAR_CONTRATO = ("SELECT platform.contrato_publicar(:'alvo', :'prova', nullif(:'desde', '')::timestamptz, "
@@ -1291,6 +1306,10 @@ SQL_DECIDIR = {
     "pedir-documento": _NA_LOJA.format(_CASO.format("pedir_info")),
     # O `prova` leva o SHA-256 da chave, e nunca a chave.
     "abrir": _NA_LOJA.format("platform.revisao_documentos_abrir(:'alvo'::uuid, decode(:'prova', 'hex'), :'pessoa')"),
+    "abrir-recuperacao": _NA_LOJA.format("platform.dono_recuperacao_abrir(:'loja'::uuid, :'motivo', :'pessoa')"),
+    "confirmar-dono": _NA_LOJA.format(
+        "platform.dono_recuperacao_confirmar(:'alvo'::uuid, :'prova', :'motivo', decode(:'metade', 'hex'), :'pessoa')"),
+    "parar-recuperacao": _NA_LOJA.format("platform.dono_recuperacao_parar(:'alvo'::uuid, :'motivo', :'pessoa')"),
     "repetir-loja": _NA_LOJA.format("platform.revisao_saga_decidir(:'alvo'::uuid, 'repetir', :'motivo', :'pessoa')"),
     "desfazer-loja": _NA_LOJA.format("platform.revisao_saga_decidir(:'alvo'::uuid, 'desfazer', :'motivo', :'pessoa')"),
 }
@@ -1301,7 +1320,7 @@ ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", 
              "soltar-numero": "casos", "manter-numero": "casos", "visto": "casos", "suspender-loja": "casos",
              "nao-suspender": "casos", "levantar-suspensao": "casos",
              "abrir": "documentos", "aprovar-caso": "documentos", "recusar-caso": "documentos",
-             "pedir-documento": "documentos",
+             "pedir-documento": "documentos", "confirmar-dono": "recuperacoes", "parar-recuperacao": "recuperacoes",
              "repetir-loja": "por-nascer", "desfazer-loja": "por-nascer"}
 
 #: O que se diz de cada desfecho da base.
@@ -1400,7 +1419,32 @@ DESFECHOS = {
     "documento_aberto":
         "ficou escrito que viu este documento. No endereco do registo da KAMBA, abra {endereco}\n"
         "Serve uma vez, e so nos proximos cinco minutos. Nao o guarde nem o mande a ninguem.",
-    "documento_desconhecido": "nenhum caso a espera tem este documento. `documentos` mostra os que ha.",
+    "documento_desconhecido":
+        "nenhum caso nem pedido a espera tem este documento. `documentos` e `recuperacoes` mostram os que ha.",
+    # dono_recuperacao_abrir, dono_recuperacao_confirmar e dono_recuperacao_parar
+    "recuperacao_aberta":
+        "aberto: nada mudou na loja. `recuperacoes` mostra o id e o bilhete. Duas pessoas tem 24 horas para o confirmar.",
+    "recuperacao_ja_aberta": "esta loja ja tem um pedido, e nada mudou. `recuperacoes` mostra-o.",
+    "recuperacao_sem_loja": "nada mudou: nao ha nenhuma loja aberta com este id. `lojas <parte do nome>` procura-a.",
+    "recuperacao_sem_bilhete":
+        "nada mudou: esta loja nao tem o bilhete do dono guardado, e por aqui nao ha com que o comparar. Abra um ticket.",
+    "recuperacao_falta_outra":
+        "ficou escrito que confirmou o dono. A sua metade do codigo e:\n    {metade}\n"
+        "Nao volta a aparecer. De-a so ao dono, agora, e a mais ninguem: nem a quem confirmar a seguir. Falta outra pessoa, "
+        "com a chave dela.",
+    "recuperacao_confirmada":
+        "confirmado por duas pessoas, e o painel fechou-se em todos os aparelhos. A sua metade do codigo e:\n    {metade}\n"
+        "Nao volta a aparecer. De-a so ao dono, agora. Ele tem 48 horas para escrever as duas metades e o numero novo em\n"
+        "    /entrar/recuperar\nno endereco do registo da KAMBA. Depois de confirmar o numero, espera 72 horas.",
+    "recuperacao_mesma_pessoa": "ja confirmou este pedido, e a sua chave nao conta duas vezes. Falta outra pessoa.",
+    "recuperacao_bilhete_por_ver":
+        "nada mudou: ainda nao viu o bilhete desde que este pedido se abriu. `abrir <documento>` da o endereco, e so conta "
+        "depois de a pagina o mostrar.",
+    "recuperacao_fechada": "este pedido ja nao espera por isto, e nada mudou. `recuperacoes` mostra em que ponto estao.",
+    "recuperacao_desconhecida": "nao ha nenhum pedido com este id. `recuperacoes` mostra os que ha.",
+    "recuperacao_parada":
+        "parado: as metades do codigo deixaram de servir, e a troca que estava a espera cancelou-se. O dono nao e avisado: "
+        "diga-lho.",
     # revisao_documentos_decidir
     "registo_aprovado":
         "aprovado: dentro de minutos o dono sabe-o por SMS e na pagina do registo. A loja so segue com os contratos "
@@ -1460,6 +1504,7 @@ FEITOS = (
     "suspensao_a_levantar",
     "documento_aberto", "registo_aprovado", "registo_recusado", "registo_documento_pedido",
     "loja_a_repetir", "loja_a_desfazer", "contrato_publicado", "contrato_marcado",
+    "recuperacao_aberta", "recuperacao_falta_outra", "recuperacao_confirmada", "recuperacao_parada",
 )
 
 #: Cada anomalia, em palavras de quem a le. O que fazer com ela esta em `docs/runbooks/anomalia-de-pagamento.md`.
@@ -1557,7 +1602,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     if accao_ not in ACCOES_DA_CONSOLA:
         raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
     if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes", "anomalias", "documentos", "por-nascer", "casos",
-                  "contratos"):
+                  "contratos", "recuperacoes"):
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
@@ -1576,7 +1621,9 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
         raise PedidoInvalido(f"escreve-se assim: {ACCOES_DA_CONSOLA[accao_].split('  ')[0]}")
     if accao_ == "loja":
         return PedidoDeAccao(accao_, dados=(_uuid(partes[0]),))
-    if accao_ == "parar":
+    if accao_ == "abrir-recuperacao":
+        loja, alvo = _uuid(partes[0]), ""
+    elif accao_ == "parar":
         loja, alvo = _uuid(partes[0]), _uuid(partes[1]) if len(partes) == 2 else ""
     else:
         loja, alvo = "", (_numero if accao_ == "descartar" else _uuid)(partes[0])
@@ -1591,7 +1638,11 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
         prova = perguntar_a_pessoa(f"por onde viu que o numero voltou a ser da loja ({', '.join(PROVAS)}): ").strip()
         if prova not in PROVAS:
             raise PedidoInvalido("a prova e uma das tres; o proprio WhatsApp nao serve")
-    motivo = perguntar_a_pessoa("motivo: ").strip()
+    if accao_ == "confirmar-dono":
+        prova = perguntar_a_pessoa(f"como comparou o dono com o bilhete ({', '.join(PROVAS_DO_DONO)}): ").strip()
+        if prova not in PROVAS_DO_DONO:
+            raise PedidoInvalido("a prova e uma das duas; uma fotografia ou uma chamada so de voz nao servem")
+    motivo = perguntar_a_pessoa("o que confirmou: " if accao_ == "confirmar-dono" else "motivo: ").strip()
     # O motivo de um nome ou de um recurso fica na `regra` da decisao, que leva 120.
     # O de um registo fica la com o documento que se pede.
     maximo = 120 if ONDE_ESTA.get(accao_) in ("nomes", "limitacoes", "por-nascer", "casos") else 100 if accao_ in ACCOES_DE_DOCUMENTOS else 300
@@ -1639,6 +1690,7 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                  "casos": "nenhum caso por ver.", "contratos": "nenhum contrato por publicar.",
                  "ver-contrato": "este contrato ja esta publicado, ou nao ha outro texto dele.",
                  "documentos": "nenhum registo a espera de uma pessoa.",
+                 "recuperacoes": "nenhum dono a espera de voltar a loja.",
                  "por-nascer": "nenhuma loja parada antes de nascer."}[o_que]]
     if o_que == "lojas":
         return [f"{l['loja']}  {l['estado']}  {l['nome']}" for l in linhas]
@@ -1669,6 +1721,23 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                 f"    aprova-se com {'duas pessoas' if l['duas_pessoas'] else 'uma pessoa'}"
                 f"{', e uma ja aprovou' if l['duas_pessoas'] and l['aprovacoes'] else ''}"
                 + "".join(f"\n    documento {d['id']}  {d['tipo']}  ha {_idade(d['segundos'])}"
+                          f"{'  marcas: ' + ', '.join(d['marcas']) if d['marcas'] else ''}"
+                          for d in l["documentos"] or []) for l in linhas]
+    if o_que == "recuperacoes":
+        def ponto(l: dict) -> str:
+            if l["troca"] == "pendente":
+                return "o numero novo esta confirmado; " + (
+                    "o numero antigo foi avisado, e correm as 72 horas" if l["avisado"]
+                    else "falta sair o aviso ao numero antigo, e sem ele as 72 horas nao contam")
+            if l["troca"] == "cancelada":
+                return "a troca foi cancelada: se foi o dono, pare o pedido; se nao foi, fale com ele antes de abrir outro"
+            if l["estado"] == "confirmada":
+                return "confirmado por duas pessoas; espera que o dono escreva as metades"
+            return f"ja confirmou {l['primeira']} ({l['prova']}: {_limpo(l['nota'])}); falta outra pessoa" if l["primeira"] \
+                else "por confirmar: faltam duas pessoas"
+        return [f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})\n"
+                f"    abriu {l['abriu']}: {_limpo(l['motivo'])}\n    {ponto(l)}\n    acaba daqui a {_idade(l['faltam'])}"
+                + "".join(f"\n    bilhete {d['id']}  ha {_idade(d['segundos'])}"
                           f"{'  marcas: ' + ', '.join(d['marcas']) if d['marcas'] else ''}"
                           for d in l["documentos"] or []) for l in linhas]
     if o_que == "nomes":
@@ -1717,6 +1786,8 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
     def ler(o_que: str, alvo: str = "") -> list[dict]:
         if o_que == "documentos":
             return json.loads(perguntar(SQL_LER_DOCUMENTOS, {}))
+        if o_que == "recuperacoes":
+            return json.loads(perguntar(SQL_LER_RECUPERACOES, {}))
         if o_que in ("contratos", "ver-contrato"):
             return [l for l in json.loads(perguntar(SQL_LER_CONTRATOS, {})) if alvo in ("", l["tipo"])]
         return json.loads(perguntar(SQL_LER, {"o_que": o_que, "alvo": alvo}))
@@ -1749,13 +1820,17 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                     vistos.update({l["tipo"]: f"{l['versao']} {l['sha256']}" for l in linhas if l["texto"]})
                 return 0
             loja, alvo, motivo, prova = pedido.dados
-            numero, endereco = "-", ""
+            numero, endereco, metade = "-", "", ""
             if pedido.accao == "abrir":
                 chave = secrets.token_urlsafe(32)
                 prova = hashlib.sha256(chave.encode()).hexdigest()
                 endereco = PAGINA_DO_DOCUMENTO + chave
+            if pedido.accao == "confirmar-dono":
+                letras = "".join(secrets.choice(LETRAS_DO_CODIGO) for _ in range(12))
+                metade = "-".join((letras[:4], letras[4:8], letras[8:]))
             if pedido.accao in ONDE_ESTA:
-                achadas = [l for l in ler(ONDE_ESTA[pedido.accao]) if alvo in (
+                # O bilhete de quem perdeu o telemovel esta na outra lista.
+                achadas = [l for l in ler(ONDE_ESTA[pedido.accao]) + (ler("recuperacoes") if pedido.accao == "abrir" else []) if alvo in (
                     [str(d["id"]) for d in l["documentos"] or []] if pedido.accao == "abrir" else (str(l["id"]),))]
                 if not achadas:
                     dizer(DESFECHOS[{"retidos": "nao_retido", "paradas": "nao_suspensa",
@@ -1764,6 +1839,7 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                                      "anomalias": "anomalia_desconhecida",
                                      "por-nascer": "loja_por_nascer_desconhecida",
                                      "casos": "caso_desconhecido",
+                                     "recuperacoes": "recuperacao_desconhecida",
                                      "documentos": "documento_desconhecido" if pedido.accao == "abrir"
                                      else "registo_desconhecido"}[ONDE_ESTA[pedido.accao]]])
                     return 1
@@ -1775,6 +1851,7 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                     prova = vistos[alvo]
             desfecho = perguntar(SQL_DECIDIR[pedido.accao], {
                 "loja": loja, "alvo": alvo, "motivo": motivo, "prova": prova, "pessoa": sessao_aberta.pessoa,
+                **({"metade": hashlib.sha256(metade.replace("-", "").encode()).hexdigest()} if metade else {}),
             }).strip()
         except _Sinal:
             raise
@@ -1783,7 +1860,7 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
             dizer(f"a base recusou, ou nao respondeu ({type(falha).__name__}). "
                   f"Veja com uma listagem se ficou feito. {detalhe[0] if detalhe else ''}")
             return 1
-        dizer(DESFECHOS[desfecho].format(numero=numero, endereco=endereco))
+        dizer(DESFECHOS[desfecho].format(numero=numero, endereco=endereco, metade=metade))
         return 0 if desfecho in FEITOS else 1
 
     return correr

@@ -69,6 +69,9 @@ import {
   invocadorPorHttp,
   recepcaoDoPainel,
   trocaPeloPool,
+  RecuperacaoDoDono,
+  type TrocaDeTelefone,
+  recuperacoesNaBase,
   type DestinoDoAviso,
   type MomentoDoAviso,
   completarTroca,
@@ -130,6 +133,7 @@ import { createApp } from "./app.ts";
 import { exigirComunicacaoLimpa } from "./comunicacao.ts";
 import type { OpcoesDoGuia } from "./guia.ts";
 import { contratosLigados } from "./contratos/configuracao.ts";
+import type { OpcoesDaRecuperacao } from "./recuperar/rotas.ts";
 import type { OpcoesDosContratosDoDono } from "./contratos/rotas.ts";
 import { ContratosDoDono } from "./contratos/servico.ts";
 import { ClienteDosDocumentos } from "./documentos/cliente.ts";
@@ -714,19 +718,25 @@ async function passarOsAvisos(tenantId: string, telefone?: Telefone): Promise<vo
   }
 }
 
-/** Diz ao dono, no número que ainda é o dele, que pediram para o mudar (KAM-545). Um SMS que não sai não desfaz a troca. */
-async function avisarDaTroca(tenantId: string): Promise<void> {
+/**
+ * Diz ao dono, no número que ainda é o dele, que pediram para o mudar (KAM-545), e devolve se o SMS saiu. Um que não sai não
+ * desfaz a troca; na que a KAMBÁ abriu (KAM-556), as 72 horas esperam por ele. A chave é nova de cada vez: um aviso a dobrar
+ * não faz mal, e um que ficou por saber não pode calar o seguinte.
+ */
+async function avisarDaTroca(tenantId: string): Promise<boolean> {
   try {
     const casoId = poolDaInscricao === null ? null : await registoDaLoja(poolDaInscricao)(tenantId);
     const telefone = casoId === null ? null : await registo.telefoneDoCaso(casoId);
     if (telefone === null) {
       log.error({ outcome: AVISO_POR_ENTREGAR.numero_antigo, error_code: MOMENTO_DO_AVISO.pendente });
-      return;
+      return false;
     }
     await sms.send(cunharDestino(telefone.revelar(), pepperDoDestino), "numero_do_dono_a_mudar", {}, `troca-${randomUUID()}`);
     log.info({ outcome: "painel_troca_aviso_enviado" });
+    return true;
   } catch (erro) {
     log.excepcao(erro, AVISO_POR_ENTREGAR.numero_antigo);
+    return false;
   }
 }
 
@@ -750,36 +760,51 @@ async function avisarDaTroca(tenantId: string): Promise<void> {
  * os contadores também lá estão, e duas réplicas partilham o orçamento; sem a
  * ligação da aplicação, ficam em memória por processo.
  */
-async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefined> {
+async function montarTroca(guiaMontado: boolean): Promise<{ troca?: OpcoesDaTroca; recuperacao?: OpcoesDaRecuperacao }> {
   // Sem a cifra, o número novo não tinha onde se guardar, e ninguém entrava depois da troca (KAM-545).
   if (URL_DA_IDENTIDADE === "" || cifra === null) {
     log.info({ outcome: "painel_troca_desligada" });
-    return undefined;
+    return {};
   }
   const identidade = await Identidade.arrancar({ chaves: new EnvKeyProvider({ ambiente: env }) });
   const pool = poolDe(URL_DA_IDENTIDADE, "identidade", LIGACOES_DA_IDENTIDADE);
-  return {
-    troca: trocaPeloPool({
+  const cifrar = cifra.telefone;
+  const trocaQue = (avisarPendente: (tenantId: string) => Promise<unknown>): TrocaDeTelefone =>
+    trocaPeloPool({
       pool,
       identidade,
-      cifrar: cifra.telefone,
+      cifrar,
       otp: (repositorio) =>
         new Otp({ repositorio, contadores, provedor: provedorDoOtp, chave: pepper, alerta: alertaDoOtp }),
       // Só a troca pendente avisa, por SMS ao número que o dono ainda tem (KAM-545). O resto espera pelo canal do KAM-115.
       avisar: async ({ tenantId, destino, momento }) => {
-        if (destino === "numero_antigo" && momento === "pendente") return avisarDaTroca(tenantId);
+        if (destino === "numero_antigo" && momento === "pendente") return void (await avisarPendente(tenantId));
         if (destino === "numero_antigo" && momento === "feita") await passarOsAvisos(tenantId);
         log.info({ outcome: AVISO_POR_ENTREGAR[destino], error_code: MOMENTO_DO_AVISO[momento] });
       },
-    }),
-    anelDoPepper: [pepper, pepperAnterior],
-    contadores,
-    proxiesDeConfianca: proxiesDeConfianca(),
-    // Sem o guia montado, nenhum número da loja foi confirmado: a troca guarda o
-    // painel (KAM-216).
-    numeroDaLojaConfirmado: guiaMontado
-      ? async (casoId) => (await repositorioDoGuia.ler(casoId))?.numeroConfirmado === true
-      : undefined,
+    });
+  // Sem o guia montado, nenhum número da loja foi confirmado: a troca guarda o
+  // painel (KAM-216).
+  const numeroDaLojaConfirmado = guiaMontado
+    ? async (casoId: string) => (await repositorioDoGuia.ler(casoId))?.numeroConfirmado === true
+    : undefined;
+  const comuns = { anelDoPepper: [pepper, pepperAnterior] as const, contadores, proxiesDeConfianca: proxiesDeConfianca() };
+  return {
+    troca: { troca: trocaQue(avisarDaTroca), ...comuns, numeroDaLojaConfirmado },
+    recuperacao: {
+      ...comuns,
+      recuperacao: new RecuperacaoDoDono({
+        repositorio: recuperacoesNaBase(pool),
+        // O aviso desta manda-o a `RecuperacaoDoDono`, que só conta as 72 horas depois de ele sair (KAM-556).
+        troca: trocaQue(async () => undefined),
+        avisar: ({ tenantId }) => avisarDaTroca(tenantId),
+        hmacDaLoja: async (tenantId) => {
+          const casoId = poolDaInscricao === null ? null : await registoDaLoja(poolDaInscricao)(tenantId);
+          if (casoId === null || (await numeroDaLojaConfirmado?.(casoId)) !== true) return null;
+          return (await casos.porId(casoId))?.telefoneHmac ?? null;
+        },
+      }),
+    },
   };
 }
 
@@ -866,7 +891,7 @@ async function montarConversa(): Promise<{ conversa?: OpcoesDaConversa; foto?: O
  * A religação de um caso activo (KAM-207) é a do guia montado: sem o guia, o
  * painel não a oferece e o caso activo tem o 409 de antes.
  */
-async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPainel | undefined> {
+async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca | undefined): Promise<OpcoesDoPainel | undefined> {
   const com = URL_DO_COM;
   if (com === "") {
     log.info({ outcome: "painel_desligado" });
@@ -945,7 +970,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
       proxiesDeConfianca: proxiesDeConfianca(),
       religar: guia === undefined ? undefined : (id) => guia.religar(id),
     },
-    troca: await montarTroca(guia !== undefined),
+    troca,
     conversa,
     foto,
     // KAM-526: a mesma do AGR, que sem ela recusa os botões do painel. Só «ligada» a liga.
@@ -1107,6 +1132,8 @@ function montarContratos(): (OpcoesDosContratosDoDono & { readonly contratos: Co
 
 const opcoesDoGuia = montarGuia();
 const contratosDoDono = montarContratos();
+// Sem o painel não há onde entrar com o número novo, e nenhuma das duas serve.
+const doNumeroNovo = URL_DO_COM === "" ? {} : await montarTroca(opcoesDoGuia?.guia !== undefined);
 const app = createApp(log, {
   registo,
   otp,
@@ -1115,7 +1142,7 @@ const app = createApp(log, {
   anelDaAssinatura: [assinatura, assinaturaAnterior],
   anelDoToken: [assinatura, assinaturaAnterior],
   proxiesDeConfianca: proxiesDeConfianca(),
-}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia), montarDocumentos(), contratosDoDono);
+}, opcoesDoGuia, await montarPainel(opcoesDoGuia?.guia, doNumeroNovo.troca), montarDocumentos(), contratosDoDono, doNumeroNovo.recuperacao);
 
 // KAM-521. A porta só abre depois de a base responder: numa instalação o servidor antigo pára quando este
 // diz que está pronto, e o `/healthz` não consulta a base. Uma base que caia **depois** não tira o servidor
