@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.317"
+versao_dicionario: "1.318"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -37556,6 +37556,173 @@ entradas:
       - "pagamento_duplicado"
       - "order.exception"
     variantes_literais: []
+  - seccao: "3.193"
+    conceito: "O pedido para devolver a loja ao dono"
+    canonico: "platform.owner_recovery"
+    literais:
+      - "platform.owner_recovery"
+    nomes:
+      - "platform.owner_recovery"
+    nomes_nota:
+      - "recovery_id"
+      - "aberta_por"
+      - "motivo"
+      - "expira_em"
+      - "primeira_por"
+      - "primeira_prova"
+      - "primeira_nota"
+      - "primeira_sha256"
+      - "primeira_em"
+      - "segunda_por"
+      - "segunda_prova"
+      - "segunda_nota"
+      - "segunda_sha256"
+      - "segunda_em"
+      - "avisado_em"
+      - "parada_por"
+      - "parada_nota"
+      - "decidido_at"
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "Em que ponto está"
+    canonico: "owner_recovery.estado ∈ {aberta, confirmada, feita, parada, caducada}"
+    literais:
+      - "owner_recovery.estado"
+      - "aberta"
+      - "confirmada"
+      - "feita"
+      - "parada"
+      - "caducada"
+    nomes:
+      - "owner_recovery.estado"
+      - "aberta"
+      - "confirmada"
+      - "feita"
+      - "parada"
+      - "caducada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "Como a primeira pessoa confirmou"
+    canonico: "owner_recovery.primeira_prova ∈ {presencial, videochamada}"
+    literais:
+      - "owner_recovery.primeira_prova"
+      - "presencial"
+      - "videochamada"
+    nomes:
+      - "owner_recovery.primeira_prova"
+      - "presencial"
+      - "videochamada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "Como a segunda pessoa confirmou"
+    canonico: "owner_recovery.segunda_prova ∈ {presencial, videochamada}"
+    literais:
+      - "owner_recovery.segunda_prova"
+      - "presencial"
+      - "videochamada"
+    nomes:
+      - "owner_recovery.segunda_prova"
+      - "presencial"
+      - "videochamada"
+    nomes_nota:
+      - "CHECK"
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "O que cada pessoa dá ao dono"
+    canonico: "owner_recovery.primeira_sha256 e owner_recovery.segunda_sha256"
+    literais:
+      - "owner_recovery.primeira_sha256"
+      - "owner_recovery.segunda_sha256"
+    nomes:
+      - "owner_recovery.primeira_sha256"
+      - "owner_recovery.segunda_sha256"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "A lista dos pedidos"
+    canonico: "platform.dono_recuperacoes_ler()"
+    literais:
+      - "platform.dono_recuperacoes_ler()"
+    nomes:
+      - "platform.dono_recuperacoes_ler"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_breakglass"
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "Abrir"
+    canonico: "platform.dono_recuperacao_abrir(uuid, text, text)"
+    literais:
+      - "platform.dono_recuperacao_abrir(uuid, text, text)"
+    nomes:
+      - "platform.dono_recuperacao_abrir"
+      - "uuid"
+      - "text"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "Confirmar"
+    canonico: "platform.dono_recuperacao_confirmar(uuid, text, text, bytea, text)"
+    literais:
+      - "platform.dono_recuperacao_confirmar(uuid, text, text, bytea, text)"
+    nomes:
+      - "platform.dono_recuperacao_confirmar"
+      - "uuid"
+      - "text"
+      - "bytea"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "Parar"
+    canonico: "platform.dono_recuperacao_parar(uuid, text, text)"
+    literais:
+      - "platform.dono_recuperacao_parar(uuid, text, text)"
+    nomes:
+      - "platform.dono_recuperacao_parar"
+      - "uuid"
+      - "text"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "Do código para o pedido"
+    canonico: "platform.dono_recuperacao_procurar(bytea, bytea)"
+    literais:
+      - "platform.dono_recuperacao_procurar(bytea, bytea)"
+    nomes:
+      - "platform.dono_recuperacao_procurar"
+      - "bytea"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_identity"
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "Política da lista e da procura"
+    canonico: "recuperacoes em platform.owner_recovery"
+    literais:
+      - "recuperacoes"
+      - "platform.owner_recovery"
+    nomes:
+      - "recuperacoes"
+      - "platform.owner_recovery"
+    nomes_nota:
+      - "app.leitura_recuperacoes"
+    variantes_literais: []
+  - seccao: "3.193"
+    conceito: "A troca de um pedido"
+    canonico: "owner_phone_changes.pedido = recuperacao:<recovery_id>"
+    literais:
+      - "owner_phone_changes.pedido"
+      - "recuperacao:<recovery_id>"
+    nomes:
+      - "owner_phone_changes.pedido"
+      - "recuperacao"
+      - "recovery_id"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -40398,6 +40565,54 @@ tabelas:
     assinatura: "platform.contract_document_do_lote()"
     seccao: "3.183"
     conceito: "O que o lote ainda publica"
+  - nome: "dono_recuperacoes_ler"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.dono_recuperacoes_ler()"
+    seccao: "3.193"
+    conceito: "A lista dos pedidos"
+  - nome: "dono_recuperacao_abrir"
+    esquema: "platform"
+    colunas:
+      - "uuid"
+      - "text"
+      - "text"
+    aberta: false
+    assinatura: "platform.dono_recuperacao_abrir(uuid, text, text)"
+    seccao: "3.193"
+    conceito: "Abrir"
+  - nome: "dono_recuperacao_confirmar"
+    esquema: "platform"
+    colunas:
+      - "uuid"
+      - "text"
+      - "text"
+      - "bytea"
+      - "text"
+    aberta: false
+    assinatura: "platform.dono_recuperacao_confirmar(uuid, text, text, bytea, text)"
+    seccao: "3.193"
+    conceito: "Confirmar"
+  - nome: "dono_recuperacao_parar"
+    esquema: "platform"
+    colunas:
+      - "uuid"
+      - "text"
+      - "text"
+    aberta: false
+    assinatura: "platform.dono_recuperacao_parar(uuid, text, text)"
+    seccao: "3.193"
+    conceito: "Parar"
+  - nome: "dono_recuperacao_procurar"
+    esquema: "platform"
+    colunas:
+      - "bytea"
+      - "bytea"
+    aberta: false
+    assinatura: "platform.dono_recuperacao_procurar(bytea, bytea)"
+    seccao: "3.193"
+    conceito: "Do código para o pedido"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -43061,6 +43276,30 @@ dominios:
       - "por_publicar"
     seccao: "3.186"
     conceito: "O que falta, no painel do dono"
+    so_no_registo: false
+  - coluna: "owner_recovery.estado"
+    valores:
+      - "aberta"
+      - "confirmada"
+      - "feita"
+      - "parada"
+      - "caducada"
+    seccao: "3.193"
+    conceito: "Em que ponto está"
+    so_no_registo: false
+  - coluna: "owner_recovery.primeira_prova"
+    valores:
+      - "presencial"
+      - "videochamada"
+    seccao: "3.193"
+    conceito: "Como a primeira pessoa confirmou"
+    so_no_registo: false
+  - coluna: "owner_recovery.segunda_prova"
+    valores:
+      - "presencial"
+      - "videochamada"
+    seccao: "3.193"
+    conceito: "Como a segunda pessoa confirmou"
     so_no_registo: false
 
 variantes:

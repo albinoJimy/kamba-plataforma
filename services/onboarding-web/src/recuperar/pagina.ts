@@ -77,14 +77,13 @@ ${metade(1, "Primeira parte do código")}
 ${metade(2, "Segunda parte do código")}
 <label for="telefone">Número novo</label>
 <input id="telefone" name="telefone" type="tel" required inputmode="tel" maxlength="32" autocomplete="tel">
-<button type="submit">Continuar</button>
+<p><button type="submit">Continuar</button></p>
 </form>
 <form id="confirmar" method="post" action="/api/recuperar" hidden>
 <p>Mandámos um código por SMS para o número novo. Vale ${String(TTL_MINUTOS)} minutos.</p>
 <label for="codigo">Código recebido por SMS</label>
 <input id="codigo" name="codigo" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
-<button type="submit">Confirmar</button>
-<button id="outro" type="button">Pedir outro código</button>
+<p><button type="submit">Confirmar</button> <button id="outro" type="button">Pedir outro código</button></p>
 </form>
 <div id="ponto" tabindex="-1" role="status" hidden>
 <p id="oque"></p>

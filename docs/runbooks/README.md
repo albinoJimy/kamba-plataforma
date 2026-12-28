@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.40 |
+| Versão | 1.41 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -61,8 +61,9 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`activacao-parada.md`](activacao-parada.md), o KAM-550 o
 [`templates-da-loja.md`](templates-da-loja.md), o KAM-546 o
 [`publicar-contratos.md`](publicar-contratos.md), um procedimento sem alerta, o KAM-543 o
-[`sincronizacao-da-loja.md`](sincronizacao-da-loja.md), e o KAM-548 o
-[`numero-por-registar.md`](numero-por-registar.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`sincronizacao-da-loja.md`](sincronizacao-da-loja.md), o KAM-548 o
+[`numero-por-registar.md`](numero-por-registar.md), e, sem alerta, o KAM-556 o
+[`dono-sem-telemovel.md`](dono-sem-telemovel.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -392,3 +393,4 @@ procedimento.
 | 1.38 | Dezembro 2026 | **KAM-546**: o [`publicar-contratos.md`](publicar-contratos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.39 | Dezembro 2026 | **KAM-543**: as três regras da sincronização do WhatsApp de uma loja, com o [`sincronizacao-da-loja.md`](sincronizacao-da-loja.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.40 | Dezembro 2026 | **KAM-548**: as duas regras do número novo por registar na Meta, com o [`numero-por-registar.md`](numero-por-registar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.41 | Dezembro 2026 | **KAM-556**: o [`dono-sem-telemovel.md`](dono-sem-telemovel.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
