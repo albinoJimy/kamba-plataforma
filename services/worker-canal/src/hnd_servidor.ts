@@ -29,7 +29,7 @@
 import { createHash } from "node:crypto";
 
 import { serve } from "@hono/node-server";
-import { healthz, vigiarConjunto } from "@kamba/core-ts";
+import { ESPERA_PELA_CONVERSA_MS, LIMITES_DO_HND, eLimiteDeEspera, healthz, vigiarConjunto } from "@kamba/core-ts";
 import {
   AtendimentoPorConfigurarError,
   ClienteDoChatwoot,
@@ -81,6 +81,7 @@ import {
   SQL_REGISTAR_ACTIVIDADE_HUMANA,
   chaveDoContactoNoProvedor,
   passagemPelaMaquina,
+  SQL_ESCRITO_NA_PASSAGEM,
 } from "@kamba/core-ts/modos";
 import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { REF_DA_KEK } from "@kamba/core-ts/onboarding";
@@ -316,7 +317,8 @@ export const SQL_DESTINO_DA_PASSAGEM = `
 
 /** A passagem de uma reabertura e o modo da conversa dela (KAM-343, corte 3). */
 export const SQL_CONVERSA_DA_REABERTURA = `
-  SELECT h.conversation_id, c.contact_id, c.mode, ${PASSAGEM_SUBSTITUIDA} AS substituida
+  SELECT h.conversation_id, c.contact_id, c.mode, ${PASSAGEM_SUBSTITUIDA} AS substituida,
+         h.opened_at < now() - make_interval(secs => ${(2 * ESPERA_PELA_CONVERSA_MS) / 1_000}) AS sem_pausa
     FROM platform.handoffs h
     JOIN platform.conversations c
       ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
@@ -625,6 +627,7 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
   }
   const maquina = new MaquinaDeModos({
     comTenant: (t, trabalho) => comTenant(ligacao, t, () => trabalho(ligacao)),
+    esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS,
     metricas: METRICAS_DOS_MODOS,
     ...(p.log === undefined ? {} : { log: p.log }),
   });
@@ -638,7 +641,15 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
           await entregar(m, "aviso_do_fim", { ...p, enviar }, (mandar) => avisoAoCliente(alvo, m.texto, m.chave, bd, mandar));
         };
   return {
-    passagem: passagemPelaMaquina({ bd: ligacao, handoff, maquina, ...(aoVoltarAoBot === undefined ? {} : { aoVoltarAoBot }) }),
+    passagem: passagemPelaMaquina({
+      bd: ligacao,
+      handoff,
+      maquina,
+      ...(aoVoltarAoBot === undefined ? {} : { aoVoltarAoBot }),
+      aoNaoResolver: async ({ tenantId: t, handoffId, externalId }) => {
+        await p.fila.enfileirar(`modo:resolvido:${handoffId}`, { tenant_id: t, handoff_id: handoffId, external_id: externalId });
+      },
+    }),
     maquina,
     bd,
     handoff,
@@ -706,33 +717,42 @@ export function montagem(
    * entra a seguir. Até lá a conversa é do humano na mesma: o AGR lê uma passagem em
    * `waiting` como dele (`consultas.py`).
    *
-   * shortcut: um processo que caia entre a resposta e o `transitar`, ou duas tentativas
-   * falhadas, deixam a passagem aberta com a conversa em `bot` (o AGR calado pela passagem
-   * em `waiting`, mas fora do relógio das 24 h, que só pausa `humano`); revê-se com um
-   * reconciliador de `waiting` com a conversa em `bot`, ou com a passagem por fila.
+   * Se não conseguir, a mudança do modo fica na fila (`modo/<handoff_id>`, KAM-466).
+   *
+   * shortcut: um processo que caia entre a resposta e o `transitar` deixa a passagem aberta
+   * com a conversa em `bot`, até a volta das passagens órfãs a fechar aos 15 min; revê-se
+   * pondo o *job* `modo/<handoff_id>` na fila antes de responder.
    */
   function depoisDeAberta(pedido: PedidoDaPassagem, aberto: HandoffAberto): Promise<void> {
     return seguir(mudarEDizer(pedido, aberto));
   }
   async function mudarEDizer(pedido: PedidoDaPassagem, aberto: HandoffAberto) {
     // Duas tentativas: a primeira pode falhar so por esperar por uma ligacao livre (2 s).
-    // Repetir e seguro, porque `humano + handoff_pedido` nao tem efeito.
+    // Repetir e seguro, porque `humano + handoff_pedido` nao tem efeito. Esgotado o prazo da tranca nao se
+    // repete aqui: o cliente ja esperou por ele, e a mensagem vem a seguir.
+    let mudou = false;
     for (let tentativa = 1; tentativa <= 2; tentativa += 1) {
       try {
         await com(pedido.tenantId, (m) => m.passagem.transitar(pedido, aberto));
+        mudou = true;
         break;
       } catch (erro) {
         p.log?.warn({
           outcome: "modo_da_passagem_falhou",
           tenant_id: pedido.tenantId,
-          error_code: erro instanceof Error ? erro.name : "desconhecido",
+          error_code: porqueFalhou(erro),
         });
+        if (eLimiteDeEspera(erro)) break;
       }
+    }
+    const { tenantId, conversationId, handoffId } = pedido;
+    if (!mudou) {
+      await p.fila
+        .enfileirar(`modo:${handoffId}`, { tenant_id: tenantId, conversation_id: conversationId, handoff_id: handoffId })
+        .catch(() => p.log?.error({ outcome: "modo_da_passagem_sem_fila", tenant_id: tenantId }));
     }
     const enviar = p.enviar;
     if (enviar === undefined) return;
-    const { tenantId, conversationId } = pedido;
-    const { handoffId } = pedido;
     const devida = { tenantId, conversationId, handoffId, texto: pedido.mensagem ?? MSG_HUMANO_A_CAMINHO, chave: chaveDaPassagem(handoffId) };
     await entregar(devida, "mensagem_da_passagem", { ...p, enviar }, (mandar) => com(tenantId, (m) => mensagemDaPassagem(pedido, m.bd, mandar)));
   }
@@ -876,6 +896,38 @@ export async function decidirRascunho(
       RESPOSTAS_AO_OPERADOR[comando.decisao] + (resultado.numeroLivre ? `\n${RESPOSTAS_AO_OPERADOR.numero_livre}` : ""),
     );
   }
+}
+
+/**
+ * A passagem abriu e o modo ficou por mudar (KAM-466). A máquina confere, com a tranca tomada, que o colega ainda
+ * espera e que a conversa ainda está em `bot`: quem entretanto disse «PARAR» ou já foi atendido fica como está.
+ */
+async function mudarOModo(
+  tenantId: string,
+  carga: Readonly<Record<string, unknown>>,
+  com: Com,
+  p: Pick<Portas, "log" | "fila">,
+): Promise<void> {
+  const conversationId = texto(carga.conversation_id);
+  const handoffId = texto(carga.handoff_id);
+  const externalId = texto(carga.external_id);
+  // `modo/resolvido/<handoff_id>`: o colega fechou, e a conversa ficou em `humano`.
+  if (handoffId !== null && externalId !== null) return com(tenantId, (m) => m.passagem.resolvido(tenantId, handoffId, externalId));
+  if (conversationId === null || handoffId === null) return;
+  // Quem disse «PARAR» e depois «Continuar» está outra vez em `bot`, e não pediu o colega.
+  const { ganhou } = (await parouNaPassagem(com, tenantId, handoffId))
+    ? { ganhou: false }
+    : await com(tenantId, (m) => m.maquina.disparar({ tenantId, conversationId, passagemAEspera: handoffId }, "handoff_pedido"));
+  // O que ele escreveu entretanto foi ao assistente, que se cala com a passagem aberta, e o colega não o viu.
+  if (ganhou) {
+    const { rows } = await com(tenantId, (m) => m.bd.query<{ id: string; texto: string; criado_at: Date }>(SQL_ESCRITO_NA_PASSAGEM, [tenantId, handoffId]));
+    for (const { id, texto: escrito, criado_at } of rows) {
+      await p.fila
+        .enfileirar(`espelho:${id}`, { tenant_id: tenantId, conversation_id: conversationId, wamid: id, wa_type: "text", texto: escrito, criado_em: new Date(criado_at).toISOString() })
+        .catch(() => p.log?.error({ outcome: "espelho_sem_fila", tenant_id: tenantId }));
+    }
+  }
+  p.log?.info({ outcome: ganhou ? "modo_da_passagem_recuperado" : "modo_da_passagem_sem_efeito", tenant_id: tenantId });
 }
 
 /** A passagem já existe (KAM-343, critério 10): o HND recebeu o pedido, e a fila não o abre outra vez. */
@@ -1039,6 +1091,8 @@ async function repetirMensagem(
  *   consentimento esgotado na conversa (decisão 6A), abre a passagem como o «Falar com a loja».
  * - `mensagem/<chave>`, KAM-487: uma mensagem do HND que levantou à primeira (o «humano a caminho»,
  *   os avisos da pausa e do fim). Não sai se outra já chegou ao cliente ou se ele disse «PARAR».
+ * - `modo/<handoff_id>`, KAM-466: a passagem abriu e a conversa não chegou a mudar para `humano`; com
+ *   `resolvido`, o colega fechou-a e a conversa não chegou a voltar ao assistente.
  * - `passagem/<handoff_id>`, critério 10: o «Falar com a loja» que o HND não recebeu. Abre-o
  *   se a passagem ainda não existe e a conversa ainda espera por alguém.
  */
@@ -1057,6 +1111,10 @@ export async function tratarDoEspelho(
   }
   if (jobId.startsWith("mensagem")) {
     await repetirMensagem(tenantId, carga, com, p);
+    return;
+  }
+  if (jobId.startsWith("modo")) {
+    await mudarOModo(tenantId, carga, com, p);
     return;
   }
   if (jobId.startsWith("sem_passagem")) {
@@ -1156,7 +1214,7 @@ export async function tratarDoEspelho(
   if (handoffId === null) return;
   const ler = () =>
     com(tenantId, async (m) => {
-      const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string; substituida?: boolean }>(
+      const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string; substituida?: boolean; sem_pausa?: boolean }>(
         SQL_CONVERSA_DA_REABERTURA,
         [tenantId, handoffId],
       );
@@ -1174,7 +1232,9 @@ export async function tratarDoEspelho(
     p.log?.info({ outcome: "reabertura_depois_do_parar", tenant_id: tenantId });
     return;
   }
-  if (linha.mode !== "pausada" && linha.mode !== "humano") {
+  // KAM-466: a pausa pedida pelo assistente desiste ao fim de 90 s e ninguém a repete. Passado o dobro, já não vem, e
+  // o cliente continua à espera do colega que pediu: abre-se a partir do `bot`.
+  if (linha.mode !== "pausada" && linha.mode !== "humano" && !(linha.mode === "bot" && linha.sem_pausa === true)) {
     // O *job* nasce quando a passagem degrada, e o modo so muda depois: a pausa do AGR
     // entra quando o turno larga a tranca, o `humano` do «Falar com a loja» depois da
     // resposta HTTP. Cancelar aqui perdia a corrida quase sempre; levanta-se, e a fila
@@ -1195,7 +1255,7 @@ export async function tratarDoEspelho(
   });
   if (externo === null) return;
   const alvo = { tenantId, conversationId: linha.conversation_id };
-  if (linha.mode === "pausada") {
+  if (linha.mode !== "humano") {
     // KAM-459: o cliente pode ter voltado ao assistente durante a abertura. A máquina confere-o
     // com a tranca tomada; se voltou (ou se abriu uma mais nova), não há «humano a caminho», a
     // passagem fecha e o colega fica avisado.
@@ -1437,6 +1497,7 @@ async function envioDoHnd(
 ): Promise<EnviarResposta> {
   const identidades = new pg.Pool({
     connectionString: exigir("KAMBA_HND_IDENTITY_DB_URL"),
+    ...LIMITES_DO_HND,
     // Não emite eventos: o nome só identifica a ligação `kamba_identity`.
     application_name: "worker-canal:hnd-identidade",
     max: 2,
@@ -1488,6 +1549,7 @@ async function principal(): Promise<void> {
   // cabe no do AGR com as tres chamadas ao Chatwoot (8,7 s + 1 s < 10 s).
   const pool = new pg.Pool({
     connectionString: exigir("KAMBA_HND_DB_URL"),
+    ...LIMITES_DO_HND,
     application_name: "worker-canal:hnd",
     max: LIGACOES,
     connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,

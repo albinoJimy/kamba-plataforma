@@ -472,6 +472,46 @@ describe("o SMS ao dono contra a base", () => {
     assert.equal(sms.enviados.length, 1);
   });
 
+  it("KAM-441: o número parado avisa por SMS uma vez, mesmo com a janela aberta, e os pedidos vêm a seguir", async () => {
+    await provar();
+    const canal = (await criarCanal(admin, loja)).id;
+    const comAviso = (assunto: string, em: Date, extra: object = {}) =>
+      admin.query("UPDATE platform.tenant_channels SET estado = 'desligado', avisos_meta = $2::jsonb WHERE id = $1", [
+        canal, JSON.stringify({ [assunto]: { activo: true, em: em.toISOString(), ate: null, motivo: "x", ...extra } }),
+      ]);
+    try {
+      await guardado(await encomenda());
+      await admin.query(
+        "UPDATE platform.conversations SET last_inbound_at = $2::timestamptz, window_expires_at = $2::timestamptz + interval '20 hours' WHERE id = $1",
+        [conversa, agora],
+      );
+      // Uma restrição que já caducou, ou que só impede de começar conversas, não pára o número.
+      await comAviso("responder", new Date(agora.getTime() - DIA), { ate: agora.toISOString() });
+      assert.equal((await volta()).enviados, 0);
+      await comAviso("iniciar_conversas", new Date(agora.getTime() - DIA));
+      assert.equal((await volta()).enviados, 0);
+      // Dentro da folga ainda não: a Meta pode repor.
+      await comAviso("conta", agora);
+      assert.equal((await volta()).enviados, 0);
+      mais(FOLGA_MS);
+      assert.equal((await volta()).enviados, 1);
+      assert.match(sms.enviados[0]?.corpo ?? "", /WhatsApp da sua loja/);
+      assert.equal((await avisos())[0]?.gatilho, "canal_desligado");
+      // O mesmo aviso não volta a sair, e os pedidos saem mesmo com a janela aberta: pelo WhatsApp não chegavam.
+      mais(INTERVALO_MS);
+      assert.equal((await volta()).enviados, 1);
+      assert.equal(sms.enviados[1]?.corpo, "KAMBA: a sua loja tem 1 pedido por ver. Veja no painel da loja.");
+      mais(INTERVALO_MS);
+      assert.equal((await volta()).enviados, 0);
+      // Outra paragem, outro SMS.
+      await comAviso("parceria", new Date(agora.getTime() - FOLGA_MS));
+      assert.equal((await volta()).enviados, 1);
+      assert.deepEqual((await avisos()).map((a) => a.gatilho), ["canal_desligado", "avisos_por_dar", "canal_desligado"]);
+    } finally {
+      await admin.query("DELETE FROM platform.tenant_channels WHERE id = $1", [canal]);
+    }
+  });
+
   it("uma loja que falha não pára as outras", async () => {
     await admin.query(
       "INSERT INTO platform.owner_contacts (tenant_id, canal, endereco_enc, verificado_at) SELECT t, 'sms', $2, now() FROM unnest($1::uuid[]) t",

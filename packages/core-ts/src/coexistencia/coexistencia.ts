@@ -87,9 +87,11 @@ import {
   SQL_DESLIGAR_CANAL,
   SQL_FALHAR_VENCIDAS,
   SQL_MARCAR_PASSO,
+  SQL_APAGAR_DESLIGAMENTO,
   SQL_MARCAR_SINCRONIZADO,
   SQL_POR_CANAL,
   SQL_REGISTAR_DESLIGAMENTO,
+  SQL_REPOR_CANAL,
   SQL_REGISTAR_ECHO,
 } from "./consultas.ts";
 import {
@@ -473,17 +475,27 @@ export class Coexistente {
     // era lida: um `account_update` de outro acontecimento que trouxesse um
     // `reason` reconhecivel desligava o canal. Achado da revisao adversarial —
     // o risco pratico e baixo (o `reason` so vem dentro de
-    // `partner_removed_info`), mas uma constante exportada sem consumidor e um
+    // `disconnection_info`), mas uma constante exportada sem consumidor e um
     // nome sem superficie, que e o que o *gate* 3b recusa pelo outro lado.
     if (bruto.evento !== EVENTO_PARTNER_REMOVED) {
       this.#log?.info({ outcome: "evento_ignorado", tenant_id: tenantId });
       return { motivo: null, desligou: false, eventoId: null };
     }
     const motivo = traduzirMotivo(bruto.motivo);
-    if (motivo === null) {
-      this.#log?.warn({ outcome: "motivo_desconhecido", tenant_id: tenantId });
-      return { motivo: null, desligou: false, eventoId: null };
-    }
+    if (motivo === null) this.#log?.warn({ outcome: "motivo_desconhecido", tenant_id: tenantId });
+    return this.desligar(cliente, tenantId, canal, motivo ?? "partner_removed");
+  }
+
+  /**
+   * Passa o canal a `desligado`, regista porquê e emite, **uma vez**. É o que o `PARTNER_REMOVED` faz, e o que
+   * fazem os outros avisos da Meta que tiram o número do ar (KAM-441).
+   */
+  async desligar(
+    cliente: ClienteSql,
+    tenantId: string,
+    canal: CanalResolvido,
+    motivo: MotivoDeDesligamento,
+  ): Promise<ResultadoDoDesligamento> {
     const agora = this.#agora();
 
     // **O canal primeiro, e o registo so se ele transitou.** A ordem inversa —
@@ -537,6 +549,31 @@ export class Coexistente {
     this.#metricas.contar(METRICA_DESLIGADOS, motivo);
     this.#log?.warn({ outcome: motivo, tenant_id: tenantId });
     return { motivo, desligou: true, eventoId };
+  }
+
+  /**
+   * O contrário do `desligar`, quando é a Meta que repõe o número (KAM-441). `estado` é aquele em que ele estava
+   * antes: um canal que nunca se activou não se activa por aqui. Devolve se havia o que religar.
+   */
+  async religar(
+    cliente: ClienteSql,
+    tenantId: string,
+    canal: CanalResolvido,
+    estado: "pendente" | "ativo",
+    motivo: string,
+  ): Promise<boolean> {
+    const { rows } = await cliente.query<{ phone_number_id?: unknown }>(SQL_REPOR_CANAL, [
+      tenantId,
+      canal.channelId,
+      estado,
+      this.#agora(),
+    ]);
+    const numero = rows[0]?.phone_number_id;
+    if (typeof numero !== "string") return false;
+    await cliente.query(SQL_APAGAR_DESLIGAMENTO, [tenantId, canal.channelId]);
+    await this.#emitirCanalActualizado(cliente, tenantId, canal.channelId, numero, motivo);
+    this.#log?.warn({ outcome: motivo, tenant_id: tenantId });
+    return true;
   }
 
   /**

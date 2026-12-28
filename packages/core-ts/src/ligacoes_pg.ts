@@ -92,6 +92,39 @@ export const LIMITES_DO_ENVIO = {
 /** O conjunto da identidade: cada ligação serve uma leitura curta, e não espera pela conversa. */
 export const LIMITES_DA_IDENTIDADE = { ...LIMITES_DO_ENVIO, connectionTimeoutMillis: 10_000 } as const;
 
+/**
+ * As três ligações da entrada das mensagens (KAM-466), que servem todas as lojas, uma mensagem de cada vez.
+ *
+ * **Sem `query_timeout`, de propósito**: é o cliente que desiste, e a instrução fica a correr na base com a
+ * transacção aberta. O consumo e o envio destroem a ligação a seguir; estas vivem o processo inteiro. Uma base
+ * que deixa de responder na rede fica para o `error` da ligação, que faz sair o processo (`sairQuandoCair`).
+ */
+export const LIMITES_DA_ENTRADA = {
+  lock_timeout: LIMITES_DE_UMA_INSTRUCAO.lock_timeout,
+  statement_timeout: LIMITES_DE_UMA_INSTRUCAO.statement_timeout,
+  connectionTimeoutMillis: ESPERA_POR_LIGAR_MS,
+} as const;
+
+/**
+ * O conjunto do HND (KAM-466). Quem espera por uma ligação livre tem prazo próprio, mais curto, no servidor.
+ *
+ * **10 s por uma tranca, e não 5**: a publicação de um rascunho segura a dela enquanto fala com o Chatwoot, e a
+ * segunda espera pela primeira de propósito (KAM-377). 10 s é quanto o assistente espera pelo HND.
+ */
+export const LIMITES_DO_HND = {
+  ...LIMITES_DE_UMA_INSTRUCAO,
+  lock_timeout: 10_000,
+  idle_in_transaction_session_timeout: 60_000,
+} as const;
+
+/** O `lock_timeout` e o `statement_timeout` do PostgreSQL. */
+const CODIGOS_DE_ESPERA: readonly unknown[] = ["55P03", "57014"];
+
+/** A base desistiu de esperar? É atraso, e não defeito da mensagem: tentar mais tarde resolve. */
+export function eLimiteDeEspera(erro: unknown): boolean {
+  return typeof erro === "object" && erro !== null && CODIGOS_DE_ESPERA.includes((erro as { code?: unknown }).code);
+}
+
 /** O bocado de um `pg.Client` de que os ouvintes precisam. */
 export interface EmissorDeErro {
   on(evento: "error", ouvinte: (erro: Error) => void): unknown;

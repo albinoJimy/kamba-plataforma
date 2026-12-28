@@ -88,3 +88,9 @@ test("o cliente a quem ninguém respondeu aparece sem ligação: não há págin
   assert.match(html, /Cliente à espera de uma pessoa/);
   assert.doesNotMatch(html, /<a [^>]*>Cliente à espera de uma pessoa/);
 });
+
+test("KAM-441: a mudança no número leva à página do canal, e a que não saiu diz que não saiu", async () => {
+  const numero: AvisoAoDono = { tipo: "channel.updated", motivo: "nao_saiu", criadoAt: "2026-12-24T08:00:00.000Z", orderId: null, numeroPublico: null };
+  const html = await pagina(com({ porDar: [numero] }));
+  assert.match(html, /<a href="\/painel\/canal">Mudança no número de WhatsApp da loja<\/a>/);
+});

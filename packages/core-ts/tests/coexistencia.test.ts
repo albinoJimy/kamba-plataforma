@@ -118,8 +118,8 @@ describe("coexistencia: os dominios batem com a revisao 0018", () => {
     );
   });
 
-  it("os seis motivos sao os do E1 §2, em minusculas", () => {
-    assert.equal(MOTIVOS_DE_DESLIGAMENTO.length, 6);
+  it("os motivos sao os seis do E1 §2 e os cinco do KAM-441, em minusculas", () => {
+    assert.equal(MOTIVOS_DE_DESLIGAMENTO.length, 11);
     for (const motivo of MOTIVOS_DE_DESLIGAMENTO) {
       assert.match(motivo, /^[a-z]+(_[a-z]+)*$/, `${motivo} nao e snake_case minusculo`);
     }
@@ -407,7 +407,7 @@ describe("coexistencia: criterio 4 — o 2593109 e sucesso e nao falha", () => {
 });
 
 describe("coexistencia: criterio 5 — os seis motivos desligam, uma vez", () => {
-  for (const motivo of MOTIVOS_DE_DESLIGAMENTO) {
+  for (const motivo of MOTIVOS_DE_DESLIGAMENTO.slice(0, 6)) {
     it(`o motivo ${motivo} passa o canal a desligado e emite`, async () => {
       const m = montar();
       const canal = await canalDe(m);
@@ -442,7 +442,7 @@ describe("coexistencia: criterio 5 — os seis motivos desligam, uma vez", () =>
     );
   });
 
-  it("um motivo desconhecido nao desliga nada", async () => {
+  it("um motivo desconhecido, ou nenhum, desliga na mesma: a Meta tirou-nos do numero (KAM-441)", async () => {
     const m = montar();
     const canal = await canalDe(m);
     await m.coex.abrir(m.bd, TENANT, canal);
@@ -450,10 +450,10 @@ describe("coexistencia: criterio 5 — os seis motivos desligam, uma vez", () =>
       evento: "PARTNER_REMOVED",
       motivo: "ALGO_QUE_A_META_INVENTOU",
     });
-    assert.equal(r.motivo, null);
-    assert.equal(r.desligou, false);
-    assert.equal(m.bd.canais.get(`${TENANT}|${CANAL}`)?.estado, "ativo");
-    assert.equal(m.emitidos.length, 0);
+    assert.equal(r.motivo, "partner_removed");
+    assert.equal(r.desligou, true);
+    assert.equal(m.bd.canais.get(`${TENANT}|${CANAL}`)?.estado, "desligado");
+    assert.deepEqual(m.emitidos, [{ tipo: "channel.updated", motivo: "partner_removed" }]);
   });
 
   it("escreve, emite e so depois conta — a ordem que o KAM-018 pagou", async () => {

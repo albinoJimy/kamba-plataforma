@@ -180,6 +180,9 @@ FICHEIROS = (
     # KAM-462. As marcas por gravar e a conta dos limites; o que so a base prova
     # esta no `resposta.bd.test.ts`.
     "tests/resposta.marcas.test.ts",
+    # KAM-441. O aviso da Meta sobre o numero, do corpo do webhook ao que o envio deixa sair.
+    "tests/avisos_meta.test.ts",
+    "tests_bd/avisos_meta.bd.test.ts",
 )
 
 #: Os grupos que **tem** de aparecer na saida, um por propriedade que a suite
@@ -286,6 +289,8 @@ GRUPOS = (
     "o destinatário de produção (critério 2)",
     # KAM-462, do `tests_bd/resposta.bd.test.ts`: os limites de tempo do envio.
     "o envio tem fim (KAM-462)",
+    # KAM-441, do `tests_bd/avisos_meta.bd.test.ts`.
+    "os avisos da Meta contra a base",
 )
 
 #: Testes que **tem** de ter corrido e passado, pelo nome. Lista curta, com os
@@ -298,6 +303,10 @@ GRUPOS = (
 #: provado so ao nivel das funcoes `vaiRepetir` e `atrasoMs` — isto e, provado
 #: que a regra existe, nao que o adapter a usa.
 TESTES_OBRIGATORIOS = (
+    # KAM-441: os dois que o ticket nomeia, e a ordem dos avisos sob concorrencia.
+    "**número restringido não envia o proibido**, e volta sozinho à hora que a Meta disse",
+    "**desligado e religado**: pela Meta, e pelo dono",
+    "concorrente: os dois ao mesmo tempo, em ligações diferentes, acabam no mais recente",
     # KAM-017. Cada um da a letra de um criterio, e os dois primeiros sao os que
     # **nenhum outro ticket pode repor**: a gramatica do `outcome` e do
     # `error_code` e a razao de o 2593109 nao poder ser registado.

@@ -928,6 +928,9 @@ class TestCatalogoReal(ComBase):
                 # papel do PAY, e a `tenant_iso` dos outros fica intacta.
                 ("subscriptions", "pay_billing_subscricoes", "SELECT", "{kamba_pay}"),
                 ("subscriptions", "tenant_iso", "ALL", "{public}"),
+                # KAM-441: so vale dentro das duas funcoes dos avisos da Meta, que ligam a
+                # `app.leitura_avisos_da_meta` e a desligam. O `TO` e o dono das funcoes.
+                ("tenant_channels", "avisos_da_meta", "SELECT", "{kamba_migrator}"),
                 ("tenant_channels", "resolver_leitura", "SELECT", "{kamba_resolver}"),
                 ("tenant_channels", "tenant_iso", "ALL", "{public}"),
                 # KAM-069: **duas** politicas, e e a primeira tabela deste
@@ -1865,6 +1868,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.conta_bancaria_confirmar(p_codigo_resumo text, p_contact_id uuid)",
     )
 
+    #: KAM-441: os canais de uma conta da Meta e a contagem dos avisos em vigor, so do `kamba_resolver`; e se a loja do
+    #: contexto esta a encerrar, so do `kamba_app`.
+    AVISOS_DA_META_NA_ALLOWLIST = (
+        "platform.canais_do_waba(p_waba_id text)", "platform.canais_com_aviso()", "platform.loja_a_encerrar()",
+    )
+
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("
         "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
@@ -1934,7 +1943,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | set(self.ANOMALIAS_NA_ALLOWLIST)
             | set(self.PARADAS_NA_ALLOWLIST)
             | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)
-            | set(self.TRANSFERENCIA_NA_ALLOWLIST),
+            | set(self.TRANSFERENCIA_NA_ALLOWLIST)
+            | set(self.AVISOS_DA_META_NA_ALLOWLIST),
         )
 
 

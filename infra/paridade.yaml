@@ -580,6 +580,18 @@ diferencas:
     credor: KAM-412
   - eixo: variavel
     nomes:
+      - "worker-canal-consumidor:KAMBA_AVISOS_DA_META"
+      - "worker-canal-entrada:KAMBA_AVISOS_DA_META"
+      - "worker-canal-hnd:KAMBA_AVISOS_DA_META"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-441: um aviso da Meta de restrição, qualidade ou desligação pára o que a Meta proíbe, e o dono e a
+      operação sabem-no. Sem ela o aviso só se guarda, e o envio é o de antes. Liga-se nos três ao mesmo tempo. Falta medir em `staging`, aprovar os textos e a ordem do
+      fundador para produção.
+    credor: KAM-441
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_AVISOS_AO_DONO"
       - "onboarding-web:KAMBA_AVISOS_AO_DONO"
     difere: só em staging

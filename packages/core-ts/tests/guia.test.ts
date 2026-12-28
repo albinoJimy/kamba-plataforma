@@ -629,11 +629,16 @@ describe("KAM-093 integracao: o simulador de webhooks do KAM-024", () => {
           changes: [
             {
               field: campo,
-              value: valorDe(g, campo, {
-                canal,
-                quem,
-                ...(campo === "account_update" ? { motivo: "PRIMARY_INACTIVITY" as const } : {}),
-              }),
+              value: {
+                ...valorDe(g, campo, {
+                  canal,
+                  quem,
+                  ...(campo === "account_update" ? { motivo: "PRIMARY_INACTIVITY" as const } : {}),
+                }),
+                // A Meta não manda `metadata` num `account_update` (KAM-441): aqui vai à mão, porque o guia só conhece o
+                // número por ele. Quem trata a desligação em produção é o `src/avisos_meta`, pela conta.
+                ...(campo === "account_update" ? { metadata: { phone_number_id: pnid, display_phone_number: display } } : {}),
+              },
             },
           ],
         },

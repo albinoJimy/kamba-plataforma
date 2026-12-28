@@ -641,6 +641,10 @@ REV13 = "db/migrations/versions/0013_restricao_de_canal.py"
 #: sombreia entradas sem conflito de merge, e nenhum teste o ve.
 QL_SQL = "packages/core-ts/src/qualidade/consultas.ts"
 QL_DECISAO = "packages/core-ts/src/qualidade/decisao.ts"
+#: KAM-441. Os avisos da Meta sobre o numero: a suite `tests_outbound` corre os ensaios deles.
+AM_APLICAR = "packages/core-ts/src/avisos_meta/aplicar.ts"
+AM_ESTADO = "packages/core-ts/src/avisos_meta/estado.ts"
+AM_SQL = "packages/core-ts/src/avisos_meta/consultas.ts"
 QL_CONTRATO = "packages/core-ts/src/qualidade/contrato.ts"
 QL_METRICAS = "packages/core-ts/src/qualidade/metricas.ts"
 QL_MODULO = "packages/core-ts/src/qualidade/qualidade.ts"
@@ -681,6 +685,7 @@ REV15 = "db/migrations/versions/0015_consentimento.py"
 MO_SQL = "packages/core-ts/src/modos/consultas.ts"
 MO_TRANSICOES = "packages/core-ts/src/modos/transicoes.ts"
 MO_CONTRATO = "packages/core-ts/src/modos/contrato.ts"
+MO_TRANCAR = "packages/core-ts/src/modos/trancar.ts"
 MO_GUARDA = "packages/core-ts/src/modos/guarda.ts"
 MO_EVENTOS = "packages/core-ts/src/modos/eventos.ts"
 MO_MODULO = "packages/core-ts/src/modos/modos.ts"
@@ -3220,7 +3225,7 @@ MUTACOES = [
      '   WHERE c.phone_number_id = $1\n',
      '   WHERE $1 IS NOT NULL\n', CHR),
     ('chr: o SQL da conversa deixa de empurrar a janela', CHR_SQL,
-     '     SET last_inbound_at   = EXCLUDED.last_inbound_at,\n         window_expires_at = EXCLUDED.window_expires_at\n',
+     '     SET last_inbound_at   = GREATEST(conversations.last_inbound_at, EXCLUDED.last_inbound_at),\n         window_expires_at = GREATEST(conversations.window_expires_at, EXCLUDED.window_expires_at)\n',
      '     SET last_inbound_at   = platform.conversations.last_inbound_at,\n         window_expires_at = platform.conversations.window_expires_at\n', CHR),
     # ----------------------------------------------- KAM-023 (free tier)
     #
@@ -3372,8 +3377,22 @@ MUTACOES = [
      "      ON CONFLICT (tenant_id, event_key) DO NOTHING",
      "      ON CONFLICT (tenant_id, event_key) DO UPDATE\n            SET valor_novo = EXCLUDED.valor_novo",
      SAIDA),
+    ('avisos da meta: um aviso atrasado desfaz o mais recente', AM_ESTADO,
+     "Date.parse(guardada.em) > em.getTime()", "Date.parse(guardada.em) > Infinity", SAIDA),
+    ('avisos da meta: uma restricao nunca caduca', AM_ESTADO,
+     "return Date.parse(a.ate) > agora.getTime();", "return true;", SAIDA),
+    ('avisos da meta: nao poder responder deixa responder', AM_ESTADO,
+     'emVigor(avisos, "responder", agora)\n      ? "desligado"', 'false\n      ? "desligado"', SAIDA),
+    ('avisos da meta: o canal deixa de se trancar', AM_SQL,
+     "   WHERE tenant_id = $1 AND id = $2\n     FOR UPDATE`;", "   WHERE tenant_id = $1 AND id = $2`;", SAIDA),
+    ('avisos da meta: a leitura da qualidade mexe num canal desligado', AM_APLICAR,
+     '(linha.estado !== "ativo" && linha.estado !== "restrito")', "false", SAIDA),
+    ('avisos da meta: a resposta por sair repete a que ja saiu', AM_SQL,
+     "r ON r.entregue_at IS NULL", "r ON true", SAIDA),
+    ('avisos da meta: levantar a restricao apaga a de pagamento', AM_SQL,
+     "AND estado = 'restrito' AND motivo_restricao = 'policy'", "AND estado = 'restrito'", SAIDA),
     ('qualidade: restringir deixa de exigir que haja transicao', QL_SQL,
-     "     AND estado <> 'restrito'\n   RETURNING id",
+     "     AND estado = 'ativo'\n   RETURNING id",
      "   RETURNING id", SAIDA),
     ('qualidade: restringir passa a sobrepor a marca de outro ticket', QL_SQL,
      "         motivo_restricao = COALESCE(motivo_restricao, 'quality')",
@@ -3394,8 +3413,8 @@ MUTACOES = [
      "     AND m.created_at >= coalesce($3, now()) - interval '24 hours'",
      "     AND m.created_at >= coalesce($3, now()) - interval '48 hours'", SAIDA),
     ('qualidade: a pausa do template passa a casar por prefixo de idioma', QL_SQL,
-     "   WHERE tenant_id = $1 AND name = $2 AND lang = $3\n   RETURNING name, status, quality",
-     "   WHERE tenant_id = $1 AND name = $2 AND lang LIKE left($3, 2) || '%'\n   RETURNING name, status, quality",
+     "         quality = COALESCE($4, quality),\n         updated_at = now()\n   WHERE tenant_id = $1 AND name = $2 AND lang = $3",
+     "         quality = COALESCE($4, quality),\n         updated_at = now()\n   WHERE tenant_id = $1 AND name = $2 AND lang LIKE left($3, 2) || '%'",
      SAIDA),
     ('qualidade: a marca de revisao passa a mexer nos nao aprovados', QL_SQL,
      "     AND status = 'approved'\n   RETURNING name",
@@ -3535,11 +3554,12 @@ MUTACOES = [
      "      ON CONFLICT (tenant_id, contact_id, purpose, evidence_hash) DO UPDATE\n            SET accepted = EXCLUDED.accepted",
      SAIDA),
     ('consentimento: a contagem de avisos passa a contar a conversa toda', CS_SQL,
-     "     AND idempotency_key LIKE $3\n`;",
-     "     AND idempotency_key IS NOT NULL\n`;", SAIDA),
-    ('consentimento: a contagem de avisos deixa de filtrar a conversa', CS_SQL,
-     "   WHERE tenant_id = $1\n     AND conversation_id = $2\n     AND idempotency_key LIKE $3\n`;",
-     "   WHERE tenant_id = $1\n     AND idempotency_key LIKE $3\n`;", SAIDA),
+     "     AND idempotency_key LIKE $3\n     AND idempotency_key NOT LIKE $6\n",
+     "     AND $3::text IS NOT NULL\n     AND idempotency_key NOT LIKE $6\n", SAIDA),
+    # O filtro da conversa nao tem mutacao: a chave ja a leva, e tira-lo nao muda nada.
+    # KAM-466: a mensagem repetida depois de um limite nao gasta um aviso, nem sai outra vez.
+    ('esperas: o aviso da propria mensagem conta para o tecto', CS_SQL,
+     "     AND idempotency_key NOT LIKE $6\n", "     AND $6::text IS NOT NULL\n", SAIDA),
     # KAM-343, fase 4: o PARAR com um colega passa pelo gate e chega ao Chatwoot em `humano`
     # (criterio 9, achado 1); o colega em pausa abre a passagem fora do gate (3A, achado 3).
     ('consentimento: o PARAR com um colega a responder deixa de passar pelo gate', CHR_MODULO,
@@ -3659,7 +3679,20 @@ MUTACOES = [
      "     AND h.handoff_id = $3\n     AND h.status = 'degraded'\n",
      "     AND h.handoff_id = $3\n", "tests_modos"),
     ('modos: a passagem degradada antiga volta a abrir-se ao lado da nova', MO_SQL,
-     "     AND NOT ${PASSAGEM_SUBSTITUIDA}\n", "", "tests_modos"),
+     "     AND h.status = 'degraded'\n     AND NOT ${PASSAGEM_SUBSTITUIDA}\n",
+     "     AND h.status = 'degraded'\n", "tests_modos"),
+    # KAM-466: o modo que se perdeu num limite so se repoe enquanto a passagem for a da conversa.
+    ('esperas: o modo repoe-se por uma passagem substituida', MO_SQL,
+     "     AND h.status = 'waiting'\n     AND NOT ${PASSAGEM_SUBSTITUIDA}\n",
+     "     AND h.status = 'waiting'\n", "tests_modos"),
+    ('esperas: o modo repoe-se por uma passagem ja fechada', MO_SQL,
+     "     AND h.status = 'waiting'\n     AND NOT ${PASSAGEM_SUBSTITUIDA}\n",
+     "     AND NOT ${PASSAGEM_SUBSTITUIDA}\n", "tests_modos"),
+    ('esperas: o modo repoe-se fora do assistente', MO_MODULO,
+     'alvo.passagemAEspera !== undefined && lido.mode !== "bot"', 'false', "tests_modos"),
+    ('esperas: a maquina dos modos perde o prazo da conversa', MO_MODULO,
+     'trancarConversa(cliente, tenantId, contactId, this.#esperaPelaConversaMs)',
+     'trancarConversa(cliente, tenantId, contactId)', "tests_modos"),
     ('modos: a pausa do turno repetido volta a prender o cliente', MO_SQL,
      "(h.status IN ('degraded', 'cancelled') OR", "(h.status = 'degraded' OR", "tests_modos"),
     # KAM-343, decisao 6A: o humano sem passagem tem prazo.
@@ -3905,7 +3938,7 @@ MUTACOES = [
      "instante.getTime() > pedido.turnoIniciadoEm.getTime()",
      "instante.getTime() >= pedido.turnoIniciadoEm.getTime()", "tests_modos"),
     ('modos: a guarda passa a ler antes de trancar', MO_GUARDA,
-     "    await cliente.query(SQL_TRANCAR_CONVERSA, [pedido.tenantId, pedido.contactId]);\n    const lido = await cliente.query(SQL_CONVERSA_PARA_MODO, [",
+     "    await trancarConversa(cliente, pedido.tenantId, pedido.contactId, dependencias.esperaPelaConversaMs);\n    const lido = await cliente.query(SQL_CONVERSA_PARA_MODO, [",
      "    const lido = await cliente.query(SQL_CONVERSA_PARA_MODO, [", "tests_modos"),
     # **Esta e a mutacao de um fail-open de um caracter**, e a revisao
     # adversarial deste PR foi quem o apanhou: um `new Date("lixo")` da um `Date`
@@ -4354,7 +4387,7 @@ MUTACOES = [
     ('sms ao dono: vai para um numero por provar', AV_SMS,
      "AND c.verificado_at IS NOT NULL AND c.invalido_at IS NULL", "AND c.invalido_at IS NULL", AVISOS),
     ('sms ao dono: um envio incerto volta a sair', AV_SMS,
-     "FILTER (WHERE n.estado <> 'falhado') AS ultimo_saido", "FILTER (WHERE n.estado = 'entregue') AS ultimo_saido", AVISOS),
+     "FILTER (WHERE n.estado <> 'falhado' AND n.gatilho", "FILTER (WHERE n.estado = 'entregue' AND n.gatilho", AVISOS),
     ('sms ao dono: um numero recusado continua a gastar', AV_SMS,
      "if (recusado) await bd.query(SQL_RECUSADO", "if (false) await bd.query(SQL_RECUSADO", AVISOS),
     ('sms ao dono: uma loja que falha para as outras', AV_SMS,
@@ -5997,11 +6030,33 @@ MUTACOES = [
     # mensagem: grupo «o envio tem fim (KAM-462)».
     ('envio: o consumidor deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
      '  lock_timeout: 5_000,\n', '  lock_timeout: 0,\n', SAIDA),
-    ('envio: a tranca da conversa perde o prazo proprio', RESPOSTA_ENVIO,
-     '      if (texto !== SQL_TRANCAR_CONVERSA) return',
-     '      if (texto !== "") return', SAIDA),
-    ('envio: o prazo da conversa fica para as outras trancas', RESPOSTA_ENVIO,
-     '      await ligacao.query(SQL_REPOR_A_TRANCA);\n', '', SAIDA),
+    ('envio: a tranca da conversa perde o prazo proprio', MO_TRANCAR,
+     '    await cliente.query(SQL_PRAZO_DA_CONVERSA, [String(esperaMs), String(esperaMs + FOLGA_DA_INSTRUCAO_MS)]);\n',
+     '', SAIDA),
+    ('envio: o prazo da conversa fica para as outras trancas', MO_TRANCAR,
+     '    await cliente.query(SQL_REPOR_A_TRANCA);\n', '', SAIDA),
+    ('envio: a guarda perde o prazo da conversa', RESPOSTA_ENVIO,
+     '{ esperaPelaConversaMs: o.esperaPelaConversaMs }', '{}', SAIDA),
+    # KAM-466: a entrada e o HND.
+    ('esperas: a entrada deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  lock_timeout: LIMITES_DE_UMA_INSTRUCAO.lock_timeout,\n', '  lock_timeout: 0,\n', "tests_modos"),
+    # KAM-466, revisao: o que a repeticao tardia nao pode fazer.
+    ('esperas: a conversa presa volta a ter o prazo inteiro', MO_TRANCAR,
+     'this.#presas.has(chave) ? this.#curtaMs : this.#esperaMs', 'this.#esperaMs', "tests_modos"),
+    ('esperas: o resolvido com a conversa presa perde-se', 'packages/core-ts/src/modos/ligacao.ts',
+     '        await d.aoNaoResolver({ tenantId, handoffId: e.handoffId, externalId: e.externalId });\n', '', "tests_modos"),
+    ('esperas: o colega recebe o que o cliente escreveu antes da passagem', MO_SQL,
+     " AND m.criado_at > h.opened_at\n", "\n", "tests_modos"),
+    ('esperas: o PARAR tardio passa por cima do Continuar', CS_SQL,
+     "AND d.accepted AND d.registado_em > p.registado_em)", "AND false)", SAIDA),
+    ('esperas: o PARAR tardio passa por cima de quem pediu uma pessoa', CS_SQL,
+     "AND h.status <> 'cancelled' AND h.opened_at > p.registado_em))", "AND false))", SAIDA),
+    ('esperas: um Continuar antigo anula o PARAR', CS_SQL,
+     "AND d.accepted AND d.registado_em > p.registado_em)", "AND d.accepted)", SAIDA),
+    ('esperas: uma repeticao encurta a janela da conversa', 'packages/core-ts/src/chr/consultas.ts',
+     "GREATEST(conversations.window_expires_at, EXCLUDED.window_expires_at)", "EXCLUDED.window_expires_at", "tests_chr"),
+    ('esperas: o HND deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  lock_timeout: 10_000,\n', '  lock_timeout: 0,\n', "tests_modos"),
     ('envio: a chave com a marca por gravar volta a enviar', RESPOSTA_ENVIO,
      '      await o.marcas?.gravar(bd, pedido.tenantId, pedido.idempotencyKey);\n', '', SAIDA),
     ('envio: a marca recusada perde-se', RESPOSTA_ENVIO,
@@ -14463,6 +14518,8 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_ao_dono",
     "test_avisos_guardados",
+    # KAM-441: idem, para o que o dono le sobre o numero.
+    "test_canal_ao_dono",
     # KAM-403: a recusa, a parte e o aviso ao cliente.
     "test_pagamentos_incompletos",
     # KAM-407: idem, para as mutacoes `comprovativo:` do AGR.

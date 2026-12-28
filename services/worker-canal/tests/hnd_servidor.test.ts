@@ -380,6 +380,55 @@ test("o «humano a caminho» que levanta fica na fila com a passagem e o texto d
   assert.equal(carga.texto, "Vou passar.");
 });
 
+for (const [porque, erro, vezes] of [
+  ["o prazo da tranca, à primeira", Object.assign(new Error("lock timeout"), { code: "55P03" }), 1],
+  ["outro erro, à segunda", new Error("a base caiu"), 2],
+] as const) {
+  test(`o modo que nao mudou fica na fila, e o cliente le a mensagem na mesma: ${porque} (KAM-466)`, { timeout: 5_000 }, async () => {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ id: 5, source_id: "s-5", contact_inboxes: [{ source_id: "s-5" }], payload: { contact: { id: 5, contact_inboxes: [{ source_id: "s-5" }] } } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })) as typeof fetch;
+    const { cliente } = ligacao();
+    const original = cliente.query.bind(cliente) as (t: string) => Promise<unknown>;
+    let trancas = 0;
+    const prazos: unknown[] = [];
+    (cliente as unknown as { query: (t: string, v?: unknown[]) => Promise<unknown> }).query = (t, v) => {
+      if (t.includes("tc.phone_number_id")) return Promise.resolve({ rows: [{ channel_id: "c-1", phone_number_id: "p-1" }] });
+      if (t.includes("SELECT contact_id::text")) return Promise.resolve({ rows: [{ contact_id: PEDIDO.contactId }] });
+      if (t.includes("set_config('lock_timeout'")) prazos.push(v?.[0]);
+      if (t.includes("pg_advisory_xact_lock")) {
+        trancas += 1;
+        return Promise.reject(erro);
+      }
+      return original(t);
+    };
+    const { p: base } = portas();
+    const jobs: [string, unknown][] = [];
+    let saiu!: () => void;
+    const mensagem = new Promise<void>((r) => (saiu = r));
+    const p: Portas = {
+      ...base,
+      fila: {
+        enfileirar: async (id: string, carga: unknown) => {
+          if (id.startsWith("modo:")) jobs.push([id, carga]);
+          return true;
+        },
+      } as unknown as Portas["fila"],
+      enviar: async () => {
+        saiu();
+        return { ok: true, wamid: "w", repetido: false } as never;
+      },
+    };
+    await montagem({ connect: async () => cliente }, p).passagem.abrir(PEDIDO);
+    await mensagem;
+    assert.deepEqual(jobs, [[`modo:${PEDIDO.handoffId}`, { tenant_id: T, conversation_id: V, handoff_id: PEDIDO.handoffId }]]);
+    assert.equal(trancas, vezes);
+    assert.equal(prazos[0], "90000", "o prazo da conversa, e nao o das outras trancas");
+  });
+}
+
 test("a pausa por abuso leva a mesma chave na fila e na primeira tentativa (KAM-487)", async () => {
   const r = await comAMensagemAFalhar(new Error("rede"), false, "abuso");
   assert.match(r.chaves[0] ?? "", /^hnd:abuso:/);

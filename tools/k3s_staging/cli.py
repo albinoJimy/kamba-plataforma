@@ -12,8 +12,8 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, canais, cancelar,
-    cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
+    ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_guardados, avisos_por_sms,
+    canais, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -138,6 +138,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(r)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
     jornada.argumentos(w)
+    t = comandos.add_parser("avisos-da-meta", help="os avisos da Meta sobre o numero, simulados em staging, no no: medicao, nao gate (KAM-441)")
+    jornada.argumentos(t)
     w = comandos.add_parser("avisos-ao-dono", help="a encomenda nova dita ao dono em staging, no no: medicao, nao gate (KAM-434)")
     jornada.argumentos(w)
     w = comandos.add_parser("avisos-por-sms", help="o SMS ao dono em staging, com o fornecedor falso ou `--a-serio`, no no: medicao, nao gate (KAM-483)")
@@ -275,6 +277,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return fichas_juntas.comando(raiz, opcoes)
         if opcoes.comando == "estado-da-venda":
             return estado_da_venda.comando(raiz, opcoes)
+        if opcoes.comando == "avisos-da-meta":
+            return avisos_da_meta.comando(raiz, opcoes)
         if opcoes.comando == "avisos-ao-dono":
             return avisos_ao_dono.comando(raiz, opcoes)
         if opcoes.comando == "avisos-por-sms":

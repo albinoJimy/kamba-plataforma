@@ -77,11 +77,11 @@ export interface ClienteSql {
 }
 
 /**
- * Os quatro *webhooks* que a gestão de canal consome.
+ * Os sete *webhooks* que a gestão de canal consome: os quatro do KAM-021, e os três que o KAM-441 ligou.
  *
- * São exactamente os quatro `kind` que o `DESTINO_POR_KIND` do
+ * São exactamente os `kind` que o `DESTINO_POR_KIND` do
  * `entrada/contrato.ts` manda para `gestao_de_canal`, e o mesmo domínio que o
- * `channel_quality_log_evento_ck` da revisão `0014` impõe. **Há um teste que
+ * `channel_quality_log_evento_ck` da revisão `0168` impõe. **Há um teste que
  * compara as três listas**, porque três cópias de um domínio divergem no dia em
  * que uma delas mudar.
  */
@@ -90,6 +90,9 @@ export const EVENTOS_DE_CANAL = [
   "business_capability_update",
   "account_alerts",
   "message_template_quality_update",
+  "account_update",
+  "message_template_status_update",
+  "template_category_update",
 ] as const;
 export type EventoDeCanal = (typeof EVENTOS_DE_CANAL)[number];
 

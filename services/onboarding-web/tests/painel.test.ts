@@ -1427,6 +1427,24 @@ test("KAM-190: um canal suspenso nao convida a religar, e um activo limitado di-
   assert.doesNotMatch(limitado, /href="\/painel\/ligar"/);
 });
 
+test("KAM-441: a página diz o que a Meta disse do número, com a hora de Luanda, e so convida a religar um desligado", async () => {
+  const m = montar();
+  const ver = async (vista: Partial<VistaDoCanal>): Promise<string> => {
+    m.canal.vistas.set(TENANT_A, { ...SEM_CANAL, ...vista });
+    return (await m.app.fetch(get("/painel/canal", cookieDe(sessaoA())))).text();
+  };
+  const limitado = await ver({ estado: "ativo", restrito: true, aviso: { que: "inicio_bloqueado", ate: "2027-01-05T13:00:00.000Z" } });
+  assert.match(limitado, /começar conversas até 05\/01\/2027 às 14:00\./);
+  assert.doesNotMatch(limitado, /href="\/painel\/ligar"|\{ate\}/);
+  assert.match(await ver({ estado: "ativo", restrito: true, aviso: { que: "respostas_bloqueadas", ate: null } }), /enviar mensagens pelo WhatsApp\. As/);
+  const parado = await ver({ estado: "desligado", restrito: true, aviso: { que: "conta_desactivada", ate: null } });
+  assert.match(parado, /Não volte a ligar o número/);
+  assert.doesNotMatch(parado, /href="\/painel\/ligar"/);
+  assert.match(await ver({ estado: "desligado", restrito: false, aviso: { que: "desligado", ate: null } }), /href="\/painel\/ligar"/);
+  // Um código que esta versão não conhece: diz-se que há um limite, e não se mostra o código em bruto.
+  assert.match(await ver({ estado: "ativo", restrito: true, aviso: { que: "novo", ate: null } }), />O número está ligado, mas com envio limitado\./);
+});
+
 // ------------------------------------------- KAM-207: a religação de um activo
 
 /** O canal de A caiu, e a reentrada leva a porta do guia, que conta quem religou. */

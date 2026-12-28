@@ -557,9 +557,11 @@ export class ComercioPorHttp
       return { tipo: "erro", erro: "UPSTREAM_DOWN" };
     }
     const texto = (x: unknown): string | null => (x === null || x === undefined ? null : String(x));
+    const aviso = v["aviso"] as Record<string, unknown> | null | undefined;
     return {
       tipo: "ok",
       valor: {
+        aviso: aviso === null || aviso === undefined ? null : { que: String(aviso["que"]), ate: texto(aviso["ate"]) },
         estado: estado as VistaDoCanal["estado"],
         restrito: v["restrito"] === true,
         qualidade: texto(v["qualidade"]),

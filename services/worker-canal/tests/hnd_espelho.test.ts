@@ -12,6 +12,7 @@ import { test } from "node:test";
 import { AtendimentoPorConfigurarError, ProvedorIndisponivelError, TENTATIVAS, type FilaDoEspelhoBullmq, type HumanEvent } from "@kamba/core-ts/hnd";
 import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
 import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
+import { SQL_ESCRITO_NA_PASSAGEM } from "@kamba/core-ts/modos";
 import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_PAROU_NA_PASSAGEM, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
 
 import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
@@ -92,12 +93,14 @@ function montagemFalsa(
   modo: string | null,
   desfechoDoEspelho = "espelhada",
   expirada: { conversationId: string; estado: string } | null = { conversationId: V, estado: "timeout" },
-  { ganhou = true, substituida = false, aoReabrir, guardada = null, parou = () => false, depois }: {
+  { ganhou = true, substituida = false, aoReabrir, guardada = null, parou = () => false, depois, semPausa = false, escrito = [] }: {
     ganhou?: boolean;
     substituida?: boolean;
     aoReabrir?: Error;
     guardada?: { mensagem: string; eventId: string | null } | null;
     parou?: () => boolean;
+    semPausa?: boolean;
+    escrito?: readonly { id: string; texto: string; criado_at: string }[];
     /** O que se lê na segunda leitura, depois de perguntar ao AGR. */
     depois?: { modo?: string | null; substituida?: boolean };
   } = {},
@@ -140,6 +143,11 @@ function montagemFalsa(
         feito.push(`nota:${externo}:${nota}`);
       },
     },
+    passagem: {
+      resolvido: async (_t: string, h: string, externo: string) => {
+        feito.push(`resolvido:${h}:${externo}`);
+      },
+    },
     maquina: {
       disparar: async (alvo: unknown, gatilho: string, seguinte?: string) => {
         feito.push(seguinte === undefined ? gatilho : `${gatilho}+${seguinte}`);
@@ -154,9 +162,10 @@ function montagemFalsa(
           const segunda = leituras > 1;
           const agora = !segunda ? modo : depois?.modo !== undefined ? depois.modo : "humano";
           const outra = segunda && depois?.substituida !== undefined ? depois.substituida : substituida;
-          return { rows: agora === null ? [] : [{ conversation_id: V, contact_id: C, mode: agora, substituida: outra }] };
+          return { rows: agora === null ? [] : [{ conversation_id: V, contact_id: C, mode: agora, substituida: outra, sem_pausa: semPausa }] };
         }
         if (sql === SQL_MODO_DA_CONVERSA) return { rows: [{ mode: modo }] };
+        if (sql === SQL_ESCRITO_NA_PASSAGEM) return { rows: escrito };
         if (sql === SQL_PAROU_NA_PASSAGEM) return { rows: [{ parou: parou() }] };
         if (sql.includes("tc.phone_number_id")) return { rows: [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] };
         return { rows: [] };
@@ -303,6 +312,47 @@ test("**o cliente que voltou ao assistente durante a reabertura nao recebe aviso
   await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, com, { fila: FILA, enviar });
   assert.deepEqual(feito, ["reabrir", "handoff_pedido", "close:cancelled", "nota:cw-9"]);
   assert.equal(enviados.length, 0);
+});
+
+test("**o modo que ficou por mudar muda-se pela fila, e so com o colega a espera** (KAM-466)", async () => {
+  const carga = { tenant_id: T, conversation_id: V, handoff_id: "h1" };
+  const m = montagemFalsa("bot");
+  await tratarDoEspelho("modo/h1", carga, m.com, { fila: FILA });
+  assert.deepEqual(m.feito, ["handoff_pedido"]);
+  assert.deepEqual(m.alvos, [{ tenantId: T, conversationId: V, passagemAEspera: "h1" }]);
+
+  const parou = montagemFalsa("bot", undefined, undefined, { parou: () => true });
+  await tratarDoEspelho("modo/h1", carga, parou.com, { fila: FILA });
+  assert.deepEqual(parou.feito, [], "quem disse PARAR ja nao vai a uma pessoa");
+});
+
+test("**o que o cliente escreveu enquanto o modo nao mudava chega ao colega** (KAM-466)", async () => {
+  const carga = { tenant_id: T, conversation_id: V, handoff_id: "h1" };
+  const escrito = [{ id: "m-1", texto: "A morada e Rua X", criado_at: "2026-12-27T12:00:00Z" }];
+  const postos: unknown[] = [];
+  const fila: FilaDoEspelhoBullmq = { ...FILA, enfileirar: async (id, c) => (postos.push([id, c]), true) };
+  await tratarDoEspelho("modo/h1", carga, montagemFalsa("bot", undefined, undefined, { escrito }).com, { fila });
+  assert.deepEqual(postos, [[
+    "espelho:m-1",
+    { tenant_id: T, conversation_id: V, wamid: "m-1", wa_type: "text", texto: "A morada e Rua X", criado_em: "2026-12-27T12:00:00.000Z" },
+  ]]);
+  await tratarDoEspelho("modo/h1", carga, montagemFalsa("bot", undefined, undefined, { escrito, ganhou: false }).com, { fila });
+  assert.equal(postos.length, 1, "sem o modo mudar, o assistente continua a responder");
+});
+
+test("**o `resolvido` que esgotou a espera repete-se pela fila** (KAM-466)", async () => {
+  const m = montagemFalsa("humano");
+  await tratarDoEspelho("modo/resolvido/h1", { tenant_id: T, handoff_id: "h1", external_id: "cw-1" }, m.com, { fila: FILA });
+  assert.deepEqual(m.feito, ["resolvido:h1:cw-1"]);
+});
+
+test("**a pausa que nunca entrou nao prende a reabertura: passado o prazo, abre-se a partir do bot** (KAM-466)", async () => {
+  const { feito, alvos, com } = montagemFalsa("bot", undefined, undefined, { semPausa: true });
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", ABERTURA, com, { fila: FILA, enviar });
+  assert.deepEqual(feito, ["reabrir", "handoff_pedido"]);
+  assert.deepEqual(alvos, [{ tenantId: T, conversationId: V, passagemPorReabrir: "h1" }]);
+  assert.equal(enviados.length, 1, "o cliente le que um colega vai responder");
 });
 
 test("**uma passagem substituida por outra mais nova fecha-se sem abrir conversa nem avisar** (KAM-459)", async () => {

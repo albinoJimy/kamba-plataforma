@@ -1931,7 +1931,7 @@ function operacoesDeEnsaioDoCom(
       return servir(
         "vistaDoCanal",
         ctx,
-        valorDeA({ estado: "ativo", restrito: false, nivel: 1, tectoPedidoMinor: 5_000_000n, avisos: [canarioDeA] }),
+        valorDeA({ estado: "ativo", restrito: false, nivel: 1, tectoPedidoMinor: 5_000_000n, avisos: [canarioDeA], aviso: null }),
       );
     },
     // KAM-119: a publicacao conferida. A real devolve `void`; a rota passa o
@@ -3846,7 +3846,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     moradas.set(ORDEM_PAGA_DE_B_NO_PAINEL, { bairro: canario, referencia: canario, pin: null });
 
     const canal = new (canalModulo["CanalEmMemoria"] as new () => { vistas: Map<string, unknown> })();
-    const vazia = { restrito: false, escalao: null, nivel: 1, tectoPedidoMinor: 5_000_000n };
+    const vazia = { restrito: false, aviso: null, escalao: null, nivel: 1, tectoPedidoMinor: 5_000_000n };
     // KAM-216: o canal do dono guardado, WhatsApp em A e painel em B.
     canal.vistas.set(TENANT_DE_A_NO_PAINEL, { ...vazia, estado: "ativo", qualidade: MARCADOR_DE_A, avisos: [], ownerChannelWa: true });
     canal.vistas.set(TENANT_DE_B_NO_PAINEL, { ...vazia, estado: "desligado", qualidade: canario, avisos: [canario], ownerChannelWa: false });
