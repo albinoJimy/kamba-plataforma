@@ -19,12 +19,18 @@ import hashlib
 import hmac
 import http.client
 import json
+import os
 import re
 import secrets
+import subprocess
+import sys
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 import ligacao
 from tests import factories
@@ -34,7 +40,10 @@ from tests_integracao import documentos
 from tests_integracao.base import ComServico, chave_de_32, esperar_por, lancar_python, porta_livre, url_da_base
 from tests_integracao.test_onboarding_web import ASSINATURA, _kek, convite
 
+from k3s_staging import jornada, registo_da_loja, valores  # noqa: E402, I001  (o `base` poe `tools/` no caminho)
+
 REPO = Path(__file__).resolve().parents[2]
+KUBECTL_FALSO = REPO / "db" / "tests_jornadas" / "kubectl_falso.py"
 PEPPER = chave_de_32()
 TIPOS = ("nif", "alvara", "bi", "banco")
 MOTIVO = "vi os quatro e batem certo"
@@ -509,6 +518,20 @@ class TestDocumentosDaLoja(ComServico):
         self.ate(dono, "aprovado")
         self.assertEqual(self.aprovado(registo), 1)
 
+    def test_um_recurso_nao_se_perde_se_uma_volta_do_lote_se_meter_no_meio(self) -> None:
+        """Entre reabrir o registo e abrir o caso, a volta recusava-o outra vez pela categoria, e o recurso ficava sem efeito."""
+        registo, dono, _ = self.registar("bebidas alcoolicas")
+        self.ate(dono, "recusado")
+        cursor = self.cursor()
+        cursor.execute("CREATE FUNCTION public.volta_no_meio() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+                       "UPDATE platform.onboarding_case SET fase = 'rejeitado' WHERE id = NEW.onboarding_id; RETURN NEW; END $$")
+        self.addCleanup(cursor.execute, "DROP FUNCTION public.volta_no_meio() CASCADE")
+        cursor.execute("CREATE TRIGGER volta_no_meio BEFORE INSERT ON platform.review_case FOR EACH ROW EXECUTE FUNCTION public.volta_no_meio()")
+        self.assertEqual(self.pedir("POST", "/api/recurso-do-registo", {}, dono)[1], {"aberto": True})
+        self.assertEqual(self.estado(dono)["etapa"], "documentos")
+        time.sleep(3)
+        self.assertEqual(self.estado(dono)["etapa"], "documentos", "uma volta com o caso aberto ja nao o recusa")
+
     def test_um_recurso_ganho_antes_dos_documentos_volta_a_pedi_los(self) -> None:
         registo, dono, papel = self.registar("bebidas alcoolicas")
         self.ate(dono, "recusado")
@@ -691,6 +714,54 @@ class TestDocumentosDaLoja(ComServico):
             self.assertTrue(self.enviar(dono, "banco", ficheiro)["aceite"])
         self.assertNotIn("imagem_reutilizada", marcas(r1) + marcas(r2))
         self.assertIn("imagem_reutilizada", marcas(r3), "o mesmo ficheiro, noutro registo")
+
+    def test_a_medicao_de_staging_passa_com_as_duas_pessoas(self) -> None:
+        """O texto que corre em `staging` (`registo-da-loja --com-pessoa`), contra estes processos. A consola e a verdadeira."""
+        cursor = self.cursor()
+        factories.publicar_versoes_de_ensaio(cursor)
+        loja = factories.tenant(cursor)
+        factories.canal(cursor, loja)
+        with mock.patch.object(jornada, "TENANT", loja):
+            texto = registo_da_loja.guiao("staging", [sys.executable, str(KUBECTL_FALSO)], {
+                **valores.Configuracao(REPO).valores, **{n: os.environ[n] for n in ("POSTGRES_USER", "KAMBA_DB_NAME")}}, com_pessoa=True)
+        for constante, aqui in (("SOSSEGO", 1), ("ESPERA_DO_LOTE", 40), ("ESPERA_DA_PESSOA", 40), ("ESPERA_DA_SAGA", 2)):
+            texto, trocas = re.subn(rf"^{constante} = \d+$", f"{constante} = {aqui}", texto, flags=re.M)
+            self.assertEqual(trocas, 1, constante)
+        estado = {"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {},
+                  "servicos": {"onboarding-web": self.ambiente_do_web, "onboarding-lote": {"KAMBA_DOCUMENTOS_DA_LOJA": "ligada"}}}
+        ordens = {"pedir-documento": ("ana",), "aprovar-caso": ("ana", "rui")}
+        saida, recusas = [], iter(("ana", "rui"))
+        with tempfile.TemporaryFile("w+") as erros, subprocess.Popen(
+            [sys.executable, "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=erros, text=True,
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "KAMBA_PILHA_DA_LOJA": json.dumps(estado)}) as guiao:
+            relogio = threading.Timer(400, guiao.kill)
+            relogio.start()
+            guiao.stdin.write(texto)
+            guiao.stdin.close()
+            for linha in guiao.stdout:
+                saida.append(linha)
+                if '"passo": "certo: aviso falta_aceitar' in linha:
+                    # Em `staging` espera-se que o telefone volte a poder receber um codigo.
+                    cursor.execute("DELETE FROM platform.onboarding_contador")
+                if linha.startswith(">>> "):
+                    ordem = linha.split(":  ")[1].strip()
+                    pessoas = ordens.get(ordem.split()[0]) or (next(recusas),)
+                    for i, pessoa in enumerate(pessoas, 1):
+                        self.docs(pessoa, ordem, "medicao com papeis inventados", codigo_certo=int(i < len(pessoas)))
+            relogio.cancel()
+            codigo = guiao.wait()
+            erros.seek(0)
+            self.assertEqual(codigo, 0, "".join(saida[-12:]) + erros.read()[-2000:] + self.lote.diagnostico())
+        passos = {p["passo"]: p for p in map(json.loads, (x for x in saida if x.startswith("{")))}
+        for passo in ("o antivirus recusa o EICAR", "aprovou-se sozinho, uma vez", "duvidoso: aviso pedir_info, pelo fornecedor falso",
+                      "recusado: aviso recurso_decidido, pelo fornecedor falso", "ilegivel: aviso abandonado, pelo fornecedor falso", "a limpeza"):
+            self.assertTrue(passos[passo]["ok"], passo)
+        self.assertEqual({p for p in passos if passos[p].get("fase_escrita_a_mao")},
+                         {"certo: fase aguarda_es", "certo: fase cancelado", "ilegivel: fase abandonado"})
+        # Nada fica vivo, nem a espera de ninguem.
+        self.assertEqual(self.uma("SELECT count(*) FROM platform.onboarding_case c WHERE c.nome_negocio LIKE 'Medicao KAM-531 %%' AND ("
+                                  "c.fase NOT IN ('cancelado', 'abandonado', 'rejeitado') OR EXISTS (SELECT 1 FROM platform.review_case r "
+                                  "WHERE r.onboarding_id = c.id AND r.estado NOT IN ('decidido', 'decidido_final')))"), 0)
 
     def test_quem_parou_a_meio_abandona_se_e_quem_espera_por_nos_nao(self) -> None:
         parado, dono, papel = self.registar()
