@@ -9,7 +9,7 @@ import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { RegistoRecusado, cunharReferencia, lerReferencia } from "@kamba/core-ts/inscricao";
+import { RegistoRecusado, cunharReferencia, lerReferencia, type Registo } from "@kamba/core-ts/inscricao";
 import { politicaCorrente } from "@kamba/core-ts/screening";
 
 import { createApp } from "../src/app.ts";
@@ -21,6 +21,7 @@ import { soTermosPermitidos } from "../src/lote/documentos/categoria.ts";
 import { DocumentosPorConfigurarError, VARIAVEIS_DOS_DOCUMENTOS as V, entregaFechada, lerDocumentos } from "../src/lote/documentos/configuracao.ts";
 import { estadoDoRegisto, type EstadoDoRegisto, type LeituraDoRegisto } from "../src/lote/documentos/estado.ts";
 import { portasDosDocumentos } from "../src/lote/documentos/montagem.ts";
+import { registoDeEnsaio } from "./apoio/sessao_do_registo.ts";
 
 const CHAVE = Buffer.alloc(32, 7);
 const REGISTO = "0b8e7a52-6a0f-4a86-9f7c-3f1d2c4b5a69";
@@ -33,7 +34,7 @@ const ESTADO: EstadoDoRegisto = {
   recurso: null,
 };
 
-function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown; prazo?: number; base?: "fora"; sms?: "fora"; ligar?: boolean } = {}) {
+function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; notas?: number; telefone?: unknown; prazo?: number; base?: "fora"; sms?: "fora"; ligar?: boolean; registo?: Registo } = {}) {
   const visto: string[] = [];
   const sms: unknown[][] = [];
   const app = rotasDosDocumentosDoDono({
@@ -58,6 +59,7 @@ function montar(o: { enviar?: OpcoesDosDocumentosDoDono["cliente"]["enviar"]; no
     },
   }, {
     registo: {
+      casoDaSessao: (cookie) => (o.registo ?? registoDeEnsaio([CHAVE, null])).casoDaSessao(cookie),
       desafioPara: async () => ({ desafio: "d.1", dificuldade: 4 }) as never,
       voltar: async (p) => {
         visto.push(`voltar:${String(p.nif)}`);

@@ -45,6 +45,7 @@ import {
   CasoDuplicadoError,
   ChaveReutilizadaError,
   FASES,
+  FASES_MORTAS,
   FLAGS,
   ORIGENS,
   faseViva,
@@ -110,6 +111,9 @@ export const SQL_CASO_VIVO_POR_NIF =
   "SELECT id::text AS id, tenant_id::text AS tenant_id FROM platform.registo_caso_vivo_por_nif($1)";
 export const SQL_CASOS_VIVOS_POR_TELEFONE =
   "SELECT id::text AS id, tenant_id::text AS tenant_id FROM platform.registo_casos_vivos_por_telefone($1)";
+/** Os casos de quem é dono **hoje** (KAM-545, revisão `0186`). */
+export const SQL_CASOS_DO_DONO =
+  "SELECT id::text AS id, tenant_id::text AS tenant_id FROM platform.registo_casos_do_dono($1)";
 export const SQL_CONTAR_POR_DISPOSITIVO = "SELECT platform.registo_contar_por_dispositivo($1, $2) AS n";
 
 const COLUNAS_DO_CASO = `id::text AS id, tenant_id::text AS tenant_id, fase, origem, nome_negocio,
@@ -122,6 +126,29 @@ export const SQL_LER_CASO = `SELECT ${COLUNAS_DO_CASO} FROM platform.onboarding_
 
 /** O `phone_enc` do caso, pela RLS. */
 export const SQL_PHONE_ENC = "SELECT phone_enc FROM platform.onboarding_case WHERE id = $1";
+
+/** O número da última troca feita (KAM-545), pela RLS. O `change_id` vai no contexto da cifra, no lugar do caso. */
+export const SQL_TELEFONE_DA_TROCA = `
+  SELECT change_id::text AS change_id, telefone_enc FROM platform.owner_phone_changes
+   WHERE tenant_id = $1 AND estado = 'feita' ORDER BY decidido_at DESC, change_id DESC LIMIT 1`;
+
+/** Se `t` é a última troca feita da loja dela. */
+const ULTIMA_FEITA = `t.estado = 'feita' AND NOT EXISTS (
+    SELECT 1 FROM platform.owner_phone_changes n WHERE n.tenant_id = t.tenant_id AND n.estado = 'feita'
+       AND (n.decidido_at, n.change_id) > (t.decidido_at, t.change_id))`;
+
+export const SQL_TROCOU_DESDE = `
+  SELECT EXISTS (SELECT 1 FROM platform.owner_phone_changes t
+                  WHERE t.tenant_id = $1 AND ${ULTIMA_FEITA}
+                    AND (t.decidido_at >= $2 OR t.telefone_enc IS NULL)) AS trocou`;
+
+/**
+ * Espera por uma troca que se esteja a concluir, e faz a seguinte esperar por esta leitura (KAM-545). A troca tranca a
+ * mesma chave sozinha e **só depois** lê o relógio: quem aqui ainda vê o dono antigo, e tirou a hora antes de ler, fica
+ * com uma sessão mais velha do que a troca, e ela cai.
+ */
+export const SQL_ESPERAR_PELA_TROCA =
+  "SELECT pg_advisory_xact_lock_shared(hashtextextended('platform.owner_phone_changes:' || $1::text, 0))";
 
 /**
  * O caso novo, com as três cifras e a chave de idempotência. A `fase` nasce
@@ -267,6 +294,16 @@ export function casosNaBase(o: OpcoesDosCasos): RepositorioDeCasos {
       return caso ?? null;
     });
 
+  const abrir = (tenantId: string, onboardingId: string, enc: unknown): Telefone | null => {
+    const claro = enc instanceof Uint8Array ? cifra.abrirTelefone({ tenantId, onboardingId }, enc) : null;
+    if (claro === null) return null;
+    try {
+      return new Telefone(claro, o.anelDoPepper);
+    } catch {
+      return null;
+    }
+  };
+
   return {
     porId: (id) =>
       numaLigacaoDaInscricao(pool, async (bd) => {
@@ -278,15 +315,19 @@ export function casosNaBase(o: OpcoesDosCasos): RepositorioDeCasos {
       numaLigacaoDaInscricao(pool, async (bd) => {
         const tenant = await tenantDe(bd, id);
         if (tenant === null) return null;
-        const enc = await comTenant(bd, tenant, async (tx) => (await linhas(tx, SQL_PHONE_ENC, [id]))[0]?.["phone_enc"]);
-        if (!(enc instanceof Uint8Array)) return null;
-        const claro = cifra.abrirTelefone({ tenantId: tenant, onboardingId: id }, enc);
-        if (claro === null) return null;
-        try {
-          return new Telefone(claro, o.anelDoPepper);
-        } catch {
-          return null;
-        }
+        return comTenant(bd, tenant, async (tx) => {
+          const [troca] = await linhas(tx, SQL_TELEFONE_DA_TROCA, [tenant]);
+          // Trocou, e o número novo não está cifrado: `null`, e nunca o do registo, que já não é do dono.
+          if (troca !== undefined) return abrir(tenant, String(troca["change_id"]), troca["telefone_enc"]);
+          return abrir(tenant, id, (await linhas(tx, SQL_PHONE_ENC, [id]))[0]?.["phone_enc"]);
+        });
+      }),
+
+    telefoneDaLoja: (id) =>
+      numaLigacaoDaInscricao(pool, async (bd) => {
+        const tenant = await tenantDe(bd, id);
+        if (tenant === null) return null;
+        return comTenant(bd, tenant, async (tx) => abrir(tenant, id, (await linhas(tx, SQL_PHONE_ENC, [id]))[0]?.["phone_enc"]));
       }),
 
     porChave,
@@ -297,6 +338,24 @@ export function casosNaBase(o: OpcoesDosCasos): RepositorioDeCasos {
         if (!HMAC.test(hmac)) return [];
         const pares = await linhas(bd, SQL_CASOS_VIVOS_POR_TELEFONE, [hmac]);
         return (await lerPares(bd, pares)).filter((c) => faseViva(c.fase));
+      }),
+
+    casosDoDono: (hmac) =>
+      numaLigacaoDaInscricao(pool, async (bd) => {
+        if (!HMAC.test(hmac)) return [];
+        const pares = await linhas(bd, SQL_CASOS_DO_DONO, [hmac]);
+        return (await lerPares(bd, pares)).filter((c) => faseViva(c.fase));
+      }),
+
+    trocouDesde: (id, desde) =>
+      numaLigacaoDaInscricao(pool, async (bd) => {
+        const tenant = await tenantDe(bd, id);
+        if (tenant === null) return false;
+        const [l] = await comTenant(bd, tenant, async (tx) => {
+          await tx.query(SQL_ESPERAR_PELA_TROCA, [tenant]);
+          return linhas(tx, SQL_TROCOU_DESDE, [tenant, desde]);
+        });
+        return l?.["trocou"] !== false;
       }),
 
     contarPorDispositivo: (hmac, desde) =>
@@ -402,20 +461,36 @@ export function avisoEnviadoNaBase(pool: PoolDaInscricao): (id: string, onboardi
     });
 }
 
+/** O registo vivo da loja, para mandar um aviso ao dono dela; `null` se não há. */
+export function registoDaLoja(pool: PoolDaInscricao): (tenantId: string) => Promise<string | null> {
+  return (tenantId) =>
+    numaLigacaoDaInscricao(pool, (bd) =>
+      comTenant(bd, tenantId, async (tx) => {
+        const [l] = await linhas(tx, "SELECT id::text AS id FROM platform.onboarding_case WHERE tenant_id = $1 AND fase <> ALL ($2::text[]) ORDER BY criado_at, id LIMIT 1", [tenantId, FASES_MORTAS]);
+        return textoOuNulo(l?.["id"]);
+      }));
+}
+
 // ------------------------------------------------------------------ o desafio do OTP
 
 /** Guarda o desafio, substituindo o que lá estiver e voltando a pô-lo por usar. */
 export const SQL_GUARDAR_DESAFIO = `
-  INSERT INTO platform.onboarding_otp (onboarding_id, tenant_id, codigo_hmac, expira_at, tentativas)
-  VALUES ($1, $2, $3, $4, $5)
+  INSERT INTO platform.onboarding_otp (onboarding_id, tenant_id, codigo_hmac, expira_at, tentativas, destinos)
+  VALUES ($1, $2, $3, $4, $5, $6)
   ON CONFLICT (onboarding_id) DO UPDATE
      SET codigo_hmac = EXCLUDED.codigo_hmac, expira_at = EXCLUDED.expira_at,
-         tentativas = EXCLUDED.tentativas, usado_at = NULL`;
+         tentativas = EXCLUDED.tentativas, destinos = EXCLUDED.destinos, usado_at = NULL`;
 
-/** Um desafio usado não se lê: é o «apagado» da porta. */
+/**
+ * Um desafio usado não se lê: é o «apagado» da porta. **Nem um que foi a um número que já não é o do dono**
+ * (KAM-545), que servia ainda até ao fim do prazo dele. Um que não diz a que número foi é do código anterior.
+ */
 export const SQL_DESAFIO_ACTUAL = `
-  SELECT codigo_hmac, expira_at, tentativas FROM platform.onboarding_otp
-   WHERE onboarding_id = $1 AND usado_at IS NULL`;
+  SELECT codigo_hmac, expira_at, tentativas FROM platform.onboarding_otp o
+   WHERE onboarding_id = $1 AND usado_at IS NULL
+     AND NOT EXISTS (SELECT 1 FROM platform.owner_phone_changes t
+                      WHERE t.tenant_id = o.tenant_id AND ${ULTIMA_FEITA}
+                        AND (t.telefone_hmac = ANY(o.destinos)) IS NOT TRUE)`;
 
 export const SQL_SOMAR_TENTATIVA = `
   UPDATE platform.onboarding_otp SET tentativas = tentativas + 1
@@ -446,11 +521,14 @@ export function otpNaBase(pool: PoolDaInscricao): RepositorioDeOtp {
   return {
     async guardar(d: DesafioGuardado) {
       await noCaso(d.onboardingId, async (tx, tenant) => {
-        await tx.query(SQL_GUARDAR_DESAFIO, [d.onboardingId, tenant, d.codigoHmac, d.expiraEm, d.tentativas]);
+        await tx.query(SQL_GUARDAR_DESAFIO, [d.onboardingId, tenant, d.codigoHmac, d.expiraEm, d.tentativas, d.destinos ?? null]);
       });
     },
     async actual(onboardingId: string) {
-      const r = await noCaso(onboardingId, (tx) => linhas(tx, SQL_DESAFIO_ACTUAL, [onboardingId]));
+      const r = await noCaso(onboardingId, async (tx, tenant) => {
+        await tx.query(SQL_ESPERAR_PELA_TROCA, [tenant]);
+        return linhas(tx, SQL_DESAFIO_ACTUAL, [onboardingId]);
+      });
       const l = r?.[0];
       if (l === undefined) return null;
       return {

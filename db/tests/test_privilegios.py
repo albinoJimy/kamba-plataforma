@@ -3485,10 +3485,10 @@ COLUNAS_POR_PAPEL = {
     # `actualizado_at`, nunca a chave; uma revogacao insere-se com a sessao ou o
     # corte, e so o corte sobe.
     ("kamba_app", "onboarding_otp", "INSERT"): {
-        "onboarding_id", "tenant_id", "codigo_hmac", "expira_at", "tentativas",
+        "onboarding_id", "tenant_id", "codigo_hmac", "expira_at", "tentativas", "destinos",
     },
     ("kamba_app", "onboarding_otp", "UPDATE"): {
-        "codigo_hmac", "expira_at", "tentativas", "usado_at",
+        "codigo_hmac", "expira_at", "tentativas", "usado_at", "destinos",
     },
     ("kamba_app", "onboarding_contador", "UPDATE"): {"instantes", "actualizado_at"},
     ("kamba_app", "painel_revogacao", "INSERT"): {"tenant_id", "sid", "ate", "expira_at"},
@@ -3520,12 +3520,16 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "onboarding_aviso", "SELECT"): {"id", "onboarding_id", "tenant_id", "enviado_at"},
     ("kamba_app", "onboarding_aviso", "UPDATE"): {"enviado_at"},
     ("kamba_batch", "kyc_acesso", "UPDATE"): {"usado_at"},
+    # KAM-545: o que decide a entrada. Nem o desafio, nem o numero antigo, e nenhuma escrita.
+    ("kamba_app", "owner_phone_changes", "SELECT"): {
+        "change_id", "tenant_id", "telefone_hmac", "estado", "decidido_at", "telefone_enc",
+    },
     ("kamba_identity", "owner_phone_changes", "INSERT"): {
         "tenant_id", "pedido", "telefone_hmac", "owner_channel_wa", "prazo",
     },
     ("kamba_identity", "owner_phone_changes", "UPDATE"): {
         "estado", "prazo", "contact_id", "antigo_hmac", "desafio_chave", "desafio_hmac",
-        "desafio_expira_em", "desafio_tentativas", "decidido_at",
+        "desafio_expira_em", "desafio_tentativas", "decidido_at", "telefone_enc",
     },
     # KAM-121 (revisao do social do dono). O perfil insere-se com os campos da
     # conversa e muda-os, sem o `tenant_id` nem o `criado_at`. O calendario
@@ -4724,6 +4728,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.registar_sinal_de_anomalia": {"kamba_batch"},
     "platform.registo_caso_por_chave": {"kamba_app"},
     "platform.registo_caso_vivo_por_nif": {"kamba_app"},
+    "platform.registo_casos_do_dono": {"kamba_app"},
     "platform.registo_casos_vivos_por_telefone": {"kamba_app"},
     "platform.registo_contar_por_dispositivo": {"kamba_app"},
     "platform.registo_tenant_do_caso": {"kamba_app"},

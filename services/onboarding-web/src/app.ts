@@ -109,7 +109,7 @@ export function createApp(
   // O painel do dono (KAM-099) também só com a inscrição: entra-se nele com a
   // sessão que o OTP cunha.
   if (inscricao !== undefined && painel !== undefined) {
-    app.route("/", rotasDoPainel({ ...painel, metricas: metricasDoPainel, log }));
+    app.route("/", rotasDoPainel({ ...painel, casoDoRegisto: (cookie) => inscricao.registo.casoDaSessao(cookie), metricas: metricasDoPainel, log }));
   }
 
   return app;

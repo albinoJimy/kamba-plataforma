@@ -26,7 +26,7 @@ import type { Telefone } from "../inscricao/identificadores.ts";
 import type { ResultadoDeEnvio, Veredicto } from "../inscricao/otp.ts";
 import { comTenant, type ClienteSql } from "../tenant_guard/index.ts";
 import type { Efeito } from "../eventos/consumo.ts";
-import { lerTelefoneDoCaso, type AnelDoTelefone } from "../inscricao/telefone_do_caso.ts";
+import { lerTelefoneDoCaso, type AnelDoTelefone, type CasoDoTelefone } from "../inscricao/telefone_do_caso.ts";
 import {
   ORIGEM_DO_PROVISIONAMENTO,
   efeitoDoProvisionamento,
@@ -184,10 +184,10 @@ export const SQL_DESISTIR_DA_TROCA = `
   UPDATE ${TROCAS} SET estado = 'expirada', decidido_at = now()
    WHERE tenant_id = $1 AND change_id = $2 AND estado = 'pedida'`;
 
-/** `pedida` → `pendente`: o contacto novo, o prazo das 72 h, e o desafio gasto. */
+/** `pedida` → `pendente`: o contacto novo, o número provado e cifrado, o prazo das 72 h, e o desafio gasto. */
 export const SQL_PENDER_TROCA = `
   UPDATE ${TROCAS}
-     SET estado = 'pendente', contact_id = $3, prazo = $4,
+     SET estado = 'pendente', contact_id = $3, prazo = $4, telefone_enc = $5,
          desafio_chave = NULL, desafio_hmac = NULL, desafio_expira_em = NULL, desafio_tentativas = NULL
    WHERE tenant_id = $1 AND change_id = $2 AND estado = 'pedida'
   RETURNING change_id`;
@@ -208,8 +208,17 @@ export const SQL_CONCLUIR_TROCA = `
      AND ($4::boolean OR prazo <= $3)
   RETURNING contact_id::text AS contact_id, owner_channel_wa`;
 
+/** A outra metade do `SQL_ESPERAR_PELA_TROCA` da inscrição: ninguém lê quem é o dono enquanto ele muda (KAM-545). */
+export const SQL_TRANCAR_A_ENTRADA =
+  "SELECT pg_advisory_xact_lock(hashtextextended('platform.owner_phone_changes:' || $1::text, 0))";
+
+/** O número cifrado de uma troca anterior deixa de servir: só se guarda o de quem é dono (KAM-545). */
+export const SQL_ESQUECER_ANTERIORES = `
+  UPDATE ${TROCAS} SET telefone_enc = NULL
+   WHERE tenant_id = $1 AND change_id <> $2 AND estado = 'feita' AND telefone_enc IS NOT NULL`;
+
 export const SQL_CANCELAR_TROCA = `
-  UPDATE ${TROCAS} SET estado = 'cancelada', decidido_at = $2
+  UPDATE ${TROCAS} SET estado = 'cancelada', decidido_at = $2, telefone_enc = NULL
    WHERE tenant_id = $1 AND (estado = 'pendente' OR (estado = 'pedida' AND prazo > $2))
   RETURNING change_id`;
 
@@ -253,19 +262,39 @@ function naTroca<T>(pool: PoolDeIdentidade, tenantId: string, trabalho: (tx: Cli
   return numaLigacao(pool, (ligacao) => comTenant(ligacao, tenantId, trabalho));
 }
 
-/**
- * O dono desta loja já não é o do telefone do registo? O `phone_enc` do caso escreve-se uma vez, e uma troca feita
- * (KAM-223) não o muda: um código mandado para lá prova a posse do número antigo (KAM-444).
- */
-export const SQL_TROCOU_DE_NUMERO = `SELECT EXISTS (SELECT 1 FROM ${TROCAS} WHERE tenant_id = $1 AND estado = 'feita') AS trocou`;
+/** A última troca feita, se ficou sem o número cifrado: é de antes da revisão `0186`. */
+const SQL_FEITA_POR_COMPLETAR = `
+  SELECT change_id::text AS change_id FROM (
+    SELECT change_id, telefone_hmac, telefone_enc FROM ${TROCAS}
+     WHERE tenant_id = $1 AND estado = 'feita' ORDER BY decidido_at DESC, change_id DESC LIMIT 1) t
+   WHERE telefone_enc IS NULL AND telefone_hmac = ANY($2::text[])`;
 
-export async function trocouDeNumero(pool: PoolDeIdentidade, tenantId: string): Promise<boolean> {
-  const [linha] = await naTroca(pool, tenantId, (tx) => linhas(tx, SQL_TROCOU_DE_NUMERO, [tenantId]));
-  return linha?.["trocou"] !== false;
+const SQL_COMPLETAR_TROCA = `
+  UPDATE ${TROCAS} SET telefone_enc = $3, decidido_at = $4
+   WHERE tenant_id = $1 AND change_id = $2 AND estado = 'feita' AND telefone_enc IS NULL`;
+
+/**
+ * Guarda cifrado o número de uma troca feita pelo código anterior (KAM-545), quando o dono o escreve para entrar.
+ * Sem prova nova: o HMAC é o do número que já a deu. Um número que não é esse não muda nada.
+ *
+ * **A hora da troca passa a ser esta.** Até aqui o número antigo ainda entrava, e o que ele abriu depois da troca
+ * verdadeira só cai com uma hora posterior. Quando o papel mudou fica no `contacts.papel_mudou_at`.
+ */
+export function completarTroca(pool: PoolDeIdentidade, cifrar: CifrarTelefone, relogio: () => Date = () => new Date()) {
+  return (tenantId: string, telefone: Telefone): Promise<void> =>
+    naTroca(pool, tenantId, async (tx) => {
+      await tx.query(SQL_TRANCAR_A_ENTRADA, [tenantId]);
+      const changeId = opcional((await linhas(tx, SQL_FEITA_POR_COMPLETAR, [tenantId, telefone.hmacs]))[0]?.["change_id"]);
+      if (changeId === null) return;
+      await tx.query(SQL_COMPLETAR_TROCA, [tenantId, changeId, cifrar({ tenantId, onboardingId: changeId }, telefone), relogio()]);
+    });
 }
 
+/** Cifra o número novo de uma troca. O segundo identificador do contexto é o da troca (KAM-545). */
+export type CifrarTelefone = (caso: CasoDoTelefone, telefone: Telefone) => Uint8Array;
+
 /** O `RepositorioDaTroca` sobre a `owner_phone_changes`, como `kamba_identity`. */
-export function trocasNaBase(pool: PoolDeIdentidade): RepositorioDaTroca {
+export function trocasNaBase(pool: PoolDeIdentidade, cifrar: CifrarTelefone): RepositorioDaTroca {
   return {
     abrir: ({ tenantId, pedido, telefoneHmac, ownerChannelWa, prazo, repetirAte, agora }) =>
       naTroca(pool, tenantId, async (tx) => {
@@ -294,13 +323,17 @@ export function trocasNaBase(pool: PoolDeIdentidade): RepositorioDaTroca {
       naTroca(pool, tenantId, async (tx) => {
         await tx.query(SQL_DESISTIR_DA_TROCA, [tenantId, changeId]);
       }),
-    pender: ({ tenantId, changeId, contactId, prazo }) =>
-      naTroca(pool, tenantId, async (tx) => (await linhas(tx, SQL_PENDER_TROCA, [tenantId, changeId, contactId, prazo])).length === 1),
+    pender: ({ tenantId, changeId, telefone, contactId, prazo }) =>
+      naTroca(pool, tenantId, async (tx) => {
+        const cifra = cifrar({ tenantId, onboardingId: changeId }, telefone);
+        return (await linhas(tx, SQL_PENDER_TROCA, [tenantId, changeId, contactId, prazo, cifra])).length === 1;
+      }),
     anotarAntigo: (tenantId, changeId, antigoHmac) =>
       naTroca(pool, tenantId, async (tx) => (await linhas(tx, SQL_ANOTAR_ANTIGO, [tenantId, changeId, antigoHmac])).length === 1),
-    concluir: ({ tenantId, changeId, agora, exigirAnterior }) =>
+    concluir: ({ tenantId, changeId, relogio, exigirAnterior }) =>
       naTroca(pool, tenantId, async (tx) => {
-        const [feita] = await linhas(tx, SQL_CONCLUIR_TROCA, [tenantId, changeId, agora, exigirAnterior !== undefined]);
+        await tx.query(SQL_TRANCAR_A_ENTRADA, [tenantId]);
+        const [feita] = await linhas(tx, SQL_CONCLUIR_TROCA, [tenantId, changeId, relogio(), exigirAnterior !== undefined]);
         const contactId = opcional(feita?.["contact_id"]);
         if (contactId === null) return null;
         const [porta] = await linhas(tx, SQL_DEFINIR_DONO, [contactId, ORIGEM_DA_TROCA, feita?.["owner_channel_wa"] === true]);
@@ -308,6 +341,7 @@ export function trocasNaBase(pool: PoolDeIdentidade): RepositorioDaTroca {
         // Lançar dentro do `comTenant` desfaz a troca de estado e a porta: o
         // número provado não era o do dono, e nada mudou.
         if (exigirAnterior !== undefined && anterior !== exigirAnterior) throw new AnteriorDiferenteError();
+        await tx.query(SQL_ESQUECER_ANTERIORES, [tenantId, changeId]);
         return { contactId, anterior };
       }),
     cancelar: (tenantId, agora) =>
@@ -383,6 +417,7 @@ export function trocaPeloPool(portas: {
   readonly pool: PoolDeIdentidade;
   readonly identidade: Pick<Identidade, "resolveContact">;
   readonly otp: (repositorio: RepositorioDeOtp) => OtpSobreRepositorio;
+  readonly cifrar: CifrarTelefone;
   readonly avisar: AvisoDaTroca;
   readonly relogio?: () => Date;
   readonly esperaMs?: number;
@@ -391,7 +426,7 @@ export function trocaPeloPool(portas: {
   return new TrocaDeTelefone({
     otp: otpDaTrocaNaBase(pool, portas.otp),
     avisar: portas.avisar,
-    repositorio: trocasNaBase(pool),
+    repositorio: trocasNaBase(pool, portas.cifrar),
     contacto: (pedido) => numaLigacao(pool, (ligacao) => contactoDoNumero(identidade, ligacao)(pedido)),
     ...(portas.relogio === undefined ? {} : { relogio: portas.relogio }),
     ...(portas.esperaMs === undefined ? {} : { esperaMs: portas.esperaMs }),

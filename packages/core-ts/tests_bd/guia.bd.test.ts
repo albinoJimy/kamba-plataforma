@@ -131,7 +131,9 @@ const SEM_CIFRA = {} as unknown as CifraDoCaso;
 /** Os casos sobre a base, com a linha do telefone fixa em `movel`. */
 function casosDoEnsaio(pool: pg.Pool): RepositorioDeCasos {
   const base = casosNaBase({ pool: pool as unknown as PoolDaInscricao, cifra: SEM_CIFRA, anelDoPepper: [randomBytes(32), null] });
-  return { ...base, telefoneDe: async () => ({ linha: "movel" }) as never };
+  const movel = async () => ({ linha: "movel" }) as never;
+  // O guia pergunta pelo `telefoneDaLoja` (KAM-545), e a cifra deste ensaio não abre nada.
+  return { ...base, telefoneDe: movel, telefoneDaLoja: movel };
 }
 
 before(async () => {

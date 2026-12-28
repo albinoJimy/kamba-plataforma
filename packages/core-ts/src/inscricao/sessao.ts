@@ -180,6 +180,16 @@ export function lerReferencia(
   anel: readonly (Uint8Array | null)[],
   agora: Relogio = () => new Date(),
 ): string {
+  return lerReferenciaEmitida(fim, bruto, anel, agora).id;
+}
+
+/** O mesmo, com o instante em que foi cunhada: a validade é fixa por fim, e o fim dela está assinado. */
+export function lerReferenciaEmitida(
+  fim: Fim,
+  bruto: unknown,
+  anel: readonly (Uint8Array | null)[],
+  agora: Relogio = () => new Date(),
+): { readonly id: string; readonly emitidaEm: Date } {
   if (typeof bruto !== "string" || bruto.length === 0 || bruto.length > 160) {
     throw new ReferenciaInvalidaError(fim);
   }
@@ -207,7 +217,7 @@ export function lerReferencia(
   // existe no `./token.ts` e fecha-se da mesma maneira. Achado da revisão.
   if (!Number.isSafeInteger(expira) || expira < 0) throw new ReferenciaInvalidaError(fim);
   if (expira !== 0 && expira * 1000 <= agora().getTime()) throw new ReferenciaInvalidaError(fim);
-  return id;
+  return { id, emitidaEm: new Date((expira - VALIDADES[fim]) * 1000) };
 }
 
 /** O valor de `Set-Cookie` para uma sessão. */

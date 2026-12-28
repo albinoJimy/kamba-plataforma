@@ -29,8 +29,11 @@
  */
 export const CATALOGO_MINIMO = 5;
 
-/** Quanto tempo o teste espera pelos quatro factos. *Proposta* (critério 4). */
-export const PRAZO_DO_TESTE_S = 60;
+/**
+ * Quanto tempo o teste espera pelos quatro factos. *Proposta* (critério 4). Eram 60 s, e nesse tempo o dono tinha de
+ * pegar noutro telefone, escrever, ler o aviso, tocar em «Continuar» e receber a resposta (KAM-547).
+ */
+export const PRAZO_DO_TESTE_S = 300;
 
 /** Quantas falhas seguidas levam o caso à fila (critério 5). */
 export const FALHAS_ATE_A_FILA = 3;
@@ -116,8 +119,8 @@ export const GATES_DE_ACTIVACAO = [
 ] as const;
 export type GateDeActivacao = (typeof GATES_DE_ACTIVACAO)[number];
 
-/** Os dois gates que este ticket escreve. */
-export type GateDoKam094 = Extract<GateDeActivacao, "catalogo_minimo" | "e2e">;
+/** Os gates que a volta da activação escreve: os dois do KAM-094, e desde o KAM-547 o `consentimento` e o `dpa`. */
+export type GateDoKam094 = Extract<GateDeActivacao, "catalogo_minimo" | "consentimento" | "dpa" | "e2e">;
 
 /** A porta dos gates. Só o lote escreve (`kamba_batch`, revisão 0058). */
 export interface GatesDaActivacao {

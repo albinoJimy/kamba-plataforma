@@ -25,18 +25,19 @@
  *
  * ## A espera só protege com o aviso entregue
  *
- * Os avisos são os ganchos do KAM-115 (`DESTINOS_DO_AVISO`), e o KAM-115 não tem
- * canal: hoje a espera não avisa ninguém, e quem tiver o *cookie* e esperar as
- * 72 h fica com o papel. O dono legítimo que entre no painel vê a troca pendente
- * e cancela-a; é o que a espera dá sem o aviso. Fica escrito no bloco do ticket.
+ * Os avisos são os ganchos do KAM-115 (`DESTINOS_DO_AVISO`). O da troca pendente
+ * sai por SMS ao número antigo (KAM-545): feita a troca, esse número deixa de
+ * entrar, e quem tivesse o *cookie* roubado e esperasse as 72 h em silêncio ficava
+ * sozinho com a loja. O e-mail continua sem canal.
  *
  * ## O que sobrevive a um reinício
  *
  * Tudo o que decide: a troca, o estado, o prazo, e o desafio do OTP de cada
  * número (`RepositorioDaTroca`, revisão `0077`). Nada fica em memória do
- * processo. O telefone em claro **não** se guarda: só o HMAC, e quem verifica
- * escreve o número outra vez ao lado do código — é com ele que o contacto se
- * resolve, depois da prova.
+ * processo. O telefone em claro **não** se guarda: até à prova só o HMAC, e quem
+ * verifica escreve o número outra vez ao lado do código — é com ele que o contacto
+ * se resolve, depois da prova. Provado, guarda-se cifrado (KAM-545): feita a troca,
+ * é para ele que vão os códigos de entrada.
  *
  * ## Duas réplicas, o mesmo pedido
  *
@@ -223,10 +224,11 @@ export interface RepositorioDaTroca {
   viva(tenantId: string, agora: Date): Promise<TrocaGuardada | null>;
   /** Uma `pedida` cujo código não chegou a sair deixa de contar. */
   desistir(tenantId: string, changeId: string): Promise<void>;
-  /** `pedida` → `pendente`, com o contacto novo e o prazo das 72 h. */
+  /** `pedida` → `pendente`, com o contacto novo, o número provado (que se guarda cifrado) e o prazo das 72 h. */
   pender(pedido: {
     readonly tenantId: string;
     readonly changeId: string;
+    readonly telefone: Telefone;
     readonly contactId: string;
     readonly prazo: Date;
   }): Promise<boolean>;
@@ -242,7 +244,8 @@ export interface RepositorioDaTroca {
   concluir(pedido: {
     readonly tenantId: string;
     readonly changeId: string;
-    readonly agora: Date;
+    /** Lê-se já dentro da transacção, depois de a loja estar trancada: a hora da troca decide que sessões caem (KAM-545). */
+    readonly relogio: () => Date;
     readonly exigirAnterior?: string;
   }): Promise<{ readonly contactId: string; readonly anterior: string | null } | null>;
   /** A troca viva do tenant → `cancelada`. */
@@ -396,7 +399,7 @@ export class TrocaDeTelefone {
       }
       const { contactId } = await this.#contacto({ tenantId, telefone });
       const prazo = new Date(agora.getTime() + this.#espera);
-      if (!(await this.#repositorio.pender({ tenantId, changeId: viva.changeId, contactId, prazo }))) {
+      if (!(await this.#repositorio.pender({ tenantId, changeId: viva.changeId, telefone, contactId, prazo }))) {
         return { estado: "recusada", veredicto: "sem_pedido" };
       }
       await this.#avisarTodos(tenantId, "pendente");
@@ -415,7 +418,7 @@ export class TrocaDeTelefone {
     const { contactId: antigo } = await this.#contacto({ tenantId, telefone });
     let feita: Awaited<ReturnType<RepositorioDaTroca["concluir"]>>;
     try {
-      feita = await this.#repositorio.concluir({ tenantId, changeId: viva.changeId, agora, exigirAnterior: antigo });
+      feita = await this.#repositorio.concluir({ tenantId, changeId: viva.changeId, relogio: this.#relogio, exigirAnterior: antigo });
     } catch (erro) {
       if (erro instanceof AnteriorDiferenteError) return { estado: "recusada", veredicto: "antigo_diferente" };
       throw erro;
@@ -431,7 +434,7 @@ export class TrocaDeTelefone {
     const viva = await this.#repositorio.viva(tenantId, agora);
     if (viva === null || viva.estado !== "pendente") return { estado: "recusada", veredicto: "sem_pedido" };
     if (viva.prazo.getTime() > agora.getTime()) return { estado: "recusada", veredicto: "cedo" };
-    const feita = await this.#repositorio.concluir({ tenantId, changeId: viva.changeId, agora });
+    const feita = await this.#repositorio.concluir({ tenantId, changeId: viva.changeId, relogio: this.#relogio });
     if (feita === null) return { estado: "recusada", veredicto: "sem_pedido" };
     await this.#avisarTodos(tenantId, "feita");
     return { estado: "feita", contactId: feita.contactId, anterior: feita.anterior };
@@ -532,7 +535,7 @@ export class TrocasEmMemoria implements RepositorioDaTroca {
   async concluir(p: Parameters<RepositorioDaTroca["concluir"]>[0]): Promise<{ contactId: string; anterior: string | null } | null> {
     const t = this.#trocas.get(p.changeId);
     if (t === undefined || t.tenantId !== p.tenantId || t.estado !== "pendente" || t.contactId === null) return null;
-    if (p.exigirAnterior === undefined && t.prazo.getTime() > p.agora.getTime()) return null;
+    if (p.exigirAnterior === undefined && t.prazo.getTime() > p.relogio().getTime()) return null;
     // A ordem da base: a troca muda de estado, a porta move o papel, e uma
     // recusa desfaz as duas — aqui à mão, porque em memória não há transacção.
     if (!this.#mudar(p.changeId, ["pendente"], { estado: "feita" })) return null;

@@ -47,7 +47,6 @@ import {
   Registo,
   RegistoRecusado,
   cabecalhoDoCookie,
-  cookieDoCabecalho,
   cunharReferencia,
   lerReferencia,
   ReferenciaInvalidaError,
@@ -246,6 +245,8 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
     const corpo = await corpoJson(c.req.raw);
     const id = idDaReferencia(corpo.referencia, opcoes.anelDaAssinatura, relogio);
     if (id === null) return c.json({ erro: "token" }, 403);
+    // Antes de conferir: se o dono trocar de número entretanto, a sessão que daqui sair é mais velha do que a troca e cai (KAM-545).
+    const antes = relogio();
     const veredicto: Veredicto = await opcoes.otp.verificar(id, corpo.codigo);
     log?.info({ outcome: `otp_${veredicto}`, error_code: veredicto });
     if (veredicto !== "acertou") return c.json({ veredicto }, 200);
@@ -255,7 +256,7 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
     // **A sessão é cunhada aqui e só aqui.** O bilhete que o cliente trouxe tem
     // outro separador de domínio e não serve de cookie — ver o `sessao.ts` do
     // pacote. É esta linha que faz a posse do telefone ser condição de entrada.
-    c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, relogio)));
+    c.header("Set-Cookie", cabecalhoDoCookie(cunharReferencia("sessao", id, chave, () => antes)));
     return c.json({ veredicto }, 200);
   });
 
@@ -271,7 +272,7 @@ export function rotasDeInscricao(opcoes: OpcoesDasRotas): Hono {
     // O preço, dito: o tempo **antes** do OTP deixa de ser medido, porque antes
     // dele não há dono provado. É a parte do critério 10 que fica por medir, e
     // está nomeada na secção de verificação do bloco.
-    const id = idDaSessao(c.req.header("cookie"), opcoes.anelDaAssinatura, relogio);
+    const id = await opcoes.registo.casoDaSessao(c.req.header("cookie"));
     if (id === null) return c.json({ erro: "token" }, 403);
     void corpo;
     const batida = await opcoes.actividade.bater(id);
@@ -289,21 +290,6 @@ function idDaReferencia(
 ): string | null {
   try {
     return lerReferencia("ticket", bruto, anel, relogio);
-  } catch (erro) {
-    if (erro instanceof ReferenciaInvalidaError) return null;
-    throw erro;
-  }
-}
-
-function idDaSessao(
-  cabecalho: string | undefined,
-  anel: readonly (Uint8Array | null)[],
-  relogio: () => Date,
-): string | null {
-  const valor = cookieDoCabecalho(cabecalho);
-  if (valor === null) return null;
-  try {
-    return lerReferencia("sessao", valor, anel, relogio);
   } catch (erro) {
     if (erro instanceof ReferenciaInvalidaError) return null;
     throw erro;

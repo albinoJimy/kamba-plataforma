@@ -11,9 +11,11 @@
  * inbound        a conversa do tenant do caso com teste_recebido_at na janela,
  *                se for **uma so**; e e ela que se marca is_test
  * resposta       uma agent_replies dessa conversa, depois do teste e ate ao
- *                fim da janela, cujo texto nomeia o assistente e a loja
- * entregue       um outbound_messages dessa conversa com delivered_at nesse
- *                intervalo
+ *                fim da janela, e uma da conversa, dessa ou de antes, cujo
+ *                texto nomeia o assistente e a loja
+ * entregue       uma dessas agent_replies com delivered_at nesse intervalo, pela
+ *                chave do envio ou pela do reenvio. O aviso não conta: chega
+ *                sempre antes, e uma loja muda activava-se com ele (KAM-547)
  * consentimento  um consent_event aceite do contacto dessa conversa, ate ao fim
  *                da janela
  * ```
@@ -33,17 +35,16 @@
  * telefone não há `consent_event` novo. Conta o do contacto registado até ao fim da
  * janela (achado 11).
  *
+ * ## A apresentação também pode ser de antes (KAM-547)
+ *
+ * O vendedor só se apresenta na primeira resposta de uma conversa. Exigi-lo em cada tentativa dava `sem_resposta`
+ * para sempre a quem repetisse o teste do mesmo telefone. Continua a ter de haver uma resposta **nesta** janela.
+ *
  * ## Falha fechado, e é o que se quer
  *
- * Em produção, hoje, um dos factos não tem quem o escreva: o `ConsentGate` não
- * está montado, pelo que nada grava o `consent_event` do aviso de 1.º contacto
- * (EPIC-02, KAM-022, linha 9b). O observador não o inventa: o teste dá
- * `sem_consentimento` até ele se ligar, e nenhuma loja fica activa sem ele
- * (decisão do fundador, 2026-11-20, bloco do KAM-202). Os outros dois que
- * faltavam ligou-os o KAM-235: os `statuses` escrevem o `delivered_at` pelo
- * estágio do `worker-canal` (`outbound/estagio.ts`), e a apresentação do
- * vendedor nomeia a loja pelo `tenants.nome` do turno — a mesma coluna que esta
- * consulta lê.
+ * Cada facto lê-se do que o serviço que o faz escreveu, e o que falta é falta. Os `statuses` escrevem o
+ * `delivered_at` pelo estágio do `worker-canal` (`outbound/estagio.ts`), e a apresentação do vendedor nomeia a loja
+ * pelo `tenants.nome` do turno (KAM-235) — a mesma coluna que esta consulta lê.
  *
  * ## Pela ligação da aplicação
  *
@@ -60,6 +61,7 @@
  * frase de um lado sem o outro fique vermelho. A loja é o `tenants.nome`.
  */
 
+import { SUFIXO_DO_REENVIO } from "../resposta/efeito.ts";
 import type { ClienteSql } from "../screening/sql.ts";
 import type { FactosDoTeste, ObservadorDoTeste } from "./contrato.ts";
 import { identificaAssistenteELoja } from "./smoke.ts";
@@ -84,11 +86,17 @@ WITH caso AS (
 SELECT k.id::text AS conversation_id,
        (SELECT t.nome FROM platform.tenants t WHERE t.id = k.tenant_id) AS loja,
        ARRAY(SELECT r.texto FROM platform.agent_replies r
-              WHERE r.tenant_id = k.tenant_id AND r.conversation_id = k.id
-                AND r.criado_at >= k.teste_recebido_at AND r.criado_at <= $3
+              WHERE r.tenant_id = k.tenant_id AND r.conversation_id = k.id AND r.criado_at <= $3
               ORDER BY r.criado_at) AS respostas,
+       EXISTS (SELECT 1 FROM platform.agent_replies r
+                WHERE r.tenant_id = k.tenant_id AND r.conversation_id = k.id
+                  AND r.criado_at >= k.teste_recebido_at AND r.criado_at <= $3) AS respondeu,
        EXISTS (SELECT 1 FROM platform.outbound_messages o
+                 JOIN platform.agent_replies r
+                   ON r.tenant_id = o.tenant_id AND r.conversation_id = o.conversation_id
+                  AND o.idempotency_key IN (r.chave, r.chave || '${SUFIXO_DO_REENVIO}')
                 WHERE o.tenant_id = k.tenant_id AND o.conversation_id = k.id
+                  AND r.criado_at >= k.teste_recebido_at AND r.criado_at <= $3
                   AND o.delivered_at >= k.teste_recebido_at AND o.delivered_at <= $3) AS entregue,
        EXISTS (SELECT 1 FROM platform.consent_event e
                 WHERE e.tenant_id = k.tenant_id AND e.contact_id = k.contact_id AND e.accepted
@@ -109,6 +117,7 @@ export class ObservadorSql implements ObservadorDoTeste {
       conversation_id: string;
       loja: string | null;
       respostas: readonly string[] | null;
+      respondeu: boolean;
       entregue: boolean;
       consentimento: boolean;
     }>(SQL_FACTOS_DO_TESTE, [onboardingId, desde, ate]);
@@ -118,7 +127,7 @@ export class ObservadorSql implements ObservadorDoTeste {
     }
     const loja = l.loja ?? "";
     // O texto compara-se aqui e não sai: nem para o registo, nem para o resultado.
-    const resposta = (l.respostas ?? []).some((texto) => identificaAssistenteELoja(texto, this.#assistente, loja));
+    const resposta = l.respondeu === true && (l.respostas ?? []).some((texto) => identificaAssistenteELoja(texto, this.#assistente, loja));
     return {
       inbound: true,
       resposta,

@@ -1822,7 +1822,7 @@ def _com_os_moldes(sql: str, texto: str) -> str:
 
     Duas formas, as que os modulos usam: `${molde("alias")}`, de um
     `export const molde = (o: string): string => `…`;`, e `${CONSTANTE}`, de um
-    numero (KAM-475). Qualquer outra falha aqui com o nome: chegava ao motor
+    numero (KAM-475) ou de um texto simples (KAM-547). Qualquer outra falha aqui com o nome: chegava ao motor
     como `syntax error at or near "$"`, que nao diz qual e.
     """
     def resolver(achado: re.Match[str]) -> str:
@@ -1831,6 +1831,10 @@ def _com_os_moldes(sql: str, texto: str) -> str:
             valor = re.search(rf"export const {nome} = ([\d_]+);", texto)
             if valor:
                 return valor.group(1).replace("_", "")
+            # Um texto simples (KAM-547): sem plica nem barra, que mudavam de sentido dentro do SQL.
+            cadeia = re.search(rf"""export const {nome} = "([^"'\\\n]*)";""", texto)
+            if cadeia:
+                return cadeia.group(1)
         else:
             molde = re.search(rf"(?:export )?const {nome} = \((\w+): string\): string => `(.*?)`;", texto, re.S)
             if molde:
@@ -1864,6 +1868,11 @@ class ConsultaDoTypeScript:
         # Um molde pode vir de outro `consultas.ts` (KAM-482): junta-se o texto dele.
         for vizinho in re.findall(r'^import \{[^}]*\} from "(\.[^"]*consultas\.ts)";', texto, re.M):
             texto += (caminho.parent / vizinho).read_text(encoding="utf-8")
+        # E uma constante que o SQL usa pode vir de outro modulo (KAM-547): junta-se o de onde se importa.
+        usadas = set(re.findall(r"\$\{(\w+)\}", achado.group(1))) if achado else set()
+        for nomes, vizinho in re.findall(r'^import \{([^}]*)\} from "(\.[^"]*\.ts)";', texto, re.M):
+            if usadas & set(re.findall(r"\w+", nomes)) and (caminho.parent / vizinho).is_file():
+                texto += (caminho.parent / vizinho).read_text(encoding="utf-8")
         if achado is None:
             raise AssertionError(f"nao se encontrou {nome} em {caminho.name}")
         self.nome = nome

@@ -96,6 +96,7 @@ export const NOMES_DE_MODELO = [
   "avisos_por_dar",
   "avisos_no_painel",
   "numero_parado",
+  "numero_do_dono_a_mudar",
 ] as const;
 
 export type NomeDeModelo = (typeof NOMES_DE_MODELO)[number];
@@ -333,6 +334,13 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     nome: "numero_parado",
     finalidade: "aviso_de_servico",
     corpo: "KAMBA: o numero de WhatsApp da sua loja deixou de funcionar. Veja o que fazer no painel da loja, na pagina Canal.",
+    parametros: [],
+  },
+  // Ao número que o dono tem hoje, quando alguém prova outro no painel (KAM-545). *Proposta*, por aprovar.
+  numero_do_dono_a_mudar: {
+    nome: "numero_do_dono_a_mudar",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: pediram para mudar o numero do dono da sua loja. Muda daqui a 3 dias. Se nao foi voce, fale ja com o seu contacto da KAMBA.",
     parametros: [],
   },
 };

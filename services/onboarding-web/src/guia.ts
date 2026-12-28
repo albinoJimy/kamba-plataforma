@@ -46,7 +46,6 @@ import {
   type Otp,
   type Registo,
   ReferenciaInvalidaError,
-  cookieDoCabecalho,
   cunharReferencia,
   lerReferencia,
 } from "@kamba/core-ts/inscricao";
@@ -88,14 +87,13 @@ async function corpoJson(pedido: Request): Promise<Corpo> {
   }
 }
 
-function ler(
-  fim: "sessao" | "retoma",
+function lerRetoma(
   bruto: unknown,
   anel: readonly (Uint8Array | null)[],
   relogio: () => Date,
 ): string | null {
   try {
-    return lerReferencia(fim, bruto, anel, relogio);
+    return lerReferencia("retoma", bruto, anel, relogio);
   } catch (erro) {
     if (erro instanceof ReferenciaInvalidaError) return null;
     throw erro;
@@ -154,17 +152,14 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
   const relogio = opcoes.relogio ?? ((): Date => new Date());
   const { guia, log } = opcoes;
 
-  const sessaoDe = (cabecalho: string | undefined): string | null => {
-    const valor = cookieDoCabecalho(cabecalho);
-    return valor === null ? null : ler("sessao", valor, opcoes.anelDaAssinatura, relogio);
-  };
+  const sessaoDe = (cabecalho: string | undefined): Promise<string | null> => opcoes.registo.casoDaSessao(cabecalho);
 
   /** Corre uma operação do guia com a sessão, e traduz as recusas. */
   async function comSessao(
     cabecalho: string | undefined,
     fazer: (id: string) => Promise<unknown>,
   ): Promise<{ readonly estado: 200 | 403 | 404 | 409; readonly corpo: unknown }> {
-    const id = sessaoDe(cabecalho);
+    const id = await sessaoDe(cabecalho);
     if (id === null) return { estado: 403, corpo: { erro: "token" } };
     try {
       return { estado: 200, corpo: await fazer(id) };
@@ -182,10 +177,10 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
 
   app.get("/ligar", async (c) => {
     const nonce = randomBytes(12).toString("hex");
-    const id = sessaoDe(c.req.header("cookie"));
+    const id = await sessaoDe(c.req.header("cookie"));
     const r = c.req.query("r");
     // A retoma, se vier, tem de ser do caso da sessão. Ver a nota do módulo.
-    const daRetoma = r === undefined ? null : ler("retoma", r, opcoes.anelDaAssinatura, relogio);
+    const daRetoma = r === undefined ? null : lerRetoma(r, opcoes.anelDaAssinatura, relogio);
     if (id === null || (r !== undefined && daRetoma !== id)) {
       log?.info({ outcome: "ligar_recusado" });
       return c.html(paginaDeRecusaDaLigacao(nonce), 403, cabecalhosDaLigacao(nonce));
@@ -259,7 +254,7 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
     // para um que o pedido traga — é o mesmo caminho de recuperação do
     // critério 8 do KAM-086, e o bilhete que sai daqui não autentica ninguém.
     const corpo = await corpoJson(c.req.raw);
-    const id = ler("retoma", corpo.r, opcoes.anelDaAssinatura, relogio);
+    const id = lerRetoma(corpo.r, opcoes.anelDaAssinatura, relogio);
     if (id === null) return c.json({ erro: "token" }, 403);
     // A chave **antes** do envio: um 503 depois de mandar o SMS era um código
     // gasto que ninguém podia usar. E o caso tem de estar no passo do ES — uma

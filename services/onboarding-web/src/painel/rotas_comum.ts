@@ -140,7 +140,9 @@ export interface OpcoesDoPainel {
       id: string,
     ): Promise<{ readonly tenantId: string; readonly fase: string; readonly telefoneHmac?: string } | null>;
   };
-  /** O anel da `segredo_onboarding_assinatura`: lê a `sessao` do KAM-086 e assina a do painel. */
+  /** O caso da `sessao` do KAM-086 (`Registo.casoDaSessao`), que sabe das trocas de número. Sem ela não se entra por lá. */
+  readonly casoDoRegisto?: ((cookie: string | undefined) => Promise<string | null>) | undefined;
+  /** O anel da `segredo_onboarding_assinatura`: assina a sessão do painel e o bilhete da reentrada. */
   readonly anelDaAssinatura: readonly (Uint8Array | null)[];
   /** Sem ela, em memória (`Idempotencia`): só um processo. O `server.ts` dá a da base. */
   readonly idempotencia?: Deduplicacao | undefined;

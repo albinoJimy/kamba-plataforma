@@ -68,11 +68,10 @@ export interface TextoDoContrato {
   readonly mudou: { readonly desde: string; readonly linhas: readonly Mudanca[] } | null;
 }
 
-/** `numero_mudou`: o código ia para o telefone do registo, que já não é o do dono. */
-export type MotivoDoContrato = Motivo | "fechado" | "texto_mudou" | "numero_mudou";
+export type MotivoDoContrato = Motivo | "fechado" | "texto_mudou";
 export type RespostaDoAceite = { readonly aceite: true } | { readonly aceite: false; readonly motivo: MotivoDoContrato; readonly documento?: Tipo };
 /** `null`: saiu um código novo. O orçamento do dia não chega aqui: é um `RegistoRecusado`. */
-export type RespostaDoCodigo = RecusaDeEnvio | "nada_a_aceitar" | "numero_mudou" | null;
+export type RespostaDoCodigo = RecusaDeEnvio | "nada_a_aceitar" | null;
 
 export interface PedidoDoDono {
   readonly codigo: unknown;
@@ -88,8 +87,6 @@ export interface OpcoesDosContratos {
   /** O anel da assinatura do serviço. O recibo tem o seu próprio domínio. */
   readonly anel: readonly (Uint8Array | null)[];
   readonly chaveDoIp: Uint8Array;
-  /** O dono da loja mudou de número depois do registo? */
-  readonly trocouDeNumero: (tenantId: string) => Promise<boolean>;
   /** Em produção um texto de ensaio é como se não existisse. */
   readonly producao: boolean;
 }
@@ -190,14 +187,12 @@ export class ContratosDoDono {
   async codigo(id: string): Promise<RespostaDoCodigo> {
     const { fechado, contratos } = await this.estado(id);
     if (fechado || contratos.some((c) => c.estado === "sem_texto") || contratos.every((c) => c.estado === "aceite")) return "nada_a_aceitar";
-    if (await this.#o.trocouDeNumero(await this.#noRegisto(id, async (_, tenant) => tenant))) return "numero_mudou";
     return this.#o.registo.pedirCodigo(id);
   }
 
   async aceitar(id: string, pedido: PedidoDoDono): Promise<RespostaDoAceite> {
     const { tenant, leitura } = await this.#noRegisto(id, async (tx, t) => ({ tenant: t, leitura: await this.#ler(tx, id) }));
     if (leitura.fechado) return { aceite: false, motivo: "fechado" };
-    if (await this.#o.trocouDeNumero(tenant)) return { aceite: false, motivo: "numero_mudou" };
     try {
       const r = await aceitar(
         {

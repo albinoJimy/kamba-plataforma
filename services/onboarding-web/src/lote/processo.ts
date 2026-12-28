@@ -238,7 +238,7 @@ import { SEM_DONO } from "./cofre.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
-import { NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./retidos.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
 export const VARIAVEIS_DO_LOTE = {
@@ -1375,6 +1375,8 @@ export function registarVoltaDaActivacao(log: Pick<Logger, "info" | "warn" | "er
       log.warn({ tenant_id: g.tenantId, outcome: g.recusada ? "activacao_sem_go_live" : "activacao_com_aviso_de_go_live", error_code: falta });
     }
   }
+  // KAM-547: uma loja que já vendia e não respondia a ninguém.
+  if (r.canaisLigados > 0) log.warn({ outcome: "canais_esquecidos_ligados" });
   if (r.falhas.length === 0) log.info({ outcome: "activacao_volta_concluida" });
   else umaLinhaPorFalha(log, "activacao_volta_com_falhas", r.falhas);
 }
@@ -1430,6 +1432,8 @@ export function criarApp(
         SUSPENSAS.exposicao() +
         // KAM-541: o número de loja ligado há mais tempo e por confirmar.
         NUMERO_POR_CONFIRMAR.exposicao() +
+        // KAM-547: a loja que passou o teste há mais tempo e não se activou.
+        ACTIVACAO_PARADA.exposicao() +
         // KAM-531: o registo de loja mais antigo por decidir, e o aviso mais antigo por dar.
         REGISTO_PARADO.exposicao() +
         AVISO_POR_DAR.exposicao() +

@@ -25,14 +25,11 @@ const ESTADOS: Readonly<Record<EstadoDoContrato, string>> = {
   aceite: "Aceite.",
 };
 
-const NUMERO_MUDOU = "O dono desta loja mudou de número depois do registo, e o código ia para o número antigo. Para aceitar, fale com o seu contacto da KAMBÁ.";
-
 const RECUSAS: Readonly<Record<MotivoDoContrato, string>> = {
   sem_declaracao: "Falta confirmar que pode aceitar em nome do negócio.",
   sem_versao_vigente: "Falta publicar um dos textos. Por agora não pode aceitar: volte mais tarde.",
   documento_por_abrir: "Um dos textos mudou, ou ainda não o abriu. Leia-o e aceite outra vez.",
   texto_mudou: "Um dos textos mudou agora mesmo, e o código já não serve. Leia-o, peça outro código e aceite outra vez.",
-  numero_mudou: NUMERO_MUDOU,
   otp: "O código não está certo ou já passou do prazo. Confirme-o, ou peça outro.",
   fechado: "Este pedido já não segue, e por isso não há nada a aceitar.",
 };
@@ -40,7 +37,6 @@ const RECUSAS: Readonly<Record<MotivoDoContrato, string>> = {
 const CODIGOS: Readonly<Record<Exclude<RespostaDoCodigo, "orcamento" | null> | "indisponivel", string>> = {
   intervalo: "Acabámos de enviar um código. Espere um minuto antes de pedir outro.",
   frequencia: "Já enviámos vários códigos nesta última hora. Tente outra vez mais tarde.",
-  numero_mudou: NUMERO_MUDOU,
   nada_a_aceitar: "Não há nada por aceitar agora.",
   indisponivel: "Agora não conseguimos enviar códigos. Tente mais tarde, ou fale com o seu contacto da KAMBÁ.",
 };

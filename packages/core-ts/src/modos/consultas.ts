@@ -619,7 +619,7 @@ export const SQL_AVISOS_PARADOS = `
 export const SQL_TENANTS_DA_INACTIVIDADE = `
   SELECT id::text AS tenant_id
     FROM platform.tenants
-   WHERE estado = 'ativo'
+   WHERE estado IN ('ativo', 'onboarding')
    ORDER BY id
 `;
 

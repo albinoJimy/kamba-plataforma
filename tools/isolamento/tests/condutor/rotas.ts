@@ -3857,9 +3857,9 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     const pepper = Buffer.alloc(32, 0x22);
     const Telefone = insc["Telefone"] as new (b: unknown, a: readonly (Uint8Array | null)[]) => { hmacs: readonly string[] };
     const hmacsDe = (t: string): readonly string[] => new Telefone(t, [pepper, null]).hmacs;
-    const porHmac = new Map<string, { id: string; fase: string }>();
-    for (const h of hmacsDe(TELEFONE_DE_A_NO_PAINEL)) porHmac.set(h, { id: CASO_DE_A_NO_PAINEL, fase: "activo" });
-    for (const h of hmacsDe(TELEFONE_DE_B_NO_PAINEL)) porHmac.set(h, { id: CASO_DE_B_NO_PAINEL, fase: "activo" });
+    const porHmac = new Map<string, { id: string; tenantId: string; fase: string }>();
+    for (const h of hmacsDe(TELEFONE_DE_A_NO_PAINEL)) porHmac.set(h, { id: CASO_DE_A_NO_PAINEL, tenantId: TENANT_DE_A_NO_PAINEL, fase: "activo" });
+    for (const h of hmacsDe(TELEFONE_DE_B_NO_PAINEL)) porHmac.set(h, { id: CASO_DE_B_NO_PAINEL, tenantId: TENANT_DE_B_NO_PAINEL, fase: "activo" });
     const verificados: string[] = [];
     const enviados: string[] = [];
     /** KAM-332: os casos cujo telefone se pediu, e e isso que a marca `encerramento=a` le. */
@@ -4494,6 +4494,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       canal: canalEspiao,
       revogacoes,
       casos: { porId: async (id: string) => casos.get(id) ?? null },
+      casoDoRegisto: leitorDaSessao(insc, chave, relogio),
       anelDaAssinatura: [chave, null],
       relogio,
       reentrada,
@@ -6138,6 +6139,7 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
       },
     }, {
       registo: {
+        casoDaSessao: leitorDaSessao(insc, assinatura),
         desafioPara: async () => ({ desafio: "d", dificuldade: 1 }),
         voltar: async (p: { nif: string; solucao: unknown }) => {
           if (p.solucao !== "certa") throw new Recusado("abuso", "prova_invalida");
@@ -6251,6 +6253,23 @@ async function grupoDosDocumentos(relatorio: Relatorio): Promise<void> {
   }
 }
 
+/** O leitor verdadeiro da sessao do registo (`Registo.casoDaSessao`, KAM-545), sobre casos em memoria. */
+function leitorDaSessao(insc: Record<string, unknown>, chave: Uint8Array, relogio?: () => Date): (cookie: string | undefined) => Promise<string | null> {
+  const novo = <T>(nome: string, ...args: unknown[]): T => new (insc[nome] as new (...a: unknown[]) => T)(...args);
+  const pepper = Buffer.alloc(32, 0x22);
+  const contadores = novo<object>("ContadoresEmMemoria");
+  const registo = novo<{ casoDaSessao(cookie: string | undefined): Promise<string | null> }>("Registo", {
+    repositorio: novo<object>("CasosEmMemoria"),
+    antiabuso: novo<object>("AntiAbuso", { contadores, chave: pepper }),
+    otp: novo<object>("Otp", { repositorio: novo<object>("OtpEmMemoria"), contadores, provedor: {}, chave: pepper }),
+    anelDoPepper: [pepper, null],
+    anelDoToken: [chave, null],
+    anelDaSessao: [chave, null],
+    ...(relogio === undefined ? {} : { relogio }),
+  });
+  return (cookie) => registo.casoDaSessao(cookie);
+}
+
 // ------------------------- os contratos de uma loja nova, no publico (KAM-444)
 //
 // A lista e **literal** e a ordem e a do caso em `baterias/x01_rotas.py`.
@@ -6294,7 +6313,7 @@ async function grupoDosContratos(relatorio: Relatorio): Promise<void> {
         aceite: async (id: string) => ({ tipo: "tos", versao: "1.0.0", conteudo: de(id) }),
         prova: async (id: string) => ({ prova: de(id) }),
       },
-      anelDaAssinatura: [assinatura, null],
+      registo: { casoDaSessao: leitorDaSessao(insc, assinatura) },
     });
     const sessao = (valor: string): Record<string, string> => ({ cookie: `kamba_onboarding=${valor}` });
     const semDireito: Record<string, string>[] = [

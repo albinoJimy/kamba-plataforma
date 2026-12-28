@@ -25,10 +25,19 @@ export const SQL_REVOGAR_DO_TENANT = `
   ON CONFLICT (tenant_id) WHERE ate IS NOT NULL DO UPDATE
      SET ate = greatest(r.ate, EXCLUDED.ate), expira_at = greatest(r.expira_at, EXCLUDED.expira_at)`;
 
-/** Revogada pela sessão, ou por um corte do tenant que a cobre. O tenant é o do contexto. */
+/**
+ * Revogada pela sessão, por um corte do tenant que a cobre, ou por ser de antes de o dono trocar de número (KAM-545).
+ * A que pediu a troca também cai: uma cópia dela, ou o telemóvel de quem vendeu a loja, ficava a valer. Sem o número novo
+ * guardado (`telefone_enc`) nenhuma serve: a troca é do código anterior, com o qual o antigo ainda entrava.
+ * O tenant é o do contexto.
+ */
 export const SQL_REVOGADA = `
   SELECT EXISTS (SELECT 1 FROM platform.painel_revogacao WHERE tenant_id = $1 AND sid = $2)
-      OR EXISTS (SELECT 1 FROM platform.painel_revogacao WHERE tenant_id = $1 AND ate >= $3) AS revogada`;
+      OR EXISTS (SELECT 1 FROM platform.painel_revogacao WHERE tenant_id = $1 AND ate >= $3)
+      OR EXISTS (SELECT 1 FROM platform.owner_phone_changes
+                  WHERE tenant_id = $1 AND estado = 'feita' AND decidido_at >= to_timestamp($3))
+      OR (SELECT telefone_enc IS NULL FROM platform.owner_phone_changes
+           WHERE tenant_id = $1 AND estado = 'feita' ORDER BY decidido_at DESC, change_id DESC LIMIT 1) IS TRUE AS revogada`;
 
 export class RevogacoesNaBase implements Revogacoes {
   readonly #pool: PoolDaInscricao;

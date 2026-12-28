@@ -15,7 +15,11 @@
  * 3. **Matriz de estados** (§7.2, pelo `tenantGate` do KAM-009). Se não
  *    autoriza `registar_entrada`, não se abre conversa nenhuma; se autoriza
  *    `registar_entrada` e não `processar_entrada`, abre-se a conversa e o AGR
- *    não recebe nada (critério 3).
+ *    não recebe nada (critério 3). **Uma excepção, a conversa do teste do dono**
+ *    (KAM-547): numa loja em `onboarding`, enquanto a tentativa está aberta, a
+ *    conversa de onde veio a palavra do teste segue como numa loja activa, com
+ *    o aviso e o assistente. É a `mensagem_de_teste` da matriz; sem ela o teste
+ *    que activa a loja esperava por uma resposta que só uma loja activa dava.
  * 4. **Resolver o contacto** (`kamba_identity`, com contexto). É aqui que o
  *    BSUID e o telefone convergem no mesmo `contact_id` e que uma fusão emite
  *    `contact.merged` (critério 4).
@@ -68,6 +72,7 @@ import {
   SQL_GRAVAR_MENSAGEM_DO_WHATSAPP,
   SQL_MARCAR_TESTE_RECEBIDO,
   SQL_PAPEL,
+  SQL_TESTE_ABERTO,
   SQL_TRANSFERENCIA_POR_PAGAR,
   SQL_PERGUNTA_PENDENTE,
 } from "./consultas.ts";
@@ -497,21 +502,34 @@ export class Chr {
     // nada: o texto da mensagem não entra nesta decisão (o KAM-232 só o grava,
     // mais abaixo, depois de a persona estar lida), pelo que «sou o dono» não
     // tem por onde mudar coisa nenhuma (critério 2). Ver `SQL_PAPEL`.
-    const { conversa, persona } = await this.#comTenant(
+    const processar = tenantGate(contexto.estado_tenant, contexto.estado_canal, PROCESSAR);
+    const { conversa, persona, emTeste } = await this.#comTenant(
       contexto.tenant_id,
-      async (cliente): Promise<{ conversa: Conversa; persona: Persona }> => {
+      async (cliente): Promise<{ conversa: Conversa; persona: Persona; emTeste: boolean }> => {
         const agora = this.#agora();
         const aberta = await abrirConversa(cliente, alvo, quandoChegou(evento.hora, agora));
+        const linhas = await cliente.query(SQL_PAPEL, [contexto.tenant_id, contactId]);
+        const quem = personaDe(linhas.rows[0]?.["papel"]);
         // KAM-202: o sinal do teste, e só o instante. Antes de qualquer decisão
         // sobre o modo ou o estado: o observador precisa dele mesmo quando a
-        // mensagem não vai ao AGR, e é isso que o faz dar a causa certa.
-        if (evento.eTeste === true) {
+        // mensagem não vai ao AGR, e é isso que o faz dar a causa certa. O do telefone do
+        // dono não conta (KAM-547): com ele e o de outro telefone na janela, o teste falhava.
+        if (evento.eTeste === true && quem === "cliente") {
           await cliente.query(SQL_MARCAR_TESTE_RECEBIDO, [contexto.tenant_id, aberta.id, agora]);
         }
-        const linhas = await cliente.query(SQL_PAPEL, [contexto.tenant_id, contactId]);
-        return { conversa: aberta, persona: personaDe(linhas.rows[0]?.["papel"]) };
+        // KAM-547: só de um cliente, porque o teste mede o que um cliente vê.
+        const podeSerTeste =
+          !processar.permitido &&
+          quem === "cliente" &&
+          contexto.estado_tenant === "onboarding" &&
+          tenantGate(contexto.estado_tenant, contexto.estado_canal, TESTE).permitido;
+        const aberto = podeSerTeste
+          ? (await cliente.query(SQL_TESTE_ABERTO, [contexto.tenant_id, aberta.id, agora])).rows[0]?.["aberto"] === true
+          : false;
+        return { conversa: aberta, persona: quem, emTeste: aberto };
       },
     );
+    const processa = processar.permitido || emTeste;
 
     // KAM-384: a legenda da imagem de um cliente é o que ele escreveu, e daqui para a frente é
     // o texto da mensagem: grava-se antes do aviso, e um «PARAR» nela vale. A do dono não.
@@ -549,7 +567,7 @@ export class Chr {
     // corre. O gate pode mudar o modo («Falar com a loja», «PARAR», o
     // «Continuar» em `pausada`), e é o modo que ele devolve que decide abaixo.
     // Só com a matriz de estados a deixar processar: num tenant `pendente`,
-    // `suspenso` ou `encerrado` o gate não grava prova nem muda modos, e a
+    // `suspenso` ou `encerrado` (fora do teste do dono) o gate não grava prova nem muda modos, e a
     // mensagem segue para a recusa do estado como antes (achado 4 da revisão).
     if (
       this.#consentimento !== undefined &&
@@ -560,7 +578,7 @@ export class Chr {
         // KAM-343: o «PARAR» vale «em qualquer ponto» (critério 5 do KAM-022), também com
         // um colega ou o dono a responder. Só ele: o resto da conversa é de pessoa a pessoa.
         ((modo === "humano" || modo === "dono") && evento.texto != null && eParar(evento.texto))) &&
-      tenantGate(contexto.estado_tenant, contexto.estado_canal, PROCESSAR).permitido
+      processa
     ) {
       // KAM-343, decisão 5A: o texto guarda-se **antes** do gate, para a pergunta do primeiro
       // contacto (ou da pausa) não se perder no aviso — o «Continuar» responde-lhe a seguir.
@@ -628,12 +646,7 @@ export class Chr {
       });
     }
 
-    const processar = tenantGate(
-      contexto.estado_tenant,
-      contexto.estado_canal,
-      PROCESSAR,
-    );
-    if (!processar.permitido) {
+    if (!processa) {
       // `pendente`, `suspenso` ou `encerrado`: a conversa fica registada e o
       // AGR não recebe nada. A saída automática vai no resultado.
       return this.#recusadoPeloEstado(evento, contexto, processar, {

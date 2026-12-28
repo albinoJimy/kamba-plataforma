@@ -150,7 +150,7 @@ sequenceDiagram
 | 6 | Provisioning | Saga (§5), disparada por `tenant.approved` | Passo falhado 3 vezes (§5.2) | ≤ 2 min |
 | 7 | Ligar o número (ES v4) | Página guiada com pré-voo automático onde possível (§6.3); o **dono tem de fazer a autenticação na Meta e a confirmação na app**: não é automatizável por nós | ES falhado ou sincronização > 24 h (§6.4) | 20–30 min |
 | 8 | Catálogo mínimo | O dono carrega um ficheiro CSV no painel (KAM-390), ou fotografa produtos (web ou, depois da ligação, por WhatsApp); o Catálogo AI propõe ficha e pergunta o que falta; classificador publica ou rejeita; ≥ 5 produtos | Produto marcado como categoria condicional | 20 min |
-| 9 | Teste ponta a ponta | **O dono** envia «teste» de outro telefone ao número da loja, e o sistema valida em ≤ 60 s (*proposta*) a entrada, a resposta do assistente com a identificação da loja, a entrega e o aviso de 1.º contacto com consentimento gravado (*smoke test*). A KAMBÁ não tem número operacional (D10) e o tenant `platform` não envia: o remetente por omissão é o dono, e um número da plataforma fica desligado até o D10 o permitir (KAM-094) | Três falhas seguidas | 2 min |
+| 9 | Teste ponta a ponta | **O dono** envia «teste» de outro telefone ao número da loja, e o sistema valida em ≤ 5 min (*proposta*, KAM-547) a entrada, a resposta do assistente com a identificação da loja, a entrega e o aviso de 1.º contacto com consentimento gravado (*smoke test*). A KAMBÁ não tem número operacional (D10) e o tenant `platform` não envia: o remetente por omissão é o dono, e um número da plataforma fica desligado até o D10 o permitir (KAM-094) | Três falhas seguidas | 2 min |
 | 10 | Activação | O `tenant.provisioned` sai no fim do ES, com o canal ligado (KAM-092); com os seis gates verdes — o catálogo recontado no momento — sai o `tenant.activated`, uma vez; estado `ativo` (`00` §6.2) | — | imediato |
 
 **Meta de caminho feliz:** entrada → loja activa em ≤ 60 min de actividade do dono (*proposta*), sem qualquer toque da equipa.
@@ -527,7 +527,7 @@ documentos na página do registo, por fotografia ou PDF até 8 MiB e 3 páginas 
 5. Com os quatro lidos, as regras aprovam sozinhas ou mandam o caso a uma pessoa da KAMBÁ, que abre cada documento uma vez com a chave dela
    ([`../runbooks/registo-por-decidir.md`](../runbooks/registo-por-decidir.md)).
 6. O dono lê a resposta na página e por SMS, e recorre uma vez. Com um documento que se leu mal três vezes, o recurso leva-o a uma pessoa. Para voltar,
-   escreve o NIF em `/entrar/voltar` e o código que vai ao telefone do registo (KAM-538).
+   escreve o NIF em `/entrar/voltar` e o código que vai ao telefone do dono, que depois de uma troca é o novo (KAM-538, KAM-545).
 7. Depois da aprovação a mesma página continua a dizer em que ponto está a loja: em criação, à espera de vez, pronta para ligar o número, por preparar, aberta
    ou cancelada. Um SMS chama-o quando pode ligar o número e quando o registo é cancelado (KAM-538).
 

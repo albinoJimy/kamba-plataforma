@@ -171,6 +171,21 @@ export const SQL_MARCAR_TESTE_RECEBIDO = `
 `;
 
 /**
+ * Esta conversa é a do teste que o dono tem aberto (KAM-547)? Parâmetros: o tenant, a conversa e agora.
+ *
+ * A palavra do teste chegou a **esta** conversa depois de a tentativa abrir, e a janela ainda não fechou. A resposta
+ * ao «Continuar» do aviso conta pela mesma palavra. Como `kamba_app`, com contexto: lê a `onboarding_smoke` da loja.
+ */
+export const SQL_TESTE_ABERTO = `
+  SELECT EXISTS (
+    SELECT 1 FROM platform.onboarding_smoke s
+      JOIN platform.conversations v ON v.tenant_id = s.tenant_id
+     WHERE s.tenant_id = $1 AND v.id = $2 AND s.resultado = 'pendente'
+       AND s.iniciada_em <= $3 AND s.expira_em >= $3
+       AND v.teste_recebido_at >= s.iniciada_em) AS aberto
+`;
+
+/**
  * O papel do contacto que escreveu (KAM-118). Como `kamba_app`, com contexto.
  *
  * Lê-se na **mesma** transacção que abre a conversa, e com o mesmo contexto: o
