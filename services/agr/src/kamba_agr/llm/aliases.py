@@ -74,6 +74,9 @@ class Alias:
     #: O tecto de *tokens* de resposta, que vai no corpo de cada chamada
     #: (KAM-189). `None` so num papel fora de `PAPEIS_COM_TECTO`.
     max_tokens: int | None = None
+    #: A regiao pedida a cada fornecedor (KAM-565), ou `None`. Quem a pede e o
+    #: proxy; o cliente so a compara com a que a resposta diz.
+    regioes: tuple[str | None, ...] = ()
 
 
 def nome_do_grupo(alias: str, ordem: int) -> str:
@@ -99,10 +102,15 @@ def ler(pasta: Path) -> dict[str, Alias]:
     except (YamlSubsetError, OSError) as excepcao:
         raise AliasesIndisponiveis(f"{pasta / FICHEIRO}: {excepcao}") from excepcao
 
-    por_alias: dict[str, list[tuple[int, str, str]]] = {}
+    por_alias: dict[str, list[tuple[int, str, str, str | None]]] = {}
     for linha in dados.get("fornecedores") or ():
         por_alias.setdefault(str(linha["alias"]), []).append(
-            (int(linha["ordem"]), str(linha["fornecedor"]), str(linha["modelo"]))
+            (
+                int(linha["ordem"]),
+                str(linha["fornecedor"]),
+                str(linha["modelo"]),
+                linha.get("regiao"),
+            )
         )
 
     saida: dict[str, Alias] = {}
@@ -111,12 +119,12 @@ def ler(pasta: Path) -> dict[str, Alias]:
         nome = str(bruto.get("nome", ""))
         if papel not in PAPEIS:
             raise AliasesIndisponiveis(f"{nome}: papel `{papel}` fora de {PAPEIS}")
-        linhas = sorted(por_alias.get(nome, ()))
+        linhas = sorted(por_alias.get(nome, ()), key=lambda linha: linha[0])
         if not linhas or linhas[0][0] != 1:
             raise AliasesIndisponiveis(
                 f"{nome}: sem linha `ordem: 1`. E ela que fica com o nome do alias"
             )
-        fora = [f for _, f, _ in linhas if f not in FORNECEDORES_APROVADOS]
+        fora = [f for _, f, _, _ in linhas if f not in FORNECEDORES_APROVADOS]
         if fora:
             # Falha fechada no **arranque** e nao na primeira chamada: um
             # fornecedor fora do inventario e um destino nao registado, e
@@ -137,9 +145,10 @@ def ler(pasta: Path) -> dict[str, Alias]:
             nome=nome,
             papel=papel,
             timeout=int(bruto["timeout"]),
-            fornecedores=tuple(f for _, f, _ in linhas),
-            modelos=tuple(m for _, _, m in linhas),
+            fornecedores=tuple(f for _, f, _, _ in linhas),
+            modelos=tuple(m for _, _, m, _ in linhas),
             max_tokens=tecto if papel in PAPEIS_COM_TECTO else None,
+            regioes=tuple(r for _, _, _, r in linhas),
         )
 
     faltam = sorted(set(PAPEIS) - set(saida))

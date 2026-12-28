@@ -1410,7 +1410,7 @@ Testes: unit, integração, isolamento, idempotência. PR com o template §7. Co
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-001, KAM-002, KAM-010, KAM-069 |
-| Bloqueia | KAM-031, KAM-033, KAM-036, KAM-049, KAM-063, KAM-081, KAM-087, KAM-088, KAM-091, KAM-107, KAM-112, KAM-121, KAM-231, KAM-247, KAM-275, KAM-359 |
+| Bloqueia | KAM-031, KAM-033, KAM-036, KAM-049, KAM-063, KAM-081, KAM-087, KAM-088, KAM-091, KAM-107, KAM-112, KAM-121, KAM-231, KAM-247, KAM-275, KAM-359, KAM-565 |
 | Responsável sugerido | Engenheiro de Plataforma (LLM) |
 | Documentos de referência | `../docs/tecnica/02_Agent_Runtime_Verticais.md` (§13, §14), `../docs/tecnica/06_Dados_Eventos_Analytics.md` (§14, `dat.llm_call_log`), ADR-005, ADR-008, ADR-018, `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.7, §3) |
 
@@ -7896,7 +7896,7 @@ Testes: a suite do AGR e o lint_cliente.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-030, KAM-033, KAM-037 |
-| Bloqueia | KAM-363, KAM-364 |
+| Bloqueia | KAM-363, KAM-364, KAM-565 |
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../services/agr/src/kamba_agr/__main__.py` (`grafo_porta_por_ligar`, `llm_gateway_pronto`), `../services/agr/src/kamba_agr/verticais/vendedor/nos.py` (`Dependencias.classificador`, `classificador_de_guarda`, `classify`), `../services/agr/src/kamba_agr/degradacao.py`, `../docs/tecnica/02` §15.1, §8.4 |
 

@@ -463,6 +463,35 @@ class TestOConjuntoDeStaging(_ComCopia):
                     llm_config.ler(self.raiz, self.STAGING)
                 self._reescrever(self.STAGING.aliases, f"    sem_temperatura: {valor}\n", "    sem_temperatura: true\n")
 
+    def _com_regiao(self, valor: str) -> None:
+        self._reescrever(
+            self.STAGING.aliases, "    sem_temperatura: true\n", f"    sem_temperatura: true\n    regiao: {valor}\n"
+        )
+
+    def test_a_regiao_vai_so_na_linha_que_a_pede(self) -> None:
+        """KAM-565: o `inference_geo` da Anthropic, na forma que o proxy passa ao corpo."""
+        self.assertNotIn("inference_geo", self._texto(self.STAGING.config))
+        self._com_regiao("us")
+        texto = llm_config.render(llm_config.ler(self.raiz, self.STAGING), self.STAGING)
+        entrada = texto[texto.index("  - model_name: screening-nano\n"):].split("    model_info:")[0]
+        self.assertIn("      inference_geo: us\n", entrada)
+        self.assertEqual(texto.count("inference_geo"), 1)
+
+    def test_ligar_a_regiao_sem_bump_falha(self) -> None:
+        self._com_regiao("us")
+        self.assertTrue(any("versao" in a for a in llm_cli.check(self.raiz)))
+
+    def test_uma_regiao_que_nao_existe_no_fornecedor_e_recusada(self) -> None:
+        self._com_regiao("eu")
+        with self.assertRaisesRegex(llm_config.AliasesInvalidos, "regiao: eu"):
+            llm_config.ler(self.raiz, self.STAGING)
+
+    def test_a_regiao_num_fornecedor_que_a_ignora_e_recusada(self) -> None:
+        linha = "    fornecedor: openai\n"
+        self._reescrever(llm_config.ALIASES, linha, linha + "    regiao: us\n")
+        with self.assertRaisesRegex(llm_config.AliasesInvalidos, "openai"):
+            llm_config.ler(self.raiz)
+
     def test_os_precos_de_staging_passam_pelo_lint(self) -> None:
         self._reescrever(f"{self.STAGING.pasta}/precos.yaml", 'entrada: "0.10"', 'entrada: "O.10"')
         self.assertTrue(any(self.STAGING.pasta in a for a in llm_cli.check(self.raiz)))

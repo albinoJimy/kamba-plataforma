@@ -173,6 +173,15 @@ OPCOES_DO_MODELO: Final = {
     "sem_raciocinio": '      thinking: {"type": "disabled"}',
 }
 
+#: A regiao onde o fornecedor corre o modelo, por linha (KAM-565). So a
+#: Anthropic a aceita aqui, e so `us`: o `inference_geo` dela vale `us` ou
+#: `global`, e `global` e a omissao, que corre em qualquer pais. **Ausente, o
+#: gerado fica como sempre foi, e os dados podem correr fora dos EUA.** `us`
+#: custa 1,1 vezes o preco de cada *token* (o `factor_us` do `precos.yaml`).
+#: Medido na imagem fixada: o LiteLLM passa o campo ao corpo do pedido
+#: (`docs/evidencia/KAM-565.md` §2).
+REGIOES: Final = {"anthropic": ("us",)}
+
 #: Estados de um alias, no vocabulario do KAM-027 (dicionario §3.26).
 ESTADO_LIGADA: Final = "ligada"
 ESTADO_DECLARADA: Final = "declarada"
@@ -290,6 +299,11 @@ def ler(raiz: Path, conjunto: Conjunto = PROD) -> dict[str, Any]:
                 raise AliasesInvalidos(
                     f"{alias}: `{opcao}` so aceita `true`; ausente e o comportamento de sempre"
                 )
+        if "regiao" in linha and linha["regiao"] not in REGIOES.get(fornecedor, ()):
+            raise AliasesInvalidos(
+                f"{alias}: `regiao: {linha['regiao']}` nao existe em `{fornecedor}`; "
+                f"ha {REGIOES}. Escrita e ignorada, dizia que os dados ficam onde nao ficam"
+            )
 
     if conjunto.um_so_fornecedor:
         usados = sorted({str(linha.get("fornecedor", "")) for linha in dados["fornecedores"]})
@@ -400,6 +414,7 @@ def render(dados: dict[str, Any], conjunto: Conjunto = PROD) -> str:
             f"      api_key: os.environ/{nome_da_chave(fornecedor)}",
             f"      timeout: {alias['timeout']}",
             *(texto for opcao, texto in OPCOES_DO_MODELO.items() if linha.get(opcao) is True),
+            *([f"      inference_geo: {linha['regiao']}"] if "regiao" in linha else []),
             "    model_info:",
             # O `papel` e a `ordem` vao no `model_info` porque e o unico sitio
             # do esquema do proxy que aceita campos nossos, e porque e o que o
