@@ -163,6 +163,19 @@ docker logs --since 30m kamba-prod-agr-1
    medido em [`../evidencia/KAM-247.md`](../evidencia/KAM-247.md) §3).
 3. Até a decisão sair, o turno sem orçamento degrada para **N2** (motivo `budget`) e o
    cliente recebe o menu determinístico e o caminho para humano.
+4. **O alerta não diz a loja, e não há aviso antes** (a varredura dos 80% não está agendada).
+   Que lojas esgotaram, nas últimas 24 horas:
+
+   ```sql
+   SELECT tenant_id, count(*) FROM dat.llm_call_log
+    WHERE resultado = 'budget_exhausted' AND ts > now() - interval '24 hours'
+    GROUP BY tenant_id ORDER BY 2 DESC;
+   ```
+5. A chave do *screening* é uma só para todas as lojas: esgotada, os produtos novos que precisem
+   dele ficam por publicar em todas. Sobe-se com `python infra/llm/chaves.py provisionar-screening`.
+6. Depois de mudar o `precos.yaml`, em *compose*, recria-se o proxy (`up -d --force-recreate
+   litellm`): a configuração é um ficheiro montado, e sem isso ele fica com a antiga
+   (`não verificado`). Em k3s o `aplicar` já o reinicia.
 
 ### 3.4 O AGR não responde
 
@@ -209,4 +222,4 @@ comercial — o texto do RB-K01 §6 com «o assistente está a responder em modo
 | 1.1 | Novembro 2026 | **KAM-186**: o §0, ponto 1, e o §2 deixam de dizer que a porta `grafos` está por ligar. O 503 passa a ser o `saida_por_ligar` — o grafo corre e a resposta não tem Outbound a que sair —, e esse aparece no registo do AGR, ao contrário do `grafo_nao_registado`, que só vivia no corpo da resposta. | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-187**, integrado depois deste: a falta de consumidor da `wa-inbound` passa a ter a causa certa — o compose corre o `entrada.ts`, e em `prod` ele não arranca (`../identidade.md` §8, linha 2) | Equipa KAMBÁ |
 | 1.3 | Novembro 2026 | **KAM-247**: o §0, ponto 3, deixa de dizer que o LiteLLM não tem base. Tem a `kamba_litellm` (decisão do fundador de 2026-11-23, opção A1); o ponto passa a dizer como se sobe o limite e o arranque lento do proxy com base. O §3.3 e o §7 deixam de dizer que o `chaves.py` não funciona contra o compose. | Equipa KAMBÁ |
-| 1.4 | Dezembro 2026 | **KAM-567**: o §0, ponto 3, diz desde quando o tecto trava com o Haiku 5.5. | Equipa KAMBÁ (redigido por agente) |
+| 1.4 | Dezembro 2026 | **KAM-567**: o §0, ponto 3, diz desde quando o tecto trava com o Haiku 5.5, e o §3.3 como saber que loja esgotou. | Equipa KAMBÁ (redigido por agente) |

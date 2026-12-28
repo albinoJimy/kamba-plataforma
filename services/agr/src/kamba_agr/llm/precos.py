@@ -115,7 +115,13 @@ def carregar(pasta: Path) -> dict[tuple[str, str], Preco]:
             )
         except (KeyError, ArithmeticError, ValueError) as excepcao:
             raise PrecoInvalido(f"{FICHEIRO}: linha {chave} invalida: {excepcao}") from excepcao
-        if not 1 <= tabela[chave].factor_us <= 2:
+        lida = tabela[chave]
+        # A tabela e tambem a tarifa do proxy (KAM-567): a zero, os tectos de gasto nao travam.
+        if not all(t.is_finite() for t in (lida.entrada, lida.cache, lida.saida)) or (
+            lida.entrada <= 0 or lida.saida <= 0 or lida.cache < 0
+        ):
+            raise PrecoInvalido(f"{FICHEIRO}: linha {chave}: tarifa a zero, negativa ou sem valor")
+        if not 1 <= lida.factor_us <= 2:
             raise PrecoInvalido(f"{FICHEIRO}: linha {chave}: 'factor_us' fora de 1 a 2")
     if not tabela:
         raise PrecoInvalido(f"{FICHEIRO}: tabela vazia")

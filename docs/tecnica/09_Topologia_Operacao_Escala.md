@@ -288,6 +288,7 @@ O doc 11 §1 prevê «WAL archiving → MinIO (PITR 7 dias) + snapshot diário»
 | Alvo | Valor | Como se cumpre/prova |
 |---|---|---|
 | **RPO ≤ 5 min** | Típico ≤ 2 min (`archive_timeout` 60 s + envio) | Métrica «idade do último WAL arquivado»; alerta > 5 min |
+| **Ficheiros: RPO ≤ 1 h** (*proposta*, KAM-568) | Ainda sem cópia. Até uma hora de ficheiros pode faltar ao que a base restaurada refere | Contagem dos registos sem ficheiro, no ensaio de restauro |
 | **RTO ≤ 2 h** | Orçamento: detecção 10 + decisão 10 + novo *host* por IaC 30 + restauro base (BD ≤ 20 GB ≈ 30 min em 100 Mbps; 50 GB ≈ 70 min) + *replay* de WAL 10 + verificação (hash-chain, E2E) e DNS 15 ≈ **105 min** | Com BD > 40 GB o RTO de 2 h deixa de ser seguro → réplica de espera (P1) |
 | Teste de restauro | **Mensal automático** para *host* descartável (contagens, verificação da hash-chain, *smoke*); **trimestral** exercício de DR cronometrado | Resultado arquivado; falha = incidente P2 |
 
