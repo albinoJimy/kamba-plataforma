@@ -278,7 +278,8 @@ describe("o inventario deste repositorio", () => {
     // **314 em 68** com o KAM-498: os telefones inventados dos dois ensaios da loja de teste.
     // **315 em 69** com o KAM-531: o numero inventado do dono de um registo.
     // **318 em 70** com o KAM-541: os numeros inventados que a Meta diz estarem ligados a uma loja.
-    assert.equal(totalDeclarado(), 318);
+    // **326 em 70** com o KAM-552: os SMS que seguem o numero novo do dono.
+    assert.equal(totalDeclarado(), 326);
     assert.equal(INVENTARIO.length, 70);
   });
 

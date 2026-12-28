@@ -676,7 +676,7 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "packages/core-ts/tests_bd/avisos_sms.bd.test.ts",
-    ocorrencias: 12,
+    ocorrencias: 20,
     razao:
       "o numero que o dono da para SMS e o que o troca (KAM-483): a base guarda-os cifrados, e o ensaio procura-os em claro e exige zero. Sequenciais ou repetidos, e nao pertencem a ninguem que o repositorio conheca",
   },
