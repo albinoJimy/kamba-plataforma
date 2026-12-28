@@ -161,6 +161,10 @@ class TestInscricaoNaBase(ComBase):
                 "AND p.prosrc ILIKE '%%onboarding_case%%' ORDER BY 1"
             ),
             [
+                # KAM-537: a consola mostra a loja que parou antes de existir. So a executa o `kamba_breakglass`, escreve
+                # ela propria a variavel nos dois sentidos, e so sai o que a `v_lojas_por_nascer` mostra:
+                # `tests_pagamentos`, `test_as_outras_leituras_nao_passam_a_ver_registos`.
+                ("breakglass_ler",),
                 ("registo_caso_por_chave",),
                 ("registo_caso_vivo_por_nif",),
                 ("registo_casos_vivos_por_telefone",),
@@ -169,6 +173,10 @@ class TestInscricaoNaBase(ComBase):
                 # KAM-531: nao liga a variavel. Le o caso com o contexto da loja de cada caso de revisao, e so o
                 # portao do acesso de excepcao a executa.
                 ("revisao_documentos_ler",),
+                # KAM-530: a pessoa que repete ou desfaz uma loja por nascer. So a executa o
+                # `kamba_breakglass`, e o que decide sai da `review_case`, que esta variavel nao abre:
+                # `tests_pagamentos`, `test_a_base_recusa_o_que_nao_e_uma_loja_parada`.
+                ("revisao_saga_decidir",),
             ],
         )
         # E nenhuma vista lê o caso com os direitos do dono: uma vista sem

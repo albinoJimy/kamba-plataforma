@@ -1481,6 +1481,11 @@ services:
       KAMBA_CHATWOOT_URL: http://chatwoot:3000
       # KAM-448: para onde o Chatwoot manda o que uma pessoa responde, ao ligar uma loja.
       KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
+      # KAM-530: um registo aprovado chega a loja. **Desligada em producao**: so a ordem do fundador a liga. Desligada,
+      # conta quem espera e da alerta. A mensalidade do plano, em USD, fixa o tecto de IA da loja: sem ela nao se cria.
+      KAMBA_PROVISIONAMENTO: desligado
+      KAMBA_LLM_MENSALIDADE_USD_FREE: ${KAMBA_LLM_MENSALIDADE_USD_FREE:-}
+      KAMBA_LLM_CHAVES_PROJECTO: ${KAMBA_LLM_CHAVES_PROJECTO:-kamba-llm-chaves}
       # KAM-233 (decisoes do fundador de 2026-11-21, Q2 = B, e 2026-11-22, Q2b = A):
       # no fecho da fase `pendentes`, os telefones dos clientes decifrados como
       # `kamba_identity` (so o `lerEndpoints`, auditado na transaccao da decifra)
@@ -1531,6 +1536,9 @@ services:
       KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA:-}
       KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA: ${KAMBA_SECRET_DOPPLER_ATENDIMENTO_LEITURA:-}
       KAMBA_ATENDIMENTO_PROJECTO: ${KAMBA_ATENDIMENTO_PROJECTO:-}
+      # KAM-530: o de escrita do projecto das chaves de LLM (KAM-250), para a chave de cada loja nova. Opcional: sem ele
+      # nenhuma loja se cria, e o registo di-lo pelo nome.
+      KAMBA_SECRET_DOPPLER_LLM_CHAVES_ESCRITA: ${KAMBA_SECRET_DOPPLER_LLM_CHAVES_ESCRITA:-}
       KAMBA_SECRET_LITELLM_MASTER_KEY: ${KAMBA_SECRET_LITELLM_MASTER_KEY:?do cofre (KAM-010)}
       KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN: ${KAMBA_SECRET_CHATWOOT_PLATFORM_TOKEN:?do cofre (KAM-010)}
       KAMBA_LOTE_IDENTITY_DB_URL: ${KAMBA_LOTE_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}

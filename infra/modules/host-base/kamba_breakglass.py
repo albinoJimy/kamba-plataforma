@@ -66,8 +66,9 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
                e quem decide nao pode partilhar com ninguem o que corre antes
                da decisao. A linha da chave traz tambem o codigo da pessoa
                (`pagamentos:<pessoa>`): e ele que a base recebe, e duas chaves
-               da mesma pessoa levam o mesmo. Decide tambem os nomes e se
-               uma loja fica limitada (KAM-529), e marca como vistas as anomalias
+               da mesma pessoa levam o mesmo. Decide tambem os nomes, se
+               uma loja fica limitada (KAM-529) e se uma loja que parou antes de
+               nascer se repete ou se desfaz (KAM-530), e marca como vistas as anomalias
                dos pagamentos (KAM-533).
     nomes      so aprovar ou recusar o nome de um produto que ficou por rever
                (KAM-503): a mesma consola, e basta uma pessoa. A linha da chave
@@ -101,7 +102,7 @@ escreve as tres accoes de *break-glass* na cadeia de plataforma, e liga pelas
 ligacoes que a base reserva (`reserved_connections`, KAM-308): com as dos
 servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
 tambem as decisoes de pagamento, desde a `0151` a dos nomes (KAM-503) e desde a
-`0163` a das limitacoes (KAM-529), desde a `0173` marca as anomalias vistas (KAM-533), e mais ninguem as executa. Continua sem ler nem
+`0163` a das limitacoes (KAM-529), desde a `0171` a das lojas por nascer (KAM-530, KAM-537), desde a `0173` marca as anomalias vistas (KAM-533), e mais ninguem as executa. Continua sem ler nem
 escrever tabela nenhuma.
 
 ## Estado
@@ -180,6 +181,9 @@ ACCOES_DE_PAGAMENTOS = {
     "limitar": "limitar <id>                uma pessoa; limita a loja, ou mante-na limitada",
     "anomalias": "anomalias                   o que a verificacao dos pagamentos encontrou e ninguem viu",
     "anomalia-vista": "anomalia-vista <id>         uma pessoa; so diz que a viu, nao muda o pagamento",
+    "por-nascer": "por-nascer                  as lojas aprovadas que pararam antes de nascer",
+    "repetir-loja": "repetir-loja <id>           uma pessoa; tenta outra vez criar a loja",
+    "desfazer-loja": "desfazer-loja <id>          uma pessoa; cancela o registo e apaga o que se criou",
     **ACCOES_DE_NOMES,
 }
 ACCOES_DE_DOCUMENTOS = {
@@ -1264,13 +1268,16 @@ SQL_DECIDIR = {
     "pedir-documento": _NA_LOJA.format(_CASO.format("pedir_info")),
     # O `prova` leva o SHA-256 da chave, e nunca a chave.
     "abrir": _NA_LOJA.format("platform.revisao_documentos_abrir(:'alvo'::uuid, decode(:'prova', 'hex'), :'pessoa')"),
+    "repetir-loja": _NA_LOJA.format("platform.revisao_saga_decidir(:'alvo'::uuid, 'repetir', :'motivo', :'pessoa')"),
+    "desfazer-loja": _NA_LOJA.format("platform.revisao_saga_decidir(:'alvo'::uuid, 'desfazer', :'motivo', :'pessoa')"),
 }
 #: A lista onde se procura a loja do que se decide.
 ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", "descartar": "mortos",
              "aprovar-nome": "nomes", "recusar-nome": "nomes",
              "nao-limitar": "limitacoes", "limitar": "limitacoes", "anomalia-vista": "anomalias",
              "abrir": "documentos", "aprovar-caso": "documentos", "recusar-caso": "documentos",
-             "pedir-documento": "documentos"}
+             "pedir-documento": "documentos",
+             "repetir-loja": "por-nascer", "desfazer-loja": "por-nascer"}
 
 #: O que se diz de cada desfecho da base.
 DESFECHOS = {
@@ -1358,6 +1365,15 @@ DESFECHOS = {
         "neste caso nao se pede um documento, e nada mudou: ou e um recurso, ou nao e dos documentos.",
     "registo_incompleto":
         "falta pelo menos um dos quatro documentos, e nada mudou. Peca-o com `pedir-documento`.",
+    # revisao_saga_decidir
+    "loja_a_repetir":
+        "a repetir: dentro de minutos o passo que parou volta a tentar-se tres vezes. Se parar outra vez, volta a "
+        "aparecer em `por-nascer`.",
+    "loja_a_desfazer":
+        "cancelado: dentro de minutos apaga-se a chave, a conta de atendimento e os segredos que se criaram. O dono "
+        "nao e avisado: diga-lho. Para abrir a loja, tem de se registar outra vez.",
+    "loja_por_nascer_ja_decidida": "isto ja foi decidido, ou a loja ja seguiu, e nada mudou.",
+    "loja_por_nascer_desconhecida": "nao ha nenhuma loja parada com este id. `por-nascer` mostra as que estao.",
     # as tres que pedem duas pessoas, e um caso de risco alto
     "falta_outra_pessoa":
         "a sua aprovacao ficou registada, e nada mudou ainda: falta outra pessoa, com a chave dela. A sua nao "
@@ -1370,6 +1386,7 @@ FEITOS = (
     "limitacao_levantada", "limitacao_mantida", "limitacao_dispensada", "limitacao_decidida",
     "anomalia_vista",
     "documento_aberto", "registo_aprovado", "registo_recusado", "registo_documento_pedido",
+    "loja_a_repetir", "loja_a_desfazer",
 )
 
 #: Cada anomalia, em palavras de quem a le. O que fazer com ela esta em `docs/runbooks/anomalia-de-pagamento.md`.
@@ -1409,7 +1426,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     partes = resto.split()
     if accao_ not in ACCOES_DA_CONSOLA:
         raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
-    if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes", "anomalias", "documentos"):
+    if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes", "anomalias", "documentos", "por-nascer"):
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
@@ -1440,7 +1457,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     motivo = perguntar_a_pessoa("motivo: ").strip()
     # O motivo de um nome ou de um recurso fica na `regra` da decisao, que leva 120.
     # O de um registo fica la com o documento que se pede.
-    maximo = 120 if ONDE_ESTA.get(accao_) in ("nomes", "limitacoes") else 100 if accao_ in ACCOES_DE_DOCUMENTOS else 300
+    maximo = 120 if ONDE_ESTA.get(accao_) in ("nomes", "limitacoes", "por-nascer") else 100 if accao_ in ACCOES_DE_DOCUMENTOS else 300
     if not 5 <= len(motivo) <= maximo or _NOVE_ALGARISMOS.search(motivo):
         raise PedidoInvalido(f"o motivo leva 5 a {maximo} letras, e nem telefone nem IBAN")
     return PedidoDeAccao(accao_, dados=(loja, alvo, motivo, prova))
@@ -1477,7 +1494,8 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                  "retidos": "nao ha pagamentos retidos.", "paradas": "nada parado.",
                  "mortos": "nenhum payment.* na fila de mortos.", "nomes": "nenhum nome por rever.",
                  "limitacoes": "nenhuma loja a espera.", "anomalias": "nenhuma anomalia por ver.",
-                 "documentos": "nenhum registo a espera de uma pessoa."}[o_que]]
+                 "documentos": "nenhum registo a espera de uma pessoa.",
+                 "por-nascer": "nenhuma loja parada antes de nascer."}[o_que]]
     if o_que == "lojas":
         return [f"{l['loja']}  {l['estado']}  {l['nome']}" for l in linhas]
     linhas = sorted(linhas, key=lambda l: -l["segundos"])
@@ -1517,6 +1535,9 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                    else "nao esta limitada: tem vendas pagas que nao deu por entregues")
                 + ". Sinais nos ultimos 180 dias: "
                 + (", ".join(f"{n} {t}" for t, n in sorted(l["sinais"].items())) or "nenhum") for l in linhas]
+    if o_que == "por-nascer":
+        return [f"{l['id']}  ha {_idade(l['segundos'])}  parou em {l['passo']}, causa {l['causa']}\n"
+                f"    loja {l['loja']} ({_limpo(l['nome'])})" for l in linhas]
     return [f"{l['id']}  ha {_idade(l['segundos'])}  {l['tipo']}  {l['consumidor']}  {l['falha'] or '-'}\n"
             f"    loja {l['loja']} ({l['nome']}){aprovou(l)}" for l in linhas]
 
@@ -1553,6 +1574,7 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                                      "mortos": "desconhecida", "nomes": "nome_desconhecido",
                                      "limitacoes": "limitacao_desconhecida",
                                      "anomalias": "anomalia_desconhecida",
+                                     "por-nascer": "loja_por_nascer_desconhecida",
                                      "documentos": "documento_desconhecido" if pedido.accao == "abrir"
                                      else "registo_desconhecido"}[ONDE_ESTA[pedido.accao]]])
                     return 1

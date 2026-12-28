@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.32 |
+| Versão | 1.33 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -54,7 +54,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`atendimento-por-configurar.md`](atendimento-por-configurar.md). O KAM-448 acrescentou o
 [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), um procedimento sem alerta, e o KAM-533 o
 [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), e o KAM-531 o
-[`registo-por-decidir.md`](registo-por-decidir.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`registo-por-decidir.md`](registo-por-decidir.md), e o KAM-530 o
+[`loja-por-nascer.md`](loja-por-nascer.md), com dois. **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -229,6 +230,8 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `antivirus_assinaturas_antigas` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; a semana é *proposta* |
 | `registos_por_medir` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; os 15 min são *proposta* |
 | `antivirus_sem_resposta` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; os 15 min são *proposta* |
+| `loja_aprovada_por_nascer` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; a severidade, a meia hora e os dez minutos são *proposta* |
+| `lojas_por_nascer_por_medir` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; os 15 min são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -361,3 +364,4 @@ procedimento.
 | 1.30 | Dezembro 2026 | **KAM-533**: as quatro regras das anomalias de pagamento, com o [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.31 | Dezembro 2026 | **KAM-441**: sete regras dos avisos da Meta, três no [`RB-K04`](RB-K04-quality-rating-vermelho.md) e quatro no [`RB-K06`](RB-K06-token-ou-ligacao-invalidados.md), que saem da lista B. | Equipa KAMBÁ (redigido por agente) |
 | 1.32 | Dezembro 2026 | **KAM-531**: as cinco regras dos registos das lojas novas e do antivírus, com o [`registo-por-decidir.md`](registo-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.33 | Dezembro 2026 | **KAM-530**: as duas regras das lojas aprovadas que não nascem, com o [`loja-por-nascer.md`](loja-por-nascer.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
