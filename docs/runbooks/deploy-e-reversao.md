@@ -172,6 +172,9 @@ calcula as diferenças contra um lock que já não descreve o que está a correr
 3. Se a réplica não arranca nem com a imagem anterior, o problema não é a release:
    é o *host*, a base ou um segredo. RB-K08 para a base, RB-K07 para segredos.
 4. Fechar com o *post-mortem*, e com o *lock* que ficou a correr escrito nele.
+5. O alerta `reversao_falhou` fecha-se sozinho na primeira instalação do *job* que acabe em `implantado` (KAM-562). Um conserto
+   à mão não o fecha, nem um `release staging` corrido fora do cluster, que não chega ao Alertmanager: sem instalação nova, apaga-se 24 h depois de aceso. Se o registo dela disser
+   `o alerta reversao_falhou nao se fechou`, a release está bem e o alerta fica até à instalação boa seguinte ou às 24 h.
 
 ## 5. O *smoke* e a guarda
 
@@ -371,7 +374,7 @@ No cluster, um `CronJob` no espaço `kamba-release` corre o `python -m release p
    gate 16**;
 5. grava o desfecho no `ConfigMap` `kamba-release` de `kamba-staging`;
 6. se o desfecho é `reversao_falhou`, emite o alerta `reversao_falhou` (P1, §4.2) ao
-   Alertmanager de `staging`.
+   Alertmanager de `staging`. Se é `implantado`, quem fecha esse alerta é o `release staging` da própria release (§4.2).
 
 Um *digest* já tentado não se repete, nem depois de uma falha transitória: para repetir,
 apagam-se as chaves `digest` **e** `corrida` desse `ConfigMap` (só com a `digest`, a frescura
@@ -483,7 +486,7 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | O fio ponta a ponta contra o `meta-sim` | O `worker-canal` monta o cliente da Graph sem base configurável (`clienteDaGraphPorCanal({ cofre })`), pelo que uma resposta sai sempre para `graph.facebook.com`. Tornar a base configurável é uma porta de saída nova — eixo de segurança, decisão a tomar antes | coordenação / fundador |
 | Gate 15 ao número real (≤ 15 s, p95 de 20) | Não há número de teste da app Meta de *staging* | KAM-102 |
 | `paga` via sandbox ProxyPay | Credenciais do sandbox | KAM-056 |
-| Alerta para `reversao_falhou` | Escrito no `puxar` (§6.4); por medir no cluster, porque o *job* ainda não está instalado | KAM-328 |
+| Alerta para `reversao_falhou` | Aceso pelo `puxar` (§6.4) a 2026-12-28 (INDÍCIO: relato de quem instalou); fecha-se na instalação boa seguinte (§4.2), por ver em `staging` | KAM-328, KAM-562 |
 | O gatilho automático `merge → staging` | Escrito (§6.4): o *workflow* e o *job* que puxa. Falta a primeira corrida em `main`, a visibilidade dos pacotes (o fundador) e a instalação do *job* (o operador, dito antes à coordenação) | KAM-328 |
 | O *smoke* em `staging` | A guarda aborta sem as listas de produção, e o fundador decidiu a 2026-12-09 mantê-la assim (§5) | o fundador, ao criar o projecto `prod` do cofre |
 
@@ -511,3 +514,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.8 | Dezembro 2026 | O KAM-522 no §6.4: a conta que instala passa a ler o nome público | Equipa KAMBÁ |
 | 1.9 | Dezembro 2026 | O KAM-446 no §3.1: quando se corre o `segredos` completo, e o que fazer antes de voltar a uma versão que pedia uma chave a mais | Equipa KAMBÁ |
 | 1.10 | Dezembro 2026 | O KAM-560 nos §3.1 e §4.2: a reversão repõe todos os `ConfigMap` que a release mudou, e como se repõem à mão | Equipa KAMBÁ |
+| 1.11 | Dezembro 2026 | O KAM-562 nos §4.2, §6.4 e §7: uma instalação que acaba em `implantado` fecha o alerta `reversao_falhou` | Equipa KAMBÁ |

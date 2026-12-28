@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime
+import http.client
 import io
 import json
 import subprocess
@@ -12,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from k3s_staging import aplicar, gerar
-from release import cli, staging
+from release import cli, puxar, staging
 from release.rolling import PRAZO_DE_REVERSAO_S
 
 QUEBRADA = "registo/gwy@sha256:" + "b" * 64
@@ -520,8 +522,44 @@ class TestCli(unittest.TestCase):
                                  ("falhou_antes_dos_servicos", 1)):
             with self.subTest(estado=estado), mock.patch.object(
                 staging, "implantar", return_value=staging.Desfecho(estado, [])
-            ), contextlib.redirect_stdout(io.StringIO()):
+            ), mock.patch.object(puxar, "alertar") as alertar, contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(cli.main(argumentos), esperado)
+                # KAM-562: so uma instalacao boa fecha o alerta.
+                self.assertEqual(alertar.call_count, estado == "implantado")
+
+    def implantado(self, **alertar) -> tuple[int, list[str], mock.Mock]:
+        saida = io.StringIO()
+        with mock.patch.object(staging, "implantar", return_value=staging.Desfecho("implantado", [])), \
+                mock.patch.object(puxar, "alertar", **alertar) as pedido, contextlib.redirect_stdout(saida):
+            codigo = cli.main(["staging", "--ambiente", "staging", "--kubeconfig", "k", "--contexto", "c"])
+        return codigo, saida.getvalue().splitlines(), pedido
+
+    def test_uma_instalacao_boa_fecha_o_alerta_que_a_anterior_acendeu(self):
+        """KAM-562: a 2026-12-28 o alerta ficou aceso horas depois de a release seguinte ficar bem."""
+        _, linhas, pedido = self.implantado()
+        ((url, corpo), _) = pedido.call_args
+        agora = datetime.datetime.now(datetime.timezone.utc)
+        (aceso,) = json.loads(puxar.alerta("d", "c", agora, "x"))
+        (fechado,) = json.loads(corpo)
+        self.assertEqual(url, puxar.ALERTMANAGER)
+        self.assertEqual(fechado["labels"], aceso["labels"])
+        # Escritas a mao: a versao instalada do `puxar` acende com estas, e nao com as da release.
+        self.assertEqual(fechado["labels"], {
+            "alertname": "reversao_falhou", "severity": "P1", "componente": "release", "ambiente": "staging",
+        })
+        inicio, fim = (datetime.datetime.fromisoformat(fechado[c]) for c in ("startsAt", "endsAt"))
+        self.assertLess(inicio, fim)
+        self.assertLessEqual(fim, agora)
+        self.assertEqual(json.loads(linhas[-1])["estado"], "implantado")
+
+    def test_um_alertmanager_que_nao_responde_nao_falha_a_instalacao(self):
+        for erro in (OSError("recusada"), TimeoutError(), http.client.BadStatusLine("x")):
+            with self.subTest(type(erro).__name__):
+                codigo, linhas, _ = self.implantado(side_effect=erro)
+                self.assertEqual(codigo, 0)
+                # A ultima linha e a que o `puxar` le.
+                self.assertEqual(json.loads(linhas[-1])["estado"], "implantado")
+                self.assertTrue(any("nao se fechou" in linha for linha in linhas))
 
 
 if __name__ == "__main__":
