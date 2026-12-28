@@ -63,6 +63,19 @@ SO_EM_STAGING = {
 }
 #: O sossego antes da limpeza: em `staging` cobre um consumidor atrasado; aqui a base deita-se fora.
 SOSSEGO_AQUI = 2
+#: Os dois minutos do `TECTO_DA_ESPERA_S` do AGR, e mais um para a mensagem sair.
+ESPERA_DO_QUE_SAI = 180
+#: Os avisos destes contactos, das conversas e das encomendas deles, que um consumidor subscrito ainda nao tratou.
+SQL_POR_SAIR = """
+SELECT s.consumer, o.tipo
+  FROM platform.events_outbox o
+  JOIN platform.evt_subscricoes s ON s.tipo = o.tipo AND s.activo AND o.envelope->'finalidades' ? s.finalidade
+ WHERE EXISTS (SELECT 1 FROM (SELECT unnest(%s::text[]) AS id
+                              UNION ALL SELECT id::text FROM platform.conversations WHERE contact_id::text = ANY(%s)
+                              UNION ALL SELECT id::text FROM platform.orders_mirror WHERE contact_id::text = ANY(%s)) d
+                WHERE strpos(o.envelope::text, d.id) > 0)
+   AND NOT EXISTS (SELECT 1 FROM platform.events_consumed c WHERE c.consumer = s.consumer AND c.event_id = o.event_id)
+"""
 #: A volta dos lembretes corre de segundos em segundos, e nao de cinco em cinco minutos.
 ESPERA_DO_JOB_AQUI = 60
 TEMPO_DE_UM_GUIAO = 300
@@ -209,6 +222,20 @@ def _ensaio(nome: str):
     return correr
 
 
+def _sem_nada_por_sair(self, contactos: list[str]) -> None:
+    """As instrucoes para pagar esperam pela resposta anterior ate dois minutos (KAM-492), e a medicao acaba antes. Uma que
+    saia depois de se marcar o contacto como recusado e aceite pelo WhatsApp falso, e ele volta a ser um telefone.
+
+    Procuram-se tambem pela encomenda: o evento das instrucoes nao diz de quem e, e o `SQL_POR_TRATAR` nao o via."""
+    fim, limpo = time.monotonic() + ESPERA_DO_QUE_SAI, None
+    while limpo is None or time.monotonic() - limpo < SOSSEGO_AQUI:
+        faltam = _PILHA.ler(SQL_POR_SAIR, contactos, contactos, contactos)
+        limpo = None if faltam else limpo or time.monotonic()
+        if faltam and time.monotonic() >= fim:
+            self.fail(f"ao fim de {ESPERA_DO_QUE_SAI} s ha avisos por tratar: {faltam[:5]}")
+        time.sleep(0.5)
+
+
 def _as_antigas_fecham_se(self) -> None:
     """Uma medicao de antes do KAM-528 deixa uma encomenda paga. So se entrega quando a Graph recusou o contacto dela."""
     self.correr_o_texto("pagamento", trocar(guiao_de("pagamento"), r"^AO_FIM.append\(entregar_o_pago\)$", ""))
@@ -222,6 +249,7 @@ def _as_antigas_fecham_se(self) -> None:
     mensagens = "UPDATE platform.outbound_messages SET state = %s, error_code = %s WHERE contact_id::text = ANY(%s) RETURNING id"
     # O WhatsApp falso aceita tudo, como o de um telefone verdadeiro.
     self.assertEqual(ficticias(), {False})
+    _sem_nada_por_sair(self, contactos)
     uma = _PILHA.ler(mensagens, "failed", 100, contactos)[0][0]
     self.assertEqual(ficticias(), {True})
     for estado, codigo in (("delivered", None), ("failed", 131030)):
@@ -244,8 +272,9 @@ def _as_antigas_fecham_se(self) -> None:
     ((deixado,),) = por_confirmar()
     self.assertIn('"recusadas": 0', self.correr_o_texto("encomendas_de_ensaio", fechar))
     self.assertEqual(por_confirmar(), [[deixado]], "o de um telefone nao se recusa")
-    _PILHA.ler("UPDATE platform.outbound_messages SET state = 'failed', error_code = 100 WHERE contact_id = "
-               "(SELECT contact_id FROM platform.orders_mirror WHERE id::text = %s) RETURNING id", deixado)
+    ((contacto,),) = _PILHA.ler("SELECT contact_id::text FROM platform.orders_mirror WHERE id::text = %s", deixado)
+    _sem_nada_por_sair(self, [contacto])
+    _PILHA.ler(mensagens, "failed", 100, [contacto])
     self.assertIn('"recusadas": 1', self.correr_o_texto("encomendas_de_ensaio", fechar))
     self.assertEqual(por_confirmar(), [])
 
