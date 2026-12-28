@@ -3200,6 +3200,31 @@ INVENTARIO["content_items"] = {
     "entregue_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: O pedido para devolver a loja ao dono que perdeu o telemovel (KAM-556). Sem telefone e sem codigo.
+INVENTARIO["owner_recovery"] = {
+    "recovery_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "estado": ("text", NAO, "'aberta'::text", "nao — lista fechada de cinco"),
+    "aberta_por": ("text", NAO, None, "o codigo de quem abriu, como no `audit_log`; nunca um nome verdadeiro"),
+    "motivo": ("text", NAO, None, "texto da pessoa da KAMBA; a consola recusa um telefone ou um IBAN"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "expira_em": ("timestamp with time zone", NAO, None, "nao"),
+    "primeira_por": ("text", SIM, None, "o codigo de quem confirmou"),
+    "primeira_prova": ("text", SIM, None, "nao — lista fechada de duas"),
+    "primeira_nota": ("text", SIM, None, "texto da pessoa da KAMBA"),
+    "primeira_sha256": ("bytea", SIM, None, "nao — SHA-256 de metade de um codigo aleatorio, nunca a metade"),
+    "primeira_em": ("timestamp with time zone", SIM, None, "nao"),
+    "segunda_por": ("text", SIM, None, "o codigo de quem confirmou"),
+    "segunda_prova": ("text", SIM, None, "nao — lista fechada de duas"),
+    "segunda_nota": ("text", SIM, None, "texto da pessoa da KAMBA"),
+    "segunda_sha256": ("bytea", SIM, None, "nao — SHA-256 de metade de um codigo aleatorio, nunca a metade"),
+    "segunda_em": ("timestamp with time zone", SIM, None, "nao"),
+    "avisado_em": ("timestamp with time zone", SIM, None, "nao"),
+    "parada_por": ("text", SIM, None, "o codigo de quem parou"),
+    "parada_nota": ("text", SIM, None, "texto da pessoa da KAMBA"),
+    "decidido_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: A troca de telefone do dono (KAM-223). **Sem telefone em claro**: os dois
 #: numeros vao pelo HMAC com o *pepper* da inscricao (ADR-010), e o desafio
 #: do OTP guarda o HMAC do codigo, nunca o codigo.
@@ -4843,6 +4868,8 @@ class TestInventario(ComBase):
                         "agent_messages_conversation_fk",
                         "owner_phone_changes_tenant_fk",
                         "owner_phone_changes_contact_fk",
+                        # KAM-556 (revisao do dono sem o telemovel): so a loja, sem cascata.
+                        "owner_recovery_tenant_fk",
                         "refund_cases_tenant_fk",
                         "refund_cases_charge_fk",
                         "fraud_signals_tenant_fk",
@@ -5181,6 +5208,8 @@ class TestInventario(ComBase):
             # Perde-lo deixava duas replicas abrirem duas trocas, e a segunda
             # conclusao movia o papel outra vez.
             "owner_phone_changes_viva_uq": True,
+            # KAM-556: um pedido vivo por loja. Perde-lo dava duas voltas ao mesmo tempo, com quatro metades soltas.
+            "owner_recovery_viva_uq": True,
             # KAM-545: a entrada, pela loja e pelo telefone. So velocidade.
             "owner_phone_changes_feitas_idx": False,
             "owner_phone_changes_telefone_idx": False,
@@ -6164,6 +6193,23 @@ class TestInventario(ComBase):
                     "owner_phone_changes_pedido_ck",
                     "owner_phone_changes_pkey",
                     "owner_phone_changes_telefone_hmac_ck",
+                    # ---------- KAM-556 (revisao do dono sem o telemovel)
+                    #
+                    # Os dominios, a confirmacao inteira ou nenhuma, a segunda pessoa diferente da primeira, e nada
+                    # confirmado sem ela.
+                    "owner_recovery_aberta_por_ck",
+                    "owner_recovery_confirmada_ck",
+                    "owner_recovery_estado_ck",
+                    "owner_recovery_parada_por_ck",
+                    "owner_recovery_pkey",
+                    "owner_recovery_primeira_ck",
+                    "owner_recovery_primeira_por_ck",
+                    "owner_recovery_primeira_prova_ck",
+                    "owner_recovery_primeira_sha256_ck",
+                    "owner_recovery_segunda_ck",
+                    "owner_recovery_segunda_por_ck",
+                    "owner_recovery_segunda_prova_ck",
+                    "owner_recovery_segunda_sha256_ck",
                     # ---------- KAM-121 (revisao do social do dono)
                     #
                     # O perfil: a chave e a forma de cada campo. O calendario:

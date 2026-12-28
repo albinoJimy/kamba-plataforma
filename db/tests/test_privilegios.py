@@ -1714,6 +1714,20 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: O pedido do dono sem o telemovel (KAM-556). Quem o escreve sao as funcoes do portao; o `kamba_identity` le e muda por
+#: coluna, e o lote so o apaga na purga.
+ESPERADO_POR_TABELA["owner_recovery"] = {
+    "kamba_app": set(),
+    "kamba_batch": {"DELETE"},
+    "kamba_resolver": set(),
+    "kamba_identity": set(),
+    "kamba_audit": set(),
+    "kamba_agr": set(),
+    "kamba_pay_hooks": set(),
+    "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+    "public": set(),
+}
+
 #: A inscricao na base (KAM-236). As tres sao **da aplicacao**: o
 #: `onboarding-web` le e escreve como `kamba_app`, com o `INSERT` e o `UPDATE`
 #: por coluna no desafio e nas revogacoes (ver `COLUNAS_POR_PAPEL`), e
@@ -3538,6 +3552,10 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "onboarding_aviso", "SELECT"): {"id", "onboarding_id", "tenant_id", "enviado_at"},
     ("kamba_app", "onboarding_aviso", "UPDATE"): {"enviado_at"},
     ("kamba_batch", "kyc_acesso", "UPDATE"): {"usado_at"},
+    # KAM-556 (revisao do dono sem o telemovel). Nem as pessoas, nem as notas, nem os resumos das metades.
+    ("kamba_identity", "owner_recovery", "SELECT"): {"recovery_id", "tenant_id", "estado", "expira_em", "avisado_em"},
+    ("kamba_identity", "owner_recovery", "UPDATE"): {"estado", "expira_em", "avisado_em", "decidido_at"},
+    ("kamba_batch", "owner_recovery", "SELECT"): {"tenant_id"},
     # KAM-545: o que decide a entrada. Nem o desafio, nem o numero antigo, e nenhuma escrita.
     ("kamba_app", "owner_phone_changes", "SELECT"): {
         "change_id", "tenant_id", "telefone_hmac", "estado", "decidido_at", "telefone_enc",
@@ -3714,6 +3732,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     # trocar o numero depois de o codigo o ter provado.
     "agent_messages",
     "owner_phone_changes",
+    # KAM-556: um `GRANT UPDATE (segunda_por)` a mais dispensava a segunda pessoa.
+    "owner_recovery",
     # KAM-121: as tres do social do dono tem `INSERT` e `UPDATE` por coluna. Um
     # `GRANT UPDATE (is_ai_generated)` a mais deixava apagar a marca de IA.
     "brand_profile",
@@ -4689,6 +4709,12 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.anomalia_marcar_vista": {"kamba_breakglass"},
     "platform.confirmadores_das_anomalias": {"kamba_batch"},
     "platform.projeccoes_divergentes": {"kamba_batch"},
+    # KAM-556: duas pessoas devolvem a loja ao dono, e so quem lhe troca o numero procura o codigo.
+    "platform.dono_recuperacoes_ler": {"kamba_breakglass"},
+    "platform.dono_recuperacao_abrir": {"kamba_breakglass"},
+    "platform.dono_recuperacao_confirmar": {"kamba_breakglass"},
+    "platform.dono_recuperacao_parar": {"kamba_breakglass"},
+    "platform.dono_recuperacao_procurar": {"kamba_identity"},
     "platform.revisao_documentos_ler": {"kamba_breakglass"},
     "platform.revisao_documentos_abrir": {"kamba_breakglass"},
     "platform.revisao_documentos_decidir": {"kamba_breakglass"},

@@ -836,11 +836,14 @@ class TestDocumentosDaLoja(ComServico):
         codigo = self.do_codigo(f"sms:{tenant}", guardado)
         self.assertEqual(self.pedir("POST", "/painel/avisos/confirmar", {"codigo": codigo}, sessao)[0], 200, self.web.diagnostico())
 
-    def pedir_troca(self, sessao: str, novo: str) -> None:
-        self.sem_codigos()
-        # A versao da chave com que o processo procura contactos: em instalacao, poe-na a cerimonia das chaves.
+    def com_a_chave_dos_contactos(self) -> None:
+        """A versao da chave com que o processo procura contactos: em instalacao, poe-na a cerimonia das chaves."""
         self.cursor().execute("INSERT INTO platform.hmac_key_versions (kid, estado) SELECT 'k-entrada', 'actual' "
                               "WHERE NOT EXISTS (SELECT 1 FROM platform.hmac_key_versions WHERE estado = 'actual')")
+
+    def pedir_troca(self, sessao: str, novo: str) -> None:
+        self.sem_codigos()
+        self.com_a_chave_dos_contactos()
         self.assertEqual(self.pedir("POST", "/painel/telefone", {"telefone": novo}, sessao)[0], 200, self.web.diagnostico())
         codigo = self.do_codigo(*self.uma("SELECT desafio_chave, desafio_hmac FROM platform.owner_phone_changes "
                                           "WHERE telefone_hmac = %s AND estado = 'pedida'", self.do_telefone(novo)))
@@ -908,3 +911,68 @@ class TestDocumentosDaLoja(ComServico):
             self.assertEqual([self.troca(sessao), self.pedir("GET", "/api/documentos", dono=de_volta)[0]], [200, 200])
             self.assertEqual(self.pedir("GET", "/api/documentos", dono=do_registo)[0], 403)
             self.assertEqual(self.pedir("GET", "/painel/entrar", dono=do_registo)[0], 401)
+
+    # ------------------------------------------------------------------ sem o telemovel antigo (KAM-556)
+
+    def ver_o_bilhete(self, pessoa: str, documento: str) -> bytes:
+        [chave] = re.findall(r"/entrar/documento#([A-Za-z0-9_-]{43})", self.docs(pessoa, f"abrir {documento}", aplicar=False))
+        codigo, lido, _ = self.pedir("POST", "/api/documento-aberto", {"chave": chave})
+        self.assertEqual(codigo, 200, self.lote.diagnostico())
+        return lido
+
+    def recuperar(self, metades: list[str], numero: str, rede: str = "10.0.0.8", **campos) -> tuple[int, dict]:
+        return self.pedir("POST", "/api/recuperar", {"metade_1": metades[0], "metade_2": metades[-1], "telefone": numero, **campos},
+                          rede=rede)[:2]
+
+    def test_o_dono_sem_o_telemovel_volta_a_entrar(self) -> None:
+        """Da consola a entrada com o numero novo: duas pessoas, o bilhete guardado, as 72 horas e o aviso ao antigo."""
+        registo, dono, papel = self.registar()
+        self.enviar(dono, "bi", papel("bi"))
+        self.cursor().execute("INSERT INTO platform.tenants (id, tipo, nome, estado) SELECT tenant_id, 'pme', 'Loja', 'onboarding' "
+                              "FROM platform.onboarding_case WHERE id = %s", (registo,))
+        self.por_a_fase(registo, "activo")
+        loja = self.uma("SELECT tenant_id::text FROM platform.onboarding_case WHERE id = %s", registo)
+        bilhete = self.uma("SELECT id::text FROM platform.kyc_check WHERE onboarding_id = %s AND doc_tipo = 'bi'", registo)
+        antigo, novo = f"+2449{papel.semente:08d}", f"+2449{secrets.randbelow(10**7) + 6 * 10**7:08d}"
+        ladrao, _ = self.entrar_no_painel(antigo)
+        # Enquanto ninguem abre o pedido, o bilhete de uma loja aberta nao se ve.
+        self.docs("ana", f"abrir {bilhete}", codigo_certo=1, aplicar=False)
+        self.docs("ana", f"abrir-recuperacao {loja}", "perdeu o telemovel na viagem", aplicar=False)
+        pedido = self.uma("SELECT recovery_id::text FROM platform.owner_recovery WHERE tenant_id = %s", loja)
+        metades = []
+        for pessoa in ("ana", "rui"):
+            self.docs(pessoa, f"confirmar-dono {pedido}", "presencial", "trouxe o bilhete original", codigo_certo=1, aplicar=False)
+            self.ver_o_bilhete(pessoa, bilhete)
+            texto = self.docs(pessoa, f"confirmar-dono {pedido}", "presencial", "trouxe o bilhete original", aplicar=False)
+            metades += re.findall(r"[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}", texto)
+        self.assertEqual(len(metades), 2)
+        # O relogio da base pode ir a frente um segundo do do processo, e o corte e por segundo inteiro.
+        self.assertTrue(esperar_por(lambda: self.troca(ladrao) == 401, 5), "quem ficou com o telemovel continua no painel")
+        codigo, pagina, _ = self.pedir("GET", "/entrar/recuperar")
+        self.assertEqual((codigo, "/api/recuperar" in pagina.decode()), (200, True))
+        self.sem_codigos()
+        self.com_a_chave_dos_contactos()
+        self.assertEqual(self.recuperar([metades[0], metades[0]], novo), (401, {"erro": "metades"}))
+        self.assertEqual(self.recuperar([m.lower().replace("-", " ") for m in metades], novo), (200, {"estado": "codigo"}),
+                         self.web.diagnostico())
+        self.assertEqual(self.para_onde_foi(), [self.do_telefone(novo)])
+        codigo = self.do_codigo(*self.uma("SELECT desafio_chave, desafio_hmac FROM platform.owner_phone_changes "
+                                          "WHERE telefone_hmac = %s AND estado = 'pedida'", self.do_telefone(novo)))
+        estado, lido = self.recuperar(metades, novo, codigo=codigo)
+        self.assertEqual((estado, lido.get("estado")), (200, "pendente"), f"{lido}{self.web.diagnostico()}")
+        self.assertIn("painel_troca_aviso_enviado", self.web.diagnostico())
+        self.assertIsNotNone(self.uma("SELECT avisado_em FROM platform.owner_recovery WHERE recovery_id = %s", pedido))
+        # Antes das 72 horas o numero novo nao entra, mesmo com o prazo da troca passado: contam desde o aviso.
+        self.passar_72_horas(novo)
+        self.assertEqual(self.recuperar(metades, novo)[1]["estado"], "pendente")
+        self.assertEqual(self.entrar_no_painel(novo), (None, []))
+        self.cursor().execute("UPDATE platform.owner_recovery SET avisado_em = avisado_em - interval '73 hours' WHERE recovery_id = %s", (pedido,))
+        self.assertEqual(self.recuperar(metades, antigo), (409, {"erro": "novo"}))
+        self.assertEqual(self.recuperar(metades, novo), (200, {"estado": "feita"}), self.web.diagnostico())
+        sessao, foi_para = self.entrar_no_painel(novo)
+        self.assertEqual((foi_para, self.troca(sessao)), ([self.do_telefone(novo)], 200))
+        self.assertEqual(self.entrar_no_painel(antigo), (None, []))
+        # Nem o numero, nem as metades, nem o codigo ficam nos registos do processo.
+        diario = self.web.diagnostico()
+        for segredo in (novo, antigo, *metades):
+            self.assertNotIn(segredo, diario)

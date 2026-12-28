@@ -951,6 +951,8 @@ class TestConvencoes(ComBase):
                 ("owner_notices", "id", "uuid", "gen_random_uuid()"),
                 # KAM-223: a troca de telefone do dono («owner_n» < «owner_p»).
                 ("owner_phone_changes", "change_id", "uuid", "gen_random_uuid()"),
+                # KAM-556: o pedido do dono sem o telemovel («owner_p» < «owner_r»).
+                ("owner_recovery", "recovery_id", "uuid", "gen_random_uuid()"),
                 # KAM-236: as revogacoes do painel, `uuid` gerada; a chave de
                 # negocio esta nos dois indices unicos parciais
                 # (`painel_revogacao_sid_uq`, `painel_revogacao_corte_uq`)
@@ -1686,6 +1688,9 @@ class TestConvencoes(ComBase):
              # (tenant_id)`. **Com** FK para `tenants` e as compostas.
              "agent_messages",
              "owner_phone_changes",
+             # KAM-556 (revisao do dono sem o telemovel), pelo `owner_recovery_viva_uq (tenant_id)`. **Com** FK para
+             # `tenants`.
+             "owner_recovery",
              # KAM-121 (revisao do social do dono). O perfil pela chave
              # primaria (`tenant_id`), o calendario pela
              # `content_calendar_geracao_uq (tenant_id, semana_iso, geracao)` e o
@@ -2596,7 +2601,9 @@ class TestConvencoes(ComBase):
         #
         # **189** desde a revisao dos documentos da loja (KAM-531): a composta `onboarding_aviso_caso_fk` e a
         # `kyc_acesso_verificacao_fk`, que so a funcao do portao escreve, com o tenant da propria verificacao.
-        self.assertEqual(len(linhas), 189)
+        #
+        # **190** desde a revisao do dono sem o telemovel (KAM-556): a `owner_recovery_tenant_fk`.
+        self.assertEqual(len(linhas), 190)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

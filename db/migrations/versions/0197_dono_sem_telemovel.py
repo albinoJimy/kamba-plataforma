@@ -138,6 +138,8 @@ def _pedidos() -> None:
         f"GRANT SELECT (recovery_id, tenant_id, estado, expira_em, avisado_em), "
         f"UPDATE (estado, expira_em, avisado_em, decidido_at) ON {PEDIDOS} TO kamba_identity"
     )
+    # A purga do encerramento da loja.
+    op.execute(f"GRANT SELECT (tenant_id), DELETE ON {PEDIDOS} TO kamba_batch")
 
 
 def _ler() -> None:

@@ -345,7 +345,7 @@ class TestClassesARetirEReter(unittest.TestCase):
         for operacional in (
             "platform.onboarding_gate", "platform.onboarding_smoke", "platform.waitlist_entry",
             "platform.catalog_ingestions", "platform.image_jobs", "platform.owner_actions",
-            "platform.owner_phone_changes", "platform.quote_requests", "platform.brand_profile",
+            "platform.owner_phone_changes", "platform.owner_recovery", "platform.quote_requests", "platform.brand_profile",
             "platform.content_calendar", "platform.content_items",
         ):
             with self.subTest(tabela=operacional):

@@ -337,6 +337,8 @@ SO_O_TENANT = (
     "platform.catalog_imports",
     # KAM-475 (revisao dos avisos guardados).
     "platform.held_notices",
+    # KAM-556 (revisao do dono sem o telemovel).
+    "platform.owner_recovery",
 )
 
 
