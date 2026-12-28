@@ -21,6 +21,8 @@ down_revision = "0170"
 branch_labels = None
 depends_on = None
 
+fase = "expand"
+
 
 def upgrade() -> None:
     op.execute("GRANT DELETE ON platform.agent_messages TO kamba_batch")

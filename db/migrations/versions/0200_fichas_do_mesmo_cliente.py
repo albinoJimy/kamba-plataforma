@@ -20,6 +20,8 @@ down_revision = "0199"
 branch_labels = None
 depends_on = None
 
+fase = "expand"
+
 FUNCAO = "platform.fichas_do_mesmo_cliente(uuid, uuid[])"
 
 
