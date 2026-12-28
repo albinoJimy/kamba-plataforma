@@ -63,13 +63,14 @@ diferencas:
     credor: KAM-333
   - eixo: variavel
     nomes:
+      - "onboarding-lote:KAMBA_SECRET_META_CLIENT_TOKEN__STAGING"
       - "worker-canal-consumidor:KAMBA_SECRET_META_CLIENT_TOKEN__STAGING"
       - "worker-canal-entrada:KAMBA_SECRET_META_CLIENT_TOKEN__STAGING"
       - "worker-canal-hnd:KAMBA_SECRET_META_CLIENT_TOKEN__STAGING"
     difere: só em staging
     estado: aceite
     razao: >-
-      O token do canal da loja de ensaio (KAM-276, KAM-337). Em produção o de cada loja lê-se do cofre
+      O token do canal da loja de ensaio (KAM-276, KAM-337, KAM-541). Em produção o de cada loja lê-se do cofre
       (KAM-332).
     credor: KAM-276
   - eixo: variavel

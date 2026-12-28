@@ -1674,6 +1674,9 @@ services:
       # no ambiente (runbook do off-boarding, a ordem de operacao).
       KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      # KAM-541: o token do canal da loja de ensaio, cifrado, como no `worker-canal-consumidor`. So `staging` o tem: sem
+      # ele nem o projecto do Doppler, nenhuma leitura na Meta em nome dessa loja sai daqui.
+      KAMBA_SECRET_META_CLIENT_TOKEN__STAGING: ${KAMBA_SECRET_META_CLIENT_TOKEN__STAGING:-}
       # KAM-448. O projecto dos segredos do Chatwoot de cada loja. O token de
       # escrita: o comando que liga uma loja e a purga. O de leitura: o gate da
       # activacao, que confere pelo token que o HND e o AGR usam. **Vazios por
