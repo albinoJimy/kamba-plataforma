@@ -139,6 +139,11 @@ export interface MotorS3Opcoes {
   readonly tamanhoDaParte?: number;
   /** Tempo limite de cada pedido, com o `fetch`. Por omissão, 120 s (*proposta*). */
   readonly tempoLimiteMs?: number;
+  /**
+   * `false` só para a cópia (KAM-568), que já sai cifrada daqui: um fornecedor sem SSE-S3 recusa o cabeçalho. Por
+   * omissão pede-se, e uma escrita que o servidor não confirme é erro.
+   */
+  readonly pedirCifra?: boolean;
 }
 
 async function lerTudo(corpo: AsyncIterable<Uint8Array>, limite: number): Promise<Uint8Array> {
@@ -195,6 +200,7 @@ export class MotorS3 implements Motor {
   readonly #transporte: Transporte;
   readonly #agora: () => Date;
   readonly #parte: number;
+  readonly #pedirCifra: boolean;
 
   constructor(opcoes: MotorS3Opcoes) {
     const parte = opcoes.tamanhoDaParte ?? PARTE_POR_OMISSAO;
@@ -207,12 +213,13 @@ export class MotorS3 implements Motor {
     this.#transporte = opcoes.transporte ?? transportePorFetch(opcoes.tempoLimiteMs ?? 120_000);
     this.#agora = opcoes.agora ?? (() => new Date());
     this.#parte = parte;
+    this.#pedirCifra = opcoes.pedirCifra ?? true;
   }
 
   async put(chave: string, corpo: AsyncIterable<Uint8Array>, meta: MetaBruta): Promise<Escrito> {
     const cabecalhos: Record<string, string> = {
       "content-type": meta.contentType,
-      [CABECALHO_DA_CIFRA]: CIFRA_EM_REPOUSO,
+      ...(this.#pedirCifra ? { [CABECALHO_DA_CIFRA]: CIFRA_EM_REPOUSO } : {}),
     };
     for (const [nome, valor] of Object.entries(meta.metadados)) {
       cabecalhos[PREFIXO_META + nome] = valor;
@@ -258,7 +265,7 @@ export class MotorS3 implements Motor {
       if (etag === undefined || etag === "") {
         throw new ArmazenamentoIndisponivelError("put", resposta.estado, "SemETag");
       }
-      exigirCifra(resposta);
+      if (this.#pedirCifra) exigirCifra(resposta);
       etags.push(etag);
     };
 
@@ -279,7 +286,7 @@ export class MotorS3 implements Motor {
         const resposta = await this.#pedido("put", "PUT", chave, {}, cabecalhos, tirarParte(pendentes));
         await lerTudo(resposta.corpo, 0);
         try {
-          exigirCifra(resposta);
+          if (this.#pedirCifra) exigirCifra(resposta);
         } catch (erro) {
           // Já está escrito, e em claro. Se o apagar falhar, vale o erro da cifra.
           await this.delete(chave).catch(() => undefined);
