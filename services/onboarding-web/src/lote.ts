@@ -72,6 +72,9 @@ import {
 } from "./lote/processo.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
+import { ENTREGA } from "./lote/documentos/ciclo.ts";
+import { documentosLigados } from "./lote/documentos/configuracao.ts";
+import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
 import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
@@ -130,7 +133,16 @@ async function principal(): Promise<void> {
       base: new EnvSecretProvider({ ambiente: config.ambiente }),
       env: process.env,
     });
-    const { processo, app: http, interna } = await arrancar({
+    // KAM-531: os documentos das lojas novas. `null` sem a flag, ou com ela por configurar.
+    ENTREGA.ligada = documentosLigados(process.env);
+    const documentosDaLoja = await portasDosDocumentos({
+      ambiente: config.ambiente,
+      env: process.env,
+      cofre: new EnvSecretProvider({ ambiente: config.ambiente }),
+      armazenamento: () => armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }),
+      log,
+    });
+    const { processo, app: http, interna, documentos } = await arrancar({
       metricasDoSms,
       lote,
       app,
@@ -157,6 +169,7 @@ async function principal(): Promise<void> {
       ...(comprovativosLigados(process.env)
         ? { comprovativos: armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }) }
         : {}),
+      ...(documentosDaLoja === null ? {} : { documentos: documentosDaLoja }),
       // KAM-208: a varredura da correlação entre tenants; em `prod`, trancada.
       correlacao: config.correlacao,
       ...(config.interno === null || credencialDoGuia === null
@@ -259,6 +272,7 @@ async function principal(): Promise<void> {
     const pararRetidos = setInterval(lerAEspera, config.intervaloMs);
     pararRetidos.unref();
     lerAEspera();
+    const pararDocumentos = documentos === null ? () => {} : documentos.ciclo.agendar(config.intervaloMs);
     // KAM-499: os conteúdos por ler na política corrente. Uma leitura de cada vez: percorre o catálogo.
     let releituraEmCurso: Promise<void> | null = null;
     const lerAReleitura = (): void => {
@@ -341,6 +355,7 @@ async function principal(): Promise<void> {
     clearInterval(pararProjeccao);
     clearInterval(pararRegisto);
     clearInterval(pararRetidos);
+    pararDocumentos();
     clearInterval(pararModos);
     clearInterval(pararSms);
     clearInterval(pararSemDono);

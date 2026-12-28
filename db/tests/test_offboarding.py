@@ -497,7 +497,9 @@ class TestEsquema(ComOffboarding):
         # As cinco de cima a purga apaga antes do caso (`0086`, e o OTP e o guia desde a
         # `0101`, KAM-248, decisao do fundador de 2026-12-09, P4 = A); as tres de baixo ficam.
         apagadas = {"platform.onboarding_gate", "platform.onboarding_smoke", "platform.waitlist_entry",
-                    "platform.onboarding_otp", "platform.onboarding_guia"}
+                    "platform.onboarding_otp", "platform.onboarding_guia",
+                    # KAM-531: o aviso ao dono do registo.
+                    "platform.onboarding_aviso"}
         ficam = {"platform.kyc_check", "platform.screening_decision", "platform.review_case"}
         self.assertEqual(set(fks), apagadas | ficam)
         caminhos = {t for c in CAMINHOS_DO_ENCERRAMENTO for t in c.tabelas}

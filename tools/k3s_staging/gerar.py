@@ -65,7 +65,8 @@ PORTA_DO_TRAEFIK = 8443
 #: O tamanho de cada volume. *Proposta*, sem medicao.
 VOLUMES = {
     "postgres-data": "20Gi", "postgres-log": "2Gi", "queue-data": "2Gi",
-    "seaweedfs-data": "20Gi", "prometheus-data": "10Gi", "alertmanager-data": "1Gi",
+    "seaweedfs-data": "20Gi", "antivirus-data": "1Gi",
+    "prometheus-data": "10Gi", "alertmanager-data": "1Gi",
     "alertas-sms-data": "1Gi",
 }
 

@@ -104,6 +104,28 @@ items:
   - apiVersion: "networking.k8s.io/v1"
     kind: "NetworkPolicy"
     metadata:
+      name: "rede-documentos"
+      namespace: "kamba-staging"
+    spec:
+      podSelector:
+        matchLabels:
+          kamba/rede-documentos: "sim"
+      policyTypes:
+        - "Ingress"
+        - "Egress"
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-documentos: "sim"
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  kamba/rede-documentos: "sim"
+  - apiVersion: "networking.k8s.io/v1"
+    kind: "NetworkPolicy"
+    metadata:
       name: "rede-ops"
       namespace: "kamba-staging"
     spec:

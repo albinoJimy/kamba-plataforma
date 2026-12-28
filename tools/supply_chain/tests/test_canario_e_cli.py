@@ -95,7 +95,7 @@ class TestRepositorioReal(unittest.TestCase):
         # politica de privacidade, **so em *staging***.
         # KAM-328: mais cinco, o cosign, o crane e o kubectl da imagem do runner, e o
         # Trivy e o Grype do workflow de release; todas por apurar.
-        self.assertEqual(resumo["imagens"], 28)
+        self.assertEqual(resumo["imagens"], 29)  # KAM-531: a 29.a e a do ClamAV
         self.assertEqual(resumo["cosign"]["verificar"], 1)
         # As quatro novas entram todas `por_apurar`: ninguem verificou se os
         # projectos publicam assinatura, e `n/a` afirmaria que **nao** existe.
@@ -106,7 +106,7 @@ class TestRepositorioReal(unittest.TestCase):
         # razao.
         # **KAM-271: de 12 para 21.** As nove entram `por_apurar` pela mesma razao.
         # **KAM-310: de 21 para 22.** O nginx da politica de privacidade, pela mesma razao.
-        self.assertEqual(resumo["cosign"]["por_apurar"], 27)
+        self.assertEqual(resumo["cosign"]["por_apurar"], 28)
 
         _, resumo = runtime.verificar(ROOT)
         # **KAM-264: de 5 para 6.** O `db/Dockerfile`, o passo da base do compose de
@@ -199,7 +199,8 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-527: de 84 para 85.** O `alertas-sms` (imagem do `onboarding-web`, os alertas
         # graves), **+1 so em *staging***.
-        self.assertEqual(resumo["servicos"], 85)
+        # **KAM-531: de 85 para 87.** O `conversor` (imagem do `agr`) e o `antivirus`, **+2 so em *staging***.
+        self.assertEqual(resumo["servicos"], 87)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -257,7 +258,8 @@ class TestRepositorioReal(unittest.TestCase):
         # KAM-404: o 40.o e o `com-reembolsos` (`infra/egress/`), com `destinos: []`.
         # KAM-515: o 41.o e o `gwy-canais` (`infra/egress/`), com a Graph API e o Doppler.
         # KAM-527: o 42.o e o `alertas-sms` (`infra/egress/`), com o fornecedor de SMS.
-        self.assertEqual(resumo["servicos"], 42)
+        # KAM-531: o 43.o e o `conversor`, com `destinos: []`, e o 44.o o `antivirus`.
+        self.assertEqual(resumo["servicos"], 44)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a
@@ -314,11 +316,12 @@ class TestRepositorioReal(unittest.TestCase):
         # (`entrada.invalid`, o lugar do nome), e o `proxy-saida` abre-a: um FQDN novo, nosso.
         # **KAM-527: de 31 para 32.** O `alertas-sms` declara `smsapi.sudomakes.com`, um
         # declarante novo de um destino que ja existia.
-        self.assertEqual(resumo["destinos"], 32)
+        # **KAM-531: de 32 para 33.** O `antivirus` declara o `database.clamav.net`, so em `staging`.
+        self.assertEqual(resumo["destinos"], 33)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12
-        self.assertEqual(resumo["estados"]["excepcao"], 0)
+        self.assertEqual(resumo["estados"]["excepcao"], 1)  # KAM-531: o ClamAV, pelo ADR-L018
 
     def test_redis_e_valkey_estao_pendentes_e_nao_aprovados(self) -> None:
         """«A lista de licencas marca-o como pendente de decisao e nao como aprovado.»"""

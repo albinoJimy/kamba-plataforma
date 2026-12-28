@@ -166,6 +166,9 @@ class TestInscricaoNaBase(ComBase):
                 ("registo_casos_vivos_por_telefone",),
                 ("registo_contar_por_dispositivo",),
                 ("registo_tenant_do_caso",),
+                # KAM-531: nao liga a variavel. Le o caso com o contexto da loja de cada caso de revisao, e so o
+                # portao do acesso de excepcao a executa.
+                ("revisao_documentos_ler",),
             ],
         )
         # E nenhuma vista lê o caso com os direitos do dono: uma vista sem

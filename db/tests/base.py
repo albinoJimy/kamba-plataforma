@@ -960,6 +960,13 @@ TABELAS_CREDENCIAIS_SEM_DONO = ("cofre_sem_dono",)
 #: `kamba_batch`; a visao de uma pessoa entra so pela `anomalia_marcar_vista`, e **ninguem apaga**.
 TABELAS_VERIFICACAO_DOS_PAGAMENTOS = ("payment_anomalies", "payment_checks", "payment_ledger_proofs")
 
+#: O que a revisao dos documentos da loja (KAM-531) acrescenta, pelo nome.
+#:
+#: Duas, com RLS `FORCE` pela `tenant_iso` e so do `kamba_batch`: o aviso por dar ao dono de um registo
+#: (`onboarding_aviso`, FK pelo par para o caso) e a chave de uma vez com que uma pessoa da KAMBA abre um
+#: documento (`kyc_acesso`, FK para o `kyc_check`), que so a funcao do portao escreve.
+TABELAS_DOCUMENTOS_DA_LOJA = ("kyc_acesso", "onboarding_aviso")
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -1007,12 +1014,19 @@ TABELAS = tuple(
         + TABELAS_PAINEL_DE_GESTAO
         + TABELAS_CREDENCIAIS_SEM_DONO
         + TABELAS_VERIFICACAO_DOS_PAGAMENTOS
+        + TABELAS_DOCUMENTOS_DA_LOJA
     )
 )
 
-#: O que existe em `platform` antes da revisao da verificacao dos pagamentos (KAM-533), que e o topo da
-#: cadeia desde ela.
-TABELAS_ANTES_DA_VERIFICACAO = tuple(sorted(set(TABELAS) - set(TABELAS_VERIFICACAO_DOS_PAGAMENTOS)))
+#: O que existe em `platform` antes da revisao dos documentos da loja (KAM-531), que e o topo da cadeia
+#: desde ela.
+TABELAS_ANTES_DOS_DOCUMENTOS = tuple(sorted(set(TABELAS) - set(TABELAS_DOCUMENTOS_DA_LOJA)))
+
+#: O que existe em `platform` antes da revisao da verificacao dos pagamentos (KAM-533).
+#: Deriva do de cima desde o KAM-531.
+TABELAS_ANTES_DA_VERIFICACAO = tuple(
+    sorted(set(TABELAS_ANTES_DOS_DOCUMENTOS) - set(TABELAS_VERIFICACAO_DOS_PAGAMENTOS))
+)
 
 #: O que existe em `platform` antes da revisao das credenciais sem dono (KAM-514).
 #: Deriva do de cima desde o KAM-533.

@@ -229,7 +229,7 @@ describe("o guia na base (KAM-239)", () => {
     const { interna } = await arrancar({
       lote: lote as unknown as ConjuntoSql,
       app: app as unknown as ConjuntoSql,
-      log: { warn: () => {} },
+      log: { warn: () => {}, info: () => {}, error: () => {} },
       inicioDaAmostragem: null,
       guia: { origem: ORIGEM, credencial: CREDENCIAL },
     });
@@ -336,7 +336,7 @@ describe("o guia na base (KAM-239)", () => {
     const { processo, interna } = await arrancar({
       lote: lote as unknown as ConjuntoSql,
       app: app as unknown as ConjuntoSql,
-      log: { warn: () => {} },
+      log: { warn: () => {}, info: () => {}, error: () => {} },
       inicioDaAmostragem: null,
       guia: { origem: ORIGEM, credencial: CREDENCIAL },
     });
@@ -478,7 +478,7 @@ describe("o guia na base (KAM-239)", () => {
     const { processo } = await arrancar({
       lote: novoPool("batch") as unknown as ConjuntoSql,
       app: novoPool("app") as unknown as ConjuntoSql,
-      log: { warn: () => {} },
+      log: { warn: () => {}, info: () => {}, error: () => {} },
       inicioDaAmostragem: null,
       guia: { origem: ORIGEM, credencial: CREDENCIAL },
     });
@@ -521,7 +521,7 @@ describe("o guia na base (KAM-239)", () => {
     const { processo } = await arrancar({
       lote: lote as unknown as ConjuntoSql,
       app: app as unknown as ConjuntoSql,
-      log: { warn: () => {} },
+      log: { warn: () => {}, info: () => {}, error: () => {} },
       inicioDaAmostragem: null,
       guia: { origem: ORIGEM, credencial: CREDENCIAL },
     });

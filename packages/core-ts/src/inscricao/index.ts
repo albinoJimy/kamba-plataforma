@@ -67,6 +67,7 @@ export {
   RECUSAS as RECUSAS_DE_ABUSO,
   SEGUNDOS_MINIMOS,
   VALIDADE_DO_DESAFIO_S,
+  VOLTAS_POR_REDE,
   resolverDesafio,
   resumoDaProva,
   zerosACabeca,
@@ -179,6 +180,7 @@ export {
 
 export {
   PARADA_MS,
+  avisoEnviadoNaBase,
   casosNaBase,
   contadoresNaBase,
   linhas as linhasDaInscricao,
@@ -219,6 +221,7 @@ export {
   type Codigo,
   type OpcoesDeRegisto,
   type PedidoDeRegisto,
+  type PedidoDeVolta,
 } from "./registo.ts";
 
 export {

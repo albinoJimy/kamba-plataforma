@@ -327,7 +327,7 @@ export interface OnboardingsDaRevisao {
    * aqui: escreve-se só pelo `aprovar`, que passa pelo agregador e emite o
    * `tenant.approved` na mesma transacção (KAM-092, dicionário §3.70).
    */
-  marcarFase(id: string, fase: "rejeitado" | "kyc_pendente"): Promise<boolean>;
+  marcarFase(id: string, fase: "rejeitado" | "kyc_pendente" | "em_revisao"): Promise<boolean>;
   /**
    * Aprova o onboarding pela porta da base, `platform.advance_case`, com o
    * evento `aprovar` (ou `recurso_aprovado`, se a fase é `rejeitado`). Só passa
@@ -464,7 +464,11 @@ export interface DadosPessoais {
 export const VIAS_DO_AVISO = ["sms", "email"] as const;
 export type ViaDoAviso = (typeof VIAS_DO_AVISO)[number];
 
-export const AVISOS = ["aprovado", "rejeitado", "pedir_info", "recurso_decidido"] as const;
+export const AVISOS = [
+  "aprovado", "rejeitado", "pedir_info", "recurso_decidido", "falta_aceitar",
+  // KAM-538: a loja está criada e falta o dono ligar o número; o registo acabou sem loja, ou parou por falta de resposta dele.
+  "ligar_numero", "cancelado", "abandonado",
+] as const;
 export type Aviso = (typeof AVISOS)[number];
 
 export interface AvisoAoDono {

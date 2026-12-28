@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.295 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.297 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -4087,7 +4087,7 @@ a grafia divergente das duas é dívida documental.
 | Resultado de uma verificação | `kyc_check.resultado` ∈ {`k1_ok`, `fila`, `ilegivel`, `pendente`} | — | *proposta* (emenda 1.80, KAM-087). `pendente` é um documento lido à espera dos outros três; a decisão do caso grava-se em todas as verificações que a sustentam. **Não há `rejeitado`**: a única rejeição sem humano é o terceiro ilegível, e essa é uma `fase` do caso |
 | Marca de uma verificação | `kyc_check.flags` ⊆ {`nif_divergente`, `alvara_expirado`, `imagem_reutilizada`, `software_de_edicao`, `iban_invalido`, `nome_titular_divergente`, `confianca_baixa`, `actividade_incoerente`, `visao_recusada`, `orcamento_excedido`, `ilegivel`} | — | *proposta* (emenda 1.80, KAM-087). **Onze**: as cinco regras duras e as três ponderadas dos critérios 4 e 5, e três desvios — a visão recusada pelo *gate* (critério 2), o orçamento (critério 9) e o ilegível (critério 6) |
 | Objecto do documento | `kyc_check.doc_ref`, a chave do STO, com `starts_with(doc_ref, 't/' \|\| tenant_id \|\| '/kyc_documento/')` | — | *proposta* (emenda 1.80, KAM-087). A classe de retenção no STO é `kyc_documento`. Um documento só aponta para um objecto do tenant da própria linha |
-| Hash perceptual | `kyc_check.phash`, 8 octetos | — | *proposta* (emenda 1.80, KAM-087). dHash de 64 bits da primeira página; a mesma imagem noutro caso ou tenant é Hamming ≤ 6 (*proposta*), calculado na base com `bit_count` |
+| Hash perceptual | `kyc_check.phash`, 8 octetos | — | *proposta* (emenda 1.80, KAM-087). dHash de 64 bits da primeira página; a mesma imagem noutro caso ou tenant é Hamming ≤ 6 (*proposta*), calculado na base com `bit_count`. Num PDF com texto fica vazio (§3.169) |
 | Campos extraídos | `kyc_check.extraido_enc` | — | *proposta* (emenda 1.80, KAM-087). AES-256-GCM em aplicação, com `onboarding_id:tipo` como dados autenticados. **Esquecido a nulo** a D+30 de um caso `rejeitado` ou `abandonado`, e o objecto apagado do STO; a linha fica como registo da decisão |
 | Versão das regras | `kyc_check.versao_regras`, SemVer; `VERSAO_DAS_REGRAS` = `1.0.0` | — | *proposta* (emenda 1.80, KAM-087). As regras e o alias `kyc-vision` são artefactos comportamentais (DoD 5): a *eval* do conjunto sintético prende a versão |
 | Custo de LLM de uma verificação | `kyc_check.custo_micro_usd`, inteiro ≥ 0 | — | *proposta* (emenda 1.80, KAM-087). Micro-dólares, pela regra do §2 de nunca guardar dinheiro em vírgula flutuante. O tecto por caso é US$ 0,05 (*proposta*) |
@@ -7027,6 +7027,36 @@ KAM-021 não mudam: passam a ter quem as chame, atrás de uma flag desligada por
 | Porque a volta parou | `sem_papel_de_lote`, `base_sem_referencias`, `cofre_incompleto` | — | *proposta*. `error_code` do registo. Nenhuma apaga nada |
 | Rasto de uma revogação | `secret.revoke`, por `kamba_batch:cofre_sem_dono` | — | *proposta*. Leva a família e um resumo do nome, e escreve-se antes de apagar |
 
+### 3.169 Os documentos da loja nova, e quem a avalia (KAM-531)
+
+*Emenda 1.296, **proposta**.* DDL na revisão `0172`. O desenho, as razões e os limites estão em `tickets/KAM-531.md` e em `../docs/evidencia/KAM-531.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor da entrega | `KAMBA_DOCUMENTOS_DA_LOJA` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`; **desligado por omissão** |
+| O que `prod` exige com ele ligado | `KAMBA_DOCUMENTOS_PARECER`, `KAMBA_DOCUMENTOS_DIAS_DE_GUARDA` | — | *proposta*. A referência do parecer do KAM-104 (a confirmar por parecer) e os dias até apagar os documentos de um caso morto. Sem os dois, em `prod`, a entrega fica fechada e o registo do processo diz `documentos_por_configurar`. Fora de `prod` valem 30 dias |
+| Onde se abre um ficheiro | `KAMBA_CONVERSOR_URL`, serviço `conversor` | — | *proposta*. Da imagem do `agr`, sem base, sem segredos e sem saída. Devolve páginas cinzentas, ou o que o `tesseract` leu |
+| O antivírus | `KAMBA_ANTIVIRUS`, serviço `antivirus` | — | *proposta*. `anfitriao:porta` do `clamd` (ADR-L018). Sem resposta dele nenhum documento entra |
+| Por onde sai o aviso ao dono | `KAMBA_ONBOARDING_WEB_URL`, rota `POST /interno/aviso-do-registo` | — | *proposta*. Com a `onboarding_lote_token`. Leva só o caso e o aviso; o telefone e o texto põe-nos o `onboarding-web` |
+| Chave que cifra os documentos | `kek_documentos_da_loja` | — | *proposta*. Anel, `<kid>:<base64>`. Só o `onboarding-lote` a tem |
+| O que há a dizer ao dono de um registo | `platform.onboarding_aviso`, com `aviso` ∈ {`aprovado`, `rejeitado`, `pedir_info`, `recurso_decidido`, `falta_aceitar`, `ligar_numero`, `cancelado`, `abandonado`} | — | *proposta*. Os três últimos são da emenda 1.296 (§3.174). Só códigos de listas fechadas, sem telefone nem texto. `enviado_at` é a hora em que o SMS saiu. O `falta_aceitar` diz que os documentos estão certos e faltam os contratos; o modelo do SMS é o `revisao_falta_aceitar` |
+| Um PDF que já nasceu com texto | `digital`, na resposta do `conversor` | — | **Decisão do fundador de 2026-12-27.** Só conta como repetido se for o mesmo ficheiro (`sha256`), e o `phash` fica vazio. Uma fotografia, ou um PDF feito de uma, continua a comparar-se pela imagem |
+| Quando um documento repetido não levanta suspeita | registo anterior `cancelado` ou `abandonado`, com o mesmo `nif_hmac` e o mesmo `phone_hmac` | — | **Decisão do fundador de 2026-12-27.** Um recusado conta sempre, e outro telefone também |
+| Quando se desiste de um registo parado | `DIAS_ATE_ABANDONAR`, 30 dias | — | *proposta*. Passa a `abandonado` o que espera pelo dono. O que espera pela KAMBÁ, não |
+| Porque foi, no aviso | `onboarding_aviso.motivo_publico` ∈ {`nao_foi_possivel_validar`, `documento_expirado`, `categoria_nao_permitida`, `informacao_em_falta`} | — | *proposta*. Os quatro de `review_case.motivo_publico` (§3.61) |
+| Última tentativa de o dar | `onboarding_aviso.tentado_at` | — | *proposta*. Com `tentativas`; o intervalo cresce com elas |
+| A chave de abrir um documento | `platform.kyc_acesso`, com `kyc_acesso.token_sha256` e `kyc_acesso.verificacao_id` | — | *proposta*. Guarda-se o SHA-256 dela. Vale uma vez, durante cinco minutos, para um documento e uma pessoa |
+| Os registos que esperam por uma pessoa | `platform.revisao_documentos_ler()` | — | *proposta*. Só o `kamba_breakglass`. Sem NIF, telefone nem conteúdo |
+| Abrir um documento | `platform.revisao_documentos_abrir(p_verificacao, p_token_sha256, p_operador)` | — | *proposta*. Escreve primeiro no `audit_log` quem o vai ver |
+| Decidir um registo | `platform.revisao_documentos_decidir(p_caso, p_decisao, p_motivo, p_documento, p_operador)` | — | *proposta*. `aprovar`, `rejeitar` ou `pedir_info`. Aprovar sem os quatro documentos lidos dá `registo_incompleto`; um caso de risco alto pede duas pessoas, e um documento novo recomeça a contagem |
+| Perfil de quem só vê documentos | documentos, na lista das chaves do host | — | *proposta*. A mesma consola do §3.133. Uma chave de pagamentos não abre documentos, e uma de documentos não decide pagamentos |
+| A etapa do dono | `etapa` ∈ {`documentos`, `avaliacao`, `pessoa`, `contratos`, `aprovado`, `recusado`, `recurso`} | — | *proposta*. O §3.174 acrescenta sete. Na resposta do `GET /api/documentos`. A `contratos` é a página de passo do KAM-444 |
+| O registo mais antigo por decidir | `registo_por_decidir_age_seconds` | — | *proposta*. *Gauge*. Não conta o que espera pelo dono |
+| O aviso mais antigo por dar | `registo_aviso_por_dar_age_seconds` | — | *proposta*. *Gauge* |
+| Idade das assinaturas do antivírus | `antivirus_assinaturas_age_seconds` | — | *proposta*. *Gauge*; falta quando ele não responde |
+| A limpeza mais atrasada | `registo_limpeza_age_seconds` | — | *proposta*. *Gauge*. Há quanto tempo passou o prazo do documento mais antigo por apagar |
+| A entrega está ligada | `registo_documentos_ligado` | — | *proposta*. 0 ou 1. Deixa distinguir «desligada» de «ligada e ninguém a mede» |
+
 ### 3.170 A verificação dos pagamentos e as anomalias (KAM-533)
 
 *Emenda 1.292, **proposta**.* DDL na revisão `0173`: três tabelas e três funções. As regras, os limiares e as acções do KAM-060 não mudam. O desenho, as
@@ -7045,6 +7075,20 @@ razões e os limites estão em `tickets/KAM-533.md`, e o que fazer com cada anom
 | Marcar como vista | `platform.anomalia_marcar_vista(p_anomalia, p_motivo, p_operador)` | — | *proposta*. Só o `kamba_breakglass`, com o perfil de pagamentos (§3.133). `anomalia_vista`, `anomalia_ja_vista` ou `anomalia_desconhecida`. Fica no `audit_log`, e não muda o pagamento, a cobrança nem a loja |
 | O que falta ver | `pay_anomalias_graves_por_ver`, `pay_anomalias_por_ver_age_seconds` | — | *proposta*. *Gauges* do `onboarding-lote`, sem loja. Grave é gravidade 3 ou mais |
 | Se a verificação corre | `pay_registo_por_verificar_age_seconds`, `pay_anomalias_por_procurar_age_seconds` | — | *proposta*. *Gauges* do `onboarding-lote`: há quanto tempo cada uma acabou bem |
+
+### 3.174 O dono sabe sempre o que se decidiu (KAM-538)
+
+*Emenda 1.297, **proposta**.* DDL na revisão `0178`: três valores numa lista fechada e um privilégio. Completa o §3.169, atrás da mesma `KAMBA_DOCUMENTOS_DA_LOJA`. O
+desenho e os limites estão em `tickets/KAM-538.md` e em `../docs/evidencia/KAM-538.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O que há a dizer depois da aprovação | `ligar_numero`, `cancelado` e `abandonado`, no `onboarding_aviso.aviso` do §3.169 | — | *proposta*. Lêem-se da fase, e não de quem a mudou. Quem está na fila da Meta (KAM-095) só recebe o `ligar_numero` quando chega a vez. Os modelos do SMS são `revisao_ligar_numero`, `revisao_cancelado` e `revisao_abandonado`. Um aviso que falhou e já não é verdade não sai nem conta |
+| Quem escreve que o aviso saiu | `onboarding_aviso.enviado_at`, também pelo `kamba_app` | — | *proposta*. O `onboarding-web`, que manda o SMS, escreve-o logo. O `kamba_app` lê a linha sem o aviso nem o motivo, e só na loja do contexto |
+| As etapas que faltavam | `etapa` ∈ {`ligar`, `vaga`, `preparar`, `aberta`, `suspensa`, `cancelado`, `parado`} | — | *proposta*. Com as sete do §3.169 são catorze, e cobrem todas as fases do registo. A `vaga` lê-se de `waitlist_entry.estado`, e a `suspensa` de `tenants.estado`, porque a fase do registo não o diz |
+| O que deu o recurso | `recurso` ∈ {`aceite`, `mantido`} | — | *proposta*. Na resposta do `GET /api/documentos`; nulo se não houve, ou se já não explica a etapa. `aceite` numa recusa quer dizer que ela tem outra razão |
+| Voltar dias depois | `GET /entrar/voltar`, `POST /api/voltar`, `POST /api/voltar/codigo` | — | *proposta*. Com o NIF e um código mandado ao telefone **daquele registo**. A resposta é a mesma quando o NIF não tem registo, e a referência vai cifrada, com o domínio `kamba/onboarding/volta/v1`. Vinte pedidos e vinte conferências por rede e por hora |
+| O registo mais recente de um NIF | `POST /interno/documentos/ultimo` | — | *proposta*. Do `onboarding-lote`, com a `onboarding_lote_token`. Um registo vivo ganha a um morto, e um que não confirmou o telefone não conta |
 
 ## 4. Itens que continuam por decidir
 
@@ -7361,3 +7405,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.293 | Dezembro 2026 | **Emenda (*proposta*), KAM-415: a pesquisa por aquilo que o artigo faz.** §3.158 nova: a flag `KAMBA_PESQUISA_POR_DESCRICAO`, desligada por omissão, o tipo de artigo, o `descrito` do `search_catalog` e o aviso `PELA_DESCRICAO`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.294 | Dezembro 2026 | **Emenda (*proposta*), KAM-466: quanto a entrada e a passagem esperam pela base.** §3.163 nova: os limites, a espera pela conversa, o *job* `modo:<handoff_id>` e a volta à fila. A chave do aviso de consentimento deriva do `wamid` e não de um número. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.295 | Dezembro 2026 | **Emenda (*proposta*), KAM-441: os avisos da Meta sobre o número da loja.** §3.164 nova: a coluna `tenant_channels.avisos_meta`, as funções `platform.canais_do_waba` e `platform.canais_com_aviso`, a flag `KAMBA_AVISOS_DA_META`, desligada por omissão, a fila `wa-gestao`, a leitura da qualidade, dois modelos de SMS e três métricas. §3.21: mais cinco motivos de desligamento. O `channel_quality_log.evento` ganha três tipos. DDL na revisão `0168`. | Equipa KAMBÁ (redigido por agente) |
+| 1.296 | Dezembro 2026 | **Emenda (*proposta*), KAM-531: os documentos da loja nova, e quem a avalia.** §3.169 nova: as tabelas `platform.onboarding_aviso` e `platform.kyc_acesso`, as funções `platform.revisao_documentos_ler`, `platform.revisao_documentos_abrir` e `platform.revisao_documentos_decidir`, o perfil de documentos da consola, a flag `KAMBA_DOCUMENTOS_DA_LOJA`, desligada por omissão, e o que `prod` exige com ela, os serviços `conversor` e `antivirus`, a `kek_documentos_da_loja` e cinco *gauges*. DDL na revisão `0172`. | Equipa KAMBÁ (redigido por agente) |
+| 1.297 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: o dono sabe sempre o que se decidiu.** §3.174 nova: as catorze etapas da página do registo, o `recurso`, as três rotas da volta dias depois, os avisos `ligar_numero`, `cancelado` e `abandonado`, e quem escreve que um aviso saiu. DDL na revisão `0178`. No §3.169, um registo cancelado ou abandonado do mesmo dono deixa de contar como repetido (decisão do fundador de 2026-12-27). | Equipa KAMBÁ (redigido por agente) |
