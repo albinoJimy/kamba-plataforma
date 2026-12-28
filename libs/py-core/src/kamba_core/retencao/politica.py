@@ -198,13 +198,7 @@ POLITICA: Final[tuple[Classe, ...]] = (
         (
             _t("platform.outbound_messages", ligada=True),
             _t("platform.handoffs", ligada=True),
-            _t(
-                "platform.tool_audit",
-                pendencia=(
-                    "nao guarda texto nem valores (0021), e um gatilho recusa apaga-la a toda a gente; "
-                    "abrir essa excepcao ao lote e decisao do fundador (KAM-564)"
-                ),
-            ),
+            _t("platform.tool_audit", ligada=True),
             _t("platform.draft_decisions", ligada=True),
             _t("platform.agent_replies", ligada=True),
             # KAM-223: o texto do cliente, e o do dono pelo painel.

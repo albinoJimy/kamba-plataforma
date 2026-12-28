@@ -600,6 +600,7 @@ Os prazos são **propostas** de engenharia; os legais estão por confirmar (Art.
 |---|---|---|---|
 | Conteúdo de conversa no Postgres | 90 dias após o fecho da janela de 24 h de cada mensagem (91 dias depois de escrita); PME pode alargar até 12 meses com justificação | Job `kamba_batch` com log de eliminação (KAM-564) | Litígio/pedido legal; a última passagem de cada conversa fica, sem texto |
 | Conteúdo de conversa no Chatwoot | A conversa inteira, 91 dias depois da última actividade dela | `onboarding-lote`, pela API do Chatwoot, com log de eliminação (KAM-564; desligado por omissão) | Litígio/pedido legal |
+| Registo técnico das ferramentas (`tool_audit`), sem texto nem valores | 91 dias desde a escrita | Job `kamba_batch` (KAM-564); a base recusa apagar uma linha com menos de 90 dias | Litígio/pedido legal |
 | Memória do assistente (`lg.*`) | 30 dias sem escrita; numa conversa activa, os pontos de gravação já substituídos há mais de 30 dias | Job `kamba_batch` (KAM-026, KAM-564) | As últimas mensagens da janela (vinte, no máximo) enquanto a conversa não parar 30 dias |
 | Áudio | ≤ 24 h após transcrição (máx. 72 h) | TTL no STO + job | — |
 | Imagem enviada por um cliente (KAM-384), e o PDF de um comprovativo (KAM-402) | 90 dias desde a recepção | `retain_until` + job | Litígio/pedido legal |

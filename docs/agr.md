@@ -701,6 +701,9 @@ punha o caminho de leitura de um turno à espera do mesmo trinco. O que se copia
    continua *append-only***;
 3. `ENABLE ALWAYS` — prende quem pode `SET session_replication_role = replica`.
 
+**Uma excepção, desde a `0201`** (KAM-564, decisão do fundador de 2026-12-28): o *trigger* deixa o `kamba_batch` apagar uma linha com
+mais de 90 dias, para a purga diária. Uma linha recente continua a não se poder apagar, por ninguém.
+
 **O que a linha não guarda** é o critério 5: nem texto de mensagem, nem
 telefone, nem valores de argumento — **nem os nomes deles**. As chaves de `args`
 vêm do modelo de linguagem, e um nome é texto tanto como um valor: a primeira
@@ -3206,3 +3209,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.93 | 2026-12-27 | KAM-441 | O dono sabe quando a Meta pára, limita ou repõe o número da loja, pelo `channel.updated` |
 | 1.94 | 2026-12-28 | KAM-553 | §7-F: os avisos do pedido fora das 24 horas saem por mensagem-modelo, atrás de flag desligada |
 | 1.95 | 2026-12-28 | KAM-564 | §7-A: os checkpoints já substituídos de uma conversa activa saem ao fim de 30 dias, na volta diária |
+| 1.96 | 2026-12-28 | KAM-564 | §7-C: a `tool_audit` com mais de 90 dias sai na purga diária, e só por ela |

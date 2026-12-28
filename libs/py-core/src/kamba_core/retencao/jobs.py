@@ -328,6 +328,18 @@ CAMINHO_IDEMPOTENCIA_DAS_TOOLS: Final = Caminho(
         WHERE tenant_id = %s::uuid AND created_at < %s::timestamptz - interval '24 hours'""",
 )
 
+#: Nao guarda texto nem valores, mas liga cada cliente ao que o assistente fez. O gatilho da `0201` recusa ao
+#: lote uma linha com menos de 90 dias.
+CAMINHO_AUDITORIA_DAS_TOOLS: Final = Caminho(
+    "platform.tool_audit",
+    """SELECT DISTINCT tenant_id FROM platform.tool_audit
+        WHERE ts < %s::timestamptz - interval '24 hours'""",
+    """SELECT count(*) FROM platform.tool_audit
+        WHERE tenant_id = %s::uuid AND ts < %s::timestamptz - interval '24 hours'""",
+    """DELETE FROM platform.tool_audit
+        WHERE tenant_id = %s::uuid AND ts < %s::timestamptz - interval '24 hours'""",
+)
+
 #: Sem tenant: a entrada escreve-se antes de se saber de quem e. O `event_key` e o `wamid`, que
 #: leva o telefone. Qualquer hold activo retem a unidade, como na quarentena.
 CAMINHO_ENTRADAS: Final = Caminho(
@@ -349,6 +361,7 @@ CAMINHOS: Final[Mapping[str, tuple[Caminho, ...]]] = {
         CAMINHO_PASSAGENS,
         CAMINHO_RASCUNHOS,
         CAMINHO_IDEMPOTENCIA_DAS_TOOLS,
+        CAMINHO_AUDITORIA_DAS_TOOLS,
         CAMINHO_ENTRADAS,
     ),
     "events_outbox": (CAMINHO_OUTBOX,),

@@ -284,6 +284,7 @@ REV40 = "db/migrations/versions/0040_aceite_contratual.py"
 #: `--aplicaveis` apanha quem se esqueca dela.
 REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 REV_FICHAS_JUNTAS = "db/migrations/versions/0200_fichas_do_mesmo_cliente.py"
+REV_AUDITORIA_VENCIDA = "db/migrations/versions/0201_o_lote_apaga_a_tool_audit_vencida.py"
 #: KAM-061: o indice de pesquisa. O DDL e a funcao vivem no modulo auxiliar e nao
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
 INDICE = "db/indice.py"
@@ -8731,6 +8732,15 @@ MUTACOES = [
     ('retencao: a purga da idempotencia das ferramentas deixa de filtrar o tenant', RET_JOBS,
      '    """DELETE FROM platform.tool_idempotency\n        WHERE tenant_id = %s::uuid AND created_at',
      '    """DELETE FROM platform.tool_idempotency\n        WHERE (tenant_id = %s::uuid OR true) AND created_at'),
+    ('retencao: a purga da auditoria das ferramentas deixa de filtrar o tenant', RET_JOBS,
+     '    """DELETE FROM platform.tool_audit\n        WHERE tenant_id = %s::uuid AND ts',
+     '    """DELETE FROM platform.tool_audit\n        WHERE (tenant_id = %s::uuid OR true) AND ts'),
+    ('revisao 0201: o lote apaga a auditoria recente', REV_AUDITORIA_VENCIDA,
+     "            IF OLD.ts < now() - interval '90 days' THEN\n",
+     "            IF true THEN\n"),
+    ('revisao 0201: qualquer papel apaga a auditoria vencida', REV_AUDITORIA_VENCIDA,
+     "TG_OP = 'DELETE' AND current_user = 'kamba_batch'",
+     "TG_OP = 'DELETE'"),
     ('retencao: a purga das passagens deixa de filtrar o tenant', RET_JOBS,
      '_PASSAGEM_VENCIDA: Final = """h.tenant_id = %s::uuid\n',
      '_PASSAGEM_VENCIDA: Final = """(h.tenant_id = %s::uuid OR true)\n'),
