@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.43 |
+| Versão | 1.44 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -257,6 +257,9 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `numeros_por_registar_por_medir` | P2 | `numero-por-registar.md` | sim | KAM-548. Não é do §9.2; os 15 min são *proposta* |
 | `pagamento_da_loja_por_fechar` | P3 | `cartao-da-loja-na-meta.md` | sim | KAM-544. Não é do §9.2; os três dias são *proposta* |
 | `pagamentos_das_lojas_por_medir` | P2 | `cartao-da-loja-na-meta.md` | sim | KAM-544. Não é do §9.2; os 15 min são *proposta* |
+| `orcamento_do_modelo_perto` | P2 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-571. O §9.2 pede 80% do *budget* **diário**; o nosso tecto é de 30 dias. A severidade é *proposta* |
+| `orcamento_do_modelo_esgotado` | P2 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-571. Não é do §9.2; a severidade é *proposta* |
+| `orcamento_do_modelo_por_medir` | P2 | `RB-K03-llm-em-baixo-ou-sem-budget.md` | sim | KAM-571. Não é do §9.2; os 15 min são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -400,3 +403,4 @@ procedimento.
 | 1.41 | Dezembro 2026 | **KAM-556**: o [`dono-sem-telemovel.md`](dono-sem-telemovel.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.42 | Dezembro 2026 | **KAM-544**: as duas regras da loja a que só falta o pagamento à Meta, com o [`cartao-da-loja-na-meta.md`](cartao-da-loja-na-meta.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.43 | Dezembro 2026 | **KAM-558**: o [`autorizacao-da-apd.md`](autorizacao-da-apd.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.44 | Dezembro 2026 | **KAM-571**: as três regras do tecto do modelo por loja, no `RB-K03`. | Equipa KAMBÁ (redigido por agente) |

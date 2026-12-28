@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.329"
+versao_dicionario: "1.331"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38102,6 +38102,34 @@ entradas:
     nomes: []
     nomes_nota:
       - "_enc"
+    variantes_literais: []
+  - seccao: "3.203"
+    conceito: "Lojas a acabar o tecto"
+    canonico: "llm_orcamento_lojas{estado}"
+    literais:
+      - "llm_orcamento_lojas{estado}"
+    nomes:
+      - "llm_orcamento_lojas"
+      - "estado"
+    nomes_nota:
+      - "perto"
+      - "esgotado"
+    variantes_literais: []
+  - seccao: "3.203"
+    conceito: "A loja que mudou de estado, no registo"
+    canonico: "outcome orcamento_do_modelo_perto e orcamento_do_modelo_esgotado, com tenant_id"
+    literais:
+      - "outcome"
+      - "orcamento_do_modelo_perto"
+      - "orcamento_do_modelo_esgotado"
+      - "tenant_id"
+    nomes:
+      - "outcome"
+      - "orcamento_do_modelo_perto"
+      - "orcamento_do_modelo_esgotado"
+      - "tenant_id"
+    nomes_nota:
+      - "orcamentos_por_ler"
     variantes_literais: []
 
 tabelas:

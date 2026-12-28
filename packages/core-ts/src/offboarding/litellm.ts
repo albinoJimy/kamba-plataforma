@@ -76,6 +76,15 @@ export interface ChaveDoLlmPeloProxyOpcoes {
 /** O desfecho de uma revogação: apagada agora, ou já não estava lá. */
 export type DesfechoDaRevogacaoDaChave = "revogada" | "inexistente";
 
+/** O que uma loja gastou do tecto da chave dela, em USD, no ciclo corrente. */
+export interface OrcamentoDeUmaLoja {
+  readonly tenantId: string;
+  readonly gasto: number;
+  readonly tecto: number;
+}
+
+const ALIAS_DE_UMA_LOJA = /^tenant-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+
 export class ChaveDoLlmPeloProxy implements ChaveDeLlm {
   readonly #base: string;
   readonly #chave: string;
@@ -121,6 +130,23 @@ export class ChaveDoLlmPeloProxy implements ChaveDeLlm {
     });
     if (resposta.status !== 200) throw new LiteLlmRecusouError(resposta.status, "a chave nao foi criada");
     return { id: resumoDaChave(p.valor), nosso: true };
+  }
+
+  /**
+   * O gasto de cada loja (KAM-571). Uma chave sem tecto, ou com ele a zero, não entra: a segunda está cortada de
+   * propósito. **Um gasto que não se lê lança**: contá-lo como zero era calar o aviso.
+   */
+  async orcamentosDasLojas(): Promise<readonly OrcamentoDeUmaLoja[]> {
+    const lidos: OrcamentoDeUmaLoja[] = [];
+    for (const chave of await this.#listar()) {
+      const tenantId = ALIAS_DE_UMA_LOJA.exec(String(chave["key_alias"]))?.[1];
+      const tecto = chave["max_budget"];
+      if (tenantId === undefined || typeof tecto !== "number" || tecto <= 0) continue;
+      const gasto = chave["spend"];
+      if (typeof gasto !== "number" || !Number.isFinite(gasto)) throw new LiteLlmRecusouError(200, "uma chave veio sem o spend");
+      lidos.push({ tenantId, gasto, tecto });
+    }
+    return lidos;
   }
 
   async #apagar(campo: "keys" | "key_aliases", valor: string): Promise<DesfechoDaRevogacaoDaChave> {

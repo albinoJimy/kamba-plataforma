@@ -534,7 +534,7 @@ tests:
               resultado: budget_exhausted
             exp_annotations:
               resumo: Chamada ao LLM recusada por orcamento esgotado.
-              limite: Dispara no esgotamento, nao aos 80% do budget diario.
+              limite: Dispara no esgotamento; aos 80% dispara o orcamento_do_modelo_perto.
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
 
   - interval: 1m
@@ -1172,6 +1172,77 @@ tests:
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/nome-por-rever.md
       - eval_time: 40m
         alertname: nomes_por_rever_por_medir
+        exp_alerts: []
+
+  # KAM-571.
+  - interval: 1m
+    name: "orcamento do modelo: perto e depois esgotado, cada um TEM de disparar e de calar-se 15 minutos depois"
+    input_series:
+      - series: 'llm_orcamento_lojas{job="onboarding-lote",instance="onboarding-lote:3014",estado="perto"}'
+        values: '0x4 1x9 0x60'
+      - series: 'llm_orcamento_lojas{job="onboarding-lote",instance="onboarding-lote:3014",estado="esgotado"}'
+        values: '0x14 1x9 0x50'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: orcamento_do_modelo_perto
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: orcamento_do_modelo_esgotado
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: orcamento_do_modelo_perto
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+            exp_annotations:
+              resumo: "Ha lojas que gastaram 80 por cento ou mais do limite do modelo. Que lojas sao, diz o registo do onboarding-lote."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+      - eval_time: 14m
+        alertname: orcamento_do_modelo_esgotado
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: orcamento_do_modelo_esgotado
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+            exp_annotations:
+              resumo: "Ha lojas com o limite do modelo esgotado. Respondem so com menus ate o ciclo recomecar ou alguem o subir."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+      - eval_time: 45m
+        alertname: orcamento_do_modelo_perto
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: orcamento_do_modelo_esgotado
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: orcamento_do_modelo_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "orcamento do modelo sem serie: TEM de disparar o por_medir, e so ele"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: orcamento_do_modelo_por_medir
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: orcamento_do_modelo_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: agr
+            exp_annotations:
+              resumo: "Ninguem esta a ler o gasto das lojas no modelo; uma perto do limite nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K03-llm-em-baixo-ou-sem-budget.md
+      - eval_time: 15m
+        alertname: orcamento_do_modelo_perto
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: orcamento_do_modelo_esgotado
         exp_alerts: []
 
   # KAM-530.

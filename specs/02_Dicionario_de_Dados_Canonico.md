@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.329 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.331 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7418,6 +7418,15 @@ estão em `tickets/KAM-548.md` e em `../docs/evidencia/KAM-548.md`.
 |---|---|---|---|
 | Cifra do disco | «cifra do disco» | — | *proposta*. Cobre a base, a fila, os Secrets do k3s e os registos. A chave não está no servidor. Não se confunde com a cifra dos ficheiros (§3.198) nem com a dos campos (`_enc`) |
 
+### 3.203 O aviso antes de o tecto do modelo acabar (KAM-571)
+
+*Emenda 1.331, **proposta**.* Sem DDL. O gasto lê-se no LiteLLM, que é quem impõe o tecto.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Lojas a acabar o tecto | `llm_orcamento_lojas{estado}` | — | *proposta*. `perto`: gasto de 80% ou mais do tecto da chave, no ciclo de 30 dias; `esgotado`: o gasto chegou ao tecto, e o proxy recusa. Conta lojas, sem dizer quais; a chave do *screening* não entra |
+| A loja que mudou de estado, no registo | `outcome` `orcamento_do_modelo_perto` e `orcamento_do_modelo_esgotado`, com `tenant_id` | — | *proposta*. Uma linha por mudança, e outra depois de um reinício. `orcamentos_por_ler` quando a leitura falha |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7765,3 +7774,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.327 | Dezembro 2026 | **Emenda (*proposta*), KAM-567: o tecto de gasto do modelo.** §3.199 nova: o preço de cada modelo passa ao proxy, gerado do `precos.yaml`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.328 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia de segurança dos ficheiros.** §3.200 nova: o conceito, o prazo e a chave própria. Sem DDL nem código. | Equipa KAMBÁ (redigido por agente) |
 | 1.329 | Dezembro 2026 | **Emenda (*proposta*), KAM-569: a cifra do disco de produção.** §3.201 nova: o que cobre e onde não fica a chave. Sem DDL nem código. | Equipa KAMBÁ (redigido por agente) |
+| 1.331 | Dezembro 2026 | **Emenda (*proposta*), KAM-571: o aviso antes de o tecto do modelo acabar.** §3.203 nova: a contagem por estado e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

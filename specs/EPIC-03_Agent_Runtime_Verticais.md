@@ -113,6 +113,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-509](tickets/KAM-509.md) | O colega que recebe a conversa lê porque o chamaram e em que ponto está o pedido, em palavras normais | fix | S | P2 | KAM-409 |
 | [KAM-561](tickets/KAM-561.md) | Um aviso ao cliente calado no momento do envio volta a sair logo, em vez de esperar pela varredura | fix | S | P1 | KAM-475 |
 | [KAM-567](tickets/KAM-567.md) | O tecto de gasto do modelo trava, também com o Claude Haiku 5.5 | fix | S | P1 | KAM-247 |
+| [KAM-571](tickets/KAM-571.md) | Quem opera sabe que uma loja está a acabar o limite do modelo antes de ela ficar só com menus | feature | S | P2 | KAM-567 |
 
 ---
 

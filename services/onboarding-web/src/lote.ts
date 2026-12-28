@@ -76,6 +76,7 @@ import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre
 import { ENTREGA } from "./lote/documentos/ciclo.ts";
 import { documentosLigados } from "./lote/documentos/configuracao.ts";
 import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
+import { INTERVALO_DOS_ORCAMENTOS_MS, ORCAMENTOS, leitorDosOrcamentos } from "./lote/orcamentos.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
@@ -329,6 +330,11 @@ async function principal(): Promise<void> {
     const pararReleitura = setInterval(lerAReleitura, INTERVALO_DA_RELEITURA_MS);
     pararReleitura.unref();
     lerAReleitura();
+    // KAM-571: as lojas que estão a acabar o tecto de gasto do modelo.
+    const orcamentos = leitorDosOrcamentos({ cofre: new EnvSecretProvider({ ambiente: config.ambiente }), env: process.env });
+    const lerOrcamentos = (): void => void ORCAMENTOS.ler(orcamentos, log);
+    setInterval(lerOrcamentos, INTERVALO_DOS_ORCAMENTOS_MS).unref();
+    lerOrcamentos();
     // KAM-514: as credenciais do cofre que nada na base aponta. Uma volta de cada vez; por omissão só conta.
     const semDono = await semDonoDoCofre({ lote, ambiente: config.ambiente, env: process.env, log });
     let semDonoEmCurso: Promise<void> | null = null;
