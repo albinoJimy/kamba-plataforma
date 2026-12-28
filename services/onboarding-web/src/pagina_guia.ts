@@ -116,13 +116,17 @@ const GUIAO = `
   // KAM-548. Quem desliga a confirmação é o dono, na conta dele: o PIN nunca se pede.
   var PIN='O número está ligado, mas ainda não consegue enviar mensagens, porque tem na Meta uma confirmação em dois passos com outro PIN. No Gestor do WhatsApp, abra as definições do número, escolha «Confirmação em dois passos» e desligue-a. Depois não precisa de fazer mais nada: tentamos outra vez sozinhos, e pode demorar um dia ou mais. Se não conseguir desligá-la, fale com o seu contacto da KAMBÁ.';
   // KAM-544.
+  var relogio=null;
   var CARTAO={
     por_ler:'Obrigado. Estamos a ver se a Meta mostra algum problema com o pagamento. Não precisa de fazer nada.',
     com_erro:'A Meta mostra um problema com o método de pagamento da sua conta. No Gestor do WhatsApp, veja se o cartão está certo ou junte outro. Voltamos a ver sozinhos.',
+    sem_resposta:'Ainda não conseguimos ver a sua conta na Meta. Continuamos a tentar. Se amanhã ainda ler isto, fale com o seu contacto da KAMBÁ.',
     limpo:'A Meta não mostra nenhum problema com o pagamento. Este passo está feito.'};
   function desenharCartao(p){
     var c=document.getElementById('cartao');
     if(c)c.textContent=CARTAO[p]||'';
+    // A resposta da Meta chega na volta seguinte: a página actualiza-se sozinha.
+    if(c&&p==='por_ler'&&!relogio)relogio=setTimeout(function(){relogio=null;actualizar();},30000);
   }
   function desenharItens(itens){
     lista.textContent='';
@@ -225,6 +229,7 @@ const GUIAO = `
     api('/api/es/pagamento',{}).then(function(r){
       if(dono){
         if(r.estado===200&&r.corpo.estado==='declarado'){actualizar();return;}
+        if(r.estado===403){mostrar('Sessão expirada. Entre outra vez com o código SMS.');return;}
         document.getElementById('cartao').textContent=r.estado===200?'Ligue primeiro o número da loja.':'Não foi possível registar. Tente outra vez daqui a pouco.';
         return;
       }

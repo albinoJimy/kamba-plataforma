@@ -572,6 +572,15 @@ metricas:
     ajuda: Idade do numero novo ligado ha mais tempo e por registar na Meta, em segundos.
     etiquetas: []
 
+  # ------------------------------------- a loja a que so falta o pagamento a Meta (KAM-544)
+  - nome: guia_pagamento_por_fechar_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da loja mais antiga a que so falta o pagamento a Meta, em segundos.
+    etiquetas: []
+
   # ------------------------------------- a loja que passou o teste e nao se activou (KAM-547)
   - nome: onboarding_activacao_parada_age_seconds
     tipo: gauge

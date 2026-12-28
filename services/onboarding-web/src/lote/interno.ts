@@ -339,7 +339,7 @@ export interface ResultadoDoCicloDoGuia {
   readonly numerosPorLer: readonly string[];
   /** O que a sincronização das lojas fez (KAM-543), ou `null` se não correu. */
   readonly sincronizacao: VoltaDaSincronizacao | null;
-  /** O que a volta do pagamento à Meta fez (KAM-544), ou `null` se está desligada. */
+  /** O que a volta do pagamento à Meta fez (KAM-544), ou `null` se não correu. */
   readonly pagamento: VoltaDoPagamento | null;
   /** As mensagens-modelo das lojas (KAM-550). */
   readonly modelos: VoltaDosModelos;

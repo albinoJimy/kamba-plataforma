@@ -3523,9 +3523,12 @@ COLUNAS_POR_PAPEL = {
         "estado", "preflight_at", "iniciado_at", "motivo", "tentativa_id",
         "phone_number_id", "numero_ligado_at", "waba_id", "numero_confirmado", "sincronizado",
         "actualizado_at",
+        # KAM-544 (0185): a declaracao do dono. O que a Meta mostrou so o lote o escreve.
+        "pagamento_declarado_em", "pagamento_declarado_por", "pagamento_waba_id", "pagamento_tentado_em",
     },
     ("kamba_batch", "onboarding_guia", "UPDATE"): {
         "estado", "actualizado_at", "numero_confirmado", "motivo", "numero_tentado_at", "sincronizado",
+        "pagamento_lido", "pagamento_lido_em", "pagamento_lido_waba_id", "pagamento_tentado_em",
     },
     # KAM-543 (0184): o lote abre a sincronizacao de uma loja.
     ("kamba_batch", "channel_coexistence", "INSERT"): {

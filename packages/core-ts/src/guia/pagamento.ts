@@ -20,11 +20,13 @@
  * reclamar   as contas declaradas e por ler, e a hora da tentativa
  * ler        GET /{waba_id}?fields=health_status
  * gate       verde com os dois factos; vermelho em tudo o resto
- * vigiar     uma loja aberta a que apareça o erro fica `restrito` por pagamento, e volta quando ele desaparece
+ * vigiar     uma loja aberta a que apareça o erro fica `restrito` por pagamento, e volta quando ele desaparece. Lê-se
+ *            sem ninguém ter declarado nada: aqui só se procura um erro
  * ```
  *
- * **Desligado por omissão** (`KAMBA_CARTAO_DA_META`): sem a variável nada disto corre e o gate fica vermelho, como
- * antes. Se é o dono que confirma, ou uma pessoa da KAMBÁ, é decisão do fundador.
+ * **Desligado por omissão** (`KAMBA_CARTAO_DA_META`): sem a variável não se lê conta nenhuma e o gate fica vermelho, como
+ * antes. A volta corre na mesma, para desfazer o que ficou de quando esteve ligada: os verdes voltam a vermelho e os
+ * canais limitados soltam-se. Se é o dono que confirma, ou uma pessoa da KAMBÁ, é decisão do fundador.
  *
  * Nada disto se provou com a conta de uma loja: espera pela aprovação da aplicação (KAM-102).
  */
@@ -59,10 +61,14 @@ export const CONTAS_POR_VOLTA = 10;
 export const MINUTOS_ENTRE_LEITURAS_DO_PAGAMENTO = 10;
 /** De quantas em quantas horas se volta a ler uma conta sem erro. *Proposta*. */
 export const HORAS_DE_UMA_LEITURA_LIMPA = 24;
+/** Quanto vale uma leitura sem erro se a Meta deixar de responder: três leituras falhadas. *Proposta*. */
+export const HORAS_QUE_VALE_UMA_LEITURA = 72;
 
-/** O que a Meta mostrou vale: é desta conta e posterior a quem disse que ela tem cartão. */
-const DECLARADO = "g.pagamento_declarado_por = $1 AND g.pagamento_waba_id = g.waba_id";
-const LIDO = "g.pagamento_lido_em >= g.pagamento_declarado_em";
+/** Quem confirma (`$1`, nulo com tudo desligado) disse que **esta** conta tem cartão. */
+const DECLARADO = "g.pagamento_declarado_por = $1::text AND g.pagamento_waba_id = g.waba_id";
+/** O que a Meta mostrou é desta conta, e posterior à declaração, se houve uma. */
+const LIDO = "g.pagamento_lido_waba_id = g.waba_id AND g.pagamento_lido_em >= coalesce(g.pagamento_declarado_em, '-infinity')";
+const LIMPO = `${LIDO} AND g.pagamento_lido = 'limpo' AND g.pagamento_lido_em > now() - interval '${HORAS_QUE_VALE_UMA_LEITURA} hours'`;
 
 /** Um caso que segue, de uma loja que não encerrou nem está a encerrar. */
 const VIVO = `c.fase NOT IN ('rejeitado', 'abandonado', 'cancelado')
@@ -77,7 +83,7 @@ export const SQL_RECLAMAR_PAGAMENTOS = `
 UPDATE platform.onboarding_guia x SET pagamento_tentado_em = now()
   FROM (SELECT g.onboarding_id
           FROM platform.onboarding_guia g JOIN platform.onboarding_case c ON c.id = g.onboarding_id
-         WHERE ${DECLARADO} AND ${VIVO}
+         WHERE ((${DECLARADO}) OR c.fase = 'activo') AND ${VIVO}
            AND (g.pagamento_tentado_em IS NULL
                 OR (g.pagamento_tentado_em <= now() - make_interval(mins => $3)
                     AND NOT coalesce(${LIDO} AND g.pagamento_lido = 'limpo' AND g.pagamento_lido_em > now() - make_interval(hours => $4), false)))
@@ -92,10 +98,10 @@ RETURNING x.onboarding_id::text AS onboarding_id, x.tenant_id::text AS tenant_id
 
 /** Guarda o que a Meta mostrou, se a declaração ainda é a que se leu: a mesma conta e a mesma hora. */
 export const SQL_GUARDAR_PAGAMENTO = `UPDATE platform.onboarding_guia
-   SET pagamento_lido = $4, pagamento_lido_em = now()
- WHERE onboarding_id = $1 AND waba_id = $2 AND pagamento_waba_id = $2 AND pagamento_declarado_em = $3::timestamptz`;
+   SET pagamento_lido = $4, pagamento_lido_em = now(), pagamento_lido_waba_id = $2
+ WHERE onboarding_id = $1 AND waba_id = $2 AND pagamento_declarado_em IS NOT DISTINCT FROM $3::timestamptz`;
 
-const VERDE = `coalesce(${DECLARADO} AND ${LIDO} AND g.pagamento_lido = 'limpo', false)`;
+const VERDE = `coalesce(${DECLARADO} AND ${LIMPO}, false)`;
 const PORQUE = `CASE WHEN ${VERDE} THEN 'declarado_sem_erro'
        WHEN (${DECLARADO}) IS NOT TRUE THEN 'por_declarar'
        WHEN ${LIDO} AND g.pagamento_lido = 'com_erro' THEN 'erro_de_pagamento'
@@ -133,38 +139,51 @@ const E_AVISAR = `SELECT m.tenant_id::text AS tenant_id,
   FROM m`;
 
 const CANAL_DE_LOJA_ABERTA = `k.tenant_id = g.tenant_id AND k.phone_number_id = g.phone_number_id AND k.waba_id = g.waba_id
-     AND c.id = g.onboarding_id AND c.fase = 'activo' AND ${VIVO} AND ${DECLARADO} AND ${LIDO}`;
+     AND c.id = g.onboarding_id AND c.fase = 'activo' AND ${VIVO}`;
+
+/** O erro está à vista na conta que o canal usa agora, e há quem o vigie. */
+const COM_ERRO = `$1::text IS NOT NULL AND ${LIDO} AND g.pagamento_lido = 'com_erro'`;
 
 /** Uma loja aberta com o erro: responde a quem lhe escreve e não começa conversas, que é o que a Meta diz do 141006. */
 export const SQL_LIMITAR_POR_PAGAMENTO = `
 WITH m AS (
   UPDATE platform.tenant_channels k SET estado = 'restrito', motivo_restricao = 'payment_method'
     FROM platform.onboarding_guia g, platform.onboarding_case c
-   WHERE ${CANAL_DE_LOJA_ABERTA} AND g.pagamento_lido = 'com_erro' AND k.estado = 'ativo'
+   WHERE ${CANAL_DE_LOJA_ABERTA} AND ${COM_ERRO} AND k.estado = 'ativo'
   RETURNING k.tenant_id, k.phone_number_id)
 ${E_AVISAR}`;
 
-/** O erro desapareceu. Com a qualidade vermelha continua restrito e passa a dizê-lo, como no `SQL_SOLTAR_CANAL` (KAM-441). */
+/**
+ * O erro desapareceu, ou deixou de ser desta loja: ligou outra conta, ou desligou-se a vigia. Com a qualidade vermelha continua restrito e passa a dizê-lo, como no `SQL_SOLTAR_CANAL` (KAM-441).
+ */
 export const SQL_SOLTAR_DO_PAGAMENTO = `
 WITH m AS (
   UPDATE platform.tenant_channels k
      SET estado = CASE WHEN k.quality_rating = 'red' THEN 'restrito' ELSE 'ativo' END,
          motivo_restricao = CASE WHEN k.quality_rating = 'red' THEN 'quality' END
     FROM platform.onboarding_guia g, platform.onboarding_case c
-   WHERE ${CANAL_DE_LOJA_ABERTA} AND g.pagamento_lido = 'limpo' AND k.estado = 'restrito' AND k.motivo_restricao = 'payment_method'
+   WHERE ${CANAL_DE_LOJA_ABERTA} AND (${COM_ERRO}) IS NOT TRUE AND k.estado = 'restrito' AND k.motivo_restricao = 'payment_method'
   RETURNING k.tenant_id, k.phone_number_id)
 ${E_AVISAR}`;
 
 /**
  * Há quanto tempo espera a loja mais antiga a que só falta o pagamento; 0 sem nenhuma. Não olha para quem confirma nem
- * para a variável: com ela desligada, uma loja parada aqui tem de dar alerta na mesma.
+ * para a variável: com ela desligada, uma loja parada aqui tem de dar alerta na mesma. Conta desde que se ligou o número,
+ * porque a hora do guia muda com o pré-voo, que o dono pode repetir.
+ *
+ * Conta também a loja aberta cuja conta se tenta ler e não responde, desde a última resposta.
  */
 export const SQL_PAGAMENTO_POR_FECHAR = `
-  SELECT coalesce(max(extract(epoch FROM now() - g.actualizado_at)), 0)::float8 AS valor
+  SELECT coalesce(max(extract(epoch FROM now() - CASE WHEN c.fase = 'activo' THEN coalesce(g.pagamento_lido_em, g.numero_ligado_at, g.criado_at)
+                                                      ELSE coalesce(g.numero_ligado_at, g.criado_at) END)), 0)::float8 AS valor
     FROM platform.onboarding_guia g JOIN platform.onboarding_case c ON c.id = g.onboarding_id
-   WHERE g.estado = 'verificado' AND c.fase <> 'activo' AND ${VIVO}
-     AND NOT EXISTS (SELECT 1 FROM platform.onboarding_gate x
-                      WHERE x.onboarding_id = g.onboarding_id AND x.gate = 'meta_pagamento' AND x.ok)`;
+   WHERE ${VIVO}
+     AND CASE WHEN c.fase = 'activo'
+              THEN g.pagamento_tentado_em > now() - interval '1 day' AND g.pagamento_tentado_em > coalesce(g.pagamento_lido_em, '-infinity')
+                   AND EXISTS (SELECT 1 FROM platform.tenant_channels k WHERE k.tenant_id = g.tenant_id AND k.phone_number_id = g.phone_number_id
+                                  AND k.waba_id = g.waba_id AND k.estado NOT IN ('desligado', 'encerrado'))
+              ELSE g.estado = 'verificado' AND NOT EXISTS (SELECT 1 FROM platform.onboarding_gate x
+                      WHERE x.onboarding_id = g.onboarding_id AND x.gate = 'meta_pagamento' AND x.ok) END`;
 
 /** Os códigos de um problema de pagamento: o do `health_status` (INDÍCIO) e o de uma mensagem recusada (CONFIRMADO), se também cá vier. */
 const ERROS_DE_PAGAMENTO: ReadonlySet<number> = new Set([141006, 131042]);
@@ -227,7 +246,8 @@ export async function lerPagamentoNaMeta(o: LeituraDoPagamento): Promise<"limpo"
 
 export interface OpcoesDoPagamento {
   readonly lote: ClienteSql;
-  readonly quem: QuemConfirma;
+  /** `null` com a variável desligada: não se lê nada, e desfaz-se o que ficou de quando esteve ligada. */
+  readonly quem: QuemConfirma | null;
   /** O *token* que **aquela loja** tem para o WABA, pelo cofre (`tokenDoWabaPeloCofre`). Levanta sem ele. */
   readonly tokenDoWaba: (wabaId: string, tenantId: string) => Promise<string>;
   readonly versao?: string;
@@ -257,7 +277,7 @@ export async function vigiarPagamentos(o: OpcoesDoPagamento): Promise<VoltaDoPag
       return senao;
     }
   };
-  const reclamadas = await passo(
+  const reclamadas = o.quem === null ? [] : await passo(
     () => linhas(o.lote, SQL_RECLAMAR_PAGAMENTOS, [o.quem, o.limite ?? CONTAS_POR_VOLTA, MINUTOS_ENTRE_LEITURAS_DO_PAGAMENTO, HORAS_DE_UMA_LEITURA_LIMPA]), [],
   );
   await Promise.all(
@@ -276,8 +296,8 @@ export async function vigiarPagamentos(o: OpcoesDoPagamento): Promise<VoltaDoPag
   );
   const gates = await passo(() => linhas(o.lote, SQL_RECONCILIAR_PAGAMENTO, [o.quem]), []);
   await passo(() => linhas(o.lote, SQL_PRONTO_PELO_PAGAMENTO, [o.quem]), []);
-  const limitadas = await passo(() => linhas(o.lote, SQL_LIMITAR_POR_PAGAMENTO, [o.quem]), []);
   const soltas = await passo(() => linhas(o.lote, SQL_SOLTAR_DO_PAGAMENTO, [o.quem]), []);
+  const limitadas = await passo(() => linhas(o.lote, SQL_LIMITAR_POR_PAGAMENTO, [o.quem]), []);
   const verdes = gates.filter((l) => l["ok"] === true).length;
   return { verdes, vermelhos: gates.length - verdes, limitadas: limitadas.length, soltas: soltas.length, falhas };
 }

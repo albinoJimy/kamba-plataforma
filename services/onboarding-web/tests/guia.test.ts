@@ -373,6 +373,51 @@ describe("KAM-093 HTTP: isolamento (sessao do dono A nao ve nem retoma o caso B)
     assert.deepEqual(await abrir(), { motivo: null, texto: "Estado: falhado" });
   });
 
+  it("KAM-544: o dono diz que juntou o cartão, e a página conta-lhe o que a Meta mostra", async () => {
+    const pagina = (cartaoPeloDono: boolean) => paginaDaLigacao({ nonce: "n", appId: "1", versaoDaGraph: "v21.0", cartaoPeloDono });
+    assert.match(pagina(false), /<button id="pagamento" type="button">Verificar o pagamento<\/button>/);
+    assert.doesNotMatch(pagina(false), /Cartão na Meta/);
+    assert.equal(pagina(true).match(/id="pagamento"/g)?.length, 1);
+
+    /** Corre o guião da página com estas respostas, e toca no botão do cartão. */
+    async function tocar(estado: number, pagamento: Record<string, unknown>, depois: string | null) {
+      const elementos = new Map<string, Record<string, unknown>>();
+      const ouvintes = new Map<string, (ev: unknown) => void>();
+      const elemento = (id: string): Record<string, unknown> => {
+        const e = elementos.get(id) ?? { textContent: "", dataset: id === "pagamento" ? { dono: "sim" } : {}, appendChild: () => {}, addEventListener: (_: string, f: (ev: unknown) => void) => ouvintes.set(id, f) };
+        elementos.set(id, e);
+        return e;
+      };
+      let agendadas = 0;
+      vm.runInNewContext(/<script nonce="n">([\s\S]*)<\/script>/.exec(pagina(true))![1]!, {
+        document: { getElementById: elemento, createElement: () => ({}), body: { dataset: {} } },
+        window: { addEventListener: () => {} }, location: { search: "", pathname: "/" }, URLSearchParams,
+        setTimeout: () => ++agendadas,
+        fetch: async (c: string) => c === "/api/es/pagamento"
+          ? { status: estado, json: async () => pagamento }
+          : { status: 200, json: async () => ({ estado: "verificado", motivo: null, pagamento: depois, preflight: null }) },
+      });
+      const tique = () => new Promise((r) => setImmediate(r));
+      await tique();
+      ouvintes.get("pagamento")!.call(elemento("pagamento"), {});
+      await tique();
+      await tique();
+      return { cartao: String(elemento("cartao")["textContent"]), estado: String(elemento("estado")["textContent"]), agendadas };
+    }
+    const dito = { estado: "declarado", verde: false, alternativa: null };
+    const espera = await tocar(200, dito, "por_ler");
+    assert.match(espera.cartao, /^Obrigado\. Estamos a ver/);
+    assert.equal(espera.agendadas, 1, "a página volta a ler sozinha, uma vez de cada vez");
+    const erro = await tocar(200, dito, "com_erro");
+    assert.match(erro.cartao, /veja se o cartão está certo ou junte outro/);
+    assert.equal(erro.agendadas, 0);
+    assert.match((await tocar(200, dito, "sem_resposta")).cartao, /fale com o seu contacto da KAMBÁ/);
+    assert.match((await tocar(200, dito, "limpo")).cartao, /Este passo está feito/);
+    assert.equal((await tocar(200, { estado: "desconhecido", verde: false, alternativa: null }, null)).cartao, "Ligue primeiro o número da loja.");
+    assert.match((await tocar(403, { erro: "token" }, null)).estado, /Sessão expirada/);
+    assert.match((await tocar(500, {}, null)).cartao, /^Não foi possível registar/);
+  });
+
   it("sem sessao, todas as rotas /api/es dao 403", async () => {
     const m = await montar();
     await m.caso();

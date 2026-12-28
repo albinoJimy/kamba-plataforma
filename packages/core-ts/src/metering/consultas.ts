@@ -359,12 +359,15 @@ export const SQL_MARCAR_RESTRICAO = `
  * qualidade melhorou, e limpar a marca de outro ticket ao passar era apagar uma
  * decisão que não é nossa.
  *
+ * **O estado volta com a marca** (KAM-544): um `restrito` sem motivo não tem quem o solte.
+ *
  * O `RETURNING` vazio significa «não havia esta marca para levantar», e quem lê
  * trata-o como tal: não emite evento nenhum.
  */
 export const SQL_LEVANTAR_RESTRICAO = `
   UPDATE platform.tenant_channels AS c
-     SET motivo_restricao = NULL
+     SET motivo_restricao = CASE WHEN c.estado = 'restrito' AND c.quality_rating = 'red' THEN 'quality' END,
+         estado = CASE WHEN c.estado = 'restrito' AND c.quality_rating IS DISTINCT FROM 'red' THEN 'ativo' ELSE c.estado END
    WHERE c.tenant_id = $1
      AND c.phone_number_id = $2
      AND c.motivo_restricao = $3

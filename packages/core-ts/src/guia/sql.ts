@@ -44,6 +44,7 @@ import {
   SQL_TENANT_DO_CASO,
   type PoolDaInscricao,
 } from "../inscricao/sql.ts";
+import { HORAS_QUE_VALE_UMA_LEITURA } from "./pagamento.ts";
 import {
   DETALHES,
   ESTADOS_DO_GUIA,
@@ -67,11 +68,16 @@ import {
 export const SQL_CASO_POR_NUMERO =
   "SELECT id::text AS id, tenant_id::text AS tenant_id FROM platform.guia_caso_por_phone_number_id($1)";
 
+/** A mesma regra do gate (`./pagamento.ts`): da conta ligada, posterior à declaração, e sem erro só por um prazo. */
+const LEITURA_QUE_VALE = `(g.pagamento_lido_waba_id = g.waba_id AND g.pagamento_lido_em >= g.pagamento_declarado_em
+         AND (g.pagamento_lido = 'com_erro' OR g.pagamento_lido_em > now() - interval '${HORAS_QUE_VALE_UMA_LEITURA} hours'))`;
+
 const COLUNAS_DO_GUIA = `g.onboarding_id::text AS onboarding_id, g.estado, g.preflight_at, g.iniciado_at,
   g.motivo, g.tentativa_id, g.phone_number_id, g.waba_id, g.numero_confirmado, g.sincronizado,
   g.actualizado_at, c.preflight,
   CASE WHEN g.pagamento_waba_id IS DISTINCT FROM g.waba_id OR g.pagamento_declarado_em IS NULL THEN 'por_declarar'
-       WHEN g.pagamento_lido_em >= g.pagamento_declarado_em THEN g.pagamento_lido ELSE 'por_ler' END AS pagamento,
+       WHEN ${LEITURA_QUE_VALE} THEN g.pagamento_lido
+       WHEN g.pagamento_declarado_em > now() - interval '1 hour' THEN 'por_ler' ELSE 'sem_resposta' END AS pagamento,
   (SELECT o.registo_motivo FROM platform.channel_onboarding o
     JOIN platform.tenant_channels k ON k.tenant_id = o.tenant_id AND k.id = o.channel_id AND k.waba_id = o.waba_id AND k.channel_mode = 'cloud_only'
     WHERE o.tenant_id = g.tenant_id AND k.phone_number_id = g.phone_number_id AND k.waba_id = g.waba_id AND o.registado_em IS NULL) AS registo_motivo`;
@@ -122,10 +128,10 @@ export const SQL_MARCAR_SINCRONIZADO = `UPDATE platform.onboarding_guia
  * O dono diz que a conta ligada tem cartão (KAM-544). Anular a tentativa faz a volta seguinte ler já. Repetir com a
  * última leitura sem erro não mexe: a declaração nova punha vermelho um passo fechado, até à leitura seguinte.
  */
-export const SQL_DECLARAR_PAGAMENTO = `UPDATE platform.onboarding_guia
+export const SQL_DECLARAR_PAGAMENTO = `UPDATE platform.onboarding_guia g
    SET pagamento_declarado_em = now(), pagamento_declarado_por = 'dono', pagamento_waba_id = waba_id, pagamento_tentado_em = NULL
  WHERE onboarding_id = $1 AND waba_id IS NOT NULL
-   AND NOT coalesce(pagamento_waba_id = waba_id AND pagamento_lido = 'limpo' AND pagamento_lido_em >= pagamento_declarado_em, false)`;
+   AND NOT coalesce(g.pagamento_waba_id = g.waba_id AND g.pagamento_lido = 'limpo' AND ${LEITURA_QUE_VALE}, false)`;
 
 /**
  * O abandono dos popups vencidos, **como `kamba_batch`**: todos os tenants, numa

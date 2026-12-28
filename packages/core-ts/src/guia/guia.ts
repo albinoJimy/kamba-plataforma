@@ -145,6 +145,9 @@ export interface Conclusao {
   readonly novo: boolean;
 }
 
+/** Os estados em que há uma conta da Meta ligada, de que o dono pode dizer que tem cartão (KAM-544). */
+export const ESTADOS_COM_CONTA: readonly EstadoDoGuia[] = ["subscrito", "a_sincronizar", "verificado", "pronto"];
+
 /** O que o `verificarPagamento` devolve. */
 export interface VerificacaoDoPagamento {
   readonly estado: EstadoDoPagamento;
@@ -582,7 +585,8 @@ export class PassoGuiado {
   async verificarPagamento(onboardingId: string): Promise<VerificacaoDoPagamento> {
     const guia = await this.abrir(onboardingId);
     if (this.#d.cartaoPeloDono === true) {
-      if (guia.wabaId === null) return { estado: "desconhecido", verde: false, alternativa: null };
+      // Com o número caído ou a ligação a meio, a conta nunca se lia, e o dono ficava à espera.
+      if (guia.wabaId === null || !ESTADOS_COM_CONTA.includes(guia.estado)) return { estado: "desconhecido", verde: false, alternativa: null };
       await this.#d.repositorio.declararPagamento(onboardingId);
       return { estado: "declarado", verde: guia.pagamento === "limpo", alternativa: null };
     }

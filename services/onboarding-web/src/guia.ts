@@ -42,7 +42,7 @@ import { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 
 import { type ListaDeEspera, ListaRecusadaError, type Posicao } from "@kamba/core-ts/capacidade";
-import { type CapacityGate, GuiaRecusadoError, type PassoGuiado } from "@kamba/core-ts/guia";
+import { type CapacityGate, ESTADOS_COM_CONTA, GuiaRecusadoError, type PassoGuiado } from "@kamba/core-ts/guia";
 import {
   type Otp,
   type Registo,
@@ -208,7 +208,7 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
         // KAM-548: o único motivo do registo que o dono resolve.
         pin_recusado: g.registoMotivo === "pin_recusado",
         // KAM-544: nulo sem número ligado, ou se ninguém confirma o cartão na página.
-        pagamento: opcoes.cartaoPeloDono === true && g.wabaId !== null ? g.pagamento : null,
+        pagamento: opcoes.cartaoPeloDono === true && g.wabaId !== null && ESTADOS_COM_CONTA.includes(g.estado) ? g.pagamento : null,
         preflight: g.preflight?.itens ?? null,
         rota: g.preflight?.rota ?? null,
       };

@@ -1695,6 +1695,48 @@ tests:
               resumo: "Ninguem esta a medir os numeros por registar na Meta; um parado nao dava alerta."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-registar.md
 
+  # KAM-544.
+  - interval: 1m
+    name: "pagamento_da_loja_por_fechar: tres dias certos nao chegam, mais de tres dias TEM de disparar"
+    input_series:
+      - series: 'guia_pagamento_por_fechar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '259200x20 259201x20 0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: pagamento_da_loja_por_fechar
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: pagamento_da_loja_por_fechar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: ten
+            exp_annotations:
+              resumo: "Ha uma loja a que so falta o pagamento a Meta ha mais de tres dias, ou uma aberta cuja conta nao se consegue ler ha tres dias."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
+      - eval_time: 75m
+        alertname: pagamento_da_loja_por_fechar
+        exp_alerts: []
+
+  - interval: 1m
+    name: "pagamentos_das_lojas_por_medir: sem a serie, TEM de disparar"
+    input_series:
+      - series: 'guia_numero_por_registar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: pagamentos_das_lojas_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: pagamentos_das_lojas_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ninguem esta a medir as lojas a que so falta o pagamento a Meta; uma parada nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/cartao-da-loja-na-meta.md
+
   # KAM-547.
   - interval: 1m
     name: "activacao_parada: uma hora certa nao chega, mais de uma hora TEM de disparar"

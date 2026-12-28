@@ -6,6 +6,7 @@
  * 503 ao dono. O mesmo processo decide pagamentos parados e encerramentos, e não fica refém disto.
  */
 
+import { quemConfirmaOCartao } from "@kamba/core-ts/guia";
 import {
   AntivirusClamd,
   ArmazemCifrado,
@@ -42,6 +43,8 @@ export interface PortasDosDocumentos {
   readonly cifra: CifraComAnel;
   readonly anelDoNif: readonly (Uint8Array | null)[];
   readonly armazenamento: StorageProvider;
+  /** KAM-544. */
+  readonly cartaoPeloDono?: boolean;
 }
 
 /** `null` com a flag desligada, ou ligada e por configurar: nesse caso diz-se porquê, com o nome da variável. */
@@ -61,6 +64,7 @@ export async function portasDosDocumentos(o: {
       cifra: new CifraComAnel(anel),
       anelDoNif: await anelDoPepper(o.cofre),
       armazenamento: o.armazenamento(),
+      cartaoPeloDono: quemConfirmaOCartao(o.env) === "dono",
     };
   } catch (erro) {
     const codigo = erro instanceof DocumentosPorConfigurarError ? erro.variavel : erro instanceof Error ? erro.name : "desconhecido";
@@ -106,6 +110,7 @@ export function montarDocumentos(o: {
     fila,
     armazem,
     rasterizador: conversor,
+    cartaoPeloDono: o.portas.cartaoPeloDono,
     aoFalhar: (_passo, erro) =>
       o.log.error({ outcome: "documentos_avaliar_falhou", error_code: erro instanceof Error ? erro.name : "desconhecido" }),
   });
