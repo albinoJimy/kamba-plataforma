@@ -817,7 +817,7 @@ describe("inscricao: o dono volta dias depois para ver o estado (KAM-538)", () =
     for (const [mau, codigo] of [[{ solucao: "x" }, "abuso"], [{ honeypot: "Lda" }, "abuso"], [{ nif: "12" }, "campo"]] as const) {
       const entrada = await volta(m, mau);
       // Um texto fixo resolvia um em cada dezasseis desafios de 4 bits, e o ensaio ficava vermelho sem defeito.
-      const errada = (n = 0): string => (zerosACabeca(resumoDaProva(entrada.desafio, `x${n}`)) < 4 ? `x${n}` : errada(n + 1));
+      const errada = (n = 0): string => (zerosACabeca(resumoDaProva(String(entrada.desafio), `x${n}`)) < 4 ? `x${n}` : errada(n + 1));
       const erro = await capturarAsync(m.registo.voltar("solucao" in mau ? { ...entrada, solucao: errada() } : entrada));
       assert.ok(erro instanceof RegistoRecusado && erro.codigo === codigo, codigo);
     }
