@@ -112,6 +112,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-492](tickets/KAM-492.md) | As instruções de pagamento não esperam dez minutos por causa de outra mensagem que falhou | fix | S | P2 | KAM-477 |
 | [KAM-509](tickets/KAM-509.md) | O colega que recebe a conversa lê porque o chamaram e em que ponto está o pedido, em palavras normais | fix | S | P2 | KAM-409 |
 | [KAM-561](tickets/KAM-561.md) | Um aviso ao cliente calado no momento do envio volta a sair logo, em vez de esperar pela varredura | fix | S | P1 | KAM-475 |
+| [KAM-563](tickets/KAM-563.md) | Quem pede o comprovativo com o modelo em baixo recebe o pedido dele, e não uma desculpa do catálogo | fix | S | P2 | KAM-407 |
 
 ---
 
