@@ -120,7 +120,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-550](tickets/KAM-550.md) | Uma loja nova tem as mensagens-modelo na Meta, e o dono sabe em que passo está | fix | L | P1 | KAM-354, KAM-538, KAM-541 |
 | [KAM-551](tickets/KAM-551.md) | O dono troca de número numa página do painel | feature | M | P2 | KAM-545 |
 | [KAM-552](tickets/KAM-552.md) | Depois de o dono trocar de número, os avisos da loja por SMS deixam de ir para o antigo | fix | S | P1 | KAM-483, KAM-545 |
-| [KAM-556](tickets/KAM-556.md) | O dono que perdeu o telemóvel volta a entrar na loja, com duas pessoas da KAMBÁ a confirmar quem é | feature | L | P1 | KAM-531, KAM-545, KAM-551 |
+| [KAM-556](tickets/KAM-556.md) | O dono que perdeu o telemóvel volta a entrar na loja, com duas pessoas da KAMBÁ a confirmar quem é | feature | L | P1 | KAM-531, KAM-545 |
 
 ---
 
