@@ -76,6 +76,10 @@ linha.
 | | `lancador-nao-declarado` | código que chama o Docker sem declarar com que imagem |
 | | `cosign-obrigatorio` | uma imagem com assinatura publicada (LiteLLM) sem `cosign: verificar` |
 | | `cosign-sem-binario`, `cosign-falhou` | há imagens a verificar e o `cosign` não existe, ou devolve erro |
+| `registo` | `imagem-inexistente` | o registo responde 404 a um digest do inventário: está mal copiado |
+| | `registo-recusou` | 401 ou 403 com um token anónimo: o nome não existe ou a imagem é privada |
+| | `registo-nao-respondeu` | 429, 5xx ou sem rede, depois de três tentativas. A falha é do fornecedor; corre-se outra vez |
+| | `registo-nao-distingue` | uma imagem com dois algarismos trocados não deu 404: a verificação deixou de provar |
 | | `ficheiro-ilegivel` | um compose, um workflow ou um Dockerfile que o leitor não consegue seguir — incluindo qualquer ficheiro que fale de `services:` e não se leia como compose em blocos |
 | `runtime` | `instalacao-em-runtime` | um ponto de arranque instala (`pip install`, `npm i`, `npx`…) |
 | | `arranque-nao-verificavel` | um ponto de arranque executa um ficheiro que não se encontra no repositório |
@@ -484,3 +488,4 @@ Precisa de `tools/` no `PYTHONPATH`, como as outras ferramentas. Não precisa de
 | 1.0 | Outubro 2026 | Emissão (KAM-067): imagens por *digest* com inventário, sem instalação em *runtime*, serviços só de leitura, lista de saídas por serviço, registo de licenças por versão, excepção de licença proibida só por ADR, quarentena e CI sem chaves a falhar, e canário de 33 mutações no gate 11. Quatro critérios por cumprir, nomeados. | Equipa KAMBÁ |
 | 1.1 | Outubro 2026 | Depois da revisão adversarial ([`ANALISE-10`](analises/ANALISE-10-KAM-067-supply-chain.md)): o compose reconhece-se por falar de `services:` e o que não se lê é achado; leitor de Dockerfile corrigido (*here-document* falso, `ONBUILD`, nomes); instaladores reconhecidos pelo nome-base e não por padrão ancorado; cadeias de *scripts* e `scripts` do `package.json` seguidos; ADR da excepção tem de existir; componentes obrigatórios no registo; ficheiros-sombra do Renovate; canário de 59 mutações. Critério 4 passa a «por decidir». | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | KAM-417: a linha das *flags* Enterprise diz que o Medusa está fora do Piloto. | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | Dezembro 2026 | KAM-531: o `registo` confirma que cada imagem do inventário existe no registo de onde vem. | Equipa KAMBÁ (redigido por agente) |

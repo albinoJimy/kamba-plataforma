@@ -1744,6 +1744,7 @@ repositório** passou a correr aqui, em cada PR. `make ci-11` chama, no fim,
 |---|---|
 | `supply_chain check` | imagens por *digest* e no inventário; nenhuma instalação em *runtime*, e as de *build* só do *lockfile*; serviços de compose só de leitura; lista de saídas por serviço; registo de licenças por versão coerente com a política e com a lista de bloqueio; quarentena do Renovate; workflows sem chaves estáticas |
 | `supply_chain canario` | copia o repositório, aplica 59 defeitos um de cada vez, e exige que cada um dê vermelho **pela regra esperada** |
+| `supply_chain registo` | pergunta ao registo se cada imagem do inventário existe, com um `HEAD` por imagem. Um 404 é endereço errado; sem resposta depois de três tentativas, diz que a falha é do fornecedor, e falha na mesma (KAM-531) |
 
 Não é um gate novo, de propósito: os gates 14 (publicação da imagem) e 18
 (*release*) são do KAM-078, que é quem constrói e publica imagens. Isto é a
