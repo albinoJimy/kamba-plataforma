@@ -3,10 +3,10 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K03** |
-| Versão | 1.5 |
+| Versão | 1.6 |
 | Cenário | Os turnos do agente ficam lentos ou param, a fila de entrada ou a do agente cresce, ou o orçamento de LLM de um *tenant* esgota |
-| Severidade | **P2** (filas, latência e tecto esgotado), **P3** (aviso aos 80% e chamada recusada) |
-| Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2), `orcamento_do_modelo_esgotado` (P2), `orcamento_do_modelo_por_medir` (P2), `orcamento_do_modelo_perto` (P3) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
+| Severidade | **P1** (tecto de uma loja esgotado), **P2** (filas e latência), **P3** (aviso aos 80% e chamada recusada) |
+| Alertas que o activam | `fila_de_entrada_a_crescer` (P2), `fila_do_agente_a_crescer` (P2), `latencia_de_resposta_alta` (P2), `orcamento_do_modelo_esgotado` (P1), `orcamento_do_modelo_por_medir` (P2), `orcamento_do_modelo_perto` (P3) e `llm_sem_budget` (P3), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). A `degradacao_acima_do_limiar` e o `disjuntor_do_llm_aberto` vão para [`degradacao-do-agr.md`](degradacao-do-agr.md) |
 | Gatilho manual | `alvo_em_baixo` com `job="agr"` (o RB-K01 encaminha para aqui); uma PME diz que o bot demora ou responde só com menus |
 | Nível de degradação | **N1** (LLM lento: *fallback*) ou **N2** (LLM indisponível: fluxo determinístico) — doc 09 §12 |
 | Dono | Engenharia de agentes, com Plataforma/SRE |
@@ -167,8 +167,8 @@ docker logs --since 30m kamba-prod-agr-1
 3. Até a decisão sair, o turno sem orçamento degrada para **N2** (motivo `budget`) e o
    cliente recebe o menu determinístico e o caminho para humano.
 4. **Que loja é.** O `orcamento_do_modelo_perto` avisa aos 80% e o `orcamento_do_modelo_esgotado` quando o
-   gasto chega ao tecto. **Hoje só se vêem abrindo o Alertmanager**: P2 e P3 não saem por SMS nem por outro
-   canal. Nenhum diz a loja; di-la o registo, quando ela muda de estado e uma vez por dia enquanto lá estiver
+   gasto chega ao tecto. **O esgotado sai por SMS** ([`alertas-por-sms.md`](alertas-por-sms.md)), hoje só em
+   `staging`, e repete-se de 12 em 12 horas enquanto durar. O dos 80% só se vê abrindo o Alertmanager. Nenhum diz a loja; di-la o registo, quando ela muda de estado e uma vez por dia enquanto lá estiver
    (`não verificado`):
 
    ```bash
@@ -242,3 +242,4 @@ comercial — o texto do RB-K01 §6 com «o assistente está a responder em modo
 | 1.3 | Novembro 2026 | **KAM-247**: o §0, ponto 3, deixa de dizer que o LiteLLM não tem base. Tem a `kamba_litellm` (decisão do fundador de 2026-11-23, opção A1); o ponto passa a dizer como se sobe o limite e o arranque lento do proxy com base. O §3.3 e o §7 deixam de dizer que o `chaves.py` não funciona contra o compose. | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-567**: o §0, ponto 3, diz desde quando o tecto trava com o Haiku 5.5, e o §3.3 como saber que loja esgotou. | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Dezembro 2026 | **KAM-571**: o aviso aos 80% do tecto de cada loja, e onde se lê que loja é. | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | **KAM-571**: o tecto esgotado passa a P1 e sai por SMS (escolha do fundador de 2026-12-28). | Equipa KAMBÁ (redigido por agente) |
