@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.318"
+versao_dicionario: "1.319"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -36965,6 +36965,117 @@ entradas:
       - "guia_sincronizacao_por_acabar_age_seconds"
     nomes:
       - "guia_sincronizacao_por_acabar_age_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.181"
+    conceito: "Quem confirma o cartão"
+    canonico: "KAMBA_CARTAO_DA_META"
+    literais:
+      - "KAMBA_CARTAO_DA_META"
+    nomes:
+      - "KAMBA_CARTAO_DA_META"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "lote"
+      - "dono"
+    variantes_literais: []
+  - seccao: "3.181"
+    conceito: "Quando se disse que a conta tem cartão"
+    canonico: "onboarding_guia.pagamento_declarado_em"
+    literais:
+      - "onboarding_guia.pagamento_declarado_em"
+    nomes:
+      - "onboarding_guia.pagamento_declarado_em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.181"
+    conceito: "Quem o disse"
+    canonico: "onboarding_guia.pagamento_declarado_por"
+    literais:
+      - "onboarding_guia.pagamento_declarado_por"
+    nomes:
+      - "onboarding_guia.pagamento_declarado_por"
+    nomes_nota:
+      - "dono"
+      - "equipa"
+    variantes_literais: []
+  - seccao: "3.181"
+    conceito: "De que conta"
+    canonico: "onboarding_guia.pagamento_waba_id"
+    literais:
+      - "onboarding_guia.pagamento_waba_id"
+    nomes:
+      - "onboarding_guia.pagamento_waba_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.181"
+    conceito: "O que a Meta mostrou"
+    canonico: "onboarding_guia.pagamento_lido"
+    literais:
+      - "onboarding_guia.pagamento_lido"
+    nomes:
+      - "onboarding_guia.pagamento_lido"
+    nomes_nota:
+      - "limpo"
+      - "com_erro"
+    variantes_literais:
+      - "desconhecido"
+  - seccao: "3.181"
+    conceito: "Quando, e de que conta"
+    canonico: "onboarding_guia.pagamento_lido_em, pagamento_lido_waba_id"
+    literais:
+      - "onboarding_guia.pagamento_lido_em"
+      - "pagamento_lido_waba_id"
+    nomes:
+      - "onboarding_guia.pagamento_lido_em"
+      - "pagamento_lido_waba_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.181"
+    conceito: "A última tentativa de ler"
+    canonico: "onboarding_guia.pagamento_tentado_em"
+    literais:
+      - "onboarding_guia.pagamento_tentado_em"
+    nomes:
+      - "onboarding_guia.pagamento_tentado_em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.181"
+    conceito: "A evidência do passo"
+    canonico: "onboarding_gate.evidencia_ref, no gate meta_pagamento"
+    literais:
+      - "onboarding_gate.evidencia_ref"
+      - "meta_pagamento"
+    nomes:
+      - "onboarding_gate.evidencia_ref"
+      - "meta_pagamento"
+    nomes_nota:
+      - "declarado_sem_erro"
+      - "por_declarar"
+      - "erro_de_pagamento"
+      - "por_ler"
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.181"
+    conceito: "A loja aberta com o erro"
+    canonico: "tenant_channels.motivo_restricao = payment_method"
+    literais:
+      - "tenant_channels.motivo_restricao"
+      - "payment_method"
+    nomes:
+      - "tenant_channels.motivo_restricao"
+      - "payment_method"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.181"
+    conceito: "A loja a que só falta o pagamento há mais tempo"
+    canonico: "guia_pagamento_por_fechar_age_seconds"
+    literais:
+      - "guia_pagamento_por_fechar_age_seconds"
+    nomes:
+      - "guia_pagamento_por_fechar_age_seconds"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.182"

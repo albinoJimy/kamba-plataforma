@@ -17,6 +17,7 @@ import {
   RevisaoEmMemoria,
   SQL_PAGAMENTO_POR_FECHAR,
   guiaNaBase,
+  quemConfirmaOCartao,
   vigiarPagamentos,
   type OpcoesDoPagamento,
   type VoltaDoPagamento,
@@ -459,5 +460,46 @@ describe("o pagamento da loja à Meta contra a base (KAM-544)", () => {
     await assert.rejects(app.query("UPDATE platform.onboarding_guia SET pagamento_lido = 'limpo'"), /permission denied/);
     await assert.rejects(app.query("UPDATE platform.onboarding_guia SET pagamento_lido_em = now()"), /permission denied/);
     await assert.rejects(lote.query("UPDATE platform.onboarding_guia SET pagamento_declarado_em = now()"), /permission denied/);
+  });
+
+  it("o que a Meta mostrou antes de o dono dizer não conta para a palavra dele", async () => {
+    const l = await loja();
+    await admin.query(
+      "UPDATE platform.onboarding_guia SET pagamento_lido = 'limpo', pagamento_lido_em = now() - interval '1 hour', pagamento_lido_waba_id = waba_id WHERE onboarding_id = $1", [l.caso]);
+    await declarar(l);
+    resposta = () => new Response("{}", { status: 500 });
+    await volta();
+    assert.equal(await passo(l), "verificado/false/por_ler");
+  });
+
+  it("uma loja a encerrar não se lê, e com o encerramento cancelado volta a ler-se", async () => {
+    const l = await loja();
+    await declarar(l);
+    await admin.query("INSERT INTO platform.offboarding_run (tenant_id, fase, estado, prazo_at) VALUES ($1, 'canal', 'pendente', now())", [l.tenant]);
+    try {
+      await volta();
+      assert.deepEqual(lidas, []);
+      await admin.query("UPDATE platform.offboarding_run SET estado = 'cancelada' WHERE tenant_id = $1", [l.tenant]);
+      await volta();
+      assert.equal(lidas.length, 1);
+    } finally {
+      await admin.query("DELETE FROM platform.offboarding_run WHERE tenant_id = $1", [l.tenant]);
+    }
+  });
+
+  it("o erro numa loja por abrir prende o passo, e não mexe no canal nem avisa o dono", async () => {
+    const l = await loja();
+    await declarar(l);
+    resposta = () => COM_ERRO;
+    assert.equal((await volta()).limitadas, 0);
+    assert.equal(await canal(l), "ativo/null");
+    assert.deepEqual(await avisos(l), []);
+  });
+
+  it("a variável vazia desliga, e um valor que não se conhece pára o arranque", () => {
+    assert.equal(quemConfirmaOCartao({}), null);
+    assert.equal(quemConfirmaOCartao({ KAMBA_CARTAO_DA_META: " " }), null);
+    assert.equal(quemConfirmaOCartao({ KAMBA_CARTAO_DA_META: "dono" }), "dono");
+    assert.throws(() => quemConfirmaOCartao({ KAMBA_CARTAO_DA_META: "equipa" }), /so aceita: dono/);
   });
 });

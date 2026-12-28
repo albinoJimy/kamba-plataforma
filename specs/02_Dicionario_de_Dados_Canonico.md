@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.318 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.319 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7193,6 +7193,24 @@ e os limites estão em `tickets/KAM-541.md` e em `../docs/evidencia/KAM-541.md`.
 | A ligação à espera do pedido | `guia_sincronizacao_por_pedir_age_seconds` | — | *proposta*. *Gauge*. Só com o número confirmado |
 | A ligação à espera do fim | `guia_sincronizacao_por_acabar_age_seconds` | — | *proposta*. *Gauge*. Conta também a que passou do prazo, até o dono ligar outra vez |
 
+### 3.181 O pagamento da loja à Meta (KAM-544)
+
+*Emenda 1.319, **proposta**.* Revisão `0185`. A Meta não diz a uma aplicação como a nossa se a conta da loja tem cartão. O passo fecha com a palavra do dono e uma leitura
+sem erro, e está **desligado** até o fundador escolher quem confirma. As fontes e os limites estão em `../docs/evidencia/KAM-544.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Quem confirma o cartão | `KAMBA_CARTAO_DA_META` | — | *proposta*. No `onboarding-web` e no `onboarding-lote`. Vazia, desligado; `dono`, confirma o dono. Outro valor pára o arranque |
+| Quando se disse que a conta tem cartão | `onboarding_guia.pagamento_declarado_em` | — | *proposta* |
+| Quem o disse | `onboarding_guia.pagamento_declarado_por` | — | *proposta*. `dono` ou `equipa`. Nada escreve ainda `equipa` |
+| De que conta | `onboarding_guia.pagamento_waba_id` | — | *proposta*. Outra conta ligada depois pede outra declaração |
+| O que a Meta mostrou | `onboarding_guia.pagamento_lido` | a detecção que respondia sempre `desconhecido` (KAM-093) | *proposta*. `limpo` quer dizer «sem erro à vista», e não «tem cartão»; `com_erro`, um erro de pagamento |
+| Quando, e de que conta | `onboarding_guia.pagamento_lido_em`, `pagamento_lido_waba_id` | — | *proposta*. Vale se for da conta de agora e posterior à declaração, durante 72 horas |
+| A última tentativa de ler | `onboarding_guia.pagamento_tentado_em` | — | *proposta*. Vazia quer dizer «já» |
+| A evidência do passo | `onboarding_gate.evidencia_ref`, no gate `meta_pagamento` | — | *proposta*. `declarado_sem_erro`, `por_declarar`, `erro_de_pagamento` ou `por_ler`. Só o `onboarding-lote` a escreve |
+| A loja aberta com o erro | `tenant_channels.motivo_restricao` = `payment_method` | — | O valor é do KAM-023. A vigia passa também a escrevê-lo e a soltá-lo |
+| A loja a que só falta o pagamento há mais tempo | `guia_pagamento_por_fechar_age_seconds` | — | *proposta*. *Gauge*. Conta desde a ligação do número |
+
 ### 3.182 A entrada segue o dono, e não o telefone do registo (KAM-545)
 
 *Emenda 1.308, **proposta**.* DDL na revisão `0186`: duas colunas, dois índices, uma política e uma função. O desenho e os limites estão em `tickets/KAM-545.md` e em
@@ -7666,3 +7684,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.316 | Dezembro 2026 | **Emenda (*proposta*), KAM-555: quem paga a referência antiga paga a encomenda.** §3.192 nova: a aresta `cancelada → paga`, o `order.paid` lido pelo `pay` e dois alertas. O §3.101 deixa de dizer que a encomenda fica por pagar. DDL na revisão `0196`, só o corpo de três funções. | Equipa KAMBÁ (redigido por agente) |
 | 1.317 | Dezembro 2026 | **Emenda (*proposta*), KAM-548: o número novo fica registado na Meta.** §3.185 nova, com as cinco colunas da revisão `0189` na `channel_onboarding`, quem regista, quando se repete, o limite por número e a série `guia_numero_por_registar_age_seconds`. O `pin_ref` passa a usar-se, e apaga-se com a loja. | Equipa KAMBÁ (redigido por agente) |
 | 1.318 | Dezembro 2026 | **Emenda (*proposta*), KAM-556: o dono que perdeu o telemóvel volta à loja.** §3.193 nova: `owner_recovery`, as cinco funções, a política `recuperacoes` e a troca que o painel só pode cancelar. O corte das sessões do painel passa a fechar também a do registo. DDL na revisão `0197`. Número provisório: reservada a 1.324. | Equipa KAMBÁ (redigido por agente) |
+| 1.319 | Dezembro 2026 | **Emenda (*proposta*), KAM-544: o pagamento da loja à Meta.** §3.181 nova: as sete colunas da revisão `0185` na `onboarding_guia`, a variável que diz quem confirma o cartão, desligada, e os dois factos que fecham o passo. | Equipa KAMBÁ (redigido por agente) |
