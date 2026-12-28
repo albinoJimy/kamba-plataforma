@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.302 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.307 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -4387,11 +4387,14 @@ raspagem — é configuração de implantação, como a do consumidor do KAM-055
 ### 3.65 A consola da fila de revisão: sessão da equipa, rotas, avisos ao dono e o ciclo (KAM-196)
 
 *Emenda 1.91, **proposta**.* Os nomes da consola `/equipa` do `onboarding-web`
-([`../services/onboarding-web/src/equipa/`](../services/onboarding-web/src/equipa/rotas.ts)), do aviso
+(`services/onboarding-web/src/equipa/`, já retirado), do aviso
 ao dono sobre a decisão ([`../packages/core-ts/src/revisao/avisos.ts`](../packages/core-ts/src/revisao/avisos.ts))
 e do ciclo da fila ([`../packages/core-ts/src/revisao/ciclo.ts`](../packages/core-ts/src/revisao/ciclo.ts)).
 É o seguimento que o §3.61 deixou escrito. **Nenhuma revisão de base de dados**: a identidade da
 equipa é do IdP, e os papéis `ts_revisor` e `ts_lider` continuam a não ser papéis de base de dados.
+
+**Retirados pela emenda 1.305 (KAM-538), por decisão do fundador de 2026-12-27:** as rotas `/equipa`, a porta `IdentidadeDaEquipa` e a sessão
+`kamba_equipa`. Não chegaram a ser ligados. As três linhas ficam pela história, e os nomes não se reaproveitam; o resto da tabela continua em vigor.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
@@ -5421,7 +5424,7 @@ um caso de revisão sai do caso, na base.
 sem via, credores do KAM-115 e do KAM-116. O `onboarding-web` continua a recusar `prod` pelo SMS
 (decisão C1 da coordenação, bloco do KAM-236), e as quatro variáveis da app da Meta que montam a página do
 guia não estão no compose de `prod`: são do fundador quando a app existir. Os sinais da Meta continuam sem
-consumidor ligado (o `aplicarWebhook` do KAM-093); a busca pelo número fica pronta para ele.
+consumidor ligado (o `aplicarWebhook` do KAM-093), e o número confere-se noutro sítio (§3.178); a busca pelo número fica pronta para ele.
 
 ### 3.86 O experimento dos módulos de entrada: H10–H12, a coorte, as decisões e a regra de escopo (KAM-127)
 
@@ -7055,7 +7058,7 @@ KAM-021 não mudam: passam a ter quem as chame, atrás de uma flag desligada por
 | O antivírus | `KAMBA_ANTIVIRUS`, serviço `antivirus` | — | *proposta*. `anfitriao:porta` do `clamd` (ADR-L018). Sem resposta dele nenhum documento entra |
 | Por onde sai o aviso ao dono | `KAMBA_ONBOARDING_WEB_URL`, rota `POST /interno/aviso-do-registo` | — | *proposta*. Com a `onboarding_lote_token`. Leva só o caso e o aviso; o telefone e o texto põe-nos o `onboarding-web` |
 | Chave que cifra os documentos | `kek_documentos_da_loja` | — | *proposta*. Anel, `<kid>:<base64>`. Só o `onboarding-lote` a tem |
-| O que há a dizer ao dono de um registo | `platform.onboarding_aviso`, com `aviso` ∈ {`aprovado`, `rejeitado`, `pedir_info`, `recurso_decidido`, `falta_aceitar`, `ligar_numero`, `cancelado`, `abandonado`} | — | *proposta*. Os três últimos são da emenda 1.296 (§3.174). Só códigos de listas fechadas, sem telefone nem texto. `enviado_at` é a hora em que o SMS saiu. O `falta_aceitar` diz que os documentos estão certos e faltam os contratos; o modelo do SMS é o `revisao_falta_aceitar` |
+| O que há a dizer ao dono de um registo | `platform.onboarding_aviso`, com `aviso` ∈ {`aprovado`, `rejeitado`, `pedir_info`, `recurso_decidido`, `falta_aceitar`, `ligar_numero`, `cancelado`, `abandonado`, `loja_suspensa`, `loja_reposta`} | — | *proposta*. O `ligar_numero`, o `cancelado` e o `abandonado` são da emenda 1.297 (§3.174), e os dois últimos da 1.303 (§3.177). Só códigos de listas fechadas, sem telefone nem texto. `enviado_at` é a hora em que o SMS saiu. O `falta_aceitar` diz que os documentos estão certos e faltam os contratos; o modelo do SMS é o `revisao_falta_aceitar` |
 | Um PDF que já nasceu com texto | `digital`, na resposta do `conversor` | — | **Decisão do fundador de 2026-12-27.** Só conta como repetido se for o mesmo ficheiro (`sha256`), e o `phash` fica vazio. Uma fotografia, ou um PDF feito de uma, continua a comparar-se pela imagem |
 | Quando um documento repetido não levanta suspeita | registo anterior `cancelado` ou `abandonado`, com o mesmo `nif_hmac` e o mesmo `phone_hmac` | — | **Decisão do fundador de 2026-12-27.** Um recusado conta sempre, e outro telefone também |
 | Quando se desiste de um registo parado | `DIAS_ATE_ABANDONAR`, 30 dias | — | *proposta*. Passa a `abandonado` o que espera pelo dono. O que espera pela KAMBÁ, não |
@@ -7113,6 +7116,7 @@ desenho e os limites estão em `tickets/KAM-538.md` e em `../docs/evidencia/KAM-
 | O que deu o recurso | `recurso` ∈ {`aceite`, `mantido`} | — | *proposta*. Na resposta do `GET /api/documentos`; nulo se não houve, ou se já não explica a etapa. `aceite` numa recusa quer dizer que ela tem outra razão |
 | Voltar dias depois | `GET /entrar/voltar`, `POST /api/voltar`, `POST /api/voltar/codigo` | — | *proposta*. Com o NIF e um código mandado ao telefone **daquele registo**. A resposta é a mesma quando o NIF não tem registo, e a referência vai cifrada, com o domínio `kamba/onboarding/volta/v1`. Vinte pedidos e vinte conferências por rede e por hora |
 | O registo mais recente de um NIF | `POST /interno/documentos/ultimo` | — | *proposta*. Do `onboarding-lote`, com a `onboarding_lote_token`. Um registo vivo ganha a um morto, e um que não confirmou o telefone não conta |
+
 ### 3.175 Quanto um pedido espera pela base (KAM-539)
 
 *Emenda 1.299, **proposta**.* Sem DDL. Os valores são *proposta*; de onde vêm está em `../docs/evidencia/KAM-539.md` §3.
@@ -7122,6 +7126,57 @@ desenho e os limites estão em `tickets/KAM-538.md` e em `../docs/evidencia/KAM-
 | Limites de um pedido ao `com`, ao `pay` e ao `onboarding-web` | `LIMITES_DE_UM_PEDIDO` | — | *proposta*. 3 s por uma tranca, 8 s por instrução, 5 s por uma ligação livre e 60 s de transacção parada |
 | Limites da chave de um pedido do painel | `LIMITES_DA_CHAVE_DO_PEDIDO` | — | *proposta*. Os de cima, com 30 s por uma tranca e 35 s por instrução: o segundo toque espera pela resposta do primeiro de propósito (KAM-240) |
 | A base está ocupada | `eBaseOcupada` | — | *proposta*. Esgotou-se a espera por uma tranca, por uma instrução ou por uma ligação livre. Responde-se 503, que se repete, e o registo leva `base_ocupada` |
+
+### 3.176 O dono lê e aceita os contratos (KAM-444)
+
+*Emenda 1.307, **proposta**.* Sem DDL: usa as tabelas do §3.52. O desenho e os limites estão em `tickets/KAM-444.md` e em `../docs/evidencia/KAM-444.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor do ecrã | `KAMBA_CONTRATOS_DA_LOJA` | — | *proposta*. Só `ligada` o liga, no `onboarding-web`; **desligado por omissão**. Pede a página dos documentos (§3.169), a ligação da aplicação e a da identidade. Sem elas o ecrã não se monta e o registo do processo diz `contratos_por_configurar` |
+| As rotas | `GET /entrar/contratos`, `GET /api/contratos`, `GET /api/contratos/texto/:tipo`, `POST /api/contratos/codigo`, `POST /api/contratos/aceite`, `GET /api/contratos/aceites/:documento`, `GET /api/contratos/prova` | — | *proposta*. O registo sai da sessão, e nunca do pedido |
+| Em que ponto está cada contrato | `sem_texto`, `por_aceitar`, `versao_nova`, `aceite` | — | *proposta*. Na resposta do `GET /api/contratos`, um por `tipo` do §3.52 |
+| Porque não se aceitou | `sem_declaracao`, `sem_versao_vigente`, `documento_por_abrir`, `otp`, `fechado`, `texto_mudou`, `numero_mudou` | — | *proposta*. Na resposta do `POST /api/contratos/aceite`. Os quatro primeiros já eram do módulo. `fechado`: o registo acabou sem loja. `texto_mudou`: a base recusou, porque entrou outra versão. `numero_mudou`: houve uma troca de telefone (`owner_phone_changes` em `feita`), e o código ia para o número antigo |
+| Texto de ensaio | `ensaio`, e `MARCADOR_DE_ENSAIO` = «a confirmar por parecer» | — | *proposta*. Um texto da versão `0.x`, ou que diga o marcador, com maiúsculas ou sem elas. **Em `prod` é como se não estivesse publicado**; fora de `prod` aceita-se, e a página diz que é de ensaio |
+| O que mudou desde a versão aceite | `mudou.desde`, `mudou.linhas[].o` ∈ {`nova`, `tirada`} | — | *proposta*. Linha a linha. Acima de 250 000 comparações o trecho inteiro sai como trocado: mostra-se a mais, nunca a menos |
+| O desafio que a prova cita | `otp_challenge_id` (§3.52) = UUID v8 de `sha256` do domínio `kamba/onboarding/desafio/v1`, do caso e da validade | — | *proposta*. Não leva nada do código |
+| O signatário | `signatario_ref` (§3.52) = o `id` do registo | — | *proposta*. Quem o registo identifica, pelo NIF, pelo BI e pelo telefone |
+
+### 3.177 Os casos que nenhuma outra lista mostra (KAM-540)
+
+*Emenda 1.303, **proposta**.* DDL na revisão `0181`: uma vista, uma função, uma leitura do acesso de excepção e dois valores no `onboarding_aviso.aviso` do §3.169. Nenhuma tabela.
+O que fazer com cada caso está em `../docs/runbooks/caso-por-ver.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Os casos por ver | `platform.v_casos_por_ver` | — | *proposta*. Tudo o que espera na `review_case` e nenhuma outra lista mostra, mais as respostas daqui que continuam em vigor. `parado` tem as medidas do §3.156, e a resposta por aplicar conta desde que se deu. Só o `kamba_batch` a lê |
+| O que é cada um | `especie` ∈ {`numero_divergente`, `numero_preso`, `teste_falhado`, `conta_por_confirmar`, `conta_confirmada`, `por_aplicar`, `loja_suspensa`, `continua_parada`, `adormecido`, `outro`} | — | *proposta*. Um caso de que o código nada sabe sai como `outro`, sem comando. O `numero_preso` e a `loja_suspensa` já tiveram resposta. `continua_parada`: levantou-se a suspensão, e a loja já estava `restrito` antes. `adormecido`: é de outra lista, que já o não mostra porque o nome mudou ou a loja está limitada |
+| O que se viu de um caso | `v_casos_por_ver.versao` | — | *proposta*. O resumo do que o caso diz. A resposta leva-a, e a função recusa-a se entretanto se juntou outra mudança |
+| Responder | `platform.revisao_caso_responder(p_caso, p_resposta, p_motivo, p_operador, p_versao)` | — | *proposta*. Só o `kamba_breakglass`, com o perfil de pagamentos (§3.133). `p_resposta` ∈ {`soltar`, `manter`, `visto`, `suspender`, `nao_suspender`, `levantar`}. `soltar` desliga também o canal do número errado e deixa a tentativa em `falhado`, com o motivo `numero_divergente` |
+| Os comandos da consola | `casos`, `soltar-numero`, `manter-numero`, `visto`, `suspender-loja`, `nao-suspender`, `levantar-suspensao` | — | *proposta*. Quem suspende não levanta |
+| O que se diz ao dono | `loja_suspensa` e `loja_reposta`, no `onboarding_aviso.aviso` | — | *proposta*. Os modelos do SMS são `revisao_loja_suspensa` e `revisao_loja_reposta`. Alternam, saem só enquanto a loja estiver como eles dizem, e ao fim de sete dias já não saem |
+| Quantos estão parados | `review_casos_parados` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. O alerta é o `casos_por_ver_parados` |
+
+### 3.178 O número ligado a uma loja é o do dono (KAM-541)
+
+*Emenda 1.306, **proposta**.* DDL na revisão `0182`: uma coluna e dois privilégios. Liga a comparação do critério 4 do KAM-093, que existia e ninguém chamava. O desenho
+e os limites estão em `tickets/KAM-541.md` e em `../docs/evidencia/KAM-541.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Quem confere o número | a volta do guia do `onboarding-lote` | — | *proposta*. Pergunta o `display_phone_number` à Meta com o *token* da própria loja e compara-o por HMAC com o `onboarding_case.phone_hmac`. Nenhum serviço exposto ganha chaves |
+| A última vez que se perguntou | `onboarding_guia.numero_tentado_at` | — | *proposta*. Só o `kamba_batch` a escreve, antes de falar com a Meta. Repete-se dez minutos depois, até dez lojas por volta |
+| O que o lote escreve no guia | `onboarding_guia.numero_confirmado` e `onboarding_guia.motivo` | — | *proposta*. Só a partir de uma resposta com número. Um número certo com a sincronização acabada passa o guia a `verificado`; outro prende-o em `numero_divergente` |
+| O número por confirmar há mais tempo | `guia_numero_por_confirmar_age_seconds` | — | *proposta*. *Gauge*. Conta também o confirmado que ficou em `es_concluido`. Não conta os casos mortos nem as lojas encerradas |
+| Vários números diferentes e nenhum certo na mesma volta | o motivo `chave_suspeita`, no registo `numero_da_loja_por_ler` | — | *proposta*. Ninguém fica preso: é o sinal de uma chave do telefone errada |
+
+### 3.186 O que falta a um produto para estar à venda (KAM-549)
+
+*Emenda 1.304, **proposta**.* Sem DDL. Um produto só conta para activar a loja se estiver à venda, venha de uma fotografia ou de um ficheiro.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O que falta, no painel do dono | `faltaParaVender` ∈ {`categoria_restrita`, `sem_categoria`, `por_publicar`} | — | *proposta*. Diz-se a primeira, por esta ordem. O nome por aprovar continua no `nomePorAprovar` (§3.140), e com ele não se diz `por_publicar`. «Não se pode vender», «Falta a categoria» e «Por pôr à venda» |
 
 ## 4. Itens que continuam por decidir
 
@@ -7445,3 +7500,8 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.300 | Dezembro 2026 | **Emenda (*proposta*), KAM-530: de um registo aprovado a uma loja.** §3.168 nova: a flag `KAMBA_PROVISIONAMENTO`, a `KAMBA_LLM_MENSALIDADE_USD_FREE`, a `saga_lojas_paradas{motivo}`, a vista `platform.v_lojas_por_nascer`, a função `platform.revisao_saga_decidir` e a saída de `provisionando` para `cancelado`. DDL na revisão `0171`. | Equipa KAMBÁ (redigido por agente) |
 | 1.301 | Dezembro 2026 | **Emenda (*proposta*), KAM-537: a loja que parou antes de existir.** §3.173 nova: a leitura `por-nascer` mostra também os registos sem linha em `tenants`. DDL na revisão `0177`, só o corpo de uma função. | Equipa KAMBÁ (redigido por agente) |
 | 1.302 | Dezembro 2026 | **Emenda (*proposta*), KAM-454: a mudança do nome ou da categoria de um produto fica no registo.** §3.2: a acção `product.update`, a trigésima quarta, por revisão. DDL na revisão `0180`. Número provisório: reservada a 1.305. | Equipa KAMBÁ (redigido por agente) |
+| 1.303 | Dezembro 2026 | **Emenda (*proposta*), KAM-540: os casos que o sistema abre e ninguém via.** §3.177 nova: a vista `platform.v_casos_por_ver`, a função `platform.revisao_caso_responder`, os comandos da consola, os avisos `loja_suspensa` e `loja_reposta` e a métrica `review_casos_parados`. DDL na revisão `0181`. | Equipa KAMBÁ (redigido por agente) |
+| 1.304 | Dezembro 2026 | **Emenda (*proposta*), KAM-549: o que falta a um produto para estar à venda.** §3.186 nova: o campo `faltaParaVender` do painel do dono. Sem DDL. Número provisório: reservada a 1.317. | Equipa KAMBÁ (redigido por agente) |
+| 1.305 | Dezembro 2026 | **Emenda (*proposta*), KAM-538: a consola `/equipa` sai.** §3.65: retirados as nove rotas, a porta de identidade e a sessão dela. Sem DDL. Número provisório. | Equipa KAMBÁ (redigido por agente) |
+| 1.306 | Dezembro 2026 | **Emenda (*proposta*), KAM-541: o número ligado a uma loja é o do dono.** §3.178 nova: a coluna `onboarding_guia.numero_tentado_at`, o que o lote passa a escrever no guia, e a série `guia_numero_por_confirmar_age_seconds`. DDL na revisão `0182`. | Equipa KAMBÁ (redigido por agente) |
+| 1.307 | Dezembro 2026 | **Emenda (*proposta*), KAM-444: o dono lê e aceita os contratos.** §3.176 nova: a flag, as sete rotas, os estados de cada contrato, os motivos de recusa, o texto de ensaio que não vale em produção, e o que se cita como desafio e signatário. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

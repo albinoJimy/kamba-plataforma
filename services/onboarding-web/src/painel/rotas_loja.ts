@@ -46,8 +46,10 @@ export function rotasDaLoja(app: Hono, { opcoes, log, idempotencia, metricas, fa
     const porAbrir = goLive?.recusa === true ? goLive.faltas : [];
     // KAM-529. Uma falha aqui não tira a página ao dono: di-lo no lugar.
     const limitacao = await parteDaLimitacao(opcoes.limitacao, sessao.s.tenantId, (erro) => log?.excepcao(erro, "limitacao"));
+    // KAM-444: a página dos contratos pede o telefone do registo, porque é um acto e não uma consulta.
+    const contratos = await opcoes.contratos?.versaoNova(sessao.s.dono).catch((erro: unknown) => (log?.excepcao(erro, "contratos"), false));
     return html(
-      paginaDoCanal(n, vista, canalNoPainel(vista.ownerChannelWa, vista.estado), porAbrir, limitacao),
+      paginaDoCanal(n, vista, canalNoPainel(vista.ownerChannelWa, vista.estado), porAbrir, limitacao, contratos === true),
       200,
       n,
       sessao.renovar,

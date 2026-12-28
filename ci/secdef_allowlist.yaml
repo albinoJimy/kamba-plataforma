@@ -744,6 +744,16 @@ funcoes:
       e quem levanta a limitacao continua a ser o `kamba_batch`.
       `db/tests_pagamentos/test_uma_pessoa_decide_o_recurso.py` mede as recusas, os papeis e os tenants.
 
+  - funcao: platform.revisao_caso_responder(p_caso uuid, p_resposta text, p_motivo text, p_operador text, p_versao text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA responde a um caso que nenhuma outra lista mostra (KAM-540). A forma e as razoes da
+      `revisao_limitacao_decidir`: so um caso que a `v_casos_por_ver` da, com uma resposta da especie dele, no
+      tenant do contexto, e so se for o que a pessoa viu (`p_versao`). Escreve o guia de um dono preso por um numero
+      trocado, e desliga o canal desse numero e a tentativa dele, so para o soltar; suspender e levantar marca-os, e
+      aplica-os o `kamba_batch`. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_responde_aos_casos.py`.
+
   - funcao: platform.confirmadores_das_anomalias(p_desde timestamp with time zone)
     adr: ADR-013
     razao: >-

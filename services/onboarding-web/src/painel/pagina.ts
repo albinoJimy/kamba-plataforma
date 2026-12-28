@@ -47,6 +47,7 @@ import {
   type MoradaDaEncomenda,
   type NumeroDeixado,
   type Encomenda,
+  type FaltaParaVender,
   type NomePorAprovar,
   type Oferta,
   type LinhaDaEncomenda,
@@ -280,6 +281,21 @@ const NOME_POR_APROVAR: Record<NomePorAprovar, readonly [string, string]> = {
   bloqueada: ["Nome recusado", "Não está à venda, porque as regras de conteúdos não aceitam este nome. Se achar que é engano, fale com a KAMBÁ."],
 };
 
+/** O que falta a um produto, além do nome (KAM-549). *Proposta*. Diz onde se resolve: o painel não tem outro sítio. */
+const FALTA_PARA_VENDER: Record<FaltaParaVender, readonly [string, string]> = {
+  categoria_restrita: ["Não se pode vender", "Não está à venda, porque a KAMBÁ não aceita produtos deste tipo. Se achar que é engano, fale com a KAMBÁ."],
+  sem_categoria: ["Falta a categoria", "Sem categoria, este produto não pode ser posto à venda. Escreva-a num ficheiro CSV, com o código do produto, e carregue-o com «Pôr à venda» marcado."],
+  por_publicar: ["Por pôr à venda", "Os clientes ainda não vêem este produto. Para o pôr à venda, carregue um ficheiro CSV com ele e com «Pôr à venda» marcado."],
+};
+
+/** O que falta a um produto, cada coisa em curto (0) ou por extenso (1). */
+function oQueFalta(o: Oferta, forma: 0 | 1): readonly string[] {
+  return [
+    ...(o.nomePorAprovar === undefined ? [] : [NOME_POR_APROVAR[o.nomePorAprovar][forma]]),
+    ...(o.faltaParaVender === undefined ? [] : [FALTA_PARA_VENDER[o.faltaParaVender][forma]]),
+  ];
+}
+
 /**
  * A lista de produtos (critério 2 do KAM-099), **sem formulários e sem guião**
  * (KAM-206).
@@ -294,7 +310,7 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
   const linhas = ofertas
     .map(
       (o) =>
-        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}${o.nomePorAprovar === undefined ? "" : `<br><strong>${NOME_POR_APROVAR[o.nomePorAprovar][0]}</strong>`}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
+        `<tr><td><a href="/painel/produtos/${escapar(encodeURIComponent(o.sku))}">${escapar(o.nome)}</a>${comFicha && o.fichaPorCorrigir === true ? "<br><strong>Detalhes por corrigir</strong>" : ""}${oQueFalta(o, 0).map((f) => `<br><strong>${f}</strong>`).join("")}</td><td>${escapar(precoLegivel(o))}</td><td>${stockLegivel(o)}</td></tr>`,
     )
     .join("\n");
   const tabela =
@@ -325,7 +341,7 @@ export function paginaDoProduto(nonce: string, o: Oferta, campos: CamposDoProdut
   // cortar os cêntimos sem o dono ver. Fica vazio, e o preço exacto está no
   // texto ao lado. Achado da revisão adversarial.
   const kzActual = o.precoMinor === null || o.precoMinor % 100n !== 0n ? "" : (o.precoMinor / 100n).toString();
-  const aviso = o.nomePorAprovar === undefined ? "" : `<p class="aviso">${NOME_POR_APROVAR[o.nomePorAprovar][1]}</p>\n`;
+  const aviso = oQueFalta(o, 1).map((f) => `<p class="aviso">${f}</p>\n`).join("");
   const formulario = `${aviso}<form class="oferta cartao" data-sku="${escapar(o.sku)}" data-versao="${escapar(o.versao)}" data-tipo="${escapar(o.precoTipo)}" data-kz="${escapar(kzActual)}"${stockDoDono ? ` data-stock="${o.stockQuantidade ?? ""}"` : ""}${codigoDeBarras ? ` data-codigo="${escapar(o.codigoBarras ?? "")}"` : ""}>
 <p>${escapar(precoLegivel(o))} · ${stockLegivel(o)}</p>
 <label>Modo do preço <select name="preco_tipo">${opcoesDoModo(o.precoTipo)}</select></label>
@@ -617,6 +633,9 @@ function avisoDoNumero(a: NonNullable<VistaDoCanal["aviso"]>): string {
   return `<p class="aviso" data-numero="${escapar(a.que)}">${escapar(texto)}</p>`;
 }
 
+const CONTRATOS_NOVOS =
+  '<div class="cartao"><h2>Contratos</h2><p>Há uma versão nova dos contratos da sua loja por ler e aceitar. A loja continua a vender. <a href="/entrar/contratos">Ver os contratos</a></p></div>';
+
 /**
  * O estado do canal (critério 7), e o canal do dono (KAM-216).
  *
@@ -630,6 +649,7 @@ export function paginaDoCanal(
   dono: CanalDoDono = PAINEL_DO_DONO,
   porAbrir: readonly FaltaDeGoLive[] = [],
   limitacao = "",
+  contratos = false,
 ): string {
   const religar =
     (v.estado === "desligado" || v.estado === "sem_canal") && !v.restrito
@@ -655,7 +675,7 @@ export function paginaDoCanal(
 <p>Nível de confiança: ${v.nivel === null ? "—" : escapar(String(v.nivel))}</p>
 <p>Tecto por pedido: ${v.tectoPedidoMinor === null ? "—" : escapar(kz(v.tectoPedidoMinor))}</p>
 <p data-canal-do-dono="${dono.canal}">${ondeFalaODono(dono.canal)}</p>${religar}</div>
-${oQueFaltaParaAbrir(porAbrir)}${limitacao}<h2>Avisos</h2>${avisos}`,
+${oQueFaltaParaAbrir(porAbrir)}${limitacao}${contratos ? CONTRATOS_NOVOS : ""}<h2>Avisos</h2>${avisos}`,
     limitacao === "" ? "" : `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIMITACAO}</script>`,
   );
 }

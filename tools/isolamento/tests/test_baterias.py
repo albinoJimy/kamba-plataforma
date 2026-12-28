@@ -139,7 +139,6 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.ROTAS_DA_INSCRICAO
             + x01_rotas.ROTAS_DO_GUIA
             + x01_rotas.ROTAS_DO_PAINEL
-            + x01_rotas.ROTAS_DA_EQUIPA
             + x01_rotas.ROTAS_DO_LOTE
             + x01_rotas.ROTAS_INTERNAS_DO_GUIA
             # KAM-332: a operacao interna que abre o pedido de encerramento.
@@ -148,6 +147,7 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.ROTAS_DO_HND
             # KAM-531: os documentos de uma loja nova, no publico.
             + x01_rotas.ROTAS_DOS_DOCUMENTOS
+            + x01_rotas.ROTAS_DOS_CONTRATOS
         )
         # **As tres listas do AGR subtraem-se, e nao duas.** O conjunto de
         # TypeScript deriva-se por subtraccao, pelo que uma lista nova do AGR

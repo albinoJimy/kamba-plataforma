@@ -23,6 +23,7 @@ import { test } from "node:test";
 import {
   SQL_NOMES_PARADOS,
   SQL_NOMES_SEM_CASO,
+  SQL_CASOS_PARADOS,
   SQL_LIMITACOES_PARADAS,
   AvisoSemDestinoError,
   ESPACO_DO_TRINCO_DA_QUOTA,
@@ -41,6 +42,7 @@ import {
 import { Logger } from "@kamba/core-ts/logger";
 import { SQL_REFERENCIAS_DO_COFRE, SQL_REGISTAR_SEM_DONO } from "@kamba/core-ts/onboarding";
 import { SQL_DECISOES, SQL_GRAVAR } from "@kamba/core-ts/screening";
+import { AvisoDeSancaoPelaBase } from "../src/lote/documentos/avisos.ts";
 import {
   AvisoDeSancaoSemDestinoError,
   INTERVALO_DO_TRUST_POR_OMISSAO_MS,
@@ -59,7 +61,6 @@ import { METRICAS_DA_GUARDA, comTenant } from "@kamba/core-ts/tenant_guard";
 import { SQL_PROJECCAO_POR_FAZER, SQL_PROJECCAO_TRANSITAR } from "@kamba/core-ts/qualidade";
 
 import {
-  AvisoDeSancaoSemVia,
   AvisoSemVia,
   ConfiguracaoDoLoteError,
   consumidorDoPainel,
@@ -132,7 +133,7 @@ class ConjuntoFalso implements ConjuntoSql {
 
   async query<T = Record<string, unknown>>(texto: string, valores: readonly unknown[] = []) {
     this.consultas.push({ ligacao: "conjunto", texto, valores });
-    const omissao = { rows: texto === SQL_NOMES_PARADOS || texto === SQL_LIMITACOES_PARADAS ? [{ n: 0 }] : [] };
+    const omissao = { rows: [SQL_NOMES_PARADOS, SQL_LIMITACOES_PARADAS, SQL_CASOS_PARADOS].includes(texto) ? [{ n: 0 }] : [] };
     return (this.tratar(texto, valores) ?? omissao) as unknown as { readonly rows: readonly T[] };
   }
 
@@ -665,11 +666,14 @@ test("o T&S está ligado à fila: rejeitar um caso trust grava a sanção no lot
   }
 });
 
-test("o aviso de uma sanção não tem via neste processo: levanta", async () => {
-  await assert.rejects(
-    new AvisoDeSancaoSemVia().avisar({ tenantId: "t", motivo: "loja_suspensa" }),
-    AvisoDeSancaoSemDestinoError,
-  );
+test("suspender uma loja, e levantar, escreve o aviso ao dono; as outras sanções continuam sem via (KAM-540)", async () => {
+  const lote = new ConjuntoFalso();
+  const aviso = new AvisoDeSancaoPelaBase(lote);
+  await aviso.avisar({ tenantId: "t", motivo: "loja_suspensa" });
+  await aviso.avisar({ tenantId: "t", motivo: "recurso_aceite" });
+  assert.deepEqual(lote.consultas.map((c) => c.valores), [["t", "loja_suspensa"], ["t", "loja_reposta"]]);
+  await assert.rejects(aviso.avisar({ tenantId: "t", motivo: "loja_encerrada" }), AvisoDeSancaoSemDestinoError);
+  assert.equal(lote.consultas.length, 2);
 });
 
 test("o consumidor de T&S: as dezasseis filas do trust, por ordem, com a máquina das encomendas e as métricas do processo", async () => {

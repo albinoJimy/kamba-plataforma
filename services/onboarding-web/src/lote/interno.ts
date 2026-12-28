@@ -74,6 +74,7 @@ import {
   type FilaDeRevisao,
   type GatesDoOnboarding,
   type MotivoDeFalha,
+  type Conferencia,
 } from "@kamba/core-ts/guia";
 import {
   ConfirmacaoIncompletaError,
@@ -318,7 +319,7 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
 }
 
 /** Os passos de uma volta do guia, pelo nome com que a falha se regista. */
-export type PassoDaVoltaDoGuia = "abandono" | "lista" | "reconciliacao";
+export type PassoDaVoltaDoGuia = "abandono" | "lista" | "numero" | "reconciliacao";
 
 /** O que uma volta do guia fez. */
 export interface ResultadoDoCicloDoGuia {
@@ -328,6 +329,11 @@ export interface ResultadoDoCicloDoGuia {
   readonly gatesReconciliados: number;
   /** Os `es_falhado` que a reconciliação abriu (KAM-254). */
   readonly revisoesAbertas: number;
+  /** Os números ligados que se confirmaram, e os que não são o do dono (KAM-541). */
+  readonly numerosConfirmados: number;
+  readonly numerosDivergentes: number;
+  /** Porque é que cada número ficou por ler, sem repetir. */
+  readonly numerosPorLer: readonly string[];
   /** O passo que falhou, se algum: os outros correm na mesma. */
   readonly falhou: readonly PassoDaVoltaDoGuia[];
 }
@@ -358,6 +364,7 @@ export class CicloDoGuia {
   readonly #lote: ClienteSql;
   readonly #lista: ListaDaVolta;
   readonly #revisao: FilaDeRevisao;
+  readonly #conferir: (() => Promise<Conferencia>) | null;
   readonly #agora: () => Date;
   readonly #prazoMin: number;
 
@@ -366,6 +373,8 @@ export class CicloDoGuia {
     readonly lista: ListaDaVolta;
     /** A fila de revisão do lote: a mesma porta que a rota interna serve. */
     readonly revisao: FilaDeRevisao;
+    /** Confere os números ligados (KAM-541). Sem ela, nenhum se confirma, e o alerta toca. */
+    readonly conferir?: (() => Promise<Conferencia>) | undefined;
     readonly relogio?: () => Date;
     /** O prazo do popup, em minutos. Por omissão, o `PRAZO_DE_ABANDONO_MIN` do KAM-016. */
     readonly prazoMin?: number;
@@ -373,6 +382,7 @@ export class CicloDoGuia {
     this.#lote = o.lote;
     this.#lista = o.lista;
     this.#revisao = o.revisao;
+    this.#conferir = o.conferir ?? null;
     this.#agora = o.relogio ?? ((): Date => new Date());
     this.#prazoMin = o.prazoMin ?? PRAZO_DE_ABANDONO_MIN;
   }
@@ -382,6 +392,9 @@ export class CicloDoGuia {
     let abandonados = 0;
     let gatesReconciliados = 0;
     let revisoesAbertas = 0;
+    let numerosConfirmados = 0;
+    let numerosDivergentes = 0;
+    let numerosPorLer: readonly string[] = [];
     try {
       const antes = new Date(this.#agora().getTime() - this.#prazoMin * 60_000);
       abandonados = (await abandonarVencidosNaBase(this.#lote, antes)).length;
@@ -394,6 +407,18 @@ export class CicloDoGuia {
       await this.#lista.medir();
     } catch {
       falhou.push("lista");
+    }
+    // Antes da reconciliação, que na mesma volta escreve o `meta_es` e abre o `es_falhado` do que aqui mudou.
+    if (this.#conferir !== null) {
+      try {
+        const c = await this.#conferir();
+        numerosConfirmados = c.confirmados;
+        numerosDivergentes = c.divergentes;
+        numerosPorLer = [...new Set(c.falhas)];
+        if (c.falhas.length > 0) falhou.push("numero");
+      } catch {
+        falhou.push("numero");
+      }
     }
     // Depois do abandono: um guia que acabou de passar a `abandonado` não escreve
     // o `meta_es`, e a reconciliação não lhe toca.
@@ -412,7 +437,7 @@ export class CicloDoGuia {
       reconciliacaoFalhou = true;
     }
     if (reconciliacaoFalhou) falhou.push("reconciliacao");
-    return { abandonados, gatesReconciliados, revisoesAbertas, falhou };
+    return { abandonados, gatesReconciliados, revisoesAbertas, numerosConfirmados, numerosDivergentes, numerosPorLer, falhou };
   }
 
   /** Agenda a volta; devolve como a parar. Uma volta não começa sem a anterior acabar. */

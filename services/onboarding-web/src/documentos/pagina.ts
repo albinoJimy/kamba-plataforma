@@ -2,8 +2,8 @@
  * As páginas dos documentos de uma loja nova (KAM-531).
  *
  * Os guiões são literais: nada que venha de um pedido entra neles, e o que o servidor responde escreve-se
- * com `textContent`. A página do dono só promete o que o processo faz; o passo dos contratos é do KAM-444,
- * que troca o texto da etapa `contratos` por uma ligação.
+ * com `textContent`. A página do dono só promete o que o processo faz; o passo dos contratos é o da página
+ * `../contratos/pagina.ts` (KAM-444), quando está montada.
  */
 
 import type { TipoDeDocumento } from "@kamba/core-ts/kyc";
@@ -34,7 +34,7 @@ const ETAPAS: Readonly<Record<EtapaDoRegisto, string>> = {
   documentos: "Envie os documentos abaixo, um de cada vez. Pode fotografar com o telemóvel ou escolher um PDF.",
   avaliacao: "Recebemos os quatro documentos. Estamos a conferi-los.",
   pessoa: "Uma pessoa da KAMBÁ vai ver o seu pedido. Avisamos por SMS quando houver resposta, e pode voltar a esta página.",
-  contratos: "Os seus documentos estão certos. Falta aceitar os contratos: fale com o seu contacto da KAMBÁ.",
+  contratos: "Os seus documentos estão certos. Falta ler e aceitar os contratos.",
   recusado: "O seu pedido não foi aprovado.",
   ligar: "A sua loja está criada. Falta ligar o número do WhatsApp.",
   vaga: "A sua loja está criada, e espera vez para ligar o número do WhatsApp: só podemos ligar algumas por semana. Volte a esta página para ver se já chegou a sua vez.",
@@ -81,6 +81,10 @@ h2 { font-size: 1.1rem; margin: 0; }
 p { margin: 0.4rem 0; }
 button { padding: 0.75rem 1.25rem; font-size: 1rem; }
 input[type=file] { display: block; margin: 0.5rem 0; font-size: 1rem; max-width: 100%; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; border: 1px solid #ccc; padding: 0.75rem; }
+.acto { font-weight: 400; margin: 1rem 0; }
+.acto input { width: 1.25rem; height: 1.25rem; vertical-align: middle; }
+li.nova { font-weight: 600; }
 canvas { display: block; max-width: 100%; margin: 1rem 0; border: 1px solid #ccc; }
 .ardil { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 label { display: block; font-weight: 600; margin-top: 1rem; }
@@ -105,8 +109,9 @@ const recurso = document.getElementById("recurso");
 const contacto = document.getElementById("contacto");
 const aviso = document.getElementById("estado");
 const decidido = document.getElementById("recurso-decidido");
-const passos = { ligar: document.getElementById("ligar"), painel: document.getElementById("painel"), falar: document.getElementById("falar") };
+const passos = { contratos: document.getElementById("contratos"), ligar: document.getElementById("ligar"), painel: document.getElementById("painel"), falar: document.getElementById("falar") };
 const voltar = document.getElementById("voltar");
+const novos = document.getElementById("contratos-novos");
 let aEnviar = false;
 let relogio = null;
 
@@ -120,11 +125,12 @@ function mostrar(e) {
   decidido.hidden = e.recurso === null;
   decidido.textContent = e.recurso === null ? "" : RECURSOS[e.recurso === "aceite" && e.etapa === "recusado" ? "aceite_e_recusado" : e.recurso];
   // Só um dos três: a ligação que há para dar o passo seguinte, ou com quem falar se não houver.
-  const passo = { ligar: "ligar", preparar: "painel", aberta: "painel" }[e.etapa];
+  const passo = { contratos: "contratos", ligar: "ligar", preparar: "painel", aberta: "painel" }[e.etapa];
   for (const [nome, no] of Object.entries(passos)) {
     if (no !== null) no.hidden = passo === undefined || nome !== (passos[passo] === null ? "falar" : passo);
   }
   contacto.hidden = !(e.etapa === "recusado" && !e.podeRecorrer);
+  if (novos !== null) void verContratos(e.etapa);
   const emFalta = e.etapa === "documentos";
   const nos = [];
   for (const tipo of Object.keys(NOMES)) {
@@ -150,12 +156,24 @@ function mostrar(e) {
   else if (["pessoa", "recurso", "aprovado", "vaga"].includes(e.etapa)) relogio = setTimeout(() => void actualizar(), 60000);
 }
 
+// Depois da aprovação, uma versão nova volta a pedir o aceite. Sem resposta não se diz nada: a página dos contratos di-lo.
+async function verContratos(etapa) {
+  novos.hidden = true;
+  if (!["aprovado", "ligar", "vaga", "preparar", "aberta"].includes(etapa)) return;
+  novos.hidden = false;
+  try {
+    const r = await fetch("/api/contratos", { cache: "no-store" });
+    const nova = r.ok && (await r.json()).contratos.some((c) => c.estado === "versao_nova" || c.estado === "por_aceitar");
+    novos.querySelector("a").textContent = nova ? "Há contratos novos por aceitar: ler e aceitar" : "Ver os contratos que aceitou";
+  } catch {}
+}
+
 // O que cá estava pode já não ser de quem abre a página agora: sai tudo.
 function semSessao() {
   etapa.textContent = SEM_SESSAO;
   voltar.hidden = false;
   lista.replaceChildren();
-  for (const no of [motivo, recurso, contacto, decidido, ...Object.values(passos)]) if (no !== null) no.hidden = true;
+  for (const no of [motivo, recurso, contacto, decidido, novos, ...Object.values(passos)]) if (no !== null) no.hidden = true;
 }
 
 async function actualizar() {
@@ -289,7 +307,7 @@ botao.addEventListener("click", async () => {
 });
 `.trim();
 
-function pagina(titulo: string, nonce: string, corpo: string, guiao: string): string {
+export function pagina(titulo: string, nonce: string, corpo: string, guiao: string): string {
   return `<!doctype html>
 <html lang="pt">
 <head>
@@ -311,7 +329,7 @@ ${guiao}
 }
 
 /** A página do dono. O `nonce` é hexadecimal, cunhado pela rota; `ha` diz que passos seguintes estão montados. */
-export function paginaDosDocumentos(nonce: string, ha: { readonly ligar: boolean; readonly painel: boolean }): string {
+export function paginaDosDocumentos(nonce: string, ha: { readonly ligar: boolean; readonly painel: boolean; readonly contratos: boolean }): string {
   const html = pagina(
     "KAMBÁ — os documentos do seu negócio",
     nonce,
@@ -320,6 +338,7 @@ export function paginaDosDocumentos(nonce: string, ha: { readonly ligar: boolean
 <p id="voltar" hidden><a href="/entrar/voltar">Confirmar o telefone</a></p>
 <p id="recurso-decidido" hidden></p>
 <p id="motivo" class="aviso" hidden></p>
+${ha.contratos ? '<p id="contratos" hidden><a href="/entrar/contratos">Ler e aceitar os contratos</a></p>\n<p id="contratos-novos" hidden><a href="/entrar/contratos">Ver os contratos que aceitou</a></p>' : ""}
 ${ha.ligar ? '<p id="ligar" hidden><a href="/ligar">Ligar o número</a></p>' : ""}
 ${ha.painel ? '<p id="painel" hidden><a href="/painel/entrar">Entrar no painel da loja</a></p>' : ""}
 <p id="falar" hidden>Para dar este passo, fale com o seu contacto da KAMBÁ.</p>

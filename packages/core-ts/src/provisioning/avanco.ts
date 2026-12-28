@@ -12,7 +12,7 @@
  *     aprovado       --saga_iniciada-->   provisionando   a saga abriu um passo
  *     provisionando  --saga_concluida-->  aguarda_es      os quatro passos que não
  *                                                         esperam estão concluídos
- *     aguarda_es     --es_concluido-->    aguarda_catalogo  um canal vivo, e só um
+ *     aguarda_es     --es_concluido-->    aguarda_catalogo  um canal vivo, e só um, sem o dono preso
  *
  * O varrimento lê os factos e chama a porta; **não** os escreve. É a forma do
  * `varrerAprovacoes` do KAM-201 (`../revisao/entradas.ts`): corre no ciclo do
@@ -86,6 +86,9 @@ SELECT c.id::text AS onboarding_id, c.tenant_id::text AS tenant_id, c.fase, e.ev
       AND (SELECT count(*) FROM platform.tenant_channels ch
             WHERE ch.tenant_id = c.tenant_id
               AND ch.estado NOT IN ('desligado', 'encerrado')) = 1
+      -- Um dono preso por ligar outro numero espera por uma pessoa (KAM-540): o canal vivo e o do numero errado.
+      AND NOT EXISTS (SELECT 1 FROM platform.onboarding_guia g
+                       WHERE g.onboarding_id = c.id AND g.estado = 'falhado' AND g.motivo = 'numero_divergente')
        THEN 'es_concluido'
    END AS evento) e
  WHERE c.fase IN ('aprovado', 'provisionando', 'aguarda_es')

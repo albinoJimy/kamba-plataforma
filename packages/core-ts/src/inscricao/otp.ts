@@ -54,13 +54,14 @@
  * orçamento. É o mesmo mecanismo a responder às duas perguntas.
  */
 
-import { randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
 import { CodigoOtp } from "../sms/codigo.ts";
 
 import type {
   Alerta,
   Contadores,
+  DesafioGuardado,
   OtpProvider,
   RepositorioDeOtp,
   Relogio,
@@ -154,6 +155,17 @@ export interface OpcoesDeOtp {
  */
 export function chaveDoEnvio(onboardingId: string, expiraEm: Date): string {
   return `otp-${onboardingId}-${expiraEm.getTime()}`;
+}
+
+/**
+ * O identificador de um desafio, para a prova de um aceite (KAM-444). Sai do caso e da validade, que são únicos por
+ * desafio, e **não leva nada do código**: esta prova entrega-se ao titular. Tem a forma de um UUID (versão 8).
+ */
+export function idDoDesafio(onboardingId: string, expiraEm: Date): string {
+  const h = createHash("sha256").update(`kamba/onboarding/desafio/v1\u0000${onboardingId.toLowerCase()}\u0000${expiraEm.getTime()}`).digest();
+  h[6] = ((h[6] as number) & 0x0f) | 0x80;
+  h[8] = ((h[8] as number) & 0x3f) | 0x80;
+  return h.toString("hex", 0, 16).replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }
 
 /** O HMAC de um código, **preso ao caso**. Ver a nota do módulo. */
@@ -325,8 +337,17 @@ export class Otp {
    * graça — o contador só subia depois de a resposta ser calculada.
    */
   async verificar(onboardingId: string, codigo: unknown): Promise<Veredicto> {
+    return (await this.conferir(onboardingId, codigo)).veredicto;
+  }
+
+  /** O `verificar`, e que desafio acertou: a prova de um aceite cita-o (KAM-444). `null` se não acertou. */
+  async conferir(onboardingId: string, codigo: unknown): Promise<{ readonly veredicto: Veredicto; readonly desafioId: string | null }> {
     const desafio = await this.#repositorio.actual(onboardingId);
-    if (desafio === null) return "sem_desafio";
+    const veredicto = desafio === null ? "sem_desafio" : await this.#comparar(onboardingId, desafio, codigo);
+    return { veredicto, desafioId: desafio !== null && veredicto === "acertou" ? idDoDesafio(onboardingId, desafio.expiraEm) : null };
+  }
+
+  async #comparar(onboardingId: string, desafio: DesafioGuardado, codigo: unknown): Promise<Veredicto> {
     const agora = this.#relogio();
     if (desafio.expiraEm.getTime() <= agora.getTime()) {
       await this.#repositorio.apagar(onboardingId);

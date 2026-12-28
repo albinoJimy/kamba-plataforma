@@ -1245,6 +1245,29 @@ tests:
         alertname: limitacoes_por_decidir_paradas
         exp_alerts: []
 
+  # KAM-540.
+  - interval: 1m
+    name: "casos_por_ver_parados: um caso parado, TEM de disparar um quarto de hora depois"
+    input_series:
+      - series: 'review_casos_parados{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0 1x20 0x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: casos_por_ver_parados
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: casos_por_ver_parados
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: com
+            exp_annotations:
+              resumo: "Ha casos de lojas a espera ha tempo a mais de que uma pessoa os veja."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/caso-por-ver.md
+      - eval_time: 40m
+        alertname: casos_por_ver_parados
+        exp_alerts: []
+
   # KAM-533.
   - interval: 1m
     name: "pagamento_anomalia_grave: uma por ver, TEM de disparar, e so se apaga depois de vista"
@@ -1429,6 +1452,51 @@ tests:
       - eval_time: 14h30m
         alertname: cofre_sem_dono_por_medir
         exp_alerts: []
+
+  # KAM-541.
+  - interval: 1m
+    name: "numero_da_loja_por_confirmar: uma hora certa nao chega, mais de uma hora TEM de disparar"
+    input_series:
+      - series: 'guia_numero_por_confirmar_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '3600x20 3601x20 0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: numero_da_loja_por_confirmar
+        exp_alerts: []
+      - eval_time: 36m
+        alertname: numero_da_loja_por_confirmar
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ha uma loja com o numero ligado ha mais de uma hora, e a KAMBA ainda nao confirmou que e do dono."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
+      - eval_time: 75m
+        alertname: numero_da_loja_por_confirmar
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: numeros_das_lojas_por_medir
+        exp_alerts: []
+
+  - interval: 1m
+    name: "numeros_das_lojas_por_medir: sem serie, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: numeros_das_lojas_por_medir
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: numeros_das_lojas_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: ten
+            exp_annotations:
+              resumo: "Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
 
   # KAM-531.
   - interval: 1m

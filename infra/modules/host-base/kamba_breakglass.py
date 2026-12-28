@@ -69,7 +69,9 @@ O `-I` da primeira linha e parte do portao: o Python isolado nao le o
                da mesma pessoa levam o mesmo. Decide tambem os nomes, se
                uma loja fica limitada (KAM-529) e se uma loja que parou antes de
                nascer se repete ou se desfaz (KAM-530), e marca como vistas as anomalias
-               dos pagamentos (KAM-533).
+               dos pagamentos (KAM-533). Responde tambem aos casos que nenhuma
+               outra lista mostra: um numero trocado, um teste falhado e a
+               suspensao de uma loja (KAM-540).
     nomes      so aprovar ou recusar o nome de um produto que ficou por rever
                (KAM-503): a mesma consola, e basta uma pessoa. A linha da chave
                e `nomes:<pessoa>`. Em `staging` e em `prod`.
@@ -102,7 +104,8 @@ escreve as tres accoes de *break-glass* na cadeia de plataforma, e liga pelas
 ligacoes que a base reserva (`reserved_connections`, KAM-308): com as dos
 servicos esgotadas, a linha ainda se escreve. Desde a `0142` (KAM-484) executa
 tambem as decisoes de pagamento, desde a `0151` a dos nomes (KAM-503) e desde a
-`0163` a das limitacoes (KAM-529), desde a `0171` a das lojas por nascer (KAM-530, KAM-537), desde a `0173` marca as anomalias vistas (KAM-533), e mais ninguem as executa. Continua sem ler nem
+`0163` a das limitacoes (KAM-529), desde a `0171` a das lojas por nascer (KAM-530, KAM-537), desde a `0173` marca as anomalias vistas (KAM-533), desde a
+`0181` responde aos casos por ver (KAM-540), e mais ninguem as executa. Continua sem ler nem
 escrever tabela nenhuma.
 
 ## Estado
@@ -184,6 +187,13 @@ ACCOES_DE_PAGAMENTOS = {
     "por-nascer": "por-nascer                  as lojas aprovadas que pararam antes de nascer",
     "repetir-loja": "repetir-loja <id>           uma pessoa; tenta outra vez criar a loja",
     "desfazer-loja": "desfazer-loja <id>          uma pessoa; cancela o registo e apaga o que se criou",
+    "casos": "casos                       o que o sistema passou a uma pessoa e nao esta noutra lista",
+    "soltar-numero": "soltar-numero <id>          uma pessoa; o dono pode voltar a ligar o numero",
+    "manter-numero": "manter-numero <id>          uma pessoa; o dono continua preso, e pode soltar-se depois",
+    "visto": "visto <id>                  uma pessoa; fecha um teste falhado, nao muda a loja",
+    "suspender-loja": "suspender-loja <id>         uma pessoa; os clientes deixam de poder comprar",
+    "nao-suspender": "nao-suspender <id>          uma pessoa; a mudanca da conta ou do NIF fica aceite",
+    "levantar-suspensao": "levantar-suspensao <id>     outra pessoa, e nao quem suspendeu",
     **ACCOES_DE_NOMES,
 }
 ACCOES_DE_DOCUMENTOS = {
@@ -1249,6 +1259,7 @@ SQL_LER_DOCUMENTOS = "SELECT platform.revisao_documentos_ler();\n"
 TIPOS_DE_DOCUMENTO = ("nif", "alvara", "bi", "banco")
 #: Onde se abre um documento. A chave vai no fragmento, que o browser nao manda ao servidor nem deixa num registo.
 PAGINA_DO_DOCUMENTO = "/entrar/documento#"
+_RESPONDER = "platform.revisao_caso_responder(:'alvo'::uuid, '{}', :'motivo', :'pessoa', :'prova')"
 _CASO = "platform.revisao_documentos_decidir(:'alvo'::uuid, '{}', :'motivo', nullif(:'prova', ''), :'pessoa')"
 #: O contexto e a decisao na mesma transaccao, e so se confirma se a decisao correu.
 _NA_LOJA = "BEGIN;\nSELECT set_config('app.tenant_id', :'loja', true) AS contexto \\gset\nSELECT {};\nCOMMIT;\n"
@@ -1263,6 +1274,9 @@ SQL_DECIDIR = {
     "nao-limitar": _NA_LOJA.format("platform.revisao_limitacao_decidir(:'alvo'::uuid, 'aprovar', :'motivo', :'pessoa')"),
     "limitar": _NA_LOJA.format("platform.revisao_limitacao_decidir(:'alvo'::uuid, 'rejeitar', :'motivo', :'pessoa')"),
     "anomalia-vista": _NA_LOJA.format("platform.anomalia_marcar_vista(:'alvo'::uuid, :'motivo', :'pessoa')"),
+    **{comando: _NA_LOJA.format(_RESPONDER.format(resposta)) for comando, resposta in {
+        "soltar-numero": "soltar", "manter-numero": "manter", "visto": "visto", "suspender-loja": "suspender",
+        "nao-suspender": "nao_suspender", "levantar-suspensao": "levantar"}.items()},
     "aprovar-caso": _NA_LOJA.format(_CASO.format("aprovar")),
     "recusar-caso": _NA_LOJA.format(_CASO.format("rejeitar")),
     "pedir-documento": _NA_LOJA.format(_CASO.format("pedir_info")),
@@ -1275,6 +1289,8 @@ SQL_DECIDIR = {
 ONDE_ESTA = {"libertar": "retidos", "recusar": "retidos", "retomar": "paradas", "descartar": "mortos",
              "aprovar-nome": "nomes", "recusar-nome": "nomes",
              "nao-limitar": "limitacoes", "limitar": "limitacoes", "anomalia-vista": "anomalias",
+             "soltar-numero": "casos", "manter-numero": "casos", "visto": "casos", "suspender-loja": "casos",
+             "nao-suspender": "casos", "levantar-suspensao": "casos",
              "abrir": "documentos", "aprovar-caso": "documentos", "recusar-caso": "documentos",
              "pedir-documento": "documentos",
              "repetir-loja": "por-nascer", "desfazer-loja": "por-nascer"}
@@ -1345,6 +1361,32 @@ DESFECHOS = {
     "anomalia_vista": "vista: deixa de contar para o alerta. O pagamento e a loja ficam como estavam.",
     "anomalia_ja_vista": "outra pessoa ja a marcou, e nada mudou.",
     "anomalia_desconhecida": "nao ha nenhuma anomalia por ver com este id. `anomalias` mostra as que ha.",
+    # revisao_caso_responder
+    "numero_solto":
+        "solto: o numero errado ficou desligado, e o dono pode ligar o certo na pagina. Se o registo dele ainda esta a "
+        "meio, recebe um SMS, se estiverem ligados; se a loja ja abriu, diga-lho.",
+    "numero_fora_do_passo":
+        "nada mudou: a loja ja passou o passo de ligar o numero, e a pagina nao a deixa voltar atras. Abra um ticket "
+        "com este id. `manter-numero` tira-o da espera ate la.",
+    "caso_mudou":
+        "nada mudou: este caso ja nao e o que viu, ha uma mudanca mais recente. Veja outra vez `casos` antes de responder.",
+    "caso_por_ver": "nada mudou: veja primeiro `casos`, nesta sessao. So se responde ao que se viu.",
+    "numero_mantido_preso":
+        "o numero continua preso, e o dono nao o consegue ligar. Continua em `casos`, para se soltar quando se "
+        "resolver. O dono nao e avisado: diga-lho.",
+    "caso_visto": "visto: deixa de contar para o alerta. A loja fica como estava, e o dono pode repetir o teste.",
+    "loja_a_suspender":
+        "suspensa: dentro de minutos os clientes deixam de poder comprar. O dono sabe-o por SMS, sem a razao, se os "
+        "SMS estiverem ligados; senao, diga-lho. Levanta-a outra pessoa, com `levantar-suspensao`.",
+    "conta_aceite": "a loja fica como esta. Outra mudanca da conta ou do NIF abre outro caso.",
+    "suspensao_a_levantar":
+        "levantada: dentro de minutos a loja volta a vender, e o dono sabe-o por SMS, se estiverem ligados. Se mais "
+        "alguma coisa a parar (mensalidade por pagar, restricao da Meta, outra suspensao), continua parada: confirme "
+        "com `lojas`.",
+    "caso_ja_respondido": "este caso ja teve resposta, e nada mudou.",
+    "caso_de_outra_especie": "este caso nao se responde com esse comando, e nada mudou. `casos` diz qual e.",
+    "caso_da_mesma_pessoa": "foste tu que suspendeste esta loja: quem a levanta e outra pessoa.",
+    "caso_desconhecido": "nao ha nenhum caso com este id. `casos` mostra os que ha.",
     # revisao_documentos_abrir
     "documento_aberto":
         "ficou escrito que viu este documento. No endereco do registo da KAMBA, abra {endereco}\n"
@@ -1384,7 +1426,8 @@ FEITOS = (
     "pago", "falta_a_segunda_pessoa", "recusado", "recusado_expirada", "loja_suspensa", "pessoa_suspensa",
     "ja_suspensa", "aprovacao_anulada", "levantada", "descartada", "nome_aprovado", "nome_recusado",
     "limitacao_levantada", "limitacao_mantida", "limitacao_dispensada", "limitacao_decidida",
-    "anomalia_vista",
+    "anomalia_vista", "numero_solto", "numero_mantido_preso", "caso_visto", "loja_a_suspender", "conta_aceite",
+    "suspensao_a_levantar",
     "documento_aberto", "registo_aprovado", "registo_recusado", "registo_documento_pedido",
     "loja_a_repetir", "loja_a_desfazer",
 )
@@ -1401,6 +1444,31 @@ O_QUE_E_A_ANOMALIA = {
     "auto_compra": "quem comprou e quem confirma pagamentos nesta loja",
     "desvio_de_confirmacoes_manuais": "uma pessoa confirmou muito mais pagamentos do que as outras, esta semana",
     "cod_sem_pagamento_repetido": "o mesmo cliente deixou tres ou mais entregas por pagar, em 30 dias",
+}
+
+#: Cada caso de `casos` (a `v_casos_por_ver` da `0181`): o que aconteceu, e o que se pode fazer.
+CASOS = {
+    "numero_divergente": ("o dono ligou um numero diferente do que tinha confirmado, e ficou preso",
+                          "`soltar-numero` ou `manter-numero`"),
+    "numero_preso": ("RESPONDIDO: o numero trocado continua preso", "`soltar-numero`, quando se resolver"),
+    "teste_falhado": ("o teste da loja falhou tres vezes", "`visto`, depois de falar com o dono"),
+    "conta_por_confirmar": ("a conta que recebe o dinheiro, ou o NIF dela, mudou, e o dono nao o confirmou no WhatsApp",
+                            "`suspender-loja` ou `nao-suspender`"),
+    "conta_confirmada": ("a conta que recebe o dinheiro, ou o NIF dela, mudou, e o dono confirmou-o no WhatsApp",
+                         "`suspender-loja` ou `nao-suspender`"),
+    "loja_suspensa": ("RESPONDIDO: a loja esta suspensa por uma pessoa", "`levantar-suspensao`, e e outra pessoa"),
+    "por_aplicar": ("RESPONDIDO ha mais de uma hora, e a resposta ainda nao chegou a loja",
+                    "nenhum comando: quem trata do servidor ve o registo do onboarding-lote"),
+    "continua_parada": ("RESPONDIDO: a suspensao foi levantada, e a loja continua parada, porque ja estava restrita antes",
+                        "nenhum comando: abra um ticket com este id"),
+    "adormecido": ("um caso de um nome que ja mudou, ou de uma loja que ja esta limitada: nao ha nada a responder",
+                   "nenhum comando: volta a lista dele se for preciso"),
+    "outro": ("um caso que esta consola ainda nao sabe tratar", "nenhum comando: abra um ticket com este id"),
+}
+#: Porque falhou o teste da loja.
+CAUSAS_DO_TESTE = {
+    "sem_inbound": "a mensagem de teste nao chegou", "sem_resposta": "o assistente nao respondeu",
+    "sem_entrega": "a resposta nao chegou ao telefone", "sem_consentimento": "o aviso de consentimento nao foi aceite",
 }
 
 _NOVE_ALGARISMOS = re.compile(r"([0-9][ .-]*){9}")
@@ -1426,7 +1494,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     partes = resto.split()
     if accao_ not in ACCOES_DA_CONSOLA:
         raise PedidoInvalido("nao conheco este comando. `ajuda` mostra os que ha")
-    if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes", "anomalias", "documentos", "por-nascer"):
+    if accao_ in ("retidos", "paradas", "mortos", "nomes", "limitacoes", "anomalias", "documentos", "por-nascer", "casos"):
         if partes:
             raise PedidoInvalido(f"o comando {accao_} nao leva nada a seguir")
         return PedidoDeAccao(accao_)
@@ -1457,7 +1525,7 @@ def pedido_de_pagamentos(linha: str, perguntar_a_pessoa: Callable[[str], str]) -
     motivo = perguntar_a_pessoa("motivo: ").strip()
     # O motivo de um nome ou de um recurso fica na `regra` da decisao, que leva 120.
     # O de um registo fica la com o documento que se pede.
-    maximo = 120 if ONDE_ESTA.get(accao_) in ("nomes", "limitacoes", "por-nascer") else 100 if accao_ in ACCOES_DE_DOCUMENTOS else 300
+    maximo = 120 if ONDE_ESTA.get(accao_) in ("nomes", "limitacoes", "por-nascer", "casos") else 100 if accao_ in ACCOES_DE_DOCUMENTOS else 300
     if not 5 <= len(motivo) <= maximo or _NOVE_ALGARISMOS.search(motivo):
         raise PedidoInvalido(f"o motivo leva 5 a {maximo} letras, e nem telefone nem IBAN")
     return PedidoDeAccao(accao_, dados=(loja, alvo, motivo, prova))
@@ -1494,6 +1562,7 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                  "retidos": "nao ha pagamentos retidos.", "paradas": "nada parado.",
                  "mortos": "nenhum payment.* na fila de mortos.", "nomes": "nenhum nome por rever.",
                  "limitacoes": "nenhuma loja a espera.", "anomalias": "nenhuma anomalia por ver.",
+                 "casos": "nenhum caso por ver.",
                  "documentos": "nenhum registo a espera de uma pessoa.",
                  "por-nascer": "nenhuma loja parada antes de nascer."}[o_que]]
     if o_que == "lojas":
@@ -1529,6 +1598,16 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                 + (f", {l['valor_minor'] // 100},{l['valor_minor'] % 100:02d} {l['moeda']}" if l["valor_minor"] is not None else "")
                 + (f"\n    pessoa {l['pessoa']}" if l["pessoa"] else "")
                 for l in sorted(linhas, key=lambda l: (-l["gravidade"], -l["segundos"]))]
+    if o_que == "casos":
+        def caso(l: dict) -> str:
+            que, comando = CASOS.get(l["especie"], CASOS["outro"])
+            causa = _limpo(l["causa"] or "-")[:600]
+            porque = {"teste_falhado": CAUSAS_DO_TESTE.get(causa, causa), "outro": f"{l['tipo']}, {causa}",
+                      "conta_por_confirmar": causa, "conta_confirmada": causa, "loja_suspensa": causa,
+                      "por_aplicar": causa, "continua_parada": causa}.get(l["especie"])
+            return (f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})\n    {que}"
+                    f"{': ' + porque if porque else ''}\n    {comando}")
+        return [caso(l) for l in linhas]
     if o_que == "limitacoes":
         return [f"{l['id']}  ha {_idade(l['segundos'])}  loja {l['loja']} ({_limpo(l['nome'])})\n    "
                 + (f"o dono recorreu. Limitada ha {_idade(l['limitada_ha'])}" if l["origem"] == "recurso"
@@ -1545,6 +1624,9 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
 def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -> Correr:
     """O `Correr` da consola de pagamentos. **A pessoa e a da sessao**, e de mais lado nenhum."""
 
+    #: A versao de cada caso que esta sessao mostrou: e a ela que se responde, e nao a que a base tem agora (KAM-540).
+    vistos: dict[str, str] = {}
+
     def ler(o_que: str, alvo: str = "") -> list[dict]:
         if o_que == "documentos":
             return json.loads(perguntar(SQL_LER_DOCUMENTOS, {}))
@@ -1557,8 +1639,11 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
     def correr(pedido: PedidoDeAccao, _segundos: float) -> int:
         try:
             if pedido.accao not in SQL_DECIDIR:
-                for texto in _mostrar(pedido.accao, ler(pedido.accao, *pedido.dados)):
+                linhas = ler(pedido.accao, *pedido.dados)
+                for texto in _mostrar(pedido.accao, linhas):
                     dizer(texto)
+                if pedido.accao == "casos":
+                    vistos.update({str(l["id"]): l["versao"] for l in linhas})
                 return 0
             loja, alvo, motivo, prova = pedido.dados
             numero, endereco = "-", ""
@@ -1575,10 +1660,16 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                                      "limitacoes": "limitacao_desconhecida",
                                      "anomalias": "anomalia_desconhecida",
                                      "por-nascer": "loja_por_nascer_desconhecida",
+                                     "casos": "caso_desconhecido",
                                      "documentos": "documento_desconhecido" if pedido.accao == "abrir"
                                      else "registo_desconhecido"}[ONDE_ESTA[pedido.accao]]])
                     return 1
                 loja, numero = achadas[0]["loja"], achadas[0].get("numero", "-")
+                if ONDE_ESTA[pedido.accao] == "casos":
+                    if alvo not in vistos:
+                        dizer(DESFECHOS["caso_por_ver"])
+                        return 1
+                    prova = vistos[alvo]
             desfecho = perguntar(SQL_DECIDIR[pedido.accao], {
                 "loja": loja, "alvo": alvo, "motivo": motivo, "prova": prova, "pessoa": sessao_aberta.pessoa,
             }).strip()

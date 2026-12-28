@@ -309,6 +309,16 @@ describe("inscricao: idempotencia do registo (criterio 2)", () => {
     assert.equal(m.sms.quantosSairam, 1);
   });
 
+  it("quem já entrou e pede outro código recebe um novo, e o intervalo diz-se", async () => {
+    const m = montar();
+    await m.registo.inscrever(await pedido(m));
+    const onboardingId = m.casos.todos[0]!.id;
+    assert.equal(await m.registo.pedirCodigo(onboardingId), "intervalo");
+    m.relogio.avancar(61_000);
+    assert.equal(await m.registo.pedirCodigo(onboardingId), null);
+    assert.equal(m.sms.quantosSairam, 2);
+  });
+
   it("a segunda passagem NAO gasta a quota da rede", async () => {
     // Dois cliques num botao gastavam dois dos cinco casos por hora de um
     // bairro.

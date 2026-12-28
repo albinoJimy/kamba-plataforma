@@ -1518,6 +1518,8 @@ services:
       ONBOARDING_LOTE_INTERNO_URL: http://onboarding-lote-interno:3015
       # KAM-531: a pagina onde o dono entrega os documentos; a mesma flag do `onboarding-lote`.
       KAMBA_DOCUMENTOS_DA_LOJA: ligada
+      # KAM-444: a pagina onde o dono aceita os contratos. Abre-se a partir da dos documentos.
+      KAMBA_CONTRATOS_DA_LOJA: ligada
       KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
       KAMBA_SECRET_AGR_PAINEL_TOKEN: ${KAMBA_SECRET_AGR_PAINEL_TOKEN:?o cofre entrega a credencial do painel no AGR}
       # KAM-243 (pela forma da decisao do fundador de 2026-11-21, P4 opcao A): o

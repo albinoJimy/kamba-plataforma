@@ -1273,7 +1273,7 @@ Testes: Graph falsa, repetição, falha injectada, segurança do token, 1 execu�
 | Prioridade | P0 |
 | Estimativa | L |
 | Dependências | KAM-016, ext:KAM-100, KAM-024 |
-| Bloqueia | KAM-018, KAM-083, KAM-093, KAM-115 |
+| Bloqueia | KAM-018, KAM-083, KAM-093, KAM-115, KAM-543 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§10.1, §10.4, §10.5, §13), `../docs/tecnica/10_Onboarding_Governanca.md` (§6.3, §7.3), `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` (§2), ADR-001, ADR-010 |
 
@@ -5037,7 +5037,7 @@ desistência em `staging`; os três alertas são o portão em produção.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-353 |
-| Bloqueia | — |
+| Bloqueia | KAM-550 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | KAM-353 (D4, «o *template* para a Meta»), `../canon/textos-ao-cliente.yaml` (`template_retomar_conversa`), `../packages/core-ts/src/outbound/decisao.ts`, `../packages/core-ts/src/entrada/explosao.ts`, `../docs/tecnica/evidencia/E1_Meta_WhatsApp.md` §2 |
 

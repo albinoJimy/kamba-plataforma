@@ -1120,6 +1120,14 @@ dominios_historicos:
     razao: >-
       O upgrade escreve os oito; o downgrade repoe os cinco da 0172, depois de apagar as
       linhas dos tres novos. E a segunda declaracao que esta entrada cobre.
+  - revisao: "db/migrations/versions/0181_casos_por_ver.py"
+    tabela: "onboarding_aviso"
+    coluna: "aviso"
+    ticket: "KAM-540"
+    data: "2026-12-27"
+    razao: >-
+      O upgrade escreve os dez, com loja_suspensa e loja_reposta (emenda 1.303); o downgrade
+      repoe os oito da 0178, depois de apagar as linhas dos dois novos.
 
 # ------------------------------------------------ unicidades que o §3 proibe
 #

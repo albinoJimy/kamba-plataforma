@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.33 |
+| Versão | 1.35 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -54,8 +54,10 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 [`atendimento-por-configurar.md`](atendimento-por-configurar.md). O KAM-448 acrescentou o
 [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md), um procedimento sem alerta, e o KAM-533 o
 [`anomalia-de-pagamento.md`](anomalia-de-pagamento.md), e o KAM-531 o
-[`registo-por-decidir.md`](registo-por-decidir.md), e o KAM-530 o
-[`loja-por-nascer.md`](loja-por-nascer.md), com dois. **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`registo-por-decidir.md`](registo-por-decidir.md), o KAM-530 o
+[`loja-por-nascer.md`](loja-por-nascer.md), com dois, o KAM-540 o
+[`caso-por-ver.md`](caso-por-ver.md), e o KAM-541 o
+[`numero-por-confirmar.md`](numero-por-confirmar.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -223,6 +225,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `pagamentos_por_verificar` | P1 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; as 30 h, as 6 h e a severidade são *proposta* |
 | `pagamentos_por_medir` | P2 | `anomalia-de-pagamento.md` | sim | KAM-533. Não é do §9.2; os 15 min são *proposta* |
 | `limitacoes_por_decidir_paradas` | P2 | `limitacao-por-decidir.md` | sim | KAM-529. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
+| `casos_por_ver_parados` | P2 | `caso-por-ver.md` | sim | KAM-540. Não é do §9.2; a hora, os 80 % do prazo e o quarto de hora são *proposta* |
 | `cofre_sem_dono_por_tratar` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; a severidade e as 24 h são *proposta* |
 | `cofre_sem_dono_por_medir` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; as 13 h são *proposta* |
 | `registo_por_decidir_parado` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; o dia é *proposta*, e conta horas de relógio |
@@ -232,6 +235,8 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `antivirus_sem_resposta` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; os 15 min são *proposta* |
 | `loja_aprovada_por_nascer` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; a severidade, a meia hora e os dez minutos são *proposta* |
 | `lojas_por_nascer_por_medir` | P2 | `loja-por-nascer.md` | sim | KAM-530. Não é do §9.2; os 15 min são *proposta* |
+| `numero_da_loja_por_confirmar` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; a hora é *proposta* |
+| `numeros_das_lojas_por_medir` | P2 | `numero-por-confirmar.md` | sim | KAM-541. Não é do §9.2; os 15 min são *proposta* |
 | `conteudos_por_medir` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 15 min são *proposta* |
 | `screening_gasto_alto` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; os 3 USD são *proposta* |
 | `conteudo_ilegivel` | P2 | `releitura-dos-conteudos.md` | sim | KAM-499. Não é do §9.2; a severidade é *proposta* |
@@ -365,3 +370,5 @@ procedimento.
 | 1.31 | Dezembro 2026 | **KAM-441**: sete regras dos avisos da Meta, três no [`RB-K04`](RB-K04-quality-rating-vermelho.md) e quatro no [`RB-K06`](RB-K06-token-ou-ligacao-invalidados.md), que saem da lista B. | Equipa KAMBÁ (redigido por agente) |
 | 1.32 | Dezembro 2026 | **KAM-531**: as cinco regras dos registos das lojas novas e do antivírus, com o [`registo-por-decidir.md`](registo-por-decidir.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.33 | Dezembro 2026 | **KAM-530**: as duas regras das lojas aprovadas que não nascem, com o [`loja-por-nascer.md`](loja-por-nascer.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.34 | Dezembro 2026 | **KAM-540**: a regra dos casos por ver, com o [`caso-por-ver.md`](caso-por-ver.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.35 | Dezembro 2026 | **KAM-541**: as duas regras do número ligado a uma loja, com o [`numero-por-confirmar.md`](numero-por-confirmar.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

@@ -531,6 +531,31 @@ groups:
           resumo: Ninguem esta a ler as suspensoes de confirmacoes; uma esquecida nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
 
+      # ---------------------------------- o numero ligado a uma loja (KAM-541)
+      #
+      # Le-se na Meta de dez em dez minutos. Uma hora e *proposta*. Um numero que nao e o do dono nao conta aqui: vai a
+      # uma pessoa.
+      - alert: numero_da_loja_por_confirmar
+        expr: 'max(guia_numero_por_confirmar_age_seconds) > 3600'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ha uma loja com o numero ligado ha mais de uma hora, e a KAMBA ainda nao confirmou que e do dono.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
+
+      - alert: numeros_das_lojas_por_medir
+        expr: 'absent(guia_numero_por_confirmar_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: ten
+        annotations:
+          resumo: Ninguem esta a medir os numeros das lojas por confirmar; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/numero-por-confirmar.md
+
       # ---------------------------------- reler os conteudos quando a politica muda (KAM-499)
       #
       # As series leem-se da base, e por isso tambem veem a tarefa avariada. **Parada de proposito**
@@ -610,8 +635,8 @@ groups:
 
       # ---------------------------------- as lojas limitadas que pediram revisao (KAM-529)
       #
-      # Parado (a `v_limitacoes_por_decidir` da `0163`): um pedido por entrar na fila ha uma hora, um que passou
-      # 80 % do prazo sem decisao, ou uma decisao por aplicar ha uma hora. A falta da serie da-a a
+      # Parado (a `v_limitacoes_por_decidir` da `0163` e da `0183`): um pedido por entrar na fila ha uma hora, um que passou
+      # 80 % do prazo sem decisao, ou uma decisao de ha uma hora por aplicar. A falta da serie da-a a
       # `nomes_por_rever_por_medir`: as duas leem-se na mesma volta, e faltam juntas.
       - alert: limitacoes_por_decidir_paradas
         expr: 'max(review_limitacoes_paradas) > 0'
@@ -623,6 +648,21 @@ groups:
         annotations:
           resumo: Ha lojas a espera ha tempo a mais de que uma pessoa decida se ficam limitadas.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/limitacao-por-decidir.md
+
+      # ---------------------------------- os casos que nenhuma outra lista mostra (KAM-540)
+      #
+      # Parado (a `v_casos_por_ver` da `0181`), com as mesmas tres medidas. A falta da serie da-a a
+      # `nomes_por_rever_por_medir`, pela mesma razao.
+      - alert: casos_por_ver_parados
+        expr: 'max(review_casos_parados) > 0'
+        for: 15m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ha casos de lojas a espera ha tempo a mais de que uma pessoa os veja.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/caso-por-ver.md
 
       # ---------------------------------- as credenciais sem dono (KAM-514)
       #

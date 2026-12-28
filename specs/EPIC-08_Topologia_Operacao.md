@@ -5080,6 +5080,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_DOCUMENTOS_DA_LOJA` | Interruptor do KAM-531, que `prod` não liga; o mesmo nos dois processos do registo | — |
 | `onboarding-web` | `KAMBA_DOCUMENTOS_PARECER` | Exige-a a de cima, em `prod`: a referência do parecer do KAM-104 | — |
 | `onboarding-web` | `KAMBA_DOCUMENTOS_DIAS_DE_GUARDA` | Exige-a a do KAM-531, em `prod`: o prazo de guarda (a confirmar por parecer) | — |
+| `onboarding-web` | `KAMBA_CONTRATOS_DA_LOJA` | Interruptor do KAM-444: só `ligada` o liga, e `prod` não o liga | — |
 | `onboarding-web` | `KAMBA_CONVERSOR_URL` | Só com a do KAM-531 ligada; `prod` não tem o `conversor` | — |
 | `onboarding-web` | `KAMBA_ANTIVIRUS` | Só com a do KAM-531 ligada; `prod` não tem o `antivirus` | — |
 | `onboarding-web` | `KAMBA_ONBOARDING_WEB_URL` | Só com a do KAM-531 ligada | — |

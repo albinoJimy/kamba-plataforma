@@ -28,11 +28,13 @@ import {
   evidencia,
   exportarProva,
   hashDoPrefixoDeIp,
+  mudancas,
   reciboValido,
   sha256DoConteudo,
   versaoValida,
   vigente,
 } from "../src/contratos/index.ts";
+import { idDoDesafio } from "../src/inscricao/otp.ts";
 
 const AGORA = new Date("2026-11-09T12:00:00Z");
 
@@ -46,6 +48,7 @@ function documento(tipo: Tipo, versao: string, vigenteDesde: string): Documento 
     versao,
     sha256: sha256DoConteudo(canonizar(`${tipo} ${versao}`)),
     vigenteDesde: new Date(vigenteDesde),
+    ensaio: false,
   };
 }
 
@@ -162,6 +165,8 @@ function montar(opcoes: { veredicto?: string; desafioId?: string | null } = {}) 
       },
     },
     escritor: { gravar: async (linhas) => void gravadas.push([...linhas]) },
+    aceites: async () => new Set(),
+    recusaEnsaio: false,
     anel: [chave],
     relogio: () => AGORA,
   };
@@ -196,8 +201,8 @@ describe("contratos: o aceite (critérios 2, 3 e 5)", () => {
     }
   });
 
-  it("cliente adulterado: sem recibo de um dos três, recusa e não gasta o OTP", async () => {
-    for (const tipo of ["dpa", "privacidade", "tos"] as const) {
+  it("cliente adulterado: sem recibo de um dos quatro, recusa e não gasta o OTP", async () => {
+    for (const tipo of TIPOS) {
       const { portas, pedido, gravadas, verificacoes } = montar();
       const resto: Partial<Record<Tipo, unknown>> = { ...pedido.recibos };
       delete resto[tipo];
@@ -243,6 +248,52 @@ describe("contratos: o aceite (critérios 2, 3 e 5)", () => {
       motivo: "sem_versao_vigente",
       documento: "subprocessadores",
     });
+  });
+});
+
+describe("contratos: uma versão nova, um texto de ensaio, e a repetição (KAM-444)", () => {
+  it("só pede e só grava o que falta", async () => {
+    const { portas, pedido, documentos, gravadas } = montar();
+    const [novo, ...velhos] = documentos as [Documento, ...Documento[]];
+    const resultado = await aceitar(
+      { ...pedido, recibos: { [novo.tipo]: pedido.recibos[novo.tipo] } },
+      { ...portas, aceites: async () => new Set(velhos.map((d) => d.documentId)) },
+    );
+    assert.deepEqual(resultado, { tipo: "aceite", documentos: [{ tipo: novo.tipo, versao: novo.versao }] });
+    assert.deepEqual(gravadas.map((g) => g.map((l) => l.documentId)), [[novo.documentId]]);
+  });
+
+  it("sem nada por aceitar responde que está aceite, sem olhar para o código", async () => {
+    const { portas, pedido, documentos, gravadas, verificacoes } = montar({ veredicto: "sem_desafio" });
+    const r = await aceitar(pedido, { ...portas, aceites: async () => new Set(documentos.map((d) => d.documentId)) });
+    assert.deepEqual([r, gravadas.length, verificacoes()], [{ tipo: "aceite", documentos: [] }, 0, 0]);
+  });
+
+  it("em produção um texto de ensaio é como se não existisse", async () => {
+    const { portas, pedido, documentos } = montar();
+    const ensaio = { ...portas, documentos: { publicados: async () => documentos.map((d) => ({ ...d, ensaio: d.tipo === "tos" })) } };
+    assert.equal((await aceitar(pedido, ensaio)).tipo, "aceite");
+    assert.deepEqual(await aceitar(pedido, { ...ensaio, recusaEnsaio: true }), { tipo: "recusado", motivo: "sem_versao_vigente", documento: "tos" });
+  });
+
+  it("diz as linhas que entraram e as que saíram, e mais nenhuma", () => {
+    const antes = "# Um\n\na\nb\nc\n\nfim\n";
+    assert.deepEqual(mudancas(antes, antes.replace(/\n\n/g, "\n\n\n")), []);
+    assert.deepEqual(mudancas(antes, "# Um\n\na\nB\nc\nd\n\nfim\n"), [
+      { o: "tirada", texto: "b" }, { o: "nova", texto: "B" }, { o: "nova", texto: "d" },
+    ]);
+    assert.deepEqual(mudancas("a\nb\n", "b\n"), [{ o: "tirada", texto: "a" }]);
+    const [muitas, outras] = ["x", "y"].map((l) => Array.from({ length: 2_100 }, (_v, i) => `${l}${i}`).join("\n")) as [string, string];
+    assert.equal(mudancas(muitas, outras).length, 4_200);
+  });
+
+  it("o desafio tem um identificador só seu, com a forma de um UUID", () => {
+    const [caso, em] = [randomUUID(), new Date("2026-12-27T10:00:00Z")];
+    const id = idDoDesafio(caso, em);
+    assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.equal(idDoDesafio(caso.toUpperCase(), em), id);
+    assert.notEqual(idDoDesafio(randomUUID(), em), id);
+    assert.notEqual(idDoDesafio(caso, new Date(em.getTime() + 1)), id);
   });
 });
 

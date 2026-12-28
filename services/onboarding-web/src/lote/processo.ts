@@ -199,7 +199,6 @@ import { GraphHttp, versaoDaGraph } from "@kamba/core-ts/onboarding";
 import { ANFITRIAO_DA_GRAPH } from "@kamba/core-ts/outbound";
 import { EnvSecretProvider, type CofreDaLigacao } from "@kamba/core-ts/secrets";
 import {
-  AvisoDeSancaoSemDestinoError,
   CONSUMIDOR_DE_TRUST,
   CicloDoTrust,
   EstadoDosTenantsSql,
@@ -209,11 +208,10 @@ import {
   ServicoDeTrust,
   efeitoDeTrust,
   type AvisoDeSancao,
-  type MotivoPublicoDaSancao,
   type ResultadoDoCicloDoTrust,
 } from "@kamba/core-ts/trust";
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
-import { gatesDoGuiaNaBase } from "@kamba/core-ts/guia";
+import { gatesDoGuiaNaBase, type Conferencia } from "@kamba/core-ts/guia";
 import {
   avisosPorSmsLigados,
   cifraDoContacto,
@@ -232,7 +230,7 @@ import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
-import { AvisoPelaBase } from "./documentos/avisos.ts";
+import { AvisoDeSancaoPelaBase, AvisoPelaBase } from "./documentos/avisos.ts";
 import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
@@ -240,7 +238,7 @@ import { SEM_DONO } from "./cofre.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
 import { LOJAS_PARADAS } from "./provisionamento.ts";
 import { RELEITURA } from "./releitura.ts";
-import { RETIDOS, SUSPENSAS } from "./retidos.ts";
+import { NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
 export const VARIAVEIS_DO_LOTE = {
@@ -656,22 +654,12 @@ export class AvisoSemVia implements AvisoAoDono {
   }
 }
 
-/**
- * O aviso de uma sanção ao dono, **sem via**, pela razão do `AvisoSemVia`: o
- * `ServicoDeTrust` avisa por último, e o efeito fica por reaplicar.
- */
-export class AvisoDeSancaoSemVia implements AvisoDeSancao {
-  async avisar(_pedido: { readonly tenantId: string; readonly motivo: MotivoPublicoDaSancao }): Promise<void> {
-    throw new AvisoDeSancaoSemDestinoError();
-  }
-}
-
 /** O que o lote nunca faz: decidir com nota, ler um dado pessoal, abrir um documento. */
 export class OperacaoForaDoLoteError extends Error {
   override readonly name = "OperacaoForaDoLoteError";
 
   constructor(operacao: string) {
-    super(`${operacao} nao corre no processo de lote: e da consola da equipa`);
+    super(`${operacao} nao corre no processo de lote: e de quem decide na consola por chave`);
   }
 }
 
@@ -774,8 +762,7 @@ export const SQL_LOJA_EXISTE = "SELECT 1 FROM platform.tenants WHERE id = $1";
  * O `aprovar` é a porta por onde passam as aprovações deste processo — a
  * decisão humana da fila e o varrimento do ciclo, e o `k1_ok` do KYC do
  * `documentos/montagem.ts`, que se monta sobre o `aprovacaoDoKyc` daqui (KAM-531) —, e é a mesma transacção que emite o `tenant.approved`. **Quem
- * aprovar por outro `OnboardingsSql`** (a consola `/equipa`, quando for ligada
- * à base) não passa por aqui: o nível nasce com a loja (KAM-530) ou na volta
+ * aprovar por outro `OnboardingsSql`** não passa por aqui: o nível nasce com a loja (KAM-530) ou na volta
  * diária, e até lá não cobra. Quando devolve `aprovado` a
  * transacção já confirmou, e o recálculo dá ao tenant o nível 0 antes de
  * qualquer cobrança: até ele correr não há nível, e sem nível o *trigger* da
@@ -834,7 +821,7 @@ export interface OpcoesDoProcesso {
   readonly limite?: number;
   /** As métricas de T&S. Por omissão, uma instância nova. */
   readonly metricasDoTrust?: MetricasDoTrust;
-  /** O aviso de uma sanção. Por omissão, o que não tem via (ver a nota do módulo). */
+  /** O aviso de uma sanção. Por omissão, o que a escreve na base, para a volta dos documentos a mandar (KAM-540). */
   readonly avisoDeSancao?: AvisoDeSancao;
   /** O aviso ao dono de um registo (KAM-531). Por omissão, sem via. */
   readonly aviso?: AvisoAoDono;
@@ -854,6 +841,8 @@ export interface OpcoesDoProcesso {
    * volta do guia.
    */
   readonly guia?: { readonly origem: string };
+  /** Confere os números ligados na volta do guia (KAM-541). `null` sem a chave do telefone. */
+  readonly conferirNumeros?: (() => Promise<Conferencia>) | null;
   /** O ambiente do gate de go-live (KAM-442). **Sem ele, é `prod`** e uma falta recusa. */
   readonly ambiente?: string | undefined;
   /** Só para os ensaios (KAM-513). O `arrancar` não o recebe: no processo, o mapa é o da imagem. */
@@ -987,7 +976,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
   const trust = new ServicoDeTrust({
     repositorio: new RepositorioDeTrustSql(o.lote, "lote"),
     tenants: new EstadoDosTenantsSql(o.lote),
-    aviso: o.avisoDeSancao ?? new AvisoDeSancaoSemVia(),
+    aviso: o.avisoDeSancao ?? new AvisoDeSancaoPelaBase(o.lote),
     fila: {
       abrir: (p) => exigirRevisao(revisao).abrir(p),
       abrirRecurso: (casoId) => exigirRevisao(revisao).abrirRecurso(casoId),
@@ -1097,7 +1086,7 @@ export function montarProcesso(o: OpcoesDoProcesso): ProcessoDeLote {
       lista,
       gates: gatesDoGuiaNaBase(o.lote),
       revisao,
-      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
+      ciclo: new CicloDoGuia({ lote: o.lote, lista, revisao, conferir: o.conferirNumeros ?? undefined, ...(o.relogio === undefined ? {} : { relogio: o.relogio }) }),
     };
   }
   return {
@@ -1372,6 +1361,9 @@ export async function voltaDoSms(opcoes: OpcoesDaVolta, log: Pick<Logger, "info"
 /** Uma volta do guia: os abandonados contam-se, e cada passo que falhou diz-se pelo nome. */
 export function registarVoltaDoGuia(log: Pick<Logger, "info" | "warn" | "error">, r: ResultadoDoCicloDoGuia): void {
   if (r.abandonados > 0) log.info({ outcome: "es_popups_abandonados" });
+  if (r.numerosConfirmados > 0) log.info({ outcome: "es_numero_confirmado" });
+  if (r.numerosDivergentes > 0) log.warn({ outcome: "es_numero_divergente" });
+  for (const motivo of r.numerosPorLer) log.warn({ outcome: "numero_da_loja_por_ler", error_code: motivo });
   if (r.gatesReconciliados > 0 || r.revisoesAbertas > 0) log.warn({ outcome: "guia_efeitos_reconciliados" });
   for (const passo of r.falhou) log.error({ outcome: `guia_volta_${passo}_falhou`, error_code: `guia_volta_${passo}_falhou` });
 }
@@ -1436,6 +1428,8 @@ export function criarApp(
         RETIDOS.exposicao() +
         // KAM-495: e a suspensão de confirmações mais antiga.
         SUSPENSAS.exposicao() +
+        // KAM-541: o número de loja ligado há mais tempo e por confirmar.
+        NUMERO_POR_CONFIRMAR.exposicao() +
         // KAM-531: o registo de loja mais antigo por decidir, e o aviso mais antigo por dar.
         REGISTO_PARADO.exposicao() +
         AVISO_POR_DAR.exposicao() +
@@ -1571,6 +1565,8 @@ export async function arrancar(o: {
   readonly provisionamento?: OpcoesDoCicloDoProvisionamento["portas"];
   /** O guia do ES (KAM-239): a origem e a credencial da rota interna. */
   readonly guia?: { readonly origem: string; readonly credencial: string };
+  /** Confere os números ligados na volta do guia (KAM-541). */
+  readonly conferirNumeros?: (() => Promise<Conferencia>) | null;
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
   /** Os SMS ao dono (KAM-483), que o `lote.ts` conta. */
@@ -1595,6 +1591,7 @@ export async function arrancar(o: {
     ...(o.portasDoOffboarding === undefined ? {} : { portasDoOffboarding: o.portasDoOffboarding }),
     ...(o.atendimento === undefined ? {} : { atendimento: o.atendimento }),
     ...(o.guia === undefined ? {} : { guia: { origem: o.guia.origem } }),
+    ...(o.conferirNumeros === undefined ? {} : { conferirNumeros: o.conferirNumeros }),
     ...(o.correlacao === undefined ? {} : { correlacao: o.correlacao }),
     // Só com a entrega montada: sem ela ninguém manda o que se escrevesse.
     ...(o.documentos === undefined || o.guia === undefined ? {} : { aviso: new AvisoPelaBase(o.lote) }),

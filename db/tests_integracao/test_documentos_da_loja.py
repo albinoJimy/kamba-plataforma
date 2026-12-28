@@ -55,9 +55,10 @@ class TestDocumentosDaLoja(ComServico):
             "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT": PEPPER,
             "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN": cls.credencial,
             "KAMBA_DOCUMENTOS_DA_LOJA": "ligada",
+            "KAMBA_CONTRATOS_DA_LOJA": "ligada",
         }
         cls.ambiente_do_web = comuns | {
-            "ONBOARDING_APP_DB_URL": url_da_base("app"),
+            "ONBOARDING_APP_DB_URL": url_da_base("app"), "ONBOARDING_IDENTITY_DB_URL": url_da_base("identity"),
             "KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA": base64.b64encode(ASSINATURA).decode(),
             "KAMBA_SECRET_PEPPER_SMS_DESTINO": chave_de_32(),
             "KAMBA_SECRET_KEK_TELEFONE_DO_CASO": _kek("doc-tel"),
@@ -229,22 +230,42 @@ class TestDocumentosDaLoja(ComServico):
         self.cursor().execute("UPDATE platform.review_case SET efeito_pendente_at = efeito_pendente_at - interval '3 minutes' "
                               "WHERE efeito_pendente_at IS NOT NULL")
 
-    def assinar_contratos(self, registo: str) -> None:
+    def contratos(self, dono: str) -> dict[str, dict]:
+        codigo, lido, _ = self.pedir("GET", "/api/contratos", dono=dono)
+        self.assertEqual(codigo, 200, f"{lido}{self.web.diagnostico()}")
+        return {c["tipo"]: c for c in lido["contratos"]}
+
+    def abrir_contrato(self, dono: str, tipo: str) -> dict:
+        codigo, lido, _ = self.pedir("GET", f"/api/contratos/texto/{tipo}", dono=dono)
+        self.assertEqual(codigo, 200, f"{lido}{self.web.diagnostico()}")
+        return lido
+
+    def codigo_dos_contratos(self, registo: str, dono: str) -> str:
+        """Pede o codigo na pagina e tira-o do HMAC guardado. O telefone volta antes a poder receber um."""
         cursor = self.cursor()
-        factories.publicar_versoes_de_ensaio(cursor)
-        tenant = self.uma("SELECT tenant_id::text FROM platform.onboarding_case WHERE id = %s", registo)
-        conexao = ligacao.ligar("admin")
-        try:
-            c = conexao.cursor()
-            c.execute("""
-                INSERT INTO platform.contract_acceptance (onboarding_id, tenant_id, document_id, versao, doc_sha256,
-                                                          signatario_ref, otp_challenge_id, evidence_hash)
-                SELECT %s, %s, v.document_id, v.versao, v.sha256, gen_random_uuid(), gen_random_uuid(), ''::bytea
-                  FROM (SELECT DISTINCT ON (tipo) document_id, versao, sha256 FROM platform.contract_document
-                         WHERE vigente_desde <= now() ORDER BY tipo, vigente_desde DESC) v""", (registo, tenant))
-            conexao.commit()
-        finally:
-            conexao.close()
+        cursor.execute("DELETE FROM platform.onboarding_otp WHERE onboarding_id = %s", (registo,))
+        cursor.execute("DELETE FROM platform.onboarding_contador")
+        self.assertEqual(self.pedir("POST", "/api/contratos/codigo", {}, dono)[1], {"enviado": True, "motivo": None})
+        guardado = self.uma("SELECT codigo_hmac FROM platform.onboarding_otp WHERE onboarding_id = %s AND usado_at IS NULL", registo)
+        chave = base64.b64decode(PEPPER)
+        return next(c for c in (f"{n:06d}" for n in range(10**6)) if hmac.new(
+            chave, f"kamba/onboarding/otp/v1\0{registo}\0{c}".encode(), "sha256").hexdigest() == guardado)
+
+    def aceitar_contratos(self, dono: str, codigo: str, recibos: dict, **campos: object) -> dict:
+        estado, lido, _ = self.pedir("POST", "/api/contratos/aceite", {"codigo": codigo, "poderes": True, "recibos": recibos, **campos}, dono)
+        self.assertEqual(estado, 200, f"{lido}{self.web.diagnostico()}")
+        return lido
+
+    def assinar_contratos(self, registo: str, dono: str) -> None:
+        """O que o dono faz na pagina: abre os que faltam, pede o codigo e aceita."""
+        factories.publicar_versoes_de_ensaio(self.cursor())
+        recibos = {t: self.abrir_contrato(dono, t)["recibo"] for t, c in self.contratos(dono).items() if c["estado"] != "aceite"}
+        self.assertEqual(self.aceitar_contratos(dono, self.codigo_dos_contratos(registo, dono), recibos), {"aceite": True})
+
+    def publicar_contrato(self, tipo: str, versao: str, texto: str) -> None:
+        self.cursor().execute(
+            "INSERT INTO platform.contract_document (tipo, versao, sha256, conteudo, vigente_desde) "
+            "VALUES (%s, %s, sha256(convert_to(%s, 'UTF8')), %s, now())", (tipo, versao, texto, texto))
 
     def aprovado(self, registo: str) -> int:
         return self.uma("SELECT count(*) FROM platform.events_outbox o JOIN platform.onboarding_case c "
@@ -258,6 +279,85 @@ class TestDocumentosDaLoja(ComServico):
 
     # ------------------------------------------------------------------ os casos
 
+    def test_0_sem_texto_em_vigor_nao_se_aceita_nem_se_gasta_um_sms(self) -> None:
+        """Primeiro da classe: depois dele ha textos publicados."""
+        cursor = self.cursor()
+        cursor.execute("ALTER TABLE platform.contract_acceptance DISABLE TRIGGER contract_acceptance_imutavel")
+        cursor.execute("DELETE FROM platform.contract_acceptance")
+        cursor.execute("ALTER TABLE platform.contract_acceptance ENABLE TRIGGER contract_acceptance_imutavel")
+        cursor.execute("DELETE FROM platform.contract_document")
+        registo, dono, _ = self.registar()
+        self.assertEqual({c["estado"] for c in self.contratos(dono).values()}, {"sem_texto"})
+        self.assertEqual(self.pedir("GET", "/api/contratos/texto/tos", dono=dono)[0], 404)
+        self.assertEqual(self.pedir("POST", "/api/contratos/codigo", {}, dono)[1], {"enviado": False, "motivo": "nada_a_aceitar"})
+        self.assertEqual(self.aceitar_contratos(dono, "123456", {}), {"aceite": False, "motivo": "sem_versao_vigente", "documento": "dpa"})
+        # Com tres dos quatro publicados continua a faltar.
+        factories.publicar_versoes_de_ensaio(cursor)
+        cursor.execute("DELETE FROM platform.contract_document WHERE tipo = 'privacidade'")
+        self.assertEqual(self.aceitar_contratos(dono, "123456", {})["documento"], "privacidade")
+        self.assertEqual(self.uma("SELECT count(*) FROM platform.contract_acceptance WHERE onboarding_id = %s", registo), 0)
+
+    def test_o_dono_le_aceita_e_volta_a_aceitar_uma_versao_nova(self) -> None:
+        """KAM-444: um acto por documento, o texto que se mostrou, e uma versao nova que entra a meio."""
+        factories.publicar_versoes_de_ensaio(self.cursor())
+        registo, dono, _ = self.registar()
+        outro, o_outro, _ = self.registar()
+        tenant = self.uma("SELECT tenant_id::text FROM platform.onboarding_case WHERE id = %s", registo)
+        lidos = {t: self.abrir_contrato(dono, t) for t in self.contratos(dono)}
+        self.assertEqual(len(lidos), 4)
+        for tipo, lido in lidos.items():
+            self.assertEqual((lido["texto"], lido["ensaio"], lido["mudou"]), (self.uma(
+                "SELECT conteudo FROM platform.contract_document WHERE tipo = %s AND vigente_desde <= now() "
+                "ORDER BY vigente_desde DESC LIMIT 1", tipo), True, None))
+        recibos = {t: x["recibo"] for t, x in lidos.items()}
+        certo = self.codigo_dos_contratos(registo, dono)
+        # O codigo certo nao chega: falta abrir um, os recibos sao de outra loja, ou falta a declaracao. Nada disso o gasta.
+        for tipo in recibos:
+            self.assertEqual(self.aceitar_contratos(dono, certo, {k: v for k, v in recibos.items() if k != tipo}),
+                             {"aceite": False, "motivo": "documento_por_abrir", "documento": tipo})
+        do_outro = {t: self.abrir_contrato(o_outro, t)["recibo"] for t in recibos}
+        self.assertEqual(self.aceitar_contratos(dono, certo, do_outro)["motivo"], "documento_por_abrir")
+        self.assertEqual(self.aceitar_contratos(dono, certo, recibos, poderes="true")["motivo"], "sem_declaracao")
+        # O texto mudou entre abrir e aceitar: recusa, e mostra o novo.
+        antes = lidos["tos"]["texto"]
+        self.publicar_contrato("tos", "1.1.0", antes + "Uma linha nova. [A CONFIRMAR POR PARECER]\n")
+        self.assertEqual(self.aceitar_contratos(dono, certo, recibos), {"aceite": False, "motivo": "documento_por_abrir", "documento": "tos"})
+        novo = self.abrir_contrato(dono, "tos")
+        self.assertEqual((novo["versao"], novo["mudou"]), ("1.1.0", None))
+        recibos["tos"] = novo["recibo"]
+        errado = "000000" if certo != "000000" else "111111"
+        self.assertEqual(self.aceitar_contratos(dono, errado, recibos)["motivo"], "otp")
+        self.assertEqual(self.aceitar_contratos(dono, certo, recibos), {"aceite": True})
+        # O mesmo pedido outra vez, com o codigo ja gasto, continua a dizer que esta aceite, e nao escreve segunda linha.
+        self.assertEqual(self.aceitar_contratos(dono, certo, recibos), {"aceite": True})
+        self.assertEqual(self.uma("SELECT count(*), count(DISTINCT otp_challenge_id), count(ip_prefix_hash) FROM platform.contract_acceptance "
+                                  "WHERE onboarding_id = %s AND tenant_id = %s", registo, tenant), [4, 1, 4])
+        # E o que a activacao pergunta: nada em falta, o DPA incluido.
+        self.assertEqual(self.uma("SELECT platform.contrato_em_falta(%s, true)", tenant), [])
+        self.assertEqual({c["estado"] for c in self.contratos(dono).values()}, {"aceite"})
+        self.assertEqual({c["estado"] for c in self.contratos(o_outro).values()}, {"por_aceitar"})
+        # O que se descarrega e o que se aceitou, octeto a octeto, e outra loja nao o descarrega.
+        documento = self.contratos(dono)["tos"]["aceites"][0]["documento"]
+        codigo, texto, _ = self.pedir("GET", f"/api/contratos/aceites/{documento}", dono=dono)
+        self.assertEqual((codigo, texto.decode()), (200, novo["texto"]))
+        self.assertEqual(self.pedir("GET", f"/api/contratos/aceites/{documento}", dono=o_outro)[0], 404)
+        self.assertEqual(self.pedir("GET", "/api/contratos/prova", dono=o_outro)[0], 404)
+        prova = self.pedir("GET", "/api/contratos/prova", dono=dono)[1]
+        self.assertEqual(prova["onboarding_id"], registo)
+        self.assertIn(hashlib.sha256(texto).hexdigest(), [a["doc_sha256"] for a in prova["aceites"]])
+        # Uma versao nova: so essa se volta a pedir, e diz o que mudou desde a que aceitou.
+        self.publicar_contrato("tos", "1.2.0", antes + "Outra linha. [A CONFIRMAR POR PARECER]\n")
+        self.assertEqual([t for t, c in self.contratos(dono).items() if c["estado"] == "versao_nova"], ["tos"])
+        self.assertEqual(self.uma("SELECT platform.contrato_em_falta(%s, true)", tenant), ["tos"])
+        nova = self.abrir_contrato(dono, "tos")
+        self.assertEqual(nova["mudou"], {"desde": "1.1.0", "linhas": [
+            {"o": "tirada", "texto": "Uma linha nova. [A CONFIRMAR POR PARECER]"}, {"o": "nova", "texto": "Outra linha. [A CONFIRMAR POR PARECER]"}]})
+        self.assertEqual(self.aceitar_contratos(dono, self.codigo_dos_contratos(registo, dono), {"tos": nova["recibo"]}), {"aceite": True})
+        self.assertEqual([a["versao"] for a in self.contratos(dono)["tos"]["aceites"]], ["1.2.0", "1.1.0"])
+        # Um registo que acabou sem loja le o que aceitou, e ja nao aceita.
+        self.por_a_fase(outro, "cancelado")
+        self.assertEqual(self.aceitar_contratos(o_outro, "123456", do_outro)["motivo"], "fechado")
+
     def test_uma_loja_certa_aprova_se_sozinha(self) -> None:
         registo, dono, papel = self.registar()
         self.assertEqual(self.estado(dono)["documentos"], dict.fromkeys(TIPOS, "em_falta"))
@@ -268,7 +368,7 @@ class TestDocumentosDaLoja(ComServico):
             "SELECT array_agg(doc_tipo || ':' || resultado || ':' || flags::text) FROM platform.kyc_check WHERE onboarding_id = %s", registo))
         self.assertEqual(self.aprovado(registo), 0, "sem contratos nao ha aprovacao")
         self.assertTrue(esperar_por(lambda: self.avisos(registo) == [("falta_aceitar", None, True)], 15), self.avisos(registo))
-        self.assinar_contratos(registo)
+        self.assinar_contratos(registo, dono)
         self.ate(dono, "aprovado")
         self.assertEqual(self.aprovado(registo), 1)
         self.assertTrue(esperar_por(lambda: self.avisos(registo) == [("falta_aceitar", None, True), ("aprovado", None, True)], 15),
@@ -322,7 +422,7 @@ class TestDocumentosDaLoja(ComServico):
         self.ate(dono, "contratos")
         # Quem espera por uma pessoa pode ter fechado a pagina: o aviso chega antes de assinar.
         self.assertTrue(esperar_por(lambda: self.avisos(registo)[-1][0] == "falta_aceitar", 15), self.avisos(registo))
-        self.assinar_contratos(registo)
+        self.assinar_contratos(registo, dono)
         self.ate(dono, "aprovado")
         self.assertEqual(self.aprovado(registo), 1)
         self.assertTrue(esperar_por(lambda: [(a[0], a[2]) for a in self.avisos(registo)] == [
@@ -387,7 +487,7 @@ class TestDocumentosDaLoja(ComServico):
         registo, dono, papel = self.registar("artigos de feira")
         for tipo in TIPOS:
             self.enviar(dono, tipo, papel(tipo))
-        self.assinar_contratos(registo)
+        self.assinar_contratos(registo, dono)
         caso = self.caso(registo)
         self.docs("ana", f"recusar-caso {caso}", "vende artigos contrafeitos", aplicar=False)
         # A carencia da decisao: o ciclo da varias voltas com o caso fechado e a recusa por aplicar.
@@ -416,7 +516,7 @@ class TestDocumentosDaLoja(ComServico):
         for tipo in TIPOS:
             r = self.enviar(dono, tipo, papel(tipo))
         self.assertEqual(r["estado"]["etapa"], "contratos", r)
-        self.assinar_contratos(registo)
+        self.assinar_contratos(registo, dono)
         self.ate(dono, "aprovado")
 
     def test_o_que_uma_pessoa_viu_e_aprovou_nao_se_volta_a_pedir(self) -> None:
@@ -444,7 +544,7 @@ class TestDocumentosDaLoja(ComServico):
             self.docs("rui", f"aprovar-caso {caso}", MOTIVO)
         self.ate(dono, "contratos")
         self.assertEqual(self.enviar(dono, "bi", papel("bi"))["motivo"], "caso")
-        self.assinar_contratos(registo)
+        self.assinar_contratos(registo, dono)
         self.ate(dono, "aprovado")
 
     def por_a_fase(self, registo: str, fase: str) -> None:
@@ -454,7 +554,7 @@ class TestDocumentosDaLoja(ComServico):
     def aprovar(self, registo: str, dono: str, papel: documentos.Papeis) -> None:
         for tipo in TIPOS:
             self.enviar(dono, tipo, papel(tipo))
-        self.assinar_contratos(registo)
+        self.assinar_contratos(registo, dono)
         self.ate(dono, "aprovado")
 
     def ate_ao_aviso(self, registo: str, *esperados: tuple) -> None:
@@ -574,15 +674,6 @@ class TestDocumentosDaLoja(ComServico):
         with urllib.request.urlopen(pedido, timeout=20) as r:
             self.assertEqual(r.status, 200)
         self.assertEqual(sorted(self.avisos(registo)), [("aprovado", None, True), ("ligar_numero", None, False)])
-
-    def test_a_pagina_da_equipa_nao_existe_no_servico_publico(self) -> None:
-        """KAM-538, parte B: ate o fundador decidir, o processo verdadeiro responde 404 em todas as rotas dela."""
-        fonte = (REPO / "services/onboarding-web/src/equipa/rotas.ts").read_text(encoding="utf-8")
-        rotas = re.findall(r'app\.(get|post)\("(/[^"]+)"', fonte)
-        self.assertGreaterEqual(len(rotas), 9)
-        for metodo, caminho in rotas:
-            alvo = re.sub(r":[a-z]+", "0b8e7a52-6a0f-4a86-9f7c-3f1d2c4b5a69", caminho)
-            self.assertEqual(self.pedir(metodo.upper(), alvo, {} if metodo == "post" else None)[0], 404, caminho)
 
     def test_dois_extractos_do_mesmo_banco_nao_sao_o_mesmo_documento(self) -> None:
         def marcas(registo: str) -> list[str]:

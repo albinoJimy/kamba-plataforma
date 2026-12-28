@@ -67,9 +67,8 @@ export type PrecoTipo = "fixo" | "a_partir_de" | "sob_consulta";
 /**
  * Um produto do tenant, como a contagem o precisa de ver.
  *
- * A oferta é a `offer_terms`; a confirmação do dono e a categoria do produto são
- * da ingestão do KAM-049 (`catalog_ingestions` em `publicada`, que o `CHECK`
- * dela só deixa com `confirmado_at` e `confirmado_por`).
+ * Tudo da `offer_terms`, venha o produto de uma fotografia ou de um ficheiro
+ * (KAM-549). A ingestão do KAM-049 só completa as ofertas sem categoria.
  */
 export interface ProdutoDoCatalogo {
   readonly tenantId: string;
@@ -79,9 +78,9 @@ export interface ProdutoDoCatalogo {
   readonly estado: EstadoDaOferta;
   readonly categoriaRestrita: string | null;
   readonly apagado: boolean;
-  /** A categoria do produto, da ingestão. `null` sem ingestão publicada. */
+  /** A categoria da oferta ou, sem ela, a da ingestão publicada. */
   readonly categoria: string | null;
-  /** `true` com uma ingestão `publicada` deste `sku` (a `OwnerConfirmation`). */
+  /** `true` com a oferta publicada pelo COM, que exige a `OwnerConfirmation`, ou com uma ingestão `publicada`. */
   readonly confirmadoPeloDono: boolean;
 }
 

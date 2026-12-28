@@ -244,14 +244,25 @@ class TestGuiaNaBase(ComBase):
         """Pela razao do `test_so_as_cinco_buscas_leem_o_caso_como_dono` da
         revisao da inscricao na base: a variavel pode ser ligada pela aplicacao,
         e o que ela abriria era outra funcao `SECURITY DEFINER` do dono a ler o
-        guia na mesma transaccao. Falha no dia em que houver uma."""
+        guia na mesma transaccao. Falha no dia em que houver uma.
+
+        A `revisao_caso_responder` (KAM-540) e a excepcao: le o guia do caso que
+        solta, e a aplicacao nao a executa."""
         self.assertEqual(
             self.consultar(
                 "SELECT p.proname::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
                 "WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
                 "AND p.prosrc ILIKE '%%onboarding_guia%%' ORDER BY 1"
             ),
-            [("guia_caso_por_phone_number_id",)],
+            [("guia_caso_por_phone_number_id",), ("revisao_caso_responder",)],
+        )
+        self.assertEqual(
+            self.consultar(
+                "SELECT r.rolname::text FROM pg_roles r, pg_proc p WHERE p.proname = 'revisao_caso_responder' "
+                "AND r.rolname IN ('kamba_app', 'kamba_batch', 'kamba_breakglass') "
+                "AND has_function_privilege(r.rolname, p.oid, 'EXECUTE') ORDER BY 1"
+            ),
+            [("kamba_breakglass",)],
         )
         self.assertEqual(
             self.consultar(

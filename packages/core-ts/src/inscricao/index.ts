@@ -180,6 +180,7 @@ export {
 
 export {
   PARADA_MS,
+  SQL_TENANT_DO_CASO,
   avisoEnviadoNaBase,
   casosNaBase,
   contadoresNaBase,

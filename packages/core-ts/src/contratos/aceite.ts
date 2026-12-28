@@ -11,34 +11,31 @@
  * é o publicado e o OTP de outro caso, e escreve a hora e a evidência. Este
  * caso de uso recusa **o que a base não pode ver**: a declaração de poderes, os
  * recibos de abertura (`./recibos.ts`) e o veredicto do OTP. Corre os três
- * antes de tocar na base, e as quatro linhas (uma por documento) escrevem-se
+ * antes de tocar na base, e as linhas (uma por documento) escrevem-se
  * todas ou nenhuma — o adaptador SQL abre uma transacção.
  *
  * **A ordem é a do custo.** O OTP verifica-se em último lugar: cada verificação
  * gasta uma das cinco tentativas do desafio (KAM-086), e um cliente adulterado
  * que não abriu os documentos não deve queimar o código do titular.
  *
- * **A repetição do mesmo POST é idempotente na base, e não necessariamente
- * aqui.** As linhas não se duplicam (`ON CONFLICT … DO NOTHING`), mas o segundo
- * pedido volta a verificar o OTP — e se o KAM-086 apagar o desafio depois de
- * um `acertou`, a repetição devolve `recusado/otp` sobre um aceite que já está
- * gravado. Quem ligar o ecrã decide se lê a prova antes de pedir o código
- * outra vez; fica escrito no bloco com o resto do critério 2.
+ * **Só se pede o que falta** (KAM-444). O que este caso já aceitou na versão
+ * vigente não volta a pedir recibo nem linha: uma versão nova de um documento
+ * pede esse, e a repetição de um POST já gravado responde que está aceite sem
+ * olhar para o código, que entretanto se gastou.
  *
- * ## O `otp_challenge_id` vem do verificador, e o do KAM-086 ainda não o dá
+ * ## O `otp_challenge_id` vem do verificador
  *
- * O `Otp` de `../inscricao/otp.ts` guarda **um** desafio por caso, sem
- * identificador. A porta `VerificadorDeOtp` pede-o, e a ligação ao `Otp` real
- * fica com credor (KAM-086), escrito no bloco. Sem ele, um adaptador que
- * inventasse um `uuid` por chamada tirava ao `EXCLUDE` da base o que ele
- * protege: dois casos com o mesmo código verificado teriam dois ids.
+ * O `conferir` do `../inscricao/otp.ts` deriva-o do desafio (o caso e a
+ * validade). Um adaptador que inventasse um `uuid` por chamada tirava ao
+ * `EXCLUDE` da base o que ele protege: dois casos com o mesmo código verificado
+ * teriam dois ids.
  */
 
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 
 import { reciboValido } from "./recibos.ts";
-import { TIPOS, TIPOS_A_ABRIR, type Documento, type Tipo, vigente } from "./versoes.ts";
+import { TIPOS, type Documento, type Tipo, vigente } from "./versoes.ts";
 
 /** O veredicto do OTP que autoriza. Os outros quatro do KAM-086 recusam. */
 export const OTP_ACERTOU = "acertou";
@@ -80,6 +77,10 @@ export interface PortasDoAceite {
   readonly documentos: LeitorDeDocumentos;
   readonly otp: VerificadorDeOtp;
   readonly escritor: EscritorDeAceites;
+  /** Os `documentId` que este caso já aceitou. */
+  readonly aceites: () => Promise<ReadonlySet<string>>;
+  /** Em produção: um texto de ensaio é como se não estivesse publicado. */
+  readonly recusaEnsaio: boolean;
   /** O anel das chaves dos recibos de abertura. */
   readonly anel: readonly (Uint8Array | null)[];
   readonly relogio?: (() => Date) | undefined;
@@ -114,7 +115,7 @@ export type ResultadoDoAceite =
     }
   | { readonly tipo: "recusado"; readonly motivo: Motivo; readonly documento?: Tipo };
 
-/** O aceite das versões vigentes dos quatro documentos, por um caso. */
+/** O aceite, por um caso, das versões vigentes que lhe faltam. Só devolve em `documentos` o que gravou agora. */
 export async function aceitar(
   pedido: PedidoDeAceite,
   portas: PortasDoAceite,
@@ -126,11 +127,16 @@ export async function aceitar(
   const vigentes = new Map<Tipo, Documento>();
   for (const tipo of TIPOS) {
     const documento = vigente(publicados, tipo, agora);
-    if (documento === null) return { tipo: "recusado", motivo: "sem_versao_vigente", documento: tipo };
+    if (documento === null || (portas.recusaEnsaio && documento.ensaio)) return { tipo: "recusado", motivo: "sem_versao_vigente", documento: tipo };
     vigentes.set(tipo, documento);
   }
 
-  for (const tipo of TIPOS_A_ABRIR) {
+  const aceites = await portas.aceites();
+  const porAceitar = TIPOS.filter((tipo) => !aceites.has((vigentes.get(tipo) as Documento).documentId));
+  if (porAceitar.length === 0) return { tipo: "aceite", documentos: [] };
+
+  // Os quatro, e não só os três do critério: ninguém aceita uma lista que não abriu.
+  for (const tipo of porAceitar) {
     const documento = vigentes.get(tipo) as Documento;
     const aberto = reciboValido(
       pedido.recibos[tipo],
@@ -145,7 +151,7 @@ export async function aceitar(
     return { tipo: "recusado", motivo: "otp" };
   }
 
-  const linhas = TIPOS.map((tipo) => {
+  const linhas = porAceitar.map((tipo) => {
     const documento = vigentes.get(tipo) as Documento;
     return {
       onboardingId: pedido.onboardingId,
@@ -161,7 +167,7 @@ export async function aceitar(
   await portas.escritor.gravar(linhas);
   return {
     tipo: "aceite",
-    documentos: TIPOS.map((tipo) => ({ tipo, versao: (vigentes.get(tipo) as Documento).versao })),
+    documentos: porAceitar.map((tipo) => ({ tipo, versao: (vigentes.get(tipo) as Documento).versao })),
   };
 }
 
