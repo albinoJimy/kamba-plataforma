@@ -76,6 +76,7 @@ import {
   type MotivoDeFalha,
   type Conferencia,
   type VoltaDaSincronizacao,
+  type VoltaDoPagamento,
 } from "@kamba/core-ts/guia";
 import type { VoltaDosModelos } from "@kamba/core-ts/modelos_da_meta";
 import {
@@ -321,7 +322,7 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
 }
 
 /** Os passos de uma volta do guia, pelo nome com que a falha se regista. */
-export type PassoDaVoltaDoGuia = "abandono" | "lista" | "numero" | "sincronizacao" | "reconciliacao" | "modelos";
+export type PassoDaVoltaDoGuia = "abandono" | "lista" | "numero" | "sincronizacao" | "pagamento" | "reconciliacao" | "modelos";
 
 /** O que uma volta do guia fez. */
 export interface ResultadoDoCicloDoGuia {
@@ -338,6 +339,8 @@ export interface ResultadoDoCicloDoGuia {
   readonly numerosPorLer: readonly string[];
   /** O que a sincronização das lojas fez (KAM-543), ou `null` se não correu. */
   readonly sincronizacao: VoltaDaSincronizacao | null;
+  /** O que a volta do pagamento à Meta fez (KAM-544), ou `null` se está desligada. */
+  readonly pagamento: VoltaDoPagamento | null;
   /** As mensagens-modelo das lojas (KAM-550). */
   readonly modelos: VoltaDosModelos;
   /** O passo que falhou, se algum: os outros correm na mesma. */
@@ -373,6 +376,7 @@ export class CicloDoGuia {
   readonly #conferir: (() => Promise<Conferencia>) | null;
   readonly #modelos: (() => Promise<VoltaDosModelos>) | null;
   readonly #sincronizar: (() => Promise<VoltaDaSincronizacao>) | null;
+  readonly #pagar: (() => Promise<VoltaDoPagamento>) | null;
   readonly #agora: () => Date;
   readonly #prazoMin: number;
 
@@ -387,6 +391,8 @@ export class CicloDoGuia {
     readonly modelos?: (() => Promise<VoltaDosModelos>) | undefined;
     /** Pede a sincronização à Meta, e acaba-a no guia (KAM-543). Sem ela, uma loja em coexistência fica à espera, e o alerta toca. */
     readonly sincronizar?: (() => Promise<VoltaDaSincronizacao>) | undefined;
+    /** Vigia o pagamento da loja à Meta (KAM-544). Sem ela o passo fica vermelho, e o alerta toca. */
+    readonly pagar?: (() => Promise<VoltaDoPagamento>) | undefined;
     readonly relogio?: () => Date;
     /** O prazo do popup, em minutos. Por omissão, o `PRAZO_DE_ABANDONO_MIN` do KAM-016. */
     readonly prazoMin?: number;
@@ -397,6 +403,7 @@ export class CicloDoGuia {
     this.#conferir = o.conferir ?? null;
     this.#modelos = o.modelos ?? null;
     this.#sincronizar = o.sincronizar ?? null;
+    this.#pagar = o.pagar ?? null;
     this.#agora = o.relogio ?? ((): Date => new Date());
     this.#prazoMin = o.prazoMin ?? PRAZO_DE_ABANDONO_MIN;
   }
@@ -444,6 +451,16 @@ export class CicloDoGuia {
         falhou.push("sincronizacao");
       }
     }
+    // Depois da sincronização: um guia que ela acabou de pôr em `verificado` pode já passar a `pronto`.
+    let pagamento: VoltaDoPagamento | null = null;
+    if (this.#pagar !== null) {
+      try {
+        pagamento = await this.#pagar();
+        if (pagamento.falhas.length > 0) falhou.push("pagamento");
+      } catch {
+        falhou.push("pagamento");
+      }
+    }
     // Depois do abandono: um guia que acabou de passar a `abandonado` não escreve
     // o `meta_es`, e a reconciliação não lhe toca.
     // Dois passos, cada um no seu `try`: uma falha do gate não salta a fila.
@@ -471,7 +488,7 @@ export class CicloDoGuia {
         falhou.push("modelos");
       }
     }
-    return { abandonados, gatesReconciliados, revisoesAbertas, numerosConfirmados, numerosDivergentes, numerosPorLer, sincronizacao, modelos, falhou };
+    return { abandonados, gatesReconciliados, revisoesAbertas, numerosConfirmados, numerosDivergentes, numerosPorLer, sincronizacao, pagamento, modelos, falhou };
   }
 
   /** Agenda a volta; devolve como a parar. Uma volta não começa sem a anterior acabar. */

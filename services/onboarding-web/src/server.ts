@@ -82,6 +82,7 @@ import {
   RevisaoEmMemoria,
   guiaNaBase,
   type RepositorioDoGuia,
+  quemConfirmaOCartao,
 } from "@kamba/core-ts/guia";
 import {
   Actividade,
@@ -545,9 +546,9 @@ const actividade = new Actividade({ repositorio: casos, contadores });
  * Com a rota interna do lote, o estado vive na base e a lista, os *gates* e a
  * fila correm no lote (KAM-239); sem ela, fora de `prod`, em memória. O aviso
  * ao dono é do lote, que o lê do estado do guia (KAM-550), e o detector de pagamento
- * responde `desconhecido`, que deixa o `meta_pagamento` vermelho: **não há fonte
- * CONFIRMADA** de que a Graph diga se o WABA tem cartão antes do primeiro envio
- * (credor: KAM-023 / ext:KAM-102).
+ * responde `desconhecido`, que deixa o `meta_pagamento` vermelho: a Meta não diz
+ * a uma aplicação como a nossa se o WABA tem cartão. Com a
+ * `KAMBA_CARTAO_DA_META`, o dono confirma-o na página e o lote vigia-o (KAM-544).
  */
 /** O número dos SMS da loja: a página e a passagem para o número novo do dono usam o mesmo. */
 const avisosPorSms = await montarAvisosPorSms();
@@ -593,6 +594,7 @@ function montarGuia(): OpcoesDoGuia | undefined {
     }),
   });
   const lista = portas.lista;
+  const cartaoPeloDono = quemConfirmaOCartao(process.env) === "dono";
   log.info({ outcome: portas.voltaNoProcesso ? "es_guia_em_memoria" : "es_guia_pelo_lote" });
   const guia = new PassoGuiado({
     casos,
@@ -602,6 +604,7 @@ function montarGuia(): OpcoesDoGuia | undefined {
     gates: portas.gates,
     revisao: portas.revisao,
     pagamento: { verificar: async () => "desconhecido" },
+    cartaoPeloDono,
     // Quem avisa o dono é o lote, a partir do estado do guia (KAM-550): este processo não guarda o que há a dizer.
     aviso: { avisar: async () => undefined },
     anelDoPepper: [pepper, pepperAnterior],
@@ -633,6 +636,7 @@ function montarGuia(): OpcoesDoGuia | undefined {
     otp,
     anelDaAssinatura: [assinatura, assinaturaAnterior],
     appIdDaMeta: valores.appId,
+    cartaoPeloDono,
     versaoDaGraph: versaoDaGraph(),
   };
 }
