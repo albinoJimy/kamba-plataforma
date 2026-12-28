@@ -1432,6 +1432,8 @@ services:
       # dois identificadores da app da Meta, que nao sao segredo, fica desligada.
       KAMBA_META_APP_ID: ${KAMBA_META_APP_ID:-}
       KAMBA_META_ES_CONFIG_ID: ${KAMBA_META_ES_CONFIG_ID:-}
+      # KAM-544: o dono confirma que juntou o cartao na Meta. A mesma no `onboarding-lote`, que o vigia.
+      KAMBA_CARTAO_DA_META: dono
       ONBOARDING_ORIGEM: ${ONBOARDING_ORIGEM:?o deploy passa a origem publica do onboarding-web, para a pagina que liga o numero}
       KAMBA_SECRET_GWY_CANAIS_TOKEN: ${KAMBA_SECRET_GWY_CANAIS_TOKEN:?o cofre entrega a credencial da rota interna dos canais}
       # KAM-425: a pagina das definicoes; a mesma flag do `com` e da entrada.
@@ -1614,6 +1616,8 @@ services:
       # KAM-531: os documentos das lojas novas. So documentos ficticios neste ambiente. O dono fala com o
       # `onboarding-web`; quem abre, le e decide e este processo, e e daqui que sai o pedido dos avisos.
       KAMBA_DOCUMENTOS_DA_LOJA: ligada
+      # KAM-544: le na Meta se ha um erro de pagamento, com o token da loja. A mesma no `onboarding-web`.
+      KAMBA_CARTAO_DA_META: dono
       KAMBA_CONVERSOR_URL: http://conversor:3018
       # A lista do `*saida` e mais o conversor, que so este processo chama. Aqui, e nao na lista de todos:
       # muda-la reiniciava a pilha inteira.

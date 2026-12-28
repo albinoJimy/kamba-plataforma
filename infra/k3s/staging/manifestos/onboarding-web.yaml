@@ -112,6 +112,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_CARRINHO_GUARDADO"
                   value: "ligada"
+                - name: "KAMBA_CARTAO_DA_META"
+                  value: "dono"
                 - name: "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
                   value: "ligada"
                 - name: "KAMBA_CONFIRMAR_NO_PAINEL"

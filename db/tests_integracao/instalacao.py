@@ -33,11 +33,9 @@ TROCAS: dict[str, dict[str, str]] = {
     # A porta das metricas e fixa no codigo: duas pilhas na mesma maquina chocavam.
     "gwy": {"GWY_METRICS_PORT": "0"},
     # A volta do lote e de um minuto; a loja passa por mais de dez.
-    "onboarding-lote": {"LOTE_INTERVALO_MS": "1000", "KAMBA_CARTAO_DA_META": "dono"},
+    "onboarding-lote": {"LOTE_INTERVALO_MS": "1000"},
     # O endereco do LiteLLM e a omissao do codigo, e aqui o LiteLLM esta noutro.
     "agr": {"KAMBA_LLM_PROXY_URL": "http://litellm:4000"},
-    # KAM-544: quem confirma o cartao e decisao do fundador, por tomar. Sem ela nenhuma loja fecha o `meta_pagamento`.
-    "onboarding-web": {"KAMBA_CARTAO_DA_META": "dono"},
 }
 #: O `node` do ensaio corre o TypeScript; a imagem corre o mesmo ficheiro ja compilado.
 COMPILADOS = {"services/onboarding-web/dist/provisionamento.js": "services/onboarding-web/src/provisionamento.ts"}
