@@ -13,6 +13,7 @@ import {
   restaurarFicheiros,
 } from "../src/storage/copia.ts";
 import { MotorEmMemoria } from "../src/storage/fake.ts";
+import { ObjectoInexistenteError } from "../src/storage/port.ts";
 import { MotorS3 } from "../src/storage/s3.ts";
 
 const A = { tenantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
@@ -43,9 +44,9 @@ describe("KAM-568 — a cópia dos ficheiros", () => {
     const k1 = await guardar(origem, A, "media_imagem", foto, dias(90));
     const k2 = await guardar(origem, B, "kyc_documento", Buffer.alloc(0), dias(90));
     const o = { origem, copia, chave: CHAVE, agora: AGORA };
-    assert.deepEqual(await copiarFicheiros(o), { listados: 2, copiados: 2, presentes: 0, deFora: 0, falhados: 0 });
-    assert.deepEqual(await copiarFicheiros(o), { listados: 2, copiados: 0, presentes: 2, deFora: 0, falhados: 0 });
-    assert.deepEqual(await restaurarFicheiros({ copia, destino: novo, chave: CHAVE, agora: AGORA }), { restaurados: 2, vencidos: 0, ilegiveis: [] });
+    assert.deepEqual(await copiarFicheiros(o), { listados: 2, copiados: 2, presentes: 0, deFora: 0, falhados: [], cicloMaisAntigo: null });
+    assert.deepEqual(await copiarFicheiros(o), { listados: 2, copiados: 0, presentes: 2, deFora: 0, falhados: [], cicloMaisAntigo: "2026-12-17" });
+    assert.deepEqual(await restaurarFicheiros({ copia, destino: novo, chave: CHAVE, agora: dias(34) }), { restaurados: 2, ilegiveis: [] });
     assert.deepEqual(await nomes(novo), await nomes(origem));
     assert.ok((await ler(novo, k1)).equals(foto));
     assert.equal((await ler(novo, k2)).length, 0);
@@ -63,13 +64,61 @@ describe("KAM-568 — a cópia dos ficheiros", () => {
     assert.deepEqual([outra.restaurados, outra.ilegiveis.length], [0, 1]);
   });
 
-  it("a voz e o que se apaga em 72 horas não se copia, e o vencido não se repõe", async () => {
+  it("a voz e as exportações não se copiam; o que tem o prazo vencido copia-se e repõe-se, porque pode estar retido", async () => {
     const [origem, copia, novo] = [new MotorEmMemoria(), new MotorEmMemoria(), new MotorEmMemoria()];
-    await guardar(origem, A, "media_audio", randomBytes(9), dias(3));
-    await guardar(origem, A, "media_imagem", randomBytes(9), dias(5));
+    await guardar(origem, A, "media_audio", randomBytes(9), dias(1));
+    await guardar(origem, A, "dsar", randomBytes(9), dias(30));
+    const retido = await guardar(origem, A, "media_imagem", randomBytes(9), dias(-5));
     const v = await copiarFicheiros({ origem, copia, chave: CHAVE, agora: AGORA });
-    assert.deepEqual([v.copiados, v.deFora], [1, 1]);
-    assert.deepEqual(await restaurarFicheiros({ copia, destino: novo, chave: CHAVE, agora: dias(6) }), { restaurados: 0, vencidos: 1, ilegiveis: [] });
+    assert.deepEqual([v.copiados, v.deFora], [1, 2]);
+    await restaurarFicheiros({ copia, destino: novo, chave: CHAVE, agora: AGORA });
+    assert.deepEqual(await nomes(novo), [retido]);
+  });
+
+  it("uma chave fora da forma da casa copia-se e repõe-se como estava", async () => {
+    const [origem, copia, novo] = [new MotorEmMemoria(), new MotorEmMemoria(), new MotorEmMemoria()];
+    await origem.put("t/lixo", um(randomBytes(9)), { contentType: "x/y", metadados: {} });
+    await guardar(origem, A, "media_imagem", randomBytes(9), dias(90));
+    await copiarFicheiros({ origem, copia, chave: CHAVE, agora: AGORA });
+    await restaurarFicheiros({ copia, destino: novo, chave: CHAVE, agora: AGORA });
+    assert.deepEqual(await nomes(novo), await nomes(origem));
+  });
+
+  it("num ciclo novo vai primeiro o que ainda não tem cópia, e os nomes não se repetem", async () => {
+    const [origem, copia] = [new MotorEmMemoria(), new MotorEmMemoria()];
+    await guardar(origem, A, "media_imagem", randomBytes(9), dias(90));
+    await copiarFicheiros({ origem, copia, chave: CHAVE, agora: AGORA });
+    const novo = await guardar(origem, B, "media_imagem", randomBytes(9), dias(90));
+    const lidos: string[] = [];
+    const get = origem.get.bind(origem);
+    origem.get = async (k) => (lidos.push(k), get(k));
+    const v = await copiarFicheiros({ origem, copia, chave: CHAVE, agora: dias(CICLO_DA_COPIA_DIAS) });
+    assert.deepEqual([lidos[0], lidos.length, v.cicloMaisAntigo], [novo, 2, "2026-12-17"]);
+    assert.equal(new Set((await nomes(copia)).map((n) => n.split("/")[2])).size, 3);
+  });
+
+  it("um 404 do destino e uma leitura incompleta são falhas; só o que a origem já não tem fica de fora", async () => {
+    const montar = async () => {
+      const [origem, copia] = [new MotorEmMemoria(), new MotorEmMemoria()];
+      const k = await guardar(origem, A, "media_imagem", randomBytes(9), dias(90));
+      return { origem, copia, k, volta: () => copiarFicheiros({ origem, copia, chave: CHAVE, agora: AGORA }) };
+    };
+    const a = await montar();
+    a.copia.put = async () => Promise.reject(new ObjectoInexistenteError());
+    assert.deepEqual((await a.volta()).falhados, [a.k]);
+    const b = await montar();
+    b.origem.get = async () => um(randomBytes(8));
+    assert.deepEqual((await b.volta()).falhados, [b.k]);
+    const c = await montar();
+    c.origem.get = async () => Promise.reject(new ObjectoInexistenteError());
+    const v = await c.volta();
+    assert.deepEqual([v.falhados, v.deFora], [[], 1]);
+  });
+
+  it("uma listagem cortada pára a volta", async () => {
+    const origem = new MotorEmMemoria();
+    origem.list = async () => ({ itens: [], truncada: true });
+    await assert.rejects(copiarFicheiros({ origem, copia: new MotorEmMemoria(), chave: CHAVE, agora: AGORA }), RangeError);
   });
 
   it("com o destino a apagar aos 35 dias, o vivo tem sempre cópia e o apagado desaparece", async () => {
@@ -107,12 +156,12 @@ describe("KAM-568 — a cópia dos ficheiros", () => {
     };
     await estragar(recente);
     const r = () => restaurarFicheiros({ copia, destino: novo, chave: CHAVE, agora: AGORA });
-    assert.deepEqual(await r(), { restaurados: 1, vencidos: 0, ilegiveis: [] });
+    assert.deepEqual(await r(), { restaurados: 1, ilegiveis: [] });
     assert.ok((await ler(novo, k)).equals(bytes));
     // Um ciclo no lugar do outro também não abre: o nome entra na conta da cifra.
     await copia.put(recente, um(await ler(copia, velho)), { contentType: "x/y", metadados: {} });
     await estragar(velho);
-    assert.deepEqual((await r()).ilegiveis, [velho]);
+    assert.deepEqual((await r()).ilegiveis, [recente, velho]);
   });
 
   it("uma falha a meio conta-se, as outras seguem, e a volta seguinte acaba", async () => {
@@ -121,9 +170,12 @@ describe("KAM-568 — a cópia dos ficheiros", () => {
     const put = copia.put.bind(copia);
     let n = 0;
     copia.put = async (...a) => ((n += 1) === 2 ? Promise.reject(new Error("rede")) : put(...a));
-    const o = { origem, copia, chave: CHAVE, agora: AGORA };
-    assert.deepEqual(await copiarFicheiros(o), { listados: 3, copiados: 2, presentes: 0, deFora: 0, falhados: 1 });
-    assert.deepEqual(await copiarFicheiros(o), { listados: 3, copiados: 1, presentes: 2, deFora: 0, falhados: 0 });
+    const volta = async () => {
+      const v = await copiarFicheiros({ origem, copia, chave: CHAVE, agora: AGORA });
+      return [v.copiados, v.presentes, v.falhados.length];
+    };
+    assert.deepEqual(await volta(), [2, 0, 1]);
+    assert.deepEqual(await volta(), [1, 2, 0]);
   });
 
   it("a cópia nunca apaga, e um destino que falha pára o restauro em vez de o dar por feito", async () => {

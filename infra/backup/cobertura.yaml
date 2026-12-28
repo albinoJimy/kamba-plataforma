@@ -177,13 +177,13 @@ cobertura:
 
   - item: objectos do STO
     estado: por_cobrir
-    mecanismo: "replicacao do bucket para o repositorio"
+    mecanismo: "copia cifrada, ficheiro a ficheiro (`packages/core-ts/src/storage/copia.ts`)"
     credor: "KAM-568"
     razao: >-
-      «Replicacao do bucket para o repositorio» pressupoe saber **que**
-      armazenamento e. Era a D6, que fechou por SeaweedFS a 2026-12-05
-      (`docs/tecnica/00` §13.3). O ticket e o KAM-568, obrigatorio antes de
-      producao; o destino e o mesmo do `repo1`, por escolher (D1).
+      A copia e o restauro estao escritos e provados entre dois servidores
+      descartaveis (`docs/evidencia/KAM-568.md`), e **nenhum processo os
+      corre**. O fundador escolheu a 2026-12-28 um fornecedor em Angola, por
+      contratar, o mesmo do `repo1`. Obrigatorio antes de producao.
 
   - item: configuracao em git
     estado: coberto

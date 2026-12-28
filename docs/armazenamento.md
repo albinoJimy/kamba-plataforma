@@ -257,6 +257,7 @@ Limites assumidos:
 | **Qualquer S3 gerido** | **NÃO VERIFICADO** — nenhum foi contactado | — |
 | Preços e disponibilidade de S3 gerido para Angola | NÃO VERIFICADO (E4 §2.11) | — |
 | Cifra em repouso no servidor, com a chave fora do disco dele | CONFIRMADO por execução; em `staging` e produção, por medir | [`evidencia/KAM-566.md`](evidencia/KAM-566.md) |
+| A cópia cifrada dos ficheiros e o restauro num servidor vazio | CONFIRMADO entre dois SeaweedFS descartáveis; nenhum processo a corre ainda | [`evidencia/KAM-568.md`](evidencia/KAM-568.md) |
 | TLS até ao servidor; nós múltiplos; persistência entre reinícios; carga | NÃO VERIFICADO | — |
 
 Para correr a prova contra um servidor real:
@@ -324,3 +325,4 @@ python infra/storage/mutacoes.py                # todas, em cópia fora do repos
 | 1.5 | Dezembro 2026 | **KAM-252**: no §2, a credencial do painel, a única que o servidor isola, só de escrita na `media_imagem`, com chaves da forma canónica; o resto que o fundador aceitou fica no registo interno (L-45), com o credor KAM-304. Escrita como 1.4 e renumerada na integração, depois do KAM-257. | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | **KAM-255**: a linha do `KAMBA_STORAGE_ENDPOINT_PUBLICO` no §5 e o ponto 6 do §8 dizem o endereço: a origem da borda, que encaminha ao `seaweedfs`, pela rede `sto`, só a leitura de um objecto da classe `arte` por URL assinado. Escrita como 1.5 e renumerada na integração, depois do KAM-252. | Equipa KAMBÁ |
 | 1.7 | Dezembro 2026 | **KAM-566**: a cifra em repouso dos ficheiros, no §4 e no §7. Não cobre a base, a fila nem o disco do nó. | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro 2026 | **KAM-568**: a cópia cifrada dos ficheiros e o restauro, no §7. Por ligar, até haver fornecedor. | Equipa KAMBÁ (redigido por agente) |

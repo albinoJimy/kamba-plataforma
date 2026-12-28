@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.330"
+versao_dicionario: "1.331"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38207,6 +38207,23 @@ entradas:
     nomes: []
     nomes_nota:
       - "storage_sse_kek"
+    variantes_literais: []
+  - seccao: "3.200"
+    conceito: "Ciclo da cópia"
+    canonico: "CICLO_DA_COPIA_DIAS"
+    literais:
+      - "CICLO_DA_COPIA_DIAS"
+    nomes:
+      - "CICLO_DA_COPIA_DIAS"
+    nomes_nota:
+      - "RETENCAO_DA_COPIA_DIAS"
+    variantes_literais: []
+  - seccao: "3.200"
+    conceito: "Nome na cópia"
+    canonico: "ficheiros/{início do ciclo}/{hmac da chave}"
+    literais: []
+    nomes: []
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.201"
     conceito: "Cifra do disco"
