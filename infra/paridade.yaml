@@ -440,6 +440,15 @@ diferencas:
     credor: KAM-416
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_AVISOS_FORA_DA_JANELA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-553: fora das 24 horas o aviso do pedido sai pela mensagem-modelo dele. Falta medir em `staging`,
+      a Meta aprovar as treze na conta de cada loja e a ordem do fundador para produção: cada uma paga-se.
+    credor: KAM-553
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_MENU_DE_ENTRADA"
     difere: só em staging
     estado: em_falta
@@ -540,8 +549,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-432: a loja aceita ou recusa uma encomenda antes de o cliente a pagar. Pede a
-      `KAMBA_AVISOS_AO_DONO`, que é como o pedido lhe chega ao WhatsApp. Falta medir em `staging`, aprovar os
-      textos e a ordem do fundador para produção.
+      `KAMBA_AVISOS_AO_DONO`, que é como o pedido lhe chega ao WhatsApp. Medido em `staging` a
+      2026-12-28; falta aprovar os textos e a ordem do fundador para produção.
     credor: KAM-432
   - eixo: variavel
     nomes:
@@ -752,6 +761,28 @@ diferencas:
     razao: >-
       KAM-443: o endereço e a credencial do `gwy-canais`, que produção não corre.
     credor: KAM-102
+  - eixo: variavel
+    nomes:
+      - "onboarding-lote:KAMBA_CARTAO_DA_META"
+      - "onboarding-web:KAMBA_CARTAO_DA_META"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-544: o dono confirma que juntou o cartão na Meta, e o `onboarding-lote` vigia o erro de pagamento. Sem ela
+      nenhuma loja nova abre. Liga-se nos dois ao mesmo tempo. O fundador escolheu esta forma a 2026-12-28; falta medir
+      em `staging`, aprovar os textos e a ordem dele para produção.
+    credor: KAM-544
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:KAMBA_META_APP_ID"
+      - "onboarding-web:KAMBA_META_ES_CONFIG_ID"
+      - "onboarding-web:ONBOARDING_ORIGEM"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-557: com o endereço do `gwy-canais`, as quatro montam a página onde o dono liga o número. Ligá-la em
+      produção é decisão do fundador, e só serve com a app da Meta aprovada. Pede também as rotas na borda.
+    credor: KAM-102
   - eixo: servico
     nomes:
       - "alertas-sms"
@@ -877,6 +908,26 @@ diferencas:
       O callback do facilitador de pagamentos. Sem nenhum ligado, ninguém de fora chama o `pay`: a rota abre
       com a ordem do fundador que ligar o primeiro.
     credor: KAM-428
+  - eixo: rota
+    nomes:
+      - "/ligar"
+      - "/api/es/estado"
+      - "/api/es/preflight"
+      - "/api/es/iniciar"
+      - "/api/es/cancelar"
+      - "/api/es/concluir"
+      - "/api/es/pagamento"
+      - "/api/es/retoma"
+      - "/api/lista/posicao"
+      - "/api/lista/convite"
+      - "/api/lista/recusar"
+      - "/api/lista/desistir"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-557: a página onde o dono liga o número, e a lista de espera dela. Em produção não se monta sem a app
+      da Meta aprovada e o `gwy-canais`, e abri-la é decisão do fundador.
+    credor: KAM-102
   - eixo: rota
     nomes:
       - "/privacidade"

@@ -118,6 +118,12 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-548](tickets/KAM-548.md) | O número ligado fica registado na Meta para enviar | fix | M | P1 | KAM-443, KAM-541 |
 | [KAM-549](tickets/KAM-549.md) | O catálogo mínimo conta os produtos que o dono mete à mão ou por ficheiro | fix | S | P1 | KAM-202, KAM-390 |
 | [KAM-550](tickets/KAM-550.md) | Uma loja nova tem as mensagens-modelo na Meta, e o dono sabe em que passo está | fix | L | P1 | KAM-354, KAM-538, KAM-541 |
+| [KAM-551](tickets/KAM-551.md) | O dono troca de número numa página do painel | feature | M | P2 | KAM-545 |
+| [KAM-552](tickets/KAM-552.md) | Depois de o dono trocar de número, os avisos da loja por SMS deixam de ir para o antigo | fix | S | P1 | KAM-483, KAM-545 |
+| [KAM-556](tickets/KAM-556.md) | O dono que perdeu o telemóvel volta a entrar na loja, com duas pessoas da KAMBÁ a confirmar quem é | feature | L | P1 | KAM-531, KAM-545 |
+| [KAM-557](tickets/KAM-557.md) | Uma loja nova vai da aprovação à primeira resposta a um cliente, com os serviços como instalados, e a CI prova-o | test | L | P1 | KAM-543, KAM-547, KAM-548, KAM-550 |
+| [KAM-558](tickets/KAM-558.md) | Duas pessoas da KAMBÁ registam a autorização da APD, e sem ela nenhuma loja nova abre | fix | M | P1 | KAM-557, ext:KAM-105 |
+| [KAM-559](tickets/KAM-559.md) | As páginas que pedem um código dizem de quem vem o SMS e mandam procurar no spam | fix | S | P2 | KAM-483, KAM-556 |
 
 ---
 

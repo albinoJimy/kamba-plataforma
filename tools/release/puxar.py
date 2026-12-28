@@ -110,6 +110,11 @@ RUNBOOK = "https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbook
 #: Quanto tempo o alerta fica activo sem se reenviar. *Proposta*: sem `endsAt`, o
 #: Alertmanager resolve-o ao fim do `resolve_timeout` (5 min), e o *job* não o reenvia.
 DURACAO_DO_ALERTA = _dt.timedelta(hours=24)
+#: É por elas que o Alertmanager sabe que é o mesmo alerta: quem as mudar deixa por fechar o que a versão
+#: instalada deste *job* acendeu (KAM-562).
+ETIQUETAS_DO_ALERTA = {
+    "alertname": "reversao_falhou", "severity": "P1", "componente": "release", "ambiente": AMBIENTE,
+}
 #: Os estados que o `release staging` imprime no `Desfecho`.
 ESTADOS_DO_STAGING = ("implantado", "revertido", "reversao_falhou", "falhou_antes_dos_servicos", "prepull_falhou")
 #: O que se grava antes da primeira escrita do `release staging`, e o que fica se o Pod morrer.
@@ -288,9 +293,7 @@ def estado_do_staging(resultado: subprocess.CompletedProcess) -> str:
 def alerta(digest: str, commit: str, momento: _dt.datetime, causa: str) -> bytes:
     """O corpo do POST: o alerta `reversao_falhou`, P1 como o runbook §4.2 o diz."""
     return json.dumps([{
-        "labels": {
-            "alertname": "reversao_falhou", "severity": "P1", "componente": "release", "ambiente": AMBIENTE,
-        },
+        "labels": ETIQUETAS_DO_ALERTA,
         "annotations": {
             "resumo": "A reversão automática do deploy em staging não ficou pronta: runbook §4.2, agora.",
             "digest": digest, "commit": commit, "causa": causa, "runbook_url": RUNBOOK,
@@ -298,6 +301,14 @@ def alerta(digest: str, commit: str, momento: _dt.datetime, causa: str) -> bytes
         "startsAt": _hora(momento),
         "endsAt": _hora(momento + DURACAO_DO_ALERTA),
     }], ensure_ascii=False).encode("utf-8")
+
+
+def fecho(momento: _dt.datetime) -> bytes:
+    """O mesmo alerta, já acabado: o Alertmanager dá-o por resolvido. Sem nenhum aceso, não faz nada."""
+    return json.dumps([{
+        "labels": ETIQUETAS_DO_ALERTA,
+        "startsAt": _hora(momento - _dt.timedelta(minutes=1)), "endsAt": _hora(momento),
+    }]).encode("utf-8")
 
 
 # ------------------------------------------------------------------ correr

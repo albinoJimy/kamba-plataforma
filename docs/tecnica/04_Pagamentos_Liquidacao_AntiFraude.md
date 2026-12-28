@@ -215,7 +215,7 @@ sequenceDiagram
 | G3 | **Cobrança existente** para `(provider, account_id, referencia)` | `pagamento_orfao` (alerta a ops); **não** confirma, **não** reconhece no facilitador (§8) |
 | G4 | **Valor exacto:** `valor_minor == amount_minor` e moeda `AOA` | `pagamento_divergente` (`motivo='valor'`), `estado='falhada'`, `requer_humano=true` |
 | G5 | **Referência bate** com a cobrança (e `chargeId` em `custom_fields`, se o facilitador o devolve) | idem (`motivo='referencia'`) |
-| G6 | **Estado compatível:** cobrança em `emitida`/`aguarda_cliente`/`pendente_confirmacao`; em `expirada` só com a regra de pagamento tardio (03 §6.6) | `pagamento_duplicado`/`pagamento_tardio` conforme o caso |
+| G6 | **Estado compatível:** cobrança em `emitida`/`aguarda_cliente`/`pendente_confirmacao`; em `expirada` só com a regra de pagamento tardio (03 §6.6), e em `cancelada` com a encomenda por cancelar, pela mesma regra (KAM-555) | `pagamento_duplicado`/`pagamento_tardio` conforme o caso |
 | G7 | **Não repetido:** `provider_event_id` ainda não existe | recibo `duplicado` (200, sem efeito) |
 | G8 | **Limites** (só humano): M-2..M-5 cumpridos | `confirmacao_manual_rejeitada` |
 
@@ -421,6 +421,7 @@ stateDiagram-v2
     falhada --> paga: divergencia aceite por ops (manual, dupla)
     emitida --> cancelada: pedido cancelado
     expirada --> paga: pagamento tardio autenticado
+    cancelada --> paga: referencia antiga paga, com a encomenda viva
     paga --> reembolso_pendente: disputa
     reembolso_pendente --> reembolsada: reembolso executado fora e registado
     paga --> [*]
@@ -442,6 +443,7 @@ Correspondência com a encomenda (`03` §6): cobrança `paga` ⇒ `payment.confi
 | F-05 | **HMAC inválido** | G1 | 401; alerta se > N/hora por conta | inbox `hmac_invalido` |
 | F-06 | **Referência expirada** (cliente tenta pagar depois) | `valid_until` + provider recusa | COM emite nova cobrança (`tentativa+1`) na mesma encomenda | `cobranca_expirada` |
 | F-07 | **Pagamento tardio** (após expiração local) | G6 | COM aplica 03 §6.6 (re-reservar ou excepção) | `pagamento_recebido`, `pagamento_confirmado` |
+| F-07a | **Pagamento pela referência antiga**, depois de o cliente mudar de meio (KAM-555) | G6 (cobrança `cancelada`, encomenda viva) | Paga a encomenda; a cobrança do meio novo anula-se com o `order.paid`; alerta, porque a referência devia ter deixado de se poder pagar | `pagamento_recebido`, `pagamento_confirmado` |
 | F-08 | **Pagamento duplo** (2 pagamentos autenticados) | G6 (cobrança já `paga`) | 2.º ⇒ `pagamento_duplicado` + `refund_cases` | `pagamento_duplicado` |
 | F-09 | **OPG: resposta perdida na criação** | `TIMEOUT_UNKNOWN` | retentar **com o mesmo `Idempotency-Key` até 5 min**; depois de 5 min **não** repetir o POST: `status()` por `chargeId`; se desconhecido ⇒ `falhada('criacao_incerta')` e nova tentativa só após 30 min (expiração do OPG) | `cobranca_criada` + nota |
 | F-10 | **OPG: cliente não aprova em 90 s** | código 2004 | mensagem + oferta de reenvio (nova cobrança só depois do estado terminal) | `pagamento_rejeitado_provider` |

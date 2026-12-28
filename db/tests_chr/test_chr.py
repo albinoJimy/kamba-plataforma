@@ -93,6 +93,8 @@ GRUPOS = (
     # KAM-232: o texto do WhatsApp na fonte persistida, a reentrega e o
     # isolamento.
     "KAM-232 — o texto do WhatsApp na `agent_messages`, contra a base",
+    # KAM-556: as duas metades, a espera que so conta com o aviso, e o pedido parado na consola.
+    "KAM-556 — o dono que perdeu o telemovel, contra a base",
 )
 
 #: Testes que **tem** de ter corrido e passado, pelo nome. Lista curta, com os

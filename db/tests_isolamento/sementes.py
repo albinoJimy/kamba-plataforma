@@ -1323,6 +1323,15 @@ def _troca_do_dono(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _pedido_do_dono(cursor, tenant_id: str, canario: str) -> None:
+    """Um pedido do dono sem o telemovel (KAM-556). O canario vai no `motivo`; so as funcoes do portao o escrevem."""
+    cursor.execute(
+        "INSERT INTO platform.owner_recovery (tenant_id, aberta_por, motivo, expira_em) "
+        "VALUES (%s, 'ana', %s, now() + interval '1 hour')",
+        (tenant_id, canario),
+    )
+
+
 def _resposta_do_agr(cursor, tenant_id: str, canario: str) -> None:
     """Uma resposta do AGR do tenant (KAM-224). O canario vai no `texto`.
 
@@ -2008,7 +2017,7 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     #
     # A coluna alteravel e diferente em cada uma, e nenhuma escolha e livre:
     #
-    #   orders_mirror   o `medusa_order_id`, que nao tem `CHECK` nenhum. O
+    #   orders_mirror   o `expira_at`, anulavel e sem `CHECK`. O
     #                   `estado` estava na primeira versao e nao serve: o
     #                   `test_update_sem_where_so_toca_nas_linhas_de_a` escreve
     #                   o valor **nas linhas de A**, e mudar o estado por
@@ -2037,7 +2046,7 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     # `platform.contacts` (as tabelas de identidade sao do `kamba_identity`). E
     # a mesma razao da `price_quotes`.
     ("platform", "orders_mirror"): Receita(
-        _encomenda, "intent_key", "medusa_order_id", "ord_cruzado",
+        _encomenda, "intent_key", "expira_at", "2030-01-01T00:00:00Z",
         semeador="admin",
     ),
     ("platform", "order_intents"): Receita(
@@ -2313,6 +2322,12 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "owner_phone_changes"): Receita(
         _troca_do_dono, "pedido", "prazo", "2099-01-01T00:00:00+00:00",
         papel="identity", semeador="admin",
+    ),
+    # KAM-556: o pedido do dono sem o telemovel. O `kamba_identity` nao le o motivo nem insere; o que ele le e muda por
+    # coluna mede-se com duas lojas em `../tests_pagamentos/test_uma_pessoa_devolve_a_loja.py`.
+    ("platform", "owner_recovery"): Receita(
+        _pedido_do_dono, "motivo", None, None,
+        papel="identity", semeador="admin", leitura_do_papel=False, escrita_do_papel=False,
     ),
     # KAM-121: o perfil de marca, o calendario e os itens do social. O
     # `kamba_app` le, insere e muda por coluna; o `kamba_batch` nao tem
@@ -2999,6 +3014,8 @@ ORDEM = (
     # contacto, pelo que vem depois deles; ninguem as aponta.
     ("platform", "agent_messages"),
     ("platform", "owner_phone_changes"),
+    # KAM-556: o pedido so aponta a loja.
+    ("platform", "owner_recovery"),
     # KAM-121: o perfil e o calendario so apontam o tenant; o item aponta o
     # calendario, pelo que vem depois dele.
     ("platform", "brand_profile"),

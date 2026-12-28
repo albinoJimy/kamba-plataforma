@@ -27,7 +27,7 @@ import { explodir } from "../src/entrada/explosao.ts";
 import { SQL_RELIGAR_CANAL } from "../src/onboarding/consultas.ts";
 import { decidir } from "../src/outbound/decisao.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
-import { apagarTenant, criarCanal, criarTenant, ligar } from "./apoio.ts";
+import { activarTenant, apagarTenant, criarCanal, criarTenant, ligar } from "./apoio.ts";
 
 const H = 3_600_000;
 const T0 = new Date("2026-12-27T12:00:00.000Z");
@@ -114,6 +114,8 @@ describe("os avisos da Meta contra a base", () => {
     invalidados = [];
     loja = await criarTenant(admin, `meta-a ${randomUUID()}`);
     outra = await criarTenant(admin, `meta-b ${randomUUID()}`);
+    // Uma loja que já vende: numa por abrir, religar deixa o canal `pendente` até à activação (KAM-543).
+    await activarTenant(admin, loja);
     const novo = async (tenantId: string) => {
       const c = await criarCanal(admin, tenantId);
       const waba = `W${randomUUID().slice(0, 18)}`;
@@ -446,6 +448,14 @@ describe("os avisos da Meta contra a base", () => {
     await qualidade("RED", 5);
     await qualidade("GREEN", 6);
     assert.equal(await ler(), "approved");
+    // KAM-550: uma recusa guarda o motivo, e uma aprovação depois dela tira-o.
+    const motivo = async () => (await admin.query("SELECT motivo FROM platform.message_templates WHERE tenant_id = $1", [loja])).rows[0].motivo;
+    await passo("message_template_status_update", { event: "REJECTED", reason: "INCORRECT_CATEGORY" }, 6.2);
+    assert.deepEqual([await ler(), await motivo()], ["rejected", "incorrect_category"]);
+    await passo("message_template_status_update", { event: "APPROVED", reason: "NONE" }, 6.4);
+    assert.equal(await motivo(), null);
+    await passo("message_template_status_update", { event: "PAUSED", reason: "NONE" }, 6.6);
+    assert.equal(await motivo(), null);
     await dizer("DISABLED", 7);
     await qualidade("RED", 8);
     await qualidade("GREEN", 9);

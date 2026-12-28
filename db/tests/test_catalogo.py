@@ -679,6 +679,8 @@ class TestConvencoes(ComBase):
                 # `ORDER BY 1, 2`: «contr» depois de «conta» e antes de «conv».
                 ("contract_acceptance", "id", "uuid", "gen_random_uuid()"),
                 ("contract_document", "document_id", "uuid", "gen_random_uuid()"),
+                # KAM-546: uma linha por tipo, que o lote reescreve.
+                ("contract_proposal", "tipo", "text", None),
                 # KAM-014: a chave da conversa e um `uuid` gerado, e a
                 # unicidade de negocio — uma conversa por (tenant, contacto,
                 # canal) — e uma `UNIQUE` ao lado. A chave composta era a
@@ -691,6 +693,8 @@ class TestConvencoes(ComBase):
                 ("delivery_addresses", "address_id", "uuid", "gen_random_uuid()"),
                 # KAM-396: a zona de entrega («dea» < «del» < «dr»).
                 ("delivery_zones", "id", "uuid", "gen_random_uuid()"),
+                # KAM-558: a autorizacao da APD («del» < «des» < «dr»).
+                ("destination_authorization", "authorization_id", "uuid", "gen_random_uuid()"),
                 # KAM-114: o `draft_id` e `sha256(thread_id:turn_seq)`, com
                 # `CHECK` de forma hexadecimal. Chave primaria e nao indice
                 # unico, porque a idempotencia do `draft_prepare` e da base.
@@ -949,6 +953,8 @@ class TestConvencoes(ComBase):
                 ("owner_notices", "id", "uuid", "gen_random_uuid()"),
                 # KAM-223: a troca de telefone do dono («owner_n» < «owner_p»).
                 ("owner_phone_changes", "change_id", "uuid", "gen_random_uuid()"),
+                # KAM-556: o pedido do dono sem o telemovel («owner_p» < «owner_r»).
+                ("owner_recovery", "recovery_id", "uuid", "gen_random_uuid()"),
                 # KAM-236: as revogacoes do painel, `uuid` gerada; a chave de
                 # negocio esta nos dois indices unicos parciais
                 # (`painel_revogacao_sid_uq`, `painel_revogacao_corte_uq`)
@@ -1684,6 +1690,9 @@ class TestConvencoes(ComBase):
              # (tenant_id)`. **Com** FK para `tenants` e as compostas.
              "agent_messages",
              "owner_phone_changes",
+             # KAM-556 (revisao do dono sem o telemovel), pelo `owner_recovery_viva_uq (tenant_id)`. **Com** FK para
+             # `tenants`.
+             "owner_recovery",
              # KAM-121 (revisao do social do dono). O perfil pela chave
              # primaria (`tenant_id`), o calendario pela
              # `content_calendar_geracao_uq (tenant_id, semana_iso, geracao)` e o
@@ -2296,9 +2305,8 @@ class TestConvencoes(ComBase):
         # que esta correcto. Medido no ISO-58 do spike KAM-041.
         #
         # A `offer_terms` tem **uma** so, e nao e falta: ela referencia o
-        # tenant e mais nada. O produto vive no Registo, e o `sku` e o
-        # `medusa_variant_id` sao referencias logicas (texto), nunca FK de
-        # base — e a regra que o nome deste teste afirma.
+        # tenant e mais nada. O `sku` e uma referencia logica (texto), nunca FK
+        # de base — e a regra que o nome deste teste afirma.
         #
         # **50 e nao 44** desde a `0029` (KAM-053): as **seis** do ledger — duas
         # da `payment_charges` (`tenants` e `payment_accounts`), uma do
@@ -2594,7 +2602,9 @@ class TestConvencoes(ComBase):
         #
         # **189** desde a revisao dos documentos da loja (KAM-531): a composta `onboarding_aviso_caso_fk` e a
         # `kyc_acesso_verificacao_fk`, que so a funcao do portao escreve, com o tenant da propria verificacao.
-        self.assertEqual(len(linhas), 189)
+        #
+        # **190** desde a revisao do dono sem o telemovel (KAM-556): a `owner_recovery_tenant_fk`.
+        self.assertEqual(len(linhas), 190)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

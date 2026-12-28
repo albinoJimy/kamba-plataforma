@@ -113,17 +113,16 @@ class TestSnapshotImutavel(ComEncomendas):
         self.levar_a(self.tenant, encomenda, "aguarda_pagamento")
         self.semente.execute(
             "UPDATE platform.orders_mirror "
-            "   SET expira_at = now() + interval '24 hours', "
-            "       medusa_order_id = 'ord_123' "
+            "   SET expira_at = now() + interval '24 hours' "
             " WHERE tenant_id = %s AND id = %s",
             (self.tenant, encomenda),
         )
         self.assertEqual(
             self.consultar(
-                "SELECT medusa_order_id FROM platform.orders_mirror WHERE id = %s",
+                "SELECT expira_at > now() FROM platform.orders_mirror WHERE id = %s",
                 (encomenda,),
             ),
-            [("ord_123",)],
+            [(True,)],
         )
 
     def test_o_total_negativo_e_recusado(self) -> None:

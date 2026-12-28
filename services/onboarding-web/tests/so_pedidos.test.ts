@@ -32,7 +32,7 @@ const CONHECIDOS: Record<string, string[]> = {
   "lote/interno.ts": ["servirRotaInterna(", "agendar(", "setInterval(", ".correr("],
   // Correm no telefone de quem abre a página.
   "pagina.ts": ["setTimeout(", "setInterval("],
-  "pagina_guia.ts": ["setTimeout("],
+  "pagina_guia.ts": ["setTimeout(", "setTimeout("],
   "painel/importacao.ts": ["setTimeout("],
   "painel/assistente.ts": ["setTimeout("],
   // O prazo de um ficheiro a chegar: vive dentro do pedido e limpa-se com ele.

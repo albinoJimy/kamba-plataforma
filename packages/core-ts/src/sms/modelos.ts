@@ -87,6 +87,9 @@ export const NOMES_DE_MODELO = [
   "revisao_abandonado",
   "revisao_loja_suspensa",
   "revisao_loja_reposta",
+  "guia_reconectar",
+  "guia_sincronizacao_falhou",
+  "guia_sincronizacao_lembrete",
   "ts_aviso",
   "ts_limitacao",
   "ts_suspensao",
@@ -276,6 +279,25 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
     corpo: "KAMBA: a suspensao da sua loja foi levantada. Os clientes ja conseguem comprar.",
     parametros: [],
   },
+  // KAM-550: os três do guia de ligação do número. *Proposta*, por aprovar antes de ligar em produção.
+  guia_reconectar: {
+    nome: "guia_reconectar",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: o numero do WhatsApp da sua loja foi desligado. Para o ligar outra vez, volte a pagina de registo.",
+    parametros: [],
+  },
+  guia_sincronizacao_falhou: {
+    nome: "guia_sincronizacao_falhou",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a ligacao do numero do WhatsApp nao acabou a tempo. Para a repetir, volte a pagina de registo.",
+    parametros: [],
+  },
+  guia_sincronizacao_lembrete: {
+    nome: "guia_sincronizacao_lembrete",
+    finalidade: "aviso_de_servico",
+    corpo: "KAMBA: a ligacao do numero do WhatsApp ainda nao acabou. Se precisar de ajuda, fale com o seu contacto da KAMBA.",
+    parametros: [],
+  },
   // Os seis avisos da escada de T&S (KAM-097): o texto fixo do motivo público,
   // sem parâmetros. O `trust.test.ts` prende cada corpo ao seu texto.
   ts_aviso: {
@@ -340,7 +362,7 @@ export const MODELOS: Readonly<Record<NomeDeModelo, Modelo>> = {
   numero_do_dono_a_mudar: {
     nome: "numero_do_dono_a_mudar",
     finalidade: "aviso_de_servico",
-    corpo: "KAMBA: pediram para mudar o numero do dono da sua loja. Muda daqui a 3 dias. Se nao foi voce, fale ja com o seu contacto da KAMBA.",
+    corpo: "KAMBA: pediram para mudar o numero do dono da sua loja. Pode mudar daqui a 3 dias. Se nao foi voce, cancele no painel ou fale com a KAMBA.",
     parametros: [],
   },
 };

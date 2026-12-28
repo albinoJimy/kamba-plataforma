@@ -762,6 +762,51 @@ funcoes:
       aplica-os o `kamba_batch`. `EXECUTE` so do `kamba_breakglass`.
       `db/tests_pagamentos/test_uma_pessoa_responde_aos_casos.py`.
 
+  - funcao: platform.contratos_por_publicar()
+    adr: ADR-013
+    razao: >-
+      O que a versao instalada traz e ainda nao se publicou dos quatro contratos (KAM-546), para uma pessoa ver antes de
+      publicar. Conta os aceites de todas as lojas pela politica `contratos_por_publicar`, que so a variavel dela abre:
+      devolve numeros, sem nomes nem ids. O `kamba_breakglass`, o unico com `EXECUTE`, nao le tabela nenhuma.
+      `db/tests_pagamentos/test_uma_pessoa_publica_os_contratos.py`.
+
+  - funcao: platform.contrato_publicar(p_tipo text, p_sha256 text, p_vigente_desde timestamp with time zone, p_fundamento text, p_operador text, p_ambiente text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA publica o texto de um contrato (KAM-546). So o que o lote propos, e so se for o que a pessoa viu
+      (`p_sha256`). Recusa outro texto na mesma versao, uma versao que recua, uma data no passado e, em producao, um texto
+      de ensaio. Escreve so na `contract_document`, com quem publicou e a referencia do parecer. `EXECUTE` so do
+      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_publica_os_contratos.py`.
+
+  - funcao: platform.autorizacoes_ler()
+    adr: ADR-013
+    razao: >-
+      As autorizacoes da APD em vigor e as que esperam pela segunda pessoa (KAM-558). Le a `destination_authorization` e as linhas
+      globais da `tenant_destinations`, que nao tem dados de loja nenhuma; do SHA-256 do documento da so o principio. O `kamba_breakglass`, o unico com `EXECUTE`, nao le
+      tabela nenhuma. `db/tests_pagamentos/test_uma_pessoa_grava_a_autorizacao_da_apd.py`.
+
+  - funcao: platform.autorizacao_propor(p_fornecedor text, p_pais text, p_finalidade text, p_apd_ref text, p_apd_data date, p_sha256 bytea, p_contrato text, p_retencao_zero boolean, p_sem_treino boolean, p_so_neste_pais boolean, p_operador text)
+    adr: ADR-013
+    razao: >-
+      A primeira de duas pessoas propoe uma autorizacao da APD para um fornecedor (KAM-558), com a referencia, a data e o SHA-256
+      do documento. Recusa sem as duas garantias do fornecedor, e nada muda na `tenant_destinations`. `EXECUTE` so do
+      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_grava_a_autorizacao_da_apd.py`.
+
+  - funcao: platform.autorizacao_confirmar(p_autorizacao uuid, p_apd_ref text, p_sha256 bytea, p_operador text)
+    adr: ADR-013
+    razao: >-
+      A segunda pessoa, que tem de ser outra e dizer a mesma referencia e o mesmo SHA-256 (KAM-558), grava a linha global da
+      `tenant_destinations` que a porta le. O dono das funcoes so escreve linhas globais, pela politica `destinos_da_apd`, e so
+      com a variavel que esta funcao liga e desliga. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_grava_a_autorizacao_da_apd.py`.
+
+  - funcao: platform.autorizacao_retirar(p_autorizacao uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa retira uma autorizacao, ou desiste de uma proposta (KAM-558). So fecha: a linha global passa a `revogado`, pela
+      mesma politica. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_grava_a_autorizacao_da_apd.py`.
+
   - funcao: platform.confirmadores_das_anomalias(p_desde timestamp with time zone)
     adr: ADR-013
     razao: >-
@@ -794,7 +839,46 @@ funcoes:
       Escreve no `audit_log` que uma pessoa vai ver um documento de um caso por decidir, e so depois guarda o
       SHA-256 da chave com que o abre (KAM-531). Nenhum papel tem `INSERT` na `kyc_acesso`: com ele abria-se um
       documento sem rasto. Cinco minutos no maximo, por `CHECK`, e so no tenant do contexto. `EXECUTE` so do
-      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py`.
+      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py`. Desde o KAM-556 abre tambem o
+      bilhete do dono de uma loja com um pedido vivo dele, e so o bilhete.
+
+  - funcao: platform.dono_recuperacoes_ler()
+    adr: ADR-013
+    razao: >-
+      Os pedidos vivos para devolver a loja ao dono que perdeu o telemovel (KAM-556), de todas as lojas. A politica
+      `recuperacoes`, so de leitura e so para o `kamba_migrator`, abre a `owner_recovery` com a variavel que a funcao
+      liga e desliga. Sem telefone, sem codigo e sem os resumos. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py` mede os campos, os papeis e a variavel.
+
+  - funcao: platform.dono_recuperacao_abrir(p_loja uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA abre o pedido do dono que perdeu o telemovel (KAM-556). Recusa uma loja sem o bilhete
+      guardado e uma que ja tenha um pedido vivo, e deixa a linha do `audit_log`. Nenhum papel tem `INSERT` na tabela.
+      `EXECUTE` so do `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py`.
+
+  - funcao: platform.dono_recuperacao_confirmar(p_pedido uuid, p_prova text, p_nota text, p_sha256 bytea, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma de duas pessoas diz que confirmou quem e o dono, e guarda o SHA-256 da metade do codigo que lhe vai dar
+      (KAM-556). A base exige que ela tenha visto o bilhete depois de o pedido abrir, e que a segunda seja outra; a
+      segunda acaba as sessoes do painel. Fora da funcao, uma so chave dispensava a outra pessoa. `EXECUTE` so do
+      `kamba_breakglass`. `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py`.
+
+  - funcao: platform.dono_recuperacao_parar(p_pedido uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Uma pessoa da KAMBA para um pedido do dono sem o telemovel, e a troca que ele tenha comecado (KAM-556). Deixa a
+      linha do `audit_log`. `EXECUTE` so do `kamba_breakglass`.
+      `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py`.
+
+  - funcao: platform.dono_recuperacao_procurar(p_uma bytea, p_outra bytea)
+    adr: ADR-013
+    razao: >-
+      Do SHA-256 das duas metades do codigo para o pedido e a loja (KAM-556): quem chega so com o codigo ainda nao tem
+      loja. Pela politica `recuperacoes`, com a variavel ligada so dentro da funcao; pede as duas metades certas e
+      devolve so os dois identificadores. `EXECUTE` so do `kamba_identity`.
+      `db/tests_pagamentos/test_uma_pessoa_devolve_a_loja.py`.
 
   - funcao: platform.revisao_documentos_decidir(p_caso uuid, p_decisao text, p_motivo text, p_documento text, p_operador text)
     adr: ADR-013

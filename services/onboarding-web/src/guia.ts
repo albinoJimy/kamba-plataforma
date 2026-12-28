@@ -8,7 +8,8 @@
  *     POST /api/es/iniciar        capacidade e configuração do popup v4
  *     POST /api/es/cancelar       popup fechado
  *     POST /api/es/concluir       o `FINISH` do popup
- *     POST /api/es/pagamento      repete a verificação do `meta_pagamento`
+ *     POST /api/es/pagamento      o dono diz que juntou o cartão (KAM-544); sem a
+ *                                 variável, repete a verificação do `meta_pagamento`
  *     POST /api/es/retoma         sem sessão: manda o OTP ao telefone
  *                                 **registado** e devolve um bilhete
  *     GET  /api/lista/posicao     a posição na lista de espera e a
@@ -41,7 +42,7 @@ import { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 
 import { type ListaDeEspera, ListaRecusadaError, type Posicao } from "@kamba/core-ts/capacidade";
-import { type CapacityGate, GuiaRecusadoError, type PassoGuiado } from "@kamba/core-ts/guia";
+import { type CapacityGate, ESTADOS_COM_CONTA, GuiaRecusadoError, type PassoGuiado } from "@kamba/core-ts/guia";
 import {
   type Otp,
   type Registo,
@@ -72,6 +73,8 @@ export interface OpcoesDoGuia {
   readonly appIdDaMeta: string;
   /** A versão da Graph, do `versaoDaGraph()` do KAM-016. */
   readonly versaoDaGraph: string;
+  /** O dono confirma na página que juntou o cartão na Meta (KAM-544). */
+  readonly cartaoPeloDono?: boolean | undefined;
   readonly relogio?: (() => Date) | undefined;
   readonly log?: Logger | undefined;
 }
@@ -192,13 +195,23 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
       log?.info({ outcome: "ligar_recusado", error_code: erro.motivo });
       return c.html(paginaDeRecusaDaLigacao(nonce), estadoHttp(erro), cabecalhosDaLigacao(nonce));
     }
-    return c.html(paginaDaLigacao({ nonce, appId: opcoes.appIdDaMeta, versaoDaGraph: opcoes.versaoDaGraph }), 200, cabecalhosDaLigacao(nonce));
+    return c.html(paginaDaLigacao({ nonce, appId: opcoes.appIdDaMeta, versaoDaGraph: opcoes.versaoDaGraph, cartaoPeloDono: opcoes.cartaoPeloDono === true }), 200, cabecalhosDaLigacao(nonce));
   });
 
   app.get("/api/es/estado", async (c) => {
     const r = await comSessao(c.req.header("cookie"), async (id) => {
       const g = await guia.abrir(id);
-      return { estado: g.estado, preflight: g.preflight?.itens ?? null, rota: g.preflight?.rota ?? null };
+      return {
+        estado: g.estado,
+        // Só o que o dono resolve sozinho (KAM-543). Um número de outra pessoa não se explica aqui: decide uma pessoa.
+        motivo: g.estado === "falhado" && (g.motivo === "sincronizacao_vencida" || g.motivo === "ligacao_recusada") ? g.motivo : null,
+        // KAM-548: o único motivo do registo que o dono resolve.
+        pin_recusado: g.registoMotivo === "pin_recusado",
+        // KAM-544: nulo sem número ligado, ou se ninguém confirma o cartão na página.
+        pagamento: opcoes.cartaoPeloDono === true && g.wabaId !== null && ESTADOS_COM_CONTA.includes(g.estado) ? g.pagamento : null,
+        preflight: g.preflight?.itens ?? null,
+        rota: g.preflight?.rota ?? null,
+      };
     });
     return c.json(r.corpo, r.estado);
   });
@@ -258,7 +271,7 @@ export function rotasDoGuia(opcoes: OpcoesDoGuia): Hono {
     if (id === null) return c.json({ erro: "token" }, 403);
     // A chave **antes** do envio: um 503 depois de mandar o SMS era um código
     // gasto que ninguém podia usar. E o caso tem de estar no passo do ES — uma
-    // ligação de retoma de um caso que já não está em `aguarda_es` não tem
+    // ligação de retoma de um caso em que o guia já não abre não tem
     // página a que voltar, e não serve para mandar SMS ao dono.
     const chave = opcoes.anelDaAssinatura[0];
     if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);

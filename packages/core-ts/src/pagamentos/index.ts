@@ -233,6 +233,7 @@ export {
 export {
   ESTADOS_DO_DUPLICADO,
   ESTADOS_QUE_ACEITAM,
+  ESTADO_ANULADO,
   ESTADO_TARDIO,
   GATES_DO_WORKER,
   type CobrancaParaGates,

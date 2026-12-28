@@ -139,6 +139,8 @@ export interface Plano {
   };
   /** O estado com que um template submetido fica. Por omissão, `PENDING`. */
   readonly template?: { readonly estado: string; readonly categoria?: string };
+  /** O que a Meta responde ao registo de um número (KAM-548): o código dela, por esta ordem. Sem ele, só o PIN conta. */
+  readonly registo?: { readonly codigo: number; readonly vezes?: number };
   /** `invalido` faz a troca de *code* falhar. */
   readonly code?: "ok" | "invalido";
   /**
@@ -258,6 +260,8 @@ export class GraphFalso {
   #envios = 0;
   #carregamentos = 0;
   readonly #registo: Registo[] = [];
+  #registosDeNumero = 0;
+  readonly #pins = new Map<string, string>();
   readonly #subscritos = new Map<string, Set<string>>();
   readonly #templates = new Map<string, Record<string, unknown>>();
   readonly #midias = new Map<string, { bytes: Uint8Array; mimeType: string }>();
@@ -398,6 +402,7 @@ export class GraphFalso {
     if (resto.length === 2 && resto[1] === "subscribed_apps") {
       return this.#subscrever(pedido, resto[0] ?? "");
     }
+    if (resto.length === 2 && resto[1] === "register") return this.#registarNumero(pedido, resto[0] ?? "");
     if (resto.length === 1 && pedido.metodo === "GET") return this.#metaDaMidia(resto[0] ?? "");
 
     return {
@@ -597,6 +602,34 @@ export class GraphFalso {
       return { estado: 200, corpo: { success: true } };
     }
     return this.#metodoErrado(pedido);
+  }
+
+  /** O PIN em vigor de um número, ou `undefined` se nunca se registou. */
+  pinDoNumero(phoneNumberId: string): string | undefined {
+    return this.#pins.get(phoneNumberId);
+  }
+
+  /** Um número que já tem confirmação em dois passos, ou, com `null`, a quem o dono a desligou. */
+  porPin(phoneNumberId: string, pin: string | null): void {
+    if (pin === null) this.#pins.delete(phoneNumberId);
+    else this.#pins.set(phoneNumberId, pin);
+  }
+
+  /** `POST /<versao>/<phone_number_id>/register` (KAM-548): o primeiro PIN fica, e outro dá 133005. */
+  #registarNumero(pedido: Pedido, phoneNumberId: string): Resposta {
+    if (pedido.metodo !== "POST") return this.#metodoErrado(pedido);
+    this.#registosDeNumero += 1;
+    const programado = this.#plano.registo;
+    const recusar = (codigo: number): Resposta => ({
+      estado: 400,
+      corpo: erroDoGraph(codigo, "registo recusado", this.#fbtrace()) as unknown as Record<string, unknown>,
+    });
+    if (programado !== undefined && this.#registosDeNumero <= (programado.vezes ?? Infinity)) return recusar(programado.codigo);
+    const pin = pedido.corpo?.pin;
+    if (pedido.corpo?.messaging_product !== "whatsapp" || typeof pin !== "string" || !/^\d{6}$/.test(pin)) return recusar(100);
+    if ((this.#pins.get(phoneNumberId) ?? pin) !== pin) return recusar(133005);
+    this.#pins.set(phoneNumberId, pin);
+    return { estado: 200, corpo: { success: true } };
   }
 
   /** `GET /<versao>/<media_id>`: a metainformação, com a URL que expira. */

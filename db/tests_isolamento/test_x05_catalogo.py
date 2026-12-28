@@ -375,6 +375,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "owner_notices", "tenant_id"),
                 # KAM-223: a troca de telefone do dono («owner_n» < «owner_p»).
                 ("platform", "owner_phone_changes", "tenant_id"),
+                # KAM-556 («owner_p» < «owner_r»).
+                ("platform", "owner_recovery", "tenant_id"),
                 # KAM-240: a idempotencia do painel («ow» < «pai_i» < «pai_r»).
                 ("platform", "painel_idempotencia", "tenant_id"),
                 # KAM-236: as revogacoes do painel («ow» < «pai» < «pay»).
@@ -657,6 +659,8 @@ class TestCatalogoReal(ComBase):
                 ("content_calendar", "tenant_iso", "ALL", "{public}"),
                 ("content_items", "tenant_iso", "ALL", "{public}"),
                 # KAM-090: so a `tenant_iso`, como as do KAM-070.
+                # KAM-546: a contagem de quem volta a aceitar, so para o dono das funcoes.
+                ("contract_acceptance", "contratos_por_publicar", "SELECT", "{kamba_migrator}"),
                 ("contract_acceptance", "tenant_iso", "ALL", "{public}"),
                 # KAM-014: a primeira tabela do caminho do webhook com
                 # `tenant_id`, e por isso a primeira com politica.
@@ -793,6 +797,9 @@ class TestCatalogoReal(ComBase):
                 # KAM-545: a busca pelo telefone do dono, so para o dono das tabelas e so com a variavel.
                 ("owner_phone_changes", "registo_busca", "SELECT", "{kamba_migrator}"),
                 ("owner_phone_changes", "tenant_iso", "ALL", "{public}"),
+                # KAM-556: a lista dos pedidos e a procura pelo codigo, so para o dono das tabelas e so com a variavel.
+                ("owner_recovery", "recuperacoes", "SELECT", "{kamba_migrator}"),
+                ("owner_recovery", "tenant_iso", "ALL", "{public}"),
                 # KAM-240: a idempotencia do painel, uma politica so.
                 ("painel_idempotencia", "tenant_iso", "ALL", "{public}"),
                 # KAM-236: as revogacoes do painel, uma politica so.
@@ -969,6 +976,8 @@ class TestCatalogoReal(ComBase):
                 # pelo que a `destinos_globais` vem antes da `tenant_iso`
                 # («des» < «ten»), como a `pay_hooks_token` vem antes da
                 # `tenant_iso` da `payment_accounts`.
+                # KAM-558: so o dono das funcoes, e so linhas globais.
+                ("tenant_destinations", "destinos_da_apd", "ALL", "{kamba_migrator}"),
                 ("tenant_destinations", "destinos_globais", "SELECT", "{public}"),
                 ("tenant_destinations", "tenant_iso", "ALL", "{public}"),
                 # KAM-009. A ordem e a da coleccao `C` e nao a da base: o
@@ -1172,6 +1181,8 @@ class TestCatalogoReal(ComBase):
              "owner_contacts", "owner_notices",
              # KAM-223: a troca de telefone do dono («owner_n» < «owner_p»).
              "owner_phone_changes",
+             # KAM-556 («owner_p» < «owner_r»).
+             "owner_recovery",
              # KAM-240: a idempotencia do painel («ow» < «pai_i» < «pai_r»).
              "painel_idempotencia",
              # KAM-236: as revogacoes do painel («ow» < «pai» < «pay»).
@@ -1875,6 +1886,22 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.revisao_caso_responder(p_caso uuid, p_resposta text, p_motivo text, p_operador text, p_versao text)",
     )
 
+    #: KAM-546: uma pessoa ve os textos dos contratos por publicar, e publica-os.
+    CONTRATOS_NA_ALLOWLIST = (
+        "platform.contratos_por_publicar()",
+        "platform.contrato_publicar(p_tipo text, p_sha256 text, p_vigente_desde timestamp with time zone, p_fundamento text, "
+        "p_operador text, p_ambiente text)",
+    )
+
+    #: KAM-558: duas pessoas gravam a autorizacao da APD para um fornecedor, para todas as lojas.
+    AUTORIZACOES_NA_ALLOWLIST = (
+        "platform.autorizacoes_ler()",
+        "platform.autorizacao_propor(p_fornecedor text, p_pais text, p_finalidade text, p_apd_ref text, p_apd_data date, "
+        "p_sha256 bytea, p_contrato text, p_retencao_zero boolean, p_sem_treino boolean, p_so_neste_pais boolean, p_operador text)",
+        "platform.autorizacao_confirmar(p_autorizacao uuid, p_apd_ref text, p_sha256 bytea, p_operador text)",
+        "platform.autorizacao_retirar(p_autorizacao uuid, p_motivo text, p_operador text)",
+    )
+
     #: KAM-533: quem confirma pagamentos na loja, para a regra da auto-compra, e uma pessoa diz que viu a anomalia.
     ANOMALIAS_NA_ALLOWLIST = (
         "platform.confirmadores_das_anomalias(p_desde timestamp with time zone)",
@@ -1887,6 +1914,15 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.revisao_documentos_abrir(p_verificacao uuid, p_token_sha256 bytea, p_operador text)",
         "platform.revisao_documentos_decidir("
         "p_caso uuid, p_decisao text, p_motivo text, p_documento text, p_operador text)",
+    )
+    #: KAM-556: duas pessoas devolvem a loja ao dono sem o telemovel, e o codigo dele procura-se sem loja no contexto.
+    DONO_SEM_TELEMOVEL_NA_ALLOWLIST = (
+        "platform.dono_recuperacoes_ler()",
+        "platform.dono_recuperacao_abrir(p_loja uuid, p_motivo text, p_operador text)",
+        "platform.dono_recuperacao_confirmar("
+        "p_pedido uuid, p_prova text, p_nota text, p_sha256 bytea, p_operador text)",
+        "platform.dono_recuperacao_parar(p_pedido uuid, p_motivo text, p_operador text)",
+        "platform.dono_recuperacao_procurar(p_uma bytea, p_outra bytea)",
     )
     #: KAM-530: uma pessoa repete ou desfaz a criacao de uma loja que parou, pelo acesso de excepcao.
     LOJA_POR_NASCER_NA_ALLOWLIST = "platform.revisao_saga_decidir(p_caso uuid, p_decisao text, p_motivo text, p_operador text)"
@@ -1975,8 +2011,11 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.NOMES_NA_ALLOWLIST}
             | set(self.LIMITACAO_NA_ALLOWLIST)
             | set(self.CASOS_NA_ALLOWLIST)
+            | set(self.CONTRATOS_NA_ALLOWLIST)
+            | set(self.AUTORIZACOES_NA_ALLOWLIST)
             | set(self.ANOMALIAS_NA_ALLOWLIST)
             | set(self.DOCUMENTOS_NA_ALLOWLIST)
+            | set(self.DONO_SEM_TELEMOVEL_NA_ALLOWLIST)
             | {self.LOJA_POR_NASCER_NA_ALLOWLIST}
             | set(self.PARADAS_NA_ALLOWLIST)
             | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST)

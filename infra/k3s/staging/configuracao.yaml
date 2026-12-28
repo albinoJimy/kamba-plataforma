@@ -51,6 +51,10 @@ terceiros:
   # KAM-443: com ele e com o `KAMBA_META_APP_ID`, o `gwy-canais` grava o token de um WABA novo no projecto `kamba-meta-tokens`.
   #   O de leitura, acima, entra primeiro: sem ele quem envia não acha esse token, e a loja liga mas não responde.
   - KAMBA_SECRET_DOPPLER_META_TOKENS_ESCRITA
+  # KAM-557: os dois identificadores da app da Meta. Não são segredo, mas só existem quando a app existir (KAM-102). O
+  #   primeiro lêem-no o `gwy-canais` e o `onboarding-web`; com os dois, o dono vê a página onde liga o número.
+  - KAMBA_META_APP_ID
+  - KAMBA_META_ES_CONFIG_ID
   # KAM-448: o de escrita entra primeiro, liga-se a loja de teste, e só depois entra o de leitura. Ao contrário, a
   #   passagem a uma pessoa pára (docs/runbooks/atendimento-de-uma-loja.md §1).
   - KAMBA_SECRET_DOPPLER_ATENDIMENTO_ESCRITA

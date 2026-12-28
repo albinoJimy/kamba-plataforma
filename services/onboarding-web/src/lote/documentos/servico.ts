@@ -88,7 +88,8 @@ export const SQL_CATEGORIA_DO_REGISTO = `
 `;
 
 export const SQL_RECUSAR_PELA_CATEGORIA = `
-  UPDATE platform.onboarding_case SET fase = 'rejeitado' WHERE id = $1 AND fase = 'kyc_pendente' RETURNING id
+  UPDATE platform.onboarding_case c SET fase = 'rejeitado' WHERE c.id = $1 AND c.fase = 'kyc_pendente'
+     AND NOT EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id AND r.tipo = 'categoria') RETURNING c.id
 `;
 
 /**
@@ -138,6 +139,8 @@ export interface OpcoesDosDocumentos {
   readonly fila: FilaDoKyc;
   readonly armazem: Pick<StorageProvider, "get">;
   readonly rasterizador: Rasterizador;
+  /** O dono confirma na página que juntou o cartão na Meta (KAM-544): só então se lhe diz que falta. */
+  readonly cartaoPeloDono?: boolean | undefined;
   /** O que falhou a avaliar depois de o ficheiro entrar. A volta seguinte repete. */
   readonly aoFalhar: (passo: "avaliar", erro: unknown) => void;
 }
@@ -163,19 +166,19 @@ export class DocumentosDoRegisto {
 
   /** `null` se o registo não existe. Também avalia a categoria: uma proibida recusa-se antes de haver documentos. */
   async estado(onboardingId: string): Promise<EstadoDoRegisto | null> {
-    const antes = await lerRegisto(this.#o.lote, onboardingId);
+    const antes = await lerRegisto(this.#o.lote, onboardingId, this.#o.cartaoPeloDono);
     if (antes === null) return null;
     if (antes.fase === "kyc_pendente") {
       await this.categoria(onboardingId).catch((erro: unknown) => this.#o.aoFalhar("avaliar", erro));
     }
-    return estadoDoRegisto((await lerRegisto(this.#o.lote, onboardingId)) ?? antes);
+    return estadoDoRegisto((await lerRegisto(this.#o.lote, onboardingId, this.#o.cartaoPeloDono)) ?? antes);
   }
 
   async enviar(onboardingId: string, tipo: TipoDeDocumento, bytes: Uint8Array): Promise<RespostaAoEnvio> {
     // O formato vê-se antes de esperar: quem mandou o ficheiro errado sabe-o já.
     if (detectarFormato(bytes) === null) return { aceite: false, motivo: "formato" };
     return this.#porSuaVez(onboardingId, async () => {
-      const r = await lerRegisto(this.#o.lote, onboardingId);
+      const r = await lerRegisto(this.#o.lote, onboardingId, this.#o.cartaoPeloDono);
       if (r === null) return { aceite: false, motivo: "caso" };
       const antes = estadoDoRegisto(r);
       if (antes.etapa !== "documentos") return { aceite: false, motivo: "caso" };
@@ -186,7 +189,7 @@ export class DocumentosDoRegisto {
         recebido = await this.#o.kyc.receber(onboardingId, tipo, bytes, {
           comPessoa: r.comPessoa,
           aindaServe: async () => {
-            const agora = await lerRegisto(this.#o.lote, onboardingId);
+            const agora = await lerRegisto(this.#o.lote, onboardingId, this.#o.cartaoPeloDono);
             return agora !== null && aceita(estadoDoRegisto(agora), tipo);
           },
         });
@@ -203,7 +206,7 @@ export class DocumentosDoRegisto {
       return {
         aceite: true,
         legivel: recebido.estado === "lido",
-        estado: estadoDoRegisto((await lerRegisto(this.#o.lote, onboardingId)) ?? r),
+        estado: estadoDoRegisto((await lerRegisto(this.#o.lote, onboardingId, this.#o.cartaoPeloDono)) ?? r),
       };
     });
   }
@@ -217,7 +220,7 @@ export class DocumentosDoRegisto {
    * registo a ser avaliado outra vez, e o dono pode voltar a recorrer.
    */
   async recorrer(onboardingId: string): Promise<boolean> {
-    const r = await lerRegisto(this.#o.lote, onboardingId);
+    const r = await lerRegisto(this.#o.lote, onboardingId, this.#o.cartaoPeloDono);
     if (r === null || !estadoDoRegisto(r).podeRecorrer) return false;
     if (r.recorrivel !== null) {
       try {
@@ -232,6 +235,8 @@ export class DocumentosDoRegisto {
     const categoria = (await this.#o.lote.query<Record<string, unknown>>(SQL_CATEGORIA_DO_REGISTO, [onboardingId])).rows[0];
     if (categoria?.["decisao"] === "bloqueada" && categoria["com_caso"] !== true) {
       await this.#abrirCategoria(onboardingId, categoria, "condicional");
+      // Entre reabrir e abrir o caso, uma volta do lote pode tê-lo recusado outra vez. Com o caso aberto já não o faz.
+      await this.#o.lote.query(SQL_REABRIR, [onboardingId]);
       return true;
     }
     await this.#o.fila.enviar({ onboardingId, score: 0, marcas: ["ilegivel"], recomendacao: "investigar" });
@@ -284,7 +289,7 @@ export class DocumentosDoRegisto {
    */
   async avaliar(onboardingId: string): Promise<void> {
     await this.categoria(onboardingId);
-    const r = await lerRegisto(this.#o.lote, onboardingId);
+    const r = await lerRegisto(this.#o.lote, onboardingId, this.#o.cartaoPeloDono);
     if (r === null || !r.emFalta.includes("kyc") || r.pedidos.length > 0) return;
     await this.#o.kyc.decidir(onboardingId);
   }

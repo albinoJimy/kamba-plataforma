@@ -266,18 +266,26 @@ export type DesfechoDaTroca =
   | { readonly estado: "feita"; readonly contactId: string; readonly anterior: string | null }
   | {
       readonly estado: "recusada";
-      readonly veredicto: Exclude<Veredicto, "acertou"> | "sem_pedido" | "numero" | "antigo_diferente" | "cedo";
+      readonly veredicto: Exclude<Veredicto, "acertou"> | "sem_pedido" | "numero" | "antigo_diferente" | "novo_diferente" | "cedo";
     };
 
 /** O que o painel mostra da troca viva. Sem número nenhum. */
 export interface VistaDaTroca {
   readonly estado: "pedida" | "pendente";
   readonly prazo: Date;
+  /** Pediu-a esta sessão? Só ela pode escrever o código do número novo (KAM-551). */
+  readonly daqui: boolean;
+  /** Abriu-a a KAMBÁ, para um dono sem o telemóvel (KAM-556)? O painel só a pode cancelar. */
+  readonly daKamba: boolean;
 }
 
+/** Como uma troca que a KAMBÁ abriu diz de que pedido é: `recuperacao:<id>`, também na função `dono_recuperacao_parar`. */
+export const PREFIXO_DA_RECUPERACAO = "recuperacao:";
+const daKamba = (viva: { readonly pedido: string }): boolean => viva.pedido.startsWith(PREFIXO_DA_RECUPERACAO);
+
 /** Os HMAC de um telefone conferem com o guardado? O anel inteiro procura. */
-function confere(telefone: Telefone, guardado: string | null): boolean {
-  return guardado !== null && telefone.hmacs.includes(guardado);
+function confere(telefone: Telefone | null, guardado: string | null): boolean {
+  return telefone !== null && guardado !== null && telefone.hmacs.includes(guardado);
 }
 
 /** A troca de telefone do dono. Uma instância por processo; o estado está na base. */
@@ -288,6 +296,7 @@ export class TrocaDeTelefone {
   readonly #avisar: AvisoDaTroca;
   readonly #relogio: () => Date;
   readonly #espera: number;
+  readonly #recuperacoes: boolean;
 
   constructor(portas: {
     readonly otp: OtpDaTroca;
@@ -296,7 +305,10 @@ export class TrocaDeTelefone {
     readonly avisar: AvisoDaTroca;
     readonly relogio?: () => Date;
     readonly esperaMs?: number;
+    /** Só a página do dono sem o telemóvel conclui as trocas da KAMBÁ: é ela que conta as 72 horas desde o aviso (KAM-556). */
+    readonly recuperacoes?: boolean;
   }) {
+    this.#recuperacoes = portas.recuperacoes ?? false;
     this.#otp = portas.otp;
     this.#contacto = portas.contacto;
     this.#repositorio = portas.repositorio;
@@ -305,11 +317,11 @@ export class TrocaDeTelefone {
     this.#espera = portas.esperaMs ?? ESPERA_DA_TROCA_MS;
   }
 
-  /** A troca viva do tenant, para o painel. */
-  async estado(tenantId: string): Promise<VistaDaTroca | null> {
+  /** A troca viva do tenant, para o painel. `pedido` é a chave da sessão que pergunta. */
+  async estado(tenantId: string, pedido?: string): Promise<VistaDaTroca | null> {
     const viva = await this.#repositorio.viva(tenantId, this.#relogio());
     if (viva === null || (viva.estado !== "pedida" && viva.estado !== "pendente")) return null;
-    return { estado: viva.estado, prazo: viva.prazo };
+    return { estado: viva.estado, prazo: viva.prazo, daqui: viva.pedido === pedido, daKamba: daKamba(viva) };
   }
 
   /**
@@ -331,7 +343,7 @@ export class TrocaDeTelefone {
     const agora = this.#relogio();
     if (numero === "antigo") {
       const viva = await this.#repositorio.viva(tenantId, agora);
-      if (viva === null || viva.estado !== "pendente") return { enviado: false, recusa: "sem_troca" };
+      if (viva === null || viva.estado !== "pendente" || daKamba(viva)) return { enviado: false, recusa: "sem_troca" };
       // O número antigo não pode ser o novo: um código ao mesmo número provava a
       // mesma posse duas vezes.
       if (confere(telefone, viva.telefoneHmac)) return { enviado: false, recusa: "numero" };
@@ -371,7 +383,8 @@ export class TrocaDeTelefone {
    *
    * `novo`: só a sessão que pediu; o código certo põe a troca `pendente` e
    * avisa. `antigo`: qualquer sessão do tenant; o código certo **e** o número a
-   * ser o do dono actual fazem a troca já.
+   * ser o do dono actual fazem a troca já, e só para o número `novo` que quem
+   * conclui escreve (a nota do `concluir`).
    */
   async verificar(
     pedido: string,
@@ -379,6 +392,7 @@ export class TrocaDeTelefone {
     telefone: Telefone,
     codigo: string,
     numero: NumeroDaTroca = "novo",
+    novo: Telefone | null = null,
   ): Promise<DesfechoDaTroca> {
     const agora = this.#relogio();
     const viva = await this.#repositorio.viva(tenantId, agora);
@@ -406,7 +420,9 @@ export class TrocaDeTelefone {
       return { estado: "pendente", prazo };
     }
 
-    if (viva === null || viva.estado !== "pendente") return { estado: "recusada", veredicto: "sem_pedido" };
+    if (viva === null || viva.estado !== "pendente" || daKamba(viva)) return { estado: "recusada", veredicto: "sem_pedido" };
+    // Antes do código, para um engano não o gastar.
+    if (!confere(novo, viva.telefoneHmac)) return { estado: "recusada", veredicto: "novo_diferente" };
     if (!confere(telefone, viva.antigoHmac)) return { estado: "recusada", veredicto: "numero" };
     const veredicto = await this.#otp.verificar(
         { tenantId, changeId: viva.changeId, numero, telefoneHmac: telefone.hmac },
@@ -428,12 +444,21 @@ export class TrocaDeTelefone {
     return { estado: "feita", contactId: feita.contactId, anterior: feita.anterior };
   }
 
-  /** Faz a troca `pendente` cujas 72 h já passaram. */
-  async concluir(tenantId: string): Promise<DesfechoDaTroca> {
+  /**
+   * Faz a troca `pendente` cujas 72 h já passaram, para o número que quem conclui escreve.
+   *
+   * **O número vem outra vez** (KAM-551). Quem tem o *cookie* roubado cancela a troca do dono e abre outra para o seu
+   * número; o dono voltava à página, via uma troca à espera, e concluía-a a favor do ladrão. A sessão não distingue
+   * os dois, porque o *cookie* é o mesmo, e a página não pode mostrar o número.
+   */
+  async concluir(tenantId: string, novo: Telefone | null): Promise<DesfechoDaTroca> {
     const agora = this.#relogio();
     const viva = await this.#repositorio.viva(tenantId, agora);
-    if (viva === null || viva.estado !== "pendente") return { estado: "recusada", veredicto: "sem_pedido" };
+    if (viva === null || viva.estado !== "pendente" || daKamba(viva) !== this.#recuperacoes) {
+      return { estado: "recusada", veredicto: "sem_pedido" };
+    }
     if (viva.prazo.getTime() > agora.getTime()) return { estado: "recusada", veredicto: "cedo" };
+    if (!confere(novo, viva.telefoneHmac)) return { estado: "recusada", veredicto: "novo_diferente" };
     const feita = await this.#repositorio.concluir({ tenantId, changeId: viva.changeId, relogio: this.#relogio });
     if (feita === null) return { estado: "recusada", veredicto: "sem_pedido" };
     await this.#avisarTodos(tenantId, "feita");

@@ -309,7 +309,6 @@ CREATE TABLE platform.tenants (
   zona                     text, plus_code text, plano                    text NOT NULL DEFAULT 'free',
   estado                   text NOT NULL DEFAULT 'onboarding'
                            CHECK (estado IN ('onboarding','ativo','restrito','suspenso','encerrado')),
-  medusa_sales_channel_id  text, medusa_merchant_id text,          -- sem uso desde o KAM-417, que as apaga
   chatwoot_account_id      integer, litellm_key_id text, fuso_horario             text NOT NULL DEFAULT 'Africa/Luanda',
   verificado_at            timestamptz, criado_at                timestamptz NOT NULL DEFAULT now(),
   deleted_at               timestamptz
@@ -371,7 +370,6 @@ CREATE TABLE platform.orders_mirror (
   origem                text NOT NULL DEFAULT 'pme' CHECK (origem IN ('pme','plataforma')),
   numero_publico        text NOT NULL,              -- curto, base32 sem ambiguos (ex.: K7H3Q9); tambem serve de referencia curta em PAY
   intent_key            text NOT NULL,              -- ver 6.3
-  medusa_order_id       text,                       -- sem uso desde o KAM-417, que a apaga
   estado                text NOT NULL DEFAULT 'criada'
                         CHECK (estado IN ('criada','aguarda_pagamento','pendente_confirmacao','paga','em_entrega',
                                           'entregue','expirada','cancelada','reembolso_pendente')),
@@ -425,7 +423,6 @@ CREATE INDEX stock_reservations_expiry_idx ON platform.stock_reservations (expir
 
 CREATE TABLE platform.offer_terms (                  -- termos comerciais por SKU (preco opaco e stock nao-garantido)
   tenant_id           uuid NOT NULL REFERENCES platform.tenants(id), sku                 text NOT NULL,
-  medusa_variant_id   text,                          -- sem uso desde o KAM-417, que a apaga
   preco_tipo          text NOT NULL CHECK (preco_tipo IN ('fixo','a_partir_de','sob_consulta')),
   preco_minor         bigint CHECK (preco_minor >= 0),    -- fixo: preco; a_partir_de: minimo; sob_consulta: NULL
   currency            char(3) NOT NULL DEFAULT 'AOA', preco_atualizado_at timestamptz, preco_valido_ate timestamptz,
@@ -751,6 +748,8 @@ Possível porque a referência pode ser paga em ATM até ao fim da sua validade 
 
 **Como o KAM-050 as implementa, e o que fica por fazer.** As regras 1 e 2 acabam em `paga` pelo `transition` do §6.2, com a re-reserva **antes** e dentro de um *savepoint* (sem stock numa linha, nenhuma fica reservada); a regra 2 marca a excepção e emite `order.exception`. As regras 3 e 4 **não transitam**: marcam a excepção (`pagamento_apos_cancelamento` na 3, `pagamento_duplicado` na 4) e emitem `order.exception` e `order.refund_requested`. O COM **não abre** a `refund_cases`: emite o pedido, e o caso abre-o o PAY ao consumi-lo — decisão do fundador de 2026-11-12, opção (b), implementada pelo **KAM-197** (revisão `0051`). O consumidor corre com o papel `kamba_pay` (decisão (A) de 2026-11-13), o único com `EXECUTE` na porta `abrir_caso_de_reembolso`, pelo que a tabela tem um só dono **imposto pela base**: o COM, que corre como `kamba_app`, leva `42501`. O caso abre-se sem reversão no *ledger*. A regra 4 dispara pelos dois caminhos: o segundo pagamento de **outra** cobrança, e o da **mesma** cobrança, cujo `pagamento_duplicado` a `0051` mapeia para `payment.confirmed`.
 
+**Quem fica a saber** (KAM-554). Nas regras 3 e 4 a encomenda não muda de estado, e por isso não sai `order.paid`: o AGR diz ao cliente, pelo `order.exception`, que o dinheiro entrou e que fale com a loja; ao dono di-lo o `payment.confirmed`. Na regra 2 o cliente lê o `order.paid`, e o dono lê, pelo `order.exception`, que já não há stock que chegue. Se o aviso ao cliente não puder sair, o painel da loja mostra-o por avisar até a devolução se resolver. Nenhum aviso promete a devolução.
+
 ---
 
 ## 7. Preço opaco e stock não-garantido
@@ -1003,7 +1002,7 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `payment.failed` / `payment.mismatch` | PAY | COM (mantém estado), AGR/HND (humano) | `order_id`, `motivo` | P |
 | `payment.expired` | PAY (a cobrança vencida, depois de reconciliar: KAM-289) | COM (`aguarda_pagamento → expirada`, liberta a reserva na mesma transacção) | `order_id`, `provider`, `referencia`, `expira_at` | P |
 | `payment.not_completed` | PAY e AGR, pelas funções da conta manual (KAM-403) | AGR (avisa o cliente); a encomenda não muda de estado | `order_id`, `desfecho` | P |
-| `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
+| `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), PAY (anula a cobrança que ainda se possa pagar, KAM-555), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
 | `order.expired` | COM (ao aplicar o `payment.expired`, KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR, Cobranças (C) | `order_id` | P |
 | `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY (cancela a referência ainda pagável, KAM-297, e anula a cobrança que o cliente cancelou, KAM-399), AGR (avisa a loja quando foi o cliente que cancelou, `cliente_desiste`: KAM-399) | `order_id`, `causa` | P |
 | `order.exception` | COM | HND/ops; o AGR no `artigo_em_falta` (`v3`, KAM-406) nos quatro cancelamentos (`v4`, KAM-399), e na mudança proposta e no prazo prolongado (`v5`, KAM-411) | `order_id`, `excepcao` | P |

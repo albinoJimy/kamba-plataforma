@@ -39,8 +39,8 @@ Quatro factos medidos que, hoje, explicam estes alertas antes de o LLM os explic
    «`max_budget: 0`» é um `/key/update`; o orçamento esgotado responde **422**
    `budget_exceeded` (medido em [`../evidencia/KAM-247.md`](../evidencia/KAM-247.md)); com o
    Haiku 5.5 só desde o KAM-567, que dá ao proxy o preço do modelo. **O
-   proxy demora a arrancar**: corre as migrações dele em cada arranque (167 s, 294 s e
-   458 s medidos; 115 s, 174 s e 235 s num reinício), e o `start_period` é de 600 s. Um `litellm`
+   proxy demora a arrancar**: gasta cerca de 32 s de CPU, e as migrações pouco contam (KAM-567 §5).
+   Com CPU livre são 24 s; numa máquina cheia mediram-se minutos (KAM-247). Um `litellm`
    `starting` durante minutos depois de um reinício é isto antes de ser outra coisa; e
    com o `postgres` em baixo o proxy não arranca.
 4. **O Prometheus não raspa o LiteLLM**; erros por fornecedor leem-se nos logs dele e em

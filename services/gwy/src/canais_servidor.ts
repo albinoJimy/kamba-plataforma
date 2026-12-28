@@ -21,6 +21,7 @@ import { EnvSecretProvider, Secrets, isAmbiente } from "@kamba/core-ts/secrets";
 import { criarAppDosCanais } from "./canais.ts";
 import { montarCanaisInternos } from "./canais_internos.ts";
 import { SERVICE } from "./meta.ts";
+import { repetirRegisto } from "./registo_dos_numeros.ts";
 import { REF_DO_APP_SECRET } from "./segredos.ts";
 
 const log = instalar(SERVICE);
@@ -70,13 +71,18 @@ async function principal(): Promise<void> {
   });
   log.info({ outcome: "service_started" });
 
+  const registo = internos.registar && repetirRegisto(internos.registar, log);
+
   await new Promise<void>((resolver) => {
     for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => resolver());
   });
+  // O número por registar fica para o processo que entra: a tentativa está escrita na base.
+  const registoParado = registo?.parar();
   await new Promise<void>((resolver) => setTimeout(resolver, ATENDER_DEPOIS_DO_SINAL_MS));
   // Um pedido a meio fala com a Meta e com o cofre: deixa-se acabar antes de fechar a base. O
   // tempo para isso é o `stop_grace_period` do compose, onde cabe o pior pedido.
   await new Promise<void>((resolver) => servidor.close(() => resolver()));
+  await registoParado;
   await internos.fechar();
 }
 

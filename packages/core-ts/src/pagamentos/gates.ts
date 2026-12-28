@@ -56,6 +56,15 @@ export const ESTADOS_QUE_ACEITAM = [
 export const ESTADO_TARDIO = "expirada" as const;
 
 /**
+ * `cancelada` aceita, **com a encomenda por cancelar** (KAM-555). O cliente mudou de meio de
+ * pagamento (KAM-400) e pagou a referência que já tinha: o valor e a conta são os certos, e o
+ * dinheiro é da encomenda. Guardar só o facto deixava-a por pagar, com o cliente a dever o que
+ * já pagou. Segue o caminho do tardio: a cobrança passa a `paga`, e o COM paga a encomenda ou,
+ * se ela já estiver paga, abre a devolução.
+ */
+export const ESTADO_ANULADO = "cancelada" as const;
+
+/**
  * Os estados em que um `duplo` é o F-08 — **a cobrança já foi paga** — e só
  * esses escrevem `pagamento_duplicado` (KAM-197).
  *
@@ -69,8 +78,8 @@ export const ESTADO_TARDIO = "expirada" as const;
  * ops é alertado pelo veredicto, e quem decide é uma pessoa.
  *
  * **Com uma excepção (KAM-399): a cobrança `cancelada` de uma encomenda também `cancelada`.** Aí
- * não há nada a pagar, e o COM abre a devolução ao ler o `payment.confirmed`. A cobrança anulada
- * por uma mudança de meio não chega: a encomenda está viva, e pagava-se por engano.
+ * não há nada a pagar, e o COM abre a devolução ao ler o `payment.confirmed`. Com a encomenda
+ * viva, a `cancelada` não é um `duplo`: ver o `ESTADO_ANULADO`.
  */
 export const ESTADOS_DO_DUPLICADO = [
   "paga",
@@ -113,8 +122,11 @@ export type DestinoDoEvento = {
 export type VeredictoDosGates =
   /** G2–G7 todos cumpridos: confirma. */
   | { readonly tipo: "confirmado" }
-  /** G6 em `expirada`: autenticado; confirma, e o COM aplica o `03` §6.6. */
-  | { readonly tipo: "tardio" }
+  /**
+   * G6 em `expirada`: autenticado; confirma, e o COM aplica o `03` §6.6. Ou em `cancelada` com
+   * a encomenda viva (KAM-555), e o estado vai aqui porque quem chama alerta só nessa.
+   */
+  | { readonly tipo: "tardio"; readonly estadoDaCobranca: typeof ESTADO_TARDIO | typeof ESTADO_ANULADO }
   /** G7: já registado. 200 sem efeito, recibo `duplicado`. */
   | { readonly tipo: "duplicado" }
   /** G3: não há cobrança. Alerta a ops; **não** reconhece no facilitador. */
@@ -263,7 +275,10 @@ export function avaliarGates(entrada: EntradaDosGates): VeredictoDosGates {
     return { tipo: "confirmado" };
   }
   if (cobranca.estado === ESTADO_TARDIO) {
-    return { tipo: "tardio" };
+    return { tipo: "tardio", estadoDaCobranca: ESTADO_TARDIO };
+  }
+  if (cobranca.estado === ESTADO_ANULADO && cobranca.encomendaCancelada !== true) {
+    return { tipo: "tardio", estadoDaCobranca: ESTADO_ANULADO };
   }
   return {
     tipo: "duplo",
@@ -314,7 +329,7 @@ export function escritasDoVeredicto(
       ];
     case "tardio":
       // F-07 do `04`: o recebido **e** a confirmação, que a `next_state` aceita
-      // de `expirada` (`0032`). A primeira versão escrevia só o facto e dizia
+      // de `expirada` (`0032`) e de `cancelada` (`0196`). A primeira versão escrevia só o facto e dizia
       // que o COM chamaria a porta outra vez; ninguém a chamava, e a fila do
       // facilitador limpava-se a seguir — o pagamento ficava só no registo
       // (achado do KAM-277). Decisão 3A do fundador (KAM-289, 2026-12-03): o

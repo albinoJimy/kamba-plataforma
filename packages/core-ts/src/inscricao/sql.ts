@@ -137,10 +137,16 @@ const ULTIMA_FEITA = `t.estado = 'feita' AND NOT EXISTS (
     SELECT 1 FROM platform.owner_phone_changes n WHERE n.tenant_id = t.tenant_id AND n.estado = 'feita'
        AND (n.decidido_at, n.change_id) > (t.decidido_at, t.change_id))`;
 
+/**
+ * O corte das sessões do painel vale também para a do registo, que abre o painel sem código: sem isto, quem ficou com o
+ * telemóvel do dono reabria-o depois de a KAMBÁ o fechar (KAM-556). A conta é a do `SQL_REVOGADA` do painel, ao segundo.
+ */
 export const SQL_TROCOU_DESDE = `
   SELECT EXISTS (SELECT 1 FROM platform.owner_phone_changes t
                   WHERE t.tenant_id = $1 AND ${ULTIMA_FEITA}
-                    AND (t.decidido_at >= $2 OR t.telefone_enc IS NULL)) AS trocou`;
+                    AND (t.decidido_at >= $2 OR t.telefone_enc IS NULL))
+      OR EXISTS (SELECT 1 FROM platform.painel_revogacao r
+                  WHERE r.tenant_id = $1 AND r.ate >= floor(extract(epoch FROM $2::timestamptz))) AS trocou`;
 
 /**
  * Espera por uma troca que se esteja a concluir, e faz a seguinte esperar por esta leitura (KAM-545). A troca tranca a

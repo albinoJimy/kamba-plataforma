@@ -80,6 +80,11 @@ export function caminhoDasSubscricoes(wabaId: string): string {
   return `${encodeURIComponent(wabaId)}/subscribed_apps`;
 }
 
+/** O registo de um número (KAM-548). CONFIRMADO na documentação da Meta, lida a 2026-12-27. */
+export function caminhoDoRegisto(phoneNumberId: string): string {
+  return `${encodeURIComponent(phoneNumberId)}/register`;
+}
+
 /** O que a Graph respondeu, quando não respondeu bem. */
 export class GraphRecusouError extends Error {
   override readonly name = "GraphRecusouError";
@@ -282,6 +287,22 @@ export class GraphHttp implements Graph {
     await this.#pedir(caminhoDasSubscricoes(wabaId), "DELETE", {
       authorization: `Bearer ${token}`,
     });
+  }
+
+  /**
+   * Regista o número. O PIN vai no corpo e não aparece em erro nenhum deste ficheiro.
+   *
+   * Um 200 sem `success` não conta: dava por registado um número que não envia, e ninguém voltava a pedir.
+   */
+  async registarNumero(phoneNumberId: string, pin: string, token: string): Promise<void> {
+    const caminho = caminhoDoRegisto(phoneNumberId);
+    const corpo = (await this.#pedir(
+      caminho,
+      "POST",
+      { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      JSON.stringify({ messaging_product: "whatsapp", pin }),
+    )) as { readonly success?: unknown } | null;
+    if (String(corpo?.success) !== "true") throw new GraphRecusouError(caminho, 200, null);
   }
 }
 

@@ -937,7 +937,8 @@ class TestDowngradeDa0003(unittest.TestCase):
         # transferencia da-lhe seis colunas da `payment_accounts` e quatro da
         # `payment_account_changes`: o que o painel mostra dos dados bancarios.
         # **(22, 82, 8) e nao (22, 81, 8) desde o KAM-545.** O numero novo cifrado de uma troca.
-        self.assertEqual(em_head["identidade"], (True, 22, 82, 8))
+        # **(22, 88, 8) e nao (22, 82, 8) desde o KAM-556.** Seis colunas do pedido do dono sem o telemovel.
+        self.assertEqual(em_head["identidade"], (True, 22, 88, 8))
         # `sorted` e nao a ordem da base: o `ORDER BY` de texto segue a
         # colacao do servidor, e com o `_` de `contact_xtenant_pseudonym` contra
         # o `s` de `contacts` duas colacoes dao duas ordens.
@@ -997,7 +998,13 @@ class TestDowngradeDa0003(unittest.TestCase):
         # revisoes acima dela descem e confirmam antes de esta recusar (a nota
         # acima), e a `0040` (KAM-090) tira a `tenants.primeira_activacao_at`
         # ao descer. Os valores das colunas que ficam e que nao podem mudar.
+        #
+        # Ha tambem as que **voltam**: a `0170` (KAM-417) apagou as `medusa_*`, e
+        # descer repoe-nas vazias. Exigem-se vazias, e saem da comparacao.
         depois = {tabela: self.linhas(tabela) for tabela in contagens}
+        voltam = {"medusa_merchant_id", "medusa_sales_channel_id"}
+        for linha in depois["tenants"]:
+            self.assertEqual({c: linha.pop(c) for c in voltam}, dict.fromkeys(voltam))
         recortado = {
             tabela: [
                 {coluna: valor for coluna, valor in linha.items()

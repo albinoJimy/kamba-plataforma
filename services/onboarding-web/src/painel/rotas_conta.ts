@@ -1,7 +1,8 @@
 /**
  * A conta do dono: a troca de telefone, o teste ponta a ponta e o encerramento (KAM-430).
  *
- *     GET   /painel/telefone        a troca viva do tenant, se há (KAM-223)
+ *     GET   /painel/telefone        a troca viva do tenant, se há (KAM-223); a um navegador, a página
+ *                                   dela (KAM-551, `./telefone.ts`)
  *     POST  /painel/telefone        a troca de telefone do dono (KAM-211): um
  *                                   número e qual é (`numero`: `novo`, por
  *                                   omissão, ou `antigo`), e o código vai a ele
@@ -44,16 +45,20 @@ import { IdentificadorInvalidoError, Telefone, type Contadores } from "@kamba/co
 import { provasEmFalta, type ProvasNaBase, type RespostaDoPedido } from "@kamba/core-ts/offboarding";
 
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
+import { paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import {
   corpoDaReentrada,
+  html,
   JANELA_DO_LIMITE_MS,
   json,
   LIMITE_POR_REDE,
+  nonce,
   redeDoPedido,
   type ContextoDoPainel,
   type Corpo,
 } from "./rotas_comum.ts";
 import type { SessaoDoPainel } from "./sessao.ts";
+import { paginaDoTelefone } from "./telefone.ts";
 
 /**
  * O que a troca de telefone precisa (KAM-211). Sem ela, as duas rotas
@@ -151,12 +156,14 @@ export class EstadoDoEncerramentoError extends Error {
  * rede** — o mesmo número da reentrada, noutra chave. Sem limite, uma sessão do
  * painel mandava SMS a números diferentes até esgotar o orçamento diário do
  * `Otp`, e com ele os códigos de todos os registos (achado 3 da revisão
- * adversarial). Função do módulo, pela razão do `redeDoPedido`.
+ * adversarial). O cancelar conta também por loja (KAM-551): os clientes de uma
+ * operadora partilham o endereço, e outra loja gastava o limite a quem precisa de
+ * cancelar já. Função do módulo, pela razão do `redeDoPedido`.
  */
 async function recusaDaTroca(
   c: { req: { header(n: string): string | undefined }; env?: unknown },
   t: OpcoesDaTroca,
-  sessao: { readonly renovar: Record<string, string>; readonly fase: string },
+  sessao: { readonly renovar: Record<string, string>; readonly fase: string; readonly s: { readonly tenantId: string } },
   rota: "troca" | "troca_verificar" | "troca_concluir" | "troca_cancelar",
   agora: Date,
   falhou: (rota: RotaDoPainel, motivo: MotivoDeErro) => void,
@@ -167,11 +174,21 @@ async function recusaDaTroca(
   }
   const pepper = t.anelDoPepper[0];
   const rede = pepper instanceof Uint8Array ? redeDoPedido(c, t, pepper) : "sem-pepper";
-  if ((await t.contadores.anotar(`painel:${rota}:${rede}`, agora, JANELA_DO_LIMITE_MS)) > LIMITE_POR_REDE) {
+  if ((await t.contadores.anotar(`painel:${rota}:${rede}${rota === "troca_cancelar" ? `:${sessao.s.tenantId}` : ""}`, agora, JANELA_DO_LIMITE_MS)) > LIMITE_POR_REDE) {
     falhou(rota, "limite");
     return json({ erro: "limite" }, 429, sessao.renovar);
   }
   return null;
+}
+
+/** O número escrito, ou `null` se não for um telefone: quem o compara recusa `null`. */
+function telefoneOuNada(escrito: unknown, t: OpcoesDaTroca): Telefone | null {
+  try {
+    return new Telefone(escrito, t.anelDoPepper);
+  } catch (erro) {
+    if (erro instanceof IdentificadorInvalidoError) return null;
+    throw erro;
+  }
 }
 
 export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou, sessaoDe }: ContextoDoPainel): void {
@@ -234,21 +251,24 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
   app.get("/painel/telefone", async (c) => {
     metricas.pedido("troca_estado");
     const t = opcoes.troca;
+    // Um navegador recebe a página, e o resto o estado em JSON.
+    const n = c.req.header("accept")?.includes("text/html") === true ? nonce() : null;
     if (t === undefined) {
       falhou("troca_estado", "indisponivel");
-      return json({ erro: "indisponivel" }, 503);
+      return n === null ? json({ erro: "indisponivel" }, 503) : html(paginaNaoEncontrada(n), 503, n);
     }
     const sessao = await sessaoDe(c.req.header("cookie"));
     if (sessao === null) {
       falhou("troca_estado", "sem_sessao");
-      return json({ erro: "sessao" }, 401);
+      return n === null ? json({ erro: "sessao" }, 401) : html(paginaSemSessao(n), 401, n);
     }
     if (sessao.fase !== FASE_DA_TROCA) {
       falhou("troca_estado", "conflito");
-      return json({ erro: "fase" }, 409, sessao.renovar);
+      return n === null ? json({ erro: "fase" }, 409, sessao.renovar) : html(paginaDoTelefone(n, undefined, relogio()), 409, n, sessao.renovar);
     }
     // Sem numero nenhum: so o estado e o prazo da troca viva do tenant.
-    const vista = await t.troca.estado(sessao.s.tenantId);
+    const vista = await t.troca.estado(sessao.s.tenantId, pedidoDaTroca(sessao.s));
+    if (n !== null) return html(paginaDoTelefone(n, vista, relogio()), 200, n, sessao.renovar);
     return json(
       { troca: vista === null ? null : { estado: vista.estado, prazo: vista.prazo.toISOString() } },
       200,
@@ -290,7 +310,11 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
     // depois das 72 h.** O do novo so abre a espera. Um aviso que falhe depois
     // sobe (a `TrocaDeTelefone` nao desfaz o estado), e a resposta 500 nao o
     // esconde.
-    const desfecho = await t.troca.verificar(pedidoDaTroca(sessao.s), sessao.s.tenantId, telefone, codigo, numero);
+    const desfecho = await t.troca.verificar(pedidoDaTroca(sessao.s), sessao.s.tenantId, telefone, codigo, numero, telefoneOuNada(corpo["novo"], t));
+    if (desfecho.estado === "recusada" && desfecho.veredicto === "novo_diferente") {
+      falhou("troca_verificar", "conflito");
+      return json({ erro: "novo" }, 409, sessao.renovar);
+    }
     if (desfecho.estado === "recusada") {
       falhou("troca_verificar", "invalido");
       return json({ erro: "codigo" }, 401, sessao.renovar);
@@ -317,11 +341,12 @@ export function rotasDaConta(app: Hono, { opcoes, log, relogio, metricas, falhou
     }
     const recusa = await recusaDaTroca(c, t, sessao, "troca_concluir", relogio(), falhou);
     if (recusa !== null) return recusa;
-    const desfecho = await t.troca.concluir(sessao.s.tenantId);
+    const desfecho = await t.troca.concluir(sessao.s.tenantId, telefoneOuNada((await corpoDaReentrada(c))?.["telefone"], t));
     if (desfecho.estado !== "feita") {
-      // `cedo`: as 72 h nao passaram. Os outros: nao ha troca pendente.
+      // `cedo`: as 72 h nao passaram. `novo`: o numero escrito nao e o da troca. Os outros: nao ha troca pendente.
       falhou("troca_concluir", "conflito");
-      const erro = desfecho.estado === "recusada" && desfecho.veredicto === "cedo" ? "cedo" : "sem_troca";
+      const veredicto = desfecho.estado === "recusada" ? desfecho.veredicto : null;
+      const erro = veredicto === "cedo" ? "cedo" : veredicto === "novo_diferente" ? "novo" : "sem_troca";
       return json({ erro }, 409, sessao.renovar);
     }
     log?.info({ outcome: "painel_troca_feita" });

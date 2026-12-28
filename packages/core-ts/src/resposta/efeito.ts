@@ -116,6 +116,7 @@
 import { Adiar, type Efeito } from "../eventos/consumo.ts";
 import type { Envelope } from "../eventos/envelope.ts";
 import type { ClienteSql } from "../eventos/publicador.ts";
+import { modeloDoAviso } from "../modelos_da_meta/catalogo.ts";
 import { CODIGO_SEM_CODIGO } from "../outbound/cliente.ts";
 import { eDefinitivo } from "../outbound/limites.ts";
 import {
@@ -361,8 +362,11 @@ export async function respostaParaEnviar(
  * troca sozinho**: uma resposta de texto que o `Saida` recusa com a janela
  * fechada sai como `recusada`, e quem a volta a emitir com o *template* é o
  * AGR, na volta seguinte do *job* (`reemitir_pela_janela`).
+ *
+ * O botão de um aviso do pedido vem do catálogo (KAM-553), com o número, que é o primeiro valor.
  */
 export function pedidoDaResposta(tenantId: string, r: RespostaParaEnviar): Pedido {
+  const aviso = r.template === null ? undefined : modeloDoAviso(r.template.nome);
   const corpo: Corpo =
     r.template !== null
       ? {
@@ -370,6 +374,7 @@ export function pedidoDaResposta(tenantId: string, r: RespostaParaEnviar): Pedid
           nome: r.template.nome,
           idioma: IDIOMA_BASE,
           parametros: r.template.parametros,
+          ...(aviso === undefined ? {} : { botoes: [aviso.payload(r.template.parametros[0] ?? "")] }),
         }
       : r.lista !== null
         ? { tipo: "lista", texto: r.texto, titulo: r.lista.titulo, linhas: r.lista.linhas }
@@ -387,6 +392,16 @@ export function pedidoDaResposta(tenantId: string, r: RespostaParaEnviar): Pedid
     doBot: true,
     ...(r.turnoIniciadoEm === null ? {} : { turnoIniciadoEm: r.turnoIniciadoEm }),
   };
+}
+
+/**
+ * Um aviso do pedido sem os valores que a mensagem pede (KAM-553): escreve-o o AGR com a `KAMBA_AVISOS_FORA_DA_JANELA`
+ * desligada, como sempre escreveu. Com a mensagem já aprovada na loja, a Meta recusava-o depois de enviado, ou punha-lhe
+ * outros números. Não sai, e a loja vê o cliente por avisar.
+ */
+export function avisoSemValores(r: RespostaParaEnviar): boolean {
+  const aviso = r.template === null ? undefined : modeloDoAviso(r.template.nome);
+  return aviso !== undefined && aviso.exemplos.length !== r.template?.parametros.length;
 }
 
 /** Um código de falha ambíguo: a Meta pode ter aceitado. Ver `CODIGOS_AMBIGUOS`. */
@@ -634,6 +649,11 @@ export function efeitoDoOutbound(enviar: EnviarResposta, opcoes: OpcoesDoEfeito 
     // Antes de qualquer envio, e também na volta de um reenvio adiado: fica sem `entregue_at`.
     if (resposta.validadeAte !== null && resposta.validadeAte.getTime() <= (opcoes.agora?.() ?? new Date()).getTime()) {
       opcoes.aoTratar?.("caducada");
+      return;
+    }
+    if (avisoSemValores(resposta)) {
+      await ficarPorDar(bd, tenantId, resposta, "TEMPLATE_NOT_APPROVED");
+      opcoes.aoTratar?.("recusada", "TEMPLATE_NOT_APPROVED");
       return;
     }
     const pedido = pedidoDaResposta(tenantId, resposta);

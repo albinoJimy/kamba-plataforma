@@ -180,6 +180,8 @@ export interface KeyProvider {
    */
   carregar(ref: ChaveDoArranque): Promise<void>;
 
+  /** O `kid` da chave de pesquisa que o cofre dá como actual. */
+  kidDePesquisa(): Promise<string>;
   /** A chave de pesquisa da versão `kid`. */
   getLookupKey(kid: string): Promise<Uint8Array>;
   /** A chave da época `YYYYMM`. */
@@ -301,6 +303,12 @@ export class SecretsKeyProvider implements KeyProvider {
 
   async carregar(ref: ChaveDoArranque): Promise<void> {
     await this.#anel(ref);
+  }
+
+  async kidDePesquisa(): Promise<string> {
+    const [actual] = await this.#anel(REF_CHAVE_DE_PESQUISA);
+    if (actual === undefined) throw new ChaveMalFormadaError(REF_CHAVE_DE_PESQUISA, "anel vazio");
+    return actual.kid;
   }
 
   async getLookupKey(kid: string): Promise<Uint8Array> {

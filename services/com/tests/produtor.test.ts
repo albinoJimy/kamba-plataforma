@@ -20,39 +20,8 @@ import ts from "typescript";
 
 const RAIZ = fileURLToPath(new URL("../../../", import.meta.url));
 
-/**
- * As ligações que **não emitem** e por isso podem não dizer o nome. Fechada: a
- * chave é o ficheiro e a variável, cada uma serve **uma** ligação, e uma entrada
- * que não sirva nenhuma falha.
- *
- * O `evt_emitir` corre com os privilégios de quem chama, e só o `kamba_app`
- * (`0004`) e o `kamba_batch` (`0058`) inserem no *outbox*.
- */
-const NAO_EMITEM: Readonly<Record<string, string>> = {
-  "services/com/src/payments/consumidor.ts#operacao":
-    "kamba_batch: lê a evt_subscricoes no arranque e fecha-se",
-  "services/worker-canal/src/consumidor.ts#operacao":
-    "kamba_batch: lê a evt_subscricoes e a DLQ, e repõe na fila o que já foi emitido",
-  "services/worker-canal/src/consumidor.ts#envios":
-    "kamba_app: o Saida escreve na outbound_messages, e a saída não emite evento",
-  "services/worker-canal/src/consumidor.ts#pool":
-    "kamba_identity: sem INSERT no outbox; lê o destinatário",
-  "services/worker-canal/src/consumidor.ts#cliente":
-    "kamba_app: o consumo do outbound escreve na events_consumed, na events_dlq e o entregue_at da agent_replies",
-  "services/worker-canal/src/entrada.ts#resolvedorBd":
-    "kamba_resolver: sem INSERT no outbox; resolve o canal",
-  "services/worker-canal/src/entrada.ts#identidadeBd":
-    "kamba_identity: sem INSERT no outbox; quem emite a fusão é a ligação bd",
-  "services/worker-canal/src/entrada.ts#cliente":
-    "kamba_app: o consumo da activação só esquece o tenant na cache do CHR",
-  "services/worker-canal/src/entrada.ts#deUmFicheiro":
-    "kamba_app: a `med-recuperar` só marca o ficheiro na media_assets (KAM-402)",
-  "services/worker-canal/src/publicador.ts#bd":
-    "kamba_batch: lê o outbox, arquiva e marca; não emite",
-};
-
 interface Ligacao {
-  /** `ficheiro#variável`, como na lista. */
+  /** `ficheiro#variável`. */
   readonly chave: string;
   readonly onde: string;
   readonly comNome: boolean;
@@ -220,7 +189,7 @@ function arvoreDe(ficheiro: string, texto: string): ts.SourceFile {
 }
 
 /** Os problemas, um por linha. Lista vazia quer dizer conforme. */
-function verificar(fontes: Fontes, excepcoes: Readonly<Record<string, string>>): string[] {
+function verificar(fontes: Fontes): string[] {
   // Só se lê o que fala do `pg` ou do nome: um ficheiro sem nenhum dos dois não
   // abre ligação nem é ajudante, e ler os outros custava o ensaio inteiro.
   const arvores = [...fontes].filter(([, t]) => /["'`]pg\b|application_name/.test(t)).map(([f, t]) => [f, arvoreDe(f, t)] as const);
@@ -233,20 +202,17 @@ function verificar(fontes: Fontes, excepcoes: Readonly<Record<string, string>>):
     problemas.push(...formas);
   }
   for (const l of todas) {
-    if (!l.comNome && !Object.hasOwn(excepcoes, l.chave)) problemas.push(`${l.onde}: ligação sem application_name (${l.chave})`);
-  }
-  for (const [chave, razao] of Object.entries(excepcoes)) {
-    const servidas = todas.filter((l) => l.chave === chave && !l.comNome).length;
-    if (servidas !== 1) problemas.push(`entrada ${servidas === 0 ? "morta" : "ambígua"} na lista: ${chave}`);
-    if (razao.trim() === "") problemas.push(`entrada sem razão na lista: ${chave}`);
+    if (!l.comNome) problemas.push(`${l.onde}: ligação sem application_name (${l.chave})`);
   }
   return problemas;
 }
 
 const FONTES = fontesDoRepositorio();
 
-test("KAM-282: nenhuma ligação de um serviço fica sem application_name, salvo as que não emitem", () => {
-  assert.deepEqual(verificar(FONTES, NAO_EMITEM), []);
+// KAM-561: já houve uma lista das que «não emitem». A do consumo do `outbound` passou a emitir com o
+// KAM-475, a lista continuou a dispensá-la, e o aviso guardado perdia-se. Hoje todas dizem o nome.
+test("KAM-282: nenhuma ligação de um serviço fica sem application_name, emita ou não", () => {
+  assert.deepEqual(verificar(FONTES), []);
 });
 
 test("KAM-282: a varredura vê as ligações de todos os serviços que as abrem", () => {
@@ -256,8 +222,9 @@ test("KAM-282: a varredura vê as ligações de todos os serviços que as abrem"
   );
   const servicos = new Set(novos.map((f) => f.split("/")[1]));
   assert.deepEqual([...servicos].sort(), ["com", "gwy", "onboarding-web", "pay", "worker-canal"]);
-  // Sem lista nenhuma, o que aparece é cada entrada dela, e nada mais.
-  assert.equal(verificar(FONTES, {}).length, Object.keys(NAO_EMITEM).length);
+  // Sem nome em lado nenhum, a varredura queixa-se de cada ligação, uma vez.
+  const semNomes = new Map([...FONTES].map(([f, t]) => [f, t.replaceAll("application_name:", "sem_nome:")] as const));
+  assert.equal(verificar(semNomes).length, novos.length);
 });
 
 test("KAM-282: tirar o nome às ligações que emitem é recusado", () => {
@@ -265,13 +232,13 @@ test("KAM-282: tirar o nome às ligações que emitem é recusado", () => {
     ["services/com/src/server.ts", 'application_name: "com"'],
     ["services/com/src/payments/consumidor.ts", "application_name: `com:${qual}`"],
     ["services/worker-canal/src/entrada.ts", 'application_name: "worker-canal:entrada"'],
+    ["services/worker-canal/src/consumidor.ts", "application_name: `worker-canal:${consumer}`"],
     ["services/worker-canal/src/hnd_servidor.ts", 'application_name: "worker-canal:hnd"'],
   ] as const) {
     const texto = FONTES.get(ficheiro) ?? "";
     assert.equal(texto.split(nome).length, 2, `${ficheiro} tem de ter ${nome} uma vez`);
     for (const troca of ["", 'application_name: ""']) {
-      const problemas = verificar(new Map(FONTES).set(ficheiro, texto.replace(nome, troca)), NAO_EMITEM);
-      // Uma entrada da lista na mesma chave pode ficar ambígua; o que não pode é calar.
+      const problemas = verificar(new Map(FONTES).set(ficheiro, texto.replace(nome, troca)));
       assert.ok(problemas.some((p) => p.includes(ficheiro)), `${ficheiro} com ${troca || "nada"}`);
     }
   }
@@ -318,29 +285,18 @@ const ACEITES: readonly (readonly [string, string])[] = [
 ];
 
 for (const [nome, texto] of RECUSADAS) {
-  test(`KAM-282: canário — recusa: ${nome}`, () => assert.notDeepEqual(verificar(f(texto), {}), []));
+  test(`KAM-282: canário — recusa: ${nome}`, () => assert.notDeepEqual(verificar(f(texto)), []));
 }
 for (const [nome, texto] of ACEITES) {
-  test(`KAM-282: canário — aceita: ${nome}`, () => assert.deepEqual(verificar(f(texto), {}), []));
+  test(`KAM-282: canário — aceita: ${nome}`, () => assert.deepEqual(verificar(f(texto)), []));
 }
 
 test("KAM-282: canário — um ajudante com o mesmo nome noutro ficheiro não serve", () => {
   const bom = 'export function o() { return { application_name: "x" }; }';
   const abre = 'import pg from "pg"; const c = new pg.Pool(o());';
-  const dois = (b: string) => verificar(new Map([["services/x/src/a.ts", bom], ["services/x/src/b.ts", b]]), {}).length;
+  const dois = (b: string) => verificar(new Map([["services/x/src/a.ts", bom], ["services/x/src/b.ts", b]])).length;
   assert.equal(dois(`import { o } from "./a.ts"; ${abre}`), 0);
   assert.equal(dois(`const o = () => ({ max: 1 }); ${abre}`), 1);
   assert.equal(dois(`import { o } from "outro"; ${abre}`), 1);
   assert.equal(dois(`import { p as o } from "./a.ts"; ${abre}`), 1);
-});
-
-test("KAM-282: canário — a lista serve uma ligação cada, e não guarda entradas mortas", () => {
-  const sem = 'import { Client } from "pg"; const c = new Client({});';
-  const com = 'import { Client } from "pg"; const c = new Client({ application_name: "x" });';
-  const lista = { "services/x/src/a.ts#c": "não emite" };
-  assert.deepEqual(verificar(f(sem), lista), []);
-  assert.deepEqual(verificar(f(com), lista), ["entrada morta na lista: services/x/src/a.ts#c"]);
-  assert.deepEqual(verificar(f("const a = 1;"), lista), ["entrada morta na lista: services/x/src/a.ts#c"]);
-  assert.deepEqual(verificar(f(`${sem} { const c = new Client({}); }`), lista), ["entrada ambígua na lista: services/x/src/a.ts#c"]);
-  assert.deepEqual(verificar(f(sem), { "services/x/src/a.ts#c": " " }), ["entrada sem razão na lista: services/x/src/a.ts#c"]);
 });

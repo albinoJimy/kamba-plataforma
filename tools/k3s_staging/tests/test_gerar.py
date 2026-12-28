@@ -123,6 +123,15 @@ class TestAntivirus(unittest.TestCase):
         self.assertEqual(contentor["command"], ["sh", "/etc/kamba/antivirus/arranque.sh"])
         self.assertNotIn("args", contentor)
         self.assertNotIn("/var/lib/clamav", [m["mountPath"] for m in contentor["volumeMounts"]])
+        # O pedido de CPU e o peso dele quando o no esta cheio; o tecto e o do compose.
+        self.assertEqual((contentor["resources"]["requests"]["cpu"], contentor["resources"]["limits"]["cpu"]), ("500m", "1000m"))
+
+    def test_o_litellm_pede_cpu_que_chegue_para_arrancar_a_tempo(self):
+        """KAM-567: com um decimo do tecto, um no cheio passava os 120 s da instalacao."""
+        for pasta in ("staging", "prod"):
+            objectos = yaml_estrito.ler((RAIZ / f"infra/k3s/{pasta}/manifestos/litellm.yaml").read_text(encoding="utf-8"))["items"]
+            contentor = next(o for o in objectos if o["kind"] == "Deployment")["spec"]["template"]["spec"]["containers"][0]
+            self.assertEqual(contentor["resources"]["requests"]["cpu"], "1000m")
 
 
 class TestSondaHttp(unittest.TestCase):

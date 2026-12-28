@@ -17,13 +17,20 @@ import concurrent.futures
 import contextlib
 import hashlib
 import hmac
+import http.client
 import json
+import os
 import re
 import secrets
+import subprocess
+import sys
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 import ligacao
 from tests import factories
@@ -33,7 +40,10 @@ from tests_integracao import documentos
 from tests_integracao.base import ComServico, chave_de_32, esperar_por, lancar_python, porta_livre, url_da_base
 from tests_integracao.test_onboarding_web import ASSINATURA, _kek, convite
 
+from k3s_staging import jornada, registo_da_loja, valores  # noqa: E402, I001  (o `base` poe `tools/` no caminho)
+
 REPO = Path(__file__).resolve().parents[2]
+KUBECTL_FALSO = REPO / "db" / "tests_jornadas" / "kubectl_falso.py"
 PEPPER = chave_de_32()
 TIPOS = ("nif", "alvara", "bi", "banco")
 MOTIVO = "vi os quatro e batem certo"
@@ -67,6 +77,8 @@ class TestDocumentosDaLoja(ComServico):
             # O painel do dono, para a troca de numero (KAM-545). Nenhum caso daqui fala com o `com`: a porta esta fechada.
             "ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{porta_livre()}",
             "KAMBA_SECRET_COM_INTERNAL_TOKEN": secrets.token_urlsafe(32), **node.chaves_de_identidade(),
+            # O numero dos SMS da loja, que a troca leva consigo (KAM-552).
+            "KAMBA_AVISOS_POR_SMS": "ligada", "KAMBA_SECRET_KEK_CONTACTO_DONO": _kek("doc-sms"),
             # Cada dono do ensaio vem da sua rede: o limite de registos por rede e o verdadeiro.
             "ONBOARDING_PROXIES_DE_CONFIANCA": "1",
             "PORT": str(cls.p_web),
@@ -506,6 +518,20 @@ class TestDocumentosDaLoja(ComServico):
         self.ate(dono, "aprovado")
         self.assertEqual(self.aprovado(registo), 1)
 
+    def test_um_recurso_nao_se_perde_se_uma_volta_do_lote_se_meter_no_meio(self) -> None:
+        """Entre reabrir o registo e abrir o caso, a volta recusava-o outra vez pela categoria, e o recurso ficava sem efeito."""
+        registo, dono, _ = self.registar("bebidas alcoolicas")
+        self.ate(dono, "recusado")
+        cursor = self.cursor()
+        cursor.execute("CREATE FUNCTION public.volta_no_meio() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+                       "UPDATE platform.onboarding_case SET fase = 'rejeitado' WHERE id = NEW.onboarding_id; RETURN NEW; END $$")
+        self.addCleanup(cursor.execute, "DROP FUNCTION public.volta_no_meio() CASCADE")
+        cursor.execute("CREATE TRIGGER volta_no_meio BEFORE INSERT ON platform.review_case FOR EACH ROW EXECUTE FUNCTION public.volta_no_meio()")
+        self.assertEqual(self.pedir("POST", "/api/recurso-do-registo", {}, dono)[1], {"aberto": True})
+        self.assertEqual(self.estado(dono)["etapa"], "documentos")
+        time.sleep(3)
+        self.assertEqual(self.estado(dono)["etapa"], "documentos", "uma volta com o caso aberto ja nao o recusa")
+
     def test_um_recurso_ganho_antes_dos_documentos_volta_a_pedi_los(self) -> None:
         registo, dono, papel = self.registar("bebidas alcoolicas")
         self.ate(dono, "recusado")
@@ -689,6 +715,54 @@ class TestDocumentosDaLoja(ComServico):
         self.assertNotIn("imagem_reutilizada", marcas(r1) + marcas(r2))
         self.assertIn("imagem_reutilizada", marcas(r3), "o mesmo ficheiro, noutro registo")
 
+    def test_a_medicao_de_staging_passa_com_as_duas_pessoas(self) -> None:
+        """O texto que corre em `staging` (`registo-da-loja --com-pessoa`), contra estes processos. A consola e a verdadeira."""
+        cursor = self.cursor()
+        factories.publicar_versoes_de_ensaio(cursor)
+        loja = factories.tenant(cursor)
+        factories.canal(cursor, loja)
+        with mock.patch.object(jornada, "TENANT", loja):
+            texto = registo_da_loja.guiao("staging", [sys.executable, str(KUBECTL_FALSO)], {
+                **valores.Configuracao(REPO).valores, **{n: os.environ[n] for n in ("POSTGRES_USER", "KAMBA_DB_NAME")}}, com_pessoa=True)
+        for constante, aqui in (("SOSSEGO", 1), ("ESPERA_DO_LOTE", 40), ("ESPERA_DA_PESSOA", 40), ("ESPERA_DA_SAGA", 2)):
+            texto, trocas = re.subn(rf"^{constante} = \d+$", f"{constante} = {aqui}", texto, flags=re.M)
+            self.assertEqual(trocas, 1, constante)
+        estado = {"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "registos": {},
+                  "servicos": {"onboarding-web": self.ambiente_do_web, "onboarding-lote": {"KAMBA_DOCUMENTOS_DA_LOJA": "ligada"}}}
+        ordens = {"pedir-documento": ("ana",), "aprovar-caso": ("ana", "rui")}
+        saida, recusas = [], iter(("ana", "rui"))
+        with tempfile.TemporaryFile("w+") as erros, subprocess.Popen(
+            [sys.executable, "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=erros, text=True,
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "KAMBA_PILHA_DA_LOJA": json.dumps(estado)}) as guiao:
+            relogio = threading.Timer(400, guiao.kill)
+            relogio.start()
+            guiao.stdin.write(texto)
+            guiao.stdin.close()
+            for linha in guiao.stdout:
+                saida.append(linha)
+                if '"passo": "certo: aviso falta_aceitar' in linha:
+                    # Em `staging` espera-se que o telefone volte a poder receber um codigo.
+                    cursor.execute("DELETE FROM platform.onboarding_contador")
+                if linha.startswith(">>> "):
+                    ordem = linha.split(":  ")[1].strip()
+                    pessoas = ordens.get(ordem.split()[0]) or (next(recusas),)
+                    for i, pessoa in enumerate(pessoas, 1):
+                        self.docs(pessoa, ordem, "medicao com papeis inventados", codigo_certo=int(i < len(pessoas)))
+            relogio.cancel()
+            codigo = guiao.wait()
+            erros.seek(0)
+            self.assertEqual(codigo, 0, "".join(saida[-12:]) + erros.read()[-2000:] + self.lote.diagnostico())
+        passos = {p["passo"]: p for p in map(json.loads, (x for x in saida if x.startswith("{")))}
+        for passo in ("o antivirus recusa o EICAR", "aprovou-se sozinho, uma vez", "duvidoso: aviso pedir_info, pelo fornecedor falso",
+                      "recusado: aviso recurso_decidido, pelo fornecedor falso", "ilegivel: aviso abandonado, pelo fornecedor falso", "a limpeza"):
+            self.assertTrue(passos[passo]["ok"], passo)
+        self.assertEqual({p for p in passos if passos[p].get("fase_escrita_a_mao")},
+                         {"certo: fase aguarda_es", "certo: fase cancelado", "ilegivel: fase abandonado"})
+        # Nada fica vivo, nem a espera de ninguem.
+        self.assertEqual(self.uma("SELECT count(*) FROM platform.onboarding_case c WHERE c.nome_negocio LIKE 'Medicao KAM-531 %%' AND ("
+                                  "c.fase NOT IN ('cancelado', 'abandonado', 'rejeitado') OR EXISTS (SELECT 1 FROM platform.review_case r "
+                                  "WHERE r.onboarding_id = c.id AND r.estado NOT IN ('decidido', 'decidido_final')))"), 0)
+
     def test_quem_parou_a_meio_abandona_se_e_quem_espera_por_nos_nao(self) -> None:
         parado, dono, papel = self.registar()
         self.enviar(dono, "bi", papel("bi"))
@@ -833,11 +907,22 @@ class TestDocumentosDaLoja(ComServico):
         self.por_a_fase(registo, "activo")
         return registo, dono, papel.nif, f"+2449{papel.semente:08d}"
 
-    def pedir_troca(self, sessao: str, novo: str) -> None:
+    def ligar_sms(self, registo: str, sessao: str, numero: str) -> None:
         self.sem_codigos()
-        # A versao da chave com que o processo procura contactos: em instalacao, poe-na a cerimonia das chaves.
+        self.assertEqual(self.pedir("POST", "/painel/avisos", {"telefone": numero}, sessao)[0], 200, self.web.diagnostico())
+        tenant, guardado = self.uma("SELECT c.tenant_id::text, encode(c.confirmacao_hash, 'hex') FROM platform.owner_contacts c "
+                                    "JOIN platform.onboarding_case o ON o.tenant_id = c.tenant_id WHERE o.id = %s", registo)
+        codigo = self.do_codigo(f"sms:{tenant}", guardado)
+        self.assertEqual(self.pedir("POST", "/painel/avisos/confirmar", {"codigo": codigo}, sessao)[0], 200, self.web.diagnostico())
+
+    def com_a_chave_dos_contactos(self) -> None:
+        """A versao da chave com que o processo procura contactos: em instalacao, poe-na o `onboarding-provisionamento`."""
         self.cursor().execute("INSERT INTO platform.hmac_key_versions (kid, estado) SELECT 'k-entrada', 'actual' "
                               "WHERE NOT EXISTS (SELECT 1 FROM platform.hmac_key_versions WHERE estado = 'actual')")
+
+    def pedir_troca(self, sessao: str, novo: str) -> None:
+        self.sem_codigos()
+        self.com_a_chave_dos_contactos()
         self.assertEqual(self.pedir("POST", "/painel/telefone", {"telefone": novo}, sessao)[0], 200, self.web.diagnostico())
         codigo = self.do_codigo(*self.uma("SELECT desafio_chave, desafio_hmac FROM platform.owner_phone_changes "
                                           "WHERE telefone_hmac = %s AND estado = 'pedida'", self.do_telefone(novo)))
@@ -854,15 +939,28 @@ class TestDocumentosDaLoja(ComServico):
         novo = f"+2449{secrets.randbelow(10**7) + 5 * 10**7:08d}"
         quem_pede, _ = self.entrar_no_painel(antigo)
         outro_aparelho, _ = self.entrar_no_painel(antigo)
+        self.ligar_sms(registo, quem_pede, antigo)
         self.pedir_troca(quem_pede, novo)
         # O dono sabe pelo numero que ainda e o dele: sem este aviso, quem tivesse a sessao roubada esperava em silencio.
         self.assertIn("painel_troca_aviso_enviado", self.web.diagnostico())
+        # KAM-551: outro aparelho do dono ve a troca, e o estado continua a ser JSON para quem nao pede a pagina.
+        self.assertEqual(self.pedir("GET", "/painel/telefone", dono=outro_aparelho)[1]["troca"]["estado"], "pendente")
         # Enquanto espera, nada muda: o antigo entra, e o novo nao.
         self.assertEqual(self.entrar_no_painel(antigo)[1], [self.do_telefone(antigo)])
         self.assertEqual(self.entrar_no_painel(novo), (None, []))
         self.assertEqual([self.troca(s) for s in (quem_pede, outro_aparelho)], [200, 200])
         self.passar_72_horas(novo)
-        self.assertEqual(self.pedir("POST", "/painel/telefone/concluir", {}, quem_pede)[1], {"estado": "feita"}, self.web.diagnostico())
+        dos_sms = ("FROM platform.owner_contacts c JOIN platform.onboarding_case o ON o.tenant_id = c.tenant_id "
+                   "WHERE o.id = %s AND c.canal = 'sms'")
+        guardado, provado = self.uma(f"SELECT c.endereco_enc, c.verificado_at {dos_sms}", registo)
+        # KAM-551: quem conclui escreve o numero novo, e com outro a troca nao se faz.
+        self.assertEqual(self.pedir("POST", "/painel/telefone/concluir", {"telefone": antigo}, quem_pede)[:2], (409, {"erro": "novo"}))
+        self.assertEqual(self.pedir("POST", "/painel/telefone/concluir", {"telefone": novo}, quem_pede)[1], {"estado": "feita"}, self.web.diagnostico())
+        # KAM-552: os SMS passam ja na troca. A seguir repoe-se o que la estava, como se a passagem tivesse falhado:
+        # a entrada do dono tem de a repetir, e e isso que o ultimo subTest confere.
+        self.assertNotEqual(self.uma(f"SELECT c.endereco_enc {dos_sms}", registo), guardado)
+        self.cursor().execute("UPDATE platform.owner_contacts SET endereco_enc = %s, verificado_at = %s WHERE canal = 'sms' "
+                              "AND tenant_id = (SELECT tenant_id FROM platform.onboarding_case WHERE id = %s)", (guardado, provado, registo))
         # Feita, e ao contrario, pelos tres caminhos.
         with self.subTest("painel, numero antigo"):
             self.assertEqual(self.entrar_no_painel(antigo), (None, []))
@@ -883,8 +981,90 @@ class TestDocumentosDaLoja(ComServico):
             esperar_por(lambda: self.para_onde_foi() != [], 5)
             self.assertEqual(self.para_onde_foi(), [self.do_telefone(novo)])
             self.por_a_fase(registo, "activo")
+        with self.subTest("os SMS da loja (KAM-552)"):
+            pagina = self.pedir("GET", "/painel/avisos", dono=sessao)[1].decode()
+            self.assertIn("Os avisos por SMS estão ligados.", pagina)
+            self.assertIn(f"••• ••• {novo[-3:]}", pagina)
         with self.subTest("as sessoes de antes"):
             self.assertEqual([self.troca(s) for s in (quem_pede, outro_aparelho)], [401, 401])
             self.assertEqual([self.troca(sessao), self.pedir("GET", "/api/documentos", dono=de_volta)[0]], [200, 200])
             self.assertEqual(self.pedir("GET", "/api/documentos", dono=do_registo)[0], 403)
             self.assertEqual(self.pedir("GET", "/painel/entrar", dono=do_registo)[0], 401)
+
+    # ------------------------------------------------------------------ sem o telemovel antigo (KAM-556)
+
+    def ver_o_bilhete(self, pessoa: str, documento: str) -> bytes:
+        [chave] = re.findall(r"/entrar/documento#([A-Za-z0-9_-]{43})", self.docs(pessoa, f"abrir {documento}", aplicar=False))
+        codigo, lido, _ = self.pedir("POST", "/api/documento-aberto", {"chave": chave})
+        self.assertEqual(codigo, 200, self.lote.diagnostico())
+        return lido
+
+    def recuperar(self, metades: list[str], numero: str, rede: str = "10.0.0.8", **campos) -> tuple[int, dict]:
+        return self.pedir("POST", "/api/recuperar", {"metade_1": metades[0], "metade_2": metades[-1], "telefone": numero, **campos},
+                          rede=rede)[:2]
+
+    def test_o_dono_sem_o_telemovel_volta_a_entrar(self) -> None:
+        """Da consola a entrada com o numero novo: duas pessoas, o bilhete guardado, as 72 horas e o aviso ao antigo."""
+        registo, dono, papel = self.registar()
+        self.enviar(dono, "bi", papel("bi"))
+        self.cursor().execute("INSERT INTO platform.tenants (id, tipo, nome, estado) SELECT tenant_id, 'pme', 'Loja', 'onboarding' "
+                              "FROM platform.onboarding_case WHERE id = %s", (registo,))
+        self.por_a_fase(registo, "activo")
+        loja = self.uma("SELECT tenant_id::text FROM platform.onboarding_case WHERE id = %s", registo)
+        bilhete = self.uma("SELECT id::text FROM platform.kyc_check WHERE onboarding_id = %s AND doc_tipo = 'bi'", registo)
+        antigo, novo = f"+2449{papel.semente:08d}", f"+2449{secrets.randbelow(10**7) + 6 * 10**7:08d}"
+        ladrao, _ = self.entrar_no_painel(antigo)
+        # Enquanto ninguem abre o pedido, o bilhete de uma loja aberta nao se ve.
+        self.docs("ana", f"abrir {bilhete}", codigo_certo=1, aplicar=False)
+        self.docs("ana", f"abrir-recuperacao {loja}", "perdeu o telemovel na viagem", aplicar=False)
+        pedido = self.uma("SELECT recovery_id::text FROM platform.owner_recovery WHERE tenant_id = %s", loja)
+        metades = []
+        for pessoa in ("ana", "rui"):
+            self.docs(pessoa, f"confirmar-dono {pedido}", "presencial", "trouxe o bilhete original", codigo_certo=1, aplicar=False)
+            self.ver_o_bilhete(pessoa, bilhete)
+            texto = self.docs(pessoa, f"confirmar-dono {pedido}", "presencial", "trouxe o bilhete original", aplicar=False)
+            metades += re.findall(r"[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}", texto)
+        self.assertEqual(len(metades), 2)
+        # O relogio da base pode ir a frente um segundo do do processo, e o corte e por segundo inteiro.
+        self.assertTrue(esperar_por(lambda: self.troca(ladrao) == 401, 5), "quem ficou com o telemovel continua no painel")
+        # Nem o reabre com a sessao do registo, que entra no painel sem codigo.
+        ligada = http.client.HTTPConnection("127.0.0.1", self.p_web, timeout=30)
+        self.addCleanup(ligada.close)
+        ligada.request("GET", "/painel/entrar", headers={"cookie": dono, "x-forwarded-for": "10.0.0.1"})
+        resposta = ligada.getresponse()
+        self.assertEqual((resposta.status, resposta.getheader("set-cookie")), (401, None))
+        codigo, pagina, _ = self.pedir("GET", "/entrar/recuperar")
+        self.assertEqual((codigo, "/api/recuperar" in pagina.decode()), (200, True))
+        self.sem_codigos()
+        self.com_a_chave_dos_contactos()
+        self.assertEqual(self.recuperar([metades[0], metades[0]], novo), (401, {"erro": "metades"}))
+        self.assertEqual(self.recuperar([m.lower().replace("-", " ") for m in metades], novo), (200, {"estado": "codigo"}),
+                         self.web.diagnostico())
+        self.assertEqual(self.para_onde_foi(), [self.do_telefone(novo)])
+        codigo = self.do_codigo(*self.uma("SELECT desafio_chave, desafio_hmac FROM platform.owner_phone_changes "
+                                          "WHERE telefone_hmac = %s AND estado = 'pedida'", self.do_telefone(novo)))
+        # O aviso ao numero antigo falha, e as 72 horas nao comecam. A visita seguinte tenta-o outra vez.
+        guardado = self.uma("SELECT phone_enc FROM platform.onboarding_case WHERE id = %s", registo)
+        self.cursor().execute("UPDATE platform.onboarding_case SET phone_enc = '\\x00' WHERE id = %s", (registo,))
+        self.assertEqual(self.recuperar(metades, novo, codigo=codigo), (200, {"estado": "pendente", "prazo": None}), self.web.diagnostico())
+        self.cursor().execute("UPDATE platform.onboarding_case SET phone_enc = %s WHERE id = %s", (guardado, registo))
+        estado, lido = self.recuperar(metades, novo)
+        self.assertIsNotNone(lido.get("prazo"), f"{lido}{self.web.diagnostico()}")
+        self.assertEqual((estado, lido.get("estado")), (200, "pendente"), f"{lido}{self.web.diagnostico()}")
+        self.assertIn("painel_troca_aviso_enviado", self.web.diagnostico())
+        self.assertIsNotNone(self.uma("SELECT avisado_em FROM platform.owner_recovery WHERE recovery_id = %s", pedido))
+        # Antes das 72 horas o numero novo nao entra, mesmo com o prazo da troca passado: contam desde o aviso.
+        self.passar_72_horas(novo)
+        self.assertEqual(self.recuperar(metades, novo)[1]["estado"], "pendente")
+        self.assertEqual(self.entrar_no_painel(novo), (None, []))
+        self.cursor().execute("UPDATE platform.owner_recovery SET avisado_em = avisado_em - interval '73 hours' WHERE recovery_id = %s", (pedido,))
+        self.assertEqual(self.recuperar(metades, antigo), (409, {"erro": "novo"}))
+        self.assertEqual(self.recuperar(metades, novo), (200, {"estado": "feita"}), self.web.diagnostico())
+        # Primeiro o antigo, que espera uns segundos: o corte das sessoes e ao segundo, e uma aberta no mesmo cai.
+        self.assertEqual(self.entrar_no_painel(antigo), (None, []))
+        sessao, foi_para = self.entrar_no_painel(novo)
+        self.assertEqual((foi_para, self.troca(sessao)), ([self.do_telefone(novo)], 200))
+        # Nem o numero, nem as metades, nem o codigo ficam nos registos do processo.
+        diario = self.web.diagnostico()
+        for segredo in (novo, antigo, *metades):
+            self.assertNotIn(segredo, diario)

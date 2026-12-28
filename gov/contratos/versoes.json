@@ -41,7 +41,7 @@
     {
       "tipo": "subprocessadores",
       "versao": "0.5.0",
-      "ficheiro": "docs/publico/subprocessadores.md",
+      "ficheiro": "gov/contratos/subprocessadores.md",
       "sha256": "31946fda9623ff7e7e93a03dd4b45b955f703235a8215fce4d1393ec5038aed4"
     },
     {

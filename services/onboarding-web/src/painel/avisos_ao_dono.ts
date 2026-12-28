@@ -81,7 +81,7 @@ const NOMES_DOS_AVISOS: Readonly<Record<string, string>> = {
   "payment.manual_confirmed": "Pagamento confirmado",
   "stock.low": "Stock baixo",
   "order.cancelled": "Encomenda cancelada pelo cliente",
-  "order.exception": "Pedido de cancelamento",
+  "order.exception": "Encomenda por resolver",
   "catalog.name_reviewed": "Nome de produto decidido",
   "tenant.limitation_changed": "Limitação da loja",
   "conversation.handoff_blocked": "Cliente à espera de uma pessoa",

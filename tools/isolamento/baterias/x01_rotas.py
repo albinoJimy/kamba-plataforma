@@ -2214,3 +2214,32 @@ registar_caso(
     precisa="node",
     origens=("corpo", "cabecalhos", "erro"),
 )
+
+
+# ------------------------- o dono que perdeu o telemovel, no publico (KAM-556)
+#
+# As duas rotas do `services/onboarding-web/src/recuperar/rotas.ts`. Nao ha sessao: a loja sai das
+# duas metades do codigo. Sem elas, com uma de cada loja, com a mesma duas vezes e com a loja de B
+# escrita no pedido, 401, e a troca nao chega a ser chamada (`portas=0`). Com as de A e a loja de B
+# no pedido, a troca so recebe a de A (`registo=da-sessao`: aqui, das metades).
+ROTAS_DA_RECUPERACAO = (
+    "rota:onboarding-web:recuperar/rotas:rotasDaRecuperacao:GET:/entrar/recuperar",
+    "rota:onboarding-web:recuperar/rotas:rotasDaRecuperacao:POST:/api/recuperar",
+)
+
+registar_caso(
+    id="X-01/ts/recuperacao",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DA_RECUPERACAO,
+    fn=_caso_ts(
+        "recuperacao",
+        ROTAS_DA_RECUPERACAO,
+        com_idor=True,
+        # A pagina e a mesma para todos, e nao pergunta nada a ninguem.
+        aceitaveis_por_item={ROTAS_DA_RECUPERACAO[0]: (200,), ROTAS_DA_RECUPERACAO[1]: (401,)},
+        afirmacoes=_afirmacoes_dos_documentos,
+    ),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)

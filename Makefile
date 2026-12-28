@@ -1382,7 +1382,7 @@ ci-11: ci-waivers
 # Corre dentro do gate 11, e nao num gate proprio. Os gates 14 (imagem) e 18
 # (release) do §4 sao do KAM-078, que e quem constroi e publica imagens; o que
 # aqui esta e a parte que se verifica **no repositorio**, em cada PR, antes de
-# existir imagem nenhuma. Dois passos, e os dois contam:
+# existir imagem nenhuma. Tres passos, e os tres contam:
 #
 #   1. `check`    imagens por digest e no inventario, sem instalacao em runtime,
 #                 servicos so de leitura, lista de saidas por servico, registo
@@ -1390,6 +1390,9 @@ ci-11: ci-waivers
 #   2. `canario`  copia o repositorio, aplica um defeito de cada vez e exige que
 #                 cada um de vermelho pela regra certa. Sem este passo, a prova
 #                 de que as verificacoes mordem vivia so num `unittest`.
+#   3. `registo`  pergunta ao registo se cada imagem do inventario existe
+#                 (KAM-531). Um digest mal copiado, igual em todo o lado, passa
+#                 nos dois primeiros e so se descobre a instalar.
 #
 # So biblioteca padrao: corre antes de qualquer instalacao.
 
@@ -1398,6 +1401,8 @@ supply-chain:
 	@echo "==> cadeia de abastecimento (KAM-067)"
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from supply_chain.cli import main; sys.exit(main(['--root', '$(ROOT)', 'check']))"
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from supply_chain.cli import main; sys.exit(main(['--root', '$(ROOT)', 'canario']))"
+	@# KAM-531: por ultimo, porque e o unico passo que usa rede.
+	@$(PYTHON) -c "import sys; sys.path.insert(0, 'tools'); from supply_chain.cli import main; sys.exit(main(['--root', '$(ROOT)', 'registo']))"
 
 # --- Ruleset de main: o espelho contra o que o GitHub aplica (KAM-137) -------
 #
@@ -1946,9 +1951,9 @@ ci-13-pesquisa:
 	@# da revisao adversarial: o *job* ficava vermelho em todo o PR, sem regressao).
 	@cd tools && $(ROOT)/$(VENV_PYTHON) -m eval_search.gate verificar ../ci/eval-pesquisa/relatorio.json
 
-# As tres partes do G1 (KAM-473): o CI corre uma por *job*, ao mesmo tempo. Sem
-# `PARTE_G1` correm as tres a seguir, cada uma na sua pilha.
-PARTES_G1 := 1 2 3
+# As quatro partes do G1 (KAM-473): o CI corre uma por *job*, ao mesmo tempo. Sem
+# `PARTE_G1` correm as quatro a seguir, cada uma na sua pilha.
+PARTES_G1 := 1 2 3 4
 PARTE_G1 ?=
 
 ## ci-g1: gate G1 — as jornadas do cliente pela pilha inteira (aviso; KAM-346, ADR-L016)

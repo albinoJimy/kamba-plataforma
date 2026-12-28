@@ -44,6 +44,7 @@ from ..tls.preparacao import COLEGA, PRONTA, TEXTOS_DA_PREPARACAO, TIPO_DA_FALTA
 from . import handlers
 from .encomenda import LeituraDaEncomenda
 from .envelope import Envelope, ler_envelope
+from .fora_da_janela import com_modelo, modelo_dos_expirados
 from .notificacao import Notificacao
 from .turnos import Conversa
 
@@ -190,17 +191,6 @@ SQL_MENSAGEM_POR_RESPONDER: Final = f"""
     FROM platform.conversations c
    WHERE c.tenant_id = %s AND c.id = %s
 """
-
-#: Em que estados do pedido cada aviso continua a ser verdade. So os que nao se conferem ja no
-#: proprio texto (a referencia, a preparacao e a falta releem-se em `handlers`). Um tipo que nao
-#: esteja aqui sai como foi guardado.
-AINDA_E_VERDADE: Final[Mapping[str, tuple[str, ...]]] = {
-    "order.paid": ("paga", "em_entrega", "entrega_falhada", "entregue"),
-    "order.expired": ("expirada",),
-    "order.cancelled": ("cancelada",),
-    # A recusa da referencia: enquanto ninguem pagou, o cliente continua a precisar de o saber.
-    "payment.reference_failed": ("criada", "aguarda_pagamento", "expirada", "cancelada"),
-}
 
 #: Varios pedidos que expiraram, numa mensagem so (KAM-477). *Proposta*.
 TEXTO_DOS_EXPIRADOS: Final = "O prazo para pagar estes pedidos terminou, e os artigos deixaram de estar reservados:"
@@ -398,10 +388,16 @@ def _ficam_por_dar(tipo: str) -> list[str]:
     return ficam
 
 
-def saiu(bd: Any, *, consumidor: str, tenant_id: str, event_id: str, tipo: str, order_id: str | None) -> None:
-    """Um aviso saiu: ele, e os que ele substitui, deixam de estar por dar."""
+def saiu(
+    bd: Any, *, consumidor: str, tenant_id: str, event_id: str, tipo: str, order_id: str | None, excepcao: Any = None
+) -> None:
+    """Um aviso saiu: ele, e os que ele substitui, deixam de estar por dar.
+
+    O do dinheiro que nao paga o pedido (KAM-554) nao substitui nenhum: nao diz que o pedido se pagou, nem porque
+    se cancelou.
+    """
     bd.executar(SQL_MUDAR, (ENVIADO, MOTIVO_DA_VOLTA, tenant_id, consumidor, event_id, ENVIADO))
-    if order_id is not None:
+    if order_id is not None and excepcao not in handlers.TEXTOS_DO_EXCEDENTE:
         bd.executar(SQL_SUBSTITUIR, (tenant_id, consumidor, order_id, event_id, _ficam_por_dar(tipo)))
 
 
@@ -452,11 +448,11 @@ def mensagem_por_responder(cursor: Any, *, tenant_id: str, conversation_id: str)
 
 def _e_do_cancelamento(aviso: Aviso) -> bool:
     """A resposta da loja a um cancelamento (KAM-399) viaja no mesmo tipo da falta."""
-    return _excepcao(aviso) in handlers.TEXTOS_DA_DECISAO
+    return excepcao_de(aviso) in handlers.TEXTOS_DA_DECISAO
 
 
-def _excepcao(aviso: Aviso) -> Any:
-    """A `excepcao` de um `order.exception`: a falta, a decisao, a mudanca e o prazo vem no mesmo tipo."""
+def excepcao_de(aviso: Aviso) -> Any:
+    """A `excepcao` de um `order.exception`: a falta, a decisao, a mudanca, o prazo e o excedente vem no mesmo tipo."""
     return None if aviso.envelope is None else aviso.envelope.payload.get("excepcao")
 
 
@@ -465,7 +461,10 @@ def _peso(aviso: Aviso) -> int:
     if aviso.tipo == TIPO_DA_ENTREGA:
         return 2 if aviso.envelope is not None and aviso.envelope.payload.get("entrega") == FALHADA else 0
     if aviso.tipo == TIPO_DA_FALTA:
-        return 0 if _e_do_cancelamento(aviso) or _excepcao(aviso) == PRAZO_PROLONGADO else 2
+        if excepcao_de(aviso) in handlers.TEXTOS_DO_EXCEDENTE:
+            return -1  # KAM-554: depois do «pago» ou do «cancelado» a que se refere
+        sem_pergunta = (*handlers.TEXTOS_DA_DECISAO, PRAZO_PROLONGADO)
+        return 0 if excepcao_de(aviso) in sem_pergunta else 2
     passo = None if aviso.envelope is None else aviso.envelope.payload.get("preparacao")
     return 1 if aviso.tipo == TIPO_DA_PREPARACAO and passo == PRONTA else 0
 
@@ -486,7 +485,7 @@ def _reler(aviso: Aviso, encomenda: LeituraDaEncomenda | None, accoes_de: Accoes
     """O que este aviso diz **agora**, ou o motivo por que se cala."""
     if aviso.envelope is None:
         return MOTIVO_SEM_ARQUIVO
-    estados = AINDA_E_VERDADE.get(aviso.tipo)
+    estados = handlers.AINDA_E_VERDADE.get(aviso.tipo)
     if aviso.tipo == TIPO_DO_COMPROVATIVO and encomenda is not None and encomenda.comprovativo is not None:
         # KAM-407: o COM so o da enquanto a venda vale, e entregue continua a valer.
         estados = None
@@ -502,8 +501,8 @@ def _assunto(aviso: Aviso, encomenda: LeituraDaEncomenda | None = None) -> str:
     tipo = aviso.tipo
     if _e_do_cancelamento(aviso):
         return "cancelamento"  # nem cala o «pronto», nem se cala por ele
-    if _excepcao(aviso) in (CORRECCAO_PROPOSTA, PRAZO_PROLONGADO):
-        return str(_excepcao(aviso))  # KAM-411: cada um diz o que nenhum outro aviso diz
+    if excepcao_de(aviso) in (CORRECCAO_PROPOSTA, PRAZO_PROLONGADO, *handlers.TEXTOS_DO_EXCEDENTE):
+        return str(excepcao_de(aviso))  # KAM-411 e KAM-554: cada um diz o que nenhum outro aviso diz
     if tipo == TIPO_DO_COMPROVATIVO and encomenda is not None and encomenda.comprovativo is not None:
         # KAM-407: um «pronto para levantar» diz que o pedido avancou, e nao o que se pagou.
         return ASSUNTO_DO_COMPROVATIVO
@@ -578,6 +577,10 @@ def _juntar_os_expirados(envios: list[Envio], ordem: list[str]) -> list[Envio]:
         efeito=True,
         so_na_janela=True,
     )
+    # KAM-553: ligada, cada aviso ja traz a mensagem dele, e esta diz os numeros de todos.
+    modelo = None if de_um.so_na_janela or not de_um.parametros else modelo_dos_expirados(ditos, len(grupo))
+    if modelo is not None:
+        cliente = com_modelo(cliente, modelo)
     junto = Envio(
         leva.aviso,
         handlers.AccoesDoEvento(cliente=cliente, dono_por=leva.accoes.dono_por),

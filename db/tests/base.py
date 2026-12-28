@@ -516,6 +516,9 @@ TABELAS_0038 = ("dsar_requests", "erasure_ledger")
 #: `UPDATE` ao dono — a imutabilidade do texto publicado e criterio do bloco.
 TABELAS_0040 = ("contract_acceptance", "contract_document")
 
+#: KAM-546 (`0187`): o texto de cada contrato que a versao instalada traz, por publicar. Texto de plataforma, sem `tenant_id`.
+TABELAS_CONTRATOS_POR_PUBLICAR = ("contract_proposal",)
+
 #: O que a revisao 0042 (KAM-071) acrescenta: o registo da purga.
 #:
 #: **Uma tabela, com `tenant_id` anulavel e sem FK.** Anulavel porque um `DROP`
@@ -971,6 +974,15 @@ TABELAS_VERIFICACAO_DOS_PAGAMENTOS = ("payment_anomalies", "payment_checks", "pa
 #: documento (`kyc_acesso`, FK para o `kyc_check`), que so a funcao do portao escreve.
 TABELAS_DOCUMENTOS_DA_LOJA = ("kyc_acesso", "onboarding_aviso")
 
+#: O que a revisao do dono sem o telemovel (KAM-556) acrescenta, pelo nome.
+#:
+#: Uma, com RLS `FORCE` pela `tenant_iso`: o pedido para devolver a loja ao dono. Escrevem-na as funcoes do portao, e o
+#: `kamba_identity` so le o prazo e so marca o que fez dele.
+TABELAS_DONO_SEM_TELEMOVEL = ("owner_recovery",)
+
+#: KAM-558 (`0198`): as autorizacoes da APD, para todas as lojas. Sem `tenant_id`.
+TABELAS_AUTORIZACAO_DA_APD = ("destination_authorization",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -1019,12 +1031,27 @@ TABELAS = tuple(
         + TABELAS_CREDENCIAIS_SEM_DONO
         + TABELAS_VERIFICACAO_DOS_PAGAMENTOS
         + TABELAS_DOCUMENTOS_DA_LOJA
+        + TABELAS_CONTRATOS_POR_PUBLICAR
+        + TABELAS_DONO_SEM_TELEMOVEL
+        + TABELAS_AUTORIZACAO_DA_APD
     )
 )
 
-#: O que existe em `platform` antes da revisao dos documentos da loja (KAM-531), que e o topo da cadeia
-#: desde ela.
-TABELAS_ANTES_DOS_DOCUMENTOS = tuple(sorted(set(TABELAS) - set(TABELAS_DOCUMENTOS_DA_LOJA)))
+#: O que existe em `platform` antes da revisao da autorizacao da APD (KAM-558), que e o topo da cadeia desde ela.
+TABELAS_ANTES_DA_AUTORIZACAO_DA_APD = tuple(sorted(set(TABELAS) - set(TABELAS_AUTORIZACAO_DA_APD)))
+
+#: O que existe em `platform` antes da revisao do dono sem o telemovel (KAM-556). Deriva do de cima desde o KAM-558.
+TABELAS_ANTES_DO_DONO_SEM_TELEMOVEL = tuple(sorted(set(TABELAS_ANTES_DA_AUTORIZACAO_DA_APD) - set(TABELAS_DONO_SEM_TELEMOVEL)))
+
+#: O que existe em `platform` antes da revisao dos contratos por publicar (KAM-546).
+#: Deriva do de cima desde o KAM-556.
+TABELAS_ANTES_DOS_CONTRATOS_POR_PUBLICAR = tuple(
+    sorted(set(TABELAS_ANTES_DO_DONO_SEM_TELEMOVEL) - set(TABELAS_CONTRATOS_POR_PUBLICAR))
+)
+
+#: O que existe em `platform` antes da revisao dos documentos da loja (KAM-531).
+#: Deriva do de cima desde o KAM-546.
+TABELAS_ANTES_DOS_DOCUMENTOS = tuple(sorted(set(TABELAS_ANTES_DOS_CONTRATOS_POR_PUBLICAR) - set(TABELAS_DOCUMENTOS_DA_LOJA)))
 
 #: O que existe em `platform` antes da revisao da verificacao dos pagamentos (KAM-533).
 #: Deriva do de cima desde o KAM-531.
@@ -1822,7 +1849,7 @@ def _com_os_moldes(sql: str, texto: str) -> str:
 
     Duas formas, as que os modulos usam: `${molde("alias")}`, de um
     `export const molde = (o: string): string => `…`;`, e `${CONSTANTE}`, de um
-    numero (KAM-475) ou de um texto simples (KAM-547). Qualquer outra falha aqui com o nome: chegava ao motor
+    numero (KAM-475), de um texto simples (KAM-547) ou de um trecho de SQL (KAM-540). Qualquer outra falha aqui com o nome: chegava ao motor
     como `syntax error at or near "$"`, que nao diz qual e.
     """
     def resolver(achado: re.Match[str]) -> str:
@@ -1835,6 +1862,10 @@ def _com_os_moldes(sql: str, texto: str) -> str:
             cadeia = re.search(rf"""export const {nome} = "([^"'\\\n]*)";""", texto)
             if cadeia:
                 return cadeia.group(1)
+            # Uma condicao partilhada por varias consultas (KAM-540), que pode ter outras dentro.
+            trecho = re.search(rf"export const {nome} = `([^`]*)`;", texto)
+            if trecho:
+                return _com_os_moldes(trecho.group(1), texto)
         else:
             molde = re.search(rf"(?:export )?const {nome} = \((\w+): string\): string => `(.*?)`;", texto, re.S)
             if molde:

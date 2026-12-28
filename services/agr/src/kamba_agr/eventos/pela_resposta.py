@@ -135,6 +135,8 @@ class NotificacaoPelaResposta:
                 "thread_id": f"{tenant_id}:{notificacao.contact_id}",
             }
             if janela_aberta(linha, agora, self._margem):
+                if notificacao.so_fora_da_janela:
+                    raise NotificacaoIndisponivel("a janela abriu entretanto")
                 botoes, lista = notificacao.accao()
                 emitir_resposta(
                     ligacao,
@@ -148,9 +150,8 @@ class NotificacaoPelaResposta:
                 return LIVRE
             if notificacao.so_na_janela:
                 return SEM_TEMPLATE
-            # O *template* nao leva botoes (`saida._parametros_do_template`): os
-            # da notificacao ficam, e o botao chega com o texto, quando o
-            # cliente responder e a janela abrir.
+            # O *template* nao leva os botoes da notificacao (`saida._parametros_do_template`):
+            # o das mensagens do pedido poe-no o consumidor, do catalogo (KAM-553).
             emitir_resposta(
                 ligacao,
                 estado,

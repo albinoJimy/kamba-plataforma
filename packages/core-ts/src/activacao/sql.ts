@@ -106,11 +106,19 @@ INSERT INTO platform.onboarding_smoke (onboarding_id, tenant_id, iniciada_em, ex
 SELECT c.id, c.tenant_id, $2, $3 FROM platform.onboarding_case c WHERE c.id = $1
 RETURNING onboarding_id::text AS onboarding_id, iniciada_em, expira_em, resultado, causa`;
 
+/**
+ * A tentativa `s` é do número que a loja tem agora (KAM-540). O guia escreve o `numero_ligado_at` a cada ligação, e um
+ * teste anterior a ela passou, ou falhou, com outro: contá-lo abria a loja com um número que ninguém experimentou, e um
+ * `ok` não se repetia. Ligar outra vez o mesmo número também pede outro teste: a subscrição e o *token* são novos.
+ */
+export const TESTE_DO_NUMERO_DE_AGORA = `NOT EXISTS (SELECT 1 FROM platform.onboarding_guia n
+                    WHERE n.onboarding_id = s.onboarding_id AND n.numero_ligado_at > s.iniciada_em)`;
+
 export const SQL_TENTATIVA_CORRENTE = `
-SELECT onboarding_id::text AS onboarding_id, iniciada_em, expira_em, resultado, causa
-  FROM platform.onboarding_smoke
- WHERE onboarding_id = $1
- ORDER BY iniciada_em DESC, id DESC
+SELECT s.onboarding_id::text AS onboarding_id, s.iniciada_em, s.expira_em, s.resultado, s.causa
+  FROM platform.onboarding_smoke s
+ WHERE s.onboarding_id = $1 AND ${TESTE_DO_NUMERO_DE_AGORA}
+ ORDER BY s.iniciada_em DESC, s.id DESC
  LIMIT 1`;
 
 /** Fecha a tentativa corrente, se ainda estiver pendente. Corre como `kamba_batch`. */
@@ -128,8 +136,8 @@ RETURNING id`;
  * marcador repetido é o que a suite do gate 8 lê pior.
  */
 export const SQL_FALHAS_SEGUIDAS = `
-WITH t AS (SELECT resultado, levou_a_fila, iniciada_em, expira_em FROM platform.onboarding_smoke
-            WHERE onboarding_id = $1)
+WITH t AS (SELECT resultado, levou_a_fila, iniciada_em, expira_em FROM platform.onboarding_smoke s
+            WHERE s.onboarding_id = $1 AND ${TESTE_DO_NUMERO_DE_AGORA})
 SELECT count(*)::int AS falhas FROM t
  WHERE (t.resultado = 'falhou' OR (t.resultado = 'pendente' AND t.expira_em <= $2))
    AND t.iniciada_em > coalesce((SELECT max(b.iniciada_em) FROM t b

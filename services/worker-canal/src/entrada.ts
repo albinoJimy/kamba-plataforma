@@ -78,7 +78,12 @@ import {
   verificarArranque,
 } from "@kamba/core-ts/chr";
 import { criarFilaDoAgr } from "@kamba/core-ts/chr/fila";
-import { METRICAS_DA_COEXISTENCIA } from "@kamba/core-ts/coexistencia";
+import {
+  type AvisoDeSincronizacao,
+  eDeSincronizacao,
+  METRICAS_DA_COEXISTENCIA,
+  tratarSincronizacao,
+} from "@kamba/core-ts/coexistencia";
 import {
   ConsentGate,
   type CorpoDoAviso,
@@ -250,7 +255,8 @@ export class EncaminhadorQueSoRegista implements Encaminhador {
 
 /**
  * O encaminhador de producao: o braco `chr` e o CHR, o `outbound` e o estagio
- * dos `statuses` (KAM-235), a gestao vai a fila dela (KAM-441), e a ingestao conta.
+ * dos `statuses` (KAM-235), e a gestao (KAM-441) e a ingestao (KAM-543) vao a
+ * fila delas.
  *
  * Herda do esqueleto de proposito, e nao o substitui: os destinos que ainda
  * nao tem tratador continuam a contar exactamente como contavam, e o teste do
@@ -262,6 +268,7 @@ export class EncaminhadorDoCanal extends EncaminhadorQueSoRegista {
   readonly #statuses: ((evento: EventoDeEntrada) => Promise<unknown>) | null;
   readonly #estatica: SaidaDoEstado | null;
   readonly #gestao: ((evento: EventoDeEntrada) => Promise<unknown>) | null;
+  readonly #ingestao: ((evento: EventoDeEntrada) => Promise<unknown>) | null;
 
   /**
    * `statuses` é o braço `outbound` (KAM-235): o `estagioDosStatuses`, que
@@ -273,12 +280,14 @@ export class EncaminhadorDoCanal extends EncaminhadorQueSoRegista {
     statuses?: (evento: EventoDeEntrada) => Promise<unknown>,
     estatica?: SaidaDoEstado,
     gestao?: (evento: EventoDeEntrada) => Promise<unknown>,
+    ingestao?: (evento: EventoDeEntrada) => Promise<unknown>,
   ) {
     super();
     this.#chr = chr;
     this.#statuses = statuses ?? null;
     this.#estatica = estatica ?? null;
     this.#gestao = gestao ?? null;
+    this.#ingestao = ingestao ?? null;
   }
 
   override async chr(evento: EventoDeEntrada): Promise<void> {
@@ -298,6 +307,11 @@ export class EncaminhadorDoCanal extends EncaminhadorQueSoRegista {
     this.entregues.push(evento);
     await this.#gestao?.(evento);
   }
+
+  override async ingestao(evento: EventoDeEntrada): Promise<void> {
+    this.entregues.push(evento);
+    await this.#ingestao?.(evento);
+  }
 }
 
 /**
@@ -311,6 +325,16 @@ export function gestaoPelaFila(
   return async ({ kind, eventKey, gestao }) => {
     if (gestao === undefined || !eDeGestao(kind)) return;
     await enfileirar({ kind, eventKey, recebidoEm: agora().toISOString(), gestao });
+  };
+}
+
+/** O braço da ingestão (KAM-543), pela mesma fila e pela mesma razão. Vão contagens, e nada do que os avisos trazem. */
+export function ingestaoPelaFila(
+  enfileirar: (aviso: AvisoDeSincronizacao) => Promise<void>,
+): (evento: EventoDeEntrada) => Promise<void> {
+  return async ({ kind, wabaId, phoneNumberId, sincronizacao }) => {
+    if (sincronizacao === undefined || phoneNumberId === null || !eDeSincronizacao(kind)) return;
+    await enfileirar({ kind, wabaId, phoneNumberId, sincronizacao });
   };
 }
 
@@ -374,6 +398,8 @@ export interface MontagemDaEntrada {
   readonly estatica?: SaidaDoEstado;
   /** O braço da gestão de canal (KAM-441). Sem ele, conta e mais nada, como antes. */
   readonly gestao?: (evento: EventoDeEntrada) => Promise<unknown>;
+  /** O braço da ingestão (KAM-543). Sem ele, conta e mais nada. */
+  readonly ingestao?: (evento: EventoDeEntrada) => Promise<unknown>;
 }
 
 type ClienteSqlDoTenant = Parameters<typeof comTenant>[0];
@@ -402,6 +428,7 @@ export function encaminhadorDaEntrada(m: MontagemDaEntrada): EncaminhadorDoCanal
     },
     m.estatica,
     m.gestao,
+    m.ingestao,
   );
 }
 
@@ -1112,7 +1139,8 @@ export async function envioDaEntrada(a: ArranqueDoAviso): Promise<EnviarResposta
 }
 
 /**
- * O tratamento dos avisos da Meta (KAM-441): a fila, quem a trata, a volta de hora a hora e a medida de cada minuto.
+ * O tratamento dos avisos da Meta (KAM-441) e da sincronização (KAM-543): a fila, quem a trata, a volta de hora a hora
+ * e a medida de cada minuto.
  *
  * Cada transacção tem a sua ligação, como a do ficheiro do cliente: a do processo é a da entrada, e um canal trancado
  * por outro parava as mensagens de todas as lojas.
@@ -1124,7 +1152,11 @@ async function gestaoDaEntrada(o: {
   readonly resolvedor: Pick<ResolvedorDeCanal, "invalidarCanal">;
   readonly log: Logger;
   readonly env: NodeJS.ProcessEnv;
-}): Promise<{ encaminhar(evento: EventoDeEntrada): Promise<void>; fechar(): Promise<void> }> {
+}): Promise<{
+  encaminhar(evento: EventoDeEntrada): Promise<void>;
+  ingerir(evento: EventoDeEntrada): Promise<void>;
+  fechar(): Promise<void>;
+}> {
   const fabrica = {
     ligar: async () => {
       const deUmAviso = new Client({
@@ -1145,9 +1177,11 @@ async function gestaoDaEntrada(o: {
       await bd.end().catch(() => {});
     }
   };
+  const naLoja = <T>(tenantId: string, trabalho: (bd: Client) => Promise<T>): Promise<T> =>
+    comLigacao((bd) => comTenant(bd, tenantId, () => trabalho(bd)));
   const avisos = new AvisosDaMeta({
     resolvedor: o.resolvedorBd,
-    naLoja: (tenantId, trabalho) => comLigacao((bd) => comTenant(bd, tenantId, () => trabalho(bd))),
+    naLoja,
     invalidar: (channelId) => o.resolvedor.invalidarCanal(channelId),
     log: o.log,
     metricasDaCoexistencia: METRICAS_DA_COEXISTENCIA,
@@ -1161,6 +1195,13 @@ async function gestaoDaEntrada(o: {
   await fila.marcarVolta();
   const trabalhador = criarTrabalhadorDeGestao(o.urlDaFila, {
     aviso: (aviso) => avisos.tratar(aviso),
+    sincronizacao: async (aviso) => {
+      const desfecho = await tratarSincronizacao(
+        { resolvedor: o.resolvedorBd, naLoja, log: o.log, metricas: METRICAS_DA_COEXISTENCIA },
+        aviso,
+      );
+      o.log.info({ outcome: `sincronizacao_${desfecho}` });
+    },
     volta: () =>
       avisos.volta(async (canal) =>
         lerQualidadeDoNumero({
@@ -1180,6 +1221,7 @@ async function gestaoDaEntrada(o: {
   o.log.info({ outcome: "avisos_da_meta_ligados" });
   return {
     encaminhar: gestaoPelaFila((aviso) => fila.enfileirar(aviso)),
+    ingerir: ingestaoPelaFila((aviso) => fila.enfileirarSincronizacao(aviso)),
     async fechar() {
       clearInterval(medida);
       await trabalhador.fechar();
@@ -1202,10 +1244,18 @@ async function principal(): Promise<void> {
   // com o desfecho proprio, e nao pela `excepcao_nao_tratada` (KAM-322).
   sairQuandoCair(bd, "ligacao_da_base_caiu", log);
   await bd.connect();
-  const resolvedorBd = new Client({ connectionString: urlDoResolvedor, ...LIMITES_DA_ENTRADA });
+  const resolvedorBd = new Client({
+    connectionString: urlDoResolvedor,
+    ...LIMITES_DA_ENTRADA,
+    application_name: "worker-canal:entrada-resolvedor",
+  });
   sairQuandoCair(resolvedorBd, "ligacao_do_resolvedor_caiu", log);
   await resolvedorBd.connect();
-  const identidadeBd = new Client({ connectionString: urlDaIdentidade, ...LIMITES_DA_ENTRADA });
+  const identidadeBd = new Client({
+    connectionString: urlDaIdentidade,
+    ...LIMITES_DA_ENTRADA,
+    application_name: "worker-canal:entrada-identidade",
+  });
   sairQuandoCair(identidadeBd, "ligacao_da_identidade_caiu", log);
   await identidadeBd.connect();
 
@@ -1251,6 +1301,7 @@ async function principal(): Promise<void> {
               const deUmFicheiro = new Client({
                 connectionString: urlDaBase,
                 ...LIMITES_DO_CONSUMO,
+                application_name: "worker-canal:entrada-ficheiro",
               });
               deUmFicheiro.on("error", () => {});
               await deUmFicheiro.connect();
@@ -1269,7 +1320,11 @@ async function principal(): Promise<void> {
   // chega a **uma** réplica: ver a nota do `chr/activacao.ts`.
   const activacoes = criarTrabalhadores({
     ligar: async () => {
-      const cliente = new Client({ connectionString: urlDaBase, ...LIMITES_DO_CONSUMO });
+      const cliente = new Client({
+        connectionString: urlDaBase,
+        ...LIMITES_DO_CONSUMO,
+        application_name: "worker-canal:entrada-activacao",
+      });
       await cliente.connect();
       return cliente;
     },
@@ -1427,7 +1482,7 @@ async function principal(): Promise<void> {
     bd,
     log,
     ...(envio === null ? {} : { estatica: mensagemEstatica(envio, log) }),
-    ...(gestao === undefined ? {} : { gestao: gestao.encaminhar }),
+    ...(gestao === undefined ? {} : { gestao: gestao.encaminhar, ingestao: gestao.ingerir }),
   });
   // O `log` da biblioteca tem *allowlist* de campos (`docs/tecnica/08` §7.3), e
   // é o `tratarCorpo` que escolhe o que lá cabe: o `outcome`, o `msg_id` já

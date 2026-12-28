@@ -188,10 +188,25 @@ class TestResponderAosCasos(ComLedger):
         self.assertEqual({x[0]: tuple(x[1:]) for x in self.semente.fetchall()}, {
             errado: ("desligado", "falhado", "numero_divergente"), outro: ("ativo", "subscrito", None)})
 
-    def test_quem_ja_passou_o_passo_nao_se_solta_em_vao(self) -> None:
-        loja, reg, caso = self.preso("aguarda_catalogo")
+    def test_solta_se_o_numero_em_qualquer_passo_antes_de_abrir(self) -> None:
+        """A pagina deixa ligar outra vez a espera do catalogo e do teste (KAM-543): o dono e avisado como no primeiro passo."""
+        for fase in ("aguarda_catalogo", "aguarda_teste"):
+            with self.subTest(fase=fase):
+                loja, reg, caso = self.preso(fase)
+                codigo, texto = na_consola("ana", "casos", f"soltar-numero {caso}", MOTIVO)
+                self.assertEqual((codigo, "solto:" in texto), (0, True), texto)
+                self.assertEqual(self.guia(reg), ("falhado", "ligacao_recusada", True, True))
+                self.assertEqual(self.avisos(loja), ["ligar_numero"])
+
+    def test_soltar_uma_loja_aberta_nao_escreve_o_aviso(self) -> None:
+        loja, _, caso = self.preso("activo")
+        self.assertEqual(self.responde(loja, caso, "soltar", "ana"), "numero_solto")
+        self.assertEqual(self.avisos(loja), [])
+
+    def test_quem_nao_esta_num_passo_de_ligar_nao_se_solta_em_vao(self) -> None:
+        loja, reg, caso = self.preso("abandonado")
         codigo, texto = na_consola("ana", "casos", f"soltar-numero {caso}", MOTIVO)
-        self.assertEqual((codigo, "ja passou o passo" in texto), (1, True), texto)
+        self.assertEqual((codigo, "nao esta num passo" in texto), (1, True), texto)
         self.assertEqual((self.guia(reg)[1], self.estado(caso)), ("numero_divergente", ("aberto", False, [])))
         self.assertEqual(self.responde(loja, caso, "manter", "ana"), "numero_mantido_preso")
 

@@ -133,14 +133,14 @@ class Cliente:
             if resposta.status != 200:
                 raise RuntimeError(f"o GWY respondeu {resposta.status}")
 
-    def entregar(self, wamid: str) -> None:
-        """A Meta diz que a mensagem `wamid` chegou ao telefone. O Graph falso aceita, e nao o diz sozinho."""
+    def entregar(self, wamid: str, estado: str = "delivered") -> None:
+        """A Meta diz que a mensagem `wamid` chegou ao telefone (`read`: que foi lida). O Graph falso aceita, e nao o diz sozinho."""
         self._webhook(
             {
                 "messaging_product": "whatsapp",
                 "metadata": {"display_phone_number": "999000266001", "phone_number_id": self.phone_number_id},
                 "statuses": [
-                    {"id": wamid, "status": "delivered", "timestamp": str(int(time.time())), "recipient_id": self.numero}
+                    {"id": wamid, "status": estado, "timestamp": str(int(time.time())), "recipient_id": self.numero}
                 ],
             }
         )

@@ -53,6 +53,7 @@ import {
   type LinhaDaEncomenda,
 } from "./comercio.ts";
 import { corpoDasDefinicoes, GUIAO_DAS_DEFINICOES } from "./definicoes.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 export { cabecalhos };
 
@@ -168,6 +169,8 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const conta = comprovativosLigados(process.env) ? '<a href="/painel/conta-bancaria">Conta bancária</a>' : "";
   // KAM-483: o mesmo, com a do número para SMS.
   const avisos = avisosPorSmsLigados(process.env) ? '<a href="/painel/avisos">Avisos</a>' : "";
+  // KAM-551: a do número do dono, onde a troca está montada (o `montarTroca` do `../server.ts`).
+  const telefone = (process.env["ONBOARDING_IDENTITY_DB_URL"] ?? "").trim() === "" ? "" : '<a href="/painel/telefone">Número do dono</a>';
   // KAM-410: o mesmo, com a do dia, que vem primeiro.
   const dia = process.env["COM_PAINEL_DO_DIA"]?.trim() === "1" ? '<a href="/painel/dia">Hoje</a>' : "";
   // KAM-412: o mesmo, com a dos indicadores de vendas.
@@ -180,7 +183,7 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${definicoes}
+<body><nav>${dia}${assistente}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${gestao}${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${stock}${devolucoes}${conta}${segunda}${avisos}${telefone}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -306,7 +309,7 @@ function oQueFalta(o: Oferta, forma: 0 | 1): readonly string[] {
  * para a página dele, é o que o telemóvel desenha sem montar 600 controlos; o
  * formulário e o guião vivem na página de **um** produto (`paginaDoProduto`).
  */
-export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], truncada: boolean, importar = false, comFicha = false): string {
+export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], truncada: boolean, importar = false, comFicha = false, faixa = ""): string {
   const linhas = ofertas
     .map(
       (o) =>
@@ -319,7 +322,7 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
       : `<table><thead><tr><th>Produto</th><th>Preço</th><th>Stock</th></tr></thead><tbody>${linhas}</tbody></table>`;
   const aviso = truncada ? '<p class="aviso">A lista mostra os primeiros 200 produtos.</p>' : "";
   const ligacao = importar ? '<p><a href="/painel/importacao">Importar produtos por CSV</a></p>' : "";
-  return moldura(nonce, "Produtos", `${ligacao}${aviso}${tabela}`);
+  return moldura(nonce, "Produtos", `${faixa}${ligacao}${aviso}${tabela}`);
 }
 
 /**
@@ -744,9 +747,9 @@ export function paginaSemSessao(nonce: string): string {
   return `<!doctype html><html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar — KAMBÁ</title>${estilo(nonce)}</head>
 <body><h1>Entrar no painel</h1><p>A sua sessão terminou ou não existe. Entre outra vez com o código que recebe por SMS.</p>
-<form id="pedir" class="cartao"><label>Telefone <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
+<form id="pedir" method="post" class="cartao"><label>Telefone <input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required></label>
 <button type="submit">Receber código</button></form>
-<form id="conferir" class="cartao" hidden><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
+<form id="conferir" method="post" class="cartao" hidden>${PROCURAR_O_SMS}<label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Entrar</button></form>
 <p id="saida" role="status"></p>
 <script nonce="${escapar(nonce)}">${GUIAO_DA_REENTRADA}</script></body></html>`;
@@ -780,7 +783,8 @@ export function paginaDoCodigoDaLigacao(nonce: string, bilhete: string): string 
     nonce,
     "Ligar o número",
     `<p>Mandámos um código por SMS para o telefone com que se registou. Escreva-o para continuar.</p>
-<form id="conferir" class="cartao" data-bilhete="${escapar(bilhete)}"><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
+${PROCURAR_O_SMS}
+<form id="conferir" method="post" class="cartao" data-bilhete="${escapar(bilhete)}"><label>Código <input name="codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required></label>
 <button type="submit">Continuar</button></form><p id="saida" role="status"></p>`,
     `<script nonce="${escapar(nonce)}">${GUIAO_DA_LIGACAO}</script>`,
   );

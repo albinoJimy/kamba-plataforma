@@ -24,10 +24,11 @@ fica para um anfitriao sem controlador (o *compose*).
 ## A reversao
 
 Antes da primeira escrita guarda-se, de cada Deployment, a revisao e o modelo do Pod, e de
-cada `CronJob` o modelo. Se o `aplicar` falha, levanta, ou a verificacao pos-deploy falha,
+cada `CronJob` o modelo; e, antes de escrever cada `ConfigMap`, o que la estava (KAM-560). Se o `aplicar` falha, levanta, ou a verificacao pos-deploy falha,
 cada Deployment cujo **modelo** mudou volta a **revisao de antes** (`rollout undo
 --to-revision`); cada `CronJob` que mudou recebe o modelo de antes por inteiro, e cada
-`CronJob` novo sai. Depois espera-se que os Deployments fiquem prontos. Um Deployment que
+`CronJob` novo sai. Os `ConfigMap` repoem-se primeiro: o molde dos segredos e os ficheiros vivem
+neles, e nao na revisao, e uma versao anterior com o molde da nova nao arranca. Depois espera-se que os Deployments fiquem prontos. Um Deployment que
 nao existia antes nao tem para onde voltar, e a reversao diz `reversao_falhou`.
 
 Compara-se o modelo, e nao a anotacao `deployment.kubernetes.io/revision`: a anotacao
@@ -62,6 +63,7 @@ from pathlib import Path
 
 from k3s_staging import aplicar, gerar
 
+from . import puxar
 from .rolling import PRAZO_DE_REVERSAO_S
 
 #: Segundos que cada servico tem para ficar pronto, **por replica** (KAM-424, decisao do
@@ -118,14 +120,23 @@ def fotografia(cluster: aplicar.Cluster) -> Fotografia:
     )
 
 
-#: KAM-490: o `ConfigMap` das rotas da entrada publica.
-ROTAS = f"{gerar.BORDA_SERVICO}-ficheiros"
+def ler_mapas(cluster: aplicar.Cluster, nomes: list[str]) -> dict[str, dict]:
+    """{nome: {data, labels}} dos `ConfigMap` que existem. Pelos nomes: a conta do *job* so tem `get`, e nao `list`."""
+    saida = cluster.exigir("get", "configmap", *nomes, "--ignore-not-found", "-o", "json").strip() if nomes else ""
+    lido = json.loads(saida) if saida else {"items": []}
+    # Com um nome so, ou com um so que exista, o `kubectl` devolve o objecto e nao a lista.
+    return {
+        o["metadata"]["name"]: {"data": o.get("data", {}), "labels": o["metadata"].get("labels", {})}
+        for o in (lido["items"] if "items" in lido else [lido])
+    }
 
 
-def rotas(cluster: aplicar.Cluster) -> dict | None:
-    """As rotas da entrada que estao no cluster; `None` se nao as ha ou nao se leram."""
-    feito = cluster.tentar("get", "configmap", ROTAS, "-o", "json")
-    return json.loads(feito.stdout).get("data") if _correu(feito) else None
+def a_repor(objectos: list[dict]) -> list[str]:
+    """Os `ConfigMap` da release que a reversao repoe: todos, menos os dos passos da base e a marca dela."""
+    if any(o["kind"] == "Job" for o in objectos):
+        return []  # o molde de um passo, que sai com ele
+    return sorted(o["metadata"]["name"] for o in objectos
+                  if o["kind"] == "ConfigMap" and o["metadata"]["name"] != gerar.MARCA)
 
 
 class PrepullFalhou(RuntimeError):
@@ -188,7 +199,8 @@ class ClusterMedido(aplicar.Cluster):
         self.relogio: Callable[[], float] = time.monotonic
         self.sono: Callable[[float], None] = time.sleep
         self.antes: Fotografia | None = None
-        self.rotas_de_antes: dict | None = None
+        #: Os `ConfigMap` que a release escreveu, como estavam; `None` nos que nao existiam (KAM-560).
+        self.mapas_de_antes: dict[str, dict | None] = {}
         self.no_ar: float | None = None
         self.prepull: float | None = None
 
@@ -198,7 +210,11 @@ class ClusterMedido(aplicar.Cluster):
             if self.imagens_da_release:
                 self.prepull = prepuxar(self, self.imagens_da_release, self.relogio, self.sono)
             self.antes = fotografia(self)
-            self.rotas_de_antes = rotas(self)
+        por_ler = [n for n in a_repor(objectos) if n not in self.mapas_de_antes]
+        if por_ler:
+            # Uma leitura que falha levanta antes desta escrita: sem fotografia nao havia para onde voltar.
+            lidos = ler_mapas(self, por_ler)
+            self.mapas_de_antes |= {n: lidos.get(n) for n in por_ler}
         if self.no_ar is None and any(
             o["kind"] == "Deployment" and o["metadata"]["name"] not in (*gerar.ESTADO, gerar.DNS) for o in objectos
         ):
@@ -210,29 +226,40 @@ def _correu(resultado) -> bool:
     return resultado is not None and resultado.returncode == 0
 
 
+def repor_mapas(cluster: ClusterMedido, registo: list[str]) -> bool:
+    """Repoe os `ConfigMap` que a release mudou. Os que ela trouxe ficam: nenhuma versao anterior os monta."""
+    antes = {n: m for n, m in cluster.mapas_de_antes.items() if m is not None}
+    try:
+        agora = ler_mapas(cluster, sorted(antes))
+    except aplicar.Falhou:
+        agora = {}  # sem saber o que mudou, repoem-se todos
+    mudaram = sorted(n for n, m in antes.items() if agora.get(n) != m)
+    if not mudaram:
+        return True
+    registo.append("repor " + " ".join(f"configmap/{n}" for n in mudaram))
+    try:
+        # O `aplicar` da classe de base, com o nosso gestor: um `patch` deixava o campo a outro.
+        aplicar.Cluster.aplicar(cluster, [{
+            "apiVersion": "v1", "kind": "ConfigMap",
+            "metadata": {"name": n, "namespace": gerar.ESPACO, "labels": antes[n]["labels"]}, "data": antes[n]["data"],
+        } for n in mudaram])
+    except aplicar.Falhou:
+        registo.append("reposicao-falhou " + " ".join(f"configmap/{n}" for n in mudaram))
+        return False
+    return True
+
+
 def reverter(cluster: ClusterMedido, antes: Fotografia, registo: list[str]) -> str:
     """Repoe o que mudou. Devolve `revertido`, `reversao_falhou` ou `falhou_antes_dos_servicos`.
 
-    As rotas da entrada publica repoem-se primeiro (KAM-490): a entrada antiga continua de pe com um
-    `Caddyfile` errado, e sem isto o reinicio seguinte dela lia-o e caia, ja depois de um `revertido`.
+    Os `ConfigMap` vem primeiro (KAM-490, KAM-560): o Pod que o `rollout undo` cria le o molde ao
+    arrancar, e a entrada antiga, que continua de pe, lia o `Caddyfile` errado no reinicio seguinte.
 
-    shortcut: nao repoe os outros ConfigMaps (moldes, `lancador`, `*-ficheiros`) nem a base, que
-    a release pode ter mudado no lugar; um ficheiro que a versao anterior nao le aparece
-    como reposicao que nao fica pronta. Rever quando houver lock com os ConfigMaps.
+    shortcut: nao repoe os `Service`, as politicas de rede nem a base, que a release pode ter mudado no
+    lugar. Rever quando uma release mudar um deles de forma que a versao anterior nao aceite.
     """
     deployments, modelos = antes
-    ok = True
-    if cluster.rotas_de_antes is not None and rotas(cluster) != cluster.rotas_de_antes:
-        registo.append(f"repor configmap/{ROTAS}")
-        try:
-            # O `aplicar` da classe de base, com o nosso gestor: um `patch` deixava o campo a outro.
-            aplicar.Cluster.aplicar(cluster, [{
-                "apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": ROTAS, "namespace": gerar.ESPACO},
-                "data": cluster.rotas_de_antes,
-            }])
-        except aplicar.Falhou:
-            registo.append(f"reposicao-falhou configmap/{ROTAS}")
-            ok = False
+    ok = repor_mapas(cluster, registo)
     agora_dep, agora_mod = fotografia(cluster)
     mudaram = sorted(n for n, (_, m) in agora_dep.items() if n in deployments and m != deployments[n][1])
     novos = sorted(set(agora_dep) - set(deployments))
@@ -348,6 +375,20 @@ def implantar(
         estado = "reversao_falhou"
     segundos = relogio() - cluster.no_ar if cluster.no_ar is not None else None
     return Desfecho(estado, registo, segundos)
+
+
+def fechar_alerta(registo: list[str]) -> None:
+    """Depois de um `implantado`: apaga o `reversao_falhou` que uma release anterior deixou aceso (KAM-562).
+
+    Corre aqui, e nao no `puxar`: este codigo e o da release, e o do `puxar` so muda quando o operador
+    o instala. Nunca muda o desfecho: fora do cluster o Alertmanager nem se resolve, e um alerta que
+    fique aceso apaga-se na instalacao boa seguinte, ou ao fim da duracao dele.
+    """
+    try:
+        puxar.alertar(puxar.ALERTMANAGER, puxar.fecho(puxar._agora()))
+        registo.append("alerta reversao_falhou: fechado, se estava aceso")
+    except Exception as erro:  # noqa: BLE001 — a release ja esta no ar: nada daqui a pode dar por falhada
+        registo.append(f"aviso: o alerta reversao_falhou nao se fechou ({type(erro).__name__}: {erro})")
 
 
 def argumentos(analisador: argparse.ArgumentParser) -> None:

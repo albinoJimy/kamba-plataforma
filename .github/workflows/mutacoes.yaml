@@ -84,14 +84,14 @@ jobs:
   # A lista inteira, repartida por fatias
   # ---------------------------------------------------------------------------
   #
-  # `--fatia i/20` leva a i-esima fatia do `repartir` de `db/mutacoes.py`, que junta
+  # `--fatia i/22` leva a i-esima fatia do `repartir` de `db/mutacoes.py`, que junta
   # as mutacoes das suites de linha de base cara em poucas fatias e as equilibra pelo
   # tempo medido, e nao pelo numero.
   #
   # `fail-fast: false` porque o relatorio interessa todo: saber que duas fatias
   # tem sobreviventes vale mais do que parar na primeira.
   fatias:
-    name: "mutacoes — fatia ${{ matrix.fatia }}/20"
+    name: "mutacoes — fatia ${{ matrix.fatia }}/22"
     needs: aplicaveis
     runs-on: ubuntu-latest
     # **Medido no runner a 2026-10-26**, na primeira execucao que chegou a medir
@@ -135,16 +135,19 @@ jobs:
     #
     # **Essa noite, ainda com dezasseis, perdeu duas fatias nos 150 minutos**: os tempos da conta estavam por
     # baixo. Mediram-se outra vez, suite a suite, e com eles vinte fatias, dez de cada vez, dao 107 minutos.
+    #
+    # **Passou outra vez, a 2026-12-28** (KAM-557): com 2675 mutacoes a conta dava 126. Vinte e duas fatias, onze de cada
+    # vez, que continuam a ser duas voltas: 115 minutos.
     timeout-minutes: 150
     permissions:
       contents: read
       packages: read
     strategy:
       fail-fast: false
-      # Dez de cada vez, para a prova nao ocupar os runners dos PRs da manha.
-      max-parallel: 10
+      # Onze de cada vez, para a prova nao ocupar os runners dos PRs da manha.
+      max-parallel: 11
       matrix:
-        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
     steps:
       - uses: actions/checkout@v5
       # A mesma preparacao dos gates 4, 6 e 8, e **nao** uma segunda receita.
@@ -196,7 +199,7 @@ jobs:
             fi
             reparticao="1/1"
           else
-            reparticao="${FATIA}/20"
+            reparticao="${FATIA}/22"
           fi
           # Caminho absoluto: o corredor corre algumas suites com o
           # directorio de trabalho dentro da copia, e um `.venv/...` relativo

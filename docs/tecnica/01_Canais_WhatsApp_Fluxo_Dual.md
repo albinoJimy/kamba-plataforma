@@ -617,7 +617,7 @@ enviar na app no instante em que o bot envia. Mitigação: o bot assina mensagen
 
 ### 10.4 Histórico e contactos
 
-O webhook `history` e `smb_app_state_sync` carregam o passado: **nunca** passam pelo AGR nem geram resposta; alimentam `contacts` e um resumo opcional de contexto (apenas metadados; conteúdo anterior ao consentimento não vai para LLM sem base legal — a confirmar por parecer). Se o cliente não partilhou histórico (erro 2593109) trata-se como caso normal. Um *job* de sincronização idempotente com *deadline* de 24 h e alerta aos 12 h; falha → offboard e repetir ES.
+Os webhooks `history` e `smb_app_state_sync` carregam o passado: **nunca** passam pelo AGR nem geram resposta. Só chegam depois de a KAMBÁ os pedir à Meta, nas 24 h a seguir à ligação (KAM-543). Deles guardam-se contagens: os contactos do dono não se importam para `contacts`, e o conteúdo anterior ao consentimento não vai para LLM sem base legal (a confirmar por parecer, KAM-104). Se o cliente não partilhou histórico (erro 2593109) trata-se como caso normal. Um *job* de sincronização idempotente com *deadline* de 24 h e alerta aos 12 h. Às 24 h, com os pedidos aceites, fecha; sem eles falha, e o dono repete o ES.
 
 ### 10.5 `account_update` e reconexão
 

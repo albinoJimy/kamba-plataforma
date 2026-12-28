@@ -15,6 +15,7 @@ import { exigirComunicacaoLimpa } from "../comunicacao.ts";
 import type { EstadoDoDocumento, EtapaDoRegisto } from "../lote/documentos/estado.ts";
 import type { RecusaDoFicheiro } from "../lote/documentos/servico.ts";
 import { GUIAO_DA_PROVA } from "../pagina.ts";
+import { PROCURAR_O_SMS } from "../procurar_o_sms.ts";
 
 const NOMES: Readonly<Record<TipoDeDocumento, string>> = {
   nif: "Cartão do NIF",
@@ -38,6 +39,7 @@ const ETAPAS: Readonly<Record<EtapaDoRegisto, string>> = {
   recusado: "O seu pedido não foi aprovado.",
   ligar: "A sua loja está criada. Falta ligar o número do WhatsApp.",
   vaga: "A sua loja está criada, e espera vez para ligar o número do WhatsApp: só podemos ligar algumas por semana. Volte a esta página para ver se já chegou a sua vez.",
+  cartao: "O número da sua loja está ligado. Falta juntar um cartão à conta da loja na Meta. Depois, falta ter produtos à venda e fazer uma mensagem de teste.",
   preparar: "O número da sua loja está ligado. Falta ter produtos à venda e fazer uma mensagem de teste.",
   aberta: "A sua loja está aberta.",
   suspensa: "A sua loja está parada, e os clientes não conseguem comprar. Para saber porquê, fale com o seu contacto da KAMBÁ.",
@@ -125,10 +127,11 @@ function mostrar(e) {
   decidido.hidden = e.recurso === null;
   decidido.textContent = e.recurso === null ? "" : RECURSOS[e.recurso === "aceite" && e.etapa === "recusado" ? "aceite_e_recusado" : e.recurso];
   // Só um dos três: a ligação que há para dar o passo seguinte, ou com quem falar se não houver.
-  const passo = { contratos: "contratos", ligar: "ligar", preparar: "painel", aberta: "painel" }[e.etapa];
+  const passo = { contratos: "contratos", ligar: "ligar", cartao: "ligar", preparar: "painel", aberta: "painel" }[e.etapa];
   for (const [nome, no] of Object.entries(passos)) {
     if (no !== null) no.hidden = passo === undefined || nome !== (passos[passo] === null ? "falar" : passo);
   }
+  if (passos.ligar !== null) passos.ligar.firstElementChild.textContent = e.etapa === "cartao" ? "Ver como juntar o cartão" : "Ligar o número";
   contacto.hidden = !(e.etapa === "recusado" && !e.podeRecorrer);
   if (novos !== null) void verContratos(e.etapa);
   const emFalta = e.etapa === "documentos";
@@ -446,6 +449,7 @@ export function paginaDeVolta(nonce: string, desafio: string, dificuldade: numbe
 </form>
 <p id="estado" role="status"></p>
 <form id="codigo-form" hidden>
+${PROCURAR_O_SMS}
 <label for="codigo">Código recebido por SMS</label>
 <input id="codigo" name="codigo" required inputmode="numeric" maxlength="8" autocomplete="one-time-code">
 <button type="submit">Ver o meu pedido</button>

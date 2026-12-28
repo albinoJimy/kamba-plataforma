@@ -1,6 +1,6 @@
 # Runbook — um alerta grave por SMS
 
-**Esboço** (KAM-527). O caminho foi ensaiado com o Alertmanager verdadeiro e uma Kassala de papel; **falta `staging`**.
+Medido em `staging` a 2026-12-28 com SMS verdadeiros ([KAM-527](../evidencia/KAM-527.md) §6). Os tectos só se provaram no ensaio.
 
 | Campo | Valor |
 |---|---|
@@ -8,7 +8,7 @@
 | Severidade | A do alerta que o SMS diz. As três regras deste runbook são P2 (*proposta*) |
 | Quem age | O fundador: é o único número que recebe |
 | Alertas que apontam para aqui | `alertas_sms_a_falhar`, `alertas_sms_tecto_atingido`, `alertas_sms_parado` |
-| Estado | **Esboço.** Só `staging`: em `prod` o processo recusa arrancar, e ligá-lo é ordem do fundador |
+| Estado | Só `staging`: em `prod` o processo recusa arrancar, e ligá-lo é ordem do fundador |
 
 ## 1. O que chega, e quando
 
@@ -32,6 +32,9 @@ A hora é a de Luanda. O nome é o do alerta em [`kamba.yml`](../../infra/compos
 | P2 e P3 | Nunca |
 
 Os valores são *proposta*, e estão em [`regras.ts`](../../services/onboarding-web/src/alertas/regras.ts). Cada SMS custa entre 13 e 420 Kz, conforme a rede (INDÍCIO, KAM-483).
+
+**O «desde» pode ser o do último reinício do Prometheus**, e não o da avaria: quando ele reinicia, um P1 aceso há dias parece
+novo e dá outro SMS, se o anterior saiu há mais de 30 min. Conta para os tectos.
 
 **«ULTIMO SMS» não quer dizer que acabou.** A partir daí, os alertas novos só se vêem no Alertmanager.
 
@@ -57,6 +60,7 @@ Para calar um alerta conhecido, põe-se um silêncio no Alertmanager, com prazo:
 | O `proxy-saida` | O SMS não sai. A `entrada_publica_em_baixo` dispara, mas só se vê no Alertmanager | **Ninguém**: a vigia de fora vê a entrada, que continua boa |
 | A Meta deixa de entregar os webhooks, com a entrada de pé | O `ingress_parado` acende e não dá SMS em `staging`: não se distingue de uma loja sem clientes | **Ninguém**, em `staging` |
 | A Kassala a responder mal (5xx, ou sem resposta) | Não se sabe se o SMS saiu, por isso conta para o tecto e tenta-se na chamada seguinte. Com três P1 acesos, pouco mais de uma hora disto gasta as 24 h | **Ninguém**: o `alertas_sms_a_falhar` e o `alertas_sms_tecto_atingido` só se vêem no Alertmanager |
+| A aplicação de mensagens do telefone | Pode pôr o SMS no spam, sem tocar. Aconteceu a dois códigos do KAM-483, do mesmo remetente; o primeiro alerta não ficou marcado | **Ninguém**. Guardar o remetente «KAMBA» nos contactos pode ajudar: NÃO VERIFICADO |
 | A Kassala, o saldo ou a rede do telemóvel | O SMS não sai, ou sai e não chega. A Kassala não diz se chegou | **Ninguém** |
 
 A base, a fila, o WhatsApp e os nossos serviços podem estar todos em baixo: este caminho não os usa.
@@ -86,3 +90,4 @@ prova nada. Os `enviado` sobem dois.
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 0.1 | Dezembro 2026 | Criado pelo KAM-527 | Equipa KAMBÁ (redigido por agente) |
+| 0.2 | Dezembro 2026 | **KAM-527**: medido em `staging`, e o SMS que o telefone põe no spam | Equipa KAMBÁ (redigido por agente) |

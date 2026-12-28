@@ -278,11 +278,12 @@ describe("callback: G2-G7 pela porta do ledger", () => {
     assert.equal(r.veredicto.tipo, "tardio");
     assert.deepEqual(r.escritos, ["pagamento_recebido", "pagamento_confirmado"]);
     assert.equal(cobranca.estado, "paga");
+    assert.ok(!cena.alertas.includes("pay_pagamento_em_cobranca_anulada"), "a expirada nao e uma referencia por cancelar");
   });
 });
 
-describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400)", () => {
-  it("fica no ledger, a cobranca nao se move, e alerta: ninguem mais o via", async () => {
+describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400, KAM-555)", () => {
+  it("paga a encomenda, e alerta: a referencia antiga devia ter deixado de se poder pagar (KAM-555)", async () => {
     cena = await preparar();
     const cobranca = [...cena.m.base.estado.cobrancas.values()][0];
     assert.ok(cobranca !== undefined);
@@ -291,8 +292,9 @@ describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400)", () 
     await cena.enviar(pagar(cena, "700000015"));
     const r = await fim;
     assert.ok(!(r instanceof Error));
-    assert.deepEqual([r.veredicto.tipo, r.escritos], ["duplo", ["pagamento_recebido"]]);
-    assert.equal(cobranca.estado, "cancelada");
+    assert.deepEqual([r.veredicto.tipo, r.escritos], ["tardio", ["pagamento_recebido", "pagamento_confirmado"]]);
+    assert.equal(cobranca.estado, "paga");
+    assert.ok(cena.m.base.eventos.includes("payment.confirmed"));
     assert.ok(cena.alertas.includes("pay_pagamento_em_cobranca_anulada"));
   });
 
@@ -321,6 +323,7 @@ describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400)", () 
     const alertas: string[] = [];
     await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: (a) => alertas.push(a) }).volta();
     assert.deepEqual(alertas, ["pay_pagamento_em_cobranca_anulada"]);
+    assert.equal(cobranca.estado, "paga");
   });
 
   it("um segundo pagamento de uma ja paga nao e este alerta", async () => {

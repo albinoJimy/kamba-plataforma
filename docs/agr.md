@@ -1873,7 +1873,8 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
   sobre o que está guardado. Por isso a ordem em que chegam não importa.
 - **O modo muda entre a decisão e o envio:** o guarda do Outbound cala o aviso, e o consumidor `outbound` volta a guardá-lo. À
   quinta vez (*proposta*) deixa de tentar e fica `por_avisar`.
-- **Fora da janela de 24 horas** o aviso não sai, e fica `por_avisar`: sem *template* aprovado, a loja telefona.
+- **Fora da janela de 24 horas** o aviso não sai, e fica `por_avisar`: sem *template* aprovado, a loja telefona. Com a flag do KAM-553
+  sai pela mensagem-modelo dele, em baixo.
 - **Um pedido que não se lê não prende os outros.** Os que se leram saem; esse segue a escada sozinho e, esgotada, fica
   `por_avisar`. O colega recebe então uma nota a dizer que veja o pedido no painel.
 - **O que um aviso torna escusado:** o fim do pedido cala tudo; um passo da preparação cala os anteriores; o pago não cala o
@@ -1893,6 +1894,22 @@ seguinte não a muda. Um aviso anterior do mesmo pedido espera com o expirado, q
 noutro: esses continuam a levantar.
 
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
+
+**Os avisos do pedido fora das 24 horas (KAM-553, atrás de `KAMBA_AVISOS_FORA_DA_JANELA`, desligada).** Com a janela fechada, o aviso
+sai por uma de treze mensagens-modelo, com o número do pedido e um botão. O mapa e os valores estão em `eventos/fora_da_janela.py`; os
+textos e os botões, no `modelos_da_meta/catalogo.ts` do `core-ts`.
+
+- **Com a janela aberta nada muda.** O pedido lê-se em todos os avisos dele, mas essa leitura só serve à mensagem-modelo.
+- **O artigo em falta e a entrega falhada sem saídas** passam a conversa a um colega. Com a janela fechada sai a mensagem e a conversa
+  fica no assistente. Se a janela abrir a meio, a entrega repete-se e passa ao colega.
+- **O botão** entra como um toque normal (`enc:N`, `pagar:N` ou `falar_com_humano`), e o assistente procura o número só entre os pedidos
+  desse contacto. Um toque reabre a janela.
+- **Sem mensagem-modelo**, de propósito: a ser preparado, pronto para entrega, entregue, a referência que falhou, as instruções de
+  numerário e o dinheiro a mais (KAM-554). Ficam como antes.
+- **Sem a mensagem aprovada na conta da loja** o envio recusa-a, e a encomenda mostra «Cliente por avisar». Com a flag desligada, os que só
+  saem dentro da janela iam também à fila de mortos; com ela ligada não vão, e uma aprovação posterior não os manda.
+- **Para ligar em produção:** a `KAMBA_TEMPLATES_DOS_AVISOS` no lote, a Meta aprovar, e só depois esta. O `payment_not_completed` só existe
+  com a `KAMBA_PAGAMENTOS_INCOMPLETOS`.
 
 **Confirmar um pagamento no painel (KAM-410, atrás de `KAMBA_CONFIRMAR_NO_PAINEL`, desligada; a mesma no `onboarding-web`).** O
 painel pede ao AGR por `POST /internal/painel/confirmar-pagamento` (`tls/pagamento_no_painel.py`), com a credencial dele e o tenant da
@@ -3180,3 +3197,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.91 | 2026-12-27 | KAM-432 | §7-F: a loja aceita ou recusa um pedido no WhatsApp, por botão ou com o número escrito, e o cliente sabe que a loja ainda não respondeu |
 | 1.92 | 2026-12-27 | KAM-415 | §7-F: a pesquisa por aquilo que o artigo faz e pelos outros nomes dele, atrás de flag desligada |
 | 1.93 | 2026-12-27 | KAM-441 | O dono sabe quando a Meta pára, limita ou repõe o número da loja, pelo `channel.updated` |
+| 1.94 | 2026-12-28 | KAM-553 | §7-F: os avisos do pedido fora das 24 horas saem por mensagem-modelo, atrás de flag desligada |

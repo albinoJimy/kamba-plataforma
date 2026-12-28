@@ -123,9 +123,20 @@ def chave_de_32() -> str:
 
 
 def porta_livre() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tomada:
-        tomada.bind(("127.0.0.1", 0))
-        return int(tomada.getsockname()[1])
+    """Uma porta livre em `127.0.0.1`, **fora** da gama efemera (32768 a 60999 no Linux).
+
+    Pedir a porta 0 ao sistema da uma da gama de onde saem tambem as ligacoes a base e a fila: entre fecha-la aqui e o
+    servico a abrir, uma delas podia fica-la, e o servico morria no arranque (gate G1 do PR 785, parte 3).
+    """
+    for _ in range(100):
+        porta = 10_000 + secrets.randbelow(20_000)
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tomada:
+            try:
+                tomada.bind(("127.0.0.1", porta))
+            except OSError:
+                continue
+            return porta
+    raise AssertionError("nenhuma porta livre entre 10000 e 29999")
 
 
 def responde(porta: int) -> bool:

@@ -823,6 +823,9 @@ services:
       # KAM-403: a loja recusa um pagamento ou recebe uma parte, e o cliente tenta outra vez. A
       # mesma flag no `pay`, e so com a do numerario. Ligada so em staging, para medir.
       KAMBA_PAGAMENTOS_INCOMPLETOS: ligada
+      # KAM-553: fora das 24 horas, o aviso do pedido sai pela mensagem-modelo dele. Ligada so em staging, para
+      # medir: enquanto a Meta nao as aprovar na conta da loja nao sai nenhuma, e a loja ve o cliente por avisar.
+      KAMBA_AVISOS_FORA_DA_JANELA: ligada
       # KAM-407: o aviso de pago leva o comprovativo, e a consulta volta a mostra-lo. So no `agr`: o
       # `com` da-o sempre. Ligada so em staging, para medir; os textos sao proposta.
       KAMBA_COMPROVATIVO_DA_VENDA: ligada
@@ -1426,9 +1429,15 @@ services:
       # monta com o COM interno, com a mesma credencial que o COM verifica.
       ONBOARDING_PROXIES_DE_CONFIANCA: "1"
       ONBOARDING_COM_INTERNO_URL: http://com:3002
-      # KAM-443: a rota que liga o numero (o `gwy-canais`), e a credencial dela. O guia do Embedded
-      # Signup continua desligado: faltam-lhe o `app_id`, o `config_id` e a origem.
+      # KAM-443: a rota que liga o numero (o `gwy-canais`), e a credencial dela.
       ONBOARDING_GWY_INTERNO_URL: http://gwy-canais:3016
+      # KAM-557: a pagina onde o dono liga o numero (o Embedded Signup). So abre com as quatro: sem os
+      # dois identificadores da app da Meta, que nao sao segredo, fica desligada.
+      KAMBA_META_APP_ID: ${KAMBA_META_APP_ID:-}
+      KAMBA_META_ES_CONFIG_ID: ${KAMBA_META_ES_CONFIG_ID:-}
+      # KAM-544: o dono confirma que juntou o cartao na Meta. A mesma no `onboarding-lote`, que o vigia.
+      KAMBA_CARTAO_DA_META: dono
+      ONBOARDING_ORIGEM: ${ONBOARDING_ORIGEM:?o deploy passa a origem publica do onboarding-web, para a pagina que liga o numero}
       KAMBA_SECRET_GWY_CANAIS_TOKEN: ${KAMBA_SECRET_GWY_CANAIS_TOKEN:?o cofre entrega a credencial da rota interna dos canais}
       # KAM-425: a pagina das definicoes; a mesma flag do `com` e da entrada.
       KAMBA_DEFINICOES_DA_LOJA: ligada
@@ -1610,6 +1619,8 @@ services:
       # KAM-531: os documentos das lojas novas. So documentos ficticios neste ambiente. O dono fala com o
       # `onboarding-web`; quem abre, le e decide e este processo, e e daqui que sai o pedido dos avisos.
       KAMBA_DOCUMENTOS_DA_LOJA: ligada
+      # KAM-544: le na Meta se ha um erro de pagamento, com o token da loja. A mesma no `onboarding-web`.
+      KAMBA_CARTAO_DA_META: dono
       KAMBA_CONVERSOR_URL: http://conversor:3018
       # A lista do `*saida` e mais o conversor, que so este processo chama. Aqui, e nao na lista de todos:
       # muda-la reiniciava a pilha inteira.

@@ -71,6 +71,7 @@ import {
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
 import { ENTREGA } from "./lote/documentos/ciclo.ts";
 import { documentosLigados } from "./lote/documentos/configuracao.ts";
@@ -78,8 +79,11 @@ import { portasDosDocumentos } from "./lote/documentos/montagem.ts";
 import { PAGAMENTOS } from "./lote/pagamentos.ts";
 import { portasDoProvisionamento, registarVoltaDoProvisionamento } from "./lote/provisionamento.ts";
 import { INTERVALO_DA_RELEITURA_MS, RELEITURA } from "./lote/releitura.ts";
+import { MODELOS_PARADOS, MODELO_POR_APROVAR, modelosDasLojas } from "./lote/modelos.ts";
 import { conferenciaDosNumeros } from "./lote/numeros.ts";
-import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
+import { sincronizacaoDasLojas } from "./lote/sincronizacao.ts";
+import { vigiaDosPagamentos } from "./lote/cartao.ts";
+import { ACTIVACAO_PARADA, NUMERO_POR_CONFIRMAR, NUMERO_POR_REGISTAR, PAGAMENTO_POR_FECHAR, RETIDOS, SINCRONIZACAO_POR_ACABAR, SINCRONIZACAO_POR_PEDIR, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
@@ -166,6 +170,12 @@ async function principal(): Promise<void> {
         env: process.env,
         log,
       }),
+      // KAM-550: e cada loja tem as mensagens-modelo na conta dela? `null` com o interruptor desligado.
+      tratarModelos: modelosDasLojas({ lote, cofreDosTokens, env: process.env, log }),
+      // KAM-543: os contactos e o histórico de quem ligou o número que já usa.
+      sincronizarLojas: sincronizacaoDasLojas({ lote, cofreDosTokens, env: process.env, log }),
+      // KAM-544: a loja tem como pagar à Meta? Desligado sem a `KAMBA_CARTAO_DA_META`.
+      vigiarPagamentos: vigiaDosPagamentos({ lote, cofreDosTokens, env: process.env, log }),
       metricasDoSms,
       lote,
       app,
@@ -288,11 +298,20 @@ async function principal(): Promise<void> {
     registarSegundas();
     // KAM-433: o pagamento retido mais antigo, para o alerta. Sem flag: os limites retêm em qualquer ambiente.
     // KAM-495: e a loja com as confirmações paradas há mais tempo, pela mesma volta.
+    // KAM-546: e os textos dos contratos desta imagem, para uma pessoa os publicar, até conseguir uma vez.
+    let contratosPropostos = false;
     const lerAEspera = (): void => {
+      if (!contratosPropostos) void proporContratos(lote, log).then((feito) => (contratosPropostos = feito));
       void RETIDOS.ler(lote, log);
       void SUSPENSAS.ler(lote, log);
       void NUMERO_POR_CONFIRMAR.ler(lote, log);
+      void NUMERO_POR_REGISTAR.ler(lote, log);
+      void PAGAMENTO_POR_FECHAR.ler(lote, log);
+      void SINCRONIZACAO_POR_PEDIR.ler(lote, log);
+      void SINCRONIZACAO_POR_ACABAR.ler(lote, log);
       void ACTIVACAO_PARADA.ler(lote, log);
+      void MODELO_POR_APROVAR.ler(lote, log);
+      void MODELOS_PARADOS.ler(lote, log);
       // KAM-533: as anomalias que ninguém viu, e se as tarefas que as procuram correm.
       for (const metrica of PAGAMENTOS) void metrica.ler(lote, log);
     };
@@ -314,7 +333,9 @@ async function principal(): Promise<void> {
     const semDono = await semDonoDoCofre({ lote, ambiente: config.ambiente, env: process.env, log });
     let semDonoEmCurso: Promise<void> | null = null;
     const procurarSemDono = (): void => {
-      if (semDono !== null) semDonoEmCurso ??= SEM_DONO.volta(semDono, log).finally(() => (semDonoEmCurso = null));
+      semDonoEmCurso ??= (semDono === null ? SEM_DONO.semLeitura(lote, log) : SEM_DONO.volta(semDono, log)).finally(
+        () => (semDonoEmCurso = null),
+      );
     };
     const pararSemDono = setInterval(procurarSemDono, INTERVALO_DO_SEM_DONO_MS);
     pararSemDono.unref();

@@ -34,7 +34,6 @@ UPDATE_DA_APP_EM_ENCOMENDAS = (
     "total_minor",
     "lines_snapshot",
     "entrega_modo",
-    "medusa_order_id",
     "expira_at",
     "paga_at",
     "paga_via",
