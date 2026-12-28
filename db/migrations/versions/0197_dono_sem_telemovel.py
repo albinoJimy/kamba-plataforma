@@ -41,7 +41,7 @@ from alembic import op
 import rls
 
 revision = "0197"
-down_revision = "0187"
+down_revision = "0189"
 branch_labels = None
 depends_on = None
 # So acrescenta, e a funcao que se troca fica com a mesma assinatura e aceita o que ja aceitava.
