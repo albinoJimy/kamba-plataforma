@@ -60,6 +60,10 @@ function oPonto(troca: VistaDaTroca | null, agora: Date): string {
       : `<p class="aviso">Pediram para mudar o número do dono, noutra sessão, e falta escrever o código. Só nessa sessão se pode escrever.</p>
 <p>Se não foi o dono que pediu, cancele. Se foi, e já não tem essa sessão aberta, cancele também, e peça outra vez aqui.</p>${cancelar("Cancelar a troca")}`;
   }
+  if (troca.daKamba) {
+    return `<div class="cartao"><p class="aviso">Duas pessoas da KAMBÁ confirmaram quem disse ser o dono desta loja e ter perdido o telemóvel, e está à espera a mudança para um número novo.</p>
+<p>Se é o dono e não pediu isto, cancele já, e fale com a KAMBÁ. Se pediu, volte com as duas partes do código à página que a KAMBÁ lhe deu.</p>${cancelar("Cancelar a mudança")}</div>${O_QUE_MUDA}`;
+  }
   const pronta = troca.prazo.getTime() <= agora.getTime();
   return `<div class="cartao"><p class="aviso">${
     pronta ? "As 72 horas passaram. Já pode mudar para o número novo." : `O número novo está confirmado. A troca pode concluir-se a partir de ${quando(troca.prazo)}.`
@@ -161,7 +165,7 @@ export async function faixaDaTroca(
   try {
     const troca = await t.troca.estado(tenantId);
     if (troca?.estado !== "pendente") return "";
-    const ponto = troca.prazo.getTime() <= agora.getTime() ? "Já pode concluir-se." : `Pode concluir-se a partir de ${quando(troca.prazo)}.`;
+    const ponto = troca.daKamba ? "" : troca.prazo.getTime() <= agora.getTime() ? "Já pode concluir-se." : `Pode concluir-se a partir de ${quando(troca.prazo)}.`;
     return `<p class="aviso" data-troca="pendente">Pediram para mudar o número do dono desta loja. ${ponto} <a href="/painel/telefone">Ver a troca, ou cancelá-la se não foi o dono que pediu.</a></p>`;
   } catch (erro) {
     falhou(erro);

@@ -19,9 +19,9 @@ const RECUSAS = {
   codigo: "O código do SMS não está certo, ou já passou do prazo. Confirme-o, ou peça outro.",
   cancelada: "Alguém cancelou esta mudança no painel da loja, e o código já não serve. Fale já com a KAMBÁ.",
   novo: "Esse não é o número que confirmou por SMS. Escreva o número novo que confirmou nessa altura.",
-  limite: "Fez vários pedidos seguidos. Espere um minuto e tente outra vez. Se continuar, tente daqui a uma hora.",
+  limite: "Fez vários pedidos seguidos. Espere um minuto e tente outra vez. Se continuar, tente daqui a uma hora, ou amanhã.",
   campo: "Verifique o número novo: tem de ser um telemóvel de Angola.",
-  indisponivel: "Agora não conseguimos enviar o código por SMS. Tente mais tarde.",
+  indisponivel: "Agora não foi possível continuar. Tente outra vez daqui a uns minutos.",
 };
 const quando = (iso) => new Date(iso).toLocaleString("pt-PT", { timeZone: "Africa/Luanda", dateStyle: "short", timeStyle: "short" });
 

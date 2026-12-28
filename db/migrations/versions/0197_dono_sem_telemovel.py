@@ -200,11 +200,22 @@ def _abrir() -> None:
         SET search_path = pg_catalog, platform AS $func$
         DECLARE
           v_operador text := lower(btrim(p_operador));
-          v_pedido   uuid;
+          v_novo     uuid;
         BEGIN
           {_quem_e_motivo("quem abre", "p_motivo", 100)}
+          -- A tranca da troca, pela razao do `parar`.
+          PERFORM pg_advisory_xact_lock(hashtextextended('platform.owner_phone_changes:' || p_loja::text, 0));
+          -- A troca fez-se e o processo morreu antes de o anotar: o pedido acabou, e o dono pode precisar de outro.
+          UPDATE {PEDIDOS} v_pedido SET estado = 'feita', decidido_at = now()
+           WHERE tenant_id = p_loja AND estado = 'confirmada'
+             AND EXISTS (SELECT 1 FROM {TROCAS} c WHERE c.pedido = {PEDIDO_DA_TROCA} AND c.estado = 'feita');
           UPDATE {PEDIDOS} SET estado = 'caducada', decidido_at = now()
            WHERE tenant_id = p_loja AND estado IN ({VIVOS}) AND expira_em <= now();
+          -- Sem o pedido, ninguem conclui a troca dele, e ela segurava a que o dono pedisse no painel.
+          UPDATE {TROCAS} c SET estado = 'cancelada', decidido_at = now(), telefone_enc = NULL
+            FROM {PEDIDOS} v_pedido
+           WHERE v_pedido.tenant_id = p_loja AND v_pedido.estado = 'caducada' AND c.tenant_id = p_loja
+             AND c.pedido = {PEDIDO_DA_TROCA} AND c.estado IN ('pedida', 'pendente');
           IF NOT EXISTS (SELECT 1 FROM platform.onboarding_case c WHERE c.tenant_id = p_loja AND c.fase = 'activo') THEN
             RETURN 'recuperacao_sem_loja';
           ELSIF NOT EXISTS (SELECT 1 FROM platform.kyc_check k
@@ -214,11 +225,11 @@ def _abrir() -> None:
           INSERT INTO {PEDIDOS} (tenant_id, aberta_por, motivo, expira_em)
           VALUES (p_loja, v_operador, btrim(p_motivo), now() + {PRAZO_DAS_PESSOAS})
           ON CONFLICT (tenant_id) WHERE estado IN ({VIVOS}) DO NOTHING
-          RETURNING recovery_id INTO v_pedido;
-          IF v_pedido IS NULL THEN
+          RETURNING recovery_id INTO v_novo;
+          IF v_novo IS NULL THEN
             RETURN 'recuperacao_ja_aberta';
           END IF;
-          {_rasto("p_loja", "v_pedido", "'aberta'", "p_motivo")}
+          {_rasto("p_loja", "v_novo", "'aberta'", "p_motivo")}
           RETURN 'recuperacao_aberta';
         END $func$
         """

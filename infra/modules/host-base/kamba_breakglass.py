@@ -1730,7 +1730,9 @@ def _mostrar(o_que: str, linhas: list[dict]) -> list[str]:
                     "o numero antigo foi avisado, e correm as 72 horas" if l["avisado"]
                     else "falta sair o aviso ao numero antigo, e sem ele as 72 horas nao contam")
             if l["troca"] == "cancelada":
-                return "a troca foi cancelada: se foi o dono, pare o pedido; se nao foi, fale com ele antes de abrir outro"
+                return "a troca foi cancelada no painel: pare este pedido, e fale com o dono antes de abrir outro"
+            if l["troca"] == "feita":
+                return "feito: o dono ja entra com o numero novo, e pode abrir outro pedido se for preciso"
             if l["estado"] == "confirmada":
                 return "confirmado por duas pessoas; espera que o dono escreva as metades"
             return f"ja confirmou {l['primeira']} ({l['prova']}: {_limpo(l['nota'])}); falta outra pessoa" if l["primeira"] \
@@ -1829,9 +1831,11 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
                 letras = "".join(secrets.choice(LETRAS_DO_CODIGO) for _ in range(12))
                 metade = "-".join((letras[:4], letras[4:8], letras[8:]))
             if pedido.accao in ONDE_ESTA:
+                def procurar(lista: str) -> list:
+                    return [l for l in ler(lista) if alvo in (
+                        [str(d["id"]) for d in l["documentos"] or []] if pedido.accao == "abrir" else (str(l["id"]),))]
                 # O bilhete de quem perdeu o telemovel esta na outra lista.
-                achadas = [l for l in ler(ONDE_ESTA[pedido.accao]) + (ler("recuperacoes") if pedido.accao == "abrir" else []) if alvo in (
-                    [str(d["id"]) for d in l["documentos"] or []] if pedido.accao == "abrir" else (str(l["id"]),))]
+                achadas = procurar(ONDE_ESTA[pedido.accao]) or (procurar("recuperacoes") if pedido.accao == "abrir" else [])
                 if not achadas:
                     dizer(DESFECHOS[{"retidos": "nao_retido", "paradas": "nao_suspensa",
                                      "mortos": "desconhecida", "nomes": "nome_desconhecido",
@@ -1859,6 +1863,9 @@ def correr_pagamentos(sessao_aberta: Sessao, perguntar: Perguntar, saida=None) -
             detalhe = (getattr(falha, "stderr", "") or "").strip().splitlines()
             dizer(f"a base recusou, ou nao respondeu ({type(falha).__name__}). "
                   f"Veja com uma listagem se ficou feito. {detalhe[0] if detalhe else ''}")
+            if metade:
+                # So a base sabe se guardou o resumo, e a metade nao volta a aparecer.
+                dizer("Se `recuperacoes` mostrar que confirmou, a sua metade perdeu-se: pare o pedido e abra outro.")
             return 1
         dizer(DESFECHOS[desfecho].format(numero=numero, endereco=endereco, metade=metade))
         return 0 if desfecho in FEITOS else 1

@@ -158,13 +158,14 @@ async function tenantComDono(rotulo: string, numero: string): Promise<{ tenant: 
  * contadores, sobre o mesmo *pool* e o mesmo SMS falso. Duas réplicas não
  * partilham memória nenhuma — só a base.
  */
-function replica(sms: FakeSmsProvider, relogio: { agora: Date }) {
+function replica(sms: FakeSmsProvider, relogio: { agora: Date }, recuperacoes = false) {
   const avisos: { tenantId: string; destino: DestinoDoAviso; momento: MomentoDoAviso }[] = [];
   const contadores = new ContadoresEmMemoria();
   const troca = trocaPeloPool({
     pool,
     identidade,
     cifrar: CIFRA.telefone,
+    recuperacoes,
     relogio: () => relogio.agora,
     otp: (repositorio: RepositorioDeOtp) =>
       new Otp({
@@ -190,7 +191,7 @@ function montar() {
     return achado;
   };
   const { troca, avisos } = replica(sms, relogio);
-  return { troca, avisos, codigo, relogio, sms, outra: () => replica(sms, relogio).troca };
+  return { troca, avisos, codigo, relogio, sms, outra: () => replica(sms, relogio).troca, daKamba: replica(sms, relogio, true).troca };
 }
 
 const novo = (): Telefone => new Telefone(NUMERO_NOVO, [PEPPER]);
@@ -436,6 +437,14 @@ describe("KAM-545 — depois da troca, a entrada e do numero novo", () => {
     );
     // E a outra loja nao deu por nada.
     assert.deepEqual(await donos("+244 999 000 513"), [b.caso]);
+    assert.equal(await inscricao().trocouDesde(b.caso, new Date(0)), false);
+    // KAM-556: o corte das sessoes do painel fecha tambem a do registo, so na loja dele, e ao segundo inteiro.
+    const corte = Math.floor(em / 1000) + 60;
+    await admin.query("INSERT INTO platform.painel_revogacao (tenant_id, ate, expira_at) VALUES ($1, $2, now() + interval '1 day')", [a.tenant, corte]);
+    assert.deepEqual(
+      await Promise.all([corte * 1000 - 1, corte * 1000 + 999, corte * 1000 + 1000].map((t) => inscricao().trocouDesde(a.caso, new Date(t)))),
+      [true, true, false],
+    );
     assert.equal(await inscricao().trocouDesde(b.caso, new Date(0)), false);
   });
 
@@ -960,7 +969,7 @@ describe("KAM-556 — o dono que perdeu o telemovel, contra a base", () => {
   function porta(m: ReturnType<typeof montar>) {
     const aviso = { sai: true };
     return Object.assign(new RecuperacaoDoDono({
-      repositorio: recuperacoesNaBase(pool), troca: m.troca, relogio: () => m.relogio.agora,
+      repositorio: recuperacoesNaBase(pool), troca: m.daKamba, relogio: () => m.relogio.agora,
       hmacDaLoja: async () => LOJA_ANTIGA, avisar: async () => aviso.sai,
     }), { aviso });
   }
@@ -984,6 +993,7 @@ describe("KAM-556 — o dono que perdeu o telemovel, contra a base", () => {
     assert.equal((await linha(id)).avisado_em.getTime(), m.relogio.agora.getTime());
     assert.equal(await donoDoTenant(tenant), dono);
     m.relogio.agora = prazo;
+    assert.deepEqual(await m.troca.concluir(tenant, novo()), { estado: "recusada", veredicto: "sem_pedido" }, "o painel nao a conclui");
     assert.deepEqual(await p.avancar(...METADES.a, novo()), { estado: "feita" });
     assert.notEqual(await donoDoTenant(tenant), dono);
     assert.equal(await donoDoTenant(outraLoja), outroDono);

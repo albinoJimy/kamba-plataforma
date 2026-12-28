@@ -275,7 +275,13 @@ export interface VistaDaTroca {
   readonly prazo: Date;
   /** Pediu-a esta sessão? Só ela pode escrever o código do número novo (KAM-551). */
   readonly daqui: boolean;
+  /** Abriu-a a KAMBÁ, para um dono sem o telemóvel (KAM-556)? O painel só a pode cancelar. */
+  readonly daKamba: boolean;
 }
+
+/** Como uma troca que a KAMBÁ abriu diz de que pedido é: `recuperacao:<id>`, também na função `dono_recuperacao_parar`. */
+export const PREFIXO_DA_RECUPERACAO = "recuperacao:";
+const daKamba = (viva: { readonly pedido: string }): boolean => viva.pedido.startsWith(PREFIXO_DA_RECUPERACAO);
 
 /** Os HMAC de um telefone conferem com o guardado? O anel inteiro procura. */
 function confere(telefone: Telefone | null, guardado: string | null): boolean {
@@ -290,6 +296,7 @@ export class TrocaDeTelefone {
   readonly #avisar: AvisoDaTroca;
   readonly #relogio: () => Date;
   readonly #espera: number;
+  readonly #recuperacoes: boolean;
 
   constructor(portas: {
     readonly otp: OtpDaTroca;
@@ -298,7 +305,10 @@ export class TrocaDeTelefone {
     readonly avisar: AvisoDaTroca;
     readonly relogio?: () => Date;
     readonly esperaMs?: number;
+    /** Só a página do dono sem o telemóvel conclui as trocas da KAMBÁ: é ela que conta as 72 horas desde o aviso (KAM-556). */
+    readonly recuperacoes?: boolean;
   }) {
+    this.#recuperacoes = portas.recuperacoes ?? false;
     this.#otp = portas.otp;
     this.#contacto = portas.contacto;
     this.#repositorio = portas.repositorio;
@@ -311,7 +321,7 @@ export class TrocaDeTelefone {
   async estado(tenantId: string, pedido?: string): Promise<VistaDaTroca | null> {
     const viva = await this.#repositorio.viva(tenantId, this.#relogio());
     if (viva === null || (viva.estado !== "pedida" && viva.estado !== "pendente")) return null;
-    return { estado: viva.estado, prazo: viva.prazo, daqui: viva.pedido === pedido };
+    return { estado: viva.estado, prazo: viva.prazo, daqui: viva.pedido === pedido, daKamba: daKamba(viva) };
   }
 
   /**
@@ -333,7 +343,7 @@ export class TrocaDeTelefone {
     const agora = this.#relogio();
     if (numero === "antigo") {
       const viva = await this.#repositorio.viva(tenantId, agora);
-      if (viva === null || viva.estado !== "pendente") return { enviado: false, recusa: "sem_troca" };
+      if (viva === null || viva.estado !== "pendente" || daKamba(viva)) return { enviado: false, recusa: "sem_troca" };
       // O número antigo não pode ser o novo: um código ao mesmo número provava a
       // mesma posse duas vezes.
       if (confere(telefone, viva.telefoneHmac)) return { enviado: false, recusa: "numero" };
@@ -410,7 +420,7 @@ export class TrocaDeTelefone {
       return { estado: "pendente", prazo };
     }
 
-    if (viva === null || viva.estado !== "pendente") return { estado: "recusada", veredicto: "sem_pedido" };
+    if (viva === null || viva.estado !== "pendente" || daKamba(viva)) return { estado: "recusada", veredicto: "sem_pedido" };
     // Antes do código, para um engano não o gastar.
     if (!confere(novo, viva.telefoneHmac)) return { estado: "recusada", veredicto: "novo_diferente" };
     if (!confere(telefone, viva.antigoHmac)) return { estado: "recusada", veredicto: "numero" };
@@ -444,7 +454,9 @@ export class TrocaDeTelefone {
   async concluir(tenantId: string, novo: Telefone | null): Promise<DesfechoDaTroca> {
     const agora = this.#relogio();
     const viva = await this.#repositorio.viva(tenantId, agora);
-    if (viva === null || viva.estado !== "pendente") return { estado: "recusada", veredicto: "sem_pedido" };
+    if (viva === null || viva.estado !== "pendente" || daKamba(viva) !== this.#recuperacoes) {
+      return { estado: "recusada", veredicto: "sem_pedido" };
+    }
     if (viva.prazo.getTime() > agora.getTime()) return { estado: "recusada", veredicto: "cedo" };
     if (!confere(novo, viva.telefoneHmac)) return { estado: "recusada", veredicto: "novo_diferente" };
     const feita = await this.#repositorio.concluir({ tenantId, changeId: viva.changeId, relogio: this.#relogio });

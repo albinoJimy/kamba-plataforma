@@ -13,6 +13,7 @@ import json
 import re
 import uuid
 from pathlib import Path
+from unittest import mock
 
 import ligacao
 from tests.base import ComBase, alembic_ok
@@ -311,6 +312,40 @@ class TestDevolverALoja(ComBase):
         self.troca(loja, pedido, "feita")
         self.assertEqual(na_base(loja, PARAR, pedido, MOTIVO, "eva"), "recuperacao_fechada")
         self.assertEqual(self.linha(pedido), ("confirmada",))
+
+    def test_um_pedido_que_acabou_sem_ninguem_o_dizer_deixa_abrir_outro(self) -> None:
+        # O processo morreu entre a troca e o pedido: a consola di-lo, e o dono que volte a perder o numero tem outro.
+        loja, pedido, _, _ = self.confirmado()
+        self.troca(loja, pedido, "feita")
+        self.assertIn("feito: o dono ja entra", self.docs("eva", "recuperacoes")[1])
+        novo = self.pedido(loja)
+        self.assertEqual((self.linha(pedido), self.linha(novo)), (("feita",), ("aberta",)))
+        # Um que caducou larga a troca, que segurava a que o dono pedisse no painel. A de outra origem fica.
+        loja, pedido, _, _ = self.confirmado()
+        troca = self.troca(loja, pedido)
+        self.c.execute("UPDATE platform.owner_recovery SET expira_em = now() WHERE recovery_id = %s", (pedido,))
+        self.pedido(loja)
+        self.assertEqual(self.linha(pedido), ("caducada",))
+        self.c.execute("SELECT estado, telefone_enc FROM platform.owner_phone_changes WHERE change_id = %s", (troca,))
+        self.assertEqual(tuple(self.c.fetchone()), ("cancelada", None))
+
+    def test_a_metade_que_se_perdeu_diz_se(self) -> None:
+        """A base guardou, e a resposta nao chegou: a metade nao volta a aparecer, e a pessoa tem de saber o que fazer."""
+        loja, bilhete = self.loja()
+        pedido = self.pedido(loja)
+        self.ver("ana", bilhete)
+        certa = bg.Base.correr
+
+        def sem_resposta(base, sql, *resto, **nomeados):
+            lido = certa(base, sql, *resto, **nomeados)
+            if "dono_recuperacao_confirmar" in sql:
+                raise TimeoutError
+            return lido
+
+        with mock.patch.object(bg.Base, "correr", sem_resposta):
+            codigo, texto = self.docs("ana", f"confirmar-dono {pedido}", "presencial", NOTA)
+        self.assertEqual((codigo, "a sua metade perdeu-se: pare o pedido" in texto, re.findall(METADE, texto)), (1, True, []), texto)
+        self.assertEqual(self.linha(pedido, "primeira_por"), ("ana",))
 
     # ------------------------------------------------------------------ o que a base recusa, e quem pode
 

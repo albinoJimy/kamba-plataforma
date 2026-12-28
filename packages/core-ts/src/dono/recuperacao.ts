@@ -24,7 +24,7 @@ import type { Telefone } from "../inscricao/identificadores.ts";
 import type { ClienteSql } from "../tenant_guard/index.ts";
 import { comTenant } from "../tenant_guard/index.ts";
 import { numaLigacao, type PoolDeIdentidade } from "./sql.ts";
-import { ESPERA_DA_TROCA_MS, type EstadoDaTroca, type TrocaDeTelefone } from "./troca.ts";
+import { ESPERA_DA_TROCA_MS, PREFIXO_DA_RECUPERACAO, type EstadoDaTroca, type TrocaDeTelefone } from "./troca.ts";
 
 /** Quanto tempo o dono tem para voltar depois de as 72 horas passarem. ***Proposta***. */
 export const FOLGA_DA_RECUPERACAO_MS = 7 * 24 * 3_600_000;
@@ -41,7 +41,7 @@ export function resumoDaMetade(escrita: unknown): Uint8Array | null {
 
 /** Como uma troca diz de que pedido é. A função `dono_recuperacao_parar` da base monta a mesma chave. */
 export function pedidoDaRecuperacao(recoveryId: string): string {
-  return `recuperacao:${recoveryId}`;
+  return PREFIXO_DA_RECUPERACAO + recoveryId;
 }
 
 /** De que pedido se trata, e em que loja. */
@@ -110,8 +110,9 @@ export class RecuperacaoDoDono {
       if (prazo === null || prazo.getTime() > this.#relogio().getTime()) return { estado: "pendente", prazo };
       const feita = await this.#troca.concluir(r.tenantId, telefone);
       if (feita.estado === "feita") return this.#ficouFeita(r);
+      if (feita.estado === "recusada" && feita.veredicto === "novo_diferente") return { estado: "recusada", motivo: "novo" };
       // Entre a leitura e aqui, outra página fê-la, ou alguém a cancelou.
-      return { estado: "recusada", motivo: feita.estado === "recusada" && feita.veredicto === "novo_diferente" ? "novo" : "cancelada" };
+      return (await this.#repositorio.ler(r))?.troca?.estado === "feita" ? this.#ficouFeita(r) : { estado: "recusada", motivo: "cancelada" };
     }
     // Uma troca pedida no painel, por quem quer que fosse, não segura a que duas pessoas da KAMBÁ confirmaram.
     const pedido = pedidoDaRecuperacao(r.recoveryId);
@@ -124,10 +125,12 @@ export class RecuperacaoDoDono {
   async confirmar(uma: unknown, outra: unknown, telefone: Telefone, codigo: string): Promise<PassoDaRecuperacao> {
     const achada = await this.#achar(uma, outra);
     if (achada === null) return { estado: "recusada", motivo: "metades" };
-    const { r } = achada;
+    const { r, ponto } = achada;
+    // Repetir um código que já serviu, por a resposta se ter perdido, diz em que ponto está.
+    if (ponto.troca !== null && ponto.troca.estado !== "pedida" && ponto.troca.estado !== "expirada") return this.avancar(uma, outra, telefone);
     const desfecho = await this.#troca.verificar(pedidoDaRecuperacao(r.recoveryId), r.tenantId, telefone, codigo);
     if (desfecho.estado !== "pendente") return { estado: "recusada", motivo: "codigo" };
-    return { estado: "pendente", prazo: await this.#espera(r, achada.ponto, desfecho.prazo) };
+    return { estado: "pendente", prazo: await this.#espera(r, ponto, desfecho.prazo) };
   }
 
   async #achar(uma: unknown, outra: unknown): Promise<{ readonly r: Recuperacao; readonly ponto: PontoDaRecuperacao } | null> {
