@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.315 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.316 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -5868,8 +5868,8 @@ regista `cobranca_cancelada` e emite a tentativa seguinte. Um pagamento que cheg
 meio antigo. Nunca há duas cobranças activas (`payment_charges_activa_uq`). Depois do «paguei» ou do prazo já não se muda.
 
 O prazo da cobrança nova é o da primeira; perto do fim estica no máximo 15 minutos, contados uma vez só. Uma referência ainda
-a meio da emissão não se anula: o evento repete-se. Dinheiro que chegue a uma cobrança já anulada fica no *ledger* e dá o alerta
-`pay_pagamento_em_cobranca_anulada`: a encomenda continua por pagar, e decide uma pessoa.
+a meio da emissão não se anula: o evento repete-se. Dinheiro que chegue a uma cobrança já anulada paga a encomenda e dá o alerta
+`pay_pagamento_em_cobranca_anulada` (§3.192).
 
 **O que falta confirmar.** O pedido que anula uma referência no ProxyPay está **NÃO VERIFICADO** contra o serviço real.
 
@@ -7282,6 +7282,17 @@ estão em `tickets/KAM-547.md` e em `../docs/evidencia/KAM-547.md`.
 | A passagem para o número novo | `passarPara` | — | *proposta*. Sem outro código: o número provou a posse na troca. Só se havia um número provado antes, e só com o número da última troca. Faz-se quando a troca se conclui e, outra vez, quando o dono pede o código para entrar |
 | O que já se avisou | `owner_notices` desde a última troca | todas as da loja | *proposta*. O dono novo ouve falar do que se tinha dito ao número de antes. O intervalo e o tecto por dia continuam a ser da loja |
 
+### 3.192 Quem paga a referência antiga paga a encomenda (KAM-555)
+
+*Emenda 1.316, **proposta**.* Revisão `0196`: muda só o corpo de três funções, a `platform.next_state` e as duas que prendem uma cobrança enquanto se entrega. Substitui o fim do §3.101, que deixava a encomenda por pagar.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A cobrança anulada que afinal se pagou | `cancelada → paga`, por `pagamento_confirmado` com decisão `aceite` | — | *proposta*. Só com a conta, o valor e a referência certos, e a encomenda por cancelar. Com ela cancelada segue o `pagamento_duplicado` do KAM-399, e o COM abre a devolução |
+| O que ainda se podia pagar dela | `order.paid`, lido pelo `pay` | — | *proposta*. Anula a última cobrança, se estiver `emitida`. Repete-se enquanto o facilitador não responder |
+| A referência que devia ter acabado | `pay_pagamento_em_cobranca_anulada` | — | *proposta*. Alerta. O dinheiro está tratado: diz que o facilitador não cancela o que se lhe pede |
+| Paga por uma, com parte recebida de outra | `pay_paga_com_parte_recebida_noutra` | — | *proposta*. Alerta. A cobrança com a parte fica até ao prazo dela, e o COM pede então a devolução de cada parte, com o motivo `pagamento_duplicado`, e avisa com o `order.exception` |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7617,3 +7628,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.313 | Dezembro 2026 | **Emenda (*proposta*), KAM-551: a página da troca do número do dono.** §3.188 nova: a página no `GET /painel/telefone`, e o número novo que quem conclui tem de escrever. Sem DDL | Claude Code |
 | 1.314 | Dezembro 2026 | **Emenda (*proposta*), KAM-543: a sincronização do WhatsApp da loja acaba, e tem prazo.** §3.180 nova, com as cinco colunas da revisão `0184` na `channel_coexistence`, quem a abre, quando cada passo acaba e as duas séries. O `kamba_batch` ganha o `INSERT` por coluna nesta tabela e o `UPDATE` do `onboarding_guia.sincronizado`. | Equipa KAMBÁ (redigido por agente) |
 | 1.315 | Dezembro 2026 | **Emenda (*proposta*), KAM-540: solta-se um número errado em qualquer passo antes de a loja abrir.** §3.177: o `soltar` da `platform.revisao_caso_responder` vale também em `aguarda_catalogo` e `aguarda_teste`, e um teste anterior à ligação do número de agora deixa de contar. Os SMS `guia_reconectar` e `guia_sincronizacao_falhou` mandam o dono à página de registo. Só o corpo de uma função, na revisão `0195`. O número ficou reservado: as emendas entre esta e a anterior são de tickets noutros ramos. | Equipa KAMBÁ (redigido por agente) |
+| 1.316 | Dezembro 2026 | **Emenda (*proposta*), KAM-555: quem paga a referência antiga paga a encomenda.** §3.192 nova: a aresta `cancelada → paga`, o `order.paid` lido pelo `pay` e dois alertas. O §3.101 deixa de dizer que a encomenda fica por pagar. DDL na revisão `0196`, só o corpo de três funções. | Equipa KAMBÁ (redigido por agente) |

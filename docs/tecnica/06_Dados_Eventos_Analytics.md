@@ -142,7 +142,7 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 | `order.created` | COM (tool `criar_pedido`, idempotente) | PAY (emitir referência), AGR (avisa o dono; KAM-434), DAT. O COM reserva o stock na transacção que o emite, e não ao lê-lo | order | P1 | P |
 | `order.owner_confirmed` | COM (a loja aceitou a encomenda; KAM-432) | PAY (cobra) | order | P1 | P |
 | `order.payment_method_changed` | COM (o cliente muda o meio de pagamento; KAM-400) | PAY (anula a primeira cobrança e emite a segunda), DAT | order | P1 | P |
-| `order.paid` | COM, ao consumir `payment.confirmed` ou `payment.manual_confirmed` | AGR (avisa cliente e dono), REP (agenda review), DAT, GEO† (C) | order | P1 | P |
+| `order.paid` | COM, ao consumir `payment.confirmed` ou `payment.manual_confirmed` | AGR (avisa cliente e dono), PAY (anula a cobrança que ainda se possa pagar; KAM-555), REP (agenda review), DAT, GEO† (C) | order | P1 | P |
 | `order.expired` / `order.cancelled` | COM (scheduler de TTL 24–72 h / acção) | COM/stock (libertar), AGR, DAT | order | P1 | P |
 | `order.delivered` | COM (levantamento) / GEO (código de entrega, C) | REP, DAT, `ads` (D) | order | P1 | P |
 | `order.exception` / `order.refund_requested` | COM (pagamento tardio, pagamento a mais e aresta para `reembolso_pendente`; `03` §6.6) | HND (dono e ops: resolução manual e reembolso fora da plataforma, ADR-004), AGR (o artigo em falta, `v3`, KAM-406; os cancelamentos, `v4`, KAM-399; a mudança proposta e o prazo prolongado, `v5`, KAM-411), DAT | order | P1 | P |

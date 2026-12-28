@@ -288,6 +288,9 @@ SQL_NUMERARIO_DO_PEDIDO: Final = (
     "ORDER BY c.tentativa DESC LIMIT 1"
 )
 
+#: Fora destes, a encomenda ja se pagou.
+_POR_PAGAR_OU_FECHADA: Final = ("criada", "aguarda_pagamento", "pendente_confirmacao", "expirada", "cancelada")
+
 #: O dono do tenant, a quem a accao pertence. Um so: a `definir_dono` da `0070`.
 SQL_DONO_DO_TENANT: Final = (
     "SELECT contact_id FROM platform.contacts "
@@ -403,6 +406,8 @@ class NumerarioDoPedido:
     numero_publico: str
     pendente: Pendente | None
     pago: bool = False
+    #: O pedido pagou-se por outra cobranca (KAM-555): este dinheiro e a mais.
+    por_outra: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -739,6 +744,8 @@ def numerario_do_pedido(
         return None
     if cobranca == "paga":
         return NumerarioDoPedido(str(numero), None, pago=True)
+    if encomenda not in _POR_PAGAR_OU_FECHADA:
+        return NumerarioDoPedido(str(numero), None, pago=True, por_outra=True)
     aberta = (
         cobranca in ("emitida", "pendente_confirmacao")
         and encomenda in ("aguarda_pagamento", "pendente_confirmacao")

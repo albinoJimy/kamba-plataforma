@@ -561,16 +561,21 @@ class TestONumerario(_ComCursor):
                 )
 
     def test_o_que_ja_nao_se_recebe(self) -> None:
-        for cobranca, encomenda, pago in (
-            ("paga", "paga", True),
-            ("expirada", "expirada", False),
-            ("anulada", "cancelada", False),
-            ("emitida", "cancelada", False),
+        for cobranca, encomenda, pago, por_outra in (
+            ("paga", "paga", True, False),
+            ("paga", "reembolsada", True, False),
+            ("expirada", "expirada", False, False),
+            ("anulada", "cancelada", False, False),
+            ("emitida", "cancelada", False, False),
+            # KAM-555: pagou a referencia antiga, e esta anulou-se, ou ainda se vai anular.
+            ("cancelada", "paga", True, True),
+            ("emitida", "paga", True, True),
+            ("cancelada", "entregue", True, True),
         ):
             with self.subTest(cobranca=cobranca, encomenda=encomenda):
                 self.assertEqual(
                     self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, None, *MANUAL, None)),
-                    pm.NumerarioDoPedido(NUMERO, None, pago=pago),
+                    pm.NumerarioDoPedido(NUMERO, None, pago=pago, por_outra=por_outra),
                 )
 
     def test_o_que_nao_e_numerario_nao_e_daqui(self) -> None:
@@ -1108,6 +1113,16 @@ class TestODonoConfirma(unittest.TestCase):
                 self.assertEqual(porta.confirmacoes, [])
         _final, dito = self._turno(self._em_numerario(pago=True, aberto=False), f"{NUMERO} pago")
         self.assertEqual(dito, nos_do_dono.MSG_NUMERARIO_JA_PAGO.format(numero_publico=NUMERO))
+
+    def test_pago_por_outra_cobranca_manda_devolver_o_dinheiro(self) -> None:
+        """KAM-555: lia que o prazo passou e que o cliente tinha de fazer outro pedido, com o pedido pago."""
+        for texto in (f"{NUMERO} 25000", f"{NUMERO} pago"):
+            with self.subTest(texto):
+                porta = PortaEmMemoria([])
+                porta.em_numerario = {NUMERO: pm.NumerarioDoPedido(NUMERO, None, pago=True, por_outra=True)}
+                _final, dito = self._turno(porta, texto)
+                self.assertEqual(dito, nos_do_dono.MSG_PAGO_POR_OUTRA.format(numero_publico=NUMERO))
+                self.assertEqual(porta.confirmacoes, [])
 
     def test_o_retido_em_numerario_diz_o_que_fazer(self) -> None:
         porta = self._em_numerario()
