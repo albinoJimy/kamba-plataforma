@@ -33,6 +33,9 @@ A hora é a de Luanda. O nome é o do alerta em [`kamba.yml`](../../infra/compos
 
 Os valores são *proposta*, e estão em [`regras.ts`](../../services/onboarding-web/src/alertas/regras.ts). Cada SMS custa entre 13 e 420 Kz, conforme a rede (INDÍCIO, KAM-483).
 
+**O «desde» pode ser o do último reinício do Prometheus**, e não o da avaria: quando ele reinicia, um P1 aceso há dias parece
+novo e dá outro SMS, se o anterior saiu há mais de 30 min. Conta para os tectos.
+
 **«ULTIMO SMS» não quer dizer que acabou.** A partir daí, os alertas novos só se vêem no Alertmanager.
 
 ## 2. Os alertas deste caminho
