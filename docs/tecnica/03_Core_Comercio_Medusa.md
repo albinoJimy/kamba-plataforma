@@ -309,7 +309,6 @@ CREATE TABLE platform.tenants (
   zona                     text, plus_code text, plano                    text NOT NULL DEFAULT 'free',
   estado                   text NOT NULL DEFAULT 'onboarding'
                            CHECK (estado IN ('onboarding','ativo','restrito','suspenso','encerrado')),
-  medusa_sales_channel_id  text, medusa_merchant_id text,          -- sem uso desde o KAM-417, que as apaga
   chatwoot_account_id      integer, litellm_key_id text, fuso_horario             text NOT NULL DEFAULT 'Africa/Luanda',
   verificado_at            timestamptz, criado_at                timestamptz NOT NULL DEFAULT now(),
   deleted_at               timestamptz
@@ -371,7 +370,6 @@ CREATE TABLE platform.orders_mirror (
   origem                text NOT NULL DEFAULT 'pme' CHECK (origem IN ('pme','plataforma')),
   numero_publico        text NOT NULL,              -- curto, base32 sem ambiguos (ex.: K7H3Q9); tambem serve de referencia curta em PAY
   intent_key            text NOT NULL,              -- ver 6.3
-  medusa_order_id       text,                       -- sem uso desde o KAM-417, que a apaga
   estado                text NOT NULL DEFAULT 'criada'
                         CHECK (estado IN ('criada','aguarda_pagamento','pendente_confirmacao','paga','em_entrega',
                                           'entregue','expirada','cancelada','reembolso_pendente')),
@@ -425,7 +423,6 @@ CREATE INDEX stock_reservations_expiry_idx ON platform.stock_reservations (expir
 
 CREATE TABLE platform.offer_terms (                  -- termos comerciais por SKU (preco opaco e stock nao-garantido)
   tenant_id           uuid NOT NULL REFERENCES platform.tenants(id), sku                 text NOT NULL,
-  medusa_variant_id   text,                          -- sem uso desde o KAM-417, que a apaga
   preco_tipo          text NOT NULL CHECK (preco_tipo IN ('fixo','a_partir_de','sob_consulta')),
   preco_minor         bigint CHECK (preco_minor >= 0),    -- fixo: preco; a_partir_de: minimo; sob_consulta: NULL
   currency            char(3) NOT NULL DEFAULT 'AOA', preco_atualizado_at timestamptz, preco_valido_ate timestamptz,

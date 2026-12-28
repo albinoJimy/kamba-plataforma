@@ -44,6 +44,7 @@ from ..tls.preparacao import COLEGA, PRONTA, TEXTOS_DA_PREPARACAO, TIPO_DA_FALTA
 from . import handlers
 from .encomenda import LeituraDaEncomenda
 from .envelope import Envelope, ler_envelope
+from .fora_da_janela import com_modelo, modelo_dos_expirados
 from .notificacao import Notificacao
 from .turnos import Conversa
 
@@ -190,17 +191,6 @@ SQL_MENSAGEM_POR_RESPONDER: Final = f"""
     FROM platform.conversations c
    WHERE c.tenant_id = %s AND c.id = %s
 """
-
-#: Em que estados do pedido cada aviso continua a ser verdade. So os que nao se conferem ja no
-#: proprio texto (a referencia, a preparacao e a falta releem-se em `handlers`). Um tipo que nao
-#: esteja aqui sai como foi guardado.
-AINDA_E_VERDADE: Final[Mapping[str, tuple[str, ...]]] = {
-    "order.paid": ("paga", "em_entrega", "entrega_falhada", "entregue"),
-    "order.expired": ("expirada",),
-    "order.cancelled": ("cancelada",),
-    # A recusa da referencia: enquanto ninguem pagou, o cliente continua a precisar de o saber.
-    "payment.reference_failed": ("criada", "aguarda_pagamento", "expirada", "cancelada"),
-}
 
 #: Varios pedidos que expiraram, numa mensagem so (KAM-477). *Proposta*.
 TEXTO_DOS_EXPIRADOS: Final = "O prazo para pagar estes pedidos terminou, e os artigos deixaram de estar reservados:"
@@ -495,7 +485,7 @@ def _reler(aviso: Aviso, encomenda: LeituraDaEncomenda | None, accoes_de: Accoes
     """O que este aviso diz **agora**, ou o motivo por que se cala."""
     if aviso.envelope is None:
         return MOTIVO_SEM_ARQUIVO
-    estados = AINDA_E_VERDADE.get(aviso.tipo)
+    estados = handlers.AINDA_E_VERDADE.get(aviso.tipo)
     if aviso.tipo == TIPO_DO_COMPROVATIVO and encomenda is not None and encomenda.comprovativo is not None:
         # KAM-407: o COM so o da enquanto a venda vale, e entregue continua a valer.
         estados = None
@@ -587,6 +577,10 @@ def _juntar_os_expirados(envios: list[Envio], ordem: list[str]) -> list[Envio]:
         efeito=True,
         so_na_janela=True,
     )
+    # KAM-553: ligada, cada aviso ja traz a mensagem dele, e esta diz os numeros de todos.
+    modelo = None if de_um.so_na_janela or not de_um.parametros else modelo_dos_expirados(ditos, len(grupo))
+    if modelo is not None:
+        cliente = com_modelo(cliente, modelo)
     junto = Envio(
         leva.aviso,
         handlers.AccoesDoEvento(cliente=cliente, dono_por=leva.accoes.dono_por),

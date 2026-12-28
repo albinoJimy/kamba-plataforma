@@ -1244,10 +1244,18 @@ async function principal(): Promise<void> {
   // com o desfecho proprio, e nao pela `excepcao_nao_tratada` (KAM-322).
   sairQuandoCair(bd, "ligacao_da_base_caiu", log);
   await bd.connect();
-  const resolvedorBd = new Client({ connectionString: urlDoResolvedor, ...LIMITES_DA_ENTRADA });
+  const resolvedorBd = new Client({
+    connectionString: urlDoResolvedor,
+    ...LIMITES_DA_ENTRADA,
+    application_name: "worker-canal:entrada-resolvedor",
+  });
   sairQuandoCair(resolvedorBd, "ligacao_do_resolvedor_caiu", log);
   await resolvedorBd.connect();
-  const identidadeBd = new Client({ connectionString: urlDaIdentidade, ...LIMITES_DA_ENTRADA });
+  const identidadeBd = new Client({
+    connectionString: urlDaIdentidade,
+    ...LIMITES_DA_ENTRADA,
+    application_name: "worker-canal:entrada-identidade",
+  });
   sairQuandoCair(identidadeBd, "ligacao_da_identidade_caiu", log);
   await identidadeBd.connect();
 
@@ -1293,6 +1301,7 @@ async function principal(): Promise<void> {
               const deUmFicheiro = new Client({
                 connectionString: urlDaBase,
                 ...LIMITES_DO_CONSUMO,
+                application_name: "worker-canal:entrada-ficheiro",
               });
               deUmFicheiro.on("error", () => {});
               await deUmFicheiro.connect();
@@ -1311,7 +1320,11 @@ async function principal(): Promise<void> {
   // chega a **uma** réplica: ver a nota do `chr/activacao.ts`.
   const activacoes = criarTrabalhadores({
     ligar: async () => {
-      const cliente = new Client({ connectionString: urlDaBase, ...LIMITES_DO_CONSUMO });
+      const cliente = new Client({
+        connectionString: urlDaBase,
+        ...LIMITES_DO_CONSUMO,
+        application_name: "worker-canal:entrada-activacao",
+      });
       await cliente.connect();
       return cliente;
     },

@@ -73,6 +73,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_AVISOS_AO_DONO"
                   value: "ligada"
+                - name: "KAMBA_AVISOS_FORA_DA_JANELA"
+                  value: "ligada"
                 - name: "KAMBA_AVISO_AO_DONO_QUANDO_VOLTA"
                   value: "ligada"
                 - name: "KAMBA_CARRINHO_DE_VARIAS_LINHAS"

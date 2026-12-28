@@ -998,7 +998,13 @@ class TestDowngradeDa0003(unittest.TestCase):
         # revisoes acima dela descem e confirmam antes de esta recusar (a nota
         # acima), e a `0040` (KAM-090) tira a `tenants.primeira_activacao_at`
         # ao descer. Os valores das colunas que ficam e que nao podem mudar.
+        #
+        # Ha tambem as que **voltam**: a `0170` (KAM-417) apagou as `medusa_*`, e
+        # descer repoe-nas vazias. Exigem-se vazias, e saem da comparacao.
         depois = {tabela: self.linhas(tabela) for tabela in contagens}
+        voltam = {"medusa_merchant_id", "medusa_sales_channel_id"}
+        for linha in depois["tenants"]:
+            self.assertEqual({c: linha.pop(c) for c in voltam}, dict.fromkeys(voltam))
         recortado = {
             tabela: [
                 {coluna: valor for coluna, valor in linha.items()

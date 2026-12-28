@@ -217,7 +217,7 @@ async function envelhecer(...casos: string[]): Promise<void> {
 async function nasceu(m: Mundo, l: Loja): Promise<void> {
   const { rows } = await admin.query(
     `SELECT t.nome, t.tipo, t.estado, t.plano, t.litellm_key_id, t.chatwoot_account_id::int AS conta, a.account_id::int AS ligada,
-            t.medusa_merchant_id, (SELECT count(*)::int FROM platform.tenants x WHERE x.id = t.id) AS linhas
+            (SELECT count(*)::int FROM platform.tenants x WHERE x.id = t.id) AS linhas
        FROM platform.tenants t JOIN platform.handoff_accounts a ON a.tenant_id = t.id WHERE t.id = $1`, [l.tenant],
   );
   const valor = m.chaves.segredos[`KAMBA_SECRET_${nomeDaChave(l)}`];
@@ -225,7 +225,7 @@ async function nasceu(m: Mundo, l: Loja): Promise<void> {
   const conta = m.chatwoot.contas.find((c) => c.name === `kamba-${l.tenant}`)?.id;
   assert.deepEqual(rows, [{
     nome: "Loja da Ana", tipo: "pme", estado: "onboarding", plano: PLANO_INICIAL, litellm_key_id: resumoDaChave(valor),
-    conta, ligada: conta, medusa_merchant_id: null, linhas: 1,
+    conta, ligada: conta, linhas: 1,
   }]);
   assert.equal(m.contas(l), 1);
   assert.deepEqual(m.llm.de(l.tenant).map((k) => [k["token"], (k["metadata"] as { tenant_id: string }).tenant_id]), [

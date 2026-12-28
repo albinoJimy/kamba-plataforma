@@ -123,6 +123,8 @@ class TestAntivirus(unittest.TestCase):
         self.assertEqual(contentor["command"], ["sh", "/etc/kamba/antivirus/arranque.sh"])
         self.assertNotIn("args", contentor)
         self.assertNotIn("/var/lib/clamav", [m["mountPath"] for m in contentor["volumeMounts"]])
+        # O pedido de CPU e o peso dele quando o no esta cheio; o tecto e o do compose.
+        self.assertEqual((contentor["resources"]["requests"]["cpu"], contentor["resources"]["limits"]["cpu"]), ("500m", "1000m"))
 
 
 class TestSondaHttp(unittest.TestCase):

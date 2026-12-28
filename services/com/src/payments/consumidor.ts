@@ -79,7 +79,7 @@ async function principal(): Promise<void> {
   const urlDaOperacao = exigir(VARIAVEL_DA_OPERACAO);
   const urlDaFila = exigir(VARIAVEL_DA_FILA);
 
-  const operacao = new Client({ connectionString: urlDaOperacao });
+  const operacao = new Client({ connectionString: urlDaOperacao, application_name: `com:${qual}-operacao` });
   await operacao.connect();
   try {
     await exigirOrdemNosPagamentos(operacao);

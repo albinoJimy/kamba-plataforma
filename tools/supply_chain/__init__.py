@@ -16,6 +16,8 @@ que faltava para a cadeia de abastecimento ser fail-closed **no repositorio**:
               esta no repositorio;
 * `renovate`  a quarentena de versoes novas nao foi desligada;
 * `ci`        os workflows nao usam chaves estaticas;
+* `registo`   cada imagem do inventario existe no registo de onde vem. E a unica
+              que usa rede, e por isso corre a parte do `check`;
 * `canario`   a prova, **no gate**, de que cada verificacao falha perante o
               defeito: o repositorio e copiado, sofre uma mutacao de cada vez, e
               cada uma tem de dar vermelho pela regra certa.
