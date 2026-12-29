@@ -116,9 +116,9 @@ export function createApp(
     app.route("/", rotasDoPainel({ ...painel, casoDoRegisto: (cookie) => inscricao.registo.casoDaSessao(cookie), metricas: metricasDoPainel, log }));
   }
   // O dono que perdeu o telemóvel (KAM-556): sem sessão, e só com a troca montada.
+  if (recuperacao !== undefined) app.route("/", rotasDaRecuperacao({ ...recuperacao, log }));
   // KAM-576: a cópia dos dados que um cliente pediu na conversa. Só com a flag, e sem sessão: a chave é do pedido.
   if (copia !== undefined) app.route("/", rotasDaCopia({ ...copia, log }));
-  if (recuperacao !== undefined) app.route("/", rotasDaRecuperacao({ ...recuperacao, log }));
 
   return app;
 }

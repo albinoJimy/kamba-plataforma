@@ -1503,7 +1503,9 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.por_apagar"
 
   - id: vendedor_dados_copia
-    texto: "Aqui está a cópia dos dados que a loja tem sobre si: [endereço da cópia]\nO endereço abre durante cinco minutos e é só para si: não o envie a ninguém. Se passar do tempo, escreva outra vez «cópia dos meus dados»."
+    linhas:
+      - "Aqui está a cópia dos dados que a loja tem sobre si: [endereço da cópia]"
+      - "O endereço abre durante cinco minutos e é só para si: não o envie a ninguém. Se passar do tempo, escreva outra vez «cópia dos meus dados»."
     accao_seguinte: "abrir o endereço, ou escrever outra vez «cópia dos meus dados»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.copia"

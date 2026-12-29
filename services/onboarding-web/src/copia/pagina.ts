@@ -65,13 +65,53 @@ const NOMES_DOS_FICHEIROS: Readonly<Record<string, string>> = {
   media_documento: "Documento",
 };
 
+const NOMES_DOS_MEIOS: Readonly<Record<string, string>> = {
+  referencia: "por referência",
+  express_push: "no telemóvel",
+  manual: "por transferência",
+  cod: "em numerário",
+};
+/** Os de `payment_charges`, `quote_requests` e `bookings`. */
+const NOMES_DO_QUE_SE_PASSOU: Readonly<Record<string, string>> = {
+  iniciada: "por pagar",
+  emitida: "por pagar",
+  aguarda_cliente: "por pagar",
+  pendente_confirmacao: "à espera de confirmação da loja",
+  paga: "pago",
+  expirada: "fora do prazo",
+  falhada: "não se fez",
+  cancelada: "cancelado",
+  reembolso_pendente: "por devolver",
+  reembolsada: "devolvido",
+  pedido: "à espera da loja",
+  respondido: "respondido",
+  enviado: "respondido",
+  aguarda_janela: "respondido, por enviar",
+  expirado: "fora do prazo",
+  cancelado: "cancelado",
+  hold: "por confirmar",
+  confirmada: "confirmada",
+};
+const NOMES_DO_QUE_AUTORIZOU: Readonly<Record<string, string>> = {
+  transacao: "Tratar dos seus pedidos",
+  atendimento: "Responder às suas mensagens",
+  marketing: "Promoções e novidades",
+  analytics_agregado: "Contas gerais, sem dizer quem é",
+  melhoria_servico: "Melhorar o serviço",
+  sugestoes_patrocinadas: "Sugestões patrocinadas",
+  partilha_loja: "Partilhar os dados com a loja",
+  partilha_parceiros: "Partilhar os dados com parceiros",
+  partilha_estafeta: "Partilhar os dados com quem entrega",
+  notificacao_dono: "Avisar o dono da loja",
+};
+
 const quando = (v: unknown): string => {
   if (v === null || v === undefined) return "";
   const iso = v instanceof Date ? v.toISOString() : String(v);
   return `${dataEmLuanda(iso)} às ${horaEmLuanda(iso)}`;
 };
 const texto = (v: unknown): string => (v === null || v === undefined ? "" : escapar(typeof v === "object" ? JSON.stringify(v) : String(v)));
-const legivel = (v: unknown): string => texto(String(v ?? "").replaceAll("_", " "));
+const legivel = (v: unknown, nomes = NOMES_DO_QUE_SE_PASSOU): string => nomes[String(v)] ?? texto(String(v ?? "").replaceAll("_", " "));
 const valor = (v: unknown): string => (v === null || v === undefined ? "" : kz(BigInt(String(v))));
 const lista = (itens: readonly string[]): string => `<ul>${itens.map((i) => `<li>${i}</li>`).join("\n")}</ul>`;
 const linhaDe = (...partes: readonly string[]): string => partes.filter((p) => p !== "").join(". ");
@@ -85,7 +125,7 @@ const artigos = (v: unknown): string =>
 
 function encomenda(e: Linha): string {
   const pagamentos = (Array.isArray(e["pagamentos"]) ? (e["pagamentos"] as Linha[]) : []).map(
-    (p) => `Pagamento de ${valor(p["valor_minor"])}, por ${legivel(p["metodo"])}: ${legivel(p["estado"])}`,
+    (p) => `Pagamento de ${valor(p["valor_minor"])}, ${legivel(p["metodo"], NOMES_DOS_MEIOS)}: ${legivel(p["estado"])}`,
   );
   const outros = ["devolucoes", "artigos_em_falta", "pedidos_de_cancelamento", "entregas", "correccoes"].some((c) => Array.isArray(e[c]));
   return linhaDe(
@@ -106,7 +146,7 @@ export function paginaDaCopia(nonce: string, c: CopiaDosDados, chave: string): s
     ...moradas.map((m) => `Morada: ${[texto(m["bairro"]), texto(m["referencia"]), m["localizacao"] === null ? "" : "com a localização"].filter((p) => p !== "").join(", ")}`),
   ];
   const corpo = `<h1>Os meus dados</h1>
-<p>O que a loja ${escapar(c.loja)} tem sobre si, a ${quando(c.escrita_em)}. As horas são as de Luanda.</p>
+<p>O que ${escapar(c.loja)} tem sobre si, a ${quando(c.escrita_em)}. As horas são as de Luanda.</p>
 <form method="post" action="${CAMINHO_DA_COPIA}">
 <input type="hidden" name="chave" value="${escapar(chave)}">
 <input type="hidden" name="formato" value="ficheiro">
@@ -117,7 +157,7 @@ ${seccao("Pedidos e pagamentos", c.encomendas.map(encomenda))}
 ${seccao("Carrinhos", c.carrinhos.map((l) => linhaDe(quando(l["criado_at"]), artigos(l["artigos"]), `Total: ${valor(l["total_minor"])}`)))}
 ${seccao("Orçamentos", c.orcamentos.map((l) => linhaDe(quando(l["criado_at"]), texto(l["artigo"]), legivel(l["estado"]), valor(l["valor_minor"]))))}
 ${seccao("Marcações", c.marcacoes.map((l) => linhaDe(quando(l["inicio_at"]), texto(l["servico"]), legivel(l["estado"]))))}
-${seccao("O que autorizou", c.autorizacoes.map((l) => linhaDe(legivel(l["para"]), l["aceite"] === true ? "Aceitou" : "Recusou", quando(l["ocorrido_em"]))))}
+${seccao("O que autorizou", c.autorizacoes.map((l) => linhaDe(legivel(l["para"], NOMES_DO_QUE_AUTORIZOU), l["aceite"] === true ? "Aceitou" : "Recusou", quando(l["ocorrido_em"]))))}
 ${seccao("Ficheiros que mandou", c.ficheiros.map((l) => linhaDe(NOMES_DOS_FICHEIROS[String(l["tipo"])] ?? "Ficheiro", quando(l["criado_at"]))))}
 ${seccao("Mensagens", c.mensagens.map((l) => `<strong>${l["de"] === "cliente" ? "Escreveu" : "A loja respondeu"}</strong>, ${quando(l["em"])}: ${texto(l["texto"])}`))}
 ${c.mensagens.length === MAXIMO_DE_MENSAGENS ? "<p>Só estão aqui as mensagens mais recentes.</p>" : ""}

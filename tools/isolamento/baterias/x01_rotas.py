@@ -2055,6 +2055,8 @@ ROTAS_INTERNAS_DO_ENCERRAMENTO = (
     "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
     # KAM-402: o ficheiro que um cliente mandou. Tambem le o tenant do corpo, e corre sob a RLS dele.
     "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/comprovativo/ler",
+    # KAM-576: a copia dos dados de um cliente. Nao leva loja nenhuma: a chave e que a da.
+    "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/copia/ler",
     # KAM-531: os documentos de uma loja nova. O registo vem no cabecalho, e quem o tirou da sessao foi o publico.
     "rota:onboarding-web:lote/documentos/rotas:rotasDosDocumentos:POST:/interno/documentos/estado",
     "rota:onboarding-web:lote/documentos/rotas:id:POST:/interno/documentos/enviar",
@@ -2238,6 +2240,35 @@ registar_caso(
         com_idor=True,
         # A pagina e a mesma para todos, e nao pergunta nada a ninguem.
         aceitaveis_por_item={ROTAS_DA_RECUPERACAO[0]: (200,), ROTAS_DA_RECUPERACAO[1]: (401,)},
+        afirmacoes=_afirmacoes_dos_documentos,
+    ),
+    precisa="node",
+    origens=("corpo", "cabecalhos", "erro"),
+)
+
+
+# --------------------------- a copia dos dados de um cliente, no publico (KAM-576)
+#
+# As duas rotas do `services/onboarding-web/src/copia/rotas.ts`, com o `copiaDosDados` verdadeiro do lote. Nao ha
+# sessao: a pessoa sai da chave. Sem chave, com uma que nao existe, com a de B ja fora do prazo e com a loja de B
+# escrita no pedido, 404, e nenhuma ligacao com dados se abre (`portas=0`). Com a de A e a loja de B no pedido, so se
+# le a loja de A (`registo=da-sessao`: aqui, da chave).
+ROTAS_DA_COPIA = (
+    "rota:onboarding-web:copia/rotas:rotasDaCopia:GET:/os-meus-dados",
+    "rota:onboarding-web:copia/rotas:rotasDaCopia:POST:/os-meus-dados",
+)
+
+registar_caso(
+    id="X-01/ts/copia",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTAS_DA_COPIA,
+    fn=_caso_ts(
+        "copia",
+        ROTAS_DA_COPIA,
+        com_idor=True,
+        # A pagina com o botao e a mesma para todos, e nao pergunta nada a ninguem.
+        aceitaveis_por_item={ROTAS_DA_COPIA[0]: (200,), ROTAS_DA_COPIA[1]: (404,)},
         afirmacoes=_afirmacoes_dos_documentos,
     ),
     precisa="node",
