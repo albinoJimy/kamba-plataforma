@@ -8,10 +8,12 @@ import { test } from "node:test";
 import vm from "node:vm";
 
 import { ContadoresEmMemoria } from "@kamba/core-ts/inscricao";
+import { CAMINHO_DA_COPIA } from "@kamba/core-ts/resposta";
 
 import { rotasDaCopia, type OpcoesDaCopia } from "../src/copia/rotas.ts";
 import { ClienteDoLote, LoteIndisponivelError } from "../src/guia_pelo_lote.ts";
-import { NAO_INCLUIDO, type CopiaDosDados, type LerCopia } from "../src/lote/copia_dos_dados.ts";
+import { CAMINHO_DA_PAGINA, type CopiaDosDados, type LerCopia } from "../src/copia/contrato.ts";
+import { NAO_INCLUIDO } from "../src/lote/copia_dos_dados.ts";
 import { CABECALHO_DO_LOTE, CAMINHO_DA_COPIA_INTERNA, criarAppInterna } from "../src/lote/interno.ts";
 
 const CHAVE = "a".repeat(43);
@@ -140,3 +142,5 @@ test("KAM-576: a rota interna pede a credencial, e o cliente distingue o que nã
   const r = await certa.request(CAMINHO_DA_COPIA_INTERNA, { method: "POST", headers: { [CABECALHO_DO_LOTE]: "ensaio-kam-576-credencial-do-lote" }, body: "{}" });
   assert.equal(r.status, 400);
 });
+
+test("a página está no endereço que o envio escreve", () => assert.equal(CAMINHO_DA_PAGINA, CAMINHO_DA_COPIA));

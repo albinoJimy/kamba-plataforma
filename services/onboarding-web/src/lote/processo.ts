@@ -232,7 +232,7 @@ import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { umaLinhaPorFalha } from "./falhas.ts";
 import { comprovativoDoLote } from "./comprovativo.ts";
-import type { LerCopia } from "./copia_dos_dados.ts";
+import type { LerCopia } from "../copia/contrato.ts";
 import { AvisoDeSancaoPelaBase, AvisoPelaBase } from "./documentos/avisos.ts";
 import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./documentos/ciclo.ts";
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";

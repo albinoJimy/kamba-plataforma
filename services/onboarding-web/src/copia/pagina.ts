@@ -7,7 +7,7 @@
 import { CAMINHO_DA_COPIA, MINUTOS_DA_COPIA } from "@kamba/core-ts/resposta";
 
 import { pagina } from "../documentos/pagina.ts";
-import type { CopiaDosDados } from "../lote/copia_dos_dados.ts";
+import type { CopiaDosDados } from "./contrato.ts";
 import { dataEmLuanda, escapar, horaEmLuanda, kz, NOMES_DOS_ESTADOS } from "../painel/pagina.ts";
 
 const TITULO = "Os meus dados";

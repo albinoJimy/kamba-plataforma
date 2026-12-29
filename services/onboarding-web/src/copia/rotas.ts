@@ -19,11 +19,11 @@ import { Hono } from "hono";
 
 import type { Contadores } from "@kamba/core-ts/inscricao";
 import type { Logger } from "@kamba/core-ts/logger";
-import { CAMINHO_DA_COPIA, FORMA_DA_CHAVE } from "@kamba/core-ts/resposta";
+import { FORMA_DA_CHAVE } from "@kamba/core-ts/resposta";
 
-import type { LerCopia } from "../lote/copia_dos_dados.ts";
 import { cabecalhos } from "../pagina.ts";
 import { redeDoPedido } from "../painel/rotas_comum.ts";
+import { CAMINHO_DA_PAGINA, type LerCopia } from "./contrato.ts";
 import { paginaDaCopia, paginaParaAbrir, paginaSemCopia } from "./pagina.ts";
 
 export interface OpcoesDaCopia {
@@ -44,12 +44,12 @@ const JANELA_MS = 60_000;
 export function rotasDaCopia(o: OpcoesDaCopia): Hono {
   const app = new Hono();
 
-  app.get(CAMINHO_DA_COPIA, (c) => {
+  app.get(CAMINHO_DA_PAGINA, (c) => {
     const nonce = randomBytes(12).toString("hex");
     return c.html(paginaParaAbrir(nonce), 200, cabecalhos(nonce));
   });
 
-  app.post(CAMINHO_DA_COPIA, bodyLimit({ maxSize: 1_024 }), async (c) => {
+  app.post(CAMINHO_DA_PAGINA, bodyLimit({ maxSize: 1_024 }), async (c) => {
     const nonce = randomBytes(12).toString("hex");
     const recusar = (estado: 404 | 429 | 503) => c.html(paginaSemCopia(nonce, estado), estado, cabecalhos(nonce));
     const corpo = new URLSearchParams(await c.req.text());

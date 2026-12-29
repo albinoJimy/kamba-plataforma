@@ -167,7 +167,7 @@ import { socialPeloAgr } from "./painel/social.ts";
 import { ComprovativosNaBase } from "./painel/comprovativos.ts";
 import { contaBancariaPeloPool, type ContaBancariaDoPainel } from "./painel/conta_bancaria.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
-import { copiaLigada } from "./lote/copia_dos_dados.ts";
+import { copiaLigada } from "./copia/contrato.ts";
 import { segundaPessoaPeloPool, type SegundaPessoaDoPainel } from "./painel/segunda_pessoa.ts";
 import { RevogacoesEmMemoria, type Revogacoes } from "./painel/sessao.ts";
 import { goLiveDoPainel, testeDaActivacao } from "./painel/teste.ts";

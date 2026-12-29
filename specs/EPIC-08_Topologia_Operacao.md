@@ -5112,6 +5112,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_CARRINHO_GUARDADO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, o mesmo do `com` e do `agr`: liga-se nos três | — |
+| `onboarding-web` | `KAMBA_COPIA_DOS_DADOS` | Interruptor do KAM-576, que `prod` não liga; o mesmo do `agr` e do `onboarding-lote`: liga-se nos três | — |
 | `onboarding-web` | `COM_FICHA_DO_PRODUTO` | Bandeira do KAM-388, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_APROVACAO_DO_DONO` | Bandeira do KAM-432, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_CANCELAMENTO` | Bandeira do KAM-399, a mesma do `com`: liga-se nos dois | — |
@@ -5130,6 +5131,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `ONBOARDING_GWY_INTERNO_URL` | Idem | por decidir |
 | `onboarding-lote` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: regista o dono e a segunda pessoa que confirmam pagamentos | — |
 | `onboarding-lote` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |
+| `onboarding-lote` | `KAMBA_COPIA_DOS_DADOS` | Interruptor do KAM-576, que `prod` não liga; o mesmo do `agr` e do `onboarding-web` | — |
 | `onboarding-lote` | `KAMBA_COFRE_SEM_DONO` | Sem ela, a volta das credenciais sem dono só conta; `prod` recusa a revogação (KAM-514) | — |
 | `onboarding-lote` | `KAMBA_DOCUMENTOS_DA_LOJA` | Interruptor do KAM-531, que `prod` não liga; o mesmo nos dois processos do registo | — |
 | `onboarding-lote` | `KAMBA_DOCUMENTOS_PARECER` | Exige-a a de cima, em `prod`: a referência do parecer do KAM-104 | — |

@@ -73,7 +73,8 @@ import {
 } from "./lote/processo.ts";
 import { APAGAMENTOS, INTERVALO_DOS_APAGAMENTOS_MS, portasDosApagamentos } from "./lote/apagamentos.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
-import { copiaDosDados, copiaLigada } from "./lote/copia_dos_dados.ts";
+import { copiaLigada } from "./copia/contrato.ts";
+import { copiaDosDados } from "./lote/copia_dos_dados.ts";
 import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
 import { CONVERSAS_DO_ATENDIMENTO, conversasDoAtendimento, INTERVALO_DA_PURGA_DO_CHATWOOT_MS } from "./lote/conversas.ts";

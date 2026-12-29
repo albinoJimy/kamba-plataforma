@@ -47,7 +47,7 @@ import type { RespostaDoPedido } from "@kamba/core-ts/offboarding";
 
 import { CABECALHO_DO_LOTE, CAMINHO_DA_COPIA_INTERNA, CAMINHO_DO_COMPROVATIVO, CAMINHO_DO_ENCERRAMENTO, PREFIXO_DO_GUIA, type OperacaoDoGuia } from "./lote/interno.ts";
 import { type LerComprovativo, TIPOS_DO_COMPROVATIVO } from "./lote/comprovativo.ts";
-import type { CopiaDosDados, LerCopia } from "./lote/copia_dos_dados.ts";
+import type { CopiaDosDados, LerCopia } from "./copia/contrato.ts";
 import { EstadoDoEncerramentoError } from "./painel/rotas.ts";
 
 /** O tecto de cada pedido ao lote, em ms. ***Proposta***: uma operação é uma transacção curta. */

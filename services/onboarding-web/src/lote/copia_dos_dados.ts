@@ -19,11 +19,8 @@ import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 import { FORMA_DA_CHAVE, MINUTOS_DA_COPIA, resumoDaChave } from "@kamba/core-ts/resposta";
 import { comBatch, comTenant } from "@kamba/core-ts/tenant_guard";
 
+import type { CopiaDosDados, LerCopia, Linhas } from "../copia/contrato.ts";
 import { SQL_FICHAS } from "./apagamentos.ts";
-
-/** A mesma no AGR, que percebe o pedido, no `onboarding-web`, que serve a página, e aqui. */
-export const VARIAVEL_DA_COPIA = "KAMBA_COPIA_DOS_DADOS";
-export const copiaLigada = (env: Readonly<Record<string, string | undefined>>): boolean => env[VARIAVEL_DA_COPIA]?.trim() === "ligada";
 
 /** O máximo de mensagens que saem, das mais novas. ***Proposta***: a conversa dura 90 dias. */
 export const MAXIMO_DE_MENSAGENS = 5_000;
@@ -89,27 +86,6 @@ const SQL_DETALHES = `
   SELECT campo, valor_enc, dek_id, criado_at FROM platform.contact_details
    WHERE tenant_id = $1 AND contact_id = $2 AND estado = 'dado' ORDER BY campo, criado_at
 `;
-
-type Linhas = readonly Readonly<Record<string, unknown>>[];
-export interface CopiaDosDados {
-  readonly formato: 1;
-  readonly loja: string;
-  readonly escrita_em: string;
-  readonly contactos: { readonly telefones: readonly string[]; readonly dados: Linhas; readonly moradas: Linhas };
-  readonly encomendas: Linhas;
-  readonly carrinhos: Linhas;
-  readonly orcamentos: Linhas;
-  readonly marcacoes: Linhas;
-  readonly autorizacoes: Linhas;
-  readonly ficheiros: Linhas;
-  readonly mensagens: Linhas;
-  /** Havia mais mensagens do que as que aqui estão. */
-  readonly mensagens_cortadas: boolean;
-  readonly nao_incluido: readonly string[];
-}
-
-/** A cópia de quem tem esta chave, ou `null`: passou o prazo, houve outra depois, ou nunca existiu. */
-export type LerCopia = (chave: string) => Promise<CopiaDosDados | null>;
 
 interface Conjunto {
   connect(): Promise<ClienteDeIdentidade & { release(erro?: Error | boolean): void }>;

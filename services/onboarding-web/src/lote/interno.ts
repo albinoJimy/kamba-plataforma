@@ -88,7 +88,7 @@ import {
 import type { ClienteSql } from "@kamba/core-ts/tenant_guard";
 
 import type { LerComprovativo } from "./comprovativo.ts";
-import type { LerCopia } from "./copia_dos_dados.ts";
+import type { LerCopia } from "../copia/contrato.ts";
 import { rotasDosDocumentos } from "./documentos/rotas.ts";
 import type { DocumentosDoRegisto } from "./documentos/servico.ts";
 
