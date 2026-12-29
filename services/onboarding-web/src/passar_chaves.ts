@@ -172,15 +172,16 @@ export async function passar(chave: Chave, p: Portas, soContar: boolean, largar 
     await exigirPapel(sql, "kamba_identity");
     return passarPesquisa({ identidade, sql, lojas, kid, soContar, largar });
   }
-  const app = await p.ligar("ONBOARDING_APP_DB_URL");
-  await exigirPapel(app, "kamba_app");
+  // O `kamba_app` é de vários serviços e não escreve o telefone do dono: passa-o o papel que já troca o número (0205).
+  const sql = await p.ligar("ONBOARDING_IDENTITY_DB_URL");
+  await exigirPapel(sql, "kamba_identity");
   const daLoja =
     chave === "kek_telefone_do_caso"
-      ? await lerAnelDoTelefone(cofre).then((anel) => (tenantId: string) => passarTelefonesDoCaso({ sql: app as never, tenantId, anel, soContar }))
+      ? await lerAnelDoTelefone(cofre).then((anel) => (tenantId: string) => passarTelefonesDoCaso({ sql: sql as never, tenantId, anel, soContar }))
       : await cofre
           .getRing("kek_dados_do_caso")
           .then((valores) => anelDosDados("kek_dados_do_caso", valores))
-          .then((anel) => (tenantId: string) => passarDadosDoCaso({ sql: app as never, tenantId, anel, soContar }));
+          .then((anel) => (tenantId: string) => passarDadosDoCaso({ sql: sql as never, tenantId, anel, soContar }));
   let total = PASSAGEM_VAZIA;
   for (const loja of lojas) total = somarPassagens(total, await daLoja(loja));
   return total;

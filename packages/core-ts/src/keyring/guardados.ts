@@ -3,9 +3,9 @@
  *
  * ```text
  * passarContactosDoDono   owner_contacts.endereco_enc                      kek_contacto_dono      kamba_batch
- * passarTelefonesDoCaso   onboarding_case.phone_enc,                       kek_telefone_do_caso   kamba_app, uma loja
+ * passarTelefonesDoCaso   onboarding_case.phone_enc,                       kek_telefone_do_caso   kamba_identity, uma loja
  *                         owner_phone_changes.telefone_enc
- * passarDadosDoCaso       onboarding_case.nif_enc e email_enc              kek_dados_do_caso      kamba_app, uma loja
+ * passarDadosDoCaso       onboarding_case.nif_enc e email_enc              kek_dados_do_caso      kamba_identity, uma loja
  * ```
  *
  * O anel guarda duas versões. Sem isto, a segunda troca da `kek_telefone_do_caso` deixava os donos sem entrar no painel
@@ -16,7 +16,7 @@
  * ganha. **Abre tudo**, o que já está na actual incluído. Um criptograma que não abre conta-se e não se toca.
  *
  * As duas chaves do registo ficam onde o fundador as pôs, no `onboarding-web`, e nunca no processo de lote: por isso
- * correm como `kamba_app`, uma loja de cada vez, e a lista das lojas vem de fora.
+ * correm como `kamba_identity`, uma loja de cada vez, e a lista das lojas vem de fora.
  */
 
 import { Buffer } from "node:buffer";

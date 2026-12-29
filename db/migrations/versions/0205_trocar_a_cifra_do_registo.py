@@ -4,10 +4,11 @@ O `phone_enc`, o `nif_enc` e o `email_enc` escreviam-se uma vez, no `INSERT`, e 
 so o escreve o `kamba_identity`. O anel guarda duas versoes de cada chave: a segunda troca deixava ilegivel o
 telefone para onde vai o codigo de entrada do dono.
 
-O `kamba_app` recebe o `UPDATE` dessas colunas, dentro da RLS da loja. E o papel do `onboarding-web`, o unico
-processo com estas duas chaves (decisao do fundador de 2026-11-20): dar o `UPDATE` ao `kamba_batch` obrigava a
-levar-lhe a chave, que e o que essa decisao recusa. O criptograma esta preso a loja, ao registo e ao campo, e
-um copiado de outro sitio nao abre.
+Quem as passa e o `kamba_identity`, dentro da RLS da loja: e o papel que ja troca o numero do dono, e o
+`onboarding-web`, o unico processo com estas duas chaves (decisao do fundador de 2026-11-20), ja o tem. O
+`kamba_app`, que e de varios servicos, continua sem escrever nenhuma. Dar o `UPDATE` ao `kamba_batch` obrigava a
+levar-lhe a chave, que e o que essa decisao recusa. O criptograma esta preso a loja, ao registo e ao campo, e um
+copiado de outro sitio nao abre. Do registo, o `kamba_identity` le so estas colunas e as que dizem de quem sao.
 """
 
 from __future__ import annotations
@@ -22,14 +23,13 @@ depends_on = None
 fase = "expand"
 
 CASOS = "platform.onboarding_case"
-TROCAS = "platform.owner_phone_changes"
+CIFRAS = "phone_enc, nif_enc, email_enc"
 
 
 def upgrade() -> None:
-    op.execute(f"GRANT UPDATE (phone_enc, nif_enc, email_enc) ON {CASOS} TO kamba_app")
-    op.execute(f"GRANT UPDATE (telefone_enc) ON {TROCAS} TO kamba_app")
+    # O `telefone_enc` de uma troca ja o escreve o `kamba_identity`, desde a `0186`.
+    op.execute(f"GRANT SELECT (id, tenant_id, {CIFRAS}), UPDATE ({CIFRAS}) ON {CASOS} TO kamba_identity")
 
 
 def downgrade() -> None:
-    op.execute(f"REVOKE UPDATE (telefone_enc) ON {TROCAS} FROM kamba_app")
-    op.execute(f"REVOKE UPDATE (phone_enc, nif_enc, email_enc) ON {CASOS} FROM kamba_app")
+    op.execute(f"REVOKE SELECT (id, tenant_id, {CIFRAS}), UPDATE ({CIFRAS}) ON {CASOS} FROM kamba_identity")
