@@ -237,6 +237,7 @@ import { ASSINATURAS, AVISO_POR_DAR, ENTREGA, LIMPEZA, REGISTO_PARADO } from "./
 import { montarDocumentos, type MontagemDosDocumentos, type PortasDosDocumentos } from "./documentos/montagem.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { SEM_DONO } from "./cofre.ts";
+import { APAGAMENTOS } from "./apagamentos.ts";
 import { CONVERSAS_DO_ATENDIMENTO } from "./conversas.ts";
 import { PAGAMENTOS } from "./pagamentos.ts";
 import { ORCAMENTOS } from "./orcamentos.ts";
@@ -1499,6 +1500,7 @@ export function criarApp(
         SEM_DONO.exposicao() +
         // KAM-564: as lojas com conversas do Chatwoot fora do prazo.
         CONVERSAS_DO_ATENDIMENTO.exposicao() +
+        APAGAMENTOS.exposicao() +
         // KAM-533: as anomalias de pagamento por ver, e a hora das duas tarefas.
         PAGAMENTOS.map((m) => m.exposicao()).join("") +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.

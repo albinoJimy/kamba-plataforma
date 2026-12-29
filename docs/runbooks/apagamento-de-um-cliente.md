@@ -1,0 +1,70 @@
+# Runbook — o pedido de apagamento de um cliente não se aplica
+
+**Esboço** (KAM-576). A volta e os alertas têm ensaio; o procedimento **não foi ensaiado em `staging`**, e nenhum
+passo está ratificado.
+
+**Não leva número RB-K**, pela razão do [`orcamento-de-erro.md`](orcamento-de-erro.md): a série
+`RB-K01`–`RB-K10` é a lista fechada do [`docs/tecnica/09`](../tecnica/09_Topologia_Operacao_Escala.md)
+§13.
+
+| Campo | Valor |
+|---|---|
+| Cenário | Um cliente pediu na conversa que lhe apagassem os dados, e o pedido não fecha |
+| Severidade | P2 (*proposta*): nenhuma loja pára, mas o prazo dito ao cliente são trinta dias |
+| Quem age | Operação |
+| Alertas que apontam para aqui | `apagamento_a_falhar` (P2), um sítio falha há meia hora; `apagamento_atrasado` (P2), um pedido aberto há vinte dias; `apagamentos_por_medir` (P2), a volta não acaba há quinze minutos |
+| Estado | **Esboço** |
+
+## 1. Ver que pedidos estão abertos, e porquê
+
+```sql
+SELECT d.dsar_id, d.tenant_id, d.recebido_at, d.prazo_interno_at, d.estado, d.espera_motivo,
+       (SELECT string_agg(e.escopo, ',' ORDER BY e.escopo) FROM platform.erasure_ledger e WHERE e.dsar_id = d.dsar_id) AS feitos
+  FROM platform.dsar_requests d WHERE d.tipo = 'eliminacao' AND d.estado <> 'concluido' ORDER BY d.recebido_at;
+```
+
+| `espera_motivo` | O que quer dizer | O que fazer |
+|---|---|---|
+| vazio | ainda não lhe pegaram, ou está a andar | nada; a volta corre de 5 em 5 minutos |
+| `retencao_legal` | há uma retenção legal sobre o cliente, uma das fichas dele ou a loja | nada se apaga até ela ser levantada. Responder ao cliente é decisão de uma pessoa `(a confirmar por parecer)` |
+| `em_conversa` | a conversa ainda não parou: 10 minutos com o assistente, 24 horas com uma pessoa | se estiver assim há dias, resolver a conversa no Chatwoot. Aos 25 dias do pedido apaga-se na mesma |
+| `encomenda_por_acabar` | o contacto e a morada esperam por uma encomenda, uma devolução ou uma marcação | fechá-la. Aos 25 dias do pedido o contacto apaga-se na mesma: quem ainda tiver de a entregar aponta-o antes |
+| `pessoa_da_loja` | quem pediu é o dono, ou confirma pagamentos | não se apaga como cliente. Trata-se à mão, com a saída da loja ou da pessoa |
+| `falha` | um sítio falhou | §2 |
+
+## 2. Um sítio falha
+
+O registo do `onboarding-lote` diz qual, com `outcome` `apagamento_<sítio>_falhou` e a loja. Os outros sítios seguiram, e o que
+falhou repete-se em cada volta.
+
+| Sítio | Causa provável |
+|---|---|
+| `cofre` | a ligação do `kamba_identity` (`KAMBA_LOTE_IDENTITY_DB_URL`). Enquanto falhar, a conversa também não sai |
+| `sto` | o armazém de ficheiros não responde |
+| `chatwoot` | `sem_token_do_atendimento`: falta o *token* da loja ([`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md)); `RespostaInesperadaError`: o *token* já não é de um administrador; `ProvedorIndisponivelError`: não respondeu |
+| `agr`, `dat` | a base. Uma tabela nova que aponta para uma das que se apagam recusa o `DELETE` |
+
+`apagamento_pedido_falhou` com um erro do armazenamento é o registo de fora: sem ele escrito **nada se apaga**.
+
+Se só o `chatwoot` nunca fecha e não há erro, o Chatwoot aceitou os pedidos e não os cumpriu: quem apaga é a fila do
+`chatwoot-worker`. Vê se está de pé.
+
+## 3. A volta não acaba
+
+`outcome` `apagamento_volta_falhou`: a base não respondeu. No arranque, `apagamento_por_configurar` diz o que falta:
+`sem_chatwoot`, `sem_identidade` ou, em produção, `sem_registo_fora`. **Por configurar não dá alerta próprio**: a
+`apagamento_ligado` fica a 0, e o que avisa é o pedido com vinte dias.
+
+## 4. Ligar e desligar
+
+`KAMBA_APAGAR_A_PEDIDO` no `onboarding-lote`: só `ligada` a liga. **O que se apaga não volta.** Em produção está desligada, e
+ligá-la é decisão do fundador, com a `KAMBA_IDENTIFICACAO_DO_CLIENTE`: ligada só esta, os pedidos ficam registados e
+ninguém os aplica.
+
+Depois de repor uma cópia da base, desliga-a antes de arrancar e segue o anexo B do
+[`RB-K08`](RB-K08-base-de-dados-e-restauro.md).
+
+## 5. O que nunca se faz
+
+- Fechar um pedido à mão, ou escrever no `erasure_ledger`: é a prova, e a base recusa-a a quem não a deve escrever.
+- Apagar encomendas, pagamentos ou o comprovativo de um pagamento por causa de um pedido.

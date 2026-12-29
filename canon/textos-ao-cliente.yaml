@@ -1485,14 +1485,14 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.completos_sem_carrinho"
 
   - id: vendedor_dados_apagar
-    texto: "Quer apagar o nome, os contactos, o NIF e as observações que deu a esta loja? No próximo pedido volto a perguntar."
+    texto: "Quer que esta loja apague os seus dados? Saem o nome, os contactos, o NIF, a morada, as conversas, o carrinho e as imagens que mandou. Ficam as encomendas e os pagamentos, com os comprovativos, porque a loja tem de os guardar."
     accao_seguinte: "tocar em «Apagar os dados» ou em «Não apagar»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.apagar"
 
   - id: vendedor_dados_apagados
-    texto: "Apaguei o nome, os contactos, o NIF e as observações que deu a esta loja. O pedido de eliminação ficou registado, para a loja tratar do resto da informação que tem sua."
-    accao_seguinte: "pedir outra vez quando quiser"
+    texto: "O seu pedido ficou registado, e não precisa de fazer mais nada. Começamos a apagar quando esta conversa parar, e acabamos no prazo de trinta dias. Se tiver uma encomenda por acabar, o nome, os contactos e a morada ficam até ela acabar, sem passar desse prazo. Só demora mais se a lei obrigar a loja a guardar os dados. Se voltar a escrever, respondo na mesma."
+    accao_seguinte: "não precisa de fazer mais nada; se voltar a escrever, tem resposta"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.apagados"
 

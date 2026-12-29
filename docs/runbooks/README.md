@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.46 |
+| Versão | 1.47 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -238,6 +238,9 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `cofre_sem_dono_por_medir` | P3 | `credencial-sem-dono.md` | sim | KAM-514. Não é do §9.2; as 13 h são *proposta* |
 | `conversas_do_chatwoot_fora_do_prazo` | P3 | `conversas-fora-do-prazo.md` | sim | KAM-564. Não é do §9.2; a severidade e as 13 h são *proposta* |
 | `conversas_do_chatwoot_por_medir` | P3 | `conversas-fora-do-prazo.md` | sim | KAM-564. Não é do §9.2; as 13 h são *proposta* |
+| `apagamento_a_falhar` | P2 | `apagamento-de-um-cliente.md` | sim | KAM-576. Não é do §9.2; a severidade e a meia hora são *proposta* |
+| `apagamento_atrasado` | P2 | `apagamento-de-um-cliente.md` | sim | KAM-576. Não é do §9.2; os 20 dias são os do KAM-070 |
+| `apagamentos_por_medir` | P2 | `apagamento-de-um-cliente.md` | sim | KAM-576. Não é do §9.2; os 15 min são *proposta* |
 | `registo_por_decidir_parado` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; o dia é *proposta*, e conta horas de relógio |
 | `registo_aviso_por_dar` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; a hora é *proposta* |
 | `antivirus_assinaturas_antigas` | P2 | `registo-por-decidir.md` | sim | KAM-531. Não é do §9.2; a semana é *proposta* |
@@ -408,3 +411,4 @@ procedimento.
 | 1.44 | Dezembro 2026 | **KAM-564**: as duas regras das conversas do Chatwoot fora do prazo, com o [`conversas-fora-do-prazo.md`](conversas-fora-do-prazo.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.45 | Dezembro 2026 | **KAM-571**: as três regras do tecto do modelo por loja, no `RB-K03`. | Equipa KAMBÁ (redigido por agente) |
 | 1.46 | Dezembro 2026 | **KAM-571**: o `orcamento_do_modelo_esgotado` passa a P1. | Equipa KAMBÁ (redigido por agente) |
+| 1.47 | Dezembro 2026 | **KAM-576**: as três regras do apagamento a pedido de um cliente, com o [`apagamento-de-um-cliente.md`](apagamento-de-um-cliente.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |

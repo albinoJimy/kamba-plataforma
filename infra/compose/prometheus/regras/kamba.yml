@@ -856,6 +856,41 @@ groups:
           resumo: Ninguem confirma ha mais de treze horas que as conversas antigas do Chatwoot se apagam.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/conversas-fora-do-prazo.md
 
+      # ---------------------------------- o apagamento a pedido de um cliente (KAM-576)
+      #
+      # A volta corre de 5 em 5 minutos e repete o que falhou: a meia hora sao seis tentativas. Os vinte dias sao o
+      # `ALERTA_AOS_DIAS` do KAM-070, e contam tambem com o interruptor desligado e com uma retencao legal. As horas
+      # sao *proposta*.
+      - alert: apagamento_a_falhar
+        expr: 'max by (escopo) (apagamento_falhas) > 0'
+        for: 30m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Os dados de um cliente que pediu para sair falham a apagar-se num dos sitios.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
+
+      - alert: apagamento_atrasado
+        expr: 'max(apagamento_pedidos_atrasados) > 0'
+        for: 15m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: "Um pedido de apagamento de um cliente esta aberto ha vinte dias, e o prazo sao trinta."
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
+
+      - alert: apagamentos_por_medir
+        expr: 'max(apagamento_ligado) == 1 and on() absent_over_time(apagamento_pedidos_atrasados[15m])'
+        for: 5m
+        labels:
+          severity: P2
+          componente: com
+        annotations:
+          resumo: Ninguem confirma ha quinze minutos que os pedidos de apagamento se aplicam.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/apagamento-de-um-cliente.md
+
       # ---------------------------------- a verificacao dos pagamentos (KAM-533)
       #
       # As series leem-se da base no `onboarding-lote`, e por isso tambem veem a tarefa que deixou de correr. A anomalia

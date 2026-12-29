@@ -470,14 +470,15 @@ class TestApagar(ComDados):
         super().setUp()
         self.com.ficha = {"nome": ("dado", NOME), "numero": ("whatsapp", None)}
 
-    def test_pergunta_antes_e_apaga_com_o_toque(self) -> None:
+    def test_pergunta_antes_e_regista_o_pedido_com_o_toque(self) -> None:
         self.escreve("apaguem os meus dados")
         # A primeira mensagem de uma conversa leva a apresentacao por cima.
         self.assertTrue(self.texto.endswith(T["apagar"]))
         self.assertEqual(self.botoes, (BOTAO_APAGAR_DADOS, BOTAO_NAO_APAGAR_DADOS))
         self.assertTrue(self.com.ficha)
         self.toca(BOTAO_APAGAR_DADOS)
-        self.assertEqual((self.texto, self.com.ficha, self.pedidos_de_eliminacao), (T["apagados"], {}, 1))
+        self.assertEqual((self.texto, self.pedidos_de_eliminacao, self.com.quantas(APAGAR)), (T["apagados"], 1, 0))
+        self.assertTrue(self.com.ficha, "quem apaga e o lote, que ve a retencao legal e a encomenda (KAM-576)")
 
     def test_por_escrito_sim_e_nao(self) -> None:
         self.escreve("quero eliminar o meu nome")
@@ -486,7 +487,7 @@ class TestApagar(ComDados):
         self.assertTrue(self.com.ficha)
         self.escreve("quero eliminar o meu nome")
         self.escreve("sim")
-        self.assertEqual((self.texto, self.com.ficha), (T["apagados"], {}))
+        self.assertEqual((self.texto, self.pedidos_de_eliminacao), (T["apagados"], 1))
 
     def test_o_turno_repetido_volta_a_dizer_que_apagou(self) -> None:
         self.escreve("apaguem os meus dados")
@@ -499,12 +500,11 @@ class TestApagar(ComDados):
         self.lote("apaguem os meus dados", "a que horas fecham?")
         self.assertTrue(self.texto.endswith(f"{T['outra_mensagem']}\n{T['apagar']}"), self.texto)
 
-    def test_o_com_em_baixo_nao_diz_que_apagou(self) -> None:
-        self.com.caidas = {APAGAR}
-        self.toca(BOTAO_APAGAR_DADOS)
+    def test_a_base_em_baixo_nao_diz_que_ficou_registado(self) -> None:
+        with mock.patch("kamba_agr.dados_do_cliente.com_tenant", side_effect=OSError("base")):
+            self.toca(BOTAO_APAGAR_DADOS)
         self.assertTrue(self.texto.endswith(T["por_apagar"]))
         self.assertEqual(self.botoes, (BOTAO_HUMANO,))
-        self.assertEqual(self.pedidos_de_eliminacao, 1, "o pedido fica registado")
 
 
 class TestAPorta(unittest.TestCase):
@@ -533,13 +533,13 @@ class TestAPorta(unittest.TestCase):
             with self.subTest(valor=valor), self.assertRaises(DadosPorTratar):
                 self.porta(valor).falta(**self.QUEM)
 
-    def test_o_pedido_em_curso_apaga_a_ficha_na_mesma(self) -> None:
+    def test_o_pedido_que_ja_estava_em_curso_nao_e_um_erro(self) -> None:
         porta = self.porta({"apagados": 2})
         with mock.patch("kamba_agr.dados_do_cliente.com_tenant", side_effect=PedidoEmCurso("eliminacao", "eliminacao")):
             porta.apagar(**self.QUEM)
-        self.cliente.chamar.assert_called_once()
+        self.assertEqual(self.avisos, [])
 
-    def test_sem_o_pedido_registado_nao_se_apaga(self) -> None:
+    def test_sem_o_pedido_registado_diz_se_que_falhou(self) -> None:
         porta = self.porta({"apagados": 2})
         with mock.patch("kamba_agr.dados_do_cliente.com_tenant", side_effect=OSError("base")):
             with self.assertRaises(DadosPorTratar):

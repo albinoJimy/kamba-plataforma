@@ -144,7 +144,7 @@ class TestGuardar(ComDados):
         codigo, _ = self.chamar("save-customer-detail", {
             "contact_id": primeiro, "campo": "nome", "resposta": "dado", "valor": "Outro"})
         self.assertEqual(codigo, 404)
-        self.assertEqual(self.apagar(), 0)
+        self.assertEqual(self.apagar(so_observacoes=True), 0)
         self.tenant = loja
         self.assertEqual(len(self.linhas()), 1)
 
@@ -223,38 +223,12 @@ class TestEncomenda(ComDados):
 
 
 class TestApagar(ComDados):
-    def test_apaga_tudo_o_que_deu_tambem_o_da_encomenda(self) -> None:
-        self.ligar_na_loja(OBSERVACOES)
+    def test_a_ficha_inteira_ja_nao_sai_por_aqui(self) -> None:
+        """KAM-576. Saia sem ver a retencao legal nem a encomenda por entregar; apaga-a o lote, pelo pedido."""
         self.guardar("nome", NOME)
-        self.guardar("numero", resposta="whatsapp")
-        self.guardar("observacoes", "tocar")
-        encomenda = self.encomendar()
-        self.assertEqual(self.apagar(), 3)
-        self.assertEqual((self.linhas(), self.apagar()), ([], 0))
-        self.assertIsNone(self.do_dono(encomenda)[1]["valor"]["dados"])
-        self.assertIn("nome", self.falta())
-
-    def test_acaba_o_prazo_das_imagens_que_o_cliente_mandou(self) -> None:
-        """KAM-384. A purga da noite leva-as; largar so as observacoes nao lhes toca."""
-        canal = factories.canal(self.cursor, self.tenant)
-        self.cursor.execute(
-            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id) VALUES (%s, %s, %s)",
-            (self.tenant, self.contacto, canal))
-        self.cursor.execute(
-            "INSERT INTO platform.media_assets (tenant_id, contact_id, conversation_id, wamid, media_id, classe, "
-            " estado, retain_until) SELECT tenant_id, contact_id, id, 'wamid.' || id, 'm', 'media_imagem', 'pendente', "
-            " now() + interval '90 days' FROM platform.conversations WHERE tenant_id = %s AND contact_id = %s",
-            (self.tenant, self.contacto))
-        self.assertEqual(self.cursor.rowcount, 1)
-        por_acabar = (
-            "SELECT count(*) FROM platform.media_assets WHERE tenant_id = %s AND contact_id = %s "
-            " AND retain_until > now()", (self.tenant, self.contacto))
-        self.apagar(so_observacoes=True)
-        self.cursor.execute(*por_acabar)
-        self.assertEqual(self.cursor.fetchone()[0], 1)
-        self.apagar()
-        self.cursor.execute(*por_acabar)
-        self.assertEqual(self.cursor.fetchone()[0], 0)
+        for corpo in ({}, {"so_observacoes": False}):
+            self.assertEqual(self.chamar("delete-customer-details", {"contact_id": self.contacto, **corpo})[0], 400)
+        self.assertEqual([l[0] for l in self.linhas()], ["nome"])
 
     def test_largar_so_as_observacoes_deixa_o_resto(self) -> None:
         self.ligar_na_loja(OBSERVACOES)
@@ -273,7 +247,7 @@ class TestTransitoria(ComDados):
 
     def test_as_tres_rotas_falham_e_nada_se_escreve(self) -> None:
         dado = {"campo": "nome", "resposta": "dado", "valor": NOME}
-        for rota, corpo in (("customer-details", {}), ("save-customer-detail", dado), ("delete-customer-details", {})):
+        for rota, corpo in (("customer-details", {}), ("save-customer-detail", dado), ("delete-customer-details", {"so_observacoes": True})):
             codigo, lido = self.chamar(rota, {"contact_id": self.contacto, **corpo})
             self.assertEqual((codigo, lido.get("erro")), (503, "UPSTREAM_DOWN"), rota)
         self.assertEqual(self.linhas(), [])
@@ -291,38 +265,27 @@ class TestDesligada(ComDados):
 
 
 class TestPedidoDeEliminacao(ComDados):
-    """A porta do AGR contra a base e o COM: o pedido fica registado e a ficha apagada."""
+    """A porta do AGR contra a base e o COM: o pedido fica registado, e quem apaga e o lote (KAM-576)."""
 
-    def test_o_pedido_do_cliente_apaga_e_regista_uma_vez(self) -> None:
+    def test_o_pedido_do_cliente_regista_se_uma_vez_e_nada_se_apaga_ainda(self) -> None:
         from kamba_agr.dados_do_cliente import DadosDoCliente, DadosPorTratar
 
         self.guardar("nome", NOME)
-        ensaio = self
-
-        class Cliente:
-            def chamar(self, rota, ctx, corpo, _tecto):
-                codigo, lido = ensaio.chamar(rota.rpartition("/")[2], corpo)
-                if codigo != 200:
-                    raise RuntimeError(str(codigo))
-                return lido["valor"]
-
-        porta = DadosDoCliente(Cliente(), abrir_ligacao=lambda: ligacao.ligar("app"))
+        porta = DadosDoCliente(None, abrir_ligacao=lambda: ligacao.ligar("app"))
         quem = {"tenant_id": self.tenant, "contact_id": self.contacto, "turn_id": uuid.uuid4().hex}
         for _ in range(2):
             porta.apagar(**quem)
-        self.assertEqual(self.linhas(), [])
+        self.assertEqual(len(self.linhas()), 1)
         self.cursor.execute(
             "SELECT tipo, estado FROM platform.dsar_requests WHERE tenant_id = %s AND contact_id = %s", (self.tenant, self.contacto))
         self.assertEqual([tuple(x) for x in self.cursor.fetchall()], [("eliminacao", "recebido")])
         self.cursor.execute(
             "SELECT count(*) FROM platform.events_outbox WHERE tenant_id = %s AND tipo = 'privacy.erasure_requested'", (self.tenant,))
         self.assertEqual(self.cursor.fetchone()[0], 1)
-        # A base em baixo: nada se apaga, e nada se diz por feito.
-        self.guardar("nome", NOME)
+        # A base em baixo: nada se diz por feito.
 
         def cair():
             raise OSError("base em baixo")
 
         with self.assertRaises(DadosPorTratar):
-            DadosDoCliente(Cliente(), abrir_ligacao=cair).apagar(**quem)
-        self.assertEqual(len(self.linhas()), 1)
+            DadosDoCliente(None, abrir_ligacao=cair).apagar(**quem)

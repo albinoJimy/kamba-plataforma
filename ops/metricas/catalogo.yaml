@@ -747,6 +747,47 @@ metricas:
     ajuda: 1 se este ambiente apaga as conversas paradas do Chatwoot.
     etiquetas: []
 
+  # ------------------------------------- o apagamento a pedido de um cliente (KAM-576)
+  - nome: apagamento_pedidos_por_fechar
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/apagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Pedidos de apagamento de clientes por fechar, pelo que os segura.
+    etiquetas: [motivo]
+
+  - nome: apagamento_pedidos_atrasados
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/apagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Pedidos de apagamento por fechar ha 20 dias ou mais.
+    etiquetas: []
+
+  - nome: apagamento_falhas
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/apagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Pedidos de apagamento em que um sitio falhou na ultima volta.
+    etiquetas: [escopo]
+
+  - nome: apagamento_ligado
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/apagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se este ambiente aplica os pedidos de apagamento.
+    etiquetas: []
+
+  - nome: apagamento_registo_fora
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/apagamentos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se o registo do que se apagou se guarda tambem fora do servidor.
+    etiquetas: []
+
   # ------------------------------------- a verificacao dos pagamentos (KAM-533)
   - nome: pay_anomalias_graves_por_ver
     tipo: gauge

@@ -952,7 +952,7 @@ describe("KAM-394 — comSelo e comAbertura: os dados do cliente com a chave do 
 });
 
 describe("KAM-384 — as imagens que o contacto mandou", () => {
-  test("seguem o contacto que fica na fusão, e apagá-lo acaba-lhes o prazo; a foto do catálogo fica", async () => {
+  test("seguem o contacto que fica na fusão, e apagá-lo não lhes toca: são do pedido (KAM-576)", async () => {
     const tenant = await novoTenant("midia-apagar");
     const canal = await criarCanal(admin, tenant);
     const [bsuid, telefone] = [bsuidDeEnsaio(), telefoneDeEnsaio()];
@@ -989,9 +989,9 @@ describe("KAM-384 — as imagens que o contacto mandou", () => {
       [tenant],
     );
     assert.deepEqual(depois, [
-      { wamid: "a", contact_id: fundido.contactId, acabou: true },
+      { wamid: "a", contact_id: fundido.contactId, acabou: false },
       { wamid: "alheia", contact_id: outro.contactId, acabou: false },
-      { wamid: "b", contact_id: fundido.contactId, acabou: true },
+      { wamid: "b", contact_id: fundido.contactId, acabou: false },
       { wamid: "catalogo", contact_id: fundido.contactId, acabou: false },
     ]);
   });

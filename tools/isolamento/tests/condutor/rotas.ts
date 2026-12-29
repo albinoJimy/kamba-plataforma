@@ -2137,7 +2137,7 @@ function operacoesDeEnsaioDoCom(
     async guardar(ctx: unknown) {
       return servir("guardarDado", ctx, valorDeA({ guardado: true }));
     },
-    async apagar(ctx: unknown) {
+    async largarObservacoes(ctx: unknown) {
       return servir("apagarDados", ctx, valorDeA({ apagados: 0 }));
     },
   };
@@ -2420,7 +2420,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/drop-cart") return { contact_id: CONTACTO_DE_A, guardado_id: ORDER_DE_A };
     if (rota === "/internal/customer-details") return { contact_id: CONTACTO_DE_A };
     if (rota === "/internal/save-customer-detail") return { contact_id: CONTACTO_DE_A, campo: "nome", resposta: "dado", valor: "Ana de Ensaio" };
-    if (rota === "/internal/delete-customer-details") return { contact_id: CONTACTO_DE_A, so_observacoes: false };
+    if (rota === "/internal/delete-customer-details") return { contact_id: CONTACTO_DE_A, so_observacoes: true };
     if (rota === "/internal/save-delivery-address") {
       return { contact_id: CONTACTO_DE_A, zona_id: ORDER_DE_A, referencia: "casa de A" };
     }
@@ -2519,7 +2519,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/drop-cart") return { contact_id: contactoDeB, guardado_id: ORDER_DE_A };
     if (rota === "/internal/customer-details") return { contact_id: contactoDeB };
     if (rota === "/internal/save-customer-detail") return { contact_id: contactoDeB, campo: "observacoes", resposta: "dado", valor: canario };
-    if (rota === "/internal/delete-customer-details") return { contact_id: contactoDeB, so_observacoes: false };
+    if (rota === "/internal/delete-customer-details") return { contact_id: contactoDeB, so_observacoes: true };
     if (rota === "/internal/save-delivery-address") {
       return { contact_id: contactoDeB, zona_id: ORDER_DE_A, morada_id: null, bairro: canario, referencia: canario };
     }

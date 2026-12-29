@@ -204,6 +204,17 @@ diferencas:
     credor: KAM-564
   - eixo: variavel
     nomes:
+      - "onboarding-lote:KAMBA_APAGAR_A_PEDIDO"
+    difere: valor diferente
+    staging: "ligada"
+    producao: "desligada"
+    estado: em_falta
+    razao: >-
+      KAM-576: aplicar aos seis sítios o pedido de apagamento de um cliente. Ligada só em `staging`: apagar não se
+      desfaz. Faltam o fornecedor da cópia (KAM-575) e a ordem do fundador para produção.
+    credor: KAM-576
+  - eixo: variavel
+    nomes:
       - "onboarding-lote:KAMBA_PROVISIONAMENTO"
     difere: valor diferente
     staging: "ligado"

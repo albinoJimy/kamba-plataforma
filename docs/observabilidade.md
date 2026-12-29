@@ -348,3 +348,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.50 | Dezembro 2026 | **KAM-544**: o `onboarding-lote` serve a `guia_pagamento_por_fechar_age_seconds`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.51 | Dezembro 2026 | **KAM-564**: o `onboarding-lote` serve a `atendimento_purga_lojas_em_falta` e a `atendimento_purga_ligada`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.52 | Dezembro 2026 | **KAM-571**: o `onboarding-lote` serve a `llm_orcamento_lojas{estado}`, com três regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.53 | Dezembro 2026 | **KAM-576**: o `onboarding-lote` serve as cinco `apagamento_*`, com três regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |

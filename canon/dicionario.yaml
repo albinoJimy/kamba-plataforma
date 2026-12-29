@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.332"
+versao_dicionario: "1.333"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -28912,7 +28912,9 @@ entradas:
     canonico: "POST /internal/customer-details, POST /internal/save-customer-detail, POST /internal/delete-customer-details"
     literais: []
     nomes: []
-    nomes_nota: []
+    nomes_nota:
+      - "so_observacoes"
+      - "true"
     variantes_literais: []
   - seccao: "3.105"
     conceito: "Pedir um segundo contacto"
@@ -38292,6 +38294,128 @@ entradas:
     nomes_nota:
       - "orcamentos_por_ler"
     variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Quem aplica o pedido"
+    canonico: "a volta dos apagamentos do onboarding-lote, de 5 em 5 minutos"
+    literais:
+      - "onboarding-lote"
+    nomes:
+      - "onboarding"
+      - "lote"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Interruptor"
+    canonico: "KAMBA_APAGAR_A_PEDIDO = ligada no onboarding-lote"
+    literais:
+      - "KAMBA_APAGAR_A_PEDIDO"
+      - "ligada"
+      - "onboarding-lote"
+    nomes:
+      - "KAMBA_APAGAR_A_PEDIDO"
+      - "ligada"
+      - "onboarding"
+      - "lote"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Porque espera um pedido"
+    canonico: "dsar_requests.espera_motivo ∈ {retencao_legal, pessoa_da_loja, em_conversa, encomenda_por_acabar, falha}"
+    literais:
+      - "dsar_requests.espera_motivo"
+      - "retencao_legal"
+      - "pessoa_da_loja"
+      - "em_conversa"
+      - "encomenda_por_acabar"
+      - "falha"
+    nomes:
+      - "dsar_requests.espera_motivo"
+      - "retencao_legal"
+      - "pessoa_da_loja"
+      - "em_conversa"
+      - "encomenda_por_acabar"
+      - "falha"
+    nomes_nota:
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Sossego da conversa"
+    canonico: "10 minutos sem mensagens com o assistente, 24 horas com uma pessoa"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Espera máxima"
+    canonico: "25 dias desde o pedido"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Registo de fora"
+    canonico: "apagamentos/{dsar_id}.json, no armazenamento das variáveis KAMBA_COPIA_STORAGE_"
+    literais:
+      - "KAMBA_COPIA_STORAGE_*"
+    nomes:
+      - "KAMBA_COPIA_STORAGE_"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "As credenciais dele"
+    canonico: "copia_storage_access_key_id, copia_storage_secret_access_key"
+    literais:
+      - "copia_storage_access_key_id"
+      - "copia_storage_secret_access_key"
+    nomes:
+      - "copia_storage_access_key_id"
+      - "copia_storage_secret_access_key"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Repetir depois de um restauro"
+    canonico: "services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de <instante>"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais:
+      - "RB-K08"
+  - seccao: "3.205"
+    conceito: "As métricas"
+    canonico: "apagamento_pedidos_por_fechar{motivo}, apagamento_pedidos_atrasados, apagamento_falhas{escopo}, apagamento_ligado, apagamento_registo_fora"
+    literais:
+      - "apagamento_pedidos_por_fechar{motivo}"
+      - "apagamento_pedidos_atrasados"
+      - "apagamento_falhas{escopo}"
+      - "apagamento_ligado"
+      - "apagamento_registo_fora"
+    nomes:
+      - "apagamento_pedidos_por_fechar"
+      - "motivo"
+      - "apagamento_pedidos_atrasados"
+      - "apagamento_falhas"
+      - "escopo"
+      - "apagamento_ligado"
+      - "apagamento_registo_fora"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+      - "motivo"
+      - "por_aplicar"
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Os alertas"
+    canonico: "apagamento_a_falhar, apagamento_atrasado, apagamentos_por_medir"
+    literais:
+      - "apagamento_a_falhar"
+      - "apagamento_atrasado"
+      - "apagamentos_por_medir"
+    nomes:
+      - "apagamento_a_falhar"
+      - "apagamento_atrasado"
+      - "apagamentos_por_medir"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -43931,6 +44055,16 @@ dominios:
       - "retirada"
     seccao: "3.194"
     conceito: "Em que ponto está"
+    so_no_registo: false
+  - coluna: "dsar_requests.espera_motivo"
+    valores:
+      - "retencao_legal"
+      - "pessoa_da_loja"
+      - "em_conversa"
+      - "encomenda_por_acabar"
+      - "falha"
+    seccao: "3.205"
+    conceito: "Porque espera um pedido"
     so_no_registo: false
 
 variantes:

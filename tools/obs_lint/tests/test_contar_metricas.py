@@ -319,6 +319,8 @@ class TestRepositorio(unittest.TestCase):
         "services/onboarding-web/src/lote/cofre.ts",
         # KAM-564: as lojas com conversas do Chatwoot fora do prazo, servidas pelo mesmo lote.
         "services/onboarding-web/src/lote/conversas.ts",
+        # KAM-576: os pedidos de apagamento de clientes, servidos pelo mesmo lote.
+        "services/onboarding-web/src/lote/apagamentos.ts",
         "services/onboarding-web/src/lote/documentos/ciclo.ts",
         "services/onboarding-web/src/lote/modelos.ts",
         # KAM-571: as lojas a acabar o tecto do modelo, servidas pelo mesmo lote.

@@ -843,12 +843,15 @@ TEXTOS_DOS_DADOS: Final = {
         "que quer comprar."
     ),
     "apagar": (
-        "Quer apagar o nome, os contactos, o NIF e as observações que deu a esta loja? No "
-        "próximo pedido volto a perguntar."
+        "Quer que esta loja apague os seus dados? Saem o nome, os contactos, o NIF, a morada, as conversas, "
+        "o carrinho e as imagens que mandou. Ficam as encomendas e os pagamentos, com os comprovativos, "
+        "porque a loja tem de os guardar."
     ),
     "apagados": (
-        "Apaguei o nome, os contactos, o NIF e as observações que deu a esta loja. O pedido de "
-        "eliminação ficou registado, para a loja tratar do resto da informação que tem sua."
+        "O seu pedido ficou registado, e não precisa de fazer mais nada. Começamos a apagar quando esta "
+        "conversa parar, e acabamos no prazo de trinta dias. Se tiver uma encomenda por acabar, o nome, "
+        "os contactos e a morada ficam até ela acabar, sem passar desse prazo. Só demora mais se a lei "
+        "obrigar a loja a guardar os dados. Se voltar a escrever, respondo na mesma."
     ),
     "por_apagar": (
         "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco. Pode também falar "
