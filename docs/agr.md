@@ -3238,3 +3238,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.97 | 2026-12-29 | KAM-576 | §7-F: o pedido de apagar só se regista, e a cópia dos dados pede-se na conversa, atrás de flag desligada |
 | 1.98 | 2026-12-29 | KAM-583, KAM-584 | §7-F: o que se diz de um pedido já feito lê-se antes do catálogo, e um «já paguei» com dois pedidos possíveis pergunta qual |
 | 1.99 | 2026-12-29 | KAM-587 | §7-F: o modelo lê a frase com o ponto da conversa à frente, e uma tabela única diz o que ela pode mudar, atrás de flag desligada |
+| 1.100 | 2026-12-29 | KAM-586 | Os textos do cancelamento, dos dados e do «Confirmar» dizem o que acontece; um pedido por aceitar tem pergunta própria |

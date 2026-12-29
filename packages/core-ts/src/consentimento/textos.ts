@@ -14,13 +14,16 @@
  */
 
 /** A versão dos textos. Sobe com qualquer alteração aprovada. */
-export const VERSAO_DOS_TEXTOS_DO_GATE = "3";
+export const VERSAO_DOS_TEXTOS_DO_GATE = "4";
 
 /**
  * O «Saber mais»: vai com os três botões do aviso.
  *
  * **Versão 3 (KAM-471, aprovada pelo fundador a 2026-12-24)**: «tratar dos seus pedidos», e não
  * «das suas encomendas». Só a palavra muda; a finalidade é a mesma.
+ *
+ * **Versão 4 (KAM-585), por aprovar pelo fundador antes de produção**, `(a confirmar por parecer)`: o
+ * PARAR também cala os avisos dos pedidos, e só o lembrete do carrinho o dizia.
  */
 export const TEXTO_DO_SABER_MAIS = [
   "Mais sobre como tratamos os seus dados na {loja}:",
@@ -28,7 +31,7 @@ export const TEXTO_DO_SABER_MAIS = [
   "• Quem responde é um assistente automático, um programa de inteligência artificial da plataforma KAMBÁ, em nome da loja. Pode pedir para falar com uma pessoa da loja a qualquer momento.",
   "• Usamos o seu número ou identificador do WhatsApp, as mensagens que nos envia e os dados dos seus pedidos e pagamentos, só para lhe responder e tratar dos seus pedidos.",
   "• Quem os vê: a {loja}, a KAMBÁ e os fornecedores técnicos do serviço, como o WhatsApp e o serviço de inteligência artificial, alguns fora de Angola.",
-  "• Pode pedir para ver, corrigir ou apagar os seus dados, escrevendo-nos aqui. Para não receber promoções, escreva PARAR.",
+  "• Pode pedir para ver, corrigir ou apagar os seus dados, escrevendo-nos aqui. Para deixar de receber promoções e todas as mensagens do assistente, incluindo as dos seus pedidos, escreva PARAR.",
   "",
   "Toque em Continuar para seguir com o assistente, ou em Falar com a loja para ser atendido por uma pessoa.",
 ].join("\n");
@@ -41,9 +44,12 @@ export const TEXTO_DO_SABER_MAIS = [
  * acontece: o «PARAR» pausa a conversa, o assistente deixa de responder, e quem
  * volta a escrever recebe o aviso de pausa com «Continuar» e «Falar com a loja».
  * O texto diz isso.
+ *
+ * **Versão 4 (KAM-585), por aprovar pelo fundador antes de produção**: diz também que os avisos dos
+ * pedidos deixam de chegar.
  */
 export const TEXTO_DA_CONFIRMACAO_DO_PARAR =
-  "Feito: a {loja} não lhe vai enviar promoções, e o assistente deixa de responder nesta conversa. Se voltar a escrever-nos, pode escolher continuar com o assistente ou falar com uma pessoa da loja.";
+  "Feito: a {loja} não lhe vai enviar promoções, e o assistente deixa de responder nesta conversa e de lhe enviar os avisos dos seus pedidos. Se voltar a escrever-nos, pode escolher continuar com o assistente ou falar com uma pessoa da loja.";
 
 /**
  * O aviso de pausa (KAM-343, decisão 6A do fundador de 2026-12-14), `(a confirmar por
