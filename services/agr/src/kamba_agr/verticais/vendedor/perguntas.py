@@ -202,7 +202,7 @@ _DECLARADAS: Final = (
     Pergunta(
         "cancelar_a_encomenda",
         efeito=True,
-        textos=("confirmar", "confirmar_paga", "continua_outro", "cancelar_por_confirmar"),
+        textos=("confirmar", "confirmar_por_aceitar", "confirmar_paga", "continua_outro", "cancelar_por_confirmar"),
     ),
     # KAM-403. Tambem a escreve o aviso do pagamento que nao fechou (`eventos/handlers.py`).
     Pergunta("pagamento_por_concluir", efeito=True),

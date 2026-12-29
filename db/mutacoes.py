@@ -10603,6 +10603,9 @@ MUTACOES = [
     # KAM-587. O que uma frase vaga, ou uma leitura do modelo, pode mudar.
     ("estado da conversa: um carrinho vencido continua a espera de confirmacao", "services/agr/src/kamba_agr/verticais/vendedor/entrada.py",
      "elif deps.estado_da_conversa and _espera_por_um_carrinho_vencido(deps, estado):", "elif False:", AGR_UNIT),
+    # KAM-586.
+    ("cancelar: um pedido por aceitar volta a falar de artigos guardados", "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py",
+     'if chave == "confirmar" and encomenda.get("por_aceitar"):', "if False:", AGR_UNIT),
     ("comandos: «voltar» guarda-se como a morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
      "    if quer_voltar(texto):\n        return Dito(ESPERA)\n", "", AGR_UNIT),
     ("comandos: «menu» guarda-se como a morada", "services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py",
