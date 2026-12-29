@@ -6282,7 +6282,7 @@ o contacto é o `onboarding-web`; quem manda o SMS é o `onboarding-lote`.
 |---|---|---|---|
 | Interruptor do SMS ao dono | `KAMBA_AVISOS_POR_SMS` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`, **sempre nos dois**; **desligado por omissão**. Em `prod`, ligado, o lote recusa e regista `sms_ao_dono_sem_fornecedor`: o envio lá é ordem do fundador |
 | Número do dono para SMS | `owner_contacts` com `canal` = `sms` | — | *proposta*. O dono escreve-o no painel e confirma-o com o código do registo. Cifrado com a `kek_contacto_dono`, e não com a do telefone do registo |
-| Número retirado | `owner_contacts.endereco_enc` nulo | — | *proposta*. Só com `canal` = `sms`, e então nada nele está provado (`owner_contacts_retirado_ck`). A linha fica, o número não |
+| Número retirado | `owner_contacts.endereco_enc` nulo | — | *proposta*. Só com `canal` = `sms` e, desde a emenda 1.334, `email`; e então nada nele está provado (`owner_contacts_retirado_ck`). A linha fica, o número não |
 | Tentativas do código | `owner_contacts.confirmacao_tentativas` | — | *proposta*. Não desce de zero. O tecto é o do código do registo |
 | Aviso por SMS | uma linha `sms` da `owner_notices`, com `gatilho` = `avisos_por_dar` | — | *proposta*. Escreve-se **antes** do envio. `entregue` é aceite pelo fornecedor, `falhado` recusado, e `pendente` não se sabe: conta como enviado e não se repete. O `episodio` é a hora |
 | O que se conta | pedidos e pagamentos por ver | — | *proposta*. As linhas `dono` por dar da `held_notices` (§3.115) de pedido novo e de pagamento confirmado, e os pagamentos que o cliente declarou e a loja ainda não confirmou. O stock baixo não se conta |

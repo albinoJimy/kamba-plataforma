@@ -743,7 +743,10 @@ const GUIAO_DA_REENTRADA = [
   "});",
   "document.getElementById('conferir').addEventListener('submit', async function (ev) {",
   "  ev.preventDefault();",
-  "  var x = await enviar('/painel/verificar', { referencia: bilhete, codigo: ev.target.elements.codigo.value, por: porEmail ? 'email' : 'sms' });",
+  "  var codigo = ev.target.elements.codigo.value, x = null;",
+  // Quem pediu por email pode ter encontrado o SMS entretanto: o código de um não serve no outro, e tentam-se os dois.
+  "  if (porEmail) x = await enviar('/painel/verificar', { referencia: bilhete, codigo: codigo, por: 'email' });",
+  "  if (!x || x.r.status === 401) x = await enviar('/painel/verificar', { referencia: bilhete, codigo: codigo, por: 'sms' });",
   "  if (x.r.ok) { window.location.assign('/painel/produtos'); return; }",
   "  saida.textContent = 'O código não está certo, ou já passou o prazo. Peça outro.';",
   "});",

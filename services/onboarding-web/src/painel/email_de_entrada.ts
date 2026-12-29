@@ -34,7 +34,7 @@ import {
 } from "./rotas_comum.ts";
 
 export interface OpcoesDoEmailDeEntrada {
-  readonly contacto: Pick<EmailDoDono, "estado" | "pedir" | "confirmar" | "retirar" | "mandarEntrada" | "verificarEntrada">;
+  readonly contacto: Pick<EmailDoDono, "estado" | "podePedir" | "pedir" | "confirmar" | "retirar" | "mandarEntrada" | "verificarEntrada">;
   /** O *pepper* da inscrição: a chave da rede. */
   readonly pepper: Uint8Array;
   readonly contadores: Pick<Contadores, "anotar">;
@@ -44,7 +44,7 @@ export interface OpcoesDoEmailDeEntrada {
 /** O guião da página. **Literal**, pela razão da nota do `./pagina.ts`. */
 export const GUIAO_DO_EMAIL = [
   "var textos = { campo: 'Verifique o email.', codigo: 'O código não está certo, ou já passou o prazo. Peça outro.',",
-  "  limite: 'Já pediu várias vezes. Espere um pouco e tente de novo.', sessao: 'A sessão terminou. Entre outra vez.',",
+  "  limite: 'Já pediu várias vezes. Espere uns minutos e peça outro código.', sessao: 'A sessão terminou. Entre outra vez.',",
   "  envio: 'Não conseguimos mandar o email. Peça outro código por SMS e tente de novo.' };",
   "function ligar(id, caminho, ler, feito) {",
   "  var f = document.getElementById(id);",
@@ -96,7 +96,7 @@ export function paginaDoEmail(n: string, e: EstadoDoEmail): string {
     n,
     "Email para entrar",
     `<p>O código para entrar no painel chega por SMS. Alguns telefones escondem esse SMS, e por isso pode também recebê-lo por email.</p>
-<p>Quem abrir este email consegue entrar no painel da loja. Use um que só o senhor ou a senhora abra.</p>
+<p>Quem abrir este email consegue entrar no painel da loja. Use um que só o senhor ou a senhora abra. Retirar o email não fecha as sessões já abertas.</p>
 ${actual}
 <div class="cartao"><p>${e.estado === "nenhum" ? "Para pôr um email," : "Para mudar de email,"} mandamos primeiro um código por SMS ao número do dono.${
       e.estado === "provado" ? " O email de agora deixa de servir até confirmar o novo." : ""
@@ -154,6 +154,8 @@ export function rotasDoEmailDeEntrada(app: Hono, { opcoes, log, relogio, metrica
     }
     const telefone = await p.r.telefoneDoCaso(p.dono);
     if (telefone === null) return recusar("email_pedir", "indisponivel", "indisponivel", 503, p.renovar);
+    // O limite também: um código certo não se gasta num pedido que não pode sair.
+    if (!(await p.o.contacto.podePedir(p.tenantId, telefone))) return recusar("email_pedir", "limite", "limite", 429, p.renovar);
     if ((await p.r.otp.verificar(p.dono, p.corpo["codigo"])) !== "acertou") {
       return recusar("email_pedir", "invalido", "codigo", 422, p.renovar);
     }

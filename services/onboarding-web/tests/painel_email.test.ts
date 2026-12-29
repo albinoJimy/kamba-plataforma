@@ -24,9 +24,10 @@ const SEM_PAINEL = "923 456 780";
 
 function montar({ ligada = true, semEmail = false } = {}) {
   const ditos: unknown[][] = [];
-  const estado = { vista: { estado: "nenhum" } as EstadoDoEmail, recusa: false, falha: false };
+  const estado = { vista: { estado: "nenhum" } as EstadoDoEmail, recusa: false, falha: false, cheio: false };
   const contacto = {
     estado: async (t: string) => (ditos.push(["estado", t]), estado.vista),
+    podePedir: async () => !estado.cheio,
     pedir: async (t: string, tel: Telefone, email: Email) => {
       ditos.push(["pedir", t, tel.revelar(), email.revelar()]);
       if (estado.falha) throw new Error("em baixo");
@@ -37,7 +38,7 @@ function montar({ ligada = true, semEmail = false } = {}) {
       return codigo === "123456" ? ("acertou" as const) : ("errou" as const);
     },
     retirar: async (t: string) => void ditos.push(["retirar", t]),
-    mandarEntrada: async (t: string, tel: Telefone) => (ditos.push(["mandar", t, tel.revelar()]), !semEmail),
+    mandarEntrada: async (t: string, tel: Telefone) => (ditos.push(["mandar", t, tel.revelar()]), semEmail ? ("sem_email" as const) : ("enviado" as const)),
     verificarEntrada: async (t: string, codigo: unknown) => {
       ditos.push(["entrar", t === TENANT ? t : "outra", codigo]);
       return t === TENANT && codigo === "654321";
@@ -110,6 +111,12 @@ test("o que falha diz-se: o limite, o envio e o código errado", async () => {
   estado.recusa = true;
   assert.equal((await pedir("/email", { email: "a@b.ao", codigo: "111111" })).status, 429);
   estado.recusa = false;
+  // Sem vaga para o email, o código do SMS fica por gastar.
+  estado.cheio = true;
+  ditos.length = 0;
+  assert.equal((await pedir("/email", { email: "a@b.ao", codigo: "111111" })).status, 429);
+  assert.deepEqual(ditos, []);
+  estado.cheio = false;
   estado.falha = true;
   const r = await pedir("/email", { email: "a@b.ao", codigo: "111111" });
   assert.deepEqual([r.status, await r.json()], [503, { erro: "envio" }]);
@@ -161,7 +168,7 @@ test("a resposta é a mesma com email, sem email, sem painel e com a flag deslig
     assert.deepEqual([r.status, await r.json()], [401, { erro: "codigo" }]);
     assert.equal(m.ditos.some(([o]) => o === "sms" || o === "otp"), false);
   }
-  // Um telefone sem painel pergunta à base na mesma: a demora não o denuncia.
+  // Um telefone sem painel pergunta à base na mesma.
   const m = montar();
   const { referencia } = (await (await m.pedir("/codigo", { telefone: SEM_PAINEL, por: "email" }, {})).json()) as { referencia: string };
   await m.pedir("/verificar", { referencia, codigo: "000000", por: "email" }, {});
@@ -200,4 +207,34 @@ test("o menu e o botão da entrada só aparecem com a flag, e o guião da entrad
     if (antes === undefined) delete process.env["KAMBA_CODIGO_POR_EMAIL"];
     else process.env["KAMBA_CODIGO_POR_EMAIL"] = antes;
   }
+});
+
+test("o guião da entrada: depois de pedir por email, o código do SMS que apareceu entretanto ainda serve", async () => {
+  const antes = process.env["KAMBA_CODIGO_POR_EMAIL"];
+  process.env["KAMBA_CODIGO_POR_EMAIL"] = "ligada";
+  const guiao = /<script[^>]*>([^]*)<\/script>/.exec(paginaSemSessao("n"))?.[1] ?? assert.fail("sem guião");
+  if (antes === undefined) delete process.env["KAMBA_CODIGO_POR_EMAIL"];
+  else process.env["KAMBA_CODIGO_POR_EMAIL"] = antes;
+  const { pedir } = montar();
+  const elementos = new Map<string, { ouvir?: (ev: unknown) => Promise<void>; textContent: string; hidden: boolean; elements: object }>();
+  const elemento = (id: string) => {
+    if (!elementos.has(id)) elementos.set(id, { textContent: "", hidden: true, elements: { telefone: { value: "923 456 789" }, codigo: { value: "" } } });
+    const e = elementos.get(id) as NonNullable<ReturnType<typeof elementos.get>>;
+    return Object.assign(e, { addEventListener: (_: string, f: (ev: unknown) => Promise<void>) => void (e.ouvir = f) });
+  };
+  const idas: string[] = [];
+  vm.runInNewContext(guiao, {
+    document: { getElementById: elemento },
+    window: { location: { assign: (c: string) => void idas.push(c) } },
+    fetch: (c: string, i: { body: string }) => pedir(c.replace("/painel", ""), JSON.parse(i.body), {}),
+  });
+  const escrever = async (codigo: string) =>
+    elemento("conferir").ouvir?.({ preventDefault() {}, target: { elements: { codigo: { value: codigo } } } });
+  await elemento("por-email").ouvir?.({});
+  await escrever("000000");
+  assert.match(elemento("saida").textContent, /não está certo/);
+  assert.deepEqual(idas, []);
+  await escrever("111111"); // o do SMS
+  await escrever("654321"); // o do email
+  assert.deepEqual(idas, ["/painel/produtos", "/painel/produtos"]);
 });

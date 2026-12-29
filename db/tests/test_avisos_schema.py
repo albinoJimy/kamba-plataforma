@@ -677,7 +677,7 @@ class TestPrivilegiosDoAviso(ComBase):
                     self.assertFalse(self._pode(papel, tabela, "SELECT"))
 
 
-class TestDowngradeDa0019(unittest.TestCase):
+class TestDescidasDoContacto(unittest.TestCase):
     """«Migracoes reversiveis: `downgrade` testado» (DoD do ticket).
 
     Nao herda de `ComBase`: controla ela propria a revisao da base, e por isso
@@ -704,6 +704,24 @@ class TestDowngradeDa0019(unittest.TestCase):
             "ORDER BY 1"
         )
         return tuple(linha[0] for linha in self.cursor.fetchall())
+
+    def test_a_0202_desce_e_so_apaga_os_emails_retirados(self) -> None:
+        """KAM-580: o que o dono retirou nao cabe na regra da `0132`; o que esta gravado fica."""
+        tenants = []
+        for endereco in (CIFRA, None):
+            self.cursor.execute(
+                "INSERT INTO platform.tenants (tipo, nome) VALUES ('pme', 'Descida') RETURNING id"
+            )
+            tenants.append(self.cursor.fetchone()[0])
+            self.cursor.execute(INSERIR_CONTACTO, (tenants[-1], "email", endereco))
+        alembic_ok("downgrade", "0201")
+        self.cursor.execute("SELECT tenant_id FROM platform.owner_contacts WHERE tenant_id = ANY(%s::uuid[])",
+                            ([str(t) for t in tenants],))
+        self.assertEqual([linha[0] for linha in self.cursor.fetchall()], tenants[:1])
+        with self.assertRaisesRegex(Exception, "owner_contacts_retirado_ck"):
+            self.cursor.execute(INSERIR_CONTACTO, (tenants[1], "email", None))
+        alembic_ok("upgrade", "head")
+        self.cursor.execute("DELETE FROM platform.tenants WHERE id = ANY(%s::uuid[])", ([str(t) for t in tenants],))
 
     def test_desce_com_linhas_e_sobe_outra_vez(self) -> None:
         """Desce **com linhas** e nao recusa, ao contrario da `0015`.

@@ -86,18 +86,18 @@ describe("o email de entrada contra a base", () => {
 
   it("grava-se cifrado, confirma-se com o código, abre a entrada, e retira-se sem ficar gravado", async () => {
     assert.deepEqual(await contacto.estado(loja), { estado: "nenhum" });
-    assert.equal(await contacto.mandarEntrada(loja, telefone), false);
+    assert.equal(await contacto.mandarEntrada(loja, telefone), "sem_email");
     await contacto.pedir(loja, telefone, new Email(EMAIL));
     assert.deepEqual(await contacto.estado(loja), { estado: "por_provar", emailMascarado: "d•••@loja.example" });
     const { rows } = await admin.query("SELECT * FROM platform.owner_contacts WHERE tenant_id = $1", [loja]);
     assert.ok(!JSON.stringify(rows.map((r) => ({ ...r, endereco_enc: r.endereco_enc.toString("latin1") }))).includes("loja.example"));
     // Por confirmar, não abre nada, nem com o código certo, e não gasta as tentativas dele.
     mais(61_000);
-    assert.equal(await contacto.mandarEntrada(loja, telefone), false);
+    assert.equal(await contacto.mandarEntrada(loja, telefone), "sem_email");
     for (let i = 0; i < 6; i += 1) assert.equal(await contacto.verificarEntrada(loja, ultimo()), false);
     assert.equal(await contacto.confirmar(loja, ultimo(), SESSAO), "acertou");
     assert.equal((await contacto.estado(loja)).estado, "provado");
-    assert.equal(await contacto.mandarEntrada(loja, telefone), true);
+    assert.equal(await contacto.mandarEntrada(loja, telefone), "enviado");
     assert.equal(enviados.at(-1)?.para, EMAIL);
     assert.equal(await contacto.verificarEntrada(outra, ultimo()), false);
     assert.equal(await contacto.verificarEntrada(loja, ultimo()), true);
@@ -107,7 +107,7 @@ describe("o email de entrada contra a base", () => {
     const resto = await admin.query("SELECT endereco_enc FROM platform.owner_contacts WHERE tenant_id = $1", [loja]);
     assert.deepEqual(resto.rows, [{ endereco_enc: null }]);
     mais(61_000);
-    assert.equal(await contacto.mandarEntrada(loja, telefone), false);
+    assert.equal(await contacto.mandarEntrada(loja, telefone), "sem_email");
   });
 
   it("um código de entrar não confirma um email, e retirar mata o código que está a caminho", async () => {
@@ -137,7 +137,7 @@ describe("o email de entrada contra a base", () => {
     assert.equal(await contacto.verificarEntrada(loja, ultimo()), false);
     assert.deepEqual(await contacto.estado(loja), { estado: "do_anterior" });
     mais(61_000);
-    assert.equal(await contacto.mandarEntrada(loja, telefone), false);
+    assert.equal(await contacto.mandarEntrada(loja, telefone), "sem_email");
     await contacto.pedir(loja, telefone, new Email(EMAIL));
     // Uma sessão de antes da troca já não confirma.
     assert.equal(await contacto.confirmar(loja, ultimo(), SESSAO), "sem_desafio");
@@ -167,13 +167,36 @@ describe("o email de entrada contra a base", () => {
     assert.equal(enviados.length, antes);
   });
 
-  it("os envios contam-se à parte dos SMS: três SMS gastos não fecham o email", async () => {
+  it("os envios contam-se à parte dos SMS, e os de entrar à parte dos de confirmar", async () => {
     await provar();
     for (let i = 0; i < 3; i += 1) await contadores.anotar(`otp:envios:${telefone.hmac}`, agora, 3_600_000);
-    assert.equal(await contacto.mandarEntrada(loja, telefone), true);
-    mais(61_000);
-    assert.equal(await contacto.mandarEntrada(loja, telefone), true);
-    mais(61_000);
-    assert.equal(await contacto.mandarEntrada(loja, telefone), false, "o quarto email da hora não sai");
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal(await contacto.mandarEntrada(loja, telefone), "enviado");
+      mais(61_000);
+    }
+    assert.equal(await contacto.mandarEntrada(loja, telefone), "frequencia", "o quarto email da hora não sai");
+    // Quem gastou os de entrar, que pode não ser o dono, não o impede de mudar de email.
+    assert.equal(await contacto.podePedir(loja, telefone), true);
+    assert.deepEqual(await contacto.pedir(loja, telefone, new Email("outra@loja.example")), { enviado: true });
+    assert.equal(await contacto.podePedir(loja, telefone), false, "ainda não passou o minuto");
+  });
+
+  it("um email retirado enquanto se confere o código já não abre a porta", async () => {
+    await provar();
+    await contacto.mandarEntrada(loja, telefone);
+    const comAtaque = new EmailDoDono({
+      cifra, contadores, pepper: PEPPER, relogio: () => agora, correio: { enviar: async () => {} },
+      app: {
+        connect: async () => {
+          // O código já se gastou: é entre isso e a última leitura.
+          await admin.query(
+            "UPDATE platform.owner_contacts SET verificado_at = NULL, endereco_enc = NULL WHERE tenant_id = $1 AND confirmacao_hash IS NULL",
+            [loja],
+          );
+          return app.connect();
+        },
+      },
+    });
+    assert.equal(await comAtaque.verificarEntrada(loja, ultimo()), false);
   });
 });

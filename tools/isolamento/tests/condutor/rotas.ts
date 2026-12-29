@@ -4400,7 +4400,8 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           tenantsDosAvisosPorSms.push(tenant);
           return { estado: "por_provar", emailMascarado: marcadorDo(tenant) };
         },
-        mandarEntrada: async () => false,
+        podePedir: async () => true,
+        mandarEntrada: async () => "sem_email",
         verificarEntrada: async () => false,
       },
       pepper: chave,

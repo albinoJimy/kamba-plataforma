@@ -63,6 +63,7 @@ import {
   avisosPorSmsLigados,
   cifraDoContacto,
   codigoPorEmailLigado,
+  SemFornecedorDeEmailError,
   ContactoPorSms,
   correioDoCodigo,
   EmailDoDono,
@@ -1034,8 +1035,8 @@ async function montarAvisosPorSms(): Promise<(OpcoesDosAvisosPorSms & { readonly
 }
 
 /**
- * O email para o código de entrada (KAM-580), só com a `KAMBA_CODIGO_POR_EMAIL` e a base. Sem a chave que cifra o endereço, ou
- * em `prod`, a entrada fica só por SMS e o resto do painel serve.
+ * O email para o código de entrada (KAM-580), só com a `KAMBA_CODIGO_POR_EMAIL` e a base. Sem a chave que cifra o endereço, a
+ * entrada fica só por SMS e o resto do painel serve. Em `prod` não arranca: ligá-lo lá é ordem do fundador.
  */
 async function montarEmailDeEntrada(): Promise<OpcoesDoEmailDeEntrada | undefined> {
   if (!codigoPorEmailLigado(process.env) || poolDaInscricao === null) return undefined;
@@ -1051,7 +1052,10 @@ async function montarEmailDeEntrada(): Promise<OpcoesDoEmailDeEntrada | undefine
       proxiesDeConfianca: proxiesDeConfianca(),
     };
   } catch (erro) {
+    if (erro instanceof SemFornecedorDeEmailError) throw erro;
     log.excepcao(erro, "codigo_por_email_desligado");
+    // O menu e o botão da entrada lêem a variável: sem isto, prometiam um código que nunca sai.
+    delete process.env["KAMBA_CODIGO_POR_EMAIL"];
     return undefined;
   }
 }

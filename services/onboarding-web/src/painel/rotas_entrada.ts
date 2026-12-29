@@ -268,7 +268,10 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
       if (loja !== undefined && email !== undefined) {
         void email.contacto
           .mandarEntrada(loja, telefone)
-          .then((saiu) => log?.info({ outcome: saiu ? "painel_codigo_por_email" : "painel_codigo_por_email_nao_enviado" }))
+          .then((r) => {
+            if (r === "enviado") log?.info({ outcome: "painel_codigo_por_email" });
+            else log?.warn({ outcome: "painel_codigo_por_email_nao_enviado", error_code: r });
+          })
           .catch((erro: unknown) => log?.excepcao(erro, "painel_codigo_por_email_falhou"));
       }
     } else if (casoId !== null) {
@@ -317,7 +320,7 @@ export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falh
     let acertou = false;
     if (casoId !== null && !porEmail) acertou = (await r.otp.verificar(casoId, corpo["codigo"])) === "acertou";
     // KAM-580: o email abre o painel, e não a ligação do número, que dá a sessão do registo. Um bilhete sem caso pergunta na
-    // mesma, por uma loja que não existe: sem isso, a demora dizia que telefones têm painel.
+    // mesma, por uma loja que não existe. Não iguala a demora ao milissegundo: um código vivo custa mais umas consultas.
     if (casoId !== null && porEmail && !ligar && opcoes.emailDeEntrada !== undefined) {
       const loja = (await opcoes.casos.porId(casoId))?.tenantId ?? randomUUID();
       acertou = await opcoes.emailDeEntrada.contacto.verificarEntrada(loja, corpo["codigo"]);

@@ -16,12 +16,13 @@
  * O código de confirmar e o de entrar guardam-se na mesma linha, mas o HMAC leva a finalidade: um não serve de outro.
  *
  * Os limites são os do `Otp`, por telefone, numa conta à parte da dos SMS. Com a mesma conta, quem gastasse os três SMS da hora
- * ficava também sem o email, que é quando precisa dele.
+ * ficava também sem o email, que é quando precisa dele. O código de entrar, que qualquer pessoa com o telefone do dono pode
+ * pedir, conta-se ainda à parte do de confirmar, que só o dono pede.
  */
 
 import type { Contadores, OtpProvider, RepositorioDeOtp } from "../inscricao/contrato.ts";
 import { Email, type Telefone } from "../inscricao/identificadores.ts";
-import { Otp, type Veredicto } from "../inscricao/otp.ts";
+import { Otp, type RecusaDeEnvio, type Veredicto } from "../inscricao/otp.ts";
 import { SQL_ESPERAR_PELA_TROCA } from "../inscricao/sql.ts";
 import { TokenCifradoInvalidoError } from "../onboarding/cifra.ts";
 import type { CifraDoContacto } from "./cifra.ts";
@@ -59,22 +60,22 @@ export interface OpcoesDoEmailDoDono {
 /** A primeira letra e o domínio: chega para o dono o reconhecer. */
 export const mascararEmail = (email: string): string => `${email.slice(0, 1)}•••${email.slice(email.lastIndexOf("@"))}`;
 
+type Finalidade = "prova" | "entrada";
+
 /** A mesma conta do `Otp`, com outro nome. */
-const contaDoEmail = (c: Contadores): Contadores => ({
-  anotar: (chave, ...r) => c.anotar(`email:${chave}`, ...r),
-  contar: (chave, ...r) => c.contar(`email:${chave}`, ...r),
-  ultimo: (chave) => c.ultimo(`email:${chave}`),
-  trocarUltimo: (chave, em) => c.trocarUltimo(`email:${chave}`, em),
-  reservar: (chave, ...r) => c.reservar(`email:${chave}`, ...r),
+const contaDoEmail = (c: Contadores, f: Finalidade): Contadores => ({
+  anotar: (chave, ...r) => c.anotar(`email:${f}:${chave}`, ...r),
+  contar: (chave, ...r) => c.contar(`email:${f}:${chave}`, ...r),
+  ultimo: (chave) => c.ultimo(`email:${f}:${chave}`),
+  trocarUltimo: (chave, em) => c.trocarUltimo(`email:${f}:${chave}`, em),
+  reservar: (chave, ...r) => c.reservar(`email:${f}:${chave}`, ...r),
 });
 
 export class EmailDoDono {
   readonly #o: OpcoesDoEmailDoDono;
-  readonly #contadores: Contadores;
 
   constructor(o: OpcoesDoEmailDoDono) {
     this.#o = o;
-    this.#contadores = contaDoEmail(o.contadores);
   }
 
   async estado(tenantId: string): Promise<EstadoDoEmail> {
@@ -85,6 +86,11 @@ export class EmailDoDono {
     return { estado: l.provado ? "provado" : "por_provar", emailMascarado: mascararEmail(l.email.revelar()) };
   }
 
+  /** Há vaga para mandar um email de confirmação? Pergunta-se antes de gastar o código do SMS. */
+  async podePedir(tenantId: string, telefone: Telefone): Promise<boolean> {
+    return (await this.#otp(tenantId, "prova").podeEnviar(telefone)) === null;
+  }
+
   /**
    * Grava o email por confirmar e manda-lhe o código. **Quem chama já conferiu o código do SMS**: o `telefone` é o do dono, e
    * aqui só conta os envios. Se o código não sai, fica o email que lá estava.
@@ -93,7 +99,7 @@ export class EmailDoDono {
     const cifrado = await this.#o.cifra.cifrar(tenantId, email.revelar());
     const [antes] = await this.#correr(tenantId, SQL_CONTACTO, [tenantId]);
     const de = (coluna: string): unknown => antes?.[coluna] ?? null;
-    const r = await this.#otp(tenantId, email, {
+    const r = await this.#otp(tenantId, "prova", email, {
       guardar: async (d) => {
         const desafio = [Buffer.from(d.codigoHmac, "hex"), d.expiraEm, d.tentativas];
         await this.#correr(tenantId, SQL.gravar, [tenantId, cifrado, ...desafio, this.#agora()]);
@@ -102,7 +108,7 @@ export class EmailDoDono {
         const anterior = [de("endereco_enc"), de("verificado_at"), de("invalido_at"), de("motivo_invalido")];
         await this.#correr(tenantId, SQL.repor, [tenantId, cifrado, ...anterior, this.#agora()]);
       },
-    }).enviar(daProva(tenantId), telefone);
+    }).enviar(idDoDesafio(tenantId, "prova"), telefone);
     return r.enviado ? { enviado: true } : r;
   }
 
@@ -111,7 +117,7 @@ export class EmailDoDono {
     // Lê-se o email antes do código: é a este que a prova diz respeito.
     const l = await this.#ler(tenantId);
     if (l === null || l.provado) return "sem_desafio";
-    const veredicto = await this.#otp(tenantId).verificar(daProva(tenantId), codigo);
+    const veredicto = await this.#otp(tenantId, "prova").verificar(idDoDesafio(tenantId, "prova"), codigo);
     if (veredicto !== "acertou") return veredicto;
     const provado = await naLoja(this.#o.app, tenantId, async (bd) => {
       await bd.query(SQL_ESPERAR_PELA_TROCA, [tenantId]);
@@ -124,11 +130,11 @@ export class EmailDoDono {
     await this.#correr(tenantId, SQL.retirar, [tenantId, this.#agora()]);
   }
 
-  /** Manda o código de entrar, se a loja tem um email que serve. Diz se saiu, só para o registo: quem pediu não o sabe. */
-  async mandarEntrada(tenantId: string, telefone: Telefone): Promise<boolean> {
+  /** Manda o código de entrar, se a loja tem um email que serve. O que devolve é só para o registo: quem pediu não o sabe. */
+  async mandarEntrada(tenantId: string, telefone: Telefone): Promise<"enviado" | "sem_email" | RecusaDeEnvio> {
     const l = await this.#ler(tenantId);
-    if (l === null || !l.provado || l.doAnterior || l.email === null) return false;
-    const r = await this.#otp(tenantId, l.email, {
+    if (l === null || !l.provado || l.doAnterior || l.email === null) return "sem_email";
+    const r = await this.#otp(tenantId, "entrada", l.email, {
       guardar: async (d) => {
         const guardado = await this.#correr(tenantId, SQL_GUARDAR_ENTRADA, [
           tenantId, l.cifrado, Buffer.from(d.codigoHmac, "hex"), d.expiraEm, d.tentativas,
@@ -136,8 +142,8 @@ export class EmailDoDono {
         // Mudou-se ou retirou-se entre a leitura e aqui: o código não sai.
         if (guardado.length !== 1) throw new Error("o email mudou a meio");
       },
-    }).enviar(daEntrada(tenantId), telefone);
-    return r.enviado;
+    }).enviar(idDoDesafio(tenantId, "entrada"), telefone);
+    return r.enviado ? "enviado" : r.recusa;
   }
 
   /** O código de entrar acertou, e o email ainda serve? */
@@ -145,7 +151,7 @@ export class EmailDoDono {
     // Antes de contar a tentativa: sem isto, quem só sabe o telefone gastava as do código de confirmar.
     const antes = await this.#ler(tenantId);
     if (antes === null || !antes.provado || antes.doAnterior) return false;
-    if ((await this.#otp(tenantId).verificar(daEntrada(tenantId), codigo)) !== "acertou") return false;
+    if ((await this.#otp(tenantId, "entrada").verificar(idDoDesafio(tenantId, "entrada"), codigo)) !== "acertou") return false;
     const agora = await this.#ler(tenantId);
     return agora !== null && agora.provado && !agora.doAnterior && Buffer.compare(agora.cifrado, antes.cifrado) === 0;
   }
@@ -172,8 +178,8 @@ export class EmailDoDono {
   }
 
   /** O `Otp` com o desafio na linha desta loja. Só quem manda traz o endereço e o `guardar`. */
-  #otp(tenantId: string, para?: Email, doPedido: Partial<RepositorioDeOtp> = {}): Otp {
-    const { correio, pepper, alerta, relogio } = this.#o;
+  #otp(tenantId: string, finalidade: Finalidade, para?: Email, doPedido: Partial<RepositorioDeOtp> = {}): Otp {
+    const { contadores, correio, pepper, alerta, relogio } = this.#o;
     const provedor: Pick<OtpProvider, "enviar"> = {
       async enviar(_telefone, codigo, validadeMin) {
         if (para === undefined) throw new Error("sem um pedido não há email a que mandar");
@@ -182,7 +188,7 @@ export class EmailDoDono {
     };
     return new Otp({
       repositorio: { ...desafioNaLinha((sql, ...v) => this.#correr(tenantId, sql, [tenantId, ...v]), SQL), ...doPedido },
-      contadores: this.#contadores,
+      contadores: contaDoEmail(contadores, finalidade),
       provedor,
       chave: pepper,
       ...(alerta === undefined ? {} : { alerta }),
@@ -192,5 +198,4 @@ export class EmailDoDono {
 }
 
 /** O código fica preso à loja e à finalidade: o de confirmar não abre o painel. */
-const daProva = (tenantId: string): string => `email:prova:${tenantId}`;
-const daEntrada = (tenantId: string): string => `email:entrada:${tenantId}`;
+const idDoDesafio = (tenantId: string, f: Finalidade): string => `email:${f}:${tenantId}`;
