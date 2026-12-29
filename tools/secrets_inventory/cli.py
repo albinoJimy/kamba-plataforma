@@ -20,7 +20,7 @@ from .canon import CanonError
 from .inventario import carregar, cobertura, orfas, procedimentos
 from .uso import verificar
 
-#: O `procedimentos` (KAM-577) corre-se a mao e fica fora do `all`: por num *gate* e decisao do fundador.
+#: O `procedimentos` (KAM-577) corre no gate 9 e fica fora do `all`, que nao corre em *gate* nenhum.
 ALVOS = ("esquema", "cobertura", "uso", "all", "procedimentos")
 
 

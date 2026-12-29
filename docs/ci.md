@@ -1556,6 +1556,11 @@ Três coisas que isto **não** é, e que importa dizer:
   aquele ficheiro. Uma área cega que ninguém declarou é o único modo de falha
   sério desta via.
 
+**No fim, os procedimentos de troca** (KAM-577): `secrets_inventory procedimentos` falha se
+um segredo do [`ops/secrets-inventory.yaml`](../ops/secrets-inventory.yaml) não apontar para
+a secção do `RB-K07` que diz como se troca. Lê nomes, nunca valores. Só vê o que está no
+inventário: um segredo que ninguém lá pôs não é achado aqui.
+
 ### Gate 11 — SCA, licenças, vulnerabilidades e SBOM
 
 Gera SBOM CycloneDX 1.6 por alvo e confronta as licenças dos componentes

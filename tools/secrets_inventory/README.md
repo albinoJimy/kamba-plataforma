@@ -133,7 +133,8 @@ vale para a família).
 cd tools && python -m secrets_inventory --root .. procedimentos
 ```
 
-Fica fora do `all`, e não corre em *gate* nenhum: ligá-la é a mesma decisão do §4.
+Corre no *gate* 9, por último (`make ci-9`), e demora 0,1 s. Fica fora do `all`, que continua sem *gate* (§4). O limite dela: só
+vê os segredos que estão no inventário; um que ninguém lá pôs é do alvo `uso`.
 
 ## 4. Ligar a um *gate* — **decisão do fundador, por tomar**
 

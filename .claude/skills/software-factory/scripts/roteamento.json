@@ -133,7 +133,7 @@
       "ordem": 23,
       "comandos": [
         {
-          "cmd": "(cd tools && python -m scan_secrets --root .. tree)"
+          "cmd": "(cd tools && python -m scan_secrets --root .. tree && python -m secrets_inventory --root .. procedimentos)"
         },
         {
           "cmd": "(cd tools && python -m scan_secrets --root .. history --base \"$(git merge-base publico/main HEAD)\" --head HEAD)"
