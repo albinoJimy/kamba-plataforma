@@ -169,6 +169,10 @@ _DECLARADAS: Final = (
             "recusa_entregue",
             "recusa_expirada",
             "recusa_outra",
+            "pos_venda",
+            "mudar_a_entrega",
+            "corrigir_dados",
+            "taxas_por_ler",
         ),
     ),
     # KAM-383: o de entrada, com cinco opcoes, sai em lista; o do modo degradado, com tres, em botoes.
@@ -237,6 +241,10 @@ _DECLARADAS: Final = (
             "procurar",
             "procurar_com_dica",
             "dica",
+            # KAM-583. A quem se despede.
+            "de_nada",
+            "esta_bem",
+            "por_registar",
         ),
     ),
     Pergunta(
