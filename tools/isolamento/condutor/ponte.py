@@ -114,6 +114,8 @@ GRUPOS = (
     "documentos",
     "contratos",
     "recuperacao",
+    # KAM-576: a copia dos dados de um cliente, sem chave, com uma que nao existe e com a de B fora do prazo.
+    "copia",
 )
 
 #: A imagem usada quando nao ha `node` no `PATH`. A mesma versao de

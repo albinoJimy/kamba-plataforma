@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.336"
+versao_dicionario: "1.338"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10161,11 +10161,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.29.2"
+    canonico: "1.29.3"
     literais:
-      - "1.29.2"
+      - "1.29.3"
     nomes: []
     nomes_nota:
+      - "apagar_dados"
       - "PELA_DESCRICAO"
       - "corr"
       - "sugestao"
@@ -29015,19 +29016,23 @@ entradas:
     variantes_literais: []
   - seccao: "3.105"
     conceito: "O pedido de apagar"
-    canonico: "state.apagar_dados ∈ {perguntar, apagados, por_apagar, fica}"
+    canonico: "state.apagar_dados ∈ {perguntar, apagados, por_apagar, fica, copia, por_copiar}"
     literais:
       - "state.apagar_dados"
       - "perguntar"
       - "apagados"
       - "por_apagar"
       - "fica"
+      - "copia"
+      - "por_copiar"
     nomes:
       - "state.apagar_dados"
       - "perguntar"
       - "apagados"
       - "por_apagar"
       - "fica"
+      - "copia"
+      - "por_copiar"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.105"
@@ -38583,6 +38588,81 @@ entradas:
       - "apagamentos_por_medir"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.208"
+    conceito: "Interruptor da cópia"
+    canonico: "KAMBA_COPIA_DOS_DADOS = ligada no AGR, no onboarding-web e no onboarding-lote"
+    literais:
+      - "KAMBA_COPIA_DOS_DADOS"
+      - "ligada"
+      - "onboarding-web"
+      - "onboarding-lote"
+    nomes:
+      - "KAMBA_COPIA_DOS_DADOS"
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "lote"
+    nomes_nota:
+      - "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+    variantes_literais: []
+  - seccao: "3.208"
+    conceito: "O endereço"
+    canonico: "GET e POST /os-meus-dados, na origem da ONBOARDING_ORIGEM"
+    literais:
+      - "GET"
+      - "ONBOARDING_ORIGEM"
+    nomes:
+      - "GET"
+      - "ONBOARDING_ORIGEM"
+    nomes_nota:
+      - "consumidor"
+      - "outbound"
+      - "ONBOARDING_ORIGEM"
+    variantes_literais: []
+  - seccao: "3.208"
+    conceito: "A chave"
+    canonico: "dsar_requests.copia_hash"
+    literais:
+      - "dsar_requests.copia_hash"
+    nomes:
+      - "dsar_requests.copia_hash"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.208"
+    conceito: "O prazo"
+    canonico: "dsar_requests.copia_em"
+    literais:
+      - "dsar_requests.copia_em"
+    nomes:
+      - "dsar_requests.copia_em"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.208"
+    conceito: "A marca na conversa"
+    canonico: "MARCA_DA_COPIA = [endereço da cópia]"
+    literais:
+      - "MARCA_DA_COPIA"
+      - "[endereço da cópia]"
+    nomes:
+      - "MARCA_DA_COPIA"
+      - "endere"
+      - "o"
+      - "da"
+      - "c"
+      - "pia"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.208"
+    conceito: "Quem escreve a cópia"
+    canonico: "POST /interno/copia/ler, no onboarding-lote"
+    literais:
+      - "onboarding-lote"
+    nomes:
+      - "onboarding"
+      - "lote"
+    nomes_nota:
+      - "nao_incluido"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -43751,6 +43831,8 @@ dominios:
       - "apagados"
       - "por_apagar"
       - "fica"
+      - "copia"
+      - "por_copiar"
     seccao: "3.105"
     conceito: "O pedido de apagar"
     so_no_registo: false

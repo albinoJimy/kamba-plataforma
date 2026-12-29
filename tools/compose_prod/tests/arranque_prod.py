@@ -631,6 +631,12 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         for servico in ("com", "onboarding-web")
     },
     **{
+        (servico, "KAMBA_COPIA_DOS_DADOS"): (
+            "interruptor do KAM-576: so «ligada» o liga, e `prod` nao o liga", None,
+        )
+        for servico in ("onboarding-web", "onboarding-lote")
+    },
+    **{
         (servico, "KAMBA_REVISAO_DA_ENCOMENDA"): (
             "interruptor do KAM-398: so «ligada» o liga, e `prod` nao o liga", None,
         )

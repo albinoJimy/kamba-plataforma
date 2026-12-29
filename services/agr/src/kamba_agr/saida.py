@@ -228,6 +228,8 @@ MAXIMO_DO_NOME_ENVIADO: Final = 60
 #: A da morada de entrega (KAM-395), pela mesma razao e pelo mesmo caminho: `resposta/morada.ts`.
 MARCA_DA_MORADA_NO_RESUMO: Final = "[morada de entrega]"
 MAXIMO_DA_MORADA_ENVIADA: Final = 200
+#: KAM-576. O endereco da copia dos dados: poe-no o envio (`resposta/copia.ts`), e a chave dele nunca chega aqui.
+MARCA_DA_COPIA: Final = "[endereço da cópia]"
 #: O que o envio pode por no lugar de cada marca, no maximo.
 _MARCAS_DO_ENVIO: Final = (
     (MARCA_DO_NOME, MAXIMO_DO_NOME_ENVIADO),

@@ -39,6 +39,7 @@ import { serve } from "@hono/node-server";
 import { vigiarConjunto } from "@kamba/core-ts";
 import { MetricasDoSms } from "@kamba/core-ts/avisos";
 import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca";
+import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets, cofreDeConferenciaDoAtendimento, cofreDeEscritaDoAtendimento, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
 import type { PortaDosTelefones } from "@kamba/core-ts/offboarding";
@@ -73,6 +74,8 @@ import {
 } from "./lote/processo.ts";
 import { APAGAMENTOS, INTERVALO_DOS_APAGAMENTOS_MS, portasDosApagamentos } from "./lote/apagamentos.ts";
 import { comprovativosLigados } from "./lote/comprovativo.ts";
+import { copiaLigada } from "./copia/contrato.ts";
+import { copiaDosDados } from "./lote/copia_dos_dados.ts";
 import { proporContratos } from "./lote/contratos.ts";
 import { INTERVALO_DO_SEM_DONO_MS, SEM_DONO, semDonoDoCofre } from "./lote/cofre.ts";
 import { CONVERSAS_DO_ATENDIMENTO, conversasDoAtendimento, INTERVALO_DA_PURGA_DO_CHATWOOT_MS } from "./lote/conversas.ts";
@@ -203,6 +206,17 @@ async function principal(): Promise<void> {
       // KAM-402: o painel vê os comprovativos por aqui. A flag é a do AGR, e só «ligada» a liga.
       ...(comprovativosLigados(process.env)
         ? { comprovativos: armazenamentoDoLote({ ambiente: config.ambiente, env: process.env }) }
+        : {}),
+      // KAM-576: a cópia dos dados que um cliente pede. A flag é a do AGR.
+      ...(copiaLigada(process.env) && identidades !== null
+        ? {
+            copia: copiaDosDados({
+              lote,
+              app,
+              identidades: identidades as never,
+              identidade: await Identidade.arrancar({ chaves: new EnvKeyProvider({ ambiente: config.ambiente, env: process.env }), env: process.env, soLeEndpoints: true }),
+            }),
+          }
         : {}),
       ...(documentosDaLoja === null ? {} : { documentos: documentosDaLoja }),
       // KAM-208: a varredura da correlação entre tenants; em `prod`, trancada.

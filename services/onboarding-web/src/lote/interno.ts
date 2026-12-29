@@ -14,6 +14,7 @@
  *                               o pedido de encerramento do titular (KAM-332)
  * POST /interno/comprovativo/ler
  *                               o ficheiro que um cliente mandou, para o painel (KAM-402)
+ * POST /interno/copia/ler      a cópia dos dados que um cliente pediu, pela chave do endereço (KAM-576)
  * POST /interno/documentos/*    os documentos de uma loja nova (KAM-531, `documentos/rotas.ts`)
  * ```
  *
@@ -87,6 +88,7 @@ import {
 import type { ClienteSql } from "@kamba/core-ts/tenant_guard";
 
 import type { LerComprovativo } from "./comprovativo.ts";
+import type { LerCopia } from "../copia/contrato.ts";
 import { rotasDosDocumentos } from "./documentos/rotas.ts";
 import type { DocumentosDoRegisto } from "./documentos/servico.ts";
 
@@ -104,6 +106,9 @@ export const CAMINHO_DO_ENCERRAMENTO = "/interno/encerramento/abrir";
 
 /** A leitura de um comprovativo (KAM-402). */
 export const CAMINHO_DO_COMPROVATIVO = "/interno/comprovativo/ler";
+
+/** A cópia dos dados de um cliente (KAM-576). */
+export const CAMINHO_DA_COPIA_INTERNA = "/interno/copia/ler";
 
 /** As oito operações, pelo nome do caminho. Lista fechada. */
 export const OPERACOES_DO_GUIA = [
@@ -140,6 +145,8 @@ export interface OpcoesDaRotaInterna {
   readonly encerramento?: { abrir(tenantId: string): Promise<RespostaDoPedido> };
   /** O ficheiro de um cliente (KAM-402). Sem a flag não há, e a operação responde 503. */
   readonly comprovativo?: LerComprovativo;
+  /** A cópia dos dados de um cliente (KAM-576). Sem a flag não há, e a operação responde 503. */
+  readonly copia?: LerCopia;
   /** Os documentos de uma loja nova (KAM-531). Sem a flag não há, e as operações respondem 503. */
   readonly documentos?: DocumentosDoRegisto;
   readonly log?: Pick<Logger, "warn">;
@@ -293,6 +300,14 @@ export function criarAppInterna(o: OpcoesDaRotaInterna): Hono {
     return c.json({ aberto: true }, 200);
   });
 
+  app.post(CAMINHO_DA_COPIA_INTERNA, async (c) => {
+    const corpo = await corpoDe(c.req.raw);
+    const chave = corpo?.["chave"];
+    if (typeof chave !== "string") return c.json({ erro: "pedido" }, 400);
+    if (o.copia === undefined) return c.json({ erro: "indisponivel" }, 503);
+    const copia = await o.copia(chave);
+    return copia === null ? c.json({ erro: "nao_encontrado" }, 404) : c.json(copia, 200, { "cache-control": "no-store" });
+  });
   app.post(CAMINHO_DO_COMPROVATIVO, async (c) => {
     const corpo = await corpoDe(c.req.raw);
     const [tenantId, orderId, assetId] = ["tenant_id", "order_id", "asset_id"].map((k) => String(corpo?.[k] ?? "").toLowerCase());
