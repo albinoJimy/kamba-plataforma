@@ -11,10 +11,10 @@ de execucao do criterio 6 — e a **leitura composta** do `docs/tecnica/05` seca
 Uma vista correcta ligada ao sitio errado passa todos os ensaios dela. O
 `product_ref` desta vista **e** o `sku`, e um ensaio que lesse
 `SELECT product_ref FROM v_oferta_viva` ficava verde se alguem o trocasse pelo
-`medusa_variant_id` — os dois sao `text` e os dois saem na coluna certa. O que
+`nome` — os dois sao `text` e os dois saem na coluna certa. O que
 morre com a troca e o **join** por `(tenant_id, product_ref)` contra os
-candidatos do indice, porque o `medusa_variant_id` e nulo em toda a Fase 0 e
-nenhuma linha casa. Por isso o caso que prova o `product_ref` e o que corre a
+candidatos do indice, porque nenhum candidato traz o nome e nenhuma linha
+casa. Por isso o caso que prova o `product_ref` e o que corre a
 consulta da secao 6.3, e nao o que le a coluna.
 
 O mesmo vale para o `publicado`: a coluna e um booleano, e um ensaio que
@@ -406,31 +406,24 @@ class TestPublicado(ComOfertas):
 class TestLeituraDoIndice(ComOfertas):
     """A consulta da secao 6.3: o *join*, a ordenacao e o contrato de saida."""
 
-    def test_o_join_e_por_product_ref_e_nao_pelo_id_do_registo(self) -> None:
+    def test_o_join_e_por_product_ref_e_nao_pelo_nome(self) -> None:
         """**O caso que mata a troca do `product_ref`.**
 
-        O `product_ref` desta vista e o `sku`. Se alguem o trocar pelo
-        `medusa_variant_id` — mesmo tipo, mesma coluna, mesmo nome —, a coluna
-        continua a existir e a ler-se, mas o *join* do indice deixa de casar:
-        aquele id e **nulo em toda a Fase 0**. Este caso semeia uma oferta com
-        `medusa_variant_id` preenchido e **diferente** do `sku`, e exige que o
-        candidato que casa seja o do `sku`.
+        O `product_ref` desta vista e o `sku`. Se alguem o trocar por outro
+        `text` da oferta, a coluna continua a existir e a ler-se, mas o *join* do
+        indice deixa de casar. Este caso semeia uma oferta com o `nome`
+        **diferente** do `sku`, e exige que o candidato que casa seja o do `sku`.
         """
         tenant = self.criar_tenant()
-        sku = self.criar_oferta(tenant, sku="arroz-5kg")
-        self.semente.execute(
-            "UPDATE platform.offer_terms SET medusa_variant_id = %s "
-            " WHERE tenant_id = %s AND sku = %s",
-            ("variant_do_registo", tenant, sku),
-        )
+        sku = self.criar_oferta(tenant, sku="arroz-5kg", nome="Arroz de cinco quilos")
         # Pelo `sku`: casa.
         self.assertEqual(
             [linha[0] for linha in self.consultar(_leitura(((sku, 0.9),)), (tenant,))],
             [sku],
         )
-        # Pelo id do Registo: **nao** casa. Se casasse, o `product_ref` era o id.
+        # Pelo nome: **nao** casa. Se casasse, o `product_ref` era o nome.
         self.assertEqual(
-            self.consultar(_leitura((("variant_do_registo", 0.9),)), (tenant,)),
+            self.consultar(_leitura((("Arroz de cinco quilos", 0.9),)), (tenant,)),
             [],
         )
 

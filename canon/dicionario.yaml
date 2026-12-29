@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.320"
+versao_dicionario: "1.322"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -11230,15 +11230,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.40"
     conceito: "Termos comerciais de um SKU"
-    canonico: "offer_terms(tenant_id, sku, nome, medusa_variant_id, preco_tipo, preco_minor, currency, preco_atualizado_at, preco_valido_ate, stock_modo, stock_verificado_at, estado, categoria_restrita, criado_at, atualizado_at, deleted_at)"
+    canonico: "offer_terms(tenant_id, sku, nome, preco_tipo, preco_minor, currency, preco_atualizado_at, preco_valido_ate, stock_modo, stock_verificado_at, estado, categoria_restrita, criado_at, atualizado_at, deleted_at)"
     literais:
-      - "offer_terms(tenant_id, sku, nome, medusa_variant_id, preco_tipo, preco_minor, currency, preco_atualizado_at, preco_valido_ate, stock_modo, stock_verificado_at, estado, categoria_restrita, criado_at, atualizado_at, deleted_at)"
+      - "offer_terms(tenant_id, sku, nome, preco_tipo, preco_minor, currency, preco_atualizado_at, preco_valido_ate, stock_modo, stock_verificado_at, estado, categoria_restrita, criado_at, atualizado_at, deleted_at)"
     nomes:
       - "offer_terms"
       - "tenant_id"
       - "sku"
       - "nome"
-      - "medusa_variant_id"
       - "preco_tipo"
       - "preco_minor"
       - "currency"
@@ -11676,7 +11675,6 @@ entradas:
       - "preco_minor"
       - "product_ref"
       - "sku"
-      - "medusa_variant_id"
       - "tenant_id"
       - "offer_terms"
       - "publicado"
@@ -12468,9 +12466,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Espelho da encomenda"
-    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate, confirmacao_dono_ate, confirmacao_dono_at)"
+    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate, confirmacao_dono_ate, confirmacao_dono_at)"
     literais:
-      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate, confirmacao_dono_ate, confirmacao_dono_at)"
+      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate, confirmacao_dono_ate, confirmacao_dono_at)"
     nomes:
       - "orders_mirror"
       - "id"
@@ -12479,7 +12477,6 @@ entradas:
       - "origem"
       - "numero_publico"
       - "intent_key"
-      - "medusa_order_id"
       - "estado"
       - "confirmacao_dono"
       - "total_minor"
@@ -34089,8 +34086,7 @@ entradas:
       - "offer_terms.variante_valores"
     nomes_nota:
       - "text"
-    variantes_literais:
-      - "medusa_variant_id"
+    variantes_literais: []
   - seccao: "3.148"
     conceito: "Preço e stock que se mostram do produto"
     canonico: "platform.resumo_das_variantes(p_tenant_id, p_sku)"
@@ -37620,6 +37616,58 @@ entradas:
       - "owner_notices"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.190"
+    conceito: "O aviso sai pela mensagem-modelo dele"
+    canonico: "KAMBA_AVISOS_FORA_DA_JANELA, no agr"
+    literais:
+      - "KAMBA_AVISOS_FORA_DA_JANELA"
+      - "agr"
+    nomes:
+      - "KAMBA_AVISOS_FORA_DA_JANELA"
+      - "agr"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.190"
+    conceito: "As mensagens dos avisos pedem-se à Meta"
+    canonico: "KAMBA_TEMPLATES_DOS_AVISOS, no onboarding-lote"
+    literais:
+      - "KAMBA_TEMPLATES_DOS_AVISOS"
+      - "onboarding-lote"
+    nomes:
+      - "KAMBA_TEMPLATES_DOS_AVISOS"
+      - "onboarding"
+      - "lote"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_TEMPLATES_DA_LOJA"
+    variantes_literais: []
+  - seccao: "3.190"
+    conceito: "Os treze textos"
+    canonico: "TEXTOS_DOS_AVISOS"
+    literais:
+      - "TEXTOS_DOS_AVISOS"
+    nomes:
+      - "TEXTOS_DOS_AVISOS"
+    nomes_nota:
+      - "order_expired"
+    variantes_literais: []
+  - seccao: "3.190"
+    conceito: "O toque no botão de um aviso"
+    canonico: "PAYLOAD_DE_UM_AVISO"
+    literais:
+      - "PAYLOAD_DE_UM_AVISO"
+    nomes:
+      - "PAYLOAD_DE_UM_AVISO"
+    nomes_nota:
+      - "enc"
+      - "n"
+      - "mero"
+      - "pagar"
+      - "falar_com_humano"
+      - "interactive"
+      - "continuar"
+    variantes_literais: []
   - seccao: "3.192"
     conceito: "A cobrança anulada que afinal se pagou"
     canonico: "cancelada → paga, por pagamento_confirmado com decisão aceite"
@@ -38560,7 +38608,6 @@ tabelas:
       - "tenant_id"
       - "sku"
       - "nome"
-      - "medusa_variant_id"
       - "preco_tipo"
       - "preco_minor"
       - "currency"
@@ -38574,7 +38621,7 @@ tabelas:
       - "atualizado_at"
       - "deleted_at"
     aberta: false
-    assinatura: "offer_terms(tenant_id, sku, nome, medusa_variant_id, preco_tipo, preco_minor, currency, preco_atualizado_at, preco_valido_ate, stock_modo, stock_verificado_at, estado, categoria_restrita, criado_at, atualizado_at, deleted_at)"
+    assinatura: "offer_terms(tenant_id, sku, nome, preco_tipo, preco_minor, currency, preco_atualizado_at, preco_valido_ate, stock_modo, stock_verificado_at, estado, categoria_restrita, criado_at, atualizado_at, deleted_at)"
     seccao: "3.40"
     conceito: "Termos comerciais de um SKU"
   - nome: "price_quotes"
@@ -38799,7 +38846,6 @@ tabelas:
       - "origem"
       - "numero_publico"
       - "intent_key"
-      - "medusa_order_id"
       - "estado"
       - "confirmacao_dono"
       - "total_minor"
@@ -38827,7 +38873,7 @@ tabelas:
       - "confirmacao_dono_ate"
       - "confirmacao_dono_at"
     aberta: false
-    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate, confirmacao_dono_ate, confirmacao_dono_at)"
+    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min, prolongada_ate, confirmacao_dono_ate, confirmacao_dono_at)"
     seccao: "3.43"
     conceito: "Espelho da encomenda"
   - nome: "order_intents"

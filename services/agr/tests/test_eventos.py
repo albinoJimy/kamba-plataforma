@@ -1389,7 +1389,8 @@ class TestCriterio6Notificacao(unittest.TestCase):
             set(notif.Notificacao.__slots__),
             # `so_na_janela` (KAM-318) e `efeito` (KAM-458) sao booleanos, e as `opcoes` levam ids e
         # rotulos: nenhum leva um numero de telefone.
-            {"contact_id", "conversation_id", "texto", "template", "parametros", "botoes", "opcoes", "efeito", "so_na_janela"},
+            {"contact_id", "conversation_id", "texto", "template", "parametros", "botoes", "opcoes", "efeito", "so_na_janela",
+             "so_fora_da_janela"},
         )
         # A notificacao do KAM-038 nao leva parametros nem botoes.
         self.assertEqual(notificacao.parametros, ())

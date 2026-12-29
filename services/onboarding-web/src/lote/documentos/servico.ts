@@ -88,7 +88,8 @@ export const SQL_CATEGORIA_DO_REGISTO = `
 `;
 
 export const SQL_RECUSAR_PELA_CATEGORIA = `
-  UPDATE platform.onboarding_case SET fase = 'rejeitado' WHERE id = $1 AND fase = 'kyc_pendente' RETURNING id
+  UPDATE platform.onboarding_case c SET fase = 'rejeitado' WHERE c.id = $1 AND c.fase = 'kyc_pendente'
+     AND NOT EXISTS (SELECT 1 FROM platform.review_case r WHERE r.onboarding_id = c.id AND r.tipo = 'categoria') RETURNING c.id
 `;
 
 /**
@@ -234,6 +235,8 @@ export class DocumentosDoRegisto {
     const categoria = (await this.#o.lote.query<Record<string, unknown>>(SQL_CATEGORIA_DO_REGISTO, [onboardingId])).rows[0];
     if (categoria?.["decisao"] === "bloqueada" && categoria["com_caso"] !== true) {
       await this.#abrirCategoria(onboardingId, categoria, "condicional");
+      // Entre reabrir e abrir o caso, uma volta do lote pode tê-lo recusado outra vez. Com o caso aberto já não o faz.
+      await this.#o.lote.query(SQL_REABRIR, [onboardingId]);
       return true;
     }
     await this.#o.fila.enviar({ onboardingId, score: 0, marcas: ["ilegivel"], recomendacao: "investigar" });

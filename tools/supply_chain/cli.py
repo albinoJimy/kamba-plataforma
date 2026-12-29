@@ -8,6 +8,7 @@
     python -m supply_chain renovate  [--root .]   quarentena de versoes novas
     python -m supply_chain ci        [--root .]   chaves estaticas nos workflows
     python -m supply_chain canario   [--root .]   prova de que cada uma morde
+    python -m supply_chain registo   [--root .]   cada imagem existe no registo (rede)
 
 Codigo de saida 0 = conforme, 1 = achados, 2 = erro de configuracao. A distincao
 importa: um ficheiro de politica ilegivel nao pode parecer um repositorio limpo.
@@ -19,7 +20,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import canario, ci_chaves, cosign, egress, imagens, licencas, renovate, runtime
+from . import canario, ci_chaves, cosign, egress, imagens, licencas, registo, renovate, runtime
 from .base import Achado, ConfiguracaoInvalida
 
 VERIFICACOES = ("imagens", "runtime", "egress", "licencas", "renovate", "ci")
@@ -98,8 +99,17 @@ def executar_todas(raiz: Path) -> list[Achado]:
     return [a for a in achados if a.regra not in ACHADOS_DA_MAQUINA]
 
 
+def _registo(raiz: Path) -> tuple[list[Achado], str]:
+    """Fora de `VERIFICACOES`: precisa de rede, e o canario repete-as por mutacao."""
+    achados, resumo = registo.verificar(raiz)
+    return achados, (
+        f"{resumo['imagens']} imagem(ns) existem no registo, e uma com dois "
+        "algarismos trocados deu 404"
+    )
+
+
 def _relatar(nome: str, raiz: Path) -> int:
-    achados, resumo = executar(nome, raiz)
+    achados, resumo = _registo(raiz) if nome == "registo" else executar(nome, raiz)
     if not achados:
         print(f"supply_chain: {nome}: conforme — {resumo}")
         return 0
@@ -118,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check", help="todas as verificacoes")
     for nome in VERIFICACOES:
         sub.add_parser(nome)
+    sub.add_parser("registo", help="cada imagem do inventario existe no registo (rede)")
     sub.add_parser("canario", help="prova por mutacao de que cada verificacao falha")
 
     argumentos = analisador.parse_args(argv)

@@ -15,10 +15,11 @@ for nome in main daily bytecode; do
   fi
 done
 
-# Um minuto depois, para nao disputar a memoria do arranque. Uma falha aqui nao para nada: a idade das assinaturas tem
-# alerta (`antivirus_assinaturas_antigas`). Uma hora entre tentativas: o servidor da ClamAV fecha a porta a quem insiste.
+# So depois de o `clamd` responder, para nao disputar o arranque: a 2026-12-28 em `staging` as duas coisas correram juntas e
+# partilharam o mesmo processador. Uma falha aqui nao para nada: a idade das assinaturas tem alerta
+# (`antivirus_assinaturas_antigas`). Uma hora entre tentativas: o servidor da ClamAV fecha a porta a quem insiste.
 (
-  sleep 60
+  until clamdscan --config-file=/etc/kamba/antivirus/clamd.conf --ping 1 >/dev/null 2>&1; do sleep 5; done
   while :; do
     if freshclam --foreground --stdout --config-file=/etc/kamba/antivirus/freshclam.conf; then sleep 43200; else sleep 3600; fi
   done

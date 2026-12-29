@@ -167,6 +167,8 @@ def _staging(args: argparse.Namespace, raiz: Path) -> int:
     except staging.aplicar.Recusado as excepcao:
         print(f"RECUSADO: {excepcao}", file=sys.stderr)
         return 2
+    if desfecho.estado == "implantado":
+        staging.fechar_alerta(desfecho.registo)
     for linha in desfecho.registo:
         print(f"  - {linha}")
     print(desfecho.como_json())

@@ -440,6 +440,15 @@ diferencas:
     credor: KAM-416
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_AVISOS_FORA_DA_JANELA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-553: fora das 24 horas o aviso do pedido sai pela mensagem-modelo dele. Falta medir em `staging`,
+      a Meta aprovar as treze na conta de cada loja e a ordem do fundador para produção: cada uma paga-se.
+    credor: KAM-553
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_MENU_DE_ENTRADA"
     difere: só em staging
     estado: em_falta
@@ -540,8 +549,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-432: a loja aceita ou recusa uma encomenda antes de o cliente a pagar. Pede a
-      `KAMBA_AVISOS_AO_DONO`, que é como o pedido lhe chega ao WhatsApp. Falta medir em `staging`, aprovar os
-      textos e a ordem do fundador para produção.
+      `KAMBA_AVISOS_AO_DONO`, que é como o pedido lhe chega ao WhatsApp. Medido em `staging` a
+      2026-12-28; falta aprovar os textos e a ordem do fundador para produção.
     credor: KAM-432
   - eixo: variavel
     nomes:

@@ -1745,6 +1745,7 @@ repositório** passou a correr aqui, em cada PR. `make ci-11` chama, no fim,
 |---|---|
 | `supply_chain check` | imagens por *digest* e no inventário; nenhuma instalação em *runtime*, e as de *build* só do *lockfile*; serviços de compose só de leitura; lista de saídas por serviço; registo de licenças por versão coerente com a política e com a lista de bloqueio; quarentena do Renovate; workflows sem chaves estáticas |
 | `supply_chain canario` | copia o repositório, aplica 59 defeitos um de cada vez, e exige que cada um dê vermelho **pela regra esperada** |
+| `supply_chain registo` | pergunta ao registo se cada imagem do inventário existe, com um `HEAD` por imagem. Um 404 é endereço errado; sem resposta depois de três tentativas, diz que a falha é do fornecedor, e falha na mesma (KAM-531) |
 
 Não é um gate novo, de propósito: os gates 14 (publicação da imagem) e 18
 (*release*) são do KAM-078, que é quem constrói e publica imagens. Isto é a
@@ -2724,9 +2725,9 @@ alarmes, e a promoção a bloqueante volta ao fundador com a medição.
 
 #### As medições de `staging` dentro do G1 (KAM-473)
 
-O G1 corre em **três partes ao mesmo tempo**, cada uma com a sua base e a sua pilha: a 1 leva as
-jornadas e as medições de `COM_AS_JORNADAS` (`db/tests_jornadas/partes.py`), a 3 as de
-`NA_TERCEIRA`, a 2 as outras. Só o `levantamento` corre em todas. O `make ci-g1` corre-as a seguir, e `PARTE_G1=1`, `2` ou `3` corre uma. O detalhe de
+O G1 corre em **quatro partes ao mesmo tempo**, cada uma com a sua base e a sua pilha: a 1 leva as
+jornadas e as medições de `COM_AS_JORNADAS` (`db/tests_jornadas/partes.py`), a 3 e a 4 as de
+`NA_TERCEIRA` e `NA_QUARTA`, a 2 as outras. Só o `levantamento` corre em todas. O `make ci-g1` corre-as a seguir, e `PARTE_G1=1`, `2`, `3` ou `4` corre uma. O detalhe de
 cada falha sai na hora, e não só no fim: uma suite cortada pelo limite de 1500 s guarda o que já tinha dito.
 
 O `test_medicoes.py` corre os guiões de `tools/k3s_staging` contra uma segunda pilha

@@ -477,6 +477,7 @@ REV_REVER_NOMES = "db/migrations/versions/0151_rever_nomes.py"
 #: KAM-529: a limitacao que uma pessoa decide. O numero da revisao e provisorio.
 REV_MENSAGEM_DA_PASSAGEM = "db/migrations/versions/0175_mensagem_da_passagem.py"
 REV_LIMITACAO = "db/migrations/versions/0163_recurso_da_limitacao.py"
+REV_COLUNAS_DO_MEDUSA = "db/migrations/versions/0170_retirar_as_colunas_do_medusa.py"
 REV_LIMITACAO_POR_APLICAR = _revisao_por_glob("*_limitacao_por_aplicar.py")
 #: KAM-533: a verificacao dos pagamentos. O numero da revisao e provisorio.
 REV_VERIFICACAO = "db/migrations/versions/0173_verificacao_dos_pagamentos.py"
@@ -578,6 +579,7 @@ PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 DIA_NO_COM = "services/com/src/dia"
 PAGAMENTO_NO_PAINEL = "services/agr/src/kamba_agr/tls/pagamento_no_painel.py"
 #: KAM-475: os avisos ao cliente que ficam por dar.
+FORA_DA_JANELA_NO_AGR = "services/agr/src/kamba_agr/eventos/fora_da_janela.py"
 GUARDADOS_NO_AGR = "services/agr/src/kamba_agr/eventos/guardados.py"
 CONSUMO_NO_AGR = "services/agr/src/kamba_agr/eventos/consumo.py"
 ESPERA_NO_AGR = "services/agr/src/kamba_agr/eventos/espera.py"
@@ -5669,7 +5671,7 @@ MUTACOES = [
      "    return texto, parametros",
      AGR_UNIT),
     ('eventos_agr: a referencia passa a ler-se do payload', AG_EVT_CONSUMO,
-     "            contact_id = encomenda.contact_id",
+     "            contact_id = lida.contact_id",
      "            contact_id = handlers.contacto_do_evento(envelope, self._contactos)",
      AGR_UNIT),
     # KAM-284, o circuito com o AGR contra a base (criterios 4 e 5): matam-nas os
@@ -8447,21 +8449,19 @@ MUTACOES = [
     # Cinco mutacoes sobre a `v_oferta_viva`, e a **primeira e a da ligacao**:
     # uma vista correcta ligada ao sitio errado passa todos os ensaios dela, e e
     # por isso que ela vem antes das outras quatro, que atacam predicados.
-    ('oferta viva: o product_ref passa a ser o id do Registo', REV_VARIANTES,
+    ('oferta viva: o product_ref passa a ser o nome', REV_VARIANTES,
      "                 o.sku     AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE",
-     "                 o.medusa_variant_id AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE", PRODUTOS),
+     "                 o.nome    AS product_ref,\n                 o.sku,\n                 o.nome,\n                 CASE", PRODUTOS),
     # **A mutacao que mede a ligacao e nao a funcao.** A coluna continua a
     # existir, continua a chamar-se `product_ref`, continua a ser `text` e
     # continua a ler-se sem erro — e um ensaio que fizesse
     # `SELECT product_ref FROM v_oferta_viva` ficava **verde**. O que morre e o
-    # *join* do indice: o `medusa_variant_id` e nulo em toda a Fase 0 (nao ha
-    # Medusa em `infra/compose/`), pelo que nenhum candidato casa e a tool
+    # *join* do indice: nenhum candidato traz o nome, pelo que nada casa e a tool
     # devolve sempre vazio — a pesquisa deixa de encontrar qualquer produto, em
     # silencio. E leva o criterio 6 com ela: por aquela coluna nao ha indice de
     # chave primaria que cubra o *join*. O
-    # `test_o_join_e_por_product_ref_e_nao_pelo_id_do_registo` tem de a matar,
-    # e ele semeia o `medusa_variant_id` **preenchido e diferente do `sku`**,
-    # que e a unica forma de a distinguir do caso em que os dois sao nulos.
+    # `test_o_join_e_por_product_ref_e_nao_pelo_nome` tem de a matar,
+    # e ele semeia o `nome` **diferente do `sku`**, sem o que os dois casavam.
     ('oferta viva: a vista deixa de correr como quem a consulta', REV_VARIANTES,
      "        CREATE OR REPLACE VIEW {VISTA}\n          WITH (security_invoker = true) AS",
      "        CREATE OR REPLACE VIEW {VISTA} AS", PRODUTOS),
@@ -10365,7 +10365,7 @@ MUTACOES = [
      '        return ASSUNTO_DO_COMPROVATIVO\n', '        return "pedido"\n', AGR_UNIT),
     ("comprovativo: em disputa entretanto, perde-se", "services/agr/src/kamba_agr/eventos/guardados.py",
      "a valer.\n        estados = None\n", "a valer.\n        pass\n", AGR_UNIT),
-    ("avisos guardados: pago e entregue entretanto, cala-se", "services/agr/src/kamba_agr/eventos/guardados.py",
+    ("avisos guardados: pago e entregue entretanto, cala-se", "services/agr/src/kamba_agr/eventos/handlers.py",
      '"entrega_falhada", "entregue"),\n    "order.expired"', '"entrega_falhada"),\n    "order.expired"', AGR_UNIT),
     ("comprovativo: contas que nao batem saem na mesma", COMPROVATIVO_NO_AGR,
      "    if soma != total:\n", "    if soma > 2 * total:\n", AGR_UNIT),
@@ -12196,6 +12196,12 @@ export const MOVER_MORADAS =""",
      "r === REGRA_CLASSIFICADOR_INDISPONIVEL ? REGRA_CLASSIFICADOR_DESISTIU : r",
      "r",
      "tests_lote"),
+    # ------------------------------------------------------------- KAM-417
+    # KAM-417, a `0170`. Matam-nas o `test_colunas_do_medusa.py`; a primeira tambem o inventario.
+    ("medusa: uma coluna fica na base", REV_COLUNAS_DO_MEDUSA,
+     '    ("platform.orders_mirror", "medusa_order_id", True),\n', ""),
+    ("medusa: o downgrade nao repoe o UPDATE", REV_COLUNAS_DO_MEDUSA,
+     "        if alteravel:", "        if False:"),
     # ------------------------------------------------------------- KAM-447
     #
     # `a loja sem o atendimento configurado...` (handoff.bd.test.ts).
@@ -13182,6 +13188,36 @@ export const MOVER_MORADAS =""",
      "AND s.resultado = 'pendente'",
      "",
      "tests_ten"),
+    # ------------------------------------------------------------- KAM-553
+    ("fora das 24 h: a mensagem muda o que sai na janela", FORA_DA_JANELA_NO_AGR,
+     "        opcoes=notificacao.opcoes,\n", "", AGR_UNIT),
+    ("fora das 24 h: o que ja nao e verdade leva a mensagem", AG_EVT_HANDLERS,
+     "if fora_da_janela.estado not in AINDA_E_VERDADE.get(", "if False and fora_da_janela.estado not in AINDA_E_VERDADE.get(", AGR_UNIT),
+    ("fora das 24 h: o que ja nao e verdade cala o texto de hoje", AG_EVT_HANDLERS,
+     "        # disputa e um facto), e com ela fechada nao sai nada e a loja ve o cliente por avisar.\n        return accoes\n",
+     "        # disputa e um facto), e com ela fechada nao sai nada e a loja ve o cliente por avisar.\n"
+     "        return AccoesDoEvento(dono_por=accoes.dono_por)\n", AGR_UNIT),
+    ("fora das 24 h: a falta sem saidas sai tambem com a janela aberta", AG_EVT_HANDLERS,
+     "            so_fora_da_janela=True,\n", "", AGR_UNIT),
+    ("fora das 24 h: a conversa passa a um colega sem o cliente saber", CONSUMO_NO_AGR,
+     "if accoes.em_vez_da_passagem is None:\n            raise", "if True:\n            raise", AGR_UNIT),
+    ("fora das 24 h: a janela que abriu leva o texto da passagem", AG_PELA_RESPOSTA,
+     "if notificacao.so_fora_da_janela:", "if False:", AGR_UNIT),
+    ("fora das 24 h: o pronto para entrega diz que se vai levantar", FORA_DA_JANELA_NO_AGR,
+     ' and lida.entrega_modo == "levantamento"', "", AGR_UNIT),
+    ("fora das 24 h: o numerario leva as instrucoes de quem transfere", FORA_DA_JANELA_NO_AGR,
+     "if cobranca is None or cobranca.metodo == _EM_NUMERARIO:", "if cobranca is None:", AGR_UNIT),
+    ("fora das 24 h: o valor e o prazo trocados", FORA_DA_JANELA_NO_AGR,
+     "(numero, kz_display(cobranca.valor_minor), datahora_display(cobranca.valida_ate))",
+     "(numero, datahora_display(cobranca.valida_ate), kz_display(cobranca.valor_minor))", AGR_UNIT),
+    ("fora das 24 h: os expirados que faltam nao se contam", FORA_DA_JANELA_NO_AGR,
+     "if quantos <= len(numeros) else", "if True else", AGR_UNIT),
+    ("fora das 24 h: varios expirados voltam a sair so na janela", GUARDADOS_NO_AGR,
+     "    if modelo is not None:\n        cliente = com_modelo(cliente, modelo)", "    if False:\n        cliente = com_modelo(cliente, modelo)", AGR_UNIT),
+    ("fora das 24 h: sai com a flag desligada", CONSUMO_NO_AGR,
+     "fora_da_janela=lida if self._fora_da_janela else None", "fora_da_janela=lida", AGR_UNIT),
+    ("fora das 24 h: o aviso guardado nao leva a mensagem", CONSUMO_NO_AGR,
+     "fora_da_janela=encomenda if self._fora_da_janela else None", "fora_da_janela=None", AGR_UNIT),
     # ------------------------------------------------------------- KAM-550
     ("templates da loja: pede-se sem perguntar se la esta", MODELOS_NA_META,
      "if (laEsta !== undefined) {",
@@ -13267,6 +13303,10 @@ export const MOVER_MORADAS =""",
     ("avisos do registo: um cancelado diz-se aprovado", "services/onboarding-web/src/lote/documentos/avisos.ts",
      "WHEN c.fase = 'cancelado' THEN 'cancelado'",
      "WHEN c.fase = 'cancelado' THEN 'aprovado'",
+     "tests_integracao"),
+    ("recurso: uma volta do lote pelo meio recusa-o outra vez", "services/onboarding-web/src/lote/documentos/servico.ts",
+     "      await this.#o.lote.query(SQL_REABRIR, [onboardingId]);\n      return true;",
+     "      return true;",
      "tests_integracao"),
     ("voltar: o dono entra no registo de outro", "services/onboarding-web/src/lote/documentos/servico.ts",
      "WHERE c.nif_hmac = ANY($1::bytea[])\n     AND c.fase NOT IN ('registo'",
@@ -15838,6 +15878,7 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_ao_dono",
     "test_avisos_guardados",
+    "test_fora_da_janela",
     # KAM-441: idem, para o que o dono le sobre o numero.
     "test_canal_ao_dono",
     # KAM-403: a recusa, a parte e o aviso ao cliente.

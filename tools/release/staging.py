@@ -63,6 +63,7 @@ from pathlib import Path
 
 from k3s_staging import aplicar, gerar
 
+from . import puxar
 from .rolling import PRAZO_DE_REVERSAO_S
 
 #: Segundos que cada servico tem para ficar pronto, **por replica** (KAM-424, decisao do
@@ -374,6 +375,20 @@ def implantar(
         estado = "reversao_falhou"
     segundos = relogio() - cluster.no_ar if cluster.no_ar is not None else None
     return Desfecho(estado, registo, segundos)
+
+
+def fechar_alerta(registo: list[str]) -> None:
+    """Depois de um `implantado`: apaga o `reversao_falhou` que uma release anterior deixou aceso (KAM-562).
+
+    Corre aqui, e nao no `puxar`: este codigo e o da release, e o do `puxar` so muda quando o operador
+    o instala. Nunca muda o desfecho: fora do cluster o Alertmanager nem se resolve, e um alerta que
+    fique aceso apaga-se na instalacao boa seguinte, ou ao fim da duracao dele.
+    """
+    try:
+        puxar.alertar(puxar.ALERTMANAGER, puxar.fecho(puxar._agora()))
+        registo.append("alerta reversao_falhou: fechado, se estava aceso")
+    except Exception as erro:  # noqa: BLE001 — a release ja esta no ar: nada daqui a pode dar por falhada
+        registo.append(f"aviso: o alerta reversao_falhou nao se fechou ({type(erro).__name__}: {erro})")
 
 
 def argumentos(analisador: argparse.ArgumentParser) -> None:

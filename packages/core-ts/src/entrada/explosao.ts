@@ -50,6 +50,7 @@ import {
   CAMPO_DAS_MENSAGENS,
   FORMA_DO_BOTAO,
   PAYLOADS_DE_TEMPLATE,
+  PAYLOAD_DE_UM_AVISO,
   KIND_POR_CAMPO,
   RESPOSTAS_INTERACTIVAS,
   type KindDeEntrada,
@@ -407,14 +408,16 @@ function lista(valor: unknown): readonly unknown[] {
  *
  * KAM-354: e o `button.payload` de uma mensagem `type: "button"`, a resposta
  * rápida de um *template*, **só** com um payload da `PAYLOADS_DE_TEMPLATE` (o
- * `continuar` do `retomar_conversa`): um `confirm:` não entra por aqui. A `waType` fica `outro`; o botão segue para o CHR como o do aviso. A forma é
+ * `continuar` do `retomar_conversa`) ou com a forma do `PAYLOAD_DE_UM_AVISO` (KAM-553): um `confirm:` não entra por aqui. No
+ * `continuar` a `waType` fica `outro`, e o botão segue para o CHR como o do aviso. A forma é
  * **INDÍCIO** (documentação pública da Cloud API, não está no E1): mede-se em
  * `staging` com o *template* aprovado.
  */
 function botaoDaResposta(mensagem: Record<string, unknown>): string | null {
   if (mensagem.type === "button") {
     const payload = objecto(mensagem.button)?.payload;
-    return typeof payload === "string" && (PAYLOADS_DE_TEMPLATE as readonly string[]).includes(payload)
+    return typeof payload === "string" &&
+      ((PAYLOADS_DE_TEMPLATE as readonly string[]).includes(payload) || PAYLOAD_DE_UM_AVISO.test(payload))
       ? payload
       : null;
   }
@@ -623,7 +626,8 @@ function explodirMensagens(
       eventKey: wamid ?? resumoCanonico("message", wabaId, mensagem),
       wabaId,
       phoneNumberId,
-      waType: waType(mensagem.type),
+      // KAM-553: o botão de um aviso é um toque como os outros. Com `outro`, o assistente dava-o por mensagem sem texto.
+      waType: mensagem.type === "button" && botao !== null && PAYLOAD_DE_UM_AVISO.test(botao) ? "interactive" : waType(mensagem.type),
       // **O unico sitio onde o interlocutor sai.** `from_user_id` e o BSUID e
       // `from` e o telefone (`docs/tecnica/01` §6.1, CONFIRMADO); qualquer um
       // dos dois pode faltar, e os tectos sao os dos identificadores da Meta —

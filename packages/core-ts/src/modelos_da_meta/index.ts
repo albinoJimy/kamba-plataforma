@@ -1,10 +1,16 @@
 export {
   MODELOS_DA_META,
+  MODELOS_DOS_AVISOS,
+  TEXTOS_DOS_AVISOS,
   TEXTO_DO_TEMPLATE_DE_RETOMA,
   componentesDe,
+  modeloDoAviso,
+  modelosDaLoja,
   resumoDe,
   resumoDosComponentes,
   type ModeloDaMeta,
+  type ModeloDeAviso,
+  type NomeDoAviso,
 } from "./catalogo.ts";
 export {
   MODELOS_POR_VOLTA,
