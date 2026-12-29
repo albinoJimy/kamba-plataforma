@@ -82,8 +82,12 @@ export interface ClienteDeArranque {
 export class VariavelEmFaltaError extends Error {
   override readonly name = "VariavelEmFaltaError";
 
+  /** Vai no registo: a mensagem não vai, e a classe sozinha não dizia o que falta. */
+  readonly nome: string;
+
   constructor(nome: string) {
     super(`falta a variável de ambiente ${nome}`);
+    this.nome = nome;
   }
 }
 
@@ -188,6 +192,18 @@ export const VARIAVEL_DA_BASE_POR_MODO: Readonly<Record<Modo, string>> = {
   pagamentos: VARIAVEL_DA_BASE,
   reembolsos: "KAMBA_PAY_DB_URL",
 };
+
+/** O interruptor do modo `reembolsos` (KAM-592). Só `ligada` o liga. */
+export const VARIAVEL_DOS_REEMBOLSOS = "KAMBA_REEMBOLSOS";
+
+/**
+ * Este processo consome? O de pagamentos, sempre. O de reembolsos, só com ordem: abre casos de dinheiro a devolver.
+ *
+ * Desligado, os pedidos ficam no arquivo e o arranque seguinte com ele ligado trata-os (`reporDeQuemLiga`).
+ */
+export function consome(qual: Modo, ambiente: Record<string, string | undefined> = process.env): boolean {
+  return qual === "pagamentos" || ambiente[VARIAVEL_DOS_REEMBOLSOS]?.trim() === "ligada";
+}
 
 export class ModoInvalidoError extends Error {
   override readonly name = "ModoInvalidoError";

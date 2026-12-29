@@ -275,6 +275,7 @@ services:
     environment:
       <<: [*node-env, *saida]
       GWY_CANAIS_PORT: "3016"
+      KAMBA_LIGAR_NUMERO: ligada
       KAMBA_AMBIENTE: staging
       # A troca do `code` assina-se com o App Secret. So o actual: o anterior serve para
       # validar assinaturas do *webhook*, que nao passam por aqui.
@@ -1394,6 +1395,7 @@ services:
       COM_PAGAMENTOS_PORT: "3014"
       COM_PAGAMENTOS_MODO: reembolsos
       KAMBA_COM_PAGAMENTOS_CONSUMER: com_reembolsos
+      KAMBA_REEMBOLSOS: ligada
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_PAY_DB_URL: ${KAMBA_PAY_REEMBOLSOS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_pay}
       KAMBA_COM_OPS_DB_URL: ${KAMBA_CONSUMIDOR_OPS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_batch}
@@ -1439,6 +1441,7 @@ services:
       ONBOARDING_COM_INTERNO_URL: http://com:3002
       # KAM-443: a rota que liga o numero (o `gwy-canais`), e a credencial dela.
       ONBOARDING_GWY_INTERNO_URL: http://gwy-canais:3016
+      KAMBA_LIGAR_NUMERO: ligada
       # KAM-557: a pagina onde o dono liga o numero (o Embedded Signup). So abre com as quatro: sem os
       # dois identificadores da app da Meta, que nao sao segredo, fica desligada.
       KAMBA_META_APP_ID: ${KAMBA_META_APP_ID:-}

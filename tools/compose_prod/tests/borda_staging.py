@@ -264,7 +264,8 @@ def rotas_de(pasta: Path) -> set[str]:
 
 # ------------------------------------------------------ o que fica de fora
 
-#: A pagina onde o dono liga o numero, e a lista de espera dela. *Staging* encaminha-as (KAM-557); `prod` nao.
+#: A pagina onde o dono liga o numero, e a lista de espera dela (KAM-557). Em `prod` a borda encaminha-as e o servico
+#: da 404 enquanto estiver desligada (KAM-592).
 DO_GUIA = ("/ligar", "/api/es/estado", "/api/es/preflight", "/api/es/iniciar", "/api/es/cancelar", "/api/es/concluir",
            "/api/es/pagamento", "/api/es/retoma", "/api/lista/posicao", "/api/lista/convite", "/api/lista/recusar",
            "/api/lista/desistir")

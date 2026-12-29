@@ -170,17 +170,15 @@ Um `runbook_url` que resolve para um ficheiro existente cumpre a regra do §9.2 
 
 ## 4. Canal de alertas e escalamento
 
-### 4.1 Os P1 saem por SMS em `staging`, e em `prod` ninguém é avisado
+### 4.1 Os P1 saem por SMS em `staging`, e em `prod` estão desligados
 
-**Em `staging`, desde o KAM-527**, o `primario-p1` chama o `alertas-sms`, que manda um SMS ao fundador pela Kassala: canal escolhido por ele a 2026-12-27. Quando sai, quando se cala e o que fica por cobrir está em [`runbooks/alertas-por-sms.md`](runbooks/alertas-por-sms.md). O resto deste ponto descreve `prod`, e os P2 e P3 dos dois.
+Nos dois ambientes, o `primario-p1` do Alertmanager chama o `alertas-sms`, que manda um SMS ao fundador pela Kassala: canal escolhido por ele a 2026-12-27 (KAM-527). Quando sai, quando se cala e o que fica por cobrir está em [`runbooks/alertas-por-sms.md`](runbooks/alertas-por-sms.md). O `primario-p2` e o `registo-p3` não têm notificador: vêem-se só no Alertmanager.
 
-Os três `receivers` do Alertmanager — `primario-p1`, `primario-p2`, `registo-p3` — **não têm notificador**. O `docs/tecnica/09` §16 fixa a rotação e o escalamento e **não nomeia transporte**: não diz e-mail, nem SMS, nem Slack, nem fornecedor de *paging*. Escolher um acrescenta um **subprocessador**, que entra no inventário do **KAM-069**.
+**Em `prod` o envio está desligado** (KAM-592), e a saída para a Kassala fechada.
 
-O [`../infra/egress/alertmanager.yaml`](../infra/egress/alertmanager.yaml) é `destinos: []` com `por_omissao: negar`, pela mesma razão: um FQDN escrito por antecipação passava o gate e entregava alertas a um sítio que ninguém decidiu.
+> **Dito sem rodeios:** até o fundador o mandar ligar, em `prod` as regras avaliam, os alertas ficam visíveis no Alertmanager, e **nenhum ser humano é notificado**.
 
-> **Dito sem rodeios:** as regras avaliam, os alertas agrupam-se e ficam visíveis no Alertmanager, e **nenhum ser humano é notificado**.
-
-Quando o canal se ligar em `prod`, entram **dois** sítios e não um: um destino em `infra/egress/alertmanager.yaml` **e** a mesma linha em `infra/egress/proxy-saida.yaml` (as regras `allowlist-em-falta` e `allowlist-sem-dono` exigem os dois), e o serviço passa a precisar da rede `app` e do `HTTPS_PROXY`.
+O que falta antes de ligar está em [`../infra/k3s/prod/lista.yaml`](../infra/k3s/prod/lista.yaml).
 
 ### 4.2 O escalamento inicial
 
@@ -350,3 +348,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.52 | Dezembro 2026 | **KAM-571**: o `onboarding-lote` serve a `llm_orcamento_lojas{estado}`, com três regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.53 | Dezembro 2026 | **KAM-576**: o `onboarding-lote` serve as cinco `apagamento_*`, com quatro regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.54 | Dezembro 2026 | **KAM-582**: o `onboarding-lote` serve a `base_particao_existe{tabela,mes}` e a `base_particao_omissao_bytes{tabela}`, com duas regras. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.55 | Dezembro 2026 | **KAM-592**: o §4.1 diz que o `alertas-sms` corre em `prod`, com o envio desligado, e que o `primario-p1` o chama nos dois ambientes. | Equipa KAMBÁ (redigido por agente) |

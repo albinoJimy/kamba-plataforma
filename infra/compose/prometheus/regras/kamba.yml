@@ -1177,7 +1177,7 @@ groups:
       # ---------------------------------- os alertas por SMS (KAM-527)
       #
       # Avisam de que o aviso nao sai, e por isso **nao podem ser P1**: iam pelo caminho que falhou. Veem-se no
-      # Alertmanager. So `staging` tem as series; em `prod`, que le este ficheiro, nenhuma dispara.
+      # Alertmanager. Em `prod`, com o envio desligado, a primeira fica acesa de proposito: ninguem esta a ser avisado.
       - alert: alertas_sms_a_falhar
         expr: 'max(alertas_sms_pronto) == 0 or sum(increase(alertas_sms_total{resultado=~"falhado|incerto"}[1h])) > 0'
         for: 0m

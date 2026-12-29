@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.341"
+versao_dicionario: "1.343"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -15774,6 +15774,7 @@ entradas:
     nomes_nota:
       - "appId"
       - "config_id"
+      - "KAMBA_LIGAR_NUMERO"
       - "onboarding"
       - "web"
       - "es_guia_desligado"
@@ -34751,7 +34752,7 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "web"
-      - "staging"
+      - "prod"
     variantes_literais: []
   - seccao: "3.155"
     conceito: "O que se fez de cada chamada"
@@ -38944,6 +38945,63 @@ entradas:
       - "origem"
       - "ponto_da_conversa"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.213"
+    conceito: "Interruptor dos casos de devolução"
+    canonico: "KAMBA_REEMBOLSOS"
+    literais:
+      - "KAMBA_REEMBOLSOS"
+    nomes:
+      - "KAMBA_REEMBOLSOS"
+    nomes_nota:
+      - "ligada"
+      - "com"
+      - "reembolsos"
+      - "reembolsos_desligados"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.213"
+    conceito: "Os pedidos feitos com ele desligado"
+    canonico: "reporDeQuemLiga, no arranque"
+    literais:
+      - "reporDeQuemLiga"
+    nomes:
+      - "reporDeQuemLiga"
+    nomes_nota:
+      - "events_log"
+      - "com_reembolsos"
+      - "reembolsos_por_ler_repostos"
+    variantes_literais: []
+  - seccao: "3.213"
+    conceito: "Interruptor da ligação de números"
+    canonico: "KAMBA_LIGAR_NUMERO"
+    literais:
+      - "KAMBA_LIGAR_NUMERO"
+    nomes:
+      - "KAMBA_LIGAR_NUMERO"
+    nomes_nota:
+      - "ligada"
+      - "gwy"
+      - "canais"
+      - "onboarding"
+      - "web"
+      - "ligar_numero_desligado"
+      - "es_guia_desligado"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.213"
+    conceito: "Telefone de quem recebe os alertas"
+    canonico: "sms_alertas_destino (KAMBA_SECRET_SMS_ALERTAS_DESTINO)"
+    literais:
+      - "sms_alertas_destino"
+      - "KAMBA_SECRET_SMS_ALERTAS_DESTINO"
+    nomes:
+      - "sms_alertas_destino"
+      - "KAMBA_SECRET_SMS_ALERTAS_DESTINO"
+    nomes_nota:
+      - "prod"
+      - "staging"
+      - "sms_destinos_autorizados"
     variantes_literais: []
 
 tabelas:

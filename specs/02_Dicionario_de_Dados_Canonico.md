@@ -3942,7 +3942,7 @@ domínio de coluna exigiria.
 | Capacidade antes do popup | `CapacityGate`, com `reserve(onboardingId)` ∈ {`granted`, `lista_espera`} e `release` | — | *proposta* (emenda 1.77, KAM-093). A interface dos Detalhes Técnicos, à letra. Janela de sete dias e `es_max_por_7d` = 10 por omissão, CONFIRMADOS no `E1`. Repetir do mesmo caso não gasta lugar; a fila e os convites são do KAM-095 (§3.71) |
 | Ligação de retoma | referência de fim `retoma`, domínio `kamba/onboarding/retoma/v1`, validade 30 dias | — | *proposta* (emenda 1.77, KAM-093). O terceiro fim do `FINS` da inscrição. **Não autentica**: diz de que caso é a página, e a página exige a `sessao` ao lado — uma retoma de outro caso, forjada ou sem sessão dá o mesmo 403. A validade é *proposta* |
 | Mensagem ao dono do guia | `AvisoDoGuia`, mensagem ∈ {`reconectar`, `sincronizacao_falhou`, `sincronizacao_lembrete`} | — | *proposta* (emenda 1.77, KAM-093). SMS ou e-mail, **nunca WhatsApp**: o tipo não admite outra via. O alarme de canal desligado e o de inactividade **não** estão aqui — são os gatilhos `canal_desligado` e `inactividade` do KAM-115 (§3.23) |
-| Configuração do popup | `KAMBA_META_APP_ID`, `KAMBA_META_ES_CONFIG_ID`, `ONBOARDING_ORIGEM`, `ONBOARDING_GWY_INTERNO_URL` | — | *proposta* (emenda 1.77, KAM-093). **Nenhuma é segredo**: o `appId` e o `config_id` são identificadores públicos que a página entrega ao SDK da Meta. Sem as quatro, o `onboarding-web` arranca **sem** a página e di-lo numa linha (`es_guia_desligado`) |
+| Configuração do popup | `KAMBA_META_APP_ID`, `KAMBA_META_ES_CONFIG_ID`, `ONBOARDING_ORIGEM`, `ONBOARDING_GWY_INTERNO_URL` | — | *proposta* (emenda 1.77, KAM-093). **Nenhuma é segredo**: o `appId` e o `config_id` são identificadores públicos que a página entrega ao SDK da Meta. Sem as quatro, ou sem a `KAMBA_LIGAR_NUMERO` (§3.213), o `onboarding-web` arranca **sem** a página e di-lo numa linha (`es_guia_desligado`) |
 
 **O que esta emenda não decide, e a quem.** As três tabelas — `onboarding_case` (**KAM-087**),
 `onboarding_gate` (**KAM-092**) e `review_case` (**KAM-089**). A lista de termos de categoria
@@ -6875,7 +6875,7 @@ razões estão em `tickets/KAM-504.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Processo que manda os alertas graves | `alertas-sms` | — | *proposta*. Da imagem do `onboarding-web`, só em `staging` e com uma réplica. Recebe o *webhook* do Alertmanager em `POST /alerta`, na 3017. Não usa a base nem a fila |
+| Processo que manda os alertas graves | `alertas-sms` | — | *proposta*. Da imagem do `onboarding-web`, com uma réplica. Em `prod` está desligado (§3.213). Recebe o *webhook* do Alertmanager em `POST /alerta`, na 3017. Não usa a base nem a fila |
 | O que se fez de cada chamada | `alertas_sms_total` | — | *proposta*. Uma etiqueta: `enviado`, `incerto`, `falhado`, `repetido` ou `tecto` |
 | Se há com que mandar, e se um tecto está a calar | `alertas_sms_pronto`, `alertas_sms_no_tecto` | — | *proposta*. 0 ou 1 |
 | Os alertas deste caminho | `alertas_sms_a_falhar`, `alertas_sms_tecto_atingido`, `alertas_sms_parado` | — | *proposta*. P2: um P1 ia pelo caminho que falhou |
@@ -7561,6 +7561,17 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | O modelo não sabe | `nao_sei` | — | *proposta*. Resposta do `kamba-router` que não é uma intenção: o cliente recebe uma pergunta, e nada muda |
 | O ponto da conversa | `<dados origem="ponto_da_conversa">` | — | *proposta*. Frases fixas, sem nomes, valores nem números |
 
+### 3.213 Os três processos de `prod` que esperam por ordem (KAM-592)
+
+*Emenda 1.343, **proposta**.* Sem DDL. O que falta antes de ligar cada um está em `../infra/k3s/prod/lista.yaml`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor dos casos de devolução | `KAMBA_REEMBOLSOS` | — | *proposta*. Só `ligada` o liga, no `com-reembolsos`; **desligado por omissão**. Desligado, o processo serve a sonda e as métricas e regista `reembolsos_desligados`. Ligá-lo em `prod` é ordem do fundador |
+| Os pedidos feitos com ele desligado | `reporDeQuemLiga`, no arranque | — | *proposta*. Devolve à fila o que está na `events_log` há mais de 10 minutos e o `com_reembolsos` nunca leu, até **400 dias** e **10 000** por arranque. Regista `reembolsos_por_ler_repostos` |
+| Interruptor da ligação de números | `KAMBA_LIGAR_NUMERO` | — | *proposta*. Só `ligada` o liga, no `gwy-canais` e no `onboarding-web`, **sempre nos dois**; **desligado por omissão**. Desligado, a rota e a página dão 404, com `ligar_numero_desligado` e `es_guia_desligado` no registo. Ligado em `prod` sem a app da Meta, o `gwy-canais` não arranca |
+| Telefone de quem recebe os alertas | `sms_alertas_destino` (`KAMBA_SECRET_SMS_ALERTAS_DESTINO`) | — | *proposta*. Só em `prod`. Um número. Em `staging` é o primeiro da `sms_destinos_autorizados` (§3.120), que em `prod` não existe |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7922,3 +7933,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.339 | Dezembro 2026 | **Emenda (*proposta*), KAM-577: a troca de um segredo.** §3.209 nova: os passos, onde fica a troca e a chave que saiu, e o procedimento de cada segredo. DDL na revisão `0205`, só privilégios. | Equipa KAMBÁ (redigido por agente) |
 | 1.340 | Dezembro 2026 | **Emenda (*proposta*), KAM-582: avisar quando falta um mês seguinte na base.** §3.210 nova: as duas séries, os alertas e o comando que repara. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.341 | Dezembro 2026 | **Emenda (*proposta*), KAM-587: o que uma frase pode mudar na conversa.** §3.211 nova: a flag `KAMBA_ESTADO_DA_CONVERSA`, desligada por omissão, a tabela de passos permitidos, o `pedido_visto` e o `nao_sei`. Sem DDL. As 1.339 e 1.340 são de lotes por juntar. | Equipa KAMBÁ (redigido por agente) |
+| 1.343 | Dezembro 2026 | **Emenda (*proposta*), KAM-592: os três processos de `prod` que esperam por ordem.** §3.213 nova: a `KAMBA_REEMBOLSOS`, a `KAMBA_LIGAR_NUMERO` e o `sms_alertas_destino`. §3.155 e a nota da configuração do popup mudam com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

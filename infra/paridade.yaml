@@ -28,8 +28,8 @@ funcoes:
     pede:
       - https
     falta:
-      - "codigo KAM-592"
       - "medicao KAM-578"
+      - "parecer KAM-558"
   - id: limpeza
     nome: "Os dados apagam-se no prazo de cada classe"
     abre: primeira_loja
@@ -86,7 +86,6 @@ funcoes:
       - criar_loja
       - https
     falta:
-      - "codigo KAM-592"
       - "terceiro KAM-102"
   - id: cartao_na_meta
     nome: "A loja diz que juntou o cartão na Meta"
@@ -230,8 +229,6 @@ funcoes:
   - id: devolucoes
     nome: "A loja devolve o dinheiro e carrega o extracto do banco"
     abre: primeira_loja
-    falta:
-      - "codigo KAM-592"
   - id: verificar_pagamentos
     nome: "Os pagamentos conferem-se todos os dias, e uma pessoa vê as anomalias"
     abre: primeira_loja
@@ -572,6 +569,8 @@ diferencas:
       - "gwy:NO_PROXY"
       - "litellm:NO_PROXY"
       - "onboarding-web:NO_PROXY"
+      - "gwy-canais:NO_PROXY"
+      - "alertas-sms:NO_PROXY"
       - "prometheus:NO_PROXY"
       - "worker-canal-consumidor:NO_PROXY"
       - "worker-canal-entrada:NO_PROXY"
@@ -879,27 +878,6 @@ diferencas:
       KAM-396: as zonas de entrega e a taxa no total da encomenda. Medido em `staging`; falta a ordem do fundador
       para produção.
     credor: KAM-396
-  - eixo: servico
-    nomes:
-      - "com-reembolsos"
-    difere: só em staging
-    funcao: devolucoes
-    estado: em_falta
-    razao: >-
-      KAM-404: o consumidor que abre e fecha os casos de reembolso. É dinheiro: medido em `staging`; falta a ordem
-      do fundador para produção.
-    credor: KAM-404
-  - eixo: subscricao
-    nomes:
-      - "com_reembolsos:order.refund_requested"
-      - "com_reembolsos:order.refund_resolved"
-    difere: só em staging
-    funcao: devolucoes
-    estado: em_falta
-    razao: >-
-      KAM-404: as do `com-reembolsos`, que produção não corre. As linhas nascem na base dos dois lados (`db/subscricoes.py`), e em
-      produção ninguém as lê.
-    credor: KAM-404
   - eixo: variavel
     nomes:
       - "com:COM_MEIOS_DE_PAGAMENTO"
@@ -1354,26 +1332,33 @@ diferencas:
       ligada sem eles (KAM-507). Em produção o `onboarding-web` arranca
       com o SMS desligado (KAM-574), e sem isto o painel não chega ao Assistente.
     credor: KAM-223
-  - eixo: servico
+  - eixo: variavel
     nomes:
-      - "gwy-canais"
-    difere: só em staging
+      - "gwy-canais:KAMBA_LIGAR_NUMERO"
+      - "onboarding-web:KAMBA_LIGAR_NUMERO"
+    difere: valor diferente
+    staging: "ligada"
+    producao: "desligada"
     funcao: ligar_numero
     estado: em_falta
     razao: >-
-      KAM-443 e KAM-515: o processo da rota interna que liga o número de uma loja. Em produção ninguém o
-      corre: ligá-lo é decisão do fundador, e só serve com a app da Meta aprovada.
+      KAM-592: o interruptor da ligação do número. Muda nos dois ao mesmo tempo, por ordem do fundador, e só com a
+      app da Meta aprovada; o que falta no cofre está no `infra/k3s/prod/lista.yaml`.
     credor: KAM-102
   - eixo: variavel
     nomes:
-      - "onboarding-web:ONBOARDING_GWY_INTERNO_URL"
+      - "gwy-canais:KAMBA_SECRET_GWY_CANAIS_TOKEN"
       - "onboarding-web:KAMBA_SECRET_GWY_CANAIS_TOKEN"
-    difere: só em staging
+      - "onboarding-web:ONBOARDING_ORIGEM"
+    difere: valor diferente
+    staging: "${*:?}"
+    producao: "${*:-}"
     funcao: ligar_numero
-    estado: em_falta
+    estado: aceite
     razao: >-
-      KAM-443: o endereço e a credencial do `gwy-canais`, que produção não corre.
-    credor: KAM-102
+      KAM-592: com a ligação do número desligada não fazem falta. Ligada, os dois processos recusam arrancar sem a
+      credencial, e sem a origem a página não se monta.
+    credor: KAM-592
   - eixo: variavel
     nomes:
       - "onboarding-lote:KAMBA_CARTAO_DA_META"
@@ -1388,26 +1373,46 @@ diferencas:
     credor: KAM-544
   - eixo: variavel
     nomes:
-      - "onboarding-web:KAMBA_META_APP_ID"
-      - "onboarding-web:KAMBA_META_ES_CONFIG_ID"
-      - "onboarding-web:ONBOARDING_ORIGEM"
-    difere: só em staging
-    funcao: ligar_numero
+      - "com-reembolsos:KAMBA_REEMBOLSOS"
+    difere: valor diferente
+    staging: "ligada"
+    producao: "desligada"
+    funcao: devolucoes
     estado: em_falta
     razao: >-
-      KAM-557: com o endereço do `gwy-canais`, as quatro montam a página onde o dono liga o número. Ligá-la em
-      produção é decisão do fundador, e só serve com a app da Meta aprovada. Pede também as rotas na borda.
-    credor: KAM-102
-  - eixo: servico
+      KAM-592: o interruptor de quem abre e fecha os casos de reembolso. É dinheiro: medido em `staging`; falta a
+      ordem do fundador para produção. Os pedidos feitos até lá tratam-se quando se ligar.
+    credor: KAM-404
+  - eixo: variavel
     nomes:
-      - "alertas-sms"
-    difere: só em staging
+      - "alertas-sms:KAMBA_SMS_ENVIO"
+      - "alertas-sms:KAMBA_SMS_PROVIDER"
+      - "alertas-sms:KAMBA_SMS_COUNTRY"
+      - "alertas-sms:KAMBA_SMS_APD_REF"
+      - "alertas-sms:KAMBA_SMS_SUBPROCESSADOR_ESTADO"
+    difere: só em produção
     funcao: alertas
     estado: em_falta
     razao: >-
-      KAM-527: os alertas graves por SMS. Em produção o Alertmanager continua sem notificador. Medido em
-      `staging`; falta um número que não venha da lista de ensaio, e a ordem do fundador.
-    credor: KAM-527
+      KAM-592: a escolha do envio, que em produção está a `desligado`, e a declaração do fornecedor, vazia. Ligar pede
+      a ordem do fundador, a autorização da APD e a saída aberta; o resto está no `infra/k3s/prod/lista.yaml`.
+    credor: KAM-558
+  - eixo: variavel
+    nomes:
+      - "alertas-sms:KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+    difere: só em staging
+    estado: aceite
+    razao: >-
+      A lista de ensaio. Em produção o telefone de quem opera tem um segredo só dele.
+    credor: KAM-592
+  - eixo: variavel
+    nomes:
+      - "alertas-sms:KAMBA_SECRET_SMS_ALERTAS_DESTINO"
+    difere: só em produção
+    estado: aceite
+    razao: >-
+      O telefone de quem opera. Em `staging` é o primeiro da lista de ensaio.
+    credor: KAM-592
   - eixo: variavel
     nomes:
       - "onboarding-lote:NO_PROXY"
@@ -1534,27 +1539,6 @@ diferencas:
       O callback do facilitador de pagamentos. Sem nenhum ligado, ninguém de fora chama o `pay`: a rota abre
       com a ordem do fundador que ligar o primeiro.
     credor: KAM-428
-  - eixo: rota
-    nomes:
-      - "/ligar"
-      - "/api/es/estado"
-      - "/api/es/preflight"
-      - "/api/es/iniciar"
-      - "/api/es/cancelar"
-      - "/api/es/concluir"
-      - "/api/es/pagamento"
-      - "/api/es/retoma"
-      - "/api/lista/posicao"
-      - "/api/lista/convite"
-      - "/api/lista/recusar"
-      - "/api/lista/desistir"
-    difere: só em staging
-    funcao: ligar_numero
-    estado: em_falta
-    razao: >-
-      KAM-557: a página onde o dono liga o número, e a lista de espera dela. Em produção não se monta sem a app
-      da Meta aprovada e o `gwy-canais`, e abri-la é decisão do fundador.
-    credor: KAM-102
   - eixo: rota
     nomes:
       - "/privacidade"

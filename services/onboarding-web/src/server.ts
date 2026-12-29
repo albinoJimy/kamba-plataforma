@@ -271,8 +271,9 @@ const VARIAVEIS_DO_GUIA = {
   gwy: "ONBOARDING_GWY_INTERNO_URL",
 } as const;
 
-/** O guia monta-se? Só com as quatro. */
-const GUIA_MONTA = Object.values(VARIAVEIS_DO_GUIA).every((nome) => (process.env[nome] ?? "").trim() !== "");
+/** O guia monta-se? Só com as quatro, e com o interruptor que também liga o `gwy-canais` (KAM-592). */
+const LIGAR_NUMERO = process.env["KAMBA_LIGAR_NUMERO"]?.trim() === "ligada";
+const GUIA_MONTA = LIGAR_NUMERO && Object.values(VARIAVEIS_DO_GUIA).every((nome) => (process.env[nome] ?? "").trim() !== "");
 
 /**
  * A rota interna do processo de lote (KAM-239): a lista, os *gates* e a fila do

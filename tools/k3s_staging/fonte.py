@@ -38,12 +38,8 @@ GRUPO_POR_NOME = {"node": 1000, "nobody": 65534}
 #: A entrada de origem das imagens que o compose de `prod` nao lanca pelo lancador.
 #: O `com-pagamentos`, o `pay` e o `worker-canal-hnd` sairam daqui com o KAM-428, que os pos no
 #: compose de `prod` a arrancar pelo lancador, como o `gwy` com o KAM-293.
-#: O `com-reembolsos` (KAM-404) nao esta no compose de `prod`, e arranca como o `com-pagamentos`.
-#: O `gwy-canais` (KAM-515) tambem nao, e arranca como o `gwy`; o `alertas-sms` (KAM-527), como o `onboarding-web`.
-ENTRADAS = {
-    "registo-pg": (),
-    **dict.fromkeys(("com-reembolsos", "gwy-canais", "alertas-sms"), ("/usr/local/bin/docker-entrypoint.sh",)),
-}
+#: O `com-reembolsos`, o `gwy-canais` e o `alertas-sms` sairam com o KAM-592.
+ENTRADAS = {"registo-pg": ()}
 #: KAM-531: os que so correm em `staging`, sem segredos, e com a `entrypoint` do compose no lugar da entrada da imagem.
 SO_COM_A_PROPRIA = frozenset({"antivirus"})
 LANCADOR = ("/bin/sh", segredos.LANCADOR_NO_CONTENTOR)

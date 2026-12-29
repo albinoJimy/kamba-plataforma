@@ -1,4 +1,7 @@
-# Lista de saidas de `alertas-sms` — KAM-067 criterio 9; servico do KAM-527, so de `staging`.
+# Lista de saidas de `alertas-sms` — KAM-067 criterio 9; servico do KAM-527.
+#
+# KAM-592: em `prod` o servico existe e o envio esta desligado. O destino fica `so_em: staging`, para a saida de la nao
+# se abrir antes da ordem do fundador: tirar a linha aqui e juntar o destino ao `proxy-saida.yaml` faz parte de ligar.
 version: 1
 servico: alertas-sms
 por_omissao: negar

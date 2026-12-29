@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 2.1 |
+| Versão | 2.2 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
@@ -371,7 +371,7 @@ na fila e repete-se. As ligações de fotografias já assinadas com o par antigo
 A `email_codigo_senha` troca-se assim: a caixa aceita várias senhas de aplicação ao mesmo tempo (**NÃO VERIFICADO**, Gmail). Se
 mudar a própria caixa, a `email_codigo_caixa` e a senha mudam juntas; enquanto não coincidirem o código não sai por email, e sai por SMS.
 
-O `sms_destinos_autorizados` entra da mesma forma, e não se revoga em lado nenhum. A `vpn_wireguard_admin` troca-se quando
+O `sms_destinos_autorizados` e o `sms_alertas_destino` entram da mesma forma, e não se revogam em lado nenhum. A `vpn_wireguard_admin` troca-se quando
 alguém sai: gera-se o par da pessoa, tira-se o antigo do servidor, e prova-se que já não liga.
 
 ### 3.18 Os segredos da Meta por loja, e a `sujeito_epoch_key`
@@ -464,6 +464,7 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 2.2 | 2026-12-29 | **KAM-592**: o `sms_alertas_destino`, o telefone que recebe os alertas em `prod` (§3.17) | Equipa KAMBÁ (redigido por agente) |
 | 2.1 | 2026-12-29 | **KAM-577**: a chave de cifra que sai guarda-se 70 dias e uma folga, e não 35: o fornecedor da cópia da base guarda as versões apagadas (KAM-575). | Equipa KAMBÁ (redigido por agente) |
 | 2.0 | Dezembro 2026 | **KAM-577**: os procedimentos passam do *compose* para o k3s, um por tipo, com o corte de cada um e a prova de que a antiga é recusada. O §3.0 dá o comando `trocar` e a ordem em que ninguém deixa de ler; o §3.5 passa a ter comando; nascem os §3.9 a §3.18, a emergência (§4), o cofre em baixo (§5) e a lista do que não se ensaiou (§6). Deixa de valer o §0 antigo, do *compose* e do ficheiro de segredos | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | **KAM-566**: o §3.8, a chave-mestra dos ficheiros, que não se roda por calendário. | Equipa KAMBÁ (redigido por agente) |

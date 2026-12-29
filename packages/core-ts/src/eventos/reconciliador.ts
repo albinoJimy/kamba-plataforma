@@ -98,6 +98,8 @@ export interface OpcoesDoReconciliador {
   readonly janela?: number;
   readonly carencia?: number;
   readonly lote?: number;
+  /** Só os deste consumidor. Sem ele, os de todos. */
+  readonly consumer?: string;
   readonly log?: (dados: Record<string, unknown>) => void;
 }
 
@@ -134,10 +136,11 @@ export async function reporUmaVez(
     janela = JANELA_POR_OMISSAO,
     carencia = CARENCIA_POR_OMISSAO,
     lote = LOTE_POR_OMISSAO,
+    consumer = null,
     log,
   } = opcoes;
 
-  const { rows } = await bd.query(SQL_A_REPOR, [janela, carencia, lote]);
+  const { rows } = await bd.query(SQL_A_REPOR, [janela, carencia, lote, consumer]);
   const linhas = rows as unknown as LinhaAReporar[];
   if (linhas.length === 0) return { encontradas: 0, repostos: 0, filas: 0 };
 
@@ -189,4 +192,27 @@ export async function reporUmaVez(
     tentativas: REPETICAO.tentativas,
   });
   return { encontradas: linhas.length, repostos, filas: porFila.size };
+}
+
+/**
+ * Até onde se procura o que um consumidor deixou por ler enquanto esteve desligado (KAM-592).
+ *
+ * O arquivo guarda os eventos por mais tempo do que as 24 h da passagem normal. *Proposta*: 400 dias, mais do que
+ * o que se conta esperar entre instalar e ligar.
+ */
+export const JANELA_DE_QUEM_LIGA = 400 * 24 * 60 * 60;
+
+/**
+ * Repõe na fila de `consumer` tudo o que lhe era dirigido e ele nunca leu. Corre no arranque dele.
+ *
+ * A passagem normal só olha para 24 h: quem ligasse um consumidor ao fim de uma semana, com a fila perdida
+ * entretanto, perdia os pedidos mais velhos sem um aviso. O que já se consumiu, ou está na fila de mortos, não volta.
+ *
+ * shortcut: lê o arquivo inteiro, que não tem índice por tipo, e repõe até 10 000; revê-se quando um arranque destes
+ * passar de um minuto, ou quando servir a um consumidor com esse volume.
+ */
+export function reporDeQuemLiga(
+  opcoes: Pick<OpcoesDoReconciliador, 'bd' | 'filas' | 'log' | 'carencia'> & { readonly consumer: string },
+): Promise<ResultadoDaReposicao> {
+  return reporUmaVez({ ...opcoes, janela: JANELA_DE_QUEM_LIGA, lote: 10_000 });
 }

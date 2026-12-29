@@ -192,7 +192,7 @@ export {
   type EnvioDeSms,
 } from "./escolha.ts";
 
-export { REFERENCIAS, REF_CREDENCIAL, REF_DESTINOS, REF_PEPPER, REF_RECIBO } from "./refs.ts";
+export { REFERENCIAS, REF_CREDENCIAL, REF_DESTINOS, REF_DESTINO_DOS_ALERTAS, REF_PEPPER, REF_RECIBO } from "./refs.ts";
 
 export {
   PepperMalFormadoError,

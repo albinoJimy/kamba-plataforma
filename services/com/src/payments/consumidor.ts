@@ -40,7 +40,8 @@
 
 import { serve } from "@hono/node-server";
 import { LIMITES_DO_CONSUMO } from "@kamba/core-ts";
-import { MaquinaNaBase, filasDe, METRICAS } from "@kamba/core-ts/eventos";
+import { MaquinaNaBase, filasDe, METRICAS, reporDeQuemLiga } from "@kamba/core-ts/eventos";
+import { FilasBullmq } from "@kamba/core-ts/eventos/filas_bullmq";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { instalar } from "@kamba/core-ts/logger";
 import { Client } from "pg";
@@ -53,6 +54,8 @@ import {
   VARIAVEL_DA_FILA,
   VARIAVEL_DA_OPERACAO,
   VARIAVEL_DO_CONSUMER,
+  VariavelEmFaltaError,
+  consome,
   criarApp,
   exigir,
   exigirOrdemNosPagamentos,
@@ -74,6 +77,14 @@ async function principal(): Promise<void> {
   // a ligação do `kamba_pay`. A escolha e as guardas vivem no `./arranque.ts`.
   const qual = modo();
   const pagamentos = qual === "pagamentos";
+  if (!consome(qual)) {
+    // Não abre a base nem a fila: de pé, e sem fazer nada.
+    log.info({ outcome: "reembolsos_desligados" });
+    const servidor = serve({ fetch: criarApp().fetch, port: porta() });
+    log.info({ outcome: "service_started" });
+    for (const sinal of ["SIGTERM", "SIGINT"] as const) process.once(sinal, () => servidor.close());
+    return;
+  }
   const consumer = exigir(VARIAVEL_DO_CONSUMER);
   const urlDaBase = exigir(VARIAVEL_DA_BASE_POR_MODO[qual]);
   const urlDaOperacao = exigir(VARIAVEL_DA_OPERACAO);
@@ -87,6 +98,14 @@ async function principal(): Promise<void> {
       await exigirSubscricaoComOrdem(operacao, consumer, TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS);
     } else {
       await exigirSubscricaoActiva(operacao, consumer, TIPOS_DOS_REEMBOLSOS);
+      // KAM-592: o que chegou com o interruptor desligado, também passadas as 24 h ou com a fila perdida.
+      const filas = new FilasBullmq({ url: urlDaFila });
+      try {
+        const { repostos } = await reporDeQuemLiga({ bd: operacao, filas, consumer });
+        if (repostos > 0) log.info({ outcome: "reembolsos_por_ler_repostos" });
+      } finally {
+        await filas.fechar();
+      }
     }
   } finally {
     await operacao.end().catch(() => {});
@@ -146,5 +165,8 @@ async function principal(): Promise<void> {
 }
 
 if (import.meta.main) {
-  await principal();
+  await principal().catch((erro: unknown) => {
+    if (erro instanceof VariavelEmFaltaError) log.error({ outcome: "variavel_em_falta", error_code: erro.nome });
+    throw erro;
+  });
 }

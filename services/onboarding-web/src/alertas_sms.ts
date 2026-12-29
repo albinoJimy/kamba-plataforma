@@ -15,7 +15,7 @@
 import { serve } from "@hono/node-server";
 import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, SecretAusenteError, type SecretProvider } from "@kamba/core-ts/secrets";
-import { EnvioDeSmsPorEscolherError, KASSALA, REF_DESTINOS, agregadorDeSms, anelDaCredencial, envioEmProducao, numerosAutorizados, pedirNaKassala, transporteDaKassala } from "@kamba/core-ts/sms";
+import { EnvioDeSmsPorEscolherError, KASSALA, REF_CREDENCIAL, REF_DESTINOS, REF_DESTINO_DOS_ALERTAS, agregadorDeSms, anelDaCredencial, envioEmProducao, numerosAutorizados, pedirNaKassala, transporteDaKassala } from "@kamba/core-ts/sms";
 
 import { criarAlertas, criarApp, type Opcoes } from "./alertas/processo.ts";
 import { SERVICE } from "./meta.ts";
@@ -26,11 +26,18 @@ const FICHEIRO = "/var/lib/alertas-sms/envios.json";
 
 const log = instalar(SERVICE);
 
-/** O primeiro número da lista autorizada é o do fundador, que a escreveu. Nunca se regista. */
-export async function montarEnvio(cofre: SecretProvider, env: Readonly<Record<string, string | undefined>>): Promise<Opcoes["mandar"]> {
+/**
+ * Em `staging`, o primeiro número da lista autorizada é o do fundador, que a escreveu. Em `prod` essa lista não existe,
+ * e o número tem um segredo só dele (KAM-592). Nunca se regista.
+ */
+export async function montarEnvio(
+  cofre: SecretProvider,
+  env: Readonly<Record<string, string | undefined>>,
+  destino: typeof REF_DESTINOS | typeof REF_DESTINO_DOS_ALERTAS = REF_DESTINOS,
+): Promise<Opcoes["mandar"]> {
   try {
     const chaves = (await anelDaCredencial(cofre)).filter((c): c is string => c !== null);
-    const lista = await cofre.get(REF_DESTINOS); // kamba:secrets-inventory dinamico a constante REF_DESTINOS do refs.ts e a dona do nome; alcanca sms_destinos_autorizados
+    const lista = await cofre.get(destino); // kamba:secrets-inventory dinamico as constantes REF_DESTINOS e REF_DESTINO_DOS_ALERTAS do refs.ts sao as donas do nome; alcanca sms_destinos_autorizados e sms_alertas_destino
     const numero = /^\+244(9\d{8})$/.exec(numerosAutorizados(lista)[0] ?? "")?.[1];
     if (numero === undefined) return null;
     const transporte = transporteDaKassala({ env });
@@ -41,14 +48,26 @@ export async function montarEnvio(cofre: SecretProvider, env: Readonly<Record<st
   }
 }
 
+/** Falta um segredo com o envio ligado. O `ref` é o nome dele, e vai no registo; o valor nunca. */
+export class FaltaNoCofreError extends Error {
+  override readonly name = "FaltaNoCofreError";
+  readonly ref: string;
+  constructor(ref: string) {
+    super(`envio ligado, e falta ou nao serve: ${ref}`);
+    this.ref = ref;
+  }
+}
+
 /** Em `prod`: `null` só com o envio desligado. Ligado e incompleto levanta, porque um alerta calado não se via. */
 export async function envioDeProducao(env: Readonly<Record<string, string | undefined>>): Promise<Opcoes["mandar"]> {
   if (envioEmProducao(env) === "desligado") return null;
   agregadorDeSms({ ...env, KAMBA_AMBIENTE: "prod" });
   if (env["KAMBA_SMS_PROVIDER"]?.trim() !== KASSALA) throw new EnvioDeSmsPorEscolherError("envio ligado sem um fornecedor que se conheca");
-  const mandar = await montarEnvio(new EnvSecretProvider({ ambiente: "prod", env: env as NodeJS.ProcessEnv }), env);
-  if (mandar === null) throw new EnvioDeSmsPorEscolherError("envio ligado, e falta a chave ou o numero de quem opera");
-  return mandar;
+  const cofre = new EnvSecretProvider({ ambiente: "prod", env: env as NodeJS.ProcessEnv });
+  const mandar = await montarEnvio(cofre, env, REF_DESTINO_DOS_ALERTAS);
+  if (mandar !== null) return mandar;
+  const semChave = await anelDaCredencial(cofre).then(() => false, () => true);
+  throw new FaltaNoCofreError(semChave ? REF_CREDENCIAL : REF_DESTINO_DOS_ALERTAS);
 }
 
 if (import.meta.main) {
@@ -65,7 +84,7 @@ if (import.meta.main) {
     try {
       mandar = await envioDeProducao(process.env);
     } catch (erro) {
-      log.error({ outcome: "alertas_por_sms_recusado", error_code: erro instanceof Error ? erro.name : "desconhecido" });
+      log.error({ outcome: "alertas_por_sms_recusado", error_code: erro instanceof FaltaNoCofreError ? erro.ref : erro instanceof Error ? erro.name : "desconhecido" });
       process.exit(1);
     }
     if (mandar === null) log.info({ outcome: "alertas_por_sms_desligado" });

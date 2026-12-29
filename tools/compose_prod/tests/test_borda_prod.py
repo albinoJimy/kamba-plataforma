@@ -23,8 +23,6 @@ COMPOSE = (RAIZ / "infra/compose/docker-compose.prod.yml").read_text(encoding="u
 #: O que `prod` serve pela borda: o `pay` nao tem rota (KAM-428).
 DE_PROD = ("gwy", "onboarding-web")
 FORA = {s: dict(borda.FORA_DA_BORDA[s]) for s in DE_PROD}
-#: KAM-557: sem o `gwy-canais` e sem a app da Meta, a pagina de ligar o numero nao se monta em `prod`.
-FORA["onboarding-web"] |= dict.fromkeys(borda.DO_GUIA, "ninguem corre o `gwy-canais` em `prod` (KAM-102)")
 URI = "\t\t\trequest>uri regexp \\?.*$ ?\n"
 REFERER = "\t\t\trequest>headers>Referer delete\n"
 LOCATION = "\t\t\tresp_headers>Location regexp \\?.*$ ?\n"
@@ -53,12 +51,10 @@ def _servicos() -> dict:
 
 
 def _de_staging() -> list:
-    """A borda de *staging* sem o que so la existe: o `pay`, a privacidade (KAM-310)
-    e a pagina que liga o numero (KAM-557)."""
+    """A borda de *staging* sem o que so la existe: o `pay` e a privacidade (KAM-310)."""
     return [
         r for r in borda.regras(STAGING)
         if r[2] not in ("pay", "privacidade")
-        and not (r[2] == "onboarding-web" and r[1] in borda.DO_GUIA)
     ]
 
 

@@ -36,6 +36,7 @@ class TestOsCanaisNoProcessoDoGwy(ComServico):
             "src/canais_servidor.ts",
             {
                 "KAMBA_AMBIENTE": "dev",
+                "KAMBA_LIGAR_NUMERO": "ligada",
                 "KAMBA_SECRET_META_APP_SECRET": f"gate5-{secrets.token_hex(12)}",
                 "GWY_CANAIS_PORT": str(porta),
                 "HOST": "127.0.0.1",

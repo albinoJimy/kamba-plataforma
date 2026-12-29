@@ -18,6 +18,8 @@ import base64
 import concurrent.futures
 import datetime
 import json
+import os
+import socket
 import uuid
 
 import ligacao
@@ -63,11 +65,12 @@ class TestDevolucoes(ComConsumidorDePagamentos):
             admin.close()
 
     @classmethod
-    def _lancar_reembolsos(cls) -> None:
+    def _lancar_reembolsos(cls, interruptor: str = "ligada") -> None:
         cls.reembolsos = cls._lancar(
             "services/com", "src/payments/consumidor.ts", "reembolsos", "COM_PAGAMENTOS_PORT",
             {
                 "COM_PAGAMENTOS_MODO": "reembolsos",
+                "KAMBA_REEMBOLSOS": interruptor,
                 "KAMBA_COM_PAGAMENTOS_CONSUMER": CONSUMER_DOS_REEMBOLSOS,
                 "KAMBA_PAY_DB_URL": node.url_da_base("pay"),
                 "KAMBA_COM_OPS_DB_URL": node.url_da_base("batch"),
@@ -313,6 +316,45 @@ class TestDevolucoes(ComConsumidorDePagamentos):
         self.espera(lambda: len(self.casos(encomenda)) == 1, "de volta, o consumidor nao abriu o caso")
         self.assertTrue(self.associar(entrada, "excedente", numero)["juntou"])
         self.assertEqual(self.contar_eventos("order.refund_requested"), 1)
+
+    def test_o_pedido_feito_com_o_consumidor_desligado_trata_se_quando_se_liga(self) -> None:
+        """KAM-592: tres dias depois e com a fila perdida, e uma so vez."""
+        encomenda, _ = self.paga()
+        type(self).reembolsos.parar()
+        self._lancar_reembolsos("desligada")
+        desligado = type(self).reembolsos
+        self.emitir(encomenda, "payment.manual_confirmed", "manual")
+        no_arquivo = (
+            "SELECT event_id::text FROM platform.events_log WHERE tenant_id = %s AND tipo = 'order.refund_requested'")
+
+        def publicado() -> bool:
+            self.cursor.execute(no_arquivo, (self.tenant,))
+            return self.cursor.fetchone() is not None
+
+        self.espera(publicado, "o pedido nao chegou ao arquivo")
+        self.assertIn("reembolsos_desligados", desligado.texto())
+        self.assertEqual(self.casos(encomenda), [])
+        self.cursor.execute(
+            "UPDATE platform.events_log SET ocorrido_em = ocorrido_em - interval '3 days', "
+            "       registado_em = registado_em - interval '3 days' "
+            " WHERE tenant_id = %s AND tipo = 'order.refund_requested'", (self.tenant,))
+        # Em `prod` a subscricao e da instalacao, mais velha do que o pedido; aqui nasceu com a suite.
+        self.cursor.execute("UPDATE platform.evt_subscricoes SET desde = desde - interval '30 days' WHERE consumer = %s",
+                            (CONSUMER_DOS_REEMBOLSOS,))
+        perder = "local k = redis.call('KEYS', ARGV[1]) for _, c in ipairs(k) do redis.call('DEL', c) end return #k"
+        with socket.create_connection((os.environ["KAMBA_FILA_HOST"], int(os.environ["KAMBA_FILA_PORT"])), 5) as fila:
+            fila.sendall(f'EVAL "{perder}" 0 *evt.{CONSUMER_DOS_REEMBOLSOS}*\r\n'.encode())
+            perdidas = fila.recv(64).decode().strip()
+        self.assertRegex(perdidas, "^:[1-9]", "a fila nao tinha o pedido")
+
+        desligado.parar()
+        self._lancar_reembolsos()
+        self.espera(lambda: len(self.casos(encomenda)) == 1, "ligado, o consumidor nao abriu o caso")
+        # Outro arranque nao o trata outra vez.
+        type(self).reembolsos.parar()
+        self._lancar_reembolsos()
+        self.assertNotIn("reembolsos_por_ler_repostos", type(self).reembolsos.texto())
+        self.assertEqual(len(self.casos(encomenda)), 1)
 
     def test_o_dinheiro_de_uma_encomenda_expirada_vai_a_devolucao(self) -> None:
         encomenda = self.a_espera()

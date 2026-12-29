@@ -261,16 +261,12 @@ scrape_configs:
       - targets:
           - com-pagamentos:3013
 
-  # KAM-404. O mesmo processo no modo `reembolsos`, **so em `staging`**. Por DNS e nao
-  # por endereco escrito: `prod` le este ficheiro e nao tem o servico, e um endereco
-  # fixo dava la um `up 0` permanente. O custo: parado, sai do DNS e o `alvo_em_baixo`
-  # nao o ve. Passa a `static_configs` quando entrar em `prod`.
+  # KAM-404. O mesmo processo no modo `reembolsos`. Em `prod` desde o KAM-592, desligado: a
+  # sonda e as metricas respondem na mesma.
   - job_name: com_reembolsos
-    dns_sd_configs:
-      - names:
-          - com-reembolsos
-        type: A
-        port: 3014
+    static_configs:
+      - targets:
+          - com-reembolsos:3014
 
   # KAM-522. A entrada publica, de minuto a minuto, pelo caminho de fora: o nome, o certificado, o
   # Traefik, a borda e o GWY. Sai pelo `proxy-saida`, que e quem resolve nomes de fora.
@@ -293,7 +289,7 @@ scrape_configs:
       - target_label: instance
         replacement: entrada
 
-  # KAM-527. Quem manda os P1 por SMS, **so em `staging`**, e por DNS pela razao do `com_reembolsos`.
+  # KAM-527. Quem manda os P1 por SMS. Por DNS: a `alertas_sms_parado` conta com a serie a desaparecer.
   # Parado, ve-o a regra `alertas_sms_parado`, e nao o `alvo_em_baixo`.
   - job_name: alertas_sms
     dns_sd_configs:
