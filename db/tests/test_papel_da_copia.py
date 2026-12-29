@@ -22,7 +22,7 @@ class TestPapelDaCopia(unittest.TestCase):
         senha = os.environ.get(bootstrap.VARIAVEL_DO_PAPEL_DA_COPIA, "")
         if not senha:
             raise AssertionError("falta a palavra-passe do papel da copia; o `db/gate_bd.py` gera-a")
-        # Duas vezes: a segunda encontra o papel feito e as pertencas dele, que o `_revogar_pertencas` tira.
+        # Duas vezes: a segunda encontra o papel feito e a pertenca dele, que o `_revogar_pertencas` deixa.
         bootstrap.aplicar()
         bootstrap.aplicar()
         if not em_head():

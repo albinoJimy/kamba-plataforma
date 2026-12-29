@@ -16,6 +16,8 @@ from kamba_agr.llm import aliases, precos
 RAIZ = Path(__file__).resolve().parents[3]
 DOCKERFILE = (RAIZ / "services/agr/Dockerfile").read_text(encoding="utf-8")
 CODIGO = (RAIZ / "services/agr/src", RAIZ / "libs/py-core/src")
+#: O processo da copia da base (KAM-575), que o assistente nao importa.
+COPIA_DA_BASE = RAIZ / "libs/py-core/src/kamba_core/backup"
 
 
 
@@ -66,6 +68,7 @@ class TestImagem(unittest.TestCase):
             nome
             for raiz in CODIGO
             for ficheiro in raiz.rglob("*.py")
+            if COPIA_DA_BASE not in ficheiro.parents
             for nome in re.findall(
                 r"(?m)^\s*(?:from|import) (\w+)", ficheiro.read_text(encoding="utf-8")
             )
@@ -74,6 +77,14 @@ class TestImagem(unittest.TestCase):
         for nome in sorted(importados):
             caminho = f"tools/{nome}.py" if (RAIZ / f"tools/{nome}.py").is_file() else f"tools/{nome}"
             self.assertEqual(na_imagem(DOCKERFILE).get(caminho), caminho)
+        # A copia da base corre noutra imagem (infra/backup/Dockerfile). Se alguem de fora a importar, deixa de ser verdade.
+        for raiz in CODIGO:
+            for ficheiro in raiz.rglob("*.py"):
+                if COPIA_DA_BASE not in ficheiro.parents:
+                    self.assertNotRegex(
+                        ficheiro.read_text(encoding="utf-8"),
+                        r"(?m)^\s*(?:(?:from|import) (?:kamba_core)?\.*backup\b|from (?:kamba_core|\.+) import .*\bbackup\b)",
+                    )
         self.assertRegex(DOCKERFILE, r"PYTHONPATH=\S*:/app/tools\b")
 
 
