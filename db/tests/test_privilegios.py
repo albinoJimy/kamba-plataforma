@@ -1433,7 +1433,8 @@ ESPERADO_POR_TABELA.update(
 
 #: O caso de onboarding e a verificacao K1 (KAM-087, revisao `0043`). Os
 #: `UPDATE` sao **por coluna** e nao aparecem nesta matriz de tabela: o
-#: `kamba_app` altera a `fase`, as `flags`, o `owner_active_seconds` e o
+#: `kamba_app` altera a `fase`, as `flags`, o `owner_active_seconds`, as tres
+#: colunas cifradas (KAM-577) e o
 #: `preflight`; o lote altera a `fase`, as `flags`, o `preflight` e o
 #: `activo_at`, e na verificacao o `resultado`, o `score`, as `flags` e o
 #: `extraido_enc`. **Ninguem apaga**, e a aplicacao **nao alcanca** o
@@ -3581,6 +3582,8 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "owner_phone_changes", "SELECT"): {
         "change_id", "tenant_id", "telefone_hmac", "estado", "decidido_at", "telefone_enc",
     },
+    # KAM-577: passar o numero para a chave actual, no processo que a tem.
+    ("kamba_app", "owner_phone_changes", "UPDATE"): {"telefone_enc"},
     ("kamba_identity", "owner_phone_changes", "INSERT"): {
         "tenant_id", "pedido", "telefone_hmac", "owner_channel_wa", "prazo",
     },

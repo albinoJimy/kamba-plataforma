@@ -48,6 +48,8 @@ import { randomUUID } from "node:crypto";
 import { Contadores, comTenant, normalizarTenant } from "../tenant_guard/index.ts";
 import type { ProcessEnv } from "../secrets/index.ts";
 import {
+  ChaveDesconhecidaError,
+  EmbrulhoInvalidoError,
   type KeyProvider,
   epocaValida,
   EpocaInvalidaError,
@@ -425,6 +427,18 @@ export interface ResultadoDaRotacao {
   readonly porRodar: { readonly bsuids: number; readonly telefones: number };
   readonly completo: boolean;
   readonly lotes: number;
+}
+
+/** O que o `reembrulharDeks` fez numa loja (KAM-577). */
+export interface ResultadoDoReembrulho {
+  /** O `kid` da KEK actual. */
+  readonly kid: string;
+  readonly vistas: number;
+  readonly passadas: number;
+  /** Os `dek_id` que nenhuma versão do anel abre. */
+  readonly ilegiveis: readonly string[];
+  /** As vivas que ainda não estão sob `kid`. */
+  readonly porPassar: number;
 }
 
 export interface ResultadoDeIniciarRotacao {
@@ -1105,14 +1119,7 @@ export class Identidade {
       acabaramOsTelefones = passo.vistos < lote;
     }
 
-    const porRodar = await comTenant(cliente, tenant, async () => {
-      const [contagem] = await consultar(cliente, SQL.CONTAR_POR_RODAR, [tenant, kid]);
-      if (contagem === undefined) throw new ClienteInvalidoError("a contagem veio vazia");
-      return {
-        bsuids: Number(contagem.bsuids),
-        telefones: Number(contagem.telefones),
-      };
-    });
+    const porRodar = await this.porRodar(cliente, tenant, kid);
     for (let i = 0; i < bsuidsRodados + telefonesRodados; i += 1) {
       CONTADORES_DE_IDENTIDADE.incrementar(METRICA_RODAR);
     }
@@ -1125,6 +1132,82 @@ export class Identidade {
       completo: porRodar.bsuids === 0 && porRodar.telefones === 0,
       lotes,
     };
+  }
+
+  /** O que, numa loja, ainda não está sob a versão `kid` da chave de pesquisa. Não escreve nada. */
+  async porRodar(cliente: ClienteDeIdentidade, tenantId: string, kid: string): Promise<ResultadoDaRotacao["porRodar"]> {
+    const tenant = normalizarTenant(tenantId);
+    return comTenant(cliente, tenant, async () => {
+      const [contagem] = await consultar(cliente, SQL.CONTAR_POR_RODAR, [tenant, kid]);
+      if (contagem === undefined) throw new ClienteInvalidoError("a contagem veio vazia");
+      return { bsuids: Number(contagem.bsuids), telefones: Number(contagem.telefones) };
+    });
+  }
+
+  /**
+   * Volta a embrulhar, com a KEK actual, as DEK vivas de uma loja (KAM-577).
+   *
+   * O anel guarda duas versões: sem isto, a segunda troca da KEK deixava ilegível o que estava
+   * embrulhado com a mais antiga. A DEK não muda, e por isso o que ela cifrou fica como está.
+   *
+   * **Abre todas**, as que já estão na actual incluídas: `ilegiveis` vazio e `porPassar` a zero querem
+   * dizer que cada contacto vivo se lê só com a versão actual. Cada linha é uma escrita condicionada
+   * ao embrulho lido, pelo que se pode cortar a meio e repetir, e um apagamento feito entretanto ganha.
+   */
+  async reembrulharDeks(
+    cliente: ClienteDeIdentidade,
+    tenantId: string,
+    opcoes: { readonly lote?: number; readonly soContar?: boolean } = {},
+  ): Promise<ResultadoDoReembrulho> {
+    const tenant = normalizarTenant(tenantId);
+    const lote = opcoes.lote ?? LOTE_DE_ROTACAO;
+    if (!Number.isInteger(lote) || lote < 1 || lote > LOTE_MAXIMO) {
+      throw new RangeError(`o lote tem de ser um inteiro entre 1 e ${LOTE_MAXIMO}`);
+    }
+    const kid = await this.#chaves.kidDaKek();
+    let vistas = 0;
+    let passadas = 0;
+    const ilegiveis: string[] = [];
+    let cursor = UUID_ZERO;
+    for (;;) {
+      // Um abraço mortal com um apagamento repete a página, e só a que ficou é que conta.
+      const pagina = await this.#comRepeticao(() =>
+        comTenant(cliente, tenant, async () => {
+          const linhas = await consultar(cliente, SQL.DEKS_VIVAS, [tenant, cursor, lote]);
+          const fechadas: string[] = [];
+          let trocadas = 0;
+          for (const linha of linhas) {
+            const dekId = texto(linha, "dek_id");
+            const embrulho = octetos(linha, "wrapped_dek");
+            const contexto = contextoDoEmbrulho(tenant, dekId);
+            let dek: Uint8Array;
+            try {
+              dek = await this.#chaves.unwrapDek(embrulho, texto(linha, "kek_id"), contexto);
+            } catch (erro) {
+              if (!(erro instanceof ChaveDesconhecidaError || erro instanceof EmbrulhoInvalidoError)) throw erro;
+              fechadas.push(dekId);
+              continue;
+            }
+            try {
+              if (opcoes.soContar === true || texto(linha, "kek_id") === kid) continue;
+              const novo = await this.#chaves.wrapDek(dek, contexto);
+              trocadas += await executar(cliente, SQL.TROCAR_EMBRULHO, [tenant, dekId, novo.embrulho, novo.kekId, embrulho]);
+            } finally {
+              dek.fill(0);
+            }
+          }
+          const ultima = linhas.at(-1);
+          return { vistas: linhas.length, trocadas, fechadas, ultimo: ultima === undefined ? null : texto(ultima, "dek_id") };
+        }),
+      );
+      vistas += pagina.vistas;
+      passadas += pagina.trocadas;
+      ilegiveis.push(...pagina.fechadas);
+      if (pagina.ultimo === null || pagina.vistas < lote) break;
+      cursor = pagina.ultimo;
+    }
+    const [contagem] = await comTenant(cliente, tenant, () => consultar(cliente, SQL.DEKS_POR_PASSAR, [tenant, kid]));
+    return { kid, vistas, passadas, ilegiveis, porPassar: Number(contagem?.n) };
   }
 
   // --------------------------------------------------------------- interno

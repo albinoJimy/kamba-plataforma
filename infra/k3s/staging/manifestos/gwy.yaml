@@ -11,7 +11,7 @@ items:
       labels:
         app.kubernetes.io/name: "gwy"
     data:
-      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_META_APP_SECRET < /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET || :\nIFS= read -r KAMBA_SECRET_META_VERIFY_TOKEN < /run/kamba/valores/KAMBA_SECRET_META_VERIFY_TOKEN || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_META_APP_SECRET=\"${KAMBA_SECRET_META_APP_SECRET:?}\"\nKAMBA_SECRET_META_APP_SECRET_ANTERIOR=\"${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}\"\nKAMBA_SECRET_META_VERIFY_TOKEN=\"${KAMBA_SECRET_META_VERIFY_TOKEN:?}\"\nunset KAMBA_SECRET_QUEUE_PASSWORD\n"
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-staging-valores`.\nIFS= read -r KAMBA_SECRET_META_APP_SECRET < /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET || :\n[ ! -r /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET_ANTERIOR ] || IFS= read -r KAMBA_SECRET_META_APP_SECRET_ANTERIOR < /run/kamba/valores/KAMBA_SECRET_META_APP_SECRET_ANTERIOR || :\nIFS= read -r KAMBA_SECRET_META_VERIFY_TOKEN < /run/kamba/valores/KAMBA_SECRET_META_VERIFY_TOKEN || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_QUEUE_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379\"\nKAMBA_SECRET_META_APP_SECRET=\"${KAMBA_SECRET_META_APP_SECRET:?}\"\nKAMBA_SECRET_META_APP_SECRET_ANTERIOR=\"${KAMBA_SECRET_META_APP_SECRET_ANTERIOR:-}\"\nKAMBA_SECRET_META_VERIFY_TOKEN=\"${KAMBA_SECRET_META_VERIFY_TOKEN:?}\"\nunset KAMBA_SECRET_QUEUE_PASSWORD\n"
   - apiVersion: "v1"
     kind: "Service"
     metadata:
@@ -143,6 +143,12 @@ items:
                         - key: "KAMBA_SECRET_QUEUE_PASSWORD"
                           path: "valores/KAMBA_SECRET_QUEUE_PASSWORD"
                       name: "kamba-staging-valores"
+                  - secret:
+                      items:
+                        - key: "KAMBA_SECRET_META_APP_SECRET_ANTERIOR"
+                          path: "valores/KAMBA_SECRET_META_APP_SECRET_ANTERIOR"
+                      name: "kamba-staging-valores-trocas"
+                      optional: true
                   - configMap:
                       name: "lancador"
             - configMap:
