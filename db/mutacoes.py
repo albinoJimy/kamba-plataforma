@@ -12320,6 +12320,33 @@ export const MOVER_MORADAS =""",
      "     AND opened_at > %s::timestamptz - interval '7 days'\n",
      '     AND %s::timestamptz IS NOT NULL\n',
      "tests_agr"),
+    # ------------------------------------------------------------- KAM-579
+    #
+    # `o pedido que a base nao deixou guardar` (handoff.bd.test.ts). A perda inteira prende-a a jornada 18.
+    ("pedido por registar: a hora do registo no lugar da do pedido", HND_SQL,
+     "'degraded', LEAST($5::timestamptz, now())\n",
+     "'degraded', now()\n",
+     "tests_handoff"),
+    ("pedido por registar: o aviso da pausa deixa de contar", HND_SQL,
+     "              AND m.idempotency_key LIKE 'aviso:' || $3::uuid::text || ':%:pausa'\n",
+     "              AND false\n",
+     "tests_handoff"),
+    ("pedido por registar: a volta ao assistente deixa de contar", HND_SQL,
+     "              AND e.envelope -> 'payload' ->> 'modo' = 'bot'\n",
+     "              AND false\n",
+     "tests_handoff"),
+    ("pedido por registar: a que ja abriu volta a degradar", HND_SQL,
+     "     AND handoffs.status IN ('waiting', 'degraded')\n     AND handoffs.external_id IS NULL\n",
+     "     AND handoffs.status IN ('waiting', 'degraded')\n",
+     "tests_handoff"),
+    ("pedido por registar: a fechada reabre", HND_SQL,
+     "     AND handoffs.status IN ('waiting', 'degraded')\n     AND handoffs.external_id IS NULL\n",
+     "     AND handoffs.external_id IS NULL\n",
+     "tests_handoff"),
+    ("pedido por registar: a abertura fica por enfileirar", HND_PROVEDOR,
+     "    if (await this.#fila.enfileirar(`abertura:${pedido.handoffId}`, this.#cargaDaAbertura(pedido))) {\n",
+     "    if (false) {\n",
+     "tests_handoff"),
     # ------------------------------------------------------------- KAM-476
     #
     # `o texto de uma passagem que so abre mais tarde` (handoff.bd.test.ts). As do `hnd_servidor.ts` estao em

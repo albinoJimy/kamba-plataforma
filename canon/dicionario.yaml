@@ -38292,6 +38292,52 @@ entradas:
     nomes_nota:
       - "orcamentos_por_ler"
     variantes_literais: []
+  - seccao: "3.204"
+    conceito: "O pedido que espera por registo"
+    canonico: "job por_registar:<handoff_id> na hnd-espelho"
+    literais:
+      - "por_registar:<handoff_id>"
+      - "hnd-espelho"
+    nomes:
+      - "por_registar"
+      - "handoff_id"
+      - "hnd"
+      - "espelho"
+    nomes_nota:
+      - "passagem"
+      - "handoff_id"
+      - "pedido_em"
+      - "degraded"
+      - "opened_at"
+      - "abertura"
+    variantes_literais: []
+  - seccao: "3.204"
+    conceito: "As ligações que ficam abertas sem trabalho"
+    canonico: "LIGACOES_PRONTAS = 2"
+    literais:
+      - "LIGACOES_PRONTAS"
+    nomes:
+      - "LIGACOES_PRONTAS"
+    nomes_nota:
+      - "LIGACOES"
+    variantes_literais: []
+  - seccao: "3.204"
+    conceito: "O que fica no registo"
+    canonico: "outcome passagem_por_registar, handoff_registado_tarde, registo_sem_efeito e passagem_perdida"
+    literais:
+      - "outcome"
+      - "passagem_por_registar"
+      - "handoff_registado_tarde"
+      - "registo_sem_efeito"
+      - "passagem_perdida"
+    nomes:
+      - "outcome"
+      - "passagem_por_registar"
+      - "handoff_registado_tarde"
+      - "registo_sem_efeito"
+      - "passagem_perdida"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.205"
     conceito: "Interruptor do código por email"
     canonico: "KAMBA_CODIGO_POR_EMAIL"

@@ -7456,6 +7456,16 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Lojas a acabar o tecto | `llm_orcamento_lojas{estado}` | — | *proposta*. `perto`: gasto de 80% ou mais do tecto da chave no mês (o `30d` do LiteLLM recomeça no dia 1, 00:00 UTC); `esgotado`: o gasto chegou ao tecto, e o proxy recusa. Conta lojas, sem dizer quais; a chave do *screening* não entra |
 | A loja que mudou de estado, no registo | `outcome` `orcamento_do_modelo_perto` e `orcamento_do_modelo_esgotado`, com `tenant_id` | — | *proposta*. Uma linha por mudança, e uma por dia enquanto durar. `orcamentos_por_ler` quando a leitura falha |
 
+### 3.204 O pedido de passagem que a base não deixou guardar (KAM-579)
+
+*Emenda 1.333, **proposta**.* Sem DDL. A passagem usa as colunas que já existem.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| O pedido que espera por registo | *job* `por_registar:<handoff_id>` na `hnd-espelho` | — | *proposta*. Leva os mesmos campos do `passagem:<handoff_id>`, com o `pedido_em`, e nunca o texto ao cliente. Regista a passagem já `degraded`, com o `opened_at` à hora do pedido, e a `abertura:<handoff_id>` faz o resto |
+| As ligações que ficam abertas sem trabalho | `LIGACOES_PRONTAS` = 2 | — | *proposta*. Das 8 do HND (`LIGACOES`). As outras fecham ao fim de 10 s paradas |
+| O que fica no registo | `outcome` `passagem_por_registar`, `handoff_registado_tarde`, `registo_sem_efeito` e `passagem_perdida` | — | *proposta*. Só o último é um erro: o pedido não ficou em lado nenhum |
+
 ### 3.205 O código de entrada por email (KAM-580)
 
 *Emenda 1.334, **proposta**.* DDL na revisão `0202`: só a `owner_contacts_retirado_ck`, que passa a valer para qualquer canal. A tabela é a da §3.23, e as colunas do código são as da §3.120.
@@ -7823,4 +7833,5 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.330 | Dezembro 2026 | **Emenda (*proposta*), KAM-571: o aviso antes de o tecto do modelo acabar.** §3.203 nova: a contagem por estado e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.331 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: o registo técnico das ferramentas também se apaga.** Decisão do fundador de 2026-12-28. §3.196: a `tool_audit` ganha caminho, só para o `kamba_batch` e só com mais de 90 dias. §3.27: a linha dela di-lo. DDL na revisão `0201`. | Equipa KAMBÁ (redigido por agente) |
 | 1.332 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia dos ficheiros escrita.** §3.200 ganha o ciclo e o nome na cópia. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
-| 1.334 | Dezembro 2026 | **Emenda (*proposta*), KAM-580: o código de entrada também por email.** §3.205 nova: a flag, o email do dono, as duas entradas do cofre, os alertas e as rotas. DDL na revisão `0202`. O 1.333 é de outro ramo. | Equipa KAMBÁ (redigido por agente) |
+| 1.333 | Dezembro 2026 | **Emenda (*proposta*), KAM-579: o pedido de passagem que a base não deixou guardar.** §3.204 nova: o *job* `por_registar:<handoff_id>`, as ligações que ficam abertas e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.334 | Dezembro 2026 | **Emenda (*proposta*), KAM-580: o código de entrada também por email.** §3.205 nova: a flag, o email do dono, as duas entradas do cofre, os alertas e as rotas. DDL na revisão `0202`. | Equipa KAMBÁ (redigido por agente) |
