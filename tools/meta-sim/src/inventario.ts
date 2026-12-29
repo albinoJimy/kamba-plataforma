@@ -675,6 +675,11 @@ export const INVENTARIO: readonly Entrada[] = [
       "os numeros autorizados e os de fora da lista nos ensaios da Kassala (KAM-483), contra um servidor falso: a escolha normaliza e compara numeros angolanos, e so um de forma real passa por ela. Inventados, todos do bloco 900000001 a 900000003",
   },
   {
+    ficheiro: "db/tests_entrada/test_corrigir_telefone.py",
+    ocorrencias: 6,
+    razao: "os numeros inventados do cliente cujo telefone se corrige a pedido (KAM-576): so a base descartavel os ve",
+  },
+  {
     ficheiro: "services/onboarding-web/tests/copia.test.ts",
     ocorrencias: 4,
     razao: "os numeros inventados do cliente que pede a copia dos dados (KAM-576): a pagina desenha-os, e nada sai",

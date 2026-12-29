@@ -8766,6 +8766,25 @@ MUTACOES = [
      "for (const ficha of new Set([a.contactId, ...a.fichas])) {",
      "for (const ficha of [a.contactId]) {",
      "tests_lote"),
+    # KAM-576, a correccao do telefone. Quem as mata: `tests_entrada/test_corrigir_telefone.py`.
+    ('corrigir telefone: a conta do numero antigo continua a abrir a ficha', ID_SERVICO,
+     """        await executar(cliente, SQL.APAGAR_ENDPOINTS, [tenant, alvo.id]);
+        // KAM-208: o pseudónimo era do número antigo.""",
+     """        await executar(cliente, SQL.APAGAR_TELEFONES, [tenant, alvo.id]);
+        // KAM-208: o pseudónimo era do número antigo.""",
+     "tests_entrada"),
+    ('corrigir telefone: acabar uma correccao tira a conta que ja entrou', ID_SERVICO,
+     "if (contacto === alvo.id) return { contactId: alvo.id, jaEra: true, linhas: 0 };\n        if (contacto !== null)",
+     "if (contacto !== null && contacto !== alvo.id)",
+     "tests_entrada"),
+    ('corrigir telefone: o dono da loja muda de numero por aqui', "services/worker-canal/src/corrigir_telefone.ts",
+     """?.["da_loja"] !== false)""",
+     """?.["da_loja"] === undefined)""",
+     "tests_entrada"),
+    ('corrigir telefone: o dono com a ficha juntada muda de numero por aqui', "services/worker-canal/src/corrigir_telefone.ts",
+     "SQL_DA_LOJA, [tenantId, fichas]",
+     "SQL_DA_LOJA, [tenantId, [contactId]]",
+     "tests_entrada"),
     # KAM-576, a copia dos dados. Quem as mata: `tests_lote/test_copia_dos_dados.py`, e a do envio o `resposta.bd.test.ts`.
     ('copia dos dados: deixa de filtrar a pessoa', LOTE_COPIA,
      "AND ${tabela}.contact_id = ANY($2::text[]::uuid[])`;",

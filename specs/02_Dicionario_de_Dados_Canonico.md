@@ -7498,6 +7498,7 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Repetir depois de um restauro | `services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de <instante>` | o passo por escrever do `RB-K08` | *proposta* |
 | As métricas | `apagamento_pedidos_por_fechar{motivo}`, `apagamento_pedidos_atrasados`, `apagamento_falhas{escopo}`, `apagamento_ligado`, `apagamento_registo_fora` | — | *proposta*. *Gauges* do `onboarding-lote`. O `motivo` tem os valores acima e `por_aplicar` |
 | Os alertas | `apagamento_a_falhar`, `apagamento_parado`, `apagamento_atrasado`, `apagamentos_por_medir` | — | *proposta*, P2, com o `../docs/runbooks/apagamento-de-um-cliente.md` |
+| Correcção do telefone | `corrigir_telefone.ts`, no `worker-canal-entrada`; `Identidade.corrigirTelefone` | — | *proposta* (emenda 1.338). Muda a cifra e o `contacts.phone_hmac`, e tira os BSUID do número antigo. O pedido é um `dsar_requests` de tipo `rectificacao` (§3.50), que fecha com a linha `privacy.dsar_rectificado` |
 
 ### 3.207 A cópia da base a correr (KAM-575)
 
@@ -7882,4 +7883,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.335 | Dezembro 2026 | **Emenda (*proposta*), KAM-574: em produção os SMS são uma escolha escrita.** §3.120 ganha a `KAMBA_SMS_ENVIO`, e as notas da `KAMBA_AVISOS_POR_SMS` e da `KAMBA_SMS_PROVIDER` mudam com ela. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.336 | Dezembro 2026 | **Emenda (*proposta*), KAM-580: o código de entrada também por email.** §3.205 nova: a flag, o email do dono, as duas entradas do cofre, os alertas e as rotas. DDL na revisão `0202`. | Equipa KAMBÁ (redigido por agente) |
 | 1.337 | Dezembro 2026 | **Emenda (*proposta*), KAM-575: a cópia da base a correr.** §3.207 nova: o processo, o papel da base, a fila, as idades e o destino. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
-| 1.338 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: a cópia dos dados que um cliente pede.** §3.208 nova, com o endereço de cinco minutos. DDL na revisão `0204`. | Equipa KAMBÁ (redigido por agente) |
+| 1.338 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: a cópia dos dados que um cliente pede.** §3.208 nova, com o endereço de cinco minutos. §3.206: a correcção do telefone a pedido. DDL na revisão `0204`. | Equipa KAMBÁ (redigido por agente) |

@@ -38588,6 +38588,25 @@ entradas:
       - "apagamentos_por_medir"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Correcção do telefone"
+    canonico: "corrigir_telefone.ts, no worker-canal-entrada; Identidade.corrigirTelefone"
+    literais:
+      - "corrigir_telefone.ts"
+      - "worker-canal-entrada"
+      - "Identidade.corrigirTelefone"
+    nomes:
+      - "corrigir_telefone.ts"
+      - "worker"
+      - "canal"
+      - "entrada"
+      - "Identidade.corrigirTelefone"
+    nomes_nota:
+      - "contacts.phone_hmac"
+      - "dsar_requests"
+      - "rectificacao"
+      - "privacy.dsar_rectificado"
+    variantes_literais: []
   - seccao: "3.207"
     conceito: "Processo da cópia"
     canonico: "copia-base"

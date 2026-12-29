@@ -69,6 +69,7 @@ export {
   ClienteInvalidoError,
   ContactoApagadoError,
   FichaInesperadaError,
+  TelefoneDeOutroContactoError,
   ContactoDesconhecidoError,
   DekDestruidaError,
   FINALIDADES,
