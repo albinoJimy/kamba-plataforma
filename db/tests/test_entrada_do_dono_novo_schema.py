@@ -130,7 +130,7 @@ class TestDowngradeDaEntradaDoDonoNovo(ComBase):
                 "SELECT count(*) FROM pg_proc WHERE proname = 'registo_casos_do_dono'",
                 "SELECT count(*) FROM pg_policies WHERE tablename = 'owner_phone_changes' AND policyname = 'registo_busca'",
                 "SELECT count(*) FROM pg_indexes WHERE indexname IN ('owner_phone_changes_feitas_idx', 'owner_phone_changes_telefone_idx')",
-                "SELECT count(*) FROM information_schema.column_privileges WHERE table_name = 'owner_phone_changes' AND grantee = 'kamba_app'",
+                "SELECT count(*) FROM information_schema.column_privileges WHERE table_name = 'owner_phone_changes' AND grantee = 'kamba_app' AND privilege_type = 'SELECT'",
                 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'onboarding_otp' AND column_name = 'destinos'",
             ):
                 c.execute(sql)

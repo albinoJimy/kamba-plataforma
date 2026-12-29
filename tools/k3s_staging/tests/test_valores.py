@@ -367,6 +367,22 @@ class TestSo(Guiao):
             self.assertNotIn(valor, r.stdout + r.stderr)
         self.assertIn("mudam: nenhuma", self.correr(so=self.DUAS, **self.DO_COFRE).stdout)
 
+    def test_o_token_da_loja_vai_cifrado_e_o_que_nao_se_cifra_fica_como_estava(self):
+        """KAM-577: e assim que ele passa para a chave nova depois de um `promover`."""
+        self.correr(**{COMO["de"]: EM_CLARO})
+        antes = self.segredo()
+        r = self.correr(so=(CANAL,), **{COMO["de"]: EM_CLARO + "-novo"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual({n for n, v in self.segredo().items() if v != antes[n]}, {CANAL})
+        self.assertNotIn(EM_CLARO, json.dumps(self.segredo()) + r.stdout + r.stderr)
+        antes = self.segredo()
+        r = self.correr(so=(CANAL,), KAMBA_CIFRA="erro", **{COMO["de"]: EM_CLARO + "-outro"})
+        self.assertEqual((r.returncode, self.segredo()), (1, antes))
+        self.assertIn(f"por cifrar: {CANAL}", r.stderr)
+        r = self.correr(so=(CANAL,))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn(COMO["de"], r.stderr)
+
     def test_uma_que_nao_vem_ou_um_secret_por_criar_param_sem_escrever(self):
         r = self.correr(so=self.DUAS, **self.DO_COFRE)
         self.assertEqual(r.returncode, 2)
@@ -379,7 +395,7 @@ class TestSo(Guiao):
         self.assertEqual(self.segredo(), antes)
 
     def test_recusa_o_que_nao_e_de_terceiros_e_uma_lista_vazia(self):
-        for nome in (CANAL, "KAMBA_SECRET_KEK_CONTACTO_DONO", "NAO_EXISTE"):
+        for nome in ("KAMBA_SECRET_KEK_CONTACTO_DONO", "NAO_EXISTE"):
             with self.subTest(nome=nome), self.assertRaises(aplicar.Recusado):
                 self.correr(so=(nome,))
         opcoes = argparse.Namespace(ambiente="staging", pais="XX", so=" ,")
@@ -420,7 +436,7 @@ class TestConfiguracaoDoCifrado(unittest.TestCase):
 class TestMoldes(unittest.TestCase):
     """O molde carregado por um `sh` verdadeiro, como o lancador de `prod` o carrega."""
 
-    def carregar(self, servico: str, sem: str = "", **da_imagem: str) -> subprocess.CompletedProcess[str]:
+    def carregar(self, servico: str, sem: str = "", trocas: bool = False, **da_imagem: str) -> subprocess.CompletedProcess[str]:
         texto, chaves = valores.molde(SERVICOS[servico], CLASSIFICACAO)
         pasta = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, pasta)
@@ -428,6 +444,8 @@ class TestMoldes(unittest.TestCase):
         dentro.mkdir()
         # Os da imagem ficam tambem num Secret antigo, com outro valor: nunca ganham.
         for nome in (*chaves, *da_imagem):
+            if nome.endswith("_ANTERIOR") and not trocas:
+                continue  # Fora de uma troca, o Secret das chaves anteriores nao existe (KAM-577).
             (dentro / nome).write_text("" if nome == sem else f"v-{nome}", encoding="utf-8")
         molde = pasta / "segredos.env"
         molde.write_text(texto.replace(valores.PASTA, dentro.as_posix()), encoding="utf-8", newline="\n")
@@ -443,6 +461,9 @@ class TestMoldes(unittest.TestCase):
         self.assertEqual(ambiente["KAMBA_QUEUE_URL"], "redis://:v-KAMBA_SECRET_QUEUE_PASSWORD@queue:6379")
         self.assertEqual(ambiente["KAMBA_DATA_CLASS"], "synthetic")
         self.assertEqual(ambiente["KAMBA_SECRET_META_APP_SECRET_ANTERIOR"], "")
+        a_meio = self.carregar("gwy", trocas=True)
+        anterior = "KAMBA_SECRET_META_APP_SECRET_ANTERIOR"
+        self.assertIn(f"{anterior}=v-{anterior}", a_meio.stdout.splitlines())
         # A senha da fila so entra no URL: nao fica no ambiente do processo.
         self.assertNotIn("KAMBA_SECRET_QUEUE_PASSWORD", ambiente)
 
