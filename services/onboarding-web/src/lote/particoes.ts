@@ -8,7 +8,9 @@
  *
  * Lê-se do catálogo da base, e não do resultado da tarefa que cria os meses: uma tarefa que nem arrancou também se
  * vê. As tabelas também saem de lá, e por isso uma nova entra sem ninguém a escrever. O catálogo lê-se com qualquer
- * papel; as linhas da partição por omissão não, e daí os bytes. Depois de se apagarem linhas, só descem com o `VACUUM`.
+ * papel; as linhas da partição por omissão não, e daí os bytes. Depois de se apagarem linhas podem não descer.
+ *
+ * Ficam de fora, sem erro, as partidas por mais de uma coluna, por uma expressão, ou por mês só no segundo nível.
  *
  * O `corrente` a 0 é normal no primeiro mês de uma base: as linhas dele já estavam na partição por omissão.
  *
@@ -47,8 +49,8 @@ export const SQL_DAS_PARTICOES = `
      WHERE f.oid <> pais.partdefid
   ), cobertos AS (
     SELECT partrelid,
-           range_agg(tstzrange((l[1] || CASE WHEN com_fuso THEN '' ELSE ' UTC' END)::timestamptz,
-                               (l[2] || CASE WHEN com_fuso THEN '' ELSE ' UTC' END)::timestamptz)) AS meses
+           range_agg(tstzrange(CASE WHEN com_fuso THEN l[1]::timestamptz ELSE l[1]::timestamp AT TIME ZONE 'UTC' END,
+                               CASE WHEN com_fuso THEN l[2]::timestamptz ELSE l[2]::timestamp AT TIME ZONE 'UTC' END)) AS meses
       FROM limites WHERE l IS NOT NULL GROUP BY partrelid
   ), inicio AS (
     SELECT date_trunc('month', now() AT TIME ZONE 'UTC') AS mes

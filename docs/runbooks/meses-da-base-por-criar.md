@@ -21,7 +21,8 @@
 O que se perde se ninguém agir: nenhuma linha. As do mês sem partição ficam na partição por omissão (`_default`), que
 nenhum prazo de retenção apaga, e criar esse mês passa a ser recusado (`23514`).
 
-Nos comandos, `NS` é `kamba-staging` ou `kamba-prod`.
+Nos comandos, `NS` é `kamba-staging` ou `kamba-prod`, e o `N` faz um nome novo de cada vez, para se poder repetir: corre
+`N=$(date +%H%M%S)` antes de cada um. O `until` espera que a tarefa comece.
 
 ## 1. Ver o que falta
 
@@ -31,7 +32,7 @@ No Prometheus:
 |---|---|
 | `base_particao_existe{tabela,mes}` | 1 se o mês existe. `seguinte` e `segundo` são os dois que a tarefa cria. A soma dos dois é quantos há |
 | `base_particao_existe{mes="corrente"}` a 0 | normal no primeiro mês de uma base. Nos outros, o mês virou sem partição: vai ao §3 |
-| `base_particao_omissao_bytes{tabela}` | acima de 0, a partição por omissão recebeu linhas. No primeiro mês de uma base é o esperado, e fica assim até se fazer o §3. Depois de linhas apagadas uma a uma só desce com o `VACUUM` |
+| `base_particao_omissao_bytes{tabela}` | acima de 0, a partição por omissão recebeu linhas. No primeiro mês de uma base é o esperado, e fica assim até se fazer o §3. Pode não descer enquanto lá houver linhas de outros meses: quem diz é a consulta do §3 |
 
 E a tarefa, com o registo do último *Job*:
 
@@ -58,8 +59,8 @@ kubectl -n $NS logs job/<o último>
 É a mesma tarefa, corrida agora. Repeti-la não estraga nada, e nunca apaga:
 
 ```bash
-kubectl -n $NS create job --from=cronjob/particoes-dos-meses-seguintes criar-os-meses
-kubectl -n $NS logs -f job/criar-os-meses
+kubectl -n $NS create job --from=cronjob/particoes-dos-meses-seguintes criar-os-meses-$N
+until kubectl -n $NS logs -f job/criar-os-meses-$N; do sleep 3; done
 ```
 
 `particoes: garantidas as de 2027-01 e 2027-02` é o fim. O alerta cala-se em um a dois minutos.
@@ -69,7 +70,7 @@ kubectl -n $NS logs -f job/criar-os-meses
 Vê que meses lá estão. Só o administrador da base as vê:
 
 ```bash
-kubectl -n $NS exec -i deploy/postgres -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+kubectl -n $NS exec -i deploy/postgres -- /bin/sh /run/kamba/lancador.sh sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
 SELECT date_trunc('month', ocorrido_em AT TIME ZONE 'UTC')::date AS mes, count(*) FROM platform.events_log_default GROUP BY 1 ORDER BY 1;
 SELECT date_trunc('month', ts AT TIME ZONE 'UTC')::date AS mes, count(*) FROM dat.llm_call_log_default GROUP BY 1 ORDER BY 1;
 SQL
@@ -78,18 +79,19 @@ SQL
 Para cada mês da lista, o mais antigo primeiro, trocando `2027-01`:
 
 ```bash
-kubectl -n $NS create job --from=cronjob/particoes-dos-meses-seguintes mover-2027-01 --dry-run=client -o json |
+kubectl -n $NS create job --from=cronjob/particoes-dos-meses-seguintes mover-2027-01-$N --dry-run=client -o json |
   kubectl patch --local -f - --type=json -o json \
     -p '[{"op":"replace","path":"/spec/template/spec/containers/0/args/2","value":"mover"},{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"2027-01"}]' |
   kubectl create -f -
-kubectl -n $NS logs -f job/mover-2027-01
+until kubectl -n $NS logs -f job/mover-2027-01-$N; do sleep 3; done
 ```
 
 O comando cria o mês e leva para lá as linhas dele, nas duas tabelas, cada uma numa transacção: conta-as antes de tirar
 alguma do sítio, e se faltar uma desfaz tudo. Diz quantas levou.
 
 - **A tabela fica fechada enquanto dura**: quem grava um evento espera. No ensaio foram cerca de 1 s para 69 270 linhas em cada
-  tabela, numa máquina de desenvolvimento. Com milhões de linhas, fá-lo de madrugada.
+  tabela, e 15 s para um milhão, numa máquina de desenvolvimento. Com milhões de linhas, fá-lo de madrugada.
+- **A tarefa tem 600 s.** Passados eles morre sem dizer porquê, e nada mudou na tabela em que ia.
 - **`por mover (55P03)`**: outra ligação segurava a tabela há 10 s. Nada mudou; repete.
 - **`ja existe`**: não há nada a mover nessa tabela.
 - Um mês mais velho do que o prazo de retenção apaga-se na noite seguinte à mudança, onde a purga estiver ligada. É o que
@@ -106,6 +108,11 @@ O `onboarding-lote` não lê a base, ou não corre. O registo dele diz `particoe
 
 - A tarefa não cria o mês corrente, porque no primeiro mês de uma base as linhas dele já estão na partição por omissão. Essas
   linhas **não se apagam no fim do prazo** enquanto lá estiverem: depois de o mês acabar, o §3 leva-as.
+- **Um mês que virou sem partição deixa de tocar assim que a tarefa volta a correr**: ela cria os seguintes, e nunca o
+  corrente. As linhas dele ficam na partição por omissão até alguém fazer o §3. Depois de reparar a tarefa, vê sempre a
+  `base_particao_existe{mes="corrente"}`.
+- A métrica não vê tabelas partidas por mais de uma coluna, por uma expressão, ou por mês só no segundo nível. Hoje não há
+  nenhuma.
 - O alerta conta os dias em UTC, como a tarefa.
 
 ## 6. Controlo de versões

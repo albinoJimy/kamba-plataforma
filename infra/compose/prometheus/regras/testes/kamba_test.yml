@@ -2902,6 +2902,48 @@ tests:
 
   # KAM-582. A outra regra dele esta no kamba_particoes_test.yml.
   - interval: 1m
+    name: "a tarefa parada, com uma leitura falhada por hora: TEM de disparar na mesma"
+    input_series:
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="corrente"}'
+        values: '0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="seguinte"}'
+        values: '0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale 0x54 stale'
+    alert_rule_test:
+      - eval_time: 1550m
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts: []
+      - eval_time: 1640m
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: platform.events_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela platform.events_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+      - eval_time: 1682m
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: platform.events_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela platform.events_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+      - eval_time: 1700m
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: platform.events_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela platform.events_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+
+  - interval: 1m
     name: "os meses por medir: sem serie TEM de disparar aos 15 minutos, e calar-se quando ela volta"
     input_series:
       - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="seguinte"}'

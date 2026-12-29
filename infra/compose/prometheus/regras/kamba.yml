@@ -488,10 +488,16 @@ groups:
       #
       # A primeira parte e a do ticket: falta o mes que vem, e faltam 10 dias ou menos para ele. A segunda ve o que ela
       # calava: virado o mes com a tarefa parada, tambem falta o mes corrente, e a primeira so voltava a tocar 20 dias
-      # depois. O `offset` deixa passar a primeira noite de uma base nova, que nasce sem nenhum. As horas e os dias sao
-      # *proposta*.
+      # depois. O `offset` da a uma base nova, que nasce sem nenhum, a primeira noite para os criar; nascida nos ultimos
+      # 10 dias do mes, toca ao fim de uma hora pela primeira parte. As horas e os dias sao *proposta*.
+      #
+      # O `max_over_time` tapa os buracos: a serie some-se quando uma leitura falha e quando o Pod reinicia, e sem ele
+      # um buraco por hora chegava para o `for` nunca se cumprir.
+      #
+      # O que ela nao ve: um mes que virou sem particao, depois de a tarefa voltar a correr. Ela cria os seguintes e
+      # nunca o corrente, e as linhas dele ficam na particao por omissao ate alguem as mudar (runbook, §5).
       - alert: mes_seguinte_da_base_por_criar
-        expr: '(max by (tabela) (base_particao_existe{mes="seguinte"}) == 0 and on() (days_in_month() - day_of_month() < 10)) or (max by (tabela) (base_particao_existe{mes="seguinte"}) == 0 and max by (tabela) (base_particao_existe{mes="corrente"}) == 0 and max by (tabela) (base_particao_existe{mes="seguinte"} offset 26h) == 0)'
+        expr: '(max by (tabela) (max_over_time(base_particao_existe{mes="seguinte"}[15m])) == 0 and on() (days_in_month() - day_of_month() < 10)) or (max by (tabela) (max_over_time(base_particao_existe{mes="seguinte"}[15m])) == 0 and max by (tabela) (max_over_time(base_particao_existe{mes="corrente"}[15m])) == 0 and max by (tabela) (max_over_time(base_particao_existe{mes="seguinte"}[15m] offset 26h)) == 0)'
         for: 1h
         labels:
           severity: P3

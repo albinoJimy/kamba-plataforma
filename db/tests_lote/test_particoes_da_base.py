@@ -25,7 +25,7 @@ await metrica.ler(lote, { error: (c) => process.stderr.write(JSON.stringify(c)) 
 await lote.end();
 process.stdout.write('\\n' + metrica.exposicao());
 """
-ENSAIOS = ("ensaio_582_data", "ensaio_582_semanas", "ensaio_582_lista")
+ENSAIOS = ("ensaio_582_data", "ensaio_582_sem_fim", "ensaio_582_semanas", "ensaio_582_lista")
 
 
 class TestParticoesDaBase(ComBase):
@@ -89,12 +89,15 @@ class TestParticoesDaBase(ComBase):
             f"FOR VALUES FROM ('{seguinte.replace(day=8)} 00:00Z') TO ('{segundo} 00:00Z')",
             "CREATE TABLE platform.ensaio_582_semanas_c PARTITION OF platform.ensaio_582_semanas "
             f"FOR VALUES FROM ('{segundo.replace(day=2)} 00:00Z') TO ('{depois} 00:00Z')",
+            "CREATE TABLE platform.ensaio_582_sem_fim (dia date NOT NULL) PARTITION BY RANGE (dia)",
+            f"CREATE TABLE platform.ensaio_582_sem_fim_a PARTITION OF platform.ensaio_582_sem_fim FOR VALUES FROM ('{segundo}') TO ('infinity')",
             "CREATE TABLE platform.ensaio_582_lista (tipo text) PARTITION BY LIST (tipo)",
         ):
             self.cursor.execute(sql)
         series = self.series()
         self.assertEqual(self.meses_de(series, "platform.ensaio_582_data"), "110")
         self.assertEqual(self.meses_de(series, "platform.ensaio_582_semanas"), "010")
+        self.assertEqual(self.meses_de(series, "platform.ensaio_582_sem_fim"), "001")
         self.assertEqual([s for s in series if "ensaio_582_lista" in s], [])
         self.assertEqual(series['base_particao_omissao_bytes{tabela="platform.ensaio_582_data"}'], "0", "sem particao por omissao")
 
