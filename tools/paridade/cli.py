@@ -2,6 +2,7 @@
 
     python -m paridade [--root .] check [--aviso]   as diferenças que a tabela não explica
     python -m paridade [--root .] tabela            tudo o que `staging` tem, e se produção tem
+    python -m paridade [--root .] abertura [--ligar x,y]   o que se liga para a primeira loja (KAM-594, `abertura.py`)
 
 A tabela é o `infra/paridade.yaml`, e é a mesma que se lê e que o ensaio lê. Só tem as
 diferenças: o que lá não está é igual nos dois lados. O `check` falha nos dois sentidos,
@@ -22,7 +23,7 @@ from pathlib import Path
 
 from kamba_yaml import YamlSubsetError, load_file
 
-from . import descricao
+from . import abertura, descricao
 
 TABELA = "infra/paridade.yaml"
 ESTADOS = ("aceite", "em_falta")
@@ -147,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     comandos = analisador.add_subparsers(dest="comando", required=True)
     comandos.add_parser("check").add_argument("--aviso", action="store_true", help="imprime e sai 0")
     comandos.add_parser("tabela")
+    comandos.add_parser("abertura").add_argument("--ligar", metavar="ID,ID", help="confere só esta combinação")
     opcoes = analisador.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):  # a consola do Windows é cp1252
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -156,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
         if opcoes.comando == "tabela":
             print("\n".join(tabela(raiz)))
             return 0
+        if opcoes.comando == "abertura":
+            return abertura.correr(raiz, opcoes.ligar)
         lista, contas = achados(raiz)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, SyntaxError, YamlSubsetError) as erro:
         print(f"paridade: não se conseguiu ler: {erro}")
