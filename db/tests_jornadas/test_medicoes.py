@@ -57,6 +57,7 @@ SO_EM_STAGING = {
     "atendimento": "nao mede: prepara a conta da loja no Chatwoot",
     "valores": "nao mede: gera os segredos do no",
     "purga_das_conversas": "corre a tarefa diaria num Pod e a purga do Chatwoot, que esta pilha nao tem; o SQL e a tarefa correm em `tests.test_retencao_bd`",
+    "textos_do_codigo": "corre no Pod do lote, que esta pilha nao tem, e so diz alguma coisa com SMS verdadeiros",
     "releitura": "espera pela tarefa de quinze em quinze minutos e pelo classificador real",
     "activacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
     "conta_confirmada": "corre depois da volta do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_conta_confirmada`",
