@@ -229,7 +229,7 @@ CASOS: tuple[Caso, ...] = (
     # ------------------------------------------------------- o ciclo
     Caso(
         "archive-timeout-divergente",
-        frozenset({"ciclo-divergente"}),
+        frozenset({"ciclo-divergente", "compose-divergente"}),
         "o `archive_timeout` sobe para 300 s e o manifesto continua a dizer 60",
         lambda c: c.trocar(
             lint.ARQUIVO, r"^archive_timeout = 60s$", "archive_timeout = 300s"
@@ -237,7 +237,7 @@ CASOS: tuple[Caso, ...] = (
     ),
     Caso(
         "arquivo-desligado",
-        frozenset({"arquivo-desligado"}),
+        frozenset({"arquivo-desligado", "compose-divergente"}),
         "`archive_mode` passa a `off`: sem arquivo continuo nao ha PITR",
         lambda c: c.trocar(lint.ARQUIVO, r"^archive_mode = on$", "archive_mode = off"),
     ),
@@ -296,7 +296,7 @@ CASOS: tuple[Caso, ...] = (
     ),
     Caso(
         "numero-ilegivel",
-        frozenset({"numero-ilegivel"}),
+        frozenset({"numero-ilegivel", "compose-divergente"}),
         "o `archive_timeout` passa a uma unidade que ninguem le",
         lambda c: c.trocar(
             lint.ARQUIVO, r"^archive_timeout = 60s$", "archive_timeout = um minuto"
@@ -337,7 +337,7 @@ CASOS: tuple[Caso, ...] = (
     # o `archive_command` nunca devolve 0, e o arquivo nunca funciona.
     Caso(
         "arquivo-com-opcao-inexistente",
-        frozenset({"arquivo-com-opcao-inexistente"}),
+        frozenset({"arquivo-com-opcao-inexistente", "compose-divergente"}),
         "volta o `--async`, que o pgBackRest recusa: o arquivo nunca funciona",
         lambda c: c.trocar(
             lint.ARQUIVO,
@@ -348,7 +348,7 @@ CASOS: tuple[Caso, ...] = (
     Caso(
         "arquivo-sem-pgbackrest",
         frozenset({"arquivo-sem-pgbackrest", "arquivo-sem-archive-push",
-                   "arquivo-sem-stanza"}),
+                   "arquivo-sem-stanza", "compose-divergente"}),
         "o `archive_command` passa a um `cp`: sem cifra e sem retencao",
         # As tres sao a mesma mudanca vista de tres lados, e e por isso que o
         # caso as declara todas: um `cp` nao e o pgBackRest, nao chama
@@ -362,7 +362,7 @@ CASOS: tuple[Caso, ...] = (
     ),
     Caso(
         "arquivo-sem-caminho",
-        frozenset({"arquivo-sem-caminho"}),
+        frozenset({"arquivo-sem-caminho", "compose-divergente"}),
         "o `%p` desaparece: o comando nao sabe que segmento empurrar",
         lambda c: c.trocar(
             lint.ARQUIVO,
@@ -448,7 +448,7 @@ CASOS: tuple[Caso, ...] = (
     # ------------------------------------------------------- os alertas
     Caso(
         "severidade-invalida",
-        frozenset({"severidade-invalida"}),
+        frozenset({"severidade-invalida", "regra-divergente"}),
         "o alerta do WAL passa a uma severidade que o §9.2 nao tem",
         lambda c: c.trocar(
             lint.COBERTURA, r"^  severidade: P1$", "  severidade: critica"
@@ -456,13 +456,13 @@ CASOS: tuple[Caso, ...] = (
     ),
     Caso(
         "runbook-inexistente",
-        frozenset({"runbook-inexistente"}),
+        frozenset({"runbook-inexistente", "regra-divergente"}),
         "o alerta aponta para um runbook que nao esta no disco",
         lambda c: c.trocar(lint.COBERTURA, r"^  runbook: RB-K08$", "  runbook: RB-K99"),
     ),
     Caso(
         "limite-do-wal-divergente",
-        frozenset({"limite-do-wal-divergente"}),
+        frozenset({"limite-do-wal-divergente", "regra-divergente"}),
         "o limite do alerta separa-se do RPO sem ninguem o decidir",
         lambda c: c.trocar(
             lint.COBERTURA, r"^  limite_segundos: 300$", "  limite_segundos: 600"
@@ -478,30 +478,35 @@ CASOS: tuple[Caso, ...] = (
             "  nota: >-\n    «Falha gera alerta P2»",
         ),
     ),
-    Caso(
-        "falta-desactualizada",
-        frozenset({"falta-desactualizada"}),
-        "a entrada do catalogo volta a dizer que nao ha metrica de WAL",
-        # E o caso que prova a regra mais valiosa deste *lint*: a prosa do
-        # catalogo e a declaracao do codigo podem divergir **sem erro em sitio
-        # nenhum**, e e a contar que isso aparece.
-        # Troca-se **dentro** do escalar dobrado, e nao a chave: o `falta` do
-        # catalogo e um bloco `>-` de varias linhas, e substitui-lo por um
-        # escalar de uma linha deixava as linhas seguintes orfas e o YAML
-        # invalido — o *lint* devolvia 2 em vez do achado.
-        lambda c: c.trocar(
-            lint.CATALOGO,
-            r"^      ha `backup_wal_idade_segundos` declarada \(KAM-079\) e ",
-            "      ha uma metrica qualquer declarada e ",
-        ),
+    *(
+        Caso(
+            "regra-divergente", frozenset({"regra-divergente"}), f"a regra do arquivo parado muda {o_que}",
+            lambda c, de=de, para=para: c.trocar(lint.REGRAS_DA_COPIA, de, para),
+        )
+        for o_que, de, para in (
+            ("o limite", r"backup_wal_idade_segundos\) > 300'", "backup_wal_idade_segundos) > 3000'"),
+            ("a severidade", r"severity: P1$", "severity: P3"),
+            ("o runbook", r"RB-K08-base-de-dados-e-restauro.md$", "trust-e-safety.md"),
+            ("a espera", r"for: 1m$", "for: 24h"),
+            ("o desfecho que o restauro le", r'desfecho=~"falhado\|inconclusivo"', 'desfecho="ok"'),
+        )
     ),
     Caso(
         "alertas-do-ticket-em-falta",
         frozenset({"alertas-do-ticket-em-falta"}),
-        "uma das duas entradas do catalogo deixa de nomear o KAM-079",
-        lambda c: c.trocar(
-            lint.CATALOGO, r"^    credor: KAM-079$", "    credor: alguem"
-        ),
+        "a regra do restauro deixa de ler a metrica dela",
+        lambda c: c.trocar(lint.REGRAS_DA_COPIA, r"backup_restauro_desfecho_total", "up"),
+    ),
+    *(
+        Caso(
+            "compose-divergente", frozenset({"compose-divergente"}), f"o `postgres` de prod muda o `{chave}`",
+            lambda c, chave=chave: c.trocar(lint.COMPOSE_DE_PROD, rf"^      - {chave}=.*$", f"      - {chave}=off"),
+        )
+        for chave in ("archive_mode", "archive_timeout", "archive_command")
+    ),
+    Caso(
+        "compose-divergente", frozenset({"compose-divergente"}), "o `postgres` de prod deixa de montar a pasta de entrega",
+        lambda c: c.trocar(lint.COMPOSE_DE_PROD, r"^      - postgres-arquivo:/arquivo\n", ""),
     ),
     # ------------------------------------------------------- o restauro
     Caso(
@@ -517,7 +522,7 @@ CASOS: tuple[Caso, ...] = (
         frozenset({"agendador-sem-estado"}),
         "o estado do agendador deixa de ser um dos dois valores",
         lambda c: c.trocar(
-            lint.COBERTURA, r"^  agendador: ausente$", "  agendador: talvez"
+            lint.COBERTURA, r"^  agendador: presente$", "  agendador: talvez"
         ),
     ),
     Caso(
@@ -526,8 +531,8 @@ CASOS: tuple[Caso, ...] = (
         "o agendador fica `ausente` sem ninguem a reclama-lo",
         lambda c: c.trocar(
             lint.COBERTURA,
-            r'^  credor_do_agendador: "KAM-071/KAM-078"$',
-            '  credor_do_agendador: ""',
+            r"^  agendador: presente$",
+            '  agendador: ausente\n  credor_do_agendador: ""',
         ),
     ),
 )
@@ -579,10 +584,11 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
             "runbook-inexistente",
             "limite-do-wal-divergente",
             "alerta-sem-razao",
-            "falta-desactualizada",
+            "regra-divergente",
             "alertas-do-ticket-em-falta",
         }
     ),
+    "r_compose": frozenset({"compose-divergente"}),
     "r_segredos_no_inventario": frozenset({"segredo-fora-do-inventario"}),
     "r_restauro": frozenset(
         {"periodo-invalido", "agendador-sem-estado", "agendador-sem-credor"}
@@ -595,7 +601,8 @@ _A_COPIAR_FICHEIROS = (
     lint.COBERTURA,
     lint.PGBACKREST,
     lint.ARQUIVO,
-    lint.CATALOGO,
+    lint.REGRAS_DA_COPIA,
+    lint.COMPOSE_DE_PROD,
     lint.INVENTARIO_DE_SEGREDOS,
 )
 _A_COPIAR_PASTAS = (lint.RUNBOOKS,)

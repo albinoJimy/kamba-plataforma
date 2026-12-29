@@ -135,6 +135,32 @@ imagens:
       que nas outras, porque a etiqueta `3.12-slim-trixie` flutua de *patch*.
       Em falta: SBOM por imagem e varrimento das camadas (KAM-078).
 
+  # KAM-575. As duas de onde se faz a imagem da copia da base (`infra/backup/Dockerfile`): o Python, na mesma
+  # versao do Debian que a imagem do PostgreSQL, e o compilador do pgBackRest, que nao fica na imagem final.
+  - nome: python
+    etiqueta: 3.12-slim-bookworm
+    digest: "sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2"
+    lido_em: "2026-12-29"
+    lido_de: "docker pull docker.io/library/python:3.12-slim-bookworm (indice OCI); `python --version` dentro da imagem deu 3.12.16"
+    componentes:
+      - python
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se a imagem oficial tem assinatura cosign publicada. Compensacao em vigor: digest fixado, e
+      so se copiam dela ficheiros para a imagem da copia. Em falta: SBOM por imagem e varrimento das camadas.
+
+  - nome: buildpack-deps
+    etiqueta: bookworm
+    digest: "sha256:7b33840603e93b1a5ce7bcca1ea536e8bfcc2c2916f176a361641678fb125e4a"
+    lido_em: "2026-12-29"
+    lido_de: "docker pull docker.io/library/buildpack-deps:bookworm (indice OCI)"
+    componentes:
+      - pgbackrest
+    cosign: por_apurar
+    cosign_razao: >-
+      Nao se apurou se a imagem oficial tem assinatura cosign publicada. Compensacao em vigor: digest fixado, e
+      so se copiam dela ficheiros para a imagem da copia. Em falta: SBOM por imagem e varrimento das camadas.
+
   # KAM-011. Servidor S3 **de teste**: so aparece em
   # `infra/compose/docker-compose.storage.yml`, que `make storage-contrato`
   # levanta e apaga. Estar neste inventario nao foi a decisao D6 (SeaweedFS ou
@@ -766,6 +792,11 @@ fontes_adicionais:
       onde as imagens e os digests estao declarados, e `docker exec` e
       `docker stats` sobre os contentores dessa pilha. O ensaio nao constroi nem
       puxa nada por conta propria.
+  # KAM-575: o ensaio da copia da base, com o destino e o PostgreSQL da pilha.
+  - ficheiro: infra/backup/ensaio_da_copia.py
+    sem_imagem: >-
+      A do PostgreSQL vem do `db/gate_bd.py` e a do SeaweedFS do `docker-compose.storage.yml`, onde os digests
+      estao declarados. A da copia constroi-se do `infra/backup/Dockerfile`.
   - ficheiro: infra/chatwoot/spike.py
     sem_imagem: >-
       Chama `docker compose -f infra/compose/docker-compose.chatwoot.yml`, que e

@@ -1,127 +1,76 @@
-# Backups fora do *host*, PITR e restauro mensal — KAM-079
+# A cópia de segurança da base: arquivo contínuo, cópias e restauro — KAM-079 e KAM-575
 
 Fonte: [`../../docs/tecnica/09_Topologia_Operacao_Escala.md`](../../docs/tecnica/09_Topologia_Operacao_Escala.md) §8;
-[`../../docs/tecnica/08_Seguranca_Conformidade.md`](../../docs/tecnica/08_Seguranca_Conformidade.md) §6 (âncora
-do `audit_log`), §11 (retenção de backups e *erasure ledger*), §13 N2 (backups
-fora de Angola). Ticket: [`../../specs/EPIC-08_Topologia_Operacao.md`](../../specs/EPIC-08_Topologia_Operacao.md),
-bloco KAM-079.
+[`../../docs/tecnica/08_Seguranca_Conformidade.md`](../../docs/tecnica/08_Seguranca_Conformidade.md) §6, §11 e §13 N2.
+Tickets: [KAM-079](../../specs/EPIC-08_Topologia_Operacao.md) e [KAM-575](../../specs/tickets/KAM-575.md). O que se
+mediu: [`../../docs/evidencia/KAM-575.md`](../../docs/evidencia/KAM-575.md).
 
-## O que está aqui
+**Está escrito e ensaiado, e não corre em produção.** Falta o fornecedor em Angola (KAM-105) e a referência da
+APD. Sem eles nada sai, os alertas tocam, e perder o servidor é perder os dados.
+
+## Como funciona
+
+```text
+postgres     fecha um segmento por minuto  →  pousa-o em /arquivo/fila (entregar-ao-pgbackrest.sh)
+copia-base   de 5 em 5 segundos            →  leva a fila ao destino, cifrada, e só depois apaga
+             ao domingo e nos outros dias  →  cópia completa, cópia diferencial
+             de 30 em 30 dias              →  repõe a última cópia numa pasta descartável e confere-a
+```
+
+- **A base não fala com a rede nem tem as credenciais da cópia.** Se o destino cair, ela continua.
+- **A fila tem limite:** 8 GiB, ou 15% de disco livre. Acima disso os segmentos deitam-se fora, fica a marca
+  `perdido`, e assim que o destino volta faz-se uma cópia incremental. Entre a perda e essa cópia não se
+  consegue voltar a um instante. O alerta toca aos 5 minutos, muito antes.
+- **Depois de um restauro** a base escreve noutra linha temporal. O processo dá por isso, manda a história da
+  linha para o destino e faz logo uma cópia completa.
+- **Um restauro que não chega ao último segmento guardado falha**, mesmo que a base abra: para o PostgreSQL, um
+  segmento estragado ou em falta é o fim do arquivo.
+- **Tudo o que falha vê-se por uma idade que cresce** (`/metrics`, porta 8226): o último segmento, a última
+  cópia, a última completa e o último restauro conferido.
 
 | Ficheiro | O que é |
 |---|---|
-| [`cobertura.yaml`](cobertura.yaml) | A **fonte única** dos números e dos predicados: ciclo, retenção, PITR, alvos de RPO/RTO, os dois alertas, o que está coberto e para onde pode sair |
-| [`pgbackrest.conf`](pgbackrest.conf) | A configuração do pgBackRest: *stanza* `kamba`, AES-256, retenção, arquivo assíncrono |
-| [`postgres-arquivo.conf`](postgres-arquivo.conf) | O fragmento de `postgresql.conf` que liga o arquivo contínuo de WAL |
+| [`cobertura.yaml`](cobertura.yaml) | A **fonte única** dos números: ciclo, retenção, RPO e RTO, alertas, o que está coberto, para onde pode sair |
+| [`pgbackrest.conf`](pgbackrest.conf) | A configuração do pgBackRest, sem segredos |
+| [`postgres-arquivo.conf`](postgres-arquivo.conf) | O que liga o arquivo no PostgreSQL, igual ao `command:` do compose de produção |
+| [`entregar-ao-pgbackrest.sh`](entregar-ao-pgbackrest.sh) | O que o PostgreSQL corre por cada segmento |
+| [`Dockerfile`](Dockerfile) | A imagem do `copia-base`. O pgBackRest compila-se do código publicado, com a soma fixada |
+| [`repor.py`](repor.py) | O comando que repõe a base noutro servidor, ou que mostra o que o destino guarda (`--ver`) |
+| [`repor_no_cluster.py`](repor_no_cluster.py) | O Pod que corre o `repor.py` no cluster |
+| [`ensaio_da_copia.py`](ensaio_da_copia.py) | O ensaio inteiro contra um destino descartável, com cada avaria |
 
-A verificação é [`../../tools/backup_lint/`](../../tools/backup_lint/), que lê
-estes três ficheiros mais o `ops/metricas/catalogo.yaml`, o
-`ops/secrets-inventory.yaml` e o *stub* `RB-K08` — **cinco superfícies que dizem
-o mesmo** — e falha quando discordam.
+O processo é o `kamba_core/backup/`; o procedimento de restauro, o
+[RB-K08](../../docs/runbooks/RB-K08-base-de-dados-e-restauro.md).
 
 ```bash
-cd tools && python -m backup_lint --root .. lint
+cd tools && python -m backup_lint --root .. lint       # os ficheiros acima concordam entre si?
 cd tools && python -m backup_lint --root .. canario
+python infra/backup/ensaio_da_copia.py                 # tudo, cerca de 15 minutos
+python infra/backup/ensaio_da_copia.py --gib 20 --tempo  # só perder o servidor, com uma base grande
 ```
 
-## O que **não** está ligado, e porquê
+## O que se exige ao fornecedor
 
-**Nenhum compose monta estes ficheiros.** Não é trabalho a meio: é a única
-decisão segura que se podia tomar hoje, e a razão é curta.
+1. API S3, e outra empresa ou outro sítio que não o do servidor.
+2. **Versões ligadas, com uma retenção de 35 dias que a nossa credencial não encurta** (*object lock* em modo
+   *compliance*).
+3. Que apague sozinho as versões **que já foram substituídas ou apagadas**, 35 dias depois de o serem. **Nunca as
+   actuais:** há ficheiros que só se escrevem uma vez e fazem falta sempre, como o `archive.info`.
+4. Uma credencial de escrita sem o direito de apagar versões (`s3:DeleteObjectVersion`) nem de mudar a retenção.
+   Passados os 35 dias de um desses ficheiros, é só isto que o defende.
+5. Uma credencial só de leitura, separada, para restaurar.
 
-`archive_mode = on` com um `archive_command` que falha não é um backup
-incompleto — é uma **falha de disponibilidade**. O PostgreSQL não recicla um
-segmento de WAL até o `archive_command` devolver 0; com o repositório
-inalcançável, o `pg_wal` cresce a cada 60 s do `archive_timeout` até o disco
-encher, e um cluster com o disco cheio deixa de aceitar escritas. Um ticket de
-backups que derrubasse a base de dados para parecer entregue seria o pior
-resultado possível.
+**Não serve uma credencial que não possa apagar nem substituir.** O pgBackRest substitui o índice e a ligação
+`latest` no fim de cada cópia, e sem isso a cópia falha. Com versões, apagar só esconde: quem roubar a credencial
+não alcança o que está guardado, e o `repor.py --destino-em` lê o destino como estava antes.
 
-E o repositório **é** inalcançável, por três coisas em cadeia que não são de
-engenharia:
+## Ligar em produção
 
-1. **Não há destino.** A **D1** (KAM-105) não escolheu jurisdição nem
-   fornecedor. O `docs/tecnica/09` §5.3 dá a regra de trabalho (Luanda se a
-   cotação ≤ 2× JNB, com SLA e 2.º local angolano; senão JNB/CPT com
-   procedimento concluído) e **não dá o fornecedor**.
-2. **Sem destino não há FQDN**, e sem FQDN não há linha na *allowlist* de
-   [`../egress/proxy-saida.yaml`](../egress/proxy-saida.yaml). A regra dessa
-   *allowlist* vale nos dois sentidos — todo o destino aprovado é declarado por
-   um serviço, e todo o destino declarado está aprovado —, e um `repo1` sem FQDN
-   não dá nenhum dos dois lados. É a mesma leitura com que
-   [`../egress/alertmanager.yaml`](../egress/alertmanager.yaml) tem a lista
-   vazia: «um FQDN escrito aqui por antecipação **passava o gate** e mandava
-   [dados] para um sítio que ninguém decidiu».
-3. **Sem `apd_ref` não sai dado real**, por ADR-008 e pelo N2 do
-   `docs/tecnica/08` §13. O `repo1` recebe cópias de bases de dados inteiras:
-   aqui o palpite custa mais do que num destino de notificação.
-
-Ligar isto são duas edições, quando houver destino: uma linha de `volumes:` no
-`../compose/docker-compose.prod.yml` e o `include` no `command:` do `postgres`.
-Nenhuma das duas se faz antes do destino.
-
-## Porque é que o pgBackRest não é um serviço do conjunto reduzido
-
-Além das três acima, há uma razão medida e local, e vale escrevê-la porque é a
-que surpreende:
-
-`tools/compose_prod/tests/test_lint.py:58` prende a soma do manifesto do
-conjunto reduzido a **25 152 MiB exactos** (eram 24 064 até ao KAM-187, que lhe somou os quatro
-processos do `worker-canal` com a razão escrita no ensaio), que é a soma das linhas de limites
-propostos do **bloco do KAM-076**. Um serviço novo é memória que aquela proposta
-não contém, e mudar aquela igualdade é mudar a medição de outro ticket. O
-acréscimo legítimo é com o ticket que traga o `repo1`.
-
-E a **rede** já tem a intenção escrita: o comentário das redes do
-`../compose/docker-compose.prod.yml` diz que «com o KAM-079 o pgBackRest … vai
-precisar de sair para o repositório fora do *host*, e há-de sair pelo
-`proxy-saida` como os outros» — isto é, na rede `ops` e não em `data`. O
-`postgres` está **só** em `data`, que é `internal: true` e sem DNS para fora
-(medido pelo KAM-076: dez destinos, dez `gaierror`), pelo que um pgBackRest
-colado ao Postgres não alcançaria repositório nenhum.
-
-## Os predicados, e porque são funções
-
-Não há agendador neste repositório — medido: nem `cron`, nem `repeat:`, nem
-`delay:`; nasce com o KAM-071/KAM-078. O bloco pede «restauro mensal
-**automático**», e as duas metades daquela frase têm donos diferentes: o
-*mensal* é um predicado, que se escreve e testa hoje; o *automático* é um
-agendador, que não existe.
-
-Por isso cada decisão é **uma função idempotente sobre um predicado**, em
-[`../../tools/backup_lint/politica.py`](../../tools/backup_lint/politica.py),
-com o **relógio por parâmetro** e o prazo **em coluna** (`periodo_dias` do
-`cobertura.yaml`):
-
-| Função | O predicado |
-|---|---|
-| `pode_enviar` | **o funil** do critério 7: nada de dados reais sem `apd_ref` |
-| `restauro_devido` | o restauro está em dívida a `agora`? («nunca correu» = sim) |
-| `idade_do_wal_segundos` / `wal_em_alerta` | a idade passou os 300 s do §9.2? («nunca arquivou» = `inf`, não 0) |
-| `debito_mbps` / `orcamento_a_corrigir` | o débito medido contra o orçamento do §8.2, e a regra dos 20% |
-| `sujeitos_a_reaplicar` | quem foi apagado **depois** do instante de que o backup é cópia |
-| `SQL_ANCORA_DO_AUDIT_LOG` | a âncora diária, por tenant, **sem `now()`** — a janela entra por `$1`/`$2` |
-
-Um `now()` dentro de uma função (ou de uma consulta) não se consegue acelerar
-num ensaio: para provar que o restauro de há 31 dias está em dívida, teria de se
-esperar 31 dias ou mentir ao relógio do sistema.
-
-## Segredos
-
-Não há nenhum valor de segredo nesta pasta, e nunca haverá. Os dois segredos
-estão em [`../../ops/secrets-inventory.yaml`](../../ops/secrets-inventory.yaml):
-
-* `backup_repo_cifra_passphrase` — **sem ela o backup é inútil** (§8.1), e é por
-  isso que a entrada existe antes de haver repositório: um segredo sem registo
-  não tem quem lhe guarde a **cópia offline**. Rodar esta chave **não** re-cifra
-  os backups existentes, e isso está escrito na entrada;
-* `backup_repo_credenciais` — **duas instâncias e não uma**, pela defesa contra
-  *ransomware* do §8.3: «restauro com credenciais distintas e **sem** acesso de
-  escrita a partir de produção».
-
-O *object lock* fica **NÃO VERIFICADO**: o
-[`../../docs/evidencia/KAM-011-seaweedfs.md`](../../docs/evidencia/KAM-011-seaweedfs.md)
-§3.3 mediu-o e é **INDÍCIO** — a sonda não prova que a retenção sobreviva a um
-reinício (os dados estavam em `tmpfs`) nem que não se contorne fora da API S3. A
-alternativa que o bloco nomeia é um *host* de backup que **puxa**, e esse depende
-da D1.
+1. O endereço em `KAMBA_COPIA_ENDPOINT`, e o mesmo nome em `../egress/copia-base.yaml` e
+   `../egress/proxy-saida.yaml`.
+2. `KAMBA_COPIA_BUCKET`, `KAMBA_COPIA_REGIAO` e `KAMBA_COPIA_APD_REF`. Sem a última o processo recusa enviar: em
+   produção trata tudo como dados reais.
+3. No cofre, `db_copia_password`, `backup_repo_cifra_passphrase` e `backup_repo_credenciais/escrita`, e a cópia
+   da chave da cifra fora do cofre ([RB-K07](../../docs/runbooks/RB-K07-rotacao-de-segredos.md) §3.6).
+4. O destino em `cobertura.yaml`, e o `obrigatorio_em: [prod]` nas três entradas de `ops/secrets-inventory.yaml`.
+5. O ensaio com 20 GB contra o fornecedor verdadeiro: o débito da rede dele é o que falta medir.

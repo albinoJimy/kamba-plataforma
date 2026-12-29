@@ -126,6 +126,8 @@ items:
               name: "ficheiros-0"
             - configMap:
                 items:
+                  - key: "1-kamba-copia.yml"
+                    path: "kamba-copia.yml"
                   - key: "1-kamba-manutencao.yml"
                     path: "kamba-manutencao.yml"
                   - key: "1-kamba-offboarding.yml"

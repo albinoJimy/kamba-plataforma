@@ -16,25 +16,17 @@
 # registados em `ops/secrets-inventory.yaml`. O *lint* tem uma regra
 # (`segredo-em-claro`) que falha se alguem escrever um valor aqui ou no `.conf`.
 #
-# ## O ESTADO DA ENTREGA, dito antes dos numeros
+# ## O ESTADO DA ENTREGA
 #
-# **Nao ha producao** (`docs/observabilidade.md` §1: «Sonda externa — Nao
-# existe. Nao ha producao»; `prod` corre em `kamba_data_class=synthetic`), **nao
-# ha agendador** no repositorio (medido: nem `cron`, nem `repeat:`, nem
-# `delay:`; nasce com o KAM-071/KAM-078) e **nao ha destino decidido** para o
-# `repo1` (a D1/KAM-105 nao escolheu jurisdicao nem fornecedor).
-#
-# Por isso o que este ticket entrega e a **configuracao em git** (que os
-# «Detalhes Tecnicos» do bloco pedem por escrito) e **um predicado por funcao**,
-# testavel hoje e chamavel depois, com o **relogio por parametro** — nunca um
-# `now()` por dentro, que nao se consegue acelerar num ensaio. O que falta tem
-# credor nomeado, por linha, e nao se marca como feito.
+# Desde o KAM-575 ha quem corra isto: o `copia-base` do `docker-compose.prod.yml`, ensaiado contra um destino
+# descartavel (`docs/evidencia/KAM-575.md`). Falta o fornecedor em Angola (KAM-105). Ate la nada sai, as
+# idades sao infinitas e os alertas tocam: producao nao abre sem ele.
 
 version: 1
 ticket: KAM-079
 estado: proposta
 fonte: "docs/tecnica/09_Topologia_Operacao_Escala.md §8"
-actualizado_em: "2026-11-07"
+actualizado_em: "2026-12-29"
 
 # ------------------------------------------------------------------- o ciclo
 #
@@ -76,20 +68,9 @@ alvos:
 
 # ------------------------------------------------------------- os dois alertas
 #
-# **Nenhum dos dois esta escrito como regra do Prometheus, de proposito.** O
-# `ops/metricas/catalogo.yaml` diz, por escrito, que «uma regra sobre uma serie
-# que ninguem produz nunca dispara, e um alerta que nunca dispara parece
-# cobertura — e e pior do que a sua ausencia»; e o `tools/obs_lint` impoe-o com
-# a regra `metrica_sem_produtor`. As duas metricas abaixo estao **declaradas**
-# em `libs/py-core/src/kamba_core/backup/metricas.py` e **nenhum processo as
-# serve**, porque servi-las exige o pgBackRest a correr, que exige o `repo1`,
-# que exige a D1.
-#
-# O que este ficheiro faz em vez de escrever a regra: fixa o **limite**, a
-# **severidade** e o **runbook** em dado, e o *lint* confronta-os com as tres
-# outras superficies que dizem o mesmo (o `catalogo.yaml`, o stub RB-K08 e o
-# `docs/tecnica/09` §9.2). Uma divergencia entre elas nao da erro em sitio
-# nenhum hoje — e e a contar, e nao a ler, que ela aparece.
+# Escritos em `infra/compose/prometheus/regras/kamba-copia.yml` (KAM-575), com mais tres sobre as idades das
+# copias e do restauro. O **limite**, a **severidade** e o **runbook** ficam aqui em dado, e o *lint*
+# confronta-os com a regra: uma divergencia entre os dois nao dava erro em sitio nenhum.
 
 alerta_do_wal:
   metrica: backup_wal_idade_segundos
@@ -117,17 +98,14 @@ alerta_do_restauro:
 #
 # «Restauro mensal automatico». 30 dias e a traducao de «mensal» que o predicado
 # usa, e esta aqui em vez de estar no codigo para que mudar a cadencia seja
-# mudar um dado. O **automatico** falta e tem credor: nao ha agendador.
+# mudar um dado. Corre-o o proprio `copia-base` (KAM-575).
 
 restauro:
   periodo_dias: 30
-  agendador: ausente
-  credor_do_agendador: "KAM-071/KAM-078"
+  agendador: presente
   razao: >-
-    Medido nesta arvore: nao ha `cron`, `repeat:` nem `delay:` em sitio nenhum
-    do repositorio. O predicado `restauro_devido` existe, recebe o relogio por
-    parametro e e chamavel pelo agendador no dia em que ele nascer; chamar-lhe
-    «automatico» hoje era dar por cumprida a metade que falta.
+    O `copia-base` repoe a ultima copia numa pasta descartavel, confere as tabelas, os indices e a cadeia do
+    `audit_log`, e guarda o resultado. Um que falha repete-se no dia seguinte (KAM-575).
 
 # ------------------------------------------------------------- a cobertura
 #
@@ -152,8 +130,8 @@ cobertura:
     razao: >-
       A base existe no compose de producao (`postgres`, `initdb/01`) e a stanza
       cobre o cluster inteiro — o pgBackRest faz backup por **cluster** e nao
-      por base, pelo que uma stanza cobre todas (a `litellm` desde o KAM-247). Nunca correu: o
-      `archive_command` precisa de um `repo1` alcancavel.
+      por base, pelo que uma stanza cobre todas (a `litellm` desde o KAM-247). O `copia-base` faz a copia e o
+      restauro, provados contra um destino descartavel (KAM-575); falta o fornecedor.
 
   - item: base chatwoot
     estado: configurado
@@ -246,6 +224,7 @@ destinos_por_decidir:
       - "na jurisdicao decidida em KAM-105"
       - "no inventario de subprocessadores (KAM-069)"
       - "`apd_ref` antes de qualquer dado real (ADR-008)"
+      - "API S3, com versoes e uma retencao de 35 dias que a nossa credencial nao encurta (KAM-575)"
     razao: >-
       O `docs/tecnica/09` §5.3 da a regra de trabalho (Luanda se a cotacao for
       <= 2x JNB, com SLA e 2.º local angolano; senao JNB/CPT com procedimento

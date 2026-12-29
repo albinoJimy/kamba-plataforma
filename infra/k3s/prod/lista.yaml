@@ -10,6 +10,10 @@
 version: 1
 fora: []
 por_ligar:
+  - nome: copia-base
+    razao: >-
+      Arranca e não copia nada enquanto não houver fornecedor em Angola nem referência da APD (KAM-575, KAM-105).
+      Os alertas tocam: sem isto não se abre com dados reais.
   - nome: onboarding-web
     razao: Recusa arrancar em produção enquanto não houver agregador de SMS (KAM-116); o de ensaio é proibido lá.
   - nome: pay

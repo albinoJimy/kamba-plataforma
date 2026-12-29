@@ -55,6 +55,7 @@ ENTRADAS = {
     "onboarding-web": "services/onboarding-web/src/server.ts",
     "onboarding-lote": "services/onboarding-web/src/lote.ts",
     "onboarding-provisionamento": "services/onboarding-web/src/provisionamento.ts",
+    "copia-base": "kamba_core.backup",
     "idx": "kamba_core.idx",
     "offboarding-dados": "kamba_core.offboarding",
     "registo-pg": "kamba_core.registo_pg",
@@ -706,6 +707,17 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("pay", "KAMBA_PAGAMENTOS_INCOMPLETOS"): (
         "interruptor do KAM-403: so «ligada» o liga, e `prod` nao o liga", None,
     ),
+    **{
+        ("copia-base", nome): (
+            "sem destino o processo arranca e nao copia nada, e com destino e sem ela recusa arrancar (KAM-575)", "KAM-105",
+        )
+        for nome in (
+            "KAMBA_COPIA_BUCKET", "KAMBA_COPIA_REGIAO", "KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE",
+            "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita",
+        )
+    },
+    ("copia-base", "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__leitura"): ("so no restauro noutro servidor (RB-K08)", None),
+    ("copia-base", "KAMBA_DATA_CLASS"): ("em `prod` nao se le: tudo e tratado como dados reais", None),
     ("idx", "KAMBA_IDX_REINDEX_INTERVALO_S"): ("tem omissao no codigo (60 s)", None),
     ("idx", "KAMBA_IDX_REINDEX_LOTE"): ("tem omissao no codigo", None),
     ("idx", "KAMBA_FILTROS_DA_PESQUISA"): ("interruptor do KAM-386: so «ligada» o liga, e `prod` nao o liga", None),

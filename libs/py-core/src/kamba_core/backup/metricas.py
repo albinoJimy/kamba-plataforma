@@ -1,40 +1,17 @@
 """As metricas de backup (KAM-079, criterios 2 e 5).
 
     backup_wal_idade_segundos              gauge    idade do ultimo WAL arquivado
+    backup_fila_octetos                    gauge    o que espera por ir
+    backup_copia_idade_segundos            gauge    idade da ultima copia, completa ou diferencial
+    backup_completa_idade_segundos         gauge    idade da ultima copia completa
+    backup_restauro_idade_segundos         gauge    idade do ultimo restauro conferido
     backup_restauro_desfecho_total{desfecho} counter desfecho do restauro mensal
     backup_restauro_duracao_segundos       gauge    duracao do ultimo restauro
     backup_restauro_debito_mbps            gauge    debito efectivo do ultimo restauro
 
-================================================================================
-NENHUM PROCESSO SERVE ESTAS QUATRO METRICAS, E ISSO NAO E UM ESQUECIMENTO
-================================================================================
-
-Este modulo **declara** e nao expoe. A razao esta escrita no
-`ops/metricas/catalogo.yaml` e e a mesma com que o KAM-076 recusou um
-`scrape_config` para um `/metrics` inexistente:
-
-    «uma regra sobre uma serie que ninguem produz nunca dispara, e um alerta
-    que nunca dispara parece cobertura — e e pior do que a sua ausencia,
-    porque ninguem volta a olhar»
-
-Servir estas metricas exige o pgBackRest a correr, que exige um `repo1`
-alcancavel, que exige a D1/KAM-105 decidida. Por isso as duas entradas do
-`regras_por_escrever` do catalogo continuam la, com o que falta **actualizado**:
-ja nao e «nao ha metrica de idade do WAL» — e o processo que a sirva.
-
-A propriedade deste modulo, dita sem contar quantos outros a tem: a fonte dos
-seus valores **nao esta no processo que o importa**. O `ten/metricas.py` conta
-recusas que o proprio processo decidiu; estes quatro numeros lem-se do
-`pgbackrest info` de **fora**, por um processo que ainda nao existe. E isso que
-explica porque tres das quatro sao *gauges* com `definir` (os valores entram de
-uma leitura) e so o desfecho do restauro e um contador que se incrementa.
-
-A primeira versao deste paragrafo escrevia «e o unico cuja fonte de valores nao
-esta no processo que o importa» e, quatro linhas abaixo, «nao e um ordinal».
-Eram incompativeis, e a revisao adversarial apanhou-o: «e o unico» e uma
-afirmacao sobre o **resto da arvore** e nao sobre este ficheiro, e fica falsa no
-dia em que nascer outro modulo assim — sem ninguem tocar aqui. A propriedade
-descreve-se; a unicidade conta-se, e contar nao e deste sitio.
+Serve-as o `copia-base` (`python -m kamba_core.backup`, KAM-575). Os alertas leem as idades: uma copia
+falhada, uma que nunca correu e um processo preso veem-se todos da mesma maneira. O que nunca aconteceu tem
+idade infinita, e nao zero.
 
 ================================================================================
 A ETIQUETA, E PORQUE SO HA UMA
@@ -64,9 +41,15 @@ import math
 import re
 import threading
 
-#: Idade do ultimo segmento de WAL arquivado, em segundos. **Gauge**: e um
+#: Idade do ultimo segmento de WAL arquivado, em segundos. Com segmentos perdidos,
+#: conta desde a perda ate haver uma copia nova: e a esse instante que se volta. **Gauge**: e um
 #: estado e nao uma soma, e o alerta le-a directamente contra os 300 s.
 METRICA_WAL_IDADE = "backup_wal_idade_segundos"
+
+METRICA_FILA = "backup_fila_octetos"
+METRICA_COPIA_IDADE = "backup_copia_idade_segundos"
+METRICA_COMPLETA_IDADE = "backup_completa_idade_segundos"
+METRICA_RESTAURO_IDADE = "backup_restauro_idade_segundos"
 
 #: Desfecho do restauro mensal, por `desfecho`. **Counter**: a pergunta do
 #: criterio 5 e «correu 2x em staging com resultado arquivado», que e uma
@@ -92,8 +75,12 @@ ETIQUETA = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
 _AJUDA = {
     METRICA_WAL_IDADE: (
         "gauge",
-        "Idade do ultimo segmento de WAL arquivado, em segundos.",
+        "Idade do ultimo segmento de WAL arquivado, ou da perda por saldar, em segundos.",
     ),
+    METRICA_FILA: ("gauge", "Octetos de WAL a espera de ir para o destino."),
+    METRICA_COPIA_IDADE: ("gauge", "Idade da ultima copia da base, completa ou diferencial, em segundos."),
+    METRICA_COMPLETA_IDADE: ("gauge", "Idade da ultima copia completa da base, em segundos."),
+    METRICA_RESTAURO_IDADE: ("gauge", "Idade do ultimo restauro conferido, em segundos."),
     METRICA_RESTAURO_DESFECHO: (
         "counter",
         "Restauros mensais por desfecho (ok, falhado, inconclusivo).",
@@ -130,6 +117,10 @@ class MetricasDeBackup:
         self._desfechos: dict[str, int] = {}
         self._gauges: dict[str, float | None] = {
             METRICA_WAL_IDADE: None,
+            METRICA_FILA: None,
+            METRICA_COPIA_IDADE: None,
+            METRICA_COMPLETA_IDADE: None,
+            METRICA_RESTAURO_IDADE: None,
             METRICA_RESTAURO_DURACAO: None,
             METRICA_RESTAURO_DEBITO: None,
         }
@@ -167,6 +158,11 @@ class MetricasDeBackup:
             )
         with self._trinco:
             self._gauges[metrica] = float(valor)
+
+    def sem_destino(self) -> None:
+        """Sem para onde copiar, nada foi alguma vez copiado: as idades sao infinitas e os alertas tocam."""
+        for metrica in (METRICA_WAL_IDADE, METRICA_COPIA_IDADE, METRICA_COMPLETA_IDADE, METRICA_RESTAURO_IDADE):
+            self.definir(metrica, math.inf)
 
     def ler(self) -> dict[str, object]:
         with self._trinco:

@@ -1,0 +1,8 @@
+# Lista de saidas do `copia-base` — KAM-067 criterio 9; servico do KAM-575.
+#
+# **Vazia ate haver fornecedor** (KAM-105, decisao do fundador de 2026-12-28: em Angola). E o unico destino que
+# este processo tem: a linha dele entra aqui e no `proxy-saida.yaml`, no mesmo PR que o `KAMBA_COPIA_ENDPOINT`.
+version: 1
+servico: copia-base
+por_omissao: negar
+destinos: []

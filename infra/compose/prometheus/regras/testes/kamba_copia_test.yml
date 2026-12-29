@@ -1,0 +1,158 @@
+# Os alertas da copia da base (KAM-575): calam-se no limite, tocam acima dele, e tocam quando nunca houve copia.
+
+rule_files:
+  - ../kamba-copia.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    name: "no limite, nenhum toca"
+    input_series:
+      - series: 'backup_wal_idade_segundos{job="copia_base"}'
+        values: '300x30'
+      - series: 'backup_copia_idade_segundos{job="copia_base"}'
+        values: '93600x30'
+      - series: 'backup_completa_idade_segundos{job="copia_base"}'
+        values: '691200x30'
+      - series: 'backup_restauro_idade_segundos{job="copia_base"}'
+        values: '2764800x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: copia_arquivo_parado
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: copia_atrasada
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: copia_completa_atrasada
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: copia_restauro_por_provar
+        exp_alerts: []
+
+  - interval: 30s
+    name: "um segundo acima, tocam todos"
+    input_series:
+      - series: 'backup_wal_idade_segundos{job="copia_base"}'
+        values: '301x30'
+      - series: 'backup_copia_idade_segundos{job="copia_base"}'
+        values: '93601x30'
+      - series: 'backup_completa_idade_segundos{job="copia_base"}'
+        values: '691201x30'
+      - series: 'backup_restauro_idade_segundos{job="copia_base"}'
+        values: '2764801x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: copia_arquivo_parado
+        exp_alerts:
+          - exp_labels: {severity: P1, componente: infra}
+            exp_annotations:
+              resumo: A base deixou de sair do servidor ha mais de 5 minutos.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+      - eval_time: 10m
+        alertname: copia_atrasada
+        exp_alerts:
+          - exp_labels: {severity: P2, componente: infra}
+            exp_annotations:
+              resumo: A ultima copia da base tem mais de 26 horas.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+      - eval_time: 10m
+        alertname: copia_completa_atrasada
+        exp_alerts:
+          - exp_labels: {severity: P2, componente: infra}
+            exp_annotations:
+              resumo: A ultima copia completa da base tem mais de 8 dias.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+      - eval_time: 10m
+        alertname: copia_restauro_por_provar
+        exp_alerts:
+          - exp_labels: {severity: P2, componente: infra}
+            exp_annotations:
+              resumo: Ha mais de 32 dias que nao se prova que a copia da base se restaura.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+
+  - interval: 30s
+    name: "nunca houve copia: a idade infinita toca"
+    input_series:
+      - series: 'backup_wal_idade_segundos{job="copia_base"}'
+        values: '+Inf+0x30'
+      - series: 'backup_copia_idade_segundos{job="copia_base"}'
+        values: '+Inf+0x30'
+      - series: 'backup_completa_idade_segundos{job="copia_base"}'
+        values: '+Inf+0x30'
+      - series: 'backup_restauro_idade_segundos{job="copia_base"}'
+        values: '+Inf+0x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: copia_arquivo_parado
+        exp_alerts:
+          - exp_labels: {severity: P1, componente: infra}
+            exp_annotations:
+              resumo: A base deixou de sair do servidor ha mais de 5 minutos.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+      - eval_time: 10m
+        alertname: copia_atrasada
+        exp_alerts:
+          - exp_labels: {severity: P2, componente: infra}
+            exp_annotations:
+              resumo: A ultima copia da base tem mais de 26 horas.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+      - eval_time: 10m
+        alertname: copia_completa_atrasada
+        exp_alerts:
+          - exp_labels: {severity: P2, componente: infra}
+            exp_annotations:
+              resumo: A ultima copia completa da base tem mais de 8 dias.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+      - eval_time: 10m
+        alertname: copia_restauro_por_provar
+        exp_alerts:
+          - exp_labels: {severity: P2, componente: infra}
+            exp_annotations:
+              resumo: Ha mais de 32 dias que nao se prova que a copia da base se restaura.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+
+  - interval: 30s
+    name: "um restauro falhado e um inconclusivo tocam"
+    input_series:
+      - series: 'backup_restauro_desfecho_total{job="copia_base", desfecho="ok"}'
+        values: '0x30'
+      - series: 'backup_restauro_desfecho_total{job="copia_base", desfecho="falhado"}'
+        values: '0x10 1x20'
+      - series: 'backup_restauro_desfecho_total{job="copia_base", desfecho="inconclusivo"}'
+        values: '0x10 1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: copia_restauro_falhado
+        exp_alerts:
+          - exp_labels: {severity: P2, componente: infra, job: copia_base, desfecho: falhado}
+            exp_annotations:
+              resumo: O ensaio mensal do restauro da base falhou ou nao se conseguiu fazer.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+          - exp_labels: {severity: P2, componente: infra, job: copia_base, desfecho: inconclusivo}
+            exp_annotations:
+              resumo: O ensaio mensal do restauro da base falhou ou nao se conseguiu fazer.
+              qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+
+  - interval: 30s
+    name: "um restauro conferido nao toca"
+    input_series:
+      - series: 'backup_restauro_desfecho_total{job="copia_base", desfecho="ok"}'
+        values: '0x10 1x20'
+      - series: 'backup_restauro_desfecho_total{job="copia_base", desfecho="falhado"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: copia_restauro_falhado
+        exp_alerts: []

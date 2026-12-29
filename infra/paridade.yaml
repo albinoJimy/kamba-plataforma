@@ -13,6 +13,15 @@ version: 1
 diferencas:
   - eixo: servico
     nomes:
+      - "copia-base"
+    difere: só em produção
+    estado: aceite
+    razao: >-
+      KAM-575: `staging` só tem dados fictícios e não tem cópias (ADR-L013, linha (g)). O processo ensaia-se com
+      `infra/backup/ensaio_da_copia.py`, contra um destino descartável.
+    credor: ADR-L013
+  - eixo: servico
+    nomes:
       - "langfuse"
     difere: só em staging
     estado: aceite

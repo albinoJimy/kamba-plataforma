@@ -5148,6 +5148,12 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `pay` | `KAMBA_NUMERARIO` | Interruptor do KAM-401, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `pay` | `KAMBA_PAGAMENTOS_INCOMPLETOS` | Interruptor do KAM-403, que `prod` não liga; o mesmo do `agr`, e só com a `KAMBA_NUMERARIO` | — |
 | `onboarding-web` | `KAMBA_SECRET_GWY_CANAIS_TOKEN` | Só se exige com o guia do Embedded Signup montado, e `prod` não o monta (KAM-443) | KAM-102 |
+| `copia-base` | `KAMBA_COPIA_BUCKET` | Sem destino não se copia nada; com destino e sem ela recusa arrancar (KAM-575) | KAM-105 |
+| `copia-base` | `KAMBA_COPIA_REGIAO` | Idem | KAM-105 |
+| `copia-base` | `KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE` | Idem | KAM-105 |
+| `copia-base` | `KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita` | Idem | KAM-105 |
+| `copia-base` | `KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__leitura` | Só no restauro noutro servidor (RB-K08) | — |
+| `copia-base` | `KAMBA_DATA_CLASS` | Em `prod` não se lê: tudo é tratado como dados reais | — |
 | `idx` | `KAMBA_IDX_REINDEX_INTERVALO_S` | Tem omissão no código (60 s) | — |
 | `idx` | `KAMBA_IDX_REINDEX_LOTE` | Tem omissão no código | — |
 | `idx` | `KAMBA_FILTROS_DA_PESQUISA` | Interruptor do KAM-386, que `prod` não liga; o mesmo do `agr`, por qualquer ordem | — |

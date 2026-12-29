@@ -132,14 +132,19 @@ class TestArvoreReal(unittest.TestCase):
             dados.manifesto[nome].memoria_mib for nome in ("worker-canal-hnd", "pay", "com-pagamentos")
         )
         self.assertEqual(do_kam_428, 832)
+        # KAM-575: o `pgbackrest` que o bloco propunha com 256 passa a `copia-base` com 768, que e o que uma
+        # copia e o restauro mensal pedem (`docs/evidencia/KAM-575.md`).
+        do_kam_575 = dados.manifesto["copia-base"].memoria_mib - 256
+        self.assertEqual(do_kam_575, 512)
+        self.assertNotIn("pgbackrest", dados.manifesto)
         do_medusa = 2048
         self.assertNotIn("medusa", dados.manifesto)
         self.assertEqual(
             soma,
             do_bloco - do_worker_antes + do_worker_agora + do_kam_194 + do_kam_198 + do_kam_218
-            + do_kam_225 + do_kam_241 + do_kam_428 - do_medusa,
+            + do_kam_225 + do_kam_241 + do_kam_428 - do_medusa + do_kam_575,
         )
-        self.assertEqual(soma, 25062)
+        self.assertEqual(soma, 25574)
 
     def test_a_soma_cabe_nos_80_por_cento_da_ram_do_host(self) -> None:
         """Criterio 4: «a soma dos `mem_limit` <= 80% da RAM (<= 25,6 GB)»."""
@@ -229,9 +234,11 @@ class TestArvoreReal(unittest.TestCase):
         #
         # **KAM-448: de 23 974 para 24 038 MiB.** O `onboarding-lote` passa de 128 para
         # 192, para la caber o comando do atendimento. O total do manifesto fica em 25 062.
-        self.assertEqual(do_compose, 24038, "a reserva real dos 28 presentes, em MiB")
-        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 24038)
-        self.assertEqual(len(presentes), 28)
+        #
+        # **KAM-575: de 28 para 29 presentes, e de 24 038 para 24 806 MiB.** O `copia-base` (768).
+        self.assertEqual(do_compose, 24806, "a reserva real dos 29 presentes, em MiB")
+        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 24806)
+        self.assertEqual(len(presentes), 29)
         self.assertLessEqual(do_compose, 26214.4)
 
     def test_cada_variavel_obrigatoria_tem_marcador(self) -> None:
@@ -400,7 +407,7 @@ class TestConfiguracaoInvalida(unittest.TestCase):
         with pasta:
             caminho = destino / lint.MANIFESTO
             texto = caminho.read_text(encoding="utf-8").replace(
-                "    estado: pendente\n    ticket: KAM-079\n", "    estado: pendente\n", 1
+                "    estado: pendente\n    ticket: KAM-080\n", "    estado: pendente\n", 1
             )
             caminho.write_text(texto, encoding="utf-8", newline="\n")
             with self.assertRaises(lint.ConfiguracaoInvalida):

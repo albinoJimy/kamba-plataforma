@@ -1,0 +1,221 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.prod.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "PersistentVolumeClaim"
+    metadata:
+      name: "postgres-arquivo"
+      namespace: "kamba-prod"
+    spec:
+      accessModes:
+        - "ReadWriteOnce"
+      resources:
+        requests:
+          storage: "10Gi"
+  - apiVersion: "v1"
+    kind: "PersistentVolumeClaim"
+    metadata:
+      name: "postgres-descartavel"
+      namespace: "kamba-prod"
+    spec:
+      accessModes:
+        - "ReadWriteOnce"
+      resources:
+        requests:
+          storage: "30Gi"
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "copia-base-segredos"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "copia-base"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-prod-valores`.\nIFS= read -r KAMBA_COPIA_APD_REF < /run/kamba/valores/KAMBA_COPIA_APD_REF || :\nIFS= read -r KAMBA_COPIA_BUCKET < /run/kamba/valores/KAMBA_COPIA_BUCKET || :\nIFS= read -r KAMBA_COPIA_ENDPOINT < /run/kamba/valores/KAMBA_COPIA_ENDPOINT || :\nIFS= read -r KAMBA_COPIA_REGIAO < /run/kamba/valores/KAMBA_COPIA_REGIAO || :\nIFS= read -r KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE < /run/kamba/valores/KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE || :\nIFS= read -r KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita < /run/kamba/valores/KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita || :\nIFS= read -r KAMBA_SECRET_DB_COPIA_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_COPIA_PASSWORD || :\nKAMBA_COPIA_APD_REF=\"${KAMBA_COPIA_APD_REF:-}\"\nKAMBA_COPIA_BUCKET=\"${KAMBA_COPIA_BUCKET:-}\"\nKAMBA_COPIA_ENDPOINT=\"${KAMBA_COPIA_ENDPOINT:-}\"\nKAMBA_COPIA_REGIAO=\"${KAMBA_COPIA_REGIAO:-}\"\nKAMBA_DB_NAME=\"kamba_platform\"\nKAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE=\"${KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE:-}\"\nKAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita=\"${KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita:-}\"\nKAMBA_SECRET_DB_COPIA_PASSWORD=\"${KAMBA_SECRET_DB_COPIA_PASSWORD:-}\"\nPOSTGRES_USER=\"kamba_admin\"\n"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "copia-base"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "copia-base"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "copia-base"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "copia-base"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "copia-base"
+      annotations:
+        kamba/imagem: "infra/backup/Dockerfile"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "copia-base"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "copia-base"
+            kamba/rede-app: "sim"
+            kamba/rede-data: "sim"
+            kamba/rede-ops: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "copia-base"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+              args:
+                - "python"
+                - "-m"
+                - "kamba_core.backup"
+              env:
+                - name: "COPIA_BASE_PORT"
+                  value: "8226"
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "KAMBA_DB_HOST"
+                  value: "postgres"
+                - name: "KAMBA_ENV"
+                  value: "prod"
+              readinessProbe:
+                httpGet:
+                  path: "/healthz"
+                  port: 8226
+                failureThreshold: 6
+                periodSeconds: 30
+                timeoutSeconds: 10
+              resources:
+                limits:
+                  cpu: "1000m"
+                  memory: "768Mi"
+                requests:
+                  cpu: "100m"
+                  memory: "384Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 999
+                runAsNonRoot: true
+                runAsUser: 999
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/var/lib/postgresql"
+                  name: "postgres-data"
+                  readOnly: true
+                - mountPath: "/arquivo"
+                  name: "postgres-arquivo"
+                - mountPath: "/descartavel"
+                  name: "postgres-descartavel"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+                - mountPath: "/run/base-preparada"
+                  name: "base"
+                  readOnly: true
+              startupProbe:
+                failureThreshold: 300
+                httpGet:
+                  path: "/healthz"
+                  port: 8226
+                periodSeconds: 3
+                timeoutSeconds: 10
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 999
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "postgres-data"
+              persistentVolumeClaim:
+                claimName: "postgres-data"
+                readOnly: true
+            - name: "postgres-arquivo"
+              persistentVolumeClaim:
+                claimName: "postgres-arquivo"
+            - name: "postgres-descartavel"
+              persistentVolumeClaim:
+                claimName: "postgres-descartavel"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - configMap:
+                      name: "copia-base-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COPIA_APD_REF"
+                          path: "valores/KAMBA_COPIA_APD_REF"
+                        - key: "KAMBA_COPIA_BUCKET"
+                          path: "valores/KAMBA_COPIA_BUCKET"
+                        - key: "KAMBA_COPIA_ENDPOINT"
+                          path: "valores/KAMBA_COPIA_ENDPOINT"
+                        - key: "KAMBA_COPIA_REGIAO"
+                          path: "valores/KAMBA_COPIA_REGIAO"
+                        - key: "KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE"
+                          path: "valores/KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE"
+                        - key: "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita"
+                          path: "valores/KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita"
+                        - key: "KAMBA_SECRET_DB_COPIA_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_COPIA_PASSWORD"
+                      name: "kamba-prod-valores"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"
+          initContainers:
+            - name: "espera-pela-base"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "timeout"
+                - "360"
+                - "/bin/sh"
+                - "-c"
+                - "until pg_isready -q -h postgres -p 5432 -t 2; do sleep 1; done"
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "64Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "32Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                  type: "RuntimeDefault"

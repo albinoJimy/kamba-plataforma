@@ -11,6 +11,7 @@ dispensa dele diz porque. Que cada alvo responde mede-se em `staging`, com o `up
 
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -51,6 +52,12 @@ def alvos(configuracao: dict) -> dict[str, set[int]]:
             for alvo in fixo.get("targets") or []:
                 nome, _, porta = str(alvo).rpartition(":")
                 lidos.setdefault(nome, set()).add(int(porta))
+        # So o que o repositorio traz escrito: os ficheiros que so um dos ambientes monta (KAM-575).
+        for descoberta in raspagem.get("file_sd_configs") or []:
+            for caminho in descoberta.get("files") or []:
+                texto = (RAIZ / "infra/compose/prometheus/alvos" / Path(caminho).name).read_text(encoding="utf-8")
+                for nome, porta in re.findall(r'^- targets: \["([a-z0-9-]+):(\d+)"\]$', texto, re.MULTILINE):
+                    lidos.setdefault(nome, set()).add(int(porta))
     return lidos
 
 

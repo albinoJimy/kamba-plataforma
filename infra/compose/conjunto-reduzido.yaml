@@ -392,13 +392,14 @@ servicos:
       Logs JSON sem conteudo, retencao 30 dias. **AGPL-3.0**, mesma leitura do
       Grafana.
 
-  - nome: pgbackrest
-    estado: pendente
-    ticket: KAM-079
-    memoria_mib: 256
+  - nome: copia-base
+    estado: presente
+    rede: ops
+    memoria_mib: 768
     razao: >-
-      Backups para repositorio fora do *host* (ADR-P07). Vive em `ops` e e o
-      KAM-079 que o configura.
+      A copia da base para fora do *host* (ADR-P07, KAM-575), no lugar do `pgbackrest` que o KAM-079 deixou
+      reservado com 256 MiB. Sao 768 porque o ensaio mensal arranca aqui um PostgreSQL sobre a base reposta e
+      confere-a inteira (`docs/evidencia/KAM-575.md`). A soma passa de 25 062 para 25 574 MiB; o tecto e 26 214.
 
 # A *denylist* do criterio 1. Seis nomes, e cada um tem o ADR que o proibe.
 #

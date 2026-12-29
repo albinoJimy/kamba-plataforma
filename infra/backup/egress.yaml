@@ -1,0 +1,7 @@
+# Lista de saidas da imagem de `infra/backup/Dockerfile` — KAM-067 criterio 9; KAM-575.
+#
+# A do servico que a usa e a `infra/egress/copia-base.yaml`, que explica porque esta vazia.
+version: 1
+servico: backup
+por_omissao: negar
+destinos: []

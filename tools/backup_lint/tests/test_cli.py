@@ -228,8 +228,7 @@ class TestComandos(unittest.TestCase):
         self.assertEqual(codigo, 0)
         carga = json.loads(saida)
         self.assertTrue(carga["devido"])
-        self.assertEqual(carga["agendador"], "ausente")
-        self.assertTrue(carga["credor_do_agendador"])
+        self.assertEqual(carga["agendador"], "presente")
 
     def test_o_codigo_de_saida_nao_e_o_do_predicado(self) -> None:
         """Um restauro em divida nao e um erro da ferramenta: e a resposta que se

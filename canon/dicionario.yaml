@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.332"
+versao_dicionario: "1.333"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38291,6 +38291,82 @@ entradas:
       - "tenant_id"
     nomes_nota:
       - "orcamentos_por_ler"
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Processo da cópia"
+    canonico: "copia-base"
+    literais:
+      - "copia-base"
+    nomes:
+      - "copia"
+      - "base"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Papel da cópia na base"
+    canonico: "kamba_copia"
+    literais:
+      - "kamba_copia"
+    nomes:
+      - "kamba_copia"
+    nomes_nota:
+      - "KAMBA_SECRET_DB_COPIA_PASSWORD"
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Fila do arquivo"
+    canonico: "«fila», a pasta /arquivo/fila; backup_fila_octetos"
+    literais:
+      - "backup_fila_octetos"
+    nomes:
+      - "backup_fila_octetos"
+    nomes_nota:
+      - "perdido"
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Idades"
+    canonico: "backup_copia_idade_segundos, backup_completa_idade_segundos, backup_restauro_idade_segundos"
+    literais:
+      - "backup_copia_idade_segundos"
+      - "backup_completa_idade_segundos"
+      - "backup_restauro_idade_segundos"
+    nomes:
+      - "backup_copia_idade_segundos"
+      - "backup_completa_idade_segundos"
+      - "backup_restauro_idade_segundos"
+    nomes_nota:
+      - "backup_wal_idade_segundos"
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Destino da cópia"
+    canonico: "KAMBA_COPIA_ENDPOINT, KAMBA_COPIA_BUCKET, KAMBA_COPIA_REGIAO, KAMBA_COPIA_APD_REF"
+    literais:
+      - "KAMBA_COPIA_ENDPOINT"
+      - "KAMBA_COPIA_BUCKET"
+      - "KAMBA_COPIA_REGIAO"
+      - "KAMBA_COPIA_APD_REF"
+    nomes:
+      - "KAMBA_COPIA_ENDPOINT"
+      - "KAMBA_COPIA_BUCKET"
+      - "KAMBA_COPIA_REGIAO"
+      - "KAMBA_COPIA_APD_REF"
+    nomes_nota:
+      - "prod"
+      - "KAMBA_DATA_CLASS"
+    variantes_literais: []
+  - seccao: "3.206"
+    conceito: "Credencial do destino"
+    canonico: "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita e __leitura"
+    literais:
+      - "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita"
+      - "__leitura"
+    nomes:
+      - "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita"
+      - "__leitura"
+    nomes_nota:
+      - "id"
+      - "da"
+      - "chave"
+      - "secreta"
     variantes_literais: []
 
 tabelas:

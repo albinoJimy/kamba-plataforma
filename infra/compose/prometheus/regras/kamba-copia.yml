@@ -1,0 +1,71 @@
+# Alertas da copia da base (KAM-575). Runbook RB-K08.
+#
+# Leem idades, e nao contadores de erros: uma copia que falhou, uma que nunca correu, um processo preso e um
+# destino por escolher dao o mesmo alerta. O que nunca aconteceu tem idade infinita. Um processo parado nao
+# serve idades: e o `alvo_em_baixo` do `kamba.yml` que o ve.
+#
+# As idades maximas: um dia ou uma semana mais a folga de uma repeticao. *Proposta*, menos os 300 s do arquivo,
+# que sao o RPO (`infra/backup/cobertura.yaml`).
+
+groups:
+  - name: kamba-copia
+    interval: 30s
+    rules:
+      # Um segmento fecha a cada 60 s e leva segundos a sair. Acima de 300 s perdem-se mais de 5 minutos se o
+      # servidor se perder agora. Depois de uma perda de segmentos, ou de um restauro, a idade so desce com uma
+      # copia nova: ate la, e verdade que nao se volta ao que se escreveu entretanto.
+      - alert: copia_arquivo_parado
+        expr: 'max(backup_wal_idade_segundos) > 300'
+        for: 1m
+        labels:
+          severity: P1
+          componente: infra
+        annotations:
+          resumo: A base deixou de sair do servidor ha mais de 5 minutos.
+          qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+
+      - alert: copia_atrasada
+        expr: 'max(backup_copia_idade_segundos) > 93600'
+        for: 5m
+        labels:
+          severity: P2
+          componente: infra
+        annotations:
+          resumo: A ultima copia da base tem mais de 26 horas.
+          qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+
+      - alert: copia_completa_atrasada
+        expr: 'max(backup_completa_idade_segundos) > 691200'
+        for: 5m
+        labels:
+          severity: P2
+          componente: infra
+        annotations:
+          resumo: A ultima copia completa da base tem mais de 8 dias.
+          qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+
+      # Trinta dias mais dois. Um ensaio que falha repete-se no dia seguinte, e a idade so desce com um conferido.
+      - alert: copia_restauro_por_provar
+        expr: 'max(backup_restauro_idade_segundos) > 2764800'
+        for: 5m
+        labels:
+          severity: P2
+          componente: infra
+        annotations:
+          resumo: Ha mais de 32 dias que nao se prova que a copia da base se restaura.
+          qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md
+
+      - alert: copia_restauro_falhado
+        expr: 'increase(backup_restauro_desfecho_total{desfecho=~"falhado|inconclusivo"}[1h]) > 0'
+        for: 0m
+        labels:
+          severity: P2
+          componente: infra
+        annotations:
+          resumo: O ensaio mensal do restauro da base falhou ou nao se conseguiu fazer.
+          qual_tenant: Nao se aplica; a copia e do servidor inteiro.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K08-base-de-dados-e-restauro.md

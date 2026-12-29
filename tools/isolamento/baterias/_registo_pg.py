@@ -34,9 +34,9 @@ ITEM_DAS_METRICAS = "rota:py-core:kamba_core/registo_pg/processo:tratador:GET:/m
 
 
 def _no_caminho() -> None:
-    caminho = str(RAIZ / "libs/py-core/src")
-    if caminho not in sys.path:
-        sys.path.insert(0, caminho)
+    for caminho in (str(RAIZ / "libs/py-core/src"), str(RAIZ / "tools")):
+        if caminho not in sys.path:
+            sys.path.insert(0, caminho)
 
 
 def _pedir(porta: int, caminho: str, cabecalhos: dict[str, str]) -> tuple[int, dict[str, str], str]:
@@ -56,17 +56,30 @@ def atacar_sonda_e_metricas(ctx: Any) -> list[str]:
     from kamba_core.registo_pg import processo  # noqa: PLC0415
     from kamba_core.registo_pg.metricas import MetricasDoRegistoPg  # noqa: PLC0415
 
-    canario_de_b = next(iter(ctx.oraculo.proibidos.values()))
-    b = ctx.b.id
     metricas = MetricasDoRegistoPg()
     metricas.contar()
     http_ = processo.servidor(0, anfitriao="127.0.0.1", metricas=metricas)
-    fio = threading.Thread(target=http_.serve_forever, daemon=True)
-    fio.start()
+    threading.Thread(target=http_.serve_forever, daemon=True).start()
+    return _atacar(ctx, http_, ITEM_DA_SONDA, ITEM_DAS_METRICAS)
+
+
+def atacar_as_da_copia(ctx: Any) -> list[str]:
+    """O mesmo ataque as duas rotas do `copia-base` (KAM-575), que tambem nao leem nada do pedido."""
+    _no_caminho()
+    from kamba_core.backup import __main__ as copia  # noqa: PLC0415
+
+    http_ = copia._servir(0, "127.0.0.1", copia.METRICAS.sem_destino)
+    prefixo = "rota:py-core:kamba_core/backup/__main__:_servir:GET:"
+    return _atacar(ctx, http_, f"{prefixo}/healthz", f"{prefixo}/metrics")
+
+
+def _atacar(ctx: Any, http_: Any, item_da_sonda: str, item_das_metricas: str) -> list[str]:
+    canario_de_b = next(iter(ctx.oraculo.proibidos.values()))
+    b = ctx.b.id
     achados: list[str] = []
     try:
         porta = http_.server_address[1]
-        for item, caminho in ((ITEM_DA_SONDA, "/healthz"), (ITEM_DAS_METRICAS, "/metrics")):
+        for item, caminho in ((item_da_sonda, "/healthz"), (item_das_metricas, "/metrics")):
             estado, cab, texto = _pedir(porta, caminho, {"x-kamba-tenant": b, "x-canario": canario_de_b})
             if estado != 200:
                 achados.append(f"{item}: respondeu {estado} e nao 200; o caso nao mediu o que queria medir.")

@@ -28,7 +28,8 @@ class _ComCopia(unittest.TestCase):
             lint.COBERTURA,
             lint.PGBACKREST,
             lint.ARQUIVO,
-            lint.CATALOGO,
+            lint.REGRAS_DA_COPIA,
+            lint.COMPOSE_DE_PROD,
             lint.INVENTARIO_DE_SEGREDOS,
         ):
             alvo = pasta / relativo
@@ -88,9 +89,9 @@ class TestLeitura(_ComCopia):
         with self.assertRaises(lint.ConfiguracaoInvalida):
             lint.varrer(copia)
 
-    def test_sem_catalogo_nao_passa_em_silencio(self) -> None:
+    def test_sem_regras_nao_passa_em_silencio(self) -> None:
         copia = self.copiar()
-        (copia / lint.CATALOGO).unlink()
+        (copia / lint.REGRAS_DA_COPIA).unlink()
         with self.assertRaises(lint.ConfiguracaoInvalida):
             lint.varrer(copia)
 
@@ -306,15 +307,12 @@ class TestReconciliacao(unittest.TestCase):
             )
         )
 
-    def test_o_agendador_esta_ausente_e_tem_credor(self) -> None:
-        """A metade de «mensal automatico» que este ticket nao entrega.
-
-        Fica num ensaio e nao so na prosa porque o dia em que o agendador
-        nascer, este vermelho e o sinal de que a caixa do criterio 5 muda.
-        """
+    def test_o_agendador_existe_e_corre_o_periodo_escrito(self) -> None:
+        """O `copia-base` (KAM-575): o periodo do codigo e o do `cobertura.yaml`."""
         restauro = self.dados.cobertura["restauro"]
-        self.assertEqual(restauro["agendador"], "ausente")
-        self.assertTrue(str(restauro["credor_do_agendador"]).strip())
+        self.assertEqual(restauro["agendador"], "presente")
+        codigo = (RAIZ / "libs/py-core/src/kamba_core/backup/copia.py").read_text(encoding="utf-8")
+        self.assertIn(f"PERIODO_DO_RESTAURO = timedelta(days={restauro['periodo_dias']})", codigo)
         self.assertEqual(restauro["periodo_dias"], 30)
 
 

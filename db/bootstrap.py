@@ -90,6 +90,12 @@ diz-se na saida**: o compose recusa-se a arrancar o proxy sem a variavel
 corrido sem ela em `prod` sai com 0, e o proxy fica a falhar a autenticacao em
 ciclo de reinicio. Em `staging` e `prod` corre-se com ela, antes do `litellm`
 (`db/migrations/README.md`).
+
+E o de quem copia a base (KAM-575), tambem so com a palavra-passe no ambiente:
+
+    kamba_copia     comeca e acaba uma copia fisica, manda fechar um segmento
+                    e le as definicoes do servidor. Nenhum privilegio de tabela.
+                    Os dados saem pelos ficheiros, que ele nao alcanca por SQL.
 """
 
 from __future__ import annotations
@@ -174,6 +180,19 @@ BASE_DO_LITELLM = "kamba_litellm"
 VARIAVEL_DO_PAPEL_DO_LITELLM = "KAMBA_SECRET_DB_LITELLM_PASSWORD"
 ATRIBUTOS_DO_LITELLM = "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
 
+#: O papel de quem copia a base (KAM-575), e o que o pgBackRest chama. As funcoes sao as da base a que ele
+#: se liga: noutra base do mesmo servidor o papel nao as tem.
+PAPEL_DA_COPIA = "kamba_copia"
+VARIAVEL_DO_PAPEL_DA_COPIA = "KAMBA_SECRET_DB_COPIA_PASSWORD"
+ATRIBUTOS_DA_COPIA = "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+GRUPO_DA_COPIA = "pg_read_all_settings"
+FUNCOES_DA_COPIA = (
+    "pg_backup_start(text, boolean)",
+    "pg_backup_stop(boolean)",
+    "pg_create_restore_point(text)",
+    "pg_switch_wal()",
+)
+
 
 def _executar_formatado(cursor, modelo: str, *argumentos: str) -> None:
     """Executa SQL de utilidade com identificadores e literais citados pelo servidor.
@@ -224,7 +243,7 @@ def _revogar_pertencas(cursor, feito: list[str]) -> None:
     """Nenhum dos papeis pertence a outro papel, nem tem membros, alem das
     `PERTENCAS`; e uma destas com outras opcoes (o `ADMIN`, o `SET`) sai
     tambem, para o `_repor_pertencas` a conceder de novo."""
-    papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM]
+    papeis = [*ATRIBUTOS, PAPEL_DO_LITELLM, PAPEL_DA_COPIA]
     cursor.execute(
         "SELECT g.rolname, m.rolname, a.admin_option, a.inherit_option, a.set_option "
         "FROM pg_auth_members a "
@@ -245,6 +264,21 @@ def _repor_pertencas(cursor, feito: list[str]) -> None:
             cursor, "GRANT %I TO %I WITH INHERIT TRUE, SET FALSE", grupo, membro
         )
         feito.append(f"pertenca garantida: {membro} pertence a {grupo}")
+
+
+def _papel_da_copia(cursor, base: str, senha: str, feito: list[str]) -> None:
+    """O papel `kamba_copia` (KAM-575). Corre depois do `_revogar_pertencas`, que lhe tirava o grupo."""
+    papel = PAPEL_DA_COPIA
+    cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (papel,))
+    verbo = "CREATE" if cursor.fetchone() is None else "ALTER"
+    cursor.execute(f"{verbo} ROLE {papel} {ATRIBUTOS_DA_COPIA}")
+    cursor.execute(f"ALTER ROLE {papel} RESET ALL")
+    _executar_formatado(cursor, "ALTER ROLE %I PASSWORD %L", papel, verificador_scram(senha))
+    _executar_formatado(cursor, "GRANT CONNECT ON DATABASE %I TO %I", base, papel)
+    for funcao in FUNCOES_DA_COPIA:
+        cursor.execute(f"GRANT EXECUTE ON FUNCTION pg_catalog.{funcao} TO {papel}")
+    _executar_formatado(cursor, "GRANT %I TO %I WITH INHERIT TRUE, SET FALSE", GRUPO_DA_COPIA, papel)
+    feito.append(f"papel {papel}: garantido, com as funcoes da copia na base {base}")
 
 
 def _papel_e_base_do_litellm(cursor, senha: str, feito: list[str]) -> None:
@@ -315,6 +349,7 @@ def aplicar(ambiente=None) -> list[str]:
     }
     fonte = os.environ if ambiente is None else ambiente
     senha_do_litellm = fonte.get(VARIAVEL_DO_PAPEL_DO_LITELLM, "")
+    senha_da_copia = fonte.get(VARIAVEL_DO_PAPEL_DA_COPIA, "")
     if base == BASE_DO_LITELLM:
         # A base da plataforma com o nome da do proxy dava ao papel do proxy o
         # dono da base da plataforma. Recusa-se antes de tocar em nada.
@@ -361,6 +396,13 @@ def aplicar(ambiente=None) -> list[str]:
 
         _revogar_pertencas(cursor, feito)
         _repor_pertencas(cursor, feito)
+        if senha_da_copia:
+            _papel_da_copia(cursor, base, senha_da_copia, feito)
+        else:
+            feito.append(
+                f"papel {PAPEL_DA_COPIA}: {VARIAVEL_DO_PAPEL_DA_COPIA} nao definida; "
+                "a base nao se copia. Em prod corra-se com ela"
+            )
 
         # O `PUBLIC` tem, por omissao, `CONNECT` e `TEMPORARY` em cada base. Com
         # `TEMPORARY`, `CREATE TEMP TABLE` sob `kamba_app` sucede — e o criterio

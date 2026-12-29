@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.332 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.333 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -7456,6 +7456,19 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Lojas a acabar o tecto | `llm_orcamento_lojas{estado}` | — | *proposta*. `perto`: gasto de 80% ou mais do tecto da chave no mês (o `30d` do LiteLLM recomeça no dia 1, 00:00 UTC); `esgotado`: o gasto chegou ao tecto, e o proxy recusa. Conta lojas, sem dizer quais; a chave do *screening* não entra |
 | A loja que mudou de estado, no registo | `outcome` `orcamento_do_modelo_perto` e `orcamento_do_modelo_esgotado`, com `tenant_id` | — | *proposta*. Uma linha por mudança, e uma por dia enquanto durar. `orcamentos_por_ler` quando a leitura falha |
 
+### 3.206 A cópia da base a correr (KAM-575)
+
+*Emenda 1.333, **proposta**.* Sem DDL. O processo está ensaiado contra um destino descartável, e não copia nada em produção até haver fornecedor (KAM-105) e referência da APD. O desenho está em `../infra/backup/README.md`, e a prova em `../docs/evidencia/KAM-575.md`.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Processo da cópia | `copia-base` | — | *proposta*. No conjunto reduzido, fica no lugar que o pgBackRest tinha. Só em produção. Leva o arquivo contínuo, faz as cópias e ensaia o restauro de 30 em 30 dias |
+| Papel da cópia na base | `kamba_copia` | — | *proposta*. Criado pelo `db/bootstrap.py` se houver `KAMBA_SECRET_DB_COPIA_PASSWORD`. Começa e acaba uma cópia física, e não lê tabelas pelo SQL. **Não quer dizer que não alcance os dados:** o processo lê os ficheiros da base |
+| Fila do arquivo | «fila», a pasta `/arquivo/fila`; `backup_fila_octetos` | — | *proposta*. Até 8 GiB, ou até só sobrarem 15% de disco. Acima disso deita-se fora, fica a marca `perdido`, e segue-se uma cópia incremental |
+| Idades | `backup_copia_idade_segundos`, `backup_completa_idade_segundos`, `backup_restauro_idade_segundos` | — | *proposta*. Ao lado da `backup_wal_idade_segundos`, que com uma perda por saldar conta desde a perda. Infinita quando nunca aconteceu |
+| Destino da cópia | `KAMBA_COPIA_ENDPOINT`, `KAMBA_COPIA_BUCKET`, `KAMBA_COPIA_REGIAO`, `KAMBA_COPIA_APD_REF` | — | *proposta*. Sem a primeira nada sai. Em `prod`, sem a última o processo recusa enviar, seja qual for o `KAMBA_DATA_CLASS` |
+| Credencial do destino | `KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita` e `__leitura` | — | *proposta*. Um valor só, `<id da chave>:<chave secreta>`. A de leitura é a do restauro noutro servidor |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7808,3 +7821,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.330 | Dezembro 2026 | **Emenda (*proposta*), KAM-571: o aviso antes de o tecto do modelo acabar.** §3.203 nova: a contagem por estado e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.331 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: o registo técnico das ferramentas também se apaga.** Decisão do fundador de 2026-12-28. §3.196: a `tool_audit` ganha caminho, só para o `kamba_batch` e só com mais de 90 dias. §3.27: a linha dela di-lo. DDL na revisão `0201`. | Equipa KAMBÁ (redigido por agente) |
 | 1.332 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia dos ficheiros escrita.** §3.200 ganha o ciclo e o nome na cópia. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.333 | Dezembro 2026 | **Emenda (*proposta*), KAM-575: a cópia da base a correr.** §3.206 nova: o processo, o papel da base, a fila, as idades e o destino. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
