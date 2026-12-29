@@ -481,6 +481,35 @@ groups:
           resumo: A base tem mais de 80 % das ligacoes ocupadas ha cinco minutos; cheia, recusa os servicos.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/base-sem-ligacoes.md
 
+      # ---------------------------------- os meses seguintes da base (KAM-582)
+      #
+      # Uma tarefa cria-os todas as noites, dois a frente. Sem o mes seguinte, as linhas dele vao para a particao por
+      # omissao, onde nenhum prazo as apaga, e o mes ja so se cria mudando-as de sitio.
+      #
+      # A primeira parte e a do ticket: falta o mes que vem, e faltam 10 dias ou menos para ele. A segunda ve o que ela
+      # calava: virado o mes com a tarefa parada, tambem falta o mes corrente, e a primeira so voltava a tocar 20 dias
+      # depois. O `offset` deixa passar a primeira noite de uma base nova, que nasce sem nenhum. As horas e os dias sao
+      # *proposta*.
+      - alert: mes_seguinte_da_base_por_criar
+        expr: '(max by (tabela) (base_particao_existe{mes="seguinte"}) == 0 and on() (days_in_month() - day_of_month() < 10)) or (max by (tabela) (base_particao_existe{mes="seguinte"}) == 0 and max by (tabela) (base_particao_existe{mes="corrente"}) == 0 and max by (tabela) (base_particao_existe{mes="seguinte"} offset 26h) == 0)'
+        for: 1h
+        labels:
+          severity: P3
+          componente: postgres
+        annotations:
+          resumo: Falta criar na base o mes que vem da tabela {{ $labels.tabela }}; a tarefa que o cria falhou ou nao correu.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+
+      - alert: particoes_por_medir
+        expr: 'absent(base_particao_existe)'
+        for: 15m
+        labels:
+          severity: P3
+          componente: postgres
+        annotations:
+          resumo: Ninguem esta a ver se os meses seguintes da base existem; um em falta nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+
       # ---------------------------------- pagamentos retidos por um limite (KAM-433)
       #
       # O dono leu que a KAMBA verifica, e a encomenda fica por pagar ate alguem decidir. A idade

@@ -1,0 +1,154 @@
+# O aviso dos meses seguintes da base (KAM-582).
+#
+# Fora do `kamba_test.yml` por causa do tempo: a regra conta dias, e avaliar 84 regras de minuto a minuto durante um mes
+# levava mais de dois minutos. Aqui avalia-se de hora a hora.
+
+rule_files:
+  - ../kamba.yml
+
+evaluation_interval: 1h
+
+tests:
+  # ------------------------------------------------------------------ KAM-582
+  # O relogio do promtool comeca a 1 de Janeiro de 1970: o dia 22, a dez dias de Fevereiro, comeca aos 21d.
+
+  - interval: 1h
+    name: "falta o mes seguinte: calado ate faltarem 10 dias, TEM de disparar no dia 22, so nessa tabela, e calar-se quando o mes nasce"
+    input_series:
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="corrente"}'
+        values: '1x743'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="seguinte"}'
+        values: '0x599 1x143'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="segundo"}'
+        values: '1x743'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="dat.llm_call_log",mes="corrente"}'
+        values: '1x743'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="dat.llm_call_log",mes="seguinte"}'
+        values: '1x743'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="dat.llm_call_log",mes="segundo"}'
+        values: '0x743'
+    alert_rule_test:
+      - eval_time: 10d
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts: []
+      - eval_time: 20d23h
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts: []
+      - eval_time: 21d
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts: []
+      - eval_time: 21d1h
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: platform.events_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela platform.events_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+      - eval_time: 24d23h
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: platform.events_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela platform.events_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+      - eval_time: 25d1h
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts: []
+
+  - interval: 1h
+    name: "a tarefa parada quando o mes vira: TEM de continuar a disparar no principio do mes, sem esperar pelo dia 22"
+    input_series:
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="corrente"}'
+        values: '1x743 0x400'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="seguinte"}'
+        values: '0x1143'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="segundo"}'
+        values: '0x1143'
+    alert_rule_test:
+      - eval_time: 30d
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: platform.events_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela platform.events_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+      - eval_time: 31d2h
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: platform.events_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela platform.events_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+      - eval_time: 40d
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: platform.events_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela platform.events_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+
+  - interval: 1h
+    name: "uma base nova nasce sem nenhum mes: nao dispara antes da primeira noite, e TEM de disparar se a tarefa nunca correr"
+    input_series:
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="corrente"}'
+        values: '0x100'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="seguinte"}'
+        values: '0x20 1x79'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="dat.llm_call_log",mes="corrente"}'
+        values: '0x100'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="dat.llm_call_log",mes="seguinte"}'
+        values: '0x100'
+    alert_rule_test:
+      - eval_time: 19h
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts: []
+      - eval_time: 28h
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: dat.llm_call_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela dat.llm_call_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+
+  - interval: 1h
+    name: "uma instalacao com o Pod antigo ainda a responder nao conta duas vezes, e o mes que o novo ja ve cala o alerta"
+    input_series:
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="seguinte"}'
+        values: '0x700'
+      - series: 'base_particao_existe{job="onboarding-lote",instance="b:3014",tabela="platform.events_log",mes="seguinte"}'
+        values: '_x600 1x100'
+    alert_rule_test:
+      - eval_time: 24d
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+              tabela: platform.events_log
+            exp_annotations:
+              resumo: "Falta criar na base o mes que vem da tabela platform.events_log; a tarefa que o cria falhou ou nao correu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+      - eval_time: 26d
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts: []

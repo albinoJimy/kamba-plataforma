@@ -758,7 +758,7 @@ obs-promtool:
 	@# `kamba-manutencao.yml` nao estava sob ensaio nenhum: po-lo a `vector(1)`
 	@# isentava toda a indisponibilidade nocturna e os outros ensaios ficavam
 	@# verdes. Medido pela revisao adversarial do KAM-082.
-	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 test rules /w/infra/compose/prometheus/regras/testes/kamba_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_burn_test.yml /w/infra/compose/prometheus/regras/testes/kamba_manutencao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_producao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_trust_test.yml /w/infra/compose/prometheus/regras/testes/kamba_offboarding_test.yml /w/infra/compose/prometheus/regras/testes/kamba_copia_test.yml
+	@docker run --rm --entrypoint promtool -v "$(ROOT)":/w prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 test rules /w/infra/compose/prometheus/regras/testes/kamba_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_burn_test.yml /w/infra/compose/prometheus/regras/testes/kamba_manutencao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_slo_producao_test.yml /w/infra/compose/prometheus/regras/testes/kamba_trust_test.yml /w/infra/compose/prometheus/regras/testes/kamba_offboarding_test.yml /w/infra/compose/prometheus/regras/testes/kamba_copia_test.yml /w/infra/compose/prometheus/regras/testes/kamba_particoes_test.yml
 
 ## compose-prod-egress: egress default-deny com dez destinos reais (KAM-076)
 compose-prod-egress:

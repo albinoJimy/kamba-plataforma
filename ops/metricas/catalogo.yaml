@@ -893,6 +893,35 @@ metricas:
           - perto
           - esgotado
 
+  # ------------------------------------- os meses seguintes da base (KAM-582)
+  #
+  # Leem-se do catalogo do PostgreSQL. A `tabela` nao tem lista porque uma tabela partida nova entra sozinha; so uma
+  # migracao cria uma, e hoje ha duas. Faltam quando a leitura falha, e a regra `particoes_por_medir` ve a falta.
+  - nome: base_particao_existe
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/particoes.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: 1 se o mes tem particao, por tabela partida.
+    etiquetas:
+      - nome: tabela
+        cardinalidade_maxima: 16
+      - nome: mes
+        dominio:
+          - corrente
+          - seguinte
+          - segundo
+
+  - nome: base_particao_omissao_bytes
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/particoes.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: O que a particao por omissao ocupa; acima de zero, recebeu linhas.
+    etiquetas:
+      - nome: tabela
+        cardinalidade_maxima: 16
+
   # ------------------------------------- as lojas aprovadas que nao nascem (KAM-530)
   #
   # Conta-se na base, em cada volta, tambem com a flag desligada. Falta quando a contagem

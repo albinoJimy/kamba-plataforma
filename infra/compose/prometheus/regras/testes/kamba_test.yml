@@ -2899,3 +2899,29 @@ tests:
       - eval_time: 30m
         alertname: numero_parado_pela_meta
         exp_alerts: []
+
+  # KAM-582. A outra regra dele esta no kamba_particoes_test.yml.
+  - interval: 1m
+    name: "os meses por medir: sem serie TEM de disparar aos 15 minutos, e calar-se quando ela volta"
+    input_series:
+      - series: 'base_particao_existe{job="onboarding-lote",instance="a:3014",tabela="platform.events_log",mes="seguinte"}'
+        values: '_x20 1x20'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: particoes_por_medir
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: particoes_por_medir
+        exp_alerts:
+          - exp_labels:
+              severity: P3
+              componente: postgres
+            exp_annotations:
+              resumo: "Ninguem esta a ver se os meses seguintes da base existem; um em falta nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/meses-da-base-por-criar.md
+      - eval_time: 22m
+        alertname: particoes_por_medir
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: mes_seguinte_da_base_por_criar
+        exp_alerts: []
