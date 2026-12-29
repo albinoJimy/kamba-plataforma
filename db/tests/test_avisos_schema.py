@@ -464,14 +464,15 @@ class TestContactoDoDono(ComBase):
         for canal in ("painel", "whatsapp"):
             self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor, INSERIR_CONTACTO, (self.tenant, canal, CIFRA))
 
-    def test_so_o_sms_fica_sem_endereco_e_entao_nada_esta_provado(self) -> None:
-        """KAM-483: um numero retirado apaga-se da linha, e nao pode ficar uma prova sem ele."""
-        self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor, INSERIR_CONTACTO, (self.tenant, "email", None))
-        self.cursor.execute(INSERIR_CONTACTO, (self.tenant, "sms", None))
-        for troca in ("verificado_at = now()",
-                      "confirmacao_hash = decode(repeat('00', 32), 'hex'), confirmacao_expira_em = now()"):
-            self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor,
-                               f"UPDATE platform.owner_contacts SET {troca} WHERE tenant_id = %s", (self.tenant,))
+    def test_sem_endereco_nada_esta_provado(self) -> None:
+        """KAM-483 e KAM-580: o que se retira apaga-se da linha, e nao pode ficar uma prova sem ele."""
+        for canal in ("sms", "email"):
+            self.cursor.execute(INSERIR_CONTACTO, (self.tenant, canal, None))
+            for troca in ("verificado_at = now()",
+                          "confirmacao_hash = decode(repeat('00', 32), 'hex'), confirmacao_expira_em = now()"):
+                self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor,
+                                   f"UPDATE platform.owner_contacts SET {troca} WHERE tenant_id = %s AND canal = %s",
+                                   (self.tenant, canal))
 
     def test_um_criptograma_curto_demais_e_recusado(self) -> None:
         """Trinta octetos nao e o comprimento certo de nada — e o piso.
@@ -676,7 +677,7 @@ class TestPrivilegiosDoAviso(ComBase):
                     self.assertFalse(self._pode(papel, tabela, "SELECT"))
 
 
-class TestDowngradeDa0019(unittest.TestCase):
+class TestDescidasDoContacto(unittest.TestCase):
     """«Migracoes reversiveis: `downgrade` testado» (DoD do ticket).
 
     Nao herda de `ComBase`: controla ela propria a revisao da base, e por isso
@@ -703,6 +704,25 @@ class TestDowngradeDa0019(unittest.TestCase):
             "ORDER BY 1"
         )
         return tuple(linha[0] for linha in self.cursor.fetchall())
+
+    def test_a_0202_desce_e_so_apaga_os_emails_retirados(self) -> None:
+        """KAM-580: o que o dono retirou nao cabe na regra da `0132`; o que esta gravado fica."""
+        tenants = []
+        for endereco in (CIFRA, None):
+            self.cursor.execute(
+                "INSERT INTO platform.tenants (tipo, nome) VALUES ('pme', 'Descida') RETURNING id"
+            )
+            tenants.append(self.cursor.fetchone()[0])
+            self.cursor.execute(INSERIR_CONTACTO, (tenants[-1], "email", endereco))
+        alembic_ok("downgrade", "0201")
+        self.cursor.execute("SELECT tenant_id FROM platform.owner_contacts WHERE tenant_id = ANY(%s::uuid[])",
+                            ([str(t) for t in tenants],))
+        self.assertEqual([linha[0] for linha in self.cursor.fetchall()], tenants[:1])
+        with self.assertRaisesRegex(Exception, "owner_contacts_retirado_ck"):
+            self.cursor.execute(INSERIR_CONTACTO, (tenants[1], "email", None))
+        alembic_ok("upgrade", "head")
+        for tabela, coluna in (("owner_contacts", "tenant_id"), ("tenants", "id")):
+            self.cursor.execute(f"DELETE FROM platform.{tabela} WHERE {coluna} = ANY(%s::uuid[])", ([str(t) for t in tenants],))
 
     def test_desce_com_linhas_e_sobe_outra_vez(self) -> None:
         """Desce **com linhas** e nao recusa, ao contrario da `0015`.

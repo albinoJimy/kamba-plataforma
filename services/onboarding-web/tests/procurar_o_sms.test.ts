@@ -11,6 +11,7 @@ import { paginaDeVolta } from "../src/documentos/pagina.ts";
 import { paginaDeRegisto } from "../src/pagina.ts";
 import { paginaDeRecusaDaLigacao } from "../src/pagina_guia.ts";
 import { paginaDosAvisos } from "../src/painel/avisos_sms.ts";
+import { paginaDoEmail } from "../src/painel/email_de_entrada.ts";
 import { paginaDoCodigoDaLigacao, paginaSemSessao } from "../src/painel/pagina.ts";
 import { paginaDoTelefone } from "../src/painel/telefone.ts";
 import { PROCURAR_O_SMS } from "../src/procurar_o_sms.ts";
@@ -26,6 +27,7 @@ const PAGINAS: Readonly<Record<string, readonly string[]>> = {
   "pagina_guia.ts": [paginaDeRecusaDaLigacao(N)],
   "painel/pagina.ts": [paginaSemSessao(N), paginaDoCodigoDaLigacao(N, "bilhete")],
   "painel/avisos_sms.ts": [paginaDosAvisos(N, { estado: "por_provar", numeroMascarado: "••• 789" })],
+  "painel/email_de_entrada.ts": [paginaDoEmail(N, { estado: "nenhum" })],
   "painel/telefone.ts": [paginaDoTelefone(N, null, AGORA), paginaDoTelefone(N, troca, AGORA)],
   "documentos/pagina.ts": [paginaDeVolta(N, "desafio", 1)],
   "recuperar/pagina.ts": [paginaDaRecuperacao(N)],

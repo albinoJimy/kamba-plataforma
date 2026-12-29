@@ -6819,7 +6819,7 @@ class TestInventario(ComBase):
                     "owner_contacts_canal_ck",
                     # KAM-483 (0132): as tentativas do codigo do SMS nao descem de zero.
                     "owner_contacts_tentativas_ck",
-                    # KAM-483 (0132): so o SMS fica sem numero, e entao nada nele esta provado.
+                    # KAM-483 (0132) e KAM-580 (0202): sem endereco, nada esta provado.
                     "owner_contacts_retirado_ck",
                     "owner_contacts_motivo_ck",
                     "owner_contacts_invalidez_ck",

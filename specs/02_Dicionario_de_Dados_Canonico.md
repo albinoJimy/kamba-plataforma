@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.333 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.334 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6282,7 +6282,7 @@ o contacto é o `onboarding-web`; quem manda o SMS é o `onboarding-lote`.
 |---|---|---|---|
 | Interruptor do SMS ao dono | `KAMBA_AVISOS_POR_SMS` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`, **sempre nos dois**; **desligado por omissão**. Em `prod`, ligado, o lote recusa e regista `sms_ao_dono_sem_fornecedor`: o envio lá é ordem do fundador |
 | Número do dono para SMS | `owner_contacts` com `canal` = `sms` | — | *proposta*. O dono escreve-o no painel e confirma-o com o código do registo. Cifrado com a `kek_contacto_dono`, e não com a do telefone do registo |
-| Número retirado | `owner_contacts.endereco_enc` nulo | — | *proposta*. Só com `canal` = `sms`, e então nada nele está provado (`owner_contacts_retirado_ck`). A linha fica, o número não |
+| Número retirado | `owner_contacts.endereco_enc` nulo | — | *proposta*. Só com `canal` = `sms` e, desde a emenda 1.334, `email`; e então nada nele está provado (`owner_contacts_retirado_ck`). A linha fica, o número não |
 | Tentativas do código | `owner_contacts.confirmacao_tentativas` | — | *proposta*. Não desce de zero. O tecto é o do código do registo |
 | Aviso por SMS | uma linha `sms` da `owner_notices`, com `gatilho` = `avisos_por_dar` | — | *proposta*. Escreve-se **antes** do envio. `entregue` é aceite pelo fornecedor, `falhado` recusado, e `pendente` não se sabe: conta como enviado e não se repete. O `episodio` é a hora |
 | O que se conta | pedidos e pagamentos por ver | — | *proposta*. As linhas `dono` por dar da `held_notices` (§3.115) de pedido novo e de pagamento confirmado, e os pagamentos que o cliente declarou e a loja ainda não confirmou. O stock baixo não se conta |
@@ -7466,6 +7466,21 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | As ligações que ficam abertas sem trabalho | `LIGACOES_PRONTAS` = 2 | — | *proposta*. Das 8 do HND (`LIGACOES`). As outras fecham ao fim de 10 s paradas |
 | O que fica no registo | `outcome` `passagem_por_registar`, `handoff_registado_tarde`, `registo_sem_efeito` e `passagem_perdida` | — | *proposta*. Só o último é um erro: o pedido não ficou em lado nenhum |
 
+### 3.205 O código de entrada por email (KAM-580)
+
+*Emenda 1.334, **proposta**.* DDL na revisão `0202`: só a `owner_contacts_retirado_ck`, que passa a valer para qualquer canal. A tabela é a da §3.23, e as colunas do código são as da §3.120.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor do código por email | `KAMBA_CODIGO_POR_EMAIL` | — | *proposta*. Só `ligada` o liga, no `onboarding-web`; **desligado por omissão**. Em `prod`, ligado, o serviço recusa arrancar: ligá-lo lá é ordem do fundador |
+| Email de entrada do dono | `owner_contacts` com `canal` = `email` | — | *proposta*. Dado pessoal do dono. Cifrado com a `kek_contacto_dono`. Grava-se só com um código que foi por SMS ao número dele, e só serve depois de confirmado |
+| Email retirado | `owner_contacts.endereco_enc` nulo | — | *proposta*. Como o número dos SMS (§3.120). A linha fica, o email não |
+| Email de antes de uma troca | estado `do_anterior` | — | *proposta*. Confirmado antes de o dono mudar de número (§3.189): deixa de servir até se confirmar outra vez |
+| Caixa que manda o código | `email_codigo_caixa` (`KAMBA_SECRET_EMAIL_CODIGO_CAIXA`) e `email_codigo_senha` (`KAMBA_SECRET_EMAIL_CODIGO_SENHA`) | — | *proposta*. Uma caixa só para isto. A Kassala recebe a senha em cada pedido. Sem as duas, o envio é o falso |
+| Alertas do envio | `email_chave_recusada`, `email_recusado`, `email_sem_ligacao`, `email_incerto`, `email_outro_remetente`, `email_so_o_falso` | — | *proposta*. O `outcome` da linha de registo. `email_outro_remetente`: a nossa caixa recusou a entrada e o código saiu pelo remetente da Kassala |
+| Rotas do email no painel | `GET /painel/email`, `POST /painel/email`, `POST /painel/email/codigo`, `POST /painel/email/confirmar`, `POST /painel/email/retirar` | — | *proposta*. O tenant é o da sessão. O email só volta mascarado |
+| Por onde vai o código de entrar | `por` = `email`, no `POST /painel/codigo` e no `POST /painel/verificar` | — | *proposta*. Sem ele é o SMS. Não vale para a ligação do número |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -7819,3 +7834,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.331 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: o registo técnico das ferramentas também se apaga.** Decisão do fundador de 2026-12-28. §3.196: a `tool_audit` ganha caminho, só para o `kamba_batch` e só com mais de 90 dias. §3.27: a linha dela di-lo. DDL na revisão `0201`. | Equipa KAMBÁ (redigido por agente) |
 | 1.332 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia dos ficheiros escrita.** §3.200 ganha o ciclo e o nome na cópia. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.333 | Dezembro 2026 | **Emenda (*proposta*), KAM-579: o pedido de passagem que a base não deixou guardar.** §3.204 nova: o *job* `por_registar:<handoff_id>`, as ligações que ficam abertas e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.334 | Dezembro 2026 | **Emenda (*proposta*), KAM-580: o código de entrada também por email.** §3.205 nova: a flag, o email do dono, as duas entradas do cofre, os alertas e as rotas. DDL na revisão `0202`. | Equipa KAMBÁ (redigido por agente) |

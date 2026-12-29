@@ -55,6 +55,9 @@ FICHEIROS = (
     # KAM-483: o SMS ao dono, a regra sem base e o resto com ela.
     "tests/avisos_sms.test.ts",
     "tests_bd/avisos_sms.bd.test.ts",
+    # KAM-580: o email por onde o dono recebe o código de entrada.
+    "tests/avisos_email.test.ts",
+    "tests_bd/avisos_email.bd.test.ts",
 )
 
 #: O grupo de `tests_bd/avisos.bd.test.ts`. Um so, e e de proposito: o ficheiro

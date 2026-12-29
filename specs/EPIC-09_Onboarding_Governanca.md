@@ -124,7 +124,8 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-557](tickets/KAM-557.md) | Uma loja nova vai da aprovação à primeira resposta a um cliente, com os serviços como instalados, e a CI prova-o | test | L | P1 | KAM-543, KAM-547, KAM-548, KAM-550 |
 | [KAM-558](tickets/KAM-558.md) | Duas pessoas da KAMBÁ registam a autorização da APD, e sem ela nenhuma loja nova abre | fix | M | P1 | KAM-557, ext:KAM-105 |
 | [KAM-559](tickets/KAM-559.md) | As páginas que pedem um código dizem de quem vem o SMS e mandam procurar no spam | fix | S | P2 | KAM-483, KAM-556 |
-| [KAM-573](tickets/KAM-573.md) | O código por SMS chega sem marca de spam, ou o dono tem outra maneira de o receber | fix | M | P1 | KAM-116 |
+| [KAM-573](tickets/KAM-573.md) | O código por SMS chega sem marca de spam, ou o dono tem outra maneira de o receber | fix | M | P1 | KAM-116, KAM-580 |
+| [KAM-580](tickets/KAM-580.md) | O dono recebe o código de entrada também por email | feature | M | P1 | KAM-483 |
 
 ---
 

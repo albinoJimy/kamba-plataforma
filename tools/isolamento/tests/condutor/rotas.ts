@@ -3705,6 +3705,11 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:GET:/painel/email",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/codigo",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/confirmar",
+  "rota:onboarding-web:painel/email_de_entrada:rotasDoEmailDeEntrada:POST:/painel/email/retirar",
   // KAM-399: a resposta da loja a um pedido de cancelamento.
   "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
   // KAM-410: o painel do dia, e o pagamento de uma encomenda.
@@ -3876,6 +3881,8 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           return { enviado: true, expiraEm: new Date(agora.getTime() + 300_000) };
         },
         async verificar(id: string, codigo: unknown) {
+          // KAM-580: o codigo com que A poe o proprio email. Fora da lista, que conta so os ataques a reentrada.
+          if (id === CASO_DE_A_NO_PAINEL && codigo === "515151") return "acertou";
           verificados.push(id);
           return id === CASO_DE_B_NO_PAINEL && codigo === "424242" ? "acertou" : "errou";
         },
@@ -4385,6 +4392,22 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-580: o email de entrada, com o mesmo duplo. As duas rotas que usam o SMS pedem o telefone do caso da sessao.
+    const emailDeEntrada = {
+      contacto: {
+        ...contactoPorSms,
+        estado: async (tenant: string) => {
+          tenantsDosAvisosPorSms.push(tenant);
+          return { estado: "por_provar", emailMascarado: marcadorDo(tenant) };
+        },
+        podePedir: async () => true,
+        mandarEntrada: async () => "sem_email",
+        verificarEntrada: async () => false,
+      },
+      pepper: chave,
+      contadores: { anotar: async () => 1 },
+    };
+
     // KAM-243: a foto do dono, com a `FotoDoDono` **real** sobre portas de duplo.
     // O MED de duplo guarda por tenant, e o `asset_id` de B leva o canario: uma
     // rota que tirasse o tenant de outro sitio que nao a sessao devolvia-o.
@@ -4523,6 +4546,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       contaBancaria,
       encerramento,
       avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
+      emailDeEntrada,
       stockDoDono: true,
     });
     const cookieDeA = `kamba_painel=${cunharSessao(sessaoDeA, chave)}`;
@@ -4992,6 +5016,35 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
               };
         await empurrar(item, metodo, c, init, (resposta) => {
           const so = tenantsDosAvisosPorSms.length > 0 && tenantsDosAvisosPorSms.every((t) => t === TENANT_DE_A_NO_PAINEL);
+          return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
+        });
+      }
+    }
+
+    // ---- KAM-580: o email de entrada, com o mesmo ataque. Conta tambem o caso a que se pediu o telefone.
+    for (const [metodo, caminho, corpo] of [
+      ["GET", "/painel/email", null],
+      ["POST", "/painel/email/codigo", {}],
+      ["POST", "/painel/email", { email: "a@loja.example", codigo: "515151" }],
+      ["POST", "/painel/email/confirmar", { codigo: "424242" }],
+      ["POST", "/painel/email/retirar", {}],
+    ] as const) {
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith(`:${metodo}:${caminho}`)) as string;
+      for (let vez = 0; vez < 3; vez += 1) {
+        const [c, headers] = comTenantDeB(caminho, vez);
+        tenantsDosAvisosPorSms.length = 0;
+        casosDoTelefone.length = 0;
+        const init =
+          corpo === null
+            ? { headers }
+            : {
+                method: metodo,
+                headers: { ...headers, "content-type": "application/json" },
+                body: JSON.stringify({ ...corpo, tenant_id: TENANT_DE_B_NO_PAINEL }),
+              };
+        await empurrar(item, metodo, c, init, (resposta) => {
+          const tocados = [...tenantsDosAvisosPorSms, ...casosDoTelefone];
+          const so = tocados.length > 0 && tocados.every((t) => t === TENANT_DE_A_NO_PAINEL || t === CASO_DE_A_NO_PAINEL);
           return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
         });
       }

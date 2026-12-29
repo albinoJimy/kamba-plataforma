@@ -670,6 +670,17 @@ diferencas:
     credor: KAM-483
   - eixo: variavel
     nomes:
+      - "onboarding-web:KAMBA_CODIGO_POR_EMAIL"
+      - "onboarding-web:KAMBA_SECRET_EMAIL_CODIGO_CAIXA"
+      - "onboarding-web:KAMBA_SECRET_EMAIL_CODIGO_SENHA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-580: o código de entrada pelo email do dono, para quando o telefone esconde o SMS. Falta a caixa de
+      correio, medir em `staging` e a ordem do fundador para produção, onde o código recusa enquanto ela não vier.
+    credor: KAM-580
+  - eixo: variavel
+    nomes:
       - "com:COM_PONTOS_DE_LEVANTAMENTO"
       - "onboarding-web:COM_PONTOS_DE_LEVANTAMENTO"
     difere: só em staging
