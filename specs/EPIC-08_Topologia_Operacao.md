@@ -131,6 +131,8 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-574](tickets/KAM-574.md) | Produção instala-se e repõe-se com um comando, com os valores a vir do cofre | feature | L | P0 | KAM-075, KAM-077, KAM-078, KAM-105 |
 | [KAM-575](tickets/KAM-575.md) | A cópia de segurança da base corre, avisa quando pára e restaura-se noutro servidor | feature | L | P0 | KAM-079, KAM-085, KAM-105 |
 | [KAM-578](tickets/KAM-578.md) | Um alerta grave que falha e volta durante uma instalação não gasta SMS | fix | S | P2 | KAM-527 |
+| [KAM-581](tickets/KAM-581.md) | A porta da Internet só lê o certificado dela, e não os segredos da pilha | fix | M | P1 | KAM-574 |
+| [KAM-582](tickets/KAM-582.md) | Alguém é avisado quando os meses seguintes da base ficam por criar | feature | S | P2 | KAM-574 |
 
 ---
 
