@@ -135,6 +135,10 @@ class Instalacao:
             ambiente["PYTHONPATH"] = os.pathsep.join(str(RAIZ / p) for p in ("libs/py-core/src", "services/agr/src", "tools"))
         else:
             node._ligar_modulos(("node_modules", "/".join(resto[-1].split("/")[:2]) + "/node_modules"))  # na copia das mutacoes
+        if any(p in COMPILADOS for p in resto):
+            # O tecto do compose mediu-se com o compilado; em TypeScript o `node` guarda ainda o que transforma, e a 2026-12-29
+            # morreu a 22,5 dos 24 MB. shortcut: a memoria nao se mede aqui; quem a mede e o `db/ensaio_dono.py`, com o compilado.
+            ambiente["NODE_OPTIONS"] = re.sub(r"--max-old-space-size=\d+", "--max-old-space-size=64", ambiente["NODE_OPTIONS"])
         porta = next((int(v) for n, v in ambiente.items() if re.fullmatch(r"(\w+_)?PORT", n)
                       and n not in ("KAMBA_DB_PORT", "GWY_METRICS_PORT", "LOTE_INTERNO_PORT")), None)
         if porta is None:
