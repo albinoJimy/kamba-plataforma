@@ -23,7 +23,7 @@
  */
 
 import { Hono } from "hono";
-import { eBaseOcupada, healthz } from "@kamba/core-ts";
+import { eBaseOcupada, healthz, lerAte } from "@kamba/core-ts";
 import { METRICAS } from "@kamba/core-ts/eventos";
 import type { Logger } from "@kamba/core-ts/logger";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
@@ -63,7 +63,7 @@ export function criarApp(hooks?: pagamentos.DependenciasDoHook, log?: Logger, me
       {
         provider: c.req.param("provider"),
         token: c.req.param("webhook_token"),
-        corpo: new Uint8Array(await c.req.arrayBuffer()),
+        corpo: await lerAte(c.req.raw, pagamentos.TECTO_DO_CORPO),
         cabecalhos,
       },
       hooks,

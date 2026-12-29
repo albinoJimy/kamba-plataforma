@@ -144,6 +144,12 @@ describe("a rota vive na app dos canais, e em nenhuma do webhook (KAM-515)", () 
     assert.equal((await criarAppDeMetricas().request(pedido(CORPO))).status, 404);
   });
 
+  it("um corpo acima do tecto recusa-se com 400, e nada se liga", async () => {
+    const resposta = await criarAppDosCanais(montar()).request(pedido({ ...CORPO, folga: "x".repeat(64 * 1024) }));
+    assert.equal(resposta.status, 400);
+    assert.deepEqual(await resposta.json(), { error: "corpo invalido" });
+  });
+
   it("a app dos canais serve a sonda, e nao o /metrics", async () => {
     // As métricas são as do webhook: um segundo alvo a zeros disparava os alertas dele.
     const app = criarAppDosCanais(montar());
