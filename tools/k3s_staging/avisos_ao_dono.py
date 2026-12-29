@@ -7,7 +7,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2, as chamadas do painel da `
 3. com o dono a responder ao primeiro cliente, chegam mais duas encomendas, uma delas com a conversa ja num colega: nada
    sai logo, e passados os cinco minutos sai **uma** mensagem com as duas;
 4. com a janela do dono fechada, a encomenda nova nao sai pelo WhatsApp e fica por dar, com o motivo;
-5. o dono escreve ao assistente e recebe-a, uma so vez.
+5. o dono escreve ao assistente e recebe-a, uma so vez, e sem o texto de recurso a seguir (KAM-380).
 
 **Limites.** O dono e sintetico e o numero dele nao existe: mede-se o que o assistente lhe escreve, e nao a chegada a um
 telefone. O WhatsApp recusa esses envios, e por isso um aviso escrito acaba em `por_avisar`. A pagina do painel nao se abre:
@@ -34,6 +34,8 @@ ACTOR = "medicao-KAM-434"
 # O `PERIODO_S` do `eventos/ao_dono.py`, com folga para a fila e para a escada.
 JUNTAM_SE_EM_S = 300
 FOLGA_S = 150
+# O comeco do `MSG_FORA_DE_AMBITO` do dono, sem acentos.
+RECURSO = "Por aqui trato da sua loja"
 
 
 def quem_e_o_dono():
@@ -153,6 +155,11 @@ def medir_com(dono, clientes_da_loja):
     avisado("o dono volta e recebe", dono, desde, [fechada], 60)
     escrever(dono, "ola")
     avisado("e so uma vez", dono, desde, [fechada], 10)
+    # KAM-380: a segunda saudacao, ja sem avisos, leva o texto de recurso; a primeira nao o pode ter levado.
+    recursos = lambda: [t for t in textos_ao_dono(dono, desde) if RECURSO in t]
+    esperar(recursos, 60)
+    exigir("a saudacao que soltou os avisos nao leva mais nada", len(recursos()) == 1,
+           "o texto de recurso devia sair uma vez, na segunda saudacao", recursos=len(recursos()))
 
 
 def medir_os_avisos_ao_dono():

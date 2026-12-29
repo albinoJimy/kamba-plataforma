@@ -5913,9 +5913,33 @@ MUTACOES = [
     # O turno deixa de chamar a libertacao:
     # `test_a_mensagem_liberta_dentro_da_tranca_e_antes_do_grafo`.
     ('orc: o turno deixa de libertar a janela', AG_TURNO,
-     '                    await self._cliente_escreveu(base)\n'
-     '                    resto, janela, textos =',
-     '                    resto, janela, textos =',
+     '                    entregues = await self._cliente_escreveu(base)\n',
+     '                    entregues = 0\n',
+     AGR_UNIT),
+    # KAM-380. Quem as mata: `test_saudacao_depois_dos_avisos.py`.
+    ('saudacao do dono: a saudacao que soltou os avisos volta a levar o recurso', AG_DONO_NOS,
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     'if False:',
+     AGR_UNIT),
+    ('saudacao do dono: um pedido a serio depois dos avisos fica sem resposta', AG_DONO_NOS,
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get():',
+     AGR_UNIT),
+    ('saudacao do dono: a saudacao sem avisos fica sem resposta', AG_DONO_NOS,
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     'if texto == MSG_FORA_DE_AMBITO and so_saudou(estado):',
+     AGR_UNIT),
+    ('saudacao do dono: os avisos calam tambem os outros textos seguros', AG_DONO_NOS,
+     'if texto == MSG_FORA_DE_AMBITO and AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     'if AVISOS_ENTREGUES.get() and so_saudou(estado):',
+     AGR_UNIT),
+    ('saudacao do dono: a pagina do Assistente fica sem resposta', AG_TURNO,
+     '                    if canal != CANAL_PAINEL and tudo_lido:\n',
+     '                    if tudo_lido:\n',
+     AGR_UNIT),
+    ('saudacao do dono: a nota de voz ao lado da saudacao fica sem resposta', AG_TURNO,
+     '                    if canal != CANAL_PAINEL and tudo_lido:\n',
+     '                    if canal != CANAL_PAINEL:\n',
      AGR_UNIT),
     # Uma imagem volta a correr sobre a frase do turno anterior, e soma outra vez no carrinho:
     # `test_pede_se_por_escrito_e_o_carrinho_fica_como_estava` (KAM-481).
@@ -5976,10 +6000,10 @@ MUTACOES = [
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
     ('orc: a libertacao perde o prazo', AG_TURNO,
-     '            await asyncio.wait_for(\n'
+     '            entregues = await asyncio.wait_for(\n'
      '                self._ao_cliente_escrever(invocacao), PRAZO_DA_LIBERTACAO_S\n'
      '            )',
-     '            await self._ao_cliente_escrever(invocacao)',
+     '            entregues = await self._ao_cliente_escrever(invocacao)',
      AGR_UNIT),
     # Uma mensagem do dono abre uma ligacao e liberta:
     # `test_o_dono_nao_abre_ligacao_e_o_cliente_abre_e_fecha_uma`.
@@ -16192,6 +16216,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_comprovativo_do_cliente",
     # KAM-412: idem, para as mutacoes `procura do dia:` do AGR.
     "test_procura_do_dia",
+    # KAM-380.
+    "test_saudacao_depois_dos_avisos",
     # KAM-394: idem, para as mutacoes `dados do cliente:` do AGR. A noite de 2026-12-25 deu quatro vivas.
     "test_dados_do_cliente",
     "test_minimizacao",

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K07** |
-| Versão | 2.0 |
+| Versão | 2.1 |
 | Cenário | Um segredo do inventário chega ao fim do seu período de rotação, ou há suspeita de fuga |
 | Severidade | **P3** (planeada); em incidente, **P1** pelo [RB-K10](RB-K10-incidente-de-seguranca.md) |
 | Alertas que o activam | **Nenhum, hoje.** O cálculo existe desde o KAM-072 — `secret_age_days{segredo}` e `secret_rotation_period_days{segredo}` em `packages/core-ts/src/keyring/idade.ts`, com a idade lida do registo de rotação e o estado `a_expirar` a 80% do prazo —, mas **nenhum processo o expõe** e a regra do Prometheus está por escrever (o `obs_lint` recusa uma regra sobre uma métrica que ninguém serve). Credor: **o fundador** — nenhum ticket do *backlog* liga o rotador a um processo (`ops/metricas/catalogo.yaml`, `regras_por_escrever`) |
@@ -98,8 +98,10 @@ que os outros ainda não abriam.
 Nos outros há um só passo, `trocar`.
 
 **A chave que sai não se apaga.** Fica guardada no servidor com o nome `RETIRADA.<nome>.<hora>`, fora do alcance dos serviços,
-porque **uma cópia da base feita antes da troca só se abre com ela**. Destrói-se quando a última dessas cópias expirar (35
-dias, `infra/backup/pgbackrest.conf`). Destruí-la não tem volta: pede o sim do fundador.
+porque **uma cópia da base feita antes da troca só se abre com ela**. Destrói-se quando já não houver nenhuma dessas
+cópias: **70 dias depois da troca, e uma folga** (*proposta*). São os 35 dias em que a cópia vive (`infra/backup/pgbackrest.conf`) e
+mais 35 em que o fornecedor guarda as versões apagadas, a que se recorre se alguém roubar a credencial e apagar tudo. É uma conta
+sobre a configuração, sem ensaio (`docs/evidencia/KAM-575.md`). Destruí-la não tem volta: pede o sim do fundador.
 
 **Em produção** faz-se o mesmo à mão, no Doppler (`kamba`, `prd`). Em cada linha: mudar no cofre, correr o `valores-de-prod`, e
 instalar outra vez a versão que lá está ([`instalar-producao.md`](instalar-producao.md) §5).
@@ -462,6 +464,7 @@ RB-K01 ou o RB-K02, e comunica-se por esses.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
+| 2.1 | 2026-12-29 | **KAM-577**: a chave de cifra que sai guarda-se 70 dias e uma folga, e não 35: o fornecedor da cópia da base guarda as versões apagadas (KAM-575). | Equipa KAMBÁ (redigido por agente) |
 | 2.0 | Dezembro 2026 | **KAM-577**: os procedimentos passam do *compose* para o k3s, um por tipo, com o corte de cada um e a prova de que a antiga é recusada. O §3.0 dá o comando `trocar` e a ordem em que ninguém deixa de ler; o §3.5 passa a ter comando; nascem os §3.9 a §3.18, a emergência (§4), o cofre em baixo (§5) e a lista do que não se ensaiou (§6). Deixa de valer o §0 antigo, do *compose* e do ficheiro de segredos | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | Dezembro 2026 | **KAM-566**: o §3.8, a chave-mestra dos ficheiros, que não se roda por calendário. | Equipa KAMBÁ (redigido por agente) |
 | 1.3 | Novembro 2026 | **KAM-260**: em `prod` o segredo entra no contentor pelo ficheiro do serviço que o lançador carrega (ADR-L002 §8, *proposta*); o §0 e o §3.1 passam a reescrever esse ficheiro antes de recriar. | Equipa KAMBÁ |
