@@ -1,7 +1,7 @@
 """O Pod que repete os apagamentos depois de repor a base, feito do `onboarding-lote` que la esta (KAM-576). RB-K08, anexo B.
 
     kubectl -n kamba-prod get deploy -o json \\
-      | python infra/backup/repetir_apagamentos_no_cluster.py --copia-de 2027-01-10T03:00:00Z | kubectl create -f -
+      | python infra/backup/repetir_apagamentos_no_cluster.py | kubectl create -f -
 
 Tira do `Deployment` a imagem, os segredos e a rede, e muda so o comando: corre o `reaplicar_apagamentos.ts` uma vez.
 Recebe todos para recusar enquanto alguem puder escrever na base, ou faltar quem ele chama: apagar com os servicos ligados
@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
 from typing import Any
 
 LOTE = "onboarding-lote"
@@ -23,7 +22,7 @@ PRECISOS = ("postgres", "seaweedfs", "chatwoot", "chatwoot-worker", "proxy-saida
 PODEM_CORRER = {*PRECISOS, "copia-base", "queue", "prometheus", "alertmanager"}
 
 
-def pod(lista: dict[str, Any], copia_de: datetime) -> dict[str, Any]:
+def pod(lista: dict[str, Any], argumentos: list[str]) -> dict[str, Any]:
     dos = {d["metadata"]["name"]: d for d in lista.get("items", [])}
     for nome in (LOTE, *PRECISOS):
         if nome not in dos:
@@ -39,8 +38,7 @@ def pod(lista: dict[str, Any], copia_de: datetime) -> dict[str, Any]:
     [contentor] = spec["containers"]
     for nome in ("readinessProbe", "startupProbe", "livenessProbe"):
         contentor.pop(nome, None)
-    instante = copia_de.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-    contentor["args"] = ["node", "services/onboarding-web/src/reaplicar_apagamentos.ts", "--copia-de", instante]
+    contentor["args"] = ["node", "services/onboarding-web/src/reaplicar_apagamentos.ts", *argumentos]
     # Sem o nome do servico: nada o procura.
     etiquetas = {k: v for k, v in modelo["metadata"]["labels"].items() if k != "app.kubernetes.io/name"}
     return {
@@ -50,18 +48,8 @@ def pod(lista: dict[str, Any], copia_de: datetime) -> dict[str, Any]:
     }
 
 
-def instante_da_copia(texto: str) -> datetime:
-    """Com fuso: sem ele, uma hora de Luanda lida como UTC saltava os apagamentos dessa hora, e a pessoa voltava."""
-    hora = datetime.fromisoformat(texto)
-    if hora.tzinfo is None:
-        raise argparse.ArgumentTypeError("falta o fuso: 2027-01-10T03:00:00Z")
-    if hora > datetime.now(timezone.utc):
-        raise argparse.ArgumentTypeError("esse instante ainda nao chegou")
-    return hora
-
-
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("--copia-de", type=instante_da_copia, required=True, help="o instante ate que a base reposta vai, ou um mais antigo")
+    a.add_argument("--registo-vazio", action="store_true", help="nunca se apagou ninguem neste ambiente")
     op = a.parse_args()
-    json.dump(pod(json.load(sys.stdin), op.copia_de), sys.stdout)
+    json.dump(pod(json.load(sys.stdin), ["--registo-vazio"] if op.registo_vazio else []), sys.stdout)

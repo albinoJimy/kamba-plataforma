@@ -7,7 +7,6 @@ compose que so ele tem (`x-segredos`, `volumes` por extenso, as redes em mapa).
 
 from __future__ import annotations
 
-import argparse
 import copy
 import dataclasses
 import re
@@ -110,28 +109,24 @@ class TestOTodo(unittest.TestCase):
             d["spec"]["replicas"] = int(nome in modulo.PODEM_CORRER)
             d["status"] = {"replicas": 1, "readyReplicas": 1} if nome in modulo.PODEM_CORRER else {}
         lista = {"items": list(lote.values())}
-        quando = modulo.instante_da_copia("2026-12-29T04:00:00+01:00")
         for nome in ("onboarding-lote", "agr", "worker-canal-entrada", "gwy"):
             lote[nome]["status"] = {"replicas": 1}
             with self.subTest(a_correr=nome), self.assertRaisesRegex(SystemExit, f"ainda correm: {nome}"):
-                modulo.pod(lista, quando)
+                modulo.pod(lista, [])
             lote[nome]["status"] = {}
         for nome in modulo.PRECISOS:
             lote[nome]["status"].pop("readyReplicas")
             with self.subTest(por_estar_pronto=nome), self.assertRaisesRegex(SystemExit, f"nao estao prontos: {nome}"):
-                modulo.pod(lista, quando)
+                modulo.pod(lista, [])
             lote[nome]["status"]["readyReplicas"] = 1
         with self.assertRaisesRegex(SystemExit, "falta o"):
-            modulo.pod({"items": [lote["onboarding-lote"]]}, quando)
-        for mau in ("2026-12-29T04:00:00", "2999-01-01T00:00:00Z"):
-            with self.subTest(mau=mau), self.assertRaises(argparse.ArgumentTypeError):
-                modulo.instante_da_copia(mau)
+            modulo.pod({"items": [lote["onboarding-lote"]]}, [])
         original = copy.deepcopy(lote["onboarding-lote"]["spec"]["template"])
-        p = modulo.pod(lista, quando)
+        p = modulo.pod(lista, ["--registo-vazio"])
         [c], [de_antes] = p["spec"]["containers"], original["spec"]["containers"]
         self.assertEqual(c["command"] + c["args"], [
             "/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh", "node",
-            "services/onboarding-web/src/reaplicar_apagamentos.ts", "--copia-de", "2026-12-29T03:00:00Z"])
+            "services/onboarding-web/src/reaplicar_apagamentos.ts", "--registo-vazio"])
         self.assertTrue((RAIZ / c["args"][1]).is_file())
         self.assertFalse([k for k in c if k.endswith("Probe")])
         for campo in ("env", "volumeMounts", "securityContext", "resources"):

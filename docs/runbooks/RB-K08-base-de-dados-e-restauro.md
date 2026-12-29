@@ -231,7 +231,7 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
 7. **Repetir os apagamentos feitos desde a cópia** (anexo B), depois de voltar a aplicar as retenções legais e
    **antes** de ligar os serviços e de abrir a entrada aos clientes. Não se pode saltar. Precisa do Chatwoot, que o
    passo a desligou: `kubectl -n kamba-prod scale deploy/chatwoot deploy/chatwoot-worker --replicas=1`. O comando
-   está no anexo B, passo 3.
+   está no anexo B, passo 4.
 8. Ligar os serviços, correr o *smoke* da pilha, e só depois a entrada e as tarefas. No cluster (`verificado`, menos o *smoke*):
 
    ```bash
@@ -270,8 +270,8 @@ PITR, usa-se a **última âncora anterior a T** (anexo A, linha 9).
    O anexo A, linha 7, mediu que reimportar para todos troca um órfão externo por
    63 internos; a escolha entre os dois é do Arquitecto, registada, até haver
    ensaio.
-6. Verificar a cadeia com a **última âncora anterior a T** (anexo A, linha 9) e
-   repetir os apagamentos (anexo B), com T como instante da cópia.
+6. Verificar a cadeia com a **última âncora anterior a T** (anexo A, linha 9),
+   já com os apagamentos repetidos no §3.3, passo 7.
 
 ### 3.5 Ramo E — restauro mensal falhou
 
@@ -352,33 +352,50 @@ Escrito e ensaiado contra um PostgreSQL e um armazém S3 descartáveis; **não e
 
 1. Os serviços parados, a base, o armazém de ficheiros, o Chatwoot e a saída para fora de pé. No cluster é como o §3.3 os
    deixa no passo 7, e o comando recusa se não estiverem assim.
-2. Voltar a aplicar as retenções legais postas depois da cópia. **Antes** do comando: ele apaga quem não as tem, e não volta.
-   A base reposta não diz quais faltam, e não há registo delas fora do servidor: sabe-o quem as pediu.
-3. O instante é **o fim do que a base reposta traz**, e não a hora do restauro: o `ate` que o `repor.py` imprimiu, com o fuso.
-   Se saiu vazio, usa-se o dia anterior ao dessa cópia. No cluster, na pasta do repositório:
+2. **Voltar a aplicar as retenções legais postas depois da cópia, antes do comando:** ele apaga quem não as tem, e não volta.
+   A base reposta não diz quais faltam, e não há registo delas fora do servidor. Pergunta a quem as pede (o Responsável de
+   Produto e o jurídico) e **pára aqui até teres a resposta**, mesmo que seja «nenhuma». Cada uma, como `POSTGRES_USER`:
+
+   ```sql
+   SELECT platform.audit_append('<loja>'::uuid, 'staff', '<quem opera>', 'retention.hold_aplicado',
+                                'retention_hold_contact', '<contacto>', NULL, sha256(convert_to('<motivo>', 'UTF8')));
+   -- A loja inteira: 'retention_hold_tenant' e outra vez '<loja>' no lugar do contacto.
+   ```
+3. Se foi o destino que se estragou (§3.3, passo 4), repõe primeiro a pasta `apagamentos/` a partir das versões guardadas: o
+   comando lê a que lá está. `não verificado`: não há comando nosso para isso.
+4. No cluster, na pasta do repositório:
 
    ```bash
    kubectl -n kamba-prod rollout status deploy/chatwoot --timeout=10m
    kubectl -n kamba-prod rollout status deploy/chatwoot-worker --timeout=10m
    kubectl -n kamba-prod get deploy -o json \
-     | python infra/backup/repetir_apagamentos_no_cluster.py --copia-de '<ate>' | kubectl create -f -
-   # Repete o `logs` até sair `apagamentos_repetidos` ou `reaplicar_falhou`. Leva até 5 minutos.
-   kubectl -n kamba-prod logs -f pod/repetir-apagamentos
+     | python infra/backup/repetir_apagamentos_no_cluster.py | kubectl create -f -
+   # Repete esta linha até deixar de dizer Pending ou Running. Leva até 6 minutos, ou mais com muitos pedidos.
    kubectl -n kamba-prod get pod repetir-apagamentos \
-     -o jsonpath='{.status.containerStatuses[0].state.terminated.exitCode}{"\n"}'
+     -o jsonpath='{.status.phase} {.status.containerStatuses[0].state.terminated.exitCode}{"\n"}'
+   ```
+
+   E só depois de o ler:
+
+   ```bash
+   kubectl -n kamba-prod logs pod/repetir-apagamentos
    kubectl -n kamba-prod delete pod repetir-apagamentos
    ```
 
    Fora do cluster, numa execução única da imagem do `onboarding-lote`, com o ambiente dele:
-   `node services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de 2027-01-10T03:00:00Z`.
-4. Sai com `0` quando não ficou nenhum, `1` se falhou, e `3` se ficaram pedidos à espera, com o porquê no registo. Com `1`,
-   ou com `falha` ou `por_aplicar`, corrige-se a causa e repete-se: repetir não faz nada a mais. `sem_registo_fora` ou
-   `apagamento_por_configurar` é que faltam as `KAMBA_COPIA_STORAGE_*`: **não se ligam os serviços**. Um erro de ligação ao
-   registo pode ser a saída: o nome do destino tem de estar também em `infra/egress/onboarding-lote.yaml`.
-5. Ligar a `KAMBA_APAGAR_A_PEDIDO` só depois disto.
+   `node services/onboarding-web/src/reaplicar_apagamentos.ts`.
+5. Sai com `0` quando não ficou nenhum, `1` se falhou, e `3` se ficaram pedidos à espera, com o porquê no registo. Outro
+   número não é sucesso. Cada `pedido_reposto` é alguém que tinha voltado. Com `1`, ou com `falha` ou `por_aplicar`,
+   corrige-se a causa e repete-se: repetir não faz nada a mais.
+   - `sem_registo_fora` ou `apagamento_por_configurar`: faltam as `KAMBA_COPIA_STORAGE_*`. **Não se ligam os serviços.**
+   - `registo_vazio`: o destino está trocado, ou nunca ninguém pediu para se apagar. Só no segundo caso se repete com
+     `--registo-vazio`.
+   - Um erro de ligação ao registo pode ser a saída: o nome do destino tem de estar em `infra/egress/onboarding-lote.yaml`.
+6. Ligar a `KAMBA_APAGAR_A_PEDIDO` só depois disto.
 
-Em dúvida quanto ao instante, usa-se um **mais antigo**: repetir um apagamento que a cópia já tinha não faz nada, e
-saltar um traz a pessoa de volta.
+O comando não pergunta de que hora é a cópia: repete o registo todo, porque repetir um apagamento que ela já tinha não faz
+nada e saltar um traz a pessoa de volta. **O que não alcança:** um pedido escreve-se fora até cinco minutos depois de feito, e só
+com a `KAMBA_APAGAR_A_PEDIDO` ligada. Os que se fizeram antes disso, e depois da cópia, perdem-se com a base.
 
 ## Controlo de versões
 
@@ -390,4 +407,4 @@ saltar um traz a pessoa de volta.
 | 1.3 | 2026-12-29 | **KAM-576**: há um comando que repete os apagamentos feitos desde a cópia (anexo B), e o apagamento a pedido também se pára antes de arrancar (§0, §3.3, §3.4 e §4). | Equipa KAMBÁ (redigido por agente) |
 | 1.4 | 2026-12-29 | **KAM-575**: há processo de cópia, com alertas. Diagnóstico pela fila (§2.2), o que se perde com o destino em baixo (§3.2), restauro por um comando, também a partir das versões guardadas (§3.3, §3.4), e o ensaio mensal (§3.5). | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | 2026-12-29 | **KAM-575**: os comandos do restauro no cluster, ensaiados num descartável (§3.3): a base pára primeiro e a fila esvazia-se, a base que lá estava fica ao lado, e religa-se só o que estava ligado. Voltar atrás só antes de o `copia-base` ligar, e `--linha` para repetir um restauro. O mesmo caminho para voltar a um instante (§3.4). | Equipa KAMBÁ (redigido por agente) |
-| 1.6 | 2026-12-29 | **KAM-576**: o comando que repete os apagamentos no cluster (anexo B e §3.3, passo 7), que instante se lhe dá, e o que não se sabe das retenções legais. | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | 2026-12-29 | **KAM-576**: o comando que repete os apagamentos no cluster (anexo B e §3.3, passo 7). Deixa de perguntar a hora da cópia, e um registo vazio é um erro. As retenções legais têm comando (anexo B, passo 2). | Equipa KAMBÁ (redigido por agente) |

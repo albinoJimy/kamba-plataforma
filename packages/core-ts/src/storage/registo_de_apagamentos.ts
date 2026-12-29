@@ -2,7 +2,7 @@
  * O registo dos apagamentos, guardado fora do servidor (KAM-576).
  *
  * Uma cópia da base tirada antes de um pedido não o tem: depois de a repor, a pessoa voltava e ninguém sabia que ela
- * se tinha apagado. Por isso cada pedido escreve-se noutro sítio **antes** de se apagar a primeira linha, e o
+ * se tinha apagado. Por isso cada pedido escreve-se noutro sítio mal se vê, e outra vez **antes** de se apagar a primeira linha, e o
  * `reaplicar_apagamentos.ts` lê-o de lá.
  *
  * ```text
@@ -15,6 +15,7 @@
 
 import { lerConfig, VARIAVEIS, type CofreLeitor, type ProcessEnv } from "./config.ts";
 import type { Motor } from "./motor.ts";
+import { ObjectoInexistenteError } from "./port.ts";
 import { MotorS3 } from "./s3.ts";
 
 export const PREFIXO_DO_REGISTO = "apagamentos/";
@@ -32,7 +33,7 @@ export interface ApagamentoRegistado {
   readonly prazoDias: number;
   readonly prazoEm: Date;
   readonly papel: string;
-  /** Quando se começou a apagar. Uma cópia mais nova do que isto já tem o pedido. */
+  /** Quando se escreveu: à chegada do pedido, e outra vez antes de se apagar. */
   readonly comecouEm: Date;
 }
 
@@ -48,7 +49,10 @@ export class RegistoIlegivelError extends Error {
 export function registoNoMotor(motor: Pick<Motor, "put" | "get" | "list">): RegistoFora {
   return {
     async guardar(a) {
-      const corpo = Buffer.from(JSON.stringify({ formato: FORMATO, ...a }), "utf8");
+      // Junta às fichas que já lá estão: uma base reposta pode não ter uma delas, e uma cópia mais nova trazia-a de volta.
+      const antes = await lerUm(motor, a.dsarId);
+      const fichas = [...new Set([...a.fichas, ...(antes?.fichas ?? [])])];
+      const corpo = Buffer.from(JSON.stringify({ formato: FORMATO, ...a, fichas }), "utf8");
       const meta = { contentType: "application/json", metadados: {} };
       await motor.put(`${PREFIXO_DO_REGISTO}${a.dsarId}.json`, (async function* () { yield corpo; })(), meta);
     },
@@ -57,14 +61,25 @@ export function registoNoMotor(motor: Pick<Motor, "put" | "get" | "list">): Regi
       // Uma lista cortada ressuscitava alguém em silêncio.
       if (truncada) throw new RegistoIlegivelError("ha mais apagamentos registados do que os que se conseguem listar");
       const lidos: ApagamentoRegistado[] = [];
-      for (const { chave } of itens) {
-        const pedacos: Uint8Array[] = [];
-        for await (const p of await motor.get(chave)) pedacos.push(p);
-        lidos.push(interpretar(Buffer.concat(pedacos).toString("utf8")));
-      }
+      for (const { chave } of itens) lidos.push(await lerChave(motor, chave));
       return lidos;
     },
   };
+}
+
+async function lerChave(motor: Pick<Motor, "get">, chave: string): Promise<ApagamentoRegistado> {
+  const pedacos: Uint8Array[] = [];
+  for await (const p of await motor.get(chave)) pedacos.push(p);
+  return interpretar(Buffer.concat(pedacos).toString("utf8"));
+}
+
+async function lerUm(motor: Pick<Motor, "get">, dsarId: string): Promise<ApagamentoRegistado | null> {
+  try {
+    return await lerChave(motor, `${PREFIXO_DO_REGISTO}${dsarId}.json`);
+  } catch (erro) {
+    if (erro instanceof ObjectoInexistenteError) return null;
+    throw erro;
+  }
 }
 
 function interpretar(texto: string): ApagamentoRegistado {
