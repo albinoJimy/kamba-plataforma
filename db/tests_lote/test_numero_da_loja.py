@@ -42,7 +42,9 @@ class Falhou(Exception):
     pass
 
 
-class TestNumeroDaLoja(ComBase):
+class ComLote(ComBase):
+    """A base, o administrador e o Node daqui com o ambiente do lote."""
+
     def setUp(self) -> None:
         super().setUp()
         onde = (os.environ["KAMBA_DB_HOST"], os.environ["KAMBA_DB_PORT"]) if shutil.which("node") else ("127.0.0.1", "5432")
@@ -71,6 +73,8 @@ class TestNumeroDaLoja(ComBase):
         with tempfile.TemporaryDirectory() as pasta:
             return node.correr(["--input-type=module", "-e", programa, entrada], Path(pasta) / "saida")
 
+
+class TestNumeroDaLoja(ComLote):
     def medir(self, forma: str = "+999 999 999 999", respostas=None) -> None:
         leitura, _, resto = numero_da_loja.NODE.partition("const pedido = ")
         self.assertIn("process.stdin", leitura)

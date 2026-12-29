@@ -58,6 +58,7 @@ SO_EM_STAGING = {
     "valores": "nao mede: gera os segredos do no",
     "releitura": "espera pela tarefa de quinze em quinze minutos e pelo classificador real",
     "activacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
+    "conta_confirmada": "corre depois da volta do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_conta_confirmada`",
     "numero_da_loja": "corre no Pod do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_numero_da_loja`",
     "templates_da_loja": "corre no Pod do lote, que esta pilha nao tem; o percurso corre em `tests_lote.test_templates_da_loja`",
     "sincronizacao_da_loja": "precisa do `onboarding-lote`; o guiao inteiro corre em `tests_jornadas.test_activacao`",
