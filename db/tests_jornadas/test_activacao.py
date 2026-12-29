@@ -20,8 +20,10 @@ import re
 import secrets
 import subprocess
 import sys
+import threading
 import unittest
 import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import semente_dev
@@ -32,7 +34,7 @@ from tests_jornadas.partes import parte
 from tests_jornadas.pilha import RAIZ, TEXTO_DO_AVISO, Pilha
 from tests_jornadas.pilha_da_loja import PilhaDaLoja
 
-from k3s_staging import activacao_da_loja, cartao_da_loja, jornada, registo_do_numero, sincronizacao_da_loja, valores  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
+from k3s_staging import activacao_da_loja, cartao_da_loja, catalogo_da_loja, jornada, registo_do_numero, sincronizacao_da_loja, valores  # noqa: I001  (o `pilha_da_loja` poe `tools/` no caminho)
 
 FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
@@ -237,7 +239,7 @@ class ActivacaoDaLoja(unittest.TestCase):
             raise InvarianteViolada("I1: a loja activa nao respondeu a um cliente")
         cliente.exigir_substitutas()
 
-    def _medir(self, medicao, segundos: int, **constantes: int) -> str:
+    def _medir(self, medicao, segundos: int, servicos: dict | None = None, **constantes: int) -> str:
         """O texto que corre em `staging`, contra a loja que o primeiro ensaio activou. Devolve o que ele escreveu."""
         base = {nome: os.environ[nome] for nome in ("POSTGRES_USER", "KAMBA_DB_NAME")}
         with mock.patch.object(jornada, "TENANT", self.pilha.LOJA.TENANT):
@@ -248,6 +250,7 @@ class ActivacaoDaLoja(unittest.TestCase):
         estado = json.loads(PilhaDaLoja.estado(self.pilha))
         # O Pod onde a `registo-do-numero` corre. O processo dele tem o ensaio em `tests_integracao.test_gwy_canais`.
         estado["servicos"]["gwy-canais"] = {"KAMBA_GWY_CANAIS_DB_URL": url_da_base("batch")}
+        estado["servicos"].update(servicos or {})
         feito = subprocess.run(
             [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=segundos,
             env={**os.environ, "KAMBA_PILHA_DA_LOJA": json.dumps(estado)},
@@ -279,3 +282,36 @@ class ActivacaoDaLoja(unittest.TestCase):
         saida = self._medir(cartao_da_loja, 120, SOSSEGO=2)
         self.assertIn('"passo": "desligada a variavel, desfaz-se tudo"', saida)
         self.assertEqual(self.pilha.ler("SELECT count(*) FROM platform.tenants WHERE nome = 'Medicao KAM-544'"), [[0]])
+
+    def test_06_o_ficheiro_de_uma_loja_nova_chega_para_ela_passar_ao_teste(self) -> None:
+        """A `catalogo-da-loja` (KAM-549), com o COM, a base e o lote de verdade. So a aprovacao dos nomes e simulada."""
+        # Como o AGR de `staging` responde por uma loja sem destino autorizado: nada vai a nenhum modelo.
+        class Agr(BaseHTTPRequestHandler):
+            def log_message(self, *_args) -> None:
+                return
+
+            def do_POST(self) -> None:  # noqa: N802
+                self.rfile.read(int(self.headers["content-length"]))
+                dados = b'{"outcome": "destino_negado"}'
+                self.send_response(503)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(dados)))
+                self.end_headers()
+                self.wfile.write(dados)
+
+        agr = ThreadingHTTPServer(("127.0.0.1", 0), Agr)
+        threading.Thread(target=agr.serve_forever, daemon=True).start()
+        self.addCleanup(agr.server_close)
+        self.addCleanup(agr.shutdown)
+        porta = porta_livre()
+        com = self.pilha._node("services/com", "src/server.ts", {
+            "PORT": str(porta), "HOST": "127.0.0.1", "KAMBA_COM_DB_URL": url_da_base("app"),
+            "KAMBA_SECRET_SEGREDO_INTENTS": self.pilha.ambiente["KAMBA_SECRET_KEK_CONTACT_DEK"].replace("kek-", "intents-", 1),
+            "KAMBA_AGR_URL": f"http://127.0.0.1:{agr.server_address[1]}", "KAMBA_SECRET_AGR_SCREENING_TOKEN": secrets.token_hex(16),
+            "COM_RESERVA_NA_CRIACAO": "1", "COM_STOCK_DO_DONO": "1",
+        }, "com", porta)
+        self.pilha._esperar(com, porta)
+        painel = {**self.pilha.ambiente, "ONBOARDING_COM_INTERNO_URL": f"http://127.0.0.1:{porta}"}
+        saida = self._medir(catalogo_da_loja, 180, {"onboarding-web": painel}, SOSSEGO=2)
+        self.assertIn('"passo": "a loja passa ao teste do dono"', saida)
+        self.assertEqual(self.pilha.ler("SELECT estado FROM platform.tenants WHERE nome = 'Medicao KAM-549'"), [["onboarding"]])
