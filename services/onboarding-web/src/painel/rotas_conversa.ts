@@ -34,7 +34,7 @@ import type { Hono } from "hono";
 
 import { BYTES_MAXIMOS_DA_FOTO, TIPOS_DA_FOTO_DO_PAINEL, type ConversaDoDono, type FotoDoDono } from "@kamba/core-ts/dono";
 
-import { lerAte } from "./importacao.ts";
+import { lerAte } from "@kamba/core-ts";
 import { corpoDaReentrada, json, type ContextoDoPainel } from "./rotas_comum.ts";
 
 /**

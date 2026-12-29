@@ -52,7 +52,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | KAM-071 | Retenção e purga por classe de dados | feature | M | P1 | KAM-026, KAM-011, KAM-020, KAM-070 |
 | KAM-072 | Rotação de chaves Meta, facilitador e HMAC | feature | M | P1 | KAM-010, KAM-013, KAM-056, KAM-008 |
 | KAM-073 | Red-team do AGR: injecção directa e indirecta, exfiltração | chore | M | P0 | KAM-033 |
-| KAM-074 | Revisão de segurança independente pré-Piloto | chore | M | P0 | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287 |
+| KAM-074 | Revisão de segurança independente pré-Piloto | chore | M | P0 | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287, KAM-588 |
 | KAM-112 | Minimização de PII antes do LLM | feature | M | P0 | KAM-030, KAM-008, KAM-068 |
 | KAM-113 | Resposta a incidentes e notificação de violação de dados | chore | S | P0 | KAM-065, KAM-068 |
 | KAM-149 | `docs/seguranca/validar.py` aborta com a contagem do canon fixada | fix | S | P1 | KAM-065 |
@@ -69,6 +69,7 @@ Concretiza os ADRs **ADR-015** (isolamento), **ADR-008** (residência e transfer
 | [KAM-570](tickets/KAM-570.md) | Uma retenção legal protege os áudios e as imagens de um cliente com duas fichas juntas | fix | S | P2 | KAM-564 |
 | [KAM-576](tickets/KAM-576.md) | Quando um cliente pede para apagar os dados, eles apagam-se em todos os sítios e o pedido fecha | feature | L | P1 | KAM-008, KAM-070, KAM-071, KAM-564 |
 | [KAM-577](tickets/KAM-577.md) | Cada segredo troca-se com um procedimento ensaiado, também em emergência e com o cofre em baixo | feature | L | P1 | KAM-010, KAM-072 |
+| [KAM-588](tickets/KAM-588.md) | Cada rota pública pára de ler um corpo no tecto dela, e as bibliotecas da porta estão em dia | fix | S | P0 | — |
 
 ---
 
@@ -1723,7 +1724,7 @@ Uma revisão, por um subagente que não viu o raciocínio do autor, sobre `5e6a3
 | Tipo | chore |
 | Prioridade | P0 |
 | Estimativa | M |
-| Dependências | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287 |
+| Dependências | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287, KAM-588 |
 | Bloqueia | KAM-109, KAM-110 |
 | Responsável sugerido | Responsável de Segurança |
 | Documentos de referência | `../docs/tecnica/08_Seguranca_Conformidade.md` (§3, §4, §8.5 requisito 11, §10, §15), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (requisito 11), `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§5), `specs/01_Engineering_Standards_e_Handoff.md` (§3) |
@@ -1803,6 +1804,22 @@ Entrega: pacote, relatório, re-teste, decisão. PR com o template (§7).
 8. **Três propostas de processo, marcadas como tal no texto:** o sétimo teste de exploração, de privacidade, porque a DoD pede a Privacidade confirmada por exploração e nenhum dos seis do bloco a cobre (`relatorio.md` §4); o re-teste de médios e baixos pela equipa, que o bloco não exige ao revisor (§7, passo 7); e a reprodução por quem abre o `fix`, que nunca descarta um achado — só o revisor o retira (§7, passo 1).
 
 **A revisão adversarial**, por um subagente que não viu o raciocínio do autor, sobre a primeira versão deste ramo (que não foi empurrada): **15 achados, 12 `CONFIRMADO` (em dois deles só o defeito, e o efeito `PLAUSÍVEL`) e 3 `PLAUSÍVEL`**, todos tratados neste PR. Os de maior peso: o comando do SBOM escrevia fora do repositório (o `--out` resolve-se contra a raiz); a área 7 atribuía ao KAM-067 um `cosign` que é do KAM-030; o pacote acrescentava duas lacunas que nenhum bloco público declarava, contra a sua própria regra — saíram daqui e foram à coordenação; a tabela de achados não tinha onde apontar a reprodução que o critério de classificação pede; um estado `aceite` para médios decidia um risco que o bloco não prevê; o passo «credor existente» contrariava o «cada um vira `fix`» do *handoff*, e as dependências dos `fix` críticos podiam inverter a prioridade (P0 sobre P1); a verificação de independência não via os co-autores; e o validador de segurança estava descrito como protecção que não é (não está em *gate* e não apanha números com espaços). Também a reprodução pela equipa, que filtrava os achados do revisor. Os três `PLAUSÍVEL` — a rede de entrada, os médios presos sem re-teste e a lista de superfícies do `fix` — foram acolhidos.
+
+### Preparação de 2026-12-29
+
+**Continua por fazer, e nenhuma caixa acima foi marcada**: todas esperam por um revisor, por um relatório ou por uma assinatura. Medido sobre o lote 54 (`8410f5012`).
+
+| O que ficou feito | Evidência |
+|---|---|
+| O âmbito está a par do que existe: seis áreas novas (16 a 21), a ordem por dano se o tempo não chegar, e o que mudou desde o modelo de ameaças | [`../docs/seguranca/revisao_independente/escopo.md`](../docs/seguranca/revisao_independente/escopo.md) §2 e §8 |
+| Dois testes de exploração propostos, para superfícies que os sete não cobriam: o painel do dono e a consola | [`../docs/seguranca/revisao_independente/relatorio.md`](../docs/seguranca/revisao_independente/relatorio.md) §4 |
+| Uma autoavaliação, para entregar ao revisor com a matriz e o modelo de ameaças | fica fora deste repositório, com o fundador, pela regra do `relatorio.md` §1 |
+
+**A autoavaliação não é a revisão.** Quem a fez é da mesma família de quem escreveu o código.
+
+**Revisão adversarial**, por um subagente que não viu o raciocínio do autor: 22 achados, todos tratados no mesmo ramo. O de maior peso: o `staging` em k3s não serve o perfil de acesso que o âmbito prometia ao revisor, e o `escopo.md` §6 passa a dizê-lo.
+
+**Só o fundador decide:** quem revê e com que orçamento, quem assina como Responsável de Segurança, quando se abre o acesso, e se se aceita por escrito um substituto que não seja de fora.
 
 ---
 
@@ -2130,7 +2147,7 @@ O `../docs/seguranca/validar.py` é a **única verificação por máquina** dos 
 assert len(KAM) == 138 and len(ADR) == 20 and len(DEC) == 13, (len(KAM), len(ADR), len(DEC))
 ```
 
-O *backlog* tem 586 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
+O *backlog* tem 590 tickets, pelo que, da raiz do repositório, o `assert` aborta. A saída abaixo foi capturada quando ele ainda batia com a contagem da época — o primeiro elemento do tuplo **é** a contagem viva, pelo que cresce a cada entrada nova, e é por isso que o defeito é estrutural e não uma gralha:
 
 ```text
 AssertionError: (143, 20, 13)

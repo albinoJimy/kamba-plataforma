@@ -15,7 +15,7 @@ import type { Hono } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
 import { FORMA_DA_CHAVE, type Guardada } from "./idempotencia.ts";
-import { lerAte } from "./importacao.ts";
+import { lerAte } from "@kamba/core-ts";
 import type { MotivoDeErro } from "./metricas.ts";
 import { dataEmLuanda, escapar, horaEmLuanda, kz, moldura, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, canonico, html, json, nonce, type ContextoDoPainel } from "./rotas_comum.ts";

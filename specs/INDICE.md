@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **586 tickets atómicos (KAM-001 a KAM-591)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **590 tickets atómicos (KAM-001 a KAM-594)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -55,12 +55,12 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334, KAM-381, KAM-382, KAM-388 – KAM-399, KAM-406 – KAM-408, KAM-417, KAM-431 – KAM-432, KAM-435 – KAM-436, KAM-438, KAM-440, KAM-451, KAM-452, KAM-454, KAM-472, KAM-474, KAM-479, KAM-491, KAM-499, KAM-501, KAM-500, KAM-505, KAM-506, KAM-516, KAM-532 | 59 | 0–1 |
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368, KAM-380, KAM-400 – KAM-405, KAM-433, KAM-439, KAM-484, KAM-495, KAM-497, KAM-504, KAM-507, KAM-510, KAM-519, KAM-523, KAM-525, KAM-534, KAM-533, KAM-535, KAM-554 – KAM-555, KAM-584 | 43 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212, KAM-355, KAM-356, KAM-385, KAM-386, KAM-413, KAM-415, KAM-536 | 14 | 1 |
-| EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300, KAM-363, KAM-365, KAM-564 – KAM-566, KAM-570, KAM-576 – KAM-577 | 26 | 0–1 |
-| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187 – KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280 – KAM-281, KAM-285, KAM-293 – KAM-294, KAM-296, KAM-308 – KAM-310, KAM-319, KAM-321 – KAM-322, KAM-328, KAM-342, KAM-344, KAM-366 – KAM-367, KAM-370 – KAM-371, KAM-421 – KAM-424, KAM-428 – KAM-429, KAM-446, KAM-448 – KAM-449, KAM-455 – KAM-457, KAM-459, KAM-463 – KAM-465, KAM-467 – KAM-470, KAM-485 – KAM-486, KAM-489 – KAM-490, KAM-493, KAM-496, KAM-498, KAM-512, KAM-518, KAM-521 – KAM-522, KAM-527 – KAM-528, KAM-560, KAM-562, KAM-568 – KAM-569, KAM-574 – KAM-575, KAM-578, KAM-581 – KAM-582, KAM-590 – KAM-591 | 95 | 0–1 |
+| EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300, KAM-363, KAM-365, KAM-564 – KAM-566, KAM-570, KAM-576 – KAM-577, KAM-588 | 27 | 0–1 |
+| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187 – KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280 – KAM-281, KAM-285, KAM-293 – KAM-294, KAM-296, KAM-308 – KAM-310, KAM-319, KAM-321 – KAM-322, KAM-328, KAM-342, KAM-344, KAM-366 – KAM-367, KAM-370 – KAM-371, KAM-421 – KAM-424, KAM-428 – KAM-429, KAM-446, KAM-448 – KAM-449, KAM-455 – KAM-457, KAM-459, KAM-463 – KAM-465, KAM-467 – KAM-470, KAM-485 – KAM-486, KAM-489 – KAM-490, KAM-493, KAM-496, KAM-498, KAM-512, KAM-518, KAM-521 – KAM-522, KAM-527 – KAM-528, KAM-560, KAM-562, KAM-568 – KAM-569, KAM-574 – KAM-575, KAM-578, KAM-581 – KAM-582, KAM-592 – KAM-594, KAM-590 – KAM-591 | 98 | 0–1 |
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332, KAM-339, KAM-410 – KAM-412, KAM-425, KAM-430, KAM-437, KAM-442, KAM-444, KAM-503, KAM-511, KAM-513 – KAM-514, KAM-517, KAM-520, KAM-529, KAM-530, KAM-531, KAM-537 – KAM-538, KAM-540, KAM-542, KAM-541, KAM-543 – KAM-550, KAM-551 – KAM-552, KAM-556, KAM-557, KAM-558, KAM-559, KAM-573, KAM-580 | 81 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110, KAM-414 | 12 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303, KAM-526 | 39 | 1 |
-| **TOTAL** | **KAM-001 – KAM-591** | **586** | — |
+| **TOTAL** | **KAM-001 – KAM-594** | **590** | — |
 
 ### 3.2 Fases
 
@@ -455,7 +455,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-071 | Retenção e purga por classe de dados | feature | M | P1 | 1 | KAM-026, KAM-011, KAM-020, KAM-070 |
 | KAM-072 | Rotação de chaves Meta, facilitador e HMAC | feature | M | P1 | 1 | KAM-010, KAM-013, KAM-056, KAM-008 |
 | KAM-073 | Red-team do AGR: injecção directa e indirecta, exfiltração | chore | M | P0 | 1 | KAM-033 |
-| KAM-074 | Revisão de segurança independente pré-Piloto | chore | M | P0 | 1 | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287 |
+| KAM-074 | Revisão de segurança independente pré-Piloto | chore | M | P0 | 1 | KAM-066, KAM-073, KAM-065, KAM-259, KAM-260, KAM-261, KAM-262, KAM-263, KAM-285, KAM-286, KAM-287, KAM-588 |
 | KAM-112 | Minimização de PII antes do LLM | feature | M | P0 | 0 | KAM-030, KAM-008, KAM-068 |
 | KAM-113 | Resposta a incidentes e notificação de violação de dados | chore | S | P0 | 1 | KAM-065, KAM-068 |
 | KAM-149 | `docs/seguranca/validar.py` aborta com a contagem do canon fixada | fix | S | P1 | 0 | KAM-065 |
@@ -472,6 +472,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-570 | Uma retenção legal protege os áudios e as imagens de um cliente com duas fichas juntas | fix | S | P2 | 1 | KAM-564 |
 | KAM-576 | Quando um cliente pede para apagar os dados, eles apagam-se em todos os sítios e o pedido fecha | feature | L | P1 | 1 | KAM-008, KAM-070, KAM-071, KAM-564 |
 | KAM-577 | Cada segredo troca-se com um procedimento ensaiado, também em emergência e com o cofre em baixo | feature | L | P1 | 1 | KAM-010, KAM-072 |
+| KAM-588 | Cada rota pública pára de ler um corpo no tecto dela, e as bibliotecas da porta estão em dia | fix | S | P0 | 1 | — |
 
 ### EPIC-08 — Topologia e Operação
 
@@ -572,6 +573,9 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-582 | Alguém é avisado quando os meses seguintes da base ficam por criar | feature | S | P2 | 1 | KAM-574 |
 | KAM-590 | Quem atende clientes entra no painel do atendimento em produção | fix | M | P0 | 1 | KAM-574 |
 | KAM-591 | O antivírus e o conversor dos documentos existem em produção, desligados | feature | M | P1 | 1 | KAM-574, ext:KAM-105 |
+| KAM-592 | Os três processos que só o ambiente de teste tem existem em produção, desligados | feature | M | P0 | 1 | KAM-574 |
+| KAM-593 | Produção tem uma página pública da política de privacidade | feature | S | P0 | 1 | KAM-077, ext:KAM-104 |
+| KAM-594 | A primeira loja abre por uma lista única do que se liga, por que ordem e com que condição | feature | M | P0 | 1 | KAM-574 |
 
 ### EPIC-09 — Onboarding e Governação
 

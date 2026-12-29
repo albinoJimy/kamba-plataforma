@@ -499,7 +499,7 @@ MUTACOES: tuple[Mutacao, ...] = (
         "versao-em-uso-diferente-da-lida",
         "a licenca do Hono foi lida para outra versao que nao a do lockfile",
         frozenset({"licenca-versao-diferente"}),
-        lambda c: c.trocar(_LICENCAS, r'(?<=componente: hono\n)    versao: "4\.13\.13"', '    versao: "4.12.0"'),
+        lambda c: c.trocar(_LICENCAS, r'(?<=componente: hono\n)    versao: "[^"]+"', '    versao: "4.12.0"'),
     ),
     Mutacao(
         "nao-adoptado-no-repositorio",
