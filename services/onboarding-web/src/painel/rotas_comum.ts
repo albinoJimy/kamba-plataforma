@@ -38,6 +38,7 @@ import type { StockPorPontoDoPainel } from "./stock_por_ponto.ts";
 import type { LojaComVariantes } from "./variantes.ts";
 import type { LeitorDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./avisos_sms.ts";
+import type { OpcoesDoEmailDeEntrada } from "./email_de_entrada.ts";
 import type { AprovacoesDoPainel } from "./aprovacao.ts";
 import type { CancelamentosDoPainel } from "./cancelamento.ts";
 import type { PreparacaoDoPainel } from "./preparacao.ts";
@@ -124,6 +125,8 @@ export interface OpcoesDoPainel {
   readonly contaBancaria?: ContaBancariaDoPainel | undefined;
   /** KAM-483: o número por onde o dono recebe SMS. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly avisosPorSms?: OpcoesDosAvisosPorSms | undefined;
+  /** KAM-580: o email para o código de entrada. Ausente com a flag desligada: as cinco rotas dão 404 e a entrada é só por SMS. */
+  readonly emailDeEntrada?: OpcoesDoEmailDeEntrada | undefined;
   /** KAM-529: a limitação da loja, e o recurso do dono. Ausente sem base: nada se mostra, e o pedido dá 404. */
   readonly limitacao?: LimitacaoDoPainel | undefined;
   /** Há uma versão nova dos contratos por aceitar? (KAM-444) */

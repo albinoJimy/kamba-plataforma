@@ -27,59 +27,63 @@ import { SQL_CONTACTO_POR_SMS } from "./consultas.ts";
 import { linhas, naLoja, type Conjunto } from "./sms.ts";
 
 /**
- * Grava o número por provar **com o código dele**, numa só instrução: em duas, dois pedidos ao
- * mesmo tempo deixavam o número de um com o código do outro. Trocar um provado volta a pedir a prova.
+ * As escritas na linha do contacto, iguais para o número dos SMS e para o email de entrada (KAM-580). O `canal` é de uma
+ * lista fechada, e nunca vem de um pedido.
  */
-const SQL_GRAVAR = `
+export function consultasDoContacto(canal: "sms" | "email") {
+  return {
+    /**
+     * Grava o número por provar **com o código dele**, numa só instrução: em duas, dois pedidos ao
+     * mesmo tempo deixavam o número de um com o código do outro. Trocar um provado volta a pedir a prova.
+     */
+    gravar: `
   INSERT INTO platform.owner_contacts
     (tenant_id, canal, endereco_enc, confirmacao_hash, confirmacao_expira_em, confirmacao_tentativas, criado_at, actualizado_at)
-  VALUES ($1, 'sms', $2, $3, $4, $5, $6, $6)
+  VALUES ($1, '${canal}', $2, $3, $4, $5, $6, $6)
       ON CONFLICT (tenant_id, canal) DO UPDATE
      SET endereco_enc = EXCLUDED.endereco_enc, verificado_at = NULL, confirmacao_hash = EXCLUDED.confirmacao_hash,
          confirmacao_expira_em = EXCLUDED.confirmacao_expira_em, confirmacao_tentativas = EXCLUDED.confirmacao_tentativas,
-         invalido_at = NULL, motivo_invalido = NULL, actualizado_at = EXCLUDED.actualizado_at`;
-
-/** O código não saiu: volta o número que lá estava, com a prova dele, se ninguém gravou outro. */
-const SQL_REPOR = `
+         invalido_at = NULL, motivo_invalido = NULL, actualizado_at = EXCLUDED.actualizado_at`,
+    /** O código não saiu: volta o número que lá estava, com a prova dele, se ninguém gravou outro. */
+    repor: `
   UPDATE platform.owner_contacts
      SET endereco_enc = $3, verificado_at = $4, invalido_at = $5, motivo_invalido = $6,
          confirmacao_hash = NULL, confirmacao_expira_em = NULL, actualizado_at = $7
-   WHERE tenant_id = $1 AND canal = 'sms' AND endereco_enc = $2`;
-
-const SQL_DESAFIO = `
+   WHERE tenant_id = $1 AND canal = '${canal}' AND endereco_enc = $2`,
+    desafio: `
   SELECT encode(confirmacao_hash, 'hex') AS hash, confirmacao_expira_em, confirmacao_tentativas
     FROM platform.owner_contacts
-   WHERE tenant_id = $1 AND canal = 'sms' AND confirmacao_hash IS NOT NULL`;
-
-const SQL_TENTATIVA = `
+   WHERE tenant_id = $1 AND canal = '${canal}' AND confirmacao_hash IS NOT NULL`,
+    tentativa: `
   UPDATE platform.owner_contacts
      SET confirmacao_tentativas = confirmacao_tentativas + 1
-   WHERE tenant_id = $1 AND canal = 'sms' AND confirmacao_hash IS NOT NULL
-   RETURNING confirmacao_tentativas AS n`;
-
-const SQL_APAGAR_DESAFIO = `
+   WHERE tenant_id = $1 AND canal = '${canal}' AND confirmacao_hash IS NOT NULL
+   RETURNING confirmacao_tentativas AS n`,
+    apagarDesafio: `
   UPDATE platform.owner_contacts
      SET confirmacao_hash = NULL, confirmacao_expira_em = NULL
-   WHERE tenant_id = $1 AND canal = 'sms'`;
-
-/**
- * Com o criptograma no predicado: um número trocado a meio não herda a prova do anterior. E só com a sessão ainda a valer
- * (KAM-552): se o dono trocou de número depois de ela começar, quem está a provar já não é ele.
- */
-const SQL_PROVAR = `
+   WHERE tenant_id = $1 AND canal = '${canal}'`,
+    /**
+     * Com o criptograma no predicado: um número trocado a meio não herda a prova do anterior. E só com a sessão ainda a valer
+     * (KAM-552): se o dono trocou de número depois de ela começar, quem está a provar já não é ele.
+     */
+    provar: `
   UPDATE platform.owner_contacts
      SET verificado_at = $3, actualizado_at = $3
-   WHERE tenant_id = $1 AND canal = 'sms' AND endereco_enc = $2
+   WHERE tenant_id = $1 AND canal = '${canal}' AND endereco_enc = $2
      AND NOT EXISTS (SELECT 1 FROM platform.owner_phone_changes t
                       WHERE t.tenant_id = $1 AND t.estado = 'feita' AND t.decidido_at >= $4)
-   RETURNING id`;
-
-/** A linha fica sem o número: a aplicação não apaga linhas (dicionário §2). */
-const SQL_RETIRAR = `
+   RETURNING id`,
+    /** A linha fica sem o número: a aplicação não apaga linhas (dicionário §2). */
+    retirar: `
   UPDATE platform.owner_contacts
      SET endereco_enc = NULL, verificado_at = NULL, confirmacao_hash = NULL, confirmacao_expira_em = NULL,
          invalido_at = NULL, motivo_invalido = NULL, actualizado_at = $2
-   WHERE tenant_id = $1 AND canal = 'sms'`;
+   WHERE tenant_id = $1 AND canal = '${canal}'`,
+  } as const;
+}
+
+const SQL = consultasDoContacto("sms");
 
 /**
  * O número novo do dono entra no lugar do que lá está, se esse é de antes da troca. Sem número, os SMS estavam
@@ -151,11 +155,11 @@ export class ContactoPorSms {
     const r = await this.#otp(tenantId, {
       guardar: async (d) => {
         const desafio = [Buffer.from(d.codigoHmac, "hex"), d.expiraEm, d.tentativas];
-        await this.#correr(tenantId, SQL_GRAVAR, [tenantId, cifrado, ...desafio, this.#agora()]);
+        await this.#correr(tenantId, SQL.gravar, [tenantId, cifrado, ...desafio, this.#agora()]);
       },
       apagar: async () => {
         const anterior = [de("endereco_enc"), de("verificado_at"), de("invalido_at"), de("motivo_invalido")];
-        await this.#correr(tenantId, SQL_REPOR, [tenantId, cifrado, ...anterior, this.#agora()]);
+        await this.#correr(tenantId, SQL.repor, [tenantId, cifrado, ...anterior, this.#agora()]);
       },
     }).enviar(idDoDesafio(tenantId), telefone);
     return r.enviado ? { enviado: true } : r;
@@ -170,7 +174,7 @@ export class ContactoPorSms {
     if (veredicto !== "acertou") return veredicto;
     const provado = await naLoja(this.#o.app, tenantId, async (bd) => {
       await bd.query(SQL_ESPERAR_PELA_TROCA, [tenantId]);
-      return linhas(bd, SQL_PROVAR, [tenantId, c["endereco_enc"], this.#agora(), sessaoDesde]);
+      return linhas(bd, SQL.provar, [tenantId, c["endereco_enc"], this.#agora(), sessaoDesde]);
     });
     return provado.length === 1 ? "acertou" : "sem_desafio";
   }
@@ -182,7 +186,7 @@ export class ContactoPorSms {
   }
 
   async retirar(tenantId: string): Promise<void> {
-    await this.#correr(tenantId, SQL_RETIRAR, [tenantId, this.#agora()]);
+    await this.#correr(tenantId, SQL.retirar, [tenantId, this.#agora()]);
   }
 
   #agora(): Date {
@@ -195,34 +199,9 @@ export class ContactoPorSms {
 
   /** O `Otp` com o desafio na linha desta loja. Só o `pedir` guarda, e traz como. */
   #otp(tenantId: string, doPedido: Partial<RepositorioDeOtp> = {}): Otp {
-    const correr = (sql: string, ...valores: readonly unknown[]) => this.#correr(tenantId, sql, [tenantId, ...valores]);
-    const repositorio: RepositorioDeOtp = {
-      async guardar() {
-        throw new Error("sem um pedido não há número a que o código pertença");
-      },
-      async actual(id) {
-        const [l] = await correr(SQL_DESAFIO);
-        return l === undefined
-          ? null
-          : {
-              onboardingId: id,
-              codigoHmac: String(l["hash"]),
-              expiraEm: new Date(l["confirmacao_expira_em"] as Date),
-              tentativas: Number(l["confirmacao_tentativas"]),
-            };
-      },
-      async somarTentativa() {
-        const [l] = await correr(SQL_TENTATIVA);
-        return l === undefined ? null : Number(l["n"]);
-      },
-      async apagar() {
-        await correr(SQL_APAGAR_DESAFIO);
-      },
-      ...doPedido,
-    };
     const { contadores, provedor, pepper, alerta, relogio } = this.#o;
     return new Otp({
-      repositorio,
+      repositorio: { ...desafioNaLinha((sql, ...v) => this.#correr(tenantId, sql, [tenantId, ...v]), SQL), ...doPedido },
       contadores,
       provedor,
       chave: pepper,
@@ -230,6 +209,36 @@ export class ContactoPorSms {
       ...(relogio === undefined ? {} : { relogio }),
     });
   }
+}
+
+/** O desafio na linha do contacto. Quem manda um código traz o `guardar`: é ele que sabe a que endereço pertence. */
+export function desafioNaLinha(
+  correr: (sql: string, ...valores: readonly unknown[]) => Promise<readonly Record<string, unknown>[]>,
+  sql: ReturnType<typeof consultasDoContacto>,
+): RepositorioDeOtp {
+  return {
+    async guardar() {
+      throw new Error("sem um pedido não há endereço a que o código pertença");
+    },
+    async actual(id) {
+      const [l] = await correr(sql.desafio);
+      return l === undefined
+        ? null
+        : {
+            onboardingId: id,
+            codigoHmac: String(l["hash"]),
+            expiraEm: new Date(l["confirmacao_expira_em"] as Date),
+            tentativas: Number(l["confirmacao_tentativas"]),
+          };
+    },
+    async somarTentativa() {
+      const [l] = await correr(sql.tentativa);
+      return l === undefined ? null : Number(l["n"]);
+    },
+    async apagar() {
+      await correr(sql.apagarDesafio);
+    },
+  };
 }
 
 /** O código fica preso à loja: o de uma não serve noutra. */

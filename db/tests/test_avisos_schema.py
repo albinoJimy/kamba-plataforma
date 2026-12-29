@@ -464,14 +464,15 @@ class TestContactoDoDono(ComBase):
         for canal in ("painel", "whatsapp"):
             self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor, INSERIR_CONTACTO, (self.tenant, canal, CIFRA))
 
-    def test_so_o_sms_fica_sem_endereco_e_entao_nada_esta_provado(self) -> None:
-        """KAM-483: um numero retirado apaga-se da linha, e nao pode ficar uma prova sem ele."""
-        self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor, INSERIR_CONTACTO, (self.tenant, "email", None))
-        self.cursor.execute(INSERIR_CONTACTO, (self.tenant, "sms", None))
-        for troca in ("verificado_at = now()",
-                      "confirmacao_hash = decode(repeat('00', 32), 'hex'), confirmacao_expira_em = now()"):
-            self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor,
-                               f"UPDATE platform.owner_contacts SET {troca} WHERE tenant_id = %s", (self.tenant,))
+    def test_sem_endereco_nada_esta_provado(self) -> None:
+        """KAM-483 e KAM-580: o que se retira apaga-se da linha, e nao pode ficar uma prova sem ele."""
+        for canal in ("sms", "email"):
+            self.cursor.execute(INSERIR_CONTACTO, (self.tenant, canal, None))
+            for troca in ("verificado_at = now()",
+                          "confirmacao_hash = decode(repeat('00', 32), 'hex'), confirmacao_expira_em = now()"):
+                self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor,
+                                   f"UPDATE platform.owner_contacts SET {troca} WHERE tenant_id = %s AND canal = %s",
+                                   (self.tenant, canal))
 
     def test_um_criptograma_curto_demais_e_recusado(self) -> None:
         """Trinta octetos nao e o comprimento certo de nada — e o piso.

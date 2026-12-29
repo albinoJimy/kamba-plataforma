@@ -59,7 +59,14 @@ import { serve } from "@hono/node-server";
 import pg from "pg";
 import { LIMITES_DA_CHAVE_DO_PEDIDO, LIMITES_DE_UM_PEDIDO, pararSemCortar, port, vigiarConjunto } from "@kamba/core-ts";
 import type { GateDeGoLive } from "@kamba/core-ts/activacao";
-import { avisosPorSmsLigados, cifraDoContacto, ContactoPorSms } from "@kamba/core-ts/avisos";
+import {
+  avisosPorSmsLigados,
+  cifraDoContacto,
+  codigoPorEmailLigado,
+  ContactoPorSms,
+  correioDoCodigo,
+  EmailDoDono,
+} from "@kamba/core-ts/avisos";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
   assistenteNoPainelLigado,
@@ -158,6 +165,7 @@ import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import { LimitacaoNaBase } from "./painel/limitacao.ts";
 import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
+import type { OpcoesDoEmailDeEntrada } from "./painel/email_de_entrada.ts";
 import { CancelamentosNaBase } from "./painel/cancelamento.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { indicadoresLigados } from "./painel/indicadores.ts";
@@ -953,6 +961,7 @@ async function montarPainel(guia: PassoGuiado | undefined, troca: OpcoesDaTroca 
         : undefined,
     contaBancaria: montarContaBancaria(),
     avisosPorSms,
+    emailDeEntrada: await montarEmailDeEntrada(),
     limitacao: poolDaInscricao === null ? undefined : new LimitacaoNaBase(poolDaInscricao),
     contratos: contratosDoDono?.contratos,
     canal: new CanalPeloCom(comercio),
@@ -1022,6 +1031,29 @@ async function montarAvisosPorSms(): Promise<(OpcoesDosAvisosPorSms & { readonly
     contadores,
     proxiesDeConfianca: proxiesDeConfianca(),
   };
+}
+
+/**
+ * O email para o código de entrada (KAM-580), só com a `KAMBA_CODIGO_POR_EMAIL` e a base. Sem a chave que cifra o endereço, ou
+ * em `prod`, a entrada fica só por SMS e o resto do painel serve.
+ */
+async function montarEmailDeEntrada(): Promise<OpcoesDoEmailDeEntrada | undefined> {
+  if (!codigoPorEmailLigado(process.env) || poolDaInscricao === null) return undefined;
+  const cifra = cifraDoContacto(provider);
+  try {
+    await cifra.conferir();
+    const alerta = (motivo: string): void => log.error({ outcome: motivo, error_code: motivo });
+    const correio = await correioDoCodigo({ ambiente: env, env: process.env, cofre: provider, alerta });
+    return {
+      contacto: new EmailDoDono({ app: poolDaInscricao, cifra, contadores, correio, pepper, alerta: alertaDoOtp }),
+      pepper,
+      contadores,
+      proxiesDeConfianca: proxiesDeConfianca(),
+    };
+  } catch (erro) {
+    log.excepcao(erro, "codigo_por_email_desligado");
+    return undefined;
+  }
 }
 
 /** As ligações das provas do encerramento: uma por pedido, e os donos que encerram são poucos. *Proposta*. */

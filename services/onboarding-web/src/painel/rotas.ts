@@ -51,12 +51,15 @@
  *     POST  /painel/conversa/botao  404 com a flag desligada — ver `./assistente.ts`
  *     GET   /painel/avisos          o número por onde o dono recebe SMS (KAM-483); 404
  *                                   com a flag desligada. As gravações: ver `./avisos_sms.ts`
+ *     GET   /painel/email           o email por onde o dono recebe o código de entrada
+ *                                   (KAM-580); 404 com a flag desligada. Ver `./email_de_entrada.ts`
  */
 
 import { Hono } from "hono";
 
 import { rotasDoAssistente } from "./assistente.ts";
 import { rotasDosAvisosPorSms } from "./avisos_sms.ts";
+import { rotasDoEmailDeEntrada } from "./email_de_entrada.ts";
 import { rotasDosComprovativos } from "./comprovativos.ts";
 import { rotasDaContaBancaria } from "./conta_bancaria.ts";
 import { rotasDaLimitacao } from "./limitacao.ts";
@@ -114,6 +117,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDoAssistente(app, contexto);
   rotasDaSegundaPessoa(app, contexto);
   rotasDosAvisosPorSms(app, contexto);
+  rotasDoEmailDeEntrada(app, contexto);
   rotasDoDia(app, contexto);
   rotasDosIndicadores(app, contexto);
   rotasDaGestao(app, contexto);

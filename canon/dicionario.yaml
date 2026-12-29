@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.332"
+versao_dicionario: "1.334"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -38291,6 +38291,105 @@ entradas:
       - "tenant_id"
     nomes_nota:
       - "orcamentos_por_ler"
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Interruptor do código por email"
+    canonico: "KAMBA_CODIGO_POR_EMAIL"
+    literais:
+      - "KAMBA_CODIGO_POR_EMAIL"
+    nomes:
+      - "KAMBA_CODIGO_POR_EMAIL"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Email de entrada do dono"
+    canonico: "owner_contacts com canal = email"
+    literais:
+      - "owner_contacts"
+      - "canal"
+      - "email"
+    nomes:
+      - "owner_contacts"
+      - "canal"
+      - "email"
+    nomes_nota:
+      - "kek_contacto_dono"
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Email retirado"
+    canonico: "owner_contacts.endereco_enc nulo"
+    literais:
+      - "owner_contacts.endereco_enc"
+    nomes:
+      - "owner_contacts.endereco_enc"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Email de antes de uma troca"
+    canonico: "estado do_anterior"
+    literais:
+      - "do_anterior"
+    nomes:
+      - "do_anterior"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Caixa que manda o código"
+    canonico: "email_codigo_caixa (KAMBA_SECRET_EMAIL_CODIGO_CAIXA) e email_codigo_senha (KAMBA_SECRET_EMAIL_CODIGO_SENHA)"
+    literais:
+      - "email_codigo_caixa"
+      - "KAMBA_SECRET_EMAIL_CODIGO_CAIXA"
+      - "email_codigo_senha"
+      - "KAMBA_SECRET_EMAIL_CODIGO_SENHA"
+    nomes:
+      - "email_codigo_caixa"
+      - "KAMBA_SECRET_EMAIL_CODIGO_CAIXA"
+      - "email_codigo_senha"
+      - "KAMBA_SECRET_EMAIL_CODIGO_SENHA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Alertas do envio"
+    canonico: "email_chave_recusada, email_recusado, email_sem_ligacao, email_incerto, email_outro_remetente, email_so_o_falso"
+    literais:
+      - "email_chave_recusada"
+      - "email_recusado"
+      - "email_sem_ligacao"
+      - "email_incerto"
+      - "email_outro_remetente"
+      - "email_so_o_falso"
+    nomes:
+      - "email_chave_recusada"
+      - "email_recusado"
+      - "email_sem_ligacao"
+      - "email_incerto"
+      - "email_outro_remetente"
+      - "email_so_o_falso"
+    nomes_nota:
+      - "outcome"
+      - "email_outro_remetente"
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Rotas do email no painel"
+    canonico: "GET /painel/email, POST /painel/email, POST /painel/email/codigo, POST /painel/email/confirmar, POST /painel/email/retirar"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.205"
+    conceito: "Por onde vai o código de entrar"
+    canonico: "por = email, no POST /painel/codigo e no POST /painel/verificar"
+    literais:
+      - "por"
+      - "email"
+    nomes:
+      - "por"
+      - "email"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

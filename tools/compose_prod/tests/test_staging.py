@@ -192,6 +192,13 @@ class TestArranque(unittest.TestCase):
             self.assertIn("KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", ambiente, nome)
             self.assertIn("KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS", ambiente, nome)
 
+    def test_o_codigo_por_email_esta_ligado_com_a_caixa_e_a_chave(self):
+        """KAM-580: com a flag e sem os nomes, o email saia sempre do falso e ninguem percebia porque."""
+        ambiente = arranque.ambiente_de(COMPOSE, "onboarding-web")
+        self.assertEqual(ambiente.get("KAMBA_CODIGO_POR_EMAIL"), "ligada")
+        for nome in ("EMAIL_CODIGO_CAIXA", "EMAIL_CODIGO_SENHA", "SMS_AGREGADOR_CREDENCIAL"):
+            self.assertIn(f"KAMBA_SECRET_{nome}", ambiente)
+
     def test_a_flag_da_ficha_do_produto_e_a_mesma_em_quem_a_le(self):
         """KAM-388: o AGR sem o COM le uma rota que nao existe, e nunca mostra «Ver detalhes»."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_FICHA_DO_PRODUTO") for n in ("com", "onboarding-web")}
@@ -348,7 +355,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 111)  # KAM-556: as duas do dono sem o telemovel; KAM-444: as sete dos contratos; KAM-538: as tres de quem volta, e menos as nove da pagina da equipa; KAM-531: as sete dos documentos; KAM-432: a da resposta da loja; KAM-529: o recurso da limitacao; KAM-526: a pagina do Assistente e o botao dele; KAM-527: a dos alertas por SMS; KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 116)  # KAM-580: as cinco do email de entrada; KAM-556: as duas do dono sem o telemovel; KAM-444: as sete dos contratos; KAM-538: as tres de quem volta, e menos as nove da pagina da equipa; KAM-531: as sete dos documentos; KAM-432: a da resposta da loja; KAM-529: o recurso da limitacao; KAM-526: a pagina do Assistente e o botao dele; KAM-527: a dos alertas por SMS; KAM-411: as quatro da gestao; KAM-389: a das variantes; KAM-391: as tres do stock por ponto; KAM-402: as quatro do comprovativo e da conta bancaria; KAM-412: a dos indicadores; KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"
