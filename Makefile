@@ -123,7 +123,7 @@ export PYTHONPATH := $(PYTHONPATH_ALL)
         ci-3b ci-3c canon-lint chatwoot-spike dict-export supply-chain ruleset \
         log-lint money-lint env-lint x11 storage-contrato mermaid reuso \
         compose-prod-lint compose-prod-egress compose-prod-inspeccao \
-        paridade paridade-tabela \
+        paridade paridade-tabela abertura \
         obs-lint obs-promtool \
         bloco-lint \
         subprocessadores \
@@ -624,6 +624,10 @@ compose-prod-lint:
 paridade:
 	@echo "==> paridade: staging e producao"
 	@$(PYTHON) -m paridade --root $(ROOT) check $(PARIDADE_AVISO)
+
+## abertura: o que se liga em producao para a primeira loja, por ordem (LIGAR=a,b confere uma combinacao; KAM-594)
+abertura:
+	@$(PYTHON) -m paridade --root $(ROOT) abertura $(if $(LIGAR),--ligar $(LIGAR))
 
 ## paridade-tabela: tudo o que staging tem, e se producao tem (KAM-428)
 paridade-tabela:

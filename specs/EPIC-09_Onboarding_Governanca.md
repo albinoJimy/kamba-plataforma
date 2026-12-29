@@ -126,6 +126,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-559](tickets/KAM-559.md) | As páginas que pedem um código dizem de quem vem o SMS e mandam procurar no spam | fix | S | P2 | KAM-483, KAM-556 |
 | [KAM-573](tickets/KAM-573.md) | O código por SMS chega sem marca de spam, ou o dono tem outra maneira de o receber | fix | M | P1 | KAM-116, KAM-580 |
 | [KAM-580](tickets/KAM-580.md) | O dono recebe o código de entrada também por email | feature | M | P1 | KAM-483 |
+| [KAM-595](tickets/KAM-595.md) | Uma loja nova nasce com uma conta para receber, e não abre sem o dono dizer como se paga | feature | M | P0 | — |
 
 ---
 
