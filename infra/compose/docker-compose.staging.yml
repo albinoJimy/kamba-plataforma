@@ -2026,6 +2026,8 @@ services:
       - "1"
     environment:
       <<: *saida
+      # O valor que ele ja tem por omissao. Escrito, a sonda do cluster e um `httpGet`, e de 3 em 3 s ao arrancar.
+      HOST: 0.0.0.0
       # Chave propria e *budget* baixo em *staging* (doc 09 §6).
       # **Os nomes sao os que o `llm/staging/litellm.config.yaml` **gerado** le**, e
       # nao os do `docker-compose.llm.yml`: aquele ficheiro define
