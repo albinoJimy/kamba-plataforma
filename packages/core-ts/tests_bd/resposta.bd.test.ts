@@ -616,7 +616,7 @@ describe("a resposta do AGR contra a base", () => {
       assert.deepEqual(agora.rows, [{ estado: "em_curso", copia_hash: resumoDaChave(chave) }]);
 
       // Um pedido fechado há mais de uma hora já não dá endereço: diz-se, e a chave de antes fica como estava.
-      await admin.query("UPDATE platform.dsar_requests SET recebido_at = recebido_at - interval '2 hours' WHERE tenant_id = $1", [c.tenant]);
+      await admin.query("UPDATE platform.dsar_requests SET estado = 'concluido', concluido_at = now(), recebido_at = recebido_at - interval '2 hours' WHERE tenant_id = $1", [c.tenant]);
       const outra = await turno(c, "wamid.copia:1");
       await admin.query("UPDATE platform.agent_replies SET texto = $2 WHERE reply_id = $1", [outra, `Aqui está: ${MARCA_DA_COPIA}`]);
       const segundo = (await envelopes(c.tenant)).at(-1)!;
