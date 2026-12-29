@@ -488,7 +488,7 @@ if ESPEC["depois"] and PASSO in ("trocar", "promover"):
 '''
 
 
-def guiao(raiz: Path, classificacao: valores.Classificacao, servicos: Mapping[str, fonte.Servico], nome: str, passo: str,
+def guiao_da_troca(raiz: Path, classificacao: valores.Classificacao, servicos: Mapping[str, fonte.Servico], nome: str, passo: str,
           kubectl: list[str], confirmado: bool = False, largar: bool = False) -> str:
     from . import aplicar, gerar
 
@@ -519,11 +519,12 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     servicos = fonte.ler(raiz)
     classificacao = valores.Classificacao(raiz, servicos, valores.Configuracao(raiz))
-    texto = guiao(raiz, classificacao, servicos, opcoes.nome, opcoes.passo, ["k3s", "kubectl"], opcoes.confirmado,
+    texto = guiao_da_troca(raiz, classificacao, servicos, opcoes.nome, opcoes.passo, ["k3s", "kubectl"], opcoes.confirmado,
                   opcoes.largar_telefones)
     if transporte is None:
         transporte = valores.transporte_ssh(opcoes.ssh, opcoes.chave, opcoes.doppler)
-    return valores.correr_no_no(transporte, texto, tempo=7200, em_directo=True)
+    # Abaixo do prazo da reserva: passado dele, uma instalacao podia comecar a meio. Um passo cortado repete-se.
+    return valores.correr_no_no(transporte, texto, tempo=2600, em_directo=True)
 
 
 def argumentos(analisador) -> None:

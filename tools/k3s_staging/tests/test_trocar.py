@@ -177,7 +177,7 @@ class ComCluster(unittest.TestCase):
         self.escrever({**self.estado(), **campos})
 
     def correr(self, nome: str, passo: str, confirmado: bool = False, codigo: int | None = 0, **ambiente: str) -> str:
-        texto = trocar.guiao(RAIZ, CLASSIFICACAO, SERVICOS, nome, passo, [sys.executable, "-I", "-S", str(self.pasta / "kubectl.py")], confirmado)
+        texto = trocar.guiao_da_troca(RAIZ, CLASSIFICACAO, SERVICOS, nome, passo, [sys.executable, "-I", "-S", str(self.pasta / "kubectl.py")], confirmado)
         r = subprocess.run([sys.executable, "-"], input=texto, capture_output=True, text=True, env={
             "PATH": os.environ["PATH"], "KAMBA_ESTADO": str(self.pasta / "estado.json"), "KAMBA_NOME": nome, **ambiente})
         self.assertNotIn("Traceback", r.stderr)
@@ -233,7 +233,7 @@ class TestClassificar(unittest.TestCase):
     def test_um_passo_do_outro_tipo_recusa(self):
         for nome, passo in ((KEK, "trocar"), (FILA, "promover")):
             with self.assertRaisesRegex(aplicar.Recusado, "os passos sao"):
-                trocar.guiao(RAIZ, CLASSIFICACAO, SERVICOS, nome, passo, [])
+                trocar.guiao_da_troca(RAIZ, CLASSIFICACAO, SERVICOS, nome, passo, [])
 
 
 class TestAnel(ComCluster):
@@ -367,7 +367,7 @@ class TestAnel(ComCluster):
         """Durante a contagem do `retirar` de uma, a outra troca-se: a chave antiga dela nao pode desaparecer."""
         for passo in ("preparar", "promover"):
             self.correr(KEK, passo)
-        texto = trocar.guiao(RAIZ, CLASSIFICACAO, SERVICOS, KEK, "retirar", [sys.executable, "-I", "-S", str(self.pasta / "kubectl.py")])
+        texto = trocar.guiao_da_troca(RAIZ, CLASSIFICACAO, SERVICOS, KEK, "retirar", [sys.executable, "-I", "-S", str(self.pasta / "kubectl.py")])
         espera = 'if PASSO == "preparar":\n    exigir('
         self.assertEqual(texto.count(espera), 1)
         texto = texto.replace(espera, "open(os.environ['KAMBA_ESTADO'] + '.lido', 'w').close()\ntime.sleep(4)\n" + espera)
