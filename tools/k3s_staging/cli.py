@@ -18,7 +18,7 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, frases, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
-    lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
+    lote, menu, numerario, numero_da_loja, pagamento, pagar_a_antiga, paguei_qual, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
     saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, trocar, valores, variantes, yaml_estrito,
 )
@@ -161,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     e = comandos.add_parser("expirados-juntos", help="varios pedidos que expiram dao um so aviso em staging, no no: medicao, nao gate (KAM-477)")
     expirados_juntos.argumentos(e)
+    q = comandos.add_parser("paguei-qual", help="um ja paguei com dois pedidos possiveis pergunta qual em staging, no no: medicao, nao gate (KAM-584)")
+    jornada.argumentos(q)
     e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
     jornada.argumentos(e)
     r = comandos.add_parser("releitura", help="a tarefa que rele os conteudos, com o classificador verdadeiro, em staging, no no: medicao, nao gate (KAM-499)")
@@ -341,6 +343,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_fora_das_24h.comando(raiz, opcoes)
         if opcoes.comando == "expirados-juntos":
             return expirados_juntos.comando(raiz, opcoes)
+        if opcoes.comando == "paguei-qual":
+            return paguei_qual.comando(raiz, opcoes)
         if opcoes.comando == "releitura":
             return releitura.comando(raiz, opcoes)
         if opcoes.comando == "apagar-a-pedido":
