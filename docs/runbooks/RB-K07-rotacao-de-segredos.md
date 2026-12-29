@@ -356,7 +356,7 @@ na fila e repete-se. As ligações de fotografias já assinadas com o par antigo
 
 ### 3.16 Os *tokens* do Chatwoot
 
-- **`chatwoot_platform_token`:** `trocar`, e a seguir o `atendimento`, que dá o novo ao Chatwoot.
+- **`chatwoot_platform_token`:** `trocar`, e a seguir o `atendimento` (em produção, o `release prod atendimento`), que dá o novo ao Chatwoot.
 - **`chatwoot_bot_token`, `chatwoot_user_token`, `chatwoot_bot_secret`, por loja:** geram-se no Chatwoot e guardam-se pela ordem
   de [`atendimento-de-uma-loja.md`](atendimento-de-uma-loja.md): **primeiro o cofre, depois a ligação**. Ao contrário, a passagem
   a uma pessoa pára.
