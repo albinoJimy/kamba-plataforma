@@ -93,6 +93,7 @@ import {
 } from "../src/lote/processo.ts";
 import { EnvSecretProvider, SecretAusenteError } from "@kamba/core-ts/secrets";
 import { MetricaDoSemDono, semDonoDoCofre } from "../src/lote/cofre.ts";
+import { portasDosApagamentos } from "../src/lote/apagamentos.ts";
 import { conversasDoAtendimento, MetricaDasConversas, SQL_REGISTAR_A_PURGA } from "../src/lote/conversas.ts";
 import { politicaCorrente } from "@kamba/core-ts/screening";
 import { SQL_REGISTO_LOJAS, voltaDoRegisto } from "../src/lote/segunda_pessoa.ts";
@@ -1448,4 +1449,32 @@ test("KAM-564: uma conversa que a volta de ontem já devia ter levado conta como
   const r = await purgaDoChatwoot({ lojas: { a: { paradas: [DIAS(92.1)] } } });
   assert.deepEqual(r.apagadas, ["a:1"]);
   assert.match(r.exposicao, /^atendimento_purga_lojas_em_falta 1$/m);
+});
+
+const CHAVE_DO_CONTACTO = `kek-ensaio:${Buffer.alloc(32, 7).toString("base64")}`;
+const APAGAR_LIGADA = { KAMBA_APAGAR_A_PEDIDO: "ligada", KAMBA_CHATWOOT_URL: "http://chatwoot.ensaio" };
+
+async function portasDoApagar(ambiente: "staging" | "prod", env: Record<string, string>, semIdentidade = false) {
+  const vistos: unknown[] = [];
+  const ver = (l: object) => void vistos.push("error_code" in l ? l.error_code : (l as { outcome?: string }).outcome);
+  const portas = await portasDosApagamentos({
+    lote: {} as never, app: {} as never, identidades: semIdentidade ? null : ({} as never),
+    base: { get: async () => "x" } as never, armazenamento: () => ({ delete: async () => {} }) as never, ambiente,
+    env: { KAMBA_ENV: ambiente, KAMBA_SECRET_KEK_CONTACT_DEK: CHAVE_DO_CONTACTO, ...env }, log: { info: ver, warn: ver, error: ver } as never,
+  });
+  return { portas, vistos };
+}
+
+test("KAM-576: só a palavra «ligada» a liga, e o que falta diz-se pelo nome", async () => {
+  for (const valor of ["", "desligada", "1", "true", "Ligada"]) {
+    assert.deepEqual(await portasDoApagar("staging", { ...APAGAR_LIGADA, KAMBA_APAGAR_A_PEDIDO: valor }), { portas: null, vistos: ["apagamento_desligado"] });
+  }
+  assert.deepEqual((await portasDoApagar("staging", { ...APAGAR_LIGADA, KAMBA_CHATWOOT_URL: "" })).vistos, ["sem_chatwoot"]);
+  assert.deepEqual((await portasDoApagar("staging", APAGAR_LIGADA, true)).vistos, ["sem_identidade"]);
+});
+
+test("KAM-576: em produção não apaga sem o registo de fora; em staging apaga e di-lo", async () => {
+  const semFora = await portasDoApagar("staging", APAGAR_LIGADA);
+  assert.equal(semFora.portas?.fora, null);
+  assert.deepEqual(await portasDoApagar("prod", APAGAR_LIGADA), { portas: null, vistos: ["sem_registo_fora"] });
 });

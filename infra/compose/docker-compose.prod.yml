@@ -1484,6 +1484,17 @@ services:
       # KAM-564: as conversas do Chatwoot paradas ha mais de 90 dias. **Desligada em producao**: apagar nao se desfaz, e
       # so a ordem do fundador a liga. Desligada, a `atendimento_purga_ligada` fica a 0.
       KAMBA_PURGA_DO_CHATWOOT: desligada
+      # KAM-576: o pedido de apagamento de um cliente aplica-se aos seis sitios. **Desligada em producao**: so a ordem do
+      # fundador a liga, junto com a KAMBA_IDENTIFICACAO_DO_CLIENTE, que e quem aceita o pedido.
+      KAMBA_APAGAR_A_PEDIDO: desligada
+      # O registo dos apagamentos, fora do servidor (KAM-576): sem fornecedor (KAM-575) fica vazio, e a
+      # `apagamento_registo_fora` a 0. Em producao, sem ele nao se apaga nada.
+      KAMBA_COPIA_STORAGE_ENDPOINT: ${KAMBA_COPIA_STORAGE_ENDPOINT:-}
+      KAMBA_COPIA_STORAGE_BUCKET: ${KAMBA_COPIA_STORAGE_BUCKET:-}
+      KAMBA_COPIA_STORAGE_REGION: ${KAMBA_COPIA_STORAGE_REGION:-}
+      KAMBA_COPIA_STORAGE_DESTINO_COUNTRY: ${KAMBA_COPIA_STORAGE_DESTINO_COUNTRY:-}
+      KAMBA_COPIA_STORAGE_DESTINO_PROVIDER: ${KAMBA_COPIA_STORAGE_DESTINO_PROVIDER:-}
+      KAMBA_COPIA_STORAGE_DESTINO_APD_REF: ${KAMBA_COPIA_STORAGE_DESTINO_APD_REF:-}
       # KAM-530: um registo aprovado chega a loja. **Desligada em producao**: so a ordem do fundador a liga. Desligada,
       # conta quem espera e da alerta. A mensalidade do plano, em USD, fixa o tecto de IA da loja: sem ela nao se cria.
       KAMBA_PROVISIONAMENTO: desligado
@@ -1549,6 +1560,9 @@ services:
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
       KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
       KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
+      # KAM-576: a chave do armazem de fora do servidor. Vazia ate haver fornecedor (KAM-575).
+      KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_COPIA_STORAGE_ACCESS_KEY_ID:-}
+      KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_COPIA_STORAGE_SECRET_ACCESS_KEY:-}
       KAMBA_SECRET_ONBOARDING_LOTE_TOKEN: ${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?o cofre entrega a credencial da rota interna do lote}
     entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
     volumes:

@@ -30,10 +30,15 @@ export const guardarDado: Tratador = async (ctx, corpo, deps) => {
   return await deps.clientes.guardar(ctx, contactId, campo, resposta);
 };
 
-/** `POST /internal/delete-customer-details`: tudo, ou só as observações por prender. */
+/**
+ * `POST /internal/delete-customer-details`: só as observações por prender.
+ *
+ * KAM-576: a ficha inteira deixou de sair por aqui. Apagava-se sem ver a retenção legal nem a encomenda por entregar;
+ * agora apaga-a o `onboarding-lote`, pelo pedido.
+ */
 export const apagarDados: Tratador = async (ctx, corpo, deps) => {
   if (deps.clientes === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
-  const { contact_id: contactId, so_observacoes: so = false } = corpo;
-  if (typeof contactId !== "string" || typeof so !== "boolean") return CORPO_INVALIDO;
-  return await deps.clientes.apagar(ctx, contactId, so);
+  const { contact_id: contactId, so_observacoes: so } = corpo;
+  if (typeof contactId !== "string" || so !== true) return CORPO_INVALIDO;
+  return await deps.clientes.largarObservacoes(ctx, contactId);
 };

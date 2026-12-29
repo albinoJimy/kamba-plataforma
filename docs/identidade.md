@@ -318,6 +318,11 @@ O `contact_id` fica: as encomendas e o *ledger* referem-no (`docs/tecnica/06`
 mesmo BSUID resolve para um contacto **novo**. É idempotente, e apagar um
 contacto absorvido numa fusão apaga quem o absorveu: o titular é a mesma pessoa.
 
+Chama-a, desde o KAM-576, a volta dos apagamentos do `onboarding-lote`, a partir do pedido do
+cliente. Não vê a retenção legal nem as encomendas por acabar: isso é de quem a chama, e nenhum
+outro serviço o deve fazer. Os prazos dos ficheiros também já não são dela: apaga-os a mesma volta,
+menos os comprovativos de pagamento.
+
 O ticket pedia «substitui `lookup_hmac` por valor aleatório». Com o HMAC em
 `contact_endpoints` (§7), a linha desaparece e não há valor a substituir: o
 efeito é o mesmo, pelo caminho mais curto. A caixa desse critério fica por
@@ -441,3 +446,4 @@ if (evento !== null) await emitir(evento);
 | 1.4 | Dezembro 2026 | KAM-394: o dono pode ver por inteiro um número que o cliente deixou, com acção própria no `audit_log` (§2), por decisão do fundador de 2026-12-24. | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | KAM-395: a `platform.delivery_addresses`, cifrada com a DEK do contacto (§2). **Proposta.** | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | KAM-384: apagar um contacto acaba o prazo das imagens dele (§2). **Proposta.** | Equipa KAMBÁ |
+| 1.7 | Dezembro 2026 | KAM-576: quem chama o `eraseContact`, e apagar um contacto já não mexe no prazo das imagens (§6). **Proposta.** | Equipa KAMBÁ |

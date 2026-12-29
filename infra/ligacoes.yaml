@@ -249,6 +249,9 @@ aberturas:
     quantas: 2
   - ficheiro: services/onboarding-web/src/provisionamento/processo.ts
     quantas: 1
+  # Depois de repor uma copia, com os servicos parados (KAM-576): cabe no que eles largaram, e nao conta em cima.
+  - ficheiro: services/onboarding-web/src/reaplicar_apagamentos.ts
+    quantas: 3
   - ficheiro: services/onboarding-web/src/server.ts
     quantas: 1
   - ficheiro: services/pay/src/sandbox_real.ts

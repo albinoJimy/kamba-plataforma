@@ -12,7 +12,7 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    activacao_da_loja, ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
+    activacao_da_loja, ajuda_na_pesquisa, apagar_a_pedido, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
     canais, cartao_da_loja, catalogo_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, conta_confirmada, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
@@ -160,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
     e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
     jornada.argumentos(e)
     r = comandos.add_parser("releitura", help="a tarefa que rele os conteudos, com o classificador verdadeiro, em staging, no no: medicao, nao gate (KAM-499)")
+    jornada.argumentos(r)
+    r = comandos.add_parser("apagar-a-pedido", help="o pedido de apagamento de um cliente, nos seis sitios, em staging, no no: medicao, nao gate; apaga (KAM-576)")
     jornada.argumentos(r)
     r = comandos.add_parser("purga-das-conversas", help="o conteudo com mais de 90 dias sai, em staging, no no: medicao, nao gate; apaga (KAM-564)")
     jornada.argumentos(r)
@@ -329,6 +331,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return expirados_juntos.comando(raiz, opcoes)
         if opcoes.comando == "releitura":
             return releitura.comando(raiz, opcoes)
+        if opcoes.comando == "apagar-a-pedido":
+            return apagar_a_pedido.comando(raiz, opcoes)
         if opcoes.comando == "purga-das-conversas":
             return purga_das_conversas.comando(raiz, opcoes)
         if opcoes.comando == "fichas-juntas":

@@ -10,7 +10,8 @@ dos dados mede-o a `pagamento`, que os da antes de comecar.
 4. «Usar este número»: o carrinho volta com o botao dele, sem encomenda;
 5. o nome nao esta na conversa guardada do AGR nem nos registos do `agr` e do `com`;
 6. o COM diz que ja nao falta nada: na compra seguinte nao se pergunta outra vez;
-7. «apaguem os meus dados», e o toque: a ficha fica vazia e o pedido de eliminacao fica registado.
+7. «apaguem os meus dados», e o toque: o pedido fica registado e a ficha espera que a conversa pare (KAM-576). Que ela sai
+   mede-o a `apagar-a-pedido`.
 
 `python -m k3s_staging --root .. dados-do-cliente --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -92,7 +93,7 @@ def medir_os_dados():
     r = tocar(cliente, r, "Apagar os dados")
     pedidos = int(um("/*q:direitos*/ SELECT count(*) FROM platform.dsar_requests WHERE contact_id = '%s';"
                      % cliente.contacto))
-    exigir("apaga e regista o pedido", ficha(cliente) == [] and pedidos == 1, "ficaram dados, ou nao ha pedido",
+    exigir("regista o pedido", len(ficha(cliente)) == 2 and pedidos == 1, "apagou a meio da conversa, ou nao ha pedido",
            reply_id=r["id"], ficha=ficha(cliente), pedidos=pedidos)
     if encomendas(cliente):
         raise Falhou("a medicao criou uma encomenda, e ela fica na loja de ensaio")

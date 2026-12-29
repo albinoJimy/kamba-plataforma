@@ -27,6 +27,10 @@
       "types": "./dist/storage/index.d.ts",
       "default": "./dist/storage/index.js"
     },
+    "./storage/registo_de_apagamentos": {
+      "types": "./dist/storage/registo_de_apagamentos.d.ts",
+      "default": "./dist/storage/registo_de_apagamentos.js"
+    },
     "./tenant_guard": {
       "types": "./dist/tenant_guard/index.d.ts",
       "default": "./dist/tenant_guard/index.js"
