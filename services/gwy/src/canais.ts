@@ -59,7 +59,7 @@
 
 import { timingSafeEqual } from "node:crypto";
 
-import { healthz } from "@kamba/core-ts";
+import { healthz, lerJsonAte } from "@kamba/core-ts";
 import { Hono } from "hono";
 import {
   EsNaoEV4Error,
@@ -173,6 +173,9 @@ function corpoDaResposta(t: Tentativa): Record<string, unknown> {
   };
 }
 
+/** O tecto do corpo desta rota, em octetos (*proposta*): quem a chama é o `onboarding-web`, com ids e um código da Meta. */
+const CORPO_MAXIMO_DOS_CANAIS = 64 * 1024;
+
 /** Monta a rota na app dada. Chamada pela `criarAppInterna` do `app.ts`. */
 export function montarCanais(
   app: Hono,
@@ -187,7 +190,9 @@ export function montarCanais(
 
     let entrada: ResultadoDoEs;
     try {
-      entrada = lerCorpo(await c.req.json());
+      const bruto = await lerJsonAte(c.req.raw, CORPO_MAXIMO_DOS_CANAIS);
+      if (bruto === undefined) throw new Error("corpo invalido");
+      entrada = lerCorpo(bruto);
     } catch (erro) {
       // Um corpo que não é JSON e um corpo sem os campos dão a mesma resposta: os
       // dois são «quem chamou não sabe o que esta rota recebe», e distingui-los
