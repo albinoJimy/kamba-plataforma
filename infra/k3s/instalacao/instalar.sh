@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Instala, ou confirma, o k3s num servidor do ambiente de validacao (KAM-271).
+# Instala, ou confirma, o k3s num servidor de `staging` (KAM-271) ou de `prod` (KAM-574).
 #
-#   instalar.sh --ambiente staging --config <no.env> --artefactos <pasta> [--juncao <pasta>]
+#   instalar.sh --ambiente staging|prod --config <no.env> --artefactos <pasta> [--juncao <pasta>]
 #
 # Corre como root em cada servidor. Aplicado outra vez sem nada ter mudado, nao
 # escreve nem reinicia nada, e acaba com `mudancas=0`. Sai com 3 quando recusa o
@@ -35,17 +35,19 @@ done
 
 # --- O ambiente, antes de tudo o resto --------------------------------------
 #
-# Tres sitios tem de dizer `staging`: a opcao, a configuracao e o
+# Tres sitios tem de dizer o mesmo, `staging` ou `prod`: a opcao, a configuracao e o
 # /etc/kamba/ambiente do servidor. Este ultimo escreve-o o `host-base` num host de
 # `prod`, e num servidor de `staging` escreve-o quem o entrega, a mao, antes: um
 # servidor sem marca pode ser qualquer um, e recusa-se. Nada se le nem se escreve
 # no servidor antes disto, a nao ser esses ficheiros.
 
-so_staging() { # <valor> <onde>
-  [ "$1" = staging ] || falhar "ambiente recusado: '${1:-vazio}' ($2); so staging" 3
+case "$AMBIENTE" in
+  staging|prod) ;;
+  *) falhar "ambiente recusado: '${AMBIENTE:-vazio}' (--ambiente); so staging ou prod" 3 ;;
+esac
+o_mesmo() { # <valor> <onde>
+  [ "$1" = "$AMBIENTE" ] || falhar "ambiente recusado: '${1:-vazio}' ($2); a opcao diz $AMBIENTE" 3
 }
-
-so_staging "$AMBIENTE" "--ambiente"
 [ -f "$CONFIG" ] || falhar "--config nao e um ficheiro" 2
 
 declare -A CFG=()
@@ -64,12 +66,12 @@ while IFS= read -r linha || [ -n "$linha" ]; do
 done < "$CONFIG"
 c() { printf '%s' "${CFG[$1]:-}"; }
 
-so_staging "$(c KAMBA_ENV)" "KAMBA_ENV da configuracao"
+o_mesmo "$(c KAMBA_ENV)" "KAMBA_ENV da configuracao"
 MARCA=${KAMBA_RAIZ_DE_ENSAIO:-}/etc/kamba/ambiente
 DITOS=""
 if [ -e "$MARCA" ]; then DITOS=$(sed -n 's/^KAMBA_ENV=//p' "$MARCA"); fi
-# Mais do que uma linha nao e `staging`: compara-se o texto inteiro.
-so_staging "$DITOS" "/etc/kamba/ambiente deste servidor"
+# Mais do que uma linha nao e nenhum dos dois: compara-se o texto inteiro.
+o_mesmo "$DITOS" "/etc/kamba/ambiente deste servidor"
 # A raiz de ensaio so serve para os ensaios da recusa, que nao passam daqui.
 [ -z "${KAMBA_RAIZ_DE_ENSAIO:-}" ] || falhar "KAMBA_RAIZ_DE_ENSAIO definida: paro antes de tocar no servidor" 4
 
@@ -175,7 +177,7 @@ while read -r local; do
 done < <(ss -Htnp state established | awk '/sshd/ {print $3}' | sort -u)
 M=/var/lib/rancher/k3s/server/manifests
 if [ -e $M/kamba-rota.yaml ] && [ -z "$(c KAMBA_DOMINIO)" ]; then
-  falhar "ha uma rota de entrada e a configuracao nao traz o dominio: apaga $M/kamba-rota.yaml e o Ingress entrada do kamba-staging, e corre outra vez" 2
+  falhar "ha uma rota de entrada e a configuracao nao traz o dominio: apaga $M/kamba-rota.yaml e o Ingress entrada do kamba-$AMBIENTE, e corre outra vez" 2
 fi
 
 # --- Os artefactos ----------------------------------------------------------
@@ -398,7 +400,7 @@ copiar "$AQUI/k3s.service" /etc/systemd/system/k3s.service 644 $REINICIO || true
 if [ "$PAPEL" = primeiro ]; then
   DIRECTORIO=$(c KAMBA_ACME_DIRECTORIO)
   preencher() {
-    sed -e "s|@DOMINIO@|$(c KAMBA_DOMINIO)|g" -e "s|@ACME_EMAIL@|$(c KAMBA_ACME_EMAIL)|g" \
+    sed -e "s|\"@AMBIENTE@\"|$AMBIENTE|g" -e "s|@AMBIENTE@|$AMBIENTE|g" -e "s|@DOMINIO@|$(c KAMBA_DOMINIO)|g" -e "s|@ACME_EMAIL@|$(c KAMBA_ACME_EMAIL)|g" \
       -e "s|@ACME_DIRECTORIO@|${DIRECTORIO:-https://acme-v02.api.letsencrypt.org/directory}|g" \
       -e "s|@IP_DO_REGISTO@|$(c KAMBA_IP_PRIVADO)|g" \
       -e "s|\"@PORTA_DA_ENTRADA@\"|$(c KAMBA_PORTA_DA_ENTRADA)|g" \

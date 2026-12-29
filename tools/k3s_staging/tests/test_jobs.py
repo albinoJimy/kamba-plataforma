@@ -63,9 +63,10 @@ class TestOInventario(unittest.TestCase):
         self.assertEqual(
             por_estado["agendado"],
             [NOME, "encomendas-sem-referencia", "lembretes", "indicadores", "reanalise-do-screening", "retencao-e-purga",
-             "verificacao-da-auditoria", "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"],
+             "particoes-dos-meses-seguintes", "verificacao-da-auditoria", "verificacao-dos-pagamentos", "anomalias-dos-pagamentos"],
         )
-        self.assertEqual(por_estado["dentro_de"], ["particoes-dos-meses-seguintes"])
+        # KAM-574: as particoes deixaram de viver dentro da purga, que em `prod` esta parada.
+        self.assertEqual(por_estado["dentro_de"], [])
         self.assertEqual(
             set(por_estado["ciclo_proprio"]),
             {
@@ -145,11 +146,10 @@ class TestOInventario(unittest.TestCase):
         self.assertEqual(len([a for a in varrer(mexido) if "o servico `nao-existe` nao tem manifesto" in a]), 7)
 
     def test_canario_dentro_de_um_job_que_nao_e_agendado(self):
-        mexido = [dataclasses.replace(j, dentro_de="expiracao-das-reservas") if j.estado == "dentro_de" else j
+        nome = next(j.nome for j in INVENTARIO if j.estado == "por_agendar")
+        mexido = [dataclasses.replace(j, estado="dentro_de", dentro_de="expiracao-das-reservas") if j.nome == nome else j
                   for j in INVENTARIO]
-        self.assertEqual(varrer(mexido), [
-            "particoes-dos-meses-seguintes: `expiracao-das-reservas` nao e um job agendado",
-        ])
+        self.assertEqual(varrer(mexido), [f"{nome}: `expiracao-das-reservas` nao e um job agendado"])
 
     def test_a_retencao_e_a_auditoria_como_o_fundador_decidiu(self):
         """2026-12-02, opcao A nas duas: a purga diaria com as particoes, e so o `verificar`."""

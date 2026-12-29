@@ -95,6 +95,7 @@ export const GUIAO_DO_TELEFONE = [
   "  if (id === 'pedir-antigo' && erro === 'campo') return 'Verifique o número: é o telemóvel que o dono usa hoje, e não o novo.';",
   "  if (id === 'confirmar-antigo' && erro === 'codigo') return textos.codigo + ' O número de agora é aquele com que entra hoje no painel.';",
   "  if (erro === 'limite' && id.indexOf('pedir') !== 0) return textos.muitas;",
+  "  if (erro === 'indisponivel' && id.indexOf('pedir') === 0) return 'Agora não conseguimos enviar códigos por SMS. Tente mais tarde, ou fale com a KAMBÁ.';",
   "  if (erro === 'sessao' && muda(id)) return textos.sessao + SE_JA_MUDOU;",
   "  return textos[erro] || 'Algo falhou a meio.' + RECARREGUE;",
   "}",

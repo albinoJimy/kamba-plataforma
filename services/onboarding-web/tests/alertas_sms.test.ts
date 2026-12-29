@@ -11,11 +11,11 @@ import { beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { EnvSecretProvider } from "@kamba/core-ts/secrets";
-import type { MotivoDaKassala } from "@kamba/core-ts/sms";
+import { EnvioDeSmsPorEscolherError, type MotivoDaKassala } from "@kamba/core-ts/sms";
 
 import { criarApp } from "../src/alertas/processo.ts";
 import { NOME, A_PISCAR_MS, JANELA_MS, LEMBRAR_MS, TECTO_POR_ALERTA, TECTO_TOTAL } from "../src/alertas/regras.ts";
-import { montarEnvio } from "../src/alertas_sms.ts";
+import { envioDeProducao, montarEnvio } from "../src/alertas_sms.ts";
 
 const INICIO = Date.parse("2026-12-27T11:05:30Z");
 const MINUTO = 60_000;
@@ -310,12 +310,26 @@ describe("o arranque", () => {
     assert.equal(typeof (await montarEnvio(cofre({ ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001, 900000002" }), {})), "function");
   });
 
-  it("em `prod`, e sem ambiente, sai com 1", () => {
+  it("em `prod` desligado arranca sem mandar; ligado e completo manda; sem escolha ou incompleto recusa", async () => {
+    const completo = { ...CHAVE, KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: "900000001", KAMBA_SMS_ENVIO: "ligado", KAMBA_SMS_PROVIDER: "kassala", KAMBA_SMS_SUBPROCESSADOR_ESTADO: "autorizado" };
+    assert.equal(await envioDeProducao({ KAMBA_SMS_ENVIO: "desligado" }), null);
+    assert.equal(typeof (await envioDeProducao(completo)), "function");
+    for (const falta of ["KAMBA_SMS_ENVIO", "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS", "KAMBA_SMS_PROVIDER", "KAMBA_SMS_SUBPROCESSADOR_ESTADO"]) {
+      await assert.rejects(envioDeProducao({ ...completo, [falta]: "" }), Error, falta);
+    }
+    await assert.rejects(envioDeProducao({ ...completo, KAMBA_SMS_PROVIDER: "outro" }), EnvioDeSmsPorEscolherError);
     const entrada = fileURLToPath(new URL("../src/alertas_sms.ts", import.meta.url));
-    for (const KAMBA_AMBIENTE of ["prod", "dev", ""]) {
+    const r = spawnSync(process.execPath, [entrada], { env: { PATH: process.env["PATH"] ?? "", KAMBA_AMBIENTE: "prod" }, encoding: "utf8", timeout: 20_000 });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout + r.stderr, /alertas_por_sms_recusado/);
+  });
+
+  it("fora de `staging` e de `prod` sai com 1", () => {
+    const entrada = fileURLToPath(new URL("../src/alertas_sms.ts", import.meta.url));
+    for (const KAMBA_AMBIENTE of ["dev", ""]) {
       const r = spawnSync(process.execPath, [entrada], { env: { ...process.env, KAMBA_AMBIENTE }, encoding: "utf8", timeout: 20_000 });
       assert.equal(r.status, 1);
-      assert.match(r.stdout + r.stderr, /alertas_por_sms_so_em_staging/);
+      assert.match(r.stdout + r.stderr, /alertas_por_sms_so_em_staging_e_prod/);
     }
   });
 });

@@ -8,12 +8,12 @@ items:
   - apiVersion: v1
     kind: Namespace
     metadata:
-      name: kamba-staging
+      name: kamba-@AMBIENTE@
   - apiVersion: networking.k8s.io/v1
     kind: Ingress
     metadata:
       name: entrada
-      namespace: kamba-staging
+      namespace: kamba-@AMBIENTE@
       annotations:
         cert-manager.io/cluster-issuer: kamba-http
         traefik.ingress.kubernetes.io/router.entrypoints: websecure

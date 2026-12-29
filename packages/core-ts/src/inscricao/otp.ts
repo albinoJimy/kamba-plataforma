@@ -57,6 +57,7 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
 import { CodigoOtp } from "../sms/codigo.ts";
+import { SmsError } from "../sms/contrato.ts";
 
 import type {
   Alerta,
@@ -244,7 +245,17 @@ export class Otp {
     return naJanela >= this.enviosPorJanela ? "frequencia" : null;
   }
 
+  /**
+   * Os códigos podem sair? Quem responde o mesmo a um telefone que existe e a um que não existe pergunta-o antes de
+   * procurar: com o envio desligado, «se o número tiver painel, recebe um código» era mentira (KAM-574).
+   */
+  get disponivel(): boolean {
+    return this.#provedor.disponivel ?? true;
+  }
+
   async enviar(onboardingId: string, telefone: Telefone): Promise<ResultadoDeEnvio> {
+    // Antes das quotas: um envio desligado não gasta a vez do telefone nem o orçamento do dia.
+    if (!this.disponivel) throw new SmsError("PROVIDER_DOWN", "desligado");
     const agora = this.#relogio();
     const chaveDoTelefone = CHAVES.envios(telefone.hmac);
 

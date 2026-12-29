@@ -1160,6 +1160,7 @@ function reentrada(): Reentrada {
   (r as { opcoes: OpcoesDaReentrada }).opcoes = {
     telefoneDoCaso: async (id: string) => (id === CASO_A ? telA : null),
     otp: {
+      disponivel: true,
       async enviar(id: string) {
         r.enviados.push(id);
         return { enviado: true as const, expiraEm: new Date(INICIO.getTime() + 300_000) };
@@ -1240,6 +1241,23 @@ test("KAM-545: reentrada — o numero novo guarda-se em todas as lojas do dono, 
     // Sem o numero guardado a sessao nascia revogada: o codigo nao sai.
     assert.deepEqual(re.enviados, falha ? [] : [CASO_A]);
   }
+});
+
+test("KAM-574: com o envio de SMS desligado, a reentrada di-lo, e o mesmo a um telefone com painel e a um sem", async () => {
+  const re = reentrada();
+  const procurados: string[] = [];
+  const m = montar({
+    reentrada: {
+      ...re.opcoes,
+      otp: { ...re.opcoes.otp, disponivel: false },
+      casosPorTelefone: async (hmac) => (procurados.push(hmac), []),
+    },
+  });
+  for (const telefone of [TELEFONE_A, TELEFONE_SEM_PAINEL]) {
+    const r = await m.app.fetch(post("/painel/codigo", { telefone }));
+    assert.deepEqual([r.status, await r.json()], [503, { erro: "indisponivel" }]);
+  }
+  assert.deepEqual([re.enviados, procurados], [[], []]);
 });
 
 test("KAM-190: reentrada — um telefone sem painel tem a mesma resposta, e o codigo da o mesmo 401", async () => {

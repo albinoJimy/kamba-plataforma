@@ -65,6 +65,7 @@ import {
   INTERVALO_DAS_24H_MS,
   voltaDasPassagensDoLote,
   voltaDosModos,
+  exigirEnvioDeSms,
   smsAoDono,
   voltaDoSms,
   registarVoltaDoOffboarding,
@@ -92,6 +93,7 @@ const log = instalar(SERVICE);
 
 async function principal(): Promise<void> {
   const config = lerConfiguracao(process.env);
+  await exigirEnvioDeSms(config.ambiente, process.env);
   const lote = new pg.Pool(opcoesDoConjunto(config.urlDoLote, "lote"));
   const app = new pg.Pool(opcoesDoConjunto(config.urlDaApp, "app"));
   // Uma ligação que a base corta (um reinício, o

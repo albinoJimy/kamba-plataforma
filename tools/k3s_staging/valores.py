@@ -46,7 +46,7 @@ CONFIGURACAO = STAGING.configuracao
 SEGREDO = STAGING.segredo
 #: Os nomes das chaves e uma versao que sobe quando um valor muda: tudo o que se le de fora do no.
 #: Ler o Secret, mesmo so para os nomes, traz o objecto inteiro pela API (achado da revisao).
-NOMES = "kamba-staging-valores-nomes"
+NOMES = STAGING.nomes_do_segredo
 #: Onde os valores aparecem dentro do contentor, um ficheiro por chave.
 PASTA = "/run/kamba/valores"
 #: O `--pais` e um dado; o endereco publico le-o o guiao do `Ingress`.
@@ -115,6 +115,10 @@ class Configuracao:
         self.do_no: dict[str, str] = {str(k): str(v) for k, v in (dados.get("do_no") or {}).items()}
         #: Os que o no gera e nenhum servico le, so um passo da base (o token do webhook do KAM-278).
         self.gerados: list[str] = [str(x) for x in dados.get("gerados") or []]
+        #: So em `prod` (KAM-574): o que se le do cluster sem ler o Secret, e os que o compose tem por opcionais e
+        #: sem os quais a pilha arranca e nao serve.
+        self.publicos: set[str] = {str(x) for x in dados.get("publicos") or []}
+        self.obrigatorios: set[str] = {str(x) for x in dados.get("obrigatorios") or []}
         #: Os que entram cifrados com a KEK da loja (KAM-296): nome -> {de, no, pasta, tenant}.
         cifrados = dados.get("cifrados") or {}
         if not isinstance(cifrados, dict) or not all(isinstance(c, dict) for c in cifrados.values()):
@@ -176,6 +180,8 @@ class Classificacao:
         self.exigidas = {(s, v) for s, v in aplicar.exigidas_em_prod(raiz)}
         #: nome -> (tipo, argumento), so para os que vao ao Secret.
         self.base: dict[str, tuple[str, str]] = {}
+        #: Os do cofre sem os quais algum servico ou passo nao arranca (KAM-574). So em `prod`.
+        self.obrigatorios: set[str] = set(configuracao.obrigatorios)
         for servico in servicos.values():
             for chave, modelo in _do_molde(servico):
                 for achado in _INTERPOLACAO.finditer(modelo):
@@ -230,6 +236,8 @@ class Classificacao:
         composto = compostos(nome) if exigida else None
         if composto is None:
             self.base[nome] = ("cofre", "")
+            if exigida:
+                self.obrigatorios.add(nome)
             return
         for dentro in _INTERPOLACAO.finditer(composto):
             self._classificar(dentro["nome"], True)
@@ -619,10 +627,16 @@ def correr_no_no(transporte: list[str], texto: str, tempo: float = 600, em_direc
     return r.returncode
 
 
-def transporte_ssh(destino: str, chave: Path, doppler: bool = False) -> list[str]:
+def transporte_ssh(destino: str, chave: Path, doppler: bool = False, conhecido: bool = False) -> list[str]:
+    """`conhecido`: so um servidor cuja chave ja esta no `known_hosts`, diga o que disser o `~/.ssh/config` (KAM-574)."""
+    if destino.startswith("-"):
+        from .aplicar import Recusado
+
+        raise Recusado("o destino do ssh nao comeca por `-`")
     # Com o Doppler, as chaves de terceiros chegam ao guiao pelo ambiente do no.
     remoto = "doppler run -- python3 -" if doppler else "python3 -"
-    return ["ssh", "-i", str(chave), "-o", "BatchMode=yes", "-o", "ServerAliveInterval=30", destino, remoto]
+    return ["ssh", "-i", str(chave), "-o", "BatchMode=yes", "-o", "ServerAliveInterval=30",
+            *(["-o", "StrictHostKeyChecking=yes"] if conhecido else []), destino, remoto]
 
 
 def comando(raiz: Path, opcoes, servicos: Mapping[str, fonte.Servico] | None = None,

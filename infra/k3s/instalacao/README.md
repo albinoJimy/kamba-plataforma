@@ -1,15 +1,16 @@
-# A instalação do k3s de `staging`
+# A instalação do k3s
 
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — instalação do k3s do ambiente de validação |
-| Versão | 1.2 |
+| Versão | 1.3 |
 | Data | Dezembro de 2026 |
 | Ticket | KAM-271 (EPIC-08) |
 | Documento-fonte | [`../../../docs/adr/ADR-L013-ambiente-de-validacao.md`](../../../docs/adr/ADR-L013-ambiente-de-validacao.md) |
 
-Um k3s de três ou mais nós, em servidores do fundador, **só para `staging`**. Os servidores e o domínio ainda
-não chegaram. O que está aqui correu em três nós descartáveis (§6) e em nenhum servidor verdadeiro.
+Um k3s de três ou mais nós, em servidores do fundador, para `staging` e, desde o KAM-574, também para `prod`,
+cada um no seu servidor. O de produção ainda não existe; o que se instala por cima dele está em
+[`instalar-producao.md`](../../../docs/runbooks/instalar-producao.md). O que está aqui correu em três nós descartáveis (§6) e em nenhum servidor verdadeiro.
 
 ## 1. O que há
 
@@ -40,7 +41,7 @@ não chegaram. O que está aqui correu em três nós descartáveis (§6) e em ne
   porta for.
 - O piso do ADR-L013 (d): três nós de 8 vCPU e 16 GB. O primeiro servidor é um só, de 8 vCPU e 23 GiB.
 - O relógio certo: o TLS e o etcd dependem dele.
-- **A marca:** `/etc/kamba/ambiente` com a linha `KAMBA_ENV=staging`, escrita à mão por quem entrega o servidor. Sem
+- **A marca:** `/etc/kamba/ambiente` com a linha `KAMBA_ENV=staging` ou `KAMBA_ENV=prod`, escrita à mão por quem entrega o servidor. Sem
   ela o `instalar.sh` recusa.
 - Nada mais a correr: com outro Kubernetes no servidor, ou com o `nftables.service` da distribuição ligado, recusa.
   Um k3s anterior desinstala-se antes com o `k3s-uninstall.sh` dele.
@@ -77,7 +78,7 @@ registo e a CA, e os outros apontam para ele.
 
 | O quê | Código |
 |---|---|
-| `--ambiente`, o `KAMBA_ENV` da configuração ou o `/etc/kamba/ambiente` do servidor diferentes de `staging`, ou o último em falta. É o ficheiro que o `host-base` escreve num *host* de `prod` | 3 |
+| `--ambiente`, o `KAMBA_ENV` da configuração ou o `/etc/kamba/ambiente` do servidor que não digam os três o mesmo, `staging` ou `prod`, ou o último em falta. É o ficheiro que o `host-base` escreve num *host* de `prod` | 3 |
 | Configuração em falta, desconhecida, repetida ou inválida. O ficheiro lê-se, não se executa | 2 |
 | Sem rede privada; ou a rota por omissão, ou um endereço público, numa interface que não está em `KAMBA_IFS_PUBLICAS` | 2 |
 | Outro Kubernetes, outro k3s, ou o `nftables.service` ligado | 1 |
@@ -132,7 +133,7 @@ primeiro servidor). Uma CA que não se valide a si própria refaz-se.
 
 - **Entrada:** Traefik no servidor com `KAMBA_ENTRADA=sim`, nas portas do HTTPS e do HTTP que vêm da configuração.
   Encaminha o domínio, só pelo HTTPS, para o `proxy-tls` da pilha (KAM-272), que decide que caminhos passam; pela
-  porta do HTTP só passa o desafio do cert-manager. Lê `Ingress` e `Secret`, e só no `kamba-staging`; fora dele só lê
+  porta do HTTP só passa o desafio do cert-manager. Lê `Ingress` e `Secret`, e só no espaço da pilha (`kamba-staging` ou `kamba-prod`); fora dele só lê
   os nós e as `IngressClass`. Sem domínio não há rota nem pedido de certificado.
 - **Certificado:** o cert-manager v1.21.3, com um `ClusterIssuer` ACME por HTTP-01 pelo Traefik (decisão do fundador
   de 2026-12-02). A conta ACME pode vir de uma chave preservada (`KAMBA_ACME_CONTA`, um ficheiro fora do repositório
@@ -167,3 +168,4 @@ portas vindo da Internet. Isso mediu-se no primeiro servidor do fundador (§9 do
 | 1.0 | Dezembro de 2026 | Primeira versão (KAM-271) | Executor do KAM-271 |
 | 1.1 | Dezembro 2026 | O primeiro servidor: um nó só (`KAMBA_NOS=1`), o cert-manager por HTTP-01, cgroup v2, e a CA do registo feita com configuração própria | Executor do KAM-271 |
 | 1.2 | Dezembro 2026 | O portão das decisões de pagamento, `acesso-de-excepcao.sh` | KAM-484 (redigido por agente) |
+| 1.3 | Dezembro 2026 | O `instalar.sh` aceita `prod`: a opção, a configuração e a marca do servidor têm de dizer o mesmo | Equipa KAMBÁ (redigido por agente) |

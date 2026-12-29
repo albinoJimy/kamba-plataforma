@@ -164,6 +164,14 @@ novas». **Corre no gate 8**, antes do `make ci-8`, por decisão do fundador de
 que toque `db/migrations/` ou `tools/release/`, e em `main` antes de mover a etiqueta
 `staging`.
 
+**Em produção, uma `contract` diz também depois de que revisão** (KAM-574): `depois_de = "NNNN"`, a primeira revisão que
+saiu numa versão **cujo código já não usa o que ela tira**. Não é a que trouxe o substituto, se o código ainda lia o antigo
+nessa altura: isso ninguém o confere por máquina, e escreve-o quem escreve a `contract`. O `release prod` compara as revisões da versão instalada com as da nova, e só deixa passar uma
+`contract` cuja `depois_de` a instalada já tenha: sem isso, a reversão automática punha de volta código que lia uma
+coluna que já não existe. Sem `depois_de`, recusa. Uma `expand` em que se
+veja `DROP COLUMN`, `DROP TABLE`, `RENAME` ou `SET NOT NULL` também recusa. Uma revisão que já lá está não se confere. **O gate 8 não a exige**: exigi-la
+aos PRs era mudar o gate, e isso é decisão do fundador.
+
 ## Revisões
 
 | Revisão | Ticket | O que faz |

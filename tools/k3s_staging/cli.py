@@ -14,7 +14,7 @@ from kamba_yaml import YamlSubsetError
 from . import (
     activacao_da_loja, ajuda_na_pesquisa, aplicar, aprovacao_do_dono, assistente_no_painel, atendimento, avisos_ao_dono, avisos_da_meta, avisos_fora_das_24h,
     avisos_guardados, avisos_por_sms,
-    canais, cartao_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, conta_confirmada, consulta, conversa,
+    canais, cartao_da_loja, cancelar, cancelar_encomenda, carrinho, carrinho_guardado, codigo_do_artigo, cofre, conta_confirmada, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, encomenda_incerta, encomendas_de_ensaio, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, gestao, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
     lint,
@@ -37,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     aplicar.argumentos(a)
     s = comandos.add_parser("segredos", help="gera no no os segredos internos de staging, sem os trazer de la")
     valores.argumentos(s)
+    cofre.argumentos(comandos.add_parser("valores-de-prod", help="os valores de producao, do cofre para o cluster (KAM-574)"))
     t = comandos.add_parser("atendimento", help="a platform app e a conta da loja no Chatwoot, no no (KAM-333)")
     atendimento.argumentos(t)
     j = comandos.add_parser("jornada", help="a jornada do cliente contra o staging real, no no: o gate G2 (KAM-351)")
@@ -201,6 +202,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return 0
         if opcoes.comando == "segredos":
             return valores.comando(raiz, opcoes)
+        if opcoes.comando == "valores-de-prod":
+            return cofre.comando(raiz, opcoes)
         if opcoes.comando == "atendimento":
             return atendimento.comando(raiz, opcoes)
         if opcoes.comando == "jornada":

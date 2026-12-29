@@ -78,7 +78,7 @@ export interface OpcoesDosDocumentosDoDono {
 /** O que a app acrescenta: por onde o dono volta, e se há para onde o mandar a seguir. */
 export interface ContextoDosDocumentos {
   readonly registo: Pick<Registo, "voltar" | "podeConferirVolta" | "concluirOtp" | "desafioPara" | "casoDaSessao">;
-  readonly otp: Pick<Otp, "verificar">;
+  readonly otp: Pick<Otp, "disponivel" | "verificar">;
   readonly proxiesDeConfianca?: number | undefined;
   /** O passo guiado do número está montado (KAM-093). */
   readonly ligar: boolean;
@@ -180,7 +180,8 @@ export function rotasDosDocumentosDoDono(o: OpcoesDosDocumentosDoDono, x: Contex
     if (c.req.header("content-type") !== "application/json") return c.json({ erro: "pedido" }, 415);
     const corpo = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
     const chave = o.anelDaAssinatura[0];
-    if (!(chave instanceof Uint8Array)) return c.json({ erro: "indisponivel" }, 503);
+    // Com o envio desligado, «enviámos um código» era mentira (KAM-574). Antes de procurar o NIF: a resposta é a mesma.
+    if (!(chave instanceof Uint8Array) || !x.otp.disponivel) return c.json({ erro: "indisponivel" }, 503);
     try {
       const { onboardingId, envio } = await x.registo.voltar({
         nif: corpo["nif"],

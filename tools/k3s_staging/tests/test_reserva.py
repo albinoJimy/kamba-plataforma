@@ -308,7 +308,8 @@ class TestCli(unittest.TestCase):
         self.assertEqual((saiu, pedidos, medido.call_count), (0, [], 1))
 
     def test_todas_as_outras_medicoes_reservam(self) -> None:
-        self.assertEqual(reserva_cli.SEM_RESERVA, {"aplicar", "segredos", "atendimento", "instalacao", "reserva", "lote"})
+        self.assertEqual(reserva_cli.SEM_RESERVA, {"aplicar", "segredos", "atendimento", "instalacao", "reserva", "lote",
+                                                   "valores-de-prod"})
         self.assertTrue(reserva_cli.pede_reserva(argparse.Namespace(comando="uma-nova", ssh="no")))
         self.assertFalse(reserva_cli.pede_reserva(argparse.Namespace(comando="gerar")))
 
