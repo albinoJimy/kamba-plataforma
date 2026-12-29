@@ -8,8 +8,13 @@
  *
  *     alvo aceso de novo     um SMS, com os que acenderam juntos
  *     ainda aceso            outro ao fim de `LEMBRAR_MS`, com todos os acesos
- *     resolvido e outra vez  só depois de `A_PISCAR_MS`; o Alertmanager volta a chamar, e então sai
- *     todos resolvidos       um SMS, se ainda sobrar lugar para o próximo aceso
+ *     todos resolvidos       um SMS ao fim de `ESPERAR_MS`, se ainda sobrar lugar para o próximo aceso
+ *     volta antes disso      nada: é o mesmo incidente, e quem o recebeu nunca soube que tinha acabado
+ *     volta depois disso     um SMS, mas só `A_PISCAR_MS` depois do último; o Alertmanager volta a chamar, e então sai
+ *
+ * A espera existe porque uma instalação tira as séries do Prometheus por uns minutos (KAM-578): o alerta apaga-se e volta sem
+ * nada ter mudado, e cada volta custava dois SMS e metade do tecto dele. O preço é este: um incidente novo do mesmo alvo, a
+ * menos de `ESPERAR_MS` do fim do anterior, passa por ele e só o lembrete o diz.
  *
  * Os tectos são do alerta e do total, e contam 24 horas corridas, e não o dia: um dia novo à meia-noite dava o dobro
  * numa noite má. O último lugar é sempre de um alerta aceso, e o SMS diz que é o último.
@@ -18,8 +23,9 @@
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
 
-/** As cinco são *proposta*. */
+/** As seis são *proposta*. */
 export const LEMBRAR_MS = 12 * HORA;
+export const ESPERAR_MS = 15 * MINUTO;
 export const A_PISCAR_MS = 30 * MINUTO;
 export const JANELA_MS = 24 * HORA;
 export const TECTO_POR_ALERTA = 4;
@@ -27,8 +33,12 @@ export const TECTO_TOTAL = 12;
 
 export interface Grupo {
   readonly aceso: boolean;
+  /** Apagou-se, e ainda nenhum SMS o disse. */
+  readonly porDizer: boolean;
   /** Quando saiu o último SMS que falou deste alvo aceso. */
   readonly ultimo: number;
+  /** A última vez que se soube dele aceso: a última chamada, ou a hora a que se apagou. */
+  readonly visto: number;
 }
 
 /** O que se guarda entre reinícios. A chave de um envio é o alerta com o componente dele; a de um grupo leva também o alvo. */
@@ -53,6 +63,8 @@ export interface Aviso {
   readonly aceso: boolean;
   /** Os acesos, ou os que se resolveram. Nunca vazio. */
   readonly alvos: readonly Alvo[];
+  /** Os que se resolveram com outros ainda acesos. */
+  readonly idos: readonly Alvo[];
 }
 
 /** A forma dos nomes das nossas regras. Nada mais do que chega entra no texto: a rede `ops` tem processos que recebem a Internet. */
@@ -68,26 +80,32 @@ export function lerAviso(corpo: unknown): Aviso | null {
   if ((status !== "firing" && status !== "resolved") || !Array.isArray(alerts)) return null;
   const aceso = status === "firing";
   // Num grupo aceso vêm também os que já se resolveram.
-  const lidos = alerts.map(objecto).filter((a) => !aceso || a["status"] === "firing");
+  const todos = alerts.map(objecto);
+  const lidos = todos.filter((a) => !aceso || a["status"] === "firing");
   const etiquetas = objecto(lidos[0]?.["labels"]);
   if (etiquetas["severity"] !== "P1") return null;
   const nome = seForma(etiquetas["alertname"], NOME) ?? "alerta_sem_nome_conhecido";
   const chave = `${nome}|${seForma(etiquetas["componente"], /^[a-z][a-z_-]{0,39}$/) ?? ""}`;
-  const alvos = new Map<string, Alvo>();
-  for (const a of lidos) {
-    const { job, tipo } = objecto(a["labels"]);
-    const em = Date.parse(String(a[aceso ? "startsAt" : "endsAt"]));
-    const alvo = seForma(job ?? tipo, ALVO);
-    const daqui = `${chave}|${alvo ?? ""}`;
-    if (Number.isFinite(em)) alvos.set(daqui, { chave: daqui, nome: alvo, em: Math.max(em, alvos.get(daqui)?.em ?? em) });
-  }
-  return alvos.size === 0 ? null : { chave, nome, aceso, alvos: [...alvos.values()] };
+  const lerAlvos = (deles: typeof todos, hora: "startsAt" | "endsAt"): Alvo[] => {
+    const alvos = new Map<string, Alvo>();
+    for (const a of deles) {
+      const { job, tipo } = objecto(a["labels"]);
+      const em = Date.parse(String(a[hora]));
+      const alvo = seForma(job ?? tipo, ALVO);
+      const daqui = `${chave}|${alvo ?? ""}`;
+      if (Number.isFinite(em)) alvos.set(daqui, { chave: daqui, nome: alvo, em: Math.max(em, alvos.get(daqui)?.em ?? em) });
+    }
+    return [...alvos.values()];
+  };
+  const alvos = lerAlvos(lidos, aceso ? "startsAt" : "endsAt");
+  if (alvos.length === 0) return null;
+  return { chave, nome, aceso, alvos, idos: aceso ? lerAlvos(todos.filter((a) => a["status"] === "resolved"), "endsAt") : [] };
 }
 
 /** O estado sem o que já não conta. */
 export function podar(estado: Estado, agora: number): Estado {
   const envios = estado.envios.filter((e) => agora - e.em < JANELA_MS);
-  const grupos = Object.fromEntries(Object.entries(estado.grupos).filter(([, g]) => agora - g.ultimo < (g.aceso ? JANELA_MS : A_PISCAR_MS)));
+  const grupos = Object.fromEntries(Object.entries(estado.grupos).filter(([, g]) => g.aceso || g.porDizer ? agora - g.visto < JANELA_MS : agora - g.ultimo < A_PISCAR_MS));
   return { envios, grupos };
 }
 
@@ -100,49 +118,87 @@ export function noTecto(estado: Estado, agora: number): boolean {
   return envios.length >= TECTO_TOTAL || envios.some((e) => envios.filter((o) => o.chave === e.chave).length >= TECTO_POR_ALERTA);
 }
 
+const lugares = (estado: Estado, chave: string): number => Math.min(TECTO_POR_ALERTA - doAlerta(estado, chave), TECTO_TOTAL - estado.envios.length);
+
+/**
+ * O alvo aceso é o incidente que já se disse, e não outro.
+ *
+ * Um reinício do Prometheus ou do Alertmanager dá-lhe um início novo sem ele se ter apagado, e o Alertmanager só volta a
+ * chamar de 15 em 15 min: daí a folga maior enquanto está aceso. Passada ela, houve um silêncio que nos escondeu o
+ * resolvido, e é outro incidente.
+ */
+function continua(grupo: Grupo | undefined, a: Alvo): boolean {
+  // Depois de dito o fim, o que vier é novo.
+  if (grupo === undefined || !(grupo.aceso || grupo.porDizer)) return false;
+  return a.em - grupo.visto < (grupo.aceso ? A_PISCAR_MS : ESPERAR_MS);
+}
+
 export type Decisao =
   | { readonly enviar: true; readonly texto: string; readonly ditos: readonly Alvo[] }
   | { readonly enviar: false; readonly porque: "repetido" | "tecto" };
 
+/** Só para um aviso aceso. O resolvido espera, e quem o diz é o `porResolver`. */
 export function decidir(antes: Estado, aviso: Aviso, ambiente: string, agora: number): Decisao {
   const estado = podar(antes, agora);
   const { alvos } = aviso;
-  const sobram = Math.min(TECTO_POR_ALERTA - doAlerta(estado, aviso.chave), TECTO_TOTAL - estado.envios.length);
-  if (!aviso.aceso) {
-    // Quem não soube que acendeu não precisa de saber que apagou.
-    if (!doGrupo(estado, aviso.chave).some(([, g]) => g.aceso)) return { enviar: false, porque: "repetido" };
-    return sobram > 1 ? { enviar: true, texto: texto(aviso, alvos, ambiente, "resolvido"), ditos: [] } : { enviar: false, porque: "tecto" };
-  }
-  // Um silêncio no Alertmanager esconde-nos o resolvido: um início depois do último SMS é outro incidente.
-  const continua = (a: Alvo): boolean => (estado.grupos[a.chave]?.aceso ?? false) && a.em <= estado.grupos[a.chave]!.ultimo;
-  const passou = (a: Alvo): boolean => {
+  const porDizer = alvos.filter((a) => {
     const grupo = estado.grupos[a.chave];
-    return grupo === undefined || agora - grupo.ultimo >= (continua(a) ? LEMBRAR_MS : A_PISCAR_MS);
-  };
-  const porDizer = alvos.filter(passou);
+    return grupo === undefined || agora - grupo.ultimo >= (continua(grupo, a) ? LEMBRAR_MS : A_PISCAR_MS);
+  });
   if (porDizer.length === 0) return { enviar: false, porque: "repetido" };
+  const sobram = lugares(estado, aviso.chave);
   if (sobram < 1) return { enviar: false, porque: "tecto" };
-  const novos = porDizer.filter((a) => !continua(a));
+  const novos = porDizer.filter((a) => !continua(estado.grupos[a.chave], a));
   const ditos = novos.length > 0 ? novos : alvos;
-  return { enviar: true, texto: texto(aviso, ditos, ambiente, novos.length > 0 ? "novo" : "continua", sobram === 1), ditos };
+  return { enviar: true, texto: texto(aviso.nome, ditos, ambiente, novos.length > 0 ? "novo" : "continua", sobram === 1), ditos };
+}
+
+export interface Resolvido {
+  readonly chave: string;
+  /** `null` se um tecto o cala. */
+  readonly texto: string | null;
+}
+
+/** Um alerta com todos os alvos apagados há `ESPERAR_MS` e que ninguém disse que acabou, ou `null` se não há nenhum. */
+export function porResolver(antes: Estado, ambiente: string, agora: number): Resolvido | null {
+  const estado = podar(antes, agora);
+  const chaves = new Set(Object.entries(estado.grupos).filter(([, g]) => g.porDizer).map(([c]) => c.slice(0, c.lastIndexOf("|"))));
+  for (const chave of chaves) {
+    const grupos = doGrupo(estado, chave).map(([, g]) => g);
+    const fim = Math.max(...grupos.filter((g) => g.porDizer).map((g) => g.visto));
+    if (grupos.some((g) => g.aceso) || agora - fim < ESPERAR_MS) continue;
+    const nome = chave.slice(0, chave.indexOf("|"));
+    return { chave, texto: lugares(estado, chave) > 1 ? texto(nome, [{ chave, nome: null, em: fim }], ambiente, "resolvido") : null };
+  }
+  return null;
 }
 
 /** Depois de um SMS que saiu e falou destes alvos. */
 export function comEnvio(estado: Estado, aviso: Aviso, ditos: readonly Alvo[], agora: number): Estado {
-  const contado = comIncerto(estado, aviso, agora);
-  return { ...contado, grupos: { ...estado.grupos, ...Object.fromEntries(ditos.map((a) => [a.chave, { aceso: true, ultimo: agora }])) } };
+  const dito: Grupo = { aceso: true, porDizer: false, ultimo: agora, visto: agora };
+  return { ...comIncerto(estado, aviso.chave, agora), grupos: { ...estado.grupos, ...Object.fromEntries(ditos.map((a) => [a.chave, dito])) } };
 }
 
-/** Sem saber se saiu: conta para o tecto, e o alerta fica por avisar, para a chamada seguinte tentar outra vez. */
-export function comIncerto(estado: Estado, aviso: Aviso, agora: number): Estado {
-  return { ...estado, envios: [...estado.envios, { chave: aviso.chave, em: agora }] };
+/** Conta para o tecto e mais nada. Um aceso que não se sabe se saiu fica por avisar, para a chamada seguinte tentar outra vez. */
+export function comIncerto(estado: Estado, chave: string, agora: number): Estado {
+  return { ...estado, envios: [...estado.envios, { chave, em: agora }] };
 }
 
-/** Os alvos do alerta que já não vêm acesos ficam apagados, mesmo que nenhum SMS o diga: o próximo aceso é novo. */
-export function apagado(estado: Estado, aviso: Aviso): Estado {
-  const acesos = new Set(aviso.aceso ? aviso.alvos.map((a) => a.chave) : []);
-  const idos = doGrupo(estado, aviso.chave).filter(([chave, g]) => g.aceso && !acesos.has(chave));
-  return idos.length === 0 ? estado : { ...estado, grupos: { ...estado.grupos, ...Object.fromEntries(idos.map(([c, g]) => [c, { ...g, aceso: false }])) } };
+/** O fim deste alerta já se disse, ou já não se vai dizer: o próximo aceso é novo. */
+export function comFim(estado: Estado, chave: string): Estado {
+  return { ...estado, grupos: { ...estado.grupos, ...Object.fromEntries(doGrupo(estado, chave).map(([c, g]) => [c, { ...g, porDizer: false }])) } };
+}
+
+/** O que o aviso diz de cada alvo já dito: continua aceso, ou apagou-se. Um incidente novo só entra pelo `comEnvio`. */
+export function comVistos(estado: Estado, aviso: Aviso, agora: number): Estado {
+  const acesos = new Map(aviso.aceso ? aviso.alvos.map((a) => [a.chave, a]) : []);
+  const fins = new Map((aviso.aceso ? aviso.idos : aviso.alvos).map((a) => [a.chave, a.em]));
+  const mudados = doGrupo(estado, aviso.chave).flatMap(([chave, g]): [string, Grupo][] => {
+    const alvo = acesos.get(chave);
+    if (alvo !== undefined) return continua(g, alvo) ? [[chave, { ...g, aceso: true, porDizer: false, visto: agora }]] : [];
+    return g.aceso ? [[chave, { ...g, aceso: false, porDizer: true, visto: Math.min(fins.get(chave) ?? agora, agora) }]] : [];
+  });
+  return mudados.length === 0 ? estado : { ...estado, grupos: { ...estado.grupos, ...Object.fromEntries(mudados) } };
 }
 
 const RELOGIO = new Intl.DateTimeFormat("pt-PT", {
@@ -150,11 +206,11 @@ const RELOGIO = new Intl.DateTimeFormat("pt-PT", {
 });
 
 /** Só ASCII, e até 160 caracteres: com um acento, o SMS parte-se em dois e paga-se a dobrar. */
-function texto(aviso: Aviso, alvos: readonly Alvo[], ambiente: string, qual: "novo" | "continua" | "resolvido", ultimo = false): string {
+function texto(cru: string, alvos: readonly Alvo[], ambiente: string, qual: "novo" | "continua" | "resolvido", ultimo = false): string {
   const instantes = alvos.map((a) => a.em);
-  const p = Object.fromEntries(RELOGIO.formatToParts(aviso.aceso ? Math.min(...instantes) : Math.max(...instantes)).map((x) => [x.type, x.value]));
+  const p = Object.fromEntries(RELOGIO.formatToParts(Math.min(...instantes)).map((x) => [x.type, x.value]));
   const quando = `${p["day"]}/${p["month"]} ${p["hour"]}:${p["minute"]}`;
-  const nome = aviso.nome.replaceAll("_", " ");
+  const nome = cru.replaceAll("_", " ");
   if (qual === "resolvido") return `KAMBA ${ambiente}: resolvido as ${quando}: ${nome}.`;
   const primeiro = alvos.find((a) => a.nome !== null)?.nome;
   // Um ponto no meio de um nome pode virar uma ligação no telefone.

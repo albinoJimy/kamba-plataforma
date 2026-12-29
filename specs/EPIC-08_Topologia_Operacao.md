@@ -130,6 +130,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-569](tickets/KAM-569.md) | O disco do servidor de produção fica cifrado, com a base e a fila dentro | feature | M | P1 | KAM-105 |
 | [KAM-574](tickets/KAM-574.md) | Produção instala-se e repõe-se com um comando, com os valores a vir do cofre | feature | L | P0 | KAM-075, KAM-077, KAM-078, KAM-105 |
 | [KAM-575](tickets/KAM-575.md) | A cópia de segurança da base corre, avisa quando pára e restaura-se noutro servidor | feature | L | P0 | KAM-079, KAM-085, KAM-105 |
+| [KAM-578](tickets/KAM-578.md) | Um alerta grave que falha e volta durante uma instalação não gasta SMS | fix | S | P2 | KAM-527 |
 
 ---
 
