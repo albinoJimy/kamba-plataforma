@@ -20,7 +20,7 @@ from . import (
     lint,
     lote, menu, numerario, numero_da_loja, pagamento, passagem_com_motivo, passagem_falhada, passagem_por_configurar, pesquisa_por_descricao, pontos_na_conversa, preparacao, purga_das_conversas, reembolsos, registo_da_loja, registo_do_numero, releitura, reserva_cli, templates_da_loja,
     resposta_no_painel, retidos, revisao,
-    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, valores, variantes, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, sincronizacao_da_loja, stock, stock_por_ponto, sugestoes, textos_da_compra, textos_do_codigo, valores, variantes, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -172,6 +172,9 @@ def main(argv: list[str] | None = None) -> int:
     # O lote conhece as que se correm sozinhas, e mais nenhuma: uma medicao nova entra sem se escrever outra vez.
     medicoes = frozenset(n for n, sub in comandos.choices.items()
                          if "--ssh" in sub._option_string_actions and n not in reserva_cli.SEM_RESERVA)
+    # Fora do lote de proposito: so diz alguma coisa com SMS pagos, e corre-se com quem tem o telefone na mao.
+    c = comandos.add_parser("textos-do-codigo", help="que texto do codigo por SMS escapa a marca de spam, com `--a-serio`: medicao, nao gate (KAM-573)")
+    textos_do_codigo.argumentos(c)
     w = comandos.add_parser("lote", help="varias medicoes de seguida, com staging reservado e um so relatorio (KAM-470)")
     lote.argumentos(w)
     w.set_defaults(conhecidas=medicoes)
@@ -296,6 +299,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return retidos.comando(raiz, opcoes)
         if opcoes.comando == "carrinho-guardado":
             return carrinho_guardado.comando(raiz, opcoes)
+        if opcoes.comando == "textos-do-codigo":
+            return textos_do_codigo.comando(raiz, opcoes)
         if opcoes.comando == "textos-da-compra":
             return textos_da_compra.comando(raiz, opcoes)
         if opcoes.comando == "dados-do-cliente":
