@@ -111,11 +111,11 @@ contexto de outro cluster desta máquina, e nunca pelo `~/.kube/config`.
 ### Passar um servidor à entrada separada (KAM-581)
 
 Num servidor instalado antes do KAM-581, a rota e o certificado estão no espaço da pilha. Corre-se o `instalar.sh` desta versão, com o mesmo `no.env`,
-e ele passa-os: copia o certificado em uso, espera que a rota nova esteja pronta, muda o Traefik, confere o certificado que o domínio dá, e só
-então apaga a rota antiga. A entrada pára enquanto o Traefik se troca, cerca de 1 s no ensaio. Falhada a meio, corre-se outra vez.
+e ele passa-os: copia o certificado em uso, espera que a rota nova esteja pronta, muda o Traefik, confere que o domínio dá esse certificado e responde
+como antes, e que a API recusa os Secrets da pilha ao Traefik. Só então apaga a rota antiga. A entrada pára enquanto o Traefik se troca, cerca de 1 s no ensaio. Falhada a meio, corre-se outra vez.
 
-**Voltar atrás** é correr o `instalar.sh` da versão anterior com o mesmo `no.env`. O Secret `entrada-tls` do espaço da pilha fica lá para isso. Apaga-se à
-mão quando já não se quiser voltar: `k3s kubectl -n kamba-staging delete secret entrada-tls`.
+**Voltar atrás** é correr o `instalar.sh` da versão anterior com o mesmo `no.env`, e o Traefik volta a ler os Secrets da pilha. O Secret `entrada-tls` do
+espaço da pilha fica lá para isso, e já não se renova: serve até à data em que acaba. Apaga-se à mão uma semana depois da passagem (*proposta*): `k3s kubectl -n kamba-staging delete secret entrada-tls`.
 
 **Nunca se tira um `Namespace` de um ficheiro de `manifestos/`:** o k3s apaga-o do cluster com tudo o que tem.
 

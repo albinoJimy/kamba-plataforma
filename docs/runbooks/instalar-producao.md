@@ -36,7 +36,7 @@ Entra quem tem as duas coisas: uma sessão SSH no servidor e o *kubeconfig* de a
 
 | Quem | O que pode | O que isso quer dizer |
 |---|---|---|
-| O Traefik, que é a porta da Internet | Ler os Secrets do `kamba-entrada`, que só tem o certificado do domínio (KAM-581) | Quem o tomasse ficava com o certificado, e com o que passa por ele. As chaves da pilha não as lê |
+| O Traefik, que é a porta da Internet | Ler os Secrets do `kamba-entrada`, que só tem o certificado do domínio (KAM-581) | Quem o tomasse ficava com o certificado, e com o que passa por ele em claro: mensagens, códigos de entrada, sessões. Também podia mentir sobre o endereço de quem pede. As chaves da pilha não as lê |
 | O cert-manager | Ler e escrever Secrets em todo o cluster | O mesmo |
 | O que cria os volumes (`local-path-provisioner`) | Criar Pods que montam pastas do servidor | Vale tanto como `root` |
 | O resolvedor de nomes | Ler nomes de serviços | Nada de secreto |

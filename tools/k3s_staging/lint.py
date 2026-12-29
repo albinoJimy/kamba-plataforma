@@ -680,6 +680,8 @@ _CONTA_DO_TRAEFIK = ("kube-system", "traefik")
 _GRUPOS_DO_TRAEFIK = {"system:serviceaccounts", "system:serviceaccounts:kube-system", "system:authenticated"}
 #: O que a conta le em todo o cluster. Nada disto tem um valor.
 _LE_NO_CLUSTER = {"nodes", "ingressclasses"}
+#: O que o espaco da entrada pode ter nos manifestos: a rota, o caminho ate a borda, a regra de rede e o papel.
+_DA_ENTRADA = {"Service", "EndpointSlice", "Ingress", "NetworkPolicy", "Role", "RoleBinding"}
 
 
 def _simples(documento: arvore_yaml.Documento, no: arvore_yaml.No) -> object:
@@ -695,7 +697,7 @@ def _simples(documento: arvore_yaml.Documento, no: arvore_yaml.No) -> object:
 
 
 def instalados(raiz: Path) -> Objectos:
-    """{ficheiro: objectos} do que o `instalar.sh` poe no cluster, com os moldes por preencher, e a conta do `puxar`."""
+    """{ficheiro: objectos} do que o `instalar.sh` poe no cluster, com os moldes por preencher, a conta do `puxar` e as pilhas."""
     objectos: Objectos = {}
     for ficheiro in [*sorted((raiz / INSTALACAO).glob("*.yaml")), raiz / "infra/k3s/release/puxar.yaml"]:
         documento = arvore_yaml.ler(ficheiro.read_text(encoding="utf-8"))
@@ -704,7 +706,7 @@ def instalados(raiz: Path) -> Objectos:
         if not isinstance(lista, list) or not all(isinstance(o, dict) and "kind" in o and "metadata" in o for o in lista):
             raise FormaDesconhecida(f"{ficheiro.name}: nao se leem os objectos")
         objectos[ficheiro.name] = lista
-    return objectos
+    return objectos | {f"{a.nome}/{f}": lista for a in AMBIENTES for f, lista in ler(raiz, a).items()}
 
 
 def porta_da_internet(ficheiros: Objectos) -> list[str]:
@@ -715,8 +717,9 @@ def porta_da_internet(ficheiros: Objectos) -> list[str]:
     """
     achados: list[str] = []
     objectos = [o for lista in ficheiros.values() for o in lista]
-    papeis = {(o["kind"], o["metadata"].get("namespace", ""), o["metadata"]["name"]): o.get("rules") or []
-              for o in objectos if o["kind"] in ("Role", "ClusterRole")}
+    # Um papel sem regras aqui e um que a API preenche (`aggregationRule`): conta como nao conhecido.
+    papeis = {(o["kind"], o["metadata"].get("namespace", ""), o["metadata"]["name"]): o["rules"]
+              for o in objectos if o["kind"] in ("Role", "ClusterRole") and o.get("rules") and "aggregationRule" not in o}
 
     def apanha(sujeito: dict) -> bool:
         if sujeito.get("kind") == "Group":
@@ -750,14 +753,27 @@ def porta_da_internet(ficheiros: Objectos) -> list[str]:
         achados.append(f"traefik: sem papel em `{ESPACO_DA_ENTRADA}`")
 
     for o in objectos:
-        if o["metadata"].get("namespace") == ESPACO_DA_ENTRADA and o["kind"] in ("Deployment", "Secret", "ConfigMap", "Pod"):
+        if o["metadata"].get("namespace") == ESPACO_DA_ENTRADA and o["kind"] not in _DA_ENTRADA:
             achados.append(f"{ESPACO_DA_ENTRADA}: {o['kind']}/{o['metadata']['name']} nao e da entrada")
-        if o["kind"] == "Deployment" and o["spec"]["template"]["spec"].get("serviceAccountName") == _CONTA_DO_TRAEFIK[1]:
-            modelo = o["spec"]["template"]["spec"]
-            olha = [a.partition("=")[2] for c in modelo["containers"] for a in c.get("args", ())
-                    if a.startswith("--providers.kubernetesingress.namespaces")]
-            if olha != [ESPACO_DA_ENTRADA]:
-                achados.append(f"traefik: olha para {olha or 'todos os espacos'}, e nao so para `{ESPACO_DA_ENTRADA}`")
+
+    # Pelo nome ou pela imagem, e nao pela conta: com outra conta, tudo o que esta acima olhava para a errada.
+    traefiks = [
+        o for o in objectos if isinstance(o.get("spec"), dict) and isinstance(o["spec"].get("template"), dict)
+        and (o["metadata"]["name"] == "traefik"
+             or any("traefik" in str(c.get("image")) for c in o["spec"]["template"]["spec"]["containers"]))
+    ]
+    if len(traefiks) != 1:
+        achados.append(f"traefik: esperava-se um, e ha {len(traefiks)}")
+    for o in traefiks:
+        modelo = o["spec"]["template"]["spec"]
+        if (o["metadata"].get("namespace"), modelo.get("serviceAccountName")) != _CONTA_DO_TRAEFIK:
+            achados.append(f"traefik: corre com a conta `{modelo.get('serviceAccountName')}`, e nao com a que aqui se confere")
+        if any("emptyDir" not in v for v in modelo.get("volumes") or []):
+            achados.append("traefik: monta mais do que memoria e disco vazio")
+        olha = [a.partition("=")[2] for c in modelo["containers"] for a in c.get("args") or []
+                if a.startswith("--providers.kubernetesingress.namespaces")]
+        if olha != [ESPACO_DA_ENTRADA]:
+            achados.append(f"traefik: olha para {olha or 'todos os espacos'}, e nao so para `{ESPACO_DA_ENTRADA}`")
     # O k3s apaga do cluster o que sai de um ficheiro que ja aplicou, mesmo que passe para outro. Visto no ensaio.
     if "kamba-@AMBIENTE@" not in {o["metadata"]["name"] for o in ficheiros.get("entrada.yaml", ()) if o["kind"] == "Namespace"}:
         achados.append("entrada.yaml: o espaco da pilha saiu daqui, e o k3s apagava-o do cluster com tudo o que tem")

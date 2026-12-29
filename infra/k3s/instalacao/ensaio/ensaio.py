@@ -542,6 +542,20 @@ def passagem() -> None:
                and kubectl("-n", "kamba-staging", "get", "configmap", "canario", "-o", "jsonpath={.data.ficou}") == "sim",
                f"{o_que}: a pilha esta inteira")
 
+    def cortada(pasta: str, com: str) -> None:
+        corrida = subprocess.run(
+            ["docker", "exec", NOS[0], "bash", f"{pasta}/instalar.sh", "--ambiente", "staging", "--config", "/no.env",
+             "--artefactos", "/artefactos"], capture_output=True, text=True)
+        exigir(corrida.returncode != 0 and com in corrida.stderr + corrida.stdout, f"pára, e diz: {com}")
+
+    # O endereco fixo ja tomado: o certificado ficava bom e nao se chegava a borda.
+    kubectl("-n", "default", "create", "service", "clusterip", "tomado", "--clusterip=10.43.0.81", "--tcp=80:80")
+    com_pedidos(raiz, "o endereco tomado", lambda: cortada("/instalacao", "o Service entrada nao chega ao proxy-tls"))
+    exigir(servido() == antes and pode("list", "secrets", "kamba-staging"), "a rota antiga serve, e nada mudou no Traefik")
+    kubectl("-n", "default", "delete", "service", "tomado")
+    # O k3s volta sozinho ao ficheiro que nao conseguiu aplicar, com esperas que crescem.
+    esperar("o k3s cria o Service que faltava", lambda: kubectl("-n", "kamba-staging", "get", "service", "entrada", "-o", "name", falha=False) != "", 300)
+
     com_pedidos(raiz, "a passagem", lambda: exigir(aplicar(NOS[0]) > 0, "a passagem ao espaco da entrada"))
     conferir("passada a entrada")
     exigir(servido() == antes, "o certificado servido e o mesmo: nao se pediu outro")
@@ -573,7 +587,12 @@ def passagem() -> None:
 
     com_pedidos(raiz, "a volta atras", voltar)
     conferir("voltada atras")
-    com_pedidos(raiz, "a segunda passagem", lambda: exigir(aplicar(NOS[0]) > 0, "torna a passar"))
+    # Cortada no pior sitio: com a rota nova a servir e a antiga meio apagada.
+    no(NOS[0], "sh", "-c", r"cp -r /instalacao /cortada; sed -i 's/^  rm -f \$M\/kamba-rota.yaml$/&; falhar cortada-aqui/' /cortada/instalar.sh")
+    com_pedidos(raiz, "a segunda passagem, cortada a limpar", lambda: cortada("/cortada", "cortada-aqui"))
+    com_pedidos(raiz, "a limpeza retomada", lambda: exigir(aplicar(NOS[0]) > 0, "corre outra vez e acaba"))
+    exigir(kubectl("-n", "kamba-staging", "get", "ingress", "-o", "name") == "", "a rota antiga saiu, depois de cortada")
+    exigir(aplicar(NOS[0]) == 0, "e a seguir nada muda")
     conferir("passada outra vez")
     exigir(not pode("list", "secrets", "kamba-staging"), "e a conta do Traefik deixa outra vez de ler a pilha")
 

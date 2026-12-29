@@ -489,26 +489,52 @@ fi
 # So num servidor instalado antes: a rota e o certificado viviam no espaco da pilha, e o
 # Traefik lia la todos os Secrets. O certificado em uso copia-se primeiro, para o emissor
 # o adoptar em vez de pedir outro; a rota nova fica pronta com a antiga a servir; so depois
-# o Traefik muda, e so com ele a servir sai a rota antiga. Falhada a meio, corre-se outra
-# vez. O Secret antigo fica: e com ele que a versao anterior deste guiao volta atras.
+# o Traefik muda, e so com o dominio a responder como antes sai a rota antiga. Falhada a
+# meio, corre-se outra vez. O Secret antigo fica: e com ele que a versao anterior deste
+# guiao volta atras.
+
+ANTIGO=kamba-$AMBIENTE
+# Nasce antes de se apagar a rota antiga e so sai com tudo limpo, como a do reinicio.
+LIMPEZA=/etc/kamba/.entrada-por-limpar
+ONDE_ESTA="a rota antiga continua a servir"
 
 kc() { k3s kubectl "$@"; }
 aguardar() { # <segundos> <o que> <comando...>
   local fim=$((SECONDS + $1)) o_que=$2
   shift 2
   until "$@" > /dev/null 2>&1; do
-    [ $SECONDS -lt $fim ] || falhar "a entrada ficou a meio da passagem: $o_que. A rota antiga nao se apagou; corre outra vez, ou a versao anterior deste guiao para voltar atras"
+    [ $SECONDS -lt $fim ] || falhar "a passagem da entrada parou: $o_que; $ONDE_ESTA. Corre outra vez, ou a versao anterior deste guiao para voltar atras"
     sleep 1
   done
 }
-# O certificado do Secret novo e o que responde ao nome publico, neste servidor.
+# Um erro da API nao se confunde com um Secret que nao existe: esse passava a entrada sem certificado.
+certificado_vale() { # <espaco>
+  local crt
+  crt=$(kc -n "$1" get secret entrada-tls --ignore-not-found -o 'jsonpath={.data.tls\.crt}') \
+    || falhar "a API nao deixou ler o certificado de $1; $ONDE_ESTA. Corre outra vez"
+  [ -n "$crt" ] && base64 -d <<< "$crt" | openssl x509 -checkend 0 -noout > /dev/null 2>&1
+}
+na_entrada() { # o que se manda ja por TLS, pela entrada deste servidor, com o nome publico
+  timeout 10 openssl s_client -connect "$(c KAMBA_IP_PRIVADO):$(c KAMBA_PORTA_DA_ENTRADA)" -servername "$(c KAMBA_DOMINIO)" "$@" 2> /dev/null
+}
 impressao() { openssl x509 -noout -fingerprint -sha256 2> /dev/null; }
 serve_o_novo() {
   local nosso servido
   nosso=$(kc -n kamba-entrada get secret entrada-tls -o 'jsonpath={.data.tls\.crt}' | base64 -d | impressao)
-  servido=$(openssl s_client -connect "$(c KAMBA_IP_PRIVADO):$(c KAMBA_PORTA_DA_ENTRADA)" -servername "$(c KAMBA_DOMINIO)" \
-    < /dev/null 2> /dev/null | impressao)
+  servido=$(na_entrada < /dev/null | impressao)
   [ -n "$nosso" ] && [ "$nosso" = "$servido" ]
+}
+# O codigo da resposta a um pedido verdadeiro: o certificado certo nao diz que se chega a borda.
+resposta() {
+  printf 'GET /sonda HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n' "$(c KAMBA_DOMINIO)" \
+    | na_entrada -quiet | sed -n '1s/^HTTP[^ ]* \([0-9]*\).*/\1/p' || true
+}
+responde_como_antes() { [ "$(resposta)" = "$1" ]; }
+caminho_ate_a_borda() {
+  local fixo
+  fixo=$(sed -n 's/^      clusterIP: //p' "$AQUI/manifestos/rota-publica.yaml")
+  [ "$(kc -n "$ANTIGO" get service entrada -o 'jsonpath={.spec.clusterIP}')" = "$fixo" ] \
+    && [[ "$(kc -n "$ANTIGO" get endpointslice -l kubernetes.io/service-name=entrada -o 'jsonpath={.items[*].endpoints[*].conditions.ready}')" == *true* ]]
 }
 traefik_no_novo() {
   [[ "$(kc -n kube-system get deploy/traefik -o 'jsonpath={.spec.template.spec.containers[0].args}')" == *namespaces=kamba-entrada* ]] \
@@ -517,31 +543,49 @@ traefik_no_novo() {
 certificado_pronto() {
   [ "$(kc -n kamba-entrada get certificate entrada-tls -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}')" = True ]
 }
+sem_os_segredos() {
+  [ "$(kc auth can-i list secrets -n "$ANTIGO" --as=system:serviceaccount:kube-system:traefik \
+    --as-group=system:serviceaccounts --as-group=system:serviceaccounts:kube-system --as-group=system:authenticated 2> /dev/null)" = no ]
+}
 passar_a_entrada() {
-  local antigo=kamba-$AMBIENTE
+  local antes verbo=create
   aguardar 90 "o espaco kamba-entrada nao apareceu" kc get namespace kamba-entrada
-  if ! kc -n kamba-entrada get secret entrada-tls > /dev/null 2>&1 && kc -n "$antigo" get secret entrada-tls > /dev/null 2>&1; then
+  antes=$(resposta)
+  # Copia-se por cima de um que ja acabou: fica assim depois de uma volta atras demorada.
+  if ! certificado_vale kamba-entrada && certificado_vale "$ANTIGO"; then
+    if [ -n "$(kc -n kamba-entrada get secret entrada-tls --ignore-not-found -o name)" ]; then verbo=replace; fi
     # O valor passa de um comando ao outro, e nao toca no disco nem num argumento.
-    kc -n "$antigo" get secret entrada-tls -o go-template='{"apiVersion":"v1","kind":"Secret","type":{{printf "%q" .type}},"metadata":{"name":"entrada-tls","namespace":"kamba-entrada","annotations":{ {{- $v := "" -}}{{range $k, $x := .metadata.annotations}}{{$v}}{{printf "%q:%q" $k $x}}{{$v = ","}}{{end}} }},"data":{ {{- $v := "" -}}{{range $k, $x := .data}}{{$v}}{{printf "%q:%q" $k $x}}{{$v = ","}}{{end}} }}' \
-      | kc create -f - > /dev/null || falhar "o certificado em uso nao se copiou; a rota antiga continua a servir"
+    kc -n "$ANTIGO" get secret entrada-tls -o go-template='{"apiVersion":"v1","kind":"Secret","type":{{printf "%q" .type}},"metadata":{"name":"entrada-tls","namespace":"kamba-entrada","annotations":{ {{- $v := "" -}}{{range $k, $x := .metadata.annotations}}{{if ne $k "kubectl.kubernetes.io/last-applied-configuration"}}{{$v}}{{printf "%q:%q" $k $x}}{{$v = ","}}{{end}}{{end}} }},"data":{ {{- $v := "" -}}{{range $k, $x := .data}}{{$v}}{{printf "%q:%q" $k $x}}{{$v = ","}}{{end}} }}' \
+      | kc $verbo -f - > /dev/null || falhar "o certificado em uso nao se copiou; $ONDE_ESTA"
     mudou "certificado em uso copiado para o kamba-entrada"
   fi
   publicar rota-publica.yaml
+  aguardar 120 "o Service entrada nao chega ao proxy-tls (o endereco dele esta tomado, ou a borda nao esta pronta)" caminho_ate_a_borda
   # Sem certificado a copiar, so o Traefik ja mudado leva o desafio ao emissor.
-  if kc -n kamba-entrada get secret entrada-tls > /dev/null 2>&1; then
+  if certificado_vale kamba-entrada; then
     aguardar 300 "o emissor nao adoptou o certificado copiado" certificado_pronto
   fi
+  ONDE_ESTA="o Traefik ja mudou, e a entrada pode estar parada"
   publicar entrada.yaml
   aguardar 180 "o Traefik nao ficou pronto" traefik_no_novo
   aguardar 300 "o certificado nao ficou pronto" certificado_pronto
   aguardar 60 "o dominio nao responde com o certificado do kamba-entrada" serve_o_novo
+  aguardar 60 "o dominio nao responde como antes (${antes:-sem resposta})" responde_como_antes "$antes"
+  aguardar 60 "a conta do Traefik ainda le os Secrets da pilha" sem_os_segredos
+  : > $LIMPEZA
+}
+limpar_a_rota_antiga() {
+  ONDE_ESTA="a rota nova ja serve"
   rm -f $M/kamba-rota.yaml
-  kc -n "$antigo" delete ingress entrada --ignore-not-found > /dev/null
   # O k3s nao volta a aplicar um ficheiro cuja soma ja viu: sem isto, a versao anterior
-  # deste guiao nao repunha a rota.
-  kc -n kube-system patch addon kamba-rota --type merge -p '{"spec":{"checksum":""}}' > /dev/null
+  # deste guiao nao repunha a rota. So depois do `rm`: com o ficheiro la, aplicava-o.
+  { kc -n kube-system patch addon kamba-rota --type merge -p '{"spec":{"checksum":""}}' \
+    && kc -n "$ANTIGO" delete ingress entrada --ignore-not-found; } > /dev/null \
+    || falhar "a rota antiga nao se limpou toda; $ONDE_ESTA. Corre outra vez"
+  rm -f $LIMPEZA
   mudou "a entrada passou ao espaco kamba-entrada"
 }
 if [ -e $M/kamba-rota.yaml ]; then passar_a_entrada; fi
+if [ -e $LIMPEZA ]; then limpar_a_rota_antiga; fi
 
 echo "pronto: no do papel $PAPEL; mudancas=$MUDANCAS"

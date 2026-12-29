@@ -452,6 +452,8 @@ def do_no(como):
             nome = lida.stdout.strip()
             if nome:
                 break
+        if nome and not re.fullmatch(ESPEC["forma_do_nome"], nome):
+            sair(1, "o nome publico nao tem forma de nome")
         return "https://" + nome if nome else ""
     return ESPEC["dados"].get(como, "")
 
@@ -589,6 +591,7 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
         "nomes_cm": NOMES,
         "espaco": gerar.espaco(),
         "nome_publico": [list(aplicar.LER_O_NOME), list(aplicar.LER_O_NOME_ANTIGO)],
+        "forma_do_nome": aplicar._NOME_PUBLICO.pattern,
         "dados": dict(dados),
         "so": sorted(set(so)),
         "nomes": {n: list(t) for n, t in sorted(classificacao.base.items())},

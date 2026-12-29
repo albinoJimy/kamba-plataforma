@@ -344,8 +344,9 @@ class TestOQueSeVersiona(unittest.TestCase):
         """KAM-581: o certificado copia-se antes da rota, e a rota antiga so sai com a nova a servir."""
         guiao = (INSTALACAO / "instalar.sh").read_text(encoding="utf-8")
         corpo = guiao[guiao.index("passar_a_entrada() {"):]
-        passos = ["kc create -f -", "publicar rota-publica.yaml", "publicar entrada.yaml", " serve_o_novo\n",
-                  "rm -f $M/kamba-rota.yaml", "delete ingress entrada", '{"spec":{"checksum":""}}']
+        passos = ["kc $verbo -f -", "publicar rota-publica.yaml", " caminho_ate_a_borda\n", "publicar entrada.yaml", " serve_o_novo\n",
+                  ' responde_como_antes "$antes"', " sem_os_segredos\n", ": > $LIMPEZA", "rm -f $M/kamba-rota.yaml",
+                  '{"spec":{"checksum":""}}', "delete ingress entrada", "rm -f $LIMPEZA"]
         onde = [corpo.index(p) for p in passos]
         self.assertEqual(onde, sorted(onde))
         self.assertNotIn("delete secret", guiao)

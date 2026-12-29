@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K01** |
-| Versão | 1.7 |
+| Versão | 1.8 |
 | Cenário | A Cloud API da Meta não aceita envios, ou deixámos de receber *webhooks* |
 | Severidade | **P1** |
 | Alertas que o activam | `ingress_parado` (P1), `entrada_publica_em_baixo` (P1), `sonda_da_entrada_ausente` (P2) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por fazer:** a sonda de fora do servidor (D1/KAM-105) |
@@ -272,5 +272,5 @@ correr** — em `prod` hoje não há: em `prod` o `entrada.ts` não arranca — 
 | 1.4 | Dezembro 2026 | **KAM-518**: o `ingress_parado` soma os pedidos de todas as réplicas antes de comparar com zero, e as consultas do §2 e do §4 também | KAM-518 |
 | 1.5 | Dezembro 2026 | **KAM-518**: o que uma réplica nova recebe antes da primeira leitura do Prometheus passa a contar no `ingress_parado` | KAM-518 |
 | 1.6 | Dezembro 2026 | **KAM-522**: a sonda da entrada pública, com o §2.1 para ler a causa e o que ela não vê | KAM-522 |
-| 1.7 | Dezembro 2026 | **KAM-581**: o certificado e a rota mudam para o `kamba-entrada`, e uma borda em baixo passa a dar 502 | KAM-581 |
+| 1.8 | Dezembro 2026 | **KAM-581**: o certificado e a rota mudam para o `kamba-entrada`, e uma borda em baixo passa a dar 502 | KAM-581 |
 | 1.7 | Dezembro 2026 | **KAM-527**: em `staging` os P1 saem por SMS; em `prod` ninguém é avisado | KAM-527 |

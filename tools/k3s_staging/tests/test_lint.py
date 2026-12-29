@@ -652,6 +652,31 @@ class TestAPortaDaInternet(unittest.TestCase):
     def test_a_pilha_nao_entra_no_espaco_da_entrada(self) -> None:
         self.objectos["rota-publica.yaml"].append({"kind": "Secret", "metadata": {"name": "valores", "namespace": "kamba-entrada"}})
         self.assertIn("Secret/valores nao e da entrada", self.achados())
+        self.objectos["rota-publica.yaml"][-1] = {"kind": "StatefulSet", "metadata": {"name": "base", "namespace": "kamba-entrada"}}
+        self.assertIn("StatefulSet/base nao e da entrada", self.achados())
+
+    def test_um_papel_que_a_api_preenche(self) -> None:
+        papel = self.do("ClusterRole", "kamba-traefik")
+        papel["aggregationRule"] = {"clusterRoleSelectors": [{"matchLabels": {"x": "y"}}]}
+        self.assertIn("`kamba-traefik`, que nao esta aqui", self.achados())
+        del papel["aggregationRule"], papel["rules"]
+        self.assertIn("`kamba-traefik`, que nao esta aqui", self.achados())
+
+    def test_o_traefik_com_outra_conta_ou_a_montar_o_disco(self) -> None:
+        modelo = self.do("Deployment", "traefik")["spec"]["template"]["spec"]
+        modelo["volumes"].append({"name": "no", "hostPath": {"path": "/"}})
+        self.assertIn("monta mais do que", self.achados())
+        modelo["serviceAccountName"] = "porta"
+        self.assertIn("corre com a conta `porta`", self.achados())
+        self.do("Deployment", "traefik")["metadata"]["name"] = "outro"
+        self.assertIn("corre com a conta `porta`", self.achados())
+
+    def test_uma_ligacao_nos_manifestos_da_pilha(self) -> None:
+        self.objectos["prod/20-dns.yaml"].append({
+            "kind": "ClusterRoleBinding", "metadata": {"name": "x"}, "roleRef": {"kind": "ClusterRole", "name": "kamba-prod-dns"},
+            "subjects": [{"kind": "Group", "name": "system:authenticated"}],
+        })
+        self.assertIn("em todo o cluster", self.achados())
 
     def test_o_espaco_da_pilha_nao_sai_do_ficheiro(self) -> None:
         """Visto no ensaio: o k3s apagava o espaco, com a base dentro. Passa-lo para outro ficheiro nao chega."""
