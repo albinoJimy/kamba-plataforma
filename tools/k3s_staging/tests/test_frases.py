@@ -54,7 +54,7 @@ class TestVeredicto(unittest.TestCase):
             "sql": lambda _q: [["classify", "ok", "7", "900", "20", "0.001", "800"]],
             "time": mock.Mock(sleep=lambda _s: None, time=time.time),
         }
-        exec(compile(frases.MEDICAO, "medicao", "exec"), espaco)  # noqa: S102 — o guiao e do repositorio
+        exec(frases.MEDICAO, espaco)  # noqa: S102 — o guiao e do repositorio
         try:
             espaco["medir_as_frases"]()
         except Falhou:
@@ -73,7 +73,7 @@ class TestVeredicto(unittest.TestCase):
 
     def test_cada_marca_e_de_um_texto_do_assistente(self) -> None:
         espaco: dict[str, Any] = {}
-        exec(compile(frases.MEDICAO, "medicao", "exec"), espaco)  # noqa: S102
+        exec(frases.MEDICAO, espaco)  # noqa: S102
         fonte = (aplicar.Path(__file__).parents[3] / "canon" / "textos-ao-cliente.yaml").read_text(encoding="utf-8")
         for marcas in espaco["RESPOSTAS"].values():
             for marca in marcas:
