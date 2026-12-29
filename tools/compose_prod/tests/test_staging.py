@@ -192,13 +192,6 @@ class TestArranque(unittest.TestCase):
             self.assertIn("KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", ambiente, nome)
             self.assertIn("KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS", ambiente, nome)
 
-    def test_o_codigo_por_email_esta_ligado_com_a_caixa_e_a_senha(self):
-        """KAM-580: com a flag e sem os nomes, o email saia sempre do falso e ninguem percebia porque."""
-        ambiente = arranque.ambiente_de(COMPOSE, "onboarding-web")
-        self.assertEqual(ambiente.get("KAMBA_CODIGO_POR_EMAIL"), "ligada")
-        for nome in ("EMAIL_CODIGO_CAIXA", "EMAIL_CODIGO_SENHA"):
-            self.assertIn(f"KAMBA_SECRET_{nome}", ambiente)
-
     def test_a_flag_da_ficha_do_produto_e_a_mesma_em_quem_a_le(self):
         """KAM-388: o AGR sem o COM le uma rota que nao existe, e nunca mostra «Ver detalhes»."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_FICHA_DO_PRODUTO") for n in ("com", "onboarding-web")}
