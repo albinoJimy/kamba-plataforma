@@ -40,6 +40,7 @@ NAO_DESVIAM = {
     "lembretes": "marcacoes, e nao encomendas",
     "passagem_falhada": "nao compra",
     "pesquisa_por_descricao": "nao compra: ve o artigo e nao confirma",
+    "purga_das_conversas": "nao compra",
     "releitura": "nao compra: os produtos dela estao pausados",
     "resposta_no_painel": "desvia ela propria, porque escreve como o ficticio",
     "aprovacao_do_dono": "desvia ela propria, porque responde como o ficticio",

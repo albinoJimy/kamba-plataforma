@@ -38,15 +38,19 @@ import sys
 import uuid
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 _RAIZ = Path(__file__).resolve().parents[2]
 _NUCLEO = str(_RAIZ / "libs" / "py-core" / "src")
-if _NUCLEO not in sys.path:
-    sys.path.insert(0, _NUCLEO)
+for _pasta in (_NUCLEO, str(_RAIZ / "tools")):
+    if _pasta not in sys.path:
+        sys.path.insert(0, _pasta)
 
 from kamba_core.direitos import SujeitoApagado  # noqa: E402
 from kamba_core.retencao import hold, jobs, politica, purge_log  # noqa: E402
+
+from k3s_staging import jornada, purga_das_conversas  # noqa: E402
 
 import particoes  # noqa: E402
 from tests import factories  # noqa: E402
@@ -457,6 +461,68 @@ class TestCadaCaminhoFicaNoSeuTenant(ComRetencao):
             with self.subTest(tabela):
                 self.assertEqual(self._contar(tabela, b), 1, "a purga tocou no tenant retido")
                 self.assertEqual(self._contar(tabela, a), 0, "a purga nao apagou o que devia")
+
+
+class TestAMedicaoDeStaging(ComRetencao):
+    """KAM-564: a `purga-das-conversas` de `tools/k3s_staging`, com o SQL dela e a tarefa verdadeira, na base deste ensaio."""
+
+    class Parou(Exception):
+        pass
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.loja = self.tenant()
+        self.emitidos: dict[str, bool] = {}
+        self.espaco = {"TENANT": self.loja, "TRACO": uuid.uuid4().hex[:12], "Falhou": self.Parou, "sql": self._sql,
+                       # Numa transaccao o `registado_at` e o `now()` dela: o relogio do guiao tem de ser o mesmo.
+                       "um": lambda _t: self._sql("SELECT now();")[0][0], "SO_CONTAR": "conta",
+                       "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
+        exec(jornada.A_REPOR + purga_das_conversas.MEDICAO, self.espaco)  # noqa: S102 - o texto e do modulo
+        self.espaco["correr_a_tarefa"] = self._tarefa
+
+    def _sql(self, texto: str) -> list[list[str]]:
+        """O `psql` do guiao, dentro da transaccao do ensaio."""
+        for ordem in texto.split(";"):
+            if ordem.split("*/")[-1].strip() not in ("", "BEGIN", "COMMIT"):
+                self.cursor.execute(ordem)
+        return [["" if v is None else str(v) for v in l] for l in self.cursor.fetchall()] if self.cursor.description else []
+
+    def _tarefa(self, _sufixo: str, codigo: str | None = None) -> str:
+        relatorio = jobs.executar(self.execucao("conversas", dry_run=codigo is not None))
+        return "falhou" if relatorio.sev2 else "ok"
+
+    def cliente(self) -> SimpleNamespace:
+        """O que um cliente ficticio deixa na base depois de conversar, tudo de agora."""
+        canal, contacto = factories.canal(self.cursor, self.loja), factories.contacto(self.cursor, self.loja)
+        conversa, wamid = str(uuid.uuid4()), f"wamid.{uuid.uuid4().hex}"
+        for ordem, valores in (
+            ("conversations (id, tenant_id, contact_id, channel_id, last_inbound_at, window_expires_at) "
+             "VALUES (%s, %s, %s, %s, now(), now() + interval '1 day')", (conversa, self.loja, contacto, canal)),
+            ("agent_messages (tenant_id, contact_id, conversation_id, canal, texto) VALUES (%s, %s, %s, 'whatsapp', 'ola')",
+             (self.loja, contacto, conversa)),
+            ("agent_replies (tenant_id, chave, contact_id, conversation_id, canal, texto) VALUES (%s, %s, %s, %s, 'whatsapp', 'ola')",
+             (self.loja, uuid.uuid4().hex * 2, contacto, conversa)),
+            ("outbound_messages (tenant_id, channel_id, contact_id, conversation_id, idempotency_key, kind) "
+             "VALUES (%s, %s, %s, %s, %s, 'service')", (self.loja, canal, contacto, conversa, uuid.uuid4().hex)),
+            ("inbound_events (kind, event_key, waba_id) VALUES ('message', %s, '1')", (wamid,)),
+        ):
+            self.cursor.execute("INSERT INTO platform." + ordem, valores)
+        return SimpleNamespace(contacto=contacto, wamids=[wamid])
+
+    def test_sai_o_que_venceu_em_todas_as_tabelas_e_fica_o_resto(self) -> None:
+        self.espaco["medir_a_base"](self.cliente(), self.cliente())
+        self.assertEqual((len(self.emitidos), all(self.emitidos.values())), (6, True), self.emitidos)
+        # Uma tabela nova na classe tem de entrar na medicao. As passagens ficam de fora, e o modulo diz porque.
+        medidas = {f"platform.{t}" for t in self.espaco["DE_QUEM"]}
+        self.assertEqual({c.tabela for c in jobs.CAMINHOS["conversas"]} - medidas, {"platform.handoffs"})
+
+    def test_uma_linha_vencida_de_outra_loja_para_a_medicao_antes_de_apagar(self) -> None:
+        outra = self.tenant()
+        auditoria_de_tool(self.cursor, outra, None, "100 days")
+        with self.assertRaisesRegex(self.Parou, "nada se apagou"):
+            self.espaco["medir_a_base"](self.cliente(), self.cliente())
+        self.assertEqual(self._sql(f"SELECT count(*) FROM platform.tool_audit WHERE tenant_id = '{outra}'"), [["1"]])
+        self.assertEqual(self._sql(f"SELECT count(*) FROM {PURGE_LOG} WHERE modo = 'efectiva' AND registado_at >= now()"), [["0"]])
 
 
 class TestAsConversas(ComRetencao):
