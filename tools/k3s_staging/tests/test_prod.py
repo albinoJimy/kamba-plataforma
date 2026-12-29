@@ -7,6 +7,7 @@ compose que so ele tem (`x-segredos`, `volumes` por extenso, as redes em mapa).
 
 from __future__ import annotations
 
+import argparse
 import copy
 import dataclasses
 import re
@@ -24,6 +25,7 @@ from kamba_yaml import load_file
 
 RAIZ = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(RAIZ / "infra/backup"), str(RAIZ / "libs/py-core/src")]
+import repetir_apagamentos_no_cluster  # noqa: E402
 import repor_no_cluster  # noqa: E402
 from kamba_core.backup.repositorio import PASTA_DA_BASE  # noqa: E402
 
@@ -99,6 +101,46 @@ class TestOTodo(unittest.TestCase):
         [base] = [v for v in p["spec"]["volumes"] if v["name"] == "postgres-data"]
         self.assertEqual(base["persistentVolumeClaim"], {"claimName": "postgres-data"})
         self.assertEqual(p["metadata"]["labels"]["kamba/rede-app"], "sim")
+
+    def test_o_pod_que_repete_os_apagamentos_sai_do_onboarding_lote(self):
+        """KAM-576: com os segredos e a rede do servico, e so com tudo o resto parado e o que ele chama de pe."""
+        modulo = repetir_apagamentos_no_cluster
+        lote = copy.deepcopy(lint.implantacoes(OBJECTOS))
+        for nome, d in lote.items():
+            d["spec"]["replicas"] = int(nome in modulo.PODEM_CORRER)
+            d["status"] = {"replicas": 1, "readyReplicas": 1} if nome in modulo.PODEM_CORRER else {}
+        lista = {"items": list(lote.values())}
+        quando = modulo.instante_da_copia("2026-12-29T04:00:00+01:00")
+        for nome in ("onboarding-lote", "agr", "worker-canal-entrada", "gwy"):
+            lote[nome]["status"] = {"replicas": 1}
+            with self.subTest(a_correr=nome), self.assertRaisesRegex(SystemExit, f"ainda correm: {nome}"):
+                modulo.pod(lista, quando)
+            lote[nome]["status"] = {}
+        for nome in modulo.PRECISOS:
+            lote[nome]["status"].pop("readyReplicas")
+            with self.subTest(por_estar_pronto=nome), self.assertRaisesRegex(SystemExit, f"nao estao prontos: {nome}"):
+                modulo.pod(lista, quando)
+            lote[nome]["status"]["readyReplicas"] = 1
+        with self.assertRaisesRegex(SystemExit, "falta o"):
+            modulo.pod({"items": [lote["onboarding-lote"]]}, quando)
+        for mau in ("2026-12-29T04:00:00", "2999-01-01T00:00:00Z"):
+            with self.subTest(mau=mau), self.assertRaises(argparse.ArgumentTypeError):
+                modulo.instante_da_copia(mau)
+        original = copy.deepcopy(lote["onboarding-lote"]["spec"]["template"])
+        p = modulo.pod(lista, quando)
+        [c], [de_antes] = p["spec"]["containers"], original["spec"]["containers"]
+        self.assertEqual(c["command"] + c["args"], [
+            "/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh", "node",
+            "services/onboarding-web/src/reaplicar_apagamentos.ts", "--copia-de", "2026-12-29T03:00:00Z"])
+        self.assertTrue((RAIZ / c["args"][1]).is_file())
+        self.assertFalse([k for k in c if k.endswith("Probe")])
+        for campo in ("env", "volumeMounts", "securityContext", "resources"):
+            self.assertEqual(c[campo], de_antes[campo])
+        self.assertEqual(p["spec"]["volumes"], original["spec"]["volumes"])
+        self.assertEqual(p["spec"]["restartPolicy"], "Never")
+        etiquetas = original["metadata"]["labels"]
+        self.assertEqual({**p["metadata"]["labels"], "app.kubernetes.io/name": "onboarding-lote"}, etiquetas)
+        self.assertNotIn("app.kubernetes.io/name", p["metadata"]["labels"])
 
     def test_o_passo_da_base_cria_o_papel_da_copia(self):
         """KAM-575: sem a senha no passo, o `bootstrap` nao cria o `kamba_copia` e a base nunca se copia."""

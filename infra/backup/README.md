@@ -41,6 +41,7 @@ copia-base   de 5 em 5 segundos            →  leva a fila ao destino, cifrada,
 | [`Dockerfile`](Dockerfile) | A imagem do `copia-base`. O pgBackRest compila-se do código publicado, com a soma fixada |
 | [`repor.py`](repor.py) | O comando que repõe a base noutro servidor, ou que mostra o que o destino guarda (`--ver`) |
 | [`repor_no_cluster.py`](repor_no_cluster.py) | O Pod que corre o `repor.py` no cluster |
+| [`repetir_apagamentos_no_cluster.py`](repetir_apagamentos_no_cluster.py) | O Pod que repete os apagamentos a pedido depois de um restauro (KAM-576) |
 | [`ensaio_da_copia.py`](ensaio_da_copia.py) | O ensaio inteiro contra um destino descartável, com cada avaria |
 
 O processo é o `kamba_core/backup/`; o procedimento de restauro, o
@@ -71,7 +72,8 @@ não alcança o que está guardado, e o `repor.py --destino-em` lê o destino co
 ## Ligar em produção
 
 1. O endereço em `KAMBA_COPIA_ENDPOINT`, e o mesmo nome em `../egress/copia-base.yaml` e
-   `../egress/proxy-saida.yaml`.
+   `../egress/proxy-saida.yaml`. O do registo dos apagamentos (`KAMBA_COPIA_STORAGE_ENDPOINT`) vai também em
+   `../egress/onboarding-lote.yaml`.
 2. `KAMBA_COPIA_BUCKET`, `KAMBA_COPIA_REGIAO` e `KAMBA_COPIA_APD_REF`. Sem a última o processo recusa enviar: em
    produção trata tudo como dados reais.
 3. No cofre, `db_copia_password`, `backup_repo_cifra_passphrase` e `backup_repo_credenciais/escrita`, e a cópia
