@@ -1,10 +1,18 @@
-"""A medicao `conta-confirmada` (KAM-504) contra a base: o mesmo texto que corre em `staging`, com o ciclo instalado do lote."""
+"""A medicao `conta-confirmada` (KAM-504) contra a base: o mesmo texto que corre em `staging`, com o ciclo instalado do lote.
+
+**Numa copia da base.** A medicao deixa uma loja com aceites e sinais, que nao se apagam, e os outros ensaios contam-nos; e
+ela depende de haver contratos em vigor, que os outros deixam ou nao.
+"""
 
 from __future__ import annotations
 
 import json
+import os
 import secrets
+from unittest import mock
 
+import ligacao
+from tests.base import BASE_DESCARTAVEL
 from tests_lote import test_numero_da_loja as numero
 from k3s_staging import conta_confirmada
 
@@ -14,11 +22,41 @@ assert VOLTA != numero.VOLTA
 
 
 class TestContaConfirmada(numero.ComLote):
+    base = BASE_DESCARTAVEL + "_conta_confirmada"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.addClassCleanup(cls.na_instancia, f"DROP DATABASE IF EXISTS {cls.base} WITH (FORCE)")
+        cls.na_instancia(f"DROP DATABASE IF EXISTS {cls.base} WITH (FORCE)")
+        cls.na_instancia(f"CREATE DATABASE {cls.base} TEMPLATE {BASE_DESCARTAVEL}")
+
+    @staticmethod
+    def na_instancia(texto: str) -> None:
+        """Pela base `postgres`: um molde nao se copia com ligacoes abertas a ele."""
+        with mock.patch.dict(os.environ, {"KAMBA_DB_NAME": "postgres"}):
+            conexao = ligacao.ligar("admin")
+        try:
+            conexao.autocommit = True
+            conexao.cursor().execute(texto)
+        finally:
+            conexao.close()
+
+    def setUp(self) -> None:
+        # Desfaz-se depois do remendo do `ComLote`, que repoe o ambiente que encontrou.
+        remendo = mock.patch.dict(os.environ, {"KAMBA_DB_NAME": self.base})
+        remendo.start()
+        self.addCleanup(remendo.stop)
+        super().setUp()
+        self.assertEqual(self.sql("SELECT current_database()"), [[self.base]])
+        self.sql("SET session_replication_role = replica")
+        self.sql("DELETE FROM platform.contract_document")
+        self.sql("SET session_replication_role = origin")
+
     def contratos(self) -> None:
         self.sql("INSERT INTO platform.contract_document (tipo, versao, sha256, conteudo, vigente_desde, publicado_em) "
                  "SELECT t, '0.0.1', sha256(convert_to(t, 'UTF8')), t, '2000-01-01T00:00:00Z', '2000-01-01T00:00:00Z' "
-                 "FROM unnest(ARRAY['dpa', 'privacidade', 'subprocessadores', 'tos']) t WHERE NOT EXISTS "
-                 "(SELECT 1 FROM platform.contract_document d WHERE d.tipo = t AND d.vigente_desde <= now())")
+                 "FROM unnest(ARRAY['dpa', 'privacidade', 'subprocessadores', 'tos']) t")
 
     def medir(self, medicao: str = conta_confirmada.MEDICAO) -> None:
         espaco = {

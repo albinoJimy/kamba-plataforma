@@ -45,10 +45,12 @@ class Falhou(Exception):
 class ComLote(ComBase):
     """A base, o administrador e o Node daqui com o ambiente do lote."""
 
+    base = BASE_DESCARTAVEL
+
     def setUp(self) -> None:
         super().setUp()
         onde = (os.environ["KAMBA_DB_HOST"], os.environ["KAMBA_DB_PORT"]) if shutil.which("node") else ("127.0.0.1", "5432")
-        url = "postgresql://{}:{}@{}:{}/" + BASE_DESCARTAVEL
+        url = "postgresql://{}:{}@{}:{}/" + self.base
         remendo = mock.patch.dict(os.environ, {
             "ONBOARDING_APP_DB_URL": url.format("kamba_app", os.environ["KAMBA_SECRET_DB_APP_PASSWORD"], *onde),
             "KAMBA_LOTE_DB_URL": url.format("kamba_batch", os.environ["KAMBA_SECRET_DB_BATCH_PASSWORD"], *onde),
