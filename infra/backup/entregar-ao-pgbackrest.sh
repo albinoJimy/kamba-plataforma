@@ -29,8 +29,9 @@ if [ "$fila" -ge "$fila_max_kib" ] || [ "$usado" -gt $((100 - livre_min_pct)) ];
   exit 0
 fi
 
-# So fica com o nome final o que esta inteiro no disco.
-cp "$origem" "$entrega/fila/.$nome" && sync "$entrega/fila/.$nome" &&
+# So fica com o nome final o que esta inteiro no disco. Com a hora do original (`-p`), que e a da ultima escrita
+# dele: a da entrega adiantava a idade do arquivo o tempo que o segmento esperou.
+cp -p "$origem" "$entrega/fila/.$nome" && sync "$entrega/fila/.$nome" &&
   mv "$entrega/fila/.$nome" "$entrega/fila/$nome" && sync "$entrega/fila" && exit 0
 rm -f "$entrega/fila/.$nome"
 exit 1

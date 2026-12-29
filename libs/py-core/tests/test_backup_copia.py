@@ -441,6 +441,18 @@ class TestRepor(unittest.TestCase):
         self.assertEqual((r.ate, r.linhas), ("2026-12-27 03:00:00+00", {"a.b": 1}))
         self.assertEqual((self.pasta / "postgresql.auto.conf").read_text(), "work_mem = '4MB'\n")
 
+    def test_um_instante_que_o_arquivo_nao_tem_diz_isso(self) -> None:
+        falso = self.pasta.parent / "bin"
+        falso.mkdir()
+        for nome, corpo in (("postgres", "echo 'FATAL:  recovery ended before configured recovery target was reached'; exit 1"),
+                            ("pg_isready", "sleep 0.2; exit 2")):
+            (falso / nome).write_text(f"#!/bin/sh\n{corpo}\n")
+            (falso / nome).chmod(0o755)
+        caminho = {"PATH": f"{falso}:{os.environ['PATH']}"}
+        with mock.patch.dict(os.environ, caminho), self.assertRaisesRegex(CopiaFalhou, "nao chega ao instante"):
+            with reposicao.servidor(self.pasta, caminho):
+                self.fail("abriu")
+
     def test_parar_antes_do_ultimo_segmento_falha(self) -> None:
         # O ultimo e o 5: parar no comeco dele, ou numa linha temporal anterior, e nao o ter lido.
         for historia in ("1\t0/5000000\tx\n", "1\t0/3000100\tx\n"):
@@ -547,6 +559,12 @@ class TestEntrega(unittest.TestCase):
         (self.pasta / "ligado").touch()
         self.assertEqual((self._correr(), self._estado()), (0, (["0001"], False)))
         self.assertEqual((self.pasta / "fila/0001").read_bytes(), b"s" * 4096)
+
+    def test_a_hora_do_segmento_e_a_da_ultima_escrita_e_nao_a_da_entrega(self) -> None:
+        (self.pasta / "ligado").touch()
+        os.utime(self.pasta / "0001", (1_000_000, 1_000_000))
+        self._correr()
+        self.assertEqual((self.pasta / "fila/0001").stat().st_mtime, 1_000_000)
 
     def test_com_a_fila_cheia_ou_o_disco_a_acabar_deita_fora_e_marca(self) -> None:
         (self.pasta / "ligado").touch()

@@ -34,7 +34,11 @@ FROM ${POSTGRES_IMAGE} AS runtime
 COPY --from=python /usr/local /usr/local
 COPY --from=pgbackrest /instalar /usr/local
 COPY --from=pgbackrest /compilar/saida/src/pgbackrest /usr/local/bin/pgbackrest
-RUN ldconfig && pgbackrest version
+# A imagem da base nao traz autoridades: sem isto, o tunel recusa o certificado de qualquer fornecedor.
+COPY --from=python /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+RUN ldconfig && pgbackrest version \
+ && python -c "import ssl; assert ssl.create_default_context().get_ca_certs()"
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

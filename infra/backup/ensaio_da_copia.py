@@ -22,6 +22,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -137,13 +138,39 @@ class Marcas(threading.Thread):
 
 def ambiente_da_copia(cifra: str = CIFRA) -> list[str]:
     valores = {
-        "KAMBA_ENV": "dev", "KAMBA_DATA_CLASS": "synthetic", "KAMBA_COPIA_ENDPOINT": "http://destino:8333",
+        "KAMBA_ENV": "dev", "KAMBA_DATA_CLASS": "synthetic", "KAMBA_COPIA_ENDPOINT": "https://destino:8334",
         "KAMBA_COPIA_BUCKET": BUCKET, "KAMBA_COPIA_REGIAO": "us-east-1", "KAMBA_DB_HOST": "postgres",
         "KAMBA_DB_NAME": "kamba_platform", "POSTGRES_USER": "admin", "HOST": "0.0.0.0",
         "KAMBA_SECRET_DB_COPIA_PASSWORD": SENHA_DA_COPIA, "KAMBA_SECRET_BACKUP_REPO_CIFRA_PASSPHRASE": cifra,
         "KAMBA_SECRET_BACKUP_REPO_CREDENCIAIS__escrita": ":".join(CHAVES["copia"]),
     }
-    return [x for k, v in valores.items() for x in ("-e", f"{k}={v}")]
+    return [*(x for k, v in valores.items() for x in ("-e", f"{k}={v}")), "-v", f"{P}-autoridades:/etc/ssl/certs:ro"]
+
+
+def certificar_o_destino() -> tuple[str, str]:
+    """A chave e o certificado do destino. Ele junta-se as autoridades que a imagem da copia ja traz."""
+    with tempfile.TemporaryDirectory() as pasta:
+        correr(
+            "openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
+            "-subj", "/CN=destino", "-addext", "subjectAltName=DNS:destino", "-keyout", f"{pasta}/k", "-out", f"{pasta}/c",
+        )
+        chave, certificado = (Path(pasta, n).read_text(encoding="ascii") for n in "kc")
+    docker(
+        "run", "--rm", "-i", "--user", "0", "-v", f"{P}-autoridades:/novas", IMAGEM, "sh", "-c",
+        'test -s "$SSL_CERT_FILE" && { cat "$SSL_CERT_FILE"; cat; } > "/novas/${SSL_CERT_FILE##*/}"', input=certificado,
+    )
+    return chave, certificado
+
+
+def um_certificado_desconhecido_recusa() -> None:
+    """A imagem como e, sem a autoridade do ensaio."""
+    disse_ela = docker(
+        "run", "--rm", "--network", P, IMAGEM, "python", "-c",
+        "import ssl; from kamba_core.backup import tunel\n"
+        "try: tunel.ligar(tunel.ler_destino('https://destino:8334', ambiente='prod'), None)\n"
+        "except ssl.SSLCertVerificationError: print('recusado')",
+    )
+    assert disse_ela == "recusado", disse_ela
 
 
 def versoes(prefixo: str) -> list[tuple[str, str]]:
@@ -167,11 +194,12 @@ def levantar_o_destino() -> None:
         ],
         "policies": [{"name": "copia", "content": politica}],
     }
+    chave, certificado = certificar_o_destino()
     docker(
         "run", "-d", "--name", f"{P}-destino", "--network", P, "--network-alias", "destino", "-p", f"127.0.0.1:{S3}:8333",
-        "-e", f"I={json.dumps(identidades)}", "-v", f"{P}-destino:/data", "--user", "0", "--entrypoint", "/bin/sh", SEAWEEDFS,
-        "-c", 'printf %s "$I" > /tmp/i.json; exec weed server -s3 -dir=/data -volume.max=100 '
-        "-master.volumeSizeLimitMB=1024 -s3.config=/tmp/i.json",
+        "-e", f"I={json.dumps(identidades)}", "-e", f"K={chave}", "-e", f"C={certificado}", "-v", f"{P}-destino:/data", "--user", "0", "--entrypoint", "/bin/sh", SEAWEEDFS,
+        "-c", 'printf %s "$I" > /tmp/i.json; echo "$K" > /tmp/k; echo "$C" > /tmp/c; exec weed server -s3 -dir=/data -volume.max=100 '
+        "-master.volumeSizeLimitMB=1024 -s3.config=/tmp/i.json -s3.port.https=8334 -s3.cert.file=/tmp/c -s3.key.file=/tmp/k",
     )
     ate("o destino aceitar pedidos", lambda: s3("PUT", BUCKET, x_amz_bucket_object_lock_enabled="true")[0] in (200, 409), 90)
     regra = (b"<ObjectLockConfiguration><ObjectLockEnabled>Enabled</ObjectLockEnabled><Rule><DefaultRetention>"
@@ -185,6 +213,7 @@ def levantar_o_destino() -> None:
     for quem in ("copia", "dono"):
         estado, _ = s3("DELETE", f"{BUCKET}/controlo?versionId={versao}", quem=quem)
         assert estado == 403, f"{quem} apagou uma versao guardada: {estado}"
+    um_certificado_desconhecido_recusa()
 
 
 def levantar_o_postgres(volume: str) -> None:
