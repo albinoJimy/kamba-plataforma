@@ -5942,7 +5942,7 @@ COM, com a cifra do telefone; quem lê é o dono, no painel, com uma linha de au
 | Estado do campo | `contact_details.estado` ∈ {`dado`, `whatsapp`, `saltado`} | — | *proposta*. Só `dado` leva cifra. `whatsapp` é «usar este número», e o número não se copia; `saltado` só no segundo contacto, no email e nas observações |
 | O campo no contexto da cifra | `CampoCifrado` com `detalhe_nome`, `detalhe_numero`, `detalhe_segundo_contacto`, `detalhe_nif`, `detalhe_email`, `detalhe_observacoes` | — | *proposta*. Um valor copiado para o lugar de outro não abre |
 | Observações da encomenda | `contact_details.order_id` | — | *proposta*. As observações são de uma encomenda, e não do cliente: a transacção que a cria prende-lhe a linha, se tiver menos de **60** minutos |
-| Rotas dos dados do cliente | `POST /internal/customer-details`, `POST /internal/save-customer-detail`, `POST /internal/delete-customer-details` | — | *proposta*. Que campos faltam, guardar um, e largar as observações. Desde o KAM-576 a terceira só aceita `so_observacoes: true`: a ficha inteira sai pelo pedido (§3.205). **Nenhuma devolve um valor** |
+| Rotas dos dados do cliente | `POST /internal/customer-details`, `POST /internal/save-customer-detail`, `POST /internal/delete-customer-details` | — | *proposta*. Que campos faltam, guardar um, e largar as observações. Desde o KAM-576 a terceira só aceita `so_observacoes: true`: a ficha inteira sai pelo pedido (§3.206). **Nenhuma devolve um valor** |
 | Pedir um segundo contacto | `cliente.pedir_segundo_contacto` | — | *proposta*. Definição da loja (§3.90), `booleano`, omissão `false` |
 | Pedir o email | `cliente.pedir_email` | — | *proposta*. Definição da loja, `booleano`, omissão `false` |
 | Pedir observações | `cliente.pedir_observacoes` | — | *proposta*. Definição da loja, `booleano`, omissão `false` |
@@ -5950,7 +5950,7 @@ COM, com a cifra do telefone; quem lê é o dono, no painel, com uma linha de au
 | O que o dono vê | `dados`, na resposta do `order-contact` | — | *proposta*. O nome, o NIF, o email e as observações; o outro número e o segundo contacto vão mascarados, como o telefone (KAM-206) |
 | Ver um número por inteiro | `ver_numero` ∈ {`numero`, `segundo_contacto`} no corpo do `order-contact`; `dados.numeroInteiro` = `{campo, numero}` na resposta | — | Decisão do fundador de 2026-12-24 (emenda 1.229). O dono pede-o na encomenda, um de cada vez, nos mesmos estados do contacto. Fica no `audit_log` como `order.contact_number_view` (§3.2), antes da decifra. O telefone do WhatsApp continua sempre mascarado |
 | A pergunta aberta | `state.identificacao` = `{passo, em, motivo, notas, mudado_em, antes}` | — | *proposta*. Atravessa turnos. `passo` é um campo, ou `outro_numero`. **Nunca leva o que o cliente respondeu**. O que ele escreve responde à pergunta durante `PRAZO_DA_PERGUNTA_S` = **3 600** segundos (*proposta*) |
-| O pedido de apagar | `state.apagar_dados` ∈ {`perguntar`, `apagados`, `por_apagar`, `fica`} | — | *proposta*. Do turno. O «sim» regista o pedido de eliminação (§3.50); quem apaga é a volta do §3.205 |
+| O pedido de apagar | `state.apagar_dados` ∈ {`perguntar`, `apagados`, `por_apagar`, `fica`} | — | *proposta*. Do turno. O «sim» regista o pedido de eliminação (§3.50); quem apaga é a volta do §3.206 |
 | A marca na conversa | `MARCA_DOS_DADOS` = `[dados do cliente]` | — | *proposta*. Fica na janela do modelo e no *checkpoint* no lugar do que o cliente respondeu. A `platform.agent_messages` guarda a mensagem, como todas |
 | Botões dos dados | `dados:numero:whatsapp`, `dados:numero:outro`, `dados:saltar:<campo>`, `dados:apagar:sim`, `dados:apagar:nao` | — | *proposta*. Lista fechada no `saida.TITULOS`. Um toque numa pergunta já fechada não guarda nada |
 
@@ -6455,7 +6455,7 @@ chega ao estado do turno. **Nunca é prova de pagamento.** O número da secção
 | Espera pelo armazenamento | `ESPERA_DO_PUT_DO_CLIENTE_MS` = 5 000 | — | *proposta*, por calibrar. Passada, a mensagem segue sem a imagem, e a linha fica `pendente` com prazo |
 | Um álbum | `INTERVALO_DO_ALBUM_S` = 30 | 10 | *proposta*, por calibrar. Uma imagem guardada cujo turno comece até este tempo depois do que respondeu a outra não tem resposta própria, e conta-se como `ignorado`. Conta da que teve resposta, e não se renova. **Emenda 1.270:** eram 10 s, e na volta de 2026-12-26 a terceira de três começou 11,6 s depois da primeira |
 | Quando se respondeu à imagem | `state.imagem_em` | — | *proposta*. **Emenda 1.270.** A hora a que começou o turno que respondeu a uma imagem sem legenda, ou `None`: só desse turno. Vive no *checkpoint* porque as réplicas do AGR o partilham. Um turno que não acabou não conta, nem o de outra conversa do contacto. O comprovativo do §3.134 junta os ficheiros do mesmo intervalo |
-| Apagar | `MOVER_MIDIA` da identidade | — | *proposta*. O pedido de apagamento leva o objecto e a linha (§3.205), menos os comprovativos. Numa fusão, as imagens passam para o contacto que fica |
+| Apagar | `MOVER_MIDIA` da identidade | — | *proposta*. O pedido de apagamento leva o objecto e a linha (§3.206), menos os comprovativos. Numa fusão, as imagens passam para o contacto que fica |
 | Botão «Procurar produto» | `img:procurar` | — | *proposta*, o rótulo incluído. Larga o artigo de que se falava e pergunta o que procura. O carrinho fica. A resposta que o leva não conta como pergunta aberta (§3.93): «o segundo» continua a ser da lista de antes |
 
 ### 3.128 Os filtros do pedido na pesquisa (KAM-386)
@@ -7456,22 +7456,22 @@ continua *proposta* `(a confirmar por parecer)`. O desenho e os limites estão e
 | Lojas a acabar o tecto | `llm_orcamento_lojas{estado}` | — | *proposta*. `perto`: gasto de 80% ou mais do tecto da chave no mês (o `30d` do LiteLLM recomeça no dia 1, 00:00 UTC); `esgotado`: o gasto chegou ao tecto, e o proxy recusa. Conta lojas, sem dizer quais; a chave do *screening* não entra |
 | A loja que mudou de estado, no registo | `outcome` `orcamento_do_modelo_perto` e `orcamento_do_modelo_esgotado`, com `tenant_id` | — | *proposta*. Uma linha por mudança, e uma por dia enquanto durar. `orcamentos_por_ler` quando a leitura falha |
 
-### 3.205 O pedido de apagamento de um cliente aplica-se (KAM-576)
+### 3.206 O pedido de apagamento de um cliente aplica-se (KAM-576)
 
-*Emenda 1.333, **proposta**.* DDL na revisão `0202`: uma coluna em `platform.dsar_requests` e leituras do `kamba_batch`. Desenho em `tickets/KAM-576.md`, prova e o que fica em `../docs/evidencia/KAM-576.md`.
+*Emenda 1.333, **proposta**.* DDL na revisão `0203`: uma coluna em `platform.dsar_requests` e leituras do `kamba_batch`. Desenho em `tickets/KAM-576.md`, prova e o que fica em `../docs/evidencia/KAM-576.md`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Quem aplica o pedido | a volta dos apagamentos do `onboarding-lote`, de 5 em 5 minutos | «faz-se à mão» (§3.105) | *proposta*. Parte dos pedidos por fechar, e não do evento |
 | Interruptor | `KAMBA_APAGAR_A_PEDIDO` = `ligada` no `onboarding-lote` | — | *proposta*. **Desligado por omissão**; qualquer outro valor é desligado. Em produção só por ordem do fundador, e só com o registo de fora configurado |
 | Porque espera um pedido | `dsar_requests.espera_motivo` ∈ {`retencao_legal`, `pessoa_da_loja`, `em_conversa`, `encomenda_por_acabar`, `falha`} | — | *proposta*. Vazio é «por começar» ou «a andar», e num pedido fechado está sempre vazio. Só o `kamba_batch` a escreve |
-| Sossego da conversa | 10 minutos sem mensagens com o assistente, 24 horas com uma pessoa | — | *proposta*. Também é o intervalo entre apagar o contacto e fechar o pedido |
+| Sossego da conversa | 10 minutos sem mensagens com o assistente, 24 horas com uma pessoa; 10 minutos desde a última resposta e desde o fim da encomenda | — | *proposta*. Também é o intervalo entre apagar o contacto e fechar o pedido |
 | Espera máxima | 25 dias desde o pedido | — | *proposta*. Por uma encomenda por acabar esperam só o contacto, a ficha e a morada; por uma conversa que não pára espera tudo. Cinco dias antes do prazo interno (§3.50) |
 | Registo de fora | `apagamentos/{dsar_id}.json`, no armazenamento das variáveis `KAMBA_COPIA_STORAGE_*` | — | *proposta*. Identificadores, de todas as fichas da pessoa, e datas. Escreve-se antes de apagar a primeira linha. O fornecedor está por contratar (KAM-575) |
 | As credenciais dele | `copia_storage_access_key_id`, `copia_storage_secret_access_key` | — | *proposta* |
 | Repetir depois de um restauro | `services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de <instante>` | o passo por escrever do `RB-K08` | *proposta* |
 | As métricas | `apagamento_pedidos_por_fechar{motivo}`, `apagamento_pedidos_atrasados`, `apagamento_falhas{escopo}`, `apagamento_ligado`, `apagamento_registo_fora` | — | *proposta*. *Gauges* do `onboarding-lote`. O `motivo` tem os valores acima e `por_aplicar` |
-| Os alertas | `apagamento_a_falhar`, `apagamento_atrasado`, `apagamentos_por_medir` | — | *proposta*, P2, com o `../docs/runbooks/apagamento-de-um-cliente.md` |
+| Os alertas | `apagamento_a_falhar`, `apagamento_parado`, `apagamento_atrasado`, `apagamentos_por_medir` | — | *proposta*, P2, com o `../docs/runbooks/apagamento-de-um-cliente.md` |
 
 ## 4. Itens que continuam por decidir
 
@@ -7825,4 +7825,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.330 | Dezembro 2026 | **Emenda (*proposta*), KAM-571: o aviso antes de o tecto do modelo acabar.** §3.203 nova: a contagem por estado e as linhas do registo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.331 | Dezembro 2026 | **Emenda (*proposta*), KAM-564: o registo técnico das ferramentas também se apaga.** Decisão do fundador de 2026-12-28. §3.196: a `tool_audit` ganha caminho, só para o `kamba_batch` e só com mais de 90 dias. §3.27: a linha dela di-lo. DDL na revisão `0201`. | Equipa KAMBÁ (redigido por agente) |
 | 1.332 | Dezembro 2026 | **Emenda (*proposta*), KAM-568: a cópia dos ficheiros escrita.** §3.200 ganha o ciclo e o nome na cópia. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
-| 1.333 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: o pedido de apagamento de um cliente aplica-se nos seis sítios.** §3.205 nova. §3.105: a rota `/internal/delete-customer-details` só larga as observações, e o «sim» do cliente só regista o pedido. DDL na revisão `0202`. | Equipa KAMBÁ (redigido por agente) |
+| 1.333 | Dezembro 2026 | **Emenda (*proposta*), KAM-576: o pedido de apagamento de um cliente aplica-se nos seis sítios.** §3.206 nova. §3.105: a rota `/internal/delete-customer-details` só larga as observações, e o «sim» do cliente só regista o pedido. DDL na revisão `0203`. | Equipa KAMBÁ (redigido por agente) |

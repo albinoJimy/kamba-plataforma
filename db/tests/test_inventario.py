@@ -2420,7 +2420,7 @@ INVENTARIO["dsar_requests"] = {
     "prazo_dias": ("smallint", NAO, None, "nao"),
     "prazo_interno_at": ("timestamp with time zone", NAO, None, "nao"),
     "concluido_at": ("timestamp with time zone", SIM, None, "nao"),
-    "espera_motivo": ("text", SIM, None, "nao"),  # KAM-576 (0202)
+    "espera_motivo": ("text", SIM, None, "nao"),  # KAM-576 (0203)
 }
 
 #: O ledger de apagamentos (KAM-070, revisao `0038`). **Seis colunas**, uma
@@ -6369,7 +6369,7 @@ class TestInventario(ComBase):
                     "dsar_requests_prazo_ordenado_ck",
                     "dsar_requests_concluido_par_ck",
                     "dsar_requests_concluido_ordenado_ck",
-                    # KAM-576 (0202): os cinco motivos, e nenhum num pedido fechado.
+                    # KAM-576 (0203): os cinco motivos, e nenhum num pedido fechado.
                     "dsar_requests_espera_motivo_ck",
                     "dsar_requests_espera_fechada_ck",
                     "erasure_ledger_pkey",

@@ -38290,7 +38290,7 @@ entradas:
     nomes_nota:
       - "orcamentos_por_ler"
     variantes_literais: []
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "Quem aplica o pedido"
     canonico: "a volta dos apagamentos do onboarding-lote, de 5 em 5 minutos"
     literais:
@@ -38300,7 +38300,7 @@ entradas:
       - "lote"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "Interruptor"
     canonico: "KAMBA_APAGAR_A_PEDIDO = ligada no onboarding-lote"
     literais:
@@ -38314,7 +38314,7 @@ entradas:
       - "lote"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "Porque espera um pedido"
     canonico: "dsar_requests.espera_motivo ∈ {retencao_legal, pessoa_da_loja, em_conversa, encomenda_por_acabar, falha}"
     literais:
@@ -38334,21 +38334,21 @@ entradas:
     nomes_nota:
       - "kamba_batch"
     variantes_literais: []
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "Sossego da conversa"
-    canonico: "10 minutos sem mensagens com o assistente, 24 horas com uma pessoa"
+    canonico: "10 minutos sem mensagens com o assistente, 24 horas com uma pessoa; 10 minutos desde a última resposta e desde o fim da encomenda"
     literais: []
     nomes: []
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "Espera máxima"
     canonico: "25 dias desde o pedido"
     literais: []
     nomes: []
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "Registo de fora"
     canonico: "apagamentos/{dsar_id}.json, no armazenamento das variáveis KAMBA_COPIA_STORAGE_"
     literais:
@@ -38357,7 +38357,7 @@ entradas:
       - "KAMBA_COPIA_STORAGE_"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "As credenciais dele"
     canonico: "copia_storage_access_key_id, copia_storage_secret_access_key"
     literais:
@@ -38368,7 +38368,7 @@ entradas:
       - "copia_storage_secret_access_key"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "Repetir depois de um restauro"
     canonico: "services/onboarding-web/src/reaplicar_apagamentos.ts --copia-de <instante>"
     literais: []
@@ -38376,7 +38376,7 @@ entradas:
     nomes_nota: []
     variantes_literais:
       - "RB-K08"
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "As métricas"
     canonico: "apagamento_pedidos_por_fechar{motivo}, apagamento_pedidos_atrasados, apagamento_falhas{escopo}, apagamento_ligado, apagamento_registo_fora"
     literais:
@@ -38399,15 +38399,17 @@ entradas:
       - "motivo"
       - "por_aplicar"
     variantes_literais: []
-  - seccao: "3.205"
+  - seccao: "3.206"
     conceito: "Os alertas"
-    canonico: "apagamento_a_falhar, apagamento_atrasado, apagamentos_por_medir"
+    canonico: "apagamento_a_falhar, apagamento_parado, apagamento_atrasado, apagamentos_por_medir"
     literais:
       - "apagamento_a_falhar"
+      - "apagamento_parado"
       - "apagamento_atrasado"
       - "apagamentos_por_medir"
     nomes:
       - "apagamento_a_falhar"
+      - "apagamento_parado"
       - "apagamento_atrasado"
       - "apagamentos_por_medir"
     nomes_nota: []
@@ -44059,7 +44061,7 @@ dominios:
       - "em_conversa"
       - "encomenda_por_acabar"
       - "falha"
-    seccao: "3.205"
+    seccao: "3.206"
     conceito: "Porque espera um pedido"
     so_no_registo: false
 

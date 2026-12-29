@@ -10315,7 +10315,7 @@ MUTACOES = [
      "UNIQUE (tenant_id, tipo, referencia_id),",
      "UNIQUE (tenant_id, tipo, referencia_id, reminder_id),",
      "tests"),
-    # O lote passa a ler o que nao e dele: `test_o_lote_le_os_vencidos_e_nao_le_o_resto`. O contacto le-o desde a 0202.
+    # O lote passa a ler o que nao e dele: `test_o_lote_le_os_vencidos_e_nao_le_o_resto`. O contacto le-o desde a 0203.
     ("lembretes: o lote le a chave", REV_FILA_DE_LEMBRETES,
      'SELECT_DO_LOTE = ("reminder_id", ',
      'SELECT_DO_LOTE = ("reminder_id", "chave", ',

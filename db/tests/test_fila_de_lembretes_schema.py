@@ -106,7 +106,7 @@ class TestFilaDeLembretes(ComBase):
         self.admin.execute(f"SELECT reminder_id, tipo, referencia_id FROM {TABELA} WHERE tenant_id = %s "
                            "AND estado = 'pendente' AND proxima_at <= now()", (self.tenant,))
         self.assertEqual(len(self.admin.fetchall()), 1)
-        # O identificador interno le-o desde a 0202 (KAM-576), para apagar os lembretes de quem pediu; o resto nao.
+        # O identificador interno le-o desde a 0203 (KAM-576), para apagar os lembretes de quem pediu; o resto nao.
         self.admin.execute(f"SELECT contact_id FROM {TABELA} WHERE tenant_id = %s", (self.tenant,))
         self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.admin, f"SELECT chave FROM {TABELA}")
         self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.admin, f"UPDATE {TABELA} SET estado = 'cancelado'")
