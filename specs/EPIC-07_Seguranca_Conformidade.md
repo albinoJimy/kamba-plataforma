@@ -1804,6 +1804,20 @@ Entrega: pacote, relatório, re-teste, decisão. PR com o template (§7).
 
 **A revisão adversarial**, por um subagente que não viu o raciocínio do autor, sobre a primeira versão deste ramo (que não foi empurrada): **15 achados, 12 `CONFIRMADO` (em dois deles só o defeito, e o efeito `PLAUSÍVEL`) e 3 `PLAUSÍVEL`**, todos tratados neste PR. Os de maior peso: o comando do SBOM escrevia fora do repositório (o `--out` resolve-se contra a raiz); a área 7 atribuía ao KAM-067 um `cosign` que é do KAM-030; o pacote acrescentava duas lacunas que nenhum bloco público declarava, contra a sua própria regra — saíram daqui e foram à coordenação; a tabela de achados não tinha onde apontar a reprodução que o critério de classificação pede; um estado `aceite` para médios decidia um risco que o bloco não prevê; o passo «credor existente» contrariava o «cada um vira `fix`» do *handoff*, e as dependências dos `fix` críticos podiam inverter a prioridade (P0 sobre P1); a verificação de independência não via os co-autores; e o validador de segurança estava descrito como protecção que não é (não está em *gate* e não apanha números com espaços). Também a reprodução pela equipa, que filtrava os achados do revisor. Os três `PLAUSÍVEL` — a rede de entrada, os médios presos sem re-teste e a lista de superfícies do `fix` — foram acolhidos.
 
+### Preparação de 2026-12-29
+
+**Continua por fazer, e nenhuma caixa acima foi marcada**: todas esperam por um revisor, por um relatório ou por uma assinatura. Medido sobre o lote 54 (`8410f5012`).
+
+| O que ficou feito | Evidência |
+|---|---|
+| O âmbito está a par do que existe: seis áreas novas (16 a 21), a ordem por dano se o tempo não chegar, e o que mudou desde o modelo de ameaças | [`../docs/seguranca/revisao_independente/escopo.md`](../docs/seguranca/revisao_independente/escopo.md) §2 e §8 |
+| Dois testes de exploração propostos, para superfícies que os sete não cobriam: o painel do dono e a consola | [`../docs/seguranca/revisao_independente/relatorio.md`](../docs/seguranca/revisao_independente/relatorio.md) §4 |
+| Uma autoavaliação, que corre as provas de isolamento, de pagamento e de acesso e relê cada lacuna no código de hoje | fica fora deste repositório, com o fundador, pela regra do `relatorio.md` §1 |
+
+**A autoavaliação não é a revisão.** Quem a fez é da mesma família de quem escreveu o código. O que ela encontrou por corrigir vira ticket próprio.
+
+**Só o fundador decide:** quem revê e com que orçamento, quem assina como Responsável de Segurança, quando se abre o acesso, e se se aceita por escrito um substituto que não seja de fora.
+
 ---
 
 ## KAM-112 — Minimização de PII antes do LLM

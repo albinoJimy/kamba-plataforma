@@ -6,12 +6,12 @@
 | Relatório | [`relatorio.md`](relatorio.md) |
 | Re-teste | [`reteste.md`](reteste.md) |
 | Decisão | [`decisao.md`](decisao.md) |
-| Medido sobre | `publico/main` em `ee545cc9`, a 2026-11-25 |
-| **Estado** | **Preparado sem o mundo real** (lote 24). Não há revisor, não há `staging` alojado, e nada aqui foi acordado com um revisor. Quem conduzir a revisão revê este âmbito com ele e regista a versão acordada. |
+| Medido sobre | a preparação, `publico/main` em `ee545cc9`, a 2026-11-25; as áreas 16 a 21, o §6 e o §8, o lote 54 (`8410f501`), a 2026-12-29 |
+| **Estado** | **Preparado, à espera de um revisor.** Há `staging` a correr desde Dezembro; não há revisor, nem servidor de `prod`, e nada aqui foi acordado com um revisor. Quem conduzir a revisão revê este âmbito com ele e regista a versão acordada. |
 
 Este é o pacote que o revisor recebe: o que se revê (§2), o que entra (§3), que acesso tem e como
-se fecha (§4), o que fica de fora (§5) e o que tem de existir no mundo real antes de começar
-(§6).
+se fecha (§4), o que fica de fora (§5), o que tem de existir no mundo real antes de começar
+(§6) e o que o sistema ganhou desde o modelo de ameaças (§8).
 
 ## 1. Regras que não se negociam
 
@@ -55,6 +55,17 @@ A coluna «Gate» usa a numeração do [`../../ci.md`](../../ci.md).
 | 13 | Injecção e exfiltração pelo AGR (entrada, não área do primeiro critério) | o relatório do red-team, [`../redteam/relatorio.md`](../redteam/relatorio.md), e a bateria [`../../../services/agr/tests/test_redteam.py`](../../../services/agr/tests/test_redteam.py) | 4 | KAM-073, KAM-189 | o próprio relatório, §5: sem `staging`, sem a parte manual, sem assinatura |
 | 14 | Rede de entrada: o que está exposto no exterior, acesso administrativo por VPN, borda, TLS e WAF (o objectivo do bloco diz «rede»; o primeiro critério só nomeia o *egress*) | a do bloco do KAM-076 (critério 5: só 443 e a porta do WireGuard no exterior, Grafana só por VPN) | 2 | KAM-076, KAM-077 | o critério 5 do KAM-076 está parcial; o *scan* externo, a borda, o TLS e o WAF são do KAM-077, aberto |
 | 15 | Acesso de excepção: o portão do *break-glass*, o perfil de cada chave e o registo de cada sessão e de cada acção no `audit_log` (não é área do primeiro critério: entrou pela decisão do fundador de 2026-11-27, no bloco do KAM-262) | [`../../../db/tests/test_breakglass.py`](../../../db/tests/test_breakglass.py) (a falha fechada e o encadeamento, contra PostgreSQL); o portão em [`../../../infra/modules/host-base/kamba_breakglass.py`](../../../infra/modules/host-base/kamba_breakglass.py); as decisões de pagamento em [`../../../db/tests_pagamentos/test_um_so_portao.py`](../../../db/tests_pagamentos/test_um_so_portao.py) | 8 | KAM-259, KAM-261, KAM-263, KAM-484 | o bloco do KAM-259 não verificou o `sshd`, o `sudo`, o `systemd-run` nem a conta num *host*; os perfis e as acções são do KAM-263, aberto; e a consola do fornecedor, aceite pelo fundador como último recurso, fica fora do `audit_log` (bloco do KAM-262, decisão 4). O perfil de pagamentos (KAM-484) correu num servidor descartável com `sshd` e k3s, e não num verdadeiro |
+
+| 16 | O painel do dono e a entrada dele: sessão, código por SMS e por email, troca de número, segunda pessoa, conta bancária, cancelamentos e devoluções | [`../../../services/onboarding-web/tests/`](../../../services/onboarding-web/tests/); a enumeração das rotas no *harness* do isolamento ([`../../../tools/isolamento/README.md`](../../../tools/isolamento/README.md)) | 4, 6 | KAM-433, KAM-483, KAM-497, KAM-545, KAM-556, KAM-580 | o [`KAM-545`](../../evidencia/KAM-545.md) e o [`KAM-556`](../../evidencia/KAM-556.md) têm a medição em `staging` por fazer |
+| 17 | Os documentos de identidade das lojas: recepção, antivírus, conversão, cifra e quem os abre | [`../../evidencia/KAM-531.md`](../../evidencia/KAM-531.md); [`../../../db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py`](../../../db/tests_pagamentos/test_uma_pessoa_ve_os_documentos.py); [`../../adr/ADR-L018-antivirus-e-leitor-de-pdf.md`](../../adr/ADR-L018-antivirus-e-leitor-de-pdf.md) | 4, 5, 8 | KAM-087, KAM-531 | o ADR-L018 vale para `staging` |
+| 18 | A consola de quem opera: as decisões por chave de pessoa e as que exigem duas pessoas | [`../../../db/tests_pagamentos/test_um_so_portao.py`](../../../db/tests_pagamentos/test_um_so_portao.py); [`../../evidencia/KAM-484.md`](../../evidencia/KAM-484.md) | 8 | KAM-484, KAM-495, KAM-556 | a segunda pessoa ainda não tem chave registada |
+| 19 | O cluster: isolamento entre serviços, permissões, entrada pública e certificado | [`../../../tools/k3s_staging/`](../../../tools/k3s_staging/) (`check`); [`../../../infra/k3s/prod/manifestos/`](../../../infra/k3s/prod/manifestos/); [`../../evidencia/KAM-581.md`](../../evidencia/KAM-581.md) | 2 | KAM-574, KAM-581 | [`../../evidencia/KAM-574.md`](../../evidencia/KAM-574.md): ensaiado num cluster descartável, nunca num servidor de `prod` |
+| 20 | Da `main` ao servidor: quem publica uma imagem, como é assinada e o que a faz instalar sozinha em `staging` | [`../../../.github/workflows/release.yaml`](../../../.github/workflows/release.yaml); [`../../../tools/release/`](../../../tools/release/) | — | KAM-078, KAM-067 | o *gate* 14 está desligado até o fundador o ligar, e o *ruleset* não exige aprovação de uma pessoa ([`../../ci.md`](../../ci.md) §7) |
+| 21 | O ciclo de vida dos dados: apagar a pedido, retenção, cópia da base, restauro e troca de segredos | [`../../evidencia/KAM-576.md`](../../evidencia/KAM-576.md), [`../../evidencia/KAM-575.md`](../../evidencia/KAM-575.md), [`../../evidencia/KAM-577.md`](../../evidencia/KAM-577.md) | 5, 8, 9 | KAM-564, KAM-568, KAM-569, KAM-575, KAM-576, KAM-577 | cada evidência diz o que falta medir em `staging` ou no servidor de `prod` |
+
+As áreas 16 a 21 entraram a 2026-12-29: são superfícies que nasceram depois do modelo de ameaças
+(§8). **As áreas do primeiro critério continuam a ser o mínimo**; se o revisor não couber tudo no
+tempo contratado, a ordem é a do dano: 1 e 2, 3 e 5, 16, 6 e 19, 4 e 14, e depois as outras.
 
 **Os seis testes de exploração** que o bloco exige no mínimo, e um sétimo de privacidade que a
 DoD pede, estão em [`relatorio.md`](relatorio.md) §4, cada um ligado a uma área desta tabela.
@@ -151,12 +162,14 @@ Nada disto está feito: é mundo real, ou uma decisão por tomar.
 
 | Pré-condição | Estado | Onde se acompanha |
 |---|---|---|
-| `staging` alojado e a correr as imagens de `prod` | não existe: há a definição em [`../../../infra/compose/docker-compose.staging.yml`](../../../infra/compose/docker-compose.staging.yml), não há máquina | KAM-077 |
+| `staging` alojado e a correr as imagens de `prod` | **existe**, em k3s, com as imagens que a `main` publica. Falta o servidor de `prod`: a rede, o TLS, a cifra do disco e o acesso administrativo dele (áreas 14 e 19) só se revêem lá, ou no re-teste | KAM-077, KAM-574 |
 | Revisor independente, ou o risco aceite da substituição | não existe | [`relatorio.md`](relatorio.md) §2 e [`decisao.md`](decisao.md) §3 |
 | Registo no `audit_log` do acesso do revisor a `staging` | o caminho existe e está ensaiado contra PostgreSQL (§4); falta o *host*, e a chave do revisor na lista `chaves_ssh_de_breakglass` de `staging` | KAM-259, KAM-077 |
 | O portão do acesso de excepção endurecido e verificado num *host* | por fazer; o ensaio no *host* precisa do KAM-077 | KAM-261 |
 | O que a sessão de excepção pode fazer além da *shell* sem privilégios (áreas 6, 14 e 15; acesso A5 do §4) | decidido a 2026-11-27 (bloco do KAM-262): a opção 3, com as acções por perfil de chave e uma linha por acção no `audit_log`. Implementado no portão e ensaiado contra PostgreSQL (KAM-263); falta o *host*, como no KAM-259 | KAM-263, KAM-077 |
-| Matriz, STRIDE e riscos residuais entregues ao revisor fora do repositório público | não feito | o fundador |
+| Matriz, STRIDE e riscos residuais entregues ao revisor fora do repositório público | não feito; o estado de cada lacuna foi relido a 2026-12-29 e está fora deste repositório | o fundador |
+| `staging` só com dados sintéticos | **por confirmar antes de abrir o acesso**: qualquer dado de uma pessoa verdadeira que uma volta no telefone lá tenha deixado apaga-se, ou o acesso do revisor não o alcança (§4) | KAM-576 |
+| Regras do ensaio escritas e aceites: os alvos (só os nossos), a janela, o que não se faz (negação de serviço, engenharia social, sistemas da Meta, do facilitador, do modelo e do alojamento) e quem se chama se algo parar | por escrever com o revisor | [`relatorio.md`](relatorio.md) §5 |
 
 ## 7. Estado das afirmações deste documento
 
@@ -174,6 +187,31 @@ Nada disto está feito: é mundo real, ou uma decisão por tomar.
   não existia. Se essa junção deve viver fora do repositório, como a matriz, é decisão do
   fundador.
 
+## 8. O que mudou desde o modelo de ameaças
+
+O modelo do KAM-065 é de 2026-10-11, quando os cinco serviços só respondiam ao `/healthz`. A
+lista diz o que ele não conhece; o que cada ponto tem por fechar está nos blocos donos.
+
+| Mudou | Áreas |
+|---|---|
+| O isolamento por *tenant* deixou de ser desenho: RLS `FORCE`, papéis por serviço e a enumeração das rotas no *gate* 6 | 1, 2 |
+| O Medusa saiu; as encomendas, o stock e os preços são nossos | 9 |
+| Há dinheiro a sério no desenho: transferência com comprovativo, numerário, devoluções, dupla confirmação, verificação diária | 3, 5, 21 |
+| O dono tem um painel na Internet, com sessão, e três caminhos de volta quando perde o telefone | 16 |
+| Recebem-se documentos de identidade | 17 |
+| A KAMBÁ decide pela consola, com a chave de cada pessoa | 15, 18 |
+| A pilha corre em k3s, e `staging` instala sozinho o que a `main` publica | 19, 20 |
+| Novos destinos de dados: SMS, email, alertas e o cofre com escrita | 6, 10 |
+| Apagar, guardar, copiar e restaurar passaram a ser código | 11, 21 |
+
+O modelo **não foi reescrito**: as 96 células dele continuam as de Outubro, e reescrevê-las antes
+da revisão era fazer o trabalho que se pede a quem não escreveu o código. O revisor recebe-o com
+esta lista ao lado.
+
+**Quem escreveu o código conta para a independência.** Quase todo o código foi escrito por agentes
+e aceite por uma só pessoa. Uma revisão feita por outro agente, seja qual for, é autoavaliação:
+serve para chegar limpo ao revisor, e não o substitui.
+
 ## Controlo de versões
 
 | Versão | Data | Alteração | Autor |
@@ -186,3 +224,4 @@ Nada disto está feito: é mundo real, ou uma decisão por tomar.
 | 0.6 | 2026-12-05 | KAM-263: o §4 descreve o perfil de revisão implementado (a entrada num contentor, a lista fechada, a linha por entrada, o reinício no fim da sessão dos serviços em que ela entrou) e as linhas que o comando do revisor passa a mostrar; o §6 dá o credor por implementado, à espera do *host*. | Equipa KAMBÁ |
 | 0.7 | 2026-12-25 | KAM-484: a área 15 ganha o perfil de pagamentos, a consola dele e a regra das duas pessoas pela chave. | Equipa KAMBÁ (redigido por agente) |
 | 0.8 | 2026-12-27 | KAM-417: a área 9, o Medusa, passa a não aplicável, porque saiu do Piloto. | Equipa KAMBÁ (redigido por agente) |
+| 0.9 | 2026-12-29 | KAM-074: as áreas 16 a 21, a ordem por dano, o que mudou desde o modelo de ameaças (§8) e o §6 posto a par de haver `staging`. | Equipa KAMBÁ (redigido por agente) |
