@@ -53,7 +53,7 @@ A imagem já estava no nó. Os 65 s que levou a descarregar em `staging` somam-s
 
 ## 6. Por medir
 
-- O arranque do §8 no nó de `staging`.
+- Porque é que a carga gasta tanto mais processador no nó do que no contentor (§8.1).
 - O pico de memória de `staging` durante uma recarga. No contentor foi 1 190 MiB, contra o limite de 1 536.
 
 ## 7. Em `staging`, a 2026-12-28 (lido no nó pela sessão que instalou)
@@ -80,7 +80,29 @@ do arranque, com ele ainda a carregar, e partilhava o mesmo processador (12:45:5
 - O antivírus passa a pedir **500m** (*proposta*). O limite continua em 1 CPU. Os pedidos de `staging` somam 3,5 CPU num nó de 8.
 - A descarga começa quando o `clamd` responde, e não a uma hora marcada.
 - **A espera de 120 s da instalação, o que ela confere e a sonda ficam iguais.** Em `staging` ganha-se só na parte dos 79 s: os 42 s de preparar o Pod e criar o contentor continuam. O total deve ficar
-  perto de um minuto (INDÍCIO, por medir).
+  perto de um minuto (INDÍCIO, por medir). **Não ficou: ver o §8.1.**
+
+### 8.1 Medido em `staging`, a 2026-12-29: a previsão falhou
+
+Com o lote 41 (`d59bb6fd1`) o antivírus levou **184 s** do arranque do contentor até pronto, e **260 s** desde a criação do Pod (11:08:11, 11:09:27 e 11:12:31 UTC). A carga do nó era 44 em 8 processadores.
+Os 130 s do §7 são de outra hora, com outra carga, e não se comparam com estes.
+
+| O que se leu às 11:28, desde o arranque do contentor | Valor |
+|---|---|
+| Processador gasto | 187 s, 58 deles do sistema |
+| Tempo travado pelo limite de 1 CPU | 45 s |
+| Tempo à espera do disco | 13 s |
+
+- **O disco não explica a demora** (CONFIRMADO): são 13 s em 19 minutos.
+- **A carga gasta muito mais processador no nó** (INDÍCIO). No contentor, um arranque gastou 11 a 14 s ao todo, com o nó livre ou cheio, e cada sonda 0,04 s. Os 187 s juntam o arranque, a descarga das 11:12 e o que veio
+  depois: não se sabe quanto é de cada um, nem porquê.
+- **O ensaio só reproduzia a disputa pelo processador.** Foi por isso que prometeu de mais.
+
+**A instalação não reverteu por folga.** O `aplicar` lança os 31 serviços juntos e espera por um de cada vez, 120 s por réplica. O antivírus é o 23.º, e a espera dele só começa com os 22 anteriores prontos. Com esses prontos
+cedo, 260 s reverteriam. O Pod só reinicia quando mudam o manifesto, os ficheiros dele ou o lançador, e não a cada release: **um lote que lhe mexa instala-se com o nó calmo**.
+
+**Não se mexe mais por agora.** Subir outra vez o pedido tirava processador aos serviços da venda, para um arranque que é raro. Enquanto ele não responde nenhum documento entra, e o dono lê que tente mais tarde.
+Dar-lhe uma espera maior na instalação muda o gate 17, e é decisão do fundador.
 
 ## 9. Revisão
 
@@ -92,3 +114,4 @@ Própria, sem revisor independente: a correcção é do mesmo ticket, que já te
 |---|---|---|---|
 | 0.1 | 2026-12-28 | Primeira versão | Equipa KAMBÁ (redigido por agente) |
 | 0.2 | 2026-12-28 | O que se leu em `staging`, e o arranque mais curto com o nó cheio | Equipa KAMBÁ (redigido por agente) |
+| 0.3 | 2026-12-29 | O arranque medido em `staging`: a previsão falhou, e o risco na instalação | Equipa KAMBÁ (redigido por agente) |
