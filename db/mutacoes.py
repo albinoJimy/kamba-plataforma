@@ -8979,7 +8979,7 @@ MUTACOES = [
     # Um hold que nao se levanta e uma retencao para sempre. Quem a mata e o
     # `test_o_dominio_do_check_e_o_desta_bateria` do `test_auditoria.py`.
     ('particoes: a particao nova nasce sem FORCE', PARTICOES,
-     '            cursor.execute(f"ALTER TABLE {esquema}.{nome} FORCE ROW LEVEL SECURITY")\n',
+     '    cursor.execute(f"ALTER TABLE {esquema}.{nome} FORCE ROW LEVEL SECURITY")\n',
      ''),
     # A RLS do pai nao cobre quem le a particao directamente (KAM-005); sem
     # `FORCE`, o dono le-a toda. Quem a mata e o
